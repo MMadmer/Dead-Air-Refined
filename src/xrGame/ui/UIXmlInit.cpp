@@ -21,38 +21,10 @@
 #include "UIDragDropListEx.h"
 #include "UIDragDropReferenceList.h"
 #include "xrUICore/Static/UIShape.h"
-#include "UITabButtonMP.h"
 #include "xrUICore/Lines/UILines.h"
 
 CUIXmlInit::CUIXmlInit() : CUIXmlInitBase() {}
 CUIXmlInit::~CUIXmlInit() {}
-
-bool CUIXmlInit::InitTabButtonMP(CUIXml& xml_doc, LPCSTR path, int index, CUITabButtonMP* pWnd)
-{
-    Init3tButton(xml_doc, path, index, pWnd);
-
-    string256 buff;
-    strconcat(sizeof(buff), buff, path, ":idention");
-
-    if (xml_doc.NavigateToNode(buff, index))
-    {
-        pWnd->m_text_ident_cursor_over.x = xml_doc.ReadAttribFlt(buff, index, "over_x", 0);
-        pWnd->m_text_ident_cursor_over.y = xml_doc.ReadAttribFlt(buff, index, "over_y", 0);
-
-        pWnd->m_text_ident_normal.x = xml_doc.ReadAttribFlt(buff, index, "normal_x", 0);
-        pWnd->m_text_ident_normal.y = xml_doc.ReadAttribFlt(buff, index, "normal_y", 0);
-    }
-
-    strconcat(sizeof(buff), buff, path, ":hint");
-
-    if (xml_doc.NavigateToNode(buff, index))
-    {
-        pWnd->CreateHint();
-        InitStatic(xml_doc, buff, index, pWnd->m_hint);
-    }
-
-    return true;
-}
 
 bool CUIXmlInit::InitDragDropListEx(CUIXml& xml_doc, LPCSTR path, int index, CUIDragDropListEx* pWnd)
 {

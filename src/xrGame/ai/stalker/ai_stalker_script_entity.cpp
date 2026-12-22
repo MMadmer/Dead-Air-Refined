@@ -28,11 +28,6 @@ u32 CAI_Stalker::GetWeaponAmmo() const
     return (GetCurrentWeapon()->GetSuitableAmmoTotal(true));
 }
 
-// CInventoryItem *CAI_Stalker::GetCurrentEquipment() const
-//{
-//    return inventory().ItemFromSlot(OUTFIT_SLOT);
-//}
-
 CInventoryItem* CAI_Stalker::GetMedikit() const
 {
 #pragma todo("Dima to Dima : Return correct medikit")
@@ -76,8 +71,6 @@ bool CAI_Stalker::bfAssignWatch(CScriptEntityAction* tpEntityAction)
         return (false);
 
     CScriptWatchAction& l_tWatchAction = tpEntityAction->m_tWatchAction;
-
-    //	float			&yaw = movement().m_head.target.yaw, &pitch = movement().m_head.target.pitch;
 
     switch (l_tWatchAction.m_tGoalType)
     {
@@ -162,32 +155,21 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
         if (!l_tpWeapon)
             return ((l_tObjectAction.m_bCompleted = true) == false);
         CObjectHandler::set_goal(eObjectActionIdle, l_tpInventoryItem);
-        //			inventory().Action	(kWPN_FIRE,	CMD_STOP);
         return ((l_tObjectAction.m_bCompleted = (CObjectHandler::goal_reached())) == false);
         break;
     }
     case eObjectActionFire1:
     {
         CObjectHandler::set_goal(eObjectActionFire1, l_tpInventoryItem);
-        //			if (!l_tpWeapon)
-        //				return	((l_tObjectAction.m_bCompleted = true) == false);
         if (inventory().ActiveItem() && l_tpWeapon)
         {
             if (l_tpWeapon->GetAmmoElapsed())
             {
-                //					if (l_tpWeapon->GetAmmoMagSize() > 1)
-                //						l_tpWeaponMagazined->SetQueueSize(l_tObjectAction.m_dwQueueSize);
-                //					else
-                //						l_tpWeaponMagazined->SetQueueSize(1);
-                //					inventory().Action(kWPN_FIRE,	CMD_START);
             }
             else
             {
-                //					inventory().Action(kWPN_FIRE,	CMD_STOP);
                 if (l_tpWeapon->GetSuitableAmmoTotal())
                 {
-                    //						CObjectHandler::set_goal	(eObjectActionFire1,l_tObjectAction.m_tpObject);
-                    //						inventory().Action(kWPN_RELOAD, CMD_START);
                 }
                 else
                     l_tObjectAction.m_bCompleted = true;
@@ -198,25 +180,15 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
     case eObjectActionFire2:
     {
         CObjectHandler::set_goal(eObjectActionFire2, l_tpInventoryItem);
-        //			if (!l_tpWeapon)
-        //				return	((l_tObjectAction.m_bCompleted = true) == false);
         if (inventory().ActiveItem())
         {
             if (l_tpWeapon->GetAmmoElapsed())
             {
-                //					if (l_tpWeapon->GetAmmoMagSize() > 1)
-                //						l_tpWeaponMagazined->SetQueueSize(l_tObjectAction.m_dwQueueSize);
-                //					else
-                //						l_tpWeaponMagazined->SetQueueSize(1);
-                //					inventory().Action(kWPN_FIRE,	CMD_START);
             }
             else
             {
-                //					inventory().Action(kWPN_FIRE,	CMD_STOP);
                 if (l_tpWeapon->GetSuitableAmmoTotal())
                 {
-                    //						CObjectHandler::set_goal	(eObjectActionFire1,l_tObjectAction.m_tpObject);
-                    //						inventory().Action(kWPN_RELOAD, CMD_START);
                 }
                 else
                     l_tObjectAction.m_bCompleted = true;
@@ -232,10 +204,8 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
         CObjectHandler::set_goal(eObjectActionReload1, l_tpInventoryItem);
         if (inventory().ActiveItem()->object().ID() == l_tObjectAction.m_tpObject->ID())
         {
-            //				inventory().Action(kWPN_FIRE,	CMD_STOP);
             if (CWeapon::eReload != l_tpWeapon->GetState())
             {
-                //					inventory().Action(kWPN_RELOAD,	CMD_START);
             }
             else
                 l_tObjectAction.m_bCompleted = true;
@@ -244,17 +214,6 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
             GEnv.ScriptEngine->script_log(
                 LuaMessageType::Error, "cannot reload active item because it is not selected!");
 
-        //			if (inventory().ActiveItem()) {
-        //				inventory().Action(kWPN_FIRE,	CMD_STOP);
-        //				if (CWeapon::eReload != l_tpWeapon->STATE)
-        //					inventory().Action(kWPN_RELOAD,	CMD_START);
-        //				else
-        //					l_tObjectAction.m_bCompleted = true;
-        //			}
-        //			else
-        //				GEnv.ScriptEngine->script_log(LuaMessageType::Error, "cannot reload active item because it is
-        // not
-        // selected!");
         break;
     }
     case eObjectActionActivate:
@@ -266,11 +225,6 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
             break;
         }
         CObjectHandler::set_goal(eObjectActionIdle, l_tpInventoryItem);
-        //				inventory().Slot(l_tpInventoryItem);
-        //				inventory().Activate(l_tpInventoryItem->GetSlot());
-        //			if (inventory().ActiveItem() && (inventory().ActiveItem()->ID() == l_tpInventoryItem->ID()))
-        //				if (l_tpWeapon && (CWeapon::eIdle == l_tpWeapon->STATE))
-        //				l_tObjectAction.m_bCompleted = true;
         return ((l_tObjectAction.m_bCompleted = (CObjectHandler::goal_reached())) == false);
 
         break;
@@ -283,7 +237,6 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
             torch->Switch(false);
             break;
         }
-        //				inventory().Activate(u32(-1));
         CObjectHandler::set_goal(eObjectActionIdle);
         return ((l_tObjectAction.m_bCompleted = (CObjectHandler::goal_reached())) == false);
         break;

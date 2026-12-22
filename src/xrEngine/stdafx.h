@@ -2,10 +2,6 @@
 
 #include "Common/Common.hpp"
 
-#ifndef INGAME_EDITOR
-#define INGAME_EDITOR
-#endif // #ifndef INGAME_EDITOR
-
 #   define IMGUI_ENABLE_VIEWPORTS
 
 #include "xrCore/xrCore.h"

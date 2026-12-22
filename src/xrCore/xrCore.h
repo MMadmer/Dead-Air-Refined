@@ -47,7 +47,6 @@
 #include "xrstring.h"
 #include "xr_resource.h"
 #include "Compression/rt_compressor.h"
-#include "xr_shared.h"
 #include "string_concatenations.h"
 #include "_flags.h"
 

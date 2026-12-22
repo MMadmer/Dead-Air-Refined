@@ -29,19 +29,10 @@
 #include "xrEngine/PerformanceAlert.hpp"
 
 #ifdef DEBUG
-//				void DBG_ObjAfterPhDataUpdate	( CPHObject *obj );
-//				void DBG_ObjBeforePhDataUpdate	( CPHObject *obj );
-//				void DBG_ObjAfterStep			( CPHObject *obj );
-//				void DBG_ObjBeforeStep			( CPHObject *obj );
-//				void DBG_ObjeAfterPhTune		( CPHObject *obj );
-//				void DBG_ObjBeforePhTune		( CPHObject *obj );
-//				void DBG_ObjAfterCollision		( CPHObject *obj );
-//				void DBG_ObjBeforeCollision		( CPHObject *obj );
 #endif
 //////////////////////////////////////////////////////////////
 //////////////CPHMesh///////////////////////////////////////////
 ///////////////////////////////////////////////////////////
-// BOOL		g_bDebugDumpPhysicsStep				= 0;
 CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
@@ -50,7 +41,6 @@ void create_physics_world(
 {
     ph_world = xr_new<CPHWorld>();
     VERIFY(os);
-    //		VERIFY( lo );
     ph_world->Create(mt, os, lo);
 }
 
@@ -87,7 +77,7 @@ void CPHWorld::OnRender() { debug_output().PH_DBG_Render(); }
 
 CPHWorld::CPHWorld()
     : m_object_space(nullptr), m_level_objects(nullptr), m_default_contact_shotmark(nullptr),
-      m_default_character_contact_shotmark(nullptr), physics_step_time_callback(nullptr)
+      m_default_character_contact_shotmark(nullptr)
 {
     disable_count = 0;
     m_frame_time = 0.f;
@@ -130,30 +120,15 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
     Device.AddSeqFrame(this, mt);
     m_commander = xr_new<CPHCommander>();
 
-// dVector3 extensions={2048,256,2048};
-/*
-Fbox	level_box		=	Level().ObjectSpace.GetBoundingVolume();
-Fvector level_size,level_center;
-level_box				.	getsize		(level_size);
-level_box				.	getcenter	(level_center);
-dVector3 extensions		=	{ level_size.x ,256.f,level_size.z};
-dVector3 center			=	{level_center.x,0.f,level_center.z};
-*/
-
     dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
 /// dWorldSetContactSurfaceLayer(phWorld,0.f);
-// phWorld->contactp.min_depth =0.f;
 
     ContactGroup = dJointGroupCreate(0);
     dWorldSetGravity(phWorld, 0, -Gravity(), 0); //-2.f*9.81f
     Mesh.Create(nullptr, phWorld);
 
-    // const  dReal k_p=2400000.f;//550000.f;///1000000.f;
-    // const dReal k_d=200000.f;
     dWorldSetERP(phWorld, ERP(world_spring, world_damping));
     dWorldSetCFM(phWorld, CFM(world_spring, world_damping));
-    // dWorldSetERP(phWorld,  0.2f);
-    // dWorldSetCFM(phWorld,  0.000001f);
     disable_count = 0;
     m_motion_ray = dCreateRayMotions(nullptr);
     phBoundaries.set(inl_ph_world().ObjectSpace().GetBoundingVolume());
@@ -198,20 +173,12 @@ void CPHWorld::OnFrame()
     stats.FrameStart();
 // Msg									("------------- physics: %d / %d",u32(Device.dwFrame),u32(m_steps_num));
 //calculate the flight of bullets
-/*
-Device.Statistic->TEST0.Begin		();
-Level().BulletManager().Update		();
-Device.Statistic->TEST0.End			();
-*/
 #ifdef DEBUG
-// DBG_DrawFrameStart();
-// DBG_DrawStatBeforeFrameStep();
 #endif
     stats.MovCollision.Begin();
     FrameStep(Device.fTimeDelta);
     stats.MovCollision.End();
 #ifdef DEBUG
-// DBG_DrawStatAfterFrameStep();
 
 #endif
     stats.FrameEnd();
@@ -230,8 +197,6 @@ void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 }
 
 //////////////////////////////////////////////////////////////////////////////
-// static dReal frame_time=0.f;
-static u32 start_time = 0;
 void CPHWorld::Step()
 {
 #ifdef DEBUG
@@ -379,12 +344,6 @@ void CPHWorld::Step()
     dJointGroupEmpty(ContactGroup); // this is to be called after PhDataUpdate!!!-the order is critical!!!
     ContactFeedBacks.empty();
     ContactEffectors.empty();
-
-    if (physics_step_time_callback)
-    {
-        physics_step_time_callback(start_time, start_time + u32(fixed_step * 1000));
-        start_time += u32(fixed_step * 1000);
-    };
 }
 
 void CPHWorld::StepTouch()
@@ -421,8 +380,6 @@ u32 CPHWorld::CalcNumSteps(u32 dTime)
     if (dTime < m_frame_time * 1000)
         return 0;
     u32 res = iCeil((float(dTime) - m_frame_time * 1000) / (fixed_step * 1000));
-    //	if (dTime < fixed_step*1000) return 0;
-    //	u32 res = iFloor((float(dTime) / 1000 / fixed_step)+0.5f);
     return res;
 };
 
@@ -437,8 +394,6 @@ void CPHWorld::FrameStep(dReal step)
 
     // step+=astep;
 
-    // const  dReal k_p=24000000.f;//550000.f;///1000000.f;
-    // const dReal k_d=400000.f;
     u32 it_number;
     float frame_time = m_frame_time;
     frame_time += step;
@@ -473,7 +428,6 @@ void CPHWorld::FrameStep(dReal step)
 #endif
     b_processing = true;
 
-    start_time = Device.dwTimeGlobal; // - u32(m_frame_time*1000);
     if (ph_console::g_bDebugDumpPhysicsStep && it_number > 20)
         Msg("!!! TOO MANY PHYSICS STEPS PER FRAME = %d !!!", it_number);
     for (u32 i = 0; i < it_number; ++i)
@@ -487,14 +441,11 @@ void CPHWorld::FrameStep(dReal step)
 void CPHWorld::AddObject(CPHObject* object)
 {
     m_objects.push_back(object);
-    // xr_list <CPHObject*> ::iterator i= m_objects.end();
-    // return (--m_objects.end());
 };
 void CPHWorld::AddRecentlyDisabled(CPHObject* object) { m_recently_disabled_objects.push_back(object); }
 void CPHWorld::RemoveFromRecentlyDisabled(PH_OBJECT_I i) { m_recently_disabled_objects.erase(i); }
 void CPHWorld::AddUpdateObject(CPHUpdateObject* object)
 {
-    //.	if(object->IsFreezed())m_freezed_update_objects.erase(i);
     m_update_objects.push_back(object);
 }
 
@@ -550,7 +501,6 @@ void CPHWorld::NetRelcase(CPhysicsShell* s)
         CPHUpdateObject* obj = (*i_update_object);
         ++i_update_object;
         obj->NetRelcase(s);
-        // obj->PhTune(fixed_step);
     }
 }
 

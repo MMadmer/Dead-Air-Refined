@@ -60,7 +60,6 @@ void CStalkerActionSolveZonePuzzle::initialize()
         (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
         m_stop_weapon_handling_time += ::Random32.random(30000) + 30000;
 
-    //	object().movement().set_desired_position	(0);
     object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeGamePath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
@@ -73,8 +72,6 @@ void CStalkerActionSolveZonePuzzle::initialize()
 void CStalkerActionSolveZonePuzzle::finalize()
 {
     inherited::finalize();
-
-    //	object().movement().set_desired_position	(0);
 
     if (!object().g_Alive())
         return;
@@ -108,7 +105,6 @@ CStalkerActionSmartTerrain::CStalkerActionSmartTerrain(CAI_Stalker* object, LPCS
 void CStalkerActionSmartTerrain::initialize()
 {
     inherited::initialize();
-    //	object().movement().set_desired_position		(0);
     object().movement().set_desired_direction(nullptr);
     object().movement().game_selector().set_selection_type(eSelectionTypeMask);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
@@ -135,7 +131,6 @@ void CStalkerActionSmartTerrain::initialize()
 void CStalkerActionSmartTerrain::finalize()
 {
     inherited::finalize();
-    //	object().movement().set_desired_position	(0);
     object().movement().game_selector().set_selection_type(eSelectionTypeRandomBranching);
 }
 

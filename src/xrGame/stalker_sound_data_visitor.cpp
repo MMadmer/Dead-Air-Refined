@@ -84,9 +84,4 @@ void CStalkerSoundDataVisitor::stock_visit(CStalkerSoundData* data)
 #endif //#ifdef DEBUG
     object().memory().make_object_visible_somewhen(data->object().memory().enemy().selected());
 
-    //	const MemorySpace::CHitObject	*m =
-    // data->object().memory().hit().hit(data->object().memory().enemy().selected());
-    //	if (!m)
-    //		return;
-    //	object().memory().hit().add		(*m);
 }

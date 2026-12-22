@@ -419,7 +419,6 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
             }
         }
     }
-    // Msg("Motions %d/%d %4d/%4d/%d, %s",p_cnt,m_cnt, m_load,m_total,m_r,N);
     MS->close();
 
     return bRes;
@@ -428,7 +427,6 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
 MotionVec* motions_value::bone_motions(const shared_str& bone_name)
 {
     const auto I = m_motions.find(bone_name);
-    // VERIFY (I != m_motions.end());
     if (I == m_motions.end())
         return nullptr;
 
@@ -436,12 +434,8 @@ MotionVec* motions_value::bone_motions(const shared_str& bone_name)
 }
 //-----------------------------------
 motions_container::motions_container() {}
-// extern shared_str s_bones_array_const;
 motions_container::~motions_container()
 {
-    // clean (false);
-    // clean (true);
-    // dump ();
     VERIFY(container.empty());
     // Igor:
     // s_bones_array_const = 0;

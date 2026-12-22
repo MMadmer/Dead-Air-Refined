@@ -205,30 +205,6 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
     m_shared = tree_wind_shared_acquire(
         xform.c, std::max(vis.box.vMax.y - xform.c.y, 1.f), foliage, toppled, foliage ? nullptr : &vis.box);
 
-    /*if (RImplementation.o.ffp && dcl_equal(vFormat, mu_model_decl_unpacked))
-    {
-        const size_t vertices_size = vCount * sizeof(mu_model_vert_unpacked);
-
-        const auto new_buffer = xr_new<VertexStagingBuffer>();
-        new_buffer->Create(vertices_size);
-
-        auto vert_new = static_cast<mu_model_vert_unpacked*>(new_buffer->Map());
-        const auto vert_orig = static_cast<mu_model_vert_unpacked*>(p_rm_Vertices->Map(vBase, vertices_size, true)); // read-back
-        CopyMemory(vert_new, vert_orig, vertices_size);
-
-        for (size_t i = 0; i < vCount; ++i)
-        {
-            //vert_new->P.mul(xform.j);
-            ++vert_new;
-        }
-
-        new_buffer->Unmap(true);
-        p_rm_Vertices->Unmap(false);
-        _RELEASE(p_rm_Vertices);
-        p_rm_Vertices = new_buffer;
-        vBase = 0;
-    }*/
-
     // Geom
     rm_geom.create(vFormat, *p_rm_Vertices, *p_rm_Indices);
 

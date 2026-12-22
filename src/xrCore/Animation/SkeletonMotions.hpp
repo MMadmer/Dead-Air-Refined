@@ -40,13 +40,6 @@ struct CKeyQT16
 {
     s16 x1, y1, z1;
 };
-/*
-struct CKeyQT
-{
-// s8 x,y,z;
-s16 x1,y1,z1;
-};
-*/
 #pragma pack(pop)
 
 //*** Motion Data *********************************************************************************
@@ -258,8 +251,6 @@ protected:
 
 public:
     bool create(shared_str key, IReader* data, vecBones* bones); //{ motions_value* v =
-    // g_pMotionsContainer->dock(key,data,bones); if (0!=v)
-    // v->m_dwReference++; destroy(); p_ = v; }
     bool create(
         shared_motions const& rhs); // { motions_value* v = rhs.p_; if (0!=v) v->m_dwReference++; destroy(); p_ = v; }
 public:

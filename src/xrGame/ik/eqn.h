@@ -19,7 +19,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -88,13 +87,11 @@ struct PsiEquation
     float eval(float psi) const
     {
         return sin_and_cos(psi, alpha, beta) + xi;
-        // return alpha*cos(psi) + beta*sin(psi) + xi;
     }
 
     float deriv(float psi) const
     {
         return sin_and_cos(psi, beta, -alpha);
-        // return -alpha*sin(psi) + beta*cos(psi);
     }
 
     //

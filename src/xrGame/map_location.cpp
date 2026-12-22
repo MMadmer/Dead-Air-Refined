@@ -39,8 +39,6 @@ CMapLocation::CMapLocation(pcstr type, u16 object_id)
     DisablePointer();
     EnableSpot();
 
-    if (!IsGameTypeSingle())
-        m_cached.m_LevelName = Level().name();
 }
 
 void CMapLocation::destroy()
@@ -358,11 +356,10 @@ bool CMapLocation::Update() // returns actual
 
     IGameObject* pObject = Level().Objects.net_Find(m_objectID);
 
-    if (m_owner_se_object || (!IsGameTypeSingle() && pObject))
+    if (m_owner_se_object)
     {
         m_cached.m_Actuality = true;
-        if (IsGameTypeSingle())
-            CalcLevelName();
+        CalcLevelName();
 
         CalcPosition();
     }
@@ -399,26 +396,23 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
             return;
         }
 
-        if (IsGameTypeSingle())
+        CGameTask* ml_task = Level().GameTaskManager().HasGameTask(this, true);
+        if (ml_task)
         {
-            CGameTask* ml_task = Level().GameTaskManager().HasGameTask(this, true);
-            if (ml_task)
+            CGameTask* storyTask = Level().GameTaskManager().ActiveTask(eTaskTypeStoryline);
+            CGameTask* additionalTask = Level().GameTaskManager().ActiveTask(eTaskTypeAdditional);
+            const bool border_show = ml_task == storyTask || ml_task == additionalTask;
+            if (m_minimap_spot)
             {
-                CGameTask* storyTask = Level().GameTaskManager().ActiveTask(eTaskTypeStoryline);
-                CGameTask* additionalTask = Level().GameTaskManager().ActiveTask(eTaskTypeAdditional);
-                const bool border_show = ml_task == storyTask || ml_task == additionalTask;
-                if (m_minimap_spot)
-                {
-                    m_minimap_spot->show_static_border(border_show);
-                }
-                if (m_level_spot)
-                {
-                    m_level_spot->show_static_border(border_show);
-                }
-                if (m_complex_spot)
-                {
-                    m_complex_spot->show_static_border(border_show);
-                }
+                m_minimap_spot->show_static_border(border_show);
+            }
+            if (m_level_spot)
+            {
+                m_level_spot->show_static_border(border_show);
+            }
+            if (m_complex_spot)
+            {
+                m_complex_spot->show_static_border(border_show);
             }
         }
 
@@ -445,14 +439,11 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
             map->AttachChild(sp);
         }
 
-        if (IsGameTypeSingle())
+        CMapSpot* s = GetSpotBorder(sp);
+        if (s)
         {
-            CMapSpot* s = GetSpotBorder(sp);
-            if (s)
-            {
-                s->SetWndPos(sp->GetWndPos());
-                map->AttachChild(s);
-            }
+            s->SetWndPos(sp->GetWndPos());
+            map->AttachChild(s);
         }
 
         bool b_pointer = (GetSpotPointer(sp) && map->NeedShowPointer(wnd_rect));
@@ -486,19 +477,10 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
             //xr_vector<u32>::reverse_iterator it_e = map_point_path.rend();
 
             xr_vector<CLevelChanger*>::iterator lit = g_lchangers.begin();
-            // xr_vector<CLevelChanger*>::iterator lit_e = g_lchangers.end();
             bool bDone = false;
             // for(; (it!=it_e)&&(!bDone) ;++it){
             //	for(lit=g_lchangers.begin();lit!=lit_e; ++lit){
 
-            //		if((*it)==(*lit)->ai_location().game_vertex_id() )
-            //		{
-            //			bDone = true;
-            //			break;
-            //		}
-
-            //	}
-            //}
             static bool bbb = false;
             if (!bDone && bbb)
             {
@@ -575,28 +557,25 @@ void CMapLocation::UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp)
         Fvector ttt;
         ttt.set(tt.x, 0.0f, tt.y);
 
-        if (IsGameTypeSingle())
+        float dist_to_target = Level().CurrentEntity()->Position().distance_to(ttt);
+        CGameTask* task = Level().GameTaskManager().HasGameTask(this, true);
+        if (task)
         {
-            float dist_to_target = Level().CurrentEntity()->Position().distance_to(ttt);
-            CGameTask* task = Level().GameTaskManager().HasGameTask(this, true);
-            if (task)
-            {
-                map->SetPointerDistance(dist_to_target);
-            }
-
-            u32 clr = sp->GetTextureColor();
-            u32 a = 0xff;
-            if (dist_to_target >= 0.0f && dist_to_target < 10.0f)
-                a = 255;
-            else if (dist_to_target >= 10.0f && dist_to_target < 50.0f)
-                a = 200;
-            else if (dist_to_target >= 50.0f && dist_to_target < 100.0f)
-                a = 150;
-            else
-                a = 100;
-
-            sp->SetTextureColor(subst_alpha(clr, a));
+            map->SetPointerDistance(dist_to_target);
         }
+
+        u32 clr = sp->GetTextureColor();
+        u32 a = 0xff;
+        if (dist_to_target >= 0.0f && dist_to_target < 10.0f)
+            a = 255;
+        else if (dist_to_target >= 10.0f && dist_to_target < 50.0f)
+            a = 200;
+        else if (dist_to_target >= 50.0f && dist_to_target < 100.0f)
+            a = 150;
+        else
+            a = 100;
+
+        sp->SetTextureColor(subst_alpha(clr, a));
     }
 }
 

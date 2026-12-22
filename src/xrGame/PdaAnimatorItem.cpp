@@ -10,8 +10,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "Inventory.h"
 #include "Torch.h"
-#include "UIGameCustom.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "player_hud.h"
 #include "ui/UIPdaWnd.h"
 
@@ -96,7 +95,7 @@ void CPdaAnimatorItem::enter_focus()
     // CUIPdaWnd::StopAnyMove() is false. Time dilation matches the 2D dialog's behaviour:
     // on while the player is actually driving the screen. set_ui_focused BEFORE
     // FocusHeldDialog so any re-entrant zoom-out sees the guard armed.
-    if (CUIGameCustom* ui = CurrentGameUI())
+    if (CGameUI* ui = CurrentGameUI())
         if (CUIPdaWnd* pda = ui->GetPdaMenuPtr())
         {
             if (!m_ui_attached)
@@ -123,7 +122,7 @@ void CPdaAnimatorItem::OnZoomOut()
     m_want_focus = false;
     CWeaponMagazined::OnZoomOut();
     if (da_pda3d::ui_focused())
-        if (CUIGameCustom* ui = CurrentGameUI())
+        if (CGameUI* ui = CurrentGameUI())
             if (CUIPdaWnd* pda = ui->GetPdaMenuPtr())
             {
                 ui->UnfocusHeldDialog(pda);

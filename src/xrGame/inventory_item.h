@@ -36,7 +36,6 @@ class CPhysicsShellHolder;
 class NET_Packet;
 class CEatableItem;
 struct SPHNetState;
-struct net_update_IItem;
 
 class CInventoryOwner;
 
@@ -44,19 +43,6 @@ struct SHit;
 
 class CSE_ALifeInventoryItem;
 using mask_inv_num_items = typename CSE_ALifeInventoryItem::mask_num_items;
-
-struct net_update_IItem
-{
-    u32 dwTimeStamp;
-    SPHNetState State;
-};
-
-struct net_updateInvData
-{
-    xr_deque<net_update_IItem> NET_IItem;
-    u32 m_dwIStartTime;
-    u32 m_dwIEndTime;
-};
 
 class CInventoryItem : public CAttachableItem,
                        public CHitImmunity
@@ -80,8 +66,6 @@ protected:
         FUsingCondition = (1 << 6),
         FAllowSprint = (1 << 7),
         Fuseful_for_NPC = (1 << 8),
-        FInInterpolation = (1 << 9),
-        FInInterpolate = (1 << 10),
         FIsQuestItem = (1 << 11),
         FIsHelperItem = (1 << 12),
         FSystemItem = (1 << 13),
@@ -223,15 +207,9 @@ protected:
     shared_str m_icon_name;
 
 public:
-    virtual void make_Interpolation(){};
-    virtual void PH_B_CrPr(); // actions & operations before physic correction-prediction steps
-    virtual void PH_I_CrPr(); // actions & operations after correction before prediction steps
 #ifdef DEBUG
-    virtual void PH_Ch_CrPr(); //
 #endif
-    virtual void PH_A_CrPr(); // actions & operations after phisic correction-prediction steps
 
-    virtual void net_Import(NET_Packet& P); // import from server
     virtual void net_Export(NET_Packet& P); // export to server
 
 public:
@@ -246,9 +224,6 @@ public:
     virtual void UpdateXForm();
 
 protected:
-    net_updateInvData* m_net_updateData{};
-    net_updateInvData* NetSync();
-    void CalculateInterpolationParams();
 
 public:
     virtual bool net_Spawn(CSE_Abstract* DC);
@@ -327,8 +302,6 @@ public:
 #endif // DEBUG
 
     IC Upgrades_type const& upgardes() const;
-    virtual void Interpolate();
-    float interpolate_states(net_update_IItem const& first, net_update_IItem const& last, SPHNetState& current);
 
 protected:
     virtual void net_Spawn_install_upgrades(CSE_Abstract* DC);
@@ -343,10 +316,7 @@ protected:
         pcstr section, pcstr name, T (CInifile::*method)(pcstr, pcstr) const, T& value, bool test);
 
     void net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_inv_num_items& num_items);
-    void net_Import_PH_Params(NET_Packet& P, net_update_IItem& N, mask_inv_num_items& num_items);
 
-    bool m_just_after_spawn;
-    bool m_activated;
 
 public:
     IC bool is_helper_item() { return !!m_flags.test(FIsHelperItem); }

@@ -43,7 +43,7 @@
 #include "damage_manager.h" //Alundaio: For set_visual
 #include "ai/phantom/phantom.h"
 
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ui/UIActorMenu.h"
 #include "InventoryBox.h"
 #include "HudItem.h"
@@ -65,11 +65,7 @@ BIND_FUNCTION10(&object(), CScriptGameObject::Direction, CGameObject, Direction,
 BIND_FUNCTION10(&object(), CScriptGameObject::Mass, CPhysicsShellHolder, GetMass, float, float(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::ID, CGameObject, ID, u16, u16(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::getVisible, CGameObject, getVisible, BOOL, FALSE);
-// BIND_FUNCTION01	(&object(),	CScriptGameObject::setVisible,			CGameObject,	setVisible,			BOOL,
-// BOOL);
 BIND_FUNCTION10(&object(), CScriptGameObject::getEnabled, CGameObject, getEnabled, BOOL, FALSE);
-// BIND_FUNCTION01	(&object(),	CScriptGameObject::setEnabled,			CGameObject,	setEnabled,			BOOL,
-// BOOL);
 BIND_FUNCTION10(&object(), CScriptGameObject::story_id, CGameObject, story_id, ALife::_STORY_ID, ALife::_STORY_ID(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::DeathTime, CEntity, GetLevelDeathTime, u32, 0);
 BIND_FUNCTION10(&object(), CScriptGameObject::MaxHealth, CEntity, GetMaxHealth, float, -1);
@@ -850,15 +846,6 @@ bool CScriptGameObject::Use(CScriptGameObject* obj)
     CInventoryOwner* pOtherOwner = smart_cast<CInventoryOwner*>(&object());
     if (!pOtherOwner)
         return ret;
-
-    /*
-        CEntityAlive* e = smart_cast<CEntityAlive*>(pOtherOwner);
-        if (e && e->g_Alive())
-        {
-            actor->RunTalkDialog(pOtherOwner, false);
-            return true;
-        }
-        */
 
     ActorMenu.SetActor(actor);
     ActorMenu.SetPartner(pOtherOwner);

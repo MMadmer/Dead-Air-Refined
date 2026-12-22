@@ -10,7 +10,6 @@
 #include "alife_spawn_registry.h"
 #include "xms_game.h"
 #include "Common/object_broker.h"
-#include "game_base.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
 

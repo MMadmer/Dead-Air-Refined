@@ -12,7 +12,7 @@
 #include "xrCommon/xr_stack.h"
 
 class CUICursor;
-class CUIGameCustom;
+class CGameUI;
 
 class XRUICORE_API UICore : public CDeviceResetNotifier, public CUIResetNotifier
 {

@@ -5,12 +5,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// extern Fvector du_cone_vertices[DU_CONE_NUMVERTEX];
-
 
 void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
 {
-    // if (L->flags.type != IRender_Light::SPOT) return;
     if (!L->flags.bVolumetric)
         return;
 
@@ -93,52 +90,19 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
 
     //	Calculate camera space AABB
     // xform BB
-    /*
-    Fbox	BB;
-    Fvector	rr; rr.set(L->spatial.sphere.R,L->spatial.sphere.R,L->spatial.sphere.R);
-    BB.setb	(L->spatial.sphere.P, rr);
-
-    Fbox	bbp; bbp.invalidate();
-    for (u32 i=0; i<8; i++)		{
-        Fvector		pt;
-        BB.getpoint	(i,pt);
-        //Device.mFullTransform.transform	(pt);
-        Device.mFullTransform.transform	(mView);
-        bbp.modify	(pt);
-    }
-    */
 
     //	Calculate camera space AABB
     //	Adjust AABB according to the adjusted distance for the light volume
     Fbox aabb;
 
-    // float	scaledRadius = L->spatial.sphere.R * (1+L->m_volumetric_distance)*0.5f;
     float scaledRadius = L->spatial.sphere.R * L->m_volumetric_distance;
     Fvector rr = Fvector().set(scaledRadius, scaledRadius, scaledRadius);
     Fvector pt = L->spatial.sphere.P;
     pt.sub(L->position);
     pt.mul(L->m_volumetric_distance);
     pt.add(L->position);
-    //	Don't adjust AABB
-    // float	scaledRadius = L->spatial.sphere.R;
-    // Fvector	rr = Fvector().set(scaledRadius,scaledRadius,scaledRadius);
-    // Fvector pt = L->spatial.sphere.P;
     Device.mView.transform(pt);
     aabb.setb(pt, rr);
-    /*
-        //	Calculate presise AABB assuming we are drawing for the spot light
-        {
-            aabb.invalidate();
-            Fmatrix	transform;
-            transform.mul( Device.mView, L->m_xform);
-            for (u32 i=0; i<DU_CONE_NUMVERTEX; ++i)
-            {
-                Fvector		pt = du_cone_vertices[i];
-                transform.transform(pt);
-                aabb.modify(pt);
-            }
-        }
-    */
     // Common constants
     float fQuality = L->m_volumetric_quality;
     int iNumSlises = int(float(VOLUMETRIC_SLICES) * fQuality);
@@ -160,20 +124,6 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
 
     // Draw volume with projective texgen
     {
-        /*
-        // Select shader
-        u32		_id					= 0;
-        if (L->flags.bShadow)		{
-            bool	bFullSize			= (L->X.S.size == RImplementation.o.smapsize);
-            if (L->X.S.transluent)	_id	= SE_L_TRANSLUENT;
-            else if		(bFullSize)	_id	= SE_L_FULLSIZE;
-            else					_id	= SE_L_NORMAL;
-        } else {
-            _id						= SE_L_UNSHADOWED;
-            m_Shadow				= m_Lmap;
-        }
-        cmd_list.set_Element			(shader->E[ _id ]	);
-        */
 
         cmd_list.set_Element(shader->E[0]);
 
@@ -200,7 +150,6 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
             //	Transform frustum to clip space
             Fmatrix PlaneTransform;
             PlaneTransform.transpose(Device.mInvFullTransform);
-            // HW.pDevice->SetRenderState(gvk::RS_CLIPPLANEENABLE, 0x3F);
 
             for (int i = 0; i < 6; ++i)
             {
@@ -209,33 +158,8 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
                 PlaneTransform.transform(TransformedPlane, ClipPlane);
                 TransformedPlane.mul(-1.0f);
                 cmd_list.set_ca(strFrustumClipPlane, i, TransformedPlane);
-                // HW.pDevice->SetClipPlane( i, &TransformedPlane.x);
             }
-            /*
-            for ( int i=0; i<6; ++i)
-            {
-                Fvector4	TransformedPlane;
-                ClipTransform.transform(TransformedPlane, UnitClipPlanes[i]);
-                TransformedPlane.normalize_as_plane();
-                cmd_list.set_ca(strOOBBClipPlane, i, TransformedPlane);
-            }
-            */
 
-            /*
-            //	Transform frustum to clip space
-            Fmatrix PlaneTransform;
-            PlaneTransform.transpose(Device.mInvFullTransform);
-            HW.pDevice->SetRenderState(gvk::RS_CLIPPLANEENABLE, 0x3F);
-
-            for ( int i=0; i<6; ++i)
-            {
-                Fvector4	&ClipPlane = *(Fvector4*)&ClipFrustum.planes[i].n.x;
-                Fvector4	TransformedPlane;
-                PlaneTransform.transform(TransformedPlane, ClipPlane);
-                TransformedPlane.mul(-1.0f);
-                HW.pDevice->SetClipPlane( i, &TransformedPlane.x);
-            }
-            */
         }
 
         /*
@@ -275,16 +199,6 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         //	Restore clip planes
         cmd_list.set_ClipPlanes(FALSE, (Fmatrix*)nullptr, 0);
     }
-    /*
-        // blend-copy
-        if (!RImplementation.o.fp16_blend)	{
-            u_setrt						(rt_Accumulator,NULL,NULL,get_base_zb());
-            cmd_list.set_Element			(s_accum_mask->E[SE_MASK_ACCUM_VOL]	);
-            cmd_list.set_c				("m_texgen",		m_Texgen);
-            cmd_list.set_c				("m_texgen_J",		m_Texgen_J	);
-            draw_volume					(L);
-        }
-    */
     cmd_list.set_Scissor(nullptr);
 }
 } // namespace xray::render::RENDER_NAMESPACE

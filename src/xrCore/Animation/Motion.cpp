@@ -508,7 +508,6 @@ void CSMotion::SortBonesBySkeleton(BoneVec& bones)
             for (size_t ch = 0; ch < ctMaxChannel; ++ch)
             {
                 bm.envs[ch] = xr_new<CEnvelope>();
-                //. bm.envs[ch]->Load_2(F);
             }
             bm.envs[ctPositionX]->InsertKey(0.0f, B->Offset().x);
             bm.envs[ctPositionY]->InsertKey(0.0f, B->Offset().y);
@@ -535,7 +534,6 @@ void SAnimParams::Set(CCustomMotion* M)
     Set((float)M->FrameStart(), (float)M->FrameEnd(), M->FPS());
     t_current = min_t;
     tmp = t_current;
-    // bPlay=true;
 }
 void SAnimParams::Update(float dt, float speed, bool loop)
 {

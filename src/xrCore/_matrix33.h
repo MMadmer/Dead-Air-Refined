@@ -275,7 +275,6 @@ public:
             d.set(b);
             z.set(0, 0, 0);
         }
-        // Log.Msg("eigen: too many iterations in Jacobi transform (%d).\n", i);
         return i;
     }
 #undef ROT

@@ -14,7 +14,6 @@ class CClimableObject : public CPhysicsShellHolder,
 #endif
 {
     using inherited = CPhysicsShellHolder;
-    // CPHLeaderGeomShell* m_pStaticShell;
     IPHStaticGeomShell* m_pStaticShell;
     Fobb m_box;
     Fvector m_axis;

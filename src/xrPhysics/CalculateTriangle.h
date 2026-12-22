@@ -14,8 +14,6 @@
 #pragma warning(disable : 4267)
 ICF void GetNormal(CDB::TRI* XTri, Fvector& n, const Fvector* V_array)
 {
-    // VERIFY(g_pGameLevel);
-    // const Fvector* V_array=inl_ph_world().ObjectSpace().GetStaticVerts();
     Fvector sd1;
     sd1.sub(V_array[XTri->verts[1]], V_array[XTri->verts[0]]);
     Fvector sd2;
@@ -24,8 +22,6 @@ ICF void GetNormal(CDB::TRI* XTri, Fvector& n, const Fvector* V_array)
 }
 ICF void CalculateInitTriangle(CDB::TRI* XTri, Triangle& triangle, const Fvector* V_array)
 {
-    // VERIFY(g_pGameLevel);
-    // const Fvector* V_array=inl_ph_world().ObjectSpace().GetStaticVerts();
     const float* VRT[3] = {
         (dReal*)&V_array[XTri->verts[0]], (dReal*)&V_array[XTri->verts[1]], (dReal*)&V_array[XTri->verts[2]]};
     dVectorSub(triangle.side0, VRT[1], VRT[0]);
@@ -86,10 +82,6 @@ ICF bool TriContainPoint(const dReal* v0, const dReal* v1, const dReal* v2, cons
 }
 ICF bool TriContainPoint(Triangle* T, const float* pos, u16& c, const Fvector* V_array)
 {
-    // TriContainPoint(const dReal* v0,const dReal* v1,const dReal* v2,const dReal* triAx,const dReal* triSideAx0,const
-    // dReal* triSideAx1, const dReal* pos)
-    // VERIFY( g_pGameLevel );
-    // const Fvector* V_array=inl_ph_world().ObjectSpace().GetStaticVerts();
     CDB::TRI* XTri = T->T;
     const float* VRT[3] = {
         (dReal*)&V_array[XTri->verts[0]], (dReal*)&V_array[XTri->verts[1]], (dReal*)&V_array[XTri->verts[2]]};
@@ -183,12 +175,6 @@ ICF float DistToTri(Triangle* T, const float* pos, float* dir, float* p, ETriDis
     else
         tdist = 0.f;
     return tdist;
-    // u16 c2;
-    // float tdist2=DistToFragmenton(pos,VRT[0],VRT[1],p,dir,c);
-    // u16 c3;
-    // float tdist3=DistToFragmenton(pos,VRT[0],VRT[1],p,dir,c);
-    // u16 cc;float tdist;
-    // MIN_OF(tdist1,cc=c1;tdist=tdist1,tdist2,cc=c2;tdist=tdist2,tdist3,cc=c3;tdist=tdist3);
 
     // return _min(_min(DistToFragmenton(pos)))
 }

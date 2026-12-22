@@ -85,8 +85,6 @@ private:
     CAI_ObjectLocation* m_ai_location;
     ALife::_STORY_ID m_story_id;
     animation_movement_controller* m_anim_mov_ctrl;
-    bool m_bCrPr_Activated;
-    u32 m_dwCrPr_ActivationStep;
     mutable CScriptGameObject* m_lua_game_object;
     int m_script_clsid;
     u32 m_spawn_time;
@@ -125,8 +123,6 @@ public:
     virtual bool AlwaysTheCrow() override { return FALSE; }
     virtual bool AmICrow() const override { return !!Props.crow; }
     // Network
-    virtual bool Local() const override { return Props.net_Local; }
-    virtual bool Remote() const override { return !Props.net_Local; }
     virtual u16 ID() const override { return Props.net_ID; }
     virtual void setID(u16 _ID) override { Props.net_ID = _ID; }
     virtual bool GetTmpPreDestroy() const override { return Props.bPreDestroy; }
@@ -187,10 +183,6 @@ public:
     virtual bool getEnabled() const override { return Props.bEnabled; }
     virtual void setDestroy(bool _destroy) override;
     virtual bool getDestroy() const override { return Props.bDestroy; }
-    virtual void setLocal(bool _local) override { Props.net_Local = _local ? 1 : 0; }
-    virtual bool getLocal() const override { return Props.net_Local; }
-    virtual void setSVU(bool _svu) override { Props.net_SV_Update = _svu ? 1 : 0; }
-    virtual bool getSVU() const override { return Props.net_SV_Update; }
     virtual void setReady(bool _ready) override { Props.net_Ready = _ready ? 1 : 0; }
     virtual bool getReady() const override { return Props.net_Ready; }
     // functions used for avoiding most of the smart_cast
@@ -220,7 +212,7 @@ public:
     // Utilities
     // XXX: move out
     static void u_EventGen(NET_Packet& P, u32 type, u32 dest);
-    static void u_EventSend(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/);
+    static void u_EventSend(NET_Packet& P);
     // Methods
     virtual void Load(LPCSTR section) override;
     void PostLoad(LPCSTR section) override; //--#SM+#--
@@ -233,13 +225,8 @@ public:
     virtual void net_Load(IReader& reader) override;
     virtual bool net_SaveRelevant() override;
     virtual void net_Export(NET_Packet& packet) override {} // export to server
-    virtual void net_Import(NET_Packet& packet) override {} // import from server
     virtual bool net_Spawn(CSE_Abstract* entity) override;
     virtual void net_Destroy() override;
-    virtual void net_ImportInput(NET_Packet& packet) override {}
-    virtual bool net_Relevant() override { return getLocal(); } // send messages only if active and local
-    virtual void net_MigrateInactive(NET_Packet& packet) override { Props.net_Local = FALSE; }
-    virtual void net_MigrateActive(NET_Packet& packet) override { Props.net_Local = TRUE; }
     virtual void net_Relcase(IGameObject* O) override; // destroy all links to another objects
     virtual void save(NET_Packet& output_packet) override;
     virtual void load(IReader& input_packet);
@@ -258,7 +245,6 @@ public:
     void renderable_Attachments(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) override;
     virtual void OnEvent(NET_Packet& P, u16 type) override;
     virtual void Hit(SHit* pHDS) override {}
-    virtual void SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector Pos, Fvector Dir) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }
     bool IsGhost() const;
     //игровое имя объекта
@@ -296,18 +282,9 @@ public:
     virtual void reload(LPCSTR section) override;
     ///////////////////// network /////////////////////////////////////////
     virtual bool object_removed() const override { return m_bObjectRemoved; }
-    virtual void make_Interpolation() override {} // interpolation from last visible to corrected position/rotation
-    virtual void PH_B_CrPr() override {} // actions & operations before physic correction-prediction steps
-    virtual void PH_I_CrPr() override {} // actions & operations after correction before prediction steps
 #ifdef DEBUG
-    virtual void PH_Ch_CrPr() override {}
     virtual void dbg_DrawSkeleton() override;
 #endif
-    virtual void PH_A_CrPr() override {} // actions & operations after phisic correction-prediction steps
-    virtual void CrPr_SetActivationStep(u32 Step) override { m_dwCrPr_ActivationStep = Step; }
-    virtual u32 CrPr_GetActivationStep() override { return m_dwCrPr_ActivationStep; }
-    virtual void CrPr_SetActivated(bool Activate) override { m_bCrPr_Activated = Activate; }
-    virtual bool CrPr_IsActivated() override { return m_bCrPr_Activated; };
     ///////////////////////////////////////////////////////////////////////
     virtual const SRotation Orientation() const override
     {

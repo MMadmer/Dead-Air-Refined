@@ -11,8 +11,6 @@
 #include "debug_output.h"
 #endif
 static const float getting_on_dist = 0.3f;
-//static const float getting_out_dist = 0.4f;
-//static const float start_climbing_dist = 0.f;
 static const float stop_climbing_dist = 0.1f;
 static const float out_dist = 1.5f;
 
@@ -109,7 +107,6 @@ void CElevatorState::SwitchState(Estate new_state)
         (m_state == clbClimbingUp || m_state == clbClimbingDown))
         dBodySetGravityMode(m_character->get_body(), 1);
 
-    // if(new_state==clbDepart) InitDepart();
     NewState();
     m_state = new_state;
 }
@@ -153,8 +150,6 @@ void CElevatorState::UpdateStNearUp()
     Fvector d;
 
     if (m_ladder->InTouch(m_character) && m_character->CamDir().y < -M_PI / 20.f &&
-        // d.dotproduct(m_character->ControlAccel())<0.f&&
-        // ClimbDirection()<0.f&&
         m_ladder->DDToPlain(m_character, d) > m_character->FootRadius() / 3.f &&
         m_ladder->BeforeLadder(m_character, 0.1f))
         SwitchState(clbClimbingDown);
@@ -203,10 +198,6 @@ void CElevatorState::UpdateStClimbingDown()
     {
         m_character->ApplyForce(0.f, -m_character->Mass() * ph_world->Gravity(), 0.f);
     }
-    // if(to_ax-m_character->FootRadius()>out_dist)
-    //														SwitchState((clbNone));
-    // if(fis_zero(control_a))
-    //	m_character->ApplyForce(d,m_character->Mass());
 }
 
 void CElevatorState::UpdateStClimbingUp()
@@ -227,10 +218,6 @@ void CElevatorState::UpdateStClimbingUp()
         SwitchState(clbNearUp);
 
     UpdateClimbingCommon(d, to_ax, ca, control_a);
-    // if(to_ax-m_character->FootRadius()>out_dist)
-    //										SwitchState((clbNone));
-    // if(fis_zero(control_a))
-    //	m_character->ApplyForce(d,m_character->Mass());
 }
 void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, const Fvector& control_accel, float ca)
 {
@@ -242,7 +229,6 @@ void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, c
 #ifdef DEBUG
         if (debug_output().ph_dbg_draw_mask().test(phDbgLadder))
         {
-            //.			Msg("force applied");
         }
 #endif
         m_character->ApplyForce(d_to_ax, m_character->Mass() * ph_world->Gravity()); //
@@ -318,10 +304,6 @@ void CElevatorState::UpdateDepart()
             SwitchState(clbNearUp);
     }
 
-    // Fvector p;m_character->GetFootCenter(p);
-    // p.sub(m_start_position);
-    // if(	p.magnitude()>depart_dist ||
-    //	Device.dwTimeGlobal-m_start_time>depart_time)
     SwitchState(clbNoLadder);
 }
 
@@ -344,9 +326,6 @@ void CElevatorState::GetLeaderNormal(Fvector& dir)
         return;
     VERIFY(m_ladder && m_character);
     m_ladder->DDNorm(dir);
-    // Fvector d;
-    // m_ladder->DToAxis(m_character,d);
-    // if(dir.dotproduct(d)>0.f) dir.invert();
 }
 
 void CElevatorState::GetJumpDir(const Fvector& accel, Fvector& dir)

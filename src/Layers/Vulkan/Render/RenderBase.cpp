@@ -91,15 +91,12 @@ bool da_renderdoc_capture()
 
 void CRenderBase::OnDeviceDestroy(bool bKeepTextures)
 {
-    if (!GEnv.isDedicatedServer)
-    {
-        UIRenderImpl.DestroyUIGeom();
-        DUImpl.OnDeviceDestroy();
-        m_PortalFadeGeom.destroy();
-        m_PortalFadeShader.destroy();
-        m_SelectionShader.destroy();
-        m_WireShader.destroy();
-    }
+    UIRenderImpl.DestroyUIGeom();
+    DUImpl.OnDeviceDestroy();
+    m_PortalFadeGeom.destroy();
+    m_PortalFadeShader.destroy();
+    m_SelectionShader.destroy();
+    m_WireShader.destroy();
     destroy();
 
     Resources->OnDeviceDestroy(bKeepTextures);
@@ -176,14 +173,11 @@ void CRenderBase::OnDeviceCreate(const char* shName)
     Resources->OnDeviceCreate(shName);
     Resources->CompatibilityCheck();
     create();
-    if (!GEnv.isDedicatedServer)
-    {
-        m_WireShader.create("editor" DELIMITER "wire");
-        m_SelectionShader.create("editor" DELIMITER "selection");
-        m_PortalFadeShader.create("portal");
-        m_PortalFadeGeom.create(FVF::F_L, RImplementation.Vertex.Buffer(), nullptr);
-        UIRenderImpl.CreateUIGeom();
-    }
+    m_WireShader.create("editor" DELIMITER "wire");
+    m_SelectionShader.create("editor" DELIMITER "selection");
+    m_PortalFadeShader.create("portal");
+    m_PortalFadeGeom.create(FVF::F_L, RImplementation.Vertex.Buffer(), nullptr);
+    UIRenderImpl.CreateUIGeom();
 }
 
 void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)

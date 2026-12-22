@@ -35,7 +35,6 @@ IGame_Persistent::IGame_Persistent()
     eStart = Engine.Event.Handler_Attach("KERNEL:start", this);
     eStartLoad = Engine.Event.Handler_Attach("KERNEL:load", this);
     eDisconnect = Engine.Event.Handler_Attach("KERNEL:disconnect", this);
-    eStartMPDemo = Engine.Event.Handler_Attach("KERNEL:start_mp_demo", this);
 
     Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1);
     Device.seqAppActivate.Add(this);
@@ -61,7 +60,6 @@ IGame_Persistent::~IGame_Persistent()
     Engine.Event.Handler_Detach(eDisconnect, this);
     Engine.Event.Handler_Detach(eStartLoad, this);
     Engine.Event.Handler_Detach(eStart, this);
-    Engine.Event.Handler_Detach(eStartMPDemo, this);
 
     xr_delete(pEnvironment);
     xr_delete(m_pGShaderConstants); //--#SM+#--
@@ -182,23 +180,6 @@ int IGame_Persistent::Level_ID(pcstr name, pcstr ver, bool bSet)
     return result;
 }
 
-CInifile* IGame_Persistent::GetArchiveHeader(pcstr name, pcstr ver)
-{
-    for (const CLocatorAPI::archive& A : FS.m_archives)
-    {
-        if (!A.header)
-            continue;
-
-        cpcstr ln = A.header->r_string("header", "level_name");
-        cpcstr lv = A.header->r_string("header", "level_ver");
-        if (0 == xr_stricmp(ln, name) && 0 == xr_stricmp(lv, ver))
-        {
-            return A.header;
-        }
-    }
-    return nullptr;
-}
-
 void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
 {
     if (E == eStart)
@@ -230,7 +211,7 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
     }
     else if (E == eDisconnect)
     {
-        if (pInput != nullptr && true == Engine.Event.Peek("KERNEL:quit"))
+        if (pInput != nullptr == Engine.Event.Peek("KERNEL:quit"))
             pInput->GrabInput(false);
 
         if (g_pGameLevel)
@@ -249,31 +230,6 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
             }
         }
         Disconnect();
-    }
-    else if (E == eStartMPDemo)
-    {
-        pstr demo_file = pstr(P1);
-
-        R_ASSERT(nullptr == g_pGameLevel);
-
-        Console->Execute("main_menu off");
-        Console->Hide();
-        Device.Reset(false);
-
-        g_pGameLevel = CreateLevel();
-        VERIFY(g_pGameLevel);
-        const shared_str server_options = g_pGameLevel->OpenDemoFile(demo_file);
-
-        //-----------------------------------------------------------
-        PreStart(server_options.c_str());
-        //-----------------------------------------------------------
-
-        LoadBegin();
-        Start(""); // server_options.c_str()); - no prefetch !
-        g_pGameLevel->net_StartPlayDemo();
-        LoadEnd();
-
-        xr_free(demo_file);
     }
 }
 
@@ -409,26 +365,15 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
         string512 buff;
         u8 tip_num;
         luabind::functor<u8> m_functor;
-        const bool is_single = !xr_strcmp(m_game_params.m_game_type, "single");
-        if (is_single)
-        {
-            if (GEnv.ScriptEngine->functor("loadscreen.get_tip_number", m_functor))
-                tip_num = m_functor(map_name.c_str());
-            else
-                noTips = true;
-        }
+        if (GEnv.ScriptEngine->functor("loadscreen.get_tip_number", m_functor))
+            tip_num = m_functor(map_name.c_str());
         else
-        {
-            if (GEnv.ScriptEngine->functor("loadscreen.get_mp_tip_number", m_functor))
-                tip_num = m_functor(map_name.c_str());
-            else
-                noTips = true;
-        }
+            noTips = true;
         if (noTips)
             return;
 
         string64 tip_id;
-        xr_sprintf(tip_id, is_single ? "ls_tip_%d" : "ls_mp_tip_%d", tip_num);
+        xr_sprintf(tip_id, "ls_tip_%d", tip_num);
 
         // The tip is shown whole or not at all. A string the game does not define comes back as its
         // raw id, and a game can replace the tips while leaving the number caption out.
@@ -464,10 +409,10 @@ void IGame_Persistent::LoadStage(bool draw /*= true*/)
         phase_timer.Start();
     }
 
-    if (GameType() == 1 && !xr_strcmp(m_game_params.m_alife, "alife"))
-        max_load_stage = 18;
+    if (GameType() == eGameIDSingle && !xr_strcmp(m_game_params.m_alife, "alife"))
+        max_load_stage = 17;
     else
-        max_load_stage = 14;
+        max_load_stage = 13;
 
     m_pLoadingScreen->Show(true);
     m_pLoadingScreen->Update(load_stage, max_load_stage);
@@ -492,11 +437,7 @@ void IGame_Persistent::LoadDraw() const
     if (!Device.RenderBegin())
         return;
 
-    // XXX: fix dedicated server
-    //if (GEnv.isDedicatedServer)
-    //    Console->OnRender();
-    //else
-        load_draw_internal();
+    load_draw_internal();
 
     Device.RenderEnd();
     if (g_load_asked.armed)
@@ -591,7 +532,6 @@ void IGame_Persistent::OnFrame()
     // Destroy inactive particle systems
     while (ps_destroy.size())
     {
-        // u32 cnt = ps_destroy.size();
         CPS_Instance* psi = ps_destroy.back();
         VERIFY(psi);
         if (psi->Locked())

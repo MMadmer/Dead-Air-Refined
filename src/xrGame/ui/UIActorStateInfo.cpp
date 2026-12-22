@@ -22,7 +22,7 @@
 #include "location_manager.h"
 #include "player_hud.h"
 #include "UIMainIngameWnd.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "Actor.h"
 #include "ActorCondition.h"
 #include "EntityCondition.h"
@@ -323,7 +323,6 @@ void ui_actor_state_wnd::update_round_states(EStateType stt_type, float initial,
 
     if (!state->set_progress(progress))
     {
-        //state->set_progress_shape(arrow);
         state->set_arrow(arrow); // 0..1
         state->set_text(arrow); // 0..1
     }
@@ -341,12 +340,6 @@ void ui_actor_state_wnd::UpdateHitZone()
     if (m_state[stt_main])
         m_state[stt_main]->set_arrow(wnd->get_main_sensor_value());
 
-    /*
-    m_state[stt_fire]->set_arrow(wnd->get_zone_cur_power(ALife::eHitTypeBurn));
-    m_state[stt_radia]->set_arrow(nd->get_zone_cur_power(ALife::eHitTypeRadiation));
-    m_state[stt_acid]->set_arrow(wnd->get_zone_cur_power(ALife::eHitTypeChemicalBurn));
-    m_state[stt_psi]->set_arrow(wnd->get_zone_cur_power(ALife::eHitTypeTelepatic));
-    */
 }
 
 void ui_actor_state_wnd::Draw()

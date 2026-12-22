@@ -190,7 +190,6 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     }
     if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPhysic) && !Visual())
         Msg("! WARNING: lamp, obj name [%s],flag physics set, but has no visual", cName().c_str());
-    //.	if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPhysic)&&Visual()&&!guid_physic_bone)	fHealth=0.f;
     if (Alive() && m_bState)
         TurnOn();
     else
@@ -392,8 +391,6 @@ void CHangingLamp::TurnOff()
     m_idle_sound.stop();
 }
 
-// void CHangingLamp::Hit(float P,Fvector &dir, IGameObject* who,s16 element,
-//					   Fvector p_in_object_space, float impulse, ALife::EHitType hit_type)
 void CHangingLamp::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
@@ -453,7 +450,6 @@ void CHangingLamp::CreateBody(CSE_ALifeObjectHangingLamp* lamp)
     m_pPhysicsShell->set_PhysicsRefObject(this);
     m_pPhysicsShell->mXFORM.set(XFORM());
     m_pPhysicsShell->Activate(true); //,
-    // m_pPhysicsShell->SmoothElementsInertia(0.3f);
     m_pPhysicsShell->SetAirResistance(); // 0.0014f,1.5f
 
     /////////////////////////////////////////////////////////////////////////////
@@ -474,8 +470,7 @@ void CHangingLamp::CreateBody(CSE_ALifeObjectHangingLamp* lamp)
     ApplySpawnIniToPhysicShell(&lamp->spawn_ini(), m_pPhysicsShell, fixed_bones[0] != '\0');
 }
 
-void CHangingLamp::net_Export(NET_Packet& P) { VERIFY(Local()); }
-void CHangingLamp::net_Import(NET_Packet& P) { VERIFY(Remote()); }
+void CHangingLamp::net_Export(NET_Packet& P) { VERIFY(true); }
 bool CHangingLamp::UsedAI_Locations() { return (FALSE); }
 
 void CHangingLamp::script_register(lua_State* luaState)

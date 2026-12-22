@@ -79,9 +79,7 @@ union GameObjectProperties
         u32 bEnabled : 1;
         u32 bVisible : 1;
         u32 bDestroy : 1;
-        u32 net_Local : 1;
         u32 net_Ready : 1;
-        u32 net_SV_Update : 1;
         u32 crow : 1;
         u32 bPreDestroy : 1;
     };
@@ -100,8 +98,6 @@ public:
     using CALLBACK_VECTOR = svector<visual_callback, 6>;
     using CALLBACK_VECTOR_IT = CALLBACK_VECTOR::iterator;
     using CScriptCallbackExVoid = CScriptCallbackEx<void>;
-    // typedef xr_map<GameObject::ECallbackType, CScriptCallbackExVoid> CALLBACK_MAP;
-    // typedef CALLBACK_MAP::iterator CALLBACK_MAP_IT;
 
     ~IGameObject() override = 0;
 // derived interfaces: some functions declared as final in base classes
@@ -147,10 +143,6 @@ public:
     virtual void SetUpdateFrame(u32 value) = 0;
     virtual u32 GetCrowUpdateFrame() const = 0;
     virtual void SetCrowUpdateFrame(u32 value) = 0;
-// Crow-MODE
-// if (object_is_visible)
-// if (object_is_near)
-// if (object_is_crow_always)
 #ifdef DEBUG
     virtual void DBGGetProps(GameObjectProperties& p) const = 0;
 #endif
@@ -159,8 +151,6 @@ public:
     virtual bool AlwaysTheCrow() = 0;
     virtual bool AmICrow() const = 0;
     // Network
-    virtual bool Local() const = 0;
-    virtual bool Remote() const = 0;
     virtual u16 ID() const = 0;
     virtual void setID(u16 id) = 0;
     virtual bool Ready() = 0;
@@ -208,10 +198,6 @@ public:
     virtual bool getEnabled() const = 0;
     virtual void setDestroy(bool _destroy) = 0;
     virtual bool getDestroy() const = 0;
-    virtual void setLocal(bool _local) = 0;
-    virtual bool getLocal() const = 0;
-    virtual void setSVU(bool _svu) = 0;
-    virtual bool getSVU() const = 0;
     virtual void setReady(bool _ready) = 0;
     virtual bool getReady() const = 0;
     // ~Properties
@@ -267,26 +253,19 @@ public:
     // Utilities
     // XXX: move out
     // static void u_EventGen(NET_Packet& P, u32 type, u32 dest);
-    // static void u_EventSend(NET_Packet& P, u32 dwFlags = DPNSEND_GUARANTEED);
     // Methods
     // object serialization
     virtual void net_Save(NET_Packet& packet) = 0;
     virtual void net_Load(IReader& reader) = 0;
     virtual bool net_SaveRelevant() = 0;
     virtual void net_Export(NET_Packet& packet) = 0; // export to server
-    virtual void net_Import(NET_Packet& packet) = 0; // import from server
     virtual bool net_Spawn(CSE_Abstract* entity) = 0;
     virtual void net_Destroy() = 0;
-    virtual void net_ImportInput(NET_Packet& packet) = 0;
-    virtual bool net_Relevant() = 0; // relevant for export to server
-    virtual void net_MigrateInactive(NET_Packet& packet) = 0;
-    virtual void net_MigrateActive(NET_Packet& packet) = 0;
     virtual void net_Relcase(IGameObject* obj) = 0; // destroy all links to another objects
     virtual void save(NET_Packet& packet) = 0;
     virtual void load(IReader& reader) = 0;
     virtual void OnEvent(NET_Packet& packet, u16 type) = 0;
     virtual void Hit(SHit* hit) = 0;
-    virtual void SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector pos, Fvector dir) = 0;
     virtual bool BonePassBullet(int boneId) = 0;
     // игровое имя объекта
     virtual pcstr Name() const = 0;
@@ -313,18 +292,9 @@ public:
     virtual void reload(pcstr section) = 0;
     // network
     virtual bool object_removed() const = 0;
-    virtual void make_Interpolation() = 0; // interpolation from last visible to corrected position/rotation
-    virtual void PH_B_CrPr() = 0; // actions & operations before physic correction-prediction steps
-    virtual void PH_I_CrPr() = 0; // actions & operations after correction before prediction steps
 #ifdef DEBUG
-    virtual void PH_Ch_CrPr() = 0;
     virtual void dbg_DrawSkeleton() = 0;
 #endif
-    virtual void PH_A_CrPr() = 0; // actions & operations after phisic correction-prediction steps
-    virtual void CrPr_SetActivationStep(u32 step) = 0;
-    virtual u32 CrPr_GetActivationStep() = 0;
-    virtual void CrPr_SetActivated(bool activate) = 0;
-    virtual bool CrPr_IsActivated() = 0;
     // ~network
     virtual const SRotation Orientation() const = 0;
     virtual bool use_parent_ai_locations() const = 0;

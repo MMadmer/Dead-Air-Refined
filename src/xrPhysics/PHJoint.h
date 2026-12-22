@@ -284,6 +284,4 @@ IC void axis_angleA(const Fmatrix& m, const Fvector& axis, float& angle)
     angle = acosf(cosinus);
     if (sinus < 0.f)
         angle = -angle;
-    // if(angle>M_PI) angle=angle-2.f*M_PI;
-    // if(angle<-M_PI) angle=angle+2.f*M_PI;
 }

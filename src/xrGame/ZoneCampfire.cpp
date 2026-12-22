@@ -10,17 +10,6 @@
 //  Rain puts campfires out. Off restores the pre-1.4.1 behaviour, where a fire in the open
 //  burned through a thunderstorm.
 int g_dar_rain_douses_fires = 1;
-/*
-CZoneCampfire* g_zone = NULL;
-void turn_zone()
-{
-    if(!g_zone) return;
-    if(g_zone->is_on())
-        g_zone->turn_off_script();
-    else
-        g_zone->turn_on_script();
-}
-*/
 namespace
 {
 xr_vector<CZoneCampfire*> s_campfires;

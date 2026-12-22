@@ -38,7 +38,6 @@ CUIHudStatesWnd::CUIHudStatesWnd()
 
     m_health_blink = pSettings->read_if_exists<float>("actor_condition", "hud_health_blink", 0.f);
     clamp(m_health_blink, 0.0f, 1.0f);
-    //-	Load_section();
 }
 
 void CUIHudStatesWnd::reset_ui()
@@ -149,7 +148,6 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     m_lanim_name = xml.ReadAttrib("indik_rad", 0, "light_anim", "");
 
     m_ui_weapon_sign_ammo = UIHelper::CreateStatic(xml, "static_ammo", weaponsParent, false);
-    //m_ui_weapon_sign_ammo->SetEllipsis( CUIStatic::eepEnd, 2 );
 
     m_ui_weapon_cur_ammo = UIHelper::CreateStatic(xml, "static_cur_ammo", this, false);
     m_ui_weapon_fmj_ammo = UIHelper::CreateStatic(xml, "static_fmj_ammo", this, false);
@@ -160,7 +158,6 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
 
     m_ui_weapon_icon = UIHelper::CreateStatic(xml, "static_wpn_icon", weaponsParent);
     m_ui_weapon_icon->SetShader(InventoryUtilities::GetEquipmentIconsShader());
-    //	m_ui_weapon_icon->Enable	( false );
     m_ui_weapon_icon_rect = m_ui_weapon_icon->GetWndRect();
 
     m_progress_self = UIHelper::CreateProgressShape(xml, "progress", this, false);
@@ -169,26 +166,6 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     {
         m_bleeding->Show(false);
     }
-
-    /*
-        m_bleeding_lev1 = UIHelper::CreateStatic( xml, "bleeding_level_1", this );
-        m_bleeding_lev1->Show( false );
-
-        m_bleeding_lev2 = UIHelper::CreateStatic( xml, "bleeding_level_2", this );
-        m_bleeding_lev2->Show( false );
-
-        m_bleeding_lev3 = UIHelper::CreateStatic( xml, "bleeding_level_3", this );
-        m_bleeding_lev3->Show( false );
-
-        m_radiation_lev1 = UIHelper::CreateStatic( xml, "radiation_level_1", this );
-        m_radiation_lev1->Show( false );
-
-        m_radiation_lev2 = UIHelper::CreateStatic( xml, "radiation_level_2", this );
-        m_radiation_lev2->Show( false );
-
-        m_radiation_lev3 = UIHelper::CreateStatic( xml, "radiation_level_3", this );
-        m_radiation_lev3->Show( false );
-    */
 
     m_cur_state_LA.set();
     for (int i = 0; i < it_max; ++i)
@@ -209,7 +186,6 @@ void CUIHudStatesWnd::Load_section()
         VERIFY(Level().hud_zones_list);
     }
 
-    //	m_actor_radia_factor = pSettings->r_float( "radiation_zone_detector", "actor_radia_factor" );
     Level().hud_zones_list->load("all_zone_detector", "zone");
 
     Load_section_type(ALife::infl_rad, "radiation_zone_detector");
@@ -221,11 +197,6 @@ void CUIHudStatesWnd::Load_section()
 
 void CUIHudStatesWnd::Load_section_type(ALife::EInfluenceType type, LPCSTR section)
 {
-    /*m_zone_max_power[type] = pSettings->r_float( section, "max_power" );
-    if ( m_zone_max_power[type] <= 0.0f )
-    {
-        m_zone_max_power[type] = 1.0f;
-    }*/
     m_zone_feel_radius[type] = pSettings->read_if_exists<float>(section, "zone_radius", 1.0f);
     if (m_zone_feel_radius[type] <= 0.0f)
     {
@@ -257,10 +228,6 @@ void CUIHudStatesWnd::Update()
 
 void CUIHudStatesWnd::UpdateHealth(CActor* actor)
 {
-    //	if ( Device.dwTimeGlobal - m_timer_1sec > 1000 ) // 1 sec
-    //	{
-    //		m_timer_1sec = Device.dwTimeGlobal;
-    //	}
 
     const bool drawInfo = psHUD_Flags.test(HUD_DRAW_INFO);
     m_ui_health_bar->Show(drawInfo);
@@ -308,39 +275,6 @@ void CUIHudStatesWnd::UpdateHealth(CActor* actor)
         else
             m_bleeding->Show(false);
     }
-    /*
-    float bleeding_speed = actor->conditions().BleedingSpeed();
-    if(bleeding_speed > 0.01f)
-        m_bleeding_lev1->Show(true);
-    else
-        m_bleeding_lev1->Show(false);
-
-    if(bleeding_speed > 0.35f)
-        m_bleeding_lev2->Show(true);
-    else
-        m_bleeding_lev2->Show(false);
-
-    if(bleeding_speed > 0.7f)
-        m_bleeding_lev3->Show(true);
-    else
-        m_bleeding_lev3->Show(false);
-
-
-    if(m_radia_self > 0.01f)
-        m_radiation_lev1->Show(true);
-    else
-        m_radiation_lev1->Show(false);
-
-    if(m_radia_self > 0.35f)
-        m_radiation_lev2->Show(true);
-    else
-        m_radiation_lev2->Show(false);
-
-    if(m_radia_self > 0.7f)
-        m_radiation_lev3->Show(true);
-    else
-        m_radiation_lev3->Show(false);
-    */
 
     if (m_progress_self)
         m_progress_self->SetPos(m_radia_self);
@@ -364,7 +298,6 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
 
         item->GetBriefInfo(m_item_info);
 
-        //		UIWeaponBack.SetText		( str_name.c_str() );
         m_fire_mode->SetText(m_item_info.fire_mode.c_str());
         SetAmmoIcon(m_item_info.icon.c_str());
 
@@ -506,64 +439,17 @@ void CUIHudStatesWnd::SetAmmoIcon(const shared_str& sect_name)
     m_ui_weapon_icon->SetStretchTexture(true);
 
     float w, h;
-    if (ShadowOfChernobylMode)
-    {
-        h = texture_rect.height() * 0.8f;
-        w = texture_rect.width() * (UI().is_widescreen() ? 0.7f : 0.8f);
-        float posx_16 = 30.0f;
-        float posx = 32.0f;
-        if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-        {
-            w = INV_GRID_WIDTH * 1.6f;
-        }
-        if (texture_rect.width() < 1.01f * INV_GRID_WIDTH)
-        {
-            m_ui_weapon_icon->SetTextureOffset(UI().is_widescreen() ? posx_16 : posx, 5.0f);
-        }
-        else
-        {
-            posx_16 = 12.f;
-            posx = 14.f;
-            m_ui_weapon_icon->SetTextureOffset(UI().is_widescreen() ? posx_16 : posx, 5.0f);
-        }
-        m_ui_weapon_icon->SetWidth(w);
-    }
-    else if (ClearSkyMode)
-    {
-        h = texture_rect.height() * 0.65f;
-        w = texture_rect.width() * 0.65f;
-        float posx_16 = 8.33f;
-        float posx = 10.0f;
-        if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-        {
-            w = INV_GRID_WIDTH * 1.5f;
-        }
-        if (texture_rect.width() < 1.01f * INV_GRID_WIDTH)
-        {
-            m_ui_weapon_icon->SetTextureOffset(UI().is_widescreen() ? posx_16 : posx, 0.0f);
-        }
-        else
-        {
-            m_ui_weapon_icon->SetTextureOffset(0.0f, 0.0f);
-        }
-        m_ui_weapon_icon->SetWidth(UI().is_widescreen() ? w * 0.833f : w);
-    }
-    else
-    {
-        h = texture_rect.height() * 0.8f;
-        w = texture_rect.width() * 0.8f;
-        // now perform only width scale for ammo, which (W)size >2
-        if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-            w = INV_GRID_WIDTH * 1.5f;
-        m_ui_weapon_icon->SetWidth(w * UI().get_current_kx());
-    }
+    h = texture_rect.height() * 0.8f;
+    w = texture_rect.width() * 0.8f;
+    // now perform only width scale for ammo, which (W)size >2
+    if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
+        w = INV_GRID_WIDTH * 1.5f;
+    m_ui_weapon_icon->SetWidth(w * UI().get_current_kx());
     m_ui_weapon_icon->SetHeight(h);
 }
 // ------------------------------------------------------------------------------------------------
 void CUIHudStatesWnd::UpdateZones()
 {
-    // float actor_radia = m_actor->conditions().GetRadiation() * m_actor_radia_factor;
-    // m_radia_hit = _max( m_zone_cur_power[it_rad], actor_radia );
 
     CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
     if (!actor)
@@ -596,23 +482,10 @@ void CUIHudStatesWnd::UpdateZones()
     }
     m_radia_hit = m_zone_cur_power[ALife::infl_rad];
 
-    /*	if ( Device.dwFrame % 20 == 0 )
-        {
-            Msg(" self = %.2f   hit = %.2f", m_radia_self, m_radia_hit );
-        }*/
-
     if (m_arrow)
         m_arrow->SetNewValue(m_radia_hit);
     if (m_arrow_shadow)
         m_arrow_shadow->SetPos(m_arrow->GetPos());
-    /*
-        power = actor->conditions().GetPsy();
-        clamp( power, 0.0f, 1.1f );
-        if ( m_zone_cur_power[ALife::infl_psi] < power )
-        {
-            m_zone_cur_power[ALife::infl_psi] = power;
-        }
-    */
     if (!Level().hud_zones_list)
     {
         return;
@@ -649,11 +522,6 @@ void CUIHudStatesWnd::UpdateZones()
 
         ALife::EHitType hit_type = pZone->GetHitType();
         ALife::EInfluenceType z_type = get_indik_type(hit_type);
-        /*		if ( z_type == indik_type_max )
-                {
-                    continue;
-                }
-        */
 
         Fvector P = Device.vCameraPosition;
         P.y -= 0.5f;
@@ -668,7 +536,6 @@ void CUIHudStatesWnd::UpdateZones()
 
         zone_max_power = actor->conditions().GetZoneMaxPower(z_type);
         power = pZone->Power(dist_to_zone, rad_zone);
-        // power = power / zone_max_power;
         clamp(power, 0.0f, 1.1f);
 
         if ((z_type != ALife::infl_max_count) && (m_zone_cur_power[z_type] < power)) // max
@@ -692,9 +559,6 @@ void CUIHudStatesWnd::UpdateZones()
         if (hit_type == ALife::eHitTypeRadiation)
             m_radiation_detector = zone_info.cur_period;
 
-        // string256	buff_z;
-        // xr_sprintf( buff_z, "zone %2.2f\n", zone_info.cur_period );
-        // xr_strcat( buff, buff_z );
         if (zone_info.snd_time > zone_info.cur_period)
         {
             zone_info.snd_time = 0.0f;
@@ -772,8 +636,6 @@ void CUIHudStatesWnd::UpdateIndicatorType(CActor* actor, ALife::EInfluenceType t
             protect += it->second.fBoostValue;
     }
 
-    //	float max_power = actor->conditions().GetZoneMaxPower( hit_type );
-    //	protect = protect / max_power; // = 0..1
     m_indik[type]->Show(true);
 
     if (hit_power < EPS)

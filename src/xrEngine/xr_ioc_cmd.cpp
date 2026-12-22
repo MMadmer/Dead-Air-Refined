@@ -173,7 +173,6 @@ public:
     CCC_Quit(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(pcstr args) override
     {
-        // TerminateProcess(GetCurrentProcess(),0);
         Console->Hide();
         Engine.Event.Defer("KERNEL:disconnect");
         Engine.Event.Defer("KERNEL:quit");
@@ -251,18 +250,6 @@ public:
         Log("Key: Enter  / NumEnter      === Execute current command ");
 
         Log("- --- Command listing: end ----");
-    }
-};
-
-XRCORE_API void _dump_open_files(int mode);
-class CCC_DumpOpenFiles : public IConsole_Command
-{
-public:
-    CCC_DumpOpenFiles(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    void Execute(pcstr args) override
-    {
-        int _mode = atoi(args);
-        _dump_open_files(_mode);
     }
 };
 
@@ -359,76 +346,26 @@ class CCC_Start : public IConsole_Command
             sscanf(strstr(args, name) + xr_strlen(name), "(%[^)])", dest);
     }
 
-    void protect_Name_strlwr(pstr str)
-    {
-        string4096 out;
-        xr_strcpy(out, sizeof(out), str);
-        xr_strlwr(str);
-
-        pcstr name_str = "name=";
-        pcstr name1 = strstr(str, name_str);
-        if (!name1 || !xr_strlen(name1))
-        {
-            return;
-        }
-        int begin_p = xr_strlen(str) - xr_strlen(name1) + xr_strlen(name_str);
-        if (begin_p < 1)
-        {
-            return;
-        }
-
-        pcstr name2 = strchr(name1, '/');
-        int end_p = xr_strlen(str) - ((name2) ? xr_strlen(name2) : 0);
-        if (begin_p >= end_p)
-        {
-            return;
-        }
-        for (int i = begin_p; i < end_p; ++i)
-        {
-            str[i] = out[i];
-        }
-    }
-
 public:
     CCC_Start(pcstr N) : IConsole_Command(N) { bLowerCaseArgs = false; };
     void Execute(pcstr args) override
     {
-        /* if (g_pGameLevel) {
-         Log ("! Please disconnect/unload first");
-         return;
-         }
-         */
-        string4096 op_server, op_client, op_demo;
-        op_server[0] = 0;
-        op_client[0] = 0;
-
-        parse(op_server, args, "server"); // 1. server
-        parse(op_client, args, "client"); // 2. client
-        parse(op_demo, args, "demo"); // 3. demo
-
+        string4096 op_server, op_client;
+        parse(op_server, args, "server");
+        parse(op_client, args, "client");
         xr_strlwr(op_server);
-        protect_Name_strlwr(op_client);
 
-        if (!op_client[0] && strstr(op_server, "single"))
-            xr_strcpy(op_client, "localhost");
-
-        if ((0 == xr_strlen(op_client)) && (0 == xr_strlen(op_demo)))
+        if (!strstr(op_server, "single"))
         {
-            Log("! Can't start game without client. Arguments: '%s'.", args);
+            Msg("! Can't start: the game is single-player. Arguments: '%s'.", args);
             return;
         }
+        if (!op_client[0])
+            xr_strcpy(op_client, "localhost");
+
         if (g_pGameLevel)
             Engine.Event.Defer("KERNEL:disconnect");
-
-        if (xr_strlen(op_demo))
-        {
-            Engine.Event.Defer("KERNEL:start_mp_demo", u64(xr_strdup(op_demo)), 0);
-        }
-        else
-        {
-            Engine.Event.Defer(
-                "KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : nullptr), u64(xr_strdup(op_client)));
-        }
+        Engine.Event.Defer("KERNEL:start", u64(xr_strdup(op_server)), u64(xr_strdup(op_client)));
     }
 };
 
@@ -619,53 +556,6 @@ ENGINE_API int ps_shells_max = 128;
 ENGINE_API float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
 
 //-----------------------------------------------------------------------
-/*
-#ifdef DEBUG
-extern int g_bDR_LM_UsePointsBBox;
-extern int g_bDR_LM_4Steps;
-extern int g_iDR_LM_Step;
-extern Fvector g_DR_LM_Min, g_DR_LM_Max;
-
-class CCC_DR_ClearPoint : public IConsole_Command
-{
-public:
-CCC_DR_ClearPoint(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-virtual void Execute(pcstr args) {
-g_DR_LM_Min.x = 1000000.0f;
-g_DR_LM_Min.z = 1000000.0f;
-
-g_DR_LM_Max.x = -1000000.0f;
-g_DR_LM_Max.z = -1000000.0f;
-
-Msg("Local BBox (%f, %f) - (%f, %f)", g_DR_LM_Min.x, g_DR_LM_Min.z, g_DR_LM_Max.x, g_DR_LM_Max.z);
-}
-};
-
-class CCC_DR_TakePoint : public IConsole_Command
-{
-public:
-CCC_DR_TakePoint(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-virtual void Execute(pcstr args) {
-Fvector CamPos = Device.vCameraPosition;
-
-if (g_DR_LM_Min.x > CamPos.x) g_DR_LM_Min.x = CamPos.x;
-if (g_DR_LM_Min.z > CamPos.z) g_DR_LM_Min.z = CamPos.z;
-
-if (g_DR_LM_Max.x < CamPos.x) g_DR_LM_Max.x = CamPos.x;
-if (g_DR_LM_Max.z < CamPos.z) g_DR_LM_Max.z = CamPos.z;
-
-Msg("Local BBox (%f, %f) - (%f, %f)", g_DR_LM_Min.x, g_DR_LM_Min.z, g_DR_LM_Max.x, g_DR_LM_Max.z);
-}
-};
-
-class CCC_DR_UsePoints : public CCC_Integer
-{
-public:
-CCC_DR_UsePoints(pcstr N, int* V, int _min=0, int _max=999) : CCC_Integer(N, V, _min, _max) {};
-virtual void Save (IWriter *F) {};
-};
-#endif
-*/
 
 // The renderer, Vulkan: the game's one (EngineAPI.cpp). The engine sets it once at the start; a "renderer" line of an
 // older user.ltx or a script asking for another changes nothing, and it is not saved.
@@ -788,14 +678,10 @@ ENGINE_API float psHUD_FOV = 0.375f;
 ENGINE_API float psHUD_FOV_def = 0.375f;
 ENGINE_API int g_pause_in_background = 0;
 
-// extern int psSkeletonUpdate;
 extern int rsDVB_Size;
 extern int rsDIB_Size;
 
-extern int psNET_DedicatedSleep;
-
 extern Flags32 psEnvFlags;
-// extern float r__dtex_range;
 
 extern int g_ErrorLineCount;
 
@@ -1028,8 +914,6 @@ void CCC_Register()
 
     CMD3(CCC_Mask, "rs_clear_bb", &psDeviceFlags, rsClearBB);
 
-    // CMD4(CCC_Float, "r__dtex_range", &r__dtex_range, 5, 175 );
-    // CMD3(CCC_Mask, "rs_constant_fps", &psDeviceFlags, rsConstantFPS );
 #endif // DEBUG
 
     CMD3(CCC_Mask, "rs_detail", &psDeviceFlags, rsDrawDetails);
@@ -1063,7 +947,6 @@ void CCC_Register()
     CMD3(CCC_Mask, "rs_always_active", &psDeviceFlags, rsAlwaysActive);
     CMD1(CCC_VSync, "rs_vsync");
     CMD1(CCC_VSyncSwitch, "rs_v_sync");
-    // CMD3(CCC_Mask, "rs_disable_objects_as_crows",&psDeviceFlags, rsDisableObjectsAsCrows );
     CMD1(CCC_Fullscreen, "rs_fullscreen");
     CMD3(CCC_Mask, "rs_stats", &psDeviceFlags, rsStatistic);
     CMD3(CCC_Mask, "rs_fps", &psDeviceFlags, rsShowFPS);
@@ -1073,7 +956,6 @@ void CCC_Register()
     CMD3(CCC_Mask, "rs_cam_pos", &psDeviceFlags, rsCameraPos);
 #ifdef DEBUG
     CMD3(CCC_Mask, "rs_occ_draw", &psDeviceFlags, rsOcclusionDraw);
-// CMD4(CCC_Integer, "rs_skeleton_update", &psSkeletonUpdate, 2, 128 );
 #endif // DEBUG
 
     CMD4(CCC_Float, "rs_c_gamma", &ps_gamma, 0.5f, 1.5f);
@@ -1108,12 +990,9 @@ void CCC_Register()
         CMD1(CCC_WindForce, "wind_force");
         CMD1(CCC_EnvTimePin, "env_time_pin");
     }
-    // CMD4(CCC_Integer, "rs_vb_size", &rsDVB_Size, 32, 4096);
-    // CMD4(CCC_Integer, "rs_ib_size", &rsDIB_Size, 32, 4096);
 
     // Texture manager
     CMD4(CCC_Integer, "texture_lod", &psTextureLOD, 0, 4);
-    CMD4(CCC_Integer, "net_dedicated_sleep", &psNET_DedicatedSleep, 0, 64);
 
     // General video control
     CMD1(CCC_VidMonitor, "vid_monitor");
@@ -1165,7 +1044,6 @@ void CCC_Register()
     CMD4(CCC_Float, "gamepad_stick_sens_y", &psControllerStickSensY, 0.00001f, 2.0f);
     CMD4(CCC_Float, "gamepad_stick_inner_deadzone", &psControllerStickInnerDeadZone, 0.0f, 1.0f);
     CMD4(CCC_Float, "gamepad_stick_outer_deadzone", &psControllerStickOuterDeadZone, 0.0f, 1.0f);
-    //CMD4(CCC_Float, "gamepad_stick_angular_deadzone", &psControllerStickAngularDeadZone, 0.0f, 1.0f);
     CMD4(CCC_Float, "gamepad_sensor_sens", &psControllerSensorSens, 0.01f, 3.f);
     CMD4(CCC_Float, "gamepad_sensor_deadzone", &psControllerSensorDeadZone, 0.001f, 1.f);
     CMD3(CCC_Mask,  "gamepad_sensors_enable", &psControllerFlags, ControllerEnableSensors);
@@ -1177,10 +1055,8 @@ void CCC_Register()
 
     CMD1(CCC_renderer, "renderer");
 
-    if (!GEnv.isDedicatedServer)
-        CMD1(CCC_soundDevice, "snd_device");
+    CMD1(CCC_soundDevice, "snd_device");
 
-    // psSoundRolloff = pSettings->r_float ("sound","rolloff"); clamp(psSoundRolloff, EPS_S, 2.f);
     psSoundOcclusionScale = pSettings->r_float("sound", "occlusion_scale");
     clamp(psSoundOcclusionScale, 0.1f, .5f);
 
@@ -1190,12 +1066,9 @@ void CCC_Register()
     CMD4(CCC_Integer, "net_dbg_dump_import_obj", &g_Dump_Import_Obj, 0, 1);
 
 #ifdef DEBUG
-    CMD1(CCC_DumpOpenFiles, "dump_open_files");
 #endif
 
     CMD1(CCC_ExclusiveMode, "input_exclusive_mode");
-    extern int g_svTextConsoleUpdateRate;
-    CMD4(CCC_Integer, "sv_console_update_rate", &g_svTextConsoleUpdateRate, 1, 100);
     extern int g_svDedicateServerUpdateReate;
     CMD4(CCC_Integer, "sv_dedicated_server_update_rate", &g_svDedicateServerUpdateReate, 1, 1000);
 

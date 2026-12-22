@@ -46,9 +46,6 @@ void SHeliMovementState::Load(LPCSTR section)
 float SHeliMovementState::GetAngSpeedPitch(float speed)
 {
     return PitchSpK * speed + PitchSpB;
-    // PitchSpK*speed+PitchSpB;
-    //(AngSP - PitchSpB)*speed*AngSP + PitchSpB;
-    // PitchSpB/(1 + speed * AngSP); //+-0.10
 }
 
 float SHeliMovementState::GetAngSpeedHeading(float speed)
@@ -119,8 +116,6 @@ void SHeliMovementState::UpdatePatrolPath()
         else
         {
             type = eMovNone;
-            //			curLinearSpeed	= 0.0f;
-            //			curLinearAcc	= 0.0f;
         }
     }
 }
@@ -151,8 +146,6 @@ bool SHeliMovementState::AlreadyOnPoint()
         float new_dist = desiredPoint.distance_to(P1);
         res = new_dist > dist;
     }
-    //	if(res)
-    //		Msg("--------OnPoint id=[%d] dist=[%f]", currPatrolVertex->vertex_id(), dist);
 
     return res;
 }
@@ -408,7 +401,6 @@ void SHeliMovementState::SetPointFlags(u32 idx, u32 new_flags)
         pt_curr->position(), u32(-1), new_flags, pt_curr->name());
 
     p->vertex(idx)->data(*pt_new);
-    //	xr_delete(pt_curr);
 }
 
 float SHeliMovementState::GetSpeedInDestPoint()
@@ -431,47 +423,5 @@ Fvector CHelicopter::GetCurrVelocityVec()
 #ifdef DEBUG
 void CHelicopter::OnRender()
 {
-    /*
-        if(!bDebug) return;
-
-        if(!m_movement.currPatrolPath) return;
-
-        CPatrolPath::const_vertex_iterator b = m_movement.currPatrolPath->vertices().begin();
-        CPatrolPath::const_vertex_iterator e = m_movement.currPatrolPath->vertices().end();
-        for ( ; b != e; ++b) {
-            Fvector p = (*b).second->data().position();
-            Level().debug_renderer().draw_aabb  (p,0.1f,0.1f,0.1f,color_xrgb(0,255,0));
-        }
-    */
-    /*
-        Fvector pos			= Level().CurrentEntity()->Position();
-        static float	radius		= 50.0f;//meters
-        float	round_len	= 2*PI*radius;
-        static float	dist		= 10.0f;//dist between points
-        float	td			= 2*PI*dist/round_len;
-        float	dir_h		= 0.0f;
-        xr_vector<Fvector>	round_points;
-
-        while(dir_h+td<2*PI){
-            Fvector dir, new_pt;
-            dir.setHP(dir_h,0.0f);
-            new_pt.mad(pos,dir,radius);
-            new_pt.y += 1.0f;
-            round_points.push_back(new_pt);
-            dir_h	+= td;
-        }
-
-        xr_vector<Fvector>::iterator it = round_points.begin();
-        xr_vector<Fvector>::iterator it_e = round_points.end();
-        for(;it!=it_e;++it){
-            Level().debug_renderer().draw_aabb  ((*it),0.1f,0.1f,0.1f,color_xrgb(0,255,0));
-        }
-    */
-    /*	Level().debug_renderer().draw_line(Fidentity,m_heli->m_right_rocket_bone_xform.c,
-       m_heli->m_data.m_destEnemyPos,color_xrgb(0,255,0));
-
-        Level().debug_renderer().draw_line(Fidentity,m_heli->XFORM().c,m_heli->m_data.m_destEnemyPos,color_xrgb(255,0,0));
-        return;
-    */
 }
 #endif

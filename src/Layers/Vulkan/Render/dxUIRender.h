@@ -13,20 +13,8 @@ public:
 
     void SetShader(IUIShader& shader) override;
     void SetAlphaRef(int aref) override;
-    //.	virtual void StartTriList(u32 iMaxVerts);
-    //.	virtual void FlushTriList();
-    //.	virtual void StartTriFan(u32 iMaxVerts);
-    //.	virtual void FlushTriFan();
-    // virtual void StartTriStrip(u32 iMaxVerts);
-    // virtual void FlushTriStrip();
-    //.	virtual void StartLineStrip(u32 iMaxVerts);
-    //.	virtual void FlushLineStrip();
-    //.	virtual void StartLineList(u32 iMaxVerts);
-    //.	virtual void FlushLineList();
     void SetScissor(Irect* rect = nullptr) override;
 
-    //.	virtual void PushPoint(float x, float y, u32 c, float u, float v);
-    //	virtual void PushPoint(int x, int y, u32 c, float u, float v);
     void PushPoint(float x, float y, float z, u32 C, float u, float v) override;
 
     void StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointType pointType) override;

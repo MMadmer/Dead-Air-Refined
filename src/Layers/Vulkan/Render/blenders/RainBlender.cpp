@@ -12,9 +12,6 @@ void CBlender_rain::Compile(CBlender_Compile& C)
     switch (C.iElement)
     {
     case 0: // Test
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_layer", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -41,9 +38,6 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         break;
 
     case 1: // Patch normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_patch_normal_nomsaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -65,9 +59,6 @@ void CBlender_rain::Compile(CBlender_Compile& C)
 
         //		C.r_dx11Texture		("s_water",	"water\\water_water");
 
-        // C.r_dx11Texture		("s_water",	"water\\water_studen");
-        // C.r_dx11Texture		("s_water",	"water\\water_normal");
-
         C.r_dx11Texture("s_water", "water\\water_SBumpVolume");
         // C.r_dx11Texture		("s_waterFall",	"water\\water_normal");
         C.r_dx11Texture("s_waterFall", "water\\water_flowing_nmap");
@@ -83,9 +74,6 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         break;
 
     case 2: // Apply normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_normal_gloss_nomsaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -126,9 +114,6 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         break;
 
     case 3: // Apply gloss
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass(
         "stub_notransform_2uv", "rain_apply_gloss_nomsaa", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
@@ -150,8 +135,6 @@ void CBlender_rain::Compile(CBlender_Compile& C)
 
         // C.r_dx11Texture		("s_water",	"water\\water_studen");
         C.r_dx11Texture("s_patched_normal", r2_RT_accum);
-
-        // C.r_ColorWriteEnable( false, false, false, true );
 
         C.RS.SetRS(gvk::RS_SRCBLEND, gvk::LEGACY_BLEND_ZERO);
         C.RS.SetRS(gvk::RS_DESTBLEND, gvk::LEGACY_BLEND_SRCCOLOR);
@@ -179,9 +162,6 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
     switch (C.iElement)
     {
     case 0: // Patch normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_patch_normal_msaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -203,9 +183,6 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
 
         //		C.r_dx11Texture		("s_water",	"water\\water_water");
 
-        // C.r_dx11Texture		("s_water",	"water\\water_studen");
-        // C.r_dx11Texture		("s_water",	"water\\water_normal");
-
         C.r_dx11Texture("s_water", "water\\water_SBumpVolume");
         // C.r_dx11Texture		("s_waterFall",	"water\\water_normal");
         C.r_dx11Texture("s_waterFall", "water\\water_flowing_nmap");
@@ -221,9 +198,6 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         break;
 
     case 1: // Apply normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_normal_gloss_msaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -264,9 +238,6 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         break;
 
     case 2: // Apply gloss
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
-        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_gloss_msaa", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -287,8 +258,6 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
 
         // C.r_dx11Texture		("s_water",	"water\\water_studen");
         C.r_dx11Texture("s_patched_normal", r2_RT_accum);
-
-        // C.r_ColorWriteEnable( false, false, false, true );
 
         C.RS.SetRS(gvk::RS_SRCBLEND, gvk::LEGACY_BLEND_ZERO);
         C.RS.SetRS(gvk::RS_DESTBLEND, gvk::LEGACY_BLEND_SRCCOLOR);

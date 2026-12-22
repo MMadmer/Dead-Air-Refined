@@ -41,9 +41,6 @@ void CIKFoot::Create(IKinematics* K, LPCSTR section, u16 bones[4])
         m_foot_direction.bone = 3;
     }
 
-    //	m_foot_normal.v			.set( 1, 0, 0 );//2
-    //	m_foot_normal.bone		= 2;
-
     // load settings
     if (section)
     {
@@ -73,7 +70,6 @@ struct envc : private Noncopyable, public SEnumVerticesCallback
     {
         Fvector lpos;
         i_bind_transform.transform_tiny(lpos, p);
-        // Fvector diff;diff.sub( lpos, pos );
         if (Fvector().sub(lpos, start_pos).dotproduct(ax) > Fvector().sub(pos, start_pos).dotproduct(ax))
             pos.set(lpos);
     }
@@ -94,7 +90,6 @@ void CIKFoot::set_toe(u16 bones[4])
     const Fmatrix bind2 = binds[bones[2]];
     const Fmatrix ibind2 = Fmatrix().invert(bind2);
 
-    // const Fmatrix ref_to_b2	= Fmatrix().mul_43( ibind2, bind_ref );
     const Fmatrix b2to_ref = Fmatrix().mul_43(ibind_ref, bind2);
 
     const Fmatrix bind3 = binds[bones[3]];
@@ -105,9 +100,6 @@ void CIKFoot::set_toe(u16 bones[4])
     Fvector ax, foot_normal, foot_dir;
     get_local_vector(2, foot_normal, m_foot_normal);
     get_local_vector(2, foot_dir, m_foot_direction);
-
-    // ref_to_b2.transform_tiny( foot_normal, m_foot_normal.v );
-    // ref_to_b2.transform_tiny( foot_dir, m_foot_direction.v );
 
     ax.add(foot_normal, foot_dir);
     ax.normalize();
@@ -186,18 +178,6 @@ Fmatrix& CIKFoot::ref_bone_to_foot(Fmatrix& foot, const Fmatrix& ref_bone) const
     }
     Fmatrix m;
     ref_bone_to_foot_transform(m);
-    /*
-        Fmatrix b2 = Kinematics()->LL_GetTransform( m_bones[2] );
-        Fmatrix b3 = Kinematics()->LL_GetTransform( m_bones[3] );
-        //m.mul_43( Fmatrix().invert( Kinematics()->LL_GetTransform(m_bones[2] ) ),Kinematics()->LL_GetTransform(
-       m_bones[3] ) );
-
-        Fmatrix ib3; ib3.invert( b3 );
-        Fmatrix ib2; ib2.invert( b2 );
-        m.mul_43( ib3, b2  );
-        m.mul_43( ib2, b3  );
-        m.invert();
-    */
     foot.mul_43(ref_bone, m);
     return foot;
 }
@@ -239,7 +219,6 @@ bool CIKFoot::make_shift(
 {
     Fvector shift = pick_dir;
 
-    // Fvector toe; ToePosition( toe ); xm.transform_tiny( toe );
     Fvector point;
     xm.transform_tiny(point, cl_point);
     float dot = p.n.dotproduct(shift);
@@ -303,10 +282,6 @@ bool CIKFoot::GetFootStepMatrix(ik_goal_matrix& m, const Fmatrix& g_anim, const 
     FootNormal(foot_normal);
     global_anim.transform_dir(foot_normal);
 #ifdef DEBUG
-// if( ph_dbg_draw_mask.test( phDbgDrawIKGoal ) )
-//{
-//	DBG_DrawLine( global_point, Fvector().add( global_point, foot_normal ), color_xrgb( 0, 255, 255) );
-//}
 #endif
     if (cld.m_collide_point == ik_foot_geom::heel || cld.m_collide_point == ik_foot_geom::side)
     {

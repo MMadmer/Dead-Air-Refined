@@ -235,7 +235,6 @@ public:
     {
         u16 bone_id;
         Fmatrix transform;
-        // Fvector				velocity;
         CParticlesObject* p_pgobject;
         CPhysicsElement* pelement;
         CCar* pcar;
@@ -296,7 +295,6 @@ public:
         bool IsFront(const Fvector& pos, const Fvector& dir);
         bool CanExit(const Fvector& pos, const Fvector& dir);
         bool TestPass(const Fvector& pos, const Fvector& dir);
-        // bool TestPass1(const Fvector& pos,const Fvector& dir);
         void GetExitPosition(Fvector& pos);
         void ApplyOpenTorque();
         void ApplyTorque(float atorque, float aa_vel);
@@ -439,7 +437,6 @@ private:
  public:
     void InitParabola();
     float Parabola(float rpm);
-    // float GetSteerAngle();
     void LimitWheels();
     void Drive();
     void Starter();
@@ -535,7 +532,6 @@ public:
     void SetRPM(float val) { m_current_rpm = val; }
     /***** added by Ray Twitty (aka Shadows) END *****/
 
-
 private:
     void OnCameraChange(int type);
 
@@ -581,8 +577,6 @@ public:
 
     // Network
     void net_Export(NET_Packet& P) override; // export to server
-    void net_Import(NET_Packet& P) override; // import from server
-    bool net_Relevant() override { return getLocal(); }; // relevant for export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
 

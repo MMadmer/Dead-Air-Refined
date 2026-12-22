@@ -51,7 +51,6 @@ void UITaskListWnd::init_from_xml(CUIXml& xml, LPCSTR path)
 
     m_background = UIHelper::CreateFrameWindow(xml, "background_frame", this);
     m_caption = UIHelper::CreateStatic(xml, "t_caption", this);
-    //	m_counter    = UIHelper::CreateStatic( xml, "t_counter", this );
 
     m_bt_close = UIHelper::Create3tButton(xml, "btn_close", this);
     m_bt_close->SetAccelerator(kUI_BACK, false, 2);
@@ -206,18 +205,6 @@ void UITaskListWnd::UpdateList()
     m_list->SetScrollPos(prev_scroll_pos);
 }
 
-/*
-void UITaskListWnd::UpdateCounter()
-{
-    u32  m_progress_task_count = Level().GameTaskManager().GetTaskCount( eTaskStateInProgress );
-    CGameTask* act_task = Level().GameTaskManager().ActiveTask();
-    u32 task2_index     = Level().GameTaskManager().GetTaskIndex( act_task, eTaskStateInProgress );
-
-    string32 buf;
-    xr_sprintf( buf, sizeof(buf), "%d / %d", task2_index, m_progress_task_count );
-    m_counter->SetText( buf );
-}
-*/
 // - -----------------------------------------------------------------------------------------------
 
 UITaskListWndItem::UITaskListWndItem() : CUIWindow("UITaskListWndItem")
@@ -550,7 +537,6 @@ bool UITaskListWndItem::OnMouseAction(float x, float y, EUIMessages mouse_action
 {
     if (inherited::OnMouseAction(x, y, mouse_action))
     {
-        // return true;
     }
 
     switch (mouse_action)

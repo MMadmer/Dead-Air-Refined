@@ -26,7 +26,6 @@ u32 CDbgScriptThreads::FillFrom(CScriptProcess* sp)
     for (auto& scriptThread : sp->scripts())
     {
         SScriptThread th;
-        // th.pScript = scriptThread;
         th.lua = scriptThread->lua();
         th.scriptID = scriptThread->thread_reference();
         th.active = scriptThread->active();
@@ -49,7 +48,6 @@ lua_State* CDbgScriptThreads::FindScript(int nThreadID)
 
 void CDbgScriptThreads::DrawThreads()
 {
-    // CScriptDebugger::GetDebugger()->ClearThreads();
     m_debugger->ClearThreads();
     for (auto& scripThread : m_threads)
     {

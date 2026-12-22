@@ -77,12 +77,7 @@ protected:
     // - голода
     // - усталости
     CUIStatic* UIWeaponJammedIcon{};
-    //	CUIStatic			UIRadiaitionIcon;
-    //	CUIStatic			UIWoundIcon;
-    //	CUIStatic			UIStarvationIcon;
-    //	CUIStatic			UIPsyHealthIcon;
     CUIStatic* UIInvincibleIcon{};
-    //	CUIStatic			UISleepIcon;
     CUIStatic* UIArtefactIcon{};
 
     CUIScrollView* m_UIIcons{};
@@ -137,16 +132,10 @@ protected:
     void InitFlashingIcons(CUIXml* node);
     void DestroyFlashingIcons();
     void UpdateFlashingIcons();
-    //	void				UpdateActiveItemInfo			();
-
-    //	void				SetAmmoIcon						(const shared_str& seсt_name);
 
     // first - иконка, second - анимация
     using FlashingIcons = xr_map<EFlashingIcons, CUIStatic*>;
     FlashingIcons m_FlashingIcons;
-
-    //	CMissile*			m_pGrenade{};
-    //	CInventoryItem*		m_pItem{};
 
     // Отображение подсказок при наведении прицела на объект
     void RenderQuickInfos();

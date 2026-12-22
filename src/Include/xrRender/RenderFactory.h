@@ -37,10 +37,6 @@ class IUISequenceVideoItem;
 class IRenderFactory
 {
 public:
-    /*
-    virtual IStatsRender* CreateStatsRender() = 0;
-    virtual void DestroyStatsRender(IStatsRender *pObject) = 0;
-    */
     RENDER_FACTORY_INTERFACE(UISequenceVideoItem)
     RENDER_FACTORY_INTERFACE(UIShader)
     RENDER_FACTORY_INTERFACE(StatGraphRender)
@@ -59,8 +55,6 @@ public:
     RENDER_FACTORY_INTERFACE(FlareRender)
     RENDER_FACTORY_INTERFACE(FontRender)
 protected:
-    // virtual IEnvDescriptorRender *CreateEnvDescriptorRender() = 0;
-    // virtual void DestroyEnvDescriptorRender(IEnvDescriptorRender *pObject) = 0;
 };
 
 #endif // RenderFactory_included

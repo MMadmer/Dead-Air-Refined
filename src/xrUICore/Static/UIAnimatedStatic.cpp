@@ -13,7 +13,6 @@
 
 CUIAnimatedStatic::CUIAnimatedStatic() : CUIStatic("CUIAnimatedStatic")
 {
-    //.	ClipperOn();
 }
 
 //////////////////////////////////////////////////////////////////////////

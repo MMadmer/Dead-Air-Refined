@@ -19,7 +19,7 @@
 #include "game_object_space.h"
 #include "ai_monster_space.h"
 #include "ai/monsters/control_animation_base.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrEngine/profiler.h"
@@ -114,7 +114,6 @@ void CBaseMonster::HitEntity(
         HS.power = (fDamage); //		l_P.w_float	(fDamage);
         HS.boneID = (smart_cast<IKinematics*>(pEntityNC->Visual())
                          ->LL_GetBoneRoot()); //		l_P.w_s16
-                                              //(smart_cast<IKinematics*>(pEntityNC->Visual())->LL_GetBoneRoot());
         HS.p_in_bone_space = (position_in_bone_space); //		l_P.w_vec3	(position_in_bone_space);
         HS.impulse = (impulse); //		l_P.w_float	(impulse);
         HS.hit_type = hit_type; //		l_P.w_u16	( u16(ALife::eHitTypeWound) );
@@ -125,7 +124,7 @@ void CBaseMonster::HitEntity(
         {
             START_PROFILE("BaseMonster/Animation/HitEntity");
 
-            const bool compat = ClearSkyMode || ShadowOfChernobylMode;
+            const bool compat = false;
             StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false, compat ? 3.0f : -1.0f);
 
             float h1, p1;

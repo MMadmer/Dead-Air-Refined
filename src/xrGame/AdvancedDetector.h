@@ -17,5 +17,3 @@ protected:
     void CreateUI() override;
     CUIArtefactDetectorAdv& ui();
 };
-
-//	static void 		BoneCallback					(CBoneInstance *B);

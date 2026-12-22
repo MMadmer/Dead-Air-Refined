@@ -22,36 +22,6 @@ namespace Feel
 class ENGINE_API Sound;
 }
 
-class ENGINE_API CServerInfo
-{
-private:
-    struct SItem_ServerInfo
-    {
-        string128 name;
-        u32 color;
-    };
-    enum
-    {
-        max_item = 15
-    };
-    svector<SItem_ServerInfo, max_item> data;
-
-public:
-    u32 Size() { return data.size(); }
-    void ResetData() { data.clear(); }
-    void AddItem(pcstr name_, pcstr value_, u32 color_ = RGB(255, 255, 255));
-    void AddItem(shared_str& name_, pcstr value_, u32 color_ = RGB(255, 255, 255));
-
-    IC SItem_ServerInfo& operator[](u32 id)
-    {
-        VERIFY(id < max_item);
-        return data[id];
-    }
-
-    CServerInfo(){};
-    ~CServerInfo(){};
-};
-
 //-----------------------------------------------------------------------------------------------------------
 class ENGINE_API IGame_Level : public IInputReceiver,
                                public pureRender,
@@ -105,7 +75,6 @@ public:
     ~IGame_Level() override;
 
     virtual shared_str name() const = 0;
-    virtual void GetLevelInfo(CServerInfo* si) = 0;
 
     virtual bool net_Start(const char* op_server, const char* op_client) = 0;
     virtual void net_Stop();
@@ -130,8 +99,6 @@ public:
     [[nodiscard]] bool WorldRendered() const { return m_world_rendered; }
     void WorldRendered(bool rendered) { m_world_rendered = rendered; }
 
-    virtual shared_str OpenDemoFile(const char* demo_file_name) = 0;
-    virtual void net_StartPlayDemo() = 0;
 
     // Main interface
     IGameObject* CurrentEntity() const { return pCurrentEntity; }

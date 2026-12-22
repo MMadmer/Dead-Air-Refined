@@ -16,8 +16,6 @@ class UIWarState final : public UIHintWindow
     using inherited = UIHintWindow;
 
     CUIStatic* m_static;
-    //	shared_str		m_def_texture;
-    //	bool			m_installed;
 
 public:
     UIWarState();

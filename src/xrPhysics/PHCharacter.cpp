@@ -68,8 +68,6 @@ void CPHCharacter::get_State(SPHNetState& state)
     state.quaternion.identity();
     state.previous_quaternion.identity();
     state.torque.set(0.f, 0.f, 0.f);
-    //	state.accel = GetAcceleration();
-    //	state.max_velocity = GetMaximumVelocity();
 
     if (!b_exist)
     {
@@ -85,9 +83,6 @@ void CPHCharacter::set_State(const SPHNetState& state)
     SetPosition(state.position);
     SetVelocity(state.linear_vel);
     setForce(state.force);
-
-    //	SetAcceleration(state.accel);
-    //	SetMaximumVelocity(state.max_velocity);
 
     if (!b_exist)
         return;
@@ -167,11 +162,6 @@ void virtual_move_collide_callback(bool& do_collide, bool bo1, dContact& c, SGam
     VERIFY(my_data);
     if (oposite_data && oposite_data->ph_ref_object == my_data->ph_ref_object)
         return;
-
-    // if( c.geom.depth > camera_collision_sckin_depth/2.f )
-    // cam_collided = true;
-    // if( !cam_step )
-    // return;
 
     c.surface.mu = 0;
     c.surface.soft_cfm = 0.01f;

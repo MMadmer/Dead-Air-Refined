@@ -143,7 +143,7 @@ void CHelicopter::OnShot()
         fire_dir.sub(enemy_pos, fire_pos).normalize_safe();
     };
 
-    FireBullet(fire_pos, fire_dir, fireDispersionBase, m_CurrentAmmo, ID(), ID(), OnServer(), ::Random.randI(0, 30));
+    FireBullet(fire_pos, fire_dir, fireDispersionBase, m_CurrentAmmo, ID(), ID(), ::Random.randI(0, 30));
 
     StartShotParticles();
     if (m_bLightShotEnabled)
@@ -179,8 +179,6 @@ void CHelicopter::MGunFireStart()
                 float half_trail = ds - dl;
                 m_enemy.fire_trail_length_curr = half_trail * 2.0f;
                 clamp(m_enemy.fire_trail_length_curr, 0.0f, m_enemy.fire_trail_length_des);
-                //				Msg("Start fire. Desired length=%f,
-                // cur_length=%f",m_enemy.fire_trail_length_des,m_enemy.fire_trail_length_curr);
             }
             else
                 m_enemy.fire_trail_length_curr = m_enemy.fire_trail_length_des;

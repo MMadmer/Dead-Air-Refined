@@ -52,7 +52,6 @@ public:
 
 #ifdef DEBUG
     virtual void log_hierarchy(LPCSTR nest);
-//	virtual		void		test_all_upgrades( CInventoryItem& item );
 #endif // DEBUG
 
     virtual bool is_root();

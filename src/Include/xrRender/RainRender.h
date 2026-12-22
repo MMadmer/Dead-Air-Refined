@@ -3,7 +3,6 @@
 #pragma once
 
 class CEffect_Rain;
-// struct Fsphere;
 
 #include "xrCore/_sphere.h"
 

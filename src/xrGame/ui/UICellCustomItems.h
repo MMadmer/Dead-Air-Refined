@@ -7,7 +7,6 @@ struct SIconLayer
     pcstr m_name;
     CUIStatic* m_icon;
     Fvector2 offset;
-    //u32 m_color;
     float m_scale;
 };
 

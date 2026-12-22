@@ -239,10 +239,6 @@ void line_edit_control::init(size_t str_buffer_size, init_mode mode)
 void line_edit_control::create_key_state(int const dik, key_state state)
 {
     Base* prev = m_actions[dik];
-    // if ( m_actions[dik] )
-    //{
-    // xr_delete( m_actions[dik] );
-    //}
     m_actions[dik] = xr_new<text_editor::key_state_base>(state, prev);
 }
 
@@ -464,10 +460,6 @@ void line_edit_control::on_frame()
         m_need_update = false;
     }
 
-    /*if ( Device.dwFrame % 100 == 0 )
-    {
-    Msg( " cur_time=%.2f re=%d acc=%.2f rep_time=%.2f", cur_time, bRepeat, fAccel, rep_time );
-    }*/
 }
 
 void line_edit_control::update_bufs()
@@ -487,8 +479,6 @@ void line_edit_control::update_bufs()
 
     m_need_update = true;
     m_last_changed_frame = Device.dwFrame;
-    // if ( m_cursor_view ) {
-    // Msg( " m_p1=%d m_p2=%d cur=%d sstart=%d", m_p1, m_p2, m_cur_pos, m_select_start ); }
 }
 
 void line_edit_control::add_inserted_text()
@@ -662,9 +652,6 @@ void line_edit_control::move_pos_right_word()
 
     while (i < edit_len && !terminate_char(m_edit_str[i], true))
         ++i;
-
-    //while (i < edit_len && terminate_char(m_edit_str[i]))
-    //    ++i;
 
     while (i < edit_len && m_edit_str[i] == ' ')
         ++i;

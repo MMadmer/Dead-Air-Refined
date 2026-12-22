@@ -106,10 +106,6 @@ void CSightManager::SetFirePointLookAngles(
 
 void CSightManager::SetDirectionLook()
 {
-    //	MonsterSpace::SBoneRotation				orientation = object().movement().m_head, body_orientation =
-    // object().movement().body_orientation();
-    //	orientation.target						= orientation.current;
-    //	body_orientation.target					= body_orientation.current;
     if (GetDirectionAngles(object().movement().m_head.target.yaw, object().movement().m_head.target.pitch))
     {
         object().movement().m_head.target.yaw *= -1;

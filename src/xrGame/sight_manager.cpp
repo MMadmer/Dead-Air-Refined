@@ -23,7 +23,6 @@ static Fvector const s_danger_factors = {.0f, .50f, .50f};
 static Fvector const s_free_factors = {.25f, .25f, .50f};
 static float const s_factor_lerp_speed = 1.f;
 
-
 CSightManager::CSightManager(CAI_Stalker* object) : inherited(object)
 {
 }
@@ -121,19 +120,6 @@ void CSightManager::Exec_Look(float time_delta)
     float head_speed = head.speed;
     if (current_action().change_head_speed())
         head_speed = current_action().head_speed();
-
-// static CStatGraph* s_stats_graph	= 0;
-// if ( !s_stats_graph ) {
-//	s_stats_graph					= new CStatGraph();
-//	s_stats_graph->SetRect			(0, 1024-68, 1280, 68, 0xff000000, 0xff000000);
-//	s_stats_graph->SetMinMax		(-PI, PI, 1000);
-//	s_stats_graph->SetStyle			(CStatGraph::stBarLine);
-//	s_stats_graph->AppendSubGraph	(CStatGraph::stCurve);
-//	s_stats_graph->AppendSubGraph	(CStatGraph::stCurve);
-//}
-
-// s_stats_graph->AppendItem			( angle_normalize_signed(head.current.yaw),   0xff00ff00, 0 );
-// s_stats_graph->AppendItem			( angle_normalize_signed(head.current.pitch), 0xffff0000, 1 );
 
 #ifdef DEBUG
     if (g_ai_dbg_sight)
@@ -245,7 +231,6 @@ void CSightManager::update()
 
     if (angle_difference(object().movement().m_body.current.yaw, object().movement().m_head.target.yaw) > EPS_L)
     {
-        //		object().movement().m_body.target.yaw	= object().movement().m_head.current.yaw;
         object().movement().m_body.target.yaw = object().movement().m_head.target.yaw;
     }
     else
@@ -288,8 +273,6 @@ Fvector CSightManager::object_position() const
 
     return (target);
 }
-
-// CActor*			Actor()	;
 
 Fvector CSightManager::aiming_position() const
 {
@@ -472,13 +455,6 @@ void CSightManager::process_action(float const time_delta)
 {
     VERIFY(_valid(time_delta));
     VERIFY(_valid(s_factor_lerp_speed));
-
-    //	if ( current_action().sight_type() == SightManager::eSightTypeAnimationDirection ) {
-    //		m_current.m_spine.m_rotation			= Fidentity;
-    //		m_current.m_shoulder.m_rotation			= Fidentity;
-    //		m_current.m_head.m_rotation				= Fidentity;
-    //		return;
-    //	}
 
     SBoneRotation const& head = object().movement().m_head;
     SBoneRotation const& body = object().movement().m_body;

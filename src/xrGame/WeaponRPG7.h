@@ -26,7 +26,6 @@ public:
     void UpdateMissileVisibility();
     void UnloadMagazine(bool spawn_ammo = true) override;
 
-    void net_Import(NET_Packet& P) override; // import from server
 protected:
     bool AllowBore() override;
     void PlayAnimReload() override;

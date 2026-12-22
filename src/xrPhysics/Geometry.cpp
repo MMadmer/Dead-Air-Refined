@@ -162,15 +162,6 @@ void CODEGeom::get_Box(Fmatrix& form, Fvector& sz) const
     t_get_box(this, form, sz, c);
     form.c = c;
 }
-/*
-void CODEGeom::get_global_form_bt(Fmatrix& form)
-{
-    dMULTIPLY0_331 ((dReal*)(&form.c),dGeomGetRotation(m_geom_transform),dGeomGetPosition(geom()));
-    form.c.add(*((const Fvector*)dGeomGetPosition(m_geom_transform)));
-    dMULTIPLY3_333 ((dReal*)(&form),dGeomGetRotation(m_geom_transform),dGeomGetRotation(geom()));
-    //PHDynamicData::DMXtoFMX((dReal*)(&form),form);
-}
-*/
 void CODEGeom::set_static_ref_form(const Fmatrix& form)
 {
     dGeomSetPosition(geometry_transform(), form.c.x, form.c.y, form.c.z);
@@ -419,7 +410,6 @@ float CBoxGeom::radius() { return m_box.m_halfsize.x; }
 void CODEGeom::get_final_tx_bt(const dReal*& p, const dReal*& R, dReal* bufV, dReal* bufM) const
 {
     VERIFY(m_geom_transform);
-    // dGeomID		g		=	geometry_bt()						;
     get_final_tx(m_geom_transform, p, R, bufV, bufM);
 }
 void CODEGeom::get_final_tx(dGeomID g, const dReal*& p, const dReal*& R, dReal* bufV, dReal* bufM)

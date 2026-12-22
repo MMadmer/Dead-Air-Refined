@@ -108,8 +108,6 @@ private:
     };
     EState state;
 
-    // ref_geom hGeom_gradient;
-
     Fvector lightning_center;
     float lightning_size;
     float lightning_phase;

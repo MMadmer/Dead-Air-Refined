@@ -27,7 +27,6 @@ public:
 public:
     CMincer();
     ~CMincer() override;
-    //	virtual void	SwitchZoneState				(EZoneState new_state);
     void OnStateSwitch(EZoneState new_state) override;
     bool feel_touch_contact(IGameObject* O) override;
     void feel_touch_new(IGameObject* O) override;

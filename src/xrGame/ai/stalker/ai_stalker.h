@@ -171,7 +171,6 @@ public:
 
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
     virtual void net_Destroy();
     virtual void net_Save(NET_Packet& P);
     virtual bool net_SaveRelevant();
@@ -485,23 +484,18 @@ private:
     u32 m_auto_min_queue_interval_close;
     u32 m_auto_max_queue_interval_close;
 
-    //	float			m_pstl_queue_fire_dist_close;
     float m_pstl_queue_fire_dist_med;
     float m_pstl_queue_fire_dist_far;
 
-    //	float			m_shtg_queue_fire_dist_close;
     float m_shtg_queue_fire_dist_med;
     float m_shtg_queue_fire_dist_far;
 
-    //	float			m_snp_queue_fire_dist_close;
     float m_snp_queue_fire_dist_med;
     float m_snp_queue_fire_dist_far;
 
-    //	float			m_mchg_queue_fire_dist_close;
     float m_mchg_queue_fire_dist_med;
     float m_mchg_queue_fire_dist_far;
 
-    //	float			m_auto_queue_fire_dist_close;
     float m_auto_queue_fire_dist_med;
     float m_auto_queue_fire_dist_far;
 
@@ -581,23 +575,18 @@ public:
     IC u32 auto_min_queue_interval_close() const;
     IC u32 auto_max_queue_interval_close() const;
 
-    //	IC		float						pstl_queue_fire_dist_close		() const;
     IC float pstl_queue_fire_dist_med() const;
     IC float pstl_queue_fire_dist_far() const;
 
-    //	IC		float						shtg_queue_fire_dist_close		() const;
     IC float shtg_queue_fire_dist_med() const;
     IC float shtg_queue_fire_dist_far() const;
 
-    //	IC		float						snp_queue_fire_dist_close		() const;
     IC float snp_queue_fire_dist_med() const;
     IC float snp_queue_fire_dist_far() const;
 
-    //	IC		float						mchg_queue_fire_dist_close		() const;
     IC float mchg_queue_fire_dist_med() const;
     IC float mchg_queue_fire_dist_far() const;
 
-    //	IC		float						auto_queue_fire_dist_close		() const;
     IC float auto_queue_fire_dist_med() const;
     IC float auto_queue_fire_dist_far() const;
 

@@ -48,10 +48,6 @@ void FactionState::ResetStates()
 		m_war_state_str[i] = nullptr;
 		m_war_state_hint_str[i] = nullptr;
 	}
-	/*for ( int i = 0; i < bonuses_count ; ++i )
-	{
-	bonuses_vs[i] = nullptr;
-	}*/
 }
 
 void FactionState::script_register(lua_State* luaState)

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "PHGeometryOwner.h"
-// DEFINE_VECTOR(dReal *&,POSITIONS_STORAGE,POSITIONS_I);
 
 class CPHPositionsPairs
 {

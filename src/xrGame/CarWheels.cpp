@@ -105,7 +105,6 @@ void CCar::SWheel::ApplyDriveAxisVel(float vel)
 {
     if (!joint)
         return;
-    // dJointSetHinge2Param(joint->GetDJoint(), dParamVel2, vel);
     joint->SetVelocity(vel, 1);
 }
 
@@ -118,7 +117,6 @@ void CCar::SWheel::ApplySteerAxisVel(float vel)
 {
     if (!joint)
         return;
-    // dJointSetHinge2Param(joint->GetDJoint(), dParamVel, vel);
     joint->SetVelocity(vel, 0);
 }
 
@@ -126,7 +124,6 @@ void CCar::SWheel::ApplySteerAxisTorque(float torque)
 {
     if (!joint)
         return;
-    // dJointSetHinge2Param(joint->GetDJoint(), dParamFMax, torque);
     joint->SetForce(torque, 0);
 }
 
@@ -140,14 +137,12 @@ void CCar::SWheel::SetSteerHiLimit(float hi)
 {
     if (!joint)
         return;
-    // dJointSetHinge2Param(joint->GetDJoint(), dParamHiStop, hi);
     joint->SetHiLimitDynamic(0, hi);
 }
 void CCar::SWheel::SetSteerLoLimit(float lo)
 {
     if (!joint)
         return;
-    // dJointSetHinge2Param(joint->GetDJoint(), dParamLoStop, lo);
     joint->SetLoLimitDynamic(0, lo);
 }
 void CCar::SWheel::SetSteerLimits(float hi, float lo)
@@ -164,7 +159,6 @@ void CCar::SWheel::ApplyDamage(u16 level)
     if (level == 0)
         return;
     float sf, df;
-    // dJointID dj=joint->GetDJoint();
     switch (level)
     {
     case 1:
@@ -176,20 +170,16 @@ void CCar::SWheel::ApplyDamage(u16 level)
         break;
     case 2:
 
-        // dVector3 v;
         Fvector v;
 
-        // dJointGetHinge2Axis2(dj,v);
         joint->GetAxisDirDynamic(1, v);
 
         v[0] += 0.1f;
         v[1] += 0.1f;
         v[2] += 0.1f;
         VERIFY(v.magnitude() > EPS_S);
-        // accurate_normalize(v);
         v.normalize();
 
-        // dJointSetHinge2Axis2(dj,v[0],v[1],v[2]);
         joint->SetAxisDir(v, 1);
         joint->GetJointSDfactors(sf, df);
         sf /= 30.f;
@@ -265,7 +255,6 @@ void CCar::SWheelSteer::Init()
     VERIFY(pwheel);
     pwheel->ApplySteerAxisTorque(steering_torque);
     VERIFY(pwheel->joint);
-    // dJointSetHinge2Param(pwheel->joint->GetDJoint(), dParamFudgeFactor, 0.005f/steering_torque);
     pwheel->joint->SetJointFudgefactorActive(0.005f / steering_torque);
     pwheel->ApplySteerAxisVel(0.f);
     limited = false;
@@ -341,10 +330,8 @@ void CCar::SWheelSteer::Limit()
     CPhysicsJoint* J = pwheel->joint;
     if (!J)
         return;
-    // dJointID joint=J->GetDJoint();
     if (!limited)
     {
-        // dReal angle = dJointGetHinge2Angle1(joint);
         float angle = J->GetAxisAngle(0);
         if (_abs(angle) < M_PI / 180.f)
         {

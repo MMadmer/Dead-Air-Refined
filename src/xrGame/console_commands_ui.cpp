@@ -10,7 +10,7 @@
 #include "Level.h"
 #include "Actor.h"
 #include "InventoryBox.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "ui/UIActorMenu.h"
 #include "ui/UIActorMenuHotkeys.h"
 #include "ui/UIUpdateWnd.h"
@@ -105,7 +105,7 @@ public:
             Msg("! dar_ui_open: no live actor on a level");
             return;
         }
-        auto* gameUi = smart_cast<CUIGameSP*>(CurrentGameUI());
+        auto* gameUi = CurrentGameUI();
         CActor* actor = Actor();
         if (!gameUi || !actor || !actor->g_Alive())
         {
@@ -266,7 +266,7 @@ public:
 
     void Execute(pcstr args) override
     {
-        CUIGameSP* game = smart_cast<CUIGameSP*>(CurrentGameUI());
+        CGameUI* game = CurrentGameUI();
         Fvector2 at;
         if (!game || !game->GetActorMenu().IsShown() || !game->GetActorMenu().FindCellCenter(args, at))
         {

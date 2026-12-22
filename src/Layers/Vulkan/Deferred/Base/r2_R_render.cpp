@@ -255,7 +255,6 @@ void CRender::Render()
         }
     } scene_stage;
 
-    //.	VERIFY					(g_pWorld && g_pWorld->pHUD);
     auto& dsgraph = get_imm_context();
 
     //*******
@@ -582,7 +581,6 @@ void CRender::Render()
         g_r = 0;
         Wallmarks->Render(); // wallmarks has priority as normal geometry
     }
-
 
     // full screen pass to mark msaa-edge pixels in highest stencil bit
     if (o.msaa)

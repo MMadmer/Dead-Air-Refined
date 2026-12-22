@@ -124,7 +124,6 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
 void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
 {
     CALifeGraphRegistry& graph = alife().graph();
-    //	CALifeLevelRegistry			&level = graph.level();
 
     MEMBERS::iterator I = m_members.find(member_id);
     if (I == m_members.end())
@@ -395,7 +394,6 @@ void CSE_ALifeOnlineOfflineGroup::force_change_position(Fvector position)
         alife().graph().change(this, m_tGraphID, new_graph_vertex);
     }
 
-    // m_tGraphID				= new_graph_vertex;
 }
 
 void CSE_ALifeOnlineOfflineGroup::on_failed_switch_online()

@@ -140,8 +140,6 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
     else if (ini->section_exist("symbol_coords"))
     {
         float d = 0.0f;
-        //. if(ini->section_exist("width_correction"))
-        //. d = ini->r_float("width_correction", "value");
 
         fHeight = ini->r_float("symbol_coords", "height");
         for (u32 i = 0; i < nNumChars; i++)
@@ -320,7 +318,6 @@ void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords,
     rs.height = fCurrentHeight;
     rs.align = eCurrentAlignment;
     int vs_sz = vsnprintf(rs.string, sizeof(rs.string), fmt, p);
-    // VERIFY( ( vs_sz != -1 ) && ( rs.string[ vs_sz ] == '\0' ) );
 
     rs.string[sizeof(rs.string) - 1] = 0;
     if (vs_sz == -1)

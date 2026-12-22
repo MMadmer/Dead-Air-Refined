@@ -36,12 +36,11 @@ void CAI_Rat::Exec_Action(float /**dt**/)
             tDirection.sub(memory().enemy().selected()->Position(), this->Position());
             vfNormalizeSafe(tDirection);
 
-            if (this->Local() && memory().enemy().selected())
+            if (memory().enemy().selected())
             {
                 CEntityAlive* entity_alive = const_cast<CEntityAlive*>(memory().enemy().selected());
                 VERIFY(entity_alive);
 
-                //					entity_alive->Hit(m_fHitPower,tDirection,this,0,position_in_bone_space,0);
                 u16 id_to = entity_alive->ID();
                 u16 id_from = ID();
                 NET_Packet l_P;
@@ -91,16 +90,16 @@ void CAI_Rat::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 
 bool CAI_Rat::useful(const CItemManager* manager, const CGameObject* object) const
 {
     if (g_Alive())
-        return (false);
+        return false;
 
     if (!memory().item().useful(object))
-        return (false);
+        return false;
 
     const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(object);
     if (!entity_alive)
-        return (false);
+        return false;
 
-    return (true);
+    return true;
 }
 
 float CAI_Rat::evaluate(const CItemManager* manager, const CGameObject* object) const
@@ -153,8 +152,6 @@ void CAI_Rat::update_morale()
     case aiRatUnderFire:
     case aiRatRetreat:
     {
-        // m_fMorale += fDistance <= m_fMoraleNullRadius ? m_fMoraleRestoreQuant : 0;
-        // m_fMorale += m_fMoraleRestoreQuant*(m_fMoraleNullRadius/fDistance);
         m_fMorale += m_fMoraleRestoreQuant;
         break;
     }
@@ -162,8 +159,6 @@ void CAI_Rat::update_morale()
     case aiRatAttackMelee:
     case aiRatReturnHome:
     {
-        // m_fMorale += m_fMoraleRestoreQuant*(1.f - fDistance/m_fMoraleNullRadius);
-        // m_fMorale += m_fMoraleRestoreQuant*(m_fMoraleNullRadius/fDistance);
         m_fMorale += m_fMoraleRestoreQuant;
         break;
     }

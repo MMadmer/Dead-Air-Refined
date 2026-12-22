@@ -7,7 +7,6 @@
 #include "xrCore/XMS/xms_ltx.h"
 
 XRCORE_API CInifile const* pSettings = nullptr;
-XRCORE_API CInifile const* pSettingsAuth = nullptr;
 XRCORE_API CInifile const* pSettingsGrizzly = nullptr;
 
 CInifile* CInifile::Create(pcstr fileName, bool readOnly)
@@ -203,17 +202,17 @@ struct IniInheritance
 } // namespace
 //------------------------------------------------------------------------------
 
-CInifile::CInifile(IReader* F, pcstr path, allow_include_func_t allow_include_func)
+CInifile::CInifile(IReader* F, pcstr path)
 {
     m_file_name[0] = 0;
     m_flags.zero();
     m_flags.set(eSaveAtEnd, false);
     m_flags.set(eReadOnly, true);
     m_flags.set(eOverrideNames, false);
-    Load(F, path, allow_include_func);
+    Load(F, path);
 }
 
-CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtEnd, u32 sect_count, allow_include_func_t allow_include_func)
+CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtEnd, u32 sect_count)
 {
     if (fileName && strstr(fileName, "system"))
         Msg("-----loading %s", fileName);
@@ -231,12 +230,12 @@ CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtE
         IReader* R = FS.r_open(fileName);
         if (R)
         {
-            const xr_string path = EFS_Utils::ExtractFilePath(m_file_name);
+            const xr_string path = xr_path_folder(m_file_name);
             if (sect_count)
                 DATA.reserve(sect_count);
             xms_note_file(fileName);
             XMS::PushLtxFile(fileName);
-            Load(R, path.c_str(), allow_include_func);
+            Load(R, path.c_str());
             XMS::PopLtxFile();
             FS.r_close(R);
             // what modules patch of these files, once they are read whole - never into an ini the game
@@ -506,7 +505,7 @@ IC bool is_empty_line_now(IReader* F)
     return *a0 == 13 && *a1 == 10 && *a2 == 13 && *a3 == 10;
 };
 
-void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_func)
+void CInifile::Load(IReader* F, pcstr path)
 {
     own_sections();
     R_ASSERT(F);
@@ -575,21 +574,18 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
 
                 const auto loadFile = [&](const string_path _fn, const string_path name)
                 {
-                    if (!allow_include_func || allow_include_func(_fn))
+                    IReader* I = FS.r_open(_fn);
+                    if (optionalInclude && !I)
                     {
-                        IReader* I = FS.r_open(_fn);
-                        if (optionalInclude && !I)
-                        {
-                            Msg("~ optional include skipped: %s", name);
-                            return;
-                        }
-                        R_ASSERT3(I, "Can't find include file:", name);
-                        xms_note_file(_fn);
-                        XMS::PushLtxFile(_fn);
-                        Load(I, inc_path, allow_include_func);
-                        XMS::PopLtxFile();
-                        FS.r_close(I);
+                        Msg("~ optional include skipped: %s", name);
+                        return;
                     }
+                    R_ASSERT3(I, "Can't find include file:", name);
+                    xms_note_file(_fn);
+                    XMS::PushLtxFile(_fn);
+                    Load(I, inc_path);
+                    XMS::PopLtxFile();
+                    FS.r_close(I);
                 };
 
                 if (strstr(inc_name, "*.ltx"))
@@ -734,9 +730,6 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                 Item I;
                 I.first = name[0] ? name : nullptr;
                 I.second = str2[0] ? str2 : nullptr;
-                //#ifdef DEBUG
-                // I.comment = m_flags.test(eReadOnly)?0:comment;
-                //#endif
 
                 if (m_flags.test(eReadOnly))
                 {
@@ -746,9 +739,6 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                 else
                 {
                     if (I.first.c_str() || I.second.c_str()
-                        //#ifdef DEBUG
-                        // || *I.comment
-                        //#endif
                         )
                         insert_item(Current, I);
                 }
@@ -1124,9 +1114,6 @@ void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
     I.first = line[0] ? line : nullptr;
     I.second = value[0] ? value : nullptr;
 
-    //#ifdef DEBUG
-    // I.comment = (comment?comment:0);
-    //#endif
     const auto existing = data.LineIndex.find(I.first.c_str());
     if (existing != data.LineIndex.end())
     {
@@ -1294,11 +1281,11 @@ void CInifile::xms_load_overlay(pcstr physical_path)
     fclose(f);
     buffer[got] = 0;
 
-    const xr_string dir = EFS_Utils::ExtractFilePath(physical_path);
+    const xr_string dir = xr_path_folder(physical_path);
     IReader reader(buffer, got);
     xms_note_file(physical_path);
     XMS::PushLtxFile(physical_path);
-    Load(&reader, dir.c_str(), nullptr);
+    Load(&reader, dir.c_str());
     XMS::PopLtxFile();
     xr_free(buffer);
 }
@@ -1318,7 +1305,7 @@ void CInifile::xms_load_overlay(IReader* R, pcstr name, pcstr base_dir)
         xms_note_file(full);
     }
     XMS::PushLtxFile(name);
-    Load(R, base_dir, nullptr);
+    Load(R, base_dir);
     XMS::PopLtxFile();
 }
 

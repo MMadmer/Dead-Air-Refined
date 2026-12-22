@@ -107,37 +107,34 @@ void CRender::level_Load(IReader* fs)
     Wallmarks = xr_new<CWallmarksEngine>();
     Details = xr_new<CDetailManager>();
 
-    if (!GEnv.isDedicatedServer)
+    // VB,IB,SWI
+    g_pGamePersistent->LoadTitle("st_loading_geometry");
     {
-        // VB,IB,SWI
-        g_pGamePersistent->LoadTitle("st_loading_geometry");
-        {
-            CStreamReader* geom = FS.rs_open("$level$", "level.geom");
-            R_ASSERT2(geom, "level.geom");
-            LoadBuffers(geom, false);
-            LoadSWIs(geom);
-            FS.r_close(geom);
-        }
-
-        //...and alternate/fast geometry
-        if (CStreamReader* geom = FS.rs_open("$level$", "level.geomX"))
-        {
-            LoadBuffers(geom, true);
-            FS.r_close(geom);
-            m_fast_geom_loaded = true;
-        }
-
-        // Visuals
-        g_pGamePersistent->LoadTitle("st_loading_spatial_db");
-        chunk = fs->open_chunk(fsL_VISUALS);
-        LoadVisuals(chunk);
-        chunk->close();
-        g_pGamePersistent->LoadPump();
-
-        // Details
-        g_pGamePersistent->LoadTitle("st_loading_details");
-        Details->Load();
+        CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+        R_ASSERT2(geom, "level.geom");
+        LoadBuffers(geom, false);
+        LoadSWIs(geom);
+        FS.r_close(geom);
     }
+
+    //...and alternate/fast geometry
+    if (CStreamReader* geom = FS.rs_open("$level$", "level.geomX"))
+    {
+        LoadBuffers(geom, true);
+        FS.r_close(geom);
+        m_fast_geom_loaded = true;
+    }
+
+    // Visuals
+    g_pGamePersistent->LoadTitle("st_loading_spatial_db");
+    chunk = fs->open_chunk(fsL_VISUALS);
+    LoadVisuals(chunk);
+    chunk->close();
+    g_pGamePersistent->LoadPump();
+
+    // Details
+    g_pGamePersistent->LoadTitle("st_loading_details");
+    Details->Load();
 
     // Sectors
     g_pGamePersistent->LoadTitle("st_loading_sectors_portals");
@@ -165,15 +162,12 @@ void CRender::level_Load(IReader* fs)
     // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
     // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
     // loading screen gets a frame: LoadPump.)
-    if (!GEnv.isDedicatedServer)
-    {
-        da_ground_level_load();
-        g_pGamePersistent->LoadPump();
-        da_snow_level_load();
-        g_pGamePersistent->LoadPump();
-        da_grass_level_load();
-        g_pGamePersistent->LoadPump();
-    }
+    da_ground_level_load();
+    g_pGamePersistent->LoadPump();
+    da_snow_level_load();
+    g_pGamePersistent->LoadPump();
+    da_grass_level_load();
+    g_pGamePersistent->LoadPump();
     // The stock reeds the blades' reed beds stand in for (the same census), before the GPU registry leaves them out.
     da_reeds_level_load();
     g_pGamePersistent->LoadPump();
@@ -183,8 +177,7 @@ void CRender::level_Load(IReader* fs)
 
     // XMS: the level's pieces, after the vegetation's census (a piece may leave again, the census keeps what it
     // counted) and before everything below that walks the finished tree.
-    if (!GEnv.isDedicatedServer)
-        LoadPieces();
+    LoadPieces();
 
     // Every tree of the level is known now, module overlays included: the GPU registry.
     da_gpu_trees_level_load();
@@ -201,8 +194,7 @@ void CRender::level_Load(IReader* fs)
     LoadLights(fs);
 
     // XMS: the glows the modules add
-    if (!GEnv.isDedicatedServer)
-        xms_glows_level_load();
+    xms_glows_level_load();
 
     // End
     g_pGamePersistent->LoadEnd();
@@ -808,7 +800,7 @@ bool CRender::AttachOverlayVisual(const XMS::Module& module, pcstr level_name, p
 void CRender::LoadOverlayVisuals()
 {
     // No visual graph on a dedicated server - LoadVisuals is skipped there too
-    if (!XMS::Active() || GEnv.isDedicatedServer)
+    if (!XMS::Active())
         return;
 
     // "$level$" is the level folder - its last component is the level name the
@@ -2287,7 +2279,7 @@ void CRender::ApplyLevelCuts()
     const u32 collision = XMS::TakeCollisionCuts(level_name);
     if (cuts.regions.empty())
         return;
-    const u32 visuals = GEnv.isDedicatedServer ? 0 : CutLevelVisuals(cuts, level_name);
+    const u32 visuals = CutLevelVisuals(cuts, level_name);
     Msg("* [cuts] %s: %u region(s), %u collision triangle(s) cut, %u visual(s) cut", level_name,
         u32(cuts.regions.size()), collision, visuals);
 }

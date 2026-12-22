@@ -37,14 +37,8 @@ class CPHElement : public CPhysicsElement,
 
     dReal m_w_limit; //->to shell ??		//bl
     dReal m_l_limit; //->to shell ??		//bl
-    //	dVector3					m_safe_position;			//e					//st
-    //	dQuaternion					m_safe_quaternion;
-    //	dVector3					m_safe_velocity;			//e					//st
-    //	Fmatrix						m_inverse_local_transform;	//e				//bt
     dReal k_w; //->to shell ??		//st
     dReal k_l; //->to shell ??		//st
-    // ObjectContactCallbackFun*	temp_for_push_out;			//->to shell ??		//aux
-    // u32							push_untill;				//->to shell ??		//st
     Flags8 m_flags; //
     // Wind on the body: sampled from the environment a few times a second, applied every step.
     Fvector m_wind_ms{};
@@ -64,9 +58,6 @@ class CPHElement : public CPhysicsElement,
         flFixed = 1 << 5,
         flAnimated = 1 << 6
     };
-    //	bool						was_enabled_before_freeze;
-    //	bool						bUpdate;					//->to shell ??		//st
-    //	bool						b_enabled_onstep;
 private:
     ////////////////////////////////////////////Interpolation/////////////////////////////////////////////////////////////////////////////////////
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -74,7 +65,6 @@ private:
     {
         m_body_interpolation.ResetPositions();
         m_body_interpolation.ResetRotations();
-        // bUpdate=true;
         m_flags.set(flUpdate, TRUE);
     }
     IC void UpdateInterpolation() // interpolation called from ph update visual influent
@@ -82,7 +72,6 @@ private:
         /// VERIFY(dBodyStateValide(m_body));
         m_body_interpolation.UpdatePositions();
         m_body_interpolation.UpdateRotations();
-        // bUpdate=true;
         m_flags.set(flUpdate, TRUE);
     }
 
@@ -163,7 +152,6 @@ public: //
     ////////////////////////////////////////////////Updates///////////////////////////////////////////////////////////////////////////////////////////////
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     bool AnimToVel(float dt, float l_limit, float a_limit);
-    // void						BoneGlPos								(Fmatrix &m, const CBoneInstance* B)const;
     void BoneGlPos(Fmatrix& m, const Fmatrix& BoneTransform) const;
     void ToBonePos(const CBoneInstance* B, motion_history_state history_state);
     void ToBonePos(const Fmatrix& BoneTransform, motion_history_state history_state);
@@ -225,7 +213,6 @@ public: //
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     void get_State(SPHNetState& state) override; //
     void set_State(const SPHNetState& state) override; //
-    void net_Import(NET_Packet& P) override;
     void net_Export(NET_Packet& P) override;
     ///////////////////////////////////////////////////Position///////////////////////////////////////////////////////////////////////////////////
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

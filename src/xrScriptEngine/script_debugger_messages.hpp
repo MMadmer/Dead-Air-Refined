@@ -32,7 +32,6 @@ struct Variable
 
 struct SScriptThread
 {
-    // void *pScript;
     lua_State* lua;
     int scriptID;
     bool active;
@@ -51,7 +50,6 @@ struct SScriptThread
     SScriptThread(const SScriptThread& other) { operator=(other); }
     SScriptThread& operator=(const SScriptThread& other)
     {
-        // pScript = other.pScript;
         lua = other.lua;
         scriptID = other.scriptID;
         active = other.active;

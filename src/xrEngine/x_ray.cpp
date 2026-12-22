@@ -17,14 +17,12 @@
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_ltx.h"
-#include "xrNetServer/NET_AuthCheck.h"
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
 #include "XR_IOConsole.h"
 
 #include "AccessibilityShortcuts.hpp"
-#include "Text_Console.h"
 
 #include <filesystem>
 #include <locale>
@@ -36,9 +34,6 @@
 constexpr size_t MAX_WINDOW_EVENTS = 32;
 
 ENGINE_API CInifile* pGameIni = nullptr;
-ENGINE_API bool CallOfPripyatMode = false;
-ENGINE_API bool ClearSkyMode = false;
-ENGINE_API bool ShadowOfChernobylMode = false;
 
 ENGINE_API string512 g_sLaunchOnExit_params{};
 ENGINE_API string512 g_sLaunchOnExit_app{};
@@ -67,21 +62,6 @@ struct StartupProfileState
 
 StartupProfileState startupProfile;
 
-struct PathIncludePred
-{
-private:
-    const xr_auth_strings_t* ignored;
-
-public:
-    explicit PathIncludePred(const xr_auth_strings_t* ignoredPaths) : ignored(ignoredPaths) {}
-    bool IsIncluded(pcstr path)
-    {
-        if (!ignored)
-            return true;
-
-        return allow_to_include_path(*ignored, path);
-    }
-};
 }
 
 void StartupProfileBegin()
@@ -137,44 +117,14 @@ void StartupProfileFinishAfterPresent()
 template <typename T>
 void InitConfig(T& config, pcstr name, bool fatal = true,
     bool readOnly = true, bool loadAtStart = true, bool saveAtEnd = true,
-    u32 sectCount = 0, const CInifile::allow_include_func_t& allowIncludeFunc = nullptr)
+    u32 sectCount = 0)
 {
     string_path fname;
     FS.update_path(fname, "$game_config$", name);
-    config = xr_new<CInifile>(fname, readOnly, loadAtStart, saveAtEnd, sectCount, allowIncludeFunc);
+    config = xr_new<CInifile>(fname, readOnly, loadAtStart, saveAtEnd, sectCount);
 
     CHECK_OR_EXIT(config->section_count() || !fatal,
         make_string("Cannot find file %s.\nReinstalling application may fix this problem.", fname));
-}
-
-// XXX: make it more fancy
-// некрасиво слишком
-void set_shoc_mode()
-{
-    CallOfPripyatMode = false;
-    ShadowOfChernobylMode = true;
-    ClearSkyMode = false;
-}
-
-void set_cs_mode()
-{
-    CallOfPripyatMode = false;
-    ShadowOfChernobylMode = false;
-    ClearSkyMode = true;
-}
-
-void set_cop_mode()
-{
-    CallOfPripyatMode = true;
-    ShadowOfChernobylMode = false;
-    ClearSkyMode = false;
-}
-
-void set_free_mode()
-{
-    CallOfPripyatMode = false;
-    ShadowOfChernobylMode = false;
-    ClearSkyMode = false;
 }
 
 void InitSettings()
@@ -275,51 +225,11 @@ void InitSettings()
     const_cast<CInifile*>(pSettingsGrizzly)->xms_apply_file_patches();
 
     AnimationBlend::LoadSettings(pSettings);
-
-    if (strstr(Core.Params, "-shoc") || strstr(Core.Params, "-soc"))
-        set_shoc_mode();
-    else if (strstr(Core.Params, "-cs"))
-        set_cs_mode();
-    else if (strstr(Core.Params, "-cop"))
-        set_cop_mode();
-    else if (strstr(Core.Params, "-unlock_game_mode"))
-        set_free_mode();
-    else
-    {
-        pcstr gameMode = READ_IF_EXISTS(pSettingsGrizzly, r_string, "compatibility", "game_mode", "cop");
-        if (xr_strcmpi("cop", gameMode) == 0)
-            set_cop_mode();
-        else if (xr_strcmpi("cs", gameMode) == 0)
-            set_cs_mode();
-        else if (xr_strcmpi("shoc", gameMode) == 0 || xr_strcmpi("soc", gameMode) == 0)
-            set_shoc_mode();
-        else if (xr_strcmpi("unlock", gameMode) == 0)
-            set_free_mode();
-    }
-}
-
-void InitializeSettingsAuth()
-{
-    static std::mutex settingsAuthMutex;
-    std::lock_guard guard{ settingsAuthMutex };
-    if (pSettingsAuth)
-        return;
-
-    xr_auth_strings_t ignoredPaths, checkedPaths;
-    fill_auth_check_params(ignoredPaths, checkedPaths); //TODO port xrNetServer to Linux
-    PathIncludePred includePred(&ignoredPaths);
-    CInifile::allow_include_func_t includeFilter;
-    includeFilter.bind(&includePred, &PathIncludePred::IsIncluded);
-    InitConfig(pSettingsAuth, "system.ltx", true, true, true, false, 0, includeFilter);
 }
 
 void InitConsole()
 {
-    if (GEnv.isDedicatedServer)
-        Console = xr_new<CTextConsole>();
-    else
-        Console = xr_new<CConsole>();
-
+    Console = xr_new<CConsole>();
     Console->Initialize();
     xr_strcpy(Console->ConfigFile, "user.ltx");
     if (strstr(Core.Params, "-ltx "))
@@ -334,9 +244,6 @@ void destroySettings()
 {
     auto s = const_cast<CInifile**>(&pSettings);
     xr_delete(*s);
-
-    auto sa = const_cast<CInifile**>(&pSettingsAuth);
-    xr_delete(*sa);
 
     auto so = const_cast<CInifile**>(&pSettingsGrizzly);
     xr_delete(*so);
@@ -366,9 +273,6 @@ constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 CApplication::CApplication(pcstr commandLine, GameModule* game)
 {
     Threading::SetCurrentThreadName("Primary thread");
-    if (strstr(commandLine, "-dedicated"))
-        GEnv.isDedicatedServer = true;
-
     xrDebug::Initialize(commandLine);
     {
         u32 flags = SDL_INIT_VIDEO;
@@ -379,8 +283,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
     StartupProfileCheckpoint("SDL initialized");
 
     AccessibilityShortcuts shortcuts;
-    if (!GEnv.isDedicatedServer)
-        shortcuts.Disable();
+    shortcuts.Disable();
 
     if (!strstr(commandLine, "-nosplash"))
     {

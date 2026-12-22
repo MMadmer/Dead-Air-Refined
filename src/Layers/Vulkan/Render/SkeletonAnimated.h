@@ -37,8 +37,6 @@ public:
 };
 #pragma pack(pop)
 
-// typedef void	( * MotionMarkCallback)		(CBlend*		P);
-
 //*** The visual itself ***************************************************************************
 class ECORE_API CKinematicsAnimated : public CKinematics, public IKinematicsAnimated
 {
@@ -122,7 +120,6 @@ public:
 
     void SetUpdateTracksCalback(IUpdateTracksCallback* callback) override;
     IUpdateTracksCallback* GetUpdateTracksCalback() override { return m_update_tracks_callback; }
-//	LPCSTR						LL_MotionDefName_dbg	(LPVOID		ptr);
 
     u16 LL_MotionsSlotCount() override { return (u16)m_Motions.size(); }
     const shared_motions& LL_MotionsSlot(u16 idx) override { return m_Motions[idx].motions; }

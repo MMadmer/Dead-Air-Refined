@@ -60,11 +60,6 @@ bool CStateMonsterStealAbstract::check_conditions()
     if (this->object->HitMemory.is_hit())
         return false;
 
-    // Path with minimal deviation
-    // if (object->control().path_builder().detail().time_path_built() >= time_state_started) {
-    //	if (object->path().get_path_angle() > STEAL_MAX_PATH_ANGLE)	return false;
-    //}
-
     // check distance to enemy
     const float dist = this->object->MeleeChecker.distance_to_enemy(this->object->EnemyMan.get_enemy());
     if (dist < STEAL_MIN_DISTANCE)

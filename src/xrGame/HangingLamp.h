@@ -71,7 +71,6 @@ public:
     bool renderable_ShadowReceive() override { return TRUE; }
     void Hit(SHit* pHDS) override;
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     bool UsedAI_Locations() override;
 
     void Center(Fvector& C) const override;

@@ -715,9 +715,6 @@ CRenderTarget::CRenderTarget()
                 CBlender_rain_msaa b_rain_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
                 s_rain_msaa[i].create(&b_rain_msaa, "null");
 
-
-                // CBlender_accum_direct_volumetric_msaa b_accum_direct_volumetric_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                // s_accum_volume_msaa[i].create(&b_accum_direct_volumetric_msaa, "lights" DELIMITER "lights_spot01");
                 s_accum_volume_msaa[i].create(b_accum_volumetric_msaa[i], "lights" DELIMITER "lights_spot01");
             }
         }
@@ -859,14 +856,6 @@ CRenderTarget::CRenderTarget()
             s_ssao.create(&b_ssao, "r2" DELIMITER "ssao");
 
             // Should be used in r*_rendertarget_phase_ssao.cpp but it's commented there.
-            /*if (options.msaa)
-            {
-                for (u32 i = 0; i < BoundSamples; ++i)
-                {
-                    CBlender_SSAO_MSAA b_ssao_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                    s_ssao_msaa[i].create(&b_ssao_msaa, "null");
-                }
-            }*/
             rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_G16R16F, SampleCount);
         }
     }

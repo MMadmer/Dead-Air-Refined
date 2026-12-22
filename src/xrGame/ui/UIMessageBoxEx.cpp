@@ -7,7 +7,6 @@ CUIMessageBoxEx::CUIMessageBoxEx() : CUIDialogWnd(CUIMessageBoxEx::GetDebugType(
 {
     m_pMessageBox = xr_new<CUIMessageBox>();
     m_pMessageBox->SetWindowName("msg_box");
-    //	m_pMessageBox->SetAutoDelete(true);
     AttachChild(m_pMessageBox);
 }
 
@@ -15,7 +14,6 @@ CUIMessageBoxEx::~CUIMessageBoxEx() { xr_delete(m_pMessageBox); }
 
 bool CUIMessageBoxEx::InitMessageBox(LPCSTR xml_template)
 {
-    // CUIDialogWnd::SetWndRect(Frect().set(0.0f,0.0f,1024.0f,768.0f));
     if (!m_pMessageBox->InitMessageBox(xml_template))
         return false;
 

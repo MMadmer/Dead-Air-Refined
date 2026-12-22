@@ -20,7 +20,6 @@ extern CPHWorld* ph_world;
 ///////////////////////////////////////////////////////////////////
 
 #include "ExtendedGeom.h"
-// PhysicsStepTimeCallback		*physics_step_time_callback				= 0;
 
 const float default_w_limit = 9.8174770f; //(M_PI/16.f/(fixed_step=0.02f));
 const float default_l_limit = 150.f; //(3.f/fixed_step=0.02f);
@@ -48,11 +47,7 @@ const float default_world_gravity = 2 * 9.81f;
 
 int phIterations = 18;
 float phTimefactor = 1.f;
-// float		phBreakCommonFactor										= 0.01f;
-// float		phRigidBreakWeaponFactor								= 1.f;
 Fbox phBoundaries = {1000.f, 1000.f, -1000.f, -1000.f};
-// float		ph_tri_query_ex_aabb_rate								= 1.3f;
-// int			ph_tri_clear_disable_count								= 10;
 dWorldID phWorld;
 
 /////////////////////////////////////
@@ -189,8 +184,6 @@ IC static int CollideIntoGroup(
             }
             if (material_1->Flags.test(SGameMtl::flPassable))
                 do_collide = false;
-            //	if(material_2->Flags.is(SGameMtl::flClimable))
-            //		do_collide=false;
         }
         if (is_tri_2)
         {
@@ -353,9 +346,7 @@ else
 //sinus
 dReal sinus1_2=1.f-cosinus1_2;
 
-
 dReal sinus1=dSqrt(sinus1_2);
-
 
 //sinus of the angle between cutted velocity and adding velociity (sinus theorem)
 dReal sinus2=sinus1/linear_limit*start_speed;

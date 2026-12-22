@@ -13,25 +13,15 @@
 CScriptParticlesCustom::CScriptParticlesCustom(CScriptParticles* owner, LPCSTR caParticlesName)
     : CParticlesObject(caParticlesName, FALSE, true)
 {
-    //	CScriptParticlesCustom* self = this;
-    //	Msg							("CScriptParticlesCustom: 0x%08x",*(int*)&self);
     m_owner = owner;
     m_animator = nullptr;
 }
 
-// XRCORE_API		fastdelegate::FastDelegate< void () >	g_verify_stalkers;
-
 CScriptParticlesCustom::~CScriptParticlesCustom()
 {
-    //	CScriptParticlesCustom* self = this;
-    //	Msg							("~CScriptParticlesCustom: 0x%08x",*(int*)&self);
-    //	if ( g_verify_stalkers )
-    //		g_verify_stalkers		();
 
     xr_delete(m_animator);
 
-    //	if ( g_verify_stalkers )
-    //		g_verify_stalkers		();
 }
 
 void CScriptParticlesCustom::PSI_internal_delete()
@@ -122,7 +112,6 @@ void CScriptParticles::PlayAtPos(const Fvector& position)
 {
     if (!m_particles)
         return;
-    //m_particles->play_at_pos(position);
     m_transform.translate_over(position);
     m_particles->UpdateParent(m_transform, zero_vel);
     m_particles->Play(false);
@@ -147,11 +136,8 @@ void CScriptParticles::MoveTo(const Fvector& pos, const Fvector& vel)
 {
     if (!m_particles)
         return;
-    //Fmatrix XF;
-    //XF.translate(pos);
     m_transform.translate_over(pos);
 
-    //m_particles->UpdateParent(XF, vel);
     m_particles->UpdateParent(m_transform, vel);
 }
 

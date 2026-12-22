@@ -56,7 +56,6 @@ shell_root CPHShellSplitterHolder::SplitJoint(u16 aspl)
     m_pShell->PassEndJoints(start_joint + 1, end_joint, new_shell_desc);
     new_shell_desc->set_PhysicsRefObject(nullptr);
     new_shell_desc->PureActivate();
-    // new_shell_desc->ObjectInRoot().identity();
     m_pShell->DeleteJoint(start_joint);
     new_shell->set_ObjectContactCallback(nullptr);
     new_shell->set_PhysicsRefObject(nullptr);
@@ -292,8 +291,6 @@ static xr_vector<Fmatrix> bones_bind_forms;
 shell_root CPHShellSplitterHolder::ElementSingleSplit(
     const element_fracture& split_elem, const CPHElement* source_element)
 {
-    // const CPHShellSplitter& splitter=m_splitters[aspl];
-    // CPHElement* element=m_pShell->elements[splitter.m_element];
     CPhysicsShell* new_shell_last = P_create_Shell();
     CPHShell* new_shell_last_desc = smart_cast<CPHShell*>(new_shell_last);
     new_shell_last->mXFORM.set(m_pShell->mXFORM);
@@ -313,7 +310,6 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
                 IKinematics* K = m_pShell->PKinematics();
                 dVector3 safe_pos1, safe_pos2;
                 dQuaternion safe_q1, safe_q2;
-                // CPhysicsElement* el1=cast_PhysicsElement(split_elem.first),*el2=joint->PSecond_element();
                 VERIFY(smart_cast<CPHElement*>(joint->PSecond_element()));
 
                 CPHElement *el1 = (split_elem.first), *el2 = static_cast<CPHElement *>(joint->PSecond_element());
@@ -324,8 +320,6 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
 
                 dQuaternionSet(safe_q1, dBodyGetQuaternion(body1));
                 dQuaternionSet(safe_q2, dBodyGetQuaternion(body2));
-
-                // m_pShell->PlaceBindToElForms();
 
                 K->LL_GetBindTransform(bones_bind_forms);
                 el1->SetTransform(bones_bind_forms[el1->m_SelfID], mh_unspecified);
@@ -344,7 +338,6 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
                 dBodySetQuaternion(body2, safe_q2);
             }
         }
-        //	m_pShell->joints[split_elem.second.m_start_jt_num]->ReattachFirstElement(split_elem.first);
     }
 
     // the last new shell will have all splitted old elements end joints and one new element reattached to old joint
@@ -433,7 +426,6 @@ void CPHShellSplitterHolder::SplitProcess(PHSHELL_PAIR_VECTOR& out_shels)
             default: NODEFAULT;
             }
     }
-    // VERIFY(dBodyStateValide(out_shels.back().first->get_ElementByStoreOrder(0)->get_body()));
     m_has_breaks = false;
 }
 void CPHShellSplitterHolder::InitNewShell(CPHShell* shell)

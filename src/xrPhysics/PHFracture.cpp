@@ -25,13 +25,11 @@ void CPHFracturesHolder::ApplyImpactsToElement(CPHElement* E)
 {
     auto i = m_impacts.begin(), e = m_impacts.end();
     BOOL ac_state = E->isActive();
-    // E->bActive=true;
     E->m_flags.set(CPHElement::flActive, TRUE);
     for (; e != i; ++i)
     {
         E->applyImpact(*i);
     }
-    // E->bActive=ac_state;
     E->m_flags.set(CPHElement::flActive, ac_state);
 }
 element_fracture CPHFracturesHolder::SplitFromEnd(CPHElement* element, u16 fracture)
@@ -65,16 +63,8 @@ element_fracture CPHFracturesHolder::SplitFromEnd(CPHElement* element, u16 fract
     current_transtform.mulA_43(shell_form);
     new_element->SetTransform(current_transtform, mh_unspecified);
 
-    // dBodyID new_element_body=new_element->get_body();
-    // dBodyAddForce(new_element_body,fract_i->m_pos_in_element[0],
-    //									  fract_i->m_pos_in_element[1],
-    //									  fract_i->m_pos_in_element[2]);
     ApplyImpactsToElement(new_element);
 
-    // dBodyAddTorque(new_element->get_body(),fract_i->m_break_force,
-    //									   fract_i->m_break_torque,
-    //									   fract_i->m_add_torque_z);
-    // BodyCutForce(new_element_body,default_l_limit,default_w_limit);
     element_fracture ret = std::make_pair(new_element, (CShellSplitInfo)(*fract_i));
 
     if (m_fractures.size() - fracture > 0)
@@ -134,8 +124,6 @@ void CPHFracturesHolder::PassEndFractures(u16 from, CPHElement* dest)
         // pass fractures not including end fracture
         dest_fract_holder->m_fractures.insert(dest_fract_holder->m_fractures.end(), i_from + 1, i_to);
 
-        // u16 deb=u16(i_to-i_from-1);
-        // deb++;deb--;
     }
     m_fractures.erase(i_from, i_to); // erase along whith used fracture
 }
@@ -148,9 +136,7 @@ void CPHFracturesHolder::SplitProcess(CPHElement* element, ELEMENT_PAIR_VECTOR& 
     {
         if (m_fractures[i].Breaked())
         {
-            // float density = element->getDensity();
             new_elements.push_back(SplitFromEnd(element, i));
-            // element->ResetMass(density);
         }
     }
 }
@@ -189,11 +175,6 @@ void CPHFracturesHolder::PhTune(dBodyID body)
             CPHJoint* ph_joint = (CPHJoint*)dJointGetData(joint);
             if (!(ph_joint && ph_joint->JointDestroyInfo()))
                 dJointSetFeedback(joint, ContactFeedBacks.add());
-            // if(!dJointGetFeedback(joint))
-            //{
-            //	m_feedbacks.push_back(dJointFeedback());
-            //	dJointSetFeedback(joint,&m_feedbacks.back());
-            //}
         }
     }
 }
@@ -235,7 +216,6 @@ void CPHFracturesHolder::DistributeAdditionalMass(u16 geom_num, const dMass& m)
         else
             f_i->MassAddToFirst(m);
 
-        // f_i->MassAddToFirst(m);
     }
 }
 void CPHFracturesHolder::SubFractureMass(u16 fracture_num)
@@ -277,11 +257,6 @@ void CPHFracturesHolder::SubFractureMass(u16 fracture_num)
 
 CPHFracture::CPHFracture()
 {
-    // m_bone_id=bone_id;
-    // m_position.set(position);
-    // m_direction.set(direction);
-    // m_break_force=break_force;
-    // m_break_torque=break_torque;
     m_start_geom_num = u16(-1);
     m_end_geom_num = u16(-1);
     m_breaked = false;
@@ -291,7 +266,6 @@ bool CPHFracture::Update(CPHElement* element)
 {
     ////itterate through impacts & calculate
     dBodyID body = element->get_body();
-    // const Fvector& v_bodyvel=*((Fvector*)dBodyGetLinearVel(body));
     CPHFracturesHolder* holder = element->FracturesHolder();
     PH_IMPACT_STORAGE& impacts = holder->Impacts();
 
@@ -301,13 +275,10 @@ bool CPHFracture::Update(CPHElement* element)
     second_part_torque.set(0.f, 0.f, 0.f);
     first_part_torque.set(0.f, 0.f, 0.f);
 
-    // const Fvector& body_local_pos=element->local_mass_Center();
     const Fvector& body_global_pos = *(const Fvector*)dBodyGetPosition(body);
     Fvector body_to_first, body_to_second;
     body_to_first.set(*((const Fvector*)m_firstM.c)); //,body_local_pos
     body_to_second.set(*((const Fvector*)m_secondM.c)); //,body_local_pos
-    // float body_to_first_smag=body_to_first.square_magnitude();
-    // float body_to_second_smag=body_to_second.square_magnitude();
     int num = dBodyGetNumJoints(body);
     for (int i = 0; i < num; i++)
     {
@@ -430,7 +401,6 @@ bool CPHFracture::Update(CPHElement* element)
             force.mul(ph_console::phRigidBreakWeaponFactor);
             Fvector second_to_point;
             second_to_point.sub(body_to_second, i_i->point);
-            // force.mul(30.f);
             second_part_force.add(force);
             Fvector torque;
             torque.crossproduct(second_to_point, force);
@@ -442,7 +412,6 @@ bool CPHFracture::Update(CPHElement* element)
             force.set(i_i->force);
             Fvector first_to_point;
             first_to_point.sub(body_to_first, i_i->point);
-            // force.mul(4.f);
             first_part_force.add(force);
             Fvector torque;
             torque.crossproduct(first_to_point, force);
@@ -477,17 +446,8 @@ bool CPHFracture::Update(CPHElement* element)
     dMULTIPLY0_331((float*)&vtemp, glI1, (float*)&vtemp);
     break_torque.sub(vtemp);
 
-// Fvector first_in_bone,second_in_bone;
-// first_in_bone.sub(*((const Fvector*)m_firstM.c),m_pos_in_element);
-// second_in_bone.sub(*((const Fvector*)m_secondM.c),m_pos_in_element);
-
-// vtemp.crossproduct(second_in_bone,second_part_force);
-// break_torque.add(vtemp);
-// vtemp.crossproduct(first_in_bone,first_part_force);
-// break_torque.sub(vtemp);
     if (break_torque.magnitude() * ph_console::phBreakCommonFactor > m_break_torque * torque_factor)
     {
-        // m_break_torque.set(second_part_torque);
         m_pos_in_element.set(second_part_force);
         m_break_force = second_part_torque.x;
         m_break_torque = second_part_torque.y;
@@ -504,11 +464,6 @@ bool CPHFracture::Update(CPHElement* element)
     break_force.sub(vtemp);
     break_force.mul(1.f / element->getMass()); // element->getMass()//body->mass.mass
 
-    // vtemp.crossproduct(second_in_bone,second_part_torque);
-    // break_force.add(vtemp);
-    // vtemp.crossproduct(first_in_bone,first_part_torque);
-    // break_force.sub(vtemp);
-
     float bfm = break_force.magnitude() * ph_console::phBreakCommonFactor;
 
     if (m_break_force < bfm)
@@ -516,7 +471,6 @@ bool CPHFracture::Update(CPHElement* element)
         second_part_force.mul(bfm / m_break_force);
         m_pos_in_element.set(second_part_force);
 
-        // m_pos_in_element.add(break_force);
         m_break_force = second_part_torque.x;
         m_break_torque = second_part_torque.y;
         m_add_torque_z = second_part_torque.z;

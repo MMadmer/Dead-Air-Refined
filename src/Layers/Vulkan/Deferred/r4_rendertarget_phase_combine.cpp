@@ -185,7 +185,6 @@ void CRenderTarget::phase_combine()
             if (RImplementation.o.ssao_opt_data)
             {
                 phase_downsamp();
-                // phase_ssao();
             }
             else if (RImplementation.o.ssao_blur_on)
             {
@@ -313,28 +312,6 @@ void CRenderTarget::phase_combine()
             sunclr.set(L_clr.x, L_clr.y, L_clr.z, L_spec);
             sundir.set(L_dir.x, L_dir.y, L_dir.z, 0);
         }
-
-        /*
-        // Fill VB
-        //float	_w					= float(Device.dwWidth);
-        //float	_h					= float(Device.dwHeight);
-        //p0.set						(.5f/_w, .5f/_h);
-        //p1.set						((_w+.5f)/_w, (_h+.5f)/_h );
-        //p0.set						(.5f/_w, .5f/_h);
-        //p1.set						((_w+.5f)/_w, (_h+.5f)/_h );
-
-        // Fill vertex buffer
-        Fvector4* pv				= (Fvector4*)	RImplementation.Vertex.Lock	(4,g_combine_VP->vb_stride,Offset);
-        //pv->set						(hclip(EPS,		_w),	hclip(_h+EPS,	_h),	p0.x, p1.y);	pv++;
-        //pv->set						(hclip(EPS,		_w),	hclip(EPS,		_h),	p0.x, p0.y);	pv++;
-        //pv->set						(hclip(_w+EPS,	_w),	hclip(_h+EPS,	_h),	p1.x, p1.y);	pv++;
-        //pv->set						(hclip(_w+EPS,	_w),	hclip(EPS,		_h),	p1.x, p0.y);	pv++;
-        pv->set						(-1,	1,	0, 1);	pv++;
-        pv->set						(-1,	-1,	0, 0);	pv++;
-        pv->set						(1,		1,	1, 1);	pv++;
-        pv->set						(1,		-1,	1, 0);	pv++;
-        RImplementation.Vertex.Unlock		(4,g_combine_VP->vb_stride);
-        */
 
         // Fill VB
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
@@ -514,9 +491,6 @@ void CRenderTarget::phase_combine()
     phase_da_bloom(opaque_grab);
     GpuTimers.End(CGpuTimers::CombineBloom);
 
-    // RImplementation.rmNormal();
-    // u_setrt(rt_Generic_1,0,0,get_base_zb());
-
     // Distortion filter
     auto& dsgraph = RImplementation.get_imm_context();
     BOOL bDistort = RImplementation.o.distortion_enabled; // This can be modified
@@ -631,7 +605,6 @@ void CRenderTarget::phase_combine()
         else
             u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
     }
-    //. u_setrt				( Device.dwWidth,Device.dwHeight, get_base_rt(), NULL, NULL, get_base_zb());
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
@@ -849,68 +822,6 @@ void CRenderTarget::phase_combine()
 #endif
 
 // ********************* Debug
-/*
-if (0)		{
-    u32		C					= color_rgba	(255,255,255,255);
-    float	_w					= float(Device.dwWidth)/3;
-    float	_h					= float(Device.dwHeight)/3;
-
-    // draw light-spheres
-#ifdef DEBUG
-    if (0) for (u32 it=0; it<dbg_spheres.size(); it++)
-    {
-        Fsphere				S	= dbg_spheres[it].first;
-        Fmatrix				M;
-        u32				ccc		= dbg_spheres[it].second.get();
-        M.scale					(S.R,S.R,S.R);
-        M.translate_over		(S.P);
-        RCache.dbg_DrawEllipse	(M,ccc);
-        RCache.dbg_DrawAABB		(S.P,.05f,.05f,.05f,ccc);
-    }
-#endif
-    // Draw quater-screen quad textured with our direct-shadow-map-image
-    if (1)
-    {
-        u32							IX=0,IY=1;
-        p0.set						(.5f/_w, .5f/_h);
-        p1.set						((_w+.5f)/_w, (_h+.5f)/_h );
-
-        // Fill vertex buffer
-        FVF::TL* pv					= (FVF::TL*) RImplementation.Vertex.Lock	(4,g_combine->vb_stride,Offset);
-        pv->set						((IX+0)*_w+EPS,	(IY+1)*_h+EPS,	EPS,	1.f, C, p0.x, p1.y);	pv++;
-        pv->set						((IX+0)*_w+EPS,	(IY+0)*_h+EPS,	EPS,	1.f, C, p0.x, p0.y);	pv++;
-        pv->set						((IX+1)*_w+EPS,	(IY+1)*_h+EPS,	EPS,	1.f, C, p1.x, p1.y);	pv++;
-        pv->set						((IX+1)*_w+EPS,	(IY+0)*_h+EPS,	EPS,	1.f, C, p1.x, p0.y);	pv++;
-        RImplementation.Vertex.Unlock		(4,g_combine->vb_stride);
-
-        // Draw COLOR
-        RCache.set_Shader			(s_combine_dbg_0);
-        RCache.set_Geometry			(g_combine);
-        RCache.Render				(gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
-    }
-
-    // Draw quater-screen quad textured with our accumulator
-    if (0)
-    {
-        u32							IX=1,IY=1;
-        p0.set						(.5f/_w, .5f/_h);
-        p1.set						((_w+.5f)/_w, (_h+.5f)/_h );
-
-        // Fill vertex buffer
-        FVF::TL* pv					= (FVF::TL*) RImplementation.Vertex.Lock	(4,g_combine->vb_stride,Offset);
-        pv->set						((IX+0)*_w+EPS,	(IY+1)*_h+EPS,	EPS,	1.f, C, p0.x, p1.y);	pv++;
-        pv->set						((IX+0)*_w+EPS,	(IY+0)*_h+EPS,	EPS,	1.f, C, p0.x, p0.y);	pv++;
-        pv->set						((IX+1)*_w+EPS,	(IY+1)*_h+EPS,	EPS,	1.f, C, p1.x, p1.y);	pv++;
-        pv->set						((IX+1)*_w+EPS,	(IY+0)*_h+EPS,	EPS,	1.f, C, p1.x, p0.y);	pv++;
-        RImplementation.Vertex.Unlock		(4,g_combine->vb_stride);
-
-        // Draw COLOR
-        RCache.set_Shader			(s_combine_dbg_1);
-        RCache.set_Geometry			(g_combine);
-        RCache.Render				(gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
-    }
-}
-*/
 #ifdef DEBUG
     dbg_spheres.clear();
     dbg_lines.clear();

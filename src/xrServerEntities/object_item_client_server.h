@@ -29,16 +29,13 @@ public:
     ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR section) const override;
 };
 
-template <typename _client_type_single, typename _client_type_mp, typename _server_type_single,
-    typename _server_type_mp>
-class CObjectItemClientServerSingleMp : public CObjectItemAbstract
+// A class id whose class is gone: it keeps its name and its place among the ids, and creates nothing.
+class CObjectItemRetired final : public CObjectItemAbstract
 {
-    using inherited = CObjectItemAbstract;
-
 public:
-    IC CObjectItemClientServerSingleMp(const CLASS_ID& clsid, LPCSTR script_clsid);
-    ObjectFactory::ClientObjectBaseClass* client_object() const override;
-    ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR section) const override;
+    using CObjectItemAbstract::CObjectItemAbstract;
+    ObjectFactory::ClientObjectBaseClass* client_object() const override { return nullptr; }
+    ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR) const override { return nullptr; }
 };
 
 #include "object_item_client_server_inline.h"

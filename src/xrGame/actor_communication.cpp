@@ -1,6 +1,6 @@
 #include "pch_script.h"
 #include "Actor.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "PDA.h"
 #include "Level.h"
 #include "PhraseDialog.h"
@@ -110,7 +110,6 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
     }
     article_vector.erase(last_end, E);
 
-
     for (ARTICLE_ID_VECTOR::const_iterator it = info_portion->Articles().begin();
         it != info_portion->Articles().end(); it++)
     {
@@ -131,7 +130,7 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
         /* XXX: Shadow of Chernobyl encyclopedia, return this code
         if (CurrentGameUI())
         {
-            CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
+            CGameUI* gameUi = CurrentGameUI();
             pda_section::part p = pda_section::encyclopedia;
             switch (article.data()->articleType)
             {
@@ -145,7 +144,7 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
                 break;
             default: NODEFAULT;
             };
-            pGameSP->PdaMenu->PdaContentsChanged(p);
+            gameUi->PdaMenu->PdaContentsChanged(p);
         }
         */
 
@@ -212,13 +211,13 @@ bool CActor::OnReceiveInfo(shared_str info_id) const
     if (!CurrentGameUI())
         return false;
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return false;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->NeedUpdateQuestions();
+        gameUi->TalkMenu->NeedUpdateQuestions();
     }
 
     return true;
@@ -232,23 +231,23 @@ void CActor::OnDisableInfo(shared_str info_id) const
         return;
 
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
-        pGameSP->TalkMenu->NeedUpdateQuestions();
+    if (gameUi->TalkMenu->IsShown())
+        gameUi->TalkMenu->NeedUpdateQuestions();
 }
 
 void CActor::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog)
 {
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
-        pGameSP->TalkMenu->NeedUpdateQuestions();
+    if (gameUi->TalkMenu->IsShown())
+        gameUi->TalkMenu->NeedUpdateQuestions();
 
     CPhraseDialogManager::ReceivePhrase(phrase_dialog);
 }
@@ -315,8 +314,7 @@ void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
         if (CurrentGameUI()->TopInputReceiver())
             CurrentGameUI()->TopInputReceiver()->HideDialog();
 
-        //		smart_cast<CUIGameSP*>(CurrentGameUI())->StartTalk(disable_break);
-        smart_cast<CUIGameSP*>(CurrentGameUI())->StartTalk(talk_partner->bDisableBreakDialog);
+        CurrentGameUI()->StartTalk(talk_partner->bDisableBreakDialog);
     }
 }
 
@@ -335,9 +333,6 @@ void CActor::StartTalk(CInventoryOwner* talk_partner)
 
 void CActor::NewPdaContact(CInventoryOwner* pInvOwner)
 {
-    if (!IsGameTypeSingle())
-        return;
-
     auto entityAlive = smart_cast<CEntityAlive*>(pInvOwner);
     const bool isAlive = !!entityAlive->g_Alive();
     const bool isMonster = entityAlive->cast_base_monster(); // no sound for monsters

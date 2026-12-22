@@ -324,7 +324,6 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
         return;
     pVisual->vis.marker[context_id] = marker;
 
-
     float distSQ;
     float SSA = CalcSSA(distSQ, pVisual->vis.sphere.P, pVisual);
     // The main view's walk judged the screen size already (static_cover), and a fading visual stays past it.
@@ -543,17 +542,6 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_ma
         NODEFAULT;
 
         // Add all children, doesn't perform any tests
-        /*PS::CParticleGroup* pG = (PS::CParticleGroup*)pVisual;
-        for (auto& it : pG->items)
-        {
-            PS::CParticleGroup::SItem& I = it;
-            if (I._effect)
-                add_leafs_Dynamic(I._effect);
-            for (auto& pit : I._children_related)
-                add_leafs_Dynamic(pit);
-            for (auto& pit : I._children_free)
-                add_leafs_Dynamic(pit);
-        }*/
     }
     return;
     case MT_HIERRARHY:
@@ -633,110 +621,6 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_ma
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-/* Xottab_DUTY: this function is only called from add_Static,
- * but we need a matrix, which is nullptr at this point
-BOOL R_dsgraph_structure::add_Dynamic(dxRender_Visual* pVisual, u32 planes) // normal processing
-{
-    // Check frustum visibility and calculate distance to visual's center
-    Fvector Tpos; // transformed position
-    EFC_Visible VIS;
-
-    val_pTransform->transform_tiny(Tpos, pVisual->vis.sphere.P);
-    VIS = View->testSphere(Tpos, pVisual->vis.sphere.R, planes);
-    if (fcvNone == VIS)
-        return FALSE;
-
-    // If we get here visual is visible or partially visible
-    switch (pVisual->Type)
-    {
-    case MT_PARTICLE_GROUP:
-    {
-        // Add all children, doesn't perform any tests
-        PS::CParticleGroup* pG = (PS::CParticleGroup*)pVisual;
-        // Same walker-vs-finalizer race as add_leafs_dynamic above.
-        ScopeLock lock{ &pG->render_sync() };
-        for (auto& it : pG->items)
-        {
-            PS::CParticleGroup::SItem& I = it;
-            if (fcvPartial == VIS)
-            {
-                if (I._effect)
-                    add_Dynamic(I._effect, planes);
-                for (auto& pit : I._children_related)
-                    add_Dynamic(pit, planes);
-                for (auto& pit : I._children_free)
-                    add_Dynamic(pit, planes);
-            }
-            else
-            {
-                if (I._effect)
-                    add_leafs_Dynamic(I._effect);
-                for (auto& pit : I._children_related)
-                    add_leafs_Dynamic(pit);
-                for (auto& pit : I._children_free)
-                    add_leafs_Dynamic(pit);
-            }
-        }
-    }
-    break;
-    case MT_HIERRARHY:
-    {
-        // Add all children
-        FHierrarhyVisual* pV = (FHierrarhyVisual*)pVisual;
-        if (fcvPartial == VIS)
-        {
-            for (auto& i : pV->children)
-                add_Dynamic(i, planes);
-        }
-        else
-        {
-            for (auto& i : pV->children)
-                add_leafs_Dynamic(i);
-        }
-    }
-    break;
-    case MT_SKELETON_ANIM:
-    case MT_SKELETON_RIGID:
-    {
-        // Add all children, doesn't perform any tests
-        CKinematics* pV = (CKinematics*)pVisual;
-        BOOL _use_lod = FALSE;
-        if (pV->m_lod)
-        {
-            Fvector Tpos2;
-            float D;
-            val_pTransform->transform_tiny(Tpos2, pV->vis.sphere.P);
-            float ssa = CalcSSA(D, Tpos2, pV->vis.sphere.R / 2.f); // assume dynamics never consume full sphere
-            if (ssa < r_ssaLOD_A)
-                _use_lod = TRUE;
-        }
-        if (_use_lod)
-        {
-            add_leafs_Dynamic(pV->m_lod);
-        }
-        else
-        {
-            pV->CalculateBones(TRUE);
-            // Wallmark bookkeeping mutates a per-visual vector guarded only by a plain wm_frame
-            // check - two parallel shadow contexts hitting one CKinematics both pass it. Wallmarks
-            // only matter in the normal phase anyway, so gate like the :374 call site does.
-            if (o.phase == CRender::PHASE_NORMAL)
-                pV->CalculateWallmarks(val_pObject ? val_pObject->renderable_HUD() : false); //. bug?
-            for (auto& i : pV->children)
-                add_leafs_Dynamic(i);
-        }
-    }
-    break;
-    default:
-    {
-        // General type of visual
-        r_dsgraph_insert_dynamic(pVisual, Tpos);
-    }
-    break;
-    }
-    return TRUE;
-}*/
-
 void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& view, u32 planes, bool lod_managed)
 {
     vis_data& vis = pVisual->vis;
@@ -781,29 +665,6 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
         NODEFAULT;
 
         // Add all children, doesn't perform any tests
-        /*PS::CParticleGroup* pG = (PS::CParticleGroup*)pVisual;
-        for (auto& it : pG->items)
-        {
-            PS::CParticleGroup::SItem& I = it;
-            if (fcvPartial == VIS)
-            {
-                if (I._effect)
-                    add_Dynamic(I._effect, planes);
-                for (auto& pit : I._children_related)
-                    add_Dynamic(pit, planes);
-                for (auto& pit : I._children_free)
-                    add_Dynamic(pit, planes);
-            }
-            else
-            {
-                if (I._effect)
-                    add_leafs_Dynamic(I._effect);
-                for (auto& pit : I._children_related)
-                    add_leafs_Dynamic(pit);
-                for (auto& pit : I._children_free)
-                    add_leafs_Dynamic(pit);
-            }
-        }*/
     }
     break;
     case MT_HIERRARHY:
@@ -1011,7 +872,6 @@ void R_dsgraph_structure::unload()
     Portals.clear();
 }
 
-
 // sub-space rendering - main procedure
 bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
 {
@@ -1063,7 +923,6 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
         {
             CSector* sector = PortalTraverser.r_sectors[s_it];
             dxRender_Visual* root = sector->root();
-            //VERIFY(root->getType() == MT_HIERRARHY);
 
             const auto &children = static_cast<FHierrarhyVisual*>(root)->children;
 

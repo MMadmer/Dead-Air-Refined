@@ -704,9 +704,6 @@ void CUIStatic::script_register(lua_State* luaState)
             .def("SetHint", +[](CUIStatic* self, pcstr hint) { self->m_stat_hint_text = hint; })
             .def("GetHint", +[](CUIStatic* self) { return self->m_stat_hint_text.c_str(); })
 
-            //.def("ClipperOn", &CUIStatic::ClipperOn)
-            //.def("ClipperOff", (void(CUIStatic::*)(void))&CUIStatic::ClipperOff)
-
             //.def("GetClipperState", &CUIStatic::GetClipperState)
 
             .def("SetEllipsis", &CUIStatic::SetEllipsis)

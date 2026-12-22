@@ -219,7 +219,6 @@ constexpr CLASS_ID CLSID_SV_GAME_DEATHMATCH         = xray::make_clsid("SV_DM   
 constexpr CLASS_ID CLSID_SV_GAME_TEAMDEATHMATCH     = xray::make_clsid("SV_TDM  ");
 constexpr CLASS_ID CLSID_SV_GAME_ARTEFACTHUNT       = xray::make_clsid("SV_AHUNT");
 constexpr CLASS_ID CLSID_SV_GAME_CAPTURETHEARTEFACT = xray::make_clsid("SV_CTA  ");
-//constexpr CLASS_ID CLSID_GAME_CS                    = xray::make_clsid("SV_CS   ");
 constexpr CLASS_ID CLSID_CL_GAME_SINGLE             = xray::make_clsid("CL_SINGL");
 constexpr CLASS_ID CLSID_CL_GAME_DEATHMATCH         = xray::make_clsid("CL_DM   ");
 constexpr CLASS_ID CLSID_CL_GAME_TEAMDEATHMATCH     = xray::make_clsid("CL_TDM  ");

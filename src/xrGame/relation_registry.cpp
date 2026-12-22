@@ -14,7 +14,6 @@
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "xrGame/game_type.h"
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -68,7 +67,6 @@ CRelationRegistryWrapper& RELATION_REGISTRY::relation_registry()
 {
     if (!m_relation_registry)
     {
-        VERIFY(IsGameTypeSingle());
 
         m_relation_registry = xr_new<CRelationRegistryWrapper>();
         load_attack_goodwill();

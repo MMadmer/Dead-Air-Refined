@@ -37,63 +37,13 @@ void CFluidVolume::Load(LPCSTR /*N*/, IReader* data, u32 /*dwFlags*/)
     vis.box.getcenter(vis.sphere.P);
     vis.sphere.R = vis.box.getradius();
 
-    /*
-        //	Version 2
-        //	Prepare transform
-        Fmatrix		Transform;
-        data->r( &Transform, sizeof(Transform) );
-        m_FluidData.SetTransform(Transform);
-
-        //	Update visibility data
-        vis.box.vMin = Fvector3().set(-0.5f, -0.5f, -0.5f);
-        vis.box.vMax = Fvector3().set( 0.5f,  0.5f,  0.5f);
-
-        vis.box.xform(Transform);
-
-        vis.box.getcenter(vis.sphere.P);
-        vis.sphere.R = vis.box.getradius();
-
-        //	Read obstacles
-        u32 uiObstCnt = data->r_u32();
-        for(u32 i=0; i<uiObstCnt; ++i)
-        {
-            Fmatrix		ObstTransform;
-            data->r( &ObstTransform, sizeof(ObstTransform) );
-            m_FluidData.AddObstacle(ObstTransform);
-        }
-        */
-
     //	Version 0
-    /*
-    Fbox	B;
-    data->r( &B, sizeof(B) );
-
-    Fmatrix		Transform;
-    Fvector3	temp;
-
-    B.getsize(temp);
-    Transform.scale(temp);
-
-    B.getcenter(temp);
-    Transform.translate_over(temp);
-
-    m_FluidData.SetTransform(Transform);
-
-    vis.box.set(B);
-    //vis.box.vMin = Fvector3().set(-0.5f, -0.5f, -0.5f);
-    //vis.box.vMax = Fvector3().set( 0.5f,  0.5f,  0.5f);
-
-    vis.box.getcenter(vis.sphere.P);
-    vis.sphere.R = vis.box.getradius();
-    */
 }
 
 void CFluidVolume::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored ?
 {
     //	Render debug box
     //	Do it BEFORE update since update resets shaders and other pipeline settings
-
-    //	FluidManager.RenderFluid( m_FluidData );
 
     u32 dwOffset, dwCount;
 
@@ -105,8 +55,6 @@ void CFluidVolume::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) 
     Fbox box;
     box.vMin = Fvector3().set(-0.5f, -0.5f, -0.5f);
     box.vMax = Fvector3().set(0.5f, 0.5f, 0.5f);
-    // box.vMin = Fvector3().set( 0.0f,  0.0f,  0.0f);
-    // box.vMax = Fvector3().set( 1.0f,  1.0f,  1.0f);
 
     //	Prepare box here
     {
@@ -177,18 +125,12 @@ void CFluidVolume::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) 
     RImplementation.Vertex.Unlock(dwCount, m_Geom->vb_stride);
     cmd_list.set_Geometry(m_Geom);
 
-    // RCache.Render(gvk::PT_TRIANGLELIST,dwOffset,0,dwCount,0,dwCount/2);
-
     //	Render obstacles
     for (const Fmatrix& obstacle : m_FluidData.GetObstaclesList())
     {
         cmd_list.set_xform_world(obstacle);
-        // RCache.Render(gvk::PT_TRIANGLELIST,dwOffset,0,dwCount,0,dwCount/2);
     }
 
-    //	FluidManager.Update( m_FluidData, 1.0f/30.0f);
-
-    // float fTimeStep = Device.fTimeDelta*30*2.0f;
     const float fTimeStep = 2.0f;
 
     // FluidManager.Update( m_FluidData, 2.0f);

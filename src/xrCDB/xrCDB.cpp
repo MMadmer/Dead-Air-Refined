@@ -104,7 +104,6 @@ void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, vo
             ScopeLock lock{ pcs };
             build_internal(V, Vcnt, T, Tcnt, bc, bcp);
             std::atomic_ref(status).store(S_READY, std::memory_order_release);
-            // Msg("* xrCDB: cform build completed, memory usage: %d K", memory() / 1024);
         });
 
         while (S_INIT == std::atomic_ref<const u32>(status).load(std::memory_order_acquire))

@@ -28,7 +28,6 @@ int dCollideRMB(dxGeom* o1, dxGeom* o2, int flags, dContactGeom* contact, int sk
     {
         dContactGeom* c = CONTACT(contact, skip * i);
         c->g1 = rm->ray_ownwer;
-        // c->depth*=60.f;
     }
     return ret;
 }
@@ -41,7 +40,6 @@ int dCollideRMS(dxGeom* o1, dxGeom* o2, int flags, dContactGeom* contact, int sk
     {
         dContactGeom* c = CONTACT(contact, skip * i);
         c->g1 = rm->ray_ownwer;
-        // c->depth*=60.f;
     }
     return ret;
 }

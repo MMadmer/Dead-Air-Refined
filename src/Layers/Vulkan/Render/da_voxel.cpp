@@ -630,7 +630,7 @@ bool da_voxel_active() { return g.active; }
 void da_voxel_level_load()
 {
     const CVoxelTerrain* T = terrain();
-    if (!T || GEnv.isDedicatedServer)
+    if (!T)
         return;
     if (const gvk::NativeCaps* caps = gvk::GetNativeCaps(HW.pDevice); !caps || !caps->bindless)
     {

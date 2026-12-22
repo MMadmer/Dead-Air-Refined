@@ -115,29 +115,6 @@ void CPolterTele::update_schedule()
 //////////////////////////////////////////////////////////////////////////
 namespace detail::poltergeist_telekinesis
 {
-/*
-class best_object_predicate
-{
-    Fvector enemy_pos;
-    Fvector monster_pos;
-
-    public:
-    best_object_predicate(const Fvector& m_pos, const Fvector& pos)
-    {
-        monster_pos = m_pos;
-        enemy_pos = pos;
-    }
-
-    bool operator()(const CGameObject* tpObject1, const CGameObject* tpObject2) const
-    {
-        const float dist1 = monster_pos.distance_to(tpObject1->Position());
-        const float dist2 = enemy_pos.distance_to(tpObject2->Position());
-        const float dist3 = enemy_pos.distance_to(monster_pos);
-
-        return ((dist1 < dist3) && (dist2 > dist3));
-    }
-};
-*/
 
 class best_object_predicate2
 {
@@ -248,15 +225,9 @@ bool CPolterTele::tele_raise_objects()
     // if (tele_objects.size() > m_pmt_tele_object_count) tele_objects.resize	(m_pmt_tele_object_count);
 
     //// активировать
-    // for (u32 i=0; i<tele_objects.size(); i++) {
-    //	CPhysicsShellHolder *obj = smart_cast<CPhysicsShellHolder *>(tele_objects[i]);
 
     //	// применить телекинез на объект
     //	bool	rotate = false;
-
-    //	CTelekinesis::activate		(obj, m_pmt_tele_raise_speed, m_pmt_tele_object_height, m_pmt_tele_time_object_keep,
-    // rotate);
-    //}
 
     if (!tele_objects.empty())
     {

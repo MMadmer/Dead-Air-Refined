@@ -23,7 +23,6 @@
 #include "detail_path_builder.h"
 #include "xrEngine/profiler.h"
 #include "mt_config.h"
-#include "xrNetServer/NET_Messages.h"
 
 // Lain: added
 #include "steering_behaviour.h"
@@ -188,7 +187,6 @@ void CMovementManager::update_path()
         }
         case ePathTypePatrolPath:
         {
-            //				Msg				("[%6d][%s] actuality is false",Device.dwFrame,*object().cName());
             m_path_state = ePathStateSelectPatrolPoint;
             break;
         }
@@ -256,7 +254,7 @@ void CMovementManager::teleport(u32 game_vertex_id)
     net_packet.w(&_game_vertex_id, sizeof(_game_vertex_id));
     net_packet.w(&_level_vertex_id, sizeof(_level_vertex_id));
     net_packet.w_vec3(position);
-    Level().Send(net_packet, net_flags(TRUE, TRUE));
+    Level().Send(net_packet);
 }
 
 void CMovementManager::clear_path()
@@ -286,7 +284,6 @@ bool CMovementManager::distance_to_destination_greater(const float& distance_to_
 
 void CMovementManager::on_restrictions_change()
 {
-    //	Msg								("[%6d][%s][on_restrictions_change]",Device.dwTimeGlobal,*object().cName());
     m_path_actuality = false;
     level_path_builder().remove();
     detail_path_builder().remove();
@@ -313,7 +310,6 @@ void CMovementManager::on_travel_point_change(const u32& previous_travel_point_i
 
 void CMovementManager::enable_movement(bool enabled)
 {
-    //	m_path_actuality					= m_path_actuality && (m_enabled == enabled);
     if (!enabled && m_enabled)
         m_on_disable_object_position = object().Position();
     else
@@ -329,8 +325,6 @@ CRestrictedObject* CMovementManager::create_restricted_object() { return (xr_new
 CMovementManager::CLevelPathManager::PATH& CMovementManager::level_path_path() { return (level_path().m_path); }
 void CMovementManager::build_level_path()
 {
-    //	CTimer								timer;
-    //	timer.Start							();
     level_path_builder().process_impl();
     //	static int i=0;
     //	Msg									("[%6d][%6d][%4d][%f]

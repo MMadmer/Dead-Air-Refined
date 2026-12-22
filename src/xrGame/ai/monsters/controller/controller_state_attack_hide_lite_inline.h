@@ -71,7 +71,6 @@ void CStateControllerHideLiteAbstract::select_target_point()
 #endif
 
     const CCoverPoint* point = object->CoverMan->find_cover(object->EnemyMan.get_enemy_position(), 10.f, 30.f);
-    // VERIFY(point);
     if (point)
     {
         target.node = point->level_vertex_id();

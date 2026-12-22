@@ -32,8 +32,6 @@ void CBaseAction::init(_object_type* object, LPCSTR action_name)
     m_action_name = action_name;
     m_use_log = false;
     m_switched = false;
-//	if (xr_strlen(m_action_name))
-//		debug_log		(eActionStateConstructed);
 }
 
 TEMPLATE_SPECIALIZATION

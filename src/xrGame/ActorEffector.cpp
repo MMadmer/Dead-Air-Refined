@@ -190,7 +190,6 @@ bool CAnimatorCamEffector::ProcessCam(SCamEffectorInfo& info)
         Mdef.k = info.d;
         Mdef.i.crossproduct(info.n, info.d);
         Mdef.c = info.p;
-        //		Msg("fr[%d] %2.3f,%2.3f,%2.3f", Device.dwFrame,m.c.x,m.c.y,m.c.z);
         Fmatrix mr;
         mr.mul(Mdef, m);
         info.d = mr.k;
@@ -327,9 +326,6 @@ void SndShockEffector::Update()
 
 //////////////////////////////////////////////////////////////////////////
 
-//const float _base_fov = 170.f;
-//const float _max_fov_add = 30.f;
-
 CControllerPsyHitCamEffector::CControllerPsyHitCamEffector(ECamEffectorType type, const Fvector& src_pos,
     const Fvector& target_pos, float time, float base_fov, float dest_fov)
     : inherited(eCEControllerPsyHit, flt_max)
@@ -384,7 +380,6 @@ bool CControllerPsyHitCamEffector::ProcessCam(SCamEffectorInfo& info)
 
     Mdef.c.mad(m_position_source, m_direction, cur_dist);
     info.fFov = m_base_fov + (m_dest_fov - m_base_fov) * perc_past;
-    // info.fFov = _base_fov - _max_fov_add*perc_past;
 
     m_time_current += Device.fTimeDelta;
 

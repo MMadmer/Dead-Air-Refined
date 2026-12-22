@@ -7,7 +7,7 @@
 #include "UIHelper.h"
 #include "UIXmlInit.h"
 #include "UIInventoryUtilities.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "HUDManager.h"
 #include "Level.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
@@ -354,7 +354,7 @@ void CUIInterfaceColorsWnd::Close(bool apply)
         if (g_pGameLevel && Level().pHUD)
         {
             HUD().OnUIReset();
-            if (CUIGameCustom* game = CurrentGameUI())
+            if (CGameUI* game = CurrentGameUI())
                 game->ReinitDialogs();
         }
     }

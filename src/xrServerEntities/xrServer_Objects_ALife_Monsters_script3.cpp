@@ -140,7 +140,6 @@ void CSE_ALifeOnlineOfflineGroup::script_register(lua_State* luaState)
 
         luabind_class_online_offline_group2(CSE_ALifeOnlineOfflineGroup, "cse_alife_online_offline_group",
                                             CSE_ALifeDynamicObject, CSE_ALifeSchedulable)
-#ifdef XRGAME_EXPORTS
             .def("register_member", &group_register_member)
             .def("unregister_member", &group_unregister_member)
             .def("commander_id", &group_commander_id)
@@ -150,6 +149,5 @@ void CSE_ALifeOnlineOfflineGroup::script_register(lua_State* luaState)
             .def("clear_location_types", &group_clear_location_types)
             .def("force_change_position", &group_force_change_position)
             //.def("force_change_game_vertex_id", &CSE_ALifeOnlineOfflineGroup::force_change_game_vertex_id)
-#endif
     ];
 }

@@ -59,7 +59,6 @@ float fCurrentPickPower;
 ICF static bool pick_trace_callback(collide::rq_result& result, LPVOID params)
 {
     SPickParam* pp = (SPickParam*)params;
-    //	collide::rq_result* RQ	= pp->RQ;
     ++pp->pass;
 
     if (result.O)
@@ -78,8 +77,6 @@ ICF static bool pick_trace_callback(collide::rq_result& result, LPVOID params)
         {
             return TRUE;
         }
-        //.		if (mtl->Flags.is(SGameMtl::flPassable))
-        //.			return TRUE;
     }
     pp->RQ = result;
     return FALSE;
@@ -152,86 +149,43 @@ void CHUDTarget::Render()
             CEntityAlive* pCurEnt = smart_cast<CEntityAlive*>(Level().CurrentEntity());
             PIItem l_pI = smart_cast<PIItem>(PP.RQ.O);
 
-            if (IsGameTypeSingle())
+            CInventoryOwner* our_inv_owner = smart_cast<CInventoryOwner*>(pCurEnt);
+
+            if (E && E->g_Alive() && E->cast_base_monster() && !E->IsGhost())
             {
-                CInventoryOwner* our_inv_owner = smart_cast<CInventoryOwner*>(pCurEnt);
+                C = C_ON_ENEMY;
+            }
+            else if (E && E->g_Alive() && !E->cast_base_monster() && !E->IsGhost())
+            {
+                CInventoryOwner* others_inv_owner = smart_cast<CInventoryOwner*>(E);
 
-                if (E && E->g_Alive() && E->cast_base_monster() && !E->IsGhost())
+                if (our_inv_owner && others_inv_owner)
                 {
-                    C = C_ON_ENEMY;
-                }
-                else if (E && E->g_Alive() && !E->cast_base_monster() && !E->IsGhost())
-                {
-                    CInventoryOwner* others_inv_owner = smart_cast<CInventoryOwner*>(E);
-
-                    if (our_inv_owner && others_inv_owner)
+                    switch (RELATION_REGISTRY().GetRelationType(others_inv_owner, our_inv_owner))
                     {
-                        switch (RELATION_REGISTRY().GetRelationType(others_inv_owner, our_inv_owner))
-                        {
-                        case ALife::eRelationTypeEnemy: C = C_ON_ENEMY; break;
-                        case ALife::eRelationTypeNeutral: C = C_ON_NEUTRAL; break;
-                        case ALife::eRelationTypeFriend: C = C_ON_FRIEND; break;
-                        }
-
-                        if (fuzzyShowInfo > 0.5f)
-                        {
-                            F->SetColor(subst_alpha(C, u8(iFloor(255.f * (fuzzyShowInfo - 0.5f) * 2.f))));
-                            F->OutNext("%s", StringTable().translate(others_inv_owner->Name()).c_str());
-                            F->OutNext("%s", StringTable().translate(others_inv_owner->CharacterInfo().Community().id()).c_str());
-                        }
+                    case ALife::eRelationTypeEnemy: C = C_ON_ENEMY; break;
+                    case ALife::eRelationTypeNeutral: C = C_ON_NEUTRAL; break;
+                    case ALife::eRelationTypeFriend: C = C_ON_FRIEND; break;
                     }
 
-                    fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
-                }
-                else if (l_pI && our_inv_owner && PP.RQ.range < 2.0f * 2.0f)
-                {
-                    if (fuzzyShowInfo > 0.5f && l_pI->NameItem())
+                    if (fuzzyShowInfo > 0.5f)
                     {
                         F->SetColor(subst_alpha(C, u8(iFloor(255.f * (fuzzyShowInfo - 0.5f) * 2.f))));
-                        F->OutNext("%s", l_pI->NameItem());
+                        F->OutNext("%s", StringTable().translate(others_inv_owner->Name()).c_str());
+                        F->OutNext("%s", StringTable().translate(others_inv_owner->CharacterInfo().Community().id()).c_str());
                     }
-                    fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
                 }
-            }
-            else
-            {
-                if (E && (E->GetfHealth() > 0))
-                {
-                    if (pCurEnt && GameID() == eGameIDSingle)
-                    {
-                        if (GameID() == eGameIDDeathmatch)
-                            C = C_ON_ENEMY;
-                        else
-                        {
-                            if (E->g_Team() != pCurEnt->g_Team())
-                                C = C_ON_ENEMY;
-                            else
-                                C = C_ON_FRIEND;
-                        };
-                        if (PP.RQ.range >= recon_mindist && PP.RQ.range <= recon_maxdist)
-                        {
-                            const float ddist = (PP.RQ.range - recon_mindist) / (recon_maxdist - recon_mindist);
-                            const float dspeed = recon_minspeed + (recon_maxspeed - recon_minspeed) * ddist;
-                            fuzzyShowInfo += Device.fTimeDelta / dspeed;
-                        }
-                        else
-                        {
-                            if (PP.RQ.range < recon_mindist)
-                                fuzzyShowInfo += recon_minspeed * Device.fTimeDelta;
-                            else
-                                fuzzyShowInfo = 0;
-                        };
 
-                        if (fuzzyShowInfo > 0.5f)
-                        {
-                            clamp(fuzzyShowInfo, 0.f, 1.f);
-                            const int alpha_C = iFloor(255.f * (fuzzyShowInfo - 0.5f) * 2.f);
-                            const u8 alpha_b = u8(alpha_C & 0x00ff);
-                            F->SetColor(subst_alpha(C, alpha_b));
-                            F->OutNext("%s", PP.RQ.O->cName().c_str());
-                        }
-                    }
-                };
+                fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
+            }
+            else if (l_pI && our_inv_owner && PP.RQ.range < 2.0f * 2.0f)
+            {
+                if (fuzzyShowInfo > 0.5f && l_pI->NameItem())
+                {
+                    F->SetColor(subst_alpha(C, u8(iFloor(255.f * (fuzzyShowInfo - 0.5f) * 2.f))));
+                    F->OutNext("%s", l_pI->NameItem());
+                }
+                fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
             };
         }
         else

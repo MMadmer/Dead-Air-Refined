@@ -74,8 +74,6 @@ void CBastArtefact::BastCollision(CEntityAlive* pEntityAlive)
         m_bStrike = true;
         Fvector vel;
         vel.set(0, 0, 0);
-        //	this->m_pPhysicsShell->set_LinearVel(vel);
-        //	this->m_pPhysicsShell->set_AngularVel(vel);
     }
 }
 
@@ -128,8 +126,6 @@ void CBastArtefact::shedule_Update(u32 dt)
 
 void CBastArtefact::UpdateCLChild()
 {
-    // Log						("--- A - CBastArtefact",*cName());
-    // Log						("--- A - CBastArtefact",renderable.xform);
 
     //современем энергия по немногу тоже уменьшается
     if (m_fEnergy > 0)
@@ -188,8 +184,6 @@ void CBastArtefact::UpdateCLChild()
             Fmatrix pos;
             pos.set(XFORM());
             Fvector vel;
-            // vel.sub(Position(),ps_Element(0).vPosition);
-            // vel.div((Level().timeServer()-ps_Element(0).dwTime)/1000.f);
             vel.set(0, 0, 0);
             pStaticPG->UpdateParent(pos, vel);
             pStaticPG->Play(false);
@@ -199,11 +193,6 @@ void CBastArtefact::UpdateCLChild()
         XFORM().set(H_Parent()->XFORM());
 }
 
-// void CBastArtefact::Hit(float P, Fvector &dir,
-//						IGameObject* who, s16 element,
-//						Fvector position_in_object_space,
-//						float impulse,
-//						ALife::EHitType hit_type)
 void CBastArtefact::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
@@ -221,7 +210,6 @@ void CBastArtefact::Hit(SHit* pHDS)
         HDS.impulse = 0;
     }
 
-    //	inherited::Hit(P, dir, who, element, position_in_object_space, impulse, hit_type);
     inherited::Hit(&HDS);
 }
 

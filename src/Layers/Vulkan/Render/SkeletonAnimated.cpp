@@ -147,22 +147,6 @@ void CKinematicsAnimated::LL_IterateBlends(IterateBlendsCallback& callback)
         if (it.blend_state() != CBlend::eFREE_SLOT)
             callback(it);
 }
-/*
-LPCSTR CKinematicsAnimated::LL_MotionDefName_dbg	(LPVOID ptr)
-{
-//.
-    // cycles
-    mdef::const_iterator I,E;
-    I = motions.cycle()->begin();
-    E = motions.cycle()->end();
-    for ( ; I != E; ++I) if (&(*I).second == ptr) return *(*I).first;
-    // fxs
-    I = motions.fx()->begin();
-    E = motions.fx()->end();
-    for ( ; I != E; ++I) if (&(*I).second == ptr) return *(*I).first;
-    return 0;
-}
-*/
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -249,10 +233,8 @@ void CKinematicsAnimated::LL_FadeCycle(u16 part, float falloff, u8 mask_channel 
         CBlend& B = *Blend[I];
         if (!(mask_channel & (1 << B.channel)))
             continue;
-        // B.blend				= CBlend::eFalloff;
         B.set_falloff_state();
         B.blendFalloff = falloff;
-        // B.blendAccrue		= B.timeCurrent;
         if (B.stop_at_end)
             B.stop_at_end_callback = false; // callback не должен приходить!
     }
@@ -271,7 +253,6 @@ void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
         CBlend& B = *(*I);
         if (!(mask_channel & (1 << B.channel)))
             continue;
-        // B.blend = CBlend::eFREE_SLOT;
         B.set_free_state();
 
         CPartDef& P = (*m_Partition)[B.bone_or_part];
@@ -365,14 +346,11 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
     // Setup blend params
     if (bMixing)
     {
-        // B.blend		= CBlend::eAccrue;
         B.set_accrue_state();
         B.blendAmount = EPS_S;
     }
     else
     {
-        // B.blend		= CBlend::eFixed;
-        // B.blend		= CBlend::eAccrue;
         B.set_accrue_state();
         B.blendAmount = 1;
     }
@@ -397,7 +375,6 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
 void CKinematicsAnimated::IFXBlendSetup(
     CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone)
 {
-    // B.blend			= CBlend::eAccrue;
     B.set_accrue_state();
     B.blendAmount = EPS_S;
     B.blendAccrue = blendAccrue;
@@ -454,9 +431,6 @@ CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMi
     const bool cut = blendAccrue <= 0.f && effective_minimum_time <= 0.f;
     blendAccrue = AnimationBlend::ApplyMinimumTime(blendAccrue, effective_minimum_time);
     blendFalloff = cut ? AnimationBlend::CutRate : AnimationBlend::ApplyMinimumTime(blendFalloff, effective_minimum_time);
-
-    //	shared_motions* s_mots	= &m_Motions[motion.slot];
-    //	CMotionDef* m_def		= s_mots->motion_def(motion.idx);
 
     // Process old cycles and create _new_
     if (channel == 0)
@@ -588,7 +562,6 @@ void CKinematicsAnimated::DestroyCycle(CBlend& B)
 {
     if (GetBlendDestroyCallback())
         GetBlendDestroyCallback()->BlendDestroy(B);
-    // B.blend 		= CBlend::eFREE_SLOT;
     B.set_free_state();
     const CPartDef& P = m_Partition->part(B.bone_or_part);
     for (u32 i = 0; i < P.bones.size(); i++)
@@ -620,16 +593,6 @@ void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_ble
                 E = blend_cycles[part].end();
                 I--;
             }
-            // else{
-            //	CMotionDef* m_def						= m_Motions[B.motionID.slot].motions.motion_def(B.motionID.idx);
-            //	float timeCurrent						= B.timeCurrent;
-            //	xr_vector<motion_marks>::iterator it	= m_def->marks.begin();
-            //	xr_vector<motion_marks>::iterator it_e	= m_def->marks.end();
-            //	for(;it!=it_e; ++it)
-            //	{
-            //		if( (*it).pick_mark(timeCurrent) )
-            //	}
-            //}
         }
     }
 
@@ -661,7 +624,6 @@ void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
             {
                 // switch to fixed
                 B.blendAmount = B.blendPower;
-                // B.blend			= CBlend::eFalloff;//CBlend::eFixed;
                 B.set_falloff_state();
             }
             break;
@@ -711,12 +673,6 @@ void CKinematicsAnimated::Release()
     //.		CBoneDataAnimated* B	= (CBoneDataAnimated*)(*bones)[i];
     //.		B->Motions.clear		();
     //.	}
-
-    // destroy shared data
-    //.	xr_delete(partition);
-    //.	xr_delete(motion_map);
-    //.	xr_delete(m_cycle);
-    //.	xr_delete(m_fx);
 
     inherited::Release();
 }
@@ -771,7 +727,6 @@ void CKinematicsAnimated::IBlend_Startup()
 {
     _DBG_SINGLE_USE_MARKER;
     CBlend B;
-    // B.blend				= CBlend::eFREE_SLOT;
 
     B.set_free_state();
 
@@ -1031,8 +986,6 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     // Init blend pool
     IBlend_Startup();
 
-    //.	if (motions.cycle()->size()<2)
-    //.		Msg("* WARNING: model '%s' has only one motion. Candidate for SkeletonRigid???",N);
 }
 
 void CKinematicsAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys)
@@ -1050,7 +1003,6 @@ void CKinematicsAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 cha
 
         int& b_count = keys.chanel_blend_conts[channel];
         CKey* D = &keys.keys[channel][b_count];
-        // keys.blend_factors[channel][b_count]	=  B->blendAmount;
         keys.blends[channel][b_count] = B;
         CMotion* motion = LL_GetMotion(B->motionID, SelfID);
         if (!motion)
@@ -1122,17 +1074,11 @@ void CKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* p
     Fbox dbg_box;
     float box_size = 100000.f;
     dbg_box.set(-box_size, -box_size, -box_size, box_size, box_size, box_size);
-    // VERIFY(dbg_box.contains(bi.mTransform.c));
     VERIFY2(dbg_box.contains(bi.mTransform.c),
         (make_string("model: %s has strange bone position, matrix : ", getDebugName().c_str()) +
             get_string(bi.mTransform))
             .c_str());
 
-// if(!is_similar(PrevTransform,RES,0.3f))
-//{
-//	Msg("bone %s",*bd->name)	;
-//}
-// BONE_INST.mPrevTransform.set(RES);
 #endif
 }
 
@@ -1148,9 +1094,6 @@ void CKinematicsAnimated::LL_ClearAdditionalTransform(u16 bone_id) { inherited::
 void CKinematicsAnimated::BuildBoneMatrix(
     const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask /*= (1<<0)*/)
 {
-    // CKey				R						[MAX_CHANNELS][MAX_BLENDED];	//all keys
-    // float				BA						[MAX_CHANNELS][MAX_BLENDED];	//all factors
-    // int				b_counts				[MAX_CHANNELS]	= {0,0,0,0}; //channel counts
     SKeyTable keys;
     LL_BuldBoneMatrixDequatize(bd, channel_mask, keys);
 
@@ -1158,62 +1101,6 @@ void CKinematicsAnimated::BuildBoneMatrix(
 
     CalculateBonesAdditionalTransforms(bd, bi, parent, channel_mask); //--#SM+#--
 
-    /*
-    if(bi.mTransform.c.y>10000)
-    {
-    Log("BLEND_INST",BLEND_INST.Blend.size());
-    Log("Bone",LL_BoneName_dbg(SelfID));
-    Msg("Result.Q %f,%f,%f,%f",Result.Q.x,Result.Q.y,Result.Q.z,Result.Q.w);
-    Log("Result.T",Result.T);
-    Log("lp parent",(u32)parent);
-    Log("parent",*parent);
-    Log("RES",RES);
-    Log("mT",bi.mTransform);
-
-    CBlend*			B		=	*BI;
-    CMotion&		M		=	*LL_GetMotion(B->motionID,SelfID);
-    float			time	=	B->timeCurrent*float(SAMPLE_FPS);
-    u32				frame	=	iFloor(time);
-    u32				count	=	M.get_count();
-    float			delta	=	time-float(frame);
-
-    Log("flTKeyPresent",M.test_flag(flTKeyPresent));
-    Log("M._initT",M._initT);
-    Log("M._sizeT",M._sizeT);
-
-    // translate
-    if (M.test_flag(flTKeyPresent))
-    {
-    CKeyQT*	K1t	= &M._keysT[(frame+0)%count];
-    CKeyQT*	K2t	= &M._keysT[(frame+1)%count];
-
-    Fvector T1,T2,Dt;
-    T1.x		= float(K1t->x)*M._sizeT.x+M._initT.x;
-    T1.y		= float(K1t->y)*M._sizeT.y+M._initT.y;
-    T1.z		= float(K1t->z)*M._sizeT.z+M._initT.z;
-    T2.x		= float(K2t->x)*M._sizeT.x+M._initT.x;
-    T2.y		= float(K2t->y)*M._sizeT.y+M._initT.y;
-    T2.z		= float(K2t->z)*M._sizeT.z+M._initT.z;
-
-    Dt.lerp	(T1,T2,delta);
-
-    Msg("K1t %d,%d,%d",K1t->x,K1t->y,K1t->z);
-    Msg("K2t %d,%d,%d",K2t->x,K2t->y,K2t->z);
-
-    Log("count",count);
-    Log("frame",frame);
-    Log("T1",T1);
-    Log("T2",T2);
-    Log("delta",delta);
-    Log("Dt",Dt);
-
-    }else
-    {
-    D->T.set	(M._initT);
-    }
-    VERIFY(0);
-    }
-    */
 }
 
 void CKinematicsAnimated::OnCalculateBones() { UpdateTracks(); }

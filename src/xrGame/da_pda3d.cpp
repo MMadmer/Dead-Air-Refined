@@ -7,8 +7,7 @@
 #include "Level.h"
 #include "Actor.h"
 #include "Inventory.h"
-#include "UIGameCustom.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "ui/UIPdaWnd.h"
 #include "UITimeDilator.h"
 #include "player_hud.h"
@@ -221,7 +220,7 @@ bool request_deactivate()
 
 CUIPdaWnd* pda_wnd()
 {
-    CUIGameCustom* ui = CurrentGameUI();
+    CGameUI* ui = CurrentGameUI();
     return ui ? ui->GetPdaMenuPtr() : nullptr;
 }
 
@@ -285,7 +284,7 @@ bool show_window()
     load_cfg();
     if (!cfg.available)
         return false;
-    CUIGameCustom* ui = CurrentGameUI();
+    CGameUI* ui = CurrentGameUI();
     CUIPdaWnd* pda = ui ? ui->GetPdaMenuPtr() : nullptr;
     if (!pda)
         return false;
@@ -295,7 +294,7 @@ bool show_window()
 
 void hide_window()
 {
-    CUIGameCustom* ui = CurrentGameUI();
+    CGameUI* ui = CurrentGameUI();
     CUIPdaWnd* pda = ui ? ui->GetPdaMenuPtr() : nullptr;
     if (!pda)
         return;
@@ -473,7 +472,7 @@ static void fall_back_to_2d()
 {
     cfg.available = false;
     hide_window();
-    if (CUIGameCustom* ui = CurrentGameUI())
+    if (CGameUI* ui = CurrentGameUI())
         ui->ShowPdaMenu();
 }
 

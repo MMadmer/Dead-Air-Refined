@@ -25,7 +25,6 @@ class XRCORE_API CBoneInstance;
 // callback
 using BoneCallbackFunction = void(CBoneInstance* P);
 using BoneCallback = BoneCallbackFunction*;
-// typedef void (* BoneCallback) (CBoneInstance* P);
 
 //*** Bone Instance *******************************************************************************
 #pragma pack(push, 8)
@@ -301,9 +300,6 @@ private:
     Fmatrix local_rest_transform;
     Fmatrix rest_transform;
     Fmatrix rest_i_transform;
-
-    // Fmatrix last_transform;
-    // Fmatrix render_transform;
 
 public:
     int SelfID;

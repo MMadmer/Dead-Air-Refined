@@ -57,8 +57,6 @@ void CBlender_Model_EbB::Compile(CBlender_Compile& C)
         case 1:
             vsname = psname = "model_env_lq";
             C.r_Pass(vsname, psname, TRUE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, TRUE, 0);
-            // C.r_Sampler			("s_base",	C.L_textures[0]);
-            // C.r_Sampler			("s_env",	oT2_Name,false,gvk::TADDRESS_CLAMP);
             C.r_dx11Texture("s_base", C.L_textures[0]);
             C.r_dx11Texture("s_env", oT2_Name);
             // The weather's sky and the scene's light for the glass (model_env_lq.ps, da_particle_light.h).
@@ -93,8 +91,6 @@ void CBlender_Model_EbB::Compile(CBlender_Compile& C)
             C.r_End();
             break;
         case SE_R2_SHADOW: // smap
-            // if (RImplementation.o.HW_smap)	C.r_Pass	("shadow_direct_model","dumb",	FALSE,TRUE,TRUE,FALSE);
-            // else							C.r_Pass	("shadow_direct_model","shadow_direct_base",FALSE);
             C.r_Pass("shadow_direct_model", "dumb", FALSE, TRUE, TRUE, FALSE);
             // C.r_Sampler		("s_base",C.L_textures[0]);
             C.r_dx11Texture("s_base", C.L_textures[0]);

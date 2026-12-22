@@ -10,7 +10,7 @@
 #include "PDA.h"
 #include "xrServerEntities/character_info.h"
 #include "Inventory.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "WeaponMagazined.h"
 #include "Missile.h"
 #include "Grenade.h"
@@ -38,7 +38,6 @@
 #include "map_hint.h"
 #include "game_news.h"
 #include "static_cast_checked.hpp"
-#include "game_cl_capture_the_artefact.h"
 #include "UIHudStatesWnd.h"
 #include "UIActorMenu.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
@@ -47,8 +46,6 @@
 #include "Include/xrRender/Kinematics.h"
 
 using namespace InventoryUtilities;
-
-// BOOL		g_old_style_ui_hud			= FALSE;
 
 static constexpr pcstr MAININGAME_XML = "maingame.xml";
 
@@ -78,22 +75,6 @@ void CUIMainIngameWnd::Init()
 
     Enable(false);
 
-    //	AttachChild					(&UIStaticHealth);	xml_init.InitStatic			(uiXml, "static_health", 0,
-    //&UIStaticHealth);
-    //	AttachChild					(&UIStaticArmor);	xml_init.InitStatic			(uiXml, "static_armor", 0,
-    //&UIStaticArmor);
-    //	AttachChild					(&UIWeaponBack);
-    //	xml_init.InitStatic			(uiXml, "static_weapon", 0, &UIWeaponBack);
-
-    /*	UIWeaponBack.AttachChild	(&UIWeaponSignAmmo);
-	xml_init.InitStatic			(uiXml, "static_ammo", 0, &UIWeaponSignAmmo);
-	UIWeaponSignAmmo.SetEllipsis	(CUIStatic::eepEnd, 2);
-
-	UIWeaponBack.AttachChild	(&UIWeaponIcon);
-	xml_init.InitStatic			(uiXml, "static_wpn_icon", 0, &UIWeaponIcon);
-	UIWeaponIcon.SetShader		(GetEquipmentIconsShader());
-	UIWeaponIcon_rect			= UIWeaponIcon.GetWndRect();
-*/ //---------------------------------------------------------
     UIPickUpItemIcon = UIHelper::CreateStatic(uiXml, "pick_up_item", this);
     UIPickUpItemIcon->SetShader(GetEquipmentIconsShader());
 
@@ -143,32 +124,11 @@ void CUIMainIngameWnd::Init()
         m_ind_boost_rad->Show(false);
 
     // Загружаем иконки
-    /*	if ( IsGameTypeSingle() )
-        {
-            xml_init.InitStatic		(uiXml, "starvation_static", 0, &UIStarvationIcon);
-            UIStarvationIcon.Show	(false);
-
-    //		xml_init.InitStatic		(uiXml, "psy_health_static", 0, &UIPsyHealthIcon);
-    //		UIPsyHealthIcon.Show	(false);
-        }
-    */
     UIWeaponJammedIcon = UIHelper::CreateStatic(uiXml, "weapon_jammed_static", nullptr);
     UIWeaponJammedIcon->Show(false);
 
-    //	xml_init.InitStatic			(uiXml, "radiation_static", 0, &UIRadiaitionIcon);
-    //	UIRadiaitionIcon.Show		(false);
-
-    //	xml_init.InitStatic			(uiXml, "wound_static", 0, &UIWoundIcon);
-    //	UIWoundIcon.Show			(false);
-
     UIInvincibleIcon = UIHelper::CreateStatic(uiXml, "invincible_static", nullptr);
     UIInvincibleIcon->Show(false);
-
-    if ((GameID() == eGameIDArtefactHunt) || (GameID() == eGameIDCaptureTheArtefact))
-    {
-        UIArtefactIcon = UIHelper::CreateStatic(uiXml, "artefact_static", nullptr);
-        UIArtefactIcon->Show(false);
-    }
 
     const static shared_str warningStrings[7] = {"jammed", "radiation", "wounds", "starvation", "fatigue",
         "invincible", "artefact"};
@@ -220,7 +180,7 @@ void CUIMainIngameWnd::Init()
 
     UIStaticDiskIO = UIHelper::CreateStatic(uiXml, "disk_io", this);
 
-    if (IsGameTypeSingle() && uiXml.NavigateToNode("artefact_panel", 0))
+    if (uiXml.NavigateToNode("artefact_panel", 0))
     {
         UIArtefactPanel = xr_new<CUIArtefactPanel>();
         UIArtefactPanel->InitFromXML(uiXml, "artefact_panel", 0);
@@ -276,16 +236,6 @@ void CUIMainIngameWnd::Draw()
     }
     FS.dwOpenCounter = 0;
 
-    if (!IsGameTypeSingle())
-    {
-        float luminocity = smart_cast<CGameObject*>(Level().CurrentEntity())->ROS()->get_luminocity();
-        float power = log(luminocity > .001f ? luminocity : .001f) * (1.f /*luminocity_factor*/);
-        luminocity = exp(power);
-
-        static float cur_lum = luminocity;
-        cur_lum = luminocity * 0.01f + cur_lum * 0.99f;
-        UIMotionIcon->SetLuminosity((s16)iFloor(cur_lum * 100.0f));
-    }
     if (!pActor || !pActor->g_Alive())
         return;
 
@@ -326,7 +276,6 @@ void CUIMainIngameWnd::Update()
 
     UIZoneMap->Update();
 
-    //	UIHealthBar.SetProgressPos	(m_pActor->GetfHealth()*100.0f);
     UIMotionIcon->SetPower(pActor->conditions().GetPower() * 100.0f);
 
     UpdatePickUpItem();
@@ -334,61 +283,9 @@ void CUIMainIngameWnd::Update()
     if (Device.dwFrame % 10)
         return;
 
-    game_PlayerState* lookat_player = Game().local_player;
-    if (Level().IsDemoPlayStarted())
-    {
-        lookat_player = Game().lookat_player();
-    }
-    bool b_God = (GodMode() || (!lookat_player)) ? true : lookat_player->testFlag(GAME_PLAYER_FLAG_INVINCIBLE);
-    if (b_God)
-    {
-        SetWarningIconColor(ewiInvincible, 0xffffffff);
-    }
-    else
-    {
-        SetWarningIconColor(ewiInvincible, 0x00ffffff);
-    }
+    SetWarningIconColor(ewiInvincible, GodMode() ? 0xffffffff : 0x00ffffff);
 
     UpdateMainIndicators();
-    if (IsGameTypeSingle())
-        return;
-
-    // ewiArtefact
-    if (GameID() == eGameIDArtefactHunt)
-    {
-        bool b_Artefact = !!(pActor->inventory().ItemFromSlot(ARTEFACT_SLOT));
-        if (b_Artefact)
-        {
-            SetWarningIconColor(ewiArtefact, 0xffffff00);
-        }
-        else
-        {
-            SetWarningIconColor(ewiArtefact, 0x00ffffff);
-        }
-    }
-    else if (GameID() == eGameIDCaptureTheArtefact)
-    {
-        // this is a bad style... It left for backward compatibility
-        // need to move this logic into UIGameCTA class
-        // bool b_Artefact = (NULL != m_pActor->inventory().ItemFromSlot(ARTEFACT_SLOT));
-        game_cl_CaptureTheArtefact* cta_game = static_cast_checked<game_cl_CaptureTheArtefact*>(&Game());
-        R_ASSERT(cta_game);
-        R_ASSERT(lookat_player);
-
-        if ((pActor->ID() == cta_game->GetGreenArtefactOwnerID()) ||
-            (pActor->ID() == cta_game->GetBlueArtefactOwnerID()))
-        {
-            SetWarningIconColor(ewiArtefact, 0xffff0000);
-        }
-        else if (pActor->inventory().ItemFromSlot(ARTEFACT_SLOT)) // own artefact
-        {
-            SetWarningIconColor(ewiArtefact, 0xff00ff00);
-        }
-        else
-        {
-            SetWarningIconColor(ewiArtefact, 0x00ffffff);
-        }
-    }
 } // update
 
 void CUIMainIngameWnd::RenderQuickInfos()
@@ -463,20 +360,6 @@ void CUIMainIngameWnd::SetWarningIconColor(EWarningIcons icon, const u32 cl)
             break;
         [[fallthrough]];
 
-    /*	case ewiRadiation:
-            SetWarningIconColorUI	(&UIRadiaitionIcon, cl);
-            if (bMagicFlag) break;
-        case ewiWound:
-            SetWarningIconColorUI	(&UIWoundIcon, cl);
-            if (bMagicFlag) break;
-
-        case ewiStarvation:
-            SetWarningIconColorUI	(&UIStarvationIcon, cl);
-            if (bMagicFlag) break;
-        case ewiPsyHealth:
-            SetWarningIconColorUI	(&UIPsyHealthIcon, cl);
-            if (bMagicFlag) break;
-    */
     case ewiInvincible:
         SetWarningIconColorUI(UIInvincibleIcon, cl);
         if (bMagicFlag)
@@ -633,8 +516,7 @@ void CUIMainIngameWnd::UpdateMainIndicators()
         return;
 
     UpdateQuickSlots();
-    if (IsGameTypeSingle())
-        CurrentGameUI()->GetPdaMenu().UpdateRankingWnd();
+    CurrentGameUI()->GetPdaMenu().UpdateRankingWnd();
 
     u8 flags = 0;
     flags |= LA_CYCLIC;
@@ -795,13 +677,11 @@ void CUIMainIngameWnd::UpdateMainIndicators()
         const float cur_weight = pActor->inventory().TotalWeight();
         const float max_weight = pActor->MaxWalkWeight();
         m_ind_overweight->Show(false);
-        if (cur_weight >= max_weight - 10.0f && IsGameTypeSingle())
+        if (cur_weight >= max_weight - 10.0f)
         {
             m_ind_overweight->Show(true);
             if (cur_weight > max_weight)
                 m_ind_overweight->InitTexture("ui_inGame2_circle_Overweight_red");
-            // else if(cur_weight>max_weight-10.0f)
-            //	m_ind_overweight->InitTexture("ui_inGame2_circle_Overweight_yellow");
             else
                 m_ind_overweight->InitTexture("ui_inGame2_circle_Overweight_yellow");
         }
@@ -874,7 +754,6 @@ void CUIMainIngameWnd::UpdateQuickSlots()
             {
                 wnd->Show(false);
                 slot->SetTextureColor(color_rgba(255, 255, 255, 0));
-                //slot->Show(false);
             }
         }
     }

@@ -75,7 +75,6 @@ bool CUIFactionWarWnd::Init()
 
 	m_target_static			= UIHelper::CreateStatic( xml, "target_static", this );
 	m_target_caption		= UIHelper::CreateStatic( xml, "target_caption", this );
-	//m_target_caption->SetElipsis( 1, 0 );
 	m_tc_pos				= m_target_caption->GetWndPos();
 
 	m_target_desc			= UIHelper::CreateStatic( xml, "target_decs", this );
@@ -171,12 +170,8 @@ bool CUIFactionWarWnd::Init()
 
 void CUIFactionWarWnd::ShowInfo( bool status )
 {
-//	m_target_static->Show( status );
-//	m_target_caption->Show( status );
-//	m_target_desc->Show( status );
     m_state_static->Show( status );
 
-//	m_static_line1->Show( status );
     m_static_line2->Show( status );
     m_static_line3->Show( status );
     m_static_line4->Show( status );
@@ -252,24 +247,6 @@ bool CUIFactionWarWnd::InitFactions()
         return false;
     }
 
-    /*
-    shared_str const& actor_team = Actor()->CharacterInfo().Community().id();
-
-    LPCSTR vs_teams  = pSettings->r_string( "actor_communities", actor_team.c_str() );
-    if ( _GetItemCount( vs_teams ) != 2 )
-    {
-        return false;
-    }
-    u32   size_temp   = (xr_strlen(vs_teams) + 1) * sizeof(char);
-    PSTR  our_fract   = (PSTR)xr_alloca( size_temp );
-    PSTR  enemy_fract = (PSTR)xr_alloca( size_temp );
-    _GetItem( vs_teams, 0, our_fract );
-    _GetItem( vs_teams, 1, enemy_fract );
-
-    if ( xr_strlen(our_fract) == 0 || xr_strlen(enemy_fract) == 0 )
-    {
-        return false;
-    }*/
     m_our_faction.set_faction_id2( our );
     m_enemy_faction.set_faction_id2( enemy );
 
@@ -313,7 +290,6 @@ void CUIFactionWarWnd::UpdateInfo()
     //our
     m_our_name->SetTextST(   m_our_faction.get_name() );
     m_our_icon->InitTexture( m_our_faction.get_icon_big() );
-
 
     m_pb_our_state->SetRange( 0.0f, m_max_power );
     m_pb_our_state->SetProgressPos( m_our_faction.power );

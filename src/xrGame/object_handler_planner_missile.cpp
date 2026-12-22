@@ -32,8 +32,6 @@ void CObjectHandlerPlanner::add_evaluators(CMissile* missile)
     add_evaluator(uid(id, eWorldPropertyDropped), xr_new<CObjectPropertyEvaluatorConst>(false));
     add_evaluator(uid(id, eWorldPropertyFiring1), xr_new<CObjectPropertyEvaluatorConst>(false));
     add_evaluator(uid(id, eWorldPropertyIdle), xr_new<CObjectPropertyEvaluatorConst>(false));
-    //	add_evaluator		(uid(id,eWorldPropertyAimingReady1)	,new CObjectPropertyEvaluatorConst(false));
-    //	add_evaluator		(uid(id,eWorldPropertyStrapped)		,new CObjectPropertyEvaluatorConst(false));
 }
 
 void CObjectHandlerPlanner::add_operators(CMissile* missile)
@@ -70,8 +68,6 @@ void CObjectHandlerPlanner::add_operators(CMissile* missile)
     add_effect(action, id, eWorldPropertyThrowStarted, false);
     //	add_effect			(action,id,eWorldPropertyThrowIdle,	false);
     add_effect(action, id, eWorldPropertyFiring1, false);
-    //	add_effect			(action,id,eWorldPropertyStrapped,	true);
-    //	add_effect			(action,id,eWorldPropertyAimingReady1,true);
     add_operator(uid(id, eWorldOperatorIdle), action);
 
     // fire start

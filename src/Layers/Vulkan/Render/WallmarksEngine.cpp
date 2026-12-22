@@ -285,10 +285,6 @@ void CWallmarksEngine::AddWallmark_internal(
         // no similar - register _new_
         slot->static_items.push_back(W);
     }
-    // else
-    //{
-    //	static_wm_destroy(W);
-    //}
 }
 
 void CWallmarksEngine::AddStaticWallmark(

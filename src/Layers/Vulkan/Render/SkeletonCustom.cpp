@@ -174,7 +174,6 @@ CKinematics::~CKinematics()
 
 void CKinematics::IBoneInstances_Create()
 {
-    //VERIFY2(bones->size()<64, "More than 64 bones is a crazy thing!");
     u32 size = bones->size();
     bone_instances = xr_alloc<CBoneInstance>(size);
     for (u32 i = 0; i < size; i++)
@@ -266,7 +265,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         {
             string_path lod_name;
             LD->r_string(lod_name, sizeof(lod_name));
-            //.         strconcat       (sizeof(name_load),name_load, short_name, ":lod:", lod_name.c_str());
             m_lod = (dxRender_Visual*)RImplementation.model_CreateChild(lod_name, nullptr);
 
             if (CKinematics* lod_kinematics = dynamic_cast<CKinematics*>(m_lod))
@@ -275,13 +273,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             }
 
             VERIFY3(m_lod, "Cant create LOD model for", N);
-            //VERIFY2(m_lod->Type==MT_HIERRARHY || m_lod->Type==MT_PROGRESSIVE ||
-            //    m_lod->Type==MT_NORMAL,lod_name.c_str());
-            /*
-                strconcat(name_load, short_name, ":lod:1");
-                m_lod = RImplementation.model_CreateChild(name_load, LD);
-                VERIFY(m_lod->Type==MT_SKELETON_GEOMDEF_PM || m_lod->Type==MT_SKELETON_GEOMDEF_ST);
-            */
         }
         LD->close();
     }
@@ -313,9 +304,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 
     visimask.zero();
     int dwCount = data->r_u32();
-    //Msg("!!! %d bones", dwCount);
-    //if (dwCount>=64)
-    //    Msg("!!! More than 64 bones is a crazy thing! (%d), %s", dwCount, N);
     VERIFY3(dwCount <= 64, "More than 64 bones is a crazy thing!", N);
     for (; dwCount; dwCount--)
     {

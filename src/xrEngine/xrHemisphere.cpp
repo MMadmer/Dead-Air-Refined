@@ -196,10 +196,6 @@ int ECORE_API xrHemisphereIndices(int quality, const u16*& indices)
         h_count = HEMI2_FACES * 3;
         indices = hemi_2v;
         break;
-    // case 3: // SUPER HIGH quality
-    // h_count = HEMI3_FACES*3;
-    // indices = hemi_3v;
-    // break;
     default: // NO
         NODEFAULT;
     }

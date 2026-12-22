@@ -280,12 +280,7 @@ void CRenderDevice::SelectResolution(const bool windowed)
 {
     // Dedicated server hardcoded resolution
     // XXX: to be removed
-    if (GEnv.isDedicatedServer)
-    {
-        psDeviceMode.Width = 640;
-        psDeviceMode.Height = 480;
-    }
-    else if (psDeviceMode.Width == 0 && psDeviceMode.Height == 0 && psDeviceMode.RefreshRate == 0)
+    if (psDeviceMode.Width == 0 && psDeviceMode.Height == 0 && psDeviceMode.RefreshRate == 0)
     {
         const SDL_DisplayMode& current = CurrentModeOf(psDeviceMode.Monitor);
         psDeviceMode.Width = current.w;

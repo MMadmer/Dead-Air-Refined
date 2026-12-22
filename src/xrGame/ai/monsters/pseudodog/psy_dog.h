@@ -39,7 +39,6 @@ public:
     void Die(IGameObject* who) override;
 
     void Think() override;
-    //				void	on_phantom_appear	();
     IStateManagerBase* create_state_manager() override;
 
     pcstr get_monster_class_name() override { return "psydog"; }

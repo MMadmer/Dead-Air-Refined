@@ -261,27 +261,18 @@ public:
     virtual void DumpStatistics(IGameFont& font, IPerformanceAlert* alert) = 0;
 
     virtual pcstr getShaderPath() = 0;
-    // virtual ref_shader getShader (int id) = 0;
     virtual IRenderVisual* getVisual(int id) = 0;
 
     virtual xrImTextureData GetImGuiTextureId(pcstr texture_name) = 0;
 
     // Main
     virtual void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m) = 0; // add visual leaf (no culling performed at all)
-    // virtual void add_StaticWallmark (ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)=0;
     virtual void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     // Prefer this function when possible
     virtual void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     virtual void clear_static_wallmarks() = 0;
-    // virtual void add_SkeletonWallmark (intrusive_ptr<CSkeletonWallmark> wm) = 0;
-    // virtual void add_SkeletonWallmark (const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start,
-    // const Fvector& dir, float size)=0;
-    // Prefer this function when possible
     virtual void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
         const Fvector& dir, float size) = 0;
-
-    // virtual IBlender* blender_create (CLASS_ID cls) = 0;
-    // virtual void blender_destroy (IBlender* &) = 0;
 
     virtual IRender_ObjectSpecific* ros_create(IRenderable* parent) = 0;
     virtual void ros_destroy(IRender_ObjectSpecific*&) = 0;
@@ -294,15 +285,10 @@ public:
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
-    // virtual IRender_DetailModel* model_CreateDM (IReader* F) = 0;
-    // virtual IRenderDetailModel* model_CreateDM (IReader* F) = 0;
-    // virtual IRenderVisual* model_Create (pcstr name, IReader* data=0) = 0;
     virtual IRenderVisual* model_Create(pcstr name, IReader* data = nullptr) = 0;
     virtual IRenderVisual* model_CreateChild(pcstr name, IReader* data) = 0;
     virtual IRenderVisual* model_Duplicate(IRenderVisual* V) = 0;
-    // virtual void model_Delete (IRenderVisual* & V, bool bDiscard=false) = 0;
     virtual void model_Delete(IRenderVisual*& V, bool bDiscard = false) = 0;
-    // virtual void model_Delete (IRender_DetailModel* & F) = 0;
     virtual void model_Logging(bool bEnable) = 0;
     virtual void models_Prefetch() = 0;
     virtual void models_Clear(bool b_complete) = 0;

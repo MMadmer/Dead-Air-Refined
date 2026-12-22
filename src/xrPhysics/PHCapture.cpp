@@ -22,8 +22,6 @@ IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, Near
     //							 cb
     //							 );
     VERIFY(ch);
-    // VERIFY( object );
-    // VERIFY( cb );
     return xr_new<CPHCapture>(ch, object, cb);
 }
 IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, u16 element)
@@ -127,7 +125,6 @@ void CPHCapture::PullingUpdate()
 
     Fvector dir;
     Fvector capture_bone_position;
-    // IGameObject* object=smart_cast<IGameObject*>(m_character->PhysicsRefObject());
     capture_bone_position.set(m_capture_bone->mTransform.c);
     m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
     m_taget_element->GetGlobalPositionDynamic(&dir);
@@ -198,13 +195,6 @@ void CPHCapture::PullingUpdate()
                 dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, 0.f, 1.f);
             }
         }
-        // float hi=-M_PI/2.f,lo=-hi;
-        // dJointSetAMotorParam(m_ajoint,dParamLoStop ,lo);
-        // dJointSetAMotorParam(m_ajoint,dParamHiStop ,hi);
-        // dJointSetAMotorParam(m_ajoint,dParamLoStop2 ,lo);
-        // dJointSetAMotorParam(m_ajoint,dParamHiStop2 ,hi);
-        // dJointSetAMotorParam(m_ajoint,dParamLoStop3 ,lo);
-        // dJointSetAMotorParam(m_ajoint,dParamHiStop3 ,hi);
 
         dJointSetAMotorParam(m_ajoint, dParamFMax, m_capture_force * 0.2f);
         dJointSetAMotorParam(m_ajoint, dParamVel, 0.f);
@@ -230,8 +220,6 @@ void CPHCapture::PullingUpdate()
         dJointSetAMotorParam(m_ajoint, dParamStopCFM3, cfm);
         /////////////////////////////////////////////////////////////////////
         /// dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
-        // dJointSetAMotorParam(m_joint1,dParamFudgeFactor2 ,0.1f);
-        // dJointSetAMotorParam(m_joint1,dParamFudgeFactor3 ,0.1f);
         /////////////////////////////////////////////////////////////////////////////
         sf = 0.1f, df = 10.f;
         erp = ERP(world_spring * sf, world_damping * df);
@@ -242,8 +230,6 @@ void CPHCapture::PullingUpdate()
 
         ///////////////////////////
 
-        // dJointSetAMotorParam(m_ajoint,dParamLoStop ,0.f);
-        // dJointSetAMotorParam(m_ajoint,dParamHiStop ,0.f);
         m_taget_element->set_LinearVel(Fvector().set(0, 0, 0));
         m_taget_element->set_AngularVel(Fvector().set(0, 0, 0));
 
@@ -272,8 +258,6 @@ void CPHCapture::CapturedUpdate()
 
     float mag = dSqrt(dDOT(m_joint_feedback.f1, m_joint_feedback.f1));
 
-    // m_back_force=m_back_force*0.999f+ ((mag<m_capture_force/5.f) ? mag : (m_capture_force/5.f))*0.001f;
-    //
     if (b_character_feedback && mag > m_capture_force / 2.2f)
     {
         float f = mag / (m_capture_force / 15.f);
@@ -281,7 +265,6 @@ void CPHCapture::CapturedUpdate()
     }
 
     Fvector capture_bone_position;
-    // IGameObject* object=smart_cast<IGameObject*>(m_character->PhysicsRefObject());
     capture_bone_position.set(m_capture_bone->mTransform.c);
     m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
     dBodySetPosition(m_body, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
@@ -301,7 +284,6 @@ void CPHCapture::ReleasedUpdate()
 
 void CPHCapture::ReleaseInCallBack()
 {
-    //	if(!b_failed) return;
     b_collide = true;
 }
 
@@ -318,7 +300,6 @@ void CPHCapture::object_contactCallbackFun(
     if (!l_pUD2)
         return;
 
-    // CEntityAlive* capturer=smart_cast<CEntityAlive*>(l_pUD1->ph_ref_object);
     IPhysicsShellHolder* capturer = (l_pUD1->ph_ref_object);
     if (capturer)
     {

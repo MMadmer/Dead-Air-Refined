@@ -129,5 +129,4 @@ void CPhysicsShellAnimator::OnFrame()
 
     for (const auto& it : m_bones_data)
         apply_target(it);
-    //(*(m_pPhysicsShell->Elements().begin()))->PhysicsRefObject()->XFORM().set(m_pPhysicsShell->mXFORM);
 }

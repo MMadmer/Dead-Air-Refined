@@ -281,13 +281,6 @@ void CTexture::Apply(CBackend& cmd_list, u32 dwStage) const
         if (resident < m_fullTop && resident * 2 <= want)
             stream_ask(want);
     }
-    // if( !RImplementation.o.msaa )
-    //   VERIFY( !((!pSurface)^(!m_pSRView)) );	//	Both present or both missing
-    // else
-    //{
-    // if( ((!pSurface)^(!m_pSRView)) )
-    //   return;
-    //}
 
     if (dwStage < rstVertex) //	Pixel shader stage resources
     {

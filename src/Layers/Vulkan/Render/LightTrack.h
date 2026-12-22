@@ -123,7 +123,6 @@ public:
     virtual ~CROS_impl(){};
 
 private:
-    // static inline CubeFaces get_cube_face(Fvector3& dir);
 
     // Accumulates light from direction for corresponding faces
     static inline void accum_hemi(float* hemi_cube, Fvector3& dir, float scale);

@@ -365,7 +365,6 @@ static class cl_da_puddle_look3 : public R_constant_setup
     }
 } binder_da_puddle_look3;
 
-
 // Haze: sky-coloured fog and the height layer, consumed by combine_1.ps. The value goes RAW:
 // the shader branches on a 0.001 threshold and applies its own scale inside, so dividing here
 // would put the whole working range under the branch's own cutoff. The master multiplies both
@@ -697,11 +696,6 @@ void CRender::create()
     // Check for NULL render target support
     o.nullrt = false;
 
-    /*
-    if (o.nullrt)		{
-    Msg				("* NULLRT supported and used");
-    };
-    */
     if (o.nullrt)
     {
         Msg("* NULLRT supported");
@@ -832,7 +826,6 @@ void CRender::create()
     // options
     o.bug = (strstr(Core.Params, "-bug")) ? TRUE : FALSE;
     o.sunfilter = (strstr(Core.Params, "-sunfilter")) ? TRUE : FALSE;
-    //.	o.sunstatic			= (strstr(Core.Params,"-sunstatic"))?	TRUE	:FALSE	;
     o.sunstatic = ps_r2_sun_static;
     o.advancedpp = ps_r2_advanced_pp;
     o.volumetricfog = ps_r2_ls_flags.test(R3FLAG_VOLUMETRIC_SMOKE);
@@ -949,7 +942,6 @@ void CRender::create()
     //	TODO: OGL: Implement FluidManager.
     //	Taller than it is wide: a campfire needs a metre of flame and a couple more of plume.
     FluidManager.Initialize(64, 96, 64);
-    //	FluidManager.Initialize( 100, 100, 100 );
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 }
 
@@ -1000,7 +992,6 @@ void CRender::reset_begin()
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
     Resources->reset_begin();
-
 
     //AVO: let's reload details while changed details options on vid_restart
     if (b_loaded && (dm_current_size != dm_size ||
@@ -1102,7 +1093,6 @@ void CRender::OnFrame()
     if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
         return;
 }
-
 
 // Implementation
 IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent) { return xr_new<CROS_impl>(); }

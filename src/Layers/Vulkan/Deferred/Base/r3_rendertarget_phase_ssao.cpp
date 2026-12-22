@@ -12,12 +12,6 @@ void CRenderTarget::phase_ssao()
 
     RCache.set_Stencil(FALSE);
 
-    /*RCache.set_Stencil					(TRUE,gvk::CMP_LESSEQUAL,0x01,0xff,0x00);	// stencil should be >= 1
-    if (RImplementation.o.nvstencil)	{
-        u_stencil_optimize				(CRenderTarget::SO_Combine);
-        RCache.set_ColorWriteEnable		();
-    }*/
-
     // Compute params
     float fSSAONoise = 2.0f;
     fSSAONoise *= tan(deg2rad(67.5f));
@@ -62,26 +56,6 @@ void CRenderTarget::phase_ssao()
     else
     {
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        /*RCache.set_Stencil( TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0 );
-        RCache.Render		( gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
-        if( RImplementation.o.msaa_opt )
-        {
-            RCache.set_Element( s_ssao_msaa[0]->E[0]	);
-            RCache.set_Stencil( TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0 );
-            RCache.Render	  ( gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
-        }
-        else
-        {
-            for( u32 i = 0; i < RImplementation.o.msaa_samples; ++i )
-            {
-                RCache.set_Element			( s_ssao_msaa[i]->E[0]	);
-                StateManager.SetSampleMask	( u32(1) << i  );
-                RCache.set_Stencil			( TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0 );
-                RCache.Render				( gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
-            }
-            StateManager.SetSampleMask( 0xffffffff );
-        }*/
-        // RCache.set_Stencil( FALSE, gvk::CMP_EQUAL, 0x01, 0xff, 0 );
     }
 
     RCache.SetViewport({ 0.f, 0.f, float(Device.dwRenderWidth), float(Device.dwRenderHeight), 0.f, 1.f });
@@ -91,13 +65,7 @@ void CRenderTarget::phase_ssao()
 
 void CRenderTarget::phase_downsamp()
 {
-    // DON'T DO THIS!!!
-    // IDirect3DSurface9 *source, *dest;
-    // rt_Position->pSurface->GetSurfaceLevel(0, &source);
-    // rt_half_depth->pSurface->GetSurfaceLevel(0, &dest);
-    // HW.pDevice->StretchRect(source, NULL, dest, NULL, gvk::TEXF_POINT);
 
-    // Fvector2	p0,p1;
     u32 Offset = 0;
 
     u_setrt(RCache, rt_half_depth, nullptr, nullptr, nullptr /*rt_MSAADepth*/);

@@ -11,16 +11,12 @@
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Hint/UIHint.h"
 #include "ui/UILabel.h"
-#include "ui/ServerList.h"
-#include "ui/UIMapList.h"
 #include "ui/UIKeyBinding.h"
 #include "ui/UIEditKeyBind.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
 #include "ui/UISleepStatic.h"
 #include "xrUICore/TrackBar/UITrackBar.h"
-#include "ui/UICDkey.h"
-#include "ui/UIMapInfo.h"
 #include "ui/UIMMShniaga.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/ListWnd/UIListWnd.h"
@@ -195,35 +191,10 @@ CUITabControl* CScriptXmlInit::InitTab(LPCSTR path, CUIWindow* parent)
     return pWnd;
 }
 
-CServerList* CScriptXmlInit::InitServerList(LPCSTR path, CUIWindow* parent)
-{
-    CServerList* pWnd = xr_new<CServerList>();
-    pWnd->InitFromXml(m_xml, path);
-    _attach_child(pWnd, parent);
-    return pWnd;
-}
-
-CUIMapList* CScriptXmlInit::InitMapList(LPCSTR path, CUIWindow* parent)
-{
-    CUIMapList* pWnd = xr_new<CUIMapList>();
-    pWnd->InitFromXml(m_xml, path);
-    _attach_child(pWnd, parent);
-    return pWnd;
-}
-
 CUIMMShniaga* CScriptXmlInit::InitMMShniaga(LPCSTR path, CUIWindow* parent)
 {
     CUIMMShniaga* pWnd = xr_new<CUIMMShniaga>();
     pWnd->InitShniaga(m_xml, path);
-    _attach_child(pWnd, parent);
-    return pWnd;
-}
-
-CUIMapInfo* CScriptXmlInit::InitMapInfo(LPCSTR path, CUIWindow* parent)
-{
-    CUIMapInfo* pWnd = xr_new<CUIMapInfo>();
-    CUIXmlInit::InitWindow(m_xml, path, 0, pWnd);
-    pWnd->InitMapInfo(pWnd->GetWndPos(), pWnd->GetWndSize());
     _attach_child(pWnd, parent);
     return pWnd;
 }
@@ -248,24 +219,6 @@ CUIProgressBar* CScriptXmlInit::InitProgressBar(LPCSTR path, CUIWindow* parent)
 {
     CUIProgressBar* pWnd = xr_new<CUIProgressBar>();
     CUIXmlInit::InitProgressBar(m_xml, path, 0, pWnd);
-    _attach_child(pWnd, parent);
-    return pWnd;
-}
-
-CUIEditBox* CScriptXmlInit::InitCDkey(LPCSTR path, CUIWindow* parent)
-{
-    CUICDkey* pWnd = xr_new<CUICDkey>();
-    CUIXmlInit::InitEditBox(m_xml, path, 0, pWnd);
-    pWnd->assign_callbacks();
-    _attach_child(pWnd, parent);
-    pWnd->SetCurrentOptValue();
-    return pWnd;
-}
-
-CUIEditBox* CScriptXmlInit::InitMPPlayerName(LPCSTR path, CUIWindow* parent)
-{
-    CUIMPPlayerName* pWnd = xr_new<CUIMPPlayerName>();
-    CUIXmlInit::InitEditBox(m_xml, path, 0, pWnd);
     _attach_child(pWnd, parent);
     return pWnd;
 }
@@ -305,12 +258,9 @@ void CScriptXmlInit::script_register(lua_State* luaState)
             .def("InitSpinText", &CScriptXmlInit::InitSpinText)
             .def("InitComboBox", &CScriptXmlInit::InitComboBox)
             .def("InitTab", &CScriptXmlInit::InitTab)
-            .def("InitServerList", &CScriptXmlInit::InitServerList)
-            .def("InitMapList", &CScriptXmlInit::InitMapList)
-            .def("InitMapInfo", &CScriptXmlInit::InitMapInfo)
             .def("InitTrackBar", &CScriptXmlInit::InitTrackBar)
-            .def("InitCDkey", &CScriptXmlInit::InitCDkey)
-            .def("InitMPPlayerName", &CScriptXmlInit::InitMPPlayerName)
+            .def("InitCDkey", &CScriptXmlInit::InitEditBox)
+            .def("InitMPPlayerName", &CScriptXmlInit::InitEditBox)
             .def("InitKeyBinding", &CScriptXmlInit::InitKeyBinding)
             // One key cell of an action, as the key list puts two in each of its rows: the node gives
             // its place and text colour, and it saves into the key_binding options group like theirs.

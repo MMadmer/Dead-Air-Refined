@@ -45,7 +45,6 @@ add_subdirectory(ode)
 # Silence all warnings for external libraries
 add_compile_options(${XRAY_DISABLE_WARNINGS})
 
-add_subdirectory(GameSpy)
 add_subdirectory(imgui-proj)
 
 # litehtml lays out the menu's community panel (xrGame ui/UICommunityPanel); static

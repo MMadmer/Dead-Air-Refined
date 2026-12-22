@@ -2,7 +2,7 @@
 #include "UIDialogHolder.h"
 #include "ui/UIDialogWnd.h"
 #include "ui/UIScriptWnd.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "Level.h"
 #include "Actor.h"
@@ -96,7 +96,7 @@ void CDialogHolder::ForgetDialog(CUIDialogWnd* pDialog)
         else if (UseIndicators())
         {
             psHUD_Flags.set(HUD_CROSSHAIR_RT, saved.test(recvItem::eCrosshair));
-            if (auto* game_ui = smart_cast<CUIGameCustom*>(this))
+            if (auto* game_ui = smart_cast<CGameUI*>(this))
                 game_ui->ShowGameIndicators(saved.test(recvItem::eIndicators));
         }
         m_input_receivers.erase(m_input_receivers.begin() + (i - 1));
@@ -443,7 +443,7 @@ void CDialogHolder::CleanInternals()
 
 void CDialogHolder::UpdateCursorVisibility()
 {
-    if (m_is_foremost && !GEnv.isDedicatedServer)
+    if (m_is_foremost)
     {
         auto& cursor = GetUICursor();
         const bool cursor_is_visible = cursor.IsVisible();
@@ -522,14 +522,13 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
         {
             IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
             if (IR)
-            //				IR->IR_OnKeyboardPress(get_binded_action(dik));
             {
                 EGameActions action = GetBindedAction(dik);
                 if (action != kQUICK_USE_1 && action != kQUICK_USE_2 && action != kQUICK_USE_3 &&
                     action != kQUICK_USE_4)
                     IR->IR_OnKeyboardPress(action);
             }
-            return (false);
+            return false;
         }
     }
 
@@ -565,7 +564,7 @@ bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
             IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
             if (IR)
                 IR->IR_OnKeyboardRelease(GetBindedAction(dik));
-            return (false);
+            return false;
         }
     }
     return true;

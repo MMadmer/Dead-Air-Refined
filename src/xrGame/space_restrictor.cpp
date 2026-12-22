@@ -234,7 +234,6 @@ void CSpaceRestrictor::OnRender()
         return;
     if (!(dbg_net_Draw_Flags.is_any(dbg_draw_customzone)))
         return;
-    // RCache.OnFrameEnd();
     GEnv.DRender->OnFrameEnd();
     Fvector l_half;
     l_half.set(.5f, .5f, .5f);
@@ -257,12 +256,9 @@ void CSpaceRestrictor::OnRender()
         {
             Fsphere& l_sphere = l_pShape->data.sphere;
             l_ball.scale(l_sphere.R, l_sphere.R, l_sphere.R);
-            // l_ball.scale(1.f, 1.f, 1.f);
             Fvector l_p;
             XFORM().transform(l_p, l_sphere.P);
             l_ball.translate_add(l_p);
-            // l_ball.mul(XFORM(), l_ball);
-            // l_ball.mul(l_ball, XFORM());
             Level().debug_renderer().draw_ellipse(l_ball, Color);
         }
         break;

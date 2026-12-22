@@ -88,10 +88,8 @@ public:
 
     virtual void DBG_DrawStatBeforeFrameStep() = 0;
     virtual void DBG_DrawStatAfterFrameStep() = 0;
-    // virtual	void DBG_RenderUpdate( )												=0;
     virtual void DBG_OpenCashedDraw() = 0;
     virtual void DBG_ClosedCashedDraw(u32 remove_time) = 0;
-    // virtual	void DBG_DrawPHAbstruct( SPHDBGDrawAbsract*	a )							=0;
     virtual void DBG_DrawPHObject(const CPHObject* obj) = 0;
     virtual void DBG_DrawContact(const dContact& c) = 0;
     virtual void DBG_DrawTri(CDB::RESULT* T, u32 c) = 0;
@@ -111,17 +109,11 @@ public:
     // false,
     // u32 tessel = 7 ) = 0;
     virtual void _cdecl DBG_OutText(LPCSTR s, ...) = 0;
-    // virtual	void DBG_TextOutSet( float x, float y )									=0;
-    // virtual	void DBG_TextSetColor( u32 color )										=0;
-    // virtual	void DBG_DrawBind( IGameObject &O )											=0;
-    // virtual	void DBG_PhysBones( IGameObject &O )										=0;
-    // virtual	void DBG_DrawBones( IGameObject &O )										=0;
     virtual void DBG_DrawFrameStart() = 0;
     virtual void PH_DBG_Render() = 0;
     virtual void PH_DBG_Clear() = 0;
     virtual LPCSTR PH_DBG_ObjectTrackName() = 0;
 
-    // virtual	bool			draw_frame								()=0;
     virtual u32& dbg_tries_num() = 0;
     virtual u32& dbg_saved_tries_for_active_objects() = 0;
     virtual u32& dbg_total_saved_tries() = 0;

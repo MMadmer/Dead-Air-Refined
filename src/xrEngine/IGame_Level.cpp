@@ -157,26 +157,15 @@ bool IGame_Level::Load(u32 dwNum)
     // Done
     bReady = true;
 
-    if (!GEnv.isDedicatedServer)
-    {
-        IR_Capture();
-        Device.seqRender.Add(this);
-    }
+    IR_Capture();
+    Device.seqRender.Add(this);
 
     Device.seqFrame.Add(this);
     return true;
 }
 
-int psNET_DedicatedSleep = 5;
 void IGame_Level::OnRender()
 {
-    if (GEnv.isDedicatedServer)
-    {
-        Sleep(psNET_DedicatedSleep);
-        return;
-    }
-
-    // if (_abs(Device.fTimeDelta)<EPS_S) return;
 
     // Level render, only when no client output required
     GEnv.Render->Calculate();
@@ -190,9 +179,6 @@ void IGame_Level::OnRender()
 void IGame_Level::OnFrame()
 {
     SoundEvent_Dispatch();
-
-    // Log ("- level:on-frame: ",u32(Device.dwFrame));
-    // if (_abs(Device.fTimeDelta)<EPS_S) return;
 
     // Update all objects
     VERIFY(bReady);
@@ -217,30 +203,6 @@ void IGame_Level::OnFrame()
 }
 
 void IGame_Level::DumpStatistics(IGameFont& font, IPerformanceAlert* alert) { Objects.DumpStatistics(font, alert); }
-// ==================================================================================================
-
-void CServerInfo::AddItem(pcstr name_, pcstr value_, u32 color_)
-{
-    shared_str s_name(name_);
-    AddItem(s_name, value_, color_);
-}
-
-void CServerInfo::AddItem(shared_str& name_, pcstr value_, u32 color_)
-{
-    SItem_ServerInfo it;
-    // shared_str s_name = CStringTable().translate( name_ );
-
-    // xr_strcpy( it.name, s_name.c_str() );
-    xr_strcpy(it.name, name_.c_str());
-    xr_strcat(it.name, " = ");
-    xr_strcat(it.name, value_);
-    it.color = color_;
-
-    if (data.size() < max_item)
-    {
-        data.push_back(it);
-    }
-}
 
 void IGame_Level::SetEntity(IGameObject* O)
 {

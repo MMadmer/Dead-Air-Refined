@@ -31,8 +31,6 @@ public:
     static bool net_Spawn_static(CScriptBinderObject* script_binder_object, SpawnType DC);
     void net_Destroy() override;
     static void net_Destroy_static(CScriptBinderObject* script_binder_object);
-    void net_Import(NET_Packet* net_packet) override;
-    static void net_Import_static(CScriptBinderObject* script_binder_object, NET_Packet* net_packet);
     void net_Export(NET_Packet* net_packet) override;
     static void net_Export_static(CScriptBinderObject* script_binder_object, NET_Packet* net_packet);
     void shedule_Update(u32 time_delta) override;

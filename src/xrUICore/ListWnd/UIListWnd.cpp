@@ -5,10 +5,6 @@
 #include "Windows/UIFrameLineWnd.h"
 #include "Cursor/UICursor.h"
 
-//#define ACTIVE_BACKGROUND			"ui\\ui_pop_up_active_back"
-//#define ACTIVE_BACKGROUND_WIDTH	16
-//#define ACTIVE_BACKGROUND_HEIGHT	16
-
 // разделитель для интерактивных строк в листе
 //static const char cSeparatorChar = '%';
 
@@ -41,12 +37,6 @@ CUIListWnd::~CUIListWnd()
     xr_delete(m_ActiveBackgroundFrame);
 }
 
-/*
-void CUIListWnd::Init(float x, float y, float width, float height)
-{
-	Init(x, y, width, height, m_iItemHeight);
-}*/
-
 void CUIListWnd::InitListWnd(Fvector2 pos, Fvector2 size, float item_height)
 {
     inherited::SetWndPos(pos);
@@ -61,7 +51,6 @@ void CUIListWnd::InitListWnd(Fvector2 pos, Fvector2 size, float item_height)
         m_ScrollBar->InitScrollBar(Fvector2().set(size.x, 0.0f), size.y, false, m_scrollbar_profile.c_str());
     else
         m_ScrollBar->InitScrollBar(Fvector2().set(size.x, 0.0f), size.y, false);
-
 
     m_ScrollBar->SetWndPos(Fvector2().set(m_ScrollBar->GetWndPos().x - m_ScrollBar->GetWidth(),
                                           m_ScrollBar->GetWndPos().y));
@@ -80,13 +69,6 @@ void CUIListWnd::InitListWnd(Fvector2 pos, Fvector2 size, float item_height)
     m_ScrollBar->Show(false);
     m_ScrollBar->Enable(false);
 
-    /*
-        m_StaticActiveBackground.Init(ACTIVE_BACKGROUND,"hud\\default", 0,0,alNone);
-        m_StaticActiveBackground.SetTile(iFloor(m_iItemWidth/ACTIVE_BACKGROUND_WIDTH),
-                                         iFloor(m_iItemHeight/ACTIVE_BACKGROUND_HEIGHT),
-                                         fmod(m_iItemWidth,float(ACTIVE_BACKGROUND_WIDTH)),
-                                         fmod(m_iItemHeight,float(ACTIVE_BACKGROUND_HEIGHT)));
-    */
     UpdateList();
 }
 
@@ -107,13 +89,6 @@ void CUIListWnd::SetHeight(float height)
 void CUIListWnd::SetWidth(float width)
 {
     inherited::SetWidth(width);
-    /*
-        m_StaticActiveBackground.SetTile(iFloor(GetWidth()/ACTIVE_BACKGROUND_WIDTH),
-                                         iFloor(m_iItemHeight/ACTIVE_BACKGROUND_HEIGHT),
-                                         fmod(GetWidth(),float(ACTIVE_BACKGROUND_WIDTH)),
-                                         fmod(float(m_iItemHeight),float(ACTIVE_BACKGROUND_HEIGHT))
-                                         );
-    */
 }
 
 void CUIListWnd::RemoveItem(int index)
@@ -248,7 +223,6 @@ void CUIListWnd::UpdateList()
     for (u32 k = m_iFirstShownIndex + m_iRowNum; k < m_ItemList.size(); ++k, ++it)
     {
         (*it)->Show(false);
-        //		(*it)->Enable(false);
     }
 
     UpdateScrollBar();

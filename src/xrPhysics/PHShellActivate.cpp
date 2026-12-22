@@ -31,9 +31,6 @@ void CPHShell::Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool d
     activate(disable);
     mXFORM.set(m0);
 
-    //for (auto i = elements.begin(); elements.end() != i; ++i)
-    //    (*i)->Activate(m0, dt01, m2, disable);
-
     {
         auto i = elements.begin(), e = elements.end();
         for (; i != e; ++i)
@@ -60,15 +57,11 @@ void CPHShell::Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool d
         SetCallbacks();
     }
 
-    // bActive=true;
-    // bActivating=true;
     m_flags.set(flActive, TRUE);
     m_flags.set(flActivating, TRUE);
     spatial_register();
     ///////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////////
-    // mXFORM.set(m0);
-    // Activate(disable);
     Fvector lin_vel;
     lin_vel.sub(m2.c, m0.c);
     set_LinearVel(lin_vel);
@@ -94,16 +87,10 @@ void CPHShell::Activate(const Fmatrix& transform, const Fvector& lin_vel, const 
         SetCallbacks();
 
     spatial_register();
-    // bActive=true;
-    // bActivating=true;
     m_flags.set(flActivating, TRUE);
     m_flags.set(flActive, TRUE);
     /////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////
-    // mXFORM.set(transform);
-    // Activate(disable);
-    // set_LinearVel(lin_vel);
-    // set_AngularVel(ang_vel);
 }
 
 void CPHShell::Activate(bool disable, bool not_set_bone_callbacks /*= false*/)
@@ -186,7 +173,6 @@ void CPHShell::AfterSetActive()
     if (isActive())
         return;
     PureActivate();
-    // bActive=true;
     m_flags.set(flActive, TRUE);
     auto i = elements.begin(), e = elements.end();
     for (; i != e; ++i)
@@ -197,7 +183,6 @@ void CPHShell::PureActivate()
 {
     if (isActive())
         return;
-    // bActive=true;
     m_flags.set(flActive, TRUE);
     if (!CPHObject::is_active())
         vis_update_deactivate();
@@ -243,16 +228,10 @@ void CPHShell::Deactivate()
         CPHObject::UnFreeze();
         ph_world->StepTouch();
         ph_world->UnFreeze();
-        // Fmatrix m;
-        // InterpolateGlobalTransform(&m);
     }
     spatial_unregister();
 
     vis_update_activate();
-    // if(ref_object && !CPHObject::is_active() && m_active_count == 0)
-    //{
-    //	ref_object->processing_activate();
-    //}
     DisableObject();
     CPHObject::remove_from_recently_deactivated();
 
@@ -267,8 +246,6 @@ void CPHShell::Deactivate()
         dSpaceDestroy(m_space);
         m_space = nullptr;
     }
-    // bActive=false;
-    // bActivating=false;
     m_flags.set(flActivating, FALSE);
     m_flags.set(flActive, FALSE);
     m_traced_geoms.clear();

@@ -23,8 +23,7 @@ CCustomOutfit::CCustomOutfit()
 
 bool CCustomOutfit::net_Spawn(CSE_Abstract* DC)
 {
-    if (IsGameTypeSingle())
-        ReloadBonesProtection();
+    ReloadBonesProtection();
 
     BOOL res = inherited::net_Spawn(DC);
     return (res);
@@ -36,19 +35,9 @@ void CCustomOutfit::net_Export(NET_Packet& P)
     P.w_float_q8(GetCondition(), 0.0f, 1.0f);
 }
 
-void CCustomOutfit::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-    float _cond;
-    P.r_float_q8(_cond, 0.0f, 1.0f);
-    SetCondition(_cond);
-}
-
 void CCustomOutfit::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
-    if (!IsGameTypeSingle())
-        ReloadBonesProtection();
 }
 
 // A hardcoded cap here silently shaved belt slots off outfits and ate the "+1 belt slot"
@@ -130,8 +119,7 @@ void CCustomOutfit::Load(LPCSTR section)
 void CCustomOutfit::ReloadBonesProtection()
 {
     IGameObject* parent = H_Parent();
-    if (IsGameTypeSingle())
-        parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
+    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
 
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
         m_boneProtection.reload(m_BonesProtectionSect, smart_cast<IKinematics*>(parent->Visual()));
@@ -184,16 +172,6 @@ float CCustomOutfit::HitThroughArmor(float hit_power, s16 element, float ap, boo
             if (/*!fis_zero(ba, EPS) &&*/ ap > BoneArmor)
             {
                 //пуля пробила бронь
-                if (!IsGameTypeSingle())
-                {
-                    float hit_fraction = (ap - BoneArmor) / ap;
-                    if (hit_fraction < m_boneProtection.m_fHitFrac)
-                        hit_fraction = m_boneProtection.m_fHitFrac;
-
-                    NewHitPower *= hit_fraction;
-                    NewHitPower *= m_boneProtection.getBoneProtection(element);
-                }
-
                 VERIFY(NewHitPower >= 0.0f);
             }
             else
@@ -269,25 +247,7 @@ void CCustomOutfit::ApplySkinModel(CActor* pActor, bool bDress, bool bHUDOnly)
     {
         if (!bHUDOnly && m_ActorVisual.size())
         {
-            shared_str NewVisual = nullptr;
-            const auto TeamSection = Game().getTeamSection(pActor->g_Team());
-            if (TeamSection)
-            {
-                if (pSettings->line_exist(TeamSection, cNameSect().c_str()))
-                {
-                    NewVisual = pSettings->r_string(TeamSection, cNameSect().c_str());
-                    string256 SkinName;
-
-                    xr_strcpy(SkinName, pSettings->r_string("mp_skins_path", "skin_path"));
-                    xr_strcat(SkinName, NewVisual.c_str());
-                    xr_strcat(SkinName, ".ogf");
-                    NewVisual._set(SkinName);
-                }
-            }
-            if (!NewVisual.size())
-                NewVisual = m_ActorVisual;
-
-            pActor->ChangeVisual(NewVisual);
+            pActor->ChangeVisual(m_ActorVisual);
         }
 
         if (pActor == Level().CurrentViewEntity())
@@ -420,8 +380,7 @@ bool CCustomOutfit::install_upgrade_impl(LPCSTR section, bool test)
 void CCustomOutfit::AddBonesProtection(LPCSTR bones_section)
 {
     IGameObject* parent = H_Parent();
-    if (IsGameTypeSingle())
-        parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
+    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
 
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
         m_boneProtection.add(bones_section, smart_cast<IKinematics*>(parent->Visual()));

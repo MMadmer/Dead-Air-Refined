@@ -8,7 +8,7 @@
 #include "CustomZone.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "ui/UIMainIngameWnd.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "Grenade.h"
 #include "WeaponRPG7.h"
 #include "ExplosiveRocket.h"
@@ -43,8 +43,6 @@ bool CActor::feel_touch_contact(IGameObject* O)
 
     if (inventory_owner && inventory_owner != smart_cast<CInventoryOwner*>(this))
     {
-        // CPhysicsShellHolder* sh=smart_cast<CPhysicsShellHolder*>(O);
-        // if(sh&&sh->character_physics_support()) m_feel_touch_characters++;
         return true;
     }
 
@@ -118,12 +116,21 @@ BOOL CActor::CanPickItem(const CFrustum& frustum, const Fvector& from, IGameObje
     return !bOverlaped;
 }
 
+void CActor::PickUp(u16 id)
+{
+    // the same object is not taken twice while the event is under way
+    Level().m_feel_deny.feel_touch_deny(Level().Objects.net_Find(id), 1000);
+
+    NET_Packet P;
+    u_EventGen(P, GE_OWNERSHIP_TAKE, ID());
+    P.w_u16(id);
+    u_EventSend(P);
+}
+
 void CActor::PickupModeUpdate()
 {
     if (!m_bPickupMode)
         return; // kUSE key pressed
-    if (!IsGameTypeSingle())
-        return;
 
     //подбирание объекта
     if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
@@ -131,7 +138,7 @@ void CActor::PickupModeUpdate()
         m_pUsableObject->nonscript_usable() && !Level().m_feel_deny.is_object_denied(m_pObjectWeLookingAt))
     {
         m_pUsableObject->use(this);
-        Game().SendPickUpEvent(ID(), m_pObjectWeLookingAt->ID());
+        PickUp(m_pObjectWeLookingAt->ID());
     }
 
     feel_touch_update(Position(), m_fPickupInfoRadius);
@@ -260,7 +267,7 @@ void CActor::PickupModeUpdate_COD()
         callback(GameObject::eTakeItemFromGround)(pNearestItem->object().lua_game_object());
 
         //подбирание объекта
-        Game().SendPickUpEvent(ID(), pNearestItem->object().ID());
+        PickUp(pNearestItem->object().ID());
 
         if (!psActorFlags.test(AF_MULTI_ITEM_PICKUP))
             m_bPickupMode = false;
@@ -272,52 +279,6 @@ void CActor::Check_for_AutoPickUp()
     // mp only
     if (!psActorFlags.test(AF_AUTOPICKUP))
         return;
-    if (IsGameTypeSingle())
-        return;
-    if (Level().CurrentControlEntity() != this)
-        return;
-    if (!g_Alive())
-        return;
-
-    Fvector bc;
-    bc.add(Position(), m_AutoPickUp_AABB_Offset);
-    Fbox APU_Box;
-    APU_Box.set(Fvector().sub(bc, m_AutoPickUp_AABB), Fvector().add(bc, m_AutoPickUp_AABB));
-
-    xr_vector<ISpatial*> ISpatialResult;
-    g_pGamePersistent->SpatialSpace.q_box(ISpatialResult, 0, STYPE_COLLIDEABLE, bc, m_AutoPickUp_AABB);
-
-    // Determine visibility for dynamic part of scene
-    for (u32 o_it = 0; o_it < ISpatialResult.size(); o_it++)
-    {
-        ISpatial* spatial = ISpatialResult[o_it];
-        CInventoryItem* pIItem = smart_cast<CInventoryItem*>(spatial->dcast_GameObject());
-
-        if (!pIItem)
-            continue;
-        if (!pIItem->CanTake())
-            continue;
-        if (Level().m_feel_deny.is_object_denied(spatial->dcast_GameObject()))
-            continue;
-
-        CGrenade* pGrenade = smart_cast<CGrenade*>(pIItem);
-        if (pGrenade)
-            continue;
-
-        if (APU_Box.Pick(pIItem->object().Position(), pIItem->object().Position()))
-        {
-            if (GameID() == eGameIDDeathmatch || GameID() == eGameIDTeamDeathmatch)
-            {
-                if (pIItem->BaseSlot() == INV_SLOT_2 || pIItem->BaseSlot() == INV_SLOT_3)
-                {
-                    if (inventory().ItemFromSlot(pIItem->BaseSlot()))
-                        continue;
-                }
-            }
-
-            Game().SendPickUpEvent(ID(), pIItem->object().ID());
-        }
-    }
 }
 
 void CActor::PickupInfoDraw(IGameObject* object)
@@ -360,10 +321,6 @@ void CActor::feel_sound_new(IGameObject* who, int /*type*/, const CSound_UserDat
 
 void CActor::Feel_Grenade_Update(float rad)
 {
-    if (!IsGameTypeSingle())
-    {
-        return;
-    }
     // Find all nearest objects
     Fvector pos_actor;
     Center(pos_actor);
@@ -391,7 +348,6 @@ void CActor::Feel_Grenade_Update(float rad)
         }
         if (HUD().AddGrenade_ForMark(grn))
         {
-            //.	Msg("__ __ Add new grenade! id = %d ", grn->ID() );
         }
     } // for it
 

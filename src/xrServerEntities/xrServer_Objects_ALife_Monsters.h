@@ -32,8 +32,6 @@ public:
         eTraderFlagInfiniteAmmo = u32(1) << 0,
         eTraderFlagDummy = u32(-1),
     };
-    //  float                           m_fCumulativeItemMass;
-    //  int                             m_iCumulativeItemVolume;
     u32 m_dwMoney;
     float m_fMaxItemMass;
     Flags32 m_trader_flags;
@@ -54,7 +52,6 @@ public:
     bool m_deadbody_can_take;
     bool m_deadbody_closed;
 
-#ifdef XRGAME_EXPORTS
     //для работы с relation system
     u16 object_id() const;
     CHARACTER_COMMUNITY_INDEX Community() const;
@@ -62,8 +59,6 @@ public:
     CHARACTER_RANK_VALUE Rank();
     CHARACTER_REPUTATION_VALUE Reputation();
     void SetRank(CHARACTER_RANK_VALUE val);
-
-#endif
 
     shared_str m_sCharacterProfile;
     shared_str m_SpecificCharacter;
@@ -82,19 +77,15 @@ public:
     virtual CSE_Abstract* cast_abstract() { return nullptr; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     // end of the virtual inheritance dependant code
-    void OnChangeProfile(PropValue* sender);
 
-#ifdef XRGAME_EXPORTS
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     void vfInitInventory();
     virtual void spawn_supplies();
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -114,12 +105,10 @@ public:
     virtual const CSE_Abstract* base() const;
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
-#ifdef XRGAME_EXPORTS
     u32 dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem);
     virtual void spawn_supplies();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#endif
 #ifdef DEBUG
     virtual bool match_configuration() const /* noexcept */;
 #endif
@@ -130,7 +119,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_ALifeTraderAbstract);
@@ -154,7 +142,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_Shape);
@@ -180,7 +167,6 @@ public:
     virtual u32 ef_anomaly_type() const;
     virtual u32 ef_weapon_type() const;
     virtual u32 ef_creature_type() const;
-#ifdef XRGAME_EXPORTS
     void spawn_artefacts();
     virtual void on_spawn();
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
@@ -189,12 +175,10 @@ public:
     virtual bool bfActive();
     virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
     virtual bool keep_saved_data_anyway() const /* noexcept */;
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCustomZone);
@@ -213,7 +197,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCustomZone, CSE_Motion);
@@ -233,7 +216,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeAnomalousZone, CSE_Visual);
@@ -290,10 +272,8 @@ public:
     virtual u32 ef_weapon_type() const;
     virtual u32 ef_detector_type() const;
     virtual CSE_ALifeCreatureAbstract* cast_creature_abstract() { return this; };
-#ifdef XRGAME_EXPORTS
     virtual void on_death(CSE_Abstract* killer);
     virtual void on_spawn();
-#endif
 #ifdef DEBUG
     virtual bool match_configuration() const /* noexcept */;
 #endif
@@ -301,7 +281,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
@@ -361,14 +340,9 @@ public:
     virtual u32 ef_detector_type() const;
 
     IC int Rank() { return m_rank; }
-#ifdef XRGAME_EXPORTS
     void kill();
     bool has_detector();
-#endif // #ifdef XRGAME_EXPORTS
 
-#ifndef XRGAME_EXPORTS
-    virtual void update(){};
-#else
     virtual void update();
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
     virtual ALife::EMeetActionType tfGetActionType(
@@ -387,7 +361,6 @@ public:
     virtual CSE_ALifeDynamicObject const& get_object() const { return *this; }
     virtual CSE_ALifeDynamicObject& get_object() { return *this; }
 
-#endif
     virtual bool need_update(CSE_ALifeDynamicObject* object);
 
 private:
@@ -398,7 +371,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract, CSE_ALifeSchedulable);
@@ -414,7 +386,6 @@ public:
     u16 mstate;
     Fvector accel;
     Fvector velocity;
-    //  float                           fArmor;
     float fRadiation;
     u8 weapon;
     ///////////////////////////////////////////
@@ -422,7 +393,6 @@ public:
     u16 m_holderID;
     //  DEF_DEQUE       (PH_STATES, SPHNetState);
     SPHNetState m_AliveState;
-    //  PH_STATES                       m_DeadStates;
 
     // статический массив - 6 float(вектора пределов квантизации) + m_u16NumItems*(7 u8) (позиция и поворот кости)
     u8 m_BoneDataSize;
@@ -437,11 +407,9 @@ public:
     virtual bool can_save() const /* noexcept */ { return true; }
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
-#ifdef XRGAME_EXPORTS
     virtual void spawn_supplies();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#endif
 #ifdef DEBUG
     virtual bool match_configuration() const /* noexcept */;
 #endif
@@ -453,7 +421,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract, CSE_ALifeTraderAbstract, CSE_PHSkeleton);
@@ -471,7 +438,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract);
@@ -489,7 +455,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract);
@@ -537,7 +502,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterAbstract, CSE_ALifeInventoryItem);
@@ -568,7 +532,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterAbstract);
@@ -588,16 +551,13 @@ public:
     virtual CSE_Abstract* cast_abstract() { return this; }
     virtual void spawn_supplies(LPCSTR) {}
     virtual void spawn_supplies() {}
-#ifdef XRGAME_EXPORTS
     virtual void on_spawn();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#endif // XRGAME_EXPORTS
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterAbstract, CSE_PHSkeleton);
@@ -616,7 +576,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterBase);
@@ -645,7 +604,6 @@ public:
     }
     virtual CALifeMonsterBrain* create_brain();
 
-#ifdef XRGAME_EXPORTS
     virtual void update();
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
     virtual bool bfPerformAttack();
@@ -661,7 +619,6 @@ public:
     virtual void on_unregister();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#endif
 
 private:
     CALifeHumanBrain* m_brain;
@@ -671,7 +628,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeTraderAbstract, CSE_ALifeMonsterAbstract);
@@ -693,7 +649,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeHumanAbstract, CSE_PHSkeleton);
@@ -716,9 +671,7 @@ public:
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeSchedulable* cast_schedulable() { return this; };
     virtual CSE_ALifeOnlineOfflineGroup* cast_online_offline_group() { return this; };
-#ifdef XRGAME_EXPORTS
     virtual CALifeSmartTerrainTask* get_current_task();
-#endif // #ifdef XRGAME_EXPORTS
 
 public:
     using MEMBER = CSE_ALifeMonsterAbstract;
@@ -726,8 +679,6 @@ public:
 
 private:
     MEMBERS m_members;
-
-#ifdef XRGAME_EXPORTS
 
 private:
     CALifeOnlineOfflineGroupBrain* m_brain;
@@ -770,18 +721,12 @@ public:
     void clear_location_types();
     void add_location_type(LPCSTR mask);
     void force_change_position(Fvector position);
-    //void force_change_game_vertex_id(GameGraph::_GRAPH_ID game_vertex_id);
     virtual void on_failed_switch_online();
-#else
-public:
-    virtual void update(){};
-#endif
 public:
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_ALifeSchedulable);

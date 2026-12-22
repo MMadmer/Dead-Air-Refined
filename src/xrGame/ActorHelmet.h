@@ -38,7 +38,6 @@ public:
     void OnMoveToRuck(const SInvItemPlace& previous_place) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     void OnH_A_Chield() override;
 
     [[nodiscard]] float GetDefHitTypeProtection(ALife::EHitType hit_type) const;

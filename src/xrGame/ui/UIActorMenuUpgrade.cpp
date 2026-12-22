@@ -10,7 +10,7 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "Actor.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "inventory_upgrade.h"
 #include "UITalkWnd.h"
@@ -26,7 +26,6 @@ void CUIActorMenu::InitUpgradeMode()
     InitInventoryContents(m_pLists[eInventoryBagList]);
     VERIFY(m_pPartnerInvOwner);
     m_pPartnerInvOwner->StartTrading();
-    //-	UpdateUpgradeItem();
 }
 
 void CUIActorMenu::DeInitUpgradeMode()
@@ -52,13 +51,13 @@ void CUIActorMenu::DeInitUpgradeMode()
     if (!CurrentGameUI())
         return;
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->NeedUpdateQuestions();
+        gameUi->TalkMenu->NeedUpdateQuestions();
     }
 }
 
@@ -92,7 +91,6 @@ void CUIActorMenu::SetupUpgradeItem()
 
 void CUIActorMenu::UpdateUpgradeItem()
 {
-    //	m_pUpgradeWnd->InitInventory( CurrentIItem() );
 }
 
 void CUIActorMenu::TrySetCurUpgrade()
@@ -134,13 +132,7 @@ void CUIActorMenu::SeparateUpgradeItem()
         return;
     }
 
-    //	if ( m_upgrade_selected->ChildsCount() > 0 )
-    //	{
-    // PIItem item = get_upgrade_item();
     m_upgrade_selected->Mark(false);
     CUICellItem* ci = list_owner->RemoveItem(m_upgrade_selected, false);
     list_owner->SetItem(ci);
-    //		m_upgrade_selected = ci;
-    //		m_upgrade_selected->Mark( true );
-    //	}
 }

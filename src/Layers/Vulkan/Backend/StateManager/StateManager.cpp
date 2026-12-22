@@ -314,12 +314,6 @@ void CStateManager::SetDepthFunc(u32 Func)
 {
     ValidateDSDesc();
 
-    // if (z_func!=_func)
-    //{
-    //  z_func = _func;
-    //  CHK_DX(HW.pDevice->SetRenderState( gvk::RS_ZFUNC, _func));
-    //}
-
     gvk::ComparisonFunc DFunc = StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
     if (m_DSDesc.DepthFunc != DFunc)
     {
@@ -332,12 +326,6 @@ void CStateManager::SetDepthEnable(u32 Enable)
 {
     ValidateDSDesc();
 
-    // if (z_enable != _enable)
-    //{
-    //  z_enable=_enable;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_ZENABLE, _enable ));
-    //}
-
     BOOL BEnable = (BOOL)Enable;
     if (m_DSDesc.DepthEnable != BEnable)
     {
@@ -349,14 +337,6 @@ void CStateManager::SetDepthEnable(u32 Enable)
 void CStateManager::SetColorWriteEnable(u32 WriteMask)
 {
     ValidateBDesc();
-
-    // if (colorwrite_mask      != _mask)       {
-    //  colorwrite_mask=_mask;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE,   _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE1,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE2,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE3,  _mask   ));
-    //}
 
     u8 WMask = (u8)WriteMask;
 

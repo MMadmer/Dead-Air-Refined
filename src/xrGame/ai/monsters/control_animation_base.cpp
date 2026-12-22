@@ -255,7 +255,6 @@ void CControlAnimationBase::select_animation(bool anim_end)
     // Заполнить текущую анимацию
     string64 st, tmp;
     strconcat(sizeof(st), st, anim_it->target_name.c_str(), xr_itoa(index, tmp, 10));
-    //	xr_sprintf		(st, "%s%d", *anim_it->second.target_name, index);
     m_cur_anim.name = st;
     m_cur_anim.index = u8(index);
     m_cur_anim.time_started = Device.dwTimeGlobal;
@@ -286,7 +285,6 @@ bool CControlAnimationBase::CheckTransition(EMotionAnim from, EMotionAnim to)
 
         if (from_is_good && target_is_good)
         {
-            // if (I->skip_if_aggressive && m_object->m_bAggressive) return;
 
             // переход годится
             if (!b_activated)
@@ -630,7 +628,6 @@ MotionID CControlAnimationBase::get_motion_id(EMotionAnim a, u32 index) const
 void CControlAnimationBase::stop_now()
 {
     m_object->move().stop();
-    //	m_object->path().disable_path	();
 }
 
 void CControlAnimationBase::set_animation_speed()

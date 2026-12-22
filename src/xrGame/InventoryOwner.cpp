@@ -26,7 +26,6 @@
 #include "alife_object_registry.h"
 #include "CustomOutfit.h"
 #include "Bolt.h"
-#include "xrNetServer/NET_Messages.h"
 
 CInventoryOwner::CInventoryOwner()
     : m_inventory(xr_new<CInventory>()),
@@ -105,45 +104,31 @@ bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
         return FALSE;
     CSE_Abstract* E = (CSE_Abstract*)(DC);
 
-    if (IsGameTypeSingle())
+    CSE_ALifeTraderAbstract* pTrader = nullptr;
+    if (E)
+        pTrader = smart_cast<CSE_ALifeTraderAbstract*>(E);
+    if (!pTrader)
+        return FALSE;
+
+    R_ASSERT(pTrader->character_profile().size());
+
+    //синхронизируем параметры персонажа с серверным объектом
+    CharacterInfo().Init(pTrader);
+
+    //-------------------------------------
+    m_known_info_registry->registry().init(E->ID);
+    //-------------------------------------
+
+    CAI_PhraseDialogManager* dialog_manager = smart_cast<CAI_PhraseDialogManager*>(this);
+    if (dialog_manager && !dialog_manager->GetStartDialog().size())
     {
-        CSE_ALifeTraderAbstract* pTrader = nullptr;
-        if (E)
-            pTrader = smart_cast<CSE_ALifeTraderAbstract*>(E);
-        if (!pTrader)
-            return FALSE;
-
-        R_ASSERT(pTrader->character_profile().size());
-
-        //синхронизируем параметры персонажа с серверным объектом
-        CharacterInfo().Init(pTrader);
-
-        //-------------------------------------
-        m_known_info_registry->registry().init(E->ID);
-        //-------------------------------------
-
-        CAI_PhraseDialogManager* dialog_manager = smart_cast<CAI_PhraseDialogManager*>(this);
-        if (dialog_manager && !dialog_manager->GetStartDialog().size())
-        {
-            dialog_manager->SetStartDialog(CharacterInfo().StartDialog());
-            dialog_manager->SetDefaultStartDialog(CharacterInfo().StartDialog());
-        }
-        m_game_name = pTrader->m_character_name;
-
-        m_deadbody_can_take = pTrader->m_deadbody_can_take;
-        m_deadbody_closed = pTrader->m_deadbody_closed;
+        dialog_manager->SetStartDialog(CharacterInfo().StartDialog());
+        dialog_manager->SetDefaultStartDialog(CharacterInfo().StartDialog());
     }
-    else
-    {
-        CharacterInfo().m_SpecificCharacter.Load("mp_actor");
-        CharacterInfo().InitSpecificCharacter("mp_actor");
-        CharacterInfo().m_SpecificCharacter.data()->m_sGameName =
-            (E->name_replace()[0]) ? E->name_replace() : pThis->cName().c_str();
-        m_game_name = (E->name_replace()[0]) ? E->name_replace() : pThis->cName().c_str();
-    }
+    m_game_name = pTrader->m_character_name;
 
-    if (!pThis->Local())
-        return TRUE;
+    m_deadbody_can_take = pTrader->m_deadbody_can_take;
+    m_deadbody_closed = pTrader->m_deadbody_closed;
 
     return TRUE;
 }
@@ -172,8 +157,6 @@ void CInventoryOwner::load(IReader& input_packet)
     u8 active_slot = input_packet.r_u8();
     if (active_slot == NO_ACTIVE_SLOT)
         inventory().SetActiveSlot(NO_ACTIVE_SLOT);
-    // else
-    // inventory().Activate_deffered(active_slot, Device.dwFrame);
 
     m_tmp_active_slot_num = active_slot;
 
@@ -238,9 +221,6 @@ bool CInventoryOwner::OfferTalk(CInventoryOwner* talk_partner)
     CEntityAlive* pPartnerEntityAlive = smart_cast<CEntityAlive*>(talk_partner);
     R_ASSERT(pPartnerEntityAlive);
 
-    //	ALife::ERelationType relation = RELATION_REGISTRY().GetRelationType(this, talk_partner);
-    //	if(relation == ALife::eRelationTypeEnemy) return false;
-
     if (!is_alive() || !pPartnerEntityAlive->g_Alive())
         return false;
 
@@ -254,7 +234,7 @@ void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
     m_bTalking = true;
     m_pTalkPartner = talk_partner;
 }
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "ui/UITalkWnd.h"
 
 void CInventoryOwner::StopTalk()
@@ -262,9 +242,9 @@ void CInventoryOwner::StopTalk()
     m_pTalkPartner = nullptr;
     m_bTalking = false;
 
-    CUIGameSP* ui_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (ui_sp && ui_sp->TalkMenu->IsShown())
-        ui_sp->TalkMenu->Stop();
+    CGameUI* gameUi = CurrentGameUI();
+    if (gameUi && gameUi->TalkMenu->IsShown())
+        gameUi->TalkMenu->Stop();
 }
 
 bool CInventoryOwner::IsTalking() { return m_bTalking; }
@@ -273,10 +253,10 @@ void CInventoryOwner::StopTrading()
 {
     m_bTrading = false;
 
-    CUIGameSP* ui_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (ui_sp)
+    CGameUI* gameUi = CurrentGameUI();
+    if (gameUi)
     {
-        ui_sp->HideActorMenu();
+        gameUi->HideActorMenu();
     }
 }
 
@@ -338,7 +318,7 @@ void CInventoryOwner::spawn_supplies()
         Level().spawn_item(
             "bolt", game_object->Position(), game_object->ai_location().level_vertex_id(), game_object->ID());
 
-    if (!ai().get_alife() && IsGameTypeSingle())
+    if (!ai().get_alife())
     {
         CSE_Abstract* abstract = Level().spawn_item("device_pda", game_object->Position(),
             game_object->ai_location().level_vertex_id(), game_object->ID(), true);
@@ -347,7 +327,7 @@ void CInventoryOwner::spawn_supplies()
         pda->m_original_owner = (u16)game_object->ID();
         NET_Packet P;
         abstract->Spawn_Write(P, TRUE);
-        Level().Send(P, net_flags(TRUE));
+        Level().Send(P);
         F_entity_Destroy(abstract);
     }
 }
@@ -355,7 +335,6 @@ void CInventoryOwner::spawn_supplies()
 //игровое имя
 LPCSTR CInventoryOwner::Name() const
 {
-    //	return CharacterInfo().Name();
     return m_game_name.c_str();
 }
 
@@ -401,7 +380,6 @@ void CInventoryOwner::SetCommunity(CHARACTER_COMMUNITY_INDEX new_community)
     CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
     if (!trader)
         return;
-    //	EA->id_Team = CharacterInfo().Community().team();
     trader->m_community_index = new_community;
 }
 
@@ -574,7 +552,7 @@ void CInventoryOwner::set_money(u32 amount, bool bSendEvent)
     }
 }
 
-bool CInventoryOwner::use_default_throw_force() { return (true); }
+bool CInventoryOwner::use_default_throw_force() { return true; }
 float CInventoryOwner::missile_throw_force()
 {
     NODEFAULT;
@@ -583,7 +561,7 @@ float CInventoryOwner::missile_throw_force()
 #endif
 }
 
-bool CInventoryOwner::use_throw_randomness() { return (true); }
+bool CInventoryOwner::use_throw_randomness() { return true; }
 bool CInventoryOwner::is_alive()
 {
     CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(this);

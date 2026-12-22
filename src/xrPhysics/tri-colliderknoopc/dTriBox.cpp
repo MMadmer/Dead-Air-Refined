@@ -203,58 +203,6 @@ int dcTriListCollider::dSortedTriBox(const dReal* triSideAx0, const dReal* triSi
     return ret;
 }
 
-/*
-bool test_cross_side( dReal* outAx, dReal& outDepth, dReal *pos, dReal& outSignum, int &code, u8 c,  const dReal* R,
-const dReal* hside, const dReal* p,  const dReal* triSideAx, const dReal* vax,   const dReal* vox  )
-{
-
-for( u8 i=0;i<3;++i){
-    dVector3 axis;
-    dCROSS114(axis,=,triSideAx ,R+i );
-    accurate_normalize(axis);
-    int ix1=(i+1)%3;
-    int ix2=(i+2)%3;
-    dReal sidePr=
-        dFabs(dDOT14(axis,R+ix1)*hside[ix1])+
-        dFabs(dDOT14(axis,R+ix2)*hside[ix2]);
-
-    dReal	dist_ax=dDOT(vax,axis)-dDOT(p,axis);
-    dReal	dist_ox=dDOT(vox,axis)-dDOT(p,axis);
-
-    bool isPdistax=dist_ax>0.f;
-    bool isPdistox=dist_ox>0.f;
-    if(isPdistax != isPdistox) continue;
-
-    dReal depth_ax=sidePr-dFabs(dist_ax);
-    dReal depth_ox=sidePr-dFabs(dist_ox);
-    if( depth_ax>depth_ox ){
-        if(depth_ax>0.f){
-            if(depth_ax*1.05f<outDepth)
-                        {
-                            dReal sgn=dist_ax<0.f ? -1.f : 1.f;
-                            dReal sgn1=sgn*dDOT14(axis,R+ix1)<0.f ? -1.f : 1.f;
-                            dReal sgn2=sgn*dDOT14(axis,R+ix2)<0.f ? -1.f : 1.f;
-                            dVector3 crpos;
-                            for(int ii=0;ii<3;++ii)
-                                crpos[ii]=p[ii]+R[ii*4+ix1]*hside[ix1]*sgn1+R[ii*4+ix2]*hside[ix2]*sgn2;
-
-                            if( dcTriListCollider::CrossProjLine14( vax, triSideAx, crpos,R+i, hside[i], pos ) )
-                            {
-                            outDepth=depth_ax;
-                            outSignum=sgn;
-                            outAx[0]=axis[0];
-                            outAx[1]=axis[1];
-                            outAx[2]=axis[2];
-                            code=c+i;
-                            }
-                        }
-                    }
-            else return true;
-        }
-    }
- return false;
-}
-*/
 IC bool normalize_if_possible(dReal* v)
 {
     dReal sqr_magnitude = dDOT(v, v);
@@ -288,23 +236,18 @@ int dcTriListCollider::dTriBox(const dReal* v0, const dReal* v1, const dReal* v2
     if (maxc > 3)
         maxc = 3; // no more than 3 contacts per box allowed
 
-    // dVector3 triAx;
     const dReal* triSideAx0 = T->side0; //{v1[0]-v0[0],v1[1]-v0[1],v1[2]-v0[2]};
     const dReal* triSideAx1 = T->side1; //{v2[0]-v1[0],v2[1]-v1[1],v2[2]-v1[2]};
     dVector3 triSideAx2 = {v0[0] - v2[0], v0[1] - v2[1], v0[2] - v2[2]};
-    // dCROSS(triAx,=,triSideAx0,triSideAx1);
     int code = 0;
     dReal outDepth;
     dReal signum;
-    // sepparation along tri plane normal;
     const dReal* triAx = T->norm;
-    // accurate_normalize(triAx);
 
     dReal sidePr = dFabs(dDOT14(triAx, R + 0) * hside[0]) + dFabs(dDOT14(triAx, R + 1) * hside[1]) +
         dFabs(dDOT14(triAx, R + 2) * hside[2]);
 
     dReal dist = -T->dist;
-    // dist=dDOT(triAx,v0)-dDOT(triAx,p);
     dReal depth = sidePr - dFabs(dist);
     outDepth = depth;
     signum = dist < 0.f ? -1.f : 1.f;
@@ -523,11 +466,6 @@ depth##ox = sidePr - dFabs(dist##ox);                                           
 }
 
     dVector3 crpos;
-    //#define TEST(ax,ox,c)
-    // test_cross_side( dReal* outAx, dReal& outDepth, dReal *pos, dReal& outSignum, u8 &code, u8 c,  const dReal* R,
-    // const dReal* hside, const dReal* p,  const dReal* triSideAx, const dReal* vax,   const dReal* vox  )
-    // if( test_cross_side (outAx,outDepth,pos,signum,code,10,R,hside,p,triSideAx0,v0,v2) )
-    // return 0;
     TEST(0, 2, 10)
     TEST(1, 0, 13)
     TEST(2, 1, 16)
@@ -660,33 +598,6 @@ depth##ox = sidePr - dFabs(dist##ox);                                           
                 BAR(1, 2, prc->pos, prc->depth);
             }
         }
-/*
-
-if (B1 < B2) {
-  if (B3 < B1) goto use_side_3; else {
-    BAR(0,1,pos);	// use side 1
-    if (maxc == 2) goto done;
-    if (B2 < B3) goto contact2_2; else goto contact2_3;
-  }
-}
-else {
-  if (B3 < B2) {
-    use_side_3:	// use side 3
-    BAR(2,3,pos);
-    if (maxc == 2) goto done;
-    if (B1 < B2) goto contact2_1; else goto contact2_2;
-  }
-  else {
-    BAR(1,2,pos);	// use side 2
-    if (maxc == 2) goto done;
-    if (B1 < B3) goto contact2_1; else goto contact2_3;
-  }
-}
-
-contact2_1: BAR(0,1,pos); goto done;
-contact2_2: BAR(1,2,pos); goto done;
-contact2_3: BAR(2,3,pos); goto done;
-*/
 #undef FOO
 #undef FOO1
 #undef BAR
@@ -747,10 +658,6 @@ contact2_3: BAR(2,3,pos); goto done;
         norm[1] = outAx[1] * signum;
         norm[2] = outAx[2] * signum;
 
-        // pos[0]=crpos[0];
-        // pos[1]=crpos[1];
-        // pos[2]=crpos[2];
-
         /////////////
         /*
           dReal Q1 = -signum*dDOT14(outAx,R+0);
@@ -774,7 +681,6 @@ contact2_3: BAR(2,3,pos); goto done;
         #undef FOO
         #undef BAR
         ////////////////
-
 
         switch((code-10)/3){
 
@@ -815,10 +721,6 @@ contact2_3: BAR(2,3,pos); goto done;
     contact->pos[0] = pos[0];
     contact->pos[1] = pos[1];
     contact->pos[2] = pos[2];
-
-    // contact->pos[0] = crossprg[0];
-    // contact->pos[1] = crossprg[1];
-    // contact->pos[2] = crossprg[2];
 
     contact->depth = outDepth;
 

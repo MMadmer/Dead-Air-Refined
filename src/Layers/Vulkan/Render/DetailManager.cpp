@@ -279,11 +279,6 @@ CDetailManager::CDetailManager() : xrc("detail manager")
 
     for (u32 i = 0; i < dm_cache_size; ++i)
         new(&cache_pool[i]) Slot();
-    /*
-    CacheSlot1 cache_level1[dm_cache1_line][dm_cache1_line];
-    Slot* cache [dm_cache_line][dm_cache_line]; // grid-cache itself
-    Slot cache_pool [dm_cache_size]; // just memory for slots
-    */
 }
 
 CDetailManager::~CDetailManager()
@@ -308,15 +303,6 @@ CDetailManager::~CDetailManager()
     xr_free(cache_level1);
 }
 
-/*
-void dump(CDetailManager::vis_list& lst)
-{
-    for (int i = 0; i<lst.size(); i++)
-    {
-        Msg("%8x / %8x / %8x",  lst[i]._M_start, lst[i]._M_finish, lst[i]._M_end_of_storage._M_data);
-    }
-}
-*/
 void CDetailManager::Load()
 {
     // Open file stream
@@ -524,9 +510,6 @@ void CDetailManager::UpdateVisibleM()
                 Slot* PS = *MS.slots[_i];
                 Slot& S = *PS;
 
-                //if (_i+1<dwCC);
-                //    _mm_prefetch((char*)*MS.slots[_i+1], _MM_HINT_T1);
-
                 // if slot empty - continue
                 if (S.empty)
                 {
@@ -621,7 +604,6 @@ void CDetailManager::UpdateVisibleM()
                             // Only the hemisphere is needed
                             rows.row[3].set(Item.c_sun, Item.c_sun, Item.c_sun, Item.c_hemi);
 
-                            // 2 visible[vis_id][sp.id].push_back(&Item);
                         }
                     }
                 }

@@ -45,7 +45,6 @@ class CPHWorld final : public IPHWorld,
 {
 private:
     PHWorldStatistics stats;
-    double m_start_time;
     u32 m_delay;
     u32 m_previous_delay;
     u32 m_reduce_delay;
@@ -88,12 +87,10 @@ public:
 private:
     ContactCallbackFun* m_default_contact_shotmark;
     ContactCallbackFun* m_default_character_contact_shotmark;
-    PhysicsStepTimeCallback* physics_step_time_callback;
 
 public:
     CPHWorld();
 
-    // IC	dSpaceID					GetSpace						()			{return Space;}	;
     IC bool Exist() { return b_exist; }
     void Create(bool mt, CObjectSpace* os, CObjectList* lo);
     void SetGravity(float g) override;
@@ -153,7 +150,6 @@ public:
 
 private:
     void StepNumIterations(int num_it) override;
-    void set_step_time_callback(PhysicsStepTimeCallback* cb) override { physics_step_time_callback = cb; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

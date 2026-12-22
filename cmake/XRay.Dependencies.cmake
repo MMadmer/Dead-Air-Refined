@@ -153,30 +153,15 @@ if (WIN32)
             "$ENV{VCToolsRedistDir}/x64/Microsoft.VC*.CRT"
             "${_vc_root}/Redist/MSVC/*/x64/Microsoft.VC*.CRT"
         )
-        file(GLOB _openmp_runtime_directories LIST_DIRECTORIES TRUE
-            "$ENV{VCToolsRedistDir}/x64/Microsoft.VC*.OpenMP"
-            "${_vc_root}/Redist/MSVC/*/x64/Microsoft.VC*.OpenMP"
-        )
-        file(GLOB _cxxamp_runtime_directories LIST_DIRECTORIES TRUE
-            "$ENV{VCToolsRedistDir}/x64/Microsoft.VC*.CXXAMP"
-            "${_vc_root}/Redist/MSVC/*/x64/Microsoft.VC*.CXXAMP"
-        )
         list(SORT _vc_runtime_directories COMPARE NATURAL ORDER DESCENDING)
-        list(SORT _openmp_runtime_directories COMPARE NATURAL ORDER DESCENDING)
-        list(SORT _cxxamp_runtime_directories COMPARE NATURAL ORDER DESCENDING)
-        if (NOT _vc_runtime_directories OR NOT _openmp_runtime_directories OR NOT _cxxamp_runtime_directories)
+        if (NOT _vc_runtime_directories)
             message(FATAL_ERROR "The Visual C++ x64 redistributable files could not be located.")
         endif()
-
         list(GET _vc_runtime_directories 0 _vc_runtime_directory)
-        list(GET _openmp_runtime_directories 0 _openmp_runtime_directory)
-        list(GET _cxxamp_runtime_directories 0 _cxxamp_runtime_directory)
-        file(GLOB _vc_runtime_files "${_vc_runtime_directory}/*.dll")
-        list(APPEND _runtime_files
-            ${_vc_runtime_files}
-            "${_openmp_runtime_directory}/vcomp140.dll"
-            "${_cxxamp_runtime_directory}/vcamp140.dll"
-        )
+        # What the programs and the vendor libraries import; the redistributable holds more.
+        foreach (_file msvcp140 msvcp140_atomic_wait vcruntime140 vcruntime140_1)
+            list(APPEND _runtime_files "${_vc_runtime_directory}/${_file}.dll")
+        endforeach()
 
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different

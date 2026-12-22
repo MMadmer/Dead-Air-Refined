@@ -163,7 +163,6 @@ void rat_state_attack_melee::execute()
     {
         object().activate_turn();
         object().activate_state_move();
-        // object().m_state_manager->change_state(CAI_Rat::aiRatAttackRange);
         return;
     }
 

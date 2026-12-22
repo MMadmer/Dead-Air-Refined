@@ -31,7 +31,6 @@ bool CWeaponRG6::net_Spawn(CSE_Abstract* DC)
                 inheritedRL::SpawnRocket(fake_grenade_name.c_str(), this);
             }
         }
-        //			inheritedRL::SpawnRocket(fake_grenade_name.c_str(), this);
     }
 
     return l_res;
@@ -74,7 +73,7 @@ void CWeaponRG6::FireStart()
         Fvector::generate_orthonormal_basis(launch_matrix.k, launch_matrix.j, launch_matrix.i);
         launch_matrix.c.set(p1);
 
-        if (IsGameTypeSingle() && IsZoomed() && smart_cast<CActor*>(H_Parent()))
+        if (IsZoomed() && smart_cast<CActor*>(H_Parent()))
         {
             H_Parent()->setEnabled(FALSE);
             setEnabled(FALSE);
@@ -87,26 +86,13 @@ void CWeaponRG6::FireStart()
 
             if (HasPick)
             {
-                //			collide::rq_result& RQ = HUD().GetCurrentRayQuery();
                 Fvector Transference;
-                // Transference.add(p1, Fvector().mul(d, RQ.range));
                 Transference.mul(d, RQ.range);
                 Fvector res[2];
-                /*#ifdef		DEBUG
-                                DBG_OpenCashedDraw();
-                                DBG_DrawLine(p1,Fvector().add(p1,d),color_xrgb(255,0,0));
-                #endif*/
                 u8 canfire0 = TransferenceAndThrowVelToThrowDir(
                     Transference, CRocketLauncher::m_fLaunchSpeed, EffectiveGravity(), res);
-                /*#ifdef DEBUG
-                                if(canfire0>0)DBG_DrawLine(p1,Fvector().add(p1,res[0]),color_xrgb(0,255,0));
-                                if(canfire0>1)DBG_DrawLine(p1,Fvector().add(p1,res[1]),color_xrgb(0,0,255));
-                                DBG_ClosedCashedDraw(30000);
-                #endif*/
                 if (canfire0 != 0)
                 {
-                    //					Msg ("d[%f,%f,%f] - res [%f,%f,%f]", d.x, d.y, d.z, res[0].x, res[0].y,
-                    // res[0].z);
                     d = res[0];
                 };
             }
@@ -121,13 +107,10 @@ void CWeaponRG6::FireStart()
         VERIFY(pGrenade);
         pGrenade->SetInitiator(H_Parent()->ID());
 
-        if (OnServer())
-        {
-            NET_Packet P;
-            u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-            P.w_u16(u16(getCurrentRocket()->ID()));
-            u_EventSend(P);
-        }
+        NET_Packet P;
+        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
+        P.w_u16(u16(getCurrentRocket()->ID()));
+        u_EventSend(P);
         dropCurrentRocket();
     }
 }

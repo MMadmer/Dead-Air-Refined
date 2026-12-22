@@ -86,7 +86,6 @@ private:
 public:
     void Build(bool disable = false) override;
     void RunSimulation(bool place_current_forms = true) override;
-    void net_Import(NET_Packet& P) override;
     void net_Export(NET_Packet& P) override;
     void PresetActive();
     void AfterSetActive();
@@ -216,8 +215,6 @@ public:
     void UnFreezeContent() override;
     void Freeze() override;
     void UnFreeze() override;
-    void NetInterpolationModeON() override { CPHObject::NetInterpolationON(); }
-    void NetInterpolationModeOFF() override { CPHObject::NetInterpolationOFF(); }
     virtual void StepFrameUpdate(dReal step){};
     CPHMoveStorage* MoveStorage() override { return &m_traced_geoms; }
     void build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) override;

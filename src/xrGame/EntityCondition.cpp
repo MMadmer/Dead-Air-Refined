@@ -195,7 +195,7 @@ void CEntityCondition::UpdateWounds()
 
 void CEntityCondition::UpdateConditionTime()
 {
-    u64 _cur_time = (GameID() == eGameIDSingle) ? Level().GetGameTime() : Level().timeServer();
+    u64 _cur_time = Level().GetGameTime();
 
     if (m_bTimeValid)
     {
@@ -227,37 +227,10 @@ void CEntityCondition::UpdateCondition()
 {
     if (GetHealth() <= 0)
         return;
-    //-----------------------------------------
-    bool CriticalHealth = false;
 
-    if (m_fDeltaHealth + GetHealth() <= 0)
-    {
-        CriticalHealth = true;
-        m_object->OnCriticalHitHealthLoss();
-    }
-    else
-    {
-        if (m_fDeltaHealth < 0)
-            m_object->OnHitHealthLoss(GetHealth() + m_fDeltaHealth);
-    }
-    //-----------------------------------------
     UpdateHealth();
-    //-----------------------------------------
-    if (!CriticalHealth && m_fDeltaHealth + GetHealth() <= 0)
-    {
-        CriticalHealth = true;
-        m_object->OnCriticalWoundHealthLoss();
-    };
-    //-----------------------------------------
     UpdatePower();
     UpdateRadiation();
-    //-----------------------------------------
-    if (!CriticalHealth && m_fDeltaHealth + GetHealth() <= 0)
-    {
-        CriticalHealth = true;
-        m_object->OnCriticalRadiationHealthLoss();
-    };
-    //-----------------------------------------
     UpdatePsyHealth();
 
     UpdateEntityMorale();
@@ -404,7 +377,6 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         m_fHealthLost = hit_power * m_fHealthHitPart;
         m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
         m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        //		bAddWound		=  is_special_hit_2_self;
         bAddWound = false;
         break;
     case ALife::eHitTypeChemicalBurn:
@@ -525,7 +497,7 @@ void CEntityCondition::UpdateEntityMorale()
 bool CEntityCondition::IsLimping() const
 {
     if (!m_use_limping_state)
-        return (false);
+        return false;
     return (m_fPower * GetHealth() <= m_limping_threshold);
 }
 

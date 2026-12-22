@@ -2,22 +2,16 @@
 
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrNetServer/NET_Client.h"
-#include "xrEngine/StatGraph.h"
 #include "xrMessages.h"
 #include "alife_space.h"
 #include "xrCore/xrDebug.h"
 #include "xrServer.h"
+#include "packet_queue.h"
+#include "game_cl_base.h"
 #include "GlobalFeelTouch.hpp"
-#include "Level_network_map_sync.h"
-#include "secure_messaging.h"
-#include "traffic_optimization.h"
 
 class CHUDManager;
 class CParticlesObject;
-class xrServer;
-class game_cl_GameState;
-class NET_Queue_Event;
 class CSE_Abstract;
 class CSpaceRestrictionManager;
 class CSeniorityHierarchyHolder;
@@ -30,10 +24,6 @@ class LevelGraphDebugRender;
 class CLevelSoundManager;
 class CGameTaskManager;
 class CZoneList;
-class message_filter;
-class demoplay_control;
-class demo_info;
-class CStreamReader;
 
 #ifdef DEBUG
 class CDebugRenderer;
@@ -41,19 +31,10 @@ class CDebugRenderer;
 
 extern ENGINE_API float g_fov;
 
-const int maxRP = 64;
-const int maxTeams = 32;
-
-class CFogOfWarMngr;
 class CBulletManager;
 class CMapManager;
 
-namespace file_transfer
-{
-class client_site;
-}
-
-class CLevel : public IGame_Level, public IPureClient
+class CLevel : public IGame_Level
 {
 public:
     struct AIStatistics
@@ -93,8 +74,6 @@ public:
         }
     };
     AIStatistics AIStats;
-#include "Level_network_Demo.h"
-    void ClearAllObjects();
 
 protected:
     using inherited = IGame_Level;
@@ -110,29 +89,14 @@ protected:
     CPHCommander* m_ph_commander = nullptr;
     CPHCommander* m_ph_commander_scripts = nullptr;
 
-    // Local events
-    EVENT eChangeRP;
     EVENT eDemoPlay;
-    EVENT eChangeTrack;
-    EVENT eEnvironment;
     EVENT eEntitySpawn;
-
-    // Statistics
-    CStatGraph* pStatGraphS = nullptr;
-    u32 m_dwSPC; // SendedPacketsCount
-    u32 m_dwSPS; // SendedPacketsSize
-    CStatGraph* pStatGraphR = nullptr;
-    u32 m_dwRPC; // ReceivedPacketsCount
-    u32 m_dwRPS; // ReceivedPacketsSize
 
 private:
     struct ClientStatistics
     {
         CStatTimer ClientSend;
         CStatTimer ClientRecv;
-        CStatTimer ClientCompressor;
-        // dbg stats
-        CStatTimer ClientSendInternal;
         CStatTimer BulletManagerCommit;
 
         ClientStatistics() { FrameStart(); }
@@ -140,8 +104,6 @@ private:
         {
             ClientSend.FrameStart();
             ClientRecv.FrameStart();
-            ClientCompressor.FrameStart();
-            ClientSendInternal.FrameStart();
             BulletManagerCommit.FrameStart();
         }
 
@@ -149,85 +111,30 @@ private:
         {
             ClientSend.FrameEnd();
             ClientRecv.FrameEnd();
-            ClientCompressor.FrameEnd();
-            ClientSendInternal.FrameEnd();
             BulletManagerCommit.FrameEnd();
         }
     };
     ClientStatistics stats;
 
+    PacketQueue m_messages; // what the server says, from any thread, heard once a frame
+    u32 m_next_send{};
+
+    shared_str m_name;
+    shared_str m_caServerOptions;
+    shared_str m_caClientOptions;
+    bool m_start_failed{};
+    bool m_configured{}; // the player has the world
+
 public:
 #ifdef DEBUG
     CLevelDebug* m_level_debug = nullptr;
 #endif
-    // Network
-    u32 GetInterpolationSteps();
-    void SetInterpolationSteps(u32 InterpSteps);
-    bool InterpolationDisabled();
-    void ReculcInterpolationSteps();
-    u32 GetNumCrSteps() const { return m_dwNumSteps; }
-    void SetNumCrSteps(u32 NumSteps);
-    static void PhisStepsCallback(u32 Time0, u32 Time1);
-    bool In_NetCorrectionPrediction() { return m_bIn_CrPr; }
-
-    void OnMessage(void* data, u32 size) override;
-    void OnInvalidHost() override;
-    void OnInvalidPassword() override;
-    void OnSessionFull() override;
-    void OnConnectRejected() override;
-
-private:
-    void OnSecureMessage(NET_Packet& P);
-    void OnSecureKeySync(NET_Packet& P);
-    void SecureSend(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
-    secure_messaging::key_t m_secret_key;
-    bool m_bNeed_CrPr = false;
-    u32 m_dwNumSteps = 0;
-    bool m_bIn_CrPr = false;
-    xr_vector<CGameObject*> pObjects4CrPr;
-    xr_vector<CGameObject*> pActors4CrPr;
-    IGameObject* pCurrentControlEntity = nullptr;
-    xrServer::EConnect m_connect_server_err = xrServer::ErrNoError;
-
-public:
-    void AddObject_To_Objects4CrPr(CGameObject* pObj);
-    void AddActor_To_Actors4CrPr(CGameObject* pActor);
-    void RemoveObject_From_4CrPr(CGameObject* pObj);
-    IGameObject* CurrentControlEntity() const { return pCurrentControlEntity; }
-    void SetControlEntity(IGameObject* O) { pCurrentControlEntity = O; }
-
-private:
-    void make_NetCorrectionPrediction();
-    u32 m_dwDeltaUpdate = 0;
-    u32 m_dwLastNetUpdateTime = 0;
-    void UpdateDeltaUpd(u32 LastTime);
-    void BlockCheatLoad();
-    bool Connect2Server(const char* options);
-    void SendClientDigestToServer();
-    shared_str m_client_digest; // for screenshots
-
-public:
-    shared_str const get_cdkey_digest() const { return m_client_digest; }
-
-private:
-    bool m_bConnectResultReceived;
-    bool m_bConnectResult;
-    xr_string m_sConnectResult;
-
-public:
-    void OnGameSpyChallenge(NET_Packet* P);
-    void OnBuildVersionChallenge();
-    void OnConnectResult(NET_Packet* P);
     // Static particles
     using POVec = xr_vector<CParticlesObject*>;
     POVec m_StaticParticles;
     // What the modules dress the level with (levels\<level>\overlay.things): effects, lights, models.
     class XmsLevelDress* m_ModuleDress{};
     game_cl_GameState* game = nullptr;
-    bool m_bGameConfigStarted = false;
-    bool game_configured = false;
-    NET_Queue_Event* game_events = nullptr;
-    xr_deque<CSE_Abstract*> game_spawn_queue;
     xrServer* Server = nullptr;
     GlobalFeelTouch m_feel_deny;
     CZoneList* hud_zones_list = nullptr;
@@ -242,44 +149,24 @@ public:
     void PrefetchSound(const char* name);
     void SetAmbientVolume(float volume);
 
-protected:
-    bool net_start_result_total;
-    bool connected_to_server;
-    bool deny_m_spawn; // only for debug...
-    bool sended_request_connection_data;
+private:
+    // The steps of a start, one a frame: the loading screen is drawn between them.
+    bool StartServer();
+    bool StartWorld();
+    bool LoadLevel();
+    bool LoadPhysics();
+    bool LoadTextures();
+    bool JoinWorld();
+    bool FinishStart();
     void MakeReconnect();
-    LevelMapSyncData map_data;
-    bool synchronize_map_data();
-    bool synchronize_client();
-    bool net_start1();
-    bool net_start2();
-    bool net_start3();
-    bool net_start4();
-    bool net_start5();
-    bool net_start6();
-    bool net_start_client1();
-    bool net_start_client2();
-    bool net_start_client3();
-    bool net_start_client4();
-    bool net_start_client5();
-    bool net_start_client6();
-    void net_OnChangeSelfName(NET_Packet* P);
-    void CalculateLevelCrc32();
 
 public:
-    bool IsChecksumsEqual(u32 check_sum) const;
-
     // sounds
     xr_vector<ref_sound*> static_Sounds;
-
-    // startup options
-    shared_str m_caServerOptions;
-    shared_str m_caClientOptions;
 
     // Starting/Loading
     bool net_Start(const char* op_server, const char* op_client) override;
     void net_Stop() override;
-    virtual bool net_Start_client(const char* name);
     void net_Update() override;
     bool Load_GameSpecific_Before() override;
     bool Load_GameSpecific_After() override;
@@ -297,13 +184,8 @@ public:
     void OnTerrainChanged(const Fbox& box) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
-    shared_str OpenDemoFile(const char* demo_file_name) override;
-    void net_StartPlayDemo() override;
     void cl_Process_Event(u16 dest, u16 type, NET_Packet& P);
     void cl_Process_Spawn(NET_Packet& P);
-    void ProcessGameEvents();
-    void ProcessGameSpawns();
-    void ProcessCompressedUpdate(NET_Packet& P, const Flags8& compression_type);
 
     // Input
     void IR_OnKeyboardPress(int key) override;
@@ -327,23 +209,19 @@ public:
     void IR_OnActivate() override;
     void IR_OnDeactivate() override;
 
-    // Returns respawn point ID
-    int get_RPID(LPCSTR name); // Xottab_DUTY: Seems to be deprecated
+    // The two ends of the talk between the player's side and the server.
+    void Send(NET_Packet& P) { Server->OnMessage(P); }
+    void OnMessage(const NET_Packet& P) { m_messages.Push(P); }
+    [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
-    // Game
-    void InitializeClientGame(NET_Packet& P);
     void ClientReceive();
+    void ClientReceive(NET_Packet& P);
     void ClientSend();
-    void ClientSendProfileData();
     void ClientSave();
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
-    void Send(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0) override;
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
     void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
 
-    // Save/Load/State
-    void SLS_Load(LPCSTR name); // Game Load
-    void SLS_Default(); // Default/Editor Load
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();
     IC CClientSpawnManager& client_spawn_manager();
@@ -357,12 +235,7 @@ public:
 
     CLevel();
     virtual ~CLevel();
-    // название текущего уровня
-    shared_str name() const override;
-    // this method can be used ONLY from CCC_ChangeGameType
-    // XXX nitrocaster: why c_str?
-    shared_str version() const { return map_data.m_map_version.c_str(); }
-    void GetLevelInfo(CServerInfo* si) override;
+    shared_str name() const override { return m_name; }
 
     // gets the time from the game simulation
     ALife::_TIME_ID GetStartGameTime();
@@ -391,7 +264,6 @@ public:
     float GetEnvironmentGameDayTimeSec() const override;
 
 protected:
-    // CFogOfWarMngr* m_pFogOfWarMngr;
     CMapManager* m_map_manager = nullptr;
     CGameTaskManager* m_game_task_manager = nullptr;
 
@@ -406,29 +278,10 @@ protected:
 
 public:
     IC CBulletManager& BulletManager() { return *m_pBulletManager; }
-    bool IsServer();
-    bool IsClient();
     CSE_Abstract* spawn_item(
         LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id, bool return_item = false);
 
-protected:
-    u32 m_dwCL_PingDeltaSend = 1000;
-    u32 m_dwCL_PingLastSendTime = 0;
-    u32 m_dwRealPing = 0;
-
-public:
-    virtual u32 GetRealPing() { return m_dwRealPing; }
-public:
     void remove_objects();
-    void OnSessionTerminate(pcstr reason) override;
-    file_transfer::client_site* m_file_transfer = nullptr;
-    compression::ppmd_trained_stream* m_trained_stream = nullptr;
-    compression::lzo_dictionary_buffer m_lzo_dictionary;
-    // aligned to 16 bytes m_lzo_working_buffer
-    u8* m_lzo_working_memory = nullptr;
-    u8* m_lzo_working_buffer = nullptr;
-    void init_compression();
-    void deinit_compression();
 #ifdef DEBUG
     LevelGraphDebugRender* GetLevelGraphDebugRender() const { return levelGraphDebugRender; }
 #endif
@@ -440,7 +293,6 @@ private:
 // XXX nitrocaster: should not cast to inherited
 IC CLevel& Level() { return *(CLevel*)g_pGameLevel; }
 IC game_cl_GameState& Game() { return *Level().game; }
-u32 GameID();
 
 #ifdef DEBUG
 IC CLevelDebug& DBG() { return *(CLevelDebug*)Level().m_level_debug; }
@@ -489,5 +341,3 @@ IC CPHCommander& CLevel::ph_commander_scripts()
     VERIFY(m_ph_commander_scripts);
     return *m_ph_commander_scripts;
 }
-
-extern bool g_bDebugEvents;

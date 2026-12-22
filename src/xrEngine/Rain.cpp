@@ -464,9 +464,6 @@ void CEffect_Rain::OnFrame()
     if (!g_pWorld)
         return;
 
-    if (GEnv.isDedicatedServer)
-        return;
-
     auto& env = g_pGamePersistent->Environment();
     const float factor = env.CurrentEnv.rain_density;
 

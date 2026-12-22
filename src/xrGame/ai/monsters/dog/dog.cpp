@@ -26,10 +26,7 @@ CAI_Dog::CAI_Dog()
     m_smelling_count = Random.randI(3);
     CControlled::init_external(this);
 
-    if (!ShadowOfChernobylMode)
-        com_man().add_ability(ControlCom::eControlJump);
-    else
-        com_man().add_ability(ControlCom::eControlMeleeJump);
+    com_man().add_ability(ControlCom::eControlJump);
 
     com_man().add_ability(ControlCom::eControlRotationJump);
 }
@@ -95,10 +92,7 @@ void CAI_Dog::Load(LPCSTR section)
 
     anim().AddAnim(eAnimCheckCorpse, "stand_check_corpse_", -1, &velocity_none, PS_STAND);
     anim().AddAnim(eAnimDragCorpse, "stand_drage_", -1, &velocity_drag, PS_STAND);
-    // anim().AddAnim(eAnimSniff,		"stand_sniff_",			-1, &velocity_none,		PS_STAND);
-    // anim().AddAnim(eAnimHowling,		"stand_howling_",		-1,	&velocity_none,		PS_STAND);
 
-    // anim().AddAnim(eAnimJumpGlide,   	"jump_glide_",			-1, &velocity_none,		PS_STAND);
     anim().AddAnim(eAnimJumpGlide, "stand_jump_left_", 0, &velocity_none, PS_STAND);
 
     anim().AddAnim(eAnimSteal, "stand_walk_fwd_", -1, &velocity_steal, PS_STAND);
@@ -107,7 +101,6 @@ void CAI_Dog::Load(LPCSTR section)
     anim().AddAnim(eAnimSitLieDown, "sit_lie_down_", -1, &velocity_none, PS_SIT);
     anim().AddAnim(eAnimStandSitDown, "stand_sit_down_", -1, &velocity_none, PS_STAND);
     anim().AddAnim(eAnimSitStandUp, "sit_stand_up_", -1, &velocity_none, PS_SIT);
-    // anim().AddAnim(eAnimLieToSleep,	"lie_to_sleep_",		-1,	&velocity_none,		PS_LIE);
     anim().AddAnim(eAnimLieSitUp, "lie_to_sit_", -1, &velocity_none, PS_LIE);
 
     anim().AddAnim(eAnimJumpLeft, "stand_jump_left_", -1, &velocity_none, PS_STAND);
@@ -163,11 +156,6 @@ void CAI_Dog::reinit()
 
     com_man().add_rotation_jump_data("1", "2", "3", "4", PI_DIV_2);
     com_man().add_rotation_jump_data("5", "6", "7", "8", deg(179));
-    if (ShadowOfChernobylMode)
-        com_man().add_melee_jump_data("5","jump_right_0");
-    // com_man().add_rotation_jump_data("stand_jump_left_0","stand_jump_left_0",
-    //	                             "stand_jump_right_0","stand_jump_right_0", deg(179));
-    // com_man().add_melee_jump_data("stand_jump_left_0", "stand_jump_right_0");
 
     b_anim_end = false;
     b_state_anim = false;
@@ -342,11 +330,8 @@ LPCSTR CAI_Dog::get_current_animation()
 void CAI_Dog::reload(LPCSTR section)
 {
     inherited::reload(section);
-    if (!ShadowOfChernobylMode)
-    {
-        com_man().load_jump_data(nullptr, "jump_ataka_01", "jump_ataka_02", "jump_ataka_03",
-            MonsterMovement::eVelocityParameterRunNormal, MonsterMovement::eVelocityParameterRunNormal, 0);
-    }
+    com_man().load_jump_data(nullptr, "jump_ataka_01", "jump_ataka_02", "jump_ataka_03",
+        MonsterMovement::eVelocityParameterRunNormal, MonsterMovement::eVelocityParameterRunNormal, 0);
 }
 
 void CAI_Dog::HitEntityInJump(const CEntity* pEntity)

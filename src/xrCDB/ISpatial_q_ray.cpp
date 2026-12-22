@@ -256,11 +256,6 @@ public:
     ICF bool _box_sse(const Fvector& n_C, const float n_R, float& dist)
     {
         aabb_t box;
-        /*
-            float		n_vR	=		2*n_R;
-            box.min.set	(n_C.x-n_vR, n_C.y-n_vR, n_C.z-n_vR);	box.min.pad = 0;
-            box.max.set	(n_C.x+n_vR, n_C.y+n_vR, n_C.z+n_vR);	box.max.pad = 0;
-        */
         __m128 NR = _mm_load_ss((float*)&n_R);
         __m128 NC = _mm_unpacklo_ps(_mm_load_ss((float*)&n_C.x), _mm_load_ss((float*)&n_C.y));
         NR = _mm_add_ss(NR, NR);

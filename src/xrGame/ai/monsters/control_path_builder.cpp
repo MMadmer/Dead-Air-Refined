@@ -175,7 +175,6 @@ bool CControlPathBuilder::is_path_end(float dist_to_end)
 {
     if (!is_path_built())
         return false;
-    // if (path_completed())			return true;
     if (!is_moving_on_path())
         return true;
 

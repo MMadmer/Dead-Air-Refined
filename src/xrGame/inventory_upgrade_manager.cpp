@@ -20,11 +20,6 @@ namespace inventory
 {
 namespace upgrade
 {
-// using inventory::upgrade::Manager;
-// using inventory::upgrade::UpgradeBase;
-// using inventory::upgrade::Upgrade;
-// using inventory::upgrade::Root;
-// using inventory::upgrade::Group;
 
 Manager::Manager()
 {
@@ -180,10 +175,6 @@ void Manager::load_all_properties()
 {
     LPCSTR properties_section = "upgrades_properties";
 
-    if (!pSettings->section_exist(properties_section) && ShadowOfChernobylMode)
-        return;
-
-
     VERIFY2(
         pSettings->section_exist(properties_section), make_string("Section [%s] does not exist !", properties_section));
     VERIFY2(pSettings->line_count(properties_section), make_string("Section [%s] is empty !", properties_section));
@@ -314,14 +305,6 @@ bool Manager::is_known_upgrade(shared_str const& upgrade_id)
     VERIFY2(upgrade_p, make_string("Upgrade <%s> does not exist!", upgrade_id.c_str()));
     return (upgrade_p->is_known());
 }
-
-/*
-bool Manager::is_disabled_upgrade( CInventoryItem& item, shared_str const& upgrade_id )
-{
-    Upgrade* upgrade_p = upgrade_verify( item.m_section_id, upgrade_id );
-    return upgrade_p->can_install( item );
-}
-*/
 
 bool Manager::can_install_upgrade(CInventoryItem& item, shared_str const& upgrade_id)
 {

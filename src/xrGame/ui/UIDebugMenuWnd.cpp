@@ -11,7 +11,7 @@
 #include "UIXmlInit.h"
 #include "Actor.h"
 #include "Level.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -1125,7 +1125,7 @@ void CUIDebugMenuWnd::OnThird(CUIWindow*, void*) { Act(2); }
 // ---- opening it ----------------------------------------------------------------------------------------------------
 void CUIDebugMenuWnd::Toggle()
 {
-    CUIGameSP* ui = smart_cast<CUIGameSP*>(CurrentGameUI());
+    CGameUI* ui = CurrentGameUI();
     if (!ui || !g_pGameLevel || !Actor())
         return;
     if (!ui->DebugMenu)
@@ -1149,7 +1149,7 @@ void CUIDebugMenuWnd::Toggle()
 // log). Queued while the window is opening (dar_debug_menu_do runs them on its next frame).
 void CUIDebugMenuWnd::Command(pcstr command)
 {
-    CUIGameSP* ui = smart_cast<CUIGameSP*>(CurrentGameUI());
+    CGameUI* ui = CurrentGameUI();
     CUIDebugMenuWnd* wnd = ui ? ui->DebugMenu : nullptr;
     if (!wnd || !wnd->IsShown())
     {

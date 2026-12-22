@@ -15,9 +15,6 @@ public:
         BT_DomainBuffer
     };
 
-    //	ALIGN(16)	R_constant_array	a_pixel;
-    //	ALIGN(16)	R_constant_array	a_vertex;
-
     explicit R_constants(CBackend& cmd_list_in) : cmd_list(cmd_list_in) { dirty_buffers.reserve(16); }
     void flush_cache();
     void discard_pending();
@@ -114,7 +111,6 @@ public:
     //
     ICF void flush()
     {
-        // if (a_pixel.b_dirty || a_vertex.b_dirty)	flush_cache();
         flush_cache();
     }
 

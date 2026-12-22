@@ -10,7 +10,6 @@ namespace PS
 {
 class ECORE_API CParticleEffect : public dxParticleCustom
 {
-    //		friend void ParticleRenderStream( LPVOID lpvParams );
     friend class CPEDef;
 
 protected:

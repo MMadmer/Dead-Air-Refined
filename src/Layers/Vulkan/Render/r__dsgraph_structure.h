@@ -81,7 +81,6 @@ struct R_dsgraph_structure
     // Dynamic scene graph
     // R_dsgraph::mapNormal_T										mapNormal	[2]		;	// 2==(priority/2)
     R_dsgraph::mapNormalPasses_T mapNormalPasses[2]; // 2==(priority/2)
-    // R_dsgraph::mapMatrix_T										mapMatrix	[2]		;
     R_dsgraph::mapMatrixPasses_T mapMatrixPasses[2];
     SPass* cachedNormalPasses[2][SHADER_PASSES_MAX]{};
     R_dsgraph::mapNormalItems* cachedNormalItems[2][SHADER_PASSES_MAX]{};
@@ -189,7 +188,6 @@ struct R_dsgraph_structure
 
     void reset()
     {
-        //marker = 0;
         context_id = INVALID_CONTEXT_ID;
 
         o.query_box_side = EPS_L * 20;

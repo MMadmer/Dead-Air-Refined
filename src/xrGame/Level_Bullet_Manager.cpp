@@ -11,8 +11,6 @@
 #include "GamePersistent.h"
 #include "xrEngine/Environment.h"
 #include "mt_config.h"
-#include "game_cl_base_weapon_usage_statistic.h"
-#include "game_cl_mp.h"
 
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/Kinematics.h"
@@ -39,7 +37,7 @@ float g_bullet_time_factor = 1.f;
 
 SBullet::SBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
     float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
-    const CCartridge& cartridge, float const air_resistance_factor, bool SendHit, int iShotNum /*= 0*/)
+    const CCartridge& cartridge, float const air_resistance_factor, int iShotNum /*= 0*/)
 {
     bullet_pos = position;
     speed = max_speed = starting_speed;
@@ -59,7 +57,6 @@ SBullet::SBullet(const Fvector& position, const Fvector& direction, float starti
     tracer_start_position = bullet_pos;
 
     parent_id = sender_id;
-    flags.allow_sendhit = SendHit;
     weapon_id = sendersweapon_id;
     hit_type = e_hit_type;
 
@@ -80,7 +77,6 @@ SBullet::SBullet(const Fvector& position, const Fvector& direction, float starti
     flags.allow_ricochet = !!cartridge.m_flags.test(CCartridge::cfRicochet);
     flags.explosive = !!cartridge.m_flags.test(CCartridge::cfExplosive);
     flags.magnetic_beam = !!cartridge.m_flags.test(CCartridge::cfMagneticBeam);
-    //	flags.skipped_frame		= 0;
 
     init_frame_num = Device.dwFrame;
 }
@@ -104,10 +100,6 @@ CBulletManager::~CBulletManager()
 void CBulletManager::Load()
 {
     char const* bullet_manager_sect = "bullet_manager";
-    if (!IsGameTypeSingle() && pSettings->section_exist("mp_bullet_manager"))
-    {
-        bullet_manager_sect = "mp_bullet_manager";
-    }
 
     m_fTracerWidth = pSettings->r_float(bullet_manager_sect, "tracer_width");
     m_fTracerLengthMax = pSettings->r_float(bullet_manager_sect, "tracer_length_max");
@@ -176,7 +168,7 @@ void CBulletManager::Clear()
 
 void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
     float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
-    const CCartridge& cartridge, float const air_resistance_factor, bool SendHit, bool AimBullet, int iShotNum /*= 0*/)
+    const CCartridge& cartridge, float const air_resistance_factor, bool AimBullet, int iShotNum /*= 0*/)
 {
     // Always called in Primary thread
     // Uncomment below if you will change the behaviour
@@ -184,11 +176,8 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
     VERIFY(m_thread_id == std::this_thread::get_id());
 
     VERIFY(u16(-1) != cartridge.bullet_material_idx);
-    //	u32 CurID					= Level().CurrentControlEntity()->ID();
-    //	u32 OwnerID					= sender_id;
     SBullet& bullet = m_Bullets.emplace_back(position, direction, starting_speed, power, impulse, sender_id,
-        sendersweapon_id, e_hit_type, maximum_distance, cartridge, air_resistance_factor, SendHit, iShotNum);
-    //	bullet.frame_num			= Device.dwFrame;
+        sendersweapon_id, e_hit_type, maximum_distance, cartridge, air_resistance_factor, iShotNum);
     bullet.flags.aim_bullet = AimBullet;
 
     // The wind this shot drifts by, decided at the muzzle: the local field at chest height
@@ -207,11 +196,6 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
     if (position.distance_to_sqr(Device.vCameraPosition) < 50.f * 50.f)
         g_pGamePersistent->Environment().wind_motor_shot(
             position, direction, std::min(maximum_distance, 25.f), 0.5f);
-    if (!IsGameTypeSingle())
-    {
-        if (SendHit)
-            Game().m_WeaponUsageStatistic->OnBullet_Fire(&bullet, cartridge);
-    }
 }
 
 void CBulletManager::UpdateWorkload()
@@ -268,7 +252,6 @@ static Fvector trajectory_velocity(
 {
     float const parabolic_time = _max(0.f, 2.f / air_resistance - air_resistance_epsilon);
     float const fall_down_time = time - parabolic_time;
-    //	float const fake_velocity	= start_velocity*2.f;
     if (fall_down_time < 0.f)
     {
         Fvector const xz_velocity = Fvector().set(start_velocity.x, 0.f, start_velocity.z);
@@ -303,7 +286,6 @@ static Fvector parabolic_position(Fvector const& start_position, Fvector const& 
                 .mad(bullet_wind(), air_resistance * sqr_t_div_2));
 }
 
-// BOOL g_use_new_ballistics	= 0;
 #ifdef DEBUG
 float dbg_bullet_time_factor = 1.f;
 #endif
@@ -425,24 +407,24 @@ static bool trajectory_select_pick_ranges(float& result, SBullet& bullet, float 
     if (air_resistance * (low + air_resistance_epsilon) >= 1.f)
     {
         result = trajectory_select_pick_gravity(bullet, low, high, gravity, air_resistance);
-        return (true);
+        return true;
     }
 
     if (air_resistance * (high + air_resistance_epsilon) < 1.f)
     {
         result = trajectory_select_pick_parabolic(bullet, low, high, gravity, air_resistance);
-        return (false);
+        return false;
     }
 
     float const fall_down_time = _max(0.f, 1.f / air_resistance - air_resistance_epsilon);
     if (!fsimilar(fall_down_time, low))
     {
         result = trajectory_select_pick_parabolic(bullet, low, fall_down_time, gravity, air_resistance);
-        return (false);
+        return false;
     }
 
     result = trajectory_select_pick_gravity(bullet, fall_down_time, high, gravity, air_resistance);
-    return (false);
+    return false;
 }
 
 static float trajectory_select_pick_time(
@@ -511,9 +493,6 @@ static void update_bullet_parabolic(
 
     VERIFY(data.collide_time >= 0.f);
 
-    //	VERIFY						(data.collide_time <= data.high_time);
-    //	VERIFY						(data.collide_time >= bullet.life_time);
-    //	VERIFY						(data.collide_time <= bullet.life_time + Device.fTimeGlobal);
     clamp(data.collide_time, bullet.life_time, data.high_time);
 
     data.collide_position =
@@ -544,9 +523,6 @@ static void update_bullet_gravitation(SBullet& bullet, bullet_test_callback_data
         data.collide_time = fall_down_time + xz_range / xz_velocity.magnitude();
         VERIFY(data.collide_time >= 0.f);
 
-        //		VERIFY					(data.collide_time <= data.high_time);
-        //		VERIFY					(data.collide_time >= bullet.life_time);
-        //		VERIFY					(data.collide_time <= bullet.life_time + Device.fTimeGlobal);
         clamp(data.collide_time, bullet.life_time, data.high_time);
     }
     else
@@ -559,9 +535,6 @@ static void update_bullet_gravitation(SBullet& bullet, bullet_test_callback_data
                 positive_gravity;
         VERIFY(data.collide_time >= 0.f);
 
-        //		VERIFY					(data.collide_time <= data.high_time);
-        //		VERIFY					(data.collide_time >= bullet.life_time);
-        //		VERIFY					(data.collide_time <= bullet.life_time + Device.fTimeGlobal);
         clamp(data.collide_time, bullet.life_time, data.high_time);
     }
 
@@ -606,7 +579,7 @@ bool CBulletManager::firetrace_callback(collide::rq_result& result, LPVOID param
     collide_position = Fvector().mad(bullet.bullet_pos, bullet.dir, result.range);
 
     float const air_resistance =
-        (GameID() == eGameIDSingle) ? Level().BulletManager().m_fAirResistanceK : bullet.air_resistance;
+        Level().BulletManager().m_fAirResistanceK;
 
     CBulletManager& bullet_manager = Level().BulletManager();
     Fvector const gravity = {0.f, -bullet_manager.m_fGravityConst, 0.f};
@@ -648,7 +621,7 @@ bool CBulletManager::trajectory_check_error(Fvector& previous_position, collide:
     Fvector start_to_target = Fvector().sub(target, start);
     float const distance = start_to_target.magnitude();
     if (fis_zero(distance))
-        return (true);
+        return true;
 
     start_to_target.mul(1.f / distance);
 
@@ -665,7 +638,7 @@ bool CBulletManager::trajectory_check_error(Fvector& previous_position, collide:
     {
         add_bullet_point(
             bullet.start_position, previous_position, bullet.start_velocity, gravity, air_resistance, high);
-        return (true);
+        return true;
     }
 
     add_bullet_point(
@@ -683,7 +656,7 @@ bool CBulletManager::trajectory_check_error(Fvector& previous_position, collide:
     bullet.start_velocity = Fvector().mul(bullet.dir, bullet.speed);
     bullet.born_time += iFloor(data.collide_time * 1000.f);
     bullet.life_time = 0.f;
-    return (false);
+    return false;
 }
 
 static bool try_update_bullet(SBullet& bullet, Fvector const& gravity, float const air_resistance, float const time)
@@ -693,24 +666,24 @@ static bool try_update_bullet(SBullet& bullet, Fvector const& gravity, float con
     bullet.fly_dist += bullet.bullet_pos.distance_to(new_position);
 
     if (bullet.fly_dist >= bullet.max_dist)
-        return (false);
+        return false;
 
     Fbox const level_box = Level().ObjectSpace.GetBoundingVolume();
     if ((bullet.bullet_pos.x < level_box.x1) || (bullet.bullet_pos.x > level_box.x2) ||
         (bullet.bullet_pos.y < level_box.y1) ||
         //		(bullet.bullet_pos.y > level_box.y2) ||
         (bullet.bullet_pos.z < level_box.z1) || (bullet.bullet_pos.z > level_box.z2))
-        return (false);
+        return false;
 
     Fvector const new_velocity = trajectory_velocity(bullet.start_velocity, gravity, air_resistance, bullet.life_time);
     bullet.speed = new_velocity.magnitude();
     if (fis_zero(bullet.speed))
-        return (false);
+        return false;
 
     bullet.bullet_pos = new_position;
     bullet.dir = Fvector(new_velocity).normalize_safe();
     bullet.life_time = time;
-    return (true);
+    return true;
 }
 
 bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bullet, float delta_time)
@@ -718,7 +691,7 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
     float const time_delta = delta_time / 1000.f;
     Fvector const gravity = Fvector().set(0.f, -m_fGravityConst, 0.f);
 
-    float const air_resistance = (GameID() == eGameIDSingle) ? m_fAirResistanceK : bullet.air_resistance;
+    float const air_resistance = m_fAirResistanceK;
     bullet.tracer_start_position = bullet.bullet_pos;
 
     Fvector const& start_position = bullet.bullet_pos;
@@ -734,14 +707,14 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
         for (;;)
         {
             if (bullet.speed < 1.f)
-                return (false);
+                return false;
 
             if (bullet.change_rajectory_count >= 32)
-                return (false);
+                return false;
 
             float time = trajectory_select_pick_time(bullet, low, high, gravity, air_resistance);
             if (time == low)
-                return (false);
+                return false;
 
             float safe_time = time;
             VERIFY2(safe_time <= high, make_string("safe_time[%f], high[%f]", safe_time, high));
@@ -759,10 +732,10 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
             }
 
             if (!try_update_bullet(bullet, gravity, air_resistance, time))
-                return (false);
+                return false;
 
             if (fsimilar(time, high))
-                return (true);
+                return true;
 
             VERIFY2(low < high, make_string("start_low[%f] high[%f]", low, high));
             low = time;
@@ -770,7 +743,7 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
         }
 
         if (fis_zero(bullet.speed))
-            return (false);
+            return false;
     }
 }
 
@@ -840,7 +813,6 @@ void CBulletManager::Render()
     {
         extern xr_vector<Fvector> g_hit[];
         u32 C[3] = {0xffff0000, 0xff00ff00, 0xff0000ff};
-        // RCache.set_xform_world(Fidentity);
         GEnv.DRender->CacheSetXformWorld(Fidentity);
         for (int i = 0; i < 3; ++i)
         {
@@ -855,7 +827,6 @@ void CBulletManager::Render()
     if (m_BulletsRendered.empty())
         return;
 
-    // u32	vOffset			=	0	;
     u32 bullet_num = m_BulletsRendered.size();
 
     GEnv.UIRender->StartPrimitive((u32)bullet_num * 12, IUIRender::ptTriList, IUIRender::pttLIT);
@@ -949,8 +920,6 @@ void CBulletManager::CommitEvents() // @ the start of frame
         }
         case EVENT_REMOVE:
         {
-            if (E.bullet.flags.allow_sendhit && GameID() != eGameIDSingle)
-                Game().m_WeaponUsageStatistic->OnBullet_Remove(&E.bullet);
             m_Bullets[E.tgt_material] = m_Bullets.back();
             m_Bullets.pop_back();
             break;
@@ -979,23 +948,9 @@ void CBulletManager::RegisterEvent(
 
         if (_dynamic)
         {
-            //	E.Repeated = (R.O->ID() == E.bullet.targetID);
-            //	bullet->targetID = R.O->ID();
 
             E.Repeated = (R.O->ID() == E.bullet.targetID);
-            if (GameID() == eGameIDSingle)
-            {
-                bullet->targetID = R.O->ID();
-            }
-            else
-            {
-                if (bullet->targetID != R.O->ID())
-                {
-                    CGameObject* pGO = smart_cast<CGameObject*>(R.O);
-                    if (!pGO || !pGO->BonePassBullet(R.element))
-                        bullet->targetID = R.O->ID();
-                }
-            }
+            bullet->targetID = R.O->ID();
         };
         break;
     }

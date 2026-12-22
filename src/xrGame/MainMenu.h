@@ -3,7 +3,6 @@
 class CUIWindow;
 class CUIDialogWnd;
 class CUICursor;
-class CUIMessageBoxEx;
 class CUIBugReportWnd;
 class CUIInterfaceColorsWnd;
 class CUIModsWnd;
@@ -13,42 +12,14 @@ class CUIContentWnd;
 class CUISaveIndicator;
 class CUICommunityPanel;
 class CUIXmsScreenLayers;
-class CGameSpy_HTTP;
-class CGameSpy_Full;
 
-class demo_info_loader;
 
 #include "xrEngine/IInputReceiver.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "UIDialogHolder.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/ui_base.h"
-#include "DemoInfo.h"
 #include "ai_space.h"
-
-namespace gamespy_gp
-{
-class account_manager;
-class login_manager;
-
-} // namespace gamespy_gp
-namespace gamespy_profile
-{
-class profile_store;
-} // namespace gamespy_profile
-
-struct Patch_Dawnload_Progress
-{
-    bool IsInProgress{};
-    float Progress{};
-    shared_str Status{ "" };
-    shared_str FileName{ "" };
-
-    [[nodiscard]] bool  GetInProgress() const { return IsInProgress; }
-    [[nodiscard]] float GetProgress()   const { return Progress; }
-    [[nodiscard]] pcstr GetStatus()     const { return Status.c_str(); }
-    [[nodiscard]] pcstr GetFlieName()   const { return FileName.c_str(); }
-};
 
 class CMainMenu : public IMainMenu,
                   public IInputReceiver,
@@ -82,56 +53,11 @@ class CMainMenu : public IMainMenu,
 
     xr_vector<CUIWindow*> m_pp_draw_wnds;
 
-    CGameSpy_Full* m_pGameSpyFull{};
-    gamespy_gp::account_manager* m_account_mngr{};
-    gamespy_gp::login_manager* m_login_mngr{};
-    gamespy_profile::profile_store* m_profile_store{};
-
-    demo_info_loader* m_demo_info_loader;
-
 public:
-    enum EErrorDlg
-    {
-        ErrInvalidPassword,
-        ErrInvalidHost,
-        ErrSessionFull,
-        ErrServerReject,
-        ErrCDKeyInUse,
-        ErrCDKeyDisabled,
-        ErrCDKeyInvalid,
-        ErrDifferentVersion,
-        ErrGSServiceFailed,
-        ErrMasterServerConnectFailed,
-        NoNewPatch,
-        ConnectToMasterServer,
-        SessionTerminate,
-        LoadingError,
-        DownloadMPMap,
-        ErrMax,
-        ErrNoError = ErrMax,
-    };
-
-    Patch_Dawnload_Progress m_sPDProgress;
-    Patch_Dawnload_Progress* GetPatchProgress() { return &m_sPDProgress; }
-    void CancelDownload();
-    gamespy_gp::account_manager* GetAccountMngr();
-    gamespy_gp::login_manager* GetLoginMngr();
-    gamespy_profile::profile_store* GetProfileStore();
-
-    CGameSpy_Full* GetGS();
-
     // the gas mask at the right edge while a save is in flight; it lives as long as the menu
     CUISaveIndicator& SaveIndicator() { return *m_saveIndicator; }
 
 protected:
-    EErrorDlg m_NeedErrDialog;
-    u32 m_start_time;
-
-    shared_str m_downloaded_mp_map_url;
-    shared_str m_player_name;
-    shared_str m_cdkey;
-
-    xr_vector<CUIMessageBoxEx*> m_pMB_ErrDlgs;
     CUIBugReportWnd* m_bugReportDialog{};
     CUIInterfaceColorsWnd* m_colorsDialog{};
     CUIModsWnd* m_modsDialog{};
@@ -193,14 +119,9 @@ public:
     void RegisterPPDraw(CUIWindow* w);
     void UnregisterPPDraw(CUIWindow* w);
 
-    void SetErrorDialog(EErrorDlg ErrDlg);
-    EErrorDlg GetErrorDialogType() const { return m_NeedErrDialog; }
-    void CheckForErrorDlg();
-
     pcstr GetDebugType() override { return "CMainMenu"; }
     bool FillDebugTree(const CUIDebugState& debugState) override;
 
-    void SwitchToMultiplayerMenu();
     void ShowBugReportDialog();
     // Options -> Game -> Interface -> the interface colours
     void ShowInterfaceColorsDialog();
@@ -209,37 +130,13 @@ public:
     // before the menu exists, or from the console while the console still owns the input.
     static void RequestModsDialog();
 
-    void OnPatchCheck(bool success);
-
-    void Show_DownloadMPMap(LPCSTR text, LPCSTR url);
-    void OnDownloadMPMap_CopyURL(CUIWindow*, void*);
-    void OnDownloadMPMap(CUIWindow*, void*);
-
-    void OnSessionTerminate(LPCSTR reason);
-    void OnLoadError(LPCSTR module);
-
-    void Show_CTMS_Dialog();
-    void Hide_CTMS_Dialog();
-
     void SetNeedVidRestart();
     void OnDeviceReset() override;
     void OnUIReset() override;
 
-    LPCSTR GetGSVer();
-
-    bool IsCDKeyIsValid();
-    bool ValidateCDKey();
-
-    LPCSTR GetPlayerName();
-    LPCSTR GetCDKeyFromRegistry();
-
-    demo_info const* GetDemoInfo(LPCSTR file_name);
-
     CEventNotifierCallback::CID m_script_reset_event_cid;
 
 private:
-    bool EnsureGameSpy();
-    CUIMessageBoxEx* EnsureErrorDialog(EErrorDlg type);
     bool EnsureBugReportDialog();
     bool CheckCrashReportDialog();
     bool CheckContentDialog();

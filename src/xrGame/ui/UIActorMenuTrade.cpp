@@ -21,7 +21,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "UITalkWnd.h"
 
 void CUIActorMenu::InitTradeMode()
@@ -33,7 +33,7 @@ void CUIActorMenu::InitTradeMode()
     // The script only starts the scene here: the window is shown by whoever asked for the
     // mode, so the script must not open one itself.
     //
-    // Here rather than in CUIGameSP::StartTrade because that is only one of the two ways in:
+    // Here rather than in CGameUI::StartTrade because that is only one of the two ways in:
     // the game's own dialogs call CScriptGameObject::StartTrade, which sets the mode itself.
     // SetMenuMode only reaches this function when the mode actually changes, so re-showing a
     // menu already in trade does not start the scene again.
@@ -172,13 +172,13 @@ void CUIActorMenu::DeInitTradeMode()
     }
 
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->NeedUpdateQuestions();
+        gameUi->TalkMenu->NeedUpdateQuestions();
     }
 }
 
@@ -351,18 +351,11 @@ bool CUIActorMenu::CanMoveToPartner(PIItem pItem)
 
 void CUIActorMenu::UpdateActor()
 {
-    if (IsGameTypeSingle())
-    {
-        string64 buf;
-        xr_sprintf(buf, "%d %s", m_pActorInvOwner->get_money(), StringTable().GetCurrency().c_str());
-        m_ActorMoney->SetText(buf);
-        if (m_ActorMoney != m_TradeActorMoney)
-            m_TradeActorMoney->SetText(buf);
-    }
-    else
-    {
-        UpdateActorMP();
-    }
+    string64 buf;
+    xr_sprintf(buf, "%d %s", m_pActorInvOwner->get_money(), StringTable().GetCurrency().c_str());
+    m_ActorMoney->SetText(buf);
+    if (m_ActorMoney != m_TradeActorMoney)
+        m_TradeActorMoney->SetText(buf);
 
     CActor* actor = smart_cast<CActor*>(m_pActorInvOwner);
     if (actor)
@@ -452,7 +445,6 @@ void CUIActorMenu::OnBtnPerformTradeBuy(CUIWindow* w, void* d)
     {
         m_partner_trade->OnPerformTrade(partner_price, actor_price);
 
-        //		TransferItems( m_pLists[eTradeActorList],   m_pLists[eTradePartnerBagList], m_partner_trade, true );
         TransferItems(m_pLists[eTradePartnerList], m_pLists[eTradeActorBagList], m_partner_trade, false);
     }
     else
@@ -461,10 +453,6 @@ void CUIActorMenu::OnBtnPerformTradeBuy(CUIWindow* w, void* d)
         {
             ShowMessage("not_enough_money_actor", "not_enough_money_mine", 2.0f);
         }
-        // else if ( partner_money < 0 )
-        //{
-        //	ShowMessage( "not_enough_money_partner", "not_enough_money_other", 2.0f );
-        //}
         else
         {
             ShowMessage("trade_dont_make", "trade_dont_make", 2.0f);
@@ -499,7 +487,6 @@ void CUIActorMenu::OnBtnPerformTradeSell(CUIWindow* w, void* d)
         m_partner_trade->OnPerformTrade(partner_price, actor_price);
 
         TransferItems(m_pLists[eTradeActorList], m_pLists[eTradePartnerBagList], m_partner_trade, true);
-        //		TransferItems( m_pLists[eTradePartnerList],	m_pLists[eTradeActorBagList],	m_partner_trade, false );
     }
     else
     {

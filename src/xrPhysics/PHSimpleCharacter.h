@@ -73,8 +73,6 @@ protected:
     dReal m_radius;
     dReal m_cyl_hight;
     ///////////////////////////////////
-    // dJointID m_capture_joint;
-    // dJointFeedback m_capture_joint_feedback;
     ////////////////////////// movement
     dVector3 m_control_force;
     Fvector m_acceleration;
@@ -254,9 +252,6 @@ public:
         VERIFY(b_exist && m_body);
         return cast_fv(dBodyGetPosition(m_body));
     }
-    // virtual		void		CaptureObject						(dBodyID body,const dReal* anchor);
-    // virtual		void		CapturedSetPosition					(const dReal* position);
-    // virtual		void		doCaptureExist						(bool&	do_exist);
 
     void get_State(SPHNetState& state) override;
     void set_State(const SPHNetState& state) override;

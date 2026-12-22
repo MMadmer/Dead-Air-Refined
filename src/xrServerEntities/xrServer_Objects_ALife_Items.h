@@ -97,7 +97,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -109,7 +108,6 @@ class CSE_ALifeItem : public CSE_ALifeDynamicObjectVisual, public CSE_ALifeInven
     using inherited2 = CSE_ALifeInventoryItem;
 
 public:
-    bool m_physics_disabled;
 
     CSE_ALifeItem(LPCSTR caSection);
     virtual ~CSE_ALifeItem();
@@ -119,12 +117,10 @@ public:
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeInventoryItem* cast_inventory_item() { return this; };
     virtual BOOL Net_Relevant();
-    virtual void OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, ClientID sender);
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_ALifeInventoryItem);
@@ -151,7 +147,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -174,7 +169,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -234,7 +228,7 @@ public:
 
     CSE_ALifeItemWeapon(LPCSTR caSection);
     virtual ~CSE_ALifeItemWeapon();
-    virtual void OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender);
+    void OnEvent(NET_Packet& P, u16 type) override;
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
     u8 get_slot();
@@ -255,7 +249,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -275,7 +268,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);
@@ -295,7 +287,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeaponMagazined);
@@ -315,7 +306,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);
@@ -334,7 +324,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);
@@ -354,7 +343,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -373,7 +361,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -394,7 +381,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -411,7 +397,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -430,7 +415,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -447,7 +431,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -468,7 +451,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -488,7 +470,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
@@ -506,7 +487,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);

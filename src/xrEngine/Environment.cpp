@@ -31,7 +31,6 @@
 ENGINE_API float psVisDistance = 1.f;
 static const float MAX_NOISE_FREQ = 0.03f;
 
-
 // real WEATHER->WFX transition time
 #define WFX_TRANS_TIME 5.f
 
@@ -68,7 +67,6 @@ void for_each_unique(const EnvironmentResourcePair& pair, F&& function)
 }
 } // namespace
 
-
 //////////////////////////////////////////////////////////////////////////
 // environment
 CEnvironment::CEnvironment()
@@ -93,9 +91,6 @@ CEnvironment::CEnvironment()
     // perlin noise
     PerlinNoise1D->SetOctaves(2);
     PerlinNoise1D->SetAmplitude(0.66666f);
-
-    // tsky0 = Device.Resources->_CreateTexture("$user$sky0");
-    // tsky1 = Device.Resources->_CreateTexture("$user$sky1");
 
     string_path filePath;
     const auto load_config = [&filePath](pcstr path) -> CInifile*
@@ -230,7 +225,7 @@ void environment_detail::restore_resources(CEnvironment& environment)
     auto& state = environment_resource_states[&environment];
     R_ASSERT2(!state.device_ready, "Weather resources were restored without a matching device destroy");
 
-    state.device_ready = !GEnv.isDedicatedServer;
+    state.device_ready = true;
     if (!state.device_ready)
         return;
 

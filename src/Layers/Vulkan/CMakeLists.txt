@@ -19,7 +19,6 @@ target_include_directories(xrRenderPC_R6
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/Deferred/Base"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
-    "${CMAKE_SOURCE_DIR}/Externals/OpenAutomate/inc"
     "${CMAKE_SOURCE_DIR}/sdk/include"
     "${CMAKE_SOURCE_DIR}/sdk/include/nvapi"
 )

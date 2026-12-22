@@ -151,7 +151,6 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
 {
     using edge_type = smart_cover::description::TransitionGraph::CEdge;
     using ActionsList = smart_cover::description::ActionsList;
-    // typedef smart_cover::transitions::action action;
 
     edge_type const* edge = cover.get_description()->transitions().edge(loophole_id0, loophole_id1);
     VERIFY(edge);
@@ -496,7 +495,6 @@ void stalker_movement_manager_smart_cover::go_next_loophole()
 
     VERIFY(!m_path.empty());
 
-    //	VERIFY						(m_path.size() > 1);
     if (m_path.size() == 1)
     {
         VERIFY(m_current.cover());

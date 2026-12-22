@@ -8,10 +8,6 @@
 #include "xrEngine/xr_input.h" //remove me !!!
 #include "xrCore/_fbox2.h"
 
-//const u32 activeLocalMapColor = 0xffffffff; // 0xffc80000;
-//const u32 inactiveLocalMapColor = 0xffffffff; // 0xff438cd1;
-//const u32 ourLevelMapColor = 0xffffffff;
-
 CUICustomMap::CUICustomMap() : CUIStatic("Custom Map")
 {
     m_BoundRect_.set(0, 0, 0, 0);
@@ -283,7 +279,6 @@ void CUIGlobalMap::Initialize() { Init_internal("global_map", *pGameIni, "global
 void CUIGlobalMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name, LPCSTR sh_name)
 {
     inherited::Init_internal(name, pLtx, sect_name, sh_name);
-    //	Fvector2 size = CUIStatic::GetWndSize();
     SetMaxZoom(pLtx.r_float(m_name, "max_zoom"));
 }
 
@@ -398,36 +393,15 @@ void CUILevelMap::Draw()
             {
                 Fvector2 sz = sp->m_originSize;
                 // XXX: try to remove if-else branches and use common code path
-                if (ShadowOfChernobylMode)
-                {
-                    sz.mul(gmz);
-                    sp->SetWndSize(sz);
-                }
-                else if (ClearSkyMode)
-                {
-                    if (gmz > sp->m_scale_bounds.x && gmz < sp->m_scale_bounds.y)
-                    {
-                        float k = (gmz - sp->m_scale_bounds.x) / (sp->m_scale_bounds.y - sp->m_scale_bounds.x);
-                        sz.mul(k);
-                        sp->SetWndSize(sz);
-                    }
-                    else if (gmz > sp->m_scale_bounds.y)
-                    {
-                        sp->SetWndSize(sz);
-                    }
-                }
-                else // COP
-                {
-                    float k = gmz;
+                float k = gmz;
 
-                    if (gmz > sp->m_scale_bounds.y)
-                        k = sp->m_scale_bounds.y;
-                    else if (gmz < sp->m_scale_bounds.x)
-                        k = sp->m_scale_bounds.x;
+                if (gmz > sp->m_scale_bounds.y)
+                    k = sp->m_scale_bounds.y;
+                else if (gmz < sp->m_scale_bounds.x)
+                    k = sp->m_scale_bounds.x;
 
-                    sz.mul(k);
-                    sp->SetWndSize(sz);
-                }
+                sz.mul(k);
+                sp->SetWndSize(sz);
             }
             else if (sp->m_scale_bounds.x > 0.0f)
                 sp->SetVisible(sp->m_scale_bounds.x < gmz);
@@ -461,8 +435,6 @@ void CUILevelMap::Init_internal(const shared_str& name, const CInifile& pLtx, co
 void CUILevelMap::UpdateSpots()
 {
     DetachAll();
-
-    //.	if( fsimilar(MapWnd()->GlobalMap()->GetCurrentZoom(),MapWnd()->GlobalMap()->GetMinZoom(),EPS_L ) ) return;
 
     Frect _r;
     GetAbsoluteRect(_r);

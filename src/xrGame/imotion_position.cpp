@@ -157,15 +157,6 @@ void imotion_position::state_start()
     time_to_end = B.timeTotal - (SAMPLE_SPF + EPS) - B.timeCurrent;
     time_to_end /= B.speed;
     shell->add_ObjectContactCallback(get_depth);
-    /*
-    collide();
-    if( flags.test( fl_switch_dm_toragdoll ) )
-    {
-        flags.assign( 0 );
-        shell->remove_ObjectContactCallback( get_depth );
-        return;
-    }
-*/
 
     if (!is_enabled())
         return;
@@ -173,14 +164,12 @@ void imotion_position::state_start()
     VERIFY(obj);
     obj->processing_activate();
     shell->Disable();
-    // K->LL_SetBoneRoot( 0 );
     shell->EnabledCallbacks(FALSE);
     init_bones();
 
     shell->mXFORM.set(obj->XFORM());
     disable_update(true);
     disable_bone_calculation(*K, true);
-    // K->CalculateBones_Invalidate();
     collide_not_move(*KA);
     if (flags.test(fl_switch_dm_toragdoll))
     {
@@ -192,7 +181,6 @@ void imotion_position::state_start()
     move(float(Device.dwTimeDelta) / 1000, *KA);
     if (flags.test(fl_switch_dm_toragdoll))
         switch_to_free();
-    // K->CalculateBones_Invalidate();
 }
 
 #ifdef DEBUG
@@ -203,7 +191,6 @@ static void dbg_draw_state_end(CPhysicsShell* shell)
     {
         DBG_OpenCashedDraw();
         shell->dbg_draw_velocity(dbg_imotion_draw_velocity_scale, color_argb(100, 255, 0, 0));
-        // shell->dbg_draw_force( 0.01, color_xrgb( 0, 0, 255 ) );
         DBG_ClosedCashedDraw(50000);
     }
     if (dbg_imotion_collide_debug)
@@ -303,9 +290,7 @@ void imotion_position::state_end()
 void imotion_position::disable_update(bool v)
 {
     VERIFY(shell && shell->PKinematics());
-    // K->SetUpdateCallback( v ? 0 : saved_visual_callback );
     update_callback.update = !v;
-    // disable_bone_calculation( *K, v );
 }
 
 void imotion_position::move_update()
@@ -401,12 +386,6 @@ float imotion_position::collide_animation(float dt, IKinematicsAnimated& k)
 
 static u32 blends_num(IKinematicsAnimated& KA)
 {
-    // u32 res = 0;
-    // for( u32 i = 0; i < MAX_PARTS; ++i  )
-    //{
-    //	res += KA.LL_PartBlendsCount( i );
-    //}
-    // return res;
     struct scbl : public IterateBlendsCallback
     {
         u32 count;
@@ -478,7 +457,6 @@ float imotion_position::move(float dt, IKinematicsAnimated& KA)
     using namespace ::detail::imotion_position;
 
     VERIFY(shell);
-    // float ret = 0;
     float advance_time = 0.f;
     float collide_dt = dt;
     u32 iterations = 1;
@@ -549,7 +527,6 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
 #ifdef DEBUG
         if (dbg_imotion_collide_debug)
         {
-            // interactive_motion_diagnostic( make_string( " motion_collide collided0: deppth= %f", depth ).c_str() );
             interactive_motion_diagnostic(
                 make_string("motion_collide 1: stoped: colide: %s, depth %f", collide_diag().c_str(), depth).c_str());
             DBG_OpenCashedDraw();
@@ -601,7 +578,6 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
             }
         }
         restore_blends(saved_blends); // rs1
-        // advance_time += advance_animation( dt-advance_time, KA );
         time_to_end += (dt - advance_time);
         advance_time += (dt - advance_time);
         force_calculate_bones(KA);
@@ -635,33 +611,10 @@ bool imotion_position::tracks_update::operator()(float dt, IKinematicsAnimated& 
 void imotion_position::init_bones()
 {
     set_root_callback();
-    /*
-        IKinematics &K  = *shell->PKinematics( );
-        u16 bn = K.LL_BoneCount();
-        for(u16 i = 1; i< bn; ++i )//ommit real root
-        {
-            CBoneInstance &bi = K.LL_GetBoneInstance( i );
-            VERIFY(!bi.callback());
-            VERIFY(!bi.callback_param());
-            if(bi.callback_overwrite())
-                bi.set_callback( bctCustom, 0, (void*)1, TRUE );
-        }
-    */
 }
 
 void imotion_position::deinit_bones()
 {
-    /*
-        IKinematics &K  = *shell->PKinematics( );
-        u16 bn = K.LL_BoneCount();
-        for(u16 i = 1; i< bn; ++i )//ommit real root
-        {
-            CBoneInstance &bi = K.LL_GetBoneInstance( i );
-            VERIFY( !bi.callback() );
-            VERIFY( !bi.callback_param() || bi.callback_overwrite() );
-            bi.reset_callback();
-        }
-    */
     remove_root_callback();
 }
 

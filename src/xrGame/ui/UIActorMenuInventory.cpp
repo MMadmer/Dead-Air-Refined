@@ -17,7 +17,7 @@
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "xrUICore/ListBox/UIListBoxItem.h"
 #include "UIMainIngameWnd.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "eatable_item_object.h"
 #include "Silencer.h"
 #include "Scope.h"
@@ -31,7 +31,6 @@
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "MPPlayersBag.h"
 #include "player_hud.h"
 #include "CustomDetector.h"
 #include "PDA.h"
@@ -139,9 +138,6 @@ void CUIActorMenu::SendEvent_Item_Eat(PIItem pItem, u16 recipient)
 void CUIActorMenu::SendEvent_Item_Drop(PIItem pItem, u16 recipient)
 {
     R_ASSERT(pItem->parent_id() == recipient);
-    if (!IsGameTypeSingle())
-        pItem->DenyTrade();
-    // pItem->SetDropManual			(TRUE);
     NET_Packet P;
     pItem->object().u_EventGen(P, GE_OWNERSHIP_REJECT, pItem->parent_id());
     P.w_u16(pItem->object().ID());
@@ -213,7 +209,6 @@ bool FindItemInList(CUIDragDropListEx* lst, PIItem pItem, CUICellItem*& ci_res)
             if (ici->object() == pItem)
             {
                 ci_res = ici;
-                // lst->RemoveItem(ci,false);
                 return true;
             }
         }
@@ -222,7 +217,6 @@ bool FindItemInList(CUIDragDropListEx* lst, PIItem pItem, CUICellItem*& ci_res)
         if (ici->object() == pItem)
         {
             ci_res = ci;
-            // lst->RemoveItem(ci,false);
             return true;
         }
     }
@@ -400,13 +394,6 @@ void CUIActorMenu::AttachAddon(PIItem item_to_upgrade)
 {
     PlaySnd(eAttachAddon);
     R_ASSERT(item_to_upgrade);
-    if (OnClient())
-    {
-        NET_Packet P;
-        CGameObject::u_EventGen(P, GE_ADDON_ATTACH, item_to_upgrade->object().ID());
-        P.w_u16(CurrentIItem()->object().ID());
-        CGameObject::u_EventSend(P);
-    };
 
     item_to_upgrade->Attach(CurrentIItem(), true);
 
@@ -416,18 +403,6 @@ void CUIActorMenu::AttachAddon(PIItem item_to_upgrade)
 void CUIActorMenu::DetachAddon(LPCSTR addon_name, PIItem itm)
 {
     PlaySnd(eDetachAddon);
-    if (OnClient())
-    {
-        NET_Packet P;
-        if (!itm)
-            CGameObject::u_EventGen(P, GE_ADDON_DETACH, CurrentIItem()->object().ID());
-        else
-            CGameObject::u_EventGen(P, GE_ADDON_DETACH, itm->object().ID());
-
-        P.w_stringZ(addon_name);
-        CGameObject::u_EventSend(P);
-        return;
-    }
     if (!itm)
         CurrentIItem()->Detach(addon_name, true);
     else
@@ -436,7 +411,6 @@ void CUIActorMenu::DetachAddon(LPCSTR addon_name, PIItem itm)
 
 void CUIActorMenu::InitCellForSlot(u16 slot_idx)
 {
-    //VERIFY(KNIFE_SLOT <= slot_idx && slot_idx <= LAST_SLOT);
     PIItem item = m_pActorInvOwner->inventory().ItemFromSlot(slot_idx);
     if (!item || !item->CanShow())
     {
@@ -451,13 +425,6 @@ void CUIActorMenu::InitCellForSlot(u16 slot_idx)
     if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
         ColorizeItem(cell_item, !CanMoveToPartner(item));
 
-    // CCustomOutfit* outfit = smart_cast<CCustomOutfit*>(item);
-    // if(outfit)
-    //	outfit->ReloadBonesProtection();
-
-    // CHelmet* helmet = smart_cast<CHelmet*>(item);
-    // if(helmet)
-    //	helmet->ReloadBonesProtection();
 }
 
 void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyBagList /*= false*/)
@@ -483,22 +450,11 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
         if (!item->CanShow())
             continue;
 
-        CMPPlayersBag* bag = smart_cast<CMPPlayersBag*>(&item->object());
-        if (bag)
-            continue;
-
         CUICellItem* itm = create_cell_item(item);
         curr_list->SetItem(itm);
         if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
             ColorizeItem(itm, !CanMoveToPartner(item));
 
-        // CCustomOutfit* outfit = smart_cast<CCustomOutfit*>(item);
-        // if(outfit)
-        //	outfit->ReloadBonesProtection();
-
-        // CHelmet* helmet = smart_cast<CHelmet*>(item);
-        // if(helmet)
-        //	helmet->ReloadBonesProtection();
     }
 
     if (onlyBagList)
@@ -568,9 +524,6 @@ bool CUIActorMenu::TryActiveSlot(CUICellItem* itm)
         }
         SendEvent_ActivateSlot(slot, m_pActorInvOwner->object_id());
         return true;
-    }
-    if (slot == DETECTOR_SLOT)
-    {
     }
     return false;
 }
@@ -706,10 +659,10 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
         if (slot_id == KNIFE_SLOT && m_pActorInvOwner->inventory().CanPutInSlot(iitem, KNIFE_SLOT))
             return ToSlot(itm, force_place, KNIFE_SLOT);
 
-        if (slot_id == INV_SLOT_2 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_3) && CallOfPripyatMode)
+        if (slot_id == INV_SLOT_2 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_3))
             return ToSlot(itm, force_place, INV_SLOT_3);
 
-        if (slot_id == INV_SLOT_3 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_2) && CallOfPripyatMode)
+        if (slot_id == INV_SLOT_3 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_2))
             return ToSlot(itm, force_place, INV_SLOT_2);
 
         CUIDragDropListEx* slot_list = GetSlotList(slot_id);
@@ -936,13 +889,11 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
     u16 recipient = m_pActorInvOwner->object_id();
     if (item->parent_id() != recipient)
     {
-        // move_item_from_to	(itm->parent_id(), recipient, itm->object_id());
         cell_itm->OwnerList()->RemoveItem(cell_itm, false);
     }
 
     SendEvent_Item_Eat(item, recipient);
     PlaySnd(eItemUse);
-    //SetCurrentItem(nullptr);
     return true;
 }
 
@@ -1024,10 +975,6 @@ void CUIActorMenu::ActivatePropertiesBox()
         if (m_currMenuMode == mmInventory)
             PropertiesBoxForDrop(cell_item, item, b_show);
     }
-    // else if ( m_currMenuMode == mmDeadBodySearch )
-    //{
-    //	PropertiesBoxForUsing( item, b_show );
-    //}
     else if (m_currMenuMode == mmUpgrade)
     {
         PropertiesBoxForRepair(item, b_show);
@@ -1143,7 +1090,7 @@ void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, b
         b_show = true;
     }
     CWeaponMagazined* weaponMagazined = smart_cast<CWeaponMagazined*>(pWeapon);
-    if (weaponMagazined && IsGameTypeSingle())
+    if (weaponMagazined)
     {
         bool hasUnloadableAmmo = weaponMagazined->HaveAmmoInMagazine();
         if (!hasUnloadableAmmo)
@@ -1440,7 +1387,6 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
     }
     } // switch
 
-    //SetCurrentItem(nullptr);
     UpdateItemsPlace();
 } // ProcessPropertiesBoxClicked
 
@@ -1472,11 +1418,6 @@ void CUIActorMenu::UpdateOutfit()
         m_OutfitInfo->UpdateInfo(outfit, nullptr, true, true);
     }
 
-    if (ShadowOfChernobylMode)
-    {
-        m_pLists[eInventoryBeltList]->ResetCellsCapacity();
-        return;
-    }
     if (!outfit)
     {
         MoveArtefactsToBag();

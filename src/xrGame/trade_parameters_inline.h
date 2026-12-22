@@ -87,7 +87,6 @@ IC void CTradeParameters::process(_action_type type, CInifile& ini_file, const s
         }
 
         string256 temp0, temp1;
-        //THROW3(_GetItemCount(I->second.c_str()) == 2, "Invalid parameters in section", section.c_str());
 		cpcstr param1 = _GetItem(I->second.c_str(), 0, temp0);
         cpcstr param2 = _GetItemCount(I->second.c_str()) >= 2 ? _GetItem(I->second.c_str(), 1, temp1) : param1;
 

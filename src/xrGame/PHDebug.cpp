@@ -28,7 +28,6 @@ Flags32 ph_dbg_draw_mask;
 Flags32 ph_dbg_draw_mask1;
 bool draw_frame = false;
 
-// LPCSTR	dbg_trace_object_name					=NULL;
 string64 s_dbg_trace_obj_name = "none";
 IGameObject* trace_object = nullptr;
 u32 dbg_bodies_num = 0;
@@ -75,23 +74,13 @@ struct SPHObjDBGDraw : public SPHDBGDrawAbsract
 void DBG_DrawPHObject(const CPHObject* obj) { DBG_DrawPHAbstruct(xr_new<SPHObjDBGDraw>(obj)); }
 struct SPHContactDBGDraw : public SPHDBGDrawAbsract
 {
-    // int geomClass;
     bool is_cyl;
     Fvector norm;
     Fvector pos;
     float depth;
     SPHContactDBGDraw(const dContact& c)
     {
-        // if(dGeomGetBody(c.geom.g1))
-        //{
-        //	geomClass =dGeomGetClass(retrieveGeom(c.geom.g1));
-        //}
-        // else
-        //{
-        //	geomClass=dGeomGetClass(retrieveGeom(c.geom.g2));
-        //}
 
-        // is_cyl= (geomClass==dCylinderClassUser);
         is_cyl = IsCyliderContact(c);
         norm.set(cast_fv(c.geom.normal));
         pos.set(cast_fv(c.geom.pos));
@@ -99,7 +88,6 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
     }
     void render() override
     {
-        // bool is_cyl= (geomClass==dCylinderClassUser);
         Level().debug_renderer().draw_aabb(pos, .01f, .01f, .01f, color_xrgb(255 * is_cyl, 0, 255 * !is_cyl));
         Fvector dir;
         dir.set(norm);
@@ -315,7 +303,6 @@ struct SPHDBGDrawPoint : public SPHDBGDrawAbsract
     }
     void render() override
     {
-        // Level().debug_renderer().draw_aabb(p,size,size,size,c);
         Fmatrix m;
         m.identity();
         m.scale(size, size, size);
@@ -335,7 +322,6 @@ struct SPHDBGOutText : public SPHDBGDrawAbsract
     }
     void render() override
     {
-        // if(rendered) return;
         if (!fsimilar(dbg_text_current_height_scale, dbg_text_height_scale))
         {
             UI().Font().pFontStat->SetHeight(
@@ -491,9 +477,7 @@ void DBG_PHAbstructRender()
         {
             (*i)->render();
         }
-        // clear_vector(dbg_draw_simple);
     }
-    // capped_cylinder_ray_collision_test();
 }
 static void DBG_DrawTarckObj();
 static u32 previous_frame = u32(-1);
@@ -541,15 +525,12 @@ void PH_DBG_Render()
 {
     if (ph_dbg_draw_mask.test(phDbgDrawZDisable))
         GEnv.DRender->ZEnable(false);
-    // CHK_DX(HW.pDevice->SetRenderState(D3DRS_ZENABLE,0));
     UI().Font().pFontStat->OutSet(550, 250);
     DBG_PHAbstructRender();
 
     if (ph_dbg_draw_mask.test(phDbgDrawZDisable))
         GEnv.DRender->ZEnable(true);
-    // CHK_DX(HW.pDevice->SetRenderState(D3DRS_ZENABLE,1));
 
-    // draw_frame=!draw_frame;
 }
 
 void DBG_DrawStatBeforeFrameStep()
@@ -607,7 +588,6 @@ void DBG_DrawStatAfterFrameStep()
         DBG_OutText("Ph reused_tri_queries_per_step %5.2f", fdbg_reused_queries_per_step.val);
         DBG_OutText("------------------------------");
     }
-    // draw_frame=!draw_frame;
 }
 
 CFunctionGraph::CFunctionGraph()
@@ -650,8 +630,6 @@ void CFunctionGraph::Init(type_function fun, float x0, float x1, int l, int t, i
         float val = m_function(x);
         m_stat_graph->AppendItem(val, color);
     }
-    // m_stat_graph->AddMarker(CStatGraph::stVert, 0, color_xrgb(255, 0, 0));
-    // m_stat_graph->AddMarker(CStatGraph::stHor, 0, color_xrgb(255, 0, 0));
 }
 
 void CFunctionGraph::AddMarker(CStatGraph::EStyle Style, float pos, u32 Color)
@@ -690,11 +668,8 @@ bool CFunctionGraph::IsActive()
 }
 
 LPCSTR PH_DBG_ObjectTrackName() { return s_dbg_trace_obj_name; }
-// extern ENGINE_API	IGame_Level*	g_pGameLevel;
 void PH_DBG_SetTrackObject()
 {
-    //	xr_strcpy( s_dbg_trace_obj_name,obj);
-    //	dbg_trace_object_name=s_dbg_trace_obj_name;
     if (g_pGameLevel)
         trace_object = Level().Objects.FindObjectByName(PH_DBG_ObjectTrackName());
 }
@@ -730,7 +705,6 @@ enum
 Flags32 dbg_track_obj_flags = {u32(-1) & ~dbg_track_obj_blends_dump};
 void DBG_AnimBlend(IKinematicsAnimated& ka, const CBlend& B)
 {
-    // UI().Font().pFontStat->SetHeight	(20.0f);
 
     DBG_OutText("-------------------------------------");
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_motion_name))
@@ -753,7 +727,6 @@ void DBG_AnimBlend(IKinematicsAnimated& ka, const CBlend& B)
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_state))
         DBG_OutText("state: %s, playing: %s, stop_at_end_callback: %s ", name_blend_type(B.blend_state()),
             name_bool(B.playing), name_bool(B.stop_at_end_callback));
-    // DBG_OutText( "callback: %p callback param: %p", B.Callback, B.CallbackParam );
 }
 
 void DBG_AnimPartState(IKinematicsAnimated& ka, u16 part)
@@ -790,7 +763,6 @@ static void DBG_DrawTarckObj()
 
     if (!trace_object)
     {
-        // trace_object= Level().Objects.FindObjectByName( PH_DBG_ObjectTrackName() );
         PH_DBG_SetTrackObject();
         if (!trace_object)
         {
@@ -821,7 +793,6 @@ void DBG_DrawBones(const Fmatrix& xform, IKinematics* K)
         CBoneData& bd = K->LL_GetData(i);
 
         Fmatrix bone_pos = bi.mTransform;
-        // K->Bone_GetAnimPos( bone_pos, i, u8(-1), false );
 
         DBG_DrawMatrix(Fmatrix().mul_43(xform, bone_pos), 0.1);
 
@@ -839,9 +810,6 @@ void DBG_DrawBones(const Fmatrix& xform, IKinematics* K)
 void DBG_DrawBones(IGameObject& O)
 {
     IKinematics* K = smart_cast<IKinematics*>(O.Visual());
-
-    // K->CalculateBones_Invalidate();
-    // K->CalculateBones();
 
     VERIFY(K);
     DBG_DrawBones(O.XFORM(), K);
@@ -934,7 +902,6 @@ void DBG_ObjBeforeStep(CPHObject* obj)
     if (is_trace_obj(obj))
     {
         DBG_OpenCashedDraw();
-        // dbg_draw_velocity	( 0.1f, color_xrgb( 255, 0, 0 ) );
         if (obj->ref_object()->ObjectPPhysicsShell())
         {
             obj->ref_object()->ObjectPPhysicsShell()->dbg_draw_force(0.1f, color_xrgb(0, 0, 255));
@@ -953,7 +920,6 @@ void DBG_ObjAfterStep(CPHObject* obj)
         {
             obj->ref_object()->ObjectPPhysicsShell()->dbg_draw_velocity(0.1f, color_xrgb(255, 0, 0));
         }
-        // dbg_draw_force		( 0.1f, color_xrgb( 0, 0, 255 ) );
     }
 }
 
@@ -977,10 +943,8 @@ class CPHDebugOutput : public IDebugOutput
     const Flags32& ph_dbg_draw_mask1() const override { return ::ph_dbg_draw_mask1; }
     void DBG_DrawStatBeforeFrameStep() override { ::DBG_DrawStatBeforeFrameStep(); }
     void DBG_DrawStatAfterFrameStep() override { ::DBG_DrawStatAfterFrameStep(); }
-    // virtual	void DBG_RenderUpdate( )												=0;
     void DBG_OpenCashedDraw() override { ::DBG_OpenCashedDraw(); }
     void DBG_ClosedCashedDraw(u32 remove_time) override { ::DBG_ClosedCashedDraw(remove_time); }
-    // virtual	void DBG_DrawPHAbstruct( SPHDBGDrawAbsract*	a )							=0;
     void DBG_DrawPHObject(const CPHObject* obj) override { ::DBG_DrawPHObject(obj); }
     void DBG_DrawContact(const dContact& c) override { ::DBG_DrawContact(c); }
     void DBG_DrawTri(CDB::RESULT* T, u32 c) override { ::DBG_DrawTri(T, c); }
@@ -1008,16 +972,10 @@ class CPHDebugOutput : public IDebugOutput
         va_end(marker);
         DBG_DrawPHAbstruct(xr_new<SPHDBGOutText>(t));
     }
-    // virtual	void DBG_TextOutSet( float x, float y )									=0;
-    // virtual	void DBG_TextSetColor( u32 color )										=0;
-    // virtual	void DBG_DrawBind( IGameObject &O )											=0;
-    // virtual	void DBG_PhysBones( IGameObject &O )										=0;
-    // virtual	void DBG_DrawBones( IGameObject &O )										=0;
     void DBG_DrawFrameStart() override { ::DBG_DrawFrameStart(); }
     void PH_DBG_Render() override { ::PH_DBG_Render(); }
     void PH_DBG_Clear() override { ::PH_DBG_Clear(); }
     LPCSTR PH_DBG_ObjectTrackName() override { return ::PH_DBG_ObjectTrackName(); }
-    // virtual	bool			draw_frame								()=0;
     u32& dbg_tries_num() override
     {
         return ::dbg_tries_num;
@@ -1041,10 +999,6 @@ class CPHDebugOutput : public IDebugOutput
     float dbg_vel_collid_damage_to_display() override
     {
         return ::dbg_vel_collid_damage_to_display;
-        // Msg( "%s, _14_=%f ", dump_string( make_string( "%s.i, ", name ).c_str(), form.i ).c_str( ) , form._14_ );
-        // Msg( "%s, _24_=%f ", dump_string( make_string( "%s.j, ", name ).c_str(), form.j ).c_str( ) , form._24_ );
-        // Msg( "%s, _34_=%f ", dump_string( make_string( "%s.k, ", name ).c_str(), form.k ).c_str( ) , form._34_  );
-        // Msg( "%s, _44_=%f ", dump_string( make_string( "%s.c, ", name ).c_str(), form.c ).c_str( ) , form._44_ );
     }
 
     void DBG_ObjAfterPhDataUpdate(CPHObject* obj) override { ::DBG_ObjAfterPhDataUpdate(obj); }

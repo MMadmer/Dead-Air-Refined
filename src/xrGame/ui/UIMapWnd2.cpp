@@ -20,7 +20,6 @@ void CUIMapWnd::init_xml_nav(CUIXml& xml, pcstr start_from, bool critical)
 
             m_btn_nav[i] = UIHelper::Create3tButton(xml, buf, m_btn_nav_parent);
             Register(m_btn_nav[i]);
-            //.		m_btn_nav[i]->set_hint_wnd( hint_wnd );
         }
     }
     else // Shadow of Chernobyl
@@ -36,21 +35,13 @@ void CUIMapWnd::init_xml_nav(CUIXml& xml, pcstr start_from, bool critical)
     }
 
     AddCallback(m_btn_nav[btn_legend], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnLegend_Push));
-    //	AddCallback( m_btn_nav[btn_up]->WindowName(),			BUTTON_DOWN, CUIWndCallback::void_function( this,
-    //&CUIMapWnd::OnBtnUp_Push		) );
     AddCallback(
         m_btn_nav[btn_zoom_more], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnZoomMore_Push));
 
-    //	AddCallback( m_btn_nav[btn_left]->WindowName(),			BUTTON_DOWN, CUIWndCallback::void_function( this,
-    //&CUIMapWnd::OnBtnLeft_Push	) );
     AddCallback(m_btn_nav[btn_actor], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnActor_Push));
-    //	AddCallback( m_btn_nav[btn_right]->WindowName(),		BUTTON_DOWN, CUIWndCallback::void_function( this,
-    //&CUIMapWnd::OnBtnRight_Push	) );
 
     AddCallback(
         m_btn_nav[btn_zoom_less], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnZoomLess_Push));
-    //	AddCallback( m_btn_nav[btn_down]->WindowName(),			BUTTON_DOWN, CUIWndCallback::void_function( this,
-    //&CUIMapWnd::OnBtnDown_Push	) );
     AddCallback(
         m_btn_nav[btn_zoom_reset], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnZoomReset_Push));
 }

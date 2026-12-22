@@ -23,16 +23,11 @@ protected:
 
 protected:
     int x1;
-    //	float				y1;
     int z1;
     int x2;
-    //	float				y2;
     int z2;
     int x3;
-    //	float				y3;
     int z3;
-    //	float				square_size_y;
-    //	float				size_y;
     float m_sqr_distance_xz;
     float m_distance_xz;
     _Graph::CLevelVertex* best_node;

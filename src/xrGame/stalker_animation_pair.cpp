@@ -45,9 +45,6 @@ void CStalkerAnimationPair::synchronize(
 void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_animated, PlayCallback callback,
     const u32& bone_part, const bool& use_animation_movement_control, const bool& local_animation, bool mix_animations)
 {
-    // DBG_OpenCashedDraw();
-    // DBG_DrawBones( *m_object );
-    // DBG_ClosedCashedDraw( 50000 );
 
     m_blend = nullptr;
     for (u16 i = 0; i < MAX_PARTS; ++i)
@@ -76,9 +73,6 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
         else
             skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, nullptr, nullptr);
     }
-    // DBG_OpenCashedDraw();
-    // DBG_DrawBones( *m_object );
-    // DBG_ClosedCashedDraw( 50000 );
 }
 
 void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCallback callback,
@@ -120,9 +114,6 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
             if (m_step_dependence && m_blend)
                 pos = fmod(m_blend->timeCurrent, m_blend->timeTotal) / m_blend->timeTotal;
         }
-        // DBG_OpenCashedDraw();
-        // DBG_DrawBones( *m_object );
-        // DBG_ClosedCashedDraw( 50000 );
         m_blend = skeleton_animated->PlayCycle(animation(), TRUE, callback, m_object);
 
         if (m_step_dependence && continue_interrupted_animation)
@@ -133,9 +124,6 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
             if (m_blend)
                 m_blend->timeCurrent = m_blend->timeTotal * pos;
         }
-        // DBG_OpenCashedDraw();
-        // DBG_DrawBones( *m_object );
-        // DBG_ClosedCashedDraw( 50000 );
     }
     else
         play_global_animation(
@@ -170,7 +158,6 @@ std::pair<LPCSTR, LPCSTR>* CStalkerAnimationPair::blend_id(
     if (!global_animation())
         bone_part_id = blend()->bone_or_part;
 
-    // const BlendSVec			&blends = skeleton_animated->blend_cycle(bone_part_id);
     const u32 part_blends_num = skeleton_animated->LL_PartBlendsCount(bone_part_id);
     if (part_blends_num < 2)
         return (nullptr);

@@ -31,10 +31,6 @@ void CZombie::Load(LPCSTR section)
     SVelocityParam& velocity_turn = move().get_velocity(MonsterMovement::eVelocityParameterStand);
     SVelocityParam& velocity_walk = move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal);
     SVelocityParam& velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
-    // SVelocityParam &velocity_walk_dmg	= move().get_velocity(MonsterMovement::eVelocityParameterWalkDamaged);
-    // SVelocityParam &velocity_run_dmg	= move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
-    // SVelocityParam &velocity_steal		= move().get_velocity(MonsterMovement::eVelocityParameterSteal);
-    // SVelocityParam &velocity_drag		= move().get_velocity(MonsterMovement::eVelocityParameterDrag);
 
     const SAnimItem::Effects fxs{ "fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
 
@@ -107,11 +103,6 @@ void CZombie::vfAssignBones()
         smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine"));
     bone_head = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
         smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-    // if(!PPhysicsShell())//нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
-    //{
-    // bone_spine->set_callback(BoneCallback,this);
-    // bone_head->set_callback(BoneCallback,this);
-    //}
 
     // Bones settings
     Bones.Reset();
@@ -135,11 +126,8 @@ bool CZombie::net_Spawn(CSE_Abstract* DC)
 #define TIME_FAKE_DEATH 5000
 #define TIME_RESURRECT_RESTORE 2000
 
-// void CZombie::Hit(float P,Fvector &dir,IGameObject*who,s16 element,Fvector p_in_object_space,float impulse,
-// ALife::EHitType hit_type)
 void CZombie::Hit(SHit* pHDS)
 {
-    //	inherited::Hit(P,dir,who,element,p_in_object_space,impulse,hit_type);
     inherited::Hit(pHDS);
 
     if (!g_Alive())

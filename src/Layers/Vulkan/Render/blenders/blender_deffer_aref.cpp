@@ -36,8 +36,6 @@ void CBlender_deffer_aref::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
-    // oBlend.value	= FALSE	;
-
     if (oBlend.value)
     {
         switch (C.iElement)
@@ -48,10 +46,6 @@ void CBlender_deffer_aref::Compile(CBlender_Compile& C)
             {
                 C.r_Pass("lmapE", "lmapE", TRUE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, TRUE,
                     oAREF.value);
-                // C.r_Sampler			("s_base",	C.L_textures[0]	);
-                // C.r_Sampler			("s_lmap",	C.L_textures[1]	);
-                // C.r_Sampler_clf		("s_hemi",	*C.L_textures[2]);
-                // C.r_Sampler			("s_env",	r2_T_envs0,		false,gvk::TADDRESS_CLAMP);
 
                 C.r_dx11Texture("s_base", C.L_textures[0]);
                 C.r_dx11Texture("s_lmap", C.L_textures[1]);
@@ -101,10 +95,6 @@ void CBlender_deffer_aref::Compile(CBlender_Compile& C)
             break;
 
         case SE_R2_SHADOW: // smap
-            //			if (RImplementation.o.HW_smap)	C.r_Pass
-            //("shadow_direct_base_aref","shadow_direct_base_aref",FALSE,TRUE,TRUE,FALSE,gvk::LEGACY_BLEND_ZERO,gvk::LEGACY_BLEND_ONE,TRUE,220);
-            //			else							C.r_Pass
-            //("shadow_direct_base_aref","shadow_direct_base_aref",FALSE);
             C.r_Pass("shadow_direct_base_aref", "shadow_direct_base_aref", FALSE, TRUE, TRUE, FALSE);
             // C.r_Sampler		("s_base",C.L_textures[0]);
             C.r_dx11Texture("s_base", C.L_textures[0]);

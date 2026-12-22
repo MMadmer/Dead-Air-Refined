@@ -45,21 +45,15 @@ public:
     void Hit(SHit* pHDS) override { inherited::Hit(pHDS); };
 public:
     bool UsedAI_Locations() override { return inherited::UsedAI_Locations(); }
-    void net_Import(NET_Packet& P) override { inherited::net_Import(P); }
     void net_Export(NET_Packet& P) override { inherited::net_Export(P); }
     void save(NET_Packet& output_packet) override { inherited::save(output_packet); }
     void load(IReader& input_packet) override { inherited::load(input_packet); }
     bool net_SaveRelevant() override { return inherited::net_SaveRelevant(); }
     void OnH_A_Chield() override { inherited::OnH_A_Chield(); }
     void OnH_B_Chield() override { inherited::OnH_B_Chield(); }
-    void make_Interpolation() override;
-    void PH_B_CrPr() override; // actions & operations before physic correction-prediction steps
-    void PH_I_CrPr() override; // actions & operations after correction before prediction steps
 #ifdef DEBUG
-    void PH_Ch_CrPr() override; //
     void OnRender() override;
 #endif
-    void PH_A_CrPr() override; // actions & operations after phisic correction-prediction steps
     void reinit() override;
     void reload(LPCSTR section) override;
     void activate_physic_shell() override;

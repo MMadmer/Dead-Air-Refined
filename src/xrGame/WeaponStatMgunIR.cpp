@@ -18,18 +18,12 @@ void CWeaponStatMgun::OnAxisMove(float x, float y, float scaleX, float scaleY, b
 
 void CWeaponStatMgun::OnMouseMove(int dx, int dy)
 {
-    if (Remote())
-        return;
-
     const float scale = psMouseSens * psMouseSensScale / 50.f;
     OnAxisMove(float(dx), float(dy), scale, scale, false, psMouseInvert.test(1));
 }
 
 void CWeaponStatMgun::OnKeyboardPress(int dik)
 {
-    if (Remote())
-        return;
-
     switch (dik)
     {
     case kWPN_FIRE: FireStart(); break;
@@ -38,8 +32,6 @@ void CWeaponStatMgun::OnKeyboardPress(int dik)
 
 void CWeaponStatMgun::OnKeyboardRelease(int dik)
 {
-    if (Remote())
-        return;
     switch (dik)
     {
     case kWPN_FIRE: FireEnd(); break;
@@ -53,9 +45,6 @@ void CWeaponStatMgun::OnKeyboardHold(int dik)
 
 void CWeaponStatMgun::OnControllerPress(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kLOOK_AROUND:
@@ -74,9 +63,6 @@ void CWeaponStatMgun::OnControllerPress(int cmd, const ControllerAxisState& stat
 
 void CWeaponStatMgun::OnControllerRelease(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kLOOK_AROUND:
@@ -90,9 +76,6 @@ void CWeaponStatMgun::OnControllerRelease(int cmd, const ControllerAxisState& st
 
 void CWeaponStatMgun::OnControllerHold(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kLOOK_AROUND:

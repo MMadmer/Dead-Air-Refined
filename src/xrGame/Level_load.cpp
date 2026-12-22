@@ -944,7 +944,7 @@ bool CLevel::Load_GameSpecific_Before()
     g_pGamePersistent->LoadTitle("st_loading_ai_objects");
     string_path fn_game;
 
-    if (!GEnv.isDedicatedServer && !ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
+    if (!ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
     {
         IReader* stream = FS.r_open(fn_game);
         ai().patrol_path_storage_raw(*stream);
@@ -980,16 +980,12 @@ bool CLevel::Load_GameSpecific_After()
                     continue;
                 }
             }
-            u16 gametype_usage = 0;
-            if (ver > 0)
-            {
-                gametype_usage = OBJ->r_u16();
-            }
+            const u16 gametype_usage = ver > 0 ? OBJ->r_u16() : 0;
             OBJ->r_stringZ(ref_name, sizeof(ref_name));
             OBJ->r(&transform, sizeof(Fmatrix));
             transform.c.y += 0.01f;
 
-            if ((g_pGamePersistent->m_game_params.m_e_game_type & EGameIDs(gametype_usage)) || (ver == 0))
+            if (ver == 0 || (gametype_usage & eGameIDSingle))
             {
                 pStaticParticles = CParticlesObject::Create(ref_name, FALSE, false);
                 pStaticParticles->UpdateParent(transform, zero_vel);
@@ -1001,95 +997,84 @@ bool CLevel::Load_GameSpecific_After()
     }
 
     // What the modules add to the level: effects, lights and models, beside the level's own.
-    if (!GEnv.isDedicatedServer)
+    XMS::LevelThings things;
+    XMS::ReadLevelThings(things);
+    m_ModuleDress = xr_new<XmsLevelDress>();
+    m_ModuleDress->Load(things);
+
+    // loading static sounds
+    VERIFY(m_level_sound_manager);
+    m_level_sound_manager->Load();
+
+    // loading sound environment: the level's own, with the boxes the modules add beside it
     {
+        IReader* F = FS.exist(fn_game, "$level$", "level.snd_env") ? FS.r_open(fn_game) : nullptr;
         XMS::LevelThings things;
         XMS::ReadLevelThings(things);
-        m_ModuleDress = xr_new<XmsLevelDress>();
-        m_ModuleDress->Load(things);
+        if (!things.sound_envs.empty())
+            set_sound_environments(Sound, F, things.sound_envs);
+        else if (F)
+            Sound->set_geometry_env(F);
+        if (F)
+            FS.r_close(F);
+    }
+    // loading SOM
+    if (FS.exist(fn_game, "$level$", "level.som"))
+    {
+        IReader* F = FS.r_open(fn_game);
+        Sound->set_geometry_som(F);
+        FS.r_close(F);
     }
 
-    if (!GEnv.isDedicatedServer)
+    // loading random (around player) sounds
+    if (pSettings->section_exist("sounds_random"))
     {
-        // loading static sounds
-        VERIFY(m_level_sound_manager);
-        m_level_sound_manager->Load();
-
-        // loading sound environment: the level's own, with the boxes the modules add beside it
+        CInifile::Sect& S = pSettings->r_section("sounds_random");
+        Sounds_Random.reserve(S.Data.size());
+        for (const auto& I : S.Data)
         {
-            IReader* F = FS.exist(fn_game, "$level$", "level.snd_env") ? FS.r_open(fn_game) : nullptr;
-            XMS::LevelThings things;
-            XMS::ReadLevelThings(things);
-            if (!things.sound_envs.empty())
-                set_sound_environments(Sound, F, things.sound_envs);
-            else if (F)
-                Sound->set_geometry_env(F);
-            if (F)
-                FS.r_close(F);
+            Sounds_Random.emplace_back().create(I.first.c_str(), st_Effect, sg_SourceType);
         }
-        // loading SOM
-        if (FS.exist(fn_game, "$level$", "level.som"))
-        {
-            IReader* F = FS.r_open(fn_game);
-            Sound->set_geometry_som(F);
-            FS.r_close(F);
-        }
+        Sounds_Random_dwNextTime = Device.TimerAsync() + 50000;
+        Sounds_Random_Enabled = FALSE;
+    }
 
-        // loading random (around player) sounds
-        if (pSettings->section_exist("sounds_random"))
+    if (g_pGamePersistent->pEnvironment && g_pGamePersistent->pEnvironment->eff_Rain)
+        g_pGamePersistent->pEnvironment->eff_Rain->InvalidateState();
+
+    if (FS.exist(fn_game, "$level$", "level.fog_vol"))
+    {
+        IReader* F = FS.r_open(fn_game);
+        u16 version = F->r_u16();
+        if (version == 2)
         {
-            CInifile::Sect& S = pSettings->r_section("sounds_random");
-            Sounds_Random.reserve(S.Data.size());
-            for (const auto& I : S.Data)
+            u32 cnt = F->r_u32();
+
+            Fmatrix volume_matrix;
+            for (u32 i = 0; i < cnt; ++i)
             {
-                Sounds_Random.emplace_back().create(I.first.c_str(), st_Effect, sg_SourceType);
-            }
-            Sounds_Random_dwNextTime = Device.TimerAsync() + 50000;
-            Sounds_Random_Enabled = FALSE;
-        }
-
-        if (g_pGamePersistent->pEnvironment && g_pGamePersistent->pEnvironment->eff_Rain)
-            g_pGamePersistent->pEnvironment->eff_Rain->InvalidateState();
-
-        if (FS.exist(fn_game, "$level$", "level.fog_vol"))
-        {
-            IReader* F = FS.r_open(fn_game);
-            u16 version = F->r_u16();
-            if (version == 2)
-            {
-                u32 cnt = F->r_u32();
-
-                Fmatrix volume_matrix;
-                for (u32 i = 0; i < cnt; ++i)
+                F->r(&volume_matrix, sizeof(volume_matrix));
+                u32 sub_cnt = F->r_u32();
+                for (u32 is = 0; is < sub_cnt; ++is)
                 {
                     F->r(&volume_matrix, sizeof(volume_matrix));
-                    u32 sub_cnt = F->r_u32();
-                    for (u32 is = 0; is < sub_cnt; ++is)
-                    {
-                        F->r(&volume_matrix, sizeof(volume_matrix));
-                    }
                 }
             }
-            FS.r_close(F);
         }
+        FS.r_close(F);
     }
 
-    if (!GEnv.isDedicatedServer)
-    {
-        // loading scripts
-        auto& scriptEngine = *GEnv.ScriptEngine;
-        scriptEngine.remove_script_process(ScriptProcessor::Level);
-        shared_str scripts;
-        if (pLevel->section_exist("level_scripts") && pLevel->line_exist("level_scripts", "script"))
-            scripts = pLevel->r_string("level_scripts", "script");
-        else
-            scripts = "";
-        scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
-    }
+    // loading scripts
+    auto& scriptEngine = *GEnv.ScriptEngine;
+    scriptEngine.remove_script_process(ScriptProcessor::Level);
+    shared_str scripts;
+    if (pLevel->section_exist("level_scripts") && pLevel->line_exist("level_scripts", "script"))
+        scripts = pLevel->r_string("level_scripts", "script");
+    else
+        scripts = "";
+    scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
 
-    BlockCheatLoad();
-
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
+    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
 
     // Here and not earlier: the collision model is loaded and Load_GameSpecific_CFORM has already
     // remapped the game-material ids onto its triangles, so flLiquid means what it says.
@@ -1165,7 +1150,6 @@ void CLevel::RemapCFORMMaterials(CDB::TRI* tris, u32 count)
         if ((*I)->GetID() > max_ID)
             max_ID = (*I)->GetID();
     }
-    // Msg("* Material remapping ID: [Max:%d, StaticMax:%d]",max_ID,max_static_ID);
     VERIFY(max_static_ID < 0xFFFF);
 
     if (static_mtl_count < 128)
@@ -1247,13 +1231,4 @@ void CLevel::SetCFORMMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str
         else
             xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", (*I).material);
     }
-}
-
-
-void CLevel::BlockCheatLoad()
-{
-#ifndef DEBUG
-    if (game && (GameID() != eGameIDSingle))
-        phTimefactor = 1.f;
-#endif
 }

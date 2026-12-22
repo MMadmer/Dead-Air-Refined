@@ -7,7 +7,6 @@ class CPHElement;
 class CPHJoint;
 class CPhysicsShell;
 
-// class CPHFracture;
 class CShellSplitInfo;
 
 using shell_root = std::pair<CPhysicsShell*, u16>;

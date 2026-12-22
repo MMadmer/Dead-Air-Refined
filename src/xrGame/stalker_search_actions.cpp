@@ -57,14 +57,12 @@ void CStalkerActionReachEnemyLocation::initialize()
 
     m_last_hit_time = DaAi::Know::hit_time(object(), object().memory().enemy().selected());
 
-    //	object().sniper_update_rate			(true);
 }
 
 void CStalkerActionReachEnemyLocation::finalize()
 {
     inherited::finalize();
 
-    //	object().sniper_update_rate			(false);
 }
 
 void CStalkerActionReachEnemyLocation::execute()
@@ -133,7 +131,6 @@ void CStalkerActionReachEnemyLocation::execute()
         if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
         {
             object().movement().set_level_dest_vertex(mem_object.m_object_params.m_level_vertex_id);
-            //			object().movement().set_desired_position	(0);
         }
         else
         {

@@ -70,8 +70,6 @@ static float const FLOOR_DISTANCE = 2.f;
 static float const NEAR_DISTANCE = 2.5f;
 static u32 const FIRE_MAKE_SENSE_INTERVAL = 10000;
 
-//static float const min_throw_distance = 10.f;
-
 float CAI_Stalker::GetWeaponAccuracy() const
 {
     float base = PI / 180.f;
@@ -116,7 +114,6 @@ float CAI_Stalker::GetWeaponAccuracy() const
 
 void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 {
-    //.	VERIFY				(inventory().ActiveItem());
     if (!inventory().ActiveItem())
     {
 #ifdef DEBUG
@@ -241,14 +238,6 @@ void CAI_Stalker::Hit(SHit* pHDS)
     SHit HDS = *pHDS;
     HDS.add_wound = true;
 
-    //AVO: get bone names from IDs
-    //if (HDS.whoID == 0) // if shot by actor
-    //{
-    //    pcstr bone_name = smart_cast<IKinematics*>(Visual())->LL_BoneName_dbg(HDS.boneID);
-    //    Msg("Bone [%d]->[%s]", HDS.boneID, bone_name);
-    //}
-    //-AVO
-
     float hit_power = HDS.power * m_fRankImmunity;
 
     if (m_boneHitProtection && HDS.hit_type == ALife::eHitTypeFireWound)
@@ -343,13 +332,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
         {
             if (is_relation_enemy(entity_alive))
                 sound().play(eStalkerSoundInjuring);
-            //			else
-            //				sound().play		(eStalkerSoundInjuringByFriend);
         }
-
-//        int weapon_type = -1;
-//        if (best_weapon())
-//            weapon_type = best_weapon()->object().ef_weapon_type();
 
         if (!wounded() && !already_critically_wounded)
         {
@@ -364,7 +347,6 @@ void CAI_Stalker::Hit(SHit* pHDS)
                 float power_factor = m_power_fx_factor * HDS.damage() / 100.f;
                 clamp(power_factor, 0.f, 1.f);
 
-                // IKinematicsAnimated		*tpKinematics = smart_cast<IKinematicsAnimated*>(Visual());
 #ifdef DEBUG
                 IKinematics* tpKinematics = smart_cast<IKinematics*>(Visual());
                 tpKinematics->LL_GetBoneInstance(HDS.bone());
@@ -424,8 +406,6 @@ void CAI_Stalker::Hit(SHit* pHDS)
         da_ai_on_hit(*this, HDS);
     }
 
-    // conditions().health()			= 1.f;
-
     inherited::Hit(&HDS);
 }
 
@@ -451,8 +431,6 @@ void CAI_Stalker::OnItemDrop(CInventoryItem* inventory_item, bool just_before_de
 
     if (!critically_wounded())
         return;
-
-    //	VERIFY						(inventory().ActiveItem());
 
     if (inventory().ActiveItem() && (inventory().ActiveItem() != inventory_item))
         return;
@@ -700,11 +678,6 @@ IC bool ray_query_callback(collide::rq_result& result, LPVOID params)
     ray_query_param* param = (ray_query_param*)params;
     float power = param->m_holder->feel_vision_mtl_transp(result.O, result.element);
     param->m_power *= power;
-
-    //	if (power >= .05f) {
-    //		param->m_pick_distance			= result.range;
-    //		return							(true);
-    //	}
 
     if (!result.O)
     {
@@ -1084,7 +1057,6 @@ void CAI_Stalker::check_throw_trajectory(const float& throw_time)
 #endif // #ifdef DEBUG
 
     Fvector box_size = {0.f, 0.f, 0.f};
-    // Fvector box_size				=	{ 0.1f, 0.1f , 0.1f };
 
     if (!trajectory_intersects_geometry(throw_time, m_throw_position, m_throw_target_position, m_throw_velocity,
             m_throw_collide_position, this, m_throw_ignore_object, rq_storage, trajectory_picks, collide_tris,

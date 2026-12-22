@@ -169,8 +169,6 @@ void CBurer::Load(LPCSTR section)
     if (anim().AddAnim(eAnimSteal, "stand_steal_", -1, &velocity_steal, PS_STAND, fxs, false))
         anim().LinkAction(ACT_STEAL, eAnimSteal);
 
-    // anim().AddAnim(eAnimScared, "stand_scared_", -1, &velocity_none, PS_STAND, fxs, false);
-
     // Attack
     anim().AddAnim(eAnimAttack, "stand_attack_", -1, &velocity_turn, PS_STAND, fxs);
     anim().LinkAction(ACT_ATTACK, eAnimAttack);
@@ -222,8 +220,6 @@ void CBurer::Load(LPCSTR section)
 
     if (anim().AddAnim(eAnimEat, "sit_eat_", -1, &velocity_none, PS_SIT, fxs, false))
         anim().LinkAction(ACT_EAT, eAnimEat);
-
-    // anim().AddAnim(eAnimCheckCorpse, "sit_check_corpse_", -1, &velocity_none, PS_SIT, fxs, false);
 
 #ifdef DEBUG
     anim().accel_chain_test();
@@ -382,7 +378,6 @@ void CBurer::UpdateGraviObject()
     // hit objects
     m_nearest.clear();
     Level().ObjectSpace.GetNearest(m_nearest, m_gravi_object.cur_pos, m_gravi.radius, nullptr);
-    // xr_vector<IGameObject*> &m_nearest = Level().ObjectSpace.q_nearest;
 
     for (u32 i = 0; i < m_nearest.size(); i++)
     {
@@ -412,8 +407,6 @@ void CBurer::UpdateCL()
     inherited::UpdateCL();
 
     UpdateGraviObject();
-    // if (m_fast_gravi->check_start_conditions())
-    //	control().activate(ControlCom::eComCustom1);
 }
 
 void CBurer::StartGraviPrepare()
@@ -457,7 +450,6 @@ void CBurer::Hit(SHit* pHDS)
     {
         // вычислить позицию и направленность партикла
         Fmatrix pos;
-        // CParticlesPlayer::MakeXFORM(this,element,Fvector().set(0.f,0.f,1.f),p_in_object_space,pos);
         CParticlesPlayer::MakeXFORM(this, pHDS->bone(), pHDS->dir, pHDS->p_in_bone_space, pos);
 
         // установить particles

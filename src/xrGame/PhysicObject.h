@@ -16,36 +16,6 @@ class CSE_ALifeObjectPhysic;
 struct SPHNetState;
 using mask_num_items = CSE_ALifeObjectPhysic::mask_num_items;
 
-struct net_update_PItem
-{
-    u32 dwTimeStamp;
-    SPHNetState State;
-};
-
-struct net_updatePhData
-{
-    xr_deque<net_update_PItem> NET_IItem;
-    /// spline coeff /////////////////////
-    // float			SCoeff[3][4];
-    /*Fvector			IStartPos;
-    Fquaternion		IStartRot;
-
-    Fvector			IRecPos;
-    Fquaternion		IRecRot;
-
-    Fvector			IEndPos;
-    Fquaternion		IEndRot;	*/
-
-    //	SPHNetState		LastState;
-    //	SPHNetState		RecalculatedState;
-
-    //	SPHNetState		PredictedState;
-
-    u32 m_dwIStartTime;
-    u32 m_dwIEndTime;
-    // u32				m_dwILastUpdateTime;
-};
-
 class CPhysicObject : public CPhysicsShellHolder, public CPHSkeleton
 {
 protected:
@@ -81,10 +51,6 @@ public:
 public:
     CPhysicObject();
     ~CPhysicObject() override;
-    // virtual void						make_Interpolation	(); // interpolation from last visible to corrected
-    // position/rotation
-    virtual void Interpolate();
-    float interpolate_states(net_update_PItem const& first, net_update_PItem const& last, SPHNetState& current);
 
     bool net_Spawn(CSE_Abstract* DC) override;
     virtual void CreatePhysicsShell(CSE_Abstract* e);
@@ -100,11 +66,7 @@ public:
     bool is_ai_obstacle() const override;
 
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
 
-    void PH_B_CrPr() override; // actions & operations before physic correction-prediction steps
-    void PH_I_CrPr() override; // actions & operations after correction before prediction steps
-    void PH_A_CrPr() override; // actions & operations after phisic correction-prediction steps
 protected:
     void SpawnInitPhysics(CSE_Abstract* D) override;
     virtual void RunStartupAnim(CSE_Abstract* D);
@@ -114,10 +76,6 @@ protected:
     virtual void PHObjectPositionUpdate();
 
     void net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_num_items& num_items);
-    void net_Import_PH_Params(NET_Packet& P, net_update_PItem& N, mask_num_items& num_items);
-    net_updatePhData* NetSync();
-    net_updatePhData* m_net_updateData;
-    void CalculateInterpolationParams();
 
     enum EIIFlags
     {
@@ -130,13 +88,9 @@ protected:
         FUsingCondition = (1 << 6),
         FAllowSprint = (1 << 7),
         Fuseful_for_NPC = (1 << 8),
-        FInInterpolation = (1 << 9),
-        FInInterpolate = (1 << 10),
         FIsQuestItem = (1 << 11),
     };
     Flags16 m_flags;
-    bool m_just_after_spawn;
-    bool m_activated;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

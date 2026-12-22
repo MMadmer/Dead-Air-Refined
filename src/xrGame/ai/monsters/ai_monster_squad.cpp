@@ -110,7 +110,6 @@ void CMonsterSquad::InformSquadAboutEnemy(CEntityAlive const* const enemy)
         if (monster)
         {
             monster->EnemyMan.add_enemy(enemy);
-            //			monster->memory().make_object_visible_somewhen(enemy);
         }
     }
 }
@@ -302,8 +301,6 @@ float g_separate_radius = 1.f;
 
 bool squad_grouping_behaviour::update()
 {
-    // separation_factor = cr_fvector3(0, g_separate_factor, 0);
-    // max_separate_range = g_separate_radius;
     pos = self->Position();
 
     return true;

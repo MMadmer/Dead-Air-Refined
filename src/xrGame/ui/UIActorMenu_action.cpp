@@ -9,7 +9,7 @@
 #include "UIActorMenu.h"
 #include "UIActorStateInfo.h"
 #include "Actor.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
 #include "Inventory.h"
 #include "inventory_item.h"
@@ -61,7 +61,6 @@ public:
         pos.y += drag_sz.y;
 
         m_icon.SetWndPos(pos);
-        //		m_icon.SetWndSize(sz);
         m_icon.Draw();
     }
 };

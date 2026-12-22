@@ -24,9 +24,7 @@
 
 #include "sound_collection_storage.h"
 #include "relation_registry.h"
-#include "script_properties_list_helper.h"
 
-extern CScriptPropertiesListHelper* g_property_list_helper;
 
 using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
 extern STORY_PAIRS story_ids;
@@ -68,12 +66,9 @@ static void warmup_character_descriptions()
 void init_game_globals()
 {
     InitHudSoundSettings();
-    if (!GEnv.isDedicatedServer)
-    {
-        CInfoPortion::InitInternal(ShadowOfChernobylMode || ClearSkyMode, true);
-        CEncyclopediaArticle::InitInternal(ShadowOfChernobylMode, true);
-        CPhraseDialog::InitInternal();
-    };
+    CInfoPortion::InitInternal(false, true);
+    CEncyclopediaArticle::InitInternal(false, true);
+    CPhraseDialog::InitInternal();;
     CCharacterInfo::InitInternal();
     CSpecificCharacter::InitInternal();
     CHARACTER_COMMUNITY::InitInternal();
@@ -86,8 +81,6 @@ void init_game_globals()
 
 void clean_game_globals()
 {
-    xr_delete(g_property_list_helper);
-
     // destroy ai space
     xr_delete(g_ai_space);
     // destroy object factory
@@ -98,17 +91,14 @@ void clean_game_globals()
     story_ids.clear();
     spawn_story_ids.clear();
 
-    if (!GEnv.isDedicatedServer)
-    {
-        CInfoPortion::DeleteSharedData();
-        CInfoPortion::DeleteIdToIndexData();
+    CInfoPortion::DeleteSharedData();
+    CInfoPortion::DeleteIdToIndexData();
 
-        CEncyclopediaArticle::DeleteSharedData();
-        CEncyclopediaArticle::DeleteIdToIndexData();
+    CEncyclopediaArticle::DeleteSharedData();
+    CEncyclopediaArticle::DeleteIdToIndexData();
 
-        CPhraseDialog::DeleteSharedData();
-        CPhraseDialog::DeleteIdToIndexData();
-    }
+    CPhraseDialog::DeleteSharedData();
+    CPhraseDialog::DeleteIdToIndexData();
     CCharacterInfo::DeleteSharedData();
     CCharacterInfo::DeleteIdToIndexData();
 

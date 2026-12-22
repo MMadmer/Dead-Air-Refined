@@ -189,7 +189,6 @@ void ai_obstacle::correct_position(Fvector& position)
 
 void ai_obstacle::compute_impl()
 {
-    //	VERIFY						(m_object->is_ai_obstacle());
 
     using CPosition = CLevelGraph::CPosition;
     using const_iterator = CLevelGraph::const_vertex_iterator;
@@ -247,7 +246,6 @@ void ai_obstacle::compute_impl()
         }
     }
 
-    //	VERIFY						(m_area.empty());
     if (m_area.empty())
     {
         m_crc = 0;

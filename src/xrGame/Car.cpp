@@ -31,8 +31,6 @@
 #include "xrPhysics/IPHWorld.h"
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
-// extern CPHWorld*	ph_world;
-
 CCar::CCar()
 {
     m_memory = nullptr;
@@ -145,7 +143,6 @@ void CCar::cb_Steer(CBoneInstance* B)
 void CCar::Load(LPCSTR section)
 {
     inherited::Load(section);
-    // CPHSkeleton::Load(section);
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
         self->GetSpatialData().type |= STYPE_VISIBLEFORAI;
@@ -266,8 +263,6 @@ void CCar::net_Save(NET_Packet& P)
 bool CCar::net_SaveRelevant()
 {
     return TRUE;
-    // return
-    // !m_explosion_flags.test(CExplosive::flExploding)&&!CExplosive::IsExploded()&&!CPHDestroyable::Destroyed()&&!b_exploded;
 }
 
 void CCar::SaveNetState(NET_Packet& P)
@@ -325,47 +320,6 @@ void CCar::RestoreNetState(CSE_PHSkeleton* po)
             i->second.RestoreNetState(*ii);
         }
     }
-    /*
-        //as later may kill diable/enable state save it;
-        bool enable = PPhysicsShell()->isEnabled();
-    /////////////////////////////////////////////////////////////////////////
-        Fmatrix restored_form;
-        PPhysicsShell()->GetGlobalTransformDynamic(&restored_form);
-    /////////////////////////////////////////////////////////////////////
-        Fmatrix inv ,replace,sof;
-        sof.setXYZ(co->o_Angle.x,co->o_Angle.y,co->o_Angle.z);
-        sof.c.set(co->o_Position);
-        inv.set(restored_form);
-        inv.invert();
-        replace.mul(sof,inv);
-    ////////////////////////////////////////////////////////////////////
-        {
-
-            PKinematics(Visual())->CalculateBones_Invalidate();
-            PKinematics(Visual())->CalculateBones();
-            PPhysicsShell()->DisableCollision();
-            CPHActivationShape activation_shape;//Fvector start_box;m_PhysicMovementControl.Box().getsize(start_box);
-
-            Fvector center;Center(center);
-            Fvector obj_size;BoundingBox().getsize(obj_size);
-            get_box(PPhysicsShell(),restored_form,obj_size,center);
-            replace.transform(center);
-            activation_shape.Create(center,obj_size,this);
-            activation_shape.set_rotation(sof);
-            activation_shape.Activate(obj_size,1,1.f,M_PI/8.f);
-            Fvector dd;
-            dd.sub(activation_shape.Position(),center);
-            activation_shape.Destroy();
-            sof.c.add(dd);
-            PPhysicsShell()->EnableCollision();
-        }
-    ////////////////////////////////////////////////////////////////////
-        replace.mul(sof,inv);
-        PPhysicsShell()->TransformPosition(replace);
-        if(enable)PPhysicsShell()->Enable();
-        else PPhysicsShell()->Disable();
-        PPhysicsShell()->GetGlobalTransformDynamic(&XFORM());
-        */
 }
 void CCar::SetDefaultNetState(CSE_PHSkeleton* po)
 {
@@ -389,7 +343,6 @@ void CCar::shedule_Update(u32 dt)
 
     if (CDelayedActionFuse::isActive() && CDelayedActionFuse::Update(GetfHealth()))
     {
-        // CarExplode();
     }
     if (b_exploded && !m_explosion_flags.test(flExploding) && !getEnabled()) //! m_bExploding
         setEnabled(TRUE);
@@ -404,8 +357,6 @@ void CCar::UpdateEx(float fov)
     DbgUbdateCl();
 #endif
 
-    //	Log("UpdateCL",Device.dwFrame);
-    // XFORM().set(m_pPhysicsShell->mXFORM);
     VisualUpdate(fov);
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
@@ -454,22 +405,6 @@ void CCar::VisualUpdate(float fov)
         {
             Owner()->XFORM().mul_43(XFORM(), m_sits_transforms[0]);
         }
-        //
-        // 		if(OwnerActor() && OwnerActor()->IsMyCamera())
-        // 		{
-        // 			cam_Update(Device.fTimeDelta, fov);
-        // 			OwnerActor()->Cameras().Update(Camera());
-        // 			OwnerActor()->Cameras().ApplyDevice();
-        // 		}
-        //
-        /*		if(CurrentGameUI())
-                {
-                    CurrentGameUI()->UIMainIngameWnd->CarPanel().Show(true);
-                    CurrentGameUI()->UIMainIngameWnd->CarPanel().SetCarHealth(GetfHealth());
-                    CurrentGameUI()->UIMainIngameWnd->CarPanel().SetSpeed(lin_vel.magnitude()/1000.f*3600.f/100.f);
-                    CurrentGameUI()->UIMainIngameWnd->CarPanel().SetRPM(m_current_rpm/m_max_rpm/2.f);
-                }
-        */
     }
 
     UpdateExhausts();
@@ -486,17 +421,6 @@ void CCar::renderable_Render(u32 context_id, IRenderable* root)
 void CCar::net_Export(NET_Packet& P)
 {
     inherited::net_Export(P);
-    //	P.w_u32 (Level().timeServer());
-    //	P.w_u16 (0);
-}
-
-void CCar::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-    //	u32 TimeStamp = 0;
-    //	P.w_u32 (TimeStamp);
-    //	u16 NumItems = 0;
-    //	P.w_u32 (NumItems);
 }
 
 void CCar::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/)
@@ -511,20 +435,10 @@ void CCar::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/)
 #endif
 }
 
-// void CCar::Hit(float P,Fvector &dir,IGameObject * who,s16 element,Fvector p_in_object_space, float impulse,
-// ALife::EHitType hit_type)
 void CCar::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
-    // if(CDelayedActionFuse::isActive()||Initiator()==u16(-1)&&HDS.hit_type==ALife::eHitTypeStrike)
-    //{
-    //	HDS.power=0.f;
-    //}
 
-    // if(HDS.who->ID()!=ID())
-    //{
-    //	CExplosive::SetInitiator(HDS.who->ID());
-    //}
     WheelHit(HDS.damage(), HDS.bone(), HDS.hit_type);
     DoorHit(HDS.damage(), HDS.bone(), HDS.hit_type);
     float hitScale = 1.f, woundScale = 1.f;
@@ -538,18 +452,14 @@ void CCar::Hit(SHit* pHDS)
         CDelayedActionFuse::CheckCondition(GetfHealth());
     }
     CDamagableItem::HitEffect();
-    //	if(Owner()&&Owner()->ID()==Level().CurrentEntity()->ID())
-    //		CurrentGameUI()->UIMainIngameWnd->CarPanel().SetCarHealth(GetfHealth());
 }
 
 void CCar::ChangeCondition(float fDeltaCondition)
 {
     CEntity::CalcCondition(-fDeltaCondition);
     CDamagableItem::HitEffect();
-    if (Local() && !g_Alive() && !AlreadyDie())
+    if (!g_Alive() && !AlreadyDie())
         KillEntity(Initiator());
-    //	if(Owner()&&Owner()->ID()==Level().CurrentEntity()->ID())
-    //		CurrentGameUI()->UIMainIngameWnd->CarPanel().SetCarHealth(GetfHealth());
 }
 
 void CCar::PHHit(SHit& H)
@@ -606,9 +516,7 @@ void CCar::detach_Actor()
     Unclutch();
     ResetKeys();
     m_current_rpm = m_min_rpm;
-    //	CurrentGameUI()->UIMainIngameWnd->CarPanel().Show(false);
     /// Break();
-    // H_SetParent(NULL);
     HandBreak();
     processing_deactivate();
 #ifdef DEBUG
@@ -637,18 +545,8 @@ bool CCar::attach_Actor(CGameObject* actor)
     OnCameraChange(ectFirst);
     PPhysicsShell()->Enable();
     PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
-    //	VisualUpdate();
     processing_activate();
     ReleaseHandBreak();
-    //	CurrentGameUI()->UIMainIngameWnd->CarPanel().Show(true);
-    //	CurrentGameUI()->UIMainIngameWnd->CarPanel().SetCarHealth(fEntityHealth/100.f);
-    // CurrentGameUI()->UIMainIngameWnd.ShowBattery(true);
-    // CBoneData&	bone_data=K->LL_GetData(id);
-    // Fmatrix driver_pos_tranform;
-    // driver_pos_tranform.setHPB(bone_data.bind_hpb.x,bone_data.bind_hpb.y,bone_data.bind_hpb.z);
-    // driver_pos_tranform.c.set(bone_data.bind_translate);
-    // m_sits_transforms.push_back(driver_pos_tranform);
-    // H_SetParent(actor);
 
     return true;
 }
@@ -722,7 +620,6 @@ void CCar::ParseDefinitions()
     CInifile* ini = pKinematics->LL_UserData();
     R_ASSERT2(ini, "Car has no description !!! See ActorEditor Object - UserData");
     CExplosive::Load(ini, "explosion");
-    // CExplosive::SetInitiator(ID());
     m_camera_position = ini->r_fvector3("car_definition", "camera_pos");
     ///////////////////////////car definition///////////////////////////////////////////////////
     fill_wheel_vector(ini->r_string("car_definition", "driving_wheels"), m_driving_wheels);
@@ -865,7 +762,6 @@ void CCar::Init()
         pKinematics->LL_GetBoneInstance(m_bone_steer).set_callback(bctPhysics, cb_Steer, this);
     }
     m_steer_angle = 0.f;
-    // ref_wheel.Init();
     m_ref_radius = ini->r_float("car_definition", "reference_radius"); // ref_wheel.radius;
     b_exploded = false;
     b_engine_on = false;
@@ -1014,8 +910,6 @@ void CCar::StopEngine()
 {
     if (!b_engine_on)
         return;
-    // m_car_sound->Stop();
-    // StopExhausts();
     AscCall(ascSndStall);
     AscCall(ascExhoustStop);
     NeutralDrive(); // set zero speed
@@ -1026,8 +920,6 @@ void CCar::StopEngine()
 
 void CCar::Stall()
 {
-    // m_car_sound->Stall();
-    // StopExhausts();
     AscCall(ascSndStall);
     AscCall(ascExhoustStop);
     NeutralDrive(); // set zero speed
@@ -1175,7 +1067,6 @@ void CCar::PressBack()
     }
     else
     {
-        // DriveBack();
         Unclutch();
         NeutralDrive();
         StartBreaking();
@@ -1274,7 +1165,6 @@ void CCar::Transmission(size_t num)
     {
         if (CurrentTransmission() != num)
         {
-            // m_car_sound					->TransmissionSwitch()		;
             AscCall(ascSndTransmission);
             m_current_transmission_num = num;
             m_current_gear_ratio = m_gear_ratious[num][0];
@@ -1283,7 +1173,6 @@ void CCar::Transmission(size_t num)
         }
     }
 #ifdef DEBUG
-// Log("Transmission switch %d",(u32)num);
 #endif
 }
 void CCar::CircleSwitchTransmission()
@@ -1322,7 +1211,6 @@ void CCar::PhTune(float step)
         CPhysicsElement* e = PPhysicsShell()->get_ElementByStoreOrder(i - 1);
         if (e->isActive() && e->isEnabled())
             e->applyForce(0, e->getMass() * AntiGravityAccel(), 0);
-        // dBodyAddForce(e->get_body(),0,e->getMass()*AntiGravityAccel(),0);
     }
 }
 float CCar::EffectiveGravity()
@@ -1358,11 +1246,6 @@ void CCar::UpdateBack()
             DriveBack();
         }
     }
-    // else
-    //{
-    //	UpdatePower();
-    //	if(b_engine_on&&!b_starting && m_current_rpm<m_min_rpm)Stall();
-    //}
 }
 
 void CCar::PlayExhausts()
@@ -1496,16 +1379,6 @@ bool CCar::DoorOpen(u16 id)
 }
 void CCar::InitParabola()
 {
-    // float t1=(m_power_rpm-m_torque_rpm);
-    // float t2=m_max_power/m_power_rpm;
-    // m_c = t2* (3.f*m_power_rpm - 4.f*m_torque_rpm)/t1/2.f;
-    // t2/=m_power_rpm;
-    // m_a = -t2/t1/2.f;
-    // m_b = t2*m_torque_rpm/t1;
-
-    // m_c = m_max_power* (3.f*m_power_rpm - 4.f*m_torque_rpm)/(m_power_rpm-m_torque_rpm)/2.f/m_power_rpm;
-    // m_a = -m_max_power/(m_power_rpm-m_torque_rpm)/m_power_rpm/m_power_rpm/2.f;
-    // m_b = m_max_power*m_torque_rpm/(m_power_rpm-m_torque_rpm)/m_power_rpm/m_power_rpm;
 
     m_a = expf((m_power_rpm - m_torque_rpm) / (2.f * m_power_rpm)) * m_max_power / m_power_rpm;
     m_b = m_torque_rpm;
@@ -1513,8 +1386,6 @@ void CCar::InitParabola()
 }
 float CCar::Parabola(float rpm)
 {
-    // float rpm_2=rpm*rpm;
-    // float value=(m_a*rpm_2*rpm_2*rpm_2+m_b*rpm_2+m_c)*rpm_2;
     float ex = (rpm - m_b) / m_c;
     float value = m_a * expf(-ex * ex) * rpm;
     if (value < 0.f)
@@ -1551,13 +1422,11 @@ float CCar::DriveWheelsMeanAngleRate()
     for (; i != e; ++i)
     {
         drive_speed += i->ASpeed();
-        // if(wheel_speed<drive_speed)drive_speed=wheel_speed;
     }
     return drive_speed / m_driving_wheels.size();
 }
 float CCar::EngineDriveSpeed()
 {
-    // float wheel_speed,drive_speed=phInfinity;
     float calc_rpm = 0.f;
     if (b_transmission_switching)
     {
@@ -1582,8 +1451,6 @@ float CCar::EngineDriveSpeed()
     else
         return (1.f - m_rpm_decrement_factor) * m_current_rpm + m_rpm_decrement_factor * calc_rpm;
 
-    // if(drive_speed<phInfinity) return dFabs(drive_speed*m_current_gear_ratio);
-    // else					  return 0.f;
 }
 
 void CCar::UpdateFuel(float time_delta)
@@ -1658,11 +1525,6 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
         bool just_before_destroy = !P.r_eof() && P.r_u8();
         O->SetTmpPreDestroy(just_before_destroy);
         GetInventory()->DropItem(smart_cast<CGameObject*>(O), just_before_destroy, just_before_destroy);
-        // if(GetInventory()->DropItem(smart_cast<CGameObject*>(O), just_before_destroy))
-        //{
-        //	O->H_SetParent(0, just_before_destroy);
-        //}
-        // moved to DropItem
     }
     break;
     }
@@ -1739,52 +1601,6 @@ void CCar::CarExplode()
     if (CPHDestroyable::CanDestroy())
         CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
 }
-// void CCar::object_contactCallbackFun(bool& do_colide,dContact& c,SGameMtl * ,SGameMtl * )
-//{
-//
-//	dxGeomUserData *l_pUD1 = NULL;
-//	dxGeomUserData *l_pUD2 = NULL;
-//	l_pUD1 = PHRetrieveGeomUserData(c.geom.g1);
-//	l_pUD2 = PHRetrieveGeomUserData(c.geom.g2);
-//
-//	if(! l_pUD1) return;
-//	if(!l_pUD2) return;
-//
-//	CEntityAlive* capturer=smart_cast<CEntityAlive*>(l_pUD1->ph_ref_object);
-//	if(capturer)
-//	{
-//		CPHCapture* capture=capturer->m_PhysicMovementControl->PHCapture();
-//		if(capture)
-//		{
-//			if(capture->m_taget_element->PhysicsRefObject()==l_pUD2->ph_ref_object)
-//			{
-//				do_colide = false;
-//				capture->m_taget_element->Enable();
-//				if(capture->e_state==CPHCapture::cstReleased) capture->ReleaseInCallBack();
-//			}
-//
-//		}
-//
-//
-//	}
-//
-//	capturer=smart_cast<CEntityAlive*>(l_pUD2->ph_ref_object);
-//	if(capturer)
-//	{
-//		CPHCapture* capture=capturer->m_PhysicMovementControl->PHCapture();
-//		if(capture)
-//		{
-//			if(capture->m_taget_element->PhysicsRefObject()==l_pUD1->ph_ref_object)
-//			{
-//				do_colide = false;
-//				capture->m_taget_element->Enable();
-//				if(capture->e_state==CPHCapture::cstReleased) capture->ReleaseInCallBack();
-//			}
-//
-//		}
-//
-//	}
-//}
 
 template <class T>
 IC void CCar::fill_wheel_vector(LPCSTR S, xr_vector<T>& type_wheels)
@@ -1873,7 +1689,6 @@ u16 CCar::Initiator()
     {
         return Owner()->ID();
     }
-    // else if(CExplosive::Initiator()!=u16(-1))return CExplosive::Initiator();
     else
         return ID();
 }
@@ -1945,7 +1760,6 @@ Fvector CCar::ExitVelocity()
     CPhysicsElement* E = P->get_ElementByStoreOrder(0);
     Fvector v = ExitPosition();
     E->GetPointVel(v, v);
-    // dBodyGetPointVel(E->get_body(),v.x,v.y,v.z,cast_fp(v));
     return v;
 }
 

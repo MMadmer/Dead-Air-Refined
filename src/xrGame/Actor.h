@@ -211,8 +211,6 @@ public:
 
     void MoveArtefactBelt(const CArtefact* artefact, bool on_belt);
 
-    virtual void OnPlayHeadShotParticle(NET_Packet P);
-
     virtual void Die(IGameObject* who);
     virtual void Hit(SHit* pHDS);
     virtual void PHHit(SHit& H);
@@ -388,7 +386,6 @@ public:
     virtual void cam_Set(EActorCameras style); //Alundaio: made public
 
 protected:
-    //virtual void cam_Set(EActorCameras style);
     void cam_Update(float dt, float fFOV);
     void cam_Lookout(const Fmatrix& xform, float camera_height);
     void camUpdateLadder(float dt);
@@ -400,7 +397,6 @@ protected:
     CCameraBase* cameras[eacMaxCam];
     EActorCameras cam_active;
     float fPrevCamPos;
-    float current_ik_cam_shift;
     Fvector vPrevCamDir;
     float fCurAVelocity;
     CEffectorBobbing* pCamBobbing;
@@ -447,6 +443,7 @@ protected:
     //расстояние подсветки предметов
     float m_fPickupInfoRadius;
 
+    void PickUp(u16 id);
     void PickupModeUpdate();
     void PickupInfoDraw(IGameObject* object);
     void PickupModeUpdate_COD();
@@ -607,7 +604,7 @@ private:
 public:
     virtual void g_WeaponBones(int& L, int& R1, int& R2);
     virtual void g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D);
-    virtual bool g_stateFire() { return !((mstate_wishful & mcLookout) && !IsGameTypeSingle()); }
+    virtual bool g_stateFire() { return true; }
     virtual BOOL g_State(SEntityState& state) const;
     virtual float GetWeaponAccuracy() const;
     float GetFireDispertion() const { return m_fdisp_controller.GetCurrentDispertion(); }
@@ -669,9 +666,7 @@ protected:
 public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Import(NET_Packet& P); // import from server
     virtual void net_Destroy();
-    virtual bool net_Relevant(); //	{ return getSVU() | getLocal(); };		// relevant for export to server
     virtual void net_Relcase(IGameObject* O); //
     virtual void on_requested_spawn(IGameObject* object);
     // object serialization
@@ -681,70 +676,16 @@ public:
     virtual bool net_SaveRelevant();
 
 protected:
-    xr_deque<net_update> NET;
     Fvector NET_SavedAccel;
-    net_update NET_Last;
-    BOOL NET_WasInterpolating; // previous update was by interpolation or by extrapolation
-    u32 NET_Time; // server time of last update
 
-    //---------------------------------------------
-    void net_Import_Base(NET_Packet& P);
-    void net_Import_Physic(NET_Packet& P);
-    void net_Import_Base_proceed();
-    void net_Import_Physic_proceed();
-    //---------------------------------------------
-
-    ////////////////////////////////////////////////////////////////////////////
     virtual bool can_validate_position_on_spawn() { return false; }
-    ///////////////////////////////////////////////////////
-    // апдайт с данными физики
-    xr_deque<net_update_A> NET_A;
 
-    //---------------------------------------------
-    //	bool					m_bHasUpdate;
-    /// spline coeff /////////////////////
-    float SCoeff[3][4]; //коэффициэнты для сплайна Бизье
-    float HCoeff[3][4]; //коэффициэнты для сплайна Эрмита
-    Fvector IPosS, IPosH, IPosL; //положение актера после интерполяции Бизье, Эрмита, линейной
-
-#ifdef DEBUG
-    using VIS_POSITION = xr_deque<Fvector>;
-
-    VIS_POSITION LastPosS;
-    VIS_POSITION LastPosH;
-    VIS_POSITION LastPosL;
-#endif
-
-    SPHNetState LastState;
-    SPHNetState RecalculatedState;
-    SPHNetState PredictedState;
-
-    InterpData IStart;
-    InterpData IRec;
-    InterpData IEnd;
-
-    bool m_bInInterpolation;
-    bool m_bInterpolate;
-    u32 m_dwIStartTime;
-    u32 m_dwIEndTime;
-    u32 m_dwILastUpdateTime;
-
-    //---------------------------------------------
-    using PH_STATES = xr_deque<SPHNetState>;
-    PH_STATES m_States;
-    u16 m_u16NumBones;
-    void net_ExportDeadBody(NET_Packet& P);
-    //---------------------------------------------
-    void CalculateInterpolationParams();
-    //---------------------------------------------
-    virtual void make_Interpolation();
 #ifdef DEBUG
     //---------------------------------------------
     virtual void OnRender_Network();
 //---------------------------------------------
 #endif
 
-    // Igor	ref_geom 				hFriendlyIndicator;
     //////////////////////////////////////////////////////////////////////////
     // Actor physics
     //////////////////////////////////////////////////////////////////////////
@@ -753,16 +694,12 @@ public:
     virtual void ForceTransform(const Fmatrix& m);
     void ForceTransformAndDirection(const Fmatrix& m) override;
     void SetPhPosition(const Fmatrix& pos);
-    virtual void PH_B_CrPr(); // actions & operations before physic correction-prediction steps
-    virtual void PH_I_CrPr(); // actions & operations after correction before prediction steps
-    virtual void PH_A_CrPr(); // actions & operations after phisic correction-prediction steps
-    //	virtual void			UpdatePosStack	( u32 Time0, u32 Time1 );
     virtual void MoveActor(Fvector NewPos, Fvector NewDir);
 
     virtual void SpawnAmmoForWeapon(CInventoryItem* pIItem);
     virtual void RemoveAmmoForWeapon(CInventoryItem* pIItem);
     virtual void spawn_supplies();
-    virtual bool human_being() const { return (true); }
+    virtual bool human_being() const { return true; }
     virtual shared_str GetDefaultVisualOutfit() const { return m_DefaultVisualOutfit; };
     virtual void SetDefaultVisualOutfit(shared_str DefaultOutfit) { m_DefaultVisualOutfit = DefaultOutfit; };
     virtual void UpdateAnimation() { g_SetAnimation(mstate_real); };
@@ -786,7 +723,6 @@ private:
     /////////////////////////////////////////
     // DEBUG INFO
 protected:
-    CStatGraph* pStatGraph;
 
     shared_str m_DefaultVisualOutfit;
 
@@ -807,10 +743,6 @@ protected:
     void bind_shadow_caster(IKinematics* body);
     void collect_shadow_items();
 
-    LPCSTR invincibility_fire_shield_3rd;
-    LPCSTR invincibility_fire_shield_1st;
-    shared_str m_sHeadShotParticle;
-    u32 last_hit_frame;
 #ifdef DEBUG
     friend class CLevelGraph;
 #endif
@@ -841,25 +773,7 @@ public:
     virtual bool natural_detector() const { return false; }
     virtual bool use_center_to_aim() const;
 
-protected:
-    u16 m_iLastHitterID;
-    u16 m_iLastHittingWeaponID;
-    s16 m_s16LastHittedElement;
-    Fvector m_vLastHitDir;
-    Fvector m_vLastHitPos;
-    float m_fLastHealth;
-    bool m_bWasHitted;
-    bool m_bWasBackStabbed;
-
-    virtual bool Check_for_BackStab_Bone(u16 element);
-
 public:
-    virtual void SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector Pos, Fvector Dir);
-
-    virtual void OnHitHealthLoss(float NewHealth);
-    virtual void OnCriticalHitHealthLoss();
-    virtual void OnCriticalWoundHealthLoss();
-    virtual void OnCriticalRadiationHealthLoss();
 
     virtual bool InventoryAllowSprint();
     virtual void OnNextWeaponSlot();
@@ -945,7 +859,6 @@ private:
 private:
     bool m_disabled_hitmarks;
     bool m_inventory_disabled;
-    // static CPhysicsShell		*actor_camera_shell;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

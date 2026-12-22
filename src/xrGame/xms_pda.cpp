@@ -7,7 +7,7 @@
 #include "xms_game.h"
 #include "ui/UIPdaLayout.h"
 #include "ui/UIPdaWnd.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 namespace
@@ -94,7 +94,7 @@ bool valid_name(pcstr name)
 
 CUIPdaWnd* pda_window()
 {
-    CUIGameCustom* ui = CurrentGameUI();
+    CGameUI* ui = CurrentGameUI();
     return ui ? &ui->GetPdaMenu() : nullptr;
 }
 

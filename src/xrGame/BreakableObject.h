@@ -11,8 +11,6 @@
 #include "xrPhysics/icollisiondamagereceiver.h"
 
 class IPHStaticGeomShell;
-// struct	dContact;
-// struct	SGameMtl;
 
 class CBreakableObject : public CPhysicsShellHolder, public ICollisionDamageReceiver
 {
@@ -33,7 +31,6 @@ private:
     static u32 m_remove_time;
     u32 m_break_time;
     bool bRemoved;
-    //		Fbox				m_saved_box;
 public:
     CBreakableObject();
     ~CBreakableObject() override;
@@ -48,7 +45,6 @@ public:
     void Hit(SHit* pHDS) override;
 
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     bool UsedAI_Locations() override;
 
 private:

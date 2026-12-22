@@ -34,10 +34,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 IC void jitter(CBlender_Compile& C)
 {
-    //	C.r_Sampler	("jitter0",	JITTER(0), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
-    //	C.r_Sampler	("jitter1",	JITTER(1), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
-    //	C.r_Sampler	("jitter2",	JITTER(2), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
-    //	C.r_Sampler	("jitter3",	JITTER(3), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
     C.r_dx11Texture("jitter0", JITTER(0));
     C.r_dx11Texture("jitter1", JITTER(1));
     C.r_dx11Texture("jitter2", JITTER(2));

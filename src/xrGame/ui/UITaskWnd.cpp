@@ -86,7 +86,6 @@ bool CUITaskWnd::Init()
     {
         Register(m_btn_focus2);
         AddCallback(m_btn_focus2, BUTTON_DOWN, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask2DbClicked));
-        //m_btn_focus2->set_hint_wnd(hint_wnd);
     }
 
     auto* btnTaskListWnd = UIHelper::Create3tButton(xml, "btn_second_task", this);
@@ -489,7 +488,6 @@ bool CUITaskItem::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     if (inherited::OnMouseAction(x, y, mouse_action))
     {
-        // return true;
     }
 
     switch (mouse_action)

@@ -110,14 +110,12 @@ TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::finalize()
 {
     inherited::finalize();
-    // object->set_mental_state(CController::eStateIdle);
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::critical_finalize()
 {
     inherited::critical_finalize();
-    // object->set_mental_state(CController::eStateIdle);
 }
 
 #undef TEMPLATE_SPECIALIZATION

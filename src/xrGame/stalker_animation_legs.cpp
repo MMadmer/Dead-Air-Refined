@@ -20,7 +20,6 @@
 
 const float right_forward_angle = PI_DIV_4;
 const float left_forward_angle = PI_DIV_4;
-// const float standing_turn_angle			= PI_DIV_6;
 
 const u32 direction_switch_interval = 500;
 
@@ -232,7 +231,6 @@ MotionID CStalkerAnimationManager::legs_no_move_animation()
     float target = body_orientation.target.yaw;
     if (angle_difference(target, current) < EPS_L)
     {
-        //		float					head_current = movement.head_orientation().current.yaw;
         if ((movement.mental_state() != eMentalStateFree) || !object().sight().turning_in_place())
         {
             if (movement.mental_state() == eMentalStateFree)

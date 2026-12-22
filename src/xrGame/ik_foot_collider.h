@@ -34,7 +34,6 @@ public:
     IC bool is_equal(const ik_pick_query& q) const
     {
         VERIFY(q.is_valid());
-        // VERIFY( is_valid() );
         return is_valid() && q.point() == point() && fsimilar(q.range(), range()) && q.pos().similar(pos()) &&
             q.dir().similar(dir());
     }

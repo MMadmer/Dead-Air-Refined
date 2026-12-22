@@ -53,7 +53,6 @@ void PS::OnEffectParticleBirth(void* owner, u32, PAPI::Particle& m, u32)
 }
 void PS::OnEffectParticleDead(void*, u32, PAPI::Particle&, u32)
 {
-    //	CPEDef* PE = static_cast<CPEDef*>(owner);
 }
 //------------------------------------------------------------------------------
 // class CParticleEffect
@@ -411,8 +410,6 @@ IC void FillSprite(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector
     const Fvector& T = dir;
     Fvector R;
 
-    // R.crossproduct(T,Device.vCameraDirection).normalize_safe();
-
     __m128 _t, _t1, _t2, _r, _r1, _r2;
 
     // crossproduct
@@ -651,7 +648,6 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
         if (Device.vCameraPosition.distance_to_sqr(effect_pos) > lim * lim)
             return;
     }
-
 
     u32 dwOffset, dwCount;
     // Get a pointer to the particles in gp memory

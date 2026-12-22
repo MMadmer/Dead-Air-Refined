@@ -3,7 +3,6 @@
 
 #include "PHMovementControl.h"
 
-// extern	class CPHWorld	*ph_world;
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
 bool CPHMovementControl::ActivateBoxDynamic(
@@ -12,7 +11,6 @@ bool CPHMovementControl::ActivateBoxDynamic(
     bool character_exist = CharacterExist();
     if (character_exist && trying_times[id] != u32(-1))
     {
-        // Fvector dif;dif.sub(trying_poses[id],cast_fv(dBodyGetPosition(m_character->get_body())));
         Fvector character_body_pos;
         m_character->get_body_position(character_body_pos);
         Fvector dif;
@@ -53,34 +51,21 @@ bool CPHMovementControl::ActivateBoxDynamic(
         SetVelocity(vel);
         if (m_character)
             m_character->fix_body_rotation();
-        // dBodyID b= !m_character ? 0 : m_character->get_body();//GetBody();
-        // if(b)
-        //{
-        //	dMatrix3 R;
-        //	dRSetIdentity (R);
-        //	dBodySetAngularVel(b,0.f,0.f,0.f);
-        //	dBodySetRotation(b,R);
-        //}
 
         SetPosition(pos);
 
-        // Msg("can not activate!");
     }
     else
     {
         ActivateBox(id);
-        // Msg("activate!");
     }
 
-    //	SetOjectContactCallback(saved_callback);
-    //	saved_callback=0;
     SetVelocity(vel);
 
     if (!ret && character_exist)
     {
         trying_times[id] = Device.dwTimeGlobal;
 
-        // trying_poses[id].set(cast_fv(dBodyGetPosition(m_character->get_body())));
         m_character->GetBodyPosition(trying_poses[id]); //.set(cast_fv(dBodyGetPosition(m_character->get_body())));
     }
     else

@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "Weapon.h"
-#include "game_cl_single.h"
+#include "game_cl_base.h"
 #include "ParticlesObject.h"
 #include "entity_alive.h"
 #include "inventory_item_impl.h"
@@ -11,7 +11,6 @@
 #include "HUDManager.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrPhysics/MathUtils.h"
@@ -30,7 +29,6 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "ui/UIXmlInit.h"
 #include "Torch.h"
-#include "xrNetServer/NET_Messages.h"
 #include "xrCore/xr_token.h"
 #include "GamePersistent.h"
 #include "xrCommon/xr_hash_map.h"
@@ -289,9 +287,6 @@ void CWeapon::UpdateXForm()
 
     if (!E)
     {
-        if (!IsGameTypeSingle())
-            UpdatePosition(H_Parent()->XFORM());
-
         return;
     }
 
@@ -650,7 +645,7 @@ void CWeapon::Load(LPCSTR section)
     {
         m_zoom_params.m_fScopeZoomFactor = pSettings->r_float(cNameSect(), "scope_zoom_factor");
         const shared_str scopeTexture = GetScopeTextureName(cNameSect().c_str());
-        if (!GEnv.isDedicatedServer && scopeTexture.size())
+        if (scopeTexture.size())
         {
             m_UIScope = xr_new<CUIWindow>("Scope UI");
             LoadScope(scopeTexture);
@@ -715,8 +710,6 @@ void CWeapon::Load(LPCSTR section)
 
 void CWeapon::LoadScope(const shared_str& section)
 {
-    if (ShadowOfChernobylMode) // XXX: temporary check for SOC mode, to be removed
-        return;
     pWpnScopeXml.Init();
     R_ASSERT(m_UIScope);
     // A weapon pack whose configs name a reticle its scopes.xml lacks zooms without one instead of ending the game.
@@ -763,7 +756,6 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     CSE_Abstract* e = (CSE_Abstract*)(DC);
     CSE_ALifeItemWeapon* E = smart_cast<CSE_ALifeItemWeapon*>(e);
 
-    // iAmmoCurrent					= E->a_current;
     iAmmoElapsed = E->a_elapsed;
     m_flagsAddOnState = E->m_addon_flags.get();
     m_ammoType = E->ammo_type;
@@ -876,70 +868,6 @@ void CWeapon::net_Export(NET_Packet& P)
     P.w_u8((u8)GetState());
     P.w_u8((u8)IsZoomed());
     P.w_u32(m_condition_type);
-}
-
-void CWeapon::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-
-    float _cond;
-    P.r_float_q8(_cond, 0.0f, 1.0f);
-    SetCondition(_cond);
-
-    u8 flags = 0;
-    P.r_u8(flags);
-
-    u16 ammo_elapsed = 0;
-    P.r_u16(ammo_elapsed);
-
-    u8 NewAddonState;
-    P.r_u8(NewAddonState);
-
-    m_flagsAddOnState = NewAddonState;
-    UpdateAddonsVisibility();
-
-    u8 ammoType, wstate;
-    P.r_u8(ammoType);
-    P.r_u8(wstate);
-
-    u8 Zoom;
-    P.r_u8(Zoom);
-    // The update packet carries the original 0.98b field only; the chamber and magazine bits
-    // are this build's own, kept on the client and restored through the sidecar.
-    u32 importedConditionType{};
-    P.r_u32(importedConditionType);
-    m_condition_type = (importedConditionType & ~u32(eWeaponConditionSidecarSaveMask)) |
-        (m_condition_type & u32(eWeaponConditionSidecarSaveMask));
-
-    if (H_Parent() && H_Parent()->Remote())
-    {
-        if (Zoom)
-            OnZoomIn();
-        else
-            OnZoomOut();
-    };
-    switch (wstate)
-    {
-    case eFire:
-    case eFire2:
-    case eSwitch:
-    case eReload: {
-    }
-    break;
-    default:
-    {
-        if (ammoType >= m_ammoTypes.size())
-            Msg("!! Weapon [%d], State - [%d]", ID(), wstate);
-        else
-        {
-            m_ammoType = ammoType;
-            SetAmmoElapsed((ammo_elapsed));
-        }
-    }
-    break;
-    }
-
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
 }
 
 void CWeapon::save(NET_Packet& output_packet)
@@ -1357,8 +1285,6 @@ void CWeapon::OnEvent(NET_Packet& P, u16 type)
         else
             m_set_next_ammoType_on_reload = NextAmmo;
 
-        if (OnClient())
-            SetAmmoElapsed(int(AmmoElapsed));
         OnStateSwitch(u32(state), GetState());
     }
     break;
@@ -1428,10 +1354,7 @@ void CWeapon::OnHiddenItem()
 {
     m_BriefInfo_CalcFrame = 0;
 
-    if (IsGameTypeSingle())
-        SwitchState(eHiding);
-    else
-        SwitchState(eHidden);
+    SwitchState(eHiding);
 
     OnZoomOut();
     inherited::OnHiddenItem();
@@ -1451,7 +1374,7 @@ void CWeapon::SendHiddenItem()
         P.w_u8(m_ammoType);
         P.w_u8(u8(iAmmoElapsed & 0xff));
         P.w_u8(m_set_next_ammoType_on_reload);
-        CHudItem::object().u_EventSend(P, net_flags(TRUE, TRUE, FALSE, TRUE));
+        CHudItem::object().u_EventSend(P);
         SetPending(TRUE);
     }
 }
@@ -1478,10 +1401,7 @@ void CWeapon::UpdateCL()
     UpdateFlameParticles();
     UpdateFlameParticles2();
 
-    if (!IsGameTypeSingle())
-        make_Interpolation();
-
-    if ((GetNextState() == GetState()) && IsGameTypeSingle() && H_Parent() == Level().CurrentEntity())
+    if ((GetNextState() == GetState()) && H_Parent() == Level().CurrentEntity())
     {
         CActor* pActor = smart_cast<CActor*>(H_Parent());
         if (pActor && !pActor->AnyMove() && this == pActor->inventory().ActiveItem())
@@ -1523,7 +1443,7 @@ void CWeapon::UpdateCL()
 void CWeapon::EnableActorNVisnAfterZoom()
 {
     CActor* pA = smart_cast<CActor*>(H_Parent());
-    if (IsGameTypeSingle() && !pA)
+    if (!pA)
         pA = g_actor;
 
     if (pA)
@@ -1667,7 +1587,7 @@ bool CWeapon::Action(u16 cmd, u32 flags)
 
 bool CWeapon::SwitchAmmoType(u32 flags)
 {
-    if (IsPending() || OnClient())
+    if (IsPending())
         return false;
 
     if (!(flags & CMD_START))
@@ -1685,10 +1605,7 @@ bool CWeapon::SwitchAmmoType(u32 flags)
     if (l_newType != m_ammoType)
     {
         m_set_next_ammoType_on_reload = l_newType;
-        if (OnServer())
-        {
-            Reload();
-        }
+        Reload();
     }
     return true;
 }
@@ -1696,8 +1613,6 @@ bool CWeapon::SwitchAmmoType(u32 flags)
 void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
 {
     if (!m_ammoTypes.size())
-        return;
-    if (OnClient())
         return;
     m_bAmmoWasSpawned = true;
 
@@ -1718,7 +1633,6 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
         l_pA->m_boxSize = (u16)pSettings->r_s32(ammoSect, "box_size");
         D->s_name = ammoSect;
         D->set_name_replace("");
-        //.		D->s_gameid					= u8(GameID());
         D->s_RP = 0xff;
         D->ID = 0xffff;
         if (ParentID == 0xffffffff)
@@ -1729,7 +1643,7 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
         D->ID_Phantom = 0xffff;
         D->s_flags.assign(M_SPAWN_OBJECT_LOCAL);
         D->RespawnTime = 0;
-        l_pA->m_tNodeID = GEnv.isDedicatedServer ? u32(-1) : ai_location().level_vertex_id();
+        l_pA->m_tNodeID = ai_location().level_vertex_id();
 
         if (boxCurr == 0xffffffff)
             boxCurr = l_pA->m_boxSize;
@@ -1739,7 +1653,7 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
             l_pA->a_elapsed = (u16)(boxCurr > l_pA->m_boxSize ? l_pA->m_boxSize : boxCurr);
             NET_Packet P;
             D->Spawn_Write(P, TRUE);
-            Level().Send(P, net_flags(TRUE));
+            Level().Send(P);
 
             if (boxCurr > l_pA->m_boxSize)
                 boxCurr -= l_pA->m_boxSize;
@@ -1886,9 +1800,6 @@ float CWeapon::GetConditionMisfireProbability() const
 
 BOOL CWeapon::CheckForMisfire()
 {
-    if (OnClient())
-        return FALSE;
-
     float probability = weapon_ammo_misfire_chance(*this);
     if (m_condition_type & 0x8000)
         probability += 0.01f;
@@ -2139,7 +2050,6 @@ void CWeapon::on_b_hud_detach()
     inherited::on_b_hud_detach();
 }
 
-
 void CWeapon::UpdateHUDAddonsVisibility()
 {
     if (GamePersistent().GetHudTuner().is_active())
@@ -2364,9 +2274,6 @@ void CWeapon::ResetScopeDofRadius()
 
 void CWeapon::SwitchState(u32 S)
 {
-    if (OnClient())
-        return;
-
     if (bDebug)
     {
         Msg("---Server is going to send GE_WPN_STATE_CHANGE to [%d], weapon_section[%s], parent[%s]", S,
@@ -2374,7 +2281,7 @@ void CWeapon::SwitchState(u32 S)
     }
 
     SetNextState(S);
-    if (CHudItem::object().Local() && !CHudItem::object().getDestroy() && m_pInventory && OnServer())
+    if (!CHudItem::object().getDestroy() && m_pInventory)
     {
         // !!! Just single entry for given state !!!
         NET_Packet P;
@@ -2384,7 +2291,7 @@ void CWeapon::SwitchState(u32 S)
         P.w_u8(m_ammoType);
         P.w_u8(u8(iAmmoElapsed & 0xff));
         P.w_u8(m_set_next_ammoType_on_reload);
-        CHudItem::object().u_EventSend(P, net_flags(TRUE, TRUE, FALSE, TRUE));
+        CHudItem::object().u_EventSend(P);
     }
 }
 
@@ -2495,19 +2402,6 @@ int g_iWeaponRemove = 1;
 
 bool CWeapon::NeedToDestroyObject() const
 {
-    if (GameID() == eGameIDSingle)
-        return false;
-    if (Remote())
-        return false;
-    if (H_Parent())
-        return false;
-    if (g_iWeaponRemove == -1)
-        return false;
-    if (g_iWeaponRemove == 0)
-        return true;
-    if (TimePassedAfterIndependant() > m_dwWeaponRemoveTime)
-        return true;
-
     return false;
 }
 
@@ -2522,9 +2416,9 @@ ALife::_TIME_ID CWeapon::TimePassedAfterIndependant() const
 bool CWeapon::can_kill() const
 {
     if (GetSuitableAmmoTotal(true) || m_ammoTypes.empty())
-        return (true);
+        return true;
 
-    return (false);
+    return false;
 }
 
 CInventoryItem* CWeapon::can_kill(CInventory* inventory) const
@@ -2595,7 +2489,6 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
         (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f))
     {
         u8 idx = GetCurrentHudOffsetIdx();
-        //		if(idx==0)					return;
 
         attachable_hud_item* hi = HudItemData();
         R_ASSERT(hi);
@@ -2702,17 +2595,14 @@ void CWeapon::render_item_ui()
 
 bool CWeapon::unlimited_ammo()
 {
-    if (IsGameTypeSingle())
+    if (m_pInventory)
     {
-        if (m_pInventory)
-        {
-            return inventory_owner().unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
-        }
-        else
-            return false;
+        return inventory_owner().unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
     }
+    else
+        return false;
 
-    return ((GameID() == eGameIDDeathmatch) && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited));
+    return false;
 };
 
 float CWeapon::GetMagazineWeight(const decltype(CWeapon::m_magazine)& mag) const

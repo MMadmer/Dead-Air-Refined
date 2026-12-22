@@ -15,8 +15,6 @@ struct CVertexManagerFixed
     struct VertexData
     {
         using Index = TIndex;
-        //Index _index : 8 * sizeof(Index) - Mask;
-        //Index _opened : Mask;
         Index _index;
         bool _opened;
 
@@ -31,9 +29,6 @@ struct CVertexManagerFixed
     public:
         using CDataStorageBase = typename TPathBuilder::template CDataStorage<TCompoundVertex>;
         using CDataStorageAllocator = typename TVertexAllocator::template CDataStorage<TCompoundVertex>;
-//        using Vertex = TCompoundVertex;
-//        using Index = TIndex;
-//        using PathId = TPathId;
 
     protected:
         TPathId m_current_path_id;

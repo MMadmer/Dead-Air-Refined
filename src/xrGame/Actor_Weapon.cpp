@@ -115,7 +115,7 @@ BOOL CActor::g_State(SEntityState& state) const
 
 void CActor::SetCantRunState(bool bDisable)
 {
-    if (g_Alive() && this == Level().CurrentControlEntity())
+    if (g_Alive() && this == Level().CurrentEntity())
     {
         NET_Packet P;
         u_EventGen(P, GEG_PLAYER_DISABLE_SPRINT, ID());
@@ -125,7 +125,7 @@ void CActor::SetCantRunState(bool bDisable)
 }
 void CActor::SetWeaponHideState(u16 State, bool bSet)
 {
-    if (g_Alive() && this == Level().CurrentControlEntity())
+    if (g_Alive() && this == Level().CurrentEntity())
     {
         NET_Packet P;
         u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, ID());
@@ -138,47 +138,6 @@ static constexpr u16 BestWeaponSlots[]{INV_SLOT_3, INV_SLOT_2, GRENADE_SLOT, KNI
 
 void CActor::SelectBestWeapon(IGameObject* object)
 {
-    if (!object || IsGameTypeSingle())
-        return;
-
-    auto* weapon = smart_cast<CWeapon*>(object);
-    auto* grenade = smart_cast<CGrenade*>(object);
-    auto* artefact = smart_cast<CArtefact*>(object);
-    auto* inventoryItem = smart_cast<CInventoryItem*>(object);
-
-    if (artefact && artefact->H_Parent())
-        return;
-    if ((!weapon && !grenade && !artefact) || !inventoryItem)
-        return;
-
-    // Artifact modes keep an occupied primary slot instead of replacing it on pickup.
-    if (GameID() == eGameIDArtefactHunt || GameID() == eGameIDCaptureTheArtefact)
-    {
-        const auto baseSlot = inventoryItem->BaseSlot();
-        if (baseSlot == INV_SLOT_2 || baseSlot == INV_SLOT_3)
-        {
-            CInventoryItem* slottedItem = inventory().ItemFromSlot(baseSlot);
-            if (slottedItem && slottedItem != inventoryItem)
-                return;
-        }
-    }
-
-    for (const u16 slot : BestWeaponSlots)
-    {
-        PIItem candidate = inventory().ItemFromSlot(slot);
-        if (!candidate)
-            continue;
-        if (inventory().GetActiveSlot() == slot)
-            return;
-        if (!candidate->can_kill())
-            continue;
-
-#ifdef DEBUG
-        Msg("--- Selecting best weapon [%d], Frame[%d]", slot, Device.dwFrame);
-#endif
-        inventory().Activate(slot);
-        return;
-    }
 }
 
 #define ENEMY_HIT_SPOT "mp_hit_sector_location"
@@ -299,8 +258,6 @@ Fvector CActor::weapon_recoil_last_delta()
 
 void CActor::SpawnAmmoForWeapon(CInventoryItem* pIItem)
 {
-    if (OnClient())
-        return;
     if (!pIItem)
         return;
 
@@ -315,8 +272,6 @@ void CActor::SpawnAmmoForWeapon(CInventoryItem* pIItem)
 
 void CActor::RemoveAmmoForWeapon(CInventoryItem* pIItem)
 {
-    if (OnClient())
-        return;
     if (!pIItem)
         return;
 
@@ -328,26 +283,5 @@ void CActor::RemoveAmmoForWeapon(CInventoryItem* pIItem)
     if (!pAmmo)
         return;
     //--- мы нашли патроны к текущему оружию
-    /*
-    //--- проверяем не подходят ли они к чему-то еще
-    bool CanRemove = true;
-    TIItemContainer::const_iterator I = inventory().m_all.begin();//, B = I;
-    TIItemContainer::const_iterator E = inventory().m_all.end();
-    for ( ; I != E; ++I)
-    {
-    CInventoryItem* pItem = (*I);//->m_pIItem;
-    CWeaponMagazined* pWM = smart_cast<CWeaponMagazined*> (pItem);
-    if (!pWM || !pWM->AutoSpawnAmmo()) continue;
-    if (pWM == pIItem) continue;
-    if (pWM->m_ammoTypes[0] != pAmmo->CInventoryItem::object().cNameSect()) continue;
-    CanRemove = false;
-    break;
-    };
-
-    if (!CanRemove) return;
-    */
     pAmmo->DestroyObject();
-    //	NET_Packet			P;
-    //	u_EventGen			(P,GE_DESTROY,pAmmo->ID());
-    //	u_EventSend			(P);
 };

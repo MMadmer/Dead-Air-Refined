@@ -446,7 +446,6 @@ void moving_objects::resolve_collisions()
                     std::find_if(decisions, decisions + decision_count, decision_predicate((*I).second.second.first));
                 VERIFY(object != (decisions + decision_count));
                 *object = std::make_pair(object->first, moving_object::action_wait);
-                //					(*I).second.second.second->dynamic_query().merge((*I).second.second.first->dynamic_query());
                 (*I).second.second.second->dynamic_query().add(&object->first->object());
                 continue;
             }
@@ -456,7 +455,6 @@ void moving_objects::resolve_collisions()
                     std::find_if(decisions, decisions + decision_count, decision_predicate((*I).second.second.second));
                 VERIFY(object != (decisions + decision_count));
                 *object = std::make_pair(object->first, moving_object::action_wait);
-                //					(*I).second.second.first->dynamic_query().merge((*I).second.second.second->dynamic_query());
                 (*I).second.second.first->dynamic_query().add(&object->first->object());
                 continue;
             }

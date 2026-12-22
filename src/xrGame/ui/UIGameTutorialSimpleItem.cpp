@@ -6,7 +6,7 @@
 #include "Common/object_broker.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "Level.h"
 #include "UIPdaWnd.h"
 #include "UIActorMenu.h"
@@ -131,13 +131,7 @@ void CUISequenceSimpleItem::Load(CUIXml* xml, int idx)
 
         _si->m_wnd->TextItemControl()->SetTextComplexMode(true);
         _si->m_wnd->Show(false);
-        if (!ShadowOfChernobylMode)
-        {
-            if (!ClearSkyMode)
-                _si->m_wnd->SetWidth(_si->m_wnd->GetWidth() * UI().get_current_kx());
-            else if (UI().is_widescreen())
-                _si->m_wnd->SetWidth(_si->m_wnd->GetWidth() / 1.2f); // XXX: move 1.2f to UICore as a constant
-        }
+        _si->m_wnd->SetWidth(_si->m_wnd->GetWidth() * UI().get_current_kx()); // XXX: move 1.2f to UICore as a constant
 
         if (UI().is_widescreen())
         {
@@ -212,12 +206,12 @@ void CUISequenceSimpleItem::Update()
 
     if (g_pGameLevel && 0 == xr_strlen(m_pda_section))
     {
-        CUIGameSP* ui_game_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
+        CGameUI* gameUi = CurrentGameUI();
 
-        if (ui_game_sp)
+        if (gameUi)
         {
-            if (ui_game_sp->GetPdaMenu().IsShown() || ui_game_sp->GetActorMenu().IsShown() ||
-                ui_game_sp->TalkMenu->IsShown() || ui_game_sp->UIChangeLevelWnd->IsShown() ||
+            if (gameUi->GetPdaMenu().IsShown() || gameUi->GetActorMenu().IsShown() ||
+                gameUi->TalkMenu->IsShown() || gameUi->UIChangeLevelWnd->IsShown() ||
                 (MainMenu()->IsActive() && !m_owner->m_flags.test(CUISequencer::etsOverMainMenu)))
                 m_UIWindow->Show(false);
             else
@@ -257,15 +251,15 @@ void CUISequenceSimpleItem::Start()
     if (g_pGameLevel)
     {
         bool bShowPda = false;
-        CUIGameSP* ui_game_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
+        CGameUI* gameUi = CurrentGameUI();
 
-        if (!ui_game_sp)
+        if (!gameUi)
         {
-            Msg("! %s:: failed to get ui_game_sp", __FUNCTION__);
+            Msg("! %s:: failed to get gameUi", __FUNCTION__);
             return;
         }
 
-        CUIPdaWnd& pda = ui_game_sp->GetPdaMenu();
+        CUIPdaWnd& pda = gameUi->GetPdaMenu();
         if (!xr_stricmp(m_pda_section, "pda_map"))
         {
             pda.Show_MapWnd(true);
@@ -332,10 +326,10 @@ bool CUISequenceSimpleItem::Stop(bool bForce)
 
     if (g_pGameLevel)
     {
-        CUIGameSP* ui_game_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
-        if (ui_game_sp && ui_game_sp->GetPdaMenu().IsShown())
+        CGameUI* gameUi = CurrentGameUI();
+        if (gameUi && gameUi->GetPdaMenu().IsShown())
         {
-            ui_game_sp->GetPdaMenu().HideDialog();
+            gameUi->GetPdaMenu().HideDialog();
             TimeDilator()->SetModeEnability(UITimeDilator::Pda, isTimeDilatedInPDA);
         }
     }

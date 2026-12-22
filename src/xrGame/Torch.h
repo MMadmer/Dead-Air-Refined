@@ -42,7 +42,6 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override; // export to server
-    void net_Import(NET_Packet& P) override; // import from server
 
     void OnH_A_Chield() override;
     void OnH_B_Independent(bool just_before_destroy) override;

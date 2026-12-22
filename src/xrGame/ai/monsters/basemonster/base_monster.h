@@ -73,7 +73,7 @@ public:
     CScriptEntity* cast_script_entity() override { return this; }
     CBaseMonster* cast_base_monster() override { return this; }
     CGameObject* cast_game_object() override { return this; }
-    CInventoryOwner* cast_inventory_owner() override { return CallOfPripyatMode ? nullptr : this; }
+    CInventoryOwner* cast_inventory_owner() override { return nullptr; }
 
 public:
     void renderable_Render(u32 context_id, IRenderable* root) override { return inherited::renderable_Render(context_id, root); }
@@ -96,7 +96,6 @@ public:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     void net_Relcase(IGameObject* O) override;
 
     // save/load server serialization

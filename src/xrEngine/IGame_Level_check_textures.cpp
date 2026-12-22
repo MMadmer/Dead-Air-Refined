@@ -10,9 +10,6 @@ void IGame_Level::LL_CheckTextures()
     Msg("* t-report - lmap: %d, %d K", c_lmaps, m_lmaps / 1024);
     if (m_base > 64 * 1024 * 1024 || c_base > 400)
     {
-        // pcstr msg = "Too many base-textures (limit: 400 textures or 64M).\n        Reduce number of textures
-        // (better) or their resolution (worse).";
-        // Msg ("***FATAL***: %s",msg);
     }
     if (m_lmaps > 32 * 1024 * 1024 || c_lmaps > 8)
     {

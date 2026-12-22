@@ -116,8 +116,6 @@ bool CTeleWhirlwindObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, fl
 }
 void CTeleWhirlwindObject::raise_update()
 {
-    // u32 time=Device.dwTimeGlobal;
-    //	if (time_raise_started + 100000 < time) release();
 }
 
 void CTeleWhirlwindObject::release()
@@ -165,14 +163,9 @@ bool CTeleWhirlwindObject::destroy_object(const Fvector dir, float val)
         D->PhysicallyRemoveSelf();
         D->Destroy(m_telekinesis->OwnerObject()->ID());
 
-        //.		m_telekinesis->add_impact(dir,val*10.f);
-
-        if (IsGameTypeSingle())
-        {
-            m_telekinesis->reserve_impact(D->m_destroyed_obj_visual_names.size());
-            for ([[maybe_unused]] const auto& i : D->m_destroyed_obj_visual_names)
-                m_telekinesis->add_impact(dir, val * 10.f);
-        };
+        m_telekinesis->reserve_impact(D->m_destroyed_obj_visual_names.size());
+        for ([[maybe_unused]] const auto& i : D->m_destroyed_obj_visual_names)
+            m_telekinesis->add_impact(dir, val * 10.f);;
 
         CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(object);
         if (PP)
@@ -229,8 +222,6 @@ void CTeleWhirlwindObject::raise(float step)
         if (mag < mag_eps)
         {
             accel = 0.f;
-            // Fvector zer;zer.set(0,0,0);
-            // E->set_LinearVel(zer);
             dir.random_dir();
         }
         else
@@ -343,11 +334,9 @@ void CTeleWhirlwindObject::keep()
 }
 void CTeleWhirlwindObject::fire(const Fvector& target)
 {
-    // inherited::fire(target);
 }
 void CTeleWhirlwindObject::fire(const Fvector& target, float power)
 {
-    // inherited:: fire(target,power);
 }
 
 void CTeleWhirlwindObject::set_throw_power(float throw_pow) { throw_power = throw_pow; }

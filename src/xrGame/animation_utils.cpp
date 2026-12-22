@@ -13,20 +13,12 @@ anim_bone_fix::~anim_bone_fix()
 }
 void anim_bone_fix::callback(CBoneInstance* BI)
 {
-    //	Fmatrix	m = BI->mTransform;
 
     anim_bone_fix* fix = (anim_bone_fix*)BI->callback_param();
     VERIFY(fix->bone);
     VERIFY(fix->parent);
-    // VERIFY( fix->bone == BI );
     BI->mTransform.mul_43(fix->parent->mTransform, fix->matrix);
 
-    // Fmatrix diff  = Fmatrix().mul_43( Fmatrix().invert( m ) , BI->mTransform );
-
-    // if(diff.c.magnitude() > 0.5f)
-    //{
-    //	int i=0;i++;
-    //}
     R_ASSERT2(_valid(BI->mTransform), "anim_bone_fix::	callback");
 }
 

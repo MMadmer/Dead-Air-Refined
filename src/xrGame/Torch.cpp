@@ -15,7 +15,7 @@
 #include "Inventory.h"
 #include "game_base_space.h"
 
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ActorEffector.h"
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
@@ -132,8 +132,6 @@ void CTorch::Load(LPCSTR section)
 
 void CTorch::SwitchNightVision()
 {
-    if (OnClient())
-        return;
     SwitchNightVision(!m_bNightVisionOn);
 }
 
@@ -211,8 +209,6 @@ void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
 
 void CTorch::Switch()
 {
-    if (OnClient())
-        return;
     bool bActive = !m_switched_on;
     Switch(bActive);
 }
@@ -271,38 +267,27 @@ void CTorch::Switch2(bool light_on)
 
 void CTorch::SetTorchSpot(bool spot)
 {
-    if (OnClient())
-        return;
-
     light_render->set_type(spot ? IRender_Light::SPOT : IRender_Light::POINT);
 }
 
 void CTorch::SetTorchRadius(float value)
 {
-    if (OnClient())
-        return;
-
     light_render->set_cone(deg2rad(value));
     glow_render->set_radius(value);
 }
 
 void CTorch::SetTorchRange(float value)
 {
-    if (!OnClient())
-        light_render->set_range(value);
+    light_render->set_range(value);
 }
 
 void CTorch::SetTorchInertion(float value)
 {
-    if (!OnClient())
-        m_torch_inertion = value;
+    m_torch_inertion = value;
 }
 
 void CTorch::SetTorchColorR(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch_color.r = value;
     light_render->set_color(m_torch_color);
     glow_render->set_color(m_torch_color);
@@ -310,9 +295,6 @@ void CTorch::SetTorchColorR(float value)
 
 void CTorch::SetTorchColorG(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch_color.g = value;
     light_render->set_color(m_torch_color);
     glow_render->set_color(m_torch_color);
@@ -320,9 +302,6 @@ void CTorch::SetTorchColorG(float value)
 
 void CTorch::SetTorchColorB(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch_color.b = value;
     light_render->set_color(m_torch_color);
     glow_render->set_color(m_torch_color);
@@ -330,29 +309,23 @@ void CTorch::SetTorchColorB(float value)
 
 void CTorch::SetTorchColorA(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch_color.a = value;
     light_render->set_color(m_torch_color);
 }
 
 void CTorch::SetTorchOffsetX(float value)
 {
-    if (!OnClient())
-        m_torch_offset.x = value;
+    m_torch_offset.x = value;
 }
 
 void CTorch::SetTorchOffsetY(float value)
 {
-    if (!OnClient())
-        m_torch_offset.y = value;
+    m_torch_offset.y = value;
 }
 
 void CTorch::SetTorchOffsetZ(float value)
 {
-    if (!OnClient())
-        m_torch_offset.z = value;
+    m_torch_offset.z = value;
 }
 
 void CTorch::ApplyAnimationColor()
@@ -374,9 +347,6 @@ void CTorch::ApplyAnimationColor()
 
 void CTorch::SetTorchAnimation(LPCSTR value)
 {
-    if (OnClient())
-        return;
-
     CLAItem* animation = LALib.FindItem(value);
     // A script may take the animation off in the frame it went on, before UpdateCL has read a colour from it (callbacks
     // run in hash order). The beam keeps this moment's colour: without it the hand lamp stayed as black as "no lamp" left it.
@@ -387,30 +357,22 @@ void CTorch::SetTorchAnimation(LPCSTR value)
 
 void CTorch::SetTorchTexture(LPCSTR value)
 {
-    if (OnClient())
-        return;
-
     light_render->set_texture(value);
     glow_render->set_texture(value);
 }
 
 void CTorch::SetTorch2Radius(float value)
 {
-    if (!OnClient())
-        light_render2->set_cone(deg2rad(value));
+    light_render2->set_cone(deg2rad(value));
 }
 
 void CTorch::SetTorch2Range(float value)
 {
-    if (!OnClient())
-        light_render2->set_range(value);
+    light_render2->set_range(value);
 }
 
 void CTorch::SetTorch2ColorR(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch2_color.r = value;
     light_render2->set_color(m_torch2_color);
     light_omni->set_color(m_torch2_color);
@@ -418,9 +380,6 @@ void CTorch::SetTorch2ColorR(float value)
 
 void CTorch::SetTorch2ColorG(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch2_color.g = value;
     light_render2->set_color(m_torch2_color);
     light_omni->set_color(m_torch2_color);
@@ -428,9 +387,6 @@ void CTorch::SetTorch2ColorG(float value)
 
 void CTorch::SetTorch2ColorB(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch2_color.b = value;
     light_render2->set_color(m_torch2_color);
     light_omni->set_color(m_torch2_color);
@@ -438,9 +394,6 @@ void CTorch::SetTorch2ColorB(float value)
 
 void CTorch::SetTorch2ColorA(float value)
 {
-    if (OnClient())
-        return;
-
     m_torch2_color.a = value;
     light_render2->set_color(m_torch2_color);
     light_omni->set_color(m_torch2_color);
@@ -448,20 +401,17 @@ void CTorch::SetTorch2ColorA(float value)
 
 void CTorch::SetTorch2OffsetX(float value)
 {
-    if (!OnClient())
-        torch_extended_config(this).torch2Offset.x = value;
+    torch_extended_config(this).torch2Offset.x = value;
 }
 
 void CTorch::SetTorch2OffsetY(float value)
 {
-    if (!OnClient())
-        torch_extended_config(this).torch2Offset.y = value;
+    torch_extended_config(this).torch2Offset.y = value;
 }
 
 void CTorch::SetTorch2OffsetZ(float value)
 {
-    if (!OnClient())
-        torch_extended_config(this).torch2Offset.z = value;
+    torch_extended_config(this).torch2Offset.z = value;
 }
 
 bool CTorch::torch_active() const { return (m_switched_on); }
@@ -532,8 +482,6 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
 
     if (torch->ID_Parent == 0)
         SwitchNightVision(torch->m_nightvision_active, false);
-    // else
-    //	SwitchNightVision	(false, false);
 
     m_delta_h = fis_zero(m_torch_offset.x) ?
         0.f :
@@ -614,8 +562,7 @@ void CTorch::UpdateCL()
             smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones_Invalidate();
         }
 
-        if (H_Parent()->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE) ||
-            GameID() != eGameIDSingle)
+        if (H_Parent()->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE))
         {
             // near camera
             smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones();
@@ -730,30 +677,8 @@ void CTorch::net_Export(NET_Packet& P)
             F |= eAttached;
     }
     P.w_u8(F);
-    //	Msg("CTorch::net_export - NV[%d]", m_bNightVisionOn);
 }
 
-void CTorch::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-
-    u8 F = P.r_u8();
-    bool new_m_switched_on = !!(F & eTorchActive);
-    bool new_m_bNightVisionOn = !!(F & eNightVisionActive);
-
-    if (new_m_switched_on != m_switched_on)
-        Switch(new_m_switched_on);
-    if (new_m_bNightVisionOn != m_bNightVisionOn)
-    {
-        //		Msg("CTorch::net_Import - NV[%d]", new_m_bNightVisionOn);
-
-        const CActor* pA = smart_cast<const CActor*>(H_Parent());
-        if (pA)
-        {
-            SwitchNightVision(new_m_bNightVisionOn);
-        }
-    }
-}
 bool CTorch::can_be_attached() const
 {
     const CActor* pA = smart_cast<const CActor*>(H_Parent());

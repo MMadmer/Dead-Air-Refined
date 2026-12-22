@@ -85,10 +85,8 @@ void CAI_Rat::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_mov
         else
         {
             if (left_angle(-movement().m_body.target.yaw, -movement().m_body.current.yaw))
-                //					tpGlobalAnimation = m_tRatAnimations.tNormal.tGlobal.tpaIdle[0];
                 tpGlobalAnimation = m_tRatAnimations.tNormal.tGlobal.tpTurnLeft;
             else
-                //					tpGlobalAnimation = m_tRatAnimations.tNormal.tGlobal.tpaIdle[0];
                 tpGlobalAnimation = m_tRatAnimations.tNormal.tGlobal.tpTurnRight;
         }
     }

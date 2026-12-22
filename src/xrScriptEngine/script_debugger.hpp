@@ -86,7 +86,6 @@ protected:
     CDbgScriptThreads* m_threads;
     CDbgLuaHelper* m_lua;
     CScriptCallStack* m_callStack;
-    // static CScriptDebugger *m_pDebugger;
     int m_nMode;
     int m_nLevel; // for step into/over/out
     string_path m_strPathName; // for run_to_line_number

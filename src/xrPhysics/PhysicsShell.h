@@ -71,11 +71,8 @@ public:
     virtual const Fmatrix& XFORM() const { return mXFORM; }
     virtual void get_xform(Fmatrix& form) const { form.set(XFORM()); }
     virtual void InterpolateGlobalTransform(Fmatrix* m) = 0;
-    //	virtual		void			GetGlobalTransformDynamic				(Fmatrix* m) const
-    //= 0;
     virtual void InterpolateGlobalPosition(Fvector* v) = 0;
 
-    virtual void net_Import(NET_Packet& P) = 0;
     virtual void net_Export(NET_Packet& P) = 0;
     virtual void GetGlobalPositionDynamic(Fvector* v) = 0;
     virtual bool isBreakable() = 0;
@@ -111,10 +108,6 @@ public:
     virtual void set_CallbackData(void* cd) = 0;
     virtual void* get_CallbackData() = 0;
     virtual void set_PhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
-    //	virtual		void			get_LinearVel							(Fvector& velocity) const
-    //= 0;
-    //	virtual		void			get_AngularVel							(Fvector& velocity)	const
-    //= 0;
     virtual void set_LinearVel(const Fvector& velocity) = 0;
     virtual void set_AngularVel(const Fvector& velocity) = 0;
     virtual void TransformPosition(const Fmatrix& form, motion_history_state history_state) = 0;
@@ -175,8 +168,6 @@ public:
     virtual CPHFracture& Fracture(u16 num) = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     u16 numberOfGeoms() const override = 0;
-    //	virtual				dBodyID					get_body								()
-    //= 0;
     const Fvector& mass_Center() const override = 0;
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
@@ -279,8 +270,6 @@ public:
     virtual void GetMaxForceAndVelocity(float& force, float& velocity, int axis_num) = 0;
     virtual float GetAxisAngle(int axis_num) = 0;
     virtual float GetAxisAngleRate(int axis_num) = 0;
-    //	virtual		dJointID				GetDJoint					()
-    //=0;
     virtual void GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num) = 0;
     virtual void GetJointSDfactors(float& spring_factor, float& damping_factor) = 0;
     virtual void GetLimits(float& lo_limit, float& hi_limit, int axis_num) = 0;
@@ -386,8 +375,6 @@ public:
     virtual CODEGeom* get_GeomByID(u16 bone_id) = 0;
     virtual void Freeze() = 0;
     virtual void UnFreeze() = 0;
-    virtual void NetInterpolationModeON() = 0;
-    virtual void NetInterpolationModeOFF() = 0;
     virtual void Disable() = 0;
     virtual void DisableCollision() = 0;
     virtual void EnableCollision() = 0;

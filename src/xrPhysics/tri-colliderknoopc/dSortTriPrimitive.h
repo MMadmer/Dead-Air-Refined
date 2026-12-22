@@ -14,7 +14,6 @@
 #include "xrPhysics/debug_output.h"
 #endif
 
-
 IC bool negative_tri_set_ignored_by_positive_tri(
     const Triangle& neg_tri, const Triangle& pos_tri, const Fvector* V_array)
 {
@@ -87,7 +86,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
     Fbox box;
     box.setb(cast_fv(p), AABB);
 
-    // VERIFY( g_pGameLevel );
     CDB::TRI* T_array = inl_ph_world().ObjectSpace().GetStaticTris();
     const Fvector* V_array = inl_ph_world().ObjectSpace().GetStaticVerts();
     // The ground of a voxel terrain changed under what was kept of it: the triangles may be others or gone.
@@ -104,7 +102,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
         aabb.set(AABB);
         aabb.mul(ph_console::ph_tri_query_ex_aabb_rate);
         ///////////////////////////////////////////////////////////////////////////////////////////////
-        // VERIFY( g_pGameLevel );
         XRC.box_query(0, inl_ph_world().ObjectSpace().GetStaticModel(), cast_fv(p), aabb);
 
 #ifdef DEBUG
@@ -204,7 +201,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
 #ifdef DEBUG
         debug_output().dbg_saved_tries_for_active_objects()++;
 #endif
-        // if(ignored_tries[I-B])continue;
 		CDB::TRI* Tr = T_array + *I;
 		const Point vertices[3] = {Point((dReal*)&V_array[Tr->verts[0]]), Point((dReal*)&V_array[Tr->verts[1]]),
 			Point((dReal*)&V_array[Tr->verts[2]])};
@@ -290,8 +286,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                             neg_depth = tri.depth;
                             neg_tri = tri;
                             data->neg_tri = tri.T;
-                            // ret=0;
-                            // if(intersect)*pushing_neg=true;
                         }
                     }
 
@@ -308,8 +302,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                             b_neg_depth = tri.depth;
                             b_neg_tri = tri;
                             data->b_neg_tri = tri.T;
-                            // ret=0;
-                            // if(intersect)*pushing_b_neg=true;
                         }
                     }
                 }
@@ -329,9 +321,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                 pos_tries.push_back(tri);
         }
 	}
-
-    // if(intersect) ret=0;
-    //xr_vector<Triangle>::iterator i;
 
     if (intersect)
     {
@@ -356,11 +345,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
             if (include)
             {
                 VERIFY(neg_tri.T && neg_tri.dist != -dInfinity);
-                // const dReal*
-                // neg_vertices[3]={cast_fp(V_array[neg_tri.T->verts[0]]),cast_fp(V_array[neg_tri.T->verts[1]]),cast_fp(V_array[neg_tri.T->verts[2]])};
-                // neg_tri_contains_point = TriContainPoint(neg_vertices[0],neg_vertices[1],neg_vertices[2],
-                // neg_tri.norm,neg_tri.side0,
-                // neg_tri.side1,p);
                 if (neg_tri_contains_point)
                 {
                     int bret = primitive.CollidePlain(neg_tri.side0, neg_tri.side1, neg_tri.norm, neg_tri.T,
@@ -373,18 +357,6 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                     ret = SetBackTrajectoryCnt(p, last_pos, neg_tri, o1, o2, CONTACT(contact, 0));
             }
         }
-
-        // for(i=pos_tries.begin();pos_tries.end() != i;++i){
-        //	CDB::TRI* T=i->T;
-        //	ret+=dTriPrimitive(
-        //		(const dReal*)&V_array[T->verts[0]],
-        //		(const dReal*)&V_array[T->verts[1]],
-        //		(const dReal*)&V_array[T->verts[2]],
-        //		T,
-        //		o1,
-        //		o2,
-        //		3,
-        //		CONTACT(contact, ret * skip),   skip);
 
         //}
     }

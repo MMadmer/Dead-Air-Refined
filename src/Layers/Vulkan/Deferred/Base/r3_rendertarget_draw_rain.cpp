@@ -42,22 +42,13 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
     // Perform lighting
     {
-        //		phase_accumulator					()	;
-        //		RCache.set_CullMode					(CULL_NONE);
-        //		RCache.set_ColorWriteEnable			()	;
 
         // texture adjustment matrix
         // float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
         float fRange = 1;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        // float			fBias				= 0.00001;
         float fBias = -0.0001f;
         float smapsize = float(RImplementation.o.rain_smapsize);
         float fTexelOffs = (.5f / smapsize);
-        //		float			view_dimX			= float(RainSetup.X.D.maxX-RainSetup.X.D.minX-2)/smapsize;
-        //		float			view_dimY			= float(RainSetup.X.D.maxX-RainSetup.X.D.minX-2)/smapsize;
-        //		float			view_sx				= float(RainSetup.X.D.minX+1)/smapsize;
-        //		float			view_sy				= float(RainSetup.X.D.minY+1)/smapsize;
         float view_dimX = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;
         float view_dimY = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;
         float view_sx = float(RainSetup.X.D[0].minX) / smapsize;
@@ -83,30 +74,19 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         // clouds xform
         Fmatrix m_clouds_shadow;
         {
-            //static float w_shift = 0.0f;
             Fmatrix m_xform;
-            // Fvector			direction	= RainSetup.direction	;
             Fvector normal;
             normal.setHP(1, 0);
-            // w_shift		+=	0.003f*Device.fTimeDelta;
-            // Fvector			position;	position.set(0,0,0);
-            // m_xform.build_camera_dir	(position,direction,normal)	;
             m_xform.identity();
             Fvector localnormal;
             m_xform.transform_dir(localnormal, normal);
             localnormal.normalize();
             m_clouds_shadow.mul(m_xform, Device.mInvView);
-            // m_xform.scale				(0.002f,0.002f,1.f)			;
-            // 			m_xform.scale				(1.f,1.f,1.f)				;
-            // 			m_clouds_shadow.mulA_44		(m_xform)					;
-            // 			m_xform.translate			(localnormal.mul(w_shift))	;
-            // 			m_clouds_shadow.mulA_44		(m_xform)					;
         }
 
         // Make jitter texture
         Fvector2 j0, j1;
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwRenderHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
@@ -121,32 +101,6 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         pv++;
         RImplementation.Vertex.Unlock(3, g_combine_2UV->vb_stride);
         RCache.set_Geometry(g_combine_2UV);
-
-        // setup
-        // RCache.set_Element			(s_accum_direct->E[sub_phase]);
-        // u_setrt	(rt_Normal,NULL,NULL,get_base_zb());
-        // RCache.set_Element			(s_rain->E[0]);
-        // RCache.set_c				("Ldynamic_dir",		L_dir.x,L_dir.y,L_dir.z,0		);
-        //		RCache.set_c				("Ldynamic_color",		L_clr.x,L_clr.y,L_clr.z,L_spec	);
-        // RCache.set_c				("m_shadow",			m_shadow						);
-        // RCache.set_c				("m_sunmask",			m_clouds_shadow					);
-
-        /*
-        // nv-DBT
-        float zMin,zMax;
-        if (SE_SUN_NEAR==sub_phase)	{
-            zMin = 0;
-            zMax = ps_r2_sun_near;
-        } else {
-            zMin = ps_r2_sun_near;
-            zMax = OLES_SUN_LIMIT_27_01_07;
-        }
-        center_pt.mad(Device.vCameraPosition,Device.vCameraDirection,zMin);	Device.mFullTransform.transform	(center_pt);
-        zMin = center_pt.z	;
-
-        center_pt.mad(Device.vCameraPosition,Device.vCameraDirection,zMax);	Device.mFullTransform.transform	(center_pt);
-        zMax = center_pt.z	;
-        */
 
         //	TODO: Use the depth bounds test here
         //		if (u_DBT_enable(zMin,zMax))	{
@@ -177,7 +131,6 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         //	Patch normal
         u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
 
-        // u_setrt	(rt_Normal,NULL,NULL,get_base_zb());
         cmd_list.set_Element(s_rain->E[1]);
         cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
         cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);

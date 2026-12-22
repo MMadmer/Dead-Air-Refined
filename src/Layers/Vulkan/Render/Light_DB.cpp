@@ -161,7 +161,6 @@ void CLight_DB::Update()
 #ifdef DEBUG
         if (E.sun_dir.y >= 0)
         {
-            //			Log("sect_name", E.sect_name.c_str());
             Log("E.sun_dir", E.sun_dir);
             Log("E.wind_direction", E.wind_direction);
             Log("E.wind_velocity", E.wind_velocity);
@@ -180,7 +179,7 @@ void CLight_DB::Update()
         VERIFY2(E.sun_dir.y < 0, "Invalid sun direction settings in evironment-config");
         Fvector dir, pos;
 
-        if (ps_r2_sun_complex && !RImplementation.is_sun_static() && !ShadowOfChernobylMode)
+        if (ps_r2_sun_complex && !RImplementation.is_sun_static())
         {
             // true sunlight direction
             dir.set(E.sun_dir).normalize();

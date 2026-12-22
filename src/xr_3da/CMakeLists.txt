@@ -12,8 +12,6 @@ target_sources(xr_3da PRIVATE
     resource.rc
 
     stalker_cop.ico
-    stalker_cs.ico
-    stalker_soc.ico
 )
 
 if (MSVC)

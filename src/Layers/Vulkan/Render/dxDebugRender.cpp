@@ -85,7 +85,6 @@ void dxDebugRender::NextSceneMode()
 
 void dxDebugRender::ZEnable(bool bEnable)
 {
-    // CHK_DX(HW.pDevice->SetRenderState(gvk::RS_ZENABLE,bEnable));
     RCache.set_Z(bEnable);
 }
 

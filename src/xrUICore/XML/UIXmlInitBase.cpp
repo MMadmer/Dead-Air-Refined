@@ -482,15 +482,6 @@ bool CUIXmlInitBase::InitButton(CUIXml& xml_doc, pcstr path, int index, CUIButto
     if (cpcstr text_hint = xml_doc.ReadAttrib(path, index, "hint", nullptr))
         pWnd->m_hint_text = StringTable().translate(text_hint);
 
-    //float shadowOffsetX = xml_doc.ReadAttribFlt(path, index, "shadow_offset_x", 0);
-    //float shadowOffsetY = xml_doc.ReadAttribFlt(path, index, "shadow_offset_y", 0);
-
-    //float pushOffsetX = xml_doc.ReadAttribFlt(path, index, "push_off_x", 2);
-    //float pushOffsetY = xml_doc.ReadAttribFlt(path, index, "push_off_y", 3);
-
-    //pWnd->SetShadowOffset({ shadowOffsetX, shadowOffsetY });
-    //pWnd->SetPushOffset({ pushOffsetX, pushOffsetY });
-
     return true;
 }
 
@@ -698,20 +689,6 @@ void CUIXmlInitBase::InitAutoStaticGroup(CUIXml& xml_doc, pcstr path, int index,
         }
         node = node->NextSibling();
     }
-    /*
-        CUIStatic* pUIStatic				= NULL;
-        string64							sname;
-        for(int i=0; i<items_num; i++)
-        {
-            pUIStatic						= xr_new<CUIStatic>();
-            InitStatic						(xml_doc, "auto_static", i, pUIStatic);
-            xr_sprintf						(sname,"auto_static_%d", i);
-            pUIStatic->SetWindowName		(sname);
-            pUIStatic->SetAutoDelete		(true);
-            pParentWnd->AttachChild			(pUIStatic);
-            pUIStatic						= NULL;
-        }
-    */
     xml_doc.SetLocalRoot(_stored_root);
 }
 
@@ -866,7 +843,7 @@ bool CUIXmlInitBase::InitFrameLine(CUIXml& xml_doc, pcstr path, int index, CUIFr
     result &= InitTexture(xml_doc, path, index, pWnd, fatal);
 
     // Reapply stretch (previously applied in InitTexture) as a special case
-    const int stretch_default = ClearSkyMode || ShadowOfChernobylMode ? 0 : 1;
+    const int stretch_default = 1;
     const int stretch_flag = xml_doc.ReadAttribInt(path, index, "stretch", stretch_default);
     pWnd->SetStretchTexture(stretch_flag);
 

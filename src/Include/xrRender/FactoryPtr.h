@@ -91,15 +91,3 @@ FACTORY_PTR_INSTANCIATE(RainRender)
 FACTORY_PTR_INSTANCIATE(EnvironmentRender)
 FACTORY_PTR_INSTANCIATE(EnvDescriptorRender)
 FACTORY_PTR_INSTANCIATE(FontRender)
-/*
-void FactoryPtr<IStatsRender>::CreateObject(void)
-{
-    m_pObject = RenderFactory->CreateStatsRender();
-}
-
-void FactoryPtr<IStatsRender>::DestroyObject(void)
-{
-    RenderFactory->DestroyStatsRender(m_pObject);
-    m_pObject = NULL;
-}
-*/

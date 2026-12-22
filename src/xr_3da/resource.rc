@@ -30,10 +30,6 @@ LANGUAGE LANG_NEUTRAL, SUBLANG_DEFAULT
 // remains consistent on all systems.
 IDI_ICON_COP            ICON                    "stalker_cop.ico"
 
-IDI_ICON_CS             ICON                    "stalker_cs.ico"
-
-IDI_ICON_SOC            ICON                    "stalker_soc.ico"
-
 
 #ifdef APSTUDIO_INVOKED
 /////////////////////////////////////////////////////////////////////////////

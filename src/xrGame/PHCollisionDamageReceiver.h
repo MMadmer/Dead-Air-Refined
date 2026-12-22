@@ -3,8 +3,6 @@
 #include "xrPhysics/icollisiondamagereceiver.h"
 
 class CPhysicsShellHolder;
-// struct dContact;
-// struct SGameMtl;
 
 class CPHCollisionDamageReceiver : public ICollisionDamageReceiver
 {

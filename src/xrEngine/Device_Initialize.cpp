@@ -33,22 +33,7 @@ void CRenderDevice::Initialize()
     {
         constexpr SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 
-        int icon = IDI_ICON_COP;
-        pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
-
-        if (ShadowOfChernobylMode)
-        {
-            icon = IDI_ICON_SOC;
-            title = "S.T.A.L.K.E.R.: Shadow of Chernobyl";
-        }
-        else if (ClearSkyMode)
-        {
-            icon = IDI_ICON_CS;
-            title = "S.T.A.L.K.E.R.: Clear Sky";
-        }
-
-        title = READ_IF_EXISTS(pSettingsGrizzly, r_string_wb,
-            "window", "title", title).c_str();
+        const pcstr title = "Dead Air: Refined";
 
         xr_strcpy(Core.ApplicationTitle, title);
         SetSDLSettings(title);
@@ -62,8 +47,7 @@ void CRenderDevice::Initialize()
         SDL_SetWindowHitTest(m_sdlWnd, WindowHitTest, nullptr);
         SDL_SetWindowMinimumSize(m_sdlWnd, 256, 192);
         xrDebug::SetWindowHandler(this);
-        ExtractAndSetWindowIcon(m_sdlWnd, icon);
-
+        ExtractAndSetWindowIcon(m_sdlWnd, IDI_ICON_COP);
     }
 
 #ifdef IMGUI_ENABLE_VIEWPORTS
@@ -77,10 +61,7 @@ void CRenderDevice::Initialize()
     }
 #endif
 
-    if (!GEnv.isDedicatedServer)
-    {
-        seqFrame.Add(&m_editor, -5);
-    }
+    seqFrame.Add(&m_editor, -5);
 }
 
 void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)

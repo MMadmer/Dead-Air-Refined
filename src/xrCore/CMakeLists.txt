@@ -138,14 +138,6 @@ target_sources_grouped(
     FILES
     Crypto/trivial_encryptor.cpp
     Crypto/trivial_encryptor.h
-    Crypto/xr_dsa.cpp
-    Crypto/xr_dsa.h
-    Crypto/xr_dsa_signer.cpp
-    Crypto/xr_dsa_signer.h
-    Crypto/xr_dsa_verifyer.cpp
-    Crypto/xr_dsa_verifyer.h
-    Crypto/xr_sha.cpp
-    Crypto/xr_sha.h
 )
 
 target_sources_grouped(
@@ -193,16 +185,13 @@ target_sources_grouped(
     FILES
     FileCRC32.cpp
     FileCRC32.h
-    FileSystem.cpp
     FileSystem.h
-    FileSystem_borland.cpp
     FS.cpp
     FS.h
     FS_impl.h
     FS_internal.h
     LocatorAPI.cpp
     LocatorAPI.h
-    LocatorAPI_auth.cpp
     LocatorAPI_defs.cpp
     LocatorAPI_defs.h
     log.cpp
@@ -393,8 +382,6 @@ target_sources_grouped(
     Memory/xalloc.h
     xrMemory.cpp
     xrMemory.h
-    #Memory/xrMemory_align.cpp
-    #Memory/xrMemory_align.h
 )
 
 target_sources_grouped(
@@ -433,7 +420,6 @@ target_sources_grouped(
     string_concatenations_inline.h
     xr_resource.h
     xr_shared.cpp
-    xr_shared.h
     xrsharedmem.cpp
     xrsharedmem.h
     xrstring.cpp

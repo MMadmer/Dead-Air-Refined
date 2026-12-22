@@ -29,7 +29,6 @@
 
 const float LOSE_CONTROL_DISTANCE = 0.5f; // fly distance to lose control
 const float CLAMB_DISTANCE = 0.5f;
-//const float CLIMB_GETUP_HEIGHT = 0.3f;
 
 float IC sgn(float v) { return v < 0.f ? -1.f : 1.f; }
 bool test_sides(const Fvector& center, const Fvector& side_dir, const Fvector& fv_dir, const Fvector& box, int tri_id)
@@ -40,7 +39,6 @@ bool test_sides(const Fvector& center, const Fvector& side_dir, const Fvector& f
     Fvector* verts = inl_ph_world().ObjectSpace().GetStaticVerts();
     {
         float dist = cast_fv(tri.norm).dotproduct(center) - tri.dist;
-        // if(dist<0.f)return false;
         //////////////////////////////////////////////tri norm
         float fvn = cast_fv(tri.norm).dotproduct(fv_dir);
         float sg_fvn = sgn(fvn);
@@ -174,13 +172,11 @@ CPHSimpleCharacter::CPHSimpleCharacter()
     b_exist = false;
     m_mass = 70.f;
     m_max_velocity = 5.f;
-    // m_update_time=0.f;
     b_meet_control = false;
     b_jumping = false;
     b_death_pos = false;
     jump_up_velocity = 6.f;
     m_air_control_factor = 0;
-    // m_capture_joint=NULL;
     m_cap = nullptr;
     m_cap_transform = nullptr;
     dVectorSetZero(m_safe_velocity);
@@ -215,11 +211,8 @@ void CPHSimpleCharacter::SetBox(const dVector3& sizes)
         m_cyl_hight = 0.01f;
     const dReal k = 1.20f;
     dReal doun = m_radius * _sqrt(1.f - 1.f / k / k) / 2.f;
-    // m_geom_shell=dCreateCylinder(0,m_radius/k,m_cyl_hight+doun);
     dGeomCylinderSetParams(m_geom_shell, m_radius / k, m_cyl_hight + doun);
-    // m_wheel=dCreateSphere(0,m_radius);
     dGeomSphereSetRadius(m_wheel, m_radius);
-    // m_hat=dCreateSphere(0,m_radius/k);
     dGeomSphereSetRadius(m_hat, m_radius / k);
 
     dGeomSetPosition(m_hat, 0.f, m_cyl_hight, 0.f);
@@ -227,7 +220,6 @@ void CPHSimpleCharacter::SetBox(const dVector3& sizes)
 
     float test_radius = m_radius * 2.f;
     float test_height = test_radius + m_radius / 2.f;
-    // m_cap=dCreateSphere(0,test_radius);
     dGeomSphereSetRadius(m_cap, test_radius);
     dGeomSetPosition(m_cap, 0.f, test_height, 0.f);
 }
@@ -272,17 +264,13 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     dGeomTransformSetCleanup(m_shell_transform, 0);
     m_hat_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_hat_transform, 0);
-    // m_wheel_transform=dCreateGeomTransform(0);
 
     dGeomTransformSetInfo(m_shell_transform, 1);
     dGeomTransformSetInfo(m_hat_transform, 1);
-    // dGeomTransformSetInfo(m_wheel_transform,1);
     ////////////////////////////////////////////////////////////////////////
 
     dGeomSetPosition(m_hat, 0.f, m_cyl_hight, 0.f);
     ////////////////////////////////////////////////////////////////////////
-
-    // dGeomSetPosition(chSphera2,0.f,-0.7f,0.f);
 
     ////////////////////////////////////////////////////////////////////////
     dGeomSetPosition(m_geom_shell, 0.f, m_cyl_hight / 2.f - doun, 0.f);
@@ -313,12 +301,10 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     dBodySetMass(m_body, &m);
 
     m_space = dSimpleSpaceCreate(nullptr);
-    // dGeomGroupAdd(m_geom_group,m_wheel_transform);
     dSpaceAdd(m_space, m_wheel);
 
     dSpaceAdd(m_space, m_shell_transform);
     dSpaceAdd(m_space, m_hat_transform);
-    // dGeomGroupAdd(chRGeomGroup,chRCylinder);
     m_body_interpolation.SetBody(m_body);
 
     float test_radius = m_radius * 2.f;
@@ -347,7 +333,6 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     }
     VERIFY(ph_world);
     SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
-    // SetStaticContactCallBack(CharacterContactShotMark);
     m_elevator_state.SetCharacter(static_cast<CPHCharacter*>(this));
     CPHObject::activate();
     spatial_register();
@@ -463,12 +448,9 @@ void CPHSimpleCharacter::ApplyImpulse(const Fvector& dir, dReal P)
 {
     if (!b_exist || b_external_impulse)
         return;
-    // if(!dBodyIsEnabled(m_body)) dBodyEnable(m_body);
     m_ext_imulse.set(dir);
     if (b_lose_control || b_jumping || b_jump)
     {
-        // m_ext_imulse.y-=3.f			;
-        // m_ext_imulse.normalize_safe()	;
         m_ext_imulse.set(0, -1, 0);
         // P*=0.3f				;
     }
@@ -476,7 +458,6 @@ void CPHSimpleCharacter::ApplyImpulse(const Fvector& dir, dReal P)
     b_lose_control = true;
     b_external_impulse = true;
     m_ext_impuls_stop_step = ph_world->m_steps_num + impulse_time_constant;
-    // m_ext_imulse.set(Fvector().mul(dir,P/fixed_step/impulse_time_constant));
     dBodySetLinearVel(m_body, 0, 0, 0);
     dBodySetForce(
         m_body, m_ext_imulse.x * P / fixed_step, m_ext_imulse.y * P / fixed_step, m_ext_imulse.z * P / fixed_step);
@@ -490,7 +471,6 @@ void CPHSimpleCharacter::ApplyForce(float x, float y, float z)
     Enable();
     // if( !b_external_impulse )
     dBodyAddForce(m_body, x, y, z);
-    // BodyCutForce(m_body,5.f,0.f);
 }
 
 void CPHSimpleCharacter::ApplyForce(const Fvector& dir, float force)
@@ -573,13 +553,6 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
 
 void CPHSimpleCharacter::PhTune(dReal step)
 {
-    // if(b_non_interactive)
-    //{
-    //	dGeomSetBody(m_shell_transform,m_body);
-    //	dGeomSetBody(m_hat_transform,m_body);
-    //	dGeomSetBody(m_wheel,m_body);
-    //	dGeomSetBody(m_cap_transform,m_body);
-    //}
 
     m_last_move.set(cast_fv(dBodyGetPosition(m_body)));
     m_elevator_state.PhTune(step);
@@ -599,9 +572,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
     if ((ud->pushing_neg || ud->pushing_b_neg) && !b_death_pos)
     {
         b_death_pos = true;
-        //#ifdef DEBUG
-        //		Msg("death pos %f2.2,%f2.2,%f2.2",ud->last_pos[0],ud->last_pos[1],ud->last_pos[2]);
-        //#endif
         Fvector pos;
         pos.set(cast_fv(dBodyGetPosition(m_body)));
         Fvector d;
@@ -610,7 +580,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
         pos.sub(d);
         if (!ud->pushing_b_neg)
         {
-            // Fvector movement;movement.sub(cast_fv(dGeomGetPosition(m_wheel)),cast_fv(ud->last_pos));
 
             dVectorSet(m_death_position, cast_fp(pos));
         }
@@ -698,9 +667,7 @@ void CPHSimpleCharacter::PhTune(dReal step)
         b_lose_control = true;
         b_depart_control = true;
         dBodySetLinearVel(m_body, m_jump_accel.x, m_jump_accel.y, m_jump_accel.z); // vel[1]+
-        // Log("jmp",m_jump_accel);
         dVectorSet(m_jump_depart_position, dBodyGetPosition(m_body));
-        // m_jump_accel=m_acceleration;
         b_jump = false;
         b_jumping = true;
         m_elevator_state.Depart();
@@ -712,9 +679,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
     ApplyAcceleration();
 
     dReal* chVel = const_cast<dReal*>(dBodyGetLinearVel(m_body));
-    // if(b_jump)
-    //	dBodyAddForce(m_body,0.f,m_control_force[1],0.f);//+2.f*9.8f*70.f
-    // else
     dMass m;
     dBodyGetMass(m_body, &m);
     if (is_control)
@@ -746,12 +710,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
                 color_xrgb(255, 0, 0));
         }
 #endif
-        // if(b_clamb_jump){
-        // accurate_normalize(m_control_force);
-        // dReal proj=dDOT(m_control_force,chVel);
-        // if(proj<0.f)
-        //		dBodyAddForce(m_body,-chVel[0]*500.f,-chVel[1]*500.f,-chVel[2]*500.f);
-        //		}
     }
 
     if (b_jumping)
@@ -786,12 +744,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
             }
         }
     }
-    // else
-    // dBodyAddForce(m_body,-chVel[0]*10.f,-20.f*70.f*(!is_contact),-chVel[2]*10.f);
-
-    // if(b_depart&&!b_clamb_jump&&!b_jump&&!b_jumping&&is_control&&!b_external_impulse&&!m_elevator_state.Active()){
-    //		dBodyAddForce(m_body,0,-m.mass*ph_world->Gravity()/fixed_step,0);
-    //}
 
     BodyCutForce(m_body, 5.f, 0.f);
 //
@@ -811,7 +763,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
 
 const float CHWON_ACCLEL_SHIFT = 0.4f;
 const float CHWON_AABB_FACTOR = 1.f;
-//const float CHWON_ANG_COS = M_SQRT1_2;
 const float CHWON_CALL_UP_SHIFT = 0.05f;
 const float CHWON_CALL_FB_HIGHT = 1.5f;
 const float CHWON_AABB_FB_FACTOR = 1.f;
@@ -840,7 +791,6 @@ bool CPHSimpleCharacter::ValidateWalkOnObject()
             dFabs(dif[1]) > CLAMB_DISTANCE)
         {
             b_clamb_jump = false;
-            //	dBodySetLinearVel(m_body,0.f,0.f,0.f);
         }
     }
 
@@ -849,10 +799,6 @@ bool CPHSimpleCharacter::ValidateWalkOnObject()
         (m_wall_contact_normal[1] < M_SQRT1_2) &&
         !b_side_contact) //&& dDOT(m_wall_contact_normal,m_ground_contact_normal)<.9f
     {
-        // if( dDOT(m_wall_contact_normal,m_ground_contact_normal)<.999999f)
-        // dVector3
-        // diff={m_wall_contact_normal[0]-m_ground_contact_normal[0],m_wall_contact_normal[1]-m_ground_contact_normal[1],m_wall_contact_normal[2]-m_ground_contact_normal[2]};
-        // if( dDOT(diff,diff)>0.001f)
         if (((m_wall_contact_position[0] - m_ground_contact_position[0]) * m_control_force[0] +
                 (m_wall_contact_position[2] - m_ground_contact_position[2]) * m_control_force[2]) > 0.05f &&
             m_wall_contact_position[1] - m_ground_contact_position[1] > 0.01f)
@@ -875,8 +821,6 @@ bool CPHSimpleCharacter::ValidateWalkOnMesh()
     AABB.z = m_radius;
 
     AABB_forbid.set(AABB);
-    // AABB_forbid.x*=0.7f;
-    // AABB_forbid.z*=0.7f;
     AABB_forbid.y += m_radius;
     AABB_forbid.mul(CHWON_AABB_FB_FACTOR);
 
@@ -905,7 +849,6 @@ bool CPHSimpleCharacter::ValidateWalkOnMesh()
     query.get_CD(q_c, q_d);
 
     XRC.box_query(0, inl_ph_world().ObjectSpace().GetStaticModel(), q_c, q_d);
-    // Fvector fv_dir;fv_dir.mul(accel,1.f/mag);
     Fvector sd_dir;
     sd_dir.set(-accel.z, 0, accel.x);
     Fvector obb_fb;
@@ -926,14 +869,12 @@ bool CPHSimpleCharacter::ValidateWalkOnMesh()
     }
 #endif
 
-    // if(XRC.r_end()!=XRC.r_begin()) return false;
     for (auto &Res : *XRC.r_get())
     {
         SGameMtl* m = GMLib.GetMaterialByIdx(Res.material);
         // A null material is a bad index; treat the triangle as passable rather than read it.
         if (!m || m->Flags.test(SGameMtl::flPassable))
             continue;
-        // CDB::TRI* T = T_array + Res->id;
         Point vertices[3] = {
             Point((dReal*)&Res.verts[0]), Point((dReal*)&Res.verts[1]), Point((dReal*)&Res.verts[2])};
         if (__aabb_tri(Point((float*)&center_forbid), Point((float*)&AABB_forbid), vertices))
@@ -949,10 +890,6 @@ bool CPHSimpleCharacter::ValidateWalkOnMesh()
                 b_side_contact = true;
                 return false;
             }
-            // cast_fv(side0).sub(Res->verts[1],Res->verts[0]);
-            // cast_fv(side1).sub(Res->verts[2],Res->verts[1]);
-            // dCROSS(norm,=,side0,side1);//optimize it !!!
-            // cast_fv(norm).normalize();
 
             // if(dDOT(norm,(float*)&accel)<-CHWON_ANG_COS)
         }
@@ -960,7 +897,6 @@ bool CPHSimpleCharacter::ValidateWalkOnMesh()
 
     for (auto &Res : *XRC.r_get())
     {
-        // CDB::TRI* T = T_array + Res->id;
         SGameMtl* m = GMLib.GetMaterialByIdx(Res.material);
         // A null material is a bad index; treat the triangle as passable rather than read it.
         if (!m || m->Flags.test(SGameMtl::flPassable))
@@ -1070,12 +1006,8 @@ static const float pull_force = 25.f;
 void CPHSimpleCharacter::ApplyAcceleration()
 {
     dVectorSetZero(m_control_force);
-    // if(m_max_velocity<EPS) return;
     dMass m;
     dBodyGetMass(m_body, &m);
-
-    // if(b_jump)
-    //	m_control_force[1]=60.f*m.mass*2.f;
 
     if (b_lose_control)
     {
@@ -1091,7 +1023,6 @@ void CPHSimpleCharacter::ApplyAcceleration()
             m_elevator_state.GetControlDir(*(Fvector*)accel);
         if (m_elevator_state.ClimbingState())
         {
-            // dVectorSet(m_control_force,accel);
             if (m_elevator_state.GetControlDir(*(Fvector*)m_control_force))
             {
                 dVectorMul(m_control_force, m_friction_factor * m.mass * pull_force * 2.f);
@@ -1235,7 +1166,6 @@ void CPHSimpleCharacter::SetMas(dReal mass)
     if (!b_exist)
         return;
     dMass m;
-    // dMassSetBox(&m,1,1000000.f,1000000.f,1000000.f);
     dMassSetSphere(&m, 1, 1000000.f / 2.f);
     dMassAdjust(&m, mass);
     dBodySetMass(m_body, &m);
@@ -1251,7 +1181,6 @@ EEnvironment CPHSimpleCharacter::CheckInvironment()
     // if(b_on_ground||(is_control&&!b_lose_control))
     if (b_lose_control)
         return peInAir;
-    // else									 return peAtWall;
     else if (m_elevator_state.ClimbingState())
         return peAtWall;
 
@@ -1270,34 +1199,6 @@ void CPHSimpleCharacter::SetPhysicsRefObject(IPhysicsShellHolder* ref_object)
     }
 }
 
-/*
-void CPHSimpleCharacter::CaptureObject(dBodyID body,const dReal* anchor)
-{
-    m_capture_joint=dJointCreateBall(0,0);
-    Island().AddJoint(m_capture_joint);
-    dJointAttach(m_capture_joint,m_body,body);
-    dJointSetBallAnchor(m_capture_joint,anchor[0],anchor[1],anchor[2]);
-    dJointSetFeedback(m_capture_joint,&m_capture_joint_feedback);
-}
-*/
-/*
-void CPHSimpleCharacter::CapturedSetPosition(const dReal* position)
-{
-    //if(!m_capture_joint) return;
-    //dJointSetBallAnchor(m_capture_joint,position[0],position[1],position[2]);
-}
-
-void CPHSimpleCharacter::CheckCaptureJoint()
-{
-    //m_capture_joint_feedback
-}
-
-void CPHSimpleCharacter::doCaptureExist(bool& do_exist)
-{
-    do_exist=!!m_capture_joint;
-}
-*/
-// float max_hit_vel_limit = 3000.f;
 void CPHSimpleCharacter::SafeAndLimitVelocity()
 {
     const float* linear_velocity = dBodyGetLinearVel(m_body);
@@ -1328,7 +1229,6 @@ void CPHSimpleCharacter::SafeAndLimitVelocity()
                     ll_limit = l_limit / mxa;
                 }
             }
-            // clamp(ll_limit,0.f,max_hit_vel_limit);
             if (ll_limit > l_limit)
                 l_limit = ll_limit;
         }
@@ -1472,28 +1372,15 @@ u16 CPHSimpleCharacter::RetriveContactBone()
         collide::rqtBoth); // CDB::OPT_ONLYFIRST CDB::OPT_ONLYNEAREST
     RQR.r_clear();
     u16 contact_bone = 0;
-    //	IGameObject* object		=	smart_cast<IGameObject*>(m_phys_ref_object);
-    // VERIFY	(object)	;
     VERIFY(!fis_zero(Q.dir.square_magnitude()));
     if (inl_ph_world().ObjectSpace().RayQuery(RQR, m_phys_ref_object->ObjectCollisionModel(), Q))
     {
         collide::rq_result* R = RQR.r_begin();
         contact_bone = (u16)R->element;
-        // int y=result.r_count();
-        // for (int k=0; k<y; ++k)
-        //{
-        //	ICollisionForm::RayQuery::Result* R = result.r_begin()+k;
-        //	if(is_Door(R->element,i))
-        //	{
-        //		i->second.Use();
-        //		return false;
 
-        //	}
-        //}
     }
     else
     {
-        // IKinematics* K=smart_cast<IKinematics*>(m_phys_ref_object->ObjectVisual());
         IKinematics* K = m_phys_ref_object->ObjectKinematics();
         u16 count = K->LL_BoneCount();
         CBoneInstance* bone_instances = &K->LL_GetBoneInstance(0);
@@ -1533,8 +1420,6 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
     const dGeomID g1 = c->geom.g1;
     const dGeomID g2 = c->geom.g2;
     bool bo1 = (g1 == m_wheel) || g1 == m_cap_transform || g1 == m_shell_transform || g1 == m_hat_transform;
-
-    // SGameMtl* tri_material=GMLib.GetMaterialByIdx((u16)c->surface.mode);
 
     u16 contact_material = bo1 ? material_idx_2 : material_idx_1;
     SGameMtl* tri_material = GMLib.GetMaterialByIdx(contact_material);
@@ -1611,9 +1496,6 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
     }
 
     foot_material_update(ph_foot_material(contact_material, feet), ph_foot_material(foot_material_idx, feet));
-
-    // if(!((g1==m_wheel) || (g2==m_wheel)||(m_elevator_state.ClimbingState())  ))//
-    //	return;
 
     // Step assist may climb static geometry and free bodies (corpses, props), but a live
     // character capsule must keep blocking, so its contacts are never marked steppable.
@@ -1827,7 +1709,6 @@ u16 CPHSimpleCharacter::DamageInitiatorID() const
         if (ds)
             ret = ds->Initiator();
     }
-    //	return u16(-1);
 
     if (ret == u16(-1))
         ret = m_phys_ref_object->ObjectID();
@@ -1857,8 +1738,6 @@ void CPHSimpleCharacter::SCollisionDamageInfo::Construct()
     m_hit_type = ALife::eHitTypeStrike;
     // m_damege_contact;
 
-    // m_dmc_signum;
-    // m_dmc_type;
 }
 float CPHSimpleCharacter::SCollisionDamageInfo::ContactVelocity() const
 {
@@ -1873,16 +1752,6 @@ void CPHSimpleCharacter::SCollisionDamageInfo::HitDir(Fvector& dir) const
         m_damege_contact.geom.normal[2] * m_dmc_signum);
 }
 
-// u16 CPHSimpleCharacter::SCollisionDamageInfo::DamageInitiatorID() const
-//{
-//	//if(!m_object)
-//				//return u16(-1);
-//	IPhysicsShellHolder* object =static_cast<IPhysicsShellHolder*>(Level().Objects.net_Find(m_obj_id));
-//	if(!object)return u16(-1);
-//	IDamageSource* ds=m_object->cast_IDamageSource();
-//	if(ds) return ds->Initiator();
-//	return u16(-1);
-//}
 void CPHSimpleCharacter::SCollisionDamageInfo::Reinit()
 {
     // m_damege_contact;
@@ -1892,8 +1761,6 @@ void CPHSimpleCharacter::SCollisionDamageInfo::Reinit()
     m_contact_velocity = 0;
     is_initiated = false;
 
-    // float					m_dmc_signum;
-    // enum{ctStatic,ctObject}	m_dmc_type;
 }
 bool CPHSimpleCharacter::GetAndResetInitiated()
 {
@@ -1910,15 +1777,6 @@ void CPHSimpleCharacter::GetSmothedVelocity(Fvector& vvel)
     }
     vvel.set(m_last_move);
 
-    // if(IsEnabled()&&m_count<m_frames)
-    //{
-    //	vvel.set(m_mean_velocity.sum);
-    //	vvel.mul(1.f/(m_frames-m_count)/fixed_step);
-    //}
-    // else
-    //{
-    //	GetSavedVelocity(vvel);
-    //}
 }
 
 CElevatorState* CPHSimpleCharacter::ElevatorState() { return &m_elevator_state; }
@@ -1968,7 +1826,6 @@ bool CPHSimpleCharacter::UpdateRestrictionType(CPHCharacter* ach)
     ach->Enable();
     Enable();
     restrictor_depth = 0.f;
-    // bool state=IsEnabled();
 
     ph_world->Freeze();
     ERestrictionType old = m_restriction_type;
@@ -1982,17 +1839,14 @@ bool CPHSimpleCharacter::UpdateRestrictionType(CPHCharacter* ach)
         RemoveObjectContactCallback(TestRestrictorContactCallbackFun);
         ph_world->UnFreeze();
         ach->SwitchInInitContact();
-        // if(!state)Disable();
         return true;
     }
     u16 num_steps = 2 * (u16)iCeil(restrictor_depth / resolve_depth);
     for (u16 i = 0; num_steps > i; ++i)
     {
-        // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
         restrictor_depth = 0.f;
         ach->Enable();
         Enable();
-        // ach->ApplyForce(0,ph_world->Gravity()*ach->Mass(),0);
         ph_world->Step();
 
         if (restrictor_depth < resolve_depth)
@@ -2000,14 +1854,12 @@ bool CPHSimpleCharacter::UpdateRestrictionType(CPHCharacter* ach)
             RemoveObjectContactCallback(TestRestrictorContactCallbackFun);
             ph_world->UnFreeze();
             ach->SwitchInInitContact();
-            // if(!state)Disable();
             return true;
         }
     }
     RemoveObjectContactCallback(TestRestrictorContactCallbackFun);
     ach->SwitchInInitContact();
     ph_world->UnFreeze();
-    // if(!state)Disable();
     m_new_restriction_type = old;
 #ifdef DEBUG
     if (debug_output().ph_dbg_draw_mask1().test(ph_m1_DbgActorRestriction))
@@ -2069,8 +1921,6 @@ const float material_pick_upset = 0.5f;
 const float material_update_tolerance = 0.1f;
 void CPHSimpleCharacter::update_last_material()
 {
-    // if( ignore_material( *p_lastMaterialIDX ) )
-    //{
     Fvector pos;
     GetPosition(pos);
     pos.y += material_pick_upset;

@@ -40,7 +40,6 @@ public:
     void OnEvent(NET_Packet& P, u16 type) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void net_Import(NET_Packet& P) override; // import from server
     void net_Export(NET_Packet& P) override; // export to server
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
@@ -53,13 +52,8 @@ public:
 
 public:
     ////////// network //////////////////////////////////////////////////
-    void make_Interpolation() override;
-    void PH_B_CrPr() override; // actions & operations before physic correction-prediction steps
-    void PH_I_CrPr() override; // actions & operations after correction before prediction steps
 #ifdef DEBUG
-    void PH_Ch_CrPr() override; //
 #endif
-    void PH_A_CrPr() override; // actions & operations after phisic correction-prediction steps
     bool NeedToDestroyObject() const override;
 
 protected:

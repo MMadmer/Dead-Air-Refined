@@ -159,8 +159,6 @@ void CPHCommander::remove_call(PHCALL_I i)
         float m = f.magnitude();
         if (m > EPS_S)
             f.mul(1.f / m);
-        //Msg(" const force removed: force: %f,  remove step: %u  world step: %u, dir(%f, %f, %f) ",
-        //    m, esc->step(), (u32)ph_world->StepsNum(), VPUSH(f));
     }
 #endif
     delete_call(*i);

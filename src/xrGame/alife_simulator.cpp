@@ -23,8 +23,7 @@
 
 LPCSTR alife_section = "alife";
 
-
-CALifeSimulator::CALifeSimulator(IPureServer* server, shared_str* command_line)
+CALifeSimulator::CALifeSimulator(xrServer* server, shared_str* command_line)
     : CALifeSimulatorBase(server, alife_section), CALifeUpdateManager(server, alife_section),
       CALifeInteractionManager(server, alife_section)
 {
@@ -82,7 +81,6 @@ void CALifeSimulator::destroy()
 
 void CALifeSimulator::setup_simulator(CSE_ALifeObject* object)
 {
-    //  VERIFY2                     (!object->m_alife_simulator,object->s_name_replace);
     object->m_alife_simulator = this;
 }
 

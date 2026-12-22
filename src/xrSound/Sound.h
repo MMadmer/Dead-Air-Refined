@@ -308,7 +308,6 @@ using CSound_UserDataPtr = resptr_core<CSound_UserData, resptr_base<CSound_UserD
 struct CSound final : public xr_resource
 {
 public:
-    //shared_str nm;
     CSound_source* handle{}; //!< Pointer to wave-source interface
     CSound_emitter* feedback{}; //!< Pointer to emitter, automatically clears on emitter-stop
 

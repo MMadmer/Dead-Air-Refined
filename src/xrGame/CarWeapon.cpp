@@ -73,7 +73,6 @@ CCarWeapon::CCarWeapon(CPhysicsShellHolder* obj)
 CCarWeapon::~CCarWeapon()
 {
     delete_data(m_Ammo);
-    //.	m_object->processing_deactivate		();
 }
 
 void CCarWeapon::Load(LPCSTR section)
@@ -129,7 +128,6 @@ void CCarWeapon::UpdateFire()
 void CCarWeapon::Render_internal() { RenderLight(); }
 void CCarWeapon::SetBoneCallbacks()
 {
-    //	m_object->PPhysicsShell()->EnabledCallbacks(FALSE);
 
     CBoneInstance& biX = smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(m_rotate_x_bone);
     biX.set_callback(bctCustom, BoneCallbackX, this);
@@ -144,7 +142,6 @@ void CCarWeapon::ResetBoneCallbacks()
     CBoneInstance& biY = smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(m_rotate_y_bone);
     biY.reset_callback();
 
-    //	m_object->PPhysicsShell()->EnabledCallbacks(TRUE);
 }
 
 void CCarWeapon::UpdateBarrelDir()
@@ -206,7 +203,7 @@ void CCarWeapon::FireEnd()
 void CCarWeapon::OnShot()
 {
     FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase,
-        *m_Ammo, m_object->ID(), m_object->ID(), SendHitAllowed(m_object), ::Random.randI(0,30));
+        *m_Ammo, m_object->ID(), m_object->ID(), ::Random.randI(0,30));
 
     StartShotParticles();
 

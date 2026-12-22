@@ -49,10 +49,7 @@ void CBottleItem::BreakToPieces()
     }
 
     //ликвидировать сам объект
-    if (Local())
-    {
-        DestroyObject();
-    }
+    DestroyObject();
 }
 
 void CBottleItem::Hit(SHit* pHDS)
@@ -62,11 +59,8 @@ void CBottleItem::Hit(SHit* pHDS)
     if (pHDS->damage() > bottleBreakPower)
     {
         // Generate Expode event
-        if (Local())
-        {
-            NET_Packet P;
-            u_EventGen(P, GE_GRENADE_EXPLODE, ID());
-            u_EventSend(P);
-        };
+        NET_Packet P;
+        u_EventGen(P, GE_GRENADE_EXPLODE, ID());
+        u_EventSend(P);;
     }
 }

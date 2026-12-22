@@ -17,32 +17,6 @@ int CConsole::InputCallback(ImGuiInputTextCallbackData* data)
     case ImGuiInputTextFlags_CallbackCompletion:
     {
         // Shift + Tab doesn't result in the callback call :(
-        /*if (ImGui::IsKeyDown(ImGuiMod_Shift))
-        {
-            constexpr pcstr radmin_cmd_name = "ra ";
-
-            pcstr edt = data->Buf;
-            const bool b_ra = edt == strstr(edt, radmin_cmd_name);
-            const size_t offset = b_ra ? xr_strlen(radmin_cmd_name) : 0;
-
-            vecCMD_IT it = Commands.lower_bound(edt + offset);
-            if (it != Commands.begin())
-            {
-                --it;
-                IConsole_Command& cc = *it->second;
-                pcstr name_cmd = cc.Name();
-                size_t name_cmd_size = xr_strlen(name_cmd);
-                const size_t size = offset + name_cmd_size + 2;
-                pstr new_str = static_cast<pstr>(xr_alloca(size * sizeof(char)));
-
-                xr_strcpy(new_str, size, (b_ra) ? radmin_cmd_name : "");
-                xr_strcat(new_str, size - offset, name_cmd);
-                data->CursorPos = 0;
-                data->BufTextLen = 0;
-                data->InsertChars(0, new_str, new_str + size);
-            }
-        }
-        else*/
         {
             shared_str out_str;
 

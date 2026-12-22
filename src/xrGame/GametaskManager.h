@@ -46,7 +46,6 @@ public:
     void UpdateTasks();
 
     CGameTask* ActiveTask(ETaskType type = eTaskTypeStoryline);
-    //void SetActiveTask(const TASK_ID& id, ETaskType type = eTaskTypeStoryline);
     void SetActiveTask(CGameTask* task);
     void SetActiveTask(CGameTask* task, TASK_OBJECTIVE_ID objective_id);
     u32 ActualFrame() const { return m_actual_frame; }

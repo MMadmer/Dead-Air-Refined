@@ -20,7 +20,6 @@
 void CSE_ALifeDynamicObject::on_spawn()
 {
 #ifdef DEBUG
-//	Msg			("[LSS] spawning object [%d][%d][%s][%s]",ID,ID_Parent,name(),name_replace());
 #endif
 }
 
@@ -192,10 +191,6 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
     CSE_ALifeDynamicObjectVisual* object = (this);
 
     NET_Packet tNetPacket;
-    ClientID clientID;
-    clientID.set(
-        object->alife().server().GetServerClient() ? object->alife().server().GetServerClient()->ID.value() : 0);
-
     ALife::OBJECT_IT I = object->children.begin();
     ALife::OBJECT_IT E = object->children.end();
     for (; I != E; ++I)
@@ -218,7 +213,7 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
 
         l_tpALifeDynamicObject->o_Position = object->o_Position;
         l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
-        object->alife().server().Process_spawn(tNetPacket, clientID, FALSE, l_tpALifeInventoryItem->base());
+        object->alife().server().Process_spawn(tNetPacket, l_tpALifeInventoryItem->base());
         l_tpALifeDynamicObject->s_flags._and (u16(-1) ^ M_SPAWN_UPDATE);
         l_tpALifeDynamicObject->m_bOnline = true;
     }
@@ -272,7 +267,6 @@ void CSE_ALifeInventoryBox::add_offline(
         }
         child->clear_client_data();
         object->alife().graph().add(child, child->m_tGraphID, false);
-        //		object->alife().graph().attach	(*object,inventory_item,child->m_tGraphID,true);
         alife().graph().remove(child, child->m_tGraphID);
         children.push_back(child->ID);
         child->ID_Parent = ID;

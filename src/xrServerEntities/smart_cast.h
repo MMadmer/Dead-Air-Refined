@@ -35,8 +35,6 @@
 #define DO_NOT_DECLARE_TYPE_LIST
 #endif
 
-#ifdef XRGAME_EXPORTS
-
 // The table below is the engine's own dynamic_cast accelerator: for a declared pair
 // (target, source, method) smart_cast calls source->method() instead of walking RTTI.
 // It is only correct while every class that derives from the target answers that method
@@ -73,7 +71,6 @@ DECLARE_SPECIALIZATION(IRenderVisual, IKinematics, dcast_RenderVisual);
 #undef cast_type_list
 #define cast_type_list save_cast_list(IRenderVisual, IKinematics)
 
-#ifndef DO_NOT_DECLARE_TYPE_LIST
 class ENGINE_API ISpatial;
 namespace Feel
 {
@@ -85,7 +82,6 @@ extern Feel::Sound* SmartDynamicCast::smart_cast<Feel::Sound, ISpatial>(ISpatial
 add_to_cast_list(Feel__Sound, ISpatial);
 #undef cast_type_list
 #define cast_type_list save_cast_list(Feel__Sound, ISpatial)
-#endif
 
 DECLARE_SPECIALIZATION(IRenderable, ISpatial, dcast_Renderable);
 #undef cast_type_list
@@ -99,13 +95,11 @@ DECLARE_SPECIALIZATION(IGameObject, ISpatial, dcast_GameObject);
 #undef cast_type_list
 #define cast_type_list save_cast_list(IGameObject, ISpatial)
 
-#ifndef DO_NOT_DECLARE_TYPE_LIST
 class IGameObject;
 class CGameObject;
 add_to_cast_list(CGameObject, IGameObject);
 #undef cast_type_list
 #define cast_type_list save_cast_list(CGameObject, IGameObject)
-#endif
 
 DECLARE_SPECIALIZATION(CEntity, CGameObject, cast_entity);
 #undef cast_type_list
@@ -168,15 +162,6 @@ DECLARE_SPECIALIZATION(IInputReceiver, CGameObject, cast_input_receiver);
 DECLARE_SPECIALIZATION(CWeaponAmmo, CInventoryItem, cast_weapon_ammo);
 #undef cast_type_list
 #define cast_type_list save_cast_list(CWeaponAmmo, CInventoryItem)
-/*
-        DECLARE_SPECIALIZATION	(CCameraShotEffector, CCameraEffector,		cast_effector_shot);
-#		undef cast_type_list
-#		define cast_type_list save_cast_list	(CCameraShotEffector,		CCameraEffector)
-
-        DECLARE_SPECIALIZATION	(CEffectorZoomInertion,	CCameraEffector,	cast_effector_zoom_inertion);
-#		undef cast_type_list
-#		define cast_type_list save_cast_list	(CEffectorZoomInertion,	CCameraEffector)
-*/
 DECLARE_SPECIALIZATION(CParticlesPlayer, CGameObject, cast_particles_player);
 #undef cast_type_list
 #define cast_type_list save_cast_list(CParticlesPlayer, CGameObject)
@@ -231,8 +216,6 @@ DECLARE_SPECIALIZATION(CEatableItem, CInventoryItem, cast_eatable_item);
 DECLARE_SPECIALIZATION(CBaseMonster, CGameObject, cast_base_monster);
 #undef cast_type_list
 #define cast_type_list save_cast_list(CBaseMonster, CGameObject)
-
-#endif
 
 DECLARE_SPECIALIZATION(CSE_Abstract, CSE_ALifeInventoryItem, cast_abstract);
 #undef cast_type_list
@@ -334,9 +317,7 @@ DECLARE_SPECIALIZATION(CSE_ALifeItemPDA, CSE_Abstract, cast_item_pda);
 #undef cast_type_list
 #define cast_type_list save_cast_list(CSE_ALifeItemPDA, CSE_Abstract)
 
-#ifndef DO_NOT_DECLARE_TYPE_LIST
 #include "smart_cast_impl1.h"
-#endif
 #endif // PURE_DYNAMIC_CAST
 
 #endif // SMART_CAST_H

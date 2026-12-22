@@ -15,7 +15,6 @@
     B* SmartDynamicCast::smart_cast<B, A>(A* p)\
     { return p->C(); };
 
-#ifdef XRGAME_EXPORTS
 template <>
 CGameObject* SmartDynamicCast::smart_cast<CGameObject, IGameObject>(IGameObject* p)
 { return static_cast<CGameObject*>(p); }
@@ -23,4 +22,3 @@ CGameObject* SmartDynamicCast::smart_cast<CGameObject, IGameObject>(IGameObject*
 template <>
 Feel::Sound* SmartDynamicCast::smart_cast<Feel::Sound, ISpatial>(ISpatial* p)
 { return (p->dcast_FeelSound()); }
-#endif

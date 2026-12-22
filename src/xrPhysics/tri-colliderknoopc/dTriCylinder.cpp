@@ -36,10 +36,6 @@ bool dcTriListCollider::circleLineIntersection(
 
         dVector3 O1 = {lp[0] + lv[0] * t1, lp[1] + lv[1] * t1, lp[2] + lv[2] * t1};
         dVector3 O2 = {lp[0] + lv[0] * t2, lp[1] + lv[1] * t2, lp[2] + lv[2] * t2};
-        // dVector3 test1={O1[0]-cp[0],O1[1]-cp[1],O1[2]-cp[2]};
-        // dVector3 test2={O2[0]-cp[0],O2[1]-cp[1],O2[2]-cp[2]};
-        // dReal t=_sqrt(dDOT(test1,test1));
-        // t=_sqrt(dDOT(test2,test2));
 
         dReal cpPr = sign * dDOT(cn, cp);
 
@@ -90,11 +86,7 @@ int dcTriListCollider::dSortedTriCyl(const dReal* triSideAx0, const dReal* triSi
     // sepparation along tri plane normal;///////////////////////////////////////
     ////////////////////////////////////////////////////////////////////////////
 
-    // cos0=dDOT14(triAx,R+0);
     cos1 = dFabs(dDOT14(triAx, R + 1));
-    // cos2=dDOT14(triAx,R+2);
-
-    // sin1=_sqrt(cos0*cos0+cos2*cos2);
 
     ////////////////////////
     // another way //////////
@@ -262,7 +254,6 @@ IC bool dcTriListCollider::cylinderCrossesLine(
 int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2, Triangle* T, dxGeom* o1, dxGeom* o2,
     int flags, dContactGeom* contact, int skip)
 {
-    // VERIFY (skip >= (int)sizeof(dContactGeom));
     VERIFY(dGeomGetClass(o1) == dCylinderClassUser);
 
     const dReal* R = dGeomGetRotation(o1);
@@ -283,19 +274,13 @@ int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2
     dVector3 triSideAx0 = {T->side0[0], T->side0[1], T->side0[2]}; //{v1[0]-v0[0],v1[1]-v0[1],v1[2]-v0[2]};
     dVector3 triSideAx1 = {T->side1[0], T->side1[1], T->side1[2]}; //{v2[0]-v1[0],v2[1]-v1[1],v2[2]-v1[2]};
     dVector3 triSideAx2 = {v0[0] - v2[0], v0[1] - v2[1], v0[2] - v2[2]};
-    // dCROSS(triAx,=,triSideAx0,triSideAx1);
     int code = 0;
     dReal signum, outDepth, cos0, cos1, cos2, sin1;
     ////////////////////////////////////////////////////////////////////////////
     // sepparation along tri plane normal;///////////////////////////////////////
     ////////////////////////////////////////////////////////////////////////////
-    // accurate_normalize(triAx);
 
-    // cos0=dDOT14(triAx,R+0);
     cos1 = dFabs(dDOT14(triAx, R + 1));
-    // cos2=dDOT14(triAx,R+2);
-
-    // sin1=_sqrt(cos0*cos0+cos2*cos2);
 
     ////////////////////////
     // another way //////////
@@ -465,10 +450,6 @@ int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2
     dVector3 tpos, pos;
     if (code > 3)
         outDepth = pointDepth; // deepest vertex axis used if its depth less than outDepth
-    // else{
-    // bool outV0=!(testV0&&sideTestV00&&sideTestV10&&sideTestV20);
-    // bool outV1=!(testV1&&sideTestV01&&sideTestV11&&sideTestV21);
-    // bool outV2=!(testV2&&sideTestV02&&sideTestV12&&sideTestV22);
     bool outV0 = true;
     bool outV1 = true;
     bool outV2 = true;
@@ -668,7 +649,6 @@ depth##ox = sidePr - dFabs(dist##ox);                                           
     //////////////////////////////////////////////////////////////////////
     /// if we get to this poit tri touches cylinder///////////////////////
     /////////////////////////////////////////////////////////////////////
-    // VERIFY( g_pGameLevel );
     CDB::TRI* T_array = inl_ph_world().ObjectSpace().GetStaticTris();
     dVector3 norm;
     unsigned int ret;

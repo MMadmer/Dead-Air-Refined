@@ -16,7 +16,6 @@ private:
     CUIStatic* m_name{};
     CUIStatic* m_descr{};
     CUIStatic* m_icon{};
-    //CUIStatic* m_border;
     UIHint* m_hint{};
     u8 m_index{};
 

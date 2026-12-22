@@ -13,8 +13,6 @@
 
 CUIListItemEx::CUIListItemEx() : m_dwSelectionColor(color_argb(200, 95, 82, 74))
 {
-    //.	InitTexture("ui\\hud_map_point");
-    //.	SetStretchTexture(true);
     inherited::SetTextureColor(color_argb(0, 0, 0, 0));
 }
 
@@ -24,7 +22,6 @@ CUIListItemEx::~CUIListItemEx()
 
 void CUIListItemEx::SendMessage(CUIWindow* /*pWnd*/, s16 msg, void* /*pData*/)
 {
-    //inherited::SendMessage(pWnd, msg, pData);
 
     switch (msg)
     {
@@ -46,7 +43,5 @@ void CUIListItemEx::SetSelectionColor(u32 dwColor)
 
 void CUIListItemEx::Draw()
 {
-    //if (m_bPerformTextLimit)
-    //    PerformTextLengthLimit();
     inherited::Draw();
 }

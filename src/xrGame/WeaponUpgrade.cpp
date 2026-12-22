@@ -23,7 +23,6 @@ static bool process_if_exists_deg2rad(LPCSTR section, LPCSTR name, float& value,
 
 bool CWeapon::install_upgrade_impl(LPCSTR section, bool test)
 {
-    // inherited::install_upgrade( section );
     bool result = CInventoryItemObject::install_upgrade_impl(section, test);
 
     result |= install_upgrade_ammo_class(section, test);
@@ -204,7 +203,6 @@ bool CWeapon::install_upgrade_hit(LPCSTR section, bool test)
         result |= process_if_exists(section, "time_to_aim", &CInifile::r_float, m_fTimeToAim, test);
     }
 
-    //	LPCSTR weapon_section = cNameSect().c_str();
     float rpm = 60.0f / fOneShotTime; // pSettings->r_float( weapon_section, "rpm" ); // fOneShotTime * 60.0f;
     result2 = process_if_exists(section, "rpm", &CInifile::r_float, rpm, test);
     if (result2 && !test && rpm <= 0.0f)
@@ -242,7 +240,6 @@ bool CWeapon::install_upgrade_hit(LPCSTR section, bool test)
 bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
 {
     bool result = false;
-    // pcstr weapon_section = cNameSect().c_str();
 
     // 0 - no addon // 1 - permanent // 2 - attachable
     int temp_int = (int)m_eScopeStatus;

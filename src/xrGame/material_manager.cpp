@@ -63,7 +63,6 @@ void CMaterialManager::reinit()
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(m_object);
     if (entity_alive)
     {
-        // VERIFY( entity_alive->character_physics_support()->movement()->CharacterExist() );
         entity_alive->character_physics_support()->movement()->SetPLastMaterialIDX(&m_last_material_idx);
         entity_alive->character_physics_support()->movement()->SetMaterial(m_my_material_idx);
 #ifdef DEBUG

@@ -1,6 +1,5 @@
 #pragma once
 
-// struct SCollisionHitCallback;
 class ICollisionHitCallback;
 
 class XR_NOVTABLE ICollisionDamageInfo

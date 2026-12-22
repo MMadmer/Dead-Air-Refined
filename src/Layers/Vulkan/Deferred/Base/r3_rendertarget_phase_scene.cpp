@@ -13,7 +13,6 @@ void CRenderTarget::phase_scene_prepare()
 
     const auto& env = g_pGamePersistent->Environment().CurrentEnv;
     const float fValue = env.m_fSunShaftsIntensity * g_pGamePersistent->Environment().cloud_sun_visibility;
-    // if (fValue<0.0001) FlagSunShafts = 0;
 
     //	TODO: Check if complete clear of _ALL_ rendertargets will increase
     //	FPS. Make check for SLI configuration.
@@ -25,8 +24,6 @@ void CRenderTarget::phase_scene_prepare()
 
         const Fcolor color{}; // black
         RCache.ClearRT(rt_Position, color);
-        // RCache.ClearRT(rt_Normal, color);
-        // RCache.ClearRT(rt_Color, color);
         if (!RImplementation.o.msaa)
             RCache.ClearZB(rt_Render_Depth, 1.0f, 0);
         else
@@ -92,7 +89,6 @@ void CRenderTarget::phase_scene_begin()
             u_setrt(RCache, rt_Position, albedo, rt_MSAADepth);
         // Movers report their previous transforms only while the vectors are drawn.
         RCache.xforms.m_motion_pass = velocity;
-        // else								u_setrt		(rt_Position,	rt_Color, rt_Normal,		rt_MSAADepth);
     }
 
     // Stencil - write 0x1 at pixel pos

@@ -22,7 +22,6 @@ CBlend* PlayMotionByParts(
         CBlend* blend = sa->LL_PlayCycle(i, motion_ID, bMixIn, Callback, CallbackParam);
         if (blend && !ret)
             ret = blend;
-        // m_anim_blend = PKinematicsAnimated->PlayCycle(*visual->startup_animation);
     }
     return ret;
 }
@@ -60,20 +59,9 @@ void anim_script_callback::anim_callback(CBlend* B)
     // float quant = dt*speed;
     // timeCurrent += quant; // stop@end - time is not going
 
-    // bool	running_fwrd	=  ( quant > 0 );
-    // float	const END_EPS	=	SAMPLE_SPF+EPS;
-    // bool	at_end			=	running_fwrd && ( timeCurrent > ( timeTotal-END_EPS ) );
-    // bool	at_begin		=	!running_fwrd && ( timeCurrent < 0.f );
     ////..............................
     ////..............................
     ////..............................
-    // if( at_end )
-    //{
-    //	timeCurrent	= timeTotal-END_EPS;		// stop@end - time frozen at the end
-    //	if( timeCurrent<0.f ) timeCurrent =0.f;
-    //}
-    // else
-    //	timeCurrent	= 0.f;
 
     ////////////////////BLEND UPDATE//////////////////////////////////////////////
 

@@ -102,14 +102,9 @@ CSamplerStateCache::SHandle CSamplerStateCache::FindState(const StateDecs& desc,
             // return i;
             //	TEST
             {
-                // return i;
                 res = i;
                 break;
             }
-            // else
-            //{
-            //	VERIFY(0);
-            //}
         }
         i++;
     }

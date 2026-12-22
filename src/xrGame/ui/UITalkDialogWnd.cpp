@@ -8,7 +8,7 @@
 #include "UITalkWnd.h"
 #include "UIInventoryUtilities.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "UIMainIngameWnd.h"
 
 #include "game_news.h"
@@ -63,8 +63,6 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
 
     pcstr ourTag = "right_character_icon";
     pcstr othersTag = "left_character_icon";
-    if (ShadowOfChernobylMode)
-        std::swap(ourTag, othersTag);
 
     UIOurIcon = UIHelper::CreateStatic(*m_uiXml, ourTag, this, false);
     if (UIOurIcon)
@@ -133,8 +131,6 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     AddCallbackStr("question_item", LIST_ITEM_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnQuestionClicked));
 
     AddCallback(&UIToTradeButton, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnTradeClicked));
-
-    //AddCallbackStr("upgrade_btn", BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnUpgradeClicked));
 
     if (UIToExitButton)
     {

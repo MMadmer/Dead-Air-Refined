@@ -130,7 +130,6 @@ private:
 
 class CPHWallMarksCall : public CPHAction
 {
-    // ref_shader pWallmarkShader;
     wm_shader pWallmarkShader;
     Fvector pos;
     CDB::TRI* T;
@@ -175,11 +174,6 @@ IC bool play_liquid_particle_criteria(dxGeomUserData& data, float vel_cret)
 
     return !controller && vel_cret > Pars::vel_cret_particles / 4.f;
 
-    // return false;
-    // if( !data.ph_ref_object || !data.ph_ref_object->ObjectPPhysicsShell() )
-    //	return false;
-    // if( data.ph_ref_object->ObjectPPhysicsShell()->HasTracedGeoms() )
-    //	return false;
 }
 
 template <class Pars>

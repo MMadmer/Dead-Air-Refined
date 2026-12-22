@@ -86,7 +86,6 @@ bool CUIFrameWindow::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= t
     const bool LT_and_T_are_similar_by_height = fsimilar(m_tex_rect[fmLT].height(), m_tex_rect[fmT].height());
     const bool LT_and_RT_are_similar_by_height = fsimilar(m_tex_rect[fmLT].height(), m_tex_rect[fmRT].height());
 
-    //const bool L_and_BK_are_similar_by_height = fsimilar(m_tex_rect[fmL].height(), m_tex_rect[fmBK].height());
     const bool L_and_R_are_similar_by_height = fsimilar(m_tex_rect[fmL].height(), m_tex_rect[fmR].height());
 
     const bool LB_and_B_are_similar_by_height = fsimilar(m_tex_rect[fmLB].height(), m_tex_rect[fmB].height());
@@ -95,7 +94,6 @@ bool CUIFrameWindow::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= t
     const bool LT_and_L_are_similar_by_width = fsimilar(m_tex_rect[fmLT].width(), m_tex_rect[fmL].width());
     const bool LT_and_LB_are_similar_by_width = fsimilar(m_tex_rect[fmLT].width(), m_tex_rect[fmLB].width());
 
-    //const bool T_and_BK_are_similar_by_width = fsimilar(m_tex_rect[fmT].width(), m_tex_rect[fmBK].width());
     const bool T_and_B_are_similar_by_width = fsimilar(m_tex_rect[fmT].width(), m_tex_rect[fmB].width());
 
     const bool RT_and_R_are_similar_by_width = fsimilar(m_tex_rect[fmRT].width(), m_tex_rect[fmR].width());
@@ -106,7 +104,6 @@ bool CUIFrameWindow::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= t
         R_ASSERT2(LT_and_T_are_similar_by_height, texture);
         R_ASSERT2(LT_and_RT_are_similar_by_height, texture);
 
-        //R_ASSERT2(L_and_BK_are_similar_by_height, texture);
         R_ASSERT2(L_and_R_are_similar_by_height, texture);
 
         R_ASSERT2(LB_and_B_are_similar_by_height, texture);
@@ -115,7 +112,6 @@ bool CUIFrameWindow::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= t
         R_ASSERT2(LT_and_L_are_similar_by_width, texture);
         R_ASSERT2(LT_and_LB_are_similar_by_width, texture);
 
-        //R_ASSERT2(T_and_BK_are_similar_by_width, texture);
         R_ASSERT2(T_and_B_are_similar_by_width, texture);
 
         R_ASSERT2(RT_and_R_are_similar_by_width, texture);
@@ -178,7 +174,6 @@ CUIStatic* CUIFrameWindow::GetTitleText(bool create_on_demand /*= false*/)
     }
     return m_title_text;
 }
-
 
 void CUIFrameWindow::DrawElements()
 {

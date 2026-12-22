@@ -14,8 +14,6 @@ namespace xray::render::RENDER_NAMESPACE
 class CRenderBase : public IRender, public pureFrame
 {
 public:
-    //friend class CSkeletonX; // Stats.Skinning
-    //friend class CKinematics; // Stats.Animation
     RenderStatistics BasicStats;
 
 public:

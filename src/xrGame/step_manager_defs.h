@@ -18,7 +18,6 @@ struct SStepParam
     u8 cycles;
 };
 
-// DEFINE_MAP(MotionID, SStepParam, STEPS_MAP, STEPS_MAP_IT);
 using STEPS_MAP = AssociativeVector<MotionID, SStepParam>;
 using STEPS_MAP_IT = STEPS_MAP::iterator;
 

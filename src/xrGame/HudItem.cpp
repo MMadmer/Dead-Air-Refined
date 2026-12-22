@@ -12,7 +12,6 @@
 #include "player_hud.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/Animation/Motion.hpp"
-#include "xrNetServer/NET_Messages.h"
 
 #include "xrUICore/ui_base.h"
 #include "xrUICore/Windows/UIWindow.h"
@@ -177,12 +176,9 @@ void CHudItem::renderable_Render(u32 context_id, IRenderable* root)
 
 void CHudItem::SwitchState(u32 S)
 {
-    if (OnClient())
-        return;
-
     SetNextState(S);
 
-    if (object().Local() && !object().getDestroy())
+    if (!object().getDestroy())
     {
         // !!! Just single entry for given state !!!
         NET_Packet P;
@@ -212,9 +208,6 @@ void CHudItem::OnStateSwitch(u32 S, u32 oldState)
     // whatever leaves idle ends the sprint as far as its transitions go
     if (S != eIdle)
         m_sprint_latched = m_transition_running = false;
-
-    if (object().Remote())
-        SetNextState(S);
 
     switch (S)
     {
@@ -265,7 +258,7 @@ void CHudItem::SendHiddenItem()
         NET_Packet P;
         object().u_EventGen(P, GE_WPN_STATE_CHANGE, object().ID());
         P.w_u8(u8(eHiding));
-        object().u_EventSend(P, net_flags(TRUE, TRUE, FALSE, TRUE));
+        object().u_EventSend(P);
     }
 }
 
@@ -353,17 +346,6 @@ void CHudItem::OnH_B_Independent(bool just_before_destroy)
     UpdateXForm();
 
     // next code was commented
-    /*
-    if(HudItemData() && !just_before_destroy)
-    {
-        object().XFORM().set( HudItemData()->m_item_transform );
-    }
-
-    if (HudItemData())
-    {
-        g_player_hud->detach_item(this);
-        Msg("---Detaching hud item [%s][%d]", this->HudSection().c_str(), this->object().ID());
-    }*/
     // SetHudItemData			(NULL);
 }
 
@@ -381,13 +363,11 @@ void CHudItem::on_a_hud_attach()
     {
         PlayHUDMotion_noCB(m_current_motion, FALSE);
 #ifdef DEBUG
-//		Msg("continue playing [%s][%d]",m_current_motion.c_str(), Device.dwFrame);
 #endif // #ifdef DEBUG
     }
     else
     {
 #ifdef DEBUG
-//		Msg("no active motion");
 #endif // #ifdef DEBUG
     }
 }

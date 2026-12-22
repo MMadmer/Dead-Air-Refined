@@ -11,7 +11,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/IPHWorld.h"
 
-// extern CPHWorld*	ph_world;
 void read_bones(IKinematics* K, LPCSTR S, xr_vector<u16>& bones)
 {
     string64 S1;
@@ -75,7 +74,6 @@ void CCarDamageParticles::Stop2(CCar* car)
             car->StopParticles(car->ID(), bone, false);
 }
 /***** added by Ray Twitty (aka Shadows) END *****/
-
 
 void CCarDamageParticles::PlayWheel1(CCar* car, u16 bone_id) const
 {

@@ -1,6 +1,5 @@
 #pragma once
 
-struct xr_token;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -166,9 +165,6 @@ struct ECORE_API STextureParams
 };
 #pragma pack(pop)
 
-extern const xr_token tparam_token[];
-extern const xr_token tfmt_token[];
-extern const xr_token ttype_token[];
 
 //----------------------------------------------------
 #define THM_CHUNK_VERSION 0x0810

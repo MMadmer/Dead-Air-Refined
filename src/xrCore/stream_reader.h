@@ -48,10 +48,6 @@ public:
     //. CStreamReader*open_chunk_iterator(const u32 &chunk_id, CStreamReader *previous = 0); // 0 means first
 
 public:
-    //. void r_string (char *dest, u32 tgt_sz);
-    //. void r_string (xr_string& dest);
-    //. void skip_stringZ ();
-    //. void r_stringZ (char *dest, u32 tgt_sz);
     void r_stringZ(shared_str& dest);
     //. void r_stringZ (xr_string& dest);
 

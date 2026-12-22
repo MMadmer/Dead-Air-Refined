@@ -9,7 +9,7 @@
 #include "Actor_Flags.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "firedeps.h"
-#include "game_cl_single.h"
+#include "game_cl_base.h"
 #include "first_bullet_controller.h"
 #include "save_extension_chunk_ids.h"
 
@@ -150,7 +150,6 @@ public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
     virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
 
     virtual CWeapon* cast_weapon() { return this; }
     virtual CWeaponMagazined* cast_weapon_magazined() { return 0; }
@@ -666,18 +665,6 @@ protected:
 
 public:
     xr_vector<shared_str> m_ammoTypes;
-    /*
-        struct SScopes
-        {
-            shared_str			m_sScopeName;
-            int					m_iScopeX;
-            int					m_iScopeY;
-        };
-        DEFINE_VECTOR(SScopes*, SCOPES_VECTOR, SCOPES_VECTOR_IT);
-        SCOPES_VECTOR			m_scopes;
-
-        u8						cur_scope;
-    */
 
     using SCOPES_VECTOR = xr_vector<shared_str>;
     SCOPES_VECTOR m_scopes;
@@ -796,9 +783,6 @@ public:
     bool HasActivationSpeedOverride() const;
     bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
     virtual void EnableActorNVisnAfterZoom();
-
-    virtual void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const;
-    virtual shared_str const GetAnticheatSectionName() const { return cNameSect(); };
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

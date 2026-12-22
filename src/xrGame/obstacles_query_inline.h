@@ -71,9 +71,6 @@ IC bool obstacles_query::operator==(const obstacles_query& object) const
     if (!equal(area(), object.area()))
         return (false);
 
-    //	if (!equal(obstacles(),object.obstacles()))
-    //		return				(false);
-
     return (true);
 }
 

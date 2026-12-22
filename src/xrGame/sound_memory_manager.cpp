@@ -38,9 +38,7 @@ const float COMBAT_SOUND_PERCEIVE_RADIUS_SQR = _sqr(5.f);
 CSoundMemoryManager::~CSoundMemoryManager()
 {
     clear_delayed_objects();
-#ifdef USE_SELECTED_SOUND
     xr_delete(m_selected_sound);
-#endif
 }
 
 void CSoundMemoryManager::Load(LPCSTR section) {}
@@ -51,9 +49,7 @@ void CSoundMemoryManager::reinit()
     m_last_sound_time = 0;
     m_sound_threshold = m_min_sound_threshold;
     VERIFY(_valid(m_sound_threshold));
-#ifdef USE_SELECTED_SOUND
     xr_delete(m_selected_sound);
-#endif
 }
 
 void CSoundMemoryManager::reload(LPCSTR section)
@@ -202,11 +198,6 @@ void CSoundMemoryManager::feel_sound_new(
         {
             if (object)
             {
-                //				bool		is_shooting = is_sound_type(sound_type,SOUND_TYPE_WEAPON_SHOOTING);
-                //				bool		is_colliding = is_sound_type(sound_type,SOUND_TYPE_WORLD_OBJECT_COLLIDING);
-                //				bool		very_close = m_stalker->Position().distance_to_sqr(object->Position()) <=
-                // COMBAT_SOUND_PERCEIVE_RADIUS_SQR;
-                //				if (is_shooting || is_colliding || very_close)
                 add(object, sound_type, position, sound_power);
             }
         }
@@ -308,7 +299,6 @@ void CSoundMemoryManager::update()
     });
     m_sounds->erase(it, m_sounds->end());
 
-#ifdef USE_SELECTED_SOUND
     xr_delete(m_selected_sound);
     u32 priority = u32(-1);
     xr_vector<CSoundObject>::const_iterator I = m_sounds->begin();
@@ -322,7 +312,6 @@ void CSoundMemoryManager::update()
             priority = cur_priority;
         }
     }
-#endif
 
     STOP_PROFILE
 }
@@ -361,7 +350,6 @@ void CSoundMemoryManager::remove_links(IGameObject* object)
     if (I != m_sounds->end())
         m_sounds->erase(I);
 
-#ifdef USE_SELECTED_SOUND
     if (!m_selected_sound)
         return;
 
@@ -372,7 +360,6 @@ void CSoundMemoryManager::remove_links(IGameObject* object)
         return;
 
     xr_delete(m_selected_sound);
-#endif
 }
 
 void CSoundMemoryManager::save(NET_Packet& packet) const
@@ -447,8 +434,7 @@ void CSoundMemoryManager::load(IReader& packet)
         const CClientSpawnManager::CSpawnCallback* spawn_callback =
             Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
         if (!spawn_callback || !spawn_callback->m_object_callback)
-            if (!GEnv.isDedicatedServer)
-                Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
 #ifdef DEBUG
             else
             {

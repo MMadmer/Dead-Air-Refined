@@ -31,7 +31,6 @@ public:
     void set_text(LPCSTR text);
     LPCSTR get_text() const;
 
-    //	virtual void	Update		();
     void Draw() override;
 
     pcstr GetDebugType() override { return "UIHint"; }

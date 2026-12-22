@@ -49,7 +49,6 @@ ui_shader* g_OutfitUpgradeIconsShader = nullptr;
 ui_shader* g_WeaponUpgradeIconsShader = nullptr;
 // Icon textures that item sections name themselves (icons_texture), one shader per texture.
 xr_map<shared_str, ui_shader*> g_ItemIconsShaders;
-//static CUIStatic* GetUIStatic();
 
 using CharInfoStringID = std::pair<CHARACTER_RANK_VALUE, shared_str>;
 using CharInfoStrings = xr_map<CHARACTER_RANK_VALUE, shared_str>;
@@ -562,9 +561,6 @@ LPCSTR InventoryUtilities::GetGoodwillAsText(CHARACTER_GOODWILL goodwill)
 // (для tutorial)
 void InventoryUtilities::SendInfoToActor(LPCSTR info_id)
 {
-    if (GameID() != eGameIDSingle)
-        return;
-
     CActor* actor = smart_cast<CActor*>(Level().CurrentEntity());
     if (actor)
     {
@@ -574,8 +570,6 @@ void InventoryUtilities::SendInfoToActor(LPCSTR info_id)
 
 void InventoryUtilities::SendInfoToLuaScripts(shared_str info)
 {
-    if (GameID() != eGameIDSingle)
-        return;
     if (info == shared_str("ui_talk_show"))
     {
         int mode = 10; // now Menu is Talk Dialog (show)

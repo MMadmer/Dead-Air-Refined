@@ -17,36 +17,6 @@ dcTriListCollider* GetData(dxGeom* TriList)
 inline bool ValidateCollision(dxGeom* o1, dxGeom* o2)
 {
     return dGeomGetUserData(o1)->b_static_colide;
-    /*
-    dxBody* b1 = dGeomGetBody(o1);
-
-    dxBody* b2 = dGeomGetBody(o2);
-
-
-
-    if (b1){
-
-        if (!dBodyIsEnabled(b1)){
-
-            b1 = 0;
-
-        }
-
-    }
-
-    if (b2){
-
-        if (!dBodyIsEnabled(b2)){
-
-            b2 = 0;
-
-        }
-
-    }
-
-    return b1 || b2;
-    */
-    // return true;
 }
 
 int dCollideSTL(dxGeom* TriList, dxGeom* Sphere, int Flags, dContactGeom* Contact, int Stride) noexcept
@@ -84,8 +54,6 @@ int dCollideCTL(dxGeom* TriList, dxGeom* Cyl, int Flags, dContactGeom* Contact, 
 
 dColliderFn* dTriListColliderFn(int num)
 {
-    //	Log("in dTriListColliderFn ");
-    //	Msg("num=%d",num);
     if (num == dBoxClass)
     {
         return (dColliderFn*)&dCollideBTL;
@@ -147,7 +115,6 @@ dxGeom* dCreateTriList(dSpaceID space, dTriCallback* Callback, dTriArrayCallback
 
         c.aabb_test = &dAABBTestTL;
 
-        //	c.aabb_test=NULL;
         c.dtor = &dDestroyTriList;
 
         dTriListClass = dCreateGeomClass(&c);

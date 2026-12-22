@@ -75,7 +75,6 @@ public:
         {
             pred.operator()(current_block + j);
         }
-        // for_each(blocks.begin(),block.end(),pred);
     }
 
 private:

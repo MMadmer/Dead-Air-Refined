@@ -52,8 +52,6 @@ void* FileDownload(pcstr file_name, const int& file_handle, size_t& file_size)
     const auto r_bytes = _read(file_handle, buffer, file_size);
     R_ASSERT3(file_size == static_cast<size_t>(r_bytes), "Can't read from file : ", file_name);
 
-    // file_size = r_bytes;
-
     R_ASSERT3(!_close(file_handle), "can't close file : ", file_name);
 
     return (buffer);
@@ -139,7 +137,6 @@ void CMemoryWriter::w(const void* ptr, size_t count)
         file_size = position;
 }
 
-// static const u32 mb_sz = 0x1000000;
 bool CMemoryWriter::save_to(pcstr fn) const
 {
     IWriter* F = FS.w_open(fn);
@@ -180,9 +177,6 @@ void IWriter::w_compressed(void* ptr, size_t count)
     u8* dest = nullptr;
     size_t dest_sz = 0;
     _compressLZ(&dest, &dest_sz, ptr, count);
-
-    // if (g_dummy_stuff)
-    // g_dummy_stuff (dest,dest_sz,dest);
 
     if (dest && dest_sz)
         w(dest, dest_sz);

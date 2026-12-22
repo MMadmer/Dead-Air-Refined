@@ -33,7 +33,6 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     if (!car)
         return;
 
-    //PickupModeOff();
     m_holder=vehicle;
 
     IRenderVisual* pVis = Visual();
@@ -76,19 +75,13 @@ void CActor::detach_Vehicle()
     if (!car)
         return;
 
-    // CPHShellSplitterHolder*sh= car->PPhysicsShell()->SplitterHolder();
-    // if(sh)
-    //	sh->Deactivate();
     car->PPhysicsShell()->SplitterHolderDeactivate();
 
     if (!character_physics_support()->movement()->ActivateBoxDynamic(0))
     {
-        // if(sh)sh->Activate();
         car->PPhysicsShell()->SplitterHolderActivate();
         return;
     }
-    // if(sh)
-    //	sh->Activate();
     car->PPhysicsShell()->SplitterHolderActivate();
     m_holder->detach_Actor(); //
 
@@ -109,13 +102,11 @@ void CActor::detach_Vehicle()
     V->PlayCycle(m_anims->m_normal.m_torso_idle);
     m_holderID = u16(-1);
 
-    //.	SetWeaponHideState(whs_CAR, FALSE);
     SetWeaponHideState(INV_STATE_CAR, false);
 }
 
 bool CActor::use_Vehicle(CHolderCustom* object)
 {
-    //	CHolderCustom* vehicle=smart_cast<CHolderCustom*>(object);
     CHolderCustom* vehicle = object;
     Fvector center;
     Center(center);

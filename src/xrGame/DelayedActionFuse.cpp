@@ -16,9 +16,7 @@ void CDelayedActionFuse::SetTimer(float current_condition)
     VERIFY(!fis_zero(m_fTime) || m_dafflags.test(flNoConditionChange));
     if (!m_dafflags.test(flNoConditionChange))
         m_fSpeedChangeCondition /= m_fTime;
-    // Msg("to_expl moment %f",m_fTime);
     m_fTime += Device.fTimeGlobal; //+current_condition/m_fSpeedChangeCondition;
-    // Msg("expl moment %f",m_fTime);
     StartTimerEffects();
 }
 float CDelayedActionFuse::Time()
@@ -59,9 +57,6 @@ bool CDelayedActionFuse::Update(float current_condition)
     if (!m_dafflags.test(flNoConditionChange))
     {
         float delta_condition = m_fSpeedChangeCondition * l_time_to_explosion - current_condition;
-        // float t=current_condition/m_fSpeedChangeCondition;
-        // if(t<l_time_to_explosion) m_fTime;
-        // VERIFY(delta_condition<=0.f);
         if (delta_condition > 0.f)
             delta_condition = 0.f; //.
         ChangeCondition(delta_condition);

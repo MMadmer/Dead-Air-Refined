@@ -270,18 +270,6 @@ bool texture_season_overlay(pcstr name, const DaSeasonLatch* latch, string_path&
 
 //	Already defined in Texture.cpp
 void fix_texture_name(pstr fn);
-/*
-void fix_texture_name(LPSTR fn)
-{
-    LPSTR _ext = strext(fn);
-    if (_ext &&
-        (0==xr_stricmp(_ext, ".tga") ||
-        0==xr_stricmp(_ext, ".dds") ||
-        0==xr_stricmp(_ext, ".bmp") ||
-        0==xr_stricmp(_ext, ".ogm")))
-        *_ext = 0;
-}
-*/
 
 //--------------------------------------------------------------------------------------------------------------
 IBlender* CResourceManager::_GetBlender(LPCSTR Name)
@@ -350,7 +338,6 @@ void CResourceManager::_ParseList(sh_list& dest, LPCSTR names)
             xr_strlwr(N.begin());
 
             fix_texture_name(N.begin());
-            //. andy			if (strext(N.begin())) *strext(N.begin())=0;
             dest.push_back(N.begin());
             N.clear();
         }
@@ -367,7 +354,6 @@ void CResourceManager::_ParseList(sh_list& dest, LPCSTR names)
         xr_strlwr(N.begin());
 
         fix_texture_name(N.begin());
-        //. andy		if (strext(N.begin())) *strext(N.begin())=0;
         dest.push_back(N.begin());
     }
 }
@@ -484,14 +470,10 @@ Shader* CResourceManager::_cpp_Create(
 
 Shader* CResourceManager::_cpp_Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
-    if (!GEnv.isDedicatedServer)
-    {
-        IBlender* pBlender = _GetBlender(s_shader ? s_shader : "null");
-        if (!pBlender)
-            return nullptr;
-        return _cpp_Create(pBlender, s_shader, s_textures, s_constants, s_matrices);
-    }
-    return nullptr;
+    IBlender* pBlender = _GetBlender(s_shader ? s_shader : "null");
+    if (!pBlender)
+        return nullptr;
+    return _cpp_Create(pBlender, s_shader, s_textures, s_constants, s_matrices);
 }
 
 IReader* open_shader(pcstr shader)
@@ -549,32 +531,26 @@ void CResourceManager::CompatibilityCheck()
 
 Shader* CResourceManager::Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
-    if (GEnv.isDedicatedServer)
-        return nullptr;
-
     return _cpp_Create(B, s_shader, s_textures, s_constants, s_matrices);
 }
 
 Shader* CResourceManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
-    if (!GEnv.isDedicatedServer)
+    if (_lua_HasShader(s_shader))
+        return _lua_Create(s_shader, s_textures);
+    else
     {
-        if (_lua_HasShader(s_shader))
-            return _lua_Create(s_shader, s_textures);
+        Shader* pShader = _cpp_Create(s_shader, s_textures, s_constants, s_matrices);
+        if (pShader)
+            return pShader;
         else
         {
-            Shader* pShader = _cpp_Create(s_shader, s_textures, s_constants, s_matrices);
-            if (pShader)
-                return pShader;
+            if (_lua_HasShader("stub_default"))
+                return _lua_Create("stub_default", s_textures);
             else
             {
-                if (_lua_HasShader("stub_default"))
-                    return _lua_Create("stub_default", s_textures);
-                else
-                {
-                    FATAL("Can't find stub_default.s");
-                    return nullptr;
-                }
+                FATAL("Can't find stub_default.s");
+                return nullptr;
             }
         }
     }
@@ -887,18 +863,4 @@ void CResourceManager::_DumpMemoryUsage()
 void CResourceManager::Evict()
 {
 }
-/*
-BOOL	CResourceManager::_GetDetailTexture(LPCSTR Name,LPCSTR& T, R_constant_setup* &CS)
-{
-    LPSTR N = LPSTR(Name);
-    map_TD::iterator I = m_td.find	(N);
-    if (I!=m_td.end())
-    {
-        T	= I->second.T;
-        CS	= I->second.cs;
-        return TRUE;
-    } else {
-        return FALSE;
-    }
-}*/
 } // namespace xray::render::RENDER_NAMESPACE

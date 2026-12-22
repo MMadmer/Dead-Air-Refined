@@ -20,7 +20,6 @@
 #include "alife_human_brain.h"
 #include "alife_human_object_handler.h"
 
-
 IC CLASS_ID CBaseFunction::clsid_member_item() const
 {
     CLASS_ID result;
@@ -273,11 +272,6 @@ float CEnemyRukzakWeightFunction::ffGetValue()
     }
     else
     {
-        //		CSE_ALifeHumanAbstract *l_tpALifeHumanAbstract =
-        // smart_cast<CSE_ALifeHumanAbstract*>(ef_storage().alife().member());
-        //		if (l_tpALifeHumanAbstract)
-        //			m_fLastValue	= l_tpALifeHumanAbstract->m_fCumulativeItemMass;
-        //		else
         m_fLastValue = 0;
     }
     return (m_fLastValue);

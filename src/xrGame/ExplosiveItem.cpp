@@ -27,12 +27,8 @@ void CExplosiveItem::net_Destroy()
     CExplosive::net_Destroy();
 }
 
-// void CExplosiveItem::Hit(float P, Fvector &dir,	IGameObject* who, s16 element,
-//						Fvector position_in_object_space, float impulse,
-//						ALife::EHitType hit_type)
 void CExplosiveItem::Hit(SHit* pHDS)
 {
-    //	inherited::Hit(P,dir,who,element,position_in_object_space,impulse,hit_type);
     if (CDelayedActionFuse::isActive())
         pHDS->power = 0.f;
     inherited::Hit(pHDS);
@@ -85,6 +81,5 @@ void CExplosiveItem::net_Relcase(IGameObject* O)
 }
 void CExplosiveItem::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
 {
-    // PKinematics(Visual())->CalculateBones();
 }
 void CExplosiveItem::GetRayExplosionSourcePos(Fvector& pos) { random_point_in_object_box(pos, this); }

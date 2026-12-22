@@ -217,19 +217,13 @@ struct keyboard_key
     xr_string key_local_name;
 };
 
-enum EKeyGroup
-{
-    _both = (1 << 0),
-    _sp = _both | (1 << 1),
-    _mp = _both | (1 << 2),
-};
-
 struct game_action
 {
     pcstr action_name;
     EGameActions id;
-    EKeyGroup key_group;
     EKeyContext key_context{ EKeyContext::Undefined };
+    // of the network game: the name and the id stay for scripts and settings files, no key runs it
+    bool retired{};
 };
 
 #define bindtypes_count 3
@@ -239,15 +233,13 @@ struct key_binding
     keyboard_key* m_keyboard[bindtypes_count];
 };
 
-extern ENGINE_API EKeyGroup g_current_keygroup;
 
 extern ENGINE_API game_action actions[];
 extern ENGINE_API keyboard_key keyboards[];
 
 extern ENGINE_API key_binding g_key_bindings[];
 
-ENGINE_API bool IsGroupNotConflicted(EKeyGroup g1, EKeyGroup g2);
-ENGINE_API bool IsContextNotConflicted(EKeyContext c1, EKeyContext c2);
+ENGINE_API bool CanShareKey(const game_action& a, const game_action& b);
 
 ENGINE_API pcstr IdToActionName(EGameActions id);
 ENGINE_API EGameActions ActionNameToId(pcstr name, bool silent = false);

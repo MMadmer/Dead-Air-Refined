@@ -59,16 +59,13 @@ void destroy_precache_light()
 
 void frame_marker(IRender::FrameMarker marker)
 {
-    if (!GEnv.isDedicatedServer && GEnv.Render)
+    if (GEnv.Render)
         GEnv.Render->OnFrameMarker(marker);
 }
 }
 
 bool CRenderDevice::RenderBegin()
 {
-    if (GEnv.isDedicatedServer)
-        return true;
-
     switch (GEnv.Render->GetDeviceState())
     {
     case DeviceState::Normal: break;
@@ -94,9 +91,6 @@ void CRenderDevice::Clear() { GEnv.Render->Clear(); }
 
 void CRenderDevice::RenderEnd()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     bool precacheOver = false;
     if (dwPrecacheFrame)
     {
@@ -112,7 +106,7 @@ void CRenderDevice::RenderEnd()
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
             FIND_CHUNK_COUNTER_FLUSH();
-            if (g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk
+            if (g_pGamePersistent->GameType() == eGameIDSingle && !psDeviceFlags.test(rsAlwaysActive))
             {
                 if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
                     Pause(true, true, true, "application start");
@@ -153,9 +147,7 @@ void CRenderDevice::RenderEnd()
 
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
-    if (GEnv.isDedicatedServer)
-        amount = 0;
-    else if (GEnv.Render->GetForceGPU_REF())
+    if (GEnv.Render->GetForceGPU_REF())
         amount = 0;
 
     dwPrecacheFrame = dwPrecacheTotal = amount;
@@ -272,9 +264,6 @@ static void UpdateViewports()
 
 void CRenderDevice::DoRender()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     CStatTimer renderTotalReal;
     renderTotalReal.FrameStart();
     renderTotalReal.Begin();
@@ -402,18 +391,17 @@ void CRenderDevice::ProcessFrame()
 
     TaskScheduler->Wait(processSeqParallel);
 
-    int frameLimit = GEnv.isDedicatedServer ? g_svDedicateServerUpdateReate : ps_fps_limit;
-    if (const u32 vsyncLimit = !GEnv.isDedicatedServer && GEnv.Render ? GEnv.Render->VsyncFrameLimit() : 0)
+    int frameLimit = ps_fps_limit;
+    if (const u32 vsyncLimit = GEnv.Render ? GEnv.Render->VsyncFrameLimit() : 0)
         frameLimit = frameLimit > 0 ? std::min(frameLimit, int(vsyncLimit)) : int(vsyncLimit);
 
     // Under frame generation the driver paces the frames (the Reflex limiter): a CPU wait here
     // would fight it, so the engine's limiter stands aside while the renderer owns the limit.
-    const bool rendererPaces = !GEnv.isDedicatedServer && GEnv.Render &&
-        GEnv.Render->OwnFrameLimit(u32(std::max(frameLimit, 0)));
+    const bool rendererPaces = GEnv.Render && GEnv.Render->OwnFrameLimit(u32(std::max(frameLimit, 0)));
 
     // With frame generation the limit still means frames on the screen: each rendered frame is
     // shown dwFramesPerRender times, so the rendered ones are paced that much slower.
-    const u32 framesPerRender = GEnv.isDedicatedServer ? 1u : std::max(dwFramesPerRender, 1u);
+    const u32 framesPerRender = std::max(dwFramesPerRender, 1u);
 
     // Zero disables frame pacing entirely; the limiter used to clamp to 1 fps minimum, so an
     // "unlimited" setting still slept for its own frame budget every frame.
@@ -692,12 +680,6 @@ void CRenderDevice::FrameMove()
 
     if (psDeviceFlags.test(rsConstantFPS))
     {
-        // 20ms = 50fps
-        // fTimeDelta = 0.020f;
-        // fTimeGlobal += 0.020f;
-        // dwTimeDelta = 20;
-        // dwTimeGlobal += 20;
-        // 33ms = 30fps
         fTimeDelta = 0.033f;
         fTimeGlobal += 0.033f;
         dwTimeDelta = 33;
@@ -742,8 +724,6 @@ void CRenderDevice::FrameMove()
     seqFrame.Process();
 
     g_bLoaded = true;
-    // else
-    // seqFrame.Process(rp_Frame);
     stats.EngineTotal.End();
     stats.EngineTotal.FrameEnd();
 
@@ -755,7 +735,7 @@ ENGINE_API bool bShowPauseString = true;
 void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] pcstr reason)
 {
     static int snd_emitters_ = -1;
-    if (g_bBenchmark || GEnv.isDedicatedServer)
+    if (g_bBenchmark)
         return;
 
     if (bOn)
@@ -771,7 +751,7 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
             else
                 bShowPauseString = true;
         }
-        if (bTimer && (!g_pGamePersistent || g_pGamePersistent->CanBePaused()))
+        if (bTimer)
         {
             g_pauseMngr().Pause(true);
 #ifdef DEBUG
@@ -826,7 +806,7 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
     if (!activated && window == m_sdlWnd && (SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
         return;
 
-    if (!GEnv.isDedicatedServer && activated)
+    if (activated)
         pInput->GrabInput(true);
     else
         pInput->GrabInput(false);
@@ -889,9 +869,6 @@ void CRenderDevice::script_register(lua_State* luaState)
             .def_readonly("cam_dir", &CRenderDevice::vCameraDirection)
             .def_readonly("cam_top", &CRenderDevice::vCameraTop)
             .def_readonly("cam_right", &CRenderDevice::vCameraRight)
-            //			.def_readonly("view",					&CRenderDevice::mView)
-            //			.def_readonly("projection",				&CRenderDevice::mProject)
-            //			.def_readonly("full_transform",			&CRenderDevice::mFullTransform)
             .def_readonly("fov", &CRenderDevice::fFOV)
             .def_readonly("aspect_ratio", &CRenderDevice::fASPECT)
             .def_readonly("precache_frame", &CRenderDevice::dwPrecacheFrame)

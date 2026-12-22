@@ -156,126 +156,7 @@ xr_unique_ptr<CLocatorAPI> xr_FS;
 
 static constexpr pcstr FSLTX = "fsgame.ltx";
 
-struct _open_file
-{
-    union
-    {
-        IReader* _reader;
-        CStreamReader* _stream_reader;
-    };
-    shared_str _fn;
-    u32 _used;
-};
-
-template <typename T>
-struct eq_pointer;
-
-template <>
-struct eq_pointer<IReader>
-{
-    IReader* _val;
-    eq_pointer(IReader* p) : _val(p) {}
-    bool operator()(_open_file& itm) const { return _val == itm._reader; }
-};
-
-template <>
-struct eq_pointer<CStreamReader>
-{
-    CStreamReader* _val;
-    eq_pointer(CStreamReader* p) : _val(p) {}
-    bool operator()(_open_file& itm) const { return _val == itm._stream_reader; }
-};
-
-struct eq_fname_free
-{
-    shared_str _val;
-    eq_fname_free(shared_str s) : _val(s) {}
-    bool operator()(_open_file& itm) const { return _val == itm._fn && itm._reader == nullptr; }
-};
-
-struct eq_fname_check
-{
-    shared_str _val;
-    eq_fname_check(shared_str s) : _val(s) {}
-    bool operator()(_open_file& itm) const { return _val == itm._fn && itm._reader != nullptr; }
-};
-
-XRCORE_API xr_vector<_open_file> g_open_files;
-std::mutex g_open_files_mutex;
-
-void _check_open_file(const shared_str& _fname)
-{
-    auto it = std::find_if(g_open_files.begin(), g_open_files.end(), eq_fname_check(_fname));
-    if (it != g_open_files.end())
-        Log("file opened at least twice", _fname.c_str());
-}
-
-_open_file& find_free_item(const shared_str& _fname)
-{
-    auto it = std::find_if(g_open_files.begin(), g_open_files.end(), eq_fname_free(_fname));
-    if (it == g_open_files.end())
-    {
-        g_open_files.resize(g_open_files.size() + 1);
-        _open_file& _of = g_open_files.back();
-        _of._fn = _fname;
-        _of._used = 0;
-        return _of;
-    }
-    return *it;
-}
-
-void setup_reader(CStreamReader* _r, _open_file& _of) { _of._stream_reader = _r; }
-void setup_reader(IReader* _r, _open_file& _of) { _of._reader = _r; }
-template <typename T>
-void _register_open_file(T* _r, pcstr _fname)
-{
-    std::lock_guard lock(g_open_files_mutex);
-
-    shared_str f = _fname;
-    _check_open_file(f);
-
-    _open_file& _of = find_free_item(_fname);
-    setup_reader(_r, _of);
-    _of._used += 1;
-
-}
-
-template <typename T>
-void _unregister_open_file(T* _r)
-{
-    std::lock_guard lock(g_open_files_mutex);
-
-    auto it = std::find_if(g_open_files.begin(), g_open_files.end(), eq_pointer<T>(_r));
-    VERIFY(it != g_open_files.end());
-    _open_file& _of = *it;
-    _of._reader = nullptr;
-}
-
-XRCORE_API void _dump_open_files(int mode)
-{
-    if (mode == 1)
-    {
-        for (const auto& file : g_open_files)
-        {
-            Log("----opened files");
-            if (file._reader)
-                Msg("[%d] fname:%s", file._used, file._fn.c_str());
-        }
-    }
-    else
-    {
-        Log("----un-used");
-        for (const auto& file : g_open_files)
-        {
-            if (!file._reader)
-                Msg("[%d] fname:%s", file._used, file._fn.c_str());
-        }
-    }
-    Log("----total count = ", g_open_files.size());
-}
-
-CLocatorAPI::CLocatorAPI() :
-    m_auth_lock(xr_new<Lock>())
+CLocatorAPI::CLocatorAPI()
 {
     m_Flags.zero();
     // get page size
@@ -289,7 +170,6 @@ CLocatorAPI::CLocatorAPI() :
 CLocatorAPI::~CLocatorAPI()
 {
     VERIFY(0 == m_iLockRescan);
-    xr_delete(m_auth_lock);
 }
 
 const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
@@ -309,11 +189,9 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     xr_fs_strlwr(temp_file_name);
 
     restore_path_separators(temp_file_name);
-    //Msg("Register[%d] [%s]",vfs,temp_file_name);
 
     // Register file
     file desc;
-    // desc.name = xr_strlwr(xr_strdup(name));
     desc.name = temp_file_name;
     desc.vfs = vfs;
     desc.crc = crc;
@@ -327,7 +205,6 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     files_it I = m_files.find(desc);
     if (I != m_files.end())
     {
-        //. Msg("-- file already scanned [%s]", I->name);
         desc.name = I->name;
 
         // sad but true, performance option
@@ -389,7 +266,6 @@ IReader* open_chunk(void* ptr, u32 ID, pcstr archiveName, size_t archiveSize, bo
 
         if (read_byte == 0)
             return nullptr;
-        //. VERIFY(res&&(read_byte==4));
 
         u32 tempSize = 0;
         res = ReadFile(ptr, &tempSize, 4, &read_byte, nullptr);
@@ -397,7 +273,6 @@ IReader* open_chunk(void* ptr, u32 ID, pcstr archiveName, size_t archiveSize, bo
 
         if (read_byte == 0)
             return nullptr;
-        //. VERIFY(res&&(read_byte==4));
 
         if ((dwType & ~CFS_CompressMark) == ID)
         {
@@ -455,7 +330,6 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
             FS_Path* root = nullptr;
             if (get_path(read_path.c_str(), &root))
             {
-                // R_ASSERT3 (root, "path not found ", read_path.c_str());
                 xr_strcpy(fs_entry_point, sizeof fs_entry_point, root->m_Path);
             }
             xr_strcat(fs_entry_point, "gamedata" DELIMITER);
@@ -490,7 +364,6 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
         FS_Path* root = nullptr;
         if (get_path("$fs_root$", &root))
         {
-            // R_ASSERT3 (root, "path not found ", read_path.c_str());
             xr_strcpy(fs_entry_point, sizeof fs_entry_point, root->m_Path);
         }
         xr_strcat(fs_entry_point, "gamedata" DELIMITER);
@@ -894,11 +767,6 @@ IReader* CLocatorAPI::setup_fs_ltx(pcstr fs_name)
 {
     setup_fs_path(fs_name);
 
-    // if (m_Flags.is(flTargetFolderOnly)) {
-    // append_path ("$fs_root$", "", 0, FALSE);
-    // return (0);
-    // }
-
     pcstr fs_file_name = FSLTX;
     if (fs_name && *fs_name)
         fs_file_name = fs_name;
@@ -913,18 +781,10 @@ IReader* CLocatorAPI::setup_fs_ltx(pcstr fs_name)
     void* buffer = FileDownload(fs_file_name, file_handle, file_size);
     IReader* result = xr_new<CTempReader>(buffer, file_size, 0);
 
-#ifdef DEBUG
-    if (result && m_Flags.is(flBuildCopy | flReady))
-        copy_file_to_build(result, fs_file_name);
-#endif // DEBUG
-
-    if (m_Flags.test(flDumpFileActivity))
-        _register_open_file(result, fs_file_name);
-
     return result;
 }
 
-void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
+void CLocatorAPI::_initialize(pcstr fs_name)
 {
     char _delimiter = '|'; //','
     if (m_Flags.is(flReady))
@@ -937,23 +797,10 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
     // Before a single archive is opened: this decides which content bundles may be mounted.
     ContentPin::Load(Core.ApplicationPath);
 
-    m_Flags.set(flags, true);
-
     // scan root directory
     string4096 buf;
 
-    // append application path
-    if (m_Flags.is(flScanAppRoot))
-        append_path("$app_root$", Core.ApplicationPath, nullptr, false);
-
     //-----------------------------------------------------------
-    // append application data path
-    // target folder
-    if (m_Flags.is(flTargetFolderOnly))
-    {
-        append_path("$target_folder$", target_folder, nullptr, true);
-    }
-    else
     {
         IReader* pFSltx = setup_fs_ltx(fs_name);
 
@@ -971,7 +818,7 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 
             _GetItem(buf, 0, id, '=');
 
-            if (!m_Flags.is(flBuildCopy) && 0 == xr_strcmp(id, "$build_copy$"))
+            if (0 == xr_strcmp(id, "$build_copy$"))
                 continue;
 
             _GetItem(buf, 1, temp, '=');
@@ -1020,10 +867,6 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
             bNoRecurse = !(fl & FS_Path::flRecurse);
             Recurse(P->m_Path);
             auto I = m_paths.emplace(xr_strdup(id), P);
-#ifndef DEBUG
-            m_Flags.set(flCacheFiles, false);
-#endif // DEBUG
-
             CHECK_OR_EXIT(I.second,
                 "The file 'fsgame.ltx' is corrupted (it contains duplicated lines).\n"
                 "Please reinstall the game or fix the problem manually.");
@@ -1062,7 +905,7 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
     xrDebug::OnFilesystemInitialized();
 
     // XMS modules mount on top of everything fsgame.ltx brought in
-    if (!m_Flags.is(flTargetFolderOnly) && !strstr(Core.Params, "-no_xms"))
+    if (!strstr(Core.Params, "-no_xms"))
         XMS::InitializeAndMount();
 }
 
@@ -1090,7 +933,6 @@ void CLocatorAPI::_destroy()
     }
     m_archives.clear();
 
-    _dump_open_files(1);
     CloseLog();
 }
 
@@ -1315,7 +1157,7 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
             if (flags & FS_FullName)
                 file.name = entry.name;
             else if (flags & FS_ClampExt)
-                file.name = EFS.ChangeFileExt(entry_begin, "");
+                file.name = xr_path_with_extension(entry_begin, "");
             else
                 file.name = entry_begin;
             u32 fl = entry.vfs != VFS_STANDARD_FILE ? FS_File::flVFS : 0;
@@ -1340,77 +1182,7 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     return dest.size();
 }
 
-void CLocatorAPI::check_cached_files(pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name)
-{
-    string_path fname_copy;
-    if (m_paths.size() <= 1)
-        return;
-
-    if (!path_exist("$server_root$"))
-        return;
-
-    pcstr path_base = get_path("$server_root$")->m_Path;
-    size_t len_base = xr_strlen(path_base);
-    pcstr path_file = fname;
-    const size_t len_file = xr_strlen(path_file);
-    if (len_file <= len_base)
-        return;
-
-    if (len_base == 1 && *path_base == _DELIMITER)
-        len_base = 0;
-
-    if (0 != memcmp(path_base, fname, len_base))
-        return;
-
-    bool bCopy = false;
-
-    string_path fname_in_cache;
-    update_path(fname_in_cache, "$cache$", path_file + len_base);
-    files_it fit = file_find_it(fname_in_cache);
-    if (fit != m_files.end())
-    {
-        // use
-        const file& fc = *fit;
-        if (fc.size_real == desc.size_real && fc.modif == desc.modif)
-        {
-            // use
-        }
-        else
-        {
-            // copy & use
-            Msg("copy: db[%X],cache[%X] - '%s', ", desc.modif, fc.modif, fname);
-            bCopy = true;
-        }
-    }
-    else
-    {
-        // copy & use
-        bCopy = true;
-    }
-
-    // copy if need
-    if (bCopy)
-    {
-        IReader* _src;
-        if (desc.size_real < 256 * 1024)
-            _src = xr_new<CFileReader>(fname);
-        else
-            _src = xr_new<CVirtualFileReader>(fname);
-        IWriter* _dst = xr_new<CFileWriter>(fname_in_cache, false);
-        _dst->w(_src->pointer(), _src->length());
-        xr_delete(_dst);
-        xr_delete(_src);
-        set_file_age(fname_in_cache, desc.modif);
-        Register(fname_in_cache, VFS_STANDARD_FILE, 0, 0, desc.size_real, desc.size_real, desc.modif);
-    }
-
-    // Use
-    source_name = &fname_copy[0];
-    xr_strcpy(fname_copy, sizeof fname_copy, fname);
-    xr_strcpy(fname, fname_size, fname_in_cache);
-}
-
-void CLocatorAPI::file_from_cache_impl(IReader*& R, pstr fname, const file& desc)
+void CLocatorAPI::file_from_disk(IReader*& R, pcstr fname, const file& desc)
 {
     if (desc.size_real < 16 * 1024)
     {
@@ -1421,21 +1193,11 @@ void CLocatorAPI::file_from_cache_impl(IReader*& R, pstr fname, const file& desc
     R = xr_new<CVirtualFileReader>(fname);
 }
 
-void CLocatorAPI::file_from_cache_impl(CStreamReader*& R, pstr fname, const file& desc)
+void CLocatorAPI::file_from_disk(CStreamReader*& R, pcstr fname, const file& desc)
 {
     CFileStreamReader* r = xr_new<CFileStreamReader>();
     r->construct(fname, BIG_FILE_READER_WINDOW_SIZE);
     R = r;
-}
-
-template <typename T> void CLocatorAPI::file_from_cache(T*& R, pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name)
-{
-#ifdef DEBUG
-    if (m_Flags.is(flCacheFiles))
-        check_cached_files(fname, fname_size, desc, source_name);
-#endif // DEBUG
-
-    file_from_cache_impl(R, fname, desc);
 }
 
 void CLocatorAPI::file_from_archive(IReader*& R, pcstr fname, const file& desc)
@@ -1513,95 +1275,6 @@ void CLocatorAPI::file_from_archive(CStreamReader*& R, pcstr fname, const file& 
     R->construct(A.hSrcMap, desc.ptr, desc.size_compressed, A.size, BIG_FILE_READER_WINDOW_SIZE);
 }
 
-void CLocatorAPI::copy_file_to_build(IWriter* W, IReader* r) { W->w(r->pointer(), r->length()); }
-void CLocatorAPI::copy_file_to_build(IWriter* W, CStreamReader* r)
-{
-    const size_t buffer_size = r->length();
-    u8* buffer = xr_alloc<u8>(buffer_size);
-    r->r(buffer, buffer_size);
-    W->w(buffer, buffer_size);
-    xr_free(buffer);
-    r->seek(0);
-}
-
-template <typename T>
-void CLocatorAPI::copy_file_to_build(T*& r, pcstr source_name)
-{
-    string_path cpy_name;
-    string_path e_cpy_name;
-    FS_Path* P;
-    // if (!(source_name==strstr(source_name,(P=get_path("$server_root$"))->m_Path)||
-    // source_name==strstr(source_name,(P=get_path("$server_data_root$"))->m_Path)))
-    // return;
-
-    string_path fs_root;
-    update_path(fs_root, "$fs_root$", "");
-    pcstr const position = strstr(source_name, fs_root);
-    if (position == source_name)
-        update_path(cpy_name, "$build_copy$", source_name + xr_strlen(fs_root));
-    else
-        update_path(cpy_name, "$build_copy$", source_name);
-
-    IWriter* W = w_open(cpy_name);
-    if (!W)
-    {
-        Log("!Can't build:", source_name);
-        return;
-    }
-
-    copy_file_to_build(W, r);
-    w_close(W);
-    set_file_age(cpy_name, get_file_age(source_name));
-    if (!m_Flags.is(flEBuildCopy))
-        return;
-
-    pcstr ext = strext(cpy_name);
-    if (!ext)
-        return;
-
-    IReader* R = nullptr;
-    if (0 == xr_strcmp(ext, ".dds"))
-    {
-        P = get_path("$game_textures$");
-        update_path(e_cpy_name, "$textures$", source_name + xr_strlen(P->m_Path));
-        // tga
-        *strext(e_cpy_name) = 0;
-        xr_strcat(e_cpy_name, ".tga");
-        r_close(R = r_open(e_cpy_name));
-        // thm
-        *strext(e_cpy_name) = 0;
-        xr_strcat(e_cpy_name, ".thm");
-        r_close(R = r_open(e_cpy_name));
-        return;
-    }
-
-    if (0 == xr_strcmp(ext, ".ogg"))
-    {
-        P = get_path("$game_sounds$");
-        update_path(e_cpy_name, "$sounds$", source_name + xr_strlen(P->m_Path));
-        // wav
-        *strext(e_cpy_name) = 0;
-        xr_strcat(e_cpy_name, ".wav");
-        r_close(R = r_open(e_cpy_name));
-        // thm
-        *strext(e_cpy_name) = 0;
-        xr_strcat(e_cpy_name, ".thm");
-        r_close(R = r_open(e_cpy_name));
-        return;
-    }
-
-    if (0 == xr_strcmp(ext, ".object"))
-    {
-        xr_strcpy(e_cpy_name, sizeof e_cpy_name, source_name);
-        // object thm
-        *strext(e_cpy_name) = 0;
-        xr_strcat(e_cpy_name, ".thm");
-        R = r_open(e_cpy_name);
-        if (R)
-            r_close(R);
-    }
-}
-
 bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, const file*& desc)
 {
     check_pathes();
@@ -1638,7 +1311,6 @@ T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
     T* R = nullptr;
     string_path fname;
     const file* desc = nullptr;
-    pcstr source_name = &fname[0];
 
     if (!check_for_file(path, _fname, fname, desc))
         return nullptr;
@@ -1649,18 +1321,10 @@ T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
         // XMS overlay entries live under a module folder, not at the registered path
         if (pcstr xms_phys = XMS::ResolvePhysical(desc->name))
             xr_strcpy(fname, xms_phys);
-        file_from_cache(R, fname, sizeof fname, *desc, source_name);
+        file_from_disk(R, fname, *desc);
     }
     else
         file_from_archive(R, fname, *desc);
-
-#ifdef DEBUG
-    if (R && m_Flags.is(flBuildCopy | flReady))
-        copy_file_to_build(R, source_name);
-#endif // DEBUG
-
-    if (m_Flags.test(flDumpFileActivity))
-        _register_open_file(R, fname);
 
     return (R);
 }
@@ -1684,17 +1348,11 @@ bool CLocatorAPI::archived_file_crc(pcstr path, pcstr name, u32& crc)
 
 void CLocatorAPI::r_close(IReader*& fs)
 {
-    if (m_Flags.test(flDumpFileActivity))
-        _unregister_open_file(fs);
-
     xr_delete(fs);
 }
 
 void CLocatorAPI::r_close(CStreamReader*& fs)
 {
-    if (m_Flags.test(flDumpFileActivity))
-        _unregister_open_file(fs);
-
     fs->close();
 }
 
@@ -1802,7 +1460,6 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
             const char* end_symbol = entry.name + xr_strlen(entry.name) - 1;
             if (*end_symbol != _DELIMITER)
             {
-                // const char* entry_begin = entry.name+base_len;
                 if (!remove_files)
                     return false;
                 xr_unlink(entry.name);
@@ -1967,12 +1624,6 @@ pcstr CLocatorAPI::update_path(string_path& dest, pcstr initial, pcstr src, bool
 
     return path->_update(dest, src);
 }
-/*
-void CLocatorAPI::update_path(xr_string& dest, pcstr initial, pcstr src)
-{
-    return get_path(initial)->_update(dest,src);
-}
-}*/
 
 u32 CLocatorAPI::get_file_age(pcstr nm)
 {

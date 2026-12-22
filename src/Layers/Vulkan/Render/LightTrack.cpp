@@ -113,24 +113,6 @@ const float hdir[lt_hemisamples][3] = {
 };
 #pragma warning(pop)
 
-// inline CROS_impl::CubeFaces CROS_impl::get_cube_face(Fvector3& dir)
-//{
-//	float x2 = dir.x*dir.x;
-//	float y2 = dir.y*dir.y;
-//	float z2 = dir.z*dir.z;
-//
-//	if (x2 >= y2 + z2)
-//	{
-//		return (dir.x > 0) ? CUBE_FACE_POS_X : CUBE_FACE_NEG_X;
-//	}
-//	else if (y2 >= z2 + x2)
-//	{
-//		return (dir.y > 0) ? CUBE_FACE_POS_Y : CUBE_FACE_NEG_Y;
-//	}
-//	/*else*/
-//	return (dir.z > 0) ? CUBE_FACE_POS_Z : CUBE_FACE_NEG_Z;
-//}
-
 inline void CROS_impl::accum_hemi(float* hemi_cube, Fvector3& dir, float scale)
 {
     if (dir.x > 0)
@@ -161,7 +143,6 @@ void CROS_impl::update(IRenderable* O)
     if (!O->GetRenderData().visual)
         return;
     VERIFY(dynamic_cast<CROS_impl*>(O->renderable_ROS()));
-    // float	dt			=	Device.fTimeDelta;
 
     IGameObject* _object = dynamic_cast<IGameObject*>(O);
 
@@ -172,8 +153,6 @@ void CROS_impl::update(IRenderable* O)
     position.y += .3f * vis.sphere.R;
     Fvector direction;
     direction.random_dir();
-    //.			position.mad(direction,0.25f*radius);
-    //.			position.mad(direction,0.025f*radius);
 
     // function call order is important at least for r1
     for (size_t i = 0; i < NUM_FACES; ++i)
@@ -243,10 +222,6 @@ void CROS_impl::update(IRenderable* O)
             hemi_cube[i] = std::max(hemi_cube[i], minHemiValue);
         }
 
-        //		lacc.x		*= desc.lmap_color.x;
-        //		lacc.y		*= desc.lmap_color.y;
-        //		lacc.z		*= desc.lmap_color.z;
-        //		Msg				("- rgb[%f,%f,%f]",lacc.x,lacc.y,lacc.z);
         accum.add(lacc);
     }
     else
@@ -262,7 +237,6 @@ void CROS_impl::update(IRenderable* O)
     update_smooth();
     approximate = accum;
 }
-
 
 //	Update ticks settings
 static const s32 s_iUTFirstTimeMin = 1;
@@ -314,7 +288,6 @@ void CROS_impl::smart_update(IRenderable* O)
         }
     }
 }
-
 
 extern float ps_r2_lt_smooth;
 

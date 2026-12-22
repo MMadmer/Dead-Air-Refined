@@ -46,19 +46,11 @@ CUIInventoryUpgradeWnd::Scheme::~Scheme() { delete_data(cells); }
 
 CUIInventoryUpgradeWnd::CUIInventoryUpgradeWnd() : CUIWindow(CUIInventoryUpgradeWnd::GetDebugType())
 {
-    // m_WeaponIconsShader = new ui_shader();
-    //(*m_WeaponIconsShader)->create("hud" DELIMITER "default", "ui" DELIMITER "ui_actor_weapons");
-    // m_OutfitIconsShader = new ui_shader();
-    //(*m_OutfitIconsShader)->create("hud" DELIMITER "default", "ui" DELIMITER "ui_actor_armor");
 }
 
 CUIInventoryUpgradeWnd::~CUIInventoryUpgradeWnd()
 {
     delete_data(m_schemes);
-    // xr_delete(m_WeaponIconsShader);
-    // xr_delete(m_OutfitIconsShader);
-    // m_WeaponIconsShader = 0;
-    // m_OutfitIconsShader = 0;
 }
 
 bool CUIInventoryUpgradeWnd::Init()

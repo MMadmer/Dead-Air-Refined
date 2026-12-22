@@ -104,7 +104,7 @@ class type_motion0 : public type_motion
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
-        if (H.initiator() != Level().CurrentControlEntity())
+        if (H.initiator() != Level().CurrentEntity())
             return false;
 
         VERIFY(ea.Visual());
@@ -113,7 +113,6 @@ class type_motion0 : public type_motion
         if (!is_bone_head(*K, H.bone()))
             return false;
 
-        // CAI_Stalker* s = ea.cast_stalker	();
         CCharacterPhysicsSupport* chs = ea.character_physics_support();
         if (!chs || chs->Type() == CCharacterPhysicsSupport::etBitting)
             return false;
@@ -154,10 +153,6 @@ class type_motion1 : public type_motion
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
-        //#ifdef DEBUG
-        //		if( death_anim_debug )
-        //			Msg( " type_motion1: 2.	Изрешетить пулями  " );
-        //#endif
         return false;
     }
 };
@@ -168,7 +163,7 @@ class type_motion2 : public type_motion
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
-        if (H.initiator() != Level().CurrentControlEntity())
+        if (H.initiator() != Level().CurrentEntity())
             return false;
 
         IGameObject* O = Level().Objects.net_Find(H.weaponID);
@@ -195,7 +190,7 @@ class type_motion3 : public type_motion
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
-        if (H.initiator() != Level().CurrentControlEntity())
+        if (H.initiator() != Level().CurrentEntity())
             return false;
         VERIFY(ea.Visual());
         IKinematics* K = ea.Visual()->dcast_PKinematics();
@@ -221,8 +216,6 @@ bool is_snipper(u16 weaponID)
         return false;
     if (!WM->IsZoomed())
         return false;
-    // if( !WM->SingleShotMode() )
-    // return false;
     if (!WM->IsScopeAttached())
         return false;
 
@@ -234,7 +227,7 @@ class type_motion4 : public type_motion
 {
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
-        if (H.initiator() != Level().CurrentControlEntity())
+        if (H.initiator() != Level().CurrentEntity())
             return false;
         m = MotionID();
         VERIFY(ea.Visual());
@@ -259,7 +252,7 @@ class type_motion5 : public type_motion
 {
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
-        if (H.initiator() != Level().CurrentControlEntity())
+        if (H.initiator() != Level().CurrentEntity())
             return false;
         m = MotionID();
         VERIFY(ea.Visual());
@@ -282,7 +275,7 @@ class type_motion6 : public type_motion
 {
     bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
-        if (H.initiator() != Level().CurrentControlEntity())
+        if (H.initiator() != Level().CurrentEntity())
             return false;
 
         if (H.type() == ALife::eHitTypeExplosion)
@@ -315,8 +308,6 @@ class type_motion6 : public type_motion
 void death_anims::setup(IKinematicsAnimated* k, LPCSTR section, CInifile const* ini)
 {
     clear();
-    //	if( !ini )
-    //			return;
     VERIFY(k);
     VERIFY(section);
     VERIFY(ini);

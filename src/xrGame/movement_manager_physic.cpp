@@ -47,8 +47,6 @@ void dump_collision_hit(CPHMovementControl* movement_control)
     if (!dbg_dump_collision_hit)
         return;
     VERIFY(movement_control);
-    // CPHCharacter * phch = movement_control->PHCharacter();
-    // VERIFY( phch );
 
     IPhysicsShellHolder* iobj = movement_control->PhysicsRefObject();
     VERIFY(iobj);
@@ -89,9 +87,6 @@ bool CMovementManager::move_along_path() const
 
     if (!actual())
         return (false);
-
-    //	if (path_completed())
-    //		return			(true);
 
     if (detail().path().empty())
         return (false);
@@ -227,8 +222,6 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
 
         // проверка на хит
         apply_collision_hit(movement_control);
-        //		Msg				("[%6d][%s] no move,
-        // curr_tp=%d",Device.dwFrame,*object().cName(),detail().m_current_travel_point);
         return;
     }
 
@@ -251,18 +244,6 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
     dest_position = path_position(old_desirable_speed(), object().Position(), time_delta, current_travel_point, dist,
         dist_to_target, dir_to_target);
 
-    // Lain: added steering behaviour
-    // 	Fvector target;
-    // 	target.add(dest_position, dir_to_target);
-    // 	Fvector steer_offs = m_steer_manager->calc_acceleration();
-    // 	steer_offs.mul(time_delta*10.f);
-    // 	target.add(steer_offs);
-    // 	dir_to_target.sub(target, dest_position);
-    // 	dist_to_target = dir_to_target.magnitude();
-    // 	Fvector steer_offs = m_steer_manager->calc_acceleration();
-    // 	steer_offs.mul(time_delta*1000.f);
-    // 	movement_control->AddControlVel(steer_offs);
-
     if (detail().m_current_travel_point != current_travel_point)
         on_travel_point_change(detail().m_current_travel_point);
     detail().m_current_travel_point = current_travel_point;
@@ -275,11 +256,8 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
         else
             detail().m_current_travel_point = detail().path().size() - 1;
         m_speed = 0.f;
-        // Msg				("[%6d][%s] strange exit,
-        // curr_tp=%d",Device.dwFrame,*object().cName(),detail().m_current_travel_point);
         return;
     }
-    //	Msg					("[%6d][%s] curr_tp=%d",Device.dwFrame,*object().cName(),detail().m_current_travel_point);
 
     // Физика устанавливает новую позицию
     // получить физ. объекты в радиусе
@@ -337,17 +315,6 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
         movement_control->DisableCharacter();
         movement_control->b_exect_position = true;
     }
-    /*
-    } else { // есть физ. объекты
-
-        movement_control->Calculate				(detail().path(), desirable_speed, detail().m_current_travel_point,
-    precision);
-        movement_control->GetPosition			(dest_position);
-
-        // проверка на хит
-        apply_collision_hit						(movement_control);
-    }
-        */
 
     // установить скорость
     float real_motion = motion.magnitude() + desirable_dist - dist;

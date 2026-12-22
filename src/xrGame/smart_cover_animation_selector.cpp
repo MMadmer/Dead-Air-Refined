@@ -79,8 +79,6 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
             m_previous_time = 0.f;
             if (!m_planner->initialized())
             {
-                //				Msg				("%6d no planner update, planner is not initialized, exiting",
-                // Device.dwTimeGlobal);
                 return (m_object->animation().assign_global_animation(animation_movement_controller));
             }
         }
@@ -108,7 +106,6 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
     }
 
     VERIFY(m_animation._get());
-    //	VERIFY				(m_first_time || m_object->animation().global().blend());
     MotionID result = m_skeleton_animated->ID_Cycle(m_animation.c_str());
     if (m_first_time)
     {

@@ -84,7 +84,6 @@ bool CCustomRocket::net_Spawn(CSE_Abstract* DC)
 
 void CCustomRocket::net_Destroy()
 {
-    //	Msg("---------net_Destroy [%d] frame[%d]",ID(), Device.dwFrame);
     CPHUpdateObject::Deactivate();
     inherited::net_Destroy();
 
@@ -97,10 +96,6 @@ void CCustomRocket::SetLaunchParams(const Fmatrix& xform, const Fvector& vel, co
     VERIFY2(_valid(xform), "SetLaunchParams. Invalid xform argument!");
     m_LaunchXForm = xform;
     m_vLaunchVelocity = vel;
-    //	if(m_pOwner->ID()==Actor()->ID())
-    //	{
-    //		Msg("set p start v:	%f,%f,%f	\n",m_vLaunchVelocity.x,m_vLaunchVelocity.y,m_vLaunchVelocity.z);
-    //	}
     m_vLaunchAngularVelocity = angular_vel;
     m_time_to_explode = Device.fTimeGlobal + pSettings->r_float(cNameSect(), "force_explode_time") / 1000.0f;
 #ifdef DEBUG
@@ -120,10 +115,6 @@ void CCustomRocket::activate_physic_shell()
         return;
     VERIFY2(_valid(m_LaunchXForm), "CCustomRocket::activate_physic_shell. Invalid m_LaunchXForm!");
 
-    //	if(m_pOwner->ID()==Actor()->ID())
-    //	{
-    //		Msg("start v:	%f,%f,%f	\n",m_vLaunchVelocity.x,m_vLaunchVelocity.y,m_vLaunchVelocity.z);
-    //	}
     m_pPhysicsShell->Activate(m_LaunchXForm, m_vLaunchVelocity, m_vLaunchAngularVelocity);
     m_pPhysicsShell->Update();
 
@@ -204,20 +195,12 @@ void CCustomRocket::ObjectContactCallback(
         l_this = l_pUD2 ? smart_cast<CCustomRocket*>(l_pUD2->ph_ref_object) : nullptr;
         vUp.invert(*(Fvector*)&c.geom.normal);
 
-        // if(dGeomGetClass(c.geom.g1)==dTriListClass)
-        //	material=GMLib.GetMaterialByIdx((u16)c.surface.mode);
-        // else
-        //	material=GMLib.GetMaterialByIdx(l_pUD2->material);
         material = material_1;
     }
     else
     {
         vUp.set(*(Fvector*)&c.geom.normal);
 
-        // if(dGeomGetClass(c.geom.g2)==dTriListClass)
-        //	material=GMLib.GetMaterialByIdx((u16)c.surface.mode);
-        // else
-        //	material=GMLib.GetMaterialByIdx(l_pUD1->material);
         material = material_2;
     }
     VERIFY(material);
@@ -268,10 +251,6 @@ void CCustomRocket::ObjectContactCallback(
                         l_pos.sub(velocity);
 #ifdef DEBUG
                         corrected_pos = true;
-//.	DBG_OpenCashedDraw();
-//.	const Fvector*	 V_array	= Level().ObjectSpace.GetStaticVerts();
-//.	DBG_DrawTri(neg_tri.T, V_array, color_xrgb(255,255,0));
-//.	DBG_ClosedCashedDraw(50000);
 #endif
                     }
                 }
@@ -364,7 +343,6 @@ void CCustomRocket::PlayContact()
         m_pPhysicsShell->set_ObjectContactCallback(nullptr);
         m_pPhysicsShell->Disable();
     }
-    //	if (OnClient()) return;
 
     Position().set(m_contact.pos);
     m_contact.contact = false;
@@ -374,13 +352,11 @@ void CCustomRocket::OnH_B_Chield()
 {
     VERIFY(m_eState == eInactive);
     inherited::OnH_B_Chield();
-    //	Msg("! CCustomRocket::OnH_B_Chield called, id[%d] frame[%d]",ID(),Device.dwFrame);
 }
 void CCustomRocket::OnH_A_Chield()
 {
     VERIFY(m_eState == eInactive);
     inherited::OnH_A_Chield();
-    //	Msg("! CCustomRocket::OnH_A_Chield called, id[%d] frame[%d]",ID(),Device.dwFrame);
 }
 
 void CCustomRocket::OnH_B_Independent(bool just_before_destroy)
@@ -400,7 +376,6 @@ void CCustomRocket::OnH_A_Independent()
     setVisible(true);
     StartFlying();
     StartEngine();
-    //	Msg("! CCustomRocket::OnH_A_Independent called, id[%d] frame[%d]",ID(),Device.dwFrame);
 }
 
 void CCustomRocket::UpdateCL()
@@ -429,7 +404,6 @@ void CCustomRocket::UpdateCL()
         if (m_time_to_explode < Device.fTimeGlobal)
         {
             Contact(Position(), Direction());
-            // Msg("--contact");
         }
     }
 }
@@ -468,8 +442,6 @@ void CCustomRocket::StopEngine()
 
 void CCustomRocket::UpdateEnginePh()
 {
-    if (Level().In_NetCorrectionPrediction())
-        return;
     float force = m_fEngineImpulse * fixed_step; // * Device.fTimeDelta;
     float k_back = 1.f;
     Fvector l_pos, l_dir;
@@ -493,8 +465,6 @@ void CCustomRocket::UpdateEnginePh()
 
 void CCustomRocket::UpdateEngine()
 {
-    //	VERIFY( getVisible() );
-    //	VERIFY( m_pPhysicsShell);
     if (!m_pPhysicsShell)
         Msg("! CCustomRocket::UpdateEngine called, but m_pPhysicsShell is NULL");
 
@@ -686,10 +656,7 @@ void CCustomRocket::OnEvent(NET_Packet& P, u16 type)
     {
     case GE_GRENADE_EXPLODE:
     {
-        if (m_eState != eCollide && OnClient())
-        {
-            CCustomRocket::Contact(Position(), Direction());
-        };
+;
     }
     break;
     }

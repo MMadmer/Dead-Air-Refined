@@ -9,7 +9,6 @@ namespace xray::render::RENDER_NAMESPACE
 namespace detail_manager
 {
 extern const int quant;
-//extern const int c_hdr;
 }
 
 void CDetailManager::hw_Load_Shaders()
@@ -213,9 +212,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 const bool prev_bend = !shadow_pass && (da_motion_vectors_active() || ps_r__motion_vectors);
                 cmd_list.set_c(cWindPrevInfo, da_wind_prev().wm_active, prev_bend ? 1.f : 0.f, 0.f, 0.f);
             }
-
-            // ref_constant constArray = RCache.get_c(strArray);
-            // VERIFY(constArray);
 
             // u32			c_base				= x_array->vs.index;
             // Fvector4*	c_storage			= RCache.get_ConstantCache_Vertex().get_array_f().access(c_base);

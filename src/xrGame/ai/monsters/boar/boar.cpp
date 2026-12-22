@@ -73,7 +73,6 @@ void CAI_Boar::Load(LPCSTR section)
 
     anim().AddAnim(eAnimRunTurnLeft, "stand_run_look_left_", -1, &velocity_run, PS_STAND, fxs);
     anim().AddAnim(eAnimRunTurnRight, "stand_run_look_right_", -1, &velocity_run, PS_STAND, fxs);
-    //anim().AddAnim(eAnimAttackRun, "stand_run_attack_", -1, &velocity_run, PS_STAND, fxs, false);
 
     // define transitions
     anim().AddTransition(eAnimStandLieDown, eAnimSleep, eAnimLieToSleep, false);
@@ -143,38 +142,7 @@ bool CAI_Boar::net_Spawn(CSE_Abstract* DC)
 
 void CAI_Boar::CheckSpecParams(u32 spec_params)
 {
-    // if ((spec_params & ASP_ROTATION_JUMP) == ASP_ROTATION_JUMP) {
-    //	float yaw, pitch;
-    //	Fvector().sub(EnemyMan.get_enemy()->Position(), Position()).getHP(yaw,pitch);
-    //	yaw *= -1;
-    //	yaw = angle_normalize(yaw);
 
-    //	EMotionAnim anim = eAnimJumpLeft;
-    //	if (from_right(yaw,movement().m_body.current.yaw)) {
-    //		anim = eAnimJumpRight;
-    //		yaw = angle_normalize(yaw + PI / 20);
-    //	} else yaw = angle_normalize(yaw - PI / 20);
-
-    //	anim().Seq_Add(anim);
-    //	anim().Seq_Switch();
-
-    //	movement().m_body.target.yaw = yaw;
-
-    //	// calculate angular speed
-    //	float new_angular_velocity;
-    //	float delta_yaw = angle_difference(yaw,movement().m_body.current.yaw);
-    //	float time = anim().GetCurAnimTime();
-    //	new_angular_velocity = 2.5f * delta_yaw / time;
-
-    //	anim().ForceAngularSpeed(new_angular_velocity);
-
-    //	return;
-    //}
-
-    // 	if ( (spec_params & ASP_ATTACK_RUN) == ASP_ATTACK_RUN )
-    // 	{
-    // 		anim().SetCurAnim(eAnimAttackRun);
-    // 	}
 }
 
 void CAI_Boar::UpdateCL()

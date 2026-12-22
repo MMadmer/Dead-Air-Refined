@@ -26,7 +26,6 @@
 using namespace ALife;
 using namespace ALifeCommunication;
 
-
 #define PUSH_STACK(a,b,c,e,f) {\
     (e)[(f)].i1 = (a);\
     (e)[(f)].i2 = (b);\
@@ -79,17 +78,9 @@ public:
 };
 **/
 
-CALifeCommunicationManager::CALifeCommunicationManager(IPureServer* server, LPCSTR section)
+CALifeCommunicationManager::CALifeCommunicationManager(xrServer* server, LPCSTR section)
     : CALifeSimulatorBase(server, section)
 {
-    //	m_tpItems1.reserve			(MAX_STACK_DEPTH);
-    //	m_tpItems2.reserve			(MAX_STACK_DEPTH);
-    //	m_tpBlockedItems1.reserve	(MAX_STACK_DEPTH);
-    //	m_tpBlockedItems2.reserve	(MAX_STACK_DEPTH);
-    //	m_tpTrader1.reserve			(MAX_STACK_DEPTH);
-    //	m_tpTrader1.reserve			(MAX_STACK_DEPTH);
-    //	m_tpSums1.reserve			(MAX_STACK_DEPTH);
-    //	m_tpSums2.reserve			(MAX_STACK_DEPTH);
 }
 
 /**
@@ -260,7 +251,6 @@ void CALifeCommunicationManager::vfAttachGatheredItems(CSE_ALifeTraderAbstract *
         if (l_tpALifeInventoryItem->m_tPreviousParentID != tpALifeTraderAbstract1->base()->ID) {
             R_ASSERT							(l_tpALifeInventoryItem->m_tPreviousParentID ==
 tpALifeTraderAbstract2->base()->ID);
-//			tpALifeTraderAbstract2->detach		(l_tpALifeInventoryItem,0,false);
         }
         tpALifeTraderAbstract1->attach			(l_tpALifeInventoryItem,true);
 #endif
@@ -653,8 +643,6 @@ void CALifeCommunicationManager::vfAppendBlockedItems(CSE_ALifeHumanAbstract *tp
 void CALifeCommunicationManager::vfPerformTrading(CSE_ALifeHumanAbstract *tpALifeHumanAbstract1, CSE_ALifeHumanAbstract
 *tpALifeHumanAbstract2)
 {
-//	VERIFY					(tpALifeHumanAbstract1->check_inventory_consistency());
-//	VERIFY					(tpALifeHumanAbstract2->check_inventory_consistency());
 
     m_tpItems1.clear	();
     m_tpItems2.clear	();
@@ -797,9 +785,6 @@ remove_if(m_temp_item_vector.begin(),m_temp_item_vector.end(),CRemoveAttachedIte
         }
     }
 
-//	VERIFY				(tpALifeHumanAbstract1->check_inventory_consistency());
-//	VERIFY				(tpALifeHumanAbstract2->check_inventory_consistency());
-
     int					l_iItemCount1 = tpALifeHumanAbstract1->children.size();
     int					l_iItemCount2 = tpALifeHumanAbstract2->children.size();
 
@@ -814,25 +799,16 @@ l_iItemCount1,tpALifeHumanAbstract2->children.size() - l_iItemCount2,ifComputeBa
         vfRestoreItems	(tpALifeHumanAbstract2,m_tpItems2);
     }
 
-//	VERIFY				(tpALifeHumanAbstract1->check_inventory_consistency());
-//	VERIFY				(tpALifeHumanAbstract2->check_inventory_consistency());
-
 #ifdef FAST_OWNERSHIP
     vfAttachGatheredItems(tpALifeHumanAbstract1,tpALifeHumanAbstract2,m_tpBlockedItems1);
-//	VERIFY					(tpALifeHumanAbstract1->check_inventory_consistency());
-//	VERIFY					(tpALifeHumanAbstract2->check_inventory_consistency());
 
     vfAttachGatheredItems(tpALifeHumanAbstract2,tpALifeHumanAbstract1,m_tpBlockedItems2);
-//	VERIFY					(tpALifeHumanAbstract1->check_inventory_consistency());
-//	VERIFY					(tpALifeHumanAbstract2->check_inventory_consistency());
 #else
     else {
         vfAttachGatheredItems(tpALifeHumanAbstract1,m_tpBlockedItems1);
         vfAttachGatheredItems(tpALifeHumanAbstract2,m_tpBlockedItems2);
     }
 #endif
-//	VERIFY					(tpALifeHumanAbstract1->check_inventory_consistency());
-//	VERIFY					(tpALifeHumanAbstract2->check_inventory_consistency());
 
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife)) {

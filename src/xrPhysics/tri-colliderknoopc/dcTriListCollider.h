@@ -94,7 +94,6 @@ TRI_PRIMITIVE_COLIDE_CLASS_IMPLEMENT(Cyl)
 TRI_PRIMITIVE_COLIDE_CLASS_IMPLEMENT(Sphere)
 IC void dcTriListCollider::VxToGlClTriState(u32 v, CDB::TRI* T_array)
 {
-    // CDB::TRI*       T_array      = Level().ObjectSpace.GetStaticTris();
     xr_vector<int>::iterator LI = I + 1;
     for (; E != LI; ++LI)
     {
@@ -110,7 +109,6 @@ IC void dcTriListCollider::VxToGlClTriState(u32 v, CDB::TRI* T_array)
 }
 IC void dcTriListCollider::SideToGlClTriState(u32 v0, u32 v1, CDB::TRI* T_array)
 {
-    //      = Level().ObjectSpace.GetStaticTris();
     xr_vector<int>::iterator LI = I + 1;
     for (; E != LI; ++LI)
     {

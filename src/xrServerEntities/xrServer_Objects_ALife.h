@@ -12,41 +12,19 @@
 #include "xrServer_Objects.h"
 #include "alife_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
-#ifdef XRGAME_EXPORTS
 #include "xrGame/alife_smart_terrain_task.h"
-#endif //#ifdef XRGAME_EXPORTS
 
 #pragma warning(push)
 #pragma warning(disable : 4005)
 
-#ifdef XRGAME_EXPORTS
 class CALifeSimulator;
 class CALifeSmartTerrainTask;
-#endif //#ifdef XRGAME_EXPORTS
 class CALifeMonsterAbstract;
 
 class CSE_ALifeItemWeapon;
 class CSE_ALifeDynamicObject;
 class CSE_ALifeObject;
 class CSE_ALifeInventoryItem;
-
-struct SFillPropData
-{
-    xr_vector<xr_rtoken> locations[4];
-    xr_vector<shared_str> level_ids;
-    xr_vector<xr_rtoken> story_names;
-    xr_vector<xr_rtoken> spawn_story_names;
-    xr_vector<shared_str> character_profiles;
-    xr_vector<shared_str> smart_covers;
-    xr_map<shared_str, u32> location_colors;
-    u32 counter;
-    SFillPropData();
-    ~SFillPropData();
-    void load();
-    void unload();
-    void inc();
-    void dec();
-};
 
 class CSE_ALifeSchedulable : public IPureSchedulableObject
 {
@@ -73,7 +51,6 @@ public:
     virtual u32 ef_detector_type() const;
     virtual bool natural_weapon() const { return true; }
     virtual bool natural_detector() const { return true; }
-#ifdef XRGAME_EXPORTS
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower) = 0;
     virtual bool bfPerformAttack() { return (true); };
     virtual void vfUpdateWeaponAmmo(){};
@@ -83,7 +60,6 @@ public:
         CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection) = 0;
     virtual bool bfActive() = 0;
     virtual CSE_ALifeDynamicObject* tpfGetBestDetector() = 0;
-#endif
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -101,13 +77,10 @@ public:
     CSE_ALifeGraphPoint(LPCSTR caSection);
     virtual ~CSE_ALifeGraphPoint();
     virtual bool match_configuration() const /* noexcept */ { return false; }
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F);
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Abstract);
@@ -147,9 +120,7 @@ public:
     ALife::_STORY_ID m_story_id;
     ALife::_SPAWN_STORY_ID m_spawn_story_id;
 
-#ifdef XRGAME_EXPORTS
     CALifeSimulator* m_alife_simulator;
-#endif
 
     CSE_ALifeObject(LPCSTR caSection);
     virtual ~CSE_ALifeObject();
@@ -171,19 +142,16 @@ public:
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
     virtual u32 ef_detector_type() const;
-#ifdef XRGAME_EXPORTS
     virtual bool is_spawn_supplies_flag_set(pcstr value, pcstr flag);
     virtual void spawn_supplies(LPCSTR);
     virtual void spawn_supplies();
     CALifeSimulator& alife() const;
     virtual Fvector draw_level_position() const;
     virtual bool keep_saved_data_anyway() const /* noexcept */;
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Abstract);
@@ -204,19 +172,16 @@ public:
     virtual const CSE_Abstract* base() const = 0;
     virtual CSE_ALifeGroupAbstract* cast_group_abstract() { return this; };
     virtual CSE_Abstract* cast_abstract() { return nullptr; };
-#ifdef XRGAME_EXPORTS
     virtual bool synchronize_location();
     virtual void try_switch_online();
     virtual void try_switch_offline();
     virtual void switch_online();
     virtual void switch_offline();
     virtual bool redundant() const;
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -270,22 +235,14 @@ public:
     virtual CSE_Abstract* base() { return (inherited1::base()); }
     virtual const CSE_Abstract* base() const { return (inherited1::base()); }
 
-    virtual void FillProps(LPCSTR pref, PropItemVec& items)
-    {
-        inherited1::FillProps(pref, items);
-        inherited2::FillProps(pref, items);
-    };
-
     virtual CSE_Abstract* cast_abstract() { return (this); }
     virtual CSE_ALifeGroupAbstract* cast_group_abstract() { return (this); }
-#ifdef XRGAME_EXPORTS
     virtual void switch_online() { inherited2::switch_online(); }
     virtual void switch_offline() { inherited2::switch_offline(); }
     virtual bool synchronize_location() { return (inherited2::synchronize_location()); }
     virtual void try_switch_online() { inherited2::try_switch_online(); }
     virtual void try_switch_offline() { inherited2::try_switch_offline(); }
     virtual bool redundant() const { return (inherited2::redundant()); }
-#endif
 };
 
 class CSE_ALifeDynamicObject : public CSE_ALifeObject
@@ -298,7 +255,6 @@ public:
 
     CSE_ALifeDynamicObject(LPCSTR caSection);
     virtual ~CSE_ALifeDynamicObject();
-#ifdef XRGAME_EXPORTS
     virtual void on_spawn();
     virtual void on_before_register();
     virtual void on_register();
@@ -316,13 +272,11 @@ public:
         bool bRemoveChildren = true);
     virtual void clear_client_data();
     virtual void on_failed_switch_online();
-#endif
     virtual CSE_ALifeDynamicObject* cast_alife_dynamic_object() { return this; }
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeObject);
@@ -341,7 +295,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_Visual);
@@ -364,7 +317,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
@@ -387,7 +339,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_Shape);
@@ -412,7 +363,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeSpaceRestrictor);
@@ -436,7 +386,6 @@ public:
     virtual void smart_touch(CSE_ALifeMonsterAbstract* monster);
     virtual bool used_ai_locations() const /* noexcept */ { return true; };
     virtual CSE_ALifeSmartZone* cast_smart_zone() { return this; };
-#ifdef XRGAME_EXPORTS
     virtual bool bfActive();
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
     virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
@@ -448,12 +397,10 @@ public:
     virtual void register_npc(CSE_ALifeMonsterAbstract* object){};
     virtual void unregister_npc(CSE_ALifeMonsterAbstract* object){};
     virtual CALifeSmartTerrainTask* task(CSE_ALifeMonsterAbstract* object) { return 0; };
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeSpaceRestrictor, CSE_ALifeSchedulable);
@@ -522,7 +469,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
@@ -534,7 +480,6 @@ class CSE_ALifeObjectHangingLamp : public CSE_ALifeDynamicObjectVisual, public C
     using inherited2 = CSE_PHSkeleton;
 
 public:
-    void OnChangeFlag(PropValue* sender);
     enum
     {
         flPhysic = (1 << 0),
@@ -582,14 +527,11 @@ public:
     virtual bool used_ai_locations() const /* noexcept */;
     virtual bool match_configuration() const /* noexcept */;
     virtual bool validate();
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F);
     virtual CSE_Abstract* cast_abstract() { return this; }
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
@@ -607,7 +549,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
@@ -632,7 +573,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_Motion, CSE_PHSkeleton);
@@ -675,7 +615,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
@@ -695,7 +634,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
@@ -714,12 +652,10 @@ public:
     virtual bool can_switch_offline() const /* noexcept */;
     virtual IServerEntityShape* shape();
 
-    virtual void set_additional_info(void* info);
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Shape, CSE_Abstract);
@@ -736,7 +672,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
@@ -757,7 +692,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 };
 
 class CSE_ALifeTeamBaseZone : public CSE_ALifeSpaceRestrictor
@@ -773,7 +707,6 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeSpaceRestrictor);
@@ -790,15 +723,12 @@ public:
 
     CSE_ALifeInventoryBox(LPCSTR caSection);
     virtual ~CSE_ALifeInventoryBox();
-#ifdef XRGAME_EXPORTS
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     virtual void add_online(const bool& update_registries);
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);

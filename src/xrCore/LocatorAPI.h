@@ -122,8 +122,6 @@ private:
     u32 m_registered{};
     bool bNoRecurse{ true };
 
-    Lock* m_auth_lock;
-    u64 m_auth_code{};
 
     const file* RegisterExternal(pcstr name);
     const file* Register(pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif);
@@ -139,15 +137,8 @@ public:
     enum : u32
     {
         flNeedRescan = (1 << 0),
-        flBuildCopy = (1 << 1),
         flReady = (1 << 2),
-        flEBuildCopy = (1 << 3),
-        flEventNotificator = (1 << 4),
-        flTargetFolderOnly = (1 << 5),
-        flCacheFiles = (1 << 6),
-        flScanAppRoot = (1 << 7),
         flNeedCheck = (1 << 8),
-        flDumpFileActivity = (1 << 9),
     };
     Flags32 m_Flags;
     u32 dwAllocGranularity;
@@ -160,20 +151,11 @@ public:
 private:
     std::atomic<u32> m_files_added{0};
 
-    void check_cached_files(pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name);
-
-    void file_from_cache_impl(IReader*& R, pstr fname, const file& desc);
-    void file_from_cache_impl(CStreamReader*& R, pstr fname, const file& desc);
-    template <typename T>
-    void file_from_cache(T*& R, pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name);
+    void file_from_disk(IReader*& R, pcstr fname, const file& desc);
+    void file_from_disk(CStreamReader*& R, pcstr fname, const file& desc);
 
     void file_from_archive(IReader*& R, pcstr fname, const file& desc);
     void file_from_archive(CStreamReader*& R, pcstr fname, const file& desc);
-
-    void copy_file_to_build(IWriter* W, IReader* r);
-    void copy_file_to_build(IWriter* W, CStreamReader* r);
-    template <typename T>
-    void copy_file_to_build(T*& R, pcstr source_name);
 
     bool check_for_file(pcstr path, pcstr _fname, string_path& fname, const file*& desc);
 
@@ -187,7 +169,7 @@ private:
 public:
     CLocatorAPI();
     ~CLocatorAPI();
-    void _initialize(u32 flags, pcstr target_folder = nullptr, pcstr fs_name = nullptr);
+    void _initialize(pcstr fs_name = nullptr);
     void _destroy();
 
     CStreamReader* rs_open(pcstr initial, pcstr N);
@@ -248,9 +230,6 @@ public:
 
     void unload_archive(archive& A);
 
-    void auth_generate(xr_vector<shared_str>& ignore, xr_vector<shared_str>& important);
-    u64 auth_get();
-    void auth_runtime(void*);
 
     void rescan_path(pcstr full_path, bool bRecurse);
     // editor functions

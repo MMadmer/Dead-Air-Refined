@@ -42,12 +42,6 @@ CUIMapWnd::CUIMapWnd(UIHint* hint)
     m_currentZoom = 1.0f;
     m_map_location_hint = nullptr;
     m_map_move_step = 10.0f;
-    /*
-    #ifdef DEBUG
-    //	m_dbg_text_hint			= NULL;
-    //	m_dbg_info				= NULL;
-    #endif // DEBUG
-    */
 
     m_UIMainMapHeader = nullptr;
     m_scroll_mode = false;
@@ -62,12 +56,6 @@ CUIMapWnd::~CUIMapWnd()
     delete_data(m_ActionPlanner);
     delete_data(m_GameMaps);
     delete_data(m_map_location_hint);
-    /*
-    #ifdef DEBUG
-        delete_data( m_dbg_text_hint );
-        delete_data( m_dbg_info );
-    #endif // DEBUG
-    */
     g_map_wnds.erase(std::remove(g_map_wnds.begin(), g_map_wnds.end(), this), g_map_wnds.end());
 }
 
@@ -112,7 +100,7 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
     }
 
     m_scroll_mode = uiXml.ReadAttribInt(start_from, 0, "scroll_enable", 0) == 1;
-    if (m_scroll_mode || ShadowOfChernobylMode)
+    if (m_scroll_mode)
     {
         float dx, dy, sx, sy;
         strconcat(sizeof(pth), pth, start_from, ":main_map_frame");
@@ -182,10 +170,7 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
 
     // initialize local maps
     xr_string sect_name;
-    if (IsGameTypeSingle())
-        sect_name = "level_maps_single";
-    else
-        sect_name = "level_maps_mp";
+    sect_name = "level_maps_single";
 
     if (pGameIni->section_exist(sect_name.c_str()))
     {
@@ -361,7 +346,6 @@ void CUIMapWnd::SetTargetMap(CUICustomMap* m, const Fvector2& pos, bool bZoomIn)
         if (bZoomIn /* && fsimilar(GlobalMap()->GetCurrentZoom(), GlobalMap()->GetMinZoom(),EPS_L )*/)
             SetZoom(GlobalMap()->GetMaxZoom());
 
-        //		m_tgtCenter						= m->ConvertRealToLocalNoTransform(pos, m->BoundRect());
         m_tgtCenter = m->ConvertRealToLocal(pos, true);
         m_tgtCenter.add(m->GetWndPos()).div(GlobalMap()->GetCurrentZoom());
     }
@@ -378,11 +362,6 @@ void CUIMapWnd::MoveMap(Fvector2 const& pos_delta)
 void CUIMapWnd::Draw()
 {
     inherited::Draw();
-    /*
-    #ifdef DEBUG
-        m_dbg_text_hint->Draw	();
-        m_dbg_info->Draw		();
-    #endif // DEBUG */
 
     if (m_btn_nav_parent)
         m_btn_nav_parent->Draw();
@@ -449,15 +428,11 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         switch (GetBindedAction(dik, EKeyContext::PDA))
         {
         case kPDA_MAP_ZOOM_OUT:
-            // SetZoom(GetZoom()/1.5f);
             UpdateZoom(false);
-            // ResetActionPlanner();
             return true;
 
         case kPDA_MAP_ZOOM_IN:
-            // SetZoom(GetZoom()*1.5f);
             UpdateZoom(true);
-            // ResetActionPlanner();
             return true;
 
         case kPDA_MAP_MOVE_UP:
@@ -563,7 +538,6 @@ bool CUIMapWnd::UpdateZoom(bool b_zoom_in)
 
     if (!fsimilar(prev_zoom, GetZoom()))
     {
-        //		m_tgtCenter.set( 0, 0 );// = cursor_pos;
         Frect vis_rect = ActiveMapRect();
         vis_rect.getcenter(m_tgtCenter);
 
@@ -582,7 +556,6 @@ bool CUIMapWnd::UpdateZoom(bool b_zoom_in)
 
 void CUIMapWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 {
-    //	inherited::SendMessage( pWnd, msg, pData);
     CUIWndCallback::OnEvent(pWnd, msg, pData);
 
     if (pWnd == m_UIPropertiesBox && msg == PROPERTY_CLICKED && m_UIPropertiesBox->GetClickedItem())
@@ -830,10 +803,6 @@ void CUIMapWnd::HideHint(CUIWindow* parent)
 void CUIMapWnd::HideCurHint() { m_map_location_hint->SetOwner(nullptr); }
 void CUIMapWnd::Hint(const shared_str& text)
 {
-    /*
-#ifdef DEBUG
-    m_dbg_text_hint->SetTextST( *text );
-#endif // DEBUG */
 }
 
 void CUIMapWnd::Reset()

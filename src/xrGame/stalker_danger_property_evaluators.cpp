@@ -90,10 +90,6 @@ _value_type CStalkerPropertyEvaluatorDangerInDirection::evaluate()
     case CDangerObject::eDangerTypeAttackSound:
     case CDangerObject::eDangerTypeEntityAttacked:
     case CDangerObject::eDangerTypeAttacked:
-    // fakes, temporarily
-    //		case CDangerObject::eDangerTypeBulletRicochet :
-    //		case CDangerObject::eDangerTypeEntityDeath :
-    //		case CDangerObject::eDangerTypeFreshEntityCorpse :
     case CDangerObject::eDangerTypeEnemySound: return (true);
     default: return (false);
     };
@@ -133,7 +129,6 @@ _value_type CStalkerPropertyEvaluatorDangerBySound::evaluate()
         return (false);
 
     return (false);
-    //	return				(CDangerObject::eDangerTypeEnemySound == m_object->memory().danger().selected()->type());
 }
 
 //////////////////////////////////////////////////////////////////////////

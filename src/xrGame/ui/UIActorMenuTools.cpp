@@ -28,7 +28,6 @@
 #include "InventoryBox.h"
 #include "InventoryOwner.h"
 #include "Level.h"
-#include "MPPlayersBag.h"
 #include "eatable_item.h"
 #include "Weapon.h"
 #include "WeaponAmmo.h"
@@ -1174,7 +1173,7 @@ void CUIActorMenu::RefillInventoryPane(EInventoryPane pane, const xr_vector<u16>
     {
         if (std::find(skip.begin(), skip.end(), item->object_id()) != skip.end())
             continue;
-        if (pane == EInventoryPane::Actor && (!item->CanShow() || smart_cast<CMPPlayersBag*>(&item->object())))
+        if (pane == EInventoryPane::Actor && !item->CanShow())
             continue;
         // What is on the trade table stays there.
         if (m_currMenuMode == mmTrade &&

@@ -86,9 +86,6 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
     switch (Emitter.m_eType)
     {
     case ET_SimpleDraught:
-        // fRadius += (0.1f - fRadius) * (1.0f + 0.5f * _sin( (1.0f/30.0f) * t * (2.0f * float(PI))) );
-        // float fFactor = 1.0f + 0.5f * _sin(t * (2.0f * float(PI)) / 30 );
-        // FlowVelocity.mul( fFactor );
         break;
     }
 
@@ -132,8 +129,6 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
     switch (Emitter.m_eType)
     {
     case ET_SimpleDraught:
-        // fRadius += (0.1f - fRadius) * (1.0f + 0.5f * _sin( (1.0f/30.0f) * t * (2.0f * float(PI))) );
-        // float fFactor = 1.0f + 0.5f * _sin(t * (2.0f * float(PI)) / 10 );
         float fPeriod = Emitter.m_DraughtParams.m_fPeriod;
         if (fPeriod < 0.0001f)
             fPeriod = 0.0001f;

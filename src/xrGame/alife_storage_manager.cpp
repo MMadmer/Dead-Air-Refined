@@ -1057,7 +1057,7 @@ bool client_save_snapshot_step(const xr_vector<u16>& objectIds, u32& start, u32 
     }
 
     if (packet.B.count > 2)
-        Level().Send(packet, net_flags(FALSE));
+        Level().Send(packet);
     return start >= objectIds.size();
 }
 }
@@ -1120,7 +1120,7 @@ struct SaveRequestQueue
     bool failed{};
 };
 
-CALifeStorageManager::CALifeStorageManager(IPureServer* server, LPCSTR section) : inherited(server, section)
+CALifeStorageManager::CALifeStorageManager(xrServer* server, LPCSTR section) : inherited(server, section)
 {
     m_section = section;
     xr_strcpy(m_save_name, "");
@@ -1751,8 +1751,6 @@ bool CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name, boo
     const SaveCaptureScope captureScope;
     const DiagnosticOperation operation("save_game");
     pcstr gameSaveExtension = SAVE_EXTENSION;
-    if (ShadowOfChernobylMode || ClearSkyMode)
-        gameSaveExtension = SAVE_EXTENSION_LEGACY;
 
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
@@ -2191,8 +2189,6 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     }
 
     pcstr gameSaveExtension = SAVE_EXTENSION;
-    if (ShadowOfChernobylMode || ClearSkyMode)
-        gameSaveExtension = SAVE_EXTENSION_LEGACY;
 
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
@@ -2357,7 +2353,7 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
         requestedSaveName, file_name, timer.GetElapsed_sec());
     reportSave.loaded = true;
 
-    return (true);
+    return true;
 }
 
 void CALifeStorageManager::save(NET_Packet& net_packet)

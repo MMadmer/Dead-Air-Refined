@@ -11,7 +11,6 @@
 constexpr size_t bindings_count = kLASTACTION;
 
 ENGINE_API key_binding g_key_bindings[bindings_count];
-ENGINE_API EKeyGroup g_current_keygroup = _sp;
 
 struct action_binding_desc
 {
@@ -24,197 +23,197 @@ static action_binding_desc g_action_bindings[bindings_count];
 // clang-format off
 game_action actions[] =
 {
-    { "left",                   kLEFT,                      _both },
-    { "right",                  kRIGHT,                     _both },
-    { "up",                     kUP,                        _both },
-    { "down",                   kDOWN,                      _both },
+    { "left",                   kLEFT },
+    { "right",                  kRIGHT },
+    { "up",                     kUP },
+    { "down",                   kDOWN },
 
-    { "jump",                   kJUMP,                      _both },
-    { "crouch",                 kCROUCH,                    _both },
-    { "accel",                  kACCEL,                     _both },
-    { "sprint_toggle",          kSPRINT_TOGGLE,             _both },
+    { "jump",                   kJUMP },
+    { "crouch",                 kCROUCH },
+    { "accel",                  kACCEL },
+    { "sprint_toggle",          kSPRINT_TOGGLE },
 
-    { "forward",                kFWD,                       _both },
-    { "back",                   kBACK,                      _both },
-    { "lstrafe",                kL_STRAFE,                  _both },
-    { "rstrafe",                kR_STRAFE,                  _both },
+    { "forward",                kFWD },
+    { "back",                   kBACK },
+    { "lstrafe",                kL_STRAFE },
+    { "rstrafe",                kR_STRAFE },
 
-    { "llookout",               kL_LOOKOUT,                 _both },
-    { "rlookout",               kR_LOOKOUT,                 _both },
+    { "llookout",               kL_LOOKOUT },
+    { "rlookout",               kR_LOOKOUT },
 
-    { "cam_1",                  kCAM_1,                     _both },
-    { "cam_2",                  kCAM_2,                     _both },
-    { "cam_3",                  kCAM_3,                     _both },
-    { "cam_zoom_in",            kCAM_ZOOM_IN,               _both },
-    { "cam_zoom_out",           kCAM_ZOOM_OUT,              _both },
+    { "cam_1",                  kCAM_1 },
+    { "cam_2",                  kCAM_2 },
+    { "cam_3",                  kCAM_3 },
+    { "cam_zoom_in",            kCAM_ZOOM_IN },
+    { "cam_zoom_out",           kCAM_ZOOM_OUT },
 
-    { "torch",                  kTORCH,                     _both },
-    { "night_vision",           kNIGHT_VISION,              _both },
-    { "show_detector",          kDETECTOR,                  _sp },
+    { "torch",                  kTORCH },
+    { "night_vision",           kNIGHT_VISION },
+    { "show_detector",          kDETECTOR },
 
-    { "wpn_1",                  kWPN_1,                     _both },
-    { "wpn_2",                  kWPN_2,                     _both },
-    { "wpn_3",                  kWPN_3,                     _both },
-    { "wpn_4",                  kWPN_4,                     _both },
-    { "wpn_5",                  kWPN_5,                     _both },
-    { "wpn_6",                  kWPN_6,                     _both },
-    { "wpn_7",                  kWPN_7,                     _both },
-    { "artefact",               kARTEFACT,                  _both /*_mp*/ },
-    { "wpn_next",               kWPN_NEXT,                  _both }, // means next ammo type
-    { "wpn_fire",               kWPN_FIRE,                  _both },
-    { "wpn_zoom",               kWPN_ZOOM,                  _both },
-    { "wpn_zoom_inc",           kWPN_ZOOM_INC,              _both },
-    { "wpn_zoom_dec",           kWPN_ZOOM_DEC,              _both },
-    { "wpn_reload",             kWPN_RELOAD,                _both },
-    { "wpn_func",               kWPN_FUNC,                  _both },
-    { "wpn_firemode_prev",      kWPN_FIREMODE_PREV,         _both },
-    { "wpn_firemode_next",      kWPN_FIREMODE_NEXT,         _both },
+    { "wpn_1",                  kWPN_1 },
+    { "wpn_2",                  kWPN_2 },
+    { "wpn_3",                  kWPN_3 },
+    { "wpn_4",                  kWPN_4 },
+    { "wpn_5",                  kWPN_5 },
+    { "wpn_6",                  kWPN_6 },
+    { "wpn_7",                  kWPN_7 },
+    { "artefact",               kARTEFACT },
+    { "wpn_next",               kWPN_NEXT }, // means next ammo type
+    { "wpn_fire",               kWPN_FIRE },
+    { "wpn_zoom",               kWPN_ZOOM },
+    { "wpn_zoom_inc",           kWPN_ZOOM_INC },
+    { "wpn_zoom_dec",           kWPN_ZOOM_DEC },
+    { "wpn_reload",             kWPN_RELOAD },
+    { "wpn_func",               kWPN_FUNC },
+    { "wpn_firemode_prev",      kWPN_FIREMODE_PREV },
+    { "wpn_firemode_next",      kWPN_FIREMODE_NEXT },
 
-    { "pause",                  kPAUSE,                     _both },
-    { "drop",                   kDROP,                      _both },
-    { "use",                    kUSE,                       _both },
-    { "scores",                 kSCORES,                    _both },
-    { "chat",                   kCHAT,                      _mp },
-    { "chat_team",              kCHAT_TEAM,                 _mp },
-    { "screenshot",             kSCREENSHOT,                _both },
-    { "quit",                   kQUIT,                      _both },
-    { "console",                kCONSOLE,                   _both },
-    { "inventory",              kINVENTORY,                 _both },
-    { "buy_menu",               kBUY,                       _mp },
-    { "skin_menu",              kSKIN,                      _mp },
-    { "team_menu",              kTEAM,                      _mp },
-    { "active_jobs",            kACTIVE_JOBS,               _sp },
+    { "pause",                  kPAUSE },
+    { "drop",                   kDROP },
+    { "use",                    kUSE },
+    { "scores",                 kSCORES },
+    { "chat",                   kCHAT,                      EKeyContext::Undefined, true },
+    { "chat_team",              kCHAT_TEAM,                 EKeyContext::Undefined, true },
+    { "screenshot",             kSCREENSHOT },
+    { "quit",                   kQUIT },
+    { "console",                kCONSOLE },
+    { "inventory",              kINVENTORY },
+    { "buy_menu",               kBUY,                       EKeyContext::Undefined, true },
+    { "skin_menu",              kSKIN,                      EKeyContext::Undefined, true },
+    { "team_menu",              kTEAM,                      EKeyContext::Undefined, true },
+    { "active_jobs",            kACTIVE_JOBS },
 
-    { "vote_begin",             kVOTE_BEGIN,                _mp },
-    { "show_admin_menu",        kSHOW_ADMIN_MENU,           _mp },
-    { "vote",                   kVOTE,                      _mp },
-    { "vote_yes",               kVOTEYES,                   _mp },
-    { "vote_no",                kVOTENO,                    _mp },
+    { "vote_begin",             kVOTE_BEGIN,                EKeyContext::Undefined, true },
+    { "show_admin_menu",        kSHOW_ADMIN_MENU,           EKeyContext::Undefined, true },
+    { "vote",                   kVOTE,                      EKeyContext::Undefined, true },
+    { "vote_yes",               kVOTEYES,                   EKeyContext::Undefined, true },
+    { "vote_no",                kVOTENO,                    EKeyContext::Undefined, true },
 
-    { "next_slot",              kNEXT_SLOT,                 _both },
-    { "prev_slot",              kPREV_SLOT,                 _both },
+    { "next_slot",              kNEXT_SLOT },
+    { "prev_slot",              kPREV_SLOT },
 
-    { "speech_menu_0",          kSPEECH_MENU_0,             _mp },
-    { "speech_menu_1",          kSPEECH_MENU_1,             _mp },
+    { "speech_menu_0",          kSPEECH_MENU_0,             EKeyContext::Undefined, true },
+    { "speech_menu_1",          kSPEECH_MENU_1,             EKeyContext::Undefined, true },
 
-    { "quick_use_1",            kQUICK_USE_1,               _both },
-    { "quick_use_2",            kQUICK_USE_2,               _both },
-    { "quick_use_3",            kQUICK_USE_3,               _both },
-    { "quick_use_4",            kQUICK_USE_4,               _both },
+    { "quick_use_1",            kQUICK_USE_1 },
+    { "quick_use_2",            kQUICK_USE_2 },
+    { "quick_use_3",            kQUICK_USE_3 },
+    { "quick_use_4",            kQUICK_USE_4 },
 
-    { "quick_save",             kQUICK_SAVE,                _sp },
-    { "quick_load",             kQUICK_LOAD,                _sp },
+    { "quick_save",             kQUICK_SAVE },
+    { "quick_load",             kQUICK_LOAD },
 
-    { "custom1",                kCUSTOM1,                   _sp },
-    { "custom2",                kCUSTOM2,                   _sp },
-    { "custom3",                kCUSTOM3,                   _sp },
-    { "custom4",                kCUSTOM4,                   _sp },
-    { "custom5",                kCUSTOM5,                   _sp },
-    { "custom6",                kCUSTOM6,                   _sp },
-    { "custom7",                kCUSTOM7,                   _sp },
-    { "custom8",                kCUSTOM8,                   _sp },
-    { "custom9",                kCUSTOM9,                   _sp },
-    { "custom10",               kCUSTOM10,                  _sp },
-    { "custom11",               kCUSTOM11,                  _sp },
-    { "custom12",               kCUSTOM12,                  _sp },
-    { "custom13",               kCUSTOM13,                  _sp },
-    { "custom14",               kCUSTOM14,                  _sp },
-    { "custom15",               kCUSTOM15,                  _sp },
+    { "custom1",                kCUSTOM1 },
+    { "custom2",                kCUSTOM2 },
+    { "custom3",                kCUSTOM3 },
+    { "custom4",                kCUSTOM4 },
+    { "custom5",                kCUSTOM5 },
+    { "custom6",                kCUSTOM6 },
+    { "custom7",                kCUSTOM7 },
+    { "custom8",                kCUSTOM8 },
+    { "custom9",                kCUSTOM9 },
+    { "custom10",               kCUSTOM10 },
+    { "custom11",               kCUSTOM11 },
+    { "custom12",               kCUSTOM12 },
+    { "custom13",               kCUSTOM13 },
+    { "custom14",               kCUSTOM14 },
+    { "custom15",               kCUSTOM15 },
 
-    { "cam_autoaim",            kCAM_AUTOAIM,               _sp },
+    { "cam_autoaim",            kCAM_AUTOAIM },
 
-    { "pda_tab1",               kPDA_TAB1,                  _sp },
-    { "pda_tab2",               kPDA_TAB2,                  _sp },
-    { "pda_tab3",               kPDA_TAB3,                  _sp },
-    { "pda_tab4",               kPDA_TAB4,                  _sp },
-    { "pda_tab5",               kPDA_TAB5,                  _sp },
-    { "pda_tab6",               kPDA_TAB6,                  _sp },
+    { "pda_tab1",               kPDA_TAB1 },
+    { "pda_tab2",               kPDA_TAB2 },
+    { "pda_tab3",               kPDA_TAB3 },
+    { "pda_tab4",               kPDA_TAB4 },
+    { "pda_tab5",               kPDA_TAB5 },
+    { "pda_tab6",               kPDA_TAB6 },
 
-    { "look_around",            kLOOK_AROUND,               _both }, // gamepad
-    { "move_around",            kMOVE_AROUND,               _both }, // gamepad
-    { "crouch_toggle",          kCROUCH_TOGGLE,             _both },
-    { "turn_engine",            kENGINE,                    _sp},
-    { "cam_4",                  kCAM_4,                     _both},
-    { "enter",                  kENTER,                     _both },
-    { "map",                    kMAP,                       _both },
-    { "contacts",               kCONTACTS,                  _sp },
-    { "ext_1",                  kEXT_1,                     _both },
+    { "look_around",            kLOOK_AROUND }, // gamepad
+    { "move_around",            kMOVE_AROUND }, // gamepad
+    { "crouch_toggle",          kCROUCH_TOGGLE },
+    { "turn_engine",            kENGINE },
+    { "cam_4",                  kCAM_4 },
+    { "enter",                  kENTER },
+    { "map",                    kMAP },
+    { "contacts",               kCONTACTS },
+    { "ext_1",                  kEXT_1 },
 
-    { "speech_menu_2",          kSPEECH_MENU_2,             _mp },
-    { "speech_menu_3",          kSPEECH_MENU_3,             _mp },
-    { "speech_menu_4",          kSPEECH_MENU_4,             _mp },
-    { "speech_menu_5",          kSPEECH_MENU_5,             _mp },
-    { "speech_menu_6",          kSPEECH_MENU_6,             _mp },
-    { "speech_menu_7",          kSPEECH_MENU_7,             _mp },
-    { "speech_menu_8",          kSPEECH_MENU_8,             _mp },
-    { "speech_menu_9",          kSPEECH_MENU_9,             _mp },
+    { "speech_menu_2",          kSPEECH_MENU_2,             EKeyContext::Undefined, true },
+    { "speech_menu_3",          kSPEECH_MENU_3,             EKeyContext::Undefined, true },
+    { "speech_menu_4",          kSPEECH_MENU_4,             EKeyContext::Undefined, true },
+    { "speech_menu_5",          kSPEECH_MENU_5,             EKeyContext::Undefined, true },
+    { "speech_menu_6",          kSPEECH_MENU_6,             EKeyContext::Undefined, true },
+    { "speech_menu_7",          kSPEECH_MENU_7,             EKeyContext::Undefined, true },
+    { "speech_menu_8",          kSPEECH_MENU_8,             EKeyContext::Undefined, true },
+    { "speech_menu_9",          kSPEECH_MENU_9,             EKeyContext::Undefined, true },
 
-    { "use_bandage",            kUSE_BANDAGE,               _sp },
-    { "use_medkit",             kUSE_MEDKIT,                _sp },
-    { "alife_command",          kALIFE_CMD,                 _sp },
+    { "use_bandage",            kUSE_BANDAGE },
+    { "use_medkit",             kUSE_MEDKIT },
+    { "alife_command",          kALIFE_CMD },
 
-    { "kick",                   kKICK,                      _sp },
+    { "kick",                   kKICK },
 
-    { "editor",                 kEDITOR,                    _both },
+    { "editor",                 kEDITOR },
 
     // Contextual actions:
     // UI
-    { "ui_move",                kUI_MOVE,                   _both,  EKeyContext::UI },
-    { "ui_move_left",           kUI_MOVE_LEFT,              _both,  EKeyContext::UI },
-    { "ui_move_right",          kUI_MOVE_RIGHT,             _both,  EKeyContext::UI },
-    { "ui_move_up",             kUI_MOVE_UP,                _both,  EKeyContext::UI },
-    { "ui_move_down",           kUI_MOVE_DOWN,              _both,  EKeyContext::UI },
+    { "ui_move",                kUI_MOVE, EKeyContext::UI },
+    { "ui_move_left",           kUI_MOVE_LEFT, EKeyContext::UI },
+    { "ui_move_right",          kUI_MOVE_RIGHT, EKeyContext::UI },
+    { "ui_move_up",             kUI_MOVE_UP, EKeyContext::UI },
+    { "ui_move_down",           kUI_MOVE_DOWN, EKeyContext::UI },
 
-    { "ui_move_secondary",      kUI_MOVE_SECONDARY,         _both,  EKeyContext::UI },
+    { "ui_move_secondary",      kUI_MOVE_SECONDARY, EKeyContext::UI },
 
-    { "ui_click_1",             kUI_CLICK_1,                _both,  EKeyContext::UI },
-    { "ui_click_2",             kUI_CLICK_2,                _both,  EKeyContext::UI },
+    { "ui_click_1",             kUI_CLICK_1, EKeyContext::UI },
+    { "ui_click_2",             kUI_CLICK_2, EKeyContext::UI },
 
-    { "ui_accept",              kUI_ACCEPT,                 _both,  EKeyContext::UI },
-    { "ui_back",                kUI_BACK,                   _both,  EKeyContext::UI },
-    { "ui_action_1",            kUI_ACTION_1,               _both,  EKeyContext::UI },
-    { "ui_action_2",            kUI_ACTION_2,               _both,  EKeyContext::UI },
+    { "ui_accept",              kUI_ACCEPT, EKeyContext::UI },
+    { "ui_back",                kUI_BACK, EKeyContext::UI },
+    { "ui_action_1",            kUI_ACTION_1, EKeyContext::UI },
+    { "ui_action_2",            kUI_ACTION_2, EKeyContext::UI },
 
-    { "ui_tab_prev",            kUI_TAB_PREV,               _both,  EKeyContext::UI },
-    { "ui_tab_next",            kUI_TAB_NEXT,               _both,  EKeyContext::UI },
+    { "ui_tab_prev",            kUI_TAB_PREV, EKeyContext::UI },
+    { "ui_tab_next",            kUI_TAB_NEXT, EKeyContext::UI },
 
-    { "ui_button_1",            kUI_BUTTON_1,               _both,  EKeyContext::UI },
-    { "ui_button_2",            kUI_BUTTON_2,               _both,  EKeyContext::UI },
-    { "ui_button_3",            kUI_BUTTON_3,               _both,  EKeyContext::UI },
-    { "ui_button_4",            kUI_BUTTON_4,               _both,  EKeyContext::UI },
-    { "ui_button_5",            kUI_BUTTON_5,               _both,  EKeyContext::UI },
-    { "ui_button_6",            kUI_BUTTON_6,               _both,  EKeyContext::UI },
-    { "ui_button_7",            kUI_BUTTON_7,               _both,  EKeyContext::UI },
-    { "ui_button_8",            kUI_BUTTON_8,               _both,  EKeyContext::UI },
-    { "ui_button_9",            kUI_BUTTON_9,               _both,  EKeyContext::UI },
-    { "ui_button_0",            kUI_BUTTON_0,               _both,  EKeyContext::UI },
+    { "ui_button_1",            kUI_BUTTON_1, EKeyContext::UI },
+    { "ui_button_2",            kUI_BUTTON_2, EKeyContext::UI },
+    { "ui_button_3",            kUI_BUTTON_3, EKeyContext::UI },
+    { "ui_button_4",            kUI_BUTTON_4, EKeyContext::UI },
+    { "ui_button_5",            kUI_BUTTON_5, EKeyContext::UI },
+    { "ui_button_6",            kUI_BUTTON_6, EKeyContext::UI },
+    { "ui_button_7",            kUI_BUTTON_7, EKeyContext::UI },
+    { "ui_button_8",            kUI_BUTTON_8, EKeyContext::UI },
+    { "ui_button_9",            kUI_BUTTON_9, EKeyContext::UI },
+    { "ui_button_0",            kUI_BUTTON_0, EKeyContext::UI },
 
     // PDA:
-    { "pda_map_move",           kPDA_MAP_MOVE,              _sp,    EKeyContext::PDA },
-    { "pda_map_move_left",      kPDA_MAP_MOVE_LEFT,         _sp,    EKeyContext::PDA },
-    { "pda_map_move_right",     kPDA_MAP_MOVE_RIGHT,        _sp,    EKeyContext::PDA },
-    { "pda_map_move_up",        kPDA_MAP_MOVE_UP,           _sp,    EKeyContext::PDA },
-    { "pda_map_move_down",      kPDA_MAP_MOVE_DOWN,         _sp,    EKeyContext::PDA },
+    { "pda_map_move",           kPDA_MAP_MOVE, EKeyContext::PDA },
+    { "pda_map_move_left",      kPDA_MAP_MOVE_LEFT, EKeyContext::PDA },
+    { "pda_map_move_right",     kPDA_MAP_MOVE_RIGHT, EKeyContext::PDA },
+    { "pda_map_move_up",        kPDA_MAP_MOVE_UP, EKeyContext::PDA },
+    { "pda_map_move_down",      kPDA_MAP_MOVE_DOWN, EKeyContext::PDA },
 
-    { "pda_map_zoom_in",        kPDA_MAP_ZOOM_IN,           _sp,    EKeyContext::PDA },
-    { "pda_map_zoom_out",       kPDA_MAP_ZOOM_OUT,          _sp,    EKeyContext::PDA },
-    { "pda_map_zoom_reset",     kPDA_MAP_ZOOM_RESET,        _sp,    EKeyContext::PDA },
+    { "pda_map_zoom_in",        kPDA_MAP_ZOOM_IN, EKeyContext::PDA },
+    { "pda_map_zoom_out",       kPDA_MAP_ZOOM_OUT, EKeyContext::PDA },
+    { "pda_map_zoom_reset",     kPDA_MAP_ZOOM_RESET, EKeyContext::PDA },
 
-    { "pda_map_show_actor",     kPDA_MAP_SHOW_ACTOR,        _sp,    EKeyContext::PDA },
-    { "pda_map_show_legend",    kPDA_MAP_SHOW_LEGEND,       _sp,    EKeyContext::PDA },
+    { "pda_map_show_actor",     kPDA_MAP_SHOW_ACTOR, EKeyContext::PDA },
+    { "pda_map_show_legend",    kPDA_MAP_SHOW_LEGEND, EKeyContext::PDA },
 
-    { "pda_filter_toggle",      kPDA_FILTER_TOGGLE,         _sp,    EKeyContext::PDA },
+    { "pda_filter_toggle",      kPDA_FILTER_TOGGLE, EKeyContext::PDA },
 
     // Talk:
-    { "talk_switch_to_trade",   kTALK_SWITCH_TO_TRADE,      _sp,    EKeyContext::Talk },
-    { "talk_log_scroll",        kTALK_LOG_SCROLL,           _sp,    EKeyContext::Talk },
-    { "talk_log_scroll_up",     kTALK_LOG_SCROLL_UP,        _sp,    EKeyContext::Talk },
-    { "talk_log_scroll_down",   kTALK_LOG_SCROLL_DOWN,      _sp,    EKeyContext::Talk },
+    { "talk_switch_to_trade",   kTALK_SWITCH_TO_TRADE, EKeyContext::Talk },
+    { "talk_log_scroll",        kTALK_LOG_SCROLL, EKeyContext::Talk },
+    { "talk_log_scroll_up",     kTALK_LOG_SCROLL_UP, EKeyContext::Talk },
+    { "talk_log_scroll_down",   kTALK_LOG_SCROLL_DOWN, EKeyContext::Talk },
 
-    { "wpn_8",                  kWPN_8,                     _both },
-    { "debug_menu",             kDEBUG_MENU,                _sp },
+    { "wpn_8",                  kWPN_8 },
+    { "debug_menu",             kDEBUG_MENU },
 
-    { nullptr,                  kLASTACTION,                _both }
+    { nullptr,                  kLASTACTION }
 };
 
 keyboard_key keyboards[] =
@@ -613,7 +612,6 @@ static void TranslateBinding(key_binding& keyBinding, action_binding_desc& actio
 static void RemapKeys()
 {
     string128 buff;
-    // Log("Keys remap:");
     for (int idx = 0; keyboards[idx].key_name; ++idx)
     {
         buff[0] = 0;
@@ -633,7 +631,6 @@ static void RemapKeys()
                 kb.key_local_name = kb.key_name;
         }
 
-        // Msg("[%s]-[%s]", kb.key_name, kb.key_local_name.c_str());
     }
 
     for (size_t i = 0; i < bindings_count; ++i)
@@ -766,19 +763,10 @@ keyboard_key* KeynameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*/)
     return nullptr;
 }
 
-bool IsGroupNotConflicted(EKeyGroup g1, EKeyGroup g2)
+// Two actions may share a key unless both answer it in one context. An action of the network game answers none.
+bool CanShareKey(const game_action& a, const game_action& b)
 {
-    return ((g1 == _sp && g2 == _mp) || (g1 == _mp && g2 == _sp));
-}
-
-bool IsGroupMatching(EKeyGroup g1, EKeyGroup g2)
-{
-    return ((g1 == g2) || (g1 == _both) || (g2 == _both));
-}
-
-bool IsContextNotConflicted(EKeyContext c1, EKeyContext c2)
-{
-    return c1 != c2;
+    return a.retired || b.retired || a.key_context != b.key_context;
 }
 
 bool IsContextMatching(EKeyContext c1, EKeyContext c2)
@@ -792,15 +780,14 @@ EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undef
     {
         key_binding* binding = &g_key_bindings[idx];
 
-        const bool isGroupMatching = IsGroupMatching(binding->m_action->key_group, g_current_keygroup);
-        if (!isGroupMatching)
+        if (binding->m_action->retired)
             continue;
 
         const bool isContextMatching = IsContextMatching(binding->m_action->key_context, context);
         if (!isContextMatching)
             continue;
 
-        for (u8 i = 0; i < bindtypes_count && isGroupMatching; ++i)
+        for (u8 i = 0; i < bindtypes_count; ++i)
             if (binding->m_keyboard[i] && binding->m_keyboard[i]->dik == dik)
                 return binding->m_action->id;
     }
@@ -871,9 +858,7 @@ class CCC_Bind : public IConsole_Command
         for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
         {
             const key_binding& binding = g_key_bindings[idx];
-            if (idx != actionId && !IsGroupNotConflicted(binding.m_action->key_group, action.key_group) &&
-                !IsContextNotConflicted(binding.m_action->key_context, action.key_context) &&
-                HoldsChosenKey(binding, idx, keyboard))
+            if (idx != actionId && !CanShareKey(*binding.m_action, action) && HoldsChosenKey(binding, idx, keyboard))
                 return true;
         }
         return false;
@@ -931,10 +916,7 @@ public:
             if (binding == currBinding)
                 continue;
 
-            const bool groupConflict = !IsGroupNotConflicted(binding->m_action->key_group, currBinding->m_action->key_group);
-            const bool contextConflict = !IsContextNotConflicted(binding->m_action->key_context, currBinding->m_action->key_context);
-
-            if (!groupConflict || !contextConflict)
+            if (CanShareKey(*binding->m_action, *currBinding->m_action))
                 continue;
 
             bool cleared = false;

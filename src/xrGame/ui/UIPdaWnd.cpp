@@ -10,7 +10,7 @@
 
 #include "Level.h"
 #include "Actor.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
@@ -123,37 +123,34 @@ void CUIPdaWnd::Init()
 
     m_hint_wnd = UIHelper::CreateHint(uiXml, "hint_wnd", false);
 
-    if (IsGameTypeSingle())
-    {
-        pUIMapWnd = xr_new<CUIMapWnd>(m_hint_wnd);
-        if (!pUIMapWnd->Init("pda_map.xml", "map_wnd", false))
-            xr_delete(pUIMapWnd);
+    pUIMapWnd = xr_new<CUIMapWnd>(m_hint_wnd);
+    if (!pUIMapWnd->Init("pda_map.xml", "map_wnd", false))
+        xr_delete(pUIMapWnd);
 
-        pUITaskWnd = xr_new<CUITaskWnd>(m_hint_wnd);
-        if (!pUITaskWnd->Init())
-            xr_delete(pUITaskWnd);
+    pUITaskWnd = xr_new<CUITaskWnd>(m_hint_wnd);
+    if (!pUITaskWnd->Init())
+        xr_delete(pUITaskWnd);
 
-        pUIFactionWarWnd = xr_new<CUIFactionWarWnd>(m_hint_wnd);
-        if (!pUIFactionWarWnd->Init())
-            xr_delete(pUIFactionWarWnd);
+    pUIFactionWarWnd = xr_new<CUIFactionWarWnd>(m_hint_wnd);
+    if (!pUIFactionWarWnd->Init())
+        xr_delete(pUIFactionWarWnd);
 
-        pUIActorInfo = xr_new<CUIActorInfoWnd>();
-        if (!pUIActorInfo->Init())
-            xr_delete(pUIActorInfo);
+    pUIActorInfo = xr_new<CUIActorInfoWnd>();
+    if (!pUIActorInfo->Init())
+        xr_delete(pUIActorInfo);
 
-        pUIRankingWnd = xr_new<CUIRankingWnd>();
-        if (!pUIRankingWnd->Init())
-            xr_delete(pUIRankingWnd);
+    pUIRankingWnd = xr_new<CUIRankingWnd>();
+    if (!pUIRankingWnd->Init())
+        xr_delete(pUIRankingWnd);
 
-        pUILogsWnd = xr_new<CUILogsWnd>();
-        if (!pUILogsWnd->Init())
-            xr_delete(pUILogsWnd);
-    }
+    pUILogsWnd = xr_new<CUILogsWnd>();
+    if (!pUILogsWnd->Init())
+        xr_delete(pUILogsWnd);
 
     UITabControl = xr_new<CUITabControl>();
     UITabControl->SetAutoDelete(true);
     buttons_background->AttachChild(UITabControl);
-    CUIXmlInit::InitTabControl(uiXml, "tab", 0, UITabControl, true, ShadowOfChernobylMode);
+    CUIXmlInit::InitTabControl(uiXml, "tab", 0, UITabControl, true, false);
     UITabControl->SetMessageTarget(this);
     UITabControl->SetAcceleratorsMode(true);
 
@@ -190,11 +187,8 @@ void CUIPdaWnd::Init()
         xr_delete(UINoice);
 
     // XXX: dynamically determine if we need to rearrange the tabs
-    if (ClearSkyMode)
-        RearrangeTabButtons(UITabControl);
 
-    if (IsGameTypeSingle())
-        if (const XMS::Module* owner = XmsPda::Owner())
+    if (const XMS::Module* owner = XmsPda::Owner())
             BuildLayout(*owner);
 }
 
@@ -605,7 +599,6 @@ void CUIPdaWnd::Draw()
             (da_pda3d::available() && IsShown())))
         return;
     inherited::Draw();
-    //.	DrawUpdatedSections();
     DrawHint();
     if (UINoice)
         UINoice->Draw(); // over all

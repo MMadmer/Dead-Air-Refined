@@ -11,7 +11,6 @@ CPHInterpolation::CPHInterpolation()
 {
     m_body = nullptr;
 
-    //	fTimeDelta=0.f;
 }
 
 void CPHInterpolation::SetBody(dBodyID body)
@@ -36,7 +35,6 @@ void CPHInterpolation::UpdatePositions()
 void CPHInterpolation::UpdateRotations()
 {
     VERIFY(m_body);
-    // VERIFY2(dM_valid(dBodyGetRotation(m_body)),"invalid body rotation in update interpolation");
     const dReal* dQ = dBodyGetQuaternion(m_body);
     Fquaternion fQ;
     fQ.set(-dQ[0], dQ[1], dQ[2], dQ[3]);
@@ -47,8 +45,6 @@ void CPHInterpolation::InterpolatePosition(Fvector& pos)
 {
     // if(!b_udating_positions)
     pos.lerp(qPositions[0], qPositions[1], ph_world->m_frame_time / fixed_step);
-    // else
-    // pos.lerp(*bkp_pos,bk_pos,ph_world->FrameTime(b_frame_mark)/fixed_step);
 }
 
 void CPHInterpolation::InterpolateRotation(Fmatrix& rot)
@@ -58,8 +54,6 @@ void CPHInterpolation::InterpolateRotation(Fmatrix& rot)
     VERIFY(t >= 0.f && t <= 1.f);
     // if(!b_udating_rotations)
     q.slerp(qRotations[0], qRotations[1], t);
-    //	else
-    // q.slerp(*bkp_quat,bk_quat,t);
     rot.rotation(q);
 }
 

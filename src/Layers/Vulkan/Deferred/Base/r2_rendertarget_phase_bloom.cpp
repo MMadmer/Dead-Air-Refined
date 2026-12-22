@@ -142,7 +142,6 @@ void CRenderTarget::phase_bloom()
         pv++;
         RImplementation.Vertex.Unlock(4, g_bloom_build->vb_stride);
 
-        // Perform combine (all scalers must account for 4 samples + final diffuse multiply);
         float s = ps_r2_ls_bloom_threshold; // scale
         f_bloom_factor = .9f * f_bloom_factor + .1f * ps_r2_ls_bloom_speed * Device.fTimeDelta; // speed
         RCache.set_Element(s_bloom_msaa->E[0]);

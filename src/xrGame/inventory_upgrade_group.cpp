@@ -86,13 +86,8 @@ UpgradeStateResult Group::can_install(CInventoryItem& item, UpgradeBase& test_up
             continue;
         }
         bool cant_install; // XXX Clear Sky upgrades: find a dynamic, universal solution
-        if (ClearSkyMode)
-            cant_install = !item.has_upgrade((*ib)->id());
-        else
-        {
-            Upgrade* U = smart_cast<Upgrade*>(*ib);
-            cant_install = !item.has_upgrade_group(U->parent_group_id());;
-        }
+        Upgrade* U = smart_cast<Upgrade*>(*ib);
+        cant_install = !item.has_upgrade_group(U->parent_group_id());;
 
         if (cant_install)
         {

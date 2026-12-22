@@ -9,16 +9,7 @@ class CPHAICharacter : public CPHSimpleCharacter
 public:
     CPHAICharacter();
     CPHAICharacter* CastAICharacter() override { return this; }
-    // virtual		void		SetPosition							(const Fvector &pos);
-    // virtual		void		SetDesiredPosition					(const Fvector& pos)
-    // {m_vDesiredPosition.set(pos)
-    // ;}
-    // virtual		void		GetDesiredPosition					(Fvector& dpos)
-    // {dpos.set(m_vDesiredPosition)
-    // ;}
     void ValidateWalkOn() override;
-    //	virtual		void		BringToDesired						(float time,float velocity,float force=1.f)
-    //;
     bool TryPosition(Fvector pos, bool exact_state) override;
     void Jump(const Fvector& jump_velocity) override;
     void SetMaximumVelocity(dReal vel) override { m_max_velocity = vel; }
@@ -29,7 +20,6 @@ public:
 
 private:
     void UpdateStaticDamage(dContact* c, SGameMtl* tri_material, bool bo1) override {}
-// virtual		EEnvironment CheckInvironment					();
 #ifdef DEBUG
     void OnRender() override;
 #endif

@@ -22,7 +22,6 @@ IC void CALifeScheduleRegistry::update()
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
     {
-        //		Msg						("[LSS][SU][%d : %d]",count, objects().size());
     }
 #endif
 }

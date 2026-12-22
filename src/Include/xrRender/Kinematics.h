@@ -89,8 +89,6 @@ public:
 
     virtual UpdateCallback GetUpdateCallback() = 0;
     virtual void* GetUpdateCallbackParam() = 0;
-    // UpdateCallback						Update_Callback;
-    // void*								Update_Callback_Param;
     virtual IRenderVisual* dcast_RenderVisual() = 0;
     virtual IKinematicsAnimated* dcast_PKinematicsAnimated() = 0;
 

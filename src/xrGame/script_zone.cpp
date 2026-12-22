@@ -82,7 +82,6 @@ void CScriptZone::OnRender()
     if (!bDebug)
         return;
     GEnv.DRender->OnFrameEnd();
-    // RCache.OnFrameEnd();
     Fvector l_half;
     l_half.set(.5f, .5f, .5f);
     Fmatrix l_ball, l_box;

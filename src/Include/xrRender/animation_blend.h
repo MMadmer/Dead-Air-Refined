@@ -125,7 +125,6 @@ IC void CBlend::update_play(float dt, PlayCallback _Callback)
     {
         blend = eFalloff;
         blendFalloff = AnimationBlend::RateFromTime(AnimationBlend::g_fall_at_end_time);
-        // blendAccrue = timeCurrent;
     }
     return;
 }

@@ -17,7 +17,6 @@ class XRUICORE_API CUI3tButton : public CUIButton
 {
     using inherited = CUIButton;
     friend class CUIXmlInitBase;
-    //.	using CUIButton::SetTextColor;
 public:
     CUI3tButton();
     // appearance

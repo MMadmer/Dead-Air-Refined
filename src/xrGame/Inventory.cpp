@@ -17,11 +17,10 @@
 #include "ai_space.h"
 #include "EntityCondition.h"
 #include "game_base_space.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "clsid_game.h"
 #include "static_cast_checked.hpp"
 #include "player_hud.h"
-#include "xrNetServer/NET_Messages.h"
 
 using namespace InventoryUtilities;
 
@@ -96,10 +95,6 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
     pIItem->m_pInventory = this;
     pIItem->SetDropManual(FALSE);
     pIItem->AllowTrade();
-    // if net_Import for pObj arrived then the pObj will pushed to CrPr list (correction prediction)
-    // usually net_Import arrived for objects that not has a parent object..
-    // for unknown reason net_Import arrived for object that has a parent, so correction prediction schema will crash
-    Level().RemoveObject_From_4CrPr(pObj);
 
     m_all.push_back(pIItem);
 
@@ -142,16 +137,15 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
 
     if (pIItem->CurrPlace() == eItemPlaceUndefined)
     {
-        const bool slotFirst = pSettingsGrizzly->read_if_exists<bool>("compatibility", "default_to_slot", ShadowOfChernobylMode);
         const bool defaultToRuck = pIItem->RuckDefault();
 
-        if (slotFirst || !defaultToRuck)
+        if (!defaultToRuck)
         {
             if (CanPutInSlot(pIItem, pIItem->BaseSlot()))
             {
                 result = Slot(pIItem->BaseSlot(), pIItem, bNotActivate, strict_placement);
             }
-            else if (!defaultToRuck && CanPutInBelt(pIItem))
+            else if (CanPutInBelt(pIItem))
             {
                 result = Belt(pIItem, strict_placement);
             }
@@ -314,28 +308,8 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
     if (ItemFromSlot(slot_id) == pIItem)
         return false;
 
-    if (!IsGameTypeSingle())
-    {
-        u16 real_parent = pIItem->object().H_Parent() ? pIItem->object().H_Parent()->ID() : u16(-1);
-        if (GetOwner()->object_id() != real_parent)
-        {
-            Msg("! WARNING: CL: actor [%d] tries to place to slot not own item [%d], that has parent [%d]",
-                GetOwner()->object_id(), pIItem->object_id(), real_parent);
-            return false;
-        }
-    }
-
-    //.	Msg("To Slot %s[%d]", *pIItem->object().cName(), pIItem->object().ID());
-
     if (!strict_placement && !CanPutInSlot(pIItem, slot_id))
     {
-//#ifdef _DEBUG
-        //Msg("there is item %s[%d,%x] in slot %d[%d,%x]", ItemFromSlot(pIItem->GetSlot())->object().cName().c_str(),
-        //    ItemFromSlot(pIItem->GetSlot())->object().ID(), ItemFromSlot(pIItem->GetSlot()), pIItem->GetSlot(),
-        //    pIItem->object().ID(), pIItem);
-//#endif
-        //.		if(m_slots[pIItem->GetSlot()].m_pIItem == pIItem && !bNotActivate )
-        //.			Activate(pIItem->GetSlot());
 
         return false;
     }
@@ -345,37 +319,10 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
     //удалить из рюкзака или пояса
     TIItemContainer::iterator it_ruck = std::find(m_ruck.begin(), m_ruck.end(), pIItem);
     TIItemContainer::iterator it_belt = std::find(m_belt.begin(), m_belt.end(), pIItem);
-    if (!IsGameTypeSingle())
-    {
-        if (it_ruck != m_ruck.end())
-        {
-            m_ruck.erase(it_ruck);
-            R_ASSERT(it_belt == m_belt.end());
-        }
-        else if (it_belt != m_belt.end())
-        {
-            m_belt.erase(it_belt);
-            R_ASSERT(it_ruck == m_ruck.end());
-        }
-        else
-        {
-            u16 real_parent = pIItem->object().H_Parent() ? pIItem->object().H_Parent()->ID() : u16(-1);
-            R_ASSERT2(GetOwner()->object_id() == real_parent,
-                make_string("! ERROR: CL: actor [%d] doesn't contain [%d], real parent is [%d]",
-                    GetOwner()->object_id(), pIItem->object_id(), real_parent)
-                    .c_str());
-        }
-#ifdef MP_LOGGING
-        Msg("--- Actor [%d] places to slot item [%d]", GetOwner()->object_id(), pIItem->object_id());
-#endif //#ifdef MP_LOGGING
-    }
-    else
-    {
-        if (it_ruck != m_ruck.end())
-            m_ruck.erase(it_ruck);
-        if (it_belt != m_belt.end())
-            m_belt.erase(it_belt);
-    }
+    if (it_ruck != m_ruck.end())
+        m_ruck.erase(it_ruck);
+    if (it_belt != m_belt.end())
+        m_belt.erase(it_belt);
 
     bool in_slot = InSlot(pIItem);
     if (in_slot && (pIItem->CurrSlot() != slot_id))
@@ -455,17 +402,6 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
     if (!strict_placement && !CanPutInRuck(pIItem))
         return false;
 
-    if (!IsGameTypeSingle())
-    {
-        u16 real_parent = pIItem->object().H_Parent() ? pIItem->object().H_Parent()->ID() : u16(-1);
-        if (GetOwner()->object_id() != real_parent)
-        {
-            Msg("! WARNING: CL: actor [%d] tries to place to ruck not own item [%d], that has parent [%d]",
-                GetOwner()->object_id(), pIItem->object_id(), real_parent);
-            return false;
-        }
-    }
-
     bool in_slot = InSlot(pIItem);
     //вещь была в слоте
     if (in_slot)
@@ -482,18 +418,6 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
         if (m_belt.end() != it)
             m_belt.erase(it);
 
-        if (!IsGameTypeSingle())
-        {
-            u16 item_parent_id = pIItem->object().H_Parent() ? pIItem->object().H_Parent()->ID() : u16(-1);
-            u16 inventory_owner_id = GetOwner()->object_id();
-            R_ASSERT2(item_parent_id == inventory_owner_id,
-                make_string("! ERROR: CL: Actor[%d] tries to place to ruck not own item [%d], real item owner is [%d]",
-                    inventory_owner_id, pIItem->object_id(), item_parent_id)
-                    .c_str());
-#ifdef MP_LOGGING
-            Msg("--- Actor [%d] place to ruck item [%d]", inventory_owner_id, pIItem->object_id());
-#endif
-        }
     }
 
     m_ruck.insert(m_ruck.end(), pIItem);
@@ -555,20 +479,9 @@ bool CInventory::RepackBelt()
 
     return true;
 }
-/*
-void CInventory::Activate_deffered	(u32 slot, u32 _frame)
-{
-     m_iLoadActiveSlot			= slot;
-     m_iLoadActiveSlotFrame		= _frame;
-}*/
 
 void CInventory::Activate(u16 slot, bool bForce)
 {
-    if (!OnServer())
-    {
-        return;
-    }
-
     PIItem tmp_item = nullptr;
     if (slot != NO_ACTIVE_SLOT)
         tmp_item = ItemFromSlot(slot);
@@ -584,7 +497,6 @@ void CInventory::Activate(u16 slot, bool bForce)
     {
         m_iNextActiveSlot = slot;
 #ifdef DEBUG
-//		Msg("--- There's no need to activate slot [%d], next active slot is [%d]", slot, m_iNextActiveSlot);
 #endif
         return;
     }
@@ -595,7 +507,6 @@ void CInventory::Activate(u16 slot, bool bForce)
         return;
 
 #ifdef DEBUG
-//	Msg("--- Activating slot [%d], inventory owner: [%s], Frame[%d]", slot, m_pOwner->Name(), Device.dwFrame);
 #endif // #ifdef DEBUG
 
     //активный слот не выбран
@@ -630,7 +541,6 @@ void CInventory::Activate(u16 slot, bool bForce)
             }
 
 #ifdef DEBUG
-//			Msg("--- Inventory owner [%s]: send deactivate item [%s]", m_pOwner->Name(), active_item->NameItem());
 #endif // #ifdef DEBUG
         }
         else // in case where weapon is going to destroy
@@ -664,7 +574,7 @@ void CInventory::SendActionEvent(u16 cmd, u32 flags)
     P.w_u32(flags);
     P.w_s32(pActor->GetZoomRndSeed());
     P.w_s32(pActor->GetShotRndSeed());
-    pActor->u_EventSend(P, net_flags(TRUE, TRUE, FALSE, TRUE));
+    pActor->u_EventSend(P);
 };
 
 bool CInventory::Action(u16 cmd, u32 flags)
@@ -684,41 +594,6 @@ bool CInventory::Action(u16 cmd, u32 flags)
         };
     };
 
-    if (g_pGameLevel && OnClient() && pActor)
-    {
-        switch (cmd)
-        {
-        case kUSE: break;
-
-        case kDROP:
-        {
-            if ((flags & CMD_STOP) && !IsGameTypeSingle())
-            {
-                PIItem tmp_item = ActiveItem();
-                if (tmp_item)
-                {
-                    tmp_item->DenyTrade();
-                }
-            }
-            SendActionEvent(cmd, flags);
-            return true;
-        }
-        break;
-
-        case kWPN_NEXT:
-        case kWPN_RELOAD:
-        case kWPN_FIRE:
-        case kWPN_FUNC:
-        case kWPN_FIREMODE_NEXT:
-        case kWPN_FIREMODE_PREV:
-        case kWPN_ZOOM:
-        case kTORCH:
-        case kNIGHT_VISION: { SendActionEvent(cmd, flags);
-        }
-        break;
-        }
-    }
-
     if (ActiveItem() && ActiveItem()->Action(cmd, flags))
         return true;
     bool b_send_event = false;
@@ -732,8 +607,6 @@ bool CInventory::Action(u16 cmd, u32 flags)
     case kWPN_6:
     {
         b_send_event = true;
-        if (cmd == kWPN_6 && !IsGameTypeSingle())
-            return false;
 
         u16 slot = u16(cmd - kWPN_1 + 1);
         if (flags & CMD_START)
@@ -766,7 +639,7 @@ bool CInventory::Action(u16 cmd, u32 flags)
         b_send_event = true;
         if (flags & CMD_START)
         {
-            if (GetActiveSlot() == ARTEFACT_SLOT && ActiveItem() /*&& IsGameTypeSingle()*/)
+            if (GetActiveSlot() == ARTEFACT_SLOT && ActiveItem())
             {
                 Activate(NO_ACTIVE_SLOT);
             }
@@ -779,9 +652,6 @@ bool CInventory::Action(u16 cmd, u32 flags)
     break;
     }
 
-    if (b_send_event && g_pGameLevel && OnClient() && pActor)
-        SendActionEvent(cmd, flags);
-
     return false;
 }
 
@@ -790,93 +660,66 @@ void CInventory::ActiveWeapon(u16 slot)
     // weapon is in active slot
     if (GetActiveSlot() == slot && ActiveItem())
     {
-        if (IsGameTypeSingle())
-            Activate(NO_ACTIVE_SLOT);
-        else
-            ActivateNextItemInActiveSlot();
+        Activate(NO_ACTIVE_SLOT);
 
         return;
     }
     Activate(slot);
-    /*
-        if ( IsGameTypeSingle() )
-        {
-            Activate(slot);
-            return;
-        }
-        if ( GetActiveSlot() == slot )
-        {
-            return;
-        }
-
-        Activate(slot);
-        if ( slot != NO_ACTIVE_SLOT && ItemFromSlot(slot) == NULL )
-        {
-            u16 prev_activ = GetActiveSlot();
-            m_iActiveSlot  = slot;
-            if ( !ActivateNextItemInActiveSlot() )
-            {
-                m_iActiveSlot = prev_activ;
-            }
-        }*/
 }
 
 void CInventory::Update()
 {
-    if (OnServer())
+    if (m_iActiveSlot != m_iNextActiveSlot)
     {
-        if (m_iActiveSlot != m_iNextActiveSlot)
+        IGameObject* pActor_owner = smart_cast<IGameObject*>(m_pOwner);
+        if (Level().CurrentViewEntity() == pActor_owner)
         {
-            IGameObject* pActor_owner = smart_cast<IGameObject*>(m_pOwner);
-            if (Level().CurrentViewEntity() == pActor_owner)
+            if ((m_iNextActiveSlot != NO_ACTIVE_SLOT) && ItemFromSlot(m_iNextActiveSlot) &&
+                !g_player_hud->allow_activation(ItemFromSlot(m_iNextActiveSlot)->cast_hud_item()))
+                return;
+        }
+        if (ActiveItem())
+        {
+            CHudItem* hi = ActiveItem()->cast_hud_item();
+
+            if (hi && !hi->IsHidden())
             {
-                if ((m_iNextActiveSlot != NO_ACTIVE_SLOT) && ItemFromSlot(m_iNextActiveSlot) &&
-                    !g_player_hud->allow_activation(ItemFromSlot(m_iNextActiveSlot)->cast_hud_item()))
-                    return;
+                if (hi->GetState() == CHUDState::eIdle && hi->GetNextState() == CHUDState::eIdle)
+                    hi->SendDeactivateItem();
+
+                UpdateDropTasks();
+                return;
             }
-            if (ActiveItem())
+        }
+
+        if (m_isActivatingNextGrenade)
+            ActivateNextGrenade();
+
+        if (GetNextActiveSlot() != NO_ACTIVE_SLOT)
+        {
+            PIItem tmp_next_active = ItemFromSlot(GetNextActiveSlot());
+            if (tmp_next_active)
             {
-                CHudItem* hi = ActiveItem()->cast_hud_item();
-
-                if (hi && !hi->IsHidden())
+                if (IsSlotBlocked(tmp_next_active))
                 {
-                    if (hi->GetState() == CHUDState::eIdle && hi->GetNextState() == CHUDState::eIdle)
-                        hi->SendDeactivateItem();
-
-                    UpdateDropTasks();
+                    Activate(m_iActiveSlot);
                     return;
                 }
-            }
-
-            if (m_isActivatingNextGrenade)
-                ActivateNextGrenade();
-
-            if (GetNextActiveSlot() != NO_ACTIVE_SLOT)
-            {
-                PIItem tmp_next_active = ItemFromSlot(GetNextActiveSlot());
-                if (tmp_next_active)
+                else
                 {
-                    if (IsSlotBlocked(tmp_next_active))
-                    {
-                        Activate(m_iActiveSlot);
-                        return;
-                    }
-                    else
-                    {
-                        tmp_next_active->ActivateItem();
-                    }
+                    tmp_next_active->ActivateItem();
                 }
             }
+        }
 
-            m_iActiveSlot = GetNextActiveSlot();
-        }
-        else if (GetNextActiveSlot() != NO_ACTIVE_SLOT &&
-            ActiveItem() &&
-            ActiveItem()->cast_hud_item() &&
-            ActiveItem()->cast_hud_item()->IsHidden())
-        {
-            ActiveItem()->ActivateItem();
-        }
+        m_iActiveSlot = GetNextActiveSlot();
+    }
+    else if (GetNextActiveSlot() != NO_ACTIVE_SLOT &&
+        ActiveItem() &&
+        ActiveItem()->cast_hud_item() &&
+        ActiveItem()->cast_hud_item()->IsHidden())
+    {
+        ActiveItem()->ActivateItem();
     }
     UpdateDropTasks();
 }
@@ -917,13 +760,10 @@ void CInventory::UpdateDropItem(PIItem pIItem)
         pIItem->SetDropManual(FALSE);
         pIItem->DenyTrade();
 
-        if (OnServer())
-        {
-            NET_Packet P;
-            pIItem->object().u_EventGen(P, GE_OWNERSHIP_REJECT, pIItem->object().H_Parent()->ID());
-            P.w_u16(u16(pIItem->object().ID()));
-            pIItem->object().u_EventSend(P);
-        }
+        NET_Packet P;
+        pIItem->object().u_EventGen(P, GE_OWNERSHIP_REJECT, pIItem->object().H_Parent()->ID());
+        P.w_u16(u16(pIItem->object().ID()));
+        pIItem->object().u_EventSend(P);
     } // dropManual
 }
 
@@ -1129,9 +969,9 @@ bool CInventory::bfCheckForObject(ALife::_OBJECT_ID tObjectID)
     {
         PIItem l_pIItem = *l_it;
         if (l_pIItem->object().ID() == tObjectID)
-            return (true);
+            return true;
     }
-    return (false);
+    return false;
 }
 
 CInventoryItem* CInventory::get_object_by_id(ALife::_OBJECT_ID tObjectID)
@@ -1201,11 +1041,10 @@ bool CInventory::Eat(PIItem pIItem)
             return false;
     }
 
-    CActor* pActor = smart_cast<CActor*>(Level().CurrentControlEntity());
+    CActor* pActor = smart_cast<CActor*>(Level().CurrentEntity());
     if (pActor && pActor->m_inventory == this)
     {
-        if (IsGameTypeSingle())
-            pActor->callback(GameObject::eUseObject)(smart_cast<CGameObject*>(pIItem)->lua_game_object());
+        pActor->callback(GameObject::eUseObject)(smart_cast<CGameObject*>(pIItem)->lua_game_object());
 
         if (pItemToEat->IsUsingCondition() && pItemToEat->GetRemainingUses() < 1 && pItemToEat->CanDelete())
             CurrentGameUI()->GetActorMenu().RefreshCurrentItemCell();
@@ -1386,8 +1225,6 @@ bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
 
 u32 CInventory::BeltWidth() const
 {
-    if (ShadowOfChernobylMode)
-        return m_iMaxBelt;
     CActor* pActor = smart_cast<CActor*>(m_pOwner);
     if (pActor)
     {
@@ -1481,18 +1318,15 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
 
 bool CInventory::isBeautifulForActiveSlot(CInventoryItem* pIItem)
 {
-    if (!IsGameTypeSingle())
-        return (true);
-
     u16 I = FirstSlot();
     u16 E = LastSlot();
     for (; I <= E; ++I)
     {
         PIItem item = ItemFromSlot(I);
         if (item && item->IsNecessaryItem(pIItem))
-            return (true);
+            return true;
     }
-    return (false);
+    return false;
 }
 
 void CInventory::InvalidateState() noexcept
@@ -1518,7 +1352,6 @@ void CInventory::Items_SetCurrentEntityHud(bool current_entity)
 // call this only via Actor()->SetWeaponHideState()
 void CInventory::SetSlotsBlocked(u16 mask, bool bBlock)
 {
-    R_ASSERT(OnServer() || Level().IsDemoPlayStarted());
 
     for (u16 i = FirstSlot(), ie = LastSlot(); i <= ie; ++i)
     {

@@ -17,12 +17,8 @@
 
 #include "object_factory.h"
 
-#include "xrEProps.h"
-
-#ifdef XRGAME_EXPORTS
 #include "ai_space.h"
 #include "alife_simulator.h"
-#endif // #ifdef XRGAME_EXPORTS
 
 LPCSTR script_section = "script";
 LPCSTR current_version = "current_server_entity_version";
@@ -75,7 +71,6 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
         ScopeLock lock{ &g_live_server_objects_lock };
         g_live_server_objects.insert(this);
     }
-    m_editor_flags.zero();
     RespawnTime = 0;
     net_Ready = FALSE;
     ID = 0xffff;
@@ -83,7 +78,6 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
     ID_Phantom = 0xffff;
     owner = nullptr;
     m_gameType.SetDefaults();
-    //.	s_gameid					= 0;
     s_RP = 0xFE; // Use supplied coords
     s_flags.assign(0);
     s_name = caSection;
@@ -95,31 +89,21 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
     m_script_version = 0;
     m_tClassID = TEXT2CLSID(pSettings->r_string(caSection, "class"));
 
-    //	m_spawn_probability			= 1.f;
     m_spawn_flags.zero();
     m_spawn_flags.set(flSpawnEnabled, true);
     m_spawn_flags.set(flSpawnOnSurgeOnly, true);
     m_spawn_flags.set(flSpawnSingleItemOnly, true);
     m_spawn_flags.set(flSpawnIfDestroyedOnly, true);
     m_spawn_flags.set(flSpawnInfiniteCount, true);
-    //	m_max_spawn_count			= 1;
-    //	m_spawn_control				= "";
-    //	m_spawn_count				= 0;
-    //	m_last_spawn_time			= 0;
-    //	m_next_spawn_time			= 0;
-    //	m_min_spawn_interval		= 0;
-    //	m_max_spawn_interval		= 0;
     m_ini_file = nullptr;
 
     if (pSettings->line_exist(caSection, "custom_data"))
     {
         pcstr const raw_file_name = pSettings->r_string(caSection, "custom_data");
         IReader const* config = nullptr;
-#ifdef XRGAME_EXPORTS
         if (ai().get_alife())
             config = ai().alife().get_config(raw_file_name);
         else
-#endif // #ifdef XRGAME_EXPORTS
         {
             string_path file_name;
             FS.update_path(file_name, "$game_config$", raw_file_name);
@@ -135,9 +119,7 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
             temp[size] = 0;
             m_ini_string = temp;
 
-#ifdef XRGAME_EXPORTS
             if (!ai().get_alife())
-#endif // #ifdef XRGAME_EXPORTS
             {
                 IReader* _r = (IReader*)config;
                 FS.r_close(_r);
@@ -215,12 +197,6 @@ void CSE_Abstract::Spawn_Write(NET_Packet& tNetPacket, BOOL bLocal)
     }
 
     tNetPacket.w_u16(m_tSpawnID);
-//	tNetPacket.w_float			(m_spawn_probability);
-//	tNetPacket.w_u32			(m_spawn_flags.get());
-//	tNetPacket.w_stringZ		(m_spawn_control);
-//	tNetPacket.w_u32			(m_max_spawn_count);
-//	tNetPacket.w_u64			(m_min_spawn_interval);
-//	tNetPacket.w_u64			(m_max_spawn_interval);
 
     CScriptValueContainer::assign();
 
@@ -388,25 +364,6 @@ const xr_token game_types[] = {{"any_game", eGameIDNoGame}, {"single", eGameIDSi
     // eGameIDDominationZone
     // eGameIDTeamDominationZone
     {nullptr, 0}};
-
-void CSE_Abstract::FillProps(LPCSTR pref, PropItemVec& items)
-{
-    m_gameType.FillProp(pref, items);
-    /*
-    #ifdef XRGAME_EXPORTS
-    #	ifdef DEBUG
-        PHelper().CreateToken8		(items,	PrepareKey(pref,"Game Type"),			&s_gameid,		game_types);
-        PHelper().CreateU16			(items,	PrepareKey(pref, "Respawn Time (s)"),	&RespawnTime,	0,43200);
-
-    */
-}
-
-void CSE_Abstract::FillProp(LPCSTR pref, PropItemVec& items)
-{
-    CScriptValueContainer::assign();
-    CScriptValueContainer::clear();
-    FillProps(pref, items);
-}
 
 bool CSE_Abstract::validate() { return (true); }
 /**

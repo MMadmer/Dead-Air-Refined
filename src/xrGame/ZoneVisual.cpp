@@ -45,7 +45,6 @@ void CVisualZone::SwitchZoneState(EZoneState new_state)
 {
     if (m_eZoneState == eZoneStateBlowout && new_state != eZoneStateBlowout && m_idle_animation.valid())
     {
-        //	IKinematicsAnimated*	SA=smart_cast<IKinematicsAnimated*>(Visual());
         smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_idle_animation);
     }
 

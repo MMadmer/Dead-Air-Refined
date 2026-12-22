@@ -370,7 +370,6 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;
     void Die(IGameObject* who) override;
     void Load(LPCSTR section) override;
@@ -413,13 +412,8 @@ public:
     void reload(LPCSTR section) override;
     const SRotation Orientation() const override { return (inherited::Orientation()); };
 public:
-    void make_Interpolation() override;
-    void PH_B_CrPr() override; // actions & operations before physic correction-prediction steps
-    void PH_I_CrPr() override; // actions & operations after correction before prediction steps
 #ifdef DEBUG
-    void PH_Ch_CrPr() override; //
 #endif
-    void PH_A_CrPr() override; // actions & operations after phisic correction-prediction steps
     void OnH_A_Chield() override;
     void create_physic_shell() override;
     void setup_physic_shell() override;

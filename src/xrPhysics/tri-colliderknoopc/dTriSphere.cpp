@@ -45,7 +45,6 @@ inline dReal dcTriListCollider::FragmentonSphereTest(
         -pt1[1] - direction[1] * from1_dist + center[1], -pt1[2] - direction[2] * from1_dist + center[2]};
 
     float mag = dSqrt(dDOT(line_to_center, line_to_center));
-    // dNormalize3(norm);
 
     dReal depth = radius - mag;
     if (depth < 0.f)
@@ -81,8 +80,6 @@ IC bool dcTriListCollider::FragmentonSphereTest(
     dReal sq_mag_Dc = dDOT(Dc, Dc);
     if (sq_mag_Dc > radius * radius)
         return false;
-    // dReal dot_V_Pc=dDOT(V,Pc);
-    // if(dDOT(V,pt1)>dot_V_Pc||dDOT(V,pt2)<dot_V_Pc) return false;
 
     dReal mag = dSqrt(sq_mag_Dc);
     depth = radius - mag;
@@ -131,12 +128,9 @@ IC bool dcTriListCollider::PointSphereTest(
 int dcTriListCollider::dSortedTriSphere(const dReal* /**v1**/, const dReal* /**v2**/, const dReal* triAx, CDB::TRI* T,
     dReal dist, dxGeom* Sphere, dxGeom* Geometry, int Flags, dContactGeom* Contacts, int skip)
 {
-    // const dReal* v1=(dReal*)T->verts[1];
-    // const dReal* v2=(dReal*)T->verts[2];
     const dReal* SphereCenter = dGeomGetPosition(Sphere);
     const float SphereRadius = dGeomSphereGetRadius(Sphere);
 
-    //	dNormalize3(triAx);
     const dReal* ContactNormal = triAx; //{triAx[0],triAx[1],triAx[2]};
     dVector3 ContactPos = {SphereCenter[0] - triAx[0] * SphereRadius, SphereCenter[1] - triAx[1] * SphereRadius,
         SphereCenter[2] - triAx[2] * SphereRadius};
@@ -173,8 +167,6 @@ int dcTriListCollider::dTriSphere(const dReal* v0, const dReal* v1, const dReal*
     const dVector3& triSideAx1 = T->side1;
     const dVector3& triAx = T->norm;
 
-    // if(!TriPlaneContainPoint(triAx,v0,SphereCenter)) return 0;
-
     const dReal radius = dGeomSphereGetRadius(Sphere);
     float Depth = -T->dist + radius;
     if (Depth < 0.f)
@@ -186,11 +178,9 @@ int dcTriListCollider::dTriSphere(const dReal* v0, const dReal* v1, const dReal*
         ContactNormal[0] = triAx[0];
         ContactNormal[1] = triAx[1];
         ContactNormal[2] = triAx[2];
-        // dVector3 ContactPos={pos[0]-triAx[0]* radius,pos[1]-triAx[1]* radius,pos[2]-triAx[2]* radius};
     }
     else
     {
-        // VERIFY( g_pGameLevel );
         CDB::TRI* T_array = inl_ph_world().ObjectSpace().GetStaticTris();
         flags8& gl_state = gl_cl_tries_state[I - B];
         if (gl_state.test(fl_engaged_s0) || gl_state.test(fl_engaged_s1) || gl_state.test(fl_engaged_s2))

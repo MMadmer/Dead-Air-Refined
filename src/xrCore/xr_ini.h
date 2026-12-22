@@ -4,7 +4,6 @@
 
 #include <memory>
 
-#include "fastdelegate.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/_flags.h"
 #include "xrCore/_color.h"
@@ -32,14 +31,8 @@ public:
     {
         shared_str first;
         shared_str second;
-        //#ifdef DEBUG
-        // shared_str comment;
-        //#endif
         Item()
             : first(nullptr), second(nullptr)
-              //#ifdef DEBUG
-              // , comment(0)
-              //#endif
               {};
     };
 
@@ -101,8 +94,6 @@ public:
 
     using Root = xr_vector<Sect*>;
 
-    using allow_include_func_t = fastdelegate::FastDelegate1<pcstr, bool>;
-
     static CInifile* Create(pcstr fileName, bool readOnly = true);
     static void Destroy(CInifile*);
     static bool isBool(pcstr str)
@@ -136,7 +127,7 @@ private:
 
     void own_sections();
 
-    void Load(IReader* F, pcstr path, allow_include_func_t allow_include_func = nullptr);
+    void Load(IReader* F, pcstr path);
     void insert_section(Sect* section);
     Sect* find_section(pcstr section) const;
     void xms_note_file(pcstr path);
@@ -144,11 +135,11 @@ private:
     void xms_reach_children(const Sect& changed, const shared_str& key);
 
 public:
-    CInifile(IReader* F, pcstr path = nullptr, allow_include_func_t allow_include_func = nullptr);
+    CInifile(IReader* F, pcstr path = nullptr);
 
     CInifile(pcstr fileName, bool readOnly = true,
              bool loadAtStart = true, bool saveAtEnd = true,
-             u32 sect_count = 0, allow_include_func_t allow_include_func = nullptr);
+             u32 sect_count = 0);
 
     virtual ~CInifile();
 
@@ -383,7 +374,6 @@ public:
 
 // Main configuration file
 extern XRCORE_API CInifile const* pSettings;
-extern XRCORE_API CInifile const* pSettingsAuth;
 extern XRCORE_API CInifile const* pSettingsGrizzly;
 
 #endif //__XR_INI_H__

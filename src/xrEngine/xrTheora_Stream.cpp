@@ -209,7 +209,6 @@ bool CTheoraStream::Decode(u32 in_tm_play)
                     //. dbg_log ((stderr,"%04d: decode\n",d_frame));
                     [[maybe_unused]] int res = theora_decode_packetin(&t_state, &o_packet);
                     VERIFY(res != OC_BADPACKET);
-                    //. dbg_log ((stderr,"%04d: granule frame\n",theora_granule_frame(&t_state,t_state.granulepos)));
                     if (d_frame >= t_frame)
                         result = true;
                 }

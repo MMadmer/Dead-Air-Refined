@@ -840,20 +840,12 @@ public:
     bool is_door_blocked_by_npc() const;
     bool is_weapon_going_to_be_strapped(CScriptGameObject const* object) const;
 
-    //AVO: functions for object testing
-    //_DECLARE_FUNCTION10(IsGameObject, bool);
-    //_DECLARE_FUNCTION10(IsCar, bool);
-    //_DECLARE_FUNCTION10(IsHeli, bool);
-    //_DECLARE_FUNCTION10(IsHolderCustom, bool);
     _DECLARE_FUNCTION10(IsEntityAlive, bool);
     _DECLARE_FUNCTION10(IsInventoryItem, bool);
     _DECLARE_FUNCTION10(IsInventoryOwner, bool);
     _DECLARE_FUNCTION10(IsActor, bool);
     _DECLARE_FUNCTION10(IsCustomMonster, bool);
     _DECLARE_FUNCTION10(IsWeapon, bool);
-    //_DECLARE_FUNCTION10(IsMedkit, bool);
-    //_DECLARE_FUNCTION10(IsEatableItem, bool);
-    //_DECLARE_FUNCTION10(IsAntirad, bool);
     _DECLARE_FUNCTION10(IsCustomOutfit, bool);
     _DECLARE_FUNCTION10(IsScope, bool);
     _DECLARE_FUNCTION10(IsSilencer, bool);
@@ -863,19 +855,10 @@ public:
     _DECLARE_FUNCTION10(IsStalker, bool);
     _DECLARE_FUNCTION10(IsAnomaly, bool);
     _DECLARE_FUNCTION10(IsMonster, bool);
-    //_DECLARE_FUNCTION10(IsExplosive, bool);
-    //_DECLARE_FUNCTION10(IsScriptZone, bool);
-    //_DECLARE_FUNCTION10(IsProjector, bool);
     _DECLARE_FUNCTION10(IsTrader, bool);
     _DECLARE_FUNCTION10(IsHudItem, bool);
-    //_DECLARE_FUNCTION10(IsFoodItem, bool);
     _DECLARE_FUNCTION10(IsArtefact, bool);
     _DECLARE_FUNCTION10(IsAmmo, bool);
-    //_DECLARE_FUNCTION10(IsMissile, bool);
-    //_DECLARE_FUNCTION10(IsPhysicsShellHolder, bool);
-    //_DECLARE_FUNCTION10(IsGrenade, bool);
-    //_DECLARE_FUNCTION10(IsBottleItem, bool);
-    //_DECLARE_FUNCTION10(IsTorch, bool);
     _DECLARE_FUNCTION10(IsWeaponGL, bool);
     _DECLARE_FUNCTION10(IsInventoryBox, bool);
 

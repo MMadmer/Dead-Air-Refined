@@ -184,7 +184,6 @@ public:
     void frustum_query(u32 frustum_mode, const MODEL* m_def, const CFrustum& F);
 
     ICF RESULT* r_begin() { return &*rd.begin(); };
-    //ICF RESULT* r_end() { return &*rd.end(); };
     ICF xr_vector<RESULT>* r_get() { return &rd; };
     RESULT& r_add();
     void r_free();
@@ -248,11 +247,6 @@ class XRCDB_API CollectorPacked : public Noncopyable
 
 public:
     CollectorPacked(const Fbox& bb, u32 apx_vertices = 5000, u32 apx_faces = 5000);
-
-    //		ICN CollectorPacked &operator=	(const CollectorPacked &object)
-    //		{
-    //			verts
-    //		}
 
     void add_face(const Fvector& v0, const Fvector& v1, const Fvector& v2, u16 material, u16 sector, u32 flags);
     void add_face_D(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 dummy, u32 flags);

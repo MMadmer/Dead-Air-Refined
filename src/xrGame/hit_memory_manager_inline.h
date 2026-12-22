@@ -13,9 +13,7 @@ IC CHitMemoryManager::CHitMemoryManager(CCustomMonster* object, CAI_Stalker* sta
     VERIFY(object);
     m_object = object;
     m_stalker = stalker;
-#ifdef USE_SELECTED_HIT
     m_selected_hit = nullptr;
-#endif
 }
 
 IC const CHitMemoryManager::HITS& CHitMemoryManager::objects() const
@@ -24,9 +22,7 @@ IC const CHitMemoryManager::HITS& CHitMemoryManager::objects() const
     return (*m_hits);
 }
 
-#ifdef USE_SELECTED_HIT
 IC const CHitMemoryManager::CHitObject* CHitMemoryManager::hit() const { return (m_selected_hit); }
-#endif
 
 IC void CHitMemoryManager::set_squad_objects(xr_vector<CHitObject>* squad_objects) { m_hits = squad_objects; }
 IC CCustomMonster& CHitMemoryManager::object() const

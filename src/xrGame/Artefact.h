@@ -131,7 +131,6 @@ public:
     {
         eActivating = eLastBaseState + 1,
     };
-    virtual void Interpolate();
 
     virtual void PlayAnimIdle();
     virtual void MoveTo(Fvector const& position);

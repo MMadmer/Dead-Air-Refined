@@ -9,7 +9,6 @@
 struct SDL_Window;
 struct SDL_Surface;
 
-ENGINE_API void InitializeSettingsAuth();
 ENGINE_API void StartupProfileBegin();
 ENGINE_API void StartupProfileCheckpoint(pcstr stage);
 ENGINE_API void StartupProfileMenuRendered();

@@ -105,7 +105,6 @@ private:
     EVENT eStart;
     EVENT eStartLoad;
     EVENT eDisconnect;
-    EVENT eStartMPDemo;
 
     u32 ll_dwReference{};
     int load_stage{};
@@ -137,7 +136,6 @@ public:
     void Level_Scan();
     int Level_ID(pcstr name, pcstr ver, bool bSet);
     void Level_Set(u32 id);
-    static CInifile* GetArchiveHeader(pcstr name, pcstr ver);
 
 public:
     virtual IGame_Level* CreateLevel() { return nullptr; }
@@ -223,7 +221,6 @@ public:
 
     ICF u32 GameType() { return m_game_params.m_e_game_type; };
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
-    virtual bool CanBePaused() { return true; }
 
     // Append interface extensions to preserve existing virtual slots.
     virtual float GetScopeDofRadius() { return 0.f; }

@@ -30,7 +30,6 @@ class CPHObject : public SpatialBase
         st_activated = (1 << 0),
         st_freezed = (1 << 1),
         st_dirty = (1 << 2),
-        st_net_interpolation = (1 << 3),
         fl_ray_motions = (1 << 4),
         st_recently_deactivated = (1 << 5)
     };
@@ -86,12 +85,8 @@ public:
     void Freeze();
     void UnFreeze();
     IC bool IsFreezed() { return !!(m_flags.test(st_freezed)); }
-    void NetInterpolationON() { m_flags.set(st_net_interpolation, true); }
-    void NetInterpolationOFF() { m_flags.set(st_net_interpolation, false); }
-    bool NetInterpolation() { return !!(m_flags.test(st_net_interpolation)); }
     virtual u16 get_elements_number() = 0;
     virtual CPHSynchronize* get_element_sync(u16 element) = 0;
-    // virtual void StepFrameUpdate(dReal step)=0;
 
     CPHObject();
     void activate();

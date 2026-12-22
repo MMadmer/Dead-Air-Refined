@@ -75,23 +75,19 @@ public:
     virtual MotionID LL_MotionID(LPCSTR B) = 0;
     virtual u16 LL_PartID(LPCSTR B) = 0;
 
-    //CBlend* LL_PlayFX(u16 bone, MotionID motion, float blendAccrue, float blendFalloff, float Speed, float Power);
     virtual CBlend* LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
         float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) = 0;
     virtual CBlend* LL_PlayCycle(
         u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) = 0;
-    //void LL_FadeCycle(u16 partition, float falloff, u8 mask_channel = (1 << 0));
     virtual void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) = 0;
     virtual void LL_SetChannelFactor(u16 channel, float factor) = 0;
     // The global minimum blend time (animation_blend_min_time) smooths world rigs; a first-person
     // rig is authored with its own timing (a shot cycle snaps in) and opts out through this.
     virtual void LL_SetBlendMinTimeEnabled(bool enabled) = 0;
-    //virtual CBlendInstance& LL_GetBlendInstance(u16 bone_id) = 0;
 
     // Main functionality
     virtual void UpdateTracks() = 0; // Update motions
     virtual void LL_UpdateTracks(float dt, bool b_force, bool leave_blends) = 0; // Update motions
-    //void DestroyCycle(CBlend& B);
 
     // cycles
     virtual MotionID ID_Cycle(LPCSTR N) = 0;
@@ -120,9 +116,6 @@ public:
     virtual IKinematics* dcast_PKinematics() = 0;
 
     virtual float get_animation_length(MotionID motion_ID) = 0;
-    //#ifdef DEBUG
-    //virtual const BlendSVec& blend_cycle(const u32& bone_part_id) const = 0;
-    //#endif
 };
 
 inline IKinematicsAnimated::~IKinematicsAnimated() = default;

@@ -17,7 +17,6 @@ namespace GroupHierarchyHolder
 using MEMBER_REGISTRY = xr_vector<CEntity*>;
 };
 
-
 #ifndef DEBUG
 #endif
 
@@ -30,7 +29,6 @@ using MEMBER_REGISTRY = xr_vector<CEntity*>;
         m_bStopThinking = true;                                                                            \
     }
 #define WRITE_QUERY_TO_LOG(S) ; // Msg(S);
-    //	Msg("%d", Level().Teams[g_Team()].Squads[g_Squad()].Groups[g_Group()].m_tpaSuspiciousNodes.size());
 
 #define GO_TO_NEW_STATE(a)                         \
     {                                              \

@@ -131,13 +131,10 @@ void CWeaponRPG7::switch2_Fire()
         VERIFY(pGrenade);
         pGrenade->SetInitiator(H_Parent()->ID());
 
-        if (OnServer())
-        {
-            NET_Packet P;
-            u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-            P.w_u16(u16(getCurrentRocket()->ID()));
-            u_EventSend(P);
-        }
+        NET_Packet P;
+        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
+        P.w_u16(u16(getCurrentRocket()->ID()));
+        u_EventSend(P);
     }
 }
 
@@ -170,10 +167,4 @@ void CWeaponRPG7::OnEvent(NET_Packet& P, u16 type)
     }
     break;
     }
-}
-
-void CWeaponRPG7::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-    UpdateMissileVisibility();
 }

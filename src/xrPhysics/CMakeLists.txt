@@ -367,13 +367,10 @@ target_sources_grouped(
     FILES
     tri-colliderknoopc/__aabb_tri.h
     tri-colliderknoopc/dcTriangle.h
-    #tri-colliderknoopc/dcTriListCollider.cpp
     #tri-colliderknoopc/dcTriListCollider.h
-    tri-colliderknoopc/dSortTriPrimitive.cpp
     tri-colliderknoopc/dSortTriPrimitive.h
     tri-colliderknoopc/dTriBox.cpp
     tri-colliderknoopc/dTriBox.h
-    tri-colliderknoopc/dTriCallideK.cpp
     tri-colliderknoopc/dTriCollideK.h
     tri-colliderknoopc/dTriColliderCommon.h
     tri-colliderknoopc/dTriColliderMath.h

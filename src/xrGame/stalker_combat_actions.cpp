@@ -45,7 +45,6 @@
 #include "hit_memory_manager.h"
 #include "level_path_manager.h"
 
-
 const float TEMP_DANGER_DISTANCE = 5.f;
 const u32 TEMP_DANGER_INTERVAL = 120000;
 
@@ -263,17 +262,6 @@ void CStalkerActionRetreatFromEnemy::execute()
         if (object().memory().visual().visible_now(object().memory().enemy().selected()))
         {
             object().movement().set_mental_state(eMentalStateDanger);
-            //			u32												min_queue_size, max_queue_size,
-            //min_queue_interval,
-            // max_queue_interval;
-            //			float											distance =
-            // object().memory().enemy().selected()->Position().distance_to(object().Position());
-            //			select_queue_params								(distance,min_queue_size, max_queue_size,
-            //min_queue_interval,
-            // max_queue_interval);
-            //			object().CObjectHandler::set_goal
-            //(eObjectActionFire1,object().best_weapon(),min_queue_size,
-            // max_queue_size, min_queue_interval, max_queue_interval);
             fire();
             object().sight().setup(CSightAction(object().memory().enemy().selected(), true, true));
         }
@@ -310,8 +298,6 @@ void CStalkerActionGetReadyToKill::initialize()
     inherited::initialize();
 
     m_body_state = object().movement().body_state();
-    //	m_movement_type										= Random.randI(2) ? eMovementTypeRun : eMovementTypeWalk;
-    //	m_movement_type										= eMovementTypeRun;
 
     object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
@@ -319,8 +305,6 @@ void CStalkerActionGetReadyToKill::initialize()
     object().movement().set_nearest_accessible_position();
     object().movement().set_mental_state(eMentalStateDanger);
     object().movement().set_body_state(m_body_state);
-    //	object().movement().set_movement_type				(eMovementTypeRun);
-    //	object().sight().setup								(CSightAction(SightManager::eSightTypePathDirection));
     if (m_affect_properties)
     {
         m_storage->set_property(eWorldPropertyInCover, false);
@@ -380,9 +364,6 @@ void CStalkerActionGetReadyToKill::execute()
 
     if (object().movement().detail().distance_to_target() > CLOSE_MOVE_DISTANCE)
         object().movement().set_body_state(eBodyStateStand);
-    //	else {
-    //		object().movement().set_movement_type	(m_movement_type);
-    //	}
     CMemoryInfo const mem_object = object().memory().memory(object().memory().enemy().selected());
     if (mem_object.m_object)
     {
@@ -391,15 +372,12 @@ void CStalkerActionGetReadyToKill::execute()
         if (point)
         {
             setup_cover(*point);
-            //		object().movement().set_movement_type	(eMovementTypeRun);
             if (object().movement().path_completed() || object().Position().distance_to(point->position()) < 1.f)
             {
-                //			object().movement().set_body_state	(eBodyStateCrouch);
                 object().brain().affect_cover(true);
             }
             else
             {
-                //			object().movement().set_body_state	(eBodyStateStand);
                 object().brain().affect_cover(false);
             }
         }
@@ -407,19 +385,9 @@ void CStalkerActionGetReadyToKill::execute()
         {
             object().brain().affect_cover(true);
             object().movement().set_movement_type(eMovementTypeStand);
-            //		object().movement().set_body_state		(eBodyStateCrouch);
             object().movement().set_nearest_accessible_position();
         }
     }
-
-    //	if (object().memory().visual().visible_now(object().memory().enemy().selected()))
-    //		object().sight().setup	(CSightAction(object().memory().enemy().selected(),true));
-    //	else
-    //		object().sight().setup
-    //(CSightAction(SightManager::eSightTypePosition,mem_object.m_object_params.m_position,true));
-
-    //	if ((point && !point->position().similar(object().Position(),.5f)) || !object().movement().path_completed())
-    //		object().sight().setup			(CSightAction(SightManager::eSightTypePathDirection));
 
     if (m_affect_properties)
         aim_ready();
@@ -731,10 +699,6 @@ void CStalkerActionLookOut::execute()
     else
         object().movement().set_nearest_accessible_position();
 
-    //	if (point && point->position().similar(object().Position(),.5f) && object().movement().path_completed()) {
-    //		m_storage->set_property			(eWorldPropertyLookedOut,true);
-    //		object().movement().set_nearest_accessible_position	();
-    //	}
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -868,7 +832,6 @@ void CStalkerActionDetourEnemy::initialize()
     //Alundaio: Added sanity to make sure enemy exists
     if (const CEntityAlive* detour_enemy = object().memory().enemy().selected(); !announced && detour_enemy &&
         detour_enemy->human_being() && object().agent_manager().member().group_behaviour())
-        //object().sound().play(eStalkerSoundNeedBackup);
         object().sound().play(eStalkerSoundDetour);
 //#endif
 }
@@ -1204,16 +1167,6 @@ void CStalkerActionSuddenAttack::execute()
             ai().level_graph().vertex_position(mem_object.m_object_params.m_level_vertex_id),
             mem_object.m_object_params.m_level_vertex_id);
     }
-
-    /*if (!visible_now)
-    {
-        u32 target_vertex_id = object().movement().level_path().dest_vertex_id();
-        if (object().ai_location().level_vertex_id() == target_vertex_id)
-        {
-            m_storage->set_property(eWorldPropertyUseSuddenness, false);
-            return;
-        }
-    }*/
 
     const float distance = object().Position().distance_to(mem_object.m_object_params.m_position);
     if (distance >= 15.f)

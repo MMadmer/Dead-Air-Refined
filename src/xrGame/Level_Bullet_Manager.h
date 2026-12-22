@@ -29,7 +29,6 @@ struct SBullet
             u16 explosive : 1; // special explosive mode for particles
             u16 allow_tracer : 1;
             u16 allow_ricochet : 1; //разрешить рикошет
-            u16 allow_sendhit : 1; // statistics
             //.			u16			skipped_frame	: 1	;			//пропуск первой отрисовки
             u16 aim_bullet : 1; //прицеленная пуля( вылетевшая первой после длительного молчания оружия (1-3 сек.))
             u16 magnetic_beam : 1; //магнитный луч (нет отклонения после пробивания, не падает скорость после
@@ -92,7 +91,7 @@ struct SBullet
 public:
     SBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
         float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
-        const CCartridge& cartridge, float const air_resistance_factor, bool SendHit, int iShotNum = 0);
+        const CCartridge& cartridge, float const air_resistance_factor, int iShotNum = 0);
 
     [[nodiscard]]
     bool CanBeRenderedNow() const { return Device.dwFrame > init_frame_num; }
@@ -216,8 +215,7 @@ public:
     void Clear();
     void AddBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
         float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type,
-        float maximum_distance, const CCartridge& cartridge, float const air_resistance_factor, bool SendHit,
-        bool AimBullet = false, int iShotNum = 0);
+        float maximum_distance, const CCartridge& cartridge, float const air_resistance_factor, bool AimBullet = false, int iShotNum = 0);
 
     void CommitEvents(); // @ the start of frame
     void CommitRenderSet(); // @ the end of frame

@@ -75,8 +75,6 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
 
 void CSE_ALifeTraderAbstract::vfInitInventory()
 {
-    //	m_fCumulativeItemMass		= 0.f;
-    //	m_iCumulativeItemVolume		= 0;
 }
 
 void CSE_ALifeDynamicObject::attach(CSE_ALifeInventoryItem* tpALifeInventoryItem, bool bALifeRequest, bool bAddChildren)
@@ -126,10 +124,6 @@ void CSE_ALifeDynamicObject::detach(
 void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registries)
 {
     NET_Packet tNetPacket;
-    ClientID clientID;
-    clientID.set(
-        object->alife().server().GetServerClient() ? object->alife().server().GetServerClient()->ID.value() : 0);
-
     for (auto& it : object->children)
     {
         //Alundaio:
@@ -145,7 +139,6 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
         if (!l_tpALifeInventoryItem)
             continue;
 
-        //R_ASSERT2(l_tpALifeInventoryItem, "Non inventory item object has parent?!");
         l_tpALifeInventoryItem->base()->s_flags._or (M_SPAWN_UPDATE);
         CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(l_tpALifeInventoryItem);
         object->alife().server().entity_Destroy(l_tpAbstract);
@@ -164,7 +157,7 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
         // vertex for object ",l_tpALifeInventoryItem->name_replace());
         l_tpALifeDynamicObject->o_Position = object->o_Position;
         l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
-        object->alife().server().Process_spawn(tNetPacket, clientID, FALSE, l_tpALifeInventoryItem->base());
+        object->alife().server().Process_spawn(tNetPacket, l_tpALifeInventoryItem->base());
         l_tpALifeDynamicObject->s_flags._and (u16(-1) ^ M_SPAWN_UPDATE);
         l_tpALifeDynamicObject->m_bOnline = true;
     }

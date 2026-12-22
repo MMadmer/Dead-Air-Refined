@@ -64,7 +64,7 @@ bool CBaseMonster::AssignGamePathIfNeeded(Fvector const target_pos, u32 const le
 
     if (!level_vertex_is_valid)
     {
-        if (m_action_target_pos == target_pos && m_action_target_node != u32(-1))
+        if (m_action_target_pos.similar(target_pos) && m_action_target_node != u32(-1))
         {
             target_level_vertex = m_action_target_node;
             level_vertex_is_valid = true;
@@ -72,7 +72,7 @@ bool CBaseMonster::AssignGamePathIfNeeded(Fvector const target_pos, u32 const le
         else
         {
             u32 const path_node = path().get_target_found_node();
-            if (path().is_target_actual() && path().get_target_set() == target_pos && path_node != u32(-1))
+            if (path().is_target_actual() && path().get_target_set().similar(target_pos) && path_node != u32(-1))
             {
                 target_level_vertex = path_node;
                 level_vertex_is_valid = ai().level_graph().valid_vertex_id(target_level_vertex);
@@ -143,7 +143,6 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 
     case eMA_RunWithLeader:
     case eMA_Run: anim().m_tAction = ACT_RUN; break;
-    //case eMA_Jump: anim().m_tAction = ACT_JUMP; break;
     }
 
     m_force_real_speed = (l_tMovementAction.m_tSpeedParam == eSP_ForceSpeed);
@@ -247,9 +246,6 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         break;
     case CScriptMovementAction::eGoalTypeJumpToPosition:
     {
-        //			control().deactivate	(ControlCom::eControlRunAttack);
-        //			control().deactivate	(ControlCom::eControlRunAttack);
-        //			control().deactivate	(ControlCom::eControlRunAttack);
         com_man().script_jump(l_tMovementAction.m_tDestinationPosition, l_tMovementAction.m_fDistToEnd);
         break;
     }
@@ -264,23 +260,6 @@ bool CBaseMonster::bfAssignObject(CScriptEntityAction* tpEntityAction)
     if (!inherited::bfAssignObject(tpEntityAction))
         return (false);
 
-    //	CScriptObjectAction	&l_tObjectAction = tpEntityAction->m_tObjectAction;
-    //	if (!l_tObjectAction.m_tpObject)
-    //		return	(false == (l_tObjectAction.m_bCompleted = true));
-    //
-    //	CEntityAlive	*l_tpEntity		= smart_cast<CEntityAlive*>(l_tObjectAction.m_tpObject);
-    //	if (!l_tpEntity) return	(false == (l_tObjectAction.m_bCompleted = true));
-    //
-    //	switch (l_tObjectAction.m_tGoalType) {
-    //		case eObjectActionTake:
-    //			m_PhysicMovementControl->PHCaptureObject(l_tpEntity);
-    //			break;
-    //		case eObjectActionDrop:
-    //			m_PhysicMovementControl->PHReleaseObject();
-    //			break;
-    //	}
-    //
-    //	l_tObjectAction.m_bCompleted = true;
     return (true);
 }
 
@@ -457,8 +436,6 @@ void CBaseMonster::ProcessScripts()
     m_bRunTurnRight = false;
     m_bRunTurnLeft = false;
 
-    // movement().Update_Initialize			();
-
     // Выполнить скриптовые actions
     m_script_state_must_execute = false;
     inherited::ProcessScripts();
@@ -476,8 +453,6 @@ void CBaseMonster::ProcessScripts()
 
     // обновить путь
     // movement().Update_Execute			();
-
-    // anim().Update							();
 
     // установить текущую скорость
     // movement().Update_Finalize			();

@@ -11,8 +11,6 @@
 
 #define MODULE
 
-// typedef unsigned char BYTE;
-
 unsigned textsize = 0, codesize = 0;
 
 char wterr[] = "Can't write.";

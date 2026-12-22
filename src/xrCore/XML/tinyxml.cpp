@@ -334,16 +334,6 @@ const char* TiXmlElement::Attribute(const char* name) const
     return 0;
 }
 
-//#ifdef TIXML_USE_STL
-// const xr_string* TiXmlElement::Attribute( const xr_string& name ) const
-//{
-//	const TiXmlAttribute* node = attributeSet.Find( name );
-//	if ( node )
-//		return &node->ValueStr();
-//	return 0;
-//}
-//#endif
-
 const char* TiXmlElement::Attribute(const char* name, int* i) const
 {
     const char* s = Attribute(name);
@@ -449,15 +439,6 @@ const TiXmlAttribute* TiXmlAttribute::Next() const
         return 0;
     return next;
 }
-
-// const TiXmlAttribute* TiXmlAttribute::Previous() const
-//{
-//	// We are using knowledge of the sentinel. The sentinel
-//	// have a value or name.
-//	if ( prev->value.empty() && prev->name.empty() )
-//		return 0;
-//	return prev;
-//}
 
 int TiXmlAttribute::QueryIntValue(int* ival) const
 {

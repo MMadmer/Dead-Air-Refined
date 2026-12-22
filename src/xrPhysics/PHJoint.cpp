@@ -190,8 +190,6 @@ void CPHJoint::CreateHinge2()
 
     dJointSetHinge2Param(m_joint, dParamSuspensionERP, m_erp);
     dJointSetHinge2Param(m_joint, dParamSuspensionCFM, m_cfm);
-    // dJointSetHinge2Param(m_joint, dParamStopERP, 1.f);
-    // dJointSetHinge2Param(m_joint, dParamStopCFM,0.f);
     dJointSetHinge2Param(m_joint, dParamStopERP, axes[0].erp);
     dJointSetHinge2Param(m_joint, dParamStopCFM, axes[0].cfm);
 }
@@ -290,8 +288,6 @@ void CPHJoint::CreateSlider()
 
     /////////////////////////////////////////////////////////////////////
     /// dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
-    // dJointSetAMotorParam(m_joint1,dParamFudgeFactor2 ,0.1f);
-    // dJointSetAMotorParam(m_joint1,dParamFudgeFactor3 ,0.1f);
     /////////////////////////////////////////////////////////////////////////////
     dJointSetAMotorParam(m_joint1, dParamCFM, m_cfm);
     dJointSetSliderParam(m_joint, dParamCFM, m_cfm);
@@ -394,8 +390,6 @@ void CPHJoint::CreateFullControl()
     dJointSetAMotorParam(m_joint1, dParamStopCFM3, axes[2].cfm);
     /////////////////////////////////////////////////////////////////////
     /// dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
-    // dJointSetAMotorParam(m_joint1,dParamFudgeFactor2 ,0.1f);
-    // dJointSetAMotorParam(m_joint1,dParamFudgeFactor3 ,0.1f);
     /////////////////////////////////////////////////////////////////////////////
     dJointSetAMotorParam(m_joint1, dParamCFM, m_cfm);
     dJointSetAMotorParam(m_joint1, dParamCFM2, m_cfm);
@@ -510,15 +504,11 @@ void CPHJoint::SetLimits(const float low, const float high, const int axis_num)
     m1.set(pFirst_element->mXFORM);
     m1.invert();
     m2.mul(m1, pSecond_element->mXFORM);
-    // m2.mul(pSecond_element->mXFORM,m1);
 
     float zer;
-    // axis_angleB(m2,axis,zer);
     axis_angleA(m2, axes[ax].direction, zer);
 
     axes[ax].zero = zer;
-    // m2.invert();
-    // axes[ax].zero_transform.set(m2);
     if (bActive)
         SetLimitsActive(axis_num);
 }
@@ -594,7 +584,6 @@ void CPHJoint::RunSimulation()
     /// dWorldAddJoint(phWorld,m_joint);
     if (m_joint1)
     {
-        // dWorldAddJoint(phWorld,m_joint1);
         pShell->Island().AddJoint(m_joint1);
     }
 }
@@ -635,8 +624,6 @@ void CPHJoint::ReattachFirstElement(CPHElement* new_element)
     Deactivate();
     pFirst_element = (new_element);
     Activate();
-    // dJointAttach(m_joint,pFirst_element->get_body(),pSecond_element->get_body());
-    // if(m_joint1)dJointAttach(m_joint1,pFirst_element->get_body(),pSecond_element->get_body());
 }
 void CPHJoint::SetForceAndVelocity(const float force, const float velocity, const int axis_num)
 {
@@ -818,7 +805,6 @@ void CPHJoint::SetLoLimitDynamic(int axis_num, float limit)
     {
     case hinge2:
         VERIFY(axis_num == 0);
-        // axes[0].low = limit;
         VERIFY(m_joint);
         dJointSetHinge2Param(m_joint, dParamLoStop, limit);
         break;
@@ -839,7 +825,6 @@ void CPHJoint::SetLoLimitDynamic(int axis_num, float limit)
         break;
     case ball: break;
     case hinge:
-        // axes[0].low = limit;
         VERIFY(m_joint);
         dJointSetHingeParam(m_joint, dParamLoStop, limit);
         break;
@@ -875,7 +860,6 @@ void CPHJoint::SetHiLimitDynamic(int axis_num, float limit)
     case hinge2:
         VERIFY(axis_num == 0);
         VERIFY(m_joint);
-        // axes[0].high = limit;
         dJointSetHinge2Param(m_joint, dParamHiStop, limit);
         break;
     case slider:
@@ -895,7 +879,6 @@ void CPHJoint::SetHiLimitDynamic(int axis_num, float limit)
         break;
     case ball: break;
     case hinge:
-        // axes[0].high = limit;
         VERIFY(m_joint);
         dJointSetHingeParam(m_joint, dParamHiStop, limit);
         break;
@@ -921,25 +904,6 @@ void CPHJoint::SetHiLimitDynamic(int axis_num, float limit)
     }
 }
 
-/*
-float CPHJoint::GetAxisAngle(int axis_num)
-{
-    float ret=dInfinity;
-    switch(eType){
-                        case hinge2:				ret= dJointGetHinge2Angle1(m_joint);break;
-                        case ball:					ret= dInfinity;break;
-                        case hinge:					ret= dJointGetHingeAngle(m_joint);break;
-                        case full_control:			ret= dJointGetAMotorAngle(m_joint1,axis_num);break;
-                        case slider:
-                            switch (axis_num){
-                                case 0:	ret= dJointGetSliderPosition(m_joint);break;
-                                case 1: ret= dJointGetAMotorAngle(m_joint1,0);break;
-                            };break;
-                        default: R_ASSERT2( false, "type not supported" ); break;
-
-                    }
-}
-*/
 void CPHJoint::SetLimitsActive(int axis_num)
 {
     switch (eType)
@@ -1469,8 +1433,6 @@ CPHJoint::SPHAxis::SPHAxis()
     high = dInfinity;
     low = -dInfinity;
     zero = 0.f;
-// erp=ERP(world_spring/5.f,world_damping*5.f);
-// cfm=CFM(world_spring/5.f,world_damping*5.f);
     erp = world_erp;
     cfm = world_cfm;
     direction.set(0, 0, 1);

@@ -76,16 +76,6 @@ IC void update_blend(CBlend*& b)
         b = nullptr;
 }
 
-/*
-IC float lerp(float t, float a, float b) { return (a + t * (b - a)); }
-void y_shift_bones(IKinematics* K, float shift)
-{
-    u16 bc = K->LL_BoneCount();
-    for (u16 i = 0; bc > i; ++i)
-        K->LL_GetTransform(i).c.y += shift;
-}
-*/
-
 float CIKLimbsController::LegLengthShiftLimit(float current_shift, const SCalculateData cd[max_size])
 {
     float shift_down = -phInfinity;
@@ -133,14 +123,12 @@ float CIKLimbsController::StaticObjectShift(const SCalculateData cd[max_size])
 }
 
 static float doun_shift_to_correct = 0.3f;
-//static float doun_shift_correct = 0.1f;
 
 bool CIKLimbsController::PredictObjectShift(const SCalculateData cd[max_size])
 {
     float predict_time_shift_down = FLT_MAX;
     float predict_time_shift_up = FLT_MAX;
     float predict_shift_down = 0.f;
-    // float predict_shift_up = 0.f;
     bool shift_down = false;
     bool shift_up = false;
     const u16 sz = (u16)_bone_chains.size();
@@ -182,10 +170,6 @@ bool CIKLimbsController::PredictObjectShift(const SCalculateData cd[max_size])
     }
     else
         return false;
-    //{
-    //	predict_shift = 0;
-    //	predict_time_shift = Device.fTimeDelta;
-    //}
 
     if (predict_time_shift < EPS_S)
         predict_time_shift = Device.fTimeDelta;
@@ -203,7 +187,6 @@ void CIKLimbsController::ObjectShift(float static_shift, const SCalculateData cd
 
     [[maybe_unused]] auto sh = smart_cast<CPhysicsShellHolder*>(m_object);
     VERIFY(sh);
-    // CCharacterPhysicsSupport *ch = sh->character_physics_support();
     _object_shift.freeze(!!Device.Paused()); // ch->is_interactive_motion() ||
 
     if (cnt_in_step != sz && PredictObjectShift(cd)) // cnt_in_step > 0 &&
@@ -215,9 +198,6 @@ void CIKLimbsController::ShiftObject(const SCalculateData cd[max_size])
 {
     IKinematics* skeleton_animated = m_object->Visual()->dcast_PKinematics();
     VERIFY(skeleton_animated);
-    //	u16 root = skeleton_animated->LL_GetBoneRoot( ) ;
-
-    // CBoneData &BD=skeleton_animated->LL_GetData(root);
 
     const float y_shift = _object_shift.shift();
     const u16 bones_count = skeleton_animated->LL_BoneCount();
@@ -231,8 +211,6 @@ void CIKLimbsController::ShiftObject(const SCalculateData cd[max_size])
             bi.callback()(&bi);
         skeleton_animated->LL_GetTransform_R(i).c.y += y_shift;
     }
-    //	skeleton_animated->LL_GetTransform(root).c.y += _object_shift.shift();
-    //	skeleton_animated->Bone_Calculate(&BD, &Fidentity );
 }
 
 int ik_shift_object = 1;
@@ -280,7 +258,6 @@ void CIKLimbsController::Calculate()
 #ifdef DEBUG
         if (ph_dbg_draw_mask1.test(phDbgDrawIKPredict))
         {
-            // IKinematics *K = m_object->Visual()->dcast_PKinematics( );
             u16 ref_bone_id = cd[j].m_limb->dbg_ref_bone_id();
             Fmatrix m = Fmatrix().mul(obj, K->LL_GetTransform(ref_bone_id));
             Fvector toe;
@@ -314,8 +291,6 @@ void CIKLimbsController::Destroy(CGameObject* O)
 
 void CIKLimbsController::IKVisualCallback(IKinematics* K)
 {
-// if (Device.Paused())
-//	return;
 
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(phDbgIKOff))
@@ -368,17 +343,4 @@ void CIKLimbsController::Update(bool collide_limbs)
     for (; e != i; ++i)
         LimbUpdate(*i);
 
-    /*
-    Fmatrix predict;
-    _pose_extrapolation.extrapolate( predict, Device.fTimeGlobal  );
-
-
-
-
-    DBG_DrawMatrix( m_object->XFORM(), 1 );
-    DBG_DrawMatrix( predict, 1 );
-
-    _pose_extrapolation.extrapolate( predict, Device.fTimeGlobal + 1  );
-    DBG_DrawMatrix( predict, 1 );
-    */
 }

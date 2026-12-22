@@ -36,7 +36,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         P.r_u16(id);
         IGameObject* Obj = Level().Objects.net_Find(id);
 
-        //			R_ASSERT2( Obj, make_string("GE_OWNERSHIP_TAKE: Object not found. object_id = [%d]", id).c_str() );
         VERIFY2(Obj, make_string("GE_OWNERSHIP_TAKE: Object not found. object_id = [%d]", id).c_str());
         if (!Obj)
         {
@@ -45,12 +44,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         }
 
         CGameObject* _GO = smart_cast<CGameObject*>(Obj);
-        if (!IsGameTypeSingle() && !g_Alive())
-        {
-            Msg("! WARNING: dead player [%d][%s] can't take items [%d][%s]", ID(), Name(), _GO->ID(),
-                _GO->cNameSect().c_str());
-            break;
-        }
 
         if (inventory().CanTakeItem(smart_cast<CInventoryItem*>(_GO)))
         {
@@ -68,18 +61,10 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         }
         else
         {
-            if (IsGameTypeSingle())
-            {
-                NET_Packet P2;
-                u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
-                P2.w_u16(u16(Obj->ID()));
-                u_EventSend(P2);
-            }
-            else
-            {
-                Msg("! ERROR: Actor [%d][%s]  tries to drop on take [%d][%s]", ID(), Name(), _GO->ID(),
-                    _GO->cNameSect().c_str());
-            }
+            NET_Packet P2;
+            u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
+            P2.w_u16(u16(Obj->ID()));
+            u_EventSend(P2);
         }
     }
     break;
@@ -89,7 +74,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         P.r_u16(id);
         IGameObject* Obj = Level().Objects.net_Find(id);
 
-        //			R_ASSERT2( Obj, make_string("GE_OWNERSHIP_REJECT: Object not found, id = %d", id).c_str() );
         VERIFY2(Obj, make_string("GE_OWNERSHIP_REJECT: Object not found, id = %d", id).c_str());
         if (!Obj)
         {
@@ -131,8 +115,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
 
         if (!Obj->getDestroy() && inventory().DropItem(GO, just_before_destroy, dont_create_shell))
         {
-            // O->H_SetParent(0,just_before_destroy);//moved to DropItem
-            // feel_touch_deny(O,2000);
             Level().m_feel_deny.feel_touch_deny(Obj, 1000);
 
             // [12.11.07] Alexander Maniluk: extended GE_OWNERSHIP_REJECT packet for drop item to selected position
@@ -142,12 +124,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
                 P.r_vec3(dropPosition);
                 GO->MoveTo(dropPosition);
                 // Other variant :)
-                /*NET_Packet MovePacket;
-                MovePacket.w_begin(M_MOVE_ARTEFACTS);
-                MovePacket.w_u8(1);
-                MovePacket.w_u16(id);
-                MovePacket.w_vec3(dropPosition);
-                u_EventSend(MovePacket);*/
             }
         }
 
@@ -163,11 +139,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         P.r_u32(flags);
         s32 ZoomRndSeed = P.r_s32();
         s32 ShotRndSeed = P.r_s32();
-        if (!IsGameTypeSingle() && !g_Alive())
-        {
-            //				Msg("! WARNING: dead player tries to rize inventory action");
-            break;
-        }
 
         if (flags & CMD_START)
         {
@@ -190,14 +161,9 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         P.r_u16(id);
         IGameObject* Obj = Level().Objects.net_Find(id);
 
-        //			R_ASSERT2( Obj, make_string("GEG_PLAYER_ITEM_EAT(use): Object not found. object_id = [%d]",
-        //id).c_str()
-        //);
         VERIFY2(Obj, make_string("GEG_PLAYER_ITEM_EAT(use): Object not found. object_id = [%d]", id).c_str());
         if (!Obj)
         {
-            //				Msg                 ( "! GEG_PLAYER_ITEM_EAT(use): Object not found. object_id = [%d]", id
-            //);
             break;
         }
 
@@ -211,13 +177,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
             //				Msg                                ( "! GEG_PLAYER_ITEM_EAT(use): Object is destroying.
             //object_id
             //= [%d]", id );
-            break;
-        }
-
-        if (!IsGameTypeSingle() && !g_Alive())
-        {
-            Msg("! WARNING: dead player [%d][%s] can't use items [%d][%s]", ID(), Name(), Obj->ID(),
-                Obj->cNameSect().c_str());
             break;
         }
 
@@ -344,23 +303,7 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         use_Holder(nullptr);
     }
     break;
-    case GEG_PLAYER_PLAY_HEADSHOT_PARTICLE: { OnPlayHeadShotParticle(P);
-    }
-    break;
-    case GE_ACTOR_JUMPING:
-    {
-        /*
-        Fvector dir;
-        P.r_dir(dir);
-        float jump = P.r_float();
-        NET_SavedAccel = dir;
-        extern float NET_Jump;
-        NET_Jump = jump;
-        m_bInInterpolation = false;
-        mstate_real |= mcJump;
-        */
-    }
-    break;
+    case GE_ACTOR_JUMPING: break;
     }
 }
 
@@ -378,6 +321,4 @@ void CActor::MoveActor(Fvector NewPos, Fvector NewDir)
     r_torso_tgt_roll = 0;
     cam_Active()->Set(-unaffected_r_torso.yaw, unaffected_r_torso.pitch, unaffected_r_torso.roll);
     ForceTransform(M);
-
-    m_bInInterpolation = false;
 }

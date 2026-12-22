@@ -96,16 +96,6 @@ public:
         return self->CGameObject::use(who_use);
     }
 
-    void net_Import(NET_Packet& packet) override
-    {
-        call<void>("net_Import", &packet);
-    }
-
-    static void net_Import_static(CGameObject* self, NET_Packet* packet)
-    {
-        self->CGameObject::net_Import(*packet);
-    }
-
     void net_Export(NET_Packet& packet) override
     {
         call<void>("net_Export", &packet);

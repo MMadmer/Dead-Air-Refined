@@ -55,7 +55,6 @@ public:
 
 protected:
     void OnBtnClose(CUIWindow* w, void* d);
-    //			void	UpdateCounter		();
 
 public:
     UIHint* hint_wnd{};
@@ -65,7 +64,6 @@ private: // m_
     CUIScrollView* m_list{};
 
     CUIStatic* m_caption{};
-    //	CUIStatic*			m_counter{};
     CUI3tButton* m_bt_close{};
 
     float m_orig_h{};

@@ -20,7 +20,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -33,7 +32,6 @@
 #include "StdAfx.h"
 #include "Dof7control.h"
 #include "mathTrig.h"
-
 
 //
 // Constructor stores the T and S matrices and the
@@ -110,7 +108,6 @@ static int solve_R_angle(const float g[3], const float s[3], const float t[3], c
         if (temp[0] < 0 && temp[1] < 0)
         {
             r_angle = temp[0];
-            // printf("Two solutions: %lf %lf\n", temp[0], temp[1]);
             n = 1;
         }
         else if (temp[0] < 0)
@@ -212,20 +209,12 @@ int scale_goal(const float l1[3], const float l2[3], float g[3])
     float L1 = _sqrt(DOT(l1, l1));
     float L2 = _sqrt(DOT(l2, l2));
     float max_len = (L1 + L2) * 0.9999f;
-    //    float min_len = fabs(L1 - L2);
 
     if (g_len > max_len)
     {
         vecscalarmult(g, g, max_len / (g_len /**1.01f*/));
         return 1;
     }
-    /*
-    if (g_len < min_len)
-    {
-    vecscalarmult(g,g,(1.01 * min_len)/g_len);
-    return 1;
-    }
-    */
 
     return 0;
 }
@@ -306,8 +295,6 @@ int SRS::SetGoal(const Matrix GG, float& rangle)
         set_translation(G, ee);
 
     EvaluateCircle(ee);
-    // radius = get_circle_equation(ee, proj_axis, pos_axis,
-    //			 upper_len, lower_len, c, u, v, n);
 
     //
     // Build rotation matrix about the R joint
@@ -517,11 +504,6 @@ int SRS::R1Psi(Matrix C, Matrix s, Matrix o)
 
     SolveR1((float)0, R0);
 
-    //
-    // R1(psi)  = R0*R(n,psi)
-    // R(n,psi) = cos(psi)*C + sin(psi)*s + o
-    //
-
     rotation_matrix(n, C, s, o);
     rmatmult(C, R0, C);
     rmatmult(s, R0, s);
@@ -536,21 +518,10 @@ int SRS::R1R2Psi(Matrix C, Matrix s, Matrix o, Matrix c2, Matrix s2, Matrix o2)
 
     SolveR1((float)0, R0);
 
-    //
-    // R1(psi)  = R0*R(n,psi)
-    // R(n,psi) = cos(psi)*C + sin(psi)*s + o
-    //
-
     rotation_matrix(n, C, s, o);
     rmatmult(C, R0, C);
     rmatmult(s, R0, s);
     rmatmult(o, R0, o);
-
-    //
-    //
-    // R2 = G*transpose(SRT*R1)
-    // where R1 = (cos(phi)*c + sin(phi)*s + o)
-    //
 
     rmatmult(Temp, SRT, C);
     invertrmatrix(c2, Temp);

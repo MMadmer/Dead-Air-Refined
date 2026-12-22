@@ -4,7 +4,6 @@
 #include "FluidManager.h"
 #include "FluidRenderer.h"
 
-
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
@@ -79,47 +78,18 @@ class cl_maxDim : public R_constant_setup
 };
 static cl_maxDim binder_maxDim;
 
-/*
-//  decay simulation option
-class cl_decay		: public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        float fDecay = FluidManager.GetDecay();
-        cmd_list.set_c( C, fDecay );
-    }
-};
-static cl_decay		binder_decay;
-
-//  decay simulation ImpulseSize
-class cl_impulseSize		: public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        float fIS = FluidManager.GetImpulseSize();
-        cmd_list.set_c( C, fIS );
-    }
-};
-static cl_impulseSize		binder_impulseSize;
-*/
-
 void BindConstants(CBlender_Compile& C)
 {
     //	Bind constants here
 
-    //	TextureWidthShaderVariable = pEffect->GetVariableByName( "textureWidth")->AsScalar();
     C.r_Constant("textureWidth", &binder_textureWidth);
-    //	TextureHeightShaderVariable = pEffect->GetVariableByName( "textureHeight")->AsScalar();
     C.r_Constant("textureHeight", &binder_textureHeight);
-    //	TextureDepthShaderVariable = pEffect->GetVariableByName( "textureDepth")->AsScalar();
     C.r_Constant("textureDepth", &binder_textureDepth);
 
     //	Renderer constants
     // pEffect->GetVariableByName("gridDim")->AsVector()->SetFloatVector(gridDim);
     C.r_Constant("gridDim", &binder_gridDim);
-    // pEffect->GetVariableByName("recGridDim")->AsVector()->SetFloatVector(recGridDim);
     C.r_Constant("recGridDim", &binder_recGridDim);
-    // pEffect->GetVariableByName("maxGridDim")->AsScalar()->SetFloat(maxDim);
     C.r_Constant("maxGridDim", &binder_maxDim);
 
     //	Each technique should set up these variables itself
@@ -143,7 +113,6 @@ void BindConstants(CBlender_Compile& C)
     // For advect BFECC
     ForwardShaderVariable = pEffect->GetVariableByName( "forward")->AsScalar();
     HalfVolumeDimShaderVariable = pEffect->GetVariableByName( "halfVolumeDim")->AsVector();
-
 
     // For render call
     //DrawTextureShaderVariable = pEffect->GetVariableByName( "textureNumber")->AsScalar();
@@ -189,7 +158,6 @@ void SetupTextures(CBlender_Compile& C)
 
     //	Renderer
     C.r_dx11Texture("sceneDepthTex", r2_RT_P);
-    // C.r_dx11Texture("colorTex", "Texture_color");
     C.r_dx11Texture("colorTex", TNames[CFluidManager::RENDER_TARGET_COLOR_IN]);
     C.r_dx11Texture("jitterTex", "$user$NVjitterTex");
     // The fine noise a flame's surface is folded by (da_fire_march.h): the cloud deck's detail volume.
@@ -360,9 +328,6 @@ void CBlender_fluid_obstdraw::Compile(CBlender_Compile& C)
     case 0: // DrawTexture
         C.r_Pass("fluid_grid", "null", "fluid_draw_texture", false, FALSE, FALSE, FALSE);
         break;
-        //		TechniqueDrawWhiteTriangles = pEffect->GetTechniqueByName( "DrawWhiteTriangles" );
-        //		TechniqueDrawWhiteLines = pEffect->GetTechniqueByName( "DrawWhiteLines" );
-        //		TechniqueDrawBox = pEffect->GetTechniqueByName( "DrawBox" );
     }
 
     C.r_CullMode(gvk::LEGACY_CULL_NONE);
@@ -413,8 +378,6 @@ void CBlender_fluid_raydata::Compile(CBlender_Compile& C)
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         break;
     }
-
-    // C.PassSET_ZB(FALSE,FALSE);
 
     BindConstants(C);
     SetupSamplers(C);

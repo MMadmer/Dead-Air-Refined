@@ -65,7 +65,6 @@ public:
     CUIStatic* UIWeight;
     CUIStatic* UICost;
     CUIStatic* UITradeTip;
-    //	CUIStatic*			UIDesc_line;
     CUIScrollView* UIDesc;
     bool m_complex_desc;
 

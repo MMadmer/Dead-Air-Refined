@@ -17,7 +17,6 @@
 #include "ai/monsters/pseudodog/psy_dog_state_manager.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
-#include "xrNetServer/NET_Messages.h"
 
 CPsyDog::CPsyDog()
 {
@@ -106,7 +105,7 @@ bool CPsyDog::spawn_phantom()
     // spawn here
     NET_Packet P;
     phantom->Spawn_Write(P, TRUE);
-    Level().Send(P, net_flags(TRUE));
+    Level().Send(P);
     F_entity_Destroy(phantom);
 
     return true;
@@ -232,8 +231,6 @@ void CPsyDogPhantom::Think()
 
     EnemyMan.transfer_enemy(m_parent);
 
-    // SVelocityParam &velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
-    // if (control().movement().real_velocity() < 2*velocity_run.velocity.linear/3) return;
     if (EnemyMan.get_enemy())
         if (!control().direction().is_face_target(EnemyMan.get_enemy(), PI_DIV_6))
             return;
@@ -245,7 +242,6 @@ void CPsyDogPhantom::Think()
     control().path_builder().restrictions().add_border(Position(), target);
     u32 node = ai().level_graph().check_position_in_direction(ai_location().level_vertex_id(), Position(), target);
     control().path_builder().restrictions().remove_border();
-    // if (!ai().level_graph().valid_vertex_id(node) || !control().path_builder().accessible(node)) return;
 
     if (ai().level_graph().valid_vertex_id(node) && control().path_builder().accessible(node))
     {
@@ -269,8 +265,6 @@ void CPsyDogPhantom::Think()
         m_appear_effector.ppi, m_appear_effector.time, m_appear_effector.time_attack, m_appear_effector.time_release));
 }
 
-// void CPsyDogPhantom::Hit(float P,Fvector &dir,IGameObject*who,s16 element,Fvector p_in_object_space,float impulse,
-// ALife::EHitType hit_type)
 void CPsyDogPhantom::Hit(SHit* pHDS)
 {
     if (is_wait_to_destroy_object())

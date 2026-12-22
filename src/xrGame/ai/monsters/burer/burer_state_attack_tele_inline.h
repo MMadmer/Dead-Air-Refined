@@ -35,10 +35,6 @@ template <typename Object>
 void CStateBurerAttackTele<Object>::execute()
 {
     HandleGrenades();
-    // 	if ( object->EnemyMan.see_enemy_now() )
-    // 	{
-    // 		m_last_saw_enemy_tick					=	xr_current_time();
-    // 	}
 
     switch (m_action)
     {
@@ -361,29 +357,6 @@ bool CStateBurerAttackTele<Object>::CheckTeleStart()
 //////////////////////////////////////////////////////////////////////////
 namespace detail::burer_attack_tele
 {
-/*
-class best_object_predicate
-{
-    Fvector enemy_pos;
-    Fvector monster_pos;
-
-public:
-    best_object_predicate(const Fvector& m_pos, const Fvector& pos)
-    {
-        monster_pos = m_pos;
-        enemy_pos = pos;
-    }
-
-    bool operator()(const CGameObject* tpObject1, const CGameObject* tpObject2) const
-    {
-        const float dist1 = monster_pos.distance_to(tpObject1->Position());
-        const float dist2 = enemy_pos.distance_to(tpObject2->Position());
-        const float dist3 = enemy_pos.distance_to(monster_pos);
-
-        return dist1 < dist3 && dist2 > dist3;
-    }
-};
-*/
 
 class best_object_predicate2
 {

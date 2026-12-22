@@ -296,7 +296,6 @@ void CAI_Stalker::debug_text()
         // sound
         DBG_OutText("%ssound", indent);
         DBG_OutText("%s%sobjects     : %d", indent, indent, memory().sound().objects().size());
-#ifdef USE_SELECTED_SOUND
         if (memory().sound().sound())
         {
             DBG_OutText("%s%sselected", indent, indent);
@@ -308,7 +307,6 @@ void CAI_Stalker::debug_text()
                 DBG_OutText("%s%s%svisible   : %s", indent, indent, indent,
                     memory().visual().visible_now(memory().sound().sound()->m_object) ? "+" : "-");
         }
-#endif
         // hit
         DBG_OutText("%shit", indent);
         DBG_OutText("%s%sobjects     : %d", indent, indent, memory().hit().objects().size());
@@ -316,7 +314,6 @@ void CAI_Stalker::debug_text()
         DBG_OutText("%s%slast hit object id   : %d", indent, indent, object_id);
         IGameObject* object = (object_id == ALife::_OBJECT_ID(-1)) ? nullptr : Level().Objects.net_Find(object_id);
         DBG_OutText("%s%slast hit object name : %s", indent, indent, object ? object->cName().c_str() : "");
-#ifdef USE_SELECTED_HIT
         if (memory().hit().hit())
         {
             DBG_OutText("%s%sselected", indent, indent);
@@ -327,7 +324,6 @@ void CAI_Stalker::debug_text()
                 DBG_OutText("%s%s%svisible   : %s", indent, indent, indent,
                     memory().visual().visible_now(memory().hit().hit()->m_object) ? "+" : "-");
         }
-#endif
     }
     // enemy
     DBG_OutText("%senemy", indent);

@@ -63,7 +63,6 @@ TEMPLATE_SPECIALIZATION
 IC _dist_type CSolverPathManager::estimate(const _index_type& vertex_id) const
 {
     VERIFY(this->graph);
-    //	return					((_dist_type)this->graph->get_edge_weight(vertex_id,start_node_index,m_iterator));
     return (1 * (_dist_type)this->graph->estimate_edge_weight(vertex_id));
     //	return					((_dist_type)0);
 }

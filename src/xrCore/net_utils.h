@@ -13,7 +13,6 @@ using Fvector = _vector3<float>;
 template <class T> struct _vector4;
 using Fvector4 = _vector4<float>;
 
-
 #pragma pack(push, 1)
 
 const u32 NET_PacketSizeLimit = 16 * 1024;
@@ -48,8 +47,6 @@ struct XRCORE_API IIniFileStream
     virtual void __stdcall r_s64(s64&) = 0;
 
     virtual void __stdcall r_string(pstr dest, u32 dest_size) = 0;
-    // virtual void __stdcall r_tell () = 0;
-    // virtual void __stdcall r_seek (u32 pos) = 0;
     virtual void __stdcall skip_stringZ() = 0;
 };
 

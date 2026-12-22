@@ -515,7 +515,6 @@ public:
         CROS_impl& LT = *(CROS_impl*)O->renderable_ROS();
         LT.update_smooth(O);
         cmd_list.o_hemi = 0.75f * LT.get_hemi();
-        // o_hemi						= 0.5f*LT.get_hemi			()	;
         cmd_list.o_sun = 0.75f * LT.get_sun();
         CopyMemory(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
     }
@@ -613,7 +612,6 @@ public:
     void AfterWorldRender() override;  //--#SM+#-- +SecondVP+ Procedure is called after world render and before UI
 
     void SetPostProcessParams(const SPPInfo& ppi) override;
-
 
     // Render mode
     void rmNear(CBackend& cmd_list);

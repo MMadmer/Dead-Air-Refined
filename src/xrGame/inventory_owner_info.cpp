@@ -61,9 +61,6 @@ bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
     const CGameObject* pThisGameObject = smart_cast<const CGameObject*>(this);
     VERIFY(pThisGameObject);
 
-    //	SCRIPT_CALLBACK_EXECUTE_2(*m_pInfoCallback, pThisGameObject->lua_game_object(), info_index);
-    //	pThisGameObject->callback(GameObject::eInventoryInfo)(pThisGameObject->lua_game_object(), *info_id);
-
     CInfoPortion info_portion;
     info_portion.Load(info_id);
 
@@ -161,4 +158,3 @@ bool CInventoryOwner::GetInfo(shared_str info_id, INFO_DATA& info_data) const
     info_data = INFO_DATA(*it, 0);
     return true;
 }
-

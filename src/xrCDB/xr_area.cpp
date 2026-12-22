@@ -9,7 +9,6 @@
 
 #include <filesystem>
 
-
 //----------------------------------------------------------------------
 // Class	: CObjectSpaceData
 // Purpose	: stores thread sensitive data
@@ -631,36 +630,6 @@ void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>&
 //----------------------------------------------------------------------
 #ifdef DEBUG
 void CObjectSpace::dbgRender() { (*m_pRender)->dbgRender(); }
-/*
-void CObjectSpace::dbgRender()
-{
-    R_ASSERT(bDebug);
-
-    RCache.set_Shader(sh_debug);
-    for (u32 i=0; i<q_debug.boxes.size(); i++)
-    {
-        Fobb&		obb		= q_debug.boxes[i];
-        Fmatrix		X,S,R;
-        obb.xform_get(X);
-        RCache.dbg_DrawOBB(X,obb.m_halfsize,color_xrgb(255,0,0));
-        S.scale		(obb.m_halfsize);
-        R.mul		(X,S);
-        RCache.dbg_DrawEllipse(R,color_xrgb(0,0,255));
-    }
-    q_debug.boxes.clear();
-
-    for (i=0; i<dbg_S.size(); i++)
-    {
-        std::pair<Fsphere,u32>& P = dbg_S[i];
-        Fsphere&	S = P.first;
-        Fmatrix		M;
-        M.scale		(S.R,S.R,S.R);
-        M.translate_over(S.P);
-        RCache.dbg_DrawEllipse(M,P.second);
-    }
-    dbg_S.clear();
-}
-*/
 #endif
 // XXX stats: add to statistics
 void CObjectSpace::DumpStatistics(IGameFont& font, IPerformanceAlert* alert) { xrc.DumpStatistics(font, alert); }

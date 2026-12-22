@@ -20,7 +20,6 @@
 #include "ActorHelmet.h"
 #include "eatable_item.h"
 #include "UICellItem.h"
-#include "xrGame/game_type.h"
 #include "UIHelper.h"
 
 #include <bit>
@@ -35,8 +34,6 @@ namespace
 xr_string BuildItemDescription(CInventoryItem& item)
 {
     xr_string description = item.ItemDescription().c_str();
-    if (!IsGameTypeSingle())
-        return description;
 
     const CWeapon* weapon = item.cast_weapon();
     if (!weapon)
@@ -163,11 +160,6 @@ bool CUIItemInfo::InitItemInfo(cpcstr xml_name)
         if (!UIBoosterInfo->InitFromXml(uiXml))
             xr_delete(UIBoosterInfo);
 
-        // UIDesc_line						= xr_new<CUIStatic>("Description line");
-        // AttachChild						(UIDesc_line);
-        // UIDesc_line->SetAutoDelete		(true);
-        // xml_init.InitStatic				(uiXml, "description_line", 0, UIDesc_line);
-
         if (ai().get_alife()) // (-designer)
         {
             UIProperties = xr_new<UIInvUpgPropertiesWnd>();
@@ -292,7 +284,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
             UIWeight->SetWndPos(pos);
         }
     }
-    if (UICost && IsGameTypeSingle())
+    if (UICost)
     {
         if (item_price == u32(-1))
             UICost->Show(false);
@@ -309,7 +301,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
             UICost->Show(true);
         }
     }
-    if (UITradeTip && IsGameTypeSingle())
+    if (UITradeTip)
     {
         pos.y = UITradeTip->GetWndPos().y;
         if (UIWeight && m_complex_desc)

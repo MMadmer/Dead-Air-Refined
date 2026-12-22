@@ -147,13 +147,6 @@ void CStalkerActionGatherItems::execute()
     //	if (object().movement().restrictions().accessible(level_vertex_id)) {
     object().movement().set_level_dest_vertex(level_vertex_id);
     object().movement().set_desired_position(&object().memory().item().selected()->Position());
-    //	}
-    //	else {
-    //		object().movement().set_nearest_accessible_position	(
-    //			object().memory().item().selected()->Position(),
-    //			level_vertex_id
-    //		);
-    //	}
 
     object().sight().setup(SightManager::eSightTypePosition, &object().memory().item().selected()->Position());
 }

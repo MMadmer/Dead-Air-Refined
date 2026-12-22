@@ -76,8 +76,6 @@ void CStateManagerSnork::execute()
             state_id = eStateRest;
     }
 
-    // state_id = eStateFindEnemy;
-
     select_state(state_id);
 
     if ((current_substate == eStateAttack) && (current_substate != prev_substate))

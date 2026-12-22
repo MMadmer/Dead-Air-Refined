@@ -96,7 +96,6 @@ void CStalkerActionReachWounded::initialize()
 void CStalkerActionReachWounded::finalize()
 {
     inherited::finalize();
-    //	object().movement().set_desired_position	(0);
 }
 
 void CStalkerActionReachWounded::execute()
@@ -142,12 +141,6 @@ void CStalkerActionReachWounded::execute()
         return;
     }
 
-    //	IGameObject									*processor = Level().Objects.net_Find(processor_id);
-    //	if (processor && processor->Position().distance_to_sqr(object().Position()) < _sqr(3.f)) {
-    //		object().movement().set_movement_type	(eMovementTypeStand);
-    //		return;
-    //	}
-
     if (object().Position().distance_to_sqr(mem_object.m_object_params.m_position) < _sqr(3.f))
     {
         object().movement().set_movement_type(eMovementTypeStand);
@@ -186,8 +179,6 @@ void CStalkerActionAimWounded::initialize()
     if (!object().memory().visual().visible_now(enemy))
         object().movement().set_movement_type(eMovementTypeWalk);
 
-    //	m_speed									= object().movement().m_head.speed;
-    //	object().movement().danger_head_speed	(PI_DIV_4);
 }
 
 void CStalkerActionAimWounded::execute()
@@ -220,7 +211,6 @@ void CStalkerActionAimWounded::finalize()
 {
     inherited::finalize();
 
-    //	object().movement().danger_head_speed	(m_speed);
 }
 
 //////////////////////////////////////////////////////////////////////////

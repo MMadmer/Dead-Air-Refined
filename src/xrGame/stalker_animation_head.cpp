@@ -12,7 +12,7 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "sound_player.h"
 #include "stalker_animation_data.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "ui/UITalkWnd.h"
 
 void CStalkerAnimationManager::head_play_callback(CBlend* blend)
@@ -28,12 +28,12 @@ MotionID CStalkerAnimationManager::assign_head_animation()
 {
     const ANIM_VECTOR& animations = m_data_storage->m_head_animations.A;
 
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (pGameSP && pGameSP->TalkMenu->IsShown())
+    CGameUI* gameUi = CurrentGameUI();
+    if (gameUi && gameUi->TalkMenu->IsShown())
     {
-        if (pGameSP->TalkMenu->OthersInvOwner() == m_object)
+        if (gameUi->TalkMenu->OthersInvOwner() == m_object)
         {
-            if (pGameSP->TalkMenu->playing_sound())
+            if (gameUi->TalkMenu->playing_sound())
                 return (animations[1]);
         }
     }

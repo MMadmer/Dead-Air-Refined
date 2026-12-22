@@ -159,10 +159,6 @@ void CConsole::OnFrame()
     {
         bGame = true;
     }
-    if (GEnv.isDedicatedServer)
-    {
-        bGame = false;
-    }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
@@ -528,11 +524,8 @@ extern CInput* pInput;
 
 void CConsole::Hide()
 {
-    if (!bVisible || (g_pGamePersistent && GEnv.isDedicatedServer))
+    if (!bVisible)
         return;
-
-    // if ( g_pGameLevel ||
-    // ( g_pGamePersistent && g_pGamePersistent->m_pMainMenu && g_pGamePersistent->m_pMainMenu->IsActive() ))
 
     bVisible = false;
     reset_selected_tip();
@@ -775,7 +768,6 @@ void CConsole::update_tips()
     // cmd name
     {
         add_internal_cmds(cur, m_tips);
-        // add_next_cmds( cur, m_tips );
         m_tips_mode = 1;
     }
 

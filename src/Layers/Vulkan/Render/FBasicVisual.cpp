@@ -32,7 +32,6 @@ dxRender_Visual::dxRender_Visual()
 
 dxRender_Visual::~dxRender_Visual() {}
 void dxRender_Visual::Release() {}
-// CStatTimer						tscreate;
 
 void dxRender_Visual::Load(const char* N, IReader* data, u32)
 {

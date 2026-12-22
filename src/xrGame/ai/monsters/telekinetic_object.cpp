@@ -24,7 +24,6 @@ bool CTelekineticObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, floa
     if (!can_activate(obj))
         return false;
 
-    // state				= TS_Raise;
     switch_state(TS_Raise);
     object = obj;
 
@@ -37,7 +36,6 @@ bool CTelekineticObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, floa
     strength = s;
 
     time_fire_started = 0;
-    // time_raise_started	= Device.dwTimeGlobal;
 
     m_rotate = rot;
 
@@ -57,7 +55,6 @@ void CTelekineticObject::raise_update()
 {
     if (check_height() || check_raise_time_out())
         prepare_keep(); // начать удержание предмета
-    // else if (check_raise_time_out()) release();
     else
     {
         if (m_rotate)
@@ -111,16 +108,13 @@ void CTelekineticObject::raise(float step)
     float elem_size = float(object->m_pPhysicsShell->Elements().size());
     dir.mul(elem_size * elem_size * strength);
 
-    if (OnServer())
-        (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
+    (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
 
     update_hold_sound();
 }
 
 void CTelekineticObject::prepare_keep()
 {
-    // time_keep_started	= Device.dwTimeGlobal;
-    // state				= TS_Keep;
     switch_state(TS_Keep);
     time_keep_updated = 0;
 }
@@ -162,11 +156,9 @@ void CTelekineticObject::keep()
         dir.normalize_safe();
     }
 
-    // float elem_size = float(object->m_pPhysicsShell->Elements().size());
     dir.mul(5.0f);
 
-    if (OnServer())
-        (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
+    (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
 
     // установить время последнего обновления
     time_keep_updated = Device.dwTimeGlobal;
@@ -184,19 +176,14 @@ void CTelekineticObject::release()
 
     // включить гравитацию
     object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
-    if (OnServer())
-    {
-        // приложить небольшую силу для того, чтобы объект начал падать
-        object->m_pPhysicsShell->applyImpulse(dir_inv, 0.5f * object->m_pPhysicsShell->getMass());
-    }
-    // state = TS_None;
+    // приложить небольшую силу для того, чтобы объект начал падать
+    object->m_pPhysicsShell->applyImpulse(dir_inv, 0.5f * object->m_pPhysicsShell->getMass());
     switch_state(TS_None);
 }
 
 void CTelekineticObject::fire_t(const Fvector& target, float time)
 {
     switch_state(TS_Fire);
-    // time_fire_started	= Device.dwTimeGlobal;
 
     if (!object || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
         return;
@@ -217,9 +204,7 @@ void CTelekineticObject::fire_t(const Fvector& target, float time)
 }
 void CTelekineticObject::fire(const Fvector& target, float power)
 {
-    // state				= TS_Fire;
     switch_state(TS_Fire);
-    // time_fire_started	= Device.dwTimeGlobal;
 
     if (!object || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
         return;
@@ -232,13 +217,10 @@ void CTelekineticObject::fire(const Fvector& target, float power)
     // включить гравитацию
     object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
 
-    if (OnServer())
-    {
-        // выполнить бросок
-        for (u32 i = 0; i < object->m_pPhysicsShell->get_ElementsNumber(); i++)
-            object->m_pPhysicsShell->get_ElementByStoreOrder(u16(i))->applyImpulse(
-                dir, power * 20.f * object->m_pPhysicsShell->getMass() / object->m_pPhysicsShell->Elements().size());
-    };
+    // выполнить бросок
+    for (u32 i = 0; i < object->m_pPhysicsShell->get_ElementsNumber(); i++)
+        object->m_pPhysicsShell->get_ElementByStoreOrder(u16(i))->applyImpulse(
+            dir, power * 20.f * object->m_pPhysicsShell->getMass() / object->m_pPhysicsShell->Elements().size());;
 };
 
 bool CTelekineticObject::check_height()
@@ -272,8 +254,7 @@ void CTelekineticObject::rotate()
     dir.random_dir();
     dir.normalize();
 
-    if (OnServer())
-        object->m_pPhysicsShell->applyImpulse(dir, 2.5f * object->m_pPhysicsShell->getMass());
+    object->m_pPhysicsShell->applyImpulse(dir, 2.5f * object->m_pPhysicsShell->getMass());
 }
 
 bool CTelekineticObject::can_activate(CPhysicsShellHolder* obj) { return (obj && obj->m_pPhysicsShell); }

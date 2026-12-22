@@ -187,7 +187,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     _SHOW_REF("* CREATE: DeviceREF:", pDevice);
 
-
     // Create deferred contexts
     if (ThisInstanceIsGlobal())
     {
@@ -267,8 +266,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
 
     constexpr gvk::Format formats[] =
     {
-        //gvk::FORMAT_R16G16B16A16_FLOAT,
-        //gvk::FORMAT_R10G10B10A2_UNORM,
         gvk::FORMAT_R8G8B8A8_UNORM,
     };
 
@@ -337,7 +334,6 @@ void CHW::DestroyDevice()
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 
-
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
         _SHOW_REF("refCount:pContext", d3d_contexts_pool[id]);
@@ -392,7 +388,6 @@ gvk::Format CHW::SelectFormat(gvk::FormatSupport feature, const gvk::Format form
 
     return gvk::FORMAT_UNKNOWN;
 }
-
 
 std::pair<u32, u32> CHW::GetSurfaceSize() const
 {

@@ -11,11 +11,9 @@
 #include "WeaponAmmo.h"
 
 #include "Actor.h"
-#include "Spectator.h"
 #include "game_cl_base.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
-#include "game_cl_single.h"
 #include "xrCommon/xr_hash_map.h"
 
 #define HIT_POWER_EPSILON 0.05f
@@ -35,7 +33,6 @@ float shot_interval(const float roundsPerMinute, LPCSTR section, LPCSTR key)
 
 CShootingObject::CShootingObject()
 {
-    // fHitPower						= 0.0f;
     m_fStartBulletSpeed = 1000.f;
 
     reinit();
@@ -238,18 +235,8 @@ void CShootingObject::StartParticles(
     pParticles = CParticlesObject::Create(particles_name, (BOOL)auto_remove_flag);
 
     UpdateParticles(pParticles, pos, vel);
-    CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
-    bool in_hud_mode = IsHudModeNow();
-    if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
+    const bool in_hud_mode = IsHudModeNow();
     // XXX: Particle positions in Shoc configs were made for disabled hud mode
-    // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
-    if (ShadowOfChernobylMode)
-    {
-        in_hud_mode = false;
-    }
 
     pParticles->Play(in_hud_mode);
 }
@@ -326,18 +313,8 @@ void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent
 
     CParticlesObject* pShellParticles = CParticlesObject::Create(m_sShellParticles.c_str(), TRUE);
 
-    CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
-    bool in_hud_mode = IsHudModeNow();
-    if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
+    const bool in_hud_mode = IsHudModeNow();
     // XXX: Particle positions in Shoc configs were made for disabled hud mode
-    // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
-    if (ShadowOfChernobylMode)
-    {
-        in_hud_mode = false;
-    }
 
     Fmatrix particles_pos;
     particles_pos.set(get_ParticlesXFORM());
@@ -373,18 +350,8 @@ void CShootingObject::StartFlameParticles()
     m_pFlameParticles = CParticlesObject::Create(m_sFlameParticlesCurrent.c_str(), FALSE);
     UpdateFlameParticles();
 
-    CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
-    bool in_hud_mode = IsHudModeNow();
-    if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
+    const bool in_hud_mode = IsHudModeNow();
     // XXX: Particle positions in Shoc configs were made for disabled hud mode
-    // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
-    if (ShadowOfChernobylMode)
-    {
-        in_hud_mode = false;
-    }
     m_pFlameParticles->Play(in_hud_mode);
 }
 void CShootingObject::StopFlameParticles()
@@ -448,39 +415,10 @@ void CShootingObject::RenderLight()
     }
 }
 
-bool CShootingObject::SendHitAllowed(IGameObject* pUser)
-{
-    if (Game().IsServerControlHits())
-        return OnServer();
-
-    if (OnServer())
-    {
-        if (smart_cast<CActor*>(pUser))
-        {
-            if (Level().CurrentControlEntity() != pUser)
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-    else
-    {
-        if (smart_cast<CActor*>(pUser))
-        {
-            if (Level().CurrentControlEntity() == pUser)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-};
-
 extern void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion);
 
 void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, float fire_disp,
-    const CCartridge& cartridge, u16 parent_id, u16 weapon_id, bool send_hit, int iShotNum /*= 0*/)
+    const CCartridge& cartridge, u16 parent_id, u16 weapon_id, int iShotNum /*= 0*/)
 {
     Fvector dir;
     random_dir(dir, shot_dir, fire_disp);
@@ -524,14 +462,7 @@ void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, fl
     float l_fHitPower = 0.0f;
     if (ParentIsActor()) //если из оружия стреляет актёр(игрок)
     {
-        if (GameID() == eGameIDSingle)
-        {
-            l_fHitPower = fvHitPower[g_SingleGameDifficulty];
-        }
-        else
-        {
-            l_fHitPower = fvHitPower[egdMaster];
-        }
+        l_fHitPower = fvHitPower[g_SingleGameDifficulty];
     }
     else
     {
@@ -540,7 +471,7 @@ void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, fl
 
     Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed * cur_silencer_koef.bullet_speed,
         l_fHitPower * cur_silencer_koef.hit_power, fHitImpulse * cur_silencer_koef.hit_impulse, parent_id, weapon_id,
-        ALife::eHitTypeFireWound, fireDistance, cartridge, m_air_resistance_factor, send_hit, aim_bullet, iShotNum);
+        ALife::eHitTypeFireWound, fireDistance, cartridge, m_air_resistance_factor, aim_bullet, iShotNum);
 }
 void CShootingObject::FireStart() { bWorking = true; }
 void CShootingObject::FireEnd() { bWorking = false; }

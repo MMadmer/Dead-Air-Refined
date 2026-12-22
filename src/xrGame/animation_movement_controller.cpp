@@ -43,7 +43,6 @@ animation_movement_controller::animation_movement_controller(
     B.set_callback(bctCustom, RootBoneCallback, this, TRUE);
     B.mTransform = Fidentity;
     GetInitalPositionBlenSpeed();
-    // m_pKinematicsC->LL_VisBoxInvalidate();
     m_pKinematicsA->SetBlendDestroyCallback(this);
     m_pKinematicsC->CalculateBones_Invalidate();
     m_pKinematicsC->CalculateBones(TRUE);
@@ -100,14 +99,11 @@ void animation_movement_controller::GetInitalPositionBlenSpeed()
 {
     float sv_blend_time = m_control_blend->timeCurrent;
 
-    // u16 root = m_pKinematicsC->LL_GetBoneRoot();
     Fmatrix m1;
-    // m_pKinematicsC->Bone_GetAnimPos( m1, root, u8(-1), true );
     animation_root_position(m1);
     m_control_blend->timeCurrent += Device.fTimeDelta;
     clamp(m_control_blend->timeCurrent, 0.f, m_control_blend->timeTotal);
     Fmatrix m0;
-    // m_pKinematicsC->Bone_GetAnimPos( m0, root, u8(-1), true );
     animation_root_position(m0);
     float l, a;
     get_diff_value(m0, m1, l, a);
@@ -128,29 +124,13 @@ void animation_movement_controller::InitalPositionBlending(const Fmatrix& to)
     if (dbg_draw_animation_movement_controller)
     {
         DBG_DrawMatrix(m_pObjXForm, 1);
-        // DBG_DrawMatrix( m_startObjXForm, 3 );
     }
 #endif
-// if( !inital_position_blending )
-//{
-//	if( m_control_blend->stop_at_end_callback && !IsBlending() )
-//	m_pObjXForm.set( to );
-//	return ;
-//}
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller)
         DBG_DrawMatrix(to, 2);
 #endif
-    /*
-        Fmatrix res = to;
-        blend_linear_speed  += blend_linear_accel *Device.fTimeDelta ;
-        blend_angular_speed += blend_angular_accel *Device.fTimeDelta ;
-
-        inital_position_blending = !clamp_change( res, m_pObjXForm, blend_linear_speed*Device.fTimeDelta,
-       blend_angular_speed*Device.fTimeDelta, 0.00001, 0.000001 );
-        m_pObjXForm.set( res );
-    */
     if (!m_poses_blending.target_reached(m_control_blend->timeCurrent))
         m_poses_blending.pose(m_pObjXForm, m_control_blend->timeCurrent);
     else
@@ -200,12 +180,8 @@ void animation_movement_controller::animation_root_position(Fmatrix& pos)
 
 void animation_movement_controller::OnFrame()
 {
-    // if( !isActive() )
-    //	return;
     VERIFY(IsActive());
     DBG_verify_position_not_chaged();
-//		ka->CalculateBones_Invalidate( );
-//	ka->CalculateBones( TRUE );
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller && dbg_frame_count < 3)
@@ -216,40 +192,16 @@ void animation_movement_controller::OnFrame()
     }
 #endif
 
-    // m_pKinematicsC->Bone_GetAnimPos( root_pos, m_pKinematicsC->LL_GetBoneRoot( ), u8(-1), true );
     Fmatrix root_pos;
     animation_root_position(root_pos);
 
     Fmatrix obj_pos = Fmatrix().mul_43(m_startObjXForm, root_pos);
-    // Fvector prv_pos = m_pObjXForm.c;
     InitalPositionBlending(obj_pos);
 
 #ifdef DEBUG
     DBG_previous_position = m_pObjXForm;
 #endif
 
-//	UpdateVisBox( Fvector().sub(m_pObjXForm.c,prv_pos).square_magnitude()  );
-
-/*
-    if( IsActive() && IsBlending() )
-    {
-        m_control_blend->timeCurrent = 0;
-
-        struct scb : public IterateBlendsCallback, private Noncopyable
-        {
-            const CBlend &m_control_blend;
-            scb( const CBlend &B ): m_control_blend( B ){}
-            virtual	void	operator () ( CBlend &B )
-            {
-                if(B.motionID == m_control_blend.motionID )
-                    B.timeCurrent  = m_control_blend.timeCurrent;
-            }
-        } cb( *m_control_blend );
-
-        m_pKinematicsA->LL_IterateBlends(cb);
-    }
-*/
-// m_pKinematicsC->CalculateBones( );
 #ifdef DEBUG
     ++dbg_frame_count;
 #endif
@@ -257,43 +209,7 @@ void animation_movement_controller::OnFrame()
 
 void animation_movement_controller::NewBlend(CBlend* B, const Fmatrix& new_matrix, bool local_animation)
 {
-    /*
-#ifdef	DEBUG
-    LPCSTR old_anim_name	= m_pKinematicsC->dcast_PKinematicsAnimated( )->LL_MotionDefName_dbg( ControlBlend(
-)->motionID ).first;
-    LPCSTR old_anim_set		= m_pKinematicsC->dcast_PKinematicsAnimated( )->LL_MotionDefName_dbg( ControlBlend(
-)->motionID ).second;
-    LPCSTR new_anim_name	= m_pKinematicsC->dcast_PKinematicsAnimated( )->LL_MotionDefName_dbg( B->motionID ).first;
-    LPCSTR new_anim_set		= m_pKinematicsC->dcast_PKinematicsAnimated( )->LL_MotionDefName_dbg( B->motionID ).second;
-
-    if( ControlBlend( )->playing )
-        Msg( " ! obj movement anim not yet ended anim: %s anim set: %s \n and already another started anim: %s anim set:
-%s",
-            new_anim_name,new_anim_set,old_anim_name,old_anim_set
-            );
-    if( !ControlBlend( )->stop_at_end )
-        Msg( " ! obj movement anim  : %s anim set: %s  is not stop-at-end but fallowed in chain by another obj movement
-anim: %s anim set: %s",
-            old_anim_name,old_anim_set,new_anim_name,new_anim_set
-            );
-    if( !B->stop_at_end )
-        Msg( " ! obj movement anim  : %s anim set: %s  is not stop-at-end but fallowing after another obj movement anim:
-%s anim set: %s",
-            new_anim_name,new_anim_set,old_anim_name,old_anim_set
-            );
-#endif
-    //	VERIFY(  );
-        ControlBlend( )->blendAmount = 0;// B->blendPower;
-        B->blendAmount = B->blendPower;
-        m_control_blend = B;
-    */
-    // CMotion* m_curr = smart_cast<IKinematicsAnimated*>(m_pKinematicsC)->LL_GetRootMotion(m_control_blend->motionID);
-    // CMotion* m_new = smart_cast<IKinematicsAnimated*>(m_pKinematicsC)->LL_GetRootMotion(B->motionID);
     VERIFY(IsActive());
-
-// m_control_blend->timeCurrent = m_control_blend->timeTotal - SAMPLE_SPF;
-// m_pKinematicsC->Bone_GetAnimPos( m_pObjXForm, 0, u8(-1), true );
-// m_pObjXForm.mulA_43( m_startObjXForm );
 
 #ifdef DEBUG
     DBG_previous_position = m_pObjXForm;
@@ -349,13 +265,6 @@ void animation_movement_controller::RootBoneCallback(CBoneInstance* B)
 
     O->DBG_verify_position_not_chaged();
 
-    // if( O->m_control_blend->stop_at_end_callback && !O->IsBlending() )
-    //{
-    //	O->m_pObjXForm.mul_43( O->m_startObjXForm, B->mTransform );
-    //}
-
-    // else
-    //	Msg("blending");
     B->mTransform.set(Fidentity);
 
     R_ASSERT2(_valid(B->mTransform), "animation_movement_controller::RootBoneCallback");
@@ -365,7 +274,6 @@ bool animation_movement_controller::IsActive() const { return !!m_control_blend;
 void animation_movement_controller::BlendDestroy(CBlend& blend)
 {
     VERIFY(m_control_blend);
-    // Msg("deinit");
     if (m_control_blend == &blend)
         deinitialize();
 }
@@ -388,23 +296,3 @@ void animation_movement_controller::SetPosesBlending()
 }
 
 float change_pos_delta = 0.02f;
-
-// void	animation_movement_controller::UpdateVisBox	( float pos_sq_delta )
-//{
-//	VERIFY( m_pKinematicsC );
-//	const Fbox &b = m_pKinematicsC->GetBox();
-//	Fsphere		sphere; b.getsphere( sphere.P, sphere.R );
-//	float sq_diff = Fvector().sub( m_pObjXForm.c,m_update_vis_pos).magnitude();
-//
-//	float change_pos_sq_delta = change_pos_delta * change_pos_delta * (( Device.fTimeDelta/0.01f )*(
-// Device.fTimeDelta/0.01f ));
-//
-//	if(  pos_sq_delta > change_pos_sq_delta || sphere.P.square_magnitude() + change_pos_sq_delta + pos_sq_delta >
-// sphere.R*sphere.R )
-//	{
-//		m_update_vis_pos = m_pObjXForm.c;
-//		m_pKinematicsC->LL_VisBoxInvalidate();
-//		m_pKinematicsC->CalculateBones_Invalidate( );
-//		m_pKinematicsC->CalculateBones(TRUE);// TRUE
-//	}
-//}

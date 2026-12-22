@@ -58,7 +58,6 @@ void CAI_Rat::fire(bool const& bFire)
 
 void CAI_Rat::movement_type(float const& fSpeed)
 {
-    //	StandUp();
     m_bMoving = _abs(fSpeed) > EPS_L;
     m_fSpeed = m_fCurSpeed = fSpeed;
 }
@@ -111,12 +110,6 @@ void CAI_Rat::select_speed()
     }
     else if (_abs(m_fSpeed - m_fAttackSpeed) <= EPS_L)
     {
-        //				if (fAngle >= 2*PI_DIV_3) {
-        //					m_fSpeed = 0;
-        //					m_fASpeed = m_fNullASpeed;
-        //					movement().m_body.target.yaw = -y;
-        //				}
-        //				else
         if (fAngle >= PI_DIV_2)
         {
             m_fSpeed = m_fMinSpeed;
@@ -175,7 +168,6 @@ void CAI_Rat::make_turn()
     m_fSpeed = m_fCurSpeed = 0.f;
     if (m_bFiring && (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < PI_DIV_6))
     {
-        //		movement().m_body.speed	= 0.f;
         return;
     }
 
@@ -222,7 +214,6 @@ bool CAI_Rat::calc_node(Fvector const& next_position)
 Fvector CAI_Rat::calc_position()
 {
     Fvector tSavedPosition = Position();
-    // SRotation tSavedTorsoTarget = movement().m_body.target;
 
     // Update position and orientation of the planes
     float fAT = m_fASpeed * m_fTimeUpdateDelta;
@@ -310,7 +301,6 @@ Fvector CAI_Rat::calc_position()
     float yaw, pitch;
     target_dir.getHP(yaw, pitch);
 
-    // movement().m_body.target.pitch = -pitch;
     m_newPitch = -pitch;
 
     m_tHPB.x = angle_normalize_signed(m_tHPB.x);
@@ -459,7 +449,6 @@ void CAI_Rat::select_next_home_position()
 bool CAI_Rat::can_stand_in_position()
 {
     xr_vector<IGameObject*> tpNearestList;
-    // float m_radius = Radius();
     Level().ObjectSpace.GetNearest(tpNearestList, Position(), 0.2f, this);
     if (tpNearestList.empty())
         return (true);
@@ -493,7 +482,6 @@ bool CAI_Rat::can_stand_here()
 {
     xr_vector<IGameObject*> tpNearestList;
     Level().ObjectSpace.GetNearest(tpNearestList, Position(), Radius(), this);
-    // xr_vector<IGameObject*>				&tpNearestList = Level().ObjectSpace.q_nearest;
     if (tpNearestList.empty())
         return (true);
 
@@ -575,7 +563,6 @@ void CAI_Rat::draw_way()
         m_sphere.scale(0.25, 0.25, 0.25);
         m_sphere.translate_add(P2);
         Level().debug_renderer().draw_ellipse(m_sphere, color_xrgb(0, 255, 255));
-        // Level().debug_renderer().draw_aabb			(P1,0.5f,0.5f,0.5f,color_xrgb(0,255,255));
     }
 
     vertex = m_path->vertex(0);
@@ -588,6 +575,5 @@ void CAI_Rat::draw_way()
     m_sphere.scale(0.25, 0.25, 0.25);
     m_sphere.translate_add(P2);
     Level().debug_renderer().draw_ellipse(m_sphere, color_xrgb(0, 255, 255));
-    // Level().debug_renderer().draw_aabb			(P1,0.5f,0.5f,0.5f,color_xrgb(0,255,255));
 }
 #endif

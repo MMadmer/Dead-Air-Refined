@@ -635,8 +635,7 @@ void CScriptGameObject::set_desired_direction(const Fvector* desired_direction)
         if (fsimilar(desired_direction->magnitude(), 0.f))
             GEnv.ScriptEngine->script_log(LuaMessageType::Error,
                 "CAI_Stalker : [%s] set_desired_direction - you passed zero direction!", stalker->cName().c_str());
-        else if (!ShadowOfChernobylMode)
-        {
+        else {
             if (!fsimilar(desired_direction->magnitude(), 1.f))
                 GEnv.ScriptEngine->script_log(LuaMessageType::Error,
                     "CAI_Stalker : [%s] set_desired_direction - you passed non-normalized direction!",
@@ -644,8 +643,7 @@ void CScriptGameObject::set_desired_direction(const Fvector* desired_direction)
         }
 
         Fvector direction = *desired_direction;
-        if (!ShadowOfChernobylMode)
-            direction.normalize_safe();
+        direction.normalize_safe();
         stalker->movement().set_desired_direction(&direction);
     }
 }
@@ -800,8 +798,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector* 
     }
     else
     {
-        const bool check_for_norm = sight_type == SightManager::eSightTypeDirection && vector3d &&
-                                    !ClearSkyMode && !ShadowOfChernobylMode;
+        const bool check_for_norm = sight_type == SightManager::eSightTypeDirection && vector3d;
         if (check_for_norm)
         {
             if (_abs(vector3d->magnitude() - 1.f) > .01f)
@@ -834,8 +831,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector& 
     }
     else
     {
-        const bool check_for_norm = sight_type == SightManager::eSightTypeDirection &&
-                                    !ClearSkyMode && !ShadowOfChernobylMode;
+        const bool check_for_norm = sight_type == SightManager::eSightTypeDirection;
         if (check_for_norm)
         {
             if (_abs(vector3d.magnitude() - 1.f) > .01f)
@@ -858,8 +854,7 @@ void CScriptGameObject::set_sight(SightManager::ESightType sight_type, Fvector* 
     }
     else
     {
-        const bool check_for_norm = sight_type == SightManager::eSightTypeDirection && vector3d &&
-                                    !ClearSkyMode && !ShadowOfChernobylMode;
+        const bool check_for_norm = sight_type == SightManager::eSightTypeDirection && vector3d;
         if (check_for_norm)
         {
             if (_abs(vector3d->magnitude() - 1.f) > .01f)

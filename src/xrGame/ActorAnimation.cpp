@@ -329,16 +329,10 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     {
         if (m_current_legs || m_current_torso)
         {
-//            SActorState* ST = 0;
-//            if (mstate_rl & mcCrouch)
-//                ST = &m_anims->m_crouch;
-//            else
-//                ST = &m_anims->m_normal;
             mstate_real = 0;
             m_current_legs.invalidate();
             m_current_torso.invalidate();
 
-            // smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_anims->m_dead_stop);
         }
 
         return;
@@ -678,7 +672,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 #endif
 
 #ifdef DEBUG
-    if (g_ShowAnimationInfo && Level().CurrentControlEntity() == this)
+    if (g_ShowAnimationInfo && Level().CurrentEntity() == this)
     {
         auto movement = character_physics_support()->movement();
         auto pFontStat = UI().Font().pFontStat;
@@ -711,7 +705,6 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
         pFontStat->SetColor(color);
 
-        //Game().m_WeaponUsageStatistic->Draw();
     };
 #endif
 

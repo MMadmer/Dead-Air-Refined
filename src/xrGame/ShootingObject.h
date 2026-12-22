@@ -8,7 +8,6 @@
 
 #include "alife_space.h"
 #include "xrEngine/Render.h"
-#include "anticheat_dumpable_object.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -18,7 +17,7 @@ extern const Fvector zero_vel;
 
 #define WEAPON_MATERIAL_NAME "objects" DELIMITER "bullet"
 
-class CShootingObject : public IAnticheatDumpable
+class CShootingObject
 {
     Lock render_lock{};
 protected:
@@ -44,11 +43,8 @@ protected:
     //////////////////////////////////////////////////////////////////////////
 protected:
     virtual void LoadFireParams(LPCSTR section); //сила выстрела
-    virtual bool SendHitAllowed(IGameObject* pUser);
-    virtual void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
-        u16 parent_id, u16 weapon_id, bool send_hit, int iShotNum = 0);
-    void SetBulletSpeed(float new_speed) { m_fStartBulletSpeed = new_speed; }
-    float GetBulletSpeed() { return m_fStartBulletSpeed; }
+    void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
+        u16 parent_id, u16 weapon_id, int iShotNum = 0);
     virtual void FireStart();
     virtual void FireEnd();
 
@@ -192,5 +188,4 @@ protected:
     shared_str m_sShotParticles;
 
 public:
-    virtual void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const;
 };

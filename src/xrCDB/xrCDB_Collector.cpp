@@ -267,7 +267,6 @@ u32 CollectorPacked::VPack(const Fvector& V)
     iy = iFloor(float(V.y - VMmin.y) / VMscale.y * clpMY);
     iz = iFloor(float(V.z - VMmin.z) / VMscale.z * clpMZ);
 
-    //		R_ASSERT(ix<=clpMX && iy<=clpMY && iz<=clpMZ);
     clamp(ix, (u32)0, clpMX);
     clamp(iy, (u32)0, clpMY);
     clamp(iz, (u32)0, clpMZ);
@@ -293,7 +292,6 @@ u32 CollectorPacked::VPack(const Fvector& V)
         iyE = iFloor(float(V.y + VMeps.y - VMmin.y) / VMscale.y * clpMY);
         izE = iFloor(float(V.z + VMeps.z - VMmin.z) / VMscale.z * clpMZ);
 
-        //			R_ASSERT(ixE<=clpMX && iyE<=clpMY && izE<=clpMZ);
         clamp(ixE, (u32)0, clpMX);
         clamp(iyE, (u32)0, clpMY);
         clamp(izE, (u32)0, clpMZ);

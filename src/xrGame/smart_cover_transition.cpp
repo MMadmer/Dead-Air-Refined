@@ -71,9 +71,6 @@ public:
     {
         VERIFY(animation_action);
 
-        // if (!animation_action->has_animation())
-        //	return				(false);
-
         return (m_body_state == animation_action->body_state());
     }
 };

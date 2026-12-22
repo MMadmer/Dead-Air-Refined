@@ -33,8 +33,6 @@ void GlobalFeelTouch::feel_touch_update(Fvector& P, float R)
 
 bool GlobalFeelTouch::is_object_denied(IGameObject const* O)
 {
-    /*Fvector temp_vector;
-    feel_touch_update(temp_vector, 0.f);*/
     if (std::find_if(feel_touch_disable.begin(), feel_touch_disable.end(), std::bind(objects_ptrs_equal(), std::placeholders::_1, O)) ==
         feel_touch_disable.end())
     {

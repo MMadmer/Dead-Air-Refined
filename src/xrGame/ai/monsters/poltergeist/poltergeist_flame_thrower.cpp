@@ -172,7 +172,6 @@ void CPolterFlame::update_schedule()
                             SHit HS;
                             HS.GenHeader(GE_HIT,
                                 elem->target_object->ID()); //					u_EventGen		(P,GE_HIT,
-                                                            //element->target_object->ID());
                             HS.whoID = (m_object->ID()); //					P.w_u16			(ID());
                             HS.weaponID = (m_object->ID()); //					P.w_u16			(ID());
                             HS.dir = (elem->target_dir); //					P.w_dir			(element->target_dir);

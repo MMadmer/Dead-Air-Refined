@@ -11,7 +11,7 @@
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "Inventory.h"
 #include "Level.h"
 #include "game_cl_base.h"
@@ -63,9 +63,6 @@ void CActor::IR_OnKeyboardPress(int cmd)
     if (GamePersistent().GetHudTuner().is_active())
         return;
 
-    if (Remote())
-        return;
-
     if (IsTalking())
         return;
     if (m_input_external_handler && !m_input_external_handler->authorized(cmd))
@@ -82,20 +79,14 @@ void CActor::IR_OnKeyboardPress(int cmd)
     {
     case kWPN_FIRE:
     {
-        if ((mstate_wishful & mcLookout) && !IsGameTypeSingle())
-            return;
-
         u16 slot = inventory().GetActiveSlot();
         if (inventory().ActiveItem() && (slot == INV_SLOT_3 || slot == INV_SLOT_2))
             mstate_wishful &= ~mcSprint;
         //-----------------------------
-        if (OnServer())
-        {
-            NET_Packet P;
-            P.w_begin(M_PLAYER_FIRE);
-            P.w_u16(ID());
-            u_EventSend(P);
-        }
+        NET_Packet P;
+        P.w_begin(M_PLAYER_FIRE);
+        P.w_u16(ID());
+        u_EventSend(P);
     }
     break;
     }
@@ -168,25 +159,6 @@ void CActor::IR_OnKeyboardPress(int cmd)
         }
     }
     break;
-    /*
-        case kFLARE:{
-                PIItem fl_active = inventory().ItemFromSlot(FLARE_SLOT);
-                if(fl_active)
-                {
-                    CFlare* fl			= smart_cast<CFlare*>(fl_active);
-                    fl->DropFlare		();
-                    return				;
-                }
-
-                PIItem fli = inventory().Get(CLSID_DEVICE_FLARE, true);
-                if(!fli)			return;
-
-                CFlare* fl			= smart_cast<CFlare*>(fli);
-
-                if(inventory().Slot(fl))
-                    fl->ActivateFlare	();
-            }break;
-    */
     case kUSE: ActorUse(); break;
     case kWPN_FIRE: ActorCarry(); break;
     case kDROP:
@@ -223,12 +195,9 @@ void CActor::IR_OnKeyboardPress(int cmd)
 
         if (itm)
         {
-            if (IsGameTypeSingle())
-                inventory().Eat(itm);
-            else
-                inventory().ClientEat(itm);
+            inventory().Eat(itm);
 
-            const bool compat = ClearSkyMode || ShadowOfChernobylMode;
+            const bool compat = false;
             StaticDrawableWrapper* _s = CurrentGameUI()->AddCustomStatic("item_used", true, compat ? 3.0f : -1.0f);
 
             string1024 str;
@@ -263,9 +232,6 @@ void CActor::IR_OnKeyboardRelease(int cmd)
     if (GamePersistent().GetHudTuner().is_active())
         return;
 
-    if (Remote())
-        return;
-
     if (m_input_external_handler && !m_input_external_handler->authorized(cmd))
         return;
 
@@ -288,10 +254,7 @@ void CActor::IR_OnKeyboardRelease(int cmd)
         switch (cmd)
         {
         case kJUMP: mstate_wishful &= ~mcJump; break;
-        case kDROP:
-            if (GAME_PHASE_INPROGRESS == Game().Phase())
-                g_PerformDrop();
-            break;
+        case kDROP: g_PerformDrop(); break;
         case kCROUCH:
             if (!psActorFlags.test(AF_CROUCH_TOGGLE))
                 g_bAutoClearCrouch = true;
@@ -305,7 +268,7 @@ void CActor::IR_OnKeyboardHold(int cmd)
     if (GamePersistent().GetHudTuner().is_active())
         return;
 
-    if (Remote() || !g_Alive())
+    if (!g_Alive())
         return;
     if (m_fall_roll.active && !FallRollAllowsCommand(cmd))
         return;
@@ -396,9 +359,6 @@ void CActor::IR_OnMouseMove(int dx, int dy)
     if (iitem && iitem->cast_hud_item())
         iitem->cast_hud_item()->ResetSubStateTime();
 
-    if (Remote())
-        return;
-
     if (m_holder)
     {
         m_holder->OnMouseMove(dx, dy);
@@ -432,7 +392,7 @@ void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
     }
     } // switch (cmd)
 
-    if (Remote() || !g_Alive())
+    if (!g_Alive())
         return;
 
     if (m_input_external_handler && !m_input_external_handler->authorized(cmd))
@@ -498,7 +458,7 @@ void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
 
 void CActor::IR_OnControllerRelease(int cmd, const ControllerAxisState& state)
 {
-    if (Remote() || !g_Alive())
+    if (!g_Alive())
         return;
 
     if (m_input_external_handler && !m_input_external_handler->authorized(cmd))
@@ -537,7 +497,7 @@ void CActor::IR_OnControllerHold(int cmd, const ControllerAxisState& state)
             iitem->cast_hud_item()->ResetSubStateTime();
     }
 
-    if (Remote() || !g_Alive())
+    if (!g_Alive())
         return;
     if (m_input_external_handler && !m_input_external_handler->authorized(cmd))
         return;
@@ -614,9 +574,6 @@ void CActor::IR_OnControllerAttitudeChange(Fvector change)
     PIItem iitem = inventory().ActiveItem();
     if (iitem && iitem->cast_hud_item())
         iitem->cast_hud_item()->ResetSubStateTime();
-
-    if (Remote())
-        return;
 
     if (!IsZoomAimingMode() && !psActorFlags.test(AF_ALWAYS_USE_ATTITUDE_SENSORS))
         return;
@@ -743,12 +700,12 @@ void CActor::ActorUse()
 
     if (m_pInvBoxWeLookingAt && m_pInvBoxWeLookingAt->nonscript_usable())
     {
-        CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-        if (pGameSP) // single
+        CGameUI* gameUi = CurrentGameUI();
+        if (gameUi) // single
         {
             if (!m_pInvBoxWeLookingAt->closed())
             {
-                pGameSP->StartCarBody(this, m_pInvBoxWeLookingAt);
+                gameUi->StartCarBody(this, m_pInvBoxWeLookingAt);
             }
         }
         return;
@@ -762,25 +719,22 @@ void CActor::ActorUse()
 
             VERIFY(pEntityAliveWeLookingAt);
 
-            if (IsGameTypeSingle())
+            if (pEntityAliveWeLookingAt->g_Alive())
             {
-                if (pEntityAliveWeLookingAt->g_Alive())
+                TryToTalk();
+            }
+            else
+            {
+                //только если находимся в режиме single
+                CGameUI* gameUi = CurrentGameUI();
+                if (gameUi)
                 {
-                    TryToTalk();
-                }
-                else
-                {
-                    //только если находимся в режиме single
-                    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-                    if (pGameSP)
+                    if (!m_pPersonWeLookingAt->deadbody_closed_status())
                     {
-                        if (!m_pPersonWeLookingAt->deadbody_closed_status())
-                        {
-                            if (pEntityAliveWeLookingAt->AlreadyDie() &&
-                                pEntityAliveWeLookingAt->GetLevelDeathTime() + 3000 < Device.dwTimeGlobal)
-                                // 99.9% dead
-                                pGameSP->StartCarBody(this, m_pPersonWeLookingAt);
-                        }
+                        if (pEntityAliveWeLookingAt->AlreadyDie() &&
+                            pEntityAliveWeLookingAt->GetLevelDeathTime() + 3000 < Device.dwTimeGlobal)
+                            // 99.9% dead
+                            gameUi->StartCarBody(this, m_pPersonWeLookingAt);
                     }
                 }
             }

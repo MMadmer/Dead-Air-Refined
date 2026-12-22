@@ -51,7 +51,6 @@ struct HUD_SOUND_ITEM
 
 class HUD_SOUND_COLLECTION
 {
-    //xr_vector<HUD_SOUND_ITEM> m_sound_items;
 
 public:
     ~HUD_SOUND_COLLECTION();

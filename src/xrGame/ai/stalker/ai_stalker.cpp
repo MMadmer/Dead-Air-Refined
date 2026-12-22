@@ -111,7 +111,6 @@ void CAI_Stalker::reinit()
     sight().reinit();
     CCustomMonster::reinit();
     animation().reinit();
-    //	movement().reinit				();
 
     //загрузка спецевической звуковой схемы для сталкера согласно m_SpecificCharacter
     sound().sound_prefix(SpecificCharacter().sound_voice_prefix());
@@ -147,7 +146,7 @@ void CAI_Stalker::reinit()
     m_pick_distance = 0.f;
     m_pick_frame_id = 0;
 
-    m_weapon_shot_random_seed = s32(Level().timeServer_Async());
+    m_weapon_shot_random_seed = s32(Level().timeServer());
 
     m_best_cover = nullptr;
     m_best_cover_actual = false;
@@ -175,7 +174,6 @@ void CAI_Stalker::reinit()
 
     {
         m_critical_wound_weights.clear();
-        //		LPCSTR							weights = pSettings->r_string(cNameSect(),"critical_wound_weights");
         LPCSTR weights = SpecificCharacter().critical_wound_weights();
         string16 temp;
         for (int i = 0, n = _GetItemCount(weights); i < n; ++i)
@@ -269,9 +267,6 @@ void CAI_Stalker::LoadSounds(LPCSTR section)
     sound().add(pSettings->r_string(section, "sound_running_in_danger"), 100, SOUND_TYPE_MONSTER_TALKING, 6,
         u32(eStalkerSoundMaskMovingInDanger), eStalkerSoundRunningInDanger, head_bone_name,
         xr_new<CStalkerSoundData>(this));
-    //	sound().add						(pSettings->r_string(section,"sound_walking_in_danger"),			100,
-    // SOUND_TYPE_MONSTER_TALKING,	6, u32(eStalkerSoundMaskMovingInDanger),			eStalkerSoundWalkingInDanger,
-    // head_bone_name, new CStalkerSoundData(this));
     sound().add(pSettings->r_string(section, "sound_kill_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
         u32(eStalkerSoundMaskKillWounded), eStalkerSoundKillWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_enemy_critically_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
@@ -429,27 +424,22 @@ void CAI_Stalker::reload(LPCSTR section)
     }
 
     {
-        // m_pstl_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_close", 15.0f);
         m_pstl_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_med", 15.0f);
         m_pstl_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_shtg_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_close", 15.0f);
         m_shtg_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_med", 15.0f);
         m_shtg_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_snp_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_close", 15.0f);
         m_snp_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_med", 15.0f);
         m_snp_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_mchg_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_close", 15.0f);
         m_mchg_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_med", 15.0f);
         m_mchg_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_auto_queue_fire_dist_close = READ_IF_EXISTS(pSettings,r_float,queue_sect,"auto_queue_fire_dist_close", 15.0f);
         m_auto_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_med", 15.0f);
         m_auto_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_far", 30.0f);
     }
@@ -529,16 +519,10 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     CSE_ALifeHumanStalker* tpHuman = smart_cast<CSE_ALifeHumanStalker*>(e);
     R_ASSERT(tpHuman);
 
-    // static bool first_time			= true;
-    // if ( first_time ) {
-    //	tpHuman->o_Position.z		-= 3.f;
-    //	first_time					= false;
-    //}
-
     m_group_behaviour = !!tpHuman->m_flags.test(CSE_ALifeObject::flGroupBehaviour);
 
     if (!CObjectHandler::net_Spawn(DC) || !inherited::net_Spawn(DC))
-        return (false);
+        return false;
 
     set_money(tpHuman->m_dwMoney, false);
 
@@ -630,7 +614,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     m_pPhysics_support->in_NetSpawn(e);
 
     da_ai_spawn(*this);
-    return (true);
+    return true;
 }
 
 void CAI_Stalker::net_Destroy()
@@ -667,13 +651,10 @@ void CAI_Stalker::net_Save(NET_Packet& P)
 bool CAI_Stalker::net_SaveRelevant() { return (inherited::net_SaveRelevant() || (PPhysicsShell() != nullptr)); }
 void CAI_Stalker::net_Export(NET_Packet& P)
 {
-    R_ASSERT(Local());
 
     // export last known packet
     R_ASSERT(!NET.empty());
     net_update& N = NET.back();
-    //	P.w_float						(inventory().TotalWeight());
-    //	P.w_u32							(m_dwMoney);
 
     P.w_float(GetfHealth());
 
@@ -692,8 +673,6 @@ void CAI_Stalker::net_Export(NET_Packet& P)
     GameGraph::_GRAPH_ID l_game_vertex_id = ai_location().game_vertex_id();
     P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
     P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    //	P.w						(&f1,						sizeof(f1));
-    //	P.w						(&f1,						sizeof(f1));
     if (ai().game_graph().valid_vertex_id(l_game_vertex_id))
     {
         f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
@@ -708,52 +687,6 @@ void CAI_Stalker::net_Export(NET_Packet& P)
     }
 
     P.w_stringZ(m_sStartDialog);
-}
-
-void CAI_Stalker::net_Import(NET_Packet& P)
-{
-    R_ASSERT(Remote());
-    net_update N;
-
-    u8 flags;
-
-    P.r_float();
-    set_money(P.r_u32(), false);
-
-    float health;
-    P.r_float(health);
-    SetfHealth(health);
-    //	fEntityHealth = health;
-
-    P.r_u32(N.dwTimeStamp);
-    P.r_u8(flags);
-    P.r_vec3(N.p_pos);
-    P.r_float /*r_angle8*/ (N.o_model);
-    P.r_float /*r_angle8*/ (N.o_torso.yaw);
-    P.r_float /*r_angle8*/ (N.o_torso.pitch);
-    P.r_float /*r_angle8*/ (N.o_torso.roll);
-    id_Team = P.r_u8();
-    id_Squad = P.r_u8();
-    id_Group = P.r_u8();
-
-    GameGraph::_GRAPH_ID graph_vertex_id = movement().game_dest_vertex_id();
-    P.r(&graph_vertex_id, sizeof(GameGraph::_GRAPH_ID));
-    graph_vertex_id = ai_location().game_vertex_id();
-    P.r(&graph_vertex_id, sizeof(GameGraph::_GRAPH_ID));
-
-    if (NET.empty() || (NET.back().dwTimeStamp < N.dwTimeStamp))
-    {
-        NET.push_back(N);
-        NET_WasInterpolating = TRUE;
-    }
-
-    P.r_float();
-    P.r_float();
-
-    P.r_stringZ(m_sStartDialog);
-
-    setVisible(TRUE);
-    setEnabled(TRUE);
 }
 
 void CAI_Stalker::update_object_handler()
@@ -867,7 +800,6 @@ void CAI_Stalker::UpdateCL()
             }
             else
             {
-                //				sound().play	(eStalkerSoundWalkingInDanger);
             }
         }
     }
@@ -981,10 +913,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
     CEntityAlive::shedule_Update(DT);
     STOP_PROFILE
 
-    if (Remote())
-    {
-    }
-    else
     {
         // here is monster AI call
         VERIFY(_valid(Position()));
@@ -1042,12 +970,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
     UpdateInventoryOwner(DT);
     STOP_PROFILE
 
-    //#ifdef DEBUG
-    //	if (psAI_Flags.test(aiALife)) {
-    //		smart_cast<CSE_ALifeHumanStalker*>(ai().alife().objects().object(ID()))->check_inventory_consistency();
-    //	}
-    //#endif
-
     START_PROFILE("stalker/schedule_update/physics")
     VERIFY(_valid(Position()));
     m_pPhysics_support->in_shedule_Update(DT);
@@ -1083,28 +1005,9 @@ void CAI_Stalker::Think()
     brain().update(update_delta);
 //		}
 #ifdef DEBUG
-//		catch (const luabind::cast_failed &message) {
-//			Msg						("! Expression \"%s\" from luabind::object to
-//%s",message.what(),message.info().name());
-// throw;
-//		}
 #endif
-//		catch (const std::exception &message) {
-//			Msg						("! Expression \"%s\"",message.what());
-//			throw;
-//		}
-//		catch (...) {
-//			Msg						("! unknown exception occured");
-//			throw;
-//		}
-//	}
-//	catch(...) {
 #ifdef DEBUG
-//		Msg						("! Last action being executed : %s",brain().current_action().m_action_name);
 #endif
-    //		brain().setup			(this);
-    //		brain().update			(update_delta);
-    //	}
     STOP_PROFILE
 
     START_PROFILE("stalker/schedule_update/think/movement")
@@ -1273,8 +1176,6 @@ float CAI_Stalker::shedule_Scale() const
 
 void CAI_Stalker::aim_bone_id(shared_str const& bone_id)
 {
-    //	IKinematics				*kinematics = smart_cast<IKinematics*>(Visual());
-    //	VERIFY2					(kinematics->LL_BoneID(bone_id) != BI_NONE, make_string("Cannot find bone %s",bone_id));
     m_aim_bone_id = bone_id;
 }
 
@@ -1328,7 +1229,7 @@ smart_cover::loophole const* CAI_Stalker::get_current_loophole()
 bool CAI_Stalker::can_fire_right_now()
 {
     if (!ready_to_kill())
-        return (false);
+        return false;
 
     VERIFY(best_weapon());
     CWeapon& best_weapon = smart_cast<CWeapon&>(*this->best_weapon());

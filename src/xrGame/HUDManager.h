@@ -5,13 +5,13 @@
 #include "ui/UIDamageIndicator.h"
 
 class CHUDTarget;
-class CUIGameCustom;
+class CGameUI;
 namespace collide { struct rq_result; }
 
 class CHUDManager final : public CCustomHUD
 {
     Lock render_lock{}; // TODO: I believe this can be avoided, need to think more about it
-    CUIGameCustom* pUIGame{};
+    CGameUI* pUIGame{};
     CHitMarker HitMarker;
     CDamageIndicator m_damageIndicator;
     CHUDTarget* m_pHUDTarget;
@@ -33,7 +33,7 @@ public:
 
     virtual void RenderUI();
 
-    CUIGameCustom* GetGameUI() { return pUIGame; }
+    CGameUI* GetGameUI() { return pUIGame; }
     void HitMarked(const Fvector& dir);
     // a hit that took `lost` of the health came from the world direction `from`
     void DamageMarked(const Fvector& from, float lost) { m_damageIndicator.Add(from, lost); }

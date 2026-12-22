@@ -145,7 +145,6 @@ void i_scan(int curY, float leftX, float lhx, float rightX, float rhx, float sta
     {
         if (occTrianglesShared(currentTri, pFrame[i - 1]))
         {
-            // float ZR = (Z+2*pDepth[i-1])*one_div_3;
             if (Z < pDepth[i])
             {
                 pFrame[i] = currentTri;
@@ -175,7 +174,6 @@ void i_scan(int curY, float leftX, float lhx, float rightX, float rhx, float sta
     {
         if (occTrianglesShared(currentTri, pFrame[i + 1]))
         {
-            // float ZR = (Z+2*pDepth[i+1])*one_div_3;
             if (Z < pDepth[i])
             {
                 pFrame[i] = currentTri;

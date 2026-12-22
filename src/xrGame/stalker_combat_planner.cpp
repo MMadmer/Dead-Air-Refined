@@ -104,10 +104,6 @@ void CStalkerCombatPlanner::update()
     object().react_on_grenades();
     object().react_on_member_death();
 
-    //	const CEntityAlive				*enemy = object().memory().enemy().selected();
-    //	VERIFY							(enemy);
-    //	const CAI_Stalker				*stalker = smart_cast<const CAI_Stalker*>(enemy);
-    //	m_last_wounded					= stalker && stalker->wounded();
 }
 
 void CStalkerCombatPlanner::initialize()
@@ -115,7 +111,6 @@ void CStalkerCombatPlanner::initialize()
     inherited::initialize();
 
 #ifdef DEBUG
-//	inherited_planner::m_use_log = true;
 #endif // DEBUG
 
     if (!m_loaded)
@@ -197,8 +192,6 @@ void CStalkerCombatPlanner::finalize()
         object().agent_manager().member().unregister_in_combat(m_object);
 
     object().m_clutched_hammer_enabled = false;
-
-    //	object().sound().remove_active_sounds					(eStalkerSoundMaskNoDanger);
 
     if (object().inventory().ItemFromSlot(INV_SLOT_2))
     {
@@ -547,8 +540,6 @@ void CStalkerCombatPlanner::add_actions()
     add_operator(eWorldOperatorCriticallyWounded, action);
 
     action = xr_new<CStalkerCombatActionThrowGrenade>(m_object, "throw_grenade");
-    //	add_condition			(action,eWorldPropertyInCover,				true);
-    //	add_condition			(action,eWorldPropertySeeEnemy,				false);
     add_condition(action, eWorldPropertyCriticallyWounded, false);
     add_condition(action, eWorldPropertyPanic, false);
     add_condition(action, eWorldPropertyEnemyWounded, false);

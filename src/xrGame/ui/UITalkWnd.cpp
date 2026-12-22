@@ -3,7 +3,7 @@
 #include "UITalkDialogWnd.h"
 #include "Actor.h"
 #include "trade.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "PDA.h"
 #include "xrServerEntities/character_info.h"
 #include "Level.h"
@@ -203,10 +203,10 @@ void CUITalkWnd::Update()
             HideDialog();
     }
 
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (gameUi)
     {
-        if (pGameSP->TopInputReceiver() == this && !UITalkDialogWnd->IsShown())
+        if (gameUi->TopInputReceiver() == this && !UITalkDialogWnd->IsShown())
             UITalkDialogWnd->Show();
     }
 
@@ -328,13 +328,13 @@ void CUITalkWnd::SwitchToTrade()
 {
     if (m_pOurInvOwner->IsTradeEnabled() && m_pOthersInvOwner->IsTradeEnabled())
     {
-        CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-        if (pGameSP)
+        CGameUI* gameUi = CurrentGameUI();
+        if (gameUi)
         {
             UITalkDialogWnd->Hide();
             StopSnd();
 
-            pGameSP->StartTrade(m_pOurInvOwner, m_pOthersInvOwner);
+            gameUi->StartTrade(m_pOurInvOwner, m_pOthersInvOwner);
         }
     }
 }
@@ -343,13 +343,13 @@ void CUITalkWnd::SwitchToUpgrade()
 {
     // if ( m_pOurInvOwner->IsInvUpgradeEnabled() && m_pOthersInvOwner->IsInvUpgradeEnabled() )
     {
-        CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-        if (pGameSP)
+        CGameUI* gameUi = CurrentGameUI();
+        if (gameUi)
         {
             UITalkDialogWnd->Hide();
             StopSnd();
 
-            pGameSP->StartUpgrade(m_pOurInvOwner, m_pOthersInvOwner);
+            gameUi->StartUpgrade(m_pOurInvOwner, m_pOthersInvOwner);
         }
     }
 }
@@ -452,8 +452,6 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
     strncpy_s(fn, sizeof(fn), path, xr_strlen(path));
     strncat_s(fn, sizeof(fn), text, text_len);
     strncat_s(fn, sizeof(fn), ext, xr_strlen(ext));
-
-    //	strconcat( sizeof(fn), fn, "characters_voice" DELIMITER "dialogs" DELIMITER, text2, ".ogg" );
 
     StopSnd();
     if (FS.exist("$game_sounds$", fn))

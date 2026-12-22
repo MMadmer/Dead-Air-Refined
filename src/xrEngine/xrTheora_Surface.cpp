@@ -118,7 +118,6 @@ bool CTheoraSurface::Load(const char* fname)
             VERIFY(m_rgb->t_info.pixelformat == m_alpha->t_info.pixelformat);
         }
 #endif
-        //. VERIFY3 (btwIsPow2(m_rgb->t_info.frame_width)&&btwIsPow2(m_rgb->t_info.frame_height),"Invalid size.",fname);
         tm_total = m_rgb->tm_total;
         VERIFY(0 != tm_total);
         // reset playback
@@ -135,9 +134,6 @@ bool CTheoraSurface::Load(const char* fname)
 // TODO: get shader version here for theora surface
 // VERIFY(0);
 
-// u32 v_dev = CAP_VERSION(HW.Caps.raster_major, HW.Caps.raster_minor);
-// u32 v_need = CAP_VERSION(2,0);
-// bShaderYUV2RGB = (v_dev>=v_need);
         R_ASSERT(GEnv.Render);
         bShaderYUV2RGB = GEnv.Render->HWSupportsShaderYUV2RGB();
     }
@@ -146,7 +142,6 @@ bool CTheoraSurface::Load(const char* fname)
 
 u32 CTheoraSurface::Width(bool bRealSize)
 {
-    // return m_rgb->t_info.frame_width;
 
     if (bRealSize)
         return m_rgb->t_info.frame_width;
@@ -156,7 +151,6 @@ u32 CTheoraSurface::Width(bool bRealSize)
 
 u32 CTheoraSurface::Height(bool bRealSize)
 {
-    // return m_rgb->t_info.frame_height;
 
     if (bRealSize)
         return m_rgb->t_info.frame_height;

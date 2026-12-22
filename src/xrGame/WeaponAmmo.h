@@ -1,6 +1,5 @@
 #pragma once
 #include "inventory_item_object.h"
-#include "anticheat_dumpable_object.h"
 
 #pragma pack(push, 1)
 struct SCartridgeParam
@@ -19,7 +18,7 @@ struct SCartridgeParam
 };
 #pragma pack(pop)
 
-class CCartridge : public IAnticheatDumpable
+class CCartridge
 {
 public:
     void Load(LPCSTR section, u8 LocalAmmoType);
@@ -43,8 +42,6 @@ public:
     u16 bullet_material_idx{ u16(-1) };
     Flags8 m_flags{ cfTracer | cfRicochet };
 
-    void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const override;
-    [[nodiscard]] shared_str const GetAnticheatSectionName() const override { return m_ammoSect; }
 };
 
 class CWeaponAmmo : public CInventoryItemObject
@@ -57,7 +54,6 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     void OnH_B_Chield() override;
     void OnH_B_Independent(bool just_before_destroy) override;
     void UpdateCL() override;

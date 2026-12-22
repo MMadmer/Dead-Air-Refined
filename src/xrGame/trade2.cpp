@@ -130,7 +130,6 @@ CInventory& CTrade::GetTradeInv(SInventoryOwner owner)
 {
     R_ASSERT(TT_NONE != owner.type);
 
-    // return ((TT_TRADER == owner.type) ? (*owner.inv_owner->m_trade_storage) : (owner.inv_owner->inventory()));
     return owner.inv_owner->inventory();
 }
 
@@ -177,21 +176,17 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
 
     clamp(relation_factor, 0.f, 1.f);
 
-    //const SInventoryOwner* _partner = nullptr;
     bool buying = true;
     bool is_actor = pThis.type == TT_ACTOR || pPartner.type == TT_ACTOR;
     if (is_actor)
     {
-        // buying = (pPartner.type == TT_ACTOR);
         buying = b_buying;
-        // _partner = buying ? &pThis : &pPartner;
     }
     else
     {
         // rare case
         // _partner = &pPartner;
     }
-    // const SInventoryOwner &partner = *_partner;
 
     // computing action factor
     const CTradeFactors* p_trade_factors;
@@ -254,8 +249,6 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
 
     if (func)
         result = iFloor(result * func(smart_cast<const CGameObject*>(pThis.inv_owner)->ID()));
-    // if(result>500)
-    //	result		= iFloor(result/10+0.5f)*10;
 
     clamp<u32>(result, 1, 1000000);
     return (result);

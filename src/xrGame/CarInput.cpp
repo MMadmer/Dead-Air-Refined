@@ -34,9 +34,6 @@ void CCar::OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX
 
 void CCar::OnMouseMove(int dx, int dy)
 {
-    if (Remote())
-        return;
-
     const float scale = (active_camera->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
     OnAxisMove(float(dx), float(dy), scale, scale, false, psMouseInvert.test(1));
 }
@@ -44,7 +41,7 @@ void CCar::OnMouseMove(int dx, int dy)
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 {
     if (tpEntityAction->m_tMovementAction.m_bCompleted)
-        return (false);
+        return false;
 
     u32 l_tInput = tpEntityAction->m_tMovementAction.m_tInputKeys;
 
@@ -60,10 +57,7 @@ bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     if (!!(l_tInput & CScriptMovementAction::eInputKeyEngineOff))
         StopEngine();
 
-    // if (_abs(tpEntityAction->m_tMovementAction.m_fSpeed) > EPS_L)
-    // m_current_rpm = _abs(tpEntityAction->m_tMovementAction.m_fSpeed*m_current_gear_ratio);
-
-    return (true);
+    return true;
 }
 
 bool CCar::bfAssignObject(CScriptEntityAction* tpEntityAction)
@@ -97,7 +91,7 @@ bool CCar::bfAssignObject(CScriptEntityAction* tpEntityAction)
         }
         default: return ((l_tObjectAction.m_bCompleted = true) == false);
         }
-        return (false);
+        return false;
     }
     SCarLight* light = nullptr;
     if (m_lights.findLight(l_sBoneID, light))
@@ -123,7 +117,7 @@ bool CCar::bfAssignObject(CScriptEntityAction* tpEntityAction)
         }
     }
 
-    return (false);
+    return false;
 }
 
 void CCar::vfProcessInputKey(int iCommand, bool bPressed)
@@ -136,9 +130,6 @@ void CCar::vfProcessInputKey(int iCommand, bool bPressed)
 
 void CCar::OnKeyboardPress(int cmd)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kCAM_1: OnCameraChange(ectFirst); break;
@@ -168,8 +159,6 @@ void CCar::OnKeyboardPress(int cmd)
 
 void CCar::OnKeyboardRelease(int cmd)
 {
-    if (Remote())
-        return;
     switch (cmd)
     {
     case kACCEL: break;
@@ -191,9 +180,6 @@ void CCar::OnKeyboardRelease(int cmd)
 
 void CCar::OnKeyboardHold(int cmd)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kCAM_ZOOM_IN:
@@ -204,34 +190,11 @@ void CCar::OnKeyboardHold(int cmd)
     case kRIGHT:
         active_camera->Move(cmd);
         break;
-        /*
-            case kFWD:
-                if (ectFree==active_camera->tag)	active_camera->Move(kUP);
-                else								m_vCamDeltaHP.y += active_camera->rot_speed.y*Device.fTimeDelta;
-                break;
-            case kBACK:
-                if (ectFree==active_camera->tag)	active_camera->Move(kDOWN);
-                else								m_vCamDeltaHP.y -= active_camera->rot_speed.y*Device.fTimeDelta;
-                break;
-            case kL_STRAFE:
-                if (ectFree==active_camera->tag)	active_camera->Move(kLEFT);
-                else								m_vCamDeltaHP.x -= active_camera->rot_speed.x*Device.fTimeDelta;
-                break;
-            case kR_STRAFE:
-                if (ectFree==active_camera->tag)	active_camera->Move(kRIGHT);
-                else								m_vCamDeltaHP.x += active_camera->rot_speed.x*Device.fTimeDelta;
-                break;
-        */
     }
-    //	clamp(m_vCamDeltaHP.x, -PI_DIV_2,	PI_DIV_2);
-    //	clamp(m_vCamDeltaHP.y, active_camera->lim_pitch.x,	active_camera->lim_pitch.y);
 }
 
 void CCar::OnControllerPress(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kLOOK_AROUND:
@@ -269,9 +232,6 @@ void CCar::OnControllerPress(int cmd, const ControllerAxisState& state)
 
 void CCar::OnControllerRelease(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kLOOK_AROUND:
@@ -293,9 +253,6 @@ void CCar::OnControllerRelease(int cmd, const ControllerAxisState& state)
 
 void CCar::OnControllerHold(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
-        return;
-
     switch (cmd)
     {
     case kLOOK_AROUND:

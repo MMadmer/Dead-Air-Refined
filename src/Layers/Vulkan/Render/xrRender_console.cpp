@@ -189,7 +189,6 @@ u32 ps_r3_msaa_atest = 0; // = 0;
 const xr_token qmsaa__atest_token[] = {
     {"st_opt_off", 0}, {"st_opt_atest_msaa_dx10_0", 1}, {"st_opt_atest_msaa_dx10_1", 2}, {nullptr, 0}};
 
-
 u32 ps_r_optimize_static = geometry_optimization_medium;
 const xr_token q_optimize_static_token[] =
 {
@@ -204,8 +203,6 @@ const xr_token q_optimize_static_token[] =
 extern int psSkeletonUpdate;
 extern float r__dtex_range;
 
-
-//int ps_r__Supersample = 1;
 int ps_r__LightSleepFrames = 10;
 // How many shadow-map faces may render per frame; excess faces keep lighting unshadowed.
 // The unit is a face, not a lamp: light::Export explodes a shadowed point light into six
@@ -369,7 +366,6 @@ float ps_r__fade_time = 0.35f;
 // QA: a share forced on every visual of the main view (0 = off), and frames left to log the fade's counters.
 float ps_r__fade_qa = 0.f;
 int ps_r__fade_stats = 0;
-//float ps_r__LOD_Power = 1.5f;
 float ps_r__ssaDISCARD = 3.5f; // RO
 // Separate discard threshold for vegetation billboards (FLOD). The far background is filled
 // by trees and bushes, and the shared r__ssa_discard drags everything with it - crates,
@@ -1168,9 +1164,6 @@ public:
     CCC_Screenshot(LPCSTR N) : IConsole_Command(N){};
     void Execute(LPCSTR args) override
     {
-        if (GEnv.isDedicatedServer)
-            return;
-
         string_path name;
         name[0] = 0;
         sscanf(args, "%s", name);
@@ -2016,7 +2009,6 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__fade_qa", &ps_r__fade_qa, 0.f, 1.f);
     CMD4(CCC_RuntimeInteger, "r__fade_stats", &ps_r__fade_stats, 0, 600);
     CMD3(CCC_Token, "r__optimize_static_geom", &ps_r_optimize_static, q_optimize_static_token);
-    //CMD4(CCC_Float, "r__geometry_lod_pow", &ps_r__LOD_Power, 0, 2);
 
     CMD4(CCC_Float, "r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 1.f);
     CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 49, 300);
@@ -2026,7 +2018,6 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__detail_l_ambient", &ps_r__Detail_l_ambient, .5f, .95f);
     CMD4(CCC_Float, "r__detail_l_aniso", &ps_r__Detail_l_aniso, .1f, .5f);
 #endif // DEBUG
-
 
     CMD2(CCC_tf_Aniso, "r__tf_aniso", &ps_r__tf_Anisotropic); // {1..16}
     CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
@@ -2153,9 +2144,6 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r2_sun_complex", &ps_r2_sun_complex, 0, 1);
     CMD3(CCC_Token, "r2_sun_details", &ps_r_sun_details, qsun_details_token);
     CMD3(CCC_Mask, "r2_sun_focus", &ps_r2_ls_flags, R2FLAG_SUN_FOCUS);
-    //CMD3(CCC_Mask, "r2_sun_static", &ps_r2_ls_flags, R2FLAG_SUN_STATIC);
-    //CMD3(CCC_Mask, "r2_exp_splitscene", &ps_r2_ls_flags, R2FLAG_EXP_SPLIT_SCENE);
-    //CMD3(CCC_Mask, "r2_exp_donttest_uns", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_UNSHADOWED);
     CMD3(CCC_Mask, "r2_exp_donttest_shad", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_SHADOWED);
 
     CMD3(CCC_Mask, "r2_sun_tsm", &ps_r2_ls_flags, R2FLAG_SUN_TSM);
@@ -2199,7 +2187,6 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r__smap_depth_bias", &ps_r__smap_depth_bias, 0, 256);
 
     CMD4(CCC_Float, "r2_parallax_h", &ps_r2_df_parallax_h, .0f, .5f);
-    //  CMD4(CCC_Float,     "r2_parallax_range",    &ps_r2_df_parallax_range,   5.0f,   175.0f  );
 
     CMD4(CCC_Float, "r2_slight_fade", &ps_r2_slight_fade, .2f, 1.f);
     CMD3(CCC_Token, "r2_smap_size", &ps_r2_smapsize, qsmapsize_token);
@@ -2442,11 +2429,7 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__terrain_blend", &ps_r__terrain_blend, 0.f, 1.f);
     CMD4(CCC_Float, "r__mask_jitter", &ps_r__mask_jitter, 0.f, 0.05f);
 
-    //float ps_r2_dof_near = 0.f; // 0.f
-    //float ps_r2_dof_focus = 1.4f; // 1.4f
-
     CMD3(CCC_Mask, "r2_volumetric_lights", &ps_r2_ls_flags, R2FLAG_VOLUMETRIC_LIGHTS);
-    //CMD3(CCC_Mask, "r2_sun_shafts", &ps_r2_ls_flags, R2FLAG_SUN_SHAFTS);
     CMD3(CCC_Token, "r2_sun_shafts", &ps_r_sun_shafts, qsun_shafts_token);
     CMD4(CCC_Float, "r2_sun_shafts_value", &ps_r2_sun_shafts_value, 0.f, 0.4f);
     CMD4(CCC_RuntimeInteger, "r2_sss_enable", &ps_r2_sss_enable, 0, 1);
@@ -2508,8 +2491,6 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__clouds_temporal", &ps_r__clouds_temporal, 0.f, 0.95f);
     CMD4(CCC_RuntimeInteger, "r__gpu_log", &ps_r__gpu_log, 0, 100000);
     CMD4(CCC_Integer, "r__screenshot_every", &ps_r__screenshot_every, 0, 100000);
-
-    //CMD3(CCC_Mask, "r2_sun_ignore_portals", &ps_r2_ls_flags, R2FLAG_SUN_IGNORE_PORTALS);
 
     CMD4(CCC_Integer, "r2_mt_calculate",    &ps_r2_mt_calculate, 0, 1);
     CMD4(CCC_Integer, "r2_mt_render",       &ps_r2_mt_render,    0, 1);

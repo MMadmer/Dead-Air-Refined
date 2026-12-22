@@ -44,8 +44,6 @@ CPHShell::~CPHShell()
 }
 CPHShell::CPHShell()
 {
-    // bActive=false;
-    // bActivating=false;
     m_flags.assign(0);
     m_flags.set(flActivating, false);
     m_flags.set(flActive, false);
@@ -71,7 +69,6 @@ void CPHShell::DisableObject()
     if (ref_object)
         ref_object->on_physics_disable();
 
-    // InterpolateGlobalTransform(&mXFORM);
     CPHObject::deactivate();
     if (m_spliter_holder)
         m_spliter_holder->Deactivate();
@@ -90,8 +87,6 @@ void CPHShell::DisableCollision() { CPHObject::collision_disable(); }
 void CPHShell::EnableCollision() { CPHObject::collision_enable(); }
 void CPHShell::ReanableObject()
 {
-    // if(b_contacts_saved) dJointGroupEmpty(m_saved_contacts);
-    // b_contacts_saved=false;
 }
 
 void CPHShell::vis_update_activate()
@@ -108,18 +103,9 @@ void CPHShell::vis_update_activate()
 void CPHShell::vis_update_deactivate()
 {
     --m_active_count;
-    // IPhysicsShellHolder* ref_object=elements.front()->PhysicsRefObject();
-    // if(ref_object&&!m_flags.test(flProcessigDeactivated))
-    //{
-    //  //ref_object->processing_deactivate();
-    //  m_flags.set(flProcessigDeactivate,TRUE);
-    //}
 }
 void CPHShell::setDensity(float M)
 {
-    //float volume = 0.f;
-    //for (auto& it : elements)
-    //    volume += it->get_volume();
 
     for (auto& it : elements)
         it->setDensity(M);
@@ -359,7 +345,6 @@ void CPHShell::update_root_transforms()
         return;
     }
 
-    // Fmatrix anim_root_transform = PKinematics()->LL_GetBindTransform( anim_root );
 }
 
 void CPHShell::BonesCallback(CBoneInstance* B)
@@ -367,8 +352,6 @@ void CPHShell::BonesCallback(CBoneInstance* B)
     /// CPHElement*  E           = smart_cast<CPHElement*>   (static_cast<CPhysicsBase*>(B->Callback_Param));
 
     CPHElement* E = cast_PHElement(B->callback_param());
-    // if( E == &root_element() )
-    //{
 
     //}
     E->BonesCallBack(B);
@@ -396,11 +379,8 @@ void CPHShell::Enable()
     if (!isActive())
         return;
 
-
     for (auto& it : elements)
     {
-        //if(dBodyIsEnabled(it->get_body()))
-        //    return;
         it->Enable();
     }
     EnableObject(nullptr);
@@ -541,7 +521,6 @@ void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
     phys_shell_verify_model(*K);
     m_pKinematics = K;
     spGetingMap = p_geting_map;
-    // CBoneData& bone_data  = m_pKinematics->LL_GetData(0);
     if (!m_spliter_holder)
         m_spliter_holder = xr_new<CPHShellSplitterHolder>(this);
     bool vis_check = false;
@@ -559,7 +538,6 @@ void CPHShell::preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
     phys_shell_verify_model(*K);
     m_pKinematics = K;
     spGetingMap = p_geting_map;
-    // CBoneData& bone_data  = m_pKinematics->LL_GetData(0);
     if (!m_spliter_holder)
         m_spliter_holder = xr_new<CPHShellSplitterHolder>(this);
     bool vis_check = false;
@@ -589,7 +567,6 @@ bool shape_is_physic(const SBoneShape& shape) { return !no_physics_shape(shape);
 void CPHShell::AddElementRecursive(
     CPhysicsElement* root_e, u16 id, Fmatrix global_parent, u16 element_number, bool* vis_check)
 {
-    // CBoneInstance& B  = m_pKinematics->LL_GetBoneInstance(u16(id));
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -675,8 +652,6 @@ void CPHShell::AddElementRecursive(
                     bone_data.get_shape(), vs_root_position, bone_data.get_center_of_mass(), bone_data.get_mass());
             }
 
-            // B.Callback_Param=root_e;
-            // B.Callback=NULL;
         }
         else //
         {
@@ -687,8 +662,6 @@ void CPHShell::AddElementRecursive(
             if (mtlIndex == u16(-1))
                 mtlIndex = GMLib.GetMaterialIdx(bone_data.GetMaterialName().c_str());
             E->SetMaterial(mtlIndex);
-            // Fvector mc;
-            // fm_position.transform_tiny(mc,bone_data.center_of_mass);
             E->set_ParentElement(root_e);
             /// B.set_callback(BonesCallback1,E);
             if (!no_physics_shape(bone_data.get_shape()))
@@ -724,7 +697,6 @@ void CPHShell::AddElementRecursive(
     }
     else
     {
-        // B.set_callback(0,root_e);
         E = root_e;
     }
 
@@ -812,7 +784,6 @@ void CPHShell::AddElementRecursive(
 void CPHShell::ResetCallbacks(u16 id, Flags64& mask) { ResetCallbacksRecursive(id, u16(-1), mask); }
 void CPHShell::ResetCallbacksRecursive(u16 id, u16 element, Flags64& mask)
 {
-    // if(elements.size()==element)  return;
     CBoneInstance& B = m_pKinematics->LL_GetBoneInstance(u16(id));
     const IBoneData& bone_data = m_pKinematics->GetBoneData(u16(id));
     const SJointIKData& joint_data = bone_data.get_IK_data();
@@ -827,7 +798,6 @@ void CPHShell::ResetCallbacksRecursive(u16 id, u16 element, Flags64& mask)
         {
             element++;
             R_ASSERT2(element < elements.size(), "Out of elements!!");
-            // if(elements.size()==element)  return;
             B.set_callback(bctPhysics, BonesCallback, cast_PhysicsElement(elements[element]));
             B.set_callback_overwrite(TRUE);
         }
@@ -912,15 +882,11 @@ void CPHShell::SetCallbacks()
     };
     for_each_bone_id(*PKinematics(), set_bone_reference(*PKinematics()));
 
-    // element_position_in_set_calbacks=u16(-1);
-
-    // SetCallbacksRecursive(m_pKinematics->LL_GetBoneRoot(),element_position_in_set_calbacks);
 }
 
 void CPHShell::SetCallbacksRecursive(u16 id, u16 element)
 {
     VERIFY(false);
-    // if(elements.size()==element)  return;
     CBoneInstance& B = m_pKinematics->LL_GetBoneInstance(u16(id));
     const IBoneData& bone_data = m_pKinematics->GetBoneData(u16(id));
     const SJointIKData& joint_data = bone_data.get_IK_data();
@@ -937,9 +903,7 @@ void CPHShell::SetCallbacksRecursive(u16 id, u16 element)
             element_position_in_set_calbacks++;
             element = element_position_in_set_calbacks;
             R_ASSERT2(element < elements.size(), "Out of elements!!");
-            // if(elements.size()==element)  return;
             B.set_callback(bctPhysics, BonesCallback, cast_PhysicsElement(elements[element]));
-            // B.Callback_overwrite=TRUE;
         }
     }
 
@@ -1001,7 +965,6 @@ void CPHShell::UpdateRoot()
 Fmatrix& CPHShell::get_animation_root_matrix(Fmatrix& m) { return m; }
 void CPHShell::InterpolateGlobalTransform(Fmatrix* m)
 {
-    // if(!CPHObject::is_active()&&!CPHObject::NetInterpolation()) return;
 
     for (auto& it : elements)
         it->InterpolateGlobalTransform(&it->mXFORM);
@@ -1281,7 +1244,6 @@ void CPHShell::PlaceBindToElFormsRecursive(Fmatrix parent, u16 id, u16 element, 
         {
             element++;
             R_ASSERT2(element < elements.size(), "Out of elements!!");
-            // if(elements.size()==element)  return;
             CPHElement* E = (elements[element]);
             E->mXFORM.mul(parent, bone_data.bind_transform);
         }
@@ -1373,8 +1335,6 @@ CODEGeom* CPHShell::get_GeomByID(u16 bone_id)
 
 void CPHShell::PureStep(float step)
 {
-    // CPHObject::Island().Step(step);
-    // PhDataUpdate(step);
     CPHObject::step(step);
 }
 void CPHShell::CollideAll()
@@ -1397,7 +1357,6 @@ void CPHShell::CreateShellAnimator(CInifile const* ini, LPCSTR section)
     m_pPhysicsShellAnimatorC = xr_new<CPhysicsShellAnimator>(this, ini, section);
     VERIFY(PhysicsRefObject());
     PhysicsRefObject()->ObjectProcessingActivate();
-    // m_pPhysicsShellAnimatorC->ResetCallbacks();
 }
 
 //Configures the collision filter to ignore the collision
@@ -1434,17 +1393,6 @@ void CPHShell::ClearCashedTries()
 void CPHShell::get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const
 {
     t_get_extensions(elements, axis, center_prg, lo_ext, hi_ext);
-    /*
-    lo_ext=dInfinity;hi_ext=-dInfinity;
-    ELEMENT_CI i=elements.begin(),e=elements.end();
-    for(;i!=e;++i)
-    {
-        float temp_lo_ext,temp_hi_ext;
-        (*i)->get_Extensions(axis,center_prg,temp_lo_ext,temp_hi_ext);
-        if(lo_ext>temp_lo_ext)lo_ext=temp_lo_ext;
-        if(hi_ext<temp_hi_ext)hi_ext=temp_hi_ext;
-    }
-*/
 }
 
 const CGID& CPHShell::GetCLGroup() const { return CPHCollideValidator::GetGroup(*this); }

@@ -27,7 +27,6 @@
 #include "script_protect.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 
-
 #include <luabind/class_info.hpp>
 
 #include <cstring>
@@ -396,9 +395,6 @@ bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
     if (!load_buffer(lua(), static_cast<LPCSTR>(l_tpFileReader->pointer()), l_tpFileReader->length(),
         l_caLuaFileName, caNameSpaceName))
     {
-        // VERIFY(lua_gettop(lua())>=4);
-        // lua_pop(lua(), 4);
-        // VERIFY(lua_gettop(lua())==start-3);
         lua_settop(lua(), start);
         FS.r_close(l_tpFileReader);
         return false;
@@ -469,7 +465,6 @@ bool CScriptEngine::namespace_loaded(LPCSTR name, bool remove_from_stack)
         lua_rawget(lua(), -2);
         if (lua_isnil(lua(), -1))
         {
-            // lua_settop(lua(), 0);
             VERIFY(lua_gettop(lua()) >= 2);
             lua_pop(lua(), 2);
             VERIFY(start == lua_gettop(lua()));
@@ -477,7 +472,6 @@ bool CScriptEngine::namespace_loaded(LPCSTR name, bool remove_from_stack)
         }
         else if (!lua_istable(lua(), -1))
         {
-            // lua_settop(lua(), 0);
             VERIFY(lua_gettop(lua()) >= 1);
             lua_pop(lua(), 1);
             VERIFY(start == lua_gettop(lua()));
@@ -873,7 +867,6 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
 
     luaopen_xrluafix(lua());
 
-
     // Game scripts doesn't call randomize but use random
     // So, we should randomize in the engine.
     {
@@ -963,7 +956,6 @@ bool CScriptEngine::load_file(const char* scriptName, const char* namespaceName)
     xr_strcat(initializerName, "_initialize");
     if (object(namespaceName, initializerName, LUA_TFUNCTION))
     {
-        // lua_dostring(lua(), xr_strcat(initializerName, "()"));
         luabind::functor<void> f;
         R_ASSERT(functor(initializerName, f));
         f();

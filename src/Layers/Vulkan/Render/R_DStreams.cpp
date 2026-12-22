@@ -89,13 +89,11 @@ void _VertexStream::reset_begin()
 void _VertexStream::reset_end()
 {
     Create();
-    //old_pVB = NULL;
 }
 
 //////////////////////////////////////////////////////////////////////////
 void _IndexStream::Create()
 {
-    //dxRenderDeviceRender::Instance().Resources->Evict();
     RImplementation.Resources->Evict();
 
     mSize = rsDIB_Size * 1024;
@@ -154,6 +152,5 @@ void _IndexStream::reset_begin()
 void _IndexStream::reset_end()
 {
     Create();
-    //old_pIB = NULL;
 }
 } // namespace xray::render::RENDER_NAMESPACE

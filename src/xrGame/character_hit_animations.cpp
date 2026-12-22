@@ -30,13 +30,6 @@ hit_animation_global_params::hit_animation_global_params()
 
 void character_hit_animation_controller::SetupHitMotions(IKinematicsAnimated& ca)
 {
-    // IKinematicsAnimated* ca = smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual());
-    /*
-    bkhit_motion= ca.LL_MotionID("hitback");	//hitback2.skl
-    fvhit_motion= ca.LL_MotionID("hitfront");
-    rthit_motion= ca.LL_MotionID("hitright");
-    lthit_motion= ca.LL_MotionID("hitleft");
-*/
     if (tune_hit_anims)
         g_params = ghit_anims_params;
 
@@ -96,7 +89,6 @@ void character_hit_animation_controller::PlayHitMotion(
     IKinematicsAnimated* CA = smart_cast<IKinematicsAnimated*>(pV);
     IKinematics* K = smart_cast<IKinematics*>(pV);
 
-    // play_cycle(CA,all_shift_down,1,block_times[6],1) ;
     if (!(K->LL_BoneCount() > bi))
         return;
 
@@ -139,8 +131,6 @@ void character_hit_animation_controller::PlayHitMotion(
     else
         play_cycle(CA, turn_left, 2, block_blends[5], rotational_ammount);
 
-    // CA->LL_SetChannelFactor(3,rotational_ammount);
-
     dr.x = 0;
     dr.normalize_safe();
 
@@ -161,17 +151,6 @@ void character_hit_animation_controller::PlayHitMotion(
 bool character_hit_animation_controller::IsEffected(u16 bi, IKinematics& ca) const
 {
     return find_in_parents(base_bone, bi, ca);
-    /*
-    u16 root = ca.LL_GetBoneRoot();
-    for( ; bi != root && bi != BI_NONE ; )
-    {
-        CBoneData &bd	= ca.LL_GetData(bi);
-        if(bi == base_bone)
-            return true;
-        bi = bd.GetParentID();
-    }
-    return false;
-    */
 }
 
 void character_hit_animation_controller::GetBaseMatrix(Fmatrix& m, CEntityAlive& ea) const

@@ -20,7 +20,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -196,9 +195,6 @@ public:
     // Solves the aiming problem for a given angle of the hand circle
     // (Must call SetAimGoal first)
     //
-    /*
-        void SRS::SolveAim(float psi_angle, Matrix  R1);
-    */
     void SolveAim(float psi_angle, Matrix R1);
 };
 

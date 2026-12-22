@@ -8,9 +8,8 @@
 #include "MainMenu.h"
 #include "ui/UISaveIndicator.h"
 #include "Grenade.h"
-#include "Spectator.h"
 #include "Car.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_cl_base.h"
 #include "da_pda3d.h"
@@ -20,7 +19,7 @@
 #include "PHDebug.h"
 #endif
 
-extern CUIGameCustom* CurrentGameUI() { return HUD().GetGameUI(); }
+extern CGameUI* CurrentGameUI() { return HUD().GetGameUI(); }
 
 //--------------------------------------------------------------------
 CHUDManager::CHUDManager() : m_pHUDTarget(xr_new<CHUDTarget>())
@@ -106,7 +105,7 @@ bool need_render_hud()
     if (A && (!A->HUDview() || !A->g_Alive()))
         return false;
 
-    if (smart_cast<CCar*>(O) || smart_cast<CSpectator*>(O))
+    if (smart_cast<CCar*>(O))
         return false;
 
     return true;
@@ -219,9 +218,9 @@ void CHUDManager::RenderActiveItemUI()
 }
 
 // ---- 3D PDA: the UI->texture pass -------------------------------------------------------
-static CUIPdaWnd* pda_for_rt(CUIGameCustom* ui_game, bool online)
+static CUIPdaWnd* pda_for_rt(CGameUI* ui_game, bool online)
 {
-    if (GEnv.isDedicatedServer || !online || !ui_game)
+    if (!online || !ui_game)
         return nullptr;
     if (!da_pda3d::want_rt())
         return nullptr;
@@ -353,13 +352,7 @@ void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name) { HitMarker.InitShader_Gre
 void CHUDManager::Load()
 {
     if (!pUIGame)
-    {
         pUIGame = Game().createGameUI();
-    }
-    else
-    {
-        pUIGame->SetClGame(&Game());
-    }
 }
 
 void CHUDManager::OnUIReset()

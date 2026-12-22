@@ -19,7 +19,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -40,7 +39,6 @@
 class Limb
 {
 private:
-    //    short check_limits;
     SRS solver;
 
     short check_limits;

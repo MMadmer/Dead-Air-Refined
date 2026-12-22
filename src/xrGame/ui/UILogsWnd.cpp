@@ -44,7 +44,6 @@ void CUILogsWnd::Show(bool status)
     m_ctrl_press = false;
     if (status)
     {
-        // ALife::_TIME_ID current_period = m_selected_period;
         if (m_actor_ch_info)
             m_actor_ch_info->InitCharacter(Actor()->object_id());
         m_selected_period = GetShiftPeriod(Level().GetGameTime(), 0);
@@ -52,7 +51,6 @@ void CUILogsWnd::Show(bool status)
         m_need_reload = true;
         Update();
     }
-    // InventoryUtilities::SendInfoToActor("ui_pda_news_hide");
     inherited::Show(status);
 }
 
@@ -124,8 +122,6 @@ bool CUILogsWnd::Init()
     m_list->SetAutoDelete(true);
     AttachChild(m_list);
     CUIXmlInit::InitScrollView(m_uiXml, "logs_list", 0, m_list);
-    //	m_list->SetWindowName("---logs_list");
-    //	m_logs_list->m_sort_function = fastdelegate::MakeDelegate( this, &CUIRankingWnd::SortingLessFunction );
 
     m_filter_news = UIHelper::CreateCheck(m_uiXml, "filter_news", this);
     m_filter_talk = UIHelper::CreateCheck(m_uiXml, "filter_talk", this);
@@ -189,8 +185,6 @@ void CUILogsWnd::ReLoadNews()
 
     VERIFY(m_filter_news && m_filter_talk);
     GAME_NEWS_VECTOR& news_vector = Actor()->game_news_registry->registry().objects();
-
-    //	u32 currentNews = 0;
 
     bool filter_news = m_filter_news->GetCheck();
     bool filter_talk = m_filter_talk->GetCheck();
@@ -256,13 +250,6 @@ CUIWindow* CUILogsWnd::CreateItem()
     itm_res->Init(m_uiXml, "logs_item");
     return itm_res;
 }
-
-// void CUILogsWnd::ItemToCache(CUIWindow* w)
-//{
-//	CUINewsItemWnd* itm = smart_cast<CUINewsItemWnd*>(w);
-//	VERIFY				(w);
-//	m_items_cache.push_back(itm);
-//}
 
 CUIWindow* CUILogsWnd::ItemFromCache()
 {

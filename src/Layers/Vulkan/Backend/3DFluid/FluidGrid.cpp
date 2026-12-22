@@ -68,9 +68,6 @@ void CFluidGrid::CreateVertexBuffers()
 
     u32 vSize = GetDeclVertexSize(layoutDesc, 0);
 
-    // UINT numElements = sizeof(layoutDesc)/sizeof(layoutDesc[0]);
-    // CreateLayout( layoutDesc, numElements, technique, &layout);
-
     int index = 0;
     VS_INPUT_FLUIDSIM_STRUCT* renderQuad = nullptr;
     VS_INPUT_FLUIDSIM_STRUCT* slices = nullptr;
@@ -101,8 +98,6 @@ void CFluidGrid::CreateVertexBuffers()
     for (int z = 0; z < m_vDim[2]; z++)
         InitScreenSlice(&renderQuad, z, index);
 
-    // CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesRenderQuad,
-    //	D3Dxx_BIND_VERTEX_BUFFER, &renderQuadBuffer, renderQuad, numVerticesRenderQuad));
     m_pRenderQuadBuffer.Unmap(true);
     m_GeomRenderQuad.create(layoutDesc, m_pRenderQuadBuffer, nullptr);
 
@@ -112,8 +107,6 @@ void CFluidGrid::CreateVertexBuffers()
     for (int z = 1; z < m_vDim[2] - 1; z++)
         InitSlice(z, &slices, index);
     VERIFY(index == m_iNumVerticesSlices);
-    // V_RETURN(CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesSlices,
-    //	D3Dxx_BIND_VERTEX_BUFFER, &slicesBuffer, slices , numVerticesSlices));
     m_pSlicesBuffer.Unmap(true);
     m_GeomSlices.create(layoutDesc, m_pSlicesBuffer, nullptr);
 
@@ -122,8 +115,6 @@ void CFluidGrid::CreateVertexBuffers()
     index = 0;
     InitBoundaryQuads(&boundarySlices, index);
     VERIFY(index == m_iNumVerticesBoundarySlices);
-    // V_RETURN(CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesBoundarySlices,
-    //	D3Dxx_BIND_VERTEX_BUFFER, &boundarySlicesBuffer, boundarySlices, numVerticesBoundarySlices));
     m_pBoundarySlicesBuffer.Unmap(true);
     m_GeomBoundarySlices.create(layoutDesc, m_pBoundarySlicesBuffer, nullptr);
 
@@ -131,8 +122,6 @@ void CFluidGrid::CreateVertexBuffers()
     index = 0;
     InitBoundaryLines(&boundaryLines, index);
     VERIFY(index == m_iNumVerticesBoundaryLines);
-    // V_RETURN(CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesBoundaryLines,
-    //	D3Dxx_BIND_VERTEX_BUFFER, &boundaryLinesBuffer, boundaryLines, numVerticesBoundaryLines));
     m_pBoundaryLinesBuffer.Unmap(true);
     m_GeomBoundaryLines.create(layoutDesc, m_pBoundaryLinesBuffer, nullptr);
 }
@@ -268,10 +257,6 @@ void CFluidGrid::InitBoundaryLines(VS_INPUT_FLUIDSIM_STRUCT** vertices, int& ind
 
 void CFluidGrid::DrawSlices()
 {
-    // UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
-    // UINT offset[1] = { 0 };
-    // DrawPrimitive( D3Dxx_PRIMITIVE_TOPOLOGY_TRIANGLELIST, layout, &slicesBuffer,
-    //	stride, offset, 0, numVerticesSlices );
 
     RCache.set_Geometry(m_GeomSlices);
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesSlices / 3);
@@ -279,10 +264,6 @@ void CFluidGrid::DrawSlices()
 
 void CFluidGrid::DrawSlicesToScreen()
 {
-    // UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
-    // UINT offset[1] = { 0 };
-    // DrawPrimitive( D3Dxx_PRIMITIVE_TOPOLOGY_TRIANGLELIST, layout, &renderQuadBuffer,
-    //	stride, offset, 0, numVerticesRenderQuad );
 
     RCache.set_Geometry(m_GeomRenderQuad);
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesRenderQuad / 3);
@@ -290,10 +271,6 @@ void CFluidGrid::DrawSlicesToScreen()
 
 void CFluidGrid::DrawBoundaryQuads()
 {
-    // UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
-    // UINT offset[1] = { 0 };
-    // DrawPrimitive( D3Dxx_PRIMITIVE_TOPOLOGY_TRIANGLELIST, layout, &boundarySlicesBuffer,
-    //	stride, offset, 0, numVerticesBoundarySlices );
 
     RCache.set_Geometry(m_GeomBoundarySlices);
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundarySlices / 3);
@@ -301,10 +278,6 @@ void CFluidGrid::DrawBoundaryQuads()
 
 void CFluidGrid::DrawBoundaryLines()
 {
-    //	UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
-    //	UINT offset[1] = { 0 };
-    //	DrawPrimitive( D3Dxx_PRIMITIVE_TOPOLOGY_LINELIST, layout, &boundaryLinesBuffer,
-    //		stride, offset, 0, numVerticesBoundaryLines  );
 
     RCache.set_Geometry(m_GeomBoundaryLines);
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundaryLines / 3);

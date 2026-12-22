@@ -117,7 +117,6 @@ public:
 
     // IGame_Level
     shared_str name() const override { return m_level; }
-    void GetLevelInfo(CServerInfo*) override {}
     bool net_Start(const char*, const char*) override { return false; }
     void net_Stop() override {}
     void net_Update() override {}
@@ -131,8 +130,6 @@ public:
     {
         CLevel::SetCFORMMaterials(tris, count, materials);
     }
-    shared_str OpenDemoFile(const char*) override { return {}; }
-    void net_StartPlayDemo() override {}
     void OnEvent(EVENT, u64, u64) override {}
 
     // The world's date and clock as the screen's rules make them (Start).

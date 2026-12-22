@@ -31,7 +31,6 @@ CObjectHandler::CObjectHandler()
 {
     m_planner = xr_new<CObjectHandlerPlanner>();
     m_inventory_actual = false;
-    //	m_last_enemy_for_best_weapon= 0;
 }
 
 CObjectHandler::~CObjectHandler() { xr_delete(m_planner); }
@@ -190,15 +189,11 @@ void CObjectHandler::actualize_strap_mode(CWeapon* weapon) const
 
     if (!planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped))
     {
-        //		Msg						( "[%6d][%s] actualizing: weapon_strapped = false", Device.dwTimeGlobal,
-        // planner().object().cName().c_str() );
         weapon->strapped_mode(false);
         return;
     }
 
     THROW3(weapon->can_be_strapped(), "Cannot strap weapon", weapon->cName().c_str());
-    //	Msg							( "[%6d][%s] actualizing: weapon_strapped = true", Device.dwTimeGlobal,
-    // planner().object().cName().c_str() );
     weapon->strapped_mode(true);
 }
 
@@ -208,8 +203,6 @@ bool CObjectHandler::weapon_strapped(CWeapon* weapon) const
 
     if (!weapon->can_be_strapped())
     {
-        //		Msg						( "[%6d][%s] weapon_strapped = false0", Device.dwTimeGlobal,
-        // planner().object().cName().c_str() );
         return (false);
     }
 
@@ -219,9 +212,6 @@ bool CObjectHandler::weapon_strapped(CWeapon* weapon) const
         (planner().current_action_state_id() == ObjectHandlerSpace::eWorldOperatorUnstrapping2Idle) ||
         (planner().current_action_state_id() == ObjectHandlerSpace::eWorldOperatorUnstrapping))
     {
-        //		Msg						( "[%6d][%s] weapon_strapped = %s1", Device.dwTimeGlobal,
-        // planner().object().cName().c_str(), almost_strapped &&
-        //! planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle) ? "true" : "false" );
 
         if (!almost_strapped || planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle))
             return (false);
@@ -252,8 +242,6 @@ bool CObjectHandler::weapon_unstrapped(CWeapon* weapon) const
 
     if (!weapon->can_be_strapped())
     {
-        //		Msg						( "[%6d][%s] weapon_unstrapped = true0", Device.dwTimeGlobal,
-        // planner().object().cName().c_str() );
         return (true);
     }
 
@@ -264,9 +252,6 @@ bool CObjectHandler::weapon_unstrapped(CWeapon* weapon) const
         (planner().current_action_state_id() == ObjectHandlerSpace::eWorldOperatorStrapping) ||
         (planner().current_action_state_id() == ObjectHandlerSpace::eWorldOperatorUnstrapping))
     {
-        //		Msg						( "[%6d][%s] weapon_unstrapped = %s1", Device.dwTimeGlobal,
-        // planner().object().cName().c_str(), almost_unstrapped &&
-        //! planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle) ? "true" : "false" );
 
         if (!almost_unstrapped || planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle))
             return (false);

@@ -28,16 +28,8 @@ struct animation_id_predicate
     }
 };
 
-// IC	bool shared_str_predicate	(const shared_str &_1, const shared_str &_2)
-//{
-//	return		(_1._get() < _2._get());
-//}
-//
-// typedef xr_set<shared_str,shared_str_predicate>	VISUALS;
-
 struct animation_stats
 {
-    //	shared_str	m_visual_id;
     u32 m_frame_count;
     u32 m_start_count;
 

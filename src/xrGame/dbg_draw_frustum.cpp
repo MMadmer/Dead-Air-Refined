@@ -112,7 +112,6 @@ void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fv
 
     // RCache.set_CullMode	(CULL_NONE);
     GEnv.DRender->CacheSetCullMode(IDebugRender::cmNONE);
-    // CHK_DX(HW.pDevice->SetRenderState	(D3DRS_AMBIENT,		0xffffffff			));
     GEnv.DRender->SetAmbient(0xffffffff);
 
     Fvector _F[4];
@@ -121,16 +120,9 @@ void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fv
     _F[2].mad(COP, ProjDirs[2], _FAR);
     _F[3].mad(COP, ProjDirs[3], _FAR);
 
-    //	u32 CT	= color_rgba(255,255,255,64);
     u32 CL = color_rgba(0, 255, 255, 255);
     Fmatrix& M = Fidentity;
-    // ref_shader				l_tShaderReference = Level().ObjectSpace.dbgGetShader();
-    // RCache.set_Shader		(l_tShaderReference);
     (*Level().ObjectSpace.m_pRender)->SetShader();
-    //	RCache.dbg_DrawTRI	(M,COP,_F[0],_F[1],CT);
-    //	RCache.dbg_DrawTRI	(M,COP,_F[1],_F[2],CT);
-    //	RCache.dbg_DrawTRI	(M,COP,_F[2],_F[3],CT);
-    //	RCache.dbg_DrawTRI	(M,COP,_F[3],_F[0],CT);
     Level().debug_renderer().draw_line(M, COP, _F[0], CL);
     Level().debug_renderer().draw_line(M, COP, _F[1], CL);
     Level().debug_renderer().draw_line(M, COP, _F[2], CL);
@@ -143,7 +135,6 @@ void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fv
 
     // RCache.set_CullMode			(CULL_CCW);
     GEnv.DRender->CacheSetCullMode(IDebugRender::cmCCW);
-    // CHK_DX(HW.pDevice->SetRenderState	(D3DRS_AMBIENT,	0						));
     GEnv.DRender->SetAmbient(0);
 }
 #endif

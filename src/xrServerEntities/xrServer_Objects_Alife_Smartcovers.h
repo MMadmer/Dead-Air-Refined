@@ -22,39 +22,14 @@ class CSE_SmartCover : public CSE_ALifeDynamicObject, public CSE_Shape
     using inherited2 = CSE_Shape;
 
 public:
-    struct SSCDrawHelper
-    {
-        shared_str string_identifier;
-        Fvector point_position;
-        bool is_enterable;
-        Fvector enter_direction;
-        float fov;
-        float range;
-        Fvector fov_direction;
-        shared_str animation_id;
-    };
-    xr_vector<SSCDrawHelper> m_draw_data;
     shared_str m_description;
     float m_hold_position_time;
     float m_enter_min_enemy_distance;
     float m_exit_min_enemy_distance;
     BOOL m_is_combat_cover;
     BOOL m_can_fire;
-    bool m_need_to_reparse_loopholes;
 
     luabind::object m_available_loopholes;
-
-private:
-    using visuals_collection = xr_vector<visual_data>;
-
-    void OnChangeDescription(PropValue* sender);
-    void OnChangeLoopholes(PropValue* sender);
-
-public:
-    void set_loopholes_table_checker(BOOLValue* value);
-
-private:
-    mutable visuals_collection m_visuals;
 
 public:
     CSE_SmartCover(LPCSTR caSection);
@@ -69,23 +44,11 @@ public:
 
     void set_available_loopholes(luabind::object table);
 
-    void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F) override;
-    visual_data* visual_collection() const override { return &*m_visuals.begin(); }
-    u32 visual_collection_size() const override { return m_visuals.size(); }
-
-private:
-    void check_enterable_loopholes(shared_str const& description);
-    void set_enterable(shared_str const& id);
-    void fill_visuals();
-    void load_draw_data();
-
 public:
     void UPDATE_Read(NET_Packet& P) override;
     void UPDATE_Write(NET_Packet& P) override;
     void STATE_Read(NET_Packet& P, u16 size) override;
     void STATE_Write(NET_Packet& P) override;
-    SERVER_ENTITY_EDITOR_METHODS
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject);

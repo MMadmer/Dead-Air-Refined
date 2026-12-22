@@ -168,7 +168,6 @@ void CParticleManager::Update(int effect_id, int alist_id, float dt)
 
 void CParticleManager::Render(int effect_id)
 {
-    //    ParticleEffect* pe	= GetEffectPtr(effect_id);
 }
 
 void CParticleManager::Transform(int alist_id, const Fmatrix& full, const Fvector& vel)
@@ -371,8 +370,7 @@ bool CParticleManager::CheckActions(IReader& R, string256& why)
         if (type == PATargetColorID)
         {
             take = whole - 2 * sizeof(float);
-            if (!ShadowOfChernobylMode)
-                for (u32 timing = 0; timing < 2 && left > take; ++timing)
+            for (u32 timing = 0; timing < 2 && left > take; ++timing)
                     take += sizeof(float);
         }
         if (left < take)

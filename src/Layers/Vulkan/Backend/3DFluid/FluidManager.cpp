@@ -7,7 +7,6 @@
 #include "FluidObstacles.h"
 #include "FluidEmitters.h"
 
-
 namespace xray::render::RENDER_NAMESPACE
 {
 IReader* open_shader(pcstr shader);
@@ -70,7 +69,6 @@ CFluidManager::CFluidManager()
 {
     ZeroMemory(pRenderTargetViews, sizeof(pRenderTargetViews));
 
-    // RenderTargetFormats [RENDER_TARGET_VELOCITY0] = gvk::FORMAT_R16G16B16A16_FLOAT;
     RenderTargetFormats[RENDER_TARGET_VELOCITY1] = gvk::FORMAT_R16G16B16A16_FLOAT;
     // RenderTargetFormats [RENDER_TARGET_PRESSURE] = gvk::FORMAT_R16_FLOAT;
     //	(temperature, fuel, burn, soot) for the campfire; the stock volumes use x alone.
@@ -219,8 +217,6 @@ void CFluidManager::Destroy()
     xr_delete(m_pObstaclesHandler);
     xr_delete(m_pRenderer);
     xr_delete(m_pGrid);
-    // grid = new Grid( m_pD3DDevice );
-    // renderer = new VolumeRenderer( m_pD3DDevice );
 
     // for(size_t rtIndex=0; rtIndex<NUM_OWN_RENDER_TARGETS; rtIndex++)
     for (size_t rtIndex = 0; rtIndex < NUM_RENDER_TARGETS; rtIndex++)
@@ -355,7 +351,6 @@ void CFluidManager::DestroyRTTextureAndViews(size_t rtIndex)
         _RELEASE(m_pOwnObstacles);
     if (rtIndex == RENDER_TARGET_COLOR)
         m_pColorSurface = nullptr;
-    // pRTTextures[rtIndex]->surface_set(0);
     pRTTextures[rtIndex] = nullptr;
     _RELEASE(pRenderTargetViews[rtIndex]);
     _RELEASE(pUAViews[rtIndex]);
@@ -390,25 +385,6 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
     RCache.SetViewport(rtViewport);
 
     RCache.set_ZB(nullptr);
-
-    /*
-    // Update the obstacle velocity based on its movement
-    {
-        obstVelocity = (obstPos - obstPrevPos) / timestep;
-        // Exagerate the velocity a bit to give more momentum to the smoke
-        obstVelocity *= 1.5f;
-        // Scale obstVelocity to voxel space
-        obstVelocity.x *= grid->dim[0]; obstVelocity.y *= grid->dim[1]; obstVelocity.z *= grid->dim[2];
-        pEffect->GetVariableByName("obstVelocity")->AsVector()->SetFloatVector(obstVelocity);
-        obstPrevPos = obstPos;
-    }
-
-    // Hard-coded procedural obstacle box for simple testing
-    if( mustUpdateObstacles ) {
-        UpdateObstacles();
-        mustUpdateObstacles = true;
-    }
-    */
 
     //	The campfire's obstacles are the level itself: the effect voxelised the wood, the
     //	ground and whatever else stands in the box once, so nothing is rasterised per frame.
@@ -502,7 +478,6 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
     pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
 
     RImplementation.rmNormal(RCache);
-    // RImplementation.Target->phase_scene_begin();
 }
 
 void CFluidManager::AttachFluidData(CFluidData& FluidData)
@@ -575,16 +550,9 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
         RCache.set_Element(m_SimulationTechnique[SS_AdvectTemp]);
     else
         RCache.set_Element(m_SimulationTechnique[SS_Advect]);
-    // Advect forward to get \phi^(n+1)
-    // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource( NULL );
-    // TimeStepShaderVariable->SetFloat(timestep);
     RCache.set_c(strTimeStep, timestep);
-    // ModulateShaderVariable->SetFloat(1.0f);
     RCache.set_c(strModulate, 1.0f);
-    // ForwardShaderVariable->SetFloat(1.0f);
     RCache.set_c(strForward, 1.0f);
-    // SetRenderTarget( RENDER_TARGET_TEMPVECTOR );
-    // TechniqueAdvect->GetPassByIndex(0)->Apply(0);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
     // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource(
@@ -612,47 +580,25 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
     //  Otherwise we had to reset current texture list manually.
     pRTTextures[RENDER_TARGET_TEMPVECTOR]->bind(RCache, dwTextureStage);
 
-    // TimeStepShaderVariable->SetFloat(timestep);
     RCache.set_c(strTimeStep, timestep);
-    // ModulateShaderVariable->SetFloat(1.0f);
     RCache.set_c(strModulate, 1.0f);
-    // ForwardShaderVariable->SetFloat(-1.0);
     RCache.set_c(strForward, -1.0f);
-    // SetRenderTarget( RENDER_TARGET_TEMPSCALAR );
-    // TechniqueAdvect->GetPassByIndex(0)->Apply(0);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
     // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource(
     // pRenderTargetShaderViews[RENDER_TARGET_TEMPSCALAR] );
 
-    // Advect forward but use the BFECC advection shader which
-    //  uses both \phi and \bar{\phi} as source quantity
-    //  (specifically, (3/2)\phi^n - (1/2)\bar{\phi})
-    // if(ColorTextureNumber == 0)
-    //{
-    //  pShaderResourceVariables[RENDER_TARGET_COLOR1]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_COLOR1] );
-    //  SetRenderTarget( RENDER_TARGET_COLOR0 );
-    //}
-    // else
-    //{
-    //  pShaderResourceVariables[RENDER_TARGET_COLOR0]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_COLOR0] );
-    //  SetRenderTarget( RENDER_TARGET_COLOR1 );
-    //}
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_COLOR]);
     if (bTeperature)
         RCache.set_Element(m_SimulationTechnique[SS_AdvectBFECCTemp]);
     else
         RCache.set_Element(m_SimulationTechnique[SS_AdvectBFECC]);
 
-    // HalfVolumeDimShaderVariable->SetFloatVector( (float*)&halfVol);
     Fvector4 halfVol;
     halfVol.set((float)m_iTextureWidth / 2.0f, (float)m_iTextureHeight / 2.0f, (float)m_iTextureDepth / 2.0f, 0.0f);
     RCache.set_c(strHalfVolumeDim, halfVol);
-    // ModulateShaderVariable->SetFloat(decay);
     RCache.set_c(strModulate, m_fDecay);
-    // ForwardShaderVariable->SetFloat(1.0);
     RCache.set_c(strForward, 1.0f);
-    // TechniqueAdvectBFECC->GetPassByIndex(0)->Apply(0);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
     // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource( NULL );
@@ -667,16 +613,6 @@ void CFluidManager::AdvectColor(float timestep, bool bTeperature)
     static shared_str strForward("forward");
 
     PIX_EVENT(AdvectColor);
-    // if(ColorTextureNumber == 0)
-    //{
-    //  pShaderResourceVariables[RENDER_TARGET_COLOR1]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_COLOR1] );
-    //  SetRenderTarget( RENDER_TARGET_COLOR0 );
-    //}
-    // else
-    //{
-    //  pShaderResourceVariables[RENDER_TARGET_COLOR0]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_COLOR0] );
-    //  SetRenderTarget( RENDER_TARGET_COLOR1 );
-    //}
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_COLOR]);
 
@@ -685,15 +621,10 @@ void CFluidManager::AdvectColor(float timestep, bool bTeperature)
     else
         RCache.set_Element(m_SimulationTechnique[SS_Advect]);
 
-    // TimeStepShaderVariable->SetFloat(timestep);
     RCache.set_c(strTimeStep, timestep);
-    // ModulateShaderVariable->SetFloat(1.0f);
     RCache.set_c(strModulate, 1.0f);
-    // ForwardShaderVariable->SetFloat(1.0);
     RCache.set_c(strForward, 1.0f);
-    // ModulateShaderVariable->SetFloat(decay);
     RCache.set_c(strModulate, m_fDecay);
-    // TechniqueAdvect->GetPassByIndex(0)->Apply(0);
 
     m_pGrid->DrawSlices();
 }
@@ -720,13 +651,9 @@ void CFluidManager::AdvectVelocity(float timestep, float fGravity)
         RCache.set_c(strGravityBuoyancy, fGravity);
     }
 
-    // TimeStepShaderVariable->SetFloat(timestep);
     RCache.set_c(strTimeStep, timestep);
-    // ModulateShaderVariable->SetFloat(1.0 );
     RCache.set_c(strModulate, 1.0f);
-    // ForwardShaderVariable->SetFloat(1.0);
     RCache.set_c(strForward, 1.0f);
-    // TechniqueAdvectVel->GetPassByIndex(0)->Apply(0);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
     // pShaderResourceVariables[RENDER_TARGET_VELOCITY1]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_VELOCITY1]
@@ -745,7 +672,6 @@ void CFluidManager::ApplyVorticityConfinement(float timestep)
     // SetRenderTarget( RENDER_TARGET_TEMPVECTOR );
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
-    // TechniqueVorticity->GetPassByIndex(0)->Apply(0);
     RCache.set_Element(m_SimulationTechnique[SS_Vorticity]);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
@@ -755,10 +681,7 @@ void CFluidManager::ApplyVorticityConfinement(float timestep)
     // Compute and apply vorticity confinement force
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY1]);
     RCache.set_Element(m_SimulationTechnique[SS_Confinement]);
-    // pShaderResourceVariables[RENDER_TARGET_VELOCITY1]->SetResource( NULL );
-    // EpsilonShaderVariable->SetFloat(confinementScale);
     RCache.set_c(strEpsilon, m_fConfinementScale);
-    // TimeStepShaderVariable->SetFloat(timestep);
     RCache.set_c(strTimeStep, timestep);
     // TechniqueConfinement->GetPassByIndex(0)->Apply(0);
     // SetRenderTarget( RENDER_TARGET_VELOCITY1 );
@@ -788,9 +711,6 @@ void CFluidManager::ComputeVelocityDivergence(float /*timestep*/)
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
     RCache.set_Element(m_SimulationTechnique[SS_Divergence]);
 
-    // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource( NULL );
-    // SetRenderTarget( RENDER_TARGET_TEMPVECTOR );
-    // TechniqueDivergence->GetPassByIndex(0)->Apply(0);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
     // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource(
@@ -803,9 +723,6 @@ void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
 
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {}); // black
 
-    // gvk::Texture3D  *pTemp = (gvk::Texture3D*) pRTTextures[RENDER_TARGET_TEMPSCALAR]->surface_get();
-    // gvk::Texture3D  *pPressure = (gvk::Texture3D*) pRTTextures[RENDER_TARGET_PRESSURE]->surface_get();
-
     // unbind this variable from the other technique that may have used it
     // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource( NULL );
     // TechniqueAdvectBFECC->GetPassByIndex(0)->Apply(0);
@@ -817,50 +734,16 @@ void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
     static shared_str strPressureName(m_pEngineTextureNames[RENDER_TARGET_PRESSURE]);
     STextureList* _T = &*(CurrentTechnique->passes[0]->T);
     u32 dwTextureStage = _T->find_texture_stage(strPressureName);
-    // VERIFY(dwTextureStage != 1);
-    /*
-    u32                 dwTextureStage  = 0;
-    STextureList*       _T = &*(CurrentTechnique->passes[0]->T);
-
-    STextureList::iterator  _it     = _T->begin ();
-    STextureList::iterator  _end    = _T->end   ();
-    for (; _it!=_end; _it++)
-    {
-        std::pair<u32,ref_texture>&     loader  =   *_it;
-
-        //  Shadowmap texture always uses 0 texture unit
-        if (loader.second->cName==strPressureName)
-        {
-            //  Assign correct texture
-            dwTextureStage  = loader.first;
-            break;
-        }
-    }
-
-    VERIFY(_it!=_end);
-    */
 
     for (int iteration = 0; iteration < iterations / 2; iteration++)
     {
-        // pShaderResourceVariables[RENDER_TARGET_PRESSURE]->SetResource(
-        // pRenderTargetShaderViews[RENDER_TARGET_PRESSURE] );
-        // TechniqueJacobi->GetPassByIndex(0)->Apply(0);
-        // SetRenderTarget( RENDER_TARGET_TEMPSCALAR );
         RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR]);
         pRTTextures[RENDER_TARGET_PRESSURE]->bind(RCache, dwTextureStage);
         m_pGrid->DrawSlices();
-        // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-        // RCache.set_RT(0);
 
-        // pShaderResourceVariables[RENDER_TARGET_PRESSURE]->SetResource(
-        // pRenderTargetShaderViews[RENDER_TARGET_TEMPSCALAR] );
-        // TechniqueJacobi->GetPassByIndex(0)->Apply(0);
-        // SetRenderTarget( RENDER_TARGET_PRESSURE );
         RCache.set_RT(pRenderTargetViews[RENDER_TARGET_PRESSURE]);
         pRTTextures[RENDER_TARGET_TEMPSCALAR]->bind(RCache, dwTextureStage);
         m_pGrid->DrawSlices();
-        // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-        // RCache.set_RT(0);
     }
 
     // pShaderResourceVariables[RENDER_TARGET_PRESSURE]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_PRESSURE]
@@ -874,13 +757,9 @@ void CFluidManager::ProjectVelocity(float /*timestep*/)
 
     PIX_EVENT(ProjectVelocity);
 
-    // pShaderResourceVariables[RENDER_TARGET_VELOCITY0]->SetResource( NULL );
-    // SetRenderTarget( RENDER_TARGET_VELOCITY0 );
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY0]);
     RCache.set_Element(m_SimulationTechnique[SS_Project]);
-    // ModulateShaderVariable->SetFloat(1.0f);
     RCache.set_c(strModulate, 1.0f);
-    // TechniqueProject->GetPassByIndex(0)->Apply(0);
     m_pGrid->DrawSlices();
     // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
     // pShaderResourceVariables[RENDER_TARGET_VELOCITY0]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_VELOCITY0]
@@ -1220,7 +1099,6 @@ void CFluidManager::DeregisterFluidData(CFluidData* pData)
     {
         xr_vector<xr_string>::iterator it1 = m_lstSectionNames.begin();
         xr_vector<CFluidData*>::iterator it2 = m_lstFluidData.begin();
-        // it1.advance(i);
         it1 += i;
         it2 += i;
 

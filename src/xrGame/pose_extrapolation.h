@@ -51,7 +51,6 @@ private:
 private:
 private:
     static const u16 point_num = 2;
-    // typedef boost::array<pose,3>	container;
     using container = CCycleConstStorage<extrapolation::point, point_num>;
 
 private:

@@ -20,8 +20,6 @@ using ObjectContactCallbackFun = void (
 
 using BoneCallbackFun = void (CBoneInstance* B);
 
-using PhysicsStepTimeCallback = void (u32 step_start, u32 step_end);
-// extern			PhysicsStepTimeCallback		*physics_step_time_callback;
 struct dxGeomUserData;
 struct dContactGeom;
 XRPHYSICS_API bool ContactShotMarkGetEffectPars(

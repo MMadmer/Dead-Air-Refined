@@ -82,7 +82,6 @@ CSIni_Table::~CIni_Table() { xr_delete(m_pTable); }
 TEMPLATE_SPECIALIZATION
 typename CSIni_Table::ITEM_TABLE& CSIni_Table::table()
 {
-    //	T_INI_LOADER::InitIdToIndex ();
 
     if (m_pTable)
         return *m_pTable;

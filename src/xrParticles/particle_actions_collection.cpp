@@ -48,7 +48,6 @@ void PAPI::PAAvoid::Execute(ParticleEffect* effect, const float dt, float& tm_ma
                 {
                     float vm = m.vel.length();
                     pVector Vn = m.vel / vm;
-                    // float dot = Vn * position.p2;
 
                     pVector tmp = (position.p2 * (magdt / (dist * dist + epsilon))) + Vn;
                     m.vel = tmp * (vm / tmp.length());
@@ -68,7 +67,6 @@ void PAPI::PAAvoid::Execute(ParticleEffect* effect, const float dt, float& tm_ma
 
                 float vm = m.vel.length();
                 pVector Vn = m.vel / vm;
-                // float dot = Vn * position.p2;
 
                 pVector tmp = (position.p2 * (magdt / (dist * dist + epsilon))) + Vn;
                 m.vel = tmp * (vm / tmp.length());
@@ -596,12 +594,6 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             if (distold * distnew >= 0)
                 continue;
 
-            // Find position at the crossing point by parameterizing
-            // p(t) = pos + vel * t
-            // Solve dist(p(t),plane) = 0 e.g.
-            // n * p(t) + D = 0 ->
-            // n * p + t (n * v) + D = 0 ->
-            // t = -(n * p + D) / (n * v)
             float t = -distold / (position.p2 * m.vel);
 
             // Actual intersection point p(t) = pos + vel t
@@ -704,16 +696,6 @@ void PACopyVertexB::Execute(ParticleEffect* effect, const float dt, float& tm_ma
             particle.posB = particle.pos;
         });
     }
-    /*
-    if (copy_vel)
-    {
-        for (u32 i = 0; i < effect->p_count; i++)
-        {
-            Particle& m = effect->particles[i];
-            m.velB = m.vel;
-        }
-    }
-    */
 }
 void PACopyVertexB::Transform(const Fmatrix&) { ; }
 //-------------------------------------------------------------------------------------------------
@@ -959,8 +941,6 @@ void PAScatter::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             {
                 pVector accel = dir / _sqrt(rSqr);
 
-                //acc.Generate(accel);
-
                 // Step velocity with acceleration
                 particle.vel += accel * (magdt / (rSqr + epsilon));
             }
@@ -1110,7 +1090,6 @@ void PAMove::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         // move
         particle.age += dt;
         particle.posB = particle.pos;
-        //        m.velB 	= m.vel;
         particle.pos += particle.vel * dt;
     });
 }

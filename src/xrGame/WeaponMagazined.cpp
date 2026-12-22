@@ -14,9 +14,8 @@
 #include "ActorEffector.h"
 #include "EffectorZoomInertion.h"
 #include "xrEngine/xr_level_controller.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "Common/object_broker.h"
-#include "MPPlayersBag.h"
 #include "ui/UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "game_object_space.h"
@@ -44,7 +43,6 @@ CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType) : CWeapon(), m_bStope
 
     m_bFireSingleShot = false;
     m_iShotNum = 0;
-    m_fOldBulletSpeed = 0;
     m_iQueueSize = WEAPON_ININITE_QUEUE;
     m_magazine_flags.zero();
     m_condition_coeff = 1.f;
@@ -125,8 +123,6 @@ void CWeaponMagazined::Load(LPCSTR section)
     m_magazine_flags.set(mfAlwaysLoad, READ_IF_EXISTS(pSettings, r_bool, section, "always_load", false));
 
     m_iBaseDispersionedBulletsCount = READ_IF_EXISTS(pSettings, r_u8, section, "base_dispersioned_bullets_count", 0);
-    m_fBaseDispersionedBulletsSpeed =
-        READ_IF_EXISTS(pSettings, r_float, section, "base_dispersioned_bullets_speed", m_fStartBulletSpeed);
 
     if (pSettings->line_exist(section, "fire_modes"))
     {
@@ -230,7 +226,7 @@ bool CWeaponMagazined::TryReload()
             return true;
         }
 
-        if (IsGameTypeSingle() && ParentIsActor())
+        if (ParentIsActor())
         {
             int AC = GetSuitableAmmoTotal();
             Actor()->callback(GameObject::eWeaponNoAmmoAvailable)(lua_game_object(), AC);
@@ -274,17 +270,17 @@ bool CWeaponMagazined::TryReload()
 bool CWeaponMagazined::IsAmmoAvailable()
 {
     if (GetAmmoForReload(m_ammoTypes[m_ammoType].c_str()))
-        return (true);
+        return true;
     else
         for (u32 i = 0; i < m_ammoTypes.size(); ++i)
             if (GetAmmoForReload(m_ammoTypes[i].c_str()))
-                return (true);
-    return (false);
+                return true;
+    return false;
 }
 
 void CWeaponMagazined::OnMagazineEmpty()
 {
-    if (IsGameTypeSingle() && ParentIsActor())
+    if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
         Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
@@ -342,7 +338,7 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
-    if (IsGameTypeSingle() && ParentIsActor())
+    if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
         Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
@@ -475,7 +471,7 @@ void CWeaponMagazined::ReloadMagazine()
     SetConditionType(GetConditionType() & ~eWeaponConditionMagazineRemoved);
 
     //выкинуть коробку патронов, если она пустая
-    if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr && OnServer())
+    if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr)
         m_pCurrentAmmo->SetDropManual(true);
 
     if (iMagazineSize > iAmmoElapsed)
@@ -563,7 +559,6 @@ void CWeaponMagazined::UpdateSounds()
     Fvector P = get_LastFP();
     m_sounds.SetPosition("sndShow", P);
     m_sounds.SetPosition("sndHide", P);
-    //. nah	m_sounds.SetPosition("sndShot", P);
     m_sounds.SetPosition("sndReload", P);
 
     if (m_sounds.FindSoundItem("sndReloadEmpty", false))
@@ -573,7 +568,6 @@ void CWeaponMagazined::UpdateSounds()
     if (m_sounds.FindSoundItem("sndFireMode", false))
         m_sounds.SetPosition("sndFireMode", P);
 
-    //. nah	m_sounds.SetPosition("sndEmptyClick", P);
 }
 
 void CWeaponMagazined::state_Fire(float dt)
@@ -591,12 +585,6 @@ void CWeaponMagazined::state_Fire(float dt)
             StopShooting();
             return;
         }
-        if (smart_cast<CMPPlayersBag*>(H_Parent()) != nullptr)
-        {
-            Msg("! WARNING: state_Fire of object [%d][%s] while parent is CMPPlayerBag...", ID(), cNameSect().c_str());
-            return;
-        }
-
         CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
         if (nullptr == io->inventory().ActiveItem())
         {
@@ -684,17 +672,6 @@ void CWeaponMagazined::state_Fire(float dt)
 
     if (fShotTimeCounter < 0)
     {
-        /*
-                if(bDebug && H_Parent() && (H_Parent()->ID() != Actor()->ID()))
-                {
-                    Msg("stop shooting w=[%s] magsize=[%d] sshot=[%s] qsize=[%d] shotnum=[%d]",
-                            IsWorking()?"true":"false",
-                            m_magazine.size(),
-                            m_bFireSingleShot?"true":"false",
-                            m_iQueueSize,
-                            m_iShotNum);
-                }
-        */
         if (iAmmoElapsed == 0)
             OnMagazineEmpty();
 
@@ -982,8 +959,6 @@ void CWeaponMagazined::OnAnimationEnd(u32 state)
 void CWeaponMagazined::switch2_Idle()
 {
     m_iShotNum = 0;
-    if (m_fOldBulletSpeed != 0.f)
-        SetBulletSpeed(m_fOldBulletSpeed);
 
     SetPending(false);
     PlayAnimIdle();
@@ -1031,8 +1006,6 @@ void CWeaponMagazined::switch2_Fire()
     m_bFireSingleShot = true;
     m_iShotNum = 0;
 
-    if ((OnClient() || Level().IsDemoPlay()) && !IsWorking())
-        FireStart();
 }
 
 void CWeaponMagazined::switch2_Empty()
@@ -1197,7 +1170,6 @@ bool CWeaponMagazined::CanDetach(const char* item_section_name)
         }
         return false;
     }
-    //	   return true;
     else if (m_eSilencerStatus == ALife::eAddonAttachable &&
         0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer) &&
         !HasConditionType(eWeaponConditionSilencerMount) && (m_sSilencerName == item_section_name))
@@ -1250,7 +1222,7 @@ bool CWeaponMagazined::Attach(PIItem pIItem, bool b_send_event)
 
     if (result)
     {
-        if (b_send_event && OnServer())
+        if (b_send_event)
         {
             //уничтожить подсоединенную вещь из инвентаря
             //.			pIItem->Drop					();
@@ -1347,14 +1319,6 @@ bool CWeaponMagazined::Detach(const char* item_section_name, bool b_spawn_item)
         return inherited::Detach(item_section_name, b_spawn_item);
     }
 }
-/*
-void CWeaponMagazined::LoadAddons()
-{
-    m_zoom_params.m_fIronSightZoomFactor = READ_IF_EXISTS( pSettings, r_float, cNameSect(), "ironsight_zoom_factor",
-50.0f );
-
-}
-*/
 void CWeaponMagazined::InitAddons()
 {
     m_zoom_params.m_fIronSightZoomFactor =
@@ -1364,9 +1328,6 @@ void CWeaponMagazined::InitAddons()
         shared_str scope_tex_name;
         if (m_eScopeStatus == ALife::eAddonAttachable)
         {
-            // m_scopes[cur_scope]->m_sScopeName = pSettings->r_string(cNameSect(), "scope_name");
-            // m_scopes[cur_scope]->m_iScopeX	 = pSettings->r_s32(cNameSect(),"scope_x");
-            // m_scopes[cur_scope]->m_iScopeY	 = pSettings->r_s32(cNameSect(),"scope_y");
 
             scope_tex_name = GetScopeTextureName(GetScopeName().c_str());
             m_zoom_params.m_fScopeZoomFactor = pSettings->r_float(GetScopeName(), "scope_zoom_factor");
@@ -1382,7 +1343,7 @@ void CWeaponMagazined::InitAddons()
                 xr_delete(m_UIScope);
             }
 
-            if (!GEnv.isDedicatedServer && scope_tex_name.size())
+            if (scope_tex_name.size())
             {
                 m_UIScope = xr_new<CUIWindow>("Scope UI");
                 LoadScope(scope_tex_name);
@@ -1662,14 +1623,6 @@ void CWeaponMagazined::net_Export(NET_Packet& P)
     P.w_u8(u8(m_iCurFireMode & 0x00ff));
 }
 
-void CWeaponMagazined::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-
-    m_iCurFireMode = P.r_u8();
-    SetQueueSize(GetCurrentFireMode());
-}
-
 bool CWeaponMagazined::GetBriefInfo(II_BriefInfo& info)
 {
     // An item on its way out of the inventory (released, or taken by a script) has none any more.
@@ -1789,8 +1742,6 @@ bool CWeaponMagazined::install_upgrade_impl(LPCSTR section, bool test)
 
     result |= process_if_exists_set(
         section, "base_dispersioned_bullets_count", &CInifile::r_s32, m_iBaseDispersionedBulletsCount, test);
-    result |= process_if_exists_set(
-        section, "base_dispersioned_bullets_speed", &CInifile::r_float, m_fBaseDispersionedBulletsSpeed, test);
 
     // sounds (name of the sound, volume (0.0 - 1.0), delay (sec))
     result2 = process_if_exists_set(section, "snd_draw", &CInifile::r_string, str, test);
@@ -1887,21 +1838,4 @@ float CWeaponMagazined::GetFireDispersion(float cartridge_k, bool for_crosshair)
         fire_disp = inherited::GetFireDispersion(cartridge_k);
     }
     return fire_disp;
-}
-void CWeaponMagazined::FireBullet(const Fvector& pos, const Fvector& shot_dir, float fire_disp,
-    const CCartridge& cartridge, u16 parent_id, u16 weapon_id, bool send_hit)
-{
-    if (m_iBaseDispersionedBulletsCount)
-    {
-        if (m_iShotNum <= 1)
-        {
-            m_fOldBulletSpeed = GetBulletSpeed();
-            SetBulletSpeed(m_fBaseDispersionedBulletsSpeed);
-        }
-        else if (m_iShotNum > m_iBaseDispersionedBulletsCount)
-        {
-            SetBulletSpeed(m_fOldBulletSpeed);
-        }
-    }
-    inherited::FireBullet(pos, shot_dir, fire_disp, cartridge, parent_id, weapon_id, send_hit, GetAmmoElapsed());
 }

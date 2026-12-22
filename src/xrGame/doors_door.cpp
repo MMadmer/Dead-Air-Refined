@@ -204,9 +204,6 @@ void door::change_state(actor* const initiator, door_state const start_state, do
             Msg("door[%s] added initiator[%s] to keep door %s", m_object.cName().c_str(), initiator->get_name(),
                 m_target_state == door_state_open ? "open" : "closed");
 #endif // #ifdef DEBUG
-        //		if ( !xr_strcmp( "sim_default_duty_28212", initiator->get_name()) ) {
-        //			int i=0; (void)i;
-        //		}
         change_state(initiator); //Alundaio: Pass the initiator! We need to know who is trying to open door!
         return;
     }
@@ -218,9 +215,6 @@ void door::change_state(actor* const initiator, door_state const start_state, do
             Msg("door[%s] added initiator[%s] to keep door %s", m_object.cName().c_str(), initiator->get_name(),
                 m_target_state == door_state_open ? "open" : "closed");
 #endif // #ifdef DEBUG
-        //		if ( !xr_strcmp( "sim_default_duty_28212", initiator->get_name()) ) {
-        //			int i=0; (void)i;
-        //		}
         VERIFY(std::find(m_initiators.begin(), m_initiators.end(), initiator) == m_initiators.end());
         m_initiators.push_back(initiator);
         return;
@@ -236,9 +230,6 @@ void door::change_state(actor* const initiator, door_state const start_state, do
             Msg("door[%s] removed initiator[%s] to keep door %s", m_object.cName().c_str(), initiator->get_name(),
                 m_target_state == door_state_open ? "open" : "closed");
 #endif // #ifdef DEBUG
-        //		if ( !xr_strcmp( "sim_default_duty_28212", initiator->get_name()) ) {
-        //			int i=0; (void)i;
-        //		}
         m_initiators.erase(found);
     }
 
@@ -253,9 +244,6 @@ void door::change_state(actor* const initiator, door_state const start_state, do
             Msg("door[%s] restores its state to %s", m_object.cName().c_str(),
                 m_target_state == door_state_open ? "open" : "closed");
 #endif // #ifdef DEBUG
-        //		if ( !xr_strcmp( "sim_default_duty_28212", initiator->get_name()) ) {
-        //			int i=0; (void)i;
-        //		}
         change_state(initiator); //Alundaio: Pass the initiator! We need to know who is trying to open door!
     }
     else

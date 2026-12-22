@@ -61,9 +61,6 @@ CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
         cpcstr field_scale = strconcat(temp, layer_str, "_scale");
         const float scale = pSettings->read_if_exists<float>(itm->m_section_id, field_scale, 1.0f);
 
-        //cpcstr field_color = strconcat(temp, layer_str, "_color");
-        //const u32 color = READ_IF_EXISTS(pSettings, r_color, itm->m_section_id, field_color, 0);
-
         CreateLayer(section, offset, scale);
     }
     //-Alundaio
@@ -155,7 +152,6 @@ void CUIInventoryCellItem::CreateLayer(pcstr section, Fvector2 offset, float sca
     SIconLayer* layer = xr_new<SIconLayer>();
     layer->m_name = section;
     layer->offset = offset;
-    //layer->m_color = color;
     layer->m_scale = scale;
     m_layers.push_back(layer);
 }
@@ -604,7 +600,6 @@ bool CUIWeaponCellItem::EqualTo(CUICellItem* itm)
     if (!ci)
         return false;
 
-    //	bool b_addons					= ( (object()->GetAddonsState() == ci->object()->GetAddonsState()) );
     if (object()->GetAddonsState() != ci->object()->GetAddonsState())
     {
         return false;
@@ -616,7 +611,6 @@ bool CUIWeaponCellItem::EqualTo(CUICellItem* itm)
             return false;
         }
     }
-    //	bool b_place					= ( (object()->m_eItemCurrPlace == ci->object()->m_eItemCurrPlace) );
 
     return true;
 }

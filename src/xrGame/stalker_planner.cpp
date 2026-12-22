@@ -21,7 +21,6 @@
 #include "stalker_alife_actions.h"
 #include "stalker_combat_planner.h"
 
-
 using namespace StalkerDecisionSpace;
 
 CStalkerPlanner::CStalkerPlanner() : m_affect_cover(false), m_active(true) {}
@@ -105,7 +104,6 @@ void CStalkerPlanner::add_actions()
     add_operator(eWorldOperatorALifePlanner, planner);
 
     planner = xr_new<CStalkerCombatPlanner>(m_object, "combat_planner");
-    //	planner					= xr_new<CStalkerCombatPlannerNew>(m_object,"combat_planner_new");
     add_condition(planner, eWorldPropertyAlive, true);
     add_condition(planner, eWorldPropertyAnomaly, false);
     add_condition(planner, eWorldPropertyEnemy, true);

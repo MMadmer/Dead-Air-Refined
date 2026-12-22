@@ -33,13 +33,6 @@ void CUIListItem::InitTexture(pcstr tex_name)
     TextItemControl()->m_TextOffset.x = m_UIStaticItem.GetTextureRect().width();
 }
 
-/*
-void CUIListItem::Init(const char* str, float x, float y, float width, float height)
-{
-    Init(x,y,width, height);
-    SetTextST(str);
-}*/
-
 bool CUIListItem::IsHighlightText()
 {
     return CursorOverWindow();

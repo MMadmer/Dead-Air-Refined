@@ -57,7 +57,6 @@ float known_distance_sqr(const CCustomMonster& observer, const CAI_Stalker* stal
 }
 } // namespace
 
-
 CEnemyManager::CEnemyManager(CCustomMonster* object)
 {
     VERIFY(object);
@@ -138,18 +137,6 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
     // if we see object
     if (m_object->memory().visual().visible_now(object))
         penalty -= 1000.f;
-
-// if object is actor and he/she sees us
-//	if (actor) {
-//		if (smart_cast<const CActor*>(object)->memory().visual().visible_now(m_object))
-//			penalty			-= 900.f;
-//	}
-//	else {
-//		// if object is npc and it sees us
-//		const CCustomMonster	*monster = smart_cast<const CCustomMonster*>(object);
-//		if (monster && monster->memory().visual().visible_now(m_object))
-//			penalty			-= 300.f;
-//	}
 
     ai().ef_storage().non_alife().member_item() = nullptr;
     ai().ef_storage().non_alife().enemy_item() = nullptr;
@@ -380,9 +367,6 @@ bool CEnemyManager::need_update(const bool& only_wounded) const
         if (alive_enemy && m_object->is_relation_enemy(alive_enemy))
             return (true);
     }
-
-    //	if (Actor() && m_object->memory().visual().visible_now(Actor()))
-    //		return					(true);
 
     return (false);
 }

@@ -943,7 +943,7 @@ bool CUIActorMenu::SplitCell(CUICellItem* cell)
             ammo->a_elapsed = rounds;
         NET_Packet packet;
         abstract->Spawn_Write(packet, TRUE);
-        Level().Send(packet, net_flags(TRUE));
+        Level().Send(packet);
         F_entity_Destroy(abstract);
     };
 

@@ -186,19 +186,6 @@ void CResourceManager::DeleteGeom(const SGeometry* Geom)
 
 void CResourceManager::DBG_VerifyGeoms()
 {
-    /*
-    for (u32 it=0; it<v_geoms.size(); it++)
-    {
-    SGeometry* G					= v_geoms[it];
-
-    gvk::VertexElement		test	[MAX_FVF_DECL_SIZE];
-    u32						size	= 0;
-    G->dcl->GetDeclaration			(test,(unsigned int*)&size);
-    u32 vb_stride					= GetDeclVertexSize	(test,0);
-    u32 vb_stride_cached			= G->vb_stride;
-    R_ASSERT						(vb_stride == vb_stride_cached);
-    }
-    */
 }
 
 CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
@@ -237,7 +224,6 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
 
 void CResourceManager::_DeleteTexture(const CTexture* T)
 {
-    // DBG_VerifyTextures();
 
     if (0 == (T->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;

@@ -22,7 +22,6 @@
 #include "xrPhysics/IPHWorld.h"
 #include "restriction_space.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrNetServer/NET_Messages.h"
 
 SArtefactActivation::SArtefactActivation(CArtefact* af, u32 owner_id)
 {
@@ -59,8 +58,7 @@ void SArtefactActivation::Start()
     NET_Packet P;
     CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, m_af->H_Parent()->ID());
     P.w_u16(m_af->ID());
-    if (OnServer())
-        CGameObject::u_EventSend(P);
+    CGameObject::u_EventSend(P);
     m_light->set_active(true);
     ChangeEffects();
     m_in_process = true;
@@ -98,7 +96,7 @@ void SArtefactActivation::UpdateActivation()
         m_cur_state_time = 0.0f;
         ChangeEffects();
 
-        if (m_cur_activation_state == eSpawnZone && OnServer())
+        if (m_cur_activation_state == eSpawnZone)
             SpawnAnomaly();
     }
     UpdateEffects();
@@ -175,7 +173,7 @@ void SArtefactActivation::SpawnAnomaly()
     Fvector pos;
     m_af->Center(pos);
     CSE_Abstract* object = Level().spawn_item(
-        zone_sect, pos, (GEnv.isDedicatedServer) ? u32(-1) : m_af->ai_location().level_vertex_id(), 0xffff, true);
+        zone_sect, pos, m_af->ai_location().level_vertex_id(), 0xffff, true);
     CSE_ALifeAnomalousZone* AlifeZone = smart_cast<CSE_ALifeAnomalousZone*>(object);
     VERIFY(AlifeZone);
     CShapeData::shape_def _shape;
@@ -183,14 +181,13 @@ void SArtefactActivation::SpawnAnomaly()
     _shape.data.sphere.R = zone_radius;
     _shape.type = CShapeData::cfSphere;
     AlifeZone->assign_shapes(&_shape, 1);
-    if (IsGameTypeSingle() || ShadowOfChernobylMode)
-        AlifeZone->m_maxPower = zone_power;
+    AlifeZone->m_maxPower = zone_power;
     AlifeZone->m_owner_id = m_owner_id;
     AlifeZone->m_space_restrictor_type = RestrictionSpace::eRestrictorTypeNone;
 
     NET_Packet P;
     object->Spawn_Write(P, TRUE);
-    Level().Send(P, net_flags(TRUE));
+    Level().Send(P);
     F_entity_Destroy(object);
     //. #ifdef DEBUG
     Msg("artefact [%s] spawned a zone [%s] at [%f]", m_af->cName().c_str(), zone_sect, Device.fTimeGlobal);

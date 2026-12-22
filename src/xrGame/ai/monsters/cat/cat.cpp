@@ -89,7 +89,6 @@ void CCat::reinit()
     def3 = pSkel->ID_Cycle_Safe("jump_attack_2");
     VERIFY(def3);
 
-    // CJumpingAbility::reinit(def1, def2, def3);
 }
 
 void CCat::try_to_jump()
@@ -108,30 +107,8 @@ void CCat::CheckSpecParams(u32 spec_params)
 
     if ((spec_params & ASP_ROTATION_JUMP) == ASP_ROTATION_JUMP)
     {
-        // float yaw, pitch;
-        // Fvector().sub(EnemyMan.get_enemy()->Position(), Position()).getHP(yaw,pitch);
-        // yaw *= -1;
-        // yaw = angle_normalize(yaw);
-
-        // EMotionAnim anim = eAnimJumpLeft;
-        // if (from_right(yaw,movement().m_body.current.yaw)) {
-        //	anim = eAnimJumpRight;
-        //	yaw = angle_normalize(yaw + PI / 20);
-        //} else yaw = angle_normalize(yaw - PI / 20);
-
-        // anim().Seq_Add(anim);
-        // anim().Seq_Switch();
-
-        // movement().stop_linear		();
-        // movement().m_body.target.yaw = yaw;
 
         //// calculate angular speed
-        // float new_angular_velocity;
-        // float delta_yaw = angle_difference(yaw,movement().m_body.current.yaw);
-        // float time = anim().GetCurAnimTime();
-        // new_angular_velocity = delta_yaw / time;
-
-        // anim().ForceAngularSpeed(new_angular_velocity);
 
         // return;
     }

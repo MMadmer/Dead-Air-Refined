@@ -484,7 +484,7 @@ void CObjectFactory::on_tool_frame()
     {
         auto entity = Level().CurrentViewEntity();
         if (!entity)
-            entity = Level().CurrentControlEntity();
+            entity = Level().CurrentEntity();
 
         Fvector pos;
         u32  level_vertex_id = u32(-1);
@@ -547,7 +547,7 @@ void CObjectFactory::on_tool_frame()
 
                 NET_Packet P;
                 abstract->Spawn_Write(P, TRUE); // Not sure if it should be true or false (i.e. local or not)
-                Level().Send(P, net_flags(TRUE));
+                Level().Send(P);
                 F_entity_Destroy(abstract);
             }
             else if (level_vertex_id != u32(-1) && game_vertex_id != GameGraph::_GRAPH_ID(-1))

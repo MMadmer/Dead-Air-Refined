@@ -55,7 +55,6 @@ void CAI_Stalker::OnEvent(NET_Packet& P, u16 type)
         }
         else
         {
-            //				DropItemSendMessage(O);
             NET_Packet P2;
             u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
             P2.w_u16(u16(O->ID()));
@@ -139,10 +138,7 @@ void CAI_Stalker::UpdateAvailableDialogs(CPhraseDialogManager* partner)
 
 void CAI_Stalker::feel_touch_new(IGameObject* O)
 {
-    //	Msg					("FEEL_TOUCH::NEW : %s",*O->cName());
     if (!g_Alive())
-        return;
-    if (Remote())
         return;
     if ((O->GetSpatialData().type | STYPE_VISIBLEFORAI) != O->GetSpatialData().type)
         return;

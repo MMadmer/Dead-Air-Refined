@@ -25,7 +25,6 @@ void CPHElement::get_State(SPHNetState& state)
 }
 void CPHElement::set_State(const SPHNetState& state)
 {
-    // bUpdate=true;
     m_flags.set(flUpdate, TRUE);
     SetGlobalPositionDynamic(state.position);
     setQuaternion(state.quaternion);
@@ -58,11 +57,4 @@ void CPHElement::net_Export(NET_Packet& P)
     SPHNetState state;
     get_State(state);
     state.net_Export(P);
-}
-
-void CPHElement::net_Import(NET_Packet& P)
-{
-    SPHNetState state;
-    state.net_Import(P);
-    set_State(state);
 }

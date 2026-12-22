@@ -42,7 +42,6 @@ public:
     ~CCustomZone() override;
 
     bool net_Spawn(CSE_Abstract* DC) override;
-    void net_Import(NET_Packet& P) override;
     void net_Export(NET_Packet& P) override;
     void Load(LPCSTR section) override;
     void net_Destroy() override;

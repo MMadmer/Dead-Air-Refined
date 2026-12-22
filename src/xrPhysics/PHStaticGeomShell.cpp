@@ -48,7 +48,6 @@ void P_BuildStaticGeomShell(CPHStaticGeomShell* pUnbrokenObject, IPhysicsShellHo
     pUnbrokenObject->Activate(obj->ObjectXFORM());
 
     pUnbrokenObject->set_PhysicsRefObject(obj);
-    // m_pUnbrokenObject->SetPhObjectInGeomData(m_pUnbrokenObject);
     pUnbrokenObject->set_ObjectContactCallback(object_contact_callback);
     CPHCollideValidator::SetNonDynamicObject(*pUnbrokenObject);
 }
@@ -63,25 +62,19 @@ CPHStaticGeomShell* P_BuildStaticGeomShell(
 IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ObjectContactCallbackFun* object_contact_callback)
 {
     Fobb b;
-    // IRenderVisual* V=obj->ObjectVisual();
-    // R_ASSERT2(V,"need visual to build");
     IKinematics* K = obj->ObjectKinematics();
     R_ASSERT2(K, "need visual to build");
     K->CalculateBones(TRUE); //. bForce - was TRUE
 
-    // V->getVisData().box.getradius	(b.m_halfsize);
     K->GetBox().getradius(b.m_halfsize);
 
     b.xform_set(Fidentity);
     CPHStaticGeomShell* pUnbrokenObject = P_BuildStaticGeomShell(obj, object_contact_callback, b);
 
-    // IKinematics* K=smart_cast<IKinematics*>(V); VERIFY(K);
     K->CalculateBones(TRUE);
     for (u16 k = 0; k < K->LL_BoneCount(); k++)
     {
         K->LL_GetBoneInstance(k).set_callback(bctPhysics, cb, K->LL_GetBoneInstance(k).callback_param(), TRUE);
-        // K->LL_GetBoneInstance(k).Callback_overwrite = TRUE;
-        // K->LL_GetBoneInstance(k).Callback = cb;
     }
     return pUnbrokenObject;
 }

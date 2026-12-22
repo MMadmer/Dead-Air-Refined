@@ -56,7 +56,7 @@ bool world_drawn(const ScreenDecl& d)
 {
     if (d.world.empty())
         return true;
-    if (GEnv.isDedicatedServer || !GEnv.Render)
+    if (!GEnv.Render)
         return false;
     string_path file;
     return FS.exist(file, "$game_levels$", (d.world + "\\level").c_str());

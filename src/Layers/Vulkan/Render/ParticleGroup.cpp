@@ -77,7 +77,6 @@ BOOL CPGDef::Load(IReader& F)
 
 BOOL CPGDef::Load2(CInifile& ini)
 {
-    //u16 version = ini.r_u16("_group", "version");
     m_Flags.assign(ini.r_u32("_group", "flags"));
 
     m_Effects.resize(ini.r_u32("_group", "effects_count"));
@@ -424,7 +423,6 @@ void CParticleGroup::SItem::OnFrame(u32 u_dt, const CPGDef::SEffect& def, Fbox& 
             _children_free.erase(new_end, _children_free.end());
         }
     }
-    //	Msg("C: %d CS: %d",_children.size(),_children_stopped.size());
 }
 void CParticleGroup::SItem::OnDeviceCreate()
 {

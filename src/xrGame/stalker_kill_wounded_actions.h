@@ -36,7 +36,6 @@ protected:
     using inherited = CStalkerActionCombatBase;
 
 private:
-    //	float				m_speed;
 
 public:
     CStalkerActionAimWounded(CAI_Stalker* object, LPCSTR action_name = "");

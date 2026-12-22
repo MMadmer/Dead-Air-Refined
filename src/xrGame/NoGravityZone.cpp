@@ -35,8 +35,6 @@ void CNoGravityZone::switchGravity(SZoneObjectInfo& io, bool val)
         shell->set_ApplyByGravity(val);
         if (!val && gravityWasEnabled)
             shell->applyImpulse(Fvector().set(0.f, 1.f, 0.f), 0.1f);
-        // shell->SetAirResistance(0.f,0.f);
-        // shell->set_DynamicScales(1.f);
         return;
     }
     if (!io.nonalive_object)

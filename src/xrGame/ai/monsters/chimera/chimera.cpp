@@ -46,10 +46,6 @@ void CChimera::Load(LPCSTR section)
 
     //@
 
-    //IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(Visual());
-    //MotionID idle_motion_id1 = KA->LL_MotionID("stand_idle_0");
-    //MotionID idle_motion_id2 = KA->LL_MotionID("stand_idle_1");
-
     anim().AddAnim(eAnimLieIdle, "stand_idle_", -1, &velocity_none, PS_LIE);
     anim().AddAnim(eAnimSleep, "stand_idle_", -1, &velocity_none, PS_LIE);
 
@@ -84,12 +80,10 @@ void CChimera::Load(LPCSTR section)
     anim().LinkAction(ACT_SIT_IDLE, eAnimLieIdle);
     anim().LinkAction(ACT_LIE_IDLE, eAnimLieIdle);
     anim().LinkAction(ACT_WALK_FWD, eAnimWalkFwd);
-    // anim().LinkAction						(ACT_WALK_BKWD,		eAnimDragCorpse);
     anim().LinkAction(ACT_RUN, eAnimRun);
     anim().LinkAction(ACT_EAT, eAnimEat);
     anim().LinkAction(ACT_SLEEP, eAnimSleep);
     anim().LinkAction(ACT_REST, eAnimLieIdle);
-    // anim().LinkAction						(ACT_DRAG,			eAnimDragCorpse);
     anim().LinkAction(ACT_ATTACK, eAnimAttack);
     anim().LinkAction(ACT_STEAL, eAnimSteal);
     anim().LinkAction(ACT_LOOK_AROUND, eAnimLookAround);
@@ -134,14 +128,6 @@ void CChimera::reinit()
 
 void CChimera::CheckSpecParams(u32 spec_params)
 {
-    // 	if ( (spec_params & ASP_THREATEN) == ASP_THREATEN )
-    // 	{
-    // 		anim().SetCurAnim(eAnimThreaten);
-    // 	}
-    // 	if ( (spec_params & ASP_ATTACK_RUN) == ASP_ATTACK_RUN )
-    // 	{
-    // 		anim().SetCurAnim(eAnimAttackRun);
-    // 	}
 }
 
 void CChimera::HitEntityInJump(const CEntity* pEntity)

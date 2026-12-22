@@ -369,9 +369,6 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     else
         m_ttl = u32(-1);
 
-    if (!IsGameTypeSingle())
-        m_zone_flags.set(eSpawnBlowoutArtefacts, false);
-
     m_TimeToDisable = Z->m_disabled_time * 1000;
     m_TimeToEnable = Z->m_enabled_time * 1000;
     m_TimeShift = Z->m_start_time_shift * 1000;
@@ -392,7 +389,6 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 
         if (m_zone_flags.test(eIdleLightVolumetric))
         {
-            // m_pIdleLight->set_type				(IRender_Light::SPOT);
             m_pIdleLight->set_volumetric(true);
             m_pIdleLight->set_volumetric_quality(m_fLightVolumetricQuality);
             m_pIdleLight->set_volumetric_intensity(m_fLightVolumetricIntensity);
@@ -456,7 +452,6 @@ void CCustomZone::net_Destroy()
     m_ObjectInfoMap.clear();
 }
 
-void CCustomZone::net_Import(NET_Packet& P) { inherited::net_Import(P); }
 void CCustomZone::net_Export(NET_Packet& P) { inherited::net_Export(P); }
 bool CCustomZone::IdleState()
 {
@@ -627,11 +622,6 @@ void CCustomZone::shedule_Update(u32 dt)
 
     UpdateOnOffState();
 
-    if (!IsGameTypeSingle() && Local())
-    {
-        if (Device.dwTimeGlobal > m_ttl)
-            DestroyObject();
-    }
 }
 
 void CCustomZone::CheckForAwaking()
@@ -642,8 +632,6 @@ void CCustomZone::CheckForAwaking()
 
 void CCustomZone::feel_touch_new(IGameObject* O)
 {
-    //	if(smart_cast<CActor*>(O) && O == Level().CurrentEntity())
-    //					m_pLocalActor	= smart_cast<CActor*>(O);
 
     CGameObject* pGameObject = smart_cast<CGameObject*>(O);
     CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(pGameObject);
@@ -1306,14 +1294,11 @@ void CCustomZone::OnStateSwitch(EZoneState new_state)
 
 void CCustomZone::SwitchZoneState(EZoneState new_state)
 {
-    if (OnServer())
-    {
-        // !!! Just single entry for given state !!!
-        NET_Packet P;
-        u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
-        P.w_u8(u8(new_state));
-        u_EventSend(P);
-    };
+    // !!! Just single entry for given state !!!
+    NET_Packet P;
+    u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
+    P.w_u8(u8(new_state));
+    u_EventSend(P);;
 
     m_iPreviousStateTime = m_iStateTime = 0;
 }
@@ -1374,15 +1359,12 @@ void CCustomZone::BornArtefact()
     VERIFY(pArtefact);
     m_SpawnedArtefacts.pop_back();
 
-    if (Local())
+    if (pArtefact->H_Parent() && pArtefact->H_Parent()->ID() == this->ID()) //. todo: need to remove on actual message parsing
     {
-        if (pArtefact->H_Parent() && pArtefact->H_Parent()->ID() == this->ID()) //. todo: need to remove on actual message parsing
-        {
-            NET_Packet P;
-            u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
-            P.w_u16(pArtefact->ID());
-            u_EventSend(P);
-        }
+        NET_Packet P;
+        u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
+        P.w_u16(pArtefact->ID());
+        u_EventSend(P);
     }
 }
 
@@ -1433,7 +1415,7 @@ void CCustomZone::SpawnArtefact() const
     Fvector pos;
     Center(pos);
     Level().spawn_item(m_ArtefactSpawn[i].section.c_str(), pos,
-        GEnv.isDedicatedServer ? u32(-1) : ai_location().level_vertex_id(), ID());
+        ai_location().level_vertex_id(), ID());
 }
 
 void CCustomZone::StartWind()
@@ -1492,20 +1474,17 @@ u32 CCustomZone::ef_weapon_type() const
 void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, float hit_power, s16 bone_id,
     const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type)
 {
-    if (OnServer())
-    {
-        if (m_owner_id != u32(-1))
-            id_from = (u16)m_owner_id;
+    if (m_owner_id != u32(-1))
+        id_from = (u16)m_owner_id;
 
-        NET_Packet l_P;
-        Fvector hdir = hit_dir;
-        SHit Hit = SHit(hit_power, hdir, this, bone_id, pos_in_bone, hit_impulse, hit_type, 0.0f, false);
-        Hit.GenHeader(GE_HIT, id_to);
-        Hit.whoID = id_from;
-        Hit.weaponID = this->ID();
-        Hit.Write_Packet(l_P);
-        u_EventSend(l_P);
-    };
+    NET_Packet l_P;
+    Fvector hdir = hit_dir;
+    SHit Hit = SHit(hit_power, hdir, this, bone_id, pos_in_bone, hit_impulse, hit_type, 0.0f, false);
+    Hit.GenHeader(GE_HIT, id_to);
+    Hit.whoID = id_from;
+    Hit.weaponID = this->ID();
+    Hit.Write_Packet(l_P);
+    u_EventSend(l_P);;
 }
 
 void CCustomZone::net_Relcase(IGameObject* O)
@@ -1635,7 +1614,7 @@ void CCustomZone::GoEnabledState()
 bool CCustomZone::feel_touch_on_contact(IGameObject* O)
 {
     if ((spatial.type | STYPE_VISIBLEFORAI) != spatial.type)
-        return (false);
+        return false;
 
     return (inherited::feel_touch_on_contact(O));
 }
@@ -1662,18 +1641,6 @@ void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius)
         radius = sr;
         return;
     }
-    /*
-        //2nd quick test
-        Fvector				SC;
-        float				dist2;
-        XF.transform_tiny	(SC,CFORM()->getSphere().P);
-        dist2				= P.distance_to(SC);
-        if(dist2>sr)
-        {
-            radius		= sr;
-            return;
-        }
-    */
     // full test
     const Fmatrix& XF = XFORM();
     xr_vector<CCF_Shape::shape_def>& Shapes = Sh->Shapes();

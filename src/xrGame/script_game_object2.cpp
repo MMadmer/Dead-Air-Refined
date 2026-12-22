@@ -404,7 +404,6 @@ void CScriptGameObject::SetNpcPosition(Fvector pos)
         if (obj->animation_movement_controlled())
             obj->destroy_anim_mov_ctrl();
         obj->ForceTransform(F);
-        //		actor->XFORM().c = pos;
     }
     else
         GEnv.ScriptEngine->script_log(LuaMessageType::Error,
@@ -417,7 +416,6 @@ void CScriptGameObject::SetActorDirection(float dir)
     if (actor)
     {
         actor->cam_Active()->Set(dir, 0, 0);
-        //		actor->XFORM().setXYZ(0,dir,0);
     }
     else
         GEnv.ScriptEngine->script_log(

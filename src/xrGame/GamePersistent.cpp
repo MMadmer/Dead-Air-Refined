@@ -22,7 +22,6 @@
 
 #include "ActorEffector.h"
 #include "Actor.h"
-#include "Spectator.h"
 
 #include "xrUICore/XML/UITextureMaster.h"
 
@@ -115,10 +114,7 @@ void CGamePersistent::OnAppStart()
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
-    if (GEnv.isDedicatedServer)
-        m_pLoadingScreen = xr_new<NullLoadingScreen>();
-    else
-        m_pLoadingScreen = xr_new<UILoadingScreen>();
+    m_pLoadingScreen = xr_new<UILoadingScreen>();
     StartupProfileCheckpoint("Game UI and main menu created");
 
     inherited::OnAppStart();
@@ -164,41 +160,11 @@ void CGamePersistent::OnGameStart()
     UpdateGameType();
 }
 
-LPCSTR GameTypeToString(EGameIDs gt, bool bShort)
-{
-    switch (gt)
-    {
-    case eGameIDSingle:             return "single";
-    case eGameIDDeathmatch:         return (bShort) ? "dm"  : "deathmatch";
-    case eGameIDTeamDeathmatch:     return (bShort) ? "tdm" : "teamdeathmatch";
-    case eGameIDArtefactHunt:       return (bShort) ? "ah"  : "artefacthunt";
-    case eGameIDCaptureTheArtefact: return (bShort) ? "cta" : "capturetheartefact";
-    case eGameIDDominationZone:     return (bShort) ? "dz"  : "dominationzone";
-    case eGameIDTeamDominationZone: return (bShort) ? "tdz" : "teamdominationzone";
-    default: return "---";
-    }
-}
-
-LPCSTR GameTypeToStringEx(u32 gt, bool bShort)
-{
-    switch (gt)
-    {
-    case eGameIDTeamDeathmatch_SoC: gt = eGameIDTeamDeathmatch; break;
-    case eGameIDArtefactHunt_SoC: gt = eGameIDArtefactHunt; break;
-    }
-    return GameTypeToString(static_cast<EGameIDs>(gt), bShort);
-}
-
 void CGamePersistent::UpdateGameType()
 {
     inherited::UpdateGameType();
 
-    m_game_params.m_e_game_type = ParseStringToGameType(m_game_params.m_game_type);
-
-    if (m_game_params.m_e_game_type == eGameIDSingle)
-        g_current_keygroup = _sp;
-    else
-        g_current_keygroup = _mp;
+    m_game_params.m_e_game_type = xr_strcmp(m_game_params.m_game_type, "single") ? eGameIDNoGame : eGameIDSingle;
 }
 
 void CGamePersistent::OnGameEnd()
@@ -211,7 +177,7 @@ void CGamePersistent::OnGameEnd()
 
 void CGamePersistent::WeathersUpdate()
 {
-    if (g_pGameLevel && !GEnv.isDedicatedServer)
+    if (g_pGameLevel)
     {
         CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
         BOOL bIndoor = TRUE;
@@ -254,7 +220,6 @@ void CGamePersistent::WeathersUpdate()
                     VERIFY(snd._handle());
                     const u32 _length_ms = iFloor(snd.get_length_sec() * 1000.0f);
                     ambient_sound_next_time[idx] = Device.dwTimeGlobal + _length_ms + ch.get_rnd_sound_time();
-                    //Msg("- Playing ambient sound channel [%s] file[%s]", ch.m_load_section.c_str(), snd._handle()->file_name());
                 }
             }
 
@@ -397,7 +362,7 @@ void CGamePersistent::start_logo_intro()
     if (Device.dwPrecacheFrame == 0)
     {
         m_intro_event = nullptr;
-        if (!GEnv.isDedicatedServer && notLoadingLevel)
+        if (notLoadingLevel)
         {
             VERIFY(!m_intro);
             m_intro = xr_new<CUISequencer>();
@@ -417,7 +382,7 @@ extern int g_auto_continue_on_load;
 void CGamePersistent::game_loaded()
 {
     const bool canContinueSinglePlayer = g_pGameLevel && g_pGameLevel->bReady &&
-        load_screen_renderer.NeedsUserInput() && m_game_params.m_e_game_type == eGameIDSingle;
+        load_screen_renderer.NeedsUserInput();
     const bool waitForInput = canContinueSinglePlayer && !g_auto_continue_on_load;
     const u32 finalPrecacheFrame = waitForInput ? 2u : 0u;
     if (Device.dwPrecacheFrame > finalPrecacheFrame)
@@ -515,7 +480,7 @@ void CGamePersistent::OnFrame()
     CALifeStorageManager::process_async_save_completions();
 
     const bool canPrepareLoadContinuation = g_pGameLevel && g_pGameLevel->bReady &&
-        load_screen_renderer.NeedsUserInput() && m_game_params.m_e_game_type == eGameIDSingle;
+        load_screen_renderer.NeedsUserInput();
     if (canPrepareLoadContinuation && Device.dwPrecacheFrame <= 5 && m_intro_event.empty() && !m_intro)
     {
         LoadTitle();
@@ -538,15 +503,12 @@ void CGamePersistent::OnFrame()
 #ifdef DEBUG
     ++m_frame_counter;
 #endif
-    if (!GEnv.isDedicatedServer)
+    if (!m_intro_event.empty())
+        m_intro_event();
+    else if (!m_intro)
     {
-        if (!m_intro_event.empty())
-            m_intro_event();
-        else if (!m_intro)
-        {
-            if (Device.dwPrecacheFrame == 0)
-                load_screen_renderer.Stop();
-        }
+        if (Device.dwPrecacheFrame == 0)
+            load_screen_renderer.Stop();
     }
     if (!m_pMainMenu->IsActive())
         m_pMainMenu->DestroyInternal(false);
@@ -569,20 +531,12 @@ void CGamePersistent::OnFrame()
 
     if (Device.Paused())
     {
-        if (Level().IsDemoPlay())
-        {
-            CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
-            if (tmp_spectr)
-            {
-                tmp_spectr->UpdateCL(); // updating spectator in pause (pause ability of demo play)
-            }
-        }
-        if (Level().CurrentViewEntity() && IsGameTypeSingle())
+        if (Level().CurrentViewEntity())
         {
             if (!g_actor || (g_actor->ID() != Level().CurrentViewEntity()->ID()))
             {
                 CCustomMonster* custom_monster = smart_cast<CCustomMonster*>(Level().CurrentViewEntity());
-                if (custom_monster) // can be spectator in multiplayer
+                if (custom_monster)
                     custom_monster->UpdateCamera();
             }
             else
@@ -681,9 +635,9 @@ void CGamePersistent::OnFrame()
     UpdateDof();
 }
 
-#include "game_sv_single.h"
+#include "game_sv_base.h"
 #include "xrServer.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIPdaWnd.h"
 #include "voxel_terrain_game.h"
@@ -713,9 +667,7 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         pstr saved_name = (pstr)(P1);
 
         Level().remove_objects();
-        game_sv_Single* game = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
-        R_ASSERT(game);
-        game->restart_simulator(saved_name);
+        Level().Server->GetGameState()->restart_simulator(saved_name);
         VoxelGame::OnLevelLoaded();
         xr_free(saved_name);
         return;
@@ -756,14 +708,7 @@ void CGamePersistent::OnAppActivate()
     if (psDeviceFlags.test(rsAlwaysActive))
         return;
 
-    bool bIsMP = (g_pGameLevel && Level().game && GameID() != eGameIDSingle);
-    bIsMP &= !Device.Paused();
-
-    if (!bIsMP)
-        Device.Pause(FALSE, !bRestorePause, TRUE, "CGP::OnAppActivate");
-    else
-        Device.Pause(FALSE, TRUE, TRUE, "CGP::OnAppActivate MP");
-
+    Device.Pause(FALSE, !bRestorePause, TRUE, "CGP::OnAppActivate");
     bEntryFlag = TRUE;
 }
 
@@ -772,19 +717,8 @@ void CGamePersistent::OnAppDeactivate()
     if (!bEntryFlag || psDeviceFlags.test(rsAlwaysActive))
         return;
 
-    bool bIsMP = (g_pGameLevel && Level().game && GameID() != eGameIDSingle);
-
-    bRestorePause = FALSE;
-
-    if (!bIsMP)
-    {
-        bRestorePause = Device.Paused();
-        Device.Pause(TRUE, TRUE, TRUE, "CGP::OnAppDeactivate");
-    }
-    else
-    {
-        Device.Pause(TRUE, FALSE, TRUE, "CGP::OnAppDeactivate MP");
-    }
+    bRestorePause = Device.Paused();
+    Device.Pause(TRUE, TRUE, TRUE, "CGP::OnAppDeactivate");
     bEntryFlag = FALSE;
 }
 
@@ -802,7 +736,6 @@ void CGamePersistent::OnRenderPPUI_main()
 
 void CGamePersistent::OnRenderPPUI_PP() { MainMenu()->OnRenderPPUI_PP(); }
 
-bool CGamePersistent::CanBePaused() { return IsGameTypeSingle() || (g_pGameLevel && Level().IsDemoPlay()); }
 void CGamePersistent::SetPickableEffectorDOF(bool bSet)
 {
     m_bPickableDOF = bSet;

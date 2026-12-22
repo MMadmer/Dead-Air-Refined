@@ -182,11 +182,6 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
         return;
     }
 
-    // verify relation
-    // if (positive(I->fuzzy) && I->O->Position().similar(I->cp_LR_dst,lr_granularity) &&
-    // P.similar(I->cp_LR_src,lr_granularity))
-    // continue;
-
     I->cp_LR_dst = I->O->Position();
     I->cp_LR_src = P;
     I->cp_LAST = I->O->get_last_local_point_on_mesh(I->cp_LP, I->bone_id);
@@ -218,7 +213,6 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
         {
             // similar with previous query
             feel_params.vis = I->Cache_vis;
-            // Log("cache 0");
         }
         else
         {
@@ -226,7 +220,6 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
             if (CDB::TestRayTri(P, D, I->Cache.verts, _u, _v, _range, false) && (_range > 0 && _range < f))
             {
                 feel_params.vis = 0.f;
-                // Log("cache 1");
             }
             else
             {
@@ -245,14 +238,10 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
                 }
                 else
                 {
-                    // feel_params.vis = 0.f;
-                    // I->Cache_vis = feel_params.vis ;
                     I->Cache.set(P, D, f, false);
                 }
-                // Log("query");
             }
         }
-        // Log("Vis",feel_params.vis);
         r_spatial.clear();
         g_pGamePersistent->SpatialSpace.q_ray(r_spatial, 0, STYPE_VISIBLEFORAI, P, D, f);
 

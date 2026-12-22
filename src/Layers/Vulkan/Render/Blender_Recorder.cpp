@@ -110,14 +110,6 @@ void CBlender_Compile::_cpp_Compile(ShaderElement* _SH)
 
     bUseSteepParallax =
         RImplementation.Resources->m_textures_description.UseSteepParallax(base) && BT->canUseSteepParallax();
-/*
-    if (DEV->m_textures_description.UseSteepParallax(base))
-    {
-        bool bSteep = BT->canUseSteepParallax();
-        DEV->m_textures_description.UseSteepParallax(base);
-        bUseSteepParallax = true;
-    }
-*/
     TessMethod = 0;
 
     // Compile
@@ -132,7 +124,6 @@ void CBlender_Compile::SetParams(int iPriority, bool bStrictB2F)
     {
         VERIFY(1 == (SH->flags.iPriority / 2));
     }
-    // SH->Flags.bLighting		= FALSE;
 }
 
 //
@@ -203,10 +194,6 @@ void CBlender_Compile::PassSET_ZB(BOOL bZTest, BOOL bZWrite, BOOL bInvertZTest)
         bZWrite = FALSE;
     RS.SetRS(gvk::RS_ZFUNC, bZTest ? (bInvertZTest ? gvk::CMP_GREATER : gvk::CMP_LESSEQUAL) : gvk::CMP_ALWAYS);
     RS.SetRS(gvk::RS_ZWRITEENABLE, BC(bZWrite));
-    /*
-    if (bZWrite || bZTest)				RS.SetRS	(gvk::RS_ZENABLE,	gvk::ZB_TRUE);
-    else								RS.SetRS	(gvk::RS_ZENABLE,	gvk::ZB_FALSE);
-    */
 }
 
 void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
@@ -249,7 +236,6 @@ void CBlender_Compile::PassSET_LightFog(BOOL bLight, BOOL bFog)
 {
     RS.SetRS(gvk::RS_LIGHTING, BC(bLight));
     RS.SetRS(gvk::RS_FOGENABLE, BC(bFog));
-    // SH->Flags.bLighting				|= !!bLight;
 }
 
 //
@@ -298,7 +284,6 @@ void CBlender_Compile::Stage_Texture(LPCSTR name, u32, u32 fmin, u32 fmip, u32 f
         N = lst[id].c_str();
     }
     passTextures.emplace_back(Stage(), ref_texture(RImplementation.Resources->_CreateTexture(N)));
-    //	i_Address				(Stage(),address);
     i_Filter(Stage(), fmin, fmip, fmag);
 }
 void CBlender_Compile::Stage_Matrix(LPCSTR name, int iChannel)

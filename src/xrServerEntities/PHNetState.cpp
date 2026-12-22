@@ -24,12 +24,6 @@ static void r_vec_q8(src& P, Fvector& vec, const Fvector& min, const Fvector& ma
 }
 static void w_qt_q8(NET_Packet& P, const Fquaternion& q)
 {
-    // Fvector Q;
-    // Q.set(q.x,q.y,q.z);
-    // if(q.w<0.f)	Q.invert();
-    // P.w_float_q8(Q.x,-1.f,1.f);
-    // P.w_float_q8(Q.y,-1.f,1.f);
-    // P.w_float_q8(Q.z,-1.f,1.f);
     ///////////////////////////////////////////////////
     P.w_float_q8(q.x, -1.f, 1.f);
     P.w_float_q8(q.y, -1.f, 1.f);
@@ -38,22 +32,12 @@ static void w_qt_q8(NET_Packet& P, const Fquaternion& q)
 
     ///////////////////////////////////////////
 
-    // P.w_float_q8(q.x,-1.f,1.f);
-    // P.w_float_q8(q.y,-1.f,1.f);
-    // P.w_float_q8(q.z,-1.f,1.f);
-    // P.w(sign())
 }
 
 template <typename src>
 static void r_qt_q8(src& P, Fquaternion& q)
 {
     //// x^2 + y^2 + z^2 + w^2 = 1
-    // P.r_float_q8(q.x,-1.f,1.f);
-    // P.r_float_q8(q.y,-1.f,1.f);
-    // P.r_float_q8(q.z,-1.f,1.f);
-    // float w2=1.f-q.x*q.x-q.y*q.y-q.z*q.z;
-    // w2=w2<0.f ? 0.f : w2;
-    // q.w=_sqrt(w2);
     /////////////////////////////////////////////////////
     ///////////////////////////////////////////////////
     q.x = P.r_float_q8(-1.f, 1.f);
@@ -71,12 +55,8 @@ static void r_qt_q8(src& P, Fquaternion& q)
 void SPHNetState::net_Export(NET_Packet& P)
 {
     P.w_vec3(linear_vel);
-    // P.w_vec3(angular_vel);
-    // P.w_vec3(force);
-    // P.w_vec3(torque);
     P.w_vec3(position);
     P.w_vec4(*((Fvector4*)&quaternion));
-    // P.w_vec4(*((Fvector4*)&previous_quaternion));
     P.w_u8((u8)enabled);
 }
 template <typename src>
@@ -107,15 +87,8 @@ void SPHNetState::net_Load(IReader& P)
 }
 void SPHNetState::net_Save(NET_Packet& P, const Fvector& min, const Fvector& max)
 {
-    // P.w_vec3(linear_vel);
-    // P.w_vec3(angular_vel);
-    // P.w_vec3(force);
-    // P.w_vec3(torque);
-    // P.w_vec3(position);
     w_vec_q8(P, position, min, max);
     w_qt_q8(P, quaternion);
-    // P.w_vec4(*((Fvector4*)&quaternion));
-    // P.w_vec4(*((Fvector4*)&previous_quaternion));
     P.w_u8((u8)enabled);
 }
 template <typename src>

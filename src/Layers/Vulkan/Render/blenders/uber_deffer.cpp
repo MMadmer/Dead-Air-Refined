@@ -191,21 +191,6 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         if (ps_define)
             RImplementation.clearAllShaderOptions();
     }
-    // C.r_Sampler("s_base", C.L_textures[0], false, gvk::TADDRESS_WRAP,
-    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
-    // gvk::TEXF_ANISOTROPIC);
-    // C.r_Sampler("s_bumpX", fnameB, false, gvk::TADDRESS_WRAP,
-    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
-    // gvk::TEXF_ANISOTROPIC); // should be before base bump
-    // C.r_Sampler("s_bump", fnameA, false, gvk::TADDRESS_WRAP,
-    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
-    // gvk::TEXF_ANISOTROPIC);
-    // C.r_Sampler("s_bumpD", dt, false, gvk::TADDRESS_WRAP,
-    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
-    // gvk::TEXF_ANISOTROPIC);
-    // C.r_Sampler("s_detail", dt, false, gvk::TADDRESS_WRAP,
-    // gvk::TEXF_ANISOTROPIC, gvk::TEXF_LINEAR,
-    // gvk::TEXF_ANISOTROPIC);
     C.r_dx11Texture("s_base", C.L_textures[0]);
     C.r_dx11Texture("s_bumpX", fnameB); // should be before base bump
     C.r_dx11Texture("s_bump", fnameA);
@@ -241,8 +226,6 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     C.r_dx11Sampler("smp_rtlinear");
     if (lmap)
     {
-        // C.r_Sampler("s_hemi", C.L_textures[2], false, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE,
-        // gvk::TEXF_LINEAR);
         C.r_dx11Texture("s_hemi", C.L_textures[2]);
         C.r_dx11Sampler("smp_rtlinear");
     }

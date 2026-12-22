@@ -331,8 +331,6 @@ bool CAviPlayerCustom::GetFrame(u8** pDest)
     u32 dwCurrFrame;
     dwCurrFrame = CalcFrame();
 
-    //** debug dwCurrFrame = 112;
-
     // Если заданный кадр равен предидущему
     if (dwCurrFrame == m_dwFrameCurrent)
     {

@@ -37,7 +37,7 @@ private:
     std::unique_ptr<SaveRequestQueue> m_save_requests;
 
 public:
-    CALifeStorageManager(IPureServer* server, LPCSTR section);
+    CALifeStorageManager(xrServer* server, LPCSTR section);
     virtual ~CALifeStorageManager();
     static bool process_async_save_completions();
     static bool wait_for_pending_saves();

@@ -61,7 +61,6 @@ public:
     void SetGradient(float fMaxRadius, float fOpacity, pcstr tex_name, pcstr sh_name);
     void SetSource(float fRadius, bool ign_color, pcstr tex_name, pcstr sh_name);
     void AddFlare(float fRadius, float fOpacity, float fPosition, pcstr tex_name, pcstr sh_name);
-    // ref_shader CreateShader (pcstr tex_name, pcstr sh_name);
 
     shared_str section;
 

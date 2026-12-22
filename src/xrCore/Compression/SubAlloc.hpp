@@ -54,9 +54,7 @@ static u8 *HeapStart, *pText, *UnitsStart, *LoUnit, *HiUnit;
 
 inline void PrefetchData(void* Addr)
 {
-#if defined(_USE_PREFETCHING)
     [[maybe_unused]] u8 PrefetchByte = *(volatile u8*)Addr;
-#endif
 }
 
 inline void BLK_NODE::insert(void* pv, int NU)

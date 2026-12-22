@@ -259,8 +259,6 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
                 if (t.z < depth)
                     depth = t.z;
             }
-            // Msg  ("bb(%s): (%f,%f)-(%f,%f), d=%f", PORTAL->bDualRender?"true":"false",bb.min.x, bb.min.y, bb.max.x,
-            // bb.max.y,depth);
             if (depth < EPS)
             {
                 scissor = R_scissor;

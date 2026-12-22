@@ -8,7 +8,7 @@
 #include "ActorBackpack.h"
 
 #include "Level.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ActorCondition.h"
 #include "game_cl_base.h"
 #include "WeaponMagazined.h"
@@ -104,7 +104,7 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
 
     // Зажало-ли меня/уперся - не двигаюсь
     if (((character_physics_support()->movement()->GetVelocityActual() < 0.2f) &&
-            (!(mstate_real & (mcFall | mcJump)))) ||
+            !(mstate_real & (mcFall | mcJump))) ||
         character_physics_support()->movement()->bSleep)
     {
         mstate_real &= ~mcAnyMove;
@@ -153,7 +153,7 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
         mstate_real ^= mcAccel;
     };
 
-    if (this == Level().CurrentControlEntity())
+    if (this == Level().CurrentEntity())
     {
         bool bOnClimbNow = !!(mstate_real & mcClimb);
         bool bOnClimbOld = !!(mstate_old & mcClimb);
@@ -384,7 +384,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         } //(mstate_real&mcAnyMove)
     } // peOnGround || peAtWall
 
-    if (IsGameTypeSingle() && cam_eff_factor > EPS)
+    if (cam_eff_factor > EPS)
     {
         pcstr stateAnimation{};
 
@@ -405,9 +405,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
 
         if (stateAnimation)
         { // play moving cam effect
-            auto* control_entity = smart_cast<CActor*>(Level().CurrentControlEntity());
-            R_ASSERT2(control_entity, "current control entity is NULL");
-            CEffectorCam* ec = control_entity->Cameras().GetCamEffector(eCEActorMoving);
+            CEffectorCam* ec = Cameras().GetCamEffector(eCEActorMoving);
             if (!ec)
             {
                 string_path eff_name;
@@ -425,7 +423,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
                     e->SetHudAffect(false);
                     e->SetCyclic(false);
                     e->Start(anm_name);
-                    control_entity->Cameras().AddCamEffector(e);
+                    Cameras().AddCamEffector(e);
                 }
             }
         }
@@ -510,7 +508,6 @@ bool CActor::g_LadderOrient()
     character_physics_support()->movement()->GroundNormal(leader_norm);
     if (_abs(leader_norm.y) > M_SQRT1_2)
         return false;
-    // leader_norm.y=0.f;
     float mag = leader_norm.magnitude();
     if (mag < EPS_L)
         return false;
@@ -522,27 +519,15 @@ bool CActor::g_LadderOrient()
     M.j.set(0.f, 1.f, 0.f);
     generate_orthonormal_basis1(M.k, M.j, M.i);
     M.i.invert();
-    // M.j.invert();
 
-    // Fquaternion q1,q2,q3;
-    // q1.set(XFORM());
-    // q2.set(M);
-    // q3.slerp(q1,q2,dt);
-    // Fvector angles1,angles2,angles3;
-    // XFORM().getHPB(angles1.x,angles1.y,angles1.z);
-    // M.getHPB(angles2.x,angles2.y,angles2.z);
     ////angle_lerp(angles3.x,angles1.x,angles2.x,dt);
     ////angle_lerp(angles3.y,angles1.y,angles2.y,dt);
     ////angle_lerp(angles3.z,angles1.z,angles2.z,dt);
 
-    // angles3.lerp(angles1,angles2,dt);
     ////angle_lerp(angles3.y,angles1.y,angles2.y,dt);
     ////angle_lerp(angles3.z,angles1.z,angles2.z,dt);
-    // angle_lerp(angles3.x,angles1.x,angles2.x,dt);
-    // XFORM().setHPB(angles3.x,angles3.y,angles3.z);
     Fvector position;
     position.set(Position());
-    // XFORM().rotation(q3);
     VERIFY2(_valid(M), "Invalide matrix in g_LadderOrient");
     XFORM().set(M);
     VERIFY2(_valid(position), "Invalide position in g_LadderOrient");
@@ -605,25 +590,6 @@ void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
     }
 }
 
-void CActor::g_sv_Orientate(u32 /**mstate_rl**/, float /**dt**/)
-{
-    r_model_yaw = NET_Last.o_model;
-
-    r_torso.yaw = unaffected_r_torso.yaw;
-    r_torso.pitch = unaffected_r_torso.pitch;
-    r_torso.roll = unaffected_r_torso.roll;
-
-    CWeaponMagazined* pWM = smart_cast<CWeaponMagazined*>(
-        inventory().GetActiveSlot() != NO_ACTIVE_SLOT ? inventory().ItemFromSlot(inventory().GetActiveSlot()) : nullptr);
-    if (pWM && pWM->GetCurrentFireMode() == 1 /* && eacFirstEye != cam_active*/)
-    {
-        Fvector dangle = weapon_recoil_last_delta();
-        r_torso.yaw += dangle.y;
-        r_torso.pitch += dangle.x;
-        r_torso.roll += dangle.z;
-    }
-}
-
 bool isActorAccelerated(u32 mstate, bool ZoomMode)
 {
     bool res = false;
@@ -655,7 +621,7 @@ bool CActor::CanRun()
 
 bool CActor::CanSprint()
 {
-    bool can_Sprint = CanAccelerate() && !conditions().IsCantSprint() && Game().PlayerCanSprint(this) && CanRun() &&
+    bool can_Sprint = CanAccelerate() && !conditions().IsCantSprint() && CanRun() &&
         !(mstate_real & mcLStrafe || mstate_real & mcRStrafe) && InventoryAllowSprint();
 
     // Nobody sprints through half a metre of water.

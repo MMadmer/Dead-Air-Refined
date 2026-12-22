@@ -18,10 +18,6 @@ void CDetailManager::soft_Load()
 void CDetailManager::soft_Unload() { soft_Geom.destroy(); }
 void CDetailManager::soft_Render(const CFrustum* frustum, u32 context_id)
 {
-    // Render itself
-    // float    fPhaseRange = PI/16;
-    // float    fPhaseX     = _sin(RDEVICE.fTimeGlobal*0.1f)    *fPhaseRange;
-    // float    fPhaseZ     = _sin(RDEVICE.fTimeGlobal*0.11f)*fPhaseRange;
 
     // Get index-stream
     _IndexStream& _IS = RImplementation.Index;
@@ -153,26 +149,4 @@ void CDetailManager::soft_Render(const CFrustum* frustum, u32 context_id)
     }
 }
 
-/*
-    VERIFY(sizeof(CDetail::fvfVertexOut)==soft_Geom->vb_stride);
-    CDetail::fvfVertexOut* dstIt = vDest;
-    VERIFY(items->size()*Object.number_vertices==vCount_Lock);
-    for (u32 k = 0; k<vCount_Lock; k++)
-    {
-        // Transfer vertices
-        {
-            u32 C = 0xffffffff;
-            CDetail::fvfVertexIn* srcIt = Object.vertices;
-            CDetail::fvfVertexIn* srcEnd = Object.vertices+Object.number_vertices;
-            CDetail::fvfVertexOut* dstIt = vDest;
-            for (; srcIt!=srcEnd; srcIt++, dstIt++)
-            {
-                mXform.transform_tiny(dstIt->P, srcIt->P);
-                dstIt->C = C;
-                dstIt->u = srcIt->u;
-                dstIt->v = srcIt->v;
-            }
-        }
-    }
-*/
 } // namespace xray::render::RENDER_NAMESPACE

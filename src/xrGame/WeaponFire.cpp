@@ -13,8 +13,6 @@
 
 #include "Level_Bullet_Manager.h"
 
-#include "game_cl_mp.h"
-
 #define FLAME_TIME 0.05f
 
 float _nrand(float sigma)
@@ -59,12 +57,9 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
     VERIFY(m_magazine.size());
 
     CCartridge& l_cartridge = m_magazine.back();
-    //	Msg("ammo - %s", l_cartridge.m_ammoSect.c_str());
     VERIFY(u16(-1) != l_cartridge.bullet_material_idx);
     //-------------------------------------------------------------
     bool is_tracer = m_bHasTracers && !!l_cartridge.m_flags.test(CCartridge::cfTracer);
-    if (is_tracer && !IsGameTypeSingle())
-        is_tracer = is_tracer /*&& (m_magazine.size() % 3 == 0)*/ && !IsSilencerAttached();
 
     l_cartridge.m_flags.set(CCartridge::cfTracer, is_tracer);
     if (m_u8TracerColorID != u8(-1))
@@ -84,23 +79,8 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
 
     float fire_disp = 0.f;
     CActor* tmp_actor = nullptr;
-    if (!IsGameTypeSingle())
-    {
-        tmp_actor = smart_cast<CActor*>(Level().CurrentControlEntity());
-        if (tmp_actor)
-        {
-            CEntity::SEntityState state;
-            tmp_actor->g_State(state);
-            if (m_first_bullet_controller.is_bullet_first(state.fVelocity))
-            {
-                fire_disp = m_first_bullet_controller.get_fire_dispertion();
-                m_first_bullet_controller.make_shot();
-            }
-        }
-    }
     if (fsimilar(fire_disp, 0.f))
     {
-        // CActor* tmp_actor = smart_cast<CActor*>(Level().CurrentControlEntity());
         if (H_Parent() && (H_Parent() == tmp_actor))
         {
             fire_disp = tmp_actor->GetFireDispertion();
@@ -111,11 +91,10 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
         }
     }
 
-    bool SendHit = SendHitAllowed(H_Parent());
     //выстерлить пулю (с учетом возможной стрельбы дробью)
     for (int i = 0; i < l_cartridge.param_s.buckShot; ++i)
     {
-        FireBullet(P, D, fire_disp, l_cartridge, H_Parent()->ID(), ID(), SendHit, iAmmoElapsed);
+        FireBullet(P, D, fire_disp, l_cartridge, H_Parent()->ID(), ID(), iAmmoElapsed);
     }
 
     StartShotParticles();

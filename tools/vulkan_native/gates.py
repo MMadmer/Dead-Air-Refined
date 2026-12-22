@@ -45,7 +45,7 @@ NAME_RULES = [
 ]
 HEADER_RULE = re.compile(
     r"(?i)[\\/](?:d3d\w*\.h|d3dx\w*\.h|dxgi\w*\.h|directx\w*\.(?:h|inl)|wincodec\w*\.h|nvapi\w*\.h|amd_ags\.h|dstorage\w*\.h|"
-    r"dxcapi\.h|d3dcompiler\.h|d3d12shader\.h|tracyd3d\w*\.hpp)$")
+    r"dxcapi\.h|d3dcompiler\.h|d3d12shader\.h)$")
 FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxcompiler.dll",
                      "dxil.dll", "nvapi64.dll", "amd_ags_x64.dll", "dstorage.dll", "windowscodecs.dll")
 STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')

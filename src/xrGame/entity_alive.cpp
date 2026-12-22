@@ -122,14 +122,6 @@ void CEntityAlive::LoadBloodyWallmarks(LPCSTR section)
     for (int k = 0; k < cnt; ++k)
         (*m_pBloodDropsVector)->AppendMark(_GetItem(wallmarks_name, k, tmp));
 
-    /*
-    for (int k=0; k<cnt; ++k)
-    {
-        s.create ("effects" DELIMITER "wallmark",_GetItem(wallmarks_name,k,tmp));
-        m_pBloodDropsVector->push_back	(s);
-    }
-    */
-
     m_fStartBloodWoundSize = pSettings->r_float(section, "start_blood_size");
     m_fStopBloodWoundSize = pSettings->r_float(section, "stop_blood_size");
     m_fBloodDropSize = pSettings->r_float(section, "blood_drop_size");
@@ -139,12 +131,10 @@ void CEntityAlive::UnloadBloodyWallmarks()
 {
     if (m_pBloodMarksVector)
     {
-        //		m_pBloodMarksVector->clear	();
         xr_delete(m_pBloodMarksVector);
     }
     if (m_pBloodDropsVector)
     {
-        //		m_pBloodDropsVector->clear	();
         xr_delete(m_pBloodDropsVector);
     }
 }
@@ -191,7 +181,6 @@ void CEntityAlive::reinit()
 void CEntityAlive::reload(LPCSTR section)
 {
     CEntity::reload(section);
-    //	CEntityCondition::reload(section);
 
     m_ef_creature_type = pSettings->r_u32(section, "ef_creature_type");
     m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_weapon_type", u32(-1));
@@ -215,7 +204,7 @@ void CEntityAlive::shedule_Update(u32 dt)
     conditions().UpdateWounds();
 
     //убить сущность
-    if (Local() && !g_Alive() && !AlreadyDie())
+    if (!g_Alive() && !AlreadyDie())
     {
         if (conditions().GetWhoHitLastTime())
         {
@@ -225,7 +214,6 @@ void CEntityAlive::shedule_Update(u32 dt)
         }
         else
         {
-            //			Msg			("%6d : KillEntity from CEntityAlive for object %s",Device.dwTimeGlobal,*cName());
             KillEntity(ID());
         }
     }
@@ -234,8 +222,6 @@ void CEntityAlive::shedule_Update(u32 dt)
 bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
 {
     //установить команду в соответствии с community
-    /*	if(monster_community->team() != 255)
-            id_Team = monster_community->team();*/
 
     conditions().reinit();
     inherited::net_Spawn(DC);
@@ -257,8 +243,6 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
 void CEntityAlive::net_Destroy() { inherited::net_Destroy(); }
 void CEntityAlive::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/)
 {
-    //	float Q					= 2*float(amount)/m_PhysicMovementControl->GetMass();
-    //	m_PhysicMovementControl->vExternalImpulse.mad	(vWorldDir,Q);
 }
 
 void CEntityAlive::Hit(SHit* pHDS)
@@ -296,7 +280,7 @@ void CEntityAlive::Hit(SHit* pHDS)
     //-------------------------------------------
     inherited::Hit(&HDS);
 
-    if (g_Alive() && IsGameTypeSingle())
+    if (g_Alive())
     {
         CEntityAlive* EA = smart_cast<CEntityAlive*>(HDS.who);
         if (EA && EA->g_Alive() && EA->ID() != ID())
@@ -309,14 +293,13 @@ void CEntityAlive::Hit(SHit* pHDS)
 
 void CEntityAlive::Die(IGameObject* who)
 {
-    if (IsGameTypeSingle())
-        RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
+    RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
     inherited::Die(who);
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(who);
     callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
 
-    if (!getDestroy() && (GameID() == eGameIDSingle))
+    if (!getDestroy())
     {
         NET_Packet P;
         u_EventGen(P, GE_ASSIGN_KILLER, ID());
@@ -413,7 +396,6 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
             end_point.set(0, 0, 0);
             end_point.mad(start_pos, dir, result.range);
 
-            // ref_shader wallmarkShader = wallmarks_vector[::Random.randI(wallmarks_vector.size())];
             VERIFY(!pwallmarks_vector->empty());
             {
                 //добавить отметку на материале
@@ -458,8 +440,6 @@ void CEntityAlive::UpdateFireParticles()
 {
     if (m_ParticleWounds.empty())
         return;
-
-    //	WOUND_VECTOR_IT last_it;
 
     for (auto it = m_ParticleWounds.begin(); it != m_ParticleWounds.end();)
     {
@@ -525,8 +505,6 @@ void CEntityAlive::UpdateBloodDrops()
         return;
     }
 
-    //	WOUND_VECTOR_IT last_it;
-
     for (auto it = m_BloodWounds.begin(); it != m_BloodWounds.end();)
     {
         CWound* pWound = *it;
@@ -584,33 +562,11 @@ CEntityConditionSimple* CEntityAlive::create_entity_condition(CEntityConditionSi
     return (inherited::create_entity_condition(m_entity_condition));
 }
 
-/*
-float CEntityAlive::GetfHealth	() const
-{
-    return conditions().health()*100.f;
-}
-
-float CEntityAlive::SetfHealth	(float value)
-{
-    conditions().health() = value/100.f;
-    return value;
-}
-*/
 float CEntityAlive::SetfRadiation(float value)
 {
     conditions().radiation() = value / 100.f;
     return value;
 }
-/*
-float CEntityAlive::g_Health	() const
-{
-    return conditions().GetHealth()*100.f;
-}
-float CEntityAlive::g_MaxHealth	() const
-{
-    return conditions().GetMaxHealth()*100.f;
-}
-*/
 float CEntityAlive::g_Radiation() const { return conditions().GetRadiation() * 100.f; }
 IFactoryObject* CEntityAlive::_construct()
 {

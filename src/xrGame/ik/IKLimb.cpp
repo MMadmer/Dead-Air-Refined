@@ -21,25 +21,12 @@ int ik_collide_blend = 0;
 
 //const Matrix Midentity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0}; //. in XGlobal
 
-//const Matrix IKLocalJoint = {0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 1}; //. in XGlobal
-//const Fmatrix XLocalJoint = {0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-
 const Fmatrix xm2im = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};
 
-//const Fvector xgproj_axis = {0, 1, 0};
-//const Fvector xgpos_axis = {0, 0, 1};
-
-//const Fvector xlproj_axis = {1, 0, 0};
-//const Fvector xlpos_axis = {0, 0, 1};
 using IVektor = float[3];
-
-//const IVektor lproj_vector = {0, 0, 1};
-//const IVektor lpos_vector = {-1, 0, 0};
 
 const IVektor gproj_vector = {0, 0, 1}; //. in XGlobal
 const IVektor gpos_vector = {1, 0, 0};
-
-// const float		ik_timedelta_eps = EPS;
 
 IC bool null_frame() { return !!Device.Paused(); }
 IC const Fmatrix& cvm(const Matrix& IM) { return *((Fmatrix*)(&IM)); }
@@ -75,9 +62,6 @@ CIKLimb::CIKLimb(const CIKLimb& l)
 CIKLimb& CIKLimb::operator=(const CIKLimb& l)
 {
     R_ASSERT(false);
-    // CIKLimb temp ( l );
-    // std::swap( *this, temp );
-    // sv_state	= ik_limb_state( this, l.sv_state );
     return *this;
 }
 
@@ -97,7 +81,6 @@ void CIKLimb::Invalidate()
 void XM_IM(const Fmatrix& XM, Fmatrix& IM) { IM.mul_43(xm2im, XM); }
 void XM_IM(const Fmatrix& XM, Matrix& IM)
 {
-    //((Fmatrix*)(&IM))->mul_43(xm2im,XM);
     XM_IM(XM, *((Fmatrix*)(&IM)));
 }
 void IM_XM(const Matrix& IM, Fmatrix& XM) { XM.mul_43(xm2im, *((Fmatrix*)(&IM))); }
@@ -325,8 +308,6 @@ void CIKLimb::Create(u16 id, IKinematicsAnimated* K, bool collide_)
     set_limits(lmin[0], lmax[0], limits[0]);
     set_limits(lmin[1], lmax[1], limits[1]);
     set_limits(lmin[2], lmax[2], limits[1]);
-    // free_limits( lmin[0], lmax[0] );
-    // lmin[0] = M_PI * 3.f/4.f;
     lmin[1] += 1.0f;
     lmax[1] -= 0.f;
     lmin[2] += 1.0f;
@@ -343,19 +324,12 @@ void CIKLimb::Create(u16 id, IKinematicsAnimated* K, bool collide_)
     set_limits(lmin[4], lmax[4], limits[0]);
     set_limits(lmin[5], lmax[5], limits[1]);
     set_limits(lmin[6], lmax[6], limits[2]);
-    // free_limits( lmin[4], lmax[4] );
-    // free_limits( lmin[5], lmax[5] );
-    // free_limits( lmin[6], lmax[6] );
-    // lmin[6]=-1.f;lmax[6]=1.f;
     lmin[4] -= 1.0f;
     lmax[4] += 1.f;
     lmin[5] -= 1.0f;
     lmax[5] += 1.f;
     lmin[6] -= 1.0f;
     lmax[6] += 1.f;
-    // swap(lmin[4],lmax[4]);
-    // swap(lmin[5],lmax[5]);
-    // swap(lmin[6],lmax[6]);
     m_limb.init(T, S, ZXY, ZXY, gproj_vector, gpos_vector, lmin, lmax);
 }
 
@@ -364,75 +338,11 @@ void CIKLimb::Destroy() {}
 bool dbg_always_valide = false;
 #endif
 
-/*
-
-IC float clamp_rotation( Fquaternion &q, float v )
-{
-    float angl;Fvector ax;
-    q.get_axis_angle( ax, angl );
-    float abs_angl = _abs( angl );
-    if( abs_angl > v )
-    {
-        if( angl <  0.f ) v = -v;
-        q.rotation( ax, v );
-        q.normalize( );
-    }
-    return abs_angl;
-}
-
-IC float  clamp_rotation( Fmatrix &m, float v )
-{
-    Fquaternion q;
-    q.set(m);
-    float r = clamp_rotation( q, v );
-    Fvector c = m.c;
-    m.rotation( q );
-    m.c = c;
-    return r;
-}
-
-IC bool get_axis_angle( const Fmatrix &m, Fvector &ax, float &angl )
-{
-    Fquaternion q;
-    q.set( m );
-    return !!q.get_axis_angle( ax, angl );
-}
-
-IC bool clamp_change( Fmatrix& m, const Fmatrix &start, float ml, float ma, float tl, float ta )
-{
-    Fmatrix diff; diff.mul_43( Fmatrix( ).invert( start ), m );
-    float linear_ch	 = diff.c.magnitude( );
-    bool ret = linear_ch < tl;
-
-    if( linear_ch > ml )
-        diff.c.mul( ml/linear_ch );
-
-    if( clamp_rotation( diff, ma ) > ta )
-        ret = false;
-
-    if(!ret)
-        m.mul_43( start, diff );
-    return ret;
-}
-
-void get_diff_value( const Fmatrix & m0, const Fmatrix &m1, float &l, float &a )
-{
-    Fmatrix diff; diff.mul_43( Fmatrix( ).invert( m1 ), m0 );
-    l = diff.c.magnitude( );
-    Fvector ax;
-    get_axis_angle( diff, ax, a );
-    a = _abs( a );
-}
-*/
 IC void get_blend_speed_limits(float& l, float& a, const SCalculateData& cd, const ik_limb_state& sv_state)
 {
     Fmatrix m;
     get_diff_value(sv_state.anim_pos(m), cd.state.anim_pos, l, a);
     l *= 1.5f; // a*=1.5;
-    // l*=0.3f;a*=0.3f;
-    // clamp(l,0.f,0.1f);
-    // clamp(a,0.f,0.03f);
-    // l = 0.01f; a = 0.01f;
 }
 
 #ifdef DEBUG
@@ -539,111 +449,6 @@ bool CIKLimb::blend_collide(
 #endif
     return ret;
 }
-/*
-bool	CIKLimb::blend_collide( ik_goal_matrix &m, const SCalculateData& cd,  const ik_goal_matrix &m0, const
-ik_goal_matrix &m1 )
-{
-    bool ret = false;
-    VERIFY( m0.collide_state() != ik_goal_matrix::cl_undefined );
-    VERIFY( m1.collide_state() != ik_goal_matrix::cl_undefined );
-
-#ifdef DEBUG
-    Fvector l_toe; m_foot.ToePosition( l_toe );
-#endif
-
-    if(	m0.collide_state() == m1.collide_state() &&
-        (ik_goal_matrix::cl_free == m0.collide_state() ||
-         ik_goal_matrix::cl_aligned == m0.collide_state()
-        )
-    )
-    {
-        Fmatrix fm =  m1.get() ;
-        ret = clamp_change( fm, m0.get(), cd.l, cd.a );
-        m.set( fm, m0.collide_state() );
-        m_foot.GetFootStepMatrix( m, fm, collide_data, true, true );
-#ifdef IK_DBG_DRAW_BLEND_COLLIDE
-        Fvector	v; fm.transform_tiny( v, l_toe );
-        DBG_DrawPoint( v, 0.1, color_xrgb( 0, (ik_goal_matrix::cl_free == m0.collide_state()) * 255
-,(ik_goal_matrix::cl_aligned == m0.collide_state()) * 255 ) );
-#endif
-        return ret;
-    }
-
-    if( ik_goal_matrix::cl_free == m0.collide_state() )
-    {
-        Fmatrix fm =  m1.get() ;
-        ret = clamp_change( fm, m0.get(), cd.l, cd.a );
-        ik_goal_matrix r;
-        //r.set( fm, m0.collide_state( ) );
-        bool collided = m_foot.GetFootStepMatrix( r, fm, collide_data, true, true );
-        if( r.collide_state() ==  ik_goal_matrix::cl_free )
-        {
-            m = r;
-#ifdef IK_DBG_DRAW_BLEND_COLLIDE
-            Fvector	v; r.get().transform_tiny( v, l_toe );
-            DBG_DrawPoint( v, 0.1, color_xrgb( (!collided) * 255, 255 , 255 ) );
-#endif
-            return ret;
-        }
-        else
-        {
-            //NR
-#ifdef IK_DBG_DRAW_BLEND_COLLIDE
-        Fvector	v; r.get().transform_tiny( v, l_toe );
-        DBG_DrawPoint( v, 0.1, color_xrgb( 255, 0 , 0 ) );
-#endif
-            m = r;
-            return false;
-            //bool bl = true, ba = true;
-            //cmp_matrix( bl, ba, m0.get(), m1.get(), linear_tolerance, angular_tolerance );
-
-        }
-    } else if( ik_goal_matrix::cl_free == m1.collide_state() )
-    {
-        Fmatrix fm =  m1.get() ;//m0
-        ret = clamp_change( fm, m0.get(), cd.l, cd.a );//m1
-        ik_goal_matrix r;
-        //r.set( fm, m0.collide_state( ) );
-        m_foot.GetFootStepMatrix( r, fm, collide_data, true, true );
-        if( r.collide_state() == ik_goal_matrix::cl_free )
-        {
-#ifdef DEBUG
-        Fvector	v; r.get().transform_tiny( v, l_toe );
-        DBG_DrawPoint( v, 0.1, color_xrgb( 255, 255 , 0 ) );
-#endif
-            m = r;
-            return ret;
-        }
-        else
-        {
-#ifdef DEBUG
-        Fvector	v; r.get().transform_tiny( v, l_toe );
-        DBG_DrawPoint( v, 0.1, color_xrgb( 255, 0 , 0 ) );
-#endif
-            //NR
-            m = r;
-            return false;
-        }
-
-    } else
-    {
-        Fmatrix fm =  m1.get() ;
-        ret = clamp_change( fm, m0.get(), cd.l, cd.a );
-
-        ik_goal_matrix r;
-        r.set( fm, m0.collide_state( ) );
-        m_foot.GetFootStepMatrix( r, fm, collide_data, true, true );
-
-#ifdef IK_DBG_DRAW_BLEND_COLLIDE
-        Fvector	v; r.get().transform_tiny( v, l_toe );
-        DBG_DrawPoint( v, 0.1, color_xrgb( 255, 0 , 255 ) );
-#endif
-
-        m = r;
-        return ret;
-    }
-}
-*/
 
 void CIKLimb::Blending(SCalculateData& cd)
 {
@@ -721,17 +526,7 @@ void CIKLimb::SetNewStepGoal(const SIKCollideData& cld, SCalculateData& cd)
         ik_goal_matrix foot;
         m_foot.GetFootStepMatrix(foot, cd /*cl*/, cld, false, true); // find where we can place the foot
         new_foot_matrix(foot, cd);
-        // reset_blend_speed( cd );
-        // cd.state.blending = true; ?
     }
-
-    //	if( sv_state.ref_bone( ) != ref_bone( ) )
-    //	{
-    // m_foot.GetFootStepMatrix( cd.state.collide_pos, cd /*cl*/, cld, false ); // find where we can place the foot
-
-    // cd.state.blending = true;
-    // reset_blend_speed( cd );
-    //	}
 
     if (anim_state.auto_unstuck())
     {
@@ -747,8 +542,6 @@ void CIKLimb::SetNewStepGoal(const SIKCollideData& cld, SCalculateData& cd)
                 !clamp_change(Fmatrix().set(cl_pos), foot.get(), 10.f * EPS_L, EPS_L, 10.f * EPS_L, EPS_L)))
         {
             new_foot_matrix(foot, cd);
-            // cd.state.collide_pos = foot;//.set( foot, ik_goal_matrix::cl_aligned );
-            // reset_blend_speed( cd );
             cd.state.blending = true;
         }
     }
@@ -790,12 +583,6 @@ void CIKLimb::DBGDrawSetNewGoal(SCalculateData& cd, const SIKCollideData& cld)
             Fvector a2;
             cd.state.goal.get().transform_tiny(a2, l_toe);
             DBG_DrawLine(a1, a2, color_xrgb(0, c, 0));
-            /*
-                        Fvector a3; sv_state_DBR.goal.transform_tiny( a3, l_toe );
-                        DBG_DrawLine( a3, a0, color_xrgb( c, c , 0 ) );
-                        if( Fvector( ).sub( a3, a0 ).magnitude() > 0.1f )
-                                DBG_DrawLine( a3, a0, color_xrgb( c, 0 , 0 ) );
-            */
             if (cd.state.count > -1)
             {
                 DBG_ClosedCashedDraw(3000);
@@ -803,7 +590,6 @@ void CIKLimb::DBGDrawSetNewGoal(SCalculateData& cd, const SIKCollideData& cld)
             }
         }
     }
-    //	sv_state.get_state( sv_state_DBR );
 }
 #endif
 
@@ -829,7 +615,6 @@ void CIKLimb::ToeTimeDiff(Fvector& v, const SCalculateData& cd) const
 
 void CIKLimb::ToeTimeDiffPredict(Fvector& v) const { v.set(0, -1, 0); }
 static const float pick_dir_mix_in_factor = 0.01f;
-//static const float pick_dir_mix_in_doun_factor = 0.01f;
 void pick_dir_update(Fvector& v, const Fvector& previous_dir, const Fvector& new_dir)
 {
     Fvector dir = new_dir;
@@ -855,36 +640,6 @@ void pick_dir_update(Fvector& v, const Fvector& previous_dir, const Fvector& new
 IC void CIKLimb::GetPickDir(Fvector& v, SCalculateData& cd) const
 {
     v.set(0, -1, 0);
-    /*
-        if( !state_valide( sv_state ) )
-        {
-            cd.state.pick = v;
-            VERIFY( _valid( v ) );
-    #ifdef	DEBUG
-            if( ph_dbg_draw_mask.test( phDbgIK ) )
-                Msg( "prev state not valide" );
-    #endif
-            return;
-        }
-    //
-        Fvector dir;
-        ToeTimeDiff( dir, cd );
-
-        Fvector lpick; sv_state.pick( lpick );
-
-        pick_dir_update( v, lpick, dir );
-
-        cd.state.pick =v;
-
-    #ifdef DEBUG
-        if( ph_dbg_draw_mask.test( phDbgDrawIKGoal )  )
-        {
-            Fvector p ; m_foot.ToePosition( p );
-            cd.state.anim_pos.transform_tiny( p );
-            DBG_DrawLine( p, Fvector().add( p, Fvector( ).mul( cd.state.pick, 1 ) ), color_xrgb( 255, 0, 255 ) );
-        }
-    #endif
-    */
 }
 
 void CIKLimb::AnimGoal(Fmatrix& gl) { Kinematics()->Bone_GetAnimPos(gl, m_bones[m_foot.ref_bone()], 1 << 0, false); }
@@ -908,13 +663,6 @@ void CIKLimb::Update(CGameObject* O, const CBlend* b, const extrapolation::point
 
     Fmatrix anim_foot;
     AnimGoal(anim_foot);
-
-    // Fmatrix current_foot;
-    // current_foot = m_foot.Kinematics( )->LL_GetTransform( m_bones[m_foot.ref_bone()] );
-
-    // ik_goal_matrix m;
-    // Fmatrix foot = Fmatrix().mul_43( Fmatrix().invert( O->XFORM() ) ,sv_state.goal( m ).get() );
-    // m_foot.ref_bone_to_foot( foot )
 
     m_foot.Collide(collide_data, collider, anim_foot, O->XFORM(), O, anim_state.step());
 
@@ -963,7 +711,6 @@ static void get_matrix(CBoneInstance* P)
 }
 u16 CIKLimb::foot_matrix_predict(Fmatrix& foot, Fmatrix& toe, float time, IKinematicsAnimated* K) const
 {
-    // CBlend *control = 0;
     u32 blends_count = K->LL_PartBlendsCount(0);
     buffer_vector<CBlend> saved_blends(xr_alloca(blends_count * sizeof(CBlend)), blends_count);
 

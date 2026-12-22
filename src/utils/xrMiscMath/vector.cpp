@@ -340,7 +340,6 @@ _vector3<T>& _vector3<T>::normalize_safe(const _vector3<T>& v)
 template <typename T>
 _vector3<T>& _vector3<T>::random_dir(CRandom& R)
 {
-	//z = R.randF(-1,1);
 	z = _cos(R.randF(PI));
 	T a = R.randF(PI_MUL_2);
 	T r = _sqrt(1 - z*z);
@@ -588,7 +587,6 @@ _vector3<T>& _vector3<T>::mknormal(const _vector3<T>& p0, const _vector3<T>& p1,
 	return *this;
 };
 
-
 // instantiations of the previous methods, for float
 
 template Fvector& Fvector::set_length(Fvector::TYPE l);
@@ -641,4 +639,3 @@ template Fvector& Fvector::slide(const Fvector& dir, const Fvector& norm);
 
 template void Fvector::generate_orthonormal_basis(const Fvector& dir, Fvector& up, Fvector& right);
 template void Fvector::generate_orthonormal_basis_normalized(Fvector& dir, Fvector& up, Fvector& right);
-

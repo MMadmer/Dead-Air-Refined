@@ -110,11 +110,8 @@ void CGrenade::State(u32 state, u32 old_state)
             xr_delete(m_pPhysicsShell);
             m_dwDestroyTime = 0xffffffff;
             PutNextToSlot();
-            if (Local())
-            {
-                Msg("Destroying local grenade[%d][%d]", ID(), Device.dwFrame);
-                DestroyObject();
-            }
+            Msg("Destroying local grenade[%d][%d]", ID(), Device.dwFrame);
+            DestroyObject();
         };
     }
     break;
@@ -135,12 +132,9 @@ bool CGrenade::DropGrenade()
 
 void CGrenade::DiscardState()
 {
-    if (IsGameTypeSingle())
-    {
-        u32 state = GetState();
-        if (state == eReady || state == eThrow)
-            OnStateSwitch(eIdle, state);
-    }
+    u32 state = GetState();
+    if (state == eReady || state == eThrow)
+        OnStateSwitch(eIdle, state);
 }
 
 void CGrenade::OnStateSwitch(u32 state, u32 old_state)
@@ -165,7 +159,6 @@ void CGrenade::SendHiddenItem()
 {
     if (GetState() == eThrow)
     {
-        //		Msg("MotionMarks !!![%d][%d]", ID(), Device.dwFrame);
         Throw();
     }
     CActor* pActor = smart_cast<CActor*>(m_pInventory->GetOwner());
@@ -234,9 +227,6 @@ void CGrenade::OnEvent(NET_Packet& P, u16 type)
 
 void CGrenade::PutNextToSlot()
 {
-    if (OnClient())
-        return;
-
     VERIFY(!getDestroy());
     //выкинуть гранату из инвентаря
     NET_Packet P;
@@ -286,8 +276,6 @@ void CGrenade::UpdateCL()
     inherited::UpdateCL();
     CExplosive::UpdateCL();
 
-    if (!IsGameTypeSingle())
-        make_Interpolation();
 }
 
 bool CGrenade::Action(u16 cmd, u32 flags)
@@ -313,13 +301,6 @@ bool CGrenade::Action(u16 cmd, u32 flags)
 
 bool CGrenade::NeedToDestroyObject() const
 {
-    if (IsGameTypeSingle())
-        return false;
-    if (Remote())
-        return false;
-    if (TimePassedAfterIndependant() > m_dwGrenadeRemoveTime)
-        return true;
-
     return false;
 }
 
@@ -349,7 +330,7 @@ void CGrenade::DeactivateItem()
 {
     // Drop grenade if primed
     StopCurrentAnimWithoutCallback();
-    if (!GetTmpPreDestroy() && Local() && (GetState() == eThrowStart || GetState() == eReady || GetState() == eThrow))
+    if (!GetTmpPreDestroy() && (GetState() == eThrowStart || GetState() == eReady || GetState() == eThrow))
     {
         if (m_fake_missile)
         {

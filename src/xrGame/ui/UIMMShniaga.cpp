@@ -12,9 +12,7 @@
 #include <cmath>
 #include "Actor.h"
 #include "saved_game_wrapper.h"
-#include "login_manager.h"
 #include "MainMenu.h"
-#include "xrGameSpy/GameSpy_Full.h"
 #include "UIHelper.h"
 
 extern string_path g_last_saved_game;
@@ -122,16 +120,11 @@ void CUIMMShniaga::InitShniaga(CUIXml& xml_doc, LPCSTR path)
     }
     else
     {
-        if (GameID() == eGameIDSingle)
-        {
-            VERIFY(Actor());
-            if (Actor() && !Actor()->g_Alive())
-                CreateList(m_buttons, xml_doc, "menu_main_single_dead");
-            else
-                CreateList(m_buttons, xml_doc, "menu_main_single");
-        }
+        VERIFY(Actor());
+        if (Actor() && !Actor()->g_Alive())
+            CreateList(m_buttons, xml_doc, "menu_main_single_dead");
         else
-            CreateList(m_buttons, xml_doc, "menu_main_mm");
+            CreateList(m_buttons, xml_doc, "menu_main_single");
     }
     CreateList(m_buttons_new_network, xml_doc, "menu_network_game", false);
 

@@ -94,7 +94,6 @@ public:
     void OnRenderPPUI_main() override;
     void OnRenderPPUI_PP() override;
 
-    bool CanBePaused() override;
 
     void SetPickableEffectorDOF(bool bSet);
     void SetEffectorDOF(const Fvector& needed_dof);

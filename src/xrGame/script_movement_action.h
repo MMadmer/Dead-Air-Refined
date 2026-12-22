@@ -11,11 +11,6 @@
 #include "script_abstract_action.h"
 #include "detail_path_manager_space.h"
 
-//namespace DetailPathManager
-//{
-//enum EDetailPathType;
-//};
-
 namespace MonsterSpace
 {
 enum EBodyState : u32;

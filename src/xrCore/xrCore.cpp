@@ -183,37 +183,15 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         _initialize_cpu();
         TaskScheduler = xr_make_unique<TaskManager>();
         TaskScheduler->SpawnThreads();
-        // xrDebug::Initialize ();
 
         rtc_initialize();
 
         xr_FS = xr_make_unique<CLocatorAPI>();
 
-        xr_EFS = xr_make_unique<EFS_Utils>();
-        //. R_ASSERT (co_res==S_OK);
     }
     if (init_fs)
     {
-        u32 flags = 0u;
-        if (strstr(Params, "-build") != nullptr)
-            flags |= CLocatorAPI::flBuildCopy;
-        if (strstr(Params, "-ebuild") != nullptr)
-            flags |= CLocatorAPI::flBuildCopy | CLocatorAPI::flEBuildCopy;
-#ifdef DEBUG
-        if (strstr(Params, "-cache"))
-            flags |= CLocatorAPI::flCacheFiles;
-        else
-            flags &= ~CLocatorAPI::flCacheFiles;
-#endif // DEBUG
-
-// TODO Add proper check for CMake Windows build
-
-#ifndef ELocatorAPIH
-        if (strstr(Params, "-file_activity") != nullptr)
-            flags |= CLocatorAPI::flDumpFileActivity;
-#endif
-        FS._initialize(flags, nullptr, fs_fname);
-        EFS._initialize();
+        FS._initialize(fs_fname);
     }
     init_counter++;
 }
@@ -224,9 +202,7 @@ void xrCore::_destroy()
     if (0 == init_counter)
     {
         FS._destroy();
-        EFS._destroy();
         xr_FS = nullptr;
-        xr_EFS = nullptr;
 
         if (trained_model)
         {

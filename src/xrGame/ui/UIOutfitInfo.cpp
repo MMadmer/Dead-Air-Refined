@@ -55,12 +55,7 @@ bool CUIOutfitImmunity::InitFromXml(CUIXml& xml_doc, pcstr base_str, pcstr immun
     }
 
     strconcat(buf, base_str, ":", immunity, ":static_value");
-    if (xml_doc.NavigateToNode(buf, 0) && !CallOfPripyatMode)
-    {
-        CUIXmlInit::InitStatic(xml_doc, buf, 0, &m_value);
-        m_value.Show(true);
-    }
-    else if (!m_progress.IsShown()) // SOC
+    if (!m_progress.IsShown()) // SOC
     {
         strconcat(buf, base_str, ":", immunity);
         CUIXmlInit::InitText(xml_doc, buf, 0, m_value.TextItemControl());

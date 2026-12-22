@@ -551,18 +551,7 @@ void CArtefact::OnH_A_Chield()
     inherited::OnH_A_Chield();
 
     StopLights();
-    if (IsGameTypeSingle())
-    {
-        SwitchAfParticles(false);
-    }
-    else
-    {
-        IKinematics* K = smart_cast<IKinematics*>(H_Parent()->Visual());
-        if (K)
-            m_CarringBoneID = K->LL_BoneID("bip01_head");
-        else
-            m_CarringBoneID = u16(-1);
-    }
+    SwitchAfParticles(false);
     if (m_detectorObj)
     {
         m_detectorObj->m_currPatrolPath = nullptr;
@@ -603,24 +592,6 @@ void CArtefact::UpdateCL()
 
     if (o_fastmode || m_activationObj)
         UpdateWorkload(Device.dwTimeDelta);
-}
-
-void CArtefact::Interpolate()
-{
-    if (OnServer())
-        return;
-
-    net_updateInvData* p = NetSync();
-    while (p->NET_IItem.size() > 1) // in real no interpolation, just get latest state
-    {
-        p->NET_IItem.pop_front();
-    }
-    inherited::Interpolate();
-
-    if (p->NET_IItem.size())
-    {
-        p->NET_IItem.clear(); // same as p->NET_IItem.pop_front();
-    }
 }
 
 void CArtefact::UpdateWorkload(u32 dt)
@@ -757,7 +728,6 @@ void CArtefact::MoveTo(Fvector const& position)
     Fmatrix M = XFORM();
     M.translate(position);
     ForceTransform(M);
-    // m_bInInterpolation = false;
 }
 
 #include "InventoryOwner.h"
@@ -867,14 +837,11 @@ void CArtefact::OnAnimationEnd(u32 state)
     break;
     case eActivating:
     {
-        if (Local())
-        {
-            SwitchState(eHiding);
-            NET_Packet P;
-            u_EventGen(P, GEG_PLAYER_ACTIVATEARTEFACT, H_Parent()->ID());
-            P.w_u16(ID());
-            u_EventSend(P);
-        }
+        SwitchState(eHiding);
+        NET_Packet P;
+        u_EventGen(P, GEG_PLAYER_ACTIVATEARTEFACT, H_Parent()->ID());
+        P.w_u16(ID());
+        u_EventSend(P);
     }
     break;
     };
@@ -895,7 +862,6 @@ void CArtefact::SwitchVisibility(bool b)
 
 void CArtefact::StopActivation()
 {
-    // VERIFY2(m_activationObj, "activation object not initialized");
     if (!m_activationObj)
         return;
     m_activationObj->Stop();
@@ -1032,10 +998,7 @@ void CArtefact::OnActiveItem()
 
 void CArtefact::OnHiddenItem()
 {
-    if (IsGameTypeSingle())
-        SwitchState(eHiding);
-    else
-        SwitchState(eHidden);
+    SwitchState(eHiding);
 
     inherited::OnHiddenItem();
     SetState(eHidden);

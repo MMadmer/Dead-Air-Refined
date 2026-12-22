@@ -37,39 +37,4 @@ ObjectFactory::ServerObjectBaseClass* CSObjectItemClientServer::server_object(LP
 #undef TEMPLATE_SPECIALIZATION
 #undef CSObjectItemClientServer
 
-#define TEMPLATE_SPECIALIZATION                                                                     \
-    template <typename _client_type_single, typename _client_type_mp, typename _server_type_single, \
-        typename _server_type_mp>
-#define CSObjectItemClientServerSingleMp \
-    CObjectItemClientServerSingleMp<_client_type_single, _client_type_mp, _server_type_single, _server_type_mp>
-
-TEMPLATE_SPECIALIZATION
-IC CSObjectItemClientServerSingleMp::CObjectItemClientServerSingleMp(const CLASS_ID& clsid, LPCSTR script_clsid)
-    : inherited(clsid, script_clsid)
-{
-}
-
-TEMPLATE_SPECIALIZATION
-ObjectFactory::ClientObjectBaseClass* CSObjectItemClientServerSingleMp::client_object() const
-{
-    ObjectFactory::ClientObjectBaseClass* result =
-        IsGameTypeSingle() ? xr_new<_client_type_single>() : xr_new<_client_type_mp>();
-
-    return (result->_construct());
-}
-
-TEMPLATE_SPECIALIZATION
-ObjectFactory::ServerObjectBaseClass* CSObjectItemClientServerSingleMp::server_object(LPCSTR section) const
-{
-    ObjectFactory::ServerObjectBaseClass* result =
-        IsGameTypeSingle() ? xr_new<_server_type_single>(section) : xr_new<_server_type_mp>(section);
-
-    result = result->init();
-    R_ASSERT(result);
-    return (result);
-}
-
-#undef TEMPLATE_SPECIALIZATION
-#undef CSObjectItemClientServerSingleMp
-
 #endif

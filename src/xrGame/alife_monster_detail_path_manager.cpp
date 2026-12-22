@@ -98,9 +98,6 @@ void CALifeMonsterDetailPathManager::update()
     if (current_time <= m_last_update_time)
         return;
 
-    //	if (ai().game_graph().vertex(object().m_tGraphID)->level_id() == ai().level_graph().level_id())
-    //		Msg							("[detail::update][%6d][%s]",Device.dwTimeGlobal,object().name_replace());
-
     ALife::_TIME_ID time_delta = current_time - m_last_update_time;
     update(time_delta);
     // we advisedly "lost" time we need to process a query to avoid some undesirable effects

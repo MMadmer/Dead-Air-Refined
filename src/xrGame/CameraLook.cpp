@@ -125,7 +125,6 @@ void CCameraLook2::Update(const Fvector& point, Fvector&)
                     _nearest_dst = d;
                 }
             }
-            //.			if(m_locked_enemy) Msg("enemy is %s", *m_locked_enemy->cNameSect() );
         }
     }
     else

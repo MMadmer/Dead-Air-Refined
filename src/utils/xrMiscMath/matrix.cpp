@@ -248,13 +248,6 @@ Fmatrix& Fmatrix::invert_44(const Fmatrix& a)
     _33 = detInv * (a11 * (a22 * a44 - a42 * a24) - a21 * (a12 * a44 - a42 * a14) + a41 * (a12 * a24 - a22 * a14));
     _34 = -detInv * (a11 * (a22 * a34 - a32 * a24) - a21 * (a12 * a34 - a32 * a14) + a31 * (a12 * a24 - a22 * a14));
 
-    /*
-        _11, _12, _13, _14;
-        _21, _22, _23, _24;
-        _31, _32, _33, _34;
-        _41, _42, _43, _44;
-    */
-
     _41 = detInv * A14;
     _42 = detInv * (a11 * (a32 * a43 - a42 * a33) - a31 * (a12 * a43 - a42 * a13) + a41 * (a12 * a33 - a32 * a13));
     _43 = -detInv * (a11 * (a22 * a43 - a42 * a23) - a21 * (a12 * a43 - a42 * a13) + a41 * (a12 * a23 - a22 * a13));
@@ -435,7 +428,6 @@ Fmatrix& Fmatrix::div(float v)
 	VERIFY(_abs(v) > 0.000001f);
 	return mul(1.0f / v);
 }
-
 
 Fmatrix& Fmatrix::setHPB(float h, float p, float b)
 {

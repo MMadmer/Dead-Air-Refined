@@ -69,7 +69,6 @@ public:
     u32 get_artefact_count() const { return m_artefact_count; }
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     void ApplySkinModel(CActor* pActor, bool bDress, bool bHUDOnly);
     void ReloadBonesProtection();
     void AddBonesProtection(LPCSTR bones_section);

@@ -68,11 +68,6 @@ luabind::class_<CScriptGameObject>& script_register_game_object1(luabind::class_
             value("alifeMovementTypeRandom", int(eSelectionTypeRandomBranching))
         ]
 
-        //		.property("visible",				&CScriptGameObject::getVisible,
-        //&CScriptGameObject::setVisible)
-        //		.property("enabled",				&CScriptGameObject::getEnabled,
-        //&CScriptGameObject::setEnabled)
-
         //		.def_readonly("health",				&CScriptGameObject::GetHealth, &CScriptGameObject::SetHealth)
         .property("health", &CScriptGameObject::GetHealth, &CScriptGameObject::SetHealth)
         .property("psy_health", &CScriptGameObject::GetPsyHealth, &CScriptGameObject::SetPsyHealth)
@@ -206,19 +201,11 @@ luabind::class_<CScriptGameObject>& script_register_game_object1(luabind::class_
         .def("set_weight", &CScriptGameObject::SetWeight)
         //-Alundaio
         .def("set_queue_size", &CScriptGameObject::SetQueueSize)
-        //		.def("best_hit",					&CScriptGameObject::GetBestHit)
-        //		.def("best_sound",					&CScriptGameObject::GetBestSound)
         .def("best_danger", &CScriptGameObject::GetBestDanger)
         .def("best_enemy", &CScriptGameObject::GetBestEnemy)
         .def("best_item", &CScriptGameObject::GetBestItem)
         .def("action_count", &CScriptGameObject::GetActionCount)
         .def("action_by_index", &CScriptGameObject::GetActionByIndex)
-
-        //.def("set_hear_callback",			(void (CScriptGameObject::*)(const luabind::object &,
-        // LPCSTR))(&CScriptGameObject::SetSoundCallback))
-        //.def("set_hear_callback",			(void (CScriptGameObject::*)(const luabind::functor<void>
-        //&))(&CScriptGameObject::SetSoundCallback))
-        //.def("clear_hear_callback",		&CScriptGameObject::ClearSoundCallback)
 
         .def("memory_time", &CScriptGameObject::memory_time)
         .def("memory_position", &CScriptGameObject::memory_position)

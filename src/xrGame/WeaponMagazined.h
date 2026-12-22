@@ -82,7 +82,6 @@ public:
     virtual void UpdateCL();
     virtual void net_Destroy();
     virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
 
     virtual void OnH_A_Chield();
 
@@ -117,10 +116,6 @@ protected:
     int m_iShotNum;
     //после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
     int m_iBaseDispersionedBulletsCount;
-    //скорость вылета патронов, на которые не влияет отдача (сделано из-за Абакана)
-    float m_fBaseDispersionedBulletsSpeed;
-    //скорость вылета остальных патронов
-    float m_fOldBulletSpeed;
     Fvector m_vStartPos, m_vStartDir;
     //флаг того, что мы остановились после того как выстреляли
     //ровно столько патронов, сколько было задано в m_iQueueSize
@@ -188,9 +183,6 @@ protected:
     u32 PickDeformationFault() const;
     u32 PickBreakageFault(u32 breakableMask) const;
     bool AddConditionFault(u32 conditionId);
-
-    virtual void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
-        u16 parent_id, u16 weapon_id, bool send_hit);
 
     //AVO: for custom added sounds check if sound exists
     bool WeaponSoundExist(pcstr section, pcstr sound_name) const;

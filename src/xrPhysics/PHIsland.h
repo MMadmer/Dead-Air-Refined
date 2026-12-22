@@ -49,7 +49,6 @@ public:
 
 class CPHIsland : public dxWorld
 {
-    // bool						b_active				;
     CPHIslandFlags m_flags;
     dxBody* m_first_body;
     dxJoint* m_first_joint;
@@ -89,7 +88,6 @@ public:
     }
     IC void Merge(CPHIsland* island)
     {
-        // VERIFY2(b_active&&island->b_active,"no active island");
         CPHIsland* first_island = DActiveIsland();
         CPHIsland* second_island = island->DActiveIsland();
         if (first_island == second_island)
@@ -111,7 +109,6 @@ public:
         VERIFY(!(*(first_island->m_joints_tail)));
         VERIFY(!((!(first_island->nj)) && (first_island->firstjoint)));
         second_island->m_self_active = first_island;
-        // second_island->b_active=false;
         m_flags.merge(second_island->m_flags);
     }
     IC void Unmerge()
@@ -129,7 +126,6 @@ public:
         }
         *m_joints_tail = nullptr;
         *m_bodies_tail = nullptr;
-        // b_active=true;
         m_flags.unmerge();
         m_self_active = this;
         nj = m_nj;
@@ -137,7 +133,6 @@ public:
     }
     IC void Init()
     {
-        // b_active=true;
         m_flags.init();
         m_nj = nj = 0;
         m_nb = nb = 0;

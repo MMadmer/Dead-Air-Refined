@@ -14,7 +14,6 @@
 #include "CharacterPhysicsSupport.h"
 #include "Inventory.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrNetServer/NET_Messages.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif
@@ -88,32 +87,6 @@ void CMissile::net_Destroy()
     m_dwStateTime = 0;
 }
 
-void CMissile::PH_A_CrPr()
-{
-    if (m_just_after_spawn)
-    {
-        CPhysicsShellHolder& obj = CInventoryItem::object();
-        VERIFY(obj.Visual());
-        IKinematics* K = obj.Visual()->dcast_PKinematics();
-        VERIFY(K);
-        if (!obj.PPhysicsShell())
-        {
-            Msg("! ERROR: PhysicsShell is NULL, object [%s][%d]", obj.cName().c_str(), obj.ID());
-            return;
-        }
-        if (!obj.PPhysicsShell()->isFullActive())
-        {
-            K->CalculateBones_Invalidate();
-            K->CalculateBones(TRUE);
-        }
-        obj.PPhysicsShell()->GetGlobalTransformDynamic(&obj.XFORM());
-        K->CalculateBones_Invalidate();
-        K->CalculateBones(TRUE);
-        obj.spatial_move();
-        m_just_after_spawn = false;
-    }
-}
-
 void CMissile::OnActiveItem()
 {
     SwitchState(eShowing);
@@ -125,10 +98,7 @@ void CMissile::OnActiveItem()
 void CMissile::OnHiddenItem()
 {
     //. -Hide
-    if (IsGameTypeSingle())
-        SwitchState(eHiding);
-    else
-        SwitchState(eHidden);
+    SwitchState(eHiding);
     //-
 
     inherited::OnHiddenItem();
@@ -138,13 +108,10 @@ void CMissile::OnHiddenItem()
 
 void CMissile::spawn_fake_missile()
 {
-    if (OnClient())
-        return;
-
     if (!getDestroy())
     {
         CSE_Abstract* object = Level().spawn_item(cNameSect().c_str(), Position(),
-            GEnv.isDedicatedServer ? u32(-1) : ai_location().level_vertex_id(), ID(), true);
+            ai_location().level_vertex_id(), ID(), true);
 
         CSE_ALifeObject* alife_object = smart_cast<CSE_ALifeObject*>(object);
         VERIFY(alife_object);
@@ -152,7 +119,7 @@ void CMissile::spawn_fake_missile()
 
         NET_Packet P;
         object->Spawn_Write(P, TRUE);
-        Level().Send(P, net_flags(TRUE));
+        Level().Send(P);
         F_entity_Destroy(object);
     }
 }
@@ -182,7 +149,7 @@ void CMissile::OnH_B_Independent(bool just_before_destroy)
         }
     }
 
-    if (!m_dwDestroyTime && Local())
+    if (!m_dwDestroyTime)
     {
         DestroyObject();
         return;
@@ -295,12 +262,6 @@ void CMissile::State(u32 state, u32 oldState)
         SwitchState(eShowing);
     }
     break;
-        /*	case eBore:
-                {
-                    PlaySound			(sndPlaying,Position());
-                    PlayHUDMotion		("anm_bore", TRUE, this, GetState());
-                } break;
-        */
     }
 }
 
@@ -458,8 +419,6 @@ void CMissile::Throw()
 
     m_fake_missile->m_throw_direction = m_throw_direction;
     m_fake_missile->m_throw_matrix = m_throw_matrix;
-    //.	m_fake_missile->m_throw				= true;
-    //.	Msg("fm %d",m_fake_missile->ID());
 
     CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(H_Parent());
     VERIFY(inventory_owner);
@@ -470,7 +429,7 @@ void CMissile::Throw()
 
     m_fThrowForce = m_fMinForce;
 
-    if (Local() && H_Parent())
+    if (H_Parent())
     {
         NET_Packet P;
         u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
@@ -510,8 +469,6 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
             break;
         }
         missile->H_SetParent(nullptr, !P.r_eof() && P.r_u8());
-        if (IsFakeMissile && OnClient())
-            missile->set_destroy_time(m_dwDestroyTimeMax);
         break;
     }
     }
@@ -519,8 +476,7 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
 
 void CMissile::Destroy()
 {
-    if (Local())
-        DestroyObject();
+    DestroyObject();
 }
 
 bool CMissile::Action(u16 cmd, u32 flags)
@@ -585,16 +541,6 @@ void CMissile::UpdateFireDependencies_internal()
         if (GetHUDmode() && !IsHidden())
         {
             R_ASSERT(0); // implement this!!!
-            /*
-                        // 1st person view - skeletoned
-                        CKinematics* V			= smart_cast<CKinematics*>(GetHUD()->Visual());
-                        VERIFY					(V);
-                        V->CalculateBones		();
-
-                        // fire point&direction
-                        Fmatrix& parent			= GetHUD()->Transform	();
-                        m_throw_direction.set	(parent.k);
-            */
         }
         else
         {
@@ -611,11 +557,6 @@ void CMissile::activate_physic_shell()
     if (!smart_cast<CMissile*>(H_Parent()))
     {
         inherited::activate_physic_shell();
-        if (m_pPhysicsShell && m_pPhysicsShell->isActive() && !IsGameTypeSingle())
-        {
-            m_pPhysicsShell->add_ObjectContactCallback(ExitContactCallback);
-            m_pPhysicsShell->set_CallbackData(smart_cast<CPhysicsShellHolder*>(H_Root()));
-        }
         return;
     }
 
@@ -651,11 +592,9 @@ void CMissile::activate_physic_shell()
     R_ASSERT(!m_pPhysicsShell);
     create_physic_shell();
     m_pPhysicsShell->Activate(m_throw_matrix, l_vel, a_vel);
-    //	m_pPhysicsShell->AddTracedGeom		();
     m_pPhysicsShell->SetAllGeomTraced();
     m_pPhysicsShell->add_ObjectContactCallback(ExitContactCallback);
     m_pPhysicsShell->set_CallbackData(smart_cast<CPhysicsShellHolder*>(entity_alive));
-    //	m_pPhysicsShell->remove_ObjectContactCallback	(ExitContactCallback);
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
 
@@ -678,7 +617,6 @@ void CMissile::net_Relcase(IGameObject* O)
 }
 void CMissile::create_physic_shell()
 {
-    // create_box2sphere_physic_shell();
     CInventoryItemObject::CreatePhysicsShell();
 }
 

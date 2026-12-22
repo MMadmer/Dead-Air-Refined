@@ -2,7 +2,6 @@
 #include "BoneProtections.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "game_type.h"
 
 float SBoneProtections::getBoneProtection(s16 bone_id) const
 {
@@ -96,9 +95,6 @@ void SBoneProtections::reload(const shared_str& bone_sect, IKinematics* kinemati
 
 void SBoneProtections::add(const shared_str& bone_sect, IKinematics* kinematics)
 {
-    if (!IsGameTypeSingle())
-        return;
-
     VERIFY(kinematics);
 
     if (m_hitFracType == HitFractionNPC)

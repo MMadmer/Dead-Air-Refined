@@ -20,7 +20,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -41,10 +40,6 @@ using Matrix = float[4][4];
 using Quaternion = float[4];
 
 extern Matrix idmat;
-
-// u = v
-//#define cpmatrix(u,v) memcpy(u,v,sizeof(Matrix))
-//#define cpvector(u,v) memcpy(u,v,sizeof(float)*3)
 
 #define cpmatrix(u, v) CopyMemory(u, v, sizeof(Matrix))
 #define cpvector(u, v) CopyMemory(u, v, sizeof(float) * 3)
@@ -77,10 +72,6 @@ inline float unitize(float u[])
     float f, m;
 
     f = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
-
-    //    if (f == 0) {
-    //        return(0.0);
-    //    }
 
     if (f != 0.0)
     {

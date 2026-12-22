@@ -15,7 +15,6 @@
 #include "Explosive.h"
 #include "xrPhysics/IPHWorld.h"
 #include "CharacterPhysicsSupport.h"
-// extern CPHWorld*	ph_world;
 CBlackGraviArtefact::CBlackGraviArtefact()
 {
     m_fImpulseThreshold = 10.f;
@@ -44,8 +43,6 @@ bool CBlackGraviArtefact::net_Spawn(CSE_Abstract* DC)
     CParticlesObject* pStaticPG;
     pStaticPG = CParticlesObject::Create("anomaly" DELIMITER "galantine", FALSE);
     Fmatrix pos;
-    // pos.rotateY(1.57);
-    // pos.mulA(pos);
     pos.scale(0.7f, 0.7f, 0.7f);
     pos.translate_over(XFORM().c);
 
@@ -92,8 +89,6 @@ void CBlackGraviArtefact::UpdateCLChild()
             Fmatrix pos;
             pos.set(XFORM());
             Fvector vel;
-            // vel.sub(Position(),ps_Element(0).vPosition);
-            // vel.div((Level().timeServer()-ps_Element(0).dwTime)/1000.f);
             vel.set(0, 0, 0);
             pStaticPG->UpdateParent(pos, vel);
             pStaticPG->Play(false);
@@ -105,11 +100,6 @@ void CBlackGraviArtefact::UpdateCLChild()
         XFORM().set(H_Parent()->XFORM());
 }
 
-// void CBlackGraviArtefact::Hit(float P, Fvector &dir,
-//						IGameObject* who, s16 element,
-//						Fvector position_in_object_space,
-//						float impulse,
-//						ALife::EHitType hit_type)
 void CBlackGraviArtefact::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
@@ -120,7 +110,6 @@ void CBlackGraviArtefact::Hit(SHit* pHDS)
         HDS.impulse = 0;
     }
 
-    //	inherited::Hit(P, dir, who, element, position_in_object_space, impulse, hit_type);
     inherited::Hit(&HDS);
 }
 
@@ -182,8 +171,6 @@ void CBlackGraviArtefact::GraviStrike()
 
         if (impulse > .001f)
         {
-            //?			BOOL		enabled = getEnabled();
-            //?			setEnabled	(FALSE);
             impulse *= CExplosive::ExplosionEffect(rq_storage, nullptr, pGameObject, Position(), m_fRadius);
             //?			setEnabled	(enabled);
         }

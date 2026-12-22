@@ -399,8 +399,7 @@ void PATargetColor::Load(IReader& F)
     F.r_fvector3(color);
     alpha = F.r_float();
     scale = F.r_float();
-    if (ShadowOfChernobylMode)
-        return; // XXX: make dynamic check
+ // XXX: make dynamic check
 
     // Some Dead Air effects omit the final timing fields and rely on constructor defaults.
     if (!F.eof())

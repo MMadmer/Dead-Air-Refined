@@ -28,7 +28,6 @@ protected:
     int m_shot_numer;
     bool m_shot_end;
     bool m_first_shot;
-    //	float			m_first_shot_pos;
     float m_recoil_coeff{1.f};
 
     bool m_actived;

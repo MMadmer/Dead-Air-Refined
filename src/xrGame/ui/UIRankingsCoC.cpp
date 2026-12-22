@@ -30,15 +30,12 @@ void CUIRankingsCoC::init_from_xml(CUIXml& xml, u8 index, bool bUnique)
     m_descr = UIHelper::CreateStatic(xml, "descr", this);
     m_icon  = UIHelper::CreateStatic(xml, "icon", this);
     m_hint  = UIHelper::CreateHint(xml, "hint_wnd");
-    //m_border = UIHelper::CreateStatic(xml, "border", this);
 
     xml.SetLocalRoot(stored_root);
     Show(false);
 }
 void CUIRankingsCoC::Update()
 {
-    //if (ParentHasMe())
-    //    return;
 
     luabind::functor<bool> functorCanShow;
     if (GEnv.ScriptEngine->functor("pda.coc_rankings_can_show", functorCanShow))
@@ -61,23 +58,6 @@ void CUIRankingsCoC::Update()
                 luabind::functor<pcstr> functorSetIcon;
                 if (GEnv.ScriptEngine->functor("pda.coc_rankings_set_icon", functorSetIcon))
                     SetIcon(functorSetIcon(m_index));
-
-                /*
-                luabind::functor<pcstr> functorShowBorder;
-                if (GEnv.ScriptEngine->functor("pda.coc_rankings_show_border", functorShowBorder))
-                {
-                    if (functorShowBorder(m_index))
-                    {
-                        if (!m_border->IsShown())
-                            m_border->Show(true);
-                    }
-                    else
-                    {
-                        if (m_border->IsShown())
-                            m_border->Show(false);
-                    }
-                }
-                */
 
                 m_parent->AddWindow(this, false);
                 if (!IsShown())

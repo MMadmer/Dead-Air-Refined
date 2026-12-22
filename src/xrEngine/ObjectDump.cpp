@@ -50,25 +50,6 @@ ENGINE_API std::string dbg_object_visual_geom_dump_string(const IGameObject* obj
         obj->Radius());
 }
 
-/*
- struct
- {
- u32 net_ID : 16;
- u32 bActiveCounter : 8;
- u32 bEnabled : 1;
- u32 bVisible : 1;
- u32 bDestroy : 1;
- u32 net_Local : 1;
- u32 net_Ready : 1;
- u32 net_SV_Update : 1;
- u32 crow : 1;
- u32 bPreDestroy : 1;
- };
- u32 dbg_update_cl;
- #endif
- u32 dwFrame_UpdateCL;
- u32 dwFrame_AsCrow;
- */
 ENGINE_API std::string dbg_object_props_dump_string(const IGameObject* obj)
 {
     if (!obj)
@@ -78,21 +59,19 @@ ENGINE_API std::string dbg_object_props_dump_string(const IGameObject* obj)
     const char* format =
         " "
         "net_ID :%d, bActiveCounter :%d, bEnabled :%s, bVisible :%s, bDestroy :%s, \n "
-        "net_Local %s, net_Ready :%s, net_SV_Update :%s, crow :%s, bPreDestroy : %s \n "
+        "net_Ready :%s, crow :%s, bPreDestroy : %s \n "
         "dbg_update_cl: %d, dwFrame_UpdateCL: %d, dwFrame_AsCrow :%d, Device.dwFrame :%d, Device.dwTimeGlobal: %d \n";
     auto enabled = get_string(bool(!!props.bEnabled));
     auto visible = get_string(bool(!!props.bVisible));
     auto destroy = get_string(bool(!!props.bDestroy));
-    auto netLocal = get_string(bool(!!props.net_Local));
     auto netReady = get_string(bool(!!props.net_Ready));
-    auto netSvUpdate = get_string(bool(!!props.net_SV_Update));
     auto crow = get_string(bool(!!props.crow));
     auto preDestroy = get_string(bool(!!props.bPreDestroy));
     auto updateFrameDbg = obj->GetDbgUpdateFrame();
     auto updateFrame = obj->GetUpdateFrame();
     auto updateFrameCrow = obj->GetCrowUpdateFrame();
-    return make_string(format, props.net_ID, props.bActiveCounter, enabled.c_str(), visible.c_str(), destroy.c_str(), netLocal.c_str(), netReady.c_str(),
-        netSvUpdate.c_str(), crow.c_str(), preDestroy.c_str(), updateFrameDbg, updateFrame, updateFrameCrow, Device.dwFrame,
+    return make_string(format, props.net_ID, props.bActiveCounter, enabled.c_str(), visible.c_str(), destroy.c_str(), netReady.c_str(),
+        crow.c_str(), preDestroy.c_str(), updateFrameDbg, updateFrame, updateFrameCrow, Device.dwFrame,
         Device.dwTimeGlobal);
 }
 ENGINE_API std::string dbg_object_full_dump_string(const IGameObject* obj)

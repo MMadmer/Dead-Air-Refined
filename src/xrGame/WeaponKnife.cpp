@@ -1,17 +1,15 @@
 #include "StdAfx.h"
 
 #include "WeaponKnife.h"
-#include "game_cl_single.h"
+#include "game_cl_base.h"
 #include "Entity.h"
 #include "Actor.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level_Bullet_Manager.h"
 #include "ai_sounds.h"
-#include "game_cl_single.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "player_hud.h"
 #include "ActorEffector.h"
@@ -177,7 +175,6 @@ void CWeaponKnife::OnStateSwitch(u32 S, u32 oldState)
     {
         //-------------------------------------------
         m_eHitType = m_eHitType_1;
-        // fHitPower		= fHitPower_1;
         fCurrentHit = fvHitPower_1[egdMaster];
         fHitImpulse_cur = fHitImpulse_1;
         //-------------------------------------------
@@ -188,7 +185,6 @@ void CWeaponKnife::OnStateSwitch(u32 S, u32 oldState)
     {
         //-------------------------------------------
         m_eHitType = m_eHitType_2;
-        // fHitPower		= fHitPower_2;
         fCurrentHit = fvHitPower_2[egdMaster];
         fHitImpulse_cur = fHitImpulse_2;
         //-------------------------------------------
@@ -255,7 +251,6 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     while (m_magazine.size() < 2)
         m_magazine.push_back(cartridge);
     iAmmoElapsed = m_magazine.size();
-    bool SendHit = SendHitAllowed(H_Parent());
 
     PlaySound("sndShot", pos);
     if (ParentIsActor())
@@ -266,7 +261,7 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     }
 
     Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed, fCurrentHit, fHitImpulse_cur, H_Parent()->ID(),
-        ID(), m_eHitType, fireDistance, cartridge, 1.f, SendHit);
+        ID(), m_eHitType, fireDistance, cartridge, 1.f, false);
 }
 
 void CWeaponKnife::OnKnifeStrike(u32 state)
@@ -437,7 +432,6 @@ void CWeaponKnife::LoadFireParams(LPCSTR section)
     fHitImpulse_1 = fHitImpulse;
     m_eHitType_1 = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type"));
 
-    // fHitPower_2			= pSettings->r_float	(section,strconcat(full_name, prefix, "hit_power_2"));
     s_sHitPower_2 = pSettings->r_string_wb(section, "hit_power_2");
     s_sHitPowerCritical_2 = READ_IF_EXISTS(pSettings, r_string_wb, section, "hit_power_critical_2", s_sHitPower_2);
 
@@ -477,17 +471,6 @@ void CWeaponKnife::OnRender()
             sphere.c = i->first;
             renderer.draw_ellipse(sphere, color_xrgb(100, 255, 0));
         }
-        /*
-        Fmatrix	sphere				= Fmatrix().scale(.05f, .05f, .05f);
-        sphere.c					= m_dbg_data.m_pos;
-        renderer.draw_ellipse		(sphere, color_xrgb(255, 0, 0));
-        renderer.draw_line			(Fidentity, m_dbg_data.m_pos, m_dbg_data.m_endpos, color_xrgb(255, 255, 0));
-
-        sphere.c					= m_dbg_data.m_endpos;
-        renderer.draw_ellipse		(sphere, color_xrgb(100, 255, 0));*/
-        // Fvector victim_end			(m_dbg_data.m_pos);
-        // victim_end.add				(m_dbg_data.m_pick_vector);
-        // renderer.draw_line			(Fidentity, m_dbg_data.m_pos, victim_end, color_xrgb(0, 255, 255));
     }
     float hit_power = 1.f;
     for (dbg_draw_data::targets_t::const_iterator i = m_dbg_data.m_targets_vectors.begin(),
@@ -564,46 +547,6 @@ static bool intersect(Fcylinder const& bone, Fsphere const& query)
 
 void CWeaponKnife::GetVictimPos(CEntityAlive* victim, Fvector& pos_dest)
 {
-    /*VERIFY(victim);
-    IKinematics*	tmp_kinem	= smart_cast<IKinematics*>(victim->Visual());
-    u16 hit_bone_id				= tmp_kinem->LL_BoneID(m_SplashHitBone);
-    if (hit_bone_id != BI_NONE)
-    {
-        Fmatrix			tmp_matrix;
-        tmp_kinem->Bone_GetAnimPos	(tmp_matrix, hit_bone_id, u8(-1), true);
-        pos_dest.set(tmp_matrix.c);
-        Fmatrix	& tmp_xform			= victim->XFORM();
-        tmp_xform.transform_tiny	(pos_dest);
-    } else
-    {
-        Fbox const & tmp_box = tmp_kinem->GetBox();
-        Fvector tmp_fake_vec;
-        tmp_box.get_CD(pos_dest, tmp_fake_vec);
-        pos_dest.add(victim->Position());
-    }
-
-    CBoneData& tmp_bone_data	= tmp_kinem->LL_GetData(hit_bone_id);
-    Fmatrix	& tmp_xform			= victim->XFORM();
-    CBoneInstance &bi			= tmp_kinem->LL_GetBoneInstance();
-
-    switch (tmp_bone_data.shape.type)
-    {
-    case SBoneShape::stBox:
-        {
-            pos_dest = tmp_bone_data.shape.box.m_translate;
-            break;
-        };
-    case SBoneShape::stSphere:
-        {
-            pos_dest = tmp_bone_data.shape.sphere.P;
-        }break;
-    case SBoneShape::stCylinder:
-        {
-            pos_dest = tmp_bone_data.shape.cylinder.m_center;
-        }break;
-    };//switch (tmp_bone_data.shape.type)
-    tmp_xform.transform_tiny(pos_dest);
-    bi.mTransform.transform_tiny(pos_dest);*/
 }
 
 u32 CWeaponKnife::get_entity_bones_count(CEntityAlive const* entity)
@@ -645,7 +588,6 @@ void CWeaponKnife::fill_shapes_list(
         Fvector tmp_pos;
         i->center(tmp_pos);
         tmp_pos.mul(basis_vector);
-        // float basis_proj = tmp_pos.dotproduct(basis_vector);
         float bone_dist = tmp_pos.distance_to_sqr(camendpos2);
         if (bone_dist < max_dist)
         {
@@ -746,13 +688,11 @@ void CWeaponKnife::make_hit_sort_vectors(Fvector& basis_hit_specific, float& max
 {
     if (m_eHitType == m_eHitType_1)
     {
-        // basis_hit_specific1.set(-1.f, 0.f, 0.f);
         basis_hit_specific.set(0.f, 1.f, 0.f);
         max_dist = 0.2;
     }
     else // if (m_eHitType == m_eHitType_2)
     {
-        // basis_hit_specific1.set(0.f, -1.f, 0.f);
         basis_hit_specific.set(1.f, 0.f, 0.f);
         max_dist = 0.1;
     }
@@ -937,7 +877,6 @@ void CWeaponKnife::best_victim_selector::operator()(spartial_base_t::value_type 
 
     Fvector obj_pos;
     tmp_actor->Center(obj_pos);
-    // m_owner->GetVictimPos	(tmp_actor, obj_pos);
 
     Fvector tmp_dir = Fvector(obj_pos).sub(m_start_pos);
     float const tmp_dist = tmp_dir.magnitude();

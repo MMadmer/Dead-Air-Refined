@@ -552,7 +552,6 @@ static class cl_da_cloud_debug : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__clouds_debug), 0.f, 0.f, 0.f); }
 } binder_da_cloud_debug;
 
-
 // Lightning as the clouds see it. The channel inside the deck is a bent line: A where the
 // bolt's direction meets the slab, B a few kilometres along a rolled heading, M the midpoint
 // pushed sideways by the bend. da_lightning_a/b/m: xyz = the points, w = intensity (in a).
@@ -1363,7 +1362,6 @@ void CBlender_Compile::SetMapping()
     r_Constant("L_sun_color", &binder_sun0_color);
     r_Constant("L_sun_dir_w", &binder_sun0_dir_w);
     r_Constant("L_sun_dir_e", &binder_sun0_dir_e);
-    //r_Constant("L_lmap_color", &binder_lm_color);
     r_Constant("L_hemi_color", &binder_hemi_color);
     r_Constant("L_ambient", &binder_amb_color);
     r_Constant("screen_res", &binder_screen_res);

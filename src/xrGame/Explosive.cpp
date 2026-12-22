@@ -64,9 +64,6 @@ CExplosive::CExplosive()
 
     m_iCurrentParentID = 0xffff;
 
-    //	m_bReadyToExplode		= false;
-    //	m_bExploding			= false;
-    //	m_bExplodeEventSent		= false;
     m_explosion_flags.assign(0);
     m_vExplodeSize.set(0.001f, 0.001f, 0.001f);
 
@@ -128,11 +125,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fExplodeDurationMax = ini->r_float(section, "explode_duration");
 
     effector.effect_sect_name = ini->r_string("explode_effector", "effect_sect_name");
-    //	if( ini->line_exist(section,"wallmark_section") )
-    //	{
     m_wallmark_manager.m_owner = cast_game_object();
-    //		m_wallmark_manager.Load(pSettings,ini->r_string(section,"wallmark_section"));
-    //	}
 
     m_bHideInExplosion = TRUE;
     if (ini->line_exist(section, "hide_in_explosion"))
@@ -333,7 +326,6 @@ void CExplosive::Explode()
     VERIFY(0xffff != Initiator());
     VERIFY(m_explosion_flags.test(flReadyToExplode)); // m_bReadyToExplode
     VERIFY(!physics_world()->Processing());
-    // m_bExploding = true;
     m_explosion_flags.set(flExploding, TRUE);
     cast_game_object()->processing_activate();
 
@@ -346,7 +338,6 @@ void CExplosive::Explode()
         DBG_DrawPoint(pos, 0.3f, color_xrgb(255, 0, 0));
     }
 #endif
-    //	Msg("---------CExplosive Explode [%d] frame[%d]",cast_game_object()->ID(), Device.dwFrame);
     OnBeforeExplosion();
 
     //играем звук взрыва
@@ -484,11 +475,6 @@ void CExplosive::Explode()
     //осколки
     //////////////////////////////
     //-------------------------------------
-    bool SendHits = false;
-    if (OnServer())
-        SendHits = true;
-    else
-        SendHits = false;
 
     for (int i = 0; i < m_iFragsNum; ++i)
     {
@@ -506,11 +492,8 @@ void CExplosive::Explode()
         cartridge.m_flags.set(CCartridge::cfTracer, FALSE);
 
         Level().BulletManager().AddBullet(pos, frag_dir, m_fFragmentSpeed, m_fFragHit, m_fFragHitImpulse, Initiator(),
-            cast_game_object()->ID(), m_eHitTypeFrag, m_fFragsRadius, cartridge, 1.f, SendHits);
+            cast_game_object()->ID(), m_eHitTypeFrag, m_fFragsRadius, cartridge, 1.f, false);
     }
-
-    if (cast_game_object()->Remote())
-        return;
 
     /////////////////////////////////
     //взрывная волна
@@ -523,7 +506,6 @@ void CExplosive::Explode()
     for (u32 o_it = 0; o_it < ISpatialResult.size(); o_it++)
     {
         ISpatial* spatial = ISpatialResult[o_it];
-        //		feel_touch_new(spatial->dcast_GameObject());
 
         CPhysicsShellHolder* pGameObject = smart_cast<CPhysicsShellHolder*>(spatial->dcast_GameObject());
         if (pGameObject && cast_game_object()->ID() != pGameObject->ID())
@@ -577,7 +559,6 @@ void CExplosive::GetExplVelocity(Fvector& v)
 
 void CExplosive::UpdateCL()
 {
-    // VERIFY(!this->getDestroy());
     VERIFY(!physics_world()->Processing());
     if (!m_explosion_flags.test(flExploding))
         return; // !m_bExploding
@@ -596,7 +577,6 @@ void CExplosive::UpdateCL()
 
         StopLight();
 
-        //		Msg("---------CExplosive OnAfterExplosion [%d] frame[%d]",cast_game_object()->ID(), Device.dwFrame);
     }
     else
     {
@@ -635,13 +615,8 @@ void CExplosive::OnAfterExplosion()
         m_pExpParticle = nullptr;
     }
     //ликвидировать сам объект
-    if (cast_game_object()->Local())
-        cast_game_object()->DestroyObject();
+    cast_game_object()->DestroyObject();
 
-    //	NET_Packet			P;
-    //	cast_game_object()->u_EventGen			(P,GE_DESTROY,cast_game_object()->ID());
-    //	//		Msg					("ge_destroy: [%d] - %s",ID(),*cName());
-    //	if (cast_game_object()->Local()) cast_game_object()->u_EventSend			(P);
 }
 void CExplosive::OnBeforeExplosion()
 {
@@ -649,8 +624,6 @@ void CExplosive::OnBeforeExplosion()
     if (m_bHideInExplosion)
     {
         HideExplosive();
-        //	Msg("---------CExplosive OnBeforeExplosion setVisible(false) [%d] frame[%d]",cast_game_object()->ID(),
-        // Device.dwFrame);
     }
 }
 void CExplosive::HideExplosive()
@@ -693,7 +666,6 @@ void CExplosive::OnEvent(NET_Packet& P, u16 type)
 
 void CExplosive::ExplodeParams(const Fvector& pos, const Fvector& dir)
 {
-    // m_bReadyToExplode = true;
     m_explosion_flags.set(flReadyToExplode, TRUE);
     m_vExplodePos = pos;
     m_vExplodePos.y += 0.1f; // fake
@@ -702,11 +674,6 @@ void CExplosive::ExplodeParams(const Fvector& pos, const Fvector& dir)
 
 void CExplosive::GenExplodeEvent(const Fvector& pos, const Fvector& normal)
 {
-    if (OnClient() || cast_game_object()->Remote())
-        return;
-
-    //	if( m_bExplodeEventSent )
-    //		return;
     VERIFY(!m_explosion_flags.test(flExplodEventSent)); //! m_bExplodeEventSent
     VERIFY(0xffff != Initiator());
 
@@ -717,7 +684,6 @@ void CExplosive::GenExplodeEvent(const Fvector& pos, const Fvector& normal)
     P.w_vec3(normal);
     cast_game_object()->u_EventSend(P);
 
-    // m_bExplodeEventSent = true;
     m_explosion_flags.set(flExplodEventSent, TRUE);
 }
 
@@ -864,11 +830,8 @@ void CExplosive::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
 }
 void CExplosive::net_Relcase(IGameObject* O)
 {
-    if (GameID() == eGameIDSingle)
-    {
-        if (O->ID() == m_iCurrentParentID)
-            m_iCurrentParentID = u16(-1);
-    }
+    if (O->ID() == m_iCurrentParentID)
+        m_iCurrentParentID = u16(-1);
 
     auto I =
         std::find(m_blasted_objects.begin(), m_blasted_objects.end(), smart_cast<CPhysicsShellHolder*>(O));

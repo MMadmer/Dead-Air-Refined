@@ -213,8 +213,6 @@ void CObjectHandlerPlanner::add_operators(CWeapon* weapon)
     action = xr_new<CObjectActionFireNoReload>(
         weapon, m_object, &m_storage, uid(id, eWorldPropertyQueueWait1), "fire_no_reload");
     add_condition(action, id, eWorldPropertyHidden, false);
-    //	add_condition		(action,id,eWorldPropertyEmpty1,	false);
-    //	add_condition		(action,id,eWorldPropertyAimed1,	true);
     add_condition(action, id, eWorldPropertySwitch1, true);
     //	add_condition		(action,id,eWorldPropertyQueueWait1,true);
     add_condition(action, id, eWorldPropertyStrapped, false);

@@ -62,7 +62,6 @@ public:
     void Load();
     void PostLoad();
     void Unload();
-    // void Apply(u32 dwStage);
 
     void surface_set(gvk::Resource* surf);
     [[nodiscard]] gvk::Resource* surface_get() const;

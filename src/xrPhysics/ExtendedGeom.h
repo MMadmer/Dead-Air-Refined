@@ -11,7 +11,6 @@
 #endif
 
 #ifdef DEBUG
-// extern	u32				dbg_total_saved_tries					;
 #endif
 class IPhysicsShellHolder;
 
@@ -113,7 +112,6 @@ struct dxGeomUserData
     u16 tri_material;
     ContactCallbackFun* callback;
     void* callback_data;
-    //	ObjectContactCallbackFun	*object_callback								;
     CObjectContactCallback* object_callbacks;
     u16 element_position;
     u16 bone_id;
@@ -122,19 +120,9 @@ struct dxGeomUserData
     Fvector last_aabb_pos;
     u32 terrain_serial{}; // CDB::MODEL::terrain_serial of what is kept above
 
-    //	struct ContactsParameters
-    //	{
-    //	dReal damping;
-    //	dReal spring;
-    //	dReal bonce;
-    //	dReal bonce_vel;
-    //	dReal mu;
-    //	unsigned int maxc;
-    //	};
 };
 
 IC dxGeomUserData* dGeomGetUserData(dxGeom* geom) { return (dxGeomUserData*)dGeomGetData(geom); }
-// XRPHYSICS_API dxGeomUserData* PHGeomGetUserData( dxGeom* geom );
 
 IC dGeomID retrieveGeom(dGeomID geom)
 {
@@ -147,10 +135,6 @@ XRPHYSICS_API dxGeomUserData* PHRetrieveGeomUserData(dGeomID geom);
 IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 {
     return dGeomGetUserData(retrieveGeom(geom));
-    // if(dGeomGetClass(geom)==dGeomTransformClass)
-    //	return dGeomGetUserData(dGeomTransformGetGeom(geom));
-    // else
-    //	return dGeomGetUserData(geom);
 }
 
 XRPHYSICS_API void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
@@ -187,11 +171,6 @@ IC void dGeomCreateUserData(dxGeom* geom)
     (dGeomGetUserData(geom))->callback_data = nullptr;
 
     (dGeomGetUserData(geom))->last_aabb_size.set(0, 0, 0);
-    //((dxGeomUserData*)dGeomGetData(geom))->ContactsParameters::mu=1.f;
-    //((dxGeomUserData*)dGeomGetData(geom))->ContactsParameters::damping=1.f;
-    //((dxGeomUserData*)dGeomGetData(geom))->ContactsParameters::spring=1.f;
-    //((dxGeomUserData*)dGeomGetData(geom))->ContactsParameters::bonce=0.f;
-    //((dxGeomUserData*)dGeomGetData(geom))->ContactsParameters::bonce_vel=0.f;
 }
 
 IC void dGeomDestroyUserData(dxGeom* geom)
@@ -244,8 +223,6 @@ IC void dGeomUserDataRemoveObjectContactCallback(dxGeom* geom, ObjectContactCall
 {
     CObjectContactCallback::RemoveCallback((dGeomGetUserData(geom))->object_callbacks, (obj_callback));
 }
-
-// XRPHYSICS_API bool dGeomUserDataHasCallback(dxGeom* geom,ObjectContactCallbackFun	*obj_callback);
 
 IC void dGeomUserDataSetElementPosition(dxGeom* geom, u16 e_pos) { (dGeomGetUserData(geom))->element_position = e_pos; }
 IC void dGeomUserDataSetBoneId(dxGeom* geom, u16 bone_id) { (dGeomGetUserData(geom))->bone_id = bone_id; }

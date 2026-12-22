@@ -3,8 +3,6 @@
 #include "script_lua_helper.hpp"
 #include "mslotutils.h"
 
-// CScriptDebugger* CScriptDebugger::m_pDebugger = NULL;
-
 void CScriptDebugger::SendMessageToIde(CMailSlotMsg& msg)
 {
     if (CheckExisting(IDE_MAIL_SLOT))
@@ -18,8 +16,6 @@ void CScriptDebugger::SendMessageToIde(CMailSlotMsg& msg)
 
 LRESULT CScriptDebugger::_SendMessage(u32 message, WPARAM wParam, LPARAM lParam)
 {
-    //	if ( (m_pDebugger)&&(m_pDebugger->Active())&&(message >= _DMSG_FIRST_MSG && message <= _DMSG_LAST_MSG) )
-    //		return m_pDebugger->DebugMessage(message, wParam, lParam);
     if (Active() && message >= _DMSG_FIRST_MSG && message <= _DMSG_LAST_MSG)
         return DebugMessage(message, wParam, lParam);
     return 0;
@@ -187,7 +183,6 @@ void CScriptDebugger::LineHook(const char* szFile, int nLine)
     CheckNewMessages();
     if (m_nMode == DMOD_STOP)
     {
-        // Console->Execute("quit");
         return;
     }
     if (HasBreakPoint(szFile, nLine) || m_nMode == DMOD_STEP_INTO || m_nMode == DMOD_BREAK ||
@@ -329,7 +324,6 @@ bool CScriptDebugger::TranslateIdeMessage(CMailSlotMsg* msg)
         return true;
     case DMSG_STOP_DEBUGGING:
         m_nMode = DMOD_STOP;
-        // Console->Execute("quit");
         return true;
     case DMSG_GOTO_STACKTRACE_LEVEL:
     {

@@ -11,9 +11,6 @@ void imotion_velocity::state_start()
         return;
     shell->set_ApplyByGravity(false);
 
-    // s->set_DynamicLimits(default_l_limit,default_w_limit * 5.f);
-    // s->set_DynamicScales(1,1);
-    // s->SetAirResistance(0,0);
 }
 
 void imotion_velocity::state_end()

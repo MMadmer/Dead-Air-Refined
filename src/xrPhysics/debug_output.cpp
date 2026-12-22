@@ -11,10 +11,8 @@ static class DebugOutputEmptyImpl : public IDebugOutput
     const Flags32& ph_dbg_draw_mask1() const override { return m2; }
     void DBG_DrawStatBeforeFrameStep() override {}
     void DBG_DrawStatAfterFrameStep() override {}
-    // virtual	void DBG_RenderUpdate( )												=0;
     void DBG_OpenCashedDraw() override {}
     void DBG_ClosedCashedDraw(u32 remove_time) override {}
-    // virtual	void DBG_DrawPHAbstruct( SPHDBGDrawAbsract*	a )							=0;
     void DBG_DrawPHObject(const CPHObject* obj) override {}
     void DBG_DrawContact(const dContact& c) override {}
     void DBG_DrawTri(CDB::RESULT* T, u32 c) override {}
@@ -34,16 +32,10 @@ static class DebugOutputEmptyImpl : public IDebugOutput
     // false,
     // u32 tessel = 7 ) = 0;
     void _cdecl DBG_OutText(LPCSTR s, ...) override {}
-    // virtual	void DBG_TextOutSet( float x, float y )									=0;
-    // virtual	void DBG_TextSetColor( u32 color )										=0;
-    // virtual	void DBG_DrawBind( IGameObject &O )											=0;
-    // virtual	void DBG_PhysBones( IGameObject &O )										=0;
-    // virtual	void DBG_DrawBones( IGameObject &O )										=0;
     void DBG_DrawFrameStart() override {}
     void PH_DBG_Render() override {}
     void PH_DBG_Clear() override {}
     LPCSTR PH_DBG_ObjectTrackName() override { return "none"; }
-    // virtual	bool			draw_frame								()=0;
     u32 tries_num;
     u32& dbg_tries_num() override { return tries_num; }
     u32 saved_tries_for_active_objects;

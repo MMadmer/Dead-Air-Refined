@@ -79,7 +79,6 @@ void render_rain::init()
 //////////////////////////////////////////////////////////////////////////
 void render_rain::calculate()
 {
-    // static const float	source_offset		= 40.f;
 
     static const float source_offset = 10000.f;
     RainLight.direction.set(0.0f, -1.0f, 0.0f);
@@ -147,7 +146,6 @@ void render_rain::calculate()
                     hull.polys.back().points.push_back(rain::facetable[plane][pt]);
             }
         }
-        // hull.compute_caster_model	(cull_planes,fuckingsun->direction);
         hull.compute_caster_model(cull_planes, RainLight.direction);
 #ifdef _DEBUG
         for (u32 it = 0; it < cull_planes.size(); it++)
@@ -341,7 +339,6 @@ void render_rain::flush()
         return;
 
     auto& cmd_list_imm = RImplementation.get_imm_context().cmd_list;
-
 
     cmd_list_imm.Invalidate();
 

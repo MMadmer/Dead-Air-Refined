@@ -93,8 +93,6 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         C.r_Pass("sky2", "sky2", FALSE, TRUE, FALSE);
-        // C.r_Sampler_clf		("s_sky0",		"$null"			);
-        // C.r_Sampler_clf		("s_sky1",		"$null"			);
         C.r_dx11Texture("s_sky0", "$null");
         C.r_dx11Texture("s_sky1", "$null");
         C.r_dx11Sampler("smp_rtlinear");
@@ -248,7 +246,6 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     RCache.set_Textures(&sky_r_textures);
     RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, 12, i_offset, 20);
 
-
     // Sun
     RImplementation.rmNormal(RCache);
     //
@@ -312,9 +309,6 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
 
 void dxEnvironmentRender::OnDeviceCreate()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     if (RImplementation.o.ffp)
     {
         // XXX: We need better blender with multitexturing

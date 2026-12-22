@@ -14,22 +14,6 @@ IDeviceState* CStateCache<IDeviceState, StateDecs>::GetState(SimulatorStates& st
 
     return GetState(desc);
 
-    /*
-    u32 crc = crc32( &desc, sizeof(desc));
-
-    pResult = FindState( desc, crc);
-
-    if (!pResult)
-    {
-        StateRecord rec;
-        rec.m_crc = crc;
-        CreateState(desc, &rec.m_pState);
-        pResult = rec.m_pState;
-        m_StateArray.push_back(rec);
-    }
-
-    return pResult;
-    */
 }
 
 template <class IDeviceState, class StateDecs>
@@ -75,10 +59,6 @@ IDeviceState* CStateCache<IDeviceState, StateDecs>::FindState(const StateDecs& d
                 res = i;
                 break;
             }
-            // else
-            //{
-            //	VERIFY(0);
-            //}
         }
     }
 
@@ -86,11 +66,5 @@ IDeviceState* CStateCache<IDeviceState, StateDecs>::FindState(const StateDecs& d
         return m_StateArray[res].m_pState;
     else
         return nullptr;
-    /*
-    if (i!=m_StateArray.size())
-        return m_StateArray[i].m_pState;
-    else
-        return NULL;
-        */
 }
 } // namespace xray::render::RENDER_NAMESPACE

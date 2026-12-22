@@ -16,7 +16,6 @@
 #include "xrServer.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrNetServer/NET_Messages.h"
 
 #ifdef DEBUG
 #include "Level.h"
@@ -26,9 +25,9 @@ using namespace ALife;
 
 struct remove_non_savable_predicate
 {
-    IPureServer* m_server;
+    xrServer* m_server;
 
-    IC remove_non_savable_predicate(IPureServer* server)
+    IC remove_non_savable_predicate(xrServer* server)
     {
         VERIFY(server);
         m_server = server;
@@ -36,7 +35,7 @@ struct remove_non_savable_predicate
 
     IC bool operator()(const ALife::_OBJECT_ID& id) const
     {
-        CSE_Abstract* object = m_server->GetGameState()->get_entity_from_eid(id);
+        CSE_Abstract* object = m_server->ID_to_entity(id);
         VERIFY(object);
         CSE_ALifeObject* alife_object = object ? smart_cast<CSE_ALifeObject*>(object) : nullptr;
         VERIFY(alife_object);
@@ -59,9 +58,7 @@ void CALifeSwitchManager::add_online(CSE_ALifeDynamicObject* object, bool update
     CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(object);
     server().entity_Destroy(l_tpAbstract);
     object->s_flags._or (M_SPAWN_UPDATE);
-    ClientID clientID;
-    clientID.set(server().GetServerClient() ? server().GetServerClient()->ID.value() : 0);
-    server().Process_spawn(tNetPacket, clientID, FALSE, l_tpAbstract);
+    server().Process_spawn(tNetPacket, l_tpAbstract);
     object->s_flags._and (u16(-1) ^ M_SPAWN_UPDATE);
 
 	//Alundaio: Workaround for crash with corpses that end up outside AI map
@@ -89,7 +86,7 @@ void CALifeSwitchManager::remove_online(CSE_ALifeDynamicObject* object, bool upd
             m_saved_chidren.end());
     }
 
-    server().Perform_destroy(object, net_flags(TRUE, TRUE));
+    server().Perform_destroy(object);
     VERIFY(object->children.empty());
 
     _OBJECT_ID object_id = object->ID;

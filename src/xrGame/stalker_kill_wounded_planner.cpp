@@ -43,10 +43,6 @@ void CStalkerKillWoundedPlanner::update()
 {
     inherited::update();
 
-    //	if (current_action_id() == eWorldOperatorKillWoundedEnemy)
-    //		inherited_action::m_storage->set_property	(eWorldPropertyKilledWounded,true);
-    //	else
-    //		inherited_action::m_storage->set_property	(eWorldPropertyKilledWounded,false);
 }
 
 void CStalkerKillWoundedPlanner::initialize()

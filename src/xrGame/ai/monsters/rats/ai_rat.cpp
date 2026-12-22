@@ -37,10 +37,6 @@ using namespace RatSpace;
 CAI_Rat::CAI_Rat() : m_behaviour_manager(nullptr)
 {
     init();
-    //	m_behaviour_manager				= new steering_behaviour::manager(this);
-    //	m_behaviour_manager->add		(new steering_behaviour::cohesion(this),	.5f);
-    //	m_behaviour_manager->add		(new steering_behaviour::separation(this),	.5f);
-    //	m_behaviour_manager->add		(new steering_behaviour::alignment(this),	.5f);
 }
 
 CAI_Rat::~CAI_Rat() { delete_data(m_state_manager); }
@@ -248,8 +244,6 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
     m_fAttackAngle = tpSE_Rat->fAttackAngle / 180.f * PI;
     m_fAttackSuccessProbability = tpSE_Rat->fAttackSuccessProbability;
 
-    //	m_tCurGP						= tpSE_Rat->m_tGraphID;
-    //	m_tNextGP						= tpSE_Rat->m_tNextGraphID;
     m_current_graph_point = m_next_graph_point = ai_location().game_vertex_id();
 
     int iPointCount = (int)movement().locations().vertex_types().size();
@@ -320,7 +314,6 @@ void CAI_Rat::net_Destroy()
 
 void CAI_Rat::net_Export(NET_Packet& P)
 {
-    R_ASSERT(Local());
 
     // export last known packet
     R_ASSERT(!NET.empty());
@@ -340,8 +333,6 @@ void CAI_Rat::net_Export(NET_Packet& P)
     GameGraph::_GRAPH_ID l_game_vertex_id = ai_location().game_vertex_id();
     P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
     P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    //	P.w						(&m_fGoingSpeed,			sizeof(m_fGoingSpeed));
-    //	P.w						(&m_fGoingSpeed,			sizeof(m_fGoingSpeed));
     float f1 = 0;
     if (ai().game_graph().valid_vertex_id(l_game_vertex_id))
     {
@@ -359,45 +350,6 @@ void CAI_Rat::net_Export(NET_Packet& P)
     CEatableItem::net_Export(P);
 }
 
-void CAI_Rat::net_Import(NET_Packet& P)
-{
-    R_ASSERT(Remote());
-    net_update N;
-
-    u8 flags;
-
-    float health;
-    P.r_float(health);
-    SetfHealth(health);
-
-    P.r_u32(N.dwTimeStamp);
-    P.r_u8(flags);
-    P.r_vec3(N.p_pos);
-    P.r_angle8(N.o_model);
-    P.r_angle8(N.o_torso.yaw);
-    P.r_angle8(N.o_torso.pitch);
-    P.r_angle8(N.o_torso.roll);
-    id_Team = P.r_u8();
-    id_Squad = P.r_u8();
-    id_Group = P.r_u8();
-
-    GameGraph::_GRAPH_ID t;
-    P.r(&t, sizeof(t));
-    P.r(&t, sizeof(t));
-    ai_location().game_vertex(t);
-
-    if (NET.empty() || (NET.back().dwTimeStamp < N.dwTimeStamp))
-    {
-        NET.push_back(N);
-        NET_WasInterpolating = TRUE;
-    }
-
-    setVisible(TRUE);
-    setEnabled(TRUE);
-
-    CEatableItem::net_Import(P);
-}
-
 void CAI_Rat::CreateSkeleton()
 {
     if (!Visual())
@@ -408,10 +360,6 @@ void CAI_Rat::CreateSkeleton()
     box.m_translate.set(0, 0.1f, -0.15f);
     box.m_halfsize.set(0.10f, 0.085f, 0.25f);
     element->add_Box(box);
-    // Fsphere sphere;
-    // sphere.P.set(0,0,0);
-    // sphere.R=0.25;
-    // element->add_Sphere(sphere);
     element->setDensity(m_phMass);
     element->SetMaterial(smart_cast<IKinematics*>(
         Visual())->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
@@ -424,34 +372,6 @@ void CAI_Rat::CreateSkeleton()
     {
         m_pPhysicsShell->applyHit(m_saved_hit_position, m_saved_hit_dir, m_saved_impulse, 0, m_saved_hit_type);
     }
-    /*
-    IKinematics* M		= smart_cast<IKinematics*>(Visual());			VERIFY(M);
-    m_pPhysicsShell		= P_create_Shell();
-
-    //get bone instance
-    int id=M->LL_BoneID("bip01_pelvis");
-    CBoneInstance& instance=M->LL_GetBoneInstance				(id);
-
-    //create root element
-    CPhysicsElement* element=P_create_Element				();
-    element->mXFORM.identity();
-    instance.set_callback(m_pPhysicsShell->GetBonesCallback(),element);
-    Fobb box;
-    box.m_rotate.identity();
-    box.m_translate.set(0,0,0);
-    box.m_halfsize.set(0.10f,0.085f,0.25f);
-    element->add_Box(box);
-
-    element->setDensity(200.f);
-    m_pPhysicsShell->add_Element(element);
-    element->SetMaterial("materials/skel1");
-
-    //set shell start position
-    Fmatrix m;
-    m.set(mRotate);
-    m.c.set(Position());
-    m_pPhysicsShell->mXFORM.set(m);
-    */
 }
 
 void CAI_Rat::shedule_Update(u32 dt)
@@ -522,11 +442,8 @@ void CAI_Rat::UpdatePositionAnimation()
         SelectAnimation(XFORM().k, Fvector().set(1, 0, 0), m_fSpeed);
 }
 
-// void CAI_Rat::Hit(float P,Fvector &dir,IGameObject*who,s16 element,Fvector p_in_object_space,float impulse,
-// ALife::EHitType hit_type /*= ALife::eHitTypeWound*/)
 void CAI_Rat::Hit(SHit* pHDS)
 {
-    //	inherited::Hit				(P,dir,who,element,p_in_object_space,impulse, hit_type);
     inherited::Hit(pHDS);
     if (!m_pPhysicsShell)
     {
@@ -537,7 +454,6 @@ void CAI_Rat::Hit(SHit* pHDS)
     }
     else
     {
-        //		CEatableItem::Hit		(P,dir,who,element,p_in_object_space,impulse, hit_type);
         CEatableItem::Hit(pHDS);
     }
 }
@@ -597,43 +513,13 @@ bool CAI_Rat::Useful() const
 #ifdef DEBUG
 void CAI_Rat::OnRender()
 {
-    //	inherited::OnRender();
-    //	CEatableItem::OnRender();
 }
 #endif
 
 bool CAI_Rat::UsedAI_Locations() { return (TRUE); }
-void CAI_Rat::make_Interpolation()
-{
-    inherited::make_Interpolation();
-    CEatableItem::make_Interpolation();
-}
-
-void CAI_Rat::PH_B_CrPr()
-{
-    inherited::PH_B_CrPr();
-    CEatableItem::PH_B_CrPr();
-}
-
-void CAI_Rat::PH_I_CrPr()
-{
-    inherited::PH_I_CrPr();
-    CEatableItem::PH_I_CrPr();
-}
 
 #ifdef DEBUG
-void CAI_Rat::PH_Ch_CrPr()
-{
-    inherited::PH_Ch_CrPr();
-    CEatableItem::PH_Ch_CrPr();
-}
 #endif
-
-void CAI_Rat::PH_A_CrPr()
-{
-    inherited::PH_A_CrPr();
-    CEatableItem::PH_A_CrPr();
-}
 
 void CAI_Rat::create_physic_shell()
 {

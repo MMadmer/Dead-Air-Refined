@@ -70,7 +70,6 @@ void CTraderAnimation::set_sound(LPCSTR sound, LPCSTR anim)
 
     m_sound = xr_new<ref_sound>();
     m_sound->create(sound, st_Effect, SOUND_TYPE_WORLD);
-    //m_sound->play(NULL, sm_2D);
     m_sound->play(m_trader);
 }
 

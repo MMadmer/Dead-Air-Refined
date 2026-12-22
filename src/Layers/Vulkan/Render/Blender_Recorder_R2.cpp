@@ -142,7 +142,6 @@ u32 CBlender_Compile::r_Sampler(
             fmin = gvk::TEXF_GAUSSIANQUAD; // gvk::TEXF_PYRAMIDALQUAD; //gvk::TEXF_ANISOTROPIC; //gvk::TEXF_LINEAR;
             // //gvk::TEXF_POINT; //gvk::TEXF_NONE
             fmag = gvk::TEXF_GAUSSIANQUAD; // gvk::TEXF_PYRAMIDALQUAD; //gvk::TEXF_ANISOTROPIC; //gvk::TEXF_LINEAR;
-            // //gvk::TEXF_POINT; //gvk::TEXF_NONE;
         }
 
         if ((0 == xr_strcmp(_name, "s_detail")) && (fmin == gvk::TEXF_LINEAR))
@@ -150,7 +149,6 @@ u32 CBlender_Compile::r_Sampler(
             fmin = gvk::TEXF_ANISOTROPIC;
             fmag = gvk::TEXF_ANISOTROPIC;
         }
-
 
         // Sampler states
         i_Address(dwStage, address);

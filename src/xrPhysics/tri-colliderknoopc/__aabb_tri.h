@@ -15,20 +15,6 @@ public:
     IC Point(const Point& p) : x(p.x), y(p.y), z(p.z) {}
     //! Destructor
     IC ~Point() {}
-    //! Returns MIN(x, y, z);
-    // IC	float		Min()								const		{ return MIN(x, MIN(y, z));
-    // }
-    //! Returns MAX(x, y, z);
-    // IC	float		Max()								const		{ return MAX(x, MAX(y, z));
-    // }
-    //! TO BE DOCUMENTED
-    // IC	Point&		Min(const Point& p)								{ x = MIN(x, p.x); y = MIN(y, p.y); z = MIN(z, p.z);	return
-    // *this;
-    // }
-    //! TO BE DOCUMENTED
-    // IC	Point&		Max(const Point& p)								{ x = MAX(x, p.x); y = MAX(y, p.y); z = MAX(z, p.z);	return
-    // *this;
-    // }
 
     //! Computes square magnitude
     IC float SquareMagnitude() const { return x * x + y * y + z * z; }
@@ -126,8 +112,6 @@ public:
     //					Point		operator*(const Matrix4x4& mat)		const;
     //! Operator for Point *= Matrix3x3.
     ///					Point&		operator*=(const Matrix3x3& mat);
-    //! Operator for Point *= Matrix4x4.
-    //					Point&		operator*=(const Matrix4x4& mat);
 
     //! Access as array
     ICF operator const float*() const { return &x; }
@@ -138,7 +122,6 @@ public:
     float y; //!< y coordinate
     float z; //!< z coordinate
 };
-// using namespace CDB;
 using namespace Opcode;
 // typedef float*	Point;
 // typedef	dVector3 Point
@@ -297,7 +280,6 @@ ICF bool planeBoxOverlap(const Point& normal, const float d, const Point& maxbox
 IC bool aabb_tri_aabb(const Point& center, const Point& extents, const Point* mLeafVerts)
 {
     Point v0, v1, v2;
-    // Fvector v0,v1,v2;
     v0.x = mLeafVerts[0].x - center.x;
     v1.x = mLeafVerts[1].x - center.x;
     v2.x = mLeafVerts[2].x - center.x;
@@ -313,16 +295,12 @@ IC bool aabb_tri_aabb(const Point& center, const Point& extents, const Point* mL
     v1.y = mLeafVerts[1].y - center.y;
     v2.y = mLeafVerts[2].y - center.y;
 
-    // FINDMINMAX(v0.y, v1.y, v2.y, min, max);
-    // if(min>extents.y || max<-extents.y) return false;
     EXITMINMAX(v0.y, v1.y, v2.y, -extents.y, extents.y)
     // Same for Z
     v0.z = mLeafVerts[0].z - center.z;
     v1.z = mLeafVerts[1].z - center.z;
     v2.z = mLeafVerts[2].z - center.z;
 
-    // FINDMINMAX(v0.z, v1.z, v2.z, min, max);
-    // if(min>extents.z || max<-extents.z) return false;
     EXITMINMAX(v0.z, v1.z, v2.z, -extents.z, extents.z)
     // 2) Test if the box intersects the plane of the triangle
     // compute plane equation of triangle: normal*x+d=0
@@ -350,7 +328,6 @@ IC bool __aabb_tri(const Point& center, const Point& extents, const Point* mLeaf
 {
     // move everything so that the boxcenter is in (0,0,0)
     Point v0, v1, v2;
-    // Fvector v0,v1,v2;
     v0.x = mLeafVerts[0].x - center.x;
     v1.x = mLeafVerts[1].x - center.x;
     v2.x = mLeafVerts[2].x - center.x;

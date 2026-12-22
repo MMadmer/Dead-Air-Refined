@@ -17,7 +17,6 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
-#include "xrNetServer/NET_Messages.h"
 
 #define BODY_REMOVE_TIME 600000
 
@@ -46,17 +45,8 @@ void CEntity::OnEvent(NET_Packet& P, u16 type)
     case GE_DIE:
     {
         u16 id;
-        u32 cl;
         P.r_u16(id);
-        P.r_u32(cl);
         IGameObject* who = Level().Objects.net_Find(id);
-        if (who && !IsGameTypeSingle())
-        {
-            if (this != who) /*if(bDebug) */
-                Msg("%s killed by %s ...", cName().c_str(), who->cName().c_str());
-            else /*if(bDebug) */
-                Msg("%s dies himself ...", cName().c_str());
-        }
         Die(who);
     }
     break;
@@ -70,20 +60,16 @@ void CEntity::Die(IGameObject* who)
     set_ready_to_save();
     SetfHealth(-1.f);
 
-    if (IsGameTypeSingle())
-    {
-        VERIFY(m_registered_member);
-    }
+    VERIFY(m_registered_member);
     m_registered_member = false;
-    if (IsGameTypeSingle())
-        Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+    Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
 }
 
 //обновление состояния
 float CEntity::CalcCondition(float hit)
 {
     // If Local() - perform some logic
-    if (Local() && g_Alive())
+    if (g_Alive())
     {
         SetfHealth(GetfHealth() - hit);
         SetfHealth((GetfHealth() < -1000) ? -1000 : GetfHealth());
@@ -96,7 +82,6 @@ float CEntity::CalcCondition(float hit)
 // impulse, ALife::EHitType hit_type)
 void CEntity::Hit(SHit* pHDS)
 {
-    //	if (bDebug)				Log("Process HIT: ", *cName());
 
     // *** process hit calculations
     // Calc impulse
@@ -121,7 +106,7 @@ void CEntity::Hit(SHit* pHDS)
         HitSignal(lost_health, vLocalDir, pHDS->who, pHDS->boneID);
 
     // If Local() - perform some logic
-    if (Local() && !g_Alive() && !AlreadyDie() && (m_killer_id == ALife::_OBJECT_ID(-1)))
+    if (!g_Alive() && !AlreadyDie() && (m_killer_id == ALife::_OBJECT_ID(-1)))
     {
         KillEntity(pHDS->whoID);
     }
@@ -211,7 +196,7 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    if (g_Alive() && IsGameTypeSingle())
+    if (g_Alive())
     {
         m_registered_member = true;
         Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).register_member(this);
@@ -222,13 +207,11 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
     {
         m_level_death_time = Device.dwTimeGlobal;
         m_game_death_time = E->m_game_death_time;
-        ;
     }
 
     if (!inherited::net_Spawn(DC))
         return (FALSE);
 
-    //	SetfHealth			(E->fHealth);
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
     CInifile* ini = nullptr;
 
@@ -249,8 +232,7 @@ void CEntity::net_Destroy()
     if (m_registered_member)
     {
         m_registered_member = false;
-        if (IsGameTypeSingle())
-            Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+        Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
     }
 
     inherited::net_Destroy();
@@ -260,7 +242,7 @@ void CEntity::net_Destroy()
 
 void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
 {
-    if (IsGameTypeSingle() && this->ID() == Actor()->ID())
+    if (this->ID() == Actor()->ID())
     {
         Actor()->use_HolderEx(nullptr, true);
         //AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
@@ -306,17 +288,9 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
         NET_Packet P;
         u_EventGen(P, GE_DIE, ID());
         P.w_u16(u16(whoID));
-        P.w_u32(0);
-        if (OnServer())
-            u_EventSend(P, net_flags(TRUE, TRUE, FALSE, TRUE));
+        u_EventSend(P);
     }
 };
-
-// void CEntity::KillEntity(IGameObject* who)
-//{
-//	VERIFY			(who);
-//	if (who) KillEntity(who->ID());
-//}
 
 void CEntity::reinit() { inherited::reinit(); }
 void CEntity::reload(LPCSTR section)
@@ -355,8 +329,7 @@ void CEntity::shedule_Update(u32 dt)
             NET_Packet P;
             u_EventGen(P, GE_ASSIGN_KILLER, ID());
             P.w_u16(u16(-1));
-            if (IsGameTypeSingle())
-                u_EventSend(P);
+            u_EventSend(P);
         }
     }
 }
@@ -370,10 +343,7 @@ void CEntity::ChangeTeam(int team, int squad, int group)
 
     VERIFY2(g_Alive(), "Try to change team of a dead object");
 
-    if (IsGameTypeSingle())
-    {
-        VERIFY(m_registered_member);
-    }
+    VERIFY(m_registered_member);
     // remove from current team
     on_before_change_team();
     Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);

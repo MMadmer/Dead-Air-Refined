@@ -17,7 +17,6 @@ class CUIHudStatesWnd final : public CUIWindow
 {
 private:
     using inherited = CUIWindow;
-    //-	typedef ALife::EInfluenceType	EIndicatorType;
 
     CUIStatic* m_back;
     CUIStatic* m_back_v;
@@ -51,20 +50,10 @@ private:
     UI_Arrow* m_arrow_shadow{};
 
     CUIStatic* m_bleeding;
-    /*
-        CUIStatic*			m_bleeding_lev1;
-        CUIStatic*			m_bleeding_lev2;
-        CUIStatic*			m_bleeding_lev3;
-
-        CUIStatic*			m_radiation_lev1;
-        CUIStatic*			m_radiation_lev2;
-        CUIStatic*			m_radiation_lev3;
-    */
     float m_last_health{};
     float m_health_blink;
 
     float m_radia_self{};
-    //	float				m_actor_radia_factor;
     float m_radia_hit{};
     shared_str m_lanim_name;
 
@@ -89,7 +78,6 @@ public:
     void InitFromXml(CUIXml& xml, LPCSTR path);
     void Load_section();
     void Update() override;
-    //	virtual void	Draw				();
 
     void on_connected();
     void reset_ui();

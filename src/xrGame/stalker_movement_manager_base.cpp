@@ -186,8 +186,6 @@ void stalker_movement_manager_base::initialize()
 
     restrictions().remove_all_restrictions();
     set_nearest_accessible_position();
-    //	Msg						("[%6d] m_failed_to_build_path = %s
-    //(stalker_movement_manager_base::initialize)",Device.dwTimeGlobal,m_failed_to_build_path ? "true" : "false");
 }
 
 void stalker_movement_manager_base::set_desired_position(const Fvector* position)

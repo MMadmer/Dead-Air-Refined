@@ -20,9 +20,9 @@
 BOOL dbg_draw_doors = false;
 CPhysicObject::CPhysicObject()
     : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr), m_anim_blend(nullptr),
-      bones_snd_player(nullptr), m_net_updateData(nullptr), m_just_after_spawn(false), m_activated(false) {}
+      bones_snd_player(nullptr) {}
 
-CPhysicObject::~CPhysicObject() { xr_delete(m_net_updateData); }
+CPhysicObject::~CPhysicObject() = default;
 bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
 {
     CSE_Abstract* e = (CSE_Abstract*)(DC);
@@ -43,29 +43,10 @@ bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
     if (!PPhysicsShell()->isBreakable() && !scriptBinder.object() && !CPHSkeleton::IsRemoving())
         SheduleUnregister();
 
-    // if (PPhysicsShell()->Animated())
-    //{
-    //	processing_activate();
-    //}
     bones_snd_player = create_moving_bones_snd_player(*this);
     if (bones_snd_player)
         play_bones_sound();
 
-    m_just_after_spawn = true;
-    m_activated = false;
-
-    if (DC->s_flags.is(M_SPAWN_UPDATE))
-    {
-        NET_Packet temp;
-        temp.B.count = 0;
-        DC->UPDATE_Write(temp);
-        if (temp.B.count > 0)
-        {
-            temp.r_seek(0);
-            net_Import(temp);
-        }
-    }
-// processing_activate();
 #ifdef DEBUG
     if (dbg_draw_doors)
     {
@@ -94,17 +75,6 @@ void CPhysicObject::create_collision_model()
 
     CForm = xr_new<CCF_Skeleton>(this);
 
-    /*
-    switch(m_type) {
-        case epotBox:
-        case epotFixedChain:
-        case epotFreeChain :
-        case epotSkeleton  :	collidable.model = new CCF_Skeleton(this);	break;
-
-        default: NODEFAULT;
-
-    }
-    */
 }
 void CPhysicObject::play_bones_sound()
 {
@@ -115,7 +85,6 @@ void CPhysicObject::play_bones_sound()
     }
     if (is_active(bones_snd_player))
         return;
-    // processing_activate();
     bones_snd_player->play(*this);
 }
 
@@ -123,7 +92,6 @@ void CPhysicObject::stop_bones_sound()
 {
     if (!is_active(bones_snd_player))
         return;
-    // processing_deactivate();
     bones_snd_player->stop();
 }
 
@@ -186,7 +154,6 @@ void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
 {
     if (Visual() && smart_cast<IKinematics*>(Visual()))
     {
-        //		CSE_PHSkeleton	*po	= smart_cast<CSE_PHSkeleton*>(D);
         IKinematicsAnimated* PKinematicsAnimated = nullptr;
         R_ASSERT(Visual() && smart_cast<IKinematics*>(Visual()));
         PKinematicsAnimated = smart_cast<IKinematicsAnimated*>(Visual());
@@ -269,10 +236,6 @@ void CPhysicObject::anim_time_set(float time)
 
 void CPhysicObject::net_Destroy()
 {
-    // if (PPhysicsShell()->Animated())
-    //{
-    //	processing_deactivate();
-    //}
 
     inherited::net_Destroy();
     CPHSkeleton::RespawnInit();
@@ -331,11 +294,6 @@ void CPhysicObject::UpdateCL()
     if (m_pPhysicsShell->PPhysicsShellAnimator())
     {
         m_pPhysicsShell->AnimatorOnFrame();
-    }
-
-    if (!IsGameTypeSingle())
-    {
-        Interpolate();
     }
 
     m_anim_script_callback.update(*this);
@@ -434,7 +392,6 @@ void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po)
 
     case epotSkeleton:
     {
-        // pKinematics->LL_SetBoneRoot(0);
         CreateSkeleton(po);
     }
     break;
@@ -448,7 +405,6 @@ void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po)
         disable_params.Load(pKinematics->LL_UserData());
         m_pPhysicsShell->set_DisableParams(disable_params);
     }
-    // m_pPhysicsShell->SetAirResistance(0.002f, 0.3f);
 }
 
 bool CPhysicObject::net_SaveRelevant()
@@ -473,26 +429,6 @@ void CPhysicObject::set_collision_hit_callback(ICollisionHitCallback* cc)
 }
 
 //////////////////////////////////////////////////////////////////////////
-/*
-DEFINE_MAP_PRED	(LPCSTR,	CPhysicsJoint*,	JOINT_P_MAP,	JOINT_P_PAIR_IT,	pred_str);
-
-JOINT_P_MAP			*l_tpJointMap = new JOINT_P_MAP();
-
-l_tpJointMap->insert(std::make_pair(bone_name,joint*));
-JOINT_P_PAIR_IT		I = l_tpJointMap->find(bone_name);
-if (l_tpJointMap->end()!=I){
-//bone_name is found and is an pair_iterator
-(*I).second
-}
-
-JOINT_P_PAIR_IT		I = l_tpJointMap->begin();
-JOINT_P_PAIR_IT		E = l_tpJointMap->end();
-for ( ; I != E; ++I) {
-(*I).second->joint_method();
-Msg("%s",(*I).first);
-}
-
-*/
 
 //////////////////////////////////////////////////////////////////////////
 bool CPhysicObject::is_ai_obstacle() const
@@ -502,72 +438,16 @@ bool CPhysicObject::is_ai_obstacle() const
 
 // network synchronization ----------------------------
 
-net_updatePhData* CPhysicObject::NetSync()
-{
-    if (!m_net_updateData)
-        m_net_updateData = xr_new<net_updatePhData>();
-    return m_net_updateData;
-}
-
 void CPhysicObject::net_Export(NET_Packet& P)
 {
-    if (this->H_Parent() || IsGameTypeSingle())
-    {
-        P.w_u8(0);
-        return;
-    }
-
-    CPHSynchronize* pSyncObj = nullptr;
-    SPHNetState State;
-    pSyncObj = this->PHGetSyncItem(0);
-
-    if (pSyncObj && !this->H_Parent())
-        pSyncObj->get_State(State);
-    else
-        State.position.set(this->Position());
-
-    mask_num_items num_items;
-    num_items.mask = 0;
-    u16 temp = this->PHGetSyncItemsNumber();
-    R_ASSERT(temp < (u16(1) << 5));
-    num_items.num_items = u8(temp);
-
-    if (State.enabled)
-        num_items.mask |= CSE_ALifeObjectPhysic::inventory_item_state_enabled;
-    if (fis_zero(State.angular_vel.square_magnitude()))
-        num_items.mask |= CSE_ALifeObjectPhysic::inventory_item_angular_null;
-    if (fis_zero(State.linear_vel.square_magnitude()))
-        num_items.mask |= CSE_ALifeObjectPhysic::inventory_item_linear_null;
-    // if (m_pPhysicsShell->PPhysicsShellAnimator())		{num_items.mask |= CSE_ALifeObjectPhysic::animated;}
-
-    P.w_u8(num_items.common);
-
-    /*if (num_items.mask&CSE_ALifeObjectPhysic::animated)
-    {
-        net_Export_Anim_Params(P);
-    }*/
-    net_Export_PH_Params(P, State, num_items);
-
-    if (PPhysicsShell()->isEnabled())
-    {
-        P.w_u8(1); // not freezed
-    }
-    else
-    {
-        P.w_u8(0); // freezed
-    }
+    P.w_u8(0);
 };
 
 void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_num_items& num_items)
 {
-    // UI().Font().pFontStat->OutSet(100.0f,100.0f);
     P.w_vec3(State.force);
-    // Msg("Export State.force.y:%4.6f",State.force.y);
     P.w_vec3(State.torque);
-    // UI().Font().pFontStat->OutNext("Export State.torque:%4.6f",State.torque.magnitude());
     P.w_vec3(State.position);
-    // Msg("Export State.position.y:%4.6f",State.position.y);
-    // Msg("Export State.enabled:%i",int(State.enabled));
 
     float magnitude = _sqrt(State.quaternion.magnitude());
     if (fis_zero(magnitude))
@@ -580,17 +460,6 @@ void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask
     }
     else
     {
-        /*		float				invert_magnitude = 1.f/magnitude;
-
-        State.quaternion.x	*= invert_magnitude;
-        State.quaternion.y	*= invert_magnitude;
-        State.quaternion.z	*= invert_magnitude;
-        State.quaternion.w	*= invert_magnitude;
-
-        clamp				(State.quaternion.x,-1.f,1.f);
-        clamp				(State.quaternion.y,-1.f,1.f);
-        clamp				(State.quaternion.z,-1.f,1.f);
-        clamp				(State.quaternion.w,-1.f,1.f);*/
     }
 
     P.w_float(State.quaternion.x);
@@ -600,9 +469,6 @@ void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask
 
     if (!(num_items.mask & CSE_ALifeObjectPhysic::inventory_item_angular_null))
     {
-        /*	clamp				(State.angular_vel.x,-10.f*PI_MUL_2,10.f*PI_MUL_2);
-        clamp				(State.angular_vel.y,-10.f*PI_MUL_2,10.f*PI_MUL_2);
-        clamp				(State.angular_vel.z,-10.f*PI_MUL_2,10.f*PI_MUL_2);*/
 
         P.w_float(State.angular_vel.x);
         P.w_float(State.angular_vel.y);
@@ -611,223 +477,17 @@ void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask
 
     if (!(num_items.mask & CSE_ALifeObjectPhysic::inventory_item_linear_null))
     {
-        /*clamp				(State.linear_vel.x,-32.f,32.f);
-        clamp				(State.linear_vel.y,-32.f,32.f);
-        clamp				(State.linear_vel.z,-32.f,32.f);*/
 
         P.w_float(State.linear_vel.x);
         P.w_float(State.linear_vel.y);
         P.w_float(State.linear_vel.z);
-        // Msg("Export State.linear_vel.y:%4.6f",State.linear_vel.y);
     }
     else
     {
-        // Msg("Export State.linear_vel.y:%4.6f",0.0f);
     }
-}
-
-void CPhysicObject::net_Import(NET_Packet& P)
-{
-    u8 NumItems = 0;
-    NumItems = P.r_u8();
-    if (!NumItems)
-        return;
-
-    CSE_ALifeObjectPhysic::mask_num_items num_items;
-    num_items.common = NumItems;
-    NumItems = num_items.num_items;
-
-    /*if (num_items.mask & CSE_ALifeObjectPhysic::animated)
-    {
-        net_Import_Anim_Params(P);
-    }*/
-
-    net_update_PItem N;
-    N.dwTimeStamp = Device.dwTimeGlobal;
-
-    net_Import_PH_Params(P, N, num_items);
-    ////////////////////////////////////////////
-    P.r_u8(); // freezed or not..
-
-    if (this->cast_game_object()->Local())
-    {
-        return;
-    }
-
-    net_updatePhData* p = NetSync();
-
-    //	if (!p->NET_IItem.empty() && (p->NET_IItem.back().dwTimeStamp>=N.dwTimeStamp))
-    //		return;
-
-    // if (!p->NET_IItem.empty())
-    // m_flags.set							(FInInterpolate, TRUE);
-
-    Level().AddObject_To_Objects4CrPr(this);
-    // this->CrPr_SetActivated				(false);
-    // this->CrPr_SetActivationStep			(0);
-
-    p->NET_IItem.push_back(N);
-
-    while (p->NET_IItem.size() > 2)
-    {
-        p->NET_IItem.pop_front();
-    }
-    if (!m_activated)
-    {
-#ifdef DEBUG
-        Msg("Activating object [%d] before interpolation starts", ID());
-#endif // #ifdef DEBUG
-        processing_activate();
-        m_activated = true;
-    }
-};
-
-void CPhysicObject::net_Import_PH_Params(NET_Packet& P, net_update_PItem& N, mask_num_items& num_items)
-{
-    // N.State.force.set			(0.f,0.f,0.f);
-    // N.State.torque.set			(0.f,0.f,0.f);
-    // UI().Font().pFontStat->OutSet(100.0f,100.0f);
-    P.r_vec3(N.State.force);
-    // Msg("Import N.State.force.y:%4.6f",N.State.force.y);
-    P.r_vec3(N.State.torque);
-
-    P.r_vec3(N.State.position);
-    // Msg("Import N.State.position.y:%4.6f",N.State.position.y);
-
-    P.r_float(N.State.quaternion.x);
-    P.r_float(N.State.quaternion.y);
-    P.r_float(N.State.quaternion.z);
-    P.r_float(N.State.quaternion.w);
-
-    N.State.enabled = num_items.mask & CSE_ALifeObjectPhysic::inventory_item_state_enabled;
-    // UI().Font().pFontStat->OutNext("Import N.State.enabled:%i",int(N.State.enabled));
-    if (!(num_items.mask & CSE_ALifeObjectPhysic::inventory_item_angular_null))
-    {
-        N.State.angular_vel.x = P.r_float();
-        N.State.angular_vel.y = P.r_float();
-        N.State.angular_vel.z = P.r_float();
-    }
-    else
-        N.State.angular_vel.set(0.f, 0.f, 0.f);
-
-    if (!(num_items.mask & CSE_ALifeObjectPhysic::inventory_item_linear_null))
-    {
-        N.State.linear_vel.x = P.r_float();
-        N.State.linear_vel.y = P.r_float();
-        N.State.linear_vel.z = P.r_float();
-    }
-    else
-        N.State.linear_vel.set(0.f, 0.f, 0.f);
-    // Msg("Import N.State.linear_vel.y:%4.6f",N.State.linear_vel.y);
-
-    N.State.previous_position = N.State.position;
-    N.State.previous_quaternion = N.State.quaternion;
 }
 
 //-----------
-
-void CPhysicObject::PH_B_CrPr(){};
-void CPhysicObject::PH_I_CrPr() // actions & operations between two phisic prediction steps
-    {};
-void CPhysicObject::PH_A_CrPr()
-{
-    if (m_just_after_spawn)
-    {
-        VERIFY(Visual());
-        IKinematics* K = Visual()->dcast_PKinematics();
-        VERIFY(K);
-        if (!PPhysicsShell())
-        {
-            return;
-        }
-        if (!PPhysicsShell()->isFullActive())
-        {
-            K->CalculateBones_Invalidate();
-            K->CalculateBones(TRUE);
-        }
-        PPhysicsShell()->GetGlobalTransformDynamic(&XFORM());
-        K->CalculateBones_Invalidate();
-        K->CalculateBones(TRUE);
-        spatial_move();
-        m_just_after_spawn = false;
-
-        VERIFY(!OnServer());
-
-        PPhysicsShell()->get_ElementByStoreOrder(0)->Fix();
-        PPhysicsShell()->SetIgnoreStatic();
-        // PPhysicsShell()->SetIgnoreDynamic	();
-        // PPhysicsShell()->DisableCollision();
-    }
-    // CalculateInterpolationParams()
-};
-
-void CPhysicObject::CalculateInterpolationParams()
-{
-    if (this->m_pPhysicsShell)
-        this->m_pPhysicsShell->NetInterpolationModeON();
-};
-
-void CPhysicObject::Interpolate()
-{
-    net_updatePhData* p = NetSync();
-    CPHSynchronize* pSyncObj = this->PHGetSyncItem(0);
-
-    // simple linear interpolation...
-    if (!this->H_Parent() && this->getVisible() && this->m_pPhysicsShell && !OnServer() && p->NET_IItem.size())
-    {
-        SPHNetState newState = p->NET_IItem.front().State;
-
-        if (p->NET_IItem.size() >= 2)
-        {
-            float ret_interpolate = interpolate_states(p->NET_IItem.front(), p->NET_IItem.back(), newState);
-            // Msg("Interpolation factor is %0.4f", ret_interpolate);
-            // Msg("Current position is: x = %3.3f, y = %3.3f, z = %3.3f", newState.position.x, newState.position.y,
-            // newState.position.z);
-            if (ret_interpolate >= 1.f)
-            {
-                p->NET_IItem.pop_front();
-                if (m_activated)
-                {
-                    Msg("Deactivating object [%d] after interpolation finish", ID());
-                    processing_deactivate();
-                    m_activated = false;
-                }
-            }
-        }
-        pSyncObj->set_State(newState);
-    }
-}
-
-float CPhysicObject::interpolate_states(
-    net_update_PItem const& first, net_update_PItem const& last, SPHNetState& current)
-{
-    float ret_val = 0.f;
-    u32 CurTime = Device.dwTimeGlobal;
-
-    if (CurTime == last.dwTimeStamp)
-        return 0.f;
-
-    float factor = float(CurTime - last.dwTimeStamp) / float(last.dwTimeStamp - first.dwTimeStamp);
-
-    ret_val = factor;
-    if (factor > 1.f)
-    {
-        factor = 1.f;
-    }
-    else if (factor < 0.f)
-    {
-        factor = 0.f;
-    }
-
-    current.position.x = first.State.position.x + (factor * (last.State.position.x - first.State.position.x));
-    current.position.y = first.State.position.y + (factor * (last.State.position.y - first.State.position.y));
-    current.position.z = first.State.position.z + (factor * (last.State.position.z - first.State.position.z));
-    current.previous_position = current.position;
-
-    current.quaternion.slerp(first.State.quaternion, last.State.quaternion, factor);
-    current.previous_quaternion = current.quaternion;
-    return ret_val;
-}
 
 bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
 {
@@ -858,7 +518,6 @@ bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
     Fvector door_dir;
     start_pos.transform_dir(door_dir, box.m_rotate.i);
     Fvector door_dir_local = box.m_rotate.i;
-    // Fvector door_dir_bone; start_bone_pos.transform_dir(door_dir_bone, box.m_rotate.i );
 
     const Fvector det_vector = Fvector().sub(center_pos, start_pos.c);
 
@@ -866,20 +525,14 @@ bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
     {
         door_dir.invert();
         door_dir_local.invert();
-        // door_dir_bone.invert();
     }
 
     const SJointIKData& joint = bd.IK_data;
 
     // Xottab_DUTY: commented this to allow sliding type doors
     // https://github.com/OpenXRay/xray-16/issues/73
-    /*if (joint.type != jtJoint)
-        return false;*/
 
     const Fvector2& limits = joint.limits[1].limit;
-
-    // if( limits.y < EPS ) //limits.y - limits.x < EPS
-    //	return false;
 
     if (M_PI - limits.y < EPS && M_PI + limits.x < EPS)
         return false;
@@ -892,8 +545,6 @@ bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
 
     start_pos.transform_dir(open);
     start_pos.transform_dir(closed);
-
-// DBG_OpenCashedDraw( );
 
 #ifdef DEBUG
     if (dbg_draw_doors)
@@ -913,7 +564,6 @@ bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
         DBG_DrawLine(pos1, Fvector().add(pos1, det_vector), color_xrgb(255, 255, 0));
     }
 #endif
-    // DBG_ClosedCashedDraw( 50000000 );
 
     return true;
 }

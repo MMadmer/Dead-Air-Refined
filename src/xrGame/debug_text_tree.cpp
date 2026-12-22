@@ -44,13 +44,6 @@ struct texttree_draw_helper
             return;
         }
 
-        // dont use multicolumns
-        // 			if ( s_params.cur_row && s_params.cur_row + 1 > s_params.max_rows )
-        // 			{
-        // 				s_params.cur_row = 0;
-        // 				s_params.ori_x  += s_params.column_size;
-        // 			}
-
         if (!s_params.cur_row)
         {
             UI().Font().pFontStat->OutSet((float)s_params.ori_x, (float)s_params.ori_y);

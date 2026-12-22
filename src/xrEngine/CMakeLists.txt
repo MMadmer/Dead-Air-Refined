@@ -27,7 +27,6 @@ target_sources_grouped(
     NAME "Engine"
     FILES
     Properties.h
-    pure.cpp
     pure.h
 )
 
@@ -395,9 +394,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Render\\Execution & 3D\\TextConsole"
     FILES
-    Text_Console.cpp
-    Text_Console.h
-    Text_Console_WndProc.cpp
 )
 
 target_sources_grouped(
@@ -453,7 +449,6 @@ target_include_directories(xrEngine
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
-    "${CMAKE_SOURCE_DIR}/Externals/OpenAutomate/inc"
 )
 
 target_link_libraries(xrEngine
@@ -469,7 +464,6 @@ target_link_libraries(xrEngine
     xrCore
     xrSound
     xrScriptEngine
-    xrNetServer
     OpenAL::OpenAL
     Ogg::Ogg
     Theora::Theora

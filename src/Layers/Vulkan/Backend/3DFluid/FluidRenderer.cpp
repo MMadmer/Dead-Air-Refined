@@ -47,8 +47,6 @@ void CFluidRenderer::Initialize(int gridWidth, int gridHeight, int gridDepth)
         // offset grid to be centered at origin
         const auto translationM = Translation(-0.5, -0.5, -0.5);
         StoreFloat4x4(reinterpret_cast<Float4x4*>(&m_gridMatrix), translationM * scaleM);
-        // m_gridMatrix.scale(m_vGridDim[0] / m_fMaxDim, m_vGridDim[1] / m_fMaxDim, m_vGridDim[2] / m_fMaxDim);
-        // m_gridMatrix.translate_over(-0.5, -0.5, -0.5);
     }
 
     InitShaders();
@@ -609,7 +607,6 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
     const CFluidData::Settings& VolumeSettings = FluidData.GetSettings();
 
     Fvector4 hemi_color = g_pGamePersistent->Environment().CurrentEnv.hemi_color;
-    // hemi_color.mul(0.2f);
     hemi_color.mul(VolumeSettings.m_fHemi);
     LightData.m_vLightIntencity.set(hemi_color.x, hemi_color.y, hemi_color.z);
     LightData.m_vLightIntencity.add(g_pGamePersistent->Environment().CurrentEnv.ambient);
@@ -661,11 +658,6 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
 
         LightIntencity.set(pLight->color.r, pLight->color.g, pLight->color.b);
 
-        // LightIntencity.mul(0.5f);
-
-        // if (!pLight->flags.bStatic)
-        //	LightIntencity.mul(0.5f);
-
         float r = pLight->range;
         float a = clampr(1.f - d / (r + EPS), 0.f, 1.f) * (pLight->flags.bStatic ? 1.f : 2.f);
 
@@ -674,8 +666,6 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
         LightData.m_vLightIntencity.add(LightIntencity);
     }
 
-    // LightData.m_vLightIntencity.set( 1.0f, 0.5f, 0.0f);
-    // LightData.m_vLightIntencity.set( 1.0f, 1.0f, 1.0f);
 }
 
 void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u32 RTHeight)

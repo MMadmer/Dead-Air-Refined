@@ -251,11 +251,8 @@ struct is_base_and_derived_or_same_from_template
 
 declare_has(iterator);
 declare_has(const_iterator);
-//declare_has(reference);
-//declare_has(const_reference);
 declare_has(value_type);
 declare_has(size_type);
-//declare_has(value_compare);
 
 template <typename T>
 struct is_stl_container
@@ -263,8 +260,6 @@ struct is_stl_container
     enum
     {
         value = has_iterator<T>::value && has_const_iterator<T>::value &&
-            // has_reference<T>::value &&
-            // has_const_reference<T>::value &&
             has_size_type<T>::value &&
             has_value_type<T>::value
     };

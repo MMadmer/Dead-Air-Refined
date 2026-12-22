@@ -160,13 +160,6 @@ void CSoundRender_Emitter::update(float fTime, float dt)
             {
                 // switch to: PLAY
                 m_current_state = stPlaying;
-                /*
-                                u32 ptr						= calc_cursor(	fTimeStarted,
-                                                                            fTime,
-                                                                            get_length_sec(),
-                                                                            source()->data_info());
-                                set_cursor					(ptr);
-                */
                 SoundRender->i_start(this);
                 dispatch_prefill();
             }

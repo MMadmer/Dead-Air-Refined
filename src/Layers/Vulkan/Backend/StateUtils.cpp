@@ -75,10 +75,6 @@ gvk::Blend ConvertBlendArg(gvk::LegacyBlend Arg)
     case gvk::LEGACY_BLEND_INVDESTCOLOR: return gvk::BLEND_INV_DEST_COLOR;
     case gvk::LEGACY_BLEND_SRCALPHASAT:
         return gvk::BLEND_SRC_ALPHA_SAT;
-    // case gvk::LEGACY_BLEND_BOTHSRCALPHA:
-    //	return ;
-    // case gvk::LEGACY_BLEND_BOTHINVSRCALPHA:
-    //	return ;
     case gvk::LEGACY_BLEND_BLENDFACTOR: return gvk::BLEND_BLEND_FACTOR;
     case gvk::LEGACY_BLEND_INVBLENDFACTOR: return gvk::BLEND_INV_BLEND_FACTOR;
     case gvk::LEGACY_BLEND_SRCCOLOR2: return gvk::BLEND_SRC1_COLOR;

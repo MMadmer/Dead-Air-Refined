@@ -35,9 +35,6 @@ void CStateCaptureJumpBloodsuckerAbstract::setup_substates()
 
         data.action = ACT_STAND_IDLE;
         data.time_out = 0; // do not use time out
-        /*data.sound_type	= MonsterSound::eMonsterSoundIdle;
-        data.sound_delay = object->db().m_dwIdleSndDelay;
-        */
         state->fill_data_with(&data, sizeof(SStateDataAction));
 
         return;

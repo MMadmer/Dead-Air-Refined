@@ -170,7 +170,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkeletonRigid.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkeletonX.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkeletonXSkinXW_CPP.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/SkeletonXSkinXW_SSE.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/TextureDescrManager.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Utils/dxHashHelper.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCache.cpp"

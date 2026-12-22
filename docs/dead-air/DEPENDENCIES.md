@@ -7,14 +7,11 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | Component | Revision | Notes |
 | --- | --- | --- |
 | Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
-| GameSpy | `5597a6c582` | Pinned OpenXRay fork plus local x64 warning fixes. |
 | litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
 | LuaJIT | `b288dc6ecd` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. |
 | Luabind | `a6570c88e` | Dead Air integration revision; its changes to the collector's work are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
 | SDL3 | `3.4.22` (`release-3.4.22`) | Shared runtime and headers built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
-| SSE2NEON | `v1.9.1` (`92f6de174`) | Pinned release. |
-| SSE2RVV | `f1ab91659` | Pinned upstream revision. |
 | xrLuaFix | `e0fadfd9d1` | Lua marshal compatibility is applied by the canonical build wrapper. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
@@ -81,7 +78,6 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | Component | Version or revision | Notes |
 | --- | --- | --- |
 | parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
-| Tracy | 0.15.1 | Client source only. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
 | NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
@@ -90,7 +86,6 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 
 | Component | Version | Notes |
 | --- | --- | --- |
-| OpenSSL | 4.1.1 | `libcrypto-4-x64.dll`. |
 | libjpeg-turbo | 3.2.2 | Release and Debug static libraries include runtime SIMD dispatch. |
 | OpenAL Soft | 1.25.2 package | The official package still reports 1.25.1 in its Windows version resource. |
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
@@ -212,7 +207,7 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 ## Build policy
 
 - CMake presets and Ninja Multi-Config are the only supported build pipeline.
-- Debug, Mixed, Release, and ReleaseMasterGold builds use the same source graph.
+- Debug, Mixed and Release builds use the same source graph.
 - Engine sources use warnings-as-errors.
 - Third-party libraries are rebuilt with the dynamic MSVC runtime where the engine owns their allocation boundary.
 - Local compatibility changes are kept as explicit commits or small project-level patches.

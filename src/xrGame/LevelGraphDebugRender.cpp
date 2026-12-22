@@ -15,7 +15,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Level.h"
 #include "game_base_space.h"
-#include "game_sv_single.h"
+#include "game_sv_base.h"
 #include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_simulator.h"
@@ -28,7 +28,6 @@
 #include "xrUICore/ui_base.h"
 #include "CustomMonster.h"
 #include "ai/stalker/ai_stalker.h"
-#include "team_base_zone.h"
 #include "space_restriction_manager.h"
 #include "space_restriction.h"
 #include "space_restrictor.h"
@@ -209,7 +208,6 @@ void LevelGraphDebugRender::DrawStalkers(int vid)
                 continue;
             const DetailPath& path = stalker->brain().movement().detail().path();
             const float& walked_distance = path.size() < 2 ? 0 : stalker->brain().movement().detail().walked_distance();
-            // font.OutNext("%s",stalker->name_replace());
             if (path.size() >= 2 && !fis_zero(walked_distance))
                 continue;
             if (!firstTime)
@@ -305,7 +303,6 @@ void LevelGraphDebugRender::DrawObjects(int vid)
                 continue;
             const DetailPath& path = monster->brain().movement().detail().path();
             const float walkedDistance = path.size() < 2 ? 0 : monster->brain().movement().detail().walked_distance();
-            // font.OutNext("%s", monster->name_replace());
             if (path.size() >= 2 && !fis_zero(walkedDistance))
                 continue;
             if (!firstTime)
@@ -630,12 +627,6 @@ void LevelGraphDebugRender::DrawObjects()
     for (u32 i = 0; i < objectCount; i++)
     {
         IGameObject* obj = levelObjects.o_get_by_iterator(i);
-        auto teamBaseZone = smart_cast<CTeamBaseZone*>(obj);
-        if (teamBaseZone)
-        {
-            teamBaseZone->OnRender();
-            continue;
-        }
         auto monster = smart_cast<CCustomMonster*>(obj);
         if (monster)
         {

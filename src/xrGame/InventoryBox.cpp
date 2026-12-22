@@ -7,7 +7,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 #include "ui/UIActorMenu.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "inventory_item.h"
 
 CInventoryBox::CInventoryBox()
@@ -95,7 +95,7 @@ bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
     set_tip_text("inventory_box_use");
 
     CSE_ALifeInventoryBox* pSE_box = smart_cast<CSE_ALifeInventoryBox*>(DC);
-    if (/*IsGameTypeSingle() &&*/ pSE_box)
+    if (pSE_box)
     {
         m_can_take = pSE_box->m_can_take;
         m_closed = pSE_box->m_closed;

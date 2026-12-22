@@ -52,14 +52,6 @@ bool CCF_DynamicMesh::_RayQuery(const collide::ray_defs& Q, collide::rq_results&
     auto& r_results = R.r_results();
     r_results.erase(
         std::remove_if(r_results.begin() + s_count, r_results.end(), pick), r_results.end());
-    /*
-    for( collide::rq_result* i = R.r_begin() + s_count; i < R.r_end(); ++i )
-    {
-    IKinematics::pick_result r;
-    if( K->PickBone( owner->XFORM(), r, Q.range, Q.start, Q.dir, (u16) i->element ) )
-    return true;
-    }
-    */
     VERIFY(R.r_count() >= s_count);
     return R.r_count() > s_count;
 }

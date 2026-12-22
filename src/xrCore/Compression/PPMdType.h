@@ -21,19 +21,10 @@
 #include <windows.h>
 #else /* _DOS32_ENVIRONMENT_ || _POSIX_ENVIRONMENT_ || _UNKNOWN_ENVIRONMENT_ */
 #include "stdafx.h"
-//typedef int BOOL;
-//#define FALSE 0
-//#define TRUE 1
-//typedef unsigned char BYTE;
-//typedef unsigned short WORD;
-//typedef unsigned long DWORD;
-//typedef unsigned int UINT;
 #endif /* defined(_WIN32_ENVIRONMENT_)  */
 
 const u32 PPMdSignature = 0x84ACAF8F, Variant = 'I';
 const int MAX_O = 16; /* maximum allowed model order  */
-
-#define _USE_PREFETCHING /* for puzzling mainly          */
 
 #define _FASTCALL __fastcall
 #define _STDCALL __stdcall

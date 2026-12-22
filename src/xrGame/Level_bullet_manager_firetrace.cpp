@@ -16,7 +16,6 @@
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "character_info.h"
-#include "game_cl_base_weapon_usage_statistic.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/xr_collide_form.h"
 #include "Weapon.h"
@@ -67,7 +66,7 @@ bool CBulletManager::test_callback(const collide::ray_defs& rd, IGameObject* obj
             CActor* actor = smart_cast<CActor*>(entity);
             CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(entity);
             // в кого попали?
-            if ((actor && IsGameTypeSingle()) || stalker)
+            if (actor || stalker)
             {
                 // попали в актера или сталкера
                 Fsphere S = cform->getSphere();
@@ -202,8 +201,7 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
             //добавить отметку на материале
             Fvector p;
             p.mad(bullet->bullet_pos, bullet->dir, R.range - 0.01f);
-            if (!GEnv.isDedicatedServer)
-                GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(),
+            GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(),
                                                   PKinematics(R.O->Visual()),
                                                   &*mtl_pair->CollideMarks,
                                                   p,
@@ -271,7 +269,6 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
 
 void CBulletManager::StaticObjectHit(CBulletManager::_event& E)
 {
-    //	Fvector hit_normal;
     FireShotmark(&E.bullet, E.bullet.dir, E.point, E.R, E.tgt_material, E.normal);
     // the channel it bored through the snow over the ground it struck
     da_snow_deform_bullet(E.point, E.bullet.dir, E.bullet.wallmark_size);
@@ -294,19 +291,10 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
 
     if (g_clear)
         E.Repeated = false;
-    if (GameID() == eGameIDSingle)
-        E.Repeated = false;
+    E.Repeated = false;
     bool NeedShootmark = true; //! E.Repeated;
 
-    if (smart_cast<CActor*>(E.R.O))
-    {
-        game_PlayerState* ps = Game().GetPlayerByGameID(E.R.O->ID());
-        if (ps && ps->testFlag(GAME_PLAYER_FLAG_INVINCIBLE))
-        {
-            NeedShootmark = false;
-        };
-    }
-    else if (CBaseMonster* monster = smart_cast<CBaseMonster*>(E.R.O))
+    if (CBaseMonster* monster = smart_cast<CBaseMonster*>(E.R.O))
     {
         NeedShootmark = monster->need_shotmark();
     }
@@ -316,7 +304,6 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
     FireShotmark(&E.bullet, E.bullet.dir, E.point, E.R, E.tgt_material, E.normal, NeedShootmark);
 
     Fvector original_dir = E.bullet.dir;
-    // ObjectHit(&E.bullet, E.end_point, E.R, E.tgt_material, hit_normal);
 
     SBullet_Hit hit_param = E.hit_result;
 
@@ -344,25 +331,12 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
     }
 
     //отправить хит пораженному объекту
-    if (E.bullet.flags.allow_sendhit && !E.Repeated)
+    if (!E.Repeated)
     {
-        //-------------------------------------------------
-        bool AddStatistic = false;
-        if (GameID() != eGameIDSingle && E.bullet.flags.allow_sendhit && smart_cast<CActor*>(E.R.O) &&
-            Game().m_WeaponUsageStatistic->CollectData())
-        {
-            CActor* pActor = smart_cast<CActor*>(E.R.O);
-            if (pActor) // && pActor->g_Alive())
-            {
-                Game().m_WeaponUsageStatistic->OnBullet_Hit(&E.bullet, E.R.O->ID(), (s16)E.R.element, E.point);
-                AddStatistic = true;
-            };
-        };
-
         SHit Hit = SHit(hit_param.power, original_dir, nullptr, u16(E.R.element), position_in_bone_space,
             hit_param.impulse, E.bullet.hit_type, E.bullet.armor_piercing, E.bullet.flags.aim_bullet);
 
-        Hit.GenHeader(u16((AddStatistic) ? GE_HIT_STATISTIC : GE_HIT) & 0xffff, E.R.O->ID());
+        Hit.GenHeader(GE_HIT, E.R.O->ID());
         Hit.whoID = E.bullet.parent_id;
         Hit.weaponID = E.bullet.weapon_id;
         Hit.BulletID = E.bullet.m_dwID;
@@ -370,7 +344,6 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
         NET_Packet np;
         Hit.Write_Packet(np);
 
-        //		Msg("Hit sended: %d[%d,%d]", Hit.whoID, Hit.weaponID, Hit.BulletID);
         CGameObject::u_EventSend(np);
     }
 }
@@ -463,8 +436,6 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     float speed_scale = 0.0f;
 
 #ifdef DEBUG
-    // Fvector dbg_bullet_pos;
-    // dbg_bullet_pos.mad(bullet->bullet_pos,bullet->dir,R.range);
     int bullet_state = 0;
 #endif
 
@@ -546,7 +517,6 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     extern BOOL g_bDrawBulletHit;
     if (g_bDrawBulletHit)
     {
-        //		g_hit[bullet_state].push_back(dbg_bullet_pos);
         g_hit[bullet_state].push_back(end_point);
     }
 #endif

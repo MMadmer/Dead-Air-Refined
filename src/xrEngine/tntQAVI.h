@@ -9,31 +9,6 @@
 // rr #define AVIINDEX_ISKEYFRAME 0x10 // ключевой кадр
 
 // reverse enginered AVI index v.1 format
-/*struct AviIndex {
-
- u32 dwChunkType; // chunk type, i.e. '##dc' - DIB compressed
- u32 dwFlags; // key-frame etc.
- u32 dwOffset; // sub-chunk offset from the begining of the LIST chunk
- u32 dwLenght; // chunk lenght
-
- };
-
- typedef struct {
- FOURCC fccType;
- FOURCC fccHandler;
- u32 dwFlags;
- u32 dwPriority;
- u32 dwInitialFrames;
- u32 dwScale;
- u32 dwRate;
- u32 dwStart;
- u32 dwLength;
- u32 dwSuggestedBufferSize;
- u32 dwQuality;
- u32 dwSampleSize;
- RECT rcFrame;
- } AVIStreamHeader;
- */
 struct AVIStreamHeaderCustom
 {
     FOURCC fccType;

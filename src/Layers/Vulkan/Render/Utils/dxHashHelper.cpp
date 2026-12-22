@@ -52,14 +52,6 @@ void dxHashHelper::Crc32Init()
     }
 }
 
-// u32				crc32		(const void* P, u32 len)
-//{
-// if (!crc32_ready)
-//{
-//	crc32_init	();
-//	crc32_ready	= TRUE;
-//}
-
 // Pass a text string to this function and it will return the CRC.
 
 // Once the lookup table has been filled in by the two functions above,

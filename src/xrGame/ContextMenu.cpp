@@ -2,8 +2,6 @@
 #include "ContextMenu.h"
 #include "../xrEngine/GameFont.h"
 
-//const float fade_speed = 8.0f;
-
 CContextMenu::~CContextMenu()
 {
     for (xr_vector<MenuItem>::iterator I = Items.begin(); Items.end() != I; ++I)

@@ -115,7 +115,6 @@ void CPoltergeist::PhysicalImpulse(const Fvector& position)
 {
     m_nearest.clear();
     Level().ObjectSpace.GetNearest(m_nearest, position, IMPULSE_RADIUS, nullptr);
-    // xr_vector<IGameObject*> &m_nearest = Level().ObjectSpace.q_nearest;
     if (m_nearest.empty())
         return;
 
@@ -131,7 +130,6 @@ void CPoltergeist::PhysicalImpulse(const Fvector& position)
 
     CPhysicsElement* E =
         obj->m_pPhysicsShell->get_ElementByStoreOrder(u16(Random.randI(obj->m_pPhysicsShell->get_ElementsNumber())));
-    // E->applyImpulse(dir,IMPULSE * obj->m_pPhysicsShell->getMass());
     E->applyImpulse(dir, IMPULSE * E->getMass());
 }
 
@@ -159,7 +157,6 @@ void CPoltergeist::StrangeSounds(const Fvector& position)
                 // Играть звук
                 if (!mtl_pair->CollideSounds.empty())
                 {
-                    // CLONE_MTL_SOUND(m_strange_sound, mtl_pair, CollideSounds);
                     VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
                     ref_sound& randSound = mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
                     m_strange_sound.clone(randSound, st_Effect, sg_SourceType);

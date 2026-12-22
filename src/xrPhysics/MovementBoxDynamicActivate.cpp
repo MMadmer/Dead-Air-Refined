@@ -302,49 +302,22 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     using namespace ::detail::movement_box;
 
     /////////////////////////////////////////////////////////////////////////////
-    // m_PhysicMovementControl->ActivateBox(id);
     VERIFY(mov_control);
     VERIFY(mov_control->character());
 
     mov_control->character()->CPHObject::activate();
     ph_world->Freeze();
-    // UnFreeze(); //if(m_character) m_character->UnFreeze();
     mov_control->character()->UnFreeze();
-
-    // saved_callback=ObjectContactCallback();
-
-    /*	ObjectContactCallbackFun* CPHMovementControl::ObjectContactCallback()
-    {
-        if(m_character)
-            return m_character->ObjectContactCallBack();
-        else return NULL;
-    }*/
 
     saved_callback = mov_control->character()->ObjectContactCallBack();
 
-    //	SetOjectContactCallback(TestDepthCallback);
-
-    //	void		CPHMovementControl::		SetOjectContactCallback (ObjectContactCallbackFun* callback)
-    //{
-    //	if(m_character)
-    //		m_character->SetObjectContactCallback(callback);
-    //}
     mov_control->character()->SetObjectContactCallback(TestDepthCallback);
 
-    // SetFootCallBack(TestFootDepthCallback);
-    // void		CPHMovementControl::		SetFootCallBack			(ObjectContactCallbackFun* callback)
-    //{
-    //	VERIFY(m_character);
-    //	m_character->SetWheelContactCallback(callback);
-    //}
     mov_control->character()->SetWheelContactCallback(TestFootDepthCallback);
 
     max_depth = 0.f;
 
     //////////////////////////////////pars///////////////////////////////////////////
-    //	int		num_it=8;
-    //	int		num_steps=5;
-    //	float	resolve_depth=0.01f;
 
     if (!character_exist)
     {
@@ -357,7 +330,6 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     float fnum_steps = float(num_steps);
     float fnum_steps_r = 1.f / fnum_steps;
 
-    // const Fbox& box =Box();
     float pass = character_exist ? _abs(mov_control->Box().getradius() - mov_control->Boxes()[id].getradius()) :
                                    mov_control->Boxes()[id].getradius();
     float max_vel = pass / 2.f / fnum_it / fnum_steps / fixed_step;
@@ -366,7 +338,6 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     dBodySetForce(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
     dBodySetLinearVel(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
 
-    // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
     mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
 
     CVelocityLimiter vl(mov_control->character()->get_body(), max_vel, max_vel);
@@ -381,15 +352,8 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     //////////////////////////////////////////////////////////////////////////////////////////////////////
     for (int m = 0; 30 > m; ++m)
     {
-        // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
         mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
 
-        // EnableCharacter();
-        // void		CPHMovementControl::EnableCharacter			()
-        //{
-        //	if( m_character && m_character->b_exist )
-        //		m_character->Enable();
-        //}
         VERIFY(mov_control->character()->b_exist);
         mov_control->character()->Enable();
 
@@ -414,9 +378,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
         for (int i = 0; num_it > i; ++i)
         {
             max_depth = 0.f;
-            // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
             mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
-            // EnableCharacter();
             mov_control->character()->Enable();
             mov_control->character()->ApplyForce(0, ph_world->Gravity() * mov_control->character()->Mass(), 0);
             ph_world->Step();
@@ -437,12 +399,6 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
 
     ph_world->UnFreeze();
 
-    // SetOjectContactCallback(saved_callback);
-    // void		CPHMovementControl::		SetOjectContactCallback (ObjectContactCallbackFun* callback)
-    //{
-    //	if(m_character)
-    //		m_character->SetObjectContactCallback(callback);
-    //}
     mov_control->character()->SetObjectContactCallback(saved_callback);
     saved_callback = nullptr;
 

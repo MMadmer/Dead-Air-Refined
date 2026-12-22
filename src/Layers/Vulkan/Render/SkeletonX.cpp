@@ -205,7 +205,6 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     //	Igor: some shaders in r1 need more free constant registers
     u16 hw_bones_cnt = u16((HW.Caps.geometry.dwRegisters - 22 - 3) / 3);
 
-
     u16 sw_bones_cnt = 0;
 
     u32 dwVertType, size, it, crc;
@@ -280,7 +279,6 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
             if (bids.end() == std::find(bids.begin(), bids.end(), VB.matrix1))
                 bids.push_back(VB.matrix1);
         }
-        //.			R_ASSERT(sw_bones_cnt<=hw_bones_cnt);
         if (sw_bones_cnt <= hw_bones_cnt)
         {
             // HW- two weights
@@ -314,7 +312,6 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
                     bids.push_back(VB.m[i]);
             }
         }
-        //.			R_ASSERT(sw_bones_cnt<=hw_bones_cnt);
         if ((sw_bones_cnt <= hw_bones_cnt))
         {
             RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_3B_HQ : RM_SKINNING_3B;
@@ -347,7 +344,6 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
                     bids.push_back(VB.m[i]);
             }
         }
-        //.			R_ASSERT(sw_bones_cnt<=hw_bones_cnt);
         if (sw_bones_cnt <= hw_bones_cnt)
         {
             RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_4B_HQ : RM_SKINNING_4B;
@@ -475,51 +471,6 @@ BOOL CSkeletonX::_PickBoneSoft4W(IKinematics::pick_result& r, float dist, const 
 {
     return pick_bone<vertBoned4W>(Vertices4W, Parent, r, dist, S, D, indices, faces);
 }
-/*
-BOOL	CSkeletonX::_PickBoneSoft1W	(Fvector& normal, float& dist, const Fvector& S, const Fvector& D, u16* indices,
-CBoneData::FacesVec& faces)
-{
-    VERIFY				(*Vertices1W);
-    bool intersect		= FALSE;
-    for (CBoneData::auto it=faces.begin(); it!=faces.end(); it++){
-        Fvector			p[3];
-        u32 idx			= (*it)*3;
-        for (u32 k=0; k<3; k++){
-            vertBoned1W& vert		= Vertices1W[indices[idx+k]];
-            get_pos_bones(vert, p[k], Parent);
-        }
-        float u,v,range	= flt_max;
-        if (CDB::TestRayTri(S,D,p,u,v,range,true)&&(range<dist)){
-            normal.mknormal(p[0],p[1],p[2]);
-            dist		= range;
-            intersect	= TRUE;
-        }
-    }
-    return intersect;
-}
-
-BOOL CSkeletonX::_PickBoneSoft2W	(Fvector& normal, float& dist, const Fvector& S, const Fvector& D, u16* indices,
-CBoneData::FacesVec& faces)
-{
-    VERIFY				(*Vertices2W);
-    bool intersect		= FALSE;
-    for (CBoneData::auto it=faces.begin(); it!=faces.end(); it++){
-        Fvector			p[3];
-        u32 idx			= (*it)*3;
-        for (u32 k=0; k<3; k++){
-            vertBoned2W& vert		= Vertices2W[indices[idx+k]];
-            get_pos_bones(vert, p[k], Parent);
-        }
-        float u,v,range	= flt_max;
-        if (CDB::TestRayTri(S,D,p,u,v,range,true)&&(range<dist)){
-            normal.mknormal(p[0],p[1],p[2]);
-            dist		= range;
-            intersect	= TRUE;
-        }
-    }
-    return intersect;
-}
-*/
 // Fill Vertices
 void CSkeletonX::_FillVerticesSoft1W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
                                      u16* indices, CBoneData::FacesVec& faces)

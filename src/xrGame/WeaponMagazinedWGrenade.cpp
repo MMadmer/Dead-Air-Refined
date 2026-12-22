@@ -91,35 +91,20 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
         m_DefaultCartridge2.Load(m_ammoTypes2[m_ammoType2].c_str(), m_ammoType2);
     }
 
-    if (!IsGameTypeSingle())
+    xr_vector<CCartridge>* pM = nullptr;
+    bool b_if_grenade_mode = (m_bGrenadeMode && iAmmoElapsed && !getRocketCount());
+    if (b_if_grenade_mode)
+        pM = &m_magazine;
+
+    bool b_if_simple_mode = (!m_bGrenadeMode && m_magazine2.size() && !getRocketCount());
+    if (b_if_simple_mode)
+        pM = &m_magazine2;
+
+    if (b_if_grenade_mode || b_if_simple_mode)
     {
-        if (!m_bGrenadeMode && IsGrenadeLauncherAttached() && !getRocketCount() && iAmmoElapsed2)
-        {
-            m_magazine2.push_back(m_DefaultCartridge2);
+        shared_str fake_grenade_name = pSettings->r_string(pM->back().m_ammoSect, "fake_grenade_name");
 
-            shared_str grenade_name = m_DefaultCartridge2.m_ammoSect;
-            shared_str fake_grenade_name = pSettings->r_string(grenade_name, "fake_grenade_name");
-
-            CRocketLauncher::SpawnRocket(fake_grenade_name.c_str(), this);
-        }
-    }
-    else
-    {
-        xr_vector<CCartridge>* pM = nullptr;
-        bool b_if_grenade_mode = (m_bGrenadeMode && iAmmoElapsed && !getRocketCount());
-        if (b_if_grenade_mode)
-            pM = &m_magazine;
-
-        bool b_if_simple_mode = (!m_bGrenadeMode && m_magazine2.size() && !getRocketCount());
-        if (b_if_simple_mode)
-            pM = &m_magazine2;
-
-        if (b_if_grenade_mode || b_if_simple_mode)
-        {
-            shared_str fake_grenade_name = pSettings->r_string(pM->back().m_ammoSect, "fake_grenade_name");
-
-            CRocketLauncher::SpawnRocket(fake_grenade_name.c_str(), this);
-        }
+        CRocketLauncher::SpawnRocket(fake_grenade_name.c_str(), this);
     }
     return l_res;
 }
@@ -240,27 +225,6 @@ void CWeaponMagazinedWGrenade::state_Fire(float dt)
     //режим стрельбы подствольника
     if (m_bGrenadeMode)
     {
-        /*
-        fTime					-=dt;
-        while (fTime<=0 && (iAmmoElapsed>0) && (IsWorking() || m_bFireSingleShot))
-        {
-            ++m_iShotNum;
-            OnShot			();
-
-            // Ammo
-            if(Local())
-            {
-                VERIFY				(m_magazine.size());
-                m_magazine.pop_back	();
-                --iAmmoElapsed;
-
-                VERIFY((u32)iAmmoElapsed == m_magazine.size());
-            }
-        }
-        UpdateSounds				();
-        if(m_iShotNum == m_iQueueSize)
-            FireEnd();
-        */
     }
     //режим стрельбы очередями
     else
@@ -320,8 +284,7 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
             }
             E->g_fireParams(this, p1, d);
         }
-        if (IsGameTypeSingle())
-            p1.set(get_LastFP2());
+        p1.set(get_LastFP2());
 
         Fmatrix launch_matrix;
         launch_matrix.identity();
@@ -330,7 +293,7 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
 
         launch_matrix.c.set(p1);
 
-        if (IsGameTypeSingle() && IsZoomed() && smart_cast<CActor*>(H_Parent()))
+        if (IsZoomed() && smart_cast<CActor*>(H_Parent()))
         {
             H_Parent()->setEnabled(FALSE);
             setEnabled(FALSE);
@@ -347,15 +310,10 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
                 Transference.mul(d, RQ.range);
                 Fvector res[2];
 #ifdef DEBUG
-//.				DBG_OpenCashedDraw();
-//.				DBG_DrawLine(p1,Fvector().add(p1,d),color_xrgb(255,0,0));
 #endif
                 u8 canfire0 = TransferenceAndThrowVelToThrowDir(
                     Transference, CRocketLauncher::m_fLaunchSpeed, EffectiveGravity(), res);
 #ifdef DEBUG
-//.				if(canfire0>0)DBG_DrawLine(p1,Fvector().add(p1,res[0]),color_xrgb(0,255,0));
-//.				if(canfire0>1)DBG_DrawLine(p1,Fvector().add(p1,res[1]),color_xrgb(0,0,255));
-//.				DBG_ClosedCashedDraw(30000);
 #endif
 
                 if (canfire0 != 0)
@@ -374,18 +332,15 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
         VERIFY(pGrenade);
         pGrenade->SetInitiator(H_Parent()->ID());
 
-        if (Local() && OnServer())
-        {
-            VERIFY(m_magazine.size());
-            m_magazine.pop_back();
-            --iAmmoElapsed;
-            VERIFY((u32)iAmmoElapsed == m_magazine.size());
+        VERIFY(m_magazine.size());
+        m_magazine.pop_back();
+        --iAmmoElapsed;
+        VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
-            NET_Packet P;
-            u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-            P.w_u16(getCurrentRocket()->ID());
-            u_EventSend(P);
-        };
+        NET_Packet P;
+        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
+        P.w_u16(getCurrentRocket()->ID());
+        u_EventSend(P);;
     }
 }
 
@@ -537,8 +492,7 @@ bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
         //уничтожить подствольник из инвентаря
         if (b_send_event)
         {
-            if (OnServer())
-                pIItem->object().DestroyObject();
+            pIItem->object().DestroyObject();
         }
         InitAddons();
         UpdateAddonsVisibility();
@@ -873,16 +827,6 @@ void CWeaponMagazinedWGrenade::net_Export(NET_Packet& P)
     inherited::net_Export(P);
 }
 
-void CWeaponMagazinedWGrenade::net_Import(NET_Packet& P)
-{
-    bool NewMode = FALSE;
-    NewMode = !!P.r_u8();
-    if (NewMode != m_bGrenadeMode)
-        SwitchMode();
-
-    inherited::net_Import(P);
-}
-
 float CWeaponMagazinedWGrenade::Weight() const
 {
     float res = inherited::Weight();
@@ -992,10 +936,6 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
     // An item on its way out of the inventory (released, or taken by a script) has none any more.
     if (!m_pInventory)
         return false;
-    /*
-        if(!inherited::GetBriefInfo(info))
-            return false;
-    */
     string32 int_str;
     const int ae = GetAmmoElapsed();
     xr_sprintf(int_str, "%d", ae);

@@ -59,7 +59,6 @@ private:
 
     CUIWindow* CreateItem();
     CUIWindow* ItemFromCache();
-    //	void				ItemToCache			(CUIWindow* w);
     CUIXml m_uiXml;
 
 public:
@@ -90,12 +89,6 @@ protected:
 
     void on_scroll_keys(int dik);
 
-    /*
-    protected:
-        void		add_faction			( CUIXml& xml, shared_str const& faction_id );
-        void		clear_all_factions		();
-        bool		SortingLessFunction		( CUIWindow* left, CUIWindow* right );
-    */
 }; // class CUILogsWnd
 
 #endif // UI_PDA_LOGS_WND_H_INCLUDED

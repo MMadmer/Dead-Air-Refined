@@ -148,7 +148,6 @@ private:
     void update_animation_collision();
 
 public:
-    //		void							on_active_weapon_shell_activate();
     bool has_shell_collision_place(const CPhysicsShellHolder* obj) const;
     virtual void on_child_shell_activate(CPhysicsShellHolder* obj);
     /////////////////////////////////////////////////////////////////

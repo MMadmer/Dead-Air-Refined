@@ -79,7 +79,6 @@ public:
 	float			power;
 
 	int				bonus;
-	//shared_str		bonuses[6];
 
 private:
 	int				m_actor_goodwill;
@@ -92,7 +91,6 @@ private:
 	shared_str		m_target_desc;
 	shared_str		m_location;
 
-	//	int			state_vs;
 	shared_str		m_war_state_str[war_state_count];
 	shared_str		m_war_state_hint_str[war_state_count];
 

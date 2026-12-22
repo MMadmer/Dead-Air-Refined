@@ -80,11 +80,6 @@ void CHolderEntityObject::net_Export(NET_Packet& P) // export to server
     inheritedPH::net_Export(P);
 }
 
-void CHolderEntityObject::net_Import(NET_Packet& P) // import from server
-{
-    inheritedPH::net_Import(P);
-}
-
 void CHolderEntityObject::attach_actor_script(bool bForce)
 {
     Actor()->use_HolderEx(this, bForce);
@@ -139,19 +134,6 @@ void CHolderEntityObject::renderable_Render(u32 context_id, IRenderable* root)
 void CHolderEntityObject::Action(u16 id, u32 flags)
 {
     inheritedHolder::Action(id, flags);
-    /*
-    switch (id)
-    {
-        case kWPN_FIRE:
-        {
-            if (flags == CMD_START)
-                FireStart();
-            else
-                FireEnd();
-            break;
-        }
-    }
-    */
 }
 
 void CHolderEntityObject::SetParam(int id, Fvector2 val)
@@ -174,8 +156,6 @@ void CHolderEntityObject::detach_Actor()
 
 void CHolderEntityObject::OnMouseMove(int dx, int dy)
 {
-    if (Remote())
-        return;
     CCameraBase* C = camera;
     float scale = (C->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
     if (dx)
@@ -192,9 +172,6 @@ void CHolderEntityObject::OnMouseMove(int dx, int dy)
 
 void CHolderEntityObject::OnKeyboardPress(int dik)
 {
-    if (Remote())
-        return;
-
     switch (dik)
     {
     case kWPN_FIRE:
@@ -204,8 +181,6 @@ void CHolderEntityObject::OnKeyboardPress(int dik)
 
 void CHolderEntityObject::OnKeyboardRelease(int dik)
 {
-    if (Remote())
-        return;
     switch (dik)
     {
     case kWPN_FIRE:

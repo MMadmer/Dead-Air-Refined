@@ -207,8 +207,6 @@ inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL
 
     if (!fis_zero(l.z))
     {
-        //float tu = (l.x / owner.vTS.x) + (0.5f / owner.vTS.x);
-        //float tv = (l.y / owner.vTS.y) + (0.5f / owner.vTS.y);
         float tu = (l.x / owner.vTS.x);
         float tv = (l.y / owner.vTS.y);
 

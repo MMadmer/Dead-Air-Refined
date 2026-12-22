@@ -6,9 +6,6 @@
 #define DETAIL_SLOT_SIZE 2.f
 #define DETAIL_SLOT_SIZE_2 DETAIL_SLOT_SIZE * 0.5f
 
-// int s_x = iFloor(EYE.x/slot_size+.5f)+offs_x; // [0...size_x)
-// int s_z = iFloor(EYE.z/slot_size+.5f)+offs_z; // [0...size_z)
-
 /*
 0 - Header(version,obj_count(max255),size_x,size_z,min_x,min_z)
 1 - Objects
@@ -37,21 +34,6 @@
     F.close_chunk       ();
 
     F.SaveTo            (fn,0);
-*/
-/*
-// detail object
-    char*           shader;
-    char*           texture;
-
-    u32             flag;
-    float           min_scale;
-    float           max_scale;
-
-    u32             vert_count;
-    u32             index_count;
-
-    fvfVertexIn*    vertices;
-    u16*            indices;
 */
 
 #define DO_NO_WAVING 0x0001

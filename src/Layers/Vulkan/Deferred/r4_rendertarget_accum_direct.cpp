@@ -251,17 +251,6 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         cmd_list.set_CullMode(CULL_NONE);
         cmd_list.set_ColorWriteEnable();
 
-        // texture adjustment matrix
-        // float			fTexelOffs			= (.5f / float(RImplementation.o.smapsize));
-        // float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        // Fmatrix			m_TexelAdjust		=
-        //{
-        //	0.5f,				0.0f,				0.0f,			0.0f,
-        //	0.0f,				-0.5f,				0.0f,			0.0f,
-        //	0.0f,				0.0f,				fRange,			0.0f,
-        //	0.5f + fTexelOffs,	0.5f + fTexelOffs,	fBias,			1.0f
-        //};
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
         // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
         //	TODO: Remove this when fix inverse culling for far region
@@ -300,21 +289,12 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         // Make jitter texture
         Fvector2 j0, j1;
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwRenderHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
 
         // Fill vertex buffer
         FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-        // pv->set						(EPS,			float(_h+EPS),	d_Z,	d_W, C, p0.x, p1.y, j0.x, j1.y);
-        // pv++;
-        // pv->set						(EPS,			EPS,			d_Z,	d_W, C, p0.x, p0.y, j0.x, j0.y);
-        // pv++;
-        // pv->set						(float(_w+EPS),	float(_h+EPS),	d_Z,	d_W, C, p1.x, p1.y, j1.x, j1.y);
-        // pv++;
-        // pv->set						(float(_w+EPS),	EPS,			d_Z,	d_W, C, p1.x, p0.y, j1.x, j0.y);
-        // pv++;
         pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
         pv++;
         pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
@@ -555,17 +535,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             cmd_list.set_CullMode(CULL_CCW);
         cmd_list.set_ColorWriteEnable();
 
-        // texture adjustment matrix
-        // float			fTexelOffs			= (.5f / float(RImplementation.o.smapsize));
-        // float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        // Fmatrix			m_TexelAdjust		=
-        //{
-        //	0.5f,				0.0f,				0.0f,			0.0f,
-        //	0.0f,				-0.5f,				0.0f,			0.0f,
-        //	0.0f,				0.0f,				fRange,			0.0f,
-        //	0.5f + fTexelOffs,	0.5f + fTexelOffs,	fBias,			1.0f
-        //};
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
         // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
         //	TODO: Remove this when fix inverse culling for far region
@@ -613,7 +582,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         // Make jitter texture
         Fvector2 j0, j1;
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwRenderHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
@@ -658,14 +626,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             st_primitives = 2;
 
             FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-            // pv->set						(EPS,			float(_h+EPS),	d_Z,	d_W, C, p0.x, p1.y, j0.x, j1.y);
-            // pv++;
-            // pv->set						(EPS,			EPS,			d_Z,	d_W, C, p0.x, p0.y, j0.x, j0.y);
-            // pv++;
-            // pv->set						(float(_w+EPS),	float(_h+EPS),	d_Z,	d_W, C, p1.x, p1.y, j1.x, j1.y);
-            // pv++;
-            // pv->set						(float(_w+EPS),	EPS,			d_Z,	d_W, C, p1.x, p0.y, j1.x, j0.y);
-            // pv++;
             pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
             pv++;
             pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
@@ -781,7 +741,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         // setup stencil
         if (!RImplementation.o.msaa)
         {
-            // cmd_list.set_Stencil	(TRUE,gvk::CMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
             da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
             if (gvk_seam)
             {
@@ -903,14 +862,6 @@ void CRenderTarget::accum_direct_blend(CBackend& cmd_list)
 
         // Fill vertex buffer
         FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-        // pv->set						(EPS,			float(_h+EPS),	d_Z,	d_W, C, p0.x, p1.y, p0.x, p1.y);
-        // pv++;
-        // pv->set						(EPS,			EPS,			d_Z,	d_W, C, p0.x, p0.y, p0.x, p0.y);
-        // pv++;
-        // pv->set						(float(_w+EPS),	float(_h+EPS),	d_Z,	d_W, C, p1.x, p1.y, p1.x, p1.y);
-        // pv++;
-        // pv->set						(float(_w+EPS),	EPS,			d_Z,	d_W, C, p1.x, p0.y, p1.x, p0.y);
-        // pv++;
         pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, 1);
         pv++;
         pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
@@ -1112,21 +1063,12 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
         // Make jitter texture
         Fvector2 j0, j1;
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwRenderHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
 
         // Fill vertex buffer
         FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-        // pv->set						(EPS,			float(_h+EPS),	d_Z,	d_W, C, p0.x, p1.y, j0.x, j1.y);
-        // pv++;
-        // pv->set						(EPS,			EPS,			d_Z,	d_W, C, p0.x, p0.y, j0.x, j0.y);
-        // pv++;
-        // pv->set						(float(_w+EPS),	float(_h+EPS),	d_Z,	d_W, C, p1.x, p1.y, j1.x, j1.y);
-        // pv++;
-        // pv->set						(float(_w+EPS),	EPS,			d_Z,	d_W, C, p1.x, p0.y, j1.x, j0.y);
-        // pv++;
         pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
         pv++;
         pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
@@ -1194,7 +1136,6 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
 
     // Common calc for quad-rendering
     u32 Offset;
-    // u32		C					= color_rgba	(255,255,255,255);
     float _w = float(Device.dwRenderWidth);
     float _h = float(Device.dwRenderHeight);
     Fvector2 p0, p1;
@@ -1221,7 +1162,6 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
     // Make jitter texture
     Fvector2 j0, j1;
     float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-    //		float	scale_Y				= float(Device.dwRenderHeight)/ float(TEX_jitter);
     float offset = (.5f / float(TEX_jitter));
     j0.set(offset, offset);
     j1.set(scale_X, scale_X).add(offset);

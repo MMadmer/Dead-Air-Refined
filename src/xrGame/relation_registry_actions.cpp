@@ -200,7 +200,6 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
                     ChangeGoodwill(group.members()[i]->ID(), from->ID(), delta_goodwill);
                 }
 
-                //*(CHARACTER_GOODWILL)( stalker->Sympathy() * (float)(delta_goodwill));
                 CHARACTER_GOODWILL community_goodwill =
                     (CHARACTER_GOODWILL)(stalker->Sympathy() * (float)(st->community_member_attack_goodwill));
                 if (community_goodwill)
@@ -219,14 +218,10 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
     {
         if (stalker)
         {
-            // FIGHT_DATA* fight_data_from = FindFight (from->ID(), true);
 
             //мы помним то, какое отношение обороняющегося к атакующему
             //было перед началом драки
             ALife::ERelationType relation_before_attack = ALife::eRelationTypeDummy;
-            // if(fight_data_from)
-            //	relation_before_attack = fight_data_from->defender_to_attacker;
-            // else
             relation_before_attack = relation;
 
             CHARACTER_GOODWILL delta_goodwill = 0;
@@ -275,7 +270,6 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
                     }
                 }
 
-                //(CHARACTER_GOODWILL)( stalker->Sympathy() * (float)(delta_goodwill+community_member_kill_goodwill));
                 CHARACTER_GOODWILL community_goodwill =
                     (CHARACTER_GOODWILL)(stalker->Sympathy() * (float)(community_member_kill_goodwill));
                 if (community_goodwill)

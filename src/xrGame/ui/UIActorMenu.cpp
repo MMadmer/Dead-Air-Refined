@@ -4,7 +4,7 @@
 #include "UIItemCompare.h"
 #include "UIActorStateInfo.h"
 #include "Actor.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "Inventory.h"
 #include "inventory_item.h"
 #include "InventoryBox.h"
@@ -56,17 +56,10 @@ void CUIActorMenu::InitActorInfo()
 {
     if (!GetModeSpecificActorInfo())
         return;
-    if (IsGameTypeSingle())
-    {
-        if (m_pActorInvOwner)
-            GetModeSpecificActorInfo()->InitCharacter(m_pActorInvOwner->object_id());
-        else
-            GetModeSpecificActorInfo()->ClearInfo();
-    }
+    if (m_pActorInvOwner)
+        GetModeSpecificActorInfo()->InitCharacter(m_pActorInvOwner->object_id());
     else
-    {
-        UpdateActorMP();
-    }
+        GetModeSpecificActorInfo()->ClearInfo();
 }
 
 void CUIActorMenu::InitPartnerInfo()
@@ -478,9 +471,6 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
                 else
                     item_price = m_partner_trade->GetItemPrice(current_item, false);
 
-                // if(item_price>500)
-                //	item_price = iFloor(item_price/10+0.5f)*10;
-
                 CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(current_item);
                 if (ammo)
                 {
@@ -493,9 +483,6 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
                             tmp_price = m_partner_trade->GetItemPrice(jitem, true);
                         else
                             tmp_price = m_partner_trade->GetItemPrice(jitem, false);
-
-                        // if(tmp_price>500)
-                        //	tmp_price = iFloor(tmp_price/10+0.5f)*10;
 
                         item_price += tmp_price;
                     }
@@ -551,9 +538,6 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
         else
             item_price = m_partner_trade->GetItemPrice(current_item, false);
 
-        // if(item_price>500)
-        //	item_price = iFloor(item_price/10+0.5f)*10;
-
         CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(current_item);
         if (ammo)
         {
@@ -566,9 +550,6 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
                     tmp_price = m_partner_trade->GetItemPrice(jitem, true);
                 else
                     tmp_price = m_partner_trade->GetItemPrice(jitem, false);
-
-                // if(tmp_price>500)
-                //	tmp_price = iFloor(tmp_price/10+0.5f)*10;
 
                 item_price += tmp_price;
             }
@@ -586,7 +567,6 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
     else
         m_ItemInfo->InitItem(cell_item, compare_item, u32(-1));
 
-    //	m_ItemInfo->InitItem	( current_item, compare_item );
     float dx_pos = GetWndRect().left;
     fit_in_rect(m_ItemInfo, Frect().set(0.0f, 0.0f, UI_BASE_WIDTH - dx_pos, UI_BASE_HEIGHT), 10.0f, dx_pos);
     UpdatePristineInfo(cell_item);
@@ -998,10 +978,6 @@ void CUIActorMenu::ShowMessage(pcstr text, pcstr staticMessage /*= nullptr*/, fl
 {
     if (m_message_box_ok)
         CallMessageBoxOK(text);
-    else if (staticMessage && ShadowOfChernobylMode)
-    {
-        m_message_static = CurrentGameUI()->AddCustomStatic(staticMessage, true, staticMsgTtl);
-    }
 }
 
 void CUIActorMenu::CallMessageBoxYesNo(LPCSTR text)
@@ -1035,20 +1011,8 @@ void CUIActorMenu::ResetMode()
 
 void CUIActorMenu::UpdateActorMP()
 {
-    if (!&Level() || !Level().game || !Game().local_player || !m_pActorInvOwner || IsGameTypeSingle())
-    {
-        GetModeSpecificActorInfo()->ClearInfo();
-        m_ActorMoney->SetText("");
-        return;
-    }
-
-    int money = Game().local_player->money_for_round;
-
-    string64 buf;
-    xr_sprintf(buf, "%d %s", money, StringTable().GetCurrency().c_str());
-    m_ActorMoney->SetText(buf);
-
-    GetModeSpecificActorInfo()->InitCharacterMP(Game().local_player->getName(), "ui_npc_u_nebo_1");
+    GetModeSpecificActorInfo()->ClearInfo();
+    m_ActorMoney->SetText("");
 }
 
 bool CUIActorMenu::CanSetItemToList(PIItem item, CUIDragDropListEx* l, u16& ret_slot)
@@ -1060,13 +1024,13 @@ bool CUIActorMenu::CanSetItemToList(PIItem item, CUIDragDropListEx* l, u16& ret_
         return true;
     }
 
-    if (item_slot == INV_SLOT_3 && l == m_pLists[eInventoryPistolList] && CallOfPripyatMode)
+    if (item_slot == INV_SLOT_3 && l == m_pLists[eInventoryPistolList])
     {
         ret_slot = INV_SLOT_2;
         return true;
     }
 
-    if (item_slot == INV_SLOT_2 && l == m_pLists[eInventoryAutomaticList] && CallOfPripyatMode)
+    if (item_slot == INV_SLOT_2 && l == m_pLists[eInventoryAutomaticList])
     {
         ret_slot = INV_SLOT_3;
         return true;

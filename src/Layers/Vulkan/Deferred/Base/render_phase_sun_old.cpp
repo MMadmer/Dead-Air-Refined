@@ -12,7 +12,6 @@ void render_sun_old::init()
     m_sun_cascades.resize(cascade_count);
 
     float fBias = -0.0000025f;
-    //	float size = MAP_SIZE_START;
     m_sun_cascades[0].reset_chain = true;
     m_sun_cascades[0].size = 20;
     m_sun_cascades[0].bias = m_sun_cascades[0].size * fBias;
@@ -23,11 +22,6 @@ void render_sun_old::init()
     m_sun_cascades[2].size = 160;
     m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
 
-    // 	for( u32 i = 0; i < cascade_count; ++i )
-    // 	{
-    // 		m_sun_cascades[i].size = size;
-    // 		size *= MAP_GROW_FACTOR;
-    // 	}
     /// 	m_sun_cascades[m_sun_cascades.size()-1].size = 80;
     sun = (light*)RImplementation.Lights.sun._get();
 
@@ -56,7 +50,6 @@ void render_sun_old::render_sun()
     Mat4 ex_full_inverse;
     {
         float _far_ = std::min(ps_r2_sun_far, g_pGamePersistent->Environment().CurrentEnv.far_plane);
-        // ex_project.build_projection	(deg2rad(Device.fFOV/* *Device.fASPECT*/),Device.fASPECT,ps_r2_sun_near,_far_);
         ex_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, _far_);
         // VIEWPORT_NEAR
         ex_full.mul(ex_project, Device.mView);
@@ -137,7 +130,6 @@ void render_sun_old::render_sun()
 
     auto& dsgraph = RImplementation.get_context(context_id);
     {
-        //		sun->svis.begin					();
         dsgraph.o.phase = CRender::PHASE_SMAP;
         dsgraph.r_pmask(true, RImplementation.o.Tshadows);
         dsgraph.o.sector_id = RImplementation.get_largest_sector();
@@ -384,8 +376,6 @@ void render_sun_old::render_sun()
         b_receivers = view_clipper.clipped_AABB(s_receivers, xform);
         Fmatrix x_project, x_full, x_full_inverse;
         {
-            //x_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, ps_r2_sun_near,
-            //    ps_r2_sun_near + tweak_guaranteed_range);
             x_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR,
                 ps_r2_sun_near + tweak_guaranteed_range);
             x_full.mul(x_project, Device.mView);
@@ -622,7 +612,6 @@ void render_sun_old::render_sun_near()
     // Begin SMAP-render
     auto& dsgraph = RImplementation.get_context(context_id);
     {
-        //		sun->svis.begin					();
         dsgraph.o.use_hom = false;
         dsgraph.o.phase = CRender::PHASE_SMAP;
         dsgraph.r_pmask(true, RImplementation.o.Tshadows);

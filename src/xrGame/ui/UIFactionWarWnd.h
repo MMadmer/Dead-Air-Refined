@@ -102,7 +102,6 @@ public:
 			bool		InitFactions			();
 			void		UpdateInfo				();
 			void		UpdateWarStates			( FactionState const& faction );
-//			void		set_amount_state_vs		( int value );
 			void		set_amount_our_bonus	( int value );
 			void		set_amount_enemy_bonus	( int value );
 

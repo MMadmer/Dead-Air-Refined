@@ -97,7 +97,6 @@ public:
     bool ProcessCam(SCamEffectorInfo& info) override;
 };
 
-
 CAlienEffector::CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj) : inherited(type, flt_max)
 {
     dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
@@ -208,7 +207,6 @@ void CBloodsuckerAlien::activate()
     if (!m_object->EnemyMan.get_enemy())
         m_object->EnemyMan.add_enemy(Actor());
 
-    //.	Actor()->inventory().setSlotsBlocked			(true);
     Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
 
     // hide crosshair

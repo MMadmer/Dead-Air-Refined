@@ -9,7 +9,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai_space.h"
 #include "xrEngine/XR_IOConsole.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "MainMenu.h"
 #include "UIActorMenu.h"
 #include "UIPdaWnd.h"

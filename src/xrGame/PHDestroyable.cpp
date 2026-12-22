@@ -13,7 +13,6 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "xrNetServer/NET_Messages.h"
 
 #include "xrPhysics/MathUtils.h"
 #ifdef DEBUG
@@ -32,7 +31,6 @@ random_hit_imp         =0.1     ; х величена хит - импульса 
 imp_transition_factor  =0.1     ; фактор с которым прикладывается хит по исходному объекту ко всем частям
 lv_transition_factor   =1       ; коэффициент передачи линейной скорости
 av_transition_factor   =1       ; коэффициент передачи угловой скорости
-
 
 [impulse_transition_from_source_bone]
 source_bone            =0       ; ref_bone
@@ -64,15 +62,12 @@ void CPHDestroyable::GenSpawnReplace(u16 ref_id, LPCSTR section, shared_str visu
     D->s_name = section; //*cNameSect()
     D->ID_Parent = u16(-1);
     InitServerObject(D);
-    if (OnServer())
-    {
-        NET_Packet P;
-        D->Spawn_Write(P, TRUE);
-        Level().Send(P, net_flags(TRUE));
-        // Destroy
-        F_entity_Destroy(D);
-        m_depended_objects++;
-    };
+    NET_Packet P;
+    D->Spawn_Write(P, TRUE);
+    Level().Send(P);
+    // Destroy
+    F_entity_Destroy(D);
+    m_depended_objects++;;
 };
 
 void CPHDestroyable::InitServerObject(CSE_Abstract* D)
@@ -84,10 +79,7 @@ void CPHDestroyable::InitServerObject(CSE_Abstract* D)
     l_tpALifeDynamicObject->m_tGraphID = obj->ai_location().game_vertex_id();
     l_tpALifeDynamicObject->m_tNodeID = obj->ai_location().level_vertex_id();
 
-    //	l_tpALifePhysicObject->startup_animation=m_startup_anim;
-
     D->set_name_replace("");
-    //.	D->s_gameid			=	u8(GameID());
     D->s_RP = 0xff;
     D->ID = 0xffff;
 
@@ -113,7 +105,6 @@ void CPHDestroyable::PhysicallyRemoveSelf()
     }
     else
     {
-        // obj->PPhysicsShell()->PureStep();
         obj->PPhysicsShell()->Disable();
         obj->PPhysicsShell()->DisableCollision();
     }
@@ -150,11 +141,8 @@ void CPHDestroyable::Destroy(u16 source_id /*=u16(-1)*/, LPCSTR section /*="ph_s
     }
     xr_vector<shared_str>::iterator i = m_destroyed_obj_visual_names.begin(), e = m_destroyed_obj_visual_names.end();
 
-    if (IsGameTypeSingle())
-    {
-        for (; e != i; ++i)
-            GenSpawnReplace(source_id, section, *i);
-    };
+    for (; e != i; ++i)
+        GenSpawnReplace(source_id, section, *i);;
     ///////////////////////////////////////////////////////////////////////////
     m_flags.set(fl_destroyed, true);
 }
@@ -214,8 +202,7 @@ void CPHDestroyable::SheduleUpdate(u32 dt)
 
     if (CanRemoveObject())
     {
-        if (obj->Local())
-            obj->DestroyObject();
+        obj->DestroyObject();
     }
 }
 
@@ -270,8 +257,6 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
 
     if (new_ini && new_ini->section_exist("impulse_transition_from_source_bone"))
     {
-        // random_min				=new_ini->r_float("impulse_transition_from_source_bone","random_min");
-        // random_hit_imp			=new_ini->r_float("impulse_transition_from_source_bone","random_hit_imp");
         ////////////////////////////////////////////////////////
         if (new_ini->line_exist("impulse_transition_from_source_bone", "ref_bone"))
             ref_bone = own_K->LL_BoneID(new_ini->r_string("impulse_transition_from_source_bone", "ref_bone"));
@@ -281,7 +266,6 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
     }
     //////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    // dBodyID own_body=own_shell->get_Element(ref_bone)->get_body()			;
     CPhysicsElement* own_element = own_shell->get_Element(ref_bone);
     u16 new_el_number = new_shell->get_ElementsNumber();
 
@@ -305,15 +289,12 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
         Fvector mc;
         mc.set(e->mass_Center());
 
-        // dVector3 res_lvell;
-        // dBodyGetPointVel(own_body,mc.x,mc.y,mc.z,res_lvell);
         Fvector res_lvell;
         own_element->GetPointVel(res_lvell, mc);
 
         res_lvell.mul(lv_transition_factor);
         e->set_LinearVel(res_lvell);
 
-        // Fvector res_avell;res_avell.set(cast_fv(dBodyGetAngularVel(own_body)));
         Fvector res_avell;
         own_element->get_AngularVel(res_avell);
         res_avell.mul(av_transition_factor);

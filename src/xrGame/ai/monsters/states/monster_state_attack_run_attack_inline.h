@@ -45,10 +45,6 @@ bool CStateMonsterAttackRunAttackAbstract::check_start_conditions()
     Fvector target_position;
     target_position.mad(this->object->Position(), this->object->Direction(), this->object->db().m_run_attack_path_dist);
 
-    // if (!object->control().path_builder().build_special(target_position, u32(-1),
-    // MonsterMovement::eVelocityParamsRunAttack)) return false;
-    // else object->path().enable_path();
-
     return true;
 }
 

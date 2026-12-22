@@ -55,7 +55,6 @@ public:
     UIMapLegendItem();
 
     void init_from_xml(CUIXml& xml, int index);
-    //	virtual void	Update				();
 
     pcstr GetDebugType() override { return "UIMapLegendItem"; }
 

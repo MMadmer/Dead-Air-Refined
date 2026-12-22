@@ -11,8 +11,6 @@
 #include "alife_registry_container.h"
 #include "alife_registry_wrapper.h"
 
-// typedef CALifeRegistryWrapper<CInfoPortionRegistry> KNOWN_INFO_REGISTRY;
-
 //реестр контактов общения с другими персонажами
 // typedef CALifeRegistryWrapper<CKnownContactsRegistry> KNOWN_CONTACTS_REGISTRY;
 

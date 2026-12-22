@@ -39,7 +39,6 @@ private:
     friend class doors::actor;
     void open_door(door* door);
     void close_door(door* door);
-    //	void		check_bug_door			( ) const;
 
 private:
     using doors_tree_type = CQuadTree<door>;

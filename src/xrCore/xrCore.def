@@ -42,8 +42,8 @@ EXPORTS
     ??0CFileReader@@QEAA@AEBV0@@Z @40
     ??0CFileReader@@QEAA@PEBD@Z @41
     ??0CInifile@@QEAA@AEBV0@@Z @42
-    ??0CInifile@@QEAA@PEAVIReader@@PEBDV?$FastDelegate@$$A6A_NPEBD@Z@fastdelegate@@@Z @43
-    ??0CInifile@@QEAA@PEBD_N11IV?$FastDelegate@$$A6A_NPEBD@Z@fastdelegate@@@Z @44
+    ??0CInifile@@QEAA@PEAVIReader@@PEBD@Z @43
+    ??0CInifile@@QEAA@PEBD_N11I@Z @44
     ??0CLocatorAPI@@QEAA@XZ @45
     ??0CMemoryWriter@@QEAA@AEBV0@@Z @46
     ??0CMemoryWriter@@QEAA@XZ @47
@@ -157,18 +157,12 @@ EXPORTS
     ??0pauseMngr@@QEAA@XZ @155
     ??0shared_motions@@QEAA@AEBV0@@Z @156
     ??0shared_motions@@QEAA@XZ @157
-    ??0shared_value@@QEAA@AEBV0@@Z @158
-    ??0shared_value@@QEAA@XZ @159
     ??0smem_container@@QEAA@XZ @160
     ??0str_container@@QEAA@XZ @161
     ??0trivial_encryptor@@QEAA@XZ @162
     ??0xrCore@@QEAA@XZ @163
     ??0xrMemory@@QEAA@XZ @164
     ??0xrMemoryStatistics@@QEAA@XZ @165
-    ??0xr_dsa@crypto@@QEAA@QEBE00@Z @166
-    ??0xr_dsa_signer@@AEAA@XZ @167
-    ??0xr_dsa_signer@@QEAA@QEBE00@Z @168
-    ??0xr_dsa_verifyer@@QEAA@QEBE000@Z @169
     ??0xr_rtoken@@QEAA@$$QEAU0@@Z @170
     ??0xr_rtoken@@QEAA@AEBU0@@Z @171
     ??0xr_rtoken@@QEAA@PEBDH@Z @172
@@ -221,12 +215,8 @@ EXPORTS
     ??1ogf_desc@@QEAA@XZ @219
     ??1pauseMngr@@QEAA@XZ @220
     ??1shared_motions@@QEAA@XZ @221
-    ??1shared_value@@UEAA@XZ @222
     ??1smem_container@@QEAA@XZ @223
     ??1str_container@@QEAA@XZ @224
-    ??1xr_dsa@crypto@@QEAA@XZ @225
-    ??1xr_dsa_signer@@QEAA@XZ @226
-    ??1xr_dsa_verifyer@@QEAA@XZ @227
     ??1xr_rtoken@@QEAA@XZ @228
     ??4?$IReaderBase@VCStreamReader@@@@QEAAAEAV0@AEBV0@@Z @229
     ??4?$IReaderBase@VIReader@@@@QEAAAEAV0@AEBV0@@Z @230
@@ -268,8 +258,6 @@ EXPORTS
     ??4CTimer_paused@@QEAAAEAV0@AEBV0@@Z @266
     ??4CTimer_paused_ex@@QEAAAEAV0@AEBV0@@Z @267
     ??4CVirtualFileRW@@QEAAAEAV0@AEBV0@@Z @268
-    ??4EFS_Utils@@QEAAAEAV0@$$QEAV0@@Z @269
-    ??4EFS_Utils@@QEAAAEAV0@AEBV0@@Z @270
     ??4Event@@QEAAAEAV0@AEBV0@@Z @271
     ??4FS_File@@QEAAAEAU0@$$QEAU0@@Z @272
     ??4FS_File@@QEAAAEAU0@AEBU0@@Z @273
@@ -316,7 +304,6 @@ EXPORTS
     ??4ogf_desc@@QEAAAEAU0@$$QEAU0@@Z @314
     ??4ogf_desc@@QEAAAEAU0@AEBU0@@Z @315
     ??4shared_motions@@QEAAAEAV0@AEBV0@@Z @316
-    ??4shared_value@@QEAAAEAV0@AEBV0@@Z @317
     ??4smem_value@@QEAAAEAU0@$$QEAU0@@Z @318
     ??4smem_value@@QEAAAEAU0@AEBU0@@Z @319
     ??4str_container@@QEAAAEAV0@AEBV0@@Z @320
@@ -339,13 +326,8 @@ EXPORTS
     ??4xrDebug@@QEAAAEAV0@AEBV0@@Z @338
     ??4xrMemoryStatistics@@QEAAAEAU0@$$QEAU0@@Z @339
     ??4xrMemoryStatistics@@QEAAAEAU0@AEBU0@@Z @340
-    ??4xr_dsa@crypto@@QEAAAEAV01@AEBV01@@Z @341
-    ??4xr_dsa_signer@@QEAAAEAV0@AEBV0@@Z @342
-    ??4xr_dsa_verifyer@@QEAAAEAV0@AEBV0@@Z @343
     ??4xr_rtoken@@QEAAAEAU0@$$QEAU0@@Z @344
     ??4xr_rtoken@@QEAAAEAU0@AEBU0@@Z @345
-    ??4xr_sha1@crypto@@QEAAAEAV01@$$QEAV01@@Z @346
-    ??4xr_sha1@crypto@@QEAAAEAV01@AEBV01@@Z @347
     ??4xr_shortcut@@QEAAAEAU0@$$QEAU0@@Z @348
     ??4xr_shortcut@@QEAAAEAU0@AEBU0@@Z @349
     ??8shared_motions@@QEBA_NAEBV0@@Z @350
@@ -382,29 +364,22 @@ EXPORTS
     ??_7TiXmlBase@@6B@ @381
     ??_7TiXmlNode@@6B@ @382
     ??_7XMLDocument@@6B@ @383
-    ??_7shared_value@@6B@ @384
     ??_FModuleHandle@XRay@@QEAAXXZ @385
     ?Accrue@CMotionDef@@QEBAMXZ @386
     ?AllocateTask@TaskManager@@CAPEAVTask@@XZ @387
     ?AppendFace@CBoneData@@QEAAXGG@Z @388
-    ?AppendFolderToName@EFS_Utils@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@AEAV23@HH@Z @389
-    ?AppendFolderToName@EFS_Utils@@QEAAPEBDPEAD_KHH@Z @390
-    ?AppendFolderToName@EFS_Utils@@QEAAPEBDPEBDPEAD_KHH@Z @391
     ?AppendResults@CStatTimer@@QEAAXAEAVLock@@AEBV1@@Z @392
     ?AvailableDataStorageSize@Task@@SA_KXZ @393
     ?Begin@CStatTimer@@QEAAXXZ @394
     ?BeginOperation@CrashReporter@@YAXPEBD@Z @395
     ?BindMove@CBone@@QEAAXAEBU?$_vector3@M@@@Z @396
     ?BindRotate@CBone@@QEAAXAEBU?$_vector3@M@@@Z @397
-    ?BlockSize@xr_sha1@crypto@@2_KB @398
     ?BoneMotions@CSMotion@@QEAAAEAV?$vector@Ust_BoneMotion@@V?$xalloc@Ust_BoneMotion@@@@@std@@XZ @399
     ?BoneMove@CBone@@QEAAXAEBU?$_vector3@M@@@Z @400
     ?BoneRotate@CBone@@QEAAXAEBU?$_vector3@M@@M_N@Z @401
     ?CLSID2TEXT@@YAX_KPEAD@Z @402
     ?CalculateBuildId@xrCore@@AEAAXXZ @403
     ?CalculateM2B@CBoneData@@QEAAXAEBUFmatrix@@@Z @404
-    ?ChangeFileExt@EFS_Utils@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@AEBV23@PEBD@Z @405
-    ?ChangeFileExt@EFS_Utils@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@PEBD0@Z @406
     ?CheckUniqueAttrib@XMLDocument@@QEAAPEBDPEBVTiXmlNode@@PEBD1@Z @407
     ?ClampByLimits@CBone@@QEAAXXZ @408
     ?Clear@BasicPostProcessAnimator@@QEAAXXZ @409
@@ -429,7 +404,6 @@ EXPORTS
     ?DeleteKey@COMotion@@QEBAXM@Z @428
     ?Dequantize@CMotionDef@@QEBAMG@Z @429
     ?Destroy@CInifile@@SAXPEAV1@@Z @430
-    ?DigestSize@xr_sha1@crypto@@2_KB @431
     ?DoExit@xrDebug@@SAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z @432
     ?Dump@CTimerBase@@QEBAXXZ @433
     ?ELEMENTS_SIZE@archive_file_header@CLocatorAPI@@2_KB @434
@@ -442,13 +416,9 @@ EXPORTS
     ?ErrorAfterDialog@xrDebug@@0_NA @441
     ?ErrorToString@xrDebug@@SAPEBDJ@Z @442
     ?Evaluate@CEnvelope@@QEAAMM@Z @443
-    ?ExcludeBasePath@EFS_Utils@@SA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@PEBD0@Z @444
     ?ExecuteOneTask@TaskManager@@QEBA_NXZ @445
     ?ExecuteTask@TaskManager@@CAXAEAVTask@@@Z @446
     ?Export@SJointIKData@@QEAAXAEAVIWriter@@@Z @447
-    ?ExtractFileExt@EFS_Utils@@SA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@PEBD@Z @448
-    ?ExtractFileName@EFS_Utils@@SA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@PEBD@Z @449
-    ?ExtractFilePath@EFS_Utils@@SA?AV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@PEBD@Z @450
     ?FPS@CCustomMotion@@QEAAMXZ @451
     ?Fail@xrDebug@@SA?AW4AssertionResult@@AEA_NAEBVErrorLocation@@PEBD222@Z @452
     ?Fail@xrDebug@@SA?AW4AssertionResult@@AEA_NAEBVErrorLocation@@PEBDAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@22@Z @453
@@ -482,7 +452,6 @@ EXPORTS
     ?FrameStart@CStatTimer@@QEAAXXZ @481
     ?Fsphere_compute@@YAXAEAUFsphere@@PEBU?$_vector3@M@@H@Z @482
     ?GatherInfo@xrDebug@@SAXPEAD_KAEBVErrorLocation@@PEBD333@Z @483
-    ?GenerateName@EFS_Utils@@QEAAPEBDPEBD00PEAD_K@Z @484
     ?GetBuildBranch@xrCore@@SAPEBDXZ @485
     ?GetBuildCommit@xrCore@@SAPEBDXZ @486
     ?GetBuildDate@xrCore@@SAPEBDXZ @487
@@ -520,8 +489,6 @@ EXPORTS
     ?GetNodesNum@XMLDocument@@QEBA_KPEBVTiXmlNode@@PEBD_N@Z @519
     ?GetNumChildren@CBone@@EEBAGXZ @520
     ?GetNumChildren@CBoneData@@EEBAGXZ @521
-    ?GetOpenName@EFS_Utils@@QEAA_NPEBDAEAV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@_N0H@Z @522
-    ?GetOpenNameInternal@EFS_Utils@@IEAA_NPEBDPEAD_K_N0H@Z @523
     ?GetOutOfMemoryCallback@xrDebug@@SAP6AXXZXZ @524
     ?GetParam@BasicPostProcessAnimator@@QEAAPEAVCPostProcessParam@@W4pp_params@@@Z @525
     ?GetParent@Task@@QEBA@XZ @526
@@ -529,8 +496,6 @@ EXPORTS
     ?GetParentID@CBoneData@@UEBAGXZ @528
     ?GetProcAddress@ModuleHandle@XRay@@QEBAPEAXPEBD@Z @529
     ?GetRoot@XMLDocument@@QEBAPEAVTiXmlNode@@XZ @530
-    ?GetSaveName@EFS_Utils@@QEAA_NPEBDAEAV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@0H@Z @531
-    ?GetSaveName@EFS_Utils@@QEAA_NPEBDAEAY0CAI@D0H@Z @532
     ?GetSelfID@CBone@@EEBAGXZ @533
     ?GetSelfID@CBoneData@@UEBAGXZ @534
     ?GetStats@TaskManager@@QEAAXAEA_K00@Z @535
@@ -588,7 +553,6 @@ EXPORTS
     ?Load@BasicPostProcessAnimator@@UEAAXPEBD_N@Z @587
     ?Load@CClip@@UEAA_NAEAVIReader@@@Z @588
     ?Load@CCustomMotion@@UEAA_NAEAVIReader@@@Z @589
-    ?Load@CInifile@@AEAAXPEAVIReader@@PEBDV?$FastDelegate@$$A6A_NPEBD@Z@fastdelegate@@@Z @590
     ?Load@CMotionDef@@QEAAXPEAVIReader@@IG@Z @591
     ?Load@COMotion@@UEAA_NAEAVIReader@@@Z @592
     ?Load@CSMotion@@UEAA_NAEAVIReader@@@Z @593
@@ -625,7 +589,6 @@ EXPORTS
     ?MAX_ITEM_COUNT@string_tupples@detail@core@xray@@0IB @624
     ?MTransform@CBone@@QEAAAEAUFmatrix@@XZ @625
     ?MarkCrashReportHandled@CrashReporter@@YA_NPEBD@Z @626
-    ?MarkFile@EFS_Utils@@QEAAXPEBD_N@Z @627
     ?Memory@@3VxrMemory@@A @628
     ?Msg@@YAXPEBDZZ @629
     ?Name@BasicPostProcessAnimator@@QEBAPEBDXZ @630
@@ -884,12 +847,8 @@ EXPORTS
     ?_TrimRight@@YAPEADPEADD@Z @884
     ?_decorate@@YAXPEADPEBD@Z @885
     ?_destroy@CLocatorAPI@@QEAAXXZ @886
-    ?_destroy@EFS_Utils@@QEAAXXZ @887
     ?_destroy@xrCore@@QEAAXXZ @888
     ?_destroy@xrMemory@@QEAAXXZ @889
-    ?_dump_open_files@@YAXH@Z @890
-    ?_initialize@CLocatorAPI@@QEAAXIPEBD0@Z @891
-    ?_initialize@EFS_Utils@@QEAAXXZ @892
     ?_initialize@xrMemory@@QEAAXXZ @893
     ?_initialize_cpu@@YAXXZ @894
     ?_initialize_cpu_thread@@YAXXZ @895
@@ -908,17 +867,12 @@ EXPORTS
     ?alphabet_size@trivial_encryptor@@2IB @908
     ?append_path@CLocatorAPI@@QEAAPEAVFS_Path@@PEBD00_N@Z @909
     ?archived_file_crc@CLocatorAPI@@QEAA_NPEBD0AEAI@Z @910
-    ?auth_generate@CLocatorAPI@@QEAAXAEAV?$vector@Vshared_str@@V?$xalloc@Vshared_str@@@@@std@@0@Z @911
-    ?auth_get@CLocatorAPI@@QEAA_KXZ @912
-    ?auth_runtime@CLocatorAPI@@QEAAXPEAX@Z @913
     ?begin@IReader@@QEBAPEAXXZ @914
     ?bone_motions@motions_value@@QEAAPEAV?$vector@VCMotion@@V?$xalloc@VCMotion@@@@@std@@AEBVshared_str@@@Z @915
     ?bone_motions@shared_motions@@QEBAPEAV?$vector@VCMotion@@V?$xalloc@VCMotion@@@@@std@@Vshared_str@@@Z @916
     ?buildBranch@xrCore@@0QEBDEB @917
     ?buildCommit@xrCore@@0QEBDEB @918
     ?buildDate@xrCore@@0QEBDEB @919
-    ?calculate@xr_sha1@crypto@@SA?AV?$array@E$0BE@@std@@PEBEI@Z @920
-    ?calculate_with_yielder@xr_sha1@crypto@@SA?AV?$array@E$0BE@@std@@PEBEIAEBV?$FastDelegate@$$A6AXJ@Z@fastdelegate@@@Z @921
     ?callback@CBoneInstance@@QEAAP6AXPEAV1@@ZXZ @922
     ?callback_overwrite@CBoneInstance@@QEBAHXZ @923
     ?callback_param@CBoneInstance@@QEAAPEAXXZ @924
@@ -927,7 +881,6 @@ EXPORTS
     ?can_modify_file@CLocatorAPI@@QEAA_NPEBD@Z @927
     ?can_write_to_alias@CLocatorAPI@@QEAA_NPEBD@Z @928
     ?can_write_to_folder@CLocatorAPI@@QEAA_NPEBD@Z @929
-    ?check_cached_files@CLocatorAPI@@AEAAXPEADAEB_KAEBUfile@1@AEAPEBD@Z @930
     ?check_for_file@CLocatorAPI@@AEAA_NPEBD0AEAY0CAI@DAEAPEBUfile@1@@Z @931
     ?check_pathes@CLocatorAPI@@AEAAXXZ @932
     ?check_stack_overflow@detail@core@xray@@YAXI@Z @933
@@ -947,8 +900,6 @@ EXPORTS
     ?construct@CBoneInstance@@QEAAXXZ @947
     ?construct@CStreamReader@@UEAAXAEBQEAXAEB_K111@Z @948
     ?construct@NET_Packet@@QEAAXPEBXI@Z @949
-    ?copy_file_to_build@CLocatorAPI@@AEAAXPEAVIWriter@@PEAVCStreamReader@@@Z @950
-    ?copy_file_to_build@CLocatorAPI@@AEAAXPEAVIWriter@@PEAVIReader@@@Z @951
     ?copy_to_clipboard@os_clipboard@@YAXPEBD_N@Z @952
     ?correct_file_name@XMLDocument@@UEAA?AVshared_str@@PEBD0@Z @953
     ?correction@IReader@@IEBAII@Z @954
@@ -957,7 +908,6 @@ EXPORTS
     ?crc32@@YAIPEBXII@Z @957
     ?create@shared_motions@@QEAA_NAEBV1@@Z @958
     ?create@shared_motions@@QEAA_NVshared_str@@PEAVIReader@@PEAV?$vector@PEAVCBoneData@@V?$xalloc@PEAVCBoneData@@@@@std@@@Z @959
-    ?current_time@@YAPEADAEAY0EA@D@Z @960
     ?cycle@shared_motions@@QEBAPEAV?$map@Vshared_str@@GUaccel_str_pred@@V?$xalloc@U?$pair@$$CBVshared_str@@G@std@@@@@std@@XZ @961
     ?decode@trivial_encryptor@@QEAAXPEBXAEBIPEAXW4key_flag@1@@Z @962
     ?delete_value@CPostProcessColor@@UEAAXM@Z @963
@@ -998,8 +948,6 @@ EXPORTS
     ?file_find_it@CLocatorAPI@@AEAA?AV?$_Tree_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@Ufile@CLocatorAPI@@@std@@@std@@@std@@PEBD@Z @998
     ?file_from_archive@CLocatorAPI@@AEAAXAEAPEAVCStreamReader@@PEBDAEBUfile@1@@Z @999
     ?file_from_archive@CLocatorAPI@@AEAAXAEAPEAVIReader@@PEBDAEBUfile@1@@Z @1000
-    ?file_from_cache_impl@CLocatorAPI@@AEAAXAEAPEAVCStreamReader@@PEADAEBUfile@1@@Z @1001
-    ?file_from_cache_impl@CLocatorAPI@@AEAAXAEAPEAVIReader@@PEADAEBUfile@1@@Z @1002
     ?file_length@CLocatorAPI@@QEAAHPEBD@Z @1003
     ?file_list@CLocatorAPI@@QEAA_KAEAV?$set@UFS_File@@U?$less@UFS_File@@@std@@V?$xalloc@UFS_File@@@@@std@@PEBDI1@Z @1004
     ?file_list_close@CLocatorAPI@@QEAAXAEAPEAV?$vector@PEADV?$xalloc@PEAD@@@std@@@Z @1005
@@ -1017,7 +965,6 @@ EXPORTS
     ?free@CMemoryWriter@@QEAAXXZ @1017
     ?fx@shared_motions@@QEBAPEAV?$map@Vshared_str@@GUaccel_str_pred@@V?$xalloc@U?$pair@$$CBVshared_str@@G@std@@@@@std@@XZ @1018
     ?g_bEnableStatGather@@3_NA @1019
-    ?g_open_files@@3V?$vector@U_open_file@@V?$xalloc@U_open_file@@@@@std@@A @1020
     ?g_pMotionsContainer@@3PEAVmotions_container@@EA @1021
     ?g_pSharedMemoryContainer@@3PEAVsmem_container@@EA @1022
     ?g_pStringContainer@@3PEAVstr_container@@EA @1023
@@ -1080,7 +1027,6 @@ EXPORTS
     ?isBool@CInifile@@SA_NPEBD@Z @1080
     ?is_empty@motion_marks@@QEBA_NXZ @1081
     ?is_mark_between@motion_marks@@QEBA_NAEBM0@Z @1082
-    ?key_bit_length@xr_dsa@crypto@@2HB @1083
     ?length@CStreamReader@@QEBAAEB_KXZ @1084
     ?length@IReader@@QEBA_KXZ @1085
     ?lerp@SPPInfo@@QEAAAEAU1@AEBU1@0M@Z @1086
@@ -1132,7 +1078,6 @@ EXPORTS
     ?open_chunk@IWriter@@QEAAXI@Z @1132
     ?open_chunk_iterator@IReader@@QEAAPEAV1@AEAIPEAV1@@Z @1133
     ?pSettings@@3PEBVCInifile@@EB @1134
-    ?pSettingsAuth@@3PEBVCInifile@@EB @1135
     ?pSettingsGrizzly@@3PEBVCInifile@@EB @1136
     ?part@CPartition@@QEBAAEBVCPartDef@@G@Z @1137
     ?part_id@CPartition@@QEBAGAEBVshared_str@@@Z @1138
@@ -1150,8 +1095,6 @@ EXPORTS
     ?ppmd_decompress_mt@@YAIPEAXAEBIPEBX1V?$FastDelegate@$$A6AXXZ@fastdelegate@@@Z @1150
     ?ppmd_trained_compress@@YAIPEAXAEBIPEBX1PEAVstream@ppmd@compression@@@Z @1151
     ?ppmd_trained_decompress@@YAIPEAXAEBIPEBX1PEAVstream@ppmd@compression@@@Z @1152
-    ?private_key_length@xr_dsa@crypto@@2HB @1153
-    ?public_key_length@xr_dsa@crypto@@2HB @1154
     ?pvCompress@@YAGAEBU?$_vector3@M@@@Z @1155
     ?pvDecompress@@YAXAEAU?$_vector3@M@@G@Z @1156
     ?pvInitializeStatics@@YAXXZ @1157
@@ -1374,9 +1317,6 @@ EXPORTS
     ?setup_fs_ltx@CLocatorAPI@@AEAAPEAVIReader@@PEBD@Z @1374
     ?setup_fs_path@CLocatorAPI@@AEAAXPEBD@Z @1375
     ?setup_fs_path@CLocatorAPI@@AEAAXPEBDAEAY0CAI@D@Z @1376
-    ?sign@xr_dsa@crypto@@QEBA?AVshared_str@@AEBUprivate_key_t@12@PEBEI@Z @1377
-    ?sign@xr_dsa_signer@@QEAA?BVshared_str@@PEBEI@Z @1378
-    ?sign_mt@xr_dsa_signer@@QEAA?BVshared_str@@PEBEIV?$FastDelegate@$$A6AXJ@Z@fastdelegate@@@Z @1379
     ?similar@xr_shortcut@@QEBA_NAEBU1@@Z @1380
     ?size@CMemoryWriter@@QEBA_KXZ @1381
     ?size@string_tupples@detail@core@xray@@QEBA_KXZ @1382
@@ -1411,8 +1351,6 @@ EXPORTS
     ?valid@IWriter@@UEAA_NXZ @1411
     ?validate@SPPInfo@@QEAAXPEBD@Z @1412
     ?verify@str_container@@QEBAXXZ @1413
-    ?verify@xr_dsa@crypto@@QEBA_NAEBUpublic_key_t@12@PEBEIAEBVshared_str@@@Z @1414
-    ?verify@xr_dsa_verifyer@@QEAA?AV?$optional@V?$array@E$0BE@@std@@@std@@PEBEIAEBVshared_str@@@Z @1415
     ?vminfo@@YAXPEA_K00@Z @1416
     ?w@CMemoryWriter@@UEAAXPEBX_K@Z @1417
     ?w@NET_Packet@@QEAAXPEBXI@Z @1418
@@ -1501,7 +1439,6 @@ EXPORTS
     ?w_vec4@NET_Packet@@QEAAXAEBU?$_vector4@M@@@Z @1501
     ?windowHandler@xrDebug@@0PEAVIWindowHandler@@EA @1502
     ?write_start@NET_Packet@@QEAAXXZ @1503
-    ?xr_EFS@@3V?$unique_ptr@VEFS_Utils@@U?$xr_custom_deleter@VEFS_Utils@@@@@std@@A @1504
     ?xr_FS@@3V?$unique_ptr@VCLocatorAPI@@U?$xr_custom_deleter@VCLocatorAPI@@@@@std@@A @1505
     ?xr_malloc@@YAPEAX_K@Z @1506
     ?xr_realloc@@YAPEAXPEAX_K@Z @1507

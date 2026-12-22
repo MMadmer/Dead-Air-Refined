@@ -12,7 +12,6 @@
 #include "da_shells.h"
 #include "HUDManager.h"
 #include "xrServer.h"
-#include "NET_Queue.h"
 #include "game_cl_base.h"
 #include "entity_alive.h"
 #include "ai_space.h"
@@ -24,7 +23,6 @@
 #include "Level_Bullet_Manager.h"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
-#include "team_base_zone.h"
 #include "InfoPortion.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "date_time.h"
@@ -41,21 +39,15 @@
 #include "level_sounds.h"
 #include "Car.h"
 #include "trade_parameters.h"
-#include "game_cl_base_weapon_usage_statistic.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
-#include "file_transfer.h"
-#include "Message_Filter.h"
-#include "DemoPlay_Control.h"
-#include "DemoInfo.h"
 #include "CustomDetector.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/console_vars.h"
-#include "xrNetServer/NET_Messages.h"
 #include "xrEngine/GameFont.h"
 #include "xrCore/Debug/CrashReport.h"
 
@@ -72,43 +64,25 @@
 extern CUISequencer* g_tutorial;
 extern CUISequencer* g_tutorial2;
 
-float g_cl_lvInterp = 0.1;
-u32 lvInterpSteps = 0;
-
 CLevel::CLevel()
-    : IPureClient(Device.GetTimerGlobal())
 {
-    g_bDebugEvents = !!strstr(Core.Params, "-debug_ge");
-    game_events = xr_new<NET_Queue_Event>();
-    eChangeRP = Engine.Event.Handler_Attach("LEVEL:ChangeRP", this);
     eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
-    eChangeTrack = Engine.Event.Handler_Attach("LEVEL:PlayMusic", this);
-    eEnvironment = Engine.Event.Handler_Attach("LEVEL:Environment", this);
     eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();
-    if (!GEnv.isDedicatedServer)
-    {
-        m_map_manager = xr_new<CMapManager>();
-        m_game_task_manager = xr_new<CGameTaskManager>();
-    }
-    m_dwDeltaUpdate = u32(fixed_step * 1000);
+    m_map_manager = xr_new<CMapManager>();
+    m_game_task_manager = xr_new<CGameTaskManager>();
     m_seniority_hierarchy_holder = xr_new<CSeniorityHierarchyHolder>();
-    if (!GEnv.isDedicatedServer)
-    {
-        m_level_sound_manager = xr_new<CLevelSoundManager>();
-        m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
-        m_client_spawn_manager = xr_new<CClientSpawnManager>();
-        m_autosave_manager = xr_new<CAutosaveManager>();
+    m_level_sound_manager = xr_new<CLevelSoundManager>();
+    m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
+    m_client_spawn_manager = xr_new<CClientSpawnManager>();
+    m_autosave_manager = xr_new<CAutosaveManager>();
 #ifdef DEBUG
-        m_debug_renderer = xr_new<CDebugRenderer>();
-        levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
-        m_level_debug = xr_new<CLevelDebug>();
+    m_debug_renderer = xr_new<CDebugRenderer>();
+    levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
+    m_level_debug = xr_new<CLevelDebug>();
 #endif
-    }
     m_ph_commander = xr_new<CPHCommander>();
     m_ph_commander_scripts = xr_new<CPHCommander>();
-    pObjects4CrPr.clear();
-    pActors4CrPr.clear();
     pHUD = xr_new<CHUDManager>();
     g_player_hud = xr_new<player_hud>();
     g_player_hud->load_default();
@@ -124,10 +98,7 @@ CLevel::~CLevel()
     hud_zones_list = nullptr;
     Msg("- Destroying level");
     Engine.Event.Handler_Detach(eEntitySpawn, this);
-    Engine.Event.Handler_Detach(eEnvironment, this);
-    Engine.Event.Handler_Detach(eChangeTrack, this);
     Engine.Event.Handler_Detach(eDemoPlay, this);
-    Engine.Event.Handler_Detach(eChangeRP, this);
     if (physics_world())
     {
         destroy_physics_world();
@@ -156,17 +127,11 @@ CLevel::~CLevel()
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
 #endif
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
+    GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
     xr_delete(game);
-    xr_delete(game_events);
     xr_delete(m_pBulletManager);
-    xr_delete(pStatGraphR);
-    xr_delete(pStatGraphS);
     xr_delete(m_ph_commander);
     xr_delete(m_ph_commander_scripts);
-    pObjects4CrPr.clear();
-    pActors4CrPr.clear();
     ai().unload();
 #ifdef DEBUG
     xr_delete(m_level_debug);
@@ -182,36 +147,10 @@ CLevel::~CLevel()
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
-    if (IsDemoPlay())
-    {
-        StopPlayDemo();
-        if (m_reader)
-        {
-            FS.r_close(m_reader);
-            m_reader = nullptr;
-        }
-    }
-    xr_delete(m_msg_filter);
-    xr_delete(m_demoplay_control);
-    xr_delete(m_demo_info);
-    if (IsDemoSave())
-    {
-        StopSaveDemo();
-    }
     if (g_pGamePersistent)
         g_pGamePersistent->Environment().reset_water_body();
-    deinit_compression();
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
-}
-
-shared_str CLevel::name() const { return map_data.m_name; }
-void CLevel::GetLevelInfo(CServerInfo* si)
-{
-    if (Server && game)
-    {
-        Server->GetServerInfo(si);
-    }
 }
 
 void CLevel::PrefetchSound(LPCSTR name)
@@ -236,32 +175,8 @@ void CLevel::SetAmbientVolume(float volume)
         m_level_sound_manager->SetVolume(volume);
 }
 
-// Game interface ////////////////////////////////////////////////////
-int CLevel::get_RPID(LPCSTR /**name**/)
-{
-    /*
-    // Gain access to string
-    LPCSTR	params = pLevel->r_string("respawn_point",name);
-    if (0==params)	return -1;
-
-    // Read data
-    Fvector4	pos;
-    int			team;
-    sscanf		(params,"%f,%f,%f,%d,%f",&pos.x,&pos.y,&pos.z,&team,&pos.w); pos.y += 0.1f;
-
-    // Search respawn point
-    svector<Fvector4,maxRP>	&rp = Level().get_team(team).RespawnPoints;
-    for (int i=0; i<(int)(rp.size()); ++i)
-    if (pos.similar(rp[i],EPS_L))	return i;
-    */
-    return -1;
-}
-
-bool g_bDebugEvents = false;
-
 void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 {
-    // Msg("--- event[%d] for [%d]",type,dest);
     IGameObject* O = Objects.net_Find(dest);
     if (!O)
     {
@@ -276,139 +191,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
         Msg("! ERROR: c_EVENT[%d] : non-game-object", dest);
         return;
     }
-    if (type != GE_DESTROY_REJECT)
-    {
-        if (type == GE_DESTROY)
-        {
-            Game().OnDestroy(GO);
-        }
-        GO->OnEvent(P, type);
-    }
-    else
-    {
-        // handle GE_DESTROY_REJECT here
-        u32 pos = P.r_tell();
-        u16 id = P.r_u16();
-        P.r_seek(pos);
-        bool ok = true;
-        IGameObject* D = Objects.net_Find(id);
-        if (!D)
-        {
-            Msg("! ERROR: c_EVENT[%d] : unknown dest", id);
-            ok = false;
-        }
-        CGameObject* GD = smart_cast<CGameObject*>(D);
-        if (!GD)
-        {
-            Msg("! ERROR: c_EVENT[%d] : non-game-object", id);
-            ok = false;
-        }
-        GO->OnEvent(P, GE_OWNERSHIP_REJECT);
-        if (ok)
-        {
-            Game().OnDestroy(GD);
-            GD->OnEvent(P, GE_DESTROY);
-        }
-    }
-}
-
-void CLevel::ProcessGameEvents()
-{
-    // Game events
-    {
-        NET_Packet P;
-        u32 svT = timeServer() - NET_Latency;
-        while (game_events->available(svT))
-        {
-            u16 ID, dest, type;
-            game_events->get(ID, dest, type, P);
-            switch (ID)
-            {
-            case M_SPAWN:
-            {
-                u16 dummy16;
-                P.r_begin(dummy16);
-                cl_Process_Spawn(P);
-                break;
-            }
-            case M_EVENT:
-            {
-                cl_Process_Event(dest, type, P);
-                break;
-            }
-            case M_MOVE_PLAYERS:
-            {
-                u8 Count = P.r_u8();
-                for (u8 i = 0; i < Count; i++)
-                {
-                    u16 ID = P.r_u16();
-                    Fvector NewPos, NewDir;
-                    P.r_vec3(NewPos);
-                    P.r_vec3(NewDir);
-                    CActor* OActor = smart_cast<CActor*>(Objects.net_Find(ID));
-                    if (!OActor)
-                        break;
-                    OActor->MoveActor(NewPos, NewDir);
-                }
-                NET_Packet PRespond;
-                PRespond.w_begin(M_MOVE_PLAYERS_RESPOND);
-                Send(PRespond, net_flags(TRUE, TRUE));
-                break;
-            }
-            case M_STATISTIC_UPDATE:
-            {
-                if (GameID() != eGameIDSingle)
-                    Game().m_WeaponUsageStatistic->OnUpdateRequest(&P);
-                break;
-            }
-            case M_FILE_TRANSFER:
-            {
-                if (m_file_transfer) // in case of net_Stop
-                    m_file_transfer->on_message(&P);
-                break;
-            }
-            case M_GAMEMESSAGE:
-            {
-                Game().OnGameMessage(P);
-                break;
-            }
-            default:
-            {
-                VERIFY(0);
-                break;
-            }
-            }
-        }
-    }
-    if (OnServer() && GameID() != eGameIDSingle)
-        Game().m_WeaponUsageStatistic->Send_Check_Respond();
-}
-
-void CLevel::MakeReconnect()
-{
-    if (!Engine.Event.Peek("KERNEL:disconnect"))
-    {
-        Engine.Event.Defer("KERNEL:disconnect");
-        char const* server_options = nullptr;
-        char const* client_options = nullptr;
-        if (m_caServerOptions.c_str())
-        {
-            server_options = xr_strdup(m_caServerOptions.c_str());
-        }
-        else
-        {
-            server_options = xr_strdup("");
-        }
-        if (m_caClientOptions.c_str())
-        {
-            client_options = xr_strdup(m_caClientOptions.c_str());
-        }
-        else
-        {
-            client_options = xr_strdup("");
-        }
-        Engine.Event.Defer("KERNEL:start", size_t(server_options), size_t(client_options));
-    }
+    GO->OnEvent(P, type);
 }
 
 void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
@@ -422,139 +205,31 @@ void CLevel::OnFrame()
 #endif
     Fvector temp_vector;
     m_feel_deny.feel_touch_update(temp_vector, 0.f);
-    if (GameID() != eGameIDSingle)
-        psDeviceFlags.set(rsDisableObjectsAsCrows, true);
-    else
-        psDeviceFlags.set(rsDisableObjectsAsCrows, false);
+    psDeviceFlags.set(rsDisableObjectsAsCrows, false);
     // commit events from bullet manager from prev-frame
     stats.BulletManagerCommit.Begin();
     BulletManager().CommitEvents();
     stats.BulletManagerCommit.End();
-    // Client receive
-    if (net_isDisconnected())
+    stats.ClientRecv.Begin();
+    ClientReceive();
+    stats.ClientRecv.End();
+    if (g_mt_config.test(mtMap))
     {
-        if (OnClient() && GameID() != eGameIDSingle)
-        {
-#ifdef DEBUG
-            Msg("--- I'm disconnected, so clear all objects...");
-#endif
-            ClearAllObjects();
-        }
-        Engine.Event.Defer("kernel:disconnect");
-        return;
+        R_ASSERT(m_map_manager);
+        Device.add_to_seq_parallel(
+            fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
     }
     else
+        MapManager().Update();
+    if (Device.dwPrecacheFrame == 0)
     {
-        stats.ClientRecv.Begin();
-        ClientReceive();
-        stats.ClientRecv.End();
-    }
-    ProcessGameEvents();
-    if (m_bNeed_CrPr)
-        make_NetCorrectionPrediction();
-    if (!GEnv.isDedicatedServer)
-    {
-        if (g_mt_config.test(mtMap))
-        {
-            R_ASSERT(m_map_manager);
-            Device.add_to_seq_parallel(
-                fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
-        }
-        else
-            MapManager().Update();
-        if (IsGameTypeSingle() && Device.dwPrecacheFrame == 0)
-        {
-            // XXX nitrocaster: was enabled in x-ray 1.5; to be restored or removed
-            // if (g_mt_config.test(mtMap))
-            //{
-            //    Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(
-            //    m_game_task_manager,&CGameTaskManager::UpdateTasks));
-            //}
-            // else
-            GameTaskManager().UpdateTasks();
-        }
+        GameTaskManager().UpdateTasks();
     }
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
-    // Draw client/server stats
-    if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))
-    {
-        CGameFont* F = UI().Font().pFontDI;
-        if (!psNET_direct_connect)
-        {
-            if (IsServer())
-            {
-                const IServerStatistic* S = Server->GetStatistic();
-                F->SetHeightI(0.015f);
-                F->OutSetI(0.0f, 0.5f);
-                F->SetColor(color_xrgb(0, 255, 0));
-                F->OutNext("IN:  %4d/%4d (%2.1f%%)", S->bytes_in_real, S->bytes_in,
-                    100.f * float(S->bytes_in_real) / float(S->bytes_in));
-                F->OutNext("OUT: %4d/%4d (%2.1f%%)", S->bytes_out_real, S->bytes_out,
-                    100.f * float(S->bytes_out_real) / float(S->bytes_out));
-                F->OutNext("client_2_sever ping: %d", net_Statistic.getPing());
-                F->OutNext("SPS/Sended : %4d/%4d", S->dwBytesPerSec, S->dwBytesSended);
-                F->OutNext("sv_urate/cl_urate : %4d/%4d", psNET_ServerUpdate, psNET_ClientUpdate);
-                F->SetColor(color_xrgb(255, 255, 255));
-                struct net_stats_functor
-                {
-                    xrServer* m_server;
-                    CGameFont* F;
-                    void operator()(IClient* C)
-                    {
-                        m_server->UpdateClientStatistic(C);
-                        F->OutNext("0x%08x: P(%d), BPS(%2.1fK), MRR(%2d), MSR(%2d), Retried(%2d), Blocked(%2d)",
-                            // Server->game->get_option_s(*C->Name,"name",*C->Name),
-                            C->ID.value(), C->stats.getPing(),
-                            float(C->stats.getBPS()), // /1024,
-                            C->stats.getMPS_Receive(), C->stats.getMPS_Send(), C->stats.getRetriedCount(),
-                            C->stats.dwTimesBlocked);
-                    }
-                };
-                net_stats_functor tmp_functor;
-                tmp_functor.m_server = Server;
-                tmp_functor.F = F;
-                Server->ForEachClientDo(tmp_functor);
-            }
-            if (IsClient())
-            {
-                F->SetHeightI(0.015f);
-                F->OutSetI(0.0f, 0.5f);
-                F->SetColor(color_xrgb(0, 255, 0));
-                F->OutNext("client_2_sever ping: %d", net_Statistic.getPing());
-                F->OutNext("sv_urate/cl_urate : %4d/%4d", psNET_ServerUpdate, psNET_ClientUpdate);
-                F->SetColor(color_xrgb(255, 255, 255));
-                F->OutNext("BReceivedPs(%2d), BSendedPs(%2d), Retried(%2d), Blocked(%2d)",
-                    net_Statistic.getReceivedPerSec(), net_Statistic.getSendedPerSec(), net_Statistic.getRetriedCount(),
-                    net_Statistic.dwTimesBlocked);
-#ifdef DEBUG
-                if (!pStatGraphR)
-                {
-                    pStatGraphR = xr_new<CStatGraph>();
-                    pStatGraphR->SetRect(50, 700, 300, 68, 0xff000000, 0xff000000);
-                    // m_stat_graph->SetGrid(0, 0.0f, 10, 1.0f, 0xff808080, 0xffffffff);
-                    pStatGraphR->SetMinMax(0.0f, 65536.0f, 1000);
-                    pStatGraphR->SetStyle(CStatGraph::stBarLine);
-                    pStatGraphR->AppendSubGraph(CStatGraph::stBarLine);
-                }
-                pStatGraphR->AppendItem(float(net_Statistic.getBPS()), 0xff00ff00, 0);
-                F->OutSet(20.f, 700.f);
-                F->OutNext("64 KBS");
-#endif
-            }
-        }
-    }
-    else
-    {
-#ifdef DEBUG
-        if (pStatGraphR)
-            xr_delete(pStatGraphR);
-#endif
-    }
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
+    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
+    GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     m_ph_commander->update();
     m_ph_commander_scripts->update();
     stats.BulletManagerCommit.Begin();
@@ -563,35 +238,24 @@ void CLevel::OnFrame()
     // after the objects: the shots of this frame are in, and the camera is where this frame draws it
     da_shells::update();
     // update static sounds
-    if (!GEnv.isDedicatedServer)
+    if (g_mt_config.test(mtLevelSounds))
     {
-        if (g_mt_config.test(mtLevelSounds))
-        {
-            R_ASSERT(m_level_sound_manager);
-            Device.add_to_seq_parallel(
-                fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
-        }
-        else
-            m_level_sound_manager->Update();
-
-        // The Lua GC's pacing runs here, on the main thread, whatever mt_script_gc says. On the
-        // parallel sequence its step ran on a worker while the main thread rendered, and every
-        // finalizer it fired - ini_file, sound_object, particles_object, script UI windows -
-        // destroyed a C++ object from that worker; a report (1.3.5, "viewing the inventory")
-        // died in exactly such a finalizer, ~CInifile over already-dead items. The flag stays
-        // accepted so user.ltx parses.
-        script_gc();
+        R_ASSERT(m_level_sound_manager);
+        Device.add_to_seq_parallel(
+            fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
     }
+    else
+        m_level_sound_manager->Update();
+
+    // The Lua GC's pacing runs here, on the main thread, whatever mt_script_gc says. On the
+    // parallel sequence its step ran on a worker while the main thread rendered, and every
+    // finalizer it fired - ini_file, sound_object, particles_object, script UI windows -
+    // destroyed a C++ object from that worker; a report (1.3.5, "viewing the inventory")
+    // died in exactly such a finalizer, ~CInifile over already-dead items. The flag stays
+    // accepted so user.ltx parses.
+    script_gc();
     if (m_ModuleDress)
         m_ModuleDress->Update();
-    if (pStatGraphR)
-    {
-        static float fRPC_Mult = 10.0f;
-        static float fRPS_Mult = 1.0f;
-        pStatGraphR->AppendItem(float(m_dwRPC) * fRPC_Mult, 0xffff0000, 1);
-        pStatGraphR->AppendItem(float(m_dwRPS) * fRPS_Mult, 0xff00ff00, 0);
-    }
-
     CrashReporter::SamplePerformance(Device.GetStats().fFPS,
         Device.fTimeDeltaReal * 1000.f, Device.GetStats().RenderTotal.result);
 }
@@ -646,10 +310,7 @@ void CLevel::OnRender()
     inherited::OnRender();
     if (!game)
         return;
-    Game().OnRender();
-    // Device.Statistic->TEST1.Begin();
     BulletManager().Render();
-    // Device.Statistic->TEST1.End();
 
     GEnv.Render->AfterWorldRender(); //--#SM+#-- +SecondVP+
     WorldRendered(true);
@@ -687,15 +348,6 @@ void CLevel::OnRender()
             CClimableObject* climable = smart_cast<CClimableObject*>(_O);
             if (climable)
                 climable->OnRender();
-            CTeamBaseZone* team_base_zone = smart_cast<CTeamBaseZone*>(_O);
-            if (team_base_zone)
-                team_base_zone->OnRender();
-            if (GameID() != eGameIDSingle)
-            {
-                CInventoryItem* pIItem = smart_cast<CInventoryItem*>(_O);
-                if (pIItem)
-                    pIItem->OnRender();
-            }
             if (dbg_net_Draw_Flags.test(dbg_draw_skeleton)) // draw skeleton
             {
                 CGameObject* pGO = smart_cast<CGameObject*>(_O);
@@ -708,22 +360,13 @@ void CLevel::OnRender()
                 }
             }
         }
-        //  [7/5/2005]
-        if (Server && Server->GetGameState())
-            Server->GetGameState()->OnRender();
-        //  [7/5/2005]
         ObjectSpace.dbgRender();
         UI().Font().pFontStat->OutSet(170, 630);
         UI().Font().pFontStat->SetHeight(16.0f);
         UI().Font().pFontStat->SetColor(0xffff0000);
         if (Server)
-            UI().Font().pFontStat->OutNext("Client Objects:      [%d]", Server->GetEntitiesNum());
-        UI().Font().pFontStat->OutNext("Server Objects:      [%d]", Objects.o_count());
-        UI().Font().pFontStat->OutNext("Interpolation Steps: [%d]", Level().GetInterpolationSteps());
-        if (Server)
-        {
-            UI().Font().pFontStat->OutNext("Server updates size: [%d]", Server->GetLastUpdatesSize());
-        }
+            UI().Font().pFontStat->OutNext("Server Objects:      [%d]", Server->GetEntitiesNum());
+        UI().Font().pFontStat->OutNext("Client Objects:      [%d]", Objects.o_count());
         UI().Font().pFontStat->SetHeight(8.0f);
     }
 #endif
@@ -772,9 +415,6 @@ void CLevel::OnEvent(EVENT E, u64 P1, u64 /**P2**/)
         sscanf(LPCSTR(P1), "%s", Name);
         Level().g_cl_Spawn(Name, 0xff, M_SPAWN_OBJECT_LOCAL, Fvector().set(0, 0, 0));
     }
-    else if (E == eChangeRP && P1)
-    {
-    }
     else if (E == eDemoPlay && P1)
     {
         char* name = (char*)P1;
@@ -782,17 +422,6 @@ void CLevel::OnEvent(EVENT E, u64 P1, u64 /**P2**/)
         xr_strcpy(RealName, name);
         xr_strcat(RealName, ".xrdemo");
         Cameras().AddCamEffector(xr_new<CDemoPlay>(RealName, 1.3f, 0));
-    }
-    else if (E == eChangeTrack && P1)
-    {
-        // int id = atoi((char*)P1);
-        // Environment->Music_Play(id);
-    }
-    else if (E == eEnvironment)
-    {
-        // int id=0; float s=1;
-        // sscanf((char*)P1,"%d,%f",&id,&s);
-        // Environment->set_EnvMode(id,s);
     }
 }
 
@@ -803,8 +432,6 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Client:");
     font.OutNext("- receive:    %2.2fms, %d", stats.ClientRecv.result, stats.ClientRecv.count);
     font.OutNext("- send:       %2.2fms, %d", stats.ClientSend.result, stats.ClientSend.count);
-    font.OutNext("- compress:   %2.2fms", stats.ClientCompressor.result);
-    font.OutNext("- int send:   %2.2fms, %d", stats.ClientSendInternal.result, stats.ClientSendInternal.count);
     font.OutNext("- bmcommit:   %2.2fms, %d", stats.BulletManagerCommit.result, stats.BulletManagerCommit.count);
     stats.FrameStart();
     if (Server)
@@ -821,164 +448,6 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     AIStats.FrameStart();
 }
 
-void CLevel::AddObject_To_Objects4CrPr(CGameObject* pObj)
-{
-    if (!pObj)
-        return;
-    for (CGameObject* obj : pObjects4CrPr)
-    {
-        if (obj == pObj)
-            return;
-    }
-    pObjects4CrPr.push_back(pObj);
-}
-void CLevel::AddActor_To_Actors4CrPr(CGameObject* pActor)
-{
-    if (!pActor)
-        return;
-    if (!smart_cast<CActor*>(pActor))
-        return;
-    for (CGameObject* act : pActors4CrPr)
-    {
-        if (act == pActor)
-            return;
-    }
-    pActors4CrPr.push_back(pActor);
-}
-
-void CLevel::RemoveObject_From_4CrPr(CGameObject* pObj)
-{
-    if (!pObj)
-        return;
-    auto objIt = std::find(pObjects4CrPr.begin(), pObjects4CrPr.end(), pObj);
-    if (objIt != pObjects4CrPr.end())
-    {
-        pObjects4CrPr.erase(objIt);
-    }
-    auto aIt = std::find(pActors4CrPr.begin(), pActors4CrPr.end(), pObj);
-    if (aIt != pActors4CrPr.end())
-    {
-        pActors4CrPr.erase(aIt);
-    }
-}
-
-void CLevel::make_NetCorrectionPrediction()
-{
-    m_bNeed_CrPr = false;
-    m_bIn_CrPr = true;
-    u64 NumPhSteps = physics_world()->StepsNum();
-    physics_world()->StepsNum() -= m_dwNumSteps;
-    if (ph_console::g_bDebugDumpPhysicsStep && m_dwNumSteps > 10)
-    {
-        Msg("!!! TOO MANY PHYSICS STEPS FOR CORRECTION PREDICTION = %d !!!", m_dwNumSteps);
-        m_dwNumSteps = 10;
-    }
-    physics_world()->Freeze();
-    // setting UpdateData and determining number of PH steps from last received update
-    for (CGameObject* obj : pObjects4CrPr)
-    {
-        if (!obj)
-            continue;
-        obj->PH_B_CrPr();
-    }
-    // first prediction from "delivered" to "real current" position
-    // making enought PH steps to calculate current objects position based on their updated state
-    for (u32 i = 0; i < m_dwNumSteps; i++)
-    {
-        physics_world()->Step();
-
-        for (CGameObject* act : pActors4CrPr)
-        {
-            if (!act || act->CrPr_IsActivated())
-                continue;
-            act->PH_B_CrPr();
-        }
-    }
-    for (CGameObject* obj : pObjects4CrPr)
-    {
-        if (!obj)
-            continue;
-        obj->PH_I_CrPr();
-    }
-    if (!InterpolationDisabled())
-    {
-        for (u32 i = 0; i < lvInterpSteps; i++) // second prediction "real current" to "future" position
-        {
-            physics_world()->Step();
-        }
-        for (CGameObject* obj : pObjects4CrPr)
-        {
-            if (!obj)
-                continue;
-            obj->PH_A_CrPr();
-        }
-    }
-    physics_world()->UnFreeze();
-    physics_world()->StepsNum() = NumPhSteps;
-    m_dwNumSteps = 0;
-    m_bIn_CrPr = false;
-    pObjects4CrPr.clear();
-    pActors4CrPr.clear();
-}
-
-u32 CLevel::GetInterpolationSteps() { return lvInterpSteps; }
-void CLevel::UpdateDeltaUpd(u32 LastTime)
-{
-    u32 CurrentDelta = LastTime - m_dwLastNetUpdateTime;
-    if (CurrentDelta < m_dwDeltaUpdate)
-        CurrentDelta = iFloor(float(m_dwDeltaUpdate * 10 + CurrentDelta) / 11);
-    m_dwLastNetUpdateTime = LastTime;
-    m_dwDeltaUpdate = CurrentDelta;
-    if (0 == g_cl_lvInterp)
-        ReculcInterpolationSteps();
-    else if (g_cl_lvInterp > 0)
-    {
-        lvInterpSteps = iCeil(g_cl_lvInterp / fixed_step);
-    }
-}
-
-void CLevel::ReculcInterpolationSteps()
-{
-    lvInterpSteps = iFloor(float(m_dwDeltaUpdate) / (fixed_step * 1000));
-    if (lvInterpSteps > 60)
-        lvInterpSteps = 60;
-    if (lvInterpSteps < 3)
-        lvInterpSteps = 3;
-}
-
-bool CLevel::InterpolationDisabled() { return g_cl_lvInterp < 0; }
-void CLevel::PhisStepsCallback(u32 Time0, u32 Time1)
-{
-    if (!Level().game)
-        return;
-    if (GameID() == eGameIDSingle)
-        return;
-    //#pragma todo("Oles to all: highly inefficient and slow!!!")
-    // fixed (Andy)
-    /*
-    for (xr_vector<IGameObject*>::iterator O=Level().Objects.objects.begin(); O!=Level().Objects.objects.end(); ++O)
-    {
-    if( smart_cast<CActor*>((*O)){
-    CActor* pActor = smart_cast<CActor*>(*O);
-    if (!pActor || pActor->Remote()) continue;
-    pActor->UpdatePosStack(Time0, Time1);
-    }
-    };
-    */
-}
-
-void CLevel::SetNumCrSteps(u32 NumSteps)
-{
-    m_bNeed_CrPr = true;
-    if (m_dwNumSteps > NumSteps)
-        return;
-    m_dwNumSteps = NumSteps;
-    if (m_dwNumSteps > 1000000)
-    {
-        VERIFY(0);
-    }
-}
-
 ALife::_TIME_ID CLevel::GetStartGameTime() { return (game->GetStartGameTime()); }
 
 ALife::_TIME_ID CLevel::GetGameTime() { return (game->GetGameTime()); }
@@ -986,7 +455,7 @@ ALife::_TIME_ID CLevel::GetGameTime() { return (game->GetGameTime()); }
 ALife::_TIME_ID CLevel::GetEnvironmentGameTime() const
 {
     if (game)
-        return game->GetEnvironmentGameTime();
+        return game->GetGameTime();
     // (While the level loads the client's game is not there yet: the simulation's clock is.)
     return ai().get_alife() && ai().alife().initialized() ? ai().alife().time_manager().game_time() : 0;
 }
@@ -1032,37 +501,21 @@ float CLevel::GetEnvironmentTimeFactor() const
 {
     if (!game)
         return 0.0f;
-    return game->GetEnvironmentGameTimeFactor();
+    return game->GetGameTimeFactor();
 }
 
 void CLevel::SetEnvironmentTimeFactor(const float fTimeFactor)
 {
     if (!game)
         return;
-    game->SetEnvironmentGameTimeFactor(fTimeFactor);
+    game->SetGameTimeFactor(fTimeFactor);
 }
 
 void CLevel::SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTimeFactor)
 {
     if (!game)
         return;
-    game->SetEnvironmentGameTimeFactor(GameTime, fTimeFactor);
-}
-
-bool CLevel::IsServer()
-{
-    if (!Server || IsDemoPlayStarted())
-        return false;
-    return true;
-}
-
-bool CLevel::IsClient()
-{
-    if (IsDemoPlayStarted())
-        return true;
-    if (Server)
-        return false;
-    return true;
+    game->SetGameTimeFactor(GameTime, fTimeFactor);
 }
 
 void CLevel::OnAlifeSimulatorUnLoaded()
@@ -1077,8 +530,6 @@ void CLevel::OnAlifeSimulatorLoaded()
     GameTaskManager().ResetStorage();
 }
 
-void CLevel::OnSessionTerminate(pcstr reason) { MainMenu()->OnSessionTerminate(reason); }
-u32 GameID() { return Game().Type(); }
 CZoneList* CLevel::create_hud_zones_list()
 {
     hud_zones_list = xr_new<CZoneList>();

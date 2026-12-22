@@ -22,7 +22,6 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override { return CInventoryItemObject::net_Spawn(DC); }
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override { CInventoryItemObject::net_Export(P); }
-    void net_Import(NET_Packet& P) override { CInventoryItemObject::net_Import(P); }
     void net_Relcase(IGameObject* O) override;
     CGameObject* cast_game_object() override { return this; }
     CExplosive* cast_explosive() override { return this; }

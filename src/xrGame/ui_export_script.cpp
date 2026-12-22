@@ -1,24 +1,16 @@
 #include "pch_script.h"
-#include "xrCore/XMS/xms_catalog.h"
-#include "xrScriptEngine/script_protect.hpp"
 
 #include "MainMenu.h"
 #include "ui/ModOptOut.h"
 
-#include "login_manager.h"
-#include "account_manager.h"
-#include "profile_store.h"
 
 #include "xrUICore/ComboBox/UIComboBox.h"
 
 // Including CScriptXmlInit to prevent it being optimized out by the linker
 #include "ScriptXMLInit.h" // don't remove!
 
-#include "ui/ServerList.h"
 
-#include "ui/UIMapList.h"
 #include "ui/UIScriptWnd.h"
-#include "ui/UIMapInfo.h"
 #include "ui/UIMessageBoxEx.h"
 #include "ui/UIMMShniaga.h"
 #include "ui/UISleepStatic.h"
@@ -76,23 +68,7 @@ void CMainMenu::script_register(lua_State* luaState)
                 value("alCenter", int(CGameFont::alCenter))
             ],
 
-        class_<Patch_Dawnload_Progress>("Patch_Dawnload_Progress")
-            .def("GetInProgress", &Patch_Dawnload_Progress::GetInProgress)
-            .def("GetStatus", &Patch_Dawnload_Progress::GetStatus)
-            .def("GetFlieName", &Patch_Dawnload_Progress::GetFlieName)
-            .def("GetProgress", &Patch_Dawnload_Progress::GetProgress),
-
-        class_<CMainMenu, CDialogHolder>("CMainMenu")
-            .def("GetPatchProgress", &CMainMenu::GetPatchProgress)
-            .def("CancelDownload", &CMainMenu::CancelDownload)
-            .def("ValidateCDKey", &CMainMenu::ValidateCDKey)
-            .def("GetGSVer", &CMainMenu::GetGSVer)
-            .def("GetCDKey", &CMainMenu::GetCDKeyFromRegistry)
-            .def("GetPlayerName", &CMainMenu::GetPlayerName)
-            .def("GetDemoInfo", &CMainMenu::GetDemoInfo)
-            .def("GetLoginMngr", &CMainMenu::GetLoginMngr)
-            .def("GetAccountMngr", &CMainMenu::GetAccountMngr)
-            .def("GetProfileStore", &CMainMenu::GetProfileStore),
+        class_<CMainMenu, CDialogHolder>("CMainMenu"),
 
         class_<CUIMMShniaga, CUIWindow>("CUIMMShniaga")
             .enum_("enum_page_id")
@@ -103,60 +79,8 @@ void CMainMenu::script_register(lua_State* luaState)
             ]
             .def("SetVisibleMagnifier", &CUIMMShniaga::SetVisibleMagnifier)
             .def("SetPage", &CUIMMShniaga::SetPage)
-            .def("ShowPage", &CUIMMShniaga::ShowPage),
+            .def("ShowPage", &CUIMMShniaga::ShowPage)
 
-        class_<SServerFilters>("SServerFilters")
-            .def(constructor<>())
-            .def_readwrite("empty", &SServerFilters::empty)
-            .def_readwrite("full", &SServerFilters::full)
-            .def_readwrite("with_pass", &SServerFilters::with_pass)
-            .def_readwrite("without_pass", &SServerFilters::without_pass)
-            .def_readwrite("without_ff", &SServerFilters::without_ff)
-            .def_readwrite("with_battleye", &SServerFilters::with_battleye)
-            .def_readwrite("listen_servers", &SServerFilters::listen_servers),
-
-        class_<CServerList, CUIWindow>("CServerList")
-            .def(constructor<>())
-            .enum_("enum_connect_errcode")
-            [
-                value("ece_unique_nick_not_registred", int(ece_unique_nick_not_registred)),
-                value("ece_unique_nick_expired", int(ece_unique_nick_expired))
-            ]
-            .def("SetConnectionErrCb", &CServerList::SetConnectionErrCb)
-            .def("ConnectToSelected", &CServerList::ConnectToSelected)
-            .def("SetFilters", &CServerList::SetFilters)
-            .def("SetPlayerName", &CServerList::SetPlayerName)
-            .def("RefreshList", &CServerList::RefreshGameSpyList)
-            .def("RefreshQuick", &CServerList::RefreshQuick)
-            .def("ShowServerInfo", &CServerList::ShowServerInfo)
-            .def("NetRadioChanged", &CServerList::NetRadioChanged)
-            .def("SetSortFunc", &CServerList::SetSortFunc),
-
-        class_<CUIMapList, CUIWindow>("CUIMapList")
-            .def(constructor<>())
-            .def("SetWeatherSelector", &CUIMapList::SetWeatherSelector)
-            .def("SetModeSelector", &CUIMapList::SetModeSelector)
-            .def("OnModeChange", &CUIMapList::OnModeChange)
-            .def("LoadMapList", &CUIMapList::LoadMapList)
-            .def("SaveMapList", &CUIMapList::SaveMapList)
-            .def("GetCommandLine", &CUIMapList::GetCommandLine)
-            .def("SetServerParams", &CUIMapList::SetServerParams)
-            .def("GetCurGameType", &CUIMapList::GetCurGameType)
-            .def("StartDedicatedServer", +[](CUIMapList* self)
-            {
-                // it starts a process; protected mode starts none (MOD_CATALOG 9.2)
-                if (XMS::Catalog::ProtectedMode())
-                {
-                    ScriptProtect::Refused(GEnv.ScriptEngine ? GEnv.ScriptEngine->lua() : nullptr,
-                        "CUIMapList:StartDedicatedServer", "not available in protected mode");
-                    return;
-                }
-                self->StartDedicatedServer();
-            })
-            .def("SetMapPic", &CUIMapList::SetMapPic)
-            .def("SetMapInfo", &CUIMapList::SetMapInfo)
-            .def("ClearList", &CUIMapList::ClearList)
-            .def("IsEmpty", &CUIMapList::IsEmpty)
     ];
 
     module(luaState, "main_menu")
@@ -180,5 +104,3 @@ void CUISleepStatic::script_register(lua_State* luaState)
             .def(constructor<>())
     ];
 }
-
-DEFINE_MIXED_DELEGATE_SCRIPT(connect_error_cb, "connect_error_cb");

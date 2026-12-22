@@ -48,11 +48,6 @@ IC CAI_Stalker& CObjectActionBase<_item_type>::object() const
 template <typename _item_type>
 void CObjectActionBase<_item_type>::prevent_weapon_state_switch_ugly()
 {
-    // smart_cast<CHudItem&>(object().inventory().ActiveItem()->object()).SetState		( CHUDState::eIdle );
-    // smart_cast<CHudItem&>(object().inventory().ActiveItem()->object()).SetNextState	( CHUDState::eIdle );
-    // object().inventory().SetActiveSlot												(
-    // object().inventory().GetActiveSlot()
-    // );
 }
 
 template <typename _item_type>

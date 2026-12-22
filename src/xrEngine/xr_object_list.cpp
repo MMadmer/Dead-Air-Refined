@@ -51,7 +51,6 @@ CObjectList::~CObjectList()
     if (!objects_active.empty() || !objects_sleeping.empty() || !destroy_queue.empty())
         Msg("! CObjectList destroyed non-empty: active %u, sleeping %u, queued %u",
             (u32)objects_active.size(), (u32)objects_sleeping.size(), (u32)destroy_queue.size());
-    //. R_ASSERT ( map_NETID.empty() );
 }
 
 IGameObject* CObjectList::FindObjectByName(shared_str name)
@@ -143,9 +142,6 @@ void CObjectList::SingleUpdate(IGameObject* O)
     if (Device.dwFrame == O->GetUpdateFrame())
     {
 #ifdef DEBUG
-// if (O->getDestroy())
-// Msg ("- !!!processing_enabled ->destroy_queue.push_back %s[%d] frame [%d]",O->cName().c_str(), O->ID(),
-// Device.dwFrame);
 #endif // #ifdef DEBUG
 
         return;
@@ -154,9 +150,6 @@ void CObjectList::SingleUpdate(IGameObject* O)
     if (!O->processing_enabled())
     {
 #ifdef DEBUG
-// if (O->getDestroy())
-// Msg ("- !!!processing_enabled ->destroy_queue.push_back %s[%d] frame [%d]",O->cName().c_str(), O->ID(),
-// Device.dwFrame);
 #endif // #ifdef DEBUG
 
         return;
@@ -166,8 +159,6 @@ void CObjectList::SingleUpdate(IGameObject* O)
         SingleUpdate(O->H_Parent());
     stats.Updated++;
     O->SetUpdateFrame(Device.dwFrame);
-
-    // Msg ("[%d][0x%08x]IAmNotACrowAnyMore (CObjectList::SingleUpdate)", Device.dwFrame, dynamic_cast<void*>(O));
 
     O->UpdateCL();
 
@@ -180,9 +171,6 @@ void CObjectList::SingleUpdate(IGameObject* O)
     }
 
 #ifdef DEBUG
-// if (O->getDestroy())
-// Msg ("- !!!processing_enabled ->destroy_queue.push_back %s[%d] frame [%d]",O->cName().c_str(), O->ID(),
-// Device.dwFrame);
 #endif // #ifdef DEBUG
 }
 
@@ -321,24 +309,14 @@ void CObjectList::net_Register(IGameObject* O)
     R_ASSERT(O->ID() < 0xffff);
 
     map_NETID[O->ID()] = O;
-    //. map_NETID.insert(std::make_pair(O->ID(),O));
-    // Msg ("-------------------------------- Register: %s",O->cName());
 }
 
 void CObjectList::net_Unregister(IGameObject* O)
 {
-    // R_ASSERT (O->ID() < 0xffff);
     if (O->ID() < 0xffff && map_NETID[O->ID()] == O) // demo_spectator can have 0xffff
         // IDs are recycled: when a new object has already taken this ID, its registration
         // must survive the old object's teardown, so only our own slot may be cleared.
         map_NETID[O->ID()] = nullptr;
-    /*
-     xr_map<u32,IGameObject*>::iterator it = map_NETID.find(O->ID());
-     if ((it!=map_NETID.end()) && (it->second == O)) {
-     // Msg ("-------------------------------- Unregster: %s",O->cName());
-     map_NETID.erase(it);
-     }
-     */
 }
 
 int g_Dump_Export_Obj = 0;
@@ -354,11 +332,10 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
     {
         IGameObject* P =
             (start < objects_active.size()) ? objects_active[start] : objects_sleeping[start - objects_active.size()];
-        if (P->net_Relevant() && !P->getDestroy())
+        if (!P->getDestroy())
         {
             Packet.w_u16(u16(P->ID()));
             Packet.w_chunk_open8(position);
-            // Msg ("cl_export: %d '%s'",P->ID(),*P->cName());
             P->net_Export(Packet);
 
 #ifdef DEBUG
@@ -377,8 +354,6 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
                 Msg("* %s : %d", P->cNameSect().c_str(), size);
             }
             Packet.w_chunk_close8(position);
-            // if (0==(--count))
-            // break;
             if (max_object_size >= (NET_PacketSizeLimit - Packet.w_tell()))
                 break;
         }
@@ -390,43 +365,6 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
 
 int g_Dump_Import_Obj = 0;
 
-void CObjectList::net_Import(NET_Packet* Packet)
-{
-    if (g_Dump_Import_Obj)
-        Msg("---- net_import --- ");
-
-    while (!Packet->r_eof())
-    {
-        u16 ID;
-        Packet->r_u16(ID);
-        u8 size;
-        Packet->r_u8(size);
-        IGameObject* P = net_Find(ID);
-        if (P)
-        {
-            u32 rsize = Packet->r_tell();
-
-            P->net_Import(*Packet);
-
-            if (g_Dump_Import_Obj)
-                Msg("* %s : %d - %d", P->cNameSect().c_str(), size, Packet->r_tell() - rsize);
-        }
-        else
-            Packet->r_advance(size);
-    }
-
-    if (g_Dump_Import_Obj)
-        Msg("------------------- ");
-}
-
-/*
-IGameObject* CObjectList::net_Find(u16 ID)
-{
-
-xr_map<u32,IGameObject*>::iterator it = map_NETID.find(ID);
-return (it==map_NETID.end())?0:it->second;
-}
-*/
 void CObjectList::Load()
 {
     if (!objects_active.empty() || !objects_sleeping.empty() || !destroy_queue.empty())
@@ -484,7 +422,6 @@ void CObjectList::Unload()
 IGameObject* CObjectList::Create(pcstr name)
 {
     IGameObject* O = g_pGamePersistent->ObjectPool.create(name);
-    // Msg("CObjectList::Create [%x]%s", O, name);
     objects_sleeping.push_back(O);
     return O;
 }
@@ -582,7 +519,6 @@ bool CObjectList::dump_all_objects()
 void CObjectList::register_object_to_destroy(IGameObject* object_to_destroy)
 {
     VERIFY(!registered_object_to_destroy(object_to_destroy));
-    // Msg("CObjectList::register_object_to_destroy [%x]", object_to_destroy);
     destroy_queue.push_back(object_to_destroy);
 
     for (auto& it : objects_active)

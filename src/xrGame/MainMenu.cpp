@@ -2,7 +2,6 @@
 #include "MainMenu.h"
 #include "xms_menu_world.h"
 #include "ui/UIDialogWnd.h"
-#include "ui/UIMessageBoxEx.h"
 #include "ui/UIBugReportWnd.h"
 #include "ui/UIUpdateWnd.h"
 #include "ui/UIMajorUpdateWnd.h"
@@ -23,13 +22,6 @@
 #include <SDL3/SDL.h>
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "xrGameSpy/GameSpy_Full.h"
-#include "xrGameSpy/GameSpy_HTTP.h"
-#include "xrGameSpy/GameSpy_Available.h"
-#include "xrGameSpy/GameSpy_Browser.h"
-#include "xrGameSpy/xrGameSpy.h"
-#include "CdkeyDecode/cdkeydecode.h"
-#include "xrCore/os_clipboard.h"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/ProductVersion.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -38,21 +30,11 @@
 #include "xms_screens.h"
 #include "xms_net.h"
 #include "xrCore/XMS/xms_catalog.h"
-#include "xrGame/game_type.h"
 
-#include "DemoInfo.h"
-#include "DemoInfo_Loader.h"
 
-#include "ui/UICDkey.h"
-
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
 
 #include "Common/object_broker.h"
 
-#include "account_manager.h"
-#include "login_manager.h"
-#include "profile_store.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/da_media.h"
 #include "ui/RemoteConfig.h"
@@ -65,25 +47,6 @@ extern ENGINE_API bool bShowPauseString;
 
 static bool s_modsDialogRequested = false;
 
-
-constexpr cpcstr ErrMsgBoxTemplate[] =
-{
-    "message_box_invalid_pass",
-    "message_box_invalid_host",
-    "message_box_session_full",
-    "message_box_server_reject",
-    "message_box_cdkey_in_use",
-    "message_box_cdkey_disabled",
-    "message_box_cdkey_invalid",
-    "message_box_different_version",
-    "message_box_gs_service_not_available",
-    "message_box_sb_master_server_connect_failed",
-    "msg_box_no_new_patch",
-    "msg_box_connect_to_master_server",
-    "msg_box_kicked_by_server",
-    "msg_box_error_loading",
-    "message_box_download_level"
-};
 
 extern bool b_shniaganeed_pp;
 
@@ -135,23 +98,8 @@ CMainMenu::CMainMenu()
     g_statHint = nullptr;
     m_deactivated_frame = 0;
 
-    m_downloaded_mp_map_url._set("");
-
-    //-------------------------------------------
-
-    m_NeedErrDialog = ErrNoError;
-    m_start_time = 0;
-
-    GetPlayerName();
-    GetCDKeyFromRegistry();
-    m_demo_info_loader = nullptr;
-    m_pMB_ErrDlgs.resize(ErrMax);
-
-    if (!GEnv.isDedicatedServer)
-    {
-        g_btnHint = xr_new<CUIButtonHint>();
-        g_statHint = xr_new<CUIButtonHint>();
-    }
+    g_btnHint = xr_new<CUIButtonHint>();
+    g_statHint = xr_new<CUIButtonHint>();
 
     Device.seqFrame.Add(this, REG_PRIORITY_LOW - 1000);
 }
@@ -178,14 +126,6 @@ CMainMenu::~CMainMenu()
     xr_delete(m_contentDialog);
     xr_delete(m_modsDialog);
 
-    xr_delete(m_account_mngr);
-    xr_delete(m_login_mngr);
-    xr_delete(m_profile_store);
-    xr_delete(m_pGameSpyFull);
-
-    xr_delete(m_demo_info_loader);
-    delete_data(m_pMB_ErrDlgs);
-
     ai().Unsubscribe(m_script_reset_event_cid, CAI_Space::EVENT_SCRIPT_ENGINE_RESET);
     CUIWindow::SetPPModeHandler(nullptr);
 }
@@ -200,10 +140,6 @@ void CMainMenu::Activate(bool bActivate)
         (m_screenshotFrame == Device.dwFrame + 1))
         return;
 
-    bool b_is_single = IsGameTypeSingle();
-
-    if (GEnv.isDedicatedServer && bActivate)
-        return;
 
     if (bActivate)
     {
@@ -226,27 +162,20 @@ void CMainMenu::Activate(bool bActivate)
 
         m_Flags.set(flRestoreConsole, Console->bVisible);
 
-        if (b_is_single)
-            m_Flags.set(flRestorePause, Device.Paused());
+        m_Flags.set(flRestorePause, Device.Paused());
 
         Console->Hide();
 
-        if (b_is_single)
-        {
-            m_Flags.set(flRestorePauseStr, bShowPauseString);
-            bShowPauseString = FALSE;
-            // A world under the menu goes on living: its fire burns, its clock runs.
-            if (!m_Flags.test(flRestorePause) && !XmsMenuWorld::Wanted())
-                Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
-        }
+        m_Flags.set(flRestorePauseStr, bShowPauseString);
+        bShowPauseString = FALSE;
+        // A world under the menu goes on living: its fire burns, its clock runs.
+        if (!m_Flags.test(flRestorePause) && !XmsMenuWorld::Wanted())
+            Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
 
         g_da_ui_shader.opened = da_media_time();
         if (g_pGameLevel)
         {
-            if (b_is_single)
-            {
-                Device.seqFrame.Remove(g_pGameLevel);
-            }
+            Device.seqFrame.Remove(g_pGameLevel);
             // The level stays drawn for the next frame, the menu not yet: that frame becomes the render
             // target of the game under the menu, $user$game_frame.
             m_Flags.set(flFrameCapture, TRUE);
@@ -287,22 +216,16 @@ void CMainMenu::Activate(bool bActivate)
         CleanInternals();
         if (g_pGameLevel)
         {
-            if (b_is_single)
-            {
-                Device.seqFrame.Add(g_pGameLevel);
-            }
+            Device.seqFrame.Add(g_pGameLevel);
             Device.seqRender.Add(g_pGameLevel);
         };
         if (m_Flags.test(flRestoreConsole))
             Console->Show();
 
-        if (b_is_single)
-        {
-            if (!m_Flags.test(flRestorePause))
-                Device.Pause(FALSE, TRUE, FALSE, "mm_deactivate1");
+        if (!m_Flags.test(flRestorePause))
+            Device.Pause(FALSE, TRUE, FALSE, "mm_deactivate1");
 
-            bShowPauseString = m_Flags.test(flRestorePauseStr);
-        }
+        bShowPauseString = m_Flags.test(flRestorePauseStr);
 
         if (m_Flags.test(flRestoreCursor))
             GetUICursor().Show();
@@ -674,13 +597,6 @@ void CMainMenu::OnRenderPPUI_PP()
     UI().pp_stop();
     StartupProfileMenuRendered();
 }
-/*
-void CMainMenu::StartStopMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
-{
-    pDialog->m_bWorkInPause = true;
-    CDialogHolder::StartStopMenu(pDialog, bDoHideIndicators);
-}*/
-
 // pureFrame
 void CMainMenu::OnFrame()
 {
@@ -730,19 +646,6 @@ void CMainMenu::OnFrame()
         }
     }
 
-    if ((IsActive() || m_sPDProgress.IsInProgress) && m_pGameSpyFull)
-    {
-        GSUpdateStatus status = m_pGameSpyFull->Update();
-        if (status != GSUpdateStatus::ConnectingToMaster)
-            Hide_CTMS_Dialog();
-        switch (status)
-        {
-        case GSUpdateStatus::MasterUnreachable:
-        case GSUpdateStatus::Unknown: SetErrorDialog(ErrMasterServerConnectFailed); break;
-        case GSUpdateStatus::OutOfService: SetErrorDialog(ErrGSServiceFailed); break;
-        }
-    }
-
     // the answers to the requests of scripts, in the menu and in the game alike
     XmsNet::Pump();
 
@@ -755,7 +658,6 @@ void CMainMenu::OnFrame()
         if (!CheckContentDialog() && !CheckCrashReportDialog())
         {
             CheckUpdateDialog();
-            CheckForErrorDlg();
             // a download that finished after the player left the Mods window still owes them
             // the restart question
             const bool modsWanted = s_modsDialogRequested || ModUpdateService::RestartPromptPending();
@@ -809,16 +711,6 @@ void CMainMenu::UnregisterPPDraw(CUIWindow* w)
     m_pp_draw_wnds.erase(std::remove(m_pp_draw_wnds.begin(), m_pp_draw_wnds.end(), w), m_pp_draw_wnds.end());
 }
 
-void CMainMenu::SetErrorDialog(EErrorDlg ErrDlg) { m_NeedErrDialog = ErrDlg; };
-void CMainMenu::CheckForErrorDlg()
-{
-    if (m_NeedErrDialog == ErrNoError)
-        return;
-    if (CUIMessageBoxEx* dialog = EnsureErrorDialog(m_NeedErrDialog))
-        dialog->ShowDialog(false);
-    m_NeedErrDialog = ErrNoError;
-};
-
 bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
 {
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_OpenOnArrow;
@@ -840,72 +732,6 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
     }
 
     return open;
-}
-
-void CMainMenu::SwitchToMultiplayerMenu()
-{
-    if (EnsureGameSpy())
-        m_startDialog->Dispatch(2, 1);
-}
-
-bool CMainMenu::EnsureGameSpy()
-{
-    if (m_pGameSpyFull)
-        return true;
-    if (GEnv.isDedicatedServer)
-        return false;
-
-    m_pGameSpyFull = xr_new<CGameSpy_Full>();
-    m_account_mngr = xr_new<gamespy_gp::account_manager>(m_pGameSpyFull->GetGameSpyGP());
-    m_login_mngr = xr_new<gamespy_gp::login_manager>(m_pGameSpyFull);
-    m_profile_store = xr_new<gamespy_profile::profile_store>();
-    return true;
-}
-
-CUIMessageBoxEx* CMainMenu::EnsureErrorDialog(EErrorDlg type)
-{
-    if (type < 0 || type >= ErrMax)
-        return nullptr;
-    if (m_pMB_ErrDlgs[type])
-        return m_pMB_ErrDlgs[type];
-
-    CUIMessageBoxEx* dialog = xr_new<CUIMessageBoxEx>();
-    if (!dialog->InitMessageBox(ErrMsgBoxTemplate[type]))
-    {
-        xr_delete(dialog);
-        return nullptr;
-    }
-
-    if (type == DownloadMPMap)
-    {
-        dialog->AddCallbackStr("button_copy", MESSAGE_BOX_COPY_CLICKED,
-            CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap_CopyURL));
-        dialog->AddCallbackStr(
-            "button_yes", MESSAGE_BOX_YES_CLICKED, CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap));
-    }
-
-    m_pMB_ErrDlgs[type] = dialog;
-    return dialog;
-}
-
-gamespy_gp::account_manager* CMainMenu::GetAccountMngr()
-{
-    return EnsureGameSpy() ? m_account_mngr : nullptr;
-}
-
-gamespy_gp::login_manager* CMainMenu::GetLoginMngr()
-{
-    return EnsureGameSpy() ? m_login_mngr : nullptr;
-}
-
-gamespy_profile::profile_store* CMainMenu::GetProfileStore()
-{
-    return EnsureGameSpy() ? m_profile_store : nullptr;
-}
-
-CGameSpy_Full* CMainMenu::GetGS()
-{
-    return EnsureGameSpy() ? m_pGameSpyFull : nullptr;
 }
 
 bool CMainMenu::EnsureBugReportDialog()
@@ -1190,61 +1016,6 @@ void CMainMenu::DestroyInternal(bool bForce)
     }
 }
 
-void CMainMenu::OnPatchCheck(bool success)
-{
-    if (!success)
-    {
-        if (CUIMessageBoxEx* dialog = EnsureErrorDialog(NoNewPatch))
-            dialog->ShowDialog(false);
-        return;
-    }
-    if (m_sPDProgress.IsInProgress)
-        return;
-}
-
-void CMainMenu::OnSessionTerminate(LPCSTR reason)
-{
-    if (m_NeedErrDialog == SessionTerminate && (Device.dwTimeGlobal - m_start_time) < 8000)
-        return;
-
-    m_start_time = Device.dwTimeGlobal;
-    LPCSTR str = StringTable().translate("ui_st_kicked_by_server").c_str();
-    pstr text;
-
-    if (reason && xr_strlen(reason) && reason[0] == '@')
-    {
-        STRCONCAT(text, reason + 1);
-    }
-    else
-    {
-        STRCONCAT(text, str, " ", reason);
-    }
-
-    if (CUIMessageBoxEx* dialog = EnsureErrorDialog(SessionTerminate))
-    {
-        dialog->SetText(StringTable().translate(text).c_str());
-        SetErrorDialog(CMainMenu::SessionTerminate);
-    }
-}
-
-void CMainMenu::OnLoadError(LPCSTR module)
-{
-    LPCSTR str = StringTable().translate("ui_st_error_loading").c_str();
-    string1024 Text;
-    strconcat(sizeof(Text), Text, str, " ");
-    xr_strcat(Text, sizeof(Text), module);
-    if (CUIMessageBoxEx* dialog = EnsureErrorDialog(LoadingError))
-    {
-        dialog->SetText(Text);
-        SetErrorDialog(CMainMenu::LoadingError);
-    }
-}
-
-void CMainMenu::CancelDownload()
-{
-    m_sPDProgress.IsInProgress = false;
-}
-
 void CMainMenu::SetNeedVidRestart() { m_Flags.set(flNeedVidRestart, TRUE); }
 void CMainMenu::OnDeviceReset()
 {
@@ -1257,172 +1028,4 @@ void CMainMenu::OnUIReset()
     // At this point, we may still be executing Lua script.
     // It is not safe to recreate the menu here.
     m_Flags.set(flNeedUIRestart, true);
-}
-
-// -------------------------------------------------------------------------------------------------
-
-LPCSTR AddHyphens(LPCSTR c)
-{
-    static string64 buf;
-
-    u32 sz = xr_strlen(c);
-    u32 j = 0;
-
-    for (u32 i = 1; i <= 3; ++i)
-    {
-        buf[i * 5 - 1] = '-';
-    }
-
-    for (u32 i = 0; i < sz; ++i)
-    {
-        j = i + iFloor(i / 4.0f);
-        buf[j] = c[i];
-    }
-    buf[sz + iFloor(sz / 4.0f)] = 0;
-
-    return buf;
-}
-
-LPCSTR DelHyphens(LPCSTR c)
-{
-    static string64 buf;
-
-    u32 sz = xr_strlen(c);
-    u32 sz1 = _min(iFloor(sz / 4.0f), 3);
-
-    u32 j = 0;
-    for (u32 i = 0; i < sz - sz1; ++i)
-    {
-        j = i + iFloor(i / 4.0f);
-        buf[i] = c[j];
-    }
-    buf[sz - sz1] = 0;
-
-    return buf;
-}
-
-// extern	int VerifyClientCheck(const char *key, unsigned short cskey);
-
-bool CMainMenu::IsCDKeyIsValid()
-{
-    if (!EnsureGameSpy() || !m_pGameSpyFull->GetGameSpyHTTP())
-        return false;
-    string64 CDKey = "";
-    GetCDKey_FromRegistry(CDKey);
-
-    if (!xr_strlen(CDKey))
-        return true;
-
-    int GameID = 0;
-    for (int i = 0; i < 4; i++)
-    {
-        GetGameID(&GameID, i);
-        if (VerifyClientCheck(CDKey, (unsigned short)(GameID)) == 1)
-            return true;
-    };
-    return false;
-}
-
-bool CMainMenu::ValidateCDKey()
-{
-    if (IsCDKeyIsValid())
-        return true;
-    SetErrorDialog(CMainMenu::ErrCDKeyInvalid);
-    return false;
-}
-
-void CMainMenu::Show_CTMS_Dialog()
-{
-    CUIMessageBoxEx* dialog = EnsureErrorDialog(ConnectToMasterServer);
-    if (!dialog || dialog->IsShown())
-        return;
-    dialog->ShowDialog(false);
-}
-
-void CMainMenu::Hide_CTMS_Dialog()
-{
-    CUIMessageBoxEx* dialog = m_pMB_ErrDlgs[ConnectToMasterServer];
-    if (!dialog)
-        return;
-    if (!dialog->IsShown())
-        return;
-    dialog->HideDialog();
-}
-
-LPCSTR CMainMenu::GetGSVer()
-{
-    static string256 buff;
-    xr_strcpy(buff, GetGameVersion());
-    return buff;
-}
-
-LPCSTR CMainMenu::GetPlayerName()
-{
-    gamespy_gp::login_manager* l_mngr = m_login_mngr;
-    gamespy_gp::profile const* tmp_prof = l_mngr ? l_mngr->get_current_profile() : nullptr;
-
-    if (tmp_prof)
-    {
-        m_player_name = tmp_prof->unique_nick();
-    }
-    else
-    {
-        string512 name;
-        GetPlayerName_FromRegistry(name, sizeof(name));
-        m_player_name = name;
-    }
-    return m_player_name.c_str();
-}
-
-LPCSTR CMainMenu::GetCDKeyFromRegistry()
-{
-    string512 key = { 0 };
-    GetCDKey_FromRegistry(key);
-    m_cdkey._set(key);
-    return m_cdkey.c_str();
-}
-
-void CMainMenu::Show_DownloadMPMap(LPCSTR text, LPCSTR url)
-{
-    m_downloaded_mp_map_url._set(url);
-
-    if (CUIMessageBoxEx* downloadMsg = EnsureErrorDialog(DownloadMPMap))
-    {
-        downloadMsg->SetText(text);
-        downloadMsg->SetTextEditURL(url);
-
-        downloadMsg->ShowDialog(false);
-    }
-    else
-    {
-        OnDownloadMPMap(nullptr, nullptr);
-    }
-}
-
-void CMainMenu::OnDownloadMPMap_CopyURL(CUIWindow* w, void* d)
-{
-    LPCSTR url = m_downloaded_mp_map_url.c_str();
-    os_clipboard::copy_to_clipboard(url);
-}
-
-void CMainMenu::OnDownloadMPMap(CUIWindow* w, void* d)
-{
-    LPCSTR url = m_downloaded_mp_map_url.c_str();
-    // The address comes from a server. It is a web address or nothing, and it goes to the shell
-    // as an address, never through a command interpreter.
-    if (!XMS::Protect::WebAddress(url))
-    {
-        Msg("! a link that is not a web address is not opened");
-        return;
-    }
-    ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
-}
-
-demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)
-{
-    if (!m_demo_info_loader)
-    {
-        m_demo_info_loader = xr_new<demo_info_loader>();
-    }
-    return m_demo_info_loader->get_demofile_info(file_name);
 }

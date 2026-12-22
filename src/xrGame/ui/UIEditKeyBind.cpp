@@ -290,8 +290,7 @@ void CUIEditKeyBind::OnMessage(LPCSTR message)
     game_action* other_action = ActionNameToPtr(command);
 
     // the same rule as the bind command's
-    if (IsGroupNotConflicted(m_action->key_group, other_action->key_group) ||
-        IsContextNotConflicted(m_action->key_context, other_action->key_context))
+    if (CanShareKey(*m_action, *other_action))
         return;
 
     SetText("---");

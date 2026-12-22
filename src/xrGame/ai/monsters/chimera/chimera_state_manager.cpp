@@ -27,9 +27,6 @@ CStateManagerChimera::CStateManagerChimera(CChimera* obj) : inherited(obj)
     add_state(eStateEat, xr_new<CStateMonsterEat<CChimera>>(obj));
     add_state(eStateHearInterestingSound, xr_new<CStateMonsterHearInterestingSound<CChimera>>(obj));
     add_state(eStateHearDangerousSound, xr_new<CStateMonsterHearDangerousSound<CChimera>>(obj));
-    // 	add_state(eStateHitted,					new CStateMonsterHitted<CChimera>(obj));
-    // 	add_state(eStateThreaten,				new CStateChimeraThreaten<CChimera>(obj));
-    // 	add_state(eStateCustom,					new CStateMonsterTestState<CChimera>(obj));
 }
 
 CStateManagerChimera::~CStateManagerChimera() {}
@@ -41,14 +38,11 @@ void CStateManagerChimera::execute()
 
     if (enemy)
     {
-        // if (check_state(eStateThreaten)) state_id = eStateThreaten;
         switch (object->EnemyMan.get_danger_type())
         {
         case eStrong: state_id = eStatePanic; break;
         case eWeak: state_id = eStateAttack; break;
         }
-        // 	else if (object->HitMemory.is_hit()) {
-        // 		state_id = eStateHitted;
     }
     else if (object->hear_dangerous_sound)
     {
@@ -65,8 +59,6 @@ void CStateManagerChimera::execute()
         else
             state_id = eStateRest;
     }
-
-    // state_id = eStateCustom;
 
     select_state(state_id);
 

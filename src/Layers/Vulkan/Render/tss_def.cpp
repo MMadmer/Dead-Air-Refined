@@ -10,7 +10,6 @@ namespace xray::render::RENDER_NAMESPACE
 // TODO: Implement an equivalent of SimulatorStates::record
 void SimulatorStates::record(CRenderState*& state)
 {
-    // VERIFY(!"SimulatorStates::record not implemented!");
     state = CRenderState::Create(*this);
 }
 
@@ -105,7 +104,6 @@ void SimulatorStates::UpdateDesc(gvk::RasterizerDesc& desc) const
         const State& S = States[it];
         if (S.type == 0)
         {
-            // CHK_DX(HW.pDevice->SetRenderState        ((gvk::RenderStateType)S.v1,S.v2));
             switch (S.v1)
             {
             case gvk::RS_FILLMODE:
@@ -121,47 +119,21 @@ void SimulatorStates::UpdateDesc(gvk::RasterizerDesc& desc) const
             case gvk::RS_CULLMODE:
                 desc.CullMode = StateUtils::ConvertCullMode((gvk::LegacyCull)S.v2);
                 break;
-            /*
-            switch (S.v2)
-            {
-            case gvk::LEGACY_CULL_NONE:
-                desc.CullMode = D3Dxx_CULL_NONE;
-                break;
-            case gvk::LEGACY_CULL_CW:
-                desc.CullMode = D3Dxx_CULL_FRONT;
-                break;
-            case gvk::LEGACY_CULL_CCW:
-                desc.CullMode = D3Dxx_CULL_BACK;
-                break;
-            default:
-                VERIFY(!"Unexpected cull mode!");
-            }
-        break;
-        */
-
-            //  desc.FrontCounterClockwise = FALSE;
 
             //  TODO: Check how to scale unit for depth bias
             case gvk::RS_DEPTHBIAS:
                 VERIFY(0);
                 break;
 
-            //  desc.DepthBiasClamp = 0.0f;
-
             //  TODO: Check slope scaled depth bias is used
             case gvk::RS_SLOPESCALEDEPTHBIAS:
-                // desc.SlopeScaledDepthBias = 0.0f;
                 VERIFY(0);
                 break;
-
-            //  desc.DepthClipEnable = TRUE;
 
             case gvk::RS_SCISSORTESTENABLE:
                 desc.ScissorEnable = S.v2;
                 break;
 
-                // desc.MultisampleEnable = FALSE;
-                // desc.AntialiasedLineEnable = FALSE;
             }
         }
 
@@ -341,7 +313,6 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
 
             switch (S.v2)
             {
-            // gvk::Filter Filter;
             case gvk::SAMP_MAGFILTER: /* D3DTEXTUREFILTER filter to use for magnification */
                 switch (S.v3)
                 {
@@ -405,7 +376,6 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 // desc.Filter &= ~FilterComparison;
                 break;
 
-            // D3Dxx_TEXTURE_ADDRESS_MODE AddressU;
             case gvk::SAMP_ADDRESSU: /* gvk::TextureAddress for U coordinate */
                 desc.AddressU = StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
                 break;
@@ -423,17 +393,14 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 desc.MipLODBias = *((float*)(&(S.v3)));
                 break;
 
-            // UINT MaxAnisotropy;
             case gvk::SAMP_MAXANISOTROPY:
                 desc.MaxAnisotropy = S.v3;
                 break;
 
-            // D3Dxx_COMPARISON_FUNC ComparisonFunc;
             case XRDX11SAMP_COMPARISONFUNC:
                 desc.ComparisonFunc = (gvk::ComparisonFunc)S.v3;
                 break;
 
-            // FLOAT BorderColor[4];
             case gvk::SAMP_BORDERCOLOR:
             {
                 desc.BorderColor[0] = ((S.v3 >> 16) & 0xff) / 255.0f;
@@ -443,12 +410,10 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
             }
             break;
 
-            // FLOAT MinLOD;
             case XRDX11SAMP_MINLOD:
                 desc.MinLOD = (FLOAT)S.v3;
                 break;
 
-            // FLOAT MaxLOD;
             case gvk::SAMP_MAXMIPLEVEL: desc.MaxLOD = (FLOAT)S.v3; break;
             }
         }

@@ -349,7 +349,6 @@ void CEnvironment::on_tool_frame()
                     }
                     ImGui::EndCombo();
                 }
-                //ImGui::SameLine();
                 if (ConfigStyleSelector("Weather config style", CurrentWeather->soc_style))
                     CurrentEnv.soc_style = CurrentWeather->soc_style;
 
@@ -372,7 +371,6 @@ void CEnvironment::on_tool_frame()
                     }
                     ImGui::EndCombo();
                 }
-                //ImGui::SameLine();
                 ImGui::BeginDisabled(!IsWFXPlaying());
                 if (ConfigStyleSelector("Effect config style", CurrentWeather->soc_style))
                     CurrentEnv.soc_style = CurrentWeather->soc_style;
@@ -435,7 +433,6 @@ void CEnvironment::on_tool_frame()
                 if (ImGui::SliderFloat(temp, &CurrentEnv.exec_time,
                     current0_time, current1_time, "", ImGuiSliderFlags_NoInput))
                 {
-                    //Invalidate();
                     if (g_pGameLevel)
                         g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(CurrentEnv.exec_time * 1000.f), time_factor);
                     SetGameTime(CurrentEnv.exec_time, time_factor);

@@ -111,8 +111,7 @@ void CHelmet::Load(LPCSTR section)
 void CHelmet::ReloadBonesProtection()
 {
     IGameObject* parent = H_Parent();
-    if (IsGameTypeSingle())
-        parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
+    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
 
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
         m_boneProtection->reload(m_BonesProtectionSect, smart_cast<IKinematics*>(parent->Visual()));
@@ -120,8 +119,7 @@ void CHelmet::ReloadBonesProtection()
 
 bool CHelmet::net_Spawn(CSE_Abstract* DC)
 {
-    if (IsGameTypeSingle())
-        ReloadBonesProtection();
+    ReloadBonesProtection();
 
     BOOL res = inherited::net_Spawn(DC);
     if (!res || !DC)
@@ -176,18 +174,9 @@ void CHelmet::net_Export(NET_Packet& P)
     P.w_float_q8(GetCondition(), 0.0f, 1.0f);
 }
 
-void CHelmet::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-    float _cond;
-    P.r_float_q8(_cond, 0.0f, 1.0f);
-    SetCondition(_cond);
-}
-
 void CHelmet::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
-    //	ReloadBonesProtection();
 }
 
 void CHelmet::OnMoveToSlot(const SInvItemPlace& previous_place)
@@ -469,8 +458,7 @@ bool CHelmet::install_upgrade_impl(LPCSTR section, bool test)
 void CHelmet::AddBonesProtection(LPCSTR bones_section)
 {
     IGameObject* parent = H_Parent();
-    if (IsGameTypeSingle())
-        parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
+    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
 
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
         m_boneProtection->add(bones_section, smart_cast<IKinematics*>(parent->Visual()));
@@ -499,16 +487,6 @@ float CHelmet::HitThroughArmor(float hit_power, s16 element, float ap, bool& add
             if (/*!fis_zero(ba, EPS) && */ ap > BoneArmor)
             {
                 //пуля пробила бронь
-                if (!IsGameTypeSingle())
-                {
-                    float hit_fraction = (ap - BoneArmor) / ap;
-                    if (hit_fraction < m_boneProtection->m_fHitFrac)
-                        hit_fraction = m_boneProtection->m_fHitFrac;
-
-                    NewHitPower *= hit_fraction;
-                    NewHitPower *= m_boneProtection->getBoneProtection(element);
-                }
-
                 VERIFY(NewHitPower >= 0.0f);
             }
             else

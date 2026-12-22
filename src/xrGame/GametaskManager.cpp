@@ -7,7 +7,7 @@
 #include "map_manager.h"
 #include "map_location.h"
 #include "Actor.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "ui/UIPdaWnd.h"
 #include "encyclopedia_article.h"
 #include "ui/UIMapWnd.h"
@@ -266,18 +266,6 @@ CGameTask* CGameTaskManager::ActiveTask(ETaskType type)
 
     return HasGameTask(t_id, true);
 }
-
-/*
-void CGameTaskManager::SetActiveTask(const TASK_ID& id, ETaskType type)
-{
-    ETaskType t = eTaskTypeStoryline;
-    if (m_flags.test(eMultipleTasks))
-        t = type;
-
-    g_active_task_id[t] = id;
-    m_flags.set(eChanged, TRUE);
-    m_read = true;
-}*/
 
 void CGameTaskManager::SetActiveTask(CGameTask* task, TASK_OBJECTIVE_ID objective_id)
 {

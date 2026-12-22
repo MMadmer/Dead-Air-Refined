@@ -50,7 +50,6 @@ void CHWCaps::Update()
     raster.bNonPow2 = TRUE;
     raster.bCubemap = TRUE;
     raster.dwMRT_count = 4;
-    // raster.b_MRT_mixdepth		= FALSE;
     raster.b_MRT_mixdepth = TRUE;
     raster.dwInstructions = 256;
     //	TODO: Find a way to detect cache size

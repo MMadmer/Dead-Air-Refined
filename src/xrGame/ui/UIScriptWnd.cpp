@@ -2,7 +2,7 @@
 #include "UIScriptWnd.h"
 #include "Common/object_broker.h"
 #include "xrUICore/Callbacks/callback_info.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "UIMainIngameWnd.h"
 #include "Level.h"
 
@@ -35,8 +35,6 @@ void CUIDialogWndEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 
     (*it)->m_callback();
 
-    //	if ( (*it)->m_cpp_callback )
-    //		(*it)->m_cpp_callback(pData);
 }
 
 bool CUIDialogWndEx::Load(pcstr /*xml_name*/) { return true; }

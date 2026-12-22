@@ -238,7 +238,6 @@ protected:
     // sound, light, particles...
     ref_sound m_engineSound;
     ref_sound m_brokenSound;
-    //	ref_sound						m_explodeSound;
     ref_light m_light_render;
     CLAItem* m_lanim;
     u16 m_light_bone, m_smoke_bone;
@@ -293,7 +292,6 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override{};
-    void net_Import(NET_Packet& P) override{};
     void net_Relcase(IGameObject* O) override;
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;

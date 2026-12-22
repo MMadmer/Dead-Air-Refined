@@ -92,13 +92,8 @@
 #include "xrCore/_fbox2.h" // ~155
 #include "xrCore/_vector3d_ext.h"
 #include "xrCore/buffer_vector.h"
-#include "xrCore/Crypto/xr_dsa_signer.h" // ~70, very heavy to compile
-#include "xrCore/Crypto/xr_dsa_verifyer.h" // ~70, very heavy to compile
 #include "xrServerEntities/restriction_space.h" // only ~110, so small it's worth it
 #include "xrAICore/Components/condition_state.h" // only ~100, but it includes more
-//#include "xrCore/dump_string.h" // ~260
-//#include "xrCore/Math/Random32.hpp" // ~220
-//#include "xrEngine/LightAnimLibrary.h" // ~200
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrGame/UIDialogHolder.h" // ~135, somewhat heavy to compile
 #include "xrUICore/Static/UIStaticItem.h" // ~190, and quite heavy to compile
@@ -107,8 +102,6 @@
 #include "xrUICore/Buttons/UI3tButton.h" // ~60, very heavy to compile
 #include "xrGame/ui/UIActorMenu.h"
 #include "xrUICore/Buttons/UIButton.h" // ~80, very heavy to compile
-#include "xrGame/ui/UIBuyWndBase.h"
-#include "xrGame/ui/UIBuyWndShared.h"
 #include "xrGame/ui/UICellItem.h"
 #include "xrUICore/EditBox/UICustomEdit.h"
 #include "xrGame/ui/UIDialogWnd.h" // ~100
@@ -143,7 +136,6 @@
 #include "xrEngine/StringTable/StringTable.h" // ~100, somewhat heavy to compile
 #include "xrGame/WeaponMagazined.h" // ~70, VERY heavy to compile
 #include "visual_memory_manager.h" // only ~40, quite heavy to compile
-#include "xrNetServer/NET_Messages.h" // only ~60, depends on dplay macros
 #include "xrPhysics/DamageSource.h" // only ~65, very small
 #include "xrPhysics/debug_output.h" // only ~60, quite heavy to compile
 #include "xrServerEntities/alife_monster_brain.h" // only ~30, very heavy to compile
@@ -197,13 +189,9 @@
 #include "xrGame/stalker_movement_manager_smart_cover.h" // ~60, INCREDIBLY heavy to compile
 #include "xrGame/stalker_base_action.h" // ~30, INCREDIBLY heavy to compile
 #include "xrGame/stalker_decision_space.h" // ~60, only enum's
-#include "xrGame/Spectator.h" // ~60, INCREDIBLY heavy to compile
-#include "xrGame/game_cl_mp.h" // ~60, INCREDIBLY heavy to compile
 #include "xrGame/steering_behaviour.h" // ~30, measurable compile time
 #include "xrEngine/xr_level_controller.h"
-#include "xrGame/UIGameCustom.h" // ~85, quite heavy to compile
-#include "xrGame/UIGameMP.h"
-#include "xrGame/UIGameSP.h"
+#include "xrGame/GameUI.h" // ~85, quite heavy to compile
 #include "xrGame/wallmark_manager.h" // ~60, measurable compile time
 #include "xrGame/WeaponCustomPistol.h" // ~30, INCREDIBLY heavy to compile
 #include "xrGame/wrapper_abstract.h"

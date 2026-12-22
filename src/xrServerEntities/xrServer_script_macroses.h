@@ -9,22 +9,17 @@
 #pragma once
 
 #include "xrScriptEngine/ScriptExportMacros.hpp"
-#include "xrEProps.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"
 #include "luabind/error.hpp"
-#ifdef XRGAME_EXPORTS
 #include "alife_smart_terrain_task.h"
-#endif //#ifdef XRGAME_EXPORTS
 
 //#define USE_WRITER_READER
 class CSE_Abstract;
 class NET_Packet;
 class CSE_ALifeMonsterAbstract;
-#ifdef XRGAME_EXPORTS
 class CALifeSmartTerrainTask;
-#endif //#ifdef XRGAME_EXPORTS
 
 #define INHERIT_PURE
 
@@ -44,7 +39,6 @@ class CALifeSmartTerrainTask;
     INHERIT_PURE                                                      \
     DEFINE_LUA_WRAPPER_METHOD_R2P1_V1(STATE_Write, NET_Packet)        \
     DEFINE_LUA_WRAPPER_METHOD_R2P1_V2(STATE_Read, NET_Packet, u16)    \
-    DEFINE_LUA_WRAPPER_METHOD_R2P2_V2(FillProps, LPCSTR, PropItemVec) \
     DEFINE_LUA_WRAPPER_METHOD_0(init, CSE_Abstract*)
 
 #define INHERIT_ALIFE                                           \
@@ -55,7 +49,6 @@ class CALifeSmartTerrainTask;
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(can_switch_offline, bool) \
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(interactive, bool)
 
-#ifdef XRGAME_EXPORTS
 #define INHERIT_DYNAMIC_ALIFE                                       \
     INHERIT_ALIFE                                                   \
     DEFINE_LUA_WRAPPER_METHOD_V0(on_spawn)                          \
@@ -65,20 +58,10 @@ class CALifeSmartTerrainTask;
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(keep_saved_data_anyway, bool) \
     DEFINE_LUA_WRAPPER_METHOD_V0(switch_online)                     \
     DEFINE_LUA_WRAPPER_METHOD_V0(switch_offline)
-#else
-#define INHERIT_DYNAMIC_ALIFE INHERIT_ALIFE
-#endif
-#ifdef XRGAME_EXPORTS
 #define INHERIT_ONLINE_OFFLINE_GROUP     \
     INHERIT_DYNAMIC_ALIFE                \
     DEFINE_LUA_WRAPPER_METHOD_V0(update) \
     DEFINE_LUA_WRAPPER_METHOD_0(get_current_task, CALifeSmartTerrainTask*)
-#else
-#define INHERIT_ONLINE_OFFLINE_GROUP \
-    INHERIT_DYNAMIC_ALIFE            \
-    DEFINE_LUA_WRAPPER_METHOD_V0(update)
-#endif
-#ifdef XRGAME_EXPORTS
 #define INHERIT_ZONE                                                                      \
     INHERIT_DYNAMIC_ALIFE                                                                 \
     DEFINE_LUA_WRAPPER_METHOD_V0(update)                                                  \
@@ -89,28 +72,13 @@ class CALifeSmartTerrainTask;
     DEFINE_LUA_WRAPPER_METHOD_V1(unregister_npc, CSE_ALifeMonsterAbstract*)               \
     DEFINE_LUA_WRAPPER_METHOD_1(task, CALifeSmartTerrainTask*, CSE_ALifeMonsterAbstract*) \
     DEFINE_LUA_WRAPPER_METHOD_0(detect_probability, float)
-#else
-#define INHERIT_ZONE                                                     \
-    INHERIT_DYNAMIC_ALIFE                                                \
-    DEFINE_LUA_WRAPPER_METHOD_V0(update)                                 \
-    DEFINE_LUA_WRAPPER_METHOD_V1(smart_touch, CSE_ALifeMonsterAbstract*) \
-    DEFINE_LUA_WRAPPER_METHOD_0(detect_probability, float)
-#endif
 
-#ifdef XRGAME_EXPORTS
 #define INHERIT_CREATURE                     \
     INHERIT_DYNAMIC_ALIFE                    \
     DEFINE_LUA_WRAPPER_METHOD_0(g_team, u8)  \
     DEFINE_LUA_WRAPPER_METHOD_0(g_squad, u8) \
     DEFINE_LUA_WRAPPER_METHOD_0(g_group, u8) \
     DEFINE_LUA_WRAPPER_METHOD_V1(on_death, CSE_Abstract*)
-#else // XRGAME_EXPORTS
-#define INHERIT_CREATURE                     \
-    INHERIT_DYNAMIC_ALIFE                    \
-    DEFINE_LUA_WRAPPER_METHOD_0(g_team, u8)  \
-    DEFINE_LUA_WRAPPER_METHOD_0(g_squad, u8) \
-    DEFINE_LUA_WRAPPER_METHOD_0(g_group, u8)
-#endif // XRGAME_EXPORTS
 
 #define INHERIT_MONSTER \
     INHERIT_CREATURE    \
@@ -219,7 +187,6 @@ struct CWrapperAbstractItem : public T, public luabind::wrap_base
 //#endif
 
 #define luabind_virtual_abstract(a, b)                 \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, FillProps)   \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, STATE_Write) \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, STATE_Read)  \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, init)
@@ -231,7 +198,6 @@ struct CWrapperAbstractItem : public T, public luabind::wrap_base
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, used_ai_locations)                         \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, can_save)
 
-#ifdef XRGAME_EXPORTS
 #define luabind_virtual_dynamic_alife(a, b)                       \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, on_spawn)               \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, on_before_register)     \
@@ -240,24 +206,13 @@ struct CWrapperAbstractItem : public T, public luabind::wrap_base
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, keep_saved_data_anyway) \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, switch_online)          \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, switch_offline)
-#else
-#define luabind_virtual_dynamic_alife(a, b)
-#endif
 
-#ifdef XRGAME_EXPORTS
 #define luabind_virtual_creature(a, b)             \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, g_team)  \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, g_squad) \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, g_group) \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, on_death)
-#else // XRGAME_EXPORTS
-#define luabind_virtual_creature(a, b)             \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, g_team)  \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, g_squad) \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, g_group)
-#endif // XRGAME_EXPORTS
 
-#ifdef XRGAME_EXPORTS
 #define luabind_virtual_zone(a, b)                        \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, update)         \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, smart_touch)    \
@@ -267,19 +222,9 @@ struct CWrapperAbstractItem : public T, public luabind::wrap_base
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, unregister_npc) \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, task)           \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, detect_probability)
-#else
-#define luabind_virtual_zone(a, b)                     \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, update)      \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, smart_touch) \
-    DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, detect_probability)
-#endif
-#ifdef XRGAME_EXPORTS
 #define luabind_virtual_online_offline_group(a, b) \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, update)  \
     DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, get_current_task)
-#else
-#define luabind_virtual_online_offline_group(a, b) DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, update)
-#endif //#ifdef XRGAME_EXPORTS
 
 #define luabind_virtual_monster(a, b) DEFINE_LUABIND_VIRTUAL_FUNCTION(a, b, update)
 

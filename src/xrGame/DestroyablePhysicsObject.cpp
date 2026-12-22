@@ -16,7 +16,6 @@
 #ifdef DEBUG
 #include "xrPhysics/IPHWorld.h"
 
-// extern CPHWorld			*ph_world;
 #endif
 CDestroyablePhysicsObject::CDestroyablePhysicsObject() { m_fHealth = 1.f; }
 CDestroyablePhysicsObject::~CDestroyablePhysicsObject() {}
@@ -43,7 +42,6 @@ bool CDestroyablePhysicsObject::net_Spawn(CSE_Abstract* DC)
     BOOL res = inherited::net_Spawn(DC);
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     CInifile* ini = K->LL_UserData();
-    // R_ASSERT2(ini->section_exist("destroyed"),"destroyable_object must have -destroyed- section in model user data");
     CPHDestroyable::Init();
     if (ini && ini->section_exist("destroyed"))
         CPHDestroyable::Load(ini, "destroyed");
@@ -89,12 +87,10 @@ void CDestroyablePhysicsObject::Hit(SHit* pHDS)
     float hit_scale = 1.f, wound_scale = 1.f;
     CDamageManager::HitScale(HDS.bone(), hit_scale, wound_scale);
     HDS.power *= hit_scale;
-    //	inherited::Hit(P,dir,who,element,p_in_object_space,impulse,hit_type);
     inherited::Hit(&HDS);
     m_fHealth -= HDS.power;
     if (m_fHealth <= 0.f)
     {
-        //		CPHDestroyable::SetFatalHit(SHit(P,dir,who,element,p_in_object_space,impulse,hit_type));
         CPHDestroyable::SetFatalHit(HDS);
         if (CPHDestroyable::CanDestroy())
             Destroy();
@@ -112,7 +108,6 @@ void CDestroyablePhysicsObject::Destroy()
     }
     if (m_destroy_particles.c_str())
     {
-        // Fvector dir;dir.set(0,1,0);
         Fmatrix m;
         m.identity();
         /////////////////////////////////////////////////

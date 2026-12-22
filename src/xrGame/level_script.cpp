@@ -20,7 +20,7 @@
 #include "xrEngine/da_climate.h"
 #include "xrEngine/da_snow_field.h"
 #include "game_cl_base.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ui/UIDialogWnd.h"
 #include "date_time.h"
 #include "ai_space.h"
@@ -28,8 +28,7 @@
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/PHScriptCall.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "game_cl_single.h"
-#include "game_sv_single.h"
+#include "game_sv_base.h"
 #include "map_manager.h"
 #include "map_spot.h"
 #include "map_location.h"
@@ -48,7 +47,6 @@
 #include "ui/UIMainIngameWnd.h"
 #include "UIZoneMap.h"
 #include "xrCDB/xr_collide_defs.h"
-#include "xrNetServer/NET_Messages.h"
 
 LPCSTR command_line() { return Core.Params; }
 bool IsDynamicMusic() { return !!psActorFlags.test(AF_DYNAMIC_MUSIC); }
@@ -130,7 +128,7 @@ float get_wfx_time() { return (g_pGamePersistent->Environment().wfx_time); }
 void stop_weather_fx() { g_pGamePersistent->Environment().StopWFX(); }
 void set_time_factor(const float time_factor)
 {
-    if (!OnServer() || Device.editor_mode())
+    if (Device.editor_mode())
         return;
 
     Level().Server->GetGameState()->SetGameTimeFactor(time_factor);
@@ -140,9 +138,7 @@ float get_time_factor() { return (Level().GetGameTimeFactor()); }
 void set_game_difficulty(ESingleGameDifficulty dif)
 {
     g_SingleGameDifficulty = dif;
-    game_cl_Single* game = smart_cast<game_cl_Single*>(Level().game);
-    VERIFY(game);
-    game->OnDifficultyChanged();
+    Level().game->OnDifficultyChanged();
 }
 ESingleGameDifficulty get_game_difficulty() { return g_SingleGameDifficulty; }
 u32 get_time_days()
@@ -177,14 +173,13 @@ u32 get_time_minutes()
 
 void change_game_time(u32 days, u32 hours, u32 mins)
 {
-    game_sv_Single* tpGame = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
-    if (tpGame && ai().get_alife())
+    if (ai().get_alife())
     {
         u32 value = days * 86400 + hours * 3600 + mins * 60;
         float fValue = static_cast<float>(value);
         value *= 1000; // msec
         g_pGamePersistent->Environment().ChangeGameTime(fValue);
-        tpGame->alife().time_manager().change_game_time(value);
+        Level().Server->GetGameState()->alife().time_manager().change_game_time(value);
     }
 }
 
@@ -722,7 +717,7 @@ bool has_active_tutotial() { return (g_tutorial != nullptr); }
 // ability to update level netpacket
 void g_send(NET_Packet& P, bool bReliable = false, bool bSequential = true, bool bHighPriority = false, bool bSendImmediately = false)
 {
-    Level().Send(P, net_flags(bReliable, bSequential, bHighPriority, bSendImmediately));
+    Level().Send(P);
 }
 
 void u_event_gen(NET_Packet& packet, u32 event, u32 destination)
@@ -819,7 +814,7 @@ void jump_to_level(const Fvector& m_position, u32 m_level_vertex_id, GameGraph::
     p.w(&m_level_vertex_id, sizeof(m_level_vertex_id));
     p.w_vec3(m_position);
     p.w_vec3(m_angles);
-    Level().Send(p, net_flags(TRUE));
+    Level().Send(p);
 }
 
 // ---- script scenes (the ledge climb, the hand animations of the animation module) ----
@@ -1197,7 +1192,7 @@ void CLevel::script_register(lua_State* luaState)
             const u32 id = ai().level_graph().vertex_id(position);
             return id == u32(-1) ? u64(id) + 1 : u64(id); // reproduce original behaviour
         }),
-        def("game_id", &GameID),
+        def("game_id", +[]() -> u32 { return eGameIDSingle; }),
         def("ray_pick", &ray_pick)
     ];
 
@@ -1269,8 +1264,6 @@ void CLevel::script_register(lua_State* luaState)
         // declarations
         def("time", get_time),
         def("get_game_time", get_time_struct),
-        // def("get_surge_time",	Game::get_surge_time),
-        // def("get_object_by_name",Game::get_object_by_name),
 
         def("start_tutorial", &start_tutorial),
         def("stop_tutorial", &stop_tutorial),

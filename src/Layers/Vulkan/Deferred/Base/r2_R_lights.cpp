@@ -183,7 +183,6 @@ void CRender::render_lights(light_Package& LP)
 
     auto& cmd_list = get_imm_context().cmd_list;
 
-
     Target->rt_smap_depth->set_slice_read(0);
 
     const bool shadowed_batches = !LP.v_shadowed.empty();
@@ -191,18 +190,6 @@ void CRender::render_lights(light_Package& LP)
     PIX_EVENT(SHADOWED_LIGHTS);
 
     //////////////////////////////////////////////////////////////////////////
-    // sort lights by importance???
-    // while (has_any_lights_that_cast_shadows) {
-    //		if (has_point_shadowed)		->	generate point shadowmap
-    //		if (has_spot_shadowed)		->	generate spot shadowmap
-    //		switch-to-accumulator
-    //		if (has_point_unshadowed)	-> 	accum point unshadowed
-    //		if (has_spot_unshadowed)	-> 	accum spot unshadowed
-    //		if (was_point_shadowed)		->	accum point shadowed
-    //		if (was_spot_shadowed)		->	accum spot shadowed
-    //	}
-    //	if (left_some_lights_that_doesn't cast shadows)
-    //		accumulate them
     static xr_vector<light*> L_spot_s;
     // The frame's lamp faces are culled and recorded up front on worker threads, every worker's share of each atlas
     // batch closed into a command list of its own, and the lists run in batch order between the atlas clears and the

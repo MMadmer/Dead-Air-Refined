@@ -75,15 +75,6 @@ void CCustomMonster::SAnimState::Create(IKinematicsAnimated* K, LPCSTR base)
     rs = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, "_rs"));
 }
 
-// void CCustomMonster::TorsoSpinCallback(CBoneInstance* B)
-//{
-//	CCustomMonster*		M = static_cast<CCustomMonster*> (B->Callback_Param);
-//
-//	Fmatrix					spin;
-//	spin.setXYZ				(0, M->NET_Last.o_torso.pitch, 0);
-//	B->mTransform.mulB_43	(spin);
-//}
-
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -116,11 +107,9 @@ CCustomMonster::~CCustomMonster()
 
 #ifdef DEBUG
     Msg("dumping client spawn manager stuff for object with id %d", ID());
-    if (!GEnv.isDedicatedServer)
-        Level().client_spawn_manager().dump(ID());
+    Level().client_spawn_manager().dump(ID());
 #endif // DEBUG
-    if (!GEnv.isDedicatedServer)
-        Level().client_spawn_manager().clear(ID());
+    Level().client_spawn_manager().clear(ID());
 }
 
 void CCustomMonster::Load(LPCSTR section)
@@ -140,49 +129,18 @@ void CCustomMonster::Load(LPCSTR section)
     ///////////
     // m_PhysicMovementControl: General
 
-    // Fbox	bb;
+    //// m_PhysicMovementControl: BOX
 
     //// m_PhysicMovementControl: BOX
-    // Fvector	vBOX0_center= pSettings->r_fvector3	(section,"ph_box0_center"	);
-    // Fvector	vBOX0_size	= pSettings->r_fvector3	(section,"ph_box0_size"		);
-    // bb.set	(vBOX0_center,vBOX0_center); bb.grow(vBOX0_size);
-    // m_PhysicMovementControl->SetBox		(0,bb);
-
-    //// m_PhysicMovementControl: BOX
-    // Fvector	vBOX1_center= pSettings->r_fvector3	(section,"ph_box1_center"	);
-    // Fvector	vBOX1_size	= pSettings->r_fvector3	(section,"ph_box1_size"		);
-    // bb.set	(vBOX1_center,vBOX1_center); bb.grow(vBOX1_size);
-    // m_PhysicMovementControl->SetBox		(1,bb);
 
     //// m_PhysicMovementControl: Foots
-    // Fvector	vFOOT_center= pSettings->r_fvector3	(section,"ph_foot_center"	);
-    // Fvector	vFOOT_size	= pSettings->r_fvector3	(section,"ph_foot_size"		);
-    // bb.set	(vFOOT_center,vFOOT_center); bb.grow(vFOOT_size);
-    // m_PhysicMovementControl->SetFoots	(vFOOT_center,vFOOT_size);
 
     //// m_PhysicMovementControl: Crash speed and mass
-    // float	cs_min		= pSettings->r_float	(section,"ph_crash_speed_min"	);
-    // float	cs_max		= pSettings->r_float	(section,"ph_crash_speed_max"	);
-    // float	mass		= pSettings->r_float	(section,"ph_mass"				);
-    // m_PhysicMovementControl->SetCrashSpeeds	(cs_min,cs_max);
-    // m_PhysicMovementControl->SetMass		(mass);
 
     // m_PhysicMovementControl: Frictions
-    /*
-    float af, gf, wf;
-    af					= pSettings->r_float	(section,"ph_friction_air"	);
-    gf					= pSettings->r_float	(section,"ph_friction_ground");
-    wf					= pSettings->r_float	(section,"ph_friction_wall"	);
-    m_PhysicMovementControl->SetFriction	(af,wf,gf);
-
-    // BOX activate
-    m_PhysicMovementControl->ActivateBox	(0);
-    */
     ////////
 
     Position().y += EPS_L;
-
-    //	m_current			= 0;
 
     eye_fov = pSettings->r_float(section, "eye_fov");
     eye_range = pSettings->r_float(section, "eye_range");
@@ -190,7 +148,6 @@ void CCustomMonster::Load(LPCSTR section)
     // Health & Armor
     //	fArmor					= 0;
 
-    // Msg				("! cmonster size: %d",sizeof(*this));
 }
 
 void CCustomMonster::reinit()
@@ -265,7 +222,6 @@ void CCustomMonster::mk_orientation(Fvector& dir, Fmatrix& mR)
 
 void CCustomMonster::net_Export(NET_Packet& P) // export to server
 {
-    R_ASSERT(Local());
 
     // export last known packet
     R_ASSERT(!NET.empty());
@@ -281,39 +237,6 @@ void CCustomMonster::net_Export(NET_Packet& P) // export to server
     P.w_u8(u8(g_Team()));
     P.w_u8(u8(g_Squad()));
     P.w_u8(u8(g_Group()));
-}
-
-void CCustomMonster::net_Import(NET_Packet& P)
-{
-    R_ASSERT(Remote());
-    net_update N;
-
-    u8 flags;
-
-    float health;
-    P.r_float(health);
-    SetfHealth(health);
-
-    P.r_u32(N.dwTimeStamp);
-    P.r_u8(flags);
-    P.r_vec3(N.p_pos);
-    P.r_float /*r_angle8*/ (N.o_model);
-    P.r_float /*r_angle8*/ (N.o_torso.yaw);
-    P.r_float /*r_angle8*/ (N.o_torso.pitch);
-    P.r_float /*r_angle8*/ (N.o_torso.roll);
-
-    id_Team = P.r_u8();
-    id_Squad = P.r_u8();
-    id_Group = P.r_u8();
-
-    if (NET.empty() || (NET.back().dwTimeStamp < N.dwTimeStamp))
-    {
-        NET.push_back(N);
-        NET_WasInterpolating = TRUE;
-    }
-
-    setVisible(TRUE);
-    setEnabled(TRUE);
 }
 
 void CCustomMonster::shedule_Update(u32 DT)
@@ -356,63 +279,54 @@ void CCustomMonster::shedule_Update(u32 DT)
     m_dwCurrentTime = Device.dwTimeGlobal;
 
     VERIFY(_valid(Position()));
-    if (Remote())
+    // here is monster AI call
+    m_fTimeUpdateDelta = dt;
+    Level().AIStats.Think.Begin();
+    if (GetScriptControl())
+        ProcessScripts();
+    else
     {
+        if (Device.dwFrame > spawn_time() + g_AI_inactive_time)
+            Think();
+    }
+    m_dwLastUpdateTime = Device.dwTimeGlobal;
+    Level().AIStats.Think.End();
+
+    // Look and action streams
+    float temp = conditions().health();
+    if (temp > 0)
+    {
+        Exec_Action(dt);
+        VERIFY(_valid(Position()));
+        // Exec_Visibility		();
+        VERIFY(_valid(Position()));
+        //////////////////////////////////////
+        //////////////////////////////////////
+        // С Олеся - ПИВО!!!! (Диме :-))))
+        // m_PhysicMovementControl->GetBoundingSphere	(C,R);
+        //////////////////////////////////////
+        //////////////////////////////////////
+        /// #pragma todo("Oles to all AI guys: perf/logical problem: Only few objects needs 'feel_touch' why to call
+        /// update for everybody?")
+        ///			feel_touch_update		(C,R);
+
+        net_update uNext;
+        uNext.dwTimeStamp = Level().timeServer();
+        uNext.o_model = movement().m_body.current.yaw;
+        uNext.o_torso = movement().m_body.current;
+        uNext.p_pos = Position();
+        uNext.fHealth = GetfHealth();
+        NET.push_back(uNext);
     }
     else
     {
-        // here is monster AI call
-        m_fTimeUpdateDelta = dt;
-        Level().AIStats.Think.Begin();
-        if (GetScriptControl())
-            ProcessScripts();
-        else
-        {
-            if (Device.dwFrame > spawn_time() + g_AI_inactive_time)
-                Think();
-        }
-        m_dwLastUpdateTime = Device.dwTimeGlobal;
-        Level().AIStats.Think.End();
-
-        // Look and action streams
-        float temp = conditions().health();
-        if (temp > 0)
-        {
-            Exec_Action(dt);
-            VERIFY(_valid(Position()));
-            // Exec_Visibility		();
-            VERIFY(_valid(Position()));
-            //////////////////////////////////////
-            // Fvector C; float R;
-            //////////////////////////////////////
-            // С Олеся - ПИВО!!!! (Диме :-))))
-            // m_PhysicMovementControl->GetBoundingSphere	(C,R);
-            //////////////////////////////////////
-            // Center(C);
-            // R = Radius();
-            //////////////////////////////////////
-            /// #pragma todo("Oles to all AI guys: perf/logical problem: Only few objects needs 'feel_touch' why to call
-            /// update for everybody?")
-            ///			feel_touch_update		(C,R);
-
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_body.current;
-            uNext.p_pos = Position();
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-        }
-        else
-        {
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_body.current;
-            uNext.p_pos = Position();
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-        }
+        net_update uNext;
+        uNext.dwTimeStamp = Level().timeServer();
+        uNext.o_model = movement().m_body.current.yaw;
+        uNext.o_torso = movement().m_body.current;
+        uNext.p_pos = Position();
+        uNext.fHealth = GetfHealth();
+        NET.push_back(uNext);
     }
 }
 
@@ -542,15 +456,7 @@ void CCustomMonster::UpdateCL()
             float factor = d2 ? (float(d1) / float(d2)) : 1.f;
             Fvector l_tOldPosition = Position();
             NET_Last.lerp(A, B, factor);
-            if (Local())
-            {
-                NET_Last.p_pos = l_tOldPosition;
-            }
-            else
-            {
-                if (!bfScriptAnimation())
-                    SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
-            }
+            NET_Last.p_pos = l_tOldPosition;
 
             // Signal, that last time we used interpolation
             NET_WasInterpolating = TRUE;
@@ -564,7 +470,7 @@ void CCustomMonster::UpdateCL()
         animation_movement()->DBG_verify_position_not_chaged();
 #endif
 
-    if (Local() && g_Alive())
+    if (g_Alive())
     {
 #pragma todo("Dima to All : this is FAKE, network is not supported here!")
 
@@ -716,7 +622,6 @@ void CCustomMonster::eye_pp_s2()
 
 void CCustomMonster::Exec_Visibility()
 {
-    // if (0==Sector())				return;
     if (!g_Alive())
         return;
 
@@ -750,7 +655,6 @@ void CCustomMonster::HitSignal(float /**perc**/, Fvector& /**vLocalDir**/, IGame
 void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
-    // Level().RemoveMapLocationByID(this->ID());
     SetActorVisibility(ID(), 0.f);
 }
 
@@ -760,7 +664,7 @@ bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
     memory().reinit();
 
     if (!movement().net_Spawn(DC) || !inherited::net_Spawn(DC) || !CScriptEntity::net_Spawn(DC))
-        return (false);
+        return false;
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -817,22 +721,19 @@ bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
     eye_bone = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect(), "bone_head"));
 
     // weapons
-    if (Local())
-    {
-        net_update N;
-        N.dwTimeStamp = Level().timeServer() - NET_Latency;
-        N.o_model = -E->o_torso.yaw;
-        N.o_torso.yaw = -E->o_torso.yaw;
-        N.o_torso.pitch = 0;
-        N.p_pos.set(Position());
-        NET.push_back(N);
+    net_update N;
+    N.dwTimeStamp = Level().timeServer() - NET_Latency;
+    N.o_model = -E->o_torso.yaw;
+    N.o_torso.yaw = -E->o_torso.yaw;
+    N.o_torso.pitch = 0;
+    N.p_pos.set(Position());
+    NET.push_back(N);
 
-        N.dwTimeStamp += NET_Latency;
-        NET.push_back(N);
+    N.dwTimeStamp += NET_Latency;
+    NET.push_back(N);
 
-        setVisible(TRUE);
-        setEnabled(TRUE);
-    }
+    setVisible(TRUE);
+    setEnabled(TRUE);
 
     // Sheduler
     shedule.t_min = 100;
@@ -876,7 +777,7 @@ void CCustomMonster::net_Destroy()
     SetActorVisibility(ID(), 0.0f);
 }
 
-bool CCustomMonster::UsedAI_Locations() { return (true); }
+bool CCustomMonster::UsedAI_Locations() { return true; }
 void CCustomMonster::PitchCorrection()
 {
     CLevelGraph::SContour contour;
@@ -907,30 +808,30 @@ bool CCustomMonster::feel_touch_on_contact(IGameObject* O)
 {
     CCustomZone* custom_zone = smart_cast<CCustomZone*>(O);
     if (!custom_zone)
-        return (true);
+        return true;
 
     Fsphere sphere;
     sphere.P = Position();
     sphere.R = EPS_L;
     if (custom_zone->inside(sphere))
-        return (true);
+        return true;
 
-    return (false);
+    return false;
 }
 
 bool CCustomMonster::feel_touch_contact(IGameObject* O)
 {
     CCustomZone* custom_zone = smart_cast<CCustomZone*>(O);
     if (!custom_zone)
-        return (true);
+        return true;
 
     Fsphere sphere;
     sphere.P = Position();
     sphere.R = 0.f;
     if (custom_zone->inside(sphere))
-        return (true);
+        return true;
 
-    return (false);
+    return false;
 }
 
 void CCustomMonster::set_ready_to_save()
@@ -1076,7 +977,7 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
     VERIFY(Device.dwTimeGlobal >= m_last_hit_time);
 
     if (m_critical_wound_threshold < 0)
-        return (false);
+        return false;
 
     float time_delta = m_last_hit_time ? float(Device.dwTimeGlobal - m_last_hit_time) / 1000.f : 0.f;
     m_critical_wound_accumulator += power - m_critical_wound_decrease_quant * time_delta;
@@ -1084,7 +985,7 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
 
     m_last_hit_time = Device.dwTimeGlobal;
     if (m_critical_wound_accumulator < m_critical_wound_threshold)
-        return (false);
+        return false;
 
     m_last_hit_time = 0;
     m_critical_wound_accumulator = 0.f;
@@ -1093,16 +994,16 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
     {
         BODY_PART::const_iterator I = m_bones_body_parts.find(bone_id);
         if (I == m_bones_body_parts.end())
-            return (false);
+            return false;
 
         m_critical_wound_type = (*I).second;
 
         critical_wounded_state_start();
 
-        return (true);
+        return true;
     }
 
-    return (false);
+    return false;
 }
 
 #ifdef DEBUG
@@ -1357,26 +1258,12 @@ void CCustomMonster::ForceTransform(const Fmatrix& m)
 {
     character_physics_support()->ForceTransform(m);
     const float block_damage_time_seconds = 2.f;
-    if (!IsGameTypeSingle())
-        character_physics_support()->movement()->BlockDamageSet(u64(block_damage_time_seconds / fixed_step));
 }
 
 Fvector CCustomMonster::spatial_sector_point()
 {
-    // if ( g_Alive() )
-    //	return						inherited::spatial_sector_point( );
 
     // if ( !animation_movement() )
     return inherited::spatial_sector_point().add(Fvector().set(0.f, Radius() * .5f, 0.f));
 
-    // IKinematics* const kinematics	= smart_cast<IKinematics*>(Visual());
-    // VERIFY							(kinematics);
-    // u16 const root_bone_id			= kinematics->LL_BoneID("bip01_spine");
-
-    // Fmatrix local;
-    // kinematics->Bone_GetAnimPos		( local, root_bone_id, u8(-1), false );
-
-    // Fmatrix result;
-    // result.mul_43					( XFORM(), local );
-    // return							result.c;
 }

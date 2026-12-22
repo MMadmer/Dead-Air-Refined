@@ -155,18 +155,6 @@ void CWeaponStatMgun::net_Export(NET_Packet& P) // export to server
     save_data(m_destEnemyDir, P);
 }
 
-void CWeaponStatMgun::net_Import(NET_Packet& P) // import from server
-{
-    inheritedPH::net_Import(P);
-    u8 state = P.r_u8();
-    load_data(m_destEnemyDir, P);
-
-    if (TRUE == IsWorking() && !state)
-        FireEnd();
-    if (FALSE == IsWorking() && state)
-        FireStart();
-}
-
 void CWeaponStatMgun::UpdateCL()
 {
     inheritedPH::UpdateCL();
@@ -181,13 +169,9 @@ void CWeaponStatMgun::UpdateCL()
     }
 }
 
-// void CWeaponStatMgun::Hit(	float P, Fvector &dir,	IGameObject* who,
-//							s16 element,Fvector p_in_object_space,
-//							float impulse, ALife::EHitType hit_type)
 void CWeaponStatMgun::Hit(SHit* pHDS)
 {
     if (!Owner())
-        //		inheritedPH::Hit(P,dir,who,element,p_in_object_space,impulse,hit_type);
         inheritedPH::Hit(pHDS);
 }
 

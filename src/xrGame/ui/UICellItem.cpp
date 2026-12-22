@@ -24,7 +24,6 @@ CUICellItem::CUICellItem()
     m_pData = nullptr;
     m_custom_draw = nullptr;
     m_text = nullptr;
-    //-	m_mark				= NULL;
     m_upgrade = nullptr;
     m_pConditionState = nullptr;
     m_drawn_frame = 0;
@@ -83,12 +82,6 @@ void CUICellItem::init()
     CUIXmlInit::InitStatic(uiXml, "cell_item_text", 0, m_text);
     m_text->Show(false);
 
-    /*	m_mark					= new CUIStatic("Mark");
-        m_mark->SetAutoDelete	( true );
-        AttachChild				( m_mark );
-        CUIXmlInit::InitStatic	( uiXml, "cell_item_mark", 0, m_mark );
-        m_mark->Show			( false );*/
-
     m_upgrade = xr_new<CUIStatic>("Upgrade");
     m_upgrade->SetAutoDelete(true);
     AttachChild(m_upgrade);
@@ -143,9 +136,6 @@ void CUICellItem::Update()
     {
         if (item)
         {
-            //		Fvector2 size      = GetWndSize();
-            //		Fvector2 up_size = m_upgrade->GetWndSize();
-            //		pos.x = size.x - up_size.x - 4.0f;
             Fvector2 pos;
             pos.set(m_upgrade_pos);
             if (ChildsCount())
@@ -254,7 +244,6 @@ void CUICellItem::SetOwnerList(CUIDragDropListEx* p)
         const float y = itemGridSize.y * (cellSize.y + cellSpacing.y) - m_text->GetHeight() - 2.f;
         m_text->SetWndPos({1.f, y});
     }
-    //UpdateConditionProgressBar();
 }
 
 void CUICellItem::UpdateConditionProgressBar()

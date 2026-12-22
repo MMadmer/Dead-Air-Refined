@@ -34,7 +34,6 @@ public:
     bool ability_can_drag() override { return true; }
     bool ability_psi_attack() override { return true; }
     void CheckSpecParams(u32 spec_params) override;
-    // virtual void	play_effect_sound	();
 
     void HitEntityInJump(const CEntity* pEntity) override;
 

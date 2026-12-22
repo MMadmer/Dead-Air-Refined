@@ -79,10 +79,6 @@ enum
 //		glow					- renderable
 //		sound					- ???
 //////////////////////////////////////////////////////////////////////////
-// class 				IRender_Sector;
-// class 				ISpatial;
-// class 				ISpatial_NODE;
-// class 				ISpatial_DB;
 
 //////////////////////////////////////////////////////////////////////////
 // Fast type conversion
@@ -165,7 +161,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-// class ISpatial_NODE;
 class ISpatial_NODE
 {
 public:
@@ -273,7 +268,6 @@ public:
 
     // managing
     void initialize(const Fbox& BB);
-    // void							destroy			();
     void insert(ISpatial* S);
     void remove(ISpatial* S);
     void update(u32 nodes = 8);

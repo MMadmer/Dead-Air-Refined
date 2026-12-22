@@ -24,15 +24,9 @@ class IGameObject;
 extern IGameObject* trace_object;
 #ifdef DRAW_CONTACTS
 
-// DEFINE_VECTOR(SPHContactDBGDraw,CONTACT_VECTOR,CONTACT_I);
-// extern CONTACT_VECTOR Contacts0;
-// extern CONTACT_VECTOR Contacts1;
 #endif
 /// ph_dbg_draw_mask
 
-// DEFINE_VECTOR( SPHObjDBGDraw, PHOBJ_DBG_V, PHOBJ_DBG_I );
-// extern PHOBJ_DBG_V	dbg_draw_objects0;
-// extern PHOBJ_DBG_V	dbg_draw_objects1;
 class CPHObject;
 
 struct SPHDBGDrawAbsract
@@ -88,9 +82,6 @@ private:
     CStatGraph* m_stat_graph;
     type_function m_function;
     float x_min, x_max, s;
-    // float y_min,y_max;
-    // Fvector2 left_bottom;
-    // Fvector2 range;
 public:
     CFunctionGraph();
     ~CFunctionGraph();

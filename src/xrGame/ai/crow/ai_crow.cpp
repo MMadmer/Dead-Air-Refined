@@ -229,7 +229,6 @@ void CAI_Crow::switch2_DeathFall()
 {
     Fvector V;
     V.mul(XFORM().k, Random.randF(fSpeedMin, fSpeedMax));
-    //	m_PhysicMovementControl->SetVelocity(V);
     smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_death.GetRandom(), TRUE, cb_OnHitEndPlaying, this);
 }
 
@@ -416,7 +415,6 @@ void CAI_Crow::shedule_Update(u32 DT)
 // Core events
 void CAI_Crow::net_Export(NET_Packet& P) // export to server
 {
-    R_ASSERT(Local());
 
     u8 flags = 0;
     P.w_float(GetfHealth());
@@ -440,38 +438,9 @@ void CAI_Crow::net_Export(NET_Packet& P) // export to server
     P.w_u8(u8(g_Group()));
 }
 //---------------------------------------------------------------------
-void CAI_Crow::net_Import(NET_Packet& P)
-{
-    R_ASSERT(Remote());
-
-    float health;
-    P.r_float(health);
-    SetfHealth(health);
-
-    P.r_u32();
-    P.r_u8();
-
-    P.r_vec3(Position());
-
-    float yaw, pitch, bank = 0, roll = 0;
-
-    P.r_float(yaw);
-    P.r_float(yaw);
-    P.r_float(pitch);
-    P.r_float(roll);
-
-    id_Team = P.r_u8();
-    id_Squad = P.r_u8();
-    id_Group = P.r_u8();
-
-    XFORM().setHPB(yaw, pitch, bank);
-    VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, " CAI_Crow::net_Import	(NET_Packet& P)"));
-}
 //---------------------------------------------------------------------
 void CAI_Crow::HitSignal(float /**HitAmount**/, Fvector& /**local_dir**/, IGameObject* who, s16 /**element**/)
 {
-    // bool				first_time = !!g_Alive();
-    //	bool				first_time = !PPhysicsShell();
     SetfHealth(0);
     // set_death_time		()	;
     if (eDeathDead != st_current)
@@ -493,11 +462,8 @@ void CAI_Crow::CreateSkeleton()
                                      .game_mtl_idx);
 }
 
-// void CAI_Crow::Hit	(float P, Fvector &dir, IGameObject* who, s16 element,Fvector p_in_object_space, float impulse,
-// ALife::EHitType hit_type)
 void CAI_Crow::Hit(SHit* pHDS)
 {
-    //	inherited::Hit	(P,dir,who,element,p_in_object_space,impulse/100.f, hit_type);
     SHit HDS = *pHDS;
     HDS.impulse /= 100.f;
     inherited::Hit(&HDS);

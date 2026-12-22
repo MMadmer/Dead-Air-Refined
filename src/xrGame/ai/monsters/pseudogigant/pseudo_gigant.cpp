@@ -25,7 +25,6 @@ CPseudoGigant::CPseudoGigant()
 
     com_man().add_ability(ControlCom::eControlRunAttack);
     com_man().add_ability(ControlCom::eControlThreaten);
-    // com_man().add_ability(ControlCom::eControlJump);
     com_man().add_ability(ControlCom::eControlRotationJump);
 }
 
@@ -38,10 +37,6 @@ void CPseudoGigant::Load(LPCSTR section)
     anim().AddReplacedAnim(&m_bDamaged, eAnimWalkFwd, eAnimWalkDamaged);
 
     anim().accel_load(section);
-    // anim().accel_chain_add		(eAnimWalkFwd,		eAnimRun);
-    // anim().accel_chain_add		(eAnimWalkFwd,		eAnimRunTurnLeft);
-    // anim().accel_chain_add		(eAnimWalkFwd,		eAnimRunTurnRight);
-    // anim().accel_chain_add		(eAnimWalkDamaged,	eAnimRunDamaged);
 
     step_effector.time = pSettings->r_float(section, "step_effector_time");
     step_effector.amplitude = pSettings->r_float(section, "step_effector_amplitude");
@@ -50,9 +45,7 @@ void CPseudoGigant::Load(LPCSTR section)
     SVelocityParam& velocity_none = move().get_velocity(MonsterMovement::eVelocityParameterIdle);
     SVelocityParam& velocity_turn = move().get_velocity(MonsterMovement::eVelocityParameterStand);
     SVelocityParam& velocity_walk = move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal);
-    // SVelocityParam& velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
     SVelocityParam& velocity_walk_dmg = move().get_velocity(MonsterMovement::eVelocityParameterWalkDamaged);
-    //	SVelocityParam &velocity_run_dmg	= move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
     SVelocityParam& velocity_steal = move().get_velocity(MonsterMovement::eVelocityParameterSteal);
 
     const SAnimItem::Effects fxs{ "fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
@@ -74,11 +67,6 @@ void CPseudoGigant::Load(LPCSTR section)
     anim().AddAnim(eAnimDie, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
     anim().AddAnim(eAnimStandLieDown, "stand_lie_down_", -1, &velocity_none, PS_STAND, fxs);
     anim().AddAnim(eAnimLieToSleep, "lie_to_sleep_", -1, &velocity_none, PS_LIE, fxs);
-
-    // anim().AddAnim(eAnimRunTurnLeft, "stand_run_left_", -1, &velocity_run, PS_STAND, false);
-    // anim().AddAnim(eAnimRunTurnRight, "stand_run_right_", -1, &velocity_run, PS_STAND, false);
-    // anim().AddReplacedAnim(&m_bRunTurnLeft,		eAnimRun,		eAnimRunTurnLeft);
-    // anim().AddReplacedAnim(&m_bRunTurnRight,	eAnimRun,		eAnimRunTurnRight);
 
     anim().LinkAction(ACT_STAND_IDLE, eAnimStandIdle);
     anim().LinkAction(ACT_SIT_IDLE, eAnimSitIdle);
@@ -154,8 +142,6 @@ void CPseudoGigant::reinit()
     move().load_velocity(cNameSect().c_str(), "Velocity_JumpPrepare", MonsterMovement::eGiantVelocityParameterJumpPrepare);
     move().load_velocity(cNameSect().c_str(), "Velocity_JumpGround", MonsterMovement::eGiantVelocityParameterJumpGround);
 
-    // com_man().load_jump_data(0,"jump_attack_0", "jump_attack_1", "jump_attack_2",
-    // MonsterMovement::eGiantVelocityParameterJumpPrepare, MonsterMovement::eGiantVelocityParameterJumpGround,0);
     com_man().add_rotation_jump_data("1", "2", "3", "4", PI_DIV_2);
 
     com_man().set_threaten_data("stand_kick_0", 0.43f);
@@ -290,7 +276,6 @@ void CPseudoGigant::on_threaten_execute()
         pA->Visual())->LL_GetBoneRoot()); //	l_P.w_s16	(smart_cast<IKinematics*>(pA->Visual())->LL_GetBoneRoot());
     HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	l_P.w_vec3	(Fvector().set(0.f,0.f,0.f));
     HS.impulse = (80 * pA->character_physics_support()->movement()->GetMass()); //	l_P.w_float	(20 *
-                                                                                //pA->movement_control()->GetMass());
     HS.hit_type = (ALife::eHitTypeExplosion); //	l_P.w_u16	( u16(ALife::eHitTypeWound) );
     HS.Write_Packet(l_P);
     u_EventSend(l_P);

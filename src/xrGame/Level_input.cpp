@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "entity_alive.h"
-#include "game_sv_single.h"
+#include "game_sv_base.h"
 #include "alife_simulator.h"
 #include "alife_simulator_header.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -17,12 +17,11 @@
 
 #include "Actor.h"
 #include "HudItem.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ui/UIDialogWnd.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_object.h"
 #include "saved_game_wrapper.h"
-#include "xrNetServer/NET_Messages.h"
 
 #include "Include/xrRender/DebugRender.h"
 
@@ -44,8 +43,6 @@ extern bool g_da_block_all_except_movement;
 bool g_bDisableAllInput = false;
 bool g_bDisableAllActions = false;
 extern float g_fTimeFactor;
-
-#define CURRENT_ENTITY() (game ? ((GameID() == eGameIDSingle) ? CurrentEntity() : CurrentControlEntity()) : nullptr)
 
 namespace
 {
@@ -75,7 +72,7 @@ bool is_action_disabled(int key)
 // so a name typed into its search drew, threw, reloaded and walked through the game's and the mods' hotkeys.
 bool ui_takes_all_input()
 {
-    CUIGameCustom* ui = CurrentGameUI();
+    CGameUI* ui = CurrentGameUI();
     CUIDialogWnd* top = ui ? ui->TopInputReceiver() : nullptr;
     return top && top->IsShown() && top->TakesAllInput();
 }
@@ -107,9 +104,9 @@ void CLevel::IR_OnMouseWheel(float x, float y)
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnMouseWheel(x, y);
     }
@@ -141,13 +138,13 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnMouseMove(dx, dy);
     }
@@ -204,7 +201,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         if (Device.editor_mode())
             return;
 
-        if (!g_block_pause && (IsGameTypeSingle() || IsDemoPlay()))
+        if (!g_block_pause)
         {
             pcstr reason = psActorFlags.test(AF_NO_CLIP) ? "li_pause_key_no_clip" : "li_pause_key";
             Device.Pause(!Device.Paused(), TRUE, TRUE, reason);
@@ -270,12 +267,9 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
-
-    if (game && game->OnKeyboardPress(GetBindedAction(key)))
-        return;
 
     luabind::functor<bool> funct;
     if (GEnv.ScriptEngine->functor("level_input.on_key_press", funct))
@@ -284,12 +278,12 @@ void CLevel::IR_OnKeyboardPress(int key)
             return;
     }
 
-    if (_curr == kQUICK_SAVE && IsGameTypeSingle())
+    if (_curr == kQUICK_SAVE)
     {
         Console->Execute("save");
         return;
     }
-    if (_curr == kQUICK_LOAD && IsGameTypeSingle())
+    if (_curr == kQUICK_LOAD)
     {
 #ifdef DEBUG
         FS.get_path("$game_config$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
@@ -313,23 +307,17 @@ void CLevel::IR_OnKeyboardPress(int key)
     {
     case SDL_SCANCODE_F7:
     {
-        if (GameID() != eGameIDSingle)
-            return;
         FS.get_path("$game_config$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
         FS.get_path("$game_scripts$")->m_Flags.set(FS_Path::flNeedRescan, TRUE);
         FS.rescan_pathes();
         NET_Packet net_packet;
         net_packet.w_begin(M_RELOAD_GAME);
-        Send(net_packet, net_flags(TRUE));
+        Send(net_packet);
         return;
     }
     case SDL_SCANCODE_KP_5:
     {
-        if (GameID() != eGameIDSingle)
-        {
-            Msg("For this game type Demo Record is disabled.");
-            ///				return;
-        };
+;
         if (!pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
         {
             Console->Hide();
@@ -374,9 +362,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         return;
     }
     case SDL_SCANCODE_BACKSPACE:
-        if (GameID() == eGameIDSingle)
-            GEnv.DRender->NextSceneMode();
-        // HW.Caps.SceneMode			= (HW.Caps.SceneMode+1)%3;
+        GEnv.DRender->NextSceneMode();
         return;
 
     case SDL_SCANCODE_F4:
@@ -464,9 +450,6 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     case MOUSE_1:
     {
-        if (GameID() != eGameIDSingle)
-            break;
-
         if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
         {
             if (smart_cast<CActor*>(CurrentEntity()))
@@ -483,9 +466,9 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (g_dar_debug_menu && g_consoleBindCmds.execute(key))
         return;
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnKeyboardPress(GetBindedAction(key));
     }
@@ -514,8 +497,6 @@ void CLevel::IR_OnKeyboardRelease(int key)
 
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnKeyboardRelease(key))
         return;
-    if (game && game->OnKeyboardRelease(GetBindedAction(key)))
-        return;
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
@@ -523,9 +504,9 @@ void CLevel::IR_OnKeyboardRelease(int key)
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnKeyboardRelease(GetBindedAction(key));
     }
@@ -582,13 +563,13 @@ void CLevel::IR_OnKeyboardHold(int key)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnKeyboardHold(GetBindedAction(key));
     }
@@ -602,9 +583,9 @@ void CLevel::IR_OnTextInput(pcstr text)
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnTextInput(text))
         return;
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnTextInput(text);
     }
@@ -641,13 +622,13 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnControllerPress(GetBindedAction(key), state);
     }
@@ -679,13 +660,13 @@ void CLevel::IR_OnControllerRelease(int key, const ControllerAxisState& state)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnControllerRelease(GetBindedAction(key), state);
     }
@@ -722,13 +703,13 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnControllerHold(GetBindedAction(key), state);
     }
@@ -746,13 +727,13 @@ void CLevel::IR_OnControllerAttitudeChange(Fvector change)
 
     if (!psActorFlags.test(AF_NO_CLIP))
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
-    if (CURRENT_ENTITY())
+    if (CurrentEntity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CURRENT_ENTITY()));
+        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
         if (IR)
             IR->IR_OnControllerAttitudeChange(change);
     }
@@ -760,7 +741,7 @@ void CLevel::IR_OnControllerAttitudeChange(Fvector change)
 
 void CLevel::IR_OnActivate()
 {
-    if (CUIGameCustom* ui = CurrentGameUI())
+    if (CGameUI* ui = CurrentGameUI())
         ui->MarkForemost(true);
 
     if (!pInput)
@@ -795,6 +776,6 @@ void CLevel::IR_OnActivate()
 
 void CLevel::IR_OnDeactivate()
 {
-    if (CUIGameCustom* ui = CurrentGameUI())
+    if (CGameUI* ui = CurrentGameUI())
         ui->MarkForemost(false);
 }

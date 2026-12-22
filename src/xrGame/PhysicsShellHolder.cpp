@@ -33,9 +33,6 @@ CPhysicsShellHolder::CPhysicsShellHolder()
 CPhysicsShellHolder::~CPhysicsShellHolder()
 {
     VERIFY(!m_pPhysicsShell);
-    //#ifndef MASTER_GOLD
-    // R_ASSERT( !m_pPhysicsShell );
-    //#endif
     xr_delete(m_phSoundPlayer);
     destroy_physics_shell(m_pPhysicsShell);
 }
@@ -117,8 +114,6 @@ void CPhysicsShellHolder::PHHit(SHit& H)
             m_pPhysicsShell->applyHit(H.bone_space_position(), H.direction(), H.phys_impulse(), H.bone(), H.type());
 }
 
-// void	CPhysicsShellHolder::Hit(float P, Fvector &dir, IGameObject* who, s16 element,
-//						 Fvector p_in_object_space, float impulse, ALife::EHitType hit_type)
 void CPhysicsShellHolder::Hit(SHit* pHDS)
 {
     bool const is_special_burn_hit_2_self = (pHDS->who == this) && (pHDS->boneID == BI_NONE) &&
@@ -180,11 +175,6 @@ void CPhysicsShellHolder::correct_spawn_pos()
     ActivateShapePhysShellHolder(this, XFORM(), size, c, ap);
 
     ////	VERIFY								(valid_pos(activation_shape.Position(),phBoundaries));
-    //	if (!valid_pos(activation_shape.Position(),phBoundaries)) {
-    //		CPHActivationShape				activation_shape;
-    //		activation_shape.Create			(c,size,this);
-    //		activation_shape.set_rotation	(XFORM());
-    //		activation_shape.Activate		(size,1,1.f,M_PI/8.f);
     ////		VERIFY							(valid_pos(activation_shape.Position(),phBoundaries));
     //	}
 
@@ -221,12 +211,6 @@ void CPhysicsShellHolder::activate_physic_shell()
     }
     smart_cast<IKinematics*>(Visual())->CalculateBones_Invalidate();
     smart_cast<IKinematics*>(Visual())->CalculateBones(TRUE);
-    if (!IsGameTypeSingle())
-    {
-        if (!smart_cast<CCustomRocket*>(this) && !smart_cast<CGrenade*>(this))
-            PPhysicsShell()->SetIgnoreDynamic();
-    }
-    //	XFORM().set					(l_p1);
     correct_spawn_pos();
 
     Fvector overriden_vel;
@@ -367,13 +351,8 @@ void CPhysicsShellHolder::load(IReader& input_packet)
 
 void CPhysicsShellHolder::PHSaveState(NET_Packet& P)
 {
-    // CPhysicsShell* pPhysicsShell=PPhysicsShell();
     IKinematics* K = smart_cast<IKinematics*>(Visual());
-    // Flags8 lflags;
-    // if(pPhysicsShell&&pPhysicsShell->isActive())
-    // lflags.set(CSE_PHSkeleton::flActive,pPhysicsShell->isEnabled());
 
-    //	P.w_u8 (lflags.get());
     if (K)
     {
         P.w_u64(K->LL_GetBonesVisible());
@@ -430,7 +409,6 @@ void CPhysicsShellHolder::PHSaveState(NET_Packet& P)
 }
 void CPhysicsShellHolder::PHLoadState(IReader& P)
 {
-    //	Flags8 lflags;
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     //	P.r_u8 (lflags.flags);
     if (K)
@@ -458,13 +436,6 @@ void CPhysicsShellHolder::on_physics_disable()
 {
     // Come to rest: a corpse, loot, a prop leaves its footprint in the snow instead of lying buried.
     da_snow_deform_settled(*this);
-
-    if (IsGameTypeSingle())
-        return;
-
-    /*NET_Packet			net_packet;
-    u_EventGen			(net_packet,GE_FREEZE_OBJECT,ID());
-    Level().Send		(net_packet,net_flags(TRUE,TRUE));*/
 }
 
 Fmatrix& CPhysicsShellHolder::ObjectXFORM() { return XFORM(); }
@@ -496,15 +467,7 @@ void CPhysicsShellHolder::ObjectProcessingDeactivate() { processing_deactivate()
 void CPhysicsShellHolder::ObjectProcessingActivate() { processing_activate(); }
 void CPhysicsShellHolder::ObjectSpatialMove() { spatial_move(); }
 CPhysicsShell*& CPhysicsShellHolder::ObjectPPhysicsShell() { return PPhysicsShell(); }
-// void CPhysicsShellHolder::enable_notificate()
-//{
-//
-//}
 bool CPhysicsShellHolder::has_parent_object() { return !!H_Parent(); }
-// void CPhysicsShellHolder::on_physics_disable()
-//{
-//
-//}
 IPHCapture* CPhysicsShellHolder::PHCapture()
 {
     CCharacterPhysicsSupport* ph_sup = character_physics_support();
@@ -533,8 +496,6 @@ void CPhysicsShellHolder::MovementCollisionEnable(bool enable)
 ICollisionDamageReceiver* CPhysicsShellHolder::ObjectPhCollisionDamageReceiver() { return PHCollisionDamageReceiver(); }
 void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)
 {
-    // CCharacterPhysicsSupport* phs=static_cast<CPhysicsShellHolder*>(o_damager)->character_physics_support();
-    // if(phs->IsSpecificDamager())damager_material_factor=phs->BonceDamageFactor();
     CCharacterPhysicsSupport* phs = character_physics_support();
     if (phs->IsSpecificDamager())
         damage_factor = phs->BonceDamageFactor();

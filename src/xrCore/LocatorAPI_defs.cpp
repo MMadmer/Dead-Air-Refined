@@ -102,13 +102,6 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     strconcat(sizeof(dest), dest, m_Path, temp);
     return xr_fs_strlwr(dest);
 }
-/*
-void FS_Path::_update(xr_string& dest, pcstr src)const
-{
-R_ASSERT(src);
-dest = xr_string(m_Path)+src;
-xr_strlwr (dest);
-}*/
 void FS_Path::rescan_path_cb()
 {
     m_Flags.set(flNeedRescan, TRUE);

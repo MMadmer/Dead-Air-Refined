@@ -15,7 +15,6 @@
 #include "Inventory.h"
 #include "da_ai_knowledge.h"
 
-
 void CSightAction::initialize()
 {
     VERIFY(!m_initialized);
@@ -374,7 +373,6 @@ void CSightAction::execute_fire_object()
         m_state_fire_switch_time = Device.dwTimeGlobal;
         m_object_start_position = DaAi::Know::known_position(*m_object, *m_object_to_look);
         m_holder_start_position = m_object->Position();
-        //			m_vector3d					= m_object->sight().object_position();
         break;
     }
     case 1:
@@ -410,8 +408,6 @@ void CSightAction::execute_fire_object()
             if (!m_already_switched)
             {
                 m_vector3d = m_object->sight().object_position();
-                //					Msg						("%6d switch to mode 0 (reson: time interval)",
-                // Device.dwTimeGlobal);
                 m_already_switched = true;
                 m_state_fire_object = 0;
                 break;

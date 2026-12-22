@@ -57,7 +57,6 @@ private:
     Fmatrix XFORM_center();
 
     CParticlesObject* PlayParticles(const shared_str& name, BOOL bAutoRemove, const Fmatrix& xform);
-    //	void				PlayMotion					(MotionID);
 
     void UpdatePosition(const Fvector& tgt_pos);
 
@@ -72,7 +71,6 @@ public:
     void net_Destroy() override;
 
     void net_Export(NET_Packet& P) override;
-    void net_Import(NET_Packet& P) override;
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
 

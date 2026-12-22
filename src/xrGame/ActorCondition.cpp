@@ -20,7 +20,7 @@
 
 #include "PDA.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ui/UIMainIngameWnd.h"
 #include "xrUICore/Static/UIStatic.h"
 
@@ -39,9 +39,7 @@ constexpr float exposure_window = 2.f;
 
 BOOL GodMode()
 {
-    if (GameID() == eGameIDSingle)
-        return psActorFlags.test(AF_GODMODE | AF_GODMODE_RT);
-    return FALSE;
+    return psActorFlags.test(AF_GODMODE | AF_GODMODE_RT);
 }
 
 CActorCondition::CActorCondition(CActor* object) : inherited(object)
@@ -57,8 +55,6 @@ CActorCondition::CActorCondition(CActor* object) : inherited(object)
     m_fSprintK = 0.f;
     m_fAlcohol = 0.f;
     m_fSatiety = 1.0f;
-
-    //	m_vecBoosts.clear();
 
     VERIFY(object);
     m_object = object;
@@ -190,19 +186,14 @@ void CActorCondition::UpdateCondition()
 
         m_fAlcohol += m_fV_Alcohol * m_fDeltaTime;
         clamp(m_fAlcohol, 0.0f, 1.0f);
-        if (IsGameTypeSingle())
-        {
-            CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
-            if (ce)
-                RemoveEffector(m_object, effAlcohol);
-        }
+        CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
+        if (ce)
+            RemoveEffector(m_object, effAlcohol);
     }
 
     if (GodMode())
         return;
     if (!object().g_Alive())
-        return;
-    if (!object().Local() && m_object != Level().CurrentViewEntity())
         return;
 
     float base_weight = object().MaxCarryWeight();
@@ -218,59 +209,51 @@ void CActorCondition::UpdateCondition()
         ConditionStand(cur_weight / base_weight);
     }
 
-    if (IsGameTypeSingle())
-    {
-        const float k_max_power =
-            1.0f + std::min(cur_weight, base_weight) / base_weight + std::max(0.0f, (cur_weight - base_weight) / 10.0f);
-        SetMaxPower(GetMaxPower() - m_fPowerLeakSpeed * m_fDeltaTime * k_max_power);
-    }
+    const float k_max_power =
+        1.0f + std::min(cur_weight, base_weight) / base_weight + std::max(0.0f, (cur_weight - base_weight) / 10.0f);
+    SetMaxPower(GetMaxPower() - m_fPowerLeakSpeed * m_fDeltaTime * k_max_power);
 
     m_fAlcohol += m_fV_Alcohol * m_fDeltaTime;
     clamp(m_fAlcohol, 0.0f, 1.0f);
 
-    if (IsGameTypeSingle())
+    CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
+    if ((m_fAlcohol > 0.0001f))
     {
-        CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
-        if ((m_fAlcohol > 0.0001f))
+        if (!ce)
         {
-            if (!ce)
+            AddEffector(
+                m_object, effAlcohol, "effector_alcohol", GET_KOEFF_FUNC(this, &CActorCondition::GetAlcohol));
+        }
+    }
+    else
+    {
+        if (ce)
+            RemoveEffector(m_object, effAlcohol);
+    }
+
+    string512 pp_sect_name;
+    shared_str ln = Level().name();
+    if (ln.size())
+    {
+        CEffectorPP* ppe = object().Cameras().GetPPEffector((EEffectorPPType)effPsyHealth);
+
+        strconcat(sizeof(pp_sect_name), pp_sect_name, "effector_psy_health", "_", ln.c_str());
+        if (!pSettings->section_exist(pp_sect_name))
+            xr_strcpy(pp_sect_name, "effector_psy_health");
+
+        if (!fsimilar(GetPsyHealth(), 1.0f, 0.05f))
+        {
+            if (!ppe)
             {
-                AddEffector(
-                    m_object, effAlcohol, "effector_alcohol", GET_KOEFF_FUNC(this, &CActorCondition::GetAlcohol));
+                AddEffector(m_object, effPsyHealth, pp_sect_name, GET_KOEFF_FUNC(this, &CActorCondition::GetPsy));
             }
         }
         else
         {
-            if (ce)
-                RemoveEffector(m_object, effAlcohol);
+            if (ppe)
+                RemoveEffector(m_object, effPsyHealth);
         }
-
-        string512 pp_sect_name;
-        shared_str ln = Level().name();
-        if (ln.size())
-        {
-            CEffectorPP* ppe = object().Cameras().GetPPEffector((EEffectorPPType)effPsyHealth);
-
-            strconcat(sizeof(pp_sect_name), pp_sect_name, "effector_psy_health", "_", ln.c_str());
-            if (!pSettings->section_exist(pp_sect_name))
-                xr_strcpy(pp_sect_name, "effector_psy_health");
-
-            if (!fsimilar(GetPsyHealth(), 1.0f, 0.05f))
-            {
-                if (!ppe)
-                {
-                    AddEffector(m_object, effPsyHealth, pp_sect_name, GET_KOEFF_FUNC(this, &CActorCondition::GetPsy));
-                }
-            }
-            else
-            {
-                if (ppe)
-                    RemoveEffector(m_object, effPsyHealth);
-            }
-        }
-        //-		if(fis_zero(GetPsyHealth()))
-        //-			SetHealth( 0.0f );
-    };
+    }
 
     if (m_fDeltaTime > time_jump_step * 2.f)
     {
@@ -282,10 +265,9 @@ void CActorCondition::UpdateCondition()
     else
         IntegrateStep(m_fDeltaTime, false);
 
-    if (IsGameTypeSingle())
-        UpdateTutorialThresholds();
+    UpdateTutorialThresholds();
 
-    if (GetHealth() < 0.05f && !m_death_effector && IsGameTypeSingle())
+    if (GetHealth() < 0.05f && !m_death_effector)
     {
         if (pSettings->section_exist("actor_death_effector"))
             m_death_effector = xr_new<CActorDeathEffector>(this, "actor_death_effector");
@@ -303,7 +285,7 @@ void CActorCondition::UpdateCondition()
 
 void CActorCondition::UpdateBoosters(bool indicators)
 {
-    const float game_time_factor = IsGameTypeSingle() ? Level().GetGameTimeFactor() : 1.0f;
+    const float game_time_factor = Level().GetGameTimeFactor();
     const float booster_delta = !fis_zero(game_time_factor) ? m_fDeltaTime / game_time_factor : 0.0f;
 
     for (u8 i = 0; i < eBoostMaxCount; i++)
@@ -422,7 +404,7 @@ CActorCondition::SSleepForecast CActorCondition::ForecastTimeJump(
     // The fields around keep working for as long as the actor would lie there; they hit per real
     // second, and a game second is a tenth of one.
     DecayExposure();
-    const float time_factor = IsGameTypeSingle() ? std::max(Level().GetGameTimeFactor(), 1e-3f) : 1.f;
+    const float time_factor = std::max(Level().GetGameTimeFactor(), 1e-3f);
     const float zone_radiation = m_exposure.radiation / exposure_window / time_factor;
     const float zone_psy = m_exposure.psy / exposure_window / time_factor;
     const float zone_health = m_exposure.health / exposure_window / time_factor;
@@ -640,9 +622,6 @@ float CActorCondition::GetActiveBoosterValue(EBoostParams type) const
 
 float CActorCondition::GetItemEffectTimeScale() const
 {
-    if (!IsGameTypeSingle())
-        return 1.0f;
-
     const float current_factor = Level().GetGameTimeFactor();
     if (fis_zero(current_factor))
         return 1.0f;
@@ -663,13 +642,6 @@ void CActorCondition::UpdateSatiety()
 {
     const float power_adjustment = GetActiveBoosterValue(eBoostPowerRestore) * (GetItemEffectTimeScale() - 1.0f);
     m_fV_SatietyPower += power_adjustment;
-
-    if (!IsGameTypeSingle())
-    {
-        m_fDeltaPower += m_fV_SatietyPower * m_fDeltaTime;
-        m_fV_SatietyPower -= power_adjustment;
-        return;
-    }
 
     if (m_fSatiety > 0)
     {
@@ -772,7 +744,7 @@ bool CActorCondition::IsCantWalk() const
 
 bool CActorCondition::IsCantWalkWeight()
 {
-    if (IsGameTypeSingle() && !GodMode())
+    if (!GodMode())
     {
         float max_w = m_object->MaxWalkWeight();
 
@@ -877,36 +849,30 @@ void CActorCondition::ChangeSatiety(float value)
 
 void CActorCondition::BoostParameters(const SBooster& B)
 {
-    if (OnServer())
+    switch (B.m_type)
     {
-        switch (B.m_type)
-        {
-        case eBoostHpRestore: BoostHpRestore(B.fBoostValue); break;
-        case eBoostPowerRestore: BoostPowerRestore(B.fBoostValue); break;
-        case eBoostRadiationRestore: BoostRadiationRestore(B.fBoostValue); break;
-        case eBoostBleedingRestore: BoostBleedingRestore(B.fBoostValue); break;
-        case eBoostMaxWeight: BoostMaxWeight(B.fBoostValue); break;
-        case eBoostBurnImmunity: BoostBurnImmunity(B.fBoostValue); break;
-        case eBoostShockImmunity: BoostShockImmunity(B.fBoostValue); break;
-        case eBoostRadiationImmunity: BoostRadiationImmunity(B.fBoostValue); break;
-        case eBoostTelepaticImmunity: BoostTelepaticImmunity(B.fBoostValue); break;
-        case eBoostChemicalBurnImmunity: BoostChemicalBurnImmunity(B.fBoostValue); break;
-        case eBoostExplImmunity: BoostExplImmunity(B.fBoostValue); break;
-        case eBoostStrikeImmunity: BoostStrikeImmunity(B.fBoostValue); break;
-        case eBoostFireWoundImmunity: BoostFireWoundImmunity(B.fBoostValue); break;
-        case eBoostWoundImmunity: BoostWoundImmunity(B.fBoostValue); break;
-        case eBoostRadiationProtection: BoostRadiationProtection(B.fBoostValue); break;
-        case eBoostTelepaticProtection: BoostTelepaticProtection(B.fBoostValue); break;
-        case eBoostChemicalBurnProtection: BoostChemicalBurnProtection(B.fBoostValue); break;
-        default: NODEFAULT;
-        }
+    case eBoostHpRestore: BoostHpRestore(B.fBoostValue); break;
+    case eBoostPowerRestore: BoostPowerRestore(B.fBoostValue); break;
+    case eBoostRadiationRestore: BoostRadiationRestore(B.fBoostValue); break;
+    case eBoostBleedingRestore: BoostBleedingRestore(B.fBoostValue); break;
+    case eBoostMaxWeight: BoostMaxWeight(B.fBoostValue); break;
+    case eBoostBurnImmunity: BoostBurnImmunity(B.fBoostValue); break;
+    case eBoostShockImmunity: BoostShockImmunity(B.fBoostValue); break;
+    case eBoostRadiationImmunity: BoostRadiationImmunity(B.fBoostValue); break;
+    case eBoostTelepaticImmunity: BoostTelepaticImmunity(B.fBoostValue); break;
+    case eBoostChemicalBurnImmunity: BoostChemicalBurnImmunity(B.fBoostValue); break;
+    case eBoostExplImmunity: BoostExplImmunity(B.fBoostValue); break;
+    case eBoostStrikeImmunity: BoostStrikeImmunity(B.fBoostValue); break;
+    case eBoostFireWoundImmunity: BoostFireWoundImmunity(B.fBoostValue); break;
+    case eBoostWoundImmunity: BoostWoundImmunity(B.fBoostValue); break;
+    case eBoostRadiationProtection: BoostRadiationProtection(B.fBoostValue); break;
+    case eBoostTelepaticProtection: BoostTelepaticProtection(B.fBoostValue); break;
+    case eBoostChemicalBurnProtection: BoostChemicalBurnProtection(B.fBoostValue); break;
+    default: NODEFAULT;
     }
 }
 void CActorCondition::DisableBoostParameters(const SBooster& B)
 {
-    if (!OnServer())
-        return;
-
     switch (B.m_type)
     {
     case eBoostHpRestore: BoostHpRestore(-B.fBoostValue); break;
@@ -1109,7 +1075,7 @@ bool CActorCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const sh
     if (m_curr_medicine_influence.InProcess())
         return false;
 
-    if (m_object->Local() && m_object == Level().CurrentViewEntity())
+    if (m_object == Level().CurrentViewEntity())
     {
         if (pSettings->line_exist(sect, "use_sound"))
         {
@@ -1133,7 +1099,7 @@ bool CActorCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
 {
     if (B.fBoostValue > 0.0f)
     {
-        if (m_object->Local() && m_object == Level().CurrentViewEntity())
+        if (m_object == Level().CurrentViewEntity())
         {
             if (pSettings->line_exist(sect, "use_sound"))
             {
@@ -1185,7 +1151,6 @@ void CActorDeathEffector::OnPPEffectorReleased()
 {
     m_b_actual = false;
     Msg("111");
-    // m_pParent->health()		= -1.0f;
     m_pParent->SetHealth(-1.0f);
 }
 

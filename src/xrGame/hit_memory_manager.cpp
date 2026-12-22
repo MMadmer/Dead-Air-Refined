@@ -49,9 +49,7 @@ CHitMemoryManager::~CHitMemoryManager()
 {
     clear_delayed_objects();
 
-#ifdef USE_SELECTED_HIT
     xr_delete(m_selected_hit);
-#endif
 }
 
 const CHitObject* CHitMemoryManager::hit(const CEntityAlive* object) const
@@ -75,9 +73,7 @@ void CHitMemoryManager::reinit()
 
 void CHitMemoryManager::reload(LPCSTR section)
 {
-#ifdef USE_SELECTED_HIT
     xr_delete(m_selected_hit);
-#endif
     m_max_hit_count = READ_IF_EXISTS(pSettings, r_s32, section, "DynamicHitCount", 1);
 }
 
@@ -194,7 +190,6 @@ void CHitMemoryManager::update()
     });
     m_hits->erase(it, m_hits->end());
 
-#ifdef USE_SELECTED_HIT
     xr_delete(m_selected_hit);
     u32 level_time = 0;
     HITS::const_iterator I = m_hits->begin();
@@ -208,7 +203,6 @@ void CHitMemoryManager::update()
             level_time = (*I).m_level_time;
         }
     }
-#endif
     STOP_PROFILE
 }
 
@@ -244,7 +238,6 @@ void CHitMemoryManager::remove_links(IGameObject* object)
     if (I != m_hits->end())
         m_hits->erase(I);
 
-#ifdef USE_SELECTED_HIT
     if (!m_selected_hit)
         return;
 
@@ -255,7 +248,6 @@ void CHitMemoryManager::remove_links(IGameObject* object)
         return;
 
     xr_delete(m_selected_hit);
-#endif
 }
 
 void CHitMemoryManager::save(NET_Packet& packet) const
@@ -329,8 +321,7 @@ void CHitMemoryManager::load(IReader& packet)
         const CClientSpawnManager::CSpawnCallback* spawn_callback =
             Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
         if (!spawn_callback || !spawn_callback->m_object_callback)
-            if (!GEnv.isDedicatedServer)
-                Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
 #ifdef DEBUG
             else
             {

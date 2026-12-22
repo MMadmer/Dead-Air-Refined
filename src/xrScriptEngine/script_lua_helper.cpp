@@ -171,7 +171,6 @@ int CDbgLuaHelper::hookLuaBind(lua_State* l)
     print_stack(L);
     if (lua_isstring(L, -1))
         errormessageLuaBind(L);
-    // Msg("Tope string %s", lua_tostring(L,-1));
     lua_Debug ar;
     lua_getstack(L, 0, &ar);
     lua_getinfo(L, "lnuS", &ar);
@@ -192,8 +191,6 @@ void CDbgLuaHelper::hookLua(lua_State* l, lua_Debug* ar)
     L = l;
 
     [[maybe_unused]] int top1 = lua_gettop(L);
-    // Msg("hookLua start");
-    // print_stack(L);
     switch (ar->event)
     {
     case LUA_HOOKTAILRET:
@@ -201,8 +198,6 @@ void CDbgLuaHelper::hookLua(lua_State* l, lua_Debug* ar)
     case LUA_HOOKCALL: func_hook(L, ar); break;
     case LUA_HOOKLINE: line_hook(L, ar); break;
     }
-    // Msg("hookLua end");
-    // print_stack(L);
     [[maybe_unused]] int top2 = lua_gettop(L);
     VERIFY(top2 == top1);
 }
@@ -220,16 +215,6 @@ void CDbgLuaHelper::DrawStackTrace()
         if (ar.source[0] == '@')
         {
             szDesc[0] = '\0';
-            /* if ( ar.name )
-                xr_strcat(szDesc, ar.name);
-            xr_strcat(szDesc, ",");
-            if (ar.namewhat)
-            xr_strcat(szDesc, ar.namewhat);
-            xr_strcat(szDesc, ",");
-            if (ar.what)
-                xr_strcat(szDesc, ar.what);
-            xr_strcat(szDesc, ",");
-            */
             if (ar.name)
             {
                 xr_strcat(szDesc, ar.name);
@@ -272,9 +257,6 @@ void CDbgLuaHelper::DrawGlobalVariables()
     var[0] = 0;
     while (lua_next(L, -2))
     {
-        //!!!!	TRACE2("%s - %s\n",	lua_typename(L, lua_type(L, -2)), lua_typename(L, lua_type(L, -1)));
-        //		xr_sprintf(var, "%s-%s",	lua_typename(L, lua_type(L, -2)), lua_typename(L, lua_type(L, -1)) );
-        //		CScriptDebugger::GetDebugger()->AddLocalVariable(var, "global", "_g_");
         lua_pop(L, 1); // pop value, keep key for next iteration;
     }
     lua_pop(L, 1); // pop table of globals;
@@ -426,17 +408,6 @@ void CDbgLuaHelper::DrawVariable(lua_State* l, const char* name, bool bOpenTable
         if (bOpenTable)
             DrawTable(l, name, false);
         return;
-    /*
-    case LUA_TUSERDATA:
-    {
-        luabind::detail::object_rep* obj = static_cast<luabind::detail::object_rep*>(lua_touserdata(L, -1));
-        luabind::detail::lua_reference& r = obj->get_lua_table();
-        lua_State * ls = NULL;
-        r.get(ls);
-        DrawTable(ls, name);
-        return;
-    }
-    */
     default: value[0] = 0; break;
     }
     debugger()->AddLocalVariable(var);
@@ -444,7 +415,6 @@ void CDbgLuaHelper::DrawVariable(lua_State* l, const char* name, bool bOpenTable
 
 void CDbgLuaHelper::DrawTable(lua_State* l, LPCSTR S, bool bRecursive)
 {
-    // char str[1024];
     if (!lua_istable(l, -1))
         return;
     lua_pushnil(l); // first key

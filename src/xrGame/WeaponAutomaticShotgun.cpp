@@ -268,13 +268,12 @@ u8 CWeaponAutomaticShotgun::AddCartridge(u8 cnt)
         ++iAmmoElapsed;
         l_cartridge.m_LocalAmmoType = m_ammoType;
         m_magazine.push_back(l_cartridge);
-        //		m_fCurrentCartirdgeDisp = l_cartridge.m_kDisp;
     }
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     //выкинуть коробку патронов, если она пустая
-    if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr && OnServer())
+    if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr)
         m_pCurrentAmmo->SetDropManual(TRUE);
 
     return cnt;
@@ -288,29 +287,5 @@ void CWeaponAutomaticShotgun::net_Export(NET_Packet& P)
     {
         CCartridge& l_cartridge = *(m_magazine.begin() + i);
         P.w_u8(l_cartridge.m_LocalAmmoType);
-    }
-}
-
-void CWeaponAutomaticShotgun::net_Import(NET_Packet& P)
-{
-    inherited::net_Import(P);
-    u8 AmmoCount = P.r_u8();
-    for (u32 i = 0; i < AmmoCount; i++)
-    {
-        u8 LocalAmmoType = P.r_u8();
-        if (i >= m_magazine.size())
-            continue;
-        if (LocalAmmoType >= m_ammoTypes.size())
-        {
-            Msg("! Automatic shotgun '%s' received invalid cartridge type %u", cNameSect().c_str(), LocalAmmoType);
-            continue;
-        }
-        CCartridge& l_cartridge = *(m_magazine.begin() + i);
-        if (LocalAmmoType == l_cartridge.m_LocalAmmoType)
-            continue;
-#ifdef DEBUG
-        Msg("! %s reload to %s", l_cartridge.m_ammoSect.c_str(), m_ammoTypes[LocalAmmoType].c_str());
-#endif
-        l_cartridge.Load(m_ammoTypes[LocalAmmoType].c_str(), LocalAmmoType);
     }
 }

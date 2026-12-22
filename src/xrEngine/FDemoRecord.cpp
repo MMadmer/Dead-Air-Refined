@@ -95,12 +95,6 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
     stored_red_text = g_bDisableRedText;
     g_bDisableRedText = true;
     m_iLMScreenshotFragment = -1;
-    /*
-     stored_weapon = psHUD_Flags.test(HUD_WEAPON);
-     stored_cross = psHUD_Flags.test(HUD_CROSSHAIR);
-     psHUD_Flags.set(HUD_WEAPON, false);
-     psHUD_Flags.set(HUD_CROSSHAIR, false);
-     */
     m_b_redirect_input_to_level = false;
     xr_unlink(name);
     file = FS.w_open(name);

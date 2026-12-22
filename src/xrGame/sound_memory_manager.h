@@ -11,7 +11,6 @@
 #include "memory_space.h"
 
 #ifdef DEBUG
-#define USE_SELECTED_SOUND
 #endif
 
 namespace MemorySpace
@@ -68,9 +67,7 @@ private:
     float m_world_factor;
 
 private:
-#ifdef USE_SELECTED_SOUND
     CSoundObject* m_selected_sound;
-#endif
 
 private:
     IC void update_sound_threshold();
@@ -98,9 +95,7 @@ public:
 
 public:
     IC const SOUNDS& objects() const;
-#ifdef USE_SELECTED_SOUND
     IC const CSoundObject* sound() const;
-#endif
     IC void set_squad_objects(SOUNDS* squad_objects);
 
 public:

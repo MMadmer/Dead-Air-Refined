@@ -44,7 +44,6 @@ void ActivateShapePhysShellHolder(
         Msg("size	%f,%f,%f", in_size.x, in_size.y, in_size.z);
         Msg("Object: %s", obj->ObjectName());
         Msg("Visual: %s", obj->ObjectNameVisual());
-        // Msg("Object	pos	%f,%f,%f",Position().x,Position().y,Position().z);
     }
 #endif // DEBUG
 }

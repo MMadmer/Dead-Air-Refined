@@ -8,7 +8,6 @@
 #include "PHSynchronize.h"
 #include "xrPhysics/MathUtils.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrNetServer/NET_Messages.h"
 
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_space.h"
@@ -142,16 +141,7 @@ void CPHSkeleton::Update(u32 dt)
         //(Device.dwTimeGlobal-m_unsplit_time)*phTimefactor>remove_time&&
         m_unsplited_shels.empty())
     {
-        if (obj->Local())
-            obj->DestroyObject();
-        /*
-                NET_Packet			P;
-                obj->u_EventGen		(P,GE_DESTROY,obj->ID());
-        #ifdef DEBUG
-                Msg					("ge_destroy: [%d] - %s",obj->ID(),*(obj->cName()));
-        #endif
-                if (obj->Local())	obj->u_EventSend			(P);
-        */
+        obj->DestroyObject();
         b_removing = false;
     }
 }
@@ -276,24 +266,21 @@ void CPHSkeleton::ClearUnsplited()
 
 void CPHSkeleton::SpawnCopy()
 {
-    if (PPhysicsShellHolder()->Local())
-    {
-        CSE_Abstract* D = F_entity_Create("ph_skeleton_object"); //*cNameSect()
-        R_ASSERT(D);
-        /////////////////////////////////////////////////////////////////////////////////////////////
-        CSE_ALifePHSkeletonObject* l_tpALifePhysicObject = smart_cast<CSE_ALifePHSkeletonObject*>(D);
-        R_ASSERT(l_tpALifePhysicObject);
-        l_tpALifePhysicObject->_flags.set(CSE_PHSkeleton::flSpawnCopy, true);
-        // SetNotNeedSave()
-        /////////////////////////////////////////////////////////////////////////////////////////////
-        InitServerObject(D);
-        // Send
-        NET_Packet P;
-        D->Spawn_Write(P, TRUE);
-        Level().Send(P, net_flags(TRUE));
-        // Destroy
-        F_entity_Destroy(D);
-    }
+    CSE_Abstract* D = F_entity_Create("ph_skeleton_object"); //*cNameSect()
+    R_ASSERT(D);
+    /////////////////////////////////////////////////////////////////////////////////////////////
+    CSE_ALifePHSkeletonObject* l_tpALifePhysicObject = smart_cast<CSE_ALifePHSkeletonObject*>(D);
+    R_ASSERT(l_tpALifePhysicObject);
+    l_tpALifePhysicObject->_flags.set(CSE_PHSkeleton::flSpawnCopy, true);
+    // SetNotNeedSave()
+    /////////////////////////////////////////////////////////////////////////////////////////////
+    InitServerObject(D);
+    // Send
+    NET_Packet P;
+    D->Spawn_Write(P, TRUE);
+    Level().Send(P);
+    // Destroy
+    F_entity_Destroy(D);
 }
 PHSHELL_PAIR_VECTOR new_shells;
 void CPHSkeleton::PHSplit()
@@ -301,14 +288,12 @@ void CPHSkeleton::PHSplit()
     u16 spawned = u16(m_unsplited_shels.size());
     PPhysicsShellHolder()->PPhysicsShell()->SplitProcess(m_unsplited_shels);
     u16 i = u16(m_unsplited_shels.size()) - spawned;
-    //	Msg("%o, spawned, %u", this, i);
     for (; i; --i)
         SpawnCopy();
 }
 
 void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
 {
-    // Msg("%o, received has %u", this, m_unsplited_shels.size());
     if (0 == m_unsplited_shels.size())
         return; //. hack
     CPhysicsShellHolder* obj = PPhysicsShellHolder();
@@ -422,7 +407,6 @@ void CPHSkeleton::InitServerObject(CSE_Abstract* D)
     l_tpALifePhysicObject->startup_animation = m_startup_anim;
     D->s_name = "ph_skeleton_object"; //*cNameSect()
     D->set_name_replace("");
-    //.	D->s_gameid			=	u8(GameID());
     D->s_RP = 0xff;
     D->ID = 0xffff;
     D->ID_Parent = 0xffff; // u16(ID());//

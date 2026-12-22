@@ -85,9 +85,6 @@ void CBolt::Throw()
         return;
     }
 
-    if (!Local())
-        return;
-
     lastConsumedBoltSection = m_section_id;
 
     CInventory* inventory = m_pInventory;
@@ -139,25 +136,6 @@ bool CBolt::Action(u16 cmd, u32 flags)
 {
     if (inherited::Action(cmd, flags))
         return true;
-    /*
-        switch(cmd)
-        {
-        case kDROP:
-            {
-                if(flags&CMD_START)
-                {
-                    m_throw = false;
-                    if(State() == MS_IDLE) State(MS_THREATEN);
-                }
-                else if(State() == MS_READY || State() == MS_THREATEN)
-                {
-                    m_throw = true;
-                    if(State() == MS_READY) State(MS_THROW);
-                }
-            }
-            return true;
-        }
-    */
     return false;
 }
 

@@ -95,8 +95,6 @@ void CAgentMemberManager::remove_links(IGameObject* object)
 
 void CAgentMemberManager::register_in_combat(const CAI_Stalker* object)
 {
-//	if (!object->group_behaviour())
-//		return;
 
     squad_mask_type m = mask(object);
     m_actuality = m_actuality && ((m_combat_mask | m) == m_combat_mask);
@@ -105,10 +103,6 @@ void CAgentMemberManager::register_in_combat(const CAI_Stalker* object)
 
 void CAgentMemberManager::unregister_in_combat(const CAI_Stalker* object)
 {
-//	if (!object->group_behaviour()) {
-//		VERIFY					(!registered_in_combat(object));
-//		return;
-//	}
 
     squad_mask_type m = mask(object);
     m_actuality = m_actuality && ((m_combat_mask & (squad_mask_type(-1) ^ m)) == m_combat_mask);

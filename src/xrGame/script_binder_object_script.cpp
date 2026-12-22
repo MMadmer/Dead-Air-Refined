@@ -25,7 +25,7 @@ void CScriptBinderObject::script_register(lua_State* luaState)
             .def("reload", &CScriptBinderObject::reload, &CScriptBinderObjectWrapper::reload_static)
             .def("net_spawn", &CScriptBinderObject::net_Spawn, &CScriptBinderObjectWrapper::net_Spawn_static)
             .def("net_destroy", &CScriptBinderObject::net_Destroy, &CScriptBinderObjectWrapper::net_Destroy_static)
-            .def("net_import", &CScriptBinderObject::net_Import, &CScriptBinderObjectWrapper::net_Import_static)
+            .def("net_import", +[](CScriptBinderObject*, NET_Packet*) {}) // nothing is received: the name is kept for scripts
             .def("net_export", &CScriptBinderObject::net_Export, &CScriptBinderObjectWrapper::net_Export_static)
             .def("update", &CScriptBinderObject::shedule_Update, &CScriptBinderObjectWrapper::shedule_Update_static)
             .def("save", &CScriptBinderObject::save, &CScriptBinderObjectWrapper::save_static)

@@ -320,7 +320,6 @@ bool CStateMonsterBackstubEnemy<_Object>::check_completion()
 
         if (object->EnemyMan.see_enemy_now() && !object->EnemyMan.enemy_see_me_now())
         {
-            // object->sound().play(MonsterSound::eMonsterSoundSteal);
             return true;
         }
     }

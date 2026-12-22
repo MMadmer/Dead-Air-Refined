@@ -115,14 +115,12 @@ EXPORTS
     ??0CPerlinNoiseCustom@@QEAA@AEBV0@@Z @114
     ??0CPerlinNoiseCustom@@QEAA@H@Z @115
     ??0CRenderDevice@@QEAA@XZ @116
-    ??0CServerInfo@@QEAA@XZ @117
     ??0CSheduler@@QEAA@$$QEAV0@@Z @118
     ??0CSheduler@@QEAA@AEBV0@@Z @119
     ??0CSheduler@@QEAA@XZ @120
     ??0CStatGraph@@QEAA@AEBV0@@Z @121
     ??0CStatGraph@@QEAA@_N@Z @122
     ??0CStats@@QEAA@XZ @123
-    ??0CTextConsole@@QEAA@XZ @124
     ??0CTheoraStream@@QEAA@AEBV0@@Z @125
     ??0CTheoraStream@@QEAA@XZ @126
     ??0CTheoraSurface@@QEAA@AEBV0@@Z @127
@@ -238,11 +236,9 @@ EXPORTS
     ??1CPerlinNoise3D@@QEAA@XZ @237
     ??1CPerlinNoiseCustom@@QEAA@XZ @238
     ??1CRenderDevice@@UEAA@XZ @239
-    ??1CServerInfo@@QEAA@XZ @240
     ??1CSheduler@@QEAA@XZ @241
     ??1CStatGraph@@QEAA@XZ @242
     ??1CStats@@QEAA@XZ @243
-    ??1CTextConsole@@UEAA@XZ @244
     ??1CTheoraStream@@UEAA@XZ @245
     ??1CTheoraSurface@@UEAA@XZ @246
     ??1CollidableBase@@UEAA@XZ @247
@@ -343,7 +339,6 @@ EXPORTS
     ??4CPerlinNoise3D@@QEAAAEAV0@AEBV0@@Z @342
     ??4CPerlinNoiseCustom@@QEAAAEAV0@$$QEAV0@@Z @343
     ??4CPerlinNoiseCustom@@QEAAAEAV0@AEBV0@@Z @344
-    ??4CServerInfo@@QEAAAEAV0@AEBV0@@Z @345
     ??4CSheduler@@QEAAAEAV0@$$QEAV0@@Z @346
     ??4CSheduler@@QEAAAEAV0@AEBV0@@Z @347
     ??4CStatGraph@@QEAAAEAV0@AEBV0@@Z @348
@@ -393,7 +388,6 @@ EXPORTS
     ??4resptrcode_glow@@QEAAAEAU0@AEBU0@@Z @392
     ??4resptrcode_light@@QEAAAEAU0@$$QEAU0@@Z @393
     ??4resptrcode_light@@QEAAAEAU0@AEBU0@@Z @394
-    ??ACServerInfo@@QEAAAEAUSItem_ServerInfo@0@I@Z @395
     ??_7CAviPlayerCustom@@6B@ @396
     ??_7CCC_Float@@6B@ @397
     ??_7CCC_HideConsole@@6B@ @398
@@ -441,10 +435,6 @@ EXPORTS
     ??_7CRenderDevice@@6B@ @440
     ??_7CStatGraph@@6B@ @441
     ??_7CStats@@6B@ @442
-    ??_7CTextConsole@@6BIEventReceiver@@@ @443
-    ??_7CTextConsole@@6BIInputReceiver@@@ @444
-    ??_7CTextConsole@@6BIUserConfigHandler@@@ @445
-    ??_7CTextConsole@@6BpureFrame@@@ @446
     ??_7CTheoraStream@@6B@ @447
     ??_7CTheoraSurface@@6B@ @448
     ??_7CollidableBase@@6B@ @449
@@ -486,8 +476,6 @@ EXPORTS
     ?AddCamEffector@CCameraManager@@QEAAPEAVCEffectorCam@@PEAV2@@Z @485
     ?AddCommand@CConsole@@QEAAXPEAVIConsole_Command@@@Z @486
     ?AddFlare@CLensFlareDescriptor@@QEAAXMMMPEBD0@Z @487
-    ?AddItem@CServerInfo@@QEAAXAEAVshared_str@@PEBDI@Z @488
-    ?AddItem@CServerInfo@@QEAAXPEBD0I@Z @489
     ?AddMarker@CStatGraph@@QEAAXW4EStyle@1@MI@Z @490
     ?AddPPEffector@CCameraManager@@QEAAPEAVCEffectorPP@@PEAV2@@Z @491
     ?AddSeqFrame@CRenderDevice@@QEAAXPEAUpureFrame@@_N@Z @492
@@ -514,9 +502,7 @@ EXPORTS
     ?CalcFrameStats@CRenderDevice@@AEAAXXZ @513
     ?CalculateBGR@CLAItem@@QEAAIMAEAH@Z @514
     ?CalculateRGB@CLAItem@@QEAAIMAEAH@Z @515
-    ?CallOfPripyatMode@@3_NA @516
     ?Cameras@IGame_Level@@QEAAAEAVCCameraManager@@XZ @517
-    ?CanBePaused@IGame_Persistent@@UEAA_NXZ @518
     ?ChangeGameTime@CEnvironment@@QEAAXM@Z @519
     ?CheckLimPitch@CCameraBase@@UEAAMXZ @520
     ?CheckLimRoll@CCameraBase@@UEAAMXZ @521
@@ -526,7 +512,6 @@ EXPORTS
     ?Clear@CObjectAnimator@@QEAAXXZ @525
     ?Clear@CRenderDevice@@QEAAXXZ @526
     ?ClearMarkers@CStatGraph@@QEAAXXZ @527
-    ?ClearSkyMode@@3_NA @528
     ?ComputeBounds@CCF_Shape@@QEAAXXZ @529
     ?Console@@3PEAVCConsole@@EA @530
     ?Contact@CCF_EventBox@@QEAA_NPEAVIGameObject@@@Z @531
@@ -536,9 +521,7 @@ EXPORTS
     ?Create@CEventAPI@@QEAAPEAVCEvent@@PEBD@Z @535
     ?Create@CObjectList@@QEAAPEAVIGameObject@@PEBD@Z @536
     ?Create@CRenderDevice@@QEAAXXZ @537
-    ?CreateConsoleWnd@CTextConsole@@AEAAXXZ @538
     ?CreateLevel@IGame_Persistent@@UEAAPEAVIGame_Level@@XZ @539
-    ?CreateLogWnd@CTextConsole@@AEAAXXZ @540
     ?CreateRendererList@CEngineAPI@@QEAAXXZ @541
     ?CurrentEntity@IGame_Level@@QEBAPEAVIGameObject@@XZ @542
     ?CurrentFrame@CTheoraStream@@QEAAPEAUyuv_buffer@@XZ @543
@@ -559,7 +542,6 @@ EXPORTS
     ?Destroy@CRenderDevice@@QEAAXXZ @558
     ?Destroy@CSheduler@@QEAAXXZ @559
     ?Destroy@CStringTable@@SAXXZ @560
-    ?Destroy@CTextConsole@@UEAAXXZ @561
     ?DestroyImGui@CRenderDevice@@QEAAXXZ @562
     ?DestroyLevel@IGame_Persistent@@UEAAXAEAPEAVIGame_Level@@@Z @563
     ?Detach@CEvent@@QEAAXPEAVIEventReceiver@@@Z @564
@@ -571,7 +553,6 @@ EXPORTS
     ?DisableTextInput@CInput@@QEAAXXZ @570
     ?Disconnect@IGame_Persistent@@UEAAXXZ @571
     ?DoRender@CRenderDevice@@QEAAXXZ @572
-    ?DrawLog@CTextConsole@@AEAAXPEAUHDC__@@PEAUtagRECT@@@Z @573
     ?Dump@CCameraManager@@QEAAXXZ @574
     ?Dump@CEventAPI@@QEAAXXZ @575
     ?DumpStatistics@CInput@@QEAAXAEAVIGameFont@@PEAVIPerformanceAlert@@@Z @576
@@ -625,7 +606,6 @@ EXPORTS
     ?GetActionDik@@YAHW4EGameActions@@H@Z @627
     ?GetApplicationWindow@CRenderDevice@@UEAAPEAUSDL_Window@@XZ @628
     ?GetApplicationWindowHandle@CRenderDevice@@UEBAPEAXXZ @629
-    ?GetArchiveHeader@IGame_Persistent@@SAPEAVCInifile@@PEBD0@Z @630
     ?GetBindedAction@@YA?AW4EGameActions@@HW4EKeyContext@@@Z @631
     ?GetBool@CConsole@@QEBA_NPEBD@Z @632
     ?GetBounds@CCC_Float@@QEBAXAEAM0@Z @633
@@ -773,9 +753,7 @@ EXPORTS
     ?Initialize@CGameFont@@UEAAXPEBD0@Z @775
     ?Initialize@CRenderDevice@@QEAAXXZ @776
     ?Initialize@CSheduler@@QEAAXXZ @777
-    ?Initialize@CTextConsole@@UEAAXXZ @778
     ?InitializeImGui@CRenderDevice@@QEAAXXZ @780
-    ?InitializeSettingsAuth@@YAXXZ @781
     ?InputCallback@CConsole@@IEAAHPEAUImGuiInputTextCallbackData@@@Z @782
     ?InputIsGrabbed@CInput@@QEBA_NXZ @783
     ?InsertKey@CLAItem@@QEAAXHI@Z @784
@@ -787,12 +765,10 @@ EXPORTS
     ?IsActive@CLoadScreenRenderer@@QEBA_NXZ @790
     ?IsActiveState@ide@editor@xray@@QEBA_NXZ @791
     ?IsBinded@@YA_NW4EGameActions@@HW4EKeyContext@@@Z @792
-    ?IsContextNotConflicted@@YA_NW4EKeyContext@@0@Z @793
     ?IsControllerAvailable@CInput@@QEBA_NXZ @794
     ?IsCurrentInputTypeController@CInput@@QEBA@XZ @795
     ?IsCurrentInputTypeKeyboardMouse@CInput@@QEBA@XZ @796
     ?IsExclusiveMode@CInput@@QEBA_NXZ @797
-    ?IsGroupNotConflicted@@YA_NW4EKeyGroup@@0@Z @798
     ?IsKey@CLAItem@@QEAA_NH@Z @799
     ?IsLoaded@IGame_Persistent@@QEBA_NXZ @800
     ?IsMainMenuActive@IGame_Persistent@@QEBA_NXZ @801
@@ -885,7 +861,6 @@ EXPORTS
     ?OnDeviceDestroy@CStatGraph@@QEAAXXZ @888
     ?OnDeviceDestroy@CStats@@QEAAXXZ @889
     ?OnDeviceInitialize@CConsole@@UEAAXXZ @890
-    ?OnDeviceInitialize@CTextConsole@@UEAAXXZ @891
     ?OnEffectorReleased@CCameraManager@@IEAAXPEAUSBaseEffector@@@Z @892
     ?OnErrorDialog@CRenderDevice@@UEAAX_N@Z @893
     ?OnEvent@CConsole@@UEAAXPEAVCEvent@@_K1@Z @894
@@ -901,19 +876,16 @@ EXPORTS
     ?OnFrame@CInput@@UEAAXXZ @904
     ?OnFrame@CLensFlare@@QEAAXAEBVCEnvDescriptorMixer@@M@Z @905
     ?OnFrame@CLoadScreenRenderer@@UEAAXXZ @906
-    ?OnFrame@CTextConsole@@UEAAXXZ @907
     ?OnFrame@IGame_Level@@UEAAXXZ @908
     ?OnFrame@IGame_Persistent@@UEAAXXZ @909
     ?OnFrame@ide@editor@xray@@UEAAXXZ @910
     ?OnGameEnd@IGame_Persistent@@UEAAXXZ @911
     ?OnGameStart@IGame_Persistent@@UEAAXXZ @912
-    ?OnPaint@CTextConsole@@QEAAXXZ @913
     ?OnRender@CDemoRecord@@UEAAXXZ @914
     ?OnRender@CGameFont@@UEAAXXZ @915
     ?OnRender@CLoadScreenRenderer@@UEAAXXZ @916
     ?OnRender@CStatGraph@@UEAAXXZ @917
     ?OnRender@CStats@@UEAAXXZ @918
-    ?OnRender@CTextConsole@@UEAAXXZ @919
     ?OnRender@IGame_Level@@UEAAXXZ @920
     ?OnRenderPPUI_PP@IGame_Persistent@@UEAAXXZ @921
     ?OnRenderPPUI_main@IGame_Persistent@@UEAAXXZ @922
@@ -999,7 +971,6 @@ EXPORTS
     ?Reset@CTheoraStream@@QEAAXXZ @1002
     ?Reset@CTheoraSurface@@IEAAXXZ @1003
     ?Reset@PerformanceAlert@@UEAAXXZ @1004
-    ?ResetData@CServerInfo@@QEAAXXZ @1005
     ?ResetPP@CCameraManager@@SAXXZ @1006
     ?Resize@CLAItem@@QEAAXH@Z @1007
     ?RestoreCamVec@CCameraBase@@UEAAXXZ @1008
@@ -1057,7 +1028,6 @@ EXPORTS
     ?SetWeatherFX@CEnvironment@@QEAA_NVshared_str@@@Z @1060
     ?SetWindowDraggable@CRenderDevice@@QEAAX_N@Z @1061
     ?SetupStates@CRenderDevice@@AEAAXXZ @1062
-    ?ShadowOfChernobylMode@@3_NA @1063
     ?Shapes@CCF_Shape@@QEAAAEAV?$vector@Ushape_def@CCF_Shape@@V?$xalloc@Ushape_def@CCF_Shape@@@@@std@@XZ @1064
     ?Show@CConsole@@QEAAXXZ @1065
     ?Show@CStats@@QEAAXXZ @1066
@@ -1070,7 +1040,6 @@ EXPORTS
     ?Signal@CEventAPI@@QEAAXPEAVCEvent@@_K1@Z @1073
     ?Signal@CEventAPI@@QEAAXPEBD_K1@Z @1074
     ?SingleUpdate@CObjectList@@AEAAXPEAVIGameObject@@@Z @1075
-    ?Size@CServerInfo@@QEAAIXZ @1076
     ?SizeOf_@CGameFont@@UEAAMD@Z @1077
     ?SizeOf_@CGameFont@@UEAAMPEBD@Z @1078
     ?SizeOf_@CGameFont@@UEAAMPEBG@Z @1079
@@ -1254,7 +1223,6 @@ EXPORTS
     ?g_consoleBindCmds@@3VConsoleBindCmds@@A @1259
     ?g_console_sensitive@@3MA @1260
     ?g_current_font_scale@@3U?$_vector2@M@@A @1261
-    ?g_current_keygroup@@3W4EKeyGroup@@A @1262
     ?g_fov@@3MA @1263
     ?g_key_bindings@@3PAUkey_binding@@A @1264
     ?g_loading_events@@3V?$list@V?$FastDelegate@$$A6A_NXZ@fastdelegate@@V?$xalloc@V?$FastDelegate@$$A6A_NXZ@fastdelegate@@@@@std@@A @1265
@@ -1340,7 +1308,6 @@ EXPORTS
     ?need_update@line_edit_control@text_editor@@QEBA_NXZ @1345
     ?net_Export@CObjectList@@QEAAIPEAVNET_Packet@@II@Z @1346
     ?net_Find@CObjectList@@QEBAPEAVIGameObject@@G@Z @1347
-    ?net_Import@CObjectList@@QEAAXPEAVNET_Packet@@@Z @1348
     ?net_Register@CObjectList@@QEAAXPEAVIGameObject@@@Z @1349
     ?net_Stop@IGame_Level@@UEAAXXZ @1350
     ?net_Unregister@CObjectList@@QEAAXPEAVIGameObject@@@Z @1351

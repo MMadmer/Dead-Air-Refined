@@ -205,16 +205,8 @@ void UICore::PopScissor()
 
 UICore::UICore()
 {
-    if (!GEnv.isDedicatedServer)
-    {
-        m_pUICursor = xr_new<CUICursor>();
-        m_pFontManager = xr_new<CFontManager>();
-    }
-    else
-    {
-        m_pUICursor = nullptr;
-        m_pFontManager = nullptr;
-    }
+    m_pUICursor = xr_new<CUICursor>();
+    m_pFontManager = xr_new<CFontManager>();
     m_bPostprocess = false;
 
     OnDeviceReset();

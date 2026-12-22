@@ -41,9 +41,7 @@ void CCar::SDoor::Init()
         "zerro limited !!!");
     joint->SetBackRef(&joint);
     Fvector door_position, door_axis;
-    // dJointGetHingeAnchor (joint->GetDJoint(),(float*) &door_position);
     joint->GetAnchorDynamic(door_position);
-    // dJointGetHingeAxis (joint->GetDJoint(), (float*) &door_axis);
     joint->GetAxisDirDynamic(0, door_axis);
     door_position.sub(pcar->XFORM().c);
 
@@ -157,7 +155,6 @@ void CCar::SDoor::Init()
     ///////////////////////////define positive open///////////////////////////////////
     Fvector door_dir, door_test;
     door_transform.transform_dir(door_dir, door_dir_in_door);
-    // cr_dr_pos.crossproduct(door_dir,door_position);
     door_test.crossproduct(door_dir, door_axis);
     door_test.normalize();
     joint->PFirst_element()->get_Extensions(door_test, door_transform.c.dotproduct(door_test), lo_ext, hi_ext);
@@ -165,14 +162,10 @@ void CCar::SDoor::Init()
         pos_open = -1.f;
     else
         pos_open = 1.f;
-    // pos_open=-cr_dr_pos.dotproduct(door_axis);
-    // pos_open=door_position.dotproduct(pcar->m_root_transform.i)*door_axis.dotproduct(pcar->m_root_transform.j);
     if (pos_open > 0.f)
     {
         pos_open = 1.f;
         joint->GetLimits(closed_angle, opened_angle, 0);
-        //	closed_angle+=2.f*M_PI/180.f;
-        // opened_angle-=4.f*M_PI/180.f;
         opened_angle -= opened_angle / 4.f;
     }
     else
@@ -187,7 +180,6 @@ void CCar::SDoor::Init()
     shoulder.sub(door_transform.c, joint->PSecond_element()->mass_Center());
     torque = shoulder.magnitude() * joint->PSecond_element()->getMass() * pcar->m_doors_torque_factor * 10.f;
     state = opened;
-    //	Close();
 }
 void CCar::SDoor::Open()
 {
@@ -248,7 +240,6 @@ void CCar::SDoor::PlaceInUpdate()
     if (update)
         return;
     pcar->m_doors_update.push_back(this);
-    // list_iterator=(--pcar->m_doors_update.end());
     update = true;
 }
 
@@ -313,9 +304,7 @@ void CCar::SDoor::ApplyTorque(float atorque, float aa_vel)
     if (!joint || !joint->bActive)
         return;
     joint->PSecond_element()->Enable();
-    // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,atorque);
     joint->SetForce(atorque, 0);
-    // dJointSetHingeParam(joint->GetDJoint(),dParamVel,aa_vel*pos_open);
     joint->SetVelocity(aa_vel * pos_open, 0);
 }
 void CCar::SDoor::ApplyOpenTorque()
@@ -323,9 +312,7 @@ void CCar::SDoor::ApplyOpenTorque()
     if (!joint->bActive)
         return;
     joint->PSecond_element()->Enable();
-    // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,torque);
     joint->SetForce(torque, 0);
-    // dJointSetHingeParam(joint->GetDJoint(),dParamVel,a_vel*pos_open);
     joint->SetVelocity(a_vel * pos_open, 0);
 }
 
@@ -334,9 +321,7 @@ void CCar::SDoor::ApplyCloseTorque()
     if (!joint->bActive)
         return;
     joint->PSecond_element()->Enable();
-    // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,torque);
     joint->SetForce(torque, 0);
-    // dJointSetHingeParam(joint->GetDJoint(),dParamVel,-a_vel*pos_open);
     joint->SetVelocity(-a_vel * pos_open, 0);
 }
 
@@ -344,10 +329,7 @@ void CCar::SDoor::NeutralTorque(float atorque)
 {
     if (!joint->bActive)
         return;
-    // joint->PSecond_element()->Enable();
-    // dJointSetHingeParam(joint->GetDJoint(),dParamFMax,atorque);
     joint->SetForce(atorque, 0);
-    // dJointSetHingeParam(joint->GetDJoint(),dParamVel,0);
     joint->SetVelocity(0, 0);
 }
 
@@ -359,12 +341,10 @@ void CCar::SDoor::ClosedToOpening()
         return;
     Fmatrix door_form, root_form;
     IKinematics* pKinematics = smart_cast<IKinematics*>(pcar->Visual());
-    //	CBoneData& bone_data= pKinematics->LL_GetData(u16(bone_id));
     CBoneInstance& bone_instance = pKinematics->LL_GetBoneInstance(u16(bone_id));
     bone_instance.set_callback(bctPhysics, pcar->PPhysicsShell()->GetBonesCallback(), joint->PSecond_element());
 
     door_form.set(bone_instance.mTransform);
-    // door_form.mulB(pcar->XFORM());
     joint->PSecond_element()->mXFORM.set(door_form);
     pcar->m_pPhysicsShell->GetGlobalTransformDynamic(&root_form);
     joint->PSecond_element()->Activate(root_form, false);
@@ -380,9 +360,7 @@ void CCar::SDoor::ClosingToClosed()
         return;
     smart_cast<IKinematics*>(pcar->Visual())->CalculateBones();
 
-    //	Fmatrix door_form;
     IKinematics* pKinematics = smart_cast<IKinematics*>(pcar->Visual());
-    //	CBoneData& bone_data= pKinematics->LL_GetData(u16(bone_id));
     CBoneInstance& bone_instance = pKinematics->LL_GetBoneInstance(u16(bone_id));
     bone_instance.set_callback(bctPhysics, nullptr, joint->PFirst_element(), FALSE);
     // bone_instance.set_callback(
@@ -393,15 +371,12 @@ void CCar::SDoor::ClosingToClosed()
 
     RemoveFromUpdate();
 
-    // door_form.set(bone_data.bind_transform);
-    // bone_instance.mTransform.set(door_form);
 }
 
 float CCar::SDoor::GetAngle()
 {
     if (!joint || !joint->bActive)
         return 0.f;
-    // return dJointGetHingeAngle(joint->GetDJoint());
     return joint->GetAxisAngle(0);
 }
 
@@ -409,10 +384,7 @@ static xr_vector<Fmatrix> bones_bind_forms;
 bool CCar::SDoor::IsFront(const Fvector& pos, const Fvector& dir)
 {
     IKinematics* K = PKinematics(pcar->Visual());
-    // CBoneInstance bi=K->LL_GetBoneInstance(bone_id);
-    // CBoneData& bd=K->LL_GetData(bone_id);
     K->LL_GetBindTransform(bones_bind_forms);
-    //		Fobb bb=bd.obb;
     Fvector tdir;
     tdir.set(pcar->XFORM().i);
     if (tdir.dotproduct(dir) < 0.f)
@@ -426,7 +398,6 @@ bool CCar::SDoor::IsFront(const Fvector& pos, const Fvector& dir)
     c_to_d.sub(pf.c, dif1);
 
     dif1.sub(pos);
-    // dif.normalize_safe();
     return (dif1.dotproduct(tdir) > dif.dotproduct(tdir) && abs(c_to_d.dotproduct(tdir)) < dif1.dotproduct(tdir));
 }
 bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
@@ -437,10 +408,7 @@ bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
             return false;
 
         IKinematics* K = PKinematics(pcar->Visual());
-        // CBoneInstance bi=K->LL_GetBoneInstance(bone_id);
-        // CBoneData& bd=K->LL_GetData(bone_id);
         K->LL_GetBindTransform(bones_bind_forms);
-        //		Fobb bb=bd.obb;
         Fvector tdir;
         tdir.set(pcar->XFORM().i);
         if (tdir.dotproduct(dir) < 0.f)
@@ -462,8 +430,6 @@ bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
 
     closed_door_form.mul(pcar->XFORM(), closed_door_form_in_object);
     closed_door_form.transform_dir(closed_door_dir, door_dir_in_door);
-    // closed_door_form_in_object.transform_dir(closed_door_dir,door_dir_in_door);
-    // pcar->XFORM().transform_dir(closed_door_dir);
 
     door_form.transform_dir(door_dir, door_dir_in_door);
     door_dir.normalize();
@@ -491,9 +457,6 @@ bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
 
 bool CCar::SDoor::CanExit(const Fvector& pos, const Fvector& dir)
 {
-    // if(state==opened) return true;
-    // return false;
-    // if(!joint) return true;//temp for fake doors
     if (state == closed && joint)
         return false;
     return TestPass(pos, dir);
@@ -504,7 +467,6 @@ void CCar::SDoor::GetExitPosition(Fvector& pos)
     if (!joint)
     {
         IKinematics* K = PKinematics(pcar->Visual());
-        // CBoneInstance bi=K->LL_GetBoneInstance(bone_id);
         CBoneData& bd = K->LL_GetData(bone_id);
         K->LL_GetBindTransform(bones_bind_forms);
         Fobb bb; //=bd.obb;
@@ -573,15 +535,11 @@ bool CCar::SDoor::TestPass(const Fvector& pos, const Fvector& dir)
     if (!joint)
     {
         IKinematics* K = PKinematics(pcar->Visual());
-        // CBoneInstance bi=K->LL_GetBoneInstance(bone_id);
-        // CBoneData& bd=K->LL_GetData(bone_id);
         K->LL_GetBindTransform(bones_bind_forms);
-        //		Fobb bb=bd.obb;
         Fmatrix pf;
         pf.mul(pcar->XFORM(), bones_bind_forms[bone_id]);
         Fvector dif;
         dif.sub(pf.c, pos);
-        // dif.normalize_safe();
         return (dif.dotproduct(dir) > 0.f);
     }
     float lo_ext, hi_ext;
@@ -594,7 +552,6 @@ bool CCar::SDoor::TestPass(const Fvector& pos, const Fvector& dir)
     root_form.mul(pcar->m_root_transform, pcar->XFORM());
     joint->PSecond_element()->InterpolateGlobalTransform(&door_form);
     door_form.transform_dir(door_dir, door_dir_in_door);
-    //	closed_door_form.mul(closed_door_form_in_object,pcar->XFORM());
     closed_door_form_in_object.transform_dir(closed_door_dir, door_dir_in_door);
     pcar->XFORM().transform_dir(closed_door_dir);
     door_axis.normalize();
@@ -682,21 +639,16 @@ void CCar::SDoor::Break()
 
     if (joint)
     {
-        // dVector3 v;
         Fvector v;
         float sf, df;
-        // dJointID dj=joint->GetDJoint();
-        // dJointGetHingeAxis(dj,v);
         joint->GetAxisDirDynamic(0, v);
 
         v[0] += 0.1f;
         v[1] += 0.1f;
         v[2] += 0.1f;
-        // dNormalize3(v);
         VERIFY(v.magnitude() > EPS_S);
         v.normalize();
 
-        // dJointSetHingeAxis(dj,v[0],v[1],v[2]);
         joint->SetAxisDir(v, 0);
 
         joint->GetJointSDfactors(sf, df);
@@ -714,7 +666,6 @@ void CCar::SDoor::Break()
         else
             joint->SetLimits(lo, hi - M_PI / 4.f, 0);
     }
-    // ApplyOpenTorque();
     state = broken;
 }
 
@@ -776,19 +727,12 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
         {
             door->joint->PSecond_element()->get_Extensions(
                 door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
-            // door->door_plane_ext.y=hi_ext-lo_ext;
-            // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
-            // door->door_plane_axes.x=2;
-            // door->door_plane_axes.y=1;
 
             door->joint->PSecond_element()->get_Extensions(
                 door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
             ext = hi_ext - lo_ext;
             if (_abs(ext) > door->door_plane_ext.y)
             {
-                // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
-                // door->door_plane_ext.y=ext;
-                // door->door_plane_axes.y=0;
             }
         }
     }
@@ -799,7 +743,6 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
             door->joint->PSecond_element()->get_Extensions(
                 door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
             door->door_plane_ext.y = hi_ext - lo_ext;
-            // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
             door->door_plane_axes.x = 1;
             door->door_plane_axes.y = 0;
             door->joint->PSecond_element()->get_Extensions(
@@ -807,7 +750,6 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
             ext = hi_ext - lo_ext;
             if (ext > door->door_plane_ext.y)
             {
-                // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
                 door->door_plane_ext.y = ext;
                 door->door_plane_axes.y = 2;
             }
@@ -817,7 +759,6 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
             door->joint->PSecond_element()->get_Extensions(
                 door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
             door->door_plane_ext.y = hi_ext - lo_ext;
-            // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
             door->door_plane_axes.x = 2;
             door->door_plane_axes.y = 1;
             door->joint->PSecond_element()->get_Extensions(
@@ -825,26 +766,10 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
             ext = hi_ext - lo_ext;
             if (ext > door->door_plane_ext.y)
             {
-                // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
                 door->door_plane_ext.y = ext;
                 door->door_plane_axes.y = 0;
             }
         }
     }
-    /*
-    switch(door->door_plane_axes.y)
-    {
-    case 0:
-        door_dir.set(door_dir_sign,0.f,0.f);
-        break;
-    case 1:
-        door_dir.set(0.f,door_dir_sign,0.f);
-        break;
-    case 2:
-        door_dir.set(0.f,0.f,door_dir_sign);
-        break;
-    default: NODEFAULT;
-    }
-    */
 }
 void CCar::SDoor::SDoorway::Trace(const Fvector& point, const Fvector& dir) {}

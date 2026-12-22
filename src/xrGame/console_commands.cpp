@@ -25,8 +25,7 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "game_cl_base.h"
-#include "game_cl_single.h"
-#include "game_sv_single.h"
+#include "game_sv_base.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Actor.h"
@@ -50,8 +49,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "date_time.h"
 #include "mt_config.h"
-#include "ui/UIOptConCom.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "ui/UIActorMenu.h"
 #include "ui/UIDebugMenuWnd.h"
 #include "xrEngine/xr_level_controller.h"
@@ -72,15 +70,12 @@
 #include "ui/UISaveIndicator.h"
 #include "saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrNetServer/NET_Messages.h"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrSound/Sound.h"
 
 #include "CameraLook.h"
 #include "character_hit_animations_params.h"
 #include "inventory_upgrade_manager.h"
-
-#include "xrGameSpy/GameSpy_Full.h"
 
 #include "ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
@@ -110,7 +105,7 @@ extern int g_mods_any_game_version;
 extern int g_dar_community_links;
 // ui/UIDamageIndicator.cpp - the side a hit came from, round the crosshair
 extern int g_dar_damage_indicator;
-// UIGameSP.cpp - open the inventory without waiting out the backpack scene.
+// GameUI.cpp - open the inventory without waiting out the backpack scene.
 extern int g_dar_instant_inventory;
 // ZoneCampfire.cpp - rain puts campfires out.
 extern int g_dar_rain_douses_fires;
@@ -122,7 +117,6 @@ extern void clear_smart_cast_stats();
 extern void release_smart_cast_stats();
 
 extern u64 g_qwStartGameTime;
-extern u64 g_qwEStartGameTime;
 
 ENGINE_API
 extern float psHUD_FOV;
@@ -136,14 +130,10 @@ extern int g_auto_ammo_unload;
 
 extern int x_m_x;
 extern int x_m_z;
-extern BOOL net_cl_inputguaranteed;
-extern BOOL net_sv_control_hit;
-extern int g_dwInputUpdateDelta;
 #ifdef DEBUG
 extern BOOL g_ShowAnimationInfo;
 #endif // DEBUG
 extern BOOL g_bShowHitSectors;
-// extern	BOOL	g_bDebugDumpPhysicsStep	;
 extern ESingleGameDifficulty g_SingleGameDifficulty;
 //-----------------------------------------------------------
 extern float g_fTimeFactor;
@@ -170,19 +160,14 @@ int g_first_person_death = 0;
 int g_normalize_mouse_sens = 0;
 int g_normalize_upgrade_mouse_sens = 0;
 
-// NPC foot IK ground probing is skipped beyond this camera distance, in meters;
-// 0 keeps the stock always-on behavior (see CCharacterPhysicsSupport::in_UpdateCL)
 float g_ph_ik_dist = 0.f;
 // dead objects get a full visibility recalculation at most once per this many
 // milliseconds; 0 restores the stock every-cycle behavior (see CVisualMemoryManager)
 int g_ai_dead_vision_ms = 1000;
 
-void register_mp_console_commands();
 void register_ui_console_commands();
 //-----------------------------------------------------------
 
-BOOL g_bCheckTime = FALSE;
-int net_cl_inputupdaterate = 50;
 Flags32 g_mt_config = {mtLevelPath | mtDetailPath | mtObjectHandler | mtSoundPlayer | mtAiVision | mtBullets |
     mtLUA_GC | mtLevelSounds | mtALife | mtMap};
 #ifdef DEBUG
@@ -222,8 +207,6 @@ const xr_token lua_gc_method_token[] =
     { "gc_full", 3 },
     { nullptr, -1 }
 };
-
-CUIOptConCom g_OptConCom;
 
 void log_stability_memory_stats(bool compact)
 {
@@ -372,17 +355,7 @@ public:
         CCC_Token::Execute(args);
         if (g_pGameLevel && Level().game)
         {
-            //#ifndef	DEBUG
-            if (GameID() != eGameIDSingle)
-            {
-                Msg("For this game type difficulty level is disabled.");
-                return;
-            };
-            //#endif
-
-            game_cl_Single* game = smart_cast<game_cl_Single*>(Level().game);
-            VERIFY(game);
-            game->OnDifficultyChanged();
+            Level().game->OnDifficultyChanged();
         }
     }
     void Info(TInfo& I) override { xr_strcpy(I, "game difficulty"); }
@@ -449,12 +422,6 @@ public:
                     Msg("! invalid vertex number (%d)!", _min(id1, id2));
                 else
                 {
-                    //						Sleep				(1);
-                    //						CTimer				timer;
-                    //						timer.Start			();
-                    //						float				fValue = ai().m_tpAStar->ffFindMinimalPath(id1,id2);
-                    //						Msg					("* %7.2f[%d] : %11I64u cycles (%.3f
-                    // microseconds)",fValue,ai().m_tpAStar->m_tpaNodes.size(),timer.GetElapsed_ticks(),timer.GetElapsed_ms()*1000.f);
                 }
             else
                 Msg("! not enough parameters!");
@@ -475,9 +442,6 @@ public:
             Msg("Invalid time factor! (%.4f)", id1);
         else
         {
-            if (!OnServer())
-                return;
-
             Level().SetGameTimeFactor(id1);
         }
     }
@@ -495,15 +459,11 @@ public:
     }
     void Info(TInfo& I) override
     {
-        if (!OnServer())
-            return;
         float v = Level().GetGameTimeFactor();
         xr_sprintf(I, sizeof(I), " value = %3.5f", v);
     }
     void fill_tips(vecTips& tips, u32 mode) override
     {
-        if (!OnServer())
-            return;
         float v = Level().GetGameTimeFactor();
 
         TStatus str;
@@ -519,7 +479,7 @@ public:
     CCC_ALifeSwitchDistance(LPCSTR N) : IConsole_Command(N){};
     void Execute(LPCSTR args) override
     {
-        if ((GameID() == eGameIDSingle) && ai().get_alife())
+        if (ai().get_alife())
         {
             float id1 = 0.0f;
             sscanf(args, "%f", &id1);
@@ -530,11 +490,11 @@ public:
                 NET_Packet P;
                 P.w_begin(M_SWITCH_DISTANCE);
                 P.w_float(id1);
-                Level().Send(P, net_flags(TRUE, TRUE));
+                Level().Send(P);
             }
         }
         else
-            Log("!Not a single player game!");
+            Log("! ALife simulator has not been started yet");
     }
 };
 
@@ -544,19 +504,17 @@ public:
     CCC_ALifeProcessTime(LPCSTR N) : IConsole_Command(N){};
     void Execute(LPCSTR args) override
     {
-        if ((GameID() == eGameIDSingle) && ai().get_alife())
+        if (ai().get_alife())
         {
-            game_sv_Single* tpGame = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
-            VERIFY(tpGame);
             int id1 = 0;
             sscanf(args, "%d", &id1);
             if (id1 < 1)
                 Msg("Invalid process time! (%d)", id1);
             else
-                tpGame->alife().set_process_time(id1);
+                Level().Server->GetGameState()->alife().set_process_time(id1);
         }
         else
-            Log("!Not a single player game!");
+            Log("! ALife simulator has not been started yet");
     }
 };
 
@@ -566,16 +524,14 @@ public:
     CCC_ALifeObjectsPerUpdate(LPCSTR N) : IConsole_Command(N){};
     void Execute(LPCSTR args) override
     {
-        if ((GameID() == eGameIDSingle) && ai().get_alife())
+        if (ai().get_alife())
         {
-            game_sv_Single* tpGame = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
-            VERIFY(tpGame);
             int id1 = 0;
             sscanf(args, "%d", &id1);
-            tpGame->alife().objects_per_update(id1);
+            Level().Server->GetGameState()->alife().objects_per_update(id1);
         }
         else
-            Log("!Not a single player game!");
+            Log("! ALife simulator has not been started yet");
     }
 };
 
@@ -585,17 +541,15 @@ public:
     CCC_ALifeSwitchFactor(LPCSTR N) : IConsole_Command(N){};
     void Execute(LPCSTR args) override
     {
-        if ((GameID() == eGameIDSingle) && ai().get_alife())
+        if (ai().get_alife())
         {
-            game_sv_Single* tpGame = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
-            VERIFY(tpGame);
             float id1 = 0;
             sscanf(args, "%f", &id1);
             clamp(id1, .1f, 1.f);
-            tpGame->alife().set_switch_factor(id1);
+            Level().Server->GetGameState()->alife().set_switch_factor(id1);
         }
         else
-            Log("!Not a single player game!");
+            Log("! ALife simulator has not been started yet");
     }
 };
 
@@ -636,13 +590,6 @@ public:
         : CCC_Vector3(N, &p, Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX), Fvector().set(FLT_MAX, FLT_MAX, FLT_MAX)){};
     void Execute(LPCSTR args) override
     {
-#ifndef DEBUG
-// if (GameID() != eGameIDSingle)
-//{
-//	Msg("For this game type Demo Record is disabled.");
-//	return;
-//};
-#endif
         CDemoRecord::GetGlobalPosition(p);
         CCC_Vector3::Execute(args);
         CDemoRecord::SetGlobalPosition(p);
@@ -706,13 +653,6 @@ public:
     CCC_DemoPlay(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
     void Execute(LPCSTR args) override
     {
-#ifndef DEBUG
-// if (GameID() != eGameIDSingle)
-//{
-//	Msg("For this game type Demo Play is disabled.");
-//	return;
-//};
-#endif
         if (!g_pGameLevel)
         {
             Msg("! There are no level(s) started");
@@ -745,12 +685,6 @@ public:
         if (!g_pGameLevel)
             return;
 
-        if (!IsGameTypeSingle())
-        {
-            Log("Spawn command is available only in singleplayer mode.");
-            return;
-        }
-
         if (!pSettings->section_exist(args))
         {
             Msg("! Section [%s] doesn't exist...", args);
@@ -777,12 +711,6 @@ public:
         if (!g_pGameLevel)
             return;
 
-        if (!IsGameTypeSingle())
-        {
-            Log("Spawn command is available only in singleplayer mode.");
-            return;
-        }
-
         if (!pSettings->section_exist(args))
         {
             Msg("! Section [%s] doesn't exist...", args);
@@ -808,10 +736,10 @@ bool valid_saved_game_name(LPCSTR file_name)
         if (!strchr("/" DELIMITER ":*?\"<>|^()[]%", *I))
             continue;
 
-        return (false);
+        return false;
     };
 
-    return (true);
+    return true;
 }
 
 void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
@@ -845,8 +773,6 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
     FS.m_Flags.set(CLocatorAPI::flNeedCheck, FALSE);
 }
 
-#include "UIGameCustom.h"
-
 class CCC_ALifeSave : public IConsole_Command
 {
     bool m_showStatus;
@@ -859,11 +785,6 @@ public:
 
     void Execute(LPCSTR args) override
     {
-        if (!IsGameTypeSingle())
-        {
-            Msg("for single-mode only");
-            return;
-        }
         if (!g_actor || !Actor()->g_Alive())
         {
             Msg("cannot make saved game because actor is dead :(");
@@ -899,7 +820,7 @@ public:
         net_packet.w_u8(u8(updateName));
         // Legacy packets end after updateName; the reader defaults a missing presentation byte to true.
         net_packet.w_u8(u8(m_showStatus));
-        Level().Send(net_packet, net_flags(TRUE));
+        Level().Send(net_packet);
 #ifdef DEBUG
         Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
 #endif
@@ -920,10 +841,7 @@ public:
 
     void fill_tips(vecTips& tips, u32 mode) override
     {
-        if (ShadowOfChernobylMode || ClearSkyMode)
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION_LEGACY);
-        else
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION);
+        get_files_list(tips, "$game_saves$", SAVE_EXTENSION);
     }
 }; // CCC_ALifeSave
 
@@ -966,22 +884,6 @@ public:
             return;
         }
 
-        /*     moved to level_network_messages.cpp
-                CSavedGameWrapper			wrapper(args);
-                if (wrapper.level_id() == ai().level_graph().level_id()) {
-                    if (Device.Paused())
-                        Device.Pause		(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
-
-                    Level().remove_objects	();
-
-                    game_sv_Single			*game = smart_cast<game_sv_Single*>(Level().Server->game);
-                    R_ASSERT				(game);
-                    game->restart_simulator	(saved_game);
-
-                    return;
-                }
-        */
-
         if (MainMenu()->IsActive())
             MainMenu()->Activate(false);
 
@@ -993,15 +895,12 @@ public:
         NET_Packet net_packet;
         net_packet.w_begin(M_LOAD_GAME);
         net_packet.w_stringZ(saved_game);
-        Level().Send(net_packet, net_flags(TRUE));
+        Level().Send(net_packet);
     }
 
     void fill_tips(vecTips& tips, u32 mode) override
     {
-        if (ShadowOfChernobylMode || ClearSkyMode)
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION_LEGACY);
-        else
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION);
+        get_files_list(tips, "$game_saves$", SAVE_EXTENSION);
     }
 }; // CCC_ALifeLoadFrom
 
@@ -1829,45 +1728,6 @@ public:
     void Info(TInfo& I) override { xr_strcpy(I, "NQ quest-graph runtime console; `nq help` lists subcommands"); }
 };
 
-class CCC_FloatBlock : public CCC_Float
-{
-public:
-    CCC_FloatBlock(LPCSTR N, float* V, float _min = 0, float _max = 1) : CCC_Float(N, V, _min, _max){};
-
-    void Execute(LPCSTR args) override
-    {
-#ifdef _DEBUG
-        CCC_Float::Execute(args);
-#else
-        if (!g_pGameLevel || GameID() == eGameIDSingle)
-            CCC_Float::Execute(args);
-        else
-        {
-            Msg("! Command disabled for this type of game");
-        }
-#endif
-    }
-};
-
-class CCC_Net_CL_InputUpdateRate : public CCC_Integer
-{
-protected:
-    int* value_blin;
-
-public:
-    CCC_Net_CL_InputUpdateRate(LPCSTR N, int* V, int _min = 0, int _max = 999)
-        : CCC_Integer(N, V, _min, _max), value_blin(V){};
-
-    void Execute(LPCSTR args) override
-    {
-        CCC_Integer::Execute(args);
-        if ((*value_blin > 0) && g_pGameLevel)
-        {
-            g_dwInputUpdateDelta = 1000 / (*value_blin);
-        };
-    }
-};
-
 #ifdef DEBUG
 
 class CCC_DrawGameGraphAll : public IConsole_Command
@@ -2117,18 +1977,8 @@ public:
         }
         ph_dbg_draw_mask1.set(ph_m1_DbgTrackObject, TRUE);
         PH_DBG_SetTrackObject();
-        // IGameObject* O= Level().Objects.FindObjectByName(args);
-        // if(O)
-        //{
-        //	PH_DBG_SetTrackObject(*(O->cName()));
-        //	ph_dbg_draw_mask1.set(ph_m1_DbgTrackObject,TRUE);
-        //}
     }
 
-    // virtual void	Info	(TInfo& I)
-    //{
-    //	xr_strcpy(I,"restart game fast");
-    //}
 };
 #endif
 
@@ -2139,7 +1989,6 @@ public:
     void Execute(LPCSTR args) override
     {
         CCC_Integer::Execute(args);
-        // dWorldSetQuickStepNumIterations(NULL,phIterations);
         if (physics_world())
             physics_world()->StepNumIterations(phIterations);
     }
@@ -2154,13 +2003,6 @@ public:
     {
         if (!physics_world())
             return;
-#ifndef DEBUG
-        if (g_pGameLevel && Level().game && GameID() != eGameIDSingle)
-        {
-            Msg("Command is not available in Multiplayer");
-            return;
-        }
-#endif
         physics_world()->SetGravity(float(atof(args)));
     }
     void GetStatus(TStatus& S) override
@@ -2215,26 +2057,6 @@ struct CCC_ClearSmartCastStats : public IConsole_Command
 };
 
 #endif
-
-/*
-struct CCC_NoClip : public CCC_Mask
-{
-public:
-    CCC_NoClip(LPCSTR N, Flags32* V, u32 M):CCC_Mask(N,V,M){};
-    virtual	void Execute(LPCSTR args)
-    {
-        CCC_Mask::Execute(args);
-        if (EQ(args,"on") || EQ(args,"1"))
-        {
-            if(g_pGameLevel && Level().CurrentViewEntity())
-            {
-                CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
-                actor->character_physics_support()->SetRemoved();
-            }
-        }
-    };
-};
-*/
 
 struct CCC_ToggleNoClip : public IConsole_Command
 {
@@ -2382,7 +2204,7 @@ public:
     CCC_FallRollTest(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
     void Execute(pcstr) override
     {
-        CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentControlEntity()) : nullptr;
+        CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr;
         if (actor && actor->g_Alive() && !actor->IsFallRolling())
             actor->StartFallRoll(true);
     }
@@ -2483,13 +2305,7 @@ struct CCC_StartTimeSingle : public IConsole_Command
         day = _max(day, 1);
         g_qwStartGameTime = generate_time(year, month, day, hours, mins, secs, milisecs);
 
-        if (!g_pGameLevel)
-            return;
-
-        if (!Level().Server)
-            return;
-
-        if (!Level().Server->GetGameState())
+        if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
 
         Level().SetGameTimeFactor(g_qwStartGameTime, g_fTimeFactor);
@@ -2511,13 +2327,7 @@ struct CCC_TimeFactorSingle : public CCC_Float
     {
         CCC_Float::Execute(args);
 
-        if (!g_pGameLevel)
-            return;
-
-        if (!Level().Server)
-            return;
-
-        if (!Level().Server->GetGameState())
+        if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
 
         Level().SetGameTimeFactor(g_fTimeFactor);
@@ -2722,12 +2532,12 @@ public:
         {
             return;
         }
-        CUIGameSP* ui_game_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
-        if (!ui_game_sp)
+        CGameUI* gameUi = CurrentGameUI();
+        if (!gameUi)
         {
             return;
         }
-        PIItem item = ui_game_sp->GetActorMenu().get_upgrade_item();
+        PIItem item = gameUi->GetActorMenu().get_upgrade_item();
         if (item)
         {
             item->log_upgrades();
@@ -2749,14 +2559,14 @@ public:
         {
             return;
         }
-        CUIGameSP* ui_game_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
-        if (!ui_game_sp)
+        CGameUI* gameUi = CurrentGameUI();
+        if (!gameUi)
         {
             return;
         }
         int d = 0;
         sscanf(args, "%d", &d);
-        if (ui_game_sp->GetActorMenu().DropAllItemsFromRuck(d == 1))
+        if (gameUi->GetActorMenu().DropAllItemsFromRuck(d == 1))
         {
             Msg("- All items from ruck of Actor is dropping now.");
         }
@@ -2776,53 +2586,6 @@ public:
     void Execute(LPCSTR) override { Level().Objects.dump_all_objects(); }
 };
 
-class CCC_GSCheckForUpdates : public IConsole_Command
-{
-    bool m_informNoPatch = true;
-
-    void SetupCallParams(pcstr args)
-    {
-        m_informNoPatch = true;
-        if (args && *args)
-        {
-            int bInfo = 1;
-            sscanf(args, "%d", &bInfo);
-            m_informNoPatch = (bInfo != 0);
-        }
-    }
-
-public:
-    CCC_GSCheckForUpdates(LPCSTR N) : IConsole_Command(N)
-    {
-        bEmptyArgsHandled = true;
-    };
-
-    void Execute(LPCSTR arguments) override
-    {
-        auto mm = MainMenu();
-        if (!mm)
-            return;
-
-        SetupCallParams(arguments);
-
-        if (m_informNoPatch)
-        {
-            mm->OnPatchCheck(false);
-        }
-    }
-};
-
-class CCC_Net_SV_GuaranteedPacketMode : public CCC_Integer
-{
-protected:
-    int* value_blin;
-
-public:
-    CCC_Net_SV_GuaranteedPacketMode(LPCSTR N, int* V, int _min = 0, int _max = 2)
-        : CCC_Integer(N, V, _min, _max), value_blin(V){};
-
-    void Execute(LPCSTR args) override { CCC_Integer::Execute(args); }
-};
 #ifdef DEBUG
 void DBG_CashedClear();
 class CCC_DBGDrawCashedClear : public IConsole_Command
@@ -3131,7 +2894,6 @@ public:
         xr_strcpy(info, "speed_deg_per_second [duration_seconds=-1]");
     }
 };
-
 
 // qa_water_goto [pitch] [wade]: the actor stood IN the level's water, looking at it.
 //
@@ -4136,7 +3898,6 @@ public:
 void CCC_RegisterCommands()
 {
     // options
-    g_OptConCom.Init();
 
     CMD1(CCC_MemStats, "stat_memory");
     CMD1(CCC_SessionReport, "session_report");
@@ -4356,18 +4117,11 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "ai_animation_stats", &psAI_Flags, aiAnimationStats);
 
     /////////////////////////////////////////////HIT ANIMATION////////////////////////////////////////////////////
-    // float						power_factor				= 2.f;
-    // float						rotational_power_factor		= 3.f;
-    // float						side_sensitivity_threshold	= 0.2f;
-    // float						anim_channel_factor			= 3.f;
 
     CMD4(CCC_Float, "hit_anims_power", &ghit_anims_params.power_factor, 0.0f, 100.0f);
     CMD4(CCC_Float, "hit_anims_rotational_power", &ghit_anims_params.rotational_power_factor, 0.0f, 100.0f);
     CMD4(CCC_Float, "hit_anims_side_sensitivity_threshold", &ghit_anims_params.side_sensitivity_threshold, 0.0f, 10.0f);
     CMD4(CCC_Float, "hit_anims_channel_factor", &ghit_anims_params.anim_channel_factor, 0.0f, 100.0f);
-    // float	block_blend					= 0.1f;
-    // float	reduce_blend				= 0.5f;
-    // float	reduce_power_factor			= 0.5f;
     CMD4(CCC_Float, "hit_anims_block_blend", &ghit_anims_params.block_blend, 0.f, 1.f);
     CMD4(CCC_Float, "hit_anims_reduce_blend", &ghit_anims_params.reduce_blend, 0.f, 1.f);
     CMD4(CCC_Float, "hit_anims_reduce_blend_factor", &ghit_anims_params.reduce_power_factor, 0.0f, 1.0f);
@@ -4407,11 +4161,11 @@ void CCC_RegisterCommands()
 
 #ifdef DEBUG
     CMD1(CCC_PHGravity, "ph_gravity");
-    CMD4(CCC_FloatBlock, "ph_timefactor", &phTimefactor, 0.000001f, 1000.f);
-    CMD4(CCC_FloatBlock, "ph_break_common_factor", &ph_console::phBreakCommonFactor, 0.f, 1000000000.f);
-    CMD4(CCC_FloatBlock, "ph_rigid_break_weapon_factor", &ph_console::phRigidBreakWeaponFactor, 0.f, 1000000000.f);
+    CMD4(CCC_Float, "ph_timefactor", &phTimefactor, 0.000001f, 1000.f);
+    CMD4(CCC_Float, "ph_break_common_factor", &ph_console::phBreakCommonFactor, 0.f, 1000000000.f);
+    CMD4(CCC_Float, "ph_rigid_break_weapon_factor", &ph_console::phRigidBreakWeaponFactor, 0.f, 1000000000.f);
     CMD4(CCC_Integer, "ph_tri_clear_disable_count", &ph_console::ph_tri_clear_disable_count, 0, 255);
-    CMD4(CCC_FloatBlock, "ph_tri_query_ex_aabb_rate", &ph_console::ph_tri_query_ex_aabb_rate, 1.01f, 3.f);
+    CMD4(CCC_Float, "ph_tri_query_ex_aabb_rate", &ph_console::ph_tri_query_ex_aabb_rate, 1.01f, 3.f);
 #endif // DEBUG
 
     CMD1(CCC_JumpToLevel, "jump_to_level");
@@ -4521,33 +4275,16 @@ void CCC_RegisterCommands()
     extern BOOL dbg_draw_character_physics;
     extern BOOL dbg_draw_character_binds;
     extern BOOL dbg_draw_character_physics_pones;
-    extern BOOL ik_cam_shift;
     CMD4(CCC_Integer, "dbg_draw_character_bones", &dbg_draw_character_bones, FALSE, TRUE);
     CMD4(CCC_Integer, "dbg_draw_character_physics", &dbg_draw_character_physics, FALSE, TRUE);
     CMD4(CCC_Integer, "dbg_draw_character_binds", &dbg_draw_character_binds, FALSE, TRUE);
     CMD4(CCC_Integer, "dbg_draw_character_physics_pones", &dbg_draw_character_physics_pones, FALSE, TRUE);
 
-    CMD4(CCC_Integer, "ik_cam_shift", &ik_cam_shift, FALSE, TRUE);
-
-    extern float ik_cam_shift_tolerance;
-    CMD4(CCC_Float, "ik_cam_shift_tolerance", &ik_cam_shift_tolerance, 0.f, 2.f);
-    extern float ik_cam_shift_speed;
-    CMD4(CCC_Float, "ik_cam_shift_speed", &ik_cam_shift_speed, 0.f, 1.f);
     extern float ik_cam_shift_interpolation;
     CMD4(CCC_Float, "ik_cam_shift_interpolation", &ik_cam_shift_interpolation, 1.f, 10.f);
     extern BOOL dbg_draw_doors;
     CMD4(CCC_Integer, "dbg_draw_doors", &dbg_draw_doors, FALSE, TRUE);
 
-    /*
-    extern int ik_allign_free_foot;
-    extern int ik_local_blending;
-    extern int ik_blend_free_foot;
-    extern int ik_collide_blend;
-        CMD4(CCC_Integer,	"ik_allign_free_foot"			,&ik_allign_free_foot,	0,	1);
-        CMD4(CCC_Integer,	"ik_local_blending"				,&ik_local_blending,	0,	1);
-        CMD4(CCC_Integer,	"ik_blend_free_foot"			,&ik_blend_free_foot,	0,	1);
-        CMD4(CCC_Integer,	"ik_collide_blend"				,&ik_collide_blend,	0,	1);
-    */
     extern BOOL dbg_draw_ragdoll_spawn;
     CMD4(CCC_Integer, "dbg_draw_ragdoll_spawn", &dbg_draw_ragdoll_spawn, FALSE, TRUE);
     extern BOOL debug_step_info;
@@ -4560,8 +4297,8 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
     extern XRPHYSICS_API float camera_collision_character_skin_depth;
     extern XRPHYSICS_API float camera_collision_character_shift_z;
-    CMD4(CCC_FloatBlock, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
-    CMD4(CCC_FloatBlock, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
+    CMD4(CCC_Float, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
+    CMD4(CCC_Float, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
     extern BOOL dbg_draw_animation_movement_controller;
     CMD4(CCC_Integer, "dbg_draw_animation_movement_controller", &dbg_draw_animation_movement_controller, FALSE, TRUE);
 
@@ -4598,7 +4335,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_DbgVar, "dbg_var");
 
     extern float dbg_text_height_scale;
-    CMD4(CCC_FloatBlock, "dbg_text_height_scale", &dbg_text_height_scale, 0.2f, 5.f);
+    CMD4(CCC_Float, "dbg_text_height_scale", &dbg_text_height_scale, 0.2f, 5.f);
 #endif
 
 #ifdef DEBUG
@@ -4628,7 +4365,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Vector3, "psp_cam_offset", &CCameraLook2::m_cam_offset, Fvector().set(-1000, -1000, -1000),
         Fvector().set(1000, 1000, 1000));
 
-    CMD1(CCC_GSCheckForUpdates, "check_for_updates");
 #ifdef DEBUG
     CMD1(CCC_DumpObjects, "dump_all_objects");
     CMD3(CCC_String, "stalker_death_anim", dbg_stalker_death_anim, 32);
@@ -4670,8 +4406,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ai_aim_predict_time", &g_aim_predict_time, 0.f, 10.f);
 
 #ifdef DEBUG
-    // extern BOOL g_use_new_ballistics;
-    // CMD4(CCC_Integer,	"use_new_ballistics",	&g_use_new_ballistics, 0, 1);
     extern float g_bullet_time_factor;
     CMD4(CCC_Float, "g_bullet_time_factor", &g_bullet_time_factor, 0.f, 10.f);
 #endif
@@ -4736,6 +4470,5 @@ void CCC_RegisterCommands()
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_inventory", UITimeDilator::Inventory);
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_pda", UITimeDilator::Pda);
 
-    register_mp_console_commands();
     register_ui_console_commands();
 }

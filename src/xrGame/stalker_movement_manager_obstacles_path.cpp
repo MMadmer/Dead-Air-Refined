@@ -44,11 +44,6 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation()
         if (m_static_obstacles.need_path_to_rebuild())
             return (false);
 
-        //		float						dist_to_target;
-        //		Fvector						dir_to_target;
-        //		float						distance;
-        //		current_position			=
-        // path_position(1.f,current_position,check_time_delta,current_travel_point,distance,dist_to_target,dir_to_target);
         previous_position = current_position;
         current_position = predict_position(check_time_delta, current_position, current_travel_point, 1.f);
     }

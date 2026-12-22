@@ -95,49 +95,4 @@ struct net_input
     bool operator<(const u32 Time) { return m_dwTimeStamp < Time; };
 };
 
-//------------------------------
-struct net_update
-{
-    u32 dwTimeStamp; // server(game) timestamp
-    float o_model; // model yaw
-    SRotation o_torso; // torso in world coords
-    Fvector p_pos; // in world coords
-    Fvector p_accel; // in world coords
-    Fvector p_velocity; // in world coords
-    u32 mstate;
-    int weapon;
-    float fHealth;
-    //	float				fArmor;
-
-    net_update() : o_model(0), mstate(0), weapon(0), fHealth(0)
-    {
-        dwTimeStamp = 0;
-        p_pos.set(0, 0, 0);
-        p_accel.set(0, 0, 0);
-        p_velocity.set(0, 0, 0);
-    }
-
-    void lerp(net_update& A, net_update& B, float f);
-};
-
-///////////////////////////////////////////////////////
-// апдайт с данными физики
-struct net_update_A
-{
-    u32 dwTimeStamp;
-    //	u32					dwTime0;
-    //	u32					dwTime1;
-    SPHNetState State;
-};
-
-///////////////////////////////////////////////////////
-// данные для интерполяции
-struct InterpData
-{
-    Fvector Pos;
-    Fvector Vel;
-    float o_model; // model yaw
-    SRotation o_torso; // torso in world coords
-};
-
 }; // namespace ACTOR_DEFS

@@ -25,7 +25,6 @@ light::light() : SpatialBase(g_pGamePersistent->SpatialSpace)
     color.set(1, 1, 1, 1);
 
     m_volumetric_quality = 1;
-    // m_volumetric_quality = 0.5;
     m_volumetric_intensity = 1;
     m_volumetric_distance = 1;
 
@@ -69,7 +68,6 @@ void light::set_texture(LPCSTR name)
 #pragma todo("Only shadowed spot implements projective texture")
     string256 temp;
 
-
     s_volumetric.create("accum_volumetric_nomsaa", name);
     s_volumetric_unshadowed.create("accum_volumetric_unshadowed", name);
     if (RImplementation.o.msaa)
@@ -86,7 +84,6 @@ void light::set_texture(LPCSTR name)
     }
 }
 
-
 void light::set_active(bool a)
 {
     if (a)
@@ -96,7 +93,6 @@ void light::set_active(bool a)
         flags.bActive = true;
         spatial_register();
         spatial_move();
-//Msg("!!! L-register: %X", u32(this));
 
 #ifdef DEBUG
         const Fvector zero = {0, -1000, 0};
@@ -120,7 +116,6 @@ void light::set_active(bool a)
         flags.bActive = false;
         spatial_move();
         spatial_unregister();
-        //Msg("!!! L-unregister: %X", u32(this));
     }
 }
 
@@ -388,7 +383,6 @@ void light::set_attenuation_params(float a0, float a1, float a2, float fo)
     attenuation2 = a2;
     falloff = fo;
 }
-
 
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
 extern float ps_r2_slight_fade;

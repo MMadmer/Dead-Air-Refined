@@ -252,50 +252,6 @@ void PPM_CONTEXT::read(_PPMD_FILE* fp, u32 PrevSym)
             SummFreq += (p->Freq -= (3 * p->Freq) >> 2);
     }
 }
-/*
-void
-PPM_CONTEXT::write( int o, FILE* fp )
-{
-    int EscFreq = EscCount; //(Stats)  ? Stats->Freq & ~0x80  : 0;
-    int nc      = 0;
-
-    STATE* p;
-    int f, a, b, c;
-    if (nc < o)
-        nc=o;
-
-    putc(NumStats,fp);
-    if ( !NumStats ) {
-        f=(p=&oneState())->Freq;
-        if ( EscFreq )                      f=(2*f)/EscFreq;
-        f=CLAMP(f,1,127) | 0x80*(p->Successor != NULL);
-        putc(f,fp);                         putc(p->Symbol,fp);
-        if ( p->Successor )                 p->Successor->write(o+1,fp);
-        return;
-    }
-    for (p=Stats+1;p <= Stats+NumStats;p++) {
-        if (p[0].Freq > p[-1].Freq) {
-            STATE* p1=p;
-            do { SWAP(p1[0],p1[-1]); } while (--p1 != Stats && p1[0].Freq > p1[-1].Freq);
-        }
-        if (p[0].Freq == p[-1].Freq && p[0].Successor && !p[-1].Successor) {
-            STATE* p1=p;
-            do { SWAP(p1[0],p1[-1]); } while (--p1 != Stats && p1[0].Freq == p1[-1].Freq && !p1[-1].Successor);
-        }
-    }
-    a=Stats->Freq+!Stats->Freq;             f=(64*EscFreq+(b=a >> 1))/a;
-    f=CLAMP(f,1,127) | 0x80*(Stats->Successor != NULL);
-    putc(f,fp);                             c=64;
-    for (p=Stats;p <= Stats+NumStats;p++) {
-        f=(64*p->Freq+b)/a;                 f += !f;
-        if (p != Stats)
-            putc((c-f) | 0x80*(p->Successor != NULL),fp);
-        c=f;                                putc(p->Symbol,fp);
-    }
-    for (p=Stats;p <= Stats+NumStats;p++)
-            if ( p->Successor )             p->Successor->write(o+1,fp);
-}
-*/
 void PPM_CONTEXT::refresh(int OldNU, BOOL Scale)
 {
     int i = NumStats, EscFreq;
@@ -951,10 +907,6 @@ inline void PPM_CONTEXT::decodeSymbol1()
 }
 inline void PPM_CONTEXT::update2(STATE* p)
 {
-    /*
-        ++EscCount;
-        RunLength = InitRL;
-    */
     (FoundState = p)->Freq += 4;
     SummFreq += 4;
     if (p->Freq > MAX_FREQ)
@@ -1245,7 +1197,6 @@ static void _STDCALL StartModelRare(int MaxOrder, MR_METHOD MRMethod)
             MaxContext->makeSuffix();
         }
 
-        //        first_time  = false;
         context = MaxContext;
     }
     else
@@ -1265,22 +1216,5 @@ static void _STDCALL StartModelRare(int MaxOrder, MR_METHOD MRMethod)
         MaxContext = context;
         FoundState = nullptr;
 
-        /*
-                if( !trained_model || _PPMD_E_GETC(trained_model) > MaxOrder )
-                {
-                    MaxContext->SummFreq=(MaxContext->NumStats=255)+2;
-                    MaxContext->Stats = (PPM_CONTEXT::STATE*) AllocUnits(256/2);
-                    for( PrevSuccess=i=0;i < 256;i++)
-                    {
-                        MaxContext->Stats[i].Symbol=i;  MaxContext->Stats[i].Freq=1;
-                        MaxContext->Stats[i].Successor=NULL;
-                    }
-                }
-                else
-                {
-                    MaxContext->read(trained_model,0xFF);
-                    MaxContext->makeSuffix();
-                }
-        */
     }
 }

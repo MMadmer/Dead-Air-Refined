@@ -10,7 +10,6 @@ class CActor;
 class CInventoryOwner;
 class CPhraseDialogManager;
 class CUITalkDialogWnd;
-// class CUITradeWnd;
 ///////////////////////////////////////
 //
 ///////////////////////////////////////

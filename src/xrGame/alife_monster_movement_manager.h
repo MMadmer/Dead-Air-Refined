@@ -14,11 +14,6 @@ class CMovementManagerHolder;
 class CALifeMonsterDetailPathManager;
 class CALifeMonsterPatrolPathManager;
 
-//namespace MovementManager
-//{
-//enum EPathType;
-//};
-
 class CALifeMonsterMovementManager
 {
 public:

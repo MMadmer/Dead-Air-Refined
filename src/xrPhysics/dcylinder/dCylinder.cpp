@@ -53,7 +53,6 @@ inline bool circleIntersection(
         // when their edges approach
         t1 = -B_A + dSqrt(-D);
         t2 = -B_A - dSqrt(-D);
-        //	return false;
     }
     else
     {
@@ -70,7 +69,6 @@ inline bool circleIntersection(
     {
         t3 = -B_A + dSqrt(-D);
         t4 = -B_A - dSqrt(-D);
-        //	return false;
     }
     else
     {
@@ -586,10 +584,6 @@ extern "C" int dCylBox(const dVector3 p1, const dMatrix3 R1, const dReal radius,
             int ret = 1;
             switch (*code)
             {
-            // case 1:
-            //	centerDepth=*depth-radius*sQ21;
-            //	Q1=Q11;Q3=Q31;
-            //	break;
             case 2:
                 sQ2 = sQ22;
                 Q1 = Q12;
@@ -716,8 +710,6 @@ extern "C" int dCylCyl(const dVector3 p1, const dMatrix3 R1, const dReal radius1
         //(project p on cyl1 flat surface )
         for (i = 0; i < 3; ++i)
             pb[i] = p2[i];
-        // cos1 = dDOT14(p,R1+0);
-        // cos3 = dDOT14(p,R1+2) ;
         tAx[0] = pp1[0] * R1[0] + pp1[2] * R1[2];
         tAx[1] = pp1[0] * R1[4] + pp1[2] * R1[6];
         tAx[2] = pp1[0] * R1[8] + pp1[2] * R1[10];
@@ -762,10 +754,6 @@ extern "C" int dCylCyl(const dVector3 p1, const dMatrix3 R1, const dReal radius1
         for (i = 0; i < 3; ++i)
             pa[i] = p1[i];
 
-        // making ax which is perpendicular to cyl2 ax passing across cyl1 position//
-        //(project p on cyl2 flat surface )
-        // cos1 = dDOT14(p,R2+0);
-        // cos3 = dDOT14(p,R2+2) ;
         tAx[0] = pp2[0] * R2[0] + pp2[2] * R2[2];
         tAx[1] = pp2[0] * R2[4] + pp2[2] * R2[6];
         tAx[2] = pp2[0] * R2[8] + pp2[2] * R2[10];
@@ -1001,7 +989,6 @@ extern "C" int dCylCyl(const dVector3 p1, const dMatrix3 R1, const dReal radius1
     {
         // flat face from cylinder 1 touches a edge/face from cylinder 2.
         dReal sign, cos1, cos3, factor;
-        // for (i=0; i<3; ++i) vertex[i] = p2[i];
         cos1 = dDOT14(normal, R2 + 0);
         cos3 = dDOT14(normal, R2 + 2);
         factor = dSqrt(cos1 * cos1 + cos3 * cos3);
@@ -1051,7 +1038,6 @@ extern "C" int dCylCyl(const dVector3 p1, const dMatrix3 R1, const dReal radius1
     {
         // flat face from cylinder 2 touches a edge/face from cylinder 1.
         dReal sign, cos1, cos3, factor;
-        // for (i=0; i<3; ++i) vertex[i] = p1[i];
         cos1 = dDOT14(normal, R1 + 0);
         cos3 = dDOT14(normal, R1 + 2);
         factor = dSqrt(cos1 * cos1 + cos3 * cos3);

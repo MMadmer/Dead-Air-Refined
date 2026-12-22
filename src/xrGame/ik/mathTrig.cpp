@@ -20,7 +20,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -40,13 +39,6 @@
 
 namespace mathTrig
 {
-// static double angle_normalize_signed(double x)
-//{
-//    while (x > M_PI)  x -= 2*M_PI;
-//    while (x < -M_PI) x += 2*M_PI;
-//
-//    return x;
-//}
 
 //
 // Solve a*cos(theta) + b*sin(theta) = c
@@ -63,7 +55,6 @@ int solve_trig1(float a, float b, float c, float theta[2])
 
         if (_abs(temp / (_abs(a * a) + _abs(b * b) + _abs(c * c))) < 1e-6)
         {
-            // printf("Special case\n");
             theta[0] = (float)(2 * atan(-b / (-a - c)));
             return 1;
         }
@@ -81,8 +72,6 @@ int solve_trig1(float a, float b, float c, float theta[2])
         theta[1] = theta[0] - temp;
         theta[0] += temp;
 
-        // theta[0] = angle_normalize_signed(theta[0]);
-        // theta[1] = angle_normalize_signed(theta[1]);
     }
     return num;
 }

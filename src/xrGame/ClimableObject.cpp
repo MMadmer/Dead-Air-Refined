@@ -62,7 +62,6 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
     m_box.m_halfsize.set(b._11, b._22, b._33);
     m_radius = _max(_max(m_box.m_halfsize.x, m_box.m_halfsize.y), m_box.m_halfsize.z);
 
-    // m_box.m_halfsize.set(1.f,1.f,1.f);
     BOOL ret = inherited::net_Spawn(DC);
 
     spatial.type &= ~STYPE_VISIBLEFORAI;
@@ -102,9 +101,7 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
         m_axis.invert();
         m_side.invert();
     }
-    //	shedule_unregister();
     processing_deactivate();
-    // m_pStaticShell->set_ObjectContactCallback(ObjectContactCallback);
     return ret;
 }
 void CClimableObject::net_Destroy()
@@ -112,8 +109,6 @@ void CClimableObject::net_Destroy()
     inherited::net_Destroy();
     DestroyStaticGeomShell(m_pStaticShell);
 
-    // m_pStaticShell->Deactivate();
-    // xr_delete(m_pStaticShell);
 }
 void CClimableObject::shedule_Update(u32 dt) // Called by shedule
 {
@@ -308,16 +303,13 @@ void CClimableObject::ObjectContactCallback(
     dxGeomUserData* usr_data_lad = nullptr;
     CClimableObject* this_object = nullptr;
     CPHCharacter* ch = nullptr;
-    //float norm_sign = 0.f;
     if (bo1)
     {
         usr_data_ch = usr_data_2;
         usr_data_lad = usr_data_1;
-        //norm_sign = -1.f;
     }
     else
     {
-        //norm_sign = 1.f;
         usr_data_ch = usr_data_1;
         usr_data_lad = usr_data_2;
     }
@@ -346,7 +338,6 @@ void CClimableObject::OnRender()
 
     Fmatrix form;
     m_box.xform_get(form);
-    // form.mulA(XFORM());
     Level().debug_renderer().draw_obb(XFORM(), m_box.m_halfsize, color_xrgb(0, 0, 255));
     Fvector p1, p2, d;
     d.set(m_axis);

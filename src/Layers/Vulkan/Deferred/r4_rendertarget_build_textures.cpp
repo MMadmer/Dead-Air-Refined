@@ -163,7 +163,6 @@ void CRenderTarget::build_textures()
         desc.SampleDesc.Count = 1;
         desc.SampleDesc.Quality = 0;
         desc.Format = gvk::FORMAT_R8G8B8A8_SNORM;
-        // desc.Usage = gvk::USAGE_IMMUTABLE;
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         desc.CPUAccessFlags = 0;
@@ -215,7 +214,6 @@ void CRenderTarget::build_textures()
         descHBAO.SampleDesc.Count = 1;
         descHBAO.SampleDesc.Quality = 0;
         descHBAO.Format = gvk::FORMAT_R32G32B32A32_FLOAT;
-        // desc.Usage = gvk::USAGE_IMMUTABLE;
         descHBAO.Usage = gvk::USAGE_DEFAULT;
         descHBAO.BindFlags = gvk::BIND_SHADER_RESOURCE;
         descHBAO.CPUAccessFlags = 0;

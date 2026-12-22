@@ -19,7 +19,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -32,10 +31,6 @@
 #ifndef _AINTH
 #define _AINTH
 
-//#ifdef _WINDOWS
-//#define M_PI            3.14159265358979323846
-//#endif
-
 #define AINT_EPSILON (1e-5f)
 #define AINT_BIG_EPSILON (.01f)
 
@@ -44,23 +39,6 @@ inline int istwopi(float x, const float eps = AINT_EPSILON) { return equal(x, 2.
 inline int iszero(float x, const float eps = AINT_EPSILON) { return _abs(x) < eps; }
 inline int le(float x, float y, const float eps = AINT_EPSILON) { return (x < y) || equal(x, y, eps); }
 inline int ge(float x, float y, const float eps = AINT_EPSILON) { return (x > y) || equal(x, y, eps); }
-//
-// Puts an angle in the range 0..2*PI
-//
-// inline float angle_normalize(float psi)
-//{
-//    if (fabs(psi-2*M_PI) < AINT_EPSILON)
-//	psi = 2*M_PI;
-//    else
-//	while (psi > 2*M_PI)  psi -= 2* M_PI;
-//
-//    if (fabs(psi) < AINT_EPSILON)
-//	psi = 0.0;
-//    else
-//	while (psi < 0) psi += 2* M_PI;
-//
-//    return psi;
-//}
 
 //
 // Returns the closest distance between two angles measured either

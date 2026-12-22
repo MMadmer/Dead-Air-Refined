@@ -124,7 +124,6 @@ void CHitMarker::Update_GrenadeView(Fvector& pos_actor)
         grn->Center(pos_grn);
 
         dir.sub(pos_grn, pos_actor);
-        // dir.sub( pos_actor, pos_grn );
         dir.normalize();
 
         (*it_b)->Update(dir.getH());

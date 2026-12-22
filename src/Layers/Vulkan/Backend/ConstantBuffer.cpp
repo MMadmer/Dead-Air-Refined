@@ -9,7 +9,6 @@ namespace xray::render::RENDER_NAMESPACE
 CConstantBuffer::~CConstantBuffer()
 {
     RImplementation.Resources->_DeleteConstantBuffer(m_contextId, this);
-    //	Flush();
     _RELEASE(m_pBuffer);
     xr_free(m_pBufferData);
     xr_free(m_pCommittedData);

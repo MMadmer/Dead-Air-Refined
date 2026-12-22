@@ -247,13 +247,11 @@ bool CMonsterEnemyManager::is_faced(const CEntityAlive* object0, const CEntityAl
         return false;
     }
 
-
     Fvector tPosition = object0->Position();
 
     float yaw1 = object0->Orientation().yaw;
     float pitch1 = object0->Orientation().pitch;
     float fYawFov = angle_normalize_signed(object0->ffGetFov() * PI / 180.f);
-    // float fRange = object0->ffGetRange();
     fYawFov = angle_normalize_signed((_abs(fYawFov) + _abs(atanf(1.f / tPosition.distance_to(object1->Position())))) / 2.f);
     float fPitchFov = angle_normalize_signed(fYawFov * 1.f);
     tPosition.sub(object1->Position());

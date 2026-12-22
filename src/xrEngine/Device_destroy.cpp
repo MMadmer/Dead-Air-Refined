@@ -43,8 +43,12 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     // a frame of the game's hands it to its own presenter, which draws it meanwhile. Not inside a loading, which shows
     // it already, not before the first one, which has no screen to show yet, not where the precache shows none, and
     // not for a device that cannot draw now (a frame of it would reset it once more, inside this reset).
-    if (precache && !GEnv.isDedicatedServer && !GEnv.Render->GetForceGPU_REF() && !load_screen_renderer.IsActive() &&
-        g_pGamePersistent && g_pGamePersistent->IsLoaded() && GEnv.Render->GetDeviceState() == DeviceState::Normal)
+    if (precache &&
+        !GEnv.Render->GetForceGPU_REF() &&
+        !load_screen_renderer.IsActive() &&
+        g_pGamePersistent &&
+        g_pGamePersistent->IsLoaded() &&
+        GEnv.Render->GetDeviceState() == DeviceState::Normal)
     {
         load_screen_renderer.Start(false);
         g_pGamePersistent->LoadStage();
@@ -74,6 +78,5 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     if (dwWidth_before != dwWidth || dwHeight_before != dwHeight)
         seqUIReset.Process();
 
-    if (!GEnv.isDedicatedServer)
-        pInput->GrabInput(true);
+    pInput->GrabInput(true);
 }

@@ -28,12 +28,10 @@ public:
     void PlayAnimShoot() override;
     void PlayAnimBore() override;
     void PlayAnimAim() override;
-    //virtual void PlayReloadSound();
     void UpdateSounds() override;
 
 protected:
     bool AllowFireWhileWorking() override { return true; }
 
     ESoundTypes m_eSoundClose;
-    //ESoundTypes m_eSoundReloadEmpty;
 };

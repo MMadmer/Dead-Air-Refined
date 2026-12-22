@@ -10,11 +10,6 @@ struct DaAsyncTargets;
 struct DaVrsTargets;
 struct DaRtTargets;
 
-//#define DU_SPHERE_NUMVERTEX 92
-//#define DU_SPHERE_NUMFACES	180
-//#define DU_CONE_NUMVERTEX	18
-//#define DU_CONE_NUMFACES	32
-//	no less than 2
 #define VOLUMETRIC_SLICES 100
 
 class CRenderTarget
@@ -441,7 +436,6 @@ public:
     void draw_rain(CBackend& cmd_list, light& RainSetup);
 
     void mark_msaa_edges();
-
 
     bool enable_scissor(light* L); // true if intersects near plane
     void enable_dbt_bounds(light* L);

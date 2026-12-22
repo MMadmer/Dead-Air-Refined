@@ -20,12 +20,6 @@ public:
     {
         if (current_delegate)
         {
-            /*if ((current_obj == obj_ptr) &&
-                (current_args == args) &&
-                (current_delegate == func))
-            {
-                return;
-            }*/
             pending_obj = obj_ptr;
             pending_args = args;
             pending_delegate = func;

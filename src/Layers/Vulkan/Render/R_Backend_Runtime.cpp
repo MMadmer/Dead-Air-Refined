@@ -10,29 +10,23 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CBackend::OnFrameEnd()
 {
-    if (!GEnv.isDedicatedServer)
-    {
-        HW.get_context(context_id)->ClearState();
-        Invalidate();
-    }
+    HW.get_context(context_id)->ClearState();
+    Invalidate();
 }
 
 void CBackend::OnFrameBegin()
 {
-    if (!GEnv.isDedicatedServer)
-    {
-        PGO(Msg("PGO:*****frame[%d]*****", Device.dwFrame));
+    PGO(Msg("PGO:*****frame[%d]*****", Device.dwFrame));
 
-        Invalidate();
-        // DX9 sets base rt and base zb by default
-        // XXX: Getting broken HUD hands for OpenGL after calling rmNormal()
-        RImplementation.rmNormal(*this);
-        set_RT(RImplementation.Target->get_base_rt());
-        set_ZB(RImplementation.Target->get_base_zb());
+    Invalidate();
+    // DX9 sets base rt and base zb by default
+    // XXX: Getting broken HUD hands for OpenGL after calling rmNormal()
+    RImplementation.rmNormal(*this);
+    set_RT(RImplementation.Target->get_base_rt());
+    set_ZB(RImplementation.Target->get_base_zb());
 
-        ZeroMemory(&stat, sizeof(stat));
-        set_Stencil(FALSE);
-    }
+    ZeroMemory(&stat, sizeof(stat));
+    set_Stencil(FALSE);
 }
 
 void CBackend::Invalidate()
@@ -297,7 +291,6 @@ void CBackend::set_Textures(STextureList* textures_list)
                 {
                     PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
                     load_surf->bind(*this, load_id);
-                    //load_surf->Apply(load_id);
                     load_surf->last_slice = load_surf->curr_slice;
                 }
             }
@@ -321,7 +314,6 @@ void CBackend::set_Textures(STextureList* textures_list)
                 {
                     PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
                     load_surf->bind(*this, load_id);
-                    //load_surf->Apply(load_id);
                 }
             }
         }
@@ -343,7 +335,6 @@ void CBackend::set_Textures(STextureList* textures_list)
                 {
                     PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
                     load_surf->bind(*this, load_id);
-                    //load_surf->Apply(load_id);
                 }
             }
         }
@@ -365,7 +356,6 @@ void CBackend::set_Textures(STextureList* textures_list)
                 {
                     PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
                     load_surf->bind(*this, load_id);
-                    //load_surf->Apply(load_id);
                 }
             }
         }
@@ -387,7 +377,6 @@ void CBackend::set_Textures(STextureList* textures_list)
                 {
                     PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
                     load_surf->bind(*this, load_id);
-                    //load_surf->Apply(load_id);
                 }
             }
         }
@@ -409,7 +398,6 @@ void CBackend::set_Textures(STextureList* textures_list)
                 {
                     PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
                     load_surf->bind(*this, load_id);
-                    //load_surf->Applyload_id);
                 }
             }
         }
@@ -429,7 +417,6 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_ps[_last_ps] = nullptr;
         // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = nullptr;
-        // HW.pDevice->PSSetShaderResources(_last_ps, 1, &pRes);
         SRVSManager.SetPSResource(_last_ps, pRes);
     }
     last_texture_ps = static_cast<s8>(newLastPs);
@@ -444,7 +431,6 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_vs[_last_vs] = nullptr;
         // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = nullptr;
-        // HW.pDevice->VSSetShaderResources(_last_vs, 1, &pRes);
         SRVSManager.SetVSResource(_last_vs, pRes);
     }
     last_texture_vs = static_cast<s8>(newLastVs);
@@ -460,7 +446,6 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = nullptr;
-        // HW.pDevice->GSSetShaderResources(_last_gs, 1, &pRes);
         SRVSManager.SetGSResource(_last_gs, pRes);
     }
     last_texture_gs = static_cast<s8>(newLastGs);
@@ -535,7 +520,6 @@ void CBackend::SetupStates()
     SSManager.SetMaxAnisotropy(ps_r__tf_Anisotropic);
     SSManager.SetMipLODBias(ps_r__tf_Mipbias);
 }
-
 
 // Device dependance
 void CBackend::OnDeviceCreate()

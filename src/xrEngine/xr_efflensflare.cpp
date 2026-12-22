@@ -299,7 +299,6 @@ struct STranspParam
     Fvector P;
     Fvector D;
     float f;
-    // CLensFlare* parent;
     collide::ray_cache* pray_cache;
     float vis;
     float vis_threshold;
@@ -377,7 +376,6 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 
     auto flare = currentEnv.lens_flare;
 
-    // LFState previous_state = m_State;
     switch (m_State)
     {
     case lfsNone:
@@ -403,7 +401,6 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
         }
         break;
     }
-    // Msg ("%6d : [%s] -> [%s]", Device.dwFrame, state_to_string(previous_state), state_to_string(m_State));
     clamp(m_StateBlend, 0.f, 1.f);
 
     if (!m_Current || LightColor.magnitude_rgb() == 0.f)
@@ -525,50 +522,8 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 
     fVisResult *= 1.0f / float(MAX_RAYS);
 
-    // blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
     blend_lerp(fBlend, fVisResult, BLEND_DEC_SPEED, Device.fTimeDelta);
 
-/*
-IGameObject* o_main = g_pWorld->CurrentViewEntity();
-STranspParam TP (&m_ray_cache,Device.vCameraPosition,vSunDir,1000.f,EPS_L);
-collide::ray_defs RD (TP.P,TP.D,TP.f,CDB::OPT_CULL,collide::rqtBoth);
-if (m_ray_cache.result&&m_ray_cache.similar(TP.P,TP.D,TP.f)){
-// similar with previous query == 0
-TP.vis = 0.f;
-}else{
-float _u,_v,_range;
-if (CDB::TestRayTri(TP.P,TP.D,m_ray_cache.verts,_u,_v,_range,false)&&(_range>0 && _range<TP.f)){
-TP.vis = 0.f;
-}else{
-// cache outdated. real query.
-r_dest.r_clear ();
-if (g_pWorld->ObjectSpace.RayQuery (r_dest,RD,material_callback,&TP,NULL,o_main))
-m_ray_cache.result = false ;
-}
-}
-
-blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
-*/
-/*
- IGameObject* o_main = g_pWorld->CurrentViewEntity();
- STranspParam TP (this,Device.vCameraPosition,vSunDir,1000.f,EPS_L);
- collide::ray_defs RD (TP.P,TP.D,TP.f,CDB::OPT_CULL,collide::rqtBoth);
- if (m_ray_cache.result&&m_ray_cache.similar(TP.P,TP.D,TP.f)){
- // similar with previous query == 0
- TP.vis = 0.f;
- }else{
- float _u,_v,_range;
- if (CDB::TestRayTri(TP.P,TP.D,m_ray_cache.verts,_u,_v,_range,false)&&(_range>0 && _range<TP.f)){
- TP.vis = 0.f;
- }else{
- // cache outdated. real query.
- r_dest.r_clear ();
- if (g_pWorld->ObjectSpace.RayQuery (r_dest,RD,material_callback,&TP,NULL,o_main))
- m_ray_cache.result = false ;
- }
- }
- blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
- */
     clamp(fBlend, 0.0f, 1.0f);
 
     // gradient

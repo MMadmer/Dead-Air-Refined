@@ -11,8 +11,6 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
-    //	BOOL	b_HW_smap		= RImplementation.o.HW_smap;
-    //	BOOL	b_HW_PCF		= RImplementation.o.HW_smap_PCF;
     BOOL blend = FALSE; // RImplementation.o.fp16_blend;
     gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
     if (RImplementation.o.sunfilter)
@@ -56,7 +54,6 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_SUN_FAR: // far pass, only stencil clipping performed
-        // C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_far_nomsaa",
@@ -67,19 +64,6 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
                 false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
-        // C.r_Sampler_clw		("s_material",		r2_material		);
-        // C.r_Sampler_rtf		("s_accumulator",	r2_RT_accum		);
-        // C.r_Sampler			("s_lmap",			r2_sunmask		);
-        // if (b_HW_smap)		{
-        //	if (b_HW_PCF)	C.r_Sampler_clf		("s_smap",r2_RT_smap_depth	);
-        //	else			{
-        //		C.r_Sampler_rtf		("s_smap",r2_RT_smap_depth	);
-        //	}
-        //}
-        // else				C.r_Sampler_rtf		("s_smap",r2_RT_smap_surf	);
-        // jitter				(C);
 
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
@@ -107,11 +91,6 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         // C.r_Pass			("null",			"accum_sun",		false,	FALSE,	FALSE);
         C.r_Pass("stub_notransform_aa_AA", "accum_sun_nomsaa", false, FALSE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
-        // C.r_Sampler_clw		("s_material",		r2_material		);
-        // C.r_Sampler_clf		("s_smap",			r2_RT_generic0	);
-        // jitter				(C);
 
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
@@ -136,8 +115,6 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
     else
         RImplementation.m_MSAASample = -1;
 
-    //	BOOL	b_HW_smap		= RImplementation.o.HW_smap;
-    //	BOOL	b_HW_PCF		= RImplementation.o.HW_smap_PCF;
     BOOL blend = FALSE; // RImplementation.o.fp16_blend;
     gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
     if (RImplementation.o.sunfilter)
@@ -150,7 +127,6 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
     {
     case SE_SUN_NEAR: // near pass - enable Z-test to perform depth-clipping
     case SE_SUN_MIDDLE: // middle pass - enable Z-test to perform depth-clipping
-        // C.r_Pass			("null",			"accum_sun_near",	false,	TRUE,	FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_near_msaa_nominmax",
@@ -162,19 +138,6 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
 
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
-        // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
-        // C.r_Sampler_clw		("s_material",		r2_material		);
-        // C.r_Sampler_rtf		("s_accumulator",	r2_RT_accum		);
-        // C.r_Sampler			("s_lmap",			r2_sunmask		);
-        // if (b_HW_smap)		{
-        //	if (b_HW_PCF)	C.r_Sampler_clf		("s_smap",r2_RT_smap_depth	);
-        //	else			{
-        //		C.r_Sampler_rtf		("s_smap",r2_RT_smap_depth	);
-        //	}
-        //}
-        // else				C.r_Sampler_rtf		("s_smap",r2_RT_smap_surf	);
-        // jitter				(C);
 
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
@@ -193,7 +156,6 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_SUN_FAR: // far pass, only stencil clipping performed
-        // C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_far_msaa",
@@ -204,19 +166,6 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
                 false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
-        // C.r_Sampler_clw		("s_material",		r2_material		);
-        // C.r_Sampler_rtf		("s_accumulator",	r2_RT_accum		);
-        // C.r_Sampler			("s_lmap",			r2_sunmask		);
-        // if (b_HW_smap)		{
-        //	if (b_HW_PCF)	C.r_Sampler_clf		("s_smap",r2_RT_smap_depth	);
-        //	else			{
-        //		C.r_Sampler_rtf		("s_smap",r2_RT_smap_depth	);
-        //	}
-        //}
-        // else				C.r_Sampler_rtf		("s_smap",r2_RT_smap_surf	);
-        // jitter				(C);
 
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
@@ -242,11 +191,6 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
         // C.r_Pass			("null",			"accum_sun",		false,	FALSE,	FALSE);
         C.r_Pass("stub_notransform_aa_AA", "accum_sun_msaa", false, FALSE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
-        // C.r_Sampler_clw		("s_material",		r2_material		);
-        // C.r_Sampler_clf		("s_smap",			r2_RT_generic0	);
-        // jitter				(C);
 
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);

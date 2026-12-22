@@ -253,11 +253,6 @@ ICF void CBackend::set_Vertices(gvk::Buffer* _vb, u32 _vb_stride)
         stat.vb++;
         vb = _vb;
         vb_stride = _vb_stride;
-        // CHK_DX           (HW.pDevice->SetStreamSource(0,vb,0,vb_stride));
-        // UINT StreamNumber,
-        // gvk::Buffer * pStreamData,
-        // UINT OffsetInBytes,
-        // UINT Stride
 
         // UINT StartSlot,
         // UINT NumBuffers,
@@ -354,9 +349,6 @@ IC void CBackend::ComputeIndirect(gvk::Buffer* args, u32 offset)
 
 IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
 {
-    // VERIFY(vs);
-    // HW.pDevice->VSSetShader(vs);
-    // HW.pDevice->GSSetShader(0);
 
     gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iIndexCount = GetIndexCount(T, PC);
@@ -392,10 +384,7 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
     StateManager.Apply();
     //  State manager may alter constants
     constants.flush();
-    //  Msg("DrawIndexed: Start");
-    //  Msg("iIndexCount=%d, startI=%d, baseV=%d", iIndexCount, startI, baseV);
     HW.get_context(context_id)->DrawIndexed(iIndexCount, startI, baseV);
-    //  Msg("DrawIndexed: End\n");
 
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
 }
@@ -438,9 +427,6 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
     if (T == gvk::PT_TRIANGLEFAN)
         return;
 
-    // VERIFY(vs);
-    // HW.pDevice->VSSetShader(vs);
-
     gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iVertexCount = GetIndexCount(T, PC);
 
@@ -456,11 +442,7 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
     StateManager.Apply();
     //  State manager may alter constants
     constants.flush();
-    //  Msg("Draw: Start");
-    //  Msg("iVertexCount=%d, startV=%d", iVertexCount, startV);
-    // CHK_DX               (HW.pDevice->DrawPrimitive(T, startV, PC));
     HW.get_context(context_id)->Draw(iVertexCount, startV);
-    //  Msg("Draw: End\n");
     PGO(Msg("PGO:DIP:%dv/%df", 3 * PC, PC));
 }
 
@@ -498,7 +480,6 @@ IC void CBackend::set_Scissor(const Irect* R)
         if (scissor_valid && !scissor_enabled)
             return;
 
-        // CHK_DX       (HW.pDevice->SetRenderState(gvk::RS_SCISSORTESTENABLE,FALSE));
         StateManager.EnableScissoring(FALSE);
         HW.get_context(context_id)->RSSetScissorRects(0, 0);
         scissor_enabled = false;
@@ -555,32 +536,17 @@ IC void CBackend::set_Stencil(
 IC void CBackend::set_Z(u32 _enable)
 {
     StateManager.SetDepthEnable(_enable);
-    // if (z_enable != _enable)
-    //{
-    //  z_enable=_enable;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_ZENABLE, _enable ));
-    //}
 }
 
 IC void CBackend::set_ZFunc(u32 _func)
 {
     StateManager.SetDepthFunc(_func);
-    // if (z_func!=_func)
-    //{
-    //  z_func = _func;
-    //  CHK_DX(HW.pDevice->SetRenderState( gvk::RS_ZFUNC, _func));
-    //}
 }
 
 IC void CBackend::set_AlphaRef(u32 _value)
 {
     //  TODO: Implement rasterizer state update to support alpha ref
     VERIFY(!"Not implemented.");
-    // if (alpha_ref != _value)
-    //{
-    //  alpha_ref = _value;
-    //  CHK_DX(HW.pDevice->SetRenderState(gvk::RS_ALPHAREF,_value));
-    //}
 }
 
 IC void CBackend::set_ColorWriteEnable(u32 _rt, u32 _mask)
@@ -591,13 +557,6 @@ IC void CBackend::set_ColorWriteEnable(u32 _rt, u32 _mask)
 IC void CBackend::set_ColorWriteEnable(u32 _mask)
 {
     StateManager.SetColorWriteEnable(_mask);
-    // if (colorwrite_mask      != _mask)       {
-    //  colorwrite_mask=_mask;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE,   _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE1,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE2,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE3,  _mask   ));
-    //}
 }
 ICF void CBackend::set_CullMode(u32 _mode)
 {
@@ -896,34 +855,6 @@ IC void CBackend::set_Constants(R_constant_table* C)
             }
             HW.get_context(context_id)->CSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
         }
-        /*
-        for (int i=0; i<MaxCBuffers; ++i)
-        {
-            if (m_aPixelConstants[i])
-                tempBuffer[i] = m_aPixelConstants[i]->GetBuffer();
-            else
-                tempBuffer[i] = 0;
-        }
-        HW.pDevice->PSSetConstantBuffers(0, MaxCBuffers, tempBuffer);
-
-        for (int i=0; i<MaxCBuffers; ++i)
-        {
-            if (m_aVertexConstants[i])
-                tempBuffer[i] = m_aVertexConstants[i]->GetBuffer();
-            else
-                tempBuffer[i] = 0;
-        }
-        HW.pDevice->VSSetConstantBuffers(0, MaxCBuffers, tempBuffer);
-
-        for (int i=0; i<MaxCBuffers; ++i)
-        {
-            if (m_aGeometryConstants[i])
-                tempBuffer[i] = m_aGeometryConstants[i]->GetBuffer();
-            else
-                tempBuffer[i] = 0;
-        }
-        HW.pDevice->GSSetConstantBuffers(0, MaxCBuffers, tempBuffer);
-        */
     }
 
     // process constant-loaders

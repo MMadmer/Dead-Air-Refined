@@ -40,7 +40,6 @@ distribution.
 #define DEBUG
 #endif
 
-
 #include <string>
 #define TIXML_STRING xr_string
 
@@ -190,7 +189,6 @@ public:
 
         (For an unformatted stream, use the << operator.)
     */
-    //	virtual void Print( FILE* cfile, int depth ) const = 0;
 
     /**	The world does not agree on whether white space should be kept or
         not. In order to make everyone happy, these global, static functions
@@ -263,9 +261,6 @@ protected:
             return IsWhiteSpace((char)c);
         return false; // Again, only truly correct for English/Latin...but usually works.
     }
-
-// static bool	StreamWhiteSpace( std::istream * in, TIXML_STRING * tag );
-// static bool StreamTo( std::istream * in, int character, TIXML_STRING * tag );
 
     /*	Reads an XML name into the string provided. Returns
         a pointer just past the last character of the name,
@@ -392,7 +387,6 @@ public:
     /** An input stream operator, for every class. Tolerant of newlines and
         formatting, but doesn't expect them.
     */
-    //	    friend std::istream& operator >> (std::istream& in, TiXmlNode& base);
 
     /** An output stream operator, for every class. Note that this outputs
         without any newlines or formatting, as opposed to Print(), which
@@ -410,7 +404,6 @@ public:
         A TiXmlDocument will read nodes until it reads a root element, and
         all the children of that root element.
     */
-    //	    friend std::ostream& operator<< (std::ostream& out, const TiXmlNode& base);
 
     /// Appends the XML node or attribute to a xr_string.
     friend xr_string& operator<<(xr_string& out, const TiXmlNode& base);
@@ -768,26 +761,16 @@ public:
     /// Construct an empty attribute.
     TiXmlAttribute() : TiXmlBase(), prev(0), next(0)
     {
-        //		document = 0;
     }
 
     //#ifdef TIXML_USE_STL
     ///// xr_string constructor.
-    // TiXmlAttribute( const xr_string& _name, const xr_string& _value )
-    //{
-    //	name = _name;
-    //	value = _value;
-    //	document = 0;
-    //	prev = next = 0;
-    //}
-    //#endif
 
     /// Construct an attribute with a name and value.
     TiXmlAttribute(const char* _name, const char* _value)
     {
         name = _name;
         value = _value;
-        //		document = 0;
         prev = next = 0;
     }
 
@@ -826,10 +809,6 @@ public:
     const TiXmlAttribute* Next() const;
     TiXmlAttribute* Next() { return const_cast<TiXmlAttribute*>((const_cast<const TiXmlAttribute*>(this))->Next()); }
     /// Get the previous sibling attribute in the DOM. Returns null at beginning.
-    // const TiXmlAttribute* Previous() const;
-    // TiXmlAttribute* Previous() {
-    //	return const_cast< TiXmlAttribute* >( (const_cast< const TiXmlAttribute* >(this))->Previous() );
-    //}
 
     bool operator==(const TiXmlAttribute& rhs) const { return rhs.name == name; }
     bool operator<(const TiXmlAttribute& rhs) const { return name < rhs.name; }
@@ -1272,7 +1251,6 @@ public:
         errorId = 0;
         errorDesc.clear();
         errorLocation.row = errorLocation.col = 0;
-        // errorLocation.last = 0;
     }
 
     void SetError(int err, const char* errorLocation, TiXmlParsingData* prevData, TiXmlEncoding encoding);

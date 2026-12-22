@@ -252,8 +252,6 @@ void CAI_Stalker::select_items()
 
 void CAI_Stalker::update_sell_info()
 {
-    //	if (m_sell_info_actuality)
-    //		return;
 
     m_sell_info_actuality = true;
     m_temp_items.clear();

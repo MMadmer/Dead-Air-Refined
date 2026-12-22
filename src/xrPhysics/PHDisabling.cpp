@@ -155,9 +155,6 @@ void CPHDisablingTranslational::UpdateL1()
     const dReal* position = dBodyGetPosition(body);
     const dReal* velocity = dBodyGetLinearVel(body);
     CPHDisablingBase::UpdateValues(*(Fvector*)position, *(Fvector*)velocity);
-    // float			velocity_param		=	m_mean_velocity		.Update(* (Fvector*) position)		;
-    // float			acceleration_param	=	m_mean_acceleration	.Update(* (Fvector*) velocity)		;
-    // CheckState						(m_stateL1,velocity_param*m_frames,acceleration_param*m_frames) ;
 }
 
 void CPHDisablingTranslational::set_DisableParams(const SAllDDOParams& params)
@@ -188,8 +185,6 @@ void CPHDisablingRotational::UpdateL1()
     vrotation.set(rotation[9], rotation[2], rotation[4]);
 
     CPHDisablingBase::UpdateValues(vrotation, *(Fvector*)velocity);
-    // float			velocity_param		=	m_mean_velocity		.Update	(			 vrotation	)	;
-    // float			acceleration_param	=	m_mean_acceleration	.Update	(* (Fvector*) velocity	)	;
 
     // CheckState									(m_stateL1,velocity_param,acceleration_param)		;
 }

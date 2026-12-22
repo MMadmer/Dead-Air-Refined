@@ -14,7 +14,7 @@
 #include "entity_alive.h"
 #include "EntityCondition.h"
 #include "InventoryOwner.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "ui/UIActorMenu.h"
 
 CEatableItem::CEatableItem() : m_fWeightFull(0), m_fWeightEmpty(0)
@@ -88,8 +88,7 @@ void CEatableItem::OnH_A_Independent()
     inherited::OnH_A_Independent();
     if (!Useful())
     {
-        if (object().Local() && OnServer())
-            object().DestroyObject();
+        object().DestroyObject();
     }
 }
 
@@ -125,14 +124,6 @@ bool CEatableItem::UseBy(CEntityAlive* entity_alive)
             B.Load(m_physic_item->cNameSect(), (EBoostParams)i);
             entity_alive->conditions().ApplyBooster(B, m_physic_item->cNameSect());
         }
-    }
-
-    if (!IsGameTypeSingle() && OnServer())
-    {
-        NET_Packet tmp_packet;
-        CGameObject::u_EventGen(tmp_packet, GEG_PLAYER_USE_BOOSTER, entity_alive->ID());
-        tmp_packet.w_u16(object_id());
-        Level().Send(tmp_packet);
     }
 
     // If uses 255, then skip the decrement for infinite usages

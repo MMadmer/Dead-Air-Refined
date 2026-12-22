@@ -19,7 +19,6 @@
  (http://hms.upenn.edu/software/ik/ik.html) for the software license
   agreement.
 
-
   THE UNIVERSITY OF PENNSYLVANIA SPECIFICALLY DISCLAIM ANY
   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
   WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -44,7 +43,6 @@ inline float asin1(float x)
 {
     if (_abs(x) > 1.0f)
     {
-        //	printf("Domain error in asin1 %lf\n", x);
         x = (x > 0.f) ? 1.0f : -1.0f;
     }
     return angle_normalize(asin(x));
@@ -55,7 +53,6 @@ inline float asin2(float x)
 {
     if (_abs(x) > 1.0f)
     {
-        //	printf("Domain error in asin2 %lf\n", x);
         x = (x > 0) ? 1.0f : -1.0f;
     }
     return angle_normalize(M_PI - asin(x));
@@ -66,7 +63,6 @@ inline float acos1(float x)
 {
     if (_abs(x) > 1.0f)
     {
-        //	printf("Domain error in acos1 %lf\n", x);
         x = (x > 0) ? 1.0f : -1.0f;
     }
     return angle_normalize(acos(x));
@@ -77,7 +73,6 @@ inline float acos2(float x)
 {
     if (_abs(x) > 1.0f)
     {
-        //	printf("Domain error in acos2 %lf\n", x);
         x = (x > 0) ? 1.0f : -1.0f;
     }
     return angle_normalize(-acos(x));
@@ -193,21 +188,6 @@ public:
 //
 // neg_interval indicates an angle interval for psi in which
 // sin(x) or cos(x) is negative
-
-//
-// A complex joint limit is one of the form
-//
-// sin(theta)*sin(gamma) = a1*cos(psi) + b1*sin(psi) + c1
-// cos(theta)*sin(gamma) = a2*cos(psi) + b2*sin(psi) + c2
-// cos(gamma) = a3*cos(psi) + b3*sin(psi) + c3
-
-//
-// or of the form
-//
-// sin(theta)*cos(gamma) = a1*cos(psi) + b1*sin(psi) + c1
-// cos(theta)*cos(gamma) = a2*cos(psi) + b2*sin(psi) + c2
-// sin(gamma) = a3*cos(psi) + b3*sin(psi) + c3
-//
 
 class ComplexJtLimit
 {

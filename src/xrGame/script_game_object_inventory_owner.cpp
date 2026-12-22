@@ -13,7 +13,7 @@
 #include "Actor.h"
 #include "Level.h"
 #include "date_time.h"
-#include "UIGameSP.h"
+#include "GameUI.h"
 #include "restricted_object.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "attachable_item.h"
@@ -80,26 +80,26 @@ bool CScriptGameObject::DisableInfoPortion(LPCSTR info_id)
 
 void _AddIconedTalkMessage(pcstr text, pcstr texture_name, const Frect& tex_rect, pcstr templ_name)
 {
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->AddIconedMessage(
+        gameUi->TalkMenu->AddIconedMessage(
             text, texture_name, tex_rect, templ_name ? templ_name : "iconed_answer_item");
     }
 }
 
 void _AddIconedTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name)
 {
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->AddIconedMessage(
+        gameUi->TalkMenu->AddIconedMessage(
             caption, text, texture_name, templ_name ? templ_name : "iconed_answer_item");
     }
 }
@@ -357,7 +357,7 @@ bool CScriptGameObject::MarkedDropped(CScriptGameObject* item)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject::MarkedDropped non-CInventoryOwner object !!!");
-        return (false);
+        return false;
     }
 
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&item->object());
@@ -365,7 +365,7 @@ bool CScriptGameObject::MarkedDropped(CScriptGameObject* item)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject::MarkedDropped non-CInventoryItem object !!!");
-        return (false);
+        return false;
     }
 
     return (!!inventory_item->GetDropManual());
@@ -647,7 +647,6 @@ void CScriptGameObject::SetCommunityGoodwill_obj(LPCSTR community, int goodwill)
 int CScriptGameObject::GetAttitude(CScriptGameObject* pToWho)
 {
     CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());
-    //VERIFY(pInventoryOwner);
 	if (!pInventoryOwner)
 	{
 		GEnv.ScriptEngine->script_log(LuaMessageType::Error, "GetAttitude available only for InventoryOwner");
@@ -882,13 +881,13 @@ void CScriptGameObject::SwitchToTrade()
         return;
 
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->SwitchToTrade();
+        gameUi->TalkMenu->SwitchToTrade();
     }
 }
 
@@ -899,13 +898,13 @@ void CScriptGameObject::SwitchToUpgrade()
         return;
 
     //только если находимся в режиме single
-    CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!pGameSP)
+    CGameUI* gameUi = CurrentGameUI();
+    if (!gameUi)
         return;
 
-    if (pGameSP->TalkMenu->IsShown())
+    if (gameUi->TalkMenu->IsShown())
     {
-        pGameSP->TalkMenu->SwitchToUpgrade();
+        gameUi->TalkMenu->SwitchToUpgrade();
     }
 }
 
@@ -921,7 +920,6 @@ void CScriptGameObject::AllowBreakTalkDialog(bool b)
 void CScriptGameObject::RunTalkDialog(CScriptGameObject* pToWho, bool disable_break)
 {
     CActor* pActor = smart_cast<CActor*>(&object());
-    //	R_ASSERT2(pActor, "RunTalkDialog applicable only for actor");
 
     if (!pActor)
     {
@@ -967,7 +965,6 @@ void CScriptGameObject::add_restrictions(LPCSTR out, LPCSTR in)
         return;
     }
 
-    //	Msg	( "object[%s] add_restrictions( \"%s\", \"%s\" )", monster->cName().c_str(), out, in );
     monster->movement().restrictions().add_restrictions(out, in);
 }
 
@@ -981,7 +978,6 @@ void CScriptGameObject::remove_restrictions(LPCSTR out, LPCSTR in)
         return;
     }
 
-    //	Msg	( "object[%s] remove_restrictions( \"%s\", \"%s\" )", monster->cName().c_str(), out, in );
     monster->movement().restrictions().remove_restrictions(out, in);
 }
 
@@ -995,7 +991,6 @@ void CScriptGameObject::remove_all_restrictions()
         return;
     }
 
-    //	Msg	( "object[%s] remove_all_restrictions( )", monster->cName().c_str() );
     monster->movement().restrictions().remove_all_restrictions();
 }
 
@@ -1054,7 +1049,7 @@ bool CScriptGameObject::accessible_position(const Fvector& position)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CRestrictedObject : cannot access class member accessible!");
-        return (false);
+        return false;
     }
     return (monster->movement().restrictions().accessible(position));
 }
@@ -1066,7 +1061,7 @@ bool CScriptGameObject::accessible_vertex_id(u32 level_vertex_id)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CRestrictedObject : cannot access class member accessible!");
-        return (false);
+        return false;
     }
     if (!ai().level_graph().valid_vertex_id(level_vertex_id))
         return false;
@@ -1112,7 +1107,7 @@ bool CScriptGameObject::attachable_item_enabled() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAttachableItem : cannot access class member attachable_item_enabled!");
-        return (false);
+        return false;
     }
     return (attachable_item->enabled());
 }
@@ -1145,7 +1140,7 @@ bool CScriptGameObject::night_vision_enabled() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CActor or CTorch : cannot access class member night_vision_enabled!");
-        return (false);
+        return false;
     }
     return (torch->GetNightVisionStatus());
 }
@@ -1314,7 +1309,7 @@ bool CScriptGameObject::torch_enabled() const
     if (!torch)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CTorch : cannot access class member torch_enabled!");
-        return (false);
+        return false;
     }
     return (torch->torch_active());
 }
@@ -1405,7 +1400,7 @@ int CScriptGameObject::Weapon_GrenadeLauncher_Status()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CWeapon : cannot access class member Weapon_GrenadeLauncher_Status!");
-        return (false);
+        return false;
     }
     return (int)weapon->get_GrenadeLauncherStatus();
 }
@@ -1417,7 +1412,7 @@ int CScriptGameObject::Weapon_Scope_Status()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CWeapon : cannot access class member Weapon_Scope_Status!");
-        return (false);
+        return false;
     }
     return (int)weapon->get_ScopeStatus();
 }
@@ -1429,7 +1424,7 @@ int CScriptGameObject::Weapon_Silencer_Status()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CWeapon : cannot access class member Weapon_Silencer_Status!");
-        return (false);
+        return false;
     }
     return (int)weapon->get_SilencerStatus();
 }
@@ -1441,7 +1436,7 @@ bool CScriptGameObject::Weapon_IsGrenadeLauncherAttached()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CWeapon : cannot access class member Weapon_IsGrenadeLauncherAttached!");
-        return (false);
+        return false;
     }
     return weapon->IsGrenadeLauncherAttached();
 }
@@ -1453,7 +1448,7 @@ bool CScriptGameObject::Weapon_IsScopeAttached()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CWeapon : cannot access class member Weapon_IsScopeAttached!");
-        return (false);
+        return false;
     }
     return weapon->IsScopeAttached();
 }
@@ -1465,7 +1460,7 @@ bool CScriptGameObject::Weapon_IsSilencerAttached()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CWeapon : cannot access class member Weapon_IsSilencerAttached!");
-        return (false);
+        return false;
     }
     return weapon->IsSilencerAttached();
 }
@@ -1511,9 +1506,6 @@ CScriptGameObject* CScriptGameObject::item_in_slot(u32 slot_id) const
             LuaMessageType::Error, "CInventoryOwner : cannot access class member item_in_slot!");
         return (nullptr);
     }
-
-    if (pSettingsGrizzly->read_if_exists<bool>("compatibility", "minus_one_slot_ordering", ShadowOfChernobylMode || ClearSkyMode))
-        ++slot_id;
 
     CInventoryItem* result = inventory_owner->inventory().ItemFromSlot((u16)slot_id);
     return (result ? result->object().lua_game_object() : nullptr);
@@ -1590,7 +1582,7 @@ bool CScriptGameObject::movement_enabled()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member movement_enabled!");
-        return (false);
+        return false;
     }
 
     return (monster->movement().enabled());
@@ -1603,7 +1595,7 @@ bool CScriptGameObject::can_throw_grenades() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member can_throw_grenades!");
-        return (false);
+        return false;
     }
 
     return (stalker->can_throw_grenades());
@@ -1734,7 +1726,7 @@ bool CScriptGameObject::special_danger_move()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member special_danger_move!");
-        return (false);
+        return false;
     }
 
     return (stalker->animation().special_danger_move());
@@ -1760,7 +1752,7 @@ bool CScriptGameObject::sniper_update_rate() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member sniper_update_rate!");
-        return (false);
+        return false;
     }
 
     return (stalker->sniper_update_rate());
@@ -1786,7 +1778,7 @@ bool CScriptGameObject::sniper_fire_mode() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member sniper_fire_mode!");
-        return (false);
+        return false;
     }
 
     return (stalker->sniper_fire_mode());
@@ -1874,7 +1866,7 @@ bool CScriptGameObject::suitable_smart_cover(CScriptGameObject* object)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker::suitable_smart_cover null smart cover specified!");
-        return (false);
+        return false;
     }
 
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&this->object());
@@ -1882,7 +1874,7 @@ bool CScriptGameObject::suitable_smart_cover(CScriptGameObject* object)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member suitable_smart_cover!");
-        return (false);
+        return false;
     }
 
     smart_cover::object const* const smart_object = smart_cast<smart_cover::object const*>(&object->object());
@@ -1890,12 +1882,12 @@ bool CScriptGameObject::suitable_smart_cover(CScriptGameObject* object)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : suitable_smart_cover: passed non-smart_cover object!");
-        return (false);
+        return false;
     }
 
     smart_cover::cover const& cover = smart_object->get_cover();
     if (!cover.can_fire())
-        return (true);
+        return true;
 
     CInventoryItem const* inventory_item = stalker->inventory().ActiveItem();
     if (inventory_item)
@@ -1903,7 +1895,7 @@ bool CScriptGameObject::suitable_smart_cover(CScriptGameObject* object)
 
     CInventoryItem const* best_weapon = stalker->best_weapon();
     if (!best_weapon)
-        return (false);
+        return false;
 
     return (best_weapon->BaseSlot() == INV_SLOT_3);
 }
@@ -1928,7 +1920,7 @@ bool CScriptGameObject::take_items_enabled() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member take_items_enabled!");
-        return (false);
+        return false;
     }
 
     return (stalker->take_items_enabled());
@@ -1966,7 +1958,7 @@ bool CScriptGameObject::death_sound_enabled() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member death_sound_enabled!");
-        return (false);
+        return false;
     }
 
     return (stalker->death_sound_enabled());
@@ -2022,7 +2014,6 @@ bool CScriptGameObject::is_door_blocked_by_npc() const
     VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
     return ai().doors().is_door_blocked(m_door);
 }
-
 
 //Alundaio: Methods for exporting the ability to detach/attach addons for magazined weapons
 void CScriptGameObject::Weapon_AddonAttach(CScriptGameObject* item)
@@ -2525,7 +2516,6 @@ void CScriptGameObject::SetActorJumpSpeed(float jump_speed)
         return;
     }
     pActor->m_fJumpSpeed = jump_speed;
-    //character_physics_support()->movement()->SetJumpUpVelocity(m_fJumpSpeed);
 }
 
 float CScriptGameObject::GetActorSprintKoef() const

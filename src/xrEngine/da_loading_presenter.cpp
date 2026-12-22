@@ -57,8 +57,12 @@ float da_loading_presenter_volume()
 bool da_loading_presenter_usable()
 {
     const DaLoadingBackend* p = presenter;
-    return psLoadingScreenAsync && !GEnv.isDedicatedServer && psDeviceMode.WindowStyle != rsFullscreen && !presenter_failed &&
-        !(p && p->failed()) && presenter_factory.load() && Device.GetApplicationWindowHandle();
+    return psLoadingScreenAsync &&
+        psDeviceMode.WindowStyle != rsFullscreen &&
+        !presenter_failed &&
+        !(p && p->failed()) &&
+        presenter_factory.load() &&
+        Device.GetApplicationWindowHandle();
 }
 
 void da_loading_presenter_publish(const DaLoadingScene& scene)

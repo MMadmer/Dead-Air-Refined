@@ -9,7 +9,6 @@
 #include "StdAfx.h"
 
 #ifndef PURE_DYNAMIC_CAST
-#ifdef XRGAME_EXPORTS
 #include "Include/xrRender/rendervisual.h"
 #include "alife_space.h"
 #include "hit.h"
@@ -20,7 +19,6 @@
 #include "customzone.h"
 #include "weapon.h"
 #include "cameraeffector.h"
-#endif
 #include "xrServer_Objects_ALife_Monsters.h"
 #endif
 

@@ -21,10 +21,9 @@
 #include "character_info.h"
 #include "CustomOutfit.h"
 #include "ActorCondition.h"
-#include "UIGameCustom.h"
+#include "GameUI.h"
 #include "xrPhysics/matrix_utils.h"
 #include "clsid_game.h"
-#include "game_cl_base_weapon_usage_statistic.h"
 #include "Grenade.h"
 #include "Torch.h"
 
@@ -46,7 +45,6 @@
 #include "Level.h"
 #include "GamePersistent.h"
 #include "game_cl_base.h"
-#include "game_cl_single.h"
 #include "xrMessages.h"
 #include "xrCDB/Intersect.hpp"
 
@@ -91,10 +89,6 @@
 //Alundaio
 #include "script_hit.h"
 //-Alundaio
-
-//const u32 patch_frames = 50;
-//const float respawn_delay = 1.f;
-//const float respawn_auto = 7.f;
 
 constexpr float default_feedback_duration = 0.2f;
 
@@ -145,7 +139,7 @@ float psCursorIntensityStep = 0.5f;
 
 int psActorSleepTime = 1;
 
-CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
+CActor::CActor() : CEntityAlive()
 {
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
@@ -222,15 +216,11 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
     m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
-    pStatGraph = nullptr;
-
     m_pActorEffector = nullptr;
 
     SetZoomAimingMode(false);
 
     m_fSprintFactor = 4.f;
-
-    // hFriendlyIndicator.create(FVF::F_LIT,RCache.Vertex.Buffer(),RCache.QuadIB);
 
     m_pUsableObject = nullptr;
 
@@ -239,16 +229,13 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
     m_vehicle_anims = xr_new<SActorVehicleAnims>();
     //-Alundaio
     m_entity_condition = nullptr;
-    m_iLastHitterID = u16(-1);
-    m_iLastHittingWeaponID = u16(-1);
     m_statistic_manager = nullptr;
     //-----------------------------------------------------------------------------------
-    m_memory = GEnv.isDedicatedServer ? nullptr : xr_new<CActorMemory>(this);
+    m_memory = xr_new<CActorMemory>(this);
     m_bOutBorder = false;
     m_hit_probability = 1.f;
     m_feel_touch_characters = 0;
     //-----------------------------------------------------------------------------------
-    m_dwILastUpdateTime = 0;
 
     m_location_manager = xr_new<CLocationManager>(this);
     m_block_sprint_counter = 0;
@@ -279,7 +266,6 @@ CActor::~CActor()
 #ifdef DEBUG
     Device.seqRender.Remove(this);
 #endif
-    // xr_delete(Weapons);
     for (auto& camera : cameras)
         xr_delete(camera);
 
@@ -310,8 +296,7 @@ void CActor::reinit()
     material().reinit();
 
     m_pUsableObject = nullptr;
-    if (!GEnv.isDedicatedServer)
-        memory().reinit();
+    memory().reinit();
 
     set_input_external_handler(nullptr);
     m_time_lock_accel = 0;
@@ -323,8 +308,7 @@ void CActor::reload(LPCSTR section)
     CInventoryOwner::reload(section);
     material().reload(section);
     CStepManager::reload(section);
-    if (!GEnv.isDedicatedServer)
-        memory().reload(section);
+    memory().reload(section);
     m_location_manager->reload(section);
 }
 void set_box(LPCSTR section, CPHMovementControl& mc, u32 box_num)
@@ -349,8 +333,7 @@ void CActor::Load(LPCSTR section)
     CInventoryOwner::Load(section);
     m_location_manager->Load(section);
 
-    if (GameID() == eGameIDSingle)
-        OnDifficultyChanged();
+    OnDifficultyChanged();
     //////////////////////////////////////////////////////////////////////////
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -363,31 +346,7 @@ void CActor::Load(LPCSTR section)
     // m_PhysicMovementControl: General
     // m_PhysicMovementControl->SetParent		(this);
 
-    /*
-    Fbox	bb;Fvector	vBOX_center,vBOX_size;
-    // m_PhysicMovementControl: BOX
-    vBOX_center= pSettings->r_fvector3	(section,"ph_box2_center"	);
-    vBOX_size	= pSettings->r_fvector3	(section,"ph_box2_size"		);
-    bb.set	(vBOX_center,vBOX_center); bb.grow(vBOX_size);
-    character_physics_support()->movement()->SetBox		(2,bb);
-
-    // m_PhysicMovementControl: BOX
-    vBOX_center= pSettings->r_fvector3	(section,"ph_box1_center"	);
-    vBOX_size	= pSettings->r_fvector3	(section,"ph_box1_size"		);
-    bb.set	(vBOX_center,vBOX_center); bb.grow(vBOX_size);
-    character_physics_support()->movement()->SetBox		(1,bb);
-
-    // m_PhysicMovementControl: BOX
-    vBOX_center= pSettings->r_fvector3	(section,"ph_box0_center"	);
-    vBOX_size	= pSettings->r_fvector3	(section,"ph_box0_size"		);
-    bb.set	(vBOX_center,vBOX_center); bb.grow(vBOX_size);
-    character_physics_support()->movement()->SetBox		(0,bb);
-    */
-
     //// m_PhysicMovementControl: Foots
-    // Fvector	vFOOT_center= pSettings->r_fvector3	(section,"ph_foot_center"	);
-    // Fvector	vFOOT_size	= pSettings->r_fvector3	(section,"ph_foot_size"		);
-    // bb.set	(vFOOT_center,vFOOT_center); bb.grow(vFOOT_size);
     ////m_PhysicMovementControl->SetFoots	(vFOOT_center,vFOOT_size);
 
     // m_PhysicMovementControl: Crash speed and mass
@@ -518,48 +477,45 @@ void CActor::Load(LPCSTR section)
 
     character_physics_support()->in_Load(section);
 
-    if (!GEnv.isDedicatedServer)
+    string256 buf;
+
+    cpcstr hit_snd_sect = pSettings->r_string(section, "hit_sounds");
+    for (int hit_type = 0; hit_type < (int)ALife::eHitTypeMax; ++hit_type)
     {
-        string256 buf;
 
-        cpcstr hit_snd_sect = pSettings->r_string(section, "hit_sounds");
-        for (int hit_type = 0; hit_type < (int)ALife::eHitTypeMax; ++hit_type)
+        cpcstr hit_name = ALife::g_cafHitType2String((ALife::EHitType)hit_type);
+        pcstr hit_snds = READ_IF_EXISTS(pSettings, r_string, hit_snd_sect, hit_name, "");
+
+        // Older Dead Air configs use the regular strike sounds for physical impacts.
+        if (!hit_snds[0] && hit_type == ALife::eHitTypePhysicStrike)
+            hit_snds = READ_IF_EXISTS(pSettings, r_string, hit_snd_sect, "strike", "");
+
+        const int cnt = _GetItemCount(hit_snds);
+        if (cnt == 0)
         {
-
-            cpcstr hit_name = ALife::g_cafHitType2String((ALife::EHitType)hit_type);
-            pcstr hit_snds = READ_IF_EXISTS(pSettings, r_string, hit_snd_sect, hit_name, "");
-
-            // Older Dead Air configs use the regular strike sounds for physical impacts.
-            if (!hit_snds[0] && hit_type == ALife::eHitTypePhysicStrike)
-                hit_snds = READ_IF_EXISTS(pSettings, r_string, hit_snd_sect, "strike", "");
-
-            const int cnt = _GetItemCount(hit_snds);
-            if (cnt == 0)
-            {
-                Msg("~ [%s] is missing sounds for type [%s]", hit_snd_sect, hit_name);
-            }
-            sndHit[hit_type].reserve(cnt);
-            for (int i = 0; i < cnt; ++i)
-            {
-                sndHit[hit_type].emplace_back().create(_GetItem(hit_snds, i, buf), st_Effect, sg_SourceType);
-            }
+            Msg("~ [%s] is missing sounds for type [%s]", hit_snd_sect, hit_name);
         }
-
-        sndDie[0].create(strconcat(buf, cName().c_str(), "\\die0"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-        sndDie[1].create(strconcat(buf, cName().c_str(), "\\die1"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-        sndDie[2].create(strconcat(buf, cName().c_str(), "\\die2"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-        sndDie[3].create(strconcat(buf, cName().c_str(), "\\die3"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-
-        m_HeavyBreathSnd.create(
-            pSettings->r_string(section, "heavy_breath_snd"), st_Effect, SOUND_TYPE_MONSTER_INJURING);
-        m_BloodSnd.create(pSettings->r_string(section, "heavy_blood_snd"), st_Effect, SOUND_TYPE_MONSTER_INJURING);
-        if (!pSettings->line_exist(section, "heavy_danger_snd"))
-            m_DangerSnd = m_BloodSnd;
-        else
+        sndHit[hit_type].reserve(cnt);
+        for (int i = 0; i < cnt; ++i)
         {
-            m_DangerSnd.create(pSettings->r_string(section, "heavy_danger_snd"),
-                st_Effect, SOUND_TYPE_MONSTER_INJURING);
+            sndHit[hit_type].emplace_back().create(_GetItem(hit_snds, i, buf), st_Effect, sg_SourceType);
         }
+    }
+
+    sndDie[0].create(strconcat(buf, cName().c_str(), "\\die0"), st_Effect, SOUND_TYPE_MONSTER_DYING);
+    sndDie[1].create(strconcat(buf, cName().c_str(), "\\die1"), st_Effect, SOUND_TYPE_MONSTER_DYING);
+    sndDie[2].create(strconcat(buf, cName().c_str(), "\\die2"), st_Effect, SOUND_TYPE_MONSTER_DYING);
+    sndDie[3].create(strconcat(buf, cName().c_str(), "\\die3"), st_Effect, SOUND_TYPE_MONSTER_DYING);
+
+    m_HeavyBreathSnd.create(
+        pSettings->r_string(section, "heavy_breath_snd"), st_Effect, SOUND_TYPE_MONSTER_INJURING);
+    m_BloodSnd.create(pSettings->r_string(section, "heavy_blood_snd"), st_Effect, SOUND_TYPE_MONSTER_INJURING);
+    if (!pSettings->line_exist(section, "heavy_danger_snd"))
+        m_DangerSnd = m_BloodSnd;
+    else
+    {
+        m_DangerSnd.create(pSettings->r_string(section, "heavy_danger_snd"),
+            st_Effect, SOUND_TYPE_MONSTER_INJURING);
     }
     if (psActorFlags.test(AF_PSP))
         cam_Set(eacLookAt);
@@ -584,8 +540,6 @@ void CActor::Load(LPCSTR section)
     LPCSTR default_outfit = READ_IF_EXISTS(pSettings, r_string, section, "default_outfit", 0);
     SetDefaultVisualOutfit(default_outfit);
 
-    invincibility_fire_shield_1st = READ_IF_EXISTS(pSettings, r_string, section, "Invincibility_Shield_1st", 0);
-    invincibility_fire_shield_3rd = READ_IF_EXISTS(pSettings, r_string, section, "Invincibility_Shield_3rd", 0);
     //-----------------------------------------
     m_AutoPickUp_AABB =
         READ_IF_EXISTS(pSettings, r_fvector3, section, "AutoPickUp_AABB", Fvector().set(0.02f, 0.02f, 0.02f));
@@ -600,7 +554,6 @@ void CActor::Load(LPCSTR section)
     m_sInventoryItemUseAction = "inventory_item_use";
     m_sInventoryBoxUseAction = "inventory_box_use";
     //---------------------------------------------------------------------
-    m_sHeadShotParticle = READ_IF_EXISTS(pSettings, r_string, section, "HeadShotParticle", 0);
 }
 
 void CActor::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
@@ -638,36 +591,7 @@ void CActor::Hit(SHit* pHDS)
     if (!g_Alive())
         bPlaySound = false;
 
-    if (!IsGameTypeSingle() && !GEnv.isDedicatedServer)
-    {
-        game_PlayerState* ps = Game().GetPlayerByGameID(ID());
-        if (ps && ps->testFlag(GAME_PLAYER_FLAG_INVINCIBLE))
-        {
-            bPlaySound = false;
-            if (Device.dwFrame != last_hit_frame && HDS.bone() != BI_NONE)
-            {
-                // вычислить позицию и направленность партикла
-                Fmatrix pos;
-
-                CParticlesPlayer::MakeXFORM(this, HDS.bone(), HDS.dir, HDS.p_in_bone_space, pos);
-
-                // установить particles
-                CParticlesObject* ps = nullptr;
-
-                if (eacFirstEye == cam_active && this == Level().CurrentEntity())
-                    ps = CParticlesObject::Create(invincibility_fire_shield_1st, TRUE);
-                else
-                    ps = CParticlesObject::Create(invincibility_fire_shield_3rd, TRUE);
-
-                ps->UpdateParent(pos, Fvector().set(0.f, 0.f, 0.f));
-                GamePersistent().ps_schedule_play(ps);
-            };
-        };
-
-        last_hit_frame = Device.dwFrame;
-    };
-
-    if (!GEnv.isDedicatedServer && !sndHit[HDS.hit_type].empty() && conditions().PlayHitSound(pHDS))
+    if (!sndHit[HDS.hit_type].empty() && conditions().PlayHitSound(pHDS))
     {
         ref_sound& S = sndHit[HDS.hit_type][Random.randI(sndHit[HDS.hit_type].size())];
         bool b_snd_hit_playing = sndHit[HDS.hit_type].end() !=
@@ -675,7 +599,7 @@ void CActor::Hit(SHit* pHDS)
 
         if (ALife::eHitTypeExplosion == HDS.hit_type)
         {
-            if (this == Level().CurrentControlEntity())
+            if (this == Level().CurrentEntity())
             {
                 S.set_volume(10.0f);
                 if (!m_sndShockEffector)
@@ -739,7 +663,7 @@ void CActor::Hit(SHit* pHDS)
 
     // Feedback with low freq for a little,
     // feedback with high freq rest of the time.
-    if (!GEnv.isDedicatedServer && ALife::eHitTypeExplosion == HDS.hit_type)
+    if (ALife::eHitTypeExplosion == HDS.hit_type)
     {
         m_controller_feedback =
         {
@@ -751,7 +675,7 @@ void CActor::Hit(SHit* pHDS)
         };
     }
 
-    if (!GEnv.isDedicatedServer && !m_sndShockEffector)
+    if (!m_sndShockEffector)
     {
         pInput->Feedback(CInput::FeedbackController, low_freq_feedback, high_freq_feedback, feedback_duration);
     }
@@ -760,14 +684,12 @@ void CActor::Hit(SHit* pHDS)
     m_hit_slowmo = conditions().HitSlowmo(pHDS);
 
     //---------------------------------------------------------------
-    if ((Level().CurrentViewEntity() == this) && !GEnv.isDedicatedServer && (HDS.hit_type == ALife::eHitTypeFireWound))
+    if ((Level().CurrentViewEntity() == this) && (HDS.hit_type == ALife::eHitTypeFireWound))
     {
-        IGameObject* pLastHitter = Level().Objects.net_Find(m_iLastHitterID);
-        IGameObject* pLastHittingWeapon = Level().Objects.net_Find(m_iLastHittingWeaponID);
-        HitSector(pLastHitter, pLastHittingWeapon);
+        HitSector(HDS.who, Level().Objects.net_Find(HDS.weaponID));
     }
 
-    if ((mstate_real & mcSprint) && Level().CurrentControlEntity() == this && conditions().DisableSprint(pHDS))
+    if ((mstate_real & mcSprint) && Level().CurrentEntity() == this && conditions().DisableSprint(pHDS))
     {
         bool const is_special_burn_hit_2_self = (pHDS->who == this) && (pHDS->boneID == BI_NONE) &&
             ((pHDS->hit_type == ALife::eHitTypeBurn) || (pHDS->hit_type == ALife::eHitTypeLightBurn));
@@ -777,7 +699,7 @@ void CActor::Hit(SHit* pHDS)
         }
     }
     // the stock hit mark is the damage indicator's when that is on
-    if (!GEnv.isDedicatedServer && !m_disabled_hitmarks && !g_dar_damage_indicator)
+    if (!m_disabled_hitmarks && !g_dar_damage_indicator)
     {
         bool b_fireWound = (pHDS->hit_type == ALife::eHitTypeFireWound || pHDS->hit_type == ALife::eHitTypeWound_2);
         b_initiated = b_initiated && (pHDS->hit_type == ALife::eHitTypeStrike);
@@ -786,102 +708,56 @@ void CActor::Hit(SHit* pHDS)
             HitMark(HDS.damage(), HDS.dir, HDS.who, HDS.bone(), HDS.p_in_bone_space, HDS.impulse, HDS.hit_type);
     }
 
-    if (IsGameTypeSingle())
+    if (GodMode())
     {
-        if (GodMode())
-        {
-            HDS.power = 0.0f;
-            inherited::Hit(&HDS);
-            return;
-        }
-
-        HDS.power = HitArtefactsOnBelt(HDS.damage(), HDS.hit_type);
-        HDS.add_wound = true;
-        if (g_Alive())
-        {
-            CScriptHit tLuaHit;
-
-            tLuaHit.m_fPower = HDS.power;
-            tLuaHit.m_fImpulse = HDS.impulse;
-            tLuaHit.m_tDirection = HDS.direction();
-            tLuaHit.m_tHitType = HDS.hit_type;
-            tLuaHit.m_tpDraftsman = smart_cast<const CGameObject*>(HDS.who)->lua_game_object();
-
-            luabind::functor<bool> funct;
-            if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
-            {
-                if (!funct(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
-                    return;
-            }
-
-            HDS.power = tLuaHit.m_fPower;
-            HDS.impulse = tLuaHit.m_fImpulse;
-            HDS.dir = tLuaHit.m_tDirection;
-            HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
-            //HDS.who = smart_cast<CObject*>(tLuaHit.m_tpDraftsman->object());
-            //HDS.whoID = tLuaHit.m_tpDraftsman->ID();
-
-            /* AVO: send script callback*/
-            callback(GameObject::eHit)(
-                this->lua_game_object(),
-                HDS.damage(),
-                HDS.direction(),
-                smart_cast<const CGameObject*>(HDS.who)->lua_game_object(),
-                HDS.boneID
-            );
-        }
-        // the health a hit takes is the condition's to apply later: what is due, before and after
-        const float due = conditions().GetHealth() + conditions().PendingHealthDelta();
+        HDS.power = 0.0f;
         inherited::Hit(&HDS);
-        DamageIndicate(HDS, due - (conditions().GetHealth() + conditions().PendingHealthDelta()));
+        return;
     }
-    else
+
+    HDS.power = HitArtefactsOnBelt(HDS.damage(), HDS.hit_type);
+    HDS.add_wound = true;
+    if (g_Alive())
     {
-        m_bWasBackStabbed = false;
-        if (HDS.hit_type == ALife::eHitTypeWound_2 && Check_for_BackStab_Bone(HDS.bone()))
+        CScriptHit tLuaHit;
+
+        tLuaHit.m_fPower = HDS.power;
+        tLuaHit.m_fImpulse = HDS.impulse;
+        tLuaHit.m_tDirection = HDS.direction();
+        tLuaHit.m_tHitType = HDS.hit_type;
+        tLuaHit.m_tpDraftsman = smart_cast<const CGameObject*>(HDS.who)->lua_game_object();
+
+        luabind::functor<bool> funct;
+        if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
         {
-            // convert impulse into local coordinate system
-            Fmatrix mInvXForm;
-            mInvXForm.invert(XFORM());
-            Fvector vLocalDir;
-            mInvXForm.transform_dir(vLocalDir, HDS.dir);
-            vLocalDir.invert();
-
-            Fvector a = {0, 0, 1};
-            float res = a.dotproduct(vLocalDir);
-            if (res < -0.707)
-            {
-                game_PlayerState* ps = Game().GetPlayerByGameID(ID());
-
-                if (!ps || !ps->testFlag(GAME_PLAYER_FLAG_INVINCIBLE))
-                    m_bWasBackStabbed = true;
-            }
-        };
-
-        float hit_power = 0.0f;
-
-        if (m_bWasBackStabbed)
-            hit_power = (HDS.damage() == 0) ? 0 : 100000.0f;
-        else
-            hit_power = HitArtefactsOnBelt(HDS.damage(), HDS.hit_type);
-
-        HDS.power = hit_power;
-        HDS.add_wound = true;
-        inherited::Hit(&HDS);
-
-        if (OnServer() && !g_Alive() && HDS.hit_type == ALife::eHitTypeExplosion)
-        {
-            game_PlayerState* ps = Game().GetPlayerByGameID(ID());
-            Game().m_WeaponUsageStatistic->OnExplosionKill(ps, HDS);
+            if (!funct(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
+                return;
         }
+
+        HDS.power = tLuaHit.m_fPower;
+        HDS.impulse = tLuaHit.m_fImpulse;
+        HDS.dir = tLuaHit.m_tDirection;
+        HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
+
+        /* AVO: send script callback*/
+        callback(GameObject::eHit)(
+            this->lua_game_object(),
+            HDS.damage(),
+            HDS.direction(),
+            smart_cast<const CGameObject*>(HDS.who)->lua_game_object(),
+            HDS.boneID
+        );
     }
+    // the health a hit takes is the condition's to apply later: what is due, before and after
+    const float due = conditions().GetHealth() + conditions().PendingHealthDelta();
+    inherited::Hit(&HDS);
+    DamageIndicate(HDS, due - (conditions().GetHealth() + conditions().PendingHealthDelta()));
 }
 
 void CActor::DamageIndicate(const SHit& hit, float lost)
 {
     // a side to show: not the actor's own (a fall), not a dose or the psy field; a hit that hurt
-    if (!g_dar_damage_indicator || GEnv.isDedicatedServer || m_disabled_hitmarks || !g_Alive() || !Local() ||
-        Level().CurrentEntity() != this || hit.who == this || lost <= EPS_L)
+    if (!g_dar_damage_indicator || m_disabled_hitmarks || !g_Alive() || Level().CurrentEntity() != this || hit.who == this || lost <= EPS_L)
         return;
     if (hit.hit_type == ALife::eHitTypeRadiation || hit.hit_type == ALife::eHitTypeTelepatic)
         return;
@@ -893,7 +769,7 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
 {
     // hit marker
     if (/*(hit_type==ALife::eHitTypeFireWound||hit_type==ALife::eHitTypeWound_2) && */
-        g_Alive() && Local() && (Level().CurrentEntity() == this))
+        g_Alive() && (Level().CurrentEntity() == this))
     {
         HUD().HitMarked(dir);
 
@@ -989,112 +865,64 @@ void CActor::Die(IGameObject* who)
 #endif // #ifdef DEBUG
     inherited::Die(who);
 
-    if (OnServer())
-    {
-        u16 I = inventory().FirstSlot();
-        u16 E = inventory().LastSlot();
+    u16 I = inventory().FirstSlot();
+    u16 E = inventory().LastSlot();
 
-        for (; I <= E; ++I)
+    for (; I <= E; ++I)
+    {
+        PIItem item_in_slot = inventory().ItemFromSlot(I);
+        if (I == inventory().GetActiveSlot())
         {
-            PIItem item_in_slot = inventory().ItemFromSlot(I);
-            if (I == inventory().GetActiveSlot())
-            {
-                if (item_in_slot)
-                {
-                    if (IsGameTypeSingle())
-                    {
-                        CGrenade* grenade = smart_cast<CGrenade*>(item_in_slot);
-                        if (grenade)
-                            grenade->DropGrenade();
-                        else
-                            item_in_slot->SetDropManual(TRUE);
-                    }
-                    else
-                    {
-                        // This logic we do on a server site
-                        /*
-                        if ((*I).m_pIItem->object().CLS_ID != CLSID_OBJECT_W_KNIFE)
-                        {
-                            (*I).m_pIItem->SetDropManual(TRUE);
-                        }*/
-                    }
-                };
-                continue;
-            }
-            else
-            {
-                CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(item_in_slot);
-                if (pOutfit)
-                    continue;
-            };
             if (item_in_slot)
-                inventory().Ruck(item_in_slot);
-        };
-
-        ///!!! чистка пояса
-        TIItemContainer& l_blist = inventory().m_belt;
-        while (!l_blist.empty())
-            inventory().Ruck(l_blist.front());
-
-        if (!IsGameTypeSingle())
-        {
-            // if we are on server and actor has PDA - destroy PDA
-            for (auto& l_it : inventory().m_ruck)
             {
-                if (GameID() == eGameIDArtefactHunt)
-                {
-                    auto pArtefact = smart_cast<CArtefact*>(l_it);
-                    if (pArtefact)
-                    {
-                        l_it->SetDropManual(true);
-                        continue;
-                    }
-                }
-
-                if (l_it->object().CLS_ID == CLSID_OBJECT_PLAYERS_BAG)
-                {
-                    l_it->SetDropManual(true);
-                    continue;
-                }
-            }
+                CGrenade* grenade = smart_cast<CGrenade*>(item_in_slot);
+                if (grenade)
+                    grenade->DropGrenade();
+                else
+                    item_in_slot->SetDropManual(TRUE);
+            };
+            continue;
         }
-    }
+        else
+        {
+            CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(item_in_slot);
+            if (pOutfit)
+                continue;
+        };
+        if (item_in_slot)
+            inventory().Ruck(item_in_slot);
+    };
 
-    if (!GEnv.isDedicatedServer)
-    {
-        sndDie[Random.randI(SND_DIE_COUNT)].play_at_pos(this, Position());
+    ///!!! чистка пояса
+    TIItemContainer& l_blist = inventory().m_belt;
+    while (!l_blist.empty())
+        inventory().Ruck(l_blist.front());
 
-        m_HeavyBreathSnd.stop();
-        m_BloodSnd.stop();
-        m_DangerSnd.stop();
-    }
+    sndDie[Random.randI(SND_DIE_COUNT)].play_at_pos(this, Position());
 
-    if (IsGameTypeSingle())
-    {
-        pcstr camera = READ_IF_EXISTS(pSettingsGrizzly, r_string, "gameplay", "actor_death_camera", "freelook");
+    m_HeavyBreathSnd.stop();
+    m_BloodSnd.stop();
+    m_DangerSnd.stop();
 
-        if (xr_strcmp("firsteye", camera) == 0 || g_first_person_death)
-            cam_Set(eacFirstEye);
-        else if (xr_strcmp("freelook", camera) == 0)
-            cam_Set(eacFreeLook);
-        else if (xr_strcmp("fixedlook", camera) == 0)
-            cam_Set(eacFixedLookAt);
+    pcstr camera = READ_IF_EXISTS(pSettingsGrizzly, r_string, "gameplay", "actor_death_camera", "freelook");
 
-        CCustomOutfit* outfit = GetOutfit();
-        xr_string corpse_visual = outfit && pSettings->line_exist(outfit->cNameSect(), "npc_visual")
-            ? pSettings->r_string(outfit->cNameSect(), "npc_visual")
-            : "actors\\stalker_neutral\\stalker_neutral_1";
-        if (!strext(corpse_visual.c_str()))
-            corpse_visual += ".ogf";
-        ChangeVisual(corpse_visual.c_str());
-
-        CurrentGameUI()->HideShownDialogs();
-        start_tutorial("game_over");
-    }
-    else
-    {
+    if (xr_strcmp("firsteye", camera) == 0 || g_first_person_death)
+        cam_Set(eacFirstEye);
+    else if (xr_strcmp("freelook", camera) == 0)
+        cam_Set(eacFreeLook);
+    else if (xr_strcmp("fixedlook", camera) == 0)
         cam_Set(eacFixedLookAt);
-    }
+
+    CCustomOutfit* outfit = GetOutfit();
+    xr_string corpse_visual = outfit && pSettings->line_exist(outfit->cNameSect(), "npc_visual")
+        ? pSettings->r_string(outfit->cNameSect(), "npc_visual")
+        : "actors\\stalker_neutral\\stalker_neutral_1";
+    if (!strext(corpse_visual.c_str()))
+        corpse_visual += ".ogf";
+    ChangeVisual(corpse_visual.c_str());
+
+    CurrentGameUI()->HideShownDialogs();
+    start_tutorial("game_over");
 
     mstate_wishful &= ~mcAnyMove;
     mstate_real &= ~mcAnyMove;
@@ -1110,7 +938,6 @@ void CActor::SwitchOutBorder(bool new_border_state)
     }
     else
     {
-        //.		Msg("enter level border");
         callback(GameObject::eEnterLevelBorder)(lua_game_object());
     }
     m_bOutBorder = new_border_state;
@@ -1151,7 +978,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
             accel.set(0.f, 0.f, 0.f);
         character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->vDirection, 0, jump, dt, false);
         bool new_border_state = character_physics_support()->movement()->isOutBorder();
-        if (m_bOutBorder != new_border_state && Level().CurrentControlEntity() == this)
+        if (m_bOutBorder != new_border_state && Level().CurrentEntity() == this)
         {
             SwitchOutBorder(new_border_state);
         }
@@ -1162,7 +989,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         character_physics_support()->movement()->bSleep = false;
     }
 
-    if (Local() && g_Alive())
+    if (g_Alive())
     {
         // Landing roll: jump held on touchdown and a real landing hit. Survival is judged on what
         // the ROLL costs (FallRollHealthLost through the same armour and immunity path), not on
@@ -1172,7 +999,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         {
             CPHMovementControl* mc = character_physics_support()->movement();
             if (!m_fall_roll.active && !fis_zero(mc->gcontact_HealthLost) && (mstate_wishful & mcJump) &&
-                !m_holder && Level().CurrentControlEntity() == this)
+                !m_holder && Level().CurrentEntity() == this)
             {
                 const float roll_loss = FallRollHealthLost(mc->GetContactSpeed());
                 const float predicted =
@@ -1198,17 +1025,15 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
             bool b_hit_initiated = di->GetAndResetInitiated();
             Fvector hdir;
             di->HitDir(hdir);
-            SetHitInfo(this, nullptr, 0, Fvector().set(0, 0, 0), hdir);
             //				Hit
             //(m_PhysicMovementControl->gcontact_HealthLost,hdir,di->DamageInitiator(),m_PhysicMovementControl->ContactBone(),di->HitPos(),0.f,ALife::eHitTypeStrike);//s16(6
             //+ 2*::Random.randI(0,2))
-            if (Level().CurrentControlEntity() == this)
+            if (Level().CurrentEntity() == this)
             {
                 SHit HDS = SHit(character_physics_support()->movement()->gcontact_HealthLost,
                     //.								0.0f,
                     hdir, di->DamageInitiator(), character_physics_support()->movement()->ContactBone(), di->HitPos(),
                     0.f, di->HitType(), 0.0f, b_hit_initiated);
-                //				Hit(&HDS);
 
                 NET_Packet l_P;
                 HDS.GenHeader(GE_HIT, ID());
@@ -1646,7 +1471,7 @@ void CActor::UpdateCL()
             HUD().SetFirstBulletCrosshairDisp(pWeapon->GetFirstBulletDisp());
 #endif
 
-            BOOL B = !((mstate_real & mcLookout) && !IsGameTypeSingle());
+            BOOL B = true;
 
             psHUD_Flags.set(HUD_WEAPON_RT, B);
 
@@ -1754,7 +1579,6 @@ void CActor::set_state_box(u32 mstate)
 }
 void CActor::shedule_Update(u32 DT)
 {
-    setSVU(OnServer());
     //.	UpdateInventoryOwner			(DT);
 
     if (IsFocused())
@@ -1781,13 +1605,11 @@ void CActor::shedule_Update(u32 DT)
             else
             {
                 g_player_hud->detach_item_idx(0);
-                // Msg("---No active item in inventory(), item 0 detached.");
             }
         }
         else
         {
             g_player_hud->detach_all_items();
-            // Msg("---No hud view found, all items detached.");
         }
     }
 
@@ -1805,21 +1627,11 @@ void CActor::shedule_Update(u32 DT)
 
     //----------- for E3 -----------------------------
     //	if (Local() && (OnClient() || Level().CurrentEntity()==this))
-    if (Level().CurrentControlEntity() == this && !Level().IsDemoPlay())
+    if (Level().CurrentEntity() == this)
     //------------------------------------------------
     {
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
         {
-            /*
-            if (mstate_real & mcJump)
-            {
-                NET_Packet	P;
-                u_EventGen(P, GE_ACTOR_JUMPING, ID());
-                P.w_sdir(NET_SavedAccel);
-                P.w_float(NET_Jump);
-                u_EventSend(P);
-            }
-            */
         }
         g_cl_Orientate(mstate_real, dt);
         g_Orientate(mstate_real, dt);
@@ -1832,7 +1644,6 @@ void CActor::shedule_Update(u32 DT)
         // Check for game-contacts
         Fvector C;
         float R;
-        // m_PhysicMovementControl->GetBoundingSphere	(C,R);
 
         Center(C);
         R = Radius();
@@ -1849,39 +1660,16 @@ void CActor::shedule_Update(u32 DT)
         {
             f_DropPower = 0.f;
         }
-        if (!Level().IsDemoPlay())
-        {
-            mstate_wishful &= ~mcAccel;
-            mstate_wishful &= ~mcLStrafe;
-            mstate_wishful &= ~mcRStrafe;
-            mstate_wishful &= ~mcLLookout;
-            mstate_wishful &= ~mcRLookout;
-            mstate_wishful &= ~mcFwd;
-            mstate_wishful &= ~mcBack;
-            extern bool g_bAutoClearCrouch;
-            if (g_bAutoClearCrouch)
-                mstate_wishful &= ~mcCrouch;
-        }
-    }
-    else
-    {
-        make_Interpolation();
-
-        if (NET.size())
-        {
-            //			NET_SavedAccel = NET_Last.p_accel;
-            //			mstate_real = mstate_wishful = NET_Last.mstate;
-
-            g_sv_Orientate(mstate_real, dt);
-            g_Orientate(mstate_real, dt);
-            g_Physics(NET_SavedAccel, NET_Jump, dt);
-            if (!m_bInInterpolation)
-                g_cl_ValidateMState(dt, mstate_wishful);
-            g_SetAnimation(mstate_real);
-
-            set_state_box(NET_Last.mstate);
-        }
-        mstate_old = mstate_real;
+        mstate_wishful &= ~mcAccel;
+        mstate_wishful &= ~mcLStrafe;
+        mstate_wishful &= ~mcRStrafe;
+        mstate_wishful &= ~mcLLookout;
+        mstate_wishful &= ~mcRLookout;
+        mstate_wishful &= ~mcFwd;
+        mstate_wishful &= ~mcBack;
+        extern bool g_bAutoClearCrouch;
+        if (g_bAutoClearCrouch)
+            mstate_wishful &= ~mcCrouch;
     }
     if (this == Level().CurrentViewEntity())
     {
@@ -1900,7 +1688,7 @@ void CActor::shedule_Update(u32 DT)
     pCamBobbing->SetState(mstate_real, conditions().IsLimping(), IsZoomAimingMode());
 
     //звук тяжелого дыхания при уталости и хромании
-    if (this == Level().CurrentControlEntity() && !GEnv.isDedicatedServer)
+    if (this == Level().CurrentEntity())
     {
         if (conditions().IsLimping() && g_Alive() && !psActorFlags.test(AF_GODMODE_RT))
         {
@@ -1953,7 +1741,6 @@ void CActor::shedule_Update(u32 DT)
                 m_DangerSnd.set_position(snd_pos);
 
             float v = bs + 0.25f;
-            //			Msg( "bs            = %.2f", bs );
 
             m_DangerSnd.set_volume(v);
         }
@@ -1986,80 +1773,77 @@ void CActor::shedule_Update(u32 DT)
         CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
         CPhysicsShellHolder* physicsObject = smart_cast<CPhysicsShellHolder*>(game_object);
 
-        if (GameID() == eGameIDSingle)
+        bool handsBlocked = false;
+        if (CInventoryItem* activeItem = inventory().ActiveItem())
         {
-            bool handsBlocked = false;
-            if (CInventoryItem* activeItem = inventory().ActiveItem())
+            CHudItem* hudItem = smart_cast<CHudItem*>(activeItem);
+            handsBlocked = hudItem && !hudItem->IsHidden();
+        }
+
+        if (!handsBlocked)
+        {
+            if (CInventoryItem* detector = inventory().ItemFromSlot(DETECTOR_SLOT))
             {
-                CHudItem* hudItem = smart_cast<CHudItem*>(activeItem);
+                CHudItem* hudItem = smart_cast<CHudItem*>(detector);
                 handsBlocked = hudItem && !hudItem->IsHidden();
             }
+        }
 
-            if (!handsBlocked)
+        if (m_pUsableObject && m_pUsableObject->tip_text())
+        {
+            m_sDefaultObjAction = StringTable().translate(m_pUsableObject->tip_text());
+        }
+        else
+        {
+            if (m_pPersonWeLookingAt && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled())
             {
-                if (CInventoryItem* detector = inventory().ItemFromSlot(DETECTOR_SLOT))
-                {
-                    CHudItem* hudItem = smart_cast<CHudItem*>(detector);
-                    handsBlocked = hudItem && !hudItem->IsHidden();
-                }
+                m_sDefaultObjAction = m_sCharacterUseAction;
             }
-
-            if (m_pUsableObject && m_pUsableObject->tip_text())
+            else if (pEntityAlive && !pEntityAlive->g_Alive())
             {
-                m_sDefaultObjAction = StringTable().translate(m_pUsableObject->tip_text());
-            }
-            else
-            {
-                if (m_pPersonWeLookingAt && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled())
+                if (m_pPersonWeLookingAt && m_pPersonWeLookingAt->deadbody_closed_status())
                 {
-                    m_sDefaultObjAction = m_sCharacterUseAction;
-                }
-                else if (pEntityAlive && !pEntityAlive->g_Alive())
-                {
-                    if (m_pPersonWeLookingAt && m_pPersonWeLookingAt->deadbody_closed_status())
-                    {
-                        m_sDefaultObjAction = m_sDeadCharacterDontUseAction;
-                    }
-                    else
-                    {
-                        bool canDrag = physicsObject && physicsObject->ActorCanCapture() &&
-                            physicsObject->m_pPhysicsShell && physicsObject->m_pPhysicsShell->isActive();
-                        if (canDrag)
-                        {
-                            const u16 elementCount = physicsObject->m_pPhysicsShell->get_ElementsNumber();
-                            for (u16 index = 0; index < elementCount; ++index)
-                            {
-                                if (physicsObject->m_pPhysicsShell->get_ElementByStoreOrder(index)->isFixed())
-                                {
-                                    canDrag = false;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (canDrag && !handsBlocked)
-                        {
-                            m_sDefaultObjAction = m_sDeadCharacterUseOrDragAction;
-                        }
-                        else if (pEntityAlive->cast_inventory_owner())
-                        {
-                            m_sDefaultObjAction = m_sDeadCharacterUseAction;
-                        }
-                    } // m_pPersonWeLookingAt
-                }
-                else if (m_pVehicleWeLookingAt)
-                {
-                    m_sDefaultObjAction = m_pVehicleWeLookingAt->m_sUseAction ? m_pVehicleWeLookingAt->m_sUseAction : m_sCarCharacterUseAction;
-                }
-                else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
-                    m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
-                {
-                    m_sDefaultObjAction = m_sInventoryItemUseAction;
+                    m_sDefaultObjAction = m_sDeadCharacterDontUseAction;
                 }
                 else
                 {
-                    m_sDefaultObjAction = nullptr;
-                }
+                    bool canDrag = physicsObject && physicsObject->ActorCanCapture() &&
+                        physicsObject->m_pPhysicsShell && physicsObject->m_pPhysicsShell->isActive();
+                    if (canDrag)
+                    {
+                        const u16 elementCount = physicsObject->m_pPhysicsShell->get_ElementsNumber();
+                        for (u16 index = 0; index < elementCount; ++index)
+                        {
+                            if (physicsObject->m_pPhysicsShell->get_ElementByStoreOrder(index)->isFixed())
+                            {
+                                canDrag = false;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (canDrag && !handsBlocked)
+                    {
+                        m_sDefaultObjAction = m_sDeadCharacterUseOrDragAction;
+                    }
+                    else if (pEntityAlive->cast_inventory_owner())
+                    {
+                        m_sDefaultObjAction = m_sDeadCharacterUseAction;
+                    }
+                } // m_pPersonWeLookingAt
+            }
+            else if (m_pVehicleWeLookingAt)
+            {
+                m_sDefaultObjAction = m_pVehicleWeLookingAt->m_sUseAction ? m_pVehicleWeLookingAt->m_sUseAction : m_sCarCharacterUseAction;
+            }
+            else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
+                m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
+            {
+                m_sDefaultObjAction = m_sInventoryItemUseAction;
+            }
+            else
+            {
+                m_sDefaultObjAction = nullptr;
             }
         }
     }
@@ -2264,8 +2048,7 @@ float CActor::missile_throw_force() { return 0.f; }
 void CActor::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
 {
     R_ASSERT(IsFocused());
-    if (!((mstate_real & mcLookout) && !IsGameTypeSingle()))
-        g_player_hud->render_hud(context_id, root);
+    g_player_hud->render_hud(context_id, root);
 }
 
 void CActor::RenderIndicator(Fvector dpos, float r1, float r2, const ui_shader& IndShader)
@@ -2302,25 +2085,14 @@ void CActor::RenderIndicator(Fvector dpos, float r1, float r2, const ui_shader& 
     GEnv.UIRender->PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, 0xffffffff, 0.f, 0.f);
     GEnv.UIRender->PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, 0xffffffff, 1.f, 1.f);
     GEnv.UIRender->PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, 0xffffffff, 1.f, 0.f);
-    // pv->set         (d.x+pos.x,d.y+pos.y,d.z+pos.z, 0xffffffff, 0.f,1.f);        pv++;
-    // pv->set         (a.x+pos.x,a.y+pos.y,a.z+pos.z, 0xffffffff, 0.f,0.f);        pv++;
-    // pv->set         (c.x+pos.x,c.y+pos.y,c.z+pos.z, 0xffffffff, 1.f,1.f);        pv++;
-    // pv->set         (b.x+pos.x,b.y+pos.y,b.z+pos.z, 0xffffffff, 1.f,0.f);        pv++;
-    // render
-    // dwCount 				= u32(pv-pv_start);
-    // RCache.Vertex.Unlock	(dwCount,hFriendlyIndicator->vb_stride);
 
     GEnv.UIRender->CacheSetXformWorld(Fidentity);
     // RCache.set_xform_world		(Fidentity);
     GEnv.UIRender->SetShader(*IndShader);
-    // RCache.set_Shader			(IndShader);
-    // RCache.set_Geometry			(hFriendlyIndicator);
-    // RCache.Render	   			(D3DPT_TRIANGLESTRIP,dwOffset,0, dwCount, 0, 2);
     GEnv.UIRender->FlushPrimitive();
 };
 
 static float mid_size = 0.097f;
-//static float fontsize = 15.0f;
 static float upsize = 0.33f;
 
 void CActor::RenderText(LPCSTR Text, Fvector dpos, float* pdup, u32 color)
@@ -2346,7 +2118,6 @@ void CActor::RenderText(LPCSTR Text, Fvector dpos, float* pdup, u32 color)
     CGameFont* pFont = UI().Font().pFontArial14;
     if (!pFont)
         return;
-    //	float OldFontSize = pFont->GetHeight	();
     float delta_up = 0.0f;
     if (size < mid_size)
         delta_up = upsize;
@@ -2372,7 +2143,6 @@ void CActor::RenderText(LPCSTR Text, Fvector dpos, float* pdup, u32 color)
 
     pFont->SetAligment(CGameFont::alCenter);
     pFont->SetColor(color);
-    //	pFont->SetHeight	(NewFontSize);
     pFont->Out(x, y, Text);
     //-------------------------------------------------
     //	pFont->SetHeight(OldFontSize);
@@ -2390,19 +2160,9 @@ void CActor::SetPhPosition(const Fmatrix& transform)
 
 void CActor::ForceTransform(const Fmatrix& m)
 {
-    // if( !g_Alive() )
-    //			return;
-    // VERIFY(_valid(m));
-    // XFORM().set( m );
-    // if( character_physics_support()->movement()->CharacterExist() )
-    //		character_physics_support()->movement()->EnableCharacter();
-    // character_physics_support()->set_movement_position( m.c );
-    // character_physics_support()->movement()->SetVelocity( 0, 0, 0 );
 
     character_physics_support()->ForceTransform(m);
     const float block_damage_time_seconds = 2.f;
-    if (!IsGameTypeSingle())
-        character_physics_support()->movement()->BlockDamageSet(u64(block_damage_time_seconds / fixed_step));
 }
 
 void CActor::ForceTransformAndDirection(const Fmatrix& m)
@@ -2414,21 +2174,17 @@ void CActor::ForceTransformAndDirection(const Fmatrix& m)
     cam_Active()->Set(-xyz.x, -xyz.y, -xyz.z);
 }
 
-//ENGINE_API extern float psHUD_FOV;
 float CActor::Radius() const
 {
     float R = inherited::Radius();
     CWeapon* W = smart_cast<CWeapon*>(inventory().ActiveItem());
     if (W)
         R += W->Radius();
-    //if (HUDview()) R *= 1.f/psHUD_FOV;
     return R;
 }
 
 bool CActor::use_bolts() const
 {
-    if (!IsGameTypeSingle())
-        return false;
     return CInventoryOwner::use_bolts();
 };
 
@@ -2436,23 +2192,7 @@ int g_iCorpseRemove = 1;
 
 bool CActor::NeedToDestroyObject() const
 {
-    if (IsGameTypeSingle())
-    {
-        return false;
-    }
-    else
-    {
-        if (g_Alive())
-            return false;
-        if (g_iCorpseRemove == -1)
-            return false;
-        if (g_iCorpseRemove == 0 && m_bAllowDeathRemove)
-            return true;
-        if (TimePassedAfterDeath() > m_dwBodyRemoveTime && m_bAllowDeathRemove)
-            return true;
-        else
-            return false;
-    }
+    return false;
 }
 
 ALife::_TIME_ID CActor::TimePassedAfterDeath() const
@@ -2466,8 +2206,6 @@ ALife::_TIME_ID CActor::TimePassedAfterDeath() const
 void CActor::OnItemTake(CInventoryItem* inventory_item)
 {
     CInventoryOwner::OnItemTake(inventory_item);
-    if (OnClient())
-        return;
 }
 
 void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy)
@@ -2655,7 +2393,7 @@ void CActor::SetZoomRndSeed(s32 Seed)
     if (0 != Seed)
         m_ZoomRndSeed = Seed;
     else
-        m_ZoomRndSeed = s32(Level().timeServer_Async());
+        m_ZoomRndSeed = s32(Level().timeServer());
 };
 
 void CActor::SetShotRndSeed(s32 Seed)
@@ -2663,7 +2401,7 @@ void CActor::SetShotRndSeed(s32 Seed)
     if (0 != Seed)
         m_ShotRndSeed = Seed;
     else
-        m_ShotRndSeed = s32(Level().timeServer_Async());
+        m_ShotRndSeed = s32(Level().timeServer());
 };
 
 Fvector CActor::GetMissileOffset() const
@@ -2739,7 +2477,7 @@ bool CActor::can_attach(const CInventoryItem* inventory_item) const
 {
     const CAttachableItem* item = smart_cast<const CAttachableItem*>(inventory_item); // XXX: CInventoryItem cannot be casted to CAttachableItem
     if (!item || /*!item->enabled() ||*/ !item->can_be_attached())
-        return (false);
+        return false;
 
     //можно ли присоединять объекты такого типа
     if (m_attach_item_sections.end() ==

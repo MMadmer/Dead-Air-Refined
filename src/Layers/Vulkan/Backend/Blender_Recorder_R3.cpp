@@ -47,7 +47,6 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
 
     // Find index
     ref_constant C = ctable.get(ResourceName);
-    // VERIFY(C);
     if (!C)
         return;
 
@@ -120,7 +119,6 @@ u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
     {
         i_Address(stage, gvk::TADDRESS_WRAP);
         i_dx11FilterAnizo(stage, TRUE);
-        // i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR);
     }
 
     //	Use gvk::TADDRESS_CLAMP,	gvk::TEXF_LINEAR,			gvk::TEXF_NONE,	gvk::TEXF_LINEAR

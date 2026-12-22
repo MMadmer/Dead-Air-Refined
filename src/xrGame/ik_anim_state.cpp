@@ -50,7 +50,6 @@ IC bool b_is_blending(const CBlend* current_blend, const CBlend* b)
 
 void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
 {
-    // Andy	is_step = m && b && blend_in( *b, m->get_interval( i ) );
     VERIFY(K);
     is_step = false;
     is_idle = false;
@@ -77,11 +76,8 @@ void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
         bool any_step = is_cur_step || is_new_step;
         bool step_all = is_cur_step && is_new_step;
 
-        // is_step = step_all || any_idle && is_cur_step || is_new_step;
-
         do_glue = step_all || (any_idle && is_new_step);
         is_step = (!any_idle && any_step) || (any_idle && do_glue);
-        // do_glue =true;
     }
     else
     {
@@ -101,8 +97,6 @@ bool ik_anim_state::time_step_begin(IKinematicsAnimated* K, const CBlend& B, u16
     motion_marks& marks = m_def_cur.marks[limb_id];
     if (marks.is_empty())
         return false;
-    // if( blend_in( *current_blend, marks ) )
-    //	time = 0;
     time = time_to_next_mark(B, marks);
     VERIFY(time < FLT_MAX);
     return true;

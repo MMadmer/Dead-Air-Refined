@@ -64,7 +64,6 @@ static void fill_player_hud_extra_omf()
             u32(g_player_hud_extra_omf_by_model.size()));
 }
 
-
 // --#SM+# Begin--
 constexpr float PITCH_OFFSET_R    = 0.0f;   // Насколько сильно ствол смещается вбок (влево) при вертикальных поворотах камеры
 constexpr float PITCH_OFFSET_N    = 0.0f;   // Насколько сильно ствол поднимается\опускается при вертикальных поворотах камеры
@@ -80,10 +79,7 @@ float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
 {
     // Apply custom animation speeds / configuration only for singleplayer games.
     // Fast reloading / showing / hiding animation does not seem fair.
-    if (IsGameTypeSingle())
-        return anim_speed;
-    else
-        return (anim_name == "anm_show" || anim_name == "anm_hide") ? 2.0f : 1.0f;
+    return anim_speed;
 }
 
 CBlend* PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID motion, const BOOL mix_in,
@@ -338,7 +334,6 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
                 {
                     pm.m_animations.emplace_back(motion_descr{ std::move(motion_ID), buff });
 #ifdef DEBUG
-//					Msg(" alias=[%s] base=[%s] name=[%s]",pm.m_alias_name.c_str(), pm.m_base_name.c_str(), buff);
 #endif // #ifdef DEBUG
                 }
             }
@@ -848,12 +843,10 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
 
     R_ASSERT2(m_parent_hud_item, "parent hud item is NULL");
     CPhysicItem& parent_object = m_parent_hud_item->object();
-    // R_ASSERT2		(parent_object, "object has no parent actor");
-    // IGameObject*		parent_object = static_cast_checked<IGameObject*>(&m_parent_hud_item->object());
 
-    if (IsGameTypeSingle() && parent_object.H_Parent() == Level().CurrentControlEntity())
+    if (parent_object.H_Parent() == Level().CurrentEntity())
     {
-        CActor* current_actor = static_cast_checked<CActor*>(Level().CurrentControlEntity());
+        CActor* current_actor = static_cast_checked<CActor*>(Level().CurrentEntity());
         VERIFY(current_actor);
 
         string_path ce_path;
@@ -985,7 +978,6 @@ void player_hud::load(const shared_str& player_hud_sect)
     }
 
     load_ancors();
-    // Msg("hands visual changed to [%s] [%s] [%s]", model_name.c_str(), b_reload ? "R" : "", m_attached_items[0] ? "Y" : "");
 
     if (!b_reload)
     {

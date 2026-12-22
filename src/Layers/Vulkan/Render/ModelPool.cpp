@@ -289,7 +289,6 @@ dxRender_Visual* CModelPool::CreateChild(LPCSTR name, IReader* data)
 
     // 1. Search for already loaded model
     dxRender_Visual* Base = Instance_Find(low_name);
-    //.	if (0==Base) Base	 	= Instance_Load(name,data,FALSE);
     if (nullptr == Base)
     {
         if (data)

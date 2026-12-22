@@ -21,8 +21,6 @@
 #include "xrServer.h"
 #include "Level.h"
 
-#include "xrNetServer/NET_Messages.h"
-
 using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
 using SPAWN_STORY_PAIRS = STORY_PAIRS;
 LPCSTR _INVALID_STORY_ID = "INVALID_STORY_ID";
@@ -204,13 +202,10 @@ CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section
     self->server().FreeID(item->ID, 0);
     F_entity_Destroy(item);
 
-    ClientID clientID;
-    clientID.set(0xffff);
-
     u16 dummy;
     packet.r_begin(dummy);
     VERIFY(dummy == M_SPAWN);
-    return (self->server().Process_spawn(packet, clientID));
+    return (self->server().Process_spawn(packet));
 }
 
 //Alundaio: Allows to call alife():register(se_obj) manually afterward so that packet editing can be done safely when spawning object with a parent
@@ -242,8 +237,6 @@ CSE_Abstract* CALifeSimulator__spawn_item3(CALifeSimulator* self, pcstr section,
 CSE_Abstract* CALifeSimulator__spawn_ammo(CALifeSimulator* self, LPCSTR section, const Fvector& position,
     u32 level_vertex_id, GameGraph::_GRAPH_ID game_vertex_id, ALife::_OBJECT_ID id_parent, int ammo_to_spawn)
 {
-    //	if (id_parent == ALife::_OBJECT_ID(-1))
-    //		return (self->spawn_item(section,position,level_vertex_id,game_vertex_id,id_parent));
     CSE_ALifeDynamicObject* object = nullptr;
     if (id_parent != ALife::_OBJECT_ID(-1))
     {
@@ -286,13 +279,10 @@ CSE_Abstract* CALifeSimulator__spawn_ammo(CALifeSimulator* self, LPCSTR section,
     self->server().FreeID(item->ID, 0);
     F_entity_Destroy(item);
 
-    ClientID clientID;
-    clientID.set(0xffff);
-
     u16 dummy;
     packet.r_begin(dummy);
     VERIFY(dummy == M_SPAWN);
-    return (self->server().Process_spawn(packet, clientID));
+    return (self->server().Process_spawn(packet));
 }
 
 ALife::_SPAWN_ID CALifeSimulator__spawn_id(CALifeSimulator* self, ALife::_SPAWN_STORY_ID spawn_story_id)
@@ -330,7 +320,7 @@ void CALifeSimulator__release(CALifeSimulator* self, CSE_Abstract* object, bool)
     packet.w_u32(Level().timeServer());
     packet.w_u16(GE_DESTROY);
     packet.w_u16(object->ID);
-    Level().Send(packet, net_flags(TRUE, TRUE));
+    Level().Send(packet);
 }
 
 void CALifeSimulator__release2(CALifeSimulator* self, CSE_Abstract* object)
@@ -401,13 +391,10 @@ CSE_Abstract* reprocess_spawn(CALifeSimulator* self, CSE_Abstract* object)
     self->server().FreeID(object->ID, 0);
     F_entity_Destroy(object);
 
-    ClientID clientID;
-    clientID.set(0xffff);
-
     u16 dummy;
     packet.r_begin(dummy);
 
-    return self->server().Process_spawn(packet, clientID);
+    return self->server().Process_spawn(packet);
 }
 
 CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, pcstr section, const Fvector& position,
@@ -593,4 +580,3 @@ void CALifeSimulator::script_register(lua_State* luaState)
         luabind::module(luaState)[instance];
     }
 }
-

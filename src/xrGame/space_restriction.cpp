@@ -16,8 +16,6 @@
 #include "xrCore/xrDebug_macros.h"
 #include "xrCore/buffer_vector.h"
 
-//const float dependent_distance = 100.f;
-
 template <bool a>
 struct CMergeInOutPredicate
 {
@@ -243,11 +241,6 @@ bool CSpaceRestriction::affect(SpaceRestrictionHolder::CBaseRestrictionPtr bridg
 
     return (true);
 
-    // if (bridge->inside(start_position))
-    //	return						(false);
-    // Fvector							position;
-    // bridge->accessible_nearest		(start_position,position,false);
-    // return							(start_position.distance_to(position) <= radius + dependent_distance);
 }
 
 bool CSpaceRestriction::affect(

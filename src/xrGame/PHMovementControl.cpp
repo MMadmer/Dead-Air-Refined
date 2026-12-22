@@ -38,8 +38,6 @@
 #define def_Y_SIZE_2 0.8f
 #define def_Z_SIZE_2 0.35f
 
-//const u64 after_creation_collision_hit_block_steps_number = 100;
-
 CPHMovementControl::CPHMovementControl(IGameObject* parent)
 {
     pObject = parent;
@@ -71,10 +69,6 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     bExernalImpulse = false;
     fLastMotionMag = 1.f;
     SetPathDir(Fvector().set(0, 0, 1));
-    // fAirFriction		= AIR_FRICTION;
-    // fWallFriction		= WALL_FRICTION;
-    // fGroundFriction		= GROUND_FRICTION;
-    // fFriction			= fAirFriction;
     bIsAffectedByGravity = TRUE;
     fActualVelocity = 0;
     m_fGroundDelayFactor = 1.f;
@@ -103,25 +97,17 @@ CPHMovementControl::~CPHMovementControl()
 
 static ALife::EHitType DefineCollisionHitType(u16 material_idx)
 {
-    if (IsGameTypeSingle())
-    {
-        // The library check also covers GAMEMTL_NONE_IDX, which the caller can hand us.
-        const SGameMtl* mtl = GMLib.GetMaterialByIdx(material_idx);
-        // A liquid is injurious per second, not per landing. The feet now report the water
-        // they are standing in (PHSimpleCharacterInline.h), so without this a hard landing in
-        // a pond would arrive as a radiation hit; the dose keeps coming through the
-        // injurious-material tick either way.
-        if (mtl && mtl->Flags.test(SGameMtl::flInjurious) && !mtl->Flags.test(SGameMtl::flLiquid))
-            return ALife::eHitTypeRadiation;
-        return ALife::eHitTypeStrike;
-    }
-    if (ShadowOfChernobylMode || ClearSkyMode)
-        return ALife::eHitTypePhysicStrike;
+    // The library check also covers GAMEMTL_NONE_IDX, which the caller can hand us.
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(material_idx);
+    // A liquid is injurious per second, not per landing. The feet now report the water
+    // they are standing in (PHSimpleCharacterInline.h), so without this a hard landing in
+    // a pond would arrive as a radiation hit; the dose keeps coming through the
+    // injurious-material tick either way.
+    if (mtl && mtl->Flags.test(SGameMtl::flInjurious) && !mtl->Flags.test(SGameMtl::flLiquid))
+        return ALife::eHitTypeRadiation;
     return ALife::eHitTypeStrike;
 }
 
-// static Fvector old_pos={0,0,0};
-// static bool bFirst=true;
 void CPHMovementControl::AddControlVel(const Fvector& vel)
 {
     vExternalImpulse.add(vel);
@@ -191,44 +177,21 @@ void CPHMovementControl::Calculate(
 
         bExernalImpulse = false;
     }
-    // vAccel.y=jump;
     float mAccel = vAccel.magnitude();
     m_character->SetCamDir(camDir);
     m_character->SetMaximumVelocity(mAccel / 10.f);
-    // if(!fis_zero(mAccel))vAccel.mul(1.f/mAccel);
     m_character->SetAcceleration(vAccel);
     if (!fis_zero(jump))
         m_character->Jump(vAccel);
 
     m_character->GetSavedVelocity(vVelocity);
     fActualVelocity = vVelocity.magnitude();
-    // Msg("saved avel %f", fActualVelocity);
     gcontact_Was = m_character->ContactWas();
 
     //////
 
     UpdateCollisionDamage();
 
-    /*
-        u16 mat_injurios = m_character->InjuriousMaterialIDX();
-
-        if(m_character->LastMaterialIDX()!=GAMEMTL_NONE_IDX)
-        {
-            const SGameMtl *last_material=GMLib.GetMaterialByIdx(m_character->LastMaterialIDX());
-            if( last_material->Flags.test(SGameMtl::flInjurious) )
-                mat_injurios = m_character->LastMaterialIDX();
-        }
-
-        if( mat_injurios!=GAMEMTL_NONE_IDX)
-        {
-            if( fis_zero(gcontact_HealthLost) )
-                    m_character->SetHitType( DefineCollisionHitType( mat_injurios ) );
-            gcontact_HealthLost+=Device.fTimeDelta*GMLib.GetMaterialByIdx( mat_injurios )->fInjuriousSpeed;
-        }
-
-    */
-    // IPhysicsShellHolder * O=di->DamageObject();
-    // SCollisionHitCallback* cc= O ? O->get_collision_hit_callback() : NULL;
     ICollisionDamageInfo* cdi = CollisionDamageInfo();
     if (cdi->HitCallback())
         cdi->HitCallback()->call((m_character->PhysicsRefObject()), fMinCrashSpeed, fMaxCrashSpeed, fContactSpeed,
@@ -342,19 +305,6 @@ void CPHMovementControl::UpdateCollisionDamage()
         m_character->SetHitType(DefineCollisionHitType(m_character->LastMaterialIDX()));
     }
 
-    // const ICollisionDamageInfo* di=m_character->CollisionDamageInfo();
-    // fContactSpeed=0.f;
-    //{
-    //	fContactSpeed=di->ContactVelocity();
-    //	gcontact_Power				= fContactSpeed/fMaxCrashSpeed;
-    //	gcontact_HealthLost			= 0;
-    //	if (fContactSpeed>fMinCrashSpeed)
-    //	{
-    //		gcontact_HealthLost =
-    //			((fContactSpeed-fMinCrashSpeed))/(fMaxCrashSpeed-fMinCrashSpeed);
-    //		m_character->SetHitType( DefineCollisionHitType( m_character->LastMaterialIDX() ) );
-    //	}
-    //}
 }
 
 #include <ai/monsters/basemonster/base_monster.h>
@@ -538,16 +488,13 @@ void CPHMovementControl::Calculate(
     }
 
     dir.y = 0.f;
-    // VERIFY(!(fis_zero(dir.magnitude())&&!fis_zero(speed)));
     dir.normalize_safe();
 
     /////////////////////////////////////////////////////////////////
     if (bExernalImpulse)
     {
-        // vAccel.add(vExternalImpulse);
         Fvector V;
         V.set(dir);
-        // V.mul(speed*fMass/fixed_step);
         V.mul(speed * 10.f);
         V.add(vExternalImpulse);
         m_character->ApplyForce(vExternalImpulse);
@@ -563,12 +510,6 @@ void CPHMovementControl::Calculate(
         bExernalImpulse = false;
     }
     /////////////////////////
-    // if(!PhysicsOnlyMode()){
-    //	Fvector	v;//m_character->GetVelocity(v);
-    //	v.mul(dir,speed);
-    //	SetVelocity(v);//hk
-    //
-    //}
     /////////////////////////
     m_character->SetMaximumVelocity(speed);
 
@@ -585,24 +526,10 @@ void CPHMovementControl::Calculate(
 
     gcontact_Was = m_character->ContactWas();
     UpdateCollisionDamage();
-    // const ICollisionDamageInfo* di=m_character->CollisionDamageInfo();
-    // fContactSpeed=0.f;
-    //{
-    //	fContactSpeed=di->ContactVelocity();
-    //	gcontact_Power				= fContactSpeed/fMaxCrashSpeed;
-    //	gcontact_HealthLost			= 0;
-    //	if (fContactSpeed>fMinCrashSpeed)
-    //	{
-    //		gcontact_HealthLost =
-    //			((fContactSpeed-fMinCrashSpeed))/(fMaxCrashSpeed-fMinCrashSpeed);
-    //		m_character->SetHitType( DefineCollisionHitType( m_character->LastMaterialIDX() ) );
-    //	}
-    //}
 
     CheckEnvironment(vPosition);
     bSleep = false;
     b_exect_position = false;
-    // m_character->Reinit();
 }
 
 void CPHMovementControl::PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
@@ -977,13 +904,10 @@ void CPHMovementControl::SetActorRestrictorRadius(ERestrictionType rt, float r)
 {
     if (m_character && eCharacterType == actor)
         (m_character)->SetRestrictorRadius(rt, r);
-    // static_cast<CPHActorCharacter*>(m_character)->SetRestrictorRadius(rt,r);
 }
 void CPHMovementControl::Load(LPCSTR section)
 {
     // capture
-
-    // xr_strcpy(m_capture_bone,pSettings->r_string(section,"capture_bone"));
 
     Fbox bb;
 
@@ -1002,10 +926,6 @@ void CPHMovementControl::Load(LPCSTR section)
     SetBox(0, bb);
 
     //// m_PhysicMovementControl: Foots
-    // Fvector	vFOOT_center= pSettings->r_fvector3	(section,"ph_foot_center"	);
-    // Fvector	vFOOT_size	= pSettings->r_fvector3	(section,"ph_foot_size"		);
-    // bb.set	(vFOOT_center,vFOOT_center); bb.grow(vFOOT_size);
-    // SetFoots	(vFOOT_center,vFOOT_size);
 
     // m_PhysicMovementControl: Crash speed and mass
     float cs_min = pSettings->r_float(section, "ph_crash_speed_min");
@@ -1021,13 +941,6 @@ void CPHMovementControl::Load(LPCSTR section)
     R_ASSERT3(fCollisionDamageFactor <= 1.f, "ph_collision_damage_factor >1.", section);
     SetCrashSpeeds(cs_min, cs_max);
     SetMass(mass);
-
-    // m_PhysicMovementControl: Frictions
-    // float af, gf, wf;
-    // af					= pSettings->r_float	(section,"ph_friction_air"	);
-    // gf					= pSettings->r_float	(section,"ph_friction_ground");
-    // wf					= pSettings->r_float	(section,"ph_friction_wall"	);
-    // SetFriction	(af,wf,gf);
 
     // BOX activate
     //	ActivateBox	(0);
@@ -1106,7 +1019,7 @@ bool CPHMovementControl::TryPosition(Fvector& pos)
     }
 
     vPosition.set(pos);
-    return (true);
+    return true;
 }
 
 void CPHMovementControl::GetPosition(Fvector& P)
@@ -1134,10 +1047,8 @@ void CPHMovementControl::AllocateCharacterObject(CharacterType type)
     switch (type)
     {
     case actor:
-        m_character = create_actor_character(IsGameTypeSingle());
+        m_character = create_actor_character(true);
         break;
-    // case actor:	m_character = new CPHActorCharacter	()					;	break;
-    // case ai:		m_character = new CPHAICharacter	()					;	break;
     case ai: m_character = create_ai_character(); break;
     default: NODEFAULT;
     }
@@ -1219,8 +1130,6 @@ void CPHMovementControl::DestroyCharacter()
     VERIFY(m_character);
     m_character->Destroy();
     phcapture_destroy(m_capture);
-    // xr_delete(m_capture);
-    // xr_delete<CPHSimpleCharacter>(m_character);
 }
 
 void CPHMovementControl::DeleteCharacterObject()
@@ -1352,12 +1261,6 @@ void CPHMovementControl::ActivateBox(u32 id, BOOL Check /*false*/)
         return;
     dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
     m_character->SetBox(size);
-    // Fvector v;
-    // m_character->GetVelocity(v);
-    // m_character->Destroy();
-    // CreateCharacter();
-    // m_character->SetVelocity(v);
-    // m_character->SetPosition(vPosition);
 }
 void CPHMovementControl::InterpolateBox(u32 id, float k)
 {
@@ -1481,8 +1384,6 @@ void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
     PKinematics(pObject->Visual())->CalculateBones();
     pObject->BoundingBox().getradius(cbox);
 
-    // const Fvector &pa	=cast_fv(dBodyGetPosition(ach->get_body()));
-    // const Fvector &p	=cast_fv(dBodyGetPosition(m_character->get_body()));
     const Fvector& pa = ach->BodyPosition();
     const Fvector& p = m_character->BodyPosition();
     Fvector2 poses_dir;
@@ -1596,52 +1497,6 @@ void CPHMovementControl::VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos)
     VERIFY(_valid(out_pos));
 }
 
-// static void	non_interactive_collide_callback( bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1,
-// SGameMtl* material_2 )
-//{
-//	if( !do_collide )
-//		return;
-//
-//	SGameMtl* oposite_matrial	= bo1 ? material_1 : material_2 ;
-//	if(oposite_matrial->Flags.test(SGameMtl::flPassable))
-//		return;
-//
-//	dxGeomUserData	*my_data			=	PHRetrieveGeomUserData(	bo1 ? c.geom.g1 : c.geom.g2 );
-//	//dxGeomUserData	*oposite_data		=	PHRetrieveGeomUserData( bo1 ? c.geom.g2 : c.geom.g1 ) ;
-//	VERIFY( my_data );
-//
-//	dBodyID b_oposite = bo1 ? dGeomGetBody(c.geom.g2) : dGeomGetBody(c.geom.g1);
-//	//dBodyID b_mine = bo1 ? dGeomGetBody(c.geom.g2) : dGeomGetBody(c.geom.g1);
-//	if(!b_oposite)
-//	{
-//		do_collide = false;
-//		return;
-//	}
-//	if(bo1)
-//		dGeomSetBody(c.geom.g1,0);
-//	else
-//		dGeomSetBody(c.geom.g2,0);
-//
-//	//c.surface.mu = 0;
-//	//c.surface.soft_cfm =0.01f;
-//	/*
-//	dJointID contact_joint	=dJointCreateContactSpecial(0, ContactGroup, &c);// dJointCreateContact(0, ContactGroup,
-//&c);//
-//	CPHObject* obj = (CPHObject*)my_data->ph_object;
-//	VERIFY( obj );
-//	VERIFY( obj->Island().DActiveIsland() != &(obj->Island()) );
-//	VERIFY( !obj->Island().IsActive() );
-//	obj->Island().DActiveIsland()->ConnectJoint(contact_joint);
-//
-//	obj->EnableObject(0);
-//	if(bo1)
-//		dJointAttach			(contact_joint, 0, b );
-//	else
-//		dJointAttach			(contact_joint, b , 0);
-//
-//	*/
-//}
-
 void CPHMovementControl::SetNonInteractive(bool v)
 {
     VERIFY(m_character);
@@ -1652,21 +1507,14 @@ void CPHMovementControl::SetNonInteractive(bool v)
     if (v)
     {
         m_character->SetNonInteractive(v);
-        // m_character->SetObjectContactCallback( non_interactive_collide_callback );
         m_character->Disable();
     }
     else
     {
-        // m_character->SetObjectContactCallback( 0 );
         m_character->SetNonInteractive(v);
     }
     bNonInteractiveMode = v;
 }
-
-// dBodyID		CPHMovementControl::	GetBody						( )
-//{
-//	if(m_character) return m_character->get_body(); else return NULL;
-//}
 
 void CPHMovementControl::GetCharacterVelocity(Fvector& velocity)
 {

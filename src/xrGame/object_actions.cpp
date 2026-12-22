@@ -312,7 +312,6 @@ void CObjectActionFireNoReload::execute()
             return;
 
         object().inventory().Action(kWPN_FIRE, CMD_STOP);
-        //		m_fired					= false;
         return;
     }
 
@@ -702,10 +701,6 @@ void CObjectActionQueueWait::execute()
 void CObjectActionQueueWait::finalize()
 {
     inherited::finalize();
-
-    // VERIFY						(m_item);
-    // VERIFY						(object().inventory().ActiveItem());
-    // VERIFY						(object().inventory().ActiveItem()->object().ID() == m_item->object().ID());
 
     if ((object().inventory().ActiveItem() == m_magazined) && !completed())
         m_magazined->StopedAfterQueueFired(false);

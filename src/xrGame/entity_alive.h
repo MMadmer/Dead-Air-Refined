@@ -2,7 +2,6 @@
 
 #include "Entity.h"
 
-// Igor DEFINE_VECTOR(ref_shader, SHADER_VECTOR, SHADER_VECTOR_IT);
 using STR_VECTOR = xr_vector<shared_str>;
 
 class MONSTER_COMMUNITY;
@@ -63,11 +62,6 @@ public:
     virtual void g_WeaponBones(int& L, int& R1, int& R2) = 0;
     void set_lock_corpse(bool b_l_corpse);
     bool is_locked_corpse();
-    //	virtual float			GetfHealth				() const;
-    //	virtual float			SetfHealth				(float value);
-
-    //	virtual float			g_Health				()	const;
-    //	virtual float			g_MaxHealth				()	const;
 
     virtual float g_Radiation() const;
     virtual float SetfRadiation(float value);
@@ -176,11 +170,6 @@ public:
     virtual u32 ef_creature_type() const;
     virtual u32 ef_weapon_type() const;
     virtual u32 ef_detector_type() const;
-
-    virtual void OnHitHealthLoss(float NewHealth){}; //вызывается если entity теряет здоровье
-    virtual void OnCriticalHitHealthLoss(){}; //вызывается если entity умрет от хита
-    virtual void OnCriticalWoundHealthLoss(){}; //вызывается если entity умрет от потери крови
-    virtual void OnCriticalRadiationHealthLoss(){}; //вызывается если entity умрет от радиации
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
     virtual void net_Relcase(IGameObject* O);

@@ -8,7 +8,7 @@
 #include "PhysicObject.h"
 #include "HangingLamp.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "game_sv_single.h"
+#include "game_sv_base.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "ph_shell_interface.h"
 #include "script_game_object.h"
@@ -25,8 +25,6 @@
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrPhysics/MathUtils.h"
-#include "game_cl_base_weapon_usage_statistic.h"
-#include "game_cl_mp.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "ai_obstacle.h"
 #include "magic_box3.h"
@@ -43,7 +41,6 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
-#include "xrNetServer/NET_Messages.h"
 #include "xrCommon/xr_hash_map.h"
 
 extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
@@ -83,10 +80,8 @@ CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scrip
 
     init();
     //-----------------------------------------
-    m_bCrPr_Activated = false;
-    m_dwCrPr_ActivationStep = 0;
     m_spawn_time = 0;
-    m_ai_location = !GEnv.isDedicatedServer ? xr_new<CAI_ObjectLocation>() : nullptr;
+    m_ai_location = xr_new<CAI_ObjectLocation>();
     m_server_flags.one();
 
     m_callbacks = xr_new<CALLBACK_MAP>();
@@ -144,12 +139,6 @@ void CGameObject::cNameVisual_set(shared_str N)
         renderable.visual = GEnv.Render->model_Create(N.c_str());
         IKinematics* old_k = old_v ? old_v->dcast_PKinematics() : nullptr;
         IKinematics* new_k = renderable.visual->dcast_PKinematics();
-        /*
-        if(old_k && new_k){
-        new_k->Update_Callback = old_k->Update_Callback;
-        new_k->Update_Callback_Param = old_k->Update_Callback_Param;
-        }
-        */
         if (old_k && new_k)
         {
             new_k->SetUpdateCallback(old_k->GetUpdateCallback());
@@ -280,8 +269,7 @@ void CGameObject::init()
 void CGameObject::reinit()
 {
     m_visual_callback.clear();
-    if (!GEnv.isDedicatedServer)
-        ai_location().reinit();
+    ai_location().reinit();
 
     // clear callbacks
     for (auto it = m_callbacks->begin(); it != m_callbacks->end(); ++it)
@@ -323,27 +311,12 @@ void CGameObject::net_Destroy()
     // ~
     setReady(FALSE);
 
-    if (Level().IsDemoPlayStarted() && ID() == u16(-1))
-    {
-        Msg("Destroying demo_spectator object");
-    }
-    else
-    {
-        g_pGameLevel->Objects.net_Unregister(this);
-    }
+    g_pGameLevel->Objects.net_Unregister(this);
 
     if (this == Level().CurrentEntity())
     {
-        if (!Level().IsDemoPlayStarted())
-        {
-            Level().SetControlEntity(nullptr);
-        }
         Level().SetEntity(nullptr); // do not switch !!!
     }
-
-    Level().RemoveObject_From_4CrPr(this);
-
-    //.	Parent									= 0;
 
     scriptBinder.net_Destroy();
     m_script_clsid = -1;
@@ -359,62 +332,17 @@ void CGameObject::OnEvent(NET_Packet& P, u16 type)
     case GE_HIT:
     case GE_HIT_STATISTIC:
     {
-        /*
-                    u16				id,weapon_id;
-                    Fvector			dir;
-                    float			power, impulse;
-                    s16				element;
-                    Fvector			position_in_bone_space;
-                    u16				hit_type;
-                    float			ap = 0.0f;
-
-                    P.r_u16			(id);
-                    P.r_u16			(weapon_id);
-                    P.r_dir			(dir);
-                    P.r_float		(power);
-                    P.r_s16			(element);
-                    P.r_vec3		(position_in_bone_space);
-                    P.r_float		(impulse);
-                    P.r_u16			(hit_type);	//hit type
-                    if ((ALife::EHitType)hit_type == ALife::eHitTypeFireWound)
-                    {
-                        P.r_float	(ap);
-                    }
-
-                    IGameObject*	Hitter = Level().Objects.net_Find(id);
-                    IGameObject*	Weapon = Level().Objects.net_Find(weapon_id);
-
-                    SHit	HDS = SHit(power, dir, Hitter, element, position_in_bone_space, impulse,
-           (ALife::EHitType)hit_type, ap);
-        */
         SHit HDS;
         HDS.PACKET_TYPE = type;
         HDS.Read_Packet_Cont(P);
-        //			Msg("Hit received: %d[%d,%d]", HDS.whoID, HDS.weaponID, HDS.BulletID);
         IGameObject* Hitter = Level().Objects.net_Find(HDS.whoID);
-        IGameObject* Weapon = Level().Objects.net_Find(HDS.weaponID);
         HDS.who = Hitter;
         if (!HDS.who)
         {
             Msg("! ERROR: hitter object [%d] is NULL on client.", HDS.whoID);
         }
-        //-------------------------------------------------------
-        switch (HDS.PACKET_TYPE)
-        {
-        case GE_HIT_STATISTIC:
-        {
-            if (GameID() != eGameIDSingle)
-                Game().m_WeaponUsageStatistic->OnBullet_Check_Request(&HDS);
-        }
-        break;
-        }
-        SetHitInfo(Hitter, Weapon, HDS.bone(), HDS.p_in_bone_space, HDS.dir);
         Hit(&HDS);
         //---------------------------------------------------------------------------
-        if (GameID() != eGameIDSingle)
-        {
-            Game().m_WeaponUsageStatistic->OnBullet_Check_Result(false);
-        }
         //---------------------------------------------------------------------------
     }
     break;
@@ -472,26 +400,16 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
 
     bool demo_spectator = false;
 
-    if (Level().IsDemoPlayStarted() && E->ID == u16(-1))
+    //Alundaio:
+    //R_ASSERT(!Level().Objects.net_Find(E->ID));
+    if (const auto obj = Level().Objects.net_Find(E->ID))
     {
-        Msg("* Spawning demo spectator ...");
-        demo_spectator = true;
+        Msg("! ERROR: CGameObject:net_spawn() Object with ID[%u] already exists! self=%s other=%s", E->ID, cName().c_str(), obj->cName().c_str());
+        return false;
     }
-    else
-    {
-        //Alundaio:
-        //R_ASSERT(!Level().Objects.net_Find(E->ID));
-        if (const auto obj = Level().Objects.net_Find(E->ID))
-        {
-            Msg("! ERROR: CGameObject:net_spawn() Object with ID[%u] already exists! self=%s other=%s", E->ID, cName().c_str(), obj->cName().c_str());
-            return false;
-        }
-        //-Alundaio
-    }
+    //-Alundaio
 
     setID(E->ID);
-    //	if (GameID() != eGameIDSingle)
-    //		Msg ("CGameObject::net_Spawn -- object %s[%x] setID [%d]", *(E->s_name), this, E->ID);
 
     // XForm. NaN coordinates or rotation from a save used to flow straight into
     // physics, bones and the spatial DB and crash somewhere else; the graph vertex point
@@ -542,14 +460,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
         m_story_id = O->m_story_id;
 
     // Net params
-    setLocal(E->s_flags.is(M_SPAWN_OBJECT_LOCAL));
-    if (Level().IsDemoPlay()) //&& OnClient())
-    {
-        if (!demo_spectator)
-        {
-            setLocal(FALSE);
-        }
-    };
 
     setReady(TRUE);
     if (!demo_spectator)
@@ -566,12 +476,10 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     }
 
     reload(cNameSect().c_str());
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.reload(cNameSect().c_str());
+    scriptBinder.reload(cNameSect().c_str());
 
     reinit();
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.reinit();
+    scriptBinder.reinit();
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
     {
@@ -582,13 +490,11 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     // load custom user data from server
     if (!E->client_data.empty())
     {
-        //		Msg				("client data is present for object [%d][%s], load is processed",ID(),*cName());
         IReader ireader = IReader(&*E->client_data.begin(), E->client_data.size());
         net_Load(ireader);
     }
     else
     {
-        //		Msg				("no client data for object [%d][%s], load is skipped",ID(),*cName());
     }
 
     // if we have a parent
@@ -805,7 +711,7 @@ void CGameObject::spawn_supplies()
 
                 NET_Packet P;
                 A->Spawn_Write(P, TRUE);
-                Level().Send(P, net_flags(TRUE));
+                Level().Send(P);
                 F_entity_Destroy(A);
             }
         }
@@ -814,7 +720,6 @@ void CGameObject::spawn_supplies()
 
 void CGameObject::setup_parent_ai_locations(bool assign_position)
 {
-    //	CGameObject				*l_tpGameObject	= static_cast<CGameObject*>(H_Root());
     VERIFY(H_Parent());
     CGameObject* l_tpGameObject = smart_cast<CGameObject*>(H_Parent());
     VERIFY(l_tpGameObject);
@@ -822,13 +727,6 @@ void CGameObject::setup_parent_ai_locations(bool assign_position)
     // get parent's position
     if (assign_position && use_parent_ai_locations())
         Position().set(l_tpGameObject->Position());
-
-    // if ( assign_position &&
-    //		( use_parent_ai_locations() &&
-    //		!( cast_attachable_item() && cast_attachable_item()->enabled() )
-    //		 )
-    //	)
-    //	Position().set		(l_tpGameObject->Position());
 
     // setup its ai locations
     if (!UsedAI_Locations())
@@ -842,10 +740,6 @@ void CGameObject::setup_parent_ai_locations(bool assign_position)
         ai_location().level_vertex(l_tpGameObject->ai_location().level_vertex_id());
     else
         validate_ai_locations(false);
-    //	VERIFY2						(l_tpGameObject->UsedAI_Locations(),*l_tpGameObject->cNameSect());
-    //	VERIFY2
-    //(ai().level_graph().valid_vertex_id(l_tpGameObject->ai_location().level_vertex_id()),*cNameSect());
-    //	ai_location().level_vertex	(l_tpGameObject->ai_location().level_vertex_id());
 
     if (ai().game_graph().valid_vertex_id(l_tpGameObject->ai_location().game_vertex_id()))
         ai_location().game_vertex(l_tpGameObject->ai_location().game_vertex_id());
@@ -1065,7 +959,6 @@ IGameObject* CGameObject::H_SetParent(IGameObject* new_parent, bool just_before_
         return new_parent;
     IGameObject* old_parent = Parent;
     VERIFY2(!new_parent || !old_parent, "Before set parent - execute H_SetParent(0)");
-    // if (Parent) Parent->H_ChildRemove (this);
     if (!old_parent)
         OnH_B_Chield(); // before attach
     else
@@ -1079,7 +972,6 @@ IGameObject* CGameObject::H_SetParent(IGameObject* new_parent, bool just_before_
         OnH_A_Chield(); // after attach
     else
         OnH_A_Independent(); // after detach
-    // if (Parent) Parent->H_ChildAdd (this);
     MakeMeCrow();
     return old_parent;
 }
@@ -1211,20 +1103,10 @@ void CGameObject::renderable_Render(u32 context_id, IRenderable* root)
     Visual()->getVisData().hom_frame = Device.dwFrame;
 }
 
-/*
-float CGameObject::renderable_Ambient	()
-{
-    return (ai().get_level_graph() && ai().level_graph().valid_vertex_id(level_vertex_id()) ?
-float(level_vertex()->light()/15.f) : 1.f);
-}
-*/
-
 GameObjectSavedPosition CGameObject::ps_Element(u32 ID) const
 {
     VERIFY(ID < ps_Size());
-    GameObjectSavedPosition SP = PositionStack[ID];
-    SP.dwTime += Level().timeServer_Delta();
-    return SP;
+    return PositionStack[ID];
 }
 
 void CGameObject::u_EventGen(NET_Packet& P, u32 type, u32 dest)
@@ -1235,7 +1117,7 @@ void CGameObject::u_EventGen(NET_Packet& P, u32 type, u32 dest)
     P.w_u16(u16(dest & 0xffff));
 }
 
-void CGameObject::u_EventSend(NET_Packet& P, u32 dwFlags) { Level().Send(P, dwFlags); }
+void CGameObject::u_EventSend(NET_Packet& P) { Level().Send(P); }
 #include "Bolt.h"
 
 bool CGameObject::UsedAI_Locations() { return (m_server_flags.test(CSE_ALifeObject::flUsedAI_Locations)); }
@@ -1248,7 +1130,6 @@ void CGameObject::add_visual_callback(visual_callback callback)
 
     if (m_visual_callback.empty())
         SetKinematicsCallback(true);
-    //		smart_cast<IKinematics*>(Visual())->Callback(VisualCallback,this);
     m_visual_callback.push_back(callback);
 }
 
@@ -1259,7 +1140,6 @@ void CGameObject::remove_visual_callback(visual_callback callback)
     m_visual_callback.erase(I);
     if (m_visual_callback.empty())
         SetKinematicsCallback(false);
-    //		smart_cast<IKinematics*>(Visual())->Callback(0,0);
 }
 
 void CGameObject::SetKinematicsCallback(bool set)
@@ -1305,12 +1185,9 @@ void CGameObject::DestroyObject()
     if (getDestroy())
         return;
 
-    if (Local())
-    {
-        NET_Packet P;
-        u_EventGen(P, GE_DESTROY, ID());
-        u_EventSend(P);
-    }
+    NET_Packet P;
+    u_EventGen(P, GE_DESTROY, ID());
+    u_EventSend(P);
 }
 
 void CGameObject::shedule_Update(u32 dt)
@@ -1321,22 +1198,13 @@ void CGameObject::shedule_Update(u32 dt)
         Msg("--NeedToDestroyObject for [%d][%d]", ID(), Device.dwFrame);
         DestroyObject();
     }
-    // Msg("-SUB-:[%x][%s] CGameObject::shedule_Update",smart_cast<void*>(this),*cName());
-    // IGameObject::shedule_Update(dt);
-    // consistency check
-    // Msg ("-SUB-:[%x][%s] IGameObject::shedule_Update",dynamic_cast<void*>(this),*cName());
     ScheduledBase::shedule_Update(dt);
     spatial_update(base_spu_epsP * 1, base_spu_epsR * 1);
     // Always make me crow on shedule-update
     // Makes sure that update-cl called at least with freq of shedule-update
     MakeMeCrow();
-    /*
-    if (AlwaysTheCrow()) MakeMeCrow ();
-    else if (Device.vCameraPosition.distance_to_sqr(Position()) < CROW_RADIUS*CROW_RADIUS) MakeMeCrow ();
-    */
     // ~
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.shedule_Update(dt);
+    scriptBinder.shedule_Update(dt);
 }
 
 bool CGameObject::net_SaveRelevant() { return scriptBinder.net_SaveRelevant(); }
@@ -1382,7 +1250,6 @@ u32 CGameObject::ef_weapon_type() const
     CLSID2TEXT(CLS_ID, temp);
     R_ASSERT3(false, "Invalid weapon type request, virtual function is not properly overridden!", temp);
     return (u32(-1));
-    //	return		(u32(0));
 }
 
 u32 CGameObject::ef_detector_type() const
@@ -1395,8 +1262,7 @@ u32 CGameObject::ef_detector_type() const
 
 void CGameObject::net_Relcase(IGameObject* O)
 {
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.net_Relcase(O);
+    scriptBinder.net_Relcase(O);
 }
 
 CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
@@ -1437,7 +1303,7 @@ void CGameObject::update_animation_movement_controller()
     destroy_anim_mov_ctrl();
 }
 
-bool CGameObject::is_ai_obstacle() const { return (false); }
+bool CGameObject::is_ai_obstacle() const { return false; }
 void CGameObject::OnChangeVisual()
 {
     if (m_anim_mov_ctrl)
@@ -1453,7 +1319,6 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
     }
     else
     {
-        //		start_pose		= &renderable.xform;
         if (m_anim_mov_ctrl)
             destroy_anim_mov_ctrl();
 
@@ -1478,19 +1343,19 @@ void CGameObject::destroy_anim_mov_ctrl() { xr_delete(m_anim_mov_ctrl); }
 IC bool similar(const Fmatrix& _0, const Fmatrix& _1, const float& epsilon = EPS)
 {
     if (!_0.i.similar(_1.i, epsilon))
-        return (false);
+        return false;
 
     if (!_0.j.similar(_1.j, epsilon))
-        return (false);
+        return false;
 
     if (!_0.k.similar(_1.k, epsilon))
-        return (false);
+        return false;
 
     if (!_0.c.similar(_1.c, epsilon))
-        return (false);
+        return false;
 
     // note: we do not compare projection here
-    return (true);
+    return true;
 }
 
 void CGameObject::UpdateCL()

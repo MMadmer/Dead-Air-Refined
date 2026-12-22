@@ -127,24 +127,19 @@ static const float actor_camera_hudge_mass_size = 10000000.f;
 CPhysicsShell* create_camera_shell(IPhysicsShellHolder* actor)
 {
     VERIFY(actor);
-    // CGameObject	*actor = smart_cast<CGameObject	*>( Level().CurrentEntity() );
-    // VERIFY( Level().CurrentEntity() );
     CPhysicsShell* shell = P_build_SimpleShell(actor, actor_camera_hudge_mass, true);
     CPhysicsElement* roote = shell->get_ElementByStoreOrder(0);
-    // Fobb obb; obb.m_halfsize.set(0.5f,0.5f,0.5f); obb.m_rotate.identity();obb.m_translate.set(0,0,0);
     Fcylinder cyl;
     cyl.m_center.set(0, -0.8f, 0);
     cyl.m_direction.set(0, 1, 0);
     cyl.m_height = 1.8f;
     cyl.m_radius = 0.5f;
-    // roote->add_Box(obb);
     CODEGeom* character_test_geom = smart_cast<CODEGeom*>(xr_new<CCylinderGeom>(cyl));
     character_test_geom->build(Fvector().set(0, 0, 0)); // roote->mass_Center()
     VERIFY(smart_cast<CPHElement*>(roote));
     CPHElement* eeroot = static_cast<CPHElement*>(roote);
 
     character_test_geom->set_body(eeroot->get_body());
-    // character_test_geom->set_ref_object(smart_cast<CPhysicsShellHolder*>(actor));
     character_test_geom->set_ref_object(actor);
     CPHGeometryBits::set_ignore_static(*character_test_geom);
     roote->add_geom(character_test_geom);
@@ -202,13 +197,11 @@ void set_camera_collision(const Fvector& box_size, const Fmatrix& xform, CPhysic
     m.c.z -= box_size.z;
     m.c.y -= box_size.y * 0.5f;
     box->set_local_form_bt(m);
-    // CBoxGeom* character_collision_geom = smart_cast<CBoxGeom*>( roote->geometry( 1 ) );
     CCylinderGeom* character_collision_geom = smart_cast<CCylinderGeom*>(roote->geometry(1));
     VERIFY(character_collision_geom);
     const Fvector character_collision_box_size =
         Fvector().add(box_size, Fvector().set(camera_collision_character_skin_depth,
                                     camera_collision_character_skin_depth, camera_collision_character_skin_depth));
-    // character_collision_geom->set_size( character_collision_box_size );
     character_collision_geom->set_radius(character_collision_box_size.x);
     VERIFY(_valid(xform));
     Fmatrix character_collision_geom_local_xform(Fmatrix().invert(xform));
@@ -216,12 +209,10 @@ void set_camera_collision(const Fvector& box_size, const Fmatrix& xform, CPhysic
     shift_fv.y = 0;
     character_collision_geom_local_xform.transform_dir(shift_fv);
 
-    // character_collision_geom_local_xform.c.set( 0, -0.8f, 0 );
     character_collision_geom_local_xform.c.set(
         Fvector()
             .mul(character_collision_geom_local_xform.j, -camera_collision_character_gl_shift_y)
             .add(Fvector().set(shift_fv)));
-    // character_collision_geom_local_xform.c.y =-0.8f;
     character_collision_geom->set_local_form_bt(character_collision_geom_local_xform);
     roote->SetTransform(xform, mh_clear);
 }
@@ -235,9 +226,6 @@ void do_collide_and_move(
     cam_collided = false;
     cam_step = false;
     VERIFY(l_actor);
-    // VERIFY( l_actor->character_physics_support() );
-    // VERIFY( l_actor->character_physics_support()->movement() );
-    // l_actor->character_physics_support()->movement()->CollisionEnable( FALSE );
     l_actor->MovementCollisionEnable(false);
     shell->EnableCollision();
     shell->CollideAll();
@@ -245,8 +233,6 @@ void do_collide_and_move(
     if (cam_collided)
     {
 #ifdef DEBUG
-// debug_output().PH_DBG_Clear();
-// debug_output().DBG_OpenCashedDraw();
 #endif
         cam_step = true;
         for (u16 i = 0; i < cam_correction_steps_num; ++i)
@@ -261,12 +247,10 @@ void do_collide_and_move(
         }
         cam_step = false;
 #ifdef DEBUG
-// debug_output().DBG_ClosedCashedDraw( 5000 );
 #endif
     }
 
     shell->DisableCollision();
-    // l_actor->character_physics_support()->movement()->CollisionEnable( TRUE );
     l_actor->MovementCollisionEnable(true);
     shell->Disable();
 }
@@ -280,14 +264,10 @@ bool do_collide_not_move(
     cam_collided = false;
     cam_step = false;
     VERIFY(l_actor);
-    // VERIFY( l_actor->character_physics_support() );
-    // VERIFY( l_actor->character_physics_support()->movement() );
-    // l_actor->character_physics_support()->movement()->CollisionEnable( FALSE );
     l_actor->MovementCollisionEnable(false);
     shell->EnableCollision();
     shell->CollideAll();
     shell->DisableCollision();
-    // l_actor->character_physics_support()->movement()->CollisionEnable( TRUE );
     l_actor->MovementCollisionEnable(true);
     shell->Disable();
     return cam_collided;
@@ -295,7 +275,6 @@ bool do_collide_not_move(
 
 bool test_camera_box(const Fvector& box_size, const Fmatrix& xform, IPhysicsShellHolder* l_actor)
 {
-    // CPhysicsShellHolder* l_actor = smart_cast<CPhysicsShellHolder*>( Level().CurrentEntity() );
     VERIFY(l_actor);
     update_current_entity_camera_collision(l_actor);
 
@@ -333,7 +312,6 @@ bool test_camera_collide(
 
 void collide_camera(CCameraBase& camera, float _viewport_near, IPhysicsShellHolder* l_actor)
 {
-    // CPhysicsShellHolder* l_actor = smart_cast<CPhysicsShellHolder*>( Level().CurrentEntity() );
     VERIFY(l_actor);
     update_current_entity_camera_collision(l_actor);
     Fvector box_size;
