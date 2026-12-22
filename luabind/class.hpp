@@ -215,6 +215,12 @@ namespace luabind {
 				return self;
 			}
 
+			template<class A, class B, class... Rest>
+			T& operator[](A&& a, B&& b, Rest&&... rest) const
+			{
+				return (*this)[detail::joined_scope(static_cast<A&&>(a), static_cast<B&&>(b), static_cast<Rest&&>(rest)...)];
+			}
+
 		private:
 			template<class U> void operator,(U const&) const;
 			void operator=(static_scope const&);

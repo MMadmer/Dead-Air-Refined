@@ -98,6 +98,15 @@ namespace luabind {
 				return from_;
 			}
 
+			// C++23 made a comma in a subscript a list of arguments.
+			template<class... Rest>
+			From& operator[](const value& a, const value& b, const Rest&... rest)
+			{
+				for (const value* val : { &a, &b, static_cast<const value*>(&rest)... })
+					from_.add_static_constant(val->name_, val->val_);
+				return from_;
+			}
+
 			From& operator[](const value_vector& values)
 			{
 				for(const auto& val : values) {

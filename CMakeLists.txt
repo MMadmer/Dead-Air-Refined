@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(xrLuabind)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 23)
 
 option(BUILD_SHARED_LIBS "Build luabind as a shared library" ON)
 option(LUABIND_BUILD_TESTING "Build luabind with tests" OFF)

@@ -72,11 +72,33 @@ namespace luabind {
 		detail::registration* m_chain;
 	};
 
+	namespace detail {
+
+		// The registrations of a list in one chain, in the order they are written.
+		template<class First, class... Rest>
+		scope joined_scope(First&& first, Rest&&... rest)
+		{
+			scope all(static_cast<First&&>(first));
+			scope others[] = { scope(static_cast<Rest&&>(rest))... };
+			for (scope& other : others)
+				all.operator,(other);
+			return all;
+		}
+
+	} // namespace detail
+
 	class LUABIND_API namespace_ : public scope
 	{
 	public:
 		explicit namespace_(char const* name);
 		namespace_& operator[](scope s);
+
+		// C++23 made a comma in a subscript a list of arguments.
+		template<class A, class B, class... Rest>
+		namespace_& operator[](A&& a, B&& b, Rest&&... rest)
+		{
+			return (*this)[detail::joined_scope(static_cast<A&&>(a), static_cast<B&&>(b), static_cast<Rest&&>(rest)...)];
+		}
 
 	private:
 		struct registration_;
@@ -88,6 +110,12 @@ namespace luabind {
 	public:
 		module_(lua_State* L_, char const* name);
 		void operator[](scope s);
+
+		template<class A, class B, class... Rest>
+		void operator[](A&& a, B&& b, Rest&&... rest)
+		{
+			(*this)[detail::joined_scope(static_cast<A&&>(a), static_cast<B&&>(b), static_cast<Rest&&>(rest)...)];
+		}
 
 	private:
 		lua_State* m_state;
