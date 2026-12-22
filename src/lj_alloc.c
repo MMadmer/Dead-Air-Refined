@@ -1728,6 +1728,22 @@ LUA_API int luaJIT_lowmem(luaJIT_LowMem *info)
 #endif
 }
 
+#if !defined(LUAJIT_USE_SYSMALLOC) && LJ_ALLOC_NTAVM && !defined(LUA_BUILD_AS_DLL)
+/* Linked into the program: a C initializer of the runtime, which run before
+** any constructor of the host had a chance to map anything. */
+static int __cdecl lowarena_early(void)
+{
+  AcquireSRWLockExclusive(&lowarena_lock);
+  if (!lowarena_ready)
+    lowarena_setup();
+  ReleaseSRWLockExclusive(&lowarena_lock);
+  return 0;
+}
+#pragma section(".CRT$XIU", long, read)
+__declspec(allocate(".CRT$XIU")) int (__cdecl *const luaJIT_lowarena_init)(void) = lowarena_early;
+#pragma comment(linker, "/include:luaJIT_lowarena_init")
+#endif
+
 #if !defined(LUAJIT_USE_SYSMALLOC) && LJ_ALLOC_NTAVM && defined(LUA_BUILD_AS_DLL)
 /* The loader gets here before the host had a chance to map anything. */
 BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved)
