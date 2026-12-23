@@ -230,7 +230,7 @@ void CDemoRecord::MakeLevelMapProcess()
         psDeviceFlags.set(rsClearBB | rsDrawStatic, true);
         psDeviceMode.WindowStyle = rsFullscreen;
         if (psDeviceMode.WindowStyle != s_window_mode)
-            Device.Reset();
+            Device.Reset("a demo starts");
     }
     break;
 
@@ -266,7 +266,7 @@ void CDemoRecord::MakeLevelMapProcess()
             const bool bDevReset = psDeviceMode.WindowStyle != s_window_mode;
             psDeviceMode.WindowStyle = s_window_mode;
             if (bDevReset)
-                Device.Reset();
+                Device.Reset("a demo ends");
 
             if (!m_CurrentWeatherCycle.empty())
             {

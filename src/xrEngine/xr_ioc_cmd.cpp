@@ -392,10 +392,16 @@ public:
     CCC_VID_Reset(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(pcstr args) override
     {
-        if (Device.b_is_Ready)
-        {
-            Device.Reset();
-        }
+        if (!Device.b_is_Ready)
+            return;
+
+        // The game's own script (xr_actor) asks for this at every load. The targets are made again under a loading
+        // screen only when a setting has changed since they were made.
+        const xr_string changed = Device.ChangedPictureSettings();
+        if (changed.empty() && load_screen_renderer.IsActive())
+            return;
+
+        Device.Reset(changed.empty() ? cName : (xr_string(cName) + ", changed: " + changed).c_str());
     }
 };
 //-----------------------------------------------------------------------
