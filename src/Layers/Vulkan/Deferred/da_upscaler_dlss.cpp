@@ -32,13 +32,32 @@ sl::DLSSMode dlss_mode(int quality)
     }
 }
 
-// Presets stay NVIDIA's defaults per mode (they follow the DLSS model updates).
-sl::DLSSOptions dlss_options(int quality, u32 displayW, u32 displayH)
+// The neural network of a mode (r__dlss_model: 0 auto, 1 K, 2 L, 3 M). Auto is NVIDIA's default for the mode, which
+// follows the library's updates: today K, M in performance, L in ultra performance. The last two cost the GeForce RTX 20
+// and 30 more than the lower resolution gives back (at 2560x1440 an RTX 3070 takes 2.4 ms for K, 5.1 for M, 6.5 for L),
+// so there auto takes the next lighter one.
+sl::DLSSPreset dlss_model(int quality)
+{
+    switch (ps_r__dlss_model)
+    {
+    case 1: return sl::DLSSPreset::ePresetK;
+    case 2: return sl::DLSSPreset::ePresetL;
+    case 3: return sl::DLSSPreset::ePresetM;
+    default: break;
+    }
+    if (quality >= 4 && da_streamline_rtx_20_or_30())
+        return quality == 4 ? sl::DLSSPreset::ePresetK : sl::DLSSPreset::ePresetM;
+    return sl::DLSSPreset::eDefault;
+}
+
+sl::DLSSOptions dlss_options(int quality, sl::DLSSPreset model, u32 displayW, u32 displayH)
 {
     sl::DLSSOptions options{};
     options.mode = dlss_mode(quality);
     options.outputWidth = displayW;
     options.outputHeight = displayH;
+    options.dlaaPreset = options.qualityPreset = options.balancedPreset = options.performancePreset =
+        options.ultraPerformancePreset = model;
     // The scene before the display's curve (CRenderTarget::kSceneFormat), nearer to light than to a display's codes: DLSS'
     // other mode expects a finished picture and works in eight bits. Exposure 1 comes through the tagged exposure texture.
     options.colorBuffersHDR = sl::Boolean::eTrue;
@@ -51,6 +70,7 @@ sl::DLSSOptions dlss_options(int quality, u32 displayW, u32 displayH)
 class dlss_upscaler final : public IUpscaler
 {
     int m_quality{};
+    sl::DLSSPreset m_model{ sl::DLSSPreset::eDefault }; // changes with the renderer's reset, like the quality
     u32 m_displayW{}, m_displayH{};
     bool m_ready{};
     // The evaluate runs where the immediate context's commands are recorded (gvk::RunNative), so the game thread
@@ -143,11 +163,12 @@ private:
         const StreamlineFunctions& fn = da_sl();
         if (!da_streamline_dlss() || !fn.dlssSetOptions)
             return false;
+        m_model = dlss_model(m_quality);
         sl::Result result;
         {
             std::lock_guard lock(da_streamline_serial());
             result = fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id },
-                dlss_options(m_quality, m_displayW, m_displayH));
+                dlss_options(m_quality, m_model, m_displayW, m_displayH));
         }
         if (result != sl::Result::eOk)
         {
@@ -155,7 +176,11 @@ private:
             return false;
         }
         m_ready = true;
-        Msg("* [DLSS] ready: %ux%u -> %ux%u", Device.dwRenderWidth, Device.dwRenderHeight, m_displayW, m_displayH);
+        string16 model = "default";
+        if (m_model != sl::DLSSPreset::eDefault)
+            xr_sprintf(model, "%c", 'A' + int(m_model) - 1);
+        Msg("* [DLSS] ready: %ux%u -> %ux%u, model %s", Device.dwRenderWidth, Device.dwRenderHeight, m_displayW,
+            m_displayH, model);
         return true;
     }
 
@@ -214,7 +239,7 @@ public:
             u32 renderW, renderH, displayW, displayH;
         };
         const Work work{ { frame.color, frame.depth, frame.velocity, frame.output, m_exposure, frame.reactive }, token,
-            dlss_options(m_quality, frame.displayW, frame.displayH), frame.renderW, frame.renderH, frame.displayW,
+            dlss_options(m_quality, m_model, frame.displayW, frame.displayH), frame.renderW, frame.renderH, frame.displayW,
             frame.displayH };
         // The engine's cached state is invalidated by the caller (phase_upscale).
         return gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, work](gvk::Context* native) {
@@ -301,7 +326,7 @@ public:
         sl::DLSSOptimalSettings settings{};
         std::lock_guard lock(da_streamline_serial());
         if (fn.dlssGetOptimalSettings &&
-            fn.dlssGetOptimalSettings(dlss_options(quality, displayW, displayH), settings) == sl::Result::eOk &&
+            fn.dlssGetOptimalSettings(dlss_options(quality, dlss_model(quality), displayW, displayH), settings) == sl::Result::eOk &&
             settings.optimalRenderWidth && settings.optimalRenderHeight)
         {
             renderW = settings.optimalRenderWidth;

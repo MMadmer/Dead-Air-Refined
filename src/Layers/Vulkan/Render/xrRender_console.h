@@ -166,6 +166,7 @@ extern int ps_r__motion_vectors; // QA view of the motion vectors (phase_velocit
 extern u32 ps_r__aa;
 extern u32 ps_r__fsr;
 extern u32 ps_r__dlss;
+extern u32 ps_r__dlss_model; // r__dlss_model: 0 auto, 1 K, 2 L, 3 M
 extern u32 ps_r__xess;
 extern u32 ps_r__framegen;
 extern u32 ps_r__low_latency; // r__low_latency: 0 off, 1 on, 2 on with boost (da_low_latency.h)

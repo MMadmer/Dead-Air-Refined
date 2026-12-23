@@ -453,6 +453,16 @@ const xr_token qdlss_token[] =
     { "st_dlss_ultra_performance", 5 },
     { nullptr, 0 }
 };
+// The neural network DLSS runs (da_upscaler_dlss.cpp).
+u32 ps_r__dlss_model = 0;
+const xr_token qdlss_model_token[] =
+{
+    { "st_dlss_model_auto", 0 },
+    { "st_dlss_model_k", 1 },
+    { "st_dlss_model_l", 2 },
+    { "st_dlss_model_m", 3 },
+    { nullptr, 0 }
+};
 // What a DLSS row offers on an adapter that cannot run it: nothing but off.
 const xr_token qdlss_off_token[] =
 {
@@ -2290,6 +2300,7 @@ void xrRender_initconsole()
             qxess_off_token);
         Console->AddCommand(&xess);
     }
+    CMD3(CCC_Token, "r__dlss_model", &ps_r__dlss_model, qdlss_model_token);
     CMD3(CCC_Token, "r__framegen", &ps_r__framegen, qframegen_token);
     CMD3(CCC_Token, "r__low_latency", &ps_r__low_latency, qlow_latency_token);
     CMD4(CCC_Float, "r__upscale_sharpness", &ps_r__upscale_sharpness, 0.f, 1.f);

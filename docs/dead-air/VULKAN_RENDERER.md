@@ -304,6 +304,7 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__aa` | token | `st_aa_off` 0, `st_aa_fxaa` 1, `st_aa_smaa` 2, `st_aa_taa` 3 | yes | default `st_aa_smaa`; drives `r2_fxaa`/`r__smaa`/`r__taa` (runtime) |
 | `r__fsr` | token | `st_fsr_off` 0, `st_fsr_native` 1, `st_fsr_quality` 2, `st_fsr_balanced` 3, `st_fsr_performance` 4, `st_fsr_ultra_performance` 5 | yes | a value other than off switches `r__dlss` and `r__xess` off |
 | `r__dlss` | token | `st_dlss_off` 0, `st_dlss_dlaa` 1, `st_dlss_quality` 2, `st_dlss_balanced` 3, `st_dlss_performance` 4, `st_dlss_ultra_performance` 5 | yes | switches the other two off; forced off at the start when unsupported |
+| `r__dlss_model` | token | `st_dlss_model_auto` 0 (default), `st_dlss_model_k` 1, `st_dlss_model_l` 2, `st_dlss_model_m` 3 | yes | the neural network of DLSS; auto is NVIDIA's default for the mode, except on GeForce RTX 20 and 30, where performance takes K for M and ultra performance M for L |
 | `r__xess` | token | `st_xess_off` 0, `st_xess_native` 1, `st_xess_ultra_quality_plus` 2, `st_xess_ultra_quality` 3, `st_xess_quality` 4, `st_xess_balanced` 5, `st_xess_performance` 6, `st_xess_ultra_performance` 7 | yes | switches the other two off |
 | `r__framegen` | token | `st_fg_off` 0, `st_fg_fsr` 1, `st_fg_dlss` 2, `st_fg_dlss_x3` 3 to `st_fg_dlss_x6` 6 | yes | a value the adapter cannot run falls back to off at the start (section 7) |
 | `r__low_latency` | token | `st_low_latency_off` 0, `st_low_latency_on` 1 (default), `st_low_latency_boost` 2 | yes | the low latency mode (section 9); nothing on a card without one; boost is NVIDIA's, on for AMD's |
@@ -314,8 +315,8 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__gpu_capture` | call | - | no | a RenderDoc capture of the next frame |
 | `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
 
-Changing `r__aa`, `r__fsr`, `r__dlss`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies without a restart
-(`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
+Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies
+without a restart (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
 of each feature is in its document (`render-features/`). `r__low_latency` changes with the next frame, without that
 restart.
 
