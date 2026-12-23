@@ -639,6 +639,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   back. Not streamed: the interface, fonts, the sky, the lightmaps, the terrain, the details, cube maps and volumes,
   and the engine's own textures; a consumer that keeps a texture's view or surface itself (a projector, a colour
   grading map, a ray traced pass's own texture) pins its whole chain (`CTexture::Pin`).
+- **A file known of ahead** (`CTexture::LoadAhead`): a texture somebody will need in a while - the next sky and its clouds,
+  half a minute before their hour (`env::Sky`) - is loaded by the same workers and is there between two frames; until
+  then the wrapper is empty and its owner draws something else.
 - **A file without mips** has no tail: it loads as a placeholder - one texel, one block of a block format, of its
   colour averaged over a sample of the file, its alpha 0, so a sprite or a cut-out draws nothing - and the first frame
   a pass binds it the workers bring the whole file, which goes back to the placeholder after two minutes unbound
@@ -649,7 +652,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   to 48 MB the emptiest such block, at most half full, is emptied: its chains are loaded again into the other blocks'
   holes - never into a new block or system memory, and only when a fit of every one of them was found first - and the
   empty block goes back to the driver (`StreamedEvacuation`). The census lists the blocks by kind.
-- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_season`): a picture texture whose
+- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_file`): a picture texture whose
   file the season moves is loaded on the stream's workers - its new tail and the level that was bound - and takes the
   old file's place between frames; the old season is drawn until then, the old file goes with the swap, and the
   temporal history starts over. The stream loads nothing else for it meanwhile; a consumer that needs its whole chain

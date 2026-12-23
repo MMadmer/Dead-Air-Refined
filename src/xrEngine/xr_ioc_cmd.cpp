@@ -25,10 +25,10 @@ public:
     {
         if (!g_pGamePersistent)
             return;
-        const auto& env = g_pGamePersistent->Environment();
-        for (const auto& cycle : env.WeatherCycles)
+        const env::Weather& weather = g_pGamePersistent->Environment().weather;
+        for (const auto& cycle : weather.cycles)
             Msg("* [weather] cycle '%s' (%zu descriptors)", cycle.first.c_str(), cycle.second.size());
-        for (const auto& fx : env.WeatherFXs)
+        for (const auto& fx : weather.effects)
             Msg("* [weather] fx '%s'", fx.first.c_str());
     }
 };
@@ -39,19 +39,15 @@ public:
     CCC_WindSeed(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        extern float g_wind_seed_override;
         if (args && *args)
-            g_wind_seed_override = float(atof(args)); // honoured at the first tick if that is still ahead
-        if (!g_pGamePersistent)
-            return;
-        auto& env = g_pGamePersistent->Environment();
-        if (!args || !*args)
         {
-            Msg("* [wind] seed %.1f, time %.1f s%s", env.eff_wind_seed, env.eff_wind_time,
-                env.eff_wind_freeze ? " (frozen)" : "");
+            env::wind_settings.seed = float(atof(args)); // a session that has not begun yet starts from it
+            if (g_pGamePersistent)
+                g_pGamePersistent->Environment().wind.Reseed(env::wind_settings.seed);
             return;
         }
-        env.wind_reseed(g_wind_seed_override);
+        const env::WindFrame& air = env::frame().wind;
+        Msg("* [wind] seed %.1f, time %.1f s%s", air.seed, air.time, env::wind_settings.frozen ? " (frozen)" : "");
     }
     void Info(TInfo& I) override { xr_strcpy(I, "wind_seed [N] - show or pin the wind service seed"); }
 };
@@ -83,14 +79,8 @@ public:
     CCC_WindForce(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        extern float g_wind_force_override;
-        const float value = (args && *args) ? clampr(float(atof(args)), -1.f, 1.25f) : -1.f;
-        g_wind_force_override = value; // honoured at the first tick if that is still ahead
-        if (!g_pGamePersistent)
-            return;
-        auto& env = g_pGamePersistent->Environment();
-        env.eff_wind_force = value;
-        Msg("* [wind] force %s", env.eff_wind_force >= 0.f ? "pinned" : "released");
+        env::wind_settings.force = (args && *args) ? clampr(float(atof(args)), -1.f, 1.25f) : -1.f;
+        Msg("* [wind] force %s", env::wind_settings.force >= 0.f ? "pinned" : "released");
     }
     void Info(TInfo& I) override { xr_strcpy(I, "wind_force [0..1.25|-1] - pin or release the wind ceiling"); }
 };
@@ -101,11 +91,9 @@ public:
     CCC_WindFreeze(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        if (!g_pGamePersistent)
-            return;
-        auto& env = g_pGamePersistent->Environment();
-        env.eff_wind_freeze = (args && *args) ? (atoi(args) != 0 ? 1 : 0) : !env.eff_wind_freeze;
-        Msg("* [wind] %s", env.eff_wind_freeze ? "frozen" : "running");
+        bool& frozen = env::wind_settings.frozen;
+        frozen = (args && *args) ? atoi(args) != 0 : !frozen;
+        Msg("* [wind] %s", frozen ? "frozen" : "running");
     }
     void Info(TInfo& I) override { xr_strcpy(I, "wind_freeze [0|1] - hold the wind field still"); }
 };
@@ -729,11 +717,8 @@ float g_hud_mirror = 1.f;
 // device screen is a forward pass with no depth in the G-buffer, so reprojection under it
 // follows the BACKGROUND and smears the display. Empty when min > max.
 Fvector4 g_pda_taa_bbox = {1.f, 1.f, 0.f, 0.f};
-// Does the level being played hold any liquid collision at all? Measured once at load
-// (Level_load.cpp) and read by the render DLL, which skips its per-frame scene grab without it.
-bool g_da_level_has_water = false;
 // How many of the eight wave rows the water shader is allowed to evaluate. Rides the quality
-// preset (xrRender_console.cpp) and is read back by the wave solver in Environment.cpp, so it
+// preset (xrRender_console.cpp) and is read back by the water service (env/Water.cpp), so it
 // has to live where both the render DLL and the engine can reach it.
 int ps_r__water_waves = 8;
 // The rest of the water ladder. All of these are read on BOTH sides of the DLL boundary - the
@@ -977,7 +962,6 @@ void CCC_Register()
     CMD4(CCC_RuntimeFloat, "r__rain_splash_time", &ps_r__rain_splash_time, 0.06f, 0.20f);
     CMD4(CCC_Integer, "r__fps_log", &ps_r__fps_log, 0, 60);
     {
-        extern int ps_e_wind_dbg;
         // 1 = log the live service numbers; 2 = also self-spawn a test blast ring ahead of
         // the camera every 5 s (verifies the ring chain without throwing grenades).
         CMD4(CCC_Integer, "wind_dbg", &ps_e_wind_dbg, 0, 3);

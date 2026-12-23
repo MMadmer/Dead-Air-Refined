@@ -743,7 +743,7 @@ void da_snow_frame_update()
 
     // Trails refill from fresh snow in game time, and from what a blizzard carries (4 cm an hour at full drift);
     // the renderer integrates over real seconds.
-    const float time_factor = g_pGamePersistent ? std::max(g_pGamePersistent->Environment().fTimeFactor, 0.f) : 1.f;
+    const float time_factor = g_pGamePersistent ? std::max(g_pGamePersistent->Environment().weather.Factor(), 0.f) : 1.f;
     const float fill_mh = s_rt.fresh_mh + (dynamic ? 0.04f * pack.drift : 0.f);
     f.fall.set(s_rt.fresh_mh, fill_mh * time_factor * (1.f / 3600.f), s_precip.air_temp, 0.f);
 
@@ -896,13 +896,24 @@ float da_snow_surface_y(float x, float z)
 
 const SPrecipState& da_precip() { return s_precip; }
 
+void da_precip_rate(float density, float liquid, float drift, float& rain_mmh, float& extinction)
+{
+    // A full density is heavy rain, 25 mm/h; as snow a tenth of that in water, which closes the view far sooner by the
+    // millimetre. A blizzard leaves a couple of hundred metres (docs/dead-air/WEATHER.md).
+    const float d15 = powf(density, 1.5f);
+    rain_mmh = 25.f * d15 * liquid;
+    const float snow_mmh = 2.5f * d15 * (1.f - liquid);
+    extinction = (rain_mmh > 0.f ? 0.312f * powf(rain_mmh, 0.67f) : 0.f) +
+        (snow_mmh > 0.f ? 2.5f * powf(snow_mmh, 0.7f) : 0.f) + 10.f * drift * drift;
+}
+
 void da_precip_tick(CEnvironment& env)
 {
     const SSnowKeys& k = keys();
     const float D = da_season_day();
     const bool qa = da_season_qa();
     const float dt = Device.fTimeDelta;
-    const float density = clampr(env.CurrentEnv.rain_density, 0.f, 1.f);
+    const float density = clampr(env.weather.now.rain_density, 0.f, 1.f);
     const bool precipitating = density >= EPS_L;
 
     // Game clock: absolute environment time (saved with the game), so every draw below is a function of
@@ -915,7 +926,7 @@ void da_precip_tick(CEnvironment& env)
     dt_game_s = std::clamp(dt_game_s, 0.0, 3.0 * 86400.0);
 
     // Hour: the game's, frozen while a QA command drives the season (frost and dew stop strobing).
-    float hour = env.GetGameTime() / 3600.f;
+    float hour = env.weather.Clock() / 3600.f;
     if (qa)
     {
         if (s_rt.qa_hour < 0.f)
@@ -1003,6 +1014,8 @@ void da_precip_tick(CEnvironment& env)
 
     const float d15 = density * std::sqrt(density);
     s_precip.snow_rate = precipitating ? clampr(d15 * (1.f - s_precip.liquid), 0.f, 1.f) : 0.f;
+    const float drift = da_climate_outdoors() && !env.weather.EffectPlays() ? clampr(da_climate_state().drift, 0.f, 1.f) : 0.f;
+    da_precip_rate(density, clampr(s_precip.liquid, 0.f, 1.f), drift, s_precip.rain_mmh, s_precip.extinction);
     s_precip.air_temp = t_air;
     // The climate's lightning comes with its thunder sky; with the climate off a cycle's own bolts strike while it
     // rains, as the stock weathers do (a draw by the month's thunder share left an autumn storm picked by hand silent).

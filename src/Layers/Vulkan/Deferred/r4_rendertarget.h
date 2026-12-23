@@ -60,7 +60,7 @@ public:
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
     // Ripple simulation ping-pong ("$user$water_ripple0/1"): R = height now, G = height one
-    // step back, over a window of CEnvironment::water_ripple_window metres snapped to whole
+    // step back, over a window of env::WaterFrame::ripple_size metres snapped to whole
     // texels around the camera (da_water_rip). Empty below the tier that runs the field.
     // The ripple field's state, (height, velocity) - the name every reader binds - and the two
     // complex scratch buffers its spectral solver ping-pongs through (see the phase).
@@ -307,6 +307,9 @@ public:
     const ref_geom& volume_point() const { return g_accum_point; }
     const ref_geom& volume_spot() const { return g_accum_spot; }
     const ref_geom& volume_omnipart() const { return g_accum_omnipart; }
+    // The deck's transmittance between the camera and the sun, 1 = clear, read back from the cloud map: the lens flare,
+    // the sun's sprite and the shafts fade with it.
+    float cloud_sun_visibility{1.f};
 private:
     float im_noise_time;
     u32 im_noise_shift_w;

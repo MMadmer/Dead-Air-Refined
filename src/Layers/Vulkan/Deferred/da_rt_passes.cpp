@@ -299,26 +299,26 @@ DaRtView da_rt_view(u32 flags)
 DaRtShade da_rt_shade()
 {
     DaRtShade s{};
-    const CEnvDescriptorMixer& env = g_pGamePersistent->Environment().CurrentEnv;
+    const env::WeatherFrame& weather = env::frame().weather;
     if (const light* sun = static_cast<light*>(RImplementation.Lights.sun._get()))
         s.sun_color.set(sun->color.r, sun->color.g, sun->color.b, 0.f);
-    s.env_color.set(env.env_color.x * 2.f * ps_r2_sun_lumscale_hemi, env.env_color.y * 2.f * ps_r2_sun_lumscale_hemi,
-        env.env_color.z * 2.f * ps_r2_sun_lumscale_hemi, env.env_color.w);
-    s.ambient.set(std::max(env.ambient.x * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-        std::max(env.ambient.y * 2.f, 0.001f) * ps_r2_sun_lumscale_amb, std::max(env.ambient.z * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
+    s.env_color.set(weather.env_color.x * 2.f * ps_r2_sun_lumscale_hemi, weather.env_color.y * 2.f * ps_r2_sun_lumscale_hemi,
+        weather.env_color.z * 2.f * ps_r2_sun_lumscale_hemi, weather.env_color.w);
+    s.ambient.set(std::max(weather.ambient.x * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
+        std::max(weather.ambient.y * 2.f, 0.001f) * ps_r2_sun_lumscale_amb, std::max(weather.ambient.z * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
         0.f);
     float n = 0.f, f = 1.f;
     da_rt_fog_bounds(n, f);
     const float r = 1.f / std::max(f - n, 0.001f);
     s.fog_params.set(-n * r, n, f, r);
-    s.fog_color.set(env.fog_color.x, env.fog_color.y, env.fog_color.z, 0.f);
+    s.fog_color.set(weather.fog_color.x, weather.fog_color.y, weather.fog_color.z, 0.f);
     s.fog.set(ps_r__fog_sky * ps_r__fog, ps_r__fog_sky_mip, ps_r__fog_height * ps_r__fog, ps_r__fog_height_falloff);
     s.fog2.set(ps_r__fog_max, ps_r__fog_height_base, ps_r__fog_sky_flat, 0.f);
     // (The raster haze's tint, r2.cpp: an overcast's darkened sky the far hits converge to as the frame's do.)
     const float overcast = da_sky_overcast(), sky_k = 1.f - overcast;
-    s.sky_tint.set(env.sky_color.x * sky_k, env.sky_color.y * sky_k, env.sky_color.z * sky_k, overcast);
-    const CEnvironment& environment = g_pGamePersistent->Environment();
-    s.rain2.set(environment.rain_rate_mmh, environment.rain_ext_km, 0.f, 0.f);
+    s.sky_tint.set(weather.sky_color.x * sky_k, weather.sky_color.y * sky_k, weather.sky_color.z * sky_k, overcast);
+    const SPrecipState& precipitation = env::frame().precipitation;
+    s.rain2.set(precipitation.rain_mmh, precipitation.extinction, 0.f, 0.f);
     s.tonemap.set(0.f, ps_r__tonemap_white, ps_r__tonemap_hue, ps_r__tonemap_desat);
     s.grade.set(ps_r__grade_sat, ps_r__grade_green, ps_r__grade_olive, ps_r__grade_contrast);
     return s;

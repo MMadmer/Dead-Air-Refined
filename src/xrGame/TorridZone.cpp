@@ -23,6 +23,9 @@ bool CTorridZone::net_Spawn(CSE_Abstract* DC)
 void CTorridZone::UpdateWorkload(u32 dt)
 {
     inherited::UpdateWorkload(dt);
+    // A disabled zone stays where it was: its animator is stopped and holds no place.
+    if (!IsEnabled())
+        return;
     m_animator->Update(float(dt) / 1000.f);
     XFORM().set(m_animator->XFORM());
     OnMove();
