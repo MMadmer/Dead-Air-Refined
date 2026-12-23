@@ -45,8 +45,9 @@ float4 da_bead(float3 bind, float wet)
 	return float4(d * (-1.6f * q / max(r, 1e-5f)), saturate(q * 3.0f));
 }
 
-// C the albedo, gloss and N (view space) of the pixel at the view position P; porosity as da_porosity gives it.
-void da_wet_model(float3 bind, float3 P, float porosity, inout float3 C, inout float gloss, inout float3 N)
+// C the albedo, gloss and N (view space) of the pixel at the view position P and the hardware depth depth; porosity as
+// da_porosity gives it.
+void da_wet_model(float3 bind, float3 P, float depth, float porosity, inout float3 C, inout float gloss, inout float3 N)
 {
 	[branch] if (L_material.z <= 0.004f)
 		return;
@@ -56,7 +57,7 @@ void da_wet_model(float3 bind, float3 P, float porosity, inout float3 C, inout f
 	// Rain falls on the shoulders, runs down the sides and leaves the undersides.
 	const float wet = L_material.z * saturate(0.6f + 0.6f * dot(N, da_wet_film.yzw));
 	// The first-person hands fill the screen: soaked black and shining they read as dirt and as a smeared lens.
-	const float held = P.z < 1.1f ? 0.55f : 1.0f;
+	const float held = da_first_person_depth(depth) ? 0.55f : 1.0f;
 
 	float cover = 0.0f;
 	// A drop under two pixels wide is noise, and a footprint of zero is a vertex shader without the bind pose (a mod's).

@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "UIGameTutorial.h"
+#include "frame_systems.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "UIXmlInit.h"
@@ -118,7 +119,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
 
     uiXml.SetLocalRoot(uiXml.NavigateToNode(tutor_name, 0));
 
-    Device.seqFrame.Add(this, REG_PRIORITY_LOW - 10000);
+    GameFrame::windows.Add(this, GameFrame::TutorialScene);
 
     m_name = tutor_name;
     m_UIWindow = xr_new<CUIWindow>("Window");
@@ -126,7 +127,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
     m_flags.set(etsPlayEachItem, !!uiXml.ReadInt("play_each_item", 0, 0));
     m_flags.set(etsPersistent, !!uiXml.Read("persistent", 0, nullptr));
     m_flags.set(etsOverMainMenu, !!uiXml.Read("over_main_menu", 0, nullptr));
-    int render_prio = uiXml.ReadInt("render_prio", 0, -2);
+    const int depth = uiXml.ReadInt("render_prio", 0, CRenderDevice::OverlayTutorial);
 
     if (UI().is_widescreen() && uiXml.NavigateToNode("global_wnd_16", 0))
     {
@@ -171,7 +172,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
         pItem->Load(&uiXml, i);
     }
 
-    Device.seqRender.Add(this, render_prio /*-2*/);
+    Device.overlays.Add(this, depth);
 
     CUISequenceItem* pCurrItem = GetNextItem();
     R_ASSERT3(pCurrItem, "no item(s) to start", tutor_name);
@@ -244,8 +245,8 @@ void CUISequencer::Destroy()
         CallFunction(m_stop_lua_function);
 
     m_global_sound.stop();
-    Device.seqFrame.Remove(this);
-    Device.seqRender.Remove(this);
+    GameFrame::windows.Remove(this);
+    Device.overlays.Remove(this);
     if (!m_sequencer_items.empty())
         delete_data(m_sequencer_items);
     if (m_UIWindow)

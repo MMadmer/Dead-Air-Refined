@@ -229,7 +229,7 @@ void CArtefact::Load(LPCSTR section)
 void CArtefact::SetRuntimeWeight(float value)
 {
     R_ASSERT2(std::isfinite(value), "Artefact weight override must be finite");
-    m_weight = value;
+    SetWeight(value);
     mark_artefact_override(this, eOverrideWeight);
 }
 

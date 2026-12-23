@@ -26,8 +26,9 @@ bool CAmebaZone::BlowoutState()
     if (!result)
         UpdateBlowout();
 
-    for (auto& it : m_ObjectInfoMap)
-        Affect(&it);
+    for (u32 step = 0; step < m_affect_steps; ++step)
+        for (auto& it : m_ObjectInfoMap)
+            Affect(&it);
 
     return result;
 }
@@ -47,7 +48,7 @@ void CAmebaZone::Affect(SZoneObjectInfo* O)
 
     Fvector position_in_bone_space;
 
-    float power = Power(distance_to_center(O->object), m_fEffectiveRadius);
+    float power = Power(distance_to_center(O->object), Radius());
     float impulse = m_fHitImpulseScale * power * pGameObject->GetMass();
 
     if (power > 0.01f)
@@ -70,7 +71,7 @@ void CAmebaZone::PhTune(float step)
             CPHMovementControl* mc = EA->character_physics_support()->movement();
             if (mc)
             {
-                if (distance_to_center(EA) < effective_radius(m_fEffectiveRadius))
+                if (distance_to_center(EA) < effective_radius(Radius()))
                     mc->SetVelocityLimit(m_fVelocityLimit);
             }
         }
@@ -92,7 +93,5 @@ float CAmebaZone::distance_to_center(CGameObject* O)
 {
     Fvector P;
     XFORM().transform_tiny(P, CForm->getSphere().P);
-    Fvector OP;
-    OP.set(O->Position());
-    return _sqrt((P.x - OP.x) * (P.x - OP.x) + (P.x - OP.x) * (P.x - OP.x));
+    return P.distance_to_xz(O->Position());
 }

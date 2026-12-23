@@ -2830,15 +2830,15 @@ void da_grass_frame_latch()
     L.caster_reach = L.shadow_mid ? L.mid_reach : (L.shadow_near ? kNearReach : 0.f);
     if (g_pGamePersistent)
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         if (sun)
         {
             const auto lum = [](float r, float g, float b) { return 0.2126f * r + 0.7152f * g + 0.0722f * b; };
-            const float ls = lum(env.sun_color.x, env.sun_color.y, env.sun_color.z);
-            const float lh = lum(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z);
+            const float ls = lum(weather.sun_color.x, weather.sun_color.y, weather.sun_color.z);
+            const float lh = lum(weather.hemi_color.x, weather.hemi_color.y, weather.hemi_color.z);
             L.sun_share = std::clamp(ls / std::max(ls + lh, 1e-4f), 0.f, 1.f);
         }
-        L.sun = g_pGamePersistent->Environment().CurrentEnv.sun_dir;
+        L.sun = env::frame().weather.sun_dir;
         L.sun.invert();
         if (L.sun.square_magnitude() < 1e-6f)
             L.sun.set(0.f, 1.f, 0.f);
@@ -3095,7 +3095,6 @@ void da_grass_generate(CBackend& cmd)
     const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build_stage(cmd);
     const UINT zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
-    gvk::UavBarrier(ctx, nullptr);
     const Latch& L = g.latch;
     g.cascades = (da_sun_cascade_renders(0) ? 1u : 0u) | (da_sun_cascade_renders(1) ? 2u : 0u);
     if (g.group_count)

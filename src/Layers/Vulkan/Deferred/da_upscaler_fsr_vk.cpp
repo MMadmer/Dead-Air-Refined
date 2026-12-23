@@ -86,12 +86,13 @@ public:
         version.header.pNext = &backend.header;
         version.version = FFX_UPSCALER_VERSION;
 
-        // Tonemapped LDR input with standard, finite depth; the maximum render size is the display, so the quality
-        // can change without a new context.
+        // The exposed scene before the display's curve (CRenderTarget::kSceneFormat) with standard, finite depth; the
+        // maximum render size is the display, so the quality can change without a new context.
         ffxCreateContextDescUpscale desc{};
         desc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
         desc.header.pNext = &version.header;
-        desc.flags = strstr(Core.Params, "-vkdebug") ? FFX_UPSCALE_ENABLE_DEBUG_CHECKING : 0u;
+        desc.flags = FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE |
+            (strstr(Core.Params, "-vkdebug") ? FFX_UPSCALE_ENABLE_DEBUG_CHECKING : 0u);
         desc.maxRenderSize = { displayW, displayH };
         desc.maxUpscaleSize = { displayW, displayH };
         desc.fpMessage = &fsr_message;

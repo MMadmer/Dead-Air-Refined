@@ -21,7 +21,6 @@ protected:
     bool m_bStopping; //вызвана функция Stop()
 
 protected:
-    u32 mt_dt;
 
 protected:
     virtual ~CParticlesObject();
@@ -34,7 +33,6 @@ public:
     virtual void shedule_Update(u32 dt);
     void renderable_Render(u32 context_id, IRenderable* root) override;
     void PerformAllTheWork(u32 dt);
-    void PerformAllTheWork_mt();
 
     Fvector& Position() const;
     Fvector spatial_sector_point() override;
@@ -45,7 +43,6 @@ public:
     void play_at_pos(const Fvector& pos, BOOL xform = FALSE);
     virtual void Play(bool bHudMode);
     void Stop(BOOL bDefferedStop = TRUE);
-    virtual bool Locked() { return mt_dt; }
     bool IsLooped() { return m_bLooped; }
     bool IsAutoRemove();
     bool IsPlaying();

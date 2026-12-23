@@ -363,10 +363,7 @@ void da_ai_spawn(CAI_Stalker& npc)
 
     ScopedTimer timer(Stat::p_total_us);
     if (!g_config.loaded)
-    {
         load_config();
-        Know::level_prepare();
-    }
     Registry::add(npc);
 }
 

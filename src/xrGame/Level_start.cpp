@@ -12,7 +12,6 @@
 #include "xrEngine/device.h"
 #include "xrPhysics/IPHWorld.h"
 
-extern pureFrame* g_pNetProcessor;
 
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {
@@ -107,17 +106,11 @@ bool CLevel::LoadPhysics()
 
     g_pGamePersistent->LoadTitle("st_client_spawning");
 
-    create_physics_world(psDeviceFlags.test(mtPhysics), &ObjectSpace, &Objects);
+    create_physics_world(&ObjectSpace, &Objects);
     R_ASSERT(physics_world());
     physics_world()->set_default_contact_shotmark(ContactShotMark);
     physics_world()->set_default_character_contact_shotmark(CharacterContactShotMark);
 
-    Device.seqFrameMT.Remove(g_pNetProcessor);
-    Device.seqFrame.Remove(g_pNetProcessor);
-    if (psDeviceFlags.test(mtNetwork))
-        Device.seqFrameMT.Add(g_pNetProcessor, REG_PRIORITY_HIGH + 2);
-    else
-        Device.seqFrame.Add(g_pNetProcessor, REG_PRIORITY_LOW - 2);
     return true;
 }
 

@@ -49,6 +49,7 @@ VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 // ---- logging ----------------------------------------------------------------------------------
 
 std::atomic<LogSink> g_logSink{nullptr};
+HoldUps g_holdUps;
 std::mutex g_logLock;
 std::mutex g_onceLock;
 
@@ -300,6 +301,23 @@ UINT StreamedAllocationsMode() { return t_streamed; }
 void SetLogSink(LogSink sink)
 {
     g_logSink.store(sink, std::memory_order_release);
+}
+
+void SetHoldUps(const HoldUps& holdUps)
+{
+    g_holdUps = holdUps;
+}
+
+HoldUp::HoldUp(const char* pipeline) : m_pipeline(pipeline)
+{
+    if (g_holdUps.begin)
+        g_holdUps.begin(m_place, m_pipeline);
+}
+
+HoldUp::~HoldUp()
+{
+    if (g_holdUps.end)
+        g_holdUps.end(m_place, m_pipeline);
 }
 
 void Log(const char* fmt, ...)
@@ -655,43 +673,23 @@ u64 Timeline::Completed(VkDevice device)
     return (std::max)(value, previous);
 }
 
-void Timeline::Wait(VkDevice device, u64 value)
-{
-    if (!value || value <= m_completed.load(std::memory_order_acquire))
-        return;
-    VkSemaphoreWaitInfo info{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
-    info.semaphoreCount = 1;
-    info.pSemaphores = &m_semaphore;
-    info.pValues = &value;
-    // A lost device never signals: give up after 10 s instead of hanging the game.
-    const VkResult result = g_vk.vkWaitSemaphores(device, &info, 10ull * 1000 * 1000 * 1000);
-    if (result == VK_TIMEOUT)
-    {
-        static constexpr char kFormat[] = "! timeline wait for %llu timed out (GPU hang?)";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(value));
-        return;
-    }
-    u64 previous = m_completed.load(std::memory_order_acquire);
-    while (value > previous && !m_completed.compare_exchange_weak(previous, value, std::memory_order_acq_rel))
-    {
-    }
-}
-
-bool Timeline::Wait(VkDevice device, u64 value, u64 timeoutNs)
+VkResult Timeline::Wait(VkDevice device, u64 value, u64 timeoutNs)
 {
     if (!value || value <= Completed(device))
-        return true;
+        return VK_SUCCESS;
     VkSemaphoreWaitInfo info{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
     info.semaphoreCount = 1;
     info.pSemaphores = &m_semaphore;
     info.pValues = &value;
-    if (g_vk.vkWaitSemaphores(device, &info, timeoutNs) != VK_SUCCESS)
-        return false;
+    const HoldUp wait;
+    // Only a signalled value is complete: after an error the GPU may still read what it was given.
+    if (const VkResult result = g_vk.vkWaitSemaphores(device, &info, timeoutNs); result != VK_SUCCESS)
+        return result;
     u64 previous = m_completed.load(std::memory_order_acquire);
     while (value > previous && !m_completed.compare_exchange_weak(previous, value, std::memory_order_acq_rel))
     {
     }
-    return true;
+    return VK_SUCCESS;
 }
 
 void DeferredReleaser::Defer(std::function<void()>&& action)
@@ -867,14 +865,11 @@ bool MemoryAllocator::AllocateDedicated(const VkMemoryRequirements& req, u32 typ
     dedicated.buffer = buffer;
     if (image || buffer)
         info.pNext = &dedicated;
+    // Every buffer has a device address: any memory a buffer may be bound to needs the flag.
     VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-    // Buffers carry device addresses with ray queries; any memory a buffer may be bound to needs the flag.
-    if (m_device->caps.rayQuery)
-    {
-        flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-        flagsInfo.pNext = info.pNext;
-        info.pNext = &flagsInfo;
-    }
+    flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    flagsInfo.pNext = info.pNext;
+    info.pNext = &flagsInfo;
     VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
     if (m_device->memoryPriority)
     {
@@ -972,12 +967,15 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     return true;
 }
 
-bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image,
+bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& wanted, u32 type, bool dedicated, VkImage image,
     VkBuffer buffer, Allocation& out)
 {
-    const bool big = req.size >= kDedicatedThreshold;
+    const bool big = wanted.size >= kDedicatedThreshold;
     if (dedicated || big)
-        return AllocateDedicated(req, type, dedicated ? image : VK_NULL_HANDLE, dedicated ? buffer : VK_NULL_HANDLE, out);
+        return AllocateDedicated(wanted, type, dedicated ? image : VK_NULL_HANDLE, dedicated ? buffer : VK_NULL_HANDLE, out);
+    // One size from the free ranges to the release: a range given back is the range that was taken.
+    VkMemoryRequirements req = wanted;
+    req.size = AlignUp(req.size, 16);
 
     // Buffers and images share no block: bufferImageGranularity never matters (DOOM aligns to it instead).
     const bool linear = buffer != VK_NULL_HANDLE;
@@ -1062,11 +1060,8 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, 
     info.allocationSize = blockSize;
     info.memoryTypeIndex = type;
     VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-    if (m_device->caps.rayQuery)
-    {
-        flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-        info.pNext = &flagsInfo;
-    }
+    flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    info.pNext = &flagsInfo;
     VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
     if (m_device->memoryPriority)
     {
@@ -1103,9 +1098,8 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, 
         }
         block.cpu = static_cast<u8*>(cpu);
     }
-    const VkDeviceSize used = AlignUp(req.size, 16);
-    if (used < blockSize)
-        block.free.push_back({used, blockSize - used});
+    if (req.size < blockSize)
+        block.free.push_back({req.size, blockSize - req.size});
     block.used = req.size;
     m_heapUse[heap].fetch_add(blockSize, std::memory_order_relaxed);
     u32 index = ~0u;
@@ -1155,7 +1149,7 @@ void MemoryAllocator::Free(const Allocation& allocation)
     // Insert sorted and coalesce with the neighbours.
     auto& free = block.free;
     const VkDeviceSize start = allocation.offset;
-    const VkDeviceSize size = AlignUp(allocation.size, 16);
+    const VkDeviceSize size = allocation.size;
     auto it = std::lower_bound(free.begin(), free.end(), start,
         [](const std::pair<VkDeviceSize, VkDeviceSize>& range, VkDeviceSize value) { return range.first < value; });
     it = free.insert(it, {start, size});
@@ -1365,10 +1359,10 @@ bool CreateHostBuffer(Device* device, MemoryClass cls, VkDeviceSize size, VkBuff
 {
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     info.size = size;
-    info.usage = usage;
-    // The RT lane reads frame data by address (tables, bone palettes) and builds from it (instances).
+    // Shaders read frame data by address (bone palettes, tables); acceleration structures are built from it (instances).
+    info.usage = usage | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     if (device->caps.rayQuery)
-        info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+        info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
     info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     VkResult result = g_vk.vkCreateBuffer(device->vk, &info, nullptr, &buffer);
     if (result != VK_SUCCESS)
@@ -1848,7 +1842,7 @@ void InitUploader::Shutdown()
     if (!m_device)
         return;
     Flush();
-    m_timeline.Wait(m_device->vk, m_lastSubmitted);
+    m_device->WaitFor(m_timeline, m_lastSubmitted);
     for (VkCommandPool& pool : m_pools)
     {
         if (pool)
@@ -1917,7 +1911,8 @@ VkCommandBuffer InitUploader::Recording()
         return m_cmd;
     // The pool of this slot was last submitted kFramesInFlight + 1 flushes ago: wait for it, then reset.
     VkCommandPool pool = m_pools[m_poolIndex];
-    m_timeline.Wait(m_device->vk, m_poolValue[m_poolIndex]);
+    if (!m_device->WaitFor(m_timeline, m_poolValue[m_poolIndex]))
+        return VK_NULL_HANDLE;
     g_vk.vkResetCommandPool(m_device->vk, pool, 0);
     VkCommandBufferAllocateInfo alloc{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
     alloc.commandPool = pool;
@@ -2783,7 +2778,7 @@ bool QueryPoolSet::Init(Device* device)
 void QueryPoolSet::Shutdown()
 {
     std::lock_guard lock(m_lock);
-    for (std::vector<Pool>* list : {&m_occlusion, &m_timestamp})
+    for (std::vector<Pool>* list : {&m_occlusion, &m_timestamp, &m_statistics})
     {
         for (Pool& pool : *list)
             g_vk.vkDestroyQueryPool(m_device->vk, pool.pool, nullptr);
@@ -2791,10 +2786,15 @@ void QueryPoolSet::Shutdown()
     }
 }
 
+std::vector<QueryPoolSet::Pool>& QueryPoolSet::Pools(VkQueryType type)
+{
+    return type == VK_QUERY_TYPE_OCCLUSION ? m_occlusion : type == VK_QUERY_TYPE_TIMESTAMP ? m_timestamp : m_statistics;
+}
+
 QueryPoolSet::Slot QueryPoolSet::Allocate(VkQueryType type)
 {
     std::lock_guard lock(m_lock);
-    std::vector<Pool>& list = type == VK_QUERY_TYPE_OCCLUSION ? m_occlusion : m_timestamp;
+    std::vector<Pool>& list = Pools(type);
     for (Pool& pool : list)
     {
         if (pool.free.empty())
@@ -2808,6 +2808,9 @@ QueryPoolSet::Slot QueryPoolSet::Allocate(VkQueryType type)
     VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
     info.queryType = type;
     info.queryCount = kQueriesPerPool;
+    // Every counter of gvk::QueryDataPipelineStatistics; the results come in the order of the bits, which is its own.
+    if (type == VK_QUERY_TYPE_PIPELINE_STATISTICS)
+        info.pipelineStatistics = (VK_QUERY_PIPELINE_STATISTIC_COMPUTE_SHADER_INVOCATIONS_BIT << 1) - 1;
     Pool pool;
     const VkResult result = g_vk.vkCreateQueryPool(m_device->vk, &info, nullptr, &pool.pool);
     if (result != VK_SUCCESS)
@@ -2829,8 +2832,7 @@ void QueryPoolSet::Free(VkQueryType type, const Slot& slot)
     if (!slot.pool)
         return;
     std::lock_guard lock(m_lock);
-    std::vector<Pool>& list = type == VK_QUERY_TYPE_OCCLUSION ? m_occlusion : m_timestamp;
-    for (Pool& pool : list)
+    for (Pool& pool : Pools(type))
     {
         if (pool.pool == slot.pool)
         {

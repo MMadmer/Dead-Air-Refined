@@ -4,6 +4,7 @@
 
 #include "SkeletonMotions.hpp"
 #include "LoopSeam.h"
+#include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_assets.h"
 
 #include "AnimationBlendSettings.hpp"
@@ -145,6 +146,7 @@ u16 find_bone_id(vecBones* bones, shared_str nm)
 //-----------------------------------------------------------------------
 BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
 {
+    const Hitches::Scope work(Hitches::Work::Motions, N);
     static const bool extraLog = strstr(Core.Params, "-extralog");
     if (extraLog)
         Msg("Loading motion %s", N);

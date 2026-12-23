@@ -1,5 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_light_units.h"
 #include "da_item_picture.h"
 
 // A quad over the picture, and the exposure of the whole of it: the icons of the game show a black gun and a white box
@@ -22,7 +23,7 @@ da_item_v2p main(_in I)
 		{
 			const int2 at = (int2(x, y) * 2 + 1) * size / (kSide * 2);
 			const float hit = s_item_depth.Load(int3(at, 0)).x < 1.0f ? 1.0f : 0.0f;
-			sum += dot(da_item_albedo(at), LUMINANCE_VECTOR) * hit;
+			sum += dot(da_item_albedo(at), DA_LUMINANCE) * hit;
 			hits += hit;
 		}
 	}

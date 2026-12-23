@@ -21,6 +21,19 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
+    NAME "Engine\\Frame"
+    FILES
+    Frame/CallList.h
+    Frame/FrameSchedule.cpp
+    Frame/FrameSchedule.h
+    Frame/FrameSystems.cpp
+    Frame/FrameSystems.h
+    Frame/WorkQueue.cpp
+    Frame/WorkQueue.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
     NAME "Engine\\Console"
     FILES
     XR_IOConsole.cpp
@@ -164,10 +177,21 @@ target_sources_grouped(
     FILES
     Environment.cpp
     Environment.h
-    EnvironmentWeatherState.h
     Environment_editor.cpp
-    Environment_misc.cpp
-    Environment_render.cpp
+    env/EnvironmentFrame.cpp
+    env/EnvironmentFrame.h
+    env/Sky.cpp
+    env/Sky.h
+    env/Visor.h
+    env/Water.cpp
+    env/Water.h
+    env/Weather.cpp
+    env/Weather.h
+    env/WeatherFrame.h
+    env/WeatherKeys.cpp
+    env/WeatherKeys.h
+    env/Wind.cpp
+    env/Wind.h
     xrHemisphere.cpp
     xrHemisphere.h
 )
@@ -245,6 +269,7 @@ target_sources_grouped(
     IGame_Persistent.h
     pure_relcase.cpp
     pure_relcase.h
+    IdMarks.h
     xr_object.h
     xr_object_list.cpp
     xr_object_list.h
@@ -354,6 +379,8 @@ target_sources_grouped(
     IPerformanceAlert.hpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
+    PictureSettings.cpp
+    PictureSettings.h
     StatGraph.cpp
     StatGraph.h
     Stats.cpp
@@ -393,6 +420,13 @@ target_sources_grouped(
     GameFont.cpp
     GameFont.h
     IGameFont.hpp
+    Text/DistanceField.cpp
+    Text/DistanceField.h
+    Text/FontFaces.cpp
+    Text/FontFaces.h
+    Text/TrueType.cpp
+    Text/TrueType.h
+    TextSigns.h
 )
 
 target_sources_grouped(

@@ -28,6 +28,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -129,6 +130,19 @@ constexpr u64 kDedicatedThreshold = 64ull << 20; // bigger images get their own 
 // ============================================================================================
 
 void SetLogSink(LogSink sink);
+void SetHoldUps(const HoldUps& holdUps); // before any other thread runs
+class HoldUp
+{
+public:
+    explicit HoldUp(const char* pipeline = nullptr);
+    ~HoldUp();
+    HoldUp(const HoldUp&) = delete;
+    HoldUp& operator=(const HoldUp&) = delete;
+
+private:
+    alignas(16) std::byte m_place[HoldUps::kPlace];
+    const char* m_pipeline;
+};
 void Log(const char* fmt, ...);
 void LogOnce(const void* key, const char* fmt, ...);
 u64 Hash64(const void* data, size_t size, u64 seed = 0);
@@ -202,9 +216,8 @@ public:
     u64 Take() { return m_next.fetch_add(1, std::memory_order_acq_rel); }
     u64 Completed(VkDevice device);
     bool IsComplete(VkDevice device, u64 value) { return value <= Completed(device); }
-    void Wait(VkDevice device, u64 value);
-    // At most `timeoutNs`; true once the GPU passed `value`.
-    bool Wait(VkDevice device, u64 value, u64 timeoutNs);
+    // VK_SUCCESS once the GPU passed `value`, VK_TIMEOUT after `timeoutNs`, else the error of the wait.
+    VkResult Wait(VkDevice device, u64 value, u64 timeoutNs);
 
 private:
     VkSemaphore m_semaphore = VK_NULL_HANDLE;
@@ -296,7 +309,7 @@ private:
     bool AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer, Allocation& out);
     // A block of the streamed chains of large images in video memory.
     bool StreamedBlock(const Block& b) const;
-    bool AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
+    bool AllocateInType(const VkMemoryRequirements& wanted, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
         Allocation& out);
     // A type among `typeBits` outside video memory, for device resources once video memory is full (~0u when none).
     u32 SystemTypeFor(u32 typeBits) const;
@@ -569,9 +582,23 @@ private:
     };
     Device* m_device = nullptr;
     std::mutex m_lock;
+    std::vector<Pool>& Pools(VkQueryType type);
     std::vector<Pool> m_occlusion;
     std::vector<Pool> m_timestamp;
+    std::vector<Pool> m_statistics;
 };
+
+// The Vulkan query behind a type of the layer's. A counter runs from Begin to End inside renderings; a timestamp is
+// written by its End.
+inline VkQueryType PoolType(gvk::QueryType type)
+{
+    return type == gvk::QUERY_TIMESTAMP ? VK_QUERY_TYPE_TIMESTAMP :
+        type == gvk::QUERY_PIPELINE_STATISTICS ? VK_QUERY_TYPE_PIPELINE_STATISTICS : VK_QUERY_TYPE_OCCLUSION;
+}
+inline bool IsCounter(gvk::QueryType type)
+{
+    return type == gvk::QUERY_OCCLUSION || type == gvk::QUERY_OCCLUSION_PREDICATE || type == gvk::QUERY_PIPELINE_STATISTICS;
+}
 
 // ============================================================================================
 // COM plumbing (vk_objects.cpp)
@@ -1251,15 +1278,15 @@ public:
     void GetDesc(gvk::QueryDesc* desc) override { *desc = m_desc; }
 
     gvk::QueryDesc m_desc{};
-    QueryPoolSet::Slot slot;      // occlusion / timestamp
+    QueryPoolSet::Slot slot;      // counter / timestamp
     // Timeline value of the submission that carries the End(); 0 = ended in a buffer not yet submitted,
     // ~0ull = never ended.
     u64 value = ~0ull;
     bool active = false;
     bool begun = false;    // the Vulkan query is open in the current rendering instance
     bool slotUsed = false; // slot holds a result (it was begun and ended)
-    // An occlusion query the immediate context had to end across a rendering instance or a submission
-    // continues in more slots; the result is the sum.
+    // A counter the immediate context had to end across a rendering instance or a submission continues in more
+    // slots; the result is the sum.
     std::vector<QueryPoolSet::Slot> parts;
     void FreeSlots(); // after the GPU
     // The writer's view while the recording thread runs: begun, ended, and the stream position of the End.
@@ -1282,6 +1309,7 @@ public:
     std::vector<VkCommandBuffer> buffers;  // closed primaries, in order
     Context* recordedBy = nullptr;         // AddRef'd; gets the buffers back once they were submitted
     std::vector<Query*> endedQueries;      // AddRef'd: queries ended in the list (their value is set at execution)
+    std::vector<QueryPoolSet::Slot> statistics; // what the list's renderings count for the query open at its execution
     // The first access of each tracked subresource (what the immediate context makes ready before the
     // list runs) and the state the list leaves it in.
     struct Requirement
@@ -1539,6 +1567,7 @@ public:
     bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     // A mesh draw whose group counts stand in `args` (three words). False = the pipeline was refused.
+    bool MeshDirect(UINT x, UINT y, UINT z);
     bool MeshIndirect(gvk::Buffer* args, UINT offset);
     void ReleaseBindings();
 
@@ -1612,7 +1641,6 @@ public:
     void TakeKeptClears();
     void FlushKeptClears();
     void DropKeptClears();
-    u32 uavOverlap = 0;                             // BeginUavOverlap depth
     u8 computePush[kRtPushConstantBytes]{};         // SetComputePushConstants
     u32 computePushSize = 0;
 
@@ -1674,7 +1702,9 @@ public:
     VkMemoryBarrier2 memoryBarrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     bool memoryBarrierPending = false;
     std::vector<Query*> endedQueries;           // immediate: queries ended in buffers not yet submitted (AddRef'd)
-    std::vector<Query*> activeQueries;          // immediate: occlusion queries between Begin and End (AddRef'd)
+    std::vector<Query*> activeQueries;          // immediate: counters between Begin and End (AddRef'd)
+    std::vector<QueryPoolSet::Slot> listStatistics; // deferred: the statistics of the list's renderings so far
+    QueryPoolSet::Slot openStatistics;          // deferred: those of the open rendering
     std::vector<Resource*> pendingReadback;     // staging copies recorded and not submitted (AddRef'd)
     std::vector<Resource*> writtenBuffers;      // deferred: GPU-written buffers of the list
     struct TextureMap
@@ -1731,7 +1761,14 @@ public:
     void Marker(const wchar_t* name);
     // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write). They
     // stay until a view, sampler or buffer they may name goes (Device::descriptorEpoch) or the cache fills.
-    ByHash<VkDescriptorSet> setCache;
+    struct CachedSet
+    {
+        VkDescriptorSet set;
+        const SetLayout* layout;
+        u32 first, count; // its descriptors in setContents
+    };
+    ByHash<CachedSet> setCache;
+    std::vector<DescriptorData> setContents;
     u64 setCacheEpoch = 0;
     void FlushSetCache(u64 epoch);
     // Pipeline layouts by the stages' set layouts, direct-mapped: no lock and no hash map per pipeline change.
@@ -1794,7 +1831,7 @@ private:
     void ReadProbes();
     void OpenCmd();
     // Occlusion queries open across a rendering instance: ended in it, continued in the next (parts).
-    void SuspendQueries();
+    void SuspendQueries(bool statisticsOnly = false);
     void ResumeQueries();
     bool m_queriesSuspended = false;
     friend class Device;
@@ -1933,6 +1970,14 @@ public:
     bool cubeArray = false;
     bool depthBiasClamp = false;
     bool preciseOcclusion = false;
+    bool pipelineStatistics = false;
+    // The last frame a statistics query began in: the lists recorded around it count their renderings too.
+    std::atomic<u64> statisticsFrame{0};
+    bool CountsStatistics() const
+    {
+        const u64 last = statisticsFrame.load(std::memory_order_relaxed);
+        return last && frame.load(std::memory_order_relaxed) <= last + 2;
+    }
     VkDescriptorPool emptyPool = VK_NULL_HANDLE;
     VkDescriptorSet emptySet = VK_NULL_HANDLE; // fills the set slots of stages without a shader
     bool patchControlPointsDynamic = false;
@@ -2013,6 +2058,8 @@ public:
     void EndFrame(u64 lastValue);
     void WaitIdle();
     void ReportLost(VkResult result);
+    // Waits until the GPU passed `value`; false when it did not (the device is lost, or hangs for ten seconds).
+    bool WaitFor(Timeline& line, u64 value);
     bool lost = false;
     // A mesh draw's pipeline was refused: DispatchMesh answers false from then on (the caller's vertex path).
     std::atomic<bool> meshRefused{false};

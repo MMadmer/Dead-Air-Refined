@@ -89,7 +89,7 @@ float3 gi_hit_lamps( float3 p, float3 n, float cone, float u, float lit_luma )
 	[loop] for ( uint i = 0u; i < count; ++i )
 	{
 		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
-		const float w = dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
+		const float w = dot( c, DA_LUMINANCE );
 		[branch] if ( w <= 0.0f )
 			continue;
 		total += w;
@@ -164,7 +164,7 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 		}
 	}
 
-	// Off the screen: the sun by its own ray (as the sun's accumulation lights: the cosine, LIGHT_MUL1) and the lamps.
+	// Off the screen: the sun by its own ray (as the sun's accumulation lights: the cosine, DA_LIGHT_DIFFUSE) and the lamps.
 	rt_hit_albedo( hs, geo, inst, tri, h.bary, h.o2w, cone, view );
 	float sun = 0.0f;
 	[branch] if ( dot( hs.normal, view.sun.xyz ) > 0.0f )
@@ -173,9 +173,9 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 		[branch] if ( sun > 0.0f )
 			sun *= gi_canopy( hit + hs.normal * 0.03f, view.sun.xyz, gi2.y );
 	}
-	const float3 sun_light = shade.sun_color.rgb * ( 0.7f * saturate( dot( hs.normal, view.sun.xyz ) ) * sun );
+	const float3 sun_light = shade.sun_color.rgb * ( DA_LIGHT_DIFFUSE * saturate( dot( hs.normal, view.sun.xyz ) ) * sun );
 	const float3 direct = sun_light +
-		gi_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, float3( 0.2126f, 0.7152f, 0.0722f ) ) );
+		gi_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, DA_LUMINANCE ) );
 	const float3 albedo = min( saturate( hs.albedo ), 0.9f );
 	float3 lit = albedo * ( direct + around.rgb );
 	[flatten] if ( hs.emissive )
@@ -212,12 +212,12 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float3 origin = surface + n * ( 0.02f + 0.001f * z_ray );
 	const float cone0 = rt_pixel_size( z_ray, view );
 	const uint rays = max( refl_mask.y, 1u );
-	const float2 noise = rt_noise2( pixel, view.scene.w );
+	const uint visit = gi.x < 0.5f ? view.scene.w : view.scene.w >> 2;
 	float4 sum = 0.0f;
 	[loop] for ( uint i = 0u; i < rays; ++i )
 	{
-		const float2 u = frac( noise + float2( 0.7548776662f, 0.5698402910f ) * float( i ) );
-		sum += gi_ray( origin, rt_cosine_dir( n, u ), cone0, foliage, frac( u.x * 7.31f + u.y * 3.17f ) );
+		const float2 u = da_sample2( pixel, visit, i, rays, RT_STREAM_GI );
+		sum += gi_ray( origin, rt_cosine_dir( n, u ), cone0, foliage, da_sample1( pixel, visit, i, rays, RT_STREAM_GI ) );
 	}
 	sum /= float( rays );
 	// The sky seen, as the baked hemisphere means it: 1 in the open (where a wall sees half the sky).

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "movement_manager.h"
+#include "frame_systems.h"
 #include "detail_path_manager.h"
 #include "ai_trace.h"
 
@@ -41,8 +42,7 @@ public:
     void register_to_process()
     {
         m_object->m_wait_for_distributed_computation = true;
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CDetailPathBuilder::process>(this), &m_object->object());
+        GameFrame::creatures.add<&CDetailPathBuilder::process>(this, &m_object->object());
     }
 
     void process_impl(bool separate_computing = true)
@@ -68,6 +68,6 @@ public:
         if (m_object->m_wait_for_distributed_computation)
             m_object->m_wait_for_distributed_computation = false;
 
-        Device.remove_from_seq_parallel(MakeDelegate<&CDetailPathBuilder::process>(this));
+        GameFrame::creatures.cancel<&CDetailPathBuilder::process>(this);
     }
 };

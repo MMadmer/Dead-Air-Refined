@@ -185,8 +185,8 @@ void CStepManager::update(bool b_hud_view)
     bool b_play = dist_sqr < 400.0f; // 20m
 
     // Continuous wake: a foot pushing through water disturbs it for as long as it keeps
-    // moving, so this is fed EVERY frame - water_wake refreshes the slot the emitter already
-    // owns rather than taking a new one - and not once per step event like the ring below.
+    // moving, so this is fed EVERY frame - env::Water::Wake refreshes the slot the emitter
+    // already owns rather than taking a new one - and not once per step event like the ring below.
     // It runs only while a stepping animation is playing, which is what "moving" means here.
     UpdateWaterWake(dist_sqr);
 
@@ -256,7 +256,7 @@ void CStepManager::update(bool b_hud_view)
             event_on_step();
 
             // Ripples: a foot landing in water or in a rain puddle spreads a ring on it - the
-            // same ring a bullet makes (Environment::water_hit) - within the distance a ring
+            // same ring a bullet makes (env::Water::Ring) - within the distance a ring
             // can be seen from. The pair's ground material tells open water, the puddle mask
             // tells the rain layer.
             {
@@ -268,7 +268,7 @@ void CStepManager::update(bool b_hud_view)
                     if (da_water_surface(foot, mtl_pair->GetMtl0(), 1.f, surface) ||
                         da_water_surface(foot, mtl_pair->GetMtl1(), 1.f, surface))
                     {
-                        g_pGamePersistent->Environment().water_hit(surface, wcfg.ring_radius_step, CEnvironment::EWaterHit::ring);
+                        g_pGamePersistent->Environment().water.Ring(surface, wcfg.ring_radius_step);
 
                         // ...and the splash that goes with it, but only where the material
                         // pair could not throw one itself. A step that landed on the water
@@ -323,10 +323,9 @@ void CStepManager::UpdateWaterWake(float dist_sqr)
     if (dist_sqr >= wcfg.ring_distance * wcfg.ring_distance)
         return;
 
-    auto& env = g_pGamePersistent->Environment();
-    // The baked field only: this runs per frame per body, so it has to stay a table lookup.
-    // A level without a field simply makes no wakes, which is the behaviour before this work.
-    if (!env.water_field_valid())
+    // The baked map only: this runs per frame per body, so it has to stay a table lookup.
+    const env::WaterMap& water = *env::frame().water.map;
+    if (!water.Valid())
         return;
 
     // Each foot's OWN velocity through the water, by finite difference on its bone: the planted
@@ -359,25 +358,25 @@ void CStepManager::UpdateWaterWake(float dist_sqr)
             continue;
 
         float surface, bed;
-        if (!env.water_at(foot, surface, bed))
+        if (!water.At(foot, surface, bed))
             continue;
         // Confirmed against the column, so a walk through a cellar under the pond outside does
         // not stir that pond. Probed just under the sheet rather than at the sole: in ankle-deep
         // water the sole sits on the bed, and a ray born on the bed only finds the bed.
         Fvector probe = foot;
         probe.y = _min(foot.y, surface - 0.02f);
-        if (!env.water_column_at(probe, surface, bed))
+        if (!water.ColumnAt(probe, surface, bed))
             continue;
         const float immersion = surface - (foot.y - wake_sole_below_bone);
         if (immersion <= 0.02f)
             continue; // the foot is out of the water, swinging over it
         // A frozen surface carries no wake (the ice is drawn by water.ps from the same keys).
-        if (env.ice_at(probe) > 0.5f)
+        if (water.IceAt(probe) > 0.5f)
             continue;
         Fvector at = foot;
         at.y = surface;
         const float wet = clampr(immersion / wake_depth_full, 0.f, 1.f);
-        env.water_wake(at, acfg.wake_radius, acfg.wake_strength * wet, m_wake_vel[i], (u32(m_object->ID()) << 2) | i);
+        g_pGamePersistent->Environment().water.Wake(at, acfg.wake_radius, acfg.wake_strength * wet, m_wake_vel[i], (u32(m_object->ID()) << 2) | i);
     }
 }
 

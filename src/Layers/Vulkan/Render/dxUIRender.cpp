@@ -9,34 +9,118 @@ namespace xray::render
 {
 dxUIRender UIRenderImpl;
 
+namespace
+{
+// xms_ui_shape.vs: the position, the fill, the border's colour, then what the shader computes the shape from.
+struct ShapeVertex
+{
+    Fvector4 p;
+    u32 fill, line;
+    Fvector4 at;     // from the centre, half the size
+    Fvector2 corner; // the radius, the border
+    Fvector4 mode;
+};
+constexpr u32 kShapeFormat = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_SPECULAR | gvk::FVF_TEX3 |
+    gvk::FVF_TEXCOORDSIZE4(0) | gvk::FVF_TEXCOORDSIZE2(1) | gvk::FVF_TEXCOORDSIZE4(2);
+
+// The quads one call of the shared index buffer reaches (CRenderBase::CreateQuadIB).
+constexpr u32 kQuadsACall = 4 * 1024;
+
+// The vertex shaders of the interface that put a corner where it is given and nowhere else.
+bool keeps_corners(const SPass& pass)
+{
+    if ((pass.gs && pass.gs->sh) || (pass.hs && pass.hs->sh) || (pass.ds && pass.ds->sh) || !pass.vs || !pass.vs->source)
+        return false;
+    for (const pcstr name : {"stub_notransform_t", "stub_notransform_t_m2", "stub_notransform_t_m4", "hud_crosshair",
+             "xms_ui_shape"})
+        if (!xr_strcmp(pass.vs->source, name))
+            return true;
+    return false;
+}
+
+const shared_str& rect_name()
+{
+    static const shared_str name("xms_ui_rect");
+    return name;
+}
+
+const shared_str& uv_name()
+{
+    static const shared_str name("xms_ui_uv");
+    return name;
+}
+
+FVF::TL* write(FVF::TL* to, const UIVertex* from, u32 count)
+{
+    for (const UIVertex* end = from + count; from != end; ++from, ++to)
+        to->set(from->x, from->y, from->color, from->u, from->v);
+    return to;
+}
+
+FVF::LIT* write(FVF::LIT* to, const UIVertex* from, u32 count)
+{
+    static_assert(sizeof(FVF::LIT) == sizeof(UIVertex) && offsetof(FVF::LIT, color) == offsetof(UIVertex, color) &&
+        offsetof(FVF::LIT, t) == offsetof(UIVertex, u));
+    CopyMemory(to, from, sizeof(UIVertex) * count);
+    return to + count;
+}
+
+ShapeVertex* write(ShapeVertex* to, const UIShapeQuad* from, u32 count)
+{
+    for (const UIShapeQuad* end = from + count; from != end; ++from)
+    {
+        const UIShapeQuad& s = *from;
+        const float x = s.half_x + s.margin, y = s.half_y + s.margin;
+        for (const auto& [side, level] : {std::pair{-x, y}, std::pair{-x, -y}, std::pair{x, y}, std::pair{x, -y}})
+        {
+            // Half a pixel back, which the vertex shader adds again: a pixel's middle reads x + 0.5 of `at`.
+            to->p.set(s.x + side - 0.5f, s.y + level - 0.5f, .0001f, .9999f);
+            to->fill = s.fill;
+            to->line = s.line;
+            to->at.set(side, level, s.half_x, s.half_y);
+            to->corner.set(s.radius, s.border);
+            to->mode.set(s.mode[0], s.mode[1], s.mode[2], s.mode[3]);
+            ++to;
+        }
+    }
+    return to;
+}
+} // namespace
+
 void dxUIRender::CreateUIGeom()
 {
-    hGeom_TL.create(FVF::F_TL, RImplementation.Vertex.Buffer(), nullptr);
-    hGeom_LIT.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), nullptr);
+    hGeom_TL.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+    hGeom_LIT.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+    hGeom_Shape.create(kShapeFormat, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+    VERIFY(hGeom_Shape.stride() == sizeof(ShapeVertex));
 }
 
 void dxUIRender::DestroyUIGeom()
 {
+    m_list.Clear();
+    m_states.clear();
+    m_studied = nullptr;
+    for (Page& page : m_pages)
+    {
+        page.texture = nullptr;
+        _RELEASE(page.surface);
+    }
+    m_pages.clear();
     hGeom_TL = nullptr;
     hGeom_LIT = nullptr;
+    hGeom_Shape = nullptr;
 }
 
-void dxUIRender::SetShader(IUIShader& shader)
+void dxUIRender::SetScissor(const Irect* rect)
 {
-    dxUIShader* pShader = (dxUIShader*)&shader;
-    VERIFY(&pShader);
-    VERIFY(pShader->hShader);
-    RCache.set_Shader(pShader->hShader);
+    m_clipped = rect != nullptr;
+    if (rect)
+        m_scissor = *rect;
 }
 
-void dxUIRender::SetAlphaRef(int aref)
+void dxUIRender::SetWorld(const Fmatrix& M)
 {
-    RCache.set_AlphaRef(aref);
-}
-void dxUIRender::SetScissor(Irect* rect)
-{
-    RCache.set_Scissor(rect);
-    RCache.StateManager.OverrideScissoring(rect ? true : false, TRUE);
+    m_planes.push_back({M, RCache.get_xform_view(), RCache.get_xform_project()});
 }
 
 LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
@@ -50,117 +134,106 @@ LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
         return sh_name;
 }
 
-void dxUIRender::PushPoint(float x, float y, float z, u32 C, float u, float v)
+void dxUIRender::Study(const ref_shader& shader)
 {
-    switch (m_PointType)
-    {
-    case pttLIT:
-        LIT_pv->set(x, y, z, C, u, v);
-        ++LIT_pv;
-        break;
-    case pttTL:
-        TL_pv->set(x, y, C, u, v);
-        ++TL_pv;
-        break;
-    }
+    if (m_studied == shader)
+        return;
+    m_studied = shader;
+    const SPass& pass = *shader->E[0]->passes[0];
+    m_in_place = keeps_corners(pass);
+    m_windowed = pass.constants && (pass.constants->get(rect_name()) || pass.constants->get(uv_name()));
 }
 
-void dxUIRender::StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointType pointType)
+void dxUIRender::Record(
+    const ref_shader& shader, UIDrawList::Key key, const UIDrawList::Bounds& bounds, u32 first, u32 count)
 {
-    VERIFY(PrimitiveType == ptNone);
-    VERIFY(m_PointType == pttNone);
-
-    m_iMaxVerts = iMaxVerts;
-    PrimitiveType = primType;
-    m_PointType = pointType;
-
-    switch (m_PointType)
-    {
-    case pttLIT:
-        LIT_start_pv = (FVF::LIT*)RImplementation.Vertex.Lock(m_iMaxVerts, hGeom_LIT.stride(), vOffset);
-        LIT_pv = LIT_start_pv;
-        break;
-    case pttTL:
-        TL_start_pv = (FVF::TL*)RImplementation.Vertex.Lock(m_iMaxVerts, hGeom_TL.stride(), vOffset);
-        TL_pv = TL_start_pv;
-        break;
-    }
+    key.shader = shader._get();
+    key.alone = m_windowed;
+    const u32 run = m_list.Add(key, bounds, first, count);
+    if (run == m_states.size())
+        m_states.push_back({shader, g_da_ui_shader.rect, g_da_ui_shader.uv});
 }
 
-void dxUIRender::FlushPrimitive()
+void dxUIRender::DrawVertices(
+    const ref_shader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type)
 {
-    u32 primCount = 0;
-    gvk::PrimitiveType d3dPrimType = gvk::PT_FORCE_DWORD;
-    std::ptrdiff_t p_cnt = 0;
+    VERIFY(shader);
+    if (vertices.empty())
+        return;
+    Study(shader);
 
-    switch (m_PointType)
+    UIDrawList::Key key;
+    key.kind = kind;
+    UIDrawList::Bounds bounds = UIDrawList::Bounds::all();
+    if (type == pttLIT)
     {
-    case pttLIT:
-        p_cnt = LIT_pv - LIT_start_pv;
-        VERIFY(u32(p_cnt) <= m_iMaxVerts);
-
-        RImplementation.Vertex.Unlock(u32(p_cnt), hGeom_LIT.stride());
-        RCache.set_Geometry(hGeom_LIT);
-        break;
-    case pttTL:
-        p_cnt = TL_pv - TL_start_pv;
-        VERIFY(u32(p_cnt) <= m_iMaxVerts);
-
-        RImplementation.Vertex.Unlock(u32(p_cnt), hGeom_TL.stride());
-        RCache.set_Geometry(hGeom_TL);
-        break;
-    default: NODEFAULT;
+        VERIFY(!m_planes.empty());
+        key.world = u32(m_planes.size());
+    }
+    else if (m_in_place)
+    {
+        // The vertex shader adds half a pixel; a line covers the pixels beside it.
+        const float grow = kind == UIDrawList::Kind::Lines ? 1.f : 0.f;
+        bounds = UIDrawList::Bounds::none();
+        for (const UIVertex& v : vertices)
+            bounds.add(v.x + 0.5f - grow, v.y + 0.5f - grow, v.x + 0.5f + grow, v.y + 0.5f + grow);
+    }
+    if (m_clipped)
+    {
+        const UIDrawList::Cut cut = UIDrawList::Clip(bounds, m_scissor);
+        if (cut == UIDrawList::Cut::Nothing)
+            return;
+        if (cut == UIDrawList::Cut::Part)
+        {
+            key.clipped = true;
+            key.scissor = m_scissor;
+        }
     }
 
-    //	Update data for primitive type
-    switch (PrimitiveType)
-    {
-    case ptTriStrip:
-        primCount = (u32)(p_cnt - 2);
-        d3dPrimType = gvk::PT_TRIANGLESTRIP;
-        break;
-    case ptTriList:
-        primCount = (u32)(p_cnt / 3);
-        d3dPrimType = gvk::PT_TRIANGLELIST;
-        break;
-    case ptLineStrip:
-        primCount = (u32)(p_cnt - 1);
-        d3dPrimType = gvk::PT_LINESTRIP;
-        break;
-    case ptLineList:
-        primCount = (u32)(p_cnt / 2);
-        d3dPrimType = gvk::PT_LINELIST;
-        break;
-    default: NODEFAULT;
-    }
-
-    // The window a shader of the interface's own draws (da_media.h): set for each draw, as a binder
-    // runs only when the shader changes, before the static has said where it is.
-    static const shared_str rect_name("xms_ui_rect"), uv_name("xms_ui_uv");
-    RCache.set_c(rect_name, g_da_ui_shader.rect);
-    RCache.set_c(uv_name, g_da_ui_shader.uv);
-
-    if (m_shapePending)
-    {
-        RCache.set_c("xms_shape_box", m_shapeBox);
-        RCache.set_c("xms_shape_line", m_shapeLine);
-        RCache.set_c("xms_shape_mode", m_shapeMode);
-        m_shapePending = false;
-    }
-
-    if (primCount > 0)
-        RCache.Render(d3dPrimType, vOffset, primCount);
-
-    PrimitiveType = ptNone;
-    m_PointType = pttNone;
+    const u32 first = u32(m_vertices.size());
+    m_vertices.insert(m_vertices.end(), vertices.begin(), vertices.end());
+    Record(shader, key, bounds, first, u32(vertices.size()));
 }
 
-void dxUIRender::SetShapeParams(const Fvector4& box, const Fvector4& line, const Fvector4& mode)
+void dxUIRender::DrawQuads(IUIShader& shader, std::span<const UIVertex> corners, ePointType type)
 {
-    m_shapeBox = box;
-    m_shapeLine = line;
-    m_shapeMode = mode;
-    m_shapePending = true;
+    VERIFY(corners.size() % 4 == 0);
+    DrawVertices(static_cast<dxUIShader&>(shader).hShader, corners, UIDrawList::Kind::Quads, type);
+}
+
+void dxUIRender::DrawLines(IUIShader& shader, std::span<const UIVertex> ends, ePointType type)
+{
+    VERIFY(ends.size() % 2 == 0);
+    DrawVertices(static_cast<dxUIShader&>(shader).hShader, ends, UIDrawList::Kind::Lines, type);
+}
+
+void dxUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shapes)
+{
+    const ref_shader& own = static_cast<dxUIShader&>(shader).hShader;
+    VERIFY(own);
+    Study(own);
+
+    // Each on its own: a list of them may lie half inside the scissor.
+    for (const UIShapeQuad& s : shapes)
+    {
+        const float x = s.half_x + s.margin, y = s.half_y + s.margin;
+        const UIDrawList::Bounds bounds{s.x - x, s.y - y, s.x + x, s.y + y};
+        UIDrawList::Key key;
+        key.kind = UIDrawList::Kind::Shapes;
+        if (m_clipped)
+        {
+            const UIDrawList::Cut cut = UIDrawList::Clip(bounds, m_scissor);
+            if (cut == UIDrawList::Cut::Nothing)
+                continue;
+            if (cut == UIDrawList::Cut::Part)
+            {
+                key.clipped = true;
+                key.scissor = m_scissor;
+            }
+        }
+        m_shapes.push_back(s);
+        Record(own, key, bounds, u32(m_shapes.size() - 1), 1);
+    }
 }
 
 bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
@@ -170,22 +243,178 @@ bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect
     if (!shader)
         return false;
 
-    // Clockwise from the left top, and the picture's corner at each; the interface's vertex shader adds the half pixel back.
-    const float x0 = float(rect.x1) - 0.5f, y0 = float(rect.y1) - 0.5f;
-    const float x1 = float(rect.x2) - 0.5f, y1 = float(rect.y2) - 0.5f;
-    const Fvector2 at[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
-    const Fvector2 uv[4] = {{0.f, 0.f}, {1.f, 0.f}, {1.f, 1.f}, {0.f, 1.f}};
-    RCache.set_Shader(shader->_get());
-    StartPrimitive(6, ptTriList, pttTL);
-    for (const u32 corner : {0u, 1u, 2u, 0u, 2u, 3u})
-    {
-        const Fvector2& t = uv[upright ? (corner + 1) % 4 : corner];
-        PushPoint(at[corner].x, at[corner].y, 0.f, color, t.x, t.y);
-    }
-    FlushPrimitive();
+    const float x1 = float(rect.x1) - 0.5f, y1 = float(rect.y1) - 0.5f;
+    const float x2 = float(rect.x2) - 0.5f, y2 = float(rect.y2) - 0.5f;
+    const UIVertex across[4] = {{x1, y2, 0.f, color, 0.f, 1.f}, {x1, y1, 0.f, color, 0.f, 0.f},
+        {x2, y2, 0.f, color, 1.f, 1.f}, {x2, y1, 0.f, color, 1.f, 0.f}};
+    // The picture's left top lies at the rectangle's left bottom.
+    const UIVertex turned[4] = {{x1, y2, 0.f, color, 0.f, 0.f}, {x1, y1, 0.f, color, 1.f, 0.f},
+        {x2, y2, 0.f, color, 0.f, 1.f}, {x2, y1, 0.f, color, 1.f, 1.f}};
+    DrawVertices(*shader, upright ? turned : across, UIDrawList::Kind::Quads, pttTL);
     return true;
 }
 
-void dxUIRender::CacheSetXformWorld(const Fmatrix& M) { RCache.set_xform_world(M); }
-void dxUIRender::CacheSetCullMode(CullMode m) { RCache.set_CullMode(CULL_NONE + m); }
+void dxUIRender::MakePage(pcstr name, u32 side)
+{
+    auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
+    if (it == m_pages.end())
+    {
+        it = m_pages.emplace(m_pages.end());
+        it->name = name;
+        it->texture.create(name);
+    }
+    _RELEASE(it->surface);
+
+    gvk::Texture2DDesc desc{};
+    desc.Width = desc.Height = side;
+    desc.MipLevels = desc.ArraySize = 1;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    const xr_vector<u32> empty(size_t(side) * side);
+    gvk::SubresourceData data{};
+    data.pSysMem = empty.data();
+    data.SysMemPitch = side * sizeof(u32);
+    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &it->surface)))
+    {
+        Msg("! [ui] no memory for the page [%s]", name);
+        it->surface = nullptr;
+    }
+    it->texture->surface_set(it->surface);
+}
+
+void dxUIRender::UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels)
+{
+    VERIFY(texels.size() == size_t(rect.width()) * rect.height());
+    const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
+    if (it == m_pages.end() || !it->surface)
+        return;
+    const gvk::Box box{u32(rect.x1), u32(rect.y1), 0, u32(rect.x2), u32(rect.y2), 1};
+    HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, 0, &box, texels.data(), rect.width() * sizeof(u32), 0);
+}
+
+void dxUIRender::DrawRun(const UIDrawList::Run& run)
+{
+    // Copies the run's elements into the stream, as many a call as one call draws.
+    const auto draw = [&run, this]<class Vertex, class Element>(
+                          ref_geom& geom, const Element* elements, u32 vertices_an_element, u32 elements_a_call, auto&& call)
+    {
+        RCache.set_Geometry(geom);
+        const UIDrawList::Primitive* primitive = &m_list.At(run.first);
+        u32 taken = 0;
+        for (u32 left = run.count; left;)
+        {
+            const u32 count = std::min(left, elements_a_call);
+            u32 offset;
+            auto* to = static_cast<Vertex*>(
+                RImplementation.Vertex.Lock(count * vertices_an_element, sizeof(Vertex), offset));
+            for (u32 room = count; room;)
+            {
+                if (taken == primitive->count)
+                {
+                    primitive = &m_list.At(primitive->next);
+                    taken = 0;
+                }
+                const u32 part = std::min(room, primitive->count - taken);
+                to = write(to, elements + primitive->first + taken, part);
+                taken += part;
+                room -= part;
+            }
+            RImplementation.Vertex.Unlock(count * vertices_an_element, sizeof(Vertex));
+            call(offset, count);
+            left -= count;
+        }
+    };
+    const auto quads = [](u32 offset, u32 count)
+    { RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, count, 0, count / 2); };
+
+    switch (run.key.kind)
+    {
+    case UIDrawList::Kind::Quads:
+        if (run.key.world)
+            draw.operator()<FVF::LIT>(hGeom_LIT, m_vertices.data(), 1, kQuadsACall * 4, quads);
+        else
+            draw.operator()<FVF::TL>(hGeom_TL, m_vertices.data(), 1, kQuadsACall * 4, quads);
+        break;
+    case UIDrawList::Kind::Lines:
+    {
+        const auto lines = [](u32 offset, u32 count) { RCache.Render(gvk::PT_LINELIST, offset, count / 2); };
+        if (run.key.world)
+            draw.operator()<FVF::LIT>(hGeom_LIT, m_vertices.data(), 1, kQuadsACall * 4, lines);
+        else
+            draw.operator()<FVF::TL>(hGeom_TL, m_vertices.data(), 1, kQuadsACall * 4, lines);
+        break;
+    }
+    case UIDrawList::Kind::Shapes:
+        draw.operator()<ShapeVertex>(
+            hGeom_Shape, m_shapes.data(), 4, kQuadsACall, [&quads](u32 offset, u32 count) { quads(offset, count * 4); });
+        break;
+    }
+}
+
+void dxUIRender::Flush()
+{
+    // The last plane stays for what is drawn on it after this.
+    const auto forget = [this]
+    {
+        if (m_planes.size() > 1)
+            m_planes.erase(m_planes.begin(), m_planes.end() - 1);
+        m_studied = nullptr;
+    };
+    if (m_list.Empty())
+    {
+        forget();
+        return;
+    }
+
+    PIX_EVENT(ui_draw_list);
+    const Fmatrix view = RCache.get_xform_view(), project = RCache.get_xform_project();
+    bool clipped = false;
+    u32 world = 0;
+    const auto& runs = m_list.Runs();
+    for (u32 r = 0; r < runs.size(); ++r)
+    {
+        const UIDrawList::Run& run = runs[r];
+        const RunState& state = m_states[r];
+
+        if (run.key.clipped || clipped)
+        {
+            clipped = run.key.clipped;
+            RCache.set_Scissor(clipped ? &run.key.scissor : nullptr);
+            RCache.StateManager.OverrideScissoring(clipped, TRUE);
+        }
+        if (run.key.world && run.key.world != world)
+        {
+            world = run.key.world;
+            const Plane& plane = m_planes[world - 1];
+            RCache.set_xform_world(plane.world);
+            RCache.set_xform_view(plane.view);
+            RCache.set_xform_project(plane.project);
+        }
+        RCache.set_Shader(state.shader._get());
+        if (run.key.alone)
+        {
+            RCache.set_c(rect_name(), state.rect);
+            RCache.set_c(uv_name(), state.uv);
+        }
+        DrawRun(run);
+    }
+    if (clipped)
+    {
+        RCache.set_Scissor(nullptr);
+        RCache.StateManager.OverrideScissoring(false, TRUE);
+    }
+    if (world)
+    {
+        RCache.set_xform_view(view);
+        RCache.set_xform_project(project);
+    }
+
+    m_list.Clear();
+    m_states.clear();
+    m_vertices.clear();
+    m_shapes.clear();
+    forget();
+}
 } // namespace xray::render

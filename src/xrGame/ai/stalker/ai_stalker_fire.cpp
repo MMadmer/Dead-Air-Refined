@@ -335,41 +335,11 @@ void CAI_Stalker::Hit(SHit* pHDS)
                 sound().play(eStalkerSoundInjuring);
         }
 
-        if (!wounded() && !already_critically_wounded)
+        if (!wounded() && !already_critically_wounded && update_critical_wounded(HDS.boneID, HDS.power))
         {
-            bool became_critically_wounded = update_critical_wounded(HDS.boneID, HDS.power);
-            if (!became_critically_wounded && animation().script_animations().empty() && (HDS.bone() != BI_NONE))
-            {
-                Fvector D;
-                float yaw, pitch;
-                D.getHP(yaw, pitch);
-
-#pragma todo("Dima to Dima : forward-back bone impulse direction has been determined incorrectly!")
-                float power_factor = m_power_fx_factor * HDS.damage() / 100.f;
-                clamp(power_factor, 0.f, 1.f);
-
-#ifdef DEBUG
-                IKinematics* tpKinematics = smart_cast<IKinematics*>(Visual());
-                tpKinematics->LL_GetBoneInstance(HDS.bone());
-                if (HDS.bone() >= tpKinematics->LL_BoneCount())
-                {
-                    Msg("tpKinematics has no bone_id %d", HDS.bone());
-                    HDS._dump();
-                }
-#endif
-            }
-            else
-            {
-                if (!already_critically_wounded && became_critically_wounded)
-                {
-                    if (HDS.who)
-                    {
-                        CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(HDS.who);
-                        if (stalker && stalker->g_Alive())
-                            stalker->on_critical_wound_initiator(this);
-                    }
-                }
-            }
+            CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(HDS.who);
+            if (stalker && stalker->g_Alive())
+                stalker->on_critical_wound_initiator(this);
         }
     }
 
@@ -489,8 +459,8 @@ void CAI_Stalker::update_best_item_info_impl()
 
     // try to find the best item which can kill
     {
-        TIItemContainer::iterator I = inventory().m_all.begin();
-        TIItemContainer::iterator E = inventory().m_all.end();
+        auto I = inventory().m_all.begin();
+        auto E = inventory().m_all.end();
         for (; I != E; ++I)
         {
             if ((*I)->can_kill())

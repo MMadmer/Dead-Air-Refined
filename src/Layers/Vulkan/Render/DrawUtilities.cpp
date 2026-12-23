@@ -178,7 +178,7 @@ void CDrawUtilities::EnsureDeviceResources()
         return;
 
     m_deviceResourcesReady = true;
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 
     m_SolidBox.CreateFromData(gvk::PT_TRIANGLELIST, DU_BOX_NUMFACES, gvk::FVF_XYZ | gvk::FVF_DIFFUSE, du_box_vertices,
         DU_BOX_NUMVERTEX, du_box_faces, DU_BOX_NUMFACES * 3);
@@ -245,7 +245,7 @@ void CDrawUtilities::OnDeviceDestroy()
         return;
 
     m_deviceResourcesReady = false;
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
     xr_delete(m_Font);
     m_SolidBox.Destroy();
     m_SolidCone.Destroy();

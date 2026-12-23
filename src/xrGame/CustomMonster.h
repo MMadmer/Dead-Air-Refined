@@ -124,6 +124,7 @@ public:
     virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who);
     virtual void g_WeaponBones(int& /**L**/, int& /**R1**/, int& /**R2**/){};
     virtual void shedule_Update(u32 DT);
+    float shedule_Scale() const override;
     virtual void UpdateCL();
 
     // Network
@@ -132,7 +133,7 @@ public:
 
     virtual void SelectAnimation(const Fvector& _view, const Fvector& _move, float speed) = 0;
 
-    virtual bool is_base_monster_with_enemy() { return false; }
+    virtual bool is_base_monster_with_enemy() const { return false; }
 // debug
 #ifdef DEBUG
     virtual void OnRender();

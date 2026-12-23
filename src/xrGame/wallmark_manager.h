@@ -4,21 +4,17 @@
 
 class IGameObject;
 
+// The marks an explosion leaves on the level around it.
 class CWalmarkManager
 {
-private:
     FactoryPtr<IWallMarkArray> m_wallmarks;
-    Fvector m_pos;
+    IGameObject* m_owner{};
+    float m_trace_dist{};
+    float m_size{};
+    u32 m_max_count{};
 
 public:
-    IGameObject* m_owner;
-    CWalmarkManager();
     ~CWalmarkManager();
-    void Load(LPCSTR section);
-    void Clear();
-    void AddWallmark(const Fvector& dir, const Fvector& start_pos, float range, float wallmark_size,
-        IWallMarkArray& wallmarks_vector, int t);
-    void PlaceWallmarks(const Fvector& start_pos);
-
-    void StartWorkflow();
+    void Load(IGameObject* owner);
+    void PlaceWallmarks(const Fvector& pos);
 };

@@ -197,7 +197,7 @@ void da_rt_targets_create(CRenderTarget& target)
         rt->gi.create(r2_RT_rt_gi, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         // The world cache of the traced light (raytracing.md 3.15), cleared by its first pass.
         if (da_rt_tier_of(ps_r__rt_quality).gi_cache)
-            rt->gi_cache = da_rt_buffer_create(kRtGiCacheBytes, "rt light cache");
+            rt->gi_cache = da_rt_buffer_create(kRtGiCacheBytes, rt->gi_cache_uav);
         rt->gi_cache_clear = true;
     }
     // The clouds' shadow over the hits of the reflections and the global illumination.
@@ -219,7 +219,10 @@ void da_rt_targets_create(CRenderTarget& target)
 void da_rt_targets_destroy(CRenderTarget& target)
 {
     if (target.m_da_rt)
+    {
+        _RELEASE(target.m_da_rt->gi_cache_uav);
         da_rt_release(target.m_da_rt->gi_cache);
+    }
     xr_delete(target.m_da_rt);
 }
 } // namespace xray::render

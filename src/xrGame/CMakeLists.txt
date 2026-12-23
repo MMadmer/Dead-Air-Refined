@@ -299,6 +299,8 @@ target_sources(xrGame PRIVATE
     cover_point.h
     cover_point_inline.h
     cover_point_script.cpp
+    cover_tree.cpp
+    cover_tree.h
     CustomDetector.cpp
     CustomDetector.h
     creature_pose.h
@@ -546,6 +548,7 @@ target_sources(xrGame PRIVATE
     InventoryBox.h
     Inventory.cpp
     Inventory.h
+    inventory_holder.h
     inventory_item.cpp
     inventory_item.h
     inventory_item_impl.h
@@ -576,6 +579,9 @@ target_sources(xrGame PRIVATE
     inventory_upgrade_root.cpp
     inventory_upgrade_root.h
     inventory_upgrade_root_inline.h
+    item_def.cpp
+    item_def.h
+    item_list.h
     item_manager.cpp
     item_manager.h
     Level_Bullet_Manager.cpp
@@ -1028,6 +1034,9 @@ target_sources(xrGame PRIVATE
     da_ai_tactics.h
     da_ai_tactics_planner.cpp
     # [ai:core] end sources
+    combat/Ballistics.cpp
+    combat/Ballistics.h
+    combat/FireClock.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp
@@ -1385,6 +1394,8 @@ target_sources(xrGame PRIVATE
     Wound.h
     wrapper_abstract.h
     wrapper_abstract_inline.h
+    frame_systems.cpp
+    frame_systems.h
     xrGame.cpp
     xrgame_dll_detach.cpp
     packet_queue.cpp

@@ -152,18 +152,15 @@ static bool da_ripple_active(const CRenderTarget& target)
         return false;
     // Not gated on the level having a water body: a rain puddle is water too, and its rings
     // live in this field. A level with no bake is one sheet of open water.
-    if (!g_pGamePersistent)
-        return false;
     // Metres across the window, 0 when the tier is off.
-    return g_pGamePersistent->Environment().water_ripple_win.z > 0.f;
+    return env::frame().water.ripple_window.z > 0.f;
 }
 
 // Whether anything feeds the field this frame (da_water_ripple.h, "Sources"): an impact, a wader, rain into it.
 static bool da_ripple_fed()
 {
-    const auto& env = g_pGamePersistent->Environment();
-    return env.water_hit_active > 0.f || env.water_wake_active > 0.f ||
-        (ps_r__rain_quality >= 4 && env.RainRateMmh() > 0.05f);
+    const env::EnvironmentFrame& now = env::frame();
+    return now.water.hits || now.water.wakes || (ps_r__rain_quality >= 4 && now.precipitation.rain_mmh > 0.05f);
 }
 
 // Whether this frame's solve will take a step: da_ripple_prepare's accumulator test, without
@@ -216,8 +213,8 @@ static void da_ripple_spectral_create(ref_shader& fft, ref_shader& prop, u32 tex
 //     ones. A stencil has one speed; a spectrum has one per wave.
 static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
 {
-    const auto& env = g_pGamePersistent->Environment();
-    step.win = env.water_ripple_win.z;
+    const env::WaterFrame& water = env::frame().water;
+    step.win = water.ripple_window.z;
     step.texels = u32(ps_r__water_ripple_active);
     step.texel_m = step.win / float(step.texels);
 
@@ -231,8 +228,8 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
         RCache.ClearRT(target.rt_WaterRippleFFT[0], {});
         RCache.ClearRT(target.rt_WaterRippleFFT[1], {});
         g_ripple_primed = target.rt_WaterRipple->pSurface;
-        g_ripple_prev_x = env.water_ripple_win.x;
-        g_ripple_prev_z = env.water_ripple_win.y;
+        g_ripple_prev_x = water.ripple_window.x;
+        g_ripple_prev_z = water.ripple_window.y;
         g_ripple_acc = 0.f;
         g_ripple_flat = true;
     }
@@ -251,8 +248,8 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
     if (g_ripple_flat)
     {
         // The flat field is the same field under any window.
-        g_ripple_prev_x = env.water_ripple_win.x;
-        g_ripple_prev_z = env.water_ripple_win.y;
+        g_ripple_prev_x = water.ripple_window.x;
+        g_ripple_prev_z = water.ripple_window.y;
         g_ripple_held_x = g_ripple_prev_x;
         g_ripple_held_z = g_ripple_prev_z;
         g_ripple_acc = 0.f;
@@ -279,9 +276,9 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
 
     // The water body's mean depth, from the bake. Waves longer than a few times it slow down
     // and lose their dispersion, which is why a marsh pool carries no swell at all.
-    step.depth = std::max(env.water_body.x, 0.05f);
-    step.speed = env.water_ripple_speed;
-    step.edge = env.water_ripple_edge;
+    step.depth = std::max(water.body.x, 0.05f);
+    step.speed = water.ripple_speed;
+    step.edge = env::WaterFrame::ripple_edge;
 
     // Rain into the field is the top tier's line in the ladder, and rain_quality is the knob
     // that carries "Extreme" without a second one having to agree with it.
@@ -289,7 +286,7 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
     step.rain_amp = 0.f;
     if (ps_r__rain_quality >= 4)
     {
-        const float R = env.RainRateMmh();
+        const float R = env::frame().precipitation.rain_mmh;
         if (R > 0.05f)
         {
             // Marshall-Palmer: N(D) = N0*exp(-lambda*D) with N0 = 8000 /m3/mm and lambda in
@@ -315,13 +312,13 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
     // The window is solved once per frame, so it only moves on the first step of one. Both
     // centres are snapped to whole texels, which is what makes this a copy of the field
     // rather than a resample of it - resampling every frame smears it into mush.
-    step.shift_u = (env.water_ripple_win.x - g_ripple_prev_x) / step.win;
-    step.shift_v = (env.water_ripple_win.y - g_ripple_prev_z) / step.win;
+    step.shift_u = (water.ripple_window.x - g_ripple_prev_x) / step.win;
+    step.shift_v = (water.ripple_window.y - g_ripple_prev_z) / step.win;
     // The window the field holds once these steps ran. Only when a step runs: otherwise the
     // field still holds the OLD window, and moving the recorded centre without resampling would
     // shift the whole thing sideways.
-    g_ripple_prev_x = env.water_ripple_win.x;
-    g_ripple_prev_z = env.water_ripple_win.y;
+    g_ripple_prev_x = water.ripple_window.x;
+    g_ripple_prev_z = water.ripple_window.y;
     return true;
 }
 

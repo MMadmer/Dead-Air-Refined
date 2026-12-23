@@ -49,7 +49,7 @@ protected:
     Fvector get_foot_position(ELegType leg_type);
     virtual bool is_on_ground() { return true; }
 private:
-    // Feeds CEnvironment::water_wake from every foot that is moving through water. dist_sqr is
+    // Feeds env::Water::Wake from every foot that is moving through water. dist_sqr is
     // the squared distance to the camera, so a distant NPC cannot burn one of the eight slots.
     void UpdateWaterWake(float dist_sqr);
     void reload_foot_bones();

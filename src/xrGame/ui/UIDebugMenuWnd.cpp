@@ -869,25 +869,18 @@ void CUIDebugMenuWnd::FillCard()
 
     // an item's inventory icon, fitted into its place
     m_icon->Show(false);
-    if (picked && !card.icon.empty() && pSettings->section_exist(card.icon.c_str()) &&
-        pSettings->line_exist(card.icon.c_str(), "inv_grid_width"))
+    if (picked && !card.icon.empty() && item_defs()[card.icon.c_str()].has_icon())
     {
-        const pcstr s = card.icon.c_str();
-        const float gx = pSettings->r_float(s, "inv_grid_x"), gy = pSettings->r_float(s, "inv_grid_y");
-        const float gw = pSettings->r_float(s, "inv_grid_width"), gh = pSettings->r_float(s, "inv_grid_height");
-        if (gw > 0.f && gh > 0.f)
+        const ItemIcon& icon = item_icon(card.icon.c_str());
+        if (icon.width > 0.f && icon.height > 0.f)
         {
             m_icon->SetShader(InventoryUtilities::GetItemIconsShader(card.icon.c_str()));
-            Frect rect;
-            rect.lt.set(gx * INV_GRID_WIDTH, gy * INV_GRID_HEIGHT);
-            rect.rb.set(gw * INV_GRID_WIDTH, gh * INV_GRID_HEIGHT);
-            rect.rb.add(rect.lt);
-            m_icon->GetUIStaticItem().SetTextureRect(rect);
+            m_icon->GetUIStaticItem().SetTextureRect(icon.texture_rect());
             m_icon->TextureOn();
             m_icon->SetStretchTexture(true);
             // the cells keep their proportion (x squeezed on a wide screen)
             const float kx = UI().get_current_kx();
-            float w = gw * INV_GRID_WIDTH * kx, h = gh * INV_GRID_HEIGHT;
+            float w = icon.width * ItemIcon::cell * kx, h = icon.height * ItemIcon::cell;
             const float fit = std::min({m_iconBox[2] / w, m_iconBox[3] / h, 1.f});
             w *= fit;
             h *= fit;
