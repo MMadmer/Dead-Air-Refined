@@ -17,6 +17,8 @@ class light_Package;
 struct DaLightGridFrame
 {
     u32 count = 0; // lamps
+    u32 air = 0; // of them, the seen ones that light the air (da_air_lamps.h)
+    bool changed = false; // one of those is not as it was the frame before
     Fvector4 inner{}, outer{}; // the levels: the first corner, 1 / the cell's size
 };
 // This frame's grid; without one, levels that hold no point.

@@ -655,7 +655,7 @@ void CRender::Render()
         if (!Target->froxels_ran())
         {
             CGpuTimerScope gpu_froxels(CGpuTimers::SunFroxels);
-            Target->phase_froxels(dsgraph.cmd_list);
+            Target->phase_froxel_air(dsgraph.cmd_list, false);
         }
     }
 
@@ -695,6 +695,11 @@ void CRender::Render()
     {
         PIX_EVENT(DEFER_LIGHT_OCCQ);
         render_lights(LP_pending);
+    }
+    // The light in the air, every light in its volume.
+    {
+        CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
+        Target->phase_froxel_apply(dsgraph.cmd_list);
     }
     GpuTimers.End(CGpuTimers::Lights);
 

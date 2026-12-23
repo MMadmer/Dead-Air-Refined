@@ -27,6 +27,7 @@ enum LightFlags : u32
     kBeam = 4, // a torch's computed beam (r3\da_torch_beam.h)
     kBeamWide = 8,
     kSeen = 16, // the camera sees what it lights: the only ones a pass without shadows takes
+    kChanged = 32, // moved, turned, lit or recoloured since the frame before (the lamps that light the air alone)
 };
 
 struct Light
@@ -34,7 +35,7 @@ struct Light
     Fvector4 pos; // world, 1 / range^2
     Fvector4 color; // with the lamp's LOD
     Fvector4 dir; // of a spot, the cosine of its half cone
-    u32 info[4];
+    u32 info[4]; // the flags; in the air, as floats: the gain, 1 / the reach there^2 (DaAirLamp), the reach of the fixture, m
 };
 static_assert(sizeof(Light) == 64, "r3\\da_light_grid.h: DaGridLight");
 

@@ -29,9 +29,8 @@ struct VrsPassRule
 
 constexpr VrsPassRule vrs_rules[] = {
     /* SunLight */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
-    /* SunVolumetric */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
+    /* Volumetric */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
     /* Lights */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
-    /* LightsVolumetric */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
     /* PuddleRefl */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_2X2}, true},
     /* Forward */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
     /* VolumetricCombine */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_2X2}, true},
