@@ -1,4 +1,4 @@
-# Zstandard 1.5.6, decoder (vendored subset)
+# Zstandard 1.5.7, decoder (vendored subset)
 
 Unpacks the records of an update pack (`docs/dead-air/AUTO_UPDATE.md`, "The update pack") and of a bundle's pack
 (`docs/dead-air/CONTENT_BUNDLES.md`). The packing side is a release tool and uses the `zstandard` package of Python
@@ -6,7 +6,7 @@ Unpacks the records of an update pack (`docs/dead-air/AUTO_UPDATE.md`, "The upda
 
 | | |
 | --- | --- |
-| Version | 1.5.6 (`ZSTD_VERSION_*` of `zstd.h`), https://github.com/facebook/zstd |
+| Version | 1.5.7 (`ZSTD_VERSION_*` of `zstd.h`), https://github.com/facebook/zstd |
 | Licence | `LICENSE` (BSD, one of the two the authors offer) |
 
 ## What was taken
