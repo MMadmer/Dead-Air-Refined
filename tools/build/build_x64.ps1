@@ -85,7 +85,8 @@ if ($cmake) {
 }
 
 $developerPrompt = Join-Path $visualStudio "Common7\Tools\VsDevCmd.bat"
-$command = "call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset windows-x64 && cmake --build --preset windows-x64-$($Configuration.ToLowerInvariant())"
+# (The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: one code page, always.)
+$command = "chcp 65001 >nul && call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset windows-x64 && cmake --build --preset windows-x64-$($Configuration.ToLowerInvariant())"
 if ($Target) {
     $command += " --target $Target"
 }

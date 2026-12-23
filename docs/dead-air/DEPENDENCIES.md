@@ -204,6 +204,9 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 ## Build policy
 
 - CMake presets and Ninja Multi-Config are the only supported build pipeline.
+- A build folder is configured and built in a console of the UTF-8 code page (`chcp 65001`), as the build scripts do. The
+  compiler names the headers it includes in the console's code page, and Ninja recognises those lines by their bytes: under
+  another code page nothing is rebuilt when a header changes.
 - Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
   the same code without it, for the turnaround of an edit.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
