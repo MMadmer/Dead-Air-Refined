@@ -19,7 +19,6 @@ class IWriter;
 
 #define OGF_IKDATA_VERSION 0x0001
 
-#define MAX_BONE_PARAMS 4
 
 class CBoneInstance;
 // callback
@@ -39,9 +38,6 @@ private:
     void* Callback_Param;
     BOOL Callback_overwrite; // performance hint - don't calc anims
     u32 Callback_type;
-
-public:
-    float param[MAX_BONE_PARAMS];
 
 public:
     IC BoneCallback callback() { return Callback; }
@@ -67,9 +63,6 @@ public:
         Callback_type = 0;
     }
     void set_callback_overwrite(BOOL v) { Callback_overwrite = v; }
-    void set_param(u32 idx, float data);
-    float get_param(u32 idx);
-
     u32 mem_usage() { return sizeof(*this); }
 };
 #pragma pack(pop)
@@ -512,8 +505,6 @@ IC void CBoneInstance::construct()
     Callback_Param = nullptr;
     Callback_overwrite = FALSE;
     Callback_type = 0;
-
-    ZeroMemory(&param, sizeof(param));
 }
 
 #endif

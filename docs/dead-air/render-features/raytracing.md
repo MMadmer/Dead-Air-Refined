@@ -249,6 +249,8 @@ The characters, the player and every moving object are in every effect, the sun'
     against the crowns, mask `FOLIAGE`, 40 m) lets 30 % through. A miss below the horizon is the far ground under a
     drop: no sky share.
   - Hit: its albedo times the direct light on it (3.15), plus the world cache's light there.
+  - A hit the screen does not show sends, in every eighth visit of a pixel, one more ray of its own: its light goes into
+    the world cache at the hit (3.15).
   Output: radiance and the sky share.
 - **Temporal** (`rt/rt_gi_temporal.hlsl`): rebuilds full resolution from the 2x2 pattern, reprojects the history with
   the velocity, clips it against the 3x3 neighbourhood (2.5 sigmas), `gi_frames` frames of history, a pixel next to its
@@ -329,13 +331,25 @@ most of the time.)
   anything else is read, and the hit's albedo is read only where the screen does not show the hit.
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells
   of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal faces, two
-  cells a key; the GI temporal pass adds the settled world pixels' bounced light to their key's cell in integers (about 64
-  pixels a cell and a frame: near the camera a share of the pixels that see it), and the resolve blends the frame's mean
-  in, 15 % new a frame. A cell is one key's in a frame, taken by a compare-exchange, so two keys never mix and every pixel
-  of a key counts; a key keeps its cell while it is written, another takes only a free cell or one unwritten for 60
-  frames, and a cell unwritten for 300 is let go; a hit of the GI
-  and of the reflections adds the cell's light (further bounces, and the light behind the camera). Cleared when made,
-  for every new scene (`da_rt_scene_epoch`), after a pause of the GI and on a cut (`da_history_reset`).
+  cells a key. A cell holds the bounced light that arrives there; a hit of the GI and of the reflections adds it to what
+  lights the hit, and so the light bounces again.
+  - **What the screen shows** writes its settled light: the GI temporal pass adds the world pixels' bounced light (about 64
+    pixels a cell and a frame: near the camera a share of the pixels that see it), each as eight samples.
+  - **What it does not show** is written by the rays: of the traced pixels one in eight a frame, in turn, sends one ray more
+    from its last hit, cosine-weighted about the hit's normal and shaded like any other, and adds what it brings to the
+    hit's cell as one sample (a ray to the sky adds none: the stock ambient has the sky). The light behind the camera
+    and round the corner is what is there, not what was last looked at, and a turn of the head finds it settled. A hit the
+    screen shows costs no such ray.
+  - **The adding** is in integers. A cell is one key's in a frame, taken by a compare-exchange, so two keys never mix and every
+    sample of a key counts; a key keeps its cell while it is written, another takes only a free cell or one unwritten for
+    60 frames, and a cell unwritten for 300 is let go.
+  - **The resolve** takes the frame's mean in by its share of the samples: a running mean of 63 of them, of which a frame
+    replaces 15 % at most; a reader takes a cell of fewer than eight samples by their share of eight. A cell met by a ray now and then averages them over seconds; one the screen fills takes 90 % of
+    a change of light in 15 frames.
+  - Cleared when made, for every new scene (`da_rt_scene_epoch`), after a pause of the GI and on a cut
+    (`da_history_reset`).
+  - `python tools\qa\render\radiance_cache.py` plays the adding in random orders in a table too small for its keys (no key's
+    light in another's cell) and the resolve over single rays (their mean kept, ten times calmer).
 - **Every lamp casts a traced shadow** within `lamps_max` (3.12), the ones the stock lit unshadowed too.
 - **The first-person hands and what they hold** are in the traced light (`rt_hud_world`: the G-buffer's z through the
   HUD projection, `RtView.hud`): their GI, their glossy reflections (traced only, no screen march), their sun shadow and
