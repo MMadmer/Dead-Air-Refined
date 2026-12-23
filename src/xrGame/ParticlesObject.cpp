@@ -63,13 +63,11 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     shedule_register();
 
     dwLastTime = Device.dwTimeGlobal;
-    mt_dt = 0;
 }
 
 //----------------------------------------------------
 CParticlesObject::~CParticlesObject()
 {
-    VERIFY(0 == mt_dt);
 
     //	we do not need this since CPS_Instance does it
     //	shedule_unregister		();
@@ -131,7 +129,6 @@ void CParticlesObject::Play(bool bHudMode)
 
     V->Play();
     dwLastTime = Device.dwTimeGlobal - 33ul;
-    mt_dt = 0;
     PerformAllTheWork(0);
     m_bStopping = false;
 }
@@ -150,7 +147,6 @@ void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
     V->UpdateParent(m, zero_vel, xform);
     V->Play();
     dwLastTime = Device.dwTimeGlobal - 33ul;
-    mt_dt = 0;
     PerformAllTheWork(0);
     m_bStopping = false;
 }
@@ -179,21 +175,11 @@ void CParticlesObject::shedule_Update(u32 _dt)
     {
         // Claimed before the update, see renderable_Render.
         dwLastTime = Device.dwTimeGlobal;
-        if (false)
-        { //.psDeviceFlags.test(mtParticles))	{    //. AlexMX comment this line// NO UNCOMMENT - DON'T WORK PROPERLY
-            mt_dt = dt;
-            Delegate<void()> delegate = MakeDelegate<&CParticlesObject::PerformAllTheWork_mt>(this);
-            Device.add_to_seq_parallel(delegate);
-        }
-        else
-        {
-            mt_dt = 0;
-            IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-            VERIFY(V);
-            if (!V)
-                return;
-            V->OnFrame(dt);
-        }
+        IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
+        VERIFY(V);
+        if (!V)
+            return;
+        V->OnFrame(dt);
     }
     UpdateSpatial();
 }
@@ -214,19 +200,6 @@ void CParticlesObject::PerformAllTheWork(u32 _dt)
         V->OnFrame(dt);
     }
     UpdateSpatial();
-}
-
-void CParticlesObject::PerformAllTheWork_mt()
-{
-    if (0 == mt_dt)
-        return; //???
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
-    V->OnFrame(mt_dt);
-    mt_dt = 0;
 }
 
 void CParticlesObject::SetXFORM(const Fmatrix& m)

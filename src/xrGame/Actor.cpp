@@ -198,7 +198,7 @@ CActor::CActor() : CEntityAlive()
     m_holderID = u16(-1);
 
 #ifdef DEBUG
-    Device.seqRender.Add(this, REG_PRIORITY_LOW);
+    Device.overlays.Add(this, CRenderDevice::OverlayMarks);
 #endif
 
     //разрешить использование пояса в inventory
@@ -257,7 +257,7 @@ CActor::~CActor()
     xr_delete(encyclopedia_registry);
     xr_delete(game_news_registry);
 #ifdef DEBUG
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
 #endif
     for (auto& camera : cameras)
         xr_delete(camera);

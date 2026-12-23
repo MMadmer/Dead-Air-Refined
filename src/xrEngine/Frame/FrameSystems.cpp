@@ -1,0 +1,101 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "stdafx.h"
+
+#include "FrameSystems.h"
+
+#include "Engine.h"
+#include "IGame_Level.h"
+#include "IGame_Persistent.h"
+#include "XR_IOConsole.h"
+#include "da_climate.h"
+#include "da_ice.h"
+#include "da_season.h"
+#include "da_snow_field.h"
+#include "device.h"
+#include "xr_input.h"
+
+namespace xray::frame
+{
+namespace
+{
+// One season's day, one snow state and one list of its marks for everything of the frame. The weather and what it left
+// come before the snow that reads them (docs/dead-air/WEATHER.md).
+void run_seasons()
+{
+    da_season_frame();
+    da_climate_frame();
+    da_ice_frame();
+    da_snow_stamps_publish();
+    da_snow_frame_update();
+}
+
+void run_input()
+{
+    if (pInput)
+        pInput->OnFrame();
+}
+
+void run_console()
+{
+    if (Console->bVisible)
+        Console->OnFrame();
+}
+
+void run_scheduler()
+{
+    if (g_pWorld && g_pWorld->bReady && !Device.Paused())
+        Engine.Sheduler.Update();
+}
+
+void run_world()
+{
+    if (g_pWorld && g_pWorld->Updates())
+        g_pWorld->OnFrame();
+}
+
+void run_listener()
+{
+    GEnv.Sound->update(Device.vCameraPosition, Device.vCameraDirection, Device.vCameraTop, Device.vCameraRight);
+}
+
+void run_loading_screen()
+{
+    if (load_screen_renderer.IsActive())
+        load_screen_renderer.OnFrame();
+}
+
+constexpr u32 thinking = Data::Scripts | Data::Offline | Data::Objects | Data::Carried | Data::Poses | Data::Minds | Data::Bodies |
+    Data::Bullets | Data::Map | Data::Sounds | Data::Windows | Data::View;
+
+constexpr System systems[]{
+    {"clock", Phase::Input, [] { Device.AdvanceClock(); }, 0, Data::Clock | Data::Windows},
+    {"input", Phase::Input, &run_input, Data::Clock, Data::Devices | thinking},
+
+    {"seasons", Phase::Time, &run_seasons, Data::Clock | Data::Objects | Data::View, Data::Clock | Data::Weather},
+    {"renderer", Phase::Time, [] { GEnv.Render->OnFrame(); }, Data::Clock | Data::Weather, Data::Picture},
+    {"events", Phase::Time, [] { Engine.Event.OnFrame(); }, Data::Clock, thinking | Data::Picture},
+    {"persistent", Phase::Time, [] { g_pGamePersistent->OnFrame(); }, Data::Clock,
+        thinking | Data::Clock | Data::Weather | Data::Picture},
+    {"console", Phase::Time, &run_console, Data::Clock | Data::Devices, Data::Windows},
+
+    {"scheduler", Phase::Schedule, &run_scheduler, Data::Clock | Data::Weather | Data::Devices, thinking},
+
+    {"world", Phase::Objects, &run_world, Data::Clock | Data::Devices, thinking | Data::Weather | Data::Tracers | Data::Picture},
+
+    {"listener", Phase::Camera, &run_listener, Data::Clock | Data::View, Data::Sounds},
+
+    {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
+    {"editor", Phase::Interface, [] { Device.editor().OnFrame(); }, Data::Clock | Data::Devices, thinking | Data::Weather},
+    {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
+
+    {"picture", Phase::Render, [] { Device.DoRender(); },
+        Data::Clock | Data::Weather | Data::Objects | Data::Tracers | Data::View | Data::Windows,
+        Data::Carried | Data::Poses | Data::Windows | Data::Picture},
+
+    {"sound", Phase::Beside, [] { GEnv.Sound->render(); }, Data::Clock, Data::Sounds},
+};
+} // namespace
+
+Table engine_table() { return {systems}; }
+} // namespace xray::frame

@@ -36,12 +36,7 @@ public:
 class CObjectSpace;
 class CObjectList;
 class CPHWorld final : public IPHWorld,
-                       public pureFrame,
                        private Noncopyable
-#ifdef DEBUG
-                       ,
-                       public pureRender
-#endif
 {
 private:
     PHWorldStatistics stats;
@@ -92,7 +87,7 @@ public:
     CPHWorld();
 
     IC bool Exist() { return b_exist; }
-    void Create(bool mt, CObjectSpace* os, CObjectList* lo);
+    void Create(CObjectSpace* os, CObjectList* lo);
     void SetGravity(float g) override;
     IC float Gravity() override { return m_gravity; }
     void AddObject(CPHObject* object);

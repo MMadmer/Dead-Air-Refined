@@ -64,14 +64,11 @@ public:
 
 public:
     void ProcessStep();
-    void Process();
     void Update();
 
     bool Registered(ISheduled* object) const;
     void Register(ISheduled* A, bool RT = false);
     void Unregister(ISheduled* A);
-    void EnsureOrder(ISheduled* Before, ISheduled* After);
-
     void Initialize();
     void Destroy();
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);

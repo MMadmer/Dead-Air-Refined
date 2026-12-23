@@ -79,8 +79,8 @@ public:
         g_pGamePersistent->LoadEnd();
         g_pGamePersistent->ShowLoadingScreen(false);
         bReady = true;
-        Device.seqFrame.Add(this);
-        Device.seqRender.Add(this);
+        SetUpdates(true);
+        SetDrawn(true);
         return true;
     }
 

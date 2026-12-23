@@ -50,8 +50,8 @@ zeros of the grass) stays exactly flat.
 - Startup, a level load and every frame without a level snap `D` to the target at once.
 - `da_season_day_prev()` is last frame's `D` (equal to `D` after a snap), so growing blades and settling
   snow carry correct motion vectors through a glide or a QA run.
-- The day advances once per frame in `CRenderDevice::FrameMove`, right before `seqFrame.Process()`
-  (`da_season_frame()`), so every `OnFrame` of a frame sees one `D`.
+- The day advances once per frame (`da_season_frame()`, the system `seasons` of `src/xrEngine/Frame/FrameSystems.cpp`),
+  before everything of the frame that reads it, so every system of a frame sees one `D`.
 
 Code: `src/xrEngine/da_season.cpp` (the choice, the day, the glide, the latch, the QA commands), its
 header `da_season.h` (the API every module reads), Lua `level.season_day()` (`D`) and
