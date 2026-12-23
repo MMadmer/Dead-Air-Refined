@@ -391,7 +391,7 @@ void CEffect_Thunderbolt::ED_ShowParams()
     ImGui::SeparatorText("Common");
     float altitude[2] = { rad2deg(p_var_alt.x) , rad2deg(p_var_alt.y) };
     if (ImGui::DragFloat2("altitude", altitude, 0.5f, -360.0f, 360.f))
-        p_var_alt = { rad2deg(altitude[0]) , rad2deg(altitude[1]) };
+        p_var_alt = { deg2rad(altitude[0]) , deg2rad(altitude[1]) };
 
     float deltalongitude = rad2deg(p_var_long);
     if (ImGui::DragFloat("wind direction", &deltalongitude, 0.5f, -360.0f, 360.f))

@@ -186,6 +186,9 @@ public:
 
     float m_fSunShaftsIntensity;
     float m_fWaterIntensity;
+    float sun_reflection{};
+    float wetness{};
+    float snow_factor{};
 
     CLensFlareDescriptor* lens_flare;
     SThunderboltCollection* thunderbolt;
@@ -193,11 +196,6 @@ public:
     CEnvAmbient* env_ambient;
 
     CEnvDescriptor(shared_str const& identifier);
-    CEnvDescriptor(const CEnvDescriptor&) = default;
-    CEnvDescriptor(CEnvDescriptor&&);
-    CEnvDescriptor& operator=(const CEnvDescriptor&) = default;
-    CEnvDescriptor& operator=(CEnvDescriptor&&);
-    ~CEnvDescriptor();
 
     void load(CEnvironment& environment, const CInifile& config, pcstr section = nullptr);
     void save(CInifile& config, pcstr section = nullptr) const;
@@ -222,8 +220,15 @@ public:
 
     bool soc_style;
 
+    // How far through the pair the ambient of its second key takes over: drawn once, so a mix of two ambients is one
+    // of them at a time and not a coin tossed every frame.
+    float ambient_turn{};
+
 public:
     CEnvDescriptorMixer();
+
+    // Two keys become the current pair.
+    void begin_pair(const CEnvDescriptor& A, const CEnvDescriptor& B);
 
     virtual void lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDescriptor& B,
         float f, CEnvModifier& M, float m_power);

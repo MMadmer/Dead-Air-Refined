@@ -202,6 +202,9 @@ void environment_detail::commit_resources(
     R_ASSERT2(environment.Current[0] == first && environment.Current[1] == second,
         "Weather resource transition was committed before publishing the descriptor pair");
 
+    if (first)
+        environment.CurrentEnv.begin_pair(*first, *second);
+
     auto& state = environment_resource_states[&environment];
     if (!state.device_ready)
         return;

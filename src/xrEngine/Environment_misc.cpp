@@ -14,62 +14,21 @@
 #include "Common/object_broker.h"
 #include "Common/LevelGameDef.h"
 #include "xrCore/XMS/xms_level_things.h"
-#include "xrCommon/xr_hash_map.h"
 
 #include <atomic>
 
 namespace
 {
-struct DescriptorWeatherState
-{
-    float sun_reflection{};
-    float wetness{};
-    float snow_factor{};
-};
-
-// Keep recovered weather data outside the exported descriptor layout.
-xr_flat_hash_map<const CEnvDescriptor*, DescriptorWeatherState> descriptor_weather_states;
 std::atomic<float> current_sun_reflection{0.f};
 std::atomic<float> current_wetness{0.f};
 std::atomic<float> current_snow_factor{0.f};
 
-float get_sun_reflection(const CEnvDescriptor& descriptor)
+// The angle's way from a to b is the shorter one: 350 degrees and 10 meet at 0, not at 180.
+float mix_angle(float a, float b, float f)
 {
-    const auto it = descriptor_weather_states.find(&descriptor);
-    return it != descriptor_weather_states.end() ? it->second.sun_reflection : 0.f;
-}
-
-DescriptorWeatherState get_weather_state(const CEnvDescriptor& descriptor)
-{
-    const auto it = descriptor_weather_states.find(&descriptor);
-    return it != descriptor_weather_states.end() ? it->second : DescriptorWeatherState{};
-}
-
-void set_sun_reflection(const CEnvDescriptor& descriptor, float value)
-{
-    descriptor_weather_states[&descriptor].sun_reflection = value;
-}
-
-float get_wetness(const CEnvDescriptor& descriptor)
-{
-    const auto it = descriptor_weather_states.find(&descriptor);
-    return it != descriptor_weather_states.end() ? it->second.wetness : 0.f;
-}
-
-void set_wetness(const CEnvDescriptor& descriptor, float value)
-{
-    descriptor_weather_states[&descriptor].wetness = value;
-}
-
-float get_snow_factor(const CEnvDescriptor& descriptor)
-{
-    const auto it = descriptor_weather_states.find(&descriptor);
-    return it != descriptor_weather_states.end() ? it->second.snow_factor : 0.f;
-}
-
-void set_snow_factor(const CEnvDescriptor& descriptor, float value)
-{
-    descriptor_weather_states[&descriptor].snow_factor = value;
+    if (const float d = b - a; std::abs(d) > PI)
+        b -= PI_MUL_2 * std::round(d / PI_MUL_2);
+    return (1.f - f) * a + f * b;
 }
 } // namespace
 
@@ -316,7 +275,6 @@ void CEnvAmbient::load(
 //-----------------------------------------------------------------------------
 CEnvDescriptor::CEnvDescriptor(shared_str const& identifier) : m_identifier(identifier)
 {
-    set_sun_reflection(*this, 0.f);
     dont_save = false;
 
     exec_time = 0.0f;
@@ -356,11 +314,6 @@ CEnvDescriptor::CEnvDescriptor(shared_str const& identifier) : m_identifier(iden
 
     env_ambient = nullptr;
 }
-
-CEnvDescriptor::CEnvDescriptor(CEnvDescriptor&&) = default;
-CEnvDescriptor& CEnvDescriptor::operator=(CEnvDescriptor&&) = default;
-
-CEnvDescriptor::~CEnvDescriptor() { descriptor_weather_states.erase(this); }
 
 #define C_CHECK(C)                                                           \
     if (C.x < 0 || C.x > 2 || C.y < 0 || C.y > 2 || C.z < 0 || C.z > 2)      \
@@ -433,12 +386,10 @@ void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcs
     fog_distance = config.r_float(identifier, "fog_distance");
     rain_density = config.r_float(identifier, "rain_density");
     clamp(rain_density, 0.f, 1.f);
-    const float wetness = config.read_if_exists<float>(identifier, "wet_intensity", rain_density);
-    const float snow_factor = config.read_if_exists<float>(identifier, "snow_intensity", 0.f);
+    wetness = config.read_if_exists<float>(identifier, "wet_intensity", rain_density);
+    snow_factor = config.read_if_exists<float>(identifier, "snow_intensity", 0.f);
     R_ASSERT3(_valid(wetness), "Invalid wet intensity in weather descriptor", identifier);
     R_ASSERT3(_valid(snow_factor), "Invalid snow intensity in weather descriptor", identifier);
-    set_wetness(*this, wetness);
-    set_snow_factor(*this, snow_factor);
     rain_color = config.r_fvector3(identifier, "rain_color");
     wind_velocity = config.r_float(identifier, "wind_velocity");
     wind_direction = deg2rad(config.r_float(identifier, "wind_direction"));
@@ -485,7 +436,7 @@ void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcs
 
     m_fSunShaftsIntensity = config.read_if_exists<float>(identifier, "sun_shafts_intensity", 0.0);
     m_fWaterIntensity = config.read_if_exists<float>(identifier, "water_intensity", 1.0);
-    set_sun_reflection(*this, config.read_if_exists<float>(identifier, "sun_reflection", 0.0f));
+    sun_reflection = config.read_if_exists<float>(identifier, "sun_reflection", 0.0f);
 
     // (The trees' keys of a cycle - trees_amplitude, tree_amplitude_intensity, trees_speed, trees_rotation,
     // trees_wave - are not read: every plant sways by the wind service alone, FTreeVisual.cpp.)
@@ -536,16 +487,16 @@ void CEnvDescriptor::save(CInifile& config, pcstr section /*= nullptr*/) const
 
     config.w_fvector3 (identifier, "rain_color",                rain_color);
     config.w_float    (identifier, "rain_density",              rain_density);
-    config.w_float    (identifier, "wet_intensity",             get_wetness(*this));
-    config.w_float    (identifier, "snow_intensity",            get_snow_factor(*this));
+    config.w_float    (identifier, "wet_intensity",             wetness);
+    config.w_float    (identifier, "snow_intensity",            snow_factor);
 
-    config.w_fvector3 (identifier, "sky_color",                 sky_color);
+    config.w_fvector3 (identifier, "sky_color",                 old_style ? Fvector3(sky_color).mul(2.f) : sky_color);
     config.w_float    (identifier, "sky_rotation",              rad2deg(sky_rotation));
     config.w_string   (identifier, "sky_texture",               sky_texture_name.c_str());
 
     config.w_string   (identifier, sun_name,                    lens_flare ? lens_flare->section.c_str() : "");
     config.w_fvector3 (identifier, "sun_color",                 sun_color);
-    if (use_dynamic_sun_dir)
+    if (!use_dynamic_sun_dir)
     {
         float altutude, longitude;
         sun_dir.getHP(altutude, longitude);
@@ -556,9 +507,9 @@ void CEnvDescriptor::save(CInifile& config, pcstr section /*= nullptr*/) const
         config.w_float(identifier, "sun_altitude",              rad2deg(sun_dir.getH()));
         config.w_float(identifier, "sun_longitude",             rad2deg(sun_dir.getP()));
     }
-    config.w_float    (identifier, "sun_azimuth",               sun_azimuth);
+    config.w_float    (identifier, "sun_azimuth",               rad2deg(sun_azimuth));
     config.w_float    (identifier, "sun_shafts_intensity",      m_fSunShaftsIntensity);
-    config.w_float    (identifier, "sun_reflection",             get_sun_reflection(*this));
+    config.w_float    (identifier, "sun_reflection",             sun_reflection);
 
     config.w_string   (identifier, thunderbolt_collection_name, thunderbolt ? thunderbolt->section.c_str() : "");
     config.w_float    (identifier, thunderbolt_duration_name,   bolt_duration);
@@ -577,7 +528,6 @@ void CEnvDescriptor::copy(const CEnvDescriptor& src)
     *this = src;
     exec_time = saved_exec_time;
     exec_time_loaded = saved_exec_time_loaded;
-    descriptor_weather_states[this] = get_weather_state(src);
 
     // WFX copies CPU data, while the active-pair lifecycle owns renderer resources.
     on_device_destroy();
@@ -602,6 +552,19 @@ CEnvDescriptorMixer::CEnvDescriptorMixer()
     use_dynamic_sun_dir = pSettingsGrizzly->read_if_exists<bool>("environment", "dynamic_sun_dir", true);
 }
 
+void CEnvDescriptorMixer::begin_pair(const CEnvDescriptor& A, const CEnvDescriptor& B)
+{
+    ambient_turn = Random.randF();
+
+    const auto both = [](const shared_str& a, const shared_str& b) -> shared_str
+    {
+        string_path names;
+        return strconcat(names, a.c_str() ? a.c_str() : "", "; ", b.c_str() ? b.c_str() : "");
+    };
+    sky_texture_name = both(A.sky_texture_name, B.sky_texture_name);
+    clouds_texture_name = both(A.clouds_texture_name, B.clouds_texture_name);
+}
+
 void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDescriptor& B,
     float f, CEnvModifier& Mdf, float modifier_power)
 {
@@ -622,8 +585,8 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     clouds_color.lerp(A.clouds_color, B.clouds_color, f);
 
-    sky_rotation = (fi * A.sky_rotation + f * B.sky_rotation);
-    clouds_rotation = (fi * A.clouds_rotation + f * B.clouds_rotation);
+    sky_rotation = mix_angle(A.sky_rotation, B.sky_rotation, f);
+    clouds_rotation = mix_angle(A.clouds_rotation, B.clouds_rotation, f);
 
     if (Mdf.use_flags.test(eViewDist))
         far_plane = (fi * A.far_plane + f * B.far_plane + Mdf.far_plane) * psVisDistance * modif_power;
@@ -657,22 +620,15 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     // wind
     wind_velocity = fi * A.wind_velocity + f * B.wind_velocity;
-    wind_direction = fi * A.wind_direction + f * B.wind_direction;
+    wind_direction = mix_angle(A.wind_direction, B.wind_direction, f);
 
     m_fSunShaftsIntensity = fi * A.m_fSunShaftsIntensity + f * B.m_fSunShaftsIntensity;
     m_fWaterIntensity = fi * A.m_fWaterIntensity + f * B.m_fWaterIntensity;
-    const DescriptorWeatherState state_a = get_weather_state(A);
-    const DescriptorWeatherState state_b = get_weather_state(B);
-    DescriptorWeatherState& current_state = descriptor_weather_states[this];
-
-    const float sun_reflection = fi * state_a.sun_reflection + f * state_b.sun_reflection;
-    current_state.sun_reflection = sun_reflection;
+    sun_reflection = fi * A.sun_reflection + f * B.sun_reflection;
     current_sun_reflection.store(sun_reflection, std::memory_order_relaxed);
 
-    const float wetness = climate ? rain_density : fi * state_a.wetness + f * state_b.wetness;
-    const float snow_factor = fi * state_a.snow_factor + f * state_b.snow_factor;
-    current_state.wetness = wetness;
-    current_state.snow_factor = snow_factor;
+    wetness = climate ? rain_density : fi * A.wetness + f * B.wetness;
+    snow_factor = fi * A.snow_factor + f * B.snow_factor;
     // The weather authors how much falls; the season's phase (da_precip) says how much of it is water.
     // Snow wets nothing, and the snow intensity the weather never authors comes from the snow falling
     // now - an authored value stays the floor.
@@ -704,10 +660,10 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     sun_color.lerp(A.sun_color, B.sun_color, f);
 
-    sun_azimuth = (fi * A.sun_azimuth + f * B.sun_azimuth);
+    sun_azimuth = mix_angle(A.sun_azimuth, B.sun_azimuth, f);
 
      // Igor. Dynamic sun position.
-    if (!GEnv.Render->is_sun_static() && use_dynamic_sun_dir)
+    if (use_dynamic_sun_dir && !GEnv.Render->is_sun_static())
     {
         if (da_season_daylight())
         {
@@ -737,7 +693,7 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     lens_flare = f < 0.5f ? A.lens_flare : B.lens_flare;
     thunderbolt = f < 0.5f ? A.thunderbolt : B.thunderbolt;
-    env_ambient = Random.randF() < 1.f - f ? A.env_ambient : B.env_ambient;
+    env_ambient = f < ambient_turn ? A.env_ambient : B.env_ambient;
 
     if (soc_style)
     {
@@ -755,18 +711,6 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
             hemi_color.z * 2 + EPS, weight
         };
     }
-
-    string_path temp_name;
-
-    if (!A.sky_texture_name.empty() && !B.sky_texture_name.empty())
-        sky_texture_name = strconcat(temp_name, A.sky_texture_name.c_str(), "; ", B.sky_texture_name.c_str());
-    else
-        sky_texture_name = f < 0.5f ? A.sky_texture_name : B.sky_texture_name;
-
-    if (!A.clouds_texture_name.empty() && !B.clouds_texture_name.empty())
-        clouds_texture_name = strconcat(temp_name, A.clouds_texture_name.c_str(), "; ", B.clouds_texture_name.c_str());
-    else
-        clouds_texture_name = f < 0.5f ? A.clouds_texture_name : B.clouds_texture_name;
 }
 
 std::pair<Fvector3, float> CEnvDescriptorMixer::calculate_dynamic_sun_dir(float fGameTime, float azimuth)
