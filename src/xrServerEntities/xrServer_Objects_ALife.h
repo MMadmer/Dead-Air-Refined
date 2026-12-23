@@ -448,10 +448,10 @@ public:
         u8 common;
     };
     /////////// network ///////////////
-    u8 m_u8NumItems;
-    bool prev_freezed;
+    u8 m_u8NumItems{};
+    bool prev_freezed{};
     bool freezed;
-    SPHNetState State;
+    SPHNetState State{};
 
     virtual BOOL Net_Relevant();
 
