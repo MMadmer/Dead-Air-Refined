@@ -72,7 +72,7 @@ TEST(console, commands)
         }
         out += std::format("{}\t{}\t{}\n", name, status, info);
     }
-    tests::golden_list("console_commands.txt", out);
+    tests::golden_list("console/commands.txt", out);
 }
 
 TEST(console, actions)
@@ -80,7 +80,7 @@ TEST(console, actions)
     std::string out;
     for (const game_action* action = actions; action->action_name; ++action)
         out += std::format("{}\t{}{}\n", action->action_name, int(action->id), action->retired ? "\tretired" : "");
-    tests::golden_list("game_actions.txt", out);
+    tests::golden_list("console/actions.txt", out);
 }
 
 TEST(console, keys)
@@ -88,5 +88,5 @@ TEST(console, keys)
     std::string out;
     for (const keyboard_key* key = keyboards; key->key_name; ++key)
         out += std::format("{}\t{}\n", key->key_name, key->dik);
-    tests::golden_list("keys.txt", out);
+    tests::golden_list("console/keys.txt", out);
 }

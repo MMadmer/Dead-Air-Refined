@@ -222,11 +222,11 @@ TEST(bindings, class_ids)
     }
     for (const auto& [id, name] : lines)
         out += std::format("{}\t{}\n", id, name);
-    tests::golden_list("class_ids.txt", out);
+    tests::golden_list("bindings/class_ids.txt", out);
 }
 
 TEST(bindings, everything_scripts_are_given)
 {
     start_scripts();
-    tests::golden_list("script_bindings.txt", BindingsList(GEnv.ScriptEngine->lua()).text());
+    tests::golden_list("bindings/scripts.txt", BindingsList(GEnv.ScriptEngine->lua()).text());
 }

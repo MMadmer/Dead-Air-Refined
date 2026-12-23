@@ -101,6 +101,29 @@ void start_file_system()
     FS._initialize(config.c_str());
 }
 
+void make_evaluation_functions()
+{
+    for (const char* name : {"common/WeaponEffectiveness", "common/CreatureEffectiveness", "common/IntCreatureEffectiveness",
+             "common/AccWeaponEffectiveness", "common/FinCreatureEffectiveness", "common/VictoryProbability", "common/EntityCost",
+             "common/Expediency", "common/SurgeDeathProbability", "common/EquipmentValue", "common/MainWeaponValue",
+             "common/SmallWeaponValue", "alife/TerrainType", "alife/WeaponAttackTimes", "alife/WeaponSuccessProbability",
+             "alife/EnemyDetectability", "alife/EnemyDetectProbability", "alife/EnemyRetreatProbability",
+             "alife/AnomalyDetectProbability", "alife/AnomalyInteractProbability", "alife/AnomalyRetreatProbability",
+             "alife/BirthPercentage", "alife/BirthProbability", "alife/BirthSpeed"})
+    {
+        const std::filesystem::path path = std::filesystem::path(scratch_folder()) / "gamedata/ai" / (std::string(name) + ".efd");
+        std::filesystem::create_directories(path.parent_path());
+        const struct
+        {
+            u32 version{1}, format{0};
+            u32 variables{0}, function{0};
+            float min{0.f}, max{1.f};
+            u32 patterns{0};
+        } empty;
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(&empty), sizeof(empty));
+    }
+}
+
 void set_settings(const std::string& text)
 {
     static std::string kept;

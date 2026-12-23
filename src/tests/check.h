@@ -49,6 +49,9 @@ const std::string& scratch_folder();
 // Starts the engine's file system over the scratch folder: $fs_root$ is it, and everything else lies in it. Files a suite
 // needs there are written before.
 void start_file_system();
+// The evaluation functions ai() and a person's server object ask for, each without a variable and a pattern. They are files of
+// the scratch folder: made before the file system starts.
+void make_evaluation_functions();
 // The game's settings (pSettings, pSettingsGrizzly, pGameIni) made of this text.
 void set_settings(const std::string& text);
 // Mounts the archives of --game over the scratch folder, read only and without the game's loose files, modules and user

@@ -1,0 +1,8 @@
+return {
+  item = 1,
+  edit = "wpn_ak",
+  set = { inv_weight = 3.25 },
+  add = { ammo_class = "ammo_d" },
+  drop = { ammo_class = "ammo_b" },
+  hud = { set = { anm_reload = "ak_reload" }, unset = { "anm_bore" } },
+}

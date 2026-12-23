@@ -108,7 +108,7 @@ std::string read_file(const std::filesystem::path& path)
 TEST(lua, tables_are_walked_in_the_recorded_order)
 {
     Lua lua;
-    tests::golden("lua_table_order.txt", lua.run(R"(
+    tests::golden("lua/table_order.txt", lua.run(R"(
         local lines = {}
 
         local function walk_keys(t)
@@ -209,7 +209,7 @@ TEST(lua, marshal_writes_the_recorded_bytes)
         time:set(2012, 5, 1, 12, 34, 56, 789)
         return marshal.encode({ -1.5, 1e300, "text\0with a zero", shared, shared, time, { { {} } }, [100] = "far", [2.5] = "between" })
     )");
-    tests::golden("lua_marshal.txt", hex(bytes));
+    tests::golden("lua/marshal.txt", hex(bytes));
     lua.run(R"(
         local v = marshal.decode((...))
         check(v[1] == -1.5 and v[2] == 1e300 and v[3] == "text\0with a zero", "numbers and text")
