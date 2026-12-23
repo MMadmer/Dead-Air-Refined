@@ -16,7 +16,7 @@
 #define PRIORITY_NORMAL 8
 #define PRIORITY_LOW 4
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -44,7 +44,7 @@ CTexture::CTexture()
     flags.bUser = false;
     flags.seqCycles = FALSE;
     m_material = 1.0f;
-    bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_load);
+    bind = MakeDelegate<&CTexture::apply_load>(this);
 }
 
 CTexture::~CTexture()
@@ -245,15 +245,15 @@ gvk::Resource* CTexture::surface_get() const
 void CTexture::PostLoad()
 {
     if (pTheora)
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_theora);
+        bind = MakeDelegate<&CTexture::apply_theora>(this);
     else if (pMedia)
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_media);
+        bind = MakeDelegate<&CTexture::apply_media>(this);
     else if (pAVI)
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_avi);
+        bind = MakeDelegate<&CTexture::apply_avi>(this);
     else if (!seqDATA.empty())
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_seq);
+        bind = MakeDelegate<&CTexture::apply_seq>(this);
     else
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_normal);
+        bind = MakeDelegate<&CTexture::apply_normal>(this);
 }
 
 void CTexture::apply_load(CBackend& cmd_list, u32 dwStage)
@@ -867,7 +867,7 @@ void CTexture::Unload()
     xr_delete(pTheora);
     xr_delete(pMedia);
 
-    bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_load);
+    bind = MakeDelegate<&CTexture::apply_load>(this);
 }
 
 void CTexture::desc_update()
@@ -959,4 +959,4 @@ BOOL CTexture::video_IsPlaying() const
 {
     return (pTheora) ? pTheora->IsPlaying() : FALSE;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

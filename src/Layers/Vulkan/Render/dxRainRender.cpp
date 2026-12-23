@@ -3,21 +3,21 @@
 
 // Rain sizes and density as knobs instead of 2007 constants - see xr_ioc_cmd.cpp.
 // Declared before the namespace opens: inside it the extern would bind to render_r4::.
-extern ENGINE_API float ps_r__rain_len;
-extern ENGINE_API float ps_r__rain_width;
-extern ENGINE_API int ps_r__rain_drops;
-extern ENGINE_API float ps_r__rain_radius;
-extern ENGINE_API float ps_r__rain_bright;
-extern ENGINE_API float ps_r__rain_splash_bright;
+extern float ps_r__rain_len;
+extern float ps_r__rain_width;
+extern int ps_r__rain_drops;
+extern float ps_r__rain_radius;
+extern float ps_r__rain_bright;
+extern float ps_r__rain_splash_bright;
 // Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
-extern ENGINE_API int ps_r__rain_quality;
+extern int ps_r__rain_quality;
 
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/da_snow_field.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Splash batch size - was 400, and splashes cut off in dense rain.
 const int particles_cache = 1500;
@@ -447,4 +447,4 @@ void dxRainRender::RenderFlakes(CEffect_Rain& owner, u32 items, u32 flakes, floa
 }
 
 const Fsphere& dxRainRender::GetDropBounds() const { return DM_Drop->bv_sphere; }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

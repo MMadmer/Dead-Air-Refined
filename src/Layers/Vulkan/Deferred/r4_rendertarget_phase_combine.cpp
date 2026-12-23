@@ -13,9 +13,9 @@
 // Declared before the render namespace opens, or the extern would name a
 // xray::render::*::g_da_level_has_water that nothing defines. The variable lives in the engine
 // (xr_ioc_cmd.cpp) and is set by the level's water-body sweep in xrGame.
-extern ENGINE_API bool g_da_level_has_water;
+extern bool g_da_level_has_water;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Accumulated ground wetness, published by the rain_params binder (r2.cpp). Gates the
 // scene grab below together with the water-reflection knob.
@@ -148,10 +148,9 @@ void CRenderTarget::phase_combine()
     Fvector2 p0, p1;
 
     //*** exposure-pipeline
-    u32 gpu_id = Device.dwFrame % HW.Caps.iGPUNum;
     {
-        t_LUM_src->surface_set(rt_LUM_pool[gpu_id * 2 + 0]->pSurface);
-        t_LUM_dest->surface_set(rt_LUM_pool[gpu_id * 2 + 1]->pSurface);
+        t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
+        t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
     }
 
     // The compute jobs of this frame end here: the ripple step they made is published, and the
@@ -226,10 +225,6 @@ void CRenderTarget::phase_combine()
     // draw skybox
     if (true)
     {
-        //	Moved to shader!
-        // RCache.set_ColorWriteEnable					();
-        //	Moved to shader!
-        // RCache.set_Z(FALSE);
         CGpuTimerScope gpu_clouds(CGpuTimers::Clouds);
         g_pGamePersistent->Environment().RenderSky();
 
@@ -241,14 +236,7 @@ void CRenderTarget::phase_combine()
         // RCache.set_Z(TRUE);
     }
 
-    // if (RImplementation.o.bug)	{
     RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
-    if (RImplementation.o.nvstencil)
-    {
-        u_stencil_optimize(RCache, CRenderTarget::SO_Combine);
-        RCache.set_ColorWriteEnable();
-    }
-    //}
 
     // This frame's view space to the previous frame's clip space: TAA's reprojection without motion vectors, and the
     // camera's motion for the motion blur.
@@ -352,23 +340,9 @@ void CRenderTarget::phase_combine()
         {
             RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
             RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            if (RImplementation.o.msaa_opt)
-            {
-                RCache.set_Element(s_combine_msaa[0]->E[0]);
-                RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-                RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    RCache.set_Element(s_combine_msaa[i]->E[0]);
-                    RCache.StateManager.SetSampleMask(u32(1) << i);
-                    RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-                    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                RCache.StateManager.SetSampleMask(0xffffffff);
-            }
+            RCache.set_Element(s_combine_msaa[0]->E[0]);
+            RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             RCache.set_Stencil(FALSE, gvk::CMP_EQUAL, 0x01, 0xff, 0);
         }
     }
@@ -745,8 +719,6 @@ void CRenderTarget::phase_combine()
     }
     RCache.set_Stencil(FALSE);
 
-    //	if FP16-BLEND !not! supported - draw flares here, overwise they are already in the bloom target
-    /* if (!RImplementation.o.fp16_blend)*/
     PIX_EVENT(LENS_FLARES);
     // XMS: the modules' glows, under the lens flares
     xms_glows_render();
@@ -773,7 +745,7 @@ void CRenderTarget::phase_combine()
 
     //*** exposure-pipeline-clear
     {
-        std::swap(rt_LUM_pool[gpu_id * 2 + 0], rt_LUM_pool[gpu_id * 2 + 1]);
+        std::swap(rt_LUM_pool[0], rt_LUM_pool[1]);
     }
 
 #ifdef DEBUG
@@ -895,4 +867,4 @@ void CRenderTarget::phase_combine_volumetric()
     }
     RCache.set_ColorWriteEnable();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1,8 +1,8 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
-class ECORE_API R_tree
+class R_tree
 {
 public:
     R_constant* c_m_xform_v;
@@ -50,4 +50,4 @@ public:
 
     CBackend& cmd_list;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

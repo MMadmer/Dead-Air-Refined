@@ -4,7 +4,7 @@
 
 #include "xrstripify.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CDetail::~CDetail() {}
 void CDetail::Unload()
@@ -180,7 +180,7 @@ void CDetail::Load(IReader* S)
 void CDetail::Optimize()
 {
     xr_vector<u16> vec_indices, vec_permute;
-    const int cache = HW.Caps.geometry.dwVertexCache;
+    constexpr int cache = 24; // vertices of the post-transform cache the strips are made for
 
     // Stripify
     vec_indices.assign(indices, indices + number_indices);
@@ -202,4 +202,4 @@ void CDetail::Optimize()
             vertices[i] = verts[vec_permute[i]];
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -11,7 +11,7 @@
 #include "da_dxc.h"
 #include "da_native_caps.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -383,4 +383,4 @@ void da_rt_device_destroy()
         g_rt_device.constants->Release();
     g_rt_device = {};
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

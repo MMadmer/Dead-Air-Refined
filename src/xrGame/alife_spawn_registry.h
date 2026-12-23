@@ -26,7 +26,7 @@ public:
 
 public:
     using SPAWN_IDS = xr_vector<ALife::_SPAWN_ID>;
-    using SPAWN_STORY_IDS = AssociativeVector<ALife::_SPAWN_STORY_ID, ALife::_OBJECT_ID>;
+    using SPAWN_STORY_IDS = xr_flat_map<ALife::_SPAWN_STORY_ID, ALife::_OBJECT_ID>;
     struct SaveState
     {
         size_t updateWordOffset{};
@@ -44,9 +44,12 @@ private:
     xr_vector<u32> m_save_update_words;
 
 private:
-    IReader* m_file;
-    IReader* m_chunk;
-    CGameGraph* m_game_graph;
+    // The spawn file, until the level's cross table is read out of it: nearly all of its hundred megabytes are the tables of
+    // every level of the game.
+    IReader* m_file{};
+    std::unique_ptr<CGameGraph> m_game_graph;
+
+    xr_vector<u8> read_cross_table(u32 level_id);
 
 protected:
     void save_updates(IWriter& stream);
@@ -97,7 +100,6 @@ public:
     IC void assign_artefact_position(CSE_ALifeAnomalousZone* anomaly, CSE_ALifeDynamicObject* object) const;
     IC const ALife::_SPAWN_ID& spawn_id(const ALife::_SPAWN_STORY_ID& spawn_story_id) const;
     shared_str const& get_spawn_name() const { return m_spawn_name; }
-    IReader* get_spawn_file() const { return m_file; }
 };
 
 #include "alife_spawn_registry_inline.h"

@@ -10,7 +10,7 @@
 
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // One wind state per TREE. A tree in a level is several visuals sharing one root (the trunk,
 // the crown, ...); each used to carry its own oscillator and its own height from its own
@@ -126,9 +126,9 @@ static void tree_wind_shared_release(TreeWindShared* s)
         xr_delete(s);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 shared_str m_xform;
 shared_str m_xform_v;
@@ -400,7 +400,7 @@ void FTreeVisual::UpdateWindState() const
 
     // wind_dbg: one tree's response against its target, twice a second, so the ring-down can
     // be read as numbers rather than trusted from a screenshot.
-    extern ENGINE_API int ps_e_wind_dbg;
+    extern int ps_e_wind_dbg;
     if (ps_e_wind_dbg)
     {
         static std::mutex debug_lock;
@@ -507,7 +507,7 @@ void FTreeVisual::Copy(dxRender_Visual* pSrc)
 {
     dxRender_Visual::Copy(pSrc);
 
-    FTreeVisual* pFrom = dynamic_cast<FTreeVisual*>(pSrc);
+    FTreeVisual* pFrom = smart_cast<FTreeVisual*>(pSrc);
 
     PCOPY(rm_geom);
     PCOPY(m_shared);
@@ -667,7 +667,7 @@ bool FTreeVisual_PM::window(u32 index, FTreeVisualInstancedDraw& draw) const
 void FTreeVisual_PM::Copy(dxRender_Visual* pSrc)
 {
     inherited::Copy(pSrc);
-    FTreeVisual_PM* pFrom = dynamic_cast<FTreeVisual_PM*>(pSrc);
+    FTreeVisual_PM* pFrom = smart_cast<FTreeVisual_PM*>(pSrc);
     PCOPY(pSWI);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

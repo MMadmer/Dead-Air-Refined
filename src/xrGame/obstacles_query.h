@@ -11,7 +11,7 @@
 #define OBSTACLES_QUERY_H
 
 #include "Common/object_broker.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 class CGameObject;
 class IGameObject;
@@ -20,7 +20,7 @@ class obstacles_query
 {
 public:
     using AREA = xr_vector<u32>;
-    using OBSTACLES = AssociativeVector<const CGameObject*, u32>;
+    using OBSTACLES = xr_flat_map<const CGameObject*, u32>;
 
 private:
     AREA m_area;

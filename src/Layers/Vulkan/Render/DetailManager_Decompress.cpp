@@ -10,7 +10,7 @@
 #include "dxDebugRender.h"
 #endif
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //--------------------------------------------------- Decompression
 IC float Interpolate(float* base, u32 x, u32 y, u32 size)
@@ -174,8 +174,8 @@ void CDetailManager::cache_Decompress(Slot* S)
             // item exists, its draw decides), so a slot never has to decompress again for a new day.
             if (m_blades && da_grass_object_profile(*Dobj) >= 0)
                 continue;
-            SlotItem* ItemP = poolSI.create();
-            SlotItem& Item = *ItemP;
+            SlotItem Item;
+            Fmatrix place;
 
             // Position (XZ)
             float rx = (float(x) / float(d_size)) * dm_slot_size + D.vis.box.vMin.x;
@@ -238,7 +238,7 @@ void CDetailManager::cache_Decompress(Slot* S)
             Fmatrix mScale, mXform;
             Fbox ItemBB;
 
-            Item.mRotY.rotateY(r_yaw.randF(0, PI_MUL_2));
+            place.rotateY(r_yaw.randF(0, PI_MUL_2));
 
             // Ground correction: tilt the tuft to the terrain normal so slope grass stops standing
             // in a vertical comb. Capped at ~60 degrees to survive geometry spikes. Applied BEFORE
@@ -258,14 +258,14 @@ void CDetailManager::cache_Decompress(Slot* S)
                     axis.div(axis_m);
                     Fmatrix mTilt;
                     mTilt.rotation(axis, acosf(clampr(ground_n.y, -1.f, 1.f)));
-                    Fmatrix mYaw = Item.mRotY;
-                    Item.mRotY.mul_43(mTilt, mYaw);
+                    Fmatrix mYaw = place;
+                    place.mul_43(mTilt, mYaw);
                 }
             }
 
-            Item.mRotY.translate_over(Item_P);
+            place.translate_over(Item_P);
             mScale.scale(Item.scale, Item.scale, Item.scale);
-            mXform.mul_43(Item.mRotY, mScale);
+            mXform.mul_43(place, mScale);
             ItemBB.xform(Dobj->bv_bb, mXform);
             Bounds.merge(ItemBB);
 
@@ -275,31 +275,16 @@ void CDetailManager::cache_Decompress(Slot* S)
 #endif
 
 // Color
-            Item.c_hemi = DS.r_qclr(DS.c_hemi, 15);
-            Item.c_sun = DS.r_qclr(DS.c_dir, 15);
+            Item.hemi = DS.r_qclr(DS.c_hemi, 15);
+            Item.sun = DS.r_qclr(DS.c_dir, 15);
+            Item.row[0].set(place._11, place._21, place._31, place._41);
+            Item.row[1].set(place._12, place._22, place._32, place._42);
+            Item.row[2].set(place._13, place._23, place._33, place._43);
 
-//? hack: RGB = hemi
-//? Item.c_rgb.add					(ps_r__Detail_rainbow_hemi*Item.c_hemi);
-
-// Vis-sorting
-            if (!UseVS())
-            {
-                // Always still on CPU pipe
-                Item.vis_ID = 0;
-            }
-            else
-            {
-                if (Dobj->m_Flags.is(DO_NO_WAVING))
-                    Item.vis_ID = 0;
-                else
-                {
-                    // 50/50 between the two wave groups (was 1/3 vs 2/3): with authored amplitudes
-                    // live, the quieter second wave carrying half the field calms it visibly.
-                    Item.vis_ID = r_wave.randI(1, 3);
-                }
-            }
+            // Half in each of the two wind groups: a third and two thirds left the quieter wave with most of the field.
+            Item.wave = Dobj->m_Flags.is(DO_NO_WAVING) ? 0 : r_wave.randI(1, 3);
             // Save it
-            D.G[index].items.emplace_back(ItemP);
+            D.G[index].items.push_back(Item);
         }
     }
 
@@ -308,4 +293,4 @@ void CDetailManager::cache_Decompress(Slot* S)
     D.vis.box.set(Bounds);
     D.vis.box.getsphere(D.vis.sphere.P, D.vis.sphere.R);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

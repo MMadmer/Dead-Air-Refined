@@ -2,14 +2,13 @@
 
 #include "xrParticles/psystem.h"
 
-#include "xrServerEntities/smart_cast.h"
 
 #include "ParticleGroup.h"
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
 #include "xrEngine/da_particle_suppress.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using namespace PS;
 
@@ -620,4 +619,4 @@ BOOL CParticleGroup::GetHudMode()
             return E->GetHudMode();
     return false;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

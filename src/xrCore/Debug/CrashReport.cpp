@@ -9,7 +9,7 @@
 #include "xrCore/ProductVersion.h"
 #include "xrCore/LocatorAPI.h"
 #include "xrCore/Content/ContentPin.h"
-#include "xrCore/_math.h"
+#include "xrCore/Cpu.h"
 #include "xrCore/log.h"
 #include "xrCore/xrDebug.h"
 #include "xrCore/xrMemory.h"
@@ -398,15 +398,11 @@ xr_string fsltx_argument(std::string_view commandLine)
     return xr_string(commandLine.substr(option, end - option));
 }
 
-// The application folder, the folder of xrCore.dll, as `CLocatorAPI::fs_config_elsewhere` takes it.
+// The folder of the program, as `CLocatorAPI::fs_config_elsewhere` takes it.
 std::filesystem::path application_folder()
 {
-    HMODULE module = nullptr;
     string_path name{};
-    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCSTR>(&application_folder), &module))
-        return {};
-    const DWORD length = GetModuleFileNameA(module, name, std::size(name));
+    const DWORD length = GetModuleFileNameA(nullptr, name, std::size(name));
     if (!length || length >= std::size(name))
         return {};
     return std::filesystem::path(name).parent_path();
@@ -1961,11 +1957,7 @@ xr_string build_manifest(pcstr reportId, ReportKind kind, _EXCEPTION_POINTERS* e
     append_number(json, system.physicalCores);
     json.append(",\"logical_processors\":");
     append_number(json, system.logicalProcessors);
-    json.append(",\"features\":{\"sse\":");
-    json.append(CPU::HasSSE ? "true" : "false");
-    json.append(",\"sse2\":");
-    json.append(CPU::HasSSE2 ? "true" : "false");
-    json.append(",\"sse4_2\":");
+    json.append(",\"features\":{\"sse\":true,\"sse2\":true,\"sse4_2\":");
     json.append(CPU::HasSSE42 ? "true" : "false");
     json.append(",\"avx\":");
     json.append(CPU::HasAVX ? "true" : "false");

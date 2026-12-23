@@ -13,7 +13,7 @@
 #include "xrUICore/InteractiveBackground/UI_IB_Static.h"
 #include "xrSound/Sound.h"
 
-class XRUICORE_API CUI3tButton : public CUIButton
+class CUI3tButton : public CUIButton
 {
     using inherited = CUIButton;
     friend class CUIXmlInitBase;

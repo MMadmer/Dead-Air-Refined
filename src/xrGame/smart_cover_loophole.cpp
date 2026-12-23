@@ -114,7 +114,7 @@ void loophole::add_action(LPCSTR type, luabind::object const& table)
        [=](std::pair<shared_str, smart_cover::action*> const& other) {
            return id._get() == other.first._get();
        }));
-    m_actions.emplace(type, action);
+    m_actions.insert_or_assign(type, action);
 }
 
 loophole::~loophole()
@@ -152,10 +152,10 @@ void loophole::fill_transitions(luabind::object const& transitions_table)
         float weight = parse_float(table, "weight");
 
         if (!m_transitions.vertex(action_from))
-            m_transitions.add_vertex(Loki::EmptyType(), action_from);
+            m_transitions.add_vertex(CGraphNoData(), action_from);
 
         if (!m_transitions.vertex(action_to))
-            m_transitions.add_vertex(Loki::EmptyType(), action_to);
+            m_transitions.add_vertex(CGraphNoData(), action_to);
 
         m_transitions.add_edge(action_from, action_to, weight);
         TransitionGraph::CEdge* edge = m_transitions.edge(action_from, action_to);

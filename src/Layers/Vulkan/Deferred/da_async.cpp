@@ -18,7 +18,7 @@
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IReader* open_shader(pcstr shader); // ResourceManager.cpp
 void da_water_field_update(); // r4_water_field.cpp
@@ -627,4 +627,4 @@ void da_async_verify_compare(CBackend& cmd_list, pcstr name, gvk::Texture2D* liv
     ctx->CopyResource(staging, g_verify.counter);
     g_verify.results.push_back({ output, desc.Width * desc.Height, staging });
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

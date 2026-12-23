@@ -8,24 +8,22 @@
 #include "Shader.h"
 #include "ResourceManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // XXX: render scripts should call these destructors before resource manager gets destroyed
 STextureList::~STextureList() { RImplementation.Resources->_DeleteTextureList(this); }
-SMatrixList::~SMatrixList() { RImplementation.Resources->_DeleteMatrixList(this); }
-SConstantList::~SConstantList() { RImplementation.Resources->_DeleteConstantList(this); }
 SPass::~SPass() { RImplementation.Resources->_DeletePass(this); }
 ShaderElement::~ShaderElement() { RImplementation.Resources->_DeleteElement(this); }
 SGeometry::~SGeometry() { RImplementation.Resources->DeleteGeom(this); }
 Shader::~Shader() { RImplementation.Resources->Delete(this); }
 //////////////////////////////////////////////////////////////////////////
-void resptrcode_shader::create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+void resptrcode_shader::create(LPCSTR s_shader, LPCSTR s_textures)
 {
-    _set(RImplementation.Resources->Create(s_shader, s_textures, s_constants, s_matrices));
+    _set(RImplementation.Resources->Create(s_shader, s_textures));
 }
-void resptrcode_shader::create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+void resptrcode_shader::create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures)
 {
-    _set(RImplementation.Resources->Create(B, s_shader, s_textures, s_constants, s_matrices));
+    _set(RImplementation.Resources->Create(B, s_shader, s_textures));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -63,8 +61,6 @@ bool SPass::equal(const SPass& other) const
         return false; // is this nessesary??? (ps+vs already combines)
 
     if (T != other.T)
-        return false;
-    if (C != other.C)
         return false;
     return true;
 }
@@ -156,4 +152,4 @@ void STextureList::create_texture(u32 stage, pcstr textureName, bool overrideIfE
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

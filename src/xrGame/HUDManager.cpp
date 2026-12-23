@@ -268,7 +268,7 @@ bool CHUDManager::RenderPdaScreenUI()
     return true;
 }
 
-extern ENGINE_API bool bShowPauseString;
+extern bool bShowPauseString;
 //отрисовка элементов интерфейса
 void CHUDManager::RenderUI()
 {

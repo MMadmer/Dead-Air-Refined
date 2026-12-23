@@ -365,7 +365,7 @@ bool CUIModsWnd::Init()
         chip->SetText(mods_tag_label(tag).c_str());
         chip->SetWindowName(tag.c_str());
         Register(chip);
-        AddCallback(chip, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsWnd::OnTag));
+        AddCallback(chip, BUTTON_CLICKED, MakeDelegate<&CUIModsWnd::OnTag>(this));
         m_tags.push_back(chip);
     }
     LayoutTags();
@@ -433,29 +433,36 @@ bool CUIModsWnd::Init()
     m_disclaimer = UIHelper::CreateStatic(xml, "main:disclaimer", this);
     m_back = mods_button(xml, "main:back", this);
 
-    const std::pair<CUIShapeButton*, void (CUIModsWnd::*)(CUIWindow*, void*)> handlers[] = {
-        {m_tabInstalled, &CUIModsWnd::OnInstalledTab}, {m_tabBrowser, &CUIModsWnd::OnBrowserTab},
-        {m_protect, &CUIModsWnd::OnProtect}, {m_versions, &CUIModsWnd::OnVersions}, {m_sortButton, &CUIModsWnd::OnSort},
-        {m_primary, &CUIModsWnd::OnPrimary},
-        {m_toggle, &CUIModsWnd::OnToggle}, {m_remove, &CUIModsWnd::OnRemove},
-        {m_vtCheck, &CUIModsWnd::OnVtCheck}, {m_vtReport, &CUIModsWnd::OnVtReport},
-        {m_updateAll, &CUIModsWnd::OnUpdateAll}, {m_back, &CUIModsWnd::OnBack}};
+    const std::pair<CUIShapeButton*, void_function> handlers[] = {
+        {m_tabInstalled, MakeDelegate<&CUIModsWnd::OnInstalledTab>(this)},
+        {m_tabBrowser, MakeDelegate<&CUIModsWnd::OnBrowserTab>(this)},
+        {m_protect, MakeDelegate<&CUIModsWnd::OnProtect>(this)},
+        {m_versions, MakeDelegate<&CUIModsWnd::OnVersions>(this)},
+        {m_sortButton, MakeDelegate<&CUIModsWnd::OnSort>(this)},
+        {m_primary, MakeDelegate<&CUIModsWnd::OnPrimary>(this)},
+        {m_toggle, MakeDelegate<&CUIModsWnd::OnToggle>(this)},
+        {m_remove, MakeDelegate<&CUIModsWnd::OnRemove>(this)},
+        {m_vtCheck, MakeDelegate<&CUIModsWnd::OnVtCheck>(this)},
+        {m_vtReport, MakeDelegate<&CUIModsWnd::OnVtReport>(this)},
+        {m_updateAll, MakeDelegate<&CUIModsWnd::OnUpdateAll>(this)},
+        {m_back, MakeDelegate<&CUIModsWnd::OnBack>(this)},
+    };
     for (const auto& [button, handler] : handlers)
     {
         Register(button);
-        AddCallback(button, BUTTON_CLICKED, CUIWndCallback::void_function(this, handler));
+        AddCallback(button, BUTTON_CLICKED, handler);
     }
     for (CUIShapeButton* link : m_links)
     {
         Register(link);
-        AddCallback(link, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsWnd::OnLink));
+        AddCallback(link, BUTTON_CLICKED, MakeDelegate<&CUIModsWnd::OnLink>(this));
     }
 
     m_prompt = xr_new<CUIModsPrompt>();
     m_prompt->Init(xml);
     m_review = xr_new<CUIModsReview>();
     m_review->Init(xml);
-    m_review->onSent = CUIModsReview::Callback(this, &CUIModsWnd::OnReviewSent);
+    m_review->onSent = MakeDelegate<&CUIModsWnd::OnReviewSent>(this);
 
     SetView(View::Installed);
     return true;
@@ -1081,7 +1088,7 @@ void CUIModsWnd::BuildReviews(const Item& item)
     position.x += heading->GetWidth();
     m_writeReview->SetWndPos(position);
     Register(m_writeReview);
-    AddCallback(m_writeReview, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsWnd::OnWriteReview));
+    AddCallback(m_writeReview, BUTTON_CLICKED, MakeDelegate<&CUIModsWnd::OnWriteReview>(this));
     m_body->AddWindow(heading, true);
 
     const std::shared_ptr<const ModCatalog::Reviews> reviews = ModCatalog::GetReviews(item.id.c_str());
@@ -1388,7 +1395,7 @@ void CUIModsWnd::AskInstall(const Item& item)
         "\\n \\n" + mods_text("st_mods_disclaimer").c_str();
     question.accept = mods_text("st_mods_install").c_str();
     // the answer acts on what is selected then, which is this item: the prompt is modal
-    question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnPrimary);
+    question.onAccept = MakeDelegate<&CUIModsWnd::OnPrimary>(this);
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName(("install:" + item.id).c_str());
 }
@@ -1403,7 +1410,7 @@ void CUIModsWnd::AskUpdate(const Item& item)
         mods_format("st_mods_update_text", status ? status->version.c_str() : "", mods_size(status ? status->totalBytes : 0).c_str()) +
         "\\n \\n" + mods_text("st_mods_disclaimer").c_str();
     question.accept = mods_text("st_mods_update").c_str();
-    question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnPrimary);
+    question.onAccept = MakeDelegate<&CUIModsWnd::OnPrimary>(this);
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName(("update:" + item.id).c_str());
 }
@@ -1419,7 +1426,7 @@ void CUIModsWnd::AskUpdateAll()
     question.caption = mods_format("st_mods_update_all_caption", available);
     question.text = mods_text("st_mods_disclaimer").c_str();
     question.accept = mods_text("st_mods_update_all").c_str();
-    question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnUpdateAll);
+    question.onAccept = MakeDelegate<&CUIModsWnd::OnUpdateAll>(this);
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName("update_all");
 }
@@ -1431,7 +1438,7 @@ void CUIModsWnd::AskRemove(const Item& item)
     question.text = mods_format("st_mods_remove_text", item.id.c_str());
     question.accept = mods_text("st_mods_remove").c_str();
     question.danger = true;
-    question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnRemove);
+    question.onAccept = MakeDelegate<&CUIModsWnd::OnRemove>(this);
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName(("remove:" + item.id).c_str());
 }
@@ -1452,7 +1459,7 @@ void CUIModsWnd::AskProtection()
         question.accept = mods_text(on ? "st_mods_turn_off" : "st_mods_turn_on").c_str();
         question.danger = on;
         question.enterAccepts = !on;
-        question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnProtect);
+        question.onAccept = MakeDelegate<&CUIModsWnd::OnProtect>(this);
     }
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName(on ? "protect_off" : "protect_on");
@@ -1466,7 +1473,7 @@ void CUIModsWnd::AskVirusTotalKey(const xr_string& id)
     question.accept = mods_text("st_mods_save").c_str();
     question.enterAccepts = true;
     question.input = true;
-    question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnVtCheck);
+    question.onAccept = MakeDelegate<&CUIModsWnd::OnVtCheck>(this);
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName(("vt_key:" + id).c_str());
 }
@@ -1483,7 +1490,7 @@ void CUIModsWnd::AskRestart()
     question.text = mods_text("st_mods_restart_prompt").c_str();
     question.accept = mods_text("st_mods_restart").c_str();
     question.cancel = mods_text("st_mods_later").c_str();
-    question.onAccept = CUIModsPrompt::Callback(this, &CUIModsWnd::OnRestart);
+    question.onAccept = MakeDelegate<&CUIModsWnd::OnRestart>(this);
     m_prompt->Ask(std::move(question));
     m_prompt->SetWindowName("restart");
 }

@@ -1,15 +1,5 @@
 #pragma once
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRAPI_API
-#else
-#   ifdef XRAPI_EXPORTS
-#      define XRAPI_API XR_EXPORT
-#   else
-#      define XRAPI_API XR_IMPORT
-#   endif
-#endif
-
 class IRender;
 class IRenderFactory;
 class IDebugRender;
@@ -23,7 +13,7 @@ class AISpaceBase;
 class ISoundManager;
 class UICore;
 
-class XRAPI_API EngineGlobalEnvironment
+class EngineGlobalEnvironment
 {
 public:
     IRender* Render;
@@ -38,4 +28,4 @@ public:
 
 };
 
-extern XRAPI_API EngineGlobalEnvironment GEnv;
+extern EngineGlobalEnvironment GEnv;

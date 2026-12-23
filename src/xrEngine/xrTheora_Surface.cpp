@@ -131,11 +131,7 @@ bool CTheoraSurface::Load(const char* fname)
     }
     if (res)
     {
-// TODO: get shader version here for theora surface
-// VERIFY(0);
-
-        R_ASSERT(GEnv.Render);
-        bShaderYUV2RGB = GEnv.Render->HWSupportsShaderYUV2RGB();
+        bShaderYUV2RGB = true;
     }
     return res;
 }

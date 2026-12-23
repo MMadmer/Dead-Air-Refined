@@ -68,7 +68,7 @@ public:
     CHudItem* cast_hud_item() override { return this; }
     CGameObject* cast_game_object() override { return this; }
     IDamageSource* cast_IDamageSource() override { return CExplosive::cast_IDamageSource(); }
-    using destroy_callback = fastdelegate::FastDelegate<void(CGrenade*)>;
+    using destroy_callback = Delegate<void(CGrenade*)>;
     void set_destroy_callback(destroy_callback callback) { m_destroy_callback = callback; }
 private:
     destroy_callback m_destroy_callback;

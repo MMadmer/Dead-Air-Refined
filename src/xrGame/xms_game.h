@@ -69,10 +69,11 @@ u32 SkippedObjectCount();
 void ResetSkippedObjects();
 void NoteSkippedObject(pcstr section);
 
-// P5: composes the game graph blob with module levels appended. Returns the
-// original reader when nothing to add, else a fresh reader over the composed
-// blob (the original is closed). Called on the all.spawn chunk 4.
-IReader* ComposeGameGraph(IReader* base_chunk);
+// P5: composes the game graph with module levels appended, over the all.spawn chunk 4.
+// False when there is nothing to add: the base graph is the game's.
+bool ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed);
+// The cross table of a module's level of the graph composed last; false for any other level.
+bool ComposedCrossTable(u32 level_id, xr_vector<u8>& table);
 
 // ---- late spawn composition -------------------------------------------------
 // The composer already registers module spawn vertices on BOTH paths (a save

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Ground-truth based ambient occlusion (ported from IX-Ray):
 // E[0] renders view-z + raw AO into $user$gtao_0, E[1] guided-filters it into
@@ -16,4 +16,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -21,7 +21,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Backend/TextureUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The combine's haze bounds and an overcast's share off the sky (Blender_Recorder_StandartBinding.cpp).
 void da_rt_fog_bounds(float& near_m, float& far_m);
@@ -1216,9 +1216,8 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             c.mask[1] = tier.refl_steps;
             da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
             da_rt_light_block(c.lights, rt);
-            const u32 gpu_id = Device.dwFrame % HW.Caps.iGPUNum;
             gvk::ShaderResourceView* inputs[9] = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
-                da_rt_srv(t.rt_LUM_pool[gpu_id * 2 + 1]), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0),
+                da_rt_srv(t.rt_LUM_pool[1]), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0),
                 da_rt_srv(rt->t_sky1), da_rt_srv(rt->t_clouds)};
             gvk::UnorderedAccessView* output = rt->refl->pUAView;
             DaRtDispatch d;
@@ -1253,4 +1252,4 @@ void da_rt_reflections_pass(CBackend& cmd_list)
     }
     da_rt_debug_pass(cmd_list, t, *rt);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

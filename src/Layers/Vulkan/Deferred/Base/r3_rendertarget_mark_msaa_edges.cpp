@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRenderTarget::mark_msaa_edges()
 {
@@ -31,4 +31,4 @@ void CRenderTarget::mark_msaa_edges()
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     RCache.set_ColorWriteEnable();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

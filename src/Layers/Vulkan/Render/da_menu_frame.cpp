@@ -4,7 +4,7 @@
 #include "stdafx.h"
 #include "da_menu_frame.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -67,4 +67,4 @@ void da_menu_frame_destroy()
     frame.destroy();
     _RELEASE(surface);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

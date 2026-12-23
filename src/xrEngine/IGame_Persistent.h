@@ -26,9 +26,9 @@ class IGameObject;
 class IRenderVisual;
 class ILoadingScreen;
 class IMainMenu;
-class ENGINE_API CPS_Instance;
+class CPS_Instance;
 //-----------------------------------------------------------------------------------------------------------
-class ENGINE_API IGame_Persistent :
+class IGame_Persistent :
     public pureFrame,
     public pureAppActivate,
     public pureAppDeactivate,
@@ -240,5 +240,5 @@ public:
     virtual bool ShowsWorld() const { return false; }
 };
 
-extern ENGINE_API IGame_Persistent* g_pGamePersistent;
+extern IGame_Persistent* g_pGamePersistent;
 #endif // IGame_PersistentH

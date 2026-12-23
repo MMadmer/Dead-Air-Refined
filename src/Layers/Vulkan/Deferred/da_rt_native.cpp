@@ -10,7 +10,7 @@
 
 #include "da_rt_device.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct DaRtSizeQuery
 {
@@ -315,4 +315,4 @@ void DaRtSection::require_read(gvk::Resource* const* resources, u32 count)
         return;
     gvk::RequireRead(m_context, resources, count);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

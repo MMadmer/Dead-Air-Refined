@@ -179,10 +179,10 @@ struct LevelThings
 
 // `level` is the level's folder name. A file that is too large, or a block that does not read,
 // is left out with one log line.
-XRCORE_API void ReadLevelThings(pcstr level, LevelThings& out);
+void ReadLevelThings(pcstr level, LevelThings& out);
 // The same for the level that is loading: its folder is what `$level$` names.
-XRCORE_API void ReadLevelThings(LevelThings& out);
+void ReadLevelThings(LevelThings& out);
 // A level drawn for one module's screen and no game: only that module's file is read, whatever
 // the modes. Null: every module that applies, as in a game.
-XRCORE_API void SetLevelThingsOwner(const Module* owner);
+void SetLevelThingsOwner(const Module* owner);
 } // namespace XMS

@@ -8,7 +8,7 @@
 
 #include "gvk_shader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace gs = gvk::shader;
 
@@ -257,4 +257,4 @@ BOOL R_constant_table::parse(const gs::Reflection& reflection, u32 destination)
     refresh_cached_lookups();
     return TRUE;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1,7 +1,7 @@
 #pragma once
 #include "FHierrarhyVisual.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class FLOD : public FHierrarhyVisual
 {
@@ -42,4 +42,4 @@ public:
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

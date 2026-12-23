@@ -5,7 +5,7 @@
 #include "ETextureParams.h"
 #include "xrCommon/xr_hash_map.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class cl_dt_scaler;
 
@@ -58,4 +58,4 @@ public:
     BOOL GetDetailTexture(const shared_str& tex_name, LPCSTR& res, R_constant_setup*& CS) const;
     BOOL UseSteepParallax(const shared_str& tex_name) const;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

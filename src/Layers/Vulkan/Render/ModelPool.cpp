@@ -18,9 +18,9 @@
 #include "da_fire.h"
 #include "ParticleEffect.h"
 
-extern ENGINE_API std::atomic<bool> g_bRendering;
+extern std::atomic<bool> g_bRendering;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 dxRender_Visual* CModelPool::Instance_Create(u32 type)
 {
@@ -512,7 +512,7 @@ void CModelPool::memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem
     for (auto& md : Models)
     {
         dxRender_Visual* ptr = md.model;
-        Fvisual* vis_ptr = dynamic_cast<Fvisual*>(ptr);
+        Fvisual* vis_ptr = smart_cast<Fvisual*>(ptr);
 
         if (!vis_ptr || !vis_ptr->m_fast || !vis_ptr->m_fast->p_rm_Indices || !vis_ptr->m_fast->p_rm_Vertices)
             continue;
@@ -547,4 +547,4 @@ size_t CModelPool::memory_usage()
     return result;
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -121,11 +121,6 @@ public:
     void net_Stop() override {}
     void net_Update() override {}
     void Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count) override { CLevel::RemapCFORMMaterials(tris, count); }
-    void Load_GameSpecific_CFORM_Serialize(IWriter& writer) override { writer.w_u32(GMLib.GetLibraryCrc32()); }
-    bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) override
-    {
-        return GMLib.GetLibraryCrc32() == reader.r_u32();
-    }
     void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& materials) override
     {
         CLevel::SetCFORMMaterials(tris, count, materials);

@@ -15,7 +15,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -71,4 +71,4 @@ void da_native_caps_on_device(gvk::Device* device)
     }
     HW.native = caps;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

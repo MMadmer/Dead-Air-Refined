@@ -20,7 +20,7 @@
 
 #include <locale>
 
-ENGINE_API float g_console_sensitive = 0.15f;
+float g_console_sensitive = 0.15f;
 
 namespace text_editor
 {
@@ -189,42 +189,42 @@ void line_edit_control::init(size_t str_buffer_size, init_mode mode)
     m_current_mode = mode;
     if (mode == im_read_only)
     {
-        assign_callback(SDL_SCANCODE_A, ks_Ctrl, Callback(this, &line_edit_control::select_all_buf));
-        assign_callback(SDL_SCANCODE_C, ks_Ctrl, Callback(this, &line_edit_control::copy_to_clipboard));
-        assign_callback(SDL_SCANCODE_INSERT, ks_Ctrl, Callback(this, &line_edit_control::copy_to_clipboard));
+        assign_callback(SDL_SCANCODE_A, ks_Ctrl, MakeDelegate<&line_edit_control::select_all_buf>(this));
+        assign_callback(SDL_SCANCODE_C, ks_Ctrl, MakeDelegate<&line_edit_control::copy_to_clipboard>(this));
+        assign_callback(SDL_SCANCODE_INSERT, ks_Ctrl, MakeDelegate<&line_edit_control::copy_to_clipboard>(this));
 
-        assign_callback(SDL_SCANCODE_HOME, ks_free, Callback(this, &line_edit_control::move_pos_home));
-        assign_callback(SDL_SCANCODE_END, ks_free, Callback(this, &line_edit_control::move_pos_end));
-        assign_callback(SDL_SCANCODE_LEFT, ks_free, Callback(this, &line_edit_control::move_pos_left));
-        assign_callback(SDL_SCANCODE_RIGHT, ks_free, Callback(this, &line_edit_control::move_pos_right));
-        assign_callback(SDL_SCANCODE_LEFT, ks_Ctrl, Callback(this, &line_edit_control::move_pos_left_word));
-        assign_callback(SDL_SCANCODE_RIGHT, ks_Ctrl, Callback(this, &line_edit_control::move_pos_right_word));
+        assign_callback(SDL_SCANCODE_HOME, ks_free, MakeDelegate<&line_edit_control::move_pos_home>(this));
+        assign_callback(SDL_SCANCODE_END, ks_free, MakeDelegate<&line_edit_control::move_pos_end>(this));
+        assign_callback(SDL_SCANCODE_LEFT, ks_free, MakeDelegate<&line_edit_control::move_pos_left>(this));
+        assign_callback(SDL_SCANCODE_RIGHT, ks_free, MakeDelegate<&line_edit_control::move_pos_right>(this));
+        assign_callback(SDL_SCANCODE_LEFT, ks_Ctrl, MakeDelegate<&line_edit_control::move_pos_left_word>(this));
+        assign_callback(SDL_SCANCODE_RIGHT, ks_Ctrl, MakeDelegate<&line_edit_control::move_pos_right_word>(this));
     }
     else
     {
-        assign_callback(SDL_SCANCODE_INSERT, ks_free, Callback(this, &line_edit_control::flip_insert_mode));
-        assign_callback(SDL_SCANCODE_A, ks_Ctrl, Callback(this, &line_edit_control::select_all_buf));
-        assign_callback(SDL_SCANCODE_Z, ks_Ctrl, Callback(this, &line_edit_control::undo_buf));
+        assign_callback(SDL_SCANCODE_INSERT, ks_free, MakeDelegate<&line_edit_control::flip_insert_mode>(this));
+        assign_callback(SDL_SCANCODE_A, ks_Ctrl, MakeDelegate<&line_edit_control::select_all_buf>(this));
+        assign_callback(SDL_SCANCODE_Z, ks_Ctrl, MakeDelegate<&line_edit_control::undo_buf>(this));
 
-        assign_callback(SDL_SCANCODE_C, ks_Ctrl, Callback(this, &line_edit_control::copy_to_clipboard));
-        assign_callback(SDL_SCANCODE_V, ks_Ctrl, Callback(this, &line_edit_control::paste_from_clipboard));
-        assign_callback(SDL_SCANCODE_X, ks_Ctrl, Callback(this, &line_edit_control::cut_to_clipboard));
+        assign_callback(SDL_SCANCODE_C, ks_Ctrl, MakeDelegate<&line_edit_control::copy_to_clipboard>(this));
+        assign_callback(SDL_SCANCODE_V, ks_Ctrl, MakeDelegate<&line_edit_control::paste_from_clipboard>(this));
+        assign_callback(SDL_SCANCODE_X, ks_Ctrl, MakeDelegate<&line_edit_control::cut_to_clipboard>(this));
 
-        assign_callback(SDL_SCANCODE_INSERT, ks_Ctrl, Callback(this, &line_edit_control::copy_to_clipboard));
-        assign_callback(SDL_SCANCODE_INSERT, ks_Shift, Callback(this, &line_edit_control::paste_from_clipboard));
-        assign_callback(SDL_SCANCODE_DELETE, ks_Shift, Callback(this, &line_edit_control::cut_to_clipboard));
+        assign_callback(SDL_SCANCODE_INSERT, ks_Ctrl, MakeDelegate<&line_edit_control::copy_to_clipboard>(this));
+        assign_callback(SDL_SCANCODE_INSERT, ks_Shift, MakeDelegate<&line_edit_control::paste_from_clipboard>(this));
+        assign_callback(SDL_SCANCODE_DELETE, ks_Shift, MakeDelegate<&line_edit_control::cut_to_clipboard>(this));
 
-        assign_callback(SDL_SCANCODE_HOME, ks_free, Callback(this, &line_edit_control::move_pos_home));
-        assign_callback(SDL_SCANCODE_END, ks_free, Callback(this, &line_edit_control::move_pos_end));
-        assign_callback(SDL_SCANCODE_LEFT, ks_free, Callback(this, &line_edit_control::move_pos_left));
-        assign_callback(SDL_SCANCODE_RIGHT, ks_free, Callback(this, &line_edit_control::move_pos_right));
-        assign_callback(SDL_SCANCODE_LEFT, ks_Ctrl, Callback(this, &line_edit_control::move_pos_left_word));
-        assign_callback(SDL_SCANCODE_RIGHT, ks_Ctrl, Callback(this, &line_edit_control::move_pos_right_word));
+        assign_callback(SDL_SCANCODE_HOME, ks_free, MakeDelegate<&line_edit_control::move_pos_home>(this));
+        assign_callback(SDL_SCANCODE_END, ks_free, MakeDelegate<&line_edit_control::move_pos_end>(this));
+        assign_callback(SDL_SCANCODE_LEFT, ks_free, MakeDelegate<&line_edit_control::move_pos_left>(this));
+        assign_callback(SDL_SCANCODE_RIGHT, ks_free, MakeDelegate<&line_edit_control::move_pos_right>(this));
+        assign_callback(SDL_SCANCODE_LEFT, ks_Ctrl, MakeDelegate<&line_edit_control::move_pos_left_word>(this));
+        assign_callback(SDL_SCANCODE_RIGHT, ks_Ctrl, MakeDelegate<&line_edit_control::move_pos_right_word>(this));
 
-        assign_callback(SDL_SCANCODE_BACKSPACE, ks_free, Callback(this, &line_edit_control::delete_selected_back));
-        assign_callback(SDL_SCANCODE_DELETE, ks_free, Callback(this, &line_edit_control::delete_selected_forward));
-        assign_callback(SDL_SCANCODE_BACKSPACE, ks_Ctrl, Callback(this, &line_edit_control::delete_word_back));
-        assign_callback(SDL_SCANCODE_DELETE, ks_Ctrl, Callback(this, &line_edit_control::delete_word_forward));
+        assign_callback(SDL_SCANCODE_BACKSPACE, ks_free, MakeDelegate<&line_edit_control::delete_selected_back>(this));
+        assign_callback(SDL_SCANCODE_DELETE, ks_free, MakeDelegate<&line_edit_control::delete_selected_forward>(this));
+        assign_callback(SDL_SCANCODE_BACKSPACE, ks_Ctrl, MakeDelegate<&line_edit_control::delete_word_back>(this));
+        assign_callback(SDL_SCANCODE_DELETE, ks_Ctrl, MakeDelegate<&line_edit_control::delete_word_forward>(this));
 
     } // if mode
 

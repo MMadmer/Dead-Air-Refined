@@ -6,39 +6,14 @@
 #define DETAIL_SLOT_SIZE 2.f
 #define DETAIL_SLOT_SIZE_2 DETAIL_SLOT_SIZE * 0.5f
 
-/*
-0 - Header(version,obj_count(max255),size_x,size_z,min_x,min_z)
-1 - Objects
-    0
-    1
-    2
-    ..
-    obj_count-1
-2 - slots
-
-    CMemoryWriter F;
-    m_Header.object_count=m_Objects.size();
-    // header
-    F.w_chunk       (DETMGR_CHUNK_HEADER,&m_Header,sizeof(DetailHeader));
-    // objects
-    F.open_chunk        (DETMGR_CHUNK_OBJECTS);
-    for (DOIt it=m_Objects.begin(); it!=m_Objects.end(); it++){
-        F.open_chunk    (it-m_Objects.begin());
-        (*it)->Export   (F);
-        F.close_chunk   ();
-    }
-    F.close_chunk       ();
-    // slots
-    F.open_chunk        (DETMGR_CHUNK_SLOTS);
-    F.write             (m_Slots.begin(),m_Slots.size()*sizeof(DetailSlot));
-    F.close_chunk       ();
-
-    F.SaveTo            (fn,0);
-*/
+// The chunks of level.details:
+// 0 - DetailHeader
+// 1 - the objects, a chunk each
+// 2 - the slots, DetailSlot in rows
 
 #define DO_NO_WAVING 0x0001
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class DetailHeader
 {
@@ -211,5 +186,5 @@ IC Fvector& get_slot_diameter(Fvector& diameter, const DetailSlot& DS)
     diameter.set(DETAIL_SLOT_SIZE, DS.r_yheight(), DETAIL_SLOT_SIZE);
     return diameter;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render
 #pragma pack(pop)

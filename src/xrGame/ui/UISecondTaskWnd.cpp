@@ -56,7 +56,7 @@ void UITaskListWnd::init_from_xml(CUIXml& xml, LPCSTR path)
     m_bt_close->SetAccelerator(kUI_BACK, false, 2);
 
     Register(m_bt_close);
-    AddCallback(m_bt_close, BUTTON_CLICKED, CUIWndCallback::void_function(this, &UITaskListWnd::OnBtnClose));
+    AddCallback(m_bt_close, BUTTON_CLICKED, MakeDelegate<&UITaskListWnd::OnBtnClose>(this));
     UI().Focus().UnregisterFocusable(m_bt_close);
 
     m_list = xr_new<CUIScrollView>();

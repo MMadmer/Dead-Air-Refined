@@ -2,7 +2,7 @@
 
 #include "xrUICore/Buttons/UIButton.h"
 
-class XRUICORE_API CUIListItem : public CUIButton
+class CUIListItem : public CUIButton
 {
 protected:
     using inherited = CUIButton;

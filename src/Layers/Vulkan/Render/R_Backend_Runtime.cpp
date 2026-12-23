@@ -6,7 +6,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CBackend::OnFrameEnd()
 {
@@ -59,8 +59,6 @@ void CBackend::Invalidate()
     lmaterial_base_constant = nullptr;
 
     T = nullptr;
-    M = nullptr;
-    C = nullptr;
 
     stencil_enable = u32(-1);
     stencil_func = u32(-1);
@@ -117,8 +115,6 @@ void CBackend::Invalidate()
         textures_ps[ps_it++] = nullptr;
     for (u32 vs_it = 0; vs_it < CTexture::mtMaxVertexShaderTextures;)
         textures_vs[vs_it++] = nullptr;
-    for (auto& matrix : matrices)
-        matrix = nullptr;
 
     last_texture_ps = -1;
     last_texture_vs = -1;
@@ -199,34 +195,6 @@ bool CBackend::RenderMeshIndirect(gvk::Buffer* args, u32 offset)
     //  State manager may alter constants
     constants.flush();
     return gvk::DispatchMeshIndirect(HW.get_context(context_id), args, offset);
-}
-
-void CBackend::set_ClipPlanes(u32 _enable, Fplane* _planes /*=NULL */, u32 count /* =0*/)
-{
-    // TODO: Implement in the corresponding vertex shaders
-    // Use this to set up location, were shader setup code will get data
-    // VERIFY(!"CBackend::set_ClipPlanes not implemented!");
-    UNUSED(_enable);
-    UNUSED(_planes);
-    UNUSED(count);
-    return;
-}
-
-void CBackend::set_ClipPlanes(u32 _enable, Fmatrix* _xform /*=NULL */, u32 fmask /* =0xff */)
-{
-    if (0 == HW.Caps.geometry.dwClipPlanes)
-        return;
-    if (!_enable)
-    {
-    // TODO: Implement in the corresponding vertex shaders
-    // Use this to set up location, were shader setup code will get data
-    // VERIFY(!"CBackend::set_ClipPlanes not implemented!");
-        return;
-    }
-    VERIFY(_xform && fmask);
-    CFrustum F;
-    F.CreateFromMatrix(*_xform, fmask);
-    set_ClipPlanes(_enable, F.planes, F.p_count);
 }
 
 void CBackend::set_Textures(STextureList* textures_list)
@@ -578,4 +546,4 @@ void CBackend::apply_lmaterial()
                                 o_hemi_cube[CROS_impl::CUBE_FACE_NEG_Y],
                                 o_hemi_cube[CROS_impl::CUBE_FACE_NEG_Z]);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

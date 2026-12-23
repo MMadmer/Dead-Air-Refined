@@ -7,7 +7,7 @@
 #include "math_constants.h"
 // Define types and namespaces (CPU & FPU)
 #include "xr_types.h"
-#include "_math.h"
+#include "Cpu.h"
 #include "_bitwise.h"
 #include "_std_extensions.h"
 #include "xrCommon/math_funcs_inline.h"

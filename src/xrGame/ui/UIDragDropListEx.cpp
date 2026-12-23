@@ -43,25 +43,25 @@ CUIDragDropListEx::CUIDragDropListEx() : CUIWindow(CUIDragDropListEx::GetDebugTy
 
     m_vScrollBar->SetWindowName("scroll_v");
     Register(m_vScrollBar);
-    AddCallbackStr("scroll_v", SCROLLBAR_VSCROLL, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnScrollV));
+    AddCallbackStr("scroll_v", SCROLLBAR_VSCROLL, MakeDelegate<&CUIDragDropListEx::OnScrollV>(this));
     AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_DRAG, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemStartDragging));
+        "cell_item", DRAG_DROP_ITEM_DRAG, MakeDelegate<&CUIDragDropListEx::OnItemStartDragging>(this));
     AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_DROP, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemDrop));
+        "cell_item", DRAG_DROP_ITEM_DROP, MakeDelegate<&CUIDragDropListEx::OnItemDrop>(this));
     AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_SELECTED, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemSelected));
+        "cell_item", DRAG_DROP_ITEM_SELECTED, MakeDelegate<&CUIDragDropListEx::OnItemSelected>(this));
     AddCallbackStr("cell_item", DRAG_DROP_ITEM_LBUTTON_CLICK,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemLButtonClick));
+        MakeDelegate<&CUIDragDropListEx::OnItemLButtonClick>(this));
     AddCallbackStr("cell_item", DRAG_DROP_ITEM_RBUTTON_CLICK,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemRButtonClick));
+        MakeDelegate<&CUIDragDropListEx::OnItemRButtonClick>(this));
     AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_DB_CLICK, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemDBClick));
+        "cell_item", DRAG_DROP_ITEM_DB_CLICK, MakeDelegate<&CUIDragDropListEx::OnItemDBClick>(this));
     AddCallbackStr("cell_item", DRAG_DROP_ITEM_FOCUSED_UPDATE,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusedUpdate));
+        MakeDelegate<&CUIDragDropListEx::OnItemFocusedUpdate>(this));
     AddCallbackStr("cell_item", WINDOW_FOCUS_RECEIVED,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusReceived));
+        MakeDelegate<&CUIDragDropListEx::OnItemFocusReceived>(this));
     AddCallbackStr(
-        "cell_item", WINDOW_FOCUS_LOST, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusLost));
+        "cell_item", WINDOW_FOCUS_LOST, MakeDelegate<&CUIDragDropListEx::OnItemFocusLost>(this));
 
     back_color = 0xFFFFFFFF;
 }

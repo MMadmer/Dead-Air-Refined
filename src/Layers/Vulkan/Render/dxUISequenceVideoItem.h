@@ -2,7 +2,7 @@
 
 #include "Include/xrRender/UISequenceVideoItem.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class dxUISequenceVideoItem : public IUISequenceVideoItem
 {
@@ -20,4 +20,4 @@ public:
 private:
     CTexture* m_texture;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

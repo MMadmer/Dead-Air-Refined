@@ -302,43 +302,43 @@ struct ConflictRow
 // Discover, order and mount every module. Called once from
 // CLocatorAPI::_initialize after the fsgame paths are ready. Safe to call when
 // no mods folder exists (becomes a no-op).
-XRCORE_API void InitializeAndMount();
+void InitializeAndMount();
 
 // True when at least one enabled module is mounted.
-XRCORE_API bool Active();
+bool Active();
 
 // Modules in final load order (enabled and disabled; check Module::disabled).
-XRCORE_API const xr_vector<Module>& Modules();
+const xr_vector<Module>& Modules();
 
 // Module lookup by id; null when unknown.
-XRCORE_API const Module* FindModule(pcstr id);
+const Module* FindModule(pcstr id);
 
 // Stable hash of the enabled module set (ids + versions, order-sensitive).
 // Folded into cache signatures that depend on the composition.
-XRCORE_API u32 CompositionHash();
+u32 CompositionHash();
 
 // ---- VFS overlay -----------------------------------------------------------
 
 // Physical location for a registered overlay entry; null when the entry is a
 // plain file. Key is the interned name pointer of CLocatorAPI::file::name.
-XRCORE_API pcstr ResolvePhysical(pcstr registered_name);
+pcstr ResolvePhysical(pcstr registered_name);
 
 // Re-registers overlays whose virtual path starts with the given prefix.
 // Called by CLocatorAPI::rescan_path after it re-scanned loose files.
-XRCORE_API void OnRescanPath(pcstr full_path);
+void OnRescanPath(pcstr full_path);
 
 // Layer of a physical path: module layer when the path is inside a module
 // root, 0 otherwise.
-XRCORE_API u16 LayerOfPath(pcstr physical_path);
+u16 LayerOfPath(pcstr physical_path);
 
 // Layer of the module whose overlay serves a registered entry (CLocatorAPI::file::name), a file the
 // game makes for a module (MountFile with its layer) included; 0 for a file of the game.
-XRCORE_API u16 OwnerLayer(pcstr registered_name);
+u16 OwnerLayer(pcstr registered_name);
 // The module that serves a virtual file ("$game_config$", "gameplay\\dialogs.xml"); null for the game's.
-XRCORE_API const Module* FileOwner(pcstr path_alias, pcstr relative_path);
+const Module* FileOwner(pcstr path_alias, pcstr relative_path);
 // Whether the voxel terrain in a level's folder (`folder` ends with a separator) is there and is the level's own: a ground is
 // whoever's the level is, and one laid into a level of the game or of another module would bury it.
-XRCORE_API bool LevelHasOwnTerrain(pcstr folder);
+bool LevelHasOwnTerrain(pcstr folder);
 
 // Switch a module off (or back on) for the next start. This is XMS's own
 // answer to "activate / deactivate a mod": it writes the id to disabled.ltx
@@ -346,17 +346,17 @@ XRCORE_API bool LevelHasOwnTerrain(pcstr folder);
 // exactly what a mod manager doing the same job would get wrong. Modules mount
 // while the file system comes up, so the change lands on the next launch.
 // false + reason when there is no such module or the list cannot be written.
-XRCORE_API bool SetModuleEnabled(pcstr id, bool enabled, xr_string& err);
+bool SetModuleEnabled(pcstr id, bool enabled, xr_string& err);
 // Whether the module is on for the next start: what SetModuleEnabled last wrote, not what this
 // start mounted. Reads disabled.ltx - not for every frame.
-XRCORE_API bool ModuleEnabledNextStart(pcstr id);
+bool ModuleEnabledNextStart(pcstr id);
 
 // ---- Mods menu metadata and staged updates ----------------------------------
 // Contract: docs/dead-air/MOD_UPDATES.md.
 
 // https:// on ap-pro.ru or moddb.com and nothing else. The allow-list is code on purpose:
 // a manifest must not be able to send the player anywhere it likes.
-XRCORE_API bool ValidWebsite(pcstr url);
+bool ValidWebsite(pcstr url);
 
 // The places a module's card links to (MOD_UPDATES.md 1.5), each with an address rule of its
 // own: the page is that service's and nothing else. The order is the order the card shows.
@@ -372,47 +372,47 @@ enum class LinkKind : u8
 };
 inline constexpr size_t LinkKinds = 7;
 // The key of [links] and of a release's card: ap_pro, moddb, github, telegram, discord, boosty, patreon.
-XRCORE_API pcstr LinkKey(LinkKind kind);
-XRCORE_API bool ValidLink(LinkKind kind, pcstr url);
+pcstr LinkKey(LinkKind kind);
+bool ValidLink(LinkKind kind, pcstr url);
 
 // "owner/repo" in GitHub's own character set.
-XRCORE_API bool ValidGithubRepo(pcstr repo);
+bool ValidGithubRepo(pcstr repo);
 
 // <game>\modules\.staged\ with a trailing delimiter; empty until the file system is up. A
 // downloaded update is unpacked to <id>\payload\ under it and swapped in by the next start.
-XRCORE_API xr_string StagedRoot();
+xr_string StagedRoot();
 
 // Arms the payload already unpacked under StagedRoot()\<id>\payload\: writes ready.ltx, the
 // one file the next start looks for. Written last, so an interrupted download is never applied.
-XRCORE_API bool MarkStagedReady(pcstr module_id, pcstr version, xr_string& err);
+bool MarkStagedReady(pcstr module_id, pcstr version, xr_string& err);
 
 // The Mod Browser (MOD_CATALOG 14): a new module unpacked under StagedRoot()\<id>\payload\ is moved to
 // modules\<id> by the next start; a removal takes the module folder away at the next start.
 // StagedAction says which of update / install / remove waits for a module, empty for none.
-XRCORE_API bool MarkStagedInstall(pcstr module_id, pcstr version, xr_string& err);
+bool MarkStagedInstall(pcstr module_id, pcstr version, xr_string& err);
 
 // Publishes a file at a path under $game_data$ ("textures\\a\\b.dds"), so the engine opens it like
 // game data - the Mod Browser's thumbnails (layer 0: no module's), the files the game makes of a
 // module's assets (that module's layer, so they are told apart and ordered as its own). Main thread
 // only. A path published again points at the new file.
-XRCORE_API bool MountFile(pcstr relative_path, pcstr physical_path, u16 layer = 0);
-XRCORE_API bool StageRemoval(pcstr module_id, xr_string& err);
-XRCORE_API xr_string StagedAction(pcstr module_id);
+bool MountFile(pcstr relative_path, pcstr physical_path, u16 layer = 0);
+bool StageRemoval(pcstr module_id, xr_string& err);
+xr_string StagedAction(pcstr module_id);
 
 // Version of the update waiting for the next start; false when none is armed.
-XRCORE_API bool StagedVersion(pcstr module_id, xr_string& version);
+bool StagedVersion(pcstr module_id, xr_string& version);
 
 // Deletes StagedRoot()\<id>\, armed or not. Staging is only ever deleted through these two:
 // the walk never follows a link, which a generic recursive delete does not promise.
-XRCORE_API void DiscardStaged(pcstr module_id);
+void DiscardStaged(pcstr module_id);
 
 // Deletes every staging folder that was never armed - what an interrupted download leaves.
-XRCORE_API void DiscardUnarmedStaged();
+void DiscardUnarmedStaged();
 
 // ---- ledger / report -------------------------------------------------------
 
-XRCORE_API void AddConflict(ConflictKind kind, pcstr subject, pcstr loser, pcstr winner);
-XRCORE_API const xr_vector<ConflictRow>& Conflicts();
+void AddConflict(ConflictKind kind, pcstr subject, pcstr loser, pcstr winner);
+const xr_vector<ConflictRow>& Conflicts();
 // How a Name row and its log line call an owner: the module's id, or "game".
 inline pcstr OwnerName(const Module* m) { return m ? m->id.c_str() : "game"; }
 
@@ -426,10 +426,10 @@ struct OwnedFile
 // Overlay files whose virtual path contains `needle` (case-insensitive), in
 // mount order - the last match for a path is the layer that currently wins.
 // Backs the `xms_why` console diagnostic.
-XRCORE_API void FindOwnedFiles(pcstr needle, xr_vector<OwnedFile>& out, size_t limit);
+void FindOwnedFiles(pcstr needle, xr_vector<OwnedFile>& out, size_t limit);
 
 // Rewrites $app_data_root$\xms_report.json from the current state.
-XRCORE_API void WriteReport();
+void WriteReport();
 
 // ---- persistent registry ---------------------------------------------------
 
@@ -442,38 +442,38 @@ inline constexpr u16 kReservedNsBase = 0xFF00;
 // first request, persisted in $app_data_root$\xms_registry.ltx. A module that
 // raises its budget grows in place while no other range follows it. Returns
 // false when the id space is exhausted.
-XRCORE_API bool SpawnRange(pcstr module_id, u32 size, u32& base);
+bool SpawnRange(pcstr module_id, u32 size, u32& base);
 
 // The range a module really holds - smaller than its budget when it could not
 // grow. False when it has none yet.
-XRCORE_API bool SpawnRangeOf(pcstr module_id, u32& base, u32& size);
+bool SpawnRangeOf(pcstr module_id, u32& base, u32& size);
 
 // Grow-only local key allocation inside the module's spawn range. Returns
 // false when the range is full.
-XRCORE_API bool SpawnLocalId(pcstr module_id, pcstr key, u32& id);
+bool SpawnLocalId(pcstr module_id, pcstr key, u32& id);
 
 // Adopt a range recorded in a savegame manifest (self-healing when the local
 // registry file was deleted). Never shrinks an existing allocation, and takes
 // only a range SpawnRangeValid passes.
-XRCORE_API void AdoptSpawnRange(pcstr module_id, u32 base, u32 size);
+void AdoptSpawnRange(pcstr module_id, u32 base, u32 size);
 
 // Whether a range a save names for a module can be that module's: inside the
 // ids modules are given, and crossing no other module's range. A save is a
 // file: what it says of ids is checked before objects are told apart by it.
-XRCORE_API bool SpawnRangeValid(pcstr module_id, u32 base, u32 size);
+bool SpawnRangeValid(pcstr module_id, u32 base, u32 size);
 
 // Persistent u8 level id for a module-added level (allocated from 128 up,
 // stable across runs, recorded in savegame manifests). False when exhausted.
-XRCORE_API bool LevelId(pcstr level_name, u8& id);
-XRCORE_API void AdoptLevelId(pcstr level_name, u8 id);
+bool LevelId(pcstr level_name, u8& id);
+void AdoptLevelId(pcstr level_name, u8 id);
 
 // ---- game modes -------------------------------------------------------------
 
 // Active mode set for the CURRENT game session. Set by the new-game UI (Lua)
 // before starting, restored from the savegame manifest on load.
-XRCORE_API void SetActiveModes(pcstr csv);
-XRCORE_API pcstr ActiveModesCsv();
-XRCORE_API bool ModeActive(pcstr mode_id);
+void SetActiveModes(pcstr csv);
+pcstr ActiveModesCsv();
+bool ModeActive(pcstr mode_id);
 // The word of a module's mode list that names the ordinary game: a game started with no mode.
 inline constexpr char PlainMode[] = "plain";
 // True when the module's level work applies to the CURRENT game:
@@ -481,24 +481,24 @@ inline constexpr char PlainMode[] = "plain";
 //   mode = <id>, <id>... -> one of them is active; `plain` is the ordinary game (no active mode)
 //   a mode it provides   -> that mode is active, beside the ones it names
 //   no mode, none provided -> the ordinary game
-XRCORE_API bool ModuleApplies(const Module& m);
+bool ModuleApplies(const Module& m);
 // The same for a game started in `mode_id` alone ("" = the ordinary game): what the new-game screen offers
 // of a module before the game exists.
-XRCORE_API bool ModuleRunsIn(const Module& m, pcstr mode_id);
+bool ModuleRunsIn(const Module& m, pcstr mode_id);
 // The enabled module, first in load order, that brings the mode ([provides_mode]); null when none does.
 // Its declaration is the one offered: a later module bringing the same id is reported at mount and
 // still runs in that mode (ModuleApplies), like a module whose `mode` line names it.
-XRCORE_API const Module* ModeProvider(pcstr mode_id);
+const Module* ModeProvider(pcstr mode_id);
 // Whether the module's index-th [provides_mode] declaration is the one offered: the first module's first one of
 // that id (XMS::Names::FirstDeclarations).
-XRCORE_API bool ModeOffered(const Module& m, size_t index);
+bool ModeOffered(const Module& m, size_t index);
 
 // ---- material resolution (set by the game once GMLib is alive) --------------
 
 // name -> game material persistent id; returns u16(-1) when unknown.
 using MaterialResolver = u16 (*)(pcstr material_name);
-XRCORE_API void SetMaterialResolver(MaterialResolver resolver);
-XRCORE_API u16 ResolveMaterial(pcstr material_name);
+void SetMaterialResolver(MaterialResolver resolver);
+u16 ResolveMaterial(pcstr material_name);
 
 // ---- shared plumbing for other XMS consumers -------------------------------
 
@@ -511,49 +511,49 @@ struct IniRecord
 
 // Plain physical-file ini reader (no CInifile, no VFS): sections + key=value,
 // ';' comments, records in file order.
-XRCORE_API bool ReadIniRecords(pcstr physical_path, xr_vector<IniRecord>& out);
+bool ReadIniRecords(pcstr physical_path, xr_vector<IniRecord>& out);
 
 // Non-recursive physical listing of dir+mask, name-sorted for determinism.
-XRCORE_API void ListFiles(pcstr dir, pcstr mask, xr_vector<xr_string>& out);
+void ListFiles(pcstr dir, pcstr mask, xr_vector<xr_string>& out);
 
 // The order a module's files are taken in, wherever the order decides something (two items that
 // change one section, two patches of one key): the paths compared byte by byte with their ASCII
 // letters lower-cased and '/' between folders - so `a\k` comes before `a2\k`, and `B` after `a`.
-XRCORE_API bool PathOrderLess(const xr_string& left, const xr_string& right);
+bool PathOrderLess(const xr_string& left, const xr_string& right);
 
 // Files under `dir` (trailing delimiter) whose NAME matches `mask` ('*' and
 // '?', case-insensitive), optionally descending into subfolders. Results are
 // paths relative to `dir` with '\' separators, in the order of PathOrderLess.
-XRCORE_API void ListFilesRelative(pcstr dir, pcstr mask, bool recursive, xr_vector<xr_string>& out);
+void ListFilesRelative(pcstr dir, pcstr mask, bool recursive, xr_vector<xr_string>& out);
 
 // ---- ltx parse context -----------------------------------------------------
 
 // Track the physical file currently parsed by CInifile so the merge policy
 // can attribute sections to layers. Push/pop discipline, cheap.
-XRCORE_API void PushLtxFile(pcstr physical_path);
-XRCORE_API void PopLtxFile();
-XRCORE_API u16 CurrentLtxLayer();
+void PushLtxFile(pcstr physical_path);
+void PopLtxFile();
+u16 CurrentLtxLayer();
 // The file PushLtxFile named last, for a log line; "" when none. Valid while it is pushed.
-XRCORE_API pcstr CurrentLtxFile();
+pcstr CurrentLtxFile();
 // The enabled module at that layer; null for the base game.
-XRCORE_API const Module* ModuleOfLayer(u16 layer);
+const Module* ModuleOfLayer(u16 layer);
 // Who made a section of the system config: the config reader notes every section it creates
 // there with the layer of the file or module doing it. A module that only changed or merged
 // into a section the game has does not make it its own. Null for the game's sections.
-XRCORE_API void NoteSectionCreated(const CInifile& ini, const shared_str& section, u16 layer);
-XRCORE_API const Module* ModuleOfSection(const shared_str& section);
+void NoteSectionCreated(const CInifile& ini, const shared_str& section, u16 layer);
+const Module* ModuleOfSection(const shared_str& section);
 // The same for a config read by name (a path under configs, e.g. "misc\\task_manager.ltx"): the
 // module whose `#file` patch made the section there. Known once an ini of that file was read.
-XRCORE_API void NoteFileSectionCreated(pcstr file, pcstr section, u16 layer);
-XRCORE_API const Module* ModuleOfFileSection(pcstr file, pcstr section);
+void NoteFileSectionCreated(pcstr file, pcstr section, u16 layer);
+const Module* ModuleOfFileSection(pcstr file, pcstr section);
 // A section of the game whose class a module changed counts as made by that module.
 // The class the game itself gives such a section (empty for a section no module changed the class
 // of): what wrote its objects into a world save made without that module.
-XRCORE_API shared_str ClassBeforeModules(const shared_str& section);
+shared_str ClassBeforeModules(const shared_str& section);
 // The module that made the ammo_class (grenades: grenade_class) list of a section of the game
 // longer than `index`; null when the index is within the list the game itself gives it, or the
 // section is no section of the game. Kept from the config stage (xms_ltx.cpp).
-XRCORE_API const Module* ListEntryModule(const shared_str& section, bool grenades, u32 index);
-XRCORE_API bool LtxMergeEnabled();
-XRCORE_API void SetLtxMergeEnabled(bool enabled);
+const Module* ListEntryModule(const shared_str& section, bool grenades, u32 index);
+bool LtxMergeEnabled();
+void SetLtxMergeEnabled(bool enabled);
 }

@@ -765,7 +765,7 @@ bool CUIItemCompareWnd::InitFrom(CUIXml& xml)
         CUIXmlInit::Init3tButton(xml, node(tabs[i]), 0, m_tabs[i]);
         m_tabs[i]->SetButtonAsSwitch(true);
         Register(m_tabs[i]);
-        AddCallback(m_tabs[i], BUTTON_CLICKED, void_function(this, &CUIItemCompareWnd::OnTab));
+        AddCallback(m_tabs[i], BUTTON_CLICKED, MakeDelegate<&CUIItemCompareWnd::OnTab>(this));
     }
 
     if (xml.NavigateToNode(node("close"), 0))
@@ -789,7 +789,7 @@ bool CUIItemCompareWnd::InitFrom(CUIXml& xml)
         cross->SetShapeSkin(std::move(skin));
         cross->Enable(false);
         Register(m_close);
-        AddCallback(m_close, BUTTON_CLICKED, void_function(this, &CUIItemCompareWnd::OnClose));
+        AddCallback(m_close, BUTTON_CLICKED, MakeDelegate<&CUIItemCompareWnd::OnClose>(this));
     }
 
     m_header = xr_new<CUIWindow>("columns");

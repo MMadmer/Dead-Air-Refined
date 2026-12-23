@@ -8,49 +8,14 @@
 
 #pragma once
 
-IC CGameLevelCrossTable::CGameLevelCrossTable(LPCSTR fName)
-{
-    m_tpCrossTableVFS = FS.r_open(fName);
-    R_ASSERT2(m_tpCrossTableVFS, "Can't open cross table!");
-
-    IReader* chunk = m_tpCrossTableVFS->open_chunk(CROSS_TABLE_CHUNK_VERSION);
-    R_ASSERT2(chunk, "Cross table is corrupted!");
-    chunk->r(&m_tCrossTableHeader, sizeof(m_tCrossTableHeader));
-    chunk->close();
-
-    ASSERT_XRAI_VERSION_MATCH(m_tCrossTableHeader.version(), "Cross table");
-
-    m_chunk = m_tpCrossTableVFS->open_chunk(CROSS_TABLE_CHUNK_DATA);
-    R_ASSERT2(m_chunk, "Cross table is corrupted!");
-    m_tpaCrossTable = (CCell*)m_chunk->pointer();
-}
-
-IC CGameLevelCrossTable::CGameLevelCrossTable(const void* buffer, const u32& /*buffer_size*/)
-{
-    memcpy(&m_tCrossTableHeader, buffer, sizeof(m_tCrossTableHeader));
-    buffer = (const u8*)buffer + sizeof(m_tCrossTableHeader);
-
-    ASSERT_XRAI_VERSION_MATCH(m_tCrossTableHeader.version(), "Cross table");
-
-    m_tpaCrossTable = (CCell*)buffer;
-    m_chunk = nullptr;
-    m_tpCrossTableVFS = nullptr;
-}
-
-IC CGameLevelCrossTable::~CGameLevelCrossTable()
-{
-    if (m_chunk)
-        m_chunk->close();
-    FS.r_close(m_tpCrossTableVFS);
-}
-
 IC const CGameLevelCrossTable::CCell& CGameLevelCrossTable::vertex(u32 level_vertex_id) const
 {
     // XMS ai-map overlays append nodes past the compiled table; clamping to
     // cell 0 beats reading out of bounds (also guards corrupt data)
+    const CCell* cells = reinterpret_cast<const CCell*>(m_data.data() + sizeof(CHeader));
     if (level_vertex_id >= header().level_vertex_count())
-        return (m_tpaCrossTable[0]);
-    return (m_tpaCrossTable[level_vertex_id]);
+        return cells[0];
+    return cells[level_vertex_id];
 }
 
 IC u32 CGameLevelCrossTable::CHeader::version() const { return (dwVersion); }
@@ -60,4 +25,4 @@ IC const xrGUID& CGameLevelCrossTable::CHeader::level_guid() const { return (m_l
 IC const xrGUID& CGameLevelCrossTable::CHeader::game_guid() const { return (m_game_guid); }
 IC GameGraph::_GRAPH_ID CGameLevelCrossTable::CCell::game_vertex_id() const { return (tGraphIndex); }
 IC float CGameLevelCrossTable::CCell::distance() const { return (fDistance); }
-IC const CGameLevelCrossTable::CHeader& CGameLevelCrossTable::header() const { return (m_tCrossTableHeader); }
+IC const CGameLevelCrossTable::CHeader& CGameLevelCrossTable::header() const { return *reinterpret_cast<const CHeader*>(m_data.data()); }

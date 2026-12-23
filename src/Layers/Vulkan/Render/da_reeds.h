@@ -7,7 +7,7 @@
 // billboard stands for the bed, its cells drawn for the day by the bake (da_trees_bake.cpp).
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct R_dsgraph_structure;
 class dxRender_Visual;
@@ -25,4 +25,4 @@ void da_reeds_apply_switch();
 void da_reeds_frame(R_dsgraph_structure& dsgraph);
 // The replaced models (the ray tracing scene's stand-ins, da_veg_replaced_visuals).
 void da_reeds_replaced_visuals(xr_vector<dxRender_Visual*>& out);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

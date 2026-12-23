@@ -1,5 +1,7 @@
 #pragma once
 
+#include <emmintrin.h>
+
 #include "_vector3d.h"
 
 struct Fbox3
@@ -164,57 +166,29 @@ public:
         return *this;
     }
 
+    // The box around B moved by m: its least corner moved, and each edge added to the side it points to.
     ICF auto& xform(const Fbox3& B, const Fmatrix& m)
     {
-        // The three edges transformed: you can efficiently transform an X-only vector3
-        // by just getting the "X" column of the matrix
-        Fvector3 vx, vy, vz;
-        vx.mul(m.i, B.vMax.x - B.vMin.x);
-        vy.mul(m.j, B.vMax.y - B.vMin.y);
-        vz.mul(m.k, B.vMax.z - B.vMin.z);
+        const __m128 rows[3] = { _mm_loadu_ps(&m._11), _mm_loadu_ps(&m._21), _mm_loadu_ps(&m._31) };
+        const float least[3] = { B.vMin.x, B.vMin.y, B.vMin.z };
+        const float edge[3] = { B.vMax.x - B.vMin.x, B.vMax.y - B.vMin.y, B.vMax.z - B.vMin.z };
 
-        // Transform the vMin point
-        m.transform_tiny(vMin, B.vMin);
-        vMax.set(vMin);
-
-        // Take the transformed vMin & axes and find _new_ extents
-        // Using CPU code in the right place is faster...
-        if (negative(vx.x))
-            vMin.x += vx.x;
-        else
-            vMax.x += vx.x;
-        if (negative(vx.y))
-            vMin.y += vx.y;
-        else
-            vMax.y += vx.y;
-        if (negative(vx.z))
-            vMin.z += vx.z;
-        else
-            vMax.z += vx.z;
-        if (negative(vy.x))
-            vMin.x += vy.x;
-        else
-            vMax.x += vy.x;
-        if (negative(vy.y))
-            vMin.y += vy.y;
-        else
-            vMax.y += vy.y;
-        if (negative(vy.z))
-            vMin.z += vy.z;
-        else
-            vMax.z += vy.z;
-        if (negative(vz.x))
-            vMin.x += vz.x;
-        else
-            vMax.x += vz.x;
-        if (negative(vz.y))
-            vMin.y += vz.y;
-        else
-            vMax.y += vz.y;
-        if (negative(vz.z))
-            vMin.z += vz.z;
-        else
-            vMax.z += vz.z;
+        __m128 low = _mm_mul_ps(rows[0], _mm_set1_ps(least[0]));
+        low = _mm_add_ps(low, _mm_mul_ps(rows[1], _mm_set1_ps(least[1])));
+        low = _mm_add_ps(low, _mm_mul_ps(rows[2], _mm_set1_ps(least[2])));
+        low = _mm_add_ps(low, _mm_loadu_ps(&m._41));
+        __m128 high = low;
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            const __m128 moved = _mm_mul_ps(rows[axis], _mm_set1_ps(edge[axis]));
+            const __m128 back = _mm_castsi128_ps(_mm_srai_epi32(_mm_castps_si128(moved), 31));
+            low = _mm_add_ps(low, _mm_and_ps(back, moved));
+            high = _mm_add_ps(high, _mm_andnot_ps(back, moved));
+        }
+        _mm_storel_pi(reinterpret_cast<__m64*>(&vMin.x), low);
+        _mm_store_ss(&vMin.z, _mm_movehl_ps(low, low));
+        _mm_storel_pi(reinterpret_cast<__m64*>(&vMax.x), high);
+        _mm_store_ss(&vMax.z, _mm_movehl_ps(high, high));
         return *this;
     }
 

@@ -33,7 +33,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Common/LevelStructure.hpp"
 #include "xrCore/stream_reader.h"
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -49,7 +49,7 @@
 #include <bit>
 #include <unordered_map>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -200,7 +200,8 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
     xr_vector<u8> padded;
     gvk::SubresourceData data{};
-    if (init)
+    data.pSysMem = init;
+    if (init && bytes != desc.ByteWidth)
     {
         padded.assign(desc.ByteWidth, 0);
         CopyMemory(padded.data(), init, bytes);
@@ -653,7 +654,7 @@ bool read_part_keys(xr_vector<StockPart>& parts)
     };
     xr_vector<Range> ranges;
     {
-        xr_unordered_map<u64, u32> by_sig;
+        xr_flat_hash_map<u64, u32> by_sig;
         for (u32 i = 0; i < parts.size(); ++i)
         {
             const StockPart& P = parts[i];
@@ -666,7 +667,7 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                 ranges[it->second].same.push_back(i);
         }
     }
-    xr_unordered_map<u32, xr_vector<u32>> by_ib, by_vb;
+    xr_flat_hash_map<u32, xr_vector<u32>> by_ib, by_vb;
     for (u32 r = 0; r < ranges.size(); ++r)
     {
         by_ib[parts[ranges[r].part].ib].push_back(r);
@@ -794,7 +795,7 @@ Census& census()
         return C;
     C.done = true;
     auto& dsgraph = RImplementation.get_imm_context();
-    xr_unordered_map<const FTreeVisual*, u32> part_of;
+    xr_flat_hash_map<const FTreeVisual*, u32> part_of;
     const auto& names = RImplementation.ShaderNames_dbg;
     const auto walk = [&](auto&& self, FHierrarhyVisual* hierarchy) -> void {
         for (dxRender_Visual* child : hierarchy->children)
@@ -1990,4 +1991,4 @@ bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const
 }
 
 } // namespace da_veg
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

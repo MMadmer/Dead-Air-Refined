@@ -4,7 +4,7 @@
 #include "Layers/Vulkan/Render/blenders/uber_deffer.h"
 #include "blender_deffer_flat.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_deffer_flat::CBlender_deffer_flat()
 {
@@ -77,4 +77,4 @@ void CBlender_deffer_flat::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -9,7 +9,7 @@
 
 #include "da_veg_internal.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace da_veg
 {
@@ -36,4 +36,4 @@ void shrubs_drop();
 // The bushes of the level with their species; a species' name pins them all (QA; null or empty: the data decides).
 void shrubs_sites(xr_vector<BushSite>& out, pcstr pinned);
 } // namespace da_veg
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

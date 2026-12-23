@@ -2,7 +2,7 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // refs
 class dxRender_Visual;
@@ -12,7 +12,7 @@ struct SEmitter;
 };
 
 // defs
-class ECORE_API CModelPool
+class CModelPool
 {
     friend class CRender;
 
@@ -80,4 +80,4 @@ public:
     size_t memory_usage();
     void memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem_video, u32& ib_mem_system);
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

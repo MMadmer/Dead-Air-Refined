@@ -8,13 +8,13 @@
 
 #pragma once
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "trade_factors.h"
 
 class CTradeFactorParameters
 {
 public:
-    using FACTORS = AssociativeVector<shared_str, CTradeFactors>;
+    using FACTORS = xr_flat_map<shared_str, CTradeFactors>;
 
 private:
     FACTORS m_factors;

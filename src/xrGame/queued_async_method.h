@@ -13,7 +13,7 @@ public:
     using param1_type = typename DelegateType::param1_type;
     using param2_type = typename DelegateType::param2_type;
 
-    queued_async_method() { pending_proxy_exec.bind(this, &queued_async_method::proxy_execution); }
+    queued_async_method() { pending_proxy_exec = MakeDelegate<&queued_async_method::proxy_execution>(this); }
     ~queued_async_method(){};
 
     void execute(Class* obj_ptr, ParametersTuple const& args, DelegateType func)

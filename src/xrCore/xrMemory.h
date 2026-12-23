@@ -5,7 +5,7 @@
 #include <atomic>
 #include <new>
 
-struct XRCORE_API xrMemoryStatistics
+struct xrMemoryStatistics
 {
     size_t virtualFree{};
     size_t largestFreeBlock{};
@@ -16,7 +16,7 @@ struct XRCORE_API xrMemoryStatistics
     size_t mappedBytes{};
 };
 
-class XRCORE_API xrMemory
+class xrMemory
 {
 public:
     static constexpr size_t SMALL_SIZE_MAX = 128 * sizeof(void*);
@@ -52,7 +52,7 @@ private:
     std::atomic_flag m_recoveryInProgress = ATOMIC_FLAG_INIT;
 };
 
-extern XRCORE_API xrMemory Memory;
+extern xrMemory Memory;
 
 class small_buffer final
 {
@@ -115,7 +115,10 @@ void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept;
 template<typename T>
 T* xr_alloc(size_t count)
 {
-    return static_cast<T*>(Memory.mem_alloc(count * sizeof(T)));
+    if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__)
+        return static_cast<T*>(Memory.mem_alloc(count * sizeof(T), alignof(T)));
+    else
+        return static_cast<T*>(Memory.mem_alloc(count * sizeof(T)));
 }
 
 template<typename T>
@@ -152,7 +155,7 @@ struct xr_special_free<false, T>
 template<typename T, typename... Args>
 T* xr_new(Args&&... args)
 {
-    auto ptr = static_cast<T*>(Memory.mem_alloc(sizeof(T)));
+    T* const ptr = xr_alloc<T>(1);
     return new (ptr) T(std::forward<Args>(args)...);
 }
 
@@ -177,9 +180,9 @@ void xr_delete(T* const& ptr) noexcept
     hacked_ptr = nullptr;
 }
 
-XRCORE_API void* xr_malloc(size_t size);
-XRCORE_API void* xr_realloc(void* ptr, size_t size);
+void* xr_malloc(size_t size);
+void* xr_realloc(void* ptr, size_t size);
 
-XRCORE_API pstr xr_strdup(pcstr string);
+pstr xr_strdup(pcstr string);
 
-XRCORE_API void log_vminfo();
+void log_vminfo();

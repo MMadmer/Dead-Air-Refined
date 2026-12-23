@@ -1,17 +1,18 @@
 #include "stdafx.h"
-#pragma hdrstop // Huh?
+#pragma hdrstop
 
 #include "xrstring.h"
-#include "Threading/Lock.hpp"
+#include "xrCommon/xr_hash.h"
 #include "xrCore/_std_extensions.h"
 
 #include "FS_impl.h"
-#include <SDL3/SDL.h>
 
+#include <mutex>
 #include <new>
+#include <shared_mutex>
 
-XRCORE_API str_container* g_pStringContainer = nullptr;
-XRCORE_API bool g_shared_str_debug = false;
+str_container* g_pStringContainer = nullptr;
+bool g_shared_str_debug = false;
 
 void shared_str_report_reference_underflow(const str_value* node)
 {
@@ -21,288 +22,193 @@ void shared_str_report_reference_underflow(const str_value* node)
         Msg("! shared_str: reference underflow on node[%p]", static_cast<const void*>(node));
 }
 
+// The pool is cut by the hash into parts with a lock each, so threads that load at once do not queue for one. A string
+// that is there already - most of the calls - is found and taken under the shared side of its lock; clean() holds the
+// exclusive one, so it never frees a string somebody is about to take.
 struct str_container_impl
 {
-    Lock cs;
-    static constexpr size_t buffer_size = 1024u * 256u;
-    str_value* buffer[buffer_size];
-    int num_docs;
+    static constexpr u32 PART_BITS = 6;
 
-    str_container_impl()
+    struct alignas(64) Part
     {
-        num_docs = 0;
-        ZeroMemory(buffer, sizeof(buffer));
-    }
+        mutable std::shared_mutex lock;
+        xr_vector<str_value*> chains; // a power of two of them
+        size_t count{};
 
-    str_value* find(u32 crc, u32 length, pcstr str) const
-    {
-        str_value* candidate = buffer[crc % buffer_size];
-        while (candidate)
+        str_value*& chain(const u32 hash) { return chains[(hash >> PART_BITS) & (chains.size() - 1)]; }
+
+        str_value* find(const u32 hash, const std::string_view text)
         {
-            if (candidate->dwCRC == crc && candidate->dwLength == length &&
-                !memcmp(candidate->value, str, length))
+            if (chains.empty())
+                return nullptr;
+            for (str_value* it = chain(hash); it; it = it->next)
             {
-                return candidate;
+                if (it->dwHash == hash && it->dwLength == text.size() && !std::memcmp(it->value, text.data(), text.size()))
+                    return it;
             }
-
-            candidate = candidate->next;
+            return nullptr;
         }
 
-        return nullptr;
-    }
-
-    void insert(str_value* value)
-    {
-        str_value** element = &buffer[value->dwCRC % buffer_size];
-        value->next = *element;
-        *element = value;
-    }
-
-    std::pair<size_t, size_t> clean()
-    {
-        size_t freed{}, alive{};
-        for (size_t i = 0; i < buffer_size; ++i)
+        void insert(str_value* value)
         {
-            str_value** current = &buffer[i];
+            if (count == chains.size())
+                grow();
+            str_value*& first = chain(value->dwHash);
+            value->next = first;
+            first = value;
+            ++count;
+        }
 
-            while (*current != nullptr)
+        void grow()
+        {
+            const xr_vector<str_value*> before = std::exchange(chains, xr_vector<str_value*>(std::max<size_t>(64, chains.size() * 2)));
+            for (str_value* it : before)
             {
-                str_value* value = *current;
-                // Revivals happen exclusively in dock() under the container lock held here,
-                // so a zero count observed now cannot be acquired concurrently.
-                if (!value->dwReference.load(std::memory_order_acquire))
+                while (it)
                 {
-                    *current = value->next;
-                    xr_free(value);
-                    ++freed;
-                }
-                else
-                {
-                    ++alive;
-                    current = &value->next;
+                    str_value* const next = it->next;
+                    str_value*& first = chain(it->dwHash);
+                    it->next = first;
+                    first = it;
+                    it = next;
                 }
             }
         }
-        return { freed, alive };
+    };
+
+    Part parts[1 << PART_BITS];
+
+    static u32 hash(const std::string_view text) { return static_cast<u32>(xr_hash_string(text)); }
+    static bool intact(const str_value& value)
+    {
+        return value.dwLength == xr_strlen(value.value) && hash({ value.value, value.dwLength }) == value.dwHash;
     }
 
-    void verify() const
+    void for_each(auto&& visit) const
     {
-        Msg("strings verify started");
-        for (size_t i = 0; i < buffer_size; ++i)
+        for (const Part& part : parts)
         {
-            const str_value* value = buffer[i];
-            while (value)
+            const std::shared_lock guard(part.lock);
+            for (const str_value* it : part.chains)
             {
-                const auto crc = crc32(value->value, value->dwLength);
-                string32 crc_str;
-                R_ASSERT3(crc == value->dwCRC, "CorePanic: read-only memory corruption (shared_strings)",
-                    xr_itoa(value->dwCRC, crc_str, 16));
-                R_ASSERT3(value->dwLength == xr_strlen(value->value),
-                    "CorePanic: read-only memory corruption (shared_strings, internal structures)", value->value);
-                value = value->next;
+                for (; it; it = it->next)
+                    visit(*it);
             }
         }
-        Msg("strings verify completed");
-    }
-
-    // Non-fatal integrity sweep for the periodic stats: counts docked nodes whose stored CRC or
-    // length no longer matches their bytes - i.e. somebody wrote into pooled string memory - and
-    // names the first few, so a corruption report carries the evidence instead of a description.
-    size_t verify_report() const
-    {
-        size_t corrupted = 0;
-        for (size_t i = 0; i < buffer_size; ++i)
-        {
-            const str_value* value = buffer[i];
-            while (value)
-            {
-                const bool crc_ok = crc32(value->value, value->dwLength) == value->dwCRC;
-                const bool len_ok = value->dwLength == xr_strlen(value->value);
-                if (!crc_ok || !len_ok)
-                {
-                    ++corrupted;
-                    if (corrupted <= 5)
-                        Msg("! shared string stomped: ref[%u] len[%u/%zu] crc[%s] : %.96s",
-                            value->dwReference.load(std::memory_order_relaxed), value->dwLength,
-                            xr_strlen(value->value), crc_ok ? "ok" : "BAD", value->value);
-                }
-                value = value->next;
-            }
-        }
-        return corrupted;
-    }
-
-    void dump(FILE* f) const
-    {
-        for (size_t i = 0; i < buffer_size; ++i)
-        {
-            str_value* value = buffer[i];
-            while (value)
-            {
-                fprintf(f, "ref[%4u]-len[%3u]-crc[%8X] : %s\n",
-                    value->dwReference.load(std::memory_order_relaxed), value->dwLength, value->dwCRC,
-                    value->value);
-                value = value->next;
-            }
-        }
-    }
-
-    void dump(IWriter* f) const
-    {
-        for (size_t i = 0; i < buffer_size; ++i)
-        {
-            str_value* value = buffer[i];
-            string4096 temp;
-            while (value)
-            {
-                xr_sprintf(temp, sizeof(temp), "ref[%4u]-len[%3u]-crc[%8X] : %s\n",
-                    value->dwReference.load(std::memory_order_relaxed), value->dwLength,
-                    value->dwCRC, value->value);
-                f->w_string(temp);
-                value = value->next;
-            }
-        }
-    }
-
-    std::pair<size_t, size_t> stat_economy() const
-    {
-        size_t bytes{}, count{};
-        for (size_t i = 0; i < buffer_size; ++i)
-        {
-            const str_value* value = buffer[i];
-            while (value)
-            {
-                ++count;
-                const u32 references = value->dwReference.load(std::memory_order_relaxed);
-                if (references > 1)
-                    bytes += (references - 1) * (value->dwLength + 1);
-                value = value->next;
-            }
-        }
-        return { bytes, count };
     }
 };
 
-str_container::str_container() :
-    impl(xr_new<str_container_impl>())
-{}
+str_container::str_container() : impl(xr_new<str_container_impl>()) {}
 
 str_value* str_container::dock(pcstr value) const
 {
     if (!value)
         return nullptr;
 
-    // calc len
-    const auto s_len = xr_strlen(value);
-    const auto s_len_with_zero = s_len + 1;
-    // The x86 header was smaller, so its page-size check rejected valid Dead Air strings only after moving to x64.
-    VERIFY(s_len <= std::numeric_limits<u32>::max());
+    const std::string_view text(value);
+    VERIFY(text.size() < std::numeric_limits<u32>::max());
+    const u32 hash = str_container_impl::hash(text);
+    str_container_impl::Part& part = impl->parts[hash & ((1 << str_container_impl::PART_BITS) - 1)];
 
-    const u32 length = static_cast<u32>(s_len);
-    const u32 crc = crc32(value, s_len);
-
-    impl->cs.Enter();
-
-    // search
-    str_value* result = impl->find(crc, length, value);
-
-#ifdef DEBUG
-    const bool is_leaked_string = !xr_strcmp(value, "enter leaked string here");
-#endif // DEBUG
-
-    // it may be the case, string is not found or has "non-exact" match
-    if (!result
-#ifdef DEBUG
-        || is_leaked_string
-#endif // DEBUG
-        )
+    const auto take = [&]() -> str_value*
     {
-        result = static_cast<str_value*>(xr_malloc(sizeof(str_value) + s_len_with_zero));
+        str_value* const known = part.find(hash, text);
+        if (known)
+            known->dwReference.fetch_add(1, std::memory_order_relaxed);
+        return known;
+    };
 
-#ifdef DEBUG
-        static int num_leaked_string = 0;
-        if (is_leaked_string)
-        {
-            ++num_leaked_string;
-            Msg("leaked_string: %d 0x%08x", num_leaked_string, result);
-        }
-#endif // DEBUG
-
-        // Raw storage from xr_malloc: bring the atomic to life already owning the caller's reference.
-        new (&result->dwReference) std::atomic<u32>(1);
-        result->dwLength = length;
-        result->dwCRC = crc;
-        CopyMemory(result->value, value, s_len_with_zero);
-
-        impl->insert(result);
-    }
-    else
     {
-        // Acquire under the container lock: clean() holds the same lock, so it can never sweep
-        // a zero-reference node between the lookup above and this revival.
-        result->dwReference.fetch_add(1, std::memory_order_relaxed);
+        const std::shared_lock guard(part.lock);
+        if (str_value* const known = take())
+            return known;
     }
-    impl->cs.Leave();
 
-    return result;
+    const std::unique_lock guard(part.lock);
+    if (str_value* const known = take())
+        return known;
+
+    auto* const added = static_cast<str_value*>(xr_malloc(sizeof(str_value) + text.size() + 1));
+    // Raw storage: the counter comes to life owning the caller's reference.
+    new (&added->dwReference) std::atomic<u32>(1);
+    added->dwLength = static_cast<u32>(text.size());
+    added->dwHash = hash;
+    std::memcpy(added->value, value, text.size() + 1);
+    part.insert(added);
+    return added;
 }
 
 void str_container::clean() const
 {
-    impl->cs.Enter();
-    // -str_debug: a CRC sweep right before recycling proves whether docked nodes were stomped in place.
+    // -str_debug: a sweep right before recycling proves whether pooled strings were written over in place.
     if (g_shared_str_debug)
-        impl->verify();
-    const auto [freed, alive] = impl->clean();
+        verify();
+
+    size_t freed = 0, alive = 0;
+    for (str_container_impl::Part& part : impl->parts)
+    {
+        const std::unique_lock guard(part.lock);
+        for (str_value*& first : part.chains)
+        {
+            for (str_value** link = &first; str_value* value = *link;)
+            {
+                if (value->dwReference.load(std::memory_order_acquire))
+                {
+                    link = &value->next;
+                    continue;
+                }
+                *link = value->next;
+                xr_free(value);
+                --part.count;
+                ++freed;
+            }
+        }
+        alive += part.count;
+    }
     if (g_shared_str_debug)
         Msg("* [x-ray]: str_debug: clean freed[%zu] nodes, alive[%zu]", freed, alive);
-    impl->cs.Leave();
 }
 
 void str_container::verify() const
 {
-    impl->cs.Enter();
-    impl->verify();
-    impl->cs.Leave();
+    Msg("strings verify started");
+    impl->for_each([](const str_value& value)
+    {
+        R_ASSERT3(str_container_impl::intact(value), "CorePanic: read-only memory corruption (shared_strings)", value.value);
+    });
+    Msg("strings verify completed");
 }
 
+// Non-fatal: counts the strings somebody wrote over in place and names the first few, so a corruption report carries
+// the evidence instead of a description.
 size_t str_container::verify_report() const
 {
-    impl->cs.Enter();
-    const size_t corrupted = impl->verify_report();
-    impl->cs.Leave();
+    size_t corrupted = 0;
+    impl->for_each([&](const str_value& value)
+    {
+        if (str_container_impl::intact(value))
+            return;
+        if (++corrupted <= 5)
+            Msg("! shared string stomped: ref[%u] len[%u/%zu] : %.96s", value.dwReference.load(std::memory_order_relaxed),
+                value.dwLength, xr_strlen(value.value), value.value);
+    });
     return corrupted;
-}
-
-void str_container::dump() const
-{
-    impl->cs.Enter();
-    FILE* F = fopen("d:\\$str_dump$.txt", "w");
-    impl->dump(F);
-    fclose(F);
-    impl->cs.Leave();
-}
-
-void str_container::dump(IWriter* W) const
-{
-    impl->cs.Enter();
-    impl->dump(W);
-    impl->cs.Leave();
 }
 
 std::pair<size_t, size_t> str_container::stat_economy() const
 {
-    impl->cs.Enter();
-    const auto [bytes, count] = impl->stat_economy();
-    impl->cs.Leave();
+    size_t bytes = 0, count = 0;
+    impl->for_each([&](const str_value& value)
+    {
+        ++count;
+        if (const u32 references = value.dwReference.load(std::memory_order_relaxed); references > 1)
+            bytes += size_t(references - 1) * (value.dwLength + 1);
+    });
     return { bytes, count };
 }
 
 str_container::~str_container()
 {
     clean();
-    // dump ();
     xr_delete(impl);
 }
-

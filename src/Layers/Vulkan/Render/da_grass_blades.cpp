@@ -11,6 +11,7 @@
 // and the readback that sizes the bins; the G-buffer and the sun cascades draw the bins indirectly.
 
 #include "stdafx.h"
+#include "xrCommon/xr_hash_map.h"
 #include "da_grass_blades.h"
 #include "da_grass_data.h"
 #include "da_hzb.h"
@@ -34,9 +35,8 @@
 #include <bit>
 #include <cmath>
 #include <functional>
-#include <unordered_map>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // ======================================================================================================
 // Season data (dead_air_x64_seasons.ltx)
@@ -917,7 +917,7 @@ struct State
     Fvector4 tables[kTabTotal]{};
     xr_vector<Tile> tiles, tiles_build; // the calc task's output and the one it builds next
     // The tiles' summaries by level and place (the calc task's), on the lattice of tile_s0.
-    std::unordered_map<u64, TileSummary> tile_cache;
+    xr_flat_hash_map<u64, TileSummary> tile_cache;
     float tile_s0{};
     u32 tile_epoch{};
     size_t tile_kept{};
@@ -1866,7 +1866,7 @@ void build_tiles()
     ++g.tile_epoch;
     if (g.tile_cache.size() > std::max<size_t>(16384, 2 * g.tile_kept))
     {
-        std::erase_if(g.tile_cache, [](const auto& e) { return e.second.seen + 1 < g.tile_epoch; });
+        phmap::erase_if(g.tile_cache, [](const auto& e) { return e.second.seen + 1 < g.tile_epoch; });
         g.tile_kept = g.tile_cache.size();
     }
     const float s0 = L.s0;
@@ -3232,4 +3232,4 @@ void da_grass_stats()
         ps_r__grass_occlusion, (ps_r__grass_occlusion & 1) ? "on" : "off", (ps_r__grass_occlusion & 2) ? "on" : "off",
         (ps_r__grass_occlusion & 6) == 6 ? "on" : "off", g.groups_hidden, g.group_count);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

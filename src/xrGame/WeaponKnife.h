@@ -134,7 +134,7 @@ private:
         u16 m_victim_id;
         u16 m_shots_count;
     }; // struct	victim_bone_data
-    using victims_hits_count_t = AssociativeVector<u16, u16>;
+    using victims_hits_count_t = xr_flat_map<u16, u16>;
     using victims_shapes_list_t = buffer_vector<std::pair<victim_bone_data, float>>;
 
     spartial_base_t m_spartial_query_res;

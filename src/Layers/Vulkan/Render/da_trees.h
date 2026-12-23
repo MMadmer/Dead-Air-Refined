@@ -9,7 +9,7 @@
 // are the population of the vegetation core (da_veg.h: the hooks of every pass, da_trees.cpp: the population).
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -73,4 +73,4 @@ void da_trees_bb_mark(u32 tmpl, bool dirty);
 // the item of the same row in vertex slot 9 (the bake's); the mesh's buffers in vertex slots 7 and 8. False: nothing
 // drawn (a bare look's foliage, a level without it).
 bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u32 part);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

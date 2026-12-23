@@ -16,16 +16,10 @@
 #include "GameObject.h"
 #include "Level.h"
 
-// comment next string when commiting
-
-CScriptBinder::CScriptBinder(CGameObject* owner)
-{
-    this->owner = owner;
-    init();
-}
+CScriptBinder::CScriptBinder(CGameObject* owner) : owner(owner) {}
 
 CScriptBinder::~CScriptBinder() { VERIFY(!m_object); }
-void CScriptBinder::init() { m_object = nullptr; }
+
 void CScriptBinder::clear()
 {
     try
@@ -36,22 +30,35 @@ void CScriptBinder::clear()
     {
         m_object = nullptr;
     }
-    init();
+}
+
+// A script that failed is taken off its object for good, so the log says whose it was and why.
+template <typename Call>
+bool CScriptBinder::Guarded(pcstr what, Call&& call)
+{
+    pcstr reason = "unknown exception";
+    try
+    {
+        call();
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        reason = error.what();
+        Msg("! [%s] loses its script binder: %s failed: %s", owner->cName().c_str(), what, reason);
+    }
+    catch (...)
+    {
+        Msg("! [%s] loses its script binder: %s failed: %s", owner->cName().c_str(), what, reason);
+    }
+    clear();
+    return false;
 }
 
 void CScriptBinder::reinit()
 {
     if (m_object)
-    {
-        try
-        {
-            m_object->reinit();
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
+        Guarded("reinit", [&] { m_object->reinit(); });
 }
 
 void CScriptBinder::reload(LPCSTR section)
@@ -68,148 +75,60 @@ void CScriptBinder::reload(LPCSTR section)
         return;
     }
 
-    try
-    {
-        lua_function(owner->lua_game_object());
-    }
-    catch (...)
-    {
-        clear();
-        return;
-    }
-
-    if (m_object)
-    {
-        try
-        {
-            m_object->reload(section);
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
+    if (Guarded("script_binding", [&] { lua_function(owner->lua_game_object()); }) && m_object)
+        Guarded("reload", [&] { m_object->reload(section); });
 }
 
 BOOL CScriptBinder::net_Spawn(CSE_Abstract* DC)
 {
-    CSE_Abstract* abstract = (CSE_Abstract*)DC;
-    CSE_ALifeObject* object = smart_cast<CSE_ALifeObject*>(abstract);
+    BOOL result = TRUE;
+    CSE_ALifeObject* object = smart_cast<CSE_ALifeObject*>(DC);
     if (object && m_object)
-    {
-        try
-        {
-            return ((BOOL)m_object->net_Spawn(object));
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
-
-    return (TRUE);
+        Guarded("net_spawn", [&] { result = m_object->net_Spawn(object); });
+    return result;
 }
 
 void CScriptBinder::net_Destroy()
 {
     if (m_object)
-    {
-#ifdef _DEBUG
-        Msg("* Core object %s is UNbinded from the script object", owner->cName().c_str());
-#endif // _DEBUG
-        try
-        {
-            m_object->net_Destroy();
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
+        Guarded("net_destroy", [&] { m_object->net_Destroy(); });
     xr_delete(m_object);
 }
 
 void CScriptBinder::set_object(CScriptBinderObject* object)
 {
     VERIFY2(!m_object, "Cannot bind to the object twice!");
-#ifdef _DEBUG
-    Msg("* Core object %s is binded with the script object", owner->cName().c_str());
-#endif // _DEBUG
     m_object = object;
 }
 
 void CScriptBinder::shedule_Update(u32 time_delta)
 {
     if (m_object)
-    {
-        try
-        {
-            m_object->shedule_Update(time_delta);
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
+        Guarded("update", [&] { m_object->shedule_Update(time_delta); });
 }
 
 void CScriptBinder::save(NET_Packet& output_packet)
 {
     if (m_object)
-    {
-        try
-        {
-            m_object->save(&output_packet);
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
+        Guarded("save", [&] { m_object->save(&output_packet); });
 }
 
 void CScriptBinder::load(IReader& input_packet)
 {
     if (m_object)
-    {
-        try
-        {
-            m_object->load(&input_packet);
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
+        Guarded("load", [&] { m_object->load(&input_packet); });
 }
 
 BOOL CScriptBinder::net_SaveRelevant()
 {
+    BOOL result = FALSE;
     if (m_object)
-    {
-        try
-        {
-            return (m_object->net_SaveRelevant());
-        }
-        catch (...)
-        {
-            clear();
-        }
-    }
-    return (FALSE);
+        Guarded("net_save_relevant", [&] { result = m_object->net_SaveRelevant(); });
+    return result;
 }
 
 void CScriptBinder::net_Relcase(IGameObject* object)
 {
-    if (!m_object)
-        return;
-
-    try
-    {
-        m_object->net_Relcase(object->lua_game_object());
-    }
-    catch (...)
-    {
-        clear();
-    }
+    if (m_object)
+        Guarded("net_Relcase", [&] { m_object->net_Relcase(object->lua_game_object()); });
 }

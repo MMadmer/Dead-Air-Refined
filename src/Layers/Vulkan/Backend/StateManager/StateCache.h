@@ -2,7 +2,7 @@
 
 #include <shared_mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 template <class IDeviceState, class StateDecs>
 class CStateCache
@@ -45,6 +45,6 @@ private:
 extern CStateCache<gvk::RasterizerState, gvk::RasterizerDesc> RSManager;
 extern CStateCache<gvk::DepthStencilState, gvk::DepthStencilDesc> DSSManager;
 extern CStateCache<gvk::BlendState, gvk::BlendDesc> BSManager;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render
 
 #include "StateCacheImpl.h"

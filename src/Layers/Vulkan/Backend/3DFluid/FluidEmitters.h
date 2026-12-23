@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CFluidGrid;
 class CFluidData;
@@ -67,4 +67,4 @@ private:
 
     CFluidGrid* m_pGrid;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

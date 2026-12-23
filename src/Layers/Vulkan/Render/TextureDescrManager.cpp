@@ -3,10 +3,10 @@
 #include "TextureDescrManager.h"
 #include "ETextureParams.h"
 
-#include "xrCore/Threading/ParallelForEach.hpp"
+#include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCore/XMS/xms_assets.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // eye-params
 float r__dtex_range = 50;
@@ -392,4 +392,4 @@ BOOL CTextureDescrMngr::GetDetailTexture(const shared_str& tex_name, LPCSTR& res
     }
     return FALSE;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 static constexpr u32 GroupTexelDimension = 56;
 static constexpr u32 GroupTexelOverlap = 12;
@@ -36,4 +36,4 @@ void CRenderTarget::phase_hdao()
     context->CSSetUnorderedAccessViews(0, 1, &uav, &UAVInitialCounts);
     RCache.clear_CS_resources();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

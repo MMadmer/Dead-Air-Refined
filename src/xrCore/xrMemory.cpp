@@ -112,7 +112,7 @@ xrMemoryStatistics xrMemory::statistics() const
     return result;
 }
 
-XRCORE_API void vminfo(size_t* free, size_t* reserved, size_t* committed)
+void vminfo(size_t* free, size_t* reserved, size_t* committed)
 {
     const auto stats = Memory.statistics();
     *free = stats.virtualFree;
@@ -120,7 +120,7 @@ XRCORE_API void vminfo(size_t* free, size_t* reserved, size_t* committed)
     *committed = stats.virtualCommitted;
 }
 
-XRCORE_API void log_vminfo()
+void log_vminfo()
 {
     const auto stats = Memory.statistics();
     Msg("* [%s] VA: free[%zu MiB], largest[%zu MiB], reserved[%zu MiB], committed[%zu MiB]",
@@ -267,7 +267,7 @@ void xrMemory::mem_free(void* ptr, size_t alignment)
 }
 
 // xr_strdup
-XRCORE_API pstr xr_strdup(pcstr string)
+pstr xr_strdup(pcstr string)
 {
     VERIFY(string);
     const size_t len = xr_strlen(string) + 1;
@@ -356,12 +356,12 @@ void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept
     Memory.mem_free(ptr, static_cast<size_t>(alignment));
 }
 
-XRCORE_API void* xr_malloc(size_t size)
+void* xr_malloc(size_t size)
 {
     return Memory.mem_alloc(size);
 }
 
-XRCORE_API void* xr_realloc(void* ptr, size_t size)
+void* xr_realloc(void* ptr, size_t size)
 {
     return Memory.mem_realloc(ptr, size);
 }

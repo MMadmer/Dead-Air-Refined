@@ -2,7 +2,7 @@
 
 #include "xrUICore/Static/UIStatic.h"
 
-class XRUICORE_API CUIButton : public CUIStatic
+class CUIButton : public CUIStatic
 {
 protected:
     using inherited = CUIStatic;

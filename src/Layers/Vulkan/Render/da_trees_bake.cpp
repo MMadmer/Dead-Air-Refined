@@ -43,9 +43,9 @@
 #include <map>
 #include <optional>
 
-extern ENGINE_API float g_fov;
+extern float g_fov;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -2221,4 +2221,4 @@ void da_trees_bake_rebake()
     g_rebake = true;
     Msg("* [trees] every billboard bakes again next frame");
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

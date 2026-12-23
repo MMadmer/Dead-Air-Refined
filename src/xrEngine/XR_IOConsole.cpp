@@ -30,8 +30,8 @@ static Fcolor const tips_back_color    = color_rgba(20, 20, 20, 200);
 static Fcolor const tips_select_color  = color_rgba(90, 90, 140, 230);
 static Fcolor const tips_word_color    = color_rgba(5, 100, 56, 200);
 
-ENGINE_API CConsole* Console = nullptr;
-ENGINE_API int g_dar_debug_menu = 0;
+CConsole* Console = nullptr;
+int g_dar_debug_menu = 0;
 
 extern char const* const ioc_prompt;
 char const* const ioc_prompt = ">>>";

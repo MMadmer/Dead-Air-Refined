@@ -10,7 +10,7 @@
 #include <mutex>
 
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -261,4 +261,4 @@ void da_texload_game_end()
     s.game = {};
     s.load = {};
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace texture_residency
 {
@@ -184,10 +184,6 @@ void CResourceManager::DeleteGeom(const SGeometry* Geom)
     Msg("! ERROR: Failed to find compiled geometry-declaration");
 }
 
-void CResourceManager::DBG_VerifyGeoms()
-{
-}
-
 CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
 {
     // DBG_VerifyTextures	();
@@ -253,85 +249,6 @@ void CResourceManager::DBG_VerifyTextures()
 }
 #endif
 
-CMatrix* CResourceManager::_CreateMatrix(LPCSTR Name)
-{
-    R_ASSERT(Name && Name[0]);
-    if (0 == xr_stricmp(Name, "$null"))
-        return nullptr;
-
-    pstr N = pstr(Name);
-    map_Matrix::iterator I = m_matrices.find(N);
-    if (I != m_matrices.end())
-        return I->second;
-    else
-    {
-        CMatrix* M = xr_new<CMatrix>();
-        M->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-        M->ref_count = 1;
-        m_matrices.emplace(M->set_name(Name), M);
-        return M;
-    }
-}
-
-void CResourceManager::_DeleteMatrix(const CMatrix* M)
-{
-    if (0 == (M->dwFlags & xr_resource_flagged::RF_REGISTERED))
-        return;
-    pstr N = pstr(M->cName.c_str());
-    map_Matrix::iterator I = m_matrices.find(N);
-    if (I != m_matrices.end())
-    {
-        m_matrices.erase(I);
-        return;
-    }
-    Msg("! ERROR: Failed to find xform-def '%s'", M->cName.c_str());
-}
-
-void CResourceManager::ED_UpdateMatrix(LPCSTR Name, CMatrix* data)
-{
-    CMatrix* M = _CreateMatrix(Name);
-    *M = *data;
-}
-
-CConstant* CResourceManager::_CreateConstant(LPCSTR Name)
-{
-    R_ASSERT(Name && Name[0]);
-    if (0 == xr_stricmp(Name, "$null"))
-        return nullptr;
-
-    pstr N = pstr(Name);
-    map_Constant::iterator I = m_constants.find(N);
-    if (I != m_constants.end())
-        return I->second;
-    else
-    {
-        CConstant* C = xr_new<CConstant>();
-        C->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-        C->ref_count = 1;
-        m_constants.emplace(C->set_name(Name), C);
-        return C;
-    }
-}
-void CResourceManager::_DeleteConstant(const CConstant* C)
-{
-    if (0 == (C->dwFlags & xr_resource_flagged::RF_REGISTERED))
-        return;
-    pstr N = pstr(C->cName.c_str());
-    map_Constant::iterator I = m_constants.find(N);
-    if (I != m_constants.end())
-    {
-        m_constants.erase(I);
-        return;
-    }
-    Msg("! ERROR: Failed to find R1-constant-def '%s'", C->cName.c_str());
-}
-
-void CResourceManager::ED_UpdateConstant(LPCSTR Name, CConstant* data)
-{
-    CConstant* C = _CreateConstant(Name);
-    *C = *data;
-}
-
 bool cmp_tl(const std::pair<u32, ref_texture>& _1, const std::pair<u32, ref_texture>& _2)
 {
     return _1.first < _2.first;
@@ -361,74 +278,4 @@ void CResourceManager::_DeleteTextureList(const STextureList* L)
     Msg("! ERROR: Failed to find compiled list of textures");
 }
 
-SMatrixList* CResourceManager::_CreateMatrixList(SMatrixList& L)
-{
-    BOOL bEmpty = TRUE;
-    for (const ref_matrix& matrix : L)
-    {
-        if (matrix)
-        {
-            bEmpty = FALSE;
-            break;
-        }
-    }
-
-    if (bEmpty)
-        return nullptr;
-
-    for (SMatrixList* base : lst_matrices)
-    {
-        if (L.equal(*base))
-            return base;
-    }
-
-    SMatrixList* lst = lst_matrices.emplace_back(xr_new<SMatrixList>(L));
-    lst->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-
-    return lst;
-}
-void CResourceManager::_DeleteMatrixList(const SMatrixList* L)
-{
-    if (0 == (L->dwFlags & xr_resource_flagged::RF_REGISTERED))
-        return;
-    if (reclaim(lst_matrices, L))
-        return;
-    Msg("! ERROR: Failed to find compiled list of xform-defs");
-}
-
-SConstantList* CResourceManager::_CreateConstantList(SConstantList& L)
-{
-    BOOL bEmpty = TRUE;
-    for (const ref_constant_obsolette& constant : L)
-    {
-        if (constant)
-        {
-            bEmpty = FALSE;
-            break;
-        }
-    }
-
-    if (bEmpty)
-        return nullptr;
-
-    for (SConstantList* base : lst_constants)
-    {
-        if (L.equal(*base))
-            return base;
-    }
-
-    SConstantList* lst = lst_constants.emplace_back(xr_new<SConstantList>(L));
-    lst->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-
-    return lst;
-}
-void CResourceManager::_DeleteConstantList(const SConstantList* L)
-{
-    if (0 == (L->dwFlags & xr_resource_flagged::RF_REGISTERED))
-        return;
-    if (reclaim(lst_constants, L))
-        return;
-    Msg("! ERROR: Failed to find compiled list of r1-constant-defs");
-}
-
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

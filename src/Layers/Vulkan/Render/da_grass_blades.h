@@ -7,7 +7,7 @@
 // not grass.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -77,4 +77,4 @@ struct DaReedBed
 // out of the water by their own height. reload: a loaded grass is set up again with them at once (not while the level
 // goes).
 void da_grass_set_reed_beds(xr_vector<DaReedBed>&& beds, bool reload, float emerge);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

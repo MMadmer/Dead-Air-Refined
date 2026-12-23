@@ -2,7 +2,7 @@
 
 struct CUIDebugState;
 
-class XR_NOVTABLE XRUICORE_API CUIDebuggable
+class XR_NOVTABLE CUIDebuggable
 {
 public:
     virtual ~CUIDebuggable();
@@ -66,7 +66,7 @@ struct CUIDebugState
     }
 };
 
-class XRUICORE_API CUIDebugger final : public xray::editor::ide_tool, public CUIResetNotifier
+class CUIDebugger final : public xray::editor::ide_tool, public CUIResetNotifier
 {
     xr_vector<CUIDebuggable*> m_root_windows;
     CUIDebugState m_state;

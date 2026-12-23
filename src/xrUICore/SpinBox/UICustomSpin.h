@@ -14,7 +14,7 @@ class CUI3tButton;
 class CUIFrameLineWnd;
 class CUILines;
 
-class XRUICORE_API CUICustomSpin : public CUIWindow, public CUIOptionsItem
+class CUICustomSpin : public CUIWindow, public CUIOptionsItem
 {
 public:
     CUICustomSpin();

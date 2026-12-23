@@ -9,7 +9,7 @@
 #include <initializer_list>
 #include <utility>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
@@ -300,4 +300,4 @@ inline u32 window_strips(int ox, int oz, int nx, int nz, int n, bool valid, Rect
     return count;
 }
 } // namespace da_snow_gpu
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

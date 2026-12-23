@@ -37,29 +37,29 @@
 // a symbol nothing defines): the wave solver that clamps to it lives in CEnvironment, and the
 // engine cannot see a variable that belongs to the render DLL. It lives in xr_ioc_cmd.cpp with
 // ps_r__WallmarksOnSkeleton, which is shared the same way.
-extern ENGINE_API int ps_r__water_waves;
+extern int ps_r__water_waves;
 // The rest of the water ladder, shared the same way and for the same reason: the ripple window
 // and the rain rate are solved in CEnvironment, the targets and the shaders live here.
-extern ENGINE_API int ps_r__water_ripple;
-extern ENGINE_API int ps_r__visor_drops;
-extern ENGINE_API int ps_r__water_underwater;
-extern ENGINE_API int ps_r__water_caustics;
-extern ENGINE_API int ps_r__puddle_fill;
-extern ENGINE_API int ps_r__rain_quality;
+extern int ps_r__water_ripple;
+extern int ps_r__visor_drops;
+extern int ps_r__water_underwater;
+extern int ps_r__water_caustics;
+extern int ps_r__puddle_fill;
+extern int ps_r__rain_quality;
 // The rain LOOK knobs, defined with their comments in xr_ioc_cmd.cpp. They are session
 // overrides now, but a user.ltx from an earlier build still carries them and still executes
 // before the renderer comes up, so the preset sync re-applies the authored values below.
-extern ENGINE_API float ps_r__rain_len;
-extern ENGINE_API float ps_r__rain_width;
-extern ENGINE_API float ps_r__rain_bright;
-extern ENGINE_API float ps_r__rain_splash_bright;
-extern ENGINE_API float ps_r__rain_radius;
-extern ENGINE_API float ps_r__rain_splash;
-extern ENGINE_API float ps_r__rain_splash_time;
-extern ENGINE_API int ps_r__rain_drops;
-extern ENGINE_API int ps_shells_max;
+extern float ps_r__rain_len;
+extern float ps_r__rain_width;
+extern float ps_r__rain_bright;
+extern float ps_r__rain_splash_bright;
+extern float ps_r__rain_radius;
+extern float ps_r__rain_splash;
+extern float ps_r__rain_splash_time;
+extern int ps_r__rain_drops;
+extern int ps_shells_max;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 u32 ps_Preset = 2;
 const xr_token qpreset_token[] =
@@ -1442,10 +1442,9 @@ void xrRender_sync_preset_derived()
     // Unity HDRP's, the horizon with virtual shadow maps; grass to 100-200 m in open worlds; wet
     // ground, puddles and water reflections as far as the eye goes.
     //
-    // How far the sun casts. The game runs the cascaded path (the shaders are cascade shaders -
-    // must_enable_old_cascades), where the reach is the far cascade's box and the distance fade
-    // inside it, and those were a fixed 160 m and 140 m on every preset; r2_sun_far only moves
-    // the old single-map path. The fade ends at 7/8 of the far box, where the tuned 140/160 pair
+    // How far the sun casts. The reach is the far cascade's box and the distance fade inside it, and
+    // those were a fixed 160 m and 140 m on every preset; r2_sun_far moved the old single-map path,
+    // which is gone. The fade ends at 7/8 of the far box, where the tuned 140/160 pair
     // had it. Measured at 1080p, Extreme: the longer boxes cost +0.1 ms in the sun pass, a 4096
     // map on top of them +2.9 ms - so the maps stay as they were.
     //
@@ -1457,8 +1456,6 @@ void xrRender_sync_preset_derived()
     static constexpr float sun_cascade_mid_by_preset[] = {40.f, 50.f, 60.f, 75.f, 95.f};
     static constexpr float sun_cascade_far_by_preset[] = {160.f, 200.f, 240.f, 300.f, 360.f};
     static constexpr u32 smapsize_by_preset[] = {1024, 1536, 2048, 2048, 2048};
-    // The old single-map path (r2_shadow_cascede_old): its one far map, pinned at 100 before.
-    static constexpr float sun_far_by_preset[] = {100.f, 150.f, 200.f, 250.f, 350.f};
     // How far grass casts into those cascades, metres. Pinned at 40 before. Grass is fed per blade
     // into the near pass, so this is the one genuinely expensive shadow distance (the sibling
     // measured 5.05 ms -> 2.42 ms cutting it back). Equal to the middle box above, rung for rung.
@@ -1581,7 +1578,6 @@ void xrRender_sync_preset_derived()
     // must not keep it off.
     ps_r2_lensdirt = 1;
     ps_r2_smapsize = smapsize_by_preset[ps_Preset];
-    ps_r2_sun_far = sun_far_by_preset[ps_Preset];
     ps_r__sun_cascade_mid = sun_cascade_mid_by_preset[ps_Preset];
     ps_r__sun_cascade_far = sun_cascade_far_by_preset[ps_Preset];
     ps_r__sun_shadow_fade = ps_r__sun_cascade_far * 0.875f;
@@ -2495,4 +2491,4 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r2_mt_calculate",    &ps_r2_mt_calculate, 0, 1);
     CMD4(CCC_Integer, "r2_mt_render",       &ps_r2_mt_render,    0, 1);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

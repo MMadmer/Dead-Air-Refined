@@ -11,5 +11,5 @@
 // sprays around them are not in the list and are untouched.
 
 // Comma-separated effect names; nullptr or empty clears the list.
-ENGINE_API void da_particle_suppress_set(pcstr names);
-ENGINE_API bool da_particle_suppressed(pcstr name);
+void da_particle_suppress_set(pcstr names);
+bool da_particle_suppressed(pcstr name);

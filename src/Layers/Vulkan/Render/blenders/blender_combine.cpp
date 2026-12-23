@@ -4,7 +4,7 @@
 #include "blender_combine.h"
 #include "blender_da_ssr.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CBlender_fxaa::Compile(CBlender_Compile& C)
 {
@@ -393,4 +393,4 @@ void CBlender_combine_msaa::Compile(CBlender_Compile& C)
     }
     RImplementation.m_MSAASample = -1;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -68,10 +68,6 @@ public:
         aTransform.translate_over(Translate1);
         aTransform.mulA_43(Transform);
 
-        // transform.translate_add
-        // normalTransform=oMatrix4x4(dGeomGetRotation(dGeomTransformGetGeom(geom)))*normalTransform;
-        // oMatrix4x4 meshTransform(normalTransform);
-
     }
     static inline void DMXPStoFMX(const dReal* R, const dReal* pos, Fmatrix& aTransform)
     {

@@ -217,7 +217,7 @@ void CLevel::OnFrame()
     {
         R_ASSERT(m_map_manager);
         Device.add_to_seq_parallel(
-            fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
+            MakeDelegate<&CMapManager::Update>(m_map_manager));
     }
     else
         MapManager().Update();
@@ -242,7 +242,7 @@ void CLevel::OnFrame()
     {
         R_ASSERT(m_level_sound_manager);
         Device.add_to_seq_parallel(
-            fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
+            MakeDelegate<&CLevelSoundManager::Update>(m_level_sound_manager));
     }
     else
         m_level_sound_manager->Update();
@@ -312,7 +312,6 @@ void CLevel::OnRender()
         return;
     BulletManager().Render();
 
-    GEnv.Render->AfterWorldRender(); //--#SM+#-- +SecondVP+
     WorldRendered(true);
 
     HUD().RenderUI();

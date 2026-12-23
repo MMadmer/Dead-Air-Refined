@@ -53,22 +53,22 @@ struct DaLoadingLayer
 
 using DaLoadingScene = xr_vector<DaLoadingLayer>;
 
-extern ENGINE_API int psLoadingScreenAsync;
+extern int psLoadingScreenAsync;
 // loading_screen_capture <frames>: the presenter saves its own frames (QA)
-extern ENGINE_API int psLoadingScreenCapture;
+extern int psLoadingScreenCapture;
 
 // The presenter can show the loading screen now: it is on, and there is a window to lie over.
-ENGINE_API bool da_loading_presenter_usable();
+bool da_loading_presenter_usable();
 // The renderer's device is there: a backend that gets ready by itself starts now, so that the first loading waits for
 // nothing of it. Otherwise the first publish starts it.
-ENGINE_API void da_loading_presenter_prepare();
+void da_loading_presenter_prepare();
 // The layers of the screen, from the main thread; the first publish of a loading shows the window.
-ENGINE_API void da_loading_presenter_publish(const DaLoadingScene& scene);
+void da_loading_presenter_publish(const DaLoadingScene& scene);
 // The loading's progress, 0..1, as it comes.
-ENGINE_API void da_loading_presenter_progress(float progress);
+void da_loading_presenter_progress(float progress);
 // The game shows its own frames again: the window goes, a video's sound fades out.
-ENGINE_API void da_loading_presenter_hide();
-ENGINE_API bool da_loading_presenter_shown();
+void da_loading_presenter_hide();
+bool da_loading_presenter_shown();
 // The application's end: the thread and its device go.
 void da_loading_presenter_shutdown();
 
@@ -94,6 +94,6 @@ public:
 };
 
 using DaLoadingBackendFactory = DaLoadingBackend* (*)();
-ENGINE_API void da_loading_presenter_register(DaLoadingBackendFactory factory);
+void da_loading_presenter_register(DaLoadingBackendFactory factory);
 // The music's volume a video of the screen plays at, 0..1.
-ENGINE_API float da_loading_presenter_volume();
+float da_loading_presenter_volume();

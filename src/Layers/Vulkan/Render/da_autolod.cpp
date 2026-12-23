@@ -12,7 +12,7 @@
 #include <mutex>
 #include <thread>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Raise when the reducer's output or the cache's layout changes.
 constexpr u32 kAutoLodVersion = 1;
@@ -351,11 +351,8 @@ void da_autolod_frame_begin()
         }
         else
             L->state = -1;
-        // The source data is no longer needed.
-        L->pos = {};
-        L->attr = {};
-        L->bones = {};
-        L->idx = {};
+        // Neither the source nor the chain is read again.
+        xr_release(L->indices, L->pos, L->attr, L->bones, L->idx);
         da_autolod_release(L);
     }
 }
@@ -449,4 +446,4 @@ void da_autolod_destroy()
         da_autolod_release(L);
     g.done.clear();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

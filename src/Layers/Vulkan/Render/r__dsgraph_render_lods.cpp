@@ -5,7 +5,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern float r_ssaLOD_A;
 extern float r_ssaLOD_B;
@@ -162,4 +162,4 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
     if (_clear)
         mapLOD.clear();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

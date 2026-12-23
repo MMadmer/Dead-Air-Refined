@@ -23,7 +23,7 @@
 
 #include <bit>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 float ps_r__voxel_detail = 1.f;
 
@@ -906,4 +906,4 @@ bool da_voxel_rays(DaVoxelRays& out, xr_vector<DaVoxelChunk>& chunks)
     out = {g.vb, g.ib, g.mats.buf, g.ids.unorm};
     return true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

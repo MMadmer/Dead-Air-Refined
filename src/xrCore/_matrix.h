@@ -530,6 +530,6 @@ inline bool _valid(const Fmatrix& m)
         && _valid(m.k) && _valid(m._34_) && _valid(m.c) && _valid(m._44_);
 }
 
-extern XRCORE_API Fmatrix Fidentity;
+extern Fmatrix Fidentity;
 
 #endif

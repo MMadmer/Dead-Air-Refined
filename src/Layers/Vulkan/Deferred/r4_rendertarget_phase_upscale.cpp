@@ -9,7 +9,7 @@
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 #include "da_upscaler.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -146,4 +146,4 @@ void CRenderTarget::phase_upscale()
     SSManager.UseSceneBias(RCache.context_id, false);
     RCache.set_xform_project(Device.mProject);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

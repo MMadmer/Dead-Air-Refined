@@ -11,7 +11,8 @@
 #include <cstring>
 #include <mutex>
 #include <numeric>
-#include <unordered_map>
+
+#include <parallel_hashmap/phmap.h>
 
 namespace da_mesh
 {
@@ -232,7 +233,7 @@ void Builder::weld()
     {
         size_t operator()(const Key& k) const { return (size_t(k.x) * 73856093u) ^ (size_t(k.y) * 19349663u) ^ (size_t(k.z) * 83492791u); }
     };
-    std::unordered_map<Key, u32, Hash> map;
+    phmap::flat_hash_map<Key, u32, Hash> map;
     map.reserve(in.vertex_count);
     pos_of.resize(in.vertex_count);
     for (u32 v = 0; v < in.vertex_count; ++v)
@@ -390,7 +391,7 @@ std::vector<std::vector<u32>> Builder::group(const std::vector<u32>& level)
     std::sort(keyed.begin(), keyed.end());
     keyed.erase(std::unique(keyed.begin(), keyed.end()), keyed.end());
     // Shared edges per pair of clusters.
-    std::unordered_map<u64, u32> shared;
+    phmap::flat_hash_map<u64, u32> shared;
     DisjointSet islands(count);
     for (size_t i = 0; i < keyed.size();)
     {
@@ -453,7 +454,7 @@ void Builder::reduce(const std::vector<u32>& children, u32 group_id, const std::
     std::vector<u32> table = merged;
     std::sort(table.begin(), table.end());
     table.erase(std::unique(table.begin(), table.end()), table.end());
-    std::unordered_map<u32, u32> local;
+    phmap::flat_hash_map<u32, u32> local;
     local.reserve(table.size());
     for (u32 i = 0; i < table.size(); ++i)
         local.emplace(table[i], i);
@@ -671,7 +672,7 @@ void Builder::run()
     // Out: each cluster's vertex table in first-use order and its triangles by it.
     out.levels = levels;
     out.clusters.reserve(clusters.size());
-    std::unordered_map<u32, u32> local;
+    phmap::flat_hash_map<u32, u32> local;
     for (Work& w : clusters)
     {
         DagCluster c;

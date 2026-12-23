@@ -24,15 +24,11 @@ struct CObjectSpaceData
     thread_local static xr_vector<ISpatial*> r_spatial;
 };
 
-struct hdrCFORM;
-class XRCDB_API CObjectSpace : protected CObjectSpaceData, public Noncopyable
+class CObjectSpace : protected CObjectSpaceData, public Noncopyable
 {
     ISpatial_DB* SpatialSpace{};
     CDB::MODEL Static;
     Fbox m_BoundingVolume;
-    // The game's cache callbacks of the level's load, for a change of the model after it (Edit).
-    CDB::serialize_callback* m_serialize{};
-    CDB::deserialize_callback* m_deserialize{};
 
 public:
 #ifdef DEBUG
@@ -55,35 +51,16 @@ public:
     CObjectSpace(ISpatial_DB* spatialSpace);
     ~CObjectSpace();
 
-    void Load  (CDB::build_callback build_callback,
-                CDB::serialize_callback serialize_callback,
-                CDB::deserialize_callback deserialize_callback,
-                CDB::remapping_materials_callback remapping_materials_callback);
-
-    void Load  (LPCSTR path, LPCSTR fname, CDB::build_callback build_callback,
-                CDB::serialize_callback serialize_callback,
-                CDB::deserialize_callback deserialize_callback,
-                CDB::remapping_materials_callback remapping_materials_callback);
-
-    void Load  (IReader* R, CDB::build_callback build_callback,
-                CDB::serialize_callback serialize_callback,
-                CDB::deserialize_callback deserialize_callback,
-                CDB::remapping_materials_callback remapping_materials_callback,
-                u32 knownSourceCrc = 0);
-
-    void Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
-                CDB::build_callback build_callback,
-                CDB::serialize_callback serialize_callback,
-                CDB::deserialize_callback deserialize_callback,
-                CDB::remapping_materials_callback remapping_materials_callback,
-                IReader* cacheStream = nullptr);
+    // The level's collision (level.cform) with what the modules add to it. The game puts its own material numbers into the
+    // triangles: by the numbers of the file, or by the names a file that lists its materials gives them.
+    void Load(CDB::build_callback* by_number, CDB::remapping_materials_callback* by_name);
 
     // A change of the level's collision once the renderer knows the level's visuals (the upgraded trees standing in
     // for the stock ones, da_trees.cpp): the triangles of `removed` (ascending indices) left out, `tris` over `verts`
-    // added (their materials already the game's indices), the model built again - or read back from the level's cache
-    // of changed models, keyed by the base model's crc and `hash`. Every triangle index of the model changes: run it
-    // before anything keeps one (the renderer's ground, snow and grass load after it; the physics world is made later).
-    void Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& verts, const xr_vector<CDB::TRI>& tris, u32 hash);
+    // added (their materials already the game's indices), the model built again. Every triangle index of the model
+    // changes: run it before anything keeps one (the renderer's ground, snow and grass load after it; the physics world
+    // is made later).
+    void Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& verts, const xr_vector<CDB::TRI>& tris);
 
     // The voxel terrain beside the static model (docs/dead-air/VOXEL_TERRAIN.md, "Collision"): every query of the space
     // meets it. `box` is the terrain's, the space's bounds take it in. Null takes it off.

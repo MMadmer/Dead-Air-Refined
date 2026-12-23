@@ -39,6 +39,8 @@
 #include <unordered_set>
 #include <vector>
 
+#include <parallel_hashmap/phmap.h>
+
 namespace gvk::impl
 {
 using u8 = std::uint8_t;
@@ -46,6 +48,14 @@ using u16 = std::uint16_t;
 using u32 = std::uint32_t;
 using u64 = std::uint64_t;
 using i32 = std::int32_t;
+
+// A table whose key is a hash of what the value was made from: nothing is left to mix.
+struct KeyIsHash
+{
+    size_t operator()(u64 key) const noexcept { return key; }
+};
+template <class Value>
+using ByHash = phmap::flat_hash_map<u64, Value, KeyIsHash>;
 
 class Device;
 class Context;
@@ -258,6 +268,8 @@ public:
         Allocation& out);
     void Free(const Allocation& allocation); // call through DeferredReleaser when the GPU may still use it
     u64 BytesInUse(u32 heap) const;
+    // What the renderer holds in system memory for the card to read or to write.
+    u64 SystemBytes() const;
     // Video memory in blocks (their size and what is suballocated in them) and in allocations of their own.
     void Census(u64& blocks, u64& used, u64& own) const;
     // The local blocks by kind (Block::kind): their count, size and what is placed in them.
@@ -367,6 +379,8 @@ public:
     bool Init(Device* device, u32 family, VkQueue queue, std::mutex* queueLock, bool transferQueue);
     void Shutdown();
     void UploadBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void* data, VkDeviceSize size);
+    // A part of a buffer that was made without data.
+    void FillBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void* data, VkDeviceSize size);
     // The whole buffer to zero (Direct3D 11 buffers start zeroed) without staging memory.
     void ZeroBuffer(VkBuffer dst);
     // Texture subresources from gvk::SubresourceData; the image goes from UNDEFINED to `finalLayout`.
@@ -376,6 +390,9 @@ public:
     void InitialLayout(Resource& texture, VkImageLayout finalLayout, bool clear);
     // Submits pending copies; returns the timeline value the graphics queue must wait for (0 = none pending).
     u64 Flush();
+    // Once a frame: the pages the card has read go back, and after a while of no uploads the spare ones too.
+    void Recycle();
+    VkDeviceSize PageBytes();
     Timeline& timeline() { return m_timeline; }
     bool TransferQueue() const { return m_transfer; }
     u64 LastSubmitted() const { return m_lastSubmitted.load(std::memory_order_acquire); }
@@ -383,6 +400,7 @@ public:
 private:
     UploadAlloc Staging(VkDeviceSize size, VkDeviceSize alignment);
     VkCommandBuffer Recording();
+    bool TakeFinishedPages();
     Device* m_device = nullptr;
     u32 m_family = 0;
     VkQueue m_queue = VK_NULL_HANDLE;
@@ -396,6 +414,7 @@ private:
     VkCommandBuffer m_cmd = VK_NULL_HANDLE;
     std::vector<UploadPage*> m_pagesInFlight; // (page->frame holds the timeline value it waits for)
     std::vector<UploadPage*> m_freePages;
+    u64 m_idleFrames = 0;
     UploadPage* m_page = nullptr;
     VkDeviceSize m_pageOffset = 0;
     VkDeviceSize m_pendingBytes = 0;
@@ -470,8 +489,8 @@ public:
 private:
     Device* m_device = nullptr;
     std::mutex m_lock;
-    std::unordered_map<u64, SetLayout*> m_sets;
-    std::unordered_map<u64, PipelineLayout*> m_layouts;
+    ByHash<SetLayout*> m_sets;
+    ByHash<PipelineLayout*> m_layouts;
     const SetLayout* m_empty = nullptr;
 };
 
@@ -1187,7 +1206,7 @@ private:
     struct Worker;
     VkPipeline CreateGraphics(const GraphicsPipelineDesc& desc, const PipelineLayout* layout);
     VkPipeline LinkGraphics(const GraphicsPipelineDesc& desc, u64 hash, const PipelineLayout* layout);
-    VkPipeline Library(std::unordered_map<u64, VkPipeline>& map, u64 key, const std::function<VkPipeline()>& create);
+    VkPipeline Library(ByHash<VkPipeline>& map, u64 key, const std::function<VkPipeline()>& create);
     const PipelineLayout* PartialLayout(const PipelineLayout* full, bool preRaster);
     void WorkerLoop();
 
@@ -1210,8 +1229,8 @@ private:
     std::atomic<bool> m_cacheLost{false}; // the driver faulted inside it: neither used, saved nor destroyed
     std::wstring m_path;
     std::shared_mutex m_lock;
-    std::unordered_map<u64, VkPipeline> m_pipelines;
-    std::unordered_map<u64, VkPipeline> m_vertexInput, m_preRaster, m_fragment, m_output; // libraries
+    ByHash<VkPipeline> m_pipelines;
+    ByHash<VkPipeline> m_vertexInput, m_preRaster, m_fragment, m_output; // libraries
     std::vector<VkPipeline> m_retired; // fast-linked pipelines an optimized one replaced
     Worker* m_worker = nullptr;
     std::atomic<u64> m_generation{0};
@@ -1706,7 +1725,7 @@ public:
     void Marker(const wchar_t* name);
     // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write). They
     // stay until a view, sampler or buffer they may name goes (Device::descriptorEpoch) or the cache fills.
-    std::unordered_map<u64, VkDescriptorSet> setCache;
+    ByHash<VkDescriptorSet> setCache;
     u64 setCacheEpoch = 0;
     void FlushSetCache(u64 epoch);
     // Pipeline layouts by the stages' set layouts, direct-mapped: no lock and no hash map per pipeline change.
@@ -1973,10 +1992,10 @@ public:
 
     // State object caches.
     std::mutex stateLock;
-    std::unordered_map<u64, BlendState*> blendStates;
-    std::unordered_map<u64, DepthStencilState*> depthStates;
-    std::unordered_map<u64, RasterizerState*> rasterStates;
-    std::unordered_map<u64, SamplerState*> samplerStates;
+    ByHash<BlendState*> blendStates;
+    ByHash<DepthStencilState*> depthStates;
+    ByHash<RasterizerState*> rasterStates;
+    ByHash<SamplerState*> samplerStates;
     std::atomic<u32> nextSamplerId{1};
     std::atomic<u64> nextObjectId{1};
 
@@ -2000,7 +2019,7 @@ public:
 
     // Every resource with video memory of its own, for the census of what holds the memory (vk_native.cpp).
     std::mutex censusLock;
-    std::unordered_set<Resource*> census;
+    phmap::flat_hash_set<Resource*> census;
     void Counted(Resource& r);
     void Uncounted(Resource& r);
 
@@ -2047,8 +2066,10 @@ private:
     friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     friend void EndSwapChain(gvk::SwapChain* chain);
+    friend void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(const char* name));
     // `last`: the chain's provider makes none after it.
     void DestroyNative(bool last = false);
+    bool CreateSurface();
     HRESULT CreateBackBuffer();
     bool Acquire();
     std::atomic<ULONG> m_refs{1};

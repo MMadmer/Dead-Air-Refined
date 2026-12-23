@@ -6,7 +6,7 @@ class CUITabButton;
 
 using TABS_VECTOR = xr_vector<CUITabButton*>;
 
-class XRUICORE_API CUITabControl : public CUIWindow, public CUIOptionsItem
+class CUITabControl : public CUIWindow, public CUIOptionsItem
 {
     using inherited = CUIWindow;
 

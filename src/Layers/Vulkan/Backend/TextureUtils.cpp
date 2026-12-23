@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "TextureUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace TextureUtils
 {
@@ -143,4 +143,4 @@ gvk::LegacyFormat ConvertTextureFormat(gvk::Format dx11FMT)
     return gvk::FMT_UNKNOWN;
 }
 } // namespace TextureUtils
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

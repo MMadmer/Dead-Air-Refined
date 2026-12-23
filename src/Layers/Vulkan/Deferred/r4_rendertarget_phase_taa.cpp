@@ -3,7 +3,7 @@
 
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
@@ -96,4 +96,4 @@ void CRenderTarget::phase_velocity_debug()
     RCache.set_Geometry(g_combine);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

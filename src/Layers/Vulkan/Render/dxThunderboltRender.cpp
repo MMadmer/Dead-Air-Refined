@@ -5,7 +5,7 @@
 #include "dxThunderboltDescRender.h"
 #include "dxLensFlareRender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 dxThunderboltRender::dxThunderboltRender()
 {
@@ -107,4 +107,4 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
     RCache.set_ZFunc(gvk::CMP_LESSEQUAL);
     RCache.Render(gvk::PT_TRIANGLELIST, VS_Offset + 4, 0, 4, 0, 2);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

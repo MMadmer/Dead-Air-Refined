@@ -99,32 +99,32 @@ struct SPrecipState
     bool thunder_ok = true;
 };
 
-ENGINE_API const SSnowField* da_snow_field();  // null without a bake (no level, underground level)
-ENGINE_API u32 da_snow_field_stamp();           // changes on every new bake or reset
-ENGINE_API void da_snow_field_set(SSnowField&& field);
-ENGINE_API void da_snow_field_reset();
+const SSnowField* da_snow_field();  // null without a bake (no level, underground level)
+u32 da_snow_field_stamp();           // changes on every new bake or reset
+void da_snow_field_set(SSnowField&& field);
+void da_snow_field_reset();
 // A reader off the main thread holds the field while it reads it: da_snow_field_set and da_snow_field_reset wait for
 // it to end. False, and nothing held, when the field is not the one of `stamp` any more.
-ENGINE_API bool da_snow_field_read_begin(u32 stamp);
-ENGINE_API void da_snow_field_read_end();
+bool da_snow_field_read_begin(u32 stamp);
+void da_snow_field_read_end();
 
-ENGINE_API const SSnowFrame& da_snow_frame();   // valid after da_snow_frame_update() of this frame
-ENGINE_API void da_snow_frame_update();          // once per frame on the main thread, before rendering
+const SSnowFrame& da_snow_frame();   // valid after da_snow_frame_update() of this frame
+void da_snow_frame_update();          // once per frame on the main thread, before rendering
 
 // Thread-safe, during the frame's updates. False when the frame's list is full and the stamp was dropped.
-ENGINE_API bool da_snow_stamp_add(const SSnowStamp& stamp);
+bool da_snow_stamp_add(const SSnowStamp& stamp);
 // How many more stamps this frame's list takes now (thread-safe; others may add meanwhile).
-ENGINE_API u32 da_snow_stamps_room();
-ENGINE_API const xr_vector<SSnowStamp>& da_snow_stamps();       // the previous frame's complete list
-ENGINE_API void da_snow_stamps_publish();                       // once per frame (device.cpp, by FrameMove)
+u32 da_snow_stamps_room();
+const xr_vector<SSnowStamp>& da_snow_stamps();       // the previous frame's complete list
+void da_snow_stamps_publish();                       // once per frame (device.cpp, by FrameMove)
 
 // CPU replica of the season snow (no trails): depth (m) and the snow surface y at a world position.
-ENGINE_API float da_snow_depth_at(float x, float z);
+float da_snow_depth_at(float x, float z);
 // The same without the overhangs' shelter: the snow lying on a cover's top (a roof's, a trailer's) - the shells'.
-ENGINE_API float da_snow_open_depth_at(float x, float z);
-ENGINE_API float da_snow_surface_y(float x, float z);
+float da_snow_open_depth_at(float x, float z);
+float da_snow_surface_y(float x, float z);
 
-ENGINE_API const SPrecipState& da_precip();
+const SPrecipState& da_precip();
 
 // ---- Additions of the WORLD stage (docs/dead-air/WINTER.md) ---------------------------------------
 
@@ -170,10 +170,10 @@ struct SSnowTargets
     }
     float depth_at(u32 c, float day) const { return std::min(std::max(depth[c].at(day), 0.f), cap); }
 };
-ENGINE_API const SSnowTargets& da_snow_targets();
+const SSnowTargets& da_snow_targets();
 
 // Depth of a texel of the field under the class scalars S/Mc (the formula of SSnowField, without trails).
-ENGINE_API float da_snow_texel_depth(const SSnowField& field, size_t index, const Fvector4& S, const Fvector4& Mc);
+float da_snow_texel_depth(const SSnowField& field, size_t index, const Fvector4& S, const Fvector4& Mc);
 
 // xrEngine internal: the precipitation phase of this frame (CEnvironment::OnFrame, after the weather
 // lerp and before the rain and the lightning) and the QA console commands (registered once).

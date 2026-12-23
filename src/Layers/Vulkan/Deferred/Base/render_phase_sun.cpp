@@ -11,7 +11,7 @@
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void render_sun::init()
 {
@@ -103,12 +103,10 @@ void render_sun::decide_maps()
     m_smap_stagger = kept && drawn > 1;
 }
 
-bool da_sun_maps_kept() { return ps_r__sun_cache_ms > 0 && RImplementation.o.support_rt_arrays; }
+bool da_sun_maps_kept() { return ps_r__sun_cache_ms > 0; }
 
 bool da_sun_cascade_renders(u32 cascade)
 {
-    if (RImplementation.o.oldshadowcascades)
-        return true;
     const render_sun& s = RImplementation.r_sun;
     return s.o.active && cascade < R__NUM_SUN_CASCADES && s.m_smap_render[cascade];
 }
@@ -498,10 +496,6 @@ void render_sun::render()
                 RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
             }
 
-            if (!RImplementation.o.support_rt_arrays)
-            {
-                accumulate_cascade(cascade_ind);
-            }
         }
     };
 
@@ -520,36 +514,33 @@ void render_sun::flush()
     if (!o.active)
         return;
 
-    if (RImplementation.o.support_rt_arrays)
+    for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
     {
-        for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
+        // A frame that logs its anatomy (r__gpu_log) executes the cascade's map apart from its accumulation, the
+        // only way to time the two: a timestamp goes on the immediate context, the list records both. The list's
+        // end resets its context's state, and its backend cache with it.
+        if (GpuTimers.detailed())
         {
-            // A frame that logs its anatomy (r__gpu_log) executes the cascade's map apart from its accumulation, the
-            // only way to time the two: a timestamp goes on the immediate context, the list records both. The list's
-            // end resets its context's state, and its backend cache with it.
-            if (GpuTimers.detailed())
+            CBackend& map = RImplementation.get_context(contexts_ids[cascade_ind]).cmd_list;
             {
-                CBackend& map = RImplementation.get_context(contexts_ids[cascade_ind]).cmd_list;
+                CGpuTimerScope gpu_map(CGpuTimers::Slot(CGpuTimers::SunMap0 + cascade_ind));
+                map.submit();
+            }
+            map.Invalidate();
+            // The exact early-out's depth ranges apart from the accumulation, to be timed.
+            if (RImplementation.Target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
+            {
                 {
-                    CGpuTimerScope gpu_map(CGpuTimers::Slot(CGpuTimers::SunMap0 + cascade_ind));
+                    CGpuTimerScope gpu_mm(CGpuTimers::SunMinMax);
+                    RImplementation.Target->gvk_sun_minmax(map, cascade_ind);
                     map.submit();
                 }
                 map.Invalidate();
-                // The exact early-out's depth ranges apart from the accumulation, to be timed.
-                if (RImplementation.Target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
-                {
-                    {
-                        CGpuTimerScope gpu_mm(CGpuTimers::SunMinMax);
-                        RImplementation.Target->gvk_sun_minmax(map, cascade_ind);
-                        map.submit();
-                    }
-                    map.Invalidate();
-                    m_gvk_mm_done[cascade_ind] = true;
-                }
+                m_gvk_mm_done[cascade_ind] = true;
             }
-            CGpuTimerScope gpu_accum(CGpuTimers::Slot(CGpuTimers::SunAccum0 + cascade_ind));
-            accumulate_cascade(cascade_ind);
         }
+        CGpuTimerScope gpu_accum(CGpuTimers::Slot(CGpuTimers::SunAccum0 + cascade_ind));
+        accumulate_cascade(cascade_ind);
     }
 
     auto &cmd_list_imm = RImplementation.get_imm_context().cmd_list;
@@ -602,4 +593,4 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
     RCache.Invalidate();
     RImplementation.release_context(dsgraph.context_id);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

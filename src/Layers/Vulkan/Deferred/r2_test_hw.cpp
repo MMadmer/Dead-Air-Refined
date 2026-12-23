@@ -5,7 +5,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -14,13 +14,16 @@ constexpr u32 HARDWARE_CACHE_VERSION = 1;
 
 bool GetHardwareSignature(u32& signature)
 {
-    std::vector<gvk::AdapterDesc> adapters;
-    if (!gvk::EnumerateAdapters(adapters) || adapters.empty())
+    const auto& adapters = gvk::Adapters();
+    if (adapters.empty())
         return false;
 
     signature = crc32(&HARDWARE_CACHE_VERSION, sizeof(HARDWARE_CACHE_VERSION));
-    for (const gvk::AdapterDesc& description : adapters)
+    for (gvk::AdapterDesc description : adapters)
+    {
+        description.AdapterLuid = {}; // another one at every boot
         signature = crc32(&description, sizeof(description), signature);
+    }
     const u32 adapterCount = u32(adapters.size());
     signature = crc32(&adapterCount, sizeof(adapterCount), signature);
     return true;
@@ -88,9 +91,9 @@ void GetVulkanCache(string_path& cachePath, u32& signature)
 
 bool ProbeVulkan(pstr reason, size_t reasonSize)
 {
-    // Adapter 0, the one the renderer creates its device on (HW.cpp CreateD3D).
-    std::vector<gvk::AdapterDesc> adapters;
-    if (!gvk::EnumerateAdapters(adapters) || adapters.empty())
+    // Adapter 0, the one the renderer creates its device on (CHW::CreateDevice).
+    const auto& adapters = gvk::Adapters();
+    if (adapters.empty())
     {
         xr_strcpy(reason, reasonSize, "no Vulkan adapter");
         return false;
@@ -119,4 +122,4 @@ bool xrRender_test_vulkan(pstr reason, size_t reasonSize)
     SaveCachedPass(cachePath, signature);
     return true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

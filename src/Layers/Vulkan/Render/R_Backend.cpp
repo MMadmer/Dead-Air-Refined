@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRenderBase::CreateQuadIB()
 {
@@ -30,4 +30,4 @@ void CRenderBase::CreateQuadIB()
     }
     QuadIB.Unmap(true); // upload index data
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

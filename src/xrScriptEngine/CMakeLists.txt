@@ -1,19 +1,9 @@
-add_library(xrScriptEngine)
+add_library(xrScriptEngine OBJECT)
 
 target_sources_grouped(
     TARGET xrScriptEngine
     NAME "Debug"
     FILES
-    mslotutils.h
-    script_callStack.cpp
-    script_callStack.hpp
-    script_debugger.cpp
-    script_debugger.hpp
-    script_debugger_messages.hpp
-    script_debugger_threads.cpp
-    script_debugger_threads.hpp
-    script_lua_helper.cpp
-    script_lua_helper.hpp
     script_profiler.cpp
     script_profiler.hpp
     script_profiler_portions.hpp
@@ -25,6 +15,7 @@ target_sources_grouped(
     FILES
     BindingsDumper.cpp
     BindingsDumper.hpp
+    FlatMapConverter.hpp
     Functor.hpp
     script_engine.cpp
     script_engine.hpp
@@ -78,14 +69,6 @@ target_sources_grouped(
     script_thread.hpp
 )
 
-target_sources_grouped(
-    TARGET xrScriptEngine
-    NAME "Thread\\StackTracker"
-    FILES
-    script_stack_tracker.cpp
-    script_stack_tracker.hpp
-)
-
 target_include_directories(xrScriptEngine
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -98,27 +81,11 @@ target_link_libraries(xrScriptEngine
     xrLuabind
 
     PRIVATE
-    xrAPI
     xrCore
     xrLuaFix
-)
-
-target_compile_definitions(xrScriptEngine
-    PRIVATE
-    XRSCRIPTENGINE_EXPORTS
-)
-
-set_target_properties(xrScriptEngine PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrScriptEngine
     PRIVATE
     pch.hpp
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrScriptEngine LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

@@ -7,7 +7,7 @@
 #include "IRenderable.h"
 #include "xrCore/_bitwise.h"
 
-class ENGINE_API CPS_Instance : public SpatialBase, public ScheduledBase, public RenderableBase
+class CPS_Instance : public SpatialBase, public ScheduledBase, public RenderableBase
 {
     friend class IGame_Persistent;
 

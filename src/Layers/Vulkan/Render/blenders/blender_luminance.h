@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_luminance : public IBlender
 {
@@ -13,4 +13,4 @@ public:
     CBlender_luminance();
     ~CBlender_luminance() override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

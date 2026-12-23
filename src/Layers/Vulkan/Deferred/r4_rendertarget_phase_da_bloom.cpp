@@ -12,7 +12,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "xrEngine/IGame_Persistent.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -117,4 +117,4 @@ void CRenderTarget::phase_da_bloom(bool opaque_grab)
     m_da_bloom_frame = Device.dwFrame;
     m_da_bloom_ran = true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

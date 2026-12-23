@@ -2,7 +2,7 @@
 #pragma hdrstop
 #include "DetailManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace detail_manager
 {
@@ -44,9 +44,9 @@ void CDetailManager::hw_Load_Geom()
     using namespace detail_manager;
 
     // Analyze batch-size
-    hw_BatchSize = (u32(HW.Caps.geometry.dwRegisters) - c_hdr) / c_size;
+    hw_BatchSize = (VertexConstantRegisters - c_hdr) / c_size;
     clamp<size_t>(hw_BatchSize, 0, 64);
-    Msg("* [DETAILS] VertexConsts(%u), Batch(%zu)", u32(HW.Caps.geometry.dwRegisters), hw_BatchSize);
+    Msg("* [DETAILS] VertexConsts(%u), Batch(%zu)", VertexConstantRegisters, hw_BatchSize);
 
     // A batch of 61 bushes used to be drawn from 61 baked copies of the same mesh, each
     // vertex carrying its copy number for the matrix lookup — a technique from before
@@ -127,4 +127,4 @@ void CDetailManager::hw_Unload()
     if (hw_VB)
         hw_VB.Release();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

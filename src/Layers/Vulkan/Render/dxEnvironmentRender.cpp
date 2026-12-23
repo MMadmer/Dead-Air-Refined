@@ -8,7 +8,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/xr_efflensflare.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////////
 // half box def
@@ -309,18 +309,8 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
 
 void dxEnvironmentRender::OnDeviceCreate()
 {
-    if (RImplementation.o.ffp)
-    {
-        // XXX: We need better blender with multitexturing
-        // to properly blend two textures.
-        // Currently, it just suddenly changes.
-        sh_2sky.create("sky\\skydome", "skybox_2t");
-    }
-    else
-    {
-        CBlender_skybox b_skybox;
-        sh_2sky.create(&b_skybox, "skybox_2t");
-    }
+    CBlender_skybox b_skybox;
+    sh_2sky.create(&b_skybox, "skybox_2t");
     sh_2geom.create(v_skybox_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
     clouds_sh.create("clouds", "null");
     clouds_geom.create(v_clouds_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
@@ -373,4 +363,4 @@ void dxEnvironmentRender::OnDeviceDestroy()
     tonemap_tstage_2sky = u32(-1);
     tonemap_tstage_clouds = u32(-1);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

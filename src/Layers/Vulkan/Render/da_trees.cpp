@@ -16,6 +16,7 @@
 // carries its stock root's oscillator as the trunk's sway, a bush bends by its model's bones (r3\da_tree_mesh_bend.h).
 
 #include "stdafx.h"
+#include "xrCommon/xr_hash_map.h"
 #include "da_trees.h"
 #include "da_trees_bake.h"
 #include "da_shrubs.h"
@@ -34,19 +35,20 @@
 #include "xrCDB/xr_area.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCore/Threading/ParallelFor.hpp"
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 // The wind field's maths, shared with the vertex shaders (one file, two compilers).
 #include "../../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"
 
 #include <bit>
 #include <map>
+#include <span>
 #include <numeric>
 #include <unordered_map>
-#include <unordered_set>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -163,7 +165,7 @@ struct Data
     // Which of them are trees of a closed stand (`st_stand`, the rest of st_models grew in the open), a bit a model.
     u32 st_stand[kSpecies]{};
     Community communities[kCommunities];
-    xr_unordered_map<u64, Kind> kinds;
+    xr_node_hash_map<u64, Kind> kinds;
     std::unordered_multimap<u64, FamilyRow> families;
     // [tree_policy]: the smallest scale; a tree's youth by its height (young_h0: a sapling up to it, young_h1: grown from
     // it), the days a sapling's spring leads the old trees' by; the grass communities of wet ground, the species that seek
@@ -556,6 +558,40 @@ void make_hull(const da_st9::Model& M, Hull& out)
     out.chains.push_back(u32(out.rings.size()));
 }
 
+// Of a bush's stems' feet the outermost each way round.
+Hull bush_rim(const xr_vector<Fvector>& feet)
+{
+    Fvector rim[8];
+    float far2[8];
+    std::fill(std::begin(far2), std::end(far2), -1.f);
+    for (const Fvector& p : feet)
+    {
+        const u32 side = std::min(u32((std::atan2(p.x, p.z) + PI) / (PI / 4.f)), 7u);
+        if (const float r2 = p.x * p.x + p.z * p.z; r2 > far2[side])
+        {
+            far2[side] = r2;
+            rim[side] = p;
+        }
+    }
+    Hull out;
+    for (u32 side = 0; side < 8; ++side)
+        if (far2[side] >= 0.f)
+            out.foot.push_back(rim[side]);
+    return out;
+}
+
+// Whether two species make one mesh of a model: what of a species goes into its vertices, its leaves' season order and
+// the sites of its flowers, fruits and catkins (Trees::pack).
+bool same_look(u32 a, u32 b)
+{
+    const auto look = [](u32 species) {
+        const Species& s = g_data.species[species];
+        return std::make_tuple(species < kShrubSpecies, s.autumn_order[0], s.autumn_order[1], s.bloom_tip, s.bloom_share, s.bloom_m2,
+            s.bloom_size, s.bloom_from, s.bloom_droop, s.fruit_size, s.catkin_share, s.catkin_m2, s.catkin_len, s.catkin_droop);
+    };
+    return a == b || look(a) == look(b);
+}
+
 // A view of a template's billboard, one of eight round the tree: its rect in the module's atlas (u0 v0 u1 v1, its cell
 // inset by the gutter), its quad in the template's space over the model's outline (round from the top left as it is
 // seen), each corner's uv in the atlas, and the way it is looked along.
@@ -658,8 +694,8 @@ public:
     string64 species_pin{}, bush_pin{};
     xr_vector<Placement> placements;
     xr_vector<Hull> hulls; // a template's collision
-    std::unordered_set<const dxRender_Visual*> replaced;
-    xr_unordered_map<const dxRender_Visual*, u32> stand; // a stand-in -> its instance
+    xr_flat_hash_set<const dxRender_Visual*> replaced;
+    xr_flat_hash_map<const dxRender_Visual*, u32> stand; // a stand-in -> its instance
     u64 t0{};
     // The billboards: the atlas pair, each template's cells, the facets' shader, this frame's billboards.
     ref_rt bb_d, bb_nm;
@@ -678,25 +714,14 @@ public:
     u32 bb_drawn{};
 
     // ---- SpeedTree models (docs/dead-air/TREES.md, "SpeedTree models") ----
-    // A species' SpeedTree model (meshes\da\<name>), read at its first use; its measures stay, its triangles
-    // go once its mesh is on the GPU.
-    struct StModel
-    {
-        bool tried{}, ok{};
-        da_st9::Model M;
-        float height{}, crown_base{}, crown_r{};
-        u32 bytes{};
-        float read_ms{};
-    };
-    xr_map<shared_str, StModel> st_models;
-    // One GPU mesh a model and its leaves' season order (`autumn`: the species' autumn_order, so a species and its
-    // variants wear one mesh), every template of them wearing it (a tree's size is in its instance's transform). A level's wood and foliage each a run of the vertex buffer (vbase, vcount) and of the
-    // index buffer (ifirst, icount: the wood's 32-bit indices from its run's first vertex). The foliage is one run of
-    // vertices for every level, its leaves by rank, as the file has them and then each as one triangle: part p of a
-    // level draws the first of them (leaf_first[p], leaf_i[p]: their indices, the file's or the triangles') - the leaves
-    // its nearest tree wears (leaf_levels, by the preset's share; `leaves` and `scale` the level's nearest tree's); a
-    // tree farther in the part drops the rest of its own in the vertex shader. The model's bounding sphere (model
-    // space) for the view's cut.
+    // One GPU mesh a model and its species' look (same_look, so a species and its variants wear one mesh), every
+    // template of them wearing it (a tree's size is in its instance's transform). A level's wood and foliage each a run
+    // of the vertex buffer (vbase, vcount) and of the index buffer (ifirst, icount: the wood's 32-bit indices from its
+    // run's first vertex). The foliage is one run of vertices for every level, its leaves by rank, as the file has them
+    // and then each as one triangle: part p of a level draws the first of them (leaf_first[p], leaf_i[p]: their
+    // indices, the file's or the triangles') - the leaves its nearest tree wears (leaf_levels, by the preset's share;
+    // `leaves` and `scale` the level's nearest tree's); a tree farther in the part drops the rest of its own in the
+    // vertex shader. The model's bounding sphere (model space) for the view's cut.
     struct MeshLevel
     {
         u32 vbase[2]{}, vcount[2]{}, ifirst{}, icount{};
@@ -711,7 +736,6 @@ public:
     struct Mesh
     {
         shared_str name;
-        float autumn[2]{};
         // A bush's: it bends by its axes, its bones (build_axes): their first in the axis buffer, how many of them have a
         // level under 1 .. Template::kAxisLevels.
         bool bush{};
@@ -727,9 +751,9 @@ public:
         // The inverse of a leaf card's mean area in its texture's square: the quads' (the file's leaves) and the
         // triangles' (the far parts').
         float card_quad{1.f}, card_tri{1.f};
-        // The flowers', fruits' and catkins' sites: the species' season decides which of them show; the first record, the
-        // catkins' count and after them the flowers', by their rank; the length of the larger of its flower and fruit; the
-        // thinning's a (z's b is the leaves').
+        // The species whose look it has. The flowers', fruits' and catkins' sites: the species' season decides which of
+        // them show; the first record, the catkins' count and after them the flowers', by their rank; the length of the
+        // larger of its flower and fruit; the thinning's a (z's b is the leaves').
         u32 species{}, bloom0{}, catkin_n{}, bloom_n{};
         float bloom_len{}, bloom_a{};
         // The thinning at the preset (leaf_levels; r3\da_tree_mesh_leaf_vs.h): the leaves a tree wears at most, a tree's
@@ -825,6 +849,39 @@ public:
         }
     };
     xr_vector<Mesh> meshes;
+    // A SpeedTree model as its GPU mesh holds it, for a species' look: the vertices, the leaves' records and the indices
+    // from the mesh's own first ones.
+    struct Packed
+    {
+        u32 species{};
+        xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
+        u32 axes_upto[Template::kAxisLevels]{};
+        MeshLevel lv[kStLevels];
+        u32 levels{}, tris[kStLevels]{}, leaf_n{}, max_v{}, quad_first{}, tri_first{};
+        float ms{}, leaf_len{}, card_quad{1.f}, card_tri{1.f};
+    };
+    // A species' SpeedTree model (meshes\da\<name>), read at its first use: its measures, its collision, the rim of its
+    // wood's base and its billboards' outline, which stay, and its meshes, which go once they are on the GPU.
+    struct StModel
+    {
+        bool tried{}, ok{};
+        Fvector lo{}, hi{};
+        float height{}, crown_base{}, crown_r{};
+        u32 bones{};
+        float read_ms{};
+        Hull hull;
+        Fvector2 outline[8]{};
+        xr_vector<Packed> packed;
+
+        Packed* as(u32 species)
+        {
+            for (Packed& p : packed)
+                if (same_look(p.species, species))
+                    return &p;
+            return nullptr;
+        }
+    };
+    xr_map<shared_str, StModel> st_models;
     // What the meshes' thinning was made for (leaf_levels): the preset's share of the leaves and its finest level's
     // threshold.
     float mesh_thin[2]{};
@@ -972,15 +1029,12 @@ public:
     }
 
     // ---- Level load ----
-    StModel* st_model(const shared_str& name)
+    StModel* st_model(const shared_str& name, u32 species)
     {
         StModel& e = st_models[name];
-        if (!e.tried)
-        {
-            e.tried = true;
-            if (mesh_shaders_there(name))
-                read_model(name, e);
-        }
+        if (!e.tried ? mesh_shaders_there(name) : e.ok && !e.as(species))
+            read_model(name, {&species, 1}, e);
+        e.tried = true;
         return e.ok ? &e : nullptr;
     }
     bool mesh_shaders_there(const shared_str& name)
@@ -1017,26 +1071,41 @@ public:
             if (P.k->red)
                 community(g_data.red_comm);
         }
-        xr_vector<std::pair<shared_str, StModel*>> files;
+        struct File
+        {
+            shared_str name;
+            StModel* model;
+            xr_vector<u32> species; // one of every look
+        };
+        xr_vector<File> files;
         for (u32 species = 0; species < kSpecies; ++species)
             if (wanted[species])
                 for (const shared_str& name : g_data.st_models[species])
-                    if (StModel& e = st_models[name]; !e.tried)
+                {
+                    StModel& e = st_models[name];
+                    if (!e.tried)
                     {
                         e.tried = true;
                         if (mesh_shaders_there(name))
-                            files.emplace_back(name, &e);
+                            files.push_back({name, &e, {species}});
                     }
+                    else if (const auto file = std::find_if(files.begin(), files.end(), [&e](const File& f) { return f.model == &e; });
+                             file != files.end() &&
+                             std::none_of(file->species.begin(), file->species.end(), [species](u32 s) { return same_look(s, species); }))
+                        file->species.push_back(species);
+                }
         if (files.empty())
             return;
         g_pGamePersistent->LoadInBackground([this, &files] {
             xr_parallel_for(TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
                 for (size_t i = range.begin(); i != range.end(); ++i)
-                    read_model(files[i].first, *files[i].second);
+                    read_model(files[i].name, files[i].species, *files[i].model);
             });
         });
     }
-    void read_model(const shared_str& name, StModel& e)
+    // Reads a model and makes its mesh for each of the species, one at a time in a thread: a model as the file has it is
+    // several times its meshes in memory.
+    void read_model(const shared_str& name, std::span<const u32> species, StModel& e)
     {
         string_path file;
         xr_sprintf(file, "da" DELIMITER "%s", name.c_str());
@@ -1047,11 +1116,12 @@ public:
             Msg("! [trees] st9 %s refused: %s not found", name.c_str(), file);
             return;
         }
+        da_st9::Model M;
         std::string why;
-        e.ok = da_st9::read(r->pointer(), size_t(r->length()), e.M, &why);
+        e.ok = da_st9::read(r->pointer(), size_t(r->length()), M, &why);
         FS.r_close(r);
         e.read_ms = float(CPU::QPC() - t_read) * 1000.f / float(CPU::qpc_freq);
-        if (e.ok && e.M.hi.y <= 0.2f)
+        if (e.ok && M.hi.y <= 0.2f)
         {
             e.ok = false;
             why = "the model is under twenty centimetres tall";
@@ -1059,19 +1129,51 @@ public:
         if (!e.ok)
         {
             Msg("! [trees] st9 %s refused: %s", name.c_str(), why.empty() ? "unreadable" : why.c_str());
-            e.M = {};
             return;
         }
-        e.height = e.M.hi.y;
-        e.crown_base = e.M.crown_base;
-        e.crown_r = 0.5f * e.M.crown_width;
+        e.lo = Fvector{M.lo.x, M.lo.y, M.lo.z};
+        e.hi = Fvector{M.hi.x, M.hi.y, M.hi.z};
+        e.height = M.hi.y;
+        e.crown_base = M.crown_base;
+        e.crown_r = 0.5f * M.crown_width;
+        e.bones = u32(M.bones.size());
+        shape(M, std::any_of(species.begin(), species.end(), [](u32 s) { return s >= kShrubSpecies; }), e);
+        for (const u32 s : species)
+            pack(M, s, e.packed.emplace_back());
+    }
+    // A model's collision (a tree's: a bush has none, the stock one is passable and stays), the vertices of its wood's lowest
+    // ring and its outline in the eight views.
+    static void shape(const da_st9::Model& M, bool tree, StModel& e)
+    {
+        if (tree)
+            make_hull(M, e.hull);
+        e.hull.foot.clear();
+        const da_st9::Lod& L = M.lods[0];
+        float base = flt_max;
+        for (const da_st9::Vertex& v : L.wood_v)
+            base = std::min(base, v.pos.y);
+        for (const da_st9::Vertex& v : L.wood_v)
+            if (v.pos.y < base + 0.05f)
+                e.hull.foot.push_back(Fvector{v.pos.x, v.pos.y, v.pos.z});
+        for (u32 f = 0; f < 8; ++f)
+        {
+            const Fvector across = view_right(f);
+            Fvector2& w = e.outline[f];
+            w.set(flt_max, -flt_max);
+            for (const auto* run : {&L.wood_v, &L.leaf_v})
+                for (const da_st9::Vertex& v : *run)
+                {
+                    const float x = v.pos.x * across.x + v.pos.z * across.z;
+                    w.set(std::min(w.x, x), std::max(w.y, x));
+                }
+        }
     }
 
     // A species' model's height, the height its crown starts at and its crown's radius (model space; false: it cannot
     // be read).
-    bool measures(const shared_str& name, float& H, float& base, float& radius)
+    bool measures(u32 species, const shared_str& name, float& H, float& base, float& radius)
     {
-        const StModel* S = st_model(name);
+        const StModel* S = st_model(name, species);
         if (!S)
             return false;
         H = S->height;
@@ -1090,7 +1192,7 @@ public:
         xr_vector<std::pair<float, u32>> fit;
         const xr_vector<shared_str>& models = g_data.st_models[species];
         for (u32 v = 0; v < models.size(); ++v)
-            if (float H, base, radius; measures(models[v], H, base, radius))
+            if (float H, base, radius; measures(species, models[v], H, base, radius))
             {
                 float d = std::abs(std::log(h / H));
                 if (K.crown_base > 0.f && K.h > 0.5f)
@@ -1110,7 +1212,7 @@ public:
                 alike.push_back(v);
         variant = alike[u32(salt ^ (salt >> 29)) * 2654435761u % alike.size()];
         float H, base, radius;
-        measures(models[variant], H, base, radius);
+        measures(species, models[variant], H, base, radius);
         height = std::clamp(h, H * kFitScale[0], H * kFitScale[1]);
         return true;
     }
@@ -1122,7 +1224,7 @@ public:
         const xr_vector<shared_str>& models = g_data.st_models[species];
         const auto away = [&](u32 v) {
             float H, base, radius;
-            if (!measures(models[v], H, base, radius))
+            if (!measures(species, models[v], H, base, radius))
                 return flt_max;
             return std::abs(std::log(h / H)) + 0.3f * std::abs(std::log(std::max(breadth, 0.05f) / std::max(2.f * radius / H, 0.05f)));
         };
@@ -1137,7 +1239,7 @@ public:
                 alike.push_back(v);
         variant = alike[u32(salt ^ (salt >> 29)) * 2654435761u % alike.size()];
         float H, base, radius;
-        measures(models[variant], H, base, radius);
+        measures(species, models[variant], H, base, radius);
         height = std::clamp(h, H * kFitScale[0], H * kFitScale[1]);
         return true;
     }
@@ -1272,7 +1374,7 @@ public:
     {
         float lo = 1e9f, hi = 0.f;
         for (const shared_str& name : g_data.st_models[species])
-            if (float H, base, radius; measures(name, H, base, radius))
+            if (float H, base, radius; measures(species, name, H, base, radius))
             {
                 lo = std::min(lo, H * kFitScale[0]);
                 hi = std::max(hi, H * 1.15f);
@@ -1371,9 +1473,6 @@ public:
         {
             u32 species, variant;
             const StModel* st;
-            Template meta;
-            Hull hull;
-            Fvector2 outline[8];
         };
         xr_vector<Job> jobs;
         for (Placement& P : placements)
@@ -1396,16 +1495,10 @@ public:
                 if (!pick_model(*P.k, h, species, tall, P.stand, variant, height))
                     continue;
             }
-            const StModel* st = st_model(g_data.st_models[species][variant]);
+            const StModel* st = st_model(g_data.st_models[species][variant], species);
             const auto [it, made] = tmpl_of.emplace(std::pair{species, variant}, u32(jobs.size()));
             if (made)
-            {
-                Job j{};
-                j.species = species;
-                j.variant = variant;
-                j.st = st;
-                jobs.push_back(std::move(j));
-            }
+                jobs.push_back({species, variant, st});
             P.tmpl = it->second;
             // Its place: on the stock tree's root and along its trunk, turned about it any way, one in two mirrored, its
             // crown a little wider or narrower than its height asks: no two trees of a model look alike.
@@ -1424,87 +1517,31 @@ public:
         }
         if (jobs.empty())
             return true;
-        // A template's box, measures and collision and its billboard's outline (arithmetic only: the loading screen keeps
-        // being drawn meanwhile).
-        g_pGamePersistent->LoadInBackground([&jobs] {
-            xr_parallel_for(TaskRange<size_t>(0, jobs.size(), 1), [&jobs](const TaskRange<size_t>& range) {
-                for (size_t i = range.begin(); i != range.end(); ++i)
-                {
-                    Job& j = jobs[i];
-                    const da_st9::Model& M = j.st->M;
-                    // (A bush has no collision: the stock one is passable and stays.)
-                    const bool bush = j.species < kShrubSpecies;
-                    if (!bush)
-                        make_hull(M, j.hull);
-                    // (The base's open edge: the lowest ring of the wood; of a bush's stems the outermost each way round.)
-                    const auto& wood = M.lods[0].wood_v;
-                    float base = flt_max;
-                    for (const da_st9::Vertex& v : wood)
-                        base = std::min(base, v.pos.y);
-                    for (const da_st9::Vertex& v : wood)
-                        if (v.pos.y < base + 0.05f)
-                            j.hull.foot.push_back(Fvector{v.pos.x, v.pos.y, v.pos.z});
-                    if (bush)
-                    {
-                        Fvector rim[8];
-                        float far2[8];
-                        std::fill(std::begin(far2), std::end(far2), -1.f);
-                        for (const Fvector& p : j.hull.foot)
-                        {
-                            const u32 side = std::min(u32((std::atan2(p.x, p.z) + PI) / (PI / 4.f)), 7u);
-                            if (const float r2 = p.x * p.x + p.z * p.z; r2 > far2[side])
-                            {
-                                far2[side] = r2;
-                                rim[side] = p;
-                            }
-                        }
-                        j.hull.foot.clear();
-                        for (u32 side = 0; side < 8; ++side)
-                            if (far2[side] >= 0.f)
-                                j.hull.foot.push_back(rim[side]);
-                    }
-                    Template& T = j.meta;
-                    T.height = j.st->height;
-                    T.width = 2.f * j.st->crown_r;
-                    T.lo = Fvector{M.lo.x, M.lo.y, M.lo.z};
-                    T.hi = Fvector{M.hi.x, M.hi.y, M.hi.z};
-                    T.centre.add(T.lo, T.hi).mul(0.5f);
-                    T.radius = T.lo.distance_to(T.hi) * 0.5f;
-                    for (u32 f = 0; f < 8; ++f)
-                    {
-                        const Fvector across = view_right(f);
-                        Fvector2& w = j.outline[f];
-                        w.set(flt_max, -flt_max);
-                        for (const auto* run : {&M.lods[0].wood_v, &M.lods[0].leaf_v})
-                            for (const da_st9::Vertex& v : *run)
-                            {
-                                const float x = v.pos.x * across.x + v.pos.z * across.z;
-                                w.set(std::min(w.x, x), std::max(w.y, x));
-                            }
-                    }
-                }
-            });
-        });
         templates.assign(jobs.size(), Template{});
         hulls.resize(jobs.size());
         tmpl_mesh.assign(jobs.size(), 0u);
         outlines.resize(jobs.size());
         for (u32 i = 0; i < jobs.size(); ++i)
         {
-            Job& j = jobs[i];
-            hulls[i] = std::move(j.hull);
-            std::copy(std::begin(j.outline), std::end(j.outline), outlines[i].begin());
+            // A template's box, measures and collision and its billboard's outline.
+            const Job& j = jobs[i];
+            hulls[i] = j.species < kShrubSpecies ? bush_rim(j.st->hull.foot) : j.st->hull;
+            std::copy(std::begin(j.st->outline), std::end(j.st->outline), outlines[i].begin());
             Template& T = templates[i];
-            T = j.meta;
+            T.height = j.st->height;
+            T.width = 2.f * j.st->crown_r;
+            T.lo = j.st->lo;
+            T.hi = j.st->hi;
+            T.centre.add(T.lo, T.hi).mul(0.5f);
+            T.radius = T.lo.distance_to(T.hi) * 0.5f;
             // (The trunk's radius at its root and the top of the wood on the collision: the hull's.)
             for (const Fvector4& r : hulls[i].rings)
                 T.climb_top = std::max(T.climb_top, r.y);
             T.trunk_r = hulls[i].rings.empty() ? 0.f : hulls[i].rings[0].w;
             T.species = j.species;
             const shared_str& name = g_data.st_models[j.species][j.variant];
-            const float* autumn = g_data.species[j.species].autumn_order;
             u32 m = 0;
-            while (m < meshes.size() && !(meshes[m].name == name && std::equal(autumn, autumn + 2, meshes[m].autumn)))
+            while (m < meshes.size() && !(meshes[m].name == name && same_look(meshes[m].species, j.species)))
                 ++m;
             if (m == meshes.size())
             {
@@ -1512,7 +1549,6 @@ public:
                 meshes.back().name = name;
                 meshes.back().species = T.species;
                 meshes.back().bush = T.species < kShrubSpecies;
-                std::copy(autumn, autumn + 2, meshes.back().autumn);
             }
             tmpl_mesh[i] = m;
         }
@@ -1837,330 +1873,329 @@ public:
         float rank;
         u32 rec[8];
     };
-    // The meshes of the level's SpeedTree models (every template's mesh named in meshes): packed on the task pool, one
-    // vertex, leaf and index buffer for them all; each model's triangles then let go.
+    // A model's mesh for a species.
+    static void pack(const da_st9::Model& M, u32 species, Packed& out)
+    {
+        const u64 t_build = CPU::QPC();
+        out.species = species;
+        const Species& A = g_data.species[species];
+        const float hw = std::clamp(A.autumn_order[0], 0.f, 0.9f), sw = std::clamp(A.autumn_order[1], -0.9f, 0.9f);
+        const float own = std::max(1.f - hw - std::abs(sw), 0.1f);
+        const float crown_h = std::max(M.hi.y - M.crown_base, 0.5f);
+        // The species' flowers and fruits, and its catkins: the share of the leaves' anchors that bear one.
+        const float crown_m2 = PI * M.crown_width * crown_h;
+        xr_vector<Site> sites[2];
+        out.levels = u32(M.lods.size());
+        // What moves a vertex and a leaf: a bush's axis, a tree's limb.
+        const bool bush = species < kShrubSpecies;
+        Axes axes;
+        if (bush)
+        {
+            axes.build(M);
+            out.axes = axes.rec;
+            std::copy(std::begin(axes.upto), std::end(axes.upto), out.axes_upto);
+        }
+        const auto motion = [&](const da_st9::Vertex& v, const da_st9::V3& at) { return bush ? axes.word(v.bone, vec3(at)) : limb_word(v); };
+        // (Every stream at its size at once: they are the bulk of a level's loading in memory.)
+        const da_st9::Lod& F = M.lods[0];
+        const u32 n = u32(F.leaves.size());
+        size_t wood_v = 0, wood_i = 0;
+        for (const da_st9::Lod& L : M.lods)
+        {
+            wood_v += L.wood_v.size();
+            wood_i += L.wood_i.size();
+        }
+        out.verts.reserve(wood_v * 9);
+        out.lverts.reserve((F.leaf_v.size() + size_t(n) * 3) * kLeafVertexWords);
+        out.leaves.reserve(size_t(n) * 8);
+        out.leaf_idx.reserve(size_t(n) + 1);
+        out.indices.reserve(wood_i + F.leaf_i.size() + size_t(n) * 3);
+        // The wood: the file's levels, each running to the next one's places.
+        xr_map<u32, float> girths;
+        xr_vector<BarkPart> parts;
+        xr_vector<u32> part_of;
+        for (u32 l = 0; l < out.levels; ++l)
+        {
+            const da_st9::Lod& L = M.lods[l];
+            MeshLevel& lv = out.lv[l];
+            lv.vbase[0] = u32(out.verts.size() / 9);
+            lv.vcount[0] = u32(L.wood_v.size());
+            lv.ifirst = u32(out.indices.size());
+            lv.icount = u32(L.wood_i.size());
+            out.tris[l] = u32(L.wood_i.size() / 3);
+            out.max_v = std::max(out.max_v, u32(L.wood_v.size()));
+            out.indices.insert(out.indices.end(), L.wood_i.begin(), L.wood_i.end());
+            bark_parts(L, l == 0, girths, parts, part_of);
+            for (size_t v = 0; v < L.wood_v.size(); ++v)
+                pack_vertex(out.verts, L.wood_v[v], bark_word(L.wood_v[v], parts[part_of[v]]), motion(L.wood_v[v], L.wood_v[v].pos));
+        }
+        // The foliage: the finest level's leaves, one run for every level, ordered by their rank - FNV-1a of
+        // the anchor's bytes as a share of 2^32 times 1.5 less the leaf's exposure (its occlusion's mean), the
+        // hash breaking ties - so a level's leaves are a prefix of it (leaf_idx: the indices of the first k).
+        struct Rank
+        {
+            double rank;
+            u32 h, leaf;
+        };
+        xr_vector<Rank> order(n);
+        for (u32 f = 0; f < n; ++f)
+        {
+            const da_st9::Leaf& lf = F.leaves[f];
+            order[f] = {double(lf.fnv) / 4294967296.0 * (1.5 - double(lf.ao)), lf.fnv, f};
+        }
+        std::sort(order.begin(), order.end(), [](const Rank& a, const Rank& b) { return a.rank != b.rank ? a.rank < b.rank : a.h < b.h; });
+        // Each leaf's triangles (a triangle is its first vertex's leaf's).
+        xr_vector<u32> owner(F.leaf_v.size(), 0), tri_at(n + 1, 0), tris, uses;
+        for (u32 f = 0; f < n; ++f)
+            for (u32 k = F.leaves[f].first; k < F.leaves[f].first + F.leaves[f].count; ++k)
+                owner[k] = f;
+        for (size_t t = 0; t + 2 < F.leaf_i.size(); t += 3)
+            ++tri_at[owner[F.leaf_i[t]] + 1];
+        for (u32 f = 0; f < n; ++f)
+            tri_at[f + 1] += tri_at[f];
+        tris.resize(tri_at[n]);
+        {
+            xr_vector<u32> fill(tri_at.begin(), tri_at.end() - 1);
+            for (size_t t = 0; t + 2 < F.leaf_i.size(); t += 3)
+                tris[fill[owner[F.leaf_i[t]]]++] = u32(t);
+        }
+        MeshLevel foliage;
+        foliage.vbase[1] = u32(out.lverts.size() / kLeafVertexWords);
+        foliage.vcount[1] = u32(F.leaf_v.size()) + n * 3;
+        out.quad_first = u32(out.indices.size());
+        out.max_v = std::max(out.max_v, foliage.vcount[1]);
+        xr_vector<u32> remap(F.leaf_v.size(), 0);
+        out.leaf_idx.assign(1, 0u);
+        // (Flowers at the shoots' tips - and the fruits they set - stand on the crown's outside: a leaf's share of
+        // them goes by the cube of its light.)
+        double tips = 0.;
+        for (const da_st9::Leaf& lf : F.leaves)
+            tips += std::pow(std::clamp(lf.ao, 0.f, 1.f), 3.f);
+        u32 written = 0;
+        double leaf_len = 0., card_quad = 0., card_tri = 0.;
+        xr_vector<da_st9::Vertex> tri_v;
+        tri_v.reserve(size_t(n) * 3);
+        const auto sub = [](const da_st9::V3& a, const da_st9::V3& b) { return vec::v3(a.x - b.x, a.y - b.y, a.z - b.z); };
+        for (u32 j = 0; j < n; ++j)
+        {
+            const u32 f = order[j].leaf;
+            const da_st9::Leaf& lf = F.leaves[f];
+            float len = 0.f, v_lo = 1e9f, v_hi = -1e9f;
+            for (u32 k = lf.first; k < lf.first + lf.count; ++k)
+            {
+                remap[k] = written++;
+                pack_leaf_vertex(out.lverts, F.leaf_v[k], j);
+                len = std::max(len, vec::length(sub(F.leaf_v[k].pos, lf.anchor)));
+                v_lo = std::min(v_lo, F.leaf_v[k].v);
+                v_hi = std::max(v_hi, F.leaf_v[k].v);
+            }
+            leaf_len += len;
+            for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
+            {
+                float uv[3][2];
+                for (u32 c = 0; c < 3; ++c)
+                {
+                    const da_st9::Vertex& lv = F.leaf_v[F.leaf_i[tris[t] + c]];
+                    uv[c][0] = lv.u;
+                    uv[c][1] = lv.v;
+                }
+                card_quad += square_area(uv);
+            }
+            // The leaf's triangles each from one vertex of it where they share one: a triangle's look is
+            // its first vertex's (the pixel shader's flat inputs), so the vertex shader makes the look for
+            // that vertex alone (the vertex's flag 2).
+            uses.assign(lf.count, 0);
+            for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
+                for (u32 c = 0; c < 3; ++c)
+                    if (const u32 k = F.leaf_i[tris[t] + c] - lf.first; k < lf.count)
+                        ++uses[k];
+            u32 lead = ~0u, lead_n = 0;
+            for (u32 k = 0; k < lf.count; ++k)
+                if (uses[k] > lead_n)
+                {
+                    lead = lf.first + k;
+                    lead_n = uses[k];
+                }
+            for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
+            {
+                u32 c0 = 0;
+                for (u32 c = 0; c < 3; ++c)
+                    if (F.leaf_i[tris[t] + c] == lead)
+                        c0 = c;
+                const u32 first = remap[F.leaf_i[tris[t] + c0]];
+                out.lverts[(size_t(foliage.vbase[1]) + first) * kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
+                for (u32 c = 0; c < 3; ++c)
+                    out.indices.push_back(remap[F.leaf_i[tris[t] + (c0 + c) % 3]]);
+            }
+            out.leaf_idx.push_back(u32(out.indices.size()) - out.quad_first);
+            // The leaf as one triangle over its texture's square (the base's side from u -0.5 to 1.5, the
+            // apex a leaf's length past the tip): its plane the least squares fit of its vertices by their
+            // texture coordinates; a leaf whose vertices fit no plane, its first three as they are.
+            {
+                double m[3][3]{}, rhs[3][3]{};
+                for (u32 k = lf.first; k < lf.first + lf.count; ++k)
+                {
+                    const da_st9::Vertex& v = F.leaf_v[k];
+                    const double a[3] = {1., double(v.u), double(v.v)}, p[3] = {double(v.pos.x), double(v.pos.y), double(v.pos.z)};
+                    for (u32 r = 0; r < 3; ++r)
+                        for (u32 c = 0; c < 3; ++c)
+                        {
+                            m[r][c] += a[r] * a[c];
+                            rhs[r][c] += a[r] * p[c];
+                        }
+                }
+                const double det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+                                   m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+                const bool flat = lf.count >= 3 && std::abs(det) > 1e-9 * double(lf.count);
+                double inv[3][3]{};
+                if (flat)
+                    for (u32 r = 0; r < 3; ++r)
+                        for (u32 c = 0; c < 3; ++c)
+                            inv[c][r] = (m[(r + 1) % 3][(c + 1) % 3] * m[(r + 2) % 3][(c + 2) % 3] -
+                                            m[(r + 1) % 3][(c + 2) % 3] * m[(r + 2) % 3][(c + 1) % 3]) / det;
+                static constexpr float kCorner[3][2] = {{-0.5f, 1.f}, {1.5f, 1.f}, {0.5f, -1.f}};
+                for (u32 c = 0; c < 3; ++c)
+                {
+                    da_st9::Vertex v = F.leaf_v[lf.first + (flat ? 0 : std::min(c, lf.count - 1))];
+                    if (flat)
+                    {
+                        const double a[3] = {1., double(kCorner[c][0]), double(kCorner[c][1])};
+                        double p[3]{};
+                        for (u32 x = 0; x < 3; ++x)
+                            for (u32 r = 0; r < 3; ++r)
+                                for (u32 q = 0; q < 3; ++q)
+                                    p[x] += a[r] * inv[r][q] * rhs[q][x];
+                        v.pos = {float(p[0]), float(p[1]), float(p[2])};
+                        v.u = kCorner[c][0];
+                        v.v = kCorner[c][1];
+                    }
+                    tri_v.push_back(v);
+                }
+            }
+            // Its middle: halfway from its base (the texture's v = 1 side) to its tip (v = 0); its length
+            // and its width across the texture's +u.
+            const float v_tol = 0.01f * std::max(v_hi - v_lo, 1e-6f);
+            vec::V3 base = vec::v3(0.f, 0.f, 0.f), tip = base;
+            u32 nb = 0, nt = 0;
+            const da_st9::V3& t0 = F.leaf_v[lf.first].tangent;
+            const vec::V3 side = vec::normalize(vec::v3(t0.x, t0.y, t0.z));
+            float w_lo = 1e9f, w_hi = -1e9f;
+            for (u32 k = lf.first; k < lf.first + lf.count; ++k)
+            {
+                const da_st9::Vertex& v = F.leaf_v[k];
+                const vec::V3 q = sub(v.pos, lf.anchor);
+                if (v.v >= v_hi - v_tol)
+                {
+                    base = base + q;
+                    ++nb;
+                }
+                if (v.v <= v_lo + v_tol)
+                {
+                    tip = tip + q;
+                    ++nt;
+                }
+                w_lo = std::min(w_lo, vec::dot(q, side));
+                w_hi = std::max(w_hi, vec::dot(q, side));
+            }
+            base = base * (1.f / float(std::max(nb, 1u)));
+            tip = tip * (1.f / float(std::max(nt, 1u)));
+            const vec::V3 mid = (base + tip) * 0.5f;
+            const float aspect = std::clamp((w_hi - w_lo) / std::max(vec::length(tip - base), 1e-4f), 0.01f, 100.f);
+            // A leaf's record (32 bytes, r3\da_tree_mesh_leaf_vs.h): its anchor, its limb, its season orders (the
+            // height's weight, the shade's - its occlusion -, the rest its own), its light, its length - its
+            // farthest vertex from the anchor - and its width over its length, its middle off the anchor and its
+            // identity: a hash of its anchor apart from its rank, so a leaf's season, layer, mirror and flutter
+            // are its own on every level.
+            const float upper = std::clamp((lf.anchor.y - M.crown_base) / crown_h, 0.f, 1.f);
+            const float lit = std::clamp(lf.ao, 0.f, 1.f);
+            const float shade = sw >= 0.f ? sw * lit : -sw * (1.f - lit);
+            const u32 id = hash32(lf.fnv ^ 0x9e3779b9u);
+            const u32 moves = lf.count ? motion(F.leaf_v[lf.first], lf.anchor) : 0u;
+            const float rank = std::clamp(0.9f * hash01(id) + 0.1f * upper, 0.f, 1.f);
+            const float fall = std::clamp(own * hash01(id ^ 0x68e31da4u) + hw * (1.f - upper) + shade, 0.f, 1.f);
+            out.leaves.insert(out.leaves.end(), {std::bit_cast<u32>(lf.anchor.x), std::bit_cast<u32>(lf.anchor.y),
+                                                    std::bit_cast<u32>(lf.anchor.z), moves,
+                                                    u8f(rank) | (u8f(fall) << 8) | (u8f(lit) << 16), h2(len, aspect),
+                                                    h2(mid.x, mid.y), f16(mid.z) | (id & 0xFFFF0000u)});
+            // What it bears: a flower's or a catkin's site on its anchor, along the leaf and drawn up or down
+            // by the species' droop; those at the shoots' tips more where the crown is lit.
+            for (u32 k = 0; k < 2; ++k)
+            {
+                const float most = n ? float(kStMostSites) / float(n) : 0.f;
+                const float size = k ? A.catkin_len : std::max(A.bloom_size, A.fruit_size), droop = k ? A.catkin_droop : A.bloom_droop;
+                const float m2 = k ? A.catkin_m2 : A.bloom_m2;
+                float share = m2 > 0.f ? m2 * crown_m2 / float(std::max(n, 1u)) : k ? A.catkin_share : A.bloom_share;
+                if (!k && A.bloom_tip)
+                    share *= m2 > 0.f ? lit * lit * lit * float(double(n) / std::max(tips, 1e-3)) : 0.4f + 1.2f * lit;
+                share = std::min(share, m2 > 0.f ? 4.f * most : most);
+                if (!k && A.bloom_from > 0.f)
+                    share = upper > A.bloom_from ? share : 0.f;
+                const u32 hs = hash32(id ^ (k ? 0xb5297a4du : 0x1b56c4e9u));
+                if (size <= 0.f || hash01(hs) >= share)
+                    continue;
+                const vec::V3 up = vec::v3(0.f, 1.f, 0.f);
+                vec::V3 d = vec::normalize(tip, up);
+                d = vec::normalize(d + ((droop > 0.f ? up * -1.f : up) - d) * std::min(std::abs(droop), 1.f), up);
+                const float rank = hash01(hash32(hs ^ 0x68e31da4u));
+                sites[k].push_back({rank, {std::bit_cast<u32>(lf.anchor.x), std::bit_cast<u32>(lf.anchor.y), std::bit_cast<u32>(lf.anchor.z),
+                                              moves, oct(d),
+                                              h2(size * (0.8f + 0.4f * hash01(hash32(hs ^ 0x2c1b3c6du))), 0.f),
+                                              u32(rank * 65535.f) | (u8f(lit) << 16) | (k << 24), hash32(hs ^ 0x9e3779b9u)}});
+            }
+        }
+        for (u32 k = 0; k < 2; ++k)
+        {
+            std::sort(sites[k].begin(), sites[k].end(), [](const Site& a, const Site& b) { return a.rank < b.rank; });
+            for (const Site& s : sites[k])
+                out.sites[k].insert(out.sites[k].end(), s.rec, s.rec + 8);
+        }
+        // (The triangles' vertices after the file's, each triangle's look its first vertex's.)
+        out.tri_first = u32(out.indices.size());
+        for (u32 k = 0; k + 2 < n * 3; k += 3)
+        {
+            const float uv[3][2] = {{tri_v[k].u, tri_v[k].v}, {tri_v[k + 1].u, tri_v[k + 1].v}, {tri_v[k + 2].u, tri_v[k + 2].v}};
+            card_tri += square_area(uv);
+        }
+        for (u32 k = 0; k < n * 3; ++k)
+        {
+            pack_leaf_vertex(out.lverts, tri_v[k], k / 3);
+            if (k % 3 == 0)
+                out.lverts[out.lverts.size() - kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
+            out.indices.push_back(written + k);
+        }
+        out.leaf_n = n;
+        out.leaf_len = n ? float(leaf_len / double(n)) : 0.f;
+        // (Its leaves' cards' mean area in the texture's square, as its inverse: the leaf texture's coverage
+        // of the square times it is a card's.)
+        out.card_quad = card_quad > 1e-6 ? float(double(n) / card_quad) : 1.f;
+        out.card_tri = card_tri > 1e-6 ? float(double(n) / card_tri) : 1.f;
+        for (u32 l = 0; l < out.levels; ++l)
+        {
+            out.lv[l].vbase[1] = foliage.vbase[1];
+            out.lv[l].vcount[1] = foliage.vcount[1];
+        }
+        out.ms = float(CPU::QPC() - t_build) * 1000.f / float(CPU::qpc_freq);
+    }
+
+    // The meshes of the level's SpeedTree models (every template's mesh named in meshes) in one vertex, leaf and index
+    // buffer for them all, a mesh's memory given back as soon as it is on its way to the GPU.
     bool build_meshes()
     {
-        struct Packed
-        {
-            xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
-            u32 axes_upto[Template::kAxisLevels]{};
-            MeshLevel lv[kStLevels];
-            u32 levels{}, tris[kStLevels]{}, leaf_n{}, max_v{}, quad_first{}, tri_first{};
-            float ms{}, leaf_len{}, card_quad{1.f}, card_tri{1.f};
-        };
-        xr_vector<Packed> packed(meshes.size());
-        g_pGamePersistent->LoadInBackground([this, &packed] {
-            xr_parallel_for(TaskRange<size_t>(0, meshes.size(), 1), [this, &packed](const TaskRange<size_t>& range) {
-                for (size_t m = range.begin(); m != range.end(); ++m)
-                {
-                    const u64 t_build = CPU::QPC();
-                    const StModel& S = st_models.find(meshes[m].name)->second;
-                    const da_st9::Model& M = S.M;
-                    Packed& out = packed[m];
-                    const float hw = std::clamp(meshes[m].autumn[0], 0.f, 0.9f), sw = std::clamp(meshes[m].autumn[1], -0.9f, 0.9f);
-                    const float own = std::max(1.f - hw - std::abs(sw), 0.1f);
-                    const float crown_h = std::max(M.hi.y - M.crown_base, 0.5f);
-                    // The species' flowers and fruits, and its catkins: the share of the leaves' anchors that bear one.
-                    const Species& A = g_data.species[meshes[m].species];
-                    const float crown_m2 = PI * M.crown_width * crown_h;
-                    xr_vector<Site> sites[2];
-                    out.levels = u32(M.lods.size());
-                    if (!out.levels)
-                        continue;
-                    // What moves a vertex and a leaf: a bush's axis, a tree's limb.
-                    const bool bush = meshes[m].bush;
-                    Axes axes;
-                    if (bush)
-                    {
-                        axes.build(M);
-                        out.axes = axes.rec;
-                        std::copy(std::begin(axes.upto), std::end(axes.upto), out.axes_upto);
-                    }
-                    const auto motion = [&](const da_st9::Vertex& v, const da_st9::V3& at) { return bush ? axes.word(v.bone, vec3(at)) : limb_word(v); };
-                    // The wood: the file's levels, each running to the next one's places.
-                    xr_map<u32, float> girths;
-                    xr_vector<BarkPart> parts;
-                    xr_vector<u32> part_of;
-                    for (u32 l = 0; l < out.levels; ++l)
-                    {
-                        const da_st9::Lod& L = M.lods[l];
-                        MeshLevel& lv = out.lv[l];
-                        lv.vbase[0] = u32(out.verts.size() / 9);
-                        lv.vcount[0] = u32(L.wood_v.size());
-                        lv.ifirst = u32(out.indices.size());
-                        lv.icount = u32(L.wood_i.size());
-                        out.tris[l] = u32(L.wood_i.size() / 3);
-                        out.max_v = std::max(out.max_v, u32(L.wood_v.size()));
-                        out.indices.insert(out.indices.end(), L.wood_i.begin(), L.wood_i.end());
-                        bark_parts(L, l == 0, girths, parts, part_of);
-                        for (size_t v = 0; v < L.wood_v.size(); ++v)
-                            pack_vertex(out.verts, L.wood_v[v], bark_word(L.wood_v[v], parts[part_of[v]]), motion(L.wood_v[v], L.wood_v[v].pos));
-                    }
-                    // The foliage: the finest level's leaves, one run for every level, ordered by their rank - FNV-1a of
-                    // the anchor's bytes as a share of 2^32 times 1.5 less the leaf's exposure (its occlusion's mean), the
-                    // hash breaking ties - so a level's leaves are a prefix of it (leaf_idx: the indices of the first k).
-                    const da_st9::Lod& F = M.lods[0];
-                    const u32 n = u32(F.leaves.size());
-                    struct Rank
-                    {
-                        double rank;
-                        u32 h, leaf;
-                    };
-                    xr_vector<Rank> order(n);
-                    for (u32 f = 0; f < n; ++f)
-                    {
-                        const da_st9::Leaf& lf = F.leaves[f];
-                        order[f] = {double(lf.fnv) / 4294967296.0 * (1.5 - double(lf.ao)), lf.fnv, f};
-                    }
-                    std::sort(order.begin(), order.end(), [](const Rank& a, const Rank& b) { return a.rank != b.rank ? a.rank < b.rank : a.h < b.h; });
-                    // Each leaf's triangles (a triangle is its first vertex's leaf's).
-                    xr_vector<u32> owner(F.leaf_v.size(), 0), tri_at(n + 1, 0), tris, uses;
-                    for (u32 f = 0; f < n; ++f)
-                        for (u32 k = F.leaves[f].first; k < F.leaves[f].first + F.leaves[f].count; ++k)
-                            owner[k] = f;
-                    for (size_t t = 0; t + 2 < F.leaf_i.size(); t += 3)
-                        ++tri_at[owner[F.leaf_i[t]] + 1];
-                    for (u32 f = 0; f < n; ++f)
-                        tri_at[f + 1] += tri_at[f];
-                    tris.resize(tri_at[n]);
-                    {
-                        xr_vector<u32> fill(tri_at.begin(), tri_at.end() - 1);
-                        for (size_t t = 0; t + 2 < F.leaf_i.size(); t += 3)
-                            tris[fill[owner[F.leaf_i[t]]]++] = u32(t);
-                    }
-                    MeshLevel foliage;
-                    foliage.vbase[1] = u32(out.lverts.size() / kLeafVertexWords);
-                    foliage.vcount[1] = u32(F.leaf_v.size()) + n * 3;
-                    out.quad_first = u32(out.indices.size());
-                    out.max_v = std::max(out.max_v, foliage.vcount[1]);
-                    xr_vector<u32> remap(F.leaf_v.size(), 0);
-                    out.leaf_idx.assign(1, 0u);
-                    // (Flowers at the shoots' tips - and the fruits they set - stand on the crown's outside: a leaf's share of
-                    // them goes by the cube of its light.)
-                    double tips = 0.;
-                    for (const da_st9::Leaf& lf : F.leaves)
-                        tips += std::pow(std::clamp(lf.ao, 0.f, 1.f), 3.f);
-                    u32 written = 0;
-                    double leaf_len = 0., card_quad = 0., card_tri = 0.;
-                    xr_vector<da_st9::Vertex> tri_v;
-                    tri_v.reserve(size_t(n) * 3);
-                    const auto sub = [](const da_st9::V3& a, const da_st9::V3& b) { return vec::v3(a.x - b.x, a.y - b.y, a.z - b.z); };
-                    for (u32 j = 0; j < n; ++j)
-                    {
-                        const u32 f = order[j].leaf;
-                        const da_st9::Leaf& lf = F.leaves[f];
-                        float len = 0.f, v_lo = 1e9f, v_hi = -1e9f;
-                        for (u32 k = lf.first; k < lf.first + lf.count; ++k)
-                        {
-                            remap[k] = written++;
-                            pack_leaf_vertex(out.lverts, F.leaf_v[k], j);
-                            len = std::max(len, vec::length(sub(F.leaf_v[k].pos, lf.anchor)));
-                            v_lo = std::min(v_lo, F.leaf_v[k].v);
-                            v_hi = std::max(v_hi, F.leaf_v[k].v);
-                        }
-                        leaf_len += len;
-                        for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
-                        {
-                            float uv[3][2];
-                            for (u32 c = 0; c < 3; ++c)
-                            {
-                                const da_st9::Vertex& lv = F.leaf_v[F.leaf_i[tris[t] + c]];
-                                uv[c][0] = lv.u;
-                                uv[c][1] = lv.v;
-                            }
-                            card_quad += square_area(uv);
-                        }
-                        // The leaf's triangles each from one vertex of it where they share one: a triangle's look is
-                        // its first vertex's (the pixel shader's flat inputs), so the vertex shader makes the look for
-                        // that vertex alone (the vertex's flag 2).
-                        uses.assign(lf.count, 0);
-                        for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
-                            for (u32 c = 0; c < 3; ++c)
-                                if (const u32 k = F.leaf_i[tris[t] + c] - lf.first; k < lf.count)
-                                    ++uses[k];
-                        u32 lead = ~0u, lead_n = 0;
-                        for (u32 k = 0; k < lf.count; ++k)
-                            if (uses[k] > lead_n)
-                            {
-                                lead = lf.first + k;
-                                lead_n = uses[k];
-                            }
-                        for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
-                        {
-                            u32 c0 = 0;
-                            for (u32 c = 0; c < 3; ++c)
-                                if (F.leaf_i[tris[t] + c] == lead)
-                                    c0 = c;
-                            const u32 first = remap[F.leaf_i[tris[t] + c0]];
-                            out.lverts[(size_t(foliage.vbase[1]) + first) * kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
-                            for (u32 c = 0; c < 3; ++c)
-                                out.indices.push_back(remap[F.leaf_i[tris[t] + (c0 + c) % 3]]);
-                        }
-                        out.leaf_idx.push_back(u32(out.indices.size()) - out.quad_first);
-                        // The leaf as one triangle over its texture's square (the base's side from u -0.5 to 1.5, the
-                        // apex a leaf's length past the tip): its plane the least squares fit of its vertices by their
-                        // texture coordinates; a leaf whose vertices fit no plane, its first three as they are.
-                        {
-                            double m[3][3]{}, rhs[3][3]{};
-                            for (u32 k = lf.first; k < lf.first + lf.count; ++k)
-                            {
-                                const da_st9::Vertex& v = F.leaf_v[k];
-                                const double a[3] = {1., double(v.u), double(v.v)}, p[3] = {double(v.pos.x), double(v.pos.y), double(v.pos.z)};
-                                for (u32 r = 0; r < 3; ++r)
-                                    for (u32 c = 0; c < 3; ++c)
-                                    {
-                                        m[r][c] += a[r] * a[c];
-                                        rhs[r][c] += a[r] * p[c];
-                                    }
-                            }
-                            const double det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-                                               m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-                            const bool flat = lf.count >= 3 && std::abs(det) > 1e-9 * double(lf.count);
-                            double inv[3][3]{};
-                            if (flat)
-                                for (u32 r = 0; r < 3; ++r)
-                                    for (u32 c = 0; c < 3; ++c)
-                                        inv[c][r] = (m[(r + 1) % 3][(c + 1) % 3] * m[(r + 2) % 3][(c + 2) % 3] -
-                                                        m[(r + 1) % 3][(c + 2) % 3] * m[(r + 2) % 3][(c + 1) % 3]) / det;
-                            static constexpr float kCorner[3][2] = {{-0.5f, 1.f}, {1.5f, 1.f}, {0.5f, -1.f}};
-                            for (u32 c = 0; c < 3; ++c)
-                            {
-                                da_st9::Vertex v = F.leaf_v[lf.first + (flat ? 0 : std::min(c, lf.count - 1))];
-                                if (flat)
-                                {
-                                    const double a[3] = {1., double(kCorner[c][0]), double(kCorner[c][1])};
-                                    double p[3]{};
-                                    for (u32 x = 0; x < 3; ++x)
-                                        for (u32 r = 0; r < 3; ++r)
-                                            for (u32 q = 0; q < 3; ++q)
-                                                p[x] += a[r] * inv[r][q] * rhs[q][x];
-                                    v.pos = {float(p[0]), float(p[1]), float(p[2])};
-                                    v.u = kCorner[c][0];
-                                    v.v = kCorner[c][1];
-                                }
-                                tri_v.push_back(v);
-                            }
-                        }
-                        // Its middle: halfway from its base (the texture's v = 1 side) to its tip (v = 0); its length
-                        // and its width across the texture's +u.
-                        const float v_tol = 0.01f * std::max(v_hi - v_lo, 1e-6f);
-                        vec::V3 base = vec::v3(0.f, 0.f, 0.f), tip = base;
-                        u32 nb = 0, nt = 0;
-                        const da_st9::V3& t0 = F.leaf_v[lf.first].tangent;
-                        const vec::V3 side = vec::normalize(vec::v3(t0.x, t0.y, t0.z));
-                        float w_lo = 1e9f, w_hi = -1e9f;
-                        for (u32 k = lf.first; k < lf.first + lf.count; ++k)
-                        {
-                            const da_st9::Vertex& v = F.leaf_v[k];
-                            const vec::V3 q = sub(v.pos, lf.anchor);
-                            if (v.v >= v_hi - v_tol)
-                            {
-                                base = base + q;
-                                ++nb;
-                            }
-                            if (v.v <= v_lo + v_tol)
-                            {
-                                tip = tip + q;
-                                ++nt;
-                            }
-                            w_lo = std::min(w_lo, vec::dot(q, side));
-                            w_hi = std::max(w_hi, vec::dot(q, side));
-                        }
-                        base = base * (1.f / float(std::max(nb, 1u)));
-                        tip = tip * (1.f / float(std::max(nt, 1u)));
-                        const vec::V3 mid = (base + tip) * 0.5f;
-                        const float aspect = std::clamp((w_hi - w_lo) / std::max(vec::length(tip - base), 1e-4f), 0.01f, 100.f);
-                        // A leaf's record (32 bytes, r3\da_tree_mesh_leaf_vs.h): its anchor, its limb, its season orders (the
-                        // height's weight, the shade's - its occlusion -, the rest its own), its light, its length - its
-                        // farthest vertex from the anchor - and its width over its length, its middle off the anchor and its
-                        // identity: a hash of its anchor apart from its rank, so a leaf's season, layer, mirror and flutter
-                        // are its own on every level.
-                        const float upper = std::clamp((lf.anchor.y - M.crown_base) / crown_h, 0.f, 1.f);
-                        const float lit = std::clamp(lf.ao, 0.f, 1.f);
-                        const float shade = sw >= 0.f ? sw * lit : -sw * (1.f - lit);
-                        const u32 id = hash32(lf.fnv ^ 0x9e3779b9u);
-                        const u32 moves = lf.count ? motion(F.leaf_v[lf.first], lf.anchor) : 0u;
-                        const float rank = std::clamp(0.9f * hash01(id) + 0.1f * upper, 0.f, 1.f);
-                        const float fall = std::clamp(own * hash01(id ^ 0x68e31da4u) + hw * (1.f - upper) + shade, 0.f, 1.f);
-                        out.leaves.insert(out.leaves.end(), {std::bit_cast<u32>(lf.anchor.x), std::bit_cast<u32>(lf.anchor.y),
-                                                                std::bit_cast<u32>(lf.anchor.z), moves,
-                                                                u8f(rank) | (u8f(fall) << 8) | (u8f(lit) << 16), h2(len, aspect),
-                                                                h2(mid.x, mid.y), f16(mid.z) | (id & 0xFFFF0000u)});
-                        // What it bears: a flower's or a catkin's site on its anchor, along the leaf and drawn up or down
-                        // by the species' droop; those at the shoots' tips more where the crown is lit.
-                        for (u32 k = 0; k < 2; ++k)
-                        {
-                            const float most = n ? float(kStMostSites) / float(n) : 0.f;
-                            const float size = k ? A.catkin_len : std::max(A.bloom_size, A.fruit_size), droop = k ? A.catkin_droop : A.bloom_droop;
-                            const float m2 = k ? A.catkin_m2 : A.bloom_m2;
-                            float share = m2 > 0.f ? m2 * crown_m2 / float(std::max(n, 1u)) : k ? A.catkin_share : A.bloom_share;
-                            if (!k && A.bloom_tip)
-                                share *= m2 > 0.f ? lit * lit * lit * float(double(n) / std::max(tips, 1e-3)) : 0.4f + 1.2f * lit;
-                            share = std::min(share, m2 > 0.f ? 4.f * most : most);
-                            if (!k && A.bloom_from > 0.f)
-                                share = upper > A.bloom_from ? share : 0.f;
-                            const u32 hs = hash32(id ^ (k ? 0xb5297a4du : 0x1b56c4e9u));
-                            if (size <= 0.f || hash01(hs) >= share)
-                                continue;
-                            const vec::V3 up = vec::v3(0.f, 1.f, 0.f);
-                            vec::V3 d = vec::normalize(tip, up);
-                            d = vec::normalize(d + ((droop > 0.f ? up * -1.f : up) - d) * std::min(std::abs(droop), 1.f), up);
-                            const float rank = hash01(hash32(hs ^ 0x68e31da4u));
-                            sites[k].push_back({rank, {std::bit_cast<u32>(lf.anchor.x), std::bit_cast<u32>(lf.anchor.y), std::bit_cast<u32>(lf.anchor.z),
-                                                          moves, oct(d),
-                                                          h2(size * (0.8f + 0.4f * hash01(hash32(hs ^ 0x2c1b3c6du))), 0.f),
-                                                          u32(rank * 65535.f) | (u8f(lit) << 16) | (k << 24), hash32(hs ^ 0x9e3779b9u)}});
-                        }
-                    }
-                    for (u32 k = 0; k < 2; ++k)
-                    {
-                        std::sort(sites[k].begin(), sites[k].end(), [](const Site& a, const Site& b) { return a.rank < b.rank; });
-                        for (const Site& s : sites[k])
-                            out.sites[k].insert(out.sites[k].end(), s.rec, s.rec + 8);
-                    }
-                    // (The triangles' vertices after the file's, each triangle's look its first vertex's.)
-                    out.tri_first = u32(out.indices.size());
-                    for (u32 k = 0; k + 2 < n * 3; k += 3)
-                    {
-                        const float uv[3][2] = {{tri_v[k].u, tri_v[k].v}, {tri_v[k + 1].u, tri_v[k + 1].v}, {tri_v[k + 2].u, tri_v[k + 2].v}};
-                        card_tri += square_area(uv);
-                    }
-                    for (u32 k = 0; k < n * 3; ++k)
-                    {
-                        pack_leaf_vertex(out.lverts, tri_v[k], k / 3);
-                        if (k % 3 == 0)
-                            out.lverts[out.lverts.size() - kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
-                        out.indices.push_back(written + k);
-                    }
-                    out.leaf_n = n;
-                    out.leaf_len = n ? float(leaf_len / double(n)) : 0.f;
-                    // (Its leaves' cards' mean area in the texture's square, as its inverse: the leaf texture's coverage
-                    // of the square times it is a card's.)
-                    out.card_quad = card_quad > 1e-6 ? float(double(n) / card_quad) : 1.f;
-                    out.card_tri = card_tri > 1e-6 ? float(double(n) / card_tri) : 1.f;
-                    for (u32 l = 0; l < out.levels; ++l)
-                    {
-                        out.lv[l].vbase[1] = foliage.vbase[1];
-                        out.lv[l].vcount[1] = foliage.vcount[1];
-                    }
-                    out.ms = float(CPU::QPC() - t_build) * 1000.f / float(CPU::qpc_freq);
-                }
-            });
-        });
-        xr_vector<u32> verts, lverts, leaves, indices, blooms, axes;
+        xr_vector<Packed*> packed(meshes.size());
+        xr_vector<u32> blooms, axes;
+        size_t verts = 0, lverts = 0, leaves = 0, indices = 0; // words
         u32 max_v = 1, max_sites = 0;
         for (u32 m = 0; m < meshes.size(); ++m)
         {
-            Packed& p = packed[m];
             Mesh& M = meshes[m];
             StModel& S = st_models.find(M.name)->second;
-            const u32 v0 = u32(verts.size() / 9), lv0 = u32(lverts.size() / kLeafVertexWords), l0 = u32(leaves.size() / 8), i0 = u32(indices.size());
+            packed[m] = S.as(M.species);
+            Packed& p = *packed[m];
+            const u32 v0 = u32(verts / 9), lv0 = u32(lverts / kLeafVertexWords), l0 = u32(leaves / 8), i0 = u32(indices);
             M.levels = p.levels;
             // (The leaves' records after the meshes before.)
-            if (p.levels)
-                for (u32 v = p.lv[0].vbase[1]; v < p.lv[0].vbase[1] + p.lv[0].vcount[1]; ++v)
-                    p.lverts[size_t(v) * kLeafVertexWords + kLeafRecordWord] += l0;
+            for (size_t w = kLeafRecordWord; w < p.lverts.size(); w += kLeafVertexWords)
+                p.lverts[w] += l0;
             for (u32 l = 0; l < p.levels; ++l)
             {
                 M.lv[l] = p.lv[l];
@@ -2187,8 +2222,8 @@ public:
             for (const u32 k : {1u, 0u})
                 blooms.insert(blooms.end(), p.sites[k].begin(), p.sites[k].end());
             max_sites = std::max(max_sites, M.bloom_n + M.catkin_n);
-            const da_st9::Model& D = S.M;
-            M.height = D.hi.y;
+            const StModel& D = S;
+            M.height = D.height;
             M.leaf_levels(kPresets[preset].st_leaves, kStPx[preset] / std::max(ps_r__trees_lod_scale, 0.05f));
             M.crown = Fvector{0.5f * (D.lo.x + D.hi.x), D.crown_base + 0.5f * (D.hi.y - D.crown_base), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_c = Fvector{0.5f * (D.lo.x + D.hi.x), 0.5f * (D.lo.y + D.hi.y), 0.5f * (D.lo.z + D.hi.z)};
@@ -2205,47 +2240,62 @@ public:
             Msg("* [trees] st9 %s: %u levels (wood triangles / the leaves a tree wears where the level begins, their scale: %s), "
                 "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; read in %.1f ms, its mesh built in %.1f ms",
                 M.name.c_str(), p.levels, per, u32(p.verts.size() / 9 + p.lverts.size() / kLeafVertexWords), p.leaf_n, M.leaf_len,
-                M.bloom_n, M.catkin_n, u32(D.bones.size()), bytes >> 10, S.read_ms, p.ms);
-            verts.insert(verts.end(), p.verts.begin(), p.verts.end());
-            lverts.insert(lverts.end(), p.lverts.begin(), p.lverts.end());
-            leaves.insert(leaves.end(), p.leaves.begin(), p.leaves.end());
-            indices.insert(indices.end(), p.indices.begin(), p.indices.end());
+                M.bloom_n, M.catkin_n, D.bones, bytes >> 10, S.read_ms, p.ms);
+            verts += p.verts.size();
+            lverts += p.lverts.size();
+            leaves += p.leaves.size();
+            indices += p.indices.size();
             max_v = std::max(max_v, p.max_v);
-            S.bytes = bytes;
         }
-        // (The triangles are on the GPU now: the models keep their measures and their collision.)
+        // (A model of the level's species that no plant took.)
         for (auto& [name, S] : st_models)
-            for (da_st9::Lod& L : S.M.lods)
-                L = da_st9::Lod{};
-        if (verts.empty() || indices.empty())
+            for (Packed& p : S.packed)
+                if (std::find(packed.begin(), packed.end(), &p) == packed.end())
+                    xr_release(p.verts, p.lverts, p.leaves, p.indices);
+        if (!verts || !indices)
             return false;
-        if (!make_buffer(mesh_v_b, u32(verts.size() * 4), verts.data(), false, true, 0, "trees st9 vertices") ||
-            !make_buffer(mesh_lv_b, u32(std::max<size_t>(lverts.size(), 8) * 4), lverts.empty() ? nullptr : lverts.data(), false, true, 0,
-                "trees st9 foliage vertices") ||
-            !make_buffer(mesh_leaf_b, u32(std::max<size_t>(leaves.size(), 4) * 4), leaves.empty() ? nullptr : leaves.data(), false, true, 0,
-                "trees st9 leaves") ||
+        const auto stream = [&packed](da_veg::GpuBuffer& b, size_t words, xr_vector<u32> Packed::*part, pcstr name) {
+            if (!make_buffer(b, u32(std::max<size_t>(words, 8) * 4), nullptr, false, true, 0, name))
+                return false;
+            u64 at = 0;
+            for (Packed* p : packed)
+            {
+                xr_vector<u32>& from = p->*part;
+                gvk::FillNewBuffer(b.buf, at, from.data(), from.size() * sizeof(u32));
+                at += from.size() * sizeof(u32);
+                xr_release(from);
+            }
+            return true;
+        };
+        if (!stream(mesh_v_b, verts, &Packed::verts, "trees st9 vertices") ||
+            !stream(mesh_lv_b, lverts, &Packed::lverts, "trees st9 foliage vertices") ||
+            !stream(mesh_leaf_b, leaves, &Packed::leaves, "trees st9 leaves") ||
             !make_buffer(mesh_bloom_b, u32(std::max<size_t>(blooms.size(), 8) * 4), blooms.empty() ? nullptr : blooms.data(), false, true, 0,
                 "trees st9 flowers") ||
             !make_buffer(axes_b, u32(std::max<size_t>(axes.size(), 8) * 4), axes.empty() ? nullptr : axes.data(), false, true, 0, "bushes axes"))
             return false;
-        bloom_first = u32(indices.size());
-        for (u32 s = 0; s < max_sites; ++s)
-            for (const u32 c : {0u, 1u, 2u, 2u, 1u, 3u})
-                indices.push_back(s * 4 + c);
+        bloom_first = u32(indices);
         max_v = std::max(max_v, max_sites * 4);
         // The indexed draws' streams: the indices (32-bit, from a run's first vertex) and a placeholder vertex stream as
         // long as the longest run (the vertex shaders read the vertex buffer by the vertex's index).
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
-        const xr_vector<float> zero(max_v, 0.f);
         mesh_vb.Create(max_v * sizeof(float));
-        CopyMemory(mesh_vb.Map(), zero.data(), max_v * sizeof(float));
+        ZeroMemory(mesh_vb.Map(), max_v * sizeof(float));
         mesh_vb.Unmap(true);
-        mesh_ib.Create(indices.size() * sizeof(u32));
-        CopyMemory(mesh_ib.Map(), indices.data(), indices.size() * sizeof(u32));
+        mesh_ib.Create((indices + size_t(max_sites) * 6) * sizeof(u32));
+        u32* index = static_cast<u32*>(static_cast<void*>(mesh_ib.Map()));
+        for (Packed* p : packed)
+        {
+            index = std::copy(p->indices.begin(), p->indices.end(), index);
+            xr_release(p->indices);
+        }
+        for (u32 site = 0; site < max_sites; ++site)
+            for (const u32 c : {0u, 1u, 2u, 2u, 1u, 3u})
+                *index++ = site * 4 + c;
         mesh_ib.Unmap(true);
         mesh_geom.create(decl, mesh_vb, mesh_ib);
         Msg("* [trees] st9: %u meshes, %u KB of vertices (%u KB of them the foliage's), %u KB of leaf records, %u KB of indices, %u KB of the "
-            "bushes' axes", u32(meshes.size()), u32((verts.size() + lverts.size()) * 4) >> 10, u32(lverts.size() * 4) >> 10, u32(leaves.size() * 4) >> 10, u32(indices.size() * 4) >> 10, u32(axes.size() * 4) >> 10);
+            "bushes' axes", u32(meshes.size()), u32((verts + lverts) >> 8), u32(lverts >> 8), u32(leaves >> 8), u32(indices >> 8), u32(axes.size() >> 8));
         return bool(mesh_geom);
     }
 
@@ -2628,7 +2678,7 @@ public:
             }
         constexpr float kCell = 8.f, kMargin = 0.5f;
         const auto cell_key = [](int x, int z) { return (u64(u32(x)) << 32) | u64(u32(z)); };
-        xr_unordered_map<u64, xr_vector<u32>> grid;
+        xr_flat_hash_map<u64, xr_vector<u32>> grid;
         for (u32 ci = 0; ci < C.candidates.size(); ++ci)
         {
             const Candidate& c = C.candidates[ci];
@@ -2733,7 +2783,7 @@ public:
         };
         xr_vector<Look> look(instances.size());
         xr_vector<u32> removed;
-        xr_unordered_map<u16, u32> by_mtl;
+        xr_flat_hash_map<u16, u32> by_mtl;
         for (size_t i = 0; i < candidates.size(); ++i)
         {
             if (goes[i] < 0)
@@ -2843,10 +2893,7 @@ public:
         }
         if (removed.empty() && add_tris.empty())
             return;
-        u32 hash = crc32(removed.data(), u32(removed.size() * sizeof(u32)), 0x7472u);
-        hash = crc32(add_verts.data(), u32(add_verts.size() * sizeof(Fvector)), hash);
-        hash = crc32(add_tris.data(), u32(add_tris.size() * sizeof(CDB::TRI)), hash);
-        space.Edit(removed, add_verts, add_tris, hash);
+        space.Edit(removed, add_verts, add_tris);
         string256 mtls{};
         for (const auto& [m, count] : by_mtl)
             if (const SGameMtl* M = GMLib.GetMaterialByIdx(m); M && xr_strlen(mtls) < 200)
@@ -4012,4 +4059,4 @@ void da_trees_bb_mark(u32 tmpl, bool dirty)
     // (Cleared by the bake: its cells hold its picture now.)
     B.filled = B.filled || !dirty;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

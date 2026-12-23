@@ -342,9 +342,8 @@ lookbehind_overrun:
 }
 
 inline int decompress_safe(const lzo_bytep source, lzo_uint sourceLength,
-    lzo_bytep destination, lzo_uintp destinationLength, lzo_voidp workMemory)
+    lzo_bytep destination, lzo_uintp destinationLength)
 {
-    (void)workMemory;
     return decompress<false>(source, sourceLength, destination, destinationLength);
 }
 

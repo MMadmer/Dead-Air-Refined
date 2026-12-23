@@ -6,12 +6,12 @@
 
 namespace xray::script_export
 {
-class XRSCRIPTENGINE_API node;
+class node;
 
 using export_func = void(*)(lua_State* luaState);
 using dependencies_getter = std::pair<const node* const*, size_t>(*)();
 
-class XRSCRIPTENGINE_API node
+class node
 {
     node(const node&) = delete;
     node(node&&) = delete;

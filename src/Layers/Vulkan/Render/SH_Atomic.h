@@ -5,13 +5,13 @@
 
 #include "Layers/Vulkan/Backend/StateManager/State.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 #pragma pack(push, 4)
 //////////////////////////////////////////////////////////////////////////
 // Atomic resources
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SInputSignature : public xr_resource_flagged
+struct SInputSignature : public xr_resource_flagged
 {
     // The vertex shader's container v2: its reflection names the inputs the shader reads (CreateInputLayout).
     xr_vector<u8> signature;
@@ -27,7 +27,7 @@ struct ECORE_API SInputSignature : public xr_resource_flagged
 };
 using ref_input_sign = resptr_core<SInputSignature, resptr_base<SInputSignature>>;
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SVS : public xr_resource_named
+struct SVS : public xr_resource_named
 {
     gvk::VertexShader* sh;
     R_constant_table constants;
@@ -39,7 +39,7 @@ struct ECORE_API SVS : public xr_resource_named
 using ref_vs = resptr_core<SVS, resptr_base<SVS>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SPS : public xr_resource_named
+struct SPS : public xr_resource_named
 {
     gvk::PixelShader* sh;
     R_constant_table constants;
@@ -49,7 +49,7 @@ struct ECORE_API SPS : public xr_resource_named
 using ref_ps = resptr_core<SPS, resptr_base<SPS>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SGS : public xr_resource_named
+struct SGS : public xr_resource_named
 {
     gvk::GeometryShader* sh;
     R_constant_table constants;
@@ -58,7 +58,7 @@ struct ECORE_API SGS : public xr_resource_named
 };
 using ref_gs = resptr_core<SGS, resptr_base<SGS>>;
 
-struct ECORE_API SHS : public xr_resource_named
+struct SHS : public xr_resource_named
 {
 	gvk::HullShader* sh;
     R_constant_table constants;
@@ -67,7 +67,7 @@ struct ECORE_API SHS : public xr_resource_named
 };
 using ref_hs = resptr_core<SHS, resptr_base<SHS>>;
 
-struct ECORE_API SDS : public xr_resource_named
+struct SDS : public xr_resource_named
 {
     gvk::DomainShader* sh;
     R_constant_table constants;
@@ -76,7 +76,7 @@ struct ECORE_API SDS : public xr_resource_named
 };
 using ref_ds = resptr_core<SDS, resptr_base<SDS>>;
 
-struct ECORE_API SCS : public xr_resource_named
+struct SCS : public xr_resource_named
 {
     gvk::ComputeShader* sh;
     R_constant_table constants;
@@ -87,7 +87,7 @@ using ref_cs = resptr_core<SCS, resptr_base<SCS>>;
 
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SState : public xr_resource_flagged
+struct SState : public xr_resource_flagged
 {
     CRenderState* state;
     SimulatorStates state_code;
@@ -97,7 +97,7 @@ struct ECORE_API SState : public xr_resource_flagged
 using ref_state = resptr_core<SState, resptr_base<SState>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SDeclaration : public xr_resource_flagged
+struct SDeclaration : public xr_resource_flagged
 {
     //	Maps input signature to input layout
     // One cache per draw context: a shared tree is rebuilt on insert while other worker
@@ -114,4 +114,4 @@ struct ECORE_API SDeclaration : public xr_resource_flagged
 using ref_declaration = resptr_core<SDeclaration, resptr_base<SDeclaration>>;
 
 #pragma pack(pop)
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

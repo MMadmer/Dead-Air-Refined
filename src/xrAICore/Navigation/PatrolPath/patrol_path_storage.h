@@ -9,7 +9,7 @@
 #pragma once
 
 #include "Common/object_interfaces.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "xrCore/xrstring.h"
 
 class CPatrolPath;
@@ -17,13 +17,13 @@ class CLevelGraph;
 class CGameLevelCrossTable;
 class CGameGraph;
 
-class XRAICORE_API CPatrolPathStorage : public ISerializable
+class CPatrolPathStorage : public ISerializable
 {
 private:
     using inherited = ISerializable;
 
 public:
-    using PATROL_REGISTRY = AssociativeVector<shared_str, CPatrolPath*>;
+    using PATROL_REGISTRY = xr_flat_map<shared_str, CPatrolPath*>;
     using iterator = PATROL_REGISTRY::iterator;
     using const_iterator = PATROL_REGISTRY::const_iterator;
 

@@ -1,8 +1,6 @@
 #include "stdafx.h"
-#pragma hdrstop
 
 #include <ctime>
-#include "resource.h"
 #include "log.h"
 #include "xrCore/Threading/Lock.hpp"
 

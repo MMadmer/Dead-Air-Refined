@@ -40,7 +40,7 @@ New-Item -ItemType Directory -Force -Path $staging | Out-Null
 $ninja = Enter-Lock 'ninja'
 try {
     Get-ChildItem -LiteralPath $bin -File | Where-Object {
-        $_.Extension -in '.dll', '.exe', '.pdb' -and ($_.Name -like 'xr*' -or $_.Name -eq 'XR_3DA.pdb')
+        $_.Extension -in '.dll', '.exe', '.pdb' -and $_.Name -like 'xr*'
     } | ForEach-Object {
         $target = Join-Path $Rig $_.Name
         $have = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
@@ -98,7 +98,7 @@ try {
             -KeepShaderCache -ExtraArgs $ExtraArgs -PreCommands $PreCommands -Globals $Globals -Overlay $overlay `
             -Out $Out -Rig $Rig
     }
-    $hashes = foreach ($n in 'xrGame.dll', 'xrEngine.dll', 'xrEngine.exe', 'xrAICore.dll', 'xrCore.dll') {
+    $hashes = foreach ($n in 'xrEngine.exe', 'xrVoxel.dll') {
         '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $Rig $n) -Algorithm SHA256).Hash, $n
     }
     @("run: $Name", "started: $(Get-Date $started -Format s)",

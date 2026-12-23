@@ -5,7 +5,7 @@
 // once it is in play; and the texture helpers texture_load shares (Texture.cpp).
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // r__texload_stats: the last batches and this level's synchronous loads.
 void da_texload_log_stats();
@@ -68,4 +68,4 @@ FileStatus texture_file(string_path& fn, pcstr folder, pcstr name);
 u32 da_texload_live_textures();
 int get_texture_load_lod(LPCSTR fn);
 u32 calc_texture_size(int lod, u32 mip_cnt, size_t orig_size);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

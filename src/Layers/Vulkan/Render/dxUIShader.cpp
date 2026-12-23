@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "dxUIShader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void dxUIShader::Copy(IUIShader& _in) { *this = *((dxUIShader*)&_in); }
 void dxUIShader::create(LPCSTR sh, LPCSTR tex) { hShader.create(sh, tex); }
@@ -58,4 +58,4 @@ bool dxUIShader::GetBaseTextureResolution(Fvector2& res)
     res = { float(texture->get_Width()), float(texture->get_Height()) };
     return true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

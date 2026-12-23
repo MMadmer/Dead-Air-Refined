@@ -5,7 +5,7 @@
 #include "FluidData.h"
 #include "FluidGrid.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CFluidEmitters::CFluidEmitters(int gridWidth, int gridHeight, int gridDepth, CFluidGrid* pGrid)
     : m_pGrid(pGrid)
@@ -153,4 +153,4 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
 
     m_pGrid->DrawSlices();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

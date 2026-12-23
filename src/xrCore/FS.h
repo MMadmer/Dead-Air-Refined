@@ -20,14 +20,14 @@
 #define CFS_CompressMark (1ul << 31ul)
 #define CFS_HeaderChunkID (666)
 
-XRCORE_API void VerifyPath(pcstr path);
-XRCORE_API void ReportReaderAdvanceOverflow(size_t position, size_t requested, size_t size);
+void VerifyPath(pcstr path);
+void ReportReaderAdvanceOverflow(size_t position, size_t requested, size_t size);
 
 
 //------------------------------------------------------------------------------------
 // Write
 //------------------------------------------------------------------------------------
-class XRCORE_API IWriter
+class IWriter
 {
 private:
     xr_stack<size_t> chunk_pos;
@@ -114,7 +114,7 @@ public:
     virtual void flush() = 0;
 };
 
-class XRCORE_API CMemoryWriter final : public IWriter
+class CMemoryWriter final : public IWriter
 {
     u8* data;
     size_t position;
@@ -331,7 +331,7 @@ private:
 
 #   include "FS_impl.h"
 
-class XRCORE_API IReader : public IReaderBase<IReader>
+class IReader : public IReaderBase<IReader>
 {
 protected:
     char* data;
@@ -419,7 +419,7 @@ private:
 
 template class IReaderBase<IReader>;
 
-class XRCORE_API CVirtualFileRW final : public IReader
+class CVirtualFileRW final : public IReader
 {
 private:
     void *hSrcFile, *hSrcMap;

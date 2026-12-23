@@ -3,7 +3,6 @@
 #include "IGame_Persistent.h"
 #include "IGame_ObjectPool.h"
 #include "xr_object.h"
-#include "xrServerEntities/smart_cast.h"
 
 namespace
 {
@@ -20,7 +19,7 @@ IGameObject* create_prefab_instance(pcstr name)
             "Cannot create game object: prefab section '%s' has no 'class' entry in '%s'.", name, settingsName));
 
     const auto cls = pSettings->r_clsid(name, "class");
-    auto* object = smart_cast<IGameObject*>(NEW_INSTANCE(cls));
+    auto* object = smart_cast<IGameObject*>(xrGame::CreateObject(cls));
     CHECK_OR_EXIT(object, make_string("Cannot create game object for prefab section '%s'.", name));
     return object;
 }

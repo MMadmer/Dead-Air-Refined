@@ -4,7 +4,7 @@
 class CUIStatic;
 class CUIFrameLineWnd;
 
-class XRUICORE_API CUIButtonHint final : public CUIFrameWindow
+class CUIButtonHint final : public CUIFrameWindow
 {
     CUIWindow* m_ownerWnd{};
 
@@ -33,5 +33,5 @@ public:
     pcstr GetDebugType() override { return "CUIButtonHint"; }
 };
 
-XRUICORE_API extern CUIButtonHint* g_btnHint;
-XRUICORE_API extern CUIButtonHint* g_statHint;
+extern CUIButtonHint* g_btnHint;
+extern CUIButtonHint* g_statHint;

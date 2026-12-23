@@ -1,15 +1,15 @@
 #pragma once
-#include "xrCore/fastdelegate.h"
+#include "xrCore/Delegate.h"
 #include "xrCommon/xr_vector.h"
 
 struct SCallbackInfo;
 class CUIWindow;
 class shared_str;
 
-class XRUICORE_API CUIWndCallback
+class CUIWndCallback
 {
 public:
-    using void_function = fastdelegate::FastDelegate2<CUIWindow*, void*, void>;
+    using void_function = Delegate<void(CUIWindow*, void*)>;
 
 private:
     using CALLBACKS = xr_vector<SCallbackInfo*>;

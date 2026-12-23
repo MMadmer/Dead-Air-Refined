@@ -277,12 +277,12 @@ void ISpatial_DB::insert(ISpatial* S)
     bool bValid = _valid(spatialData.sphere.R) && _valid(spatialData.sphere.P);
     if (!bValid)
     {
-        IGameObject* O = dynamic_cast<IGameObject*>(S);
+        IGameObject* O = smart_cast<IGameObject*>(S);
         if (O)
             xrDebug::Fatal(DEBUG_INFO, "Invalid OBJECT position or radius (%s)", O->cName().c_str());
         else
         {
-            CPS_Instance* P = dynamic_cast<CPS_Instance*>(S);
+            CPS_Instance* P = smart_cast<CPS_Instance*>(S);
             if (P)
                 xrDebug::Fatal(DEBUG_INFO, "Invalid PS spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
                     VPUSH(spatialData.sphere.P), spatialData.sphere.R);

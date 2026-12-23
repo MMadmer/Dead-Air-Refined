@@ -75,8 +75,7 @@ tools/vulkan_native/   the rename table and the header writer (names.json, gen_g
 ```
 
 Targets: `xrVulkanCore` (static, was `xrVulkan`), `xrVulkanShader`, `xrVulkanImage` (static),
-`xrRenderPC_R6` (the module; its output keeps the name `xrRender_R6.dll`, which the engine's loader, the installer
-and the update manifests name). The engine selects `renderer_r6` itself at the start; the `renderer` command is not
+`xrRender` (an object library linked into `xrEngine.exe`; the module `xrRender_R6.dll` until 1.7.0). The engine selects `renderer_r6` itself at the start; the `renderer` command is not
 saved, and a `renderer` line of an older `user.ltx` changes nothing).
 
 The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`), `xrRenderVK`, `xrRenderPC_R6` and
@@ -270,8 +269,8 @@ FidelityFX and XeSS stay: each is used through its Vulkan interface.
   wait for the device with it. A presenter that has not gone round its loop for 2 s counts as not shown:
   the game draws its loading screen itself. The hang watchdog logs the presenter's stack beside
   the main thread's.
-- **One renderer module.** The engine loads `xrRender_R6.dll` by name and runs its hardware
-  test; without an adapter it can run, the game says so in a window and ends
+- **One renderer.** It is a part of the program, and its hardware test runs at the start
+  (`Module/xrRender.cpp`); without an adapter it can run, the game says so in a window and ends
   (`../VULKAN_RENDERER.md`, section 1). Before the fork the process held all three renderer
   modules whatever the choice, and `d3dcompiler_47.dll` with them.
 - **The crash report's memory figures** (`xrCore/Debug/CrashReport.cpp`) come from the active
@@ -293,13 +292,12 @@ Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
    interface), the file formats' numbers named by the SDK that defined them (in comments), and
    `da_streamline.cpp`, which names NvAPI for DLSS frame generation's GPU check.
 2. **Headers.** No translation unit of `xrVulkanCore`, `xrVulkanShader`, `xrVulkanImage` or
-   `xrRenderPC_R6` depends on a DirectX header (the dependency list ninja keeps): `d3d*.h`,
+   `xrRender` depends on a DirectX header (the dependency list ninja keeps): `d3d*.h`,
    `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h` (but in `da_streamline.cpp`),
    `amd_ags.h`, `dstorage*.h`.
-3. **Imports.** `xrRender_R6.dll` imports none of `d3d11.dll`, `dxgi.dll`, `d3d12.dll`,
+3. **Imports.** `xrEngine.exe` imports none of `d3d11.dll`, `dxgi.dll`, `d3d12.dll`,
    `d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`, `nvapi64.dll`, `amd_ags_x64.dll`
-   (`dxcompiler.dll` and `nvapi64.dll` are loaded at run time, where they are needed); the
-   program imports no renderer module.
+   (`dxcompiler.dll` and `nvapi64.dll` are loaded at run time, where they are needed).
 4. **Modules at run time** (`tools/qa/vulkan/Check-Modules.ps1`, which runs
    `tools/vulkan_native/modules_gate.py` on the stand's process once the reference save draws).
    For every DirectX module the process holds it names the loaded modules that import it and

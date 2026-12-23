@@ -12,10 +12,10 @@
 // The resolution read here is the one the targets were ACTUALLY created at, published by
 // r2_rendertarget.cpp - r__water_ripple itself is a live console var, and taking it here would
 // have the solver transform a texel count the targets do not have.
-extern ENGINE_API int ps_r__water_ripple_active;
-extern ENGINE_API int ps_r__rain_quality;
+extern int ps_r__water_ripple_active;
+extern int ps_r__rain_quality;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The two compute passes of the solver, as blenders: a compute shader is bound to its input
 // texture by NAME at compile time, so the FFT pass exists twice - element 0 reads scratch a,
@@ -610,4 +610,4 @@ void da_water_ripple_stats()
     da_water_ripple_stats_one("scratch a", RImplementation.Target->rt_WaterRippleFFT[0]);
     da_water_ripple_stats_one("scratch b", RImplementation.Target->rt_WaterRippleFFT[1]);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

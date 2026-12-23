@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The passes of the upscale slot (r4_rendertarget_phase_upscale.cpp):
 // 0 - the identity upscaler: generic0 stretched bilinearly into the display-size output;
@@ -16,4 +16,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -11,7 +11,7 @@
 
 #include "UIListItem.h"
 
-class XRUICORE_API CUIListItemEx : public CUIListItem
+class CUIListItemEx : public CUIListItem
 {
 protected:
     using inherited = CUIListItem;

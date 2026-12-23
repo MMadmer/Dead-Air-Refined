@@ -9,7 +9,7 @@
 #include "xrRender_console.h"
 #endif
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 occRasterizer Raster;
 
@@ -247,4 +247,4 @@ BOOL occRasterizer::test(float _x0, float _y0, float _x1, float _y1, float _z)
         return FALSE;
     return test_Level(get_depth_level(0), occ_dim_0, 0, _x0, _y0, _x1, _y1, z);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

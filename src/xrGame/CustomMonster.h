@@ -10,7 +10,7 @@
 #include "xrEngine/Feel_Sound.h"
 #include "xrEngine/Feel_Touch.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "trajectories.h"
 
 namespace MonsterSpace
@@ -265,7 +265,7 @@ public:
     using CriticalWoundType = u32;
 
 private:
-    using BODY_PART = AssociativeVector<u16, CriticalWoundType>;
+    using BODY_PART = xr_flat_map<u16, CriticalWoundType>;
 
 protected:
     u32 m_last_hit_time;

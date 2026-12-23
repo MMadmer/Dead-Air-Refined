@@ -33,7 +33,7 @@ struct AVIStreamHeaderCustom
     // RECT rcFrame; - лажа в MSDN
 };
 
-class ENGINE_API CAviPlayerCustom
+class CAviPlayerCustom
 {
 protected:
     CAviPlayerCustom* alpha;

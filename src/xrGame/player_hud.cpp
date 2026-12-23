@@ -11,11 +11,11 @@
 #include "xrCore/Animation/Motion.hpp"
 
 player_hud* g_player_hud = nullptr;
-extern ENGINE_API shared_str current_player_hud_sect;
-extern ENGINE_API xr_vector<shared_str> g_player_hud_extra_omf;
-extern ENGINE_API xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern ENGINE_API int g_player_hud_model_loading;
-extern ENGINE_API xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
+extern shared_str current_player_hud_sect;
+extern xr_vector<shared_str> g_player_hud_extra_omf;
+extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
+extern int g_player_hud_model_loading;
+extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
 
 // Scene knobs (console, console_commands.cpp): the scene item seat corrections laid over the
 // section values, the seat slide speeds (in slow so the hand does not peck at the start, out

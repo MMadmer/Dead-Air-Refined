@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRenderTarget::phase_smap_spot_clear(CBackend& cmd_list)
 {
@@ -34,8 +34,7 @@ void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
     cmd_list.set_Stencil(FALSE);
     // no transparency
 #pragma todo("can optimize for multi-lights covering more than say 50%...")
-    if (RImplementation.o.HW_smap)
-        cmd_list.set_ColorWriteEnable(FALSE);
+    cmd_list.set_ColorWriteEnable(FALSE);
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

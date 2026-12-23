@@ -118,16 +118,6 @@ private:
     }
 };
 
-// class CPHLiquidParticlesComparer :
-//	public CPHReqComparerV
-//{
-//	virtual bool			compare							(const	CPHReqComparerV* v)					const	{return
-// v->compare(this);}
-//	virtual bool			compare							(const	CPHOnesConditionSelfCmpTrue* v)		const	{return
-// true;}
-//
-//};
-
 class CPHWallMarksCall : public CPHAction
 {
     wm_shader pWallmarkShader;
@@ -224,7 +214,7 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
             {
                 const auto& wcfg = da_water_impact_cfg();
                 const bool character = data->ph_object && data->ph_object->CastType() == CPHObject::tpCharacter;
-                extern ENGINE_API int ps_e_wind_dbg;
+                extern int ps_e_wind_dbg;
                 if (wcfg.enabled && !character && !on_ice && vel_cret > wcfg.ring_object_threshold &&
                     square_cam_dist < wcfg.ring_distance * wcfg.ring_distance)
                 {

@@ -525,9 +525,6 @@ void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
         m_spliter_holder = xr_new<CPHShellSplitterHolder>(this);
     bool vis_check = false;
     AddElementRecursive(nullptr, m_pKinematics->LL_GetBoneRoot(), Fidentity, 0, &vis_check);
-    // R_ASSERT2(elements.front()->numberOfGeoms(),"No physics shapes was assigned for model or no shapes in main
-    // root bone!!!");
-    // SetCallbacks(BonesCallback);
     if (m_spliter_holder->isEmpty())
         ClearBreakInfo();
 }
@@ -582,9 +579,6 @@ void CPHShell::AddElementRecursive(
     bool lvis_check = false;
     if (no_visible)
     {
-        // for (vecBonesIt it=bone_data.children.begin(); bone_data.children.end() != it; ++it)
-        // AddElementRecursive       (root_e,(*it)->GetSelfID(),fm_position,element_number,&lvis_check);
-        // IBoneData &ibone_data = bone_data;
         u16 num_children = bone_data.GetNumChildren();
         for (u16 i = 0; i < num_children; ++i)
             AddElementRecursive(root_e, bone_data.GetChild(i).GetSelfID(), fm_position, element_number, &lvis_check);
@@ -728,10 +722,6 @@ void CPHShell::AddElementRecursive(
         }
     }
 
-    /////////////////////////////////////////////////////////////////////////////////////
-    // for (vecBonesIt it=bone_data.children.begin(); bone_data.children.end() != it; ++it)
-    //  AddElementRecursive     (E,(*it)->GetSelfID(),fm_position,element_number,arg_check);
-    // IBoneData &ibone_data = bone_data;
     u16 num_children = bone_data.GetNumChildren();
     for (u16 i = 0; i < num_children; ++i)
         AddElementRecursive(E, bone_data.GetChild(i).GetSelfID(), fm_position, element_number, arg_check);
@@ -803,9 +793,6 @@ void CPHShell::ResetCallbacksRecursive(u16 id, u16 element, Flags64& mask)
         }
     }
 
-    // for (vecBonesIt it=bone_data.children.begin(); it!=bone_data.children.end(); ++it)
-    //  ResetCallbacksRecursive((*it)->GetSelfID(),element,mask);
-    // IBoneData &ibone_data = bone_data;
     u16 num_children = bone_data.GetNumChildren();
     for (u16 i = 0; i < num_children; ++i)
         ResetCallbacksRecursive(bone_data.GetChild(i).GetSelfID(), element, mask);
@@ -907,9 +894,6 @@ void CPHShell::SetCallbacksRecursive(u16 id, u16 element)
         }
     }
 
-    // for (vecBonesIt it=bone_data.children.begin(); it!=bone_data.children.end(); ++it)
-    //  SetCallbacksRecursive((*it)->GetSelfID(),element);
-    // IBoneData &ibone_data = bone_data;
     u16 num_children = bone_data.GetNumChildren();
     for (u16 i = 0; i < num_children; ++i)
         SetCallbacksRecursive(bone_data.GetChild(i).GetSelfID(), element);
@@ -928,9 +912,6 @@ void CPHShell::ZeroCallbacksRecursive(u16 id)
     {
         B.reset_callback();
     }
-    // for (vecBonesIt it=bone_data.children.begin(); bone_data.children.end() != it; ++it)
-    //  ZeroCallbacksRecursive      ((*it)->GetSelfID());
-    // IBoneData &ibone_data = bone_data;
     u16 num_children = bone_data.GetNumChildren();
     for (u16 i = 0; i < num_children; ++i)
         ZeroCallbacksRecursive(bone_data.GetChild(i).GetSelfID());

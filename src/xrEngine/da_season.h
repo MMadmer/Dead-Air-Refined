@@ -15,23 +15,23 @@
 // The overlay folder for the texture `name` (a path relative to textures\, either slash), chosen by
 // the category the name belongs to ([season_categories] of dead_air_x64_seasons.ltx), or null when the
 // base texture is worn. Latched: changes only at da_season_relatch().
-ENGINE_API pcstr da_season_folder_for(pcstr name);
+pcstr da_season_folder_for(pcstr name);
 // The latched folder of the default category (terrain); null = base.
-ENGINE_API pcstr da_season_folder();
+pcstr da_season_folder();
 // Changes whenever any category's latched folder changes (the renderer's reload test).
-ENGINE_API u32 da_season_folders_stamp();
+u32 da_season_folders_stamp();
 // D this frame and the previous frame (motion vectors of growing blades).
-ENGINE_API float da_season_day();
-ENGINE_API float da_season_day_prev();
+float da_season_day();
+float da_season_day_prev();
 // 0 = the computer's calendar, 1..12 = a month, 13 = the game's calendar.
-ENGINE_API u32 da_season_choice();
+u32 da_season_choice();
 // A QA command (qa_season_year / qa_season_pin) drives D this frame.
-ENGINE_API bool da_season_qa();
+bool da_season_qa();
 // Re-latch the texture folders from the current choice/date (safe points only).
-ENGINE_API void da_season_relatch();
+void da_season_relatch();
 // A world of the main menu that shows a day of its own (a screen's `season`, XMS): D and the texture folders hold
 // `day` (0..365) while it stands, under a QA run or pin; a day below 0 lets go and the player's choice shows again.
-ENGINE_API void da_season_hold(float day);
+void da_season_hold(float day);
 // xrEngine only: advances D once per frame (CRenderDevice::FrameMove, before seqFrame.Process()).
 void da_season_frame();
 // xrEngine only: r__season and the QA commands (CCC_Register, before user.ltx runs).
@@ -52,10 +52,10 @@ struct DaSeasonLatch
     char name[512]{};                          // "default=spring_early trees=winter ..." for the logs
 };
 // The latch the textures should wear now (never null; the first call reads the season data).
-ENGINE_API const DaSeasonLatch* da_season_latch();
+const DaSeasonLatch* da_season_latch();
 // The category of texture `name` (relative to textures\ or to the level folder, either slash, any case):
 // the longest matching [season_categories] prefix, 0 when none matches. Thread-safe.
-ENGINE_API u32 da_season_category(pcstr name);
+u32 da_season_category(pcstr name);
 // The overlay folder `latch` gives texture `name`; null = base.
 inline pcstr da_season_latch_folder(const DaSeasonLatch* latch, pcstr name)
 {

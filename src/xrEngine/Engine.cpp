@@ -6,6 +6,7 @@
 #include "Engine.h"
 
 #include "XR_IOConsole.h"
+#include "Include/xrRender/xrRender.h"
 
 struct SoundProcessor final : public pureFrame
 {
@@ -30,7 +31,7 @@ CEngine::~CEngine() {}
 
 extern void msCreate(pcstr name);
 
-void CEngine::Initialize(GameModule* game)
+void CEngine::Initialize()
 {
 #ifdef DEBUG
     msCreate("game");
@@ -43,23 +44,22 @@ void CEngine::Initialize(GameModule* game)
     Device.seqFrame.Add(&g_sound_processor, REG_PRIORITY_NORMAL - 1000); // Place it after Level update
     Device.seqFrameMT.Add(&g_sound_renderer);
 
-    External.CreateRendererList();
     // Vulkan, the game's one renderer: what an older user.ltx says of the renderer is not read.
     Console->Execute("renderer renderer_r6");
-
-    External.Initialize(game);
+    xray::render::Install();
+    xrGame::Initialize();
     Sheduler.Initialize();
 }
 
 void CEngine::Destroy()
 {
     Sheduler.Destroy();
-    External.Destroy();
+    xrGame::Finalize();
+    XRC.r_clear_compact();
     Event._destroy();
 
     Event.Handler_Detach(eQuit, this);
 
-    Device.seqFrameMT.Remove(&g_sound_processor);
     Device.seqFrame.Remove(&g_sound_processor);
     Device.seqFrame.Remove(this);
 }

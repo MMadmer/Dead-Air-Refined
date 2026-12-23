@@ -363,9 +363,6 @@ void CCar::SDoor::ClosingToClosed()
     IKinematics* pKinematics = smart_cast<IKinematics*>(pcar->Visual());
     CBoneInstance& bone_instance = pKinematics->LL_GetBoneInstance(u16(bone_id));
     bone_instance.set_callback(bctPhysics, nullptr, joint->PFirst_element(), FALSE);
-    // bone_instance.set_callback(
-    // bone_instance.callback_type(),bone_instance.callback(),bone_instance.callback_param(),FALSE);
-    // bone_instance.Callback_overwrite=FALSE;
     joint->PSecond_element()->Deactivate();
     joint->Deactivate();
 

@@ -11,11 +11,7 @@
 #include "Common/LevelStructure.hpp"
 #include "xrAICore/Navigation/game_graph_space.h"
 
-#define CROSS_TABLE_NAME "level.gct"
-
-#define CROSS_TABLE_CHUNK_VERSION 0
-#define CROSS_TABLE_CHUNK_DATA 1
-
+// Every node of a level's AI map: the game vertex nearest to it and the way to that.
 class CGameLevelCrossTable
 {
 
@@ -50,19 +46,10 @@ public:
 #pragma pack(pop)
 
 private:
-    CHeader m_tCrossTableHeader;
-    CCell* m_tpaCrossTable;
-
-private:
-    IReader* m_tpCrossTableVFS;
-    IReader* m_chunk;
+    xr_vector<u8> m_data; // the header, then a cell for a node
 
 public:
-    IC CGameLevelCrossTable(const void* buffer, const u32& buffer_size);
-    IC CGameLevelCrossTable(LPCSTR fName);
-
-public:
-    IC virtual ~CGameLevelCrossTable();
+    explicit CGameLevelCrossTable(xr_vector<u8>&& data);
     IC const CCell& vertex(u32 level_vertex_id) const;
     IC const CHeader& header() const;
 };

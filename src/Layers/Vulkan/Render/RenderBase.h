@@ -8,7 +8,7 @@
 
 #include <bit>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Common part of interface implementation for all D3D renderers
 class CRenderBase : public IRender, public pureFrame
@@ -28,8 +28,6 @@ public:
     virtual void Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) override;
 
     //	Overdraw
-    virtual void overdrawBegin() override;
-    virtual void overdrawEnd() override;
     //	Resources control
     virtual void DeferredLoad(bool E) override;
     virtual void ResourcesDeferredUpload() override;
@@ -40,10 +38,8 @@ public:
     virtual void ResourcesDumpMemoryUsage() override;
     virtual void PrewarmPipelines() override;
     //	HWSupport
-    virtual bool HWSupportsShaderYUV2RGB() override;
     //	Device state
     virtual DeviceState GetDeviceState() override;
-    virtual bool GetForceGPU_REF() override;
     virtual u32 GetCacheStatPolys() override;
     virtual void Begin() override;
     virtual void Clear() override;
@@ -146,4 +142,4 @@ private:
 protected:
     bool b_loaded{};
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

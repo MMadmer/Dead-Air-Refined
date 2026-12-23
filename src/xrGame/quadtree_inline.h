@@ -12,7 +12,7 @@
 #define CSQuadTree CQuadTree<_object_type>
 
 TEMPLATE_SPECIALIZATION
-IC CSQuadTree::CQuadTree(const Fbox& box, float min_cell_size, u32 max_node_count, u32 max_list_item_count)
+IC CSQuadTree::CQuadTree(const Fbox& box, float min_cell_size)
 {
     m_leaf_count = 0;
     m_radius = _max(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) * .5f;
@@ -23,24 +23,15 @@ IC CSQuadTree::CQuadTree(const Fbox& box, float min_cell_size, u32 max_node_coun
     VERIFY(m_radius > min_cell_size);
     m_max_depth = iFloor(log(2.f * m_radius / min_cell_size) / log(2.f) + .5f);
 
-    m_nodes = xr_new<CQuadNodeStorage>(max_node_count);
-    m_list_items = xr_new<CListItemStorage>(max_list_item_count);
     m_root = 0;
-}
-
-TEMPLATE_SPECIALIZATION
-CSQuadTree::~CQuadTree()
-{
-    xr_delete(m_nodes);
-    xr_delete(m_list_items);
 }
 
 TEMPLATE_SPECIALIZATION
 IC void CSQuadTree::clear()
 {
     START_PROFILE("Covers/clear")
-    m_nodes->clear();
-    m_list_items->clear();
+    m_nodes.clear();
+    m_list_items.clear();
     m_root = 0;
     m_leaf_count = 0;
     STOP_PROFILE
@@ -91,7 +82,7 @@ IC void CSQuadTree::insert(_object_type* object)
     {
         if (depth == m_max_depth)
         {
-            CListItem* list_item = m_list_items->get_object();
+            CListItem* list_item = m_list_items.get_object();
             list_item->m_object = object;
             list_item->m_next = (CListItem*)((void*)(*node));
             *node = (CQuadNode*)((void*)list_item);
@@ -100,7 +91,7 @@ IC void CSQuadTree::insert(_object_type* object)
         }
 
         if (!*node)
-            *node = m_nodes->get_object();
+            *node = m_nodes.get_object();
 
         distance *= .5f;
         u32 index = neighbour_index(object->position(), center, distance);
@@ -280,7 +271,7 @@ IC _object_type* CSQuadTree::remove(
                 else
                     leaf_prev->m_next = leaf->m_next;
                 _object_type* _object = leaf->m_object;
-                m_list_items->remove(leaf);
+                m_list_items.remove(leaf);
                 --m_leaf_count;
                 return (_object);
             }
@@ -294,7 +285,7 @@ IC _object_type* CSQuadTree::remove(
     if (node->m_neighbours[index] || node->m_neighbours[0] || node->m_neighbours[1] || node->m_neighbours[2] ||
         node->m_neighbours[3])
         return (_object);
-    m_nodes->remove(node);
+    m_nodes.remove(node);
     return (_object);
 }
 

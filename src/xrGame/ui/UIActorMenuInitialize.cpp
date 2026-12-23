@@ -410,7 +410,7 @@ void CUIActorMenu::InitializeTradeMode(CUIXml& uiXml)
     m_trade_button = UIHelper::Create3tButton(uiXml, "button", 0, m_pTradeWnd);
     CUI3tButton* toTalkBtn = UIHelper::Create3tButton(uiXml, "button", 1, m_pTradeWnd);
     RegisterCallback(toTalkBtn, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnExitClicked));
+        MakeDelegate<&CUIActorMenu::OnBtnExitClicked>(this));
 }
 
 void CUIActorMenu::InitializeSearchLootMode(CUIXml& uiXml)
@@ -476,14 +476,14 @@ void CUIActorMenu::BindDragDropListEvents(CUIDragDropListEx* lst)
 {
     if (!lst)
         return;
-    lst->m_f_item_drop = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemDrop);
-    lst->m_f_item_start_drag = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemStartDrag);
-    lst->m_f_item_db_click = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemDbClick);
-    lst->m_f_item_selected = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemSelected);
-    lst->m_f_item_rbutton_click = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemRButtonClick);
-    lst->m_f_item_focus_received = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemFocusReceive);
-    lst->m_f_item_focus_lost = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemFocusLost);
-    lst->m_f_item_focused_update = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemFocusedUpdate);
+    lst->m_f_item_drop = MakeDelegate<&CUIActorMenu::OnItemDrop>(this);
+    lst->m_f_item_start_drag = MakeDelegate<&CUIActorMenu::OnItemStartDrag>(this);
+    lst->m_f_item_db_click = MakeDelegate<&CUIActorMenu::OnItemDbClick>(this);
+    lst->m_f_item_selected = MakeDelegate<&CUIActorMenu::OnItemSelected>(this);
+    lst->m_f_item_rbutton_click = MakeDelegate<&CUIActorMenu::OnItemRButtonClick>(this);
+    lst->m_f_item_focus_received = MakeDelegate<&CUIActorMenu::OnItemFocusReceive>(this);
+    lst->m_f_item_focus_lost = MakeDelegate<&CUIActorMenu::OnItemFocusLost>(this);
+    lst->m_f_item_focused_update = MakeDelegate<&CUIActorMenu::OnItemFocusedUpdate>(this);
 }
 
 void CUIActorMenu::RegisterCallback(CUIWindow* window, s16 event, const CUIWndCallback::void_function& callback)
@@ -497,25 +497,25 @@ void CUIActorMenu::RegisterCallback(CUIWindow* window, s16 event, const CUIWndCa
 void CUIActorMenu::InitCallbacks()
 {
     RegisterCallback(m_trade_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTrade));
+        MakeDelegate<&CUIActorMenu::OnBtnPerformTrade>(this));
 
     RegisterCallback(m_trade_buy_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTradeBuy));
+        MakeDelegate<&CUIActorMenu::OnBtnPerformTradeBuy>(this));
 
     RegisterCallback(m_trade_sell_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTradeSell));
+        MakeDelegate<&CUIActorMenu::OnBtnPerformTradeSell>(this));
 
     RegisterCallback(m_takeall_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::TakeAllFromPartner));
+        MakeDelegate<&CUIActorMenu::TakeAllFromPartner>(this));
 
     RegisterCallback(m_exit_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnExitClicked));
+        MakeDelegate<&CUIActorMenu::OnBtnExitClicked>(this));
 
     RegisterCallback(m_UIPropertiesBox, PROPERTY_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::ProcessPropertiesBoxClicked));
+        MakeDelegate<&CUIActorMenu::ProcessPropertiesBoxClicked>(this));
 
     RegisterCallback(m_pUpgradeWnd ? m_pUpgradeWnd->m_btn_repair : nullptr, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::TryRepairItem));
+        MakeDelegate<&CUIActorMenu::TryRepairItem>(this));
 
     BindDragDropListEvents(m_pLists[eInventoryKnifeList]);
     BindDragDropListEvents(m_pLists[eInventoryPistolList]);
@@ -543,8 +543,8 @@ void CUIActorMenu::InitCallbacks()
 
     if (m_pLists[eTrashList])
     {
-        m_pLists[eTrashList]->m_f_item_drop = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemDrop);
-        m_pLists[eTrashList]->m_f_drag_event = CUIDragDropListEx::DRAG_ITEM_EVENT(this, &CUIActorMenu::OnDragItemOnTrash);
+        m_pLists[eTrashList]->m_f_item_drop = MakeDelegate<&CUIActorMenu::OnItemDrop>(this);
+        m_pLists[eTrashList]->m_f_drag_event = MakeDelegate<&CUIActorMenu::OnDragItemOnTrash>(this);
     }
 
     BindDragDropListEvents(m_pQuickSlot);

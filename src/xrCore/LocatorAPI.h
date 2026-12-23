@@ -9,14 +9,12 @@
 #pragma warning(pop)
 #include "Common/Util.hpp"
 #include "LocatorAPI_defs.h"
-//#include "xrCore/Threading/Lock.hpp"
 #include "xrCommon/xr_map.h"
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
 
 class CStreamReader;
-class Lock;
 
 enum class FSType
 {
@@ -39,7 +37,7 @@ public:
     operator bool() const { return Exists; }
 };
 
-class XRCORE_API CLocatorAPI : Noncopyable
+class CLocatorAPI : Noncopyable
 {
     friend class FS_Path;
 
@@ -79,7 +77,7 @@ public:
     // IMPORTNT: don't replace u32 with size_t for this struct
     // (Letter A in the first word is forgotten intentionally,
     //  size_t will blow up the engine compatibility with it's resources)
-    struct XRCORE_API archive_file_header
+    struct archive_file_header
     {
         u16  size; // size of following members:
         u32  size_real;
@@ -101,16 +99,10 @@ public:
     void LoadArchive(archive& A, pcstr entrypoint = nullptr);
 
 private:
-    struct file_pred
-    {
-        bool operator()(const file& x, const file& y) const { return xr_strcmp(x.name, y.name) < 0; }
-    };
-
     using PathMap = xr_map<pcstr, FS_Path*, pred_str>;
     PathMap m_paths;
 
-    using files_set = xr_set<file, file_pred>;
-    using files_it = files_set::iterator;
+    class FileIndex;
 
     using FFVec = xr_vector<_finddata_t>;
     FFVec rec_files;
@@ -118,7 +110,7 @@ private:
     int m_iLockRescan;
     void check_pathes();
 
-    files_set m_files;
+    xr_unique_ptr<FileIndex> m_files;
     u32 m_registered{};
     bool bNoRecurse{ true };
 
@@ -131,7 +123,7 @@ private:
     void ProcessOne(pcstr path, const _finddata_t& entry);
     bool Recurse(pcstr path);
 
-    files_it file_find_it(pcstr n);
+    file* find_file(pcstr name);
 
 public:
     enum : u32
@@ -171,11 +163,12 @@ public:
     ~CLocatorAPI();
     void _initialize(pcstr fs_name = nullptr);
     void _destroy();
+    // The level is loaded: gigabytes of the archives read for it leave the process's working set.
+    void forget_archive_pages() const;
 
     CStreamReader* rs_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr N) { return r_open(nullptr, N); }
-    bool archived_file_crc(pcstr path, pcstr name, u32& crc);
     void r_close(IReader*& S);
     void r_close(CStreamReader*& fs);
 
@@ -245,5 +238,5 @@ private:
     bool m_fs_config_elsewhere{};
 };
 
-extern XRCORE_API xr_unique_ptr<CLocatorAPI> xr_FS;
+extern xr_unique_ptr<CLocatorAPI> xr_FS;
 #define FS (*xr_FS)

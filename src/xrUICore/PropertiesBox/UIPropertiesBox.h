@@ -3,7 +3,7 @@
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/ListBox/UIListBox.h"
 
-class XRUICORE_API CUIPropertiesBox final : public CUIFrameWindow, public CUIWndCallback
+class CUIPropertiesBox final : public CUIFrameWindow, public CUIWndCallback
 {
 private:
     using inherited = CUIFrameWindow;

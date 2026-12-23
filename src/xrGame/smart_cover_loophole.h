@@ -12,7 +12,7 @@
 #include "Common/Noncopyable.hpp"
 #include "smart_cover_detail.h"
 #include "xrScriptEngine/script_space_forward.hpp"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "xrAICore/Navigation/graph_abstract.h"
 #include "smart_cover_action.h"
 
@@ -30,10 +30,10 @@ private:
     };
 
 public:
-    using ActionList = AssociativeVector<shared_str, action*, action_predicate>;
+    using ActionList = xr_flat_map<shared_str, action*, action_predicate>;
     using TransitionData = xr_vector<shared_str>;
     using Animations = smart_cover::action::Animations;
-    using TransitionGraph = CGraphAbstract<Loki::EmptyType, float, shared_str, TransitionData>;
+    using TransitionGraph = CGraphAbstract<CGraphNoData, float, shared_str, TransitionData>;
 
 private:
     TransitionGraph m_transitions;

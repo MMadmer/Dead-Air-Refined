@@ -76,7 +76,7 @@ class CUIModsReview final : public CUIDialogWnd, public CUIWndCallback
     using inherited = CUIDialogWnd;
 
 public:
-    using Callback = fastdelegate::FastDelegate0<void>;
+    using Callback = Delegate<void()>;
 
     CUIModsReview();
     bool Init(CUIXml& xml);

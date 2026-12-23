@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 
 #include "xrScriptEngine.hpp"
 #include "ScriptExporter.hpp"
@@ -13,7 +13,7 @@ enum class CScriptProfilerType : u32
     Sampling = 2,
 };
 
-class XRSCRIPTENGINE_API CScriptProfiler
+class CScriptProfiler
 {
 public:
     // List of command line args for startup profiler attach:
@@ -32,7 +32,7 @@ private:
     CScriptProfilerType m_profiler_type;
     bool m_active;
 
-    xr_unordered_map<shared_str, CScriptProfilerHookPortion> m_hook_profiling_portions;
+    xr_node_hash_map<shared_str, CScriptProfilerHookPortion> m_hook_profiling_portions;
     xr_vector<CScriptProfilerSamplingPortion> m_sampling_profiling_log;
     /*
      * Sampling interval for JIT based profiler.

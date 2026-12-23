@@ -6,18 +6,24 @@
 
 class IGameObject;
 
-class ENGINE_API pure_relcase
+class pure_relcase
 {
 private:
     int m_ID;
 
 public:
-    template <typename class_type>
-    pure_relcase(void (class_type::*function_to_bind)(IGameObject*))
+    // The method to call is a type's, so that it is known when the call is compiled.
+    template <auto Method>
+    struct Calls
+    {
+    };
+
+    template <typename class_type, void (class_type::*Method)(IGameObject*)>
+    explicit pure_relcase(Calls<Method>)
     {
         R_ASSERT(g_pGameLevel);
         class_type* self = static_cast<class_type*>(this);
-        g_pGameLevel->Objects.relcase_register(CObjectList::RELCASE_CALLBACK(self, function_to_bind), &m_ID);
+        g_pGameLevel->Objects.relcase_register(MakeDelegate<Method>(self), &m_ID);
     }
     virtual ~pure_relcase();
 };

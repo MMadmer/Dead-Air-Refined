@@ -2,7 +2,7 @@
 # a time. Dot-source it:
 #
 #   . tools\qa\stand\StandLocks.ps1
-#   Invoke-Ninja 'xrRenderPC_R6'
+#   Invoke-Ninja 'xr_3da'
 #
 # The lock directory is the one the session's scratchpad locked.ps1 uses, so older helpers and other
 # agents stay mutually excluded. $env:STAND_LOCK_DIR overrides it. Lock order: ninja.lock before
@@ -91,7 +91,7 @@ function Invoke-VsCommand([string]$command, [string]$workDir = $script:StandRepo
 }
 
 # ninja under ninja.lock (-Held: the caller holds it already). Prints ninja's output, returns the exit
-# code: $code = Invoke-Ninja 'xrRenderPC_R6'
+# code: $code = Invoke-Ninja 'xr_3da'
 function Invoke-Ninja([string]$targets = '', [switch]$Held) {
     $lock = if ($Held) { $null } else { Enter-Lock 'ninja' }
     try {

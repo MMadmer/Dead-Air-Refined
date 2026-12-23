@@ -9,7 +9,7 @@
 
 #include "Layers/Vulkan/Core/gvk_simd.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using namespace gvk::simd;
 
@@ -294,4 +294,4 @@ void da_water_field_update()
     da_water_ripple_reset();
     da_visor_drops_reset();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

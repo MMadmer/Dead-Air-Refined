@@ -6,7 +6,7 @@
 // the statistics line. Every object here is a container v2: SPIR-V with its reflection.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // After the device exists (CHW::CreateDevice): shader model choice, "[dxc]" setup line, native self-test.
 void da_dxc_init(gvk::Device* device);
@@ -78,4 +78,4 @@ void da_dxc_cache_store(pcstr file, u32 source_crc, const xr_vector<u8>& object)
 // A permutation DXC or the device refused this session (its cache file and source CRC) is not compiled again.
 bool da_dxc_refused(pcstr file, u32 source_crc);
 void da_dxc_note_refusal(pcstr file, u32 source_crc);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -10,7 +10,7 @@ class CHudItem;
 class CMotionDef;
 
 // -1 while the hud is drawn mirrored (the left-handed mode), else 1 (player_hud::update).
-extern ENGINE_API float g_hud_mirror;
+extern float g_hud_mirror;
 
 // A canvas drawn on a mirrored hud item would read backwards: it is mirrored back across its own
 // middle (canvas in the ui coordinates the world matrix takes).
@@ -51,7 +51,7 @@ struct player_hud_motion
 
 struct player_hud_motion_container
 {
-    xr_unordered_map<shared_str, player_hud_motion> m_anims;
+    xr_node_hash_map<shared_str, player_hud_motion> m_anims;
     // aliases the section names whose cycles the hands do not carry
     xr_set<shared_str> m_missing;
 
@@ -314,7 +314,7 @@ private:
     // Bones are the same in both copies (one model), so one anchor list serves both.
     xr_vector<u16> m_ancors;
     attachable_hud_item* m_attached_items[2]{};
-    xr_unordered_map<shared_str, attachable_hud_item*> m_pool;
+    xr_flat_hash_map<shared_str, attachable_hud_item*> m_pool;
 };
 
 extern player_hud* g_player_hud;

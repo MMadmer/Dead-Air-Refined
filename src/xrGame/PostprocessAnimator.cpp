@@ -109,7 +109,7 @@ bool CPostprocessAnimatorLerpConst::Process(SPPInfo& PPInfo)
 CPostprocessAnimatorControlled::CPostprocessAnimatorControlled(CEffectorController* c) : m_controller(c)
 {
     m_controller->SetPP(this);
-    SetFactorFunc(fastdelegate::FastDelegate0<float>(m_controller, &CEffectorController::GetFactor));
+    SetFactorFunc(MakeDelegate<&CEffectorController::GetFactor>(m_controller));
 }
 
 CPostprocessAnimatorControlled::~CPostprocessAnimatorControlled() { m_controller->SetPP(nullptr); }

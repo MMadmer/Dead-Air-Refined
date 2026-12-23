@@ -4,7 +4,7 @@
 
 class light;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -30,4 +30,4 @@ void da_smap_cache_copy(CBackend& cmd_list, light* L);
 void da_smap_cache_release(light* L);
 // A level load or a device reset: every slot forgotten.
 void da_smap_cache_reset();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

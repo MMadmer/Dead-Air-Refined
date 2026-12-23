@@ -15,7 +15,7 @@
 //    the surface.
 // Both whenever the G-buffer drew the vectors this frame (TAA, an upscaler, frame generation or the
 // r__motion_vectors view).
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
 
@@ -170,4 +170,4 @@ void da_water_forward_draw(CBackend& cmd_list, ShaderElement* element, ShaderEle
         item.pVisual->Render(cmd_list, da_water_lod(item.ssa), false);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

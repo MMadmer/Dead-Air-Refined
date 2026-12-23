@@ -7,7 +7,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // What a backend gets once per frame, after the 3D scene and before the UI.
 struct FrameGenFrame
@@ -84,4 +84,4 @@ void da_framegen_frame();
 void da_framegen_present();
 // A backend is initialised (generating or not): the motion vectors are rendered for it.
 bool da_framegen_running();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

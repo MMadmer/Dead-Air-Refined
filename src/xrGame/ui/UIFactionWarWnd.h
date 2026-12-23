@@ -73,9 +73,6 @@ class CUIFactionWarWnd final : public CUIWindow, public CUIWndCallback
 	CUIStatic*			m_our_bonuces[max_bonuce];
 	CUIStatic*			m_enemy_bonuces[max_bonuce];
 
-	// ----------------------------------------
-	//shared_str			m_our_faction_id;
-	//shared_str			m_enemy_faction_id;
 	u32					m_update_delay;
 	u32					m_previous_time;
 

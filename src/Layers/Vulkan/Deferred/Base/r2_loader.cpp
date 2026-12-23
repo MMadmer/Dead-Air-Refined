@@ -45,7 +45,7 @@
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // r2.cpp: the rain_params binder's ground wetness starts over with the level.
 extern void da_rain_wetness_on_level_load();
@@ -418,7 +418,6 @@ void CRender::level_Unload()
 void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 {
     R_ASSERT2(base_fs, "Could not load geometry. File not found.");
-    Resources->Evict();
     const DaGeometryTimer da_geometry_timer(alternative);
     // Vertex buffers
     {
@@ -565,31 +564,8 @@ void CRender::LoadSectors(IReader* fs)
     // load portals
     if (portals_count)
     {
-        static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-        static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
-
         // build portal model
-        bool do_rebuild = true;
-        const auto chunk_size = fs->find_chunk(fsL_PORTALS);
-
-        rmPortals = xr_new<CDB::MODEL>();
-        if (use_cache)
-            rmPortals->set_model_crc32(crc32(fs->pointer(), chunk_size));
-
-        string_path file_name;
-        strconcat(file_name, "cdb_cache" DELIMITER, FS.get_path("$level$")->m_Add, "portals.bin");
-        FS.update_path(file_name, "$app_data_root$", file_name);
-
-        if (use_cache && FS.exist(file_name) && rmPortals->deserialize(file_name, skip_crc32_check))
-        {
-            Msg("* Loaded portals cache (%s)...", file_name);
-            do_rebuild = false;
-        }
-        else
-        {
-            Msg("* Portals cache for '%s' was not loaded. "
-                "Building the model from scratch..", file_name);
-        }
+        fs->find_chunk(fsL_PORTALS);
 
         CDB::Collector CL;
         for (u32 i = 0; i < portals_count; i++)
@@ -597,27 +573,20 @@ void CRender::LoadSectors(IReader* fs)
             auto &P = portals_data[i];
             fs->r(&P, sizeof(P));
 
-            if (do_rebuild)
-            {
-                for (u32 j = 2; j < P.vertices.size(); j++)
-                    CL.add_face_packed_D(P.vertices[0], P.vertices[j - 1], P.vertices[j], u32(i));
-            }
+            for (u32 j = 2; j < P.vertices.size(); j++)
+                CL.add_face_packed_D(P.vertices[0], P.vertices[j - 1], P.vertices[j], i);
         }
 
-        if (do_rebuild)
+        if (CL.getTS() < 2)
         {
-            if (CL.getTS() < 2)
-            {
-                Fvector v1, v2, v3;
-                v1.set(-20000.f, -20000.f, -20000.f);
-                v2.set(-20001.f, -20001.f, -20001.f);
-                v3.set(-20002.f, -20002.f, -20002.f);
-                CL.add_face_packed_D(v1, v2, v3, 0);
-            }
-            rmPortals->build(CL.getV(), CL.getVS(), CL.getT(), CL.getTS());
-            if (use_cache)
-                rmPortals->serialize(file_name);
+            Fvector v1, v2, v3;
+            v1.set(-20000.f, -20000.f, -20000.f);
+            v2.set(-20001.f, -20001.f, -20001.f);
+            v3.set(-20002.f, -20002.f, -20002.f);
+            CL.add_face_packed_D(v1, v2, v3, 0);
         }
+        rmPortals = xr_new<CDB::MODEL>();
+        rmPortals->build(CL.getV(), u32(CL.getVS()), CL.getT(), u32(CL.getTS()));
     }
     else
     {
@@ -2623,4 +2592,4 @@ void CRender::Unload3DFluid()
     }
     m_fluid_volumes.clear();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

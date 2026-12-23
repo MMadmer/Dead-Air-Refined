@@ -6,7 +6,7 @@
 
 class UIHint;
 
-class XRUICORE_API CUICheckButton final : public CUI3tButton, public CUIOptionsItem
+class CUICheckButton final : public CUI3tButton, public CUIOptionsItem
 {
     using inherited = CUI3tButton;
 

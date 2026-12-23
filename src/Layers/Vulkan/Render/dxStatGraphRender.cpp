@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "dxStatGraphRender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void dxStatGraphRender::Copy(IStatGraphRender& _in) { *this = *((dxStatGraphRender*)&_in); }
 void dxStatGraphRender::OnDeviceCreate()
@@ -181,9 +181,6 @@ void dxStatGraphRender::RenderBack(CStatGraph& owner)
     pv++; // 0
     pv->set(owner.rb.x, base_y, owner.base_color);
     pv++; // 0
-    // owner.grid
-    //    float grid_offs_x     = float(owner.rb.x-owner.lt.x)/float(owner.grid.x+1);
-    //    float grid_offs_y     = float(owner.rb.y-owner.lt.y)/float(owner.grid.y+1);
     for (int g_x = 1; g_x <= owner.grid.x; g_x++)
     {
         pv->set(owner.lt.x + g_x * owner.grid_step.x * elem_factor, owner.lt.y, owner.grid_color);
@@ -340,4 +337,4 @@ void dxStatGraphRender::RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGrap
         (*ppv)++;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

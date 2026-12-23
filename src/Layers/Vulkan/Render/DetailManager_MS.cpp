@@ -29,7 +29,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace detail_manager
 {
@@ -183,7 +183,7 @@ constexpr u32 kVerdictVersion = 1;
 u32 VerdictSignature()
 {
     u32 signature = crc32(&kVerdictVersion, sizeof(kVerdictVersion));
-    if (HW.m_adapterFound)
+    if (HW.m_adapter.VendorId)
     {
         const gvk::AdapterDesc& description = HW.m_adapter;
         // The stable fields only: AdapterLuid changes on every boot.
@@ -1804,4 +1804,4 @@ void da_grass_mesh_stats()
     else
         Msg("* [grass-mesh] no level grass loaded");
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

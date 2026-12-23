@@ -11,7 +11,6 @@
 #include "Common/object_broker.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
-#include "alife_human_object_handler.h"
 #include "alife_monster_movement_manager.h"
 #include "alife_monster_detail_path_manager.h"
 #include "alife_monster_patrol_path_manager.h"
@@ -35,9 +34,6 @@ CALifeHumanBrain::CALifeHumanBrain(object_type* object) : inherited(object)
     VERIFY(object);
     m_object = object;
 
-    m_object_handler = xr_new<CALifeHumanObjectHandler>(object);
-
-    m_dwTotalMoney = 0;
     m_cpEquipmentPreferences.resize(5);
     m_cpMainWeaponPreferences.resize(4);
 
@@ -52,11 +48,6 @@ CALifeHumanBrain::CALifeHumanBrain(object_type* object) : inherited(object)
 
     for (int i = 0, n = m_cpMainWeaponPreferences.size(); i < n; ++i)
         m_cpMainWeaponPreferences[i] = u8(::Random.randI(3));
-}
-
-CALifeHumanBrain::~CALifeHumanBrain()
-{
-    xr_delete(m_object_handler);
 }
 
 void CALifeHumanBrain::on_state_write(NET_Packet& packet)

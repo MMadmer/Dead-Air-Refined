@@ -34,28 +34,3 @@ void GAME_NEWS_DATA::load(IReader& stream)
     load_data(receive_time, stream);
     load_data(texture_name, stream);
 }
-/*
-LPCSTR GAME_NEWS_DATA::SingleLineText()
-{
-    if( xr_strlen(full_news_text.c_str()) )
-        return full_news_text.c_str();
-    string128	time = "";
-
-    // Calc current time
-    u32 years, months, days, hours, minutes, seconds, milliseconds;
-    split_time		(receive_time, years, months, days, hours, minutes, seconds, milliseconds);
-//#pragma todo("Satan->Satan : insert carry-over")
-    //xr_sprintf(time, "%02i:%02i \\n", hours, minutes);
-    xr_sprintf		(time, "%02i:%02i, ", hours, minutes);
-//	strconcat	(result, locationName, time, newsPhrase);
-
-    full_news_text			= time;
-//	full_news_text			+= "%c[255,189,189,224] ";
-    full_news_text			+= news_caption.c_str();
-    full_news_text			+= " ";
-//	full_news_text			+= " %c[default]";
-    full_news_text			+= news_text.c_str();
-
-    return full_news_text.c_str();
-}
-*/

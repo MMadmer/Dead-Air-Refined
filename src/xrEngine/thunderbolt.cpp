@@ -449,9 +449,6 @@ void SThunderboltCollection::ed_show_params()
                 ImGui::EndTabItem();
             }
         }
-        // XXX: add new thunderbolt
-        //if (ImGui::TabItemButton("+", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoTooltip))
-        //    ;
         ImGui::EndTabBar();
     }
 }

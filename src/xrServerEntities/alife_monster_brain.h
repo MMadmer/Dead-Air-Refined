@@ -57,9 +57,6 @@ public:
 
 public:
     void update(const bool forced = false);
-    bool perform_attack();
-    ALife::EMeetActionType action_type(
-        CSE_ALifeSchedulable* tpALifeSchedulable, const int& iGroupIndex, const bool& bMutualDetection);
 
 public:
     IC object_type& object() const;

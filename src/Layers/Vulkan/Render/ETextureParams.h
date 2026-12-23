@@ -1,10 +1,10 @@
 #pragma once
 
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 #pragma pack(push, 1)
-struct ECORE_API STextureParams
+struct STextureParams
 {
     enum ETType
     {
@@ -182,4 +182,4 @@ struct ECORE_API STextureParams
 #define THUMB_HEIGHT 128
 #define THUMB_SIZE THUMB_HEIGHT* THUMB_WIDTH
 //----------------------------------------------------
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

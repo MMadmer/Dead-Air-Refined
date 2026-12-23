@@ -21,7 +21,7 @@
 inline void dMULTIPLY3_333(dReal* A, const dReal* B, const dReal* C) { dMULTIPLYOP3_333(A, =, B, C) }
 class CGameObject;
 class CPHObject;
-class XRPHYSICS_API CODEGeom : public IPhysicsGeometry
+class CODEGeom : public IPhysicsGeometry
 {
 protected:
     dGeomID m_geom_transform;

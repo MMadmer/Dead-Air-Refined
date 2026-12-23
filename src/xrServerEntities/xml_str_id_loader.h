@@ -9,13 +9,12 @@
 // T_INIT -  класс где определена статическая InitXmlIdToIndex
 //          функция инициализации file_str и tag_name
 
-//структура хранит строковый id элемента
-//файл и позицию, где этот элемент находится
+// An element of a list: its id, its place in the list, and where it stands in its file.
 struct ITEM_DATA
 {
     shared_str id;
     int index;
-    int pos_in_file;
+    XML_NODE node;
     CUIXml* _xml;
 };
 using T_VECTOR = xr_vector<ITEM_DATA>;
@@ -56,6 +55,7 @@ class CXML_IdToIndex
 {
 private:
     static T_VECTOR* m_pItemDataVector;
+    static xr_flat_hash_map<shared_str, u32> m_byId;
 
 protected:
     CXML_IdToIndex() = default;
@@ -92,6 +92,9 @@ TEMPLATE_SPECIALIZATION
 T_VECTOR* CSXML_IdToIndex::m_pItemDataVector = nullptr;
 
 TEMPLATE_SPECIALIZATION
+xr_flat_hash_map<shared_str, u32> CSXML_IdToIndex::m_byId;
+
+TEMPLATE_SPECIALIZATION
 LPCSTR CSXML_IdToIndex::file_str = nullptr;
 TEMPLATE_SPECIALIZATION
 LPCSTR CSXML_IdToIndex::tag_name = nullptr;
@@ -100,21 +103,14 @@ TEMPLATE_SPECIALIZATION
 const ITEM_DATA* CSXML_IdToIndex::GetById(const shared_str& str_id, bool no_assert)
 {
     T_INIT::InitXmlIdToIndex();
-    T_VECTOR::iterator it;
-    for (it = m_pItemDataVector->begin(); m_pItemDataVector->end() != it; ++it)
+    const auto it = m_byId.find(str_id);
+    if (it == m_byId.end())
     {
-        if ((*it).id == str_id)
-            break;
-    }
-
-    if (it == m_pItemDataVector->end())
-    {
-
         R_ASSERT3(no_assert, "item not found, id", str_id.c_str());
         return nullptr;
     }
 
-    return &(*it);
+    return &(*m_pItemDataVector)[it->second];
 }
 
 TEMPLATE_SPECIALIZATION
@@ -135,6 +131,7 @@ void CSXML_IdToIndex::DeleteIdToIndexData()
     _destroy_item_data_vector_cont(m_pItemDataVector);
 
     xr_delete(m_pItemDataVector);
+    m_byId = {};
 }
 
 TEMPLATE_SPECIALIZATION
@@ -150,10 +147,9 @@ void CSXML_IdToIndex::InitInternal(bool crashOnFail /*= true*/, bool ignoreMissi
 
     string_path xml_file;
     int count = _GetItemCount(file_str);
-    int index = 0;
-    // an id -> the file that gave it, to name both files of a duplicate
-    xr_flat_hash_map<shared_str, u32> knownIds;
     xr_vector<xr_string> files_read(size_t(std::max(count, 0)));
+    // the file each item came from, to name both files of a duplicate
+    xr_vector<u32> file_of;
     bool reported = false;
     for (int it = 0; it < count; ++it)
     {
@@ -172,22 +168,21 @@ void CSXML_IdToIndex::InitInternal(bool crashOnFail /*= true*/, bool ignoreMissi
             continue;
         }
 
-        //общий список
-        int items_num = uiXml->GetNodesNum(uiXml->GetRoot(), tag_name);
-
-        for (int i = 0; i < items_num; ++i)
+        const size_t known_before = m_pItemDataVector->size();
+        const XML_NODE root = uiXml->GetRoot();
+        for (XML_NODE node = root ? root->FirstChild(tag_name) : nullptr; node; node = node->NextSibling(tag_name))
         {
-            LPCSTR item_name = uiXml->ReadAttrib(uiXml->GetRoot(), tag_name, i, "id", nullptr);
+            LPCSTR item_name = uiXml->ReadAttrib(node, "id", nullptr);
             if (!item_name || !item_name[0])
             {
                 continue;
             }
 
             const shared_str itemId = item_name;
-            const auto [known, fresh] = knownIds.emplace(itemId, u32(it));
+            const auto [known, fresh] = m_byId.emplace(itemId, u32(m_pItemDataVector->size()));
             if (!fresh)
             {
-                if (xms_duplicate_id(tag_name, item_name, files_read[known->second].c_str(), xml_file_full.c_str()))
+                if (xms_duplicate_id(tag_name, item_name, files_read[file_of[known->second]].c_str(), xml_file_full.c_str()))
                     reported = true;
                 else
                 {
@@ -196,16 +191,10 @@ void CSXML_IdToIndex::InitInternal(bool crashOnFail /*= true*/, bool ignoreMissi
                 continue;
             }
 
-            ITEM_DATA data;
-            data.id = itemId;
-            data.index = index;
-            data.pos_in_file = i;
-            data._xml = uiXml;
-            m_pItemDataVector->push_back(data);
-
-            index++;
+            m_pItemDataVector->push_back({ itemId, int(m_pItemDataVector->size()), node, uiXml });
+            file_of.push_back(u32(it));
         }
-        if (0 == items_num)
+        if (m_pItemDataVector->size() == known_before)
             delete_data(uiXml);
     }
     // the lists are read when the game first asks for one, after the report was written

@@ -2,7 +2,7 @@
 
 #include "r__sector.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class FTreeVisual;
 
@@ -23,7 +23,6 @@ struct R_dsgraph_structure
 
     R_feedback* val_feedback{}; // feedback for geometry being rendered
     u32 val_feedback_breakp{}; // breakpoint
-    xr_vector<Fbox3>* val_recorder; // coarse structure recorder
     u32 marker{};
     u32 context_id{ INVALID_CONTEXT_ID };
 
@@ -140,12 +139,6 @@ struct R_dsgraph_structure
         val_feedback_breakp = id;
         val_feedback = V;
     }
-    void set_Recorder(xr_vector<Fbox3>* dest)
-    {
-        val_recorder = dest;
-        if (dest)
-            dest->clear();
-    }
     void get_Counters(u32& s, u32& d)
     {
         s = counter_S;
@@ -212,7 +205,6 @@ struct R_dsgraph_structure
         gd_view = 0;
         gd_walk = 0;
 
-        val_recorder = nullptr;
         val_feedback = nullptr;
 
         nrmPasses.clear();
@@ -343,4 +335,4 @@ struct R_dsgraph_structure
     void build_subspace_dynamic();
     void build_subspace();
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -598,7 +598,7 @@ shared_str CHudItem::SprintTransition(const shared_str& motion)
     return clip;
 }
 
-extern ENGINE_API float psHUD_FOV;
+extern float psHUD_FOV;
 void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 {
     CActor* actor = smart_cast<CActor*>(object().H_Parent());

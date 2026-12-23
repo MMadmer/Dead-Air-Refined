@@ -9,11 +9,9 @@
 
 #include "SH_Atomic.h"
 #include "SH_Texture.h"
-#include "SH_Matrix.h"
-#include "SH_Constant.h"
 #include "SH_RT.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using sh_list = xr_vector<shared_str>;
 class CBlender_Compile;
@@ -23,7 +21,7 @@ class IBlender;
 #pragma pack(push, 4)
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API STextureList : public xr_resource_flagged, public xr_vector<std::pair<u32, ref_texture>>
+struct STextureList : public xr_resource_flagged, public xr_vector<std::pair<u32, ref_texture>>
 {
     using inherited_vec = xr_vector<std::pair<u32, ref_texture>>;
     STextureList() = default;
@@ -51,20 +49,7 @@ struct ECORE_API STextureList : public xr_resource_flagged, public xr_vector<std
 };
 using ref_texture_list = resptr_core<STextureList, resptr_base<STextureList>>;
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SMatrixList : public xr_resource_flagged, public svector<ref_matrix, 4>
-{
-    ~SMatrixList();
-};
-using ref_matrix_list = resptr_core<SMatrixList, resptr_base<SMatrixList>>;
-//////////////////////////////////////////////////////////////////////////
-struct ECORE_API SConstantList : public xr_resource_flagged, public svector<ref_constant_obsolette, 4>
-{
-    ~SConstantList();
-};
-using ref_constant_list = resptr_core<SConstantList, resptr_base<SConstantList>>;
-
-//////////////////////////////////////////////////////////////////////////
-struct ECORE_API SGeometry : public xr_resource_flagged
+struct SGeometry : public xr_resource_flagged
 {
     ref_declaration dcl;
     VertexBufferHandle vb;
@@ -74,7 +59,7 @@ struct ECORE_API SGeometry : public xr_resource_flagged
     ~SGeometry();
 };
 
-struct ECORE_API resptrcode_geom : public resptr_base<SGeometry>
+struct resptrcode_geom : public resptr_base<SGeometry>
 {
     void create(const VertexElement* decl, VertexBufferHandle vb, IndexBufferHandle ib);
     void create(u32 FVF, VertexBufferHandle vb, IndexBufferHandle ib);
@@ -85,11 +70,11 @@ struct ECORE_API resptrcode_geom : public resptr_base<SGeometry>
 using ref_geom = resptr_core<SGeometry, resptrcode_geom>;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SPass : public xr_resource_flagged
+struct SPass : public xr_resource_flagged
 {
     ref_state state; // Generic state, like Z-Buffering, samplers, etc
-    ref_ps ps; // may be NULL = FFP, in that case "state" must contain TSS setup
-    ref_vs vs; // may be NULL = FFP, in that case "state" must contain RS setup, *and* FVF-compatible declaration must be used
+    ref_ps ps;
+    ref_vs vs;
     ref_gs gs; // may be NULL = don't use geometry shader at all
     ref_hs hs; // may be NULL = don't use hull shader at all
     ref_ds ds; // may be NULL = don't use domain shader at all
@@ -97,8 +82,6 @@ struct ECORE_API SPass : public xr_resource_flagged
     ref_ctable constants; // may be NULL
 
     ref_texture_list T;
-    ref_constant_list C;
-    ref_matrix_list M;
 
     SPass() = default;
     ~SPass();
@@ -108,7 +91,7 @@ struct ECORE_API SPass : public xr_resource_flagged
 using ref_pass = resptr_core<SPass, resptr_base<SPass>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API ShaderElement : public xr_resource_flagged
+struct ShaderElement : public xr_resource_flagged
 {
     struct Sflags
     {
@@ -129,7 +112,7 @@ struct ECORE_API ShaderElement : public xr_resource_flagged
 using ref_selement = resptr_core<ShaderElement, resptr_base<ShaderElement>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API Shader : public xr_resource_flagged
+struct Shader : public xr_resource_flagged
 {
     ref_selement E[6]; // 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
     Shader() = default;
@@ -138,10 +121,10 @@ struct ECORE_API Shader : public xr_resource_flagged
     BOOL equal(Shader* S, int index);
 };
 
-struct ECORE_API resptrcode_shader : public resptr_base<Shader>
+struct resptrcode_shader : public resptr_base<Shader>
 {
-    void create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
-    void create(IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+    void create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr);
+    void create(IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr);
     void destroy() { _set(nullptr); }
 };
 
@@ -165,4 +148,4 @@ enum SE_R1
 //  E[4] Can use for lightmap capturing.
 
 #pragma pack(pop)
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

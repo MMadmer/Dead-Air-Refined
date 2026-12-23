@@ -1,6 +1,6 @@
 #pragma once
 
-struct XRUICORE_API CFontManager : public CUIResetNotifier
+struct CFontManager : public CUIResetNotifier
 {
     CFontManager();
     ~CFontManager();

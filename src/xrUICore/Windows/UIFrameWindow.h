@@ -4,7 +4,7 @@
 
 class CUIStatic;
 
-class XRUICORE_API CUIFrameWindow : public CUIWindow, public ITextureOwner
+class CUIFrameWindow : public CUIWindow, public ITextureOwner
 {
     using inherited = CUIWindow;
 

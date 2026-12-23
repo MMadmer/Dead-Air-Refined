@@ -23,7 +23,7 @@
 #include <xmmintrin.h>
 #include "Layers/Vulkan/Render/da_temporal.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 const float dbgOffset = 0.f;
 const int dbgItems = 128;
@@ -217,9 +217,9 @@ void CDetailManager::StockSeasonUpdate()
         returned = returned || (m_season_skip[c] && !skip);
         m_season_skip[c] = skip;
     }
-    if (returned && cache_pool)
+    if (returned)
         for (u32 i = 0; i < dm_cache_size; ++i)
-            cache_pool[i].frame = 0;
+            m_slots[i].frame = 0;
 }
 
 // The blades take over the blade classes (or give them back): every cached slot decompresses again.
@@ -229,11 +229,11 @@ void CDetailManager::SetBladesActive(bool active)
         return;
     WaitForCalc();
     m_blades = active;
-    if (!dtFS || !cache)
+    if (!dtFS)
         return;
     for (u32 z = 0; z < dm_cache_line; ++z)
         for (u32 x = 0; x < dm_cache_line; ++x)
-            if (Slot* slot = cache[z][x])
+            if (Slot* slot = cell(x, z))
                 cache_Task(int(x), int(z), slot);
 }
 
@@ -245,7 +245,6 @@ CDetailManager::CDetailManager() : xrc("detail manager")
 {
     dtFS = nullptr;
     dtSlots = nullptr;
-    soft_Geom = nullptr;
     hw_Geom = nullptr;
     hw_BatchSize = 0;
     for (u32& stamp : m_vis_stamp)
@@ -264,43 +263,15 @@ CDetailManager::CDetailManager() : xrc("detail manager")
     ps_r__Detail_density = ps_current_detail_density;
     ps_current_detail_height = ps_r__Detail_height;
     cache_task.reserve(dm_cache_size);
-    cache_level1 = (CacheSlot1**)xr_malloc(dm_cache1_line * sizeof(CacheSlot1*));
-    for (u32 i = 0; i < dm_cache1_line; ++i)
-    {
-        cache_level1[i] = (CacheSlot1*)xr_malloc(dm_cache1_line * sizeof(CacheSlot1));
-        for (u32 j = 0; j < dm_cache1_line; ++j)
-            new(&cache_level1[i][j]) CacheSlot1();
-    }
-    cache = (Slot***)xr_malloc(dm_cache_line * sizeof(Slot**));
-    for (u32 i = 0; i < dm_cache_line; ++i)
-        cache[i] = (Slot**)xr_malloc(dm_cache_line * sizeof(Slot*));
-
-    cache_pool = (Slot *)xr_malloc(dm_cache_size * sizeof(Slot));
-
-    for (u32 i = 0; i < dm_cache_size; ++i)
-        new(&cache_pool[i]) Slot();
+    m_groups.resize(size_t(dm_cache1_line) * dm_cache1_line);
+    m_grid.resize(size_t(dm_cache_line) * dm_cache_line);
+    m_slots = std::make_unique<Slot[]>(dm_cache_size);
 }
 
 CDetailManager::~CDetailManager()
 {
     WaitForCalc();
     ms_Unload();
-
-    for (u32 i = 0; i < dm_cache_size; ++i)
-        cache_pool[i].~Slot();
-    xr_free(cache_pool);
-
-    for (u32 i = 0; i < dm_cache_line; ++i)
-        xr_free(cache[i]);
-    xr_free(cache);
-
-    for (u32 i = 0; i < dm_cache1_line; ++i)
-    {
-        for (u32 j = 0; j < dm_cache1_line; ++j)
-            cache_level1[i][j].~CacheSlot1();
-        xr_free(cache_level1[i]);
-    }
-    xr_free(cache_level1);
 }
 
 void CDetailManager::Load()
@@ -343,7 +314,7 @@ void CDetailManager::Load()
         bool any_blade = false;
         for (const CDetail* object : objects)
             any_blade = any_blade || da_grass_object_profile(*object) >= 0;
-        m_blades = any_blade && UseVS() && da_grass_blades_available();
+        m_blades = any_blade && da_grass_blades_available();
     }
     StockSeasonUpdate();
 
@@ -371,22 +342,17 @@ void CDetailManager::Load()
     bwdithermap(2, dither);
 
     // Hardware specific optimizations
-    if (UseVS())
+    hw_Load();
+    u32 vertexOffset = 0;
+    u32 indexOffset = 0;
+    for (const CDetail* object : objects)
     {
-        hw_Load();
-        u32 vertexOffset = 0;
-        u32 indexOffset = 0;
-        for (const CDetail* object : objects)
-        {
-            m_objectVertexOffsets.push_back(vertexOffset);
-            m_objectIndexOffsets.push_back(indexOffset);
-            vertexOffset += u32(hw_GeometryCopies()) * object->number_vertices;
-            indexOffset += u32(hw_GeometryCopies()) * object->number_indices;
-        }
-        ms_Load();
+        m_objectVertexOffsets.push_back(vertexOffset);
+        m_objectIndexOffsets.push_back(indexOffset);
+        vertexOffset += u32(hw_GeometryCopies()) * object->number_vertices;
+        indexOffset += u32(hw_GeometryCopies()) * object->number_indices;
     }
-    else
-        soft_Load();
+    ms_Load();
 
     // swing desc
     // normal
@@ -431,10 +397,7 @@ void CDetailManager::Unload()
     WaitForCalc();
 
     ms_Unload();
-    if (UseVS())
-        hw_Unload();
-    else
-        soft_Unload();
+    hw_Unload();
 
     for (CDetail* detailObject : objects)
     {
@@ -454,7 +417,53 @@ void CDetailManager::Unload()
     FS.r_close(dtFS);
 }
 
-extern ECORE_API float r_ssaDISCARD;
+extern float r_ssaDISCARD;
+
+// What is drawn of a slot for the next frames, by its distance and the fade across the draw radius.
+void CDetailManager::RefreshSlot(Slot& slot, const float dist_sq, const float fade, const float fade_flat)
+{
+    slot.frame = Device.dwFrame + Random.randI(15, 30);
+    slot.drawn = 0;
+
+    // r__grass_fade_flat splits the fade between uniform shrink and height-only: `uniform` is what the footprint
+    // loses, and the height takes what is left of the fade, so the total vertical shrink stays the fade.
+    const float uniform = 1.f - (1.f - fade) * fade_flat;
+    const float height = uniform > 1e-4f ? fade / uniform : 1.f;
+    const float cheap = 16.f * r_ssaDISCARD;
+
+    for (u32 index = 0; index < dm_obj_in_slot; ++index)
+    {
+        SlotPart& part = slot.G[index];
+        if (part.id == DetailSlot::ID_Empty)
+            continue;
+
+        ++part.gen;
+        for (InstanceRowVec& rows : part.r_rows)
+            rows.clear();
+        // A class the season keeps out for the next days draws nothing: nothing to pack.
+        if (m_season_skip[SeasonClass(part.id)])
+            continue;
+
+        const float size = m_objectRadiusSquared[part.id] / dist_sq;
+        for (const SlotItem& item : part.items)
+        {
+            const float scale = item.scale * uniform;
+            const float ssa = scale * scale * size;
+            if (ssa < r_ssaDISCARD)
+                continue;
+
+            // The local height is the second element of every row: scaled apart, it lays the plant flat without
+            // touching its footprint. The fourth is the position.
+            const __m128 factor = _mm_setr_ps(scale, scale * height, scale, 1.f);
+            InstanceRows& rows = part.r_rows[ssa > cheap ? item.wave : 0].emplace_back();
+            for (u32 i = 0; i < 3; ++i)
+                _mm_storeu_ps(&rows.row[i].x, _mm_mul_ps(_mm_load_ps(&item.row[i].x), factor));
+            rows.row[3].set(item.sun, item.sun, item.sun, item.hemi);
+        }
+        for (u32 group = 0; group < 3; ++group)
+            slot.drawn |= u16(!part.r_rows[group].empty()) << (index * 3 + group);
+    }
+}
 
 void CDetailManager::UpdateVisibleM()
 {
@@ -482,169 +491,62 @@ void CDetailManager::UpdateVisibleM()
     float fade_start = 1.f + (dm_fade - 1.f) * fade_share;
     fade_start = fade_start * fade_start;
     float fade_range = fade_limit - fade_start;
-    float r_ssaCHEAP = 16 * r_ssaDISCARD;
-    constexpr u32 detailSlotsPerCache = dm_cache1_count * dm_cache1_count;
 
-    // Initialize 'vis' and 'cache'
-    // Collect objects for rendering
+    const float fade_flat = 1.f - ps_r__grass_fade_flat;
+
     RImplementation.BasicStats.DetailVisibility.Begin();
-    for (u32 _mz = 0; _mz < dm_cache1_line; _mz++)
+    const u32 frame = Device.dwFrame;
+    const int across = dm_cache1_line;
+    for (int group = 0; group < across * across; ++group)
     {
-        for (u32 _mx = 0; _mx < dm_cache1_line; _mx++)
+        SlotGroup& cells = m_groups[group];
+        if (cells.empty)
+            continue;
+        u32 mask = View.getMask();
+        const EFC_Visible group_visible = View.testSAABB(cells.vis.sphere.P, cells.vis.sphere.R, cells.vis.box.data(), mask);
+        if (group_visible == fcvNone)
+            continue;
+
+        Slot* const* row = &cell(group % across * dm_cache1_count, group / across * dm_cache1_count);
+        for (u32 i = 0; i < dm_cache1_count * dm_cache1_count; ++i)
         {
-            CacheSlot1& MS = cache_level1[_mz][_mx];
-            if (MS.empty)
-            {
+            if (i && i % dm_cache1_count == 0)
+                row += dm_cache_line;
+            Slot& S = *row[i % dm_cache1_count];
+            if (S.empty)
                 continue;
-            }
-            u32 mask = View.getMask();
-            u32 res = View.testSAABB(MS.vis.sphere.P, MS.vis.sphere.R, MS.vis.box.data(), mask);
-            if (fcvNone == res)
+            if (group_visible == fcvPartial)
             {
-                continue; // invisible-view frustum
-            }
-            // test slots
-
-            for (u32 _i = 0; _i < detailSlotsPerCache; _i++)
-            {
-                Slot* PS = *MS.slots[_i];
-                Slot& S = *PS;
-
-                // if slot empty - continue
-                if (S.empty)
-                {
+                u32 slot_mask = mask;
+                if (View.testSAABB(S.vis.sphere.P, S.vis.sphere.R, S.vis.box.data(), slot_mask) == fcvNone)
                     continue;
-                }
+            }
 
-                // if upper test = fcvPartial - test inner slots
-                if (fcvPartial == res)
-                {
-                    u32 _mask = mask;
-                    u32 _res = View.testSAABB(S.vis.sphere.P, S.vis.sphere.R, S.vis.box.data(), _mask);
-                    if (fcvNone == _res)
-                    {
-                        continue; // invisible-view frustum
-                    }
-                }
-                const bool needsUpdate = Device.dwFrame > S.frame;
-                float dist_sq = 0.0f;
-                if (needsUpdate)
-                {
-                    const float deltaX = EYE.x - S.vis.sphere.P.x;
-                    const float deltaY = EYE.y - S.vis.sphere.P.y;
-                    const float deltaZ = EYE.z - S.vis.sphere.P.z;
-                    dist_sq = deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
-                    if (dist_sq > fade_limit)
-                        continue;
-                }
-                if (!RImplementation.HOM.visible(S.vis))
-                {
-                    continue; // invisible-occlusion
-                }
-                // Add to visibility structures
-                if (needsUpdate)
-                {
-                    // Calc fade factor (per slot)
-                    float alpha = (dist_sq < fade_start) ? 0.f : (dist_sq - fade_start) / fade_range;
-                    float alpha_i = 1.f - alpha;
-                    float dist_sq_rcp = 1.f / dist_sq;
+            if (frame > S.frame)
+            {
+                const float dist_sq = EYE.distance_to_sqr(S.vis.sphere.P);
+                if (dist_sq > fade_limit || !RImplementation.HOM.visible(S.vis.box, S.hom_frame))
+                    continue;
+                const float alpha = dist_sq < fade_start ? 0.f : (dist_sq - fade_start) / fade_range;
+                RefreshSlot(S, dist_sq, ps_detail_scale_on_fade ? 1.f : 1.f - alpha, fade_flat);
+            }
+            else if (!S.drawn || !RImplementation.HOM.visible(S.vis.box, S.hom_frame))
+                continue;
 
-                    S.frame = Device.dwFrame + Random.randI(15, 30);
-                    for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
-                    {
-                        SlotPart& sp = S.G[sp_id];
-                        if (sp.id == DetailSlot::ID_Empty)
-                            continue;
-
-                        ++sp.gen;
-                        sp.r_items[0].clear();
-                        sp.r_items[1].clear();
-                        sp.r_items[2].clear();
-                        sp.r_rows[0].clear();
-                        sp.r_rows[1].clear();
-                        sp.r_rows[2].clear();
-                        // A class the season keeps out for the next days draws nothing: nothing to pack.
-                        if (m_season_skip[SeasonClass(sp.id)])
-                            continue;
-
-                        const float Rq_drcp = m_objectRadiusSquared[sp.id] * dist_sq_rcp;
-
-                        for (auto& siIT : sp.items)
-                        {
-                            SlotItem& Item = *siIT;
-                            const float fade = ps_detail_scale_on_fade ? 1.f : alpha_i;
-                            // r__grass_fade_flat splits the fade between uniform shrink and
-                            // height-only: uni is what the footprint loses, and the height
-                            // multiplier restores fade/uni so total vertical shrink stays fade.
-                            const float uni = 1.f - (1.f - fade) * (1.f - ps_r__grass_fade_flat);
-                            Item.height_calculated = (uni > 1e-4f) ? (fade / uni) : 1.f;
-                            const float scale = Item.scale_calculated = Item.scale * uni;
-                            const float ssa = scale * scale * Rq_drcp;
-                            if (ssa < r_ssaDISCARD)
-                            {
-                                continue;
-                            }
-                            u32 vis_id = 0;
-                            if (ssa > r_ssaCHEAP)
-                                vis_id = Item.vis_ID;
-
-                            sp.r_items[vis_id].push_back(siIT);
-
-                            // The bytes the hardware dump uploads, built where their inputs
-                            // change instead of in the draw loop. Height is scaled SEPARATELY:
-                            // the local-height contribution is the second element of each row,
-                            // so scaling just those lays the blade flat without touching its
-                            // ground footprint (r__grass_fade_flat).
-                            const float hs = scale * Item.height_calculated;
-                            const Fmatrix& M = Item.mRotY;
-                            InstanceRows& rows = sp.r_rows[vis_id].emplace_back();
-                            rows.row[0].set(M._11 * scale, M._21 * hs, M._31 * scale, M._41);
-                            rows.row[1].set(M._12 * scale, M._22 * hs, M._32 * scale, M._42);
-                            rows.row[2].set(M._13 * scale, M._23 * hs, M._33 * scale, M._43);
-                            // Only the hemisphere is needed
-                            rows.row[3].set(Item.c_sun, Item.c_sun, Item.c_sun, Item.c_hemi);
-
-                        }
-                    }
-                }
-                for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
-                {
-                    SlotPart& sp = S.G[sp_id];
-                    if (sp.id == DetailSlot::ID_Empty)
-                        continue;
-                    if (!sp.r_items[0].empty())
-                    {
-                        auto& visibleItems = m_visibles[0][sp.id];
-                        if (visibleItems.empty())
-                            m_visibleObjectIds[0].push_back(static_cast<u8>(sp.id));
-                        visibleItems.push_back({&sp.r_items[0], &sp.r_rows[0], &S, &sp, 0, 0});
-                    }
-                    if (!sp.r_items[1].empty())
-                    {
-                        auto& visibleItems = m_visibles[1][sp.id];
-                        if (visibleItems.empty())
-                            m_visibleObjectIds[1].push_back(static_cast<u8>(sp.id));
-                        visibleItems.push_back({&sp.r_items[1], &sp.r_rows[1], &S, &sp, 0, 0});
-                    }
-                    if (!sp.r_items[2].empty())
-                    {
-                        auto& visibleItems = m_visibles[2][sp.id];
-                        if (visibleItems.empty())
-                            m_visibleObjectIds[2].push_back(static_cast<u8>(sp.id));
-                        visibleItems.push_back({&sp.r_items[2], &sp.r_rows[2], &S, &sp, 0, 0});
-                    }
-                }
+            for (u32 lists = S.drawn; lists; lists &= lists - 1)
+            {
+                const u32 list = std::countr_zero(lists);
+                SlotPart& part = S.G[list / 3];
+                VisiblePartVec& visible = m_visibles[list % 3][part.id];
+                if (visible.empty())
+                    m_visibleObjectIds[list % 3].push_back(static_cast<u8>(part.id));
+                visible.push_back({ &part.r_rows[list % 3], &S, &part, 0, 0 });
             }
         }
     }
     for (auto& visibleObjectIds : m_visibleObjectIds)
         std::sort(visibleObjectIds.begin(), visibleObjectIds.end());
     RImplementation.BasicStats.DetailVisibility.End();
-}
-
-bool CDetailManager::UseVS() const
-{
-    return HW.Caps.geometry_major >= 1 && !RImplementation.o.ffp;
 }
 
 bool CDetailManager::HasRenderableDetails() const
@@ -776,13 +678,10 @@ void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const C
     cmd_list.set_xform_world(Fidentity);
     const bool previousDetailRendering = cmd_list.detailRendering;
     cmd_list.detailRendering = true;
-    if (UseVS() && m_mesh_frame && !ms_ForceVertex(cmd_list.context_id))
+    if (m_mesh_frame && !ms_ForceVertex(cmd_list.context_id))
         ms_Render(cmd_list, collectStats, frustum, dumps);
     else
-    if (UseVS())
         hw_Render(cmd_list, collectStats, frustum, dumps);
-    else
-        soft_Render(frustum, cmd_list.context_id);
     cmd_list.detailRendering = previousDetailRendering;
     cmd_list.set_CullMode(CULL_CCW);
 
@@ -925,28 +824,29 @@ void CDetailManager::DispatchMTCalc()
                             if (season.x <= 0.f)
                                 continue;
                             const float model_h = (obj->bv_bb.vMax.y - obj->bv_bb.vMin.y) * season.y;
-                            for (const SlotItem* it : part.items)
+                            for (const SlotItem& it : part.items)
                             {
-                                if (!it || model_h * it->scale < k_veg_min_height)
+                                const Fvector at = it.position();
+                                if (model_h * it.scale < k_veg_min_height)
                                     continue;
-                                if (detail_stock_u(it->mRotY.c.x, it->mRotY.c.z) >= season.x)
+                                if (detail_stock_u(at.x, at.z) >= season.x)
                                     continue;
                                 // The tuft has to straddle the height the feet are at: its top
                                 // above them (grass a storey down is not brushed) AND its root
                                 // not above them (grass a storey up is not brushed either).
-                                const float root = it->mRotY.c.y;
-                                const float top = root + model_h * it->scale;
+                                const float root = at.y;
+                                const float top = root + model_h * it.scale;
                                 if (m_stock_snow > 0.f)
                                 {
-                                    const float h_top = obj->bv_bb.vMax.y * it->scale * season.y;
+                                    const float h_top = obj->bv_bb.vMax.y * it.scale * season.y;
                                     const float hide = std::max(m_stock_hide_abs[season_class], season.z * h_top - season.w);
-                                    if (da_snow_depth_at(it->mRotY.c.x, it->mRotY.c.z) >= hide)
+                                    if (da_snow_depth_at(at.x, at.z) >= hide)
                                         continue;
                                 }
                                 if (wvdbg)
                                 {
-                                    const float sx = it->mRotY.c.x - m.pos.x;
-                                    const float sz = it->mRotY.c.z - m.pos.z;
+                                    const float sx = at.x - m.pos.x;
+                                    const float sz = at.z - m.pos.z;
                                     const float s_d2 = sx * sx + sz * sz;
                                     if (s_d2 <= k_veg_probe_r * k_veg_probe_r && s_d2 < dbg_d2)
                                     {
@@ -959,8 +859,8 @@ void CDetailManager::DispatchMTCalc()
                                     continue;
                                 if (root > m.pos.y + k_veg_above_feet)
                                     continue;
-                                const float dx = it->mRotY.c.x - m.pos.x;
-                                const float dz = it->mRotY.c.z - m.pos.z;
+                                const float dx = at.x - m.pos.x;
+                                const float dz = at.z - m.pos.z;
                                 if (dx * dx + dz * dz <= k_veg_probe_r * k_veg_probe_r)
                                 {
                                     vegetation = 1.f;
@@ -986,4 +886,4 @@ void CDetailManager::DispatchMTCalc()
         m_calc_running.store(false, std::memory_order_release);
     }), std::memory_order_release);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

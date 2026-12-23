@@ -108,7 +108,7 @@ public:
     }
 };
 
-class XRUICORE_API CUIColorAnimConrollerContainer : public CUIWindow, public CUILightAnimColorConrollerImpl
+class CUIColorAnimConrollerContainer : public CUIWindow, public CUILightAnimColorConrollerImpl
 {
     using inherited = CUIWindow;
 

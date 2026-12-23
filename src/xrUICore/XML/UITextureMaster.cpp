@@ -18,8 +18,8 @@
 #include "xrCore/Threading/ScopeLock.hpp"
 #include <iostream>
 
-xr_map<shared_str, TEX_INFO> CUITextureMaster::m_textures;
-xr_map<sh_pair, ui_shader> CUITextureMaster::m_shaders;
+xr_flat_hash_map<shared_str, TEX_INFO> CUITextureMaster::m_textures;
+xr_flat_hash_map<sh_pair, ui_shader, sh_pair::hash> CUITextureMaster::m_shaders;
 
 void CUITextureMaster::FreeTexInfo()
 {
@@ -41,59 +41,32 @@ void CUITextureMaster::ParseShTexInfo(pcstr xml_file)
     CUIXml xml;
     if (!xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, xml_file, false))
         return;
-    const shared_str file = xml.Read("file_name", 0, "");
-
-    const int num = xml.GetNodesNum("", 0, "texture");
-    for (int i = 0; i < num; i++)
-    {
-        TEX_INFO info;
-
-        info.file = file;
-
-        info.rect.x1 = xml.ReadAttribFlt("texture", i, "x");
-        info.rect.x2 = xml.ReadAttribFlt("texture", i, "width") + info.rect.x1;
-        info.rect.y1 = xml.ReadAttribFlt("texture", i, "y");
-        info.rect.y2 = xml.ReadAttribFlt("texture", i, "height") + info.rect.y1;
-        shared_str id = xml.ReadAttrib("texture", i, "id");
-
-        if (m_textures.find(id) == m_textures.end())
-            m_textures.emplace(id, info);
-        else
-            m_textures[id] = info;
-    }
+    ParseTextures(xml, xml.GetRoot(), xml.Read("file_name", 0, ""), true);
 }
 
 void CUITextureMaster::ParseShTexInfo(CUIXml& xml, bool override)
 {
-    const int files_num = xml.GetNodesNum("", 0, "file");
+    const XML_NODE root = xml.GetLocalRoot() ? xml.GetLocalRoot() : xml.GetRoot();
+    for (XML_NODE file = root ? root->FirstChild("file") : nullptr; file; file = file->NextSibling("file"))
+        ParseTextures(xml, file, xml.ReadAttrib(file, "name", ""), override);
+}
 
-    for (int fi = 0; fi < files_num; ++fi)
+void CUITextureMaster::ParseTextures(CUIXml& xml, XML_NODE parent, const shared_str& file, bool override)
+{
+    for (XML_NODE node = parent ? parent->FirstChild("texture") : nullptr; node; node = node->NextSibling("texture"))
     {
-        XML_NODE root_node = xml.GetLocalRoot();
-        shared_str file = xml.ReadAttrib("file", fi, "name");
+        TEX_INFO info;
+        info.file = file;
+        info.rect.x1 = xml.ReadAttribFlt(node, "x");
+        info.rect.x2 = xml.ReadAttribFlt(node, "width") + info.rect.x1;
+        info.rect.y1 = xml.ReadAttribFlt(node, "y");
+        info.rect.y2 = xml.ReadAttribFlt(node, "height") + info.rect.y1;
 
-        XML_NODE node = xml.NavigateToNode("file", fi);
-
-        const int num = xml.GetNodesNum(node, "texture");
-        for (int i = 0; i < num; i++)
-        {
-            TEX_INFO info;
-
-            info.file = file;
-
-            info.rect.x1 = xml.ReadAttribFlt(node, "texture", i, "x");
-            info.rect.x2 = xml.ReadAttribFlt(node, "texture", i, "width") + info.rect.x1;
-            info.rect.y1 = xml.ReadAttribFlt(node, "texture", i, "y");
-            info.rect.y2 = xml.ReadAttribFlt(node, "texture", i, "height") + info.rect.y1;
-            shared_str id = xml.ReadAttrib(node, "texture", i, "id");
-
-            if (m_textures.find(id) == m_textures.end())
-                m_textures.emplace(id, info);
-            else if (override)
-                m_textures[id] = info;
-        }
-
-        xml.SetLocalRoot(root_node);
+        const shared_str id = xml.ReadAttrib(node, "id", "");
+        if (override)
+            m_textures.insert_or_assign(id, info);
+        else
+            m_textures.try_emplace(id, info);
     }
 }
 
@@ -105,15 +78,15 @@ bool CUITextureMaster::IsSh(const shared_str& texture_name)
 bool CUITextureMaster::InitTexture(
     const shared_str& texture_name, const shared_str& shader_name, ui_shader& out_shader, Frect& out_rect)
 {
-    xr_map<shared_str, TEX_INFO>::iterator it = m_textures.find(texture_name);
+    const auto it = m_textures.find(texture_name);
     if (it != m_textures.end())
     {
         sh_pair p = {it->second.file, shader_name};
-        xr_map<sh_pair, ui_shader>::iterator sh_it = m_shaders.find(p);
-        if (sh_it == m_shaders.end())
-            m_shaders[p]->create(shader_name.c_str(), it->second.file.c_str());
+        const auto [shader, added] = m_shaders.try_emplace(p);
+        if (added)
+            shader->second->create(shader_name.c_str(), it->second.file.c_str());
 
-        out_shader = m_shaders[p];
+        out_shader = shader->second;
         out_rect = (*it).second.rect;
         return true;
     }
@@ -124,15 +97,15 @@ bool CUITextureMaster::InitTexture(
 
 bool CUITextureMaster::InitTexture(const shared_str& texture_name, CUIStaticItem* tc, const shared_str& shader_name)
 {
-    xr_map<shared_str, TEX_INFO>::iterator it = m_textures.find(texture_name);
+    const auto it = m_textures.find(texture_name);
     if (it != m_textures.end())
     {
         sh_pair p = {it->second.file, shader_name};
-        xr_map<sh_pair, ui_shader>::iterator sh_it = m_shaders.find(p);
-        if (sh_it == m_shaders.end())
-            m_shaders[p]->create(shader_name.c_str(), it->second.file.c_str());
+        const auto [shader, added] = m_shaders.try_emplace(p);
+        if (added)
+            shader->second->create(shader_name.c_str(), it->second.file.c_str());
 
-        tc->SetShader(m_shaders[p]);
+        tc->SetShader(shader->second);
         tc->SetTextureRect((*it).second.rect);
         tc->SetSize(Fvector2().set(it->second.rect.width(), it->second.rect.height()));
         return true;

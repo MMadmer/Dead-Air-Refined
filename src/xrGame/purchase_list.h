@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 class CInventoryOwner;
 class CGameObject;
@@ -16,7 +16,7 @@ class CGameObject;
 class CPurchaseList
 {
 public:
-    using DEFICITS = AssociativeVector<shared_str, float>;
+    using DEFICITS = xr_flat_map<shared_str, float>;
 
 private:
     DEFICITS m_deficits;

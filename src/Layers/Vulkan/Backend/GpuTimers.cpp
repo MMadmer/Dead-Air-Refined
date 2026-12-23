@@ -4,7 +4,7 @@
 #include "stdafx.h"
 #include "GpuTimers.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CGpuTimers GpuTimers;
 
@@ -613,4 +613,4 @@ void CGpuTimers::ResolveAnatomy(double to_ms)
         m_det_sum[i] += m_ms[i];
     ++m_det_frames;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

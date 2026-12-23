@@ -255,10 +255,14 @@ missing Git submodule, applies the required dependency patches from `patches`,
 enters the MSVC x64 developer environment, and runs the canonical `windows-x64`
 CMake preset with Ninja Multi-Config. Binaries land in `bin\x64\<configuration>`.
 
-`-Configuration` selects `Debug`, `Mixed` or `Release` (the default).
+`-Configuration` selects `Debug`, `Dev` or `Release` (the default).
 `-Clean` discards the build and output directories first; it
 is only needed after changing CMake files, the toolchain, or dependencies, since
 an ordinary rebuild is incremental and a repeated run does no work.
+
+A Release build uses the profile of the game at work when the tree has one (`build\profile\xrEngine.pgd`, made by
+`tools\build\train_profile.ps1` on a machine with the game installed). Without it the program is the same, only laid
+out as the compiler guesses.
 
 A release is built in two steps, content first, because the installer refuses to
 be built without a content manifest:

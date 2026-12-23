@@ -25,7 +25,6 @@ target_compile_features(xrVulkanShader PUBLIC cxx_std_23)
 target_compile_definitions(xrVulkanShader PRIVATE NOMINMAX)
 
 set_target_properties(xrVulkanShader PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
     UNITY_BUILD OFF
     FOLDER "Layers"
 )

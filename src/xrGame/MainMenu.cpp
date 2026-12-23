@@ -43,7 +43,7 @@
 #include "xrUICore/ComboBox/UIComboBox.h"
 
 // fwd. decl.
-extern ENGINE_API bool bShowPauseString;
+extern bool bShowPauseString;
 
 static bool s_modsDialogRequested = false;
 
@@ -243,7 +243,7 @@ void CMainMenu::Activate(bool bActivate)
 
            Probable reason is that level needs to be precached
 
-           I changed Mixed and Debug to do precache only
+           Debug does the precache only
            instead of resetting entire Device
 
            XXX: find any problems that may happen
@@ -254,7 +254,6 @@ void CMainMenu::Activate(bool bActivate)
 #ifdef NDEBUG
             Device.Reset();
 #else
-            // Do only a precache for Debug and Mixed
             Device.PreCache(20, false);
 #endif
         }
@@ -269,7 +268,7 @@ bool CMainMenu::ReloadUI()
             m_startDialog->HideDialog();
         CleanInternals();
     }
-    IFactoryObject* dlg = NEW_INSTANCE(xray::make_clsid("MAIN_MNU"));
+    IFactoryObject* dlg = xrGame::CreateObject(xray::make_clsid("MAIN_MNU"));
     if (!dlg)
     {
         m_Flags.set(flActive | flNeedChangeCapture, FALSE);

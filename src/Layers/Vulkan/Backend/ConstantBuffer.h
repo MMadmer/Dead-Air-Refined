@@ -5,7 +5,7 @@ namespace gvk::shader
 struct ConstantBuffer;
 }
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct R_constant;
 struct R_constant_load;
@@ -75,4 +75,4 @@ private:
 };
 
 using ref_cbuffer = resptr_core<CConstantBuffer, resptr_base<CConstantBuffer>>;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

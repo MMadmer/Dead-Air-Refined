@@ -8,16 +8,13 @@
 
 namespace xray::render
 {
-namespace render_r6
-{
 class dxStatGraphRender;
-}
 } // namespace xray::render
 
 //---------------------------------------------------------------------------
-class ENGINE_API CStatGraph : public pureRender
+class CStatGraph : public pureRender
 {
-    friend class xray::render::render_r6::dxStatGraphRender;
+    friend class xray::render::dxStatGraphRender;
 
 public:
     enum EStyle

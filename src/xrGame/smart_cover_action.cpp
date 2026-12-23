@@ -73,5 +73,5 @@ void smart_cover::action::add_animation(LPCSTR type, luabind::object const& tabl
         ++it;
     }
 
-    m_animations.emplace(type, animations);
+    m_animations.insert_or_assign(type, animations);
 }

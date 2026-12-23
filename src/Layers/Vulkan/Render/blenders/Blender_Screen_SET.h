@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_Screen_SET : public IBlender
 {
@@ -13,7 +13,6 @@ class CBlender_Screen_SET : public IBlender
     xrP_BOOL oClamp;
 
 private:
-    void CompileFixed(CBlender_Compile& C);
     void CompileProgrammed(CBlender_Compile& C);
 
 public:
@@ -27,4 +26,4 @@ public:
 
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

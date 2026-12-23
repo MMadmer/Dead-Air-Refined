@@ -1,5 +1,5 @@
-set(SDL_SHARED ON CACHE BOOL "Build the shared SDL3 library" FORCE)
-set(SDL_STATIC OFF CACHE BOOL "Do not build the unused static SDL3 library" FORCE)
+set(SDL_SHARED OFF CACHE BOOL "The engine links SDL3 into the program" FORCE)
+set(SDL_STATIC ON CACHE BOOL "The engine links SDL3 into the program" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build the SDL3 test library" FORCE)
 set(SDL_INSTALL OFF CACHE BOOL "Do not install SDL3" FORCE)
 # The engine takes windows, input and gamepads from SDL; it has renderers, sound and dialogs of its own.
@@ -27,33 +27,20 @@ set(MINIZIP_BUILD_TESTING OFF CACHE BOOL "Do not build minizip tests" FORCE)
 set(MINIZIP_INSTALL OFF CACHE BOOL "Do not install minizip" FORCE)
 add_subdirectory(zlib/contrib/minizip EXCLUDE_FROM_ALL)
 
-if (XRAY_USE_LUAJIT)
-    if (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-        set(LUAJIT_DISABLE_GC64 ON CACHE BOOL "Preserve the engine's x64 LuaJIT ABI" FORCE)
-    endif()
-    add_subdirectory(LuaJIT-proj)
-else()
-    find_package(Lua51 REQUIRED)
-endif()
-
+add_subdirectory(LuaJIT-proj)
+set(XRAY_USE_LUAJIT ON) # luabind and xrLuaFix ask
 add_subdirectory(luabind)
-set_target_properties(xrLuabind PROPERTIES OUTPUT_NAME "luabind")
 add_subdirectory(xrLuaFix)
-add_subdirectory(OPCODE)
 add_subdirectory(ode)
 
 # Silence all warnings for external libraries
-add_compile_options(${XRAY_DISABLE_WARNINGS})
+add_compile_options(/w)
 
 add_subdirectory(imgui-proj)
 
 # litehtml lays out the menu's community panel (xrGame ui/UICommunityPanel); static
-set(_xray_build_shared_libs "${BUILD_SHARED_LIBS}")
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build litehtml as a static library" FORCE)
 set(LITEHTML_BUILD_TESTING OFF CACHE BOOL "Do not build litehtml tests" FORCE)
 add_subdirectory(litehtml EXCLUDE_FROM_ALL)
-set(BUILD_SHARED_LIBS "${_xray_build_shared_libs}" CACHE BOOL "Build engine libraries as shared libraries" FORCE)
-unset(_xray_build_shared_libs)
 
 if (NOT TARGET xrLuabind)
     message(FATAL_ERROR

@@ -31,18 +31,28 @@ struct CVertexManagerFixed
         using CDataStorageAllocator = typename TVertexAllocator::template CDataStorage<TCompoundVertex>;
 
     protected:
+        static_assert(sizeof(TPathId) == 4 && sizeof(TIndex) == 4);
+
         TPathId m_current_path_id;
         u32 m_max_node_count;
-        // Parallel arrays rather than one packed {path_id, vertex*} record. is_visited is
-        // the most frequent operation in the whole search and only needs the id, so this
-        // puts 16 of them in a cache line instead of 5, for the same total memory - and
-        // the vertex pointer stops living at a misaligned offset.
-        TPathId* m_path_ids;
-        TCompoundVertex** m_vertices;
+        // The vertices this search has visited, an open-addressed table of twice as many slots as the allocator has
+        // vertices: a search visits a few thousand nodes of a level's million, and a table of them all was ten times the
+        // size of the processor's second cache. A slot of an older search is an empty one, so nothing is ever cleared.
+        // Eight nodes in a row share a cache line, as their numbers go along the level's rows.
+        u32 m_mask;
+        std::unique_ptr<u64[]> m_keys; // the search's number over the node's
+        std::unique_ptr<u32[]> m_numbers; // the vertex's place in the allocator's store
+
+        static constexpr u32 npos = u32(-1);
+        inline u64 key(const TIndex& vertex_id) const { return u64(m_current_path_id) << 32 | vertex_id; }
+        inline u32 home(const TIndex& vertex_id) const
+        {
+            return ((((vertex_id >> 3) * 2654435761u) >> 12) << 3 | (vertex_id & 7)) & m_mask;
+        }
+        inline u32 slot(const TIndex& vertex_id) const; // npos: not visited
 
     public:
         inline CDataStorage(const u32 vertex_count);
-        inline ~CDataStorage() override;
         inline void init();
         inline bool is_opened(const TCompoundVertex& vertex) const;
         inline bool is_visited(const TIndex& vertex_id) const;

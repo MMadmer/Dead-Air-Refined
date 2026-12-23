@@ -16,8 +16,8 @@
 #include "Include/xrRender/RenderVisual.h"
 
 // Cases that may exist at once; the quality preset sets it (xrRender_sync_preset_derived).
-extern ENGINE_API int ps_shells_max;
-extern ENGINE_API float g_hud_mirror;
+extern int ps_shells_max;
+extern float g_hud_mirror;
 
 namespace da_shells
 {

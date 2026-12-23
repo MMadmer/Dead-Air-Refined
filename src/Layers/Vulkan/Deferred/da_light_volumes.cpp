@@ -17,7 +17,7 @@
 #include "Layers/Vulkan/Render/light.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -417,4 +417,4 @@ void da_lv_reset()
     g.frame = u32(-1);
     g.used = 0;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

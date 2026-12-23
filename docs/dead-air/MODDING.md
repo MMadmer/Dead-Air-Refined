@@ -1645,7 +1645,7 @@ was removed: every old name still works, so a mod written against an earlier one
 
 | What | Was (OpenXRay) | Is | If you used an old one |
 | --- | --- | --- | --- |
-| Log banner and file | `OpenXRay ...`; `appdata\logs\openxray_<user>.log` | `Grizzly ...`, `appdata\logs\grizzly_<user>.log` | A tool that opens the log by name has to follow. The `_lua.log` and the profiler files carry the same prefix. |
+| Log banner and file | `OpenXRay ...`; `appdata\logs\openxray_<user>.log` | `Grizzly ...`, `appdata\logs\grizzly_<user>.log` | A tool that opens the log by name has to follow. The profiler files carry the same prefix; there is no separate `_lua.log`, scripts write to the one log. |
 | Engine settings file | `configs\openxray.ltx` | `configs\grizzly.ltx` | Still read: the new name wins, then `openxray.ltx`. |
 | Engine string file | `configs\text\<lang>\openxray.xml` | `configs\text\<lang>\grizzly.xml` | Still recognised; either counts as "the engine's own file" when the folder holds nothing else. |
 | Lua accessor for it | `openxray_ini()` | `grizzly_ini()` | Still exported and returns the same thing. A public Lua name is never withdrawn. |
@@ -1730,7 +1730,7 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
 
 ## Mod shaders on the Vulkan renderer
 
-The renderer (`xrRender_R6.dll`) runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: the
+The renderer runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: the
 sun's shadow map is a `Texture2DArray`, so a shader that samples `s_smap` goes through `SMAP_TC(uv)`
 from `shadow.h` instead of a bare `float2`.
 
@@ -1844,11 +1844,10 @@ current games stop short of ours is not cut. The ladders live in `xrRender_sync_
 | High | 300 / 262 m | 75 m | 130 m | 90 m | 65 m / 1024 | 350 m |
 | Extreme | 360 / 315 m | 95 m | 160 m | 120 m | 90 m / 2048 | 500 m |
 
-The sun is drawn through the cascaded path - the shaders shipped are cascade shaders and
-`must_enable_old_cascades()` reads that off `accum_sun_near.ps` - where the reach is the far
+The sun is drawn through the cascaded path - the only one since 1.7.0 - where the reach is the far
 cascade's box and the fade inside it (`accum_sun_far.ps`), and those were a fixed 160 m and 140 m.
-`r2_sun_far` sizes only the old single-map path (`r2_shadow_cascede_old`), so the 1.4.2 ladder on it
-(60-180 m) never reached a shadow; it rides along (100-350 m) for anyone on that path. The middle
+`r2_sun_far` sized only the old single-map path, so the 1.4.2 ladder on it (60-180 m) never reached a
+shadow; it and `r2_shadow_cascede_old` are still accepted and do nothing. The middle
 box is exactly as far as grass casts (40/50/60/75/95 m), and grass is drawn into the near and
 middle maps only: in the far map a texel is a third of a metre and a blade a few centimetres, the
 wind moves it by less than a texel, and its shadow there was a block switching on and off - a

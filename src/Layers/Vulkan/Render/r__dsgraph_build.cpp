@@ -16,9 +16,9 @@
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 
 // The left-handed hud's sign (xr_ioc_cmd.cpp), declared outside the render namespace like every engine variable.
-extern ENGINE_API float g_hud_mirror;
+extern float g_hud_mirror;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using namespace R_dsgraph;
 
@@ -66,7 +66,7 @@ ICF bool is_static_geometry_valuable(dxRender_Visual* visual, u32 context)
     const float adjustedDistanceSq =
         (Device.vCameraPosition.distance_to_sqr(visual->vis.sphere.P) + EPS) * fovScale * fovScale;
 
-    const bool sticky = (Device.dwFrame - visual->vis.valuable_frame[context]) <= 1;
+    const bool sticky = (Device.dwFrame - visual->vis.seen[context].valuable_frame) <= 1;
     const float distanceScale = sticky ? staticGeometryStickyScale : 1.f;
 
     for (const auto& threshold : staticGeometryThresholds[quality - 1])
@@ -76,7 +76,7 @@ ICF bool is_static_geometry_valuable(dxRender_Visual* visual, u32 context)
             return false;
     }
 
-    visual->vis.valuable_frame[context] = Device.dwFrame;
+    visual->vis.seen[context].valuable_frame = Device.dwFrame;
     return true;
 }
 
@@ -195,9 +195,9 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
 {
     CRender& RI = RImplementation;
 
-    if (pVisual->vis.marker[context_id] == marker)
+    if (pVisual->vis.seen[context_id].marker == marker)
         return;
-    pVisual->vis.marker[context_id] = marker;
+    pVisual->vis.seen[context_id].marker = marker;
 
     // Ghosts stay in shadow-map passes but never enter regular or distortion graphs.
     if (root && root->renderable_Invisible() && o.phase != CRender::PHASE_SMAP)
@@ -304,13 +304,6 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
             matrixItems.ssa = SSA;
         }
     }
-
-    if (val_recorder)
-    {
-        Fbox3 temp;
-        temp.xform(pVisual->vis.box, xform);
-        val_recorder->push_back(temp);
-    }
 }
 
 void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
@@ -320,9 +313,9 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
 
     CRender& RI = RImplementation;
 
-    if (pVisual->vis.marker[context_id] == marker)
+    if (pVisual->vis.seen[context_id].marker == marker)
         return;
-    pVisual->vis.marker[context_id] = marker;
+    pVisual->vis.seen[context_id].marker = marker;
 
     float distSQ;
     float SSA = CalcSSA(distSQ, pVisual->vis.sphere.P, pVisual);
@@ -409,11 +402,6 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
             normalItems.ssa = SSA;
         }
     }
-
-    if (val_recorder)
-    {
-        val_recorder->push_back(pVisual->vis.box);
-    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -451,7 +439,6 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         FHierrarhyVisual* pV = (FHierrarhyVisual*)pVisual;
         for (auto& i : pV->children)
         {
-            //i->vis.obj_data = pV->getVisData().obj_data; // Наследники используют шейдерные данные от родительского визуала
                                                          // [use shader data from parent model, rather than it childrens]
 
             add_leafs_dynamic(root, i, xform);
@@ -486,7 +473,6 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
             }
             for (auto& i : pV->children)
             {
-                //i->vis.obj_data = pV->getVisData().obj_data; // Наследники используют шейдерные данные от родительского визуала
                                                              // [use shader data from parent model, rather than it childrens]
                 add_leafs_dynamic(root, i, xform);
             }
@@ -507,7 +493,7 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
 
 void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_managed)
 {
-    if (pVisual->vis.marker[context_id] == marker)
+    if (pVisual->vis.seen[context_id].marker == marker)
         return;
 
     if (o.use_hom && !RImplementation.HOM.visible(pVisual->vis))
@@ -550,7 +536,6 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_ma
         FHierrarhyVisual* pV = (FHierrarhyVisual*)pVisual;
         for (auto& i : pV->children)
         {
-            //i->vis.obj_data = pV->getVisData().obj_data; // Наследники используют шейдерные данные от родительского визуала
                                                          // [use shader data from parent model, rather than it childrens]
             add_leafs_static(i, lod_managed);
         }
@@ -570,7 +555,6 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_ma
         pV->CalculateBones(TRUE);
         for (auto& i : pV->children)
         {
-            //i->vis.obj_data = pV->getVisData().obj_data; // Наследники используют шейдерные данные от родительского визуала
                                                          // [use shader data from parent model, rather than it childrens]
             add_leafs_static(i, lod_managed);
         }
@@ -594,7 +578,6 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_ma
             // Add all children, doesn't perform any tests
             for (auto& i : pV->children)
             {
-                //i->vis.obj_data = pV->getVisData().obj_data; // Наследники используют шейдерные данные от родительского визуала
                                                              // [use shader data from parent model, rather than it childrens]
                 add_leafs_static(i, true);
             }
@@ -621,11 +604,29 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_ma
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// A level's visuals lie all over the memory: the walk asks for the ones it comes to next while it judges this one.
+template <typename Visit>
+ICF void for_each_child(const xr_vector<dxRender_Visual*>& children, const u32 context, Visit&& visit)
+{
+    constexpr size_t ahead = 3;
+    const size_t count = children.size();
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (i + ahead < count)
+        {
+            const vis_data& next = children[i + ahead]->vis;
+            _mm_prefetch(reinterpret_cast<const char*>(&next.sphere), _MM_HINT_T0);
+            _mm_prefetch(reinterpret_cast<const char*>(&next.seen[context]), _MM_HINT_T0);
+        }
+        visit(children[i]);
+    }
+}
+
 void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& view, u32 planes, bool lod_managed)
 {
     vis_data& vis = pVisual->vis;
 
-    if (vis.marker[context_id] == marker)
+    if (vis.seen[context_id].marker == marker)
         return;
 
     // Check frustum visibility and calculate distance to visual's center
@@ -673,13 +674,11 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
         FHierrarhyVisual* pV = (FHierrarhyVisual*)pVisual;
         if (fcvPartial == VIS)
         {
-            for (auto& i : pV->children)
-                add_static(i, view, planes, lod_managed);
+            for_each_child(pV->children, context_id, [&](dxRender_Visual* i) { add_static(i, view, planes, lod_managed); });
         }
         else
         {
-            for (auto& i : pV->children)
-                add_leafs_static(i, lod_managed);
+            for_each_child(pV->children, context_id, [&](dxRender_Visual* i) { add_leafs_static(i, lod_managed); });
         }
     }
     break;
@@ -697,13 +696,11 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
         pV->CalculateBones(TRUE);
         if (fcvPartial == VIS)
         {
-            for (auto& i : pV->children)
-                add_static(i, view, planes, lod_managed);
+            for_each_child(pV->children, context_id, [&](dxRender_Visual* i) { add_static(i, view, planes, lod_managed); });
         }
         else
         {
-            for (auto& i : pV->children)
-                add_leafs_static(i, lod_managed);
+            for_each_child(pV->children, context_id, [&](dxRender_Visual* i) { add_leafs_static(i, lod_managed); });
         }
     }
     break;
@@ -723,8 +720,7 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
         if (ssa > r_ssaLOD_B || o.phase == CRender::PHASE_SMAP)
         {
             // Add all children, perform tests
-            for (auto& i : pV->children)
-                add_leafs_static(i, true);
+            for_each_child(pV->children, context_id, [&](dxRender_Visual* i) { add_leafs_static(i, true); });
         }
     }
     break;
@@ -784,7 +780,7 @@ void R_dsgraph_structure::add_static_sector(CSector* sector, const CFrustum& vie
         // add_static's MT_HIERRARHY path with the moved nodes after the children: the root is tested
         // once (a second HOM test in the same frame would pass a hidden root, CHOM::visible).
         vis_data& vis = root->vis;
-        if (vis.marker[context_id] == marker)
+        if (vis.seen[context_id].marker == marker)
             return;
         u32 planes = view.getMask();
         const EFC_Visible VIS = view.testSAABB(vis.sphere.P, vis.sphere.R, vis.box.data(), planes);
@@ -1085,16 +1081,10 @@ void R_dsgraph_structure::build_subspace_dynamic()
                         VERIFY(renderable);
 
                         // Occlusion
-                        //	casting is faster then using getVis method
-                        vis_data& v_orig = ((dxRender_Visual*)renderable->GetRenderData().visual)->vis;
-                        vis_data v_copy = v_orig;
-                        v_copy.box.xform(renderable->GetRenderData().xform);
-                        BOOL bVisible = RImplementation.HOM.visible(v_copy);
-                        memcpy(v_orig.marker, v_copy.marker, sizeof(v_copy.marker));
-                        v_orig.accept_frame = v_copy.accept_frame;
-                        v_orig.hom_frame = v_copy.hom_frame;
-                        v_orig.hom_tested = v_copy.hom_tested;
-                        if (!bVisible)
+                        vis_data& vis = static_cast<dxRender_Visual*>(renderable->GetRenderData().visual)->vis;
+                        Fbox box;
+                        box.xform(vis.box, renderable->GetRenderData().xform);
+                        if (!RImplementation.HOM.visible(box, vis.hom_frame))
                             break; // exit loop on frustums
 
                         // update light-vis for selected entity
@@ -1153,4 +1143,4 @@ void R_dsgraph_structure::build_subspace()
         o.mirror_actor = false;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

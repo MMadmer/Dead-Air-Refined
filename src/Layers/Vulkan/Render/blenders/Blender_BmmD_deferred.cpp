@@ -4,7 +4,7 @@
 #include "Blender_BmmD.h"
 #include "uber_deffer.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 static void CompileTerrainDepthPrepass(
     CBlender_Compile& C, [[maybe_unused]] bool highQuality, [[maybe_unused]] LPCSTR detailName)
@@ -147,4 +147,4 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -626,12 +626,9 @@ void CAI_Stalker::net_Destroy()
 
     // XXX: task scheduler
     //TaskScheduler->RemoveTask({ this, &CAI_Stalker::update_object_handler });
-    Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
+    Device.remove_from_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this));
 
-#ifdef DEBUG
-    fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
-    VERIFY(!Device.in_seq_parallel(f));
-#endif
+    VERIFY(!Device.in_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this)));
 
     xr_delete(m_ce_close);
     xr_delete(m_ce_far);
@@ -777,12 +774,9 @@ void CAI_Stalker::UpdateCL()
             //    { this, &CAI_Stalker::update_object_handler },
             //    { this, &CAI_Stalker::mt_object_handler_update_allowed });
 
-#ifdef DEBUG
-            fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
-            VERIFY(!Device.in_seq_parallel(f));
-#endif
-            Device.add_to_seq_parallel(
-                fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler), this);
+            const auto handler = MakeDelegate<&CAI_Stalker::update_object_handler>(this);
+            VERIFY(!Device.in_seq_parallel(handler));
+            Device.add_to_seq_parallel(handler, this);
         }
         else
         {
@@ -861,9 +855,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
         update_object_handler();
         STOP_PROFILE
     }
-    //	if (Position().distance_to(Level().CurrentEntity()->Position()) <= 50.f)
-    //		Msg				("[%6d][SH][%s]",Device.dwTimeGlobal,*cName());
-    // Queue shrink
     VERIFY(_valid(Position()));
     u32 dwTimeCL = Level().timeServer() - NET_Latency;
     VERIFY(!NET.empty());
@@ -884,7 +875,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 //		bool			check = !!memory().enemy().selected();
         // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
         if (g_mt_config.test(mtAiVision))
-            Device.add_to_seq_parallel(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
+            Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
         else
         {
             START_PROFILE("stalker/schedule_update/vision")
@@ -1150,7 +1141,7 @@ void CAI_Stalker::fill_bones_body_parts(LPCSTR bone_id, const ECriticalWoundType
     auto I = body_part_section.Data.cbegin();
     auto E = body_part_section.Data.cend();
     for (; I != E; ++I)
-        m_bones_body_parts.emplace(kinematics->LL_BoneID((*I).first), u32(wound_type));
+        m_bones_body_parts.insert_or_assign(kinematics->LL_BoneID((*I).first), u32(wound_type));
 }
 
 void CAI_Stalker::on_before_change_team()

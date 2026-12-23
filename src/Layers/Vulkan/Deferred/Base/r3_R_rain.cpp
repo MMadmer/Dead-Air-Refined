@@ -13,7 +13,7 @@
 
 using namespace gvk::simd;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 const float tweak_rain_COP_initial_offs = 1200.f;
 const float tweak_rain_ortho_xform_initial_offs = 1000.f; //. ?
@@ -188,14 +188,6 @@ void render_rain::calculate()
         Fbox& bb = frustum_bb;
         bb.grow(EPS);
 
-        //	HACK
-        //	TODO: Calculate bounding sphere for view frustum
-        //	TODO: Reduce resolution.
-        // bb.vMin.x = -50;
-        // bb.vMax.x = 50;
-        // bb.vMin.y = -50;
-        // bb.vMax.y = 50;
-
         //	Offset RainLight position to center rain shadowmap
         Fvector3 vRectOffset =
         {
@@ -359,4 +351,4 @@ void render_rain::flush()
     RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
     RainLight.frame_render = Device.dwFrame;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

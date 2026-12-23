@@ -54,13 +54,6 @@ CALifeMonsterBrain::~CALifeMonsterBrain()
 void CALifeMonsterBrain::on_state_write(NET_Packet& /*packet*/) {}
 void CALifeMonsterBrain::on_state_read(NET_Packet& /*packet*/) {}
 
-bool CALifeMonsterBrain::perform_attack() { return (false); }
-ALife::EMeetActionType CALifeMonsterBrain::action_type(
-    CSE_ALifeSchedulable* tpALifeSchedulable, const int& iGroupIndex, const bool& bMutualDetection)
-{
-    return (ALife::eMeetActionTypeIgnore);
-}
-
 void CALifeMonsterBrain::on_register() {}
 void CALifeMonsterBrain::on_unregister() {}
 void CALifeMonsterBrain::on_location_change() {}

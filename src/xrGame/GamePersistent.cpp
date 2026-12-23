@@ -53,9 +53,7 @@ CGamePersistent::CGamePersistent()
 {
     m_game_params.m_e_game_type = eGameIDNoGame;
 
-    ambient_sound_next_time.reserve(32);
-
-    m_intro_event.bind(this, &CGamePersistent::start_logo_intro);
+    m_intro_event = MakeDelegate<&CGamePersistent::start_logo_intro>(this);
 
     if ((nullptr != strstr(Core.Params, "-demomode ")))
     {
@@ -366,7 +364,7 @@ void CGamePersistent::start_logo_intro()
         {
             VERIFY(!m_intro);
             m_intro = xr_new<CUISequencer>();
-            m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_logo_intro);
+            m_intro->m_on_destroy_event = MakeDelegate<&CGamePersistent::update_logo_intro>(this);
             m_intro->Start("intro_logo");
         }
     }
@@ -401,7 +399,7 @@ void CGamePersistent::game_loaded()
 
     VERIFY(!m_intro);
     m_intro = xr_new<CUISequencer>();
-    m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_game_loaded);
+    m_intro->m_on_destroy_event = MakeDelegate<&CGamePersistent::update_game_loaded>(this);
     if (!m_intro->Start("game_loaded"))
         m_intro->Destroy();
 }
@@ -461,7 +459,7 @@ void CGamePersistent::start_game_intro()
             VERIFY(!m_intro);
             Log("intro_start intro_game");
             m_intro = xr_new<CUISequencer>();
-            m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_game_intro);
+            m_intro->m_on_destroy_event = MakeDelegate<&CGamePersistent::update_game_intro>(this);
             m_intro->Start("intro_game");
         }
     }
@@ -484,7 +482,7 @@ void CGamePersistent::OnFrame()
     if (canPrepareLoadContinuation && Device.dwPrecacheFrame <= 5 && m_intro_event.empty() && !m_intro)
     {
         LoadTitle();
-        m_intro_event.bind(this, &CGamePersistent::game_loaded);
+        m_intro_event = MakeDelegate<&CGamePersistent::game_loaded>(this);
     }
 
     if (g_tutorial2)
@@ -773,13 +771,13 @@ void CGamePersistent::UpdateDof()
 
     // Cache the renderer-owned commands without linking xrGame to a concrete renderer DLL.
     if (!pickableCommand)
-        pickableCommand = dynamic_cast<CCC_Integer*>(Console->GetCommand("r2_dof_pickable"));
+        pickableCommand = smart_cast<CCC_Integer*>(Console->GetCommand("r2_dof_pickable"));
     if (!transitionTimeCommand)
-        transitionTimeCommand = dynamic_cast<CCC_Float*>(Console->GetCommand("r2_dof_time"));
+        transitionTimeCommand = smart_cast<CCC_Float*>(Console->GetCommand("r2_dof_time"));
     if (!diffNearCommand)
-        diffNearCommand = dynamic_cast<CCC_Integer*>(Console->GetCommand("r2_dof_diff_near"));
+        diffNearCommand = smart_cast<CCC_Integer*>(Console->GetCommand("r2_dof_diff_near"));
     if (!diffFarCommand)
-        diffFarCommand = dynamic_cast<CCC_Integer*>(Console->GetCommand("r2_dof_diff_far"));
+        diffFarCommand = smart_cast<CCC_Integer*>(Console->GetCommand("r2_dof_diff_far"));
     if (!pickableCommand || !transitionTimeCommand || !diffNearCommand || !diffFarCommand)
         return;
 

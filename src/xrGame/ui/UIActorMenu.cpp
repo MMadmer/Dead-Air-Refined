@@ -988,8 +988,8 @@ void CUIActorMenu::CallMessageBoxYesNo(LPCSTR text)
         return;
     }
     m_message_box_yes_no->SetText(text);
-    m_message_box_yes_no->func_on_ok = CUIWndCallback::void_function(this, &CUIActorMenu::OnMesBoxYes);
-    m_message_box_yes_no->func_on_no = CUIWndCallback::void_function(this, &CUIActorMenu::OnMesBoxNo);
+    m_message_box_yes_no->func_on_ok = MakeDelegate<&CUIActorMenu::OnMesBoxYes>(this);
+    m_message_box_yes_no->func_on_no = MakeDelegate<&CUIActorMenu::OnMesBoxNo>(this);
     m_message_box_yes_no->ShowDialog(false);
 }
 

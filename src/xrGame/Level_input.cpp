@@ -361,10 +361,6 @@ void CLevel::IR_OnKeyboardPress(int key)
         bDebug = !bDebug;
         return;
     }
-    case SDL_SCANCODE_BACKSPACE:
-        GEnv.DRender->NextSceneMode();
-        return;
-
     case SDL_SCANCODE_F4:
     {
         if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))

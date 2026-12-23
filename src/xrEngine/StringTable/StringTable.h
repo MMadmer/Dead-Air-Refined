@@ -4,14 +4,14 @@
 
 #pragma once
 
-#include "xrCommon/xr_map.h"
+#include "xrCommon/xr_hash_map.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/xr_token.h"
 
 using STRING_ID = shared_str;
 using STRING_VALUE = shared_str;
 
-using STRING_TABLE_MAP = xr_map<STRING_ID, STRING_VALUE>;
+using STRING_TABLE_MAP = xr_flat_hash_map<STRING_ID, STRING_VALUE>;
 
 // A string id one module defines and a module later in the load order defines again: the later text is the
 // one shown (the fold order), and both owners are said.
@@ -31,7 +31,7 @@ struct STRING_TABLE_DATA
     STRING_TABLE_MAP m_StringTable;
 };
 
-class ENGINE_API CStringTable final
+class CStringTable final
 {
 public:
     void Init();
@@ -72,4 +72,4 @@ private:
     static xr_vector<xr_token> languagesToken;
 };
 
-ENGINE_API CStringTable& StringTable();
+CStringTable& StringTable();

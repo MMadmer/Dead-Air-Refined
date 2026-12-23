@@ -20,7 +20,7 @@
 #include <renderdoc/renderdoc_app.h>
 #endif
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -51,7 +51,6 @@ void accumulate_backend_stats(CBackend::_stats& destination, const CBackend::_st
     destination.ib += source.ib;
     destination.states += source.states;
     destination.textures += source.textures;
-    destination.matrices += source.matrices;
     destination.constants += source.constants;
     destination.xforms += source.xforms;
     destination.target_rt += source.target_rt;
@@ -148,7 +147,6 @@ void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fW
 
 void CRenderBase::SetupStates()
 {
-    HW.Caps.Update();
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
         contexts_pool[id].cmd_list.SetupStates();
@@ -233,16 +231,6 @@ void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& f
     da_loading_presenter_prepare();
 }
 
-void CRenderBase::overdrawBegin()
-{
-    RCache.dbg_OverdrawBegin();
-}
-
-void CRenderBase::overdrawEnd()
-{
-    RCache.dbg_OverdrawEnd();
-}
-
 void CRenderBase::DeferredLoad(bool E)
 {
     Resources->DeferredLoad(E);
@@ -274,10 +262,6 @@ DeviceState CRenderBase::GetDeviceState()
     return HW.GetDeviceState();
 }
 
-bool CRenderBase::GetForceGPU_REF()
-{
-    return HW.Caps.bForceGPU_REF;
-}
 u32 CRenderBase::GetCacheStatPolys()
 {
     u32 polygons{};
@@ -287,7 +271,6 @@ u32 CRenderBase::GetCacheStatPolys()
 }
 void CRenderBase::Begin()
 {
-    HW.BeginScene();
     for (u32 id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
         ZeroMemory(&contexts_pool[id].cmd_list.stat, sizeof(contexts_pool[id].cmd_list.stat));
     auto& immediate = get_imm_context().cmd_list;
@@ -296,8 +279,6 @@ void CRenderBase::Begin()
     immediate.set_CullMode(CULL_CCW);
     Vertex.Flush();
     Index.Flush();
-    if (HW.Caps.SceneMode)
-        overdrawBegin();
 }
 
 void CRenderBase::Clear()
@@ -311,8 +292,6 @@ void CRenderBase::Clear()
 
 void CRenderBase::End()
 {
-    if (HW.Caps.SceneMode)
-        overdrawEnd();
     get_imm_context().cmd_list.OnFrameEnd();
 
     // we're done with rendering
@@ -327,7 +306,6 @@ void CRenderBase::End()
     }
     // The GPU timers' frame ends here when it logs its anatomy: the UI drawn after the render is in it.
     GpuTimers.FramePresent();
-    HW.EndScene();
     OnFrameMarker(FrameMarker::PresentStart);
     HW.Present();
     OnFrameMarker(FrameMarker::PresentEnd);
@@ -377,13 +355,6 @@ void CRenderBase::SetCacheXform(Fmatrix& mView, Fmatrix& mProject)
         // The motion vectors' view-projections, unjittered (da_temporal_frame_begin made them).
         contexts_pool[id].cmd_list.xforms.set_VP_motion(da_vp_nojit(), da_vp_prev());
     }
-}
-
-bool CRenderBase::HWSupportsShaderYUV2RGB()
-{
-    u32 v_dev = CAP_VERSION(HW.Caps.raster_major, HW.Caps.raster_minor);
-    u32 v_need = CAP_VERSION(2, 0);
-    return v_dev >= v_need;
 }
 
 void CRenderBase::OnAssetsChanged()
@@ -461,7 +432,7 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("DIP/DP:       %d", rcstats.render.calls);
     font.OutNext("Compute:      %d", rcstats.compute.calls);
     font.OutNext("- Groups:     %d/%d/%d", rcstats.compute.groups_x, rcstats.compute.groups_y, rcstats.compute.groups_z);
-    font.OutNext("S/T/M/C:      %d/%d/%d/%d", rcstats.states, rcstats.textures, rcstats.matrices, rcstats.constants);
+    font.OutNext("S/T/C:        %d/%d/%d", rcstats.states, rcstats.textures, rcstats.constants);
     font.OutNext("RT/ZB/PP:     %d/%d/%d", rcstats.target_rt, rcstats.target_zb, rcstats.pp);
     font.OutNext("PS/VS/GS:     %d/%d/%d", rcstats.ps, rcstats.vs, rcstats.gs);
     font.OutNext("HS/DS/CS:     %d/%d/%d", rcstats.hs, rcstats.ds, rcstats.cs);
@@ -489,4 +460,4 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     }
     BasicStats.FrameStart();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

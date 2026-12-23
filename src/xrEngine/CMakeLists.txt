@@ -1,15 +1,4 @@
-add_library(xrEngine)
-
-if (WIN32 AND BUILD_SHARED_LIBS)
-    target_sources(xrEngine PRIVATE xrEngine.def)
-    # The version resource states the engine's abilities (ProductVersion.h); the resource
-    # compiler gets no dependency scanning, so the headers it reads are named.
-    target_sources(xrEngine PRIVATE version.rc)
-    set_property(SOURCE version.rc APPEND PROPERTY OBJECT_DEPENDS
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ModuleVersion.rc2"
-    )
-endif()
+add_library(xrEngine OBJECT)
 
 target_sources_grouped(
     TARGET xrEngine
@@ -134,7 +123,6 @@ target_sources_grouped(
     CameraDefs.h
     CameraManager.cpp
     CameraManager.h
-    Effector.cpp
     Effector.h
     EffectorPP.cpp
     EffectorPP.h
@@ -359,7 +347,6 @@ target_sources_grouped(
     Device_imgui.cpp
     Device_Initialize.cpp
     Device_mode.cpp
-    Device_overdraw.cpp
     IPerformanceAlert.hpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
@@ -373,7 +360,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Render\\Execution & 3D\\Shaders"
     FILES
-    WaveForm.h
 )
 
 target_sources_grouped(
@@ -427,7 +413,6 @@ target_sources_grouped(
     FILES
     ShadersExternalData.h
     vis_common.h
-    vis_object_data.h
 )
 
 target_sources_grouped(
@@ -453,12 +438,10 @@ target_include_directories(xrEngine
 
 target_link_libraries(xrEngine
     PUBLIC
-    xrMiscMath
     xrImGui
     xrVoxel
 
     PRIVATE
-    xrAPI
     xrCDB
     xrMaterialSystem
     xrCore
@@ -468,40 +451,24 @@ target_link_libraries(xrEngine
     Ogg::Ogg
     Theora::Theora
     SDL3::SDL3
-    $<$<PLATFORM_ID:Windows>:vfw32>
-    $<$<PLATFORM_ID:Windows>:windowscodecs>
-    $<$<PLATFORM_ID:Windows>:mfplat>
-    $<$<PLATFORM_ID:Windows>:mfreadwrite>
-    $<$<PLATFORM_ID:Windows>:mfuuid>
-    $<$<PLATFORM_ID:Windows>:delayimp>
-    $<$<PLATFORM_ID:Windows>:setupapi>
+    vfw32
+    windowscodecs
+    mfplat
+    mfreadwrite
+    mfuuid
+    delayimp
+    setupapi
 )
 
 # Media Foundation is loaded on first use: a Windows N without its Media Feature Pack has none, and the engine
 # must start there all the same (da_media.cpp and da_loading_presenter.cpp check for it first).
 target_link_options(xrEngine
-    PRIVATE
-    $<$<PLATFORM_ID:Windows>:/DELAYLOAD:mfplat.dll>
-    $<$<PLATFORM_ID:Windows>:/DELAYLOAD:mfreadwrite.dll>
-)
-
-target_compile_definitions(xrEngine
-    PRIVATE
-    ENGINE_BUILD
-    PURE_DYNAMIC_CAST
-)
-
-set_target_properties(xrEngine PROPERTIES
-    PREFIX ""
+    INTERFACE
+    /DELAYLOAD:mfplat.dll
+    /DELAYLOAD:mfreadwrite.dll
 )
 
 target_precompile_headers(xrEngine
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrEngine LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

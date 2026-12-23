@@ -3,7 +3,7 @@
 
 #include "blender_smaa.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // SMAA 1x (github.com/iryoku/smaa), ported from IX-Ray 1.6 stcop. Three fullscreen
 // passes over the tonemapped LDR frame: edge detect -> blend weights -> neighbour blend.
@@ -64,4 +64,4 @@ void CBlender_taa::Compile(CBlender_Compile& C)
         C.r_End();
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

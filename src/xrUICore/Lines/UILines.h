@@ -11,7 +11,7 @@
 #include "xrUICore/Lines/UILine.h"
 #include "xrUICore/uiabstract.h"
 
-class XRUICORE_API CUILines final : public CDeviceResetNotifier
+class CUILines final : public CDeviceResetNotifier
 {
     friend class CUICustomEdit;
 

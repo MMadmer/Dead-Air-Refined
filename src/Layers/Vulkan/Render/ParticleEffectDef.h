@@ -12,7 +12,7 @@ using PAVec = xr_vector<ParticleAction*>;
 }
 struct EParticleAction;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace PS
 {
@@ -48,7 +48,7 @@ struct SFrame
     }
 };
 
-class ECORE_API CPEDef
+class CPEDef
 {
 public:
     enum
@@ -137,4 +137,4 @@ public:
 #define PED_CHUNK_EDATA 0x0024
 #define PED_CHUNK_ALIGN_TO_PATH 0x0025
 //---------------------------------------------------------------------------
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

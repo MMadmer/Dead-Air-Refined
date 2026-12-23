@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace StateUtils
 {
@@ -36,4 +36,4 @@ void ValidateState(gvk::DepthStencilDesc& desc);
 void ValidateState(gvk::BlendDesc& desc);
 void ValidateState(gvk::SamplerDesc& desc);
 } // namespace StateUtils
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

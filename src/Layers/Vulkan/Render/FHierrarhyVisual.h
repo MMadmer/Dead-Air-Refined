@@ -7,7 +7,7 @@
 
 #include "FBasicVisual.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class FHierrarhyVisual : public dxRender_Visual
 {
@@ -29,4 +29,4 @@ public:
         return nullptr;
     }
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -21,7 +21,7 @@
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern int ps_r__reeds;
 extern float r_ssaLOD_A, r_ssaLOD_B, r_ssaVEG_DISCARD;
@@ -280,4 +280,4 @@ void da_reeds_replaced_visuals(xr_vector<dxRender_Visual*>& out)
     for (const Reed& r : s.reeds)
         out.push_back(r.flod);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

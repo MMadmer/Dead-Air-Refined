@@ -18,7 +18,7 @@
 #include "da_loading_presenter.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
-ENGINE_API IGame_Persistent* g_pGamePersistent = nullptr;
+IGame_Persistent* g_pGamePersistent = nullptr;
 
 namespace
 {

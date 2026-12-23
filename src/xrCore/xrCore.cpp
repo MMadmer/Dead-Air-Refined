@@ -12,14 +12,10 @@
 
 #include <SDL3/SDL.h>
 
-#if !defined(GIT_INFO_CURRENT_COMMIT) && !defined(GIT_INFO_CURRENT_BRANCH) && __has_include(".GitInfo.hpp")
-#include ".GitInfo.hpp"
-#endif
-
 #include "Compression/compression_ppmd_stream.h"
 extern compression::ppmd::stream* trained_model;
 
-XRCORE_API xrCore Core;
+xrCore Core;
 
 static u32 init_counter = 0;
 
@@ -138,8 +134,6 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
 
     if (0 == init_counter)
     {
-        R_ASSERT2(CPU::HasSSE2, "Your CPU must support SSE2.");
-
         PluginMode = plugin;
         if (commandLine)
             Params = xr_strdup(commandLine);
@@ -155,7 +149,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         string_path fn, dr, di;
 
         // application path
-        GetModuleFileName(GetModuleHandle("xrCore"), fn, sizeof(fn));
+        GetModuleFileName(nullptr, fn, sizeof(fn));
         xr_split_folder(fn, dr, di);
         strconcat(sizeof(ApplicationPath), ApplicationPath, dr, di);
 
@@ -180,9 +174,11 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
 
         SDL_SetLogOutputFunction(SDLLogOutput, nullptr);
         Msg("\ncommand line %s\n", Params);
-        _initialize_cpu();
+        CPU::LogFeatures();
+        Random.seed(u32(CPU::QPC()));
+        pvInitializeStatics(); // Lookup table for compressed normals
+        CPU::InitializeThread();
         TaskScheduler = xr_make_unique<TaskManager>();
-        TaskScheduler->SpawnThreads();
 
         rtc_initialize();
 

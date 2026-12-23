@@ -3,7 +3,7 @@
 #include "ResourceManager.h"
 #include "R_DStreams.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -14,7 +14,6 @@ int rsDIB_Size = 512;
 
 void _VertexStream::Create()
 {
-    RImplementation.Resources->Evict();
 
     mSize = rsDVB_Size * 1024;
     pVB.Create(mSize);
@@ -94,7 +93,6 @@ void _VertexStream::reset_end()
 //////////////////////////////////////////////////////////////////////////
 void _IndexStream::Create()
 {
-    RImplementation.Resources->Evict();
 
     mSize = rsDIB_Size * 1024;
     pIB.Create(mSize);
@@ -153,4 +151,4 @@ void _IndexStream::reset_end()
 {
     Create();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

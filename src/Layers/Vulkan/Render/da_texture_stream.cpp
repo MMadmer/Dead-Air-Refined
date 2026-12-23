@@ -16,7 +16,7 @@
 #include <mutex>
 #include <thread>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -645,4 +645,4 @@ void da_texture_stream_shutdown()
     g.done.clear();
     g.started = false;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

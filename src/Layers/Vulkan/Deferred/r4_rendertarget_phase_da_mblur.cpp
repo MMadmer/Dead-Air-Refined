@@ -12,7 +12,7 @@
 #include "Layers/Vulkan/Render/blenders/blender_da_mblur.h"
 #include "xrEngine/IGame_Persistent.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -79,4 +79,4 @@ void CRenderTarget::set_da_mblur_constants(bool on)
     RCache.set_c("da_mblur_size", w, h, 1.f / w, 1.f / h);
     RCache.set_c("m_da_mblur_prev", m_da_mblur_prev);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

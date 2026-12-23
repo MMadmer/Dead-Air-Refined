@@ -50,8 +50,8 @@ void note_base_values(const CInifile& ini)
             continue;
         const auto value_of = [section](const shared_str& key) -> const shared_str*
         {
-            const auto found = section->LineIndex.find(key.c_str());
-            return found == section->LineIndex.end() ? nullptr : &section->Data[found->second].second;
+            const u32 line = section->find_line(key.c_str());
+            return line == CInifile::Sect::NO_LINE ? nullptr : &section->Data[line].second;
         };
         if (const shared_str* value = value_of(class_key))
             values.classes.emplace(section->Name, *value);
@@ -98,10 +98,10 @@ void watch_lists(const CInifile& ini, const xr_unordered_map<shared_str, u32, st
         if (!ini.section_exist(name))
             continue;
         const CInifile::Sect& section = ini.r_section(name);
-        const auto found = section.LineIndex.find(key);
-        if (found == section.LineIndex.end())
+        const u32 line = section.find_line(key);
+        if (line == CInifile::Sect::NO_LINE)
             continue;
-        const shared_str& value = section.Data[found->second].second;
+        const shared_str& value = section.Data[line].second;
         const u32 now = _GetItemCount(value.c_str() ? value.c_str() : "");
         const auto steps = growth.find(name);
         const u32 before = steps == growth.end() || steps->second.empty() ? length : steps->second.back().length;
@@ -117,8 +117,8 @@ void watch_classes(const CInifile& ini, ClassWatch& watch, u16 layer)
         if (!ini.section_exist(name))
             continue;
         const CInifile::Sect& section = ini.r_section(name);
-        const auto found = section.LineIndex.find("class");
-        const shared_str current = found == section.LineIndex.end() ? shared_str() : section.Data[found->second].second;
+        const u32 line = section.find_line("class");
+        const shared_str current = line == CInifile::Sect::NO_LINE ? shared_str() : section.Data[line].second;
         if (current == value)
             continue;
         value = current;

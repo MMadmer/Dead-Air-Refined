@@ -5,8 +5,8 @@
 // keys they give r__caps. The -vk_no_* switches (Backend/HW.cpp) take a capability away from the device.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Fills HW.native once the device exists (CHW::CreateDevice).
 void da_native_caps_on_device(gvk::Device* device);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

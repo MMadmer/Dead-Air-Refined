@@ -7,7 +7,7 @@
 #include "FluidObstacles.h"
 #include "FluidEmitters.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IReader* open_shader(pcstr shader);
 
@@ -143,9 +143,6 @@ void CFluidManager::Initialize(int width, int height, int depth)
 
     m_bInited = true;
 
-    //  Create and grid and renderer here
-    // grid = new Grid( m_pD3DDevice );
-    // renderer = new VolumeRenderer( m_pD3DDevice );
 }
 
 //  Give the named $user$ textures new surfaces after a level change, without touching
@@ -554,9 +551,6 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
     RCache.set_c(strModulate, 1.0f);
     RCache.set_c(strForward, 1.0f);
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource(
-    // pRenderTargetShaderViews[RENDER_TARGET_TEMPVECTOR] );
 
     // Advect back to get \bar{\phi}
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR]);
@@ -584,9 +578,6 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
     RCache.set_c(strModulate, 1.0f);
     RCache.set_c(strForward, -1.0f);
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource(
-    // pRenderTargetShaderViews[RENDER_TARGET_TEMPSCALAR] );
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_COLOR]);
     if (bTeperature)
@@ -600,10 +591,6 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
     RCache.set_c(strModulate, m_fDecay);
     RCache.set_c(strForward, 1.0f);
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource( NULL );
-    // Apply the technique again so that the RENDER_TARGET_TEMPSCALAR shader resource is unbound
-    // TechniqueAdvectBFECC->GetPassByIndex(0)->Apply(0);*/
 }
 
 void CFluidManager::AdvectColor(float timestep, bool bTeperature)
@@ -638,9 +625,6 @@ void CFluidManager::AdvectVelocity(float timestep, float fGravity)
 
     PIX_EVENT(AdvectVelocity);
 
-    // pShaderResourceVariables[RENDER_TARGET_VELOCITY1]->SetResource( NULL );
-    // SetRenderTarget(RENDER_TARGET_VELOCITY1);
-    // Advect velocity by the fluid velocity
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY1]);
 
     if (_abs(fGravity) < 0.000001)
@@ -655,9 +639,6 @@ void CFluidManager::AdvectVelocity(float timestep, float fGravity)
     RCache.set_c(strModulate, 1.0f);
     RCache.set_c(strForward, 1.0f);
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_VELOCITY1]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_VELOCITY1]
-    // );
 }
 
 void CFluidManager::ApplyVorticityConfinement(float timestep)
@@ -667,29 +648,17 @@ void CFluidManager::ApplyVorticityConfinement(float timestep)
 
     PIX_EVENT(ApplyVorticityConfinement);
 
-    // Compute vorticity
-    // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource( NULL );
-    // SetRenderTarget( RENDER_TARGET_TEMPVECTOR );
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
     RCache.set_Element(m_SimulationTechnique[SS_Vorticity]);
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource(
-    // pRenderTargetShaderViews[RENDER_TARGET_TEMPVECTOR] );
 
     // Compute and apply vorticity confinement force
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY1]);
     RCache.set_Element(m_SimulationTechnique[SS_Confinement]);
     RCache.set_c(strEpsilon, m_fConfinementScale);
     RCache.set_c(strTimeStep, timestep);
-    // TechniqueConfinement->GetPassByIndex(0)->Apply(0);
-    // SetRenderTarget( RENDER_TARGET_VELOCITY1 );
-    // Add the confinement force to the rest of the forces
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_VELOCITY1]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_VELOCITY1]
-    // );
 }
 
 void CFluidManager::ApplyExternalForces(const CFluidData& FluidData, float /*timestep*/)
@@ -712,9 +681,6 @@ void CFluidManager::ComputeVelocityDivergence(float /*timestep*/)
     RCache.set_Element(m_SimulationTechnique[SS_Divergence]);
 
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource(
-    // pRenderTargetShaderViews[RENDER_TARGET_TEMPVECTOR] );
 }
 
 void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
@@ -723,9 +689,6 @@ void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
 
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {}); // black
 
-    // unbind this variable from the other technique that may have used it
-    // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource( NULL );
-    // TechniqueAdvectBFECC->GetPassByIndex(0)->Apply(0);
     RCache.set_RT(nullptr);
     ref_selement CurrentTechnique = m_SimulationTechnique[SS_Jacobi];
     RCache.set_Element(CurrentTechnique);
@@ -746,9 +709,6 @@ void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
         m_pGrid->DrawSlices();
     }
 
-    // pShaderResourceVariables[RENDER_TARGET_PRESSURE]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_PRESSURE]
-    // );
-    // TechniqueJacobi->GetPassByIndex(0)->Apply(0);
 }
 
 void CFluidManager::ProjectVelocity(float /*timestep*/)
@@ -761,9 +721,6 @@ void CFluidManager::ProjectVelocity(float /*timestep*/)
     RCache.set_Element(m_SimulationTechnique[SS_Project]);
     RCache.set_c(strModulate, 1.0f);
     m_pGrid->DrawSlices();
-    // m_pD3DDevice->OMSetRenderTargets(0, NULL, NULL);
-    // pShaderResourceVariables[RENDER_TARGET_VELOCITY0]->SetResource( pRenderTargetShaderViews[RENDER_TARGET_VELOCITY0]
-    // );
 }
 
 void CFluidManager::SetDaFireConstants(const CFluidData::DaFireParams& p) const
@@ -1117,4 +1074,4 @@ void CFluidManager::UpdateProfiles()
     }
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

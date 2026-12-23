@@ -1,13 +1,10 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_Editor_Wire : public IBlender
 {
     string64 oT_Factor;
-
-private:
-    void CompileForEditor(CBlender_Compile& C);
 
 public:
     CBlender_Editor_Wire();
@@ -21,4 +18,4 @@ public:
 
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

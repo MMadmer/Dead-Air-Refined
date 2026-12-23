@@ -1089,109 +1089,52 @@ bool CLevel::Load_GameSpecific_After()
     return TRUE;
 }
 
-struct translation_pair
+namespace
 {
-    u32 m_id;
-    u16 m_index;
+// What the triangles say of their material - the number and the flags beside it, the word without the sector - by the
+// number the level's file has for it.
+class MaterialTable
+{
+    static constexpr u32 unknown = u32(-1);
+    xr_vector<u32> words = xr_vector<u32>(size_t(1) << 14, unknown);
 
-    IC translation_pair(u32 id, u16 index)
+public:
+    void add(u32 number, u16 index, const SGameMtl& material)
     {
-        m_id = id;
-        m_index = index;
+        if (number >= words.size() || words[number] != unknown)
+            return;
+        CDB::TRI word{};
+        word.material = index;
+        word.suppress_shadows = material.Flags.is(SGameMtl::flSuppressShadows);
+        word.suppress_wm = material.Flags.is(SGameMtl::flSuppressWallmarks);
+        words[number] = word.dummy;
     }
 
-    IC bool operator==(const u16& id) const { return (m_id == id); }
-    IC bool operator<(const translation_pair& pair) const { return (m_id < pair.m_id); }
-    IC bool operator<(const u16& id) const { return (m_id < id); }
+    void apply(CDB::TRI* tris, u32 count) const
+    {
+        for (CDB::TRI& tri : std::span{tris, count})
+        {
+            const u32 word = words[tri.material];
+            if (word == unknown)
+                xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", tri.material);
+            const u32 sector = tri.sector;
+            tri.dummy = word;
+            tri.sector = sector;
+        }
+    }
 };
-
-struct translation_struct
-{
-    u16 m_id;
-    u16 m_index;
-    bool m_suppress_shadows;
-    bool m_suppress_wm;
-};
-
-void CLevel::Load_GameSpecific_CFORM_Serialize(IWriter& writer)
-{
-    writer.w_u32(GMLib.GetLibraryCrc32());
-}
-
-bool CLevel::Load_GameSpecific_CFORM_Deserialize(IReader& reader)
-{
-    const auto materials_crc32 = GMLib.GetLibraryCrc32();
-    const auto cached_materials_crc32 = reader.r_u32();
-    return materials_crc32 == cached_materials_crc32;
-}
+} // namespace
 
 void CLevel::Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count) { RemapCFORMMaterials(tris, count); }
 
 void CLevel::RemapCFORMMaterials(CDB::TRI* tris, u32 count)
 {
-    using ID_INDEX_PAIRS = xr_vector<translation_pair>;
-    ID_INDEX_PAIRS translator;
-    translator.reserve(GMLib.CountMaterial());
-    u16 default_id = (u16)GMLib.GetMaterialIdx("default");
-    translator.emplace_back(u32(-1), default_id);
-
-    u16 index = 0, static_mtl_count = 1;
-    int max_ID = 0;
-    int max_static_ID = 0;
-    for (auto I = GMLib.FirstMaterial(); GMLib.LastMaterial() != I; ++I, ++index)
-    {
+    MaterialTable table;
+    u16 index = 0;
+    for (auto I = GMLib.FirstMaterial(); I != GMLib.LastMaterial(); ++I, ++index)
         if (!(*I)->Flags.test(SGameMtl::flDynamic))
-        {
-            ++static_mtl_count;
-            translator.emplace_back((*I)->GetID(), index);
-            if ((*I)->GetID() > max_static_ID)
-                max_static_ID = (*I)->GetID();
-        }
-        if ((*I)->GetID() > max_ID)
-            max_ID = (*I)->GetID();
-    }
-    VERIFY(max_static_ID < 0xFFFF);
-
-    if (static_mtl_count < 128)
-    {
-        CDB::TRI* I = tris;
-        CDB::TRI* E = tris + count;
-        for (; I != E; ++I)
-        {
-            const auto i = std::find(translator.cbegin(), translator.cend(), (u16)(*I).material);
-            if (i != translator.end())
-            {
-                (*I).material = (*i).m_index;
-                const SGameMtl* mtl = GMLib.GetMaterialByIdx((*i).m_index);
-                (*I).suppress_shadows = mtl && mtl->Flags.is(SGameMtl::flSuppressShadows);
-                (*I).suppress_wm = mtl && mtl->Flags.is(SGameMtl::flSuppressWallmarks);
-                continue;
-            }
-
-            xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", (*I).material);
-        }
-        return;
-    }
-
-    std::sort(translator.begin(), translator.end());
-    {
-        CDB::TRI* I = tris;
-        CDB::TRI* E = tris + count;
-        for (; I != E; ++I)
-        {
-            const auto i = std::lower_bound(translator.cbegin(), translator.cend(), (u16)(*I).material);
-            if ((i != translator.cend()) && ((*i).m_id == (*I).material))
-            {
-                (*I).material = (*i).m_index;
-                const SGameMtl* mtl = GMLib.GetMaterialByIdx((*i).m_index);
-                (*I).suppress_shadows = mtl->Flags.is(SGameMtl::flSuppressShadows);
-                (*I).suppress_wm = mtl->Flags.is(SGameMtl::flSuppressWallmarks);
-                continue;
-            }
-
-            xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", (*I).material);
-        }
-    }
+            table.add(u32((*I)->GetID()), index, **I);
+    table.apply(tris, count);
 }
 
 void CLevel::Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls)
@@ -1202,33 +1145,12 @@ void CLevel::Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_
 void CLevel::SetCFORMMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls)
 {
     // SkyLoader: reassing material indexes because they could have changed after various gamemtl.xr edits
-    xr_vector<translation_struct> translator;
-    translator.reserve(gameMtls.size());
-    for (const auto& [id, mtlName] : gameMtls)
+    MaterialTable table;
+    for (const auto& [number, name] : gameMtls)
     {
-        SGameMtl* mtl = GMLib.GetMaterial(mtlName.c_str());
-        R_ASSERT2(mtl, make_string("Game material '%s' not found", mtlName.c_str()).c_str());
-
-        translation_struct mat;
-        mat.m_id = id;
-        mat.m_index = GMLib.GetMaterialIdx(mtlName.c_str());
-        mat.m_suppress_shadows = mtl->Flags.is(SGameMtl::flSuppressShadows);
-        mat.m_suppress_wm = mtl->Flags.is(SGameMtl::flSuppressWallmarks);
-        translator.emplace_back(std::move(mat));
+        const SGameMtl* material = GMLib.GetMaterial(name.c_str());
+        R_ASSERT2(material, make_string("Game material '%s' not found", name.c_str()).c_str());
+        table.add(number, GMLib.GetMaterialIdx(name.c_str()), *material);
     }
-
-    CDB::TRI* I = tris;
-    CDB::TRI* E = tris + count;
-    for (; I != E; ++I)
-    {
-        auto it = std::find_if(translator.begin(), translator.end(), [=](const translation_struct& mat) { return mat.m_id == (u16)(*I).material; });
-        if (it != translator.end())
-        {
-            (*I).material = (*it).m_index;
-            (*I).suppress_shadows = (*it).m_suppress_shadows;
-            (*I).suppress_wm = (*it).m_suppress_wm;
-        }
-        else
-            xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", (*I).material);
-    }
+    table.apply(tris, count);
 }

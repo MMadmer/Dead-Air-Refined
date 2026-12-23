@@ -23,9 +23,11 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
     m_caClientOptions = op_client;
     m_start_failed = false;
 
-    for (const auto step : { &CLevel::StartServer, &CLevel::StartWorld, &CLevel::LoadLevel, &CLevel::LoadPhysics,
-             &CLevel::LoadTextures, &CLevel::JoinWorld, &CLevel::FinishStart })
-        g_loading_events.push_back(LOADING_EVENT(this, step));
+    for (const LOADING_EVENT& step : { MakeDelegate<&CLevel::StartServer>(this), MakeDelegate<&CLevel::StartWorld>(this),
+             MakeDelegate<&CLevel::LoadLevel>(this), MakeDelegate<&CLevel::LoadPhysics>(this),
+             MakeDelegate<&CLevel::LoadTextures>(this), MakeDelegate<&CLevel::JoinWorld>(this),
+             MakeDelegate<&CLevel::FinishStart>(this) })
+        g_loading_events.push_back(step);
     return true;
 }
 

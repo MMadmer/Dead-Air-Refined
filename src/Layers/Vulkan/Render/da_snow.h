@@ -6,7 +6,7 @@
 // surface. Reads xrEngine's da_snow_field.h; shaders sample the snow through r3\da_snow_sample.h.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -53,4 +53,4 @@ u32 da_snow_level_terrain(Fvector4& xf, Fvector4& lvl);
 // a trail and a drift's lee cast shadows; `vp` the cascade's world to clip transform (its tiles culled by it).
 bool da_snow_casts(u32 cascade);
 void da_snow_render_cascade(CBackend& cmd_list, u32 cascade, const Fmatrix& vp);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

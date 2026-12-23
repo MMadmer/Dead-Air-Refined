@@ -67,9 +67,6 @@ void CTeleWhirlwind::draw_out_impact(Fvector& dir, float& val)
     dir.set(m_saved_impacts[m_next_impact++].force);
     val = dir.magnitude();
 
-    // Swartz
-    //if (!fis_zero(val))
-    //    dir.mul(1.f / val);
     if (m_next_impact == m_saved_impacts.size())
         clear_impacts();
 }
@@ -127,9 +124,6 @@ void CTeleWhirlwindObject::release()
     dir_inv.sub(object->Position(), m_telekinesis->Center());
     float magnitude = dir_inv.magnitude();
 
-    // включить гравитацию
-    // Fvector zer;zer.set(0,0,0);
-    // object->m_pPhysicsShell->set_LinearVel(zer);
     object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
     /////////////////////////////////////
     float impulse = 0.f;

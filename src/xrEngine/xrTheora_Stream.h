@@ -5,7 +5,7 @@
 #include <theora/theora.h>
 #include "xrCore/stream_reader.h"
 
-class ENGINE_API CTheoraStream
+class CTheoraStream
 {
     friend class CTheoraSurface;
 

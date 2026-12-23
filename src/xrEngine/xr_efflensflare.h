@@ -5,19 +5,16 @@
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/LensFlareRender.h"
 
-class ENGINE_API CInifile;
-class ENGINE_API CEnvDescriptorMixer;
-class ENGINE_API CEnvironment;
+class CInifile;
+class CEnvDescriptorMixer;
+class CEnvironment;
 
 namespace xray::render
 {
-namespace render_r6
-{
 class dxLensFlareRender;
-}
 } // namespace xray::render
 
-class ENGINE_API CLensFlareDescriptor
+class CLensFlareDescriptor
 {
 public:
     struct SFlare
@@ -73,9 +70,9 @@ public:
     void save(CInifile* config) const;
 };
 
-class ENGINE_API CLensFlare
+class CLensFlare
 {
-    friend class xray::render::render_r6::dxLensFlareRender;
+    friend class xray::render::dxLensFlareRender;
 
 public:
     enum

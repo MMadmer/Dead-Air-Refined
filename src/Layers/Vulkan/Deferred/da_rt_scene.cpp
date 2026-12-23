@@ -14,12 +14,11 @@
 // lane's (da_rt_native.cpp).
 
 #include "stdafx.h"
+#include "xrCommon/xr_hash_map.h"
 
 #include "da_rt.h"
 #include "da_rt_device.h"
 
-#include <unordered_map>
-#include <unordered_set>
 
 #include "da_gpu_trees.h"
 #include "Layers/Vulkan/Render/FHierrarhyVisual.h"
@@ -42,9 +41,9 @@
 #include "xrEngine/CustomHUD.h"
 
 // The left-handed hud's sign (xr_ioc_cmd.cpp): the player's shadow model is mirrored with it.
-extern ENGINE_API float g_hud_mirror;
+extern float g_hud_mirror;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The protected parts of the engine's visuals the scene reads (pointers to members named through a
 // derived class): the slide windows of a progressive mesh and the skinning data of a model part.
@@ -326,7 +325,7 @@ bool da_rt_engine_mesh(Fvisual* v, ShaderElement* element, DaRtMesh& mesh)
     u32 first = v->iBase, count = v->dwPrimitives * 3;
     if (v->Type == MT_PROGRESSIVE)
     {
-        if (const auto* pm = dynamic_cast<FProgressive*>(v))
+        if (const auto* pm = smart_cast<FProgressive*>(v))
         {
             const FSlideWindowItem& swi = DaRtProgressiveAccess::windows(*pm);
             if (swi.count && swi.sw)
@@ -532,7 +531,7 @@ struct DaRtTerrain
         const void* of{};
         u32 index{kNone};
     };
-    std::unordered_map<u32, DaRtTerrainChunk> chunks;
+    xr_node_hash_map<u32, DaRtTerrainChunk> chunks;
     xr_vector<Batch> batches; // built, their compacted sizes on the way
     Slot vertices, indices, palette, ids;
     u64 bytes{};
@@ -575,18 +574,18 @@ struct DaRtScene
     xr_vector<ref_texture> textures;
     xr_vector<gvk::ShaderResourceView*> texture_views;
     u32 texture_base{kNone};
-    std::unordered_map<gvk::Buffer*, DaRtBufferSlot> buffers;
+    xr_flat_hash_map<gvk::Buffer*, DaRtBufferSlot> buffers;
     // Engine buffers the layer tracks (dedicated): native reads require
     // their state; page ranges need nothing.
     xr_vector<gvk::Resource*> tracked_buffers;
     u64 texture_generation{};
 
     // Moving objects.
-    std::unordered_map<DaRtMeshKey, DaRtDynBlas, DaRtMeshKeyHash> dyn_blas;
-    std::unordered_map<const void*, DaRtModelBuffer> model_buffers; // by the model's shared vertex data
-    std::unordered_map<const void*, DaRtModelBuffer> skin_sources;
-    std::unordered_map<dxRender_Visual*, DaRtSkinned> skinned;
-    std::unordered_map<CTexture*, DaRtDynTexture> dyn_textures;
+    xr_node_hash_map<DaRtMeshKey, DaRtDynBlas, DaRtMeshKeyHash> dyn_blas;
+    xr_node_hash_map<const void*, DaRtModelBuffer> model_buffers; // by the model's shared vertex data
+    xr_node_hash_map<const void*, DaRtModelBuffer> skin_sources;
+    xr_node_hash_map<dxRender_Visual*, DaRtSkinned> skinned;
+    xr_flat_hash_map<CTexture*, DaRtDynTexture> dyn_textures;
     u64 upload_serial{}; // DaRtModelBuffer::serial
     bool dyn_textures_added{}; // a texture joined this frame: its read state is required
     DaRtTerrain terrain;
@@ -669,7 +668,7 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 
 // (stand_in: a replaced bush or tree standing in for the plant in its place - its swaying parts alone, never a shadow
 // ray's; veg: what it stands for, its crown's cards then follow the species' day.)
-void da_rt_collect_visual(dxRender_Visual* visual, std::unordered_set<dxRender_Visual*>& visited, bool stand_in = false,
+void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Visual*>& visited, bool stand_in = false,
     const DaVegStandIn* veg = nullptr)
 {
     if (!visual || !visited.insert(visual).second)
@@ -687,7 +686,7 @@ void da_rt_collect_visual(dxRender_Visual* visual, std::unordered_set<dxRender_V
         if (stand_in)
             return;
         ShaderElement* element = da_rt_scene_element(visual);
-        auto* mesh_visual = dynamic_cast<Fvisual*>(visual);
+        auto* mesh_visual = smart_cast<Fvisual*>(visual);
         if (!element || !mesh_visual)
             return;
         DaRtStaticItem item;
@@ -761,7 +760,7 @@ void da_rt_collect()
     CTimer timer;
     timer.Start();
     auto& dsgraph = RImplementation.get_imm_context();
-    std::unordered_set<dxRender_Visual*> visited;
+    xr_flat_hash_set<dxRender_Visual*> visited;
     for (IRender_Sector* s : dsgraph.Sectors)
     {
         auto* sector = static_cast<CSector*>(s);
@@ -999,7 +998,7 @@ bool da_rt_scene_build()
     // 1. Structures: static meshes by 256 m cell and class, multiple-use models by their geometry.
     g_scene.meshes.clear();
     g_scene.blases.clear();
-    std::unordered_map<u64, u32> cells;
+    xr_flat_hash_map<u64, u32> cells;
     for (const DaRtStaticItem& item : g_scene.statics)
     {
         const s64 cx = s64(std::floor(item.center.x / kCellSize)) + 32768;
@@ -1014,7 +1013,7 @@ bool da_rt_scene_build()
         g_scene.blases[it->second].meshes.push_back(u32(g_scene.meshes.size()));
         g_scene.meshes.push_back(item.mesh);
     }
-    std::unordered_map<DaRtMeshKey, u32, DaRtMeshKeyHash> models;
+    xr_flat_hash_map<DaRtMeshKey, u32, DaRtMeshKeyHash> models;
     xr_vector<u32> tree_blas(g_scene.trees.size());
     for (u32 i = 0; i < g_scene.trees.size(); ++i)
     {
@@ -1089,7 +1088,7 @@ bool da_rt_scene_build()
     }
 
     // 3. Bindless slots, records and instances.
-    std::unordered_map<CTexture*, u32> texture_index;
+    xr_flat_hash_map<CTexture*, u32> texture_index;
     const auto texture_of = [&](const ref_texture& t) -> u32 {
         CTexture* texture = t._get();
         if (!texture)
@@ -1451,7 +1450,7 @@ bool da_rt_part_window(Fvisual* v, u32& first, u32& count)
 {
     first = 0;
     count = v->dwPrimitives * 3;
-    if (auto* pm = dynamic_cast<FProgressive*>(v))
+    if (auto* pm = smart_cast<FProgressive*>(v))
     {
         const FSlideWindowItem& swi = DaRtProgressiveAccess::windows(*pm);
         if (swi.count && swi.sw)
@@ -1651,9 +1650,9 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
 
         void mesh(dxRender_Visual* v, const Fmatrix& world)
         {
-            auto* f = dynamic_cast<Fvisual*>(v);
+            auto* f = smart_cast<Fvisual*>(v);
             ShaderElement* element = da_rt_scene_element(v);
-            if (!f || !element || dynamic_cast<CSkeletonX*>(v))
+            if (!f || !element || smart_cast<CSkeletonX*>(v))
             {
                 if (f && !element)
                     lost(v);
@@ -1672,8 +1671,8 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
 
         void part(dxRender_Visual* child, CKinematics* parent, const Fmatrix& world)
         {
-            auto* skeleton = dynamic_cast<CSkeletonX*>(child);
-            auto* f = dynamic_cast<Fvisual*>(child);
+            auto* skeleton = smart_cast<CSkeletonX*>(child);
+            auto* f = smart_cast<Fvisual*>(child);
             ShaderElement* element = da_rt_scene_element(child);
             if (!skeleton || !f || !element)
                 return lost(child);
@@ -2715,4 +2714,4 @@ void da_rt_frame_scene(CBackend& cmd_list)
     // replaced by this frame's build.
     da_rt_evict_dynamic();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

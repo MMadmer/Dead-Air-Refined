@@ -12,8 +12,7 @@
 #include "Stats.h"
 #include "xrCommon/xr_list.h"
 #include "xrCore/Threading/Event.hpp"
-#include "xrCore/fastdelegate.h"
-#include "xrCore/ModuleLookup.hpp"
+#include "xrCore/Delegate.h"
 
 #define DEVICE_RESET_PRECACHE_FRAME_COUNT 10
 
@@ -32,7 +31,7 @@ class Task;
 constexpr float VIEWPORT_NEAR = 0.05f;
 constexpr float HUD_VIEWPORT_NEAR = 0.005f;
 
-class ENGINE_API CRenderDevice : public IWindowHandler
+class CRenderDevice : public IWindowHandler
 {
 public:
     // Main objects used for creating and rendering the 3D scene
@@ -93,15 +92,12 @@ public:
             mProject._43 += EPS_L;
         }
         GEnv.Render->SetCacheXform(mView, mProject);
-        // R_ASSERT(0);
-        // TODO: re-implement set projection
-        // RCache.set_xform_project (mProject);
     }
 
 public:
     struct ParallelFrameTask
     {
-        fastdelegate::FastDelegate0<> callback;
+        Delegate<void()> callback;
         const void* concurrencyKey{};
     };
 
@@ -201,9 +197,6 @@ public:
     void Clear();
     void RenderEnd();
 
-    void overdrawBegin();
-    void overdrawEnd();
-
     // Mode control
     IC CTimer_paused* GetTimerGlobal() { return &TimerGlobal; }
     u32 TimerAsync() { return TimerGlobal.GetElapsed_ms(); }
@@ -285,22 +278,19 @@ public:
     void RemoveSeqFrame(pureFrame* f);
 
     void add_to_seq_parallel(
-        const fastdelegate::FastDelegate0<>& delegate, const void* concurrencyKey = nullptr)
+        const Delegate<void()>& delegate, const void* concurrencyKey = nullptr)
     {
         std::lock_guard lock(seqParallelMutex);
         seqParallel.push_back({delegate, concurrencyKey});
     }
 
-    ICF void remove_from_seq_parallel(const fastdelegate::FastDelegate0<>& delegate)
+    void remove_from_seq_parallel(const Delegate<void()>& delegate)
     {
         std::lock_guard lock(seqParallelMutex);
-        const auto iterator = std::find_if(seqParallel.begin(), seqParallel.end(),
-            [&delegate](const ParallelFrameTask& task) { return task.callback == delegate; });
-        if (iterator != seqParallel.end())
-            seqParallel.erase(iterator);
+        std::erase_if(seqParallel, [&delegate](const ParallelFrameTask& task) { return task.callback == delegate; });
     }
 
-    [[nodiscard]] bool in_seq_parallel(const fastdelegate::FastDelegate0<>& delegate) const
+    [[nodiscard]] bool in_seq_parallel(const Delegate<void()>& delegate) const
     {
         std::lock_guard lock(seqParallelMutex);
         return std::find_if(seqParallel.begin(), seqParallel.end(),
@@ -355,16 +345,16 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-extern ENGINE_API CRenderDevice Device;
+extern CRenderDevice Device;
 
-extern ENGINE_API bool g_bBenchmark;
+extern bool g_bBenchmark;
 // Seconds a frame advances the device timers by (r__capture ... cine), 0 = wall clock.
-extern ENGINE_API float g_frame_clock_dt;
+extern float g_frame_clock_dt;
 
-using LOADING_EVENT = fastdelegate::FastDelegate0<bool>;
-extern ENGINE_API xr_list<LOADING_EVENT> g_loading_events;
+using LOADING_EVENT = Delegate<bool()>;
+extern xr_list<LOADING_EVENT> g_loading_events;
 
-class ENGINE_API CLoadScreenRenderer : public pureFrame, public pureRender
+class CLoadScreenRenderer : public pureFrame, public pureRender
 {
 public:
     void OnFrame() override;
@@ -380,7 +370,7 @@ private:
     bool m_registered{};
     bool m_need_user_input{};
 };
-extern ENGINE_API CLoadScreenRenderer load_screen_renderer;
+extern CLoadScreenRenderer load_screen_renderer;
 
 class CDeviceResetNotifier : public pureDeviceReset
 {

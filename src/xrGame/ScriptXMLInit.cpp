@@ -10,7 +10,6 @@
 #include "xrUICore/TabControl/UITabControl.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Hint/UIHint.h"
-#include "ui/UILabel.h"
 #include "ui/UIKeyBinding.h"
 #include "ui/UIEditKeyBind.h"
 #include "xrUICore/EditBox/UIEditBox.h"

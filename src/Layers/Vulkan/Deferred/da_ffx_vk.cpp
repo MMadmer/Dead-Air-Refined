@@ -9,7 +9,7 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "da_streamline.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -155,4 +155,4 @@ PFN_vkGetDeviceProcAddr da_ffx_vk_device_proc()
     }
     return &fsr_device_proc;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

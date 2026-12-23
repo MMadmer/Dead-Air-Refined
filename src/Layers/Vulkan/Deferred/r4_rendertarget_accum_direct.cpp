@@ -5,7 +5,7 @@
 #include "da_vrs.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////////
 // tables to calculate view-frustum bounds in world space
@@ -129,286 +129,9 @@ void CRenderTarget::gvk_sun_minmax(CBackend& cmd_list, u32 cascade)
     cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 
-void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
-{
-    // Choose normal code-path or filtered
-    phase_accumulator(cmd_list);
-    if (RImplementation.o.sunfilter)
-    {
-        accum_direct_f(cmd_list, sub_phase);
-        return;
-    }
-
-    //	choose corect element for the sun shader
-    u32 uiElementIndex = sub_phase;
-
-    //	TODO: Remove half pixe offset
-    // *** assume accumulator setted up ***
-    light* fuckingsun = RImplementation.r_sun_old.sun;
-
-    // Common calc for quad-rendering
-    u32 Offset;
-    u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwRenderWidth);
-    float _h = float(Device.dwRenderHeight);
-    Fvector2 p0, p1;
-    p0.set(.5f / _w, .5f / _h);
-    p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-    float d_Z = EPS_S, d_W = 1.f;
-
-    // Common constants (light-related)
-    Fvector L_dir, L_clr;
-    float L_spec;
-    L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
-    L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
-    L_dir.normalize();
-
-    // Perform masking (only once - on the first/near phase)
-    cmd_list.set_CullMode(CULL_NONE);
-    if (SE_SUN_NEAR == sub_phase)
-    {
-        PIX_EVENT_CTX(cmd_list, Masking);
-
-        // Fill vertex buffer
-        FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-        pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
-        pv++;
-        pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
-        pv++;
-        pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
-        pv++;
-        pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-        cmd_list.set_Geometry(g_combine);
-
-        // setup
-        float intensity = 0.3f * fuckingsun->color.r + 0.48f * fuckingsun->color.g + 0.22f * fuckingsun->color.b;
-        Fvector dir = L_dir;
-        dir.normalize().mul(-_sqrt(intensity + EPS));
-        cmd_list.set_Element(s_accum_mask->E[SE_MASK_DIRECT]); // masker
-        cmd_list.set_c("Ldynamic_dir", dir.x, dir.y, dir.z, 0.f);
-
-        // if (stencil>=1 && aref_pass)	stencil = light_id
-        //	Done in blender!
-        // cmd_list.set_ColorWriteEnable	(FALSE		);
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            // per pixel rendering // checked Holger
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-            // per sample rendering
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
-                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_DIRECT]); // masker
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f, gvk::LEGACY_STENCILOP_KEEP,
-                        gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
-    }
-
-    // recalculate d_Z, to perform depth-clipping
-    Fvector center_pt;
-    center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r2_sun_near);
-    Device.mFullTransform.transform(center_pt);
-    d_Z = center_pt.z;
-
-    // nv-stencil recompression
-    if (RImplementation.o.nvstencil && (SE_SUN_NEAR == sub_phase))
-        u_stencil_optimize(cmd_list); //. driver bug?
-
-    PIX_EVENT_CTX(cmd_list, Perform_lighting);
-
-    // Perform lighting
-    {
-        phase_accumulator(cmd_list);
-        cmd_list.set_CullMode(CULL_NONE);
-        cmd_list.set_ColorWriteEnable();
-
-        float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        //	TODO: Remove this when fix inverse culling for far region
-        float fBias = (SE_SUN_NEAR == sub_phase) ? (-ps_r2_sun_depth_near_bias) : ps_r2_sun_depth_far_bias;
-        Fmatrix m_TexelAdjust =
-        {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, fRange, 0.0f,
-            0.5f, 0.5f, fBias, 1.0f
-        };
-
-        // compute xforms
-
-        // shadow xform
-        Fmatrix m_shadow;
-        {
-            Fmatrix xf_project;
-            xf_project.mul(m_TexelAdjust, RImplementation.r_sun_old.sun->X.D[sub_phase].combine); // TODO: move into render_sun
-            m_shadow.mul(xf_project, Device.mInvView);
-
-            // tsm-bias
-            if ((SE_SUN_FAR == sub_phase) && (RImplementation.o.HW_smap))
-            {
-                Fvector bias;
-                bias.mul(L_dir, ps_r2_sun_tsm_bias);
-                Fmatrix bias_t;
-                bias_t.translate(bias);
-                m_shadow.mulB_44(bias_t);
-            }
-        }
-
-        // clouds xform - one builder for every sun pass (see da_cloud_shadow_xform)
-        const Fmatrix m_clouds_shadow = da_cloud_shadow_xform(fuckingsun->direction);
-
-        // Make jitter texture
-        Fvector2 j0, j1;
-        float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-        float offset = (.5f / float(TEX_jitter));
-        j0.set(offset, offset);
-        j1.set(scale_X, scale_X).add(offset);
-
-        // Fill vertex buffer
-        FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-        pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
-        pv++;
-        pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
-        pv++;
-        pv->set(1, -1, d_Z, d_W, C, 1, 1, scale_X, scale_X);
-        pv++;
-        pv->set(1, 1, d_Z, d_W, C, 1, 0, scale_X, 0);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_combine_2UV->vb_stride);
-        cmd_list.set_Geometry(g_combine_2UV);
-
-        // setup
-        cmd_list.set_Element(s_accum_direct->E[uiElementIndex]);
-        // STRICTLY after set_Element: set_c writes into the CURRENT element's constant
-        // table; placed earlier it vanishes silently - no error, no log line.
-        da_set_sun_shadow_consts(cmd_list, sub_phase);
-        cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-        cmd_list.set_c("Ldynamic_color", L_clr.x, L_clr.y, L_clr.z, L_spec);
-        cmd_list.set_c("m_shadow", m_shadow);
-        cmd_list.set_c("m_sunmask", m_clouds_shadow);
-
-        // nv-DBT
-        float zMin, zMax;
-        if (SE_SUN_NEAR == sub_phase)
-        {
-            zMin = 0;
-            zMax = ps_r2_sun_near;
-        }
-        else
-        {
-            zMin = ps_r2_sun_near;
-            zMax = ps_r2_sun_far;
-        }
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMin);
-        Device.mFullTransform.transform(center_pt);
-        zMin = center_pt.z;
-
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMax);
-        Device.mFullTransform.transform(center_pt);
-        zMax = center_pt.z;
-
-        //	TODO: Use the depth bounds test here
-        //		if (u_DBT_enable(zMin,zMax))	{
-        // z-test always
-        //			cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
-        //			HW.pDevice->SetRenderState(gvk::RS_ZWRITEENABLE, FALSE);
-        //		}
-
-        // Fetch4 : enable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
-        //		}
-
-        // setup stencil
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-            da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-            // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_direct_msaa[0]->E[uiElementIndex]);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_direct_msaa[i]->E[uiElementIndex]);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-        }
-
-        // Fetch4 : disable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
-        //		}
-
-        //	TODO: Use the depth bounds test here
-        // disable depth bounds
-        //		u_DBT_disable	();
-
-    }
-}
-
 void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmatrix& xform, Fmatrix& xform_prev, float fBias)
 {
-    // Choose normal code-path or filtered
     phase_accumulator(cmd_list);
-    if (RImplementation.o.sunfilter)
-    {
-        accum_direct_f(cmd_list, sub_phase);
-        return;
-    }
 
     //	choose correct element for the sun shader
     u32 uiElementIndex = sub_phase;
@@ -417,10 +140,9 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     const u32 gvk_element = sub_phase == SE_SUN_FAR ? 1 : 0;
     // The seam apart (CBlender_gvk_sun_split): a near or middle cascade's, while bit 7 of the stencil is free over the
     // light's marker (the sun's is the frame's first).
-    const bool gvk_apart = gvk && s_gvk_sun_split && !RImplementation.o.msaa && !RImplementation.o.oldshadowcascades &&
-        dwLightMarkerID < 0x80;
+    const bool gvk_apart = gvk && s_gvk_sun_split && !RImplementation.o.msaa && dwLightMarkerID < 0x80;
     const bool gvk_split = gvk_apart && sub_phase != SE_SUN_FAR;
-    SunSeam seam{gvk_apart && RImplementation.o.support_rt_arrays && ps_r__sun_cascade_blend > 0.f};
+    SunSeam seam{gvk_apart && ps_r__sun_cascade_blend > 0.f};
     const bool gvk_seam = gvk_split && seam.on;
 
     //	TODO: Remove half pixe offset
@@ -471,9 +193,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         cmd_list.set_Element(s_accum_mask->E[SE_MASK_DIRECT]); // masker
         cmd_list.set_c("Ldynamic_dir", dir.x, dir.y, dir.z, 0.f);
 
-        // if (stencil>=1 && aref_pass)	stencil = light_id
-        //	Done in blender!
-        // cmd_list.set_ColorWriteEnable	(FALSE		);
         if (!RImplementation.o.msaa)
         {
             cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
@@ -488,27 +207,11 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample rendering
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
-                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_DIRECT]); // masker
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f, gvk::LEGACY_STENCILOP_KEEP,
-                        gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
+            cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
+            cmd_list.set_CullMode(CULL_NONE);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
                     gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         }
@@ -520,25 +223,15 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     Device.mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
 
-    // nv-stencil recompression
-    if (RImplementation.o.nvstencil && (SE_SUN_NEAR == sub_phase))
-        u_stencil_optimize(cmd_list); //. driver bug?
-
     PIX_EVENT_CTX(cmd_list, Perform_lighting);
 
     // Perform lighting
     {
         phase_accumulator(cmd_list);
-        if (RImplementation.o.oldshadowcascades)
-            cmd_list.set_CullMode(CULL_NONE);
-        else
-            cmd_list.set_CullMode(CULL_CCW);
+        cmd_list.set_CullMode(CULL_CCW);
         cmd_list.set_ColorWriteEnable();
 
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        //	TODO: Remove this when fix inverse culling for far region
-        //		float			fBias				= (SE_SUN_NEAR==sub_phase)?(-ps_r2_sun_depth_near_bias):ps_r2_sun_depth_far_bias;
         Fmatrix m_TexelAdjust =
         {
             0.5f, 0.0f, 0.0f, 0.0f,
@@ -557,7 +250,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             m_shadow.mul(xf_project, Device.mInvView);
 
             // tsm-bias
-            if ((SE_SUN_FAR == sub_phase) && (RImplementation.o.HW_smap))
+            if (SE_SUN_FAR == sub_phase)
             {
                 Fvector bias;
                 bias.mul(L_dir, ps_r2_sun_tsm_bias);
@@ -586,57 +279,34 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
 
-        u32 st_vertices;
-        u32 st_primitives;
-
         // Fill vertex buffer
-        if (!RImplementation.o.oldshadowcascades)
-        {
-            st_vertices   = std::size(accum_direct::corners);
-            st_primitives = std::size(accum_direct::facetable);
+        constexpr u32 st_vertices = u32(std::size(accum_direct::corners));
+        constexpr u32 st_primitives = u32(std::size(accum_direct::facetable));
 
-            u32  i_offset;
-            u16* pib = RImplementation.Index.Lock(sizeof(accum_direct::facetable) / sizeof(u16), i_offset);
-            CopyMemory(pib, &accum_direct::facetable, sizeof(accum_direct::facetable));
-            RImplementation.Index.Unlock(sizeof(accum_direct::facetable) / sizeof(u16));
+        u32  i_offset;
+        u16* pib = RImplementation.Index.Lock(sizeof(accum_direct::facetable) / sizeof(u16), i_offset);
+        CopyMemory(pib, &accum_direct::facetable, sizeof(accum_direct::facetable));
+        RImplementation.Index.Unlock(sizeof(accum_direct::facetable) / sizeof(u16));
 
-            // corners
-            constexpr u32 ver_count = sizeof(accum_direct::corners) / sizeof(Fvector3);
-            Fvector4* pv = (Fvector4*)RImplementation.Vertex.Lock(ver_count, g_combine_cuboid.stride(), Offset);
+        // corners
+        constexpr u32 ver_count = sizeof(accum_direct::corners) / sizeof(Fvector3);
+        Fvector4* pv = (Fvector4*)RImplementation.Vertex.Lock(ver_count, g_combine_cuboid.stride(), Offset);
 
-            Fmatrix inv_XDcombine;
-            if (/*ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING) &&*/ sub_phase == SE_SUN_FAR)
-                inv_XDcombine.invert(xform_prev);
-            else
-                inv_XDcombine.invert(xform);
-
-            for (u32 i = 0; i < ver_count; ++i)
-            {
-                Fvector3 tmp_vec;
-                inv_XDcombine.transform(tmp_vec, accum_direct::corners[i]);
-                pv->set(tmp_vec.x, tmp_vec.y, tmp_vec.z, 1);
-                pv++;
-            }
-            RImplementation.Vertex.Unlock(ver_count, g_combine_cuboid.stride());
-            cmd_list.set_Geometry(g_combine_cuboid);
-        }
+        Fmatrix inv_XDcombine;
+        if (/*ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING) &&*/ sub_phase == SE_SUN_FAR)
+            inv_XDcombine.invert(xform_prev);
         else
-        {
-            st_vertices   = 4;
-            st_primitives = 2;
+            inv_XDcombine.invert(xform);
 
-            FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-            pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
+        for (u32 i = 0; i < ver_count; ++i)
+        {
+            Fvector3 tmp_vec;
+            inv_XDcombine.transform(tmp_vec, accum_direct::corners[i]);
+            pv->set(tmp_vec.x, tmp_vec.y, tmp_vec.z, 1);
             pv++;
-            pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
-            pv++;
-            pv->set(1, -1, d_Z, d_W, C, 1, 1, scale_X, scale_X);
-            pv++;
-            pv->set(1, 1, d_Z, d_W, C, 1, 0, scale_X, 0);
-            pv++;
-            RImplementation.Vertex.Unlock(4, g_combine_2UV->vb_stride);
-            cmd_list.set_Geometry(g_combine_2UV);
         }
+        RImplementation.Vertex.Unlock(ver_count, g_combine_cuboid.stride());
+        cmd_list.set_Geometry(g_combine_cuboid);
 
         // setup
         // An element of the pass and its constants (the seam apart draws two).
@@ -686,40 +356,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         // (Without a seam the pass has no discard to take apart: the light's element alone, under its early tests.)
         bind(gvk_seam ? s_gvk_sun_split->E[1] :
             (gvk_split ? s_gvk_sun_split->E[0] : (gvk ? s_gvk_sun->E[gvk_element] : s_accum_direct->E[uiElementIndex])));
-
-        // nv-DBT
-        float zMin, zMax;
-        if (SE_SUN_NEAR == sub_phase)
-        {
-            zMin = 0;
-            zMax = ps_r2_sun_near;
-        }
-        else
-        {
-            zMin = ps_r2_sun_near;
-            zMax = ps_r2_sun_far;
-        }
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMin);
-        Device.mFullTransform.transform(center_pt);
-        zMin = center_pt.z;
-
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMax);
-        Device.mFullTransform.transform(center_pt);
-        zMax = center_pt.z;
-
-        //	TODO: Use the depth bounds test here
-        //		if (u_DBT_enable(zMin,zMax))	{
-        // z-test always
-        //			cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
-        //			HW.pDevice->SetRenderState(gvk::RS_ZWRITEENABLE, FALSE);
-        //		}
-
-        // Fetch4 : enable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
-        //		}
 
         // Enable Z function only for near and middle cascades, the far one is restricted by only stencil.
         if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
@@ -781,56 +417,21 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
 
             // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_direct_msaa[0]->E[uiElementIndex]);
+            cmd_list.set_Element(s_accum_direct_msaa[0]->E[uiElementIndex]);
 
-                if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
-                    cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
-                else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
-                    cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
-                else
-                    cmd_list.set_ZFunc(gvk::CMP_LESS);
-
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask,
-                    gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
-            }
+            if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
+                cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
+            else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
+                cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
             else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_direct_msaa[i]->E[uiElementIndex]);
+                cmd_list.set_ZFunc(gvk::CMP_LESS);
 
-                    if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
-                        cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
-                    else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
-                        cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
-                    else
-                        cmd_list.set_ZFunc(gvk::CMP_LESS);
-
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, gvk::LEGACY_STENCILOP_KEEP,
-                        st_pass, gvk::LEGACY_STENCILOP_KEEP);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask,
+                gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.set_CullMode(CULL_NONE);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
             cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
         }
-
-        // Fetch4 : disable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
-        //		}
-
-        //	TODO: Use the depth bounds test here
-        // disable depth bounds
-        //		u_DBT_disable	();
 
         // The sunlit air, once every cascade is in its slice (r4_rendertarget_phase_froxels.cpp).
         if (sub_phase == SE_SUN_FAR)
@@ -844,423 +445,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 void CRenderTarget::accum_direct_blend(CBackend& cmd_list)
 {
     PIX_EVENT_CTX(cmd_list, accum_direct_blend);
-    // blend-copy
-    if (!RImplementation.o.fp16_blend)
-    {
-        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
-
-        //	TODO: remove half pixel offset
-        // Common calc for quad-rendering
-        u32 Offset;
-        u32 C = color_rgba(255, 255, 255, 255);
-        float _w = float(Device.dwRenderWidth);
-        float _h = float(Device.dwRenderHeight);
-        Fvector2 p0, p1;
-        p0.set(.5f / _w, .5f / _h);
-        p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-        float d_Z = EPS_S, d_W = 1.f;
-
-        // Fill vertex buffer
-        FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-        pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, 1);
-        pv++;
-        pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
-        pv++;
-        pv->set(1, -1, d_Z, d_W, C, 1, 1, 1, 1);
-        pv++;
-        pv->set(1, 1, d_Z, d_W, C, 1, 0, 1, 0);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_combine_2UV->vb_stride);
-        cmd_list.set_Geometry(g_combine_2UV);
-        cmd_list.set_Element(s_accum_mask->E[SE_MASK_ACCUM_2D]);
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-            // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_ACCUM_2D]);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else // checked Holger
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_ACCUM_2D]);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-        }
-    }
-    // dwLightMarkerID				+= 2;
     increment_light_marker(cmd_list);
 }
-
-void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
-{
-    PIX_EVENT_CTX(cmd_list, accum_direct_f);
-    // Select target
-    if (SE_SUN_LUMINANCE == sub_phase)
-    {
-        accum_direct_lum(cmd_list);
-        return;
-    }
-    phase_accumulator(cmd_list);
-    u_setrt(cmd_list, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth);
-
-    // *** assume accumulator setted up ***
-    light* fuckingsun = (light*)RImplementation.Lights.sun._get();
-
-    // Common calc for quad-rendering
-    u32 Offset;
-    u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwRenderWidth);
-    float _h = float(Device.dwRenderHeight);
-    Fvector2 p0, p1;
-    p0.set(.5f / _w, .5f / _h);
-    p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-    float d_Z = EPS_S, d_W = 1.f;
-
-    // Common constants (light-related)
-    Fvector L_dir, L_clr;
-    float L_spec;
-    L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
-    L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
-    L_dir.normalize();
-
-    // Perform masking (only once - on the first/near phase)
-    cmd_list.set_CullMode(CULL_NONE);
-    if (SE_SUN_NEAR == sub_phase) //.
-    {
-        // For sun-filter - clear to zero
-        cmd_list.ClearRT(rt_Generic_0, {});
-
-        // Fill vertex buffer
-        FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-        pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
-        pv++;
-        pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
-        pv++;
-        pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
-        pv++;
-        pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-        cmd_list.set_Geometry(g_combine);
-
-        // setup
-        float intensity = 0.3f * fuckingsun->color.r + 0.48f * fuckingsun->color.g + 0.22f * fuckingsun->color.b;
-        Fvector dir = L_dir;
-        dir.normalize().mul(-_sqrt(intensity + EPS));
-        cmd_list.set_Element(s_accum_mask->E[SE_MASK_DIRECT]); // masker
-        cmd_list.set_c("Ldynamic_dir", dir.x, dir.y, dir.z, 0.f);
-
-        // if (stencil>=1 && aref_pass)	stencil = light_id
-        //	Done in blender!
-        // cmd_list.set_ColorWriteEnable	(FALSE		);
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-            // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
-                cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID, 0x81, 0x7f,
-                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_DIRECT]); // masker
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID, 0x81, 0x7f, gvk::LEGACY_STENCILOP_KEEP,
-                        gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
-    }
-
-    // recalculate d_Z, to perform depth-clipping
-    Fvector center_pt;
-    center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r2_sun_near);
-    Device.mFullTransform.transform(center_pt);
-    d_Z = center_pt.z;
-
-    // nv-stencil recompression
-    if (RImplementation.o.nvstencil && (SE_SUN_NEAR == sub_phase))
-        u_stencil_optimize(cmd_list); //. driver bug?
-
-    // Perform lighting
-    {
-        u_setrt(cmd_list, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth); // ensure RT is set
-        cmd_list.set_CullMode(CULL_NONE);
-        cmd_list.set_ColorWriteEnable();
-
-        // texture adjustment matrix
-        float fTexelOffs = (.5f / float(RImplementation.o.smapsize));
-        float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        //	TODO: Remove this when fix inverse culling for far region
-        float fBias = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_bias : -ps_r2_sun_depth_far_bias;
-        Fmatrix m_TexelAdjust =
-        {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, fRange, 0.0f,
-            0.5f + fTexelOffs, 0.5f + fTexelOffs, fBias, 1.0f
-        };
-
-        // compute xforms
-        Fmatrix m_shadow;
-        {
-            Fmatrix xf_project;
-            xf_project.mul(m_TexelAdjust, fuckingsun->X.D[sub_phase].combine);
-            m_shadow.mul(xf_project, Device.mInvView);
-
-            // tsm-bias
-            if (SE_SUN_FAR == sub_phase)
-            {
-                Fvector bias;
-                bias.mul(L_dir, ps_r2_sun_tsm_bias);
-                Fmatrix bias_t;
-                bias_t.translate(bias);
-                m_shadow.mulB_44(bias_t);
-            }
-        }
-
-        // Make jitter texture
-        Fvector2 j0, j1;
-        float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-        float offset = (.5f / float(TEX_jitter));
-        j0.set(offset, offset);
-        j1.set(scale_X, scale_X).add(offset);
-
-        // Fill vertex buffer
-        FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-        pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
-        pv++;
-        pv->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
-        pv++;
-        pv->set(1, -1, d_Z, d_W, C, 1, 1, scale_X, scale_X);
-        pv++;
-        pv->set(1, 1, d_Z, d_W, C, 1, 0, scale_X, 0);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_combine_2UV->vb_stride);
-        cmd_list.set_Geometry(g_combine_2UV);
-
-        // setup
-        cmd_list.set_Element(s_accum_direct->E[sub_phase]);
-        cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-        cmd_list.set_c("Ldynamic_color", L_clr.x, L_clr.y, L_clr.z, L_spec);
-        cmd_list.set_c("m_shadow", m_shadow);
-
-        if (!RImplementation.o.msaa)
-        {
-            // setup stencil
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-            da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-            // per sample // checked Holger
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_direct_msaa[0]->E[sub_phase]);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID | 0x80, 0xff, 0x00);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_direct_msaa[i]->E[sub_phase]);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID | 0x80, 0xff, 0x00);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-        }
-    }
-}
-
-void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
-{
-    PIX_EVENT_CTX(cmd_list, accum_direct_lum);
-    //	TODO: Remove half pixel offset
-    // Select target
-    phase_accumulator(cmd_list);
-
-    // *** assume accumulator setted up ***
-    light* fuckingsun = (light*)RImplementation.Lights.sun._get();
-
-    // Common calc for quad-rendering
-    u32 Offset;
-    float _w = float(Device.dwRenderWidth);
-    float _h = float(Device.dwRenderHeight);
-    Fvector2 p0, p1;
-    p0.set(.5f / _w, .5f / _h);
-    p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-
-    // Common constants (light-related)
-    Fvector L_dir, L_clr;
-    float L_spec;
-    L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
-    L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
-    L_dir.normalize();
-
-    // nv-stencil recompression
-    /*
-    if (RImplementation.o.nvstencil  && (SE_SUN_NEAR==sub_phase))	u_stencil_optimize();	//. driver bug?
-    */
-
-    // Perform lighting
-    cmd_list.set_CullMode(CULL_NONE);
-    cmd_list.set_ColorWriteEnable();
-
-    // Make jitter texture
-    Fvector2 j0, j1;
-    float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-    float offset = (.5f / float(TEX_jitter));
-    j0.set(offset, offset);
-    j1.set(scale_X, scale_X).add(offset);
-
-    struct v_aa
-    {
-        Fvector4 p;
-        Fvector2 uv0;
-        Fvector2 uvJ;
-        Fvector2 uv1;
-        Fvector2 uv2;
-        Fvector2 uv3;
-        Fvector4 uv4;
-        Fvector4 uv5;
-    };
-    float smooth = 0.6f;
-    float ddw = smooth / _w;
-    float ddh = smooth / _h;
-
-    // Fill vertex buffer
-    VERIFY(sizeof(v_aa) == g_aa_AA->vb_stride);
-    v_aa* pv = (v_aa*)RImplementation.Vertex.Lock(4, g_aa_AA->vb_stride, Offset);
-    pv->p.set(EPS, float(_h + EPS), EPS, 1.f);
-    pv->uv0.set(p0.x, p1.y);
-    pv->uvJ.set(j0.x, j1.y);
-    pv->uv1.set(p0.x - ddw, p1.y - ddh);
-    pv->uv2.set(p0.x + ddw, p1.y + ddh);
-    pv->uv3.set(p0.x + ddw, p1.y - ddh);
-    pv->uv4.set(p0.x - ddw, p1.y + ddh, 0, 0);
-    pv->uv5.set(0, 0, 0, 0);
-    pv++;
-    pv->p.set(EPS, EPS, EPS, 1.f);
-    pv->uv0.set(p0.x, p0.y);
-    pv->uvJ.set(j0.x, j0.y);
-    pv->uv1.set(p0.x - ddw, p0.y - ddh);
-    pv->uv2.set(p0.x + ddw, p0.y + ddh);
-    pv->uv3.set(p0.x + ddw, p0.y - ddh);
-    pv->uv4.set(p0.x - ddw, p0.y + ddh, 0, 0);
-    pv->uv5.set(0, 0, 0, 0);
-    pv++;
-    pv->p.set(float(_w + EPS), float(_h + EPS), EPS, 1.f);
-    pv->uv0.set(p1.x, p1.y);
-    pv->uvJ.set(j1.x, j1.y);
-    pv->uv1.set(p1.x - ddw, p1.y - ddh);
-    pv->uv2.set(p1.x + ddw, p1.y + ddh);
-    pv->uv3.set(p1.x + ddw, p1.y - ddh);
-    pv->uv4.set(p1.x - ddw, p1.y + ddh, 0, 0);
-    pv->uv5.set(0, 0, 0, 0);
-    pv++;
-    pv->p.set(float(_w + EPS), EPS, EPS, 1.f);
-    pv->uv0.set(p1.x, p0.y);
-    pv->uvJ.set(j1.x, j0.y);
-    pv->uv1.set(p1.x - ddw, p0.y - ddh);
-    pv->uv2.set(p1.x + ddw, p0.y + ddh);
-    pv->uv3.set(p1.x + ddw, p0.y - ddh);
-    pv->uv4.set(p1.x - ddw, p0.y + ddh, 0, 0);
-    pv->uv5.set(0, 0, 0, 0);
-    pv++;
-    RImplementation.Vertex.Unlock(4, g_aa_AA->vb_stride);
-    cmd_list.set_Geometry(g_aa_AA);
-
-    // setup
-    cmd_list.set_Element(s_accum_direct->E[SE_SUN_LUMINANCE]);
-    cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-    cmd_list.set_c("Ldynamic_color", L_clr.x, L_clr.y, L_clr.z, L_spec);
-
-    if (!RImplementation.o.msaa)
-    {
-        // setup stencil
-        cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-    }
-    else
-    {
-        // per pixel
-        cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-        // per sample
-        if (RImplementation.o.msaa_opt)
-        {
-            cmd_list.set_Element(s_accum_direct_msaa[0]->E[SE_SUN_LUMINANCE]);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-            cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-            {
-                cmd_list.set_Element(s_accum_direct_msaa[i]->E[SE_SUN_LUMINANCE]);
-                cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            }
-            cmd_list.StateManager.SetSampleMask(0xffffffff);
-        }
-        cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-    }
-}
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

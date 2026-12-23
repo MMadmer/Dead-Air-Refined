@@ -1,6 +1,5 @@
 #pragma once
 
-#include "xrPhysics/xrPhysics.h"
 #include "xrCore/xr_types.h"
 #include "xrCore/_matrix.h"
 #include "MathUtils.h"
@@ -22,7 +21,7 @@ using BoneCallbackFun = void (CBoneInstance* B);
 
 struct dxGeomUserData;
 struct dContactGeom;
-XRPHYSICS_API bool ContactShotMarkGetEffectPars(
+bool ContactShotMarkGetEffectPars(
     dContactGeom* c, dxGeomUserData*& data, float& vel_cret, bool& b_invert_normal);
 
 template <typename geom_type>

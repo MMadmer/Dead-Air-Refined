@@ -194,10 +194,6 @@ void CControlAnimationBase::SelectVelocities()
     // получить скорости движения по анимации
     anim_vel.set(item_it->velocity.velocity.linear, item_it->velocity.velocity.angular_real);
 
-    //	// проверить на совпадение
-    //	R_ASSERT(fsimilar(path_vel.linear,	anim_vel.linear));
-    //	R_ASSERT(fsimilar(path_vel.angular,	anim_vel.angular));
-
     // установка линейной скорости
     if (m_object->state_invisible)
     {

@@ -9,7 +9,7 @@
 
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void fix_texture_name(pstr fn);
 
@@ -85,7 +85,6 @@ void CBlender_Compile::i_dx11FilterAnizo(u32 s, BOOL value)
 
 u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
 {
-    // TODO: Check if we can use dwStage
     u32 stage = i_Sampler(ResourceName);
 
     if (stage == u32(-1))
@@ -152,14 +151,10 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
     RS.Invalidate();
     ctable.clear();
     passTextures.clear();
-    passMatrices.clear();
-    passConstants.clear();
-    dwStage = 0;
 
     // Setup FF-units (Z-buffer, blender)
     PassSET_ZB(bZtest, bZwrite);
     PassSET_Blend(bABlend, abSRC, abDST, aTest, aRef);
-    PassSET_LightFog(FALSE, bFog);
 
     // Create shaders
     SPS* ps = RImplementation.Resources->_CreatePS(_ps);
@@ -174,13 +169,6 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
     ctable.merge(&dest.ps->constants);
     ctable.merge(&dest.vs->constants);
     ctable.merge(&dest.gs->constants);
-
-    // Last Stage - disable
-    if (0 == xr_stricmp(_ps, "null"))
-    {
-        RS.SetTSS(0, gvk::TSS_COLOROP, gvk::TOP_DISABLE);
-        RS.SetTSS(0, gvk::TSS_ALPHAOP, gvk::TOP_DISABLE);
-    }
 }
 
 void CBlender_Compile::r_TessPass(LPCSTR vs, LPCSTR hs, LPCSTR ds, LPCSTR gs, LPCSTR ps, bool bFog, BOOL bZtest,
@@ -201,4 +189,4 @@ void CBlender_Compile::r_ComputePass(LPCSTR cs)
 
     ctable.merge(&dest.cs->constants);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

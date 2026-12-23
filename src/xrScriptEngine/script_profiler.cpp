@@ -321,7 +321,7 @@ void CScriptProfiler::LogSamplingReport(u32 entries_limit)
     }
 
     u64 total_count = 0;
-    xr_unordered_map<shared_str, CScriptProfilerSamplingPortion> sampling_portions;
+    xr_node_hash_map<shared_str, CScriptProfilerSamplingPortion> sampling_portions;
 
     for (auto& it : m_sampling_profiling_log)
     {

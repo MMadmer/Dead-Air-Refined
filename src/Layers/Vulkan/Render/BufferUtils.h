@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 u32 GetFVFVertexSize(u32 FVF);
 u32 GetDeclVertexSize(const VertexElement* decl, u32 Stream);
@@ -238,4 +238,4 @@ private:
     IndexBufferHandle m_DeviceBuffer{};
     u32 m_RefCounter{};
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

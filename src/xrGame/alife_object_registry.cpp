@@ -213,7 +213,7 @@ bool CALifeObjectRegistry::continue_save(
     {
         return budget_exhausted_at(SaveClock::now());
     };
-    CMemoryWriter* fastMemoryStream = dynamic_cast<CMemoryWriter*>(&memory_stream);
+    CMemoryWriter* fastMemoryStream = smart_cast<CMemoryWriter*>(&memory_stream);
     const u32 planningObjectLimit = unlimitedBudget ? u32(-1) : 64u;
 
     if (state.planningPhase == 0)

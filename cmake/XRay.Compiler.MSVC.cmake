@@ -1,49 +1,43 @@
 include_guard()
 
-# The MSVC compiler settings:
-# Set properties:
 set(CMAKE_VS_USE_DEBUG_LIBRARIES "$<CONFIG:Debug>")
 
-# Clear predefined flags which we going to define ourselves
-string(REGEX REPLACE "/EH[a-z]+" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS}) # exceptions
-string(REGEX REPLACE "/Z(7|i|I)" "" CMAKE_CXX_FLAGS_DEBUG ${CMAKE_CXX_FLAGS_DEBUG}) # debug information format
+# CMake's own defaults for exceptions and the debug information give way to the ones below.
+string(REGEX REPLACE "/EH[a-z]+" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+foreach (_language C CXX)
+    string(REGEX REPLACE "/Z(7|i|I)" "" CMAKE_${_language}_FLAGS_DEBUG "${CMAKE_${_language}_FLAGS_DEBUG}")
+    set(CMAKE_${_language}_FLAGS_RELEASE "/O2 /Ob3 /Gw")
+    set(CMAKE_${_language}_FLAGS_DEV "/O2 /Ob2")
+endforeach()
 
-add_compile_options(/EHsc)
-
-# Enable debug information for all configurations
-add_compile_options(/Zi)
-add_compile_options($<$<CONFIG:Mixed>:/Od> $<$<CONFIG:Mixed>:/Ob0>)
-
-
-# Warning level: CMP0092 (NEW) strips the historical /W3 default, which silently left the whole
-# project at /W1 - uninitialized-variable diagnostics (C4700 family) never printed. No /WX here;
-# CI is the place for that.
-add_compile_options(/W3)
-
-# Disable specific warnings
+# The program is compiled for any x64 processor (PROJECT_RULES.md): no /arch.
 add_compile_options(
+    /EHsc
+    /Zi # debug information in every configuration
+    /W3 # CMake (CMP0092) names no level, and the compiler's default hides the uninitialised variables (C4700)
     /wd4201 # nonstandard extension used : nameless struct/union
-    /wd4251 # class 'x' needs to have dll-interface to be used by clients of class 'y'
-    /wd4275 # non dll-interface class 'x' used as base for dll-interface class 'y'
 )
 
-# AddressSanitizer: the XRAY_USE_ASAN option existed but only the GNU-like compiler file consumed
-# it, so -DXRAY_USE_ASAN=ON on MSVC silently built nothing special. Prerequisites handled here:
-# /fsanitize=address is incompatible with /RTC, /GL(+LTCG) and incremental linking; the mimalloc
-# allocator hides allocations from ASan, so build with -DMEMORY_ALLOCATOR=standard as well.
+# AddressSanitizer is incompatible with /RTC, link-time code generation and incremental linking, and mimalloc hides
+# the allocations from it.
+option(XRAY_USE_ASAN "Use AddressSanitizer" OFF)
 if (XRAY_USE_ASAN)
     add_compile_options(/fsanitize=address)
     string(REGEX REPLACE "/RTC(su|[1su])" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
-    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
     add_link_options(/INCREMENTAL:NO)
     if (NOT MEMORY_ALLOCATOR STREQUAL "standard")
         message(WARNING "XRAY_USE_ASAN works best with -DMEMORY_ALLOCATOR=standard (mimalloc hides allocations from ASan)")
     endif()
 endif()
 
-# The MSVC linker settings:
-add_link_options("/LARGEADDRESSAWARE")
-add_link_options(/DEBUG:FULL)
-add_link_options($<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
-
-set(XRAY_DISABLE_WARNINGS "/w")
+set(CMAKE_EXE_LINKER_FLAGS_DEV "/INCREMENTAL")
+set(CMAKE_SHARED_LINKER_FLAGS_DEV "/INCREMENTAL")
+set(CMAKE_EXE_LINKER_FLAGS_RELEASE "/INCREMENTAL:NO")
+set(CMAKE_SHARED_LINKER_FLAGS_RELEASE "/INCREMENTAL:NO")
+add_link_options(
+    $<IF:$<CONFIG:Dev>,/DEBUG:FASTLINK,/DEBUG:FULL>
+    $<$<CONFIG:Release>:/OPT:REF>
+    $<$<CONFIG:Release>:/OPT:ICF>
+    $<$<CONFIG:Release>:/CGTHREADS:8>
+)

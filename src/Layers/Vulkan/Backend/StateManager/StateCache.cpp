@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "StateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CStateCache<gvk::RasterizerState, gvk::RasterizerDesc> RSManager;
 CStateCache<gvk::DepthStencilState, gvk::DepthStencilDesc> DSSManager;
@@ -77,4 +77,4 @@ void CStateCache<gvk::BlendState, gvk::BlendDesc>::CreateState(gvk::BlendDesc de
 #endif //	DEBUG
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

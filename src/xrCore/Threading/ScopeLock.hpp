@@ -1,14 +1,15 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
 #pragma once
 
-#include "Common/Noncopyable.hpp"
+#include "Lock.hpp"
 
-class Lock;
-
-class XRCORE_API ScopeLock : Noncopyable
+class ScopeLock : Noncopyable
 {
-    Lock* syncObject;
+    Lock& m_lock;
 
 public:
-    ScopeLock(Lock* SyncObject);
-    ~ScopeLock();
+    explicit ScopeLock(Lock* lock) noexcept : m_lock(*lock) { m_lock.Enter(); }
+    ~ScopeLock() { m_lock.Leave(); }
 };

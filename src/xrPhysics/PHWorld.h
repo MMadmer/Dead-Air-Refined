@@ -155,5 +155,5 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-extern XRPHYSICS_API CPHWorld* ph_world;
+extern CPHWorld* ph_world;
 IC CPHWorld& inl_ph_world() { return *ph_world; }

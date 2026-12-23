@@ -347,7 +347,7 @@ void CExplosive::Explode()
     // outward from the epicentre - EVERY explosion (grenades, barrels, rockets) comes through
     // this base class.
     {
-        extern ENGINE_API int ps_e_wind_dbg;
+        extern int ps_e_wind_dbg;
         if (ps_e_wind_dbg)
             Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
     }

@@ -16,7 +16,7 @@
 #include <ffx_upscale.h>
 #include <vk/ffx_api_vk.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -258,4 +258,4 @@ const struct fsr_vk_caps_registrar
     fsr_vk_caps_registrar() { da_upscaler_register_caps_hook(&fsr_vk_caps); }
 } s_fsr_vk_caps;
 } // namespace
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

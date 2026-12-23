@@ -10,7 +10,7 @@
 #include "xrCore/FMesh.hpp"
 #include "xrCore/XMS/xms_assets.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -64,7 +64,7 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
         data->r_stringZ(fnT, sizeof(fnT));
         data->r_stringZ(fnS, sizeof(fnS));
         // a module's description of the model names this surface's texture and shader
-        if (const auto* surface = XMS::Assets::FindSurface(N, !dynamic_cast<FHierrarhyVisual*>(this)))
+        if (const auto* surface = XMS::Assets::FindSurface(N, !smart_cast<FHierrarhyVisual*>(this)))
         {
             if (!surface->texture.empty())
                 xr_strcpy(fnT, surface->texture.c_str());
@@ -88,4 +88,4 @@ void dxRender_Visual::Copy(dxRender_Visual* pFrom)
     PCOPY(dbg_name);
 #endif
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

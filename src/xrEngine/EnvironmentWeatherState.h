@@ -3,7 +3,7 @@
 
 #pragma once
 
-ENGINE_API float GetCurrentSunReflection();
-ENGINE_API float GetCurrentWetness();
-ENGINE_API float GetCurrentSnowFactor();
-ENGINE_API float GetCurrentSeason();
+float GetCurrentSunReflection();
+float GetCurrentWetness();
+float GetCurrentSnowFactor();
+float GetCurrentSeason();

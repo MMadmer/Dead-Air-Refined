@@ -2,7 +2,7 @@
 
 #   define FVF_COLOR(c) ((c & 0xff00ff00) | ((c >> 16) & 0xff) | ((c & 0xff) << 16u))
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace FVF
 {
@@ -217,4 +217,4 @@ struct TL4uv
 const u32 F_TL4uv = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX4;
 #pragma pack(pop)
 } // namespace FVF
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

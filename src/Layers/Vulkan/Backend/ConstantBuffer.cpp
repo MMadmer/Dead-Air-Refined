@@ -4,7 +4,7 @@
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CConstantBuffer::~CConstantBuffer()
 {
@@ -174,4 +174,4 @@ void CConstantBuffer::Flush(u32 context_id)
     m_knownDifferent = false;
     ResetDirtyRange();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

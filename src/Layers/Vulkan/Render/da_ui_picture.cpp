@@ -8,7 +8,7 @@
 #include "stdafx.h"
 #include "da_ui_picture.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -35,6 +35,7 @@ struct PictureTargets
 };
 
 PictureTargets targets;
+u32 idle_frames{}; // since a picture was drawn
 
 bool make(u32 w, u32 h, bool stage, gvk::Texture2D*& out)
 {
@@ -58,6 +59,12 @@ void da_ui_picture_destroy()
     targets.release_target();
 }
 
+void da_ui_picture_frame()
+{
+    if (targets.target && ++idle_frames > 600)
+        da_ui_picture_destroy();
+}
+
 bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& draw, xr_vector<u32>& rgba)
 {
     const u32 w = Device.dwWidth, h = Device.dwHeight;
@@ -66,6 +73,7 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     if (right <= left || bottom <= top)
         return false;
     const u32 pw = u32(right - left), ph = u32(bottom - top);
+    idle_frames = 0;
 
     if (targets.width != w || targets.height != h)
     {
@@ -135,4 +143,4 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
         context->Unmap(targets.staging[0], 0);
     return mapped1;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

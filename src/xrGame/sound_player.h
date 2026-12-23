@@ -10,7 +10,7 @@
 
 #include "Random.hpp"
 #include "ai_sounds.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 class CSoundPlayer : public CRandom32
 {
@@ -108,7 +108,7 @@ public:
 
 public:
     using SOUND_COLLECTION = std::pair<CSoundCollectionParamsFull, CSoundCollection*>;
-    using SOUND_COLLECTIONS = AssociativeVector<u32, SOUND_COLLECTION>;
+    using SOUND_COLLECTIONS = xr_flat_map<u32, SOUND_COLLECTION>;
 
 private:
     SOUND_COLLECTIONS m_sounds;

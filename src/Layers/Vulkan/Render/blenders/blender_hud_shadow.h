@@ -3,7 +3,7 @@
 
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Applies the first-person self-shadow map to the HUD pixels of the accumulator.
 class CBlender_hud_shadow : public IBlender
@@ -14,4 +14,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

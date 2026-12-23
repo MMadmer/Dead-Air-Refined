@@ -124,6 +124,11 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   on every read. The game object does not belong to them, and the policy is off for these four.
 - `ini_file` copied every section of the file it opened (the parse is cached) and indexed the copies, on every
   `ini_file()`. It reads the cached parse itself now, and copies it the first time it writes.
+- Every exported function carried a dispatcher of its own: the walk over the overloads, the count of candidates, the
+  handler of an exception, the text of the signature. They were four megabytes of the same machine code and kept the
+  processor's instruction cache busy. One dispatcher serves them all now, and a function keeps only what differs: how its
+  arguments match, how it is called, the types its signature names. What a script sees is the same: the overload chosen,
+  the text of a refusal, a single overload that runs whatever its arguments match.
 
 ## Global misses
 

@@ -1,6 +1,5 @@
-# xrVulkanCore: the native Vulkan backend behind the gvk interfaces (gvk.h) the renderer uses. Linked
-# statically into xrRender_R6.dll. vulkan-1.dll is loaded at runtime, so the module (a static import of
-# the exe) still loads where Vulkan is absent. The Vulkan headers are the vendored Khronos
+# xrVulkanCore: the native Vulkan backend behind the gvk interfaces (gvk.h) the renderer uses. vulkan-1.dll is loaded
+# at run time, so the program starts where Vulkan is absent and says so. The Vulkan headers are the vendored Khronos
 # Vulkan-Headers (Externals/Vulkan-Headers), published to every target that links the core.
 add_library(xrVulkanCore STATIC)
 
@@ -39,6 +38,7 @@ target_include_directories(xrVulkanCore
     PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/Externals/Vulkan-Headers/include"
+    "${CMAKE_SOURCE_DIR}/Externals"
 )
 
 # The loading screen's presenter is the engine's DaLoadingBackend: it sees the engine's headers.
@@ -55,7 +55,6 @@ target_link_libraries(xrVulkanCore
 )
 
 set_target_properties(xrVulkanCore PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
     # Anonymous-namespace helpers of the separate files must not meet in one unity source.
     UNITY_BUILD OFF
     FOLDER "Layers"

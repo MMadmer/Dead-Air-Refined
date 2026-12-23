@@ -2,7 +2,7 @@
 
 #include"xrCore/xr_types.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class VertexCache
 {
@@ -55,4 +55,4 @@ IC int VertexCache::AddEntry(int entry)
 
     return removed;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

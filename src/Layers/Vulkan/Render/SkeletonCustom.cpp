@@ -10,9 +10,8 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/Intersect.hpp"
 
-#include "xrServerEntities/smart_cast.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 int psSkeletonUpdate = 32;
 Lock UCalc_Mutex
@@ -160,7 +159,7 @@ CKinematics::~CKinematics()
 
     if (m_lod)
     {
-        if (CKinematics* lod_kinematics = dynamic_cast<CKinematics*>(m_lod))
+        if (CKinematics* lod_kinematics = smart_cast<CKinematics*>(m_lod))
         {
             if (lod_kinematics->m_is_original_lod)
             {
@@ -267,7 +266,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             LD->r_string(lod_name, sizeof(lod_name));
             m_lod = (dxRender_Visual*)RImplementation.model_CreateChild(lod_name, nullptr);
 
-            if (CKinematics* lod_kinematics = dynamic_cast<CKinematics*>(m_lod))
+            if (CKinematics* lod_kinematics = smart_cast<CKinematics*>(m_lod))
             {
                 lod_kinematics->m_is_original_lod = true;
             }
@@ -487,7 +486,7 @@ void CKinematics::Copy(dxRender_Visual* P)
 {
     inherited::Copy(P);
 
-    CKinematics* pFrom = dynamic_cast<CKinematics*>(P);
+    CKinematics* pFrom = smart_cast<CKinematics*>(P);
     VERIFY(pFrom);
     pUserData = pFrom->pUserData;
     bones = pFrom->bones;
@@ -974,4 +973,4 @@ CSkeletonWallmark::~CSkeletonWallmark()
     }
 }
 #endif
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

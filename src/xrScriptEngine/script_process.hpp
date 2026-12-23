@@ -12,7 +12,7 @@
 
 class CScriptThread;
 
-class XRSCRIPTENGINE_API CScriptProcess
+class CScriptProcess
 {
     friend class CScriptEngine;
 

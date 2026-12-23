@@ -12,8 +12,8 @@
 class IUIShader;
 using wm_shader = FactoryPtr<IUIShader>;
 // refs
-class ENGINE_API IRenderable;
-struct ENGINE_API FSlideWindowItem;
+class IRenderable;
+struct FSlideWindowItem;
 
 // fwd. decl.
 struct SDL_Window;
@@ -30,7 +30,7 @@ class CMemoryWriter;
 extern const float fLightSmoothFactor;
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Light)
-class ENGINE_API IRender_Light : public xr_resource
+class IRender_Light : public xr_resource
 {
 public:
     enum LT
@@ -67,7 +67,7 @@ public:
     virtual void set_never_demote(bool) {}
     ~IRender_Light() override;
 };
-struct ENGINE_API resptrcode_light : public resptr_base<IRender_Light>
+struct resptrcode_light : public resptr_base<IRender_Light>
 {
     void destroy() { _set(nullptr); }
 };
@@ -75,7 +75,7 @@ using ref_light = resptr_core<IRender_Light, resptrcode_light>;
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Glow)
-class ENGINE_API IRender_Glow : public xr_resource
+class IRender_Glow : public xr_resource
 {
 public:
     virtual void set_active(bool) = 0;
@@ -88,7 +88,7 @@ public:
     virtual void set_color(float r, float g, float b) = 0;
     ~IRender_Glow() override;
 };
-struct ENGINE_API resptrcode_glow : public resptr_base<IRender_Glow>
+struct resptrcode_glow : public resptr_base<IRender_Glow>
 {
     void destroy() { _set(nullptr); }
 };
@@ -96,7 +96,7 @@ using ref_glow = resptr_core<IRender_Glow, resptrcode_glow>;
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Per-object render-specific data)
-class ENGINE_API IRender_ObjectSpecific
+class IRender_ObjectSpecific
 {
 public:
     enum mode
@@ -129,7 +129,7 @@ enum class DeviceState
     NeedReset
 };
 
-class ENGINE_API IRender
+class IRender
 {
 public:
     enum ScreenshotMode : u32
@@ -147,7 +147,7 @@ public:
         HelperContext
     };
 
-    class ENGINE_API ScopedContext
+    class ScopedContext
     {
         RenderContext previousContext;
 
@@ -305,7 +305,6 @@ public:
     virtual void RenderMenu() = 0;
 
     virtual void BeforeWorldRender() = 0; //--#SM+#-- Перед рендерингом мира
-    virtual void AfterWorldRender() = 0; //--#SM+#-- После рендеринга мира (до UI)
 
     virtual void Screenshot(ScreenshotMode mode = SM_NORMAL, pcstr name = nullptr) = 0;
     // The next frame drawn is copied to the render target $user$game_frame: the game under the pause menu,
@@ -335,8 +334,6 @@ public:
     virtual void Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) = 0;
 
     //	Overdraw
-    virtual void overdrawBegin() = 0;
-    virtual void overdrawEnd() = 0;
 
     //	Resources control
     virtual void DeferredLoad(bool E) = 0;
@@ -348,11 +345,9 @@ public:
     virtual void ResourcesDumpMemoryUsage() = 0;
 
     //	HWSupport
-    virtual bool HWSupportsShaderYUV2RGB() = 0;
 
     //	Device state
     virtual DeviceState GetDeviceState() = 0;
-    virtual bool GetForceGPU_REF() = 0;
     virtual u32 GetCacheStatPolys() = 0;
     virtual void OnCameraUpdated() = 0;
     virtual void Begin() = 0;

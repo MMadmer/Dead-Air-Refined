@@ -11,7 +11,7 @@
 #include <sl.h>
 #include <sl_helpers.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Entry points of the features; null where the feature is not available on this device.
 struct StreamlineFunctions
@@ -59,4 +59,4 @@ sl::Resource da_sl_texture(const gvk::NativeImage& image);
 
 // Logs a failed call once per call site and result.
 void da_sl_report(pcstr what, sl::Result result);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

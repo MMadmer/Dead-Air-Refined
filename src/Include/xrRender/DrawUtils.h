@@ -1,13 +1,6 @@
 #pragma once
 
 #include "xrCore/xr_types.h"
-// tamlin WIP
-//#include "xrCore/_vector3d.h"
-
-#ifndef ECORE_API
-#pragma message("ECORE_API not defined. Invoking ugly hack to enable compilation.")
-#define ECORE_API
-#endif
 
 template <class T>
 struct _vector3;
@@ -18,7 +11,7 @@ struct Fobb;
 //----------------------------------------------------
 // Utilities
 //----------------------------------------------------
-class ECORE_API CDUInterface
+class CDUInterface
 {
 public:
     virtual void EnsureDeviceResources() = 0;

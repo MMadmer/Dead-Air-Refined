@@ -1,4 +1,4 @@
-add_library(xrAICore)
+add_library(xrAICore OBJECT)
 
 target_sources_grouped(
     TARGET xrAICore
@@ -58,6 +58,7 @@ target_sources_grouped(
     TARGET xrAICore
     NAME "AI\\Navigation\\GameGraph"
     FILES
+    Navigation/game_graph.cpp
     Navigation/game_graph.h
     Navigation/game_graph_inline.h
     Navigation/game_graph_script.cpp
@@ -79,7 +80,6 @@ target_sources_grouped(
     Navigation/graph_abstract.h
     Navigation/graph_abstract_inline.h
     Navigation/graph_edge.h
-    Navigation/graph_edge_inline.h
     Navigation/graph_vertex.h
     Navigation/graph_vertex_inline.h
 )
@@ -253,7 +253,6 @@ target_sources_grouped(
     FILES
     Navigation/PatrolPath/patrol_path_params.cpp
     Navigation/PatrolPath/patrol_path_params.h
-    Navigation/PatrolPath/patrol_path_params_inline.h
     Navigation/PatrolPath/patrol_path_params_script.cpp
 )
 
@@ -283,7 +282,6 @@ target_sources_grouped(
     pch.hpp
 )
 
-
 target_include_directories(xrAICore
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -295,27 +293,10 @@ target_link_libraries(xrAICore
     PRIVATE
     xrCore
     xrEngine
-    xrMiscMath
-    xrAPI
     xrScriptEngine
-)
-
-target_compile_definitions(xrAICore
-    PRIVATE
-    XRAICORE_EXPORTS
-)
-
-set_target_properties(xrAICore PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrAICore
     PRIVATE
     pch.hpp
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrAICore LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

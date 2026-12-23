@@ -5,7 +5,7 @@ class CUI3tButton;
 class CUIScrollBox;
 class CUIFrameLineWnd;
 
-class XRUICORE_API CUIFixedScrollBar final : public CUIScrollBar
+class CUIFixedScrollBar final : public CUIScrollBar
 {
 private:
     using inherited = CUIWindow;

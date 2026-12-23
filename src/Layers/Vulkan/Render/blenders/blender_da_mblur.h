@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The motion blur's passes (r4_rendertarget_phase_da_mblur.cpp): 2 the motion and the depth of every render pixel,
 // 0 the longest motion of each tile, 1 of each tile and its neighbours. combine_2 gathers along it.
@@ -14,4 +14,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

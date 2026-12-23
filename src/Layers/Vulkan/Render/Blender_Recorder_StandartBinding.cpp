@@ -22,22 +22,22 @@
 // Declared BEFORE the render namespace opens on purpose: an extern inside it would introduce
 // its own xray::render::*::psVisDistance that nothing defines, and the build dies at link.
 // The variable lives in the engine (Environment.cpp).
-extern ENGINE_API float psVisDistance;
+extern float psVisDistance;
 // 3D PDA screen state (same rule; both live in xr_ioc_cmd.cpp).
-extern ENGINE_API Fvector4 g_pda_screen_affects;
-extern ENGINE_API Fvector4 g_pda_screen_rect;
-extern ENGINE_API Fvector4 g_pda_taa_bbox;
-extern ENGINE_API float g_hud_mirror;
+extern Fvector4 g_pda_screen_affects;
+extern Fvector4 g_pda_screen_rect;
+extern Fvector4 g_pda_taa_bbox;
+extern float g_hud_mirror;
 
-extern ENGINE_API float psHUD_FOV;
+extern float psHUD_FOV;
 
 // The water and rain quality ladders (same rule again; defined in xr_ioc_cmd.cpp because the
 // solvers that read them live in CEnvironment, while the presets that write them live here).
-extern ENGINE_API int ps_r__water_underwater;
-extern ENGINE_API int ps_r__water_caustics;
-extern ENGINE_API int ps_r__rain_quality;
+extern int ps_r__water_underwater;
+extern int ps_r__water_caustics;
+extern int ps_r__rain_quality;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // matrices
 #define BIND_DECLARE(xf)\
@@ -1269,23 +1269,6 @@ static class cl_blend_mode : public R_constant_setup //--#SM+#--
     }
 } binder_blend_mode;
 
-class cl_camo_data : public R_constant_setup //--#SM+#--
-{
-    void setup(CBackend& cmd_list, R_constant* C) override  { cmd_list.hemi.c_camo_data = C; }
-};
-static cl_camo_data binder_camo_data;
-
-class cl_custom_data : public R_constant_setup //--#SM+#--
-{
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.c_custom_data = C; }
-};
-static cl_custom_data binder_custom_data;
-
-class cl_entity_data : public R_constant_setup //--#SM+#--
-{
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.c_entity_data = C; }
-};
-static cl_entity_data binder_entity_data;
 
 // Ray tracing effects live this frame (da_rt.h): x reflections, y sun shadows, z AO, w quality.
 static class cl_da_rt : public R_constant_setup
@@ -1302,9 +1285,6 @@ void CBlender_Compile::SetMapping()
     r_Constant("m_blender_mode", &binder_blend_mode); //--#SM+#--
 
     // objects data
-    r_Constant("m_obj_camo_data", &binder_camo_data); //--#SM+#--
-    r_Constant("m_obj_custom_data", &binder_custom_data); //--#SM+#--
-    r_Constant("m_obj_entity_data", &binder_entity_data); //--#SM+#--
 
     // matrices
     r_Constant("m_W", &binder_w);
@@ -1473,4 +1453,4 @@ void CBlender_Compile::SetMapping()
         r_Constant(cs.first.c_str(), cs.second);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

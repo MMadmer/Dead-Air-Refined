@@ -38,24 +38,24 @@ struct _CONTEXT;
 
 namespace CrashReporter
 {
-XRCORE_API void Initialize();
+void Initialize();
 // The renderer that runs says where the report's video memory lines come from; without one a report has none.
-XRCORE_API void SetGpuMemoryProvider(CrashGpuMemoryProvider provider);
-XRCORE_API void OnFilesystemInitialized();
-XRCORE_API void SetRenderer(pcstr renderer);
-XRCORE_API void SetGpuInfo(pcstr name, u32 vendorId, u32 deviceId, u64 dedicatedBytes, u64 sharedBytes,
+void SetGpuMemoryProvider(CrashGpuMemoryProvider provider);
+void OnFilesystemInitialized();
+void SetRenderer(pcstr renderer);
+void SetGpuInfo(pcstr name, u32 vendorId, u32 deviceId, u64 dedicatedBytes, u64 sharedBytes,
     u32 featureLevel, u64 driverVersion);
-XRCORE_API void SetLocation(pcstr location);
-XRCORE_API void SetSavePath(pcstr path);
-XRCORE_API void BeginOperation(pcstr operation);
-XRCORE_API void EndOperation();
-XRCORE_API void UpdateTelemetry(const CrashRuntimeTelemetry& telemetry);
-XRCORE_API void SamplePerformance(float fps, float frameMilliseconds, float renderMilliseconds);
-XRCORE_API bool WriteCrash(_EXCEPTION_POINTERS* exceptionPointers);
-XRCORE_API bool WriteSession();
+void SetLocation(pcstr location);
+void SetSavePath(pcstr path);
+void BeginOperation(pcstr operation);
+void EndOperation();
+void UpdateTelemetry(const CrashRuntimeTelemetry& telemetry);
+void SamplePerformance(float fps, float frameMilliseconds, float renderMilliseconds);
+bool WriteCrash(_EXCEPTION_POINTERS* exceptionPointers);
+bool WriteSession();
 // A report of a game that stopped drawing, the stack of the frozen thread's context (the engine's watchdog).
-XRCORE_API bool WriteHang(const _CONTEXT& frozenThread);
-XRCORE_API pcstr LatestReportPath();
-XRCORE_API pcstr PendingCrashReportPath();
-XRCORE_API bool MarkCrashReportHandled(pcstr reportPath);
+bool WriteHang(const _CONTEXT& frozenThread);
+pcstr LatestReportPath();
+pcstr PendingCrashReportPath();
+bool MarkCrashReportHandled(pcstr reportPath);
 }

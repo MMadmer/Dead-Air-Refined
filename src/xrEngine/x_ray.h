@@ -9,22 +9,19 @@
 struct SDL_Window;
 struct SDL_Surface;
 
-ENGINE_API void StartupProfileBegin();
-ENGINE_API void StartupProfileCheckpoint(pcstr stage);
-ENGINE_API void StartupProfileMenuRendered();
-ENGINE_API void StartupProfileFinishAfterPresent();
+void StartupProfileBegin();
+void StartupProfileCheckpoint(pcstr stage);
+void StartupProfileMenuRendered();
+void StartupProfileFinishAfterPresent();
 
 // definition
-class ENGINE_API CApplication final
+class CApplication final
 {
     SDL_Window* m_window{};
     std::thread m_splash_thread;
     std::atomic_bool m_should_exit;
 
     DiscordPresence m_discord;
-
-private:
-    GameModule* m_game_module{};
 
 private:
     void SplashProc();
@@ -34,7 +31,7 @@ private:
 
 public:
     // Other
-    CApplication(pcstr commandLine, GameModule* game);
+    explicit CApplication(pcstr commandLine);
     ~CApplication();
 
     int Run();

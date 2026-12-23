@@ -1,4 +1,4 @@
-add_library(xrMaterialSystem)
+add_library(xrMaterialSystem OBJECT)
 
 target_sources_grouped(
     TARGET xrMaterialSystem
@@ -17,29 +17,12 @@ target_include_directories(xrMaterialSystem
 
 target_link_libraries(xrMaterialSystem
     PUBLIC
-    xrMiscMath
 
     PRIVATE
-    xrAPI
     xrCore
-)
-
-target_compile_definitions(xrMaterialSystem
-    PRIVATE
-    XRMTL_LIB_EXPORTS
-)
-
-set_target_properties(xrMaterialSystem PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrMaterialSystem
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrMaterialSystem LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

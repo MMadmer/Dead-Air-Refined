@@ -26,8 +26,7 @@ void CSpecificCharacter::load_shared(LPCSTR)
 
     pXML->SetLocalRoot(pXML->GetRoot());
 
-    XML_NODE item_node = pXML->NavigateToNode(id_to_index::tag_name, item_data.pos_in_file);
-    R_ASSERT3(item_node, "specific_character id=", item_data.id.c_str());
+    XML_NODE item_node = item_data.node;
 
     pXML->SetLocalRoot(item_node);
 

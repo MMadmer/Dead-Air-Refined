@@ -10,9 +10,9 @@
 
 #include <xmmintrin.h>
 
-extern ENGINE_API float psHUD_FOV;
+extern float psHUD_FOV;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using namespace PAPI;
 using namespace PS;
@@ -705,4 +705,4 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
     }
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -17,7 +17,7 @@ using Fvector4 = _vector4<float>;
 
 const u32 NET_PacketSizeLimit = 16 * 1024;
 
-struct XRCORE_API IIniFileStream
+struct IIniFileStream
 {
     virtual void __stdcall move_begin() = 0;
 
@@ -89,14 +89,7 @@ static ICF void write_inline(
 }
 }
 
-// Keep the legacy xrCore exports while allowing clients to inline packet primitives.
-#if defined(XRCORE_EXPORTS) || defined(XRAY_STATIC_BUILD)
-#define XRCORE_NET_PACKET_API XRCORE_API
-#else
-#define XRCORE_NET_PACKET_API
-#endif
-
-class XRCORE_NET_PACKET_API NET_Packet
+class NET_Packet
 {
 public:
     IIniFileStream* inistream{};
@@ -312,7 +305,6 @@ static ICF void write_string(NET_Packet& packet, const shared_str& value)
 }
 }
 
-#undef XRCORE_NET_PACKET_API
 
 #pragma pack(pop)
 

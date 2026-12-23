@@ -5,7 +5,7 @@
 
 class CUIListBoxItem;
 
-class XRUICORE_API CUIListBox final : public CUIScrollView
+class CUIListBox final : public CUIScrollView
 {
 public:
     CUIListBox();

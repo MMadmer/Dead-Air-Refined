@@ -128,13 +128,13 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     CUIXmlInit::InitFont(*m_uiXml, "font", 1, m_uOurReplicsColor, pFont);
 
     Register(&UIToTradeButton);
-    AddCallbackStr("question_item", LIST_ITEM_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnQuestionClicked));
+    AddCallbackStr("question_item", LIST_ITEM_CLICKED, MakeDelegate<&CUITalkDialogWnd::OnQuestionClicked>(this));
 
-    AddCallback(&UIToTradeButton, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnTradeClicked));
+    AddCallback(&UIToTradeButton, BUTTON_CLICKED, MakeDelegate<&CUITalkDialogWnd::OnTradeClicked>(this));
 
     if (UIToExitButton)
     {
-        AddCallback(UIToExitButton, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnExitClicked));
+        AddCallback(UIToExitButton, BUTTON_CLICKED, MakeDelegate<&CUITalkDialogWnd::OnExitClicked>(this));
     }
 
     // What the layout covers across the screen, for dar_dialog_position.
@@ -384,7 +384,7 @@ void CUITalkDialogWnd::FocusOnNextQuestion(bool next, bool loop) const
 
     const auto focused = focus.GetFocused();
 
-    if (auto questionItem = focused ? dynamic_cast<CUIQuestionItem*>(focused->GetParent()) : nullptr)
+    if (auto questionItem = focused ? smart_cast<CUIQuestionItem*>(focused->GetParent()) : nullptr)
     {
         const Fvector2 vec = focused->GetAbsoluteCenterPos();
         const auto direction = next ? FocusDirection::Down : FocusDirection::Up;
@@ -393,7 +393,7 @@ void CUITalkDialogWnd::FocusOnNextQuestion(bool next, bool loop) const
         if (!candidate)
             candidate = candidate2;
 
-        questionItem = candidate ? dynamic_cast<CUIQuestionItem*>(candidate->GetParent()) : nullptr;
+        questionItem = candidate ? smart_cast<CUIQuestionItem*>(candidate->GetParent()) : nullptr;
 
         if (questionItem)
         {
@@ -419,7 +419,7 @@ void CUITalkDialogWnd::FocusOnFirstQuestion() const
     if (questions.empty())
         return;
 
-    const auto questionItem = dynamic_cast<CUIQuestionItem*>(questions.front());
+    const auto questionItem = smart_cast<CUIQuestionItem*>(questions.front());
     if (!questionItem)
         return;
 
@@ -432,7 +432,7 @@ void CUITalkDialogWnd::FocusOnLastQuestion() const
     if (questions.empty())
         return;
 
-    const auto questionItem = dynamic_cast<CUIQuestionItem*>(questions.back());
+    const auto questionItem = smart_cast<CUIQuestionItem*>(questions.back());
     if (!questionItem)
         return;
 
@@ -447,7 +447,7 @@ bool CUITalkDialogWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 
         if (focused && IsBinded(kUI_ACCEPT, dik, EKeyContext::UI))
         {
-            if (const auto questionItem = dynamic_cast<CUIQuestionItem*>(focused->GetParent()))
+            if (const auto questionItem = smart_cast<CUIQuestionItem*>(focused->GetParent()))
             {
                 questionItem->OnTextClicked(nullptr, nullptr);
                 return true;
@@ -471,7 +471,7 @@ CUIQuestionItem::CUIQuestionItem(CUIXml* xml_doc, LPCSTR path)
     m_text = UIHelper::Create3tButton(*xml_doc, str, this);
 
     Register(m_text);
-    AddCallback(m_text, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIQuestionItem::OnTextClicked));
+    AddCallback(m_text, BUTTON_CLICKED, MakeDelegate<&CUIQuestionItem::OnTextClicked>(this));
 
     strconcat(sizeof(str), str, path, ":num_text");
     m_num_text = UIHelper::CreateStatic(*xml_doc, str, this, false);

@@ -222,7 +222,7 @@ void CActorCondition::UpdateCondition()
         if (!ce)
         {
             AddEffector(
-                m_object, effAlcohol, "effector_alcohol", GET_KOEFF_FUNC(this, &CActorCondition::GetAlcohol));
+                m_object, effAlcohol, "effector_alcohol", MakeDelegate<&CActorCondition::GetAlcohol>(this));
         }
     }
     else
@@ -245,7 +245,7 @@ void CActorCondition::UpdateCondition()
         {
             if (!ppe)
             {
-                AddEffector(m_object, effPsyHealth, pp_sect_name, GET_KOEFF_FUNC(this, &CActorCondition::GetPsy));
+                AddEffector(m_object, effPsyHealth, pp_sect_name, MakeDelegate<&CActorCondition::GetPsy>(this));
             }
         }
         else
@@ -1140,7 +1140,7 @@ CActorDeathEffector::CActorDeathEffector(CActorCondition* parent, LPCSTR sect) /
     m_death_sound.play_at_pos(nullptr, Fvector().set(0, 0, 0), sm_2D);
 
     SBaseEffector* pe = Actor()->Cameras().GetPPEffector((EEffectorPPType)effActorDeath);
-    pe->m_on_b_remove_callback = SBaseEffector::CB_ON_B_REMOVE(this, &CActorDeathEffector::OnPPEffectorReleased);
+    pe->m_on_b_remove_callback = MakeDelegate<&CActorDeathEffector::OnPPEffectorReleased>(this);
     m_b_actual = true;
     m_start_health = m_pParent->health();
 }

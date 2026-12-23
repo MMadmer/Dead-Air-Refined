@@ -11,7 +11,7 @@
 #include <mutex>
 #include <thread>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 #define GAMESAVE_SIZE 128
 
@@ -617,4 +617,4 @@ void flush_gamesave_screenshots()
     gamesaveScreenshotQueue->flush_gpu_captures();
     gamesaveScreenshotQueue.reset();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

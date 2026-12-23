@@ -1,62 +1,40 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
 #include "stdafx.h"
 #include "Lock.hpp"
-#include <mutex>
 
-struct LockImpl
+static_assert(sizeof(SRWLOCK) == sizeof(void*));
+
+void Lock::Enter() noexcept
 {
-    CRITICAL_SECTION cs;
-
-    LockImpl() { InitializeCriticalSection(&cs); }
-    ~LockImpl() { DeleteCriticalSection(&cs); }
-
-    ICF void Lock() { EnterCriticalSection(&cs); }
-    ICF void Unlock() { LeaveCriticalSection(&cs); }
-    ICF bool TryLock() { return !!TryEnterCriticalSection(&cs); }
-};
-
-Lock::Lock() : impl(xr_new<LockImpl>()), lockCounter(0) {}
-
-Lock::~Lock() { xr_delete(impl); }
-
-Lock::Lock(Lock&& other) noexcept(false)
-{
-    xr_delete(impl);
-    impl = other.impl;
-    lockCounter.store(other.lockCounter.load(std::memory_order_acquire), std::memory_order_release);
-    other.impl = xr_new<LockImpl>();
-    other.lockCounter.store(0, std::memory_order_release);
+    const u32 self = GetCurrentThreadId();
+    if (m_owner.load(std::memory_order_relaxed) != self)
+    {
+        AcquireSRWLockExclusive(reinterpret_cast<SRWLOCK*>(&m_lock));
+        m_owner.store(self, std::memory_order_relaxed);
+    }
+    ++m_depth;
 }
 
-Lock& Lock::operator=(Lock&& other) noexcept(false)
+bool Lock::TryEnter() noexcept
 {
-    xr_delete(impl);
-    impl = other.impl;
-    lockCounter.store(other.lockCounter.load(std::memory_order_acquire), std::memory_order_release);
-    other.impl = xr_new<LockImpl>();
-    other.lockCounter.store(0, std::memory_order_release);
-    return *this;
+    const u32 self = GetCurrentThreadId();
+    if (m_owner.load(std::memory_order_relaxed) != self)
+    {
+        if (!TryAcquireSRWLockExclusive(reinterpret_cast<SRWLOCK*>(&m_lock)))
+            return false;
+        m_owner.store(self, std::memory_order_relaxed);
+    }
+    ++m_depth;
+    return true;
 }
 
-void Lock::Enter()
+void Lock::Leave() noexcept
 {
-    impl->Lock();
-    lockCounter.fetch_add(1, std::memory_order_acq_rel);
+    VERIFY(m_owner.load(std::memory_order_relaxed) == GetCurrentThreadId());
+    if (--m_depth)
+        return;
+    m_owner.store(0, std::memory_order_relaxed);
+    ReleaseSRWLockExclusive(reinterpret_cast<SRWLOCK*>(&m_lock));
 }
-
-bool Lock::TryEnter()
-{
-    const bool locked = impl->TryLock();
-    if (locked)
-        lockCounter.fetch_add(1, std::memory_order_acq_rel);
-    return locked;
-}
-
-void Lock::Leave()
-{
-    impl->Unlock();
-    lockCounter.fetch_sub(1, std::memory_order_acq_rel);
-}
-
-#ifdef DEBUG
-extern void OutputDebugStackTrace(const char* header);
-#endif

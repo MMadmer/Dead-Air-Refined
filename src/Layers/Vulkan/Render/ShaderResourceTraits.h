@@ -2,7 +2,7 @@
 
 #include "ResourceManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 
 template <typename T>
@@ -22,7 +22,7 @@ struct ShaderTypeTraits<SVS>
 
     static inline const char* GetCompilationTarget()
     {
-        return HW.Caps.geometry_profile;
+        return "vs_5_0";
     }
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* data)
@@ -72,7 +72,7 @@ struct ShaderTypeTraits<SPS>
 
     static inline const char* GetCompilationTarget()
     {
-        return HW.Caps.raster_profile;
+        return "ps_5_0";
     }
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* data)
@@ -459,4 +459,4 @@ bool CResourceManager::DestroyShader(const T* sh)
     Msg("! ERROR: Failed to find compiled shader '%s'", sh->cName.c_str());
     return false;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

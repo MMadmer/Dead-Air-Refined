@@ -12,7 +12,7 @@
 #include "xms_ltxp.h"
 
 #ifndef XMS_LUADATA_STANDALONE
-class XRCORE_API CInifile;
+class CInifile;
 #endif
 
 namespace XMS

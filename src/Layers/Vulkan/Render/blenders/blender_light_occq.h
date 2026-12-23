@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_light_occq : public IBlender
 {
@@ -13,4 +13,4 @@ public:
     CBlender_light_occq();
     ~CBlender_light_occq() override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

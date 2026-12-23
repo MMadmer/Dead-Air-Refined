@@ -147,4 +147,7 @@ CGraphEngine& AISpaceBase::graph_engine() const
 }
 
 const CGameLevelCrossTable& AISpaceBase::cross_table() const { return game_graph().cross_table(); }
-const CGameLevelCrossTable* AISpaceBase::get_cross_table() const { return &game_graph().cross_table(); }
+const CGameLevelCrossTable* AISpaceBase::get_cross_table() const
+{
+    return m_game_graph ? m_game_graph->get_cross_table() : nullptr;
+}

@@ -7,12 +7,12 @@ add_subdirectory(Core)
 add_subdirectory(Shader)
 add_subdirectory(Image)
 
-add_library(xrRenderPC_R6)
+add_library(xrRender OBJECT)
 
 include(sources.cmake)
-target_sources(xrRenderPC_R6 PRIVATE ${XRAY_RENDER_VK_SOURCES})
+target_sources(xrRender PRIVATE ${XRAY_RENDER_VK_SOURCES})
 
-target_include_directories(xrRenderPC_R6
+target_include_directories(xrRender
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Module"
     "${CMAKE_CURRENT_SOURCE_DIR}/Deferred"
@@ -23,7 +23,7 @@ target_include_directories(xrRenderPC_R6
     "${CMAKE_SOURCE_DIR}/sdk/include/nvapi"
 )
 
-target_link_libraries(xrRenderPC_R6
+target_link_libraries(xrRender
     PRIVATE
     xrCore
     xrCDB
@@ -31,8 +31,6 @@ target_link_libraries(xrRenderPC_R6
     xrMaterialSystem
     xrParticles
     xrScriptEngine
-    xrAPI
-    xrMiscMath
     AMD::FidelityFXAPI
     Intel::XeSS
     NVIDIA::Streamline
@@ -44,26 +42,9 @@ target_link_libraries(xrRenderPC_R6
     gdi32
 )
 
-target_compile_definitions(xrRenderPC_R6
-    PRIVATE
-    XRRENDER_R6_EXPORTS
-    RENDER_NAMESPACE=render_r6
-)
-
-set_target_properties(xrRenderPC_R6 PROPERTIES
-    OUTPUT_NAME "xrRender_R6"
-    PREFIX ""
-)
-
-target_precompile_headers(xrRenderPC_R6
+target_precompile_headers(xrRender
     PRIVATE
     Module/stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrRenderPC_R6 LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()
 
 unset(XRAY_RENDER_VK_SOURCES)

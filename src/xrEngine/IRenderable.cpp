@@ -14,12 +14,12 @@ RenderableBase::RenderableBase()
     renderable.pROS_Allowed = true;
     renderable.invisible = false;
     renderable.hud = false;
-    ISpatial* self = dynamic_cast<ISpatial*>(this);
+    ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
         self->GetSpatialData().type |= STYPE_RENDERABLE;
 }
 
-extern ENGINE_API std::atomic<bool> g_bRendering;
+extern std::atomic<bool> g_bRendering;
 RenderableBase::~RenderableBase()
 {
     VERIFY(!g_bRendering);

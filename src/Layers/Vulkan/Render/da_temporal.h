@@ -5,7 +5,7 @@
 // projection jitter, history resets.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // TAA or an upscaler runs this frame: motion vectors are rendered and the projection is jittered.
 bool da_temporal_active();
@@ -60,4 +60,4 @@ Fvector4 da_pos_decompress(float fov_deg);
 void da_stage_scene(bool scene);
 u32 da_stage_width();
 u32 da_stage_height();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

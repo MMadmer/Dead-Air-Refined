@@ -1,15 +1,13 @@
 #pragma once
 
 #include "SH_Texture.h"
-#include "SH_Matrix.h"
-#include "SH_Constant.h"
 #include "SH_RT.h"
 
 #include "Layers/Vulkan/Render/Debug/dxPixEventWrapper.h"
 
 #include "Layers/Vulkan/Backend/R_Backend_Runtime_device.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IC void R_xforms::set_c_w(R_constant* C)
 {
@@ -99,28 +97,6 @@ ICF void CBackend::set_States(SState* _state)
     state->Apply(*this);
 }
 
-IC void CBackend::set_Matrices(SMatrixList* matrix_list)
-{
-    if (M != matrix_list)
-    {
-        M = matrix_list;
-        if (M)
-        {
-            for (u32 it = 0; it < M->size(); it++)
-            {
-                CMatrix* mat = (*M)[it]._get();
-                if (mat && matrices[it] != mat)
-                {
-                    matrices[it] = mat;
-                    mat->Calculate();
-                    set_xform(gvk::TS_TEXTURE0 + it, mat->xform);
-                    stat.matrices++;
-                }
-            }
-        }
-    }
-}
-
 IC void CBackend::set_Pass(SPass* P)
 {
     set_States(P->state);
@@ -134,9 +110,8 @@ IC void CBackend::set_Pass(SPass* P)
     }
     set_Constants(P->constants);
     set_Textures(P->T);
-    set_Matrices(P->M);
 }
 
 ICF void CBackend::set_Element(ShaderElement* S, u32 pass) { set_Pass(S->passes[pass]); }
 ICF void CBackend::set_Shader(Shader* S, u32 pass) { set_Element(S->E[0], pass); }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

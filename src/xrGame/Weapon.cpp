@@ -1296,9 +1296,6 @@ void CWeapon::OnEvent(NET_Packet& P, u16 type)
 
 void CWeapon::shedule_Update(u32 dT)
 {
-    // Queue shrink
-    //	u32	dwTimeCL		= Level().timeServer()-NET_Latency;
-    //	while ((NET.size()>2) && (NET[1].dwTimeStamp<dwTimeCL)) NET.pop_front();
 
     // Inherited
     inherited::shedule_Update(dT);
@@ -1345,9 +1342,6 @@ void CWeapon::OnActiveItem()
     //-
 
     inherited::OnActiveItem();
-    //если мы занружаемся и оружие было в руках
-    //.	SetState					(eIdle);
-    //.	SetNextState				(eIdle);
 }
 
 void CWeapon::OnHiddenItem()

@@ -6,11 +6,11 @@
 // (IRender::CaptureMenuFrame), and the next frame drawn is copied on the GPU just before it is shown.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void da_menu_frame_request();
 // CRenderBase::End, before the frame is presented: copies the asked-for frame.
 void da_menu_frame_capture();
 // CRender::destroy: the texture goes while the resource manager is alive.
 void da_menu_frame_destroy();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

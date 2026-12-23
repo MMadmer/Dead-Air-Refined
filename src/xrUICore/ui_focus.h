@@ -36,7 +36,7 @@ enum class FocusDirection : u8
 };
 
 // Doesn't own CUIWindow* pointers it holds
-class XRUICORE_API CUIFocusSystem : public CUIDebuggable
+class CUIFocusSystem : public CUIDebuggable
 {
     xr_list<const CUIWindow*> m_valuable;
     xr_list<const CUIWindow*> m_non_valuable;

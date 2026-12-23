@@ -3,10 +3,10 @@
 #include "DisablingParams.h"
 #include "PhysicsExternalCommon.h"
 
-extern XRPHYSICS_API const float default_l_limit;
-extern XRPHYSICS_API const float default_w_limit;
-extern XRPHYSICS_API const float default_k_l;
-extern XRPHYSICS_API const float default_k_w;
+extern const float default_l_limit;
+extern const float default_w_limit;
+extern const float default_k_l;
+extern const float default_k_w;
 extern const float default_l_scale;
 extern const float default_w_scale;
 
@@ -14,16 +14,16 @@ extern const float base_fixed_step;
 extern const float base_erp;
 extern const float base_cfm;
 
-extern XRPHYSICS_API float fixed_step;
+extern float fixed_step;
 extern float world_cfm;
 extern float world_erp;
 extern float world_spring;
 extern float world_damping;
 
 extern const u16 max_joint_allowed_for_exeact_integration;
-extern XRPHYSICS_API const float default_world_gravity;
-extern XRPHYSICS_API float phTimefactor;
-extern XRPHYSICS_API int phIterations;
+extern const float default_world_gravity;
+extern float phTimefactor;
+extern int phIterations;
 
 struct SGameMtl;
 #define ERP_S(k_p, k_d, s) ((s * (k_p)) / (((s) * (k_p)) + (k_d)))

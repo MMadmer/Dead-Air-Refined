@@ -1,14 +1,4 @@
-add_library(xrGame)
-
-if (WIN32 AND BUILD_SHARED_LIBS)
-    # The version resource states the engine's abilities (ProductVersion.h); the resource
-    # compiler gets no dependency scanning, so the headers it reads are named.
-    target_sources(xrGame PRIVATE version.rc)
-    set_property(SOURCE version.rc APPEND PROPERTY OBJECT_DEPENDS
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ModuleVersion.rc2"
-    )
-endif()
+add_library(xrGame OBJECT)
 
 target_sources(xrGame PRIVATE
     abstract_location_selector.h
@@ -18,7 +8,6 @@ target_sources(xrGame PRIVATE
     action_base.h
     action_base_inline.h
     action_base_script.cpp
-    action_management_config.h
     action_planner_action.h
     action_planner_action_inline.h
     action_planner_action_script.cpp
@@ -49,8 +38,6 @@ target_sources(xrGame PRIVATE
     Actor_Events.cpp
     Actor_Feel.cpp
     Actor_Flags.h
-    ActorFollowers.cpp
-    ActorFollowers.h
     Actor.h
     actor_shadow.cpp
     ActorHelmet.cpp
@@ -128,12 +115,6 @@ target_sources(xrGame PRIVATE
     alife_abstract_registry.h
     alife_abstract_registry_inline.h
     alife_anomalous_zone.cpp
-    alife_combat_manager.cpp
-    alife_combat_manager.h
-    alife_combat_manager_inline.h
-    alife_communication_manager.cpp
-    alife_communication_manager.h
-    alife_communication_space.h
     alife_creature_abstract.cpp
     alife_dynamic_object.cpp
     alife_graph_registry.cpp
@@ -145,11 +126,6 @@ target_sources(xrGame PRIVATE
     alife_group_registry_inline.h
     alife_human_abstract.cpp
     alife_human_brain_script.cpp
-    alife_human_object_handler.cpp
-    alife_human_object_handler.h
-    alife_human_object_handler_inline.h
-    alife_interaction_manager.cpp
-    alife_interaction_manager.h
     alife_level_registry.h
     alife_level_registry_inline.h
     alife_monster_abstract.cpp
@@ -175,11 +151,8 @@ target_sources(xrGame PRIVATE
     alife_online_offline_group_brain.h
     alife_online_offline_group_brain_inline.h
     alife_online_offline_group.cpp
-    alife_registry_container_composition.h
     alife_registry_container.cpp
     alife_registry_container.h
-    alife_registry_container_inline.h
-    alife_registry_container_space.h
     alife_registry_wrapper.h
     alife_registry_wrappers.h
     alife_schedule_registry.cpp
@@ -212,7 +185,6 @@ target_sources(xrGame PRIVATE
     alife_spawn_registry_spawn.cpp
     alife_storage_manager.cpp
     alife_storage_manager.h
-    alife_storage_manager_inline.h
     alife_story_registry.cpp
     alife_story_registry.h
     alife_story_registry_inline.h
@@ -395,7 +367,6 @@ target_sources(xrGame PRIVATE
     DummyArtifact.h
     dynamic_obstacles_avoider.cpp
     dynamic_obstacles_avoider.h
-    dynamic_obstacles_avoider_inline.h
     eatable_item.cpp
     eatable_item.h
     eatable_item_object.cpp
@@ -407,7 +378,6 @@ target_sources(xrGame PRIVATE
     EffectorFall.h
     EffectorShot.cpp
     EffectorShot.h
-    EffectorShotX.cpp
     EffectorShotX.h
     EffectorZoomInertion.cpp
     EffectorZoomInertion.h
@@ -580,7 +550,6 @@ target_sources(xrGame PRIVATE
     inventory_item_inline.h
     inventory_item_object.cpp
     inventory_item_object.h
-    inventory_item_object_inline.h
     inventory_item_upgrade.cpp
     InventoryOwner.cpp
     InventoryOwner.h
@@ -784,7 +753,6 @@ target_sources(xrGame PRIVATE
     PHSoundPlayer.h
     physic_item.cpp
     physic_item.h
-    physic_item_inline.h
     PhysicObject.cpp
     PhysicObject.h
     PhysicObject_script.cpp
@@ -885,7 +853,6 @@ target_sources(xrGame PRIVATE
     script_action_planner_action_wrapper_inline.h
     script_action_planner_wrapper.cpp
     script_action_planner_wrapper.h
-    script_action_planner_wrapper_inline.h
     script_action_wrapper.cpp
     script_action_wrapper.h
     script_action_wrapper_inline.h
@@ -908,7 +875,6 @@ target_sources(xrGame PRIVATE
     script_effector_wrapper.cpp
     script_effector_wrapper.h
     script_effector_wrapper_inline.h
-    script_entity_action.cpp
     script_entity_action.h
     script_entity_action_inline.h
     script_entity_action_script.cpp
@@ -957,7 +923,6 @@ target_sources(xrGame PRIVATE
     script_particle_action_script.cpp
     script_particles.cpp
     script_particles.h
-    script_particles_inline.h
     script_particles_script.cpp
     script_property_evaluator_wrapper.cpp
     script_property_evaluator_wrapper.h
@@ -1192,7 +1157,6 @@ target_sources(xrGame PRIVATE
     stalker_animation_script_inline.h
     stalker_animation_state.cpp
     stalker_animation_state.h
-    stalker_animation_state_inline.h
     stalker_animation_torso.cpp
     stalker_anomaly_actions.cpp
     stalker_anomaly_actions.h
@@ -1220,7 +1184,6 @@ target_sources(xrGame PRIVATE
     stalker_danger_in_direction_planner.h
     stalker_danger_planner.cpp
     stalker_danger_planner.h
-    stalker_danger_planner_inline.h
     stalker_danger_property_evaluators.cpp
     stalker_danger_property_evaluators.h
     stalker_danger_unknown_actions.cpp
@@ -1269,7 +1232,6 @@ target_sources(xrGame PRIVATE
     stalker_planner_inline.h
     stalker_property_evaluators.cpp
     stalker_property_evaluators.h
-    stalker_property_evaluators_inline.h
     stalker_search_actions.cpp
     stalker_search_actions.h
     stalker_search_planner.cpp
@@ -1412,7 +1374,6 @@ target_sources(xrGame PRIVATE
     wrapper_abstract.h
     wrapper_abstract_inline.h
     xrGame.cpp
-    xrGame.h
     xrgame_dll_detach.cpp
     packet_queue.cpp
     packet_queue.h
@@ -1646,7 +1607,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/controller/controller_direction.h
     ai/monsters/controller/controller.h
     ai/monsters/controller/controller_psy_hit.cpp
-    ai/monsters/controller/controller_psy_hit_effector.cpp
     ai/monsters/controller/controller_psy_hit_effector.h
     ai/monsters/controller/controller_psy_hit.h
     ai/monsters/controller/controller_script.cpp
@@ -1722,7 +1682,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/poltergeist/poltergeist_telekinesis.cpp
     ai/monsters/pseudodog/pseudodog.cpp
     ai/monsters/pseudodog/pseudodog.h
-    ai/monsters/pseudodog/pseudodog_psi_effector.h
     ai/monsters/pseudodog/pseudodog_script.cpp
     ai/monsters/pseudodog/pseudodog_state_manager.cpp
     ai/monsters/pseudodog/pseudodog_state_manager.h
@@ -1758,7 +1717,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/rats/rat_state_switch.cpp
     ai/monsters/snork/snork.cpp
     ai/monsters/snork/snork.h
-    ai/monsters/snork/snork_jump.cpp
     ai/monsters/snork/snork_jump.h
     ai/monsters/snork/snork_script.cpp
     ai/monsters/snork/snork_state_manager.cpp
@@ -1923,8 +1881,6 @@ target_sources(xrGame PRIVATE
     ui/map_hint.h
     ui/MMSound.cpp
     ui/MMSound.h
-    ui/Restrictions.cpp
-    ui/Restrictions.h
     ui/TeamInfo.cpp
     ui/TeamInfo.h
     ui/UIAchievements.cpp
@@ -1966,7 +1922,6 @@ target_sources(xrGame PRIVATE
     ui/UIDebugFonts.h
     ui/UIDialogWnd.cpp
     ui/UIDialogWnd.h
-    ui/UIDiaryWnd.h
     ui/UIDragDropListEx.cpp
     ui/UIDragDropListEx.h
     ui/UIDragDropReferenceList.cpp
@@ -2002,8 +1957,6 @@ target_sources(xrGame PRIVATE
     ui/UIItemInfo.h
     ui/UIKeyBinding.cpp
     ui/UIKeyBinding.h
-    ui/UILabel.cpp
-    ui/UILabel.h
     ui/UILoadingScreen.cpp
     ui/UILoadingScreen.h
     ui/UILoadingScreenHardcoded.h
@@ -2142,12 +2095,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/script_value_wrapper_inline.h
     ../xrServerEntities/ShapeData.h
     ../xrServerEntities/shared_data.h
-    ../xrServerEntities/smart_cast.cpp
-    ../xrServerEntities/smart_cast.h
-    ../xrServerEntities/smart_cast_impl0.h
-    ../xrServerEntities/smart_cast_impl1.h
-    ../xrServerEntities/smart_cast_impl2.h
-    ../xrServerEntities/smart_cast_stats.cpp
     ../xrServerEntities/specific_character.cpp
     ../xrServerEntities/specific_character.h
     ../xrServerEntities/xml_str_id_loader.h
@@ -2250,9 +2197,7 @@ target_link_libraries(xrGame
     xrCore
     xrEngine
     xrMaterialSystem
-    xrMiscMath
     xrImGui
-    xrAPI
     xrAICore
     xrUICore
     xrSound
@@ -2260,42 +2205,11 @@ target_link_libraries(xrGame
     xrCDB
     xrPhysics
     ZLIB::ZLIBSTATIC
-    $<$<PLATFORM_ID:Windows>:litehtml>
-    $<$<PLATFORM_ID:Windows>:d2d1>
-    $<$<PLATFORM_ID:Windows>:dwrite>
-    $<$<PLATFORM_ID:Windows>:windowscodecs>
-    $<$<PLATFORM_ID:Windows>:bcrypt>
-)
-
-# smart_cast is the engine's own dynamic_cast accelerator: a declared type pair resolves
-# through a virtual cast_*() instead of an RTTI walk, which is how the original X-Ray
-# shipped. PURE_DYNAMIC_CAST turns every smart_cast in the target back into a plain
-# dynamic_cast, and it was here because DECLARE_SPECIALIZATION was defined for the whole
-# target - which makes every translation unit DEFINE the specialisations instead of
-# declaring them, and the link fails. Neither define is needed: smart_cast.cpp includes
-# the header twice, and the first include leaves DECLARE_SPECIALIZATION defined as the
-# macro that switches the second one to the defining form. Consumers of this target keep
-# PURE_DYNAMIC_CAST, because the specialisations live in this DLL and are not exported.
-target_compile_definitions(xrGame
-    INTERFACE
-    PURE_DYNAMIC_CAST
-
-    PRIVATE
-    XRGAME_EXPORTS
-)
-
-# E2K hack: MCST lcc compiler does not support object files greater than 4Gb due to a bug in EDG frontend
-if (CMAKE_CXX_COMPILER_ID MATCHES "LCC")
-    target_compile_options(xrGame
-        PRIVATE
-        -g0
-    )
-    message("Debug information generation is disabled for xrGame, because MCST lcc compiler does not support object files greater than 4 GB (EDG frontend bug).")
-endif()
-
-set_target_properties(xrGame PROPERTIES
-    PREFIX ""
-    UNITY_BUILD_BATCH_SIZE 50
+    litehtml
+    d2d1
+    dwrite
+    windowscodecs
+    bcrypt
 )
 
 target_precompile_headers(xrGame
@@ -2303,9 +2217,3 @@ target_precompile_headers(xrGame
     $<$<COMPILE_LANGUAGE:CXX>:StdAfx.h>
     $<$<COMPILE_LANGUAGE:CXX>:pch_script.h>
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrGame LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

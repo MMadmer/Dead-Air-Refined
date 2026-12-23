@@ -25,24 +25,24 @@ enum class DaMediaKind
 // they come. A texture keeps the size its id had when it was made, so a picture of another size takes
 // another id.
 #define DA_MEDIA_PICTURE "$da_picture$\\"
-ENGINE_API void da_media_publish(pcstr id, u32 width, u32 height, const u8* rgba);
-ENGINE_API void da_media_forget(pcstr id);
+void da_media_publish(pcstr id, u32 width, u32 height, const u8* rgba);
+void da_media_forget(pcstr id);
 
 // The file the texture `name` (relative to textures\) stands for: the first of .ogm, .avi, .gif, .mp4,
 // .webm, .wmv, .seq and .dds that exists, except that a loose file - a mod's, in gamedata or an XMS
 // module - wins over one in an archive, so a mod replaces the game's video with a picture or a GIF
 // of its own under the same name.
-ENGINE_API DaMediaKind da_media_resolve(pcstr name, string_path& fn);
+DaMediaKind da_media_resolve(pcstr name, string_path& fn);
 
 // The picture size of the texture `name`, whichever of these files it stands for; false when it has none of its own
 // to tell (a sequence) or the file cannot be read.
-ENGINE_API bool da_media_size(pcstr name, u32& width, u32& height);
+bool da_media_size(pcstr name, u32& width, u32& height);
 
 // The clock textures move by (ms): real time less the time the application was inactive. Unlike
 // Device.dwTimeContinual it also runs while a level loads, between the frames of the loading screen.
-ENGINE_API u32 da_media_time();
+u32 da_media_time();
 
-class ENGINE_API CDaMediaSource
+class CDaMediaSource
 {
 public:
     virtual ~CDaMediaSource() = default;
@@ -71,12 +71,12 @@ protected:
 // A read-only COM stream over a file of the file system, an archive's included: Media Foundation reads a video
 // through it. The stream owns the file; the last reference closes it.
 struct IStream;
-ENGINE_API IStream* da_media_open_stream(pcstr fn);
+IStream* da_media_open_stream(pcstr fn);
 
 // What the interface's own shaders know besides their textures (a menu's or the loading screen's
 // background drawn by a mod's shader): the renderer gives these to the constants of the same names of
 // any shader that declares them.
-struct ENGINE_API DaUIShaderState
+struct DaUIShaderState
 {
     // xms_ui_rect, xms_ui_uv: the window being drawn in screen pixels (left, top, right, bottom) and the
     // part of its texture it shows
@@ -91,4 +91,4 @@ struct ENGINE_API DaUIShaderState
     u32 opened{};
 };
 
-extern ENGINE_API DaUIShaderState g_da_ui_shader;
+extern DaUIShaderState g_da_ui_shader;

@@ -15,17 +15,12 @@ target_sources(xrVoxel PRIVATE
 )
 set_property(SOURCE version.rc APPEND PROPERTY OBJECT_DEPENDS
     "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
-    "${CMAKE_SOURCE_DIR}/src/xrCore/ModuleVersion.rc2"
 )
 
 target_include_directories(xrVoxel PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_compile_definitions(xrVoxel PRIVATE XRVOXEL_EXPORTS)
 # One field gives the same mesh on every machine.
 target_compile_options(xrVoxel PRIVATE /fp:precise)
-
-set_target_properties(xrVoxel PROPERTIES
-    PREFIX ""
-)
 
 # The core's proof and its measurements: xrVoxelTest [bench].
 add_executable(xrVoxelTest EXCLUDE_FROM_ALL tests/voxel_test.cpp)

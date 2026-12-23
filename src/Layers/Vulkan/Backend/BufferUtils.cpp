@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 u32 GetFVFVertexSize(u32 FVF)
 {
@@ -59,7 +59,7 @@ namespace BufferUtils
 // TODO: replace by streaming buffer instance in `CConstantBuffer`
 HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize)
 {
-    return RENDER_NAMESPACE::CreateConstantBuffer(ppBuffer, DataSize);
+    return xray::render::CreateConstantBuffer(ppBuffer, DataSize);
 }
 };
 
@@ -466,4 +466,4 @@ bool IndexStreamBuffer::IsValid() const
 {
     return !!m_DeviceBuffer;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

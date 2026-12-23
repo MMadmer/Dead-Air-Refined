@@ -16,7 +16,7 @@ class CGameGraph;
 #include "Common/object_interfaces.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 
-class XRAICORE_API CPatrolPoint : public ISerializable
+class CPatrolPoint : public ISerializable
 {
 protected:
     shared_str m_name;

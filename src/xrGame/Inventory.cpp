@@ -1186,17 +1186,9 @@ CInventoryItem* CInventory::tpfGetObjectByIndex(int iIndex)
 
 CInventoryItem* CInventory::GetItemFromInventory(LPCSTR caItemName)
 {
-    TIItemContainer& l_list = m_all;
-
-    u32 crc = crc32(caItemName, xr_strlen(caItemName));
-
-    for (TIItemContainer::iterator l_it = l_list.begin(); l_list.end() != l_it; ++l_it)
-        if ((*l_it)->object().cNameSect()._get()->dwCRC == crc)
-        {
-            VERIFY(0 == xr_strcmp((*l_it)->object().cNameSect().c_str(), caItemName));
-            return (*l_it);
-        }
-    return (nullptr);
+    const shared_str section(caItemName);
+    const auto found = std::ranges::find_if(m_all, [&](PIItem item) { return item->object().cNameSect() == section; });
+    return found == m_all.end() ? nullptr : *found;
 }
 
 bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const

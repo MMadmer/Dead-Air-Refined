@@ -16,7 +16,7 @@
 class CPatrolPath;
 class CPatrolPathStorage;
 
-class XRAICORE_API CPatrolPathParams
+class CPatrolPathParams
 {
 public:
     const CPatrolPath* m_path;
@@ -44,5 +44,3 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-
-#include "xrAICore/Navigation/PatrolPath/patrol_path_params_inline.h"

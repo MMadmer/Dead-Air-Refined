@@ -14,7 +14,7 @@
 
 struct SUIShapeSkin;
 
-class XRUICORE_API CUIWindow : public CUIDebuggable
+class CUIWindow : public CUIDebuggable
 {
 public:
     using PPModeHandler = void (*)(CUIWindow*, bool);
@@ -454,4 +454,4 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-XRUICORE_API bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border = 0.0f, float dx16pos = 0.0f);
+bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border = 0.0f, float dx16pos = 0.0f);

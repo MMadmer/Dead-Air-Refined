@@ -136,10 +136,6 @@ void CActor::SetWeaponHideState(u16 State, bool bSet)
 }
 static constexpr u16 BestWeaponSlots[]{INV_SLOT_3, INV_SLOT_2, GRENADE_SLOT, KNIFE_SLOT};
 
-void CActor::SelectBestWeapon(IGameObject* object)
-{
-}
-
 #define ENEMY_HIT_SPOT "mp_hit_sector_location"
 BOOL g_bShowHitSectors = TRUE;
 

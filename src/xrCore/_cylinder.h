@@ -2,7 +2,7 @@
 
 #include "_vector3d.h"
 
-struct XRCORE_API Fcylinder
+struct Fcylinder
 {
     Fvector3 m_center;
 	Fvector3 m_direction;

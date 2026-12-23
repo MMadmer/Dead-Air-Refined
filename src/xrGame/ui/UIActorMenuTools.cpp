@@ -848,7 +848,7 @@ void CUIActorMenu::InitInventoryTools()
         { EInventoryPane::Loot,   eSearchLootBagList },
         { EInventoryPane::Trader, eTradePartnerBagList },
     };
-    const CUIWndCallback::void_function on_click(this, &CUIActorMenu::OnInventoryToolClicked);
+    const CUIWndCallback::void_function on_click = MakeDelegate<&CUIActorMenu::OnInventoryToolClicked>(this);
     for (const auto& [pane, id] : panes)
     {
         if (!m_pLists[id])
@@ -998,7 +998,7 @@ void CUIActorMenu::SetItemFilter(EItemCategory category)
 
     const CUIDragDropListEx::CELL_FILTER filter = category == EItemCategory::All ?
         CUIDragDropListEx::CELL_FILTER() :
-        CUIDragDropListEx::CELL_FILTER(this, &CUIActorMenu::CellPassesItemFilter);
+        MakeDelegate<&CUIActorMenu::CellPassesItemFilter>(this);
 
     // Every grid of every window; the slots, the belt and the quick slots are never filtered.
     for (const eActorMenuListType id : { eInventoryBagList, eTradeActorBagList, eTradeActorList,

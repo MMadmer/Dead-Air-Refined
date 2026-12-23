@@ -5,7 +5,7 @@
 #include "xrCore/intrusive_ptr.h"
 #include "xrEngine/Render.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace WallmarksEngine
 {
@@ -84,4 +84,4 @@ public:
 
     void clear();
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

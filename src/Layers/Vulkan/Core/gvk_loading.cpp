@@ -2236,7 +2236,7 @@ private:
                     continue;
                 if (sceneVersion != m_version)
                 {
-                    m_scene = scene;
+                    m_scene = std::move(scene);
                     m_version = sceneVersion;
                 }
                 shown = want;

@@ -520,10 +520,6 @@ bool CActor::g_LadderOrient()
     generate_orthonormal_basis1(M.k, M.j, M.i);
     M.i.invert();
 
-    ////angle_lerp(angles3.x,angles1.x,angles2.x,dt);
-    ////angle_lerp(angles3.y,angles1.y,angles2.y,dt);
-    ////angle_lerp(angles3.z,angles1.z,angles2.z,dt);
-
     ////angle_lerp(angles3.y,angles1.y,angles2.y,dt);
     ////angle_lerp(angles3.z,angles1.z,angles2.z,dt);
     Fvector position;

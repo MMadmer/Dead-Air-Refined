@@ -23,7 +23,7 @@ public:
     IC bool operator()(IGameObject* O) { return cls == O->GetClassId(); }
 };
 #ifdef DEBUG
-ENGINE_API BOOL debug_destroy = true;
+BOOL debug_destroy = true;
 #endif
 
 void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
@@ -178,7 +178,7 @@ void CObjectList::clear_crow_vec(Objects& o)
 {
     for (auto& it : o)
     {
-        // Msg ("[%d][0x%08x]IAmNotACrowAnyMore (clear_crow_vec)", Device.dwFrame, dynamic_cast<void*>(it));
+        // Msg ("[%d][0x%08x]IAmNotACrowAnyMore (clear_crow_vec)", Device.dwFrame, smart_cast<void*>(it));
         it->IAmNotACrowAnyMore();
     }
     o.clear();
@@ -293,7 +293,7 @@ void CObjectList::ProcessDestroyQueue()
         IGameObject* object = *destroyed;
 #ifdef DEBUG
         if (debug_destroy)
-            Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", dynamic_cast<void*>(object), object,
+            Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", smart_cast<void*>(object), object,
                 object->ID(), object->cName().c_str(), Device.dwFrame);
 #endif
         object->net_Destroy();

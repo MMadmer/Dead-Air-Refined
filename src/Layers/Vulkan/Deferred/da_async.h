@@ -6,7 +6,7 @@
 // the final test phase).
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class CRenderTarget;
@@ -80,4 +80,4 @@ gvk::Texture2D* da_async_verify_kept(pcstr name);
 void da_async_verify_expect(pcstr name, gvk::Texture2D* live);
 void da_async_verify_restore(CBackend& cmd_list, pcstr name, gvk::Texture2D* target);
 void da_async_verify_compare(CBackend& cmd_list, pcstr name, gvk::Texture2D* live);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

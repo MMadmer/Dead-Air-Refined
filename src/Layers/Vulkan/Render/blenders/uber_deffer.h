@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // mesh_ms: the pass takes that mesh shader (vertex slot) and the grass amplification shader (geometry
 // slot) instead of the vertex shader (mesh grass, mesh.md 3.6); false when the material
@@ -12,4 +12,4 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace = null
 // The shadow-pass element of mesh grass (mesh.md 3.10): the mesh shader, the grass amplification
 // shader and the alpha-test-only pixel shader over the detail texture; the caller finishes the pass.
 void uber_detail_mesh_depth(CBlender_Compile& C, LPCSTR mesh_ms);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -284,7 +284,7 @@ IC void CPlanner::show(LPCSTR offset)
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::save(NET_Packet& packet)
 {
-    for (auto& it : this->m_evaluators)
+    for (const auto& it : this->m_evaluators)
         it.second->save(packet);
 
     for (auto& it : this->m_operators)
@@ -301,7 +301,7 @@ IC void CPlanner::save(NET_Packet& packet)
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::load(IReader& packet)
 {
-    for (auto& it : this->m_evaluators)
+    for (const auto& it : this->m_evaluators)
         it.second->load(packet);
 
     for (auto& it : this->m_operators)

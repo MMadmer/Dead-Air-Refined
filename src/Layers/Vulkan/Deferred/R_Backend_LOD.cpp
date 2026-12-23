@@ -2,7 +2,7 @@
 #include "r_backend_lod.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 R_LOD::R_LOD(CBackend& cmd_list_in) : cmd_list(cmd_list_in)
 {
@@ -25,4 +25,4 @@ void R_LOD::set_fade(float cover, bool inverted)
     if (c_fade)
         cmd_list.set_c(c_fade, cover, float(da_dither_frame()), inverted ? 1.f : 0.f, 0.f);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

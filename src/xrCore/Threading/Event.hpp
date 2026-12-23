@@ -2,7 +2,7 @@
 
 #include "xrCore/xr_types.h"
 
-class XRCORE_API Event
+class Event
 {
     void* handle;
 

@@ -10,16 +10,7 @@
 
 #include "xrScriptEngine.hpp"
 
-#ifdef DEBUG
-#include "script_stack_tracker.hpp"
-#endif
-
-
-#ifdef DEBUG
-class XRSCRIPTENGINE_API CScriptThread : public CScriptStackTracker
-#else
-class XRSCRIPTENGINE_API CScriptThread
-#endif
+class CScriptThread
 {
     friend class CScriptEngine;
 

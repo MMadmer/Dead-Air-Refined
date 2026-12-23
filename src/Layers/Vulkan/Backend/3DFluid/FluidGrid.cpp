@@ -2,7 +2,7 @@
 #include "FluidGrid.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct VS_INPUT_FLUIDSIM_STRUCT
 {
@@ -282,4 +282,4 @@ void CFluidGrid::DrawBoundaryLines()
     RCache.set_Geometry(m_GeomBoundaryLines);
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundaryLines / 3);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

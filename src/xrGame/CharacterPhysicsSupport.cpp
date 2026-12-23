@@ -358,11 +358,6 @@ bool is_similar(const Fmatrix& m0, const Fmatrix& m1, float param)
     return _abs(ang) < M_PI / 2.f;
 }
 
-// static struct callback_tracks_disable: public IUpdateTracksCallback
-//{
-//	virtual	bool	operator () ( float dt, IKinematicsAnimated& k ){return false;}
-//} tracks_disable_update;
-
 void CCharacterPhysicsSupport::KillHit(SHit& H)
 {
 #ifdef DEBUG
@@ -672,53 +667,6 @@ void CCharacterPhysicsSupport::ForceTransform(const Fmatrix& m)
     set_movement_position(m.c);
     movement()->SetVelocity(0, 0, 0);
 }
-/*
-void reset_root_bone_start_pose( CPhysicsShell& shell )
-{
-    VERIFY( &shell );
-    CPhysicsElement * physics_root_element = shell.get_ElementByStoreOrder( 0 );
-    VERIFY( physics_root_element );
-
-    IKinematics * K = shell.PKinematics();
-    VERIFY( K );
-
-    u16	animation_root_bone_id = K->LL_GetBoneRoot();
-
-    CODEGeom	*physics_root_bone_geom = physics_root_element->geometry( 0 );
-    VERIFY( physics_root_bone_geom );
-
-    u16 physics_root_bone_id = physics_root_bone_geom->bone_id();
-    VERIFY( physics_root_bone_id != BI_NONE );
-
-    if( animation_root_bone_id == physics_root_bone_id )
-        return ;
-
-    //u16 anim_bones_number = K->LL_BoneCount();
-
-    //buffer_vector<u32>	anim_bones_bind_positions( xr_alloca(anim_bones_number*sizeof(u32)),
-    //												anim_bones_number
-    //											);
-#pragma todo("LL_GetBindTransform shoud use buffer_vector")
-
-    xr_vector<Fmatrix> anim_bones_bind_positions;
-    K->LL_GetBindTransform( anim_bones_bind_positions );
-
-    const Fmatrix physics_root_to_anim_root_bind_transformation
-        = Fmatrix().mul_43( Fmatrix().invert( anim_bones_bind_positions[ physics_root_bone_id ] ),
-                                              anim_bones_bind_positions[ animation_root_bone_id ] );
-
-    const Fmatrix &physics_root_bone_anim_transform = K->LL_GetTransform( physics_root_bone_id );
-
-    const Fmatrix physics_root_bone_corrected_pos = Fmatrix().mul_43( physics_root_bone_anim_transform ,
-                                                                      physics_root_to_anim_root_bind_transformation
-                                                                      );
-
-    physics_root_element->SetTransform( Fmatrix().mul_43( shell.mXFORM, physics_root_bone_corrected_pos ) );
-
-    //physics_root_element->TransformPosition( Fmatrix().mul_43( Fmatrix().invert( K->LL_GetTransform(
-animation_root_bone_id ) ), physics_root_bone_corrected_pos ) );
-}
-*/
 static const u32 physics_shell_animated_destroy_delay = 3000;
 void CCharacterPhysicsSupport::destroy_animation_collision()
 {

@@ -1,5 +1,4 @@
 #pragma once
-#include "xrPhysics.h"
 #include "xrCore/xr_types.h"
 
 // fwd. decl.
@@ -21,7 +20,7 @@ inline ICollisionDamageReceiver::~ICollisionDamageReceiver() = default;
 
 struct dContact;
 struct SGameMtl;
-XRPHYSICS_API void DamageReceiverCollisionCallback(
+void DamageReceiverCollisionCallback(
     bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-XRPHYSICS_API void BreakableObjectCollisionCallback(
+void BreakableObjectCollisionCallback(
     bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);

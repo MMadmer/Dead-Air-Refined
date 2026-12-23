@@ -7,7 +7,7 @@
 #define VER_4_oBlendCount 9
 #define VER_5_oBlendCount 10
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_Screen_SET::CBlender_Screen_SET()
 {
@@ -102,77 +102,6 @@ void CBlender_Screen_SET::Load(IReader& fs, u16 version)
     xrPREAD_PROP(fs, xrPID_BOOL, oFog);
 }
 
-void CBlender_Screen_SET::CompileFixed(CBlender_Compile& C)
-{
-    if (oBlend.IDselected == 6)
-    {
-        // Usually for wallmarks
-        C.StageBegin();
-        {
-            if (oClamp.value)
-            {
-                C.StageSET_Address(gvk::TADDRESS_CLAMP);
-            }
-            C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-            C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-            C.Stage_Texture(oT_Name);
-            C.Stage_Matrix("$null", 0);
-            C.Stage_Constant("$null");
-        }
-        C.StageEnd();
-
-        C.StageBegin();
-        {
-            if (oClamp.value)
-            {
-                C.StageSET_Address(gvk::TADDRESS_CLAMP);
-            }
-            C.StageSET_Color(gvk::TA_DIFFUSE, gvk::TOP_BLENDDIFFUSEALPHA, gvk::TA_CURRENT);
-            C.StageSET_Alpha(gvk::TA_DIFFUSE, gvk::TOP_MODULATE, gvk::TA_CURRENT);
-            C.Stage_Texture("$null");
-            C.Stage_Matrix("$null", 0);
-            C.Stage_Constant("$null");
-        }
-        C.StageEnd();
-    }
-    else
-    {
-        C.StageBegin();
-        {
-            if (9 == oBlend.IDselected)
-            {
-                // 4x R
-                C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE4X, gvk::TA_DIFFUSE);
-                C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-            }
-            else
-            {
-                if ((7 == oBlend.IDselected) || (8 == oBlend.IDselected))
-                {
-                    // 2x R
-                    C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE2X, gvk::TA_DIFFUSE);
-                    C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-                }
-                else
-                {
-                    // 1x R
-                    C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE, gvk::TA_DIFFUSE);
-                    C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_MODULATE, gvk::TA_DIFFUSE);
-                }
-            }
-
-            if (oClamp.value)
-            {
-                C.StageSET_Address(gvk::TADDRESS_CLAMP);
-            }
-            C.Stage_Texture(oT_Name);
-            C.Stage_Matrix(oT_xform, 0);
-            C.Stage_Constant("$null");
-        }
-        C.StageEnd();
-    }
-}
-
 void CBlender_Screen_SET::CompileProgrammed(CBlender_Compile& C)
 {
     switch (oBlend.IDselected)
@@ -213,16 +142,8 @@ void CBlender_Screen_SET::Compile(CBlender_Compile& C)
 
     C.PassBegin();
     {
-        if (HW.Caps.hasFixedPipeline)
-        {
-            CompileFixed(C);
-        }
-        else
-        {
-            CompileProgrammed(C);
-        }
+        CompileProgrammed(C);
 
-        C.PassSET_LightFog(oLighting.value, oFog.value);
         C.PassSET_ZB(oZTest.value, oZWrite.value);
 
         switch (oBlend.IDselected)
@@ -270,4 +191,4 @@ void CBlender_Screen_SET::Compile(CBlender_Compile& C)
     }
     C.PassEnd();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

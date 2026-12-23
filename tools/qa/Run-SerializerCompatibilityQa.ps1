@@ -183,7 +183,7 @@ function Assert-CurrentDeployment {
         return
     }
 
-    foreach ($runtimeName in @('xrGame.dll', 'xrScriptEngine.dll')) {
+    foreach ($runtimeName in @('xrEngine.exe')) {
         $built = Join-Path $repositoryRoot "bin\x64\Release\$runtimeName"
         $deployed = Join-Path $gameRoot $runtimeName
         if (-not (Test-Path -LiteralPath $built -PathType Leaf) -or

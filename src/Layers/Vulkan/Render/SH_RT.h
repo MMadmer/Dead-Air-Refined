@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////////
 class CRT : public xr_resource_named
@@ -61,4 +61,4 @@ struct resptrcode_crt : public resptr_base<CRT>
 };
 using ref_rt = resptr_core<CRT, resptrcode_crt>;
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

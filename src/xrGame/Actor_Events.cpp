@@ -56,8 +56,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
 #endif // MP_LOGGING
 
             inventory().Take(_GO, true, true);
-
-            SelectBestWeapon(Obj);
         }
         else
         {
@@ -126,9 +124,6 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
                 // Other variant :)
             }
         }
-
-        if (!just_before_destroy)
-            SelectBestWeapon(Obj);
     }
     break;
     case GE_INV_ACTION:

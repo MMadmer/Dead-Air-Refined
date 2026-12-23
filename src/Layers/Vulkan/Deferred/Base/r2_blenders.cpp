@@ -15,7 +15,7 @@
 #include "Layers/Vulkan/Render/blenders/Blender_Model_EbB.h"
 #include "Layers/Vulkan/Render/blenders/Blender_Lm(EbB).h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IBlender* CRender::blender_create(CLASS_ID cls)
 {
@@ -51,4 +51,4 @@ void CRender::blender_destroy(IBlender*& B)
 {
     xr_delete(B);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

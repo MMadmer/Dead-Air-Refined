@@ -9,7 +9,7 @@
 #include "xrEngine/da_season.h"
 #include "DetailModel.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Three DaSeasonCurves over LINEAR rgb.
 struct DaColourCurve
@@ -181,7 +181,7 @@ constexpr u32 da_season_classes = 8; // 0 generic grass (GRASS_LEGACY), 1..7 for
 
 struct DaSeasonData
 {
-    xr_unordered_map<u64, EDetailClass> detail_types;
+    xr_flat_hash_map<u64, EDetailClass> detail_types;
     s8 class_community[dcCount]{}; // detail class -> community 0..14 grown as blades, -1 none (stock card)
     DaStockSeason stock[da_season_classes];
     DaGrassKeys keys[da_grass_species];
@@ -221,4 +221,4 @@ inline u32 da_season_class(u32 detail_class)
 {
     return (detail_class >= dcForb && detail_class <= dcDecal) ? detail_class : 0u;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

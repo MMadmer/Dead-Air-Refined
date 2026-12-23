@@ -1,65 +1,62 @@
-add_executable(xr_3da)
-
-if (WIN32)
-    set_property(TARGET xr_3da PROPERTY WIN32_EXECUTABLE TRUE)
-endif()
-
-target_sources(xr_3da PRIVATE
+# xrEngine.exe: the whole engine as one program. The modules are object libraries, linked in the order their statics are
+# built: what a module's constructors use stands before it.
+set(_program_sources
     entry_point.cpp
-    stdafx.h
-
     resource.h
     resource.rc
-
     stalker_cop.ico
+    stdafx.h
+    as-invoker.manifest
 )
-
-if (MSVC)
-    # CMake merges it into the manifest it generates, whatever way the configuration links.
-    target_sources(xr_3da PRIVATE as-invoker.manifest)
-endif()
 
 # The resource compiler gets no dependency scanning, so a version bump would relink the
 # executable while leaving the stale VERSIONINFO in place. Diagnostic reports key off it.
-set_property(
-    SOURCE resource.rc
-    APPEND PROPERTY OBJECT_DEPENDS
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
-)
+set_property(SOURCE resource.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h")
 
-set_property(
-    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    PROPERTY
-    VS_STARTUP_PROJECT xr_3da
-)
+set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT xr_3da)
 
-target_include_directories(xr_3da
-    PRIVATE
-    "${CMAKE_SOURCE_DIR}/src"
-)
-
-target_link_libraries(xr_3da
-    PRIVATE
-    xrContentSync
+set(_program_modules
     xrCore
-    xrAPI
+    xrCDB
+    xrMaterialSystem
+    xrSound
+    xrScriptEngine
     xrEngine
+    xrParticles
+    xrPhysics
+    xrAICore
+    xrUICore
+    xrRender
     xrGame
+    xrContentSync
 )
 
-# The renderer module is loaded by name (xrEngine/EngineAPI.cpp); the program builds after it.
-add_dependencies(xr_3da xrRenderPC_R6)
+# The Release program is laid out by a profile of the game at work: which branches are taken, what is called where, what
+# hardly ever runs. xr_3da_counted is the same program with counters in it; tools/build/train_profile.ps1 plays with it and
+# writes the profile. A tree without one builds the program as the compiler guesses it.
+set(XRAY_PROFILE "${CMAKE_SOURCE_DIR}/build/profile/xrEngine.pgd")
+cmake_path(NATIVE_PATH XRAY_PROFILE _profile)
+set(_counts "${CMAKE_BINARY_DIR}/counted/Release/xrEngine.pgd")
+cmake_path(NATIVE_PATH _counts _counts)
 
-set_target_properties(xr_3da PROPERTIES
-    OUTPUT_NAME "xrEngine"
-    PDB_NAME "XR_3DA"
-    PREFIX ""
+foreach (_program xr_3da xr_3da_counted)
+    add_executable(${_program} WIN32 ${_program_sources})
+    target_include_directories(${_program} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(${_program} PRIVATE ${_program_modules})
+    set_target_properties(${_program} PROPERTIES OUTPUT_NAME "xrEngine")
+endforeach()
+
+set_target_properties(xr_3da_counted PROPERTIES
+    EXCLUDE_FROM_ALL TRUE
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/counted"
 )
+target_link_options(xr_3da_counted PRIVATE "/GENPROFILE:PGD=${_counts}")
 
-if (WIN32)
-    xray_stage_windows_runtime(xr_3da)
+if (EXISTS "${XRAY_PROFILE}")
+    target_link_options(xr_3da PRIVATE "$<$<CONFIG:Release>:/USEPROFILE:PGD=${_profile}>")
+    set_property(TARGET xr_3da APPEND PROPERTY LINK_DEPENDS "$<$<CONFIG:Release>:${XRAY_PROFILE}>")
+else()
+    message(STATUS "Profile of the game at work: none, see tools/build/train_profile.ps1")
 endif()
 
-install(TARGETS xr_3da RUNTIME
-    DESTINATION "${CMAKE_INSTALL_BINDIR}"
-)
+xray_stage_windows_runtime(xr_3da)

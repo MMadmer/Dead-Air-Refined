@@ -8,7 +8,7 @@
 
 #include "xrUICore/SpinBox/UICustomSpin.h"
 
-class XRUICORE_API CUISpinText final : public CUICustomSpin
+class CUISpinText final : public CUICustomSpin
 {
 public:
     CUISpinText();

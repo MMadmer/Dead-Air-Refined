@@ -18,19 +18,13 @@ void obstacles_query::set_intersection(const obstacles_query& query)
     if (m_obstacles.empty())
         return;
 
-    // XXX: probably replace xr_alloca
-    const u32 n = m_obstacles.size();
-    const u32 buffer_size = n * sizeof(OBSTACLES::value_type);
-    OBSTACLES::value_type* temp = (OBSTACLES::value_type*)xr_alloca(buffer_size);
-    memcpy(temp, &*obstacles().begin(), buffer_size);
-    m_obstacles.erase(
-        std::set_intersection(temp, temp + n, query.obstacles().begin(), query.obstacles().end(), m_obstacles.begin()),
-        m_obstacles.end());
-
-    if (obstacles().size() == n)
-        return;
-
-    m_actual = false;
+    const OBSTACLES& others = query.obstacles();
+    const auto missing = [&others](const auto& it) {
+        const auto other = others.find(it.first);
+        return other == others.end() || other->second != it.second;
+    };
+    if (std::erase_if(m_obstacles, missing))
+        m_actual = false;
 }
 
 void obstacles_query::merge(const AREA& object_area)
@@ -51,7 +45,7 @@ void obstacles_query::compute_area()
 
     m_crc = 0;
 
-    for (auto& it : m_obstacles)
+    for (auto&& it : m_obstacles)
     {
         ai_obstacle& obstacle = it.first->obstacle();
         merge(obstacle.area());
@@ -111,7 +105,7 @@ struct too_far_predicate
         m_radius_sqr = _sqr(radius);
     }
 
-    IC bool operator()(const std::pair<const CGameObject*, u32>& object) const
+    bool operator()(const auto& object) const
     {
         for (const auto& it : object.first->obstacle().area())
         {
@@ -129,12 +123,8 @@ bool obstacles_query::remove_objects(const Fvector& position, const float& radiu
 {
     update_objects(position, radius);
 
-    const auto iterator = std::remove_if(m_obstacles.begin(), m_obstacles.end(), too_far_predicate(position, radius));
-
-    if (iterator == m_obstacles.end())
+    if (!std::erase_if(m_obstacles, too_far_predicate(position, radius)))
         return false;
-
-    m_obstacles.erase(iterator, m_obstacles.end());
 
     m_actual = false;
     const u32 crc_before = crc();

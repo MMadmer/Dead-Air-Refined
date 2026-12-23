@@ -41,7 +41,7 @@ public:
     {
         m_object->m_wait_for_distributed_computation = true;
         Device.add_to_seq_parallel(
-            fastdelegate::FastDelegate0<>(this, &CDetailPathBuilder::process), &m_object->object());
+            MakeDelegate<&CDetailPathBuilder::process>(this), &m_object->object());
     }
 
     void process_impl(bool separate_computing = true)
@@ -65,6 +65,6 @@ public:
         if (m_object->m_wait_for_distributed_computation)
             m_object->m_wait_for_distributed_computation = false;
 
-        Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CDetailPathBuilder::process));
+        Device.remove_from_seq_parallel(MakeDelegate<&CDetailPathBuilder::process>(this));
     }
 };

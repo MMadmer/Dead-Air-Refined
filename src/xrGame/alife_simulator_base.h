@@ -109,8 +109,8 @@ public:
     xrServer& server() const;
     const CALifeTimeManager& time_manager() const;
     shared_str* server_command_line() const;
-    template <typename T>
-    T& registry(T* t) const { return registry()(t); }
+    template <typename Registry>
+    Registry& registry() const { return registry().template get<Registry>(); }
 protected:
     void unload();
     virtual void reload(LPCSTR section);
@@ -129,12 +129,8 @@ public:
     CSE_Abstract* create(CSE_ALifeGroupAbstract* object, CSE_ALifeDynamicObject* j);
     CSE_Abstract* spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id,
         GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration = true);
-    void append_item_vector(ALife::OBJECT_VECTOR& tObjectVector, ALife::ITEM_P_VECTOR& tItemList);
     shared_str level_name() const;
     void on_death(CSE_Abstract* killed, CSE_Abstract* killer);
-
-public:
-    ALife::ITEM_P_VECTOR m_temp_item_vector;
 };
 
 #ifndef DEBUG // for debug builds, the functions are instantiated by alife_simulator_base.cpp

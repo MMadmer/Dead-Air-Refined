@@ -11,6 +11,7 @@
 #include "da_streamline_sl.h"
 #include "da_upscaler.h"
 #include "xrCore/ProductVersion.h"
+#include "xrCore/Threading/ThreadUtil.h"
 
 #include <nvapi.h>
 #include <sl_matrix_helpers.h>
@@ -25,7 +26,7 @@
 #include <sl_security.h>
 #pragma pop_macro("NTDDI_VERSION")
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -36,6 +37,12 @@ constexpr u32 da_vendor_nvidia = 0x10DE;
 
 struct streamline_state
 {
+    // slInit runs on a thread of its own; everything below is that thread's until sl_settle has waited for it.
+    std::thread start;
+    std::atomic<bool> started{};
+    gvk::NativeDeviceInfo native; // the device made meanwhile
+    bool nativeKnown{};
+
     bool loaded{};      // the verified interposer is in the process: sl* calls bind to it
     bool initialised{}; // slInit succeeded
     bool device{};      // slSetVulkanInfo succeeded
@@ -63,6 +70,79 @@ struct streamline_state
 
 };
 streamline_state g_sl;
+
+// What Streamline asked of the device and answered about DLSS in an earlier start with the same card, driver and
+// game. The device is made and the picture's size chosen by it, so nothing of a start waits for slInit, which takes
+// seconds; the answers of this start replace it (sl_settle).
+struct streamline_facts
+{
+    static constexpr pcstr section = "streamline";
+    enum List { InstanceExtensions, DeviceExtensions, Features12, Features13, ListCount };
+    static constexpr pcstr list_names[ListCount] = {
+        "instance_extensions", "device_extensions", "features_12", "features_13" };
+
+    string256 key{};
+    bool known{};
+    bool dlss{};
+    xr_vector<xr_string> lists[ListCount];
+    u32 graphicsQueues{}, computeQueues{}, opticalFlowQueues{};
+    // The last size DLSS chose: quality, display width and height, render width and height.
+    std::array<u32, 5> size{};
+
+    static pcstr path(string_path& name)
+    {
+        FS.update_path(name, "$app_data_root$",
+            "shaders_cache_grizzly" DELIMITER "r6" DELIMITER "streamline.ltx");
+        return name;
+    }
+
+    void read()
+    {
+        string_path name;
+        if (known || !FS.exist(path(name)))
+            return;
+        const CInifile file(name, true, true, false);
+        if (!file.section_exist(section) || xr_strcmp(READ_IF_EXISTS(&file, r_string, section, "of", ""), key))
+            return;
+        for (int i = 0; i < ListCount; ++i)
+        {
+            pcstr line = READ_IF_EXISTS(&file, r_string, section, list_names[i], "");
+            string256 item;
+            for (int k = 0, count = line ? _GetItemCount(line) : 0; k < count; ++k)
+                lists[i].emplace_back(_GetItem(line, k, item));
+        }
+        dlss = READ_IF_EXISTS(&file, r_bool, section, "dlss", false);
+        graphicsQueues = READ_IF_EXISTS(&file, r_u32, section, "graphics_queues", 0u);
+        computeQueues = READ_IF_EXISTS(&file, r_u32, section, "compute_queues", 0u);
+        opticalFlowQueues = READ_IF_EXISTS(&file, r_u32, section, "optical_flow_queues", 0u);
+        pcstr numbers = READ_IF_EXISTS(&file, r_string, section, "size", "");
+        if (!numbers || sscanf(numbers, "%u,%u,%u,%u,%u", &size[0], &size[1], &size[2], &size[3], &size[4]) != 5)
+            size = {};
+        known = true;
+    }
+
+    void write() const
+    {
+        string_path name;
+        CInifile file(path(name), false, false, true);
+        file.w_string(section, "of", key);
+        for (int i = 0; i < ListCount; ++i)
+        {
+            xr_string line;
+            for (const xr_string& item : lists[i])
+                line += (line.empty() ? "" : ",") + item;
+            file.w_string(section, list_names[i], line.c_str());
+        }
+        file.w_bool(section, "dlss", dlss);
+        file.w_u32(section, "graphics_queues", graphicsQueues);
+        file.w_u32(section, "compute_queues", computeQueues);
+        file.w_u32(section, "optical_flow_queues", opticalFlowQueues);
+        string128 numbers;
+        xr_sprintf(numbers, "%u,%u,%u,%u,%u", size[0], size[1], size[2], size[3], size[4]);
+        file.w_string(section, "size", numbers);
+    }
+};
+streamline_facts g_sl_facts;
 
 wchar_t g_sl_directory[MAX_PATH]{};
 const wchar_t* g_sl_plugin_paths[] = { g_sl_directory };
@@ -480,7 +560,7 @@ sl::float4x4 sl_matrix(const Fmatrix& m)
 // r__caps: dlssg, dlssg_max, dlssg_next, hags (dlss comes from the upscaler registry).
 void sl_caps(UpscalerCaps& caps)
 {
-    caps.dlssg_next = g_sl.dlssgNextStart;
+    caps.dlssg_next = da_streamline_dlssg_next_start();
     caps.dlssg = da_streamline_dlssg() || caps.dlssg_next;
     caps.dlssg_max = caps.dlssg_next ? da_sl_dlssg_most : da_streamline_dlssg_max();
     caps.hags = g_sl.hags;
@@ -494,18 +574,64 @@ const struct sl_caps_registrar
 
 // ---- lifetime -------------------------------------------------------------------------------
 
-void da_streamline_init(const gvk::AdapterDesc& desc)
+namespace
 {
-    g_sl.luid = desc.AdapterLuid;
-    g_sl.hags = query_hags(desc.AdapterLuid);
-    if (g_sl.initialised)
-        return;
+void sl_append(xr_vector<xr_string>& to, u32 count, const char** names)
+{
+    // A name two features ask for is asked once.
+    for (u32 i = 0; i < count; ++i)
+    {
+        if (std::find(to.begin(), to.end(), names[i]) == to.end())
+            to.emplace_back(names[i]);
+    }
+}
 
-    // Everything Streamline offers here needs an NVIDIA adapter; the 2-5 s of slInit are spared
-    // everywhere else.
-    if (desc.VendorId != da_vendor_nvidia || strstr(Core.Params, "-no_streamline") || !sl_load())
+// What the instance and the device need for the features this card runs.
+streamline_facts sl_requirements()
+{
+    streamline_facts facts;
+    const std::pair<sl::Feature, pcstr> features[] = {
+        {sl::kFeatureDLSS, "DLSS"}, {sl::kFeatureReflex, "Reflex"}, {sl::kFeaturePCL, "PC latency stats"},
+        {sl::kFeatureDLSS_G, "DLSS frame generation"}};
+    for (const auto& [feature, name] : features)
+    {
+        // Frame generation asks for queues and extensions of its own: only where it runs.
+        if (feature == sl::kFeatureDLSS_G && sl_supported(feature) != sl::Result::eOk)
+            continue;
+        sl::FeatureRequirements requirements{};
+        const sl::Result result = slGetFeatureRequirements(feature, requirements);
+        if (result != sl::Result::eOk)
+        {
+            string128 what;
+            xr_sprintf(what, "slGetFeatureRequirements(%s)", name);
+            da_sl_report(what, result);
+            continue;
+        }
+        using Facts = streamline_facts;
+        sl_append(facts.lists[Facts::InstanceExtensions], requirements.vkNumInstanceExtensions,
+            requirements.vkInstanceExtensions);
+        sl_append(facts.lists[Facts::DeviceExtensions], requirements.vkNumDeviceExtensions,
+            requirements.vkDeviceExtensions);
+        sl_append(facts.lists[Facts::Features12], requirements.vkNumFeatures12, requirements.vkFeatures12);
+        sl_append(facts.lists[Facts::Features13], requirements.vkNumFeatures13, requirements.vkFeatures13);
+        // Every feature counts its own queues, as Streamline's device creation does.
+        facts.graphicsQueues += requirements.vkNumGraphicsQueuesRequired;
+        facts.computeQueues += requirements.vkNumComputeQueuesRequired;
+        facts.opticalFlowQueues += requirements.vkNumOpticalFlowQueuesRequired;
+    }
+    if (facts.graphicsQueues || facts.computeQueues || facts.opticalFlowQueues)
+        Msg("* [Streamline] queues of its own: %u graphics, %u compute, %u optical flow", facts.graphicsQueues,
+            facts.computeQueues, facts.opticalFlowQueues);
+    return facts;
+}
+
+streamline_facts g_sl_answers; // of this start, from its thread
+
+void sl_start()
+{
+    if (!sl_load())
         return;
-    sl_unlock_dlssg(desc.AdapterLuid);
+    sl_unlock_dlssg(g_sl.luid);
 
     static const sl::Feature features[] =
     {
@@ -543,60 +669,15 @@ void da_streamline_init(const gvk::AdapterDesc& desc)
         g_sl.dlssgNextStart = false;
         return;
     }
+    g_sl_answers = sl_requirements();
     g_sl.initialised = true;
     Msg("* [Streamline] %d.%d.%d ready", SL_VERSION_MAJOR, SL_VERSION_MINOR, SL_VERSION_PATCH);
 }
 
-
-void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
+// The device made meanwhile, given to Streamline.
+void sl_hand_over()
 {
-    if (!g_sl.initialised)
-        return;
-    // The names stay valid while Streamline is loaded: the layer reads them while it creates the device. A name
-    // two features ask for is asked once.
-    const auto append = [](std::vector<const char*>& to, u32 count, const char** names)
-    {
-        for (u32 i = 0; i < count; ++i)
-        {
-            if (std::none_of(to.begin(), to.end(), [&](const char* n) { return !strcmp(n, names[i]); }))
-                to.push_back(names[i]);
-        }
-    };
-    const std::pair<sl::Feature, pcstr> features[] = {
-        {sl::kFeatureDLSS, "DLSS"}, {sl::kFeatureReflex, "Reflex"}, {sl::kFeaturePCL, "PC latency stats"},
-        {sl::kFeatureDLSS_G, "DLSS frame generation"}};
-    for (const auto& [feature, name] : features)
-    {
-        // Frame generation asks for queues and extensions of its own: only where it runs.
-        if (feature == sl::kFeatureDLSS_G && sl_supported(feature) != sl::Result::eOk)
-            continue;
-        sl::FeatureRequirements requirements{};
-        const sl::Result result = slGetFeatureRequirements(feature, requirements);
-        if (result != sl::Result::eOk)
-        {
-            string128 what;
-            xr_sprintf(what, "slGetFeatureRequirements(%s)", name);
-            da_sl_report(what, result);
-            continue;
-        }
-        append(out.instanceExtensions, requirements.vkNumInstanceExtensions, requirements.vkInstanceExtensions);
-        append(out.deviceExtensions, requirements.vkNumDeviceExtensions, requirements.vkDeviceExtensions);
-        append(out.features12, requirements.vkNumFeatures12, requirements.vkFeatures12);
-        append(out.features13, requirements.vkNumFeatures13, requirements.vkFeatures13);
-        // Every feature counts its own queues, as Streamline's device creation does.
-        out.graphicsQueues += requirements.vkNumGraphicsQueuesRequired;
-        out.computeQueues += requirements.vkNumComputeQueuesRequired;
-        out.opticalFlowQueues += requirements.vkNumOpticalFlowQueuesRequired;
-    }
-    if (out.graphicsQueues || out.computeQueues || out.opticalFlowQueues)
-        Msg("* [Streamline] queues of its own: %u graphics, %u compute, %u optical flow", out.graphicsQueues,
-            out.computeQueues, out.opticalFlowQueues);
-}
-
-void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
-{
-    if (!g_sl.initialised)
-        return;
+    const gvk::NativeDeviceInfo& device = g_sl.native;
     sl::VulkanInfo info{};
     info.instance = static_cast<VkInstance>(device.instance);
     info.physicalDevice = static_cast<VkPhysicalDevice>(device.physicalDevice);
@@ -620,6 +701,116 @@ void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
     }
     g_sl.device = true;
     sl_device_ready();
+}
+
+// Waits for the thread of slInit. False: there is nothing to wait for any more.
+bool sl_wait()
+{
+    if (!g_sl.start.joinable())
+        return false;
+    CTimer waited;
+    waited.Start();
+    g_sl.start.join();
+    if (const u32 ms = waited.GetElapsed_ms())
+        Msg("* [Streamline] waited %u ms for its start", ms);
+    return true;
+}
+
+// The answers of this start are the next one's facts.
+void sl_keep_answers()
+{
+    streamline_facts& now = g_sl_answers;
+    if (!g_sl.initialised)
+        return;
+    xr_strcpy(now.key, g_sl_facts.key);
+    now.known = true;
+    now.dlss = g_sl.dlss;
+    now.size = g_sl_facts.size;
+    const auto same = [](const streamline_facts& a, const streamline_facts& b)
+    {
+        return a.dlss == b.dlss && std::equal(std::begin(a.lists), std::end(a.lists), std::begin(b.lists)) &&
+            a.graphicsQueues == b.graphicsQueues && a.computeQueues == b.computeQueues &&
+            a.opticalFlowQueues == b.opticalFlowQueues;
+    };
+    if (g_sl_facts.known && same(now, g_sl_facts))
+        return;
+    g_sl_facts = std::move(now);
+    g_sl_facts.write();
+}
+
+// Whoever needs Streamline itself comes here first: the device goes to it, the swap chain is made again through it.
+// The game thread's; no buffer of the chain is held between frames nor while the targets are made.
+void sl_settle()
+{
+    if (!sl_wait() || !g_sl.nativeKnown)
+        return;
+    if (g_sl.initialised)
+    {
+        if (HW.m_pSwapChain)
+            gvk::AdoptSdk(HW.m_pSwapChain, &sl_hand_over, &da_streamline_vk_device_proc);
+        else
+            sl_hand_over();
+    }
+    sl_keep_answers();
+}
+} // namespace
+
+void da_streamline_init(const gvk::AdapterDesc& desc)
+{
+    g_sl.luid = desc.AdapterLuid;
+    g_sl.hags = query_hags(desc.AdapterLuid);
+    if (g_sl.initialised || g_sl.start.joinable())
+        return;
+    // Everything Streamline offers here needs an NVIDIA adapter.
+    if (desc.VendorId != da_vendor_nvidia || strstr(Core.Params, "-no_streamline"))
+        return;
+    xr_sprintf(g_sl_facts.key, "%04X-%08X-%llX-%d.%d.%d-%s-%d-%d", desc.DeviceId, desc.SubSysId,
+        u64(desc.DriverVersion.QuadPart), SL_VERSION_MAJOR, SL_VERSION_MINOR, SL_VERSION_PATCH, DAR_VERSION_STRING,
+        int(g_sl.hags), int(ps_r__framegen >= 2));
+    g_sl_facts.read();
+    g_sl.started = false;
+    g_sl.start = Threading::RunThread("Streamline start", []
+    {
+        sl_start();
+        g_sl.started = true;
+    });
+}
+
+void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
+{
+    if (!g_sl.start.joinable())
+        return;
+    if (!g_sl_facts.known)
+    {
+        // The first start with this driver: what the device needs is not known yet.
+        sl_wait();
+        if (!g_sl.initialised)
+            return;
+    }
+    // The layer reads the names while it creates the device: they stay where they are until the next start.
+    const streamline_facts& facts = g_sl_facts.known ? g_sl_facts : g_sl_answers;
+    const auto names = [](std::vector<const char*>& to, const xr_vector<xr_string>& from)
+    {
+        for (const xr_string& name : from)
+            to.push_back(name.c_str());
+    };
+    names(out.instanceExtensions, facts.lists[streamline_facts::InstanceExtensions]);
+    names(out.deviceExtensions, facts.lists[streamline_facts::DeviceExtensions]);
+    names(out.features12, facts.lists[streamline_facts::Features12]);
+    names(out.features13, facts.lists[streamline_facts::Features13]);
+    out.graphicsQueues += facts.graphicsQueues;
+    out.computeQueues += facts.computeQueues;
+    out.opticalFlowQueues += facts.opticalFlowQueues;
+}
+
+void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
+{
+    g_sl.native = device;
+    g_sl.nativeKnown = true;
+    if (g_sl.start.joinable() || !g_sl.initialised)
+        return;
+    sl_hand_over();
+    sl_keep_answers();
 }
 
 void* da_streamline_vk_device_proc(const char* name)
@@ -653,6 +844,8 @@ bool da_streamline_dlssg_load(bool loaded)
 
 void da_streamline_shutdown()
 {
+    sl_wait();
+    g_sl.nativeKnown = false;
     if (!g_sl.initialised)
         return;
     // A lost device: the process ends, and a chain of the plugin needs it there until it goes.
@@ -682,10 +875,6 @@ void da_streamline_shutdown()
     g_sl.pingMessage = 0;
 }
 
-void da_streamline_device_released()
-{
-}
-
 void da_streamline_window_message(UINT message)
 {
     if (message && message == g_sl.pingMessage)
@@ -696,10 +885,12 @@ void da_streamline_window_message(UINT message)
 
 void da_streamline_frame_marker(IRender::FrameMarker marker)
 {
+    using Marker = IRender::FrameMarker;
+    if (marker == Marker::FrameStart && g_sl.started.exchange(false))
+        sl_settle();
     if (!g_sl.device)
         return;
 
-    using Marker = IRender::FrameMarker;
     switch (marker)
     {
     case Marker::FrameStart:
@@ -743,9 +934,43 @@ std::mutex& da_streamline_serial()
     static std::mutex serial;
     return serial;
 }
-bool da_streamline_dlss() { return g_sl.device && g_sl.dlss; }
-bool da_streamline_dlssg() { return g_sl.device && g_sl.dlssg; }
-bool da_streamline_dlssg_next_start() { return g_sl.dlssgNextStart; }
+bool da_streamline_dlss()
+{
+    sl_settle();
+    return g_sl.device && g_sl.dlss;
+}
+bool da_streamline_dlss_expected()
+{
+    return g_sl.start.joinable() && g_sl_facts.known ? g_sl_facts.dlss : da_streamline_dlss();
+}
+bool da_streamline_dlss_size(int quality, u32 displayW, u32 displayH, u32& renderW, u32& renderH)
+{
+    const auto& size = g_sl_facts.size;
+    if (!g_sl.start.joinable() || size[0] != u32(quality) || size[1] != displayW || size[2] != displayH)
+        return false;
+    renderW = size[3];
+    renderH = size[4];
+    return true;
+}
+void da_streamline_dlss_keep_size(int quality, u32 displayW, u32 displayH, u32 renderW, u32 renderH)
+{
+    const std::array<u32, 5> size{ u32(quality), displayW, displayH, renderW, renderH };
+    if (!g_sl_facts.known || g_sl_facts.size == size)
+        return;
+    g_sl_facts.size = size;
+    g_sl_facts.write();
+}
+bool da_streamline_starting() { return g_sl.start.joinable(); }
+bool da_streamline_dlssg()
+{
+    sl_settle();
+    return g_sl.device && g_sl.dlssg;
+}
+bool da_streamline_dlssg_next_start()
+{
+    sl_settle();
+    return g_sl.dlssgNextStart;
+}
 u32 da_streamline_dlssg_max() { return da_streamline_dlssg() ? g_sl.dlssgMax : 0; }
 bool da_streamline_hags() { return g_sl.hags; }
 
@@ -851,4 +1076,4 @@ void da_sl_report(pcstr what, sl::Result result)
     reported.emplace_back(what, result);
     Msg("! [Streamline] %s failed: %s", what, sl_result_text(result));
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

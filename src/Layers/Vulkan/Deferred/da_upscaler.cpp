@@ -9,7 +9,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -318,4 +318,4 @@ float da_upscaler_mip_bias()
     const float scale = std::log2(float(Device.dwRenderWidth) / float(Device.dwWidth));
     return up.kind == UpscalerKind::XeSS ? scale : scale - 1.f;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

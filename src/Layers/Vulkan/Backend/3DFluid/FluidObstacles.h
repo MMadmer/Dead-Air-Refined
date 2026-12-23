@@ -4,7 +4,7 @@ class IPhysicsShell;
 class IPhysicsElement;
 class IPhysicsGeometry;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CFluidGrid;
 class CFluidData;
@@ -52,4 +52,4 @@ private:
     xr_vector<const IPhysicsShell*> m_lstShells;
     xr_vector<const IPhysicsElement*> m_lstElements;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

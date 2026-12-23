@@ -82,7 +82,4 @@ private:
     IC T& back() { return current_block[block_position - 1]; }
     IC T& back_pointer() { return current_block + block_position - 1; }
     IC T& operator[](u32 position) { return *pointer(position); }
-    // What is xr_allocator_t? This two methods are unused
-    //IC void construct(u32 position) { xr_allocator_t<T>().construct(pointer(position)); }
-    //IC void construct_back() { xr_allocator_t<T>().construct(back_pointer()); }
 };

@@ -6,7 +6,7 @@
 // answers "off".
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class CRenderTarget;
@@ -83,4 +83,4 @@ extern float ps_r__vrs_edge;
 int da_vrs_requested_mode();
 int da_vrs_frame_mode();
 gvk::Texture2D* da_vrs_frame_image();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

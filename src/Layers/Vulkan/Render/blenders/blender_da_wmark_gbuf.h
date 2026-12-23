@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The decals' share of the G-buffer (WallmarksEngine.cpp, da_wmark_gbuf.ps): a wallmark's texture shapes the surface's
 // normal and gloss under it, blended by its coverage. Created per wallmark texture.
@@ -14,4 +14,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

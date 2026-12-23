@@ -1,4 +1,4 @@
-add_library(xrCDB)
+add_library(xrCDB OBJECT)
 
 target_sources_grouped(
     TARGET xrCDB
@@ -34,6 +34,9 @@ target_sources_grouped(
     xrCDB_Collector.cpp
     xrCDB_frustum.cpp
     xrCDB_ray.cpp
+    xrCDB_tree.cpp
+    xrCDB_tree.h
+    ray_box.h
 )
 
 target_include_directories(xrCDB
@@ -46,28 +49,10 @@ target_include_directories(xrCDB
 target_link_libraries(xrCDB
     PRIVATE
     xrCore
-    xrMiscMath
-    xrOPCODE
-    xrAPI
     xrVoxel
-)
-
-target_compile_definitions(xrCDB
-    PRIVATE
-    XRCDB_EXPORTS
-)
-
-set_target_properties(xrCDB PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrCDB
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrCDB LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

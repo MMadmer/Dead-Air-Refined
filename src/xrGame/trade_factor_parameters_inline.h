@@ -13,7 +13,7 @@ IC void CTradeFactorParameters::clear() { m_factors.clear(); }
 IC void CTradeFactorParameters::enable(const shared_str& section, const CTradeFactors& factors)
 {
     VERIFY(m_factors.find(section) == m_factors.end());
-    m_factors.emplace(section, factors);
+    m_factors.insert_or_assign(section, factors);
 }
 
 IC bool CTradeFactorParameters::enabled(const shared_str& section) const

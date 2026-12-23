@@ -2,7 +2,7 @@
 
 #include "FluidEmitters.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CFluidData
 {
@@ -206,4 +206,4 @@ private:
     //	Not owned: the effect that built it keeps it alive.
     gvk::Texture3D* m_pStaticObstacles{};
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

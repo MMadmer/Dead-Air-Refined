@@ -2,7 +2,7 @@
 
 #include "xrUICore/SpinBox/UICustomSpin.h"
 
-class XRUICORE_API CUISpinNum final : public CUICustomSpin
+class CUISpinNum final : public CUICustomSpin
 {
 public:
     CUISpinNum() = default;
@@ -39,7 +39,7 @@ protected:
     int m_opt_backup_value{};
 };
 
-class XRUICORE_API CUISpinFlt final : public CUICustomSpin
+class CUISpinFlt final : public CUICustomSpin
 {
 public:
     CUISpinFlt() = default;

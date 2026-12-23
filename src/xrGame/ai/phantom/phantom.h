@@ -30,7 +30,7 @@ private:
 
     void UpdateFlyMedia();
 
-    fastdelegate::FastDelegate0<> UpdateEvent;
+    Delegate<void()> UpdateEvent;
 
 private:
     struct SStateData

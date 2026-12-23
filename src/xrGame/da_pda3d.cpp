@@ -15,11 +15,11 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 
-extern ENGINE_API Fvector4 g_pda_screen_affects;
-extern ENGINE_API Fvector4 g_pda_screen_rect;
-extern ENGINE_API Fvector4 g_pda_taa_bbox;
-extern ENGINE_API float psHUD_FOV;
-extern ENGINE_API float g_hud_mirror;
+extern Fvector4 g_pda_screen_affects;
+extern Fvector4 g_pda_screen_rect;
+extern Fvector4 g_pda_taa_bbox;
+extern float psHUD_FOV;
+extern float g_hud_mirror;
 
 int g_pda3d_dbg = 0;
 

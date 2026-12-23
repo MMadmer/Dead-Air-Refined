@@ -544,7 +544,7 @@ void CUIListWnd::Update()
     {
         const auto parentItem = focused->GetWindowBeforeParent(this);
 
-        const auto listItem = dynamic_cast<CUIListItem*>(parentItem);
+        const auto listItem = smart_cast<CUIListItem*>(parentItem);
         const auto currentSelectedItem = GetItem(GetSelectedItem());
 
         if (listItem && listItem != currentSelectedItem)

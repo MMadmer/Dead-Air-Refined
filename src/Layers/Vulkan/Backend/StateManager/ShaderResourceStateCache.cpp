@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "ShaderResourceStateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CShaderResourceStateCache::CShaderResourceStateCache() { ResetDeviceState(); }
 void CShaderResourceStateCache::ResetDeviceState()
@@ -222,4 +222,4 @@ void CShaderResourceStateCache::SetCSResource(u32 uiSlot, gvk::ShaderResourceVie
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

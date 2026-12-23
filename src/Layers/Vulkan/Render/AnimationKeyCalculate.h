@@ -2,16 +2,46 @@
 
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 
-//------------------------------------------------------------------------------
-// calculate
-//------------------------------------------------------------------------------
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
+// Spherical interpolation without trigonometry: the series of D. Eberly, "A Fast and Accurate Algorithm for Computing
+// SLERP", eight terms for the shares of both ends at once. It is off by 2e-5 at most, for two keys a right angle apart,
+// and by less than the step of a stored key for neighbours in a clip.
+ICF __m128 Slerp(const __m128 from, __m128 to, const float t)
+{
+    constexpr float last = 1.90110745351730037f;
+    static constexpr float u[8] = { 1.f / (1 * 3), 1.f / (2 * 5), 1.f / (3 * 7), 1.f / (4 * 9), 1.f / (5 * 11),
+        1.f / (6 * 13), 1.f / (7 * 15), last / (8 * 17) };
+    static constexpr float v[8] = { 1.f / 3, 2.f / 5, 3.f / 7, 4.f / 9, 5.f / 11, 6.f / 13, 7.f / 15, last * 8 / 17 };
+
+    __m128 cosine = _mm_mul_ps(from, to);
+    cosine = _mm_add_ps(cosine, _mm_movehl_ps(cosine, cosine));
+    cosine = _mm_add_ss(cosine, _mm_shuffle_ps(cosine, cosine, _MM_SHUFFLE(1, 1, 1, 1)));
+    cosine = _mm_shuffle_ps(cosine, cosine, _MM_SHUFFLE(0, 0, 0, 0));
+    // The shorter way round.
+    const __m128 sign = _mm_and_ps(cosine, _mm_set1_ps(-0.f));
+    to = _mm_xor_ps(to, sign);
+
+    const __m128 one = _mm_set1_ps(1.f);
+    const __m128 less = _mm_sub_ps(_mm_xor_ps(cosine, sign), one);
+    const __m128 share = _mm_setr_ps(1.f - t, t, 0.f, 0.f);
+    const __m128 square = _mm_mul_ps(share, share);
+    __m128 series = one;
+    for (int i = 7; i >= 0; --i)
+    {
+        const __m128 term = _mm_mul_ps(_mm_sub_ps(_mm_mul_ps(_mm_set1_ps(u[i]), square), _mm_set1_ps(v[i])), less);
+        series = _mm_add_ps(one, _mm_mul_ps(term, series));
+    }
+    const __m128 weights = _mm_mul_ps(share, series);
+    return _mm_add_ps(_mm_mul_ps(from, _mm_shuffle_ps(weights, weights, _MM_SHUFFLE(0, 0, 0, 0))),
+        _mm_mul_ps(to, _mm_shuffle_ps(weights, weights, _MM_SHUFFLE(1, 1, 1, 1))));
+}
+
 IC void KEY_Interp(CKey& D, const CKey& K1, const CKey& K2, float delta)
 {
     VERIFY(_valid(delta));
     VERIFY(delta >= 0.f && delta <= 1.f);
-    D.Q.slerp(K1.Q, K2.Q, delta);
+    _mm_storeu_ps(&D.Q.x, Slerp(_mm_loadu_ps(&K1.Q.x), _mm_loadu_ps(&K2.Q.x), delta));
     D.T.lerp(K1.T, K2.T, delta);
 }
 struct ConsistantKey
@@ -36,13 +66,14 @@ IC void MakeKeysSelected(ConsistantKey* keys, int count)
     std::sort(keys, keys + count);
 }
 
-IC void QR2Quat(const CKeyQR& K, Fquaternion& Q)
+ICF __m128 QR2Quat(const CKeyQR& K)
 {
-    Q.x = float(K.x) * KEY_QuantI;
-    Q.y = float(K.y) * KEY_QuantI;
-    Q.z = float(K.z) * KEY_QuantI;
-    Q.w = float(K.w) * KEY_QuantI;
+    const __m128i packed = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(&K));
+    const __m128i wide = _mm_srai_epi32(_mm_unpacklo_epi16(packed, packed), 16);
+    return _mm_mul_ps(_mm_cvtepi32_ps(wide), _mm_set1_ps(KEY_QuantI));
 }
+
+IC void QR2Quat(const CKeyQR& K, Fquaternion& Q) { _mm_storeu_ps(&Q.x, QR2Quat(K)); }
 
 IC void QT8_2T(const CKeyQT8& K, const CMotion& M, Fvector& T)
 {
@@ -80,12 +111,8 @@ IC void Dequantize(CKey& K, const CBlend& BD, const CMotion& M)
     }
     else
     {
-        const CKeyQR* K1r = &M._keysR[currentFrame];
-        const CKeyQR* K2r = &M._keysR[nextFrame];
-        Fquaternion Q1, Q2;
-        QR2Quat(*K1r, Q1);
-        QR2Quat(*K2r, Q2);
-        D->Q.slerp(Q1, Q2, clampr(delta, 0.f, 1.f));
+        const __m128 q = Slerp(QR2Quat(M._keysR[currentFrame]), QR2Quat(M._keysR[nextFrame]), clampr(delta, 0.f, 1.f));
+        _mm_storeu_ps(&D->Q.x, q);
     }
 
     // translate
@@ -109,46 +136,7 @@ IC void Dequantize(CKey& K, const CBlend& BD, const CMotion& M)
             QT8_2T(*K2t, M, T2);
         }
         D->T.lerp(T1, T2, delta);
-        /*
-        if ((_abs(D->T.y)>10000) || (_abs(D->T.x)>10000) || (_abs(D->T.z)>10000))
-        {
-        Log("xxx");
-        Log("Blend--------");
-        Log("blendAmount", B->blendAmount);
-        Log("timeCurrent", B->timeCurrent);
-        Log("timeTotal", B->timeTotal);
-        Log("bone_or_part", B->bone_or_part);
-
-        Log("blendAccrue", B->blendAccrue);
-        Log("blendFalloff", B->blendFalloff);
-        Log("blendPower", B->blendPower);
-        Log("speed", B->speed);
-        Log("playing", B->playing);
-        Log("stop_at_end", B->stop_at_end);
-        Log("motionID", (u32)B->motionID.idx);
-        Log("blend", B->blend);
-
-        Log("dwFrame", B->dwFrame);
-        Log("Device.dwFrame", Device.dwFrame);
-        Log("Blend-------end");
-
-        Log("Bone",LL_BoneName_dbg(SelfID));
-        Log("parent",*parent);
-        Msg("K1t %d,%d,%d",K1t->x,K1t->y,K1t->z);
-        Msg("K2t %d,%d,%d",K2t->x,K2t->y,K2t->z);
-
-        Log("count",count);
-        Log("time",time);
-        Log("frame",frame);
-        Log("T1",T1);
-        Log("T2",T2);
-        Log("delta",delta);
-        Log("Dt",D->T);
-        VERIFY(0);
-
-        }
-        */
-    } // if (M.test_flag(flTKeyPresent))
+    }
     else
     {
         D->T.set(M._initT);
@@ -177,8 +165,6 @@ IC void MixInterlerp(CKey& Result, const CKey* R, const CBlend* const BA[MAX_BLE
             w = 0;
         else
             w = w1 / ws;
-#ifdef DEBUG
-#endif
         KEY_Interp(Result, R[0], R[1], clampr(w, 0.f, 1.f));
     }
     break;
@@ -204,9 +190,6 @@ IC void MixInterlerp(CKey& Result, const CKey* R, const CBlend* const BA[MAX_BLE
 
             clampr(d, 0.f, 1.f);
 
-#ifdef DEBUG
-#endif
-
             KEY_Interp(Result, tmp, *S[cnt].K, d);
             tmp = Result;
         }
@@ -224,11 +207,6 @@ IC void key_sub(CKey& rk, const CKey& k0, const CKey& k1) // sub right
     rk.T.sub(k0.T, k1.T);
 }
 
-IC void key_identity(CKey& k)
-{
-    k.Q.identity();
-    k.T.set(0, 0, 0);
-}
 IC void key_add(CKey& res, const CKey& k0, const CKey& k1) // add right
 {
     res.Q.set(Fquaternion().mul(k0.Q, k1.Q));
@@ -264,39 +242,6 @@ IC void keys_substruct(CKey* R, const CKey* BR, int b_count)
     }
 }
 
-IC void q_scalem(Fmatrix& m, float v)
-{
-    Fquaternion q;
-    q.set(m);
-    q_scale(q, v);
-    m.rotation(q);
-}
-
-// sclale base' * q by scale_factor returns result in matrix  m_res
-IC void q_scale_vs_basem(Fmatrix& m_res, const Fquaternion& q, const Fquaternion& base, float scale_factor)
-{
-    Fmatrix mb, imb;
-    mb.rotation(base);
-    imb.invert(mb);
-
-    Fmatrix m;
-    m.rotation(q);
-    m_res.mul(imb, m);
-    q_scalem(m_res, scale_factor);
-}
-
-IC void q_add_scaled_basem(
-    Fquaternion& q, const Fquaternion& base, const Fquaternion& q0, const Fquaternion& q1, float v1)
-{
-    Fmatrix m0;
-    m0.rotation(q0);
-    Fmatrix m, ml1;
-    q_scale_vs_basem(ml1, q1, base, v1);
-    m.mul(m0, ml1);
-    q.set(m);
-    q.normalize();
-}
-
 IC float DET(const Fmatrix& a)
 {
     return ((a._11 * (a._22 * a._33 - a._23 * a._32) - a._12 * (a._21 * a._33 - a._23 * a._31) +
@@ -309,31 +254,6 @@ IC bool check_scale(const Fmatrix& m)
     return (0.8f < det && det < 1.3f);
 }
 
-IC bool check_scale(const Fquaternion& q)
-{
-    Fmatrix m;
-    m.rotation(q);
-    return check_scale(m);
-}
-
-IC void MixFactors(float* F, int b_count)
-{
-    float sum = 0;
-    for (int i = 0; i < b_count; i++)
-        sum += F[i];
-    for (int i2 = 0; i2 < b_count; i2++)
-        F[i2] /= sum;
-}
-IC void MixinAdd(CKey& Result, const CKey* R, const float* BA, int b_count)
-{
-    for (int i = 0; i < b_count; i++)
-        key_mad(Result, Result, R[i], BA[i]);
-}
-IC void MixAdd(CKey& Result, const CKey* R, const float* BA, int b_count)
-{
-    key_identity(Result);
-    MixinAdd(Result, R, BA, b_count);
-}
 IC void process_single_channel(
     CKey& Result, const animation::channel_def& /*ch*/, const CKey* R, const CBlend* const BA[MAX_BLENDED], int b_count)
 {
@@ -361,4 +281,4 @@ IC void MixChannels(CKey& Result, const CKey* R, const animation::channel_def* B
     VERIFY(_valid(Result.T));
     VERIFY(_valid(Result.Q));
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

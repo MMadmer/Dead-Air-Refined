@@ -10,7 +10,7 @@
 #define RAT_STATE_MANAGER_H_INCLUDED
 
 #include "Common/Noncopyable.hpp"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 class rat_state_base;
 class CAI_Rat;
@@ -19,7 +19,7 @@ class rat_state_manager : private Noncopyable
 {
 private:
     using state_id_type = u32;
-    using States = AssociativeVector<state_id_type, rat_state_base*>;
+    using States = xr_flat_map<state_id_type, rat_state_base*>;
     using Stack = xr_stack<state_id_type>;
 
 private:

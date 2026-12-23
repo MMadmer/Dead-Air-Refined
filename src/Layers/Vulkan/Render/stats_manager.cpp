@@ -7,7 +7,7 @@
 #include "stdafx.h"
 #include "stats_manager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location)
 {
@@ -214,4 +214,4 @@ u32 get_format_pixel_size(gvk::Format format)
         // Do not consider extraordinary formats.
         return 0;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

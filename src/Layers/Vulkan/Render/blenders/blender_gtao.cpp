@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "blender_gtao.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // da_fullscreen is our own fullscreen VS whose input layout matches the FVF::F_TL quad the
 // phase draws - the stock stubs silently drop mismatched draws. Texture names resolve lazily
@@ -68,4 +68,4 @@ void CBlender_gtao::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

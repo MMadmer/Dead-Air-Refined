@@ -8,16 +8,6 @@
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/RenderFactory.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define MTL_EXPORT_API
-#else
-#   ifdef XRMTL_LIB_EXPORTS
-#       define MTL_EXPORT_API XR_EXPORT
-#   else
-#       define MTL_EXPORT_API XR_IMPORT
-#   endif
-#endif
-
 constexpr u32 GAMEMTLS_CHUNK_VERSION      = 0x1000;
 constexpr u32 GAMEMTLS_CHUNK_AUTOINC      = 0x1001;
 constexpr u32 GAMEMTLS_CHUNK_MTLS         = 0x1002;
@@ -73,7 +63,7 @@ enum EGameMtlVersion : s32
 class IReader;
 class IWriter;
 
-struct MTL_EXPORT_API SGameMtl
+struct SGameMtl
 {
     friend class CGameMtlLibrary;
 
@@ -142,7 +132,7 @@ public:
 
 };
 
-struct MTL_EXPORT_API SGameMtlPair
+struct SGameMtlPair
 {
     friend class CGameMtlLibrary;
 
@@ -220,7 +210,7 @@ public:
 using GameMtlPairVec = xr_vector<SGameMtlPair*>;
 using GameMtlPairIt = GameMtlPairVec::iterator;
 
-class MTL_EXPORT_API CGameMtlLibrary
+class CGameMtlLibrary
 {
 private:
     int material_index;
@@ -230,7 +220,6 @@ private:
     GameMtlPairVec material_pairs;
     GameMtlPairVec material_pairs_rt;
 
-    u32 m_library_crc32{};
     EGameMtlVersion m_version{};
 
     // Materials the game makes itself after the library (GameMtlLib_Engine.cpp): the frozen water.
@@ -242,7 +231,6 @@ public:
 
     void Unload()
     {
-        m_library_crc32 = 0;
         material_pairs_rt.clear();
         for (auto& mtl : materials)
             xr_delete(mtl);
@@ -390,15 +378,9 @@ public:
         return m_version;
     }
 
-	[[nodiscard]]
-	auto GetLibraryCrc32() const noexcept
-	{
-		return m_library_crc32;
-	}
-
     // IO routines
     void Load();
     bool Save();
 };
 
-extern MTL_EXPORT_API CGameMtlLibrary GMLib;
+extern CGameMtlLibrary GMLib;

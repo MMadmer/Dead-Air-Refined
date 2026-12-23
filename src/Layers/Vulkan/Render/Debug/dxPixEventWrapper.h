@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 #   define PIX_EVENT(Name) dxPixEventWrapper pixEvent##Name(RCache,L ## #Name)
 #   define PIX_EVENT_CTX(C,Name) dxPixEventWrapper pixEvent##Name(C,L ## #Name)
@@ -16,4 +16,4 @@ public:
     }
     ~dxPixEventWrapper() { cmd_list.gpu_mark_end(); }
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

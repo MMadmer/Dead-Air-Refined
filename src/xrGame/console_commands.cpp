@@ -20,7 +20,6 @@
 #include "xrMessages.h"
 #include "xrServer.h"
 #include "Level.h"
-#include "xrScriptEngine/script_debugger.hpp"
 #include "ai_debug.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
@@ -112,15 +111,12 @@ extern int g_dar_rain_douses_fires;
 // ui/UITalkDialogWnd.cpp - where the dialog window stands.
 extern int g_dar_dialog_position;
 
-extern void show_smart_cast_stats();
-extern void clear_smart_cast_stats();
-extern void release_smart_cast_stats();
 
 extern u64 g_qwStartGameTime;
 
-ENGINE_API
+
 extern float psHUD_FOV;
-ENGINE_API
+
 extern float psHUD_FOV_def;
 extern float psSqueezeVelocity;
 extern int psLUA_GCSTEP;
@@ -149,7 +145,7 @@ int g_auto_continue_on_load = 1;
 int g_keypress_on_start_legacy = 1;
 int g_infinite_bolts = 1;
 
-ENGINE_API extern float g_console_sensitive;
+extern float g_console_sensitive;
 
 //Alundaio
 extern BOOL g_ai_die_in_anomaly;
@@ -1782,50 +1778,6 @@ public:
     }
 };
 
-#if defined(USE_DEBUGGER)
-class CCC_ScriptDbg : public IConsole_Command
-{
-public:
-    CCC_ScriptDbg(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override
-    {
-        if (strstr(cName, "script_debug_break") == cName)
-        {
-            CScriptDebugger* d = GEnv.ScriptEngine->debugger();
-            if (d)
-            {
-                if (d->Active())
-                    d->initiateDebugBreak();
-                else
-                    Msg("Script debugger not active.");
-            }
-            else
-                Msg("Script debugger not present.");
-        }
-        else if (strstr(cName, "script_debug_stop") == cName)
-        {
-            GEnv.ScriptEngine->stopDebugger();
-        }
-        else if (strstr(cName, "script_debug_restart") == cName)
-        {
-            GEnv.ScriptEngine->restartDebugger();
-        };
-    };
-
-    void Info(TInfo& I) override
-    {
-        if (strstr(cName, "script_debug_break") == cName)
-            xr_strcpy(I, "initiate script debugger [DebugBreak] command");
-
-        else if (strstr(cName, "script_debug_stop") == cName)
-            xr_strcpy(I, "stop script debugger activity");
-
-        else if (strstr(cName, "script_debug_restart") == cName)
-            xr_strcpy(I, "restarts script debugger or start if no script debugger presents");
-    }
-};
-#endif // #if defined(USE_DEBUGGER)
-
 class CCC_DumpInfos : public IConsole_Command
 {
 public:
@@ -2044,15 +1996,6 @@ public:
 
 #ifdef DEBUG
 
-struct CCC_ShowSmartCastStats : public IConsole_Command
-{
-    CCC_ShowSmartCastStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override { show_smart_cast_stats(); }
-};
-
-struct CCC_ClearSmartCastStats : public IConsole_Command
-{
-    CCC_ClearSmartCastStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(LPCSTR args) override { clear_smart_cast_stats(); }
 };
 
@@ -3456,7 +3399,7 @@ public:
                 // 0..1 across, -1..2 when it spills past the edges.
                 if (IRenderVisual* v = it->m_model ? it->m_model->dcast_RenderVisual() : nullptr)
                 {
-                    extern ENGINE_API float psHUD_FOV;
+                    extern float psHUD_FOV;
                     Fmatrix proj, view_proj, to_clip;
                     proj.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, 0.05f, 100.f);
                     view_proj.mul(proj, Device.mView);
@@ -4137,11 +4080,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "ai_dbg_inactive_time", &g_AI_inactive_time, 0, 1000000);
 
     CMD1(CCC_DebugNode, "ai_dbg_node");
-#if defined(USE_DEBUGGER)
-    CMD1(CCC_ScriptDbg, "script_debug_break");
-    CMD1(CCC_ScriptDbg, "script_debug_stop");
-    CMD1(CCC_ScriptDbg, "script_debug_restart");
-#endif // #if defined(USE_DEBUGGER)
 
     CMD1(CCC_ShowMonsterInfo, "ai_monster_info");
     CMD1(CCC_DebugFonts, "debug_fonts");
@@ -4212,8 +4150,6 @@ void CCC_RegisterCommands()
     CMD1(CCC_CleanupTasks, "dbg_cleanup_tasks");
 
 #ifdef DEBUG
-    CMD1(CCC_ShowSmartCastStats, "show_smart_cast_stats");
-    CMD1(CCC_ClearSmartCastStats, "clear_smart_cast_stats");
 
     CMD3(CCC_Mask, "dbg_draw_actor_alive", &dbg_net_Draw_Flags, dbg_draw_actor_alive);
     CMD3(CCC_Mask, "dbg_draw_actor_dead", &dbg_net_Draw_Flags, dbg_draw_actor_dead);
@@ -4293,10 +4229,10 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
     extern BOOL debug_character_material_load;
     CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
-    extern XRPHYSICS_API BOOL dbg_draw_camera_collision;
+    extern BOOL dbg_draw_camera_collision;
     CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
-    extern XRPHYSICS_API float camera_collision_character_skin_depth;
-    extern XRPHYSICS_API float camera_collision_character_shift_z;
+    extern float camera_collision_character_skin_depth;
+    extern float camera_collision_character_shift_z;
     CMD4(CCC_Float, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
     CMD4(CCC_Float, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
     extern BOOL dbg_draw_animation_movement_controller;

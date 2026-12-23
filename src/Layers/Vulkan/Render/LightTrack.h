@@ -4,7 +4,7 @@
 
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 const float lt_inc = 4.f;
 const float lt_dec = 2.f;
@@ -139,4 +139,4 @@ private:
     //	Updates only if makes a desizion that update is necessary
     void smart_update(IRenderable* O);
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

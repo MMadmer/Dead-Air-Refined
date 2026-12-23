@@ -237,6 +237,9 @@ struct Api
 // after a teardown reloads it).
 extern Api g_vk;
 
+// An SDK's proxies in place of the driver's calls (they forward to the driver), the swap chain's behind the gate.
+void TakeDeviceCalls(void* (*deviceProc)(const char* name));
+
 // Result text for logs ("VK_ERROR_DEVICE_LOST").
 const char* ResultText(VkResult result);
 } // namespace gvk::impl

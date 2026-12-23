@@ -1,6 +1,6 @@
 #pragma once
 
-class XRUICORE_API UIStyleManager : Noncopyable
+class UIStyleManager : Noncopyable
 {
     static constexpr u32 DEFAULT_STYLE_ID = 0;
 
@@ -42,4 +42,4 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-XRUICORE_API extern UIStyleManager* UIStyles;
+extern UIStyleManager* UIStyles;

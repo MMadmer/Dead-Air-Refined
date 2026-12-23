@@ -4,13 +4,13 @@
 #include <shared_mutex>
 
 #ifdef DEBUG
-extern ENGINE_API BOOL debug_destroy;
+extern BOOL debug_destroy;
 #endif
 
 class IGameObject;
 class NET_Packet;
 
-class ENGINE_API CObjectList
+class CObjectList
 {
 public:
     struct ObjectUpdateStatistics
@@ -52,7 +52,7 @@ private:
     u32 statsFrame;
 
 public:
-    using RELCASE_CALLBACK = fastdelegate::FastDelegate1<IGameObject*>;
+    using RELCASE_CALLBACK = Delegate<void(IGameObject*)>;
     struct SRelcasePair
     {
         int* m_ID;

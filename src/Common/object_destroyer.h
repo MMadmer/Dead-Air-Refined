@@ -23,7 +23,7 @@ struct CDestroyer
     template <typename T, int size>
     static void delete_data(svector<T, size>& data)
     {
-        for (auto& it : data)
+        for (auto&& it : data)
             delete_data(it);
         data.clear();
     }
@@ -38,21 +38,21 @@ struct CDestroyer
     template <typename T1, typename T2>
     static void delete_data(std::queue<T1, T2>& data)
     {
-        for (auto& it : data)
+        for (auto&& it : data)
             delete_data(it);
     }
 
     template <template <typename TX1, typename TX2> class T1, typename T2, typename T3>
     static void delete_data(T1<T2, T3>& data, bool)
     {
-        for (auto& it : data)
+        for (auto&& it : data)
             delete_data(it);
     }
 
     template <template <typename TX1, typename TX2, typename TX3> class T1, typename T2, typename T3, typename T4>
     static void delete_data(T1<T2, T3, T4>& data, bool)
     {
-        for (auto& it : data)
+        for (auto&& it : data)
             delete_data(it);
     }
 
@@ -106,7 +106,7 @@ struct CDestroyer
         template <typename T>
         static void delete_data(T& data)
         {
-            for (auto& it : data)
+            for (auto&& it : data)
                 CDestroyer::delete_data(it);
             data.clear();
         }

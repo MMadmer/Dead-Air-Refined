@@ -109,16 +109,6 @@ void CScriptEntity::SetScriptControl(const bool bScriptControl, shared_str caSci
 
     m_bScriptControl = bScriptControl;
     m_caScriptName = caSciptName;
-    /*
-    #ifdef DEBUG
-        if (bScriptControl)
-            GEnv.ScriptEngine->script_log			(ScriptStorage::eLuaMessageTypeInfo,"Script %s set object %s
-    under its control",*caSciptName,*object().cName());
-        else
-            GEnv.ScriptEngine->script_log			(ScriptStorage::eLuaMessageTypeInfo,"Script %s freed object %s
-    from its control",*caSciptName,*object().cName());
-    #endif
-    */
     if (!bScriptControl)
         ResetScriptData(this);
 }
@@ -238,9 +228,6 @@ void CScriptEntity::ProcessScripts()
         l_tpEntityAction = m_tpActionQueue.front();
         VERIFY(l_tpEntityAction);
 #ifdef _DEBUG
-//		if (!xr_strcmp("m_stalker_wounded",*object().cName()))
-//			Msg			("%6d Processing action :
-//%s",Device.dwTimeGlobal,*l_tpEntityAction->m_tAnimationAction.m_caAnimationToPlay);
 #endif
 
         if (m_tpCurrentEntityAction != l_tpEntityAction)
@@ -252,9 +239,6 @@ void CScriptEntity::ProcessScripts()
             break;
 
 #ifdef _DEBUG
-//		if (!xr_strcmp("m_stalker_wounded",*object().cName()))
-//			Msg			("%6d Action completed :
-//%s",Device.dwTimeGlobal,*l_tpEntityAction->m_tAnimationAction.m_caAnimationToPlay);
 #endif
 
         vfFinishAction(l_tpEntityAction);
@@ -626,9 +610,6 @@ bool CScriptEntity::bfScriptAnimation()
             return (true);
 
 #ifdef DEBUG
-// if (!xr_strcmp("m_stalker_wounded",*object().cName()))
-//	Msg				("%6d Playing animation : %s , Object
-//%s",Device.dwTimeGlobal,*GetCurrentAction()->m_tAnimationAction.m_caAnimationToPlay, *object().cName());
 #endif
         m_tpScriptAnimation = m_tpNextAnimation;
         IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(object().Visual());

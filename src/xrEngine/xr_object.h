@@ -100,41 +100,6 @@ public:
     using CScriptCallbackExVoid = CScriptCallbackEx<void>;
 
     ~IGameObject() override = 0;
-// derived interfaces: some functions declared as final in base classes
-// IFactoryObject
-// virtual CLASS_ID &GetClassId() override = 0;
-// virtual IFactoryObject *_construct() override = 0;
-// ~IFactoryObject
-// ISpatial
-// virtual bool spatial_inside() override = 0;
-// virtual void spatial_register() override = 0;
-// virtual void spatial_unregister() override = 0;
-// virtual void spatial_move() override = 0;
-// virtual Fvector spatial_sector_point() override = 0;
-// virtual void spatial_updatesector() override = 0;
-// virtual IGameObject *dcast_GameObject() override = 0;
-// virtual Feel::Sound *dcast_FeelSound() override = 0;
-// virtual IRenderable *dcast_Renderable() override = 0;
-// virtual IRender_Light *dcast_Light() override = 0;
-// ~ISpatial
-// IScheduled
-// virtual SchedulerData &GetSchedulerData() override = 0;
-// virtual float shedule_Scale() override = 0;
-// virtual void shedule_Update(u32 dt) override = 0; // Called by sheduler
-// virtual shared_str shedule_Name() const override = 0;
-// virtual bool shedule_Needed() override = 0;
-// ~ISheduled
-// IRenderable
-// virtual RenderData &GetRenderData() override = 0;
-// virtual void renderable_Render(IRenderable* root) override = 0;
-// virtual IRender_ObjectSpecific *renderable_ROS() override = 0;
-// virtual bool renderable_ShadowGenerate() override = 0;
-// virtual bool renderable_ShadowReceive() override = 0;
-// ~IRenderable
-// ICollidable
-// virtual void SetCForm(ICollisionForm *cform) override = 0;
-// virtual ICollisionForm *GetCForm() const override = 0;
-// ~ICollidable
 #ifdef DEBUG
     virtual u32 GetDbgUpdateFrame() const = 0;
     virtual void SetDbgUpdateFrame(u32 value) = 0;

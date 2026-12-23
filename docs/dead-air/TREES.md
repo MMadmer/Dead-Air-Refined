@@ -33,7 +33,7 @@ their species pick, `SHRUBS.md`), `da_st9.{h,cpp}` (the
 `da_tree_mesh_leaf_vs.h`) under the shrubs' pixel shaders (`da_shrub_wood_solid.ps`, `da_shrub_wood_far.ps`,
 `da_shrub_leaf.ps`, `da_shrub_leaf_shadow.ps`), `r3/da_tree_mesh_cut.cs` (the view's cut), `r3/da_tree_bake*` (the
 bake), the stock `lod.vs` with `r3/da_tree_lod.ps` (the billboards). Hooks: `r2_loader.cpp`, `r2_R_calculate.cpp`,
-`r2_R_render.cpp`, `render_phase_sun.cpp`, `render_phase_sun_old.cpp`, `r2_R_lights.cpp`, `r3_R_rain.cpp`
+`r2_R_render.cpp`, `render_phase_sun.cpp`, `r2_R_lights.cpp`, `r3_R_rain.cpp`
 (`src/Layers/Vulkan/Deferred/Base`), `da_rt_scene.cpp` (the ray tracing stand-ins). Tools: `tools/trees/`.
 
 ## The vegetation core
@@ -105,7 +105,7 @@ A module gives a level it brings a community of its own by a `.ltxp` patch of `d
 `[tree_community_<module>_<name>]` - any name after the prefix that is not a number - takes a free slot after the
 numbered ones (64 in all), its name the section's unless `name` says another, and `[tree_levels]` names it for the level.
 
-A placement's species (`TreePopulation::pick_species`, by its place's hash):
+A placement's species (`Plants::pick_species`, by its place's hash):
 
 - A `habitat` kind - a generic broadleaf card, most of the stock's trees - draws from the level's community by share,
   every tree for itself.
@@ -136,7 +136,7 @@ A placement's species (`TreePopulation::pick_species`, by its place's hash):
     its leaves withered through the winter - its last to fall by its autumn order -, from their fall to its next bud
     break, in the dead colour.
 - **Flowers, fruit and catkins** (`da_tree_mesh_bloom.vs` under the shrubs' `da_shrub_bloom.ps`) grow where the species
-  bears them - beside its leaves, on sites chosen among the model's leaf anchors (`TreePopulation::build_meshes`, at most
+  bears them - beside its leaves, on sites chosen among the model's leaf anchors (`Plants::pack`, at most
   6000 of each a model): `bloom_share` of them bear flowers and then fruit, `catkin_share` catkins, the flowers from
   `bloom_from` of the crown's height up. Their shapes, sizes, colours and days are the species' keys, and an inflorescence
   is drawn floret by floret at the real size of its flowers (`bloom_floret`, `bloom_width`; `SHRUBS.md`, "Flowers"); the
@@ -150,12 +150,16 @@ A species names its models in `st_models = <name>.st9, ...`, the trees that grew
 trees of a closed stand (files of `meshes\da\trees`, the format in `tools/trees/FORMAT.md`, read by `da_st9::read`). A name that is no `.st9` there is logged and skipped; a species none
 of whose models is there is no species (`! [trees] data: species <id> has no SpeedTree model (st_models) in
 meshes\da\trees: it is no species`), and the kinds that would take it stay stock. The models of every species a
-level's trees may draw are read side by side on the task pool before the draw (`TreePopulation::read_models`); a file that cannot be read, or a model under half a metre tall, is refused with its reason (`! [trees]
+level's trees may draw are read side by side on the task pool before the draw (`Plants::read_level_models`), each made
+into its mesh and its collision by the task that read it (`pack`, `shape`) and let go at once: a model as the file has
+it is several times its mesh, and all of them together took five gigabytes. A file that cannot be read, or a model under
+twenty centimetres tall, is refused with its reason (`! [trees]
 st9 <name> refused: <reason>`) and is no model of its species. Up to eight levels of a file are kept (`kStLevels`).
 
-**One mesh a model.** Every template of one model and one season order (the species' `autumn_order`: a species and
-its variants share it) wears one mesh on the GPU, built on the task pool at the level's load
-(`TreePopulation::build_meshes`): the vertices of every level, wood and foliage apart, in the model's metres; the
+**One mesh a model.** Every template of one model and one look (`same_look`: the species' `autumn_order` and what its
+flowers, fruits and catkins say; a species and its variants share it) wears one mesh on the GPU, made when the model is
+read (`Plants::pack`) and streamed into the shared buffers piece by piece (`build_meshes`, `gvk::FillNewBuffer`): the
+vertices of every level, wood and foliage apart, in the model's metres; the
 tree's size is its transform's. A vertex (36 bytes, `pack_vertex`): the position,
 the wood's offset to its place at the next level (half floats), the occlusion, the flags (1 the file's binormal
 mirrored; the wood's bone order off the trunk in 2 bits and its radius in 5, 0.5 cm x 2^(k/3); the foliage's 2 the
@@ -381,7 +385,7 @@ foliage drawn from its mesh) and `da_trees_bb_mark` (cleared: its cells hold its
 
 ## Collision and climbing
 
-**The collision is the drawn tree's** (`TreePopulation::collide`, once a level load through `CObjectSpace::Edit`). Every
+**The collision is the drawn tree's** (`Plants::collide`, once a level load through `CObjectSpace::Edit`). Every
 triangle of a tree material in the level's collision goes to the stock tree it belongs to - among the trees whose
 boxes hold it, the one on whose stock trunk line (`[tree_trunks]`) it lies, else the nearest -; a replaced tree's
 triangles leave, and its model's wood comes in as prisms along its hull (eight sides a chain from 15 cm, else six),

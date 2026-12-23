@@ -22,16 +22,10 @@ CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 {
     m_spawn_name = "";
     seed(u32(CPU::QPC() & 0xffffffff));
-    m_game_graph = nullptr;
-    m_chunk = nullptr;
-    m_file = nullptr;
 }
 
 CALifeSpawnRegistry::~CALifeSpawnRegistry()
 {
-    xr_delete(m_game_graph);
-    if (m_chunk)
-        m_chunk->close();
     if (m_file)
         FS.r_close(m_file);
 }
@@ -145,23 +139,24 @@ void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)
     ai().patrol_path_storage(*chunk);
     chunk->close();
 
-    VERIFY(!m_chunk);
-    if (header().version() >= XRAI_VERSION_PRIQUEL)
-        m_chunk = file_stream.open_chunk(4);
-    else // XRAI_VERSION_SOC and below
-    {
-        string_path file_name;
-        FS.update_path(file_name, "$game_data$", GRAPH_NAME);
-        m_chunk = FS.r_open(file_name);
-    }
-    R_ASSERT2(m_chunk, "Spawn version mismatch - REBUILD SPAWN!");
+    chunk = file_stream.open_chunk(4);
+    R_ASSERT2(chunk, "Spawn version mismatch - REBUILD SPAWN!");
 
     // XMS P5: module levels join the graph here; base ids and guid unchanged
-    m_chunk = XmsGame::ComposeGameGraph(m_chunk);
-
     VERIFY(!m_game_graph);
-    m_game_graph = xr_new<CGameGraph>(*m_chunk);
-    ai().SetGameGraph(m_game_graph);
+    const auto read_table = [this](u32 level_id) { return read_cross_table(level_id); };
+    if (xr_vector<u8> composed; XmsGame::ComposeGameGraph(*chunk, composed))
+    {
+        IReader graph(composed.data(), composed.size());
+        m_game_graph = std::make_unique<CGameGraph>(graph, read_table);
+    }
+    else
+    {
+        chunk->rewind();
+        m_game_graph = std::make_unique<CGameGraph>(*chunk, read_table);
+    }
+    chunk->close();
+    ai().SetGameGraph(m_game_graph.get());
 
     R_ASSERT2((header().graph_guid() == ai().game_graph().header().guid()) || ignore_save_incompatibility(),
         "Spawn doesn't correspond to the graph : REBUILD SPAWN!");
@@ -175,6 +170,27 @@ void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)
     build_root_spawns();
 
     Msg("* %d spawn points are successfully loaded", m_spawns.vertex_count());
+}
+
+xr_vector<u8> CALifeSpawnRegistry::read_cross_table(const u32 level_id)
+{
+    xr_vector<u8> table;
+    if (!XmsGame::ComposedCrossTable(level_id, table))
+    {
+        // Another level under the same registry: the file is opened again.
+        if (!m_file)
+        {
+            string_path file_name;
+            FS.update_path(file_name, "$game_spawn$", m_spawn_name.c_str(), ".spawn");
+            m_file = FS.r_open(file_name);
+        }
+        IReader* graph = m_file->open_chunk(4);
+        table = CGameGraph::read_cross_table(*graph, level_id);
+        graph->close();
+    }
+    if (m_file)
+        FS.r_close(m_file);
+    return table;
 }
 
 void CALifeSpawnRegistry::save_updates(IWriter& stream)
@@ -265,6 +281,6 @@ void CALifeSpawnRegistry::build_story_spawns()
         if (object->m_spawn_story_id == INVALID_SPAWN_STORY_ID)
             continue;
 
-        m_spawn_story_ids.emplace(object->m_spawn_story_id, (*I).first);
+        m_spawn_story_ids.insert_or_assign(object->m_spawn_story_id, (*I).first);
     }
 }

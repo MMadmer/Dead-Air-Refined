@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // hack for dx9... That's it. I don't know if there's already DS64 format.
 // If true, then replace with another 4 chars
@@ -13,4 +13,4 @@ namespace TextureUtils
 gvk::Format ConvertTextureFormat(gvk::LegacyFormat dx9FMT);
 gvk::LegacyFormat ConvertTextureFormat(gvk::Format dx11FMT);
 } // namespace TextureUtils
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

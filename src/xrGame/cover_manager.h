@@ -10,7 +10,7 @@
 
 #include "xrEngine/profiler.h"
 #include "quadtree.h"
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 
 class CCoverPoint;
 
@@ -48,7 +48,7 @@ protected:
     xr_vector<u8> m_temp; // a byte each: several threads write it
     // A point taken off the map stays in memory until the level ends: somebody may hold it as the cover they chose.
     PointVector m_retired;
-    mutable xr_unordered_map<u32, CCoverPoint*> m_by_vertex; // made by the first update
+    mutable xr_flat_hash_map<u32, CCoverPoint*> m_by_vertex; // made by the first update
     bool edge_point(u32 index) const;
     mutable PointVector m_nearest;
 

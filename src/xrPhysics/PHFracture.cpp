@@ -156,11 +156,6 @@ void CPHFracturesHolder::PhTune(dBodyID body)
     // feedbacks for rest noncontact joints stored in m_feedbacks in runtime in this function and
     // and killed by destructor
 
-    // int dBodyGetNumJoints (dBodyID b);
-    // dJointID dBodyGetJoint (dBodyID, int index);
-    // dJointGetType
-    // dJointTypeContact
-
     int num = dBodyGetNumJoints(body);
     for (int i = 0; i < num; ++i)
     {

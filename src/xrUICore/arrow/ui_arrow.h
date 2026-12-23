@@ -1,7 +1,7 @@
 #pragma once
 #include "xrUICore/Static/UIStatic.h"
 
-class XRUICORE_API UI_Arrow final : public CUIStatic
+class UI_Arrow final : public CUIStatic
 {
 private:
     using inherited = CUIStatic;

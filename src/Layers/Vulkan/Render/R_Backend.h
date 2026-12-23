@@ -17,7 +17,7 @@
 
 #include "FVF.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 const u32 CULL_CCW = gvk::LEGACY_CULL_CCW;
 const u32 CULL_CW = gvk::LEGACY_CULL_CW;
@@ -52,7 +52,7 @@ struct R_statistics
 
 #pragma warning(push)
 #pragma warning(disable:4324)
-class ECORE_API CBackend
+class CBackend
 {
 public:
     enum
@@ -154,8 +154,6 @@ private:
 
     // Lists
     STextureList* T;
-    SMatrixList* M;
-    SConstantList* C;
 
     // Lists-expanded
     CTexture* textures_ps[CTexture::mtMaxPixelShaderTextures]; // stages
@@ -171,8 +169,6 @@ private:
     s8 last_texture_hs;
     s8 last_texture_ds;
     s8 last_texture_cs;
-
-    CMatrix* matrices[8]{}; // matrices are supported only for FFP
 
 public:
     struct _stats
@@ -202,7 +198,6 @@ public:
         u32 ib;
         u32 states; // Number of times the shader-state changes
         u32 textures; // Number of times the shader-tex changes
-        u32 matrices; // Number of times the shader-xform changes
         u32 constants; // Number of times the shader-consts changes
         u32 xforms;
         u32 target_rt;
@@ -248,7 +243,6 @@ public:
     void Invalidate();
 
     // API
-    IC void set_xform(u32 ID, const Fmatrix& M);
     IC void set_xform_world(const Fmatrix& M);
     IC void set_xform_view(const Fmatrix& M);
     IC void set_xform_project(const Fmatrix& M);
@@ -295,8 +289,6 @@ public:
     void set_Textures(ref_texture_list& T) { set_Textures(&*T); }
     void clear_CS_resources();
 
-    IC void set_Matrices(SMatrixList* M);
-    IC void set_Matrices(ref_matrix_list& M) { set_Matrices(&*M); }
 
     IC void set_Pass(SPass* P);
     void set_Pass(ref_pass& P) { set_Pass(&*P); }
@@ -366,8 +358,6 @@ public:
     // determinant turns its triangles over.
     IC void set_WindingFlip(bool flip);
     IC void set_FillMode(u32 _mode);
-    void set_ClipPlanes(u32 _enable, Fplane* _planes = nullptr, u32 count = 0);
-    void set_ClipPlanes(u32 _enable, Fmatrix* _xform = nullptr, u32 fmask = 0xff);
     IC void set_Scissor(const Irect* rect = nullptr);
     IC void SetViewport(const RenderViewport& viewport) const;
 
@@ -539,8 +529,6 @@ public:
     void dbg_DrawLINE(Fmatrix& T, Fvector& p1, Fvector& p2, u32 C);
     void dbg_DrawEllipse(Fmatrix& T, u32 C);
 #endif
-    void dbg_OverdrawBegin();
-    void dbg_OverdrawEnd();
 
     CBackend()
         : xforms(*this)
@@ -611,4 +599,4 @@ public:
 #pragma warning(pop)
 
 #define RCache RImplementation.get_imm_context().cmd_list
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

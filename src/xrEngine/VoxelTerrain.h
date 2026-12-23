@@ -15,7 +15,7 @@
 
 class CObjectSpace;
 
-class ENGINE_API CVoxelTerrain : Noncopyable
+class CVoxelTerrain : Noncopyable
 {
 public:
     struct Material

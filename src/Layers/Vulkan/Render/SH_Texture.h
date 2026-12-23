@@ -3,14 +3,14 @@
 #include "xrCore/xr_resource.h"
 
 class CAviPlayerCustom;
-class ENGINE_API CTheoraSurface;
-class ENGINE_API CDaMediaSource;
+class CTheoraSurface;
+class CDaMediaSource;
 enum class DaMediaKind;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 
-class ECORE_API CTexture : public xr_resource_named
+class CTexture : public xr_resource_named
 {
 public:
     enum	MaxTextures
@@ -161,7 +161,7 @@ public: //	Public class members (must be encapsulated further)
         u32 MemoryUsage : 28;
     } flags;
 
-    fastdelegate::FastDelegate2<CBackend&,u32> bind;
+    Delegate<void(CBackend&, u32)> bind;
 
     // Binding advances a video and loads a texture not loaded yet: both belong to the immediate context's thread.
     bool bind_anywhere() const { return flags.bLoaded && !pAVI && !pTheora && !pMedia; }
@@ -245,4 +245,4 @@ struct resptrcode_texture : public resptr_base<CTexture>
 };
 
 using ref_texture = resptr_core<CTexture, resptrcode_texture>;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 if (-not $LuaJitDll) {
-    $LuaJitDll = Join-Path $repoRoot "bin\x64\Release\LuaJIT.dll"
+    $LuaJitDll = Join-Path $repoRoot "bin\x64\Release\tools\LuaJIT.dll" # the build target LuaJIT
 }
 $luaJitPath = (Resolve-Path $LuaJitDll).Path
 if (-not $OutputDirectory) {

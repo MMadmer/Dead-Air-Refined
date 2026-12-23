@@ -8,7 +8,7 @@
 
 #include "xrEngine/Render.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The switches' auto value.
 constexpr int kOffloadAuto = -1;
@@ -25,4 +25,4 @@ void da_offload_level_load();
 void da_offload_frame_marker(IRender::FrameMarker marker);
 void da_offload_sync_wait(u64 ticks);
 void da_offload_frame_done();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

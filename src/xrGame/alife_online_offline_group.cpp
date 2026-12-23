@@ -21,19 +21,7 @@
 
 extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types, LPCSTR string);
 
-CSE_ALifeItemWeapon* CSE_ALifeOnlineOfflineGroup::tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower)
-{
-    return (nullptr);
-}
-
-ALife::EMeetActionType CSE_ALifeOnlineOfflineGroup::tfGetActionType(
-    CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection)
-{
-    return (ALife::eMeetActionTypeIgnore);
-}
-
 bool CSE_ALifeOnlineOfflineGroup::bfActive() { return (!m_bOnline && !m_members.empty()); }
-CSE_ALifeDynamicObject* CSE_ALifeOnlineOfflineGroup::tpfGetBestDetector() { return (nullptr); }
 bool CSE_ALifeOnlineOfflineGroup::need_update(CSE_ALifeDynamicObject* object) { return true; }
 void CSE_ALifeOnlineOfflineGroup::update()
 {
@@ -107,7 +95,7 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
     }
     VERIFY((monster->m_group_id == 0xffff) || (monster->m_group_id == ID));
     monster->m_group_id = ID;
-    m_members.emplace(member_id, monster);
+    m_members.insert_or_assign(member_id, monster);
 
     if (!empty)
         return;

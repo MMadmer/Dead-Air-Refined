@@ -4,11 +4,11 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/dxParticleCustom.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace PS
 {
-class ECORE_API CParticleEffect : public dxParticleCustom
+class CParticleEffect : public dxParticleCustom
 {
     friend class CPEDef;
 
@@ -101,4 +101,4 @@ extern const u32 uDT_STEP;
 extern const float fDT_STEP;
 }
 //---------------------------------------------------------------------------
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

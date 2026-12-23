@@ -62,5 +62,5 @@ void CPurchaseList::process(
     }
 
     VERIFY3(m_deficits.find(name) == m_deficits.end(), "Duplicate section in the purchase list", name.c_str());
-    m_deficits.emplace(name, (float)count * probability / _max((float)j, min_deficit_factor));
+    m_deficits.insert_or_assign(name, (float)count * probability / _max((float)j, min_deficit_factor));
 }

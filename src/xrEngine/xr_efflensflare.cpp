@@ -467,9 +467,6 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     Fvector vecSx;
     Fvector vecSy;
 
-    // float fScale = m_Current->m_Source.fRadius * vSunDir.magnitude();
-    // float fScale = m_Current->m_Source.fRadius;
-    // HACK: it must be read from the weather!
     float fScale = 0.02f;
 
     vecSx.mul(vecX, fScale);

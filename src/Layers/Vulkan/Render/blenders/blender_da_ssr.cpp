@@ -6,7 +6,7 @@
 
 #include "blender_da_ssr.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CBlender_da_ssr::Compile(CBlender_Compile& C)
 {
@@ -30,4 +30,4 @@ void CBlender_da_ssr::Compile(CBlender_Compile& C)
     C.r_dx11Sampler("smp_rtlinear");
     C.r_End();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

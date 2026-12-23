@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp): its levels, the horizontal blur's targets and the bright
 // pass's history pair.
@@ -34,4 +34,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

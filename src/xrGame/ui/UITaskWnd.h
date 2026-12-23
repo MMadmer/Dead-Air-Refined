@@ -2,7 +2,7 @@
 
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "GameTaskDefs.h"
 
 class CUIMapWnd;
@@ -98,7 +98,7 @@ class CUITaskItem final : public CUIWindow
 private:
     using inherited = CUIWindow;
 
-    AssociativeVector<shared_str, CUIStatic*> m_info;
+    xr_flat_map<shared_str, CUIStatic*> m_info;
     CGameTask* m_owner{};
 
 public:

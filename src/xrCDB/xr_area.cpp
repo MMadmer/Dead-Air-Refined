@@ -7,8 +7,6 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 
-#include <filesystem>
-
 //----------------------------------------------------------------------
 // Class	: CObjectSpaceData
 // Purpose	: stores thread sensitive data
@@ -18,74 +16,6 @@ thread_local collide::rq_results CObjectSpaceData::r_temp;
 thread_local xr_vector<ISpatial*> CObjectSpaceData::r_spatial;
 
 using namespace collide;
-
-namespace
-{
-void prune_inactive_level_caches(const std::filesystem::path& activeCacheFile)
-{
-    const std::filesystem::path activeDirectory = activeCacheFile.parent_path();
-    const std::filesystem::path cacheRoot = activeDirectory.parent_path();
-    if (activeDirectory.empty() || cacheRoot.empty() || activeCacheFile.filename() != "objspace.bin" ||
-        cacheRoot.filename() != "cdb_cache")
-        return;
-
-    std::error_code error;
-    std::filesystem::directory_iterator iterator(
-        cacheRoot, std::filesystem::directory_options::skip_permission_denied, error);
-    const std::filesystem::directory_iterator end;
-    if (error)
-        return;
-
-    u32 removedDirectories = 0;
-    for (; iterator != end; iterator.increment(error))
-    {
-        if (error)
-            break;
-
-        const std::filesystem::directory_entry& entry = *iterator;
-        if (entry.path() == activeDirectory)
-            continue;
-
-        const std::filesystem::file_status status = entry.symlink_status(error);
-        if (error)
-        {
-            error.clear();
-            continue;
-        }
-
-        if (status.type() != std::filesystem::file_type::directory)
-            continue;
-
-        bool containsCacheFile = false;
-        for (const char* cacheFile : {"objspace.bin", "hom.bin", "portals.bin"})
-        {
-            containsCacheFile = std::filesystem::is_regular_file(entry.path() / cacheFile, error);
-            if (containsCacheFile)
-                break;
-            error.clear();
-        }
-
-        if (!containsCacheFile)
-            continue;
-
-        const DWORD attributes = GetFileAttributesW(entry.path().c_str());
-        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-            continue;
-
-        // Keep the virtual file index synchronized with files removed from disk.
-        const std::string directory = entry.path().string() + DELIMITER;
-        FS.dir_delete(directory.c_str(), true);
-        const bool stillExists = std::filesystem::exists(entry.path(), error);
-        if (!error && !stillExists)
-            ++removedDirectories;
-        else
-            error.clear();
-    }
-
-    if (removedDirectories)
-        Msg("* Removed %u inactive level cache director%s", removedDirectories, removedDirectories == 1 ? "y" : "ies");
-}
-} // namespace
 
 //----------------------------------------------------------------------
 // Class	: CObjectSpace
@@ -154,27 +84,6 @@ int CObjectSpace::GetNearest(xr_vector<IGameObject*>& q_nearest, ICollisionForm*
 
 //----------------------------------------------------------------------
 
-void CObjectSpace::Load(CDB::build_callback build_callback,
-    CDB::serialize_callback serialize_callback,
-    CDB::deserialize_callback deserialize_callback,
-    CDB::remapping_materials_callback remapping_materials_callback)
-{
-    Load("$level$", "level.cform", build_callback, serialize_callback, deserialize_callback, remapping_materials_callback);
-}
-
-void CObjectSpace::Load(LPCSTR path, LPCSTR fname,
-    CDB::build_callback build_callback,
-    CDB::serialize_callback serialize_callback,
-    CDB::deserialize_callback deserialize_callback,
-    CDB::remapping_materials_callback remapping_materials_callback)
-{
-    IReader* F = FS.r_open(path, fname);
-    R_ASSERT(F);
-    u32 sourceCrc = 0;
-    FS.archived_file_crc(path, fname, sourceCrc);
-    Load(F, build_callback, serialize_callback, deserialize_callback, remapping_materials_callback, sourceCrc);
-}
-
 // ---- XMS collision overlays (.xcform) ---------------------------------------
 // Module-supplied world-space triangle soups merged into the static model
 // BEFORE the tree is built: base triangles keep their indices, overlay
@@ -200,7 +109,6 @@ struct XcformMerge
     // by offset, and compacting it would mean remapping every consumer of
     // CDB::TRI::verts.
     xr_vector<Fbox> cuts;
-    u32 hash{0};
 };
 
 bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out)
@@ -316,7 +224,6 @@ bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out
         }
 
         vertex_cursor = base_verts + u32(out.verts.size());
-        out.hash = crc32(raw.data(), u32(raw.size()), out.hash);
         Msg("* XMS: collision overlay [%s]: %u verts, %u tris, %u cut(s) (module %s)", level_name, vertex_count,
             tri_count, cut_count, m.id.c_str());
     }
@@ -389,38 +296,33 @@ u32 xms_apply_level_cuts(const XMS::LevelCuts& cuts, xr_vector<Fvector>& verts, 
 }
 } // namespace
 
-void CObjectSpace::Load(IReader* F,
-    CDB::build_callback build_callback,
-    CDB::serialize_callback serialize_callback,
-    CDB::deserialize_callback deserialize_callback,
-    CDB::remapping_materials_callback remapping_materials_callback,
-    u32 knownSourceCrc)
+void CObjectSpace::Load(CDB::build_callback* by_number, CDB::remapping_materials_callback* by_name)
 {
-    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-    m_serialize = serialize_callback;
-    m_deserialize = deserialize_callback;
-    // crc over the WHOLE file, captured before the cursor moves
-    const u32 base_crc = use_cache ? (knownSourceCrc ? knownSourceCrc : crc32(F->pointer(), F->length())) : 0;
+    IReader* F = FS.r_open("$level$", "level.cform");
+    R_ASSERT(F);
 
     hdrCFORM H;
     F->r(&H, sizeof(hdrCFORM));
+    R_ASSERT(CFORM_CURRENT_VERSION == H.version);
 
-    Fvector* verts = (Fvector*)F->pointer();
-    CDB::TRI* tris = (CDB::TRI*)(verts + H.vertcount);
+    const Fvector* verts = (const Fvector*)F->pointer();
+    const CDB::TRI* tris = (const CDB::TRI*)(verts + H.vertcount);
 
-    // SkyLoader: Check for the new format
-    IReader* cacheStream = nullptr;
-    size_t totalGeomSize = (static_cast<size_t>(H.vertcount) * sizeof(Fvector)) + (H.facecount * sizeof(CDB::TRI));
-    F->advance(totalGeomSize);
-    if (F->elapsed() > sizeof(u32))
+    // A file with a tree of its own numbers its materials by the list in front of that; the tree is made here.
+    xr_map<u16, shared_str> materials;
+    bool named = false;
+    F->advance(size_t(H.vertcount) * sizeof(Fvector) + size_t(H.facecount) * sizeof(CDB::TRI));
+    if (F->elapsed() > sizeof(u32) && F->r_u32() == CFORM_CACHE_CURRENT_VERSION)
     {
-        u32 version = F->r_u32();
-        if (version == CFORM_CACHE_CURRENT_VERSION)
-            cacheStream = F;
+        named = true;
+        for (u32 left = F->r_u32(); left; --left)
+        {
+            const u16 number = F->r_u16();
+            F->r_stringZ(materials[number]);
+        }
     }
 
-    // XMS: merge module collision overlays; the embedded tree only matches the
-    // base geometry, so it is skipped when overlays are present
+    // XMS: merge module collision overlays
     XcformMerge merge;
     XMS::LevelCuts level_cuts;
     xr_vector<Fvector> merged_verts;
@@ -450,9 +352,7 @@ void CObjectSpace::Load(IReader* F,
             // A base triangle goes only when it lies wholly inside a cut - a
             // partial test would eat the whole terrain sheet for a small box.
             // Base indices below the first survivor stay put; the ones after it
-            // shift, which is safe because no triangle index outlives a level
-            // load (the only place one is persisted is the OPCODE tree, and both
-            // caches are invalidated right below).
+            // shift, which is safe because no triangle index outlives a level load.
             u32 dropped = 0;
             for (u32 i = 0; i < H.facecount; ++i)
             {
@@ -482,82 +382,30 @@ void CObjectSpace::Load(IReader* F,
         H.facecount = u32(merged_tris.size());
         verts = merged_verts.data();
         tris = merged_tris.data();
-        cacheStream = nullptr;
-        if (use_cache)
-            Static.set_model_crc32(base_crc ^ merge.hash ^ level_cuts.hash);
     }
-    else if (use_cache)
-        Static.set_model_crc32(base_crc);
 
-    Create(verts, tris, H, build_callback, serialize_callback, deserialize_callback, remapping_materials_callback, cacheStream);
-    FS.r_close(F);
-}
-
-void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
-    CDB::build_callback build_callback,
-    CDB::serialize_callback serialize_callback,
-    CDB::deserialize_callback deserialize_callback,
-    CDB::remapping_materials_callback remapping_materials_callback,
-    IReader* cacheStream /*= nullptr*/)
-{
-    R_ASSERT(CFORM_CURRENT_VERSION == H.version);
-
-    string_path file_name;
-    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-    static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
-
-    strconcat(file_name, "cdb_cache" DELIMITER, FS.get_path("$level$")->m_Add, "objspace.bin");
-    FS.update_path(file_name, "$app_data_root$", file_name);
-
-    if (use_cache)
-        prune_inactive_level_caches(std::filesystem::path(file_name));
-
-    if (!H.facecount)
+    // (The overlays' triangles, at the end, have the game's own numbers whatever the file has.)
+    struct Context
     {
-        // The level's ground is its voxel terrain and nothing of it is static geometry.
-        Static.build(verts, 0, tris, 0);
-        m_BoundingVolume.invalidate();
-        return;
-    }
-    if (use_cache && cacheStream)
-    {
-        Msg("* Loading ObjectSpace cache from level.cform...");
-
-        // Load geometry
-        Static.load_geom(verts, H.vertcount, tris, H.facecount);
-
-        // Read game material list
-        xr_map<u16, shared_str> gameMtls;
-        u32 cnt = cacheStream->r_u32();
-        for (u32 i = 0; i < cnt; i++)
-        {
-            u16 idx = cacheStream->r_u16();
-            shared_str mtlName;
-            cacheStream->r_stringZ(mtlName);
-            gameMtls[idx] = mtlName;
-        }
-
-        if (remapping_materials_callback)
-            remapping_materials_callback(Static.get_tris(), Static.get_tris_count(), gameMtls);
-
-        // Load OPCODE tree
-        Static.deserialize_tree(cacheStream);
-    }
-    else if (use_cache && FS.exist(file_name) && Static.deserialize(file_name, skip_crc32_check, deserialize_callback))
-    {
-        Msg("* Loaded ObjectSpace cache (%s)...", file_name);
-    }
+        CDB::build_callback* by_number;
+        CDB::remapping_materials_callback* by_name;
+        xr_map<u16, shared_str>* materials;
+        u32 named;
+    } context{by_number, by_name, &materials, named ? H.facecount - u32(merge.tris.size()) : 0};
+    Static.build(verts, H.vertcount, tris, H.facecount,
+        [](Fvector* V, u32 Vcnt, CDB::TRI* T, u32 count, void* ctx) {
+            const Context& c = *static_cast<Context*>(ctx);
+            if (c.named)
+                c.by_name(T, c.named, *c.materials);
+            c.by_number(V, Vcnt, T + c.named, count - c.named, nullptr);
+        },
+        &context);
+    // (No triangles: the level's ground is its voxel terrain, whose box the bounds take in.)
+    if (H.facecount)
+        m_BoundingVolume.set(H.aabb);
     else
-    {
-        Msg("* ObjectSpace cache for '%s' was not loaded. "
-            "Building the model from scratch..", file_name);
-        Static.build(verts, H.vertcount, tris, H.facecount, build_callback);
-
-        if (use_cache)
-            Static.serialize(file_name, serialize_callback);
-    }
-
-    m_BoundingVolume.set(H.aabb);
+        m_BoundingVolume.invalidate();
+    FS.r_close(F);
 }
 
 void CObjectSpace::AttachTerrain(vox_collider* collider, const Fbox& box)
@@ -569,62 +417,36 @@ void CObjectSpace::AttachTerrain(vox_collider* collider, const Fbox& box)
     m_BoundingVolume.modify(box.vMax);
 }
 
-void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& add_verts,
-    const xr_vector<CDB::TRI>& add_tris, u32 hash)
+void CObjectSpace::Edit(
+    const xr_vector<u32>& removed, const xr_vector<Fvector>& add_verts, const xr_vector<CDB::TRI>& add_tris)
 {
-    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-    static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
-    const u32 nv = u32(Static.get_verts_count()), nt = u32(Static.get_tris_count());
-    // (The model is made anew: the terrain beside it comes back at the end.)
-    vox_collider* const terrain = Static.get_terrain();
-    struct Attach
+    const u32 nv = Static.get_verts_count(), nt = Static.get_tris_count();
+    const u32 verts_count = nv + u32(add_verts.size()), tris_count = nt - u32(removed.size()) + u32(add_tris.size());
+    Fvector* const verts = xr_alloc<Fvector>(verts_count);
+    std::copy(add_verts.begin(), add_verts.end(), std::copy_n(Static.get_verts(), nv, verts));
+    CDB::TRI* const tris = xr_alloc<CDB::TRI>(tris_count);
+    CDB::TRI* to = tris;
+    u32 from = 0;
+    for (const u32 gone : removed)
     {
-        CDB::MODEL& model;
-        vox_collider* terrain;
-        ~Attach() { model.attach_terrain(terrain); }
-    } attach{Static, terrain};
-    xr_vector<Fvector> verts;
-    verts.reserve(size_t(nv) + add_verts.size());
-    verts.assign(Static.get_verts(), Static.get_verts() + nv);
-    verts.insert(verts.end(), add_verts.begin(), add_verts.end());
-    xr_vector<CDB::TRI> tris;
-    tris.reserve(size_t(nt) + add_tris.size());
-    auto gone = removed.begin();
-    for (u32 i = 0; i < nt; ++i)
-    {
-        if (gone != removed.end() && *gone == i)
-        {
-            ++gone;
-            continue;
-        }
-        tris.push_back(Static.get_tris()[i]);
+        to = std::copy_n(Static.get_tris() + from, gone - from, to);
+        from = gone + 1;
     }
+    to = std::copy_n(Static.get_tris() + from, nt - from, to);
     for (CDB::TRI t : add_tris)
     {
         for (u32& v : t.verts)
             v += nv;
-        tris.push_back(t);
+        *to++ = t;
     }
     for (const Fvector& v : add_verts)
         m_BoundingVolume.modify(v);
 
-    string_path file_name;
-    strconcat(file_name, "cdb_cache" DELIMITER, FS.get_path("$level$")->m_Add, "objspace_edit.bin");
-    FS.update_path(file_name, "$app_data_root$", file_name);
-    const u32 crc = use_cache ? Static.get_model_crc32() ^ hash : 0;
+    // (The model is made anew: the terrain beside it comes back once it is.)
+    vox_collider* const terrain = Static.get_terrain();
     Static.clear();
-    Static.set_model_crc32(crc);
-    if (use_cache && FS.exist(file_name) && Static.deserialize(file_name, skip_crc32_check, m_deserialize))
-    {
-        Msg("* Loaded the changed ObjectSpace from its cache (%s)", file_name);
-        return;
-    }
-    // (The triangles carry the game's material indices already: no build callback.)
-    Static.clear();
-    Static.set_model_crc32(crc);
-    Static.build(verts.data(), u32(verts.size()), tris.data(), u32(tris.size()));
-    if (use_cache)
-        Static.serialize(file_name, m_serialize);
+    Static.adopt(verts, verts_count, tris, tris_count);
+    Static.attach_terrain(terrain);
 }
 
 //----------------------------------------------------------------------

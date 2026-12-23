@@ -1,6 +1,5 @@
 #pragma once
 #ifdef DEBUG
-#include "xrPhysics.h"
 #include "xrCore/_flags.h"
 #include "xrCore/xrDebug_macros.h"
 
@@ -136,7 +135,7 @@ public:
     virtual void DBG_ObjBeforeCollision(CPHObject* obj) = 0;
 };
 
-extern XRPHYSICS_API IDebugOutput* ph_debug_output;
+extern IDebugOutput* ph_debug_output;
 
 IC IDebugOutput& debug_output()
 {

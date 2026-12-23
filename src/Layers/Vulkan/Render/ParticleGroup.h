@@ -2,13 +2,13 @@
 
 #include "Layers/Vulkan/Render/dxParticleCustom.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace PS
 {
 class CParticleEffect;
 
-class ECORE_API CPGDef
+class CPGDef
 {
 public:
     shared_str m_Name;
@@ -55,7 +55,7 @@ public:
 
 };
 
-class ECORE_API CParticleGroup : public dxParticleCustom
+class CParticleGroup : public dxParticleCustom
 {
     const CPGDef* m_Def{};
     float m_CurrentTime{};
@@ -156,4 +156,4 @@ public:
 #define PGD_CHUNK_EFFECTS 0x0004 // obsolete
 #define PGD_CHUNK_TIME_LIMIT 0x0005
 #define PGD_CHUNK_EFFECTS2 0x0007
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

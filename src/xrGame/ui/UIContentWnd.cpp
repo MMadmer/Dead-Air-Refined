@@ -46,8 +46,8 @@ bool CUIContentWnd::Init()
     m_exit->SetWindowName("exit");
     Register(m_action);
     Register(m_exit);
-    AddCallback(m_action, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIContentWnd::OnAction));
-    AddCallback(m_exit, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIContentWnd::OnExit));
+    AddCallback(m_action, BUTTON_CLICKED, MakeDelegate<&CUIContentWnd::OnAction>(this));
+    AddCallback(m_exit, BUTTON_CLICKED, MakeDelegate<&CUIContentWnd::OnExit>(this));
     return true;
 }
 

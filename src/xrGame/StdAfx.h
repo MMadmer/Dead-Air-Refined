@@ -11,7 +11,6 @@
 //#include <assert.h> // ~440 - but it has no include guard! Perhaps that's intentional?
 #include <math.h>
 #include <queue> // ~360
-#include "xrServerEntities/smart_cast.h" // a lot
 #include "xrScriptEngine/script_space_forward.hpp" // ~765 // XXX: See to it this goes to pch_script
 #include "Common/LevelStructure.hpp" // ~730
 #include "xrCommon/misc_math_types.h" // ~770
@@ -42,7 +41,6 @@
 #include "xrCore/_plane2.h" // ~450
 #include "xrAICore/AISpaceBase.hpp" // ~650
 #include "xrAICore/Navigation/game_graph.h" // ~600
-#include "xrPhysics/xrPhysics.h" // ~400
 #include "xrServerEntities/xrServer_Objects.h" // ~500
 #include "xrServerEntities/xrServer_Objects_ALife.h" // ~500
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h" // ~500
@@ -55,8 +53,6 @@
 #include "xrEngine/Feel_Sound.h" // ~400
 #include "xrAICore/Navigation/graph_edge.h" // ~380
 #include "xrAICore/Navigation/graph_abstract.h" // ~380
-#include "loki/EmptyType.h" // ~380
-#include "loki/NullType.h" // only ~50, so small it's OK.
 #include "xrPhysics/PhysicsShell.h" // ~350
 #include "xrServerEntities/ShapeData.h" // ~330
 #include "xrServerEntities/specific_character.h" // ~330
@@ -97,7 +93,6 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrGame/UIDialogHolder.h" // ~135, somewhat heavy to compile
 #include "xrUICore/Static/UIStaticItem.h" // ~190, and quite heavy to compile
-#include "xrGame/ui/Restrictions.h"
 #include "xrUICore/InteractiveBackground/UI_IB_Static.h" // ~60, very heavy to compile
 #include "xrUICore/Buttons/UI3tButton.h" // ~60, very heavy to compile
 #include "xrGame/ui/UIActorMenu.h"

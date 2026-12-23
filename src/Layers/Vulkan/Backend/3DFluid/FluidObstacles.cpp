@@ -8,7 +8,7 @@
 #include "FluidData.h"
 #include "FluidGrid.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 
 namespace
@@ -73,11 +73,6 @@ void CFluidObstacles::ProcessObstacles(const CFluidData& FluidData, float timest
         Fmatrix Scale;
         Fmatrix Translate;
         Fmatrix TranslateScale;
-        //  Convert to 0..intDim space since it is used by simulation
-        // Scale.scale((float)m_iTextureWidth-1, (float)m_iTextureHeight-1, (float)m_iTextureDepth-1);
-        // Translate.translate(0.5, 0.5, 0.5);
-        // It seems that y axis is inverted in fluid simulation, so shange maths a bit
-        //      Scale.scale(m_vGridDim.x-1, -(m_vGridDim.y-1), m_vGridDim.z-1 );
         Scale.scale(m_vGridDim.x, -(m_vGridDim.y), m_vGridDim.z);
         Translate.translate(0.5, -0.5, 0.5);
         //  Actually it is mul(Translate, Scale).
@@ -161,9 +156,6 @@ void CFluidObstacles::ProcessDynamicObstacles(
     for (ISpatial* spatial : m_lstRenderables)
     {
 
-        // renderable
-        // IRenderable* renderable      = spatial->dcast_Renderable ();
-        // if (0==renderable)               continue;                   // unknown, but renderable object (r1_glow???)
         IGameObject* pObject = spatial->dcast_GameObject();
         if (!pObject)
             continue;
@@ -251,9 +243,6 @@ void CFluidObstacles::RenderPhysicsElement(
 
     // fVelocityScale *= Device.fTimeDelta;
 
-    //  Emphasize velocity influence on the fog
-    // fVelocityScale *= 10;
-    // fVelocityScale *= 4; //  Good for the beginning
     fVelocityScale *= 6;
 
     AngularVelocity.mul(fVelocityScale);
@@ -312,4 +301,4 @@ void CFluidObstacles::RenderDynamicOOBB(
 
     m_pGrid->DrawSlices();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

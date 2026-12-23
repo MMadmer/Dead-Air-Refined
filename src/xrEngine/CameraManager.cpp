@@ -18,12 +18,12 @@
 float psCamInert = 0.f;
 float psCamSlideInert = 0.25f;
 
-extern ENGINE_API float ps_r__color_base_r;
-extern ENGINE_API float ps_r__color_base_g;
-extern ENGINE_API float ps_r__color_base_b;
-extern ENGINE_API float ps_r__color_add_r;
-extern ENGINE_API float ps_r__color_add_g;
-extern ENGINE_API float ps_r__color_add_b;
+extern float ps_r__color_base_r;
+extern float ps_r__color_base_g;
+extern float ps_r__color_base_b;
+extern float ps_r__color_add_r;
+extern float ps_r__color_add_g;
+extern float ps_r__color_add_b;
 
 SPPInfo pp_identity;
 SPPInfo pp_zero;

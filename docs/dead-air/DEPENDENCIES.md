@@ -8,10 +8,10 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | --- | --- | --- |
 | Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
 | litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
-| LuaJIT | `b288dc6ecd` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. |
-| Luabind | `a6570c88e` | Dead Air integration revision; its changes to the collector's work are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
+| LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. Linked into `xrEngine.exe`. |
+| Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
-| SDL3 | `3.4.22` (`release-3.4.22`) | Shared runtime and headers built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
+| SDL3 | `3.4.22` (`release-3.4.22`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
 | xrLuaFix | `e0fadfd9d1` | Lua marshal compatibility is applied by the canonical build wrapper. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
@@ -51,8 +51,8 @@ the lowest address up and the range below 2 GB is gone before LuaJIT gets any of
 died during device creation with dozens of `not enough memory` lines, or with `Cannot initialize
 script virtual machine`, on a machine with plenty of free RAM.
 
-LuaJIT therefore reserves its memory when the DLL is loaded, which the loader does before the
-engine runs a single instruction: the largest free blocks below 2 GB, up to 1.5 GB, as address
+LuaJIT therefore reserves its memory before the program's first instruction, in a thread-local
+storage callback the loader runs (`lj_alloc.c`; a build of LuaJIT as a DLL does it when it is loaded): the largest free blocks below 2 GB, up to 1.5 GB, as address
 space without commit charge. All states are served from that arena in 64 KB pages, the kernel is
 the fallback behind it, and `luaJIT_lowmem()` reports the numbers. The engine prints them once at
 startup and next to every Lua allocation failure:
@@ -99,8 +99,7 @@ These components cannot be replaced with an unrelated modern library without cha
 
 | Component | State | Reason |
 | --- | --- | --- |
-| ODE | X-Ray compatibility fork | Dead Air uses a heavily modified solver, collision layer, ABI, and OPCODE integration. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
-| OPCODE | X-Ray compatibility fork | Coupled to the ODE and game collision ABI. It is compiled as part of the warning-clean solution. |
+| ODE | X-Ray compatibility fork | Dead Air uses a heavily modified solver, collision layer and ABI. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
 | Diagnostic reports | Engine-native implementation | BugTrap was removed from the runtime. Dead Air: Refined now creates compact anonymous session and crash reports without an external crash-handler DLL. |
 
 The Discord status is the engine's own client of Discord's local pipe (`src/xrEngine/discord_presence.cpp`): no SDK
@@ -165,7 +164,7 @@ exactly one translation unit per module includes it.
 The Vulkan renderer compiles the engine's HLSL shaders, ray tracing and mesh shaders included, to
 SPIR-V with the DirectX Shader Compiler. It is a plain vendor drop under `Externals/dxc`, not a
 submodule; its `README.md` records the source, the SHA-256 of the archive and of every file, and what
-was left out (the release's `dxil.dll`, which only Direct3D 12 needs). `xrRender_R6.dll` loads
+was left out (the release's `dxil.dll`, which only Direct3D 12 needs). The renderer loads
 `dxcompiler.dll` by its absolute path from the executable's directory on the first compile
 (`gvk_shader_compile.cpp`).
 
@@ -207,7 +206,11 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 ## Build policy
 
 - CMake presets and Ninja Multi-Config are the only supported build pipeline.
-- Debug, Mixed and Release builds use the same source graph.
+- Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
+  the same code without it, for the turnaround of an edit.
+- The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
+  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc and ODE. What stays a DLL is what a vendor ships as one
+  (the upscalers, the shader compiler) and `xrVoxel.dll`, which the authoring tool loads as well.
 - Engine sources use warnings-as-errors.
 - Third-party libraries are rebuilt with the dynamic MSVC runtime where the engine owns their allocation boundary.
 - Local compatibility changes are kept as explicit commits or small project-level patches.

@@ -9,7 +9,7 @@
 
 #define CACHE_INEFFICIENCY 6
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 NvStripifier::NvStripifier() {}
 NvStripifier::~NvStripifier() {}
@@ -1349,4 +1349,4 @@ int NvStripifier::CountRemainingTris(xr_list<NvStripInfo*>::iterator iter, xr_li
     }
     return count;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

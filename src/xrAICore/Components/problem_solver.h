@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "Common/object_broker.h"
 
 template <typename _operator_condition, typename _condition_state, typename _operator, typename _condition_evaluator,
@@ -53,7 +53,7 @@ public:
     };
     using OPERATOR_VECTOR = xr_vector<SOperator>;
     using const_iterator = typename OPERATOR_VECTOR::const_iterator;
-    using EVALUATORS = AssociativeVector<condition_type, condition_evaluator_ptr_type>;
+    using EVALUATORS = xr_flat_map<condition_type, condition_evaluator_ptr_type>;
 
 protected:
     OPERATOR_VECTOR m_operators;

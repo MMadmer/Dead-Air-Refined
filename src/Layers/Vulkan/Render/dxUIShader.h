@@ -2,7 +2,7 @@
 
 #include "Include/xrRender/UIShader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class dxUIShader : public IUIShader
 {
@@ -27,4 +27,4 @@ private:
     ref_shader hShader;
     shared_str baseTexture{ "s_base" };
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

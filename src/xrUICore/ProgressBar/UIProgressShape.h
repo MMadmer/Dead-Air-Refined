@@ -13,7 +13,7 @@ class CUIStatic;
     GetRange_min
     GetRange_max
 */
-class XRUICORE_API CUIProgressShape final : public CUIStatic
+class CUIProgressShape final : public CUIStatic
 {
     friend class CUIXmlInitBase;
 

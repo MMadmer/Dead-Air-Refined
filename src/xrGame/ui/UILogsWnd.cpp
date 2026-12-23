@@ -148,10 +148,10 @@ bool CUILogsWnd::Init()
     Register(m_prev_period);
     Register(m_next_period);
 
-    AddCallback(m_filter_news, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUILogsWnd::UpdateChecks));
-    AddCallback(m_filter_talk, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUILogsWnd::UpdateChecks));
-    AddCallback(m_prev_period, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUILogsWnd::PrevPeriod));
-    AddCallback(m_next_period, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUILogsWnd::NextPeriod));
+    AddCallback(m_filter_news, BUTTON_CLICKED, MakeDelegate<&CUILogsWnd::UpdateChecks>(this));
+    AddCallback(m_filter_talk, BUTTON_CLICKED, MakeDelegate<&CUILogsWnd::UpdateChecks>(this));
+    AddCallback(m_prev_period, BUTTON_CLICKED, MakeDelegate<&CUILogsWnd::PrevPeriod>(this));
+    AddCallback(m_next_period, BUTTON_CLICKED, MakeDelegate<&CUILogsWnd::NextPeriod>(this));
 
     m_start_game_time = Level().GetStartGameTime();
     m_start_game_time = GetShiftPeriod(m_start_game_time, 0);

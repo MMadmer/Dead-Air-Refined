@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern IC u32 GetIndexCount(gvk::PrimitiveType T, u32 iPrimitiveCount);
 
@@ -205,51 +205,6 @@ void CBackend::dbg_DrawEllipse(Fmatrix& T, u32 C)
 }
 #endif
 
-void CBackend::dbg_OverdrawBegin()
-{
-    // Turn stenciling
-    u32 zfail = gvk::LEGACY_STENCILOP_INCRSAT; // ZB access
-    if (1 == HW.Caps.SceneMode)
-        zfail = gvk::LEGACY_STENCILOP_KEEP; // Overdraw
-
-    // Increment the stencil buffer for each pixel drawn
-    set_Stencil(TRUE, gvk::CMP_ALWAYS, 0, 0x00000000, 0xffffffff,
-        gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_INCRSAT, zfail);
-}
-
-void CBackend::dbg_OverdrawEnd()
-{
-    set_Stencil(TRUE, gvk::CMP_EQUAL, 0, 0xff, 0xffffffff,
-        gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
-
-    // Set the background to black
-    RCache.ClearRT(get_RT(), color_xrgb(255, 0, 0)); // XXX: it's red, not black. Check why.
-
-    OnFrameEnd();
-
-    // Draw a rectangle wherever the count equal I
-    set_Geometry(vs_TL);
-
-    // Render gradients
-    for (int I = 0; I < 12; I++)
-    {
-        u32 _c = I * 256 / 13;
-        u32 c = color_xrgb(_c, _c, _c);
-        u32 vBase;
-        FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, vs_L->vb_stride, vBase);
-        pv[0].set(float(0), float(Device.dwHeight), c, 0, 0);
-        pv[1].set(float(0), float(0), c, 0, 0);
-        pv[2].set(float(Device.dwWidth), float(Device.dwHeight), c, 0, 0);
-        pv[3].set(float(Device.dwWidth), float(0), c, 0, 0);
-        RImplementation.Vertex.Unlock(4, vs_L->vb_stride);
-        // Set up the stencil states
-        set_Stencil(TRUE, gvk::CMP_EQUAL, I, 0xff, 0xffffffff,
-            gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
-        Render(gvk::PT_TRIANGLESTRIP, vBase, 4);
-    }
-    set_Stencil(FALSE);
-}
-
 void CBackend::dbg_SetRS(gvk::RenderStateType p1, u32 p2)
 {
     VERIFY(!"Not implemented");
@@ -259,4 +214,4 @@ void CBackend::dbg_SetSS(u32 sampler, gvk::SamplerStateType type, u32 value)
 {
     VERIFY(!"Not implemented");
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

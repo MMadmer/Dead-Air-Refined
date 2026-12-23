@@ -3,7 +3,7 @@
 
 #include "Blender_Editor_Wire.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_Editor_Wire::CBlender_Editor_Wire()
 {
@@ -35,30 +35,10 @@ void CBlender_Editor_Wire::Load(IReader& fs, u16 version)
     xrPREAD_PROP(fs, xrPID_CONSTANT, oT_Factor);
 }
 
-void CBlender_Editor_Wire::CompileForEditor(CBlender_Compile& C)
-{
-    C.PassBegin();
-    {
-        // Stage0 - Base texture
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_DIFFUSE, gvk::TOP_MODULATE, gvk::TA_TFACTOR);
-        C.StageSET_Alpha(gvk::TA_DIFFUSE, gvk::TOP_MODULATE, gvk::TA_TFACTOR);
-        C.Stage_Texture("$null");
-        C.Stage_Matrix("$null", 0);
-        C.Stage_Constant("$null");
-    }
-    C.PassEnd();
-}
-
 void CBlender_Editor_Wire::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
-    if (!ps_r1_flags.is_any(R1FLAG_FFP_LIGHTMAPS | R1FLAG_DLIGHTS))
-    {
-        CompileForEditor(C);
-        return;
-    }
 
     C.PassBegin();
     {
@@ -66,4 +46,4 @@ void CBlender_Editor_Wire::Compile(CBlender_Compile& C)
     }
     C.PassEnd();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

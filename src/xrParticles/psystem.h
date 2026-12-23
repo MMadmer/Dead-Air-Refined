@@ -3,16 +3,6 @@
 #include "xrCore/_vector3d.h"
 #include "xrCommon/math_funcs_inline.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define PARTICLES_API
-#else
-#   ifdef XR_PARTICLES_EXPORTS
-#      define PARTICLES_API XR_EXPORT
-#   else
-#      define PARTICLES_API XR_IMPORT
-#   endif
-#endif
-
 // Actually this must be < sqrt(MAXFLOAT) since we store this value squared.
 #define P_MAXFLOAT 1.0e16f
 
@@ -137,7 +127,7 @@ using OnDeadParticleCB = void(*)(void* owner, u32 param, PAPI::Particle& P, u32 
 //   out      - wind velocity, m/s, world space (y = 0 for the ambient wind)
 //   returns  - exposure 0..1 of that spot (0 under a roof), already applied to `out`
 using WindSampler = float (*)(const Fvector& pos, Fvector& out);
-PARTICLES_API extern WindSampler g_wind_sampler;
+extern WindSampler g_wind_sampler;
 
 //////////////////////////////////////////////////////////////////////
 // Type codes for domains
@@ -232,5 +222,5 @@ public:
     virtual bool CheckActions(IReader& R, string256& why) = 0;
 };
 
-PARTICLES_API IParticleManager* ParticleManager();
+IParticleManager* ParticleManager();
 }

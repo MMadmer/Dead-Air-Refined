@@ -3,7 +3,7 @@
 #include "Layers/Vulkan/Backend/StateUtils.h"
 #include "StateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //  TODO: Implement alpha reference control
 
@@ -227,9 +227,6 @@ void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 Writ
 {
     ValidateDSDesc();
 
-    // Simple filter
-    // if (stencil_enable       != _enable)     { stencil_enable=_enable;       CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILENABLE,     _enable             )); }
     BOOL BEnable = (BOOL)Enable;
     if (m_DSDesc.StencilEnable != BEnable)
     {
@@ -240,9 +237,6 @@ void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 Writ
     if (!m_DSDesc.StencilEnable)
         return;
 
-    // if (stencil_func != _func)       { stencil_func=_func;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILFUNC,
-    // _func                )); }
     gvk::ComparisonFunc SFunc = StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
 
     if ((m_DSDesc.FrontFace.StencilFunc != SFunc) || (m_DSDesc.BackFace.StencilFunc != SFunc))
@@ -252,14 +246,8 @@ void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 Writ
         m_DSDesc.BackFace.StencilFunc = SFunc;
     }
 
-    // if (stencil_ref          != _ref)        { stencil_ref=_ref;             CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_STENCILREF,
-    // _ref
-    // )); }
     SetStencilRef(Ref);
 
-    // if (stencil_mask     != _mask)       { stencil_mask=_mask;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILMASK,
-    // _mask                )); }
     u8 SMask = (u8)Mask;
     if (m_DSDesc.StencilReadMask != SMask)
     {
@@ -276,9 +264,6 @@ void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 Writ
         m_DSDesc.StencilWriteMask = SMask;
     }
 
-    // if (stencil_fail     != _fail)       { stencil_fail=_fail;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILFAIL,
-    // _fail                )); }
     gvk::StencilOp SOp = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Fail));
     if ((m_DSDesc.FrontFace.StencilFailOp != SOp) || (m_DSDesc.BackFace.StencilFailOp != SOp))
     {
@@ -287,9 +272,6 @@ void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 Writ
         m_DSDesc.BackFace.StencilFailOp = SOp;
     }
 
-    // if (stencil_pass     != _pass)       { stencil_pass=_pass;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILPASS,
-    // _pass                )); }
     SOp = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Pass));
     if ((m_DSDesc.FrontFace.StencilPassOp != SOp) || (m_DSDesc.BackFace.StencilPassOp != SOp))
     {
@@ -298,9 +280,6 @@ void CStateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 Writ
         m_DSDesc.BackFace.StencilPassOp = SOp;
     }
 
-    // if (stencil_zfail        != _zfail)      { stencil_zfail=_zfail;         CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILZFAIL,
-    // _zfail               )); }
     SOp = StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(ZFail));
     if ((m_DSDesc.FrontFace.StencilDepthFailOp != SOp) || (m_DSDesc.BackFace.StencilDepthFailOp != SOp))
     {
@@ -386,9 +365,6 @@ void CStateManager::SetSampleMask(u32 SampleMask)
 void CStateManager::SetCullMode(u32 Mode)
 {
     ValidateRDesc();
-    // if (cull_mode        != _mode)       { cull_mode = _mode;            CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_CULLMODE,
-    // _mode
-    // )); }
 
     gvk::CullMode CMode = StateUtils::ConvertCullMode((gvk::LegacyCull)Mode);
     if (m_RDesc.CullMode != CMode)
@@ -499,4 +475,4 @@ void CStateManager::OverrideScissoring(bool bOverride, BOOL bValue)
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

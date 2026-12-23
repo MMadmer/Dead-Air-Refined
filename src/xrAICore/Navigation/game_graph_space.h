@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_vector.h"
 #include "xrCore/FixedVector.h"
 #include "Common/GUID.hpp"
 
@@ -45,7 +45,40 @@ public:
     friend class CGameGraph;
 };
 
-using LEVEL_MAP = AssociativeVector<_LEVEL_ID, SLevel>;
+// The levels by their id. Scripts walk it, so an element is a real pair.
+class LEVEL_MAP
+{
+public:
+    using value_type = std::pair<_LEVEL_ID, SLevel>;
+    using const_iterator = xr_vector<value_type>::const_iterator;
+    using iterator = xr_vector<value_type>::iterator;
+
+    [[nodiscard]] iterator begin() { return m_items.begin(); }
+    [[nodiscard]] iterator end() { return m_items.end(); }
+    [[nodiscard]] const_iterator begin() const { return m_items.begin(); }
+    [[nodiscard]] const_iterator end() const { return m_items.end(); }
+    [[nodiscard]] size_t size() const { return m_items.size(); }
+    void clear() { m_items.clear(); }
+
+    [[nodiscard]] const_iterator find(const _LEVEL_ID id) const
+    {
+        const auto it = std::ranges::lower_bound(m_items, id, {}, &value_type::first);
+        return it != m_items.end() && it->first == id ? it : m_items.end();
+    }
+
+    // A second level of one id takes the place of the first.
+    void add(const _LEVEL_ID id, const SLevel& level)
+    {
+        const auto it = std::ranges::lower_bound(m_items, id, {}, &value_type::first);
+        if (it != m_items.end() && it->first == id)
+            it->second = level;
+        else
+            m_items.emplace(it, id, level);
+    }
+
+private:
+    xr_vector<value_type> m_items;
+};
 
 #pragma pack(push, 1)
 class

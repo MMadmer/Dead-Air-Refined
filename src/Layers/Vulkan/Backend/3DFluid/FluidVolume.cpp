@@ -4,7 +4,7 @@
 #include "FluidManager.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CFluidVolume::CFluidVolume() {}
 CFluidVolume::~CFluidVolume() {}
@@ -143,4 +143,4 @@ void CFluidVolume::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) 
 
 void CFluidVolume::Copy(dxRender_Visual* pFrom) { dxRender_Visual::Copy(pFrom); }
 void CFluidVolume::Release() { dxRender_Visual::Release(); }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

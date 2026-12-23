@@ -5,7 +5,7 @@
 #include "FVisual.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -183,7 +183,7 @@ void Fvisual::Copy(dxRender_Visual* pSrc)
 {
     dxRender_Visual::Copy(pSrc);
 
-    Fvisual* pFrom = dynamic_cast<Fvisual*>(pSrc);
+    Fvisual* pFrom = smart_cast<Fvisual*>(pSrc);
 
     PCOPY(rm_geom);
     PCOPY(p_rm_Vertices);
@@ -201,4 +201,4 @@ void Fvisual::Copy(dxRender_Visual* pSrc)
 
     PCOPY(m_fast);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

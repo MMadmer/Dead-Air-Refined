@@ -117,8 +117,6 @@ public:
 #include "xr_object_list.h"
 #include "da_loading_presenter.h"
 
-xr_vector<xr_token> VidQualityToken;
-
 extern xr_vector<xr_token> vid_monitor_token;
 extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
@@ -186,12 +184,6 @@ public:
     void Execute(pcstr args) override { g_pStringContainer->verify(); }
 };
 
-class CCC_DbgStrDump : public IConsole_Command
-{
-public:
-    CCC_DbgStrDump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(pcstr args) override { g_pStringContainer->dump(); }
-};
 //-----------------------------------------------------------------------
 class CCC_E_Dump : public IConsole_Command
 {
@@ -526,45 +518,47 @@ public:
 //-----------------------------------------------------------------------
 // Rain look. The old sizes were hardcoded 2007 numbers for 800x600: a drop FIVE METRES
 // long and thirty centimetres wide - streaks across the screen, not drops. Proper length
-// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s. ENGINE_API:
+// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s. :
 // consumed by xrEngine's rain simulation and the renderer's dxRainRender alike.
-ENGINE_API float ps_r__rain_len = 2.0f;
-ENGINE_API float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
+float ps_r__rain_len = 2.0f;
+float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 // Drop colour multiplier: weather configs paint drops dark grey-brown; real rain catches
 // skylight and reads lighter than the background. Splashes get their own dimmer value -
 // shared colour turned them into white grit ("hail") on dark ground.
-ENGINE_API float ps_r__rain_bright = 2.2f;
-ENGINE_API float ps_r__rain_splash_bright = 0.9f;
+float ps_r__rain_bright = 2.2f;
+float ps_r__rain_splash_bright = 0.9f;
 // Drops in the air around the player and their radius. Thinner drops need more of them.
 // Count is EXPENSIVE: every birth raycasts the level for the landing point.
-ENGINE_API int ps_r__rain_drops = 6000;
-ENGINE_API float ps_r__rain_radius = 14.0f;
+int ps_r__rain_drops = 6000;
+float ps_r__rain_radius = 14.0f;
 // Ground splash share per landed drop (stock refused every second hit) and splash life.
-ENGINE_API float ps_r__rain_splash = 1.0f;
+float ps_r__rain_splash = 1.0f;
 // Crown lifetime. Rain.cpp clamps this into the physical crown envelope [0.06, 0.18] s, so the
 // registered range below is that envelope and nothing wider: a real crown peaks at 3 ms and is
 // gone by 100 ms, and the old 0.30 default sat at the top of the envelope pretending to be a
 // third of a second.
-ENGINE_API float ps_r__rain_splash_time = 0.10f;
+float ps_r__rain_splash_time = 0.10f;
 
 // QA diagnostic: log one average-FPS line every N seconds (0 = off). See device.cpp.
-ENGINE_API int ps_r__fps_log = 0;
+int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
-ENGINE_API int ps_shells_max = 128;
+int ps_shells_max = 128;
 
 // Exported: the renderer's final combine applies the curve.
-ENGINE_API float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
+float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
 
 //-----------------------------------------------------------------------
 
-// The renderer, Vulkan: the game's one (EngineAPI.cpp). The engine sets it once at the start; a "renderer" line of an
-// older user.ltx or a script asking for another changes nothing, and it is not saved.
+// The renderer, Vulkan: the game's one. The engine sets it once at the start; a "renderer" line of an older user.ltx or a
+// script asking for another changes nothing, and it is not saved. Id 8: old scripts compare the renderer's id, and every
+// id from 4 up takes their paths for the full renderer.
+const xr_token renderer_token[] = {{"renderer_r6", 8}, {nullptr, -1}};
 class CCC_renderer final : public CCC_Token
 {
     u32 renderer_value = 0;
 
 public:
-    CCC_renderer(pcstr N) : CCC_Token(N, &renderer_value, nullptr) {}
+    CCC_renderer(pcstr N) : CCC_Token(N, &renderer_value, renderer_token) {}
 
     void Execute(pcstr args) override
     {
@@ -575,12 +569,6 @@ public:
     }
 
     void Save(IWriter*) override {}
-
-    const xr_token* GetToken() noexcept override
-    {
-        tokens = VidQualityToken.data();
-        return CCC_Token::GetToken();
-    }
 };
 
 class CCC_soundDevice : public CCC_Token
@@ -654,7 +642,7 @@ public:
     void Save(IWriter* F) override {}
 };
 
-class ENGINE_API CCC_HideConsole : public IConsole_Command
+class CCC_HideConsole : public IConsole_Command
 {
 public:
     CCC_HideConsole(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
@@ -673,10 +661,10 @@ public:
     }
 };
 
-ENGINE_API float g_fov = 67.5f;
-ENGINE_API float psHUD_FOV = 0.375f;
-ENGINE_API float psHUD_FOV_def = 0.375f;
-ENGINE_API int g_pause_in_background = 0;
+float g_fov = 67.5f;
+float psHUD_FOV = 0.375f;
+float psHUD_FOV_def = 0.375f;
+int g_pause_in_background = 0;
 
 extern int rsDVB_Size;
 extern int rsDIB_Size;
@@ -685,73 +673,73 @@ extern Flags32 psEnvFlags;
 
 extern int g_ErrorLineCount;
 
-ENGINE_API int ps_r__Supersample = 1;
-ENGINE_API int ps_r__WallmarksOnSkeleton = 0;
+int ps_r__Supersample = 1;
+int ps_r__WallmarksOnSkeleton = 0;
 // Colour correction sliders (Options -> Video). 0.5 on every channel is a neutral white
 // balance: whites stay white and the scene takes its colour from the light and the sky. The
 // 0.42 / 0.50 / 0.65 the x86 build shipped was Dead Air's cold cast; a real camera shows none.
-ENGINE_API float ps_r__color_base_r = 0.5f;
-ENGINE_API float ps_r__color_base_g = 0.5f;
-ENGINE_API float ps_r__color_base_b = 0.5f;
-ENGINE_API float ps_r__color_add_r = 0.f;
-ENGINE_API float ps_r__color_add_g = 0.f;
-ENGINE_API float ps_r__color_add_b = 0.f;
-ENGINE_API shared_str current_player_hud_sect{};
+float ps_r__color_base_r = 0.5f;
+float ps_r__color_base_g = 0.5f;
+float ps_r__color_base_b = 0.5f;
+float ps_r__color_add_r = 0.f;
+float ps_r__color_add_g = 0.f;
+float ps_r__color_add_b = 0.f;
+shared_str current_player_hud_sect{};
 // Extra motion files mixed into the PLAYER HANDS model on load. The 3D PDA hand set ships as
 // its own .omf, while the DA hands models enumerate their weapon omfs explicitly (no wildcard
 // ref) - so the render-side loader appends this list, but only while the flag below is raised
 // around the hands model_Create (ordinary models never pay for the lookup). The list itself is
 // data-driven: player_hud fills it from dead_air_x64_pda3d.ltx.
-ENGINE_API xr_vector<shared_str> g_player_hud_extra_omf;
+xr_vector<shared_str> g_player_hud_extra_omf;
 // Per-rig-family overrides: when the hands model path contains `first`, the extra list is
 // replaced by the matching `second` files (exo rigs carry a different bind pose, so the
 // same animations exist retargeted per family). Data-driven from [player_hud_extra_omf_variants].
-ENGINE_API xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
+xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 // Per hands model: `model file stem = omf path or dir\*.omf glob`, appended IN ADDITION to the
 // lists above. Data-driven from [da_hud_animations] in system.ltx (the animation module).
-ENGINE_API xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-ENGINE_API int g_player_hud_model_loading = 0;
+xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
+int g_player_hud_model_loading = 0;
 // 3D PDA screen state, published by the game each frame and bound to the pda screen shader:
 // affects = (interference level, phase driver, brightness, boot flag) - the m_affects
 // contract of the Gunslinger original; rect = the PDA face sub-rect inside $user$ui in UV
 // (so the screen UVs are data, not geometry, and any pda*.xml layout keeps working).
-ENGINE_API Fvector4 g_pda_screen_affects = {0.f, 0.f, 1.f, 0.f};
-ENGINE_API Fvector4 g_pda_screen_rect = {0.f, 0.f, 1.f, 1.f};
+Fvector4 g_pda_screen_affects = {0.f, 0.f, 1.f, 0.f};
+Fvector4 g_pda_screen_rect = {0.f, 0.f, 1.f, 1.f};
 // The first-person hud drawn mirrored on x (the left-handed mode): -1, else 1. Set once a frame by
 // player_hud::update; renderers and gameplay read it instead of the console flag.
-ENGINE_API float g_hud_mirror = 1.f;
+float g_hud_mirror = 1.f;
 // Screen-space bbox (uv min.xy, max.xy) of the held 3D PDA for the TAA exclusion: the
 // device screen is a forward pass with no depth in the G-buffer, so reprojection under it
 // follows the BACKGROUND and smears the display. Empty when min > max.
-ENGINE_API Fvector4 g_pda_taa_bbox = {1.f, 1.f, 0.f, 0.f};
+Fvector4 g_pda_taa_bbox = {1.f, 1.f, 0.f, 0.f};
 // Does the level being played hold any liquid collision at all? Measured once at load
 // (Level_load.cpp) and read by the render DLL, which skips its per-frame scene grab without it.
-ENGINE_API bool g_da_level_has_water = false;
+bool g_da_level_has_water = false;
 // How many of the eight wave rows the water shader is allowed to evaluate. Rides the quality
 // preset (xrRender_console.cpp) and is read back by the wave solver in Environment.cpp, so it
 // has to live where both the render DLL and the engine can reach it.
-ENGINE_API int ps_r__water_waves = 8;
+int ps_r__water_waves = 8;
 // The rest of the water ladder. All of these are read on BOTH sides of the DLL boundary - the
 // render targets and the shaders on one, the field solver and the rain service on the other -
 // so they live here with the wave count rather than in xrRender_console.cpp.
 // Ripple field resolution in texels; 0 means the field is not created at all and the surface
 // falls back to the eight analytic ring slots. Read at renderer create.
-ENGINE_API int ps_r__water_ripple = 512;
-ENGINE_API int ps_r__visor_drops = 512;
-ENGINE_API int ps_r__visor_drops_active = 0;
+int ps_r__water_ripple = 512;
+int ps_r__visor_drops = 512;
+int ps_r__visor_drops_active = 0;
 // What the renderer ACTUALLY created, published back by r2_rendertarget once the pair exists
 // (0 when there is none). The wish above changes live on every preset sync while the targets
 // are sized once, so the sea-state solver and the sim pass must read this and not the wish -
 // otherwise the Laplacian taps land at half a texel and the field stops propagating.
-ENGINE_API int ps_r__water_ripple_active = 0;
+int ps_r__water_ripple_active = 0;
 // What the camera under a water surface gets: 1 tint, 2 +fog, 3 +warp, 4 full.
-ENGINE_API int ps_r__water_underwater = 3;
+int ps_r__water_underwater = 3;
 // Sun caustics under the water field, as a modulation of the sun term in the accum passes.
-ENGINE_API int ps_r__water_caustics = 0;
+int ps_r__water_caustics = 0;
 // 1 = puddles are placed from the rain occlusion pass's fill map instead of value noise.
-ENGINE_API int ps_r__puddle_fill = 1;
+int ps_r__puddle_fill = 1;
 // Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
-ENGINE_API int ps_r__rain_quality = 2;
+int ps_r__rain_quality = 2;
 
 extern int ps_fps_limit;
 
@@ -902,7 +890,6 @@ void CCC_Register()
     CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);
 
     CMD1(CCC_DbgStrCheck, "dbg_str_check");
-    CMD1(CCC_DbgStrDump, "dbg_str_dump");
 
     CMD3(CCC_Mask, "mt_sound", &psDeviceFlags, mtSound);
     CMD3(CCC_Mask, "mt_physics", &psDeviceFlags, mtPhysics);

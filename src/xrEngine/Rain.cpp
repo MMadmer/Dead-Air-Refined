@@ -7,10 +7,10 @@
 #include "da_snow_field.h"
 
 // Rain knobs, see xr_ioc_cmd.cpp.
-extern ENGINE_API float ps_r__rain_splash;
-extern ENGINE_API float ps_r__rain_splash_time;
+extern float ps_r__rain_splash;
+extern float ps_r__rain_splash_time;
 // Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
-extern ENGINE_API int ps_r__rain_quality;
+extern int ps_r__rain_quality;
 
 #include "Render.h"
 #include "IGame_Level.h"

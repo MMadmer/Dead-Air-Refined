@@ -5,7 +5,7 @@
 // The motion vectors deform every vertex twice, now and one frame back; the binders of the *_prev constants read this.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct da_wind_frame
 {
@@ -20,4 +20,4 @@ struct da_wind_frame
 // nothing reading it (a stale snapshot would move everything by the gap). The first caller of
 // a frame publishes it; every render thread of the frame reads the same record.
 const da_wind_frame& da_wind_prev();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

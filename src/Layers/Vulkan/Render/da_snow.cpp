@@ -25,6 +25,7 @@
 // (da_snow_apply_layer). Every pass is skipped while the season has no snow.
 
 #include "stdafx.h"
+#include "xrCommon/xr_hash_map.h"
 #include "da_snow.h"
 #include "da_ground.h"
 #include "da_snow_gpu.h"
@@ -33,13 +34,12 @@
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include <unordered_set>
 
 #include <atomic>
 #include <memory>
 #include <thread>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -598,7 +598,7 @@ void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBui
     };
     xr_vector<Fvector4> list;
     // at least 6 m apart (a tree's several visuals share a root; a group of blocks gave a cluster of stains)
-    std::unordered_set<u64> taken;
+    xr_flat_hash_set<u64> taken;
     const auto add = [&](float x, float z, u32 salt) {
         const int kx = int(std::floor(x / 6.f)), kz = int(std::floor(z / 6.f));
         for (int dz = -1; dz <= 1; ++dz)
@@ -885,11 +885,7 @@ void build_run(LevelBuild* b)
         }
         da_ground_shells_upload(b->shells);
     }
-    b->trees = {};
-    b->weights = {};
-    b->factors = {};
-    b->base = b->terrain = b->top = b->walk = {};
-    b->road = b->shelter = b->overhang = {};
+    xr_release(b->trees, b->weights, b->factors, b->base, b->terrain, b->top, b->walk, b->road, b->shelter, b->overhang);
     b->ms = timer.GetElapsed_sec() * 1000.f;
     b->finished.store(true, std::memory_order_release);
 }
@@ -1849,4 +1845,4 @@ void da_snow_stats()
                 near_st[k].second.z, std::sqrt(near_st[k].first));
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

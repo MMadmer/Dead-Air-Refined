@@ -90,14 +90,14 @@ bool CUIBugReportWnd::Init()
     m_cancel->SetWindowName("cancel");
     Register(m_submit);
     Register(m_cancel);
-    AddCallback(m_submit, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIBugReportWnd::OnSubmit));
-    AddCallback(m_cancel, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIBugReportWnd::OnCancel));
+    AddCallback(m_submit, BUTTON_CLICKED, MakeDelegate<&CUIBugReportWnd::OnSubmit>(this));
+    AddCallback(m_cancel, BUTTON_CLICKED, MakeDelegate<&CUIBugReportWnd::OnCancel>(this));
 
     m_crashPrompt = xr_new<CUIMessageBoxEx>();
-    m_crashPrompt->func_on_ok = CUIWndCallback::void_function(this, &CUIBugReportWnd::OnCrashPromptYes);
-    m_crashPrompt->func_on_no = CUIWndCallback::void_function(this, &CUIBugReportWnd::OnCrashPromptNo);
+    m_crashPrompt->func_on_ok = MakeDelegate<&CUIBugReportWnd::OnCrashPromptYes>(this);
+    m_crashPrompt->func_on_no = MakeDelegate<&CUIBugReportWnd::OnCrashPromptNo>(this);
     m_messageBox = xr_new<CUIMessageBoxEx>();
-    m_messageBox->func_on_ok = CUIWndCallback::void_function(this, &CUIBugReportWnd::OnMessageOk);
+    m_messageBox->func_on_ok = MakeDelegate<&CUIBugReportWnd::OnMessageOk>(this);
     m_title->SetNextFocusCapturer(m_description);
     m_description->SetNextFocusCapturer(m_title);
     return true;

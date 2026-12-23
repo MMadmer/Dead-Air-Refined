@@ -62,8 +62,8 @@ bool CUIUpdateWnd::Init()
     m_cancel->SetWindowName("cancel");
     Register(m_action);
     Register(m_cancel);
-    AddCallback(m_action, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIUpdateWnd::OnAction));
-    AddCallback(m_cancel, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIUpdateWnd::OnCancel));
+    AddCallback(m_action, BUTTON_CLICKED, MakeDelegate<&CUIUpdateWnd::OnAction>(this));
+    AddCallback(m_cancel, BUTTON_CLICKED, MakeDelegate<&CUIUpdateWnd::OnCancel>(this));
     return true;
 }
 

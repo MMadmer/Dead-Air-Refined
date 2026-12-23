@@ -21,15 +21,15 @@ struct CVertexAllocatorFixed
     {
     public:
         using Index = typename TCompoundVertex::Index;
-        using VertexContainer = xr_vector<TCompoundVertex>;
 
     protected:
-        u32 m_vertex_count;
-        VertexContainer m_vertices;
+        u32 m_vertex_count{};
+        // (Not cleared: a search touches the first few thousand, the rest never come into memory.)
+        std::unique_ptr<TCompoundVertex[]> m_vertices = std::make_unique_for_overwrite<TCompoundVertex[]>(ReserveSize);
 
     public:
-        inline CDataStorage();
-        inline virtual ~CDataStorage();
+        static constexpr u32 Capacity = ReserveSize;
+
         inline void init();
         inline u32 get_visited_node_count() const;
         inline TCompoundVertex& create_vertex();

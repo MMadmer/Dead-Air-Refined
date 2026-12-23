@@ -53,30 +53,6 @@ struct SSumStackCell
     int iCurrentSum;
 };
 
-enum ECombatResult : u32
-{
-    eCombatResultRetreat1,
-    eCombatResultRetreat2,
-    eCombatResultRetreat12,
-    eCombatResult1Kill2,
-    eCombatResult2Kill1,
-    eCombatResultBothKilled,
-};
-
-enum ECombatAction : u32
-{
-    eCombatActionAttack,
-    eCombatActionRetreat,
-};
-
-enum EMeetActionType : u32
-{
-    eMeetActionTypeAttack,
-    eMeetActionTypeInteract,
-    eMeetActionTypeIgnore,
-    eMeetActionSmartTerrain,
-};
-
 enum ERelationType : u32
 {
     eRelationTypeFriend = u32(0),
@@ -124,27 +100,12 @@ enum EConditionRestoreType
     eRestoreTypeMax,
 };
 
-enum ETakeType
-{
-    eTakeTypeAll,
-    eTakeTypeMin,
-    eTakeTypeRest,
-};
-
 enum EWeaponPriorityType : u32
 {
     eWeaponPriorityTypeKnife,
     eWeaponPriorityTypeSecondary,
     eWeaponPriorityTypePrimary,
     eWeaponPriorityTypeGrenade,
-};
-
-enum ECombatType : u32
-{
-    eCombatTypeMonsterMonster,
-    eCombatTypeMonsterAnomaly,
-    eCombatTypeAnomalyMonster,
-    eCombatTypeSmartTerrain,
 };
 
 // ability to attach addons

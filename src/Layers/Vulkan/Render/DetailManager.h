@@ -10,7 +10,7 @@
 
 class CFrustum;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 const int dm_max_decompress = 7;
 const int dm_cache1_count = 4;
@@ -32,24 +32,23 @@ extern float dm_current_fade;// = float(2*dm_current_size)-.5f;
 extern float ps_current_detail_density;
 extern float ps_current_detail_height;
 
-class ECORE_API CDetailManager
+class CDetailManager
 {
 public:
-    struct SlotItem
-    { // один кустик
+    // One plant: the transposed rows of its rotation with the position in w, as they are uploaded.
+    struct alignas(16) SlotItem
+    {
+        Fvector4 row[3];
         float scale;
-        float scale_calculated;
-        // Separate HEIGHT multiplier (r__grass_fade_flat): spending the distance fade on
-        // height alone lays the tuft flat while its ground footprint keeps covering the
-        // soil, instead of shrinking below a pixel and baring the ground.
-        float height_calculated;
-        Fmatrix mRotY;
-        u32 vis_ID; // индекс в visibility списке он же тип [не качается, качается1, качается2]
-        float c_hemi;
-        float c_sun;
-    };
+        u32 wave; // the wind group it is drawn in: 0 still, 1 and 2 swaying
+        float sun;
+        float hemi;
 
-    using SlotItemVec = xr_vector<SlotItem*>;
+        [[nodiscard]] Fvector position() const { return { row[0].w, row[1].w, row[2].w }; }
+    };
+    static_assert(sizeof(SlotItem) == 64);
+
+    using SlotItemVec = xr_vector<SlotItem>;
 
     // The four constant-buffer rows one instance contributes, in upload order: three rows
     // of a 3x4 transform, then colour.
@@ -76,9 +75,6 @@ public:
 
     struct VisiblePart
     {
-        SlotItemVec* items;
-        // The same instances with their upload bytes already packed. The hardware path
-        // streams these; the software path still walks items.
         InstanceRowVec* rows;
         // The slot rather than just its bounds: the frustum answer depends only on the
         // slot, and one slot yields a part per object id per wave group.
@@ -93,12 +89,9 @@ public:
     struct SlotPart
     { //
         u32 id; // ID модельки
-        SlotItemVec items; // список кустиков
-        SlotItemVec r_items[3]; // список кустиков for render
-        // Built beside r_items, once per slot refresh. The dump used to dereference a
-        // SlotItem pointer per instance per pass and copy 64 bytes out of the middle of
-        // it - a cache miss per blade, tens of thousands of them per pass. Packed, the
-        // same upload is a memcpy the prefetcher can see coming.
+        SlotItemVec items;
+        // What the last refresh of the slot found worth drawing, a list per wind group, packed as uploaded: the
+        // upload is a copy of straight memory.
         InstanceRowVec r_rows[3];
         // Mesh path: bumped whenever r_rows change (slot refresh, re-targeting); the GPU copy of
         // a wave group is current while its gen matches.
@@ -106,64 +99,58 @@ public:
         GpuRows gpu[3];
     };
 
-    enum SlotType : u32
+    enum SlotType : u8
     {
         stReady = 0, // Ready to use
         stPending, // Pending for decompression
     };
 
-    struct Slot
-    { // распакованый слот размером DETAIL_SLOT_SIZE
-        struct
+    struct Bounds
+    {
+        Fsphere sphere;
+        Fbox box;
+        void clear()
         {
-            u32 empty : 1;
-            u32 type : 1;
-            u32 frame : 30;
-        };
-        int sx, sz; // координаты слота X x Y
-        vis_data vis; //
-        // Which visibility pass last asked about this slot, and what it answered. Every
-        // part cut from this slot shares the answer, so only the first one pays.
-        //
-        // PER RENDER CONTEXT. The sun cascades run through xr_parallel_for, three of them
-        // at once, each with its OWN frustum (render_phase_sun.cpp), and the local lamps
-        // do the same on the aux contexts. One shared answer meant cascade 2 reading what
-        // cascade 0 had just decided about a different frustum - and a slot of grass
-        // appearing in one cascade's shadow map and not in the next, frame after frame.
-        // That is the shimmer along the edges of grass shadows.
-        u32 vis_stamp[R__NUM_CONTEXTS];
-        u8 vis_result[R__NUM_CONTEXTS];
-        SlotPart G[dm_obj_in_slot]; //
-
-        Slot()
-        {
-            frame = 0;
-            empty = 1;
-            type = stReady;
-            sx = sz = 0;
-            ZeroMemory(vis_stamp, sizeof(vis_stamp));
-            ZeroMemory(vis_result, sizeof(vis_result));
-            vis.clear();
+            sphere.P.set(0.f, 0.f, 0.f);
+            sphere.R = 0.f;
+            box.invalidate();
         }
     };
 
-    struct CacheSlot1
+    // An unpacked cell of dm_slot_size metres. The first cache line is all the visibility pass reads of it.
+    struct alignas(64) Slot
     {
-        u32 empty;
-        vis_data vis;
-        Slot** slots[dm_cache1_count * dm_cache1_count];
-        CacheSlot1()
-        {
-            empty = 1;
-            vis.clear();
-        }
+        Bounds vis;
+        u32 hom_frame{}; // when the next occlusion test is due
+        u32 frame{}; // when the next refresh is due
+        int sx{}, sz{};
+        u16 drawn{}; // a bit per part and wind group that has rows: part * 3 + group
+        bool empty{ true };
+        SlotType type{ stReady };
+
+        // Which visibility pass last asked about this slot, and what it answered: every part of the slot shares the
+        // answer. One per render context, as the sun cascades and the lamps walk the slots side by side, each with
+        // a frustum of its own.
+        u32 vis_stamp[R__NUM_CONTEXTS]{};
+        u8 vis_result[R__NUM_CONTEXTS]{};
+        SlotPart G[dm_obj_in_slot];
+
+        Slot() { vis.clear(); }
+    };
+    static_assert(offsetof(Slot, vis_stamp) <= 64);
+
+    // dm_cache1_count x dm_cache1_count slots together.
+    struct SlotGroup
+    {
+        Bounds vis;
+        bool empty{ true };
+        SlotGroup() { vis.clear(); }
     };
 
     using VisiblePartVec = xr_vector<VisiblePart>;
     using vis_list = xr_vector<VisiblePartVec>;
     using DetailVec = svector<CDetail*, dm_max_objects>;
     using DetailIt = DetailVec::iterator;
-    using PSS = poolSS<SlotItem, 4096>;
 
     int dither[16][16];
 
@@ -213,30 +200,20 @@ public:
 
     xrXRC xrc;
     //AVO: detail draw radius
-    CacheSlot1** cache_level1;
-    Slot*** cache; // grid-cache itself
+    xr_vector<SlotGroup> m_groups; // dm_cache1_line x dm_cache1_line
+    xr_vector<Slot*> m_grid; // dm_cache_line x dm_cache_line, moving with the camera
+    Slot*& cell(int x, int z) { return m_grid[size_t(z) * dm_cache_line + x]; }
     xr_vector<Slot*> cache_task; // non-unpacked slots
-    Slot* cache_pool; // just memory for slots
+    std::unique_ptr<Slot[]> m_slots;
 
     int cache_cx;
     int cache_cz;
 
-    PSS poolSI; // pool из которого выделяются SlotItem
-
     Fvector EYE;
 
     void UpdateVisibleM();
-    void UpdateVisibleS();
+    void RefreshSlot(Slot& slot, float dist_sq, float fade, float fade_flat);
 
-    bool UseVS() const;
-
-    // Software processor
-    ref_geom soft_Geom;
-    void soft_Load();
-    void soft_Unload();
-    void soft_Render(const CFrustum* frustum, u32 context_id);
-
-    // Hardware processor
     ref_geom hw_Geom;
     size_t hw_BatchSize;
 
@@ -368,4 +345,4 @@ public:
     CDetailManager();
     virtual ~CDetailManager();
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

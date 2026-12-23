@@ -356,12 +356,6 @@ void CAI_Stalker::Hit(SHit* pHDS)
                     HDS._dump();
                 }
 #endif
-                //				int						fx_index =
-                //iFloor(tpKinematics->LL_GetBoneInstance(HDS.bone()).get_param(1)
-                //+
-                //(angle_difference(movement().m_body.current.yaw,-yaw) <= PI_DIV_2 ? 0 : 1));
-                //				if (fx_index != -1)
-                //					animation().play_fx	(power_factor,fx_index);
             }
             else
             {
@@ -1087,7 +1081,7 @@ void CAI_Stalker::update_throw_params()
 
     m_throw_position = Position();
 
-    CMissile* const pMissile = dynamic_cast<CMissile*>(inventory().ActiveItem());
+    CMissile* const pMissile = smart_cast<CMissile*>(inventory().ActiveItem());
     if (pMissile)
     {
         static const LPCSTR third_person_offset_id = "third_person_throw_point_offset";
@@ -1189,14 +1183,14 @@ void CAI_Stalker::remove_critical_hit()
 {
     brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 
-    animation().global().remove_callback(CStalkerAnimationPair::CALLBACK_ID(this, &CAI_Stalker::remove_critical_hit));
+    animation().global().remove_callback(MakeDelegate<&CAI_Stalker::remove_critical_hit>(this));
 }
 
 void CAI_Stalker::critical_wounded_state_start()
 {
     brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, true);
 
-    animation().global().add_callback(CStalkerAnimationPair::CALLBACK_ID(this, &CAI_Stalker::remove_critical_hit));
+    animation().global().add_callback(MakeDelegate<&CAI_Stalker::remove_critical_hit>(this));
 }
 
 bool CAI_Stalker::can_cry_enemy_is_wounded() const

@@ -53,27 +53,5 @@ using _PPMD_FILE = compression::ppmd::stream;
 #define _PPMD_E_PUTC(c, fp) fp->put_char((c))
 #define _PPMD_D_GETC(fp) fp->get_char()
 #define _PPMD_D_PUTC(c, fp) fp->put_char((c))
-/******************  Example of C++ buffered stream  ************************
-class PRIME_STREAM {
-public:
-enum { BUF_SIZE=64*1024 };
-    PRIME_STREAM(): Error(0), StrPos(0), Count(0), p(Buf) {}
-    int  get(     ) { return (--Count >= 0)?(*p++    ):( fill( )); }
-    int  put(int c) { return (--Count >= 0)?(*p++ = c):(flush(c)); }
-    int  getErr() const { return Error; }
-    int    tell() const { return StrPos+(p-Buf); }
-    BOOL  atEOS() const { return (Count < 0); }
-protected:
-    int Error, StrPos, Count;
-    BYTE* p, Buf[BUF_SIZE];
-    virtual int  fill(     ) = 0;           // it must fill Buf[]
-    virtual int flush(int c) = 0;           // it must remove (p-Buf) bytes
-};
-typedef PRIME_STREAM _PPMD_FILE;
-#define _PPMD_E_GETC(pps)   (pps)->get()
-#define _PPMD_E_PUTC(c,pps) (pps)->put(c)
-#define _PPMD_D_GETC(pps)   (pps)->get()
-#define _PPMD_D_PUTC(c,pps) (pps)->put(c)
-**************************  End of example  *********************************/
 
 #endif /* !defined(_PPMDTYPE_H_) */

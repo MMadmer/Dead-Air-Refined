@@ -4,7 +4,7 @@
 #include "xr_object.h"
 using namespace Feel;
 
-Touch::Touch() : pure_relcase(&Touch::feel_touch_relcase) {}
+Touch::Touch() : pure_relcase(Calls<&Touch::feel_touch_relcase>{}) {}
 Touch::~Touch() {}
 bool Touch::feel_touch_contact(IGameObject* O) { return true; }
 void Touch::feel_touch_deny(IGameObject* O, u32 T)

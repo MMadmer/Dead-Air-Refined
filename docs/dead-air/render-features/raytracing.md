@@ -1,6 +1,6 @@
 # Ray tracing - the "RTX" category (Vulkan)
 
-Hardware ray traced effects of the Vulkan renderer (`xrRender_R6.dll`): sun shadows, ambient occlusion, reflections on
+Hardware ray traced effects of the Vulkan renderer: sun shadows, ambient occlusion, reflections on
 water and puddles and of glossy surfaces, global illumination and lamp shadows, traced by inline ray queries in
 compute passes (`VK_KHR_ray_query`, `VK_KHR_acceleration_structure`). They stay outside the presets, in their own
 "RTX" category of Options -> Video. Engine side: `src/Layers/Vulkan/Deferred/da_rt*.cpp`,

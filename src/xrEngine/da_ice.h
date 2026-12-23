@@ -31,15 +31,15 @@ struct SDaIceCfg
     shared_str snd_crack, snd_break, snd_bullet_thin;
     shared_str ps_break, ps_splash, ps_bullet_thin;
 };
-ENGINE_API const SDaIceCfg& da_ice_cfg();
+const SDaIceCfg& da_ice_cfg();
 
 // The ice's own material index (GAMEMTL_NONE_IDX when the library has none).
-ENGINE_API u16 da_ice_material();
+u16 da_ice_material();
 
 // The state of the ice at a point of a water surface (p on or near the surface), and its strength (m of sound ice).
-ENGINE_API EDaIce da_ice_at(const Fvector& p, float* strength = nullptr);
+EDaIce da_ice_at(const Fvector& p, float* strength = nullptr);
 // Whether a liquid triangle carries a weight at p: solid or weak ice, not broken. The physics' rule.
-ENGINE_API bool da_ice_holds(const Fvector& p);
+bool da_ice_holds(const Fvector& p);
 
 // A hole broken into the ice (by a man, a blast, a bullet): kind 0 a hole of open water, 1 a bullet's star (the ice
 // stays, cracked); it refreezes after a while in frost.
@@ -52,15 +52,15 @@ struct SDaIceHole
     u32 seed = 0;
     u8 kind = 0;
 };
-ENGINE_API void da_ice_hole_add(const Fvector& p, float radius, u8 kind);
-ENGINE_API bool da_ice_in_hole(const Fvector& p);
-ENGINE_API const xr_vector<SDaIceHole>& da_ice_holes();
+void da_ice_hole_add(const Fvector& p, float radius, u8 kind);
+bool da_ice_in_hole(const Fvector& p);
+const xr_vector<SDaIceHole>& da_ice_holes();
 // The holes for the shaders, nearest the camera first: x, z, radius, kind * 1000 + seed % 1000. Every hole the ice keeps
 // (da_ice_holes_max): with fewer, a trail of a few dozen lost its far end and took it back as the camera moved.
 constexpr u32 da_ice_holes_max = 96;
 constexpr u32 da_ice_holes_gpu = da_ice_holes_max;
-ENGINE_API u32 da_ice_holes_near(const Fvector& eye, Fvector4 (&out)[da_ice_holes_gpu]);
+u32 da_ice_holes_near(const Fvector& eye, Fvector4 (&out)[da_ice_holes_gpu]);
 // A level load clears them (the holes of another level, or of a load, are not this one's).
-ENGINE_API void da_ice_reset();
+void da_ice_reset();
 // xrEngine only: the refreeze of the frame (device.cpp).
 void da_ice_frame();

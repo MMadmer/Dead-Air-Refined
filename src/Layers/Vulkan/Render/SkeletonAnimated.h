@@ -6,7 +6,7 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //*** Bone Instance *******************************************************************************
 #pragma pack(push, 8)
@@ -38,7 +38,7 @@ public:
 #pragma pack(pop)
 
 //*** The visual itself ***************************************************************************
-class ECORE_API CKinematicsAnimated : public CKinematics, public IKinematicsAnimated
+class CKinematicsAnimated : public CKinematics, public IKinematicsAnimated
 {
     using inherited = CKinematics;
     friend class CBoneData;
@@ -221,4 +221,4 @@ IC CKinematicsAnimated* PKinematicsAnimated(IRenderVisual* V)
 {
     return V ? (CKinematicsAnimated*)V->dcast_PKinematicsAnimated() : nullptr;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

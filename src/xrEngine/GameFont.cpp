@@ -8,8 +8,8 @@
 #include "Render.h"
 #include "StringTable/StringTable.h"
 
-extern ENGINE_API std::atomic<bool> g_bRendering;
-ENGINE_API Fvector2 g_current_font_scale = {1.0f, 1.0f};
+extern std::atomic<bool> g_bRendering;
+Fvector2 g_current_font_scale = {1.0f, 1.0f};
 
 #include "Include/xrRender/RenderFactory.h"
 #include "Include/xrRender/FontRender.h"

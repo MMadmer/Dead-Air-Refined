@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
@@ -26,7 +27,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // r4_water_field.cpp: hands the level's baked water map to the GPU when the bake changes, which
 // is once per level - not once per frame.
@@ -315,6 +316,7 @@ void CRender::Render()
         da_clusters_frame_begin(RCache);
         // The models' finished automatic levels of detail to the GPU.
         da_autolod_frame_begin();
+        da_ui_picture_frame();
         Target->phase_scene_prepare();
     }
 
@@ -325,7 +327,6 @@ void CRender::Render()
     {
         dsgraph.o.phase = PHASE_NORMAL;
         dsgraph.r_pmask(true, true, true);
-        dsgraph.set_Recorder(nullptr);
         g_pWorld->pHUD->Render_First(dsgraph.context_id);
     }
 
@@ -407,7 +408,6 @@ void CRender::Render()
         }
         details_job.start();
         dsgraph.render_graph(0);
-        Target->disable_aniso();
     }
 
     GpuTimers.End(CGpuTimers::Scene);
@@ -638,10 +638,7 @@ void CRender::Render()
         PIX_EVENT(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
-        if (!RImplementation.o.oldshadowcascades)
-            r_sun.sync();
-        else
-            r_sun_old.sync();
+        r_sun.sync();
         // Between the cascades and the ambient blend the accumulator holds the sun term and
         // nothing else, which is the only point where the first-person self-shadow can be
         // applied to sunlight alone.
@@ -800,6 +797,4 @@ void CRender::BeforeWorldRender()
     rmNormal(RCache);
 }
 
-// После рендера мира и пост-эффектов --#SM+#--
-void CRender::AfterWorldRender() {}
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

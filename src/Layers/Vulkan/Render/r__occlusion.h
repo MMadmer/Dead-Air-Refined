@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 constexpr u32 occq_size_base = 768; // // queue for occlusion queries
 constexpr u32 occq_size = 2 * occq_size_base * R__NUM_PARALLEL_CONTEXTS; // // queue for occlusion queries
@@ -59,4 +59,4 @@ public:
     occq_result occq_get(u32& ID);
     void occq_cancel(u32& ID);
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

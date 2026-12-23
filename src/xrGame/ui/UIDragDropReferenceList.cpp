@@ -16,7 +16,7 @@
 CUIDragDropReferenceList::CUIDragDropReferenceList()
 {
     AddCallbackStr("cell_item_reference", WINDOW_LBUTTON_DB_CLICK,
-        CUIWndCallback::void_function(this, &CUIDragDropReferenceList::OnItemDBClick));
+        MakeDelegate<&CUIDragDropReferenceList::OnItemDBClick>(this));
 }
 CUIDragDropReferenceList::~CUIDragDropReferenceList() {}
 void CUIDragDropReferenceList::Initialize(pcstr labelSection /*= nullptr*/, pcstr translationId /*= nullptr*/, CUIXml* uiXml /*= nullptr*/)

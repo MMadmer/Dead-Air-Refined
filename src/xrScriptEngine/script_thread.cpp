@@ -10,16 +10,9 @@
 #include "script_thread.hpp"
 #include "script_engine.hpp"
 
-#ifdef USE_DEBUGGER
-#include "script_debugger.hpp"
-#endif
-
 const LPCSTR main_function = "console_command_run_string_main_thread_function";
 
 CScriptThread::CScriptThread(CScriptEngine* scriptEngine, LPCSTR caNamespaceName, bool do_string, bool reload)
-#ifdef DEBUG
-    : CScriptStackTracker(scriptEngine)
-#endif
 {
     this->scriptEngine = scriptEngine;
     m_virtual_machine = nullptr;
@@ -57,14 +50,6 @@ CScriptThread::CScriptThread(CScriptEngine* scriptEngine, LPCSTR caNamespaceName
         }
         m_virtual_machine = lua_newthread(engineLua);
         VERIFY2(lua(), "Cannot create new Lua thread");
-#if !defined(USE_LUA_STUDIO) && defined(DEBUG)
-#ifdef USE_DEBUGGER
-        if (scriptEngine.debugger() && scriptEngine.debugger()->Active())
-            lua_sethook(lua(), CDbgLuaHelper::hookLua, LUA_MASKLINE | LUA_MASKCALL | LUA_MASKRET, 0);
-        else
-#endif
-            lua_sethook(lua(), CScriptEngine::lua_hook_call, LUA_MASKLINE | LUA_MASKCALL | LUA_MASKRET, 0);
-#endif
         if (!do_string)
             xr_sprintf(S, "%s.main()", caNamespaceName);
         else
@@ -79,7 +64,12 @@ CScriptThread::CScriptThread(CScriptEngine* scriptEngine, LPCSTR caNamespaceName
     }
 }
 
-CScriptThread::~CScriptThread() { scriptEngine->DestroyScriptThread(this); }
+CScriptThread::~CScriptThread()
+{
+#ifdef DEBUG
+    Msg("* Destroying script thread %s", script_name().c_str());
+#endif
+}
 bool CScriptThread::update()
 {
     if (!m_active)
@@ -92,22 +82,12 @@ bool CScriptThread::update()
         {
             CScriptEngine::print_output(lua(), m_script_name.c_str(), l_iErrorCode);
             CScriptEngine::on_error(scriptEngine->lua());
-#ifdef DEBUG
-            print_stack(lua());
-#endif
             m_active = false;
         }
         else
         {
             if (l_iErrorCode != LUA_YIELD)
             {
-#ifdef DEBUG
-                if (m_current_stack_level)
-                {
-                    CScriptEngine::print_output(lua(), m_script_name.c_str(), l_iErrorCode);
-                    CScriptEngine::on_error(scriptEngine->lua());
-                }
-#endif
                 m_active = false;
 #ifdef DEBUG
                 scriptEngine->script_log(LuaMessageType::Info, "Script %s is finished!", m_script_name.c_str());

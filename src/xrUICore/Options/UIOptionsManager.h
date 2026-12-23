@@ -6,7 +6,7 @@
 
 class CUIOptionsItem;
 
-class XRUICORE_API CUIOptionsManager
+class CUIOptionsManager
 {
 public:
     CUIOptionsManager();

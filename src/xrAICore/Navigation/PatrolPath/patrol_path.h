@@ -27,7 +27,7 @@ enum EPatrolRouteType : u32
     ePatrolRouteTypeDummy = u32(-1),
 };
 
-class XRAICORE_API CPatrolPath : public CGraphAbstractSerialize<CPatrolPoint, float, u32>
+class CPatrolPath : public CGraphAbstractSerialize<CPatrolPoint, float, u32>
 {
 private:
     struct CAlwaysTrueEvaluator

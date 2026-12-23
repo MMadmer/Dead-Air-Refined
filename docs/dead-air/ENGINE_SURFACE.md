@@ -114,16 +114,15 @@ Not all of it is a target. Most of it is not.
   subdirectories, `xrMiscMath` and this project's own `GrizzlyDelta` and `GrizzlyPack`; the rest,
   including the 120k-line `mp_gpprof_server`, is never linked), `src/editors/`
   (never referenced by any `add_subdirectory`), and the GL renderer, whose
-  sources were then retained outside the build and are deleted since 1.7.0. Deleting any
-  of it would change nothing the player runs. Optimising it would change
-  nothing at all.
-- **multiplayer** - `game_sv_*`, `game_cl_*`, GameSpy, the net server, demo
+  sources were then retained outside the build. All of it is deleted since 1.7.0, and so are the multiplayer sources of the next row
+  (what the single player shares with them stays).
+- **multiplayer** (deleted since 1.7.0) - `game_sv_*`, `game_cl_*`, GameSpy, the net server, demo
   record and play, spectator and CTA UI. Dead Air is single-player; none of
   this executes in a normal session.
 - **Lua export glue** - `*_script.cpp` luabind registration. It runs once at
   script-engine init. The cost that matters there is LuaJIT's, and that has
   already been addressed (see `DEPENDENCIES.md`).
-- **vendored** - tinyxml, NvTriStrip, NVMeshMender, LZO, OPCODE, MxQ. Third
+- **vendored** - NvTriStrip, NVMeshMender, LZO, MxQ. Third
   party by definition; changing it makes it ours to maintain, and the licences
   say what they say.
 - **debug-only** - compiled out or gated behind `DEBUG`.

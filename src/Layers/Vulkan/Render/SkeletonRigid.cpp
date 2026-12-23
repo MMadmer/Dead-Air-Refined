@@ -4,7 +4,7 @@
 
 #include "SkeletonCustom.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern int psSkeletonUpdate;
 
@@ -268,9 +268,6 @@ void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
 void CKinematics::BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 mask_channel, bool ignore_callbacks)
 {
     u16 SelfID = bd->GetSelfID();
-    // CBlendInstance& BLEND_INST	= LL_GetBlendInstance(SelfID);
-    // CBlendInstance::BlendSVec &Blend = BLEND_INST.blend_vector();
-    // ignore callbacks
     BoneCallback bc = bi.callback();
     BOOL ow = bi.callback_overwrite();
     if (ignore_callbacks)
@@ -293,4 +290,4 @@ void CKinematics::BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8
     // restore callback
     bi.set_callback(bi.callback_type(), bc, bi.callback_param(), ow);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

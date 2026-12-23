@@ -27,7 +27,7 @@ enum EDaSky : u8
     da_sky_blizzard,
     da_sky_count
 };
-ENGINE_API pcstr da_sky_name(u8 sky);
+pcstr da_sky_name(u8 sky);
 
 // The weather at a moment.
 struct SDaClimateSample
@@ -44,7 +44,7 @@ struct SDaClimateSample
     u8 sky = da_sky_clear;
 };
 // day = the absolute game day (game seconds / 86400), D = the season day it belongs to.
-ENGINE_API void da_climate_sample(double day, float D, SDaClimateSample& out);
+void da_climate_sample(double day, float D, SDaClimateSample& out);
 
 // What the weather left: the snowpack of open ground and the ice of the water.
 struct SDaClimateState
@@ -63,37 +63,37 @@ struct SDaClimateState
     float ice_snow[2]{};  // m of snow on that ice
     float ice_cover[2]{}; // the share of the water it closes over: the front out from the banks (da_snow_ice.h's key)
 };
-ENGINE_API const SDaClimateState& da_climate_state();
+const SDaClimateState& da_climate_state();
 // The weather of this frame (the same function at the level's game time and season day).
-ENGINE_API const SDaClimateSample& da_climate_now();
+const SDaClimateSample& da_climate_now();
 
 // r__season_weather: the climate drives the weather (the sky, what falls, the wind, the snowpack, the ice). Off:
 // AtmosFear's own graphs and the season keys of the snow and the ice, as before 1.6.0's third phase.
-ENGINE_API bool da_climate_enabled();
+bool da_climate_enabled();
 // A world of the main menu that names who drives its weather (a screen's `weather_engine`, XMS): 0 AtmosFear's own
 // graphs and the season keys, 1 the climate, below 0 lets go and r__season_weather decides again.
-ENGINE_API void da_climate_hold(int drives);
+void da_climate_hold(int drives);
 // The climate drives this level's weather: on, and the level is out under the sky (it has a snow field; an
 // underground level keeps its own indoor weather).
-ENGINE_API bool da_climate_outdoors();
+bool da_climate_outdoors();
 // The weather manager (Lua) set the climate's sky on this level: the precipitation, its phase and the wind of the
 // climate replace the cycle's own. A level that keeps a weather of its own (a design fog) still takes what falls.
-ENGINE_API void da_climate_set_sky_driven(bool driven);
-ENGINE_API bool da_climate_sky_driven();
+void da_climate_set_sky_driven(bool driven);
+bool da_climate_sky_driven();
 // The game's climate seed (saved by the scripts with the game): another seed is another weather history.
-ENGINE_API void da_climate_set_seed(u32 seed);
-ENGINE_API u32 da_climate_seed();
+void da_climate_set_seed(u32 seed);
+u32 da_climate_seed();
 // The integrated snowpack and ice as text, kept with the game by the scripts: a load continues the weather it left
 // instead of a history integrated again (that one sees the season move with every game day, the live one does not).
 // Empty while there is none; a load of an unknown or broken text is refused and the history runs.
-ENGINE_API pcstr da_climate_state_save();
-ENGINE_API bool da_climate_state_load(pcstr text);
+pcstr da_climate_state_save();
+bool da_climate_state_load(pcstr text);
 
 // The ice a point of water carries for gameplay: its thickness (m) where the season's ice covers it (cover from
 // CEnvironment::ice_at at the point, flowing from the level's water class), and how much of it a weight can trust
 // (the rotten spring ice is weaker than its thickness).
-ENGINE_API float da_climate_ice_thickness(float cover, bool flowing);
-ENGINE_API float da_climate_ice_strength(float cover, bool flowing);
+float da_climate_ice_thickness(float cover, bool flowing);
+float da_climate_ice_strength(float cover, bool flowing);
 
 // xrEngine only: the climate of this frame (device.cpp, after da_season_frame) and its console.
 void da_climate_frame();

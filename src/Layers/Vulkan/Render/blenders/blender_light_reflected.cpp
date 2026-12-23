@@ -3,14 +3,14 @@
 
 #include "blender_light_reflected.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_accum_reflected::CBlender_accum_reflected() { description.CLS = 0; }
 CBlender_accum_reflected::~CBlender_accum_reflected() {}
 void CBlender_accum_reflected::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
-    BOOL blend = RImplementation.o.fp16_blend;
+    constexpr BOOL blend = TRUE;
     gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
 
     C.r_Pass("accum_volume", "accum_indirect_nomsaa", false, FALSE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
@@ -28,7 +28,7 @@ void CBlender_accum_reflected::Compile(CBlender_Compile& C)
 void CBlender_accum_reflected_msaa::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
-    BOOL blend = RImplementation.o.fp16_blend;
+    constexpr BOOL blend = TRUE;
     gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
 
     if (Name)
@@ -49,4 +49,4 @@ void CBlender_accum_reflected_msaa::Compile(CBlender_Compile& C)
 
     RImplementation.m_MSAASample = -1;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

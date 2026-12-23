@@ -5,7 +5,7 @@
 #include "dxDebugRender.h"
 #include "dxUIShader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 dxDebugRender DebugRenderImpl;
 dxDebugRender::dxDebugRender()
@@ -76,11 +76,6 @@ void dxDebugRender::add_lines(
 {
     try_render(vertex_count, pair_count);
     _add_lines(m_line_vertices, m_line_indices, vertices, vertex_count, pairs, pair_count, color);
-}
-
-void dxDebugRender::NextSceneMode()
-{
-    // XXX: the overdraw mode is not implemented.
 }
 
 void dxDebugRender::ZEnable(bool bEnable)
@@ -158,5 +153,5 @@ public:
 } rdebug_render_impl;
 dxDebugRender* rdebug_render = &rdebug_render_impl;
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render
 #endif //	DEBUG

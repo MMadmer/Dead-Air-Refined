@@ -25,6 +25,7 @@
 // them out by bin and draws them through the same GD passes; the wind comes from the CPU oscillators.
 
 #include "stdafx.h"
+#include "xrCommon/xr_hash_map.h"
 
 #include "da_gpu_trees.h"
 #include "da_offload.h"
@@ -46,11 +47,10 @@
 #include <atomic>
 #include <functional>
 #include <optional>
-#include <unordered_map>
 
-extern ENGINE_API int ps_e_wind_dbg;
+extern int ps_e_wind_dbg;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern float r_ssaDISCARD, r_ssaVEG_DISCARD, r_ssaLOD_A;
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
@@ -252,7 +252,7 @@ struct Registry
     bool applied{};
     bool gpu_ready{}; // the GPU cull and wind (r__gpu_driven 1); without them the CPU culls
     xr_vector<PassEntry> passes;
-    std::unordered_map<SPass*, u32> pass_index;
+    xr_flat_hash_map<SPass*, u32> pass_index;
     xr_vector<Window> windows;
     xr_vector<Proto> protos;
     xr_vector<Bin> bins;
@@ -317,7 +317,7 @@ struct Registry
 
 Registry g_gd;
 // Eligibility of a dsgraph pass, per load (null: the pass has no GD variant).
-std::unordered_map<SPass*, u32> g_pass_verdict;
+xr_flat_hash_map<SPass*, u32> g_pass_verdict;
 // A level is loaded that the registry may serve; the registry was built (or found nothing) for it.
 // The build waits for the first r__gpu_driven on, so a session with the switch off runs none of it.
 bool g_level_ready{};
@@ -450,8 +450,6 @@ ref_pass make_gd_pass(SPass* pass)
     proto.cs = pass->cs;
     proto.constants = RImplementation.Resources->_CreateConstantTable(table);
     proto.T = pass->T;
-    proto.C = pass->C;
-    proto.M = pass->M;
     return RImplementation.Resources->_CreatePass(proto);
 }
 
@@ -976,7 +974,7 @@ void build_registry()
         bool ok;
     };
     xr_vector<Candidate> candidates;
-    std::unordered_map<const TreeWindShared*, bool> root_ok;
+    xr_flat_hash_map<const TreeWindShared*, bool> root_ok;
     xr_vector<dxRender_Visual*> chain;
     const auto walk = [&](auto&& self, FHierrarhyVisual* hierarchy, u32 sector) -> void {
         for (dxRender_Visual* child : hierarchy->children)
@@ -1101,7 +1099,7 @@ void build_registry()
     }
     std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
-    std::unordered_map<const TreeWindShared*, u32> root_index;
+    xr_flat_hash_map<const TreeWindShared*, u32> root_index;
     // (geometry, base vertex, first index, primitives, windows) -> proto
     xr_map<std::tuple<const SGeometry*, u32, u32, u32, u32>, u32> proto_index;
     xr_vector<u32> node_candidate;
@@ -1271,7 +1269,7 @@ void build_registry()
     // 7. The surgery plan: every hierarchy without its nodes; every sector's nodes in the order the
     // hierarchy walk met them, each with the hierarchies above it; the value-filter slots (the nodes,
     // then the sector roots and the hierarchies between).
-    std::unordered_map<FHierrarhyVisual*, xr_vector<dxRender_Visual*>> taken;
+    xr_flat_hash_map<FHierrarhyVisual*, xr_vector<dxRender_Visual*>> taken;
     xr_vector<xr_vector<u32>> sector_nodes(dsgraph.Sectors.size());
     for (u32 n = 0; n < node_candidate.size(); ++n)
     {
@@ -1288,7 +1286,7 @@ void build_registry()
         for (dxRender_Visual* child : parent->children)
             (std::binary_search(nodes.begin(), nodes.end(), child) ? plan.nodes : plan.remaining).push_back(child);
     }
-    std::unordered_map<dxRender_Visual*, u32> slot_of;
+    xr_flat_hash_map<dxRender_Visual*, u32> slot_of;
     const auto filter_slot = [&](dxRender_Visual* visual) {
         const auto [it, inserted] = slot_of.emplace(visual, u32(g_gd.filter_visuals.size()));
         if (inserted)
@@ -1504,13 +1502,7 @@ void da_gpu_trees_level_load()
 {
     destroy_registry();
     g_build_tried = false;
-    g_level_ready = !RImplementation.o.oldshadowcascades;
-    if (!g_level_ready)
-    {
-        // The old cascades walk the sector roots on their own (render_phase_sun_old.cpp).
-        Msg("* [gd] trees: off with the old sun cascades");
-        return;
-    }
+    g_level_ready = true;
     da_gpu_trees_apply_switch();
 }
 
@@ -1995,4 +1987,4 @@ void da_gpu_trees_for_each_node(CSector* sector, DaGpuTreeNodeFn fn, void* user)
         for (const DaGpuTreeNode& node : nodes->nodes)
             fn(node.visual, user);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

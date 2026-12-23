@@ -6,7 +6,7 @@
 #include "IInputReceiver.h"
 #include "Effector.h"
 
-class ENGINE_API CDemoRecord : public CEffectorCam, public IInputReceiver, public pureRender
+class CDemoRecord : public CEffectorCam, public IInputReceiver, public pureRender
 {
 private:
     enum movement_speed

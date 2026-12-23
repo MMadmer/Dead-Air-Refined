@@ -188,7 +188,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
         }
         case stFly:
         {
-            UpdateEvent.bind(this, &CPhantom::OnFlyState);
+            UpdateEvent = MakeDelegate<&CPhantom::OnFlyState>(this);
             SStateData& sdata = m_state_data[new_state];
             m_fly_particles = PlayParticles(sdata.particles.c_str(), FALSE, xform);
             sdata.sound.play_at_pos(nullptr, xform.c, sm_Looped);
@@ -197,7 +197,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
         }
         case stContact:
         {
-            UpdateEvent.bind(this, &CPhantom::OnDeadState);
+            UpdateEvent = MakeDelegate<&CPhantom::OnDeadState>(this);
             SStateData& sdata = m_state_data[new_state];
             sdata.sound.play_at_pos(nullptr, xform.c);
             K->PlayCycle(sdata.motion, TRUE, animation_end_callback, this);
@@ -205,7 +205,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
         }
         case stShoot:
         {
-            UpdateEvent.bind(this, &CPhantom::OnDeadState);
+            UpdateEvent = MakeDelegate<&CPhantom::OnDeadState>(this);
             SStateData& sdata = m_state_data[new_state];
             PlayParticles(sdata.particles.c_str(), TRUE, xform);
             sdata.sound.play_at_pos(nullptr, xform.c);
@@ -214,7 +214,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
         }
         case stIdle:
         {
-            UpdateEvent.bind(this, &CPhantom::OnIdleState);
+            UpdateEvent = MakeDelegate<&CPhantom::OnIdleState>(this);
             SStateData& sdata = m_state_data[m_CurState];
             sdata.sound.stop();
             CParticlesObject::Destroy(m_fly_particles);

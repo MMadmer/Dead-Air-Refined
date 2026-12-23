@@ -13,7 +13,7 @@
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/ninja-x64",
       "cacheVariables": {
-        "CMAKE_CONFIGURATION_TYPES": "Debug;Mixed;Release",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Dev;Release",
         "CMAKE_DEFAULT_BUILD_TYPE": "Release"
       },
       "condition": {
@@ -35,9 +35,9 @@
       ]
     },
     {
-      "name": "windows-x64-mixed",
+      "name": "windows-x64-dev",
       "configurePreset": "windows-x64",
-      "configuration": "Mixed",
+      "configuration": "Dev",
       "targets": [
         "xr_3da",
         "GrizzlyDelta",

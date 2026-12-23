@@ -12,7 +12,7 @@
 // the world goes quiet. Grass and tree canopies carry DEDICATED sounds
 // (sounds\dead_air_x64\grass_rustle / leaves_rustle); bushes keep the game's own
 // actor-through-bush material pair, and any missing dedicated file falls back to it too.
-class ENGINE_API CEffect_WindVeg
+class CEffect_WindVeg
 {
     struct SVoice
     {

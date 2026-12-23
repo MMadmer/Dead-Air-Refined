@@ -71,10 +71,6 @@ void CPHCapture::PhTune(dReal /**step**/)
     if (e_state == cstFree)
         return;
 
-    // if(!m_taget_object->PPhysicsShell())	{
-    //	b_failed=true;
-    //	return;			//. hack
-    //}
     VERIFY(m_character && m_character->b_exist);
     VERIFY(m_taget_object);
     VERIFY(m_taget_object->ObjectPPhysicsShell());

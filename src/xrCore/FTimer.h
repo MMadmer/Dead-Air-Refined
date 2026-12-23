@@ -3,7 +3,7 @@
 #include "Common/Noncopyable.hpp"
 #include "xr_types.h"
 #include "xrCommon/xr_vector.h"
-#include "_math.h"
+#include "Cpu.h"
 #include "log.h"
 #include "Threading/ScopeLock.hpp"
 
@@ -12,7 +12,7 @@
 
 class CTimer_paused;
 
-class XRCORE_API pauseMngr : Noncopyable
+class pauseMngr : Noncopyable
 {
     xr_vector<CTimer_paused*> m_timers;
     bool paused;
@@ -25,9 +25,9 @@ public:
     void UnRegister(CTimer_paused& t);
 };
 
-extern XRCORE_API pauseMngr& g_pauseMngr();
+extern pauseMngr& g_pauseMngr();
 
-class XRCORE_API CTimerBase
+class CTimerBase
 {
 public:
     using Clock = std::chrono::high_resolution_clock;
@@ -107,7 +107,7 @@ public:
     IC void Dump() const { Msg("* Elapsed time (sec): %f", GetElapsed_sec()); }
 };
 
-class XRCORE_API CTimer : public CTimerBase
+class CTimer : public CTimerBase
 {
     using inherited = CTimerBase;
 
@@ -152,7 +152,7 @@ public:
     }
 };
 
-class XRCORE_API CTimer_paused_ex : public CTimer
+class CTimer_paused_ex : public CTimer
 {
     Time save_clock;
 
@@ -179,15 +179,15 @@ public:
     }
 };
 
-class XRCORE_API CTimer_paused final : public CTimer_paused_ex
+class CTimer_paused final : public CTimer_paused_ex
 {
 public:
     CTimer_paused() { g_pauseMngr().Register(*this); }
     ~CTimer_paused() override { g_pauseMngr().UnRegister(*this); }
 };
 
-extern XRCORE_API bool g_bEnableStatGather;
-class XRCORE_API CStatTimer
+extern bool g_bEnableStatGather;
+class CStatTimer
 {
     using Duration = CTimerBase::Duration;
 
@@ -216,18 +216,12 @@ public:
         accum += T.getElapsedTime();
     }
 
-    // Instead of making the entire timer thread-safe,
-    // we can create stat. timers on stack and append their results
-    // to the main timer
-    // Takes external lock because not every timer should be multi-threaded.
-    void AppendResults(Lock& lock, const CStatTimer& other) // thread-safe
+    // One more interval, from any thread.
+    void Append(Lock& lock, const Duration interval)
     {
-        if (!g_bEnableStatGather)
-            return;
         ScopeLock scope(&lock);
-        VERIFY2(fis_zero(other.result), "Appended timer is supposed to not have frame result.");
-        accum += other.accum;
-        count += other.count;
+        accum += interval;
+        ++count;
     }
 
     Duration getElapsedTime() const { return accum; }
@@ -251,24 +245,23 @@ public:
     }
 };
 
-class ScopeStatTimer : public CStatTimer
+class ScopeStatTimer : Noncopyable
 {
-    CStatTimer& baseTimer;
-    Lock& baseTimerLock;
+    CStatTimer& timer;
+    Lock& lock;
+    const bool measured;
+    CTimerBase::Clock::time_point start;
 
 public:
-    ScopeStatTimer(CStatTimer& base, Lock& lock) : baseTimer(base), baseTimerLock(lock)
+    ScopeStatTimer(CStatTimer& timer, Lock& lock) : timer(timer), lock(lock), measured(g_bEnableStatGather)
     {
-        if (!g_bEnableStatGather)
-            return;
-        Begin();
+        if (measured) [[unlikely]]
+            start = CTimerBase::Clock::now();
     }
 
     ~ScopeStatTimer()
     {
-        if (!g_bEnableStatGather)
-            return;
-        End();
-        baseTimer.AppendResults(baseTimerLock, *this);
+        if (measured) [[unlikely]]
+            timer.Append(lock, CTimerBase::Clock::now() - start);
     }
 };

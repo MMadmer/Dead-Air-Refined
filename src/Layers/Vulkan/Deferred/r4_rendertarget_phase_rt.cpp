@@ -11,7 +11,7 @@
 #include "Layers/Vulkan/Backend/TextureUtils.h"
 #include "Layers/Vulkan/Render/r__dsgraph_types.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Accumulated ground wetness, published by the rain_params binder (r2.cpp).
 extern float g_da_rain_wetness;
@@ -222,4 +222,4 @@ void da_rt_targets_destroy(CRenderTarget& target)
         da_rt_release(target.m_da_rt->gi_cache);
     xr_delete(target.m_da_rt);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

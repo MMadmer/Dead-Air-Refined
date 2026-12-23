@@ -3,7 +3,7 @@
 
 #include "StateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CRenderState::CRenderState()
 {
@@ -103,4 +103,4 @@ void CRenderState::InitSamplers(tSamplerHArray& SamplerArray, SimulatorStates& s
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

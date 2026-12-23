@@ -5,7 +5,7 @@
 
 #include <functional>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CFluidGrid;
 class CFluidObstacles;
@@ -201,4 +201,4 @@ private:
 };
 
 extern CFluidManager FluidManager;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

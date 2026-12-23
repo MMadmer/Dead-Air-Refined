@@ -13,7 +13,6 @@
 #ifdef XMS_LUADATA_STANDALONE
 #include <string>
 #include <vector>
-#define XMS_LUADATA_API
 namespace XMS
 {
 using LuaString = std::string;
@@ -22,7 +21,6 @@ using LuaVector = std::vector<T>;
 } // namespace XMS
 #else
 #include "xrCore/xrCore.h"
-#define XMS_LUADATA_API XRCORE_API
 namespace XMS
 {
 using LuaString = xr_string;
@@ -88,7 +86,7 @@ struct LuaValue
 
 // `text` holds `size` bytes and a zero after them. False with `error` ("line N: ...") when the
 // text is not one plain value.
-XMS_LUADATA_API bool ReadLuaData(const char* text, size_t size, LuaValue& out, LuaString& error);
+bool ReadLuaData(const char* text, size_t size, LuaValue& out, LuaString& error);
 
 // One step of a kind's chain: lifts an asset of version v to v + 1 in place.
 using LuaDataStep = void (*)(LuaValue& asset);
@@ -99,6 +97,6 @@ using LuaDataStep = void (*)(LuaValue& asset);
 // `current - 1` entries; a null one changes nothing) and its header is set to `current`. A
 // missing header is version 1 when `required` is false, and refused otherwise. False with
 // `why` when the asset cannot be read.
-XMS_LUADATA_API bool UpgradeLuaData(LuaValue& asset, const char* key, int current, const LuaDataStep* steps,
+bool UpgradeLuaData(LuaValue& asset, const char* key, int current, const LuaDataStep* steps,
     bool required, LuaString& why);
 } // namespace XMS

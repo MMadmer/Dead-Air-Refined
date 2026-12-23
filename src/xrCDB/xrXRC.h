@@ -8,7 +8,7 @@
 class IGameFont;
 class IPerformanceAlert;
 
-class XRCDB_API xrXRC
+class xrXRC
 {
     CDB::COLLIDER CL;
     const char* name;
@@ -79,4 +79,4 @@ public:
 
     xrXRC(const char* name = "<unknown>") : name(name) {}
 };
-XRCDB_API extern xrXRC XRC;
+extern xrXRC XRC;

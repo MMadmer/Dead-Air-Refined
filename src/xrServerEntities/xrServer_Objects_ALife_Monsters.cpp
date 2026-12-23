@@ -295,7 +295,7 @@ shared_str CSE_ALifeTraderAbstract::specific_character()
                     {
                         int* count = nullptr;
                         if (ai().get_alife())
-                            count = ai().alife().registry(specific_characters).object(id, true);
+                            count = ai().alife().registry<CSpecificCharacterRegistry>().object(id, true);
                         //если индекс еще не был использован
                         if (!count)
                             m_CheckedCharacters.push_back(id);
@@ -355,7 +355,7 @@ void CSE_ALifeTraderAbstract::set_specific_character(shared_str new_spec_char)
     if (m_SpecificCharacter.size())
     {
         if (ai().get_alife())
-            ai().alife().registry(specific_characters).remove(m_SpecificCharacter, true);
+            ai().alife().registry<CSpecificCharacterRegistry>().remove(m_SpecificCharacter, true);
     }
     m_SpecificCharacter = new_spec_char;
 
@@ -363,7 +363,7 @@ void CSE_ALifeTraderAbstract::set_specific_character(shared_str new_spec_char)
     {
         //запомнить, то что мы использовали индекс
         int a = 1;
-        ai().alife().registry(specific_characters).add(m_SpecificCharacter, a, true);
+        ai().alife().registry<CSpecificCharacterRegistry>().add(m_SpecificCharacter, a, true);
     }
 
     CSpecificCharacter selected_char;
@@ -943,8 +943,6 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection)
         m_fRetreatThreshold = 0.2f;
 
     m_fEyeRange = pSettings->r_float(caSection, "eye_range");
-
-    m_tpBestDetector = this;
 
     m_brain = nullptr;
     m_smart_terrain_id = 0xffff;

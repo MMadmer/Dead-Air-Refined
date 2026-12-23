@@ -1,8 +1,8 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
-class ECORE_API R_constants
+class R_constants
 {
 public:
     enum BufferType
@@ -186,4 +186,4 @@ template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_GeometryBuff
 template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_ComputeBuffer>(R_constant* C) const;
 template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_HullBuffer>(R_constant* C) const;
 template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_DomainBuffer>(R_constant* C) const;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

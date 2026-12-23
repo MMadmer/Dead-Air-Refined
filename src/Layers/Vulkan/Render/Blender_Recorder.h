@@ -8,7 +8,7 @@
 
 #pragma pack(push, 4)
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_Compile
 {
@@ -16,13 +16,10 @@ public:
     static constexpr auto InvalidStage = std::numeric_limits<u32>::max();
 
     sh_list L_textures;
-    sh_list L_constants;
-    sh_list L_matrices;
 
     LPCSTR detail_texture;
     R_constant_setup* detail_scaler;
 
-    bool bFFP;
     bool bDetail;
     bool bDetail_Diffuse;
     bool bDetail_Bump;
@@ -49,9 +46,6 @@ private:
     R_constant_table ctable;
 
     STextureList passTextures;
-    SMatrixList passMatrices;
-    SConstantList passConstants;
-    u32 dwStage;
 
 private:
     inline u32 BC(BOOL v) const { return v ? 1 : 0; }
@@ -91,29 +85,12 @@ public:
     {
         PassSET_Blend(TRUE, gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_SRCCOLOR, bAref, ref);
     }
-    void PassSET_LightFog(BOOL bLight, BOOL bFog);
     void PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs = "null", pcstr _hs = "null", pcstr _ds = "null");
     void PassEnd();
-
-    void StageBegin();
-    u32 Stage() { return dwStage; }
-    void StageSET_Address(u32 adr);
-    void StageSET_XForm(u32 tf, u32 tc);
-    void StageSET_Color(u32 a1, u32 op, u32 a2);
-    void StageSET_Color3(u32 a1, u32 op, u32 a2, u32 a3);
-    void StageSET_Alpha(u32 a1, u32 op, u32 a2);
-    void StageSET_TMC(LPCSTR T, LPCSTR M, LPCSTR C, int UVW_channel);
-    void Stage_Texture(LPCSTR name, u32 address = gvk::TADDRESS_WRAP, u32 fmin = gvk::TEXF_LINEAR,
-        u32 fmip = gvk::TEXF_LINEAR, u32 fmag = gvk::TEXF_LINEAR);
-    void StageTemplate_LMAP0();
-    void Stage_Matrix(LPCSTR name, int UVW_channel);
-    void Stage_Constant(LPCSTR name);
-    void StageEnd();
 
     // Programmable compiler
     u32 i_Sampler(LPCSTR name) const;
     void i_Texture(u32 s, LPCSTR name);
-    void i_Projective(u32 s, bool b);
     void i_Address(u32 s, u32 address);
     void i_Filter_Min(u32 s, u32 f);
     void i_Filter_Mip(u32 s, u32 f);
@@ -147,16 +124,16 @@ public:
     };
     u32 r_dx11Sampler(LPCSTR ResourceName);
 
-    u32 r_Sampler(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide = false, u32 address = gvk::TADDRESS_WRAP,
+    u32 r_Sampler(LPCSTR name, LPCSTR texture, u32 address = gvk::TADDRESS_WRAP,
         u32 fmin = gvk::TEXF_LINEAR, u32 fmip = gvk::TEXF_LINEAR, u32 fmag = gvk::TEXF_LINEAR);
-    u32 r_Sampler(LPCSTR name, shared_str texture, bool b_ps1x_ProjectiveDivide = false, u32 address = gvk::TADDRESS_WRAP,
+    u32 r_Sampler(LPCSTR name, shared_str texture, u32 address = gvk::TADDRESS_WRAP,
         u32 fmin = gvk::TEXF_LINEAR, u32 fmip = gvk::TEXF_LINEAR, u32 fmag = gvk::TEXF_LINEAR)
     {
-        return r_Sampler(name, texture.c_str(), b_ps1x_ProjectiveDivide, address, fmin, fmip, fmag);
+        return r_Sampler(name, texture.c_str(), address, fmin, fmip, fmag);
     }
-    void r_Sampler_rtf(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide = false);
-    void r_Sampler_clf(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide = false);
-    void r_Sampler_clw(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide = false);
+    void r_Sampler_rtf(LPCSTR name, LPCSTR texture);
+    void r_Sampler_clf(LPCSTR name, LPCSTR texture);
+    void r_Sampler_clw(LPCSTR name, LPCSTR texture);
 
 
     void r_ColorWriteEnable(bool cR = true, bool cG = true, bool cB = true, bool cA = true);
@@ -171,4 +148,4 @@ public:
     ShaderElement* _lua_Compile(LPCSTR namesp, LPCSTR name);
 };
 #pragma pack(pop)
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

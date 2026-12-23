@@ -20,8 +20,8 @@ struct PatchRef
 {
     xr_string module_id;
     u16 layer{0};
-    TiXmlElement* patch_root{nullptr}; // <xms-patch> element, owned by doc below
-    std::shared_ptr<TiXmlDocument> doc;
+    XmlNode* patch_root{nullptr}; // <xms-patch> element, owned by doc below
+    std::shared_ptr<XmlTree> doc;
 };
 
 struct XmlState
@@ -95,15 +95,13 @@ void index_patch_file(XmlState& s, pcstr file, pcstr owner_id, u16 layer)
     if (text.empty())
         return;
 
-    auto doc = std::make_shared<TiXmlDocument>();
-    doc->Parse(doc.get(), text.c_str());
-    if (doc->Error())
+    auto doc = std::make_shared<XmlTree>();
+    if (!doc->Parse(text.c_str()))
     {
-        Msg("! XMS: bad xmlp [%s]: %s", file, doc->ErrorDesc());
+        Msg("! XMS: bad xmlp [%s]: %s", file, doc->ErrorText());
         return;
     }
-    for (TiXmlElement* patch = doc->FirstChildElement("xms-patch"); patch;
-         patch = patch->NextSiblingElement("xms-patch"))
+    for (XmlNode* patch = doc->Document().FirstElement("xms-patch"); patch; patch = patch->NextElement("xms-patch"))
     {
         pcstr target = patch->Attribute("target");
         if (!target || !target[0])
@@ -155,7 +153,7 @@ void build_index()
 }
 
 // path segment: tag, tag#index, tag[attr=value]
-TiXmlElement* find_child(TiXmlElement* parent, pcstr segment)
+XmlNode* find_child(XmlNode* parent, pcstr segment)
 {
     string256 tag;
     xr_strcpy(tag, segment);
@@ -182,7 +180,7 @@ TiXmlElement* find_child(TiXmlElement* parent, pcstr segment)
     }
 
     int index = 0;
-    for (TiXmlElement* child = parent->FirstChildElement(tag); child; child = child->NextSiblingElement(tag))
+    for (XmlNode* child = parent->FirstElement(tag); child; child = child->NextElement(tag))
     {
         if (attr_name[0])
         {
@@ -197,13 +195,13 @@ TiXmlElement* find_child(TiXmlElement* parent, pcstr segment)
     return nullptr;
 }
 
-TiXmlElement* resolve_path(TiXmlElement* root, pcstr path)
+XmlNode* resolve_path(XmlNode* root, pcstr path)
 {
     if (!path || !path[0])
         return root;
     string512 buffer;
     xr_strcpy(buffer, path);
-    TiXmlElement* node = root;
+    XmlNode* node = root;
     for (char* cursor = buffer; cursor && *cursor && node;)
     {
         char* colon = strchr(cursor, ':');
@@ -227,30 +225,31 @@ void ledger_touch(pcstr target, pcstr node_path, const PatchRef& ref)
 
 u32 apply_patch(XMLDocument& doc, pcstr target, const PatchRef& ref)
 {
-    TiXmlElement* root = doc.GetRoot() ? doc.GetRoot()->ToElement() : nullptr;
+    XmlNode* root = doc.GetRoot();
     if (!root)
         return 0;
+    XmlTree& tree = doc.GetTree();
     u32 applied = 0;
-    for (TiXmlElement* op = ref.patch_root->FirstChildElement(); op; op = op->NextSiblingElement())
+    for (XmlNode* op = ref.patch_root->FirstElement(); op; op = op->NextElement())
     {
         pcstr op_name = op->Value();
         if (0 == xr_strcmp(op_name, "append"))
         {
-            TiXmlElement* into = resolve_path(root, op->Attribute("into"));
+            XmlNode* into = resolve_path(root, op->Attribute("into"));
             if (!into)
             {
                 Msg("! XMS: xmlp [%s] append target not found: %s @ %s", ref.module_id.c_str(),
                     op->Attribute("into") ? op->Attribute("into") : "", target);
                 continue;
             }
-            for (const TiXmlNode* child = op->FirstChild(); child; child = child->NextSibling())
-                into->XmsInsertEndChildClone(*child);
+            for (const XmlNode* child = op->FirstChild(); child; child = child->NextSibling())
+                tree.Append(*into, *child);
             ledger_touch(target, op->Attribute("into"), ref);
             ++applied;
         }
         else if (0 == xr_strcmp(op_name, "set-attr"))
         {
-            TiXmlElement* node = resolve_path(root, op->Attribute("node"));
+            XmlNode* node = resolve_path(root, op->Attribute("node"));
             pcstr name = op->Attribute("name");
             pcstr value = op->Attribute("value");
             if (!node || !name || !value)
@@ -259,36 +258,35 @@ u32 apply_patch(XMLDocument& doc, pcstr target, const PatchRef& ref)
                     op->Attribute("node") ? op->Attribute("node") : "", target);
                 continue;
             }
-            node->XmsSetAttribute(name, value);
+            tree.SetAttribute(*node, name, value);
             ledger_touch(target, op->Attribute("node"), ref);
             ++applied;
         }
         else if (0 == xr_strcmp(op_name, "replace"))
         {
-            TiXmlElement* node = resolve_path(root, op->Attribute("node"));
-            const TiXmlNode* replacement = op->FirstChild();
+            XmlNode* node = resolve_path(root, op->Attribute("node"));
+            const XmlNode* replacement = op->FirstChild();
             if (!node || node == root || !replacement || !node->Parent())
             {
                 Msg("! XMS: xmlp [%s] replace failed: %s @ %s", ref.module_id.c_str(),
                     op->Attribute("node") ? op->Attribute("node") : "", target);
                 continue;
             }
-            TiXmlNode* parent = node->Parent();
-            parent->XmsInsertBeforeChildClone(node, *replacement);
-            parent->XmsRemoveChild(node);
+            tree.InsertBefore(*node, *replacement);
+            tree.Remove(*node);
             ledger_touch(target, op->Attribute("node"), ref);
             ++applied;
         }
         else if (0 == xr_strcmp(op_name, "remove"))
         {
-            TiXmlElement* node = resolve_path(root, op->Attribute("node"));
+            XmlNode* node = resolve_path(root, op->Attribute("node"));
             if (!node || node == root || !node->Parent())
             {
                 Msg("! XMS: xmlp [%s] remove target not found: %s @ %s", ref.module_id.c_str(),
                     op->Attribute("node") ? op->Attribute("node") : "", target);
                 continue;
             }
-            node->Parent()->XmsRemoveChild(node);
+            tree.Remove(*node);
             ledger_touch(target, op->Attribute("node"), ref);
             ++applied;
         }
@@ -321,14 +319,13 @@ void ApplyXmlPatches(XMLDocument& doc, pcstr xml_filename)
 
 void ApplyXmlPatchText(XMLDocument& doc, pcstr text, pcstr owner_id)
 {
-    auto parsed = std::make_shared<TiXmlDocument>();
-    parsed->Parse(parsed.get(), text);
-    if (parsed->Error())
+    auto parsed = std::make_shared<XmlTree>();
+    if (!parsed->Parse(text))
     {
-        Msg("! XMS: bad generated patch of [%s]: %s", owner_id, parsed->ErrorDesc());
+        Msg("! XMS: bad generated patch of [%s]: %s", owner_id, parsed->ErrorText());
         return;
     }
-    for (TiXmlElement* patch = parsed->FirstChildElement("xms-patch"); patch; patch = patch->NextSiblingElement("xms-patch"))
+    for (XmlNode* patch = parsed->Document().FirstElement("xms-patch"); patch; patch = patch->NextElement("xms-patch"))
     {
         PatchRef ref;
         ref.module_id = owner_id;

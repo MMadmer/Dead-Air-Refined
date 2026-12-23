@@ -20,7 +20,7 @@
 #include <cmath>
 #include <thread>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -476,7 +476,7 @@ void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
     // The open border by position: an edge of one triangle.
     xr_vector<u8> locked(nv, 0);
     {
-        xr_unordered_map<u64, u32> pos_id;
+        xr_flat_hash_map<u64, u32> pos_id;
         xr_vector<u32> pid(nv);
         for (u32 v = 0; v < nv; ++v)
         {
@@ -486,7 +486,7 @@ void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
             const u64 key = fnv64(p, 12);
             pid[v] = pos_id.try_emplace(key, u32(pos_id.size())).first->second;
         }
-        xr_unordered_map<u64, u32> edges;
+        xr_flat_hash_map<u64, u32> edges;
         for (size_t t = 0; t + 2 < idx.size(); t += 3)
             for (u32 c = 0; c < 3; ++c)
             {
@@ -1471,4 +1471,4 @@ void da_clusters_destroy()
     g.s_expand.destroy();
     g.shaders_tried = g.shaders_ok = false;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

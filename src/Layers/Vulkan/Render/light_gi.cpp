@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Layers/Vulkan/Render/light.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void light::gi_generate()
 {
@@ -80,4 +80,4 @@ void light::gi_generate()
             light.E *= scale_E;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -229,15 +229,6 @@ BOOL COMotion::NormalizeKeys(float from_time, float to_time, float speed)
             (*k_it)->time = *f_it;
     }
 
-    /*
-     CEnvelope* E = Envelope();
-     for (KeyIt it=E->keys.begin(); it!=E->keys.end(); it++){
-     if (((*it)->time>from_time)&&((*it)->time<to_time)){
-     for (float tm=from_time; tm<=to_time; tm+=1.f/fFPS){
-
-     }
-     }
-     */
     return TRUE;
 }
 

@@ -3,7 +3,7 @@
 #include "FluidData.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CFluidVolume : public dxRender_Visual
 {
@@ -22,4 +22,4 @@ private:
 
     CFluidData m_FluidData;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

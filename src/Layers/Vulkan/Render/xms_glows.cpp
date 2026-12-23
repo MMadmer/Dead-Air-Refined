@@ -12,7 +12,7 @@
 
 #include <algorithm>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -218,4 +218,4 @@ void xms_glows_render()
     }
     RCache.set_CullMode(CULL_CCW);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

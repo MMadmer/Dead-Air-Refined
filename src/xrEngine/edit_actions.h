@@ -34,7 +34,7 @@ protected:
 class callback_base : public base
 {
 private:
-    using Callback = fastdelegate::FastDelegate0<void>;
+    using Callback = Delegate<void()>;
 
 public:
     callback_base(Callback const& callback, key_state state);

@@ -9,7 +9,7 @@
 #include "Blender_Recorder.h"
 #include "Blender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void fix_texture_name(pstr);
 
@@ -132,23 +132,15 @@ void CBlender_Compile::PassBegin()
     // Clear resources
     RS.Invalidate();
     passTextures.clear();
-    passMatrices.clear();
-    passConstants.clear();
     ctable.clear();
-    dwStage = 0;
 
     // Set default pipeline state
     PassSET_ZB(true, true);
     PassSET_Blend(false, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO, false, 0);
-    PassSET_LightFog(false, false);
 }
 
 void CBlender_Compile::PassEnd()
 {
-    // Last Stage - disable
-    RS.SetTSS(Stage(), gvk::TSS_COLOROP, gvk::TOP_DISABLE);
-    RS.SetTSS(Stage(), gvk::TSS_ALPHAOP, gvk::TOP_DISABLE);
-
     // Create pass
     if (!dest.vs) // XXX: remove
     {
@@ -164,8 +156,6 @@ void CBlender_Compile::PassEnd()
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
     dest.T = RImplementation.Resources->_CreateTextureList(passTextures);
-    dest.M = RImplementation.Resources->_CreateMatrixList(passMatrices);
-    dest.C = RImplementation.Resources->_CreateConstantList(passConstants);
 
     ref_pass _pass_ = RImplementation.Resources->_CreatePass(dest);
     SH->passes.push_back(_pass_);
@@ -232,93 +222,6 @@ void CBlender_Compile::PassSET_Blend(BOOL bABlend, u32 abSRC, u32 abDST, BOOL bA
     PassSET_ablend_aref(bATest, aRef);
 }
 
-void CBlender_Compile::PassSET_LightFog(BOOL bLight, BOOL bFog)
-{
-    RS.SetRS(gvk::RS_LIGHTING, BC(bLight));
-    RS.SetRS(gvk::RS_FOGENABLE, BC(bFog));
-}
-
-//
-void CBlender_Compile::StageBegin()
-{
-    StageSET_Address(gvk::TADDRESS_WRAP); // Wrapping enabled by default
-}
-void CBlender_Compile::StageEnd() { dwStage++; }
-void CBlender_Compile::StageSET_Address(u32 adr)
-{
-    RS.SetSAMP(Stage(), gvk::SAMP_ADDRESSU, adr);
-    RS.SetSAMP(Stage(), gvk::SAMP_ADDRESSV, adr);
-}
-void CBlender_Compile::StageSET_XForm(u32 tf, u32 tc)
-{
-    RS.SetTSS(Stage(), gvk::TSS_TEXTURETRANSFORMFLAGS, tf);
-    RS.SetTSS(Stage(), gvk::TSS_TEXCOORDINDEX, tc);
-}
-void CBlender_Compile::StageSET_Color(u32 a1, u32 op, u32 a2) { RS.SetColor(Stage(), a1, op, a2); }
-void CBlender_Compile::StageSET_Color3(u32 a1, u32 op, u32 a2, u32 a3) { RS.SetColor3(Stage(), a1, op, a2, a3); }
-void CBlender_Compile::StageSET_Alpha(u32 a1, u32 op, u32 a2) { RS.SetAlpha(Stage(), a1, op, a2); }
-void CBlender_Compile::StageSET_TMC(LPCSTR T, LPCSTR M, LPCSTR C, int UVW_channel)
-{
-    Stage_Texture(T);
-    Stage_Matrix(M, UVW_channel);
-    Stage_Constant(C);
-}
-
-void CBlender_Compile::StageTemplate_LMAP0()
-{
-    StageSET_Address(gvk::TADDRESS_CLAMP);
-    StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-    StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-    StageSET_TMC("$base1", "$null", "$null", 1);
-}
-
-void CBlender_Compile::Stage_Texture(LPCSTR name, u32, u32 fmin, u32 fmip, u32 fmag)
-{
-    sh_list& lst = L_textures;
-    int id = ParseName(name);
-    LPCSTR N = name;
-    if (id >= 0)
-    {
-        if (id >= int(lst.size()))
-            xrDebug::Fatal(DEBUG_INFO, "Not enought textures for shader. Base texture: '%s'.", lst[0].c_str());
-        N = lst[id].c_str();
-    }
-    passTextures.emplace_back(Stage(), ref_texture(RImplementation.Resources->_CreateTexture(N)));
-    i_Filter(Stage(), fmin, fmip, fmag);
-}
-void CBlender_Compile::Stage_Matrix(LPCSTR name, int iChannel)
-{
-    sh_list& lst = L_matrices;
-    int id = ParseName(name);
-    CMatrix* M = RImplementation.Resources->_CreateMatrix((id >= 0) ? lst[id].c_str() : name);
-    passMatrices.push_back(M);
-
-    // Setup transform pipeline
-    u32 ID = Stage();
-    if (M)
-    {
-        switch (M->dwMode)
-        {
-        case CMatrix::modeProgrammable: StageSET_XForm(gvk::TTFF_COUNT3, gvk::TSS_TCI_CAMERASPACEPOSITION | ID); break;
-        case CMatrix::modeTCM: StageSET_XForm(gvk::TTFF_COUNT2, gvk::TSS_TCI_PASSTHRU | iChannel); break;
-        case CMatrix::modeC_refl: StageSET_XForm(gvk::TTFF_COUNT3, gvk::TSS_TCI_CAMERASPACEREFLECTIONVECTOR | ID); break;
-        case CMatrix::modeS_refl: StageSET_XForm(gvk::TTFF_COUNT2, gvk::TSS_TCI_CAMERASPACENORMAL | ID); break;
-        default: StageSET_XForm(gvk::TTFF_DISABLE, gvk::TSS_TCI_PASSTHRU | iChannel); break;
-        }
-    }
-    else
-    {
-        // No XForm at all
-        StageSET_XForm(gvk::TTFF_DISABLE, gvk::TSS_TCI_PASSTHRU | iChannel);
-    }
-}
-void CBlender_Compile::Stage_Constant(LPCSTR name)
-{
-    sh_list& lst = L_constants;
-    int id = ParseName(name);
-    passConstants.push_back(RImplementation.Resources->_CreateConstant((id >= 0) ? lst[id].c_str() : name));
-}
-
 void CBlender_Compile::SetupSampler(u32 stage, pcstr sampler)
 {
     VERIFY(stage != InvalidStage);
@@ -354,9 +257,6 @@ void CBlender_Compile::SetupSampler(u32 stage, pcstr sampler)
 
     i_Address(stage, addressMode);
     i_Filter(stage, minFliter, mipFilter, magFilter);
-
-    if (stage < 4)
-        i_Projective(stage, false); // disable projective division by default
 }
 
 u32 CBlender_Compile::SampledImage(pcstr sampler, pcstr image, shared_str texture)
@@ -374,15 +274,14 @@ u32 CBlender_Compile::SampledImage(pcstr sampler, pcstr image, shared_str textur
     };
 
     /* Setup sampler */
-    auto samplerName = HW.Caps.useCombinedSamplers ? image : sampler;
-    const u32 samplerStage = findResource(samplerName, RC_sampler);
+    const u32 samplerStage = findResource(sampler, RC_sampler);
     if (samplerStage != InvalidStage)
     {
         SetupSampler(samplerStage, sampler);
     }
 
     /* Setup assigned texture */
-    const u32 textureStage = HW.Caps.useCombinedSamplers ? samplerStage : findResource(image, RC_dx11texture);
+    const u32 textureStage = findResource(image, RC_dx11texture);
     if (textureStage != InvalidStage && texture.size() != 0)
     {
         string256 name;
@@ -395,4 +294,4 @@ u32 CBlender_Compile::SampledImage(pcstr sampler, pcstr image, shared_str textur
 
     return samplerStage;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

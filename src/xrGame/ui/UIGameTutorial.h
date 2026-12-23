@@ -58,7 +58,7 @@ public:
     void IR_OnActivate() override;
     bool Persistent() { return !!m_flags.test(etsPersistent); }
     pcstr GetTutorName() { return m_name; }
-    fastdelegate::FastDelegate0<> m_on_destroy_event;
+    Delegate<void()> m_on_destroy_event;
 
     enum
     {

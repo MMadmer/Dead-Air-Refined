@@ -6,7 +6,7 @@
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/IGame_Level.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRender::render_hud_shadow()
 {
@@ -211,4 +211,4 @@ void CRenderTarget::phase_hud_shadow(CBackend& cmd_list)
     cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     cmd_list.set_ZFunc(gvk::CMP_LESSEQUAL);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

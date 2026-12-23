@@ -255,9 +255,6 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
             if (0 == dwCyclesLeft)
                 return false;
             fStartTime = 0;
-            // just continue
-            // stat_Stop ();
-            // stat_Start ();
         }
 
         const auto clamp_by_max = [this](int& f)

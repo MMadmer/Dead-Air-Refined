@@ -54,7 +54,7 @@ struct SoundStreamerWord
     }
 };
 
-class XRSOUND_API CSoundRender_Source final : public CSound_source
+class CSoundRender_Source final : public CSound_source
 {
     shared_str pname;
     shared_str fname;

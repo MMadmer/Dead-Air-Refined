@@ -2,7 +2,7 @@
 
 #include "Layers/Vulkan/Render/ColorMapManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class light;
 // The state of a feature lane behind one pointer, defined in the lane's own file so that this header does not change with the lane's work.
@@ -19,12 +19,6 @@ class CRenderTarget
     u32 dwAccumulatorClearMark;
 
 public:
-    enum eStencilOptimizeMode
-    {
-        SO_Light = 0, //	Default
-        SO_Combine, //	Default
-    };
-
     u32 dwLightMarkerID;
 
     IBlender* b_accum_volumetric_msaa[8]{};
@@ -56,7 +50,6 @@ public:
 
     //
     ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
-    ref_rt rt_Accumulator_temp; // only for HW which doesn't feature fp16 blend
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
     ref_rt rt_Generic_0; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
@@ -120,7 +113,7 @@ public:
     ref_rt rt_da_mblur_tile;
     ref_rt rt_da_mblur_near;
 
-    ref_rt rt_LUM_pool[CHWCaps::MAX_GPUS * 2]; // 1xfp32,1x1,		exp-result -> scaler
+    ref_rt rt_LUM_pool[2]; // 1xfp32,1x1,		exp-result -> scaler
     ref_texture t_LUM_src; // source
     ref_texture t_LUM_dest; // destination & usage for current frame
 
@@ -391,15 +384,12 @@ public:
         u_setrt(cmd_list, W, H, _1, _2, _3, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);
     }
 
-    void u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode eSOM = SO_Light);
     void u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& dest);
     void u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& dest);
     void u_calc_tc_noise(Fvector2& p0, Fvector2& p1);
     void u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l0, Fvector2& l1);
     bool u_need_PP();
     bool u_need_CM();
-    bool u_DBT_enable(float zMin, float zMax);
-    void u_DBT_disable();
 
     void phase_scene_prepare();
     void phase_scene_begin();
@@ -438,15 +428,10 @@ public:
     void mark_msaa_edges();
 
     bool enable_scissor(light* L); // true if intersects near plane
-    void enable_dbt_bounds(light* L);
 
-    void disable_aniso();
 
     void draw_volume(CBackend& cmd_list, light* L);
-    void accum_direct(CBackend& cmd_list, u32 sub_phase);
     void accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmatrix& xform, Fmatrix& xform_prev, float fBias);
-    void accum_direct_f(CBackend& cmd_list, u32 sub_phase);
-    void accum_direct_lum(CBackend& cmd_list);
     void accum_direct_blend(CBackend& cmd_list);
     // The froxel volume of the sunlit air (r4_rendertarget_phase_froxels.cpp): each cascade's matrix as the sun
     // accumulates it, then the injection, the integration and the apply into the volumetric light target.
@@ -616,4 +601,4 @@ public:
     void dbg_addplane(Fplane& /*P0*/, u32 /*c*/) {}
 #endif
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

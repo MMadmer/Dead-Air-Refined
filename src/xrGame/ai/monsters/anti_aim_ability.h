@@ -9,7 +9,7 @@ class CBaseMonster;
 class anti_aim_ability : public CControl_ComCustom<>
 {
 public:
-    using hit_callback = fastdelegate::FastDelegate<void()>;
+    using hit_callback = Delegate<void()>;
 
 private:
     using inherited = CControl_ComCustom<>;

@@ -28,7 +28,7 @@ class CSoundMemoryManager
 public:
     using CSoundObject = MemorySpace::CSoundObject;
     using SOUNDS = xr_vector<CSoundObject>;
-    using PRIORITIES = xr_unordered_map<ESoundTypes, u32>;
+    using PRIORITIES = xr_flat_map<ESoundTypes, u32>;
 
 private:
     struct CDelayedSoundObject

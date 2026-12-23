@@ -80,7 +80,7 @@ bool CUIInterfaceColorsWnd::Init()
     m_xml.SetLocalRoot(root);
     m_template->SetItemIDX(0);
     Register(m_template);
-    AddCallback(m_template, LIST_ITEM_SELECT, CUIWndCallback::void_function(this, &CUIInterfaceColorsWnd::OnTemplate));
+    AddCallback(m_template, LIST_ITEM_SELECT, MakeDelegate<&CUIInterfaceColorsWnd::OnTemplate>(this));
 
     // main and accent: which one the picker sets, each with its colour
     for (u8 i = 0; i < 2; ++i)
@@ -90,7 +90,7 @@ bool CUIInterfaceColorsWnd::Init()
         m_targets[i] = UIHelper::Create3tButton(m_xml, node, this);
         m_targets[i]->SetButtonAsSwitch(true);
         Register(m_targets[i]);
-        AddCallback(m_targets[i], BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIInterfaceColorsWnd::OnTarget));
+        AddCallback(m_targets[i], BUTTON_CLICKED, MakeDelegate<&CUIInterfaceColorsWnd::OnTarget>(this));
         xr_strcat(node, "_swatch");
         m_swatches[i] = xr_new<CUIWindow>(node);
         m_swatches[i]->SetAutoDelete(true);
@@ -107,11 +107,11 @@ bool CUIInterfaceColorsWnd::Init()
     m_reset = UIHelper::Create3tButton(m_xml, "btn_reset", this);
     m_cancel = UIHelper::Create3tButton(m_xml, "btn_cancel", this);
     m_ok = UIHelper::Create3tButton(m_xml, "btn_ok", this);
-    for (auto [button, handler] : { std::pair{ m_reset, &CUIInterfaceColorsWnd::OnReset },
-             std::pair{ m_cancel, &CUIInterfaceColorsWnd::OnCancel }, std::pair{ m_ok, &CUIInterfaceColorsWnd::OnOk } })
+    for (auto [button, handler] : { std::pair{ m_reset, MakeDelegate<&CUIInterfaceColorsWnd::OnReset>(this) },
+             std::pair{ m_cancel, MakeDelegate<&CUIInterfaceColorsWnd::OnCancel>(this) }, std::pair{ m_ok, MakeDelegate<&CUIInterfaceColorsWnd::OnOk>(this) } })
     {
         Register(button);
-        AddCallback(button, BUTTON_CLICKED, CUIWndCallback::void_function(this, handler));
+        AddCallback(button, BUTTON_CLICKED, handler);
     }
     return true;
 }

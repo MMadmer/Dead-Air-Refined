@@ -198,7 +198,7 @@ public:
     ~CPHCharacter() override;
 };
 
-XRPHYSICS_API void virtual_move_collide_callback(
+void virtual_move_collide_callback(
     bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-XRPHYSICS_API CPHCharacter* create_ai_character();
-XRPHYSICS_API CPHCharacter* create_actor_character(bool single_game);
+CPHCharacter* create_ai_character();
+CPHCharacter* create_actor_character(bool single_game);

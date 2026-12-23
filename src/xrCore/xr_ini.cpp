@@ -1,13 +1,14 @@
 #include "stdafx.h"
 
 #include "FileSystem.h"
+#include "xrCommon/xr_hash.h"
 #include "xrCore/xr_token.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_inherit.h"
 #include "xrCore/XMS/xms_ltx.h"
 
-XRCORE_API CInifile const* pSettings = nullptr;
-XRCORE_API CInifile const* pSettingsGrizzly = nullptr;
+CInifile const* pSettings = nullptr;
+CInifile const* pSettingsGrizzly = nullptr;
 
 CInifile* CInifile::Create(pcstr fileName, bool readOnly)
 {
@@ -28,7 +29,7 @@ bool item_pred(const CInifile::Item& x, pcstr val)
     return xr_strcmp(x.first.c_str(), val) < 0;
 }
 
-XRCORE_API bool _parse(pstr dest, pcstr src)
+bool _parse(pstr dest, pcstr src)
 {
     bool bInsideSTR = false;
     if (src)
@@ -59,7 +60,7 @@ XRCORE_API bool _parse(pstr dest, pcstr src)
     return bInsideSTR;
 }
 
-XRCORE_API void _decorate(pstr dest, pcstr src)
+void _decorate(pstr dest, pcstr src)
 {
     if (src)
     {
@@ -90,24 +91,102 @@ XRCORE_API void _decorate(pstr dest, pcstr src)
 
 bool CInifile::Sect::line_exist(pcstr line, pcstr* value)
 {
-    const auto item = LineIndex.find(line);
-    if (item == LineIndex.end())
+    const u32 index = find_line(line);
+    if (index == NO_LINE)
         return false;
 
     if (value)
-        *value = Data[item->second].second.c_str();
+        *value = Data[index].second.c_str();
     return true;
+}
+
+u32 CInifile::Sect::find_line(pcstr line) const
+{
+    if (!line)
+        return NO_LINE;
+    const std::string_view name(line);
+    return find_line(line, name.size(), static_cast<u32>(xr_hash_string(name)));
+}
+
+u32 CInifile::Sect::find_line(pcstr line, const size_t length, const u32 hash) const
+{
+    const auto named = [&](const Item& item)
+    {
+        const str_value* const name = item.first._get();
+        return name && name->dwHash == hash && name->dwLength == length &&
+            (name->value == line || !std::memcmp(name->value, line, length));
+    };
+    const auto probe = [&](const auto& slots)
+    {
+        const size_t mask = slots.size() - 1;
+        for (size_t at = hash & mask; slots[at]; at = (at + 1) & mask)
+        {
+            if (named(Data[slots[at] - 1]))
+                return u32(slots[at] - 1);
+        }
+        return NO_LINE;
+    };
+
+    if (!m_wide_slots.empty())
+        return probe(m_wide_slots);
+    if (!m_slots.empty())
+        return probe(m_slots);
+    for (u32 index = 0; index < Data.size(); ++index)
+    {
+        if (named(Data[index]))
+            return index;
+    }
+    return NO_LINE;
+}
+
+void CInifile::Sect::put_line(const u32 line)
+{
+    const auto put = [&](auto& slots)
+    {
+        const size_t mask = slots.size() - 1;
+        size_t at = Data[line].first._get()->dwHash & mask;
+        while (slots[at])
+            at = (at + 1) & mask;
+        slots[at] = static_cast<std::remove_reference_t<decltype(slots[at])>>(line + 1);
+    };
+    m_wide_slots.empty() ? put(m_slots) : put(m_wide_slots);
+}
+
+void CInifile::Sect::index_line(const u32 line)
+{
+    // Three quarters full at most, and one size up at least after it.
+    const size_t slots = std::max(m_slots.size(), m_wide_slots.size());
+    if (Data.size() > LOOKED_THROUGH && Data.size() * 4 > slots * 3)
+        return rebuild_index();
+
+    const str_value* const name = Data[line].first._get();
+    if (slots && name && find_line(name->value, name->dwLength, name->dwHash) == NO_LINE)
+        put_line(line);
 }
 
 void CInifile::Sect::rebuild_index()
 {
-    LineIndex.clear();
-    LineIndex.reserve(Data.size());
-    for (u32 index = 0; index < Data.size(); ++index)
+    m_slots.clear();
+    m_wide_slots.clear();
+    if (Data.size() <= LOOKED_THROUGH)
+        return;
+
+    const size_t slots = std::bit_ceil(Data.size() * 4 / 3 + 1);
+    if (slots <= 0x10000)
+        m_slots.assign(slots, 0);
+    else
+        m_wide_slots.assign(slots, 0);
+    for (u32 line = 0; line < Data.size(); ++line)
     {
-        if (Data[index].first)
-            LineIndex.emplace(Data[index].first.c_str(), index);
+        const str_value* const name = Data[line].first._get();
+        if (name && find_line(name->value, name->dwLength, name->dwHash) == NO_LINE)
+            put_line(line);
     }
+}
+
+size_t CInifile::SectionHash::operator()(const std::string_view name) const noexcept
+{
+    return static_cast<u32>(xr_hash_string(name));
 }
 
 bool CInifile::Sect::xms_own(const shared_str& key) const
@@ -130,7 +209,7 @@ struct IniInheritance
     using Node = CInifile::Sect;
     using Value = shared_str;
     using Children = xr_flat_hash_map<shared_str, xr_vector<shared_str>, std::hash<shared_str>>;
-    using Sections = xr_flat_hash_map<pcstr, CInifile::Sect*, CInifile::Sect::StringHash, CInifile::Sect::StringEqual>;
+    using Sections = CInifile::SectionIndex;
 
     const Children& children_of;
     const Sections& sections;
@@ -144,8 +223,8 @@ struct IniInheritance
     {
         if (!name.c_str())
             return nullptr;
-        const auto found = sections.find(name.c_str());
-        return found != sections.end() ? found->second : nullptr;
+        const auto found = sections.find(std::string_view(name.c_str()));
+        return found != sections.end() ? *found : nullptr;
     }
     const xr_vector<shared_str>& parents(const Node& section) const { return section.XmsParents; }
     bool own(const Node& section, const Name& key) const
@@ -160,23 +239,23 @@ struct IniInheritance
     }
     bool get(const Node& section, const Name& key, Value& value) const
     {
-        const auto found = section.LineIndex.find(key.c_str());
-        if (found == section.LineIndex.end())
+        const u32 line = section.find_line(key.c_str());
+        if (line == Node::NO_LINE)
             return false;
-        value = section.Data[found->second].second;
+        value = section.Data[line].second;
         return true;
     }
     void put(Node& section, const Name& key, const Value& value, const Node& from) const
     {
         // the value keeps the layer it has where it comes from, so a later merge still weighs it right
         u16 layer = from.xms_layer;
-        if (const auto at = from.LineIndex.find(key.c_str()); at != from.LineIndex.end() && at->second < from.XmsItemLayers.size())
-            layer = from.XmsItemLayers[at->second];
-        if (const auto found = section.LineIndex.find(key.c_str()); found != section.LineIndex.end())
+        if (const u32 at = from.find_line(key.c_str()); at < from.XmsItemLayers.size())
+            layer = from.XmsItemLayers[at];
+        if (const u32 line = section.find_line(key.c_str()); line != Node::NO_LINE)
         {
-            section.Data[found->second].second = value;
-            if (found->second < section.XmsItemLayers.size())
-                section.XmsItemLayers[found->second] = layer;
+            section.Data[line].second = value;
+            if (line < section.XmsItemLayers.size())
+                section.XmsItemLayers[line] = layer;
             return;
         }
         CInifile::Item item;
@@ -185,14 +264,13 @@ struct IniInheritance
         section.Data.push_back(item);
         if (!section.XmsItemLayers.empty())
             section.XmsItemLayers.push_back(layer);
-        section.LineIndex.emplace(section.Data.back().first.c_str(), static_cast<u32>(section.Data.size() - 1));
+        section.index_line(static_cast<u32>(section.Data.size() - 1));
     }
     void take(Node& section, const Name& key) const
     {
-        const auto found = section.LineIndex.find(key.c_str());
-        if (found == section.LineIndex.end())
+        const u32 index = section.find_line(key.c_str());
+        if (index == Node::NO_LINE)
             return;
-        const u32 index = found->second;
         section.Data.erase(section.Data.begin() + index);
         if (index < section.XmsItemLayers.size())
             section.XmsItemLayers.erase(section.XmsItemLayers.begin() + index);
@@ -204,7 +282,6 @@ struct IniInheritance
 
 CInifile::CInifile(IReader* F, pcstr path)
 {
-    m_file_name[0] = 0;
     m_flags.zero();
     m_flags.set(eSaveAtEnd, false);
     m_flags.set(eReadOnly, true);
@@ -217,10 +294,9 @@ CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtE
     if (fileName && strstr(fileName, "system"))
         Msg("-----loading %s", fileName);
 
-    m_file_name[0] = 0;
     m_flags.zero();
     if (fileName)
-        xr_strcpy(m_file_name, sizeof m_file_name, fileName);
+        m_file_name = fileName;
 
     m_flags.set(eSaveAtEnd, saveAtEnd);
     m_flags.set(eReadOnly, readOnly);
@@ -230,7 +306,7 @@ CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtE
         IReader* R = FS.r_open(fileName);
         if (R)
         {
-            const xr_string path = xr_path_folder(m_file_name);
+            const xr_string path = xr_path_folder(m_file_name.c_str());
             if (sect_count)
                 DATA.reserve(sect_count);
             xms_note_file(fileName);
@@ -249,7 +325,7 @@ CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtE
 CInifile::~CInifile()
 {
     if (!m_flags.test(eReadOnly) && m_flags.test(eSaveAtEnd) && !save_as())
-        Log("!Can't save inifile:", m_file_name);
+        Log("!Can't save inifile:", m_file_name.c_str());
 
     if (m_sharedSource)
         return;
@@ -267,12 +343,12 @@ static void insert_item(CInifile::Sect* tgt, const CInifile::Item& I)
 {
     if (I.first)
     {
-        const auto existing = tgt->LineIndex.find(I.first.c_str());
-        if (existing != tgt->LineIndex.end())
+        const u32 existing = tgt->find_line(I.first.c_str());
+        if (existing != CInifile::Sect::NO_LINE)
         {
-            tgt->Data[existing->second].second = I.second;
+            tgt->Data[existing].second = I.second;
             if (!tgt->XmsItemLayers.empty())
-                tgt->XmsItemLayers[existing->second] = tgt->xms_layer;
+                tgt->XmsItemLayers[existing] = tgt->xms_layer;
             return;
         }
     }
@@ -281,8 +357,7 @@ static void insert_item(CInifile::Sect* tgt, const CInifile::Item& I)
     // keep the per-item layer mirror in sync once a merge materialized it
     if (!tgt->XmsItemLayers.empty())
         tgt->XmsItemLayers.push_back(tgt->xms_layer);
-    if (I.first)
-        tgt->LineIndex.emplace(tgt->Data.back().first.c_str(), static_cast<u32>(tgt->Data.size() - 1));
+    tgt->index_line(static_cast<u32>(tgt->Data.size() - 1));
 }
 
 // Cross-layer section merge: additive keys append, colliding keys resolve by
@@ -305,15 +380,14 @@ static void xms_merge_section(CInifile::Sect* dst, CInifile::Sect* src, xr_vecto
         keys.push_back(item.first);
         if (!dst->XmsParents.empty() && (src_says_all || src->xms_own(item.first)))
             dst->xms_note_own(item.first);
-        const auto found = dst->LineIndex.find(item.first.c_str());
-        if (found == dst->LineIndex.end())
+        const u32 index = dst->find_line(item.first.c_str());
+        if (index == CInifile::Sect::NO_LINE)
         {
             dst->Data.push_back(item);
             dst->XmsItemLayers.push_back(src_layer);
-            dst->LineIndex.emplace(dst->Data.back().first.c_str(), static_cast<u32>(dst->Data.size() - 1));
+            dst->index_line(static_cast<u32>(dst->Data.size() - 1));
             continue;
         }
-        const u32 index = found->second;
         const u16 old_layer = dst->XmsItemLayers[index];
         // cut to the buffers: an overlay's value is as long as its author made it
         snprintf(subject, sizeof subject, "%s.%s", dst->Name.c_str(), item.first.c_str());
@@ -348,6 +422,7 @@ void CInifile::insert_section(Sect* section)
             return false;
         return xr_strcmp(left.first.c_str(), right.first.c_str()) < 0;
     });
+    section->Data.shrink_to_fit();
     section->rebuild_index();
     section->xms_layer = XMS::CurrentLtxLayer();
 
@@ -382,7 +457,7 @@ void CInifile::insert_section(Sect* section)
 
     const auto position = std::lower_bound(DATA.begin(), DATA.end(), section->Name.c_str(), sect_pred);
     DATA.insert(position, section);
-    m_sectionIndex.emplace(section->Name.c_str(), section);
+    m_sectionIndex.insert(section);
     xms_note_child(*section);
     if (section->xms_layer)
         XMS::NoteSectionCreated(*this, section->Name, section->xms_layer);
@@ -439,7 +514,7 @@ void CInifile::rebuild_section_index()
     for (auto* section : DATA)
     {
         if (section)
-            m_sectionIndex.emplace(section->Name.c_str(), section);
+            m_sectionIndex.insert(section);
     }
 }
 
@@ -491,8 +566,8 @@ CInifile::Sect* CInifile::find_section(pcstr section) const
     // whole game down where "no such section" was the honest answer.
     if (!section)
         return nullptr;
-    const auto found = m_sectionIndex.find(section);
-    return found != m_sectionIndex.end() ? found->second : nullptr;
+    const auto found = m_sectionIndex.find(std::string_view(section));
+    return found != m_sectionIndex.end() ? *found : nullptr;
 }
 
 IC bool is_empty_line_now(IReader* F)
@@ -769,7 +844,7 @@ void CInifile::save_as(IWriter& writer, bool bcheck) const
         writer.w_string(temp);
         if (bcheck)
         {
-            xr_sprintf(temp, sizeof temp, "; %d %d %d", (*r_it)->Name._get()->dwCRC,
+            xr_sprintf(temp, sizeof temp, "; %d %d %d", (*r_it)->Name._get()->dwHash,
                 (*r_it)->Name._get()->dwReference.load(std::memory_order_relaxed),
                 (*r_it)->Name._get()->dwLength);
             writer.w_string(temp);
@@ -809,10 +884,10 @@ bool CInifile::save_as(pcstr new_fname)
 {
     // save if needed
     if (new_fname && new_fname[0])
-        xr_strcpy(m_file_name, sizeof m_file_name, new_fname);
+        m_file_name = new_fname;
 
-    R_ASSERT(m_file_name[0]);
-    convert_path_separators(m_file_name);
+    R_ASSERT(!m_file_name.empty());
+    convert_path_separators(m_file_name.data());
 
     // w_open_ex opens with SH_DENYWR, so anything else holding the file refuses it - and the
     // writer that comes back then swallows every byte instead of failing, which is a settings
@@ -820,18 +895,18 @@ bool CInifile::save_as(pcstr new_fname)
     // that way: faction, start and modes were written, saved, and never reached the file, so
     // the game started with none of them. The plain writer does not deny-share, so a refusal
     // is retried through it, and a save that is genuinely lost says so instead of pretending.
-    IWriter* F = FS.w_open_ex(m_file_name);
+    IWriter* F = FS.w_open_ex(m_file_name.c_str());
     if (F && !F->valid())
     {
         FS.w_close(F);
-        F = FS.w_open(m_file_name);
+        F = FS.w_open(m_file_name.c_str());
     }
     if (!F)
         return false;
     if (!F->valid())
     {
         FS.w_close(F);
-        Msg("! Could not write '%s' - it is held open elsewhere. Settings were NOT saved.", m_file_name);
+        Msg("! Could not write '%s' - it is held open elsewhere. Settings were NOT saved.", m_file_name.c_str());
         return false;
     }
 
@@ -874,7 +949,7 @@ bool CInifile::section_exist(const shared_str& S) const { return section_exist(S
 //--------------------------------------------------------------------------------------
 CInifile::Sect& CInifile::r_section(pcstr S) const
 {
-    const pcstr fileName = m_file_name[0] ? m_file_name : "<memory>";
+    const pcstr fileName = m_file_name.empty() ? "<memory>" : m_file_name.c_str();
     CHECK_OR_EXIT(S && S[0], make_string("Can't read an unnamed section from '%s'.", fileName));
 
     char section[256];
@@ -888,12 +963,11 @@ CInifile::Sect& CInifile::r_section(pcstr S) const
 pcstr CInifile::r_string(pcstr S, pcstr L) const
 {
     Sect const& I = r_section(S);
-    const pcstr fileName = m_file_name[0] ? m_file_name : "<memory>";
+    const pcstr fileName = m_file_name.empty() ? "<memory>" : m_file_name.c_str();
     CHECK_OR_EXIT(L && L[0], make_string("Can't read an unnamed variable from section [%s] in '%s'.", S, fileName));
 
-    const auto item = I.LineIndex.find(L);
-    if (item != I.LineIndex.end())
-        return I.Data[item->second].second.c_str();
+    if (const u32 line = I.find_line(L); line != Sect::NO_LINE)
+        return I.Data[line].second.c_str();
 
     xrDebug::DoExit(make_string("Can't find variable '%s' in section [%s] in '%s'.", L, S, fileName));
 }
@@ -1114,12 +1188,12 @@ void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
     I.first = line[0] ? line : nullptr;
     I.second = value[0] ? value : nullptr;
 
-    const auto existing = data.LineIndex.find(I.first.c_str());
-    if (existing != data.LineIndex.end())
+    const u32 existing = data.find_line(I.first.c_str());
+    if (existing != Sect::NO_LINE)
     {
         bool b = m_flags.test(eOverrideNames);
         R_ASSERT2(b, make_string("name[%s] already exist in section[%s]", line, sect).c_str());
-        data.Data[existing->second] = I;
+        data.Data[existing] = I;
         data.rebuild_index();
     }
     else
@@ -1149,20 +1223,20 @@ bool CInifile::xms_set_line(pcstr S, pcstr L, pcstr V, shared_str* old_value, u1
         section->xms_rows = m_xmsItemStage;
         const auto position = std::lower_bound(DATA.begin(), DATA.end(), section->Name.c_str(), sect_pred);
         DATA.insert(position, section);
-        m_sectionIndex.emplace(section->Name.c_str(), section);
+        m_sectionIndex.insert(section);
         if (layer)
             XMS::NoteSectionCreated(*this, section->Name, layer);
     }
     const shared_str key(L);
     bool existed = false;
-    const auto existing = section->LineIndex.find(L);
-    if (existing != section->LineIndex.end())
+    const u32 existing = section->find_line(L);
+    if (existing != Sect::NO_LINE)
     {
         if (old_value)
-            *old_value = section->Data[existing->second].second;
-        section->Data[existing->second].second = V && V[0] ? V : nullptr;
-        if (existing->second < section->XmsItemLayers.size())
-            section->XmsItemLayers[existing->second] = layer;
+            *old_value = section->Data[existing].second;
+        section->Data[existing].second = V && V[0] ? V : nullptr;
+        if (existing < section->XmsItemLayers.size())
+            section->XmsItemLayers[existing] = layer;
         existed = true;
     }
     else
@@ -1173,7 +1247,7 @@ bool CInifile::xms_set_line(pcstr S, pcstr L, pcstr V, shared_str* old_value, u1
         section->Data.push_back(item);
         if (!section->XmsItemLayers.empty())
             section->XmsItemLayers.push_back(layer);
-        section->LineIndex.emplace(section->Data.back().first.c_str(), static_cast<u32>(section->Data.size() - 1));
+        section->index_line(static_cast<u32>(section->Data.size() - 1));
     }
     if (!section->XmsParents.empty())
         section->xms_note_own(key);
@@ -1187,10 +1261,9 @@ bool CInifile::xms_remove_line(pcstr S, pcstr L)
     Sect* section = find_section(S);
     if (!section)
         return false;
-    const auto existing = section->LineIndex.find(L);
-    if (existing == section->LineIndex.end())
+    const u32 index = section->find_line(L);
+    if (index == Sect::NO_LINE)
         return false;
-    const u32 index = existing->second;
     const shared_str key = section->Data[index].first;
     section->Data.erase(section->Data.begin() + index);
     if (index < section->XmsItemLayers.size())
@@ -1209,7 +1282,7 @@ bool CInifile::xms_remove_section(pcstr S)
     Sect* section = find_section(S);
     if (!section)
         return false;
-    m_sectionIndex.erase(section->Name.c_str());
+    m_sectionIndex.erase(section);
     XMS::NoteSectionCreated(*this, section->Name, 0);
     const auto it = std::find(DATA.begin(), DATA.end(), section);
     if (it != DATA.end())
@@ -1248,7 +1321,7 @@ bool CInifile::xms_create_section(pcstr S, pcstr parents_csv, u16 layer)
     }
     const auto position = std::lower_bound(DATA.begin(), DATA.end(), section->Name.c_str(), sect_pred);
     DATA.insert(position, section);
-    m_sectionIndex.emplace(section->Name.c_str(), section);
+    m_sectionIndex.insert(section);
     xms_note_child(*section);
     if (section->xms_layer)
         XMS::NoteSectionCreated(*this, section->Name, section->xms_layer);
@@ -1431,9 +1504,7 @@ void CInifile::remove_line(pcstr S, pcstr L)
     if (line_exist(S, L))
     {
         Sect& data = r_section(S);
-        const auto item = data.LineIndex.find(L);
-        R_ASSERT(item != data.LineIndex.end());
-        data.Data.erase(data.Data.begin() + item->second);
+        data.Data.erase(data.Data.begin() + data.find_line(L));
         data.rebuild_index();
     }
 }
@@ -1449,117 +1520,117 @@ void CInifile::remove_include(cpcstr include)
 }
 
 template<>
-XRCORE_API pcstr CInifile::read(pcstr section, pcstr line) const
+pcstr CInifile::read(pcstr section, pcstr line) const
 {
     return r_string(section, line);
 }
 
 template<>
-XRCORE_API u8 CInifile::read(pcstr section, pcstr line) const
+u8 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u8(section, line);
 }
 
 template<>
-XRCORE_API u16 CInifile::read(pcstr section, pcstr line) const
+u16 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u16(section, line);
 }
 
 template<>
-XRCORE_API u32 CInifile::read(pcstr section, pcstr line) const
+u32 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u32(section, line);
 }
 
 template<>
-XRCORE_API s8 CInifile::read(pcstr section, pcstr line) const
+s8 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s8(section, line);
 }
 
 template<>
-XRCORE_API s16 CInifile::read(pcstr section, pcstr line) const
+s16 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s16(section, line);
 }
 
 template<>
-XRCORE_API s32 CInifile::read(pcstr section, pcstr line) const
+s32 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s32(section, line);
 }
 
 template<>
-XRCORE_API s64 CInifile::read(pcstr section, pcstr line) const
+s64 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s64(section, line);
 }
 
 template<>
-XRCORE_API float CInifile::read(pcstr section, pcstr line) const
+float CInifile::read(pcstr section, pcstr line) const
 {
     return r_float(section, line);
 }
 
 template<>
-XRCORE_API Fcolor CInifile::read(pcstr section, pcstr line) const
+Fcolor CInifile::read(pcstr section, pcstr line) const
 {
     return r_fcolor(section, line);
 }
 
 template<>
-XRCORE_API Ivector2 CInifile::read(pcstr section, pcstr line) const
+Ivector2 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector2(section, line);
 }
 
 template<>
-XRCORE_API Ivector3 CInifile::read(pcstr section, pcstr line) const
+Ivector3 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector3(section, line);
 }
 
 template<>
-XRCORE_API Ivector4 CInifile::read(pcstr section, pcstr line) const
+Ivector4 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector4(section, line);
 }
 
 template<>
-XRCORE_API bool CInifile::try_read(Ivector4& outValue, pcstr section, pcstr line) const
+bool CInifile::try_read(Ivector4& outValue, pcstr section, pcstr line) const
 {
     pcstr C = r_string(section, line);
     return 4 == sscanf(C, "%d,%d,%d,%d", &outValue.x, &outValue.y, &outValue.z, &outValue.w);
 }
 
 template<>
-XRCORE_API Fvector2 CInifile::read(pcstr section, pcstr line) const
+Fvector2 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector2(section, line);
 }
 
 template<>
-XRCORE_API bool CInifile::try_read(Fvector2& outValue, pcstr section, pcstr line) const
+bool CInifile::try_read(Fvector2& outValue, pcstr section, pcstr line) const
 {
     pcstr C = r_string(section, line);
     return 2 == sscanf(C, "%f,%f", &outValue.x, &outValue.y);
 }
 
 template<>
-XRCORE_API Fvector3 CInifile::read(pcstr section, pcstr line) const
+Fvector3 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector3(section, line);
 }
 
 template<>
-XRCORE_API Fvector4 CInifile::read(pcstr section, pcstr line) const
+Fvector4 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector4(section, line);
 }
 
 template<>
-XRCORE_API bool CInifile::read(pcstr section, pcstr line) const
+bool CInifile::read(pcstr section, pcstr line) const
 {
     return r_bool(section, line);
 }

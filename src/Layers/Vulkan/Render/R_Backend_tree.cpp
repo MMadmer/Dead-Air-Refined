@@ -3,7 +3,7 @@
 
 #include "R_Backend_tree.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 R_tree::R_tree(CBackend& cmd_list_in) : cmd_list(cmd_list_in) { unmap(); }
 void R_tree::unmap()
@@ -93,4 +93,4 @@ void R_tree::set_c_tree_prev(const Fvector4& vec)
     if (c_c_tree_prev)
         cmd_list.set_c(c_c_tree_prev, vec);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

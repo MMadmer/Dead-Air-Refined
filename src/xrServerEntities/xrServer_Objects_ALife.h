@@ -31,8 +31,6 @@ class CSE_ALifeSchedulable : public IPureSchedulableObject
     using inherited = IPureSchedulableObject;
 
 public:
-    CSE_ALifeItemWeapon* m_tpCurrentBestWeapon;
-    CSE_ALifeDynamicObject* m_tpBestDetector;
     u64 m_schedule_counter;
 
     CSE_ALifeSchedulable(LPCSTR caSection);
@@ -51,15 +49,7 @@ public:
     virtual u32 ef_detector_type() const;
     virtual bool natural_weapon() const { return true; }
     virtual bool natural_detector() const { return true; }
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower) = 0;
-    virtual bool bfPerformAttack() { return (true); };
-    virtual void vfUpdateWeaponAmmo(){};
-    virtual void vfProcessItems(){};
-    virtual void vfAttachItems(ALife::ETakeType tTakeType = ALife::eTakeTypeAll){};
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection) = 0;
     virtual bool bfActive() = 0;
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector() = 0;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -387,10 +377,6 @@ public:
     virtual bool used_ai_locations() const /* noexcept */ { return true; };
     virtual CSE_ALifeSmartZone* cast_smart_zone() { return this; };
     virtual bool bfActive();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
     // additional functionality
     virtual bool enabled(CSE_ALifeMonsterAbstract* object) const { return false; };
     virtual float suitable(CSE_ALifeMonsterAbstract* object) const { return 0.f; };

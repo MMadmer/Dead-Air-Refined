@@ -8,7 +8,7 @@
 
 struct SSnowField;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -73,4 +73,4 @@ void da_ground_shells_discard(DaGroundShells* shells);
 void da_ground_snow_release();
 // Returns the chunks drawn.
 u32 da_ground_shells_render(CBackend& cmd_list, float reach);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

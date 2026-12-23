@@ -6,7 +6,7 @@
 
 #include "blender_da_froxel.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CBlender_da_froxel::Compile(CBlender_Compile& C)
 {
@@ -39,4 +39,4 @@ void CBlender_da_froxel::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

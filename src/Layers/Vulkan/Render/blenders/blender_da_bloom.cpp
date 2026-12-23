@@ -6,7 +6,7 @@
 
 #include "blender_da_bloom.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // da_fullscreen on every pass: its input layout is the FVF::F_TL quad the phase draws.
 void CBlender_da_bloom::Compile(CBlender_Compile& C)
@@ -48,4 +48,4 @@ void CBlender_da_bloom::Compile(CBlender_Compile& C)
     C.r_dx11Sampler("smp_nofilter");
     C.r_End();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

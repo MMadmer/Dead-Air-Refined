@@ -3,11 +3,11 @@
 
 namespace text_editor
 {
-class ENGINE_API line_edit_control;
+class line_edit_control;
 enum init_mode : u32;
 };
 
-class XRUICORE_API CUICustomEdit : public CUIStatic
+class CUICustomEdit : public CUIStatic
 {
 protected:
     u8 ShapeLook() const override;
@@ -58,7 +58,7 @@ protected:
     void insert_newline();
 
 protected:
-    using Callback = fastdelegate::FastDelegate0<void>;
+    using Callback = Delegate<void()>;
 
     static constexpr size_t EDIT_BUF_SIZE = 256;
 

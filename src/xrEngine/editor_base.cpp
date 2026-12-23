@@ -66,9 +66,6 @@ void ide::OnFrame()
 
 void ide::ShowMain()
 {
-    static bool show_imgui_demo = false;
-    static bool show_imgui_metrics = false;
-
     if (ImGui::BeginMainMenuBar())
     {
         if (ImGui::BeginMenu("File"))
@@ -117,22 +114,8 @@ void ide::ShowMain()
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("About"))
-        {
-#   ifdef DEBUG
-            ImGui::MenuItem("ImGui demo", nullptr, &show_imgui_demo);
-#   endif
-            ImGui::MenuItem("ImGui metrics", nullptr, &show_imgui_metrics);
-            ImGui::EndMenu();
-        }
         ImGui::EndMainMenuBar();
     }
-
-    if (show_imgui_demo)
-        ImGui::ShowDemoWindow(&show_imgui_demo);
-
-    if (show_imgui_metrics)
-        ImGui::ShowMetricsWindow(&show_imgui_metrics);
 }
 
 ImGuiWindowFlags ide::get_default_window_flags() const

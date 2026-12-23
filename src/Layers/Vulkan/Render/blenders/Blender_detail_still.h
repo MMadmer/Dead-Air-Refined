@@ -1,13 +1,12 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_Detail_Still : public IBlender
 {
     xrP_BOOL oBlend;
 
 private:
-    void CompileFFP(CBlender_Compile& C) const;
     void CompileProgrammable(CBlender_Compile& C) const;
 
 public:
@@ -20,4 +19,4 @@ public:
 
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

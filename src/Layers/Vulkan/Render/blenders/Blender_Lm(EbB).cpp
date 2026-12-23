@@ -3,7 +3,7 @@
 
 #include "Blender_Lm(EbB).h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_LmEbB::CBlender_LmEbB()
 {
@@ -50,182 +50,6 @@ void CBlender_LmEbB::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
-    if (C.bFFP)
-        CompileFFP(C);
-    else
-        CompileProgrammable(C);
-}
-
-void CBlender_LmEbB::CompileFFP(CBlender_Compile& C) const
-{
-    if (!ps_r1_flags.is_any(R1FLAG_FFP_LIGHTMAPS | R1FLAG_DLIGHTS))
-        compile_ED(C);
-    else
-    {
-        switch (C.iElement)
-        {
-        case SE_R1_NORMAL_HQ:
-        case SE_R1_NORMAL_LQ:
-        {
-            switch (HW.Caps.raster.dwStages)
-            {
-            case 2: // Geforce1/2/MX
-                compile_2(C);
-                break;
-            case 3: // Kyro, Radeon, Radeon2, Geforce3/4
-            default:
-                compile_3(C);
-                break;
-            } // switch (HW.Caps.raster.dwStages)
-            break;
-        }
-        case SE_R1_LMODELS:
-        {
-            compile_L(C);
-            break;
-        }
-        } // switch (C.iElement)
-    }
-}
-
-void CBlender_LmEbB::compile_ED(CBlender_Compile& C) const
-{
-    C.PassBegin();
-    {
-        C.PassSET_ZB(TRUE, TRUE);
-        C.PassSET_Blend_SET();
-        C.PassSET_LightFog(TRUE, TRUE);
-
-        // Stage1 - Env texture
-        C.StageBegin();
-        C.StageSET_Address(gvk::TADDRESS_CLAMP);
-        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-        C.StageSET_TMC(oT2_Name, oT2_xform, "$null", 0);
-        C.StageEnd();
-
-        // Stage2 - Base texture
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_BLENDTEXTUREALPHA, gvk::TA_CURRENT);
-        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_CURRENT);
-        C.StageSET_TMC(oT_Name, oT_xform, "$null", 0);
-        C.StageEnd();
-
-        // Stage3 - Lighting - should work on all 2tex hardware
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_DIFFUSE, gvk::TOP_MODULATE, gvk::TA_CURRENT);
-        C.StageSET_Alpha(gvk::TA_DIFFUSE, gvk::TOP_SELECTARG2, gvk::TA_CURRENT);
-        C.Stage_Texture("$null");
-        C.Stage_Matrix("$null", 0);
-        C.Stage_Constant("$null");
-        C.StageEnd();
-    }
-    C.PassEnd();
-}
-
-void CBlender_LmEbB::compile_2(CBlender_Compile& C) const
-{
-    // Pass1 - Lighting
-    C.PassBegin();
-    {
-        C.PassSET_ZB(TRUE, TRUE);
-        C.PassSET_Blend_SET();
-        C.PassSET_LightFog(FALSE, TRUE);
-
-        // Stage0 - Detail
-        if (ps_r1_flags.test(R1FLAG_FFP_LIGHTMAPS))
-        {
-            C.StageBegin();
-            C.StageTemplate_LMAP0();
-            C.StageEnd();
-        }
-    }
-    C.PassEnd();
-
-    // Pass2 - (env^base)
-    C.PassBegin();
-    {
-        C.PassSET_ZB(TRUE, FALSE);
-        C.PassSET_Blend_MUL2X();
-        C.PassSET_LightFog(FALSE, TRUE);
-
-        // Stage0 - Environment map
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-        C.StageSET_TMC(oT2_Name, oT2_xform, "$null", 0);
-        C.StageEnd();
-
-        // Stage1 - Base map
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_BLENDTEXTUREALPHA, gvk::TA_CURRENT);
-        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_CURRENT);
-        C.StageSET_TMC(oT_Name, oT_xform, "$null", 0);
-        C.StageEnd();
-    }
-    C.PassEnd();
-}
-
-void CBlender_LmEbB::compile_3(CBlender_Compile& C) const
-{
-    C.PassBegin();
-    {
-        C.PassSET_ZB(TRUE, TRUE);
-        C.PassSET_Blend_SET();
-        C.PassSET_LightFog(FALSE, TRUE);
-
-        // Stage0 - Environment map
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
-        C.StageSET_TMC(oT2_Name, oT2_xform, "$null", 0);
-        C.StageEnd();
-
-        // Stage1 - [^] Base map
-        C.StageBegin();
-        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_BLENDTEXTUREALPHA, gvk::TA_CURRENT);
-        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_CURRENT);
-        C.StageSET_TMC(oT_Name, oT_xform, "$null", 0);
-        C.StageEnd();
-
-        // Stage2 - [*] Lightmap
-        if (ps_r1_flags.test(R1FLAG_FFP_LIGHTMAPS))
-        {
-            C.StageBegin();
-            C.StageSET_Address(gvk::TADDRESS_CLAMP);
-            C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE2X, gvk::TA_CURRENT);
-            C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG2, gvk::TA_CURRENT);
-            C.Stage_Texture("$base1");
-            C.Stage_Matrix("$null", 1);
-            C.Stage_Constant("$null");
-            C.StageEnd();
-        }
-    }
-    C.PassEnd();
-}
-
-void CBlender_LmEbB::compile_L(CBlender_Compile& C) const
-{
-    // Pass1 - Lighting
-    C.PassBegin();
-    {
-        C.PassSET_ZB(TRUE, TRUE);
-        C.PassSET_Blend_SET();
-        C.PassSET_LightFog(FALSE, FALSE);
-
-        // Stage0 - Detail
-        if (ps_r1_flags.test(R1FLAG_FFP_LIGHTMAPS))
-        {
-            C.StageBegin();
-            C.StageTemplate_LMAP0();
-            C.StageEnd();
-        }
-    }
-    C.PassEnd();
-}
-
-void CBlender_LmEbB::CompileProgrammable(CBlender_Compile& C) const
-{
     R_ASSERT3(C.L_textures.size() >= 2, "Not enought textures for shader, base tex: %s", C.L_textures[0].c_str());
 
     switch (C.iElement)
@@ -248,4 +72,4 @@ void CBlender_LmEbB::CompileProgrammable(CBlender_Compile& C) const
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

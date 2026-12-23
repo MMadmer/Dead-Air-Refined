@@ -61,7 +61,7 @@ void animation_planner::initialize()
     using HitCallback = CAI_Stalker::HitCallback;
 
     HitCallback hit_callback;
-    hit_callback.bind(this, &animation_planner::hit_callback);
+    hit_callback = MakeDelegate<&animation_planner::hit_callback>(this);
     object().hit_callback(hit_callback);
 
     m_head_speed = object().movement().m_head.speed;

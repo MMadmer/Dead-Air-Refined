@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The screen-space glossy reflections (r4_rendertarget_phase_ssr.cpp, shaders/r3/da_ssr.h): the previous frame's
 // linear colour, the half-resolution trace and its hit distance, the history pair and the result combine_1 reads.
@@ -21,4 +21,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -3,7 +3,7 @@
 //
 // SpeedTree models (docs/dead-air/TREES.md, "SpeedTree models"; tools/trees/FORMAT.md, "SpeedTree model .st9"): the
 // reader of the SpeedTree Modeler's game export. The model comes out in metres in the engine's space, per level of
-// detail its wood and its foliage as triangle lists, the foliage's vertices grouped by leaf, then the bones, the
+// detail its wood and of the finest one its foliage as triangle lists, the foliage's vertices grouped by leaf, then the bones, the
 // collision objects and the crown's measures. No engine types, so a standalone test builds it.
 #pragma once
 
@@ -75,7 +75,7 @@ struct Model
 {
     uint32_t major{}, minor{};
     float unit{}; // the scene unit in metres
-    std::vector<Lod> lods; // the finest first
+    std::vector<Lod> lods; // the finest first; it alone has the foliage (a coarser level wears some of its leaves)
     std::vector<Bone> bones;
     std::vector<Collision> collision;
     V3 lo, hi;              // the extents

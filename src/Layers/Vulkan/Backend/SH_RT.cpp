@@ -4,7 +4,7 @@
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "TextureUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CRT::~CRT()
 {
@@ -94,7 +94,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
     }
 
     // Try to create texture/surface
-    RImplementation.Resources->Evict();
 
     // Create the render target texture
     gvk::Texture2DDesc desc{};
@@ -119,10 +118,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
 
         if (SampleCount > 1)
         {
-            if (RImplementation.o.msaa_opt)
-            {
-                desc.SampleDesc.Quality = u32(gvk::STANDARD_MULTISAMPLE_PATTERN);
-            }
+            desc.SampleDesc.Quality = u32(gvk::STANDARD_MULTISAMPLE_PATTERN);
         }
 
         if (flags.test(CreateUAV))
@@ -300,4 +296,4 @@ void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 
     _set(RImplementation.Resources->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

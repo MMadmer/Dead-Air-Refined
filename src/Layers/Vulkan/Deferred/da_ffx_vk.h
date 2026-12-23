@@ -10,7 +10,7 @@
 #include <ffx_api.h>
 #include <ffx_api_loader.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // amd_fidelityfx_loader_vk.dll, loaded once by its absolute path next to the executable and never unloaded (contexts
 // and their threads may outlive any owner). Null when it is missing or incomplete.
@@ -26,4 +26,4 @@ void da_ffx_vk_route_swapchain();
 // The vkGetDeviceProcAddr an ffx-api backend gets: the layer's, with the core names of extension aliases.
 // Null without a Vulkan device.
 PFN_vkGetDeviceProcAddr da_ffx_vk_device_proc();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

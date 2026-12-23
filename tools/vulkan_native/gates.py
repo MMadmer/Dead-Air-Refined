@@ -2,9 +2,7 @@
 
   python tools/vulkan_native/gates.py names     no DirectX identifier in src/Layers/Vulkan
   python tools/vulkan_native/gates.py headers   no translation unit of the Vulkan targets reaches a DirectX header
-  python tools/vulkan_native/gates.py imports   xrRender_R6.dll imports no DirectX module; the program imports no
-                                                renderer module; no module of the engine
-                                                imports or names a DirectX module
+  python tools/vulkan_native/gates.py imports   the engine's program and library import and name no DirectX module
   python tools/vulkan_native/gates.py all
 
 Exit code 1 when a gate fails. The allow-list (gate_allow.txt beside this file) holds what a later wave
@@ -22,7 +20,6 @@ import sys
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TREE = os.path.join(REPO, "src", "Layers", "Vulkan")
 BUILD = os.path.join(REPO, "build", "ninja-x64")
-MODULE = os.path.join(REPO, "bin", "x64", "Release", "xrRender_R6.dll")
 PROGRAM = os.path.join(REPO, "bin", "x64", "Release", "xrEngine.exe")
 # The DirectX modules of gate 4 (modules_gate.py): the engine's modules name none. NVIDIA's driver interface
 # (nvapi64.dll) is no DirectX: DLSS frame generation loads it to tell the GeForce RTX it unlocks.
@@ -205,26 +202,17 @@ def imports_of(path):
 
 
 def gate_imports():
-    if not os.path.exists(MODULE):
-        print("imports: %s does not exist" % MODULE)
-        return False
-    names = imports_of(MODULE)
-    bad = sorted(set(n for n in names if n in FORBIDDEN_IMPORTS))
-    print("imports: %d modules, %s" % (len(set(names)), ", ".join(bad) or "clean"))
-    ok = not bad
-
-    # The program loads the renderer module by name: it imports none of them, nor DirectX.
     if not os.path.exists(PROGRAM):
         print("imports: %s does not exist" % PROGRAM)
         return False
     names = set(imports_of(PROGRAM))
-    bad = sorted(n for n in names if n in FORBIDDEN_IMPORTS or n == "xrrender_r6.dll")
-    print("imports: %s %d modules, %s" % (os.path.basename(PROGRAM), len(names), ", ".join(bad) or "clean"))
-    ok = ok and not bad
+    bad = sorted(n for n in names if n in FORBIDDEN_IMPORTS)
+    print("imports: %d modules, %s" % (len(names), ", ".join(bad) or "clean"))
+    ok = not bad
 
-    # What the process holds - the program and every module of the engine - neither imports a DirectX module
+    # What the process holds - the program and the engine's library - neither imports a DirectX module
     # nor names one to load it at run time (gate 4's rule).
-    folder = os.path.dirname(MODULE)
+    folder = os.path.dirname(PROGRAM)
     named = []
     for f in sorted(os.listdir(folder)):
         low = f.lower()

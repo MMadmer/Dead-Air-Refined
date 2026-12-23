@@ -7,7 +7,7 @@
 
 class IRenderable;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class CRenderTarget;
@@ -29,8 +29,6 @@ bool da_rt_available();
 // Renderer lifetime (r2.cpp).
 void da_rt_device_create();
 void da_rt_device_destroy();
-void da_rt_reset_begin();
-void da_rt_reset_end();
 // The settings of this frame, latched before da_temporal_frame_begin (which asks da_rt_wants_motion):
 // cascades, dispatches, shader constants and the motion vectors read the latch, so a toggle never
 // leaves a frame with shadows from both systems or neither.
@@ -102,4 +100,4 @@ bool da_rt_needs_ao_targets();
 // With the render targets (after the vrs targets) and before they go.
 void da_rt_targets_create(CRenderTarget& target);
 void da_rt_targets_destroy(CRenderTarget& target);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

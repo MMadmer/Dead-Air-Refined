@@ -17,9 +17,9 @@
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-extern ENGINE_API float psHUD_FOV;
+extern float psHUD_FOV;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using namespace R_dsgraph;
 
@@ -844,7 +844,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     if (cover < 1.f)
                         cmd_list.LOD.set_fade(cover);
                     // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-                    // RCache.hemi.c_update(item.pVisual);
 
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
                     if (cover < 1.f)
@@ -914,7 +913,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     if (cover < 1.f)
                         cmd_list.LOD.set_fade(cover);
                     // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-                    // RCache.hemi.c_update(item.pVisual);
 
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
                     if (cover < 1.f)
@@ -1026,7 +1024,6 @@ void __fastcall render_item(u32 context_id, const T& item)
     if (dsgraph.o.mirror_winding)
         dsgraph.cmd_list.set_WindingFlip(draws_mirrored(V, item.second.Matrix));
     //--#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-    //RCache.hemi.c_update(V);
     V->Render(dsgraph.cmd_list, calcLOD(item.first, V->vis.sphere.R), dsgraph.o.phase == CRender::PHASE_SMAP);
 }
 
@@ -1088,7 +1085,7 @@ void R_dsgraph_structure::render_hud_ui()
         zb = RImplementation.Target->rt_MSAADepth;
 
     RImplementation.Target->u_setrt(cmd_list,
-        RImplementation.o.albedo_wo ? RImplementation.Target->rt_Accumulator : RImplementation.Target->rt_Color,
+        RImplementation.Target->rt_Color,
         rt_null, rt_null, zb);
 
     levelHud->RenderActiveItemUI();
@@ -1220,4 +1217,4 @@ void R_dsgraph_structure::render_R1_box(IRender_Sector::sector_id_t sector_id, F
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

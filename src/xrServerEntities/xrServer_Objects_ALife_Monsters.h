@@ -13,7 +13,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "character_info_defs.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "alife_movement_manager_holder.h"
 #include "xrCommon/misc_math_types.h"
 
@@ -80,7 +80,6 @@ public:
 
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-    void vfInitInventory();
     virtual void spawn_supplies();
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -152,7 +151,6 @@ class CSE_ALifeAnomalousZone : public CSE_ALifeCustomZone
     using inherited = CSE_ALifeCustomZone;
 
 public:
-    CSE_ALifeItemWeapon* m_tpCurrentBestWeapon;
     float m_offline_interactive_radius;
     u32 m_artefact_position_offset;
     u16 m_artefact_spawn_count;
@@ -169,11 +167,7 @@ public:
     virtual u32 ef_creature_type() const;
     void spawn_artefacts();
     virtual void on_spawn();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
     virtual bool bfActive();
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
     virtual bool keep_saved_data_anyway() const /* noexcept */;
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -344,13 +338,7 @@ public:
     bool has_detector();
 
     virtual void update();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
     virtual bool bfActive();
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual void vfDetachAll(bool bFictitious = false){};
-    void vfCheckForPopulationChanges();
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
     virtual void on_register();
@@ -605,15 +593,6 @@ public:
     virtual CALifeMonsterBrain* create_brain();
 
     virtual void update();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual bool bfPerformAttack();
-    virtual void vfUpdateWeaponAmmo();
-    virtual void vfProcessItems();
-    virtual void vfAttachItems(ALife::ETakeType tTakeType = ALife::eTakeTypeAll);
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual void vfDetachAll(bool bFictitious = false);
     virtual void spawn_supplies();
     virtual void on_register();
     virtual void on_unregister();
@@ -675,7 +654,7 @@ public:
 
 public:
     using MEMBER = CSE_ALifeMonsterAbstract;
-    using MEMBERS = AssociativeVector<ALife::_OBJECT_ID, MEMBER*>;
+    using MEMBERS = xr_flat_map<ALife::_OBJECT_ID, MEMBER*>;
 
 private:
     MEMBERS m_members;
@@ -691,11 +670,7 @@ public:
     }
 
 public:
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
     virtual bool bfActive();
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
     virtual void update();
     virtual bool need_update(CSE_ALifeDynamicObject* object);
     void register_member(ALife::_OBJECT_ID member_id);

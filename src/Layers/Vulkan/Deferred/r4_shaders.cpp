@@ -7,7 +7,7 @@
 
 #include "gvk_shader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRender::addShaderOption(const char* name, const char* value)
 {
@@ -317,29 +317,15 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sh_name.append(c_smap);
     }
 
-    // FP16 Filter
-    appendShaderOption(o.fp16_filter, "FP16_FILTER", "1");
-
-    // FP16 Blend
-    appendShaderOption(o.fp16_blend, "FP16_BLEND", "1");
-
-    // HW smap
-    appendShaderOption(o.HW_smap, "USE_HWSMAP", "1");
-
-    // HW smap PCF
-    appendShaderOption(o.HW_smap_PCF, "USE_HWSMAP_PCF", "1");
-
-    // Fetch4
-    appendShaderOption(o.HW_smap_FETCH4, "USE_FETCH4", "1");
-
-    // SJitter
-    appendShaderOption(o.sjitter, "USE_SJITTER", "1");
-
-    // Branching
-    appendShaderOption(HW.Caps.raster_major >= 3, "USE_BRANCHING", "1");
-
-    // Vertex texture fetch
-    appendShaderOption(HW.Caps.geometry.bVTF, "USE_VTF", "1");
+    // What every device has: the macros stay for the shaders, and the digits for the names their bytecode is kept under.
+    appendShaderOption(true, "FP16_FILTER", "1");
+    appendShaderOption(true, "FP16_BLEND", "1");
+    appendShaderOption(true, "USE_HWSMAP", "1");
+    appendShaderOption(true, "USE_HWSMAP_PCF", "1");
+    appendShaderOption(false, "USE_FETCH4", "1");
+    appendShaderOption(false, "USE_SJITTER", "1");
+    appendShaderOption(true, "USE_BRANCHING", "1");
+    appendShaderOption(true, "USE_VTF", "1");
 
     // Tshadows
     appendShaderOption(o.Tshadows, "USE_TSHADOWS", "1");
@@ -347,7 +333,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     // Motion blur
 
     // Sun filter
-    appendShaderOption(o.sunfilter, "USE_SUNFILTER", "1");
+    appendShaderOption(false, "USE_SUNFILTER", "1");
 
     // Static sun on R2 and higher
     appendShaderOption(o.sunstatic, "USE_R2_STATIC_SUN", "1");
@@ -358,8 +344,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         appendShaderOption(o.forcegloss, "FORCE_GLOSS", c_gloss);
     }
 
-    // Force skinw
-    appendShaderOption(o.forceskinw, "SKIN_COLOR", "1");
+    // SKIN_COLOR reads a member the model vertex shaders' input no longer has.
+    appendShaderOption(false, "SKIN_COLOR", "1");
 
     // SSAO Blur
     appendShaderOption(o.ssao_blur_on, "USE_SSAO_BLUR", "1");
@@ -528,17 +514,14 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         }
         // Current sample
         {
-            if (m_MSAASample < 0 || o.msaa_opt)
-                c_msaa_current_sample[0] = '0';
-            else
-                c_msaa_current_sample[0] = '0' + char(m_MSAASample);
+            c_msaa_current_sample[0] = '0';
             c_msaa_current_sample[1] = 0;
 
             appendShaderOption(m_MSAASample >= 0 ? m_MSAASample : 0,
                 "ISAMPLE", c_msaa_current_sample);
         }
 
-        appendShaderOption(o.msaa_opt, "MSAA_OPTIMIZATION", "1");
+        appendShaderOption(true, "MSAA_OPTIMIZATION", "1");
 
         switch (o.msaa_alphatest)
         {
@@ -612,4 +595,4 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     return compile_dxc(name, extension, sh_name.c_str(), fs, fileCrc, pFunctionName, pTarget, options.data(), o.disasm,
         result);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "xrCommon/xr_unordered_map.h"
 #include "xrCore/Threading/Lock.hpp"
 
 class CPHReqBase;
@@ -48,7 +47,7 @@ public:
     bool obsolete() const override { return false; }
 };
 
-class XRPHYSICS_API CPHCall
+class CPHCall
 {
     CPHAction* m_action;
     CPHCondition* m_condition;
@@ -69,11 +68,12 @@ public:
 using PHCALL_STORAGE = xr_vector<CPHCall*>;
 using PHCALL_I = PHCALL_STORAGE::iterator;
 
-class XRPHYSICS_API CPHCommander
+class CPHCommander
 {
-    Lock                             lock;
-    PHCALL_STORAGE                   m_calls;
-    xr_unordered_map<CPHCall*, bool> m_callsUpdateDeferred;
+    Lock lock;
+    PHCALL_STORAGE m_calls;
+    // What waits for the next update: calls to add (true) and to remove, in the order they were asked for.
+    xr_vector<std::pair<CPHCall*, bool>> m_callsUpdateDeferred;
 
 public:
     ~CPHCommander();

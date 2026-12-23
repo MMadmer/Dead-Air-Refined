@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 constexpr u32 QueryGetDataDoNotFlush = 1 << 0;
 
@@ -47,4 +47,4 @@ IC HRESULT ReleaseQuery(gvk::Query* pQuery)
     return S_OK;
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

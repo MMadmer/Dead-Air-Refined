@@ -13,8 +13,8 @@ class ListItem
     void* item;
 
 public:
-    using TOnListItemFocused = fastdelegate::FastDelegate1<ListItem*>;
-    using TOnClick = fastdelegate::FastDelegate1<ListItem*>;
+    using TOnListItemFocused = Delegate<void(ListItem*)>;
+    using TOnClick = Delegate<void(ListItem*)>;
     TOnClick OnClickEvent;
     TOnListItemFocused OnItemFocused;
     TOnDrawThumbnail OnDrawThumbnail;

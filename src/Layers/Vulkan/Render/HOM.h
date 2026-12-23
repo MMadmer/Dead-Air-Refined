@@ -6,7 +6,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Render.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class occTri;
 
@@ -57,6 +57,7 @@ public:
     Task& DispatchMTRender();
 
     BOOL visible(vis_data& vis) const;
+    BOOL visible(const Fbox& box, u32& next_test) const;
     BOOL visible(const Fbox3& B) const;
     BOOL visible(const sPoly& P) const;
     BOOL visible(const Fbox2& B, float depth) const; // viewport-space (0..1)
@@ -69,4 +70,4 @@ public:
     virtual void OnRender();
 #endif
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

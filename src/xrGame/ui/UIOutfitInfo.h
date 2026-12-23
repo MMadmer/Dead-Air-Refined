@@ -44,7 +44,7 @@ public:
 protected:
     void UpdateCondition(float condition);
 
-    xr_unordered_map<ALife::EHitType, CUIOutfitImmunity*> m_items;
+    CUIOutfitImmunity* m_items[ALife::eHitTypeMax]{};
     CUIStatic* m_iconCondition{};
     CUIStatic* m_textCondition{};
     CUIStatic* m_textConditionValue{};

@@ -5,7 +5,7 @@
 #define DU_DRAW_DIP RCache.dbg_DIP
 #define DU_DRAW_DP RCache.dbg_DP
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct SPrimitiveBuffer
 {
@@ -16,7 +16,7 @@ struct SPrimitiveBuffer
     u32 i_cnt;
     gvk::PrimitiveType p_type;
     u32 p_cnt;
-    using TOnRender = fastdelegate::FastDelegate0<>;
+    using TOnRender = Delegate<void()>;
     TOnRender OnRender;
     void RenderDIP() { DU_DRAW_DIP(p_type, pGeom, 0, 0, v_cnt, 0, p_cnt); }
     void RenderDP() { DU_DRAW_DP(p_type, pGeom, 0, p_cnt); }
@@ -30,7 +30,7 @@ struct SPrimitiveBuffer
 //----------------------------------------------------
 // Utilities
 //----------------------------------------------------
-class ECORE_API CDrawUtilities : public CDUInterface, public pureRender
+class CDrawUtilities : public CDUInterface, public pureRender
 {
     SPrimitiveBuffer m_SolidCone;
     SPrimitiveBuffer m_WireCone;
@@ -190,6 +190,6 @@ public:
 
     void OnRender() override;
 };
-extern ECORE_API CDrawUtilities DUImpl;
+extern CDrawUtilities DUImpl;
 //----------------------------------------------------
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

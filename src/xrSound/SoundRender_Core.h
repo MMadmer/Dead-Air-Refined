@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 
 #include "SoundRender.h"
 #include "SoundRender_Environment.h"
@@ -72,7 +72,7 @@ protected:
     xr_vector<CSoundRender_Scene*> m_scenes;
 
     Lock s_sources_lock;
-    xr_unordered_map<xr_string, CSoundRender_Source*> s_sources;
+    xr_flat_hash_map<xr_string, CSoundRender_Source*, xr_string_hash, std::equal_to<>> s_sources;
 
     u32 s_emitters_u; // emitter update marker
     xr_vector<CSoundRender_Target*> s_targets;

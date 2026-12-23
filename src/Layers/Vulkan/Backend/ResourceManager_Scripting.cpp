@@ -16,7 +16,7 @@
 #define MDB
 #endif
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class adopt_dx10options
 {
@@ -80,8 +80,8 @@ public:
     }
     adopt_sampler& _projective(bool _b)
     {
-        if (C)
-            C->i_Projective(stage, _b);
+        // Of the fixed-function pipeline: a shader divides by itself. The word stays for the scripts that say it.
+        UNUSED(_b);
         return *this;
     }
     adopt_sampler& _clamp()
@@ -246,7 +246,8 @@ public:
     }
     adopt_compiler& _fog(bool _fog)
     {
-        C->PassSET_LightFog(FALSE, _fog);
+        // As above: the fog is the shader's own.
+        UNUSED(_fog);
         return *this;
     }
     adopt_compiler& _zbuffer(bool _test, bool _write)
@@ -489,7 +490,6 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
 
     // Access to template
     C.BT = nullptr;
-    C.bFFP = FALSE;
     C.bDetail = FALSE;
 
     // Prepare
@@ -616,4 +616,4 @@ ShaderElement* CBlender_Compile::_lua_Compile(LPCSTR namesp, LPCSTR name)
     ShaderElement* _r = RImplementation.Resources->_CreateElement(std::move(E));
     return _r;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

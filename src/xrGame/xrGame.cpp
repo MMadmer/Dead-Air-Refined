@@ -1,13 +1,6 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: xrGame.cpp
-//	Created 	: 07.01.2001
-//  Modified 	: 27.05.2004
-//	Author		: Aleksandr Maksimchuk and Oles' Shyshkovtsov
-//	Description : Defines the entry point for the DLL application.
-////////////////////////////////////////////////////////////////////////////
+// What the game gives the engine (xrEngine/EngineAPI.h).
 
 #include "StdAfx.h"
-#include "xrGame.h"
 
 #include "GamePersistent.h"
 #include "object_factory.h"
@@ -19,32 +12,24 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_styles.h"
 
-xrGameModule xrGame;
-
 void CCC_RegisterCommands();
 
 extern float g_fTimeFactor;
 
-extern "C"
+namespace xrGame
 {
-XRGAME_API IFactoryObject* __cdecl xrFactory_Create(CLASS_ID clsid)
+IFactoryObject* CreateObject(CLASS_ID clsid)
 {
     IFactoryObject* object = object_factory().client_object(clsid);
     if (!object)
         return nullptr;
     // XXX nitrocaster XRFACTORY: set clsid during factory initialization
     object->GetClassId() = clsid;
-    return (object);
+    return object;
 }
 
-XRGAME_API void __cdecl xrFactory_Destroy(IFactoryObject* O) { xr_delete(O); }
-}
-
-void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestroy)
+void Initialize()
 {
-    pCreate = &xrFactory_Create;
-    pDestroy = &xrFactory_Destroy;
-
     g_fTimeFactor = pSettings->r_float("alife", "time_factor"); // XXX: find a better place
 
     // Fill ui style token
@@ -74,7 +59,7 @@ void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestr
     ImGui::SetCurrentContext(Device.GetImGuiContext());
 }
 
-void xrGameModule::finalize()
+void Finalize()
 {
     XmsGame::UnregisterModuleCommands();
     xr_delete(UIStyles);
@@ -86,13 +71,9 @@ void xrGameModule::finalize()
 #endif
 }
 
-IGame_Persistent* xrGameModule::create_persistent()
+IGame_Persistent* CreatePersistent()
 {
     object_factory(); // XXX: remove this call
     return xr_new<CGamePersistent>();
 }
-
-void xrGameModule::destroy_persistent(IGame_Persistent*& persistent)
-{
-    xr_delete(persistent);
-}
+} // namespace xrGame

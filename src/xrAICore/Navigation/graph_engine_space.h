@@ -86,12 +86,12 @@ using CGameLevelParams = SGameLevel<_dist_type, _index_type, _iteration_type>;
 
 using CGameVertexParams = SGameVertex<_dist_type, _index_type, _iteration_type>;
 
-class XRAICORE_API CScriptWorldProperty
+class CScriptWorldProperty
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class XRAICORE_API CScriptWorldState
+class CScriptWorldState
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };

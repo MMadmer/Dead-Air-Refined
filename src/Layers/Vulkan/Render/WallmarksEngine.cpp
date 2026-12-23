@@ -10,7 +10,7 @@
 #include "da_temporal.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_wmark_gbuf.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 u32 g_r = 1;
 
@@ -563,4 +563,4 @@ void CWallmarksEngine::Render()
     cmd_list.set_xform_view(Device.mView);
     cmd_list.set_xform_project(da_jitter_project(Device.mProject));
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

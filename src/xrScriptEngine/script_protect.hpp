@@ -18,8 +18,8 @@ namespace ScriptProtect
 void Apply(lua_State* L);
 
 // The script and line of the innermost Lua frame, for the log of a refusal.
-XRSCRIPTENGINE_API xr_string Location(lua_State* L);
+xr_string Location(lua_State* L);
 
 // For a binding: logs the refusal with the calling script's position.
-XRSCRIPTENGINE_API void Refused(lua_State* L, pcstr what, pcstr why);
+void Refused(lua_State* L, pcstr what, pcstr why);
 }

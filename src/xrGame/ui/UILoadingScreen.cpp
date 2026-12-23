@@ -259,6 +259,7 @@ void UILoadingScreen::Show(bool show)
         m_loading = false;
         // the game's frames are the screen again
         da_loading_presenter_hide();
+        xr_release(m_published);
         da_thread_music_stop();
         m_screen->Clear();
         m_level.clear();

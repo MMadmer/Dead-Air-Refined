@@ -2,7 +2,7 @@
 
 #include "da_async.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // World-space radius -> screen-space radius, donor formula:
 // height / (2 * tan(fov/2)) * 0.5. fFOV is the vertical FOV, like the
@@ -179,4 +179,4 @@ bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
     }
     return true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

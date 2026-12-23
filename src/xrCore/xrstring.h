@@ -12,14 +12,14 @@
 #pragma pack(push, 4)
 #pragma warning(push)
 #pragma warning(disable : 4200)
-struct XRCORE_API str_value
+struct str_value
 {
     // Shared string nodes are copied and released from worker threads (parallel loaders, task
     // manager), so the counter must be atomic: a single lost increment makes clean() free a node
     // that is still referenced, and the stale text memory is then recycled into garbage.
     std::atomic<u32> dwReference;
     u32 dwLength;
-    u32 dwCRC;
+    u32 dwHash;
     str_value* next;
     char value[];
 };
@@ -27,23 +27,16 @@ static_assert(sizeof(std::atomic<u32>) == sizeof(u32) && std::atomic<u32>::is_al
     "str_value relies on a lock-free 4-byte atomic reference counter");
 
 // Diagnostics for the shared string pool, enabled with the -str_debug command line key.
-XRCORE_API extern bool g_shared_str_debug;
+extern bool g_shared_str_debug;
 // Called when a reference release observes a counter that is already zero (double release or
 // a stale shared_str). The node is intentionally left alive; the report identifies the culprit.
-XRCORE_API void shared_str_report_reference_underflow(const str_value* node);
-
-struct XRCORE_API str_value_cmp
-{
-    // less
-    IC bool operator()(const str_value* A, const str_value* B) const { return A->dwCRC < B->dwCRC; };
-};
+void shared_str_report_reference_underflow(const str_value* node);
 
 #pragma warning(pop)
 
 struct str_container_impl;
-class IWriter;
 //////////////////////////////////////////////////////////////////////////
-class XRCORE_API str_container
+class str_container
 {
 public:
     str_container();
@@ -51,10 +44,8 @@ public:
 
     str_value* dock(pcstr value) const;
     void clean() const;
-    void dump() const;
-    void dump(IWriter* W) const;
     void verify() const;
-    // Non-fatal integrity sweep: how many pooled strings no longer match their own CRC/length,
+    // Non-fatal integrity sweep: how many pooled strings no longer match their own hash/length,
     // with the first few logged. Used by the periodic memory stats as a corruption canary.
     size_t verify_report() const;
 
@@ -64,7 +55,7 @@ public:
 private:
     str_container_impl* impl;
 };
-XRCORE_API extern str_container* g_pStringContainer;
+extern str_container* g_pStringContainer;
 
 //////////////////////////////////////////////////////////////////////////
 class shared_str
@@ -212,7 +203,7 @@ struct std::hash<shared_str>
 {
     [[nodiscard]] size_t operator()(const shared_str& str) const noexcept
     {
-        return str ? str._get()->dwCRC : std::hash<pcstr>{}(nullptr);
+        return str ? str._get()->dwHash : std::hash<pcstr>{}(nullptr);
     }
 };
 

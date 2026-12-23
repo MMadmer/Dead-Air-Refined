@@ -122,7 +122,7 @@ using KeyIt = KeyVec::iterator;
 // refs
 class CExporter;
 
-class XRCORE_API CEnvelope
+class CEnvelope
 {
 public:
     int behavior[2];

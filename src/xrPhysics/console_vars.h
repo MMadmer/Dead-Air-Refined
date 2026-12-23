@@ -2,9 +2,9 @@
 
 // The ledge climb moves the actor by hand; a ladder next to it would grab him mid-climb. Read
 // by the physics side, set from game scripts (game.set_actor_allow_ladder).
-extern XRPHYSICS_API bool g_da_actor_allow_ladder;
+extern bool g_da_actor_allow_ladder;
 
-struct XRPHYSICS_API ph_console
+struct ph_console
 {
     static BOOL g_bDebugDumpPhysicsStep; //= 0;
     static float ph_tri_query_ex_aabb_rate; //= 1.3f;

@@ -3,7 +3,7 @@
 
 #include "blender_bloom_build.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_bloom_build::CBlender_bloom_build() { description.CLS = 0; }
 CBlender_bloom_build::~CBlender_bloom_build() {}
@@ -134,4 +134,4 @@ void CBlender_postprocess_msaa::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -166,7 +166,7 @@ bool CUIRankingWnd::Init()
     if (m_factions_list)
     {
         m_factions_list->SetWindowName("---fraction_list");
-        m_factions_list->m_sort_function = fastdelegate::MakeDelegate(this, &CUIRankingWnd::SortingLessFunction);
+        m_factions_list->m_sort_function = MakeDelegate<&CUIRankingWnd::SortingLessFunction>(this);
 
         cpcstr fract_section = "pda_rank_communities";
 

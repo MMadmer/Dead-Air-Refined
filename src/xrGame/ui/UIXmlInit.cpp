@@ -8,7 +8,6 @@
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
 #include "xrUICore/TabControl/UITabControl.h"
-#include "UILabel.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
 #include "UISleepStatic.h"
 #include "UIXmlInit.h"

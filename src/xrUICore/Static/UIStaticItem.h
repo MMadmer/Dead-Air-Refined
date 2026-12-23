@@ -14,7 +14,7 @@ enum class EUIMirroring : u8
     Both
 };
 
-class XRUICORE_API CUIStaticItem
+class CUIStaticItem
 {
 public:
     enum : u8

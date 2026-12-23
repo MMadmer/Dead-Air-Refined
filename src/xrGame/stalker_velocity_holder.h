@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 class CStalkerVelocityCollection;
 
@@ -16,7 +16,7 @@ class CStalkerVelocityHolder
 {
 public:
     using COLLECTION = CStalkerVelocityCollection;
-    using COLLECTIONS = AssociativeVector<shared_str, COLLECTION*>;
+    using COLLECTIONS = xr_flat_map<shared_str, COLLECTION*>;
 
 private:
     COLLECTIONS m_collections;

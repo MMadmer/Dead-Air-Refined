@@ -7,7 +7,7 @@
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Where the map sits this frame: world XZ of its centre and its edge length in metres. The
 // da_cloud_map binder hands these to every shader that samples the map.
@@ -245,4 +245,4 @@ void da_dump_cloud_map()
     if (RImplementation.Target)
         RImplementation.Target->dump_cloud_map();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

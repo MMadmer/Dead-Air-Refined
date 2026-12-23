@@ -14,7 +14,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
@@ -502,4 +502,4 @@ void da_vrs_debug_pass(CBackend& cmd_list)
     cmd_list.set_Geometry(s->g_quad);
     cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

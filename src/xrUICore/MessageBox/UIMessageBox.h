@@ -4,7 +4,7 @@
 class CUI3tButton;
 class CUIEditBox;
 
-class XRUICORE_API CUIMessageBox final : public CUIStatic
+class CUIMessageBox final : public CUIStatic
 {
 private:
     using inherited = CUIStatic;

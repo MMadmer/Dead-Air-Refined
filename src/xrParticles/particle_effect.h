@@ -3,7 +3,7 @@
 namespace PAPI
 {
 // A effect of particles - Info and an array of Particles
-struct PARTICLES_API ParticleEffect
+struct ParticleEffect
 {
     u32 p_count; // Number of particles currently existing.
     u32 max_particles; // Max particles allowed in effect.

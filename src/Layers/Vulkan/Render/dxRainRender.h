@@ -2,7 +2,7 @@
 
 #include "Include/xrRender/RainRender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class dxRainRender : public IRainRender
 {
@@ -36,4 +36,4 @@ private:
     // drawn with the streaks' blender.
     ref_shader SH_Flake;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

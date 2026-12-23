@@ -18,7 +18,6 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "ef_primary.h"
 #include "alife_human_brain.h"
-#include "alife_human_object_handler.h"
 
 IC CLASS_ID CBaseFunction::clsid_member_item() const
 {
@@ -178,13 +177,6 @@ float CPersonalWeaponTypeFunction::ffGetTheBestWeapon()
                 }
             }
         }
-    }
-    else
-    {
-        if (!ef_storage().alife().member() || !ef_storage().alife().member()->m_tpCurrentBestWeapon)
-            return (0);
-        ef_storage().alife().member_item() = ef_storage().alife().member()->m_tpCurrentBestWeapon;
-        dwBestWeapon = dwfGetWeaponType();
     }
     return (float(dwBestWeapon));
 }
@@ -439,20 +431,8 @@ float CItemValue::ffGetValue()
 
 float CWeaponAmmoCount::ffGetValue()
 {
-    if (ef_storage().non_alife().member())
-    {
-#pragma todo("Dima to Dima : Append WeaponAmmoCount with non-ALife branch")
-        return (0);
-    }
-    else
-    {
-        CSE_ALifeHumanAbstract* l_tpALifeHumanAbstract =
-            smart_cast<CSE_ALifeHumanAbstract*>(ef_storage().alife().member());
-        R_ASSERT2(l_tpALifeHumanAbstract, "Non-human object in WeaponAmmoCount evaluation function");
-        return (l_tpALifeHumanAbstract->brain().objects().get_available_ammo_count(
-            smart_cast<const CSE_ALifeItemWeapon*>(ef_storage().alife().member_item()),
-            l_tpALifeHumanAbstract->alife().m_temp_item_vector));
-    }
+    // Neither side counts the ammunition: the simulation's people have none the game keeps track of.
+    return (0);
 }
 
 u32 CWeaponAmmoCount::dwfGetDiscreteValue(u32 dwDiscretizationValue)

@@ -6,7 +6,7 @@
 
 #include "xrCore/Threading/ParallelFor.hpp"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
 {
@@ -232,4 +232,4 @@ void Skin4W(vertRender* D, vertBoned4W* S, u32 vCount, CBoneInstance* Bones)
         }
     });
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

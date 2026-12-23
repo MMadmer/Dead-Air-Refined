@@ -449,7 +449,7 @@ void CStateBurerAttackTele<Object>::HandleGrenades()
         }
 
         grenade->set_destroy_callback(
-            CGrenade::destroy_callback(this, &CStateBurerAttackTele<Object>::OnGrenadeDestroyed));
+            MakeDelegate<&CStateBurerAttackTele<Object>::OnGrenadeDestroyed>(this));
 
         float const height = 2.5f;
         bool const rotate = false;

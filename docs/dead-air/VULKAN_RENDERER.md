@@ -1,32 +1,32 @@
 # Vulkan renderer (R6)
 
-The game's one renderer: `xrRender_R6.dll`, built from `src/Layers/Vulkan`. It shipped beside the DirectX renderers
+The game's one renderer: `src/Layers/Vulkan`, a part of `xrEngine.exe` (a module of its own, `xrRender_R6.dll`, until
+1.7.0). It shipped beside the DirectX renderers
 in 1.6.0 (16.10.2026), got its recording thread and a source tree of its own in 1.7.0 (`vulkan-native/ARCHITECTURE.md`),
 and is the only renderer from 1.7.0 on: the DirectX 11 (`xrRender_R4.dll`), DirectX 12 (`xrRender_R5.dll`) and OpenGL
 renderers are removed. The documents of its features are in `render-features/`.
 
 ## 1. Requirement and decisions
 
-- **Vulkan 1.3.** The engine loads `xrRender_R6.dll` by name (`xrEngine/EngineAPI.cpp`) and asks its hardware test,
-  `gvk::ProbeAdapter` (`Core/vk_device.cpp`), for an adapter that can run it: a Vulkan 1.3 loader (`vulkan-1.dll`,
+- **Vulkan 1.3.** The engine installs the renderer at the start (`Module/xrRender.cpp`), and its hardware test,
+  `gvk::ProbeAdapter` (`Core/vk_device.cpp`), looks for an adapter that can run it: a Vulkan 1.3 loader (`vulkan-1.dll`,
   loaded at run time) and a device with dynamic rendering, synchronization2, timeline semaphores, host query reset,
   scalar block layout, BC textures and format-less storage images. In practice that is NVIDIA GeForce GTX 750 and
   newer, AMD Radeon RX 400 and newer and Intel HD Graphics 500 (6th-generation Core) and newer, each with a current
   driver. Left out: NVIDIA Kepler, AMD GCN 1-3, Intel before Skylake and very old drivers; remote desktop sessions and
-  virtual machines usually offer no Vulkan. A dedicated server (`-dedicated`) loads the same renderer and needs the
-  same adapter, as it needed a DirectX 11 one before 1.7.0.
+  virtual machines usually offer no Vulkan.
 - **The start window.** Without such an adapter the game shows one window before anything else
   (`xrEngine/renderer_required.cpp`, `renderer_vulkan_required`), in Russian or English by the system's language: the
   graphics cards Windows lists, the probe's reason, the advice to update the driver from the card maker's site and the
   cards that are supported. A device that fails after the game's window is up (no swap chain) gives the same window,
-  the game's own hidden first. The game then ends. When the renderer (`xrRender_R6.dll`) cannot be loaded, or its
+  the game's own hidden first. The game then ends. When the renderer's
   shaders are missing, the window says that the game files are damaged and asks for a reinstall
   (`renderer_files_damaged`).
 - **No choice of renderer.** The Video options have no Renderer row. The `renderer` command is fixed to `renderer_r6`
   (token id 8: scripts compare renderer ids, and every id from 4 up takes the R3+ paths) and is never saved; a
   `renderer` line of an older user.ltx or a script asking for another mode changes nothing, and the `-r1`..`-r6` keys
   are ignored. The ids of the removed modes (`renderer_r4` 5, OpenGL 6, `renderer_r5` 7) are not offered any more.
-- **One render code, one module.** `xrRender_R6.dll` compiles `src/Layers/Vulkan/sources.cmake` over the core `gvk`
+- **One render code.** The target `xrRender` compiles `src/Layers/Vulkan/sources.cmake` over the core `gvk`
   (`Core/`), the renderer's own interface on a Vulkan 1.3 device; it names no DirectX type, includes no DirectX header
   and links no DirectX library (the gates of `vulkan-native/ARCHITECTURE.md` section 10).
 - **Anti-aliasing is not part of the quality presets.** `r__aa` (Off / FXAA / SMAA / TAA) is saved and never written by
@@ -39,6 +39,10 @@ renderers are removed. The documents of its features are in `render-features/`.
   - The DLSS row is hidden when the adapter does not support DLSS (Streamline's `slIsFeatureSupported`), and a saved
     DLSS choice is switched off at the start. Streamline starts with the renderer on every NVIDIA adapter, so DLSS can
     be switched on without a restart (`-no_streamline` skips it).
+  - It starts on a thread of its own: `slInit` took a second and a half of every start, most of it NVIDIA's plugins
+    looking for updates of themselves. What the instance and the device need from it - the extensions, the features, the
+    queues - is remembered beside the pipeline cache (`streamline.ltx`, by the adapter, the driver and the DLLs), so the
+    device is made without waiting; only the first start after a change of one of them waits.
 - **Frame generation**: AMD FSR frame generation through the same SDK and NVIDIA DLSS frame generation (2x to 6x)
   through Streamline (section 7).
 - **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to

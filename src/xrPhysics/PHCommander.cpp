@@ -64,30 +64,22 @@ void CPHCommander::clear()
         delete_call(it);
     m_calls.clear();
 
-    std::for_each(m_callsUpdateDeferred.begin(), m_callsUpdateDeferred.end(), [](std::pair<CPHCall*, bool> pair)
-    {
-        if (pair.second)
-            delete_call(pair.first);
-    });
+    for (auto& [call, added] : m_callsUpdateDeferred)
+        if (added)
+            delete_call(call);
     m_callsUpdateDeferred.clear();
 }
 
 void CPHCommander::UpdateDeferred()
 {
-    for (auto it : m_callsUpdateDeferred)
+    for (const auto& [call, added] : m_callsUpdateDeferred)
     {
-        if (it.second)
+        if (added)
+            m_calls.push_back(call);
+        else if (const auto it = std::ranges::find(m_calls, call); it != m_calls.end())
         {
-            m_calls.push_back(it.first);
-        }
-        else
-        {
-            auto callToDeleteIt = std::find(m_calls.begin(), m_calls.end(), it.first);
-            if (callToDeleteIt != m_calls.end())
-            {
-                delete_call(*callToDeleteIt);
-                m_calls.erase(callToDeleteIt);
-            }
+            delete_call(*it);
+            m_calls.erase(it);
         }
     }
 
@@ -145,7 +137,7 @@ void CPHCommander::add_call(CPHCondition* condition, CPHAction* action)
 
 void CPHCommander::AddCallDeferred(CPHCondition* condition, CPHAction* action)
 {
-    m_callsUpdateDeferred.emplace(xr_new<CPHCall>(condition, action), true);
+    m_callsUpdateDeferred.emplace_back(xr_new<CPHCall>(condition, action), true);
 }
 
 void CPHCommander::remove_call(PHCALL_I i)
@@ -254,8 +246,6 @@ void CPHCommander::RemoveCallsDeferred(CPHReqComparerV* comparer)
     for (const auto& call : m_calls)
     {
         if (call->is_any(comparer))
-        {
-            m_callsUpdateDeferred.emplace(call, false);
-        }
+            m_callsUpdateDeferred.emplace_back(call, false);
     }
 }

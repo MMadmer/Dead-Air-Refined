@@ -31,7 +31,7 @@
 #include <numeric>
 #include <shared_mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -708,7 +708,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     };
     xr_vector<Face> faces;
     xr_vector<Fvector> wv; // welded positions
-    xr_unordered_map<u64, u32> weld;
+    xr_flat_hash_map<u64, u32> weld;
     const auto weld_of = [&](const Fvector& p) {
         const auto q = [](float x) { return u64(s64(std::floor(x * 100.f + 0.5f)) + (s64(1) << 20)) & 0x1FFFFFu; };
         const u64 key = q(p.x) | (q(p.y) << 21) | (q(p.z) << 42);
@@ -759,7 +759,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
 
     // 2. Islands of faces joined by their edges; only the broad, smooth ones keep their faces.
     const auto edge_key = [](u32 a, u32 b) { return a < b ? (u64(a) << 32) | b : (u64(b) << 32) | a; };
-    xr_unordered_map<u64, std::pair<u32, u32>> edge_faces; // first face, uses
+    xr_flat_hash_map<u64, std::pair<u32, u32>> edge_faces; // first face, uses
     xr_vector<u32> parent(faces.size());
     for (u32 i = 0; i < parent.size(); ++i)
         parent[i] = i;
@@ -788,7 +788,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     {
         float area = 0.f, open = 0.f, crease = 0.f;
     };
-    xr_unordered_map<u32, Island> islands;
+    xr_flat_hash_map<u32, Island> islands;
     for (u32 i = 0; i < faces.size(); ++i)
     {
         Island& is = islands[root(i)];
@@ -816,7 +816,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         return;
 
     // Open edges: used by one face only. Their segments go to a 1 m hash for the distance below.
-    xr_unordered_map<u64, u32> edge_use;
+    xr_flat_hash_map<u64, u32> edge_use;
     for (const Face& fc : faces)
         for (int e = 0; e < 3; ++e)
             ++edge_use[edge_key(fc.v[e], fc.v[(e + 1) % 3])];
@@ -827,7 +827,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     // A segment's 1 m cells within `margin` of it: sampled every half metre along it (a long diagonal edge's
     // bounding box held tens of thousands of cells, every query running through far segments).
     const auto hkey = [](int x, int z) { return (u64(u32(x + (1 << 20))) << 32) | u32(z + (1 << 20)); };
-    const auto hash_segments = [&](float margin, xr_unordered_map<u64, xr_vector<u32>>& hash) {
+    const auto hash_segments = [&](float margin, xr_flat_hash_map<u64, xr_vector<u32>>& hash) {
         xr_vector<u64> keys;
         for (u32 s = 0; s < open.size(); ++s)
         {
@@ -853,7 +853,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     // is no open edge: its middle lies on another open edge running the same way. Left open, the snow sank to the
     // roof along every such seam.
     {
-        xr_unordered_map<u64, xr_vector<u32>> along;
+        xr_flat_hash_map<u64, xr_vector<u32>> along;
         hash_segments(0.f, along);
         xr_vector<u8> seam(open.size(), 0);
         for (u32 s = 0; s < open.size(); ++s)
@@ -885,7 +885,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
                 open[kept++] = open[s];
         open.resize(kept);
     }
-    xr_unordered_map<u64, xr_vector<u32>> seg_hash;
+    xr_flat_hash_map<u64, xr_vector<u32>> seg_hash;
     hash_segments(k_shell_reach, seg_hash);
 
     // The distance from p to the nearest open edge (capped at the reach), and the way away from it.
@@ -923,8 +923,8 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     // A vertex's lattice key; corners' and edge points' normals sum over every face round them, whichever chunk
     // drew it (a seam between chunks keeps one normal and one height: no crack along a ridge or a valley).
     xr_vector<u64> vkey;
-    xr_unordered_map<u64, Fvector> shared_n;
-    xr_unordered_map<u64, u16> local;
+    xr_flat_hash_map<u64, Fvector> shared_n;
+    xr_flat_hash_map<u64, u16> local;
     Ground::ShellChunk chunk{};
     const auto chunk_begin = [&] {
         chunk = {};
@@ -1331,8 +1331,7 @@ void da_ground_shells_upload(DaGroundShells* shells)
         release(shells->ib);
         shells->chunks.clear();
     }
-    shells->verts = {};
-    shells->indices = {};
+    xr_release(shells->verts, shells->indices);
 }
 
 void da_ground_shells_adopt(DaGroundShells* shells)
@@ -1458,4 +1457,4 @@ void da_ground_destroy()
     g.shaders_tried = false;
     g.shaders_ok = false;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

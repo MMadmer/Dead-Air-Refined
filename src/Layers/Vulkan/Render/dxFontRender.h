@@ -4,7 +4,7 @@
 
 #include "xrEngine/GameFont.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class dxFontRender : public IFontRender
 {
@@ -24,4 +24,4 @@ private:
     // The font's own atlas, kept so its size never has to be read back out of the backend.
     ref_texture pTexture;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -33,7 +33,7 @@ void ScheduledBase::shedule_Update(u32 dt)
     if (shedule.dbg_startframe == shedule.dbg_update_shedule)
     {
         pcstr name = "unknown";
-        const auto object = dynamic_cast<IGameObject*>(this);
+        const auto object = smart_cast<IGameObject*>(this);
         if (object)
             name = object->cName().c_str();
         xrDebug::Fatal(DEBUG_INFO, "'shedule_Update' called twice per frame for %s", name);

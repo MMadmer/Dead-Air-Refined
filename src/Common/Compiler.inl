@@ -14,12 +14,10 @@
 
 #define XR_ASSUME(expr) __assume(expr)
 
-#define XR_EXPORT __declspec(dllexport)
-#define XR_IMPORT __declspec(dllimport)
 
 #define XR_NOVTABLE __declspec(novtable)
 
-#if !defined(DEBUG) && (defined(_DEBUG) || defined(MIXED))
+#if !defined(DEBUG) && defined(_DEBUG)
 #define DEBUG
 #endif
 

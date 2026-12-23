@@ -343,7 +343,7 @@ CSE_ALifeCreatureActor* get_actor(const CALifeSimulator* self)
 KNOWN_INFO_VECTOR* registry(const CALifeSimulator* self, const ALife::_OBJECT_ID& id)
 {
     THROW(self);
-    return (self->registry(info_portions).object(id, true));
+    return (self->registry<CInfoPortionRegistry>().object(id, true));
 }
 
 bool has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR info_id)

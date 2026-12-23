@@ -11,25 +11,16 @@
 #include "ScriptEngineScript.hpp"
 #include "script_engine.hpp"
 #include "script_profiler.hpp"
-#include "script_debugger.hpp"
 
 void LuaLog(pcstr caMessage)
 {
     GEnv.ScriptEngine->script_log(LuaMessageType::Message, "%s", caMessage);
-#if defined(USE_DEBUGGER)
-    if (GEnv.ScriptEngine->debugger())
-        GEnv.ScriptEngine->debugger()->Write(caMessage);
-#endif
 }
 
 void ErrorLog(pcstr caMessage)
 {
     GEnv.ScriptEngine->error_log("%s", caMessage);
     GEnv.ScriptEngine->print_stack();
-#if defined(USE_DEBUGGER)
-    if (GEnv.ScriptEngine->debugger())
-        GEnv.ScriptEngine->debugger()->Write(caMessage);
-#endif
     R_ASSERT2(0, caMessage);
 }
 
@@ -37,7 +28,6 @@ void FlushLogs()
 {
 #ifdef DEBUG
     FlushLog();
-    GEnv.ScriptEngine->flush_log();
 #endif
 }
 
@@ -88,7 +78,7 @@ void CScriptEngine::script_register(lua_State* luaState)
         }),
         def("editor", +[]()
         {
-            return GEnv.ScriptEngine->is_editor();
+            return false;
         }),
         def("user_name", +[]()
         {

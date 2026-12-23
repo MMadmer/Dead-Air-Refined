@@ -48,11 +48,11 @@ text_editor::line_edit_control const& CUICustomEdit::ec() const
 
 void CUICustomEdit::Register_callbacks()
 {
-    ec().assign_callback(SDL_SCANCODE_ESCAPE, text_editor::ks_free, Callback(this, &CUICustomEdit::press_escape));
-    ec().assign_callback(SDL_SCANCODE_RETURN, text_editor::ks_free, Callback(this, &CUICustomEdit::press_commit));
-    ec().assign_callback(SDL_SCANCODE_KP_ENTER, text_editor::ks_free, Callback(this, &CUICustomEdit::press_commit));
-    ec().assign_callback(SDL_SCANCODE_GRAVE, text_editor::ks_free, Callback(this, &CUICustomEdit::nothing));
-    ec().assign_callback(SDL_SCANCODE_TAB, text_editor::ks_free, Callback(this, &CUICustomEdit::press_tab));
+    ec().assign_callback(SDL_SCANCODE_ESCAPE, text_editor::ks_free, MakeDelegate<&CUICustomEdit::press_escape>(this));
+    ec().assign_callback(SDL_SCANCODE_RETURN, text_editor::ks_free, MakeDelegate<&CUICustomEdit::press_commit>(this));
+    ec().assign_callback(SDL_SCANCODE_KP_ENTER, text_editor::ks_free, MakeDelegate<&CUICustomEdit::press_commit>(this));
+    ec().assign_callback(SDL_SCANCODE_GRAVE, text_editor::ks_free, MakeDelegate<&CUICustomEdit::nothing>(this));
+    ec().assign_callback(SDL_SCANCODE_TAB, text_editor::ks_free, MakeDelegate<&CUICustomEdit::press_tab>(this));
 }
 
 void CUICustomEdit::Init(u32 max_char_count, bool number_only_mode, bool read_mode, bool fn_mode)
@@ -105,15 +105,15 @@ void CUICustomEdit::SetMultilineMode(bool mode)
 
     if (mode)
     {
-        ec().assign_callback(SDL_SCANCODE_RETURN, text_editor::ks_free, Callback(this, &CUICustomEdit::insert_newline));
+        ec().assign_callback(SDL_SCANCODE_RETURN, text_editor::ks_free, MakeDelegate<&CUICustomEdit::insert_newline>(this));
         ec().assign_callback(
-            SDL_SCANCODE_KP_ENTER, text_editor::ks_free, Callback(this, &CUICustomEdit::insert_newline));
+            SDL_SCANCODE_KP_ENTER, text_editor::ks_free, MakeDelegate<&CUICustomEdit::insert_newline>(this));
     }
     else
     {
-        ec().assign_callback(SDL_SCANCODE_RETURN, text_editor::ks_free, Callback(this, &CUICustomEdit::press_commit));
+        ec().assign_callback(SDL_SCANCODE_RETURN, text_editor::ks_free, MakeDelegate<&CUICustomEdit::press_commit>(this));
         ec().assign_callback(
-            SDL_SCANCODE_KP_ENTER, text_editor::ks_free, Callback(this, &CUICustomEdit::press_commit));
+            SDL_SCANCODE_KP_ENTER, text_editor::ks_free, MakeDelegate<&CUICustomEdit::press_commit>(this));
     }
     m_force_update = true;
 }

@@ -9,7 +9,6 @@
 #pragma once
 
 #include "property_storage.h"
-#include "action_management_config.h"
 
 class CScriptGameObject;
 

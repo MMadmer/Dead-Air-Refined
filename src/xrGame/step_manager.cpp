@@ -113,7 +113,7 @@ void CStepManager::reload(LPCSTR section)
                 m_object->cNameVisual().c_str(), anim_name.first, anim_name.second);
         }
 #endif
-        m_steps_map.emplace(motion_id, param);
+        m_steps_map.insert_or_assign(motion_id, param);
     }
 
 #ifdef DEBUG

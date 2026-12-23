@@ -97,13 +97,8 @@ HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& 
     // Only the first buffer is ever rendered into; the rest is the layer's business.
     if (!chain->m_desc.BufferCount)
         chain->m_desc.BufferCount = 2;
-    VkWin32SurfaceCreateInfoKHR surface{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
-    surface.hinstance = GetModuleHandleW(nullptr);
-    surface.hwnd = hwnd;
-    VkResult result = g_vk.vkCreateWin32SurfaceKHR(device->instance, &surface, nullptr, &chain->m_surface);
-    if (result != VK_SUCCESS)
+    if (!chain->CreateSurface())
     {
-        Log("! vkCreateWin32SurfaceKHR failed: %s", ResultText(result));
         chain->Release();
         return E_FAIL;
     }
@@ -134,6 +129,17 @@ HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& 
     }
     *out = chain;
     return S_OK;
+}
+
+bool SwapChain::CreateSurface()
+{
+    VkWin32SurfaceCreateInfoKHR surface{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
+    surface.hinstance = GetModuleHandleW(nullptr);
+    surface.hwnd = m_hwnd;
+    const VkResult result = g_vk.vkCreateWin32SurfaceKHR(m_device->instance, &surface, nullptr, &m_surface);
+    if (result != VK_SUCCESS)
+        Log("! vkCreateWin32SurfaceKHR failed: %s", ResultText(result));
+    return result == VK_SUCCESS;
 }
 
 HRESULT SwapChain::CreateBackBuffer()
@@ -815,6 +821,24 @@ void EndSwapChain(gvk::SwapChain* chain)
         return;
     s->DestroyNative(true);
     s->m_provider = nullptr;
+}
+
+void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(const char* name))
+{
+    SwapChain* s = LayerChain(chain);
+    if (!s || s->m_device->lost)
+        return;
+    Device* dev = s->m_device;
+    s->DestroyNative(true);
+    g_vk.vkDestroySurfaceKHR(dev->instance, std::exchange(s->m_surface, VK_NULL_HANDLE), nullptr);
+    {
+        // It may submit to the layer's queues itself, or wait for the device.
+        const auto quiet = QuietForChange(dev);
+        handOver();
+        TakeDeviceCalls(deviceProc);
+    }
+    if (s->CreateSurface())
+        s->CreateNative(s->m_syncInterval);
 }
 
 void SetNextPresentId(gvk::SwapChain* chain, UINT64 id)

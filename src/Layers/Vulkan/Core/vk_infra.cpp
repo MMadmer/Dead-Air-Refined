@@ -20,9 +20,10 @@ namespace gvk::impl
 namespace
 {
 constexpr u64 kMB = 1ull << 20;
-constexpr u64 kInitAutoFlushBytes = 256 * kMB;  // pending creation-time copies before a forced submit
+constexpr u64 kInitAutoFlushBytes = 64 * kMB;   // pending creation-time copies before a forced submit
 constexpr size_t kMaxFreeUploadPages = 64;      // pooled frame pages kept after a spike (512 MB)
 constexpr size_t kMaxFreeInitPages = 4;
+constexpr u64 kIdlePageFrames = 600;            // an upload page nobody has asked for this long goes back to the driver
 constexpr u64 kDynamicGrowthWarning = 1024 * kMB;
 constexpr VkDeviceSize kLargeGranularity = 64 * 1024;
 constexpr size_t kMaxFreeLarge = 32;
@@ -1318,6 +1319,15 @@ bool MemoryAllocator::StartStreamedEvacuation(u64 block, const u64* sizes, u32 c
     return true;
 }
 
+u64 MemoryAllocator::SystemBytes() const
+{
+    u64 bytes = 0;
+    for (u32 heap = 0; heap < m_props.memoryHeapCount; ++heap)
+        if (!(m_props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+            bytes += BytesInUse(heap);
+    return bytes;
+}
+
 void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const
 {
     blocks = used = 0;
@@ -1441,14 +1451,11 @@ UploadPage* UploadPagePool::Acquire(VkDeviceSize minSize, u64 frame)
     UploadPage* page = nullptr;
     if (!dedicated)
     {
-        for (size_t i = 0; i < m_free.size(); ++i)
+        // The last page freed: the ones at the front stay idle and are given back (Recycle).
+        if (!m_free.empty())
         {
-            if (!m_free[i]->dedicated)
-            {
-                page = m_free[i];
-                m_free.erase(m_free.begin() + i);
-                break;
-            }
+            page = m_free.back();
+            m_free.pop_back();
         }
     }
     if (!page)
@@ -1519,6 +1526,12 @@ void UploadPagePool::Recycle()
             m_used[keep++] = page;
     }
     m_used.resize(keep);
+    // One a frame: what a load took and the game does not need comes back over the seconds after it.
+    if (!m_free.empty() && m_free.front()->frame + kIdlePageFrames < doneFrame)
+    {
+        DestroyPage(m_device, m_free.front());
+        m_free.erase(m_free.begin());
+    }
 }
 
 UploadAlloc UploadAllocator::Allocate(VkDeviceSize size, VkDeviceSize alignment, u64 frame)
@@ -1855,6 +1868,49 @@ void InitUploader::Shutdown()
     m_device = nullptr;
 }
 
+void InitUploader::Recycle()
+{
+    // A thread is uploading: its own request for a page takes the finished ones back.
+    std::unique_lock lock(m_lock, std::try_to_lock);
+    if (!lock || !m_device)
+        return;
+    if (m_pagesInFlight.empty() && m_freePages.empty())
+        return;
+    if (TakeFinishedPages())
+        m_idleFrames = 0;
+    else if (++m_idleFrames > kIdlePageFrames)
+    {
+        for (UploadPage* page : m_freePages)
+            DestroyPage(m_device, page);
+        m_freePages.clear();
+        m_idleFrames = 0;
+    }
+}
+
+bool InitUploader::TakeFinishedPages()
+{
+    const u64 done = m_timeline.Completed(m_device->vk);
+    return std::erase_if(m_pagesInFlight, [&](UploadPage* page) {
+        if (page->frame > done)
+            return false;
+        if (page->dedicated || m_freePages.size() >= kMaxFreeInitPages)
+            DestroyPage(m_device, page);
+        else
+            m_freePages.push_back(page);
+        return true;
+    }) != 0;
+}
+
+VkDeviceSize InitUploader::PageBytes()
+{
+    std::lock_guard lock(m_lock);
+    VkDeviceSize bytes = m_page ? m_page->size : 0;
+    for (const std::vector<UploadPage*>* pages : {&m_pagesInFlight, &m_freePages})
+        for (const UploadPage* page : *pages)
+            bytes += page->size;
+    return bytes;
+}
+
 VkCommandBuffer InitUploader::Recording()
 {
     if (m_cmd)
@@ -1906,19 +1962,8 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
         }
         m_page = nullptr;
         // A page whose submission completed is reused.
-        const u64 done = m_timeline.Completed(m_device->vk);
-        for (size_t i = 0; i < m_pagesInFlight.size(); ++i)
-        {
-            UploadPage* page = m_pagesInFlight[i];
-            if (page->frame > done)
-                continue;
-            m_pagesInFlight.erase(m_pagesInFlight.begin() + i);
-            --i;
-            if (page->dedicated || m_freePages.size() >= kMaxFreeInitPages)
-                DestroyPage(m_device, page);
-            else
-                m_freePages.push_back(page);
-        }
+        TakeFinishedPages();
+        m_idleFrames = 0;
         if (!m_freePages.empty())
         {
             m_page = m_freePages.back();
@@ -1962,6 +2007,32 @@ void InitUploader::UploadBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void
     }
     if (flush)
         Flush();
+}
+
+void InitUploader::FillBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void* data, VkDeviceSize size)
+{
+    {
+        // After the zeros the buffer was made with.
+        std::lock_guard lock(m_lock);
+        if (VkCommandBuffer cmd = Recording())
+        {
+            VkBufferMemoryBarrier2 zeroed{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2};
+            zeroed.srcStageMask = zeroed.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+            zeroed.srcAccessMask = zeroed.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            zeroed.srcQueueFamilyIndex = zeroed.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            zeroed.buffer = dst;
+            zeroed.offset = dstOffset;
+            zeroed.size = size;
+            VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+            dep.bufferMemoryBarrierCount = 1;
+            dep.pBufferMemoryBarriers = &zeroed;
+            g_vk.vkCmdPipelineBarrier2(cmd, &dep);
+        }
+    }
+    // In pieces of the shared pages: a page of its own for a large one would stand in memory until the end of the loading.
+    constexpr VkDeviceSize kPiece = 4 * kMB;
+    for (VkDeviceSize at = 0; at < size; at += kPiece)
+        UploadBuffer(dst, dstOffset + at, static_cast<const u8*>(data) + at, (std::min)(kPiece, size - at));
 }
 
 void InitUploader::ZeroBuffer(VkBuffer dst)

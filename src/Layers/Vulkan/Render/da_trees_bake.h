@@ -7,7 +7,7 @@
 // the stock fallen trees and debris, a mod's vegetation) are drawn again from their parts with the latched cards.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -28,4 +28,4 @@ void da_trees_bake_frame(CBackend& cmd);
 void da_trees_bake_stats();
 void da_trees_bake_dump();
 void da_trees_bake_rebake();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

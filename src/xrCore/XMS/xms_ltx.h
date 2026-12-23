@@ -11,14 +11,14 @@
 #include "xrCore/xrCore.h"
 #include "xms_ltxp.h"
 
-class XRCORE_API CInifile;
+class CInifile;
 
 namespace XMS
 {
 // Applies every enabled module's items, tables, config overlays and .ltxp patches to the
 // given ini, in module load order. Called once right after InitSettings
 // builds pSettings. No-op when XMS is inactive.
-XRCORE_API void ApplyConfigStage(CInifile* ini);
+void ApplyConfigStage(CInifile* ini);
 
 // ---- patches of other configs (`#file`) --------------------------------------
 // Read-only once the stage has run: any thread may ask.
@@ -34,7 +34,7 @@ bool ConfigRelative(pcstr path, xr_string& relative);
 bool ApplyFilePatches(CInifile& ini, const xr_vector<xr_string>& files);
 // While held on this thread, a config read from files is read as written: what the game is about
 // to write back must not carry a module's patch into the player's file.
-XRCORE_API void HoldFilePatches(bool hold);
+void HoldFilePatches(bool hold);
 
 struct DirectiveCounts
 {

@@ -10,8 +10,8 @@
 #include "xr_object.h"
 #include "Feel_Sound.h"
 
-ENGINE_API IGame_Level* g_pGameLevel = nullptr;
-ENGINE_API IGame_Level* g_pWorld = nullptr;
+IGame_Level* g_pGameLevel = nullptr;
+IGame_Level* g_pWorld = nullptr;
 extern bool g_bLoaded;
 
 IGame_Level::IGame_Level(bool game)
@@ -82,16 +82,6 @@ void build_callback(Fvector* V, u32 Vcnt, CDB::TRI* T, u32 Tcnt, void* params)
     g_pWorld->Load_GameSpecific_CFORM(T, Tcnt);
 }
 
-void serialize_callback(IWriter& writer)
-{
-    g_pWorld->Load_GameSpecific_CFORM_Serialize(writer);
-}
-
-bool deserialize_callback(IReader& reader)
-{
-    return g_pWorld->Load_GameSpecific_CFORM_Deserialize(reader);
-}
-
 void remapping_materials_callback(CDB::TRI* T, u32 Tcnt, xr_map<u16, shared_str>& gameMtls)
 {
     g_pWorld->Load_GameSpecific_CFORM_SetMaterials(T, Tcnt, gameMtls);
@@ -120,9 +110,9 @@ void IGame_Level::LoadWorld(u32 dwNum)
     // CForms
     g_pGamePersistent->LoadTitle("st_loading_cform");
 
-    // (the collision's build or its cache: files and arithmetic, the loading screen keeps being drawn)
+    // (the collision's build: a file and arithmetic, the loading screen keeps being drawn)
     g_pGamePersistent->LoadInBackground([this] {
-        ObjectSpace.Load(build_callback, serialize_callback, deserialize_callback, remapping_materials_callback);
+        ObjectSpace.Load(build_callback, remapping_materials_callback);
         Terrain.Load(name().c_str(), ObjectSpace);
     });
     g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
@@ -171,9 +161,6 @@ void IGame_Level::OnRender()
     GEnv.Render->Calculate();
     GEnv.Render->Render();
 
-    // Font
-    // pApp->pFontSystem->SetSizeI(0.023f);
-    // pApp->pFontSystem->OnRender();
 }
 
 void IGame_Level::OnFrame()

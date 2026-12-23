@@ -4,7 +4,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_wind_history.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace detail_manager
 {
@@ -213,9 +213,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 cmd_list.set_c(cWindPrevInfo, da_wind_prev().wm_active, prev_bend ? 1.f : 0.f, 0.f, 0.f);
             }
 
-            // u32			c_base				= x_array->vs.index;
-            // Fvector4*	c_storage			= RCache.get_ConstantCache_Vertex().get_array_f().access(c_base);
-            //	Map constants to memory directly
             void* pVData = nullptr;
             cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pVData, nullptr, nullptr);
             // A detail shader whose instance array is smaller than the batch draws nothing
@@ -241,10 +238,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 if (hybrid && ms_Resident(objectId, part))
                     continue;
 
-                // The upload bytes are already packed, in draw order, by the slot refresh
-                // (UpdateVisibleM). What used to be a SlotItem pointer dereference and a
-                // 64-byte gather per instance is now a straight run of memory, so the copy
-                // goes out in batch-sized pieces and the prefetcher sees every one coming.
+                // Packed in draw order by the slot refresh (RefreshSlot): copied in batch-sized pieces.
                 const InstanceRows* src = part.rows->data();
                 u32 left = static_cast<u32>(part.rows->size());
                 while (left)
@@ -293,4 +287,4 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

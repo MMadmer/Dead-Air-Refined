@@ -13,11 +13,11 @@
 #include "FHierrarhyVisual.h"
 #include "xrRender_console.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 
 #include <unordered_map>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace da_veg
 {
@@ -81,7 +81,7 @@ struct Data
     s8 red_comm{-1};
     // [shrub_levels]: the bushes of each level's real place.
     xr_vector<std::pair<shared_str, s8>> level_comm;
-    xr_unordered_map<u64, Kind> kinds;
+    xr_node_hash_map<u64, Kind> kinds;
     std::unordered_multimap<u64, FamilyRow> families;
     // The size policy and the stand of a group's or a thicket's clump.
     float max_top[clCount]{0.f, 8.5f, 8.5f, 10.5f, 8.5f};
@@ -422,4 +422,4 @@ void shrubs_sites(xr_vector<BushSite>& out, pcstr pinned)
     }
 }
 } // namespace da_veg
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -56,9 +56,9 @@ using BONE_P_MAP = xr_map<u16, physicsBone>;
 using BONE_P_PAIR_CIT = const BONE_P_MAP::iterator;
 // ABSTRACT:
 class CPhysicsBase;
-extern XRPHYSICS_API void get_box(const CPhysicsBase* shell, const Fmatrix& form, Fvector& sz, Fvector& c);
+extern void get_box(const CPhysicsBase* shell, const Fmatrix& form, Fvector& sz, Fvector& c);
 
-class XRPHYSICS_API CPhysicsBase
+class CPhysicsBase
 {
 public:
     Fmatrix mXFORM; // In parent space
@@ -128,7 +128,7 @@ public:
 
 // ABSTRACT:
 // Element is fully Rigid and consists of one or more forms, such as sphere, box, cylinder, etc.
-class XRPHYSICS_API CPhysicsElement : public CPhysicsBase, public IPhysicsElement
+class CPhysicsElement : public CPhysicsBase, public IPhysicsElement
 {
 public:
     u16 m_SelfID;
@@ -198,13 +198,13 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-XRPHYSICS_API float NonElasticCollisionEnergy(
+float NonElasticCollisionEnergy(
     CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm); // norm - from 2 to 1
 
 // ABSTRACT:
 // Joint between two elements
 
-class XRPHYSICS_API CPhysicsJoint
+class CPhysicsJoint
 {
 public:
     bool bActive;
@@ -289,7 +289,7 @@ private:
 class CPHIsland;
 class CPhysicsShellAnimator;
 
-class XRPHYSICS_API CPhysicsShell : public CPhysicsBase, public IPhysicsShell
+class CPhysicsShell : public CPhysicsBase, public IPhysicsShell
 {
 protected:
     IKinematics* m_pKinematics;
@@ -418,30 +418,30 @@ private:
 
 struct dContact;
 struct SGameMtl;
-XRPHYSICS_API void StaticEnvironmentCB(
+void StaticEnvironmentCB(
     bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 // Implementation creator
-XRPHYSICS_API CPhysicsJoint* P_create_Joint(
+CPhysicsJoint* P_create_Joint(
     CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
-XRPHYSICS_API CPhysicsElement* P_create_Element();
-XRPHYSICS_API CPhysicsShell* P_create_Shell();
-XRPHYSICS_API CPhysicsShell* P_create_splited_Shell();
-XRPHYSICS_API CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
-XRPHYSICS_API CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
-XRPHYSICS_API CPhysicsShell* P_build_Shell(
+CPhysicsElement* P_create_Element();
+CPhysicsShell* P_create_Shell();
+CPhysicsShell* P_create_splited_Shell();
+CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
+CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
+CPhysicsShell* P_build_Shell(
     IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map, LPCSTR fixed_bones);
 
-extern "C" XRPHYSICS_API CPhysicsShell* P_build_Shell(
+extern "C" CPhysicsShell* P_build_Shell(
     IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map = nullptr, bool not_set_bone_callbacks = false);
 
-XRPHYSICS_API CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state);
-XRPHYSICS_API void ApplySpawnIniToPhysicShell(CInifile const* ini, CPhysicsShell* physics_shell, bool fixed);
+CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state);
+void ApplySpawnIniToPhysicShell(CInifile const* ini, CPhysicsShell* physics_shell, bool fixed);
 void fix_bones(LPCSTR fixed_bones, CPhysicsShell* shell);
 
-extern "C" XRPHYSICS_API void destroy_physics_shell(CPhysicsShell*& p);
+extern "C" void destroy_physics_shell(CPhysicsShell*& p);
 
-extern "C" XRPHYSICS_API bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O);
+extern "C" bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O);
 
 struct NearestToPointCallback
 {
@@ -449,6 +449,6 @@ struct NearestToPointCallback
 };
 bool shape_is_physic(const SBoneShape& shape);
 bool has_physics_collision_shapes(IKinematics& K);
-XRPHYSICS_API void phys_shell_verify_object_model(IPhysicsShellHolder& O);
+void phys_shell_verify_object_model(IPhysicsShellHolder& O);
 
 void phys_shell_verify_model(IKinematics& K);

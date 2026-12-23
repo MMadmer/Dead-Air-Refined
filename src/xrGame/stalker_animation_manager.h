@@ -83,9 +83,9 @@ private:
     bool m_special_danger_move;
 
 public:
-    using AnimationSelector = fastdelegate::FastDelegate<MotionID(bool&)>;
-    using AnimationCallback = fastdelegate::FastDelegate<void()>;
-    using AnimationModifier = fastdelegate::FastDelegate<void(CBlend*)>;
+    using AnimationSelector = Delegate<MotionID(bool&)>;
+    using AnimationCallback = Delegate<void()>;
+    using AnimationModifier = Delegate<void(CBlend*)>;
 
 private:
     AnimationSelector m_global_selector;

@@ -94,8 +94,8 @@ bool CUIModsPrompt::Init(CUIXml& xml)
 
     Register(m_accept);
     Register(m_cancel);
-    AddCallback(m_accept, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsPrompt::OnAccept));
-    AddCallback(m_cancel, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsPrompt::OnCancel));
+    AddCallback(m_accept, BUTTON_CLICKED, MakeDelegate<&CUIModsPrompt::OnAccept>(this));
+    AddCallback(m_cancel, BUTTON_CLICKED, MakeDelegate<&CUIModsPrompt::OnCancel>(this));
     return true;
 }
 
@@ -250,8 +250,8 @@ bool CUIModsReview::Init(CUIXml& xml)
 
     Register(m_send);
     Register(m_cancel);
-    AddCallback(m_send, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsReview::OnSend));
-    AddCallback(m_cancel, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIModsReview::OnCancel));
+    AddCallback(m_send, BUTTON_CLICKED, MakeDelegate<&CUIModsReview::OnSend>(this));
+    AddCallback(m_cancel, BUTTON_CLICKED, MakeDelegate<&CUIModsReview::OnCancel>(this));
     return true;
 }
 

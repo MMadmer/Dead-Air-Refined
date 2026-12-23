@@ -34,9 +34,9 @@ class CActorCameraManager;
 void ConfigureActorCameraYawRotation(float speedDegreesPerSecond, float durationSeconds);
 void ConfigureActorCameraPitchRotation(float speedDegreesPerSecond, float durationSeconds);
 // refs
-class ENGINE_API CCameraBase;
-class ENGINE_API CBoneInstance;
-class ENGINE_API CBlend;
+class CCameraBase;
+class CBoneInstance;
+class CBlend;
 class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
@@ -750,7 +750,6 @@ protected:
     Fvector m_AutoPickUp_AABB_Offset;
 
     void Check_for_AutoPickUp();
-    void SelectBestWeapon(IGameObject* O);
 
 public:
     void SetWeaponHideState(u16 State, bool bSet);

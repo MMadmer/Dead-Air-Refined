@@ -265,11 +265,5 @@ struct is_stl_container
     };
 };
 
-//  template <typename _T>
-//  struct is_tree_structure {
-//      enum {
-//          value = has_value_compare<_T>::value
-//      };
-//  };
 };
 #endif //   object_type_traits_h_included

@@ -16,7 +16,7 @@ class CGameObject;
 class CClientSpawnManager
 {
 public:
-    using CALLBACK_TYPE = fastdelegate::FastDelegate1<IGameObject*>;
+    using CALLBACK_TYPE = Delegate<void(IGameObject*)>;
 
 public:
     struct CSpawnCallback

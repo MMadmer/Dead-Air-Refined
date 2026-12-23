@@ -50,5 +50,3 @@ public:
     bool save(LPCSTR save_name = 0, bool update_name = true, bool show_status = true);
     void save(NET_Packet& net_packet);
 };
-
-#include "alife_storage_manager_inline.h"

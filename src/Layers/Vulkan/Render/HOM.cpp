@@ -13,7 +13,7 @@
 
 #include <xmmintrin.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -85,13 +85,6 @@ void CHOM::Load()
 
     IReader* fs = FS.r_open(fName);
 
-    // Prepare AABB-tree
-    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-
-    m_pModel = xr_new<CDB::MODEL>();
-    if (use_cache)
-        m_pModel->set_model_crc32(crc32(fs->pointer(), fs->length()));
-
     // Load tris and merge them
     CDB::Collector CL;
     {
@@ -137,23 +130,8 @@ void CHOM::Load()
     });
 
     // Create AABB-tree
-    static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
-
-    strconcat(fName, "cdb_cache" DELIMITER, FS.get_path("$level$")->m_Add, "hom.bin");
-    FS.update_path(fName, "$app_data_root$", fName);
-
-    if (use_cache && FS.exist(fName) && m_pModel->deserialize(fName, skip_crc32_check))
-    {
-        Msg("* Loaded HOM cache (%s)...", fName);
-    }
-    else
-    {
-        Msg("* HOM cache for '%s' was not loaded. Building the model from scratch..", fName);
-        m_pModel->build(CL.getV(), CL.getVS(), CL.getT(), CL.getTS());
-
-        if (use_cache)
-            m_pModel->serialize(fName);
-    }
+    m_pModel = xr_new<CDB::MODEL>();
+    m_pModel->build(CL.getV(), u32(CL.getVS()), CL.getT(), u32(CL.getTS()));
 
     bEnabled = TRUE;
     FS.r_close(fs);
@@ -270,7 +248,7 @@ void CHOM::Render(CFrustum& base)
 
 Task& CHOM::DispatchMTRender()
 {
-    return TaskManager::AddTask([this]
+    return TaskScheduler->AddTask([this]
     {
         CFrustum ViewBase;
         ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
@@ -404,37 +382,18 @@ BOOL CHOM::visible(const Fbox2& B, float depth) const
     return Raster.test(B.min.x, B.min.y, B.max.x, B.max.y, depth);
 }
 
-BOOL CHOM::visible(vis_data& vis) const
+BOOL CHOM::visible(vis_data& vis) const { return visible(vis.box, vis.hom_frame); }
+
+// What was seen is seen for some frames more; what was hidden is asked about again in the next one.
+BOOL CHOM::visible(const Fbox& box, u32& next_test) const
 {
-    if (Device.dwFrame < vis.hom_frame)
-        return TRUE; // not at this time :)
-    if (!bEnabled)
-        return TRUE; // return - everything visible
-    if (!vis.box.is_valid() || !_valid(vis.box))
-        return TRUE; // invalid box
+    if (Device.dwFrame < next_test || !bEnabled || !box.is_valid() || !_valid(box))
+        return TRUE;
 
     ScopeStatTimer scopeStats(stats.Total, stats.TotalTimerLock);
 
-    // Now, the test time comes
-    // 0. The object was hidden, and we must prove that each frame	- test		| frame-old, tested-new, hom_res =
-    // false;
-    // 1. The object was visible, but we must to re-check it		- test		| frame-new, tested-???, hom_res = true;
-    // 2. New object slides into view								- delay test| frame-old, tested-old, hom_res = ???;
-    const u32 frame_current = Device.dwFrame;
-
-    const BOOL result = _visible(vis.box, m_xform_01);
-    u32 delay = 1;
-    if (result)
-    {
-        // visible	- delay next test
-        delay = ::Random.randI(5 * 2, 5 * 5);
-    }
-    else
-    {
-        // hidden	- shedule to next frame
-    }
-    vis.hom_frame = frame_current + delay;
-    vis.hom_tested = frame_current;
+    const BOOL result = _visible(box, m_xform_01);
+    next_test = Device.dwFrame + (result ? ::Random.randI(5 * 2, 5 * 5) : 1);
     return result;
 }
 
@@ -528,4 +487,4 @@ void CHOM::OnRender()
     }
 }
 #endif
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

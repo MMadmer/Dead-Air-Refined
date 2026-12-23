@@ -5,7 +5,7 @@
 // mesh path (DetailManager_MS.cpp). GPUs without mesh shaders keep the vertex path.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -24,4 +24,4 @@ void da_grass_ab_cascade_begin(u32 cascade, CBackend& cmd_list);
 void da_grass_ab_cascade_end(u32 cascade, CBackend& cmd_list);
 // r__grass_stats: the counters of the last frame and, a few frames later, a check of the GPU rows.
 void da_grass_mesh_stats();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

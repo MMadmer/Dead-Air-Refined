@@ -4,29 +4,13 @@
 #include "ResourceManager.h"
 #include "Blender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CResourceManager::OnDeviceDestroy(BOOL)
 {
     if (Device.b_is_Ready)
         return;
     m_textures_description.UnLoad();
-
-    // Matrices
-    for (map_Matrix::iterator m = m_matrices.begin(); m != m_matrices.end(); ++m)
-    {
-        R_ASSERT(1 == m->second->ref_count);
-        xr_delete(m->second);
-    }
-    m_matrices.clear();
-
-    // Constants
-    for (map_Constant::iterator c = m_constants.begin(); c != m_constants.end(); ++c)
-    {
-        R_ASSERT(1 == c->second->ref_count);
-        xr_delete(c->second);
-    }
-    m_constants.clear();
 
     // Release blenders
     for (auto b = m_blenders.begin(); b != m_blenders.end(); ++b)
@@ -57,33 +41,7 @@ void CResourceManager::OnDeviceCreate(IReader* F)
     // scripting
     LS_Load();
     IReader* fs = nullptr;
-    // Load constants
-    fs = F->open_chunk(0);
-    if (fs)
-    {
-        while (!fs->eof())
-        {
-            fs->r_stringZ(name, sizeof(name));
-            CConstant* C = _CreateConstant(name);
-            C->Load(fs);
-        }
-        fs->close();
-    }
-
-    // Load matrices
-    fs = F->open_chunk(1);
-    if (fs)
-    {
-        while (!fs->eof())
-        {
-            fs->r_stringZ(name, sizeof(name));
-            CMatrix* M = _CreateMatrix(name);
-            M->Load(fs);
-        }
-        fs->close();
-    }
-
-    // Load blenders
+    // Load blenders (the chunks before them hold matrices and constants of the fixed-function pipeline)
     fs = F->open_chunk(2);
     if (fs)
     {
@@ -160,4 +118,4 @@ void CResourceManager::StoreNecessaryTextures()
 }
 
 void CResourceManager::DestroyNecessaryTextures() { m_necessary.clear(); }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

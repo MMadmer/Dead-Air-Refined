@@ -4,7 +4,7 @@
 
 #include "Include/xrRender/DebugRender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class dxDebugRender : public IDebugRender
 {
@@ -16,7 +16,6 @@ public:
         Fvector const* vertices, u32 const& vertex_count, u16 const* pairs, u32 const& pair_count, u32 const& color) override;
 
     // routed to RCache
-    void NextSceneMode() override;
     void ZEnable(bool bEnable) override;
     void OnFrameEnd() override;
     void SetShader(const debug_shader& shader) override;
@@ -59,5 +58,5 @@ private:
 
 extern dxDebugRender DebugRenderImpl;
 extern dxDebugRender* rdebug_render;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render
 #endif // DEBUG

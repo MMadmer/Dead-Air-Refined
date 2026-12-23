@@ -27,5 +27,5 @@ IC void CPurchaseList::deficit(const shared_str& section, const float& deficit)
         return;
     }
 
-    m_deficits.emplace(section, deficit);
+    m_deficits.insert_or_assign(section, deficit);
 }

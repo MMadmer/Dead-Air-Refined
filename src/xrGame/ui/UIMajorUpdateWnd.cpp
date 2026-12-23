@@ -56,9 +56,9 @@ bool CUIMajorUpdateWnd::Init()
     Register(m_action);
     Register(m_cancel);
     Register(m_disable);
-    AddCallback(m_action, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIMajorUpdateWnd::OnOpenPage));
-    AddCallback(m_cancel, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIMajorUpdateWnd::OnClose));
-    AddCallback(m_disable, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIMajorUpdateWnd::OnDisableChecks));
+    AddCallback(m_action, BUTTON_CLICKED, MakeDelegate<&CUIMajorUpdateWnd::OnOpenPage>(this));
+    AddCallback(m_cancel, BUTTON_CLICKED, MakeDelegate<&CUIMajorUpdateWnd::OnClose>(this));
+    AddCallback(m_disable, BUTTON_CLICKED, MakeDelegate<&CUIMajorUpdateWnd::OnDisableChecks>(this));
     return true;
 }
 

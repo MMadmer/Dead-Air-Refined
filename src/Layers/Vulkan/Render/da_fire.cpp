@@ -17,7 +17,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE::PS
+namespace xray::render::PS
 {
 namespace
 {
@@ -1353,4 +1353,4 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
     if (!m_preset->blast)
         render_smoke(cmd_list);
 }
-} // namespace xray::render::RENDER_NAMESPACE::PS
+} // namespace xray::render::PS

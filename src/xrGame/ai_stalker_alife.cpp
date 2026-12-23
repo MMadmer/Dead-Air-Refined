@@ -23,8 +23,43 @@
 #include "ef_pattern.h"
 #include "trade_parameters.h"
 #include "clsid_game.h"
+#include "xrCommon/xr_hash_map.h"
 
-extern u32 get_rank(const shared_str& section);
+namespace
+{
+// A weapon's tier: the first of the rank_N lists of mp_ranks.ltx that names it. The lists are the multiplayer tables;
+// here they only order weapons for an NPC that picks one up. Asked from several threads.
+u32 weapon_rank(const shared_str& section)
+{
+    static const auto lists = []
+    {
+        std::array<pcstr, 5> items;
+        string32 rank;
+        for (u32 i = 0; i < items.size(); ++i)
+        {
+            xr_sprintf(rank, "rank_%u", i);
+            items[i] = pSettings->r_string(rank, "available_items");
+        }
+        return items;
+    }();
+    thread_local xr_flat_hash_map<shared_str, u32> known;
+    const auto [it, fresh] = known.try_emplace(section, 0);
+    if (!fresh)
+        return it->second;
+
+    if (const auto list = std::ranges::find_if(lists, [&](pcstr items) { return strstr(items, section.c_str()); });
+        list != lists.end())
+        return it->second = u32(list - lists.begin());
+
+    // A weapon no list mentions is of the lowest tier: a note about the data, once.
+    static std::mutex lock;
+    static xr_flat_hash_set<shared_str> missing;
+    std::lock_guard guard(lock);
+    if (missing.insert(section).second)
+        Msg("~ Weapon [%s] is in no rank_N list of mp_ranks.ltx, rank 0 assumed", section.c_str());
+    return 0;
+}
+} // namespace
 
 namespace detail::stalker
 {
@@ -340,10 +375,8 @@ bool CAI_Stalker::conflicted(
     if (weapon->ef_weapon_type() != new_weapon->ef_weapon_type())
         return (weapon->Cost() >= new_weapon->Cost());
 
-    u32 weapon_rank = get_rank(weapon->cNameSect());
-
-    if (weapon_rank != (u32)new_weapon_rank)
-        return (weapon_rank >= (u32)new_weapon_rank);
+    if (const u32 rank = weapon_rank(weapon->cNameSect()); rank != u32(new_weapon_rank))
+        return rank >= u32(new_weapon_rank);
 
     return (true);
 }
@@ -355,7 +388,7 @@ bool CAI_Stalker::can_take(CInventoryItem const* item)
         return (false);
 
     bool new_weapon_enough_ammo = enough_ammo(new_weapon);
-    u32 new_weapon_rank = get_rank(new_weapon->cNameSect());
+    u32 new_weapon_rank = weapon_rank(new_weapon->cNameSect());
 
     for (const auto& existing_item : inventory().m_all)
         if (conflicted(existing_item, new_weapon, new_weapon_enough_ammo, new_weapon_rank))

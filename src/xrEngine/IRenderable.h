@@ -3,8 +3,8 @@
 class IRenderVisual;
 class IRender_ObjectSpecific;
 
-extern ENGINE_API float psHUD_FOV;
-extern ENGINE_API float psHUD_FOV_def;
+extern float psHUD_FOV;
+extern float psHUD_FOV_def;
 
 //////////////////////////////////////////////////////////////////////////
 // definition ("Renderable")
@@ -41,7 +41,7 @@ public:
 inline IRenderable::~IRenderable() = default;
 
 // XXX: can't be NOVTABLE because of dynamic_cast in the constructor.. Fix some day
-class ENGINE_API /*XR_NOVTABLE*/ RenderableBase : public virtual IRenderable
+class /*XR_NOVTABLE*/ RenderableBase : public virtual IRenderable
 {
 public:
     RenderData renderable;

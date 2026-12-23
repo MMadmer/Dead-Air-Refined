@@ -6,7 +6,7 @@
 
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 enum enum_stats_buffer_type
 {
@@ -53,4 +53,4 @@ private:
 u32 get_format_pixel_size(gvk::LegacyFormat format);
 
 u32 get_format_pixel_size(gvk::Format format);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -321,9 +321,9 @@ void IReader::r(void* p, size_t cnt)
     advance(cnt);
 #ifdef DEBUG
     bool bShow = false;
-    if (dynamic_cast<CFileReader*>(this))
+    if (smart_cast<CFileReader*>(this))
         bShow = true;
-    if (dynamic_cast<CVirtualFileReader*>(this))
+    if (smart_cast<CVirtualFileReader*>(this))
         bShow = true;
     if (bShow)
     {

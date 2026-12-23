@@ -19,8 +19,8 @@
 #include <cstring>
 #include <limits>
 #include <queue>
-#include <unordered_map>
-#include <unordered_set>
+
+#include <parallel_hashmap/phmap.h>
 
 namespace da_mesh
 {
@@ -290,8 +290,8 @@ void Simplifier::add_line(u32 p0, u32 p1, D3 nrm, double weight)
 // full weight, a seam (the opposite there by position only) half on each side, so its two sides count once.
 void Simplifier::add_border_lines()
 {
-    std::unordered_map<u64, u32> half;
-    std::unordered_set<u64> half_pos;
+    phmap::flat_hash_map<u64, u32> half;
+    phmap::flat_hash_set<u64> half_pos;
     half.reserve(tris.size() * 3);
     half_pos.reserve(tris.size() * 3);
     for (u32 t = 0; t < tris.size(); ++t)
@@ -607,7 +607,7 @@ SimplifyResult Simplifier::run()
         {
             size_t operator()(const Key& k) const { return (size_t(k.x) * 73856093u) ^ (size_t(k.y) * 19349663u) ^ (size_t(k.z) * 83492791u); }
         };
-        std::unordered_map<Key, u32, Hash> weld;
+        phmap::flat_hash_map<Key, u32, Hash> weld;
         weld.reserve(in.vertex_count);
         std::vector<D3> raw;
         for (u32 t = 0; t < tri_count; ++t)
@@ -704,7 +704,7 @@ SimplifyResult Simplifier::run()
     // The edges.
     Heap heap;
     {
-        std::unordered_set<u64> seen;
+        phmap::flat_hash_set<u64> seen;
         seen.reserve(size_t(alive_tris) * 2);
         for (u32 t = 0; t < tri_count; ++t)
         {

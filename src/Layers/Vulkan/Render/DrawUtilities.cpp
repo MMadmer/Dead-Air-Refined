@@ -10,7 +10,7 @@
 #include "du_cylinder.h"
 #include "xrCore/_obb.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CDrawUtilities DUImpl;
 
@@ -104,11 +104,11 @@ void SPrimitiveBuffer::CreateFromData(
         bytes = static_cast<u8*>(pIB.Map());
         memcpy(bytes, indices, i_cnt * sizeof(u16));
         pIB.Unmap(true); // upload index data
-        OnRender.bind(this, &SPrimitiveBuffer::RenderDIP);
+        OnRender = MakeDelegate<&SPrimitiveBuffer::RenderDIP>(this);
     }
     else
     {
-        OnRender.bind(this, &SPrimitiveBuffer::RenderDP);
+        OnRender = MakeDelegate<&SPrimitiveBuffer::RenderDP>(this);
     }
     pGeom.create(FVF, pVB, pIB);
 }
@@ -1489,4 +1489,4 @@ void CDrawUtilities::OutText(const Fvector& pos, LPCSTR text, u32 color, u32 sha
         m_Font->Out(p.x - 1, p.y - 1, (pstr)text);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

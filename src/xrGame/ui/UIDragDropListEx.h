@@ -110,11 +110,11 @@ public:
     virtual ~CUIDragDropListEx();
     void InitDragDropList(Fvector2 pos, Fvector2 size);
 
-    using DRAG_CELL_EVENT = fastdelegate::FastDelegate1<CUICellItem*, bool>;
-    using DRAG_ITEM_EVENT = fastdelegate::FastDelegate2<CUIDragItem*, bool, void>;
-    using CELL_FILTER = fastdelegate::FastDelegate1<CUICellItem*, bool>;
+    using DRAG_CELL_EVENT = Delegate<bool(CUICellItem*)>;
+    using DRAG_ITEM_EVENT = Delegate<void(CUIDragItem*, bool)>;
+    using CELL_FILTER = Delegate<bool(CUICellItem*)>;
     // what lies over a cell's icon: ECellState bits
-    using CELL_STATE = fastdelegate::FastDelegate1<CUICellItem*, u8>;
+    using CELL_STATE = Delegate<u8(CUICellItem*)>;
     enum ECellState : u8
     {
         cellPicked = 1 << 0,

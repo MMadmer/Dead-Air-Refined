@@ -8,6 +8,7 @@
 #include "stdafx.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 
+#include "Include/xrRender/xrRender.h"
 #include "x_ray.h"
 
 #include "embedded_resources_management.h"
@@ -33,11 +34,11 @@
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
 
-ENGINE_API CInifile* pGameIni = nullptr;
+CInifile* pGameIni = nullptr;
 
-ENGINE_API string512 g_sLaunchOnExit_params{};
-ENGINE_API string512 g_sLaunchOnExit_app{};
-ENGINE_API string_path g_sLaunchWorkingFolder{};
+string512 g_sLaunchOnExit_params{};
+string512 g_sLaunchOnExit_app{};
+string_path g_sLaunchWorkingFolder{};
 
 namespace
 {
@@ -270,10 +271,12 @@ constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";
 constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
 constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
-CApplication::CApplication(pcstr commandLine, GameModule* game)
+CApplication::CApplication(pcstr commandLine)
 {
     Threading::SetCurrentThreadName("Primary thread");
+    xray::render::Prepare();
     xrDebug::Initialize(commandLine);
+    StartupProfileCheckpoint("Crash handler ready");
     {
         u32 flags = SDL_INIT_VIDEO;
         if (!strstr(commandLine, "-no_gamepad"))
@@ -290,20 +293,6 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
         const bool topmost = !strstr(commandLine, "-splashnotop");
         ShowSplash(topmost);
     }
-
-    const auto& inputTask = TaskManager::AddTask([]
-    {
-        const bool captureInput = !strstr(Core.Params, "-i");
-        pInput = xr_new<CInput>(captureInput);
-    });
-
-    std::atomic_bool soundConfigurationReady{};
-    const auto& initializeSound = TaskManager::AddTask([&soundConfigurationReady]
-    {
-        Engine.Sound.CreateDevicesList();
-        soundConfigurationReady.wait(false, std::memory_order_acquire);
-        Engine.Sound.Create();
-    });
 
     pcstr fsltx = "-fsltx ";
     string_path fsgame = "";
@@ -322,11 +311,26 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
     Core.Initialize("Grizzly", commandLine, true, *fsgame ? fsgame : nullptr);
     StartupProfileCheckpoint("Filesystem initialized");
 
-    // The shader caches under the engine's old names are read by nothing any more:
+    const auto& inputTask = TaskScheduler->AddTask([]
+    {
+        const bool captureInput = !strstr(Core.Params, "-i");
+        pInput = xr_new<CInput>(captureInput);
+    });
+
+    // A thread of its own: it waits for the configuration in the middle, which no task may do.
+    std::atomic_bool soundConfigurationReady{};
+    std::thread initializeSound = Threading::RunThread("Sound start", [&soundConfigurationReady]
+    {
+        Engine.Sound.CreateDevicesList();
+        soundConfigurationReady.wait(false, std::memory_order_acquire);
+        Engine.Sound.Create();
+    });
+
+    // The shader caches under the engine's old names and the cache of built collision are read by nothing any more:
     // they go in the background, hundreds of megabytes a player would never find to delete.
     {
         xr_vector<std::filesystem::path> stale;
-        for (pcstr name : { "shaders_cache_oxr", "shaders_cache_xfr" })
+        for (pcstr name : { "shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache" })
         {
             string_path dir;
             FS.update_path(dir, "$app_data_root$", name);
@@ -361,7 +365,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
     InitConsole();
     StartupProfileCheckpoint("Input, ImGui and console initialized");
 
-    Engine.Initialize(game);
+    Engine.Initialize();
     StartupProfileCheckpoint("Renderer selected");
     Device.Initialize();
     StartupProfileCheckpoint("Application window initialized");
@@ -382,7 +386,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
     pcstr startArgs = strstr(Core.Params, "-start ");
     pcstr loadArgs = strstr(Core.Params, "-load ");
     if (startArgs || loadArgs)
-        TaskScheduler->Wait(initializeSound);
+        initializeSound.join();
 
     {
         XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
@@ -400,23 +404,15 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
 
     Device.Create();
     StartupProfileCheckpoint("Render device created");
-    TaskScheduler->Wait(initializeSound);
+    if (initializeSound.joinable())
+        initializeSound.join();
     TaskScheduler->Wait(createLightAnim);
     StartupProfileCheckpoint("Sound and light animations initialized");
 
-    if (game)
-    {
-        m_game_module = game;
-        g_pGamePersistent = game->create_persistent();
-        R_ASSERT(g_pGamePersistent);
-    }
+    g_pGamePersistent = xrGame::CreatePersistent();
     StartupProfileCheckpoint("Game persistent created");
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnAppStart();
-    else
-        Console->Show();
+    g_pGamePersistent->OnAppStart();
     StartupProfileCheckpoint("Application startup completed");
-
 }
 
 CApplication::~CApplication()
@@ -427,8 +423,7 @@ CApplication::~CApplication()
         g_pGamePersistent->OnAppEnd();
     }
 
-    if (m_game_module)
-        m_game_module->destroy_persistent(g_pGamePersistent);
+    xr_delete(g_pGamePersistent);
 
     Engine.Event.Dump();
 

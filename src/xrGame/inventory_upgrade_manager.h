@@ -10,7 +10,7 @@
 #define INVENTORY_UPGRADE_MANAGER_H_INCLUDED
 
 #include "Common/Noncopyable.hpp"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "inventory_item_object.h"
 
 #include "inventory_upgrade_base.h"
@@ -32,12 +32,12 @@ struct shared_str_predicate
 class Manager : private Noncopyable
 {
 public:
-    using Properties_type = AssociativeVector<shared_str, Property*, shared_str_predicate>;
+    using Properties_type = xr_flat_map<shared_str, Property*, shared_str_predicate>;
 
 private:
-    using Roots_type = AssociativeVector<shared_str, Root*, shared_str_predicate>;
-    using Groups_type = AssociativeVector<shared_str, Group*, shared_str_predicate>;
-    using Upgrades_type = AssociativeVector<shared_str, Upgrade*, shared_str_predicate>;
+    using Roots_type = xr_flat_map<shared_str, Root*, shared_str_predicate>;
+    using Groups_type = xr_flat_map<shared_str, Group*, shared_str_predicate>;
+    using Upgrades_type = xr_flat_map<shared_str, Upgrade*, shared_str_predicate>;
 
 public:
     Manager();

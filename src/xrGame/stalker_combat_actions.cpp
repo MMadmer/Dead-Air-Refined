@@ -1082,11 +1082,6 @@ void CStalkerActionSuddenAttack::execute()
 
     inherited::execute();
 
-    //Alundaio: Removed check to allow stalkers to sneak up on enemy even if they are in a group.
-    //if (object().agent_manager().member().combat_members().size() > 1)
-    //    m_storage->set_property(eWorldPropertyUseSuddenness,false);
-    //Alundaio: END
-
     const CEntityAlive* enemy = object().memory().enemy().selected();
     if (!enemy)
     {

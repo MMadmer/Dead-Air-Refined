@@ -627,47 +627,6 @@ enum TextureFilterType
     TEXF_GAUSSIANQUAD = 7,
 };
 
-enum TextureOp
-{
-    TOP_DISABLE = 1,
-    TOP_SELECTARG1 = 2,
-    TOP_SELECTARG2 = 3,
-    TOP_MODULATE = 4,
-    TOP_MODULATE2X = 5,
-    TOP_MODULATE4X = 6,
-    TOP_BLENDDIFFUSEALPHA = 12,
-    TOP_BLENDTEXTUREALPHA = 13,
-};
-
-enum TextureStageStateType
-{
-    TSS_COLOROP = 1,
-    TSS_COLORARG1 = 2,
-    TSS_COLORARG2 = 3,
-    TSS_ALPHAOP = 4,
-    TSS_ALPHAARG1 = 5,
-    TSS_ALPHAARG2 = 6,
-    TSS_TEXCOORDINDEX = 11,
-    TSS_TEXTURETRANSFORMFLAGS = 24,
-    TSS_COLORARG0 = 26,
-    TSS_ALPHAARG0 = 27,
-};
-
-enum Texturetransformflags
-{
-    TTFF_DISABLE = 0,
-    TTFF_COUNT2 = 2,
-    TTFF_COUNT3 = 3,
-    TTFF_PROJECTED = 256,
-};
-
-enum Transformstatetype
-{
-    TS_VIEW = 2,
-    TS_PROJECTION = 3,
-    TS_TEXTURE0 = 16,
-};
-
 enum UavDimension
 {
     UAV_DIMENSION_UNKNOWN = 0,
@@ -729,15 +688,6 @@ inline constexpr int REQ_TEXTURE2D_U_OR_V_DIMENSION = 16384;
 inline constexpr int SIMULTANEOUS_RENDER_TARGET_COUNT = 8;
 inline constexpr int SO_BUFFER_SLOT_COUNT = 4;
 inline constexpr HRESULT STATUS_OCCLUDED = static_cast<HRESULT>(0x087A0001);
-inline constexpr int TA_CURRENT = 0x00000001;
-inline constexpr int TA_DIFFUSE = 0x00000000;
-inline constexpr int TA_TEXTURE = 0x00000002;
-inline constexpr int TA_TFACTOR = 0x00000003;
-inline constexpr int TSS_TCI_CAMERASPACENORMAL = 0x00010000;
-inline constexpr int TSS_TCI_CAMERASPACEPOSITION = 0x00020000;
-inline constexpr int TSS_TCI_CAMERASPACEREFLECTIONVECTOR = 0x00030000;
-inline constexpr int TSS_TCI_PASSTHRU = 0x00000000;
-inline constexpr int TS_WORLD = 256;
 inline constexpr int UAV_SLOT_COUNT = 64;
 inline constexpr unsigned long USAGE_RENDER_TARGET_OUTPUT = 0x00000020UL;
 inline constexpr unsigned long USAGE_UNORDERED_ACCESS = 0x00000400UL;

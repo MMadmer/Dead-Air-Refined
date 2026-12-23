@@ -8,11 +8,11 @@
 #include "xrCommon/xr_vector.h"
 #include "xrEngine/StatGraph.h"
 
-class ENGINE_API CGameFont;
+class CGameFont;
 
 DECLARE_MESSAGE(Stats);
 
-class ENGINE_API CStats : public pureRender
+class CStats : public pureRender
 {
 private:
     CGameFont* statsFont;
@@ -43,9 +43,9 @@ enum
     st_sound_info_object = (1 << 5),
 };
 
-extern ENGINE_API CStatTimer gTestTimer0; // debug counter
-extern ENGINE_API CStatTimer gTestTimer1; // debug counter
-extern ENGINE_API CStatTimer gTestTimer2; // debug counter
-extern ENGINE_API CStatTimer gTestTimer3; // debug counter
+extern CStatTimer gTestTimer0; // debug counter
+extern CStatTimer gTestTimer1; // debug counter
+extern CStatTimer gTestTimer2; // debug counter
+extern CStatTimer gTestTimer3; // debug counter
 
 extern Flags32 g_stats_flags;

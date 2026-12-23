@@ -6,7 +6,7 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Target.h"
 
-XRSOUND_API extern float psSoundCull;
+extern float psSoundCull;
 
 inline u32 calc_cursor(const float& fTimeStarted, float& fTime, const float& fTimeTotal, const float& fFreq, const SoundDataInfo& info) //--#SM+#--
 {

@@ -13,9 +13,9 @@
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
 // The left-handed hud's sign (xr_ioc_cmd.cpp), declared outside the render namespace like every engine variable.
-extern ENGINE_API float g_hud_mirror;
+extern float g_hud_mirror;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -222,4 +222,4 @@ void da_stage_scene(bool scene) { g_da_stage_scene = scene; }
 u32 da_stage_width() { return g_da_stage_scene ? Device.dwRenderWidth : Device.dwWidth; }
 
 u32 da_stage_height() { return g_da_stage_scene ? Device.dwRenderHeight : Device.dwHeight; }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

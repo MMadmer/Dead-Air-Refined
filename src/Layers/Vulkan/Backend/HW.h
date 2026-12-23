@@ -3,7 +3,7 @@
 #include "Layers/Vulkan/Core/gvk.h"
 #include "Layers/Vulkan/Core/gvk_system.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CRenderState;
 
@@ -29,15 +29,14 @@ using HostBufferHandle      = void*;
 
 using VertexElement         = gvk::VertexElement;
 using InputElementDesc      = gvk::InputElementDesc;
-} // namespace xray::render::RENDER_NAMESPACE
-#include "xrCore/ModuleLookup.hpp"
+} // namespace xray::render
 
 #include "Layers/Vulkan/Render/HWCaps.h"
 #include "Layers/Vulkan/Render/stats_manager.h"
 
 #include <SDL3/SDL.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The device's capabilities beyond the base feature set, filled by da_native_caps_on_device once the device
 // exists, masked by the -vk_no_* switches.
@@ -60,8 +59,6 @@ struct CHWNativeCaps
 class CHW
 {
 public:
-    void CreateD3D();
-    void DestroyD3D();
 
     void CreateDevice(SDL_Window* sdlWnd);
     void DestroyDevice();
@@ -81,8 +78,6 @@ public:
     DeviceState GetDeviceState();
 
 public:
-    void BeginScene();
-    void EndScene();
     void Present();
     // The layer's pipelines to disk now (a level's precache is over), not only at shutdown:
     // a crash or a killed process kept none of the session's.
@@ -127,11 +122,9 @@ public:
     gvk::Device* pDevice = nullptr; // render device
     bool pipelineJournalSent = false; // the release's pipeline journal went to this device's layer
 
-    gvk::DriverType m_DriverType;
 
-    // Adapter 0 of gvk::EnumerateAdapters, the one the device is made on; m_adapterFound when there is one.
+    // Adapter 0 of gvk::Adapters, the one the device is made on; zeros before the device and after it.
     gvk::AdapterDesc m_adapter{};
-    bool m_adapterFound = false;
     gvk::SwapChain* m_pSwapChain = nullptr;
     gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
@@ -171,5 +164,5 @@ private:
 
 };
 
-extern ECORE_API CHW HW;
-} // namespace xray::render::RENDER_NAMESPACE
+extern CHW HW;
+} // namespace xray::render

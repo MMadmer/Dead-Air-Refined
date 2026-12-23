@@ -4,32 +4,30 @@
 #include "QueryHelper.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void R_sync_point::Create()
 {
-    for (u32 i = 0; i < HW.Caps.iGPUNum; ++i)
-        R_CHK(CreateQuery((gvk::Query**)&q_sync_point[i], gvk::QUERY_EVENT));
+    R_CHK(CreateQuery((gvk::Query**)&q_sync_point, gvk::QUERY_EVENT));
     // Prevent error on first get data
-    CHK_DX(EndQuery((gvk::Query*)q_sync_point[0]));
+    CHK_DX(EndQuery((gvk::Query*)q_sync_point));
 }
 
 void R_sync_point::Destroy()
 {
-    for (u32 i = 0; i < HW.Caps.iGPUNum; ++i)
-        R_CHK(ReleaseQuery((gvk::Query*)q_sync_point[i]));
+    R_CHK(ReleaseQuery((gvk::Query*)q_sync_point));
 }
 
 bool R_sync_point::Wait(u32 wait_sleep, u64 timeout)
 {
     // The thread sleeps on the GPU's timeline: a polling core takes power a laptop's GPU shares.
-    if (gvk::WaitQuery(HW.get_context(CHW::IMM_CTX_ID), (gvk::Query*)q_sync_point[q_sync_count], u32(timeout)))
+    if (gvk::WaitQuery(HW.get_context(CHW::IMM_CTX_ID), (gvk::Query*)q_sync_point, u32(timeout)))
         return true;
     CTimer T;
     T.Start();
     BOOL result = FALSE;
     HRESULT hr = S_FALSE;
-    while ((hr = GetData((gvk::Query*)q_sync_point[q_sync_count], &result, sizeof(result))) == S_FALSE)
+    while ((hr = GetData((gvk::Query*)q_sync_point, &result, sizeof(result))) == S_FALSE)
     {
         if (!SwitchToThread())
             Sleep(wait_sleep);
@@ -44,7 +42,6 @@ bool R_sync_point::Wait(u32 wait_sleep, u64 timeout)
 
 void R_sync_point::End()
 {
-    q_sync_count = (q_sync_count + 1) % HW.Caps.iGPUNum;
-    CHK_DX(EndQuery((gvk::Query*)q_sync_point[q_sync_count]));
+    CHK_DX(EndQuery((gvk::Query*)q_sync_point));
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

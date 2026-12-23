@@ -17,7 +17,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/ILoadingScreen.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -381,4 +381,4 @@ void da_framegen_present()
 }
 
 bool da_framegen_running() { return g_da_fg.initialised; }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -2,7 +2,7 @@
 
 #include "xrEngine/EnvironmentWeatherState.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
@@ -36,9 +36,6 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
     center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, fRainFar);
     Device.mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
-
-    // nv-stencil recompression
-    // if (RImplementation.o.nvstencil  && (SE_SUN_NEAR==sub_phase))	u_stencil_optimize();	//. driver bug?
 
     // Perform lighting
     {
@@ -102,31 +99,6 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         RImplementation.Vertex.Unlock(3, g_combine_2UV->vb_stride);
         RCache.set_Geometry(g_combine_2UV);
 
-        //	TODO: Use the depth bounds test here
-        //		if (u_DBT_enable(zMin,zMax))	{
-        // z-test always
-        //			HW.pDevice->SetRenderState(gvk::RS_ZFUNC, gvk::CMP_ALWAYS);
-        //			HW.pDevice->SetRenderState(gvk::RS_ZWRITEENABLE, FALSE);
-        //		}
-
-        // Fetch4 : enable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
-        //		}
-
-        // setup stencil
-        //		RCache.set_Stencil			(TRUE,gvk::CMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
-        //		RCache.Render				(gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
-
-        // Fetch4 : disable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
-        //		}
-
         //	Use for intermediate results
         //	Patch normal
         u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
@@ -151,39 +123,17 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
             // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_rain_msaa[0]->E[0]);
-                cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-                cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);
-                cmd_list.set_c("WorldZ", W_dirZ.x, W_dirZ.y, W_dirZ.z, 0.f);
-                cmd_list.set_c("m_shadow", m_shadow);
-                cmd_list.set_c("m_sunmask", m_clouds_shadow);
-                cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
-                cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_rain_msaa[i]->E[0]);
-                    cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-                    cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);
-                    cmd_list.set_c("WorldZ", W_dirZ.x, W_dirZ.y, W_dirZ.z, 0.f);
-                    cmd_list.set_c("m_shadow", m_shadow);
-                    cmd_list.set_c("m_sunmask", m_clouds_shadow);
-                    cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
-                    cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
+            cmd_list.set_Element(s_rain_msaa[0]->E[0]);
+            cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
+            cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);
+            cmd_list.set_c("WorldZ", W_dirZ.x, W_dirZ.y, W_dirZ.z, 0.f);
+            cmd_list.set_c("m_shadow", m_shadow);
+            cmd_list.set_c("m_sunmask", m_clouds_shadow);
+            cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
+            cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
+            cmd_list.set_CullMode(CULL_NONE);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
 
         //	Apply normal and gloss
@@ -210,29 +160,11 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
             // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_rain_msaa[0]->E[1]);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-                cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-            }
-            else
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_rain_msaa[i]->E[1]);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
+            cmd_list.set_Element(s_rain_msaa[0]->E[1]);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+            cmd_list.set_CullMode(CULL_NONE);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
-        //	TODO: Use the depth bounds test here
-        // disable depth bounds
-        //		u_DBT_disable	();
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

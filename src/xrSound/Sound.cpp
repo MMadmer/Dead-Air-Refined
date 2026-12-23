@@ -2,7 +2,7 @@
 
 #include "SoundRender_CoreA.h"
 
-XRSOUND_API u32 snd_device_id = u32(-1);
+u32 snd_device_id = u32(-1);
 
 ISoundScene* DefaultSoundScene{};
 

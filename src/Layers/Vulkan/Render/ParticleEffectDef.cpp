@@ -4,7 +4,7 @@
 #include "ParticleEffectDef.h"
 #include "ParticleEffect.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //---------------------------------------------------------------------------
 using namespace PAPI;
@@ -429,4 +429,4 @@ void CPEDef::Save(IWriter& F)
     }
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

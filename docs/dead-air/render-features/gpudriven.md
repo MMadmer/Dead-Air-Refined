@@ -252,8 +252,7 @@ line). In mode 2 the wind comes from the CPU oscillators of every registered roo
 
 - `r__gpu_driven` (runtime, not saved, -1..2): -1 auto (3.13), 0 the CPU path, 1 GPU-driven (wind,
   cull, draw on the GPU), 2 the CPU-cull path of 3.11 (QA). `* [gd] on|off: N instances in K nodes` at
-  every switch. With the old sun cascades (`render_phase_sun_old.cpp` walks the roots itself) the
-  registry stays off: `* [gd] trees: off with the old sun cascades`.
+  every switch.
 - With `r__gpu_log N`: `* [gd] instances main=.. shadow=.. draws=.. records=.. views=.. nodes=..
   entries=../..` (GPU counters of the frame three back; draws and records from the CPU), `(CPU cull)`
   lines in mode 2. The `gd` field of the `[gpu]` line is the main view's cull (`GdCull`). The CPU counters' slot of a

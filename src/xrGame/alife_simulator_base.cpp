@@ -320,18 +320,6 @@ void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
         server().entity_Destroy(abstract);
 }
 
-void CALifeSimulatorBase::append_item_vector(OBJECT_VECTOR& tObjectVector, ITEM_P_VECTOR& tItemList)
-{
-    OBJECT_IT I = tObjectVector.begin();
-    OBJECT_IT E = tObjectVector.end();
-    for (; I != E; ++I)
-    {
-        CSE_ALifeInventoryItem* l_tpALifeInventoryItem = smart_cast<CSE_ALifeInventoryItem*>(objects().object(*I));
-        if (l_tpALifeInventoryItem)
-            tItemList.push_back(l_tpALifeInventoryItem);
-    }
-}
-
 void CALifeSimulatorBase::assign_death_position(CSE_ALifeCreatureAbstract* tpALifeCreatureAbstract,
     GameGraph::_GRAPH_ID tGraphID, CSE_ALifeSchedulable* tpALifeSchedulable)
 {

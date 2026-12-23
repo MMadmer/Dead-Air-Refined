@@ -19,7 +19,7 @@
 
 #include <vulkan/vulkan.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -338,4 +338,4 @@ IFrameGen* dlssg_vk_create() { return xr_new<dlssg_vk_framegen>(); }
 const da_framegen_registrar s_dlssg_vk{ { 2, "NVIDIA DLSS frame generation", &dlssg_vk_create, &da_streamline_dlssg,
     &da_streamline_dlssg_max } };
 } // namespace
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

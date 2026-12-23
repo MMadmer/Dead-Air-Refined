@@ -30,7 +30,6 @@ using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
 extern STORY_PAIRS story_ids;
 extern STORY_PAIRS spawn_story_ids;
 
-extern void release_smart_cast_stats();
 extern void InitHudSoundSettings();
 
 #include "xrEngine/IGame_Persistent.h"
@@ -121,7 +120,6 @@ void clean_game_globals()
 
 #ifdef DEBUG
     xr_delete(g_profiler);
-    release_smart_cast_stats();
 #endif
 
     RELATION_REGISTRY::clear_relation_registry();

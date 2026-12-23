@@ -3,7 +3,7 @@
 #include "FluidManager.h"
 #include "xrCore/xr_token.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -203,10 +203,6 @@ void CFluidData::ParseProfile(const xr_string& Profile)
         Fmatrix Scale;
         Fmatrix Translate;
         Fmatrix TranslateScale;
-        //  Convert to 0..intDim space since it is used by simulation
-        // Scale.scale((float)m_iTextureWidth-1, (float)m_iTextureHeight-1, (float)m_iTextureDepth-1);
-        // Translate.translate(0.5, 0.5, 0.5);
-        // It seems that y axis is inverted in fluid simulation, so shange maths a bit
         Fvector vGridDim;
         vGridDim.set((float)FluidManager.GetTextureWidth(), (float)FluidManager.GetTextureHeight(),
             (float)FluidManager.GetTextureDepth());
@@ -294,4 +290,4 @@ void CFluidData::ReparseProfile(const xr_string& Profile)
     m_Emitters.clear();
     ParseProfile(Profile);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

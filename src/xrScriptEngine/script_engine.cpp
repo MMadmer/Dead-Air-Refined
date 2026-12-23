@@ -9,19 +9,12 @@
 #include "pch.hpp"
 
 #include "Common/Noncopyable.hpp"
-#include "xrCore/ModuleLookup.hpp"
 
 #include "script_engine.hpp"
 #include "script_process.hpp"
 #include "script_profiler.hpp"
 #include "script_thread.hpp"
 #include "BindingsDumper.hpp"
-#ifdef USE_DEBUGGER
-#include "script_debugger.hpp"
-#endif
-#ifdef DEBUG
-#include "script_thread.hpp"
-#endif
 
 #include "xrLuaFix/xrLuaFix.h"
 #include "script_protect.hpp"
@@ -130,23 +123,17 @@ void LogLuaLowMemory(bool failure)
 }
 
 const char* const CScriptEngine::GlobalNamespace = SCRIPT_GLOBAL_NAMESPACE;
-Lock CScriptEngine::stateMapLock;
-xr_unordered_map<lua_State*, CScriptEngine*> CScriptEngine::stateMap;
 
 string4096 CScriptEngine::g_ca_stdout;
 
 void CScriptEngine::reinit()
 {
-    stateMapLock.Enter();
-    stateMap.reserve(32); // 32 lua states should be enough
-    stateMapLock.Leave();
     if (m_virtual_machine)
     {
         if (m_profiler)
             m_profiler->OnDispose(m_virtual_machine);
 
         lua_close(m_virtual_machine);
-        UnregisterState(m_virtual_machine);
     }
     m_gc_pace_set = 0;
     m_gc_pace_off = false;
@@ -161,7 +148,6 @@ void CScriptEngine::reinit()
     }
     static std::once_flag lowMemoryReported;
     std::call_once(lowMemoryReported, [] { LogLuaLowMemory(false); });
-    RegisterState(m_virtual_machine, this);
     if (strstr(Core.Params, "-_g"))
         file_header = file_header_new;
     else
@@ -400,24 +386,7 @@ bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
         return false;
     }
     FS.r_close(l_tpFileReader);
-    int errFuncId = -1;
-#ifdef USE_DEBUGGER
-    if (debugger())
-        errFuncId = debugger()->PrepareLua(lua());
-#endif
-    if (false) //.
-    {
-        for (int i = 0; lua_type(lua(), -i - 1); i++)
-            Msg("%2d : %s", -i - 1, lua_typename(lua(), lua_type(lua(), -i - 1)));
-    }
-    // because that's the first and the only call of the main chunk - there is no point to compile it
-    // luaJIT_setmode(lua(), 0, LUAJIT_MODE_ENGINE|LUAJIT_MODE_OFF); // Oles
-    int l_iErrorCode = lua_pcall(lua(), 0, 0, (-1 == errFuncId) ? 0 : errFuncId); // new_Andy
-// luaJIT_setmode(lua(), 0, LUAJIT_MODE_ENGINE|LUAJIT_MODE_ON); // Oles
-#ifdef USE_DEBUGGER
-    if (debugger())
-        debugger()->UnPrepareLua(lua(), errFuncId);
-#endif
+    const int l_iErrorCode = lua_pcall(lua(), 0, 0, 0);
     if (l_iErrorCode)
     {
         print_output(lua(), caScriptName, l_iErrorCode);
@@ -552,7 +521,7 @@ luabind::object CScriptEngine::name_space(LPCSTR namespace_name)
 
 bool CScriptEngine::print_output(lua_State* L, pcstr caScriptFileName, int errorCode, pcstr caErrorText)
 {
-    CScriptEngine* scriptEngine = GetInstance(L);
+    CScriptEngine* scriptEngine = s_instance;
     VERIFY(scriptEngine);
 
     if (caErrorText)
@@ -572,25 +541,11 @@ bool CScriptEngine::print_output(lua_State* L, pcstr caScriptFileName, int error
     if (!xr_strcmp(S, "cannot resume dead coroutine"))
     {
         VERIFY2("Please do not return any values from main!!!", caScriptFileName);
-#if defined(USE_DEBUGGER)
-        if (scriptEngine->debugger() && scriptEngine->debugger()->Active())
-        {
-            scriptEngine->debugger()->Write(S);
-            scriptEngine->debugger()->ErrorBreak();
-        }
-#endif
     }
     else
     {
         if (!errorCode)
             scriptEngine->script_log(LuaMessageType::Info, "Output from %s", caScriptFileName);
-#if defined(USE_DEBUGGER)
-        if (scriptEngine->debugger() && scriptEngine->debugger()->Active())
-        {
-            scriptEngine->debugger()->Write(S);
-            scriptEngine->debugger()->ErrorBreak();
-        }
-#endif
     }
 
     return true;
@@ -598,7 +553,7 @@ bool CScriptEngine::print_output(lua_State* L, pcstr caScriptFileName, int error
 
 void CScriptEngine::print_error(lua_State* L, int iErrorCode)
 {
-    CScriptEngine* scriptEngine = GetInstance(L);
+    CScriptEngine* scriptEngine = s_instance;
     VERIFY(scriptEngine);
 
     switch (iErrorCode)
@@ -626,32 +581,18 @@ void CScriptEngine::print_error(lua_State* L, int iErrorCode)
     }
 }
 
-void CScriptEngine::flush_log()
+CScriptEngine::CScriptEngine()
 {
-    string_path log_file_name;
-    strconcat(sizeof(log_file_name), log_file_name, Core.ApplicationName, "_", Core.UserName, "_lua.log");
-    FS.update_path(log_file_name, "$logs$", log_file_name);
-    m_output.save_to(log_file_name);
-}
-
-CScriptEngine::CScriptEngine(bool is_editor, bool is_with_profiler)
-{
+    VERIFY(!s_instance);
+    s_instance = this;
     luabind::allocator = &luabind_allocator;
     luabind::allocator_context = nullptr;
     m_current_thread = nullptr;
     m_virtual_machine = nullptr;
-    m_profiler = is_with_profiler && !is_editor ? xr_new<CScriptProfiler>(this) : nullptr;
+    m_profiler = xr_new<CScriptProfiler>(this);
     m_stack_level = 0;
     m_reload_modules = false;
     m_no_files.clear();
-#ifdef USE_DEBUGGER
-#ifndef USE_LUA_STUDIO
-    static_assert(false, "Do not define USE_LUA_STUDIO macro without USE_DEBUGGER macro");
-    m_scriptDebugger = nullptr;
-    restartDebugger();
-#endif
-#endif
-    m_is_editor = is_editor;
 }
 
 CScriptEngine::~CScriptEngine()
@@ -668,14 +609,9 @@ CScriptEngine::~CScriptEngine()
         lua_close(m_virtual_machine);
     while (!m_script_processes.empty())
         remove_script_process(m_script_processes.begin()->first);
-#ifdef DEBUG
-    flush_log();
-#endif
-#ifdef USE_DEBUGGER
-    xr_delete(m_scriptDebugger);
-#endif
     if (scriptBuffer)
         xr_free(scriptBuffer);
+    s_instance = nullptr;
 }
 
 void CScriptEngine::unload()
@@ -722,44 +658,30 @@ int CScriptEngine::lua_pcall_failed(lua_State* L)
 
 void CScriptEngine::setup_callbacks()
 {
-#ifdef USE_DEBUGGER
-    if (debugger())
-        debugger()->PrepareLuaBind();
-
-    if (!debugger() || !debugger()->Active())
-#endif
+    // pushing a fresh C closure per protected call was 52% of all Lua garbage
+    // (720 GCfuncC per frame measured); cache the handler in the registry keyed by a
+    // static address - same function on the stack, contract unchanged, invisible to
+    // scripts, and a reinit() gets a fresh registry automatically
+    luabind::set_pcall_callback([](lua_State* L)
     {
-
-        // pushing a fresh C closure per protected call was 52% of all Lua garbage
-        // (720 GCfuncC per frame measured); cache the handler in the registry keyed by a
-        // static address - same function on the stack, contract unchanged, invisible to
-        // scripts, and a reinit() gets a fresh registry automatically
-        luabind::set_pcall_callback([](lua_State* L)
-        {
-            static const char pcall_key = 0; // the ADDRESS is the key, the value is not used
-            lua_pushlightuserdata(L, (void*)&pcall_key);
-            lua_rawget(L, LUA_REGISTRYINDEX);
-            if (lua_isfunction(L, -1))
-                return; // hot path
-            lua_pop(L, 1);
-            lua_pushcfunction(L, CScriptEngine::lua_pcall_failed);
-            lua_pushlightuserdata(L, (void*)&pcall_key);
-            lua_pushvalue(L, -2);
-            lua_rawset(L, LUA_REGISTRYINDEX); // pops key+copy, the handler stays on the stack
-        });
-    }
+        static const char pcall_key = 0; // the ADDRESS is the key, the value is not used
+        lua_pushlightuserdata(L, (void*)&pcall_key);
+        lua_rawget(L, LUA_REGISTRYINDEX);
+        if (lua_isfunction(L, -1))
+            return; // hot path
+        lua_pop(L, 1);
+        lua_pushcfunction(L, CScriptEngine::lua_pcall_failed);
+        lua_pushlightuserdata(L, (void*)&pcall_key);
+        lua_pushvalue(L, -2);
+        lua_rawset(L, LUA_REGISTRYINDEX); // pops key+copy, the handler stays on the stack
+    });
     lua_atpanic(lua(), CScriptEngine::lua_panic);
 }
 
 void CScriptEngine::lua_hook_call(lua_State* L, lua_Debug* dbg)
 {
-    CScriptEngine* scriptEngine = GetInstance(L);
+    CScriptEngine* scriptEngine = s_instance;
     VERIFY(scriptEngine);
-
-#ifdef DEBUG
-    if (scriptEngine->current_thread())
-        scriptEngine->current_thread()->script_hook(L, dbg);
-#endif
 
     if (scriptEngine->m_profiler)
         scriptEngine->m_profiler->OnLuaHookCall(L, dbg);
@@ -772,7 +694,7 @@ int CScriptEngine::auto_load(lua_State* L)
         lua_pushnil(L);
         return 1;
     }
-    CScriptEngine* scriptEngine = GetInstance(L);
+    CScriptEngine* scriptEngine = s_instance;
     VERIFY(scriptEngine);
     scriptEngine->process_file_if_exists(lua_tostring(L, 2), false);
     lua_rawget(L, 1);
@@ -915,12 +837,6 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
         ScriptProtect::Apply(lua());
     setup_auto_load();
 
-#if defined(DEBUG) && !defined(USE_LUA_STUDIO)
-#if defined(USE_DEBUGGER)
-    if (!debugger() || !debugger()->Active())
-#endif
-        lua_sethook(lua(), CScriptEngine::lua_hook_call, LUA_MASKLINE | LUA_MASKCALL | LUA_MASKRET, 0);
-#endif
     if (loadGlobalNamespace)
     {
         bool save = m_reload_modules;
@@ -974,13 +890,6 @@ bool CScriptEngine::process_file_if_exists(LPCSTR file_name, bool warn_if_not_ex
         FS.update_path(S, "$game_scripts$", strconcat(sizeof(S1), S1, file_name, ".script"));
         if (!warn_if_not_exist && !FS.exist(S))
         {
-#ifdef DEBUG
-            if (false) // XXX: restore (check script engine flags)
-            {
-                print_stack();
-                Msg("! WARNING: Access to nonexistent variable '%s' or loading nonexistent script '%s'", file_name, S1);
-            }
-#endif
             add_no_file(file_name, string_length);
             return false;
         }
@@ -1028,7 +937,7 @@ bool CScriptEngine::function_object(LPCSTR function_to_call, luabind::object& ob
 void CScriptEngine::add_script_process(const ScriptProcessor& process_id, CScriptProcess* script_process)
 {
     VERIFY(m_script_processes.find(process_id) == m_script_processes.end());
-    m_script_processes.emplace(process_id, script_process);
+    m_script_processes.insert_or_assign(process_id, script_process);
 }
 
 CScriptProcess* CScriptEngine::script_process(const ScriptProcessor& process_id) const
@@ -1054,69 +963,6 @@ void CScriptEngine::parse_script_namespace(pcstr name, pstr ns, size_t nsSize, p
         ns[p - name] = 0;
     }
     xr_strcpy(func, funcSize, p + 1);
-}
-
-#if defined(USE_DEBUGGER)
-void CScriptEngine::stopDebugger()
-{
-    if (debugger())
-    {
-        xr_delete(m_scriptDebugger);
-        Msg("Script debugger stopped.");
-    }
-    else
-        Msg("Script debugger not present.");
-}
-
-void CScriptEngine::restartDebugger()
-{
-    if (debugger())
-        stopDebugger();
-    m_scriptDebugger = xr_new<CScriptDebugger>(this);
-    debugger()->PrepareLuaBind();
-    Msg("Script debugger restarted.");
-}
-#endif
-
-CScriptEngine* CScriptEngine::GetInstance(lua_State* state)
-{
-    CScriptEngine* instance = nullptr;
-    stateMapLock.Enter();
-    auto it = stateMap.find(state);
-    if (it != stateMap.end())
-        instance = it->second;
-    stateMapLock.Leave();
-    return instance;
-}
-
-bool CScriptEngine::RegisterState(lua_State* state, CScriptEngine* scriptEngine)
-{
-    bool result = false;
-    stateMapLock.Enter();
-    auto it = stateMap.find(state);
-    if (it == stateMap.end())
-    {
-        stateMap.insert({state, scriptEngine});
-        result = true;
-    }
-    stateMapLock.Leave();
-    return result;
-}
-
-bool CScriptEngine::UnregisterState(lua_State* state)
-{
-    if (!state)
-        return true;
-    bool result = false;
-    stateMapLock.Enter();
-    auto it = stateMap.find(state);
-    if (it != stateMap.end())
-    {
-        stateMap.erase(it);
-        result = true;
-    }
-    stateMapLock.Leave();
-    return result;
 }
 
 bool CScriptEngine::no_file_exists(pcstr file_name, size_t string_length)
@@ -1184,10 +1030,8 @@ void CScriptEngine::pace_garbage_collector()
     m_gc_pace_set = pause;
 }
 
-void CScriptEngine::on_error(lua_State* state)
+void CScriptEngine::on_error(lua_State*)
 {
-    [[maybe_unused]] CScriptEngine* scriptEngine = GetInstance(state);
-    VERIFY(scriptEngine);
 }
 
 CScriptProcess* CScriptEngine::CreateScriptProcess(shared_str name, shared_str scripts)
@@ -1198,29 +1042,7 @@ CScriptProcess* CScriptEngine::CreateScriptProcess(shared_str name, shared_str s
 CScriptThread* CScriptEngine::CreateScriptThread(LPCSTR caNamespaceName, bool do_string, bool reload)
 {
     auto thread = xr_new<CScriptThread>(this, caNamespaceName, do_string, reload);
-    lua_State* threadLua = thread->lua();
-    if (threadLua)
-        RegisterState(threadLua, this);
-    else
+    if (!thread->lua())
         xr_delete(thread);
     return thread;
-}
-
-void CScriptEngine::DestroyScriptThread(const CScriptThread* thread)
-{
-#ifdef DEBUG
-    Msg("* Destroying script thread %s", thread->script_name().c_str());
-#endif
-    try
-    {
-    }
-    catch (...)
-    {
-    }
-    UnregisterState(thread->lua());
-}
-
-bool CScriptEngine::is_editor()
-{
-    return m_is_editor;
 }

@@ -51,10 +51,10 @@ struct Result
     float worst_before{}, worst_after{}; // the worst seam kink, in multiples of the clip's own
 };
 
-XRCORE_API bool Enabled();
+bool Enabled();
 // tracks: the motion's bone tracks in data order; built gets one entry per track. parents: the track
 // of each track's parent bone, u16(-1) for a root. def_flags are the flags the motion plays with (the
 // file's, with a module's description applied).
-XRCORE_API Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u32 count, u16 def_flags,
+Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u32 count, u16 def_flags,
     xr_vector<BuiltTrack>& built);
 } // namespace anim_loop

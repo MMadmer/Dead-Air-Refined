@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_Tree : public IBlender
 {
@@ -8,7 +8,6 @@ class CBlender_Tree : public IBlender
     xrP_BOOL oNotAnTree;
 
 private:
-    void CompileFFP(CBlender_Compile& C) const;
     void CompileProgrammable(CBlender_Compile& C) const;
 
 public:
@@ -22,4 +21,4 @@ public:
 
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

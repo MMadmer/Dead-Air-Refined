@@ -2,7 +2,7 @@
 #include "StateUtils.h"
 #include "Layers/Vulkan/Render/Utils/dxHashHelper.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace StateUtils
 {
@@ -306,11 +306,6 @@ bool operator==(const gvk::SamplerDesc& desc1, const gvk::SamplerDesc& desc2)
         return false;
     if (desc1.AddressW != desc2.AddressW)
         return false;
-    //  RZ
-    //  if (desc1.MipLODBias != desc2.MipLODBias)
-    //    return false;
-    //	Ignore anisotropy since it's set up automatically by the manager
-    //	if( desc1.MaxAnisotropy != desc2.MaxAnisotropy) return false;
     if (desc1.ComparisonFunc != desc2.ComparisonFunc)
         return false;
     if (desc1.BorderColor[0] != desc2.BorderColor[0])
@@ -401,10 +396,6 @@ u32 GetHash(const gvk::SamplerDesc& desc)
     Hash.AddData(&desc.AddressU, sizeof(desc.AddressU));
     Hash.AddData(&desc.AddressV, sizeof(desc.AddressV));
     Hash.AddData(&desc.AddressW, sizeof(desc.AddressW));
-    //  RZ
-    //  Hash.AddData(&desc.MipLODBias, sizeof(desc.MipLODBias));
-    //	Ignore anisotropy since it's set up automatically by the manager
-    //	Hash.AddData( &desc.MaxAnisotropy, sizeof(desc.MaxAnisotropy) );
     Hash.AddData(&desc.ComparisonFunc, sizeof(desc.ComparisonFunc));
     Hash.AddData(&desc.BorderColor[0], sizeof(desc.BorderColor[0]));
     Hash.AddData(&desc.BorderColor[1], sizeof(desc.BorderColor[1]));
@@ -508,4 +499,4 @@ void ValidateState(gvk::SamplerDesc& desc)
     }
 }
 } // namespace StateUtils
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

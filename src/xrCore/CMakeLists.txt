@@ -1,15 +1,4 @@
-add_library(xrCore)
-
-if (WIN32 AND BUILD_SHARED_LIBS)
-    target_sources(xrCore PRIVATE xrCore.def)
-    # The version resource states the engine's abilities (ProductVersion.h); the resource
-    # compiler gets no dependency scanning, so the headers it reads are named.
-    target_sources(xrCore PRIVATE version.rc)
-    set_property(SOURCE version.rc APPEND PROPERTY OBJECT_DEPENDS
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
-        "${CMAKE_SOURCE_DIR}/src/xrCore/ModuleVersion.rc2"
-    )
-endif()
+add_library(xrCore OBJECT)
 
 target_sources_grouped(
     TARGET xrCore
@@ -71,7 +60,6 @@ target_sources_grouped(
     FILES
     Compression/lzo_compressor.cpp
     Compression/lzo_compressor.h
-    Compression/rt_compressor9.cpp
     Compression/rt_compressor.cpp
     Compression/rt_compressor.h
 )
@@ -119,8 +107,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Containers"
     FILES
-    Containers/AssociativeVectorComparer.hpp
-    Containers/AssociativeVector.hpp
     Containers/FixedMap.h
 )
 
@@ -190,6 +176,8 @@ target_sources_grouped(
     FS.h
     FS_impl.h
     FS_internal.h
+    FileIndex.cpp
+    FileIndex.h
     LocatorAPI.cpp
     LocatorAPI.h
     LocatorAPI_defs.cpp
@@ -252,6 +240,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FS\\stream_reader"
     FILES
+    smart_cast.cpp
+    smart_cast.h
     stream_reader.cpp
     stream_reader.h
     stream_reader_inline.h
@@ -271,9 +261,6 @@ target_sources_grouped(
     cdecl_cast.hpp
     FTimer.cpp
     FTimer.h
-    ModuleLookup.cpp
-    ModuleLookup.hpp
-    resource.h
     xr_shortcut.h
     xrCore.cpp
     xrCore.h
@@ -302,8 +289,8 @@ target_sources_grouped(
     _fbox.h
     _fbox2.h
     _flags.h
-    _math.cpp
-    _math.h
+    Cpu.cpp
+    Cpu.h
     _matrix.h
     _matrix33.h
     _obb.h
@@ -334,7 +321,7 @@ target_sources_grouped(
     _std_extensions.h
     clsid.cpp
     clsid.h
-    fastdelegate.h
+    Delegate.h
     xr_token.cpp
     xr_token.h
     xr_trims.cpp
@@ -353,8 +340,11 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Math\\RNG"
     FILES
-    Math/fast_lc16.cpp
-    Math/fast_lc16.hpp
+    Math/matrix.cpp
+    Math/normalize.cpp
+    Math/quaternion.cpp
+    Math/vector.cpp
+    Math/vector3d_ext.cpp
     Math/Random32.hpp
 )
 
@@ -419,7 +409,6 @@ target_sources_grouped(
     string_concatenations.h
     string_concatenations_inline.h
     xr_resource.h
-    xr_shared.cpp
     xrsharedmem.cpp
     xrsharedmem.h
     xrstring.cpp
@@ -443,8 +432,6 @@ target_sources_grouped(
     Threading/Lock.cpp
     Threading/Lock.hpp
     Threading/ParallelFor.hpp
-    Threading/ParallelForEach.hpp
-    Threading/ScopeLock.cpp
     Threading/ScopeLock.hpp
     Threading/Task.hpp
     Threading/TaskManager.cpp
@@ -465,18 +452,8 @@ target_sources_grouped(
     FILES
     XML/XMLDocument.cpp
     XML/XMLDocument.hpp
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "XML\\TinyXML"
-    FILES
-    XML/tinystr.cpp
-    XML/tinystr.h
-    XML/tinyxml.cpp
-    XML/tinyxmlerror.cpp
-    XML/tinyxml.h
-    XML/tinyxmlparser.cpp
+    XML/XmlTree.cpp
+    XML/XmlTree.h
 )
 
 target_include_directories(xrCore
@@ -488,12 +465,10 @@ target_include_directories(xrCore
     "${CMAKE_SOURCE_DIR}/src"
 )
 
-if (WIN32)
-    target_include_directories(xrCore SYSTEM PUBLIC
-        "${XRAY_SDK_INCLUDE_DIR}"
-        "${XRAY_SDK_INCLUDE_DIR}/AL"
-    )
-endif()
+target_include_directories(xrCore SYSTEM PUBLIC
+    "${XRAY_SDK_INCLUDE_DIR}"
+    "${XRAY_SDK_INCLUDE_DIR}/AL"
+)
 
 target_link_libraries(xrCore
     PUBLIC
@@ -501,7 +476,6 @@ target_link_libraries(xrCore
 
     PRIVATE
     xrContentSync
-    xrMiscMath
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
@@ -510,11 +484,10 @@ target_link_libraries(xrCore
     bcrypt
 )
 
-target_compile_definitions(xrCore
-    PRIVATE
-    XRCORE_EXPORTS
-    GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\"
-    GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\"
+# On the one file that says them: a commit compiles nothing else again.
+set_property(SOURCE xrCore.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    "GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\""
+    "GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\""
 )
 
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc")
@@ -523,17 +496,7 @@ else()
     target_compile_definitions(xrCore PRIVATE USE_PURE_ALLOC)
 endif()
 
-set_target_properties(xrCore PROPERTIES
-    PREFIX ""
-)
-
 target_precompile_headers(xrCore
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrCore LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

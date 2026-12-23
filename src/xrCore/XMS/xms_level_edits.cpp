@@ -174,7 +174,6 @@ pcstr parse_ai_edits(Cursor& c, xr_vector<AiEdit>& out)
 void ReadLevelCuts(pcstr level, LevelCuts& out)
 {
     out.regions.clear();
-    out.hash = 0;
     for_each_file(level, "overlay.cut", [&](pcstr path) {
         xr_vector<u8> raw;
         bool too_large;
@@ -193,11 +192,7 @@ void ReadLevelCuts(pcstr level, LevelCuts& out)
         }
         for (CutRegion& r : regions)
             out.regions.push_back(std::move(r));
-        out.hash = crc32(raw.data(), u32(raw.size()), out.hash);
     });
-    // Files of no region cut nothing: the collision cache keeps the key it had without them.
-    if (out.regions.empty())
-        out.hash = 0;
 }
 
 void ReadAiEdits(pcstr level, xr_vector<AiEdit>& out)

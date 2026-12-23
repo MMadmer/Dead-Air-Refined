@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // SMAA 1x (Enhanced Subpixel Morphological Antialiasing), ported from IX-Ray 1.6 stcop.
 // Three fullscreen passes over the tonemapped LDR frame in $user$generic0:
@@ -68,4 +68,4 @@ void CRenderTarget::phase_smaa(bool copy_back)
     if (copy_back)
         HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

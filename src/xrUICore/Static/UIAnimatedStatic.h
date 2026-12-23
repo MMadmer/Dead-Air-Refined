@@ -1,7 +1,7 @@
 #pragma once
 #include "UIStatic.h"
 
-class XRUICORE_API CUIAnimatedStatic final : public CUIStatic
+class CUIAnimatedStatic final : public CUIStatic
 {
     using inherited = CUIStatic;
 

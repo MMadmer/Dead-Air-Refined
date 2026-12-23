@@ -1,29 +1,29 @@
 #pragma once
 
-extern ENGINE_API int ps_r__Supersample;
+extern int ps_r__Supersample;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Common
-extern ECORE_API u32 ps_r_sun_shafts; //=	0;
-extern ECORE_API const xr_token qsun_shafts_token[];
-extern ECORE_API float ps_r2_sun_shafts_value;
-extern ECORE_API int ps_r2_sss_enable;
-extern ECORE_API float ps_r2_sss_intensity;
-extern ECORE_API float ps_r2_sss_blend;
-extern ECORE_API float ps_r2_sss_phase1;
-extern ECORE_API float ps_r2_sss_phase2;
-extern ECORE_API float ps_r2_sss_radius;
-extern ECORE_API int ps_r2_fxaa;
+extern u32 ps_r_sun_shafts; //=	0;
+extern const xr_token qsun_shafts_token[];
+extern float ps_r2_sun_shafts_value;
+extern int ps_r2_sss_enable;
+extern float ps_r2_sss_intensity;
+extern float ps_r2_sss_blend;
+extern float ps_r2_sss_phase1;
+extern float ps_r2_sss_phase2;
+extern float ps_r2_sss_radius;
+extern int ps_r2_fxaa;
 
-extern ECORE_API u32 ps_r2_smapsize;
-extern ECORE_API const xr_token qsmapsize_token[];
+extern u32 ps_r2_smapsize;
+extern const xr_token qsmapsize_token[];
 
-extern ECORE_API u32 ps_r_ssao; //	=	0;
-extern ECORE_API const xr_token qssao_token[];
+extern u32 ps_r_ssao; //	=	0;
+extern const xr_token qssao_token[];
 
-extern ECORE_API u32 ps_r_ssao_mode;
-extern ECORE_API const xr_token qssao_mode_token[];
+extern u32 ps_r_ssao_mode;
+extern const xr_token qssao_mode_token[];
 
 enum
 {
@@ -34,14 +34,14 @@ enum
     ssao_mode_gtao,
 };
 
-extern ECORE_API u32 ps_r_sun_quality; //	=	0;
-extern ECORE_API u32 ps_r_water_reflection; //	=	0;
-extern ECORE_API const xr_token qsun_quality_token[];
-extern ECORE_API u32 ps_r_sun_details;
-extern ECORE_API const xr_token qsun_details_token[];
-extern ECORE_API u32 ps_r_lighting_quality;
-extern ECORE_API const xr_token qlighting_quality_token[];
-extern ECORE_API const xr_token qwater_reflection_quality_token[];
+extern u32 ps_r_sun_quality; //	=	0;
+extern u32 ps_r_water_reflection; //	=	0;
+extern const xr_token qsun_quality_token[];
+extern u32 ps_r_sun_details;
+extern const xr_token qsun_details_token[];
+extern u32 ps_r_lighting_quality;
+extern const xr_token qlighting_quality_token[];
+extern const xr_token qwater_reflection_quality_token[];
 
 enum DetailShadowQuality : u32
 {
@@ -50,11 +50,11 @@ enum DetailShadowQuality : u32
     detail_shadow_high,
 };
 
-extern ECORE_API u32 ps_r3_msaa; //	=	0;
-extern ECORE_API const xr_token qmsaa_token[];
+extern u32 ps_r3_msaa; //	=	0;
+extern const xr_token qmsaa_token[];
 
-extern ECORE_API u32 ps_r3_msaa_atest; //=	0;
-extern ECORE_API const xr_token qmsaa__atest_token[];
+extern u32 ps_r3_msaa_atest; //=	0;
+extern const xr_token qmsaa__atest_token[];
 
 
 enum GeometryOptimizationQuality : u32
@@ -65,241 +65,241 @@ enum GeometryOptimizationQuality : u32
     geometry_optimization_high,
 };
 
-extern ECORE_API u32 ps_r_optimize_static;
+extern u32 ps_r_optimize_static;
 
-extern ECORE_API int ps_r__LightSleepFrames;
-extern ECORE_API int ps_r__light_shadow_budget;
-extern ECORE_API int ps_r__light_shadow_cache;
-extern ECORE_API int ps_r__gtao_slices;
-extern ECORE_API int ps_r__gtao_temporal;
-extern ECORE_API float ps_r__gtao_blend;
-extern ECORE_API float ps_r__light_falloff;
-extern ECORE_API int ps_r__wmark_gbuf;
-extern ECORE_API float ps_r__wmark_bump;
-extern ECORE_API float ps_r__wmark_gloss_blood;
-extern ECORE_API float ps_r__wmark_gloss;
-extern ECORE_API float ps_r__light_falloff_core;
-extern ECORE_API float ps_r__light_falloff_gain;
-extern ECORE_API int ps_r__light_details;
-extern ECORE_API int ps_r__light_dyn_shared;
-extern ECORE_API int ps_r__hud_shadow;
-extern ECORE_API int ps_r__actor_shadow;
-extern ECORE_API float ps_r__hud_shadow_normal_offset;
-extern ECORE_API float ps_r__hud_shadow_slope_bias;
-extern ECORE_API float ps_r__sss;
-extern ECORE_API float ps_r__sss_len;
-extern ECORE_API float ps_r__sss_thick;
-extern ECORE_API float ps_r__sss_steps;
-extern ECORE_API float ps_r__fog;
-extern ECORE_API float ps_r__fog_sky;
-extern ECORE_API float ps_r__fog_sky_mip;
-extern ECORE_API float ps_r__fog_sky_flat;
-extern ECORE_API float ps_r__fog_height;
-extern ECORE_API float ps_r__fog_height_falloff;
-extern ECORE_API float ps_r__fog_height_base;
-extern ECORE_API float ps_r__fog_dist;
-extern ECORE_API float ps_r__fog_follow_vis;
-extern ECORE_API float ps_r__fog_max;
-extern ECORE_API float ps_r__tonemap_hue;
-extern ECORE_API float ps_r__tonemap_desat;
-extern ECORE_API float ps_r__tonemap_white;
-extern ECORE_API float ps_r__grade_sat;
-extern ECORE_API float ps_r__grade_green;
-extern ECORE_API float ps_r__grade_olive;
-extern ECORE_API float ps_r__grade_contrast;
-extern ECORE_API float ps_r__bloom;
-extern ECORE_API float ps_r__bloom_threshold;
-extern ECORE_API float ps_r__bloom_knee;
-extern ECORE_API int ps_r__mblur;
-extern ECORE_API float ps_r__mblur_shutter;
-extern ECORE_API float ps_r__froxel_strength;
-extern ECORE_API float ps_r__froxel_torch;
-extern ECORE_API int ps_r__spec_ggx;
-extern ECORE_API int ps_r__particle_light;
-extern ECORE_API int ps_r__ssr;
-extern ECORE_API int ps_r__grass_occlusion;
-extern ECORE_API float ps_r__spec_f0;
-extern ECORE_API float ps_r__spec_f0_max;
-extern ECORE_API float ps_r__spec_smooth;
-extern ECORE_API float ps_r__pbr_metal;
-extern ECORE_API int ps_r__sun_cache_ms;
+extern int ps_r__LightSleepFrames;
+extern int ps_r__light_shadow_budget;
+extern int ps_r__light_shadow_cache;
+extern int ps_r__gtao_slices;
+extern int ps_r__gtao_temporal;
+extern float ps_r__gtao_blend;
+extern float ps_r__light_falloff;
+extern int ps_r__wmark_gbuf;
+extern float ps_r__wmark_bump;
+extern float ps_r__wmark_gloss_blood;
+extern float ps_r__wmark_gloss;
+extern float ps_r__light_falloff_core;
+extern float ps_r__light_falloff_gain;
+extern int ps_r__light_details;
+extern int ps_r__light_dyn_shared;
+extern int ps_r__hud_shadow;
+extern int ps_r__actor_shadow;
+extern float ps_r__hud_shadow_normal_offset;
+extern float ps_r__hud_shadow_slope_bias;
+extern float ps_r__sss;
+extern float ps_r__sss_len;
+extern float ps_r__sss_thick;
+extern float ps_r__sss_steps;
+extern float ps_r__fog;
+extern float ps_r__fog_sky;
+extern float ps_r__fog_sky_mip;
+extern float ps_r__fog_sky_flat;
+extern float ps_r__fog_height;
+extern float ps_r__fog_height_falloff;
+extern float ps_r__fog_height_base;
+extern float ps_r__fog_dist;
+extern float ps_r__fog_follow_vis;
+extern float ps_r__fog_max;
+extern float ps_r__tonemap_hue;
+extern float ps_r__tonemap_desat;
+extern float ps_r__tonemap_white;
+extern float ps_r__grade_sat;
+extern float ps_r__grade_green;
+extern float ps_r__grade_olive;
+extern float ps_r__grade_contrast;
+extern float ps_r__bloom;
+extern float ps_r__bloom_threshold;
+extern float ps_r__bloom_knee;
+extern int ps_r__mblur;
+extern float ps_r__mblur_shutter;
+extern float ps_r__froxel_strength;
+extern float ps_r__froxel_torch;
+extern int ps_r__spec_ggx;
+extern int ps_r__particle_light;
+extern int ps_r__ssr;
+extern int ps_r__grass_occlusion;
+extern float ps_r__spec_f0;
+extern float ps_r__spec_f0_max;
+extern float ps_r__spec_smooth;
+extern float ps_r__pbr_metal;
+extern int ps_r__sun_cache_ms;
 
-extern ECORE_API float ps_r__Detail_l_ambient;
-extern ECORE_API float ps_r__Detail_l_aniso;
-extern ECORE_API float ps_r__Detail_density;
-extern ECORE_API float ps_r__Detail_height;
+extern float ps_r__Detail_l_ambient;
+extern float ps_r__Detail_l_aniso;
+extern float ps_r__Detail_density;
+extern float ps_r__Detail_height;
 
-extern ECORE_API float ps_r__Tree_SBC; // scale bias correct
+extern float ps_r__Tree_SBC; // scale bias correct
 
-extern ECORE_API float ps_r__WallmarkTTL;
-extern ECORE_API float ps_r__WallmarkSHIFT;
-extern ECORE_API float ps_r__WallmarkSHIFT_V;
+extern float ps_r__WallmarkTTL;
+extern float ps_r__WallmarkSHIFT;
+extern float ps_r__WallmarkSHIFT_V;
 
-extern ECORE_API float ps_r__GLOD_ssa_start;
-extern ECORE_API float ps_r__GLOD_ssa_end;
-extern ECORE_API float ps_r__LOD;
-extern ECORE_API float ps_r__fade_time;
-extern ECORE_API float ps_r__fade_qa;
-extern ECORE_API int ps_r__fade_stats;
-//.extern ECORE_API	float		ps_r__LOD_Power		;
-extern ECORE_API float ps_r__ssaDISCARD;
+extern float ps_r__GLOD_ssa_start;
+extern float ps_r__GLOD_ssa_end;
+extern float ps_r__LOD;
+extern float ps_r__fade_time;
+extern float ps_r__fade_qa;
+extern int ps_r__fade_stats;
+//.extern float		ps_r__LOD_Power		;
+extern float ps_r__ssaDISCARD;
 // Separate discard threshold for vegetation billboards (FLOD); see xrRender_console.cpp.
-extern ECORE_API float ps_r__vegDISCARD;
-extern ECORE_API float ps_r__grass_fade_start;
-extern ECORE_API int ps_r__gpu_log;
-extern ECORE_API int ps_r__screenshot_every;
-extern ECORE_API int ps_r__clouds_quality;
-extern ECORE_API int ps_r__clouds_debug;
-extern ECORE_API float ps_r__clouds_temporal;
-extern ECORE_API int ps_r__clouds_quality_override;
-extern ECORE_API float ps_r__clouds_cover;
-extern ECORE_API float ps_r__grass_fade_flat;
-extern ECORE_API int ps_r__grass_shadow_dist;
-extern ECORE_API int ps_r__aref_quality;
-extern ECORE_API int ps_r__smaa;
-extern ECORE_API int ps_r__taa;
-extern ECORE_API int ps_r__motion_vectors; // QA view of the motion vectors (phase_velocity_debug)
+extern float ps_r__vegDISCARD;
+extern float ps_r__grass_fade_start;
+extern int ps_r__gpu_log;
+extern int ps_r__screenshot_every;
+extern int ps_r__clouds_quality;
+extern int ps_r__clouds_debug;
+extern float ps_r__clouds_temporal;
+extern int ps_r__clouds_quality_override;
+extern float ps_r__clouds_cover;
+extern float ps_r__grass_fade_flat;
+extern int ps_r__grass_shadow_dist;
+extern int ps_r__aref_quality;
+extern int ps_r__smaa;
+extern int ps_r__taa;
+extern int ps_r__motion_vectors; // QA view of the motion vectors (phase_velocity_debug)
 // Anti-aliasing (r__aa), the upscalers (r__fsr / r__dlss / r__xess, token value = quality, 0 = off), frame
 // generation (r__framegen) and the upscaler's sharpening.
-extern ECORE_API u32 ps_r__aa;
-extern ECORE_API u32 ps_r__fsr;
-extern ECORE_API u32 ps_r__dlss;
-extern ECORE_API u32 ps_r__xess;
-extern ECORE_API u32 ps_r__framegen;
-extern ECORE_API float ps_r__upscale_sharpness;
+extern u32 ps_r__aa;
+extern u32 ps_r__fsr;
+extern u32 ps_r__dlss;
+extern u32 ps_r__xess;
+extern u32 ps_r__framegen;
+extern float ps_r__upscale_sharpness;
 
-extern ECORE_API int ps_r__submit_thread; // r__submit_thread: queue submissions and presents off the game thread
+extern int ps_r__submit_thread; // r__submit_thread: queue submissions and presents off the game thread
 // Variable rate shading
-extern ECORE_API int ps_r__vrs; // the preset's mode: 0 off, 1 conservative, 2 aggressive
-extern ECORE_API int ps_r__vrs_override; // r__vrs: -1 the preset, else the mode for the session
-extern ECORE_API float ps_r__vrs_threshold;
-extern ECORE_API int ps_r__vrs_force;
-extern ECORE_API int ps_r__vrs_debug;
-extern ECORE_API int ps_r__vrs_log;
+extern int ps_r__vrs; // the preset's mode: 0 off, 1 conservative, 2 aggressive
+extern int ps_r__vrs_override; // r__vrs: -1 the preset, else the mode for the session
+extern float ps_r__vrs_threshold;
+extern int ps_r__vrs_force;
+extern int ps_r__vrs_debug;
+extern int ps_r__vrs_log;
 // The GPU-driven vegetation and the mesh grass
-extern ECORE_API int ps_r__gpu_driven; // r__gpu_driven: the GPU-driven trees (-1 auto, 0 off, 1 on, 2 CPU cull)
-extern ECORE_API int ps_r__grass_mesh; // r__grass_mesh: mesh grass (-1 auto, 0 off, 1 on)
-extern ECORE_API int ps_r__shrubs; // r__shrubs (QA): 0 = no bushes are drawn
-extern ECORE_API int ps_r__trees; // r__trees (QA): 0 = the stock trees and bushes in place of the plants
-extern ECORE_API int ps_r__dbg_trees; // r__dbg_trees (QA): draws of the plants left out (da_trees.cpp skip_draw)
-extern ECORE_API int ps_r__trees_cut; // r__trees_cut (QA): 0 = the plants' view without the GPU cut (da_veg.cpp mesh_cut)
-extern ECORE_API int ps_r__trees_occlusion; // r__trees_occlusion (QA): 0 = the cut culls nothing by the depth
-extern ECORE_API int ps_r__clusters; // r__clusters: the level's static geometry by clusters (da_clusters.cpp); 0 the stock draws
-extern ECORE_API int ps_r__pieces_stream; // r__pieces_stream: level pieces by distance (r2_loader.cpp); 0 all with the level
-extern ECORE_API int ps_r__clusters_min_tris; // r__clusters_min_tris: visuals under this many triangles draw as a whole (from the next load)
-extern ECORE_API float ps_r__clusters_px; // r__clusters_px: the main view's error on the screen a cluster may carry (pixels)
-extern ECORE_API float ps_r__clusters_shadow_px; // r__clusters_shadow_px: the shadow maps' (texels)
-extern ECORE_API int ps_r__clusters_hzb; // r__clusters_hzb: the main view's two passes against the depth pyramid
-extern ECORE_API int ps_r__clusters_fast; // r__clusters_fast (QA): 0 = the shadow maps take the full geometry's clusters
-extern ECORE_API int ps_r__clusters_views; // r__clusters_views (QA): the views drawn by clusters, bits (1 main, 2 sun, 4 lamps)
-extern ECORE_API int ps_r__clusters_stats_frames; // frames of r__clusters_stats left to log
-extern ECORE_API int ps_r__autolod; // r__autolod: the automatic levels of detail of the models drawn whole (da_autolod.cpp)
-extern ECORE_API int ps_r__autolod_min_tris; // r__autolod_min_tris: meshes under this many triangles keep their one level
-extern ECORE_API float ps_r__autolod_px; // r__autolod_px: the deviation a level may show at its switch (pixels)
-extern ECORE_API float ps_r__autolod_scale; // r__autolod_scale (QA): the screen sizes scaled
-extern ECORE_API int ps_r__dbg_wood; // r__dbg_wood (QA): the wood's bark in false colour (da_shrub_wood.ps shrub_dbg_*)
-extern ECORE_API float ps_r__trees_lod_scale; // r__trees_lod_scale (QA): the plants' level and billboard distances scaled (da_trees.cpp frame_begin)
-extern ECORE_API int ps_r__trees_st_lod; // r__trees_st_lod (QA): every SpeedTree model on one level, -1 by its height (da_trees.cpp mesh_level)
-extern ECORE_API int ps_r__trees_st_far; // r__trees_st_far: a SpeedTree model's leaves from this level on without their flutter (da_trees.cpp draw_lists)
-extern ECORE_API int ps_r__dbg_grass_ab; // r__dbg_grass_ab: one A/B of the grass paths next frame
-extern ECORE_API int ps_r__dbg_snow; // r__dbg_snow: the QA view of the snow passes (0 off, 1 paths, 2 no grid cuts)
-extern ECORE_API float ps_r__snow_glint; // r__snow_glint: the glints' strength (QA, 1 as built)
-extern ECORE_API int ps_r__snow_shells; // r__snow_shells: the snow shells (QA, 1 as built)
-extern ECORE_API int ps_r__snow_shadow; // r__snow_shadow: the snow grid in the near sun cascade (QA, 1 as built)
+extern int ps_r__gpu_driven; // r__gpu_driven: the GPU-driven trees (-1 auto, 0 off, 1 on, 2 CPU cull)
+extern int ps_r__grass_mesh; // r__grass_mesh: mesh grass (-1 auto, 0 off, 1 on)
+extern int ps_r__shrubs; // r__shrubs (QA): 0 = no bushes are drawn
+extern int ps_r__trees; // r__trees (QA): 0 = the stock trees and bushes in place of the plants
+extern int ps_r__dbg_trees; // r__dbg_trees (QA): draws of the plants left out (da_trees.cpp skip_draw)
+extern int ps_r__trees_cut; // r__trees_cut (QA): 0 = the plants' view without the GPU cut (da_veg.cpp mesh_cut)
+extern int ps_r__trees_occlusion; // r__trees_occlusion (QA): 0 = the cut culls nothing by the depth
+extern int ps_r__clusters; // r__clusters: the level's static geometry by clusters (da_clusters.cpp); 0 the stock draws
+extern int ps_r__pieces_stream; // r__pieces_stream: level pieces by distance (r2_loader.cpp); 0 all with the level
+extern int ps_r__clusters_min_tris; // r__clusters_min_tris: visuals under this many triangles draw as a whole (from the next load)
+extern float ps_r__clusters_px; // r__clusters_px: the main view's error on the screen a cluster may carry (pixels)
+extern float ps_r__clusters_shadow_px; // r__clusters_shadow_px: the shadow maps' (texels)
+extern int ps_r__clusters_hzb; // r__clusters_hzb: the main view's two passes against the depth pyramid
+extern int ps_r__clusters_fast; // r__clusters_fast (QA): 0 = the shadow maps take the full geometry's clusters
+extern int ps_r__clusters_views; // r__clusters_views (QA): the views drawn by clusters, bits (1 main, 2 sun, 4 lamps)
+extern int ps_r__clusters_stats_frames; // frames of r__clusters_stats left to log
+extern int ps_r__autolod; // r__autolod: the automatic levels of detail of the models drawn whole (da_autolod.cpp)
+extern int ps_r__autolod_min_tris; // r__autolod_min_tris: meshes under this many triangles keep their one level
+extern float ps_r__autolod_px; // r__autolod_px: the deviation a level may show at its switch (pixels)
+extern float ps_r__autolod_scale; // r__autolod_scale (QA): the screen sizes scaled
+extern int ps_r__dbg_wood; // r__dbg_wood (QA): the wood's bark in false colour (da_shrub_wood.ps shrub_dbg_*)
+extern float ps_r__trees_lod_scale; // r__trees_lod_scale (QA): the plants' level and billboard distances scaled (da_trees.cpp frame_begin)
+extern int ps_r__trees_st_lod; // r__trees_st_lod (QA): every SpeedTree model on one level, -1 by its height (da_trees.cpp mesh_level)
+extern int ps_r__trees_st_far; // r__trees_st_far: a SpeedTree model's leaves from this level on without their flutter (da_trees.cpp draw_lists)
+extern int ps_r__dbg_grass_ab; // r__dbg_grass_ab: one A/B of the grass paths next frame
+extern int ps_r__dbg_snow; // r__dbg_snow: the QA view of the snow passes (0 off, 1 paths, 2 no grid cuts)
+extern float ps_r__snow_glint; // r__snow_glint: the glints' strength (QA, 1 as built)
+extern int ps_r__snow_shells; // r__snow_shells: the snow shells (QA, 1 as built)
+extern int ps_r__snow_shadow; // r__snow_shadow: the snow grid in the near sun cascade (QA, 1 as built)
 // r__dbg_grass (QA, cost experiments of the blade generation): 1 no basal pairs, 2 no litter, 4 the community's first
 // graminoid only, 8 no early out, 16 no stem leaves, 32 the palette's presence near the camera too, 64 every lane
 // ends after the early out, 128 no wind forces, 256 the stock reach, 512 the palette's presence from d1 on, 1024 no
 // distance boost of the gusts, 2048 the stand without its disorder (every blade at its species' neat mean), 4096 every
 // far record one blade (no copies), 8192 a middle lane's stem leaves as strips (none as a triangle).
-extern ECORE_API int ps_r__dbg_grass;
-extern ECORE_API float ps_r__dbg_grass_eye; // QA: the blades' level-of-detail point ahead of the eye (m)
+extern int ps_r__dbg_grass;
+extern float ps_r__dbg_grass_eye; // QA: the blades' level-of-detail point ahead of the eye (m)
 // The auto value of r__gpu_driven and r__grass_mesh (da_offload.h): its thresholds.
-extern ECORE_API float ps_r__offload_margin; // how much slower the bottleneck side is, 0.1 = 10 %
-extern ECORE_API float ps_r__offload_agree; // seconds the verdict holds before a switch
-extern ECORE_API float ps_r__offload_dwell; // seconds a switch holds at least
-extern ECORE_API float ps_r__offload_recall; // seconds a path left stays remembered
-extern ECORE_API float ps_r__offload_smooth; // seconds of the timings' smoothing
-extern ECORE_API float ps_r__offload_warmup; // seconds of a level (or of a return to auto) not measured
+extern float ps_r__offload_margin; // how much slower the bottleneck side is, 0.1 = 10 %
+extern float ps_r__offload_agree; // seconds the verdict holds before a switch
+extern float ps_r__offload_dwell; // seconds a switch holds at least
+extern float ps_r__offload_recall; // seconds a path left stays remembered
+extern float ps_r__offload_smooth; // seconds of the timings' smoothing
+extern float ps_r__offload_warmup; // seconds of a level (or of a return to auto) not measured
 // Ray tracing: the RTX category of the Video tab: never written by a preset.
-extern ECORE_API int ps_r__rt_reflections;
-extern ECORE_API int ps_r__rt_shadows;
-extern ECORE_API int ps_r__rtao;
-extern ECORE_API int ps_r__rt_gi;
-extern ECORE_API u32 ps_r__rt_quality; // 0 low, 1 medium, 2 high
-extern ECORE_API const xr_token qrt_quality_token[];
-extern ECORE_API int ps_r__rt_debug;
+extern int ps_r__rt_reflections;
+extern int ps_r__rt_shadows;
+extern int ps_r__rtao;
+extern int ps_r__rt_gi;
+extern u32 ps_r__rt_quality; // 0 low, 1 medium, 2 high
+extern const xr_token qrt_quality_token[];
+extern int ps_r__rt_debug;
 
-extern ECORE_API int ps_r__grass_shadow_fade;
+extern int ps_r__grass_shadow_fade;
 // The volume fire (CDaFireEffect over the 3D fluid grid): how many fires hold a grid at once, and the steps a second
 // of the one the player sits at.
-extern ECORE_API int ps_r__fire_fluid_grids;
-extern ECORE_API int ps_r__fire_fluid_rate;
-extern ECORE_API float ps_r__grass_tint;
-extern ECORE_API float ps_r__grass_tint_scale;
-extern ECORE_API float ps_r__grass_tint_base;
-extern ECORE_API float ps_r__lod_hemi;
-extern ECORE_API float ps_r__lod_sat;
-extern ECORE_API float ps_r__lod_bright;
-extern ECORE_API float ps_r__foliage_gloss;
-extern ECORE_API float ps_r__foliage_vibrance;
-extern ECORE_API float ps_r__foliage_debleach;
-extern ECORE_API int ps_r__puddles;
-extern ECORE_API float ps_r__puddles_buildup;
-extern ECORE_API float ps_r__puddles_dry;
-extern ECORE_API float ps_r__puddles_size;
-extern ECORE_API float ps_r__puddles_force;
-extern ECORE_API float ps_r__puddles_gloss;
-extern ECORE_API float ps_r__puddles_dark;
-extern ECORE_API float ps_r__puddles_damp;
-extern ECORE_API float ps_r__puddles_ripple;
-extern ECORE_API int ps_r__puddles_debug;
-extern ECORE_API int ps_r__puddles_dist;
-extern ECORE_API int ps_r__puddles_gbuf;
-extern ECORE_API float ps_r__puddles_edge;
-extern ECORE_API float ps_r__puddles_rim;
-extern ECORE_API float ps_r__puddles_rim_width;
-extern ECORE_API int ps_r__puddles_refl;
-extern ECORE_API float ps_r__puddles_refl_power;
-extern ECORE_API float ps_r__puddles_facing;
-extern ECORE_API float ps_r__puddles_sky;
-extern ECORE_API float ps_r__parallax_start;
-extern ECORE_API float ps_r__parallax_stop;
-extern ECORE_API float ps_r__parallax_depth;
-extern ECORE_API float ps_r__parallax_shadow;
-extern ECORE_API int ps_r__parallax_samples;
-extern ECORE_API int ps_r__parallax_samples_min;
-extern ECORE_API int ps_r__parallax_shadow_samples;
-extern ECORE_API int ps_r__parallax_force;
-extern ECORE_API int ps_r__parallax_debug;
-extern ECORE_API float ps_r__sun_shadow_fade;
-extern ECORE_API float ps_r__sun_cascade_mid;
-extern ECORE_API float ps_r__sun_cascade_far;
-extern ECORE_API float ps_r__sun_cascade_blend;
-extern ECORE_API int ps_r__dbg_sun_cascades;
-extern ECORE_API int ps_r__particle_dist;
+extern int ps_r__fire_fluid_grids;
+extern int ps_r__fire_fluid_rate;
+extern float ps_r__grass_tint;
+extern float ps_r__grass_tint_scale;
+extern float ps_r__grass_tint_base;
+extern float ps_r__lod_hemi;
+extern float ps_r__lod_sat;
+extern float ps_r__lod_bright;
+extern float ps_r__foliage_gloss;
+extern float ps_r__foliage_vibrance;
+extern float ps_r__foliage_debleach;
+extern int ps_r__puddles;
+extern float ps_r__puddles_buildup;
+extern float ps_r__puddles_dry;
+extern float ps_r__puddles_size;
+extern float ps_r__puddles_force;
+extern float ps_r__puddles_gloss;
+extern float ps_r__puddles_dark;
+extern float ps_r__puddles_damp;
+extern float ps_r__puddles_ripple;
+extern int ps_r__puddles_debug;
+extern int ps_r__puddles_dist;
+extern int ps_r__puddles_gbuf;
+extern float ps_r__puddles_edge;
+extern float ps_r__puddles_rim;
+extern float ps_r__puddles_rim_width;
+extern int ps_r__puddles_refl;
+extern float ps_r__puddles_refl_power;
+extern float ps_r__puddles_facing;
+extern float ps_r__puddles_sky;
+extern float ps_r__parallax_start;
+extern float ps_r__parallax_stop;
+extern float ps_r__parallax_depth;
+extern float ps_r__parallax_shadow;
+extern int ps_r__parallax_samples;
+extern int ps_r__parallax_samples_min;
+extern int ps_r__parallax_shadow_samples;
+extern int ps_r__parallax_force;
+extern int ps_r__parallax_debug;
+extern float ps_r__sun_shadow_fade;
+extern float ps_r__sun_cascade_mid;
+extern float ps_r__sun_cascade_far;
+extern float ps_r__sun_cascade_blend;
+extern int ps_r__dbg_sun_cascades;
+extern int ps_r__particle_dist;
 extern float ps_r__voxel_detail; // da_voxel.cpp: the reach of the voxel terrain's levels of detail
-extern ECORE_API float ps_r__macro_var;
-extern ECORE_API float ps_r__macro_var_scale;
-extern ECORE_API float ps_r__macro_var_start;
-extern ECORE_API float ps_r__macro_var_end;
-extern ECORE_API float ps_r__macro_tint;
-extern ECORE_API float ps_r__macro_relief;
-extern ECORE_API float ps_r__terrain_blend;
-extern ECORE_API float ps_r__mask_jitter;
-extern ECORE_API float ps_r__ssaDONTSORT;
-extern ECORE_API float ps_r__ssaHZBvsTEX;
-extern ECORE_API int ps_r__tf_Anisotropic;
-extern ECORE_API float ps_r__tf_Mipbias;
+extern float ps_r__macro_var;
+extern float ps_r__macro_var_scale;
+extern float ps_r__macro_var_start;
+extern float ps_r__macro_var_end;
+extern float ps_r__macro_tint;
+extern float ps_r__macro_relief;
+extern float ps_r__terrain_blend;
+extern float ps_r__mask_jitter;
+extern float ps_r__ssaDONTSORT;
+extern float ps_r__ssaHZBvsTEX;
+extern int ps_r__tf_Anisotropic;
+extern float ps_r__tf_Mipbias;
 
-extern ECORE_API int ps_r__clear_models_on_unload;
+extern int ps_r__clear_models_on_unload;
 
 // The r1_ settings
-extern ECORE_API float ps_r1_dlights_clip;
-extern ECORE_API float ps_r1_pps_u;
-extern ECORE_API float ps_r1_pps_v;
-extern ECORE_API int ps_r1_force_geomx;
-extern ECORE_API int ps_r1_GlowsPerFrame;
-extern ECORE_API Flags32 ps_r1_flags;
+extern float ps_r1_dlights_clip;
+extern float ps_r1_pps_u;
+extern float ps_r1_pps_v;
+extern int ps_r1_force_geomx;
+extern int ps_r1_GlowsPerFrame;
+extern Flags32 ps_r1_flags;
 
 enum
 {
@@ -309,102 +309,102 @@ enum
 };
 
 // The r2_ settings
-extern ECORE_API bool ps_r2_sun_static;
-extern ECORE_API BOOL ps_r2_sun_complex;
-extern ECORE_API bool ps_r2_advanced_pp; // advanced post process and effects
+extern bool ps_r2_sun_static;
+extern BOOL ps_r2_sun_complex;
+extern bool ps_r2_advanced_pp; // advanced post process and effects
 
-extern ECORE_API float ps_r2_ssaLOD_A;
-extern ECORE_API float ps_r2_ssaLOD_B;
+extern float ps_r2_ssaLOD_A;
+extern float ps_r2_ssaLOD_B;
 
-extern ECORE_API Flags32 ps_r2_ls_flags;
-extern ECORE_API Flags32 ps_r2_ls_flags_ext;
-extern ECORE_API float ps_r2_df_parallax_h;
-extern ECORE_API float ps_r2_df_parallax_range;
-extern ECORE_API float ps_r2_gmaterial;
-extern ECORE_API float ps_r2_tonemap_middlegray;
-extern ECORE_API float ps_r2_tonemap_adaptation;
-extern ECORE_API float ps_r2_tonemap_low_lum;
-extern ECORE_API float ps_r2_tonemap_amount;
-extern ECORE_API float ps_r2_ls_bloom_kernel_scale; // gauss
-extern ECORE_API float ps_r2_ls_bloom_kernel_g; // gauss
-extern ECORE_API float ps_r2_ls_bloom_kernel_b; // bilinear
-extern ECORE_API float ps_r2_ls_bloom_threshold;
-extern ECORE_API float ps_r2_ls_bloom_speed;
-extern ECORE_API float ps_r2_ls_dsm_kernel;
-extern ECORE_API float ps_r2_ls_psm_kernel;
-extern ECORE_API float ps_r2_ls_ssm_kernel;
-extern ECORE_API Fvector ps_r2_aa_barier;
-extern ECORE_API Fvector ps_r2_aa_weight;
-extern ECORE_API float ps_r2_aa_kernel;
-extern ECORE_API int ps_r2_GI_depth; // 1..5
-extern ECORE_API int ps_r2_GI_photons; // 8..256
-extern ECORE_API float ps_r2_GI_clip; // EPS
-extern ECORE_API float ps_r2_GI_refl; // .9f
-extern ECORE_API float ps_r2_ls_depth_scale; // 1.0f
-extern ECORE_API float ps_r2_ls_depth_bias; // -0.0001f
+extern Flags32 ps_r2_ls_flags;
+extern Flags32 ps_r2_ls_flags_ext;
+extern float ps_r2_df_parallax_h;
+extern float ps_r2_df_parallax_range;
+extern float ps_r2_gmaterial;
+extern float ps_r2_tonemap_middlegray;
+extern float ps_r2_tonemap_adaptation;
+extern float ps_r2_tonemap_low_lum;
+extern float ps_r2_tonemap_amount;
+extern float ps_r2_ls_bloom_kernel_scale; // gauss
+extern float ps_r2_ls_bloom_kernel_g; // gauss
+extern float ps_r2_ls_bloom_kernel_b; // bilinear
+extern float ps_r2_ls_bloom_threshold;
+extern float ps_r2_ls_bloom_speed;
+extern float ps_r2_ls_dsm_kernel;
+extern float ps_r2_ls_psm_kernel;
+extern float ps_r2_ls_ssm_kernel;
+extern Fvector ps_r2_aa_barier;
+extern Fvector ps_r2_aa_weight;
+extern float ps_r2_aa_kernel;
+extern int ps_r2_GI_depth; // 1..5
+extern int ps_r2_GI_photons; // 8..256
+extern float ps_r2_GI_clip; // EPS
+extern float ps_r2_GI_refl; // .9f
+extern float ps_r2_ls_depth_scale; // 1.0f
+extern float ps_r2_ls_depth_bias; // -0.0001f
 // Hardware depth bias of the shadow casters (slope-scaled: grazing surfaces get more, contact keeps tight).
-extern ECORE_API float ps_r__smap_slope_bias;
-extern ECORE_API int ps_r__smap_depth_bias;
-extern ECORE_API float ps_r2_ls_squality; // 1.0f
-extern ECORE_API float ps_r2_sun_near; // 10.0f
-extern ECORE_API float ps_r2_sun_near_border; // 1.0f
-extern ECORE_API float ps_r2_sun_far;
-extern ECORE_API float ps_r2_sun_tsm_projection; // 0.2f
-extern ECORE_API float ps_r2_sun_tsm_bias; // 0.0001f
-extern ECORE_API float ps_r2_sun_depth_far_scale; // 1.00001f
-extern ECORE_API float ps_r2_sun_depth_far_bias; // -0.0001f
-extern ECORE_API float ps_r2_sun_depth_near_scale; // 1.00001f
-extern ECORE_API float ps_r2_sun_depth_near_bias; // -0.0001f
-extern ECORE_API float ps_r2_sun_lumscale; // 0.5f
-extern ECORE_API float ps_r2_sun_lumscale_hemi; // 1.0f
-extern ECORE_API float ps_r2_sun_lumscale_amb; // 1.0f
+extern float ps_r__smap_slope_bias;
+extern int ps_r__smap_depth_bias;
+extern float ps_r2_ls_squality; // 1.0f
+extern float ps_r2_sun_near; // 10.0f
+extern float ps_r2_sun_near_border; // 1.0f
+extern float ps_r2_sun_far;
+extern float ps_r2_sun_tsm_projection; // 0.2f
+extern float ps_r2_sun_tsm_bias; // 0.0001f
+extern float ps_r2_sun_depth_far_scale; // 1.00001f
+extern float ps_r2_sun_depth_far_bias; // -0.0001f
+extern float ps_r2_sun_depth_near_scale; // 1.00001f
+extern float ps_r2_sun_depth_near_bias; // -0.0001f
+extern float ps_r2_sun_lumscale; // 0.5f
+extern float ps_r2_sun_lumscale_hemi; // 1.0f
+extern float ps_r2_sun_lumscale_amb; // 1.0f
 
-extern ECORE_API float ps_r2_dhemi_sky_scale; // 1.5f
-extern ECORE_API float ps_r2_dhemi_light_scale; // 1.f
-extern ECORE_API float ps_r2_dhemi_light_flow; // .1f
-extern ECORE_API int ps_r2_dhemi_count; // 5
-extern ECORE_API float ps_r2_slight_fade; // 1.f
-extern ECORE_API int ps_r2_wait_sleep;
-extern ECORE_API int ps_r2_wait_timeout;
+extern float ps_r2_dhemi_sky_scale; // 1.5f
+extern float ps_r2_dhemi_light_scale; // 1.f
+extern float ps_r2_dhemi_light_flow; // .1f
+extern int ps_r2_dhemi_count; // 5
+extern float ps_r2_slight_fade; // 1.f
+extern int ps_r2_wait_sleep;
+extern int ps_r2_wait_timeout;
 
 //	x - min (0), y - focus (1.4), z - max (100)
-extern ECORE_API Fvector3 ps_r2_dof;
-extern ECORE_API float ps_r2_dof_sky; //	distance to sky
-extern ECORE_API float ps_r2_dof_kernel_size; //	7.0f
-extern ECORE_API int ps_r2_dof_pickable;
-extern ECORE_API float ps_r2_dof_time;
-extern ECORE_API int ps_r2_dof_diff_near;
-extern ECORE_API int ps_r2_dof_diff_far;
+extern Fvector3 ps_r2_dof;
+extern float ps_r2_dof_sky; //	distance to sky
+extern float ps_r2_dof_kernel_size; //	7.0f
+extern int ps_r2_dof_pickable;
+extern float ps_r2_dof_time;
+extern int ps_r2_dof_diff_near;
+extern int ps_r2_dof_diff_far;
 
-extern ECORE_API int ps_r2_technicolor;
-extern ECORE_API int ps_r2_vignette;
-extern ECORE_API BOOL ps_r2_filmgrain;
-extern ECORE_API int ps_r2_reflections;
-extern ECORE_API int ps_r2_lensdirt;
-extern ECORE_API int ps_r2_lenswater;
-extern ECORE_API float ps_r2_aberration;
-extern ECORE_API float ps_r2_vibrance;
-extern ECORE_API float ps_r2_lensdirt_value;
-extern ECORE_API float ps_r2_lenswater_value;
-extern ECORE_API float ps_r2_lumasharpen;
-extern ECORE_API Fvector4 ps_r2_temp;
-extern ECORE_API float ps_shaders_var_x;
-extern ECORE_API float ps_shaders_var_y;
-extern ECORE_API float ps_shaders_var_z;
-extern ECORE_API float ps_shaders_var_w;
-extern ECORE_API float ps_r2_postprocess_var_x;
-extern ECORE_API float ps_r2_postprocess_var_y;
-extern ECORE_API float ps_r2_postprocess_var_z;
-extern ECORE_API float ps_r2_postprocess_var_w;
-extern ECORE_API float ps_r2_lens_var_x;
-extern ECORE_API float ps_r2_lens_var_y;
-extern ECORE_API float ps_r2_lens_var_z;
-extern ECORE_API float ps_r2_lens_var_w;
-extern ECORE_API BOOL ps_detail_scale_on_fade;
+extern int ps_r2_technicolor;
+extern int ps_r2_vignette;
+extern BOOL ps_r2_filmgrain;
+extern int ps_r2_reflections;
+extern int ps_r2_lensdirt;
+extern int ps_r2_lenswater;
+extern float ps_r2_aberration;
+extern float ps_r2_vibrance;
+extern float ps_r2_lensdirt_value;
+extern float ps_r2_lenswater_value;
+extern float ps_r2_lumasharpen;
+extern Fvector4 ps_r2_temp;
+extern float ps_shaders_var_x;
+extern float ps_shaders_var_y;
+extern float ps_shaders_var_z;
+extern float ps_shaders_var_w;
+extern float ps_r2_postprocess_var_x;
+extern float ps_r2_postprocess_var_y;
+extern float ps_r2_postprocess_var_z;
+extern float ps_r2_postprocess_var_w;
+extern float ps_r2_lens_var_x;
+extern float ps_r2_lens_var_y;
+extern float ps_r2_lens_var_z;
+extern float ps_r2_lens_var_w;
+extern BOOL ps_detail_scale_on_fade;
 
-extern ECORE_API float ps_r3_dyn_wet_surf_near; // 10.0f
-extern ECORE_API float ps_r3_dyn_wet_surf_far; // 30.0f
-extern ECORE_API int ps_r3_dyn_wet_surf_sm_res; // 256
+extern float ps_r3_dyn_wet_surf_near; // 10.0f
+extern float ps_r3_dyn_wet_surf_far; // 30.0f
+extern int ps_r3_dyn_wet_surf_sm_res; // 256
 
 enum
 {
@@ -474,4 +474,4 @@ extern void xrRender_sync_preset_derived();
 extern void xrRender_apply_preset();
 // r__aa -> the runtime switches of the passes (r2_fxaa, r__smaa, r__taa).
 extern void xrRender_apply_aa();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

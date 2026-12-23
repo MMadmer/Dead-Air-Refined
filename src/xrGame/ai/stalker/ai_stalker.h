@@ -591,8 +591,8 @@ public:
     IC float auto_queue_fire_dist_far() const;
 
 public:
-    using on_best_cover_changed_delegate = fastdelegate::FastDelegate<void(const CCoverPoint*, const CCoverPoint*)>;
-    using HitCallback = fastdelegate::FastDelegate<bool(SHit const*)>;
+    using on_best_cover_changed_delegate = Delegate<void(const CCoverPoint*, const CCoverPoint*)>;
+    using HitCallback = Delegate<bool(SHit const*)>;
 
 private:
     using cover_delegates = xr_vector<on_best_cover_changed_delegate>;
@@ -773,7 +773,7 @@ public:
     bool use_smart_covers_only() const;
 
 public:
-    using EyeMatrixCallback = fastdelegate::FastDelegate<void(Fmatrix&)>;
+    using EyeMatrixCallback = Delegate<void(Fmatrix&)>;
 
 private:
     virtual bool AlwaysTheCrow();

@@ -18,7 +18,7 @@
 #include <vk/ffx_api_vk.h>
 #include <vk/ffx_api_framegeneration_vk.h>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -549,4 +549,4 @@ bool fsr_vk_fg_supported()
 
 const da_framegen_registrar s_fsr_vk_fg{ { 1, "AMD FSR FG (Vulkan)", &fsr_vk_fg_create, &fsr_vk_fg_supported, nullptr } };
 } // namespace
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

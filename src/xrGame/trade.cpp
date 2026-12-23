@@ -50,15 +50,6 @@ CTrade::CTrade(CInventoryOwner* p_io)
 
 CTrade::~CTrade() {}
 void CTrade::RemovePartner() { pPartner.Set(TT_NONE, nullptr, nullptr); }
-//// предложение торговли
-// void CTrade::Communicate()
-//{
-//	// Вывести приветствие
-////	Msg("--TRADE::----------------------------------------------");
-////	Msg("--TRADE::          TRADE ACIVATED                      ");
-////	Msg("--TRADE::----------------------------------------------");
-////	Msg("--TRADE:: - Hello, my name is [%s]", *pThis.base->cName());
-////	Msg("--TRADE::   Wanna trade with me?" );
 bool CTrade::SetPartner(CEntity* p)
 {
     CAI_Trader* pTrader;

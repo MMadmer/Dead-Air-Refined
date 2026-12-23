@@ -15,7 +15,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct DaSsr
 {
@@ -175,4 +175,4 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
     s.hist_frame = Device.dwFrame;
     s.ran = Device.dwFrame;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

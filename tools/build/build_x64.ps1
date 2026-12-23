@@ -1,11 +1,10 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Debug", "Mixed", "Release")]
+    [ValidateSet("Debug", "Dev", "Release")]
     [string]$Configuration = "Release",
     [switch]$Clean,
-    # CI job: unity builds let a forgotten #include compile because a batch neighbour pulled it
-    # in; this catches those before a batch reorder does.
-    [switch]$NoUnity
+    # One target of the tree in place of the preset's.
+    [string]$Target
 )
 
 $ErrorActionPreference = "Stop"
@@ -154,6 +153,13 @@ Apply-RequiredPatch `
     -AppliedMarkers @(
         "scope joined_scope(First&& first, Rest&&... rest)"
     )
+Apply-RequiredPatch `
+    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
+    -Patch (Join-Path $repositoryRoot "patches\luabind-compact-functions.patch") `
+    -AppliedFile "src\function.cpp" `
+    -AppliedMarkers @(
+        "bool invoke_context::chosen("
+    )
 
 if ($Clean) {
     Remove-BuildDirectory -Path $buildDirectory
@@ -165,9 +171,18 @@ if (-not $visualStudio) {
     throw "A Visual Studio installation with the x64 C++ toolchain is required."
 }
 
+# Resources are compiled through cmcldeps, which the CMake of an MSYS2 shell comes without.
+$cmake = Get-Command cmake -CommandType Application -All -ErrorAction SilentlyContinue |
+    Where-Object { Test-Path -LiteralPath (Join-Path (Split-Path $_.Source) "cmcldeps.exe") } | Select-Object -First 1
+if ($cmake) {
+    $env:PATH = "$(Split-Path $cmake.Source);$env:PATH"
+}
+
 $developerPrompt = Join-Path $visualStudio "Common7\Tools\VsDevCmd.bat"
-$unityFlag = if ($NoUnity) { " -DCMAKE_UNITY_BUILD=OFF" } else { "" }
-$command = "call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset windows-x64$unityFlag && cmake --build --preset windows-x64-$($Configuration.ToLowerInvariant())"
+$command = "call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset windows-x64 && cmake --build --preset windows-x64-$($Configuration.ToLowerInvariant())"
+if ($Target) {
+    $command += " --target $Target"
+}
 
 Push-Location $repositoryRoot
 try {

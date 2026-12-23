@@ -90,7 +90,7 @@ public:
             return;
 
         Device.add_to_seq_parallel(
-            fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process), &m_object->object());
+            MakeDelegate<&CLevelPathBuilder::process>(this), &m_object->object());
     }
 
     void process_impl()
@@ -146,6 +146,6 @@ public:
         m_consecutive_fails = 0;
         m_fail_backoff_end = 0;
 
-        Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
+        Device.remove_from_seq_parallel(MakeDelegate<&CLevelPathBuilder::process>(this));
     }
 };

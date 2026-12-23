@@ -24,21 +24,21 @@
 #include "xrCommon/xr_hash_map.h"
 #include "da_loading_presenter.h"
 
-ENGINE_API CRenderDevice Device;
-ENGINE_API CLoadScreenRenderer load_screen_renderer;
+CRenderDevice Device;
+CLoadScreenRenderer load_screen_renderer;
 
 // Read from seqParallel workers (ModelPool::DeleteInternal decides queue-vs-delete on it) while the
 // main thread flips it in RenderBegin/RenderEnd - plain bool was a data race.
-ENGINE_API std::atomic<bool> g_bRendering = false;
+std::atomic<bool> g_bRendering = false;
 
-ENGINE_API bool g_bBenchmark = false;
-ENGINE_API float g_frame_clock_dt = 0.f;
+bool g_bBenchmark = false;
+float g_frame_clock_dt = 0.f;
 string512 g_sBenchmarkName;
 
 // 0 means no limit at all, which is what the "off" position of the FPS lock option selects.
 int ps_fps_limit = 0;
 // QA: periodic average-FPS log line, seconds between lines (xr_ioc_cmd.cpp).
-extern ENGINE_API int ps_r__fps_log;
+extern int ps_r__fps_log;
 extern int g_pause_in_background;
 
 bool g_bLoaded = false;
@@ -103,6 +103,7 @@ void CRenderDevice::RenderEnd()
             GEnv.Sound->set_master_volume(1.f);
             GEnv.Render->ResourcesDestroyNecessaryTextures();
             Memory.mem_compact();
+            FS.forget_archive_pages();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
             FIND_CHUNK_COUNTER_FLUSH();
@@ -147,9 +148,6 @@ void CRenderDevice::RenderEnd()
 
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
-    if (GEnv.Render->GetForceGPU_REF())
-        amount = 0;
-
     dwPrecacheFrame = dwPrecacheTotal = amount;
     if (!amount)
     {
@@ -198,7 +196,7 @@ void CRenderDevice::CalcFrameStats()
 
 int g_svDedicateServerUpdateReate = 100;
 
-ENGINE_API xr_list<LOADING_EVENT> g_loading_events;
+xr_list<LOADING_EVENT> g_loading_events;
 
 bool CRenderDevice::BeforeFrame()
 {
@@ -730,7 +728,7 @@ void CRenderDevice::FrameMove()
     ImGui::EndFrame();
 }
 
-ENGINE_API bool bShowPauseString = true;
+bool bShowPauseString = true;
 
 void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] pcstr reason)
 {
@@ -814,13 +812,11 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
     const bool active = activated || !g_pause_in_background || psDeviceFlags.test(rsAlwaysActive);
     b_is_Active = active;
 
-    // Keep worker tasks running while full background execution is enabled.
     if (active != b_is_InFocus)
     {
         b_is_InFocus = active;
         if (b_is_InFocus)
         {
-            TaskScheduler->Pause(false);
             seqAppActivate.Process();
             app_inactive_time += TimerMM.GetElapsed_ms() - app_inactive_time_start;
         }
@@ -828,7 +824,6 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
         {
             app_inactive_time_start = TimerMM.GetElapsed_ms();
             seqAppDeactivate.Process();
-            TaskScheduler->Pause(true);
         }
     }
 }

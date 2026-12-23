@@ -2,7 +2,7 @@
 #include "light.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 static constexpr float RSQRTDIV2 = 0.70710678118654752440084436210485f;
 
@@ -72,15 +72,8 @@ void light::set_texture(LPCSTR name)
     s_volumetric_unshadowed.create("accum_volumetric_unshadowed", name);
     if (RImplementation.o.msaa)
     {
-        u32 bound = 1;
-        if (!RImplementation.o.msaa_opt)
-            bound = RImplementation.o.msaa_samples;
-
-        for (u32 i = 0; i < bound; ++i)
-        {
-            s_volumetric_msaa[i].create(RImplementation.Target->b_accum_volumetric_msaa[i],
-                strconcat(sizeof(temp), temp, "r2" DELIMITER "accum_volumetric_", name), name);
-        }
+        s_volumetric_msaa[0].create(RImplementation.Target->b_accum_volumetric_msaa[0],
+            strconcat(sizeof(temp), temp, "r2" DELIMITER "accum_volumetric_", name), name);
     }
 }
 
@@ -188,10 +181,6 @@ void light::spatial_move()
     break;
     case IRender_Light::OMNIPART:
     {
-        // is it optimal? seems to be...
-        //spatial.sphere.P.mad(position, direction, range);
-        //spatial.sphere.R = range;
-        // This is optimal.
         const float fSphereR = range * RSQRTDIV2;
         spatial.sphere.P.mad(position, direction, fSphereR);
         spatial.sphere.R = fSphereR;
@@ -397,4 +386,4 @@ float light::get_LOD() const
     const float lod = _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
     return lod;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

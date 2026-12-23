@@ -3,7 +3,7 @@
 
 #include "blender_luminance.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_luminance::CBlender_luminance() { description.CLS = 0; }
 CBlender_luminance::~CBlender_luminance() {}
@@ -37,4 +37,4 @@ void CBlender_luminance::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1148,6 +1148,38 @@ bool CSavedGameWrapper::read_metadata(IReader& stream, SaveMetadata& metadata)
         metadata.sourceSize <= CSavedGameWrapper::maxSourceSize;
 }
 
+namespace
+{
+// The game graph of a spawn file: the running game's own, or one read for the list of saves and kept for its next line - the
+// file is a hundred megabytes. null: there is no such file, or it holds no graph.
+const CGameGraph* spawn_graph(pcstr spawn_name)
+{
+    if (ai().get_alife() && ai().get_game_graph() && ai().alife().spawns().get_spawn_name() == spawn_name)
+        return &ai().game_graph();
+
+    static xr_string graph_name;
+    static std::unique_ptr<CGameGraph> graph;
+    if (graph && graph_name == spawn_name)
+        return graph.get();
+
+    string_path file_name;
+    if (!FS.exist(file_name, "$game_spawn$", spawn_name, ".spawn"))
+        return nullptr;
+    IReader* file = FS.r_open(file_name);
+    if (!file)
+        return nullptr;
+    graph.reset();
+    if (IReader* chunk = file->open_chunk(4))
+    {
+        graph = std::make_unique<CGameGraph>(*chunk, nullptr);
+        graph_name = spawn_name;
+        chunk->close();
+    }
+    FS.r_close(file);
+    return graph.get();
+}
+} // namespace
+
 CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
 {
     R_ASSERT3(recover_interrupted_save(saved_game_name),
@@ -1211,62 +1243,19 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
 
         chunk->close();
 
-        if (!FS.exist(file_name, "$game_spawn$", spawn_file_name, ".spawn"))
+        if (const CGameGraph* graph = spawn_graph(spawn_file_name))
         {
-            F_entity_Destroy(object);
-            m_level_id = _LEVEL_ID(-1);
-            m_level_name = "";
-            return;
-        }
-
-        IReader* spawn = nullptr;
-        bool b_destroy_spawn = true;
-        if (ai().get_alife() && ai().alife().spawns().get_spawn_name() == spawn_file_name)
-        {
-            spawn = ai().alife().spawns().get_spawn_file();
-            b_destroy_spawn = false;
-        }
-        else
-            spawn = FS.r_open(file_name);
-
-        if (!spawn)
-        {
-            F_entity_Destroy(object);
-            m_level_id = _LEVEL_ID(-1);
-            m_level_name = "";
-            return;
-        }
-
-        chunk = spawn->open_chunk(4);
-        if (!chunk) // Shadow of Chernobyl
-        {
-            string_path graph_path;
-            FS.update_path(graph_path, "$game_data$", GRAPH_NAME);
-            chunk = FS.r_open(graph_path);
-        }
-
-        if (!chunk)
-        {
-            F_entity_Destroy(object);
-            if (b_destroy_spawn)
-                FS.r_close(spawn);
-            m_level_id = _LEVEL_ID(-1);
-            m_level_name = "";
-            return;
-        }
-
-        {
-            CGameGraph graph(*chunk);
-            m_level_id = graph.vertex(object->m_tGraphID)->level_id();
-            if (graph.header().level_exist(m_level_id))
-                m_level_name = graph.header().level(m_level_id).name();
+            m_level_id = graph->vertex(object->m_tGraphID)->level_id();
+            if (graph->header().level_exist(m_level_id))
+                m_level_name = graph->header().level(m_level_id).name();
             else
                 m_level_name = StringTable().translate("ui_st_error");
         }
-
-        chunk->close();
-        if (b_destroy_spawn)
-            FS.r_close(spawn);
+        else
+        {
+            m_level_id = _LEVEL_ID(-1);
+            m_level_name = "";
+        }
         F_entity_Destroy(object);
     }
 

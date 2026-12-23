@@ -28,5 +28,3 @@ public:
     void update() override;
     void finalize() override;
 };
-
-#include "stalker_danger_planner_inline.h"

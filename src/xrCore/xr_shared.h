@@ -4,7 +4,7 @@
 #include "xrstring.h"
 #include "xrCommon/xr_map.h"
 
-class XRCORE_API shared_value
+class shared_value
 {
 public:
     int m_ref_cnt;

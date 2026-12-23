@@ -1,7 +1,7 @@
 #pragma once
 #include "xrUICore/Buttons/UI3tButton.h"
 
-class XRUICORE_API CUITabButton : public CUI3tButton
+class CUITabButton : public CUI3tButton
 {
     friend class CUIXmlInitBase;
     using inherited = CUI3tButton;

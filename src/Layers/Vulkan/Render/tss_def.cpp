@@ -5,7 +5,7 @@
 
 #include "Layers/Vulkan/Backend/StateUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // TODO: Implement an equivalent of SimulatorStates::record
 void SimulatorStates::record(CRenderState*& state)
@@ -29,25 +29,6 @@ void SimulatorStates::set_RS(u32 a, u32 b)
     // Register
     State st;
     st.set_RS(a, b);
-    States.push_back(st);
-}
-
-void SimulatorStates::set_TSS(u32 a, u32 b, u32 c)
-{
-    // Search duplicates
-    for (int t = 0; t < int(States.size()); t++)
-    {
-        State& S = States[t];
-        if ((1 == S.type) && (a == S.v1) && (b == S.v2))
-        {
-            States.erase(States.begin() + t);
-            break;
-        }
-    }
-
-    // Register
-    State st;
-    st.set_TSS(a, b, c);
     States.push_back(st);
 }
 
@@ -137,7 +118,6 @@ void SimulatorStates::UpdateDesc(gvk::RasterizerDesc& desc) const
             }
         }
 
-        // Texture stage states (case 1) have no equivalent: shaders do that work.
     }
 }
 
@@ -435,4 +415,4 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
     }
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

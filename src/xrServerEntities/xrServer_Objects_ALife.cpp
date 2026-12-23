@@ -131,11 +131,6 @@ void CSE_ALifeObject::STATE_Read(NET_Packet& tNetPacket, u16 size)
         else
         {
             tNetPacket.r_u8();
-            /**
-            u8                  l_ucTemp;
-            tNetPacket.r_u8     (l_ucTemp);
-            m_spawn_probability = (float)l_ucTemp;
-            **/
         }
         if (m_wVersion < 83)
         {
@@ -922,8 +917,6 @@ bool CSE_ALifeObjectProjector::used_ai_locations() const /* noexcept */ { return
 
 CSE_ALifeSchedulable::CSE_ALifeSchedulable(LPCSTR caSection)
 {
-    m_tpCurrentBestWeapon = nullptr;
-    m_tpBestDetector = nullptr;
     m_schedule_counter = u64(-1);
 }
 

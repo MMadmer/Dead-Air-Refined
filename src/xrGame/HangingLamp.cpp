@@ -95,9 +95,6 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     R_ASSERT(lamp);
     inherited::net_Spawn(DC);
 
-    // set bone id
-    //	CInifile* pUserData		= K->LL_UserData();
-    //	R_ASSERT3				(pUserData,"Empty HangingLamp user data!",lamp->get_visual());
     xr_delete(CForm);
     if (Visual())
     {

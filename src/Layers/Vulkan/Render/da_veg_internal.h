@@ -14,7 +14,7 @@
 #include <atomic>
 #include <functional>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class dxRender_Visual;
@@ -574,4 +574,4 @@ u64 kind_of(const Census& C, const Candidate& c, const KindMap& kinds, const std
 }
 
 } // namespace da_veg
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

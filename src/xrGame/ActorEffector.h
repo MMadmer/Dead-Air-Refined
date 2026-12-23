@@ -25,7 +25,7 @@ public:
     }
 };
 
-using GET_KOEFF_FUNC = fastdelegate::FastDelegate0<float>;
+using GET_KOEFF_FUNC = Delegate<float()>;
 
 void AddEffector(CActor* A, int type, const shared_str& sect_name);
 void AddEffector(CActor* A, int type, const shared_str& sect_name, float factor);

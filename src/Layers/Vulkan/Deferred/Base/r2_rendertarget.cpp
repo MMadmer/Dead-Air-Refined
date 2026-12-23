@@ -31,19 +31,19 @@
 // Ripple-field resolution the preset picked (0 = the analytic ring path only): the target pair
 // is created at that size, so a preset change takes effect on renderer restart like the rest of
 // the create-time ladder. Defined in xr_ioc_cmd.cpp - both DLLs read it.
-extern ENGINE_API int ps_r__water_ripple;
+extern int ps_r__water_ripple;
 // The size the pair was ACTUALLY created at, 0 when none was. Everything that has to agree with
 // the targets - the CPU's ripple window, the sim's own texel count - reads this one and not the
 // wish above, which a live preset change moves out from under them.
-extern ENGINE_API int ps_r__water_ripple_active;
+extern int ps_r__water_ripple_active;
 // The visor's drop field, and the width it was actually created at. Same contract as the ripple
 // pair above: the ladder is read once, here, and everything that has to agree with the target
 // reads back what was made rather than what the console currently wishes for.
-extern ENGINE_API int ps_r__visor_drops;
-extern ENGINE_API int ps_r__visor_drops_active;
-extern ECORE_API int ps_r2_lenswater;
+extern int ps_r__visor_drops;
+extern int ps_r__visor_drops_active;
+extern int ps_r2_lenswater;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IReader* open_shader(pcstr shader);
 
@@ -51,43 +51,6 @@ IReader* open_shader(pcstr shader);
 // managed there and only bracketed here.
 extern void da_water_field_create_placeholder();
 extern void da_water_field_release();
-
-void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode eSOM)
-{
-    PIX_EVENT(stencil_optimize);
-
-    // TODO: remove half pixel offset?
-    VERIFY(RImplementation.o.nvstencil);
-    u32 Offset;
-    float _w = float(Device.dwRenderWidth);
-    float _h = float(Device.dwRenderHeight);
-    u32 C = color_rgba(255, 255, 255, 255);
-    FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-    float eps = 0;
-    float _dw = 0.5f;
-    float _dh = 0.5f;
-    pv->set(-_dw, _h - _dh, eps, 1.f, C, 0, 0);
-    pv++;
-    pv->set(-_dw, -_dh, eps, 1.f, C, 0, 0);
-    pv++;
-    pv->set(_w - _dw, _h - _dh, eps, 1.f, C, 0, 0);
-    pv++;
-    pv->set(_w - _dw, -_dh, eps, 1.f, C, 0, 0);
-    pv++;
-    RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-
-    cmd_list.set_Element(s_occq->E[1]);
-
-    switch (eSOM)
-    {
-    case SO_Light: cmd_list.StateManager.SetStencilRef(dwLightMarkerID); break;
-    case SO_Combine: cmd_list.StateManager.SetStencilRef(0x01); break;
-    default: VERIFY(!"CRenderTarget::u_stencil_optimize. switch no default!");
-    }
-
-    cmd_list.set_Geometry(g_combine);
-    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-}
 
 // 2D texgen (texture adjustment matrix)
 void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texgen)
@@ -326,11 +289,11 @@ CRenderTarget::CRenderTarget()
     const auto& options = RImplementation.o;
 
     const u32 SampleCount  = options.msaa ? options.msaa_samples : 1u;
-    const u32 BoundSamples = options.msaa_opt ? 1u : options.msaa_samples;
+    const u32 BoundSamples = 1u;
 
 #ifdef DEBUG
     Msg("MSAA samples = %d", SampleCount);
-    if (options.msaa_opt)
+    if (options.msaa)
         Msg("MSAA_opt = on");
     if (options.gbuffer_opt)
         Msg("gbuffer_opt = on");
@@ -353,7 +316,6 @@ CRenderTarget::CRenderTarget()
     param_color_add.set(0.0f, 0.0f, 0.0f);
 
     dwAccumulatorClearMark = 0;
-    RImplementation.Resources->Evict();
 
     // Blenders
 
@@ -453,40 +415,8 @@ CRenderTarget::CRenderTarget()
             rt_Normal.create(r2_RT_N, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
 
         // select albedo & accum
-        if (options.mrtmixdepth)
-        {
-            // NV50
-            rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount);
-            rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
-        }
-        else
-        {
-            // can't - mix-depth
-            if (options.fp16_blend)
-            {
-                // NV40
-                if (!options.gbuffer_opt)
-                {
-                    rt_Color.create(
-                        r2_RT_albedo, w, h, gvk::FMT_A16B16G16R16F, SampleCount); // expand to full
-                    rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
-                }
-                else
-                {
-                    rt_Color.create(
-                        r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount); // expand to full
-                    rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
-                }
-            }
-            else
-            {
-                // R4xx, no-fp-blend,-> albedo_wo
-                VERIFY(options.albedo_wo);
-                rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount); // normal
-                rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
-                rt_Accumulator_temp.create(r2_RT_accum_temp, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
-            }
-        }
+        rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount);
+        rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
 
         // generic(LDR) RTs
         rt_Generic_0.create(r2_RT_generic0, w, h, gvk::FMT_A8R8G8B8, 1);
@@ -575,32 +505,21 @@ CRenderTarget::CRenderTarget()
         gvk::LegacyFormat surf_format = gvk::FMT_R32F;
 
         Flags32 flags{};
-        if (!options.HW_smap)
-        {
-            flags.flags = CRT::CreateSurface;
-            smapTarget = r2_RT_smap_surf;
-        }
-        else
-        {
-            depth_format = (gvk::LegacyFormat)options.HW_smap_FORMAT;
-            if (options.nullrt) // use nullrt if possible
-                surf_format = (gvk::LegacyFormat)gvk::FourCC('N', 'U', 'L', 'L');
-            else
-                surf_format = gvk::FMT_R5G6B5;
-        }
+        depth_format = options.smap_format;
+        surf_format = gvk::FMT_R5G6B5;
 
         // TODO: OGL: Don't create a color buffer for the shadow map.
 
         // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
         // otherwise - create texture with specified HW_smap_FORMAT
-        const auto num_slices = RImplementation.o.support_rt_arrays ? R__NUM_SUN_CASCADES : 1;
+        const auto num_slices = R__NUM_SUN_CASCADES;
         rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, 1, num_slices, flags);
         // The lamp shadow cache's atlas, in the live map's format so a slot copies into it texel for texel: two
         // 4096 pages, a hundred and twenty-eight 512 faces, 128 MB.
         // Its shader ships with the content: an archive older than the binaries has none, and the lamps keep the
         // stock faces then.
         IReader* smap_cache_ps = open_shader("da_smap_cache.ps");
-        if (options.HW_smap && smap_cache_ps)
+        if (smap_cache_ps)
         {
             rt_smap_cache.create(r2_RT_smap_cache, 8192, 4096, depth_format);
             CBlender_da_smap_cache b_smap_cache;
@@ -626,8 +545,7 @@ CRenderTarget::CRenderTarget()
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
         // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
-        const bool gvk_sun = options.HW_smap && options.support_rt_arrays && !options.msaa && !options.sunfilter &&
-            !options.oldshadowcascades;
+        const bool gvk_sun = !options.msaa;
         if (gvk_sun)
         {
             const u32 blocks = smapsize / 8;
@@ -905,7 +823,7 @@ CRenderTarget::CRenderTarget()
         t_LUM_dest.create(r2_RT_luminance_cur);
 
         // create pool
-        for (u32 it = 0; it < HW.Caps.iGPUNum * 2; it++)
+        for (u32 it = 0; it < std::size(rt_LUM_pool); it++)
         {
             string256 name;
             xr_sprintf(name, "%s_%d", r2_RT_luminance_pool, it);
@@ -1058,7 +976,7 @@ CRenderTarget::~CRenderTarget()
     // Blenders
     if (RImplementation.o.msaa)
     {
-        const u32 bound = RImplementation.o.msaa_opt ? 1 : RImplementation.o.msaa_samples;
+        const u32 bound = RImplementation.o.msaa ? 1 : RImplementation.o.msaa_samples;
 
         for (u32 i = 0; i < bound; ++i)
         {
@@ -1105,4 +1023,4 @@ void CRenderTarget::increment_light_marker(CBackend& cmd_list)
         reset_light_marker(cmd_list, true);
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

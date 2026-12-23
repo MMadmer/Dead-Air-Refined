@@ -14,7 +14,7 @@ using doors::actor;
 using doors::manager;
 using doors::door;
 
-manager::manager(Fbox const& bounding_box) : m_doors(bounding_box, 2.f, 512, 2048) {}
+manager::manager(Fbox const& bounding_box) : m_doors(bounding_box, 2.f) {}
 manager::~manager() { VERIFY2(m_doors.empty(), make_string("there are %d still registered doors", m_doors.size())); }
 door* manager::register_door(CPhysicObject& object)
 {

@@ -3,148 +3,38 @@
 
 #include "Frustum.h"
 
-#include <bit>
-
 //////////////////////////////////////////////////////////////////////
-void CFrustum::fplane::cache()
+void CFrustum::set(const size_t index, const Fplane& plane)
 {
-    if (positive(n.x))
-    {
-        if (positive(n.y))
-        {
-            if (positive(n.z))
-                aabb_overlap_id = 0;
-            else
-                aabb_overlap_id = 1;
-        }
-        else
-        {
-            if (positive(n.z))
-                aabb_overlap_id = 2;
-            else
-                aabb_overlap_id = 3;
-        }
-    }
-    else
-    {
-        if (positive(n.y))
-        {
-            if (positive(n.z))
-                aabb_overlap_id = 4;
-            else
-                aabb_overlap_id = 5;
-        }
-        else
-        {
-            if (positive(n.z))
-                aabb_overlap_id = 6;
-            else
-                aabb_overlap_id = 7;
-        }
-    }
+    planes[index] = plane;
+    PlaneGroup& group = groups[index / 4];
+    const size_t lane = index % 4;
+    group.x[lane] = plane.n.x;
+    group.y[lane] = plane.n.y;
+    group.z[lane] = plane.n.z;
+    group.d[lane] = plane.d;
 }
+
 void CFrustum::_add(Fplane& P)
 {
     VERIFY(p_count < FRUSTUM_MAXPLANES);
-    planes[p_count].set(P);
-    planes[p_count].cache();
-    p_count++;
+    set(p_count++, P);
 }
+
 void CFrustum::_add(Fvector& P1, Fvector& P2, Fvector& P3)
 {
-    VERIFY(p_count < FRUSTUM_MAXPLANES);
-    planes[p_count].build_precise(P1, P2, P3);
-    planes[p_count].cache();
-    p_count++;
+    Fplane plane;
+    plane.build_precise(P1, P2, P3);
+    _add(plane);
 }
-
-#define mx 0
-#define my 1
-#define mz 2
-#define Mx 3
-#define My 4
-#define Mz 5
-
-XRCDB_API u32 frustum_aabb_remap[8][6] =
-{
-    {Mx, My, Mz, mx, my, mz}, {Mx, My, mz, mx, my, Mz},
-    {Mx, my, Mz, mx, My, mz}, {Mx, my, mz, mx, My, Mz},
-    {mx, My, Mz, Mx, my, mz}, {mx, My, mz, Mx, my, Mz},
-    {mx, my, Mz, Mx, My, mz}, {mx, my, mz, Mx, My, Mz}
-};
-
-#undef mx
-#undef my
-#undef mz
-#undef Mx
-#undef My
-#undef Mz
 
 //////////////////////////////////////////////////////////////////////
-bool CFrustum::testSphere_dirty(const Fvector& c, float r) const
-{
-    switch (p_count)
-    {
-    case 12:
-        if (planes[11].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 11:
-        if (planes[10].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 10:
-        if (planes[9].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 9:
-        if (planes[8].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 8:
-        if (planes[7].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 7:
-        if (planes[6].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 6:
-        if (planes[5].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 5:
-        if (planes[4].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 4:
-        if (planes[3].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 3:
-        if (planes[2].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 2:
-        if (planes[1].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 1:
-        if (planes[0].classify(c) > r)
-            return FALSE;
-        [[fallthrough]];
-    case 0: break;
-    default: NODEFAULT;
-    }
-    return TRUE;
-}
-
 bool CFrustum::testPolyInside_dirty(Fvector* p, size_t count) const
 {
     Fvector* e = p + count;
     for (u32 i = 0; i < p_count; i++)
     {
-        const fplane& P = planes[i];
+        const Fplane& P = planes[i];
         for (Fvector* I = p; I != e; I++)
             if (P.classify(*I) > 0)
                 return false;
@@ -166,20 +56,15 @@ void CFrustum::CreateFromPoints(Fvector* p, size_t count, Fvector& COP)
 
 void CFrustum::CreateFromPlanes(Fplane* p, size_t count)
 {
-    for (size_t k = 0; k < count; k++)
-        planes[k].set(p[k]);
-
+    p_count = 0;
     for (size_t i = 0; i < count; i++)
     {
-        float denom = 1.0f / planes[i].n.magnitude(); // Get magnitude of Vector
-        planes[i].n.x *= denom;
-        planes[i].n.y *= denom;
-        planes[i].n.z *= denom;
-        planes[i].d *= denom;
-        planes[i].cache();
+        const float denom = 1.0f / p[i].n.magnitude();
+        Fplane plane;
+        plane.n.set(p[i].n.x * denom, p[i].n.y * denom, p[i].n.z * denom);
+        plane.d = p[i].d * denom;
+        _add(plane);
     }
-
-    p_count = count;
 }
 
 void CFrustum::CreateFromPortal(sPoly* poly, Fvector& vPN, Fvector& vBase, Fmatrix& mFullXFORM)
@@ -273,7 +158,7 @@ void CFrustum::CreateOccluder(Fvector* p, size_t count, Fvector& vBase, CFrustum
     for (size_t i = 0; i < clip.p_count; i++)
     {
         // classify all points relative to plane #i
-        fplane& P = clip.planes[i];
+        const Fplane& P = clip.planes[i];
         for (size_t j = 0; j < count; j++)
             cls[j] = _abs(P.classify(p[j]));
 
@@ -316,7 +201,7 @@ sPoly* CFrustum::ClipPoly(sPoly& S, sPoly& D) const
     for (u32 i = 0; i < p_count; i++)
     {
         // cache plane and swap lists
-        const fplane& P = planes[i];
+        const Fplane& P = planes[i];
         std::swap(src, dest);
         dest->clear();
 
@@ -399,73 +284,24 @@ void CFrustum::CreateFromMatrix(Fmatrix& M, u32 mask)
     VERIFY(_valid(M));
     p_count = 0;
 
-    // Left clipping plane
+    const Fvector4 w{ M._14, M._24, M._34, M._44 };
+    const auto add = [this](const float x, const float y, const float z, const float d) {
+        const float denom = 1.0f / Fvector{ x, y, z }.magnitude();
+        Fplane plane;
+        plane.n.set(x * denom, y * denom, z * denom);
+        plane.d = d * denom;
+        _add(plane);
+    };
     if (mask & FRUSTUM_P_LEFT)
-    {
-        planes[p_count].n.x = -(M._14 + M._11);
-        planes[p_count].n.y = -(M._24 + M._21);
-        planes[p_count].n.z = -(M._34 + M._31);
-        planes[p_count].d = -(M._44 + M._41);
-        p_count++;
-    }
-
-    // Right clipping plane
+        add(-(w.x + M._11), -(w.y + M._21), -(w.z + M._31), -(w.w + M._41));
     if (mask & FRUSTUM_P_RIGHT)
-    {
-        planes[p_count].n.x = -(M._14 - M._11);
-        planes[p_count].n.y = -(M._24 - M._21);
-        planes[p_count].n.z = -(M._34 - M._31);
-        planes[p_count].d = -(M._44 - M._41);
-        p_count++;
-    }
-
-    // Top clipping plane
+        add(-(w.x - M._11), -(w.y - M._21), -(w.z - M._31), -(w.w - M._41));
     if (mask & FRUSTUM_P_TOP)
-    {
-        planes[p_count].n.x = -(M._14 - M._12);
-        planes[p_count].n.y = -(M._24 - M._22);
-        planes[p_count].n.z = -(M._34 - M._32);
-        planes[p_count].d = -(M._44 - M._42);
-        p_count++;
-    }
-
-    // Bottom clipping plane
+        add(-(w.x - M._12), -(w.y - M._22), -(w.z - M._32), -(w.w - M._42));
     if (mask & FRUSTUM_P_BOTTOM)
-    {
-        planes[p_count].n.x = -(M._14 + M._12);
-        planes[p_count].n.y = -(M._24 + M._22);
-        planes[p_count].n.z = -(M._34 + M._32);
-        planes[p_count].d = -(M._44 + M._42);
-        p_count++;
-    }
-
-    // Far clipping plane
+        add(-(w.x + M._12), -(w.y + M._22), -(w.z + M._32), -(w.w + M._42));
     if (mask & FRUSTUM_P_FAR)
-    {
-        planes[p_count].n.x = -(M._14 - M._13);
-        planes[p_count].n.y = -(M._24 - M._23);
-        planes[p_count].n.z = -(M._34 - M._33);
-        planes[p_count].d = -(M._44 - M._43);
-        p_count++;
-    }
-
-    // Near clipping plane
+        add(-(w.x - M._13), -(w.y - M._23), -(w.z - M._33), -(w.w - M._43));
     if (mask & FRUSTUM_P_NEAR)
-    {
-        planes[p_count].n.x = -(M._14 + M._13);
-        planes[p_count].n.y = -(M._24 + M._23);
-        planes[p_count].n.z = -(M._34 + M._33);
-        planes[p_count].d = -(M._44 + M._43);
-        p_count++;
-    }
-
-    for (u32 i = 0; i < p_count; i++)
-    {
-        float denom = 1.0f / planes[i].n.magnitude(); // Get magnitude of Vector
-        planes[i].n.x *= denom;
-        planes[i].n.y *= denom;
-        planes[i].n.z *= denom;
-        planes[i].d *= denom;
-        planes[i].cache();
-    }
+        add(-(w.x + M._13), -(w.y + M._23), -(w.z + M._33), -(w.w + M._43));
 }

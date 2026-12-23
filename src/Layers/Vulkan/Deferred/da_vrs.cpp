@@ -10,7 +10,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 int ps_r__vrs_passes = (1 << int(VrsPass::Count)) - 1;
 float ps_r__vrs_edge = 1.f;
@@ -98,4 +98,4 @@ da_vrs_pause::~da_vrs_pause()
     if (m_held)
         m_cmd_list.set_ShadingRate(m_base, m_combiner, m_image);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

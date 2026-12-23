@@ -57,7 +57,7 @@ CStalkerCombatPlanner::CStalkerCombatPlanner(CAI_Stalker* object, LPCSTR action_
 CStalkerCombatPlanner::~CStalkerCombatPlanner()
 {
     CAI_Stalker::on_best_cover_changed_delegate temp;
-    temp.bind(this, &CStalkerCombatPlanner::on_best_cover_changed);
+    temp = MakeDelegate<&CStalkerCombatPlanner::on_best_cover_changed>(this);
     object().unsubscribe_on_best_cover_changed(temp);
 }
 
@@ -90,7 +90,7 @@ void CStalkerCombatPlanner::setup(CAI_Stalker* object, CPropertyStorage* storage
     add_actions();
 
     CAI_Stalker::on_best_cover_changed_delegate temp;
-    temp.bind(this, &CStalkerCombatPlanner::on_best_cover_changed);
+    temp = MakeDelegate<&CStalkerCombatPlanner::on_best_cover_changed>(this);
     this->object().subscribe_on_best_cover_changed(temp);
 
     object->movement().property_storage(storage);

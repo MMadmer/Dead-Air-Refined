@@ -2,7 +2,7 @@
 #include "SamplerStateCache.h"
 #include "Layers/Vulkan/Backend/StateUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using StateUtils::operator==;
 
@@ -307,4 +307,4 @@ void CSamplerStateCache::SetMipLODBias(float uiMipLODBias)
     }
     InvalidateBoundArrays();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -13,17 +13,17 @@
 #include "pure.h"
 
 // refs
-class ENGINE_API CCameraManager;
-class ENGINE_API CCursor;
-class ENGINE_API CCustomHUD;
-class ENGINE_API ISpatial;
+class CCameraManager;
+class CCursor;
+class CCustomHUD;
+class ISpatial;
 namespace Feel
 {
-class ENGINE_API Sound;
+class Sound;
 }
 
 //-----------------------------------------------------------------------------------------------------------
-class ENGINE_API IGame_Level : public IInputReceiver,
+class IGame_Level : public IInputReceiver,
                                public pureRender,
                                public pureFrame,
                                public IEventReceiver
@@ -86,8 +86,6 @@ public:
     virtual bool Load_GameSpecific_Before() { return true; }; // before object loading
     virtual bool Load_GameSpecific_After() { return true; }; // after object loading
     virtual void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) = 0;
-    virtual void Load_GameSpecific_CFORM_Serialize(IWriter& writer) = 0;
-    virtual bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) = 0;
     virtual void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) = 0;
 
     void OnFrame() override;
@@ -128,10 +126,10 @@ public:
 };
 
 //-----------------------------------------------------------------------------------------------------------
-extern ENGINE_API IGame_Level* g_pGameLevel;
+extern IGame_Level* g_pGameLevel;
 // The level whose world the renderer holds: the game's level, or the level a main menu screen stands on, never
 // both. What draws or asks the world - its collision, its terrain, its name, its clock for the weather - reads
 // this one; what is about the game - its objects, the player, the HUD - reads g_pGameLevel.
-extern ENGINE_API IGame_Level* g_pWorld;
+extern IGame_Level* g_pWorld;
 
 #endif

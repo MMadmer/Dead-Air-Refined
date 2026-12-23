@@ -10,7 +10,7 @@
 
 #include "restricted_object.h"
 #include "detail_path_manager_space.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 #include "xrCore/_vector2.h"
 #include "xrCommon/xr_vector.h"
 
@@ -75,7 +75,7 @@ private:
     CRestrictedObject* m_restricted_object;
 
 public:
-    using VELOCITIES = AssociativeVector<u32, STravelParams>;
+    using VELOCITIES = xr_flat_map<u32, STravelParams>;
 
 protected:
     VELOCITIES m_movement_params;

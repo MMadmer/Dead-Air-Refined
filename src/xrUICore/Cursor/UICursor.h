@@ -3,7 +3,7 @@
 class CUIWindow;
 class CUIStatic;
 
-class XRUICORE_API CUICursor : public pureRender, public CDeviceResetNotifier, public CUIResetNotifier
+class CUICursor : public pureRender, public CDeviceResetNotifier, public CUIResetNotifier
 {
     Fvector2 vPos{};
     CUIStatic* m_static{};

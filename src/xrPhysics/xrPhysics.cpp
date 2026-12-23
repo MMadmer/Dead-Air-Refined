@@ -2,7 +2,6 @@
 //
 
 #include "StdAfx.h"
-#include "xrPhysics.h"
 #include <ode/memory.h>
 
 static void* ode_alloc(size_t size) { return xr_malloc(size); }

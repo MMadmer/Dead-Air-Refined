@@ -6,12 +6,12 @@
 #include "ParticleEffect.h"
 #include <memory>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CFluidData;
 }
 
-namespace xray::render::RENDER_NAMESPACE::PS
+namespace xray::render::PS
 {
 // A fire that burns as a simulated volume instead of a sprite flipbook: a combusting fluid on a grid of the fire's own
 // (the 3D fluid backend), marched in a pixel shader, and the smoke that leaves the grid's box carried on as a thin
@@ -199,4 +199,4 @@ public:
     float GetTimeLimit() override { return m_preset && m_preset->blast ? m_preset->bl_duration : -1.f; }
     u32 ParticlesCount() override { return u32(m_puffs.size()); }
 };
-} // namespace xray::render::RENDER_NAMESPACE::PS
+} // namespace xray::render::PS

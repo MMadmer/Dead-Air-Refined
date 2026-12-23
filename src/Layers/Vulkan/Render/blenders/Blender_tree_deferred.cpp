@@ -4,7 +4,7 @@
 #include "Blender_tree.h"
 #include "uber_deffer.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_Tree::CBlender_Tree()
 {
@@ -93,4 +93,4 @@ void CBlender_Tree::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

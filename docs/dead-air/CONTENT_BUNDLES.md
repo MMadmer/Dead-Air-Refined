@@ -62,7 +62,7 @@ and reports a redirected `$arch_dir$` instead of entering that loop.
 ### A game on another fs config
 
 An engine started with `-fsltx <file>` whose folder is not the application folder (the folder of
-`xrCore.dll`; `CLocatorAPI::fs_config_elsewhere`) runs that config against the installation and
+`xrEngine.exe`; `CLocatorAPI::fs_config_elsewhere`) runs that config against the installation and
 writes nothing into the installation. A start without `-fsltx`, or with one naming a file in the
 application folder, is the installation's own and keeps every rule above.
 
@@ -77,15 +77,13 @@ application folder, is the installation's own and keeps every rule above.
 | A plain relative root in the config (`appdata\`) | the working folder's | the config's folder |
 | Early crash reports, before the filesystem is up | `<working folder>\session_reports` | `<config folder>\session_reports`; afterwards both use `$app_data_root$\session_reports` |
 
-The engine says it can in the version resource of every program that implements it: the string
-`EngineAbilities` of `xrEngine.exe`, `xrEngine.dll` (the quoted `-fsltx`), `xrCore.dll` (the
-config elsewhere, the paths) and `xrGame.dll` (the content service, the update check) lists
+The engine says it can in its version resource: the string `EngineAbilities` of `xrEngine.exe` lists
 `fsltx-in-place` (this table), `long-paths` (below) and `level-pieces` (`XMS_ARCHITECTURE.md`
 8.3), space-separated
-(`src/xrCore/ProductVersion.h`, `DAR_ENGINE_ABILITIES`; the libraries' resource is
-`src/xrCore/ModuleVersion.rc2`). A tool reads them without starting the game and takes a word as
-present only when all four state it: a library of an older build beside a newer engine - a mixed
-installation - is one that cannot. A word is added, never changed or removed.
+(`src/xrCore/ProductVersion.h`, `DAR_ENGINE_ABILITIES`). A tool reads them without starting the
+game. Before 1.7.0 the engine was several files, and `xrEngine.dll`, `xrCore.dll` and `xrGame.dll`
+stated the words too: a tool takes a word as present only when the program and each of these that
+lies beside it state it. A word is added, never changed or removed.
 
 The path limit: the engine is long-path aware (`longPathAware` in its manifest), and a path
 below the config's roots may be as long as the file system's buffers, `string_path`: 519
@@ -329,10 +327,8 @@ converting a crash into the repair path. Non-bundle archives keep the old assert
 `ProcessArchive` under several spellings of its path and a refused file never enters
 `m_archives`, where the usual duplicate check lives.
 
-Only four symbols cross the DLL boundary into xrGame — `ManifestLoaded`, `Skipped`,
-`SkipReasons` and `MetaDirectory` — and `src/xrCore/xrCore.def` carries them as hand-written
-decorated names with fixed ordinals. Adding an export means appending a new ordinal, never
-renumbering; the gate itself stays internal to xrCore, and xrGame gets the manifest parser and
+The game asks the gate four things only: `ManifestLoaded`, `Skipped`, `SkipReasons` and
+`MetaDirectory`. The rest of it stays internal to xrCore, and xrGame gets the manifest parser and
 the hashing from `xrContentSync` instead.
 
 ### Mount order

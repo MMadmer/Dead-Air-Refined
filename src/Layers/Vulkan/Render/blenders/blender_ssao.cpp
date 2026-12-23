@@ -3,7 +3,7 @@
 
 #include "blender_ssao.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_SSAO_noMSAA::CBlender_SSAO_noMSAA() { description.CLS = 0; }
 CBlender_SSAO_noMSAA::~CBlender_SSAO_noMSAA() {}
@@ -77,4 +77,4 @@ void CBlender_SSAO_MSAA::Compile(CBlender_Compile& C)
     }
     RImplementation.m_MSAASample = -1;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -28,42 +28,37 @@ public:
         IC CListItem*& next() { return (m_next); }
     };
 
+    // Objects in blocks that never move; what was given back is used again first.
     template <typename T>
     struct CStorage
     {
+        static constexpr size_t BlockSize = 16 * 1024 / sizeof(T);
+
         T* m_free{};
-        u32 m_max_object_count;
-        xr_vector<std::unique_ptr<T, void(*)(T*)>> m_blocks;
-
-        explicit CStorage(u32 max_object_count) : m_max_object_count(max_object_count)
-        {
-            create_block();
-        }
-
-        void create_block()
-        {
-            auto& block = m_blocks.emplace_back(xr_alloc<T>(m_max_object_count), [](T* p) { xr_free(p); });
-            T* b = nullptr;
-            T* i = block.get();
-            T* e = i + m_max_object_count;
-            for (; i != e; b = i, ++i)
-                i->next() = b;
-            m_free = e - 1;
-        }
+        size_t m_used{ BlockSize }; // of the last block
+        xr_vector<std::unique_ptr<T[]>> m_blocks;
 
         T* get_object()
         {
-            if (!m_free)
-                create_block();
-            T* node = m_free;
-            m_free = m_free->next();
-            ZeroMemory(node, sizeof(T));
-            return node;
+            if (T* node = m_free)
+            {
+                m_free = node->next();
+                *node = {};
+                return node;
+            }
+            if (m_used == BlockSize)
+            {
+                m_blocks.push_back(std::make_unique<T[]>(BlockSize));
+                m_used = 0;
+            }
+            return &m_blocks.back()[m_used++];
         }
 
         void clear()
         {
             m_blocks.clear();
+            m_free = nullptr;
+            m_used = BlockSize;
         }
 
         void remove(T*& node)
@@ -82,8 +77,8 @@ protected:
     float m_radius;
     int m_max_depth;
     CQuadNode* m_root;
-    CQuadNodeStorage* m_nodes;
-    CListItemStorage* m_list_items;
+    CQuadNodeStorage m_nodes;
+    CListItemStorage m_list_items;
     size_t m_leaf_count;
 
 protected:
@@ -94,8 +89,7 @@ protected:
     IC void all(xr_vector<_object_type*>& objects, CQuadNode* node, int depth) const;
 
 public:
-    IC CQuadTree(const Fbox& box, float min_cell_size, u32 max_node_count, u32 max_list_item_count);
-    virtual ~CQuadTree();
+    IC CQuadTree(const Fbox& box, float min_cell_size);
     IC void clear();
     IC void insert(_object_type* object);
     IC _object_type* remove(const _object_type* object);

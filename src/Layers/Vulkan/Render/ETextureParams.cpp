@@ -3,7 +3,7 @@
 
 #include "ETextureParams.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -120,4 +120,4 @@ void STextureParams::Save(IWriter& F)
     F.close_chunk();
 }
 
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

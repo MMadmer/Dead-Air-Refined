@@ -1,324 +1,121 @@
 #include "stdafx.h"
-#pragma hdrstop
 
 #include "xrCDB.h"
 
-#include <xmmintrin.h>
+#include <limits>
 
-using namespace CDB;
-using namespace Opcode;
-
-//! This macro quickly finds the min & max values among 3 variables
-#define FINDMINMAX(x0, x1, x2, min, max)\
-    min = max = x0;\
-    if (x1 < min)\
-        min = x1;\
-    if (x1 > max)\
-        max = x1;\
-    if (x2 < min)\
-        min = x2;\
-    if (x2 > max)\
-        max = x2;
-
-//! TO BE DOCUMENTED
-ICF bool planeBoxOverlap(const Point& normal, const float d, const Point& maxbox)
+namespace CDB
 {
-    Point vmin, vmax;
-    for (udword q = 0; q <= 2; q++)
-    {
-        if (((const float*)normal)[q] > 0.0f)
-        {
-            ((float*)vmin)[q] = -((const float*)maxbox)[q];
-            ((float*)vmax)[q] = ((const float*)maxbox)[q];
-        }
-        else
-        {
-            ((float*)vmin)[q] = ((const float*)maxbox)[q];
-            ((float*)vmax)[q] = -((const float*)maxbox)[q];
-        }
-    }
-    if ((normal | vmin) + d > 0.0f)
-        return false;
-    if ((normal | vmax) + d >= 0.0f)
-        return true;
+namespace
+{
+ICF __m128 load(const Fvector& v) { return _mm_setr_ps(v.x, v.y, v.z, 0.f); }
 
-    return false;
+ICF __m128 yzx(__m128 v) { return _mm_shuffle_ps(v, v, _MM_SHUFFLE(3, 0, 2, 1)); }
+ICF __m128 zxy(__m128 v) { return _mm_shuffle_ps(v, v, _MM_SHUFFLE(3, 1, 0, 2)); }
+ICF __m128 absolute(__m128 v) { return _mm_andnot_ps(_mm_set1_ps(-0.f), v); }
+ICF __m128 cross(__m128 a, __m128 b) { return _mm_sub_ps(_mm_mul_ps(yzx(a), zxy(b)), _mm_mul_ps(zxy(a), yzx(b))); }
+
+ICF float dot(__m128 a, __m128 b)
+{
+    const __m128 m = _mm_mul_ps(a, b);
+    return _mm_cvtss_f32(_mm_add_ss(_mm_add_ss(m, _mm_shuffle_ps(m, m, _MM_SHUFFLE(1, 1, 1, 1))), _mm_movehl_ps(m, m)));
 }
 
-//! TO BE DOCUMENTED
-#define AXISTEST_X01(a, b, fa, fb)\
-    min = a * v0.y - b * v0.z;\
-    max = a * v2.y - b * v2.z;\
-    if (min > max)\
-    {\
-        const float tmp = max;\
-        max = min;\
-        min = tmp;\
-    }\
-    rad = fa * extents.y + fb * extents.z;\
-    if (min > rad || max < -rad)\
-        return false;
-
-//! TO BE DOCUMENTED
-#define AXISTEST_X2(a, b, fa, fb)\
-    min = a * v0.y - b * v0.z;\
-    max = a * v1.y - b * v1.z;\
-    if (min > max)\
-    {\
-        const float tmp = max;\
-        max = min;\
-        min = tmp;\
-    }\
-    rad = fa * extents.y + fb * extents.z;\
-    if (min > rad || max < -rad)\
-        return false;
-
-//! TO BE DOCUMENTED
-#define AXISTEST_Y02(a, b, fa, fb)\
-    min = b * v0.z - a * v0.x;\
-    max = b * v2.z - a * v2.x;\
-    if (min > max)\
-    {\
-        const float tmp = max;\
-        max = min;\
-        min = tmp;\
-    }\
-    rad = fa * extents.x + fb * extents.z;\
-    if (min > rad || max < -rad)\
-        return false;
-
-//! TO BE DOCUMENTED
-#define AXISTEST_Y1(a, b, fa, fb)\
-    min = b * v0.z - a * v0.x;\
-    max = b * v1.z - a * v1.x;\
-    if (min > max)\
-    {\
-        const float tmp = max;\
-        max = min;\
-        min = tmp;\
-    }\
-    rad = fa * extents.x + fb * extents.z;\
-    if (min > rad || max < -rad)\
-        return false;
-
-//! TO BE DOCUMENTED
-#define AXISTEST_Z12(a, b, fa, fb)\
-    min = a * v1.x - b * v1.y;\
-    max = a * v2.x - b * v2.y;\
-    if (min > max)\
-    {\
-        const float tmp = max;\
-        max = min;\
-        min = tmp;\
-    }\
-    rad = fa * extents.x + fb * extents.y;\
-    if (min > rad || max < -rad)\
-        return false;
-
-//! TO BE DOCUMENTED
-#define AXISTEST_Z0(a, b, fa, fb)\
-    min = a * v0.x - b * v0.y;\
-    max = a * v1.x - b * v1.y;\
-    if (min > max)\
-    {\
-        const float tmp = max;\
-        max = min;\
-        min = tmp;\
-    }\
-    rad = fa * extents.x + fb * extents.y;\
-    if (min > rad || max < -rad)\
-        return false;
+ICF bool any(__m128 mask) { return (_mm_movemask_ps(mask) & 7) != 0; }
 
 template <bool bClass3, bool bFirst>
 class box_collider
 {
-public:
-    COLLIDER* dest;
-    TRI* tris;
-    Fvector* verts;
+    COLLIDER& dest;
+    const TRI* const tris;
+    const Fvector* const verts;
 
-    Fvector b_min, b_max;
-    Point center, extents;
+    const __m128 center, extents;
+    __m128 lo[3], hi[3];
 
-    // The query box as SSE lanes, lane 3 pushed to the infinities so the packed compare
-    // below can ignore it without a mask.
-    __m128 q_min, q_max;
-
-    Point mLeafVerts[3];
-
-    IC void _init(COLLIDER* CL, Fvector* V, TRI* T, const Fvector& C, const Fvector& E)
+    // Whether an axis square to an edge and to a side of the box parts the two. `a` and `b` are the ends of the triangle
+    // on such an axis: the ends of the edge itself lie on one point of it.
+    ICF bool parted(__m128 edge, __m128 a, __m128 b) const
     {
-        dest = CL;
-        verts = V;
-        tris = T;
-        center = Point(C.x, C.y, C.z);
-        extents = Point(E.x, E.y, E.z);
-        b_min.sub(C, E);
-        b_max.add(C, E);
-        q_min = _mm_setr_ps(b_min.x, b_min.y, b_min.z, -std::numeric_limits<float>::infinity());
-        q_max = _mm_setr_ps(b_max.x, b_max.y, b_max.z, std::numeric_limits<float>::infinity());
+        const __m128 pa = cross(a, edge), pb = cross(b, edge);
+        const __m128 along = absolute(edge);
+        const __m128 reach = _mm_add_ps(_mm_mul_ps(zxy(along), yzx(extents)), _mm_mul_ps(yzx(along), zxy(extents)));
+        return any(_mm_or_ps(_mm_cmpgt_ps(_mm_min_ps(pa, pb), reach),
+            _mm_cmplt_ps(_mm_max_ps(pa, pb), _mm_sub_ps(_mm_setzero_ps(), reach))));
     }
-    // Six dependent scalar compares become two packed ones. mCenter and mExtents are
-    // adjacent Points inside the node, so each 4-float load stays inside it; lane 3 picks
-    // up the neighbouring float and cannot decide the result, because the query lanes
-    // there are the infinities.
-    ICF bool _box(const CollisionAABB& bb) const
+
+    ICF bool overlaps(const TRI& T) const
     {
-        const __m128 CN = _mm_loadu_ps(&bb.mCenter.x);
-        const __m128 EX = _mm_loadu_ps(&bb.mExtents.x);
-        const __m128 lo = _mm_sub_ps(CN, EX);
-        const __m128 hi = _mm_add_ps(CN, EX);
-        const __m128 miss = _mm_or_ps(_mm_cmplt_ps(q_max, lo), _mm_cmpgt_ps(q_min, hi));
-        return 0 == _mm_movemask_ps(miss);
-    };
-    ICF bool _tri()
-    {
-        // move everything so that the boxcenter is in (0,0,0)
-        Point v0, v1, v2;
-        v0.x = mLeafVerts[0].x - center.x;
-        v1.x = mLeafVerts[1].x - center.x;
-        v2.x = mLeafVerts[2].x - center.x;
+        const __m128 v0 = _mm_sub_ps(load(verts[T.verts[0]]), center);
+        const __m128 v1 = _mm_sub_ps(load(verts[T.verts[1]]), center);
+        const __m128 v2 = _mm_sub_ps(load(verts[T.verts[2]]), center);
 
-        // First, test overlap in the {x,y,z}-directions
-        {
-            float min, max;
-            // Find min, max of the triangle in x-direction, and test for overlap in X
-            FINDMINMAX(v0.x, v1.x, v2.x, min, max);
-            if (min > extents.x || max < -extents.x)
-                return false;
-            // Same for Y
-            v0.y = mLeafVerts[0].y - center.y;
-            v1.y = mLeafVerts[1].y - center.y;
-            v2.y = mLeafVerts[2].y - center.y;
-
-            FINDMINMAX(v0.y, v1.y, v2.y, min, max);
-            if (min > extents.y || max < -extents.y)
-                return false;
-
-            // Same for Z
-            v0.z = mLeafVerts[0].z - center.z;
-            v1.z = mLeafVerts[1].z - center.z;
-            v2.z = mLeafVerts[2].z - center.z;
-            FINDMINMAX(v0.z, v1.z, v2.z, min, max);
-            if (min > extents.z || max < -extents.z)
-                return false;
-        }
-
-        // 2) Test if the box intersects the plane of the triangle
-        // compute plane equation of triangle: normal*x+d=0
-        // ### could be precomputed since we use the same leaf triangle several times
-        const Point e0 = v1 - v0;
-        const Point e1 = v2 - v1;
-        const Point normal = e0 ^ e1;
-        const float d = -normal | v0;
-        if (!planeBoxOverlap(normal, d, extents))
+        // The triangle's own box.
+        if (any(_mm_or_ps(_mm_cmpgt_ps(_mm_min_ps(_mm_min_ps(v0, v1), v2), extents),
+                _mm_cmplt_ps(_mm_max_ps(_mm_max_ps(v0, v1), v2), _mm_sub_ps(_mm_setzero_ps(), extents)))))
             return false;
 
-        // 3) "Class III" tests
+        // Its plane.
+        const __m128 e0 = _mm_sub_ps(v1, v0), e1 = _mm_sub_ps(v2, v1);
+        const __m128 normal = cross(e0, e1);
+        if (std::abs(dot(normal, v0)) > dot(absolute(normal), extents))
+            return false;
+
         if constexpr (bClass3)
         {
-            float rad;
-            float min, max;
-            // compute triangle edges
-            // - edges lazy evaluated to take advantage of early exits
-            // - fabs precomputed (half less work, possible since extents are always >0)
-            // - customized macros to take advantage of the null component
-            // - axis vector3 discarded, possibly saves useless movs
-
-            const float fey0 = _abs(e0.y);
-            const float fez0 = _abs(e0.z);
-            AXISTEST_X01(e0.z, e0.y, fez0, fey0);
-            const float fex0 = _abs(e0.x);
-            AXISTEST_Y02(e0.z, e0.x, fez0, fex0);
-            AXISTEST_Z12(e0.y, e0.x, fey0, fex0);
-
-            const float fey1 = _abs(e1.y);
-            const float fez1 = _abs(e1.z);
-            AXISTEST_X01(e1.z, e1.y, fez1, fey1);
-            const float fex1 = _abs(e1.x);
-            AXISTEST_Y02(e1.z, e1.x, fez1, fex1);
-            AXISTEST_Z0(e1.y, e1.x, fey1, fex1);
-
-            const Point e2 = mLeafVerts[0] - mLeafVerts[2];
-            const float fey2 = _abs(e2.y);
-            const float fez2 = _abs(e2.z);
-            AXISTEST_X2(e2.z, e2.y, fez2, fey2);
-            const float fex2 = _abs(e2.x);
-            AXISTEST_Y1(e2.z, e2.x, fez2, fex2);
-            AXISTEST_Z12(e2.y, e2.x, fey2, fex2);
+            if (parted(e0, v0, v2) || parted(e1, v0, v2) || parted(_mm_sub_ps(v0, v2), v0, v1))
+                return false;
         }
         return true;
     }
-    void _prim(u32 prim)
+
+public:
+    box_collider(COLLIDER& dest, const Fvector* verts, const TRI* tris, const Fvector& c, const Fvector& e)
+        : dest(dest), tris(tris), verts(verts), center(load(c)), extents(load(e))
     {
-        TRI& T = tris[prim];
-        Fvector& v0 = verts[T.verts[0]];
-        mLeafVerts[0].x = v0.x;
-        mLeafVerts[0].y = v0.y;
-        mLeafVerts[0].z = v0.z;
-        Fvector& v1 = verts[T.verts[1]];
-        mLeafVerts[1].x = v1.x;
-        mLeafVerts[1].y = v1.y;
-        mLeafVerts[1].z = v1.z;
-        Fvector& v2 = verts[T.verts[2]];
-        mLeafVerts[2].x = v2.x;
-        mLeafVerts[2].y = v2.y;
-        mLeafVerts[2].z = v2.z;
-        if (!_tri())
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            lo[axis] = _mm_set1_ps(c[axis] - e[axis]);
+            hi[axis] = _mm_set1_ps(c[axis] + e[axis]);
+        }
+    }
+
+    ICF u32 meets(const Node& node) const
+    {
+        const Node::Boxes boxes = node.boxes();
+        const auto within = [&](int axis) {
+            const __m128 origin = _mm_set1_ps(node.origin[axis]), step = _mm_set1_ps(node.step[axis]);
+            return _mm_and_ps(_mm_cmple_ps(_mm_add_ps(origin, _mm_mul_ps(boxes.lo[axis], step)), hi[axis]),
+                _mm_cmpge_ps(_mm_add_ps(origin, _mm_mul_ps(boxes.hi[axis], step)), lo[axis]));
+        };
+        return node.branches(_mm_and_ps(_mm_and_ps(within(0), within(1)), within(2)));
+    }
+
+    ICF bool done() const { return bFirst && dest.r_count(); }
+
+    ICF void triangle(u32 number)
+    {
+        const TRI& T = tris[number];
+        if (!overlaps(T))
             return;
-        RESULT& R = dest->r_add();
-        R.id = prim;
-        R.verts[0] = v0;
-        R.verts[1] = v1;
-        R.verts[2] = v2;
+        RESULT& R = dest.r_add();
+        R.id = int(number);
+        R.verts[0] = verts[T.verts[0]];
+        R.verts[1] = verts[T.verts[1]];
+        R.verts[2] = verts[T.verts[2]];
         R.dummy = T.dummy;
     }
-    void _stab(const AABBNoLeafNode* node)
-    {
-        // Actual box-box test
-        if (!_box(node->mAABB))
-            return;
-
-        // 1st chield
-        if (node->HasLeaf())
-            _prim(node->GetPrimitive());
-        else
-            _stab(node->GetPos());
-
-        // Early exit for "only first"
-        if constexpr (bFirst)
-        {
-            if (dest->r_count())
-                return;
-        }
-
-        // 2nd chield
-        if (node->HasLeaf2())
-            _prim(node->GetPrimitive2());
-        else
-            _stab(node->GetNeg());
-    }
 };
+} // namespace
 
-template <bool bClass3, bool bFirst>
-ICF void box_run(
-    COLLIDER* dest, Fvector* V, TRI* T, const AABBNoLeafNode* N, const Fvector& center, const Fvector& dim)
+void COLLIDER::box_query(u32 box_mode, const MODEL* model, const Fvector& center, const Fvector& extents)
 {
-    box_collider<bClass3, bFirst> BC;
-    BC._init(dest, V, T, center, dim);
-    BC._stab(N);
-}
-
-void COLLIDER::box_query(u32 box_mode, const MODEL* m_def, const Fvector& b_center, const Fvector& b_dim)
-{
-    m_def->syncronize();
-
     r_clear();
-    if (m_def->terrain)
+    if (model->terrain)
     {
         // (The tree after it: "only first" is any one of both.)
         vox_box_query(
-            m_def->terrain, &b_center.x, &b_dim.x,
+            model->terrain, &center.x, &extents.x,
             [](void* ctx, const vox_hit* hits, uint32_t count) {
                 COLLIDER& dest = *static_cast<COLLIDER*>(ctx);
                 for (u32 i = 0; i < count; ++i)
@@ -337,20 +134,17 @@ void COLLIDER::box_query(u32 box_mode, const MODEL* m_def, const Fvector& b_cent
             return;
         }
     }
-    if (!m_def->tree)
+    const Node* nodes = model->tree.root();
+    if (!nodes)
         return;
 
-    // Get nodes
-    const AABBNoLeafTree* T = (const AABBNoLeafTree*)m_def->tree->GetTree();
-    const AABBNoLeafNode* N = T->GetNodes();
-
-    // One switch instead of a two-level if tree: same instantiations, mode bits read once.
-    const u32 sel = ((box_mode & OPT_FULL_TEST) ? 1u : 0u) | ((box_mode & OPT_ONLYFIRST) ? 2u : 0u);
-    switch (sel)
-    {
-    case 0: box_run<false, false>(this, m_def->verts, m_def->tris, N, b_center, b_dim); break;
-    case 1: box_run<true, false>(this, m_def->verts, m_def->tris, N, b_center, b_dim); break;
-    case 2: box_run<false, true>(this, m_def->verts, m_def->tris, N, b_center, b_dim); break;
-    default: box_run<true, true>(this, m_def->verts, m_def->tris, N, b_center, b_dim); break;
-    }
+    const auto run = [&]<bool Class3, bool First>() {
+        box_collider<Class3, First> collider(*this, model->verts, model->tris, center, extents);
+        walk(nodes, collider);
+    };
+    if (box_mode & OPT_FULL_TEST)
+        box_mode & OPT_ONLYFIRST ? run.operator()<true, true>() : run.operator()<true, false>();
+    else
+        box_mode & OPT_ONLYFIRST ? run.operator()<false, true>() : run.operator()<false, false>();
 }
+} // namespace CDB

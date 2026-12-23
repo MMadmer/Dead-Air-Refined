@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
 {
@@ -16,7 +16,6 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
     cmd_list.set_xform_view(Device.mView);
     cmd_list.set_xform_project(da_jitter_project(Device.mProject));
     bIntersect = enable_scissor(L);
-    enable_dbt_bounds(L);
 
     // *****************************	Minimize overdraw	*************************************
     // Select shader (front or back-faces), *** back, if intersect near plane
@@ -74,74 +73,14 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
             draw_volume(cmd_list, L);
 
             // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Shader(s_accum_reflected_msaa[0]);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
-                if (bIntersect)
-                    cmd_list.set_CullMode(CULL_CW); // back
-                else
-                    cmd_list.set_CullMode(CULL_CCW); // front
-                draw_volume(cmd_list, L);
-            }
-            else // checked Holger
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Shader(s_accum_reflected_msaa[i]);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
-                    if (bIntersect)
-                        cmd_list.set_CullMode(CULL_CW); // back
-                    else
-                        cmd_list.set_CullMode(CULL_CCW); // front
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    draw_volume(cmd_list, L);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-        }
-    }
-
-    // blend-copy
-    if (!RImplementation.o.fp16_blend)
-    {
-        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
-        cmd_list.set_Element(s_accum_mask->E[SE_MASK_ACCUM_VOL]);
-        cmd_list.set_c("m_texgen", m_Texgen);
-        if (!RImplementation.o.msaa)
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
+            cmd_list.set_Shader(s_accum_reflected_msaa[0]);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
+            if (bIntersect)
+                cmd_list.set_CullMode(CULL_CW); // back
+            else
+                cmd_list.set_CullMode(CULL_CCW); // front
             draw_volume(cmd_list, L);
         }
-        else // checked holger
-        {
-            // per pixel
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0x00);
-            draw_volume(cmd_list, L);
-            // per sample
-            if (RImplementation.o.msaa_opt)
-            {
-                cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_ACCUM_VOL]);
-                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
-                draw_volume(cmd_list, L);
-            }
-            else // checked holger
-            {
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_ACCUM_VOL]);
-                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    draw_volume(cmd_list, L);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-            }
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
-        }
     }
-
-    //
-    u_DBT_disable();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

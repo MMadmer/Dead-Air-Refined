@@ -4,7 +4,7 @@
 
 class CUIStatic;
 
-class XRUICORE_API CUIListBoxItem : public CUIFrameLineWnd, public CUISelectable
+class CUIListBoxItem : public CUIFrameLineWnd, public CUISelectable
 {
     using inherited = CUIFrameLineWnd;
 

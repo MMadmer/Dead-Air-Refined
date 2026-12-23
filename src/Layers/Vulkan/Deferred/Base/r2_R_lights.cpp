@@ -11,7 +11,7 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // One dynamic-object query for the whole light phase instead of one per shadowed light. Every
 // query takes the spatial database lock, and the caster builds of one frame are parallel tasks - so
@@ -485,4 +485,4 @@ void CRender::render_indirect(light* L) const
         Target->accum_reflected(cmd_list, &LIGEN);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

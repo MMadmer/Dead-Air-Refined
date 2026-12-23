@@ -351,5 +351,3 @@ public:
     CStalkerPropertyEvaluatorLowCover(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
     _value_type evaluate() override;
 };
-
-#include "stalker_property_evaluators_inline.h"

@@ -9,7 +9,7 @@
 #include "xrCore/XMS/xms_luadata.h"
 #include "xrVoxel/xrVoxel.h"
 
-struct ENGINE_API CVoxelTerrainEdits
+struct CVoxelTerrainEdits
 {
     xr_vector<vox_op> ops;
 

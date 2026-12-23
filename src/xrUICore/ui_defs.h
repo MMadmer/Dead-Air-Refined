@@ -11,16 +11,6 @@
 #include "xrCore/FixedVector.h"
 #include "xrCDB/Frustum.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRUICORE_API
-#else
-#   ifdef XRUICORE_EXPORTS
-#      define XRUICORE_API XR_EXPORT
-#   else
-#      define XRUICORE_API XR_IMPORT
-#   endif
-#endif
-
 using ui_shader = FactoryPtr<IUIShader>;
 
 constexpr float UI_BASE_WIDTH = 1024.0f;
@@ -63,7 +53,7 @@ constexpr u32 UI_FRUSTUM_MAXPLANES = 12;
 constexpr u32 UI_FRUSTUM_SAFE = (UI_FRUSTUM_MAXPLANES * 4);
 using sPoly2D = svector<S2DVert, UI_FRUSTUM_SAFE>;
 
-class XRUICORE_API C2DFrustum
+class C2DFrustum
 {
     svector<Fplane2, FRUSTUM_MAXPLANES> planes;
     Frect m_rect;
@@ -73,4 +63,4 @@ public:
     sPoly2D* ClipPoly(sPoly2D& S, sPoly2D& D) const;
 };
 
-extern ENGINE_API std::atomic<bool> g_bRendering;
+extern std::atomic<bool> g_bRendering;

@@ -284,7 +284,7 @@ void CHitMemoryManager::load(IReader& packet)
 
     using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
     CALLBACK_TYPE callback;
-    callback.bind(&m_object->memory(), &CMemoryManager::on_requested_spawn);
+    callback = MakeDelegate<&CMemoryManager::on_requested_spawn>(&m_object->memory());
 
     int count = packet.r_u8();
     for (int i = 0; i < count; ++i)

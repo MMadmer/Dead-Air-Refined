@@ -15,15 +15,15 @@ namespace XMS::NetMark
 {
 // Whether Lua text works with the network: the one rule, shared with the mod catalog and with
 // whatever builds modules. `line` gets the first line that does, from 1.
-XRCORE_API bool TextUsesNetwork(std::string_view text, u32* line = nullptr);
+bool TextUsesNetwork(std::string_view text, u32* line = nullptr);
 
 // Whether a file of a module is code the rule reads, by its name.
-XRCORE_API bool CodeFile(std::string_view name);
+bool CodeFile(std::string_view name);
 
 // Whether the module's code does. Its code files are read once per run, at the first question,
 // and the answer is kept; `where` gets "<file>:<line>" of the first use.
-XRCORE_API bool ModuleUsesNetwork(const Module& module, xr_string* where = nullptr);
+bool ModuleUsesNetwork(const Module& module, xr_string* where = nullptr);
 
 // Whether any enabled module does.
-XRCORE_API bool AnyEnabledModuleUsesNetwork();
+bool AnyEnabledModuleUsesNetwork();
 } // namespace XMS::NetMark

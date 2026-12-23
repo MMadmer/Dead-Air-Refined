@@ -3,7 +3,7 @@
 
 #include "QueryHelper.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 R_occlusion::~R_occlusion() { occq_destroy(); }
 void R_occlusion::occq_create(u32 limit)
@@ -253,4 +253,4 @@ void R_occlusion::occq_cancel(u32& ID)
     }
     ID = iInvalidHandle;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

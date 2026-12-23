@@ -12,7 +12,7 @@
 #include "da_xess.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -50,17 +50,21 @@ bool xess_supported()
 {
     static const void* asked{};
     static bool answer{};
-    const DaXess* xess = da_xess();
-    if (!xess || !HW.pDevice)
+    if (!HW.pDevice)
         return false;
     if (asked == HW.pDevice)
         return answer;
+    const DaXess* xess = da_xess();
+    if (!xess)
+        return false;
     asked = HW.pDevice;
     xess_context_handle_t context = xess_create(*xess, true);
     answer = context != nullptr;
     if (context)
         xess->DestroyContext(context);
     Msg("* [XeSS] %s on this adapter", answer ? "runs" : "does not run");
+    if (!answer || !ps_r__xess)
+        da_xess_unload();
     return answer;
 }
 
@@ -235,4 +239,4 @@ const struct xess_caps_registrar
     xess_caps_registrar() { da_upscaler_register_caps_hook(&xess_caps); }
 } s_xess_caps;
 } // namespace
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

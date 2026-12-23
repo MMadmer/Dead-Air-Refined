@@ -1,4 +1,4 @@
-add_library(xrParticles)
+add_library(xrParticles OBJECT)
 
 target_sources_grouped(
     TARGET xrParticles
@@ -36,26 +36,10 @@ target_include_directories(xrParticles
 target_link_libraries(xrParticles
     PRIVATE
     xrCore
-    xrMiscMath
     xrEngine
-)
-
-target_compile_definitions(xrParticles
-    PRIVATE
-    XR_PARTICLES_EXPORTS
-)
-
-set_target_properties(xrParticles PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrParticles
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrParticles LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

@@ -30,7 +30,7 @@
 
 #include <cmath>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -276,4 +276,4 @@ void da_offload_frame_done()
             c.cpu, c.gpu, c.frame, std::max(c.warmup, 0.f));
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

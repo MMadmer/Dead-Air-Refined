@@ -131,13 +131,13 @@ IC dGeomID retrieveGeom(dGeomID geom)
     else
         return geom;
 }
-XRPHYSICS_API dxGeomUserData* PHRetrieveGeomUserData(dGeomID geom);
+dxGeomUserData* PHRetrieveGeomUserData(dGeomID geom);
 IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 {
     return dGeomGetUserData(retrieveGeom(geom));
 }
 
-XRPHYSICS_API void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
+void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
 
 IC IPhysicsShellHolder* retrieveRefObject(dGeomID geom)
 {
@@ -248,5 +248,5 @@ IC void dGeomUserDataClearCashedTries(dxGeom* geom)
     P->last_aabb_size.set(0.f, 0.f, 0.f);
 }
 #ifdef DEBUG
-XRPHYSICS_API bool IsCyliderContact(const dContact& c);
+bool IsCyliderContact(const dContact& c);
 #endif

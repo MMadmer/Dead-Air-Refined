@@ -3,7 +3,7 @@
 
 #include "R_Backend_xform.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void R_xforms::set_W(const Fmatrix& m)
 {
@@ -24,7 +24,6 @@ void R_xforms::set_W(const Fmatrix& m)
     m_bMotionValid = false;
     if (c_wvp_nojit || c_wvp_prev || c_w_prev)
         apply_motion();
-    cmd_list.set_xform(gvk::TS_WORLD, m);
 }
 
 void R_xforms::set_W_prev(const Fmatrix& m)
@@ -84,7 +83,6 @@ void R_xforms::set_V(const Fmatrix& m)
         cmd_list.set_c(c_wv, m_wv);
     if (c_wvp)
         cmd_list.set_c(c_wvp, m_wvp);
-    cmd_list.set_xform(gvk::TS_VIEW, m);
 }
 
 const Fmatrix& R_xforms::get_inv_V()
@@ -110,7 +108,6 @@ void R_xforms::set_P(const Fmatrix& m)
     if (c_wvp)
         cmd_list.set_c(c_wvp, m_wvp);
     // always setup projection - D3D relies on it to work correctly :(
-    cmd_list.set_xform(gvk::TS_PROJECTION, m);
 }
 
 void R_xforms::apply_invw()
@@ -162,4 +159,4 @@ R_xforms::R_xforms(CBackend& cmd_list_in)
     m_bInvVValid = true;
     m_bMotionValid = true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

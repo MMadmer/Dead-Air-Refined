@@ -21,7 +21,7 @@
 #include <iterator>
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -802,4 +802,4 @@ bool da_dxc_compile_native(pcstr path, pcstr entry, pcstr target, const DaDxcDef
     request.define_count = define_count;
     return da_dxc_compile_native(request, bytecode);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

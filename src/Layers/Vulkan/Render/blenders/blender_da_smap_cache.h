@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The lamp shadow cache's copy (da_smap_cache.cpp): a slot of the atlas written as depth into the light's rect of the
 // live map, or the slot cleared to the far plane.
@@ -14,4 +14,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

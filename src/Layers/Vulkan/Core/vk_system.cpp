@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// gvk::EnumerateAdapters (gvk_system.h): the Vulkan physical devices, named and dated by the display driver's own
+// gvk::Adapters (gvk_system.h): the Vulkan physical devices, named and dated by the display driver's own
 // entries in the device registry.
 #include "gvk_system.h"
 
@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <mutex>
+#include <thread>
 
 namespace gvk
 {
@@ -111,27 +113,40 @@ std::vector<DriverEntry> ReadDriverEntries()
     SetupDiDestroyDeviceInfoList(set);
     return entries;
 }
-} // namespace
 
-bool EnumerateAdapters(std::vector<AdapterDesc>& adapters)
+struct AdapterList
 {
-    adapters.clear();
+    std::once_flag read;
+    std::thread reader;
+    std::vector<AdapterDesc> adapters;
+    impl::Api api; // a table of its own: a live device's functions stay as they are
+    VkInstance instance = VK_NULL_HANDLE;
+
+    ~AdapterList()
+    {
+        if (reader.joinable())
+            reader.join();
+    }
+    void Read();
+};
+AdapterList g_list;
+
+void AdapterList::Read()
+{
     if (!impl::g_vk.LoadLoader())
-        return false;
-    // A table of its own: a live device's functions stay as they are.
-    impl::Api api = impl::g_vk;
+        return;
+    api = impl::g_vk;
     UINT loaderVersion = VK_API_VERSION_1_0;
     if (api.vkEnumerateInstanceVersion)
         api.vkEnumerateInstanceVersion(&loaderVersion);
     if (loaderVersion < VK_API_VERSION_1_1)
-        return false;
+        return;
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.apiVersion = VK_API_VERSION_1_1;
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
-    VkInstance instance = VK_NULL_HANDLE;
     if (api.vkCreateInstance(&ici, nullptr, &instance) != VK_SUCCESS)
-        return false;
+        return;
     api.LoadInstance(instance);
 
     UINT count = 0;
@@ -200,7 +215,29 @@ bool EnumerateAdapters(std::vector<AdapterDesc>& adapters)
         desc.SharedSystemMemory = SIZE_T(shared);
         adapters.push_back(desc);
     }
-    api.vkDestroyInstance(instance, nullptr);
-    return true;
+}
+} // namespace
+
+const std::vector<AdapterDesc>& Adapters()
+{
+    std::call_once(g_list.read, [] { g_list.Read(); });
+    return g_list.adapters;
+}
+
+void StartAdapters()
+{
+    g_list.reader = std::thread([]
+    {
+        SetThreadDescription(GetCurrentThread(), L"Vulkan adapters");
+        Adapters();
+    });
+}
+
+void ReleaseAdapters()
+{
+    Adapters();
+    if (g_list.instance)
+        g_list.api.vkDestroyInstance(g_list.instance, nullptr);
+    g_list.instance = VK_NULL_HANDLE;
 }
 } // namespace gvk

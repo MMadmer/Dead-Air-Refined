@@ -4,7 +4,7 @@
 #include "SH_Atomic.h"
 #include "ResourceManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 
 ///////////////////////////////////////////////////////////////////////
@@ -98,4 +98,4 @@ SDeclaration::~SDeclaration()
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

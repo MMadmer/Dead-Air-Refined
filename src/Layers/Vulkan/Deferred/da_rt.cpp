@@ -9,7 +9,7 @@
 #include "da_rt.h"
 #include "da_rt_device.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -38,10 +38,6 @@ bool da_rt_available()
     // The passes read single-sampled depth and G-buffer.
     return da_rt_device_ready() && !RImplementation.o.msaa;
 }
-
-void da_rt_reset_begin() {}
-
-void da_rt_reset_end() {}
 
 void da_rt_frame_begin()
 {
@@ -98,4 +94,4 @@ bool da_rt_needs_ao_targets()
 {
     return ps_r__rtao && da_rt_available() && da_rt_pass_ready(RtEffect::AO);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

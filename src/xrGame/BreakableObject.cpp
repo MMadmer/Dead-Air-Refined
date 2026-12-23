@@ -95,10 +95,6 @@ void CBreakableObject::DestroyUnbroken()
     DestroyStaticGeomShell(m_pUnbrokenObject);
 }
 
-////m_Shell->Build();
-////shell->SetAirResistance(0.002f*skel_airr_lin_factor,
-////	0.3f*skel_airr_ang_factor);
-
 //}
 void CBreakableObject::CreateBroken()
 {

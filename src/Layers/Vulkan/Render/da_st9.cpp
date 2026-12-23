@@ -9,7 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <unordered_map>
+
+#include <parallel_hashmap/phmap.h>
 
 namespace da_st9
 {
@@ -125,9 +126,15 @@ Vertex vertex(const Reader& r, uint64_t at, float unit)
 {
     // (The branch wind and the ripple, fields 26 .. 33, are not read: their packing differs between the Modeler's
     // versions and their weights are signed. The sway comes from the bones: read_limbs.)
+    // (The array the vertex is in was measured already.)
     float f[26];
-    for (int i = 0; i < 26; ++i)
-        f[i] = r.f32(at + uint64_t(i) * 4);
+    std::memcpy(f, r.b.p + at, sizeof(f));
+    for (float& x : f)
+        if (!std::isfinite(x))
+        {
+            r.fail("a number that is not finite");
+            x = 0.f;
+        }
     const V3 anchor{f[0], f[1], f[2]}, offset{f[3], f[4], f[5]}, next{f[6], f[7], f[8]};
     Vertex v;
     v.pos = scaled(anchor, offset, unit);
@@ -143,18 +150,11 @@ Vertex vertex(const Reader& r, uint64_t at, float unit)
     v.u = f[18];
     v.v = f[19];
     v.ao = f[25];
-    v.bone = r.u32(at + 35 * 4);
+    v.bone = r.b.u32(at + 35 * 4);
     return v;
 }
 
-// One class of a level (the wood or the foliage): the vertices its draw calls use, remapped in the order given.
-struct Gather
-{
-    std::vector<uint32_t> src; // the file's vertex index of each kept vertex
-    std::vector<uint32_t> idx; // the triangle lists in the file's indices
-};
-
-bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, float unit, Lod& out)
+bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, float unit, bool foliage, Lod& out)
 {
     const Table t = r.table(at);
     uint64_t v0, i0, d0;
@@ -166,7 +166,7 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
     if (nv > kMaxVertices || ni > kMaxIndices)
         return r.fail("a level of detail over four million vertices or twelve million indices");
 
-    Gather wood, leaf;
+    std::vector<uint32_t> wood, leaf; // the triangle lists in the file's indices
     uint64_t gathered = 0;
     for (uint32_t d = 0; d < nd; ++d)
     {
@@ -183,19 +183,22 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
         gathered += count;
         if (gathered > ni)
             return r.fail("draws of more indices than their level holds");
-        Gather& g = two_sided[material] ? leaf : wood;
-        for (uint32_t k = 0; k < count - count % 3; ++k)
-        {
-            const uint32_t i = r.b.u32(i0 + uint64_t(first + k) * 4);
-            if (i >= nv)
+        const bool leaves = two_sided[material];
+        if (leaves && !foliage)
+            continue;
+        std::vector<uint32_t>& list = leaves ? leaf : wood;
+        const size_t from = list.size(), n = count - count % 3;
+        list.resize(from + n);
+        if (n)
+            std::memcpy(list.data() + from, r.b.p + i0 + uint64_t(first) * 4, n * 4);
+        for (size_t k = from; k < list.size(); ++k)
+            if (list[k] >= nv)
                 return r.fail("an index out of range");
-            g.idx.push_back(i);
-        }
     }
 
     // The wood: its vertices in their first use's order.
     std::vector<uint32_t> map(nv, UINT32_MAX);
-    for (uint32_t& i : wood.idx)
+    for (uint32_t& i : wood)
     {
         if (map[i] == UINT32_MAX)
         {
@@ -204,7 +207,9 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
         }
         i = map[i];
     }
-    out.wood_i = std::move(wood.idx);
+    out.wood_i = std::move(wood);
+    if (leaf.empty())
+        return r.ok();
 
     // The foliage: its vertices grouped by anchor, the leaves in their first use's order.
     std::fill(map.begin(), map.end(), UINT32_MAX);
@@ -217,48 +222,58 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
     {
         size_t operator()(const Key& k) const { return (size_t(k.x) * 73856093u) ^ (size_t(k.y) * 19349663u) ^ (size_t(k.z) * 83492791u); }
     };
-    std::unordered_map<Key, uint32_t, Hash> by_anchor;
-    std::vector<std::vector<uint32_t>> groups;
-    std::vector<Key> keys;
-    for (const uint32_t i : leaf.idx)
+    phmap::flat_hash_map<Key, uint32_t, Hash> by_anchor;
+    struct Used
+    {
+        uint32_t vertex, leaf;
+    };
+    std::vector<Used> used;
+    std::vector<uint32_t> place; // where the next vertex of a leaf goes
+    for (const uint32_t i : leaf)
     {
         if (map[i] != UINT32_MAX)
             continue;
         map[i] = 0;
         const uint64_t at_v = v0 + uint64_t(i) * kVertexBytes;
-        Key k{r.b.u32(at_v), r.b.u32(at_v + 4), r.b.u32(at_v + 8)};
-        const auto [it, added] = by_anchor.emplace(k, uint32_t(groups.size()));
+        const Key k{r.b.u32(at_v), r.b.u32(at_v + 4), r.b.u32(at_v + 8)};
+        const auto [it, added] = by_anchor.emplace(k, uint32_t(out.leaves.size()));
         if (added)
         {
-            groups.emplace_back();
-            keys.push_back(k);
+            Leaf l;
+            l.fnv = 2166136261u;
+            for (const uint32_t word : {k.x, k.y, k.z})
+                for (uint32_t b = 0; b < 4; ++b)
+                    l.fnv = (l.fnv ^ ((word >> (8 * b)) & 0xFFu)) * 16777619u;
+            out.leaves.push_back(l);
         }
-        groups[it->second].push_back(i);
+        ++out.leaves[it->second].count;
+        used.push_back({i, it->second});
     }
-    out.leaves.reserve(groups.size());
-    for (size_t gi = 0; gi < groups.size(); ++gi)
+    place.reserve(out.leaves.size());
+    uint32_t total = 0;
+    for (Leaf& l : out.leaves)
     {
-        const std::vector<uint32_t>& g = groups[gi];
-        Leaf l;
-        l.fnv = 2166136261u;
-        for (const uint32_t word : {keys[gi].x, keys[gi].y, keys[gi].z})
-            for (uint32_t b = 0; b < 4; ++b)
-                l.fnv = (l.fnv ^ ((word >> (8 * b)) & 0xFFu)) * 16777619u;
-        l.first = uint32_t(out.leaf_v.size());
-        l.count = uint32_t(g.size());
-        for (const uint32_t i : g)
-        {
-            map[i] = uint32_t(out.leaf_v.size());
-            out.leaf_v.push_back(vertex(r, v0 + uint64_t(i) * kVertexBytes, unit));
-            l.ao += out.leaf_v.back().ao;
-        }
+        l.first = total;
+        place.push_back(total);
+        total += l.count;
+    }
+    out.leaf_v.resize(total);
+    for (const Used& u : used)
+    {
+        const uint32_t to = place[u.leaf]++;
+        map[u.vertex] = to;
+        out.leaf_v[to] = vertex(r, v0 + uint64_t(u.vertex) * kVertexBytes, unit);
+    }
+    for (Leaf& l : out.leaves)
+    {
+        for (uint32_t k = l.first; k < l.first + l.count; ++k)
+            l.ao += out.leaf_v[k].ao;
         l.anchor = out.leaf_v[l.first].anchor;
         l.ao /= float(l.count);
-        out.leaves.push_back(l);
     }
-    for (uint32_t& i : leaf.idx)
+    for (uint32_t& i : leaf)
         i = map[i];
-    out.leaf_i = std::move(leaf.idx);
+    out.leaf_i = std::move(leaf);
     return r.ok();
 }
 float dist(V3 a, V3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
@@ -280,7 +295,7 @@ void read_limbs(Model& m)
     const size_t n = m.bones.size();
     if (!n)
         return;
-    std::unordered_map<uint32_t, uint32_t> by_id;
+    phmap::flat_hash_map<uint32_t, uint32_t> by_id;
     for (uint32_t i = 0; i < n; ++i)
         by_id.emplace(m.bones[i].id, i);
     std::vector<uint32_t> parent(n, UINT32_MAX);
@@ -429,7 +444,7 @@ bool read(const void* data, size_t size, Model& out, std::string* why)
     out.lods.resize(n_lods);
     for (uint32_t l = 0; l < n_lods; ++l)
     {
-        if (!read_lod(r, r.field(lods, l), two_sided, out.unit, out.lods[l]))
+        if (!read_lod(r, r.field(lods, l), two_sided, out.unit, l == 0, out.lods[l]))
             return refuse(r.why);
         if (out.lods[l].wood_i.empty())
             return refuse("a level of detail without wood");

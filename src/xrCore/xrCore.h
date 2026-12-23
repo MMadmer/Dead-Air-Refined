@@ -18,25 +18,12 @@
 #pragma warning(disable : 4189) // local variable is initialized but not referenced
 #endif // frequently in release code due to large amount of VERIFY
 
-// Our headers
-#ifdef XRAY_STATIC_BUILD
-#   define XRCORE_API
-#else
-#   ifdef XRCORE_EXPORTS
-#      define XRCORE_API XR_EXPORT
-#   else
-#      define XRCORE_API XR_IMPORT
-#      define TRACY_IMPORTS
-#   endif
-#endif
-
 
 #include "xrDebug.h"
-//#include "vector.h"
 
 #include "clsid.h"
-//#include "Threading/Lock.hpp"
 #include "xrMemory.h"
+#include "smart_cast.h"
 
 #include "_std_extensions.h"
 #include "_rect.h"
@@ -51,7 +38,7 @@
 #include "_flags.h"
 
 // stl ext
-struct XRCORE_API xr_rtoken
+struct xr_rtoken
 {
     shared_str name;
     int id;
@@ -72,7 +59,7 @@ struct XRCORE_API xr_rtoken
 #include "LocatorAPI.h"
 #include "FileSystem.h"
 #include "FTimer.h"
-#include "fastdelegate.h"
+#include "Delegate.h"
 #include "intrusive_ptr.h"
 
 #include "net_utils.h"
@@ -91,7 +78,7 @@ public:
 };
 
 // ***** The Core definition *****
-class XRCORE_API xrCore
+class xrCore
 {
     u32 buildId;
     static const pcstr buildDate;
@@ -125,4 +112,4 @@ private:
     void PrintBuildInfo();
 };
 
-extern XRCORE_API xrCore Core;
+extern xrCore Core;

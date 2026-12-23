@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class light;
@@ -20,4 +20,4 @@ class light;
 void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_vector<light*>* unshadowed);
 // A level load, a new render target: the buffer and the shaders go, made again at the next draw.
 void da_lv_reset();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

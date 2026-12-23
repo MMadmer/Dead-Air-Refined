@@ -36,15 +36,9 @@ void functor<void>::operator()(Args&&... args) const
 namespace detail
 {
 template <typename T>
-struct type_to_string<functor<T>>
+struct type_text_of<functor<T>>
 {
-    static void get(lua_State* L)
-    {
-        lua_pushstring(L, "function<");
-        type_to_string<T>::get(L);
-        lua_pushstring(L, ">");
-        lua_concat(L, 3);
-    }
+    static constexpr type_text value = type_text_of<T>::value.decorated(type_text::function);
 };
 }
 

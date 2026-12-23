@@ -17,7 +17,6 @@
 #include "map_manager.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIPdaWnd.h"
-#include "ui/UIDiaryWnd.h"
 #include "ui/UITalkWnd.h"
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -126,27 +125,6 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
         g = (article.data()->group).c_str();
         n = (article.data()->name).c_str();
         callback(GameObject::eArticleInfo)(lua_game_object(), g, n, _atype);
-
-        /* XXX: Shadow of Chernobyl encyclopedia, return this code
-        if (CurrentGameUI())
-        {
-            CGameUI* gameUi = CurrentGameUI();
-            pda_section::part p = pda_section::encyclopedia;
-            switch (article.data()->articleType)
-            {
-            case ARTICLE_DATA::eEncyclopediaArticle: p = pda_section::encyclopedia;
-                break;
-            case ARTICLE_DATA::eJournalArticle: p = pda_section::journal;
-                break;
-            case ARTICLE_DATA::eInfoArticle: p = pda_section::info;
-                break;
-            case ARTICLE_DATA::eTaskArticle: p = pda_section::quests;
-                break;
-            default: NODEFAULT;
-            };
-            gameUi->PdaMenu->PdaContentsChanged(p);
-        }
-        */
 
         if (CurrentGameUI())
         {

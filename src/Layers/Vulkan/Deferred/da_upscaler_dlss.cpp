@@ -12,7 +12,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -123,36 +123,48 @@ class dlss_upscaler final : public IUpscaler
 public:
     ~dlss_upscaler() override { release(); }
 
+    // While Streamline still starts, the options are set by the first frame that is reconstructed.
     bool Init(u32 displayW, u32 displayH, int quality) override
     {
         release();
+        m_quality = quality;
+        m_displayW = displayW;
+        m_displayH = displayH;
+        m_prevValid = false;
+        if (!displayW || !displayH || !create_exposure())
+            return false;
+        return da_streamline_starting() || SetOptions();
+    }
+
+private:
+    bool SetOptions()
+    {
         const StreamlineFunctions& fn = da_sl();
-        if (!da_streamline_dlss() || !fn.dlssSetOptions || !displayW || !displayH || !create_exposure())
+        if (!da_streamline_dlss() || !fn.dlssSetOptions)
             return false;
         sl::Result result;
         {
             std::lock_guard lock(da_streamline_serial());
             result = fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id },
-                dlss_options(quality, displayW, displayH));
+                dlss_options(m_quality, m_displayW, m_displayH));
         }
         if (result != sl::Result::eOk)
         {
             da_sl_report("slDLSSSetOptions", result);
             return false;
         }
-        m_quality = quality;
-        m_displayW = displayW;
-        m_displayH = displayH;
-        m_prevValid = false;
         m_ready = true;
-        Msg("* [DLSS] ready: %ux%u -> %ux%u", Device.dwRenderWidth, Device.dwRenderHeight, displayW, displayH);
+        Msg("* [DLSS] ready: %ux%u -> %ux%u", Device.dwRenderWidth, Device.dwRenderHeight, m_displayW, m_displayH);
         return true;
     }
 
+public:
     void Shutdown() override { release(); }
 
     bool Dispatch(const UpscaleFrame& frame) override
     {
+        if (!m_ready && !SetOptions())
+            return false;
         const StreamlineFunctions& fn = da_sl();
         const sl::FrameToken* token = da_sl_frame();
         if (!m_ready || !m_exposure || !token || !fn.dlssSetOptions || !frame.color || !frame.depth || !frame.output)
@@ -282,6 +294,8 @@ private:
 public:
     void RenderSize(int quality, u32 displayW, u32 displayH, u32& renderW, u32& renderH) override
     {
+        if (da_streamline_dlss_size(quality, displayW, displayH, renderW, renderH) || !da_streamline_dlss())
+            return;
         const StreamlineFunctions& fn = da_sl();
         sl::DLSSOptimalSettings settings{};
         std::lock_guard lock(da_streamline_serial());
@@ -291,6 +305,7 @@ public:
         {
             renderW = settings.optimalRenderWidth;
             renderH = settings.optimalRenderHeight;
+            da_streamline_dlss_keep_size(quality, displayW, displayH, renderW, renderH);
             return;
         }
         da_upscaler_default_render_size(UpscalerKind::DLSS, quality, displayW, displayH, renderW, renderH);
@@ -301,10 +316,10 @@ public:
 
 IUpscaler* dlss_create() { return xr_new<dlss_upscaler>(); }
 
-// Known once the device is (slSetD3DDevice); a saved r__dlss is switched off where it is false.
-bool dlss_supported() { return da_streamline_dlss(); }
+// A saved r__dlss is switched off where it is false.
+bool dlss_supported() { return da_streamline_dlss_expected(); }
 
 const da_upscaler_registrar s_dlss{ { UpscalerKind::DLSS, "DLSS (Streamline)", &dlss_create,
     &dlss_supported } };
 } // namespace
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

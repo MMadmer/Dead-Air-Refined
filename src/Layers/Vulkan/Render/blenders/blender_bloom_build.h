@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_bloom_build : public IBlender
 {
@@ -37,4 +37,4 @@ public:
     CBlender_postprocess_msaa();
     ~CBlender_postprocess_msaa() override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

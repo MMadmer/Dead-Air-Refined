@@ -15,7 +15,7 @@ param(
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
     [string[]]$Include = @(),
-    [ValidateSet("Release", "Debug", "Mixed")][string]$Configuration = "Release",
+    [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Release",
     [string]$Out,
     [switch]$NoPch
 )

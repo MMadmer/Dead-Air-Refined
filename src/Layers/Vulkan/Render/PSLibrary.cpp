@@ -4,7 +4,7 @@
 #include "ParticleEffect.h"
 #include "ParticleGroup.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 bool ped_sort_pred(const PS::CPEDef* a, const PS::CPEDef* b) { return xr_strcmp(a->Name(), b->Name()) < 0; }
 bool pgd_sort_pred(const PS::CPGDef* a, const PS::CPGDef* b) { return xr_strcmp(a->m_Name, b->m_Name) < 0; }
@@ -521,4 +521,4 @@ shared_str const& CPSLibrary::particles_group_id(CPGDef const& particles_group) 
 {
     return (particles_group.m_Name);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

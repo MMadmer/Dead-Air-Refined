@@ -63,7 +63,7 @@ bool CUITaskWnd::Init()
     AttachChild(m_pStoryLineTaskItem);
     m_pStoryLineTaskItem->SetAutoDelete(true);
     AddCallback(m_pStoryLineTaskItem, WINDOW_LBUTTON_DB_CLICK,
-        CUIWndCallback::void_function(this, &CUITaskWnd::OnTask1DbClicked));
+        MakeDelegate<&CUITaskWnd::OnTask1DbClicked>(this));
 
     if (xml.NavigateToNode("secondary_task_item")) // XXX: replace with UIHelper
     {
@@ -72,12 +72,12 @@ bool CUITaskWnd::Init()
         m_pSecondaryTaskItem->Init(xml, "secondary_task_item");
         AttachChild(m_pSecondaryTaskItem);
         m_pSecondaryTaskItem->SetAutoDelete(true);
-        AddCallback(m_pSecondaryTaskItem, WINDOW_LBUTTON_DB_CLICK, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask2DbClicked));
+        AddCallback(m_pSecondaryTaskItem, WINDOW_LBUTTON_DB_CLICK, MakeDelegate<&CUITaskWnd::OnTask2DbClicked>(this));
     }
 
     m_btn_focus = UIHelper::Create3tButton(xml, "btn_task_focus", this);
     Register(m_btn_focus);
-    AddCallback(m_btn_focus, BUTTON_DOWN, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask1DbClicked));
+    AddCallback(m_btn_focus, BUTTON_DOWN, MakeDelegate<&CUITaskWnd::OnTask1DbClicked>(this));
     // XXX: 3tButtonEx
     //m_btn_focus->set_hint_wnd(hint_wnd);
 
@@ -85,11 +85,11 @@ bool CUITaskWnd::Init()
     if (m_btn_focus2)
     {
         Register(m_btn_focus2);
-        AddCallback(m_btn_focus2, BUTTON_DOWN, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask2DbClicked));
+        AddCallback(m_btn_focus2, BUTTON_DOWN, MakeDelegate<&CUITaskWnd::OnTask2DbClicked>(this));
     }
 
     auto* btnTaskListWnd = UIHelper::Create3tButton(xml, "btn_second_task", this);
-    AddCallback(btnTaskListWnd, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITaskWnd::OnShowTaskListWnd));
+    AddCallback(btnTaskListWnd, BUTTON_CLICKED, MakeDelegate<&CUITaskWnd::OnShowTaskListWnd>(this));
     btnTaskListWnd->SetAccelerator(kSCORES, false, 2);
     btnTaskListWnd->SetAccelerator(kUI_ACTION_1, false, 3);
 

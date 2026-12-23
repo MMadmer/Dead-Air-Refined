@@ -13,7 +13,7 @@
 // model's vertices, bones and weights).
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 struct DaAutoLod;
@@ -60,4 +60,4 @@ struct DaAutoLodDraw
 bool da_autolod_choose(DaAutoLod* lod, CBackend& cmd, const Fsphere& sphere, DaAutoLodState& state, DaAutoLodDraw& out);
 void da_autolod_stats();
 void da_autolod_destroy();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

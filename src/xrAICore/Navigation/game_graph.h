@@ -13,13 +13,10 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
-constexpr cpcstr GRAPH_NAME = "game.graph";
-
-class XRAICORE_API CGameGraph
+// The graph of the game's levels: its vertices with what hangs on them. The cross table - every node of a level's AI map to
+// its game vertex - is the current level's alone, read when the level is set: those of the whole game take eighty megabytes.
+class CGameGraph
 {
-private:
-    friend class CRenumbererConverter;
-
 public:
     using _GRAPH_ID = GameGraph::_GRAPH_ID;
     using _LEVEL_ID = GameGraph::_LEVEL_ID;
@@ -35,29 +32,32 @@ public:
     using const_spawn_iterator = const CLevelPoint*;
     using LEVEL_POINT_VECTOR = xr_vector<CLevelPoint>;
     using ENABLED = xr_vector<bool>;
+    // The cross table of a level: its header and its cells.
+    using CrossTableReader = std::function<xr_vector<u8>(u32 level_id)>;
 
 private:
     CHeader m_header;
-    bool ownReader;
-    IReader* m_reader;
-    CGameVertex* m_nodes;
+    xr_vector<u8> m_data; // the vertices, their edges and their points as compiled: an offset counts from the first vertex
+    const CGameVertex* m_nodes;
     mutable ENABLED m_enabled;
-    _GRAPH_ID m_current_level_some_vertex_id;
+    _GRAPH_ID m_current_level_some_vertex_id{ _GRAPH_ID(-1) };
 
-private:
-    u32* m_cross_tables{};
-    CGameLevelCrossTable* m_current_level_cross_table{};
+    CrossTableReader m_read_cross_table;
+    std::unique_ptr<CGameLevelCrossTable> m_current_level_cross_table;
+    u32 m_current_level{};
 
-    inline void Initialize(IReader& stream, bool own);
+    static size_t data_size(const CHeader& header);
 
 public:
-    IC CGameGraph(LPCSTR file_name, u32 current_version = XRAI_CURRENT_VERSION);
-    IC CGameGraph(IReader& stream);
-    IC void save(IWriter& stream);
+    CGameGraph(IReader& stream, CrossTableReader read_cross_table);
+    // The cross table of a level out of a compiled graph; empty when the graph has no such level.
+    static xr_vector<u8> read_cross_table(IReader& stream, u32 level_id);
+    // null until a level is set
+    const CGameLevelCrossTable* get_cross_table() const { return m_current_level_cross_table.get(); }
     IC const CGameLevelCrossTable& cross_table() const;
 
 public:
-    IC virtual ~CGameGraph();
+    ~CGameGraph();
     IC const CHeader& header() const;
     IC bool mask(const svector<_LOCATION_ID, GameGraph::LOCATION_TYPE_COUNT>& M,
         const _LOCATION_ID E[GameGraph::LOCATION_TYPE_COUNT]) const;
@@ -74,7 +74,7 @@ public:
     IC const CGameVertex* vertex(u32 vertex_id) const;
     IC void set_invalid_vertex(_GRAPH_ID& vertex_id) const;
     IC _GRAPH_ID vertex_id(const CGameVertex* vertex) const;
-    IC void set_current_level(u32 level_id);
+    void set_current_level(u32 level_id);
     IC const _GRAPH_ID& current_level_vertex() const;
 
 private:

@@ -12,7 +12,7 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct DaDxcDefine;
 
@@ -343,4 +343,4 @@ private:
     gvk::Context* m_context{};
     bool m_open{};
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

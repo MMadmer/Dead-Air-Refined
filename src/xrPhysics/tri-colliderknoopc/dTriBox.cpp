@@ -659,59 +659,6 @@ depth##ox = sidePr - dFabs(dist##ox);                                           
         norm[2] = outAx[2] * signum;
 
         /////////////
-        /*
-          dReal Q1 = -signum*dDOT14(outAx,R+0);
-          dReal Q2 = -signum*dDOT14(outAx,R+1);
-          dReal Q3 = -signum*dDOT14(outAx,R+2);
-          dReal A1 = 2.f*hside[0] * Q1;
-          dReal A2 = 2.f*hside[1] * Q2;
-          dReal A3 = 2.f*hside[2] * Q3;
-          pos[0]=p[0];
-          pos[1]=p[1];
-          pos[2]=p[2];
-
-        #define FOO(i,op) \
-          pos[0] op hside[i] * R[0+i]; \
-          pos[1] op hside[i] * R[4+i]; \
-          pos[2] op hside[i] * R[8+i];
-        #define BAR(i,iinc) if (A ## iinc > 0) { FOO(i,-=) } else { FOO(i,+=) }
-          BAR(0,1);
-          BAR(1,2);
-          BAR(2,3);
-        #undef FOO
-        #undef BAR
-        ////////////////
-
-        switch((code-10)/3){
-
-        case 0:
-                    CrossProjLine1(v0,triSideAx0,pos,R+(code-10),pos);
-                    if(pos[0]==dInfinity){
-                                            pos[0]=(v1[0]+v0[0])/2.f;
-                                            pos[1]=(v1[1]+v0[1])/2.f;
-                                            pos[2]=(v1[2]+v0[2])/2.f;
-                                        }
-        break;
-
-        case 1:
-                    CrossProjLine1(v1,triSideAx1,pos,R+(code-13),pos);
-                    if(pos[0]==dInfinity){
-                                            pos[0]=(v2[0]+v1[0])/2.f;
-                                            pos[1]=(v2[1]+v1[1])/2.f;
-                                            pos[2]=(v2[2]+v1[2])/2.f;
-                                            }
-        break;
-
-        case 2:
-                    CrossProjLine1(v0,triSideAx2,pos,R+(code-16),pos);
-                    if(pos[0]==dInfinity){
-                                            pos[0]=(v2[0]+v0[0])/2.f;
-                                            pos[1]=(v2[1]+v0[1])/2.f;
-                                            pos[2]=(v2[2]+v0[2])/2.f;
-                                        }
-
-        }
-        */
     }
 
     if (dDOT(norm, triAx) > 0.f)

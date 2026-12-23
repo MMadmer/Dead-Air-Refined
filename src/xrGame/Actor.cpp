@@ -831,10 +831,6 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
 
 void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 element)
 {
-    //AVO: get bone names from IDs
-    //cpcstr bone_name = smart_cast<IKinematics*>(this->Visual())->LL_BoneName_dbg(element);
-    //Msg("Bone [%d]->[%s]", element, bone_name);
-    //-AVO
 
     if (g_Alive())
     {
@@ -1046,7 +1042,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         }
     }
 }
-extern ENGINE_API float g_fov;
+extern float g_fov;
 
 float CActor::currentFOV()
 {
@@ -2663,7 +2659,7 @@ CDaScriptCamEffector* CActor::script_cam_init()
         return m_script_cam;
 
     m_script_cam = xr_new<CDaScriptCamEffector>();
-    m_script_cam->m_on_b_remove_callback.bind(this, &CActor::script_cam_forget);
+    m_script_cam->m_on_b_remove_callback = MakeDelegate<&CActor::script_cam_forget>(this);
     Cameras().AddCamEffector(m_script_cam);
     return m_script_cam;
 }

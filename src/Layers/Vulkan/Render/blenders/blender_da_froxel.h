@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The froxel volume's passes (r4_rendertarget_phase_froxels.cpp): 0 the injection (the air's density and the sun's
 // visibility, the history reprojected in), 1 the integration, 2 the apply into the volumetric light target.
@@ -18,4 +18,4 @@ public:
     BOOL canBeLMAPped() override { return FALSE; }
     void Compile(CBlender_Compile& C) override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

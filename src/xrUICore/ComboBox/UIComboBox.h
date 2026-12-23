@@ -22,7 +22,7 @@ class CGameFont;
 // pushed while open, disabled), the list "combo_list", a row "combo_row" (highlight under the cursor,
 // checked for the current choice) and the arrow "combo_arrow"; a layout may name others - shape= on
 // the drop-down's node, <list shape>, <row shape>, <arrow shape>.
-class XRUICORE_API CUIComboBox final : public CUIWindow, public CUIOptionsItem
+class CUIComboBox final : public CUIWindow, public CUIOptionsItem
 {
     friend class CUIXmlInitBase;
 

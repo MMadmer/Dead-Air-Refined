@@ -44,7 +44,6 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     // it already, not before the first one, which has no screen to show yet, not where the precache shows none, and
     // not for a device that cannot draw now (a frame of it would reset it once more, inside this reset).
     if (precache &&
-        !GEnv.Render->GetForceGPU_REF() &&
         !load_screen_renderer.IsActive() &&
         g_pGamePersistent &&
         g_pGamePersistent->IsLoaded() &&

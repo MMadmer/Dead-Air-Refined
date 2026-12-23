@@ -19,7 +19,7 @@ CUIScrollView::CUIScrollView(CUIScrollBar* scroll_bar) : CUIWindow("CUIScrollVie
     m_VScrollBar->SetAutoDelete(true);
     AttachChild(m_VScrollBar);
     Register(m_VScrollBar);
-    AddCallback(m_VScrollBar, SCROLLBAR_VSCROLL, CUIWndCallback::void_function(this, &CUIScrollView::OnScrollV));
+    AddCallback(m_VScrollBar, SCROLLBAR_VSCROLL, MakeDelegate<&CUIScrollView::OnScrollV>(this));
 }
 
 CUIScrollView::~CUIScrollView() { Clear(); }
@@ -81,7 +81,7 @@ void CUIScrollView::InitScrollView()
         m_VScrollBar->SetAutoDelete(true);
         AttachChild(m_VScrollBar);
         Register(m_VScrollBar);
-        AddCallback(m_VScrollBar, SCROLLBAR_VSCROLL, CUIWndCallback::void_function(this, &CUIScrollView::OnScrollV));
+        AddCallback(m_VScrollBar, SCROLLBAR_VSCROLL, MakeDelegate<&CUIScrollView::OnScrollV>(this));
     }
 
     if (!!m_scrollbar_profile && !tmp_scroll)

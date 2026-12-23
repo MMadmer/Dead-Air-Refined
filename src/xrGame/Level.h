@@ -29,7 +29,7 @@ class CZoneList;
 class CDebugRenderer;
 #endif
 
-extern ENGINE_API float g_fov;
+extern float g_fov;
 
 class CBulletManager;
 class CMapManager;
@@ -171,8 +171,6 @@ public:
     bool Load_GameSpecific_Before() override;
     bool Load_GameSpecific_After() override;
     void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) override;
-    void Load_GameSpecific_CFORM_Serialize(IWriter& writer) override;
-    bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) override;
     void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) override;
     // The game materials of a level's collision, for any world loaded: the game's level and the one under a menu.
     static void RemapCFORMMaterials(CDB::TRI* tris, u32 count);

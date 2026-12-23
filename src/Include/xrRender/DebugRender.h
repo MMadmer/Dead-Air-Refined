@@ -33,7 +33,6 @@ public:
         u32 const& color) = 0;
 
     // routed to RCache
-    virtual void NextSceneMode() = 0;
     virtual void ZEnable(bool bEnable) = 0;
     virtual void OnFrameEnd() = 0;
     virtual void SetShader(const debug_shader& shader) = 0;

@@ -11,7 +11,7 @@ namespace PAPI
     virtual void Execute(ParticleEffect* pe, const float dt, float& m_max); \
     virtual void Transform(const Fmatrix& m);
 
-struct PARTICLES_API PAAvoid : public ParticleAction
+struct PAAvoid : public ParticleAction
 {
     pDomain positionL; // Avoid region (in local space)
     pDomain position; // Avoid region
@@ -22,7 +22,7 @@ struct PARTICLES_API PAAvoid : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PABounce : public ParticleAction
+struct PABounce : public ParticleAction
 {
     pDomain positionL; // Bounce region (in local space)
     pDomain position; // Bounce region
@@ -33,14 +33,14 @@ struct PARTICLES_API PABounce : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PACopyVertexB : public ParticleAction
+struct PACopyVertexB : public ParticleAction
 {
     bool copy_pos; // True to copy pos to posB.
 
     _METHODS;
 };
 
-struct PARTICLES_API PADamping : public ParticleAction
+struct PADamping : public ParticleAction
 {
     pVector damping; // Damping constant applied to velocity
     float vlowSqr; // Low and high cutoff velocities
@@ -49,7 +49,7 @@ struct PARTICLES_API PADamping : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAExplosion : public ParticleAction
+struct PAExplosion : public ParticleAction
 {
     pVector centerL; // The center of the explosion (in local space)
     pVector center; // The center of the explosion
@@ -62,7 +62,7 @@ struct PARTICLES_API PAExplosion : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAFollow : public ParticleAction
+struct PAFollow : public ParticleAction
 {
     float magnitude; // The grav of each particle
     float epsilon; // Softening parameter
@@ -71,7 +71,7 @@ struct PARTICLES_API PAFollow : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAGravitate : public ParticleAction
+struct PAGravitate : public ParticleAction
 {
     float magnitude; // The grav of each particle
     float epsilon; // Softening parameter
@@ -80,7 +80,7 @@ struct PARTICLES_API PAGravitate : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAGravity : public ParticleAction
+struct PAGravity : public ParticleAction
 {
     pVector directionL; // Amount to increment velocity (in local space)
     pVector direction; // Amount to increment velocity
@@ -88,7 +88,7 @@ struct PARTICLES_API PAGravity : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAJet : public ParticleAction
+struct PAJet : public ParticleAction
 {
     pVector centerL; // Center of the fan (in local space)
     pDomain accL; // Acceleration vector domain  (in local space)
@@ -101,7 +101,7 @@ struct PARTICLES_API PAJet : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAKillOld : public ParticleAction
+struct PAKillOld : public ParticleAction
 {
     float age_limit; // Exact age at which to kill particles.
     bool kill_less_than; // True to kill particles less than limit.
@@ -109,7 +109,7 @@ struct PARTICLES_API PAKillOld : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAMatchVelocity : public ParticleAction
+struct PAMatchVelocity : public ParticleAction
 {
     float magnitude; // The grav of each particle
     float epsilon; // Softening parameter
@@ -118,12 +118,12 @@ struct PARTICLES_API PAMatchVelocity : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAMove : public ParticleAction
+struct PAMove : public ParticleAction
 {
     _METHODS;
 };
 
-struct PARTICLES_API PAOrbitLine : public ParticleAction
+struct PAOrbitLine : public ParticleAction
 {
     pVector pL, axisL; // Endpoints of line to which particles are attracted (in local space)
     pVector p, axis; // Endpoints of line to which particles are attracted
@@ -134,7 +134,7 @@ struct PARTICLES_API PAOrbitLine : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAOrbitPoint : public ParticleAction
+struct PAOrbitPoint : public ParticleAction
 {
     pVector centerL; // Point to which particles are attracted (in local space)
     pVector center; // Point to which particles are attracted
@@ -145,7 +145,7 @@ struct PARTICLES_API PAOrbitPoint : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PARandomAccel : public ParticleAction
+struct PARandomAccel : public ParticleAction
 {
     pDomain gen_accL; // The domain of random accelerations.(in local space)
     pDomain gen_acc; // The domain of random accelerations.
@@ -153,7 +153,7 @@ struct PARTICLES_API PARandomAccel : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PARandomDisplace : public ParticleAction
+struct PARandomDisplace : public ParticleAction
 {
     pDomain gen_dispL; // The domain of random displacements.(in local space)
     pDomain gen_disp; // The domain of random displacements.
@@ -161,7 +161,7 @@ struct PARTICLES_API PARandomDisplace : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PARandomVelocity : public ParticleAction
+struct PARandomVelocity : public ParticleAction
 {
     pDomain gen_velL; // The domain of random velocities.(in local space)
     pDomain gen_vel; // The domain of random velocities.
@@ -169,14 +169,14 @@ struct PARTICLES_API PARandomVelocity : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PARestore : public ParticleAction
+struct PARestore : public ParticleAction
 {
     float time_left; // Time remaining until they should be in position.
 
     _METHODS;
 };
 
-struct PARTICLES_API PAScatter : public ParticleAction
+struct PAScatter : public ParticleAction
 {
     pVector centerL; // Center of the fan (in local space)
     pVector center; // Center of the fan
@@ -187,7 +187,7 @@ struct PARTICLES_API PAScatter : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PASink : public ParticleAction
+struct PASink : public ParticleAction
 {
     bool kill_inside; // True to dispose of particles *inside* domain
     pDomain positionL; // Disposal region (in local space)
@@ -196,7 +196,7 @@ struct PARTICLES_API PASink : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PASinkVelocity : public ParticleAction
+struct PASinkVelocity : public ParticleAction
 {
     bool kill_inside; // True to dispose of particles with vel *inside* domain
     pDomain velocityL; // Disposal region (in local space)
@@ -205,7 +205,7 @@ struct PARTICLES_API PASinkVelocity : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PASpeedLimit : public ParticleAction
+struct PASpeedLimit : public ParticleAction
 {
     float min_speed; // Clamp speed to this minimum.
     float max_speed; // Clamp speed to this maximum.
@@ -213,7 +213,7 @@ struct PARTICLES_API PASpeedLimit : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PASource : public ParticleAction
+struct PASource : public ParticleAction
 {
     enum : u32
     {
@@ -239,7 +239,7 @@ struct PARTICLES_API PASource : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PATargetColor : public ParticleAction
+struct PATargetColor : public ParticleAction
 {
     PATargetColor() : timeFrom(0.0f), timeTo(1.0f) {}
     pVector color; // Color to shift towards
@@ -251,7 +251,7 @@ struct PARTICLES_API PATargetColor : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PATargetSize : public ParticleAction
+struct PATargetSize : public ParticleAction
 {
     pVector size; // Size to shift towards
     pVector scale; // Amount to shift by per frame (1 == all the way)
@@ -259,7 +259,7 @@ struct PARTICLES_API PATargetSize : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PATargetRotate : public ParticleAction
+struct PATargetRotate : public ParticleAction
 {
     pVector rot; // Rotation to shift towards
     float scale; // Amount to shift by per frame (1 == all the way)
@@ -267,7 +267,7 @@ struct PARTICLES_API PATargetRotate : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PATargetVelocity : public ParticleAction
+struct PATargetVelocity : public ParticleAction
 {
     pVector velocityL; // Velocity to shift towards (in local space)
     pVector velocity; // Velocity to shift towards
@@ -276,7 +276,7 @@ struct PARTICLES_API PATargetVelocity : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PAVortex : public ParticleAction
+struct PAVortex : public ParticleAction
 {
     pVector centerL; // Center of vortex (in local space)
     pVector axisL; // Axis around which vortex is applied (in local space)
@@ -289,7 +289,7 @@ struct PARTICLES_API PAVortex : public ParticleAction
     _METHODS;
 };
 
-struct PARTICLES_API PATurbulence : public ParticleAction
+struct PATurbulence : public ParticleAction
 {
     float frequency; // Frequency
     int octaves; // Octaves

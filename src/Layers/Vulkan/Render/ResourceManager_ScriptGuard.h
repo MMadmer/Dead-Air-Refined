@@ -14,7 +14,7 @@
 #include "xrCore/xrstring.h"
 #include "xrScriptEngine/script_space.hpp"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // luabind leaves the error message on the Lua stack when a shader script fails, and the very same
 // state keeps serving every remaining shader of the level. Restore the top on all paths.
@@ -72,4 +72,4 @@ bool run_shader_script(lua_State* state, pcstr namesp, pcstr name, int element, 
     }
     return false;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

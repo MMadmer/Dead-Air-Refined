@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace phase_luminance
 {
@@ -125,8 +125,7 @@ void CRenderTarget::phase_luminance()
     }
 
     // 222: Perform LUM-SAT, pass 2, 8x8 => 1x1
-    u32 gpu_id = Device.dwFrame % HW.Caps.iGPUNum;
-    u_setrt(RCache, rt_LUM_pool[gpu_id * 2 + 1], nullptr, nullptr, nullptr);
+    u_setrt(RCache, rt_LUM_pool[1], nullptr, nullptr, nullptr);
     {
         // Build filter-kernel
         float _ts = 1;
@@ -178,4 +177,4 @@ void CRenderTarget::phase_luminance()
     // Cleanup states
     RCache.set_Z(true);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -7,7 +7,9 @@
 
 #include "da_xess.h"
 
-namespace xray::render::RENDER_NAMESPACE
+#include <set>
+
+namespace xray::render
 {
 namespace
 {
@@ -21,47 +23,65 @@ bool take(HMODULE module, T& to, pcstr name)
     return to != nullptr;
 }
 
+HMODULE g_module{};
+DaXess g_api{};
+bool g_refused{}, g_told{};
+// The extensions' names, which the device's creation reads after the DLL may be gone.
+std::set<std::string> g_names;
+
+bool open(DaXess& api)
+{
+    wchar_t path[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    wchar_t* slash = length && length < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
+    if (!slash || wcscpy_s(slash + 1, MAX_PATH - size_t(slash + 1 - path), kXessDll))
+        return false;
+    g_module = LoadLibraryW(path);
+    if (!g_module)
+    {
+        Msg("~ [XeSS] %s cannot be loaded (error %u): XeSS is off", kXessDllName, u32(GetLastError()));
+        return false;
+    }
+    const bool ok = take(g_module, api.GetVersion, "xessGetVersion") && take(g_module, api.DestroyContext, "xessDestroyContext") &&
+        take(g_module, api.SetVelocityScale, "xessSetVelocityScale") && take(g_module, api.SetJitterScale, "xessSetJitterScale") &&
+        take(g_module, api.SetLoggingCallback, "xessSetLoggingCallback") && take(g_module, api.IsOptimalDriver, "xessIsOptimalDriver") &&
+        take(g_module, api.CreateContext, "xessVKCreateContext") && take(g_module, api.Init, "xessVKInit") &&
+        take(g_module, api.Execute, "xessVKExecute") &&
+        take(g_module, api.RequiredInstanceExtensions, "xessVKGetRequiredInstanceExtensions") &&
+        take(g_module, api.RequiredDeviceExtensions, "xessVKGetRequiredDeviceExtensions") &&
+        take(g_module, api.RequiredDeviceFeatures, "xessVKGetRequiredDeviceFeatures");
+    if (!ok)
+    {
+        Msg("! [XeSS] %s lacks entry points: XeSS is off", kXessDllName);
+        return false;
+    }
+    api.GetVersion(&api.version);
+    if (!g_told)
+        Msg("* [XeSS] %s %u.%u.%u ready", kXessDllName, api.version.major, api.version.minor, api.version.patch);
+    g_told = true;
+    return true;
+}
+
 const DaXess* load()
 {
-    static DaXess api{};
-    static const DaXess* loaded = []() -> const DaXess* {
-        wchar_t path[MAX_PATH]{};
-        const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
-        wchar_t* slash = length && length < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
-        if (!slash || wcscpy_s(slash + 1, MAX_PATH - size_t(slash + 1 - path), kXessDll))
-            return nullptr;
-        const HMODULE module = LoadLibraryW(path);
-        if (!module)
-        {
-            Msg("~ [XeSS] %s cannot be loaded (error %u): XeSS is off", kXessDllName, u32(GetLastError()));
-            return nullptr;
-        }
-        bool ok = take(module, api.GetVersion, "xessGetVersion") && take(module, api.DestroyContext, "xessDestroyContext") &&
-            take(module, api.SetVelocityScale, "xessSetVelocityScale") &&
-            take(module, api.SetJitterScale, "xessSetJitterScale") &&
-            take(module, api.SetLoggingCallback, "xessSetLoggingCallback") &&
-            take(module, api.IsOptimalDriver, "xessIsOptimalDriver");
-        ok = ok && take(module, api.CreateContext, "xessVKCreateContext") && take(module, api.Init, "xessVKInit") &&
-            take(module, api.Execute, "xessVKExecute") &&
-            take(module, api.RequiredInstanceExtensions, "xessVKGetRequiredInstanceExtensions") &&
-            take(module, api.RequiredDeviceExtensions, "xessVKGetRequiredDeviceExtensions") &&
-            take(module, api.RequiredDeviceFeatures, "xessVKGetRequiredDeviceFeatures");
-        if (!ok)
-        {
-            Msg("! [XeSS] %s lacks entry points: XeSS is off", kXessDllName);
-            return nullptr;
-        }
-        api.GetVersion(&api.version);
-        Msg("* [XeSS] %s %u.%u.%u ready", kXessDllName, api.version.major, api.version.minor, api.version.patch);
-        return &api;
-    }();
-    return loaded;
+    if (!g_module && !g_refused)
+        g_refused = !open(g_api);
+    return g_refused ? nullptr : &g_api;
 }
 
 bool g_vk_device_ready{};
 } // namespace
 
 const DaXess* da_xess() { return load(); }
+
+void da_xess_unload()
+{
+    if (!g_module || g_refused)
+        return;
+    FreeLibrary(g_module);
+    g_module = nullptr;
+    g_api = {};
+}
 
 xess_quality_settings_t da_xess_quality(int quality)
 {
@@ -84,11 +104,11 @@ void da_xess_vk_instance_extensions(std::vector<const char*>& out)
         Msg("~ [XeSS] the Vulkan instance cannot have what XeSS needs (%d)", int(result));
         return;
     }
-    // The names stay valid while the DLL is loaded (it never unloads); one asked twice is asked once.
+    // (One asked twice is asked once.)
     for (uint32_t i = 0; i < count; ++i)
     {
         if (std::none_of(out.begin(), out.end(), [&](const char* n) { return !strcmp(n, names[i]); }))
-            out.push_back(names[i]);
+            out.push_back(g_names.emplace(names[i]).first->c_str());
     }
 }
 
@@ -108,7 +128,7 @@ void da_xess_vk_device_extensions(void* instance, void* physicalDevice, std::vec
         return;
     }
     for (uint32_t i = 0; i < count; ++i)
-        out.push_back(names[i]);
+        out.push_back(g_names.emplace(names[i]).first->c_str());
 }
 
 void* da_xess_vk_device_features(void* instance, void* physicalDevice, void* features2)
@@ -132,4 +152,4 @@ void* da_xess_vk_device_features(void* instance, void* physicalDevice, void* fea
 }
 
 bool da_xess_vk_device_ready() { return g_vk_device_ready; }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

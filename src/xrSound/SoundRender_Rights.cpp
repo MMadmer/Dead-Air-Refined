@@ -14,7 +14,7 @@
 // The streamer mode. One lookup decides for every sound, by its name: the sound's description (a module's
 // .sndasset: `copyrighted`, `streamer`), else the game's list. The sound engine, the music thread and the scripts
 // all ask it. Contract: docs/dead-air/MODDING.md, "Streamer mode".
-XRSOUND_API int psSoundStreamerMode = 0;
+int psSoundStreamerMode = 0;
 
 namespace
 {
@@ -38,7 +38,7 @@ struct Rights
     xr_vector<ListLine> list;
     std::mutex lock;
     // remembered by name; a node's address stays while the map grows
-    xr_unordered_map<xr_string, Verdict> verdicts;
+    xr_node_hash_map<xr_string, Verdict, xr_string_hash, std::equal_to<>> verdicts;
 };
 
 Rights& rights()

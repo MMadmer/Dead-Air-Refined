@@ -12,19 +12,19 @@
 bool CConsole::GetBool(pcstr cmd) const
 {
     IConsole_Command* cc = GetCommand(cmd);
-    CCC_Mask* cf = dynamic_cast<CCC_Mask*>(cc);
+    CCC_Mask* cf = smart_cast<CCC_Mask*>(cc);
     if (cf)
     {
         return (cf->GetValue() != 0);
     }
 
-    CCC_Integer* ci = dynamic_cast<CCC_Integer*>(cc);
+    CCC_Integer* ci = smart_cast<CCC_Integer*>(cc);
     if (ci)
     {
         return (ci->GetValue() != 0);
     }
 
-    CCC_Token* ct = dynamic_cast<CCC_Token*>(cc);
+    CCC_Token* ct = smart_cast<CCC_Token*>(cc);
     if (ct)
         return ct->GetValue() != 0;
 
@@ -36,7 +36,7 @@ float CConsole::GetFloat(pcstr cmd, float& min, float& max) const
     min = 0.0f;
     max = 0.0f;
     IConsole_Command* cc = GetCommand(cmd);
-    CCC_Float* cf = dynamic_cast<CCC_Float*>(cc);
+    CCC_Float* cf = smart_cast<CCC_Float*>(cc);
     if (cf)
     {
         cf->GetBounds(min, max);
@@ -60,13 +60,13 @@ int CConsole::GetInteger(pcstr cmd, int& min, int& max) const
     max = 1;
     IConsole_Command* cc = GetCommand(cmd);
 
-    CCC_Integer* cf = dynamic_cast<CCC_Integer*>(cc);
+    CCC_Integer* cf = smart_cast<CCC_Integer*>(cc);
     if (cf)
     {
         cf->GetBounds(min, max);
         return cf->GetValue();
     }
-    CCC_Mask* cm = dynamic_cast<CCC_Mask*>(cc);
+    CCC_Mask* cm = smart_cast<CCC_Mask*>(cc);
     if (cm)
     {
         min = 0;
@@ -90,7 +90,7 @@ pcstr CConsole::GetString(pcstr cmd) const
 pcstr CConsole::GetToken(pcstr cmd) const { return GetString(cmd); }
 bool CConsole::GetTokenValue(pcstr cmd, u32& value) const
 {
-    CCC_Token* token = dynamic_cast<CCC_Token*>(GetCommand(cmd));
+    CCC_Token* token = smart_cast<CCC_Token*>(GetCommand(cmd));
     if (!token)
         return false;
 
@@ -102,7 +102,7 @@ const xr_token* CConsole::GetXRToken(pcstr cmd) const
 {
     IConsole_Command* cc = GetCommand(cmd);
 
-    CCC_Token* cf = dynamic_cast<CCC_Token*>(cc);
+    CCC_Token* cf = smart_cast<CCC_Token*>(cc);
     if (cf)
     {
         return cf->GetToken();
@@ -113,7 +113,7 @@ const xr_token* CConsole::GetXRToken(pcstr cmd) const
 Fvector* CConsole::GetFVectorPtr(pcstr cmd) const
 {
     IConsole_Command* cc = GetCommand(cmd);
-    CCC_Vector3* cf = dynamic_cast<CCC_Vector3*>(cc);
+    CCC_Vector3* cf = smart_cast<CCC_Vector3*>(cc);
     if (cf)
     {
         return cf->GetValuePtr();

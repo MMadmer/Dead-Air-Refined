@@ -351,6 +351,14 @@ HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const
     return hr;
 }
 
+void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size)
+{
+    if (!buffer || !size)
+        return;
+    const Resource* r = Resource::From(buffer);
+    static_cast<Buffer*>(buffer)->Owner()->init.FillBuffer(r->buffer, offset, data, size);
+}
+
 UINT64 BufferAddress(gvk::Buffer* buffer)
 {
     if (!buffer)

@@ -16,13 +16,15 @@ class CGameObject;
 class CScriptBinder
 {
 protected:
-    CScriptBinderObject* m_object;
+    CScriptBinderObject* m_object{};
     CGameObject* owner;
+
+    template <typename Call>
+    bool Guarded(pcstr what, Call&& call);
 
 public:
     CScriptBinder(CGameObject* owner);
     virtual ~CScriptBinder();
-    void init();
     void clear();
     virtual void reinit();
     virtual void reload(LPCSTR section);

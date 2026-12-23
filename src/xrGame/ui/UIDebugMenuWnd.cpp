@@ -458,15 +458,20 @@ bool CUIDebugMenuWnd::Init()
     m_buttons[2] = dbg_button(xml, "main:card:third", m_card);
     m_buttons[0] = dbg_button(xml, "main:card:primary", m_card);
 
-    const std::pair<CUIShapeButton*, void (CUIDebugMenuWnd::*)(CUIWindow*, void*)> handlers[] = {
-        {m_close, &CUIDebugMenuWnd::OnClose}, {m_choice[0], &CUIDebugMenuWnd::OnChoiceA},
-        {m_choice[1], &CUIDebugMenuWnd::OnChoiceB}, {m_minus, &CUIDebugMenuWnd::OnMinus}, {m_plus, &CUIDebugMenuWnd::OnPlus},
-        {m_buttons[0], &CUIDebugMenuWnd::OnPrimary}, {m_buttons[1], &CUIDebugMenuWnd::OnSecond},
-        {m_buttons[2], &CUIDebugMenuWnd::OnThird}};
+    const std::pair<CUIShapeButton*, void_function> handlers[] = {
+        {m_close, MakeDelegate<&CUIDebugMenuWnd::OnClose>(this)},
+        {m_choice[0], MakeDelegate<&CUIDebugMenuWnd::OnChoiceA>(this)},
+        {m_choice[1], MakeDelegate<&CUIDebugMenuWnd::OnChoiceB>(this)},
+        {m_minus, MakeDelegate<&CUIDebugMenuWnd::OnMinus>(this)},
+        {m_plus, MakeDelegate<&CUIDebugMenuWnd::OnPlus>(this)},
+        {m_buttons[0], MakeDelegate<&CUIDebugMenuWnd::OnPrimary>(this)},
+        {m_buttons[1], MakeDelegate<&CUIDebugMenuWnd::OnSecond>(this)},
+        {m_buttons[2], MakeDelegate<&CUIDebugMenuWnd::OnThird>(this)},
+    };
     for (const auto& [button, handler] : handlers)
     {
         Register(button);
-        AddCallback(button, BUTTON_CLICKED, CUIWndCallback::void_function(this, handler));
+        AddCallback(button, BUTTON_CLICKED, handler);
     }
 
     BuildTabs();

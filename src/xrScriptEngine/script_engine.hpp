@@ -8,12 +8,12 @@
 
 #pragma once
 
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 #include <string>
 #include <string_view>
-#include <unordered_set>
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+
+#include "xrCommon/xr_flat_map.h"
 #include "xrCore/Threading/Lock.hpp"
 
 #include "xrScriptEngine.hpp"
@@ -21,18 +21,9 @@
 #include "script_space_forward.hpp"
 #include "Functor.hpp"
 
-#define USE_DEBUGGER
-#define USE_LUA_STUDIO
-
-
-
 class CScriptProcess;
 class CScriptProfiler;
 class CScriptThread;
-
-#ifdef USE_DEBUGGER
-class CScriptDebugger;
-#endif
 
 enum class ScriptProcessor : u32
 {
@@ -53,30 +44,24 @@ enum class LuaMessageType : u32
     HookTailReturn = u32(-1),
 };
 
-extern XRSCRIPTENGINE_API Flags32 g_LuaDebug;
-extern XRSCRIPTENGINE_API int g_LuaDumpDepth;
+extern Flags32 g_LuaDebug;
+extern int g_LuaDumpDepth;
 
-class XRSCRIPTENGINE_API CScriptEngine
+class CScriptEngine
 {
 public:
     constexpr static cpcstr ARGUMENT_ENGINE_NOJIT = "-nojit";
-    using CScriptProcessStorage = AssociativeVector<ScriptProcessor, CScriptProcess*>;
+    using CScriptProcessStorage = xr_flat_map<ScriptProcessor, CScriptProcess*>;
     static const char* const GlobalNamespace;
 
 private:
-    static Lock stateMapLock;
-    static xr_unordered_map<lua_State*, CScriptEngine*> stateMap;
+    static inline CScriptEngine* s_instance{}; // the one engine: what Lua's callbacks reach it by
     lua_State* m_virtual_machine;
     CScriptThread* m_current_thread;
     bool m_reload_modules;
     // The names the global table was asked for that name no script file: every miss used to search the file system
     // again, and a script that checks a few optional globals a frame missed one after another.
-    struct NameHash
-    {
-        using is_transparent = void;
-        size_t operator()(std::string_view name) const { return std::hash<std::string_view>{}(name); }
-    };
-    std::unordered_set<std::string, NameHash, std::equal_to<>> m_no_files;
+    xr_flat_hash_set<xr_string, xr_string_hash, std::equal_to<>> m_no_files;
     // The file system's files_added() the set was made at: a script file that appears later is found.
     u32 m_no_files_stamp = 0;
     static string4096 g_ca_stdout;
@@ -84,7 +69,6 @@ private:
     bool bindingsDumped = false;
     char* scriptBuffer = nullptr;
     size_t scriptBufferSize = 0;
-    bool m_is_editor;
     // pace_garbage_collector: the pause it set last (0 none yet), and whether a script took the pause over.
     int m_gc_pace_set = 0;
     bool m_gc_pace_off = false;
@@ -93,16 +77,7 @@ protected:
     CScriptProcessStorage m_script_processes;
     int m_stack_level;
 
-    CMemoryWriter m_output; // for call stack
-
-#ifdef USE_DEBUGGER
-    CScriptDebugger* m_scriptDebugger{};
-#endif
-
 private:
-    static CScriptEngine* GetInstance(lua_State* state);
-    static bool RegisterState(lua_State* state, CScriptEngine* scriptEngine);
-    static bool UnregisterState(lua_State* state);
     bool no_file_exists(pcstr file_name, size_t string_length);
     void add_no_file(pcstr file_name, size_t string_length);
 
@@ -186,9 +161,6 @@ public:
 
             auto [logHeader, luaLogHeader] = get_message_headers(message);
             Log(logHeader, log);
-            m_output.w(luaLogHeader, xr_strlen(luaLogHeader));
-            m_output.w(log, xr_strlen(log));
-            m_output.w("\r\n", sizeof("\r\n"));
         }
 
         if (message == LuaMessageType::Error && !logReenterability)
@@ -209,7 +181,6 @@ private:
 public:
     static void on_error(lua_State* state);
 
-    void flush_log();
     void print_stack(lua_State* L = nullptr);
 
     // Logs current value on the Lua stack
@@ -218,7 +189,7 @@ public:
 
     using export_func = xray::script_export::export_func;
 
-    CScriptEngine(bool is_editor = false, bool is_with_profiler = false);
+    CScriptEngine();
     virtual ~CScriptEngine();
     void init(export_func exporterFunc, bool loadGlobalNamespace);
     // XMS: fires at the end of init(), when the base Lua libraries and the
@@ -243,20 +214,12 @@ public:
     void parse_script_namespace(pcstr name, pstr ns, size_t nsSize, pstr func, size_t funcSize);
     template <typename TResult>
     IC bool functor(LPCSTR function_to_call, luabind::functor<TResult>& lua_function);
-#ifdef USE_DEBUGGER
-    void stopDebugger();
-    void restartDebugger();
-    CScriptDebugger* debugger() { return m_scriptDebugger; }
-#endif
     void collect_all_garbage();
     // Once a frame (CLevel::script_gc): the collector's pause for its next cycle, by the heap and the low arena.
     void pace_garbage_collector();
 
     CScriptProcess* CreateScriptProcess(shared_str name, shared_str scripts);
     CScriptThread* CreateScriptThread(LPCSTR caNamespaceName, bool do_string = false, bool reload = false);
-    // This function is called from CScriptThread destructor
-    void DestroyScriptThread(const CScriptThread* thread);
-    bool is_editor();
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

@@ -3,7 +3,7 @@
 
 #include "Layers/Vulkan/Render/r_constants_cache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 template<>
 CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_PixelBuffer>(R_constant* C) const
@@ -88,56 +88,4 @@ void R_constants::discard_pending()
 
     dirty_buffers.clear();
 }
-
-/*
-void R_constants::flush_cache()
-{
-    if (a_pixel.b_dirty)
-    {
-        // fp
-        R_constant_array::t_f&	F	= a_pixel.c_f;
-        {
-            //if (F.r_lo() <= 32) //. hack
-            {
-                void	*pBuffer;
-                const int iVectorElements = 4;
-                const int iVectorNumber = 256;
-                RCache.m_pPixelConstants->Map(D3Dxx_MAP_WRITE_DISCARD, 0, &pBuffer);
-                CopyMemory(pBuffer, F.access(0), iVectorNumber*iVectorElements*sizeof(float));
-                RCache.m_pPixelConstants->Unmap();
-            }
-        }
-        a_pixel.b_dirty		= false;
-    }
-    if (a_vertex.b_dirty)
-    {
-        // fp
-        R_constant_array::t_f&	F	= a_vertex.c_f;
-        {
-            u32		count		= F.r_hi()-F.r_lo();
-            if (count)			{
-#ifdef DEBUG
-                if (F.r_hi() > HW.Caps.geometry.dwRegisters)
-                {
-                    xrDebug::Fatal(DEBUG_INFO,"Internal error setting VS-constants: overflow\nregs[%d],hi[%d]",
-                        HW.Caps.geometry.dwRegisters,F.r_hi()
-                        );
-                }
-                PGO		(Msg("PGO:V_CONST:%d",count));
-#endif
-                {
-                    void	*pBuffer;
-                    const int iVectorElements = 4;
-                    const int iVectorNumber = 256;
-                    RCache.m_pVertexConstants->Map(D3Dxx_MAP_WRITE_DISCARD, 0, &pBuffer);
-                    CopyMemory(pBuffer, F.access(0), iVectorNumber*iVectorElements*sizeof(float));
-                    RCache.m_pVertexConstants->Unmap();
-                }
-                F.flush	();
-            }
-        }
-        a_vertex.b_dirty	= false;
-    }
-}
-*/
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

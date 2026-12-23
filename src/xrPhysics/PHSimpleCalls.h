@@ -7,7 +7,7 @@
 
 class CPhysicsShell;
 
-class XRPHYSICS_API CPHCallOnStepCondition : public CPHCondition
+class CPHCallOnStepCondition : public CPHCondition
 {
     u64 m_step;
 
@@ -31,7 +31,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class XRPHYSICS_API CPHExpireOnStepCondition : public CPHCallOnStepCondition
+class CPHExpireOnStepCondition : public CPHCallOnStepCondition
 {
 public:
     bool is_true() override { return true; }
@@ -40,7 +40,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CPHCallOnStepCondition);
 };
 
-class XRPHYSICS_API CPHShellBasedAction : public CPHAction
+class CPHShellBasedAction : public CPHAction
 {
 protected:
     CPhysicsShell* m_shell;
@@ -52,7 +52,7 @@ public:
     bool obsolete() const override;
 };
 
-class XRPHYSICS_API CPHConstForceAction : public CPHShellBasedAction
+class CPHConstForceAction : public CPHShellBasedAction
 {
     Fvector m_force;
 

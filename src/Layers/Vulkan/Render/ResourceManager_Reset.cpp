@@ -5,7 +5,7 @@
 
 #include "ResourceManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace texture_residency
 {
@@ -37,7 +37,6 @@ void CResourceManager::reset_end()
     // create RDStreams
     RImplementation.Vertex.reset_end();
     RImplementation.Index.reset_end();
-    Evict();
     RImplementation.CreateQuadIB();
 
     // remark geom's which point to dynamic VB/IB
@@ -129,10 +128,8 @@ void CResourceManager::Dump(bool bBrief)
     Msg("* RM_Dump: dcl       : %d", v_declarations.size());
     Msg("* RM_Dump: states    : %d", v_states.size());
     Msg("* RM_Dump: tex_list  : %d", lst_textures.size());
-    Msg("* RM_Dump: matrices  : %d", lst_matrices.size());
-    Msg("* RM_Dump: lst_constants: %d", lst_constants.size());
     Msg("* RM_Dump: v_passes  : %d", v_passes.size());
     Msg("* RM_Dump: v_elements: %d", v_elements.size());
     Msg("* RM_Dump: v_shaders : %d", v_shaders.size());
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

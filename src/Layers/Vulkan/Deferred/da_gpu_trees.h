@@ -5,7 +5,7 @@
 // GPU registry, culled and drawn through ExecuteIndirect per view. Inert with r__gpu_driven 0.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class CSector;
@@ -85,4 +85,4 @@ void da_gpu_trees_for_each_node(CSector* sector, Fn&& fn)
     da_gpu_trees_for_each_node(sector, [](dxRender_Visual* node, void* user) { (*static_cast<callable*>(user))(node); },
         const_cast<void*>(static_cast<const void*>(&fn)));
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -19,7 +19,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -216,8 +216,7 @@ bool CRenderTarget::froxels_ran() const { return g_frame.frame == Device.dwFrame
 
 bool CRenderTarget::phase_froxels(CBackend& cmd_list)
 {
-    if (!m_froxels || !m_froxels->shader || !RImplementation.o.advancedpp || !ps_r_sun_shafts ||
-        RImplementation.o.oldshadowcascades)
+    if (!m_froxels || !m_froxels->shader || !RImplementation.o.advancedpp || !ps_r_sun_shafts)
         return false;
     DaFroxels& f = *m_froxels;
 
@@ -361,4 +360,4 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     return true;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

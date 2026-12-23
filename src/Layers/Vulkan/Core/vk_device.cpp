@@ -279,7 +279,7 @@ VkSamplerAddressMode AddressMode(gvk::TextureAddressMode mode)
 }
 
 template <class State, class Key, class Create, class Iface>
-HRESULT CachedState(std::mutex& lock, std::unordered_map<u64, State*>& cache, const Key& key, u64 seed, Create&& create,
+HRESULT CachedState(std::mutex& lock, ByHash<State*>& cache, const Key& key, u64 seed, Create&& create,
     Iface** out)
 {
     const u64 hash = Hash64(key.data(), key.size() * sizeof(key[0]), seed);
@@ -310,7 +310,7 @@ HRESULT CachedState(std::mutex& lock, std::unordered_map<u64, State*>& cache, co
 }
 
 template <class State>
-void ReleaseAll(std::unordered_map<u64, State*>& cache)
+void ReleaseAll(ByHash<State*>& cache)
 {
     for (auto& [hash, state] : cache)
         state->Release();
@@ -629,6 +629,30 @@ void GateSwapChainCalls()
     Gate(g_vk.vkDestroySwapchainKHR, g_gated.destroy, &GatedDestroySwapchain);
 }
 } // namespace
+
+void TakeDeviceCalls(void* (*deviceProc)(const char* name))
+{
+    const auto gate = TakeGate();
+    if (deviceProc)
+    {
+        const auto take = [deviceProc](const char* name, auto& fn) {
+            if (void* proc = deviceProc(name))
+                fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(proc);
+        };
+        take("vkCreateSwapchainKHR", g_vk.vkCreateSwapchainKHR);
+        take("vkDestroySwapchainKHR", g_vk.vkDestroySwapchainKHR);
+        take("vkGetSwapchainImagesKHR", g_vk.vkGetSwapchainImagesKHR);
+        take("vkAcquireNextImageKHR", g_vk.vkAcquireNextImageKHR);
+        take("vkQueuePresentKHR", g_vk.vkQueuePresentKHR);
+        take("vkDeviceWaitIdle", g_vk.vkDeviceWaitIdle);
+        // Where the SDK learns which window a chain belongs to.
+        take("vkCreateWin32SurfaceKHR", g_vk.vkCreateWin32SurfaceKHR);
+        take("vkDestroySurfaceKHR", g_vk.vkDestroySurfaceKHR);
+        take("vkCreateImage", g_vk.vkCreateImage);
+        take("vkDestroyImage", g_vk.vkDestroyImage);
+    }
+    GateSwapChainCalls();
+}
 
 void WaitForSentMessages()
 {
@@ -2135,26 +2159,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         native.device = vk;
         info.deviceCreated(native);
     }
-    if (info.deviceProc)
-    {
-        // An SDK's proxies in place of the driver's calls (they forward to the driver).
-        auto take = [&](const char* name, auto& fn) {
-            if (void* proc = info.deviceProc(name))
-                fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(proc);
-        };
-        take("vkCreateSwapchainKHR", g_vk.vkCreateSwapchainKHR);
-        take("vkDestroySwapchainKHR", g_vk.vkDestroySwapchainKHR);
-        take("vkGetSwapchainImagesKHR", g_vk.vkGetSwapchainImagesKHR);
-        take("vkAcquireNextImageKHR", g_vk.vkAcquireNextImageKHR);
-        take("vkQueuePresentKHR", g_vk.vkQueuePresentKHR);
-        take("vkDeviceWaitIdle", g_vk.vkDeviceWaitIdle);
-        // Where the SDK learns which window a chain belongs to.
-        take("vkCreateWin32SurfaceKHR", g_vk.vkCreateWin32SurfaceKHR);
-        take("vkDestroySurfaceKHR", g_vk.vkDestroySurfaceKHR);
-        take("vkCreateImage", g_vk.vkCreateImage);
-        take("vkDestroyImage", g_vk.vkDestroyImage);
-    }
-    GateSwapChainCalls();
+    TakeDeviceCalls(info.deviceProc);
 
     // ---- what the device enabled, as the rest of the layer reads it ----
     shaderFeatures.geometry = en.geometryShader;
@@ -2468,6 +2473,8 @@ void Device::EndFrame(u64 lastValue)
     }
     uploadPages.Recycle();
     readbackPages.Recycle();
+    init.Recycle();
+    initGraphics.Recycle();
     releaser.Collect(false);
     if (stats && next % kStatsFrames == 0)
     {

@@ -77,19 +77,19 @@ struct Model
 
 // Finds and reads the descriptions of every enabled module; later modules win. Called once,
 // when the modules are mounted.
-XRCORE_API void Build();
+void Build();
 
 // By the game's name: the path under textures / sounds / meshes without the extension (any
 // case, either slash). Null when no module describes it.
-XRCORE_API const Texture* FindTexture(pcstr name);
-XRCORE_API const Sound* FindSound(pcstr name);
-XRCORE_API const Model* FindModel(pcstr name);
+const Texture* FindTexture(pcstr name);
+const Sound* FindSound(pcstr name);
+const Model* FindModel(pcstr name);
 
 // Keyed by the game's name, lower case with back slashes.
-XRCORE_API const xr_map<xr_string, Texture>& Textures();
-XRCORE_API const xr_map<xr_string, Sound>& Sounds();
+const xr_map<xr_string, Texture>& Textures();
+const xr_map<xr_string, Sound>& Sounds();
 
 // The surface of a visual a model pool loads by `visual_name`: a model's own name when it has
 // no children (`whole`), "<model>:<n>" for its n-th child. Null when it is not described.
-XRCORE_API const Surface* FindSurface(pcstr visual_name, bool whole, const Model** model = nullptr);
+const Surface* FindSurface(pcstr visual_name, bool whole, const Model** model = nullptr);
 } // namespace XMS::Assets

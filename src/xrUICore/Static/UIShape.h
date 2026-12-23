@@ -13,35 +13,35 @@ class CUIXml;
 namespace UIShape
 {
 // `rect` is absolute, in layout units. The shader is created on first use.
-XRUICORE_API void Draw(ui_shader& shader, const Frect& rect, const SUIShapeStyle& style);
+void Draw(ui_shader& shader, const Frect& rect, const SUIShapeStyle& style);
 // The same with the shader every skinned window shares (UICore keeps it).
-XRUICORE_API void Draw(const Frect& rect, const SUIShapeStyle& style);
+void Draw(const Frect& rect, const SUIShapeStyle& style);
 // Many boxes of one size and one style in one draw: the cells of an item grid. `centres` are
 // absolute, in layout units; `colors` (ARGB, one per centre) replace the style's fill when given.
-XRUICORE_API void DrawBatch(const Fvector2& size, const xr_vector<Fvector2>& centres, const xr_vector<u32>* colors,
+void DrawBatch(const Fvector2& size, const xr_vector<Fvector2>& centres, const xr_vector<u32>* colors,
     const SUIShapeStyle& style);
 // fill="#rrggbb[aa]|$name" line border radius soft fraction segment gap kind="box|star|...|trefoil|..."
 // of the node; what the node leaves out keeps its value.
-XRUICORE_API void Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& style);
+void Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& style);
 // "#rrggbb", "#rrggbbaa" or "$name", a colour of the theme (ui_theme.xml)
-XRUICORE_API u32 ParseColor(pcstr text, u32 fallback);
-XRUICORE_API SUIShapeStyle::Kind ParseKind(pcstr text, SUIShapeStyle::Kind fallback);
+u32 ParseColor(pcstr text, u32 fallback);
+SUIShapeStyle::Kind ParseKind(pcstr text, SUIShapeStyle::Kind fallback);
 // the same without a word in the log: false when `text` names no shape
-XRUICORE_API bool FindKind(pcstr text, SUIShapeStyle::Kind& kind);
+bool FindKind(pcstr text, SUIShapeStyle::Kind& kind);
 
 // A window's skin from its layout node: shape="style" names a look of the theme; a <shape> child
 // takes style="..." and its own attributes over it, and <highlight/> <pushed/> <checked/>
 // <disabled/> children for the states. Null when the node asks for neither.
-XRUICORE_API std::unique_ptr<SUIShapeSkin> ReadSkin(const CUIXml& xml, pcstr path, size_t index);
+std::unique_ptr<SUIShapeSkin> ReadSkin(const CUIXml& xml, pcstr path, size_t index);
 // The attributes of `path` over every look of `skin` that does not set them itself, and its state
 // children over their looks: a state keeps what it sets, like a CSS rule over its parent's.
-XRUICORE_API void ReadSkinNode(const CUIXml& xml, pcstr path, size_t index, SUIShapeSkin& skin);
+void ReadSkinNode(const CUIXml& xml, pcstr path, size_t index, SUIShapeSkin& skin);
 
 // The looks of a button, in CUIShapeButton::Look order: <normal/> <highlight/> <pushed/>
 // <checked/> <disabled/> under `path`, each a shape with text="#rrggbb[aa]" for the caption; a
 // look the layout leaves out is the normal one.
 inline constexpr size_t LookCount = SUIShapeSkin::Count;
-XRUICORE_API void ReadLooks(
+void ReadLooks(
     const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle (&looks)[LookCount], u32 (&text)[LookCount], u32 defaultText);
 } // namespace UIShape
 
@@ -50,23 +50,23 @@ XRUICORE_API void ReadLooks(
 // interface with one small file of its own.
 namespace UITheme
 {
-XRUICORE_API const SUIShapeSkin* Skin(pcstr name);
-XRUICORE_API bool Color(pcstr name, u32& color);
+const SUIShapeSkin* Skin(pcstr name);
+bool Color(pcstr name, u32& color);
 // read again on the next use: the UI is being rebuilt
-XRUICORE_API void Reset();
+void Reset();
 
 // The seeds of the palette (<seed> of ui_theme.xml): the colours a <color follow="seed"> turns with. The
 // player may choose others (Options -> Game -> Interface); a chosen seed holds until it is reset, and the
 // theme is read again with it.
-XRUICORE_API bool DefaultSeed(pcstr name, u32& color);
-XRUICORE_API bool Seed(pcstr name, u32& color);
-XRUICORE_API bool SeedChosen(pcstr name);
-XRUICORE_API void SetSeed(pcstr name, u32 color);
-XRUICORE_API void ResetSeed(pcstr name);
+bool DefaultSeed(pcstr name, u32& color);
+bool Seed(pcstr name, u32& color);
+bool SeedChosen(pcstr name);
+void SetSeed(pcstr name, u32 color);
+void ResetSeed(pcstr name);
 } // namespace UITheme
 
 // A shape as a window: a panel, a separator, a shadow, a badge, an icon.
-class XRUICORE_API CUIShape final : public CUIWindow
+class CUIShape final : public CUIWindow
 {
 public:
     CUIShape() : CUIWindow("CUIShape") {}
@@ -82,7 +82,7 @@ private:
 
 // A scroll view whose scrollbar is a thin shape at its right edge instead of the textured stock
 // one. The stock bar still keeps the range: the wheel and a drag of the content scroll it.
-class XRUICORE_API CUIShapeScrollView final : public CUIScrollView
+class CUIShapeScrollView final : public CUIScrollView
 {
 public:
     SUIShapeStyle track;
@@ -99,7 +99,7 @@ private:
 };
 
 // A button drawn as a shape, with a look per state. Checked is a tab or a filter that is on.
-class XRUICORE_API CUIShapeButton final : public CUIButton
+class CUIShapeButton final : public CUIButton
 {
 public:
     enum Look : u8

@@ -6,7 +6,7 @@
 class CUIScrollBar;
 class CUIFixedScrollBar;
 
-class XRUICORE_API CUIScrollView : public CUIWindow, public CUIWndCallback
+class CUIScrollView : public CUIWindow, public CUIWndCallback
 {
     using inherited = CUIWindow;
     friend class CUIXmlInitBase; // for init
@@ -90,7 +90,7 @@ public:
     pcstr GetDebugType() override { return "CUIScrollView"; }
     void FillDebugInfo() override;
 
-    using cmp_function = fastdelegate::FastDelegate2<CUIWindow*, CUIWindow*, bool>;
+    using cmp_function = Delegate<bool(CUIWindow*, CUIWindow*)>;
     cmp_function m_sort_function;
 
 private:

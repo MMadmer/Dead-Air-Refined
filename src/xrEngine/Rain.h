@@ -12,14 +12,11 @@
 #include "Include/xrRender/RainRender.h"
 
 // refs
-class ENGINE_API IRender_DetailModel;
+class IRender_DetailModel;
 
 namespace xray::render
 {
-namespace render_r6
-{
 class dxRainRender;
-}
 } // namespace xray::render
 
 // The constants both halves of the system need. The simulation lives in Rain.cpp and the
@@ -120,13 +117,13 @@ constexpr float drift_density = 0.6f; // the sheet's density of a full drift
 } // namespace da_rain
 
 // The sheet density blowing snow adds (0 while the climate is off or a weather effect plays).
-ENGINE_API float da_rain_drift();
+float da_rain_drift();
 
 class IGameObject;
 
-class ENGINE_API CEffect_Rain
+class CEffect_Rain
 {
-    friend class xray::render::render_r6::dxRainRender;
+    friend class xray::render::dxRainRender;
 
 private:
     struct Item

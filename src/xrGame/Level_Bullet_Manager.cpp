@@ -894,7 +894,7 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
     if (g_mt_config.test(mtBullets))
     {
         Device.add_to_seq_parallel(
-            fastdelegate::FastDelegate0<>(this, &CBulletManager::UpdateWorkload));
+            MakeDelegate<&CBulletManager::UpdateWorkload>(this));
     }
     else
     {

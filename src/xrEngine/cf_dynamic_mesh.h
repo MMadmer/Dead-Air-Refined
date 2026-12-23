@@ -2,7 +2,7 @@
 
 #include "xr_collide_form.h"
 
-class ENGINE_API CCF_DynamicMesh : public CCF_Skeleton
+class CCF_DynamicMesh : public CCF_Skeleton
 {
     using inherited = CCF_Skeleton;
 

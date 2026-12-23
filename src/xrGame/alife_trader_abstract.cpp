@@ -73,10 +73,6 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
     }
 }
 
-void CSE_ALifeTraderAbstract::vfInitInventory()
-{
-}
-
 void CSE_ALifeDynamicObject::attach(CSE_ALifeInventoryItem* tpALifeInventoryItem, bool bALifeRequest, bool bAddChildren)
 {
     if (!bALifeRequest)
@@ -144,9 +140,6 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
         object->alife().server().entity_Destroy(l_tpAbstract);
 
 #ifdef DEBUG
-        //		if (psAI_Flags.test(aiALife))
-        //			Msg					("[LSS] Spawning item
-        //[%s][%s][%d]",l_tpALifeInventoryItem->base()->name_replace(),*l_tpALifeInventoryItem->base()->s_name,l_tpALifeDynamicObject->ID);
         Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
             l_tpALifeInventoryItem->base()->name_replace(), l_tpALifeInventoryItem->base()->ID, object->ID,
             object->name_replace(), "*SERVER*");
@@ -202,9 +195,6 @@ void add_offline_impl(
             continue;
         }
 #ifdef DEBUG
-        //		if (psAI_Flags.test(aiALife))
-        //			Msg					("[LSS] Destroying item
-        //[%s][%s][%d]",inventory_item->base()->name_replace(),*inventory_item->base()->s_name,inventory_item->base()->ID);
         Msg("[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
             inventory_item->base()->name_replace(), inventory_item->base()->ID, object->ID, object->name_replace(),
             "*SERVER*");

@@ -11,7 +11,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_wind_history.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -61,4 +61,4 @@ const da_wind_frame& da_wind_prev()
     }
     return h.previous;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

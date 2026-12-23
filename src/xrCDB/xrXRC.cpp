@@ -7,7 +7,7 @@
 #include "xrEngine/IGameFont.hpp"
 #include "xrEngine/IPerformanceAlert.hpp"
 
-XRCDB_API xrXRC XRC("global");
+xrXRC XRC("global");
 
 void xrXRC::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {

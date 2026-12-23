@@ -28,6 +28,5 @@ target_sources(xrContentSync PRIVATE
 target_include_directories(xrContentSync PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 set_target_properties(xrContentSync PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
     FOLDER "xrContentSync"
 )

@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // xrVulkan: a native Vulkan backend behind the object interfaces of gvk.h the renderer is written against
-// (docs/dead-air/VULKAN_RENDERER.md). The renderer module built with it is xrRender_R6; every command becomes
+// (docs/dead-air/VULKAN_RENDERER.md). Every command becomes
 // Vulkan work - pipelines with the state the
 // device lets be dynamic, descriptor sets written per stage, batched synchronization2 barriers, dynamic
 // rendering begun lazily with clears folded into load operations, and real parallel command buffers for
@@ -73,7 +73,7 @@ struct NativeDeviceInfo
 
 struct DeviceCreateInfo
 {
-    LUID adapterLuid{};             // the adapter the engine selected (gvk::EnumerateAdapters); zero = the first discrete GPU
+    LUID adapterLuid{};             // the adapter the engine selected (gvk::Adapters); zero = the first discrete GPU
     bool validation = false;        // -vkdebug: VK_LAYER_KHRONOS_validation, messages go to the log
     bool syncValidation = false;    // -vksync: synchronization validation as well (slow)
     bool stats = false;             // -vkstats: the layer's per-frame work counters in the log
@@ -152,6 +152,11 @@ public:
 bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
 // Takes the chain down for good, through its provider while that is still there. Only its last Release may follow.
 void EndSwapChain(gvk::SwapChain* chain);
+
+// An SDK that was not ready when the device was made (Streamline starts beside it): between two swap chains, with the
+// device idle, `handOver` gives it what DeviceCreateInfo::deviceCreated said, then its entry points take the driver's
+// place as DeviceCreateInfo::deviceProc does. No buffer of the chain may be held.
+void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(const char* name));
 
 // Waits for everything on the device, queues an SDK submits to from threads of its own among them. For an SDK that
 // was told to stop: one that still waits for the game's next frame would never let it return.
@@ -380,6 +385,9 @@ void RestoreComputeSection(gvk::Context* context);
 // A device-local buffer of the lane: device address, build input, 256-byte aligned, readable and writable by
 // shaders through its address or a bindless slot; `data` fills it before the next submission (null: zeros).
 HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
+// Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
+// so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
+void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
 // The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move) and without ray queries.
 UINT64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
@@ -518,6 +526,7 @@ using impl::CreateSwapChainForHwnd;
 using impl::SwapChainProvider;
 using impl::SetSwapChainProvider;
 using impl::EndSwapChain;
+using impl::AdoptSdk;
 using impl::WaitForEveryQueue;
 using impl::Queue;
 using impl::SubmitToQueue;
@@ -569,6 +578,7 @@ using impl::SetComputePushConstants;
 using impl::SaveComputeSection;
 using impl::RestoreComputeSection;
 using impl::CreateRtBuffer;
+using impl::FillNewBuffer;
 using impl::BufferAddress;
 using impl::UploadSpan;
 using impl::AllocateUpload;

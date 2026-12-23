@@ -2,7 +2,7 @@
 
 #include "ScriptExporter.hpp"
 
-#include "xrCommon/xr_unordered_map.h"
+#include "xrCommon/xr_hash_map.h"
 
 namespace xray::script_export
 {
@@ -37,7 +37,7 @@ void node::sort()
     {
         not_visited, visiting, done
     };
-    xr_unordered_map<const node*, state> map;
+    xr_flat_hash_map<const node*, state> map;
     map.reserve(nodes_count);
 
     for (auto n = first_node; n; n = n->m_next_node)

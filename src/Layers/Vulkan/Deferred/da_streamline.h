@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NVIDIA Streamline 2.14.16: the core of the renderer's use of it - loading the signed interposer, slInit in manual-hooking mode, the device and swap chain
-// hand-over, one frame token per frame, the Reflex/PCL latency markers, and what the adapter runs
-// (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL, a
-// non-NVIDIA adapter or a failed slInit leave Streamline off and the game runs without it.
+// NVIDIA Streamline 2.14.16: the core of the renderer's use of it - loading the signed interposer, slInit in
+// manual-hooking mode, the device and swap chain hand-over, one frame token per frame, the Reflex/PCL latency markers,
+// and what the adapter runs (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL,
+// a non-NVIDIA adapter or a failed slInit leave Streamline off and the game runs without it.
+// slInit takes seconds: it runs beside the start of the game and is waited for by the first who needs its answer.
 // The SDK-typed part for the DLSS backends is da_streamline_sl.h.
 #pragma once
 
@@ -14,15 +15,16 @@
 
 #include <mutex>
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // ---- device lifetime (HW.cpp, global CHW only) ---------------------------------------------
 
-// Verifies and loads sl.interposer.dll next to the executable and runs slInit for this adapter.
-// Before the device exists. -no_streamline skips it.
+// Begins to verify and load sl.interposer.dll next to the executable and to run slInit for this adapter, on a thread
+// of its own. Before the device exists. -no_streamline skips it.
 void da_streamline_init(const gvk::AdapterDesc& desc);
 // gvk::DeviceCreateInfo hooks (manual hooking): what DLSS needs the instance and the device to have, asked
-// before either exists, then slSetVulkanInfo on the native objects.
+// before either exists (known from an earlier start with the same driver, else slInit is waited for), then
+// slSetVulkanInfo on the native objects, now or once slInit is over.
 void da_streamline_vk_requirements(gvk::ExternalRequirements& out);
 void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device);
 // Streamline's entry points (the interposer's exports) for the calls it has to see: the swap chain's
@@ -30,8 +32,6 @@ void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device);
 void* da_streamline_vk_device_proc(const char* name);
 // slShutdown: before the swap chain and the device are released.
 void da_streamline_shutdown();
-// After they are released.
-void da_streamline_device_released();
 // The window procedure of the game window: PC latency pings arrive as a window message.
 void da_streamline_window_message(UINT message);
 
@@ -49,7 +49,13 @@ bool da_streamline_active();   // slSetVulkanInfo succeeded
 // release) are made one at a time, under this: the evaluate runs on the thread that records the immediate context
 // while the game thread is free to ask the others.
 std::mutex& da_streamline_serial();
+bool da_streamline_starting(); // slInit is still running: what needs its answer waits for it
 bool da_streamline_dlss();     // DLSS Super Resolution / DLAA
+// The same without waiting: while slInit runs, what the last start with this driver answered.
+bool da_streamline_dlss_expected();
+// The render size DLSS chose for this display and quality in the last start; only while slInit runs.
+bool da_streamline_dlss_size(int quality, u32 displayW, u32 displayH, u32& renderW, u32& renderH);
+void da_streamline_dlss_keep_size(int quality, u32 displayW, u32 displayH, u32 renderW, u32 renderH);
 bool da_streamline_dlssg();    // DLSS frame generation
 bool da_streamline_dlssg_next_start(); // it runs once the game is started with it chosen
 u32 da_streamline_dlssg_max(); // frames it can generate per rendered frame (1 = 2x, 5 = 6x), 0 = none
@@ -63,4 +69,4 @@ bool da_streamline_dlssg_load(bool loaded);
 // Reflex low-latency mode: on while DLSS frame generation runs. `refreshRate`: of the display
 // (da_streamline_vsync_limit; 0: unknown).
 void da_streamline_low_latency(bool on, u32 refreshRate = 0);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

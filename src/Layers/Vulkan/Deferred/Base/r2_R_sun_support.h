@@ -10,7 +10,7 @@ using namespace gvk::simd;
 #define ALMOST_ZERO(F) ((FLT_AS_DW(F) & 0x7f800000L) == 0)
 #define IS_SPECIAL(F) ((FLT_AS_DW(F) & 0x7f800000L) == 0x7f800000L)
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 const u32 LIGHT_CUBOIDSIDEPOLYS_COUNT = 4;
 const u32 LIGHT_CUBOIDVERTICES_COUNT = 2 * LIGHT_CUBOIDSIDEPOLYS_COUNT;
@@ -768,4 +768,4 @@ public:
             light_cuboid_polys[i].plane.d -= translate.dotproduct(light_cuboid_polys[i].plane.n);
     }
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

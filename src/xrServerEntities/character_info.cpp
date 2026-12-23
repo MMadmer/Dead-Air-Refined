@@ -39,8 +39,7 @@ void CCharacterInfo::load_shared(LPCSTR)
     CUIXml* pXML = item_data._xml;
     pXML->SetLocalRoot(pXML->GetRoot());
 
-    XML_NODE item_node = pXML->NavigateToNode(id_to_index::tag_name, item_data.pos_in_file);
-    R_ASSERT3(item_node, "profile id=", item_data.id.c_str());
+    XML_NODE item_node = item_data.node;
 
     pXML->SetLocalRoot(item_node);
 

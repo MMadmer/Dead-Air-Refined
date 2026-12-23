@@ -18,5 +18,5 @@ struct OrderTrack
 
 // The index in `tracks` of the track to play next in the list `key`, and that track noted as played. A list whose
 // tracks changed keeps what of it has played. `size_t(-1)` when no track may play. Safe on any thread.
-XRCORE_API size_t NextInOrder(pcstr key, const xr_vector<OrderTrack>& tracks, bool in_order);
+size_t NextInOrder(pcstr key, const xr_vector<OrderTrack>& tracks, bool in_order);
 } // namespace XMS

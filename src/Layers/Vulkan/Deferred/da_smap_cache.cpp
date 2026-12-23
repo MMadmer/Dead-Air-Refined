@@ -13,7 +13,7 @@
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
 #include "Layers/Vulkan/Render/light.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -228,7 +228,7 @@ static DaSmapCache decide(light* L)
     // How long the face has held still: a swinging lamp or the torch never settles and keeps the stock face.
     c.still = same(c.last, L->X.S.combine) ? c.still + 1 : 0;
     c.last = L->X.S.combine;
-    if (!ps_r__light_shadow_cache || !RImplementation.Target->s_smap_cache || !RImplementation.o.HW_smap)
+    if (!ps_r__light_shadow_cache || !RImplementation.Target->s_smap_cache)
         return DaSmapCache::off;
     if (!g_started)
         reset_atlas();
@@ -268,8 +268,7 @@ void da_smap_cache_fill_begin(CBackend& cmd_list, light* L)
     cmd_list.set_pass_targets(target.rt_smap_surf, nullptr, nullptr, target.rt_smap_cache);
     cmd_list.SetViewport({ float(slot.x), float(slot.y), float(L->X.S.size), float(L->X.S.size), 0.f, 1.f });
     cmd_list.set_Stencil(FALSE);
-    if (RImplementation.o.HW_smap)
-        cmd_list.set_ColorWriteEnable(FALSE);
+    cmd_list.set_ColorWriteEnable(FALSE);
     draw_quad(cmd_list, 0.f, 0.f, float(L->X.S.size), 1.f);
 }
 
@@ -292,4 +291,4 @@ void da_smap_cache_reset()
     if (g_started)
         reset_atlas();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

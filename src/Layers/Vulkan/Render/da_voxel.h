@@ -6,7 +6,7 @@
 // surface - the heights and the materials - every other part of the renderer reads the terrain by.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 class CTexture;
@@ -72,4 +72,4 @@ bool da_voxel_rays(DaVoxelRays& out, xr_vector<DaVoxelChunk>& chunks);
 
 // The eye's distance a level of detail reaches over the least one (r__voxel_detail, the presets' ladder).
 extern float ps_r__voxel_detail;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

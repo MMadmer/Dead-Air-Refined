@@ -1,19 +1,10 @@
 cmake_minimum_required(VERSION 3.23)
 
-if (POLICY CMP0194)
-    cmake_policy(SET CMP0194 NEW)
-    set(CMAKE_POLICY_DEFAULT_CMP0194 NEW)
-endif()
-set(CMAKE_POLICY_DEFAULT_CMP0069 NEW)
-
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PreProjectInit)
 
-calculate_xray_build_id(XRAY_BUILD_ID)
 project(Grizzly
-    DESCRIPTION "Grizzly is the engine of Dead Air: Refined, a descendant of the X-Ray Engine \
-                used in the world-famous S.T.A.L.K.E.R. game series by GSC Game World."
-    VERSION 1.6.02.${XRAY_BUILD_ID}
+    DESCRIPTION "Grizzly, the engine of Dead Air: Refined"
     HOMEPAGE_URL "https://github.com/MMadmer/Dead-Air-Refined"
     LANGUAGES CXX C
 )
@@ -29,21 +20,14 @@ if (MSVC AND CMAKE_GENERATOR MATCHES "^Ninja" AND
 endif()
 unset(_xray_msvc_russian_showincludes_mojibake)
 
-option(BUILD_SHARED_LIBS "Build shared libraries"     ${BUILD_SHARED_LIBS_DEFAULT_VALUE})
-
-option(XRAY_USE_LUAJIT   "Use LuaJIT"                 ON)
-option(XRAY_USE_ASAN     "Use AddressSanitizer"       OFF)
-
 include(XRay.Build)
 include(XRay.Dependencies)
 
-set(_xray_ipo_release "${CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE}")
+# Link-time code generation is the engine's: the libraries keep their own objects, and a link does not make their code again.
+set(_ipo "${CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE}")
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
-
 add_subdirectory(Externals)
-if (MEMORY_ALLOCATOR STREQUAL "mimalloc" AND NOT TARGET mimalloc)
-    message(FATAL_ERROR "The mimalloc allocator was requested but its target is unavailable.")
-endif()
-set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE "${_xray_ipo_release}")
-unset(_xray_ipo_release)
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE "${_ipo}")
+unset(_ipo)
+
 add_subdirectory(src)

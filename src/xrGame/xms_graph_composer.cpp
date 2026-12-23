@@ -6,32 +6,19 @@
 // XMS P5: composite game.graph. The base blob from all.spawn chunk 4 is
 // decoded into memory, module levels are appended (vertices sampled from the
 // level's own level.ai when no hand-made fragment exists), cross-level links
-// are stitched, and a fresh blob is re-emitted. Base vertex INDICES and the
+// are stitched, and a fresh blob is re-emitted. The cross tables stay where they are: the base ones in the
+// file, a module level's is made when that level loads. Base vertex INDICES and the
 // base GUID never change, so existing saves and the base all.spawn stay valid.
 
 #include "xms_game.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_names.h"
+#include "xrCore/Threading/ParallelFor.hpp"
 #include "xrAICore/Navigation/game_graph.h"
 #include "Common/LevelStructure.hpp"
 
 #include <io.h>
 #include <sys/stat.h>
-
-namespace
-{
-// owns the composed blob (CTempReader is not exported from xrCore)
-class XmsBlobReader final : public IReader
-{
-public:
-    XmsBlobReader(void* blob, size_t size) : IReader(blob, size, 0) {}
-    ~XmsBlobReader() override
-    {
-        void* blob = data;
-        xr_free(blob);
-    }
-};
-} // namespace
 
 namespace
 {
@@ -141,7 +128,6 @@ struct NewLevel
     xrGUID guid{};
     u32 first_vertex{0}; // composed index of its first game vertex
     xr_vector<AiNodePos> samples;
-    xr_vector<u8> cross_blob; // u32 size-including-prefix + RawCrossHeader + cells
 };
 
 bool read_file(pcstr path, xr_vector<u8>& out)
@@ -233,39 +219,10 @@ u16 nearest_index(const xr_vector<AiNodePos>& samples, const Fvector& position)
     return best;
 }
 
-// dense cross table: every level.ai node -> its nearest sampled game vertex
-void build_cross_blob(NewLevel& level, const RawAiHeader& ai, const xr_vector<AiNodePos>& all_nodes,
-    const xrGUID& game_guid, u32 total_vertices)
-{
-    const u32 cells_bytes = ai.count * u32(sizeof(u16) + sizeof(float));
-    const u32 payload = sizeof(RawCrossHeader) + cells_bytes;
-    const u32 total = sizeof(u32) + payload; // size prefix includes itself
-    level.cross_blob.resize(total);
-    u8* cursor = level.cross_blob.data();
-    *(u32*)cursor = total;
-    cursor += sizeof(u32);
-
-    RawCrossHeader header;
-    header.version = XRAI_CURRENT_VERSION;
-    header.node_count = ai.count;
-    header.game_vertex_count = total_vertices;
-    header.level_guid = level.guid;
-    header.game_guid = game_guid;
-    memcpy(cursor, &header, sizeof(header));
-    cursor += sizeof(header);
-
-    // all_nodes covers every node (stride 1) in id order
-    for (const AiNodePos& node : all_nodes)
-    {
-        const u16 local = nearest_index(level.samples, node.world);
-        const u16 game_id = u16(level.first_vertex + local);
-        const float distance = level.samples[local].world.distance_to(node.world);
-        memcpy(cursor, &game_id, sizeof(game_id));
-        cursor += sizeof(game_id);
-        memcpy(cursor, &distance, sizeof(distance));
-        cursor += sizeof(distance);
-    }
-}
+// The module levels of the graph composed last: their cross tables are made from these.
+xr_vector<NewLevel> composed_levels;
+xrGUID composed_guid{};
+u32 composed_vertex_count{};
 
 struct LinkSpec
 {
@@ -298,12 +255,13 @@ bool parse_endpoint(pcstr text, xr_string& level, Fvector& position)
 }
 } // namespace
 
-IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
+bool XmsGame::ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed)
 {
     // until a module level joins, every vertex is the base game's
     NoteComposedGraph(u32(-1), {});
-    if (!XMS::Active() || !base_chunk)
-        return base_chunk;
+    composed_levels.clear();
+    if (!XMS::Active())
+        return false;
 
     // ---- collect candidate module levels ------------------------------------
     struct Candidate
@@ -377,7 +335,7 @@ IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
     }
 
     if (candidates.empty())
-        return base_chunk;
+        return false;
 
     // A level name is one for the whole game, and the game opens a level's files by that name: of two
     // modules that bring one, the later one's files win the file system. A graph made of another level.ai
@@ -415,10 +373,10 @@ IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
 
     // ---- decode the base blob ------------------------------------------------
     GameGraph::CHeader base_header;
-    base_header.load(base_chunk);
+    base_header.load(&base_chunk);
 
     const u32 base_vertex_count = base_header.vertex_count();
-    const u8* vertex_base = static_cast<const u8*>(base_chunk->pointer());
+    const u8* vertex_base = static_cast<const u8*>(base_chunk.pointer());
     const RawVertex* base_vertices = reinterpret_cast<const RawVertex*>(vertex_base);
 
     xr_vector<DecodedVertex> vertices;
@@ -442,19 +400,6 @@ IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
             vertex.points.assign(points, points + raw.point_count);
         }
         vertices.emplace_back(std::move(vertex));
-    }
-
-    // base cross tables, verbatim, in ascending level-id order (= map order)
-    const u8* cross_cursor = vertex_base + size_t(base_vertex_count) * sizeof(RawVertex) +
-        size_t(base_header.edge_count()) * sizeof(RawEdge) +
-        size_t(base_header.death_point_count()) * sizeof(RawLevelPoint);
-    xr_vector<std::pair<u8, xr_vector<u8>>> cross_blobs; // level id -> blob
-    for (const auto& [level_id, level] : base_header.levels())
-    {
-        const u32 size = *(const u32*)cross_cursor;
-        xr_vector<u8> blob(cross_cursor, cross_cursor + size);
-        cross_blobs.emplace_back(u8(level_id), std::move(blob));
-        cross_cursor += size;
     }
 
     // ---- append module levels -------------------------------------------------
@@ -543,17 +488,11 @@ IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
             vertices.emplace_back(std::move(vertex));
         }
 
-        build_cross_blob(level, ai, all_nodes, base_header.guid(),
-            u32(vertices.size())); // game_vertex_count snapshot; informational
         new_levels.emplace_back(std::move(level));
     }
 
     if (new_levels.empty())
-    {
-        // the header parse above moved the cursor - hand the chunk back rewound
-        base_chunk->rewind();
-        return base_chunk;
-    }
+        return false;
 
     // ---- stitch cross-level links ----------------------------------------------
     const auto level_id_by_name = [&](const xr_string& name, u8& id) -> bool
@@ -684,17 +623,7 @@ IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
         for (const RawLevelPoint& point : vertex.points)
             writer.w(&point, sizeof(point));
 
-    // cross tables: base verbatim, then module levels, ascending level id overall
-    for (const auto& [level_id, blob] : cross_blobs)
-        writer.w(blob.data(), blob.size());
-    for (const NewLevel& level : new_levels)
-        writer.w(level.cross_blob.data(), level.cross_blob.size());
-
-    // hand the composed blob out as the registry's graph chunk
-    u8* buffer = xr_alloc<u8>(writer.size());
-    memcpy(buffer, writer.pointer(), writer.size());
-    IReader* composed = xr_new<XmsBlobReader>(buffer, writer.size());
-    base_chunk->close();
+    composed.assign(writer.pointer(), writer.pointer() + writer.size());
 
     xr_vector<std::pair<u8, xr_string>> module_levels;
     for (const NewLevel& level : new_levels)
@@ -703,9 +632,46 @@ IReader* XmsGame::ComposeGameGraph(IReader* base_chunk)
             u32(level.id), level.samples.size(), level.module_id.c_str());
         module_levels.emplace_back(level.id, level.module_id);
     }
+    composed_levels = std::move(new_levels);
+    composed_guid = base_header.guid();
+    composed_vertex_count = vertex_count;
     NoteComposedGraph(base_vertex_count, module_levels);
     Msg("* XMS: game graph composed: %u vertices (%u base), %u edges, %zu level(s), %u link(s)", vertex_count,
         base_vertex_count, edge_total, base_header.levels().size() + new_levels.size(), linked);
     XMS::WriteReport();
-    return composed;
+    return true;
+}
+
+// dense cross table: every level.ai node -> its nearest sampled game vertex
+bool XmsGame::ComposedCrossTable(u32 level_id, xr_vector<u8>& table)
+{
+    const auto level = std::find_if(composed_levels.begin(), composed_levels.end(),
+        [level_id](const NewLevel& candidate) { return candidate.id == level_id; });
+    if (level == composed_levels.end())
+        return false;
+
+    RawAiHeader ai;
+    xr_vector<AiNodePos> nodes;
+    R_ASSERT3(load_ai_nodes(level->ai_path.c_str(), ai, nodes, 1), "XMS: cannot read", level->ai_path.c_str());
+
+    RawCrossHeader header;
+    header.version = XRAI_CURRENT_VERSION;
+    header.node_count = ai.count;
+    header.game_vertex_count = composed_vertex_count;
+    header.level_guid = level->guid;
+    header.game_guid = composed_guid;
+    table.resize(sizeof(header) + nodes.size() * sizeof(RawEdge));
+    memcpy(table.data(), &header, sizeof(header));
+
+    // a cell is laid out as an edge is; nodes covers every node (stride 1) in id order
+    RawEdge* cells = reinterpret_cast<RawEdge*>(table.data() + sizeof(header));
+    xr_parallel_for(TaskRange<size_t>(0, nodes.size()), [&](const TaskRange<size_t>& range)
+    {
+        for (size_t i = range.begin(); i != range.end(); ++i)
+        {
+            const u16 sample = nearest_index(level->samples, nodes[i].world);
+            cells[i] = { u16(level->first_vertex + sample), level->samples[sample].world.distance_to(nodes[i].world) };
+        }
+    });
+    return true;
 }

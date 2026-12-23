@@ -9,14 +9,16 @@
 #include <sys/stat.h>
 #include <sys/utime.h>
 
+#include "FileIndex.h"
 #include "FS_internal.h"
 #include "stream_reader.h"
 #include "file_stream_reader.h"
-#include "xrCore/Threading/Lock.hpp"
 #include "Crypto/trivial_encryptor.h"
 
+#include <deque>
 #include <filesystem>
 #include <mutex>
+#include <ranges>
 
 constexpr size_t VFS_STANDARD_FILE = std::numeric_limits<size_t>::max();
 
@@ -30,7 +32,7 @@ namespace
 {
 struct VfsIndexEntry
 {
-    xr_string name;
+    std::string_view name; // into the archive's index or its cache, terminated
     u32 crc{};
     u32 ptr{};
     u32 sizeReal{};
@@ -60,26 +62,28 @@ bool GetArchiveChunkSignature(const CLocatorAPI::archive& archive, u32 chunkId, 
     return false;
 }
 
-bool ReadVfsIndexString(IReader& reader, xr_string& value)
+bool ReadVfsIndexString(IReader& reader, std::string_view& value)
 {
     if (reader.eof())
         return false;
 
-    const void* terminator = std::memchr(reader.pointer(), 0, reader.elapsed());
+    const char* text = static_cast<const char*>(reader.pointer());
+    const void* terminator = std::memchr(text, 0, reader.elapsed());
     if (!terminator)
         return false;
-    const size_t length = static_cast<const u8*>(terminator) - static_cast<const u8*>(reader.pointer());
-    if (length >= sizeof(string_path))
+    value = { text, size_t(static_cast<const char*>(terminator) - text) };
+    if (value.size() >= sizeof(string_path))
         return false;
 
-    reader.r_stringZ(value);
+    reader.advance(value.size() + 1);
     return true;
 }
 
+// The entries' names are read in place: `reader` stays open for as long as they are used.
 bool LoadVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32 chunkSize, u32 chunkCrc,
-    xr_vector<VfsIndexEntry>& entries)
+    IReader*& reader, xr_vector<VfsIndexEntry>& entries)
 {
-    IReader* reader = FS.r_open(cachePath);
+    reader = FS.r_open(cachePath);
     if (!reader)
         return false;
 
@@ -113,13 +117,15 @@ bool LoadVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32
             valid = entry.ptr <= archive.size && entry.sizeCompressed <= archive.size - entry.ptr;
         }
         if (valid)
-            entries.push_back(std::move(entry));
+            entries.push_back(entry);
     }
     valid = valid && reader->eof();
-    FS.r_close(reader);
 
     if (!valid)
+    {
         entries.clear();
+        FS.r_close(reader);
+    }
     return valid;
 }
 
@@ -136,7 +142,7 @@ void SaveVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32
     writer.w_u32(static_cast<u32>(entries.size()));
     for (const VfsIndexEntry& entry : entries)
     {
-        writer.w_stringZ(entry.name);
+        writer.w_stringZ(entry.name.data());
         writer.w_u32(entry.crc);
         writer.w_u32(entry.ptr);
         writer.w_u32(entry.sizeReal);
@@ -156,7 +162,7 @@ xr_unique_ptr<CLocatorAPI> xr_FS;
 
 static constexpr pcstr FSLTX = "fsgame.ltx";
 
-CLocatorAPI::CLocatorAPI()
+CLocatorAPI::CLocatorAPI() : m_files(xr_make_unique<FileIndex>())
 {
     m_Flags.zero();
     // get page size
@@ -202,28 +208,15 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     desc.order = ++m_registered;
     // Msg("registering file %s - %d", name, size_real);
     // if file already exist - update info
-    files_it I = m_files.find(desc);
-    if (I != m_files.end())
-    {
-        desc.name = I->name;
-
-        // sad but true, performance option
-        // correct way is to erase and then insert new record:
-        const_cast<file&>(*I) = desc;
-        return &*I;
-    }
-    else
-    {
-        desc.name = xr_strdup(desc.name);
-    }
-
-    // otherwise insert file
-    auto result = m_files.insert(desc).first;
+    bool added = false;
+    const file* registered = m_files->add(desc, added);
+    if (!added)
+        return registered;
     m_files_added.fetch_add(1, std::memory_order_relaxed);
 
     // Try to register folder(s)
     string_path temp;
-    xr_strcpy(temp, sizeof temp, desc.name);
+    xr_strcpy(temp, sizeof temp, registered->name);
     string_path path;
     string_path folder;
     while (temp[0])
@@ -232,24 +225,19 @@ const CLocatorAPI::file* CLocatorAPI::Register(
         xr_strcat(path, folder);
         if (!exist(path))
         {
-            desc.name = xr_strdup(path);
+            desc.name = path;
             desc.vfs = VFS_STANDARD_FILE;
             desc.ptr = 0;
             desc.size_real = 0;
             desc.size_compressed = 0;
             desc.modif = u32(-1);
-            std::pair<files_it, bool> I2 = m_files.insert(desc);
-
-            cpcstr failureDescription = "Failed to register file in filesystem.\n"
-                "First argument is the file we tried to insert, "
-                "second is the file that prevented the insertion.";
-            R_ASSERT4(I2.second, failureDescription, path, I2.first->name);
+            m_files->add(desc, added);
         }
         xr_strcpy(temp, sizeof temp, folder);
         if (xr_strlen(temp))
             temp[xr_strlen(temp) - 1] = 0;
     }
-    return &*result;
+    return registered;
 }
 
 IReader* open_chunk(void* ptr, u32 ID, pcstr archiveName, size_t archiveSize, bool shouldDecrypt = false)
@@ -383,14 +371,17 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
     update_path(cachePath, "$app_data_root$", cacheName);
 
     xr_vector<VfsIndexEntry> entries;
-    if (!LoadVfsIndexCache(cachePath, A, chunkSize, chunkCrc, entries))
+    std::deque<xr_string> names;
+    IReader* cache = nullptr;
+    if (!LoadVfsIndexCache(cachePath, A, chunkSize, chunkCrc, cache, entries))
     {
         IReader* hdr = open_chunk(A.hSrcFile, 1, A.path.c_str(), A.size, shouldDecrypt);
         R_ASSERT(hdr);
         while (!hdr->eof())
         {
             archive_file_header header{ *hdr };
-            entries.push_back({ header.name, header.crc, header.ptr, header.size_real, header.size_compr });
+            const xr_string& name = names.emplace_back(header.name);
+            entries.push_back({ name, header.crc, header.ptr, header.size_real, header.size_compr });
         }
         hdr->close();
         SaveVfsIndexCache(cachePath, A, chunkSize, chunkCrc, entries);
@@ -399,9 +390,11 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
     for (const VfsIndexEntry& entry : entries)
     {
         string_path full;
-        strconcat(full, fs_entry_point, entry.name.c_str());
+        strconcat(full, fs_entry_point, entry.name.data());
         Register(full, A.vfs_idx, entry.crc, entry.ptr, entry.sizeReal, entry.sizeCompressed, A.modif);
     }
+    if (cache)
+        r_close(cache);
 } //-V773
 
 void CLocatorAPI::archive::open()
@@ -422,6 +415,24 @@ void CLocatorAPI::archive::open()
 
     mappedBase = static_cast<u8*>(MapViewOfFile(hSrcMap, FILE_MAP_READ, 0, 0, 0));
     R_ASSERT3(mappedBase, "Cannot map archive", path.c_str());
+}
+
+void CLocatorAPI::forget_archive_pages() const
+{
+    xr_vector<std::pair<u8*, size_t>> views;
+    for (const archive& A : m_archives)
+        if (A.mappedBase)
+            views.emplace_back(A.mappedBase, A.size);
+    // Unlocking what is not locked only takes the pages out of the working set: they stay in the system's file cache. It
+    // takes a tenth of a second for every gigabyte read, so a thread of its own does it, in steps: the pages' lock is the
+    // process's. An archive closed meanwhile is an address nothing lies at, which is refused.
+    Threading::SpawnThread("Archive pages", [views = std::move(views)] {
+        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
+        constexpr size_t step = size_t(4) << 20;
+        for (const auto& [base, size] : views)
+            for (size_t at = 0; at < size; at += step)
+                VirtualUnlock(base + at, std::min(step, size - at));
+    });
 }
 
 void CLocatorAPI::archive::close()
@@ -562,18 +573,10 @@ void CLocatorAPI::ProcessArchive(pcstr _path, size_t size)
 
 void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
 {
-    files_it I = m_files.begin();
-    for (; I != m_files.end(); ++I)
+    for (file* entry : m_files->beginning_with({}))
     {
-        const file& entry = *I;
-        if (entry.vfs == A.vfs_idx)
-        {
-            Msg("unregistering file [%s]", I->name);
-            auto str = pstr(I->name);
-            xr_free(str);
-            m_files.erase(I);
-            break;
-        }
+        if (entry->vfs == A.vfs_idx)
+            m_files->remove(*entry);
     }
     A.close();
 }
@@ -876,7 +879,7 @@ void CLocatorAPI::_initialize(pcstr fs_name)
     };
 
     const size_t M2 = Memory.mem_usage();
-    Msg("FS: %zu files cached %zu archives, %zuKb memory used.", m_files.size(), m_archives.size(), (M2 - M1) / 1024);
+    Msg("FS: %zu files cached %zu archives, %zuKb memory used.", m_files->size(), m_archives.size(), (M2 - M1) / 1024);
 
     m_Flags.set(flReady, true);
 
@@ -911,12 +914,7 @@ void CLocatorAPI::_initialize(pcstr fs_name)
 
 void CLocatorAPI::_destroy()
 {
-    for (auto& it : m_files)
-    {
-        auto str = pstr(it.name);
-        xr_free(str);
-    }
-    m_files.clear();
+    m_files = xr_make_unique<FileIndex>();
 
     for (auto& it : m_paths)
     {
@@ -938,8 +936,7 @@ void CLocatorAPI::_destroy()
 
 const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
 {
-    auto it = file_find_it(path);
-    return it != m_files.end() ? &*it : nullptr;
+    return find_file(path);
 }
 
 const CLocatorAPI::file* CLocatorAPI::xms_register(pcstr vpath, u32 size, u32 modif)
@@ -951,12 +948,10 @@ const CLocatorAPI::file* CLocatorAPI::xms_register(pcstr vpath, u32 size, u32 mo
     xr_vector<xr_string> missing;
     for (size_t end = path.rfind(_DELIMITER); end != xr_string::npos && end > 0; end = path.rfind(_DELIMITER, end - 1))
     {
-        file folder;
-        const xr_string name = path.substr(0, end + 1);
-        folder.name = name.c_str();
-        if (m_files.find(folder) != m_files.end())
+        xr_string name = path.substr(0, end + 1);
+        if (m_files->find(name))
             break;
-        missing.push_back(name);
+        missing.push_back(std::move(name));
     }
     for (auto it = missing.rbegin(); it != missing.rend(); ++it)
         Register(it->c_str(), VFS_STANDARD_FILE, 0, 0, 0, 0, 0);
@@ -967,8 +962,7 @@ FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
 {
     if ((fsType | FSType::Virtual) == FSType::Virtual)
     {
-        auto it = file_find_it(fn);
-        if (it != m_files.end())
+        if (find_file(fn))
             return FileStatus(true, false);
     }
     if ((fsType | FSType::External) == FSType::External)
@@ -1045,20 +1039,17 @@ xr_vector<pstr>* CLocatorAPI::file_list_open(pcstr _path, u32 flags)
     else
         xr_strcpy(N, sizeof N, _path);
 
-    file desc;
-    desc.name = N;
-    files_it I = m_files.find(desc);
-    if (I == m_files.end())
+    if (!m_files->find(N))
         return nullptr;
 
     xr_vector<char*>* dest = xr_new<xr_vector<char*>>();
 
     size_t base_len = xr_strlen(N);
-    for (++I; I != m_files.end(); ++I)
+    for (const file* record : m_files->beginning_with(N))
     {
-        const file& entry = *I;
-        if (0 != strncmp(entry.name, N, base_len))
-            break; // end of list
+        const file& entry = *record;
+        if (!entry.name[base_len])
+            continue; // the folder itself
         const char* end_symbol = entry.name + xr_strlen(entry.name) - 1;
         if (*end_symbol != _DELIMITER)
         {
@@ -1113,10 +1104,7 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     else
         xr_strcpy(N, sizeof N, path);
 
-    file desc;
-    desc.name = N;
-    files_it I = m_files.find(desc);
-    if (I == m_files.end())
+    if (!m_files->find(N))
         return 0;
 
     xr_vector<xr_string> masks;
@@ -1124,11 +1112,11 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     bool b_mask = !masks.empty();
 
     size_t base_len = xr_strlen(N);
-    for (++I; I != m_files.end(); ++I)
+    for (const file* record : m_files->beginning_with(N))
     {
-        const file& entry = *I;
-        if (0 != strncmp(entry.name, N, base_len))
-            break; // end of list
+        const file& entry = *record;
+        if (!entry.name[base_len])
+            continue; // the folder itself
         pcstr end_symbol = entry.name + xr_strlen(entry.name) - 1;
         if (*end_symbol != _DELIMITER)
         {
@@ -1287,10 +1275,8 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
         update_path(fname, path, fname);
 
     // Search entry
-    file desc_f;
-    desc_f.name = fname;
-    files_it I = m_files.find(desc_f);
-    if (I == m_files.end())
+    desc = m_files->find(fname);
+    if (!desc)
     {
         if (!exist(fname, FSType::External))
             return false;
@@ -1299,8 +1285,6 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
             return false;
         desc = extFile;
     }
-    else
-        desc = &*I;
     ++dwOpenCounter;
     return true;
 }
@@ -1331,20 +1315,6 @@ T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
 
 CStreamReader* CLocatorAPI::rs_open(pcstr path, pcstr _fname) { return r_open_impl<CStreamReader>(path, _fname); }
 IReader* CLocatorAPI::r_open(pcstr path, pcstr _fname) { return r_open_impl<IReader>(path, _fname); }
-
-bool CLocatorAPI::archived_file_crc(pcstr path, pcstr name, u32& crc)
-{
-    string_path resolvedName;
-    const file* description = nullptr;
-    if (!check_for_file(path, name, resolvedName, description) ||
-        description->vfs == VFS_STANDARD_FILE || !description->crc)
-    {
-        return false;
-    }
-
-    crc = description->crc;
-    return true;
-}
 
 void CLocatorAPI::r_close(IReader*& fs)
 {
@@ -1421,17 +1391,10 @@ void CLocatorAPI::w_close(IWriter*& S)
     }
 }
 
-CLocatorAPI::files_it CLocatorAPI::file_find_it(pcstr fname)
+CLocatorAPI::file* CLocatorAPI::find_file(pcstr name)
 {
     check_pathes();
-
-    file desc_f;
-    string_path file_name;
-    VERIFY(xr_strlen(fname) * sizeof(char) < sizeof(file_name));
-    xr_strcpy(file_name, sizeof file_name, fname);
-    desc_f.name = file_name;
-
-    return m_files.find(desc_f);
+    return m_files->find(name);
 }
 
 bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
@@ -1442,45 +1405,27 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
     else
         xr_strcpy(fpath, sizeof fpath, nm);
 
-    files_set folders;
-    files_it I;
-    // remove files
-    I = file_find_it(fpath);
-    if (I != m_files.end())
+    if (!find_file(fpath))
+        return true;
+
+    xr_vector<file*> folders;
+    for (file* entry : m_files->beginning_with(fpath))
     {
-        size_t base_len = xr_strlen(fpath);
-        for (; I != m_files.end();)
+        if (entry->name[xr_strlen(entry->name) - 1] == _DELIMITER)
         {
-            files_it cur_item = I;
-            const file& entry = *cur_item;
-            I = cur_item;
-            ++I;
-            if (0 != strncmp(entry.name, fpath, base_len))
-                break; // end of list
-            const char* end_symbol = entry.name + xr_strlen(entry.name) - 1;
-            if (*end_symbol != _DELIMITER)
-            {
-                if (!remove_files)
-                    return false;
-                xr_unlink(entry.name);
-                m_files.erase(cur_item);
-            }
-            else
-            {
-                folders.insert(entry);
-            }
+            folders.push_back(entry);
+            continue;
         }
+        if (!remove_files)
+            return false;
+        xr_unlink(entry->name);
+        m_files->remove(*entry);
     }
-    // remove folders
-    files_set::reverse_iterator r_it = folders.rbegin();
-    for (; r_it != folders.rend(); ++r_it)
+    // A folder comes before what is in it, so the last ones are the deepest.
+    for (file* folder : folders | std::views::reverse)
     {
-        const char* end_symbol = r_it->name + xr_strlen(r_it->name) - 1;
-        if (*end_symbol == _DELIMITER)
-        {
-            _rmdir(r_it->name);
-            m_files.erase(*r_it);
-        }
+        _rmdir(folder->name);
+        m_files->remove(*folder);
     }
     return true;
 }
@@ -1493,14 +1438,10 @@ void CLocatorAPI::file_delete(pcstr path, pcstr nm)
     else
         xr_strcpy(fname, sizeof fname, nm);
 
-    const files_it I = file_find_it(fname);
-    if (I != m_files.end())
+    if (file* entry = find_file(fname))
     {
-        // remove file
-        xr_unlink(I->name);
-        auto str = pstr(I->name);
-        xr_free(str);
-        m_files.erase(I);
+        xr_unlink(entry->name);
+        m_files->remove(*entry);
     }
 }
 
@@ -1527,11 +1468,9 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
     if (!xr_stricmp(src, dest))
         return;
 
-    files_it S = file_find_it(src);
-    if (S != m_files.end())
+    if (file* source = find_file(src))
     {
-        files_it D = file_find_it(dest);
-        if (D != m_files.end() && !overwrite)
+        if (find_file(dest) && !overwrite)
             return;
 
         VerifyPath(dest);
@@ -1548,28 +1487,21 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
         if (!renamed)
             return;
 
-        if (D != m_files.end())
-        {
-            auto destinationName = pstr(D->name);
-            xr_free(destinationName);
-            m_files.erase(D);
-        }
-
-        file new_desc = *S;
-        auto sourceName = pstr(S->name);
-        xr_free(sourceName);
-        m_files.erase(S);
-        new_desc.name = xr_fs_strlwr(xr_strdup(dest));
-        m_files.insert(new_desc);
+        string_path new_name;
+        xr_strcpy(new_name, dest);
+        file renamed_file = *source;
+        renamed_file.name = xr_fs_strlwr(new_name);
+        m_files->remove(*source);
+        bool added = false;
+        m_files->add(renamed_file, added);
         m_files_added.fetch_add(1, std::memory_order_relaxed);
     }
 }
 
 int CLocatorAPI::file_length(pcstr src)
 {
-    files_it it = file_find_it(src);
-    if (it != m_files.end())
-        return it->size_real;
+    if (const file* known = find_file(src))
+        return known->size_real;
     struct stat buffer;
     if (stat(src, &buffer) != -1)
         return buffer.st_size;
@@ -1627,10 +1559,8 @@ pcstr CLocatorAPI::update_path(string_path& dest, pcstr initial, pcstr src, bool
 
 u32 CLocatorAPI::get_file_age(pcstr nm)
 {
-    check_pathes();
-
-    files_it I = file_find_it(nm);
-    return I != m_files.end() ? I->modif : u32(-1);
+    const file* known = find_file(nm);
+    return known ? known->modif : u32(-1);
 }
 
 void CLocatorAPI::set_file_age(pcstr nm, u32 age)
@@ -1651,41 +1581,19 @@ void CLocatorAPI::set_file_age(pcstr nm, u32 age)
     else
     {
         // update record
-        files_it I = file_find_it(nm);
-        if (I != m_files.end())
-        {
-            file& F = (file&)*I;
-            F.modif = age;
-        }
+        if (file* known = find_file(nm))
+            known->modif = age;
     }
 }
 
 void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
 {
-    file desc;
-    desc.name = full_path;
-    files_it I = m_files.lower_bound(desc);
-    if (I == m_files.end())
-        return;
-
-    size_t base_len = xr_strlen(full_path);
-    for (; I != m_files.end();)
+    const size_t base_len = xr_strlen(full_path);
+    for (file* entry : m_files->beginning_with(full_path))
     {
-        files_it cur_item = I;
-        const file& entry = *cur_item;
-        I = cur_item;
-        ++I;
-        if (0 != strncmp(entry.name, full_path, base_len))
-            break; // end of list
-        if (entry.vfs != VFS_STANDARD_FILE)
+        if (entry->vfs != VFS_STANDARD_FILE || (!bRecurse && strchr(entry->name + base_len, _DELIMITER)))
             continue;
-        pcstr entry_begin = entry.name + base_len;
-        if (!bRecurse && strchr(entry_begin, _DELIMITER))
-            continue;
-        // erase item
-        auto str = pstr(cur_item->name);
-        xr_free(str);
-        m_files.erase(cur_item);
+        m_files->remove(*entry);
     }
     bNoRecurse = !bRecurse;
     Recurse(full_path);

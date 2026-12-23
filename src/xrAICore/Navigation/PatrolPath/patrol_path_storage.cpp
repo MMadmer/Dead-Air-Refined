@@ -21,7 +21,7 @@ void CPatrolPathStorage::destroy_registry()
 {
     xr_vector<CPatrolPath*> owned;
     owned.reserve(m_registry.size());
-    for (auto& it : m_registry)
+    for (const auto& it : m_registry)
         if (it.second)
             owned.push_back(it.second);
 
@@ -55,7 +55,7 @@ void CPatrolPathStorage::load_raw(
         shared_str patrol_name;
         sub_chunk->r_stringZ(patrol_name);
         VERIFY3(m_registry.find(patrol_name) == m_registry.end(), "Duplicated patrol path found", patrol_name.c_str());
-        m_registry.emplace(
+        m_registry.insert_or_assign(
             patrol_name, &(xr_new<CPatrolPath>(patrol_name))->load_raw(level_graph, cross, game_graph, *sub_chunk)
 		);
     }
@@ -77,7 +77,7 @@ void CPatrolPathStorage::load(IReader& stream)
     chunk = stream.open_chunk(1);
     for (u32 i = 0; i < size; ++i)
     {
-        PATROL_REGISTRY::value_type pair{};
+        std::pair<shared_str, CPatrolPath*> pair{};
 
         IReader* chunk1 = chunk->open_chunk(i);
         IReader* chunk2 = chunk1->open_chunk(0);
@@ -91,12 +91,8 @@ void CPatrolPathStorage::load(IReader& stream)
 
         chunk1->close();
 
-        // insert() below overwrites the mapped value on a duplicate key
-        // (AssociativeVector::insert: *I = value) instead of rejecting it, so the displaced
-        // pointer used to fall out of the map and leak. Dead Air data really does contain
-        // duplicate names. Update the mapping first, release the displaced path afterwards;
-        // it cannot be aliased because the registry was emptied above and every entry loaded
-        // here is a fresh allocation.
+        // Dead Air's data does hold a name twice: the later path takes the place of the earlier one, which nobody else
+        // knows of, because every path loaded here is a new one.
         CPatrolPath* displaced = nullptr;
 
         const_iterator I = m_registry.find(pair.first);
@@ -110,7 +106,7 @@ void CPatrolPathStorage::load(IReader& stream)
         pair.second->name(pair.first);
 #endif
 
-        m_registry.insert(pair);
+        m_registry.insert_or_assign(pair.first, pair.second);
 
         if (displaced && displaced != pair.second)
             xr_delete(displaced);
@@ -185,7 +181,7 @@ bool CPatrolPathStorage::set_runtime_point(shared_str patrol_name, const Fvector
 
     CPatrolPath* path = xr_new<CPatrolPath>(patrol_name);
     path->add_vertex(CPatrolPoint(level_graph, cross, game_graph, path, position, vertex_id, 0, "wp00"), 0);
-    m_registry.emplace(patrol_name, path);
+    m_registry.insert_or_assign(patrol_name, path);
     m_runtime.push_back(patrol_name);
     return true;
 }
@@ -221,7 +217,7 @@ bool CPatrolPathStorage::set_runtime_path(shared_str patrol_name, const xr_vecto
     for (const RuntimeLink& link : links)
         if (link.from < points.size() && link.to < points.size() && link.from != link.to)
             path->add_edge(link.from, link.to, link.weight);
-    m_registry.emplace(patrol_name, path);
+    m_registry.insert_or_assign(patrol_name, path);
     m_runtime.push_back(patrol_name);
     return true;
 }
@@ -235,6 +231,6 @@ const CPatrolPath* CPatrolPathStorage::add_alias_if_exist(shared_str patrol_name
     // The alias entry references the path, it does not own it (see destroy_registry).
     // Keep the pointer, not the iterator: emplace can reallocate the underlying vector.
     CPatrolPath* path = it->second;
-    m_registry.emplace(duplicate_name, path);
+    m_registry.insert_or_assign(duplicate_name, path);
     return path;
 }

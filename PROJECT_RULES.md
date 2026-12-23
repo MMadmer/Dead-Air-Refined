@@ -124,7 +124,7 @@ the process described here.
   not nominal: if it cannot produce the result, the report says so instead of
   hiding it. It is equally forbidden to require new hardware where old
   hardware coped, and to degrade new hardware to match the old.
-- The game has one renderer, Vulkan (`xrRender_R6.dll`, `src/Layers/Vulkan`),
+- The game has one renderer, Vulkan (`src/Layers/Vulkan`),
   and requires Vulkan 1.3: the DirectX renderers were removed in 1.7.0, and
   with them the renderer choice. A GPU or driver without what the renderer
   needs (`gvk::ProbeAdapter`) gets a window at the start that names the GPU and
@@ -302,6 +302,10 @@ The full binary contract and evolution rules are described in
   tools\build\build_x64.ps1 -Configuration Release -Clean
   ```
 
+- The Release program is laid out by a profile of the game at work, `build\profile\xrEngine.pgd`, made anew before a
+  release by `tools\build\train_profile.ps1` (a link with counters, two runs on the hidden desktop, the merge: about
+  ten minutes; it needs the QA rig). Every Release link uses the profile that is there, and a tree without one links as
+  the compiler guesses it.
 - For small local source edits default to the incremental build. A clean build
   is mandatory after changing CMake, the toolchain, dependencies, generated
   files, or on suspicion of stale artifacts.

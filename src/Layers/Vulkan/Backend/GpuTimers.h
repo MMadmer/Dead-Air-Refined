@@ -18,7 +18,7 @@
 // contexts, and a timestamp recorded there would resolve at an unpredictable point of the
 // executed command list.
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CGpuTimers
 {
@@ -269,4 +269,4 @@ public:
             GpuTimers.End(m_slot);
     }
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -703,7 +703,7 @@ VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const Pi
 
 // ---- graphics pipeline libraries --------------------------------------------------------------
 
-VkPipeline PipelineCache::Library(std::unordered_map<u64, VkPipeline>& map, u64 key,
+VkPipeline PipelineCache::Library(ByHash<VkPipeline>& map, u64 key,
     const std::function<VkPipeline()>& create)
 {
     {

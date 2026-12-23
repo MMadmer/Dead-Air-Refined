@@ -55,10 +55,6 @@ void anim_script_callback::anim_callback(CBlend* B)
     VERIFY(ths);
     VERIFY(ths->is_set);
 
-    ////////////////////BLEND UPDATE//////////////////////////////////////////////
-    // float quant = dt*speed;
-    // timeCurrent += quant; // stop@end - time is not going
-
     ////..............................
     ////..............................
     ////..............................

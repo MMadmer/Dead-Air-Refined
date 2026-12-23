@@ -5,7 +5,7 @@
 #include "Blender_Recorder.h"
 #include "Blender.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void fix_texture_name(pstr fn);
 
@@ -15,14 +15,10 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BO
     RS.Invalidate();
     ctable.clear();
     passTextures.clear();
-    passMatrices.clear();
-    passConstants.clear();
-    dwStage = 0;
 
     // Setup FF-units (Z-buffer, blender)
     PassSET_ZB(bZtest, bZwrite);
     PassSET_Blend(bABlend, abSRC, abDST, aTest, aRef);
-    PassSET_LightFog(FALSE, bFog);
 
     // Create shaders
     {
@@ -34,13 +30,6 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BO
         dest.cs = RImplementation.Resources->_CreateCS("null");
         ctable.merge(&dest.ps->constants);
         ctable.merge(&dest.vs->constants);
-    }
-
-    // Last Stage - disable
-    if (0 == xr_stricmp(_ps, "null"))
-    {
-        RS.SetTSS(0, gvk::TSS_COLOROP, gvk::TOP_DISABLE);
-        RS.SetTSS(0, gvk::TSS_ALPHAOP, gvk::TOP_DISABLE);
     }
 }
 
@@ -96,14 +85,6 @@ void CBlender_Compile::i_Texture(u32 s, LPCSTR name)
         passTextures.emplace_back(s, ref_texture(RImplementation.Resources->_CreateTexture(name)));
 }
 
-void CBlender_Compile::i_Projective(u32 s, bool b)
-{
-    if (b)
-        RS.SetTSS(s, gvk::TSS_TEXTURETRANSFORMFLAGS, gvk::TTFF_DISABLE | gvk::TTFF_PROJECTED);
-    else
-        RS.SetTSS(s, gvk::TSS_TEXTURETRANSFORMFLAGS, gvk::TTFF_DISABLE);
-}
-
 void CBlender_Compile::i_Address(u32 s, u32 address)
 {
     RS.SetSAMP(s, gvk::SAMP_ADDRESSU, address);
@@ -123,10 +104,10 @@ void CBlender_Compile::i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag)
 }
 
 u32 CBlender_Compile::r_Sampler(
-    LPCSTR _name, LPCSTR texture, bool b_ps1x_ProjectiveDivide, u32 address, u32 fmin, u32 fmip, u32 fmag)
+    LPCSTR _name, LPCSTR texture, u32 address, u32 fmin, u32 fmip, u32 fmag)
 {
-    dwStage = i_Sampler(_name);
-    if (u32(-1) != dwStage)
+    const u32 stage = i_Sampler(_name);
+    if (u32(-1) != stage)
     {
         r_dx11Texture(_name, texture);
 
@@ -151,27 +132,24 @@ u32 CBlender_Compile::r_Sampler(
         }
 
         // Sampler states
-        i_Address(dwStage, address);
-        i_Filter(dwStage, fmin, fmip, fmag);
-        //.i_Filter				(dwStage,gvk::TEXF_POINT,gvk::TEXF_POINT,gvk::TEXF_POINT); // show pixels
-        if (dwStage < 4)
-            i_Projective(dwStage, b_ps1x_ProjectiveDivide);
+        i_Address(stage, address);
+        i_Filter(stage, fmin, fmip, fmag);
     }
-    return dwStage;
+    return stage;
 }
 
-void CBlender_Compile::r_Sampler_rtf(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide)
+void CBlender_Compile::r_Sampler_rtf(LPCSTR name, LPCSTR texture)
 {
-    r_Sampler(name, texture, b_ps1x_ProjectiveDivide, gvk::TADDRESS_CLAMP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
+    r_Sampler(name, texture, gvk::TADDRESS_CLAMP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
 }
-void CBlender_Compile::r_Sampler_clf(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide)
+void CBlender_Compile::r_Sampler_clf(LPCSTR name, LPCSTR texture)
 {
-    r_Sampler(name, texture, b_ps1x_ProjectiveDivide, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
+    r_Sampler(name, texture, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
 }
-void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide)
+void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture)
 {
     u32 s = r_Sampler(
-        name, texture, b_ps1x_ProjectiveDivide, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
+        name, texture, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
     if (u32(-1) != s)
         RS.SetSAMP(s, gvk::SAMP_ADDRESSW, gvk::TADDRESS_WRAP);
 }
@@ -182,8 +160,6 @@ void CBlender_Compile::r_End()
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
     dest.T = RImplementation.Resources->_CreateTextureList(passTextures);
-    dest.C = nullptr;
-    dest.M = nullptr;
     SH->passes.push_back(RImplementation.Resources->_CreatePass(dest));
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

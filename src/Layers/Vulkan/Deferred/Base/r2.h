@@ -33,7 +33,7 @@ struct Module;
 struct LevelCuts;
 }
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CRenderTarget;
 class dxRender_Visual;
@@ -195,24 +195,6 @@ bool da_sun_cascade_renders(u32 cascade);
 bool da_sun_maps_kept();
 inline constexpr float da_sun_cache_turn = 0.21f;
 
-struct render_sun_old : public i_render_phase
-{
-    render_sun_old() : i_render_phase("sun_render_old") {}
-
-    void init() override;
-    void calculate() override {}
-    void render() override;
-    void flush() override;
-
-    void render_sun();
-    void render_sun_near();
-    void render_sun_filtered() const;
-
-    xr_vector<sun::cascade> m_sun_cascades;
-    xr_vector<Fbox> s_casters;
-    light* sun{ nullptr };
-    u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
-};
 //----
 
 // definition
@@ -235,8 +217,6 @@ public:
 public:
     struct _options
     {
-        u32 bug : 1;
-
         u32 ssao_blur_on : 1;
         u32 ssao_opt_data : 1;
         u32 ssao_half_data : 1;
@@ -248,38 +228,18 @@ public:
         u32 rain_smapsize : 16;
         u32 smapsize : 16;
         u32 depth16 : 1;
-        u32 mrt : 1;
-        u32 mrtmixdepth : 1;
-        u32 fp16_filter : 1;
-        u32 fp16_blend : 1;
-        u32 albedo_wo : 1; // work-around albedo on less capable HW
-        u32 HW_smap : 1;
-        u32 HW_smap_PCF : 1;
-        u32 HW_smap_FETCH4 : 1;
-
-        u32 HW_smap_FORMAT : 32;
-
-        u32 nvstencil : 1;
-        u32 nvdbt : 1;
-
-        u32 nullrt : 1;
-        u32 ffp : 1; // don't use shaders, only fixed-function pipeline or software processing
-
+        gvk::LegacyFormat smap_format;
         u32 distortion : 1;
         u32 distortion_enabled : 1;
 
-        u32 sunfilter : 1;
         u32 sunstatic : 1;
-        u32 sjitter : 1;
         u32 noshadows : 1;
         u32 Tshadows : 1; // transluent shadows
-        u32 oldshadowcascades : 1;
         u32 disasm : 1;
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
         u32 volumetricfog : 1;
 
         u32 msaa : 1;
-        u32 msaa_opt : 1; // equal to msaa: every sample in one pass
         u32 gbuffer_opt : 1;
         u32 dx11_sm4_1 : 1; // the SM_4_1 shader option
         u32 msaa_alphatest : 2; //	A-test mode
@@ -288,12 +248,9 @@ public:
         u32 tessellation : 1;
 
         u32 forcegloss : 1;
-        u32 forceskinw : 1;
 
         u32 mt_calculate : 1;
         u32 mt_render : 1;
-
-        u32 support_rt_arrays : 1;
 
         float forcegloss_v;
     } o;
@@ -374,7 +331,6 @@ public:
     light_Package LP_normal;
     light_Package LP_pending;
 
-    xr_vector<Fbox3> main_coarse_structure;
 
     R_sync_point q_sync_point;
 
@@ -479,7 +435,6 @@ public:
     render_rain r_rain;
 
     render_sun r_sun;
-    render_sun_old r_sun_old;
 
 public:
     auto get_largest_sector() const { return largest_sector_id; }
@@ -609,7 +564,6 @@ public:
     void VideoCaptureTick();
 
     void BeforeWorldRender() override; //--#SM+#-- +SecondVP+ Procedure is called before world render and post-effects
-    void AfterWorldRender() override;  //--#SM+#-- +SecondVP+ Procedure is called after world render and before UI
 
     void SetPostProcessParams(const SPPInfo& ppi) override;
 
@@ -632,4 +586,4 @@ private:
 };
 
 extern CRender RImplementation;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -4,7 +4,7 @@
 // fwd. decl.
 struct xr_token;
 
-class XRUICORE_API CUIOptionsItem
+class CUIOptionsItem
 {
 public:
     enum ESystemDepends : u8

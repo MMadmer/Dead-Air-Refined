@@ -340,8 +340,8 @@ void Device::Uncounted(Resource& r)
 
 namespace
 {
-// The module and offset of the code that created an unnamed resource ("xrRender_R6.dll+0x1A2B3C", resolved offline with
-// the module's symbols).
+// The program and offset of the code that created an unnamed resource ("xrEngine.exe+0x1A2B3C", resolved offline with
+// its symbols).
 std::string CreatorOf(const void* address)
 {
     HMODULE module = nullptr;
@@ -444,6 +444,8 @@ void LogMemoryCensus(gvk::Device* device)
         "allocations of their own %.0f MB, upload pages %.0f MB",
         budget / kMB, usage / kMB, total / kMB, u32(rows.size()), blocks / kMB, used / kMB, own / kMB,
         d->uploadPages.BytesInUse() / kMB);
+    Log("* [vram] system memory the card reads: %.0f MB, creation-time pages %.0f MB of it", d->memory.SystemBytes() / kMB,
+        (d->init.PageBytes() + d->initGraphics.PageBytes()) / kMB);
     {
         u32 n[8]{};
         u64 size[8]{}, placed[8]{};

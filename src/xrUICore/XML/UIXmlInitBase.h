@@ -32,7 +32,7 @@ class CUITrackBar;
 class CUILines;
 class CGameFont;
 
-class XRUICORE_API CUIXmlInitBase
+class CUIXmlInitBase
 {
 public:
     CUIXmlInitBase();

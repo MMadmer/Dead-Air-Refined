@@ -206,7 +206,7 @@ void CUIOutfitInfo::UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_ou
     {
         if (hide_if_zero_immunity)
         {
-            for (auto& [hit_type, item] : m_items)
+            for (CUIOutfitImmunity* item : m_items)
             {
                 if (item)
                     item->Show(false);
@@ -218,8 +218,10 @@ void CUIOutfitInfo::UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_ou
     const bool is_cs_cop = cur_outfit->GetHitFracType() != SBoneProtections::HitFraction;
     UpdateCondition(cur_outfit->GetConditionToShow());
 
-    for (auto& [hit_type, item] : m_items)
+    for (u32 i = 0; i < std::size(m_items); ++i)
     {
+        CUIOutfitImmunity* item = m_items[i];
+        const auto hit_type = static_cast<ALife::EHitType>(i);
         if (!item)
             continue;
 
@@ -284,8 +286,10 @@ void CUIOutfitInfo::UpdateInfo(CHelmet* cur_helmet, CHelmet* slot_helmet)
 
     UpdateCondition(cur_helmet->GetConditionToShow());
 
-    for (auto& [hit_type, item] : m_items)
+    for (u32 i = 0; i < std::size(m_items); ++i)
     {
+        CUIOutfitImmunity* item = m_items[i];
+        const auto hit_type = static_cast<ALife::EHitType>(i);
         if (!item)
             continue;
 

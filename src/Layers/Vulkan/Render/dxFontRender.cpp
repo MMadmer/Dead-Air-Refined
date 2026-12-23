@@ -6,10 +6,10 @@
 #include "xrEngine/GameFont.h"
 #include "xrCore/Text/StringConversion.hpp"
 
-extern ENGINE_API std::atomic<bool> g_bRendering;
-extern ENGINE_API Fvector2 g_current_font_scale;
+extern std::atomic<bool> g_bRendering;
+extern Fvector2 g_current_font_scale;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 dxFontRender::~dxFontRender()
 {
@@ -227,4 +227,4 @@ inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL
             X += owner.fXStep;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

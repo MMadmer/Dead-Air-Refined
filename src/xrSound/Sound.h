@@ -8,16 +8,6 @@
 #include "xrCommon/xr_vector.h" // DEFINE_VECTOR
 #include "xrCommon/xr_string.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRSOUND_API
-#else
-#   ifdef XRSOUND_EXPORTS
-#      define XRSOUND_API XR_EXPORT
-#   else
-#      define XRSOUND_API XR_IMPORT
-#   endif
-#endif
-
 constexpr pcstr SNDENV_FILENAME = "sEnvironment.xr";
 #define OGG_COMMENT_VERSION 0x0003
 
@@ -26,13 +16,13 @@ class IGameObject;
 struct CSound;
 struct resptrcode_sound;
 class ISoundScene;
-class XRSOUND_API CSound_params;
-class XRSOUND_API CSound_source;
-class XRSOUND_API CSound_emitter;
-class XRSOUND_API CSound_stream_interface;
-class XRSOUND_API CSound_environment;
-class XRSOUND_API SoundEnvironment_LIB; // editor only ref
-class XRSOUND_API CSound_stats_ext;
+class CSound_params;
+class CSound_source;
+class CSound_emitter;
+class CSound_stream_interface;
+class CSound_environment;
+class SoundEnvironment_LIB; // editor only ref
+class CSound_stats_ext;
 struct xr_token;
 class IReader;
 template <class T>
@@ -41,11 +31,11 @@ using Fvector2 = _vector2<float>;
 struct Fbox3;
 using Fbox = Fbox3;
 
-XRSOUND_API extern u32 psSoundModel;
-XRSOUND_API extern float psSoundVEffects;
-XRSOUND_API extern float psSoundVFactor;
-XRSOUND_API extern float psSoundVMusic;
-XRSOUND_API extern float psSoundRolloff;
+extern u32 psSoundModel;
+extern float psSoundVEffects;
+extern float psSoundVFactor;
+extern float psSoundVMusic;
+extern float psSoundRolloff;
 
 // Music on a thread of its own, for what has to sound while the game's frames and its sound engine stand still: the
 // loading screen's. `next_track`: a track that ends gives way to another of the list, else it starts again.
@@ -57,39 +47,39 @@ struct DaThreadMusicTrack
 };
 // `order_key` names the list where its place is kept across runs of the game (XMS::NextInOrder); `in_order` plays it
 // as written instead of shuffled.
-XRSOUND_API void da_thread_music_play(
+void da_thread_music_play(
     const xr_vector<DaThreadMusicTrack>& tracks, bool next_track, const xr_string& order_key, bool in_order);
-XRSOUND_API void da_thread_music_stop(); // fades out
-XRSOUND_API void da_thread_music_shutdown();
+void da_thread_music_stop(); // fades out
+void da_thread_music_shutdown();
 
 // The streamer mode (snd_streamer_mode): while it is on, a copyrighted sound does not start, or the sound named to play
 // in its place starts instead. A sound is copyrighted when its description (a module's .sndasset) says so, else when
 // the game's list (configs\dead_air_x64_sound_rights.ltx, [copyrighted]) names it. Contract: docs/dead-air/MODDING.md,
 // "Streamer mode".
-XRSOUND_API extern int psSoundStreamerMode;
+extern int psSoundStreamerMode;
 // Reads the game's list once, on the main thread before the sound engine starts: through the config reader, so a
 // module's #file patch of it counts.
-XRSOUND_API void snd_rights_read();
+void snd_rights_read();
 // By a sound's name: its path under sounds without the extension, case and slashes not mattering.
-XRSOUND_API bool snd_copyrighted(pcstr name);
+bool snd_copyrighted(pcstr name);
 // What plays in its place while the mode is on: a sound that exists and is not copyrighted itself; "" for none.
-XRSOUND_API xr_string snd_replacement(pcstr name);
+xr_string snd_replacement(pcstr name);
 // Whether the mode lets it play: free, or copyrighted with a replacement.
-XRSOUND_API bool snd_playable(pcstr name);
+bool snd_playable(pcstr name);
 
-XRSOUND_API extern float psSoundOcclusionScale;
+extern float psSoundOcclusionScale;
 // The room the geometry forms around the listener where no zone is authored (0 off, 2 logs the probes), and the highs
 // a fully occluded sound loses on top of the stock gain (mB at 5 kHz).
-XRSOUND_API extern int psSoundGeomReverb;
-XRSOUND_API extern float psSoundOcclusionHF;
-XRSOUND_API extern float psSoundTimeFactor; //--#SM+#--
-XRSOUND_API extern Flags32 psSoundFlags;
-XRSOUND_API extern int psSoundTargets;
-XRSOUND_API extern int psSoundCacheSizeMB;
-XRSOUND_API extern u32 psSoundPrecacheAll;
-XRSOUND_API extern u32 snd_device_id;
+extern int psSoundGeomReverb;
+extern float psSoundOcclusionHF;
+extern float psSoundTimeFactor; //--#SM+#--
+extern Flags32 psSoundFlags;
+extern int psSoundTargets;
+extern int psSoundCacheSizeMB;
+extern u32 psSoundPrecacheAll;
+extern u32 snd_device_id;
 
-XRSOUND_API extern ISoundScene* DefaultSoundScene;
+extern ISoundScene* DefaultSoundScene;
 
 // Flags
 enum : u32
@@ -127,7 +117,7 @@ enum esound_type : u32
 };
 
 /// definition (Sound Source)
-class XRSOUND_API XR_NOVTABLE CSound_source
+class XR_NOVTABLE CSound_source
 {
 public:
     virtual ~CSound_source() = 0;
@@ -141,11 +131,11 @@ public:
 inline CSound_source::~CSound_source() = default;
 
 /// definition (Sound Source)
-class XRSOUND_API CSound_environment
+class CSound_environment
 {};
 
 /// definition (Sound Params)
-class XRSOUND_API CSound_params
+class CSound_params
 {
 public:
     Fvector position;
@@ -158,7 +148,7 @@ public:
 };
 
 /// definition (Sound Interface)
-class XRSOUND_API XR_NOVTABLE CSound_emitter
+class XR_NOVTABLE CSound_emitter
 {
 public:
     virtual ~CSound_emitter() = 0;
@@ -181,11 +171,11 @@ public:
 inline CSound_emitter::~CSound_emitter() = default;
 
 /// definition (Sound Stream Interface)
-class XRSOUND_API CSound_stream_interface
+class CSound_stream_interface
 {};
 
 /// definition (Sound Stream Interface)
-class XRSOUND_API CSound_stats
+class CSound_stats
 {
 public:
     u32 _rendered;
@@ -203,7 +193,7 @@ namespace CDB
     class MODEL;
 }
 
-class XRSOUND_API XR_NOVTABLE ISoundScene
+class XR_NOVTABLE ISoundScene
 {
 protected:
     friend struct resptrcode_sound;
@@ -236,7 +226,7 @@ public:
 inline ISoundScene::~ISoundScene() = default;
 
 /// definition (Sound Manager Interface)
-class XRSOUND_API XR_NOVTABLE ISoundManager
+class XR_NOVTABLE ISoundManager
 {
 protected:
     friend struct CSound;
@@ -271,7 +261,7 @@ public:
     virtual void refresh_sources() = 0;
 };
 
-class XRSOUND_API CSoundManager
+class CSoundManager
 {
     xr_vector<xr_token> soundDevices;
 
@@ -463,7 +453,7 @@ struct resptrcode_sound : public resptr_base<CSound>
     }
 };
 
-class XRSOUND_API CSound_stats_ext
+class CSound_stats_ext
 {
 public:
     struct SItem

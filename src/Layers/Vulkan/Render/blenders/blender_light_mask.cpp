@@ -3,7 +3,7 @@
 
 #include "blender_light_mask.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_accum_direct_mask::CBlender_accum_direct_mask() { description.CLS = 0; }
 CBlender_accum_direct_mask::~CBlender_accum_direct_mask() {}
@@ -41,9 +41,6 @@ void CBlender_accum_direct_mask::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_MASK_ACCUM_2D: // copy accumulator (temp -> real), 2D (usually after sun-blend)
-        //	FVF::F_TL2uv but only uv0 is used
-        // C.r_Pass			("null",			"copy",				false,	FALSE,FALSE);
-        // C.r_Pass			("stub_notransform","copy",				false,	FALSE,FALSE);
         C.r_Pass("stub_notransform_t", "copy_nomsaa", false, FALSE, FALSE);
         // C.r_Sampler_rtf		("s_base",			r2_RT_accum_temp	);
         C.r_dx11Texture("s_generic", r2_RT_accum_temp);
@@ -51,9 +48,6 @@ void CBlender_accum_direct_mask::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_MASK_ALBEDO: // copy accumulator, 2D (for accum->color, albedo_wo)
-        //	FVF::F_TL2uv but only uv0 is used
-        // C.r_Pass			("null",			"copy",				false,	FALSE,FALSE);
-        // C.r_Pass			("stub_notransform","copy",				false,	FALSE,FALSE);
         C.r_Pass("stub_notransform_t", "copy_nomsaa", false, FALSE, FALSE);
         // C.r_Sampler_rtf		("s_base",			r2_RT_accum			);
         C.r_dx11Texture("s_generic", r2_RT_accum);
@@ -102,9 +96,6 @@ void CBlender_accum_direct_mask_msaa::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_MASK_ACCUM_2D: // copy accumulator (temp -> real), 2D (usually after sun-blend)
-        //	FVF::F_TL2uv but only uv0 is used
-        // C.r_Pass			("null",			"copy",				false,	FALSE,FALSE);
-        // C.r_Pass			("stub_notransform","copy",				false,	FALSE,FALSE);
         C.r_Pass("stub_notransform_t", "copy_msaa", false, FALSE, FALSE);
         // C.r_Sampler_rtf		("s_base",			r2_RT_accum_temp	);
         C.r_dx11Texture("s_generic", r2_RT_accum_temp);
@@ -112,9 +103,6 @@ void CBlender_accum_direct_mask_msaa::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_MASK_ALBEDO: // copy accumulator, 2D (for accum->color, albedo_wo)
-        //	FVF::F_TL2uv but only uv0 is used
-        // C.r_Pass			("null",			"copy",				false,	FALSE,FALSE);
-        // C.r_Pass			("stub_notransform","copy",				false,	FALSE,FALSE);
         C.r_Pass("stub_notransform_t", "copy_nomsaa", false, FALSE, FALSE);
         // C.r_Sampler_rtf		("s_base",			r2_RT_accum			);
         C.r_dx11Texture("s_generic", r2_RT_accum);
@@ -124,4 +112,4 @@ void CBlender_accum_direct_mask_msaa::Compile(CBlender_Compile& C)
     }
     RImplementation.m_MSAASample = -1;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -174,10 +174,6 @@ void CPhysicsShellHolder::correct_spawn_pos()
     Fvector ap = Fvector().set(0, 0, 0);
     ActivateShapePhysShellHolder(this, XFORM(), size, c, ap);
 
-    ////	VERIFY								(valid_pos(activation_shape.Position(),phBoundaries));
-    ////		VERIFY							(valid_pos(activation_shape.Position(),phBoundaries));
-    //	}
-
     PPhysicsShell()->EnableCollision();
 
     Fmatrix trans;

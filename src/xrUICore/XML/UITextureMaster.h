@@ -11,6 +11,7 @@
 
 class CUIXml;
 class CUIStaticItem;
+#include "xrCommon/xr_hash_map.h"
 #include "xrUICore/ui_defs.h"
 
 struct TEX_INFO
@@ -25,21 +26,25 @@ struct sh_pair
 {
     shared_str texture_name;
     shared_str shader_name;
-    bool operator<(const sh_pair& other) const
+    bool operator==(const sh_pair&) const = default;
+
+    struct hash
     {
-        if (texture_name < other.texture_name)
-            return true;
-        else
-            return shader_name < other.shader_name;
-    }
+        size_t operator()(const sh_pair& pair) const noexcept
+        {
+            const size_t first = std::hash<shared_str>{}(pair.texture_name);
+            return first ^ (std::hash<shared_str>{}(pair.shader_name) + 0x9e3779b97f4a7c15ull + (first << 6) + (first >> 2));
+        }
+    };
 };
 
-class XRUICORE_API CUITextureMaster
+class CUITextureMaster
 {
 public:
     static void ParseShTexInfo(pcstr xml_file);
     static void ParseShTexInfo(pcstr path, pcstr xml_file);
     static void ParseShTexInfo(CUIXml& xml, bool override);
+    static void ParseTextures(CUIXml& xml, class XmlNode* parent, const shared_str& file, bool override);
     static void FreeTexInfo();
     static void FreeCachedShaders();
 
@@ -62,9 +67,8 @@ public:
 protected:
     IC static bool IsSh(const shared_str& texture_name);
 
-    static xr_map<shared_str, TEX_INFO> m_textures;
-
-    static xr_map<sh_pair, ui_shader> m_shaders;
+    static xr_flat_hash_map<shared_str, TEX_INFO> m_textures;
+    static xr_flat_hash_map<sh_pair, ui_shader, sh_pair::hash> m_shaders;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

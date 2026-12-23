@@ -350,12 +350,12 @@ CObjectActionStrapping::~CObjectActionStrapping()
     if (m_callback_removed)
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrapping::on_animation_end)));
+            MakeDelegate<&CObjectActionStrapping::on_animation_end>(this)));
         return;
     }
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrapping::on_animation_end));
+        MakeDelegate<&CObjectActionStrapping::on_animation_end>(this));
 }
 
 void CObjectActionStrapping::on_animation_end()
@@ -365,7 +365,7 @@ void CObjectActionStrapping::on_animation_end()
     m_storage->set_property(ObjectHandlerSpace::eWorldPropertyStrapped, true);
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrapping::on_animation_end));
+        MakeDelegate<&CObjectActionStrapping::on_animation_end>(this));
 
     m_callback_removed = true;
 }
@@ -386,7 +386,7 @@ void CObjectActionStrapping::initialize()
     m_storage->set_property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle, true);
 
     object().animation().torso().add_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrapping::on_animation_end));
+        MakeDelegate<&CObjectActionStrapping::on_animation_end>(this));
 }
 
 void CObjectActionStrapping::execute()
@@ -407,14 +407,14 @@ void CObjectActionStrapping::finalize()
     if (!m_callback_removed)
     {
         object().animation().torso().remove_callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrapping::on_animation_end));
+            MakeDelegate<&CObjectActionStrapping::on_animation_end>(this));
 
         m_callback_removed = true;
     }
     else
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrapping::on_animation_end)));
+            MakeDelegate<&CObjectActionStrapping::on_animation_end>(this)));
     }
 }
 
@@ -434,12 +434,12 @@ CObjectActionStrappingToIdle::~CObjectActionStrappingToIdle()
     if (m_callback_removed)
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrappingToIdle::on_animation_end)));
+            MakeDelegate<&CObjectActionStrappingToIdle::on_animation_end>(this)));
         return;
     }
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrappingToIdle::on_animation_end));
+        MakeDelegate<&CObjectActionStrappingToIdle::on_animation_end>(this));
 }
 
 void CObjectActionStrappingToIdle::on_animation_end()
@@ -449,7 +449,7 @@ void CObjectActionStrappingToIdle::on_animation_end()
     m_storage->set_property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle, false);
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrappingToIdle::on_animation_end));
+        MakeDelegate<&CObjectActionStrappingToIdle::on_animation_end>(this));
 
     m_callback_removed = true;
 }
@@ -468,7 +468,7 @@ void CObjectActionStrappingToIdle::initialize()
     m_callback_removed = false;
 
     object().animation().torso().add_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrappingToIdle::on_animation_end));
+        MakeDelegate<&CObjectActionStrappingToIdle::on_animation_end>(this));
 }
 
 void CObjectActionStrappingToIdle::execute()
@@ -489,14 +489,14 @@ void CObjectActionStrappingToIdle::finalize()
     if (!m_callback_removed)
     {
         object().animation().torso().remove_callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrappingToIdle::on_animation_end));
+            MakeDelegate<&CObjectActionStrappingToIdle::on_animation_end>(this));
 
         m_callback_removed = true;
     }
     else
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionStrappingToIdle::on_animation_end)));
+            MakeDelegate<&CObjectActionStrappingToIdle::on_animation_end>(this)));
     }
 }
 
@@ -516,12 +516,12 @@ CObjectActionUnstrapping::~CObjectActionUnstrapping()
     if (m_callback_removed)
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrapping::on_animation_end)));
+            MakeDelegate<&CObjectActionUnstrapping::on_animation_end>(this)));
         return;
     }
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrapping::on_animation_end));
+        MakeDelegate<&CObjectActionUnstrapping::on_animation_end>(this));
 }
 
 void CObjectActionUnstrapping::on_animation_end()
@@ -531,7 +531,7 @@ void CObjectActionUnstrapping::on_animation_end()
     m_storage->set_property(ObjectHandlerSpace::eWorldPropertyStrapped, false);
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrapping::on_animation_end));
+        MakeDelegate<&CObjectActionUnstrapping::on_animation_end>(this));
 
     m_callback_removed = true;
 }
@@ -552,7 +552,7 @@ void CObjectActionUnstrapping::initialize()
     m_storage->set_property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle, true);
 
     object().animation().torso().add_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrapping::on_animation_end));
+        MakeDelegate<&CObjectActionUnstrapping::on_animation_end>(this));
 }
 
 void CObjectActionUnstrapping::execute()
@@ -573,14 +573,14 @@ void CObjectActionUnstrapping::finalize()
     if (!m_callback_removed)
     {
         object().animation().torso().remove_callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrapping::on_animation_end));
+            MakeDelegate<&CObjectActionUnstrapping::on_animation_end>(this));
 
         m_callback_removed = true;
     }
     else
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrapping::on_animation_end)));
+            MakeDelegate<&CObjectActionUnstrapping::on_animation_end>(this)));
     }
 }
 
@@ -600,12 +600,12 @@ CObjectActionUnstrappingToIdle::~CObjectActionUnstrappingToIdle()
     if (m_callback_removed)
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrappingToIdle::on_animation_end)));
+            MakeDelegate<&CObjectActionUnstrappingToIdle::on_animation_end>(this)));
         return;
     }
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrappingToIdle::on_animation_end));
+        MakeDelegate<&CObjectActionUnstrappingToIdle::on_animation_end>(this));
 }
 
 void CObjectActionUnstrappingToIdle::on_animation_end()
@@ -615,7 +615,7 @@ void CObjectActionUnstrappingToIdle::on_animation_end()
     m_storage->set_property(ObjectHandlerSpace::eWorldPropertyStrapped2Idle, false);
 
     object().animation().torso().remove_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrappingToIdle::on_animation_end));
+        MakeDelegate<&CObjectActionUnstrappingToIdle::on_animation_end>(this));
 
     m_callback_removed = true;
 }
@@ -634,7 +634,7 @@ void CObjectActionUnstrappingToIdle::initialize()
     m_callback_removed = false;
 
     object().animation().torso().add_callback(
-        CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrappingToIdle::on_animation_end));
+        MakeDelegate<&CObjectActionUnstrappingToIdle::on_animation_end>(this));
 }
 
 void CObjectActionUnstrappingToIdle::execute()
@@ -655,14 +655,14 @@ void CObjectActionUnstrappingToIdle::finalize()
     if (!m_callback_removed)
     {
         object().animation().torso().remove_callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrappingToIdle::on_animation_end));
+            MakeDelegate<&CObjectActionUnstrappingToIdle::on_animation_end>(this));
 
         m_callback_removed = true;
     }
     else
     {
         VERIFY(!object().animation().torso().callback(
-            CStalkerAnimationPair::CALLBACK_ID(this, &CObjectActionUnstrappingToIdle::on_animation_end)));
+            MakeDelegate<&CObjectActionUnstrappingToIdle::on_animation_end>(this)));
     }
 }
 

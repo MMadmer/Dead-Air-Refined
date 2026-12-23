@@ -3,7 +3,7 @@
 
 #include "blender_light_spot.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The stock spot accumulation (the lamps are lit as volumes, da_light_volumes.h).
 
@@ -34,4 +34,4 @@ void CBlender_accum_volumetric_msaa::Compile(CBlender_Compile& C)
     }
     RImplementation.m_MSAASample = -1;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

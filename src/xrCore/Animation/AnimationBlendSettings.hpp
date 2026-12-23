@@ -13,14 +13,14 @@ enum Curve : u32
     Smooth = 1,
 };
 
-extern XRCORE_API float g_min_time;
-extern XRCORE_API u32 g_curve;
-extern XRCORE_API float g_fall_at_end_time;
-extern XRCORE_API float g_default_motion_accrue_time;
-extern XRCORE_API float g_default_motion_falloff_time;
-extern XRCORE_API float g_movement_blend_fraction;
+extern float g_min_time;
+extern u32 g_curve;
+extern float g_fall_at_end_time;
+extern float g_default_motion_accrue_time;
+extern float g_default_motion_falloff_time;
+extern float g_movement_blend_fraction;
 
-XRCORE_API void LoadSettings(const CInifile* settings);
+void LoadSettings(const CInifile* settings);
 
 IC float RateFromTime(const float time) { return 1.f / time; }
 

@@ -8,10 +8,13 @@
 
 #pragma once
 
-#include <loki/EmptyType.h>
+#include <variant>
 
-template <typename _edge_weight_type, typename _vertex_type>
-class CEdgeBase
+// What a graph has nothing to say of: it takes no place in an edge.
+using CGraphNoData = std::monostate;
+
+template <typename _edge_weight_type, typename _vertex_type, typename _edge_data_type>
+class CGraphEdge
 {
 public:
     using edge_weight_type = _edge_weight_type;
@@ -21,42 +24,23 @@ public:
 private:
     _edge_weight_type m_weight;
     _vertex_type* m_vertex;
+    [[msvc::no_unique_address]] _edge_data_type m_data{};
 
 public:
-    IC CEdgeBase(const _edge_weight_type& weight, _vertex_type* vertex);
-    IC const _edge_weight_type& weight() const;
-    IC _vertex_type* vertex() const;
-    IC const typename _vertex_type::vertex_id_type& vertex_id() const;
+    CGraphEdge(const _edge_weight_type& weight, _vertex_type* vertex) : m_weight(weight), m_vertex(vertex)
+    {
+        VERIFY(vertex);
+    }
+
+    const _edge_weight_type& weight() const { return m_weight; }
+    _vertex_type* vertex() const { return m_vertex; }
+    const vertex_id_type& vertex_id() const { return m_vertex->vertex_id(); }
+    const _edge_data_type& data() const { return m_data; }
+    _edge_data_type& data() { return m_data; }
+
+    bool operator==(const vertex_id_type& id) const { return vertex_id() == id; }
+    bool operator==(const CGraphEdge& other) const
+    {
+        return m_weight == other.m_weight && vertex_id() == other.vertex_id();
+    }
 };
-
-template <typename _edge_weight_type, typename _vertex_type, typename _edge_data_type>
-class CGraphEdge : public CEdgeBase<_edge_weight_type, _vertex_type>
-{
-    using inherited = CEdgeBase<_edge_weight_type, _vertex_type>;
-
-    _edge_data_type m_data;
-
-public:
-    using _vertex_id_type = typename inherited::vertex_id_type;
-
-    IC CGraphEdge(const _edge_weight_type& weight, _vertex_type* vertex);
-    IC bool operator==(const typename _vertex_type::vertex_id_type& vertex_id) const;
-    IC bool operator==(const CGraphEdge& obj) const;
-    IC const _edge_data_type& data() const;
-    IC _edge_data_type& data();
-};
-
-template <typename _edge_weight_type, typename _vertex_type>
-class CGraphEdge<_edge_weight_type, _vertex_type, Loki::EmptyType> : public CEdgeBase<_edge_weight_type, _vertex_type>
-{
-    using inherited = CEdgeBase<_edge_weight_type, _vertex_type>;
-
-public:
-    using _vertex_id_type = typename inherited::vertex_id_type;
-
-    IC CGraphEdge(const _edge_weight_type& weight, _vertex_type* vertex);
-    IC bool operator==(const typename _vertex_type::vertex_id_type& vertex_id) const;
-    IC bool operator==(const CGraphEdge& obj) const;
-};
-
-#include "graph_edge_inline.h"

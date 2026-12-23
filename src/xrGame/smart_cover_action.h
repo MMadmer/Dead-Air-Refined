@@ -12,7 +12,7 @@
 #include "smart_cover_detail.h"
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "ai_monster_space.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 namespace smart_cover
 {
@@ -27,7 +27,7 @@ private:
 
 public:
     using Animations = xr_vector<shared_str>;
-    using AnimationList = AssociativeVector<shared_str, Animations*, animation_predicate>;
+    using AnimationList = xr_flat_map<shared_str, Animations*, animation_predicate>;
 
 private:
     AnimationList m_animations;

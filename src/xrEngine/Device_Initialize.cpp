@@ -4,7 +4,6 @@
 #include "xr_input.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
-#include "xrCore/ModuleLookup.hpp"
 
 #include <SDL3/SDL.h>
 

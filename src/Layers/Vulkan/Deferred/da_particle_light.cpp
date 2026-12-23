@@ -14,7 +14,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -184,4 +184,4 @@ void da_particle_light_register(CResourceManager& resources)
     resources.RegisterConstantSetup("da_froxel_range", &binder_da_froxel_range);
     resources.RegisterConstantSetup("da_froxel_ray", &binder_da_froxel_ray);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

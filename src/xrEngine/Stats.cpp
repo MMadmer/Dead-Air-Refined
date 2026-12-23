@@ -17,15 +17,15 @@
 int g_ErrorLineCount = 15;
 Flags32 g_stats_flags = {};
 
-ENGINE_API CStatTimer gTestTimer0;
-ENGINE_API CStatTimer gTestTimer1;
-ENGINE_API CStatTimer gTestTimer2;
-ENGINE_API CStatTimer gTestTimer3;
+CStatTimer gTestTimer0;
+CStatTimer gTestTimer1;
+CStatTimer gTestTimer2;
+CStatTimer gTestTimer3;
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-ENGINE_API bool g_bDisableRedText = false;
+bool g_bDisableRedText = false;
 int g_bShowRedText = 1;
 CStats::CStats()
 {
@@ -42,28 +42,14 @@ CStats::~CStats()
 
 static void DumpTaskManagerStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
-    size_t allocated{}, pushed{}, finished{};
-    TaskScheduler->GetStats(allocated, pushed, finished);
-
-    static size_t allocatedPrev{};
-    static size_t pushedPrev{};
-    static size_t finishedPrev{};
+    const size_t executed = TaskScheduler->GetExecutedCount();
+    static size_t executedBefore{};
 
     font.OutNext("Task scheduler:    ");
     font.OutNext("- threads:       %zu", TaskScheduler->GetWorkersCount());
-    font.OutNext("- tasks:           ");
-    font.OutNext("  - total:         ");
-    font.OutNext("    - allocated: %zu", allocated);
-    font.OutNext("    - pushed:    %zu", pushed);
-    font.OutNext("    - finished:  %zu", finished);
-    font.OutNext("  - this frame:    ");
-    font.OutNext("    - allocated: %zu", allocated - allocatedPrev);
-    font.OutNext("    - pushed     %zu", pushed - pushedPrev);
-    font.OutNext("    - finished:  %zu", finished - finishedPrev);
-
-    allocatedPrev = allocated;
-    pushedPrev = pushed;
-    finishedPrev = finished;
+    font.OutNext("- tasks:         %zu", executed);
+    font.OutNext("  - this frame:  %zu", executed - executedBefore);
+    executedBefore = executed;
 }
 
 // XXX: move to IGame_Persistent
@@ -122,9 +108,6 @@ void CStats::Show()
         font.OutNext("TEST 1:      %2.2fms, %d", gTestTimer1.result, gTestTimer1.count);
         font.OutNext("TEST 2:      %2.2fms, %d", gTestTimer2.result, gTestTimer2.count);
         font.OutNext("TEST 3:      %2.2fms, %d", gTestTimer3.result, gTestTimer3.count);
-        font.OutSkip();
-        font.OutNext("QPC: %u", CPU::qpc_counter);
-        CPU::qpc_counter = 0;
     }
     if (psDeviceFlags.test(rsCameraPos))
     {

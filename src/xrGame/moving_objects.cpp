@@ -18,7 +18,7 @@ void moving_objects::on_level_load()
 {
     xr_delete(m_tree);
     m_tree = xr_new<TREE>(
-        ai().level_graph().header().box(), ai().level_graph().header().cell_size() * .5f, 16 * 1024, 16 * 1024);
+        ai().level_graph().header().box(), ai().level_graph().header().cell_size() * .5f);
 }
 
 void moving_objects::register_object(moving_object* moving_object)

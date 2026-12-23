@@ -1,6 +1,6 @@
 """Check that every stage combination the Vulkan renderer builds still links, without the game.
 
-The Vulkan renderer (xrRender_R6.dll, src/Layers/Vulkan) compiles the engine's HLSL to SPIR-V with DXC and
+The Vulkan renderer (src/Layers/Vulkan) compiles the engine's HLSL to SPIR-V with DXC and
 links the stages of a pipeline by semantic (vk_spirv.cpp, RelinkInputs): an input takes the location of the
 earlier stage's output with the same semantic, index and patch flag. Nothing is refused; what does not match
 is read undefined. The ways it happens:
@@ -33,8 +33,8 @@ them with addShaderOption. Mesh pipelines (a "#ms" vertex slot, an optional "#as
 mesh shader to the pixel shader over its vertex and primitive outputs. tools/qa/Check-DxcShaders.py compiles
 every shader of the tree with the same code and compares two trees' SPIR-V.
 
-Exit code 1 when a pipeline does not link. Type warnings, pipelines built only behind a legacy switch
-(GATES) and shaders that fail to compile are reported without failing the run.
+Exit code 1 when a pipeline does not link. Type warnings and
+shaders that fail to compile are reported without failing the run.
 """
 import argparse
 import concurrent.futures
@@ -538,7 +538,7 @@ def split_name_options(name):
 
 
 class Pipeline:
-    def __init__(self, stages, extras=(), origin="", dynamic=False, gate=None):
+    def __init__(self, stages, extras=(), origin="", dynamic=False):
         stages = {k: v for k, v in stages.items() if v and v.lower() != "null"}
         # The engine's mesh names: the mesh shader in the vertex slot ("name#ms"), the amplification
         # shader in the geometry slot ("name#as"). Options follow the suffix as CreateShader expects
@@ -564,8 +564,6 @@ class Pipeline:
         self.extras = tuple(extras) + tuple(o for o in options if o not in extras)
         self.origins = [origin] if origin else []
         self.dynamic = dynamic
-        # Set when every call site that builds it sits behind a switch listed in GATES.
-        self.gate = gate
 
     def key(self):
         return tuple(self.stages.get(s, "").lower() for s in STAGES) + (self.extras,)
@@ -759,16 +757,6 @@ DYNAMIC_VSPEC = {("blender_tree_deferred.cpp", "tvs"): ["tree", "tree_s"]}
 # The recorder's own forwarding calls and the uber functions' insides are not call sites.
 FORWARDERS = ("blender_recorder", "resourcemanager_scripting", "uber_deffer.cpp")
 
-# A call that sits right under one of these conditions builds a pipeline only behind a legacy switch.
-# Such a pipeline is still checked, but reported apart and not counted: its pixel shader was never
-# written for the vertex shader the switch pairs it with, so there is no linkage to keep.
-GATES = (
-    (re.compile(r"if\s*\(\s*RImplementation\.o\.oldshadowcascades\s*\)\s*$"),
-     "old shadow cascades only (r2_shadow_cascede_old, or a shader pack whose accum_sun_near.ps takes "
-     "v2p_TL2uv - ours takes v2p_volume): the pixel shader expects accum_sun.vs's volume data, and "
-     "the TL2uv quad hands it the jitter coordinates as tc.w"),
-)
-
 TESS_METHODS = (("TESS_PN",), ("TESS_HM",), ("TESS_PN", "TESS_HM"))
 
 # Pipelines built in code the collectors cannot read (names put together at run time, passes created by
@@ -960,10 +948,8 @@ def collect_cpp(tree, macros, unresolved):
                 else:
                     order, names = ("vs", "ps"), [cpp_alternatives(a) for a in args[:2]]
             if None not in names[:len(order)]:
-                before = re.sub(r"\w+\s*(\.|->)\s*$", "", text[max(0, m.start() - 300):m.start()])
-                gate = next((why for cond, why in GATES if cond.search(before)), None)
                 for combo in itertools.product(*names[:len(order)]):
-                    found.append(Pipeline(dict(zip(order, combo)), (), origin, gate=gate))
+                    found.append(Pipeline(dict(zip(order, combo)), (), origin))
                 continue
             combos = DYNAMIC_PASSES.get((base, tuple(args[:2])))
             if combos:
@@ -1296,8 +1282,6 @@ def collect(tree):
                 if o not in pipelines[k].origins:
                     pipelines[k].origins.append(o)
             pipelines[k].dynamic = pipelines[k].dynamic and p.dynamic
-            if not (pipelines[k].gate and p.gate):
-                pipelines[k].gate = None
         else:
             pipelines[k] = p
     return pipelines, unresolved
@@ -1376,7 +1360,7 @@ def main():
     order = [label for _, label, _, _ in jobs]
     order = sorted(set(order), key=order.index)
     errors = 0
-    broken, gated, warned, compile_fail, missing_literal, missing_dynamic, notes = [], [], [], {}, {}, {}, {}
+    broken, warned, compile_fail, missing_literal, missing_dynamic, notes = [], [], {}, {}, {}, {}
     for p in selected:
         per = results.get(p.key(), [])
         run = sorted((label for label, _ in per), key=order.index)
@@ -1394,9 +1378,7 @@ def main():
                 missing_literal.setdefault(p.title(), set()).update(stubbed)
         errs = {k: v for k, v in grouped.items() if k[1] == "error"}
         warns = {k: v for k, v in grouped.items() if k[1] != "error"}
-        if errs and p.gate:
-            gated.append((p, errs, run))
-        elif errs:
+        if errs:
             broken.append((p, errs, run))
             errors += len(errs)
         if warns:
@@ -1421,13 +1403,6 @@ def main():
         print("\n== Pipelines that read what the earlier stage does not write")
         for p, issues, run in sorted(broken, key=lambda t: t[0].title().lower()):
             show(p, issues, run)
-    if gated:
-        print("\n== The same, but built only behind a legacy switch the game never sets (not counted)")
-        for why in dict.fromkeys(p.gate for p, _, _ in gated):
-            print(f"  {why}")
-            for p, issues, run in sorted((g for g in gated if g[0].gate == why), key=lambda t: t[0].title().lower()):
-                codes = sorted({i[2] for i in issues})
-                print(f"    {p.title()}  ({', '.join(codes)}; {p.origins[0]})")
     if warned and not args.no_warnings:
         print("\n== Warnings (the pipeline links, but the data is reinterpreted)")
         for p, issues, run in sorted(warned, key=lambda t: t[0].title().lower()):
@@ -1453,7 +1428,7 @@ def main():
         for u in unresolved:
             print(f"    {u}")
     print(f"\n{len(selected)} pipeline(s), {len(broken)} that do not link ({errors} problem(s)), "
-          f"{len(gated)} behind a legacy switch, {len(warned)} with warnings, "
+          f"{len(warned)} with warnings, "
           f"{len(unresolved)} unresolved call site(s)")
     return 1 if broken else 0
 

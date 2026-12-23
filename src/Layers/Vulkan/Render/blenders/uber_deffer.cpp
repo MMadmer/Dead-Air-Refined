@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "uber_deffer.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void fix_texture_name(pstr fn);
 
@@ -358,4 +358,4 @@ void uber_detail_mesh_depth(CBlender_Compile& C, LPCSTR mesh_ms)
     C.r_dx11Texture("s_base", C.L_textures[0]);
     C.r_dx11Sampler("smp_base");
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

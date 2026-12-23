@@ -2,15 +2,8 @@
 
 #include "StateManager/ShaderResourceStateCache.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
-IC void CBackend::set_xform(u32 ID, const Fmatrix& M)
-{
-    stat.xforms++;
-    //  TODO: Implement CBackend::set_xform
-    // VERIFY(!"Implement CBackend::set_xform");
-}
-
 IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
 {
     if (RT != m_pass.color[ID].view)
@@ -506,31 +499,6 @@ IC void CBackend::set_Stencil(
     u32 _enable, u32 _func, u32 _ref, u32 _mask, u32 _writemask, u32 _fail, u32 _pass, u32 _zfail)
 {
     StateManager.SetStencil(_enable, _func, _ref, _mask, _writemask, _fail, _pass, _zfail);
-    // Simple filter
-    // if (stencil_enable       != _enable)     { stencil_enable=_enable;       CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILENABLE,     _enable             )); }
-    // if (!stencil_enable)                 return;
-    // if (stencil_func     != _func)       { stencil_func=_func;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILFUNC,
-    // _func                )); }
-    // if (stencil_ref          != _ref)        { stencil_ref=_ref;             CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILREF,
-    // _ref
-    // )); }
-    // if (stencil_mask     != _mask)       { stencil_mask=_mask;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILMASK,
-    // _mask                )); }
-    // if (stencil_writemask    != _writemask)  { stencil_writemask=_writemask; CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILWRITEMASK,  _writemask          )); }
-    // if (stencil_fail     != _fail)       { stencil_fail=_fail;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILFAIL,
-    // _fail                )); }
-    // if (stencil_pass     != _pass)       { stencil_pass=_pass;           CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILPASS,
-    // _pass                )); }
-    // if (stencil_zfail        != _zfail)      { stencil_zfail=_zfail;         CHK_DX(HW.pDevice->SetRenderState   (
-    // gvk::RS_STENCILZFAIL,
-    // _zfail               )); }
 }
 
 IC void CBackend::set_Z(u32 _enable)
@@ -923,4 +891,4 @@ IC void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref
     const RenderViewport viewport = { 0, 0, curr_rt_width, curr_rt_height, 0.f, 1.f };
     SetViewport(viewport);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

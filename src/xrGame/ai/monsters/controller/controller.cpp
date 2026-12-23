@@ -71,10 +71,6 @@ void CController::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    // Load Control FX texture
-    //	m_UIControlFX.Init(pSettings->r_string(section, "control_fx_texture"), "hud" DELIMITER "default",0,0,0);
-    //	m_UIControlFX2.Init(pSettings->r_string(section, "control_fx_texture2"), "hud" DELIMITER "default",0,0,0);
-
     m_max_controlled_number = pSettings->r_u8(section, "Max_Controlled_Count");
     m_controlled_objects.reserve(m_max_controlled_number);
 

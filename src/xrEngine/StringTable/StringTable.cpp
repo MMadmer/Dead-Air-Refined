@@ -102,21 +102,23 @@ u32 CalculateCacheSignature(const FS_FileSet& files, pcstr language)
     return signature;
 }
 
-bool ReadCachedString(IReader& reader, xr_string& value)
+// The string where it lies in the cache, or nullptr when the cache is not whole.
+pcstr ReadCachedString(IReader& reader)
 {
     if (reader.eof())
-        return false;
+        return nullptr;
 
-    const void* terminator = std::memchr(reader.pointer(), 0, reader.elapsed());
+    const pcstr text = static_cast<pcstr>(reader.pointer());
+    const void* terminator = std::memchr(text, 0, reader.elapsed());
     if (!terminator)
-        return false;
+        return nullptr;
 
-    const size_t length = static_cast<const u8*>(terminator) - static_cast<const u8*>(reader.pointer());
+    const size_t length = static_cast<pcstr>(terminator) - text;
     if (length > MAX_CACHED_STRING_LENGTH)
-        return false;
+        return nullptr;
 
-    reader.r_stringZ(value);
-    return true;
+    reader.advance(length + 1);
+    return text;
 }
 
 }
@@ -236,9 +238,8 @@ void CStringTable::Init()
                     clashes.push_back({id, XMS::OwnerName(XMS::ModuleOfLayer(was.layer)), was.name.c_str(),
                         XMS::OwnerName(XMS::ModuleOfLayer(file.layer)), file.name.c_str()});
                 }
-                if (pData->m_StringTable.find(id) != pData->m_StringTable.end())
+                if (!pData->m_StringTable.insert_or_assign(id, value).second)
                     Msg("* String table override [%s]", id.c_str());
-                pData->m_StringTable[id] = value;
             }
         }
         SaveCache(cachePath, signature, pData->m_StringTable, clashes);
@@ -387,13 +388,11 @@ void CStringTable::Load(LPCSTR xml_file_full, STRING_TABLE_MAP& strings)
 
     uiXml.Load(CONFIG_PATH, _s, xml_file_full);
 
-    //общий список всех записей таблицы в файле
-    const size_t string_num = uiXml.GetNodesNum(uiXml.GetRoot(), "string");
-
-    for (size_t i = 0; i < string_num; ++i)
+    const XML_NODE root = uiXml.GetRoot();
+    for (XML_NODE node = root ? root->FirstChild("string") : nullptr; node; node = node->NextSibling("string"))
     {
-        LPCSTR string_name = uiXml.ReadAttrib(uiXml.GetRoot(), "string", i, "id", nullptr);
-        LPCSTR string_text = uiXml.Read(uiXml.GetRoot(), "string:text", i, nullptr);
+        LPCSTR string_name = uiXml.ReadAttrib(node, "id", nullptr);
+        LPCSTR string_text = uiXml.Read(node, "text", 0, nullptr);
 
         if (!string_text)
         {
@@ -401,10 +400,9 @@ void CStringTable::Load(LPCSTR xml_file_full, STRING_TABLE_MAP& strings)
             continue;
         }
 
-        const STRING_VALUE str_val = ParseLine(string_text); // NOLINT
-        if (strings.find(string_name) != strings.end())
+        const auto [entry, added] = strings.insert_or_assign(shared_str{ string_name }, ParseLine(string_text));
+        if (!added)
             Msg("* String table override [%s]", string_name);
-        strings[string_name] = str_val;
     }
 }
 
@@ -434,13 +432,13 @@ bool CStringTable::LoadCache(pcstr cachePath, u32 signature, STRING_TABLE_MAP& s
         valid = valid && count <= MAX_CACHED_STRINGS;
     }
 
+    if (valid)
+        cachedStrings.reserve(count);
     for (u32 i = 0; valid && i < count; ++i)
     {
-        xr_string id;
-        xr_string value;
-        valid = ReadCachedString(*reader, id) && ReadCachedString(*reader, value);
-        if (valid)
-            valid = cachedStrings.emplace(id.c_str(), value.c_str()).second;
+        const pcstr id = ReadCachedString(*reader);
+        const pcstr value = id ? ReadCachedString(*reader) : nullptr;
+        valid = value && cachedStrings.emplace(id, value).second;
     }
     if (valid && version == STRING_TABLE_CACHE_VERSION_MODULES)
     {
@@ -448,12 +446,11 @@ bool CStringTable::LoadCache(pcstr cachePath, u32 signature, STRING_TABLE_MAP& s
         valid = clashCount <= MAX_CACHED_STRINGS;
         for (u32 i = 0; valid && i < clashCount; ++i)
         {
-            xr_string fields[5];
-            for (xr_string& field : fields)
-                valid = valid && ReadCachedString(*reader, field);
+            pcstr fields[5]{};
+            for (pcstr& field : fields)
+                valid = valid && (field = ReadCachedString(*reader));
             if (valid)
-                cachedClashes.push_back({fields[0].c_str(), fields[1].c_str(), fields[2].c_str(), fields[3].c_str(),
-                    fields[4].c_str()});
+                cachedClashes.push_back({fields[0], fields[1], fields[2], fields[3], fields[4]});
         }
     }
     valid = valid && reader->eof();
@@ -476,10 +473,16 @@ void CStringTable::SaveCache(pcstr cachePath, u32 signature, const STRING_TABLE_
     const u32 version = CacheVersion();
     CMemoryWriter payload;
     payload.w_u32(static_cast<u32>(strings.size()));
-    for (const auto& [id, value] : strings)
+    // By id: one content is one file, and one checksum in the log.
+    xr_vector<const STRING_TABLE_MAP::value_type*> sorted;
+    sorted.reserve(strings.size());
+    for (const auto& string : strings)
+        sorted.push_back(&string);
+    std::ranges::sort(sorted, [](const auto* a, const auto* b) { return xr_strcmp(a->first, b->first) < 0; });
+    for (const auto* string : sorted)
     {
-        payload.w_stringZ(id);
-        payload.w_stringZ(value);
+        payload.w_stringZ(string->first);
+        payload.w_stringZ(string->second);
     }
     if (version == STRING_TABLE_CACHE_VERSION_MODULES)
     {
@@ -562,9 +565,8 @@ STRING_VALUE CStringTable::translate(const STRING_ID& str_id) const
     if (!pData)
         return str_id;
 
-    if (pData->m_StringTable.find(str_id) != pData->m_StringTable.end())
-        return pData->m_StringTable[str_id];
-    return str_id;
+    const auto it = pData->m_StringTable.find(str_id);
+    return it != pData->m_StringTable.end() ? it->second : str_id;
 }
 
 STRING_VALUE CStringTable::translate(const STRING_ID& str_id, const STRING_ID& str_id2) const
@@ -580,12 +582,11 @@ bool CStringTable::translate(const STRING_ID& str_id, STRING_VALUE& out) const
     if (!pData)
         return false;
 
-    if (pData->m_StringTable.find(str_id) != pData->m_StringTable.end())
-    {
-        out = pData->m_StringTable[str_id];
-        return true;
-    }
-    return false;
+    const auto it = pData->m_StringTable.find(str_id);
+    if (it == pData->m_StringTable.end())
+        return false;
+    out = it->second;
+    return true;
 }
 
 bool CStringTable::has_translation(const STRING_ID& str_id) const
@@ -593,5 +594,5 @@ bool CStringTable::has_translation(const STRING_ID& str_id) const
     if (!pData)
         return false;
 
-    return pData->m_StringTable.find(str_id) != pData->m_StringTable.end();
+    return pData->m_StringTable.contains(str_id);
 }

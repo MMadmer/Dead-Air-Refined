@@ -47,7 +47,7 @@ IC void obstacles_query::add(const CGameObject* object)
         return;
 
     m_actual = false;
-    m_obstacles.emplace(object, u32(-1));
+    m_obstacles.insert_or_assign(object, u32(-1));
 }
 
 IC bool obstacles_query::refresh_objects()

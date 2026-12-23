@@ -4,9 +4,9 @@
 #define DU_CONE_NUMFACES 32
 #define DU_CONE_NUMLINES 24
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
-extern ECORE_API Fvector du_cone_vertices[];
-extern ECORE_API u16 du_cone_faces[];
-extern ECORE_API u16 du_cone_lines[];
-} // namespace xray::render::RENDER_NAMESPACE
+extern Fvector du_cone_vertices[];
+extern u16 du_cone_faces[];
+extern u16 du_cone_lines[];
+} // namespace xray::render

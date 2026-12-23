@@ -302,7 +302,7 @@ void CShootingObject::LoadFlameParticles(LPCSTR section, LPCSTR prefix)
     m_sSmokeParticlesCurrent = m_sSmokeParticles;
 }
 
-extern ENGINE_API float g_hud_mirror;
+extern float g_hud_mirror;
 
 void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent_vel)
 {

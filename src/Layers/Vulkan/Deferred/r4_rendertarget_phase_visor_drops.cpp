@@ -7,9 +7,9 @@
 
 // The width the target was actually created at, published by r2_rendertarget.cpp - r__visor_drops
 // itself is a live console var and the target is sized exactly once.
-extern ENGINE_API int ps_r__visor_drops_active;
+extern int ps_r__visor_drops_active;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The sim's own state. File scope, like the ripple field's window: it belongs to this pass and
 // to nothing else.
@@ -413,4 +413,4 @@ void da_visor_drops_stats()
         Msg("* [visor] map failed");
     _RELEASE(staging);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

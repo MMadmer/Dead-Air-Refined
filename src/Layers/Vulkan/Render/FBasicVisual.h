@@ -8,7 +8,7 @@
 
 class IParticleCustom;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The class itself
 class CKinematicsAnimated;
@@ -50,7 +50,7 @@ private:
 };
 
 // The class itself
-class ECORE_API dxRender_Visual : public IRenderVisual
+class dxRender_Visual : public IRenderVisual
 {
 public:
 #ifdef DEBUG
@@ -78,13 +78,9 @@ public:
     virtual void Spawn(){};
     virtual void Depart(){};
 
-    //	virtual	CKinematics*		dcast_PKinematics			()				{ return 0;	}
-    //	virtual	CKinematicsAnimated*dcast_PKinematicsAnimated	()				{ return 0;	}
-    //	virtual IParticleCustom*	dcast_ParticleCustom		()				{ return 0;	}
-
     vis_data& getVisData() override { return vis; }
     u32 getType() const override { return Type; }
     dxRender_Visual();
     ~dxRender_Visual() override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

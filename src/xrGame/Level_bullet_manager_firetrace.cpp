@@ -30,7 +30,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 
-extern ENGINE_API int ps_r__WallmarksOnSkeleton;
+extern int ps_r__WallmarksOnSkeleton;
 
 //константы ShootFactor, определяющие
 //поведение пули при столкновении с объектом

@@ -4,7 +4,7 @@
 #include "smaa_luts.h"
 #include "gtao_noise.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // The image library's formats are the numbers of gvk::Format.
 static gvk::image::Format to_image_format(gvk::Format format)
@@ -352,4 +352,4 @@ void CRenderTarget::build_textures()
         _RELEASE(t_search_surf);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

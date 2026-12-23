@@ -7,7 +7,7 @@
 
 #include "da_async.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Previous frame's camera basis (the same model the march builds its rays from - not the
 // engine's full transform, whose conventions the reprojection must not have to match) and the
@@ -160,4 +160,4 @@ void CRenderTarget::phase_clouds_composite()
     da_cloud_draw_quad(RCache, g_combine);
     RCache.set_Stencil(FALSE);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

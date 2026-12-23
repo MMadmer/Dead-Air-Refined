@@ -1,14 +1,14 @@
 #pragma once
 
 #ifdef DEBUG
-ENGINE_API extern bool bDebug;
+extern bool bDebug;
 #else
 #define bDebug 0
 #endif
 
 
 // textures
-ENGINE_API extern int psTextureLOD;
+extern int psTextureLOD;
 
 // psDeviceFlags
 enum
@@ -58,8 +58,8 @@ struct DeviceMode
     u32 BitsPerPixel;
 };
 
-ENGINE_API extern DeviceMode psDeviceMode;
-ENGINE_API extern Flags32 psDeviceFlags;
+extern DeviceMode psDeviceMode;
+extern Flags32 psDeviceFlags;
 
 // rs_vsync. On is triple buffered with one present queued behind the shown one; adaptive keeps vsync while frames
 // keep up with the refresh and tears the late ones. rsVSync mirrors "not off".
@@ -69,6 +69,6 @@ enum VSyncMode : u32
     VSyncOn = 1,
     VSyncAdaptive = 2,
 };
-ENGINE_API extern u32 psVSyncMode;
+extern u32 psVSyncMode;
 
 #include "Common/FSMacros.hpp"

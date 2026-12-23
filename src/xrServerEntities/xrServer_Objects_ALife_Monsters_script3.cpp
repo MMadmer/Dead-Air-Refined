@@ -10,6 +10,7 @@
 
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
+#include "xrScriptEngine/FlatMapConverter.hpp"
 
 void CSE_ALifeCreatureActor::script_register(lua_State* luaState)
 {

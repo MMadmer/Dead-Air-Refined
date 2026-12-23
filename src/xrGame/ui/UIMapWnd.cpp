@@ -128,7 +128,7 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
         m_UIMainScrollH->SetAutoDelete(true);
         AttachChild(m_UIMainScrollH);
         Register(m_UIMainScrollH);
-        AddCallback(m_UIMainScrollH, SCROLLBAR_HSCROLL, CUIWndCallback::void_function(this, &CUIMapWnd::OnScrollH));
+        AddCallback(m_UIMainScrollH, SCROLLBAR_HSCROLL, MakeDelegate<&CUIMapWnd::OnScrollH>(this));
 
         tempScroll = xr_new<CUIFixedScrollBar>();
         if (tempScroll->InitScrollBar(Fvector2().set(r.right - sx, r.top + dy), false))
@@ -146,7 +146,7 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
         m_UIMainScrollV->SetAutoDelete(true);
         AttachChild(m_UIMainScrollV);
         Register(m_UIMainScrollV);
-        AddCallback(m_UIMainScrollV, SCROLLBAR_VSCROLL, CUIWndCallback::void_function(this, &CUIMapWnd::OnScrollV));
+        AddCallback(m_UIMainScrollV, SCROLLBAR_VSCROLL, MakeDelegate<&CUIMapWnd::OnScrollV>(this));
     }
 
     init_xml_nav(uiXml, start_from, critical);

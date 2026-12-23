@@ -1,6 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIFrameWindow.h"
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 class CUIStatic;
 class CUIXml;
@@ -14,7 +14,7 @@ class CUIMapLocationHint final : public CUIFrameWindow
 
     CUIWindow* m_owner{};
     CUIFrameWindow* m_border{};
-    AssociativeVector<shared_str, CUIStatic*> m_info;
+    xr_flat_map<shared_str, CUIStatic*> m_info;
     void SetInfoMode(u8 mode);
 
 public:

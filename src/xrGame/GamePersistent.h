@@ -20,7 +20,7 @@ protected:
 private:
     // ambient particles
     CParticlesObject* ambient_particles{};
-    AssociativeVector<size_t, u32> ambient_sound_next_time; // max snd channels
+    xr_flat_map<size_t, u32> ambient_sound_next_time; // max snd channels
     u32 ambient_effect_next_time{};
     u32 ambient_effect_stop_time{};
 
@@ -38,7 +38,7 @@ private:
     float m_scopeDofRadius{};
     float m_nearBlur{ 1.f }; // the share of the blur before the focus, 0 while a PDA is read in the hands
 
-    fastdelegate::FastDelegate0<> m_intro_event;
+    Delegate<void()> m_intro_event;
 
     // hud tuner
     CHudTuner m_hudTuner;

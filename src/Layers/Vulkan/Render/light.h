@@ -5,7 +5,7 @@
 #include "Light_Package.h"
 #include "light_gi.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class light : public IRender_Light, public SpatialBase
 {
@@ -187,4 +187,4 @@ public:
     light();
     ~light() override;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

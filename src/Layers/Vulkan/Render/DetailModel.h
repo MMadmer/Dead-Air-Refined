@@ -2,7 +2,7 @@
 
 #include "IRenderDetailModel.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // What a detail model is (docs/dead-air/GRASS.md), bound by its content key through
 // dead_air_x64_seasons.ltx [detail_types]. The blade classes are drawn as procedural blades
@@ -31,7 +31,7 @@ enum EDetailClass : u8
 
 inline bool detail_class_is_blade(u32 cls) { return cls >= dcBladeFirst && cls < dcCount; }
 
-class ECORE_API CDetail : public IRender_DetailModel
+class CDetail : public IRender_DetailModel
 {
 private:
     void transfer_indices(u16* iDest, u32 iOffset);
@@ -54,4 +54,4 @@ public:
 
 // FNV-1a 64 of the content keys (DetailModel.cpp, DetailManager.cpp; tools/seasons/gen_season_data.py).
 u64 detail_key_fnv(const void* data, size_t size, u64 hash);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

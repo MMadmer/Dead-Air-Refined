@@ -4,7 +4,7 @@
 #include "FluidManager.h"
 #include "FluidRenderer.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -93,30 +93,6 @@ void BindConstants(CBlender_Compile& C)
     C.r_Constant("maxGridDim", &binder_maxDim);
 
     //	Each technique should set up these variables itself
-    /*
-    // For project, advect
-    //ModulateShaderVariable = pEffect->GetVariableByName( "modulate")->AsScalar();
-    //C.r_Constant( "modulate",		&binder_decay);
-
-    // For gaussian
-    // Used to apply external impulse
-    //ImpulseSizeShaderVariable = pEffect->GetVariableByName( "size")->AsScalar();
-    //C.r_Constant( "size",		&binder_impulseSize);
-    //	Setup manually by technique
-    //ImpulseCenterShaderVariable = pEffect->GetVariableByName( "center")->AsVector();
-    //SplatColorShaderVariable = pEffect->GetVariableByName( "splatColor")->AsVector();
-
-    // For confinement
-    EpsilonShaderVariable = pEffect->GetVariableByName( "epsilon")->AsScalar();
-    // For confinement, advect
-    TimeStepShaderVariable = pEffect->GetVariableByName( "timestep")->AsScalar();
-    // For advect BFECC
-    ForwardShaderVariable = pEffect->GetVariableByName( "forward")->AsScalar();
-    HalfVolumeDimShaderVariable = pEffect->GetVariableByName( "halfVolumeDim")->AsVector();
-
-    // For render call
-    //DrawTextureShaderVariable = pEffect->GetVariableByName( "textureNumber")->AsScalar();
-    */
 }
 void SetupSamplers(CBlender_Compile& C)
 {
@@ -492,4 +468,4 @@ void CBlender_fluid_raycast::Compile(CBlender_Compile& C)
     //	Constants must be bound before r_End()
     C.r_End();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

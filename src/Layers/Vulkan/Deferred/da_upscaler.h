@@ -8,7 +8,7 @@
 // post-processing.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Everything one upscale reads and writes: the device's resources, which the backends reach natively through
 // the device layer.
@@ -128,4 +128,4 @@ void da_upscaler_fail(pcstr why);
 void da_upscaler_settings_changed();
 // The negative LOD bias the scene samplers get while the upscaler runs (0 without one).
 float da_upscaler_mip_bias();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

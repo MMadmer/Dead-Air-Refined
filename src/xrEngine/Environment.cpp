@@ -28,7 +28,7 @@
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-ENGINE_API float psVisDistance = 1.f;
+float psVisDistance = 1.f;
 static const float MAX_NOISE_FREQ = 0.03f;
 
 // real WEATHER->WFX transition time
@@ -637,12 +637,12 @@ void CEnvironment::lerp()
 
 // Console "wind_dbg 1": dump the live wind-service numbers every 2 s. Tuning is done against
 // what the game actually computes, not against what the formulas promise.
-ENGINE_API int ps_e_wind_dbg = 0;
+int ps_e_wind_dbg = 0;
 // A seed asked for before the environment existed (user.ltx runs before the level does):
 // consumed at the service's first tick. -1 = none.
-ENGINE_API float g_wind_seed_override = -1.f;
+float g_wind_seed_override = -1.f;
 // Likewise for wind_force issued from user.ltx: applied at the first tick.
-ENGINE_API float g_wind_force_override = -1.f;
+float g_wind_force_override = -1.f;
 
 // The wind-field maths, shared with the vertex shaders: one file, two compilers.
 #include "../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"
@@ -1161,7 +1161,7 @@ static float da_cpu_vnoise(float px, float py)
 // The fill-map rung of the preset ladder (r__puddle_fill), the same number the shader reads out
 // of da_wet_params.x. Declared here rather than pulled from the render DLL: this file is the
 // CPU half of the mask and has to branch on exactly what the pixel shader branched on.
-extern ENGINE_API int ps_r__puddle_fill;
+extern int ps_r__puddle_fill;
 
 // How far a full dip raises the noise's level, in the noise's own 0..1 domain.
 // DA_PUDDLE_FILL_GAIN in da_puddles.h is the same number; the two masks are one mask.
@@ -1278,13 +1278,13 @@ void CEnvironment::water_hit(const Fvector& pos, float radius, EWaterHit kind)
 
 // The preset's wave-row budget (xrRender_console.cpp), defined next to the other shared render
 // knobs in xr_ioc_cmd.cpp.
-extern ENGINE_API int ps_r__water_waves;
+extern int ps_r__water_waves;
 // Ripple-field resolution the preset picked, in texels (0 = no field, the analytic rings only).
 // The window solved below has to agree with the target the renderer created at that size.
-extern ENGINE_API int ps_r__water_ripple_active;
+extern int ps_r__water_ripple_active;
 // "This level holds water", published for the render DLL, which cannot see CEnvironment. Written
 // only here so the two can never disagree about it.
-extern ENGINE_API bool g_da_level_has_water;
+extern bool g_da_level_has_water;
 
 void CEnvironment::set_water_bodies(const SWaterBody* bodies, int count)
 {

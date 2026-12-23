@@ -6,7 +6,7 @@
 // opaque world, the blades' generation after every opaque surface but them.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBackend;
 
@@ -28,4 +28,4 @@ bool da_hzb_bind_previous_ready();
 void da_hzb_bind_previous(CBackend& cmd_list, u32 slot);
 // The texture and the pass, at the renderer's shutdown.
 void da_hzb_destroy();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

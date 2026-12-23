@@ -5,7 +5,7 @@
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Image/gvk_image.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void fix_texture_name(pstr fn)
 {
@@ -23,7 +23,7 @@ int get_texture_load_lod(LPCSTR fn)
     auto it_ = sect.Data.cbegin();
     auto it_e_ = sect.Data.cend();
 
-    ENGINE_API bool is_enough_address_space_available();
+    bool is_enough_address_space_available();
     static bool enough_address_space_available = is_enough_address_space_available();
 
     auto it = it_;
@@ -562,4 +562,4 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
     FS.r_close(S);
     return pTexture2D;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

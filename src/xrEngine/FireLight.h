@@ -24,7 +24,7 @@ struct FireLightState
 };
 
 // The fire's light at `time` (s). `seed` keeps two fires out of step; `diameter` is the fuel bed's, m.
-ENGINE_API FireLightState FireLight(float time, u32 seed, float diameter);
+FireLightState FireLight(float time, u32 seed, float diameter);
 
 // A colour as the fire's state makes it: brighter or dimmer, yellower or redder.
-ENGINE_API void FireLightTint(Fcolor& color, const FireLightState& state);
+void FireLightTint(Fcolor& color, const FireLightState& state);

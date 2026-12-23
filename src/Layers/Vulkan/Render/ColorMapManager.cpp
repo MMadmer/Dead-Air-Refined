@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "ColorMapManager.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 ColorMapManager::ColorMapManager()
 {
@@ -49,4 +49,4 @@ void ColorMapManager::UpdateTexture(const shared_str& strTexName, int iTex)
         m_CMap[iTex]->surface_set(nullptr);
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

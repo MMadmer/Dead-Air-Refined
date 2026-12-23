@@ -10,7 +10,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -142,9 +142,9 @@ void CROS_impl::update(IRenderable* O)
         return;
     if (!O->GetRenderData().visual)
         return;
-    VERIFY(dynamic_cast<CROS_impl*>(O->renderable_ROS()));
+    VERIFY(smart_cast<CROS_impl*>(O->renderable_ROS()));
 
-    IGameObject* _object = dynamic_cast<IGameObject*>(O);
+    IGameObject* _object = smart_cast<IGameObject*>(O);
 
     // select sample, randomize position inside object
     vis_data& vis = O->GetRenderData().visual->getVisData();
@@ -257,7 +257,7 @@ void CROS_impl::smart_update(IRenderable* O)
 
     //	Acquire current position
     Fvector position;
-    VERIFY(dynamic_cast<CROS_impl*>(O->renderable_ROS()));
+    VERIFY(smart_cast<CROS_impl*>(O->renderable_ROS()));
     vis_data& vis = O->GetRenderData().visual->getVisData();
     O->GetRenderData().xform.transform_tiny(position, vis.sphere.P);
 
@@ -363,9 +363,6 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, IGameObject* _object)
             //	Msg				("%d:-- %s",sample,result[sample]?"true":"false");
         }
     }
-    // hemi & sun: update and smooth
-    //	float	l_f				=	dt*lt_smooth;
-    //	float	l_i				=	1.f-l_f;
     int _pass = 0;
     for (int it = 0; it < result_count; it++)
         if (result[it])
@@ -384,7 +381,7 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, IGameObject* _object)
 
 void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
 {
-    IGameObject* _object = dynamic_cast<IGameObject*>(O);
+    IGameObject* _object = smart_cast<IGameObject*>(O);
     float dt = Device.fTimeDelta;
 
     vis_data& vis = O->GetRenderData().visual->getVisData();
@@ -468,4 +465,4 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
         });
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -1,7 +1,7 @@
 #pragma once
 
 // refs
-class XRSOUND_API CSoundRender_Environment : public CSound_environment
+class CSoundRender_Environment : public CSound_environment
 {
 public:
     u32 version;
@@ -31,7 +31,7 @@ public:
     void save(IWriter* fs);
 };
 
-class XRSOUND_API SoundEnvironment_LIB
+class SoundEnvironment_LIB
 {
 public:
     using SE_VEC = xr_vector<CSoundRender_Environment*>;

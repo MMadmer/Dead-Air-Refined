@@ -24,9 +24,9 @@ struct lanim_cont_xf : public lanim_cont
 };
 
 // A module's screen stands under the menus now: their own backgrounds are not drawn.
-XRUICORE_API extern bool g_ui_backdrop_replaced;
+extern bool g_ui_backdrop_replaced;
 
-class XRUICORE_API CUIStatic : public CUIWindow, public ITextureOwner, public CUILightAnimColorConrollerImpl
+class CUIStatic : public CUIWindow, public ITextureOwner, public CUILightAnimColorConrollerImpl
 {
     friend class CUIXmlInitBase;
 

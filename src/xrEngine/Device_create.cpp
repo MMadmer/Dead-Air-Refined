@@ -30,7 +30,7 @@ void CRenderDevice::Create()
     UpdateWindowProps();
     StartupProfileCheckpoint("Window mode applied");
     GEnv.Render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
-    StartupProfileCheckpoint("D3D device and swap chain created");
+    StartupProfileCheckpoint("Render device and swap chain created");
 
     Memory.mem_compact();
     b_is_Ready = true;

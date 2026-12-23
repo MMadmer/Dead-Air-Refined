@@ -5,7 +5,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "xrCore/Threading/ParallelForEach.hpp"
+#include "xrCore/Threading/ParallelFor.hpp"
 
 #include "ResourceManager.h"
 #include "tss.h"
@@ -23,7 +23,7 @@
 #include <optional>
 #include "da_texture_stream.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace texture_residency
 {
@@ -384,7 +384,7 @@ void CResourceManager::_DeleteElement(const ShaderElement* S)
 }
 
 Shader* CResourceManager::_cpp_Create(
-    IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+    IBlender* B, LPCSTR s_shader, LPCSTR s_textures)
 {
     CBlender_Compile C;
     Shader S;
@@ -394,14 +394,11 @@ Shader* CResourceManager::_cpp_Create(
 
     // Access to template
     C.BT = B;
-    C.bFFP = RImplementation.o.ffp;
     C.bDetail = FALSE;
     UNUSED(s_shader);
 
     // Parse names
     _ParseList(C.L_textures, s_textures);
-    _ParseList(C.L_constants, s_constants);
-    _ParseList(C.L_matrices, s_matrices);
 
     // Compile element	(LOD0 - HQ)
     {
@@ -468,12 +465,12 @@ Shader* CResourceManager::_cpp_Create(
     return N;
 }
 
-Shader* CResourceManager::_cpp_Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+Shader* CResourceManager::_cpp_Create(LPCSTR s_shader, LPCSTR s_textures)
 {
     IBlender* pBlender = _GetBlender(s_shader ? s_shader : "null");
     if (!pBlender)
         return nullptr;
-    return _cpp_Create(pBlender, s_shader, s_textures, s_constants, s_matrices);
+    return _cpp_Create(pBlender, s_shader, s_textures);
 }
 
 IReader* open_shader(pcstr shader)
@@ -529,18 +526,18 @@ void CResourceManager::CompatibilityCheck()
     }
 }
 
-Shader* CResourceManager::Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+Shader* CResourceManager::Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures)
 {
-    return _cpp_Create(B, s_shader, s_textures, s_constants, s_matrices);
+    return _cpp_Create(B, s_shader, s_textures);
 }
 
-Shader* CResourceManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+Shader* CResourceManager::Create(LPCSTR s_shader, LPCSTR s_textures)
 {
     if (_lua_HasShader(s_shader))
         return _lua_Create(s_shader, s_textures);
     else
     {
-        Shader* pShader = _cpp_Create(s_shader, s_textures, s_constants, s_matrices);
+        Shader* pShader = _cpp_Create(s_shader, s_textures);
         if (pShader)
             return pShader;
         else
@@ -860,7 +857,4 @@ void CResourceManager::_DumpMemoryUsage()
     }
 }
 
-void CResourceManager::Evict()
-{
-}
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

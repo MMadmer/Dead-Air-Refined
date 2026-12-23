@@ -8,7 +8,7 @@
 // The ray tracing reads what is bound and asks for nothing: a texture only the rays see keeps its tail.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CTexture;
 struct ShaderElement;
@@ -54,4 +54,4 @@ void da_texture_stream_frame();
 void da_texture_stream_flush();
 // The renderer goes: the workers stop, the loads under way are dropped.
 void da_texture_stream_shutdown();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

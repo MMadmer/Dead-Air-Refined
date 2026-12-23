@@ -15,6 +15,9 @@
 #include "MainMenu.h"
 #include "object_factory.h"
 #include "alife_object_registry.h"
+#include "alife_graph_registry.h"
+#include "alife_schedule_registry.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "xrEngine/XR_IOConsole.h"
 
 #ifdef DEBUG
@@ -24,8 +27,7 @@
 LPCSTR alife_section = "alife";
 
 CALifeSimulator::CALifeSimulator(xrServer* server, shared_str* command_line)
-    : CALifeSimulatorBase(server, alife_section), CALifeUpdateManager(server, alife_section),
-      CALifeInteractionManager(server, alife_section)
+    : CALifeSimulatorBase(server, alife_section), CALifeUpdateManager(server, alife_section)
 {
     // XXX: why do we need to reinitialize script engine?
     if (!strstr(Core.Params, "-keep_lua"))
@@ -69,6 +71,22 @@ CALifeSimulator::~CALifeSimulator()
     configs_type::iterator const e = m_configs_lru.end();
     for (; i != e; ++i)
         FS.r_close((*i).second);
+}
+
+void CALifeSimulator::kill_entity(
+    CSE_ALifeMonsterAbstract* monster, const GameGraph::_GRAPH_ID& game_vertex_id, CSE_ALifeSchedulable* schedulable)
+{
+    VERIFY(monster->g_Alive());
+
+    const GameGraph::_GRAPH_ID was_at = monster->m_tGraphID;
+    assign_death_position(monster, game_vertex_id, schedulable);
+    R_ASSERT(monster->children.empty());
+    scheduled().remove(monster);
+    if (monster->m_tGraphID != was_at)
+    {
+        graph().remove(monster, was_at);
+        graph().add(monster, monster->m_tGraphID);
+    }
 }
 
 void CALifeSimulator::destroy()

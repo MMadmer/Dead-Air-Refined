@@ -1,6 +1,2 @@
-add_subdirectory(xrAPI)
-
-if (WIN32)
-    # The game's one renderer: the Vulkan module (xrRender_R6.dll) and its core libraries.
-    add_subdirectory(Vulkan)
-endif()
+# The game's one renderer: Vulkan and its core libraries.
+add_subdirectory(Vulkan)

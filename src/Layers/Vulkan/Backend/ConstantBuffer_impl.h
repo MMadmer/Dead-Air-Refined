@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 IC void CConstantBuffer::set(R_constant* C, R_constant_load& L, const Fmatrix& A)
 {
@@ -156,4 +156,4 @@ IC void* CConstantBuffer::AccessDirect(R_constant_load& L, size_t DataSize)
     MarkDirty(L.index, DataSize);
     return static_cast<u8*>(m_pBufferData) + L.index;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

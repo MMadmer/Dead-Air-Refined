@@ -21,6 +21,6 @@ const CStalkerVelocityHolder::COLLECTION& CStalkerVelocityHolder::collection(con
         return (*(*I).second);
 
     COLLECTION* collection = xr_new<COLLECTION>(section);
-    m_collections.emplace(section, collection);
+    m_collections.insert_or_assign(section, collection);
     return (*collection);
 }

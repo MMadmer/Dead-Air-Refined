@@ -32,8 +32,6 @@ using namespace GraphEngineSpace;
 
 class CGraphEngine
 {
-    Lock m_lock;
-
 public:
     // common algorithm
     using CPriorityQueue = CDataStorageBucketList<u32, u32, 8 * 1024, false>;
@@ -63,16 +61,22 @@ public:
     using CStringAlgorithm = CAStar<StringAlgorithmDistance, CStringPriorityQueue, CStringVertexManager,
         CStringVertexAllocator, true, StringAlgorithmStorage>;
 
-    CAlgorithm* m_algorithm;
-
-    CSolverAlgorithm* m_solver_algorithm;
-    CStringAlgorithm* m_string_algorithm;
     CStatTimer PathTimer;
 
+private:
+    // Each is made by its first search: the tables of a level's paths take megabytes, and most of the workers' engines
+    // only ever solve plans.
+    u32 m_max_vertex_count;
+    std::unique_ptr<CAlgorithm> m_algorithm;
+    std::unique_ptr<CSolverAlgorithm> m_solver_algorithm;
+    std::unique_ptr<CStringAlgorithm> m_string_algorithm;
+
 public:
-    inline CGraphEngine(u32 max_vertex_count);
-    virtual ~CGraphEngine();
-    inline const CSolverAlgorithm& solver_algorithm() const;
+    explicit CGraphEngine(u32 max_vertex_count) : m_max_vertex_count(max_vertex_count) {}
+
+    inline CAlgorithm& algorithm();
+    inline CSolverAlgorithm& solver_algorithm();
+    inline CStringAlgorithm& string_algorithm();
 
     template <typename _Graph, typename _Parameters>
     inline bool search(const _Graph& graph, const shared_str& start_node, const shared_str& dest_node,

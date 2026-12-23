@@ -47,12 +47,12 @@ $ErrorActionPreference = 'Stop'
 $PreCommands = @($PreCommands | ForEach-Object { $_ -split ';' } | ForEach-Object Trim | Where-Object { $_ })
 $repo = $script:StandRepo
 
-$modules = @('xrRender_R6', 'xrCore') + $ExtraModules
+$modules = @('xrEngine') + $ExtraModules
 $runtime = @('dxcompiler.dll')
 $overlayDir = if ($Overlay) { $Overlay } else { Join-Path $repo 'packaging\dead-air-x64\compatibility\gamedata' }
 
 function Get-BinaryList([string]$dir) {
-    $files = foreach ($m in $modules) { foreach ($ext in '.dll', '.pdb') { Join-Path $dir "$m$ext" } }
+    $files = foreach ($m in $modules) { foreach ($ext in '.exe', '.pdb') { Join-Path $dir "$m$ext" } }
     # The program and every other engine module of the folder go with them: they share headers, and a rig
     # that mixes two builds may not start.
     $files += Join-Path $dir 'xrEngine.exe'

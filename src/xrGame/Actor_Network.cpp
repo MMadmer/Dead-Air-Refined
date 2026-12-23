@@ -113,10 +113,6 @@ void CActor::net_Export(NET_Packet& P) // export to server
     P.w_u8(u8(g_Squad()));
     P.w_u8(u8(g_Group()));
 
-    // CSE_ALifeCreatureTrader
-    //	P.w_float			(inventory().TotalWeight());
-    //	P.w_u32				(m_dwMoney);
-
     // CSE_ALifeCreatureActor
 
     u16 ms = (u16)(mstate_real & 0x0000ffff);
@@ -260,7 +256,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
     CALLBACK_TYPE callback;
-    callback.bind(this, &CActor::on_requested_spawn);
+    callback = MakeDelegate<&CActor::on_requested_spawn>(this);
     m_holder_id = E->m_holderID;
     if (E->m_holderID != ALife::_OBJECT_ID(-1))
         Level().client_spawn_manager().add(E->m_holderID, ID(), callback);

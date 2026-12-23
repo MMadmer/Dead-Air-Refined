@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Base targets
 #define     r2_RT_base          "$user$base_"
@@ -210,7 +210,6 @@ const u32 LUMINANCE_size = 16;
 #define SE_SUN_NEAR         0
 #define SE_SUN_MIDDLE       1
 #define SE_SUN_FAR          2
-#define SE_SUN_LUMINANCE    3
 // For rain rendering
 #define SE_SUN_RAIN_SMAP    5
 
@@ -225,4 +224,4 @@ IC float u_diffuse2s(Fvector3& c)
 {
     return u_diffuse2s(c.x, c.y, c.z);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

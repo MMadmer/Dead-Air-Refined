@@ -542,7 +542,7 @@ void CUIActorMenu::InitHotkeys(CUIXml& uiXml)
     for (CUIDragDropListEx* list : m_pLists)
     {
         if (list)
-            list->SetCellState(CUIDragDropListEx::CELL_STATE(this, &CUIActorMenu::CellPickState));
+            list->SetCellState(MakeDelegate<&CUIActorMenu::CellPickState>(this));
     }
 
     m_hotkeys_panel = xr_new<CUIInventoryHotkeysPanel>();
@@ -551,7 +551,7 @@ void CUIActorMenu::InitHotkeys(CUIXml& uiXml)
         m_hotkeys_panel->SetAutoDelete(true);
         AttachChild(m_hotkeys_panel);
         RegisterCallback(m_hotkeys_panel->CloseButton(), BUTTON_CLICKED,
-            CUIWndCallback::void_function(this, &CUIActorMenu::OnHotkeysPanelClose));
+            MakeDelegate<&CUIActorMenu::OnHotkeysPanelClose>(this));
     }
     else
         xr_delete(m_hotkeys_panel);

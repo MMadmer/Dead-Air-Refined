@@ -630,7 +630,7 @@ void CGameUI::StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox) // D
     ActorMenu->ShowDialog(true);
 }
 
-extern ENGINE_API bool bShowPauseString;
+extern bool bShowPauseString;
 void CGameUI::ChangeLevel(GameGraph::_GRAPH_ID game_vert_id, u32 level_vert_id, Fvector pos, Fvector ang,
     Fvector pos2, Fvector ang2, bool b_use_position_cancel, const shared_str& message_str, bool b_allow_change_level)
 {

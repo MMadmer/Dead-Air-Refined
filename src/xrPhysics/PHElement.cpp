@@ -422,10 +422,6 @@ void CPHElement::PhDataUpdate(dReal step)
 
     ApplyWind();
 
-///////////////skip for disabled elements////////////////////////////////////////////////////////////
-// b_enabled_onstep=!!dBodyIsEnabled(m_body);
-// VERIFY_BOUNDARIES2(cast_fv(dBodyGetPosition(m_body)),phBoundaries,PhysicsRefObject(),"PhDataUpdate begin, body
-// position");
 #ifdef DEBUG
     if (debug_output().ph_dbg_draw_mask().test(phDbgDrawMassCenters))
     {
@@ -533,14 +529,6 @@ void CPHElement::PhDataUpdate(dReal step)
     VERIFY(dBodyStateValide(m_body));
     VERIFY2(dV_valid(dBodyGetPosition(m_body)), "invalid body position");
     VERIFY2(dV_valid(dBodyGetQuaternion(m_body)), "invalid body rotation");
-    /*
-        if(!valid_pos(cast_fv(dBodyGetPosition(m_body)),phBoundaries)) //hack
-        {															   //hack
-            Fvector	pos;											   //hack
-            m_body_interpolation.GetPosition(pos,0);				   //hack
-            dBodySetPosition(m_body,pos.x,pos.y,pos.z);				   //hack
-        }															   //hack
-    */
     VERIFY_BOUNDARIES2(
         cast_fv(dBodyGetPosition(m_body)), phBoundaries, PhysicsRefObject(), "PhDataUpdate end, body position");
     UpdateInterpolation();

@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "action_management_config.h"
 #include "property_storage.h"
 
 #include "xrAICore/Components/operator_abstract.h"

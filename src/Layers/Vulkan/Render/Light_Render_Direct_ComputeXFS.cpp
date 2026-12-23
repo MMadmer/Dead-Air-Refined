@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Light_Render_Direct.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CLight_Compute_XFORM_and_VIS::compute_xf_spot(light* L)
 {
@@ -95,4 +95,4 @@ void CLight_Compute_XFORM_and_VIS::compute_xf_spot(light* L)
         _min(L->cone + deg2rad(5.f), PI * 0.98f), 1.f, SMAP_near_plane, L->range + EPS_S);
     L->X.S.combine.mul(L->X.S.project, L->X.S.view);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

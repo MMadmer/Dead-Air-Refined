@@ -11,7 +11,7 @@
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 float g_fSCREEN;
 
@@ -35,8 +35,7 @@ void render_main::init()
     // task-queue path: waiting on the queued visibility task cost 0.63 ms against 0.34 ms of
     // actual culling work, while the waiting main thread stole 2-3 tasks between thousands of
     // idle spins. Doing it inline removed the wait entirely (render 3.77 -> 3.64 ms there) and
-    // the sun cascades and rain still cull in parallel and overlap this work (ported from
-    // b8aaca7; the old-cascade path already implied this, so prod behaviour does not change).
+    // the sun cascades and rain still cull in parallel and overlap this work.
     o.mt_calc_enabled = false;
     o.mt_draw_enabled = false; // always on imm context
     o.active = true; // always active
@@ -48,10 +47,6 @@ void render_main::calculate()
 
     dsgraph_main.o.phase = CRender::PHASE_NORMAL;
     dsgraph_main.r_pmask(true, true, true); // enable priority "0,1",+ capture wmarks
-    if (RImplementation.r_sun.o.active && RImplementation.o.oldshadowcascades)
-        dsgraph_main.set_Recorder(&RImplementation.main_coarse_structure); // this is a show-stopper. Can't be paralleled with sun
-    else
-        dsgraph_main.set_Recorder(nullptr);
     dsgraph_main.o.use_hom = true;
     dsgraph_main.o.is_main_pass = true;
     dsgraph_main.o.sector_id = RImplementation.last_sector_id;
@@ -198,10 +193,7 @@ void CRender::Calculate()
         g_pWorld->pHUD->Update_Actor_Shadow(ps_r__actor_shadow != 0);
 
     r_main.init();
-    if (o.oldshadowcascades)
-        r_sun_old.init();
-    else
-        r_sun.init();
+    r_sun.init();
     r_rain.init();
 
     // The plants' pick of the frame beside the main view's walk (da_veg.h).
@@ -235,9 +227,6 @@ void CRender::Calculate()
     r_rain.run();
 
     // Sun calc
-    if (o.oldshadowcascades)
-        r_sun_old.run();
-    else
-        r_sun.run();
+    r_sun.run();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

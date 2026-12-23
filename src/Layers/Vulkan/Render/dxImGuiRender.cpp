@@ -4,7 +4,7 @@
 
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Dear ImGui's renderer over the layer's interfaces, its shaders compiled through DXC.
 namespace
@@ -416,7 +416,7 @@ void imgui_render(ImDrawData* data)
 
 void dxImGuiRender::Copy(IImGuiRender& _in)
 {
-    *this = *dynamic_cast<dxImGuiRender*>(&_in);
+    *this = *smart_cast<dxImGuiRender*>(&_in);
 }
 
 void dxImGuiRender::SetState(ImDrawData* data)
@@ -481,4 +481,4 @@ void dxImGuiRender::OnDeviceResetEnd()
 {
     imgui_create_objects();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

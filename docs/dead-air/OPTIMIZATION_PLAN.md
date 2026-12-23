@@ -38,8 +38,8 @@ plan is Tier C, deliberately.
   touching `xrCDB` build/serialize, level graph format or `.ogf`/`.omf` parsing
   keeps its on-disk representation byte-identical.
 - Original Dead Air data and mods built against it must load unchanged.
-- Exported symbols: `xrCore.def` exports by ordinal. Signatures of exported
-  functions do not change.
+- The engine is one executable since 1.7.0 and exports nothing: a signature is free to change. What scripts call is
+  not (`ENGINE_SURFACE.md`).
 
 **Every item is verified, not asserted.** The bar is:
 
@@ -556,6 +556,9 @@ paths for every cast in the game and logged any disagreement, over 45 seconds of
 the shipping build; the checker is, as a tool, because a table like this decays quietly.
 
 14. **smart_cast resolves 62 type pairs through a virtual call instead of an RTTI walk.**
+    (1.7.0: the table of pairs is gone. `src/xrCore/smart_cast.h` remembers for each
+    pair of types which vtable gave which offset, so every pair of the engine has the short way, the
+    walk runs once a dynamic class, and `PURE_DYNAMIC_CAST` and the lists of specialisations no longer exist.)
 15. **The static-geometry cull took a square root per visual per context per frame.** Both sides of
     the comparison are non-negative, so it squares instead. `add_leafs_static` 1.65% -> 1.45%.
 16. **The animation key lookup did an integer divide per bone per blend per frame.** `frame % count`

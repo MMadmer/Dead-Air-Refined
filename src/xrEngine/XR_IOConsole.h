@@ -5,9 +5,9 @@
 #pragma once
 
 // refs
-class ENGINE_API IConsole_Command;
+class IConsole_Command;
 
-class ENGINE_API CConsole :
+class CConsole :
     public pureFrame,
     public IInputReceiver,
     public IEventReceiver,
@@ -198,8 +198,8 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 }; // class CConsole
 
-ENGINE_API extern CConsole* Console;
+extern CConsole* Console;
 
 // The debug mode (dar_debug_menu, Options -> Game -> Other): the console's key, the editor's, the keys bound to console
 // commands (bind_console) and the debug menu answer only while it is on. Commands keep running from user.ltx and scripts.
-ENGINE_API extern int g_dar_debug_menu;
+extern int g_dar_debug_menu;

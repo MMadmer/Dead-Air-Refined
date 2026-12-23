@@ -6,7 +6,7 @@
 
 #include "blender_da_mblur.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CBlender_da_mblur::Compile(CBlender_Compile& C)
 {
@@ -33,4 +33,4 @@ void CBlender_da_mblur::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

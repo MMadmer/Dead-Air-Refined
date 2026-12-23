@@ -34,11 +34,11 @@
 
 // Declared BEFORE the render namespace opens: a block-scope extern inside it binds to the
 // enclosing namespace and dies at link. These live in the engine (xr_ioc_cmd.cpp).
-extern ENGINE_API float ps_gamma, ps_brightness, ps_contrast;
-extern ENGINE_API int ps_r__puddle_fill;
-extern ENGINE_API int ps_r__rain_quality;
+extern float ps_gamma, ps_brightness, ps_contrast;
+extern int ps_r__puddle_fill;
+extern int ps_r__rain_quality;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 bool CRender::sun_cascades_this_frame() const
 {
@@ -601,46 +601,6 @@ static class cl_alpha_ref : public R_constant_setup
 // Defined in ResourceManager.cpp
 IReader* open_shader(pcstr shader);
 
-// Check shadow cascades type (old SOC/CS or new COP)
-static bool must_enable_old_cascades()
-{
-    bool oldCascades = false;
-    {
-        IReader* accumSunNear = open_shader("accum_sun_near.ps");
-        R_ASSERT3(accumSunNear, "Can't open shader", "accum_sun_near.ps");
-        do
-        {
-            xr_string str(static_cast<cpcstr>(accumSunNear->pointer()), accumSunNear->length());
-
-            pcstr begin = strstr(str.c_str(), "float4");
-            if (!begin)
-                break;
-
-            begin = strstr(begin, "main");
-            if (!begin)
-                break;
-
-            cpcstr end = strstr(begin, "SV_Target");
-            if (!end)
-                break;
-
-            str.assign(begin, end);
-            cpcstr ptr = str.data();
-
-            if (strstr(ptr, "v2p_TL2uv"))
-            {
-                oldCascades = true;
-            }
-            else if (strstr(ptr, "v2p_volume"))
-            {
-                oldCascades = false;
-            }
-        } while (false);
-        FS.r_close(accumSunNear);
-    }
-    return oldCascades;
-}
-
 // Returns true if compute shaders for HDAO Ultra exist
 [[maybe_unused]] static bool ssao_hdao_cs_shaders_exist()
 {
@@ -689,113 +649,8 @@ void CRender::create()
     m_skinning = -1;
     m_MSAASample = -1;
 
-    // hardware
-    o.mrt = (HW.Caps.raster.dwMRT_count >= 3);
-    o.mrtmixdepth = (HW.Caps.raster.b_MRT_mixdepth);
-
-    // Check for NULL render target support
-    o.nullrt = false;
-
-    if (o.nullrt)
-    {
-        Msg("* NULLRT supported");
-
-        //.	    _tzset			();
-        //.		??? _strdate	( date, 128 );	???
-        //.		??? if (date < 22-march-07)
-        if (false)
-        {
-            u32 device_id = HW.Caps.id_device;
-            bool disable_nullrt = false;
-            switch (device_id)
-            {
-            case 0x190:
-            case 0x191:
-            case 0x192:
-            case 0x193:
-            case 0x194:
-            case 0x197:
-            case 0x19D:
-            case 0x19E:
-            {
-                disable_nullrt = true; // G80
-                break;
-            }
-            case 0x400:
-            case 0x401:
-            case 0x402:
-            case 0x403:
-            case 0x404:
-            case 0x405:
-            case 0x40E:
-            case 0x40F:
-            {
-                disable_nullrt = true; // G84
-                break;
-            }
-            case 0x420:
-            case 0x421:
-            case 0x422:
-            case 0x423:
-            case 0x424:
-            case 0x42D:
-            case 0x42E:
-            case 0x42F:
-            {
-                disable_nullrt = true; // G86
-                break;
-            }
-            }
-            if (disable_nullrt)
-                o.nullrt = false;
-        }
-        if (o.nullrt)
-            Msg("* ...and used");
-    }
-
-    // SMAP / DST
-    o.HW_smap_FETCH4 = FALSE;
-    o.HW_smap = true;
-    o.HW_smap_PCF = o.HW_smap;
-
-    if (o.HW_smap)
-    {
-        //	For ATI it's much faster to use D32F format
-        if (HW.Caps.id_vendor == 0x1002)
-            o.HW_smap_FORMAT = gvk::FMT_D32F_LOCKABLE;
-        else
-        {
-            o.HW_smap_FORMAT = gvk::FMT_D24X8;
-        }
-        Msg("* HWDST/PCF supported and used");
-    }
-
-    o.fp16_filter = true;
-    o.fp16_blend = true;
-
-    VERIFY2(o.mrt && (HW.Caps.raster.dwInstructions >= 256), "Hardware doesn't meet minimum feature-level");
-    if (o.mrtmixdepth)
-        o.albedo_wo = FALSE;
-    else if (o.fp16_blend)
-        o.albedo_wo = FALSE;
-    else
-        o.albedo_wo = TRUE;
-
-    // nvstencil on NV40 and up
-    // nvstencil should be enabled only for GF 6xxx and GF 7xxx
-    // if hardware support early stencil (>= GF 8xxx) stencil reset trick only
-    // slows down.
-    o.nvstencil = FALSE;
-    if (strstr(Core.Params, "-nonvs"))
-        o.nvstencil = FALSE;
-
-    // nv-dbt
-    o.nvdbt = false;
-
-    if (o.nvdbt)
-        Msg("* NV-DBT supported and used");
-
-    o.ffp = false;
+    // For ATI it's much faster to use D32F format
+    o.smap_format = HW.Caps.id_vendor == 0x1002 ? gvk::FMT_D32F_LOCKABLE : gvk::FMT_D24X8;
 
     // options (smap-pool-size)
     if (strstr(Core.Params, "-smap1024"))
@@ -824,32 +679,15 @@ void CRender::create()
     }
 
     // options
-    o.bug = (strstr(Core.Params, "-bug")) ? TRUE : FALSE;
-    o.sunfilter = (strstr(Core.Params, "-sunfilter")) ? TRUE : FALSE;
     o.sunstatic = ps_r2_sun_static;
     o.advancedpp = ps_r2_advanced_pp;
     o.volumetricfog = ps_r2_ls_flags.test(R3FLAG_VOLUMETRIC_SMOKE);
-    // -sjitter is a no-op: the accumulation shaders lost the jitter input it switched on, and
-    // the compiler does not build them with it.
-    o.sjitter = FALSE;
     o.depth16 = (strstr(Core.Params, "-depth16")) ? TRUE : FALSE;
     o.noshadows = (strstr(Core.Params, "-noshadows")) ? TRUE : FALSE;
     o.Tshadows = (strstr(Core.Params, "-tsh")) ? TRUE : FALSE;
-    o.oldshadowcascades = must_enable_old_cascades() || ps_r2_ls_flags_ext.test(R2FLAGEXT_SUN_OLD);
-    // Their passes (stub_notransform_2uv into accum_sun_near/far) do not link, and a pipeline is
-    // validated as a whole: without this there would be no sun at all.
-    if (o.oldshadowcascades)
-    {
-        Msg("! [render] the old sun cascades do not run - the current ones are used");
-        o.oldshadowcascades = false;
-    }
     o.distortion_enabled = (strstr(Core.Params, "-nodistort")) ? FALSE : TRUE;
     o.distortion = o.distortion_enabled;
     o.disasm = (strstr(Core.Params, "-disasm")) ? TRUE : FALSE;
-    // -skinw is a no-op: SKIN_COLOR reads a member the model vertex shaders' input no longer has, and
-    // the compiler does not build them with it.
-    o.forceskinw = FALSE;
-
     o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
     o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
     o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
@@ -869,8 +707,6 @@ void CRender::create()
     o.msaa = !!ps_r3_msaa;
     o.msaa_samples = (1 << ps_r3_msaa);
 
-    o.msaa_opt = o.msaa;
-
     o.msaa_alphatest = 0;
     if (o.msaa)
     {
@@ -883,7 +719,6 @@ void CRender::create()
     o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
 
     o.tessellation = ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
-    o.support_rt_arrays = true;
 
     // constants
     Resources->RegisterConstantSetup("parallax", &binder_parallax);
@@ -986,7 +821,6 @@ void CRender::reset_begin()
     // Wait for tasks to be done
     r_main.sync();
     r_sun.sync();
-    r_sun_old.sync();
     r_rain.sync();
 
     // Frame generation stops while its hudless target and the scene surfaces still exist.
@@ -1007,9 +841,8 @@ void CRender::reset_begin()
     //-AVO
 
     GpuTimers.OnDeviceDestroy();
-    // The SDK context goes before the targets it was created for, and so do ray tracing's.
+    // The SDK context goes before the targets it was created for.
     da_upscaler_destroy();
-    da_rt_reset_begin();
     xr_delete(Target);
     // Every render target surface is released now (Resources->reset_begin, the target above):
     // no back buffer view is left, so frame generation may rebuild the swap chain here, before
@@ -1025,7 +858,6 @@ void CRender::reset_end()
     HWOCC.occq_create(occq_size);
 
     create_main_target();
-    da_rt_reset_end();
     GpuTimers.OnDeviceCreate();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -1366,4 +1198,4 @@ void CRender::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     HOM.DumpStatistics(font, alert);
     Sectors_xrc.DumpStatistics(font, alert);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

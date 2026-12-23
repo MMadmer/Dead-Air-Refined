@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CSamplerStateCache
 {
@@ -90,4 +90,4 @@ private:
 };
 
 extern CSamplerStateCache SSManager;
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

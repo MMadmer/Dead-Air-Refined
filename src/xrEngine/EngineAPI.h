@@ -1,12 +1,6 @@
-// EngineAPI.h: interface for the CEngineAPI class.
-//
-//****************************************************************************
-// Support for extension DLLs
-//****************************************************************************
 #pragma once
 
 #include "xrCore/clsid.h"
-#include "xrEngine/Engine.h"
 
 class IGame_Persistent;
 
@@ -21,7 +15,7 @@ public:
 inline IFactoryObject::~IFactoryObject() = default;
 inline IFactoryObject* IFactoryObject::_construct() { return this; }
 
-class ENGINE_API XR_NOVTABLE FactoryObjectBase : public virtual IFactoryObject
+class XR_NOVTABLE FactoryObjectBase : public virtual IFactoryObject
 {
 public:
     CLASS_ID CLS_ID;
@@ -32,60 +26,14 @@ public:
     IFactoryObject* _construct() override { return IFactoryObject::_construct(); }
 };
 
-// Class creation/destroying interface
-extern "C" {
-using Factory_Create = IFactoryObject* __cdecl(CLASS_ID CLS_ID);
-using Factory_Destroy = void __cdecl(IFactoryObject* O);
-}
-
-class XR_NOVTABLE GameModule
+// What the game gives the engine (xrGame/xrGame.cpp).
+namespace xrGame
 {
-public:
-    virtual ~GameModule() = default;
-    virtual void initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestroy) = 0;
-    virtual void finalize() = 0;
-    virtual IGame_Persistent* create_persistent() = 0;
-    virtual void destroy_persistent(IGame_Persistent*& persistent) = 0;
-};
+void Initialize();
+void Finalize();
+IGame_Persistent* CreatePersistent();
+// An object of the class, or nullptr when the game has no such class.
+IFactoryObject* CreateObject(CLASS_ID clsid);
+} // namespace xrGame
 
-class XR_NOVTABLE RendererModule
-{
-public:
-    virtual ~RendererModule() = default;
-    virtual const xr_vector<std::pair<pcstr, int>>& ObtainSupportedModes() = 0;
-    // Why ObtainSupportedModes offers nothing, in the renderer's own words.
-    virtual pcstr UnavailableReason() = 0;
-    virtual bool CheckGameRequirements() = 0;
-    virtual void SetupEnv(pcstr mode) = 0;
-    virtual void ClearEnv() = 0;
-};
-
-class ENGINE_API CEngineAPI
-{
-    GameModule* gameModule{};
-    RendererModule* selectedRenderer{};
-
-    void SelectRenderer();
-
-public:
-    Factory_Create*  pCreate;
-    Factory_Destroy* pDestroy;
-
-public:
-    CEngineAPI();
-    ~CEngineAPI();
-
-    // Call it in the main thread
-    void CreateRendererList();
-    void Initialize(GameModule* game);
-    void Destroy();
-};
-
-ENGINE_API bool is_enough_address_space_available();
-
-#define NEW_INSTANCE(a) Engine.External.pCreate(a)
-#define DEL_INSTANCE(a)\
-    {\
-        Engine.External.pDestroy(a);\
-        a = nullptr;\
-    }
+bool is_enough_address_space_available();

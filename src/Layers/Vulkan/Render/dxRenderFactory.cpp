@@ -16,7 +16,7 @@
 #include "dxUISequenceVideoItem.h"
 #include "dxUIShader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 dxRenderFactory RenderFactoryImpl;
 
@@ -43,4 +43,4 @@ RENDER_FACTORY_IMPLEMENT(EnvironmentRender)
 RENDER_FACTORY_IMPLEMENT(EnvDescriptorRender)
 RENDER_FACTORY_IMPLEMENT(FlareRender)
 RENDER_FACTORY_IMPLEMENT(FontRender)
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

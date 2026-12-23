@@ -38,7 +38,7 @@ namespace XMS
 struct AiEdit;
 }
 
-class XRAICORE_API CLevelGraph
+class CLevelGraph
 {
 private:
     friend class CRenumbererConverter;

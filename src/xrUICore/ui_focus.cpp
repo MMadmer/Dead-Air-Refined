@@ -280,7 +280,7 @@ bool CUIFocusSystem::FillDebugTree(const CUIDebugState& debugState)
                     const_cast<CUIWindow*>(window)->FillDebugTree(debugState);
                 }
 
-                if (CUIWindow* examinedWindow = dynamic_cast<CUIWindow*>(debugState.examined))
+                if (CUIWindow* examinedWindow = smart_cast<CUIWindow*>(debugState.examined))
                 {
                     const auto& colors = debugState.settings.colors;
                     for (const auto& window : m_valuable)

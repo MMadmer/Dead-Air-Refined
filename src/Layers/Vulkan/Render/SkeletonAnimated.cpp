@@ -14,13 +14,13 @@
 #include "xrCore/dump_string.h"
 #endif
 
-extern ENGINE_API shared_str current_player_hud_sect;
-extern ENGINE_API xr_vector<shared_str> g_player_hud_extra_omf;
-extern ENGINE_API xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern ENGINE_API xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-extern ENGINE_API int g_player_hud_model_loading;
+extern shared_str current_player_hud_sect;
+extern xr_vector<shared_str> g_player_hud_extra_omf;
+extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
+extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
+extern int g_player_hud_model_loading;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 extern int psSkeletonUpdate;
 using namespace animation;
@@ -667,12 +667,6 @@ void CKinematicsAnimated::UpdateTracks()
 
 void CKinematicsAnimated::Release()
 {
-    // xr_free bones
-    //.	for (u32 i=0; i<bones->size(); i++)
-    //.	{
-    //.		CBoneDataAnimated* B	= (CBoneDataAnimated*)(*bones)[i];
-    //.		B->Motions.clear		();
-    //.	}
 
     inherited::Release();
 }
@@ -1111,4 +1105,4 @@ void CKinematicsAnimated::SetUpdateTracksCalback(IUpdateTracksCallback* callback
 }
 
 void CKinematicsAnimated::SetBlendDestroyCallback(IBlendDestroyCallback* cb) { m_blend_destroy_callback = cb; }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

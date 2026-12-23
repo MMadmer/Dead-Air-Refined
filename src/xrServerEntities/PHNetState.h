@@ -6,7 +6,7 @@
 
 class NET_Packet;
 
-struct XRPHYSICS_API SPHNetState
+struct SPHNetState
 {
     Fvector linear_vel;
     Fvector angular_vel;
@@ -44,7 +44,7 @@ private:
 
 using PHNETSTATE_VECTOR = xr_vector<SPHNetState>;
 
-struct XRPHYSICS_API SPHBonesData
+struct SPHBonesData
 {
     u64 bones_mask;
     u16 root_bone;

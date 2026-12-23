@@ -8,7 +8,7 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -347,4 +347,4 @@ void da_hzb_destroy()
     g.shader_tried = false;
     g.frame = u32(-1);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -8,11 +8,8 @@
 // collision and the visuals call the same function, the authoring tool implements the same
 // algorithm for its preview, and tools/qa/cuts checks it without the game.
 
-#ifdef XMS_CUT_STANDALONE
-#define XMS_CUT_API
-#else
+#ifndef XMS_CUT_STANDALONE
 #include "xrCore/xrCore.h"
-#define XMS_CUT_API XRCORE_API
 #endif
 
 namespace XMS::Cut
@@ -44,5 +41,5 @@ struct Result
 
 // False: the triangle is kept whole and unchanged. True: it is replaced by `out`, which may hold
 // no triangle at all.
-XMS_CUT_API bool ClipTriangle(const Region& region, const float a[3], const float b[3], const float c[3], Result& out);
+bool ClipTriangle(const Region& region, const float a[3], const float b[3], const float c[3], Result& out);
 } // namespace XMS::Cut

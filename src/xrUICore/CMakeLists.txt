@@ -1,4 +1,4 @@
-add_library(xrUICore)
+add_library(xrUICore OBJECT)
 
 target_sources(xrUICore PRIVATE
     pch.cpp
@@ -133,32 +133,14 @@ target_include_directories(xrUICore
 
 target_link_libraries(xrUICore
     PRIVATE
-    xrAPI
     xrScriptEngine
     xrEngine
-    xrMiscMath
     xrImGui
     xrCore
     xrSound
-)
-
-target_compile_definitions(xrUICore
-    PRIVATE
-    XRUICORE_EXPORTS
-    PURE_DYNAMIC_CAST
-)
-
-set_target_properties(xrUICore PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrUICore
     PRIVATE
     pch.hpp
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrUICore LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

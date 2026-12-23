@@ -10,7 +10,7 @@
 #include "xrCore/FMesh.hpp"
 #include "xrCDB/Intersect.hpp"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 shared_str s_bones_array_const;
 shared_str s_bones_array_prev_const; // the previous frame's palette, for motion vectors
@@ -201,9 +201,8 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     // Load vertices
     R_ASSERT(data->find_chunk(OGF_VERTICES));
 
-    // u16			hw_bones_cnt		= u16((HW.Caps.geometry.dwRegisters-22)/3);
     //	Igor: some shaders in r1 need more free constant registers
-    u16 hw_bones_cnt = u16((HW.Caps.geometry.dwRegisters - 22 - 3) / 3);
+    u16 hw_bones_cnt = u16((VertexConstantRegisters - 22 - 3) / 3);
 
     u16 sw_bones_cnt = 0;
 
@@ -235,29 +234,19 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
 
         // Still allow HW skinning for single bone case
         // go full SW skinning only if FFP is forced
-        if (!RImplementation.o.ffp)
+        if (1 == bids.size())
         {
-            if (1 == bids.size())
-            {
-                // HW- single bone
-                RenderMode = RImplementation.m_hq_skinning ? RM_SINGLE_HQ : RM_SINGLE;
-                RMS_boneid = *bids.begin();
-                RImplementation.shader_option_skinning(0);
-            }
-            else if (sw_bones_cnt <= hw_bones_cnt)
-            {
-                // HW- one weight
-                RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_1B_HQ : RM_SKINNING_1B;
-                RMS_bonecount = sw_bones_cnt + 1;
-                RImplementation.shader_option_skinning(1);
-            }
+            // HW- single bone
+            RenderMode = RImplementation.m_hq_skinning ? RM_SINGLE_HQ : RM_SINGLE;
+            RMS_boneid = *bids.begin();
+            RImplementation.shader_option_skinning(0);
         }
-        else
+        else if (sw_bones_cnt <= hw_bones_cnt)
         {
-            // software
-            crc = crc32(data->pointer(), size);
-            Vertices1W.create(crc, dwVertCount, (vertBoned1W*)data->pointer());
-            RImplementation.shader_option_skinning(-1);
+            // HW- one weight
+            RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_1B_HQ : RM_SKINNING_1B;
+            RMS_bonecount = sw_bones_cnt + 1;
+            RImplementation.shader_option_skinning(1);
         }
     }
     break;
@@ -362,7 +351,7 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     }
 
     // Look at single bone case in the switch above
-    const size_t count = RImplementation.o.ffp ? 0 : 1;
+    const size_t count = 1;
 
     if (bids.size() > count)
     {
@@ -652,4 +641,4 @@ void CSkeletonX::_FillVerticesSoft4W(const Fmatrix& view, CSkeletonWallmark& wm,
         }
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

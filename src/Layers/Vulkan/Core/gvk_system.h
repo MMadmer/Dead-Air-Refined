@@ -33,7 +33,12 @@ struct AdapterDesc
     LARGE_INTEGER DriverVersion;
 };
 
-// Every adapter with a Vulkan driver, once each; false (and none) when Vulkan is not available. Creates and
-// destroys an instance of its own.
-bool EnumerateAdapters(std::vector<AdapterDesc>& adapters);
+// Every adapter with a Vulkan driver, once each; none when Vulkan is not available. Read once a run.
+const std::vector<AdapterDesc>& Adapters();
+
+// Reads them on a thread of its own (the driver's library takes tenths of a second to load); Adapters() waits for it.
+void StartAdapters();
+
+// The driver stays loaded from the reading until this: called once the renderer's device holds it.
+void ReleaseAdapters();
 } // namespace gvk

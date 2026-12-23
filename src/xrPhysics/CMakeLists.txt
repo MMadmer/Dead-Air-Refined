@@ -1,4 +1,4 @@
-add_library(xrPhysics)
+add_library(xrPhysics OBJECT)
 
 target_sources_grouped(
     TARGET xrPhysics
@@ -7,7 +7,6 @@ target_sources_grouped(
     stdafx.cpp
     StdAfx.h
     xrPhysics.cpp
-    xrPhysics.h
 )
 
 target_sources_grouped(
@@ -205,7 +204,6 @@ target_sources_grouped(
     FILES
     PHActorCharacter.cpp
     PHActorCharacter.h
-    PHActorCharacterInline.h
 )
 
 target_sources_grouped(
@@ -305,7 +303,6 @@ target_sources_grouped(
     MathUtils.h
     MathUtilsOde.h
     matrix_utils.h
-    PHDynamicData.cpp
     PHDynamicData.h
     SpaceUtils.h
 )
@@ -410,30 +407,12 @@ target_link_libraries(xrPhysics
     xrCore
     xrEngine
     xrMaterialSystem
-    xrMiscMath
     xrScriptEngine
-    xrAPI
     xrCDB
     xrSound
-)
-
-target_compile_definitions(xrPhysics
-    PRIVATE
-    XRPHYSICS_EXPORTS
-    PURE_DYNAMIC_CAST
-)
-
-set_target_properties(xrPhysics PROPERTIES
-    PREFIX ""
 )
 
 target_precompile_headers(xrPhysics
     PRIVATE
     StdAfx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrPhysics LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

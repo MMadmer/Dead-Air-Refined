@@ -10,7 +10,7 @@
 // decal pass, a level without its hierarchy yet - draw as they always did.
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 struct R_dsgraph_structure;
 class CBackend;
@@ -54,4 +54,4 @@ void da_clusters_second_pass(R_dsgraph_structure& g);
 bool da_clusters_ready();
 void da_clusters_stats();
 void da_clusters_destroy();
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

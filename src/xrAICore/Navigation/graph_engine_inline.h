@@ -9,23 +9,30 @@
 #pragma once
 #include "xrCore/Threading/ScopeLock.hpp"
 
-inline CGraphEngine::CGraphEngine(u32 max_vertex_count)
+inline CGraphEngine::CAlgorithm& CGraphEngine::algorithm()
 {
-    m_algorithm = xr_new<CAlgorithm>(max_vertex_count);
-    m_algorithm->data_storage().set_min_bucket_value(_dist_type(0));
-    m_algorithm->data_storage().set_max_bucket_value(_dist_type(2000));
-    m_solver_algorithm = xr_new<CSolverAlgorithm>(SolverMaxVertexCount);
-    m_string_algorithm = xr_new<CStringAlgorithm>(StringMaxVertexCount);
+    if (!m_algorithm)
+    {
+        m_algorithm = std::make_unique<CAlgorithm>(m_max_vertex_count);
+        m_algorithm->data_storage().set_min_bucket_value(_dist_type(0));
+        m_algorithm->data_storage().set_max_bucket_value(_dist_type(2000));
+    }
+    return *m_algorithm;
 }
 
-inline CGraphEngine::~CGraphEngine()
+inline CGraphEngine::CSolverAlgorithm& CGraphEngine::solver_algorithm()
 {
-    xr_delete(m_algorithm);
-    xr_delete(m_solver_algorithm);
-    xr_delete(m_string_algorithm);
+    if (!m_solver_algorithm)
+        m_solver_algorithm = std::make_unique<CSolverAlgorithm>(SolverMaxVertexCount);
+    return *m_solver_algorithm;
 }
 
-inline const CGraphEngine::CSolverAlgorithm& CGraphEngine::solver_algorithm() const { return *m_solver_algorithm; }
+inline CGraphEngine::CStringAlgorithm& CGraphEngine::string_algorithm()
+{
+    if (!m_string_algorithm)
+        m_string_algorithm = std::make_unique<CStringAlgorithm>(StringMaxVertexCount);
+    return *m_string_algorithm;
+}
 
 template <typename _Graph, typename _Parameters>
 inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_node, const _index_type& dest_node,
@@ -43,8 +50,8 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
     using CPathManagerGeneric =
         CPathManager<_Graph, CAlgorithm::CDataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
     CPathManagerGeneric path_manager;
-    path_manager.setup(&graph, &m_algorithm->data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = m_algorithm->find(path_manager);
+    path_manager.setup(&graph, &algorithm().data_storage(), node_path, start_node, dest_node, parameters);
+    bool successfull = algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
     STOP_PROFILE
@@ -61,8 +68,8 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
     using CPathManagerGeneric =
         CPathManager<_Graph, CAlgorithm::CDataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
     CPathManagerGeneric path_manager;
-    path_manager.setup(&graph, &m_algorithm->data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = m_algorithm->find(path_manager);
+    path_manager.setup(&graph, &algorithm().data_storage(), node_path, start_node, dest_node, parameters);
+    bool successfull = algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
     STOP_PROFILE
@@ -76,8 +83,8 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
     START_PROFILE("graph_engine")
     START_PROFILE("graph_engine/search")
     PathTimer.Begin();
-    path_manager.setup(&graph, &m_algorithm->data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = m_algorithm->find(path_manager);
+    path_manager.setup(&graph, &algorithm().data_storage(), node_path, start_node, dest_node, parameters);
+    bool successfull = algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
     STOP_PROFILE
@@ -97,8 +104,8 @@ inline bool CGraphEngine::search(const CProblemSolver<T1, T2, T3, T4, T5, T6, T7
     using CSolverPathManager = CPathManager<CSProblemSolver, CSolverAlgorithm::CDataStorage, _Parameters,
         _solver_dist_type, _solver_index_type, GraphEngineSpace::_iteration_type>;
     CSolverPathManager path_manager;
-    path_manager.setup(&graph, &m_solver_algorithm->data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = m_solver_algorithm->find(path_manager);
+    path_manager.setup(&graph, &solver_algorithm().data_storage(), node_path, start_node, dest_node, parameters);
+    bool successfull = solver_algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
     STOP_PROFILE
@@ -115,8 +122,8 @@ inline bool CGraphEngine::search(const _Graph& graph, const shared_str& start_no
     using CPathManagerGeneric =
         CPathManager<_Graph, CStringAlgorithm::CDataStorage, _Parameters, float, shared_str, u32>;
     CPathManagerGeneric path_manager;
-    path_manager.setup(&graph, &m_string_algorithm->data_storage(), node_path, start_node, dest_node, parameters);
-    bool successfull = m_string_algorithm->find(path_manager);
+    path_manager.setup(&graph, &string_algorithm().data_storage(), node_path, start_node, dest_node, parameters);
+    bool successfull = string_algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
     STOP_PROFILE

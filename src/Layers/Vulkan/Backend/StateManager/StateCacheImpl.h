@@ -1,7 +1,7 @@
 #pragma once
 #include "Layers/Vulkan/Backend/StateUtils.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using StateUtils::operator==;
 
@@ -67,4 +67,4 @@ IDeviceState* CStateCache<IDeviceState, StateDecs>::FindState(const StateDecs& d
     else
         return nullptr;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

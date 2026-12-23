@@ -1,8 +1,4 @@
-add_library(xrSound)
-
-if (WIN32 AND BUILD_SHARED_LIBS)
-    target_sources(xrSound PRIVATE xrSound.def)
-endif()
+add_library(xrSound OBJECT)
 
 target_sources_grouped(
     TARGET xrSound
@@ -126,8 +122,6 @@ target_include_directories(xrSound
 target_link_libraries(xrSound
     PRIVATE
     xrCore
-    xrMiscMath
-    xrAPI
     xrCDB
     xrMaterialSystem
     OpenAL::OpenAL
@@ -136,22 +130,7 @@ target_link_libraries(xrSound
     Vorbis::VorbisFile
 )
 
-target_compile_definitions(xrSound
-    PRIVATE
-    XRSOUND_EXPORTS
-)
-
-set_target_properties(xrSound PROPERTIES
-    PREFIX ""
-)
-
 target_precompile_headers(xrSound
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrSound LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

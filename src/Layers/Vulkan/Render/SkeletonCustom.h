@@ -10,7 +10,7 @@ class CInifile;
 class CBoneData;
 struct SEnumVerticesCallback;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // consts
 extern Lock UCalc_Mutex;
@@ -342,4 +342,4 @@ private:
 };
 
 IC CKinematics* PCKinematics(dxRender_Visual* V) { return V ? (CKinematics*)V->dcast_PKinematics() : nullptr; }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

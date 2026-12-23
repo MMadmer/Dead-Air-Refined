@@ -3,7 +3,7 @@
 
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 
 void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
@@ -27,7 +27,6 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         cmd_list.set_xform_project(da_jitter_project(Device.mProject));
         enable_scissor(L);
 
-        // enable_dbt_bounds				(L);
     }
 
     cmd_list.set_ColorWriteEnable();
@@ -43,6 +42,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
     Fmatrix m_Shadow, m_Lmap;
     Fmatrix mFrustumSrc;
     CFrustum ClipFrustum;
+    Fplane clip_planes[6];
     {
         const float smapSize = float(RImplementation.o.smapsize);
         const float texelOffset = .5f / smapSize;
@@ -83,9 +83,9 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         // Compute light frustum in world space
         mFrustumSrc.mul(L->X.S.project, xfView);
         ClipFrustum.CreateFromMatrix(mFrustumSrc, FRUSTUM_P_ALL);
-        //	Adjust frustum far plane
-        //	4 - far, 5 - near
-        ClipFrustum.planes[4].d -= (ClipFrustum.planes[4].d + ClipFrustum.planes[5].d) * (1 - L->m_volumetric_distance);
+        std::copy_n(ClipFrustum.planes, std::size(clip_planes), clip_planes);
+        // The far plane (4) moves towards the near one (5).
+        clip_planes[4].d -= (clip_planes[4].d + clip_planes[5].d) * (1 - L->m_volumetric_distance);
     }
 
     //	Calculate camera space AABB
@@ -144,16 +144,13 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         //	Set up user clip planes
         {
             static shared_str strFrustumClipPlane("FrustumClipPlane");
-            //	TODO: Check if it's equivalent to the previouse code.
-            // cmd_list.set_ClipPlanes (TRUE,ClipFrustum.planes,ClipFrustum.p_count);
-
             //	Transform frustum to clip space
             Fmatrix PlaneTransform;
             PlaneTransform.transpose(Device.mInvFullTransform);
 
             for (int i = 0; i < 6; ++i)
             {
-                Fvector4& ClipPlane = *(Fvector4*)&ClipFrustum.planes[i].n.x;
+                Fvector4& ClipPlane = *(Fvector4*)&clip_planes[i].n.x;
                 Fvector4 TransformedPlane;
                 PlaneTransform.transform(TransformedPlane, ClipPlane);
                 TransformedPlane.mul(-1.0f);
@@ -161,22 +158,6 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
             }
 
         }
-
-        /*
-        float	clip[4];
-        clip[0] = 1;
-        clip[1] =
-        clip[2] =
-        clip[3] = 0;
-        HW.pDevice->SetClipPlane( 0, clip);
-        */
-
-        // Fetch4 : enable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
-        //		}
 
         cmd_list.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 
@@ -189,16 +170,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
 
         cmd_list.set_ColorWriteEnable();
 
-        // Fetch4 : disable
-        //		if (RImplementation.o.HW_smap_FETCH4)	{
-        //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
-        //		}
-
-        //	Restore clip planes
-        cmd_list.set_ClipPlanes(FALSE, (Fmatrix*)nullptr, 0);
     }
     cmd_list.set_Scissor(nullptr);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

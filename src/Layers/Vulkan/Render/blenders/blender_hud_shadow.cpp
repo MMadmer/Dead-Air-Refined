@@ -4,7 +4,7 @@
 #include "stdafx.h"
 #include "blender_hud_shadow.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CBlender_hud_shadow::Compile(CBlender_Compile& C)
 {
@@ -32,4 +32,4 @@ void CBlender_hud_shadow::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

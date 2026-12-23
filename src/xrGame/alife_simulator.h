@@ -8,13 +8,12 @@
 
 #pragma once
 
-#include "alife_interaction_manager.h"
 #include "alife_update_manager.h"
 
 #pragma warning(push)
 #pragma warning(disable : 4005)
 
-class CALifeSimulator : public CALifeUpdateManager, public CALifeInteractionManager
+class CALifeSimulator : public CALifeUpdateManager
 {
 protected:
     virtual void setup_simulator(CSE_ALifeObject* object);
@@ -24,6 +23,8 @@ public:
     CALifeSimulator(xrServer* server, shared_str* command_line);
     virtual ~CALifeSimulator();
     virtual void destroy();
+    void kill_entity(CSE_ALifeMonsterAbstract* monster, const GameGraph::_GRAPH_ID& game_vertex_id,
+        CSE_ALifeSchedulable* schedulable);
     IReader const* get_config(shared_str config) const;
 
 private:

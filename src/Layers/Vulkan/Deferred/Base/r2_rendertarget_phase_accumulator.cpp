@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void CRenderTarget::phase_accumulator(CBackend& cmd_list)
 {
@@ -8,10 +8,7 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
     if (dwAccumulatorClearMark == Device.dwFrame)
     {
         // normal operation - setup
-        if (RImplementation.o.fp16_blend)
-            u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
-        else
-            u_setrt(cmd_list, rt_Accumulator_temp, nullptr, nullptr, rt_MSAADepth);
+        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
     }
     else
     {
@@ -59,4 +56,4 @@ void CRenderTarget::phase_vol_accumulator(CBackend& cmd_list)
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_ColorWriteEnable();
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

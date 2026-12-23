@@ -1,13 +1,13 @@
 #pragma once
 
-#include "xrCore/fastdelegate.h"
+#include "xrCore/Delegate.h"
 #include "xrCore/_vector3d.h"
 
 #include "device.h"
 
 struct SBaseEffector
 {
-    using CB_ON_B_REMOVE = fastdelegate::FastDelegate0<>;
+    using CB_ON_B_REMOVE = Delegate<void()>;
     CB_ON_B_REMOVE m_on_b_remove_callback;
     virtual ~SBaseEffector() = 0;
 };
@@ -43,6 +43,6 @@ enum EEffectorPPType
 };
 
 // refs
-class ENGINE_API CCameraBase;
-class ENGINE_API CEffectorCam;
-class ENGINE_API CEffectorPP;
+class CCameraBase;
+class CEffectorCam;
+class CEffectorPP;

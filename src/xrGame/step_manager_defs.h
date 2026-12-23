@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrCore/Containers/AssociativeVector.hpp"
+#include "xrCommon/xr_flat_map.h"
 
 #define MIN_LEGS_COUNT 1
 #define MAX_LEGS_COUNT 4
@@ -18,7 +18,7 @@ struct SStepParam
     u8 cycles;
 };
 
-using STEPS_MAP = AssociativeVector<MotionID, SStepParam>;
+using STEPS_MAP = xr_flat_map<MotionID, SStepParam>;
 using STEPS_MAP_IT = STEPS_MAP::iterator;
 
 struct SStepInfo

@@ -8,7 +8,7 @@ using namespace PAPI;
 
 // system
 CParticleManager PM;
-PARTICLES_API IParticleManager* PAPI::ParticleManager() { return &PM; }
+IParticleManager* PAPI::ParticleManager() { return &PM; }
 //
 CParticleManager::CParticleManager() {}
 CParticleManager::~CParticleManager() {}

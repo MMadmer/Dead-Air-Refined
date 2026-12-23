@@ -14,31 +14,7 @@
 #include "alife_spawn_registry.h"
 #include "alife_graph_registry.h"
 
-CSE_ALifeItemWeapon* CSE_ALifeAnomalousZone::tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower)
-{
-    m_tpCurrentBestWeapon = nullptr;
-    m_tTimeID = ai().alife().time_manager().game_time();
-    fHitPower = m_maxPower;
-    tHitType = m_tHitType;
-    return (m_tpCurrentBestWeapon);
-}
-
-ALife::EMeetActionType CSE_ALifeAnomalousZone::tfGetActionType(
-    CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection)
-{
-    return (ALife::eMeetActionTypeAttack);
-}
-
 bool CSE_ALifeAnomalousZone::bfActive() { return fis_zero(m_maxPower,EPS_L) || !interactive(); }
-
-CSE_ALifeDynamicObject* CSE_ALifeAnomalousZone::tpfGetBestDetector()
-{
-    VERIFY2(false, "This function shouldn't be called");
-    NODEFAULT;
-#ifdef DEBUG
-    return (nullptr);
-#endif
-}
 
 void CSE_ALifeAnomalousZone::spawn_artefacts()
 {

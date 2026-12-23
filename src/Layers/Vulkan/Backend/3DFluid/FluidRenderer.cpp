@@ -6,7 +6,7 @@
 
 #include "Layers/Vulkan/Core/gvk_simd.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 using namespace gvk::simd;
 
@@ -733,4 +733,4 @@ void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u3
     RCache.set_c(strRTWidth, (float)RTWidth);
     RCache.set_c(strRTHeight, (float)RTHeight);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

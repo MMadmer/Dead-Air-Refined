@@ -1,6 +1,6 @@
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CBlender_BmmD : public IBlender
 {
@@ -12,7 +12,6 @@ class CBlender_BmmD : public IBlender
     string64 oA_Name; //. задел на будущее
 
 private:
-    void CompileFFP(CBlender_Compile& C) const;
     void CompileProgrammable(CBlender_Compile& C) const;
 
 public:
@@ -28,4 +27,4 @@ public:
     CBlender_BmmD();
     ~CBlender_BmmD() override = default;
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

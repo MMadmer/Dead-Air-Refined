@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class light_Package;
 class CResourceManager;
@@ -26,4 +26,4 @@ void da_particle_light_snapshot(const light_Package& lights);
 // Lit particles were drawn lately: the froxel volume is kept for their sun even without its glow.
 bool da_particle_light_wanted();
 void da_particle_light_register(CResourceManager& resources);
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

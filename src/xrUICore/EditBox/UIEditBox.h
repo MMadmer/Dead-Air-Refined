@@ -4,7 +4,7 @@
 
 class CUIFrameLineWnd;
 
-class XRUICORE_API CUIEditBox : public CUIOptionsItem, public CUICustomEdit
+class CUIEditBox : public CUIOptionsItem, public CUICustomEdit
 {
 public:
     CUIEditBox();

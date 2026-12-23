@@ -8,6 +8,7 @@
 #include "tss_def.h"
 #include "TextureDescrManager.h"
 
+#include "xrCommon/xr_hash.h"
 #include "xrCommon/xr_hash_map.h"
 #include "xrScriptEngine/script_engine.hpp"
 
@@ -17,7 +18,7 @@ namespace gvk::shader
 struct ConstantBuffer;
 }
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 class CConstantBuffer;
 
@@ -32,26 +33,12 @@ const DaSeasonLatch* texture_season();
 bool texture_season_overlay(pcstr name, const DaSeasonLatch* latch, string_path& fn);
 
 // defs
-class ECORE_API CResourceManager
+class CResourceManager
 {
 private:
-    struct str_pred
-    {
-        bool operator()(LPCSTR x, LPCSTR y) const { return xr_strcmp(x, y) < 0; }
-    };
     struct str_hash
     {
-        size_t operator()(LPCSTR value) const noexcept
-        {
-            size_t hash = sizeof(size_t) == 8 ? size_t{14695981039346656037ull} : size_t{2166136261u};
-            const size_t prime = sizeof(size_t) == 8 ? size_t{1099511628211ull} : size_t{16777619u};
-            while (*value)
-            {
-                hash ^= static_cast<u8>(*value++);
-                hash *= prime;
-            }
-            return hash;
-        }
+        size_t operator()(LPCSTR value) const noexcept { return xr_hash_string(value); }
     };
     struct str_equal
     {
@@ -64,25 +51,21 @@ private:
     };
 
 public:
-    using map_Blender = xr_map<const char*, IBlender*, str_pred>;
+    using map_Blender = xr_flat_hash_map<const char*, IBlender*, str_hash, str_equal>;
     using map_Texture = xr_flat_hash_map<const char*, CTexture*, str_hash, str_equal>;
-    using map_Matrix = xr_map<const char*, CMatrix*, str_pred>;
-    using map_Constant = xr_map<const char*, CConstant*, str_pred>;
-    using map_RT = xr_map<const char*, CRT*, str_pred>;
-    using map_VS = xr_map<const char*, SVS*, str_pred>;
-    using map_GS = xr_map<const char*, SGS*, str_pred>;
-    using map_HS = xr_map<const char*, SHS*, str_pred>;
-    using map_DS = xr_map<const char*, SDS*, str_pred>;
-    using map_CS = xr_map<const char*, SCS*, str_pred>;
-    using map_PS = xr_map<const char*, SPS*, str_pred>;
-    using map_TD = xr_map<const char*, texture_detail, str_pred>;
+    using map_RT = xr_flat_hash_map<const char*, CRT*, str_hash, str_equal>;
+    using map_VS = xr_flat_hash_map<const char*, SVS*, str_hash, str_equal>;
+    using map_GS = xr_flat_hash_map<const char*, SGS*, str_hash, str_equal>;
+    using map_HS = xr_flat_hash_map<const char*, SHS*, str_hash, str_equal>;
+    using map_DS = xr_flat_hash_map<const char*, SDS*, str_hash, str_equal>;
+    using map_CS = xr_flat_hash_map<const char*, SCS*, str_hash, str_equal>;
+    using map_PS = xr_flat_hash_map<const char*, SPS*, str_hash, str_equal>;
+    using map_TD = xr_flat_hash_map<const char*, texture_detail, str_hash, str_equal>;
 
 private:
     // data
     map_Blender m_blenders;
     map_Texture m_textures;
-    map_Matrix m_matrices;
-    map_Constant m_constants;
     map_RT m_rtargets;
     map_VS m_vs;
     map_PS m_ps;
@@ -103,9 +86,6 @@ private:
 
     // lists
     xr_vector<STextureList*> lst_textures;
-    xr_vector<SMatrixList*> lst_matrices;
-    xr_vector<SConstantList*> lst_constants;
-
     // main shader-array
     xr_vector<SPass*> v_passes;
     xr_vector<ShaderElement*> v_elements;
@@ -139,23 +119,13 @@ public:
 
     map_Blender& _GetBlenders() { return m_blenders; }
     // Debug
-    void DBG_VerifyGeoms();
     void DBG_VerifyTextures();
 
     // Editor cooperation
     void ED_UpdateBlender(LPCSTR Name, IBlender* data);
-    void ED_UpdateMatrix(LPCSTR Name, CMatrix* data);
-    void ED_UpdateConstant(LPCSTR Name, CConstant* data);
-
     // Low level resource creation
     CTexture* _CreateTexture(LPCSTR Name);
     void _DeleteTexture(const CTexture* T);
-
-    CMatrix* _CreateMatrix(LPCSTR Name);
-    void _DeleteMatrix(const CMatrix* M);
-
-    CConstant* _CreateConstant(LPCSTR Name);
-    void _DeleteConstant(const CConstant* C);
 
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
@@ -207,18 +177,12 @@ public:
     STextureList* _CreateTextureList(STextureList& L);
     void _DeleteTextureList(const STextureList* L);
 
-    SMatrixList* _CreateMatrixList(SMatrixList& L);
-    void _DeleteMatrixList(const SMatrixList* L);
-
-    SConstantList* _CreateConstantList(SConstantList& L);
-    void _DeleteConstantList(const SConstantList* L);
-
     ShaderElement* _CreateElement(ShaderElement&& L);
     void _DeleteElement(const ShaderElement* L);
 
-    Shader* _cpp_Create(LPCSTR s_shader, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+    Shader* _cpp_Create(LPCSTR s_shader, LPCSTR s_textures = nullptr);
     Shader* _cpp_Create(
-        IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+        IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr);
     Shader* _lua_Create(LPCSTR s_shader, LPCSTR s_textures);
     BOOL _lua_HasShader(LPCSTR s_shader);
 
@@ -240,9 +204,9 @@ public:
     void CompatibilityCheck();
 
     // Creation/Destroying
-    Shader* Create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+    Shader* Create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr);
     Shader* Create(
-        IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+        IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr);
     void Delete(const Shader* S);
     void RegisterConstantSetup(LPCSTR name, R_constant_setup* s)
     {
@@ -274,7 +238,6 @@ public:
             f(texture);
     }
     static void ShutdownTextureUploadPool();
-    void Evict();
     void StoreNecessaryTextures();
     void DestroyNecessaryTextures();
     void Dump(bool bBrief);
@@ -306,4 +269,4 @@ private:
         return false;
     }
 };
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

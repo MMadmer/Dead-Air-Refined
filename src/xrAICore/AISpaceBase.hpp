@@ -2,23 +2,13 @@
 
 #include "xrCore/xrCore.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRAICORE_API
-#else
-#   ifdef XRAICORE_EXPORTS
-#      define XRAICORE_API XR_EXPORT
-#   else
-#      define XRAICORE_API XR_IMPORT
-#   endif
-#endif
-
 class CGameGraph;
 class CGameLevelCrossTable;
 class CLevelGraph;
 class CGraphEngine;
 class CPatrolPathStorage;
 
-class XRAICORE_API AISpaceBase
+class AISpaceBase
 {
 protected:
     CGameGraph* m_game_graph = nullptr; // not owned by AISpaceBase

@@ -81,14 +81,6 @@ enum
 //////////////////////////////////////////////////////////////////////////
 
 //////////////////////////////////////////////////////////////////////////
-// Fast type conversion
-// class 			IGameObject;
-// class 			IRenderable;
-// class 			IRender_Light;
-//
-// namespace Feel { class Sound; }
-
-//////////////////////////////////////////////////////////////////////////
 class ISpatial_NODE;
 class ISpatial_DB;
 class IGameObject;
@@ -111,7 +103,7 @@ public:
     ISpatial_DB* space; // allow different spaces
 };
 
-class XRCDB_API XR_NOVTABLE ISpatial
+class XR_NOVTABLE ISpatial
 {
 public:
     virtual ~ISpatial() = 0;
@@ -130,7 +122,7 @@ public:
 
 inline ISpatial::~ISpatial() = default;
 
-class XRCDB_API XR_NOVTABLE SpatialBase : public virtual ISpatial
+class XR_NOVTABLE SpatialBase : public virtual ISpatial
 {
 public:
     SpatialData spatial;
@@ -181,7 +173,7 @@ public:
     }
 };
 
-class XRCDB_API ISpatial_DB : private Noncopyable
+class ISpatial_DB : private Noncopyable
 {
 public:
     struct SpatialDBStatistics

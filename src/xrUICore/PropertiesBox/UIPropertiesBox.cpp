@@ -123,7 +123,7 @@ bool CUIPropertiesBox::AddItem(LPCSTR str, void* pData, u32 tag_value)
     if (m_sub_property_box)
     {
         AddCallback(
-            itm, WINDOW_FOCUS_RECEIVED, CUIWndCallback::void_function(this, &CUIPropertiesBox::OnItemReceivedFocus));
+            itm, WINDOW_FOCUS_RECEIVED, MakeDelegate<&CUIPropertiesBox::OnItemReceivedFocus>(this));
         Register(itm);
     }
     return true;

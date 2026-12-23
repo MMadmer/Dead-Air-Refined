@@ -29,7 +29,7 @@ public:
     using Loopholes = xr_vector<loophole*>;
     using Action = smart_cover::transitions::action;
     using ActionsList = xr_vector<Action*>;
-    using TransitionGraph = CGraphAbstract<Loki::EmptyType, float, shared_str, ActionsList>;
+    using TransitionGraph = CGraphAbstract<CGraphNoData, float, shared_str, ActionsList>;
 
 private:
     Loopholes m_loopholes;

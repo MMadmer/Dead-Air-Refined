@@ -182,7 +182,7 @@ void CParticlesObject::shedule_Update(u32 _dt)
         if (false)
         { //.psDeviceFlags.test(mtParticles))	{    //. AlexMX comment this line// NO UNCOMMENT - DON'T WORK PROPERLY
             mt_dt = dt;
-            fastdelegate::FastDelegate0<> delegate(this, &CParticlesObject::PerformAllTheWork_mt);
+            Delegate<void()> delegate = MakeDelegate<&CParticlesObject::PerformAllTheWork_mt>(this);
             Device.add_to_seq_parallel(delegate);
         }
         else

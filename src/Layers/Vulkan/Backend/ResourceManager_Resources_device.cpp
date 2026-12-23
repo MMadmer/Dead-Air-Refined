@@ -10,7 +10,7 @@
 #include "Layers/Vulkan/Render/ShaderResourceTraits.h"
 #include "gvk_shader.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 //--------------------------------------------------------------------------------------------------------------
 SPass* CResourceManager::_CreatePass(const SPass& proto)
@@ -30,7 +30,6 @@ SPass* CResourceManager::_CreatePass(const SPass& proto)
     P->cs = proto.cs;
     P->constants = proto.constants;
     P->T = proto.T;
-    P->C = proto.C;
 
     return P;
 }
@@ -267,4 +266,4 @@ void CResourceManager::_DeleteInputSignature(const SInputSignature* pSignature)
         return;
     Msg("! ERROR: Failed to find input signature");
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

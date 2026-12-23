@@ -46,7 +46,7 @@ index e107e25d..0338d483 100644
    /* NOBARRIER: basemt is a GC root. */
    g = G(L);
 diff --git a/src/lj_alloc.c b/src/lj_alloc.c
-index 7dfbed8c..0868ede4 100644
+index 7dfbed8c..5ef301fd 100644
 --- a/src/lj_alloc.c
 +++ b/src/lj_alloc.c
 @@ -32,6 +32,7 @@
@@ -337,7 +337,7 @@ index 7dfbed8c..0868ede4 100644
      cptr += minfo.RegionSize;
      size -= minfo.RegionSize;
    }
-@@ -1483,3 +1708,42 @@ void *lj_alloc_f(void *msp, void *ptr, size_t osize, size_t nsize)
+@@ -1483,3 +1708,58 @@ void *lj_alloc_f(void *msp, void *ptr, size_t osize, size_t nsize)
  }
  
  #endif
@@ -360,6 +360,22 @@ index 7dfbed8c..0868ede4 100644
 +  return 0;
 +#endif
 +}
++
++#if !defined(LUAJIT_USE_SYSMALLOC) && LJ_ALLOC_NTAVM && !defined(LUA_BUILD_AS_DLL)
++/* Linked into the program: a C initializer of the runtime, which run before
++** any constructor of the host had a chance to map anything. */
++static int __cdecl lowarena_early(void)
++{
++  AcquireSRWLockExclusive(&lowarena_lock);
++  if (!lowarena_ready)
++    lowarena_setup();
++  ReleaseSRWLockExclusive(&lowarena_lock);
++  return 0;
++}
++#pragma section(".CRT$XIU", long, read)
++__declspec(allocate(".CRT$XIU")) int (__cdecl *const luaJIT_lowarena_init)(void) = lowarena_early;
++#pragma comment(linker, "/include:luaJIT_lowarena_init")
++#endif
 +
 +#if !defined(LUAJIT_USE_SYSMALLOC) && LJ_ALLOC_NTAVM && defined(LUA_BUILD_AS_DLL)
 +/* The loader gets here before the host had a chance to map anything. */

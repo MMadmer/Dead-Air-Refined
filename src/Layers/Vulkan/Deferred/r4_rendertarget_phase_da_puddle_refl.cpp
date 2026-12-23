@@ -3,7 +3,7 @@
 
 #include "stdafx.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 // Accumulated ground wetness, published by the rain_params binder (r2.cpp).
 extern float g_da_rain_wetness;
@@ -55,4 +55,4 @@ void CRenderTarget::phase_da_puddle_refl()
         ps_r__puddles_sky);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

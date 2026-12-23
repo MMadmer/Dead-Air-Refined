@@ -6,136 +6,115 @@
 pcstr UI_PATH = UI_PATH_DEFAULT;
 pcstr UI_PATH_WITH_DELIMITER = UI_PATH_DEFAULT_WITH_DELIMITER;
 
-XMLDocument::XMLDocument() : m_xml_file_name(), m_root(nullptr), m_pLocalRoot(nullptr), m_bIgnoreMissingEndTagError(false) {}
-
-XMLDocument::~XMLDocument() { ClearInternal(); }
-
-void XMLDocument::ClearInternal() { m_Doc.Clear(); }
-
-enum class ParseIncludeResult
+void XMLDocument::ClearInternal()
 {
-    Success,   /// There is a valid #include and 'out_include_name' returns the filename
-    Error,     /// There is a #include but there is some problem
-    NoInclude, /// There is no #include on this line
-};
-
-// Given a string of the form: '#include "filename"' we return the filename in 'out_include_name'
-ParseIncludeResult ParseInclude(pstr string, pcstr& out_include_name)
-{
-    // Skip any whitespace characters
-    while (*string != '\0' && std::isblank(*string))
-    {
-        ++string;
-    }
-
-    // Check for #include
-    static constexpr pcstr IncludeTag = "#include";
-    if (std::strncmp(string, IncludeTag, 8) != 0)
-        return ParseIncludeResult::NoInclude;
-
-    string += 8;
-
-    // Skip any whitespace characters
-    while (*string != '\0' && std::isblank(*string))
-        ++string;
-
-    // Check that after the tag there is a quote
-    if (*string != '\"')
-        return ParseIncludeResult::Error;
-
-    // Mark the start of the include name
-    ++string;
-    out_include_name = string;
-
-    while (*string != '\0' && *string != '\"')
-        ++string;
-
-    // Check for empty include name
-    if (out_include_name == string)
-        return ParseIncludeResult::Error;
-
-    // Check for unreasonably long include names
-    const size_t size = string - out_include_name;
-    if (size > 1024)
-        return ParseIncludeResult::Error;
-
-    // NOTE(Andre): Yes this might look scary but it's perfectly fine. Since the include name is already in the string
-    // we are parsing and its not used afterwards we simply replace the closing quote (if there is one) with a null byte
-    // and we have a valid c-string pointed to by 'out_include_name' and safe ourselves the need to copy the string.
-    *string = '\0';
-
-    return ParseIncludeResult::Success;
+    m_root = m_pLocalRoot = nullptr;
+    m_tree.Clear();
 }
 
-void ParseFile(pcstr path, CMemoryWriter& W, IReader* F, XMLDocument* xml, bool fatal, u8 include_depth)
+namespace
 {
-    // Prevent stack overflow due to recursive or cyclic includes
-    if (include_depth >= 128)
-    {
-        R_ASSERT3(!fatal, "XML file[%s] parsing failed. Maximum include depth reached (> 128)", path);
-        Msg("! XML file[%s] parsing failed. Maximum include depth reached (> 128)", path);
-        return;
-    }
+constexpr std::string_view IncludeTag = "#include";
+constexpr size_t MaxIncludeName = 1024;
+constexpr u8 MaxIncludeDepth = 128;
 
-    const auto tryOpenFile = [&](IReader*& file, pcstr includeName, pcstr comparePath, pcstr uiPath, pcstr uiPathDelim)
-    {
-        if (file)
-            return;
-        if (includeName == strstr(includeName, comparePath))
-        {
-            shared_str fn = xml->correct_file_name(uiPath, strchr(includeName, _DELIMITER) + 1);
-            string_path buff;
-            strconcat(buff, uiPathDelim, fn.c_str());
-            file = FS.r_open(path, buff);
-        }
-    };
+constexpr bool IsLineEnd(const char c) { return c == '\r' || c == '\n'; }
 
-    while (!F->eof())
+std::string_view SkipBlanks(std::string_view text)
+{
+    const size_t start = text.find_first_not_of(" \t");
+    return start == text.npos ? std::string_view{} : text.substr(start);
+}
+
+// The files of an XML document put together: a line of the form #include "name" gives way to the file it names.
+class Composer
+{
+public:
+    Composer(XMLDocument& document, pcstr path, const bool fatal) : m_document(document), m_path(path), m_fatal(fatal) {}
+
+    void Add(const IReader& file, const u8 depth = 0)
     {
-        string4096 str;
-        if (!F->try_r_string(str, sizeof(str)))
+        // Files that include each other in a circle
+        if (depth >= MaxIncludeDepth)
         {
-            R_ASSERT3(!fatal, "XML file[%s] parsing failed. Line is too long (>= 4096)", path);
-            Msg("! XML file[%s] parsing failed. Line is too long (>= 4096)", path);
+            R_ASSERT3(!m_fatal, "XML file[%s] parsing failed. Maximum include depth reached (> 128)", m_path);
+            Msg("! XML file[%s] parsing failed. Maximum include depth reached (> 128)", m_path);
             return;
         }
 
-        pcstr inc_name;
-        switch (ParseInclude(str, inc_name))
+        std::string_view rest{ static_cast<pcstr>(file.pointer()), size_t(file.length()) };
+        m_text.reserve(m_text.size() + rest.size() + 1);
+        while (!rest.empty())
         {
-            case ParseIncludeResult::Success:
+            const size_t end = std::ranges::find_if(rest, IsLineEnd) - rest.begin();
+            const std::string_view line = rest.substr(0, end);
+            rest.remove_prefix(end);
+            rest.remove_prefix(std::ranges::find_if_not(rest, IsLineEnd) - rest.begin());
+
+            if (const std::string_view start = SkipBlanks(line); start.starts_with(IncludeTag))
             {
-                IReader* I = nullptr;
-                tryOpenFile(I, inc_name, UI_PATH, UI_PATH, UI_PATH_WITH_DELIMITER);
-                tryOpenFile(I, inc_name, UI_PATH_DEFAULT_WITH_DELIMITER, UI_PATH, UI_PATH_WITH_DELIMITER);
-                tryOpenFile(I, inc_name, UI_PATH_DEFAULT_WITH_DELIMITER, UI_PATH_DEFAULT, UI_PATH_DEFAULT_WITH_DELIMITER);
-
-                if (!I)
-                    I = FS.r_open(path, inc_name);
-
-                if (!I)
-                {
-                    R_ASSERT4(!fatal, "XML file[%s] parsing failed. Can't find include file: [%s]", path, inc_name);
-                    Msg("! XML file[%s] parsing failed. Can't find include file: [%s]", path, inc_name);
+                if (!Include(SkipBlanks(start.substr(IncludeTag.size())), line, depth))
                     return;
-                }
-
-                ParseFile(path, W, I, xml, fatal, include_depth + 1);
-                FS.r_close(I);
-                break;
+                continue;
             }
-
-            case ParseIncludeResult::Error:
-                R_ASSERT4(!fatal, "XML file[%s] invalid include directive: '%s'", path, str);
-                Msg("! XML file[%s] invalid include directive: '%s'", path, str);
-                break;
-
-            case ParseIncludeResult::NoInclude:
-                W.w_string(str);
-                break;
+            m_text += line.substr(0, line.find('\0'));
+            m_text += "\r\n";
         }
     }
-}
+
+    pcstr Text() const { return m_text.c_str(); }
+
+private:
+    // False when the file it names is not there: what follows is not read then.
+    bool Include(std::string_view name, std::string_view line, const u8 depth)
+    {
+        const bool quoted = name.starts_with('"');
+        name = quoted ? name.substr(1, name.find('"', 1) - 1) : name;
+        if (!quoted || name.empty() || name.size() > MaxIncludeName)
+        {
+            const xr_string text{ line };
+            R_ASSERT4(!m_fatal, "XML file[%s] invalid include directive: '%s'", m_path, text.c_str());
+            Msg("! XML file[%s] invalid include directive: '%s'", m_path, text.c_str());
+            return true;
+        }
+
+        const xr_string file_name{ name };
+        IReader* file = Open(file_name.c_str(), UI_PATH, UI_PATH, UI_PATH_WITH_DELIMITER);
+        if (!file)
+            file = Open(file_name.c_str(), UI_PATH_DEFAULT_WITH_DELIMITER, UI_PATH, UI_PATH_WITH_DELIMITER);
+        if (!file)
+            file = Open(file_name.c_str(), UI_PATH_DEFAULT_WITH_DELIMITER, UI_PATH_DEFAULT, UI_PATH_DEFAULT_WITH_DELIMITER);
+        if (!file)
+            file = FS.r_open(m_path, file_name.c_str());
+        if (!file)
+        {
+            R_ASSERT4(!m_fatal, "XML file[%s] parsing failed. Can't find include file: [%s]", m_path, file_name.c_str());
+            Msg("! XML file[%s] parsing failed. Can't find include file: [%s]", m_path, file_name.c_str());
+            return false;
+        }
+
+        Add(*file, depth + 1);
+        FS.r_close(file);
+        return true;
+    }
+
+    // A file of a UI folder, under the name the document gives it.
+    IReader* Open(pcstr name, pcstr folder, pcstr ui_path, pcstr ui_path_delimited)
+    {
+        const pcstr delimiter = strchr(name, _DELIMITER);
+        if (!delimiter || 0 != strncmp(name, folder, xr_strlen(folder)))
+            return nullptr;
+        string_path full;
+        strconcat(full, ui_path_delimited, m_document.correct_file_name(ui_path, delimiter + 1).c_str());
+        return FS.r_open(m_path, full);
+    }
+
+    XMLDocument& m_document;
+    pcstr m_path;
+    bool m_fatal;
+    xr_string m_text;
+};
+} // namespace
 
 bool XMLDocument::Load(pcstr path_alias, pcstr path, pcstr xml_filename, bool fatal)
 {
@@ -173,12 +152,11 @@ bool XMLDocument::Load(pcstr path, pcstr xml_filename, bool fatal)
 
     xr_strcpy(m_xml_file_name, xml_filename);
 
-    CMemoryWriter W;
-    ParseFile(path, W, F, this, fatal, 0);
-    W.w_stringZ("");
+    Composer text{ *this, path, fatal };
+    text.Add(*F);
     FS.r_close(F);
 
-    if (!Set(reinterpret_cast<pcstr>(W.pointer()), fatal))
+    if (!Set(text.Text(), fatal))
         return false;
 
     // XMS module DOM patches ride on the parsed document
@@ -189,90 +167,39 @@ bool XMLDocument::Load(pcstr path, pcstr xml_filename, bool fatal)
 bool XMLDocument::Set(pcstr text, bool fatal)
 {
     R_ASSERT(text != nullptr);
-    m_Doc.Parse(&m_Doc, text);
-
-    if (m_Doc.Error())
+    ClearInternal();
+    if (!m_tree.Parse(text))
     {
-        const bool canSkipError = IgnoringMissingEndTagError() && m_Doc.ErrorId() == TiXmlBase::TIXML_ERROR_READING_END_TAG;
-        R_ASSERT3(!fatal || canSkipError, m_Doc.ErrorDesc(), m_xml_file_name);
+        const bool canSkipError = IgnoringMissingEndTagError() && m_tree.Error() == XmlError::EndTag;
+        R_ASSERT3(!fatal || canSkipError, m_tree.ErrorText(), m_xml_file_name);
         if (!canSkipError)
             return false;
     }
 
-    m_root = m_Doc.FirstChildElement();
-
+    m_root = m_tree.Root();
     return true;
-}
-
-bool XMLDocument::IsErrored() const
-{
-    return m_Doc.Error();
-}
-
-pcstr XMLDocument::GetErrorDesc() const
-{
-    return m_Doc.ErrorDesc();
 }
 
 XML_NODE XMLDocument::NavigateToNode(CONST_XML_NODE start_node, pcstr path, const size_t node_index) const
 {
     R_ASSERT3(start_node && path, "NavigateToNode failed in XML file ", m_xml_file_name);
-    CONST_XML_NODE node{};
-    string_path buf_str;
-    VERIFY(xr_strlen(path) < 200);
-    buf_str[0] = 0;
-    xr_strcpy(buf_str, path);
 
-    size_t tmp = 0;
-
-    char* cursor = buf_str;
-
-    // Thread-safe tokenization over ':'
-    auto next_token = [](char*& cur) -> char*
+    // The index is of the first name alone: below it a path takes the first node of each.
+    std::string_view rest{ path };
+    size_t skip = node_index;
+    XML_NODE node = nullptr;
+    for (CONST_XML_NODE parent = start_node; parent && !rest.empty(); parent = node)
     {
-        if (!cur || *cur == '\0')
-            return nullptr;
+        const size_t end = rest.find(':');
+        const std::string_view name = rest.substr(0, end);
+        rest = end == rest.npos ? std::string_view{} : rest.substr(end + 1);
 
-        char* start = cur;
-        char* sep = strchr(cur, ':');
-        if (sep)
-        {
-            *sep = '\0';
-            cur = sep + 1;
-        }
-        else
-        {
-            cur = nullptr;
-        }
-
-        return start;
-    };
-
-    // разбить путь на отдельные подпути
-    char* token = next_token(cursor);
-
-    if (token != nullptr)
-    {
-        node = start_node->FirstChild(token);
-
-        while (tmp++ < node_index && node)
-            node = node->NextSibling(token);
+        node = parent->FirstChild(name);
+        for (; node && skip; --skip)
+            node = node->NextSibling(name);
+        skip = 0;
     }
-
-    while (token)
-    {
-        // Get next token:
-        token = next_token(cursor);
-
-        if (token != nullptr)
-            if (node)
-            {
-                CONST_XML_NODE node_parent = node;
-                node = node_parent->FirstChild(token);
-            }
-    }
-
-    return const_cast<XML_NODE>(node);
+    return node;
 }
 
 XML_NODE XMLDocument::NavigateToNode(pcstr path, const size_t node_index) const
@@ -282,17 +209,10 @@ XML_NODE XMLDocument::NavigateToNode(pcstr path, const size_t node_index) const
 
 XML_NODE XMLDocument::NavigateToNodeWithAttribute(pcstr tag_name, pcstr attrib_name, pcstr attrib_value) const
 {
-    CONST_XML_NODE root = GetLocalRoot() ? GetLocalRoot() : GetRoot();
-    int tabsCount = GetNodesNum(root, tag_name);
-
-    for (int i = 0; i < tabsCount; ++i)
-    {
-        pcstr result = ReadAttrib(root, tag_name, i, attrib_name, "");
-        if (result && xr_strcmp(result, attrib_value) == 0)
-        {
-            return NavigateToNode(root, tag_name, i);
-        }
-    }
+    const XML_NODE root = GetLocalRoot() ? GetLocalRoot() : GetRoot();
+    for (XML_NODE node = root ? root->FirstChild(tag_name) : nullptr; node; node = node->NextSibling(tag_name))
+        if (0 == xr_strcmp(ReadAttrib(node, attrib_name, ""), attrib_value))
+            return node;
     return nullptr;
 }
 
@@ -316,14 +236,7 @@ pcstr XMLDocument::Read(CONST_XML_NODE node, pcstr default_str_val) const
         return default_str_val;
 
     node = node->FirstChild();
-    if (!node)
-        return default_str_val;
-
-    const auto text = node->ToText();
-    if (text)
-        return text->Value();
-
-    return default_str_val;
+    return node && node->GetKind() == XmlNode::Kind::Text ? node->Value() : default_str_val;
 }
 
 int XMLDocument::ReadInt(CONST_XML_NODE node, const int default_int_val) const
@@ -396,16 +309,7 @@ pcstr XMLDocument::ReadAttrib(pcstr path, const size_t index, pcstr attrib, pcst
 
 pcstr XMLDocument::ReadAttrib(CONST_XML_NODE node, pcstr attrib, pcstr default_str_val) const
 {
-    pcstr result = nullptr;
-    if (node)
-    {
-        // Кастаем ниже по иерархии
-        const auto el = node->ToElement();
-
-        if (el)
-            result = el->Attribute(attrib);
-    }
-
+    const pcstr result = node ? node->Attribute(attrib) : nullptr;
     return result ? result : default_str_val;
 }
 
@@ -505,7 +409,7 @@ size_t XMLDocument::GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includ
 
     while (el)
     {
-        if (includingComments || el->Type() != TiXmlNode::NodeType::COMMENT)
+        if (includingComments || el->GetKind() != XmlNode::Kind::Comment)
             ++result;
         if (!tag_name)
             el = el->NextSibling();
@@ -529,19 +433,9 @@ XML_NODE XMLDocument::SearchForAttribute(
 {
     while (start_node)
     {
-        const auto el = start_node->ToElement();
-        if (el)
-        {
-            pcstr attribStr = el->Attribute(attrib);
-            pcstr valueStr = el->Value();
-
-
-            if (attribStr && 0 == xr_strcmp(attribStr, attrib_value_pattern) && valueStr &&
-                0 == xr_strcmp(valueStr, tag_name))
-            {
-                return const_cast<TiXmlElement*>(el);
-            }
-        }
+        const pcstr value = start_node->Attribute(attrib);
+        if (value && 0 == xr_strcmp(value, attrib_value_pattern) && 0 == xr_strcmp(start_node->Value(), tag_name))
+            return const_cast<XML_NODE>(start_node);
 
         CONST_XML_NODE newEl = start_node->FirstChild(tag_name);
         newEl = SearchForAttribute(newEl, tag_name, attrib, attrib_value_pattern);
@@ -557,19 +451,13 @@ XML_NODE XMLDocument::SearchForAttribute(
 pcstr XMLDocument::CheckUniqueAttrib(CONST_XML_NODE start_node, pcstr tag_name, pcstr attrib_name)
 {
     m_AttribValues.clear();
-
-    int tags_num = GetNodesNum(start_node, tag_name);
-
-    for (int i = 0; i < tags_num; i++)
+    for (CONST_XML_NODE node = start_node ? start_node->FirstChild(tag_name) : nullptr; node;
+         node = node->NextSibling(tag_name))
     {
-        pcstr attrib = ReadAttrib(start_node, tag_name, i, attrib_name, nullptr);
-
-        auto it = std::find(m_AttribValues.begin(), m_AttribValues.end(), attrib);
-
-        if (m_AttribValues.end() != it)
-            return attrib;
-
-        m_AttribValues.push_back(attrib);
+        const pcstr value = ReadAttrib(node, attrib_name, nullptr);
+        if (std::ranges::contains(m_AttribValues, shared_str{ value }))
+            return value;
+        m_AttribValues.emplace_back(value);
     }
 
     m_AttribValues.clear();

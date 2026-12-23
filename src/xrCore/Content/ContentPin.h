@@ -45,17 +45,17 @@ void RecordSkipped(pcstr fileName, pcstr reason);
 // True when a manifest was found and parsed. False means the installation cannot say what
 // content it should have, which is an incomplete installation rather than a neutral state -
 // a build that ships content always ships its manifest.
-XRCORE_API bool ManifestLoaded();
+bool ManifestLoaded();
 
 // Bundle-shaped archives that were refused, by file name, for the repair UI and the diagnostic
 // report. Empty on a healthy installation.
-XRCORE_API const xr_vector<shared_str>& Skipped();
+const xr_vector<shared_str>& Skipped();
 
 // Why each of them was refused, index for index with Skipped().
-XRCORE_API const xr_vector<shared_str>& SkipReasons();
+const xr_vector<shared_str>& SkipReasons();
 
 // `<fs_root>\.dead-air-x64\`, with a trailing separator. Home of content-manifest.txt,
 // content-state.txt and content-incomplete.txt. Valid whether or not the manifest parsed, so
 // the recovery path can still find where its files belong.
-XRCORE_API pcstr MetaDirectory();
+pcstr MetaDirectory();
 }

@@ -5,7 +5,7 @@
 #include "uber_deffer.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 CBlender_Detail_Still::CBlender_Detail_Still()
 {
@@ -121,4 +121,4 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
         break;
     }
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

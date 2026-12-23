@@ -1,6 +1,6 @@
 # Local lamps: instanced volumes and parallel shadow faces
 
-The Vulkan renderer (`xrRender_R6`). The rows of section 4 marked DirectX were measured on the DirectX 11 and 12
+The Vulkan renderer. The rows of section 4 marked DirectX were measured on the DirectX 11 and 12
 renderers before 1.7.0 removed them.
 
 ## 1. What was there

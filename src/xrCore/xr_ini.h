@@ -3,6 +3,7 @@
 #define xr_iniH
 
 #include <memory>
+#include <string_view>
 
 #include "xrCore/xrstring.h"
 #include "xrCore/_flags.h"
@@ -24,10 +25,10 @@ class CInifile;
 struct xr_token;
 class IReader;
 
-class XRCORE_API CInifile
+class CInifile
 {
 public:
-    struct XRCORE_API Item
+    struct Item
     {
         shared_str first;
         shared_str second;
@@ -38,36 +39,17 @@ public:
 
     using Items = xr_vector<Item>;
 
-    struct XRCORE_API Sect
+    struct Sect
     {
-        struct StringHash
-        {
-            size_t operator()(pcstr value) const noexcept
-            {
-                size_t hash = sizeof(size_t) == 8 ? size_t{14695981039346656037ull} : size_t{2166136261u};
-                const size_t prime = sizeof(size_t) == 8 ? size_t{1099511628211ull} : size_t{16777619u};
-                while (*value)
-                {
-                    hash ^= static_cast<u8>(*value++);
-                    hash *= prime;
-                }
-                return hash;
-            }
-        };
-
-        struct StringEqual
-        {
-            bool operator()(pcstr left, pcstr right) const noexcept
-            {
-                return left == right || xr_strcmp(left, right) == 0;
-            }
-        };
-
-        using Index = xr_flat_hash_map<pcstr, u32, StringHash, StringEqual>;
+        static constexpr u32 NO_LINE = u32(-1);
 
         shared_str Name;
         Items Data;
-        Index LineIndex;
+
+        // The line of that name in Data. Every line added to Data is told to index_line, and what moves them is
+        // followed by rebuild_index.
+        [[nodiscard]] u32 find_line(pcstr line) const;
+        void index_line(u32 line);
 
         // XMS: layer that produced the section; per-item layers appear only
         // after a cross-layer merge (parallel to Data, else empty).
@@ -90,7 +72,32 @@ public:
         void rebuild_index();
         bool xms_own(const shared_str& key) const;
         void xms_note_own(const shared_str& key);
+
+    private:
+        // Open addressing over the hashes the lines' names carry: a slot is the line's number and one, 0 is free. A
+        // short section has none and is looked through.
+        static constexpr size_t LOOKED_THROUGH = 8;
+        xr_vector<u16> m_slots;
+        xr_vector<u32> m_wide_slots; // instead of those, past 65534 lines
+        [[nodiscard]] u32 find_line(pcstr line, size_t length, u32 hash) const;
+        void put_line(u32 line);
     };
+
+    // Sections by name.
+    struct SectionHash
+    {
+        using is_transparent = void;
+        size_t operator()(std::string_view name) const noexcept;
+        size_t operator()(const Sect* section) const noexcept { return section->Name._get()->dwHash; }
+    };
+    struct SectionEqual
+    {
+        using is_transparent = void;
+        static std::string_view name(const Sect* section) { return { section->Name.c_str(), section->Name.size() }; }
+        static std::string_view name(std::string_view text) { return text; }
+        bool operator()(const auto& a, const auto& b) const { return name(a) == name(b); }
+    };
+    using SectionIndex = phmap::flat_hash_set<Sect*, SectionHash, SectionEqual>;
 
     using Root = xr_vector<Sect*>;
 
@@ -109,10 +116,10 @@ private:
         eOverrideNames = 1 << 2,
     };
     Flags8 m_flags;
-    string_path m_file_name;
+    xr_string m_file_name;
     Root DATA;
     xr_vector<xr_string> m_includes;
-    xr_flat_hash_map<pcstr, Sect*, Sect::StringHash, Sect::StringEqual> m_sectionIndex;
+    SectionIndex m_sectionIndex;
     // XMS: the configs it was read from by their paths under $game_config$ (noted only while a module
     // may patch them), and whether the modules' patches of those files changed it
     xr_vector<xr_string> m_xmsFiles;
@@ -183,7 +190,7 @@ public:
     void save_at_end(bool b) noexcept { m_flags.set(eSaveAtEnd, b); }
     void set_readonly(bool b) noexcept { m_flags.set(eReadOnly, b); }
     void set_override_names(bool b) noexcept { m_flags.set(eOverrideNames, b); }
-    pcstr fname() const noexcept { return m_file_name; }
+    pcstr fname() const noexcept { return m_file_name.c_str(); }
     Sect& r_section(pcstr S) const;
     Sect& r_section(const shared_str& S) const;
     bool line_exist(pcstr S, pcstr L)const;
@@ -373,7 +380,7 @@ public:
     (((ltx)->line_exist(section, name)) ? ((ltx)->method(section, name)) : (default_value))
 
 // Main configuration file
-extern XRCORE_API CInifile const* pSettings;
-extern XRCORE_API CInifile const* pSettingsGrizzly;
+extern CInifile const* pSettings;
+extern CInifile const* pSettingsGrizzly;
 
 #endif //__XR_INI_H__

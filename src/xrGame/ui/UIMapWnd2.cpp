@@ -34,16 +34,16 @@ void CUIMapWnd::init_xml_nav(CUIXml& xml, pcstr start_from, bool critical)
         m_btn_nav[btn_zoom_less]  = UIHelper::Create3tButton(xml, strconcat(temp, pth, ":zoom_out_btn"  ), m_UIMainMapHeader, false);
     }
 
-    AddCallback(m_btn_nav[btn_legend], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnLegend_Push));
+    AddCallback(m_btn_nav[btn_legend], BUTTON_DOWN, MakeDelegate<&CUIMapWnd::OnBtnLegend_Push>(this));
     AddCallback(
-        m_btn_nav[btn_zoom_more], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnZoomMore_Push));
+        m_btn_nav[btn_zoom_more], BUTTON_DOWN, MakeDelegate<&CUIMapWnd::OnBtnZoomMore_Push>(this));
 
-    AddCallback(m_btn_nav[btn_actor], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnActor_Push));
+    AddCallback(m_btn_nav[btn_actor], BUTTON_DOWN, MakeDelegate<&CUIMapWnd::OnBtnActor_Push>(this));
 
     AddCallback(
-        m_btn_nav[btn_zoom_less], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnZoomLess_Push));
+        m_btn_nav[btn_zoom_less], BUTTON_DOWN, MakeDelegate<&CUIMapWnd::OnBtnZoomLess_Push>(this));
     AddCallback(
-        m_btn_nav[btn_zoom_reset], BUTTON_DOWN, CUIWndCallback::void_function(this, &CUIMapWnd::OnBtnZoomReset_Push));
+        m_btn_nav[btn_zoom_reset], BUTTON_DOWN, MakeDelegate<&CUIMapWnd::OnBtnZoomReset_Push>(this));
 }
 
 void CUIMapWnd::UpdateNav()
@@ -84,10 +84,6 @@ void CUIMapWnd::OnBtnLegend_Push(CUIWindow*, void*)
         parent_wnd->Switch_ShowMapLegend();
     }
 }
-// void CUIMapWnd::OnBtnUp_Push(   CUIWindow*, void*) { MoveMap( Fvector2().set( 0.0f, m_map_move_step ) ); }
-// void CUIMapWnd::OnBtnLeft_Push( CUIWindow*, void*) { MoveMap( Fvector2().set( m_map_move_step, 0.0f ) ); }
-// void CUIMapWnd::OnBtnRight_Push(CUIWindow*, void*) { MoveMap( Fvector2().set( -m_map_move_step, 0.0f ) ); }
-// void CUIMapWnd::OnBtnDown_Push( CUIWindow*, void*) { MoveMap( Fvector2().set( 0.0f, -m_map_move_step ) ); }
 
 void CUIMapWnd::OnBtnZoomMore_Push(CUIWindow*, void*) { ViewZoomIn(); }
 void CUIMapWnd::OnBtnActor_Push(CUIWindow*, void*) { ViewActor(); }

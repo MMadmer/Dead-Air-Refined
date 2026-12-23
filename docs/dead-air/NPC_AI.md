@@ -535,8 +535,7 @@ target's first callback and every estimate's error model are the same at any dis
 
 Code: `src/xrGame/da_ai*.h/.cpp` (core, profiles, script bindings, and one set of files per part), the hooks in the
 stalker, memory, sound, weapon, step, torch and bullet files, and `src/xrEngine/Feel_Vision.*` (full-test vision
-rays, per-item transparency, single-item re-trace; three exports appended to `xrEngine.def`, two re-signed under
-their old ordinals, so `xrEngine.dll` and `xrGame.dll` ship together).
+rays, per-item transparency, single-item re-trace).
 
 ## Planner wiring
 

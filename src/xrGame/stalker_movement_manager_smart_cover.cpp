@@ -295,12 +295,12 @@ void stalker_movement_manager_smart_cover::reach_enter_location(u32 const& time_
     CStalkerAnimationManager& animation = object().animation();
 
     animation.global_selector(
-        CStalkerAnimationManager::AnimationSelector(this, &stalker_movement_manager_smart_cover::select_animation));
+        MakeDelegate<&stalker_movement_manager_smart_cover::select_animation>(this));
     animation.global_callback(
-        CStalkerAnimationManager::AnimationCallback(this, &stalker_movement_manager_smart_cover::on_animation_end));
+        MakeDelegate<&stalker_movement_manager_smart_cover::on_animation_end>(this));
 #ifdef DEBUG
     animation.global_modifier(
-        CStalkerAnimationManager::AnimationModifier(this, &stalker_movement_manager_smart_cover::modify_animation));
+        MakeDelegate<&stalker_movement_manager_smart_cover::modify_animation>(this));
 #endif // #ifdef DEBUG
 }
 
@@ -383,13 +383,10 @@ void stalker_movement_manager_smart_cover::bind_global_selector()
 {
     CStalkerAnimationManager& animation = object().animation();
 
-    animation.global_selector(CStalkerAnimationManager::AnimationSelector(
-        &animation_selector(), &smart_cover::animation_selector::select_animation));
-    animation.global_callback(CStalkerAnimationManager::AnimationCallback(
-        &animation_selector(), &smart_cover::animation_selector::on_animation_end));
+    animation.global_selector(MakeDelegate<&smart_cover::animation_selector::select_animation>(&animation_selector()));
+    animation.global_callback(MakeDelegate<&smart_cover::animation_selector::on_animation_end>(&animation_selector()));
 #ifdef DEBUG
-    animation.global_modifier(CStalkerAnimationManager::AnimationModifier(
-        &animation_selector(), &smart_cover::animation_selector::modify_animation));
+    animation.global_modifier(MakeDelegate<&smart_cover::animation_selector::modify_animation>(&animation_selector()));
 #endif // #ifdef DEBUG
 
     if (!m_current.cover())

@@ -16,9 +16,9 @@
 #include "Layers/Vulkan/Deferred/da_native_caps.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 
-extern ENGINE_API int g_pause_in_background;
+extern int g_pause_in_background;
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 namespace
 {
@@ -66,31 +66,17 @@ CHW HW;
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-void CHW::CreateD3D()
-{
-    std::vector<gvk::AdapterDesc> adapters;
-    m_adapterFound = gvk::EnumerateAdapters(adapters) && !adapters.empty();
-    m_adapter = m_adapterFound ? adapters.front() : gvk::AdapterDesc{};
-    Valid = m_adapterFound;
-}
-
-void CHW::DestroyD3D()
-{
-    m_adapter = {};
-    m_adapterFound = false;
-}
-
 void CHW::CreateDevice(SDL_Window* sdlWnd)
 {
     presentTestState = PresentTestState::None;
     deviceRemovedReported = false;
     pipelineJournalSent = false;
 
-    CreateD3D();
+    const auto& adapters = gvk::Adapters();
+    Valid = !adapters.empty();
     if (!Valid)
         return;
-
-    m_DriverType = Caps.bForceGPU_REF ? gvk::DRIVER_TYPE_REFERENCE : gvk::DRIVER_TYPE_HARDWARE;
+    m_adapter = adapters.front();
 
     // Display the name of video board
     const gvk::AdapterDesc& Desc = m_adapter;
@@ -142,6 +128,8 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             info.loadingQueue = true;
         }
         R = gvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
+        if (ThisInstanceIsGlobal() && !ps_r__xess)
+            da_xess_unload();
     }
 
     if (SUCCEEDED(R))
@@ -185,6 +173,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         renderer_vulkan_required(details);
     }
 
+    gvk::ReleaseAdapters();
     _SHOW_REF("* CREATE: DeviceREF:", pDevice);
 
     // Create deferred contexts
@@ -342,9 +331,7 @@ void CHW::DestroyDevice()
 
     _SHOW_REF("refCount:pDevice:", pDevice);
     _RELEASE(pDevice);
-    DestroyD3D();
-    if (ThisInstanceIsGlobal())
-        da_streamline_device_released();
+    m_adapter = {};
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -398,8 +385,6 @@ std::pair<u32, u32> CHW::GetSurfaceSize() const
     };
 }
 
-void CHW::BeginScene() { }
-void CHW::EndScene() { }
 
 void CHW::SavePipelines()
 {
@@ -850,4 +835,4 @@ HBITMAP CHW::CreateScaledBackgroundPreview(const u32 maxWidth, const u32 maxHeig
     }
     return bitmap;
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

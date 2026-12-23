@@ -132,7 +132,7 @@ constexpr float fall_body_small = 0.7f;
 constexpr float planted_share = 0.35f;
 constexpr float planted_margin = 0.25f;
 
-xr_unordered_map<CLASS_ID, SProfile> g_profiles;
+xr_node_hash_map<CLASS_ID, SProfile> g_profiles;
 bool g_profiles_loaded = false;
 
 void load_profiles()
@@ -204,7 +204,7 @@ struct SCreature
     float time{-1.f};
     u32 frame{u32(-1)};
 };
-xr_unordered_map<u16, SCreature> g_creatures;
+xr_node_hash_map<u16, SCreature> g_creatures;
 
 struct SResting
 {
@@ -212,7 +212,7 @@ struct SResting
     u32 scan;
     u32 ring;
 };
-xr_unordered_map<u16, SResting> g_resting;
+xr_flat_hash_map<u16, SResting> g_resting;
 u32 g_scan = 0;
 float g_next_scan = 0.f;
 float g_next_prune = 0.f;
@@ -225,7 +225,7 @@ struct SMoving
     u32 count = 0;
     bool fresh = true;
 };
-xr_unordered_map<u16, SMoving> g_moving;
+xr_node_hash_map<u16, SMoving> g_moving;
 float g_next_moving = 0.f;
 
 // The topmost surface under a point, conservatively: the lowest of the four texels round it, so a foot

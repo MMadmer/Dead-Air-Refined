@@ -5,7 +5,7 @@
 
 #   include "Layers/Vulkan/Core/gvk_simd.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 static constexpr u32 rt_dimensions = 1024;
 
@@ -93,7 +93,7 @@ void r_pixel_calculator::run()
     begin();
     for (u32 it = 0; it < RImplementation.Visuals.size(); it++)
     {
-        if (nullptr == dynamic_cast<IRender_Mesh*>(RImplementation.Visuals[it]))
+        if (nullptr == smart_cast<IRender_Mesh*>(RImplementation.Visuals[it]))
             continue;
         Msg("*%d*", it);
         calculate((dxRender_Visual*)RImplementation.Visuals[it]);
@@ -101,4 +101,4 @@ void r_pixel_calculator::run()
     end();
     Log("----- ssa build end -----");
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

@@ -2,7 +2,7 @@
 #ifndef xrXMLParserH
 #define xrXMLParserH
 
-#include "tinyxml.h"
+#include "XmlTree.h"
 
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrstring.h"
@@ -11,20 +11,19 @@
 static constexpr pcstr CONFIG_PATH = _game_config_;
 static constexpr pcstr UI_PATH_DEFAULT = "ui";
 static constexpr pcstr UI_PATH_DEFAULT_WITH_DELIMITER = "ui" DELIMITER;
-XRCORE_API extern pcstr UI_PATH;
-XRCORE_API extern pcstr UI_PATH_WITH_DELIMITER;
+extern pcstr UI_PATH;
+extern pcstr UI_PATH_WITH_DELIMITER;
 
-using XML_NODE = TiXmlNode*;
-using CONST_XML_NODE = const TiXmlNode*;
-using XML_DOC  = TiXmlDocument;
+using XML_NODE = XmlNode*;
+using CONST_XML_NODE = const XmlNode*;
 
-class XRCORE_API XMLDocument : public Noncopyable
+class XMLDocument : public Noncopyable
 {
 
 public:
-    string_path m_xml_file_name;
-    XMLDocument();
-    virtual ~XMLDocument();
+    string_path m_xml_file_name{};
+    XMLDocument() = default;
+    virtual ~XMLDocument() = default;
     void ClearInternal();
 
     bool Load(pcstr path_alias, pcstr xml_filename, bool fatal = true);
@@ -34,8 +33,8 @@ public:
     // Set XML directly. Doesn't support #include directive
     bool Set(pcstr text, bool fatal = true);
 
-    bool IsErrored() const;
-    pcstr GetErrorDesc() const;
+    bool IsErrored() const { return m_tree.Error() != XmlError::None; }
+    pcstr GetErrorDesc() const { return m_tree.ErrorText(); }
 
     //чтение элементов
     pcstr Read(pcstr path, const size_t index, pcstr default_str_val) const;
@@ -85,13 +84,16 @@ public:
     XML_NODE GetLocalRoot() const { return m_pLocalRoot; }
     XML_NODE GetRoot() const { return m_root; }
 
+    // Edits of the tree go through it.
+    XmlTree& GetTree() { return m_tree; }
+
     bool IgnoringMissingEndTagError() const { return m_bIgnoreMissingEndTagError; }
     void IgnoreMissingEndTagError(bool value) { m_bIgnoreMissingEndTagError = value; }
 
 protected:
-    XML_NODE m_root;
-    XML_NODE m_pLocalRoot;
-    bool m_bIgnoreMissingEndTagError;
+    XML_NODE m_root{};
+    XML_NODE m_pLocalRoot{};
+    bool m_bIgnoreMissingEndTagError{};
 
     //буфферный вектор для проверки уникальность аттрибутов
     xr_vector<shared_str> m_AttribValues;
@@ -100,7 +102,7 @@ public:
     virtual shared_str correct_file_name(pcstr path, pcstr fn) { return fn; }
 
 private:
-    XML_DOC m_Doc;
+    XmlTree m_tree;
 };
 
 #endif // xrXMLParserH

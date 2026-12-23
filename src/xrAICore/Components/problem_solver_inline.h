@@ -56,20 +56,20 @@ IC bool CProblemSolverAbstract::actual() const
     if (!m_actuality)
         return (false);
 
-    typename xr_vector<_operator_condition>::const_iterator I = current_state().conditions().begin();
-    typename xr_vector<_operator_condition>::const_iterator E = current_state().conditions().end();
-    typename EVALUATORS::const_iterator i = evaluators().begin();
-    typename EVALUATORS::const_iterator e = evaluators().end();
-    for (; I != E; ++I)
+    // Both are sorted by the condition's id.
+    const auto& ids = evaluators().keys();
+    const auto& values = evaluators().values();
+    auto id = ids.begin();
+    for (const auto& condition : current_state().conditions())
     {
-        if ((*i).first < (*I).condition())
-            i = std::lower_bound(i, e, (*I).condition(), evaluators().value_comp());
-        VERIFY(i != e);
-        VERIFY((*i).first == (*I).condition());
-        if ((*i).second->evaluate() != (*I).value())
-            return (false);
+        if (*id < condition.condition())
+            id = std::lower_bound(id, ids.end(), condition.condition());
+        VERIFY(id != ids.end());
+        VERIFY(*id == condition.condition());
+        if (values[id - ids.begin()]->evaluate() != condition.value())
+            return false;
     }
-    return (true);
+    return true;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -147,7 +147,7 @@ TEMPLATE_SPECIALIZATION
 IC void CProblemSolverAbstract::add_evaluator(const condition_type& condition_id, _condition_evaluator_ptr evaluator)
 {
     THROW(evaluators().end() == evaluators().find(condition_id));
-    m_evaluators.insert(std::make_pair(condition_id, evaluator));
+    m_evaluators.insert_or_assign(condition_id, evaluator);
 }
 
 TEMPLATE_SPECIALIZATION

@@ -1,6 +1,6 @@
 """Headless LuaJIT runner for the NQ runtime tests (test tooling, not shipped).
 
-Loads the game's LuaJIT.dll through ctypes and executes a Lua file with the standard
+Loads the engine's LuaJIT as a library through ctypes and executes a Lua file with the standard
 libraries opened, or syntax-checks files without running them.
 
     python run_lua.py test_examples.lua [args...]      run a script (exit code 0 = passed)
@@ -15,7 +15,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME_DIR = os.environ.get("NQ_GAME_DIR", r"D:\Games\Dead Air")
-DLL_CANDIDATES = [os.path.join(GAME_DIR, "LuaJIT.dll"), os.path.join(GAME_DIR, "lua51.dll")]
+REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
+# The game links LuaJIT into its program; the library for tools is the build target LuaJIT:
+#   cmake --build --preset windows-x64-release --target LuaJIT
+DLL_CANDIDATES = [os.path.join(REPO, "bin", "x64", c, "tools", "LuaJIT.dll") for c in ("Release", "Dev")]
 
 # The example quests are the editor's repository, which sits beside the game's folder whatever it is called.
 if "NQ_EXAMPLES" not in os.environ:

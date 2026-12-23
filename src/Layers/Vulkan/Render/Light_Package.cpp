@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Light_Package.h"
 
-namespace xray::render::RENDER_NAMESPACE
+namespace xray::render
 {
 void light_Package::clear()
 {
@@ -38,4 +38,4 @@ void light_Package::sort()
     if (v_shadowed.size() > 1)
         std::stable_sort(v_shadowed.begin(), v_shadowed.end(), pred_light_cmp);
 }
-} // namespace xray::render::RENDER_NAMESPACE
+} // namespace xray::render

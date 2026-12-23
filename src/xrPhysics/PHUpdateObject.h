@@ -1,9 +1,8 @@
 #pragma once
 #include "PHItemList.h"
-#include "xrPhysics.h"
 
 class CPhysicsShell;
-class XRPHYSICS_API CPHUpdateObject
+class CPHUpdateObject
 {
     DECLARE_PHLIST_ITEM(CPHUpdateObject)
     bool b_activated;

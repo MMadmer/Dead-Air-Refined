@@ -1,53 +1,23 @@
 #include "stdafx.h"
-#pragma hdrstop
 
 #include "xrCDB.h"
 #include "Frustum.h"
 
-#include <xmmintrin.h>
-
-using namespace CDB;
-using namespace Opcode;
-
+namespace CDB
+{
+namespace
+{
 template <bool bClass3, bool bFirst>
 class frustum_collider
 {
-public:
-    COLLIDER* dest;
-    TRI* tris;
-    Fvector* verts;
+    COLLIDER& dest;
+    const TRI* const tris;
+    const Fvector* const verts;
+    const CFrustum& frustum;
 
-    const CFrustum* F;
-
-    IC void _init(COLLIDER* CL, Fvector* V, TRI* T, const CFrustum* _F)
+    void triangle(u32 number)
     {
-        dest = CL;
-        tris = T;
-        verts = V;
-        F = _F;
-    }
-    IC EFC_Visible _box(Fvector& C, Fvector& E, u32& mask)
-    {
-        Fvector mM[2];
-        mM[0].sub(C, E);
-        mM[1].add(C, E);
-        return F->testAABB(&mM[0].x, mask);
-    }
-    ICF void _store(u32 prim, const TRI& T)
-    {
-        RESULT& R = dest->r_add();
-        R.id = prim;
-        R.verts[0] = verts[T.verts[0]];
-        R.verts[1] = verts[T.verts[1]];
-        R.verts[2] = verts[T.verts[2]];
-        R.dummy = T.dummy;
-    }
-
-    void _prim(u32 prim)
-    {
-        // tris[prim] was re-indexed five times per accepted triangle, and the clipped copy
-        // re-read the vertices it had just been handed.
-        const TRI& T = tris[prim];
+        const TRI& T = tris[number];
         if constexpr (bClass3)
         {
             sPoly src, dst;
@@ -55,76 +25,62 @@ public:
             src[0] = verts[T.verts[0]];
             src[1] = verts[T.verts[1]];
             src[2] = verts[T.verts[2]];
-            if (F->ClipPoly(src, dst))
-                _store(prim, T);
-        }
-        else
-        {
-            _store(prim, T);
-        }
-    }
-
-    void _stab(const AABBNoLeafNode* node, u32 mask)
-    {
-        // Actual frustum/aabb test
-        EFC_Visible result = _box((Fvector&)node->mAABB.mCenter, (Fvector&)node->mAABB.mExtents, mask);
-        if (fcvNone == result)
-            return;
-
-        // Keep the children in cache: a BVH node is walked by every query that reaches it.
-        _mm_prefetch((const char*)node->GetPos(), _MM_HINT_T0);
-        _mm_prefetch((const char*)node->GetNeg(), _MM_HINT_T0);
-
-        // 1st chield
-        if (node->HasLeaf())
-            _prim(node->GetPrimitive());
-        else
-            _stab(node->GetPos(), mask);
-
-        // Early exit for "only first"
-        if constexpr (bFirst)
-        {
-            if (dest->r_count())
+            if (!frustum.ClipPoly(src, dst))
                 return;
         }
+        RESULT& R = dest.r_add();
+        R.id = int(number);
+        R.verts[0] = verts[T.verts[0]];
+        R.verts[1] = verts[T.verts[1]];
+        R.verts[2] = verts[T.verts[2]];
+        R.dummy = T.dummy;
+    }
 
-        // 2nd chield
-        if (node->HasLeaf2())
-            _prim(node->GetPrimitive2());
-        else
-            _stab(node->GetNeg(), mask);
+public:
+    frustum_collider(COLLIDER& dest, const Fvector* verts, const TRI* tris, const CFrustum& frustum)
+        : dest(dest), tris(tris), verts(verts), frustum(frustum)
+    {
+    }
+
+    // `mask`: the planes the box above still crosses.
+    void walk(const Node* nodes, const Node& node, u32 mask)
+    {
+        for (u32 i = 0; i < 4 && node.branch[i] != Node::none; ++i)
+        {
+            Fvector box[2];
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                box[0][axis] = node.origin[axis] + float(node.lo[axis][i]) * node.step[axis];
+                box[1][axis] = node.origin[axis] + float(node.hi[axis][i]) * node.step[axis];
+            }
+            u32 crossed = mask;
+            if (frustum.testAABB(&box[0].x, crossed) == fcvNone)
+                continue;
+            if (node.branch[i] & 1)
+                triangle(node.branch[i] >> 1);
+            else
+                walk(nodes, nodes[node.branch[i] >> 1], crossed);
+            if (bFirst && dest.r_count())
+                return;
+        }
     }
 };
+} // namespace
 
-template <bool bClass3, bool bFirst>
-ICF void frustum_run(
-    COLLIDER* dest, Fvector* V, TRI* T, const AABBNoLeafNode* N, const CFrustum& F, u32 mask)
+void COLLIDER::frustum_query(u32 frustum_mode, const MODEL* model, const CFrustum& frustum)
 {
-    frustum_collider<bClass3, bFirst> BC;
-    BC._init(dest, V, T, &F);
-    BC._stab(N, mask);
-}
-
-void COLLIDER::frustum_query(u32 frustum_mode, const MODEL* m_def, const CFrustum& F)
-{
-    m_def->syncronize();
-
     r_clear();
-    if (!m_def->tree)
+    // (The model's own triangles alone: no frustum is asked of a level's collision.)
+    const Node* nodes = model->tree.root();
+    if (!nodes)
         return;
 
-    // Get nodes (the model's own triangles alone: no frustum is asked of a level's collision)
-    const AABBNoLeafTree* T = (const AABBNoLeafTree*)m_def->tree->GetTree();
-    const AABBNoLeafNode* N = T->GetNodes();
-    const u32 mask = F.getMask();
-
-    // One switch instead of a two-level if tree: same instantiations, mode bits read once.
-    const u32 sel = ((frustum_mode & OPT_FULL_TEST) ? 1u : 0u) | ((frustum_mode & OPT_ONLYFIRST) ? 2u : 0u);
-    switch (sel)
-    {
-    case 0: frustum_run<false, false>(this, m_def->verts, m_def->tris, N, F, mask); break;
-    case 1: frustum_run<true, false>(this, m_def->verts, m_def->tris, N, F, mask); break;
-    case 2: frustum_run<false, true>(this, m_def->verts, m_def->tris, N, F, mask); break;
-    default: frustum_run<true, true>(this, m_def->verts, m_def->tris, N, F, mask); break;
-    }
+    const auto run = [&]<bool Class3, bool First>() {
+        frustum_collider<Class3, First>(*this, model->verts, model->tris, frustum).walk(nodes, nodes[0], frustum.getMask());
+    };
+    if (frustum_mode & OPT_FULL_TEST)
+        frustum_mode & OPT_ONLYFIRST ? run.operator()<true, true>() : run.operator()<true, false>();
+    else
+        frustum_mode & OPT_ONLYFIRST ? run.operator()<false, true>() : run.operator()<false, false>();
 }
+} // namespace CDB

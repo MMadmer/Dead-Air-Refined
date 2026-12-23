@@ -9,7 +9,7 @@
 
 namespace Feel
 {
-Vision::Vision(IGameObject const* owner) : pure_relcase(&Vision::feel_vision_relcase), m_owner(owner) {}
+Vision::Vision(IGameObject const* owner) : pure_relcase(Calls<&Vision::feel_vision_relcase>{}), m_owner(owner) {}
 Vision::~Vision() {}
 struct SFeelParam
 {

@@ -1,22 +1,12 @@
 #pragma once
 
-#include "xrEngine/EngineAPI.h"
-
-// The game's one renderer module, R6 (Vulkan).
-#ifdef XRAY_STATIC_BUILD
-#    define XRRENDER_R6_API
-#else
-#    ifdef XRRENDER_R6_EXPORTS
-#        define XRRENDER_R6_API XR_EXPORT
-#    else
-#        define XRRENDER_R6_API XR_IMPORT
-#    endif
-#endif
-
+// The game's one renderer, Vulkan (docs/dead-air/VULKAN_RENDERER.md), as the engine meets it.
 namespace xray::render
 {
-namespace render_r6
-{
-XRRENDER_R6_API RendererModule* GetRendererModule();
-}
+// Whether the adapter runs Vulkan 1.3 with what the renderer needs, and its shaders are there: the start ends in a
+// window that says why otherwise. Fills the renderer's part of GEnv.
+void Install();
+
+// The first thing of a start: what the renderer can already do beside it.
+void Prepare();
 } // namespace xray::render
