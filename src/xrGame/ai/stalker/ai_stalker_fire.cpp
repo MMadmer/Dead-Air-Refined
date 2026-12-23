@@ -40,6 +40,7 @@
 #include "BoneProtections.h"
 #include "script_hit.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "RadioactiveZone.h"
 #include "restricted_object.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -382,9 +383,8 @@ void CAI_Stalker::Hit(SHit* pHDS)
         const CGameObject* draftsman = smart_cast<const CGameObject*>(HDS.who);
         lua_hit.m_tpDraftsman = draftsman ? draftsman->lua_game_object() : nullptr;
 
-        luabind::functor<bool> before_hit;
-        if (GEnv.ScriptEngine->functor("_G.CAI_Stalker__BeforeHitCallback", before_hit) &&
-            !before_hit(lua_game_object(), &lua_hit, HDS.boneID))
+        static CScriptFunction<bool> before_hit("_G.CAI_Stalker__BeforeHitCallback");
+        if (before_hit.find() && !before_hit(lua_game_object(), &lua_hit, HDS.boneID))
             return;
 
         HDS.power = lua_hit.m_fPower;
@@ -446,8 +446,8 @@ void CAI_Stalker::update_best_item_info()
 
 void CAI_Stalker::update_best_item_info_impl()
 {
-    luabind::functor<CScriptGameObject*> funct;
-    if (GEnv.ScriptEngine->functor("ai_stalker.update_best_weapon", funct))
+    static CScriptFunction<CScriptGameObject*> funct("ai_stalker.update_best_weapon");
+    if (funct.find())
     {
         CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill);
         CScriptGameObject* GO = funct(lua_game_object(), cur_itm ? cur_itm->lua_game_object() : nullptr);

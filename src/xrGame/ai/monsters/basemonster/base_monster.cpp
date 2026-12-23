@@ -151,7 +151,9 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
     }
 
-    const float dt = 0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick);
+    // A frame longer than this moves the monster no further.
+    constexpr float longest_step = 0.1f;
+    const float dt = std::min(0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick), longest_step);
 
     m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
 
@@ -165,13 +167,11 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         return;
     }
 
-    // this control maximum offset
-    // higher values allow stronger forces, but can lead to jingling
-    const float max_offs = 0.005f;
+    // The fastest push, in metres a second. Higher values allow stronger forces, but can lead to jingling.
+    constexpr float max_speed = 0.3f;
+    const float max_offs = max_speed * dt;
     if (offs_mag > max_offs)
-    {
-        offs.set_length(0.005f);
-    }
+        offs.set_length(max_offs);
 
     Fvector new_pos = old_pos + offs;
 
@@ -226,8 +226,12 @@ static bool enemy_inaccessible(CBaseMonster* const object)
     if (!enemy)
         return false;
 
+    u32 const enemy_vertex = enemy->ai_location().level_vertex_id();
+    if (!ai().level_graph().valid_vertex_id(enemy_vertex))
+        return true;
+
     Fvector const enemy_pos = enemy->Position();
-    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy->ai_location().level_vertex_id());
+    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy_vertex);
 
     float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
     float const y_dist_to_vertex = _abs(enemy_vert_pos.y - enemy_pos.y);
@@ -245,9 +249,6 @@ static bool enemy_inaccessible(CBaseMonster* const object)
         return true;
 
     if (!ai().level_graph().valid_vertex_position(enemy_pos))
-        return true;
-
-    if (!ai().level_graph().valid_vertex_id(enemy->ai_location().level_vertex_id()))
         return true;
 
     return false;
@@ -334,7 +335,6 @@ void CBaseMonster::UpdateCL()
 
     if (g_Alive())
     {
-        update_enemy_accessible_and_at_home_info();
         CStepManager::update(false);
 
         update_pos_by_grouping_behaviour();

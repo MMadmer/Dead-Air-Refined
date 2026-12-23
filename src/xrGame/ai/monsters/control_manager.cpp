@@ -9,12 +9,6 @@
 #include "debug_text_tree.h"
 #endif
 
-enum EActiveComAction
-{
-    eRemove = u32(0),
-    eAdd
-};
-
 constexpr pcstr make_xrstr(ControlCom::EControlType e)
 {
     switch (e)
@@ -72,13 +66,15 @@ void CControl_Manager::load(LPCSTR section)
 {
     init_external();
 
-    for (auto it = m_control_elems.begin(); it != m_control_elems.end(); ++it)
-        it->second->load(section);
+    for (CControl_Com* com : m_control_elems)
+        if (com)
+            com->load(section);
 }
 void CControl_Manager::reload(LPCSTR section)
 {
-    for (auto it = m_control_elems.begin(); it != m_control_elems.end(); ++it)
-        it->second->reload(section);
+    for (CControl_Com* com : m_control_elems)
+        if (com)
+            com->reload(section);
 }
 
 void CControl_Manager::reinit()
@@ -86,82 +82,84 @@ void CControl_Manager::reinit()
     // todo: make it simpler
     // reinit pure first, base second, custom third
 
-    for (auto& it : m_control_elems)
-        if (is_pure(it.second))
-            it.second->reinit();
+    for (CControl_Com* com : m_control_elems)
+        if (com && is_pure(com))
+            com->reinit();
 
-    for (auto& it : m_control_elems)
-        if (is_base(it.second))
-            it.second->reinit();
+    for (CControl_Com* com : m_control_elems)
+        if (com && is_base(com))
+            com->reinit();
 
-    for (auto& it : m_control_elems)
-        if (!is_pure(it.second) && !is_base(it.second))
-            it.second->reinit();
+    for (CControl_Com* com : m_control_elems)
+        if (com && !is_pure(com) && !is_base(com))
+            com->reinit();
 
     // fill active elements
-    m_active_elems.clear();
-    m_active_elems.reserve(ControlCom::eControllersCount);
-    for (auto& it : m_control_elems)
-    {
-        if (it.second->is_active() && !is_locked(it.second))
-            m_active_elems.push_back(it.second);
-    }
+    m_active_count = 0;
+    m_active_serials.fill(0);
+    for (u32 type = 0; type < ControlCom::eControllersCount; ++type)
+        if (m_control_elems[type])
+            add_active(ControlCom::EControlType(type));
 }
 
-struct predicate_remove
-{
-    IC bool operator()(const CControl_Com* com) { return (com == nullptr); }
-};
-
-void CControl_Manager::update_frame()
+// A controller starts and stops others and itself: called are the ones that were active at the start and still are.
+template <void (CControl_Com::*update)()>
+void CControl_Manager::update_active()
 {
     if (!m_object->g_Alive())
         return;
 
-    for (auto& it : m_active_elems)
-    {
-        // update coms
-        if (it)
-            it->update_frame();
-    }
-
-    m_active_elems.erase(
-        std::remove_if(m_active_elems.begin(), m_active_elems.end(), predicate_remove()), m_active_elems.end());
+    const auto active = m_active;
+    const u32 count = m_active_count;
+    for (u32 i = 0; i < count; ++i)
+        if (m_active_serials[active[i].type] == active[i].serial)
+            (m_control_elems[active[i].type]->*update)();
 }
 
-void CControl_Manager::update_schedule()
-{
-    if (!m_object->g_Alive())
-        return;
-
-    for (auto& it : m_active_elems)
-    {
-        // update coms
-        if (it)
-            it->update_schedule();
-    }
-
-    m_active_elems.erase(
-        std::remove_if(m_active_elems.begin(), m_active_elems.end(), predicate_remove()), m_active_elems.end());
-}
+void CControl_Manager::update_frame() { update_active<&CControl_Com::update_frame>(); }
+void CControl_Manager::update_schedule() { update_active<&CControl_Com::update_schedule>(); }
 
 ControlCom::EControlType CControl_Manager::com_type(CControl_Com* com)
 {
-    for (auto& it : m_control_elems)
-        if (it.second == com)
-            return it.first;
+    for (u32 type = 0; type < ControlCom::eControllersCount; ++type)
+        if (com && m_control_elems[type] == com)
+            return ControlCom::EControlType(type);
 
     return ControlCom::eControlInvalid;
 }
 
 void CControl_Manager::notify(ControlCom::EEventType event, ControlCom::IEventData* data)
 {
-    CONTROLLERS_VECTOR& vect = m_listeners[event];
+    const xr_vector<CControl_Com*>& listeners = m_listeners[event];
 
-    for (u32 i = 0; i < vect.size(); i++)
+    ++m_notifying;
+    // The ones that begin to listen meanwhile are told as well.
+    for (size_t i = 0; i < listeners.size(); ++i)
     {
-        VERIFY(vect[i]->cing());
-        vect[i]->cing()->on_event(event, data);
+        if (!listeners[i])
+            continue;
+        VERIFY(listeners[i]->cing());
+        listeners[i]->cing()->on_event(event, data);
+    }
+    if (--m_notifying == 0 && m_listener_left)
+        close_listeners();
+}
+
+void CControl_Manager::close_listeners()
+{
+    m_listener_left = false;
+    for (xr_vector<CControl_Com*>& listeners : m_listeners)
+    {
+        for (size_t i = 0; i < listeners.size();)
+        {
+            if (listeners[i])
+            {
+                ++i;
+                continue;
+            }
+            listeners[i] = listeners.back();
+            listeners.pop_back();
+        }
     }
 }
 
@@ -171,17 +169,19 @@ void CControl_Manager::notify(ControlCom::EEventType event, ControlCom::IEventDa
 void CControl_Manager::subscribe(CControl_Com* com, ControlCom::EEventType type) { m_listeners[type].push_back(com); }
 void CControl_Manager::unsubscribe(CControl_Com* com, ControlCom::EEventType type)
 {
-    CONTROLLERS_VECTOR& vect = m_listeners[type];
+    xr_vector<CControl_Com*>& listeners = m_listeners[type];
+    const auto it = std::find(listeners.begin(), listeners.end(), com);
+    if (it == listeners.end())
+        return;
 
-    for (u32 i = 0; i < vect.size(); i++)
+    if (m_notifying)
     {
-        if (vect[i] == com)
-        {
-            vect[i] = vect.back();
-            vect.pop_back();
-            return;
-        }
+        *it = nullptr;
+        m_listener_left = true;
+        return;
     }
+    *it = listeners.back();
+    listeners.pop_back();
 }
 
 ControlCom::IComData* CControl_Manager::data(CControl_Com* who, ControlCom::EControlType type)
@@ -288,13 +288,12 @@ void CControl_Manager::release(CControl_Com* com, ControlCom::EControlType type)
 
     AiTrace::put(AiTrace::Event::Release, m_object->ID(), type, com_type(com));
     // select new capture if there is a base controller
-    auto it = m_base_elems.find(type);
-    if (it != m_base_elems.end())
+    if (CControl_Com* base = m_base_elems[type])
     {
         com->cing()->on_stop_control(type);
         target->ced()->set_capturer(nullptr);
 
-        capture(m_base_elems[type], type);
+        capture(base, type);
     }
     else
     {
@@ -329,13 +328,13 @@ void CControl_Manager::release_pure(CControl_Com* com)
 void CControl_Manager::activate(ControlCom::EControlType type)
 {
     m_control_elems[type]->set_active();
-    check_active_com(m_control_elems[type], eAdd);
+    add_active(type);
     m_object->on_activate_control(type);
 }
 void CControl_Manager::deactivate(ControlCom::EControlType type)
 {
     m_control_elems[type]->set_active(false);
-    check_active_com(m_control_elems[type], eRemove);
+    remove_active(type);
 }
 void CControl_Manager::deactivate(CControl_Com* com) { deactivate(com_type(com)); }
 bool CControl_Manager::is_captured(ControlCom::EControlType type)
@@ -361,7 +360,7 @@ void CControl_Manager::lock(CControl_Com* com, ControlCom::EControlType type)
     m_control_elems[type]->ced()->set_locked();
 
     // it's now locked so remove from active list
-    check_active_com(m_control_elems[type], eRemove);
+    remove_active(type);
 }
 
 void CControl_Manager::unlock(CControl_Com* com, ControlCom::EControlType type)
@@ -372,7 +371,7 @@ void CControl_Manager::unlock(CControl_Com* com, ControlCom::EControlType type)
     m_control_elems[type]->ced()->set_locked(false);
 
     // it's unlocked so add to active list
-    check_active_com(m_control_elems[type], eAdd);
+    add_active(type);
 }
 
 void CControl_Manager::path_stop(CControl_Com* com)
@@ -413,23 +412,25 @@ bool CControl_Manager::build_path_line(CControl_Com* com, const Fvector& target,
     return path_builder().build_special(target, node, vel_mask);
 }
 
-void CControl_Manager::check_active_com(CControl_Com* com, bool b_add)
+void CControl_Manager::add_active(ControlCom::EControlType type)
 {
-    if (b_add)
-    {
-        if (com->is_active() && !com->ced()->is_locked())
-        {
-            auto it = std::find(m_active_elems.begin(), m_active_elems.end(), com);
-            if (it == m_active_elems.end())
-                m_active_elems.push_back(com);
-        }
-    }
-    else
-    {
-        auto it = std::find(m_active_elems.begin(), m_active_elems.end(), com);
-        if (it != m_active_elems.end())
-            (*it) = nullptr; // do not remove just mark
-    }
+    CControl_Com* com = m_control_elems[type];
+    if (!com->is_active() || is_locked(com) || m_active_serials[type])
+        return;
+    if (++m_last_serial == 0)
+        ++m_last_serial;
+    m_active_serials[type] = m_last_serial;
+    m_active[m_active_count++] = {type, m_last_serial};
+}
+
+void CControl_Manager::remove_active(ControlCom::EControlType type)
+{
+    if (!m_active_serials[type])
+        return;
+    m_active_serials[type] = 0;
+    const auto end = m_active.begin() + m_active_count;
+    m_active_count = u32(std::remove_if(m_active.begin(), end,
+        [type](const Activation& activation) { return activation.type == type; }) - m_active.begin());
 }
 
 // Lain: made secure
@@ -437,19 +438,18 @@ void CControl_Manager::check_active_com(CControl_Com* com, bool b_add)
 
 void CControl_Manager::add_debug_info(debug::text_tree& root_s)
 {
-    u32 index = 0;
-    for (auto it = m_control_elems.begin(); it != m_control_elems.end(); ++it, ++index)
+    for (u32 type = 0; type < ControlCom::eControllersCount; ++type)
     {
-        if (!it->second->is_inited())
+        CControl_Com* com = m_control_elems[type];
+        if (!com || !com->is_inited())
             continue;
 
-        debug::text_tree& con_s = root_s.add_line(make_xrstr(it->first), it->second->is_active());
+        debug::text_tree& con_s = root_s.add_line(make_xrstr(ControlCom::EControlType(type)), com->is_active());
 
-        if (it->second->ced())
+        if (CControl_ComControlled* controlled = com->ced())
         {
-            con_s.add_line(
-                "Capturer", it->second->ced()->capturer() ? make_xrstr(com_type(it->second->ced()->capturer())) : "-");
-            con_s.add_line("Locked", it->second->ced()->is_locked());
+            con_s.add_line("Capturer", controlled->capturer() ? make_xrstr(com_type(controlled->capturer())) : "-");
+            con_s.add_line("Locked", controlled->is_locked());
         }
         else
         {
