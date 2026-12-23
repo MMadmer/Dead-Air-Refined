@@ -79,6 +79,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | --- | --- | --- |
 | parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
+| Zstandard, the decoder alone | 1.5.6 | Plain files under `Externals/zstd` (BSD): unpacks the records of an update pack and of a bundle's pack. The packing side is Python's `zstandard` package on the release machine. |
 | NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 

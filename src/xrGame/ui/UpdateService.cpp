@@ -4,23 +4,23 @@
 #include "StdAfx.h"
 #include "UpdateService.h"
 #include "ModOptOut.h"
-#include "UpdateDelta.h"
 
 #include "xrCore/ProductVersion.h"
 #include "xrEngine/Engine.h"
 
 #include "xrContentSync/ContentDownload.h"
+#include "xrContentSync/ContentHash.h"
 #include "xrContentSync/ContentManifest.h"
 #include "xrContentSync/ContentPaths.h"
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ContentState.h"
+#include "xrContentSync/EngineUpdate.h"
 
 // Console-backed user switch for the MAJOR-release notice only, registered as
 // `dar_major_update_notice` (console_commands.cpp) so the options system persists it like any
 // other setting. Ordinary updates are never gated on it.
 int g_dar_major_update_notice = 1;
 
-#include <bcrypt.h>
 #include <shellapi.h>
 #include <winhttp.h>
 
@@ -32,6 +32,7 @@ int g_dar_major_update_notice = 1;
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <ranges>
@@ -39,7 +40,6 @@ int g_dar_major_update_notice = 1;
 #include <thread>
 #include <vector>
 
-#pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "winhttp.lib")
 
 namespace
@@ -48,13 +48,13 @@ constexpr std::wstring_view ReleasesUrl =
     L"https://api.github.com/repos/MMadmer/Dead-Air-Refined/releases?per_page=30";
 constexpr pcstr UpdateAssetPrefix = "Dead-Air-Refined-";
 // The complete payload, for a manual install and for every update: a client reads the files it
-// lacks out of it by range (UpdateDelta.h). The name is the one every client since 1.0 has looked
+// lacks out of it by range (EngineUpdate.h). The name is the one every client since 1.0 has looked
 // for; it is what keeps an installation on any earlier 1.x build able to find the next release
 // at all, so it is not renamed.
 constexpr pcstr FullAssetSuffix = "-Update.zip";
-// Only the files that differ from the previous release. Published up to 1.6.0, for the clients
-// that cannot read the full archive by range; a client that can prefers that.
-constexpr pcstr PatchAssetSuffix = "-Update_Patch.zip";
+// The ways from other files to the ones of the full archive (UpdatePack.h), for the clients that
+// know them. An update without it fetches whole files.
+constexpr pcstr PackAssetSuffix = "-Update.pack";
 // What the client writes the delta into, next to where a downloaded archive would land.
 constexpr pcstr DeltaArchiveSuffix = "-Update_Delta.zip";
 // A delta that would fetch most of the archive anyway is not worth its extra requests.
@@ -68,6 +68,7 @@ constexpr pcstr ContentManifestAssetSuffix = "-content-manifest.txt";
 // wrote it choose where the next gigabytes come from.
 constexpr pcstr AssetsRepository = "MMadmer/Dead-Air-Refined_Assets";
 constexpr size_t MaximumApiResponseBytes = 4 * 1024 * 1024;
+constexpr u64 MaximumManifestBytes = 16 * 1024 * 1024;
 
 struct SemanticVersion
 {
@@ -121,21 +122,14 @@ struct ServiceState
     xr_string message;
     xr_string changesEn;
     xr_string changesRu;
-    xr_string downloadUrl;
-    xr_string digest;
-    xr_string assetName;
     xr_string contentManifestUrl;
     xr_string contentManifestDigest;
     u64 contentManifestSize{};
-    // The full archive behind a delta: what the delta reads from, and what a delta that cannot be
-    // built falls back to.
-    xr_string fullUrl;
+    // The release offered. The worker's alone: one thread of this service runs at a time.
+    std::unique_ptr<EngineUpdate> engine;
     xr_string fullDigest;
     xr_string fullName;
-    u64 fullSize{};
-    UpdateDelta::Plan delta;
-    // The update itself and the content of its version, which add up to the total shown.
-    u64 payloadBytes{};
+    // What the content of its version adds to the update itself.
     u64 contentBytes{};
     xr_string themeEn;
     xr_string themeRu;
@@ -145,6 +139,7 @@ struct ServiceState
     xr_string majorThemeRu;
     xr_string majorChangesEn;
     xr_string majorChangesRu;
+    xr_string digest;
     std::filesystem::path archivePath;
     std::thread worker;
 };
@@ -849,6 +844,14 @@ xr_string utf8_to_windows_1251(std::string_view value)
     return result;
 }
 
+// The hash of a digest as GitHub writes it, "sha256:<hex>", in the case ContentHash writes.
+std::string sha256_of(const xr_string& digest)
+{
+    std::string hash = digest.empty() ? std::string{} : std::string(digest.c_str() + xr_strlen("sha256:"));
+    std::ranges::transform(hash, hash.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return hash;
+}
+
 const ReleaseAsset* find_asset(const Release& release, pcstr suffix)
 {
     const xr_string expectedName = xr_string(UpdateAssetPrefix) + release.tag + suffix;
@@ -860,28 +863,8 @@ const ReleaseAsset* find_asset(const Release& release, pcstr suffix)
     return asset == release.assets.end() ? nullptr : &*asset;
 }
 
-// The version a patch on this release was cut against: the newest published release below it.
-// Releases come out in ascending order, so that is the "previous version" the build script
-// diffed. A wrong guess cannot corrupt anything - the applier checks every file it did not
-// receive against the installation and refuses the patch instead - it would only cost one
-// wasted download, and the refusal is remembered (see patch_rejected_version).
-std::optional<SemanticVersion> previous_release_version(
-    const xr_vector<Release>& releases, const SemanticVersion& selected)
-{
-    std::optional<SemanticVersion> best;
-    for (const Release& release : releases)
-    {
-        if (release.draft || release.prerelease)
-            continue;
-        const auto version = parse_version(release.tag);
-        if (!version || *version >= selected)
-            continue;
-        if (!best || *best < *version)
-            best = version;
-    }
-    return best;
-}
-
+// The version whose patch the applier refused: what it did not receive was not what the
+// installation held. The full archive is the answer then.
 xr_string patch_rejected_version()
 {
     const std::filesystem::path marker = game_directory() / L".dead-air-x64" / L"patch-rejected.txt";
@@ -898,8 +881,8 @@ xr_string patch_rejected_version()
 struct UpdateChoice
 {
     Release release;
-    ReleaseAsset asset;
-    UpdateService::Payload payload{UpdateService::Payload::Full};
+    ReleaseAsset full;
+    ReleaseAsset pack; // without a name when the release publishes none
     // Empty when the release publishes no manifest - an older release, or one cut before the
     // content system. The update is still offerable; the launched build simply repairs.
     ReleaseAsset contentManifest;
@@ -937,18 +920,11 @@ std::optional<UpdateChoice> select_update(
     if (!selectedRelease)
         return std::nullopt;
 
-    UpdateChoice choice{*selectedRelease, *selectedAsset, UpdateService::Payload::Full};
+    UpdateChoice choice{*selectedRelease, *selectedAsset};
     if (const ReleaseAsset* manifest = find_asset(*selectedRelease, ContentManifestAssetSuffix))
         choice.contentManifest = *manifest;
-    if (const ReleaseAsset* patch = find_asset(*selectedRelease, PatchAssetSuffix))
-    {
-        const auto base = previous_release_version(releases, selectedVersion);
-        if (base && *base == current && patch_rejected_version() != selectedRelease->tag)
-        {
-            choice.asset = *patch;
-            choice.payload = UpdateService::Payload::Patch;
-        }
-    }
+    if (const ReleaseAsset* pack = find_asset(*selectedRelease, PackAssetSuffix))
+        choice.pack = *pack;
     return choice;
 }
 
@@ -986,6 +962,48 @@ void set_state(UpdateService::State state, xr_string message = {})
     instance.state.store(state, std::memory_order_release);
 }
 
+std::filesystem::path update_cache(const std::filesystem::path& root) { return root / L".dead-air-x64" / L"update-cache"; }
+
+// What earlier updates left: the finish stage leaves a folder a scanner would not let go of, and a
+// check that measured content leaves the target's folder. Of the version still offered the bytes
+// already fetched stay, so its download goes on where it stopped.
+void sweep_update_cache(const std::filesystem::path& root, const xr_string& offered)
+{
+    const auto remove_entries = [](const std::filesystem::path& folder, const auto& stays)
+    {
+        std::vector<std::filesystem::path> entries;
+        std::error_code error;
+        for (std::filesystem::directory_iterator entry(folder, error), last; !error && entry != last; entry.increment(error))
+            if (!stays(entry->path()))
+                entries.push_back(entry->path());
+        for (const std::filesystem::path& entry : entries)
+            std::filesystem::remove_all(entry, error);
+    };
+    const std::filesystem::path kept = utf8_to_wide(offered);
+    remove_entries(update_cache(root), [&](const std::filesystem::path& path) { return path.filename() == kept; });
+    if (!kept.empty())
+        remove_entries(update_cache(root) / kept, [](const std::filesystem::path& path)
+        { return path.extension() == L".data" || path.extension() == L".ranges"; });
+}
+
+EngineUpdate::Asset engine_asset(const ReleaseAsset& asset)
+{
+    return {std::string(asset.name.c_str()), utf8_to_wide(asset.url), asset.size, sha256_of(asset.digest)};
+}
+
+EngineUpdate::Release engine_release(const UpdateChoice& choice)
+{
+    EngineUpdate::Release release{choice.release.tag.c_str(), engine_asset(choice.full), engine_asset(choice.pack), {}};
+    // <release downloads>/<tag>/<asset>: the other releases lie beside this one.
+    std::wstring downloads = release.archive.url;
+    for (unsigned part = 0; part != 2; ++part)
+        downloads.resize(downloads.find_last_of(L'/') == std::wstring::npos ? 0 : downloads.find_last_of(L'/'));
+    if (!downloads.empty())
+        release.elsewhere = [downloads](const std::string& tag, const std::string& asset)
+        { return downloads + L"/" + utf8_to_wide(tag) + L"/" + utf8_to_wide(asset); };
+    return release;
+}
+
 void check_worker()
 {
     xr_vector<Release> releases;
@@ -1007,16 +1025,6 @@ void check_worker()
     }
 
     ServiceState& instance = service();
-
-    // What earlier updates left in the update cache: the finish stage leaves a folder a scanner
-    // would not let go of, and a check that measured content leaves the target's folder. Nothing
-    // in there is in use while the game runs - the update in flight is always the one this
-    // session downloads.
-    if (const std::filesystem::path root = game_directory(); !root.empty())
-    {
-        std::error_code sweepError;
-        std::filesystem::remove_all(root / L".dead-air-x64" / L"update-cache", sweepError);
-    }
 
     // The major notice is decided on its own and survives a "no update" verdict: the two
     // answers are independent.
@@ -1044,39 +1052,42 @@ void check_worker()
     const auto update = select_update(releases, *current, error);
     if (!update)
     {
+        if (const std::filesystem::path root = game_directory(); !root.empty())
+            sweep_update_cache(root, {});
         Msg("* Update check completed: version %s is current", DeadAirRefined::Version);
         set_state(UpdateService::State::Current);
         return;
     }
 
-    UpdateChoice choice = *update;
+    const UpdateChoice& choice = *update;
     const std::filesystem::path root = game_directory();
-    const ReleaseAsset* full = find_asset(choice.release, FullAssetSuffix);
-
-    // The delta: what this installation lacks of the full archive, read by range. A patch that the
-    // applier refused for this version (patch-rejected.txt) rules the delta out too - both are
-    // patches to it, and the full archive is the answer to either.
-    UpdateDelta::Plan delta;
-    if (full && !root.empty() && patch_rejected_version() != choice.release.tag)
+    auto payload = UpdateService::Payload::Full;
+    u64 payloadBytes = choice.full.size;
+    if (!root.empty())
     {
-        ModHttp::Session session;
-        xr_string deltaError;
-        if (UpdateDelta::Prepare(session, utf8_to_wide(full->url), full->size, choice.release.tag, root, delta,
-                deltaError, instance.stopRequested))
+        sweep_update_cache(root, choice.release.tag);
+        instance.engine = std::make_unique<EngineUpdate>(engine_release(choice), root, update_cache(root) / utf8_to_wide(choice.release.tag));
+        EngineUpdate& engine = *instance.engine;
+        payloadBytes = engine.WholeBytes();
+
+        std::string reason;
+        if (patch_rejected_version() == choice.release.tag)
+            Msg("* Update delta not available (a patch to this version was refused), the whole archive will be fetched");
+        else if (!engine.Prepare(instance.stopRequested, reason))
+            Msg("* Update delta not available (%s), the whole archive will be fetched", reason.c_str());
+        else
         {
-            Msg("* Update delta: %zu of %u file(s) differ, %llu of %llu byte(s) to fetch", delta.missing.size(),
-                delta.files, static_cast<unsigned long long>(delta.downloadBytes),
-                static_cast<unsigned long long>(full->size));
-            if (delta.downloadBytes < DeltaWorthRatio * static_cast<double>(full->size) &&
-                delta.downloadBytes < choice.asset.size)
+            const u64 bytes = engine.DownloadBytes();
+            Msg("* Update delta: %zu of %zu file(s) differ, %llu of %llu byte(s) to fetch", engine.Differing(),
+                engine.Declared(), static_cast<unsigned long long>(bytes), static_cast<unsigned long long>(choice.full.size));
+            Msg("* Update delta: %s", engine.Describe().c_str());
+            if (bytes < DeltaWorthRatio * static_cast<double>(payloadBytes))
             {
-                choice.payload = UpdateService::Payload::Delta;
+                payload = UpdateService::Payload::Delta;
+                payloadBytes = bytes;
             }
         }
-        else
-            Msg("* Update delta not available (%s), the whole archive will be fetched", deltaError.c_str());
     }
-    const u64 payloadBytes = choice.payload == UpdateService::Payload::Delta ? delta.downloadBytes : choice.asset.size;
 
     {
         std::lock_guard lock(instance.dataMutex);
@@ -1087,26 +1098,19 @@ void check_worker()
         instance.changesEn = extract_release_changes(update->release.body, "## EN", "## Changes", "## Theme");
         instance.changesRu = utf8_to_windows_1251(
             extract_release_changes(update->release.body, "## RU", "## Изменения", "## Тема"));
-        instance.downloadUrl = choice.asset.url;
-        instance.digest = choice.asset.digest;
-        instance.assetName = choice.asset.name;
         instance.contentManifestUrl = choice.contentManifest.url;
         instance.contentManifestDigest = choice.contentManifest.digest;
         instance.contentManifestSize = choice.contentManifest.size;
-        instance.fullUrl = full ? full->url : xr_string{};
-        instance.fullDigest = full ? full->digest : xr_string{};
-        instance.fullName = full ? full->name : xr_string{};
-        instance.fullSize = full ? full->size : 0;
-        instance.delta = std::move(delta);
-        instance.payloadBytes = payloadBytes;
+        instance.fullDigest = choice.full.digest;
+        instance.fullName = choice.full.name;
         instance.contentBytes = 0;
         instance.message.clear();
     }
-    instance.payload.store(choice.payload, std::memory_order_release);
+    instance.payload.store(payload, std::memory_order_release);
     instance.totalBytes.store(payloadBytes, std::memory_order_release);
     instance.downloadedBytes.store(0, std::memory_order_release);
     Msg("* Update available: %s -> %s, %s, %llu byte(s) of update", DeadAirRefined::Version, choice.release.tag.c_str(),
-        choice.payload == UpdateService::Payload::Delta ? "delta of the full archive" : choice.asset.name.c_str(),
+        payload == UpdateService::Payload::Delta ? "delta of the full archive" : choice.full.name.c_str(),
         static_cast<unsigned long long>(payloadBytes));
     Msg("* Update changelog: EN %zu bytes, RU %zu bytes",
         instance.changesEn.size(), instance.changesRu.size());
@@ -1126,150 +1130,34 @@ void check_worker()
     }
 }
 
-class Sha256
+// The small file every update reads before anything is decided: checked against its digest, then
+// written at once.
+bool download_manifest(const xr_string& url, const xr_string& digest, u64 size, const std::filesystem::path& destination,
+    const std::atomic_bool& cancel, xr_string& error)
 {
-public:
-    ~Sha256()
+    std::vector<u8> bytes;
+    std::string reason = "it does not match its published checksum";
+    HttpClient::Session session;
+    HttpClient::Asset asset{utf8_to_wide(url), size};
+    const HttpClient::Outcome outcome = size > MaximumManifestBytes ? HttpClient::Outcome::Rejected :
+        HttpClient::FetchRange(session, asset, 0, size, [&](const u8* data, size_t length)
     {
-        if (m_hash)
-            BCryptDestroyHash(m_hash);
-        if (m_algorithm)
-            BCryptCloseAlgorithmProvider(m_algorithm, 0);
-    }
-
-    bool Initialize()
+        bytes.insert(bytes.end(), data, data + length);
+        return true;
+    }, cancel, reason);
+    if (outcome != HttpClient::Outcome::Done || ContentHash::Buffer(bytes.data(), bytes.size()) != sha256_of(digest))
     {
-        DWORD bytes = 0;
-        if (BCryptOpenAlgorithmProvider(&m_algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0 ||
-            BCryptGetProperty(m_algorithm, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&m_objectLength),
-                sizeof(m_objectLength), &bytes, 0) < 0 ||
-            BCryptGetProperty(m_algorithm, BCRYPT_HASH_LENGTH, reinterpret_cast<PUCHAR>(&m_digestLength),
-                sizeof(m_digestLength), &bytes, 0) < 0)
-        {
-            return false;
-        }
-        m_object.resize(m_objectLength);
-        return BCryptCreateHash(m_algorithm, &m_hash, m_object.data(), m_objectLength, nullptr, 0, 0) >= 0;
-    }
-
-    bool Append(const void* data, DWORD size)
-    {
-        return BCryptHashData(m_hash, static_cast<PUCHAR>(const_cast<void*>(data)), size, 0) >= 0;
-    }
-
-    xr_string Finish()
-    {
-        xr_vector<u8> digest(m_digestLength);
-        if (BCryptFinishHash(m_hash, digest.data(), m_digestLength, 0) < 0)
-            return {};
-        static constexpr char hex[] = "0123456789abcdef";
-        xr_string result;
-        result.reserve(digest.size() * 2);
-        for (const u8 byte : digest)
-        {
-            result.push_back(hex[byte >> 4]);
-            result.push_back(hex[byte & 0x0f]);
-        }
-        return result;
-    }
-
-private:
-    BCRYPT_ALG_HANDLE m_algorithm{};
-    BCRYPT_HASH_HANDLE m_hash{};
-    DWORD m_objectLength{};
-    DWORD m_digestLength{};
-    xr_vector<u8> m_object;
-};
-
-// `progressBase` is what the download before this one already counted towards the total; a
-// small download that is not part of what the player waits for passes `report` false.
-bool download_update(const xr_string& url, const xr_string& digest, u64 expectedSize,
-    const std::filesystem::path& destination, xr_string& error, u64 progressBase = 0, bool report = true)
-{
-    HttpRequest request;
-    if (!request.Open(utf8_to_wide(url), error))
-        return false;
-    if (request.status != HTTP_STATUS_OK)
-    {
-        char message[96]{};
-        xr_sprintf(message, sizeof(message), "Download returned HTTP %u", request.status);
-        error = message;
+        error = reason.c_str();
         return false;
     }
-
-    std::error_code fileError;
-    std::filesystem::create_directories(destination.parent_path(), fileError);
-    if (fileError)
-    {
-        error = "Could not create the update cache";
-        return false;
-    }
-
-    HANDLE file = CreateFileW(destination.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-        FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        error = "Could not create the update archive";
-        return false;
-    }
-
-    Sha256 hash;
-    bool success = hash.Initialize();
-    u64 total = 0;
-    std::array<u8, 64 * 1024> buffer{};
-    while (success && !service().stopRequested.load(std::memory_order_acquire))
-    {
-        DWORD received = 0;
-        if (!WinHttpReadData(request.request, buffer.data(), static_cast<DWORD>(buffer.size()), &received))
-        {
-            error = "The update download was interrupted";
-            success = false;
-            break;
-        }
-        if (!received)
-            break;
-
-        DWORD written = 0;
-        success = WriteFile(file, buffer.data(), received, &written, nullptr) && written == received &&
-            hash.Append(buffer.data(), received);
-        if (!success)
-        {
-            error = "Could not write the update archive";
-            break;
-        }
-        total += received;
-        if (report)
-            service().downloadedBytes.store(progressBase + total, std::memory_order_release);
-        if (total > expectedSize)
-        {
-            error = "The update archive is larger than declared";
-            success = false;
-        }
-    }
-
-    FlushFileBuffers(file);
-    CloseHandle(file);
-
-    if (service().stopRequested.load(std::memory_order_acquire))
-    {
-        error = "The update download was cancelled";
-        success = false;
-    }
-
-    const xr_string actualDigest = success ? hash.Finish() : xr_string{};
-    const std::string_view expectedDigest(digest.data() + xr_strlen("sha256:"), 64);
-    success = success && total == expectedSize && actualDigest.size() == expectedDigest.size() &&
-        std::ranges::equal(actualDigest, expectedDigest, [](unsigned char left, unsigned char right)
-        {
-            return std::tolower(left) == std::tolower(right);
-        });
-    if (!success)
-    {
-        if (error.empty())
-            error = total != expectedSize ? "The update size does not match GitHub" : "The update checksum is invalid";
-        DeleteFileW(destination.c_str());
-    }
-    return success;
+    std::error_code ignored;
+    std::filesystem::create_directories(destination.parent_path(), ignored);
+    std::ofstream file(destination, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    file.close();
+    if (file.fail())
+        error = "it could not be written";
+    return !file.fail();
 }
 
 // What the incoming version's content adds to the download: its manifest, against what is in
@@ -1285,7 +1173,7 @@ u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& mani
     const std::filesystem::path manifestPath = root / L".dead-air-x64" / L"update-cache" / utf8_to_wide(version) /
         L"content-manifest.txt";
     xr_string error;
-    if (!download_update(manifestAsset.url, manifestAsset.digest, manifestAsset.size, manifestPath, error, 0, false))
+    if (!download_manifest(manifestAsset.url, manifestAsset.digest, manifestAsset.size, manifestPath, service().estimateStop, error))
     {
         Msg("* Update: the content of %s could not be measured: %s", version.c_str(), error.c_str());
         return 0;
@@ -1345,7 +1233,7 @@ void prefetch_content(const std::filesystem::path& root, const xr_string& manife
     const std::filesystem::path pending = paths.Cache() / L"pending-manifest.txt";
 
     xr_string error;
-    if (!download_update(manifestUrl, manifestDigest, manifestSize, pending, error, 0, false))
+    if (!download_manifest(manifestUrl, manifestDigest, manifestSize, pending, service().stopRequested, error))
     {
         Msg("! Update: could not fetch the target content manifest: %s", error.c_str());
         return;
@@ -1415,100 +1303,73 @@ void prefetch_content(const std::filesystem::path& root, const xr_string& manife
 void download_worker()
 {
     ServiceState& instance = service();
-    xr_string url;
-    xr_string digest;
     xr_string version;
-    xr_string assetName;
+    xr_string digest;
+    xr_string name;
     xr_string manifestUrl;
     xr_string manifestDigest;
     u64 manifestSize{};
-    xr_string fullUrl;
-    xr_string fullDigest;
-    xr_string fullName;
-    u64 fullSize{};
     u64 contentBytes{};
-    UpdateDelta::Plan delta;
     {
         std::lock_guard lock(instance.dataMutex);
-        url = instance.downloadUrl;
-        digest = instance.digest;
         version = instance.version;
-        assetName = instance.assetName;
+        digest = instance.fullDigest;
+        name = instance.fullName;
         manifestUrl = instance.contentManifestUrl;
         manifestDigest = instance.contentManifestDigest;
         manifestSize = instance.contentManifestSize;
-        fullUrl = instance.fullUrl;
-        fullDigest = instance.fullDigest;
-        fullName = instance.fullName;
-        fullSize = instance.fullSize;
         contentBytes = instance.contentBytes;
-        delta = instance.delta;
     }
 
     const std::filesystem::path root = game_directory();
-    if (root.empty())
+    if (root.empty() || !instance.engine)
     {
         set_state(UpdateService::State::DownloadFailed, "Could not determine the game directory");
         return;
     }
-
-    const std::filesystem::path cache = root / L".dead-air-x64" / L"update-cache" / utf8_to_wide(version);
-    xr_string error;
-    std::filesystem::path archive;
-    if (instance.payload.load(std::memory_order_acquire) == UpdateService::Payload::Delta)
+    EngineUpdate& engine = *instance.engine;
+    const auto failed = [](const std::string& reason)
     {
-        archive = cache / utf8_to_wide(xr_string(UpdateAssetPrefix) + version + DeltaArchiveSuffix);
-        ModHttp::Session session;
-        xr_string built;
-        if (UpdateDelta::Build(session, utf8_to_wide(fullUrl), delta, DeadAirRefined::Version, archive, built,
-                instance.downloadedBytes, error, instance.stopRequested))
-        {
-            digest = "sha256:" + built;
-            Msg("* Update delta written: %zu file(s), %llu byte(s) fetched", delta.missing.size(),
-                static_cast<unsigned long long>(instance.downloadedBytes.load(std::memory_order_acquire)));
-        }
-        else if (instance.stopRequested.load(std::memory_order_acquire) || fullUrl.empty())
-        {
-            Msg("! Update download failed: %s", error.c_str());
-            set_state(UpdateService::State::DownloadFailed, std::move(error));
-            return;
-        }
-        else
-        {
-            // The whole archive is always the answer: same files, one request, its own digest.
-            Msg("! Update delta failed (%s) - fetching the whole archive", error.c_str());
-            error.clear();
-            url = fullUrl;
-            digest = fullDigest;
-            assetName = fullName;
-            {
-                // Kept for a retry: a failed full download must be retried as the full download.
-                std::lock_guard lock(instance.dataMutex);
-                instance.downloadUrl = fullUrl;
-                instance.digest = fullDigest;
-                instance.assetName = fullName;
-                instance.payloadBytes = fullSize;
-            }
-            instance.payload.store(UpdateService::Payload::Full, std::memory_order_release);
-            instance.totalBytes.store(fullSize + contentBytes, std::memory_order_release);
-            instance.downloadedBytes.store(0, std::memory_order_release);
-        }
+        Msg("! Update download failed: %s", reason.c_str());
+        set_state(UpdateService::State::DownloadFailed, reason.c_str());
+    };
+
+    // What an interrupted download had fetched is here, so a retry has less to do.
+    const bool delta = instance.payload.load(std::memory_order_acquire) == UpdateService::Payload::Delta;
+    instance.totalBytes.store((delta ? engine.DownloadBytes() : engine.WholeBytes()) + contentBytes, std::memory_order_release);
+
+    const std::filesystem::path cache = update_cache(root) / utf8_to_wide(version);
+    std::filesystem::path archive = cache / utf8_to_wide(xr_string(UpdateAssetPrefix) + version + DeltaArchiveSuffix);
+    std::string reason;
+    std::string built;
+    const EngineUpdate::Result result = delta ?
+        engine.Build(DeadAirRefined::Version, archive, built, instance.downloadedBytes, instance.stopRequested, reason) :
+        EngineUpdate::Result::Failed;
+    if (result == EngineUpdate::Result::Interrupted)
+    {
+        failed(reason);
+        return;
     }
-
-    if (instance.payload.load(std::memory_order_acquire) != UpdateService::Payload::Delta)
+    if (result == EngineUpdate::Result::Done)
     {
-        // Cache under the asset's own name: full and patch archives of one version must not
-        // collide, and a leftover from a rejected patch must not be mistaken for the full one.
-        archive = cache / utf8_to_wide(assetName);
-        const u64 expected = assetName == fullName ? fullSize : [&]
+        digest = xr_string("sha256:") + built.c_str();
+        Msg("* Update delta written: %zu file(s), %llu byte(s) fetched", engine.Differing(),
+            static_cast<unsigned long long>(instance.downloadedBytes.load(std::memory_order_acquire)));
+    }
+    else
+    {
+        // The whole archive is always the answer: same files, its own digest.
+        if (delta)
         {
-            std::lock_guard lock(instance.dataMutex);
-            return instance.payloadBytes;
-        }();
-        if (!download_update(url, digest, expected, archive, error))
+            Msg("! Update delta failed (%s) - fetching the whole archive", reason.c_str());
+            instance.payload.store(UpdateService::Payload::Full, std::memory_order_release);
+            instance.downloadedBytes.store(0, std::memory_order_release);
+            instance.totalBytes.store(engine.WholeBytes() + contentBytes, std::memory_order_release);
+        }
+        archive = cache / utf8_to_wide(name);
+        if (!engine.FetchWhole(archive, instance.downloadedBytes, instance.stopRequested, reason))
         {
-            Msg("! Update download failed: %s", error.c_str());
-            set_state(UpdateService::State::DownloadFailed, std::move(error));
+            failed(reason);
             return;
         }
     }

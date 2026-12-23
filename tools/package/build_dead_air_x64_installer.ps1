@@ -4,18 +4,16 @@ param(
     [string]$ConverterPath = "D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe",
     [switch]$CompatibilityArchiveOnly,
     [switch]$SkipArchive,
-    # Full archive of the release this one follows. Given it, a patch archive is built next to
-    # the full one carrying only the files that actually changed. Without it only the full
-    # archive is produced (correct for the very first release, or after a version is pulled).
-    [string]$PreviousFullArchive,
-    # Rebuild only the patch, from the payload tree an earlier run of this script already
-    # produced ("$packageName-update-files"). Useful to cut a patch against a different base
-    # without repeating the whole release build.
-    [switch]$PatchOnly,
+    # A folder with the Update.zip files of the releases before this one and the packs published
+    # beside them. The pack of this release holds patches from the newest $PackBases of them and
+    # names the patches the older packs hold, so any version finds its way here. Without it the
+    # pack holds whole files alone: correct for a first release.
+    [string]$PreviousReleases,
+    [int]$PackBases = 3,
     # The content manifest for this release, produced by dead_air_x64_content_bundles.ps1. It
     # ships inside the Setup payload and is the trust root every later check measures against,
     # so there is no default: content is never optional. (Only a release needs it: the
-    # compatibility archive alone and a patch rebuild end before it is read.)
+    # compatibility archive alone is built before it is read.)
     [string]$ContentManifest,
     # Where the installer, the archives and the payload trees land. A QA build against a
     # synthetic content set points this elsewhere, so it can never overwrite the release
@@ -30,10 +28,6 @@ if ($PortVersion -notmatch '^\d+\.\d+\.\d+$') {
     throw "PortVersion must use numeric SemVer format, for example 1.0.1."
 }
 
-if ($PatchOnly -and -not $PreviousFullArchive) {
-    throw "PatchOnly needs PreviousFullArchive."
-}
-
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $productVersionHeader = Join-Path $repositoryRoot "src\xrCore\ProductVersion.h"
 $productVersionSource = [IO.File]::ReadAllText($productVersionHeader)
@@ -41,10 +35,7 @@ $productVersionMatch = [regex]::Match(
     $productVersionSource,
     '(?m)^#define\s+DAR_VERSION_STRING\s+"(?<version>\d+\.\d+\.\d+)"\s*$'
 )
-# A patch rebuild works off an already-built payload tree, so it is free to target a version
-# other than the one currently compiled.
-if (-not $PatchOnly -and
-    (-not $productVersionMatch.Success -or $PortVersion -ne $productVersionMatch.Groups['version'].Value)) {
+if (-not $productVersionMatch.Success -or $PortVersion -ne $productVersionMatch.Groups['version'].Value) {
     throw "PortVersion must match the version compiled into the game."
 }
 
@@ -58,11 +49,10 @@ $officialModulesRoot = Join-Path $artifactRoot "$packageName-official-modules"
 $officialFilesList = Join-Path $officialModulesRoot "official-files.txt"
 # The complete payload: the manual install and the fallback every installation can always take.
 # The name is the one every client since 1.0 looks for - renaming it would hide every later
-# release from the installations already in the field. The patch beside it is the
-# bandwidth-saving path.
+# release from the installations already in the field. The pack beside it holds the same files
+# compressed for the in-game update (docs/dead-air/AUTO_UPDATE.md, "The update pack").
 $archivePath = Join-Path $artifactRoot "$packageName-Update.zip"
-$patchArchivePath = Join-Path $artifactRoot "$packageName-Update_Patch.zip"
-$patchOutputRoot = Join-Path $artifactRoot "$packageName-patch-files"
+$packPath = Join-Path $artifactRoot "$packageName-Update.pack"
 $runtimeRoot = Join-Path $repositoryRoot "bin\x64\Release"
 $installerSource = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\DeadAir-x64.iss"
 $runtimeManifestPath = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\runtime-files.txt"
@@ -70,43 +60,19 @@ $launcherSource = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\Un
 $launcherOutputRoot = Join-Path $repositoryRoot "build\installer"
 $launcherOutput = Join-Path $launcherOutputRoot "Uninstall Dead Air x64.exe"
 $launcherObject = Join-Path $launcherOutputRoot "UninstallLauncher.obj"
-$updaterSource = Join-Path $repositoryRoot "packaging\dead-air-x64\installer\DeadAirUpdater.cpp"
 $updaterOutput = Join-Path $launcherOutputRoot "DeadAirUpdater.exe"
-$updaterObject = Join-Path $launcherOutputRoot "DeadAirUpdater.obj"
-# The content system's shared core, compiled straight into the updater rather than linked from
-# the CMake build. These translation units depend on nothing but the standard library and the
-# OS by design, and linking the engine's artefact would couple this executable to the engine's
-# toolset and CRT settings for no benefit.
-$contentSyncRoot = Join-Path $repositoryRoot "src\xrContentSync"
-$contentSyncSources = @(
-    "ContentChunks.cpp"
-    "ContentCommit.cpp"
-    "ContentDownload.cpp"
-    "ContentHash.cpp"
-    "ContentManifest.cpp"
-    "ContentResolver.cpp"
-    "ContentState.cpp"
-) | ForEach-Object { Join-Path $contentSyncRoot $_ }
 $contentFetcherOutput = Join-Path $launcherOutputRoot "DeadAirContent.exe"
 # The wizard's liveness probe must open the very mutex the fetcher creates. The name lives in
 # one place - ContentPaths.h - and is read from there, never retyped: the Setup first published
 # for 1.4.0 carried a hand-copied spelling that did not match and reported every real download
 # as interrupted ten seconds in.
-$contentPathsHeader = Join-Path $contentSyncRoot "ContentPaths.h"
+$contentPathsHeader = Join-Path $repositoryRoot "src\xrContentSync\ContentPaths.h"
 $contentMutexMatch = [regex]::Match([IO.File]::ReadAllText($contentPathsHeader),
     '(?m)FetchMutexName\[\]\s*=\s*L"(?<name>(?:[^"\\]|\\.)+)"')
 if (-not $contentMutexMatch.Success) {
     throw "FetchMutexName was not found in $contentPathsHeader."
 }
 $contentMutexName = $contentMutexMatch.Groups['name'].Value -replace '\\\\', '\'
-$zlibInclude = Join-Path $repositoryRoot "Externals\zlib"
-# The pieces of zlib and minizip the updater actually uses - it only ever reads archives -
-# compiled here against the same static CRT as the rest of the executable. The engine's
-# zlib.lib is built against the dynamic CRT and cannot link into a static-CRT executable.
-$zlibSources = @(
-    "adler32.c", "crc32.c", "inflate.c", "inffast.c", "inftrees.c", "zutil.c",
-    "contrib\minizip\ioapi.c", "contrib\minizip\iowin32.c", "contrib\minizip\unzip.c"
-) | ForEach-Object { Join-Path $zlibInclude $_ }
 $maintenanceOutputRoot = Join-Path $launcherOutputRoot "maintenance"
 $maintenanceOutput = Join-Path $maintenanceOutputRoot "Dead-Air-Refined-Maintenance.exe"
 $compatibilityArchive = Join-Path $launcherOutputRoot "xtra_dead_air_x64.xdb0"
@@ -189,55 +155,7 @@ function Build-NativeHelpers {
         throw "The uninstaller launcher build failed."
     }
 
-    # Third-party C, so without /WX: its warnings are not ours to fix, and the file set is
-    # pinned by the submodule.
-    $zlibObjects = @()
-    $zlibCompile = ""
-    foreach ($source in $zlibSources) {
-        $object = Join-Path $launcherOutputRoot ("zlib_" + [IO.Path]::GetFileNameWithoutExtension($source) + ".obj")
-        $zlibObjects += $object
-        $zlibCompile +=
-            'cl.exe /nologo /c /O2 /MT /W3 /TC /DUNICODE /D_UNICODE /DZLIB_WINAPI /D_CRT_SECURE_NO_WARNINGS ' +
-            '/I"' + $zlibInclude + '" /Fo:"' + $object + '" "' + $source + '" && '
-    }
-    $zlibLinkInputs = ($zlibObjects | ForEach-Object { '"' + $_ + '"' }) -join ' '
-    $contentSyncObjects = @()
-    $contentSyncCompile = ""
-    $sourceInclude = Join-Path $repositoryRoot "src"
-    foreach ($source in $contentSyncSources) {
-        $object = Join-Path $launcherOutputRoot ([IO.Path]::GetFileNameWithoutExtension($source) + ".obj")
-        $contentSyncObjects += $object
-        $contentSyncCompile +=
-            'cl.exe /nologo /c /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
-            '/I"' + $sourceInclude + '" /Fo:"' + $object + '" "' + $source + '" && '
-    }
-    $contentSyncLinkInputs = ($contentSyncObjects | ForEach-Object { '"' + $_ + '"' }) -join ' '
-
-    $command =
-        'call "' + $developerPrompt + '" -arch=x64 -host_arch=x64 && ' +
-        $zlibCompile +
-        $contentSyncCompile +
-        'cl.exe /nologo /c /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE /DZLIB_WINAPI ' +
-        '/I"' + $zlibInclude + '" /I"' + $sourceInclude + '" ' +
-        '/Fo:"' + $updaterObject + '" "' + $updaterSource + '" && ' +
-        'link.exe /nologo /OUT:"' + $updaterOutput + '" /SUBSYSTEM:WINDOWS ' +
-        '"' + $updaterObject + '" ' + $zlibLinkInputs + ' ' + $contentSyncLinkInputs +
-        ' bcrypt.lib shell32.lib user32.lib winhttp.lib'
-    & cmd.exe /d /s /c $command
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $updaterOutput)) {
-        throw "The update helper build failed."
-    }
-
-    # Checked rather than assumed: the installer runs this executable out of its temporary
-    # directory, where the app-local CRT the game ships is not present, and one that needs it
-    # dies before it can write a result - which the wizard can only report as "interrupted".
-    $dependents = & cmd.exe /d /s /c ('call "' + $developerPrompt + '" -arch=x64 -host_arch=x64 >nul && ' +
-        'dumpbin.exe /nologo /dependents "' + $updaterOutput + '"')
-    $crtImports = @($dependents | Where-Object { $_ -match '(?i)\b(vcruntime|msvcp|concrt|vccorlib)[0-9_a-z]*\.dll' } |
-        ForEach-Object Trim)
-    if ($crtImports) {
-        throw "DeadAirUpdater.exe imports the dynamic CRT ($($crtImports -join ', ')); it must link the static one."
-    }
+    & (Join-Path $PSScriptRoot "build_updater.ps1") -Out $updaterOutput
 
     # The installer's content fetcher IS the updater - the mode comes from the command line. A
     # byte copy rather than a second link keeps one binary and removes any possibility of the
@@ -348,118 +266,33 @@ function New-UpdateArchive {
     }
 }
 
-function Get-ArchiveManifest {
-    param([Parameter(Mandatory)][string]$ArchivePath)
-
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
-    try {
-        $entry = $zip.GetEntry("update-manifest.txt")
-        if (-not $entry) {
-            throw "The previous archive has no update-manifest.txt: $ArchivePath"
-        }
-        $reader = [IO.StreamReader]::new($entry.Open(), [Text.UTF8Encoding]::new($false))
-        try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() }
+function New-UpdatePack {
+    if ($SkipArchive) {
+        return
     }
-    finally {
-        $zip.Dispose()
-    }
-
-    $lines = $text -split "`n"
-    if ($lines[0] -notmatch '^schema=dead-air-refined\.update/1$') {
-        throw "The previous archive must be a full one (schema /1), got: $($lines[0])"
-    }
-    if ($lines[1] -notmatch '^version=(?<version>\d+\.\d+\.\d+)$') {
-        throw "The previous archive has no usable version line: $($lines[1])"
-    }
-
-    $files = @{}
-    foreach ($line in $lines | Select-Object -Skip 2) {
-        if (-not $line.Trim()) { continue }
-        $parts = $line -split "`t"
-        if ($parts.Count -ne 3) { throw "Malformed manifest line: $line" }
-        $files[$parts[2]] = $parts[0]
-    }
-    [pscustomobject]@{ Version = $Matches['version']; Files = $files }
-}
-
-function New-PatchArchive {
-    if ($SkipArchive -or -not $PreviousFullArchive) {
-        return $null
-    }
-    if (-not (Test-Path -LiteralPath $PreviousFullArchive -PathType Leaf)) {
-        throw "PreviousFullArchive was not found: $PreviousFullArchive"
-    }
-
-    $previous = Get-ArchiveManifest -ArchivePath $PreviousFullArchive
-    if ($previous.Version -eq $PortVersion) {
-        throw "PreviousFullArchive is the same version as this build ($PortVersion)."
-    }
-
-    Assert-PathInside -Parent $artifactRoot -Child $patchOutputRoot
-    Assert-PathInside -Parent $artifactRoot -Child $patchArchivePath
-    if (Test-Path -LiteralPath $patchOutputRoot) {
-        Remove-Item -LiteralPath $patchOutputRoot -Recurse -Force
-    }
-    if (Test-Path -LiteralPath $patchArchivePath) {
-        Remove-Item -LiteralPath $patchArchivePath -Force
-    }
-    New-Item -ItemType Directory -Path $patchOutputRoot -Force | Out-Null
-
-    # The manifest still describes the WHOLE target version - that is what lets the applier
-    # end up in exactly the state a full install would reach, and what tells it which stale
-    # files to drop. Only the payload is trimmed.
-    $manifest = [Collections.Generic.List[string]]::new()
-    $manifest.Add("schema=dead-air-refined.update/2")
-    $manifest.Add("version=$PortVersion")
-    $manifest.Add("kind=patch")
-    $manifest.Add("base=$($previous.Version)")
-
-    $packed = 0
-    $packedBytes = 0L
-    $totalBytes = 0L
-    Get-ChildItem -LiteralPath $rawOutputRoot -Recurse -File |
-        Where-Object { $_.FullName.Substring($rawOutputRoot.Length + 1) -ne "update-manifest.txt" } |
-        Sort-Object { $_.FullName.Substring($rawOutputRoot.Length + 1) } |
-        ForEach-Object {
-            $relative = $_.FullName.Substring($rawOutputRoot.Length + 1).Replace('\', '/')
-            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            $manifest.Add("$hash`t$($_.Length)`t$relative")
-            $totalBytes += $_.Length
-            if ($previous.Files[$relative] -ne $hash) {
-                $destination = Join-Path $patchOutputRoot $relative.Replace('/', '\')
-                New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
-                Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
-                $packed++
-                $packedBytes += $_.Length
-            }
-        }
-
-    [IO.File]::WriteAllText(
-        (Join-Path $patchOutputRoot "update-manifest.txt"),
-        [string]::Join("`n", $manifest) + "`n",
-        [Text.UTF8Encoding]::new($false)
-    )
-
-    $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source
-    Push-Location $patchOutputRoot
-    try {
-        & $sevenZip a -tzip -mx=9 $patchArchivePath "*"
-        if ($LASTEXITCODE -ne 0) {
-            throw "7-Zip failed with exit code $LASTEXITCODE."
+    $older = @()
+    if ($PreviousReleases) {
+        $older = @(Get-ChildItem -LiteralPath $PreviousReleases -File |
+            Where-Object { $_.Name -match '^Dead-Air-Refined-(\d+\.\d+\.\d+)-Update\.zip$' -and [version]$Matches[1] -lt [version]$PortVersion } |
+            Sort-Object { [version]($_.Name -replace '^Dead-Air-Refined-|-Update\.zip$') } -Descending)
+        if (-not $older) {
+            throw "PreviousReleases holds no Update.zip older than ${PortVersion}: $PreviousReleases"
         }
     }
-    finally {
-        Pop-Location
+    $arguments = @((Join-Path $PSScriptRoot "update_pack.py"), "--tool", (Join-Path $runtimeRoot "GrizzlyDelta.exe"),
+        "engine", "--archive", $archivePath, "--out", $packPath)
+    foreach ($archive in $older | Select-Object -First $PackBases) {
+        $arguments += "--base", $archive.FullName
     }
-
-    [pscustomobject]@{
-        Path = $patchArchivePath
-        Base = $previous.Version
-        PackedFiles = $packed
-        TotalFiles = $manifest.Count - 4
-        PackedMB = [math]::Round($packedBytes / 1MB, 1)
-        FullMB = [math]::Round($totalBytes / 1MB, 1)
+    foreach ($archive in $older) {
+        $pack = [IO.Path]::ChangeExtension($archive.FullName, ".pack")
+        if (Test-Path -LiteralPath $pack) {
+            $arguments += "--older-pack", $pack
+        }
+    }
+    & python @arguments | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw "The update pack was not built."
     }
 }
 
@@ -475,14 +308,6 @@ function Build-CompatibilityArchive {
 if ($CompatibilityArchiveOnly) {
     Build-CompatibilityArchive
     Get-Item -LiteralPath $compatibilityArchive
-    return
-}
-
-if ($PatchOnly) {
-    if (-not (Test-Path -LiteralPath $rawOutputRoot -PathType Container)) {
-        throw "No payload tree to diff against: $rawOutputRoot"
-    }
-    New-PatchArchive
     return
 }
 
@@ -574,7 +399,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Copy-Item -LiteralPath (Join-Path $repositoryRoot "packaging\dead-air-x64\README_RU.md") -Destination $outputRoot
 New-UpdateArchive
-$patch = New-PatchArchive
+New-UpdatePack
 
 # Published alongside the installers under the name the update client looks for. It is the one
 # release asset a client fetches before deciding anything, so it cannot live only inside a
@@ -584,10 +409,7 @@ Copy-Item -LiteralPath $contentManifestStaged `
 
 $checksumFiles = @(Get-ChildItem -LiteralPath $outputRoot -File)
 if (-not $SkipArchive) {
-    $checksumFiles += Get-Item -LiteralPath $archivePath
-    if ($patch) {
-        $checksumFiles += Get-Item -LiteralPath $patch.Path
-    }
+    $checksumFiles += Get-Item -LiteralPath $archivePath, $packPath
 }
 $checksums = $checksumFiles |
     Sort-Object Name |
@@ -604,8 +426,6 @@ $installerFiles = Get-ChildItem -LiteralPath $outputRoot -File
     InstallerSizeGB = [math]::Round(($installerFiles | Measure-Object Length -Sum).Sum / 1GB, 3)
     FullArchive = if ($SkipArchive) { $null } else { $archivePath }
     FullArchiveSizeMB = if ($SkipArchive) { $null } else { [math]::Round((Get-Item $archivePath).Length / 1MB, 1) }
-    PatchArchive = if ($patch) { $patch.Path } else { $null }
-    PatchBaseVersion = if ($patch) { $patch.Base } else { $null }
-    PatchFiles = if ($patch) { "$($patch.PackedFiles) of $($patch.TotalFiles)" } else { $null }
-    PatchArchiveSizeMB = if ($patch) { [math]::Round((Get-Item $patch.Path).Length / 1MB, 1) } else { $null }
+    Pack = if ($SkipArchive) { $null } else { $packPath }
+    PackSizeMB = if ($SkipArchive) { $null } else { [math]::Round((Get-Item $packPath).Length / 1MB, 1) }
 }

@@ -294,7 +294,10 @@ cannot point a shipped build at an arbitrary server.
 | Rebuild from a revision retired into the cache | The same, with the v1 bundle moved into `content-cache\<sha256>` the way a 1.4-1.5 commit leaves it | Pass, found through `content-state.txt`, rebuilt for the same few kilobytes, committed |
 | Rebuild through dropped connections | `-drop-after 20000` during the rebuild | Pass, completes, still a small fraction of the bundle |
 | Rebuild against a server that ignores `Range` | `-norange` | Pass, falls back to streaming the bundle, verifies and commits |
-| Bundle without a chunk map | The map withheld | Pass, the whole bundle is fetched |
+| A bundle comes packed | `Test-ContentFlow.ps1` (24.12.2026, 1.7.0-dev): a clean fetch of 25 MB with a pack beside every bundle | Pass, 86 % of the bytes are sent, every bundle has its hash |
+| Rebuild out of the pack | The v2 of the row *Rebuild from the revision in `database\`* with its pack | Pass: 130 834 of 10 035 653 bytes, all of the pack, the map not asked for |
+| A pack that is missing or damaged | The pack withheld; every 512th byte of its frames changed | Pass: rebuilt by the chunk map; the bundle itself is read and verified |
+| Bundle without a pack and a chunk map | Both withheld | Pass, the whole bundle is fetched |
 | What a 1.5.0 player would fetch of the 1.6.0 content | Chunk maps of the 26 bundles of 1.6.0 against the 1.4.0 revisions of their slots, both cut by `GrizzlyDelta.exe` | 6 125 of 6 633 MB (92 %): 1.6.0 replaced nearly every texture set, and eight slots are new. `textures_05` costs 1.3 of 334 MB, `meshes_00` 13 of 51 MB, `textures_13` 106 of 182 MB |
 | Install-time fetch outlasting the start grace | `Test-InstallerContentFetch.ps1`: silent `Setup.exe` over a skeleton of an original installation, asset mock throttled to 512 KB/s so the fetch runs well past the wizard's ten-second start grace | Case 3 passed on the 1.4.1-labelled build of this code; cases 1 and 2 were refused by Setup's own game mutex because a probe engine was up at the time, and the rerun was not made - the user's own installer runs stand in for them |
 | Fetcher left by an earlier attempt | The same Setup started while a fetcher holds the liveness mutex mid-download | Not rerun, see the row above |

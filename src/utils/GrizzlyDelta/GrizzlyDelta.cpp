@@ -1,31 +1,46 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-// Cuts the chunk map published beside a content bundle. A release-time tool, never shipped to a
-// player.
+// The release-time side of the updates, never shipped to a player: what has to be cut, compared
+// and read exactly the way the clients do it. tools\package\update_pack.py packs what it makes.
 //
-//   GrizzlyDelta.exe --chunk-map <bundle.xdb0> <out.chunks>
+//   GrizzlyDelta.exe --chunk-map <file> <out.chunks>
+//       The file's content-defined chunks - length and hash, nothing else (ContentChunks.h).
 //
-// The map lists the bundle's content-defined chunks - length and hash, nothing else. A client
-// cuts whatever revision of the slot it already holds with the same function
-// (ContentChunks::NextBoundary), finds every chunk it has, and fetches only the rest of the
-// published bundle by range: the delta between any two revisions, without anything published
-// per pair of them.
+//   GrizzlyDelta.exe --image-patch <old program> <new program> <out>
+//       The streams of a patch between two builds of a program (ImagePatch.h): a u32 length per
+//       stream, then the streams, unpacked. Exit code 5: not worth or not able to be patched so.
+//
+//   GrizzlyDelta.exe --check-pack <pack> [folder]...
+//       Makes every file the pack's own records make, with the clients' code, out of the files
+//       found under the folders, and compares its hash.
+//
+//   GrizzlyDelta.exe --update <base url> <version> <installed version> <game folder> <cache folder> <out.zip>
+//       Takes an update the way the game does: <base url>/<version>/<asset>. The sizes and digests
+//       GitHub would say come from <base url>/<version>/assets.txt, a line "<sha256> <size> <name>" each.
 //
 // Exits non-zero on failure.
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <map>
+#include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <bcrypt.h>
 
+#include "ImageDiff.h"
 #include "xrContentSync/ContentChunks.h"
+#include "xrContentSync/ContentHash.h"
+#include "xrContentSync/EngineUpdate.h"
 
 #pragma comment(lib, "bcrypt.lib")
 
@@ -95,20 +110,200 @@ bool sha256(const void* data, std::uint64_t size, std::string& hex)
     }
     return ok;
 }
+
+int image_patch(wchar_t** argv)
+{
+    Mapping before;
+    Mapping after;
+    if (!before.Open(argv[0]) || !after.Open(argv[1]))
+    {
+        std::fwprintf(stderr, L"could not read the programs\n");
+        return 3;
+    }
+    ImagePatch::Streams streams;
+    std::string error;
+    if (!ImageDiff::Make({before.data, static_cast<std::size_t>(before.size)}, {after.data, static_cast<std::size_t>(after.size)},
+            streams, error))
+    {
+        std::fwprintf(stderr, L"no patch: %hs\n", error.c_str());
+        return 5;
+    }
+    std::ofstream out(argv[2], std::ios::binary | std::ios::trunc);
+    for (const std::vector<std::uint8_t>& stream : streams)
+    {
+        const std::uint32_t size = static_cast<std::uint32_t>(stream.size());
+        out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    }
+    for (const std::vector<std::uint8_t>& stream : streams)
+        out.write(reinterpret_cast<const char*>(stream.data()), static_cast<std::streamsize>(stream.size()));
+    out.close();
+    return out.fail() ? 6 : 0;
+}
+
+bool read_file(const std::filesystem::path& path, std::vector<std::uint8_t>& bytes)
+{
+    Mapping file;
+    if (!file.Open(path.wstring()))
+        return false;
+    bytes.assign(file.data, file.data + file.size);
+    return true;
+}
+
+std::string hex_of(std::span<const std::uint8_t> bytes)
+{
+    std::string text;
+    for (const std::uint8_t byte : bytes)
+        (text += "0123456789abcdef"[byte >> 4]) += "0123456789abcdef"[byte & 15];
+    return text;
+}
+
+int check_pack(int count, wchar_t** argv)
+{
+    std::map<std::string, std::filesystem::path> files;
+    const std::atomic_bool never{};
+    for (int index = 1; index != count; ++index)
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(argv[index]))
+            if (entry.is_regular_file())
+                files.emplace(ContentHash::File(entry.path().wstring(), never), entry.path());
+
+    Mapping pack;
+    UpdatePack::Index index;
+    std::string error = "the head is damaged";
+    std::uint32_t packed = 0;
+    std::uint32_t unpacked = 0;
+    if (!pack.Open(argv[0]) || pack.size < UpdatePack::HeadBytes ||
+        !UpdatePack::ParseHead({pack.data, UpdatePack::HeadBytes}, packed, unpacked) || packed > pack.size - UpdatePack::HeadBytes ||
+        !UpdatePack::ParseIndex({pack.data + UpdatePack::HeadBytes, packed}, unpacked, pack.size, index, error))
+    {
+        std::fwprintf(stderr, L"the pack cannot be read: %hs\n", error.c_str());
+        return 4;
+    }
+
+    std::size_t checked = 0;
+    for (const UpdatePack::Record& record : index.records)
+    {
+        if (record.source)
+            continue;
+        const UpdatePack::Bytes data(pack.data + record.offset, static_cast<std::size_t>(record.packed));
+        std::vector<std::uint8_t> made;
+        bool ok = false;
+        error.clear();
+        if (record.way == UpdatePack::Way::Chunks)
+        {
+            // Each frame against the key of its chunk; the whole against the file's hash.
+            UpdatePack::Chunks chunks;
+            ContentHash::Stream digest;
+            ok = digest.Open() && UpdatePack::ParseChunks(record, data, pack.size, chunks, error);
+            for (std::size_t chunk = 0; ok && chunk != chunks.map.chunks.size(); ++chunk)
+            {
+                made.resize(chunks.map.chunks[chunk].length);
+                ok = UpdatePack::Unpack({pack.data + chunks.places[chunk],
+                         static_cast<std::size_t>(chunks.places[chunk + 1] - chunks.places[chunk])}, made) &&
+                    ContentHash::Buffer(made.data(), made.size()).starts_with(hex_of(chunks.map.chunks[chunk].key)) &&
+                    digest.Append(made.data(), made.size());
+            }
+            ok = ok && digest.Finish() == record.target;
+        }
+        else
+        {
+            std::vector<std::uint8_t> base;
+            const auto from = files.find(record.from);
+            if (!record.from.empty() && (from == files.end() || !read_file(from->second, base)))
+            {
+                std::fwprintf(stderr, L"%hs: the file it starts from is not under the folders\n", record.from.c_str());
+                return 4;
+            }
+            ok = UpdatePack::Make(record, data, base, made, error) && ContentHash::Buffer(made.data(), made.size()) == record.target;
+        }
+        if (!ok)
+        {
+            std::fwprintf(stderr, L"%hs does not come out: %hs\n", record.target.c_str(), error.c_str());
+            return 4;
+        }
+        ++checked;
+    }
+    std::wprintf(L"%zu record(s) checked\n", checked);
+    return 0;
+}
+
+int update(wchar_t** argv)
+{
+    const std::atomic_bool never{};
+    const std::string base = HttpClient::Narrow(argv[0]);
+    const std::string version = HttpClient::Narrow(argv[1]);
+    const auto address = [&](const std::string& tag, const std::string& asset)
+    { return HttpClient::Widen(base + "/" + tag + "/" + asset); };
+
+    std::string error;
+    std::string list;
+    HttpClient::Session session;
+    HttpClient::Request request;
+    char buffer[4096];
+    std::uint32_t read = 0;
+    if (!request.Send(session, address(version, "assets.txt"), 0, 0, error) || request.Status() != 200)
+    {
+        std::fwprintf(stderr, L"no list of assets\n");
+        return 3;
+    }
+    while (request.Read(buffer, sizeof(buffer), read) && read)
+        list.append(buffer, read);
+
+    EngineUpdate::Release release{.version = version, .elsewhere = address};
+    std::istringstream lines(list);
+    for (EngineUpdate::Asset asset; lines >> asset.sha256 >> asset.size >> asset.name;)
+    {
+        asset.url = address(version, asset.name);
+        if (asset.name.ends_with("-Update.zip"))
+            release.archive = asset;
+        else if (asset.name.ends_with("-Update.pack"))
+            release.pack = asset;
+    }
+
+    std::atomic<std::uint64_t> fetched{};
+    EngineUpdate work(release, argv[3], argv[4]);
+    if (!work.Prepare(never, error))
+    {
+        std::wprintf(L"whole archive: %hs\n", error.c_str());
+        if (!work.FetchWhole(argv[5], fetched, never, error))
+        {
+            std::fwprintf(stderr, L"failed: %hs\n", error.c_str());
+            return 6;
+        }
+        std::wprintf(L"fetched %llu\n", fetched.load());
+        return 0;
+    }
+    std::wprintf(L"%zu of %zu file(s) differ, %llu byte(s) to fetch\n%hs\n", work.Differing(), work.Declared(),
+        work.DownloadBytes(), work.Describe().c_str());
+    std::string digest;
+    if (work.Build(HttpClient::Narrow(argv[2]), argv[5], digest, fetched, never, error) != EngineUpdate::Result::Done)
+    {
+        std::fwprintf(stderr, L"failed after %llu: %hs\n", fetched.load(), error.c_str());
+        return 6;
+    }
+    std::wprintf(L"fetched %llu, archive %hs\n", fetched.load(), digest.c_str());
+    return 0;
+}
 }
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 4 || std::wstring_view(argv[1]) != L"--chunk-map")
+    const std::wstring_view mode = argc > 1 ? argv[1] : L"";
+    if (mode == L"--image-patch" && argc == 5)
+        return image_patch(argv + 2);
+    if (mode == L"--check-pack" && argc > 2)
+        return check_pack(argc - 2, argv + 2);
+    if (mode == L"--update" && argc == 8)
+        return update(argv + 2);
+    if (mode != L"--chunk-map" || argc != 4)
     {
-        std::fwprintf(stderr, L"usage: GrizzlyDelta --chunk-map <bundle.xdb0> <out.chunks>\n");
+        std::fwprintf(stderr, L"usage: GrizzlyDelta --chunk-map | --image-patch | --check-pack | --update (see GrizzlyDelta.cpp)\n");
         return 2;
     }
 
     Mapping bundle;
     if (!bundle.Open(argv[2]))
     {
-        std::fwprintf(stderr, L"could not read the bundle: %s\n", argv[2]);
+        std::fwprintf(stderr, L"could not read the file: %s\n", argv[2]);
         return 3;
     }
 

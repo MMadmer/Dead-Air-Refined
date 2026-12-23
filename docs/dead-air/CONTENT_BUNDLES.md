@@ -43,7 +43,7 @@ Code, one implementation per job:
 
 | Component | Role |
 | --- | --- |
-| `src/xrContentSync/*` | The shared core: manifest parser, hashing, state files, resolver, downloader, commit, chunk maps. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
+| `src/xrContentSync/*` | The shared core: manifest parser, hashing, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
 | `src/xrGame/ui/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
 | `src/xrGame/ui/UIContentWnd.{h,cpp}` | The download dialog. |
@@ -395,9 +395,9 @@ loudly instead of half-succeeding at five gigabytes.
 
 `ContentDownload::Fetch` downloads every job that is not already cached, verifies it, and
 leaves it at `content-cache\<sha256>`. It installs nothing. Before the first byte it works out
-what each job will actually move - a bundle with a local revision of its slot is rebuilt rather
-than downloaded (*Chunk maps* below) - so the total it reports is the real one; while it works
-that out it reports `planning` instead of a byte count.
+what each job will actually move - a bundle comes packed, and with a local revision of its slot
+only what differs of it (*Packs and chunk maps* below) - so the total it reports is the real one;
+while it works that out it reports `planning` instead of a byte count.
 
 - URL: `https://github.com/<pinned repo>/releases/download/<release-tag>/<asset>`. No
   `api.github.com` call at all, which sidesteps the API response cap, the request budget and
@@ -462,7 +462,7 @@ One exception: the previous revision of a slot whose replacement did not arrive 
 `database\`. It is what the next repair rebuilds that slot from, and in the cache, under a bare
 hash, nothing would say which slot it was; the mount gate refuses it meanwhile, as a notice. A
 commit by a client before 1.6.0 has no such exception, which is why a rebuild also looks for
-retired revisions in the cache through the state file (*Chunk maps*).
+retired revisions in the cache through the state file (*Packs and chunk maps*).
 
 Afterwards the state cache is updated with what this pass actually read, and the latch is
 cleared only if a fresh hashing resolve says there is nothing outstanding.
@@ -485,7 +485,7 @@ predecessor, so a reverted update costs nothing to put back.
 The cache directory carries a `README.txt` in both the installer's and the fetcher's wording,
 so an abandoned install does not orphan gigabytes in a directory nobody can identify.
 
-## Chunk maps
+## Packs and chunk maps
 
 A content release usually changes a handful of files inside one large bundle. Without some form
 of delta every player re-downloads the whole bundle for a small edit, which at gigabytes of
@@ -494,8 +494,33 @@ client builds that delta itself, out of the published bundle, by HTTP range: not
 per pair of releases, and a player who skipped five releases downloads what differs between the
 revision they hold and the one they want - not five deltas, and not the whole bundle.
 
-Every bundle is published with its chunk map, `<bundle>.chunks`, under the same release tag
-(`src/xrContentSync/ContentChunks.{h,cpp}`):
+Every bundle is published with two companions under the same release tag, both read by range and
+neither named by the manifest:
+
+- `<bundle>.pack`, from 1.7.0 on: the bundle's chunks, each packed with Zstandard, and the table of
+  them. This is what a client of 1.7.0 reads, for a bundle it has no revision of as well: the
+  textures and models of a bundle lie in it unpacked, since the game maps them, and need not travel
+  that way. The layout is the update pack's (`src/xrContentSync/UpdatePack.h`, `AUTO_UPDATE.md`
+  *The update pack*) with one file, the bundle, and one way to it, `chunks`: a row of the table is
+  `{ u32 length; u32 packed; u8[16] first half of the chunk's SHA-256 }`, the frames follow it in
+  order, and a chunk that does not get smaller lies as it is.
+- `<bundle>.chunks`, from 1.6.0 on: the chunk map, for the clients of 1.6 and for a bundle without a
+  pack. What it says to fetch is fetched out of the bundle itself.
+
+A bundle of an earlier release gets its pack with the next content publication, under its own tag:
+a new asset beside the ones that are there. The client asks for the pack first, then for the map,
+and with neither fetches the bundle whole. What a pack weighs, measured on five bundles of the
+content of 24.12.2026:
+
+| Bundle | Bytes | Its pack |
+| --- | --- | --- |
+| `textures_03` | 972 248 099 | 781 597 177 |
+| `textures_23` | 328 695 852 | 236 111 480 |
+| `meshes_03` | 114 941 313 | 83 433 305 |
+| `sounds_00` | 4 796 198 | 4 414 455 |
+| `anims_00` | 452 478 | 52 209 |
+
+The chunk map (`src/xrContentSync/ContentChunks.{h,cpp}`):
 
 ```text
 u8[8] "DARCHUNK" | u32 version = 1 | u32 minimum, average, maximum chunk
@@ -516,25 +541,24 @@ hash was, since it records every bundle a pass has read, and a revision is taken
 the file is present at the recorded size. That is the path after an update by a client before
 1.6.0, whose commit retires the old revisions even when the new ones did not arrive.
 
-The local revisions are cut the same way and every chunk of the map is looked up by its key and
+The local revisions are cut the same way and every chunk of the table is looked up by its key and
 length. The target is then laid down in order as runs: copied out of a local file, or fetched by
-`Range` from the published bundle. Fetched runs closer together than 64 KiB are merged, gap and
-all, and that gap is widened until a bundle needs at most 256 requests. The storage URL the first
-request was redirected to is reused for the rest. A rebuild is taken only when it fetches less
-than 80 % of what is left of the bundle; past that one streaming request is simpler and barely
-larger.
+`Range` from the pack, or without one from the bundle. Fetched runs closer together than 64 KiB are
+merged, gap and all, and that gap is widened until a bundle needs at most 256 requests. The storage
+URL the first request was redirected to is reused for the rest. By a chunk map a rebuild is taken
+only when it fetches less than 80 % of what is left of the bundle; past that one streaming request
+is simpler and barely larger.
 
 The rebuild writes the same `content-cache\<sha256>.part` in the same order the streaming path
 does, and feeds the same running digest, so everything after it is unchanged: resume (a part is a
 prefix of the target however it was produced), the length check, the hash check, the rename. A
-local file that changed under the plan, or a server that answers a ranged request with `200`,
-hands the rest of the bundle to the streaming path from where the rebuild stopped. A rebuilt
-bundle whose hash does not match is retried once, streamed whole.
+local file that changed under the plan, a packed chunk that does not come out, or a server that
+answers a ranged request with `200`, hands the rest of the bundle to the streaming path from where
+the rebuild stopped. A rebuilt bundle whose hash does not match is retried once, streamed whole.
 
-The map is neither trusted nor named by the manifest. It only says where to look: a wrong or
-hostile map costs a wasted download, never a file that gets installed, because what is installed
-is what matched the manifest's hash. A missing map - every bundle published before 1.6.0 - means
-the bundle is fetched whole, as it always was. What a base yields is kept per process by path,
+Neither the pack nor the map is trusted. They only say where to look: a wrong or hostile one costs
+a wasted download, never a file that gets installed, because what is installed is what matched the
+manifest's hash. What a base yields is kept per process by path,
 size and write time, so the update check's estimate (`ContentDownload::Estimate`) and the fetch
 that follows it read each base once.
 
@@ -807,8 +831,10 @@ It hashes the source in parallel, assigns each first-level directory to a group 
 cached bundle when that digest already has one. Reuse is what keeps an unchanged bundle free
 across releases; `-AllowRepack` forces packing and exists for diagnosis only. Every
 bundle's chunk map is cut once, by `GrizzlyDelta.exe --chunk-map` (`-DeltaTool`, built by the
-ordinary engine build into `bin\x64\Release\`), and kept in the cache beside it as
-`<bundle>.chunks`.
+ordinary engine build into `bin\x64\Release\`), and its pack is made once, by
+`update_pack.py bundle` (Python with the `zstandard` package), which has the client's code make the
+bundle out of it before it is kept. Both stay in the cache beside the bundle as `<bundle>.chunks`
+and `<bundle>.pack`.
 
 **Never delete the bundle cache.** It is what makes an unchanged bundle free, and a repack
 reproduces the published bytes only from exactly the files they were packed from.

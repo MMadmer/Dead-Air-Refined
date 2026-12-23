@@ -23,9 +23,21 @@ target_sources(xrContentSync PRIVATE
     ContentResolver.h
     ContentState.cpp
     ContentState.h
+    EngineUpdate.cpp
+    EngineUpdate.h
+    HttpClient.cpp
+    HttpClient.h
+    ImagePatch.cpp
+    ImagePatch.h
+    RangeStore.cpp
+    RangeStore.h
+    UpdatePack.cpp
+    UpdatePack.h
 )
 
 target_include_directories(xrContentSync PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+target_link_libraries(xrContentSync PRIVATE zstd_decoder ZLIB::ZLIBSTATIC)
 
 set_target_properties(xrContentSync PROPERTIES
     FOLDER "xrContentSync"

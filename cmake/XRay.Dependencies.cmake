@@ -115,6 +115,7 @@ foreach(_license
     "Microsoft DirectX Shader Compiler (dxcompiler.dll)|dxc/LICENSE-MS.txt"
     "DirectX Shader Compiler: LLVM|dxc/LICENSE-LLVM.txt"
     "DirectX Shader Compiler: MIT|dxc/LICENCE-MIT.txt"
+    "Zstandard, decoder|zstd/LICENSE"
 )
     string(REPLACE "|" ";" _license "${_license}")
     list(GET _license 0 _title)
