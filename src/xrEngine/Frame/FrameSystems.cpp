@@ -45,7 +45,8 @@ void run_console()
 void run_scheduler()
 {
     if (g_pWorld && g_pWorld->bReady && !Device.Paused())
-        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0);
+        // (A replay takes every turn: how many fit into the time is the machine's, not the game's.)
+        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0 || CTimerBase::FrameClockActive());
 }
 
 void run_world()
@@ -88,6 +89,8 @@ constexpr System systems[]{
     {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
     {"editor", Phase::Interface, [] { Device.editor().OnFrame(); }, Data::Clock | Data::Devices, thinking | Data::Weather},
     {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
+    {"particles", Phase::Interface, [] { g_pGamePersistent->UpdateParticles(); }, Data::Clock | Data::Weather | Data::Objects,
+        Data::Picture},
 
     {"picture", Phase::Render, [] { Device.DoRender(); },
         Data::Clock | Data::Weather | Data::Objects | Data::Tracers | Data::View | Data::Windows,

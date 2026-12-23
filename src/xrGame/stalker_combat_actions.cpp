@@ -44,6 +44,7 @@
 #include "stalker_animation_manager.h"
 #include "hit_memory_manager.h"
 #include "level_path_manager.h"
+#include "ai_trace.h"
 
 const float TEMP_DANGER_DISTANCE = 5.f;
 const u32 TEMP_DANGER_INTERVAL = 120000;
@@ -575,7 +576,7 @@ void CStalkerActionTakeCover::execute()
 
 CStalkerActionLookOut::CStalkerActionLookOut(CAI_Stalker* object, LPCSTR action_name) : inherited(object, action_name)
 {
-    m_crouch_look_out_random.seed(u32(CPU::QPC() & 0xffffffff));
+    m_crouch_look_out_random.seed(AiTrace::seed());
     m_last_change_time = 0;
 }
 

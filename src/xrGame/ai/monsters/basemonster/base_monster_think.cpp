@@ -24,6 +24,7 @@ void CBaseMonster::Think()
     // Обновить память
     START_PROFILE("Base Monster/Think/Update Memory");
     UpdateMemory();
+    update_enemy_accessible_and_at_home_info();
     STOP_PROFILE;
 
     // Обновить сквад
