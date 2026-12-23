@@ -90,7 +90,7 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
       m_angle_speed(speed_1),
       m_Font(pSettings->r_string(DEMO_RECORD_HELP_FONT, "shader"), GetFontTexName(DEMO_RECORD_HELP_FONT))
 {
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 
     stored_red_text = g_bDisableRedText;
     g_bDisableRedText = true;
@@ -155,7 +155,7 @@ CDemoRecord::~CDemoRecord()
     }
     g_bDisableRedText = stored_red_text;
 
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
 }
 
 // +X, -X, +Y, -Y, +Z, -Z

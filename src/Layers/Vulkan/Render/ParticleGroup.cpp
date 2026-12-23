@@ -457,7 +457,7 @@ CParticleGroup::CParticleGroup()
 
 CParticleGroup::~CParticleGroup()
 {
-    // Lua finalizers on seqParallel workers destroy groups while a render task can still be walking
+    // Lua finalizers on a worker beside the picture destroy groups while a render task can still be walking
     // the same items (script_gc runs concurrently with DoRender) - same race family 1.3.4 fixed.
     ScopeLock lock{ &render_lock };
     // Msg ("!!! destroy PG");

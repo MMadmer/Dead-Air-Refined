@@ -116,7 +116,7 @@ bool da_snow_stamp_add(const SSnowStamp& stamp);
 // How many more stamps this frame's list takes now (thread-safe; others may add meanwhile).
 u32 da_snow_stamps_room();
 const xr_vector<SSnowStamp>& da_snow_stamps();       // the previous frame's complete list
-void da_snow_stamps_publish();                       // once per frame (device.cpp, by FrameMove)
+void da_snow_stamps_publish();                       // once per frame (Frame/FrameSystems.cpp)
 
 // CPU replica of the season snow (no trails): depth (m) and the snow surface y at a world position.
 float da_snow_depth_at(float x, float z);

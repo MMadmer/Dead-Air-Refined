@@ -10,6 +10,7 @@
 #include "alife_update_manager.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
+#include "frame_systems.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
 #include "alife_spawn_registry.h"
@@ -70,7 +71,7 @@ CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
 CALifeUpdateManager::~CALifeUpdateManager()
 {
     shedule_unregister();
-    Device.remove_from_seq_parallel(MakeDelegate<&CALifeUpdateManager::update>(this));
+    GameFrame::offline_life.cancel<&CALifeUpdateManager::update>(this);
 }
 
 float CALifeUpdateManager::shedule_Scale() const
@@ -120,7 +121,7 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 
     if (!m_first_time && g_mt_config.test(mtALife))
     {
-        Device.add_to_seq_parallel(MakeDelegate<&CALifeUpdateManager::update>(this));
+        GameFrame::offline_life.add<&CALifeUpdateManager::update>(this);
         return;
     }
 
