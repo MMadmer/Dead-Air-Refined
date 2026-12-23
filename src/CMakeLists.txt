@@ -1,3 +1,12 @@
+# The engine's files are compiled in batches, each batch one unit: the headers are read once for ten files. What two files
+# of a batch call the same is an error of the compiler: rename one of them, or list the file in SKIP_UNITY_BUILD_INCLUSION.
+option(XRAY_UNITY_BUILD "Compile the engine's files in batches" ON)
+set(CMAKE_UNITY_BUILD ${XRAY_UNITY_BUILD})
+set(CMAKE_UNITY_BUILD_BATCH_SIZE 10)
+if (XRAY_UNITY_BUILD)
+    add_compile_options(/bigobj)
+endif()
+
 add_subdirectory(utils)
 add_subdirectory(Layers)
 add_subdirectory(xr_3da)
@@ -14,3 +23,4 @@ add_subdirectory(xrPhysics)
 add_subdirectory(xrScriptEngine)
 add_subdirectory(xrSound)
 add_subdirectory(xrVoxel)
+add_subdirectory(tests)

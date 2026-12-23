@@ -1,0 +1,141 @@
+# Grizzly: the architecture of the engine
+
+The target the engine is built to and the rules that keep it there. A change of the architecture is a change of this
+document first. What a subsystem is inside is its own document (`ENGINE_SURFACE.md` lists them); what is measured is in
+`OPTIMIZATION_PLAN.md`; what may never change for old mods and saves is in `PROJECT_RULES.md` and
+`SAVE_COMPATIBILITY.md`.
+
+## 1. Principles
+
+1. **One program of modules.** Every module is an object library linked into `xrEngine.exe`: a boundary costs nothing at
+   run time, because link-time code generation sees through it. A module has a small set of public headers and one owner
+   for every piece of state.
+2. **Data goes down, events come up.** A lower module never names a higher one. It gives interfaces, handles and event
+   lists; the higher module reads and reacts.
+3. **The frame is declared.** What runs when, on which thread and over which data is a table that is checked at start, not
+   the order of registrations.
+4. **Nothing waits on the game thread** for a disk, a decoder, a compiler or a device.
+5. **References are handles.** What one object keeps of another is a handle with a generation that answers null when the
+   other is gone. A raw pointer lives within one function or one phase.
+6. **"Up" belongs to a body, not to the world.** Movement, animation, navigation, cameras and sensors take the frame of
+   the body (`src/Common/world/BodyFrame.h`).
+7. **A new kind of thing is data and a part**, not a class with casts in thirty files: a creature, a vehicle, a weapon
+   mount, an anomaly are put together from parts and described by a section.
+8. **Old content is untouched.** Class ids, sections, Lua names, callback order, save formats and file formats hold. New
+   state goes into the extension save; a new way of doing an old thing answers the same questions.
+9. **One way of doing a thing.** What is replaced is removed in the same change: no second path, no switch, no fallback.
+10. **Every gain is taken**, small ones too, when it costs nothing elsewhere. A claim of a gain comes with how it was
+    measured.
+
+11. **Windows is a platform, not the engine.** Windows 10 and later is what the game ships for; the engine is written so
+   that Linux is a second implementation of one layer (section 8), never a rewrite.
+
+## 2. Layers
+
+Each layer includes only what stands above it in this list. `tools/check/layers.py` holds the rule over the `#include`
+lines, with a list of old violations that may only shrink.
+
+| Layer | Modules | Holds |
+|---|---|---|
+| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log) | jobs, arenas, handles, clocks, random streams |
+| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync` | the virtual file system, asynchronous reads, atomic writes |
+| services | `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
+| scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
+| simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
+| kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
+| world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
+| presentation | `Layers/Vulkan`, `xrUICore` | pictures; reads snapshots, writes nothing back into the simulation |
+| game | `xrServerEntities`, `xrGame` | rules, content, Lua |
+| program | `xr_3da`, `src/tests` | the entry points |
+
+The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
+scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
+frame (`Deferred`: the table of passes).
+
+## 3. The frame
+
+The phases of a frame, in order. A system says its phase, the data it reads and writes, and its thread
+(`src/xrEngine/Frame/FrameSchedule.h`); two systems that may overlap in time and touch the same data without an order
+between them stop the start with both names.
+
+| Phase | What happens |
+|---|---|
+| Input | devices are pumped to the last event; the player's command of the frame is made |
+| Time | the clock, the console, the streams' finished work, the weather snapshot |
+| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
+| Objects | the objects' frame update: weapons, timers, animation state |
+| PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
+| Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
+| PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
+| Pose | skeletons are evaluated by jobs from the published states: layers, limbs, bounds, palettes |
+| Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
+| Render | the picture is recorded from what was published |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
+| End | destroyed objects are freed, queues are swapped |
+
+## 4. Jobs
+
+`TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
+every core; a wait runs only work of its own group. **Background**: loading, encoding, baking, compiling, on threads of
+low priority that a frame never waits for. A task is named, is referred to by a handle with a generation, and may be the
+continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
+Lua runs on the thread that owns it.
+
+## 5. The contracts of moving things
+
+`src/Common/world`, headers only, no classes of the game:
+
+- `BodyFrame` - position, up, forward, velocity and what the body stands on. The default is a walker on the ground, and
+  its numbers are the old ones.
+- `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
+- `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
+- `ObjectHandle` - an object's id with its generation; `ObjectRef<T>` (`xrEngine`) resolves it.
+
+**A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
+navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
+flight, a graph of surfaces for crawlers, clearances for vehicles - answer the same queries with the same tickets and
+hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
+
+**A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
+to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
+turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+
+**A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
+creature) that says where the muzzle is, how it moves and who answers for the shot.
+
+## 6. Data
+
+- **Definitions are built once** from configs into immutable typed tables; a frame reads no config.
+- **Assets are asked for by a handle** and arrive; a thing that is not there yet has a stand-in, never a wait.
+- **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
+  again when it is missing.
+- **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
+
+## 7. Proof
+
+`GrizzlyTests` (`src/tests`) links the engine's own objects and runs without a window: a suite a file, goldens recorded
+from the engine as released under `src/tests/golden`. What must not change - bytes of saves, the names Lua sees, console
+commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
+corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
+
+## 8. Portability
+
+What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, waits on addresses,
+mapped files, atomic renames, the clipboard, processes, the crash filter, the user's folders, code pages) and of SDL
+(windows, input, display modes). A Windows header, type or macro stays inside a `.cpp` of that layer, of the renderer's
+swapchain, or of a service that has no other form (Media Foundation, the installer). The rules for everything else:
+
+- **Paths** are written with one case and compared without case, because old content mixes both; the virtual file system
+  resolves a name to the real one through its index. New code joins with `/` or the `Path` helpers and never compares a
+  path by bytes. An `#include`, of C++ or HLSL, is written with `/` and in the case of the file on the disk.
+- **Text** the game reads (scripts, configs, string tables) is Windows-1251 and stays so: it is converted by the engine's
+  own table, never by the system's locale. File names and everything the engine writes for itself are UTF-8 inside and
+  become the system's form in the platform layer.
+- **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `__try`,
+  `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
+  Code is standard C++23 that Clang compiles too.
+- **Libraries** are ones that exist on both systems: SDL3, Vulkan, OpenAL Soft, Jolt, LuaJIT, mimalloc, zstd, Ogg/Vorbis.
+  A Windows-only one stands behind an interface with the reason written beside it.
+- **Shaders** are HLSL compiled by DXC to SPIR-V, which is the same on both; nothing in them or in their build depends on
+  a slash, a case or a drive.
+- **What crosses to the disk** - saves, caches, archives - is little-endian with fixed sizes and no `wchar_t`.

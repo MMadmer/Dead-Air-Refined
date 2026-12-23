@@ -15,21 +15,8 @@ set_property(SOURCE resource.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_SOURCE_D
 
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT xr_3da)
 
-set(_program_modules
-    xrCore
-    xrCDB
-    xrMaterialSystem
-    xrSound
-    xrScriptEngine
-    xrEngine
-    xrParticles
-    xrPhysics
-    xrAICore
-    xrUICore
-    xrRender
-    xrGame
-    xrContentSync
-)
+include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
+set(_program_modules ${XRAY_PROGRAM_MODULES})
 
 # The Release program is laid out by a profile of the game at work: which branches are taken, what is called where, what
 # hardly ever runs. xr_3da_counted is the same program with counters in it; tools/build/train_profile.ps1 plays with it and
