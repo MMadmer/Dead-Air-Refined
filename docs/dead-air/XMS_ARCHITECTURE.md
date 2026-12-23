@@ -844,10 +844,10 @@ it at the next load.
 7. **What a module brings stays out of `.scop`, and a module that is away is kept.** A module's
    ALife objects (its sections, sections of the game whose `class` it changed, its spawn layer,
    its levels, what it declared, what is inside them, squads with their members) are written by
-   the object scheduler into the `.scov` family `0x584F0000|ns`, an inert placeholder holding
+   the objects' snapshot into the `.scov` family `0x584F0000|ns`, an inert placeholder holding
    each id in `.scop`; what the game's objects carry of its data (an ammo index past the base
    list, its upgrades) goes to `0x5845|ns`; `XMK1` names the absent modules a save keeps
-   (`XmsSaves` in `xms_game.cpp`, hooks in `alife_object_registry.cpp::continue_save` and
+   (`XmsSaves` in `xms_game.cpp`, hooks in `alife_object_snapshot.cpp` and
    `alife_storage_manager.cpp::load`). The placeholders carry the save's transaction id, the
    lineage: a `.scop` the base game saved finds the `.scov` of its lineage among the saves. A
    module that is gone or switched off at load is reported

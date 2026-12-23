@@ -35,6 +35,7 @@ public:
     virtual void load(IReader& input_packet);
     virtual BOOL net_SaveRelevant();
     virtual void net_Relcase(IGameObject* object);
+    bool hears_farewells();
     void set_object(CScriptBinderObject* object);
     IC CScriptBinderObject* object();
 };

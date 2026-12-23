@@ -1,35 +1,8 @@
 #pragma once
 
-#include <atomic>
-
-struct OggVorbis_File;
-
-enum class SoundFormat : u8
-{
-    Unknown,
-    PCM,
-    Float32,
-};
-
-struct SoundDataInfo
-{
-    SoundFormat format{};
-    u16         channels{};       // number of channels (i.e. mono, stereo...)
-    u32         samplesPerSec{};  // sample rate
-    u32         avgBytesPerSec{}; // for buffer estimation
-    u16         blockAlign{};     // block size of data
-    u16         bitsPerSample{};  // number of bits per sample of mono data
-    u32         bytesPerBuffer{}; // target buffer size
-};
-
-struct SoundSourceInfo
-{
-    float baseVolume{ 1.0f };
-    float minDist   { 1.0f };
-    float maxDist   { 300.0f };
-    float maxAIDist { 300.0f };
-    u32   gameType  {};
-};
+#include "Sound.h"
+#include "SoundCache.h"
+#include "SoundCatalog.h"
 
 // The streamer mode's word on one source, asked the first time the mode is on when it starts (SoundRender_Rights.cpp)
 // and kept: a name is matched once.
@@ -41,67 +14,30 @@ struct SoundStreamerWord
         Free,
         Copyrighted, // with `instead`, a replacement plays in its place; without, it does not play
     };
-    std::atomic<u8> state{Unasked};
+    std::atomic<u8> state{ Unasked };
     std::atomic<class CSoundRender_Source*> instead{};
-
-    SoundStreamerWord() = default;
-    SoundStreamerWord(SoundStreamerWord&& other) noexcept : state(other.state.load()), instead(other.instead.load()) {}
-    SoundStreamerWord& operator=(SoundStreamerWord&& other) noexcept
-    {
-        state = other.state.load();
-        instead = other.instead.load();
-        return *this;
-    }
 };
 
+// A sound of the game: its file and what the file, or a module's description of it, says. It stays for as long as the
+// sound engine does.
 class CSoundRender_Source final : public CSound_source
 {
-    shared_str pname;
-    shared_str fname;
+    shared_str m_path;
+    shared_str m_name;
+    SoundHeader m_header;
 
 public:
     mutable SoundStreamerWord streamer_word;
+    SoundSample sample;
 
-private:
+    // `name`: under $level$ or $game_sounds$, in lower case and without the extension.
+    bool load(pcstr name, SoundCatalog& catalog);
 
-    float fTimeTotal{};
-    u32 dwBytesTotal{};
+    [[nodiscard]] const SoundHeader& header() const { return m_header; }
+    [[nodiscard]] pcstr path() const { return m_path.c_str(); }
 
-    SoundDataInfo m_data_info{};
-    SoundSourceInfo m_info{};
-
-private:
-    void i_decompress(OggVorbis_File* ovf, char* dest, u32 size) const;
-    void i_decompress(OggVorbis_File* ovf, float* dest, u32 size) const; // this overload clamps denormalized sounds
-
-    bool LoadWave(pcstr name);
-
-public:
-    CSoundRender_Source() noexcept = default;
-    ~CSoundRender_Source() override;
-
-    CSoundRender_Source(const CSoundRender_Source&) = delete;
-    CSoundRender_Source(CSoundRender_Source&&) noexcept = default;
-
-    CSoundRender_Source& operator=(const CSoundRender_Source&) = delete;
-    CSoundRender_Source& operator=(CSoundRender_Source&&) noexcept = default;
-
-    bool load(pcstr name);
-    void unload();
-
-    OggVorbis_File* open() const;
-    static void close(OggVorbis_File*& ovf);
-
-    void decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const;
-
-    [[nodiscard]] const auto& data_info() const { return m_data_info; }
-    [[nodiscard]] const auto&      info() const { return m_info; }
-
-    [[nodiscard]] pcstr file_name() const override { return fname.c_str(); }
-
-    [[nodiscard]] float length_sec() const override { return fTimeTotal; }
-    [[nodiscard]] u32 bytes_total() const override { return dwBytesTotal; }
-
-    [[nodiscard]] u16 channels_num() const override { return data_info().channels; }
-    [[nodiscard]] u32 game_type() const override { return info().gameType; }
+    [[nodiscard]] pcstr file_name() const override { return m_name.c_str(); }
+    [[nodiscard]] float length_sec() const override { return float(double(m_header.frames) / m_header.rate); }
+    [[nodiscard]] u16 channels_num() const override { return u16(m_header.channels); }
+    [[nodiscard]] u32 game_type() const override { return m_header.game_type; }
 };

@@ -26,6 +26,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/WindVegSound.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 
@@ -59,6 +60,7 @@ void CRender::level_Load(IReader* fs)
     // The previous level's lamp slots (da_smap_cache.h).
     da_smap_cache_reset();
     da_lv_reset();
+    da_light_grid_reset();
     // Nothing the previous level left in TAA or the upscaler belongs to this one.
     da_history_request_reset("level load");
     // A level load is a safe point: the season latches its texture folders (the calendar may have moved
@@ -265,7 +267,7 @@ void CRender::level_Load(IReader* fs)
     FluidManager.RebindResources();
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 
-    // Headlamp projector warmup - see m_torch_spot_warm in r2.h. The texture name is the
+    // Headlamp projector warmup - see m_torch_projector_warm in r2.h. The texture name is the
     // TorchType 2 branch of xr_actor.script, i.e. exactly what the beam really uses.
     // If the texture is absent, create() just yields a stub - no warmup, no harm either.
     if (Target)
@@ -273,8 +275,6 @@ void CRender::level_Load(IReader* fs)
         static constexpr pcstr torch_spot_texture = "internal" DELIMITER "torch1";
         // What light::set_texture makes on these renderers (light.cpp).
         m_torch_projector_warm.create(torch_spot_texture);
-        m_torch_spot_warm.create("accum_volumetric_nomsaa", torch_spot_texture);
-        m_torch_volume_warm.create("accum_volumetric_unshadowed", torch_spot_texture);
     }
 
     // The ray tracing scene may walk the finished level from now on; then the shader compiler's statistics.
@@ -285,9 +285,7 @@ void CRender::level_Load(IReader* fs)
 void CRender::level_Unload()
 {
     // the warmup held the projector shader and its texture - released with the level
-    m_torch_spot_warm.destroy();
     m_torch_projector_warm.destroy();
-    m_torch_volume_warm.destroy();
 
     // the published tree list points into this level's visuals - gone with them
     if (g_pGamePersistent)

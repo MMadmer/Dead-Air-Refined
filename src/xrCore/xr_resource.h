@@ -9,15 +9,9 @@ struct xr_resource
     xr_resource() = default;
     virtual ~xr_resource() = default;
 
-    xr_resource(xr_resource const& other)
-    {
-        *this = other;
-    }
-    xr_resource& operator =(xr_resource const& other)
-    {
-        ref_count.exchange(other.ref_count);
-        return *this;
-    }
+    // Who holds a resource holds no copy of it: a copy begins with no holder, and an assignment leaves the holders be.
+    xr_resource(xr_resource const&) {}
+    xr_resource& operator=(xr_resource const&) { return *this; }
 
     std::atomic<u32> ref_count{ 0 };
 };
@@ -64,8 +58,8 @@ protected:
     {
         if (!p_)
             return;
-        --p_->ref_count;
-        if (0 == p_->ref_count)
+        // One operation both counts and tells: two threads that let go together must not both find zero, or neither.
+        if (p_->ref_count.fetch_sub(1, std::memory_order_acq_rel) == 1)
             xr_delete(p_);
     }
 

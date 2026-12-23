@@ -309,13 +309,15 @@ versions and compatibility pins are recorded in
   overrides.
 - [`NPC_AI.md`](docs/dead-air/NPC_AI.md) — the human NPC AI: senses,
   knowledge, communication, tactics, morale, its data file and Lua API.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and
+  placing, the device, the samples, the catalog and the check without a device.
 - [`UPSTREAM.md`](docs/dead-air/UPSTREAM.md) — source lineage and attribution.
 - [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — how much of the
   engine is this project’s own, and the map of what is still stock.
 - [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — the bloom
   pyramid and the motion blur, their passes, knobs and costs.
 - [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel
-  volume of the sunlit air.
+  volume of the light in the air: the sun's, the torch's and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the
   stock materials and of the sky's reflection.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — smoke, dust and

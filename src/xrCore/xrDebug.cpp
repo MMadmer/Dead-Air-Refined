@@ -33,7 +33,7 @@ constexpr SDL_MessageBoxButtonData buttons[] =
 
 // Nobody sits before a test or a script's run: a box would stand there for good. GRIZZLY_UNATTENDED says so, and the
 // programs that such a run starts inherit it.
-static bool Unattended()
+bool xrDebug::Unattended()
 {
     const pcstr value = std::getenv("GRIZZLY_UNATTENDED");
     return value && *value && *value != '0';

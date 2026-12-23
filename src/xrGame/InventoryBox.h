@@ -1,15 +1,17 @@
 #pragma once
+#include "inventory_holder.h"
 #include "inventory_space.h"
+#include "Inventory.h"
 #include "GameObject.h"
 
-class CInventoryBox : public CGameObject
+class CInventoryBox : public CGameObject, public IInventoryHolder
 {
     using inherited = CGameObject;
 
-public:
-    xr_vector<u16> m_items;
-
 protected:
+    // Everything lies in the ruck, in the order it was put in.
+    CInventory m_inventory;
+
     bool m_in_use;
     bool m_can_take;
     bool m_closed;
@@ -22,9 +24,14 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     void AddAvailableItems(TIItemContainer& items_container) const;
-    IC bool IsEmpty() const { return m_items.empty(); }
-    void UpdateCL() override;
+    const TIItemContainer& Items() const { return m_inventory.m_all.items(); }
+    IC bool IsEmpty() const { return Items().empty(); }
+
+    CGameObject& holder_object() override { return *this; }
+    float MaxCarryWeight() const override { return m_inventory.GetMaxWeight(); }
+    bool UnlimitedWeight() const override { return true; }
 
     IC void set_in_use(bool status) { m_in_use = status; }
     IC bool in_use() const { return m_in_use; }

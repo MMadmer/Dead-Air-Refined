@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Include/xrRender/particles_systems_library_interface.hpp"
-
 namespace xray::render
 {
 namespace PS
@@ -16,27 +14,23 @@ using PGDIt = PGDVec::iterator;
 
 } // namespace PS
 
-class CPSLibrary : public particles_systems::library_interface
+class CPSLibrary
 {
     PS::PEDVec m_PEDs;
     PS::PGDVec m_PGDs;
 
 public:
     bool Load(LPCSTR nm);
-    bool Save(LPCSTR nm);
-
-    bool Load2();
-    bool Save2();
 
     // Loose per-particle overrides from gamedata/particles, applied after particles.xr.
     void LoadLooseOverrides();
     // Wind share per effect from [particle_wind] in dead_air_x64_wind.ltx, applied last.
     void ResolveWindScales();
     void ResolveShaderFire();
+    // The definitions the groups' effects name, once all of them are known.
+    void ResolveGroups();
 
 public:
-    CPSLibrary() { ; }
-    ~CPSLibrary() { ; }
     void OnCreate();
     void OnDestroy();
 
@@ -44,25 +38,6 @@ public:
     PS::PEDIt FindPEDIt(LPCSTR name);
     PS::CPGDef* FindPGD(LPCSTR name);
     PS::PGDIt FindPGDIt(LPCSTR name);
-
-    // get object properties methods
-    PS::PEDIt FirstPED() { return m_PEDs.begin(); }
-    PS::PEDIt LastPED() { return m_PEDs.end(); }
-    PS::PGDIt FirstPGD() { return m_PGDs.begin(); }
-    PS::PGDIt LastPGD() { return m_PGDs.end(); }
-    PS::CPEDef* AppendPED(PS::CPEDef* src = nullptr);
-    PS::CPGDef* AppendPGD(PS::CPGDef* src = nullptr);
-    void Remove(LPCSTR name);
-    void RenamePED(PS::CPEDef* src, LPCSTR new_name);
-    void RenamePGD(PS::CPGDef* src, LPCSTR new_name);
-
-    void Reload();
-    bool Save();
-
-    virtual PS::CPGDef const* const* particles_group_begin() const;
-    virtual PS::CPGDef const* const* particles_group_end() const;
-    virtual void particles_group_next(PS::CPGDef const* const*& iterator) const;
-    virtual shared_str const& particles_group_id(PS::CPGDef const& particles_group) const;
 };
 
 #define PS_LIB_SIGN "PS_LIB"

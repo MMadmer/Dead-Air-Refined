@@ -60,8 +60,8 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
   compacting copies, compacted-size queries, bindless slots, upload memory; full barriers (`gvk::AccelBarrier`)
   order what the layer cannot track.
 - `da_rt_scene.cpp` - level walk, BLAS/TLAS build and compaction, geometry/material/instance tables, moving objects,
-  pre-skinned characters, the memory budget.
-- `da_rt_passes.cpp` - every pass (sun, AO, reflections, glossy, GI, lamps, skinning, debug) and the tier table.
+  characters, the memory budget.
+- `da_rt_passes.cpp` - every pass (sun, AO, reflections, glossy, GI, lamps, debug) and the tier table.
 - `r4_rendertarget_phase_rt.cpp` - the targets (`CRenderTarget::m_da_rt`), the water and puddle requests, the debug
   view.
 - `Core/vk_raytracing.cpp` - the layer side: the bindless set, device-address buffers, `vkCmdBuildAccelerationStructuresKHR`,
@@ -188,10 +188,9 @@ No denoiser; the anti-aliasing or the upscaler resolves aliasing; water is alrea
 - Rigid dynamic renderables (`MT_NORMAL`/`MT_HIERRARHY`/`MT_SKELETON_RIGID` children) within the tier's rigid radius
   (3.14): BLAS per model mesh, built on first use (at most `blas_per_frame` new ones a frame) and cached, instanced per
   frame with the renderable's world (bone world for rigid bone parts), mask `DYNAMIC`.
-- Skinned (`RM_SKINNING_*B`): the nearest `skinned_max` characters within `skinned_radius`, pre-skinned by one compute
-  dispatch (`rt/rt_skin.hlsl`, the palette as `SkeletonX.cpp` uploads it, the vertex decode of `FSkinnedTypes.h`) into
-  per-part position buffers; BLAS fast build with update, refitted every frame, rebuilt every 30 frames; mask
-  `SKINNED`.
+- Skinned: the parts of the nearest `skinned_max` characters within `skinned_radius` that hang on more than one bone,
+  over the very vertices the views draw (`VULKAN_RENDERER.md`, section 16); BLAS fast build with update, refitted every
+  frame, rebuilt every 30 frames; mask `SKINNED`.
 - Since 3.10 both cast the traced sun shadow too.
 
 ### 3.9 RT reflections of glossy surfaces (after DOOM Eternal)
@@ -266,8 +265,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 - **Choice**: the owners (a point lamp's six faces go together) sorted by the distance from the camera to their sphere,
   `lamps_max` of them (Medium 8, High 16, Ultra 32), shadowed or not. A lamp keeps its map when the procedural shrubs
   cast into it (`da_veg_light_casts`) or its sphere reaches past the characters the scene traces round the camera
-  (`skinned_radius`). A face with a volumetric beam (the torch's, with the volumetric lights on) stays in the atlas for
-  the beam's march, its surfaces lit through the traced mask all the same.
+  (`skinned_radius`). A lamp's light in the air is traced on its own (3.18) and holds no map.
 - **Trace** (`rt/rt_light_shadow.hlsl`, render resolution, after the G-buffer, every lamp in one dispatch
   `da_rt_lamps_pass`): two bits a lamp in one `R32G32_UINT` texel (`$user$rt_lamps`) - the count of its rays that
   reached the pixel, the volume dividing by the rays (`da_lv_axes[0].w`) -, 30 MB at 2560x1440. A ray from every pixel
@@ -318,18 +316,17 @@ most of the time.)
 - **The bounced light is the direct light's** (`rt/rt_gi.hlsl`): a ray's hit sends back its albedo times the direct
   light on it - where the screen shows it, this frame's accumulator (every lamp with its shadow and projector, the sun
   with its cascades) and the G-buffer's albedo; off screen, the sun by its own shadow ray (cosine, LIGHT_MUL1, the
-  clouds' shadow, the crowns' card test) and the frame's lamps - plus the bounced light the world cache holds at the hit;
+  clouds' shadow, the crowns' card test) and the lamps round it - plus the bounced light the world cache holds at the hit;
   the two blend over the band at the screen's border, and the albedo is kept below 0.9 (through the cache every bounce
   feeds the next).
-- **Every lamp is a light the rays' hits take** (`da_rt_lamps_select`, both light packages of the frame merged): the
-  `kRtHitLights` (32) brightest lamps around the camera, shadowed or not, in the constants of the GI, the glossy and the
-  water reflections (`RtLights`, `rt_material.hlsli`). The GI's off-screen hit takes the lamps in one pass
-  (`gi_hit_lamps`: a lamp chosen by its share as a single-sample reservoir, its light over its share) and traces the
-  shadow ray only where the lamps bring at least 3 % of the sun's and the bounced light already at the hit; its triangle
-  is fetched once, a wall seen through its back is rejected by the interpolated normal before anything else is read, and
-  the hit's albedo is read only where the screen does not show the hit. The reflections sum the lamps' unshadowed light
-  (`rt_lamp_light`) and trace one shadow ray toward a lamp chosen by its share (`rf_hit_lamps`); the water's, which have
-  no temporal pass, trace the first four lamps each (`rf_hit_lamps_each`).
+- **Every lamp is a light the rays' hits take**, on the screen or behind the camera: an off-screen hit walks the lamps
+  that reach its cell of the world light grid (`LIGHT_VOLUMES.md`, section 8; its buffers are t14 and t15 of the GI, the
+  glossy and the water reflections, its levels in `RtLights`). `rf_hit_lamps` takes them in one pass: a lamp drawn by its
+  share of their unshadowed light (a single-sample reservoir), its light over its share, one shadow ray; the GI saves that
+  ray where the lamps bring less than 3 % of the sun's and the bounced light already at the hit. The water's reflections,
+  which have no temporal pass, trace the four strongest lamps each and take the rest unshadowed (`rf_hit_lamps_each`). In
+  the GI the hit's triangle is fetched once, a wall seen through its back is rejected by the interpolated normal before
+  anything else is read, and the hit's albedo is read only where the screen does not show the hit.
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells
   of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal faces, two
   cells a key; the GI temporal pass adds the settled world pixels' bounced light to their key's cell in integers (about 64
@@ -388,6 +385,15 @@ cosine hemisphere's visibility after 8 visits of one ray: 0.086 for a pixel by i
 gave 0.087 and 0.020: the filters' small kernels average the lattice better, so there is no such texture. Every pass has a
 stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 
+### 3.18 The lamps in the air
+
+While the traced shadows are live and the volumetric lights on, the lamps light the air by rays
+(`rt/rt_air_lamps.hlsl`, `da_rt_air_lamps_pass`, from `phase_froxel_apply` after the last lamp; `VOLUMETRIC_LIGHT.md`,
+section 4). For every froxel of the lamps' volume that takes a sample this frame - half of them in turn -: the cells of the
+world light grid (`LIGHT_VOLUMES.md`, section 8) its stretch of the view ray crosses, of their lamps the ones the camera sees
+light by, a sample inside the stretch each one lights, one lamp drawn by its share of the light, and one ray from its sample
+to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture`). The atlas batches leave the air alone then (`da_lv_draw` returns no lamps for it).
+
 ## 4. Integration points (`src/Layers/Vulkan`)
 
 | File | Part |
@@ -416,7 +422,7 @@ stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 | Command | Type | Values | Notes |
 |---|---|---|---|
 | `r__rt_reflections` | integer 0/1 | default 0 | applied at `vid_restart` |
-| `r__rt_shadows` | integer 0/1 | default 0 | applied at `vid_restart`; the lamp shadows of 3.12 come with it |
+| `r__rt_shadows` | integer 0/1 | default 0 | applied at `vid_restart`; the lamp shadows of 3.12 and the lamps in the air (3.18) come with it |
 | `r__rtao` | integer 0/1 | default 0 | applied at `vid_restart` |
 | `r__rt_gi` | integer 0/1 | default 0 | applied at `vid_restart`, global illumination (3.11) |
 | `r__rt_quality` | token | `st_rt_low` 0, `st_rt_medium` 1, `st_rt_high` 2, `st_rt_ultra` 3; default medium | applied at `vid_restart` |
@@ -460,7 +466,7 @@ reconstruction, octahedral, streams, guide), `da_sampling.h` (3.17), `rt_geometr
 `rt_reflect.hlsli`, `rt_cache.hlsli`, `rt_guide.hlsl`, `rt_sun_shadow.hlsl`, `rt_temporal.hlsl`, `rt_atrous.hlsl`,
 `rt_ao.hlsl`, `rt_ao_temporal.hlsl`, `rt_ao_upsample.hlsl`, `rt_ao_filter.hlsl`, `rt_reflections.hlsl`,
 `rt_gloss.hlsl`, `rt_gloss_temporal.hlsl`, `rt_gi.hlsl`, `rt_gi_temporal.hlsl`, `rt_gi_cache.hlsl`,
-`rt_gi_filter.hlsl`, `rt_light_shadow.hlsl`, `rt_skin.hlsl`, `rt_probe.hlsl` (the start probe), `rt_debug.hlsl`. The
+`rt_gi_filter.hlsl`, `rt_light_shadow.hlsl`, `rt_probe.hlsl` (the start probe), `rt_debug.hlsl`. The
 request passes `water_rtreq.ps`, `da_water_rtreq.s`, `da_puddle_refl_req.ps` and the consumers of section 4 are
 ordinary engine shaders. Pipelines are created with the device or its targets, never on a frame; a pass that does not
 compile is logged once (`! [rt] <file> does not compile`) and its effect stays off.
@@ -530,7 +536,7 @@ Scenarios (`tools\qa\Run-WaterQa.ps1 -Scenario <name>`, `-ExtraArgs '-always_act
    against the G-buffer.
 3. **LDR seam** between on-screen reuse and off-screen shading - same fog and tonemap code, edge fade.
 4. **fp16 G-buffer depth** - origins come from the hardware depth; bias scales with distance.
-5. **Synchronization the layer cannot see** - builds, compacting copies and the pre-skinning writes are read by
+5. **Synchronization the layer cannot see** - builds and compacting copies are read by
    address or through the bindless set; `gvk::AccelBarrier` orders them, validation covers it.
 6. **Texture state** - material textures read bindless rely on the write generation; a texture reloaded in place would
    otherwise be read in the wrong layout.

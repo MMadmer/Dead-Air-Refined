@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // A reference to a game object that knows when the object is gone: the 16 bits of its network id and the generation of
-// that id's slot, raised at every destruction (CObjectList). Never saved: saves hold ids, as they always did.
+// that id's slot, raised whenever an object leaves it (xrEngine/ObjectRef.h). Never saved: saves hold ids, as they
+// always did.
 #pragma once
 
 #include "xrCore/xrCore.h"

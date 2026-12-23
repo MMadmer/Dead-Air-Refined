@@ -2,10 +2,13 @@
 
 #include "Layers/Vulkan/Render/dxParticleCustom.h"
 
+#include "xrParticles/particle_effect.h"
+
 namespace xray::render
 {
 namespace PS
 {
+class CPEDef;
 class CParticleEffect;
 
 class CPGDef
@@ -30,6 +33,11 @@ public:
         shared_str m_OnPlayChildName;
         shared_str m_OnBirthChildName;
         shared_str m_OnDeadChildName;
+        // The definitions of those names, null for an effect that is not played (CPSLibrary::ResolveGroups).
+        CPEDef* m_Effect{};
+        CPEDef* m_OnPlayChild{};
+        CPEDef* m_OnBirthChild{};
+        CPEDef* m_OnDeadChild{};
         float m_Time0;
         float m_Time1;
         SEffect()
@@ -47,12 +55,8 @@ public:
     ~CPGDef();
     void SetName(LPCSTR name);
 
-    void Save(IWriter& F);
     BOOL Load(IReader& F);
-
-    void Save2(CInifile& ini);
     BOOL Load2(CInifile& ini);
-
 };
 
 class CParticleGroup : public dxParticleCustom
@@ -60,21 +64,19 @@ class CParticleGroup : public dxParticleCustom
     const CPGDef* m_Def{};
     float m_CurrentTime{};
     Fvector m_InitialPosition{};
-    Lock render_lock{};
 
 public:
-    // dsgraph walks `items` from render tasks while game-side calls mutate it - external walkers
-    // take the same recursive lock the mutators hold.
-    Lock& render_sync() { return render_lock; }
-
     using VisualVec = xr_vector<dxRender_Visual*>;
-    struct SItem
+    // An effect of the group with the effects its particles play: a related one lives with its particle and follows
+    // it (their order is the particles'), a free one is on its own.
+    struct SItem final : particles::Listener
     {
-        dxRender_Visual* _effect;
+        const CPGDef::SEffect* _def{};
+        dxRender_Visual* _effect{};
         VisualVec _children_related;
         VisualVec _children_free;
 
-        void Set(dxRender_Visual* e);
+        void Set(const CPGDef::SEffect& def, CParticleEffect* e);
         void Clear();
 
         u32 GetVisuals(xr_vector<dxRender_Visual*>& visuals)
@@ -90,12 +92,12 @@ public:
         void OnDeviceCreate();
         void OnDeviceDestroy();
 
-        void StartRelatedChild(CParticleEffect* emitter, LPCSTR eff_name, PAPI::Particle& m);
-        void StopRelatedChild(u32 idx);
-        void StartFreeChild(CParticleEffect* emitter, LPCSTR eff_name, PAPI::Particle& m);
+        void on_birth(const particles::Particle& particle) override;
+        void on_death(const particles::Particle& particle, u32 index) override;
+        void StartChild(CPEDef* child, const particles::Particle& particle, VisualVec& children);
 
         void UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM);
-        void OnFrame(u32 u_dt, const CPGDef::SEffect& def, Fbox& box, bool& bPlaying);
+        void OnFrame(u32 u_dt, Fbox& box, bool& bPlaying);
 
         u32 ParticlesCount();
         bool IsPlaying() const;

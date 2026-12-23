@@ -10,7 +10,7 @@ class next_weapon_searcher
 {
 public:
     using exception_items_t = xr_set<PIItem>;
-    next_weapon_searcher(priority_group& pg, PIItem& best_fit, exception_items_t& except_set, bool ignore_ammo)
+    next_weapon_searcher(const priority_group& pg, PIItem& best_fit, exception_items_t& except_set, bool ignore_ammo)
         : m_prior_group(pg),  m_except_set(except_set), m_best_fit(best_fit), m_ignore_ammo(ignore_ammo)
     {
         // XXX: Why??
@@ -67,7 +67,7 @@ public:
 
 private:
     next_weapon_searcher& operator=(next_weapon_searcher const& copy) = delete;
-    priority_group& m_prior_group;
+    const priority_group& m_prior_group;
     exception_items_t& m_except_set;
     PIItem& m_best_fit;
     u32 m_best_fit_cost{};
@@ -84,7 +84,7 @@ PIItem CInventory::GetNextItemInActiveSlot(u8 const priority_value, bool ignore_
         m_next_items_exceptions.insert(ActiveItem());
     }
     PIItem best_fit = nullptr;
-    priority_group& tmp_prior_group = GetPriorityGroup(priority_value, m_iActiveSlot);
+    const priority_group& tmp_prior_group = GetPriorityGroup(priority_value, m_iActiveSlot);
     next_weapon_searcher tmp_predicate(tmp_prior_group, best_fit, m_next_items_exceptions, ignore_ammo);
 
     std::for_each(m_ruck.begin(), m_ruck.end(), tmp_predicate);
@@ -116,11 +116,8 @@ bool CInventory::ActivateNextItemInActiveSlot()
         return false;
     }
 
-    IGameObject* pActor_owner = smart_cast<IGameObject*>(m_pOwner);
-    if (Level().CurrentViewEntity() != pActor_owner)
-    {
+    if (!IsOfViewEntity())
         return false;
-    }
 
     PIItem new_item = GetNextItemInActiveSlot(0, false);
 
@@ -129,7 +126,6 @@ bool CInventory::ActivateNextItemInActiveSlot()
         return false; // only 1 item for this slot
     }
 
-    m_activ_last_items.push_back(new_item);
     PIItem current_item = ActiveItem();
 
     NET_Packet P;
@@ -158,22 +154,8 @@ bool CInventory::ActivateNextItemInActiveSlot()
     return true;
 }
 
-priority_group& CInventory::GetPriorityGroup(u8 const priority_value, u16 slot)
+namespace
 {
-    R_ASSERT(priority_value < qs_priorities_count);
-    if (slot == INV_SLOT_2)
-    {
-        VERIFY(m_slot2_priorities[priority_value]);
-        return *m_slot2_priorities[priority_value];
-    }
-    else if (slot == INV_SLOT_3)
-    {
-        VERIFY(m_slot3_priorities[priority_value]);
-        return *m_slot3_priorities[priority_value];
-    }
-    return m_null_priority;
-}
-
 enum enum_priorities_groups
 {
     epg_pistols = 0x00,
@@ -184,42 +166,61 @@ enum enum_priorities_groups
     epg_groups_count
 };
 
-char const* groups_names[CInventory::qs_priorities_count] = {
-    "pistols", "shotgun", "assault", "sniper_rifles", "heavy_weapons"};
+constexpr pcstr groups_names[] = {"pistols", "shotgun", "assault", "sniper_rifles", "heavy_weapons"};
 
-u32 g_slot2_pistol_switch_priority = 0;
-u32 g_slot2_shotgun_switch_priority = 1;
-u32 g_slot2_assault_switch_priority = 2;
-u32 g_slot2_sniper_switch_priority = 4;
-u32 g_slot2_heavy_switch_priority = 3;
+// What the next weapon of a slot is looked for among, the first group first.
+constexpr u8 slot2_priorities[] = {epg_pistols, epg_shotgun, epg_assault, epg_heavy_weapons, epg_sniper_rifels};
+constexpr u8 slot3_priorities[] = {epg_assault, epg_sniper_rifels, epg_shotgun, epg_heavy_weapons, epg_assault};
+} // namespace
 
-u32 g_slot3_pistol_switch_priority = 4; // not switch
-u32 g_slot3_shotgun_switch_priority = 2;
-u32 g_slot3_assault_switch_priority = 0;
-u32 g_slot3_sniper_switch_priority = 1;
-u32 g_slot3_heavy_switch_priority = 3;
-
-static char const* teamdata_section = "deathmatch_team0";
-
-void CInventory::InitPriorityGroupsForQSwitch()
+CInventory::Rules& CInventory::rules()
 {
-    static_assert(epg_groups_count == qs_priorities_count, "Groups count problem.");
-    for (int i = epg_pistols; i < epg_groups_count; ++i)
+    static Rules read;
+    return read;
+}
+
+void CInventory::RereadRules()
+{
+    rules() = Rules();
+    // The player's quick slots show pictures the settings name.
+    if (g_actor)
+        g_actor->inventory().InvalidateState();
+}
+
+CInventory::Rules::Rules()
+{
+    max_weight = pSettings->r_float("inventory", "max_weight");
+    max_belt = pSettings->read_if_exists<s32>("inventory", "max_belt", 5);
+    ammo_belt = pSettings->read_if_exists<bool>("inventory", "use_ammo_belt", false);
+
+    // The slot that is no slot.
+    slots.emplace_back(CInventorySlot{});
+    for (u32 i = 1;; ++i)
     {
-        m_groups[i].init_group(teamdata_section, groups_names[i]);
+        string256 persistent, active;
+        xr_sprintf(persistent, "slot_persistent_%u", i);
+        xr_sprintf(active, "slot_active_%u", i);
+        if (!pSettings->line_exist("inventory", persistent) || !pSettings->line_exist("inventory", active))
+            break;
+        slots.emplace_back(CInventorySlot{
+            nullptr, !!pSettings->r_bool("inventory", persistent), !!pSettings->r_bool("inventory", active)});
     }
 
-    m_slot2_priorities[g_slot2_pistol_switch_priority] = &m_groups[epg_pistols];
-    m_slot2_priorities[g_slot2_shotgun_switch_priority] = &m_groups[epg_shotgun];
-    m_slot2_priorities[g_slot2_assault_switch_priority] = &m_groups[epg_assault];
-    m_slot2_priorities[g_slot2_sniper_switch_priority] = &m_groups[epg_sniper_rifels];
-    m_slot2_priorities[g_slot2_heavy_switch_priority] = &m_groups[epg_heavy_weapons];
+    static_assert(epg_groups_count == qs_priorities_count && std::size(groups_names) == qs_priorities_count);
+    for (u32 i = 0; i < qs_priorities_count; ++i)
+        groups[i].init_group("deathmatch_team0", groups_names[i]);
+}
 
-    m_slot3_priorities[g_slot3_pistol_switch_priority] = &m_groups[epg_assault]; //&m_groups[epg_pistols];
-    m_slot3_priorities[g_slot3_shotgun_switch_priority] = &m_groups[epg_shotgun];
-    m_slot3_priorities[g_slot3_assault_switch_priority] = &m_groups[epg_assault];
-    m_slot3_priorities[g_slot3_sniper_switch_priority] = &m_groups[epg_sniper_rifels];
-    m_slot3_priorities[g_slot3_heavy_switch_priority] = &m_groups[epg_heavy_weapons];
+const priority_group& CInventory::GetPriorityGroup(u8 const priority_value, u16 slot)
+{
+    R_ASSERT(priority_value < qs_priorities_count);
+    if (slot == INV_SLOT_2)
+        return rules().groups[slot2_priorities[priority_value]];
+    if (slot == INV_SLOT_3)
+        return rules().groups[slot3_priorities[priority_value]];
+
+    static const priority_group none;
+    return none;
 }
 
 priority_group::priority_group() {}
@@ -266,12 +267,7 @@ PIItem CInventory::GetNextGrenade()
 
         shared_str sect_next_grn = m_available_grenade_types[next_num];
 
-        for (auto itm : m_ruck)
-        {
-            CGrenade* pGrenade = smart_cast<CGrenade*>(itm);
-            if (pGrenade && !xr_strcmp(pGrenade->cNameSect(), sect_next_grn))
-                return itm;
-        }
+        return m_ruck.find(sect_next_grn, [](PIItem item) { return smart_cast<CGrenade*>(item) != nullptr; });
     }
 
     return nullptr;
@@ -282,8 +278,7 @@ bool CInventory::ActivateNextGrenade()
     if (m_iActiveSlot == NO_ACTIVE_SLOT)
         return false;
 
-    CGameObject* pActor_owner = smart_cast<CGameObject*>(m_pOwner);
-    if (Level().CurrentViewEntity() != pActor_owner)
+    if (!IsOfViewEntity())
         return false;
 
     PIItem new_item = GetNextGrenade();

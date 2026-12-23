@@ -9,7 +9,7 @@ struct vv
 	float4 P	: POSITION;
 	float2 tc	: TEXCOORD0;
 	float4 c	: COLOR0;
-	// The flipbook's next frame: the same corner in it, the blend toward it (ParticleEffect.cpp).
+	// The flipbook's next frame: the same corner in it, the blend toward it (da_particle_quads.cs).
 	float3 tc2	: TEXCOORD1;
 };
 

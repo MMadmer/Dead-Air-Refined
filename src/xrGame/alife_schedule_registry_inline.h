@@ -17,13 +17,8 @@ IC void CALifeScheduleRegistry::objects_per_update(const u32& objects_per_update
 
 IC void CALifeScheduleRegistry::update()
 {
-    //	u32							count =
-    objects().empty() ? 0 : inherited::update(CUpdatePredicate(m_objects_per_update), false);
-#ifdef DEBUG
-    if (psAI_Flags.test(aiALife))
-    {
-    }
-#endif
+    if (const u32 due = m_pace.due(Device.dwTimeGlobal, m_objects_per_update, u32(objects().size())))
+        m_pace.done(inherited::update(CUpdatePredicate(due, m_objects_per_update, m_max_process_time), false));
 }
 
 IC CSE_ALifeSchedulable* CALifeScheduleRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const

@@ -38,6 +38,7 @@ public:
     bool HudMeetsObstacles() const override { return false; }
     bool GetBriefInfo(II_BriefInfo& info) override;
     void net_Relcase(IGameObject* object) override;
+    bool hears_farewells() override { return true; }
 
 protected:
     CBinocularsVision* m_binoc_vision;

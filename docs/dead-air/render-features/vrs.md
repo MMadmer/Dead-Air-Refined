@@ -29,8 +29,8 @@ part of the Video tab's RTX category.
 | G-buffer, wallmarks, occlusion, rain, snow layer | render | never (3.1) |
 | water field, ripple, visor drops, cloud map, cloud march | own | never |
 | traced sun shadow (`da_rt_sun_pass`), then **`da_vrs_rate_pass`**: the rate image | render | builds it |
-| sun: `accum_direct`, `accum_direct_cascade`, `accum_direct_f` (`r4_rendertarget_accum_direct.cpp`) | render | `SunLight`, `SunVolumetric` |
-| emissive, local lights as instanced volumes (`da_lv_draw`, `da_light_volumes.cpp`), spot volumetrics (`accum_volumetric`, `r3_rendertarget_accum_spot.cpp`) | render | `Lights`, `LightsVolumetric` |
+| sun: `accum_direct`, `accum_direct_cascade`, `accum_direct_f` (`r4_rendertarget_accum_direct.cpp`) | render | `SunLight` |
+| emissive, local lights as instanced volumes (`da_lv_draw`, `da_light_volumes.cpp`), then the light in the air (`phase_froxel_apply`, `r4_rendertarget_phase_froxels.cpp`) | render | `Lights`, `Volumetric` |
 | `phase_combine` (`r4_rendertarget_phase_combine.cpp`): AO, sky and cloud composite, combine_1 | render | never |
 | puddle reflections, forward (`render_forward`), volumetric combine | render | `PuddleRefl`, `Forward`, `VolumetricCombine` |
 | AA, sun shafts (`phase_sunshafts`, E[0..3]) | render | `SunshaftsBlur` |
@@ -146,9 +146,8 @@ No per-primitive rates.
 | Pass (`VrsPass`) | Scope placed around | Conservative | Aggressive |
 |---|---|---|---|
 | `SunLight` | the lighting draws of `accum_direct`, `accum_direct_cascade` and `accum_direct_f` | image, cap 2x2 | image, cap 4x4 |
-| `SunVolumetric` | `phase_froxels` (the sun's light in the air, read back at every pixel's depth), at the far cascade of `accum_direct_cascade` | image, cap 2x2 | image, cap 4x4 |
+| `Volumetric` | the draw of `phase_froxel_apply` (the light in the air, read back at every pixel's depth) | image, cap 2x2 | image, cap 4x4 |
 | `Lights` | the instanced lamp volumes of `da_lv_draw` | image, cap 2x2 | image, cap 4x4 |
-| `LightsVolumetric` | the draw of `accum_volumetric` | image, cap 2x2 | image, cap 4x4 |
 | `PuddleRefl` | `phase_da_puddle_refl` | image, cap 2x2 | image, cap 2x2 |
 | `Forward` | `render_forward()` in `phase_combine` | image, cap 2x2 | image, cap 4x4 |
 | `VolumetricCombine` | `phase_combine_volumetric` | image, cap 2x2 | image, cap 2x2 |
@@ -203,7 +202,7 @@ scene stage. `r__vrs_passes` masks passes for QA (bit n = `VrsPass` n).
 `src/Layers/Vulkan/Deferred/da_vrs.h/.cpp`:
 
 ```cpp
-enum class VrsPass : u8 { SunLight, SunVolumetric, Lights, LightsVolumetric, PuddleRefl,
+enum class VrsPass : u8 { SunLight, Volumetric, Lights, PuddleRefl,
     Forward, VolumetricCombine, SunshaftsBlur, Count };
 bool da_vrs_supported();            // tier 2, a tile of 8/16/32, no MSAA, shaders present, targets made
 int  da_vrs_preset_mode();          // the preset's mode (ps_r__vrs)
@@ -276,7 +275,7 @@ The blenders live file-local in `r4_rendertarget_phase_vrs.cpp`; a missing `da_v
 | `r__vrs_force` | 0..2 | 1 every tile 2x2, 2 every tile 4x4 (plumbing, upper bound) |
 | `r__vrs_debug` | 0..1 | rate overlay |
 | `r__vrs_log` | 0..100000 | every N frames: `[vrs] mode=1 tiles=14400 1x1=58% ... coarse=42.0%` |
-| `r__vrs_passes` | 0..255 | QA: bit n lets `VrsPass` n shade coarse |
+| `r__vrs_passes` | 0..127 | QA: bit n lets `VrsPass` n shade coarse |
 
 - `r__caps`: `vrs_tier` (2 or 0), `vrs_tile` (the tile at tier 2, else 0), `vrs` (`da_vrs_supported()`).
 - Video tab: no row - the preset owns it.

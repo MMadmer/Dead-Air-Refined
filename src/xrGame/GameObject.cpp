@@ -296,12 +296,13 @@ void CGameObject::net_Destroy()
     // ~
     setReady(FALSE);
 
-    g_pGameLevel->Objects.net_Unregister(this);
-
+    // While the level finds it by its id still: the entity is told that it is the current one no longer.
     if (this == Level().CurrentEntity())
     {
         Level().SetEntity(nullptr); // do not switch !!!
     }
+
+    g_pGameLevel->Objects.net_Unregister(this);
 
     scriptBinder.net_Destroy();
     m_script_clsid = -1;

@@ -4,16 +4,17 @@
 // Ray tracing passes (docs/dead-air/render-features/raytracing.md 3.5-3.7): sun shadows (trace, temporal,
 // two a-trous passes), ambient occlusion (trace, temporal, depth-aware upsample into the GTAO target,
 // the GTAO guided filter), reflections (requests, trace with on-screen reuse), the reflections of glossy surfaces
-// (half-resolution trace, temporal upscale; before combine_1, which reads them), the pre-skinning of
-// characters and the r__rt_debug views. Every pass is a compute dispatch in a section on the
-// immediate context (da_rt_device.h); the per-frame latch (da_rt.cpp) decides
-// which run.
+// (half-resolution trace, temporal upscale; before combine_1, which reads them) and the r__rt_debug views. Every pass is a
+// compute dispatch in a section on the immediate context (da_rt_device.h); the per-frame latch (da_rt.cpp) decides which
+// run.
 
 #include "stdafx.h"
 
 #include "da_rt.h"
+#include "da_air_lamps.h"
 #include "da_rt_device.h"
 #include "da_dxc.h"
+#include "da_light_grid.h"
 
 #include "Layers/Vulkan/Render/light.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -53,8 +54,8 @@ struct DaRtPasses
     DaRtPipeline gi_temporal{};
     DaRtPipeline gi_filter{};
     DaRtPipeline lamps{};
+    DaRtPipeline air_lamps{};
     DaRtPipeline gi_cache{};
-    DaRtPipeline skin{};
     DaRtPipeline debug{};
 };
 DaRtPasses g_rt_passes;
@@ -82,19 +83,15 @@ struct DaRtShade
 };
 static_assert(sizeof(DaRtShade) == 176);
 
-// A lamp the rays' hits take (rt/rt_material.hlsli RtLight): world position and 1 / range^2, colour and kind (1 a spot,
-// 2 carried by the player, 4 and 8 a torch's narrow and wide beam), the spot's world direction and the cosine of its
-// half cone.
-struct DaRtLight
-{
-    Fvector4 pos, color, dir;
-};
+// What the rays' hits take of the frame's lamps (rt/rt_material.hlsli RtLights) beside the world light grid's buffers.
 struct DaRtLightBlock
 {
     Fvector4 falloff; // da_light_falloff: the inverse-square shape's share, core, gain
-    u32 count[4]; // x lamps, y the world cache of the traced light is live (0/1)
-    DaRtLight lights[kRtHitLights];
+    Fvector4 inner, outer; // the grid's levels (da_light_grid.h)
+    u32 cache[4]; // x the world cache of the traced light is live (0/1)
 };
+// The inputs of a pass whose hits take the lamps: its own from t0, the grid's buffers last (da_rt_bind_lights).
+using DaRtLitInputs = std::array<gvk::ShaderResourceView*, da_rt_max_inputs>;
 
 struct DaRtSunConstants
 {
@@ -185,6 +182,12 @@ struct DaRtLampConstants
     Fvector4 lamps[kRtLampSlots], info[kRtLampSlots];
     u32 count[4];
 };
+struct DaRtAirLampConstants
+{
+    DaRtView view;
+    Fvector4 grid, range, ray; // r3\da_froxel.h
+    Fvector4 falloff, inner, outer; // DaRtLightBlock
+};
 static_assert(sizeof(DaRtLampConstants) <= da_rt_max_constants && sizeof(DaRtGiConstants) <= da_rt_max_constants &&
     sizeof(DaRtGlossConstants) <= da_rt_max_constants && sizeof(DaRtReflectionConstants) <= da_rt_max_constants);
 
@@ -201,16 +204,6 @@ struct DaRtLampFrame
 // The reach of a lamp's own fixture its shadow rays stop short of, metres; for a lamp the stock lit unshadowed (placed
 // knowing nothing would shadow it, often sunk into its ceiling or wall) a share of its range, to a ceiling.
 constexpr float kLampFixture = 0.15f, kLampFixtureUnshadowed = 0.06f, kLampFixtureMax = 0.6f;
-// The lamps the rays' hits take this frame (da_rt_lamps_select): the frame's most important lit lamps.
-struct DaRtHitLights
-{
-    u32 frame{u32(-1)};
-    u32 count{};
-    DaRtLight lights[kRtHitLights]{};
-    // Each one's lamp and weight: the frame's second light package (the occlusion's) merges into the first's.
-    const light* who[kRtHitLights]{};
-    float weight[kRtHitLights]{};
-} g_rt_hit_lights;
 // The world cache of the traced light (raytracing.md 3.15): a written cell's new share, the frames an unwritten one lives.
 constexpr float kCacheBlend = 0.15f, kCacheLife = 300.f;
 
@@ -324,16 +317,18 @@ DaRtShade da_rt_shade()
     return s;
 }
 
-// The lamps the rays' hits take this frame and whether the world cache of the traced light holds anything, for a pass's
-// constants; the pass binds the cache (da_rt_cache_address).
-void da_rt_light_block(DaRtLightBlock& b, const DaRtTargets* rt)
+// The lamps round the rays' hits and whether the world cache of the traced light holds anything: a pass's constants and
+// the grid's buffers among its inputs; the pass binds the cache (da_rt_cache_address).
+void da_rt_bind_lights(DaRtLightBlock& b, DaRtLitInputs& inputs, const DaRtTargets* rt)
 {
+    const DaLightGridFrame& grid = da_light_grid_frame();
     b.falloff.set(ps_r__light_falloff, ps_r__light_falloff_core, ps_r__light_falloff_gain, 0.f);
-    b.count[0] = g_rt_hit_lights.frame == Device.dwFrame ? g_rt_hit_lights.count : 0u;
+    b.inner = grid.inner;
+    b.outer = grid.outer;
     // Live while the global illumination keeps it (it ran this frame, before the reflections).
-    b.count[1] = rt && rt->gi_cache && !rt->gi_cache_clear && da_rt_tier().gi_cache && rt->gi_ran == Device.dwFrame ? 1u : 0u;
-    for (u32 i = 0; i < b.count[0]; ++i)
-        b.lights[i] = g_rt_hit_lights.lights[i];
+    b.cache[0] = rt && rt->gi_cache && !rt->gi_cache_clear && da_rt_tier().gi_cache && rt->gi_ran == Device.dwFrame ? 1u : 0u;
+    inputs[14] = da_light_grid_lights();
+    inputs[15] = da_light_grid_cells();
 }
 
 DaRtAddress da_rt_cache_address(const DaRtTargets* rt) { return rt && rt->gi_cache ? da_rt_address(rt->gi_cache) : 0; }
@@ -396,8 +391,6 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
 } // namespace
 
 const DaRtTier& da_rt_tier_of(u32 quality) { return kTiers[std::min(quality, 3u)]; }
-
-DaRtPipeline da_rt_skin_pipeline() { return g_rt_passes.skin; }
 
 bool da_rt_gloss_ran()
 {
@@ -480,17 +473,17 @@ void da_rt_passes_create()
     p.gi_temporal = da_rt_pipeline("rt/rt_gi_temporal.hlsl", "main");
     p.gi_filter = da_rt_pipeline("rt/rt_gi_filter.hlsl", "main");
     p.lamps = da_rt_pipeline("rt/rt_light_shadow.hlsl", "main");
+    p.air_lamps = da_rt_pipeline("rt/rt_air_lamps.hlsl", "main");
     p.gi_cache = da_rt_pipeline("rt/rt_gi_cache.hlsl", "main");
-    p.skin = da_rt_pipeline("rt/rt_skin.hlsl", "main");
     p.debug = da_rt_pipeline("rt/rt_debug.hlsl", "main");
     p.ready[u32(RtEffect::Shadows)] = p.guide && p.sun && p.sun_direct && p.temporal && p.atrous_first && p.atrous_last;
     p.ready[u32(RtEffect::AO)] = p.guide && p.ao_interleaved && p.ao_temporal && p.ao_half && p.temporal && p.ao_upsample && p.ao_filter;
     p.ready[u32(RtEffect::Reflections)] = p.reflections;
     p.ready[u32(RtEffect::GI)] = p.guide && p.gi && p.gi_temporal && p.gi_filter;
-    Msg("* [rt] passes: reflections %s (glossy surfaces %s), sun shadows %s, occlusion %s, global illumination %s, characters %s",
+    Msg("* [rt] passes: reflections %s (glossy surfaces %s), sun shadows %s, occlusion %s, global illumination %s",
         p.ready[u32(RtEffect::Reflections)] ? "ok" : "failed", p.gloss && p.gloss_temporal ? "ok" : "failed",
         p.ready[u32(RtEffect::Shadows)] ? "ok" : "failed", p.ready[u32(RtEffect::AO)] ? "ok" : "failed",
-        p.ready[u32(RtEffect::GI)] ? "ok" : "failed", p.skin ? "ok" : "failed");
+        p.ready[u32(RtEffect::GI)] ? "ok" : "failed");
 }
 
 void da_rt_passes_destroy()
@@ -757,11 +750,11 @@ void da_rt_gloss_pass(CBackend& cmd_list)
     c.mask[3] = rt->gloss_height;
     c.gloss.set(kGlossMin, kGlossFull, kGlossSpread, 1.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
-    da_rt_light_block(c.lights, rt);
     gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
-    gvk::ShaderResourceView* trace_in[10] = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), normal, da_rt_srv(t.rt_Color),
+    DaRtLitInputs trace_in = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), normal, da_rt_srv(t.rt_Color),
         da_rt_srv(rt->gloss_scene), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0), da_rt_srv(rt->t_sky1),
         da_rt_srv(rt->t_clouds)};
+    da_rt_bind_lights(c.lights, trace_in, rt);
     gvk::UnorderedAccessView* trace_out[2] = {rt->gloss_raw->pUAView, rt->gloss_dist->pUAView};
 
     DaRtGlossTemporalConstants tc{};
@@ -784,8 +777,8 @@ void da_rt_gloss_pass(CBackend& cmd_list)
         d.constants = &c;
         d.constants_size = sizeof(c);
         d.scene = scene.tlas;
-        d.inputs = trace_in;
-        d.input_count = 10;
+        d.inputs = trace_in.data();
+        d.input_count = da_rt_max_inputs;
         d.outputs = trace_out;
         d.output_count = 2;
         for (u32 i = 0; i < da_rt_max_tables; ++i)
@@ -857,16 +850,16 @@ void da_rt_gi_pass(CBackend& cmd_list)
         da_history_reset());
     if (cache_clear)
         rt->gi_cache_clear = true;
-    da_rt_light_block(c.lights, rt);
-    c.lights.count[1] = cache && !cache_clear ? 1u : 0u;
     // z: the pass writes the cache.
     c.gi2.z = cache ? 1.f : 0.f;
     gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
     gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
     gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
-    gvk::ShaderResourceView* trace_in[10] = {depth, position, normal, accumulated ? da_rt_srv(t.rt_Accumulator) : nullptr,
+    DaRtLitInputs trace_in = {depth, position, normal, accumulated ? da_rt_srv(t.rt_Accumulator) : nullptr,
         da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_clouds), da_rt_srv(rt->t_sky0), da_rt_srv(rt->t_sky1),
         accumulated ? da_rt_srv(t.rt_Color) : nullptr};
+    da_rt_bind_lights(c.lights, trace_in, rt);
+    c.lights.cache[0] = cache && !cache_clear ? 1u : 0u;
     gvk::UnorderedAccessView* trace_out[2] = {rt->gi_raw->pUAView, rt->gi_z->pUAView};
 
     DaRtGiTemporalConstants tc{};
@@ -902,7 +895,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
             k.raw_output = da_rt_cache_address(rt);
             k.groups_x = (kRtGiCacheCells + 63) / 64;
             const bool ok = section.dispatch(k);
-            section.uav_barrier();
+            section.barrier();
             return ok;
         };
         if (cache_clear && cache_pass(true))
@@ -915,8 +908,8 @@ void da_rt_gi_pass(CBackend& cmd_list)
         d.constants = &c;
         d.constants_size = sizeof(c);
         d.scene = scene.tlas;
-        d.inputs = trace_in;
-        d.input_count = 10;
+        d.inputs = trace_in.data();
+        d.input_count = da_rt_max_inputs;
         d.outputs = trace_out;
         d.output_count = 2;
         for (u32 i = 0; i < da_rt_max_tables; ++i)
@@ -930,7 +923,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         }
         // The trace read the cache; the temporal pass adds the frame's light to it.
         if (cache)
-            section.uav_barrier();
+            section.barrier();
         DaRtDispatch u;
         u.pipeline = g_rt_passes.gi_temporal;
         u.constants = &tc;
@@ -948,7 +941,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         // What the frame added into the cache's light, before the reflections and the next frame read it.
         if (done && cache && !rt->gi_cache_clear)
         {
-            section.uav_barrier();
+            section.barrier();
             cache_pass(false);
         }
         // The a-trous passes, steps 1, 2, 4 (the tier's count): the history into the result, through the spare.
@@ -986,18 +979,14 @@ void da_rt_gi_pass(CBackend& cmd_list)
     rt->gi_ran = frame;
 }
 
-void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced, bool volumetric)
+void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced)
 {
     traced.clear();
     g_rt_lamps.count = 0;
     g_rt_lamps.traced = false;
     g_rt_lamps.frame = Device.dwFrame;
-    if (g_rt_hit_lights.frame != Device.dwFrame)
-    {
-        g_rt_hit_lights.count = 0;
-        g_rt_hit_lights.frame = Device.dwFrame;
-    }
-    if (!da_rt_scene_ready())
+    const DaRtTargets* rt = da_rt_targets();
+    if (!da_rt_scene_ready() || !rt || !rt->lamps || !g_rt_passes.lamps || !da_rt_live(RtEffect::Shadows))
         return;
     // The owners, each once (a point lamp's faces go together), shadowed or not, with what keeps a shadowed one on its
     // map: the plants cast into it and are no part of the scene; a sphere reaching past the characters the
@@ -1032,49 +1021,6 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
     for (light* f : unshadowed)
         entry(owner_of(f), false);
 
-    // The lights the rays' hits take: every lamp lit this frame by its light at the camera's surroundings (its
-    // brightness over the distance to its sphere), the brightest kRtHitLights of both light packages.
-    {
-        static xr_vector<std::pair<float, const light*>> by_weight;
-        by_weight.clear();
-        for (u32 i = 0; i < g_rt_hit_lights.count; ++i)
-            by_weight.push_back({g_rt_hit_lights.weight[i], g_rt_hit_lights.who[i]});
-        for (const Owner& o : owners)
-        {
-            const light* L = o.L;
-            const float lum = 0.2126f * L->color.r + 0.7152f * L->color.g + 0.0722f * L->color.b;
-            const float d = std::max(o.score, 0.5f * L->range);
-            const bool known = std::any_of(by_weight.begin(), by_weight.end(), [L](const auto& w) { return w.second == L; });
-            if (!known && lum > 1e-3f && L->range > 0.05f)
-                by_weight.push_back({lum * L->range * L->range / (d * d), L});
-        }
-        std::sort(by_weight.begin(), by_weight.end(), [](const auto& a, const auto& b) {
-            return a.first != b.first ? a.first > b.first : std::less<const light*>()(a.second, b.second);
-        });
-        const u32 n = std::min(u32(by_weight.size()), kRtHitLights);
-        for (u32 i = 0; i < n; ++i)
-        {
-            const light* L = by_weight[i].second;
-            g_rt_hit_lights.who[i] = L;
-            g_rt_hit_lights.weight[i] = by_weight[i].first;
-            const float R = std::max(L->range * .95f, 0.01f);
-            DaRtLight& out = g_rt_hit_lights.lights[i];
-            out.pos.set(L->position.x, L->position.y, L->position.z, 1.f / (R * R));
-            // A spot by its cone (the faces of a point lamp light every way); a spot fades out as its volume does.
-            const bool spot = L->flags.type == IRender_Light::SPOT;
-            const float lod = spot ? L->get_LOD() : 1.f;
-            out.color.set(L->color.r * lod, L->color.g * lod, L->color.b * lod,
-                (spot ? 1.f : 0.f) + (L->flags.bNeverDemote ? 2.f : 0.f) + 4.f * float(L->torch_beam()));
-            Fvector d = L->direction;
-            d.normalize_safe();
-            out.dir.set(d.x, d.y, d.z, spot ? _cos(L->cone * .5f) : -2.f);
-        }
-        g_rt_hit_lights.count = n;
-    }
-
-    const DaRtTargets* rt = da_rt_targets();
-    if (!rt || !rt->lamps || !g_rt_passes.lamps || !da_rt_live(RtEffect::Shadows))
-        return;
     // The array holds the lamps of the quality the renderer started with (a higher one waits for the restart).
     const u32 wanted = std::min(da_rt_tier().lamps_max, rt->lamp_slices * 4);
     if (!wanted)
@@ -1092,12 +1038,8 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
         g_rt_lamps.unshadowed[g_rt_lamps.count] = o.unshadowed;
         g_rt_lamps.owners[g_rt_lamps.count++] = o.L;
     }
-    // The chosen shadowed faces out of the atlas's list (its order kept: the batches read it back to front). A face with
-    // a volumetric beam keeps its map for the beam's march; its surfaces still take the rays' shadow (da_lv_draw).
-    const auto chosen = [volumetric](const light* f) {
-        const light* L = f->omnipart_owner ? f->omnipart_owner : f;
-        return da_rt_lamp_slot(f) >= 0 && !(volumetric && (f->flags.bVolumetric || L->flags.bVolumetric));
-    };
+    // The chosen shadowed faces out of the atlas's list (its order kept: the batches read it back to front).
+    const auto chosen = [](const light* f) { return da_rt_lamp_slot(f) >= 0; };
     for (light* f : shadowed)
     {
         if (chosen(f))
@@ -1117,6 +1059,11 @@ int da_rt_lamp_slot(const light* L)
             return int(i);
     }
     return -1;
+}
+
+float da_rt_lamp_fixture(const light& L, bool unshadowed)
+{
+    return unshadowed ? std::clamp(kLampFixtureUnshadowed * L.range, kLampFixture, kLampFixtureMax) : kLampFixture;
 }
 
 u32 da_rt_lamp_rays() { return std::clamp(da_rt_tier().lamp_rays, 1u, 3u); }
@@ -1151,8 +1098,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         const light* L = g_rt_lamps.owners[i];
         const float R = std::max(L->range * .95f, 0.01f);
         c.lamps[i].set(L->position.x, L->position.y, L->position.z, 1.f / (R * R));
-        const float fixture = g_rt_lamps.unshadowed[i] ? std::clamp(kLampFixtureUnshadowed * L->range, kLampFixture, kLampFixtureMax) : kLampFixture;
-        c.info[i].set(tier.lamp_bulb, fixture, L->flags.bNeverDemote ? 1.f : 0.f, 0.f);
+        c.info[i].set(tier.lamp_bulb, da_rt_lamp_fixture(*L, g_rt_lamps.unshadowed[i]), L->flags.bNeverDemote ? 1.f : 0.f, 0.f);
     }
     c.count[0] = g_rt_lamps.count;
     c.count[1] = da_rt_lamp_rays();
@@ -1192,6 +1138,46 @@ void da_rt_lamps_pass(CBackend& cmd_list)
     rt->lamps_frame = Device.dwFrame;
 }
 
+bool da_rt_air_lamps_live()
+{
+    return da_air_lamps_on() && g_rt_passes.air_lamps && da_rt_scene_ready() && da_rt_live(RtEffect::Shadows);
+}
+
+void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fvector4& ray, gvk::UnorderedAccessView* out)
+{
+    DaRtSection section;
+    if (!section)
+        return;
+    da_rt_require_geometry(section);
+    DaRtAirLampConstants c{};
+    c.view = da_rt_view(0);
+    c.grid = grid;
+    c.range = range;
+    c.ray = ray;
+    DaRtLightBlock lights;
+    DaRtLitInputs inputs{};
+    da_rt_bind_lights(lights, inputs, nullptr);
+    c.falloff = lights.falloff;
+    c.inner = lights.inner;
+    c.outer = lights.outer;
+    const DaRtSceneBinding& scene = da_rt_scene_binding();
+    DaRtDispatch d;
+    d.pipeline = g_rt_passes.air_lamps;
+    d.constants = &c;
+    d.constants_size = sizeof(c);
+    d.scene = scene.tlas;
+    d.inputs = inputs.data();
+    d.input_count = u32(inputs.size());
+    d.outputs = &out;
+    d.output_count = 1;
+    for (u32 i = 0; i < da_rt_max_tables; ++i)
+        d.tables[i] = scene.tables[i];
+    d.groups_x = (u32(grid.x) + 3) / 4;
+    d.groups_y = (u32(grid.y) + 3) / 4;
+    d.groups_z = (u32(grid.z) + 3) / 4;
+    section.dispatch(d);
+}
+
 void da_rt_reflections_pass(CBackend& cmd_list)
 {
     DaRtTargets* rt = da_rt_targets();
@@ -1215,18 +1201,18 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             c.mask[0] = tier.refl_foliage ? 0xFFu : 0xFBu;
             c.mask[1] = tier.refl_steps;
             da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
-            da_rt_light_block(c.lights, rt);
-            gvk::ShaderResourceView* inputs[9] = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
+            DaRtLitInputs inputs = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
                 da_rt_srv(t.rt_LUM_pool[1]), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0),
                 da_rt_srv(rt->t_sky1), da_rt_srv(rt->t_clouds)};
+            da_rt_bind_lights(c.lights, inputs, rt);
             gvk::UnorderedAccessView* output = rt->refl->pUAView;
             DaRtDispatch d;
             d.pipeline = g_rt_passes.reflections;
             d.constants = &c;
             d.constants_size = sizeof(c);
             d.scene = scene.tlas;
-            d.inputs = inputs;
-            d.input_count = 9;
+            d.inputs = inputs.data();
+            d.input_count = da_rt_max_inputs;
             d.outputs = &output;
             d.output_count = 1;
             for (u32 i = 0; i < da_rt_max_tables; ++i)

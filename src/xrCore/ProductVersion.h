@@ -52,8 +52,9 @@
 //   shuffled with no track again before every other has played, or as written (MODDING.md, "Screens and music").
 // - menu-worlds: a main menu screen may stand on a level, drawn by the renderer under its layers, looking from
 //   one of the level's cameras (MODDING.md, "A level under the main menu").
+// - font-faces: a font of the interface may be a TrueType font of a module (FONTS.md, "A module's own font").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

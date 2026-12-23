@@ -64,13 +64,19 @@ struct SSquadCommand
 // MonsterSquad Class
 class CMonsterSquad
 {
+    // Members and enemies are taken in the order of their ids.
+    struct by_id
+    {
+        bool operator()(const CEntity* left, const CEntity* right) const;
+    };
+
 public:
-    using MEMBER_COMMAND_MAP = xr_map<const CEntity*, SSquadCommand>;
+    using MEMBER_COMMAND_MAP = xr_map<const CEntity*, SSquadCommand, by_id>;
     using MEMBER_COMMAND_MAP_IT = MEMBER_COMMAND_MAP::iterator;
 
 private:
     CEntity* leader{};
-    using MEMBER_GOAL_MAP = xr_map<CEntity*, SMemberGoal>;
+    using MEMBER_GOAL_MAP = xr_map<CEntity*, SMemberGoal, by_id>;
 
     // карта целей членов группы (обновляется со стороны объекта)
     MEMBER_GOAL_MAP m_goals;
@@ -117,7 +123,7 @@ public:
 
     void remove_links(const xr_set<const IGameObject*>& objects);
 
-    // return count of monsters in radius for object
+    // The live members of the squad, the object aside, within the radius of it.
     u8 get_count(const CEntity* object, float radius);
     void set_squad_index(const CEntity* m_enemy);
     void set_rat_squad_index(const CEntity* m_enemy);
@@ -134,9 +140,12 @@ public:
     //  Атака группой монстров
     //////////////////////////////////////////////////////////////////////////////////////
 
-    using ENEMY_MAP = xr_map<const CEntity*, ENTITY_VEC>;
-
-    ENEMY_MAP m_enemy_map;
+    struct Attacker
+    {
+        const CEntity* enemy;
+        CEntity* member;
+    };
+    xr_vector<Attacker> m_attackers;
 
     void ProcessAttack();
 
@@ -152,8 +161,8 @@ public:
 
     void Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* enemy);
 
-    void get_index_in_squad(ENTITY_VEC& members, const CEntity* m_enemy) const;
-    void get_index_in_rat_squad(ENTITY_VEC& members, const CEntity* m_enemy);
+    // Numbers the live members from the nearest to the entity and gives them back in that order.
+    const ENTITY_VEC& index_by_distance(const CEntity* entity);
 
     ////////////////////////////////////////////////////////////////////////////////////////
 

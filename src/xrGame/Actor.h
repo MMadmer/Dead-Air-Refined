@@ -52,13 +52,6 @@ struct SActorAdrenalineSaveState
     u16 objectId{u16(-1)};
 };
 
-struct SActorAdrenalineSaveCaptureState
-{
-    xr_vector<SActorAdrenalineSaveState> records;
-    u32 nextObjectId{};
-    bool initialized{};
-    bool completed{};
-};
 struct SSleepEffector;
 class CSleepEffectorPP;
 class CInventoryBox;
@@ -289,10 +282,7 @@ public:
     void SetShotRndSeed(s32 Seed = 0);
     s32 GetShotRndSeed() { return m_ShotRndSeed; };
     void SetAdrenalineTime(float time);
-    static void CollectAdrenalineSaveState(xr_vector<SActorAdrenalineSaveState>& result);
-    static void BeginAdrenalineSaveCapture(SActorAdrenalineSaveCaptureState& state);
-    [[nodiscard]] static bool ContinueAdrenalineSaveCapture(
-        SActorAdrenalineSaveCaptureState& state, float budgetMilliseconds);
+    [[nodiscard]] static xr_vector<SActorAdrenalineSaveState> CollectAdrenalineSaveState();
     static void StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state);
     static void ClearAdrenalineSaveState();
     static void ForgetAdrenalineSaveState(const CSE_Abstract& serverObject);
@@ -620,6 +610,7 @@ public:
     virtual float GetWeaponAccuracy() const;
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
     virtual float MaxCarryWeight() const;
+    bool UnlimitedWeight() const override { return true; }
     float MaxWalkWeight() const;
     float get_additional_weight() const;
 

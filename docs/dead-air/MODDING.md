@@ -1308,6 +1308,20 @@ end
 
 The ground changes at once, the grass, the snow, the AI map and what lay on it follow, and the save keeps it.
 
+### A module's own font
+
+A section of `fonts.ltx` takes a TrueType font of the module (`gamedata\fonts\<name>.ttf`) in place of its bitmap,
+sharp at every size and with every character the font has:
+
+```ini
+[ui_font_graffiti22_russian]
+face = my_mod_stencil      ; gamedata\fonts\my_mod_stencil.ttf
+face_size = 12             ; an em in units of the 768-line interface; without it a line is as high as the bitmap's
+```
+
+as lines of the module's `.ltxp`. `FONTS.md`, "A module's own font", says what the game reads of a font and how texts
+are encoded. A game that takes one states `font-faces`. Bitmap fonts (`ui\<name>.dds` with `.ini`) stay what they were.
+
 ### Console commands
 
 A module can add console commands of its own: a status line for the player, a switch for its
@@ -1498,6 +1512,11 @@ files without rebuilding `particles.xr`:
   a second one the effects that carried an action list:
   `* Loose particles: <n> effect(s) carry their action list, <bytes> bytes, crc <x>`
   (the CRC-32 of each list, XORed together, so the order does not matter).
+- Names between files: a group finds its effects, and the effects it starts with
+  one, with a particle's birth and with its death, once everything is read. A name
+  no effect has is left out of the group with a line in the log that names both,
+  and so is an effect without an end as the child of a birth or a death: the rest
+  of the group plays.
 - Limitations: the game reads the effect data of the runtime parser and the
   compiled `[actions]`; the editor's per-action sections (`action_0000`, ... and
   `_effect`'s `action_count`), which only the SDK particle editor compiles into a
@@ -2002,6 +2021,9 @@ tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now ru
 
 ## Sound: the room from the geometry, muffling through walls
 
+The sound engine itself - what mixes and places a sound, the device, the memory, the console's options, what a sound's
+file says - is `SOUND.md`.
+
 The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr`) cover few places,
 and outside them - or in a zone with the room off, `identity` and `open_space` (the rookie
 village lies in one) - the stock reverb was off. There the listener now probes the static collision
@@ -2020,7 +2042,14 @@ A sound the stock occlusion ray finds behind the geometry (`[sound] occlusion_sc
 keeps; passable materials no longer count) now also loses its highs: a low-pass filter on the source, up to 2000 mB at 5 kHz with the lows
 left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
 `snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
-(2000), session only. Both need `snd_efx`.
+(2000), session only. Both need `snd_efx`. The room is heard on what sounds in the world and on the
+player's own weapon and body, never on music, the interface or any other flat sound.
+
+**A sound of the level** (`level.snd_static`, the sounds a module adds) is muffled while a wall
+stands between it and the listener, whatever type its file states. **The volume of a sound line**
+(`snd_shoot = weapons\ak74\ak74_shot, 0.7`: the name, the volume, the delay) holds for shots and
+every other sound that plays over its predecessor too; how far the NPCs hear them does not depend on
+it. `snd_explode` of a car or a helicopter is read from the model's own `[explosion]`.
 
 **Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
@@ -4150,6 +4179,12 @@ assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`
 `gamepad_trigger_effects`, `gamepad_light`, `gamepad_glyphs glyphs_auto|glyphs_xbox|glyphs_playstation|glyphs_nintendo`.
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
 `dar_pad leftx 0.5`, `dar_pad disconnect`.
+
+## A vehicle's trunk
+
+A vehicle (class `SCRPTCAR`) holds items as a person does: `npc:transfer_item(item, car)` puts one in,
+`car:transfer_item(item, npc)` takes it out. The trunk takes what fits under the `inv_max_weight` of the vehicle's
+section (kilograms; without the key, `max_weight` of `[inventory]`) and gives the rest back.
 
 ## Inventory hotkeys
 

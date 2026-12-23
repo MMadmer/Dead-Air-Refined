@@ -5,6 +5,7 @@
 #include <mutex>
 
 class CSoundRender_Emitter;
+struct SoundOccluder;
 
 class CSoundRender_Scene final : public ISoundScene
 {
@@ -30,16 +31,15 @@ public:
     void play(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f) override;
     void play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags = 0, float delay = 0.f) override;
     void play_no_feedback(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
-        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr) override;
+        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f) override;
 
     float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) override;
-    float get_occlusion(const Fvector& P, float R, Fvector* occ) override;
+    // The share of the sound at P that walls let through to the listener.
+    float get_occlusion(const Fvector& P, float R, SoundOccluder& occluder);
 
     void object_relcase(IGameObject* obj) override;
 
 public:
-    CSoundRender_Emitter* i_play(ref_sound& S, u32 flags, float delay);
-
     void update();
 
     auto  get_events_handler() const { return sound_event_handler; }
@@ -49,6 +49,9 @@ public:
     auto& get_emitters() { return s_emitters; }
 
 private:
+    void play_at(ref_sound& S, IGameObject* O, const Fvector* pos, u32 flags, float delay);
+    CSoundRender_Emitter* i_play(ref_sound& S, u32 flags, float delay);
+
     xr_vector<CSoundRender_Emitter*> s_emitters;
     // The NPC sound players run as parallel frame tasks and start emitters at the same time.
     // Everything else touching s_emitters runs on the main thread outside those tasks.
@@ -56,6 +59,8 @@ private:
 
     using event = std::pair<ref_sound, float>;
     xr_vector<event> s_events;
+    // While they are told: who hears one may start and stop sounds.
+    xr_vector<event> s_events_told;
     size_t s_events_prev_count{};
 
     sound_event* sound_event_handler{};

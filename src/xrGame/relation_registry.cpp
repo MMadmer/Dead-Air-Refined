@@ -99,16 +99,6 @@ const shared_str& RELATION_REGISTRY::GetSpotName(ALife::ERelationType& type)
 
 //////////////////////////////////////////////////////////////////////////
 
-void RELATION_REGISTRY::ClearRelations(u16 person_id)
-{
-    const RELATION_DATA* relation_data = relation_registry().registry().objects_ptr(person_id);
-    if (relation_data)
-    {
-        relation_registry().registry().objects(person_id).clear();
-    }
-}
-
-//////////////////////////////////////////////////////////////////////////
 CHARACTER_GOODWILL RELATION_REGISTRY::GetGoodwill(u16 from, u16 to) const
 {
     const RELATION_DATA* relation_data = relation_registry().registry().objects_ptr(from);

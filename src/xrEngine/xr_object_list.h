@@ -2,6 +2,7 @@
 #define __XR_OBJECT_LIST_H__
 
 #include "IdMarks.h"
+#include "ObjectRef.h"
 
 #include <shared_mutex>
 
@@ -37,9 +38,8 @@ public:
     };
 
 private:
-    static constexpr u16 no_id = 0xffff;
+    static constexpr u16 no_id = ObjectTable::no_id;
 
-    IGameObject* map_NETID[no_id];
     using Objects = xr_vector<IGameObject*>;
     // The lists are changed under the lock by the thread that owns the frame, which reads them without it; every other
     // thread reads them under it.
@@ -49,27 +49,13 @@ private:
     mutable std::shared_mutex objectStateMutex;
     // The objects the next update takes, marked by whatever comes near them, looks at them or draws them.
     IdMarks<no_id> m_crows;
+    // The objects told of every destruction by IGameObject::net_Relcase: the few that hold others by pointers.
+    IdMarks<no_id> m_listeners;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
-    Objects m_told;
     Objects m_destroying;
     ObjectUpdateStatistics stats;
     u32 statsFrame;
-
-public:
-    using RELCASE_CALLBACK = Delegate<void(IGameObject*)>;
-    struct SRelcasePair
-    {
-        int* m_ID;
-        RELCASE_CALLBACK m_Callback;
-        SRelcasePair(int* id, RELCASE_CALLBACK cb) : m_ID(id), m_Callback(cb) {}
-        bool operator==(const RELCASE_CALLBACK& cb) const { return m_Callback == cb; }
-    };
-    using RELCASE_CALLBACK_VEC = xr_vector<SRelcasePair>;
-    RELCASE_CALLBACK_VEC m_relcase_callbacks;
-
-    void relcase_register(RELCASE_CALLBACK, int*);
-    void relcase_unregister(int*);
 
 public:
     const ObjectUpdateStatistics& GetStats()
@@ -94,6 +80,7 @@ public:
 
 private:
     void SingleUpdate(IGameObject* O);
+    void tell_listeners();
 
 public:
     void Update(bool bForce);
@@ -104,19 +91,19 @@ public:
 
     u32 net_Export(NET_Packet* P, u32 _start, u32 _count); // return next start
 
-    ICF IGameObject* net_Find(u16 ID) const
-    {
-        if (ID == u16(-1))
-            return (nullptr);
-
-        return (map_NETID[ID]);
-    }
+    ICF IGameObject* net_Find(u16 ID) const { return g_objects.find(ID); }
 
     // From any thread: the object is updated the next time.
     void o_crow(u16 id)
     {
         if (id != no_id)
             m_crows.mark(id);
+    }
+    // What the object answers to IGameObject::hears_farewells has changed: the next destruction asks it again.
+    void o_listen(u16 id)
+    {
+        if (id != no_id)
+            m_listeners.mark(id);
     }
     bool o_remove(Objects& v, IGameObject* O);
     void o_activate(IGameObject* O);

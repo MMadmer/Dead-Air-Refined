@@ -98,9 +98,6 @@ void light::set_texture(LPCSTR name)
     beam = name ? stock_torch_beam(name) : TorchBeam::none;
     if (!name || !name[0])
     {
-        // default shaders
-        s_volumetric.destroy();
-        s_volumetric_unshadowed.destroy();
         projector.destroy();
         return;
     }
@@ -108,17 +105,6 @@ void light::set_texture(LPCSTR name)
         projector.create(name);
     else
         projector.destroy();
-
-#pragma todo("Only shadowed spot implements projective texture")
-    string256 temp;
-
-    s_volumetric.create("accum_volumetric_nomsaa", name);
-    s_volumetric_unshadowed.create("accum_volumetric_unshadowed", name);
-    if (RImplementation.o.msaa)
-    {
-        s_volumetric_msaa[0].create(RImplementation.Target->b_accum_volumetric_msaa[0],
-            strconcat(sizeof(temp), temp, "r2" DELIMITER "accum_volumetric_", name), name);
-    }
 }
 
 void light::set_active(bool a)
@@ -343,18 +329,12 @@ Fvector cmDir [6] = { { 1.f, 0.f, 0.f }, {-1.f, 0.f, 0.f }, { 0.f, 1.f,  0.f }, 
 void light::Export(light_Package& package)
 {
     const bool shadowEnabled = flags.bShadow && !RImplementation.o.noshadows && ps_r_lighting_quality > 0;
-    const bool volumetricEnabled = flags.bVolumetric && RImplementation.o.advancedpp &&
-        ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS) && ps_r_lighting_quality > 1;
-    if (shadowEnabled || volumetricEnabled)
+    if (shadowEnabled)
     {
         switch (flags.type)
         {
         case IRender_Light::POINT:
         {
-            // Render unshadowed point lighting once; the six cube faces are volume-only.
-            if (!shadowEnabled)
-                package.v_point.push_back(this);
-
             // Create or update the six cube faces.
             if (!omnipart[0])
                 for (auto& p_light : omnipart)
@@ -366,7 +346,7 @@ void light::Export(light_Package& package)
                 R.crossproduct(cmNorm[f], cmDir[f]);
                 L->omnipart_owner = this;
                 L->set_type(IRender_Light::OMNIPART);
-                L->set_shadow(shadowEnabled);
+                L->set_shadow(true);
                 // The shadow budget reads this off the exported face, not the owner, so a
                 // privileged source has to hand it down or its privilege does nothing. Note
                 // that a privileged point light then holds six slots, none of them counted
@@ -379,23 +359,18 @@ void light::Export(light_Package& package)
                 L->set_virtual_size(virtual_size);
                 L->set_color(color);
                 L->spatial.sector_id = spatial.sector_id; //. dangerous?
-                L->s_volumetric = s_volumetric;
-                L->s_volumetric_unshadowed = s_volumetric_unshadowed;
-
-// Holger - do we need to export msaa stuff as well ?
-
                 //  Igor: add volumetric support
                 L->set_volumetric(flags.bVolumetric);
                 L->set_volumetric_quality(m_volumetric_quality);
                 L->set_volumetric_intensity(m_volumetric_intensity);
                 L->set_volumetric_distance(m_volumetric_distance);
 
-                (shadowEnabled ? package.v_shadowed : package.v_spot).push_back(L);
+                package.v_shadowed.push_back(L);
             }
         }
         break;
         case IRender_Light::SPOT:
-            (shadowEnabled ? package.v_shadowed : package.v_spot).push_back(this);
+            package.v_shadowed.push_back(this);
             break;
         }
     }
