@@ -1,0 +1,22 @@
+[] 0:
+[one] 1: <one> (one)
+[one,two] 2: <one> <two> (one) (two)
+[ one , two ,, three ] 3: <one> <two> <> (one) (two)
+[,lead] 2: <> <lead> (lead)
+[tail,] 1: <tail> (tail)
+[a b, c d] 2: <a b> <c d> (a b) (c d)
+11111 *
+11000 *.ltx
+11100 a*
+10000 ?.ltx
+01000 *a*b*
+00010 
+10000 a.ltx
+c:\a\b.c\name.ext| c:| \a\b.c\| c:\a\b.c\| c:\a\b.c\name.new
+name| | | | name.new
+folder\| | folder\| folder\| folder\.new
+a\b| | a\| a\| a\b.new
+\\server\share\x.y| | \\server\share\| \\server\share\| \\server\share\x.new
+a.b.c| | | | a.b.new
+| | | | .new
+6162632078797a20c0dfe0ff2030395f2f5c

@@ -13,8 +13,7 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
-
-class CStreamReader;
+#include "Platform/File.h"
 
 enum class FSType
 {
@@ -64,9 +63,7 @@ public:
         size_t vfs_idx = size_t(-1);
         shared_str path;
         u32 modif = 0;
-        void *hSrcFile = nullptr;
-        void *hSrcMap = nullptr;
-        u8* mappedBase = nullptr;
+        Platform::FileMapping file; // open while its files can be read
         CInifile* header = nullptr;
 
         archive() = default;
@@ -133,7 +130,6 @@ public:
         flNeedCheck = (1 << 8),
     };
     Flags32 m_Flags;
-    u32 dwAllocGranularity;
     std::atomic<u32> dwOpenCounter;
 
     // Grows whenever a file name the file system did not know appears: a cache of missing files is good while it
@@ -143,16 +139,10 @@ public:
 private:
     std::atomic<u32> m_files_added{0};
 
-    void file_from_disk(IReader*& R, pcstr fname, const file& desc);
-    void file_from_disk(CStreamReader*& R, pcstr fname, const file& desc);
-
-    void file_from_archive(IReader*& R, pcstr fname, const file& desc);
-    void file_from_archive(CStreamReader*& R, pcstr fname, const file& desc);
+    IReader* file_from_disk(pcstr fname, const file& desc);
+    IReader* file_from_archive(pcstr fname, const file& desc);
 
     bool check_for_file(pcstr path, pcstr _fname, string_path& fname, const file*& desc);
-
-    template <typename T>
-    T* r_open_impl(pcstr path, pcstr _fname);
 
     void setup_fs_path(pcstr fs_name, string_path& fs_path);
     void setup_fs_path(pcstr fs_name);
@@ -168,17 +158,16 @@ public:
     // Every archive's index is kept in a file of the folder: those of archives that are gone are deleted.
     static void delete_orphan_indices(pcstr folder);
 
-    CStreamReader* rs_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr N) { return r_open(nullptr, N); }
     void r_close(IReader*& S);
-    void r_close(CStreamReader*& fs);
 
     IWriter* w_open(pcstr initial, pcstr N);
     IWriter* w_open(pcstr N) { return w_open(nullptr, N); }
-    IWriter* w_open_ex(pcstr initial, pcstr N);
-    IWriter* w_open_ex(pcstr N) { return w_open_ex(nullptr, N); }
     void w_close(IWriter*& S);
+    // Puts a file of these bytes in the place of `path` in one step (Platform::replace_file): what a small file the
+    // engine keeps is written with. The log says why when it could not.
+    bool replace_file(pcstr path, const void* data, size_t size, bool durable);
     // For registered files only
     const file* GetFileDesc(pcstr path);
 

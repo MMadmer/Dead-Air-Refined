@@ -48,7 +48,6 @@ CALifeSimulatorBase::CALifeSimulatorBase(xrServer* server, LPCSTR section)
     m_upgrade_manager = nullptr;
 
     AiTrace::on_world();
-    random().seed(AiTrace::seed());
     m_can_register_objects = true;
 }
 
@@ -346,7 +345,7 @@ void CALifeSimulatorBase::assign_death_position(CSE_ALifeCreatureAbstract* tpALi
     CGameGraph::const_spawn_iterator i, e;
     ai().game_graph().begin_spawn(tGraphID, i, e);
     VERIFY(e == i + ai().game_graph().vertex(tGraphID)->death_point_count());
-    i += (e != i) ? random().random(s32(e - i)) : 0;
+    i += Random.randI(s32(e - i));
     tpALifeCreatureAbstract->m_tGraphID = tGraphID;
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))

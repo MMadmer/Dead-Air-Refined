@@ -85,6 +85,12 @@ public:
         return duration_cast<nanoseconds>(getElapsedTime()).count();
     }
 
+    s64 GetElapsed_us() const
+    {
+        using namespace std::chrono;
+        return duration_cast<microseconds>(getElapsedTime()).count();
+    }
+
     u64 GetElapsed_ms() const
     {
         using namespace std::chrono;

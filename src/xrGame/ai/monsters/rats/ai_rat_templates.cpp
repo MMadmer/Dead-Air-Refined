@@ -17,7 +17,6 @@
 #include "movement_manager.h"
 #include "location_manager.h"
 #include "Level.h"
-#include "Random.hpp"
 #include "ai_space.h"
 #include "restricted_object.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
@@ -417,7 +416,7 @@ void CAI_Rat::select_next_home_position()
                 {
                     m_current_graph_point = m_next_graph_point;
                     m_next_graph_point = (*i).vertex_id();
-                    m_time_to_change_graph_point = Device.dwTimeGlobal + ::Random32.random(60000) + 60000;
+                    m_time_to_change_graph_point = Device.dwTimeGlobal + Random.randI(60000) + 60000;
                     return;
                 }
         }
@@ -437,7 +436,7 @@ void CAI_Rat::select_next_home_position()
                     {
                         m_current_graph_point = m_next_graph_point;
                         m_next_graph_point = (*i).vertex_id();
-                        m_time_to_change_graph_point = Device.dwTimeGlobal + ::Random32.random(60000) + 60000;
+                        m_time_to_change_graph_point = Device.dwTimeGlobal + Random.randI(60000) + 60000;
                         return;
                     }
                     ++iBranches;
