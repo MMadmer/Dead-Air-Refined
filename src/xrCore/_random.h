@@ -67,6 +67,7 @@ public:
     // Once, by the main thread, before there are others: its stream is number zero.
     static void start(u64 seed) noexcept;
 
+    static u32 next() noexcept { return stream().next(); }
     static u32 below(const u32 range) noexcept { return stream().below(range); }
     static float unit() noexcept { return stream().unit(); }
 };

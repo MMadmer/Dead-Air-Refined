@@ -42,7 +42,7 @@ CBulletManager::CBulletManager()
     m_tracer_pieces.reserve(128);
     m_next_tracer_pieces.reserve(128);
     m_faces.reserve(64);
-    m_seed = u32(::Random.randI());
+    m_seed = Random.next();
 }
 
 CBulletManager::~CBulletManager() = default;
@@ -136,7 +136,7 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
     bullet.bullet.beam_wear = cartridge.param_s.kAirRes * air_resistance_factor;
     bullet.bullet.may_bounce = cartridge.m_flags.test(CCartridge::cfRicochet);
 
-    bullet.random = combat::RandomStream(m_seed, shot.id);
+    bullet.random = RandomStream(m_seed, shot.id);
     bullet.late = late;
     bullet.max_speed = starting_speed;
     bullet.max_dist = maximum_distance * cartridge.param_s.kDist;

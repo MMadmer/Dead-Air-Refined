@@ -36,7 +36,8 @@ struct SBullet
     combat::Bullet bullet;
     // Since the muzzle or the last contact.
     combat::Flight flight;
-    combat::RandomStream random;
+    // Its own: what becomes of a bullet depends neither on the thread that flies it nor on the bullets beside it.
+    RandomStream random;
     float time{}; // seconds into the flight
     float late{}; // by how much the shot left before the frame it was fired in, made up for by the first step
 
