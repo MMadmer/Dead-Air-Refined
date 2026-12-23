@@ -49,9 +49,6 @@ float psControllerCursorAutohideTime = 1.5f;
 static bool AltF4Pressed = false;
 
 // Max events per frame
-constexpr size_t MAX_KEYBOARD_EVENTS = 64;
-constexpr size_t MAX_MOUSE_EVENTS = 256;
-constexpr size_t MAX_CONTROLLER_EVENTS = 256;
 
 CInput::CInput(const bool exclusive)
 {
@@ -135,6 +132,20 @@ void CInput::SetCurrentInputType(InputType type)
     }
 }
 
+std::span<const SDL_Event> CInput::TakeEvents(const u32 first, const u32 last)
+{
+    constexpr int portion = 256;
+    for (size_t taken = 0;;)
+    {
+        if (events.size() < taken + portion)
+            events.resize(taken + portion);
+        const int count = SDL_PeepEvents(&events[taken], portion, SDL_GETEVENT, first, last);
+        taken += _max(count, 0);
+        if (count < portion)
+            return { events.data(), taken };
+    }
+}
+
 void CInput::MouseUpdate()
 {
     // Mouse2 is a middle button in SDL,
@@ -145,27 +156,18 @@ void CInput::MouseUpdate()
     static_assert(std::size(IdxToKey) == COUNT_MOUSE_BUTTONS);
 
     bool mouseMoved = false;
-    float offs[2]{};
     float scroll[2]{};
     const auto mousePrev = mouseState;
     mouseAxisState[2] = 0;
     mouseAxisState[3] = 0;
 
-    SDL_Event events[MAX_MOUSE_EVENTS];
-    SDL_PumpEvents();
-    const auto count = SDL_PeepEvents(events, MAX_MOUSE_EVENTS,
-        SDL_GETEVENT, SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL);
-
-    for (int i = 0; i < count; ++i)
+    for (const SDL_Event& event : TakeEvents(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL))
     {
-        const SDL_Event& event = events[i];
-
         switch (event.type)
         {
         case SDL_EVENT_MOUSE_MOTION:
             mouseMoved = true;
-            offs[0] += event.motion.xrel;
-            offs[1] += event.motion.yrel;
+            mouseTravel.add({ event.motion.xrel, event.motion.yrel });
             mouseAxisState[0] = static_cast<int>(event.motion.x);
             mouseAxisState[1] = static_cast<int>(event.motion.y);
             break;
@@ -210,7 +212,8 @@ void CInput::MouseUpdate()
 
     if (mouseMoved)
     {
-        const int dx = static_cast<int>(offs[0]), dy = static_cast<int>(offs[1]);
+        const int dx = static_cast<int>(mouseTravel.x), dy = static_cast<int>(mouseTravel.y);
+        mouseTravel.sub({ float(dx), float(dy) });
 
         // The mouse takes over from a gamepad when it is moved, not when the desk shakes or the game warps the pointer.
         constexpr int Shake = 3;
@@ -229,15 +232,11 @@ void CInput::MouseUpdate()
 
 void CInput::KeyUpdate()
 {
-    SDL_Event events[MAX_KEYBOARD_EVENTS];
-    const auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS,
-        SDL_GETEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEYMAP_CHANGED);
+    const std::span<const SDL_Event> taken = TakeEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_KEYMAP_CHANGED);
 
     // Let iGetAsyncKeyState work correctly during this frame immediately
-    for (int i = 0; i < count; ++i)
+    for (const SDL_Event& event : taken)
     {
-        const SDL_Event& event = events[i];
-
         switch (event.type)
         {
         case SDL_EVENT_KEY_DOWN:
@@ -260,7 +259,7 @@ void CInput::KeyUpdate()
         return;
     }
 
-    if (count)
+    if (!taken.empty())
         SetCurrentInputType(KeyboardMouse);
 
     // If textInputCounter has changed,
@@ -270,10 +269,8 @@ void CInput::KeyUpdate()
     // If we find out something not work as expected.
     const auto cnt = textInputCounter;
 
-    for (int i = 0; i < count; ++i)
+    for (const SDL_Event& event : taken)
     {
-        const SDL_Event& event = events[i];
-
         switch (event.type)
         {
         case SDL_EVENT_KEY_DOWN:
@@ -398,13 +395,8 @@ void CInput::LetGoController()
 
 void CInput::ControllerUpdate()
 {
-    SDL_Event events[MAX_CONTROLLER_EVENTS];
-    auto count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
-        SDL_GETEVENT, SDL_EVENT_GAMEPAD_ADDED, SDL_EVENT_GAMEPAD_REMAPPED);
-
-    for (int i = 0; i < count; ++i)
+    for (const SDL_Event& event : TakeEvents(SDL_EVENT_GAMEPAD_ADDED, SDL_EVENT_GAMEPAD_REMAPPED))
     {
-        const SDL_Event& event = events[i];
         if (event.type == SDL_EVENT_GAMEPAD_ADDED)
             OpenController(event.gdevice.which);
         else if (event.type == SDL_EVENT_GAMEPAD_REMOVED)
@@ -434,89 +426,80 @@ void CInput::ControllerUpdate()
     gyroTurn = {};
     Fvector2 touchMove{};
 
-    SDL_PumpEvents();
-    do
+    for (const SDL_Event& event : TakeEvents(SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_SENSOR_UPDATE))
     {
-        count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
-            SDL_GETEVENT, SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
-
-        for (int i = 0; i < count; ++i)
+        // `which` lies at one place in every event of a gamepad.
+        if (ControllerEventMeant(event))
         {
-            const SDL_Event& event = events[i];
-
-            // `which` lies at one place in every event of a gamepad.
-            if (ControllerEventMeant(event))
+            const bool returns = currentInputType != Controller, another = controllerState.id != event.gbutton.which;
+            SetCurrentInputType(Controller);
+            if (another)
             {
-                const bool returns = currentInputType != Controller, another = controllerState.id != event.gbutton.which;
-                SetCurrentInputType(Controller);
-                if (another)
-                {
-                    if (const auto pad = ActiveGamepad())
-                        ReleaseGamepad(pad);
-                    LetGoController();
-                    controllerState.id = event.gbutton.which;
-                    gyroOn = false;
-                }
-                if (returns || another)
-                    seqKeyMapChanged.Process(); // its buttons have names of their own
+                if (const auto pad = ActiveGamepad())
+                    ReleaseGamepad(pad);
+                LetGoController();
+                controllerState.id = event.gbutton.which;
+                gyroOn = false;
             }
-            if (controllerState.id != event.gbutton.which)
-                continue;
-
-            switch (event.type)
-            {
-            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-                if (event.gbutton.button >= std::size(ControllerButtonToKey)) // more buttons than the game has names for
-                    break;
-                staleButtons[event.gbutton.button] = false;
-                controllerState.buttons[event.gbutton.button] = true;
-                cbStack.back()->IR_OnControllerPress(ControllerButtonToKey[event.gbutton.button], pressedAxis);
-                break;
-
-            case SDL_EVENT_GAMEPAD_BUTTON_UP:
-                if (event.gbutton.button >= std::size(ControllerButtonToKey))
-                    break;
-                controllerState.buttons[event.gbutton.button] = false;
-                if (staleButtons[event.gbutton.button])
-                    staleButtons[event.gbutton.button] = false;
-                else
-                    cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[event.gbutton.button], releasedAxis);
-                break;
-
-            case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
-            case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
-                if (event.gtouchpad.finger)
-                    break;
-                if (touched && event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION)
-                    touchMove.add({ event.gtouchpad.x - touchPoint[0], event.gtouchpad.y - touchPoint[1] });
-                touched = true;
-                touchPoint[0] = event.gtouchpad.x;
-                touchPoint[1] = event.gtouchpad.y;
-                break;
-
-            case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
-                if (!event.gtouchpad.finger)
-                    touched = false;
-                break;
-
-            case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
-            {
-                if (event.gsensor.sensor != SDL_SENSOR_GYRO)
-                    break;
-
-                // The sensor tells a speed, in radians a second: the turn is that speed over the time it was held.
-                const u64 time = event.gsensor.sensor_timestamp ? event.gsensor.sensor_timestamp : event.gsensor.timestamp;
-                const float dt = gyroTime && time > gyroTime ? float(double(time - gyroTime) * 1e-9) : 0.f;
-                gyroTime = time;
-                constexpr float LongestGap = 0.05f, Tremor = 0.01f;
-                const Fvector2 speed{ -event.gsensor.data[1], -event.gsensor.data[0] };
-                if (dt < LongestGap && speed.magnitude() > Tremor)
-                    gyroTurn.mad(speed, dt);
-                break;
-            }
-            } // switch (event.type)
+            if (returns || another)
+                seqKeyMapChanged.Process(); // its buttons have names of their own
         }
-    } while (count == MAX_CONTROLLER_EVENTS);
+        if (controllerState.id != event.gbutton.which)
+            continue;
+
+        switch (event.type)
+        {
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (event.gbutton.button >= std::size(ControllerButtonToKey)) // more buttons than the game has names for
+                break;
+            staleButtons[event.gbutton.button] = false;
+            controllerState.buttons[event.gbutton.button] = true;
+            cbStack.back()->IR_OnControllerPress(ControllerButtonToKey[event.gbutton.button], pressedAxis);
+            break;
+
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (event.gbutton.button >= std::size(ControllerButtonToKey))
+                break;
+            controllerState.buttons[event.gbutton.button] = false;
+            if (staleButtons[event.gbutton.button])
+                staleButtons[event.gbutton.button] = false;
+            else
+                cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[event.gbutton.button], releasedAxis);
+            break;
+
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+            if (event.gtouchpad.finger)
+                break;
+            if (touched && event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION)
+                touchMove.add({ event.gtouchpad.x - touchPoint[0], event.gtouchpad.y - touchPoint[1] });
+            touched = true;
+            touchPoint[0] = event.gtouchpad.x;
+            touchPoint[1] = event.gtouchpad.y;
+            break;
+
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
+            if (!event.gtouchpad.finger)
+                touched = false;
+            break;
+
+        case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
+        {
+            if (event.gsensor.sensor != SDL_SENSOR_GYRO)
+                break;
+
+            // The sensor tells a speed, in radians a second: the turn is that speed over the time it was held.
+            const u64 time = event.gsensor.sensor_timestamp ? event.gsensor.sensor_timestamp : event.gsensor.timestamp;
+            const float dt = gyroTime && time > gyroTime ? float(double(time - gyroTime) * 1e-9) : 0.f;
+            gyroTime = time;
+            constexpr float LongestGap = 0.05f, Tremor = 0.01f;
+            const Fvector2 speed{ -event.gsensor.data[1], -event.gsensor.data[0] };
+            if (dt < LongestGap && speed.magnitude() > Tremor)
+                gyroTurn.mad(speed, dt);
+            break;
+        }
+        } // switch (event.type)
+    }
 
     const auto pad = ActiveGamepad();
     if (!pad)
@@ -825,6 +808,7 @@ void CInput::OnFrame()
 
     if (Device.dwPrecacheFrame == 0)
     {
+        SDL_PumpEvents();
         ControllerUpdate();
         KeyUpdate();
         MouseUpdate();
