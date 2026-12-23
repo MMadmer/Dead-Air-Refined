@@ -279,7 +279,7 @@ struct vf { float2 tc0 : TEXCOORD0; float4 c0 : COLOR0; float4 hpos : SV_Positio
 
 **`CRender::BeforeWorldRender()`**, пустой хук в `r2_R_render.cpp:522`. Три аргумента:
 
-1. **Вне окна параллельных контекстов.** `dxUIRender::StartPrimitive` лочит общий динамический VB `RImplementation.Vertex` (4 МБ, `R_DStreams.cpp:12`). Тот же стрим лочат шрифты, партиклы, дождь, детали, вольюм-марки. `BeforeWorldRender` зовётся из `CLevel::OnRender` **до** `IGame_Level::OnRender` → `Calculate(); Render();`, т.е. до `r_main.run()`. Вариант «внутри `Render()` после `r_main.sync()`» (место IX-Ray) попадает в окно, где живы контексты `r_sun`/`r_rain` — тот же класс гонки, что мы уже ловили на партиклах.
+1. **Вне окна параллельных контекстов.** `dxUIRender::Flush` лочит общий динамический VB `RImplementation.Vertex` (4 МБ, `R_DStreams.cpp:12`). Тот же стрим лочат шрифты, партиклы, дождь, детали, вольюм-марки. `BeforeWorldRender` зовётся из `CLevel::OnRender` **до** `IGame_Level::OnRender` → `Calculate(); Render();`, т.е. до `r_main.run()`. Вариант «внутри `Render()` после `r_main.sync()`» (место IX-Ray) попадает в окно, где живы контексты `r_sun`/`r_rain` — тот же класс гонки, что мы уже ловили на партиклах.
 2. **Не глохнет под меню.** `CRender::Render()` рано выходит при `pMainMenu->CanSkipSceneRendering()` (`r2_R_render.cpp:108-118`). Проход, живущий внутри `Render()`, замерзает при Esc и, что хуже, даёт чёрный экран на скриншоте сейва (единственное исключение — флаг `flGameSaveScreenshot`).
 3. **`g_bRendering` уже true**, RCache простаивает, ни один сценовый таргет не связан.
 

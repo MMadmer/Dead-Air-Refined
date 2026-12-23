@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "UIProgressShape.h"
+#include "UIQuads.h"
 #include "Include/xrRender/UIShader.h"
 #include "Include/xrRender/UIRender.h"
 
@@ -57,12 +58,8 @@ void CUIProgressShape::Draw()
         origin->DrawText();
     }
 
-    GEnv.UIRender->SetShader(*origin->GetShader());
-
     Fvector2 tsize{};
     origin->GetShader()->GetBaseTextureResolution(tsize);
-
-    GEnv.UIRender->StartPrimitive(m_sectorCount * 3, IUIRender::ptTriList, UI().m_currentPointType);
 
     Frect pos_rect;
     origin->GetAbsoluteRect(pos_rect);
@@ -111,12 +108,11 @@ void CUIProgressShape::Draw()
         angle_range = abs(m_angle_end - m_angle_begin);
     }
 
+    UIQuads quads;
     for (u32 i = 0; i < m_sectorCount; ++i)
     {
         float ffff = calc_color(i + 1, m_sectorCount, m_stage, 1.0f, m_blend);
         u32 color = color_argb_f(ffff, 1.0f, 1.0f, 1.0f);
-
-        GEnv.UIRender->PushPoint(center_pos.x, center_pos.y, 0, color, center_tex.x, center_tex.y);
 
         Fvector2 tp;
         tp.set(prev_pos_pt);
@@ -145,17 +141,13 @@ void CUIProgressShape::Draw()
         tx.set(prev_tex_pt);
         tx.add(center_tex);
 
+        const UIVertex centre{center_pos.x, center_pos.y, 0, color, center_tex.x, center_tex.y};
+        const UIVertex from{tp1.x, tp1.y, 0, color, tx1.x, tx1.y}, to{tp.x, tp.y, 0, color, tx.x, tx.y};
         if (m_bClockwise)
-        {
-            GEnv.UIRender->PushPoint(tp1.x, tp1.y, 0, color, tx1.x, tx1.y);
-            GEnv.UIRender->PushPoint(tp.x, tp.y, 0, color, tx.x, tx.y);
-        }
+            quads.Triangle(centre, from, to);
         else
-        {
-            GEnv.UIRender->PushPoint(tp.x, tp.y, 0, color, tx.x, tx.y);
-            GEnv.UIRender->PushPoint(tp1.x, tp1.y, 0, color, tx1.x, tx1.y);
-        }
+            quads.Triangle(centre, to, from);
     }
 
-    GEnv.UIRender->FlushPrimitive();
+    quads.Draw(origin->GetShader(), UI().m_currentPointType);
 }

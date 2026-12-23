@@ -16,6 +16,7 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
+#include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
@@ -155,6 +156,8 @@ struct demoted_shadow_guard
 void CRender::RenderMenu()
 {
     PIX_EVENT(render_menu);
+    UIRenderImpl.Flush();
+
     //	Globals
     RCache.set_CullMode(CULL_CCW);
     RCache.set_Stencil(FALSE);
@@ -172,12 +175,14 @@ void CRender::RenderMenu()
     {
         Target->u_setrt(RCache, menu_image, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
         g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+        UIRenderImpl.Flush();
     }
     // Distort
     {
         Target->u_setrt(RCache, menu_distort, nullptr, nullptr, Target->rt_Base_Depth); // Now RT is a distortion mask
         RCache.ClearRT(menu_distort, color_rgba(127, 127, 0, 127));
         g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
+        UIRenderImpl.Flush();
     }
 
     // Actual Display
@@ -761,6 +766,8 @@ void CRender::render_forward()
 // Перед началом рендера мира --#SM+#--
 void CRender::BeforeWorldRender()
 {
+    UIRenderImpl.Flush();
+
     // 3D PDA: rasterize the PDA dialog into $user$ui before any world pass runs. This spot is
     // deliberate (see docs/dead-air/pda-3d-port-plan.md §4.2): it is outside the parallel
     // context window (the UI locks the shared dynamic VB that r_sun/r_rain contexts also
@@ -791,6 +798,7 @@ void CRender::BeforeWorldRender()
     rmNormal(RCache);
     RCache.ClearRT(Target->rt_ui, color_rgba(0, 0, 0, 255));
     g_pWorld->pHUD->RenderPdaScreenUI();
+    UIRenderImpl.Flush();
     // Hand the backbuffer back so whatever runs before the scene phases sees the same state
     // RenderMenu leaves behind.
     Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());

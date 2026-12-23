@@ -2,6 +2,7 @@
 #include <atomic>
 
 #include "dxFontRender.h"
+#include "dxUIRender.h"
 
 #include "xrEngine/GameFont.h"
 #include "xrCore/Text/StringConversion.hpp"
@@ -29,6 +30,7 @@ void dxFontRender::Initialize(cpcstr cShader, cpcstr cTexture)
 void dxFontRender::OnRender(CGameFont& owner)
 {
     VERIFY(g_bRendering);
+    UIRenderImpl.Flush();
     if (pShader)
         RCache.set_Shader(pShader);
 

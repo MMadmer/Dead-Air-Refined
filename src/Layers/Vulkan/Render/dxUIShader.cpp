@@ -27,7 +27,12 @@ CTexture* dxUIShader::GetBaseTexture() const
 
     const R_constant* sbase = pass.constants->get(baseTexture)._get();
 
-    return textures[sbase ? sbase->samp.index : 0].second._get();
+    if (!sbase)
+        return textures.front().second._get();
+    for (const auto& [stage, texture] : textures)
+        if (stage == sbase->samp.index)
+            return texture._get();
+    return nullptr;
 }
 
 xrImTextureData dxUIShader::GetImGuiTextureId()

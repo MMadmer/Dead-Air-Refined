@@ -269,6 +269,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxThunderboltDescRender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxThunderboltRender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxUIRender.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/ui_draw_list.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxUISequenceVideoItem.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxUIShader.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxWallMarkArray.cpp"
