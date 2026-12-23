@@ -5,6 +5,7 @@
 #include "Layers/Vulkan/Render/r__sync_point.h"
 
 #include "Layers/Vulkan/Render/PSLibrary.h"
+#include "Layers/Vulkan/Render/ParticleQuads.h"
 
 #include "r2_types.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -319,11 +320,8 @@ public:
     // light::set_texture creates the projector shader for the texture name (light.cpp:86)
     // together with loading the texture itself, and the first press paid for exactly
     // that. The reference is held for the whole level so the refcount cannot drop and
-    // undo the warmup. No light parameters are touched - only the resource exists. The light volumes
-    // take the texture alone; the volumetric shaders name it too.
-    ref_shader m_torch_spot_warm;
+    // undo the warmup. No light parameters are touched - only the resource exists.
     ref_texture m_torch_projector_warm;
-    ref_shader m_torch_volume_warm;
 
     // Global vertex-buffer container
     xr_vector<FSlideWindowItem> SWIs;
@@ -336,6 +334,7 @@ public:
     xr_vector<shared_str> ShaderNames_dbg;
     xr_vector<dxRender_Visual*> Visuals;
     CPSLibrary PSLibrary;
+    ParticleQuads Quads;
 
     // null is a legal "no level" state - created in level_Load, deleted in level_Unload,
     // and a deferred quit event races net_Stop into these
@@ -471,7 +470,6 @@ public:
     VertexStagingBuffer* getVB(int id, bool alternative = false);
     IndexStagingBuffer* getIB(int id, bool alternative = false);
     FSlideWindowItem* getSWI(int id);
-    IRenderVisual* model_CreatePE(LPCSTR name);
 
     // HW-occlusion culling
     u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
@@ -574,6 +572,7 @@ public:
 
     // Main
     void OnCameraUpdated() override;
+    void OnParticlesUpdated() override { Quads.Write(); }
 
     void Calculate() override;
     void Render() override;

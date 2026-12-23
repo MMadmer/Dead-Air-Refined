@@ -9,6 +9,7 @@
 #include "UIHelper.h"
 #include "UIModsDialogs.h"
 #include "UIXmlInit.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_netmark.h"
@@ -55,21 +56,7 @@ xr_string mods_size(u64 bytes)
 
 // The UI draws one byte per character in Windows-1251, and a manifest is UTF-8 unless somebody
 // wrote it by hand in the game's own code page - in which case it is already what the UI wants.
-xr_string mods_to_ui(const xr_string& text)
-{
-    const int length = static_cast<int>(text.size());
-    const int wideLength = length ? MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, nullptr, 0) : 0;
-    if (wideLength <= 0)
-        return text;
-    std::wstring wide(static_cast<size_t>(wideLength), L'\0');
-    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, wide.data(), wideLength);
-    const int ansiLength = WideCharToMultiByte(1251, 0, wide.data(), wideLength, nullptr, 0, "?", nullptr);
-    if (ansiLength <= 0)
-        return text;
-    xr_string ansi(static_cast<size_t>(ansiLength), '\0');
-    WideCharToMultiByte(1251, 0, wide.data(), wideLength, ansi.data(), ansiLength, "?", nullptr);
-    return ansi;
-}
+xr_string mods_to_ui(const xr_string& text) { return Utf8ToPage(text); }
 
 // A value that reads like an id is looked up first, the way every other caption in the game
 // is; prose is never interned as a key just to find out it is not one.

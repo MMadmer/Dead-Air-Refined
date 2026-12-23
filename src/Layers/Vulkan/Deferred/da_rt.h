@@ -71,11 +71,10 @@ void da_rt_reflections_pass(CBackend& cmd_list); // after the scene grab, before
 
 // Lamps (raytracing.md 3.12, 3.15). The nearest lamps of the frame, shadowed and unshadowed, to the tier's count take their
 // shadow from rays: the shadowed faces chosen leave `shadowed` for `traced` (a point lamp with all its faces), the
-// unshadowed lamps chosen stay in `unshadowed` and light through the masks; a shadowed lamp whose map something else
-// reads keeps it (a volumetric beam's, the plants' that cast into it, a reach past the characters the scene
-// holds). Every lamp lit this frame goes to the lights the rays' hits take. Then the visibility is traced into the
-// masks the lamps' volumes read (r2_R_lights.cpp, before the lamps light).
-void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced, bool volumetric);
+// unshadowed lamps chosen stay in `unshadowed` and light through the masks; a shadowed lamp whose shadow the rays
+// do not hold whole keeps its map (the plants cast into it, or its reach is past the characters the scene
+// holds). Then the visibility is traced into the masks the lamps' volumes read (r2_R_lights.cpp, before the lamps light).
+void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced);
 void da_rt_lamps_pass(CBackend& cmd_list);
 // A lamp face's slot in this frame's masks (its owner's, for a point lamp's face), -1 for one with its map.
 int da_rt_lamp_slot(const light* L);
@@ -83,6 +82,15 @@ int da_rt_lamp_slot(const light* L);
 gvk::ShaderResourceView* da_rt_lamp_view();
 // The rays a lamp traces a pixel this frame: a lamp's two bits count those that reached it.
 u32 da_rt_lamp_rays();
+// The reach of a lamp's own fixture, metres: its shadow rays stop short of the lamp by it. `unshadowed`: the stock lit it
+// without a shadow.
+float da_rt_lamp_fixture(const light& L, bool unshadowed);
+
+// The lamps in the air (raytracing.md 3.18; docs/dead-air/VOLUMETRIC_LIGHT.md, section 4). Live: rays shadow every lamp in the
+// air this frame, and the atlas batches leave the air alone. The pass adds their light to the froxels' lamp volume `out`
+// of the grid given (r3\da_froxel.h).
+bool da_rt_air_lamps_live();
+void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fvector4& ray, gvk::UnorderedAccessView* out);
 
 // What the rest of the frame has to do for it.
 bool da_rt_wants_scene_grab();

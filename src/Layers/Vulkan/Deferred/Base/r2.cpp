@@ -10,6 +10,7 @@
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
+#include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -33,6 +34,7 @@
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 
 // Declared BEFORE the render namespace opens: a block-scope extern inside it binds to the
@@ -676,7 +678,7 @@ void CRender::create()
     // quality tier the one place those values come from.
     xrRender_apply_preset();
 
-    m_skinning = -1;
+    m_skinning = false;
     m_MSAASample = -1;
 
     // For ATI it's much faster to use D32F format
@@ -767,6 +769,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_light_falloff", &binder_da_light_falloff);
     Resources->RegisterConstantSetup("da_wmark", &binder_da_wmark);
     da_particle_light_register(*Resources);
+    da_light_grid_register(*Resources);
     Resources->RegisterConstantSetup("da_ssr", &binder_da_ssr);
     Resources->RegisterConstantSetup("da_grade_params", &binder_da_grade_params);
     Resources->RegisterConstantSetup("da_gamma", &binder_da_gamma);
@@ -798,9 +801,11 @@ void CRender::create()
     da_rt_device_create();
     create_main_target(); // Main target
     GpuTimers.OnDeviceCreate();
+    skinning_create();
 
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
+    Quads.Create();
     HWOCC.occq_create(occq_size);
 
     rmNormal(RCache);
@@ -838,16 +843,19 @@ void CRender::destroy()
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();
+    da_light_grid_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
     // (After the model pool: the models gave their chains back.)
     da_autolod_destroy();
+    skinning_destroy();
     da_snow_destroy();
     da_menu_frame_destroy();
     da_ui_picture_destroy();
     xr_delete(Target);
     da_rt_device_destroy();
+    Quads.Destroy();
     PSLibrary.OnDestroy();
 }
 
@@ -989,13 +997,6 @@ void CRender::model_Delete(IRender_DetailModel*& F)
         xr_delete(D);
         F = nullptr;
     }
-}
-
-IRenderVisual* CRender::model_CreatePE(LPCSTR name)
-{
-    PS::CPEDef* SE = PSLibrary.FindPED(name);
-    R_ASSERT3(SE, "Particle effect doesn't exist", name);
-    return Models->CreatePE(SE);
 }
 
 IRenderVisual* CRender::model_CreateParticles(LPCSTR name)

@@ -1,0 +1,57 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#pragma once
+
+#include "SoundJob.h"
+
+#include "xrCommon/xr_hash_map.h"
+#include "xrCommon/xr_string.h"
+#include "xrCore/Threading/Lock.hpp"
+
+// What there is to know of a sound without its samples.
+struct SoundHeader
+{
+    u32 rate{}, channels{}, frames{};
+    // What the game keeps in the comment of the file; the defaults when it holds nothing of the kind.
+    float min_distance{ 1.f }, max_distance{ 300.f }, base_volume{ 1.f }, max_ai_distance{ 300.f };
+    u32 game_type{};
+    u32 stated{};
+};
+
+// The headers of every sound the game has met, kept between its runs: a sound is opened when it plays, not when it is
+// named. An entry is good for the very file it was read of - its checksum, size and time.
+class SoundCatalog final : Noncopyable
+{
+public:
+    // Without a path nothing is kept on the disk.
+    void open(pcstr path);
+    // `file` is the whole path of a sound; false when there is no such sound or it cannot be played.
+    bool describe(pcstr file, SoundHeader& header);
+    // Writes what is new, in the background; `now` in seconds. What was learnt last waits a little for more.
+    void update(double now);
+    void close();
+
+    [[nodiscard]] size_t size() const { return m_entries.size(); }
+
+private:
+    struct Entry
+    {
+        u64 name{};
+        u32 checksum{}, size{}, time{};
+        SoundHeader header;
+    };
+
+    static constexpr u32 MAGIC = 0x43534247; // GBSC
+    static constexpr u32 VERSION = 1;
+    static constexpr double QUIET = 10.;
+
+    xr_flat_hash_map<u64, Entry> m_entries;
+    mutable Lock m_lock;
+    xr_string m_path;
+    u32 m_unsaved{}, m_seen_unsaved{};
+    double m_save_at{};
+    SoundJob m_saving;
+
+    void save();
+};

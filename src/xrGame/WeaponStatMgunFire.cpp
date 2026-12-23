@@ -114,7 +114,7 @@ void CWeaponStatMgun::OnShot()
 
     Fvector pos, dir;
     LineOfShot(pos, dir);
-    FireBullet(pos, dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), ::Random.randI(0,30));
+    FireBullets(pos, dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), ::Random.randI(0,30));
 
     StartShotParticles();
 

@@ -44,6 +44,8 @@ bool recording();
 const std::string& scratch_folder();
 // Starts the engine's file system over the scratch folder: $fs_root$ is it, $app_data_root$ and $logs$ lie in it.
 void start_file_system();
+// Called when the run ends, before the scratch folder goes: a file of it that is still open would stay.
+void at_end(void (*run)());
 // Compares a text with the golden of that name, or writes it when recording.
 void golden(const char* name, const std::string& text);
 // Mounts the archives of --game over the scratch folder, read only: its levels are $game_data$\levels. False without a game.

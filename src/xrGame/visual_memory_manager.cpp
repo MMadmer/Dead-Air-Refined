@@ -30,6 +30,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_senses.h"
+#include "xrScriptEngine/script_function.hpp"
 
 #include "Actor.h"
 #include "ai_debug.h"
@@ -352,8 +353,8 @@ float CVisualMemoryManager::get_visible_value(const CGameObject* game_object,
         return (current_state().m_visibility_threshold);
 
     //Alundaio: hijack not_yet_visible_object to lua
-    luabind::functor<float> funct;
-    if (GEnv.ScriptEngine->functor("visual_memory_manager.get_visible_value", funct))
+    static CScriptFunction<float> funct("visual_memory_manager.get_visible_value");
+    if (funct.find())
         return (funct(m_object ? m_object->lua_game_object() : nullptr, game_object ? game_object->lua_game_object() : nullptr, time_delta, current_state().m_time_quant, luminocity, current_state().m_velocity_factor, object_velocity, distance, object_distance, always_visible_distance));
     //-Alundaio
 
@@ -637,7 +638,7 @@ void CVisualMemoryManager::check_visibles() const
         xr_vector<Feel::Vision::feel_visible_Item>::iterator i = m_object->feel_visible.begin();
         xr_vector<Feel::Vision::feel_visible_Item>::iterator e = m_object->feel_visible.end();
         for (; i != e; ++i)
-            if (i->O->ID() == (*I).m_object->ID())
+            if (i->O == (*I).m_object)
             {
                 VERIFY(i->fuzzy > 0.f);
                 break;

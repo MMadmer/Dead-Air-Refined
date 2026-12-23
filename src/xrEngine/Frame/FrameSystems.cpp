@@ -14,6 +14,7 @@
 #include "da_snow_field.h"
 #include "device.h"
 #include "xr_input.h"
+#include "xrCore/Animation/PosePhase.h"
 
 namespace xray::frame
 {
@@ -45,7 +46,8 @@ void run_console()
 void run_scheduler()
 {
     if (g_pWorld && g_pWorld->bReady && !Device.Paused())
-        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0);
+        // (A replay takes every turn: how many fit into the time is the machine's, not the game's.)
+        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0 || CTimerBase::FrameClockActive());
 }
 
 void run_world()
@@ -88,12 +90,19 @@ constexpr System systems[]{
     {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
     {"editor", Phase::Interface, [] { Device.editor().OnFrame(); }, Data::Clock | Data::Devices, thinking | Data::Weather},
     {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
+    {"particles", Phase::Interface, [] { g_pGamePersistent->UpdateParticles(); }, Data::Clock | Data::Weather | Data::Objects,
+        Data::Picture},
+
+    // The motions advance and tell the ends they come to, which the game answers at once.
+    {"poses", Phase::Pose, [] { poses::phase().publish(); }, Data::Clock | Data::Objects | Data::Bodies, thinking},
 
     {"picture", Phase::Render, [] { Device.DoRender(); },
-        Data::Clock | Data::Weather | Data::Objects | Data::Tracers | Data::View | Data::Windows,
-        Data::Carried | Data::Poses | Data::Windows | Data::Picture},
+        Data::Clock | Data::Weather | Data::Objects | Data::Poses | Data::Tracers | Data::View | Data::Windows,
+        Data::Carried | Data::Windows | Data::Picture},
 
     {"sound", Phase::Beside, [] { GEnv.Sound->render(); }, Data::Clock, Data::Sounds},
+
+    {"late motion ends", Phase::End, [] { poses::phase().release(); }, Data::Clock, thinking},
 };
 } // namespace
 

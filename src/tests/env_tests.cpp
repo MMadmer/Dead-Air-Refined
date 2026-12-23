@@ -33,10 +33,6 @@ struct NoEnvironmentRender final : IEnvironmentRender
     void Clear() override { first = second = next = {}; }
     void RenderSky(const env::WeatherFrame&, CLensFlare&) override {}
     void RenderClouds(const env::WeatherFrame&) override {}
-    particles_systems::library_interface const& particles_systems_library() override
-    {
-        return *static_cast<particles_systems::library_interface*>(nullptr);
-    }
 };
 
 #define NO_CLASS(Class)                                  \

@@ -255,9 +255,6 @@ void CBaseMonster::debug_fsm()
     case eStateHearInterestingSound_MoveToDest: xr_sprintf(st, "Interesting Snd :: MoveToDest"); break;
     case eStateHearInterestingSound_LookAround: xr_sprintf(st, "Interesting Snd :: LookAround"); break;
 
-    case eStateHearHelpSound: xr_sprintf(st, "Hear Help Sound"); break;
-    case eStateHearHelpSound_MoveToDest: xr_sprintf(st, "Hear Help Sound :: MoveToDest"); break;
-    case eStateHearHelpSound_LookAround: xr_sprintf(st, "Hear Help Sound :: LookAround"); break;
 
     case eStateControlled_Follow_Wait: xr_sprintf(st, "Controlled :: Follow : Wait"); break;
     case eStateControlled_Follow_WalkToObject: xr_sprintf(st, "Controlled :: Follow : WalkToObject"); break;

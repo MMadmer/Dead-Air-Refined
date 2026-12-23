@@ -66,7 +66,7 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    feel_touch.clear();
+    feel_touch_clear();
 
     for (auto& S : l_tpALifeLevelChanger->shapes)
     {
@@ -178,12 +178,9 @@ void CLevelChanger::update_actor_invitation()
 {
     if (m_bSilentMode)
         return;
-    xr_vector<IGameObject*>::iterator it = feel_touch.begin();
-    xr_vector<IGameObject*>::iterator it_e = feel_touch.end();
-
-    for (; it != it_e; ++it)
+    for (IGameObject* object : feel_touch)
     {
-        CActor* l_tpActor = smart_cast<CActor*>(*it);
+        CActor* l_tpActor = smart_cast<CActor*>(object);
         VERIFY(l_tpActor);
 
         if (!l_tpActor->g_Alive())

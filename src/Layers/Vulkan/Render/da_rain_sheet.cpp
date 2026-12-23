@@ -161,6 +161,8 @@ public:
         C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("env_s0", r2_T_envs0);
         C.r_dx11Texture("env_s1", r2_T_envs1);
+        C.r_dx11Texture("s_da_lights", "$user$da_lights");
+        C.r_dx11Texture("s_da_light_grid", "$user$da_light_grid");
         C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
     }

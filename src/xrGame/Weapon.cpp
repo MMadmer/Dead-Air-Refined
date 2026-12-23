@@ -913,116 +913,74 @@ void CWeapon::load(IReader& input_packet)
     }
 }
 
-void CWeapon::CollectExtendedSaveState(xr_vector<SWeaponExtendedSaveState>& result)
+void CWeapon::CollectExtendedSaveState(
+    xr_vector<SWeaponExtendedSaveState>& records, xr_vector<SWeaponFoulingSaveState>& foulingRecords)
 {
-    SWeaponExtendedSaveCaptureState state;
-    BeginExtendedSaveCapture(state);
-    while (!ContinueExtendedSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
-
-void CWeapon::BeginExtendedSaveCapture(SWeaponExtendedSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife();
-}
-
-bool CWeapon::ContinueExtendedSaveCapture(
-    SWeaponExtendedSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.f))
-        return false;
+    records.clear();
+    foulingRecords.clear();
     if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
+        return;
 
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Weapon, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Weapon, nextId))
     {
         CSE_ALifeItemWeapon* serverEntity = static_cast<CSE_ALifeItemWeapon*>(object);
         const u16 objectId = serverEntity->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        const u32 sectionChecksum = weapon_section_checksum(serverEntity->s_name.c_str());
+        u32 extendedMask = serverEntity->m_condition_type & u32(eWeaponConditionSidecarSaveMask);
+
+        const auto staged = stagedWeaponExtendedStates.find(objectId);
+        if (staged != stagedWeaponExtendedStates.end())
         {
-            const u32 sectionChecksum = weapon_section_checksum(serverEntity->s_name.c_str());
-            u32 extendedMask = serverEntity->m_condition_type & u32(eWeaponConditionSidecarSaveMask);
-
-            const auto staged = stagedWeaponExtendedStates.find(objectId);
-            if (staged != stagedWeaponExtendedStates.end())
+            if (staged->second.sectionChecksum == sectionChecksum)
             {
-                if (staged->second.sectionChecksum == sectionChecksum)
-                {
-                    // Keep legacy duplicates until the offline object is spawned and can migrate them safely.
-                    extendedMask = staged->second.extendedMask;
-                    serverEntity->m_condition_type |=
-                        staged->second.extendedMask & u32(eWeaponConditionLegacySaveMask);
-                }
-                else
-                    stagedWeaponExtendedStates.erase(staged);
+                // Keep legacy duplicates until the offline object is spawned and can migrate them safely.
+                extendedMask = staged->second.extendedMask;
+                serverEntity->m_condition_type |=
+                    staged->second.extendedMask & u32(eWeaponConditionLegacySaveMask);
             }
-
-            const auto live = liveWeaponExtendedStates.find(objectId);
-            if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
-                live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
-                live->second.weapon->ID() == objectId)
-            {
-                extendedMask = live->second.weapon->GetConditionType() & u32(eWeaponConditionSidecarSaveMask);
-                serverEntity->m_condition_type =
-                    (serverEntity->m_condition_type & ~u32(eWeaponConditionSidecarSaveMask)) | extendedMask;
-            }
-
-            if (extendedMask)
-                state.records.push_back({ objectId, 0, sectionChecksum, extendedMask });
-
-            // WFL1 rides the same pass: the live weapon while it is online, the parked record
-            // otherwise. Same order as the WEX1 records, since it is the same walk.
-            SWeaponFoulingSaveState fouling;
-            if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
-                live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
-                live->second.weapon->ID() == objectId)
-            {
-                live->second.weapon->PackFoulingState(fouling);
-            }
-            else if (const auto parked = weaponFoulingStates.find(objectId);
-                     parked != weaponFoulingStates.end() && parked->second.sectionChecksum == sectionChecksum)
-            {
-                fouling = parked->second;
-            }
-            if (!weapon_fouling_record_empty(fouling))
-            {
-                fouling.objectId = objectId;
-                fouling.reserved = 0;
-                fouling.sectionChecksum = sectionChecksum;
-                state.foulingRecords.push_back(fouling);
-            }
+            else
+                stagedWeaponExtendedStates.erase(staged);
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        const auto live = liveWeaponExtendedStates.find(objectId);
+        if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
+            live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
+            live->second.weapon->ID() == objectId)
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-                return false;
+            extendedMask = live->second.weapon->GetConditionType() & u32(eWeaponConditionSidecarSaveMask);
+            serverEntity->m_condition_type =
+                (serverEntity->m_condition_type & ~u32(eWeaponConditionSidecarSaveMask)) | extendedMask;
+        }
+
+        if (extendedMask)
+            records.push_back({ objectId, 0, sectionChecksum, extendedMask });
+
+        // The live weapon while it is online, the parked record otherwise.
+        SWeaponFoulingSaveState fouling;
+        if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
+            live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
+            live->second.weapon->ID() == objectId)
+        {
+            live->second.weapon->PackFoulingState(fouling);
+        }
+        else if (const auto parked = weaponFoulingStates.find(objectId);
+                 parked != weaponFoulingStates.end() && parked->second.sectionChecksum == sectionChecksum)
+        {
+            fouling = parked->second;
+        }
+        if (!weapon_fouling_record_empty(fouling))
+        {
+            fouling.objectId = objectId;
+            fouling.reserved = 0;
+            fouling.sectionChecksum = sectionChecksum;
+            foulingRecords.push_back(fouling);
         }
     }
-
-    state.completed = true;
-    return true;
 }
 
 bool CWeapon::EncodeExtendedSaveState(
@@ -1998,10 +1956,7 @@ void CWeapon::SetScopeBoneVisible(const shared_str& bone_name, BOOL visible)
     if (!hud_item)
         return;
 
-    // visimask is a single 64-bit field and LL_SetBoneVisible shifts by the bone id without an
-    // upper bound, so a name resolving past bit 63 would flip an unrelated bone.
-    const u16 bone_id = hud_item->m_model->LL_BoneID(bone_name);
-    if (bone_id == BI_NONE || bone_id >= 64)
+    if (hud_item->m_model->LL_BoneID(bone_name) == BI_NONE)
         return;
 
     hud_item->set_bone_visible(bone_name, visible, TRUE);

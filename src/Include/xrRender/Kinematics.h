@@ -19,9 +19,6 @@ using Fbox = Fbox3;
 
 struct Fobb;
 
-// 100 ms = 10 fps
-#define UCalc_Interval (u32(100))
-
 class XR_NOVTABLE IKinematics
 {
 public:
@@ -61,7 +58,8 @@ public:
     virtual Fmatrix& LL_GetTransform(u16 bone_id) = 0;
     virtual const Fmatrix& LL_GetTransform(u16 bone_id) const = 0;
 
-    virtual Fmatrix& LL_GetTransform_R(u16 bone_id) = 0;
+    // From the bind pose to the pose, for what is drawn on the bone; LL_GetTransform is the place of the bone itself.
+    virtual const Fmatrix& LL_GetTransform_R(u16 bone_id) const = 0;
     virtual Fobb& LL_GetBox(u16 bone_id) = 0;
     virtual const Fbox& GetBox() const = 0;
     virtual void LL_GetBindTransform(xr_vector<Fmatrix>& matrices) = 0;
@@ -72,15 +70,21 @@ public:
 
     virtual BOOL LL_GetBoneVisible(u16 bone_id) = 0;
     virtual void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) = 0;
+    // The first 64 bones as a mask, what a save holds. A bone past them is shown as its parent is.
     virtual u64 LL_GetBonesVisible() = 0;
     virtual void LL_SetBonesVisible(u64 mask) = 0;
+    // Another number after every change of the shown bones, never one another model had.
+    virtual u32 LL_GetBonesVisibleStamp() const = 0;
 
     virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) = 0; //--#SM+#--
     virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--
 
     // Main functionality
-    virtual void CalculateBones(BOOL bForceExact = FALSE) = 0; // Recalculate skeleton
+    // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
+    virtual void CalculateBones(BOOL bForceExact = FALSE) = 0;
     virtual void CalculateBones_Invalidate() = 0;
+    // The bones take their places from another skeleton, which is posed first whenever this one is.
+    virtual void FollowPose(IKinematics* source) = 0;
     virtual void Callback(UpdateCallback C, void* Param) = 0;
 
     //	Callback: data manipulation

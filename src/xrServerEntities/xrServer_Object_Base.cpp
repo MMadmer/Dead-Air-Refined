@@ -162,7 +162,7 @@ CInifile& CSE_Abstract::spawn_ini()
     return *m_ini_file;
 }
 
-void CSE_Abstract::Spawn_Write(NET_Packet& tNetPacket, BOOL bLocal)
+void CSE_Abstract::write_spawn_head(NET_Packet& tNetPacket, BOOL bLocal)
 {
     // generic
     tNetPacket.w_begin(M_SPAWN);
@@ -201,17 +201,46 @@ void CSE_Abstract::Spawn_Write(NET_Packet& tNetPacket, BOOL bLocal)
     }
 
     tNetPacket.w_u16(m_tSpawnID);
+}
 
-    CScriptValueContainer::assign();
-
-    // write specific data
-    u32 position = tNetPacket.w_tell();
-    tNetPacket.w_u16(0);
-    STATE_Write(tNetPacket);
-    u16 size = u16(tNetPacket.w_tell() - position);
+// The state is written with its size, a u16 kept free at `position`, before it.
+void CSE_Abstract::close_spawn_state(NET_Packet& packet, u32 position)
+{
+    const u16 size = u16(packet.w_tell() - position);
     R_ASSERT3((m_tClassID == CLSID_SPECTATOR) || (size > sizeof(size)),
         "object isn't successfully saved, get your backup :(", name_replace());
-    tNetPacket.w_seek(position, &size, sizeof(u16));
+    packet.w_seek(position, &size, sizeof(u16));
+}
+
+void CSE_Abstract::Spawn_Write(NET_Packet& packet, BOOL local)
+{
+    write_spawn_head(packet, local);
+    CScriptValueContainer::assign();
+
+    const u32 position = packet.w_tell();
+    packet.w_u16(0);
+    STATE_Write(packet);
+    close_spawn_state(packet, position);
+}
+
+bool CSE_Abstract::spawn_write_native(NET_Packet& packet, BOOL local)
+{
+    if (!m_values.empty())
+        return false;
+    write_spawn_head(packet, local);
+
+    const u32 position = packet.w_tell();
+    packet.w_u16(0);
+    if (!state_write_native(packet))
+        return false;
+    close_spawn_state(packet, position);
+    return true;
+}
+
+bool CSE_Abstract::state_write_native(NET_Packet& packet)
+{
+    STATE_Write(packet);
+    return true;
 }
 
 enum EGameTypes {
@@ -237,9 +266,9 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
     R_ASSERT(M_SPAWN == dummy16);
     tNetPacket.r_stringZ(s_name);
 
-    string256 temp;
+    shared_str temp;
     tNetPacket.r_stringZ(temp);
-    set_name_replace(temp);
+    set_name_replace(temp.c_str());
     u8 temp_gt;
     tNetPacket.r_u8(temp_gt /*s_gameid*/);
     tNetPacket.r_u8(s_RP);

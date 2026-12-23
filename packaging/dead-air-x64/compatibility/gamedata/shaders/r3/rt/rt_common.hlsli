@@ -39,6 +39,7 @@
 #define RT_STREAM_GLOSS			4u
 #define RT_STREAM_GLOSS_LAMP	5u
 #define RT_STREAM_CACHE			6u
+#define RT_STREAM_FEED			9u
 
 // RtView.scene.z
 #define RT_VIEW_GBUFFER_PACKED	0x1		// GBUFFER_OPTIMIZATION: normal and hemi live in the position target

@@ -39,24 +39,8 @@ SVS* CResourceManager::_CreateVS(cpcstr shader, u32 flags /*= 0*/)
 {
     string_path name;
     xr_strcpy(name, shader);
-    switch (RImplementation.m_skinning)
-    {
-    case 0:
+    if (RImplementation.m_skinning)
         xr_strcat(name, "_0");
-        break;
-    case 1:
-        xr_strcat(name, "_1");
-        break;
-    case 2:
-        xr_strcat(name, "_2");
-        break;
-    case 3:
-        xr_strcat(name, "_3");
-        break;
-    case 4:
-        xr_strcat(name, "_4");
-        break;
-    }
 
     return CreateShader<SVS>(name, shader, flags);
 }

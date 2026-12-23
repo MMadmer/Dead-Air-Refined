@@ -6,7 +6,6 @@
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_path_builder_base.h"
 #include "ai/monsters/states/monster_state_controlled.h"
-#include "ai/monsters/states/monster_state_help_sound.h"
 #include "ai/monsters/states/monster_state_hear_int_sound.h"
 #include "ai/monsters/states/monster_state_hitted.h"
 #include "ai/monsters/group_states/group_state_attack.h"
@@ -30,7 +29,6 @@ CStateManagerDog::CStateManagerDog(CAI_Dog* monster) : inherited(monster)
     add_state(eStateHearDangerousSound, xr_new<CStateGroupHearDangerousSound<CAI_Dog>>(monster));
     add_state(eStateHitted, xr_new<CStateMonsterHitted<CAI_Dog>>(monster));
     add_state(eStateControlled, xr_new<CStateMonsterControlled<CAI_Dog>>(monster));
-    add_state(eStateHearHelpSound, xr_new<CStateMonsterHearHelpSound<CAI_Dog>>(monster));
     object->EatedCorpse = nullptr;
 }
 
@@ -93,10 +91,6 @@ void CStateManagerDog::execute()
             }
 
             state_id = eStateHitted;
-        }
-        else if (check_state(eStateHearHelpSound))
-        {
-            state_id = eStateHearHelpSound;
         }
         else if (object->hear_interesting_sound)
         {
