@@ -34,7 +34,11 @@ void CIKLimbsController::Create(CGameObject* O)
     u16 sz = 2;
     if (K->LL_UserData() && K->LL_UserData()->section_exist("ik"))
         sz = K->LL_UserData()->r_u16("ik", "num_limbs");
-    VERIFY(sz <= max_size);
+    if (sz > max_size)
+    {
+        Msg("! %s: [ik] num_limbs = %u, and %u limbs at most reach for the ground", O->cNameVisual().c_str(), sz, max_size);
+        sz = max_size;
+    }
 
     _bone_chains.reserve(sz);
     for (u16 i = 0; sz > i; ++i)
@@ -202,13 +206,12 @@ void CIKLimbsController::ShiftObject(const SCalculateData cd[max_size])
     const float y_shift = _object_shift.shift();
     const u16 bones_count = skeleton_animated->LL_BoneCount();
     for (u16 i = 0; i < bones_count; ++i)
-        skeleton_animated->LL_GetTransform(i).c.y += y_shift;
-
-    for (u16 i = 0; i < bones_count; ++i)
     {
+        // A hidden bone has no place, and one that its callback alone places stays where that holds it.
         CBoneInstance& bi = skeleton_animated->LL_GetBoneInstance(i);
-        if (bi.callback())
-            bi.callback()(&bi);
+        if (!skeleton_animated->LL_GetBoneVisible(i) || (bi.callback() && bi.callback_overwrite()))
+            continue;
+        bi.mTransform.c.y += y_shift;
         skeleton_animated->LL_GetTransform_R(i).c.y += y_shift;
     }
 }

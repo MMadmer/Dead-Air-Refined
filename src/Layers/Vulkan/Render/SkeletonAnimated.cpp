@@ -256,12 +256,7 @@ void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
         CBlend& B = *(*I);
         if (!(mask_channel & (1 << B.channel)))
             continue;
-        B.set_free_state();
-
-        CPartDef& P = (*m_Partition)[B.bone_or_part];
-        for (u32 i = 0; i < P.bones.size(); i++)
-            Bone_Motion_Stop_IM((*bones)[P.bones[i]], *I);
-
+        DestroyCycle(B);
         blend_cycles[part].erase(I); // ?
         E = blend_cycles[part].end();
         I--;

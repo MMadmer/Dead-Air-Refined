@@ -153,7 +153,8 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
 
     bool bRes = true;
     // Load definitions
-    xr_vector<u16> rm_bones(bones->size(), BI_NONE);
+    // The model's bone of each track of the file: a file made for another rig names bones this one lacks.
+    xr_vector<u16> rm_bones;
     IReader* MP = data->open_chunk(OGF_S_SMPARAMS);
 
     if (MP)
@@ -172,19 +173,23 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
             CPartDef& PART = m_partition[part_i];
             MP->r_stringZ(buf, sizeof(buf));
             PART.Name = xr_strlwr(buf);
-            PART.bones.resize(MP->r_u16());
+            const u16 named = MP->r_u16();
+            PART.bones.reserve(named);
 
-            for (xr_vector<u32>::iterator b_it = PART.bones.begin(); b_it < PART.bones.end(); ++b_it)
+            for (u16 i = 0; i < named; ++i)
             {
                 MP->r_stringZ(buf, sizeof(buf));
-                u16 m_idx = u16(MP->r_u32());
-                *b_it = find_bone_id(bones, buf);
-                VERIFY3(*b_it != BI_NONE, "Can't find bone:", buf);
-                // m_idx comes straight from the file; a corrupt OMF wrote past rm_bones in release.
-                if (bRes && m_idx < rm_bones.size())
-                    rm_bones[m_idx] = u16(*b_it);
+                const u16 m_idx = u16(MP->r_u32());
+                const u16 bone_id = find_bone_id(bones, buf);
+                if (m_idx >= rm_bones.size())
+                    rm_bones.resize(m_idx + 1u, BI_NONE);
+                rm_bones[m_idx] = bone_id;
+                if (bone_id == BI_NONE)
+                    Msg("! %s: the model has no bone '%s', its tracks move nothing", N, buf);
+                else
+                    PART.bones.push_back(bone_id);
             }
-            part_bone_cnt = u16(part_bone_cnt + (u16)PART.bones.size());
+            part_bone_cnt = u16(part_bone_cnt + named);
         }
 
         VERIFY3(part_bone_cnt == (u16)bones->size(), "Different bone count '%s'", N);
@@ -256,11 +261,36 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
     xr_vector<anim_loop::BuiltTrack> built;
     xr_vector<u16> raw_bones;
     // the track of each track's parent bone, for a motion that has them all
-    xr_vector<u16> track_parents(bones->size(), u16(-1));
-    for (u32 i = 0; i < bones->size(); ++i)
-        for (u32 p = 0; p < bones->size(); ++p)
-            if (rm_bones[p] == bones->at(rm_bones[i])->GetParentID())
+    const u32 tracks = u32(rm_bones.size());
+    xr_vector<u16> track_parents(tracks, u16(-1));
+    for (u32 i = 0; i < tracks; ++i)
+        for (u32 p = 0; p < tracks; ++p)
+            if (rm_bones[i] != BI_NONE && rm_bones[p] != BI_NONE && rm_bones[p] == bones->at(rm_bones[i])->GetParentID())
                 track_parents[i] = u16(p);
+
+    // A bone the motion has no track for stands in its bind pose.
+    const auto stand = [&](u16 bone_id, u16 motion, u32 length) {
+        const CBoneData& bone = *bones->at(bone_id);
+        CMotion& fallback = m_motions[bone.name][motion];
+        fallback.set_count(length);
+        fallback.set_flags(flRKeyAbsent);
+
+        Fquaternion rotation;
+        rotation.set(bone.bind_transform);
+        CKeyQR rotationKey{
+            s16(clampr(iFloor(rotation.x * KEY_Quant), -32767, 32767)),
+            s16(clampr(iFloor(rotation.y * KEY_Quant), -32767, 32767)),
+            s16(clampr(iFloor(rotation.z * KEY_Quant), -32767, 32767)),
+            s16(clampr(iFloor(rotation.w * KEY_Quant), -32767, 32767)),
+        };
+        fallback._keysR.create(crc32(&rotationKey, sizeof(rotationKey)), 1, &rotationKey);
+        fallback._initT.set(bone.bind_transform.c);
+        fallback._sizeT.set(0.f, 0.f, 0.f);
+    };
+    xr_vector<u16> untracked;
+    for (u16 bone_id = 0; bone_id < u16(bones->size()); ++bone_id)
+        if (std::find(rm_bones.begin(), rm_bones.end(), bone_id) == rm_bones.end())
+            untracked.push_back(bone_id);
 
     // load motions
     for (u16 m_idx = 0; m_idx < (u16)dwCNT; m_idx++)
@@ -281,10 +311,11 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
         raw.clear();
         raw_bones.clear();
         bool legacy = false;
-        for (u32 i = 0; i < bones->size(); i++)
+        for (const u16 bone_id : untracked)
+            stand(bone_id, m_idx, dwLen);
+        for (u32 i = 0; i < tracks; i++)
         {
             const u16 bone_id = rm_bones[i];
-            VERIFY2(bone_id != BI_NONE, "Invalid remap index.");
 
             const bool missingTrack = MS->elapsed() < intptr_t(sizeof(u8));
             const u8 flags = missingTrack ? 0 : *static_cast<const u8*>(MS->pointer());
@@ -305,28 +336,10 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
             if (missingTrack || size_t(MS->elapsed()) < trackSize)
             {
                 Msg("* Legacy motion '%s' in '%s' stores %zu of %zu bone tracks; using bind pose for the remainder.",
-                    mname, N, i, bones->size());
-                for (u32 missing = i; missing < bones->size(); ++missing)
-                {
-                    const u16 missingBoneId = rm_bones[missing];
-                    VERIFY2(missingBoneId != BI_NONE, "Invalid remap index.");
-                    const CBoneData& bone = *bones->at(missingBoneId);
-                    CMotion& fallback = m_motions[bone.name][m_idx];
-                    fallback.set_count(dwLen);
-                    fallback.set_flags(flRKeyAbsent);
-
-                    Fquaternion rotation;
-                    rotation.set(bone.bind_transform);
-                    CKeyQR rotationKey{
-                        s16(clampr(iFloor(rotation.x * KEY_Quant), -32767, 32767)),
-                        s16(clampr(iFloor(rotation.y * KEY_Quant), -32767, 32767)),
-                        s16(clampr(iFloor(rotation.z * KEY_Quant), -32767, 32767)),
-                        s16(clampr(iFloor(rotation.w * KEY_Quant), -32767, 32767)),
-                    };
-                    fallback._keysR.create(crc32(&rotationKey, sizeof(rotationKey)), 1, &rotationKey);
-                    fallback._initT.set(bone.bind_transform.c);
-                    fallback._sizeT.set(0.f, 0.f, 0.f);
-                }
+                    mname, N, size_t(i), size_t(tracks));
+                for (u32 missing = i; missing < tracks; ++missing)
+                    if (rm_bones[missing] != BI_NONE)
+                        stand(rm_bones[missing], m_idx, dwLen);
                 break;
             }
 
@@ -358,7 +371,7 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
             }
         }
         // the bind-pose fallback above made the remaining tracks itself
-        legacy = raw.size() < bones->size();
+        legacy = raw.size() < tracks;
 
         anim_loop::Result closed;
         built.assign(raw.size(), {});
@@ -373,6 +386,8 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
 
         for (size_t i = 0; i < raw.size(); ++i)
         {
+            if (raw_bones[i] == BI_NONE)
+                continue;
             const anim_loop::RawTrack& t = raw[i];
             const anim_loop::BuiltTrack& b = built[i];
             CMotion& M = m_motions[bones->at(raw_bones[i])->name][m_idx];
