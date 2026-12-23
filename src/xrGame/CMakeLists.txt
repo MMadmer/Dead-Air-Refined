@@ -1772,8 +1772,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/states/monster_state_hear_danger_sound_inline.h
     ai/monsters/states/monster_state_hear_int_sound.h
     ai/monsters/states/monster_state_hear_int_sound_inline.h
-    ai/monsters/states/monster_state_help_sound.h
-    ai/monsters/states/monster_state_help_sound_inline.h
     ai/monsters/states/monster_state_hitted.h
     ai/monsters/states/monster_state_hitted_hide.h
     ai/monsters/states/monster_state_hitted_hide_inline.h
