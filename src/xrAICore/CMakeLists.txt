@@ -92,6 +92,8 @@ target_sources_grouped(
     Navigation/level_graph.h
     Navigation/level_graph_cells.cpp
     Navigation/level_graph_cells.h
+    Navigation/level_graph_links.cpp
+    Navigation/level_graph_links.h
     Navigation/level_graph_inline.h
     Navigation/level_graph_manager.h
     Navigation/level_graph_space.h
@@ -214,6 +216,7 @@ target_sources_grouped(
     Navigation/PathManagers/path_manager_level_inline.h
     Navigation/PathManagers/path_manager_level_flooder.h
     Navigation/PathManagers/path_manager_level_flooder_inline.h
+    Navigation/PathManagers/path_manager_level_links.h
     Navigation/PathManagers/path_manager_level_nearest_vertex.h
     Navigation/PathManagers/path_manager_level_nearest_vertex_inline.h
     Navigation/PathManagers/path_manager_level_straight_line.h

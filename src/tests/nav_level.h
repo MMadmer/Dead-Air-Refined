@@ -78,7 +78,7 @@ public:
         CreateGraphEngines(m_level_graph->header().vertex_count());
     }
 
-    const CLevelGraph& graph() const { return *m_level_graph; }
+    CLevelGraph& graph() const { return *m_level_graph; }
 
     CCoverManager& covers()
     {

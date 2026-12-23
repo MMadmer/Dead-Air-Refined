@@ -349,6 +349,81 @@ TEST(nav, a_level_a_module_added_nodes_to_is_searched_as_any_other)
     }
 }
 
+// The second floors of a made level are islands: nothing but a link leads to them.
+TEST(nav, a_path_goes_by_the_links_its_search_names)
+{
+    using LevelGraph::ELink, LevelGraph::link_mask;
+    tests::start_file_system();
+    nav::make_level("linked", 100, .1f, 12);
+    nav::Level* level = nav::open_level("linked");
+    if (!level)
+        return;
+    CLevelGraph& graph = level->graph();
+    const auto floor = [&](int x, int z, u32 storey) {
+        u32 found = u32(-1);
+        for (const u32 id : graph.cell_vertices(x, z))
+            if (storey-- == 0)
+                found = id;
+        return found;
+    };
+    const auto find = [&](u32 from, u32 to, u32 mask, xr_vector<u32>& path) {
+        path.clear();
+        const GraphEngineSpace::CLinkedPathParameters parameters(mask);
+        return ai().graph_engine().search(graph, from, to, &path, parameters);
+    };
+    // A cell with a node on both floors that lead somewhere, and one far from it.
+    u32 foot = u32(-1), top = u32(-1), away = u32(-1), aloft = u32(-1);
+    for (int x = 22; x < 48; ++x)
+        for (int z = 24; z < 38; ++z)
+            if (const u32 low = floor(x, z, 0), high = floor(x, z, 1); high != u32(-1))
+            {
+                const bool upper = graph.vertex_position(high).y > graph.vertex_position(low).y;
+                const u32 a = upper ? low : high, b = upper ? high : low;
+                xr_vector<u32> path;
+                for (int far_x = 60; far_x < 90 && foot == u32(-1); ++far_x)
+                    if (const u32 other = floor(far_x, 5, 0); other != u32(-1) && find(other, a, 0, path) && path.size() > 20)
+                        foot = a, top = b, away = other;
+                if (top != u32(-1) && b != top && find(top, b, 0, path) && path.size() > 3)
+                    aloft = b;
+            }
+    CHECK(aloft != u32(-1));
+    if (aloft == u32(-1))
+        return;
+
+    xr_vector<u32> plain, path;
+    CHECK(level->search({away, foot}, plain));
+    CHECK(!find(away, aloft, ~0u, path));
+    graph.set_links({{foot, top, 4.f, ELink::Ladder}, {foot, top, 2.f, ELink::Climb}, {foot, graph.header().vertex_count(), 1.f, ELink::Ladder}});
+    CHECK(!level->search({away, aloft}, path));
+    CHECK(!find(away, aloft, 0, path));
+    CHECK(!find(away, aloft, link_mask(ELink::Door) | link_mask(ELink::Jump), path));
+    CHECK(!find(aloft, away, ~0u, path), "a link leads one way");
+
+    CHECK(find(away, aloft, link_mask(ELink::Ladder), path));
+    CHECK(path.size() > 2 && path.front() == away && path.back() == aloft);
+    u32 taken = 0;
+    for (size_t i = 1; i < path.size(); ++i)
+    {
+        bool step = false;
+        for (int side = 0; side < 4; ++side)
+            step |= graph.vertex(path[i - 1])->link(side) == path[i];
+        if (step)
+            continue;
+        ++taken;
+        const LevelGraph::SLink* link = graph.links().between(path[i - 1], path[i], link_mask(ELink::Ladder));
+        CHECK(link && link->kind == ELink::Ladder && path[i - 1] == foot && path[i] == top);
+    }
+    CHECK(taken == 1, "%u", taken);
+    const LevelGraph::SLink* cheapest = graph.links().between(foot, top, ~0u);
+    CHECK(cheapest && cheapest->kind == ELink::Climb);
+
+    // Links nobody asks for, or that lead elsewhere, change no path.
+    CHECK(level->search({away, foot}, path) && path == plain);
+    CHECK(find(away, foot, 0, path) && path == plain);
+    graph.set_links({});
+    CHECK(graph.links().empty() && !find(away, aloft, ~0u, path));
+}
+
 TEST(nav_bench, lookups_paths_and_covers)
 {
     if (!tests::mount_game())

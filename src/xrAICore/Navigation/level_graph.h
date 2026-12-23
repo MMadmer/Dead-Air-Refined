@@ -11,6 +11,7 @@
 #include "Common/LevelStructure.hpp"
 #include "xrAICore/Navigation/level_graph_space.h"
 #include "xrAICore/Navigation/level_graph_cells.h"
+#include "xrAICore/Navigation/level_graph_links.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrAICore/Navigation/level_graph_manager.h"
 #include "xrCore/_plane.h"
@@ -62,6 +63,7 @@ private:
     void xms_collect_aimap_overlays(pcstr level_ai_path, xr_vector<u8>& out);
     static bool xms_level_name(pcstr level_ai_path, string_path& out);
     void xms_apply_ai_edits(pcstr level_name, const xr_vector<XMS::AiEdit>& edits);
+    void xms_read_links(pcstr level_name);
     bool m_spares{}; // a level with a voxel terrain: a node without links is a cell nobody can stand in
     // One mask per task worker, filled on first use. Path builds of different objects run at once,
     // and each masks its own borders around its own search: a shared mask let them clear each
@@ -73,6 +75,7 @@ private:
     u32 m_max_x;
     u32 m_max_z;
     LevelGraph::CCellIndex m_cells;
+    LevelGraph::CLinks m_links;
 
 public:
     mutable CStatTimer NodeTime;
@@ -91,6 +94,10 @@ public:
     void set_vertex_ground(u32 id, float y, const Fvector& normal);
     void set_vertex_link(u32 id, u32 side, u32 to); // an invalid `to` takes the link away
     void set_vertex_cover(u32 id, const u8 (&high)[4], const u8 (&low)[4]);
+
+    const LevelGraph::CLinks& links() const { return m_links; }
+    // All of the level's links; one that names no node is left out. The main thread's, between the path searches.
+    void set_links(xr_vector<LevelGraph::SLink> links);
 
     using const_iterator = u32;
     using const_spawn_iterator = u32;

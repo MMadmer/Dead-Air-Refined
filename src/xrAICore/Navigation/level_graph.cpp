@@ -88,6 +88,8 @@ void CLevelGraph::Initialize(const char* filePath)
         Msg("! [ai map] %s: %u node(s) lie outside of the level's grid, nothing will find them", filePath, lost);
     if (!ai_edits.empty())
         xms_apply_ai_edits(level_name, ai_edits);
+    if (level_name[0])
+        xms_read_links(level_name);
 }
 
 // ".../levels/<name>/level.ai" -> the level's folder name
