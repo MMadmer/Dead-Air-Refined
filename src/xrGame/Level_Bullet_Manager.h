@@ -6,131 +6,137 @@
 
 #include "WeaponAmmo.h"
 #include "Tracer.h"
+#include "xrCDB/xrCDB.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_vector.h"
 #include "xrSound/Sound.h"
+#include "combat/Ballistics.h"
 
-//коэфициенты и параметры патрона
-struct SBullet_Hit
+// What a shot is from the muzzle to the end: what the thing it strikes is told of it.
+struct SShot
 {
-    float power; // power          * cartridge
-    float impulse; // impulse        * cartridge
+    u32 id{};
+    u16 parent_id{}; // who fired
+    u16 weapon_id{};
+    u16 material_idx{};
+    u8 color_id{};
+    bool tracer{};
+    bool explosive{};
+    bool aimed{}; // the first one after the weapon has been silent for long enough
+    ALife::EHitType hit_type{};
+    float power{};
+    float impulse{};
+    float wallmark_size{};
 };
 
-//структура, описывающая пулю и ее свойства в полете
+// A bullet in flight. Between CommitRenderSet and CommitEvents it belongs to the job that flies it.
 struct SBullet
 {
-    u32 init_frame_num; //номер кадра на котором была запущена пуля
-    union
-    {
-        struct
-        {
-            u16 ricochet_was : 1; //пуля срикошетила
-            u16 explosive : 1; // special explosive mode for particles
-            u16 allow_tracer : 1;
-            u16 allow_ricochet : 1; //разрешить рикошет
-            //.			u16			skipped_frame	: 1	;			//пропуск первой отрисовки
-            u16 aim_bullet : 1; //прицеленная пуля( вылетевшая первой после длительного молчания оружия (1-3 сек.))
-            u16 magnetic_beam : 1; //магнитный луч (нет отклонения после пробивания, не падает скорость после
-                                   //пробивания)
-        };
-        u16 _storage{};
-    } flags;
-    u16 bullet_material_idx;
+    SShot shot;
+    combat::Bullet bullet;
+    // Since the muzzle or the last contact.
+    combat::Flight flight;
+    combat::RandomStream random;
+    float time{}; // seconds into the flight
+    float late{}; // by how much the shot left before the frame it was fired in, made up for by the first step
 
-    Fvector bullet_pos; //текущая позиция
-    Fvector dir;
-    float speed; //текущая скорость
+    Fvector position{};
+    Fvector direction{};
+    Fvector tracer_start{};
+    float speed{};
+    float max_speed{};
+    float fly_dist{};
+    float max_dist{};
 
-    u16 parent_id; // ID персонажа который иницировал действие
-    u16 weapon_id; // ID оружия из которого была выпущены пуля
+    // Whether this bullet may hit the actor: its luck against the chance at the muzzle and at hit_probability_max_dist.
+    float luck{};
+    float near_chance{ 1.f };
+    float far_chance{ 1.f };
 
-    float fly_dist{}; //дистанция которую пуля пролетела
-    Fvector tracer_start_position;
-    // The wind this bullet flies through (m/s, world), sampled ONCE at the muzzle with the
-    // shooter's exposure applied: a shot from a doorway is sheltered like the grenade thrown
-    // from it, and a gust mid-flight no longer bends the whole trajectory back to the muzzle.
-    Fvector wind{};
+    // The density of the water it goes through, 0 out of it, and the fly_dist it got into it at.
+    float water{};
+    float water_from{};
 
-    Fvector start_position;
-    Fvector start_velocity;
-    u32 born_time;
-    float life_time{};
-    u32 change_rajectory_count;
+    // The body the bullet goes through and the parts of it that have taken their hit.
+    u64 struck_parts{};
+    u16 struck_object{ u16(-1) };
 
-    //коэфициенты и параметры патрона
-    SBullet_Hit hit_param;
-    //-------------------------------------------------------------------
-    float air_resistance;
-    //-------------------------------------------------------------------
-    float max_speed; // maxspeed*cartridge
-    float max_dist; // maxdist*cartridge
-    float material_piercing;
-    float armor_piercing;
-    float wallmark_size;
-    //-------------------------------------------------------------------
-
-    //тип наносимого хита
-    ALife::EHitType hit_type;
-    //---------------------------------
-    u32 m_dwID;
-    //---------------------------------
-    u16 targetID{};
-    u8 m_u8ColorID;
-    //---------------------------------
-    bool density_mode{};
-    float density;
-    Fvector begin_density;
-
-    ref_sound m_whine_snd;
-    ref_sound m_ricochet_snd;
-    ref_sound m_mtl_snd;
-
-    [[nodiscard]]
-    bool operator==(const u32 id) const { return id == m_dwID; }
-
-public:
-    SBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
-        float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
-        const CCartridge& cartridge, float const air_resistance_factor, int iShotNum = 0);
-
-    [[nodiscard]]
-    bool CanBeRenderedNow() const { return Device.dwFrame > init_frame_num; }
+    bool bounced{};
+    bool whined{};
+    // The last people it has flown past.
+    u16 missed[4]{ u16(-1), u16(-1), u16(-1), u16(-1) };
+    u8 missed_next{};
 };
 
 class CLevel;
 
 class CBulletManager
 {
-    static float const parent_ignore_distance;
-
-    collide::rq_results rq_storage;
-    collide::rq_results m_rq_results;
-
     friend CLevel;
 
-    enum EventType
+    // A thing on the way of a bullet.
+    struct SContact
     {
-        EVENT_HIT = u8(0),
-        EVENT_REMOVE,
-
-        EVENT_DUMMY = u8(-1),
+        IGameObject* object{}; // none: the level itself
+        int element{ -1 }; // its bone, or the triangle of the level
+        float distance{};
     };
-    struct _event
+
+    // Somebody a bullet flies past or into, by the sphere around him.
+    struct SPassed
     {
-        EventType Type;
-        BOOL dynamic;
-        BOOL Repeated; // последовательное повторное попадание в динамический объект
-        SBullet_Hit hit_result;
-        SBullet bullet;
-        Fvector normal;
+        u16 id{};
+        bool actor{};
+        float distance{};
+    };
+
+    struct SPassedList
+    {
+        SPassed people[16];
+        u32 count{};
+    };
+
+    // What the test of an object is asked with.
+    struct SObjectQuery
+    {
+        const CBulletManager& manager;
+        const SBullet& bullet;
+        SPassedList* passed;
+        SContact contact;
+    };
+
+    // What a contact leaves behind for the game's thread.
+    struct SImpact
+    {
+        SShot shot;
+        Fvector from; // where the straight piece of the flight that ended here began
+        Fvector direction;
         Fvector point;
-        collide::rq_result R;
-        u16 tgt_material;
-
-        _event(EventType t, const SBullet& b) : Type(t), bullet(b) {}
+        Fvector normal;
+        float power;
+        float impulse;
+        float armor_piercing;
+        int element;
+        u16 object_id; // u16(-1): the level itself
+        u16 material;
+        combat::Outcome outcome;
     };
-    static void CalculateNewVelocity(Fvector& dest_new_vel, Fvector const& old_velocity, float ar, float life_time);
+
+    struct SWhine
+    {
+        Fvector point;
+        u16 parent_id;
+        ALife::EHitType hit_type;
+    };
+
+    struct STracerPiece
+    {
+        Fvector head;
+        Fvector tail;
+        float speed;
+        u16 parent_id;
+        u8 color_id;
+    };
 
 protected:
     xr_vector<ref_sound> m_WhineSounds;
@@ -138,24 +144,33 @@ protected:
     xr_vector<shared_str> m_ExplodeParticles;
 
     //список пуль находящихся в данный момент на уровне
-    //.	Lock		m_Lock				;
+    xr_vector<SBullet> m_Bullets;
+    xr_vector<SImpact> m_Impacts;
+    xr_vector<SWhine> m_Whines;
 
-    xr_vector<SBullet> m_Bullets; // working set, locked
-    xr_vector<SBullet> m_BulletsRendered; // copy for rendering
-    xr_vector<_event> m_Events;
+    // The job writes the pieces of the next frame while this frame's are drawn.
+    xr_vector<STracerPiece> m_tracer_pieces;
+    xr_vector<STracerPiece> m_next_tracer_pieces;
+    bool m_tracers_ready{};
+
+    // Of the job alone.
+    CDB::COLLIDER m_collider;
+    collide::rq_results m_rq_results;
+    xr_vector<combat::Face> m_faces;
+
+    u32 m_next_id{};
+    u32 m_seed{};
 
 #ifdef DEBUG
     std::thread::id m_thread_id;
 
     using BulletPoints = xr_vector<Fvector>;
     BulletPoints m_bullet_points;
+    BulletPoints m_next_bullet_points;
 #endif // #ifdef DEBUG
 
     //отрисовка трассеров от пуль
     CTracer tracers;
-
-    //минимальная скорость, на которой пуля еще считается
-    static float m_fMinBulletSpeed;
 
     float m_fHPMaxDist;
 
@@ -175,40 +190,36 @@ protected:
     float m_fTracerLengthMin;
 
 protected:
-    void PlayWhineSound(SBullet* bullet, IGameObject* object, const Fvector& pos);
-    void PlayRicochetSound(SBullet* bullet, const Fvector& pos);
-    void PlayExplodePS(const Fmatrix& xf);
-    //функция обработки хитов объектов
-    static bool test_callback(const collide::ray_defs& rd, IGameObject* object, LPVOID params);
-    static bool firetrace_callback(collide::rq_result& result, LPVOID params);
-
-    // Deffer event
-    void RegisterEvent(EventType Type, BOOL _dynamic, SBullet* bullet, const Fvector& end_point, collide::rq_result& R,
-        u16 target_material);
-
-    //попадание по динамическому объекту
-    void DynamicObjectHit(_event& E);
-
-    //попадание по статическому объекту
-    void StaticObjectHit(_event& E);
-
-    //попадание по любому объекту, на выходе - импульс и сила переданные пулей объекту
-    bool ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvector& end_point, collide::rq_result& R,
-        u16 target_material, Fvector& hit_normal);
-    //отметка на пораженном объекте
-    void FireShotmark(SBullet* bullet, const Fvector& vDir, const Fvector& vEnd, collide::rq_result& R,
-        u16 target_material, const Fvector& vNormal, bool ShowMark = true);
-    //просчет полета пули за некоторый промежуток времени
-    //принимается что на этом участке пуля движется прямолинейно
-    //и равномерно, а после просчета также изменяется текущая
-    //скорость и положение с учетом гравитации и ветра
-    //возвращаем true если пуля продолжает полет
-    bool trajectory_check_error(Fvector& previous_position, collide::rq_results& rq_storage, SBullet& bullet,
-        float& low, float& high, Fvector const& gravity, float const air_resistance);
-    void add_bullet_point(Fvector const& start_position, Fvector& previous_position, Fvector const& start_velocity,
-        Fvector const& gravity, float const ait_resistance, float const current_time);
-    bool process_bullet(collide::rq_results& rq_storage, SBullet& bullet, float delta_time);
+    // The flight of the bullets, run by the job.
     void UpdateWorkload();
+    // Returns whether the bullet goes on.
+    bool Fly(SBullet& bullet, float dt);
+    static void Restart(SBullet& bullet, const Fvector& position, const Fvector& direction, float speed);
+
+    bool FirstContact(SBullet& bullet, const combat::Chord& chord, SContact& contact);
+    bool NearestObject(const SBullet& bullet, const Fvector& start, const Fvector& direction, float range,
+        SPassedList* passed, SContact& contact);
+    static bool MayStrike(const collide::ray_defs& rd, IGameObject* object, LPVOID params);
+    static bool TakeObject(collide::rq_result& result, LPVOID params);
+    void FlownPast(SBullet& bullet, const Fvector& start, const Fvector& direction, const SPassedList& passed,
+        const SContact* struck);
+
+    // What becomes of the bullet; `left` is what is left of the frame, in seconds.
+    bool StrikeObject(SBullet& bullet, const combat::Chord& chord, const SContact& contact);
+    bool StrikeLevel(SBullet& bullet, const combat::Chord& chord, const SContact& contact, float& left);
+    // The way through the solid behind a face of the level: the face the bullet leaves by, or nothing when the face is a
+    // sheet. `stops` when something inside does not let the bullet through.
+    const combat::Face* SolidBehind(
+        const SBullet& bullet, const Fvector& point, const Fvector& direction, int triangle, bool& stops);
+    SImpact& AddImpact(const SBullet& bullet, const Fvector& from, const Fvector& direction, const Fvector& point,
+        const Fvector& normal, u16 object_id, int element, u16 material, combat::Outcome outcome);
+
+    // What the impacts do, on the game's thread.
+    void PlayRicochetSound(const SImpact& impact);
+    void PlayExplodePS(const Fmatrix& xf);
+    void ObjectHit(const SImpact& impact, IGameObject& object);
+    //отметка на пораженном объекте
+    void FireShotmark(const SImpact& impact, IGameObject* object, bool ShowMark = true);
 
 public:
     CBulletManager();
@@ -216,19 +227,13 @@ public:
 
     void Load();
     void Clear();
-    void AddBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
-        float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type,
-        float maximum_distance, const CCartridge& cartridge, float const air_resistance_factor, bool AimBullet = false, int iShotNum = 0);
+    // `late`: by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age).
+    void AddBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power, float impulse,
+        u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
+        const CCartridge& cartridge, float const air_resistance_factor, bool AimBullet = false, int iShotNum = 0,
+        float late = 0.f);
 
     void CommitEvents(); // @ the start of frame
     void CommitRenderSet(); // @ the end of frame
     void Render();
-};
-
-struct bullet_test_callback_data
-{
-    Fvector collide_position;
-    SBullet* pBullet;
-    float collide_time;
-    float high_time;
 };

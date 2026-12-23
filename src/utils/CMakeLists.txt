@@ -1,2 +1,3 @@
 add_subdirectory(GrizzlyDelta)
 add_subdirectory(GrizzlyPack)
+add_subdirectory(GrizzlySound)

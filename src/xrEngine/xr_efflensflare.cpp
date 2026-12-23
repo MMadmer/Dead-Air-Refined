@@ -18,7 +18,7 @@
 
 #include "editor_helper.h"
 
-#define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
+#define FAR_DIST env::frame().weather.far_plane
 
 //#define MAX_Flares 24
 //////////////////////////////////////////////////////////////////////////////
@@ -203,7 +203,7 @@ void CLensFlareDescriptor::ed_show_params()
 
     float blend_down_time = 1.f / m_StateBlendDnSpeed;
     if (ImGui::DragFloat("Blend down time", &blend_down_time))
-        m_StateBlendUpSpeed = 1.f / (_max(blend_down_time, 0.f) + EPS_S);
+        m_StateBlendDnSpeed = 1.f / (_max(blend_down_time, 0.f) + EPS_S);
 
     bool v = m_Flags.is(flSource);
     if (ImGui::Checkbox("Source", &v))

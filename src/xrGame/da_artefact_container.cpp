@@ -134,9 +134,8 @@ CInventoryItem* da_af_container::find_in_ruck(const CInventory& inventory, pcstr
         if (!pSettings->section_exist(composed))
             continue;
 
-        for (CInventoryItem* item : inventory.m_ruck)
-            if (item && 0 == xr_strcmp(item->object().cNameSect().c_str(), composed))
-                return item;
+        if (CInventoryItem* item = inventory.m_ruck.find(composed, [](const CInventoryItem*) { return true; }))
+            return item;
     }
     return nullptr;
 }

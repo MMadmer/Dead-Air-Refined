@@ -137,6 +137,8 @@ target_sources_grouped(
     Debug/DXGetErrorDescription.inl
     Debug/DXGetErrorString.inl
     Debug/DXTrace.inl
+    Hitches.cpp
+    Hitches.h
     xrDebug.cpp
     xrDebug.h
     xrDebug_macros.h
@@ -419,6 +421,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Text"
     FILES
+    Text/CodePage.cpp
+    Text/CodePage.h
     Text/StringConversion.cpp
     Text/StringConversion.hpp
 )
@@ -467,7 +471,6 @@ target_include_directories(xrCore
 
 target_include_directories(xrCore SYSTEM PUBLIC
     "${XRAY_SDK_INCLUDE_DIR}"
-    "${XRAY_SDK_INCLUDE_DIR}/AL"
 )
 
 target_link_libraries(xrCore

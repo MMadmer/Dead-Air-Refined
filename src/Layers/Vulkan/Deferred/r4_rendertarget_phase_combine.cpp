@@ -12,11 +12,6 @@
 
 #define STENCIL_CULL 0
 
-// Declared before the render namespace opens, or the extern would name a
-// xray::render::*::g_da_level_has_water that nothing defines. The variable lives in the engine
-// (xr_ioc_cmd.cpp) and is set by the level's water-body sweep in xrGame.
-extern bool g_da_level_has_water;
-
 namespace xray::render
 {
 // Accumulated ground wetness, published by the rain_params binder (r2.cpp). Gates the
@@ -262,23 +257,23 @@ void CRenderTarget::phase_combine()
         PIX_EVENT(combine_1);
         CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
         // Compute params
-        CEnvDescriptorMixer& envdesc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         const float minamb = 0.001f;
         Fvector4 ambclr =
         {
-            std::max(envdesc.ambient.x * 2.f, minamb),
-            std::max(envdesc.ambient.y * 2.f, minamb),
-            std::max(envdesc.ambient.z * 2.f, minamb),
+            std::max(weather.ambient.x * 2.f, minamb),
+            std::max(weather.ambient.y * 2.f, minamb),
+            std::max(weather.ambient.z * 2.f, minamb),
             0
         };
         ambclr.mul(ps_r2_sun_lumscale_amb);
 
-        Fvector4 envclr = envdesc.env_color;
+        Fvector4 envclr = weather.env_color;
         envclr.x *= 2 * ps_r2_sun_lumscale_hemi;
         envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
         envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
 
-        Fvector4 fogclr = {envdesc.fog_color.x, envdesc.fog_color.y, envdesc.fog_color.z, 0};
+        Fvector4 fogclr = {weather.fog_color.x, weather.fog_color.y, weather.fog_color.z, 0};
         Fvector4 sunclr, sundir;
 
         float fSSAONoise = 2.0f;
@@ -369,7 +364,7 @@ void CRenderTarget::phase_combine()
     const bool upscaling = da_upscaler_active();
     const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive && !_menu_pp;
     // The bloom takes what the forward passes add to the scene from the same grab.
-    const bool opaque_grab = rt_SSR && (g_da_level_has_water || ps_r_water_reflection > 0 || puddles_read_grab ||
+    const bool opaque_grab = rt_SSR && (env::frame().water.map->HasWater() || ps_r_water_reflection > 0 || puddles_read_grab ||
         upscaling || taa_reactive || da_rt_wants_scene_grab() || da_bloom_wanted());
     if (opaque_grab)
     {
@@ -676,7 +671,7 @@ void CRenderTarget::phase_combine()
         RCache.set_c("vibrance", ps_r2_vibrance, ps_r2_vibrance, ps_r2_vibrance, ps_r2_vibrance);
         // Everything below that belongs to a mask - its dirt and the water on it - exists only
         // while there is glass in front of the eye.
-        const bool visor_glass = g_pGamePersistent && g_pGamePersistent->Environment().visor_glass();
+        const bool visor_glass = env::frame().visor.Glass();
         // x: the float the older mask drivers write, which the visor's edge reflection keys on.
         // y: the visor's dirt glowing round bright light (USE_LENS_DIRT); r2_lensdirt only turns
         // it off for the session.

@@ -2,6 +2,7 @@
 
 #include "xrCore/_vector3d.h"
 #include "xrCore/_quaternion.h"
+#include "xrCore/_matrix.h"
 #include "xrCommon/xr_vector.h"
 
 class NET_Packet;
@@ -60,6 +61,8 @@ struct SPHBonesData
     void net_Load(NET_Packet& P);
     void net_Load(IReader& P);
     void set_min_max(const Fvector& _min, const Fvector& _max);
+    // Puts the whole body, as it is, to another place; the bounds are made anew.
+    void move(const Fmatrix& motion);
     const Fvector& get_min() const { return m_min; }
     const Fvector& get_max() const { return m_max; }
 };

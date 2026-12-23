@@ -5,7 +5,7 @@
 #include "xrEngine/Environment.h"
 #define MAX_Flares 24
 
-#define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
+#define FAR_DIST env::frame().weather.far_plane
 
 namespace xray::render
 {
@@ -44,7 +44,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
             else
                 color.set(dwLight);
             // The sun disc behind a cloud fades with the cloud, like the light it casts.
-            color.a *= owner.m_StateBlend * g_pGamePersistent->Environment().cloud_sun_visibility;
+            color.a *= owner.m_StateBlend * RImplementation.Target->cloud_sun_visibility;
             u32 c = color.get();
             pv->set(owner.vecLight.x + vecSx.x - vecSy.x, owner.vecLight.y + vecSx.y - vecSy.y,
                 owner.vecLight.z + vecSx.z - vecSy.z, c, 0, 0);
@@ -78,7 +78,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
                     vecSx.mul(vecDx, F.fRadius * fDistance);
                     vecSy.mul(vecDy, F.fRadius * fDistance);
                     // A cloud between the player and the sun dims the flare and the sun itself.
-                    float cl = F.fOpacity * owner.fBlend * owner.m_StateBlend * g_pGamePersistent->Environment().cloud_sun_visibility;
+                    float cl = F.fOpacity * owner.fBlend * owner.m_StateBlend * RImplementation.Target->cloud_sun_visibility;
                     color.set(dwLight);
                     color.mul_rgba(cl);
                     u32 c = color.get();
@@ -106,7 +106,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
                 // The glare in the eyes is the sun seen through the cover, not the flare
                 // descriptor alone: a deck that dims the ground dims the glare as much.
                 color.mul_rgba(owner.fGradientValue * owner.m_StateBlend *
-                    g_pGamePersistent->Environment().cloud_sun_visibility);
+                    RImplementation.Target->cloud_sun_visibility);
 
                 u32 c = color.get();
                 pv->set(owner.vecLight.x + vecSx.x - vecSy.x, owner.vecLight.y + vecSx.y - vecSy.y,

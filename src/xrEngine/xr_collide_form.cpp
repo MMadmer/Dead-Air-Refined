@@ -34,32 +34,63 @@ Lock g_cform_locks[64];
 Lock& cform_lock(const void* form) { return g_cform_locks[(reinterpret_cast<uintptr_t>(form) >> 6) & 63]; }
 } // namespace
 
-void CCF_Skeleton::SElement::center(Fvector& center) const
+void CCF_Skeleton::SElement::normal(const Fvector& point, Fvector& normal) const
 {
     switch (type)
     {
     case SBoneShape::stBox:
-        center.set(-b_IM.c.dotproduct(b_IM.i), -b_IM.c.dotproduct(b_IM.j), -b_IM.c.dotproduct(b_IM.k));
+    {
+        // The face the point lies on is the one it is the least inside of.
+        Fvector local;
+        b_IM.transform_tiny(local, point);
+        int axis = 0;
+        for (int i = 1; i < 3; ++i)
+        {
+            if (_abs(local[i]) - b_hsize[i] > _abs(local[axis]) - b_hsize[axis])
+                axis = i;
+        }
+        const float side = local[axis] < 0.f ? -1.f : 1.f;
+        normal.set(b_IM.i[axis], b_IM.j[axis], b_IM.k[axis]).mul(side);
         break;
-    case SBoneShape::stSphere: center.set(s_sphere.P); break;
-    case SBoneShape::stCylinder: center.set(c_cylinder.m_center); break;
+    }
+    case SBoneShape::stSphere: normal.sub(point, s_sphere.P); break;
+    case SBoneShape::stCylinder:
+    {
+        const Fvector& axis = c_cylinder.m_direction;
+        const Fvector from_center = Fvector().sub(point, c_cylinder.m_center);
+        const float height = from_center.dotproduct(axis);
+        const Fvector aside = Fvector().mad(from_center, axis, -height);
+        if (_abs(height) - c_cylinder.m_height * .5f > aside.magnitude() - c_cylinder.m_radius)
+            normal.mul(axis, height < 0.f ? -1.f : 1.f);
+        else
+            normal.set(aside);
+        break;
+    }
     default: NODEFAULT;
     }
 }
 
-bool CCF_Skeleton::_ElementCenter(u16 elem_id, Fvector& e_center)
+const CCF_Skeleton::SElement* CCF_Skeleton::FindElement(u16 elem_id) const
 {
-    ScopeLock lock{ &cform_lock(this) };
     const auto it = std::lower_bound(elements.begin(), elements.end(), elem_id, [](const SElement& E, u16 elem)
     {
         return E.elem_id < elem;
     });
-    if (it != elements.end() && it->elem_id == elem_id)
-    {
-        it->center(e_center);
-        return true;
-    }
-    return false;
+    return it != elements.end() && it->elem_id == elem_id ? &*it : nullptr;
+}
+
+bool CCF_Skeleton::_ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal)
+{
+    ScopeLock lock{ &cform_lock(this) };
+    const SElement* element = FindElement(elem_id);
+    if (!element || !element->valid())
+        return false;
+    element->normal(point, normal);
+    const float length = normal.magnitude();
+    if (length <= EPS_S)
+        return false;
+    normal.mul(1.f / length);
+    return true;
 }
 
 IC bool RAYvsOBB(const Fmatrix& IM, const Fvector& b_hsize, const Fvector& S, const Fvector& D, float& R, bool bCull)
@@ -121,7 +152,6 @@ CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
     // getVisData
     IRenderVisual* pVisual = O->Visual();
     VERIFY3(PKinematics(pVisual), "Can't create skeleton without Kinematics.", O->cNameVisual().c_str());
-    vis_mask = 0;
 
     if (!pVisual)
     {
@@ -149,9 +179,9 @@ void CCF_Skeleton::BuildState()
     K->CalculateBones();
     const Fmatrix& L2W = owner->XFORM();
 
-    if (vis_mask != K->LL_GetBonesVisible())
+    if (vis_stamp != K->LL_GetBonesVisibleStamp())
     {
-        vis_mask = K->LL_GetBonesVisible();
+        vis_stamp = K->LL_GetBonesVisibleStamp();
         elements.clear();
         bv_box.set(pVisual->getVisData().box);
         bv_box.getsphere(bv_sphere.P, bv_sphere.R);
@@ -288,12 +318,12 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     // Stale, or the model changed between ray-picks. The bones are brought up to date outside the
     // form's lock - they take the animation lock of their own - and BuildState then finds them
     // published and never takes it under ours.
-    if (dwFrame != Device.dwFrame || K->LL_GetBonesVisible() != vis_mask)
+    if (dwFrame != Device.dwFrame || K->LL_GetBonesVisibleStamp() != vis_stamp)
     {
         lock.Leave();
         K->CalculateBones();
         lock.Enter();
-        if (dwFrame != Device.dwFrame || K->LL_GetBonesVisible() != vis_mask)
+        if (dwFrame != Device.dwFrame || K->LL_GetBonesVisibleStamp() != vis_stamp)
             BuildState();
     }
 

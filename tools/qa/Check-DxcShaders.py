@@ -56,15 +56,17 @@ CONSOLE_EXTRAS = (
     ("USE_SSAO_BLUR=1",), ("USE_TECHICOLOR=1", "USE_VIGNETTE=1", "USE_FILMGRAIN=1"), ("SM_4_1=1",), ("DOUBLE_PRECISION=1",),
 )
 
-# The ray tracing lane's passes (da_rt_passes.cpp, da_rt_device.cpp's probe) and their defines.
+# The skinning (Render/Skinning.cpp), the ray tracing lane's passes (da_rt_passes.cpp, da_rt_device.cpp's probe) and their
+# defines.
 NATIVE_PASSES = (
+    ("da_skinning.hlsl", ()), ("da_skinning.hlsl", ("SKIN_QUANTISED",)),
     ("rt/rt_sun_shadow.hlsl", ("RT_SUN_SETTLED",)), ("rt/rt_sun_shadow.hlsl", ("RT_SUN_DIRECT",)),
     ("rt/rt_temporal.hlsl", ()), ("rt/rt_atrous.hlsl", ("RT_ATROUS_FIRST",)), ("rt/rt_atrous.hlsl", ()),
     ("rt/rt_ao.hlsl", ("RT_AO_HALF",)), ("rt/rt_ao.hlsl", ("RT_AO_INTERLEAVED",)), ("rt/rt_ao_temporal.hlsl", ()),
     ("rt/rt_guide.hlsl", ()), ("rt/rt_ao_upsample.hlsl", ()), ("rt/rt_ao_filter.hlsl", ()),
     ("rt/rt_reflections.hlsl", ()), ("rt/rt_gloss.hlsl", ()), ("rt/rt_gloss_temporal.hlsl", ()), ("rt/rt_gi.hlsl", ()),
     ("rt/rt_gi_temporal.hlsl", ()), ("rt/rt_gi_filter.hlsl", ()), ("rt/rt_light_shadow.hlsl", ()),
-    ("rt/rt_gi_cache.hlsl", ()), ("rt/rt_air_lamps.hlsl", ()), ("rt/rt_skin.hlsl", ()), ("rt/rt_debug.hlsl", ()), ("rt/rt_probe.hlsl", ()),
+    ("rt/rt_gi_cache.hlsl", ()), ("rt/rt_air_lamps.hlsl", ()), ("rt/rt_debug.hlsl", ()), ("rt/rt_probe.hlsl", ()),
 )
 
 

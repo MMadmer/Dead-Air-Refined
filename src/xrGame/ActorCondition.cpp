@@ -6,7 +6,6 @@
 #include "Level.h"
 #include "SleepEffector.h"
 #include "game_base_space.h"
-#include "autosave_manager.h"
 #include "xrServer.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -583,8 +582,7 @@ float CActorCondition::GetInjuriousMaterialDamage()
     // injurious speed of 0, so it has never delivered a single point of radiation and there is
     // nothing there to scale. flLiquid is also exactly what the field bake rasterises
     // (Level_load.cpp), so the gate and the depth it reads can never disagree.
-    if (mtl->Flags.test(SGameMtl::flLiquid) && g_pGamePersistent &&
-        g_pGamePersistent->Environment().water_field_valid())
+    if (mtl->Flags.test(SGameMtl::flLiquid) && env::frame().water.map->Valid())
     {
         const SDaWaterActorCfg& cfg = da_water_actor_cfg();
         float k = cfg.rad_depth_floor +

@@ -682,13 +682,13 @@ void CDaFireEffect::fluid_params(float h, float carry)
     //  One step toward the sun, in the grid's texture space: the box is an axis-aligned
     //  scale, so a world direction is just divided by the box's size on each axis, and the
     //  texture's y runs the other way from the world's.
-    const auto& env = g_pGamePersistent->Environment();
-    Fvector sun = env.CurrentEnv.sun_dir;
+    const env::WeatherFrame& weather = env::frame().weather;
+    Fvector sun = weather.sun_dir;
     sun.invert();
     sun.normalize_safe();
     f.m_vSunStep.set(sun.x * P.fl_shadow_step / (cell * float(W)),
         -sun.y * P.fl_shadow_step / (cell * float(H)), sun.z * P.fl_shadow_step / (cell * float(D)));
-    f.m_vSunColor.set(env.CurrentEnv.sun_color.x, env.CurrentEnv.sun_color.y, env.CurrentEnv.sun_color.z);
+    f.m_vSunColor.set(weather.sun_color.x, weather.sun_color.y, weather.sun_color.z);
     f.m_fShadow = P.fl_shadow;
     //  The same while a fire goes out: the plume over a flame draws the air up through it, and a lift that changed
     //  with the fire's state let the flame stand up as a ball the moment it was doused.
@@ -816,8 +816,9 @@ BOOL CDaFireEffect::Compile(CPEDef* def)
     m_Def = def;
     m_preset = def ? SDaFirePreset::find(def->m_DaFire) : nullptr;
     m_puffs.reserve(64);
-    // No actions, no particles: the PAPI effect behind the base class stays empty.
-    RefreshShader();
+    // No actions, no particles: the effect behind the base class stays empty.
+    OnDeviceDestroy();
+    OnDeviceCreate();
     return TRUE;
 }
 
@@ -840,10 +841,10 @@ void CDaFireEffect::OnDeviceDestroy()
 
 void CDaFireEffect::Play()
 {
-    if (!m_RT_Flags.is(flRT_Playing))
+    if (!m_playing)
         m_since_play = 0.f;
-    m_RT_Flags.set(flRT_DefferedStop, FALSE);
-    m_RT_Flags.set(flRT_Playing, TRUE);
+    m_stopping = false;
+    m_playing = true;
     m_dying = 0.f;
     if (m_preset && m_preset->blast)
     {
@@ -895,13 +896,13 @@ void CDaFireEffect::Stop(BOOL bDefferedStop)
     if (bDefferedStop && m_preset)
     {
         // The flame dies down over a second and the plume drifts off before the effect ends.
-        m_RT_Flags.set(flRT_DefferedStop, TRUE);
+        m_stopping = true;
         if (m_dying <= 0.f)
             m_dying = 0.001f;
     }
     else
     {
-        m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
+        m_playing = m_stopping = false;
         m_puffs.clear();
     }
 }
@@ -944,7 +945,6 @@ float CDaFireEffect::wind_speed() const
 
 void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
 {
-    const auto& env = g_pGamePersistent->Environment();
     const SDaFirePreset& P = *m_preset;
     const float uh = wind_speed();
     const Fvector O = origin();
@@ -1009,7 +1009,7 @@ void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
         if (m_dying > 0.f)
             w *= std::max(0.22f, 1.f - m_dying * 0.5f);
         const float above = std::max(s.pos.y - O.y, 0.3f);
-        Fvector air = env.WindAt(s.pos, above);
+        Fvector air = env::frame().wind.At(s.pos, above);
         air.mul(m_wind_exposure);
         s.ou_x = s.ou_x * ou_k + ::Random.randF(-1.f, 1.f) * ou_noise * 1.7f;
         s.ou_z = s.ou_z * ou_k + ::Random.randF(-1.f, 1.f) * ou_noise * 1.7f;
@@ -1027,13 +1027,13 @@ void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
 
 void CDaFireEffect::OnFrame(u32 frame_dt)
 {
-    if (!m_RT_Flags.is(flRT_Playing))
+    if (!m_playing)
         return;
     if (!m_preset)
     {
         // "off": nothing to run, nothing to wait for.
-        if (m_RT_Flags.is(flRT_DefferedStop))
-            m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
+        if (m_stopping)
+            m_playing = m_stopping = false;
         vis.box.set(origin(), origin());
         vis.box.grow(EPS_L);
         vis.box.getsphere(vis.sphere.P, vis.sphere.R);
@@ -1048,14 +1048,14 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     {
         if (m_blast_t < 0.f)
         {
-            m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
+            m_playing = m_stopping = false;
             return;
         }
         m_blast_t += dt;
         if (m_blast_t > m_preset->bl_duration)
         {
             m_blast_t = -1.f;
-            m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
+            m_playing = m_stopping = false;
             fluid_destroy();
             vis.box.set(origin(), origin());
             vis.box.grow(EPS_L);
@@ -1064,7 +1064,6 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
         }
     }
 
-    const auto& env = g_pGamePersistent->Environment();
     const Fvector base = flame_base();
 
     // The wind at the flame, refreshed a few times a second: a world query with a shelter test.
@@ -1072,8 +1071,8 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     if (m_wind_stamp > 0.25f)
     {
         m_wind_stamp = 0.f;
-        m_wind_exposure = env.WindExposure(base);
-        m_wind = env.WindAt(base, 0.75f);
+        m_wind_exposure = env::frame().wind.Exposure(base);
+        m_wind = env::frame().wind.At(base, 0.75f);
         m_wind.mul(m_wind_exposure);
     }
     const float uh = wind_speed();
@@ -1171,7 +1170,7 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
 
     if (m_dying > dying_end() && m_puffs.empty())
     {
-        m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
+        m_playing = m_stopping = false;
         //  A fire that is over is not drawn any more, and the draw is where a grid is given up otherwise.
         fluid_destroy();
         return;
@@ -1230,12 +1229,12 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     vis.box.getsphere(vis.sphere.P, vis.sphere.R);
 }
 
-void CDaFireEffect::render_smoke(CBackend& cmd_list)
+void CDaFireEffect::render_smoke(CBackend& cmd_list, float fade)
 {
     if (m_puffs.empty() || !shader)
         return;
     const SDaFirePreset& P = *m_preset;
-    const auto& env = g_pGamePersistent->Environment();
+    const env::WeatherFrame& weather = env::frame().weather;
     const Fvector tip = fluid_plume_start();
     const Fvector fire = flame_base();
     const Fvector& eye = Device.vCameraPosition;
@@ -1251,11 +1250,11 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
 
     // Sky light on the albedo: a well-burning fire smokes light grey, a resinous one dark.
     const float albedo = 0.62f - 0.34f * P.smoke_grey;
-    const Fvector4& hemi = env.CurrentEnv.hemi_color;
-    const Fvector3& amb = env.CurrentEnv.ambient;
+    const Fvector4& hemi = weather.hemi_color;
+    const Fvector3& amb = weather.ambient;
     const Fvector3 sky{(hemi.x * 0.55f + amb.x) * albedo, (hemi.y * 0.55f + amb.y) * albedo, (hemi.z * 0.55f + amb.z) * albedo};
-    const Fvector3& sun = env.CurrentEnv.sun_color;
-    Fvector to_sun = env.CurrentEnv.sun_dir;
+    const Fvector3& sun = weather.sun_color;
+    Fvector to_sun = weather.sun_dir;
     to_sun.invert();
     to_sun.normalize_safe();
     const float sun_r = to_sun.dotproduct(Device.vCameraRight);
@@ -1276,7 +1275,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
         const float x_down = std::max(rel.x * m_wdir.x + rel.z * m_wdir.y, 0.f);
         const float r = s.r0 + (0.12f + 0.10f * bent) * zr + 0.05f * x_down;
         // Opacity: dilution as the puff grows, a fade-in over the first 0.3 s, the tail fade.
-        float alpha = P.smoke_alpha * s.dens * powf(s.r0 / r, 1.2f);
+        float alpha = fade * P.smoke_alpha * s.dens * powf(s.r0 / r, 1.2f);
         alpha *= clampr(s.age / 0.3f, 0.f, 1.f);
         const float tail = clampr((agen - 0.7f) / 0.3f, 0.f, 1.f);
         alpha *= 1.f - tail * tail * (3.f - 2.f * tail);
@@ -1328,16 +1327,13 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
 
 void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
 {
-    if (!m_preset || !m_RT_Flags.is(flRT_Playing))
+    if (!m_preset || !m_playing)
         return;
-    // The same distance cut as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid:
-    // as far as it keeps the grid (OnFrame).
-    if (ps_r__particle_dist > 0)
-    {
-        const float lim = float(ps_r__particle_dist) * (m_fluid ? 1.2f : 1.f);
-        if (Device.vCameraPosition.distance_to_sqr(origin()) > lim * lim)
-            return;
-    }
+    // As far as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid: as far as it keeps
+    // the grid (OnFrame).
+    const float fade = distance_fade(origin(), m_fluid ? 1.2f : 1.f);
+    if (fade <= 0.f)
+        return;
     m_seen = Device.fTimeGlobal;
     if (m_fluid_wanted && !m_fluid && g_fluid_built != Device.dwFrame)
     {
@@ -1351,6 +1347,6 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
     if (m_fluid)
         fluid_render(cmd_list, m_fluid_fade > 0.f);
     if (!m_preset->blast)
-        render_smoke(cmd_list);
+        render_smoke(cmd_list, fade);
 }
 } // namespace xray::render::PS

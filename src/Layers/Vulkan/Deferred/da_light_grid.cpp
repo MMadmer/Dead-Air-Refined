@@ -196,7 +196,7 @@ void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_P
     static xr_vector<ISpatial*> around;
     static xr_vector<Candidate> candidates;
     candidates.clear();
-    g_pGamePersistent->SpatialSpace.q_sphere(around, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, kGatherRadius);
+    g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, kGatherRadius);
     for (ISpatial* spatial : around)
     {
         const light* L = static_cast<const light*>(spatial->dcast_Light());

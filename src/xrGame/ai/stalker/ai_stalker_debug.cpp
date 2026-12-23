@@ -73,7 +73,7 @@ void try_change_current_entity()
 
     using OBJECTS = xr_vector<ISpatial*>;
     OBJECTS ISpatialResult;
-    g_pGamePersistent->SpatialSpace.q_frustum(ISpatialResult, 0, STYPE_COLLIDEABLE, frustum);
+    g_pGamePersistent->SpatialSpace.q_frustum(ISpatialResult, STYPE_COLLIDEABLE, frustum);
 
     float maxlen = 1000.0f;
     CCustomMonster* nearest_agent = nullptr;
@@ -354,7 +354,7 @@ void CAI_Stalker::debug_text()
         float fuzzy = 0.f;
         xr_vector<feel_visible_Item>::iterator I = feel_visible.begin(), E = feel_visible.end();
         for (; I != E; ++I)
-            if (I->O->ID() == memory().enemy().selected()->ID())
+            if (I->O == memory().enemy().selected())
             {
                 fuzzy = I->fuzzy;
                 break;

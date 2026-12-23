@@ -277,7 +277,7 @@ void CActor::RemoveAmmoForWeapon(CInventoryItem* pIItem)
     if (!pWM || !pWM->AutoSpawnAmmo())
         return;
 
-    CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny(pWM->m_ammoTypes[0].c_str()));
+    CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny(pWM->m_ammoTypes[0]));
     if (!pAmmo)
         return;
     //--- мы нашли патроны к текущему оружию

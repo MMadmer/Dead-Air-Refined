@@ -34,12 +34,12 @@
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
 // than defined with its neighbours (and outside the render namespace, or the extern would name
-// a symbol nothing defines): the wave solver that clamps to it lives in CEnvironment, and the
+// a symbol nothing defines): the wave solver that clamps to it lives in env::Water, and the
 // engine cannot see a variable that belongs to the render DLL. It lives in xr_ioc_cmd.cpp with
 // ps_r__WallmarksOnSkeleton, which is shared the same way.
 extern int ps_r__water_waves;
 // The rest of the water ladder, shared the same way and for the same reason: the ripple window
-// and the rain rate are solved in CEnvironment, the targets and the shaders live here.
+// and the rain rate are solved by the environment, the targets and the shaders live here.
 extern int ps_r__water_ripple;
 extern int ps_r__visor_drops;
 extern int ps_r__water_underwater;

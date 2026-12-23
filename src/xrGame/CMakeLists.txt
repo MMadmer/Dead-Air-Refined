@@ -147,6 +147,8 @@ target_sources(xrGame PRIVATE
     alife_object_registry.cpp
     alife_object_registry.h
     alife_object_registry_inline.h
+    alife_object_snapshot.cpp
+    alife_object_snapshot.h
     alife_online_offline_group_brain.cpp
     alife_online_offline_group_brain.h
     alife_online_offline_group_brain_inline.h
@@ -155,6 +157,7 @@ target_sources(xrGame PRIVATE
     alife_registry_container.h
     alife_registry_wrapper.h
     alife_registry_wrappers.h
+    alife_pace.h
     alife_schedule_registry.cpp
     alife_schedule_registry.h
     alife_schedule_registry_inline.h
@@ -221,9 +224,6 @@ target_sources(xrGame PRIVATE
     attachable_item_inline.h
     attachment_owner.cpp
     attachment_owner.h
-    autosave_manager.cpp
-    autosave_manager.h
-    autosave_manager_inline.h
     base_client_classes_script.cpp
     base_client_classes_wrappers.h
     BastArtifact.cpp
@@ -298,8 +298,11 @@ target_sources(xrGame PRIVATE
     cover_point.h
     cover_point_inline.h
     cover_point_script.cpp
+    cover_tree.cpp
+    cover_tree.h
     CustomDetector.cpp
     CustomDetector.h
+    creature_pose.h
     CustomMonster.cpp
     CustomMonster.h
     CustomMonster_inline.h
@@ -544,6 +547,7 @@ target_sources(xrGame PRIVATE
     InventoryBox.h
     Inventory.cpp
     Inventory.h
+    inventory_holder.h
     inventory_item.cpp
     inventory_item.h
     inventory_item_impl.h
@@ -574,6 +578,9 @@ target_sources(xrGame PRIVATE
     inventory_upgrade_root.cpp
     inventory_upgrade_root.h
     inventory_upgrade_root_inline.h
+    item_def.cpp
+    item_def.h
+    item_list.h
     item_manager.cpp
     item_manager.h
     Level_Bullet_Manager.cpp
@@ -829,6 +836,8 @@ target_sources(xrGame PRIVATE
     RustyHairArtifact.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_components.cpp
+    save_components.h
     save_extension_chunk_ids.h
     save_extension_container.cpp
     save_extension_container.h
@@ -924,6 +933,8 @@ target_sources(xrGame PRIVATE
     script_particles.cpp
     script_particles.h
     script_particles_script.cpp
+    script_evaluator_list.cpp
+    script_evaluator_list.h
     script_property_evaluator_wrapper.cpp
     script_property_evaluator_wrapper.h
     script_property_evaluator_wrapper_inline.h
@@ -992,6 +1003,8 @@ target_sources(xrGame PRIVATE
     da_script_cam.cpp
     da_script_cam.h
     # [ai:core] begin sources
+    ai_trace.cpp
+    ai_trace.h
     da_ai.cpp
     da_ai.h
     da_ai_comms.cpp
@@ -1022,6 +1035,9 @@ target_sources(xrGame PRIVATE
     da_ai_tactics.h
     da_ai_tactics_planner.cpp
     # [ai:core] end sources
+    combat/Ballistics.cpp
+    combat/Ballistics.h
+    combat/FireClock.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp
@@ -1769,8 +1785,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/states/monster_state_hear_danger_sound_inline.h
     ai/monsters/states/monster_state_hear_int_sound.h
     ai/monsters/states/monster_state_hear_int_sound_inline.h
-    ai/monsters/states/monster_state_help_sound.h
-    ai/monsters/states/monster_state_help_sound_inline.h
     ai/monsters/states/monster_state_hitted.h
     ai/monsters/states/monster_state_hitted_hide.h
     ai/monsters/states/monster_state_hitted_hide_inline.h

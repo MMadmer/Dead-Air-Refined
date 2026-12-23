@@ -8,31 +8,24 @@
 
 #include "StdAfx.h"
 #include "sound_collection_storage.h"
-#include "Common/object_broker.h"
 
 CSoundCollectionStorage* g_sound_collection_storage = nullptr;
 
-class collection_predicate
+size_t CSoundCollectionStorage::Hash::operator()(const CSoundCollectionParams& params) const
 {
-private:
-    using CSoundCollectionParams = CSoundCollectionStorage::CSoundCollectionParams;
-    using SOUND_COLLECTION_PAIR = CSoundCollectionStorage::SOUND_COLLECTION_PAIR;
+    size_t hash = 0;
+    const auto add = [&hash](size_t value) { hash ^= value + 0x9e3779b97f4a7c15ull + (hash << 6) + (hash >> 2); };
+    add(size_t(params.m_sound_prefix._get()));
+    add(size_t(params.m_sound_player_prefix._get()));
+    add(params.m_max_count);
+    add(size_t(params.m_type));
+    return hash;
+}
 
-private:
-    const CSoundCollectionParams* m_params;
-
-public:
-    IC collection_predicate(const CSoundCollectionParams& params) { m_params = &params; }
-    IC bool operator()(const SOUND_COLLECTION_PAIR& pair) const { return (*m_params == pair.first); }
-};
-
-CSoundCollectionStorage::~CSoundCollectionStorage() { delete_data(m_objects); }
-const CSoundCollectionStorage::SOUND_COLLECTION_PAIR& CSoundCollectionStorage::object(
-    const CSoundCollectionParams& params)
+CSoundPlayer::CSoundCollection& CSoundCollectionStorage::object(const CSoundCollectionParams& params)
 {
-    OBJECTS::const_iterator I = std::find_if(m_objects.begin(), m_objects.end(), collection_predicate(params));
-    if (I != m_objects.end())
-        return (*I);
-
-    return m_objects.emplace_back(params, xr_new<CSoundCollection>(params));
+    xr_unique_ptr<CSoundCollection>& set = m_objects[params];
+    if (!set)
+        set = xr_make_unique<CSoundCollection>(params);
+    return *set;
 }

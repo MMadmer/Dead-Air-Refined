@@ -10,7 +10,7 @@
 //   the same four as the previous frame drew with            (motion vectors)
 //   height, foliage gate, velocity qd, frame of the last integration (bits; 0xFFFFFFFF = not settled)
 
-// x, y = the gust field's scroll (eff_wind_field_ofs), z = gust event, w = wind frozen (QA)
+// x, y = the gust field's scroll (env::WindFrame::field_ofs), z = gust event, w = wind frozen (QA)
 uniform float4 gd_wind0;
 // x = time step (clamped as the CPU does), y = history reset, z, w unused
 uniform float4 gd_wind1;

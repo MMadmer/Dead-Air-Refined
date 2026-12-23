@@ -26,12 +26,7 @@ CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
     inherited::SetShader(InventoryUtilities::GetItemIconsShader(itm->m_section_id));
 
     m_grid_size.set(itm->GetInvGridRect().rb);
-    Frect rect;
-    rect.lt.set(INV_GRID_WIDTHF * itm->GetInvGridRect().x1, INV_GRID_HEIGHTF * itm->GetInvGridRect().y1);
-
-    rect.rb.set(rect.lt.x + INV_GRID_WIDTHF * m_grid_size.x, rect.lt.y + INV_GRID_HEIGHTF * m_grid_size.y);
-
-    inherited::SetTextureRect(rect);
+    inherited::SetTextureRect(item_icon(itm->m_section_id).texture_rect());
     inherited::SetStretchTexture(true);
 
     // Dead Air uses zero-based layers, while Revolution starts them at one.
@@ -189,19 +184,9 @@ CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
         base_scale.x = (GetWidth() / (INV_GRID_WIDTHF * m_grid_size.x)) * scale;
         base_scale.y = (GetHeight() / (INV_GRID_HEIGHTF * m_grid_size.y)) * scale;
     }
-    Fvector2 cell_size
-    {
-        pSettings->r_float(section, "inv_grid_width") * INV_GRID_WIDTHF,
-        pSettings->r_float(section, "inv_grid_height") * INV_GRID_HEIGHTF
-    };
-
-    Frect tex_rect
-    {
-        pSettings->r_float(section, "inv_grid_x") * INV_GRID_WIDTHF,
-        pSettings->r_float(section, "inv_grid_y") * INV_GRID_HEIGHTF
-    };
-
-    tex_rect.rb.add(tex_rect.lt, cell_size);
+    const ItemIcon& icon = item_icon(section);
+    const Frect tex_rect = icon.texture_rect();
+    Fvector2 cell_size{icon.width * ItemIcon::cell, icon.height * ItemIcon::cell};
 
     cell_size.mul(base_scale);
 
@@ -510,7 +495,6 @@ void CUIWeaponCellItem::InitAddon(CUIStatic* s, LPCSTR section, Fvector2 addon_o
 {
     s->SetShader(InventoryUtilities::GetItemIconsShader(section));
 
-    Frect tex_rect;
     Fvector2 base_scale;
 
     if (Heading())
@@ -523,18 +507,11 @@ void CUIWeaponCellItem::InitAddon(CUIStatic* s, LPCSTR section, Fvector2 addon_o
         base_scale.x = GetWidth() / (INV_GRID_WIDTHF * m_grid_size.x);
         base_scale.y = GetHeight() / (INV_GRID_HEIGHTF * m_grid_size.y);
     }
-    Fvector2 cell_size;
-    cell_size.x = pSettings->read_if_exists<u32>(
-        section, "inv_grid_addon_width", pSettings->r_u32(section, "inv_grid_width")) * INV_GRID_WIDTHF;
-    cell_size.y = pSettings->read_if_exists<u32>(
-        section, "inv_grid_addon_height", pSettings->r_u32(section, "inv_grid_height")) * INV_GRID_HEIGHTF;
-
-    tex_rect.x1 = pSettings->read_if_exists<u32>(
-        section, "inv_grid_addon_x", pSettings->r_u32(section, "inv_grid_x")) * INV_GRID_WIDTHF;
-    tex_rect.y1 = pSettings->read_if_exists<u32>(
-        section, "inv_grid_addon_y", pSettings->r_u32(section, "inv_grid_y")) * INV_GRID_HEIGHTF;
-
-    tex_rect.rb.add(tex_rect.lt, cell_size);
+    const ItemDef& def = item_defs()[section];
+    def.require_icon(*pSettings);
+    const ItemIcon& icon = def.addon_icon;
+    const Frect tex_rect = icon.texture_rect();
+    Fvector2 cell_size{icon.width * ItemIcon::cell, icon.height * ItemIcon::cell};
 
     cell_size.mul(base_scale);
 

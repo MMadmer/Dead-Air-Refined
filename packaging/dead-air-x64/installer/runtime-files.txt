@@ -15,7 +15,6 @@ sl.dlss.dll
 sl.interposer.dll
 sl.pcl.dll
 sl.reflex.dll
-soft_oal.dll
 ThirdPartyLicenses.txt
 vcruntime140_1.dll
 vcruntime140.dll

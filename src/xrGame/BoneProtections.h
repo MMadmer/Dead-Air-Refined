@@ -32,15 +32,19 @@ struct SBoneProtections
         bool BonePassBullet{};
     };
 
-    mutable xr_map<s16, BoneProtection> m_bones_koeff;
+    // Under BI_NONE lies the word on every bone without one of its own.
+    xr_map<u16, BoneProtection> m_bones_koeff;
 
     float m_fHitFrac{ 0.1f };
     HitFractionType m_hitFracType{ HitFractionNPC };
 
-    [[nodiscard]] float getBoneProtection(s16 bone_id) const;
-    [[nodiscard]] float getBoneArmor(s16 bone_id) const;
-    [[nodiscard]] bool  getBonePassBullet(s16 bone_id) const;
+    [[nodiscard]] float getBoneProtection(u16 bone_id) const;
+    [[nodiscard]] float getBoneArmor(u16 bone_id) const;
+    [[nodiscard]] bool  getBonePassBullet(u16 bone_id) const;
 
     void reload(const shared_str& outfit_section, IKinematics* kinematics);
     void add(const shared_str& outfit_section, IKinematics* kinematics);
+
+private:
+    [[nodiscard]] BoneProtection of(u16 bone_id) const;
 };

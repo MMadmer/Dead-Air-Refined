@@ -366,16 +366,16 @@ u32 matrix_chunk(const IRenderable* object, u32 chunks)
     return (u32(uintptr_t(object) >> 8) * 2654435761u >> 16) % chunks;
 }
 
-// What a deferred context may record: a model's own geometry. Particles and software skinning fill the shared dynamic
-// vertex stream, which only the immediate context may lock and map.
+// What a deferred context may record: a model's own geometry. Particles fill the shared dynamic vertex stream, which only
+// the immediate context may lock and map.
 bool matrix_item_deferrable(const _MatrixItem& item)
 {
     switch (item.pVisual->Type)
     {
     case MT_NORMAL:
-    case MT_PROGRESSIVE: return true;
-    case MT_SKELETON_GEOMDEF_ST: return !static_cast<CSkeletonX_ST*>(item.pVisual)->soft_skinned();
-    case MT_SKELETON_GEOMDEF_PM: return !static_cast<CSkeletonX_PM*>(item.pVisual)->soft_skinned();
+    case MT_PROGRESSIVE:
+    case MT_SKELETON_GEOMDEF_ST:
+    case MT_SKELETON_GEOMDEF_PM: return true;
     default: return false;
     }
 }
@@ -974,7 +974,7 @@ public:
         //     customFOV = psHUD_FOV * Device.fFOV;
         //
         // Device.mProject.build_projection(deg2rad(customFOV), Device.fASPECT,
-        //    VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        //    VIEWPORT_NEAR, env::frame().weather.far_plane);
         //
         // Look at the function:
         // void __fastcall sorted_L1_HUD(mapSorted_Node* N)
@@ -983,7 +983,7 @@ public:
 
         Fmatrix prj_new;
         prj_new.build_projection(deg2rad(psHUD_FOV * Device.fFOV /* *Device.fASPECT*/), Device.fASPECT,
-            HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+            HUD_VIEWPORT_NEAR, env::frame().weather.far_plane);
         cmd_list.set_xform_project(da_jitter_project(prj_new));
         // The motion vectors of the HUD are measured in its own projection, current against its
         // previous frame's; the world's pair would compare two different cameras.

@@ -53,6 +53,7 @@ public:
     virtual bool net_SaveRelevant();
 
     virtual void shedule_Update(u32 dt);
+    float shedule_Scale() const override;
     virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
 
@@ -173,6 +174,7 @@ public:
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
     virtual void net_Relcase(IGameObject* O);
+    bool hears_farewells() override { return true; }
 
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;

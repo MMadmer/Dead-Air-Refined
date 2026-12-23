@@ -5,6 +5,11 @@
 // projection jitter, history resets.
 #pragma once
 
+namespace env
+{
+struct EnvironmentFrame;
+}
+
 namespace xray::render
 {
 // TAA or an upscaler runs this frame: motion vectors are rendered and the projection is jittered.
@@ -29,6 +34,9 @@ void da_history_request_reset(pcstr why);
 // A frame that took this frame's reset and then rendered nothing (the first one after a renderer
 // reset) hands it on to the next frame.
 void da_history_carry_reset();
+// The environment the previous frame drew with (xrEngine/env/EnvironmentFrame.h), this frame's after a history reset: what
+// moves with the wind, the water and the weather is deformed a second time with it for the motion vectors.
+const env::EnvironmentFrame& da_environment_prev();
 // Motion vectors (shaders/r3/da_velocity.h): the main view's view-projection without the jitter,
 // this frame's (Device.mFullTransform) and the previous frame's - the same matrix after a history
 // reset. Every context gets the pair in SetCacheXform (R_xforms::set_VP_motion).

@@ -56,9 +56,9 @@ xr_flat_hash_map<u16, Lit> g_lit;
 
 float environment_light()
 {
-    const CEnvDescriptorMixer& env = GamePersistent().Environment().CurrentEnv;
-    return _max(env.ambient.x + env.hemi_color.x + env.sun_color.x,
-        _max(env.ambient.y + env.hemi_color.y + env.sun_color.y, env.ambient.z + env.hemi_color.z + env.sun_color.z));
+    const env::WeatherFrame& weather = env::frame().weather;
+    return _max(weather.ambient.x + weather.hemi_color.x + weather.sun_color.x,
+        _max(weather.ambient.y + weather.hemi_color.y + weather.sun_color.y, weather.ambient.z + weather.hemi_color.z + weather.sun_color.z));
 }
 
 void read(pcstr section, pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, section, key, value); }
@@ -473,7 +473,7 @@ float darkness()
 
     // By the clock as well: Dead Air's nights keep a bright blue sky colour (as bright as an overcast day), so the
     // weather alone left a night half dark.
-    const float hour = GamePersistent().Environment().GetGameTime() / 3600.f;
+    const float hour = env::frame().weather.clock / 3600.f;
     const auto [dusk, dark, dawn, light] = c.night_hours;
     float clock = 0.f;
     if (hour >= dark || hour <= dawn)
@@ -756,8 +756,8 @@ float fog_sight_factor(float full_range)
 {
     if (full_range <= EPS_L)
         return 1.f;
-    const auto& env = GamePersistent().Environment().CurrentEnv;
-    const float sight = env.fog_near + config().fog_sight * _max(env.fog_far - env.fog_near, 0.f);
+    const env::WeatherFrame& weather = env::frame().weather;
+    const float sight = weather.fog_near + config().fog_sight * _max(weather.fog_far - weather.fog_near, 0.f);
     return clampr(sight / full_range, 0.f, 1.f);
 }
 

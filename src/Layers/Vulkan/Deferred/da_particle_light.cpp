@@ -43,7 +43,7 @@ class cl_da_particle_sun : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         const light* sun = (light*)RImplementation.Lights.sun._get();
-        const float clouds = g_pGamePersistent->Environment().cloud_sun_visibility;
+        const float clouds = RImplementation.Target->cloud_sun_visibility;
         if (sun)
             cmd_list.set_c(C, sun->color.r, sun->color.g, sun->color.b, clouds);
         else
@@ -55,9 +55,9 @@ class cl_da_particle_env : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         const float k = 2.f * ps_r2_sun_lumscale_hemi;
-        cmd_list.set_c(C, env.env_color.x * k, env.env_color.y * k, env.env_color.z * k, env.env_color.w);
+        cmd_list.set_c(C, weather.env_color.x * k, weather.env_color.y * k, weather.env_color.z * k, weather.env_color.w);
     }
 } binder_da_particle_env;
 
@@ -65,11 +65,11 @@ class cl_da_particle_amb : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         const float k = 2.f * ps_r2_sun_lumscale_amb;
-        cmd_list.set_c(C, std::max(env.ambient.x * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-            std::max(env.ambient.y * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-            std::max(env.ambient.z * 2.f, 0.001f) * ps_r2_sun_lumscale_amb, k);
+        cmd_list.set_c(C, std::max(weather.ambient.x * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
+            std::max(weather.ambient.y * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
+            std::max(weather.ambient.z * 2.f, 0.001f) * ps_r2_sun_lumscale_amb, k);
     }
 } binder_da_particle_amb;
 

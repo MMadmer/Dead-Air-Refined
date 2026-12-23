@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
+#include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
@@ -278,10 +279,11 @@ void CRender::Render()
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
-    // The GPU-driven trees' wind state of this frame, before any view draws them.
+    // The GPU-driven trees' wind state and the particles' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
+        Quads.Expand(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.
@@ -314,6 +316,8 @@ void CRender::Render()
     // march went into jobs and the frame skips its own below.
     da_async_frame_begin();
     da_rt_frame_scene(RCache);
+    // What the main view listed, in one go before its first pass opens.
+    skinning_flush();
     const bool async_early = da_async_fork_early(RCache);
 
     {

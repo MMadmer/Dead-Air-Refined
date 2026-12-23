@@ -9,7 +9,7 @@
 
 // fwd. decl.
 class ISpatial;
-class ISpatial_DB;
+class SpatialIndex;
 class ICollisionForm;
 class IGameObject;
 class Lock;
@@ -26,7 +26,7 @@ struct CObjectSpaceData
 
 class CObjectSpace : protected CObjectSpaceData, public Noncopyable
 {
-    ISpatial_DB* SpatialSpace{};
+    SpatialIndex* SpatialSpace{};
     CDB::MODEL Static;
     Fbox m_BoundingVolume;
 
@@ -42,13 +42,9 @@ private:
         IGameObject* ignore_object);
     bool _RayQuery(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, LPVOID user_data,
         collide::test_callback* tb, IGameObject* ignore_object);
-    bool _RayQuery2(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, LPVOID user_data,
-        collide::test_callback* tb, IGameObject* ignore_object);
-    bool _RayQuery3(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, LPVOID user_data,
-        collide::test_callback* tb, IGameObject* ignore_object);
 
 public:
-    CObjectSpace(ISpatial_DB* spatialSpace);
+    CObjectSpace(SpatialIndex* spatialSpace);
     ~CObjectSpace();
 
     // The level's collision (level.cform) with what the modules add to it. The game puts its own material numbers into the

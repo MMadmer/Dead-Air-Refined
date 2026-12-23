@@ -882,7 +882,7 @@ void CActor::Die(IGameObject* who)
     };
 
     ///!!! чистка пояса
-    TIItemContainer& l_blist = inventory().m_belt;
+    const auto& l_blist = inventory().m_belt;
     while (!l_blist.empty())
         inventory().Ruck(l_blist.front());
 
@@ -1122,95 +1122,52 @@ void CActor::SetAdrenalineTime(float time)
     actorAdrenalineTimes[this] = time;
 }
 
-void CActor::CollectAdrenalineSaveState(xr_vector<SActorAdrenalineSaveState>& result)
+xr_vector<SActorAdrenalineSaveState> CActor::CollectAdrenalineSaveState()
 {
-    SActorAdrenalineSaveCaptureState state;
-    BeginAdrenalineSaveCapture(state);
-    while (!ContinueAdrenalineSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
+    xr_vector<SActorAdrenalineSaveState> records;
+    if (!ai().get_alife() || (actorAdrenalineTimes.empty() && stagedActorAdrenalineTimes.empty()))
+        return records;
 
-void CActor::BeginAdrenalineSaveCapture(SActorAdrenalineSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife() ||
-        (actorAdrenalineTimes.empty() && stagedActorAdrenalineTimes.empty());
-}
-
-bool CActor::ContinueAdrenalineSaveCapture(
-    SActorAdrenalineSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.0f))
-        return false;
-    if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Actor, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Actor, nextId))
     {
         CSE_ALifeCreatureActor* serverActor = static_cast<CSE_ALifeCreatureActor*>(object);
         const u16 objectId = serverActor->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        const u32 sectionChecksum = actor_section_checksum(serverActor->s_name.c_str());
+        bool hasLiveRecord = false;
+        CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().Objects.net_Find(objectId)) : nullptr;
+        if (actor)
         {
-            const u32 sectionChecksum = actor_section_checksum(serverActor->s_name.c_str());
-            bool hasLiveRecord = false;
-            CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().Objects.net_Find(objectId)) : nullptr;
-            if (actor)
+            const auto live = actorAdrenalineTimes.find(actor);
+            if (live != actorAdrenalineTimes.end() && actor->ID() == objectId &&
+                actor_section_checksum(actor->cNameSect().c_str()) == sectionChecksum &&
+                std::isfinite(live->second) && live->second > 0.0f)
             {
-                const auto live = actorAdrenalineTimes.find(actor);
-                if (live != actorAdrenalineTimes.end() && actor->ID() == objectId &&
-                    actor_section_checksum(actor->cNameSect().c_str()) == sectionChecksum &&
-                    std::isfinite(live->second) && live->second > 0.0f)
-                {
-                    state.records.push_back({sectionChecksum, live->second, objectId});
-                    hasLiveRecord = true;
-                }
-            }
-
-            const auto staged = stagedActorAdrenalineTimes.find(objectId);
-            if (!hasLiveRecord && staged != stagedActorAdrenalineTimes.end())
-            {
-                const SActorAdrenalineSaveState& record = staged->second;
-                if (record.sectionChecksum == sectionChecksum && std::isfinite(record.remaining) &&
-                    record.remaining > 0.0f)
-                {
-                    state.records.push_back(record);
-                }
-                else
-                {
-                    stagedActorAdrenalineTimes.erase(staged);
-                }
+                records.push_back({sectionChecksum, live->second, objectId});
+                hasLiveRecord = true;
             }
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        const auto staged = stagedActorAdrenalineTimes.find(objectId);
+        if (!hasLiveRecord && staged != stagedActorAdrenalineTimes.end())
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.0f >= budgetMilliseconds)
-                return false;
+            const SActorAdrenalineSaveState& record = staged->second;
+            if (record.sectionChecksum == sectionChecksum && std::isfinite(record.remaining) &&
+                record.remaining > 0.0f)
+            {
+                records.push_back(record);
+            }
+            else
+            {
+                stagedActorAdrenalineTimes.erase(staged);
+            }
         }
     }
-
-    state.completed = true;
-    return true;
+    return records;
 }
 
 void CActor::StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state)
@@ -1279,8 +1236,7 @@ void CActor::UpdateWaterFx()
             clampr((entry - cfg.entry_speed_min) / _max(cfg.entry_speed_max - cfg.entry_speed_min, EPS_S), 0.f, 1.f);
         Fvector at = Position();
         at.y = mc->WaterSurface();
-        env.water_hit(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * k,
-            CEnvironment::EWaterHit::ring);
+        env.water.Ring(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * k);
         da_water_splash(at, k > 0.5f ? cfg.ps_entry_big : cfg.ps_entry);
     }
 
@@ -1304,20 +1260,13 @@ void CActor::UpdateWaterFx()
 
 void CActor::UpdateCL()
 {
-    // Trampling: the actor's feet press the grass around them, and the wind-motor system
-    // drives the damped spring-back once we move on. Refreshed per frame while alive.
-    // Strength >= 1 matters: with the arc-length correction in the grass shader it LAYS the
-    // tuft flat instead of tilting it.
-    //
-    // Radius is NOT the reach: the shader builds a gaussian of sigma = radius * 0.55 around
-    // the actor, so tufts still visibly bend out to about one sigma and a half. At the old
-    // 1.2 that was a metre of flattened grass on every side - reported from the field as
-    // laying down far too early, ahead and to the sides, even crouched. 0.55 puts the bend
-    // inside a body's footprint (~0.45 m), where a boot can actually reach.
     if (g_Alive())
     {
-        auto& env = g_pGamePersistent->Environment();
-        env.wind_motor_press(Position(), 0.55f, 1.15f, true);
+        // The grass under the feet. The strength lays a tuft flat (r3\da_wind_motors.h turns it into an arc). The radius
+        // is no reach: the shader builds a gaussian of sigma 0.55 of it, so tufts bend out to one and a half sigma - with
+        // this one inside a body's own footprint.
+        const env::WindFrame& air = env::frame().wind;
+        g_pGamePersistent->Environment().wind.Press(Position(), 0.55f, 1.15f, true);
 
         // The actor's feet on the snow and in the grass, and once a frame the resting objects round
         // the camera that still need their footprint.
@@ -1333,12 +1282,12 @@ void CActor::UpdateCL()
         // stiff wind the force is single-digit newtons and the threshold skips it entirely.
         // The local wind at chest height: the gust field, the eddy, the height profile and any
         // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
-        if (env.WindSpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
+        if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
         {
-            const float exposure = env.WindExposure(Position());
+            const float exposure = air.Exposure(Position());
             if (exposure > 0.f)
             {
-                Fvector wind_v = env.WindAt(Position(), 1.2f);
+                Fvector wind_v = air.At(Position(), 1.2f);
                 const float w_ms = wind_v.magnitude();
                 if (w_ms > 4.f)
                 {
@@ -1931,9 +1880,9 @@ void CActor::StartFallRoll(bool debug)
     if (m_fall_roll_snd._handle())
         m_fall_roll_snd.play(this, sm_2D);
     if (debug)
-        Msg("- fall roll: sound '%s' handle %s, %u bytes, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
-            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->bytes_total() : 0u,
-            m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->length_sec() : 0.f, m_fall_roll_snd._feedback() ? "yes" : "no");
+        Msg("- fall roll: sound '%s' handle %s, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
+            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
+            m_fall_roll_snd._feedback() ? "yes" : "no");
 }
 
 void CActor::UpdateFallRoll(float dt)
@@ -2144,6 +2093,18 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
     CArtefact* artefact = smart_cast<CArtefact*>(inventory_item);
     if (artefact && artefact->m_ItemCurrPlace.type == eItemPlaceBelt)
         MoveArtefactBelt(artefact, false);
+
+    // What the actor lets go of is thrown before his feet.
+    if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item); object && !just_before_destroy)
+    {
+        if (!(weapon ? weapon->HasActivationSpeedOverride() : object->HasActivationSpeedOverride()))
+        {
+            Fvector direction = Direction();
+            direction.y = -M_SQRT1_2;
+            direction.normalize_safe();
+            object->SetActivationSpeedOverride(direction * 7.0f);
+        }
+    }
 }
 
 void CActor::OnItemDropUpdate()

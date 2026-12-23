@@ -32,6 +32,12 @@ public:
     IC const OBJECT_REGISTRY& objects() const;
     IC void add(const _index_type& index, _data_type& data, bool no_assert = false);
     IC void remove(const _index_type& index, bool no_assert = false);
+    // Removes every record `predicate(index, data)` answers true for; it may change the ones it keeps.
+    template <typename Predicate>
+    size_t remove_if(Predicate&& predicate)
+    {
+        return std::erase_if(m_objects, [&](auto& record) { return predicate(record.first, record.second); });
+    }
     IC _data_type* object(const _index_type& index, bool no_assert = false);
 };
 

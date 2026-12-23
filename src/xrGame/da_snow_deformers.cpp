@@ -682,7 +682,7 @@ void moving_frame(const SSnowField& field)
         g_next_moving = now + moving_scan;
         static xr_vector<ISpatial*> found;
         found.clear();
-        g_pGamePersistent->SpatialSpace.q_box(found, 0, STYPE_COLLIDEABLE, Device.vCameraPosition,
+        g_pGamePersistent->SpatialSpace.q_box(found, STYPE_COLLIDEABLE, Device.vCameraPosition,
             Fvector{moving_window, 30.f, moving_window});
         for (auto& [id, m] : g_moving)
             m.count = u32(-1); // not seen yet in this scan
@@ -1022,7 +1022,7 @@ void da_snow_deform_frame()
     static xr_vector<ISpatial*> found;
     found.clear();
     const Fvector half{stamp_window, 60.f, stamp_window};
-    g_pGamePersistent->SpatialSpace.q_box(found, 0, STYPE_COLLIDEABLE, Device.vCameraPosition, half);
+    g_pGamePersistent->SpatialSpace.q_box(found, STYPE_COLLIDEABLE, Device.vCameraPosition, half);
     struct SPending
     {
         float d2;

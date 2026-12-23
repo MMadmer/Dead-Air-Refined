@@ -612,7 +612,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 
     Fmatrix hud_project;
     hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        env::frame().weather.far_plane);
 
     mView.transform_tiny(worldPos);
     hud_project.transform_tiny(worldPos);
@@ -636,7 +636,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
 
     Fmatrix hud_project;
     hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        env::frame().weather.far_plane);
 
     mView.transform_dir(worldDir);
     hud_project.transform_dir(worldDir);

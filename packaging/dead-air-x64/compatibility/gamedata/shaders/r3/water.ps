@@ -92,7 +92,7 @@ Texture2D s_water_class;
 // The snow layer's cool cast of snow (DA_SNOW_TINT, da_snow_light.h): the same white on the far ice.
 #define DA_W_SNOW_TINT float3( 0.952f, 1.0044f, 1.098f )
 
-// Ice cover 0..1 of the surface here (da_ice_cover: CEnvironment::ice_at's rule).
+// Ice cover 0..1 of the surface here (da_ice_cover: env::WaterMap::IceAt's rule).
 float da_water_ice( float2 xz, bool on_field, float shore )
 {
 	[branch]
@@ -196,7 +196,7 @@ float4 main( vf I ) : SV_Target
 	// ---- ice -------------------------------------------------------------------------------------
 	// Frozen water carries no wave, ripple, ring, caustic, foam or film; liq scales every one of them.
 	const float  ice_cover = da_water_ice( Pw.xz, d_field > 0.001f, shore );
-	// Frozen from half the cover on, as gameplay takes it (CEnvironment::ice_at under 0.5 is water) and as
+	// Frozen from half the cover on, as gameplay takes it (env::WaterMap::IceAt under 0.5 is water) and as
 	// the snow grid's sheet over the ice begins: a quarter metre of the front fades it in, no more, so no ice is
 	// drawn where a man sinks.
 	const float  ice = saturate( ( ice_cover - 0.375f ) * 8.0f );

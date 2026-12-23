@@ -61,6 +61,7 @@ public:
 
     float effective_radius(float nearest_shape_radius);
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     void OnEvent(NET_Packet& P, u16 type) override;
 
     float GetMaxPower() { return m_fMaxPower; }
@@ -94,7 +95,6 @@ protected:
         eBlowoutWind = (1 << 4),
         eBlowoutLight = (1 << 5),
         eIdleLight = (1 << 6),
-        eBlowoutWindActive = (1 << 7),
         eUseOnOffTime = (1 << 8),
         eIdleLightVolumetric = (1 << 9),
         eIdleLightShadow = (1 << 10),
@@ -182,6 +182,15 @@ protected:
 
     u32 m_dwAffectFrameNum;
 
+    // What a zone does to a body continuously runs in steps of a sixtieth of a second, whatever the frame rate: the
+    // numbers of the sections are per step.
+    static constexpr float affect_step_ms = 1000.f / 60.f;
+    static constexpr u32 affect_steps_max = 6;
+    float m_affect_time_ms{}; // time not yet made into steps
+    u32 m_affect_steps{};     // whole steps of this update
+    float m_affect_share{};   // the length of this update in steps
+    u32 m_workload_dt{};      // the length of this update, ms
+
     //параметры для выброса, с какой задержкой
     //включать эффекты и логику
     u32 m_dwBlowoutParticlesTime;
@@ -196,11 +205,6 @@ protected:
     u32 m_dwBlowoutWindTimeEnd;
     //сила ветра (увеличение текущего) (0,1) когда в аномалию попадает актер
     float m_fBlowoutWindPowerMax;
-    float m_fStoreWindPower;
-
-    void StartWind();
-    void StopWind();
-    void UpdateWind();
 
     //время, через которое, зона перестает реагировать
     //на объект мертвый объект (-1 если не указано)

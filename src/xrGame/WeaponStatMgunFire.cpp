@@ -29,14 +29,15 @@ void CWeaponStatMgun::FireEnd()
 
 void CWeaponStatMgun::UpdateFire()
 {
-    fShotTimeCounter -= Device.fTimeDelta;
+    // The section's heat numbers are per frame of a game that runs at 60 of them.
+    const float frames = Device.fTimeDelta * 60.f;
 
     inheritedShooting::UpdateFlameParticles();
     inheritedShooting::UpdateLight();
 
     if (m_overheat_enabled)
     {
-        m_overheat_value -= m_overheat_decr_quant;
+        m_overheat_value -= m_overheat_decr_quant * frames;
         if (m_overheat_value < 100.f)
         {
             if (p_overheat)
@@ -61,14 +62,14 @@ void CWeaponStatMgun::UpdateFire()
 
     if (!IsWorking())
     {
-        clamp(fShotTimeCounter, 0.0f, flt_max);
+        m_fire_clock.advance(Device.fTimeDelta, false);
         clamp(m_overheat_value, 0.0f, m_overheat_threshold);
         return;
     }
 
     if (m_overheat_enabled)
     {
-        m_overheat_value += m_overheat_time_quant;
+        m_overheat_value += m_overheat_time_quant * frames;
         clamp(m_overheat_value, 0.0f, m_overheat_threshold);
 
         if (m_overheat_value >= 100.f)
@@ -87,20 +88,23 @@ void CWeaponStatMgun::UpdateFire()
             {
                 m_firing_disabled = true;
                 FireEnd();
+                m_fire_clock.advance(Device.fTimeDelta, false);
                 return;
             }
         }
     }
 
-    if (fShotTimeCounter <= 0)
-    {
-        OnShot();
-        fShotTimeCounter += fOneShotTime;
-    }
-    else
+    m_fire_clock.advance(Device.fTimeDelta, true);
+    AimAlong(m_fire_pos, m_fire_dir);
+    if (!m_fire_clock.due())
     {
         angle_lerp(m_dAngle.x, 0.f, 5.f, Device.fTimeDelta);
         angle_lerp(m_dAngle.y, 0.f, 5.f, Device.fTimeDelta);
+    }
+    while (IsWorking() && m_fire_clock.due())
+    {
+        OnShot();
+        m_fire_clock.shot(fOneShotTime);
     }
 }
 
@@ -108,7 +112,9 @@ void CWeaponStatMgun::OnShot()
 {
     VERIFY(Owner());
 
-    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), ::Random.randI(0,30));
+    Fvector pos, dir;
+    LineOfShot(pos, dir);
+    FireBullet(pos, dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), ::Random.randI(0,30));
 
     StartShotParticles();
 
@@ -143,7 +149,11 @@ void CWeaponStatMgun::AddShotEffector()
         if (!S)
             S = (CCameraShotEffector*)OwnerActor()->Cameras().AddCamEffector(xr_new<CCameraShotEffector>(camera_recoil));
         R_ASSERT(S);
-        S->Initialize(camera_recoil);
+        if (S->m_WeaponID != ID())
+        {
+            S->Initialize(camera_recoil);
+            S->m_WeaponID = ID();
+        }
         S->Shot2(0.01f);
     }
 }

@@ -2,6 +2,8 @@
 
 #include "xrEngine/IGameFont.hpp"
 #include "xrEngine/TextSigns.h"
+#include "xrEngine/Text/FontFaces.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector3d.h"
 #include "Include/xrRender/FactoryPtr.h"
@@ -56,24 +58,45 @@ class CGameFont final : public IGameFont
     xr_vector<Fvector> m_characters; // where each lies in the texture, and its width, in texels
     FactoryPtr<IUIShader> m_shader;
     Fvector2 m_atlas{}; // the size of the texture; 0: not known yet
-    u32 m_stamp{};      // of the state texts are laid out in, one of its own for every font and state
+    // The outlines the letters are drawn from; without a face the texture is drawn. The faces outlive it.
+    std::shared_ptr<FontFaces> m_faces;
+    SizedFace m_face;
+    CodePage m_page{CodePage::Cyrillic}; // of the language's texts
+    bool m_unicode{}; // the font is the face alone: codes are characters of Unicode, m_characters is empty
+
+    u32 m_stamp{}; // of the state texts are laid out in, one of its own for every font and state
 
     xr_vector<Line> m_lines;
     xr_vector<CTextRun::Glyph> m_queued;
 
     void Restamp();
     bool KnowsAtlas();
+    TextSigns Signs(std::string_view text) const { return {text, IsMultibyte() || m_unicode}; }
+    // The code this font has for a character of the text.
+    u16 CodeOf(const TextSigns& signs, u16 code) const
+    {
+        return m_unicode && !signs.Utf8() ? u16(CharacterOf(u8(code), m_page)) : code;
+    }
+    // The room of a character, in pixels.
+    float Cell(u16 code) const
+    {
+        return m_unicode ? m_face.face->Advance(char16_t(code)) * m_face.size : m_characters[code].z;
+    }
     float Advance(u16 code) const;
     float Width(const TextSign& sign) const;
     // Appends the glyphs of the text; returns its width. `keys` is set when the text names the key of an action.
     float Place(std::string_view text, xr_vector<CTextRun::Glyph>& glyphs, bool& keys) const;
     void Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& line) const;
+    void ImprintLetters(std::span<const CTextRun::Glyph> glyphs, float left, float top, float stretch, u32 high, u32 low) const;
 
 public:
     CGameFont(pcstr section, u8 flags = 0);
     CGameFont(pcstr shader, pcstr texture, u8 flags = 0);
 
     void Initialize(pcstr shader, pcstr texture) override;
+    // Draws with gamedata\fonts\<face>.ttf until the next Initialize, an em of so many pixels; nought: lines as high as
+    // the texture's. The texture stays where the font cannot be read.
+    void UseFace(pcstr face, float size);
     void SetColor(u32 C) override { dwCurrentColor = C; }
     u32 GetColor() const override { return dwCurrentColor; }
     void SetHeightI(float S) override;
@@ -110,9 +133,13 @@ public:
     void ForEachSign(std::string_view text, Take&& take) const
     {
         TextSign sign;
-        for (TextSigns signs(text, IsMultibyte()); signs.Next(sign);)
+        for (TextSigns signs = Signs(text); signs.Next(sign);)
+        {
+            if (!sign.action)
+                sign.code = CodeOf(signs, sign.code);
             if (!take(sign, Width(sign)))
                 break;
+        }
     }
     // How many bytes from the start of the text fit into the width.
     u32 CutToWidth(float width, std::string_view text) const;

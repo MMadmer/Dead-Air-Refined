@@ -52,21 +52,12 @@ static void DumpTaskManagerStatistics(IGameFont& font, IPerformanceAlert* alert)
     executedBefore = executed;
 }
 
-// XXX: move to IGame_Persistent
-static void DumpSpatialStatistics(IGameFont& font, IPerformanceAlert* alert, ISpatial_DB& db, float engineTotal)
+static void DumpSpatialStatistics(IGameFont& font, const SpatialIndex& index)
 {
-#ifdef DEBUG
-    auto& stats = db.Stats;
-    stats.FrameEnd();
-#define PPP(a) (100.f * float(a) / engineTotal)
-    font.OutNext("%s:", db.Name);
-    font.OutNext("- query:      %.2fms, %u", stats.Query.result, stats.Query.count);
-    font.OutNext("- nodes/obj:  %u/%u", stats.NodeCount, stats.ObjectCount);
-    font.OutNext("- insert:     %.2fms, %2.1f%%", stats.Insert.result, PPP(stats.Insert.result));
-    font.OutNext("- remove:     %.2fms, %2.1f%%", stats.Remove.result, PPP(stats.Remove.result));
-#undef PPP
-    stats.FrameStart();
-#endif
+    const SpatialIndex::Counts counts = index.counts();
+    font.OutNext("%s:", index.name());
+    font.OutNext("- things/blocks: %u/%u", counts.things, counts.blocks);
+    font.OutNext("- laid out:      %u times", counts.layouts);
 }
 
 void CStats::Show()
@@ -77,7 +68,6 @@ void CStats::Show()
     gTestTimer3.FrameEnd();
 
     auto& font = *statsFont;
-    auto engineTotal = Device.GetStats().EngineTotal.result;
     PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
     auto alertPtr = g_bDisableRedText ? nullptr : &alertInstance;
 
@@ -94,8 +84,8 @@ void CStats::Show()
         if (g_pGamePersistent)
         {
             g_pGamePersistent->DumpStatistics(font, alertPtr);
-            DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpace, engineTotal);
-            DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpacePhysic, engineTotal);
+            DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpace);
+            DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpacePhysic);
         }
         font.OutSet(200, 0);
         GEnv.Render->DumpStatistics(font, alertPtr);

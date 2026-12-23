@@ -119,8 +119,6 @@ void destroy(KnowState* state);
 void update(CAI_Stalker& npc, float dt);
 void on_death(CAI_Stalker& npc, IGameObject* who);
 void level_unload();
-// Level-wide data the knowledge lane builds once per level (the vertex search's column index), at the first spawn.
-void level_prepare();
 
 // True while knowledge decides for this NPC: the feature is on and the NPC has live AI state.
 bool active(const CAI_Stalker& npc);
@@ -172,7 +170,7 @@ Estimate realise(const CAI_Stalker& observer, const CGameObject* target, const F
 // anchor: a point on the graph (the observer) toward which a spot far off the graph is snapped at a bounded cost.
 u32 resolve_vertex(Fvector& pos, const Fvector* anchor = nullptr);
 // The vertex under a position, else the nearest one, without moving it. No graph cell within [ai_errors]
-// vertex_search_m: the first cell on the way back to the anchor, else the stock nearest-vertex search.
+// vertex_search_m: the first cell on the way back to the anchor, else the nearest one of the whole graph.
 u32 find_vertex(const Fvector& pos, const Fvector* anchor = nullptr);
 
 // The script's enemy callback of CEnemyManager::useful: true = result holds this NPC's recent answer for the target.
@@ -221,8 +219,8 @@ const xr_vector<MemorySpace::CHitObject>* script_hit_objects(CCustomMonster& mon
 const xr_vector<MemorySpace::CNotYetVisibleObject>* script_not_yet_visible_objects(CCustomMonster& monster);
 
 // .scov chunk AIK1 (da_ai_know_save.cpp)
-void save_begin(ChunkCapture& state);
-bool save_continue(ChunkCapture& state, float budget_ms);
+// Nothing to keep leaves it empty; false when there is more than a chunk may hold.
+[[nodiscard]] bool save(xr_vector<u8>& payload);
 bool stage(const xr_vector<u8>& payload);
 void clear_staged();
 void forget_saved(u16 object_id);

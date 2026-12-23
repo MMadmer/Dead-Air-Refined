@@ -13,10 +13,12 @@
 #include "FS_internal.h"
 #include "stream_reader.h"
 #include "file_stream_reader.h"
+#include "Hitches.h"
 #include "Crypto/trivial_encryptor.h"
 
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <ranges>
 
@@ -25,7 +27,7 @@ constexpr size_t VFS_STANDARD_FILE = std::numeric_limits<size_t>::max();
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/Content/ContentPin.h"
 constexpr u32 VFS_INDEX_CACHE_MAGIC = 0x31494656;
-constexpr u32 VFS_INDEX_CACHE_VERSION = 5;
+constexpr u32 VFS_INDEX_CACHE_VERSION = 6; // after it the archive's full path, in this version and any later
 constexpr u32 MAX_VFS_INDEX_ENTRIES = 2'000'000;
 
 namespace
@@ -79,11 +81,19 @@ bool ReadVfsIndexString(IReader& reader, std::string_view& value)
     return true;
 }
 
+std::string full_path(const CLocatorAPI::archive& archive)
+{
+    std::error_code error;
+    return std::filesystem::absolute(archive.path.c_str(), error).string();
+}
+
 // The entries' names are read in place: `reader` stays open for as long as they are used.
 bool LoadVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32 chunkSize, u32 chunkCrc,
     IReader*& reader, xr_vector<VfsIndexEntry>& entries)
 {
-    reader = FS.r_open(cachePath);
+    // Asked of the disk: the file may have been deleted since the folder was listed (delete_orphan_indices).
+    std::error_code error;
+    reader = std::filesystem::exists(cachePath, error) ? FS.r_open(cachePath) : nullptr;
     if (!reader)
         return false;
 
@@ -93,11 +103,14 @@ bool LoadVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32
     {
         valid = reader->r_u32() == VFS_INDEX_CACHE_MAGIC;
         valid = valid && reader->r_u32() == VFS_INDEX_CACHE_VERSION;
+        std::string_view path;
+        valid = valid && ReadVfsIndexString(*reader, path) && path == full_path(archive);
+        valid = valid && reader->elapsed() >= static_cast<intptr_t>(sizeof(u32) * 4 + sizeof(u64));
         valid = valid && reader->r_u64() == archive.size;
         valid = valid && reader->r_u32() == archive.modif;
         valid = valid && reader->r_u32() == chunkSize;
         valid = valid && reader->r_u32() == chunkCrc;
-        count = reader->r_u32();
+        count = valid ? reader->r_u32() : 0;
         valid = valid && count <= MAX_VFS_INDEX_ENTRIES;
     }
 
@@ -135,6 +148,7 @@ void SaveVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32
     CMemoryWriter writer;
     writer.w_u32(VFS_INDEX_CACHE_MAGIC);
     writer.w_u32(VFS_INDEX_CACHE_VERSION);
+    writer.w_stringZ(full_path(archive).c_str());
     writer.w_u64(archive.size);
     writer.w_u32(archive.modif);
     writer.w_u32(chunkSize);
@@ -433,6 +447,29 @@ void CLocatorAPI::forget_archive_pages() const
             for (size_t at = 0; at < size; at += step)
                 VirtualUnlock(base + at, std::min(step, size - at));
     });
+}
+
+void CLocatorAPI::delete_orphan_indices(pcstr folder)
+{
+    std::error_code error;
+    xr_vector<std::filesystem::path> orphans;
+    for (std::filesystem::directory_iterator file{ folder, error }, end; !error && file != end; file.increment(error))
+    {
+        const std::filesystem::path& name = file->path();
+        if (!name.filename().u8string().starts_with(u8"vfs-index-") || name.extension() != ".cache")
+            continue;
+        u32 head[2]{};
+        std::string archive;
+        std::ifstream index{ name, std::ios::binary };
+        const bool known = index.read(reinterpret_cast<char*>(head), sizeof(head)) && head[0] == VFS_INDEX_CACHE_MAGIC &&
+            head[1] >= VFS_INDEX_CACHE_VERSION && std::getline(index, archive, '\0') && archive.size() < sizeof(string_path);
+        // An archive that cannot be asked for, on a drive that is not there, is as good as gone: an index is made anew.
+        std::error_code away;
+        if (!known || !std::filesystem::exists(archive, away))
+            orphans.push_back(name);
+    }
+    for (const std::filesystem::path& orphan : orphans)
+        std::filesystem::remove(orphan, error);
 }
 
 void CLocatorAPI::archive::close()
@@ -1292,6 +1329,7 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
 template <typename T>
 T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
 {
+    const Hitches::Scope work(Hitches::Work::File, _fname);
     T* R = nullptr;
     string_path fname;
     const file* desc = nullptr;

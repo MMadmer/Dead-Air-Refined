@@ -14,6 +14,8 @@
 #include "actor_statistic_defs.h"
 #include "alife_abstract_registry.h"
 
+#include <functional>
+
 // What the simulation remembers by the id of whom it is about.
 using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KNOWN_INFO_VECTOR>; // the infos everybody knows
 using CRelationRegistry = CALifeAbstractRegistry<u16, RELATION_DATA>; // the relations of everybody
@@ -44,13 +46,6 @@ using CALifeRegistries =
 class CALifeRegistryContainer final : public CALifeRegistries
 {
 public:
-    struct SaveState
-    {
-        u32 phase{};
-        bool initialized{};
-        bool completed{};
-    };
-
     template <typename Registry>
     [[nodiscard]] Registry& get()
     {
@@ -58,8 +53,13 @@ public:
         return *this;
     }
 
+    // An object that leaves the simulation gives its id back, and the next one to get it is somebody else: what the
+    // object knew, how it felt about others and how others felt about it goes with it.
+    void forget(u16 id, bool had_relations);
+    // For a game that is loaded: the same for every id `is_known` refuses, and the actor's log keeps its newest entries.
+    // Returns the number of records dropped.
+    size_t compact(const std::function<bool(u16)>& is_known);
+
     void load(IReader& file_stream) override;
     void save(IWriter& memory_stream) override;
-    void begin_save(IWriter& memory_stream, SaveState& state);
-    [[nodiscard]] bool continue_save(IWriter& memory_stream, SaveState& state, float budgetMilliseconds);
 };

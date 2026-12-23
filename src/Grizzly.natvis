@@ -65,14 +65,9 @@
     <DisplayString>{*object}</DisplayString>
   </Type>
 
-  <Type Name="CSheduler::Item">
-    <DisplayString>{scheduled_name}</DisplayString>
-    <StringView>scheduled_name</StringView>
-  </Type>
-
-  <Type Name="XRay::Sheduler::Item">
-    <DisplayString>{ScheduledName}</DisplayString>
-    <StringView>ScheduledName</StringView>
+  <Type Name="CSheduler::Entry">
+    <DisplayString Condition="!object">free</DisplayString>
+    <DisplayString>{*object}</DisplayString>
   </Type>
   <!-- /xrEngine -->
 

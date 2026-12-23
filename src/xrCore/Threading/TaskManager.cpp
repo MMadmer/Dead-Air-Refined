@@ -6,6 +6,7 @@
 #include "TaskManager.hpp"
 #include "Lock.hpp"
 #include "ScopeLock.hpp"
+#include "xrCore/Hitches.h"
 
 #include <SDL3/SDL_events.h>
 #include <immintrin.h>
@@ -297,6 +298,9 @@ void TaskManager::WaitIdle(const Task& task, u32& idle) const
 
 void TaskManager::Wait(const Task& task)
 {
+    if (task.IsFinished())
+        return;
+    const Hitches::Wait wait(Hitches::For::Tasks);
     u32 idle = 0;
     while (!task.IsFinished())
     {

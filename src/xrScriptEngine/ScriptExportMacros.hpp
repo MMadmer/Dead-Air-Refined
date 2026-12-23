@@ -8,20 +8,9 @@
 
 #pragma once
 
+#include "xrScriptEngine/script_method.hpp"
+
 #define MAKE_WRAPPER_NAME(cls) cls##_wrapper
-
-inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
-{
-    const auto& self = luabind::detail::wrap_access::ref(wrapper);
-    lua_State* luaState = self.state();
-    if (!luaState)
-        return false;
-
-    self.get(luaState);
-    const bool valid = lua_type(luaState, -1) == LUA_TUSERDATA;
-    lua_pop(luaState, 1);
-    return valid;
-}
 
 #define DEFINE_LUA_WRAPPER_HEADER_0(cls)                                  \
     struct MAKE_WRAPPER_NAME(cls) : public cls, public luabind::wrap_base \
@@ -71,8 +60,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_0(v_func_name, ret_type) \
     virtual ret_type v_func_name() const noexcept\
     {                                                            \
-        if (!has_valid_lua_wrapper_self(*this))                   \
-            return self_type::inherited::v_func_name();           \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, true)           \
         try                                                      \
         {                                                        \
             return luabind::call_member<ret_type>(this, #v_func_name);    \
@@ -85,6 +73,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)  \
     virtual ret_type v_func_name(t1 p1) const                         \
     {                                                                 \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
         try                                                           \
         {                                                             \
             return luabind::call_member<ret_type>(this, #v_func_name, p1);     \
@@ -97,17 +86,22 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
         return ptr->self_type::inherited::v_func_name(p1);            \
     }
 #else // DEBUG
-#define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)                                    \
-    virtual ret_type v_func_name(t1 p1) const { return luabind::call_member<ret_type>(this, #v_func_name, p1); } \
-    static ret_type v_func_name##_static(const inherited* ptr, t1 p1)                                   \
-    {                                                                                                   \
-        return ptr->self_type::inherited::v_func_name(p1);                                              \
+#define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)  \
+    virtual ret_type v_func_name(t1 p1) const                         \
+    {                                                                 \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
+        return luabind::call_member<ret_type>(this, #v_func_name, p1); \
+    }                                                                 \
+    static ret_type v_func_name##_static(const inherited* ptr, t1 p1) \
+    {                                                                 \
+        return ptr->self_type::inherited::v_func_name(p1);            \
     }
 #endif // DEBUG
 
 #define DEFINE_LUA_WRAPPER_METHOD_V0(v_func_name)  \
     virtual void v_func_name()                     \
     {                                              \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, false) \
         try                                        \
         {                                          \
             luabind::call_member<void>(this, #v_func_name); \
@@ -120,6 +114,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_V1(v_func_name, t1)  \
     virtual void v_func_name(t1 p1)                    \
     {                                                  \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, false, p1) \
         try                                            \
         {                                              \
             luabind::call_member<void>(this, #v_func_name, p1); \
@@ -132,6 +127,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_V2(v_func_name, t1, t2)  \
     virtual void v_func_name(t1 p1, t2 p2)                 \
     {                                                      \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                \
         {                                                  \
             luabind::call_member<void>(this, #v_func_name, p1, p2); \
@@ -144,6 +140,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_V3(v_func_name, t1, t2, t3)             \
     virtual void v_func_name(t1 p1, t2 p2, t3 p3)                         \
     {                                                                     \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, false, p1, p2, p3)       \
         try                                                               \
         {                                                                 \
             luabind::call_member<void>(this, #v_func_name, p1, p2, p3);            \
@@ -160,6 +157,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_V4(v_func_name, t1, t2, t3, t4)                \
     virtual void v_func_name(t1 p1, t2 p2, t3 p3, t4 p4)                         \
     {                                                                            \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, false, p1, p2, p3, p4)          \
         try                                                                      \
         {                                                                        \
             luabind::call_member<void>(this, #v_func_name, p1, p2, p3, p4);               \
@@ -176,6 +174,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_0(v_func_name, ret_type)    \
     virtual ret_type v_func_name()                            \
     {                                                         \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, true)        \
         try                                                   \
         {                                                     \
             return luabind::call_member<ret_type>(this, #v_func_name); \
@@ -187,6 +186,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_1(v_func_name, ret_type, t1)    \
     virtual ret_type v_func_name(t1 p1)                           \
     {                                                             \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)        \
         try                                                       \
         {                                                         \
             return luabind::call_member<ret_type>(this, #v_func_name, p1); \
@@ -198,6 +198,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_2(v_func_name, ret_type, t1, t2)     \
     virtual ret_type v_func_name(t1 p1, t2 p2)                         \
     {                                                                  \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, true, p1, p2)         \
         try                                                            \
         {                                                              \
             return luabind::call_member<ret_type>(this, #v_func_name, p1, p2);  \
@@ -213,6 +214,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_3(v_func_name, ret_type, t1, t2, t3)        \
     virtual ret_type v_func_name(t1 p1, t2 p2, t3 p3)                         \
     {                                                                         \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, true, p1, p2, p3)            \
         try                                                                   \
         {                                                                     \
             return luabind::call_member<ret_type>(this, #v_func_name, p1, p2, p3);     \
@@ -228,6 +230,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_4(v_func_name, ret_type, t1, t2, t3, t4)           \
     virtual ret_type v_func_name(t1 p1, t2 p2, t3 p3, t4 p4)                         \
     {                                                                                \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, true, p1, p2, p3, p4)               \
         try                                                                          \
         {                                                                            \
             return luabind::call_member<ret_type>(this, #v_func_name, p1, p2, p3, p4);        \
@@ -248,6 +251,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_R2P1_V1(v_func_name, t1) \
     virtual void v_func_name(t1& p1)                       \
     {                                                      \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, false, p1) \
         try                                                \
         {                                                  \
             call<void>(#v_func_name, &p1);                 \
@@ -260,6 +264,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_R2P1_V2(v_func_name, t1, t2) \
     virtual void v_func_name(t1& p1, t2 p2)                    \
     {                                                          \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                    \
         {                                                      \
             call<void>(#v_func_name, &p1, p2);                 \
@@ -272,6 +277,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_R2P2_V2(v_func_name, t1, t2) \
     virtual void v_func_name(t1 p1, t2& p2)                    \
     {                                                          \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                    \
         {                                                      \
             call<void>(#v_func_name, p1, &p2);                 \
@@ -284,6 +290,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_R2P1_V4(v_func_name, t1, t2, t3, t4)            \
     virtual void v_func_name(t1& p1, t2 p2, t3 p3, t4 p4)                         \
     {                                                                             \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, false, p1, p2, p3, p4)           \
         try                                                                       \
         {                                                                         \
             call<void>(#v_func_name, &p1, p2, p3, p4);                            \
@@ -300,6 +307,7 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_METHOD_R2P3_V3(v_func_name, t1, t2, t3)         \
     virtual void v_func_name(t1 p1, t2 p2, t3& p3)                         \
     {                                                                      \
+        LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, false, p1, p2, p3)        \
         try                                                                \
         {                                                                  \
             call<void>(#v_func_name, p1, p2, &p3);                         \

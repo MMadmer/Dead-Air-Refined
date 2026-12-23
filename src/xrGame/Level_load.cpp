@@ -37,7 +37,7 @@ constexpr int water_grid = 32;
 constexpr float water_probe_range = 60.f; // metres of bed to search for; past it the sample drops
 constexpr float water_probe_drop = 0.05f; // start the ray just under the surface, not on it
 // Depth reported when not one ray found a bed - water over a hole in the collision, or a bed out
-// of probe range. The same value CEnvironment falls back to, so the two never disagree.
+// of probe range. The same value the water's map falls back to, so the two never disagree.
 constexpr float water_depth_unknown = 1.5f;
 
 struct water_cell
@@ -223,9 +223,8 @@ constexpr float water_shore_max = 32.f;
 // Baked in the same sweep, from the same detail-slot heights the bed comes from: how deep rain
 // would stand at this texel once it has run downhill. Deeper than the cap reads as full - past a
 // couple of hand-widths it is a pond and belongs to the water field, not to the puddle system.
-// The cap lives on CEnvironment because three places decode with it: this bake, the CPU replica
-// of the mask, and DA_PUDDLE_FILL_MAX in da_puddles.h.
-constexpr float puddle_fill_max = CEnvironment::puddle_fill_depth;
+// Three places decode with the cap: this bake, env::WaterFrame::PuddleAt and DA_PUDDLE_FILL_MAX in da_puddles.h.
+constexpr float puddle_fill_max = env::WaterMap::fill_depth;
 // The rise the relaxation gives a dammed cell over its lowest way out. A millimetre is small
 // enough to leave the depth exact to the quantisation of the source heights and large enough
 // that a flat basin still slopes towards its outlet instead of sitting at one value.
@@ -334,13 +333,13 @@ struct detail_heightmap
 // Depth of whichever measured body a point falls in. Backwards, so the smallest containing body
 // wins: the array is sorted biggest first, and a puddle sitting inside a lake's bounding box
 // should answer with its own depth rather than the lake's.
-float water_body_depth_at(const CEnvironment& env, float wx, float wz)
+float water_body_depth_at(const xr_vector<env::WaterBody>& bodies, float wx, float wz)
 {
-    for (int i = env.water_body_count - 1; i >= 0; --i)
+    for (size_t i = bodies.size(); i-- > 0;)
     {
-        const Fbox& e = env.water_bodies[i].extent;
+        const Fbox& e = bodies[i].extent;
         if (wx >= e.vMin.x && wx <= e.vMax.x && wz >= e.vMin.z && wz <= e.vMax.z)
-            return env.water_bodies[i].depth;
+            return bodies[i].depth;
     }
     return water_depth_unknown;
 }
@@ -358,9 +357,9 @@ float water_body_depth_at(const CEnvironment& env, float wx, float wz)
 // a basin drained from the far corner would need as many passes as it is wide. Alternating
 // carries a lowered cell both ways, which is what turns thousands of sweeps into tens.
 void bake_puddle_fill(
-    const xr_vector<CEnvironment::SWaterTexel>& field, const xr_vector<float>& terrain, xr_vector<float>& fill)
+    const xr_vector<env::WaterMap::Texel>& field, const xr_vector<float>& terrain, xr_vector<float>& fill)
 {
-    constexpr int dim = CEnvironment::water_field_dim;
+    constexpr int dim = env::WaterMap::dim;
     constexpr size_t texels = size_t(dim) * size_t(dim);
 
     xr_vector<float> head;
@@ -421,12 +420,10 @@ void bake_puddle_fill(
 // Bakes the level-wide water map: surface height, coverage, bed height and distance to the
 // nearest bank, one texel every metre or so over the level's own bounding box. Everything from
 // wave attenuation to the wade state reads this instead of asking the collision again, so it is
-// worth a few dozen milliseconds once per level. Runs after measure_water_body has published the
+// worth a few dozen milliseconds once per level. Runs after measure_water_body has found the
 // bodies, whose measured depth is the fallback where the detail grid has no ground.
-void bake_water_field(CObjectSpace& space)
+void bake_water_field(CObjectSpace& space, env::WaterMap& map)
 {
-    CEnvironment& env = g_pGamePersistent->Environment();
-
     CDB::MODEL* model = space.GetStaticModel();
     const CDB::TRI* tris = space.GetStaticTris();
     const Fvector* verts = space.GetStaticVerts();
@@ -450,11 +447,11 @@ void bake_water_field(CObjectSpace& space)
     bounds.vMin.z = mid_z - half;
     bounds.vMax.z = mid_z + half;
 
-    constexpr int dim = CEnvironment::water_field_dim;
+    constexpr int dim = env::WaterMap::dim;
     const float texel = (half * 2.f) / float(dim);
     const float inv_texel = 1.f / texel;
 
-    xr_vector<CEnvironment::SWaterTexel> field;
+    xr_vector<env::WaterMap::Texel> field;
     field.resize(size_t(dim) * size_t(dim));
 
     // Texel-index space: subtracting the half texel puts index i exactly on the centre of texel
@@ -508,7 +505,7 @@ void bake_water_field(CObjectSpace& space)
                     continue;
 
                 const float y = (wa * va.y + wb * vb.y + wc * vc.y) * inv_area;
-                CEnvironment::SWaterTexel& t = field[size_t(z) * dim + size_t(x)];
+                env::WaterMap::Texel& t = field[size_t(z) * dim + size_t(x)];
                 if (!t.mask || y > t.surface)
                     t.surface = y;
                 t.mask = 1;
@@ -526,7 +523,7 @@ void bake_water_field(CObjectSpace& space)
             if (mx >= 0 && mx < dim && mz >= 0 && mz < dim)
             {
                 const float y = _max(_max(va.y, vb.y), vc.y);
-                CEnvironment::SWaterTexel& t = field[size_t(mz) * dim + size_t(mx)];
+                env::WaterMap::Texel& t = field[size_t(mz) * dim + size_t(mx)];
                 if (!t.mask || y > t.surface)
                     t.surface = y;
                 t.mask = 1;
@@ -564,14 +561,14 @@ void bake_water_field(CObjectSpace& space)
             if (grounded)
                 terrain[at] = base;
 
-            CEnvironment::SWaterTexel& t = field[at];
+            env::WaterMap::Texel& t = field[at];
             if (!t.mask)
                 continue;
 
             if (grounded)
                 t.bed = _min(base, t.surface);
             else
-                t.bed = t.surface - water_body_depth_at(env, wx, wz);
+                t.bed = t.surface - water_body_depth_at(map.bodies, wx, wz);
         }
     }
     details.close();
@@ -591,7 +588,7 @@ void bake_water_field(CObjectSpace& space)
             const float wz = bounds.vMin.z + (float(z) + .5f) * texel;
             for (int x = 0; x < dim; ++x)
             {
-                CEnvironment::SWaterTexel& t = field[z * dim + size_t(x)];
+                env::WaterMap::Texel& t = field[z * dim + size_t(x)];
                 if (!t.mask || t.surface - t.bed <= deep_check)
                     continue;
                 const Fvector start{ bounds.vMin.x + (float(x) + .5f) * texel, t.surface + .05f, wz };
@@ -665,12 +662,12 @@ void bake_water_field(CObjectSpace& space)
     xr_vector<float> fill;
     bake_puddle_fill(field, terrain, fill);
 
-    // Running against standing water, for the ice of the season (water.ps, CEnvironment::ice_at): every
+    // Running against standing water, for the ice of the season (water.ps, env::WaterMap::IceAt): every
     // connected sheet (8-connected, surfaces within half a metre) is judged by its width - about twice
     // the distance to the bank deep inside it - against its area. A channel narrower than 60 m and at
     // least six widths long runs; it freezes later and keeps open lanes. A sheet inside a building (a
     // flooded cellar, a puddle on a factory floor: a roof over it and walls round it at most of its points)
-    // never freezes - the ground keeps it above zero (CEnvironment::water_class_indoor).
+    // never freezes - the ground keeps it above zero (env::WaterMap::class_indoor).
     // A solid hit within `range` along dir: passable faces (crowns, bushes, the water itself) are looked through.
     const auto solid_hit = [&space](Fvector from, const Fvector& dir, float range) {
         collide::rq_result rq;
@@ -737,7 +734,7 @@ void bake_water_field(CObjectSpace& space)
             const float area = float(members.size()) * texel * texel;
             if (width < 60.f && area >= 6.f * width * width)
                 for (const size_t i : members)
-                    flow[i] = 255;
+                    flow[i] = env::WaterMap::class_running;
             // Indoors: at most 24 of its points, spread over it, half a hand over the surface.
             const size_t samples = std::min<size_t>(members.size(), 24);
             u32 inside = 0;
@@ -752,7 +749,7 @@ void bake_water_field(CObjectSpace& space)
             if (samples && float(inside) >= 0.7f * float(samples))
             {
                 for (const size_t i : members)
-                    flow[i] = CEnvironment::water_class_indoor;
+                    flow[i] = env::WaterMap::class_indoor;
                 ++indoor_sheets;
             }
         }
@@ -760,19 +757,18 @@ void bake_water_field(CObjectSpace& space)
 
     if (indoor_sheets)
         Msg("* [water] %u sheet(s) of water indoors: they never freeze", indoor_sheets);
-    env.set_water_field(std::move(field), std::move(fill), bounds);
-    env.set_water_class(std::move(flow));
+    map.texels = std::move(field);
+    map.fill = std::move(fill);
+    map.flow = std::move(flow);
+    map.bounds = bounds;
 }
 
 // Measures the level's water body once, from the static collision - the same liquid-material
 // sweep qa_water_goto walks. The extent gives the sea-state solver its fetch, the mean depth
 // gives the waves their shallow-water attenuation and the optics their path length. A level
-// with no liquid triangle resets the body and says so, and costs nothing further.
-void measure_water_body(CObjectSpace& space)
+// with no liquid triangle has no body, and costs nothing further.
+void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
 {
-    CEnvironment& env = g_pGamePersistent->Environment();
-    env.reset_water_body();
-
     CDB::MODEL* model = space.GetStaticModel();
     const CDB::TRI* tris = space.GetStaticTris();
     const Fvector* verts = space.GetStaticVerts();
@@ -909,32 +905,31 @@ void measure_water_body(CObjectSpace& space)
     // loses the smallest of them to the pond-sized default, which is what they are anyway.
     std::sort(sheets.begin(), sheets.end(), [](const sheet& a, const sheet& b) { return a.cells > b.cells; });
 
-    CEnvironment::SWaterBody bodies[CEnvironment::water_body_max];
-    int written = 0;
     for (const sheet& sh : sheets)
     {
-        if (written >= CEnvironment::water_body_max)
+        if (bodies.size() >= env::WaterMap::max_bodies)
             break;
-        if (!sh.extent.is_valid())
-            continue;
-        bodies[written].extent = sh.extent;
-        bodies[written].depth = sh.probes ? float(sh.depth_sum / sh.probes) : water_depth_unknown;
-        ++written;
+        if (sh.extent.is_valid())
+            bodies.push_back({sh.extent, sh.probes ? float(sh.depth_sum / sh.probes) : water_depth_unknown});
     }
-    env.set_water_bodies(bodies, written);
 }
 } // namespace
 
 void da_bake_world_fields(CObjectSpace& space)
 {
-    measure_water_body(space);
+    // The level before is gone with its water and its snow while this one's are made.
+    env::Water& water = g_pGamePersistent->Environment().water;
+    water.Reset();
+    da_snow_field_reset();
+    env::WaterMap map;
+    measure_water_body(space, map.bodies);
     // Unconditionally, and not only where the sweep above found water. The field's water
     // channels come out empty on a dry level - which is correct, and every consumer gates on
     // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
     // terrain concavity, and that is worth having on the levels that are nothing but terrain.
-    bake_water_field(space);
-    // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water
-    // (the water reset above clears the old level's snow too).
+    bake_water_field(space, map);
+    water.SetMap(std::move(map));
+    // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water it reads.
     da_snow_bake_level();
 }
 
@@ -1074,7 +1069,7 @@ bool CLevel::Load_GameSpecific_After()
         scripts = "";
     scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
 
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
 
     // Here and not earlier: the collision model is loaded and Load_GameSpecific_CFORM has already
     // remapped the game-material ids onto its triangles, so flLiquid means what it says.

@@ -16,9 +16,13 @@ class CScriptGameObject;
 class CScriptBinderObjectWrapper : public CScriptBinderObject, public luabind::wrap_base
 {
 private:
-    // Recheck each frame so runtime Lua method replacement remains observable.
-    u32 m_netRelcaseCheckFrame;
-    bool m_hasNetRelcaseOverride;
+    // What the Lua class answered, asked once.
+    enum class NetRelcase : u8
+    {
+        Unknown,
+        Absent,
+        Present
+    } m_net_relcase{};
 
 public:
     CScriptBinderObjectWrapper(CScriptGameObject* object);
@@ -42,5 +46,6 @@ public:
     bool net_SaveRelevant() override;
     static bool net_SaveRelevant_static(CScriptBinderObject* script_binder_object);
     void net_Relcase(CScriptGameObject* object) override;
+    bool hears_farewells() override;
     static void net_Relcase_static(CScriptBinderObject* script_binder_object, CScriptGameObject* object);
 };

@@ -21,6 +21,7 @@
 #include "script_space_forward.hpp"
 #include "Functor.hpp"
 
+class CScriptFunctionHandle;
 class CScriptProcess;
 class CScriptProfiler;
 class CScriptThread;
@@ -49,6 +50,8 @@ extern int g_LuaDumpDepth;
 
 class CScriptEngine
 {
+    friend class CScriptFunctionHandle;
+
 public:
     constexpr static cpcstr ARGUMENT_ENGINE_NOJIT = "-nojit";
     using CScriptProcessStorage = xr_flat_map<ScriptProcessor, CScriptProcess*>;
@@ -72,6 +75,8 @@ private:
     // pace_garbage_collector: the pause it set last (0 none yet), and whether a script took the pause over.
     int m_gc_pace_set = 0;
     bool m_gc_pace_off = false;
+    // The functions the engine keeps by name (script_function.hpp): their references go before the machine closes.
+    CScriptFunctionHandle* m_functions = nullptr;
 
 protected:
     CScriptProcessStorage m_script_processes;
@@ -80,6 +85,7 @@ protected:
 private:
     bool no_file_exists(pcstr file_name, size_t string_length);
     void add_no_file(pcstr file_name, size_t string_length);
+    void forget_functions();
 
 protected:
     bool parse_namespace(pcstr caNamespaceName, pstr b, size_t b_size, pstr c, size_t c_size);

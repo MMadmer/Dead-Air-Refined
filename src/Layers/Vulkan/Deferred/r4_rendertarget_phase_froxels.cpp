@@ -137,9 +137,9 @@ constexpr float kHazeFog = 15.f, kHazeRain = 0.12f, kHazeMin = 0.03f, kHazeMax =
 
 float air_haze()
 {
-    const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+    const env::WeatherFrame& weather = env::frame().weather;
     const float k = ps_r__froxel_torch *
-        std::min(kHazeFog / std::max(env.fog_distance, 1.f) + kHazeRain * env.rain_density, kHazeMax);
+        std::min(kHazeFog / std::max(weather.fog_distance, 1.f) + kHazeRain * weather.rain_density, kHazeMax);
     return k >= kHazeMin ? k : 0.f;
 }
 
@@ -313,7 +313,7 @@ void capture_torch()
     // The lights whose reach takes in the camera's surroundings (the third-person camera stands metres behind the
     // actor); the actor's torch is the one never demoted from its shadow (CTorch::UpdateCL), its widest-reaching spot.
     thread_local xr_vector<ISpatial*> around;
-    g_pGamePersistent->SpatialSpace.q_sphere(around, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, 10.f);
+    g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, 10.f);
     const light* best = nullptr;
     for (ISpatial* s : around)
     {
@@ -406,8 +406,8 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
 
     // The glow wants the weather's shaft strength and the sun's cascades; the lit particles, while some are about, want
     // the sun's visibility while there is a sun.
-    const auto& env = g_pGamePersistent->Environment();
-    const float strength = (env.CurrentEnv.m_fSunShaftsIntensity + ps_r2_sun_shafts_value) * env.cloud_sun_visibility *
+    const env::WeatherFrame& weather = env::frame().weather;
+    const float strength = (weather.sun_shafts + ps_r2_sun_shafts_value) * cloud_sun_visibility *
         kLevel * ps_r__froxel_strength;
     const bool glow = cascades && strength > 0.0001f;
     light* sun = (light*)RImplementation.Lights.sun._get();
@@ -446,8 +446,9 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
     // The medium drifts with the wind; the noise's lattice repeats every 256 cells, and so does the drift.
     const float dt = std::min(Device.fTimeDelta, 0.1f);
     const float period = 256.f / kNoiseFrequency;
-    f.drift.x = fmodf(f.drift.x - _sin(env.eff_wind_dir) * env.WindSpeedMs() * kDriftShare * dt, period);
-    f.drift.z = fmodf(f.drift.z - _cos(env.eff_wind_dir) * env.WindSpeedMs() * kDriftShare * dt, period);
+    const env::WindFrame& air = env::frame().wind;
+    f.drift.x = fmodf(f.drift.x - _sin(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
+    f.drift.z = fmodf(f.drift.z - _cos(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
 
     // (Air whose sun was not read is no history of its shadows.)
     const bool history = f.frame && f.frame + 1 == Device.dwFrame && !da_history_reset() && (f.cascades || !cascades);

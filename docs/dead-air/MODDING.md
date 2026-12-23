@@ -1308,6 +1308,20 @@ end
 
 The ground changes at once, the grass, the snow, the AI map and what lay on it follow, and the save keeps it.
 
+### A module's own font
+
+A section of `fonts.ltx` takes a TrueType font of the module (`gamedata\fonts\<name>.ttf`) in place of its bitmap,
+sharp at every size and with every character the font has:
+
+```ini
+[ui_font_graffiti22_russian]
+face = my_mod_stencil      ; gamedata\fonts\my_mod_stencil.ttf
+face_size = 12             ; an em in units of the 768-line interface; without it a line is as high as the bitmap's
+```
+
+as lines of the module's `.ltxp`. `FONTS.md`, "A module's own font", says what the game reads of a font and how texts
+are encoded. A game that takes one states `font-faces`. Bitmap fonts (`ui\<name>.dds` with `.ini`) stay what they were.
+
 ### Console commands
 
 A module can add console commands of its own: a status line for the player, a switch for its
@@ -1498,6 +1512,11 @@ files without rebuilding `particles.xr`:
   a second one the effects that carried an action list:
   `* Loose particles: <n> effect(s) carry their action list, <bytes> bytes, crc <x>`
   (the CRC-32 of each list, XORed together, so the order does not matter).
+- Names between files: a group finds its effects, and the effects it starts with
+  one, with a particle's birth and with its death, once everything is read. A name
+  no effect has is left out of the group with a line in the log that names both,
+  and so is an effect without an end as the child of a birth or a death: the rest
+  of the group plays.
 - Limitations: the game reads the effect data of the runtime parser and the
   compiled `[actions]`; the editor's per-action sections (`action_0000`, ... and
   `_effect`'s `action_count`), which only the SDK particle editor compiles into a
@@ -2002,6 +2021,9 @@ tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now ru
 
 ## Sound: the room from the geometry, muffling through walls
 
+The sound engine itself - what mixes and places a sound, the device, the memory, the console's options, what a sound's
+file says - is `SOUND.md`.
+
 The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr`) cover few places,
 and outside them - or in a zone with the room off, `identity` and `open_space` (the rookie
 village lies in one) - the stock reverb was off. There the listener now probes the static collision
@@ -2020,11 +2042,38 @@ A sound the stock occlusion ray finds behind the geometry (`[sound] occlusion_sc
 keeps; passable materials no longer count) now also loses its highs: a low-pass filter on the source, up to 2000 mB at 5 kHz with the lows
 left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
 `snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
-(2000), session only. Both need `snd_efx`.
+(2000), session only. Both need `snd_efx`. The room is heard on what sounds in the world and on the
+player's own weapon and body, never on music, the interface or any other flat sound.
+
+**A sound of the level** (`level.snd_static`, the sounds a module adds) is muffled while a wall
+stands between it and the listener, whatever type its file states. **The volume of a sound line**
+(`snd_shoot = weapons\ak74\ak74_shot, 0.7`: the name, the volume, the delay) holds for shots and
+every other sound that plays over its predecessor too; how far the NPCs hear them does not depend on
+it. `snd_explode` of a car or a helicopter is read from the model's own `[explosion]`.
 
 **Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
+
+## Weapons and bullets: what the numbers mean
+
+- `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one
+  long frame leave each at its own moment, along the barrel's line of that moment; more than a tenth of a second is not made
+  up for. The two heat numbers of a mounted gun (`overheat_time_quant`, `overheat_decr_quant`) are per frame of a game that
+  runs at 60 frames a second, and come to the same at any other rate.
+- `k_ap` of a cartridge against `k_shoot` (fShootFactor) of a material: a bullet gets through a face when `k_ap` is not
+  below it and keeps `(k_ap - k_shoot) / k_ap` of its speed; the hit and its impulse go with the speed.
+- **A wall is a solid.** From the face a bullet enters by, the engine finds the face it leaves by: a front and a back pair up
+  like brackets, a pipe inside a wall is a part of the wall. The bullet loses `density` (fDensityFactor) metres a second for
+  every metre in between and pays the second face as well. A face without a back - a fence, a sheet of iron - is a sheet: it
+  costs its first face and two centimetres of its density, and nothing in the air behind it. A room with somebody in it is
+  no solid. A liquid holds the bullet up to its bed.
+- What a bullet strikes on a body is the shape of the bone: a ricochet leaves a box from its side and a cylinder from its
+  round, not from the line to the bone's middle. A bullet that has passed bends by the more the more speed it has lost, four
+  degrees at most.
+- `air_resistance_k` and `gravity_const` of `[bullet_manager]` shape every flight. `k_air_resistance` of a cartridge and
+  `air_resistance_factor` of a weapon do not: they say how fast a magnetic beam (`magnetic_beam_shot`) loses its piercing.
+- A line of an armour's or a stalker's bone section that names a bone the model lacks says nothing about the other bones.
 
 ## Colour grade and foliage saturation
 
@@ -2423,7 +2472,7 @@ a crown hard; 0.06 rang for cycles and read as rocking), the natural frequency i
 1.0/sqrt(H) Hz from the tree's real height, and the state starts at the field's value on
 the first frame after a load rather than swinging down to it.
 
-Water impact rings on all water. `Environment::water_hit` keeps eight impact spots (rings
+Water impact rings on all water. `env::Water::Ring` keeps eight impact spots (rings
 and, for puddles, drains) that the puddle shader and the open-water shader read through one
 header (`da_water_rings.h`): a bullet, a blast, a foot or a body makes the same ring on a
 lake as on a rain puddle. Emitters: bullets (`Level_bullet_manager_firetrace.cpp`),
@@ -2762,7 +2811,7 @@ per occupied cell, from a real liquid centroid rather than a cell centre, so dry
 drag the mean to nothing). One box around every puddle on the map would hand a two-metre pool the
 fetch and the depth of a lake, and fetch is most of what decides how big the waves are.
 
-Every frame, next to the wind service, `CEnvironment::water_tick()` picks the body nearest the
+Every frame, next to the wind service, `env::Water::Update` picks the body nearest the
 camera and solves the fetch-limited relations:
 
 ```
@@ -2836,7 +2885,7 @@ an immutable RGBA16F texture: **R** water surface world Y, **G** coverage, **B**
 
 Shaders read it through `da_water_field.h` (`da_wf_depth`, `da_wf_shore`, `da_wf_here`), mapped by
 the `da_water_map` constant. Gameplay reads the same numbers off the CPU copy through
-`CEnvironment::water_at` / `water_surface_at` / `water_shore_dist` - O(1) table lookups, safe every
+`env::WaterMap` (`env::frame().water.map`: `At`, `SurfaceAt`, `ShoreDistance`) - O(1) table lookups, safe every
 frame per actor. `qa_water_state` prints what got baked.
 
 The same sweep bakes the **puddle fill map** (`$user$puddle_fill`, R16F): a Planchon-Darboux fill
@@ -2928,8 +2977,8 @@ Four things about it are not preferences, and each is a way this feature is usua
   so without it a ring leaving one side would come back in from the other.
 
 Sources are injected inside the same pass from constants: the eight impact slots
-(`Environment::water_hit` - bullets, blasts, footsteps, bodies), the wake slots
-(`Environment::water_wake`, one per moving foot, refreshed every frame), and rain at a rate
+(`env::Water::Ring` - bullets, blasts, footsteps, bodies), the wake slots
+(`env::Water::Wake`, one per moving foot, refreshed every frame), and rain at a rate
 derived from mm/h on the top tier. An impact is a **depth in metres spread over a number of
 steps**, not a per-step amount: feeding a one-shot impulse once per step drives the whole field
 into its clamp inside a tenth of a second. A wake is a **target the surface is relaxed onto**,
@@ -2942,7 +2991,7 @@ bound in `uber_deffer.cpp` and `da_puddle_refl.s`). Rain is seeded only onto the
 puddle's drops are already rings of their own, at a scale the grid cannot carry.
 
 The eight analytic rings in `da_water_rings.h` cover only what the field cannot, and decide that
-per ring. A slot records whether the field saw the ring born (`SWaterHit::crater`, the par row's
+per ring. A slot records whether the field saw the ring born (its crater, the par row's
 `w`): a ring the field carries is drawn analytically only past the window's edge, over the same
 4 m the sim absorbs it in and at the same speed, so the front stays one front; a ring born outside
 the window has no wave in the field at all and is drawn everywhere, window included - without that
@@ -2989,7 +3038,7 @@ Wading is implemented in full.
 ### Rain
 
 Everything is parameterised on one number, the rain rate `R` in mm/h, solved from the weather's
-`rain_density` (`CEnvironment::RainRateMmh`). Drop count, streak length, splash rate, puddle fill
+`rain_density` (`da_precip_rate`). Drop count, streak length, splash rate, puddle fill
 and the extinction folded into the fog all come off it, so they cannot disagree with each other.
 `rain_density` itself is untouched as the authored input and as what `level.get_rain_volume()`
 means to the dozen scripts that read it.
@@ -3404,7 +3453,7 @@ A landing in water ends on the ground under it, and the water only slows the bod
 The first build of the water rework zeroed the damage outright once the feet stood
 `fall_safe_depth` (0.55 m) deep, so a jump from a tower into a knee-deep swamp was free. Now
 `CPHMovementControl::UpdateCollisionDamage` turns the column over the feet at the landing point -
-the whole depth from the baked water field through `CEnvironment::water_column_at`, deep water
+the whole depth from the baked water field through `env::WaterMap::ColumnAt`, deep water
 included, not the wade state's value that stops at `2 x wade_full` - into a lower contact speed,
 and the stock formula takes it from there:
 
@@ -4130,6 +4179,12 @@ assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`
 `gamepad_trigger_effects`, `gamepad_light`, `gamepad_glyphs glyphs_auto|glyphs_xbox|glyphs_playstation|glyphs_nintendo`.
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
 `dar_pad leftx 0.5`, `dar_pad disconnect`.
+
+## A vehicle's trunk
+
+A vehicle (class `SCRPTCAR`) holds items as a person does: `npc:transfer_item(item, car)` puts one in,
+`car:transfer_item(item, npc)` takes it out. The trunk takes what fits under the `inv_max_weight` of the vehicle's
+section (kilograms; without the key, `max_weight` of `[inventory]`) and gives the rest back.
 
 ## Inventory hotkeys
 

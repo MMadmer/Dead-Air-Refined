@@ -309,6 +309,8 @@ versions and compatibility pins are recorded in
   overrides.
 - [`NPC_AI.md`](docs/dead-air/NPC_AI.md) — the human NPC AI: senses,
   knowledge, communication, tactics, morale, its data file and Lua API.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and
+  placing, the device, the samples, the catalog and the check without a device.
 - [`UPSTREAM.md`](docs/dead-air/UPSTREAM.md) — source lineage and attribution.
 - [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — how much of the
   engine is this project’s own, and the map of what is still stock.

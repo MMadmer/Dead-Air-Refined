@@ -9,8 +9,7 @@
 #pragma once
 
 #include "xrEngine/profiler.h"
-#include "quadtree.h"
-#include "xrCommon/xr_hash_map.h"
+#include "cover_tree.h"
 
 class CCoverPoint;
 
@@ -34,28 +33,25 @@ class object;
 }
 }
 
+// Any thread may ask for covers; they are changed on the main thread, between the queries.
 class CCoverManager
 {
 public:
-    using CPointQuadTree = CQuadTree<CCoverPoint>;
-    using PointVector = xr_vector<CCoverPoint*>;
     using Storage = smart_cover::storage;
     using Cover = smart_cover::cover;
     using SmartCovers = xr_vector<Cover*>;
 
 protected:
-    CPointQuadTree* m_covers;
+    CCoverTree m_covers;
     xr_vector<u8> m_temp; // a byte each: several threads write it
-    // A point taken off the map stays in memory until the level ends: somebody may hold it as the cover they chose.
-    PointVector m_retired;
-    mutable xr_flat_hash_map<u32, CCoverPoint*> m_by_vertex; // made by the first update
+    // The covers nodes give, those of one change in one block. One taken off the map stays here until the level ends:
+    // somebody may hold it as the cover they chose.
+    xr_vector<xr_vector<CCoverPoint>> m_points;
     bool edge_point(u32 index) const;
-    mutable PointVector m_nearest;
 
 private:
     Storage* m_smart_covers_storage;
-    mutable SmartCovers m_smart_covers;
-    mutable bool m_smart_covers_actual;
+    SmartCovers m_smart_covers; // in the order of their names' addresses
 
 protected:
     IC bool edge_vertex(u32 index) const;
@@ -68,9 +64,8 @@ private:
     IC bool inertia(
         Fvector const& position, float radius, _evaluator_type& evaluator, const _restrictor_type& restrictor) const;
 
-    static void clear_covers(PointVector& covers);
-    void remove_nearby_covers(smart_cover::cover const& cover, smart_cover::object const& object) const;
-    void actualize_smart_covers() const;
+    void change(const xr_vector<CCoverPoint*>& removed, xr_vector<CCoverPoint> added);
+    SmartCovers::const_iterator find_smart_cover(shared_str const& cover_id) const;
 
 public:
     CCoverManager();
@@ -78,20 +73,20 @@ public:
     void compute_static_cover();
     // The links or the covers of these nodes changed (a voxel terrain's): their points are made anew.
     void update(const xr_vector<u32>& vertices);
-    IC CPointQuadTree& covers() const;
-    IC CPointQuadTree* get_covers();
+    const CCoverTree& covers() const { return m_covers; }
     IC Storage* smart_covers_storage() const;
     void clear();
+    // Covers farther up or down than `height` are no choice.
     template <typename _evaluator_type, typename _restrictor_type>
-    IC const CCoverPoint* best_cover(
-        const Fvector& position, float radius, _evaluator_type& evaluator, const _restrictor_type& restrictor) const;
+    IC const CCoverPoint* best_cover(const Fvector& position, float radius, _evaluator_type& evaluator,
+        const _restrictor_type& restrictor, float height = 3.f) const;
     template <typename _evaluator_type>
     IC const CCoverPoint* best_cover(const Fvector& position, float radius, _evaluator_type& evaluator) const;
     IC bool operator()(const CCoverPoint*) const;
     IC float weight(const CCoverPoint*) const;
     IC void finalize(const CCoverPoint*) const;
     Cover const* add_smart_cover(LPCSTR table_name, smart_cover::object const& object, bool const& is_combat_cover,
-        bool const& can_fire, luabind::adl::object const& loopholes) const;
+        bool const& can_fire, luabind::adl::object const& loopholes);
     Cover* smart_cover(shared_str const& cover_id) const;
     bool has_smart_cover(shared_str const& cover_id) const;
 };

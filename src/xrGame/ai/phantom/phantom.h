@@ -70,6 +70,7 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
 
     void net_Export(NET_Packet& P) override;
     void save(NET_Packet& output_packet) override;

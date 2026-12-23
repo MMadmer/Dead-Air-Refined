@@ -6,6 +6,7 @@
 #include "xr_object_list.h"
 
 #include "xr_object.h"
+#include "xrCore/Hitches.h"
 #include "xrCore/net_utils.h"
 
 #include "CustomHUD.h"
@@ -40,7 +41,6 @@ void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 CObjectList::CObjectList()
 {
     statsFrame = u32(-1);
-    std::fill(std::begin(map_NETID), std::end(map_NETID), nullptr);
 }
 
 CObjectList::~CObjectList()
@@ -48,6 +48,12 @@ CObjectList::~CObjectList()
     if (!objects_active.empty() || !objects_sleeping.empty() || !destroy_queue.empty())
         Msg("! CObjectList destroyed non-empty: active %u, sleeping %u, queued %u",
             (u32)objects_active.size(), (u32)objects_sleeping.size(), (u32)destroy_queue.size());
+
+    // The ids outlive the list: what it leaves behind is found by nobody.
+    for (IGameObject* object : objects_active)
+        net_Unregister(object);
+    for (IGameObject* object : objects_sleeping)
+        net_Unregister(object);
 }
 
 IGameObject* CObjectList::FindObjectByName(shared_str name)
@@ -193,7 +199,7 @@ void CObjectList::Update(bool bForce)
             update_snapshot.clear();
             m_crows.take([this](const size_t id)
             {
-                if (IGameObject* object = map_NETID[id])
+                if (IGameObject* object = net_Find(u16(id)))
                     update_snapshot.push_back(object);
             });
             stats.Crows = update_snapshot.size();
@@ -212,10 +218,35 @@ void CObjectList::Update(bool bForce)
     ProcessDestroyQueue();
 }
 
+void CObjectList::tell_listeners()
+{
+    const auto tell = [this](IGameObject* listener)
+    {
+        for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
+            listener->net_Relcase(*destroyed);
+    };
+
+    m_listeners.each([this, &tell](const size_t id)
+    {
+        IGameObject* listener = net_Find(u16(id));
+        if (listener && listener->hears_farewells())
+            tell(listener);
+        else
+            m_listeners.unmark(id);
+    });
+
+    // One whose id another object has by now is in no table, and still goes through its own end after the others'.
+    for (IGameObject* destroyed : m_destroying)
+        if (net_Find(destroyed->ID()) != destroyed && destroyed->hears_farewells())
+            tell(destroyed);
+}
+
 void CObjectList::ProcessDestroyQueue()
 {
     if (destroy_queue.empty())
         return;
+
+    const Hitches::Scope work(Hitches::Work::Destroy, "links to what goes");
 
     // What the farewells below queue is destroyed the next time: the list they go through stays as it is.
     R_ASSERT(m_destroying.empty());
@@ -225,11 +256,7 @@ void CObjectList::ProcessDestroyQueue()
     if (g_pGamePersistent)
         g_pGamePersistent->OnObjectsRelcaseBatch(m_destroying);
 
-    m_told.assign(objects_active.begin(), objects_active.end());
-    m_told.insert(m_told.end(), objects_sleeping.begin(), objects_sleeping.end());
-    for (IGameObject* object : m_told)
-        for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
-            object->net_Relcase(*destroyed);
+    tell_listeners();
 
     if (g_pGamePersistent)
         g_pGamePersistent->OnObjectsRelcaseBatchComplete();
@@ -237,19 +264,9 @@ void CObjectList::ProcessDestroyQueue()
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
         g_pGameLevel->Sound->object_relcase(*destroyed);
 
-    // A callback may unregister itself (~pure_relcase) or register a new one while this walks, and
-    // unregister is swap-with-back: an iterator walks past the new end and the element swapped in
-    // is skipped. So the walk is by index on a copied entry, and only advances when the slot still
-    // holds the entry it just called.
-    for (size_t index = 0; index < m_relcase_callbacks.size();)
-    {
-        const SRelcasePair entry = m_relcase_callbacks[index];
-        for (IGameObject* destroyed : m_destroying)
-            entry.m_Callback(destroyed);
-
-        if (index < m_relcase_callbacks.size() && m_relcase_callbacks[index].m_ID == entry.m_ID)
-            ++index;
-    }
+    for (IGameObject* destroyed : m_destroying)
+        if (net_Find(destroyed->ID()) == destroyed)
+            g_objects.tell(destroyed->ID(), destroyed);
 
     for (IGameObject* destroyed : m_destroying)
         g_pGameLevel->pHUD->net_Relcase(destroyed);
@@ -257,6 +274,8 @@ void CObjectList::ProcessDestroyQueue()
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
     {
         IGameObject* object = *destroyed;
+        const shared_str section = object->cNameSect();
+        const Hitches::Scope one(Hitches::Work::Destroy, section.c_str());
 #ifdef DEBUG
         if (debug_destroy)
             Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", smart_cast<void*>(object), object,
@@ -272,19 +291,26 @@ void CObjectList::ProcessDestroyQueue()
 void CObjectList::net_Register(IGameObject* O)
 {
     R_ASSERT(O);
-    R_ASSERT(O->ID() < no_id);
+    const u16 id = O->ID();
+    R_ASSERT(id < no_id);
 
-    map_NETID[O->ID()] = O;
+    // Whoever watches the object that had the id until now is told while it is whole: it cannot be found any more.
+    if (IGameObject* other = net_Find(id); other && other != O)
+        g_objects.tell(id, other);
+    g_objects.enter(id, O);
+
+    m_listeners.mark(id); // the next destruction asks whether it is one
 }
 
 void CObjectList::net_Unregister(IGameObject* O)
 {
     // An object that was never spawned has no id. IDs are recycled: when a new object has already taken this ID, its
     // registration must survive the old object's teardown, so only our own slot may be cleared.
-    if (O->ID() < no_id && map_NETID[O->ID()] == O)
+    if (net_Find(O->ID()) == O)
     {
-        map_NETID[O->ID()] = nullptr;
+        g_objects.leave(O->ID());
         m_crows.unmark(O->ID());
+        m_listeners.unmark(O->ID());
     }
 }
 
@@ -345,6 +371,10 @@ void CObjectList::Load()
 
 void CObjectList::Unload()
 {
+    // What was told to go goes the usual way; its farewells may queue more.
+    while (!destroy_queue.empty())
+        ProcessDestroyQueue();
+
     if (objects_sleeping.size() || objects_active.size())
         Msg("! objects-leaked: %d", objects_sleeping.size() + objects_active.size());
 
@@ -407,31 +437,6 @@ void CObjectList::Destroy(IGameObject* game_obj)
     }
 
     g_pGamePersistent->ObjectPool.destroy(game_obj);
-}
-
-void CObjectList::relcase_register(RELCASE_CALLBACK cb, int* ID)
-{
-#ifdef DEBUG
-    RELCASE_CALLBACK_VEC::iterator It = std::find(m_relcase_callbacks.begin(), m_relcase_callbacks.end(), cb);
-    VERIFY(It == m_relcase_callbacks.end());
-#endif
-    *ID = m_relcase_callbacks.size();
-    m_relcase_callbacks.push_back(SRelcasePair(ID, cb));
-}
-
-void CObjectList::relcase_unregister(int* ID)
-{
-    // A stale or repeated unregister used to write past the vector; VERIFY is gone in release.
-    if (!ID || *ID < 0 || size_t(*ID) >= m_relcase_callbacks.size() || m_relcase_callbacks[*ID].m_ID != ID)
-    {
-        static u32 reported = 0;
-        if (++reported <= 5)
-            Msg("! relcase_unregister skipped: index %d with %u entries", ID ? *ID : -1, u32(m_relcase_callbacks.size()));
-        return;
-    }
-    m_relcase_callbacks[*ID] = m_relcase_callbacks.back();
-    *m_relcase_callbacks.back().m_ID = *ID;
-    m_relcase_callbacks.pop_back();
 }
 
 void CObjectList::dump_list(Objects& v, pcstr reason)

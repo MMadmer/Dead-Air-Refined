@@ -117,7 +117,9 @@ public:
     virtual void setID(u16 _ID) override { Props.net_ID = _ID; }
     virtual bool GetTmpPreDestroy() const override { return Props.bPreDestroy; }
     virtual void SetTmpPreDestroy(bool b) override { Props.bPreDestroy = b; }
-    virtual float shedule_Scale() const override { return Device.vCameraPosition.distance_to(Position()) / 200.f; }
+    // Drawn in the last frame, or hidden in it behind something else.
+    [[nodiscard]] bool InPicture() const;
+    virtual float shedule_Scale() const override;
     virtual bool shedule_Needed() override;
     virtual void shedule_Update(u32 dt) override;
     // Parentness
@@ -162,7 +164,6 @@ public:
     virtual void cNameSect_set(shared_str N) override;
     virtual shared_str cNameVisual() const override { return NameVisual; }
     virtual void cNameVisual_set(shared_str N) override;
-    virtual shared_str shedule_Name() const override { return cName(); };
     // Properties
     virtual void processing_activate() override; // request to enable UpdateCL
     virtual void processing_deactivate() override; // request to disable UpdateCL
@@ -215,7 +216,8 @@ public:
     virtual void net_Export(NET_Packet& packet) override {} // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) override;
     virtual void net_Destroy() override;
-    virtual void net_Relcase(IGameObject* O) override; // destroy all links to another objects
+    virtual void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return scriptBinder.hears_farewells(); }
     virtual void save(NET_Packet& output_packet) override;
     virtual void load(IReader& input_packet);
     // Position stack
