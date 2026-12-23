@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrEngine/env/EnvironmentFrame.h"
 
 namespace xray::render
 {
