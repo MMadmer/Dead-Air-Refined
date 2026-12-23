@@ -1,21 +1,19 @@
 #include "stdafx.h"
 
+#include "xrCore/Threading/ParallelFor.hpp"
+
 namespace xray::render
 {
-IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P)
+IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P) const
 {
-    Fvector dir{ 0, -1, 0 };
-    auto sector = detect_sector(P, dir);
-    if (sector == IRender_Sector::INVALID_SECTOR_ID)
-    {
-        dir = { 0, 1, 0 };
-        sector = detect_sector(P, dir);
-    }
-    return sector;
+    const auto sector = detect_sector(P, Fvector{0, -1, 0});
+    return sector != IRender_Sector::INVALID_SECTOR_ID ? sector : detect_sector(P, Fvector{0, 1, 0});
 }
 
-IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P, Fvector& dir)
+IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P, const Fvector& dir) const
 {
+    static thread_local xrXRC Sectors_xrc("sectors");
+
     // Portals model
     int id1 = -1;
     float range1 = 500.f;
@@ -68,5 +66,28 @@ IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P,
     // Take triangle at ID and use it's Sector
     CDB::TRI* pTri = g_pWorld->ObjectSpace.GetStaticTris() + ID;
     return static_cast<IRender_Sector::sector_id_t>(pTri->sector);
+}
+
+IRender_Sector::sector_id_t R_dsgraph_structure::sector_of(const Fvector& P) const
+{
+    const auto sector = detect_sector(P);
+    return sector != IRender_Sector::INVALID_SECTOR_ID ? sector : RImplementation.get_largest_sector();
+}
+
+void R_dsgraph_structure::refresh_sectors()
+{
+    if (Sectors.empty())
+        return;
+    // Twice the far plane: the corners of the view and the casters behind them lie past it.
+    auto& moved = lstRenderables;
+    g_pGamePersistent->SpatialSpace.q_sphere(moved, 0, STYPE_RENDERABLE | STYPE_LIGHTSOURCE, Device.vCameraPosition,
+        2.f * g_pGamePersistent->Environment().CurrentEnv.far_plane);
+    std::erase_if(moved, [](ISpatial* spatial) { return !(spatial->GetSpatialData().type & STYPEFLAG_INVALIDSECTOR); });
+    xr_parallel_for(TaskRange<size_t>(0, moved.size(), 16), [&](const TaskRange<size_t>& range)
+    {
+        for (size_t i = range.begin(); i != range.end(); ++i)
+            moved[i]->spatial_updatesector(sector_of(moved[i]->spatial_sector_point()));
+    });
+    moved.clear();
 }
 } // namespace xray::render

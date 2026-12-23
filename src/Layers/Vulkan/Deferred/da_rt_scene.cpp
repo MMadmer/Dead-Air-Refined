@@ -1750,6 +1750,19 @@ Fmatrix da_rt_mirror_actor(const Fmatrix& m, const Fmatrix& body)
     return r;
 }
 
+// The skeletons of a visual at this frame's pose: one that no view has walked still holds the pose it was last drawn at.
+void da_rt_pose(IRenderVisual* visual)
+{
+    auto* v = static_cast<dxRender_Visual*>(visual);
+    if (v->Type == MT_HIERRARHY)
+    {
+        for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(v)->children)
+            da_rt_pose(child);
+    }
+    else if (CKinematics* skeleton = PCKinematics(v))
+        skeleton->CalculateBones(TRUE);
+}
+
 void da_rt_select_moving(const DaRtTier& tier, bool shadows)
 {
     DaRtSelection& sel = g_rt_sel;
@@ -1787,14 +1800,18 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         float hemi = 0.5f;
         if (data.pROS)
             hemi = 0.75f * static_cast<CROS_impl*>(data.pROS)->peek_hemi();
+        // (Before what it carries, whose places follow its bones.)
+        da_rt_pose(data.visual);
         sel.roots.push_back({renderable, data.visual, data.xform, distance, hemi, character});
         // What it carries, as roots of its own with its distance: the weapon in its hands and its gear cast with it.
         static xr_vector<std::pair<IRenderVisual*, Fmatrix>> carried;
         renderable->renderable_Attachments(carried);
         for (const auto& [visual, xform] : carried)
         {
-            if (visual && visual != data.visual)
-                sel.roots.push_back({renderable, visual, xform, distance, hemi, false});
+            if (!visual || visual == data.visual)
+                continue;
+            da_rt_pose(visual);
+            sel.roots.push_back({renderable, visual, xform, distance, hemi, false});
         }
     }
     std::sort(sel.roots.begin(), sel.roots.end(), [](const DaRtSelection::Root& a, const DaRtSelection::Root& b) {

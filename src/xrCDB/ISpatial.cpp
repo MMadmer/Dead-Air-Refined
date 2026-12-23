@@ -118,8 +118,7 @@ void SpatialBase::spatial_move()
 void SpatialBase::spatial_updatesector_internal(IRender_Sector::sector_id_t sector_id)
 {
     spatial.type &= ~STYPEFLAG_INVALIDSECTOR;
-    if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
-        spatial.sector_id = sector_id;
+    spatial.sector_id = sector_id;
 }
 
 //////////////////////////////////////////////////////////////////////////

@@ -98,7 +98,6 @@ struct R_dsgraph_structure
     xr_vector<CSector*> Sectors;
     xr_vector<CPortal*> Portals;
     CPortalTraverser PortalTraverser;
-    xrXRC Sectors_xrc;
 
     // Runtime structures
     xr_vector<R_dsgraph::mapNormal_T::value_type*> nrmPasses;
@@ -172,7 +171,7 @@ struct R_dsgraph_structure
         cachedMatrixItems[priority][passIndex] = nullptr;
     }
 
-    R_dsgraph_structure() : Sectors_xrc("dsgraph")
+    R_dsgraph_structure()
     {
         r_pmask(true, true);
     };
@@ -278,8 +277,13 @@ struct R_dsgraph_structure
         VERIFY(id < Sectors.size());
         return Sectors[id];
     }
-    IRender_Sector::sector_id_t detect_sector(const Fvector& P);
-    IRender_Sector::sector_id_t detect_sector(const Fvector& P, Fvector& D);
+    // The sector under a point, else the one over it; none where the level has nothing on that line.
+    IRender_Sector::sector_id_t detect_sector(const Fvector& P) const;
+    IRender_Sector::sector_id_t detect_sector(const Fvector& P, const Fvector& D) const;
+    // The same, and the level's open air where there is nothing under or over the point.
+    IRender_Sector::sector_id_t sector_of(const Fvector& P) const;
+    // Once a frame, before any view is walked: the sectors of everything that moved since the last frame.
+    void refresh_sectors();
 
     // lod_managed marks a subtree hanging off an MT_LOD node: its visibility is already
     // governed by r_ssaLOD_A/B against the imposter, so the static value filter must not

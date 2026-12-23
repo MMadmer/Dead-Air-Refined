@@ -129,7 +129,7 @@ void CRender::Calculate()
     if (last_sector_id == IRender_Sector::INVALID_SECTOR_ID ||
         !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L))
     {
-        const auto sector_id = dsgraph_main.detect_sector(Device.vCameraPosition);
+        const auto sector_id = dsgraph_main.sector_of(Device.vCameraPosition);
         if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         {
             if (sector_id != last_sector_id)
@@ -139,6 +139,8 @@ void CRender::Calculate()
         }
     }
 
+    dsgraph_main.refresh_sectors();
+
     //
     Lights.Update();
 
@@ -147,12 +149,7 @@ void CRender::Calculate()
     g_pGamePersistent->SpatialSpace.q_sphere(spatial_lights, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, EPS_L);
     const auto add_spatial_light = [&](ISpatial* spatial)
     {
-        auto& spatialData = spatial->GetSpatialData();
-        if (spatialData.type & STYPEFLAG_INVALIDSECTOR)
-        {
-            const auto& entityPosition = spatial->spatial_sector_point();
-            spatial->spatial_updatesector(dsgraph_main.detect_sector(entityPosition));
-        }
+        const auto& spatialData = spatial->GetSpatialData();
         const auto sector_id = spatialData.sector_id;
         if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= dsgraph_main.Sectors.size())
             return; // disassociated from S/P structure

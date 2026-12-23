@@ -1025,12 +1025,6 @@ void R_dsgraph_structure::build_subspace_dynamic()
         {
             ISpatial* spatial = lstRenderables[o_it];
             auto& data = spatial->GetSpatialData();
-            if (o.is_main_pass && (data.type & STYPEFLAG_INVALIDSECTOR))
-            {
-                const auto& entity_pos = spatial->spatial_sector_point();
-                const auto sector_id = detect_sector(entity_pos);
-                spatial->spatial_updatesector(sector_id);
-            }
             const auto& [type, sphere, sector_id] = std::tuple(data.type, data.sphere, data.sector_id);
             if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= Sectors.size())
                 continue; // disassociated from S/P structure, or a stale id past the sector list
