@@ -67,15 +67,13 @@ void CRenderTarget::phase_visor_drops()
 {
     if (ps_r__visor_drops_active <= 0 || !rt_VisorDrops || !rt_VisorDropsTmp)
         return;
-    if (!g_pGamePersistent)
-        return;
 
-    const auto& env = g_pGamePersistent->Environment();
+    const env::Visor& visor = env::frame().visor;
 
     // No glass in front of the eye - no mask, or its HUD switched off: nothing lands, nothing
     // runs, and the combine draws nothing. The water is dropped rather than paused, so a mask
     // taken off in the rain takes its drops with it and the next one goes on dry.
-    if (!env.visor_glass())
+    if (!visor.Glass())
     {
         if (g_visor_primed)
         {
@@ -108,16 +106,14 @@ void CRenderTarget::phase_visor_drops()
     // r2_lenswater_val, the console float every older mask driver writes, is taken only until the mod's own has
     // spoken. Not both, and not the max of both: the base driver keeps writing its own ramp once a second, and in
     // anything but heavy rain that ramp is zero, so sharing the float put the rain on and off at one hertz.
-    // env.visor.dunk is the actor's own head coming out of the water, and the wetter of the two wins.
-    const float driven = (env.visor.rate >= 0.f) ? env.visor.rate : ps_r2_lenswater_value;
-    const float wet = (env.visor.qa_wet >= 0.f)
-        ? clampr(env.visor.qa_wet, 0.f, 1.f)
-        : clampr(std::max(driven, env.visor.dunk), 0.f, 1.f);
+    // The actor's own head coming out of the water is the other source, and the wetter of the two wins.
+    const float driven = (visor.rate >= 0.f) ? visor.rate : ps_r2_lenswater_value;
+    const float wet = clampr((visor.held_rate >= 0.f) ? visor.held_rate : std::max(driven, visor.dunk), 0.f, 1.f);
 
     // Dry glass under a dry sky has nothing to step: a dozen full passes a frame over an empty field cost a mask a tenth
     // of the frame rate. The last water left is cleared the moment the glass stops being stepped.
     const bool was_dry = g_visor_dry_for >= visor_dry_after;
-    g_visor_dry_for = (wet > 0.f || env.visor.qa_blob > 0.f) ? 0.f : g_visor_dry_for + Device.fTimeDelta;
+    g_visor_dry_for = (wet > 0.f || visor.held_drop > 0.f) ? 0.f : g_visor_dry_for + Device.fTimeDelta;
     if (g_visor_dry_for >= visor_dry_after)
     {
         if (!was_dry)
@@ -222,10 +218,8 @@ void CRenderTarget::phase_visor_drops()
     // then jumped it, and every jump printed a column into the smear. Carrying the last position over
     // means no stretch of glass is skipped or passed twice at any frame rate, a capped step count
     // included. Negative while no hand is on the glass.
-    const float wipe_dir = float(env.visor.wipe_dir);
-    const float wipe_target = (env.visor.wipe_start < 0.f || Device.fTimeGlobal < env.visor.wipe_start)
-        ? -1.f
-        : clampr((Device.fTimeGlobal - env.visor.wipe_start) / _max(env.visor.wipe_len, 0.01f), 0.f, 1.f);
+    const float wipe_dir = float(env::Visor::wipe_direction);
+    const float wipe_target = visor.WipeReached(Device.fTimeGlobal) ? visor.WipePhase(Device.fTimeGlobal) : -1.f;
     const float wipe_from =
         (wipe_target >= 0.f && g_visor_wipe_last >= 0.f && g_visor_wipe_last <= wipe_target) ? g_visor_wipe_last : 0.f;
     float wipe_prev = wipe_from;
@@ -263,7 +257,7 @@ void CRenderTarget::phase_visor_drops()
         const float wipe_now =
             (wipe_target >= 0.f) ? wipe_from + (wipe_target - wipe_from) * (float(s + 1) / float(steps)) : -1.f;
         const bool wiping = wipe_now >= 0.f && wipe_prev < 1.f;
-        RCache.set_c("da_visor_wipe", wiping ? wipe_prev : -1.f, wipe_now, wipe_dir, env.visor.qa_blob);
+        RCache.set_c("da_visor_wipe", wiping ? wipe_prev : -1.f, wipe_now, wipe_dir, visor.held_drop);
         wipe_prev = wipe_now;
         RCache.set_c("da_visor_dim", 1.f / rt_w, 1.f / rt_h, rt_w, rt_h);
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);

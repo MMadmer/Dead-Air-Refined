@@ -4,7 +4,7 @@
 #pragma once
 
 // The ice of the water for gameplay (docs/dead-air/WEATHER.md, ice): where the season's ice carries a man, what has
-// broken it, and the material the physics, the bullets and the steps see there. The cover is CEnvironment::ice_at's
+// broken it, and the material the physics, the bullets and the steps see there. The cover is env::WaterMap::IceAt's
 // (the picture's rule), the thickness and its strength the climate's (da_climate_ice_strength). The level's AI graph
 // never changes: the creatures that walk the graph keep off the water as they always did.
 

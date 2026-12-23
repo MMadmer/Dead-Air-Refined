@@ -1883,7 +1883,7 @@ void CRender::PiecesFrame()
     LevelPieces& P = *m_pieces;
     const u32 now = Device.dwTimeGlobal;
     const Fvector& camera = Device.vCameraPosition;
-    float far_plane = g_pGamePersistent ? g_pGamePersistent->Environment().CurrentEnv.far_plane : 0.f;
+    float far_plane = env::frame().weather.far_plane;
     if (far_plane < 1.f)
         far_plane = 1000.f;
     const auto wanted = [&](const LevelPieces::Piece& piece) {

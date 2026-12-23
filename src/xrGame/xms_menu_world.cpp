@@ -150,7 +150,7 @@ public:
     {
         // The view is the world's own even on a paused frame.
         Cameras().Update(m_eye, m_look, m_up, m_fov, 1.f,
-            g_pGamePersistent->Environment().CurrentEnv.far_plane,
+            env::frame().weather.far_plane,
             CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
         if (Device.Paused())
             return;

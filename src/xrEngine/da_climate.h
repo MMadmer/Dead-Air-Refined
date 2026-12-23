@@ -90,7 +90,7 @@ pcstr da_climate_state_save();
 bool da_climate_state_load(pcstr text);
 
 // The ice a point of water carries for gameplay: its thickness (m) where the season's ice covers it (cover from
-// CEnvironment::ice_at at the point, flowing from the level's water class), and how much of it a weight can trust
+// env::WaterMap::IceAt at the point, flowing from the level's water class), and how much of it a weight can trust
 // (the rotten spring ice is weaker than its thickness).
 float da_climate_ice_thickness(float cover, bool flowing);
 float da_climate_ice_strength(float cover, bool flowing);

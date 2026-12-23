@@ -1339,19 +1339,19 @@ void latch_frame()
     L.px_per_m = render_h / (2.f * std::tan(deg2rad(Device.fFOV) * 0.5f));
     if (g_pGamePersistent)
     {
-        const auto& env = g_pGamePersistent->Environment();
+        const env::WeatherFrame& weather = env::frame().weather;
         const env::WindFrame& air = env::frame().wind;
         const env::WindFrame& air_prev = da_environment_prev().wind;
         L.wind_field.set(air.field_ofs.x, air.field_ofs.y, air.norm, air.gust);
         L.wind_field_prev.set(air_prev.field_ofs.x, air_prev.field_ofs.y, air_prev.norm, air_prev.gust);
         L.wind_hx = _sin(air.dir);
         L.wind_hz = _cos(air.dir);
-        L.sun = g_pGamePersistent->Environment().CurrentEnv.sun_dir;
+        L.sun = env::frame().weather.sun_dir;
         L.sun.invert();
         if (L.sun.square_magnitude() < 1e-6f)
             L.sun.set(0.f, 1.f, 0.f);
         L.sun.normalize();
-        L.far_plane = env.CurrentEnv.far_plane;
+        L.far_plane = weather.far_plane;
         FTreeVisual::FrameWind(L.tree_wave, L.tree_wind, L.tree_wave_prev, L.tree_wind_prev);
         for (u32 k = 0; k < 2; ++k)
         {

@@ -37,7 +37,7 @@ constexpr int water_grid = 32;
 constexpr float water_probe_range = 60.f; // metres of bed to search for; past it the sample drops
 constexpr float water_probe_drop = 0.05f; // start the ray just under the surface, not on it
 // Depth reported when not one ray found a bed - water over a hole in the collision, or a bed out
-// of probe range. The same value CEnvironment falls back to, so the two never disagree.
+// of probe range. The same value the water's map falls back to, so the two never disagree.
 constexpr float water_depth_unknown = 1.5f;
 
 struct water_cell
@@ -662,7 +662,7 @@ void bake_water_field(CObjectSpace& space, env::WaterMap& map)
     xr_vector<float> fill;
     bake_puddle_fill(field, terrain, fill);
 
-    // Running against standing water, for the ice of the season (water.ps, CEnvironment::ice_at): every
+    // Running against standing water, for the ice of the season (water.ps, env::WaterMap::IceAt): every
     // connected sheet (8-connected, surfaces within half a metre) is judged by its width - about twice
     // the distance to the bank deep inside it - against its area. A channel narrower than 60 m and at
     // least six widths long runs; it freezes later and keeps open lanes. A sheet inside a building (a

@@ -26,7 +26,7 @@ void CEnvironment::RenderClouds()
     if (!g_pWorld)
         return;
     // draw clouds
-    if (fis_zero(CurrentEnv.clouds_color.w, EPS_L))
+    if (fis_zero(env::frame().weather.clouds_color.w, EPS_L))
         return;
 
     m_pRender->RenderClouds(*this);

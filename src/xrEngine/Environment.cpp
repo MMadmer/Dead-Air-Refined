@@ -46,7 +46,6 @@ struct EnvironmentResourceState
 
 // Keep lazy GPU ownership outside the exported CEnvironment layout.
 xr_flat_hash_map<CEnvironment*, EnvironmentResourceState> environment_resource_states;
-std::atomic<float> environment_season{0.f};
 
 bool contains(const EnvironmentResourcePair& pair, const CEnvDescriptor* descriptor)
 {
@@ -67,7 +66,6 @@ void for_each_unique(const EnvironmentResourcePair& pair, F&& function)
 // environment
 CEnvironment::CEnvironment()
 {
-    environment_season.store(0.f, std::memory_order_relaxed);
     OnDeviceCreate();
 
     fTimeFactor = 12.f;
@@ -126,18 +124,10 @@ void CEnvironment::QaRainReport() const
     Msg("[qa] rain wind at the eye %.2f %.2f m/s, with the footprints and the shots %.2f %.2f", sheet.x, sheet.z, all.x, all.z);
 }
 
-float CEnvironment::GetWetness() const { return GetCurrentWetness(); }
-
-float CEnvironment::GetSnowFactor() const { return GetCurrentSnowFactor(); }
-
-float GetCurrentSeason() { return environment_season.load(std::memory_order_relaxed); }
-
-float CEnvironment::GetSeason() const { return GetCurrentSeason(); }
-
 void CEnvironment::SetSeason(float factor)
 {
     R_ASSERT2(_valid(factor), "Invalid season factor");
-    environment_season.store(factor, std::memory_order_relaxed);
+    season = factor;
 }
 
 void CEnvironment::SetCurrentEnvironmentPair(CEnvDescriptor* first, CEnvDescriptor* second)
@@ -626,32 +616,6 @@ void CEnvironment::lerp()
     m_pRender->lerp(CurrentEnv, &*Current[0]->m_pDescriptor, &*Current[1]->m_pDescriptor);
 }
 
-// A hand across the visor. One sweep at a time: the animation that triggers this is a second long
-// and the player can hold the key down through all of it, and restarting the sweep every frame
-// would park the hand at the near edge and clean nothing.
-//
-// The delay is not padding. The game has to put away whatever is in the hands before the cleaning
-// item can be drawn, and then that item has its own draw animation - so the glass is wiped some
-// way into all of it, not at the moment the player asked. Without it the water cleared while the
-// player was still watching their own hands holster a rifle.
-void CEnvironment::visor_wipe(float delay, float len)
-{
-    if (visor.wipe_start >= 0.f && Device.fTimeGlobal < visor.wipe_start + visor.wipe_len)
-        return;
-    visor.wipe_len = clampr(len, 0.05f, 4.f);
-    visor.wipe_start = Device.fTimeGlobal + clampr(delay, 0.f, 4.f);
-}
-
-// 0 while the hand has not reached the glass, 1 once it is off the far edge. The renderer turns
-// this into a position and a direction; keeping the mapping there is what lets the sweep be a
-// shape - it eases in and out, as an arm does - without the engine having to agree about it.
-float CEnvironment::visor_wipe_phase() const
-{
-    if (visor.wipe_start < 0.f)
-        return 1.f;
-    return clampr((Device.fTimeGlobal - visor.wipe_start) / _max(visor.wipe_len, 0.01f), 0.f, 1.f);
-}
-
 env::WindDrive CEnvironment::wind_drive() const
 {
     env::WindDrive drive;
@@ -665,12 +629,50 @@ env::WindDrive CEnvironment::wind_drive() const
     return drive;
 }
 
+env::WeatherFrame CEnvironment::weather_frame() const
+{
+    // The weather says how much falls and the phase how much of it is water: snow wets nothing.
+    const SPrecipState& precip = da_precip();
+    const CEnvDescriptorMixer& e = CurrentEnv;
+    env::WeatherFrame w;
+    w.clock = fGameTime;
+    w.weight = e.weight;
+    w.far_plane = e.far_plane;
+    w.sky_color = e.sky_color;
+    w.sky_rotation = e.sky_rotation;
+    w.clouds_color = e.clouds_color;
+    w.clouds_rotation = e.clouds_rotation;
+    w.fog_color = e.fog_color;
+    w.fog_density = e.fog_density;
+    w.fog_distance = e.fog_distance;
+    w.fog_near = e.fog_near;
+    w.fog_far = e.fog_far;
+    w.ambient = e.ambient;
+    w.hemi_color = e.hemi_color;
+    w.env_color = e.env_color;
+    w.sun_color = e.sun_color;
+    w.sun_dir = e.sun_dir;
+    w.sun_shafts = e.m_fSunShaftsIntensity;
+    w.sun_reflection = e.sun_reflection;
+    w.rain_density = e.rain_density;
+    w.rain_color = e.rain_color;
+    w.wetness = e.wetness * clampr(precip.liquid, 0.f, 1.f);
+    w.snow = std::max(e.snow_factor, precip.snow_rate);
+    w.season = season;
+    w.water_intensity = e.m_fWaterIntensity;
+    w.wind_velocity = e.wind_velocity;
+    return w;
+}
+
 void CEnvironment::Publish()
 {
     env::EnvironmentFrame& next = env::next_frame();
+    next.weather = weather_frame();
+    next.lightning = eff_Thunderbolt ? eff_Thunderbolt->Light(next.weather) : env::LightningFrame{};
     next.wind = wind.State();
     next.water = water.State();
     next.precipitation = da_precip();
+    next.visor = visor;
     env::publish();
 }
 
@@ -688,10 +690,10 @@ void CEnvironment::OnFrame()
         delta = 0.03f;
     wind.Update(wind_drive(), delta);
     water.Update(wind.State(), CurrentEnv.rain_density, delta);
-    Publish();
-
     eff_LensFlare->OnFrame(CurrentEnv, fTimeFactor);
     eff_Thunderbolt->OnFrame(CurrentEnv);
+    Publish();
+
     eff_Rain->OnFrame();
     if (eff_WindVeg)
         eff_WindVeg->OnFrame();

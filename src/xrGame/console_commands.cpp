@@ -3240,7 +3240,7 @@ public:
         float delay = 0.f, len = 0.55f;
         if (args && xr_strlen(args))
             sscanf(args, "%f %f", &delay, &len);
-        GamePersistent().Environment().visor_wipe(delay, len);
+        GamePersistent().Environment().visor.Wipe(Device.fTimeGlobal, delay, len);
     }
 };
 
@@ -3294,7 +3294,7 @@ public:
         float r = 0.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &r);
-        GamePersistent().Environment().visor.qa_blob = clampr(r, 0.f, 40.f);
+        GamePersistent().Environment().visor.held_drop = clampr(r, 0.f, 40.f);
     }
 };
 
@@ -3312,7 +3312,7 @@ public:
         float v = -1.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &v);
-        GamePersistent().Environment().visor.qa_wet = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
+        GamePersistent().Environment().visor.held_rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
         Msg("* [qa] visor wetting rate %s", (v < 0.f) ? "back to the drivers" : "pinned");
     }
 };
@@ -3575,12 +3575,12 @@ public:
         const CEnvironment& env = GamePersistent().Environment();
         Msg("* [qa] visor: worn %d (negative = not driven yet), glass %s, wipe phase %.2f, direction %d, "
             "sweep %.2f s",
-            env.visor.worn, env.visor_glass() ? "yes" : "no", env.visor_wipe_phase(), env.visor.wipe_dir,
-            env.visor.wipe_len);
+            env.visor.worn, env.visor.Glass() ? "yes" : "no", env.visor.WipePhase(Device.fTimeGlobal),
+            env::Visor::wipe_direction, env.visor.wipe_length);
         Msg("* [qa] visor: rain %.1f mm/h at the eye, visor_rate %.3f (negative = not driven yet), "
             "exposure %.3f = density %.3f x cover %.3f, lens %.1f mm",
-            env::frame().precipitation.rain_mmh, env.visor.rate, env.GetRainExposure(), env.CurrentEnv.rain_density,
-            env.GetRainCover(), env.visor.qa_blob);
+            env::frame().precipitation.rain_mmh, env.visor.rate, env.GetRainExposure(),
+            env::frame().weather.rain_density, env.GetRainCover(), env.visor.held_drop);
         // The cover, ray by ray: open, or blocked this far up by this material. When the visor
         // dries in the open this is the line that says what the rain thinks is overhead.
         if (const CEffect_Rain* rain = env.eff_Rain)

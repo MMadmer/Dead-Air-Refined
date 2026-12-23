@@ -112,7 +112,7 @@ void CEffect_Rain::Born(Item& dest, float radius, const Fvector& wind_v)
     // Snow, sleet or rain: the item takes the phase falling now (da_precip), so a change of phase
     // spreads through the sheet as items are reborn rather than switching it in one frame.
     const float drift_d = da_rain_drift();
-    const float dens = std::max(g_pGamePersistent->Environment().CurrentEnv.rain_density, 0.f);
+    const float dens = std::max(env::frame().weather.rain_density, 0.f);
     dest.drift = drift_d > 0.f && ::Random.randF() * (dens + drift_d) < drift_d;
     dest.flake = dest.drift || ::Random.randF() >= da_precip().liquid;
     float column = da_rain::source_offset;
@@ -464,8 +464,7 @@ void CEffect_Rain::OnFrame()
     if (!g_pWorld)
         return;
 
-    auto& env = g_pGamePersistent->Environment();
-    const float factor = env.CurrentEnv.rain_density;
+    const float factor = env::frame().weather.rain_density;
 
     if (factor >= EPS_L)
     {
@@ -531,10 +530,9 @@ void CEffect_Rain::QaReport() const
         sheltered += one.sheltered ? 1 : 0;
         alive += one.dwTime_Life ? 1 : 0;
     }
-    const CEnvironment& env = g_pGamePersistent->Environment();
     Msg("[qa] rain_state %s density %.3f drift %.3f liquid %.2f snow_rate %.3f | items %u alive %u flakes %u drifts %u "
         "sheltered %u | cover %.2f exposure %.2f",
-        state == stWorking ? "working" : "idle", env.CurrentEnv.rain_density, da_rain_drift(), da_precip().liquid,
+        state == stWorking ? "working" : "idle", env::frame().weather.rain_density, da_rain_drift(), da_precip().liquid,
         da_precip().snow_rate, u32(items.size()), alive, flakes, drifts, sheltered, cover_factor, rain_exposure);
 }
 

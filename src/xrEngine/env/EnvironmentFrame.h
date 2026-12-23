@@ -3,10 +3,12 @@
 //
 // What the environment is this frame: one value the environment publishes as it ends its frame (CEnvironment::OnFrame) and
 // nobody changes. Whoever draws, sounds, thinks or simulates reads this and never the services themselves; whoever makes
-// wind or moves water tells the services (CEnvironment::wind, water).
+// wind, moves water or wets the glass tells the services (CEnvironment::wind, water, visor).
 #pragma once
 
+#include "Visor.h"
 #include "Water.h"
+#include "WeatherFrame.h"
 #include "Wind.h"
 #include "da_snow_field.h"
 
@@ -19,9 +21,12 @@ struct EnvironmentFrame
     u32 device_frame{u32(-1)};
     float time_global{}; // Device.fTimeGlobal of the frame
 
+    WeatherFrame weather;
+    LightningFrame lightning;
     WindFrame wind;
     WaterFrame water;
     SPrecipState precipitation; // what falls, and the air
+    Visor visor;
 };
 
 // The frame published last. Any thread.

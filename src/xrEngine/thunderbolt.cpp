@@ -264,11 +264,10 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
     }
     else
         lng = storm_heading + Random.randF(-0.9f, 0.9f);
-    current_direction.setHP(lng, alt);
-    bolt_dir = current_direction;
+    bolt_dir.setHP(lng, alt);
     Msg("* [lightning] bolt: hidden=%d life=%.2f pulses=%d az=%.0f el=%.0f", bolt_hidden ? 1 : 0, life_time,
         pulse_count, rad2deg(fmodf(lng + PI_MUL_2 * 4.f, PI_MUL_2)), rad2deg(alt));
-    pos.mad(Device.vCameraPosition, current_direction, dist);
+    pos.mad(Device.vCameraPosition, bolt_dir, dist);
     dev.x = Random.randF(-p_tilt, p_tilt);
     dev.y = Random.randF(0, PI_MUL_2);
     dev.z = Random.randF(-p_tilt, p_tilt);
@@ -296,11 +295,9 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
         next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
         current->snd.play_no_feedback(nullptr, 0, dist / 300.f, &pos, nullptr, nullptr, &Fvector2().set(dist / 2, dist * 2.f));
     }
-
-    current_direction.invert(); // for env-sun
 }
 
-void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
+void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& currentEnv)
 {
     // The weather authors a storm; the season decides whether it thunders (da_precip: a thunderstorm in
     // January is forty times rarer than in July, and never while it snows).
@@ -320,15 +317,7 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
     {
         if (current_time > life_time)
         {
-            // The flash is over: the adds go to zero and nothing is applied this frame. The
-            // stock code still added the last colour after switching to idle, so sun_color
-            // carried a full-strength flash while the readers (the deck, the dome) saw no
-            // flash to take back out - one frame of the whole deck lit by a noon sun, smeared
-            // over the next ten by the temporal blend. That was the "every cloud brightens".
             state = stIdle;
-            lightning_fog_add.set(0.f, 0.f, 0.f);
-            lightning_sun_add.set(0.f, 0.f, 0.f);
-            lightning_sky_add.set(0.f, 0.f, 0.f);
             return;
         }
         current_time += Device.fTimeDelta;
@@ -354,28 +343,41 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
             fClr.mul(lightning_phase);
         }
 
-        Fvector& sky_color = currentEnv.sky_color;
-        const Fvector sky_before = sky_color;
-        sky_color.mad(fClr, p_sky_color);
-        clamp(sky_color.x, 0.f, 1.f);
-        clamp(sky_color.y, 0.f, 1.f);
-        clamp(sky_color.z, 0.f, 1.f);
-        // The uniform share of the flash in the sky colour as it landed (after the clamp):
-        // sky2.ps takes it back out and lights the dome around the bolt instead.
-        lightning_sky_add.sub(sky_color, sky_before);
-
-        currentEnv.sun_color.mad(fClr, p_sun_color);
-        currentEnv.fog_color.mad(fClr, p_fog_color);
         lightning_color = fClr;
-        lightning_fog_add.mul(fClr, p_fog_color);
-        lightning_sun_add.mul(fClr, p_sun_color);
-
-        R_ASSERT(_valid(current_direction));
-        sun_dir_real = currentEnv.sun_dir; // the sun as the weather has it, before the bolt borrows its slot
-        currentEnv.sun_dir = current_direction;
-        VERIFY2(currentEnv.sun_dir.y < 0,
-            "Invalid sun direction settings while CEffect_Thunderbolt");
     }
+}
+
+env::LightningFrame CEffect_Thunderbolt::Light(env::WeatherFrame& weather) const
+{
+    env::LightningFrame bolt;
+    bolt.sun_dir = weather.sun_dir;
+    if (state != stWorking)
+        return bolt;
+
+    bolt.active = true;
+    bolt.hidden = bolt_hidden;
+    bolt.direction = bolt_dir;
+    bolt.color = lightning_color;
+    bolt.channel_heading = channel_heading;
+    bolt.channel_length = channel_length;
+    bolt.channel_bend = channel_bend;
+
+    // (The sky's share as it lands under the clamp: whoever takes it out again has the sky without the flash.)
+    const Fvector sky = weather.sky_color;
+    weather.sky_color.mad(lightning_color, p_sky_color);
+    clamp(weather.sky_color.x, 0.f, 1.f);
+    clamp(weather.sky_color.y, 0.f, 1.f);
+    clamp(weather.sky_color.z, 0.f, 1.f);
+    bolt.sky_add.sub(weather.sky_color, sky);
+    bolt.fog_add.mul(lightning_color, p_fog_color);
+    bolt.sun_add.mul(lightning_color, p_sun_color);
+    weather.fog_color.add(bolt.fog_add);
+    weather.sun_color.add(bolt.sun_add);
+
+    R_ASSERT(_valid(bolt_dir));
+    weather.sun_dir.invert(bolt_dir);
+    VERIFY2(weather.sun_dir.y < 0, "Invalid sun direction settings while CEffect_Thunderbolt");
+    return bolt;
 }
 
 void CEffect_Thunderbolt::Render()

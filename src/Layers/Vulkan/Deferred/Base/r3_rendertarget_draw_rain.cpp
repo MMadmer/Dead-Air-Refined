@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#include "xrEngine/EnvironmentWeatherState.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 
 namespace xray::render
 {
@@ -8,8 +8,7 @@ extern int da_wet_detail();
 
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
-    // Liquid wetness only: snow does not wet the G-buffer.
-    const float fRainFactor = GetCurrentWetness();
+    const float fRainFactor = env::frame().weather.wetness;
 
     // Common calc for quad-rendering
     u32 Offset;

@@ -1686,13 +1686,13 @@ void da_snow_apply_layer(CBackend& cmd_list)
     const SSnowFrame& fr = *g.frame;
     PIX_EVENT_CTX(cmd_list, DA_snow_layer);
 
-    const auto& env = g_pGamePersistent->Environment();
-    Fvector sun = env.CurrentEnv.sun_dir;
+    const env::WeatherFrame& weather = env::frame().weather;
+    Fvector sun = weather.sun_dir;
     sun.invert();
     sun.normalize_safe();
     // How strongly the sun shines through: its colour's luminance, nothing while it is down. An overcast
     // weather's dim sun makes no glints.
-    const Fvector& sun_rgb = env.CurrentEnv.sun_color;
+    const Fvector& sun_rgb = weather.sun_color;
     const float sun_lum = 0.2126f * sun_rgb.x + 0.7152f * sun_rgb.y + 0.0722f * sun_rgb.z;
     const float sun_strength = sun.y > 0.02f ? clampr((sun_lum - 0.08f) * 2.5f, 0.f, 1.f) : 0.f;
     const env::WindFrame& air = env::frame().wind;

@@ -256,23 +256,23 @@ void CRenderTarget::phase_combine()
         PIX_EVENT(combine_1);
         CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
         // Compute params
-        CEnvDescriptorMixer& envdesc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         const float minamb = 0.001f;
         Fvector4 ambclr =
         {
-            std::max(envdesc.ambient.x * 2.f, minamb),
-            std::max(envdesc.ambient.y * 2.f, minamb),
-            std::max(envdesc.ambient.z * 2.f, minamb),
+            std::max(weather.ambient.x * 2.f, minamb),
+            std::max(weather.ambient.y * 2.f, minamb),
+            std::max(weather.ambient.z * 2.f, minamb),
             0
         };
         ambclr.mul(ps_r2_sun_lumscale_amb);
 
-        Fvector4 envclr = envdesc.env_color;
+        Fvector4 envclr = weather.env_color;
         envclr.x *= 2 * ps_r2_sun_lumscale_hemi;
         envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
         envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
 
-        Fvector4 fogclr = {envdesc.fog_color.x, envdesc.fog_color.y, envdesc.fog_color.z, 0};
+        Fvector4 fogclr = {weather.fog_color.x, weather.fog_color.y, weather.fog_color.z, 0};
         Fvector4 sunclr, sundir;
 
         float fSSAONoise = 2.0f;
@@ -672,7 +672,7 @@ void CRenderTarget::phase_combine()
         RCache.set_c("vibrance", ps_r2_vibrance, ps_r2_vibrance, ps_r2_vibrance, ps_r2_vibrance);
         // Everything below that belongs to a mask - its dirt and the water on it - exists only
         // while there is glass in front of the eye.
-        const bool visor_glass = g_pGamePersistent && g_pGamePersistent->Environment().visor_glass();
+        const bool visor_glass = env::frame().visor.Glass();
         // x: the float the older mask drivers write, which the visor's edge reflection keys on.
         // y: the visor's dirt glowing round bright light (USE_LENS_DIRT); r2_lensdirt only turns
         // it off for the session.

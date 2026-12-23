@@ -230,8 +230,8 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
 
     // The glow wants the weather's shaft strength and the sun's cascades; the lit particles, while some are about, want
     // the sun's visibility while there is a sun.
-    const auto& env = g_pGamePersistent->Environment();
-    const float strength = (env.CurrentEnv.m_fSunShaftsIntensity + ps_r2_sun_shafts_value) * cloud_sun_visibility *
+    const env::WeatherFrame& weather = env::frame().weather;
+    const float strength = (weather.sun_shafts + ps_r2_sun_shafts_value) * cloud_sun_visibility *
         kLevel * ps_r__froxel_strength;
     const bool glow = cascades && strength > 0.0001f;
     light* sun = (light*)RImplementation.Lights.sun._get();
@@ -239,7 +239,7 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     const float length = colour.magnitude();
     // The player's torch, taken before the cascades were recorded (da_froxel_capture_torch), at the weather's strength.
     const float torch_k = ps_r__froxel_torch *
-        std::min(kTorchFog / std::max(env.CurrentEnv.fog_distance, 1.f) + kTorchRain * env.CurrentEnv.rain_density, kTorchMax);
+        std::min(kTorchFog / std::max(weather.fog_distance, 1.f) + kTorchRain * weather.rain_density, kTorchMax);
     const bool torch = g_torch.frame == Device.dwFrame && torch_k >= kTorchMin;
     const bool scatter = glow || torch;
     if (!scatter && !(da_particle_light_wanted() && length > 0.01f))

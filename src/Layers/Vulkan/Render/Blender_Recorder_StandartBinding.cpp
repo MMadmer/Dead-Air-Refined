@@ -7,8 +7,6 @@
 
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "xrEngine/EnvironmentWeatherState.h"
-#include "xrEngine/thunderbolt.h"
 #include "xrEngine/da_season.h"
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/da_climate.h"
@@ -31,7 +29,7 @@ extern float g_hud_mirror;
 extern float psHUD_FOV;
 
 // The water and rain quality ladders (same rule again; defined in xr_ioc_cmd.cpp because the
-// solvers that read them live in CEnvironment, while the presets that write them live here).
+// solvers that read them live in the services of the environment, while the presets that write them live here).
 extern int ps_r__water_underwater;
 extern int ps_r__water_caustics;
 extern int ps_r__rain_quality;
@@ -152,8 +150,8 @@ static cl_VPtexgen binder_VPtexgen;
 // legible in murk that had already swallowed everything else.
 static void fog_bounds(float& n, float& f)
 {
-    n = g_pGamePersistent->Environment().CurrentEnv.fog_near;
-    f = g_pGamePersistent->Environment().CurrentEnv.fog_far;
+    n = env::frame().weather.fog_near;
+    f = env::frame().weather.fog_far;
 
     // Haze distance (r__fog_dist): 1.0 is exactly the weather values. Both bounds scale
     // together, so the whole start-end shifts while the gradient shape and the differences
@@ -222,7 +220,7 @@ class cl_fog_color : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& desc = env::frame().weather;
         Fvector4 result;
         result.set(desc.fog_color.x, desc.fog_color.y, desc.fog_color.z, 0);
         cmd_list.set_c(C, result);
@@ -321,7 +319,7 @@ class cl_sun0_color : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& desc = env::frame().weather;
         Fvector4 result;
         result.set(desc.sun_color.x, desc.sun_color.y, desc.sun_color.z, 0);
         cmd_list.set_c(C, result);
@@ -332,7 +330,7 @@ class cl_sun0_dir_w : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& desc = env::frame().weather;
         Fvector4 result;
         result.set(desc.sun_dir.x, desc.sun_dir.y, desc.sun_dir.z, 0);
         cmd_list.set_c(C, result);
@@ -344,7 +342,7 @@ class cl_sun0_dir_e : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         Fvector D;
-        const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& desc = env::frame().weather;
         cmd_list.xforms.m_v.transform_dir(D, desc.sun_dir);
         D.normalize();
         Fvector4 result;
@@ -359,7 +357,7 @@ class cl_amb_color : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& desc = env::frame().weather;
         Fvector4 result;
         result.set(desc.ambient.x, desc.ambient.y, desc.ambient.z, desc.weight);
         cmd_list.set_c(C, result);
@@ -370,7 +368,7 @@ class cl_hemi_color : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& desc = env::frame().weather;
         Fvector4 result;
         result.set(desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z, desc.hemi_color.w);
         cmd_list.set_c(C, result);
@@ -395,8 +393,8 @@ static class cl_various : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, GetCurrentSunReflection(), 0.f, 0.f,
-            g_pGamePersistent->Environment().CurrentEnv.wind_velocity);
+        const env::WeatherFrame& weather = env::frame().weather;
+        cmd_list.set_c(C, weather.sun_reflection, 0.f, 0.f, weather.wind_velocity);
     }
 } binder_various;
 
@@ -465,8 +463,9 @@ static class cl_da_wind_field_prev : public R_constant_setup
 // layer drew an overcast cycle's clouds as a black sheet over 86 % of the sky, and the deck of 0.67
 // it became left a third of a storm's sky its bright texture - a storm read as a dull grey day.
 // The weather's rain closes it (a storm's to 0.93). r__clouds_cover pins the raw value.
-static float da_cloud_cover_from_weather(const CEnvDescriptorMixer& e)
+static float da_cloud_cover_from_weather()
 {
+    const env::WeatherFrame& e = env::frame().weather;
     if (ps_r__clouds_cover >= 0.f)
         return ps_r__clouds_cover;
     const float alpha = clampr(e.clouds_color.w, 0.f, 1.f);
@@ -479,7 +478,7 @@ static float da_cloud_cover_from_weather(const CEnvDescriptorMixer& e)
 // converged to the undarkened sky stood out white against the storm's.
 float da_sky_overcast()
 {
-    const float cover = da_cloud_cover_from_weather(g_pGamePersistent->Environment().CurrentEnv);
+    const float cover = da_cloud_cover_from_weather();
     const float t = clampr((cover - 0.4f) / (0.95f - 0.4f), 0.f, 1.f);
     return 0.7f * t * t * (3.f - 2.f * t);
 }
@@ -490,7 +489,7 @@ static class cl_da_cloud_params : public R_constant_setup
     {
         const env::WindFrame& air = env::frame().wind;
         // r__clouds_cover pins the coverage for tuning and QA; -1 follows the weather.
-        const float cover = da_cloud_cover_from_weather(g_pGamePersistent->Environment().CurrentEnv);
+        const float cover = da_cloud_cover_from_weather();
         cmd_list.set_c(C, cover, air.cloud_altitude, _sin(air.dir_aloft) * air.cloud_run, _cos(air.dir_aloft) * air.cloud_run);
     }
 } binder_da_cloud_params;
@@ -503,7 +502,7 @@ extern float g_da_cloud_map_extent;
 void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map)
 {
     const env::WindFrame& air = env::frame().wind;
-    const float cover = da_cloud_cover_from_weather(g_pGamePersistent->Environment().CurrentEnv);
+    const float cover = da_cloud_cover_from_weather();
     params.set(cover, air.cloud_altitude, _sin(air.dir_aloft) * air.cloud_run, _cos(air.dir_aloft) * air.cloud_run);
     const int quality = ps_r__clouds_quality_override >= 0 ? ps_r__clouds_quality_override : ps_r__clouds_quality;
     params2.set(float(quality), air.cloud_thickness, air.time, cover > 0.02f ? 1.f : 0.f);
@@ -550,32 +549,28 @@ static class cl_da_cloud_debug : public R_constant_setup
 // da_lightning2: rgb = the flash's colour. da_lightning_fog / da_lightning_sun: what the
 // flash added to the fog and sun colours this frame, so the deck lights locally instead of
 // everywhere. da_sun_dir_real: the sun's own direction while the bolt borrows sun_dir.
-static bool da_lightning_points(Fvector& a, Fvector& m, Fvector& b, float& intensity)
+static bool da_lightning_points(Fvector& a, Fvector& m, Fvector& b)
 {
-    const auto& env = g_pGamePersistent->Environment();
-    const auto* bolt = env.eff_Thunderbolt;
-    if (!bolt || !bolt->lightning_active())
+    const env::LightningFrame& bolt = env::frame().lightning;
+    if (!bolt.active)
         return false;
     // The channel starts where the line of sight through the bolt enters the deck: just
     // inside the base for a visible bolt (the glow sits on the channel's top), in the body
-    // of the slab for sheet lightning. The direction is eye-to-bolt: the effect's own
-    // current_direction is inverted after the roll to stand in for the sun, and reading
-    // that put the glow twelve kilometres away on the far side of the sky.
-    const Fvector& dir = bolt->lightning_direction();
+    // of the slab for sheet lightning.
+    const Fvector& dir = bolt.direction;
     const Fvector& eye = Device.vCameraPosition;
     const env::WindFrame& air = env::frame().wind;
-    const float y = air.cloud_altitude + air.cloud_thickness * (bolt->bolt_is_hidden() ? 0.4f : 0.12f);
+    const float y = air.cloud_altitude + air.cloud_thickness * (bolt.hidden ? 0.4f : 0.12f);
     const float t = std::min((y - eye.y) / std::max(dir.y, 0.08f), 12000.f);
     a.set(eye.x + dir.x * t, y, eye.z + dir.z * t);
-    const float h = bolt->channel_heading_rad();
-    const float len = bolt->channel_length_m();
+    const float h = bolt.channel_heading;
+    const float len = bolt.channel_length;
     const Fvector along{_sin(h), 0.f, _cos(h)};
     const Fvector side{_cos(h), 0.f, -_sin(h)};
     b.mad(a, along, len);
     m.mad(a, along, len * 0.5f);
-    m.mad(side, len * bolt->channel_bend_k());
+    m.mad(side, len * bolt.channel_bend);
     m.y += air.cloud_thickness * 0.12f;
-    intensity = bolt->lightning_intensity();
     return true;
 }
 
@@ -583,8 +578,8 @@ static class cl_da_lightning_a : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        Fvector a, m, b; float i;
-        if (da_lightning_points(a, m, b, i)) cmd_list.set_c(C, a.x, a.y, a.z, i);
+        Fvector a, m, b;
+        if (da_lightning_points(a, m, b)) cmd_list.set_c(C, a.x, a.y, a.z, 1.f);
         else cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
     }
 } binder_da_lightning_a;
@@ -593,8 +588,8 @@ static class cl_da_lightning_m : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        Fvector a, m, b; float i;
-        if (da_lightning_points(a, m, b, i)) cmd_list.set_c(C, m.x, m.y, m.z, 0.f);
+        Fvector a, m, b;
+        if (da_lightning_points(a, m, b)) cmd_list.set_c(C, m.x, m.y, m.z, 0.f);
         else cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
     }
 } binder_da_lightning_m;
@@ -603,8 +598,8 @@ static class cl_da_lightning_b : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        Fvector a, m, b; float i;
-        if (da_lightning_points(a, m, b, i)) cmd_list.set_c(C, b.x, b.y, b.z, 0.f);
+        Fvector a, m, b;
+        if (da_lightning_points(a, m, b)) cmd_list.set_c(C, b.x, b.y, b.z, 0.f);
         else cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
     }
 } binder_da_lightning_b;
@@ -613,8 +608,7 @@ static class cl_da_lightning2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto* bolt = g_pGamePersistent->Environment().eff_Thunderbolt;
-        const Fvector c = bolt && bolt->lightning_active() ? bolt->lightning_colour() : Fvector{0.f, 0.f, 0.f};
+        const Fvector& c = env::frame().lightning.color;
         cmd_list.set_c(C, c.x, c.y, c.z, 0.f);
     }
 } binder_da_lightning2;
@@ -623,8 +617,7 @@ static class cl_da_lightning_fog : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto* bolt = g_pGamePersistent->Environment().eff_Thunderbolt;
-        const Fvector f = bolt ? bolt->lightning_fog_added() : Fvector{0.f, 0.f, 0.f};
+        const Fvector& f = env::frame().lightning.fog_add;
         cmd_list.set_c(C, f.x, f.y, f.z, 0.f);
     }
 } binder_da_lightning_fog;
@@ -633,8 +626,7 @@ static class cl_da_lightning_sun : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto* bolt = g_pGamePersistent->Environment().eff_Thunderbolt;
-        const Fvector f = bolt ? bolt->lightning_sun_added() : Fvector{0.f, 0.f, 0.f};
+        const Fvector& f = env::frame().lightning.sun_add;
         cmd_list.set_c(C, f.x, f.y, f.z, 0.f);
     }
 } binder_da_lightning_sun;
@@ -643,8 +635,7 @@ static class cl_da_lightning_sky : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto* bolt = g_pGamePersistent->Environment().eff_Thunderbolt;
-        const Fvector f = bolt ? bolt->lightning_sky_added() : Fvector{0.f, 0.f, 0.f};
+        const Fvector& f = env::frame().lightning.sky_add;
         cmd_list.set_c(C, f.x, f.y, f.z, 0.f);
     }
 } binder_da_lightning_sky;
@@ -653,9 +644,7 @@ static class cl_da_sun_dir_real : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        const auto* bolt = env.eff_Thunderbolt;
-        const Fvector d = bolt && bolt->lightning_active() ? bolt->sun_direction_real() : env.CurrentEnv.sun_dir;
+        const Fvector& d = env::frame().lightning.sun_dir;
         cmd_list.set_c(C, d.x, d.y, d.z, 0.f);
     }
 } binder_da_sun_dir_real;
@@ -673,10 +662,9 @@ static class cl_da_cloud_params2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
         // Thin cirrus barely dims the sun, a heavy deck cuts more than half of it. Overcast
         // weathers author their own dim sun on top.
-        const float cover = da_cloud_cover_from_weather(env.CurrentEnv);
+        const float cover = da_cloud_cover_from_weather();
         // The map's alpha holds the column's transmittance through the volume; this is only
         // the switch (0 = no shadow) and the strength the deck casts with.
         const float density = cover > 0.02f ? 1.f : 0.f;
@@ -980,9 +968,8 @@ static class cl_various_rain : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& environment = g_pGamePersistent->Environment();
-        cmd_list.set_c(C, environment.CurrentEnv.rain_density, GetCurrentWetness(),
-            GetCurrentSnowFactor(), GetCurrentSeason());
+        const env::WeatherFrame& weather = env::frame().weather;
+        cmd_list.set_c(C, weather.rain_density, weather.wetness, weather.snow, weather.season);
     }
 } binder_various_rain;
 
@@ -992,8 +979,8 @@ static class cl_da_season_day : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const float hour = g_pGamePersistent ? g_pGamePersistent->Environment().GetGameTime() / 3600.f : 12.f;
-        cmd_list.set_c(C, da_season_day() / 365.f, da_season_day_prev() / 365.f, da_season_qa() ? 1.f : 0.f, hour);
+        cmd_list.set_c(C, da_season_day() / 365.f, da_season_day_prev() / 365.f, da_season_qa() ? 1.f : 0.f,
+            env::frame().weather.clock / 3600.f);
     }
 } binder_da_season_day;
 
@@ -1004,7 +991,7 @@ static class cl_da_season_env : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         const SPrecipState& p = env::frame().precipitation;
-        cmd_list.set_c(C, p.frost, p.dew, GetCurrentWetness(), p.snow_rate);
+        cmd_list.set_c(C, p.frost, p.dew, env::frame().weather.wetness, p.snow_rate);
     }
 } binder_da_season_env;
 

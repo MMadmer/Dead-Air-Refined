@@ -18,7 +18,7 @@
 
 #include "editor_helper.h"
 
-#define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
+#define FAR_DIST env::frame().weather.far_plane
 
 //#define MAX_Flares 24
 //////////////////////////////////////////////////////////////////////////////

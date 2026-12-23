@@ -172,7 +172,7 @@ bool CZoneCampfire::SkyAbove() const
 static float DouseDensity()
 {
     const float liquid = clampr(env::frame().precipitation.liquid, 0.f, 1.f);
-    return GamePersistent().Environment().CurrentEnv.rain_density * (liquid + 0.3f * (1.f - liquid));
+    return env::frame().weather.rain_density * (liquid + 0.3f * (1.f - liquid));
 }
 
 bool CZoneCampfire::can_turn_on() const

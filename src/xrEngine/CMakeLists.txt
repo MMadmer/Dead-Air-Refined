@@ -164,14 +164,15 @@ target_sources_grouped(
     FILES
     Environment.cpp
     Environment.h
-    EnvironmentWeatherState.h
     Environment_editor.cpp
     Environment_misc.cpp
     Environment_render.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Visor.h
     env/Water.cpp
     env/Water.h
+    env/WeatherFrame.h
     env/Wind.cpp
     env/Wind.h
     xrHemisphere.cpp

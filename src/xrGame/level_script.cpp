@@ -198,7 +198,7 @@ float low_cover_in_direction(u32 level_vertex_id, const Fvector& direction)
     return (ai().level_graph().low_cover_in_direction(y, level_vertex_id));
 }
 
-float rain_factor() { return (g_pGamePersistent->Environment().CurrentEnv.rain_density); }
+float rain_factor() { return env::frame().weather.rain_density; }
 float get_rain_volume() { return g_pGamePersistent->Environment().GetRainVolume(); }
 // The rain arriving at the head - density times sky cover - with none of the daylight term
 // get_rain_volume carries. That one is a sound level tuned for scripts that turn it into
@@ -225,10 +225,10 @@ bool climate_state_load(pcstr text) { return da_climate_state_load(text); }
 float air_temperature() { return env::frame().precipitation.air_temp; }
 // The hour of the sky (0..24): the level's clock on the day the weather cycles were drawn for (sunrise 6:15, sunset
 // 19:55), so a winter's 17:00 is already its dusk; what "day" and "night" mean to anything that looks at the light.
-float sky_hours() { return g_pGamePersistent->Environment().GetGameTime() / 3600.f; }
+float sky_hours() { return env::frame().weather.clock / 3600.f; }
 float snow_depth() { return da_climate_outdoors() ? da_climate_state().depth : 0.f; }
 float ice_thickness() { return da_climate_outdoors() ? da_climate_state().ice[0] : 0.f; }
-float snow_factor() { return g_pGamePersistent->Environment().GetSnowFactor(); }
+float snow_factor() { return env::frame().weather.snow; }
 u32 vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distance)
 {
     direction.normalize_safe();

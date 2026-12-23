@@ -670,7 +670,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                     Fmatrix hudProject;
                     hudProject.build_projection(
                         deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                        env::frame().weather.far_plane);
                     // Jittered like the rest of the scene the temporal pass resolves.
                     hudProject = da_jitter_project(hudProject);
 

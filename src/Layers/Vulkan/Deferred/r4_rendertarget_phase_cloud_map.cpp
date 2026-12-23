@@ -80,7 +80,7 @@ void CRenderTarget::phase_cloud_map()
     // The sun's column: the texel the camera-to-sun ray hits, copied to a staging texture and
     // read back a frame later (no stall), so the engine knows how much deck stands between the
     // player and the sun - the lens flare and the sun sprite fade with it.
-    Fvector to_sun = g_pGamePersistent->Environment().CurrentEnv.sun_dir;
+    Fvector to_sun = env::frame().weather.sun_dir;
     to_sun.invert();
     if (to_sun.y > 0.05f)
     {

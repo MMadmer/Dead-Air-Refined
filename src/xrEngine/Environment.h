@@ -9,7 +9,6 @@
 #include "xrCommon/xr_map.h"
 #include "xrSound/Sound.h"
 #include "editor_base.h"
-#include "EnvironmentWeatherState.h"
 #include "env/EnvironmentFrame.h"
 
 // refs
@@ -211,11 +210,11 @@ public:
 class CEnvDescriptorMixer : public CEnvDescriptor
 {
 public:
-    float weight;
-    float modif_power;
-    float fog_near;
-    float fog_far;
-    Fvector4 env_color;
+    float weight{};
+    float modif_power{1.f};
+    float fog_near{340.f};
+    float fog_far{396.f};
+    Fvector4 env_color{};
 
     bool soc_style;
 
@@ -297,52 +296,8 @@ public:
     // sound and the bake of the snow go by it.
     xr_vector<Fvector> level_trees;
 
-    // ---- The water standing on the actor's visor ---------------------------------------------
-    // The field itself lives in a render target and is stepped by the renderer
-    // (phase_visor_drops), which reads how hard the glass is being wetted straight off
-    // r2_lenswater_val - the one number the drivers have always pushed. What the engine owns is
-    // the thing that value cannot express: a hand going across the glass.
-    //
-    // A wipe is a SWEEP and not a switch. The hand takes the better part of a second to cross
-    // the visor, and what it leaves behind is a smeared film rather than clean glass, so the
-    // renderer needs to know where the hand is at this instant - hence a start time and a
-    // duration here rather than a "wiped" flag.
-    struct SVisor
-    {
-        // The glass coming out of the water: its own wetting rate, because a head that surfaces
-        // is not rain and the two must not overwrite each other on one console float.
-        float dunk{};
-        // A rig override for the wetting rate, negative when off: the QA stand wears no mask, so
-        // the drivers push nothing and the field stays empty however hard it is raining.
-        float qa_wet{-1.f};
-        // The wetting rate this mod's own driver pushes (visor_rate), negative until it has. The
-        // console float the older drivers write is a fallback, not a partner: they keep writing.
-        float rate{-1.f};
-        // Whether there is glass in front of the eye at all - a mask with its HUD up - as this
-        // mod's own driver says (visor_worn): 1 or 0, negative until it has spoken. The rate
-        // alone cannot say it: a rate of zero is a mask in dry weather, whose water stays on and
-        // runs off, while no mask is no water, from the rain or from a dunk.
-        int worn{-1};
-        // A rig lens: the radius in mm of a cap held at the centre of the glass, 0 for none.
-        float qa_blob{};
-        float wipe_start{-1.f}; // fTimeGlobal the sweep begins at, negative when none is running
-        float wipe_len{0.55f}; // seconds the hand takes to cross
-        // Which way the hand travels. NOT alternating: it follows an animation, and that
-        // animation goes the same way every time - a sweep that came back the other way half the
-        // time was the glass being wiped against the arm the player could see.
-        int wipe_dir{1};
-    };
-    SVisor visor;
-    // Start a hand across the visor. delay is how long from now the hand actually reaches the
-    // glass - the cleaning animation has to draw first, and the game has to put away whatever was
-    // in the hands before that - and len is how long the sweep itself takes. A second call while
-    // one is running is ignored rather than restarting the sweep.
-    void visor_wipe(float delay, float len);
-    // Where the hand is now, 0 before the sweep and 1 once it is over, and which way it travels.
-    float visor_wipe_phase() const;
-    // Whether the visor's water exists at all, to be stepped and drawn. The QA overrides count as
-    // glass: the stand wears no mask, and a pinned rate or a held lens is a rig asking for water.
-    bool visor_glass() const { return visor.worn != 0 || visor.qa_wet >= 0.f || visor.qa_blob > 0.f; }
+    env::Visor visor;
+    float season{}; // the factor the scripts set, for the shaders
 
     // Environments
     CEnvDescriptorMixer CurrentEnv;
@@ -392,6 +347,8 @@ public:
     void OnFrame();
     // What the weather says to the wind now.
     env::WindDrive wind_drive() const;
+    // The weather of now for this frame's state, without the flash.
+    env::WeatherFrame weather_frame() const;
     // This frame's state for everybody else (env::frame()).
     void Publish();
     void on_tool_frame() override;
@@ -414,9 +371,7 @@ public:
     float GetRainExposure() const;
     float GetRainCover() const; // the sky cover at the eye the exposure carries, 1 in the open
     void QaRainReport() const;
-    float GetWetness() const;
-    float GetSnowFactor() const;
-    float GetSeason() const;
+    float GetSeason() const { return season; }
     void SetSeason(float factor);
     void ChangeGameTime(float game_time);
     void SetGameTime(float game_time, float time_factor);

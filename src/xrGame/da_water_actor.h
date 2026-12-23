@@ -9,7 +9,7 @@
 // particle names are the game's own hit_fx set. Header-only, one lazily loaded copy shared by
 // the movement control, the step manager, the actor and the physics collision path.
 //
-// Everything here reads the baked water field on CEnvironment. A level without a field simply
+// Everything here reads the level's baked water field, env::frame().water. A level without a field simply
 // reports no depth, which degrades to the behaviour before this work rather than to nothing.
 
 #include "xrCore/xr_ini.h"

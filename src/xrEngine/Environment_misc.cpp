@@ -15,14 +15,8 @@
 #include "Common/LevelGameDef.h"
 #include "xrCore/XMS/xms_level_things.h"
 
-#include <atomic>
-
 namespace
 {
-std::atomic<float> current_sun_reflection{0.f};
-std::atomic<float> current_wetness{0.f};
-std::atomic<float> current_snow_factor{0.f};
-
 // The angle's way from a to b is the shorter one: 350 degrees and 10 meet at 0, not at 180.
 float mix_angle(float a, float b, float f)
 {
@@ -31,10 +25,6 @@ float mix_angle(float a, float b, float f)
     return (1.f - f) * a + f * b;
 }
 } // namespace
-
-float GetCurrentSunReflection() { return current_sun_reflection.load(std::memory_order_relaxed); }
-float GetCurrentWetness() { return current_wetness.load(std::memory_order_relaxed); }
-float GetCurrentSnowFactor() { return current_snow_factor.load(std::memory_order_relaxed); }
 
 void CEnvModifier::load(IReader* fs, u32 version)
 {
@@ -625,16 +615,9 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
     m_fSunShaftsIntensity = fi * A.m_fSunShaftsIntensity + f * B.m_fSunShaftsIntensity;
     m_fWaterIntensity = fi * A.m_fWaterIntensity + f * B.m_fWaterIntensity;
     sun_reflection = fi * A.sun_reflection + f * B.sun_reflection;
-    current_sun_reflection.store(sun_reflection, std::memory_order_relaxed);
 
     wetness = climate ? rain_density : fi * A.wetness + f * B.wetness;
     snow_factor = fi * A.snow_factor + f * B.snow_factor;
-    // The weather authors how much falls; the season's phase (da_precip) says how much of it is water.
-    // Snow wets nothing, and the snow intensity the weather never authors comes from the snow falling
-    // now - an authored value stays the floor.
-    const SPrecipState& precip = da_precip();
-    current_wetness.store(wetness * clampr(precip.liquid, 0.f, 1.f), std::memory_order_relaxed);
-    current_snow_factor.store(std::max(snow_factor, precip.snow_rate), std::memory_order_relaxed);
 
     // colors
     //. sky_color.lerp (A.sky_color,B.sky_color,f).add(Mdf.sky_color).mul(modif_power);
