@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ParticleQuads.h"
 #include "Shader.h"
 
 #include "xrParticles/particle_effect.h"
@@ -71,6 +72,8 @@ public:
     shared_str m_DaFire;
     Fvector m_VelocityScale; // velocity scale
     Fvector m_APDefaultRotation; // align to path
+    // The same of its sprites for the pass that makes them. CreateShader fills it in.
+    ParticleQuadEffect m_Quads{};
 
     CPEDef();
 
@@ -88,6 +91,7 @@ private:
     // the compiled action list a loose file carries in [actions]; false, with a line, when it is malformed
     bool LoadActions2(const CInifile& ini);
     void ResolveBehaviour();
+    void ResolveQuads();
 };
 }
 #define PED_VERSION 0x0001

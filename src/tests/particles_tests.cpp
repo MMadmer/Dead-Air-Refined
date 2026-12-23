@@ -328,6 +328,8 @@ TEST(particles, a_picture_between_two_steps)
     to.color = 0x00ff4000;
     from.frame = 0;
     to.frame = u16(7.5f * 255.f);
+    from.vel = {0.f, 4.f, 0.f};
+    to.vel = {2.f, 0.f, 0.f};
     const auto same = [](const particles::Look& a, const particles::Look& b) {
         return Fvector(a.pos).similar(b.pos) && a.color == b.color && a.frame == b.frame;
     };
@@ -336,6 +338,7 @@ TEST(particles, a_picture_between_two_steps)
     const particles::Look half = particles::between(from, to, 0.5f, 8);
     CHECK_NEAR(half.pos.x, 2.f, 1e-6f);
     CHECK_NEAR(half.pos.z, 1.f, 1e-6f);
+    CHECK(Fvector(half.vel).similar({1.f, 2.f, 0.f}));
     CHECK(half.color == 0x7f7f4040, "%08x", half.color);
     // From the first frame back to the last one, not through all of them.
     CHECK(half.frame > to.frame && half.frame <= 8 * 255, "%u", half.frame);

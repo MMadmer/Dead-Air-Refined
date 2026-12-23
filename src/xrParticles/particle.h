@@ -37,6 +37,7 @@ struct Look
     Fvector2 size;
     u32 color;
     u16 frame; // of the flipbook, in 1/255 of a frame
+    Vector vel;
 };
 
 struct Particle : Look
@@ -49,7 +50,6 @@ struct Particle : Look
     u16 flags;
     float depth; // the third number of the size: only the bounds read it
     float age;
-    Vector vel;
     Vector posB; // where the step began, or what CopyVertexB kept for Restore
     Look before;
 };

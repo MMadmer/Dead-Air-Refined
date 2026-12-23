@@ -5,6 +5,7 @@
 #include "Layers/Vulkan/Render/r__sync_point.h"
 
 #include "Layers/Vulkan/Render/PSLibrary.h"
+#include "Layers/Vulkan/Render/ParticleQuads.h"
 
 #include "r2_types.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -316,6 +317,7 @@ public:
     xr_vector<shared_str> ShaderNames_dbg;
     xr_vector<dxRender_Visual*> Visuals;
     CPSLibrary PSLibrary;
+    ParticleQuads Quads;
 
     // null is a legal "no level" state - created in level_Load, deleted in level_Unload,
     // and a deferred quit event races net_Stop into these
@@ -552,6 +554,7 @@ public:
 
     // Main
     void OnCameraUpdated() override;
+    void OnParticlesUpdated() override { Quads.Write(); }
 
     void Calculate() override;
     void Render() override;

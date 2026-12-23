@@ -817,7 +817,8 @@ BOOL CDaFireEffect::Compile(CPEDef* def)
     m_preset = def ? SDaFirePreset::find(def->m_DaFire) : nullptr;
     m_puffs.reserve(64);
     // No actions, no particles: the effect behind the base class stays empty.
-    RefreshShader();
+    OnDeviceDestroy();
+    OnDeviceCreate();
     return TRUE;
 }
 
@@ -1228,7 +1229,7 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     vis.box.getsphere(vis.sphere.P, vis.sphere.R);
 }
 
-void CDaFireEffect::render_smoke(CBackend& cmd_list)
+void CDaFireEffect::render_smoke(CBackend& cmd_list, float fade)
 {
     if (m_puffs.empty() || !shader)
         return;
@@ -1274,7 +1275,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
         const float x_down = std::max(rel.x * m_wdir.x + rel.z * m_wdir.y, 0.f);
         const float r = s.r0 + (0.12f + 0.10f * bent) * zr + 0.05f * x_down;
         // Opacity: dilution as the puff grows, a fade-in over the first 0.3 s, the tail fade.
-        float alpha = P.smoke_alpha * s.dens * powf(s.r0 / r, 1.2f);
+        float alpha = fade * P.smoke_alpha * s.dens * powf(s.r0 / r, 1.2f);
         alpha *= clampr(s.age / 0.3f, 0.f, 1.f);
         const float tail = clampr((agen - 0.7f) / 0.3f, 0.f, 1.f);
         alpha *= 1.f - tail * tail * (3.f - 2.f * tail);
@@ -1328,14 +1329,11 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
 {
     if (!m_preset || !m_playing)
         return;
-    // The same distance cut as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid:
-    // as far as it keeps the grid (OnFrame).
-    if (ps_r__particle_dist > 0)
-    {
-        const float lim = float(ps_r__particle_dist) * (m_fluid ? 1.2f : 1.f);
-        if (Device.vCameraPosition.distance_to_sqr(origin()) > lim * lim)
-            return;
-    }
+    // As far as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid: as far as it keeps
+    // the grid (OnFrame).
+    const float fade = distance_fade(origin(), m_fluid ? 1.2f : 1.f);
+    if (fade <= 0.f)
+        return;
     m_seen = Device.fTimeGlobal;
     if (m_fluid_wanted && !m_fluid && g_fluid_built != Device.dwFrame)
     {
@@ -1349,6 +1347,6 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
     if (m_fluid)
         fluid_render(cmd_list, m_fluid_fade > 0.f);
     if (!m_preset->blast)
-        render_smoke(cmd_list);
+        render_smoke(cmd_list, fade);
 }
 } // namespace xray::render::PS

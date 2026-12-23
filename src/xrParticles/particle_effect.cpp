@@ -236,6 +236,7 @@ Look between(const Look& from, const Look& to, float share, s32 frames)
     look.pos = from.pos + (to.pos - from.pos) * share;
     look.rotation = from.rotation + (to.rotation - from.rotation) * share;
     look.size = {from.size.x + (to.size.x - from.size.x) * share, from.size.y + (to.size.y - from.size.y) * share};
+    look.vel = from.vel + (to.vel - from.vel) * share;
 
     look.color = to.color;
     if (from.color != to.color)

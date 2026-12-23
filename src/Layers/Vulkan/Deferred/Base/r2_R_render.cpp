@@ -277,10 +277,11 @@ void CRender::Render()
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
-    // The GPU-driven trees' wind state of this frame, before any view draws them.
+    // The GPU-driven trees' wind state and the particles' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
+        Quads.Expand(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.

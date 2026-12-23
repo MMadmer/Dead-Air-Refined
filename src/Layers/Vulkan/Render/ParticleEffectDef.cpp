@@ -29,6 +29,61 @@ void CPEDef::CreateShader()
     {
         m_CachedShader.create(m_ShaderName.c_str(), m_TextureName.c_str());
     }
+    ResolveQuads();
+}
+
+// What makes the sprite of a shader disappear: less light where it is added to the picture, less coverage where it is
+// laid over it. Any other blend, and none, has no colour that is nothing, and the sprite shrinks.
+static u32 fade_of(const ref_shader& shader)
+{
+    const ref_selement& element = shader ? shader->E[SE_R2_NORMAL_HQ] : ref_selement{};
+    if (!element || element->passes.empty() || !element->passes[0]->state)
+        return ParticleQuadEffect::FadesSize;
+    gvk::BlendDesc desc;
+    StateUtils::ResetDescription(desc);
+    element->passes[0]->state->state_code.UpdateDesc(desc);
+    const auto& [on, source, destination, op, source_alpha, destination_alpha, op_alpha, mask] = desc.RenderTarget[0];
+    if (!on || op != gvk::BLEND_OP_ADD)
+        return ParticleQuadEffect::FadesSize;
+    if (source == gvk::BLEND_SRC_ALPHA && (destination == gvk::BLEND_INV_SRC_ALPHA || destination == gvk::BLEND_ONE))
+        return ParticleQuadEffect::FadesAlpha;
+    if (source == gvk::BLEND_ONE && destination == gvk::BLEND_ONE)
+        return ParticleQuadEffect::FadesColor;
+    return ParticleQuadEffect::FadesSize;
+}
+
+void CPEDef::ResolveQuads()
+{
+    using Quads = ParticleQuadEffect;
+    m_Quads = {};
+    m_Quads.flags = fade_of(m_CachedShader);
+    if (m_Flags.is(dfVelocityScale))
+        m_Quads.velocity_scale.set(m_VelocityScale.x, m_VelocityScale.y);
+    if (m_Flags.is(dfAlignToPath))
+    {
+        m_Quads.flags |= Quads::AlignedToPath;
+        if (m_Flags.is(dfFaceAlign))
+            m_Quads.flags |= Quads::MovingFacesWay;
+        if (m_Flags.is(dfWorldAlign))
+        {
+            m_Quads.flags |= Quads::StillInPlane;
+            Fmatrix plane;
+            plane.setXYZ(m_APDefaultRotation);
+            m_Quads.still_top = plane.k;
+            m_Quads.still_right = plane.i;
+        }
+        else
+            m_Quads.still_top.setHP(-m_APDefaultRotation.y, -m_APDefaultRotation.x);
+    }
+    m_Quads.frame_columns = u32(std::max(m_Frame.m_iFrameDimX, 1));
+    m_Quads.frame_count = u32(std::max(m_Frame.m_iFrameCount, 1));
+    if (m_Flags.is(dfFramed))
+    {
+        m_Quads.flags |= Quads::Framed;
+        m_Quads.frame_size = m_Frame.m_fTexSize;
+        if (m_Flags.is(dfAnimated) && m_Quads.frame_count > 1)
+            m_Quads.flags |= Quads::Blended;
+    }
 }
 void CPEDef::DestroyShader() { m_CachedShader.destroy(); }
 void CPEDef::SetName(LPCSTR name) { m_Name = name; }

@@ -149,6 +149,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/ParticleEffect.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ParticleEffectDef.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ParticleGroup.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/ParticleQuads.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_DBG.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_Runtime.cpp"

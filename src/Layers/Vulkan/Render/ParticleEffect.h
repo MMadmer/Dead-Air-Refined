@@ -8,6 +8,9 @@ namespace xray::render
 {
 namespace PS
 {
+// 1 is whole. Over the last of r__particle_dist, `reach` times as far, an effect disappears, and past it costs nothing.
+float distance_fade(const Fvector& pos, float reach = 1.f);
+
 class CParticleEffect : public dxParticleCustom
 {
 protected:
@@ -25,9 +28,6 @@ public:
     };
     Flags8 m_RT_Flags;
 
-protected:
-    void RefreshShader();
-
 public:
     CParticleEffect();
     ~CParticleEffect() override;
@@ -35,8 +35,16 @@ public:
     void OnFrame(u32 dt) override;
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
 
+    // Its sprites in the stage that ends: how many, the first of them being `first`, and then their records.
+    u32 PlaceQuads(u32 stage, u32 first);
+    void WriteQuads(u32 index, ParticleQuadEffect& effect, std::span<ParticleQuadRecord> records) const;
+
 private:
-    void ParticleRenderStream(FVF::LIT_FLIP* pv, std::span<const particles::Particle> particles);
+    // Where it was placed last (ParticleQuads).
+    u32 m_QuadStage{};
+    u32 m_QuadFirst{};
+    u32 m_QuadCount{};
+    float m_Fade{};
 
 public:
     void Copy(dxRender_Visual* pFrom) override;

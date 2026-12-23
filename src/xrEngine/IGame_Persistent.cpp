@@ -586,6 +586,7 @@ void IGame_Persistent::UpdateParticles()
     });
     for (CPS_Instance* psi : ps_frame)
         psi->Settle(now - std::exchange(psi->m_lived, now));
+    GEnv.Render->OnParticlesUpdated();
 }
 
 //ECO_RENDER add

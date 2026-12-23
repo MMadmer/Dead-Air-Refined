@@ -184,7 +184,7 @@ class CDaFireEffect final : public CParticleEffect
     float dying_end() const;
     float wind_speed() const;
     void update_smoke(float dt, const Fvector& from, bool born);
-    void render_smoke(CBackend& cmd_list);
+    void render_smoke(CBackend& cmd_list, float fade);
 
 public:
     // Both out of line: the fluid grid behind the unique_ptr is a complete type only here.
