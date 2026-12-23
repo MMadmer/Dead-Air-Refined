@@ -51,6 +51,34 @@ void fail(const char* file, int line, const char* expression, const char* format
 
 void skip(const char* reason) { g_skipped = reason; }
 const char* game_folder() { return g_game.empty() ? nullptr : g_game.c_str(); }
+bool mount_game()
+{
+    if (!game_folder())
+        return false;
+    static const bool mounted = [] {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::temp_directory_path() / "grizzly_tests";
+        fs::create_directories(root);
+        const std::string config = (root / "fsgame.ltx").string();
+        std::ofstream(config) << "$app_data_root$ = false|false|$fs_root$|appdata\\\n"
+                              << "$arch_dir$ = false|false|" << (fs::path(game_folder()) / "database").string() << "\\\n"
+                              << "$game_data$ = true|false|$fs_root$|gamedata\\\n"
+                              << "$game_config$ = true|false|$game_data$|configs\\\n"
+                              << "$game_meshes$ = true|false|$game_data$|meshes\\\n"
+                              << "$game_anims$ = true|false|$game_data$|anims\\\n"
+                              << "$game_textures$ = true|false|$game_data$|textures\\\n"
+                              << "$game_scripts$ = true|false|$game_data$|scripts\\\n"
+                              << "$game_sounds$ = true|false|$game_data$|sounds\\\n"
+                              << "$game_levels$ = true|false|$game_data$|levels\\\n"
+                              << "$game_spawn$ = true|false|$game_data$|spawns\\\n"
+                              << "$level$ = false|false|$game_levels$\n"
+                              << "$logs$ = false|false|$app_data_root$|logs\\\n";
+        FS._initialize(config.c_str());
+        return true;
+    }();
+    return mounted;
+}
+
 std::string golden_folder() { return GRIZZLY_TESTS_FOLDER "/golden"; }
 bool recording() { return g_record; }
 
@@ -162,7 +190,7 @@ int main(int argc, char** argv)
     }).detach();
 
     xrDebug::Initialize("");
-    Core.Initialize("GrizzlyTests", "", false);
+    Core.Initialize("GrizzlyTests", "-no_xms", false);
     const int code = tests::run(argc, argv);
     fflush(stdout);
     // (The modules' statics were never started as a game: their destructors are not run.)

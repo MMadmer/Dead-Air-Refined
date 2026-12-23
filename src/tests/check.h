@@ -36,6 +36,9 @@ void skip(const char* reason);
 
 // The folder given by --game, or null; the folder src/tests/golden; whether --record was given.
 const char* game_folder();
+// Opens the game's archives as they are, without its loose files, modules and user data; nothing of it is written.
+// False without --game.
+bool mount_game();
 std::string golden_folder();
 bool recording();
 // Compares a text with the golden of that name, or writes it when recording.
