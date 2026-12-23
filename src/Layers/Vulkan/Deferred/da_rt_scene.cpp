@@ -1474,7 +1474,7 @@ DaRtPartData da_rt_part_data(const CSkeletonX& s)
 {
     const auto of = [](const auto& v) {
         const smem_value* m = v._get();
-        return DaRtPartData{*v, v.size(), m->dwCRC, m->dwLength};
+        return DaRtPartData{*v, v.size(), m->dwHash, m->dwLength};
     };
     if (const auto& v = DaRtSkeletonAccess::v1(s); *v)
         return of(v);

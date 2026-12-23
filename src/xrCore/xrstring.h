@@ -3,6 +3,8 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <string_view>
+#include <utility>
 
 #include "xr_types.h"
 #include "xrMemory.h"
@@ -42,7 +44,8 @@ public:
     str_container();
     ~str_container();
 
-    str_value* dock(pcstr value) const;
+    // The string with a reference taken for the caller.
+    str_value* dock(std::string_view text) const;
     void clean() const;
     void verify() const;
     // Non-fatal integrity sweep: how many pooled strings no longer match their own hash/length,
@@ -81,8 +84,12 @@ protected:
 public:
     void _set(pcstr rhs)
     {
-        // dock() returns an already-acquired reference taken under the container lock, closing
-        // the window where clean() could sweep a zero-reference node before we adopted it.
+        str_value* v = rhs ? g_pStringContainer->dock(rhs) : nullptr;
+        _dec();
+        p_ = v;
+    }
+    void _set(std::string_view rhs)
+    {
         str_value* v = g_pStringContainer->dock(rhs);
         _dec();
         p_ = v;
@@ -118,9 +125,8 @@ public:
         _set(rhs);
     }
     shared_str(shared_str&& rhs) noexcept
-        : p_(rhs.p_)
+        : p_(std::exchange(rhs.p_, nullptr))
     {
-        rhs.p_ = nullptr;
     }
     ~shared_str() { _dec(); }
     // assignment & accessors
@@ -136,8 +142,9 @@ public:
     }
     shared_str& operator=(shared_str&& rhs) noexcept
     {
-        p_ = rhs.p_;
-        rhs.p_ = nullptr;
+        str_value* const taken = std::exchange(rhs.p_, nullptr);
+        _dec();
+        p_ = taken;
         return *this;
     }
     shared_str& operator=(std::nullptr_t) noexcept
@@ -234,14 +241,13 @@ ICF int xr_strcmp(const char* S1, const char* S2)
     return strcmp(S1, S2);
 }
 
-IC int xr_strcmp(const shared_str& a, const char* b) noexcept { return xr_strcmp(a.c_str(), b); }
-IC int xr_strcmp(const char* a, const shared_str& b) noexcept { return xr_strcmp(a, b.c_str()); }
+// A string that was never set compares as an empty one.
+IC pcstr xr_text(const shared_str& a) noexcept { return a ? a.c_str() : ""; }
+IC int xr_strcmp(const shared_str& a, const char* b) noexcept { return xr_strcmp(xr_text(a), b); }
+IC int xr_strcmp(const char* a, const shared_str& b) noexcept { return xr_strcmp(a, xr_text(b)); }
 IC int xr_strcmp(const shared_str& a, const shared_str& b) noexcept
 {
-    if (a.equal(b))
-        return 0;
-    else
-        return xr_strcmp(a.c_str(), b.c_str());
+    return a.equal(b) ? 0 : xr_strcmp(xr_text(a), xr_text(b));
 }
 
 IC char* xr_strlwr(char* src)

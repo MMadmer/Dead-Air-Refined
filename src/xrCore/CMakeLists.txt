@@ -409,6 +409,7 @@ target_sources_grouped(
     string_concatenations.h
     string_concatenations_inline.h
     xr_resource.h
+    InternPool.h
     xrsharedmem.cpp
     xrsharedmem.h
     xrstring.cpp
