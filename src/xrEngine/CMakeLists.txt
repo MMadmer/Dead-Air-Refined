@@ -179,6 +179,8 @@ target_sources_grouped(
     Environment_editor.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Openness.cpp
+    env/Openness.h
     env/Sky.cpp
     env/Sky.h
     env/Visor.h
@@ -191,6 +193,8 @@ target_sources_grouped(
     env/WeatherKeys.h
     env/Wind.cpp
     env/Wind.h
+    env/WindSources.cpp
+    env/WindSources.h
     xrHemisphere.cpp
     xrHemisphere.h
 )

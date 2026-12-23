@@ -6,6 +6,7 @@
 // wind, moves water or wets the glass tells the services (CEnvironment::wind, water, visor).
 #pragma once
 
+#include "Openness.h"
 #include "Visor.h"
 #include "Water.h"
 #include "WeatherFrame.h"
@@ -19,14 +20,22 @@ namespace env
 struct EnvironmentFrame
 {
     u32 device_frame{u32(-1)};
-    float time_global{}; // Device.fTimeGlobal of the frame
+    float shader_time{}; // timers.x of the frame
 
     WeatherFrame weather;
     LightningFrame lightning;
     WindFrame wind;
     WaterFrame water;
     SPrecipState precipitation; // what falls, and the air
+    OpennessFrame openness;
     Visor visor;
+
+    // How much of the wind reaches a point: 0 under a roof, 0.35 in the lee of a wall or a bank, 1 in the open.
+    float WindExposure(const Fvector& pos) const { return openness.Wind(pos, wind.dir); }
+    // Whether the rain and the snow fall on a point: a crown of leaves is no roof.
+    bool UnderSky(const Fvector& pos) const { return openness.Sky(pos) > 0.5f; }
+    // How much of a puddle there is at a point, 0..1: the mask of r3\da_puddles.h. ground_ny is the y of the ground's normal.
+    float PuddleAt(const Fvector& pos, float ground_ny) const { return UnderSky(pos) ? water.PuddleAt(pos, ground_ny) : 0.f; }
 };
 
 // The frame published last. Any thread.

@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_switch_manager.h"
+#include "ai_trace.h"
 #include "xrServer_Objects_ALife.h"
 #include "alife_graph_registry.h"
 #include "alife_object_registry.h"

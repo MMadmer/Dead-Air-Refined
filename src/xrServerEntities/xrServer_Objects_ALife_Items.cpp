@@ -60,7 +60,6 @@ CSE_ALifeInventoryItem::CSE_ALifeInventoryItem(LPCSTR caSection) : m_self(nullpt
 
     m_freeze_time = Device.dwTimeGlobal;
 
-    m_relevent_random.seed(u32(CPU::QPC() & u32(-1)));
     freezed = false;
 }
 
@@ -114,7 +113,7 @@ BOOL CSE_ALifeInventoryItem::Net_Relevant()
         return TRUE;
     }
 
-    if (m_relevent_random.randI(random_limit))
+    if (Random.randI(random_limit))
         return FALSE;
 
     return TRUE;

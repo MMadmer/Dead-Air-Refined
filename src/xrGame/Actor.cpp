@@ -1286,7 +1286,7 @@ void CActor::UpdateCL()
         // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
         if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
         {
-            const float exposure = air.Exposure(Position());
+            const float exposure = env::frame().WindExposure(Position());
             if (exposure > 0.f)
             {
                 Fvector wind_v = air.At(Position(), 1.2f);

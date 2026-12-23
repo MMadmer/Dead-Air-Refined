@@ -251,7 +251,7 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
         if (ai().game_graph().mask(movement().locations().vertex_types()[j].tMask,
                 ai().game_graph().vertex(ai_location().game_vertex_id())->vertex_type()))
         {
-            m_time_to_change_graph_point = Device.dwTimeGlobal + ::Random32.random(60000) + 60000;
+            m_time_to_change_graph_point = Device.dwTimeGlobal + Random.randI(60000) + 60000;
             break;
         }
 

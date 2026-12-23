@@ -9,7 +9,6 @@
 #include <xmmintrin.h>
 
 Fmatrix Fidentity = Fmatrix().identity();
-CRandom Random;
 
 Fmatrix& Fmatrix::rotation(const Fquaternion& Q)
 {

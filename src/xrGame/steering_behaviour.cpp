@@ -26,7 +26,7 @@ vec random_vec()
 {
     struct local
     {
-        static float random_component() { return -1.f + 2.f * (rand() / (float)RAND_MAX); }
+        static float random_component() { return Random.randFs(1.f); }
     };
 
     return normalize(cr_fvector3(local::random_component(), local::random_component(), local::random_component()));
@@ -137,7 +137,7 @@ vec restrictor::calc_acceleration()
 
 vec wander::calc_acceleration()
 {
-    m_wander_angle += (rand() % 2 ? +1 : -1) * m_p_params->angle_change;
+    m_wander_angle += (Random.randI(2) ? +1 : -1) * m_p_params->angle_change;
 
     const vec dir = m_p_params->dir;
 

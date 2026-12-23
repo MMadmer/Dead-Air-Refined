@@ -216,7 +216,7 @@ int main(int argc, char** argv)
     }).detach();
 
     xrDebug::Initialize("");
-    Core.Initialize("GrizzlyTests", "", false);
+    Core.Initialize("GrizzlyTests", "-no_xms", false);
     const int code = tests::run(argc, argv);
     fflush(stdout);
     tests::leave_nothing_behind();

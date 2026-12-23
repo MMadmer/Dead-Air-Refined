@@ -72,11 +72,6 @@ public:
             Memory.mem_free(m_ptr);
     }
 
-    // Movable
-    small_buffer(small_buffer&&) = default;
-    small_buffer& operator=(small_buffer&&) = default;
-
-    // Noncopyable
     small_buffer(const small_buffer&) = delete;
     small_buffer& operator=(const small_buffer&) = delete;
 

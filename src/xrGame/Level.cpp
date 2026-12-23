@@ -149,6 +149,7 @@ CLevel::~CLevel()
     if (g_pGamePersistent)
     {
         g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().openness.Reset();
         g_pGamePersistent->Environment().Publish();
         da_snow_field_reset();
     }

@@ -1,0 +1,6 @@
+c.txt 1
+configs\ 0
+configs\a.ltx 8
+configs\deep\ 0
+configs\deep\b.ltx 26400
+a.ltx

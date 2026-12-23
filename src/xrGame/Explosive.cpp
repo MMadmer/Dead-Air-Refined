@@ -236,7 +236,7 @@ void CExplosive::Explode()
             }
             if (found)
             {
-                const float mask = open_water ? 1.f : water.PuddleAt(gp, n.y);
+                const float mask = open_water ? 1.f : env::frame().PuddleAt(gp, n.y);
                 if (mask > wcfg.mid_threshold)
                 {
                     const float depth = open_water ? 1.f : mask * water.puddle_wet;

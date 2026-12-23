@@ -16,6 +16,8 @@ target_sources_grouped(
     Animation/SkeletonMotionDefs.hpp
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/PosePhase.cpp
+    Animation/PosePhase.h
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
 )
@@ -171,7 +173,6 @@ target_sources_grouped(
     FileSystem.h
     FS.cpp
     FS.h
-    FS_impl.h
     FS_internal.h
     FileIndex.cpp
     FileIndex.h
@@ -183,6 +184,8 @@ target_sources_grouped(
     log.h
     NET_utils.cpp
     net_utils.h
+    SettingsFile.cpp
+    SettingsFile.h
     xr_ini.cpp
     xr_ini.h
 )
@@ -227,21 +230,18 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "FS\\file_stream_reader"
+    NAME "Platform"
     FILES
-    file_stream_reader.cpp
-    file_stream_reader.h
+    Platform/File.cpp
+    Platform/File.h
 )
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "FS\\stream_reader"
+    NAME "smart_cast"
     FILES
     smart_cast.cpp
     smart_cast.h
-    stream_reader.cpp
-    stream_reader.h
-    stream_reader_inline.h
 )
 
 target_sources_grouped(
@@ -257,6 +257,7 @@ target_sources_grouped(
     FILES
     cdecl_cast.hpp
     FTimer.cpp
+    FrameClock.h
     FTimer.h
     xr_shortcut.h
     xrCore.cpp
@@ -340,6 +341,7 @@ target_sources_grouped(
     Math/matrix.cpp
     Math/normalize.cpp
     Math/quaternion.cpp
+    Math/Random.cpp
     Math/vector.cpp
     Math/vector3d_ext.cpp
     Math/Random32.hpp
@@ -349,6 +351,7 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Math\\STLext"
     FILES
+    FixedVector.cpp
     FixedVector.h
     xrPool.h
 )
@@ -403,6 +406,7 @@ target_sources_grouped(
     string_concatenations.h
     string_concatenations_inline.h
     xr_resource.h
+    InternPool.h
     xrsharedmem.cpp
     xrsharedmem.h
     xrstring.cpp

@@ -24,6 +24,8 @@
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
@@ -347,14 +349,14 @@ static class cl_da_wet_look : public R_constant_setup
 // The life of one raindrop ring: the front runs at ~0.35 m/s and the packet is dead by 0.25 m.
 // MUST match DA_RING_RADIUS / the cycle comment in shaders/r3/da_wetness.h - the shader counts
 // in these cycles and never sees the seconds.
-static constexpr float da_ring_cycle = 0.71f;
-static constexpr float da_ring_wrap = 2048.f;
+static constexpr double da_ring_cycle = 0.71;
+static constexpr double da_ring_wrap = 2048.0;
 
 // Wet-surface controls: x = fill-map placement (r__puddle_fill), y = rain ring layers
 // (r__rain_quality), z = ripple amplitude (r__puddles_ripple), w = the ring clock in cycles.
 // Both new knobs ride the preset ladder; neither is a console opt-in.
 //
-// The clock is wrapped HERE and not left to the shader's frac(): fTimeGlobal grows without
+// The clock is wrapped HERE and not left to the shader's frac(): the time grows without
 // bound and a float loses a mantissa bit per doubling, so after a few hours of session the
 // ring phase would quantise and the rain would step instead of running. Wrapping at a whole
 // number of cycles means the wrap itself changes nothing anyone can see.
@@ -362,7 +364,7 @@ static class cl_da_wet_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const float clock = fmodf(Device.fTimeGlobal / da_ring_cycle, da_ring_wrap);
+        const float clock = float(std::fmod(Device.clock.simSeconds / da_ring_cycle, da_ring_wrap));
         cmd_list.set_c(C, float(ps_r__puddle_fill), float(ps_r__rain_quality), ps_r__puddles_ripple,
             clock);
     }
@@ -836,6 +838,8 @@ void CRender::destroy()
     da_trees_bake_destroy();
     da_veg_destroy();
     da_voxel_destroy();
+    da_wind_local_destroy();
+    da_rain_sheet_destroy();
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();

@@ -116,6 +116,7 @@ foreach(_license
     "OpenAL Soft (OpenAL32.dll), https://github.com/kcat/openal-soft|openal-soft/COPYING"
     "OpenAL Soft: BSD 3-Clause parts|openal-soft/BSD-3Clause"
     "OpenAL Soft: PFFFT|openal-soft/LICENSE-pffft"
+    "Zstandard, decoder|zstd/LICENSE"
 )
     string(REPLACE "|" ";" _license "${_license}")
     list(GET _license 0 _title)

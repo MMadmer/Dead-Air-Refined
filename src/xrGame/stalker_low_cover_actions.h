@@ -46,7 +46,6 @@ protected:
 
 private:
     u32 m_last_change_time;
-    CRandom32 m_crouch_look_out_random;
 
 public:
     CStalkerActionKillEnemyLowCover(CAI_Stalker* object, LPCSTR action_name = "");
@@ -66,7 +65,6 @@ protected:
 
 private:
     u32 m_last_change_time;
-    CRandom32 m_crouch_look_out_random;
 
 public:
     CStalkerActionHoldPositionLowCover(CAI_Stalker* object, LPCSTR action_name = "");

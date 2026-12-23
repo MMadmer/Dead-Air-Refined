@@ -405,7 +405,7 @@ void CBulletManager::FireShotmark(
                 da_ice_bullet_hit(vEnd, on_ice);
             // Water is water: the liquid material of a lake or a river as much as the rain
             // puddle - the same ring, the same splash pair.
-            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || water.PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
+            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || env::frame().PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
             {
                 static const u16 water_idx = GMLib.GetMaterialIdx(wcfg.material.c_str());
                 if (water_idx != u16(GAMEMTL_NONE_IDX))

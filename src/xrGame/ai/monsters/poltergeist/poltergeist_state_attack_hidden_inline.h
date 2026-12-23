@@ -42,7 +42,7 @@ void CStatePoltergeistAttackHiddenAbstract::select_target_for_move()
     {
         Fvector const self2front = front_point - self_pos;
         bool left_side = self2enemy.x * self2front.z - self2enemy.z * self2front.x > 0.f;
-        if (!(rand() % 2))
+        if (Random.randI(2))
         {
             left_side ^= true;
         }

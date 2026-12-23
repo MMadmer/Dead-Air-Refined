@@ -2,6 +2,7 @@
 
 #include "Layers/Vulkan/Image/gvk_image.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
+#include "xrCore/Platform/File.h"
 
 #include <condition_variable>
 #include <deque>
@@ -55,24 +56,12 @@ img::Result encode(const img::ImageView& picture, PictureKind kind, std::vector<
     NODEFAULT;
 }
 
-// On the disk whole or not at all: under another name first.
-bool write_file(const std::string& path, const std::vector<u8>& bytes)
+// A file whole or not at all; the picture of a save outlives a power cut like the save itself.
+void write_file(const std::string& path, PictureKind kind, const std::vector<u8>& bytes)
 {
-    VerifyPath(path.c_str());
-    const std::string unfinished = path + "." + std::to_string(GetCurrentProcessId()) + ".tmp";
-    const HANDLE file = CreateFileA(unfinished.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-
-    DWORD written = 0;
-    const bool complete = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) &&
-        written == bytes.size() && FlushFileBuffers(file);
-    CloseHandle(file);
-    if (complete && MoveFileExA(unfinished.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return true;
-    DeleteFileA(unfinished.c_str());
-    return false;
+    const bool durable = kind == PictureKind::Thumbnail;
+    if (const std::error_code error = Platform::replace_file(path.c_str(), Platform::bytes_of(bytes), durable))
+        Msg("! '%s' is not written: %s", path.c_str(), xrDebug::ErrorToString(error.value()));
 }
 
 struct Capture : Noncopyable
@@ -218,8 +207,8 @@ private:
 
             if (const img::Result encoded = encode(capture->picture, capture->kind, file); !encoded)
                 Msg("! '%s' is not written: %s", capture->path.c_str(), encoded.reason);
-            else if (!write_file(capture->path, file))
-                Msg("! '%s' is not written: %s", capture->path.c_str(), xrDebug::ErrorToString(GetLastError()));
+            else
+                write_file(capture->path, capture->kind, file);
 
             lock.lock();
             --m_encoding;
