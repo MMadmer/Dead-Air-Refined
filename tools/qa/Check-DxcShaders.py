@@ -64,7 +64,7 @@ NATIVE_PASSES = (
     ("rt/rt_guide.hlsl", ()), ("rt/rt_ao_upsample.hlsl", ()), ("rt/rt_ao_filter.hlsl", ()),
     ("rt/rt_reflections.hlsl", ()), ("rt/rt_gloss.hlsl", ()), ("rt/rt_gloss_temporal.hlsl", ()), ("rt/rt_gi.hlsl", ()),
     ("rt/rt_gi_temporal.hlsl", ()), ("rt/rt_gi_filter.hlsl", ()), ("rt/rt_light_shadow.hlsl", ()),
-    ("rt/rt_gi_cache.hlsl", ()), ("rt/rt_skin.hlsl", ()), ("rt/rt_debug.hlsl", ()), ("rt/rt_probe.hlsl", ()),
+    ("rt/rt_gi_cache.hlsl", ()), ("rt/rt_air_lamps.hlsl", ()), ("rt/rt_skin.hlsl", ()), ("rt/rt_debug.hlsl", ()), ("rt/rt_probe.hlsl", ()),
 )
 
 

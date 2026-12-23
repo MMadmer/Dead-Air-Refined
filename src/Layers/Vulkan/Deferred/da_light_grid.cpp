@@ -5,6 +5,8 @@
 
 #include "da_light_grid.h"
 #include "da_light_grid_math.h"
+#include "da_air_lamps.h"
+#include "da_rt.h"
 #include "Layers/Vulkan/Render/da_snow_gpu.h"
 #include "Layers/Vulkan/Render/light.h"
 #include "Layers/Vulkan/Render/Light_Package.h"
@@ -22,7 +24,7 @@ constexpr float kGatherRadius = 0.5f * light_grid::kCellsX * light_grid::kCellSi
 // The levels of a frame without lamps: no point of the world lies in them.
 constexpr float kNowhere = 1e30f;
 const DaLightGridFrame g_no_light_grid = {
-    0, {kNowhere, kNowhere, kNowhere, 1.f}, {kNowhere, kNowhere, kNowhere, 1.f}};
+    0, 0, false, {kNowhere, kNowhere, kNowhere, 1.f}, {kNowhere, kNowhere, kNowhere, 1.f}};
 
 struct LightGrid
 {
@@ -93,6 +95,25 @@ struct Candidate
     float weight;
 };
 
+// What a lamp that lights the air was the frame before.
+struct LampWas
+{
+    const light* L;
+    Fvector position, direction;
+    float brightness;
+};
+// A lamp stands still within these: metres, the cosine of half a degree, the share of its brightness a flicker may take.
+constexpr float kStillMove = 0.01f, kStillTurn = 0.99996f, kStillLight = 0.15f;
+
+bool lamp_changed(const xr_vector<LampWas>& before, const LampWas& now)
+{
+    const auto was = std::lower_bound(before.begin(), before.end(), now.L,
+        [](const LampWas& a, const light* L) { return std::less<>()(a.L, L); });
+    return was == before.end() || was->L != now.L || was->position.distance_to_sqr(now.position) > kStillMove * kStillMove ||
+        was->direction.dotproduct(now.direction) < kStillTurn ||
+        _abs(was->brightness - now.brightness) > kStillLight * std::max(was->brightness, now.brightness);
+}
+
 light_grid::Light make_grid_light(const light& L, bool seen)
 {
     light_grid::Light out{};
@@ -108,6 +129,9 @@ light_grid::Light make_grid_light(const light& L, bool seen)
     out.info[0] = (spot ? light_grid::kSpot : 0) | (L.flags.bNeverDemote ? light_grid::kCarried : 0) |
         (beam != TorchBeam::none ? light_grid::kBeam : 0) | (beam == TorchBeam::wide ? light_grid::kBeamWide : 0) |
         (seen ? light_grid::kSeen : 0);
+    const DaAirLamp air = da_air_lamp(L, true);
+    const Fvector in_air{air.gain, air.inv_reach2, da_rt_lamp_fixture(L, !L.flags.bShadow)};
+    std::memcpy(&out.info[1], &in_air, sizeof(in_air));
     return out;
 }
 
@@ -185,6 +209,9 @@ void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_P
         const float d = std::max(L->position.distance_to(Device.vCameraPosition) - L->range, 0.5f * L->range);
         candidates.push_back({L, brightness * L->range * L->range / (d * d)});
     }
+    static xr_vector<LampWas> before, now;
+    before.swap(now);
+    now.clear();
     if (candidates.empty())
         return;
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
@@ -194,14 +221,26 @@ void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_P
     static light_grid::Light records[light_grid::kMaxLights];
     DaLightGridFrame& f = g.frame;
     g.built = Device.dwFrame;
+    f.changed = false;
     f.count = std::min(u32(candidates.size()), light_grid::kMaxLights);
     f.inner = light_grid::level_frame(Device.vCameraPosition, 0);
     f.outer = light_grid::level_frame(Device.vCameraPosition, 1);
     for (u32 i = 0; i < f.count; ++i)
     {
         const light* L = candidates[i].L;
-        records[i] = make_grid_light(*L, std::binary_search(lit.begin(), lit.end(), L, std::less<>()));
+        light_grid::Light& r = records[i];
+        r = make_grid_light(*L, std::binary_search(lit.begin(), lit.end(), L, std::less<>()));
+        if (!(r.info[0] & light_grid::kSeen) || !r.info[1])
+            continue;
+        now.push_back({L, L->position, {r.dir.x, r.dir.y, r.dir.z}, r.color.x + r.color.y + r.color.z});
+        if (lamp_changed(before, now.back()))
+        {
+            r.info[0] |= light_grid::kChanged;
+            f.changed = true;
+        }
     }
+    f.air = u32(now.size());
+    std::sort(now.begin(), now.end(), [](const LampWas& a, const LampWas& b) { return std::less<>()(a.L, b.L); });
 
     const gvk::Box box{0, 0, 0, UINT(f.count * sizeof(light_grid::Light)), 1, 1};
     HW.get_context(cmd_list.context_id)->UpdateSubresource(g.lights, 0, &box, records, 0, 0);

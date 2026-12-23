@@ -315,7 +315,7 @@ versions and compatibility pins are recorded in
 - [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — the bloom
   pyramid and the motion blur, their passes, knobs and costs.
 - [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel
-  volume of the sunlit air.
+  volume of the light in the air: the sun's, the torch's and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the
   stock materials and of the sky's reflection.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — smoke, dust and

@@ -266,8 +266,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 - **Choice**: the owners (a point lamp's six faces go together) sorted by the distance from the camera to their sphere,
   `lamps_max` of them (Medium 8, High 16, Ultra 32), shadowed or not. A lamp keeps its map when the procedural shrubs
   cast into it (`da_veg_light_casts`) or its sphere reaches past the characters the scene traces round the camera
-  (`skinned_radius`). A face with a volumetric beam (the torch's, with the volumetric lights on) stays in the atlas for
-  the beam's march, its surfaces lit through the traced mask all the same.
+  (`skinned_radius`). A lamp's light in the air is traced on its own (3.18) and holds no map.
 - **Trace** (`rt/rt_light_shadow.hlsl`, render resolution, after the G-buffer, every lamp in one dispatch
   `da_rt_lamps_pass`): two bits a lamp in one `R32G32_UINT` texel (`$user$rt_lamps`) - the count of its rays that
   reached the pixel, the volume dividing by the rays (`da_lv_axes[0].w`) -, 30 MB at 2560x1440. A ray from every pixel
@@ -387,6 +386,15 @@ cosine hemisphere's visibility after 8 visits of one ray: 0.086 for a pixel by i
 gave 0.087 and 0.020: the filters' small kernels average the lattice better, so there is no such texture. Every pass has a
 stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 
+### 3.18 The lamps in the air
+
+While the traced shadows are live and the volumetric lights on, the lamps light the air by rays
+(`rt/rt_air_lamps.hlsl`, `da_rt_air_lamps_pass`, from `phase_froxel_apply` after the last lamp; `VOLUMETRIC_LIGHT.md`,
+section 4). For every froxel of the lamps' volume that takes a sample this frame - half of them in turn -: the cells of the
+world light grid (`LIGHT_VOLUMES.md`, section 8) its stretch of the view ray crosses, of their lamps the ones the camera sees
+light by, a sample inside the stretch each one lights, one lamp drawn by its share of the light, and one ray from its sample
+to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture`). The atlas batches leave the air alone then (`da_lv_draw` returns no lamps for it).
+
 ## 4. Integration points (`src/Layers/Vulkan`)
 
 | File | Part |
@@ -415,7 +423,7 @@ stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 | Command | Type | Values | Notes |
 |---|---|---|---|
 | `r__rt_reflections` | integer 0/1 | default 0 | applied at `vid_restart` |
-| `r__rt_shadows` | integer 0/1 | default 0 | applied at `vid_restart`; the lamp shadows of 3.12 come with it |
+| `r__rt_shadows` | integer 0/1 | default 0 | applied at `vid_restart`; the lamp shadows of 3.12 and the lamps in the air (3.18) come with it |
 | `r__rtao` | integer 0/1 | default 0 | applied at `vid_restart` |
 | `r__rt_gi` | integer 0/1 | default 0 | applied at `vid_restart`, global illumination (3.11) |
 | `r__rt_quality` | token | `st_rt_low` 0, `st_rt_medium` 1, `st_rt_high` 2, `st_rt_ultra` 3; default medium | applied at `vid_restart` |

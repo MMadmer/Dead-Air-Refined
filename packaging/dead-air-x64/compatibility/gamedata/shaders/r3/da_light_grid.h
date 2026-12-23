@@ -36,13 +36,14 @@
 #define DA_LIGHT_BEAM		4u		// a torch's computed beam (da_torch_beam.h), the wide one with the next
 #define DA_LIGHT_BEAM_WIDE	8u
 #define DA_LIGHT_SEEN		16u		// the camera sees what it lights: the only ones a pass without shadows takes
+#define DA_LIGHT_CHANGED	32u		// moved, turned, lit or recoloured since the frame before
 
 struct DaGridLight
 {
 	float4	pos;	// world, 1 / range^2
 	float4	color;	// rgb
 	float4	dir;	// of a spot, the cosine of its half cone
-	uint4	info;
+	uint4	info;	// flags; in the air (da_air_lamps.h, floats): the gain per metre of view depth, 1 / its reach there^2; the reach of its fixture, m
 };
 
 #ifdef DA_LIGHT_GRID_NATIVE
@@ -93,6 +94,20 @@ DaLightWalk da_light_walk( uint cell )
 		w.mask[ 4 ] = hi.x; w.mask[ 5 ] = hi.y; w.mask[ 6 ] = hi.z; w.mask[ 7 ] = hi.w;
 	}
 	w.bits = w.mask[ 0 ];
+	return w;
+}
+
+// The lamps of either of two cells: a stretch between two points.
+DaLightWalk da_light_walk( uint cell0, uint cell1 )
+{
+	DaLightWalk w = da_light_walk( cell0 );
+	[branch] if ( cell1 != cell0 )
+	{
+		const DaLightWalk v = da_light_walk( cell1 );
+		[unroll] for ( uint i = 0u; i < DA_GRID_WORDS; ++i )
+			w.mask[ i ] |= v.mask[ i ];
+		w.bits = w.mask[ 0 ];
+	}
 	return w;
 }
 

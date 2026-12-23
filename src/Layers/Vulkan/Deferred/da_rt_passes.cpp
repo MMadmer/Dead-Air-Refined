@@ -12,6 +12,7 @@
 #include "stdafx.h"
 
 #include "da_rt.h"
+#include "da_air_lamps.h"
 #include "da_rt_device.h"
 #include "da_dxc.h"
 #include "da_light_grid.h"
@@ -54,6 +55,7 @@ struct DaRtPasses
     DaRtPipeline gi_temporal{};
     DaRtPipeline gi_filter{};
     DaRtPipeline lamps{};
+    DaRtPipeline air_lamps{};
     DaRtPipeline gi_cache{};
     DaRtPipeline skin{};
     DaRtPipeline debug{};
@@ -181,6 +183,12 @@ struct DaRtLampConstants
     DaRtView view;
     Fvector4 lamps[kRtLampSlots], info[kRtLampSlots];
     u32 count[4];
+};
+struct DaRtAirLampConstants
+{
+    DaRtView view;
+    Fvector4 grid, range, ray; // r3\da_froxel.h
+    Fvector4 falloff, inner, outer; // DaRtLightBlock
 };
 static_assert(sizeof(DaRtLampConstants) <= da_rt_max_constants && sizeof(DaRtGiConstants) <= da_rt_max_constants &&
     sizeof(DaRtGlossConstants) <= da_rt_max_constants && sizeof(DaRtReflectionConstants) <= da_rt_max_constants);
@@ -469,6 +477,7 @@ void da_rt_passes_create()
     p.gi_temporal = da_rt_pipeline("rt/rt_gi_temporal.hlsl", "main");
     p.gi_filter = da_rt_pipeline("rt/rt_gi_filter.hlsl", "main");
     p.lamps = da_rt_pipeline("rt/rt_light_shadow.hlsl", "main");
+    p.air_lamps = da_rt_pipeline("rt/rt_air_lamps.hlsl", "main");
     p.gi_cache = da_rt_pipeline("rt/rt_gi_cache.hlsl", "main");
     p.skin = da_rt_pipeline("rt/rt_skin.hlsl", "main");
     p.debug = da_rt_pipeline("rt/rt_debug.hlsl", "main");
@@ -975,7 +984,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     rt->gi_ran = frame;
 }
 
-void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced, bool volumetric)
+void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced)
 {
     traced.clear();
     g_rt_lamps.count = 0;
@@ -1034,12 +1043,8 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
         g_rt_lamps.unshadowed[g_rt_lamps.count] = o.unshadowed;
         g_rt_lamps.owners[g_rt_lamps.count++] = o.L;
     }
-    // The chosen shadowed faces out of the atlas's list (its order kept: the batches read it back to front). A face with
-    // a volumetric beam keeps its map for the beam's march; its surfaces still take the rays' shadow (da_lv_draw).
-    const auto chosen = [volumetric](const light* f) {
-        const light* L = f->omnipart_owner ? f->omnipart_owner : f;
-        return da_rt_lamp_slot(f) >= 0 && !(volumetric && (f->flags.bVolumetric || L->flags.bVolumetric));
-    };
+    // The chosen shadowed faces out of the atlas's list (its order kept: the batches read it back to front).
+    const auto chosen = [](const light* f) { return da_rt_lamp_slot(f) >= 0; };
     for (light* f : shadowed)
     {
         if (chosen(f))
@@ -1059,6 +1064,11 @@ int da_rt_lamp_slot(const light* L)
             return int(i);
     }
     return -1;
+}
+
+float da_rt_lamp_fixture(const light& L, bool unshadowed)
+{
+    return unshadowed ? std::clamp(kLampFixtureUnshadowed * L.range, kLampFixture, kLampFixtureMax) : kLampFixture;
 }
 
 u32 da_rt_lamp_rays() { return std::clamp(da_rt_tier().lamp_rays, 1u, 3u); }
@@ -1093,8 +1103,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         const light* L = g_rt_lamps.owners[i];
         const float R = std::max(L->range * .95f, 0.01f);
         c.lamps[i].set(L->position.x, L->position.y, L->position.z, 1.f / (R * R));
-        const float fixture = g_rt_lamps.unshadowed[i] ? std::clamp(kLampFixtureUnshadowed * L->range, kLampFixture, kLampFixtureMax) : kLampFixture;
-        c.info[i].set(tier.lamp_bulb, fixture, L->flags.bNeverDemote ? 1.f : 0.f, 0.f);
+        c.info[i].set(tier.lamp_bulb, da_rt_lamp_fixture(*L, g_rt_lamps.unshadowed[i]), L->flags.bNeverDemote ? 1.f : 0.f, 0.f);
     }
     c.count[0] = g_rt_lamps.count;
     c.count[1] = da_rt_lamp_rays();
@@ -1132,6 +1141,46 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         HW.get_context(CHW::IMM_CTX_ID)->ClearUnorderedAccessViewUint(rt->lamps->pUAView, words);
     }
     rt->lamps_frame = Device.dwFrame;
+}
+
+bool da_rt_air_lamps_live()
+{
+    return da_air_lamps_on() && g_rt_passes.air_lamps && da_rt_scene_ready() && da_rt_live(RtEffect::Shadows);
+}
+
+void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fvector4& ray, gvk::UnorderedAccessView* out)
+{
+    DaRtSection section;
+    if (!section)
+        return;
+    da_rt_require_geometry(section);
+    DaRtAirLampConstants c{};
+    c.view = da_rt_view(0);
+    c.grid = grid;
+    c.range = range;
+    c.ray = ray;
+    DaRtLightBlock lights;
+    DaRtLitInputs inputs{};
+    da_rt_bind_lights(lights, inputs, nullptr);
+    c.falloff = lights.falloff;
+    c.inner = lights.inner;
+    c.outer = lights.outer;
+    const DaRtSceneBinding& scene = da_rt_scene_binding();
+    DaRtDispatch d;
+    d.pipeline = g_rt_passes.air_lamps;
+    d.constants = &c;
+    d.constants_size = sizeof(c);
+    d.scene = scene.tlas;
+    d.inputs = inputs.data();
+    d.input_count = u32(inputs.size());
+    d.outputs = &out;
+    d.output_count = 1;
+    for (u32 i = 0; i < da_rt_max_tables; ++i)
+        d.tables[i] = scene.tables[i];
+    d.groups_x = (u32(grid.x) + 3) / 4;
+    d.groups_y = (u32(grid.y) + 3) / 4;
+    d.groups_z = (u32(grid.z) + 3) / 4;
+    section.dispatch(d);
 }
 
 void da_rt_reflections_pass(CBackend& cmd_list)
