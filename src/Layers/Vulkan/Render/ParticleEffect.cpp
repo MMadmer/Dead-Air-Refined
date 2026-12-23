@@ -5,6 +5,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/Hitches.h"
 #include "da_temporal.h"
 
 extern float psHUD_FOV;
@@ -115,7 +116,10 @@ BOOL CParticleEffect::Compile(CPEDef* def)
     m_Def = def;
     OnDeviceCreate();
     if (m_Def)
+    {
+        const Hitches::Scope work(Hitches::Work::Particles, m_Def->m_Name.c_str());
         m_Effect.set(m_Def->m_Behaviour);
+    }
     return TRUE;
 }
 

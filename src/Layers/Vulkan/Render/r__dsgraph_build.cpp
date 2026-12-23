@@ -955,10 +955,10 @@ void R_dsgraph_structure::build_subspace_dynamic()
         else
         {
             // Traverse object database
-            g_pGamePersistent->SpatialSpace.q_frustum(lstRenderables, o.spatial_traverse_flags, o.spatial_types, o.view_frustum);
+            g_pGamePersistent->SpatialSpace.q_frustum(lstRenderables, o.spatial_types, o.view_frustum);
         }
 
-        if (o.spatial_traverse_flags & ISpatial_DB::O_ORDERED) // this should be inside of query functions
+        if (o.spatial_by_distance)
         {
             // Exact sorting order (front-to-back)
             lstRenderablesOrdered.resize(lstRenderables.size());
@@ -1023,13 +1023,13 @@ void R_dsgraph_structure::build_subspace_dynamic()
         {
             ISpatial* spatial = lstRenderables[o_it];
             auto& data = spatial->GetSpatialData();
-            if (o.is_main_pass && (data.type & STYPEFLAG_INVALIDSECTOR))
+            if (o.is_main_pass && data.sector_outdated)
             {
                 const auto& entity_pos = spatial->spatial_sector_point();
                 const auto sector_id = detect_sector(entity_pos);
                 spatial->spatial_updatesector(sector_id);
             }
-            const auto& [type, sphere, sector_id] = std::tuple(data.type, data.sphere, data.sector_id);
+            const auto& [type, sphere, sector_id] = std::tuple(u32(data.type), data.sphere, data.sector_id);
             if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= Sectors.size())
                 continue; // disassociated from S/P structure, or a stale id past the sector list
             auto* sector = Sectors[sector_id];

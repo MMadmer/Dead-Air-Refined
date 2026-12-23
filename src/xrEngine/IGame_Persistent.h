@@ -160,8 +160,8 @@ private:
 
 public:
 
-    ISpatial_DB SpatialSpace      { "Spatial obj"  };
-    ISpatial_DB SpatialSpacePhysic{ "Spatial phys" };
+    SpatialIndex SpatialSpace{ "Spatial objects" };
+    SpatialIndex SpatialSpacePhysic{ "Spatial physics" };
 
     IGame_ObjectPool ObjectPool;
     CEnvironment* pEnvironment;

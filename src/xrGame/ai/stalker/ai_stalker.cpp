@@ -84,7 +84,6 @@ CAI_Stalker::CAI_Stalker()
     m_movement_manager = nullptr;
     m_group_behaviour = true;
     m_boneHitProtection = nullptr;
-    m_power_fx_factor = flt_max;
     m_wounded = false;
     m_debug_planner = nullptr;
 #ifdef DEBUG
@@ -445,7 +444,6 @@ void CAI_Stalker::reload(LPCSTR section)
         m_auto_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_far", 30.0f);
     }
 
-    m_power_fx_factor = pSettings->r_float(section, "power_fx_factor");
     da_ai_reload(*this, section);
 }
 

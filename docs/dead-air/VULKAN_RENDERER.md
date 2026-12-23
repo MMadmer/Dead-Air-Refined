@@ -318,7 +318,10 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies
 without a restart (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
 of each feature is in its document (`render-features/`). `r__low_latency` changes with the next frame, without that
-restart.
+restart. A `vid_restart` asked for while a level loads (the game's `xr_actor.script` asks at every load) makes the
+targets again only when a setting of the picture (`r_*`, `rs_*`, `vid_*`) has changed since they were made
+(`PictureSettings`); at any other time it always does. The log's `*** RESET` line says what a reset was for and which
+settings had changed.
 
 ### 6.2 `r__caps` keys
 

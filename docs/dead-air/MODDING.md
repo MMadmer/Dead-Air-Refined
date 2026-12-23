@@ -2031,6 +2031,26 @@ left to the stock gain, so the room send dulls too. World ambients and 2D sounds
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
 
+## Weapons and bullets: what the numbers mean
+
+- `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one
+  long frame leave each at its own moment, along the barrel's line of that moment; more than a tenth of a second is not made
+  up for. The two heat numbers of a mounted gun (`overheat_time_quant`, `overheat_decr_quant`) are per frame of a game that
+  runs at 60 frames a second, and come to the same at any other rate.
+- `k_ap` of a cartridge against `k_shoot` (fShootFactor) of a material: a bullet gets through a face when `k_ap` is not
+  below it and keeps `(k_ap - k_shoot) / k_ap` of its speed; the hit and its impulse go with the speed.
+- **A wall is a solid.** From the face a bullet enters by, the engine finds the face it leaves by: a front and a back pair up
+  like brackets, a pipe inside a wall is a part of the wall. The bullet loses `density` (fDensityFactor) metres a second for
+  every metre in between and pays the second face as well. A face without a back - a fence, a sheet of iron - is a sheet: it
+  costs its first face and two centimetres of its density, and nothing in the air behind it. A room with somebody in it is
+  no solid. A liquid holds the bullet up to its bed.
+- What a bullet strikes on a body is the shape of the bone: a ricochet leaves a box from its side and a cylinder from its
+  round, not from the line to the bone's middle. A bullet that has passed bends by the more the more speed it has lost, four
+  degrees at most.
+- `air_resistance_k` and `gravity_const` of `[bullet_manager]` shape every flight. `k_air_resistance` of a cartridge and
+  `air_resistance_factor` of a weapon do not: they say how fast a magnetic beam (`magnetic_beam_shot`) loses its piercing.
+- A line of an armour's or a stalker's bone section that names a bone the model lacks says nothing about the other bones.
+
 ## Colour grade and foliage saturation
 
 The final combine applies a restrained, camera-like grade to the tonemapped value
