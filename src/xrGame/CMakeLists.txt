@@ -1022,6 +1022,9 @@ target_sources(xrGame PRIVATE
     da_ai_tactics.h
     da_ai_tactics_planner.cpp
     # [ai:core] end sources
+    combat/Ballistics.cpp
+    combat/Ballistics.h
+    combat/FireClock.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp

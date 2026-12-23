@@ -64,6 +64,8 @@ protected:
     void ResetSilencerKoeffs();
 
     virtual void state_Fire(float dt);
+    // The pause after the shot being fired, by the mode of fire and by what is wrong with the weapon.
+    float IntervalAfterShot();
     virtual void state_MagEmpty(float dt);
     virtual void state_Misfire(float dt);
 
