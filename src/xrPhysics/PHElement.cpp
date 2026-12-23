@@ -369,16 +369,16 @@ void CPHElement::ApplyWind()
     const float mass = m_mass.mass;
     if (mass <= 0.f || mass > 15.f)
         return;
-    const auto& env = g_pGamePersistent->Environment();
+    const env::WindFrame& air = env::frame().wind;
     const Fvector pos = cast_fv(dBodyGetPosition(m_body));
     const float now = Device.fTimeGlobal;
     if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f)
     {
         m_wind_stamp = now;
-        const float exposure = env.WindExposure(pos);
+        const float exposure = air.Exposure(pos);
         if (exposure > 0.f)
         {
-            m_wind_ms = env.WindAt(pos, 0.5f);
+            m_wind_ms = air.At(pos, 0.5f);
             m_wind_ms.mul(exposure);
         }
         else

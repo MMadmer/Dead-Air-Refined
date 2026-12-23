@@ -32,6 +32,7 @@ struct CDataStorageBucketList
         typename TManagerDataStorage::Vertex* m_list_tail;
         typename TManagerDataStorage::Vertex::Distance m_min_bucket_value;
         typename TManagerDataStorage::Vertex::Distance m_max_bucket_value;
+        typename TManagerDataStorage::Vertex::Distance m_search_max_value; // of the search under way
         typename TManagerDataStorage::Vertex* m_buckets[BucketCount];
         u32 m_min_bucket_id;
 

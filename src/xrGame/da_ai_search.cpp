@@ -102,7 +102,7 @@ constexpr u8 investigate_index = 0xff;
 constexpr u8 investigate_go_index = 0xfe;
 
 Config g_config;
-xr_vector<CCoverPoint*> g_covers;
+xr_vector<const CCoverPoint*> g_covers;
 xr_vector<u16> g_targets;
 xr_vector<NpcState*> g_searchers;
 xr_vector<NpcState*> g_unpaired;

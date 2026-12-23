@@ -8,13 +8,6 @@
 
 #pragma once
 
-IC CCoverManager::CPointQuadTree& CCoverManager::covers() const
-{
-    VERIFY(m_covers);
-    return (*m_covers);
-}
-
-IC CCoverManager::CPointQuadTree* CCoverManager::get_covers() { return (m_covers); }
 IC smart_cover::storage* CCoverManager::smart_covers_storage() const { return m_smart_covers_storage; }
 template <typename _evaluator_type, typename _restrictor_type>
 IC bool CCoverManager::inertia(
@@ -51,8 +44,8 @@ IC bool CCoverManager::inertia(
 }
 
 template <typename _evaluator_type, typename _restrictor_type>
-IC const CCoverPoint* CCoverManager::best_cover(
-    const Fvector& position, float radius, _evaluator_type& evaluator, const _restrictor_type& restrictor) const
+IC const CCoverPoint* CCoverManager::best_cover(const Fvector& position, float radius, _evaluator_type& evaluator,
+    const _restrictor_type& restrictor, float height) const
 {
     START_PROFILE("Covers/best_cover")
 
@@ -73,28 +66,22 @@ IC const CCoverPoint* CCoverManager::best_cover(
         }
     }
 
-    covers().nearest(position, radius, m_nearest);
+    covers().nearest(position, radius, [&](const CCoverTree::Cover& cover) {
+        if (_sqr(radius) < position.distance_to_sqr(cover.position))
+            return;
 
-    float radius_sqr = _sqr(radius);
+        if (_abs(position.y - cover.position.y) > height)
+            return;
 
-    xr_vector<CCoverPoint*>::const_iterator I = m_nearest.begin();
-    xr_vector<CCoverPoint*>::const_iterator E = m_nearest.end();
-    for (; I != E; ++I)
-    {
-        if (radius_sqr < position.distance_to_sqr((*I)->position()))
-            continue;
+        if (!evaluator.accessible(cover.position))
+            return;
 
-        if (_abs(position.y - (*I)->position().y) > 3.f)
-            continue;
+        const CCoverPoint* point = cover.point;
+        if (!restrictor(point))
+            return;
 
-        if (!evaluator.accessible((*I)->position()))
-            continue;
-
-        if (!restrictor(*I))
-            continue;
-
-        evaluator.evaluate(*I, restrictor.weight(*I));
-    }
+        evaluator.evaluate(point, restrictor.weight(point));
+    });
 
     evaluator.finalize();
 

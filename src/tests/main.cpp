@@ -3,7 +3,7 @@
 //
 // GrizzlyTests: the engine's own objects under test, without a window, a renderer or a game.
 //
-//     GrizzlyTests [--list] [--game <folder>] [--record] [suite | suite.test | suite*] ...
+//     GrizzlyTests [--list] [--game <folder>] [--path-log <file>] [--record] [suite | suite.test | suite*] ...
 #include "xrCore/xrCore.h"
 
 #include "check.h"
@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <sstream>
 #include <thread>
@@ -25,8 +26,9 @@ namespace
 Test* g_first;
 std::atomic<int> g_failures{0};
 const char* g_skipped;
-std::string g_game;
+std::string g_game, g_path_log;
 bool g_record;
+bool g_scratch, g_file_system;
 } // namespace
 
 Test::Test(const char* suite_, const char* name_, void (*run_)()) : suite(suite_), name(name_), run(run_), next(g_first)
@@ -51,36 +53,41 @@ void fail(const char* file, int line, const char* expression, const char* format
 
 void skip(const char* reason) { g_skipped = reason; }
 const char* game_folder() { return g_game.empty() ? nullptr : g_game.c_str(); }
-bool mount_game()
-{
-    if (!game_folder())
-        return false;
-    static const bool mounted = [] {
-        namespace fs = std::filesystem;
-        const fs::path root = fs::temp_directory_path() / "grizzly_tests";
-        fs::create_directories(root);
-        const std::string config = (root / "fsgame.ltx").string();
-        std::ofstream(config) << "$app_data_root$ = false|false|$fs_root$|appdata\\\n"
-                              << "$arch_dir$ = false|false|" << (fs::path(game_folder()) / "database").string() << "\\\n"
-                              << "$game_data$ = true|false|$fs_root$|gamedata\\\n"
-                              << "$game_config$ = true|false|$game_data$|configs\\\n"
-                              << "$game_meshes$ = true|false|$game_data$|meshes\\\n"
-                              << "$game_anims$ = true|false|$game_data$|anims\\\n"
-                              << "$game_textures$ = true|false|$game_data$|textures\\\n"
-                              << "$game_scripts$ = true|false|$game_data$|scripts\\\n"
-                              << "$game_sounds$ = true|false|$game_data$|sounds\\\n"
-                              << "$game_levels$ = true|false|$game_data$|levels\\\n"
-                              << "$game_spawn$ = true|false|$game_data$|spawns\\\n"
-                              << "$level$ = false|false|$game_levels$\n"
-                              << "$logs$ = false|false|$app_data_root$|logs\\\n";
-        FS._initialize(config.c_str());
-        return true;
-    }();
-    return mounted;
-}
-
+const char* path_log() { return g_path_log.empty() ? nullptr : g_path_log.c_str(); }
 std::string golden_folder() { return GRIZZLY_TESTS_FOLDER "/golden"; }
 bool recording() { return g_record; }
+
+const std::string& scratch_folder()
+{
+    static const std::string folder = [] {
+        const auto path = std::filesystem::temp_directory_path() / std::format("grizzly_tests_{}", GetCurrentProcessId());
+        std::filesystem::create_directories(path);
+        return path.string();
+    }();
+    g_scratch = true;
+    return folder;
+}
+
+void start_file_system()
+{
+    if (g_file_system)
+        return;
+    g_file_system = true;
+    const std::string config = scratch_folder() + "\\fsgame.ltx";
+    std::ofstream(config, std::ios::binary) << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                               "$logs$ = false| false| $app_data_root$| logs\\\r\n"
+                                               "$game_data$ = true| false| $fs_root$| gamedata\\\r\n";
+    FS._initialize(config.c_str());
+}
+
+static void leave_nothing_behind()
+{
+    if (g_file_system)
+        FS._destroy();
+    std::error_code error;
+    if (g_scratch)
+        std::filesystem::remove_all(scratch_folder(), error);
+}
 
 void golden(const char* name, const std::string& text)
 {
@@ -104,6 +111,18 @@ void golden(const char* name, const std::string& text)
         if (has_a != has_b || a != b)
             return fail(name, line, "the golden holds", "recorded '%s', now '%s'", has_a ? a.c_str() : "<end>", has_b ? b.c_str() : "<end>");
     }
+}
+
+bool mount_game()
+{
+    if (!game_folder())
+        return skip("needs --game"), false;
+    static const bool mounted = [] {
+        start_file_system();
+        FS.append_path("$game_database$", (g_game + "\\database\\").c_str(), nullptr, true);
+        return true;
+    }();
+    return mounted;
 }
 
 static bool matches(const Test& test, const std::vector<std::string>& asked)
@@ -132,6 +151,8 @@ static int run(int argc, char** argv)
             g_record = true;
         else if (a == "--game" && i + 1 < argc)
             g_game = argv[++i];
+        else if (a == "--path-log" && i + 1 < argc)
+            g_path_log = argv[++i];
         else
             asked.push_back(a);
     }
@@ -193,6 +214,7 @@ int main(int argc, char** argv)
     Core.Initialize("GrizzlyTests", "-no_xms", false);
     const int code = tests::run(argc, argv);
     fflush(stdout);
+    tests::leave_nothing_behind();
     // (The modules' statics were never started as a game: their destructors are not run.)
     TerminateProcess(GetCurrentProcess(), UINT(code));
 }

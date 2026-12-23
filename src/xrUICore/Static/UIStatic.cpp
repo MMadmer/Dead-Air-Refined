@@ -2,6 +2,7 @@
 #include "Windows/UIWindow.h"
 #include "UIStatic.h"
 
+#include "UIQuads.h"
 #include "XML/UITextureMaster.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "Lines/UILines.h"
@@ -110,9 +111,9 @@ void CUIStatic::DrawText()
 {
     if (m_pTextControl)
     {
-        if (!fsimilar(m_pTextControl->m_wndSize.x, m_wndSize.x) || !fsimilar(m_pTextControl->m_wndSize.y, m_wndSize.y))
+        if (!fsimilar(m_pTextControl->m_wndSize.x, GetWidth()) || !fsimilar(m_pTextControl->m_wndSize.y, GetHeight()))
         {
-            m_pTextControl->m_wndSize = m_wndSize;
+            m_pTextControl->m_wndSize = GetWndSize();
             m_pTextControl->ParseText(true);
         }
 
@@ -226,47 +227,31 @@ void CUIStatic::DrawRoundedTexture(const Frect& rect)
 
     // Screen position carries straight over to a texture coordinate, so a vertex anywhere on the
     // rounded outline samples exactly what the plain quad would have sampled at that spot.
-    const auto push = [&](float x, float y)
+    const auto corner_at = [&](float x, float y) -> UIVertex
     {
         const float u = uv_lt.x + (x - lt.x) / width * (uv_rb.x - uv_lt.x);
         const float v = uv_lt.y + (y - lt.y) / height * (uv_rb.y - uv_lt.y);
-        GEnv.UIRender->PushPoint(x, y, 0.0f, color, u, v);
+        return {x, y, 0.0f, color, u, v};
     };
 
     constexpr u32 corner_segments = 6;
-    xr_vector<Fvector2> outline;
-    outline.reserve((corner_segments + 1) * 4);
+    constexpr u32 outline_size = (corner_segments + 1) * 4;
+    UIVertex outline[outline_size + 1];
 
     const Fvector2 centers[4] = { { rb.x - radius, lt.y + radius }, { rb.x - radius, rb.y - radius },
         { lt.x + radius, rb.y - radius }, { lt.x + radius, lt.y + radius } };
 
-    for (u32 corner = 0; corner < 4; ++corner)
+    for (u32 i = 0; i < outline_size; ++i)
     {
-        const float base = -PI_DIV_2 + PI_DIV_2 * float(corner);
-        for (u32 step = 0; step <= corner_segments; ++step)
-        {
-            const float angle = base + PI_DIV_2 * float(step) / float(corner_segments);
-            outline.emplace_back(Fvector2().set(
-                centers[corner].x + radius * _cos(angle), centers[corner].y + radius * _sin(angle)));
-        }
+        const u32 corner = i / (corner_segments + 1), step = i % (corner_segments + 1);
+        const float angle = -PI_DIV_2 + PI_DIV_2 * float(corner) + PI_DIV_2 * float(step) / float(corner_segments);
+        outline[i] = corner_at(centers[corner].x + radius * _cos(angle), centers[corner].y + radius * _sin(angle));
     }
+    outline[outline_size] = outline[0];
 
-    const Fvector2 center{ (lt.x + rb.x) * 0.5f, (lt.y + rb.y) * 0.5f };
-
-    GEnv.UIRender->SetShader(*GetShader());
-    GEnv.UIRender->StartPrimitive(outline.size() * 3, IUIRender::ptTriList, UI().m_currentPointType);
-
-    for (size_t i = 0; i < outline.size(); ++i)
-    {
-        const Fvector2& a = outline[i];
-        const Fvector2& b = outline[(i + 1) % outline.size()];
-
-        push(center.x, center.y);
-        push(a.x, a.y);
-        push(b.x, b.y);
-    }
-
-    GEnv.UIRender->FlushPrimitive();
+    UIQuads quads;
+    quads.Fan(corner_at((lt.x + rb.x) * 0.5f, (lt.y + rb.y) * 0.5f), outline);
+    quads.Draw(GetShader(), UI().m_currentPointType);
 }
 
 void CUIStatic::Update()

@@ -32,6 +32,9 @@
 	<string id="ui_mm_da_dlss">
 		<text>NVIDIA DLSS</text>
 	</string>
+	<string id="ui_mm_da_dlss_model">
+		<text>DLSS model</text>
+	</string>
 	<string id="ui_mm_da_xess">
 		<text>Intel XeSS</text>
 	</string>
@@ -132,6 +135,18 @@
 	</string>
 	<string id="st_opt_st_dlss_ultra_performance">
 		<text>Ultra Performance</text>
+	</string>
+	<string id="st_opt_st_dlss_model_auto">
+		<text>Automatic</text>
+	</string>
+	<string id="st_opt_st_dlss_model_k">
+		<text>K</text>
+	</string>
+	<string id="st_opt_st_dlss_model_l">
+		<text>L</text>
+	</string>
+	<string id="st_opt_st_dlss_model_m">
+		<text>M</text>
 	</string>
 	<string id="st_opt_st_xess_off">
 		<text>Off</text>
@@ -244,6 +259,12 @@
 	</string>
 	<string id="st_da_x64_video_hint_dlss">
 		<text>NVIDIA DLSS does what AMD FSR does, with the neural network of GeForce RTX cards. DLAA keeps the resolution and only anti-aliases. Replaces AMD FSR and Intel XeSS.</text>
+	</string>
+	<string id="st_da_x64_video_hint_dlss_model">
+		<text>The neural network NVIDIA DLSS runs. K is the fastest; M and L keep fine detail steadier and take longer, most of all on GeForce RTX 20 and 30. Automatic picks the one that suits the DLSS mode and the GPU.</text>
+	</string>
+	<string id="st_da_x64_video_hint_dlss_model_off">
+		<text>Works while NVIDIA DLSS is on.</text>
 	</string>
 	<string id="st_da_x64_video_hint_xess">
 		<text>Intel XeSS does what AMD FSR does, with a neural network: its own fast model on Intel Arc cards, a universal one on the others. Native AA keeps the resolution and only anti-aliases. Replaces AMD FSR and NVIDIA DLSS.</text>

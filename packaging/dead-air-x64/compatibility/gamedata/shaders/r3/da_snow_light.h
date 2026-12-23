@@ -28,6 +28,8 @@
 #define DA_SNOW_SKY_TINT float3(0.93, 1.0087, 1.12)
 #define DA_SNOW_SSS_OPACITY 0.85
 #define DA_SNOW_SSS_SHARE 0.45
+// The hue of the light in the snow and of its balance against the albedo's cast, over what the two give.
+#define DA_SNOW_SATURATION 2.0
 #define DA_SNOW_GLINT 16.0
 // About how many times the snow's diffuse light a glint pixel of gloss 1 shines (combine_1.ps: five times the
 // gloss times the light's specular over the light).
@@ -47,6 +49,7 @@ float4 da_snow_light(float4 lut_light, float3 N, float3 V, float3 L, bool glint)
 
 	float4 light = lut_light;
 	light.rgb = (lut_light.rgb * (1.0 - DA_SNOW_SSS_SHARE) + transmission * DA_SNOW_SSS_SHARE) / DA_SNOW_TINT;
+	light.rgb = Vibrance(light.rgb, DA_SNOW_SATURATION);
 
 	[branch] if (glint)
 	{

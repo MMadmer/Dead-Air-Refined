@@ -2,6 +2,8 @@
 #ifndef	common_functions_h_included
 #define	common_functions_h_included
 
+
+#include "da_light_units.h"
 #include "da_velocity.h"
 
 //	contrast function
@@ -32,12 +34,11 @@ uniform float4 da_grade_params;
 float3 da_grade( float3 c )
 {
 	[branch] if ( da_grade_params.x < 0.001f ) return c;
-	const float3 LUM = float3(0.2126f, 0.7152f, 0.0722f);
 	// how green the colour is: green above both other channels, as a share of green
 	const float g = saturate((c.g - max(c.r, c.b)) / max(c.g, 1e-4f));
 	// olive: foliage under a real camera sits toward yellow, not at the texture's pure green
 	c.r = lerp(c.r, c.g, da_grade_params.z * g);
-	const float l = dot(c, LUM);
+	const float l = dot(c, DA_LUMINANCE);
 	const float s = da_grade_params.x * lerp(1.0f, da_grade_params.y, g);
 	c = lerp(l.xxx, c, s);
 	// contrast around 0.18 linear, never below black
@@ -61,8 +62,7 @@ void tonemap( out float4 low, out float4 high, float3 rgb, float scale)
 	// are rescaled by the new-to-old luminance ratio, so proportions survive any brightness.
 	[branch] if ( da_tonemap_params.z > 0.001f )
 	{
-		const float3 LUM = float3(0.2126f, 0.7152f, 0.0722f);
-		const float  l   = dot(rgb, LUM);
+		const float  l   = dot(rgb, DA_LUMINANCE);
 		const float  lt  = (l*(1+l/fWhiteIntensitySQR)) / (l+1);
 		float3 hue = rgb * (lt / max(l, 1e-4f));
 
@@ -90,11 +90,10 @@ uniform float4 da_foliage;
 float3 da_debleach( float3 c, float k )
 {
 	[branch] if ( k < 0.001f ) return c;
-	const float3 LUM = float3(0.2126f, 0.7152f, 0.0722f);
 	const float  mx  = max(c.r, max(c.g, c.b));
 	const float  mn  = min(c.r, min(c.g, c.b));
 	const float  sat = (mx > 1e-4f) ? ((mx - mn) / mx) : 0.0f;
-	const float  bl  = saturate(dot(c, LUM)) * (1.0f - saturate(sat));
+	const float  bl  = saturate(dot(c, DA_LUMINANCE)) * (1.0f - saturate(sat));
 	return c * (1.0f - saturate(k) * bl);
 }
 
@@ -245,6 +244,7 @@ gbuffer_data gbuffer_load_geometry( float2 tc, float2 pos2d )
 	gbuffer_data gbd;
 	const float4 P = s_position.Sample( smp_nofilter, tc );
 	gbd.P = float3( P.z * ( pos2d * pos_decompression_params.zw - pos_decompression_params.xy ), P.z );
+	gbd.pixel = pos2d;
 	gbd.N = gbuf_unpack_normal( P.xy );
 	gbd.mtl = gbuf_unpack_mtl( P.w );
 	gbd.hemi = gbuf_unpack_hemi( P.w );
@@ -289,6 +289,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
 	// leftbottom   = ( -tan(fHorzFOV/2), -tan(fVertFOV/2), 1 )
 	// rightbottom	= (  tan(fHorzFOV/2), -tan(fVertFOV/2), 1 )
 	gbd.P  = float3( P.z * ( pos2d * pos_decompression_params.zw - pos_decompression_params.xy ), P.z );
+	gbd.pixel = pos2d;
 
 	// reconstruct N
 	gbd.N = gbuf_unpack_normal( P.xy );
@@ -345,6 +346,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, uint iSample )
 #endif
 
 	gbd.P		= P.xyz;
+	gbd.pixel	= tc * pos_decompression_params2.xy;
 	// the sign of the material carries the ground flag in this layout (see pack_gbuffer)
 	gbd.mtl		= abs( P.w );
 	gbd.ground	= P.w < 0.0 ? 1.0 : 0.0;

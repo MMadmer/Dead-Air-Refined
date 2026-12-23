@@ -27,33 +27,11 @@ CUIEditKeyBind::~CUIEditKeyBind()
     UI().Focus().UnregisterFocusable(this);
 }
 
-u32 CutStringByLength(CGameFont* font, LPCSTR src, pstr dst, u32 dst_size, float length)
+void CutStringByLength(CGameFont* font, LPCSTR src, pstr dst, u32 dst_size, float length)
 {
-    if (font->IsMultibyte())
-    {
-        u16 nPos = font->GetCutLengthPos(length, src);
-        VERIFY(nPos < dst_size);
-        strncpy_s(dst, dst_size, src, nPos);
-        dst[nPos] = '\0';
-        return nPos;
-    }
-    else
-    {
-        float text_len = font->SizeOf_(src);
-        UI().ClientToScreenScaledWidth(text_len);
-        VERIFY(xr_strlen(src) <= dst_size);
-        xr_strcpy(dst, dst_size, src);
-
-        while (text_len > length)
-        {
-            dst[xr_strlen(dst) - 1] = 0;
-            VERIFY(xr_strlen(dst));
-            text_len = font->SizeOf_(dst);
-            UI().ClientToScreenScaledWidth(text_len);
-        }
-
-        return xr_strlen(dst);
-    }
+    float pixel = 1.f;
+    UI().ClientToScreenScaledWidth(pixel);
+    strncpy_s(dst, dst_size, src, std::min(font->CutToWidth(length / pixel, src), dst_size - 1));
 }
 
 void CUIEditKeyBind::SetText(const char* text)

@@ -5,6 +5,7 @@
 #include "map_spot.h"
 #include "UIMap.h"
 #include "UIMapWnd.h"
+#include "xrUICore/UIQuads.h"
 #include "xrEngine/xr_input.h" //remove me !!!
 #include "xrCore/_fbox2.h"
 
@@ -564,19 +565,13 @@ void CUIMiniMap::Draw()
         return;
     }
 
-    u32 segments_count = 20;
-
-    GEnv.UIRender->SetShader(*m_UIStaticItem.GetShader());
-    GEnv.UIRender->StartPrimitive(segments_count * 3, IUIRender::ptTriList, UI().m_currentPointType);
+    constexpr u32 segments_count = 20;
 
     u32 color = m_UIStaticItem.GetTextureColor();
     float angle = GetHeading();
 
     float kx = UI().get_current_kx();
 
-    // clip poly
-    sPoly2D S;
-    S.resize(segments_count);
     float segment_ang = PI_MUL_2 / segments_count;
     float pt_radius = WorkingArea().width() / 2.0f;
     Fvector2 center;
@@ -593,31 +588,24 @@ void CUIMiniMap::Draw()
     Fvector2 m_scale_;
     m_scale_.set(float(Device.dwWidth) / UI_BASE_WIDTH, float(Device.dwHeight) / UI_BASE_HEIGHT);
 
+    // From the last point to the first: clockwise on the screen.
+    UIVertex ring[segments_count];
     for (u32 idx = 0; idx < segments_count; ++idx)
     {
-        float cosPT = _cos(segment_ang * idx + angle);
-        float sinPT = _sin(segment_ang * idx + angle);
+        const float cosPT = _cos(segment_ang * idx + angle);
+        const float sinPT = _sin(segment_ang * idx + angle);
 
-        float cosTX = _cos(segment_ang * idx);
-        float sinTX = _sin(segment_ang * idx);
+        const float cosTX = _cos(segment_ang * idx);
+        const float sinTX = _sin(segment_ang * idx);
 
-        S[idx].pt.set(pt_radius * cosPT * kx, -pt_radius * sinPT);
-        S[idx].uv.set(tt_radius * cosTX, -tt_radius * sinTX * k_tt_height);
-        S[idx].uv.add(tt_offset);
-        S[idx].pt.add(center);
-
-        S[idx].pt.x *= m_scale_.x;
-        S[idx].pt.y *= m_scale_.y;
+        ring[segments_count - 1 - idx] = {(pt_radius * cosPT * kx + center.x) * m_scale_.x,
+            (-pt_radius * sinPT + center.y) * m_scale_.y, 0.f, color, tt_radius * cosTX + tt_offset.x,
+            -tt_radius * sinTX * k_tt_height + tt_offset.y};
     }
 
-    for (u32 idx = 0; idx < segments_count - 2; ++idx)
-    {
-        GEnv.UIRender->PushPoint(S[0 + 0].pt.x, S[0 + 0].pt.y, 0, color, S[0 + 0].uv.x, S[0 + 0].uv.y);
-        GEnv.UIRender->PushPoint(S[idx + 2].pt.x, S[idx + 2].pt.y, 0, color, S[idx + 2].uv.x, S[idx + 2].uv.y);
-        GEnv.UIRender->PushPoint(S[idx + 1].pt.x, S[idx + 1].pt.y, 0, color, S[idx + 1].uv.x, S[idx + 1].uv.y);
-    }
-
-    GEnv.UIRender->FlushPrimitive();
+    UIQuads quads;
+    quads.Fan(ring[segments_count - 1], {ring, segments_count - 1});
+    quads.Draw(m_UIStaticItem.GetShader(), UI().m_currentPointType);
 
     //------------
     CUIWindow::Draw(); // draw childs

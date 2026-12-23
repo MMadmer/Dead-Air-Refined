@@ -21,6 +21,7 @@ inline CBucketList::CDataStorage(const u32 vertex_count) : TManagerDataStorage(v
     m_max_distance = typename TManagerDataStorage::Vertex::Distance(-1);
     m_min_bucket_value = typename TManagerDataStorage::Vertex::Distance(0);
     m_max_bucket_value = typename TManagerDataStorage::Vertex::Distance(1000);
+    m_search_max_value = m_max_bucket_value;
     ZeroMemory(m_buckets, BucketSize);
     m_min_bucket_id = 0;
 }
@@ -84,11 +85,11 @@ TEMPLATE_SPECIALIZATION
 inline u32 CBucketList::compute_bucket_id(typename TManagerDataStorage::Vertex& vertex) const
 {
     typename TManagerDataStorage::Vertex::Distance dist = vertex.f();
-    if (dist >= m_max_bucket_value)
+    if (dist >= m_search_max_value)
         return BucketCount - 1;
     if (dist <= m_min_bucket_value)
         return 0;
-    return u32(BucketCount * (dist - m_min_bucket_value) / (m_max_bucket_value - m_min_bucket_value));
+    return u32(BucketCount * (dist - m_min_bucket_value) / (m_search_max_value - m_min_bucket_value));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -165,6 +166,10 @@ TEMPLATE_SPECIALIZATION
 inline void CBucketList::add_opened(typename TManagerDataStorage::Vertex& vertex)
 {
     TManagerDataStorage::add_opened(vertex);
+    // The first node of a search says how far its values go. The last bucket takes what lies past the range, and is a
+    // list: a long way would have every node in it. (The width of the buckets does not change the order of the nodes.)
+    if (m_min_bucket_id == BucketCount)
+        m_search_max_value = _max(m_max_bucket_value, m_min_bucket_value + (vertex.f() - m_min_bucket_value) * 2);
     add_to_bucket(vertex, compute_bucket_id(vertex));
     verify_buckets();
 }

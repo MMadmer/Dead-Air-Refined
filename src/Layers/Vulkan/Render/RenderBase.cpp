@@ -286,6 +286,7 @@ void CRenderBase::Begin()
 
 void CRenderBase::Clear()
 {
+    UIRenderImpl.Flush();
     RCache.ClearZB(RCache.get_ZB(), 1.0f, 0);
     if (psDeviceFlags.test(rsClearBB))
     {
@@ -295,6 +296,7 @@ void CRenderBase::Clear()
 
 void CRenderBase::End()
 {
+    UIRenderImpl.Flush();
     get_imm_context().cmd_list.OnFrameEnd();
 
     // we're done with rendering
@@ -344,6 +346,7 @@ void CRenderBase::ResourcesDestroyNecessaryTextures()
 void CRenderBase::PrewarmPipelines() { HW.PrewarmPipelines(); }
 void CRenderBase::ClearTarget()
 {
+    UIRenderImpl.Flush();
     RCache.ClearRT(RCache.get_RT(), {}); // black
 }
 

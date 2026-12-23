@@ -36,13 +36,18 @@ void skip(const char* reason);
 
 // The folder given by --game, or null; the folder src/tests/golden; whether --record was given.
 const char* game_folder();
-// Opens the game's archives as they are, without its loose files, modules and user data; nothing of it is written.
-// False without --game.
-bool mount_game();
+// The file given by --path-log: the paths a game asked for (path_query_log.h).
+const char* path_log();
 std::string golden_folder();
 bool recording();
+// A folder of this run alone, removed when the run ends.
+const std::string& scratch_folder();
+// Starts the engine's file system over the scratch folder: $fs_root$ is it, $app_data_root$ and $logs$ lie in it.
+void start_file_system();
 // Compares a text with the golden of that name, or writes it when recording.
 void golden(const char* name, const std::string& text);
+// Mounts the archives of --game over the scratch folder, read only: its levels are $game_data$\levels. False without a game.
+bool mount_game();
 
 // A repeatable random sequence.
 struct Random

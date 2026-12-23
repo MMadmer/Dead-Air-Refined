@@ -51,6 +51,7 @@ bool da_streamline_active();   // slSetVulkanInfo succeeded
 std::mutex& da_streamline_serial();
 bool da_streamline_starting(); // slInit is still running: what needs its answer waits for it
 bool da_streamline_dlss();     // DLSS Super Resolution / DLAA
+bool da_streamline_rtx_20_or_30(); // the GPU is a GeForce RTX 20 or 30
 // The same without waiting: while slInit runs, what the last start with this driver answered.
 bool da_streamline_dlss_expected();
 // The render size DLSS chose for this display and quality in the last start; only while slInit runs.

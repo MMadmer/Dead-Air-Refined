@@ -143,7 +143,7 @@ public:
         SElement() = default;
         SElement(u16 id, u16 t) : type(t), elem_id(id) {}
         bool valid() const { return !collapsed && elem_id != u16(-1) && type; }
-        void center(Fvector& center) const;
+        void normal(const Fvector& point, Fvector& normal) const;
     };
     using ElementVec = xr_vector<SElement>;
 
@@ -156,12 +156,14 @@ private:
 
     void BuildState();
     void BuildTopLevel();
+    const SElement* FindElement(u16 elem_id) const;
 
 public:
     CCF_Skeleton(IGameObject* _owner);
 
     bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
-    bool _ElementCenter(u16 elem_id, Fvector& e_center);
+    // The outward normal of the bone's shape at a point of its surface.
+    bool _ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal);
     const ElementVec& _GetElements() { return elements; }
 #ifdef DEBUG
     void _dbg_refresh();

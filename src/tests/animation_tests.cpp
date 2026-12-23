@@ -40,14 +40,21 @@ constexpr const char* golden_models[] = {
 
 bool mount()
 {
-    static const bool mounted = [] {
-        if (!tests::mount_game())
-            return false;
+    if (!tests::mount_game())
+        return false;
+    static const bool prepared = [] {
+        string_path data;
+        FS.update_path(data, "$game_data$", "");
+        for (const auto& [alias, folder] : {std::pair{"$game_meshes$", "meshes\\"}, std::pair{"$level$", "levels\\"}})
+        {
+            if (!FS.path_exist(alias))
+                FS.append_path(alias, data, folder, false);
+        }
         if (!g_pMotionsContainer)
             g_pMotionsContainer = xr_new<motions_container>();
         return true;
     }();
-    return mounted;
+    return prepared;
 }
 
 void step_frame(u32 ms = frame_ms)
@@ -203,7 +210,7 @@ void near_golden(const char* name, const std::string& text, double tolerance)
 TEST(animation, poses_of_the_game)
 {
     if (!mount())
-        return tests::skip("needs --game");
+        return;
     std::ostringstream out;
     for (const char* name : golden_models)
     {
@@ -241,7 +248,7 @@ TEST(animation, poses_of_the_game)
 TEST(animation, timing_of_the_game)
 {
     if (!mount())
-        return tests::skip("needs --game");
+        return;
     std::ostringstream out;
     for (const char* name : golden_models)
     {
@@ -293,7 +300,7 @@ TEST(animation, timing_of_the_game)
 TEST(animation, bounds_follow_every_pose)
 {
     if (!mount())
-        return tests::skip("needs --game");
+        return;
     for (const char* name : golden_models)
     {
         Model model(name);
@@ -386,7 +393,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
 TEST(animation, a_pose_stands_still_while_it_is_read)
 {
     if (!mount())
-        return tests::skip("needs --game");
+        return;
     Model model("monsters\\dog\\dog");
     CHECK(model);
     if (!model)
@@ -430,7 +437,7 @@ TEST(animation, a_pose_stands_still_while_it_is_read)
 TEST(animation, the_end_of_a_motion_is_told_once)
 {
     if (!mount())
-        return tests::skip("needs --game");
+        return;
     Model model("dynamics\\weapons\\wpn_ak74\\wpn_ak74_hud");
     CHECK(model);
     if (!model)

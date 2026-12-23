@@ -11,6 +11,7 @@
 #ifndef DA_SSR_H
 #define DA_SSR_H
 
+#include "da_first_person.h"
 #include "da_material_codes.h"
 
 // x the frame (the block's pixel and the noise), y the history is valid (0/1), zw the trace size.
@@ -53,10 +54,10 @@ float3 da_ssr_view(float2 uv, float z)
 	return float3(z * (uv * pos_decompression_params2.xy * pos_decompression_params.zw - pos_decompression_params.xy), z);
 }
 
-// Leaves, blades, snow and the hands keep the cube: a sheen is not a mirror, and the HUD moves with the eye.
-bool da_ssr_skips(float z, float gloss, float mtl)
+// The sky, leaves, blades, snow and the hands keep the cube: a sheen is not a mirror, and the HUD moves with the eye.
+bool da_ssr_skips(uint2 pixel, float z, float gloss, float mtl)
 {
-	return z < 1.1f || gloss < da_ssr_gloss.x || da_is_foliage(mtl) || da_is_snowy(mtl);
+	return z < 1e-4f || gloss < da_ssr_gloss.x || da_is_foliage(mtl) || da_is_snowy(mtl) || da_first_person(int2(pixel), z);
 }
 
 #endif // DA_SSR_H

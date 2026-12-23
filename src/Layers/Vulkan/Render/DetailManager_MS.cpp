@@ -19,7 +19,7 @@
 #include "Layers/Vulkan/Deferred/da_offload.h"
 
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Render/da_wind_history.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
@@ -1065,7 +1065,7 @@ bool RenderMeshDump(CDetailManager& dm, CBackend& cmd_list, const CDetailManager
         cmd_list.set_c(cWavePrev, in.wave_prev);
         cmd_list.set_c(cDir2DPrev, in.wind_prev);
         if (cWindPrevInfo)
-            cmd_list.set_c(cWindPrevInfo, da_wind_prev().wm_active, prev_bend ? 1.f : 0.f, 0.f, 0.f);
+            cmd_list.set_c(cWindPrevInfo, float(da_environment_prev().wind.motors), prev_bend ? 1.f : 0.f, 0.f, 0.f);
         cmd_list.set_c(cObj, float(md.first_vertex), float(md.first_index), float(md.nv + md.nt * 65536), float(md.ipg));
         cmd_list.set_c(cBound, Object.bv_sphere.P.x, Object.bv_sphere.P.y, Object.bv_sphere.P.z, Object.bv_sphere.R);
         if (cPlanes)
