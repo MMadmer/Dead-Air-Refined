@@ -78,7 +78,7 @@ void da_pbr_pixel(gbuffer_data gbd)
 	da_pbr_material(gbd.mtl, gbd.set, gbd.metal, gbd.gloss, gbd.C, da_px_metal, da_px_f0_rgb, da_px_hued);
 	// An f0 without a hue exactly as lmodel.h has always taken it; one with a hue at its luminance.
 	da_px_f0 = da_px_hued ? dot(da_px_f0_rgb, DA_LUMINANCE) : da_px_f0_rgb.x;
-	da_wet_film_pixel(gbd.hemi, gbd.N, gbd.P.z);
+	da_wet_film_pixel(gbd);
 }
 
 // What turns the lights' highlight of a hued pixel from f0's luminance into its colour (combine_1.ps): Schlick per

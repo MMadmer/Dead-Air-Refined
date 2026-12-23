@@ -590,6 +590,12 @@ void CRender::Render()
         Target->mark_msaa_edges();
     }
 
+    // Every pass from here on tells the first-person pixels by it (da_first_person.h).
+    {
+        CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
+        Target->copy_depth(RCache);
+    }
+
     r_rain.sync();
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
@@ -685,10 +691,6 @@ void CRender::Render()
     // Lighting, non dependant on OCCQ
     {
         PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
-        {
-            CGpuTimerScope gpu_hud_depth(CGpuTimers::LightHudDepth);
-            Target->copy_depth_for_hud();
-        }
         render_lights(LP_normal);
     }
 

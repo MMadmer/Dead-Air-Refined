@@ -47,7 +47,8 @@ McGuire et al. 2012, as DOOM Eternal runs it (`r4_rendertarget_phase_da_mblur.cp
 - **Motion:** the motion vectors, made on every frame the option is on (`da_temporal.cpp`); without them (MSAA, the
   unpacked G-buffer) the camera's motion through the depth. Half of what moves during the shutter
   (`r__mblur_shutter` 0.5, a 180-degree shutter, a look constant) each way, at most 20 render pixels, so the blur
-  follows the frame time like a camera's. The hands and the held item (nearer than 1.1 m) blur a quarter as much.
+  follows the frame time like a camera's. The hands and the held item (told by their depth slice,
+  `da_first_person.h`) blur a quarter as much.
 - **Passes:** the half motion and the depth of every render pixel (one fetch for what follows), the longest motion of
   every 20x20 tile, of every tile and its eight neighbours.
 - **Gather** in combine_2, after TAA and the upscalers (neither sees the blur), before the depth of field, the bloom

@@ -244,6 +244,7 @@ gbuffer_data gbuffer_load_geometry( float2 tc, float2 pos2d )
 	gbuffer_data gbd;
 	const float4 P = s_position.Sample( smp_nofilter, tc );
 	gbd.P = float3( P.z * ( pos2d * pos_decompression_params.zw - pos_decompression_params.xy ), P.z );
+	gbd.pixel = pos2d;
 	gbd.N = gbuf_unpack_normal( P.xy );
 	gbd.mtl = gbuf_unpack_mtl( P.w );
 	gbd.hemi = gbuf_unpack_hemi( P.w );
@@ -288,6 +289,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
 	// leftbottom   = ( -tan(fHorzFOV/2), -tan(fVertFOV/2), 1 )
 	// rightbottom	= (  tan(fHorzFOV/2), -tan(fVertFOV/2), 1 )
 	gbd.P  = float3( P.z * ( pos2d * pos_decompression_params.zw - pos_decompression_params.xy ), P.z );
+	gbd.pixel = pos2d;
 
 	// reconstruct N
 	gbd.N = gbuf_unpack_normal( P.xy );
@@ -344,6 +346,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, uint iSample )
 #endif
 
 	gbd.P		= P.xyz;
+	gbd.pixel	= tc * pos_decompression_params2.xy;
 	// the sign of the material carries the ground flag in this layout (see pack_gbuffer)
 	gbd.mtl		= abs( P.w );
 	gbd.ground	= P.w < 0.0 ? 1.0 : 0.0;

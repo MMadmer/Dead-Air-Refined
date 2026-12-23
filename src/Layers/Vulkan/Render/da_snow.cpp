@@ -1708,7 +1708,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
         // dusting from the cover keys only while the depth model has (almost) nothing to draw
         // the glints' strength (r__snow_glint) and reach
         cmd_list.set_c("da_sn_layer", covered > 0.f ? clampr(1.f - fr.mean_depth / 0.01f, 0.f, 1.f) : 0.f, 0.3f, ps_r__snow_glint, metres_per_px);
-        cmd_list.set_c("da_sn_layer2", clampr(fr.fall.x / 0.005f, 0.f, 1.f), 30.f, 150.f, r2_hud_depth_limit);
+        cmd_list.set_c("da_sn_layer2", clampr(fr.fall.x / 0.005f, 0.f, 1.f), 30.f, 150.f, 0.f);
         cmd_list.set_c("da_sn_stain", g.stain_xf);
         cmd_list.set_c("da_snow_cover", fr.cover);
         cmd_list.set_c("da_snow_state", fr.state);
@@ -1722,10 +1722,6 @@ void da_snow_apply_layer(CBackend& cmd_list)
         cmd_list.set_c("da_snow_albedo_road", albedo(fr.albedo_road));
         cmd_list.set_c("da_snow_albedo_trees", albedo(fr.albedo_trees));
     };
-
-    // The first-person view is rasterised into the top slice of the depth range: the layer reads the depth
-    // from a copy, since the depth stays bound for the stencil test.
-    T->copy_depth(cmd_list);
 
     // pass A: the G-buffer -> scratch (accumulator, generic 1), at the render size whatever the rain left
     T->u_setrt(cmd_list, T->rt_Accumulator, T->rt_Generic_1_r, T->rt_MSAADepth);

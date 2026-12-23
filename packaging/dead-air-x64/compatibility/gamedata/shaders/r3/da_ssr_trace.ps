@@ -121,7 +121,7 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 #else
 	const float mtl = abs(s_position.Load(int3(pixel, 0)).w);
 #endif
-	[branch] if (da_ssr_skips(P.z, C.w, mtl))
+	[branch] if (da_ssr_skips(pixel, P.z, C.w, mtl))
 		return o;
 
 	const float3 n = normalize(N);

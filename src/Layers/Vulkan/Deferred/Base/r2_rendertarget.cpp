@@ -191,6 +191,7 @@ public:
             C.r_dx11Texture("s_position", r2_RT_P);
             C.r_dx11Texture("s_normal", r2_RT_N);
             C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+            C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
             C.r_dx11Texture("s_material", r2_material);
             C.r_dx11Texture("s_accumulator", r2_RT_accum);
             C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
@@ -260,6 +261,7 @@ public:
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_dx11Texture("s_material", r2_material);
         C.r_dx11Texture("s_accumulator", r2_RT_accum);
         C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
@@ -430,8 +432,8 @@ CRenderTarget::CRenderTarget()
         // The cloud deck field: 512 texels over a 6 km square is ~12 m per texel, which is
         // finer than any cloud edge the field produces. One megabyte.
         rt_cloud_map.create(r2_RT_cloud_map, 1024, 1024, gvk::FMT_A8R8G8B8, 1);
-        // Same format as the base depth so CopyResource works; the light accumulation reads
-        // it to tell first-person pixels apart (see da_hud_light.h).
+        // Same format as the base depth so CopyResource works; the passes after the G-buffer
+        // read it to tell first-person pixels apart (da_first_person.h).
         if (!options.msaa)
             rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
         // Wide gradients added to the scene, with a mask in the alpha.
