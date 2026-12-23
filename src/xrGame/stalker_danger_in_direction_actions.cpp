@@ -30,6 +30,7 @@
 #include "stalker_movement_restriction.h"
 #include "Random.hpp"
 #include "da_ai_search.h"
+#include "ai_trace.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -113,7 +114,7 @@ void CStalkerActionDangerInDirectionTakeCover::finalize() { inherited::finalize(
 CStalkerActionDangerInDirectionLookOut::CStalkerActionDangerInDirectionLookOut(CAI_Stalker* object, LPCSTR action_name)
     : inherited(object, action_name)
 {
-    m_crouch_look_out_random.seed(u32(CPU::QPC() & 0xffffffff));
+    m_crouch_look_out_random.seed(AiTrace::seed());
 }
 
 void CStalkerActionDangerInDirectionLookOut::initialize()

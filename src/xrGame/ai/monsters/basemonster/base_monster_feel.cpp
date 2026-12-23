@@ -51,7 +51,7 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
     if (dist > db().m_max_hear_dist)
         return;
 
-    // ignore sounds if not from enemies and not help sounds
+    // ignore sounds if not from enemies
     CEntityAlive* entity = smart_cast<CEntityAlive*>(who);
 
     // ignore sound if enemy drop a weapon on death
@@ -59,10 +59,7 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
         return;
 
     if (entity && (!EnemyMan.is_enemy(entity)))
-    {
-        SoundMemory.check_help_sound(eType, entity->ai_location().level_vertex_id());
         return;
-    }
 
     if ((eType & SOUND_TYPE_WEAPON_SHOOTING) == SOUND_TYPE_WEAPON_SHOOTING)
         power = 1.f;

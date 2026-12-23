@@ -106,6 +106,7 @@ void CStateAbstract::select_state(u32 new_state_id)
 {
     if (current_substate == new_state_id)
         return;
+    AiTrace::put(AiTrace::Event::State, object->ID(), new_state_id, current_substate);
     CSState* state;
 
     // если предыдущее состояние активно, завершить его

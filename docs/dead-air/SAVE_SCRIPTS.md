@@ -132,7 +132,8 @@ keeps its record as it is.
 ### 3.4 Tasks and companions in `.scoc`
 
 After every `save_state` handler has written its part and before the table is encoded
-(`CALifeStorageManager_capture_prepare_begin`), the task ids a module made and the module's
+(`CALifeStorageManager_capture_save`, or the `CALifeStorageManager_before_save` of a storage script
+a mod brings, sees the callback through first), the task ids a module made and the module's
 companion squads and NPCs are taken out (the companions script hands over its live table: a
 copy goes into the save instead) and kept as `task.manager` and `companions.actor`. On load,
 before any `load_state` handler reads the table (`CALifeStorageManager_load` sees the

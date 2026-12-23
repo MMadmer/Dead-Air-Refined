@@ -23,6 +23,7 @@ public:
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override { CInventoryItemObject::net_Export(P); }
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     CGameObject* cast_game_object() override { return this; }
     CExplosive* cast_explosive() override { return this; }
     IDamageSource* cast_IDamageSource() override { return CExplosive::cast_IDamageSource(); }

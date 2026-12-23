@@ -626,7 +626,7 @@ void CExplosive::UpdateExplosionParticles()
 
     Fmatrix ParticleMatrix = m_pExpParticle->XFORM();
     Fvector Vel;
-    Vel.sub(GO->Position(), ParticleMatrix.c);
+    Vel.sub(GO->Position(), ParticleMatrix.c).div(std::max(Device.fTimeDelta, EPS_S));
     ParticleMatrix.c.set(GO->Position());
     m_pExpParticle->UpdateParent(ParticleMatrix, Vel);
 }

@@ -34,6 +34,8 @@ inline constexpr u32 XmsKeptModules = 0x314B4D58;
 // The edits of the voxel terrains the player has been to: one chunk a level, 0x56580000|n, the level's name in front of
 // what xrVoxel writes (docs/dead-air/VOXEL_TERRAIN.md, "Saves").
 inline constexpr u32 TerrainEditsFamily = 0x56580000;
+// The state of the game's objects beside the base game's records: one chunk a component, 0x4F430000|id (save_components.h).
+inline constexpr u32 ComponentFamily = 0x4F430000;
 
 inline constexpr std::array registered{ActorAdrenaline, HelmetFilters, ArtefactOverrides, WeaponExtended,
     WeaponFouling, EnvironmentSeason, XmsNqState, AiKnowledge, AiTraits, XmsKeptModules};
@@ -45,7 +47,7 @@ consteval bool registered_ids_outside_families()
     {
         const u32 family = id & 0xFFFF0000;
         if (id != XmsNqState && (family == 0x584D0000 || family == 0x584C0000 || family == 0x584F0000 ||
-            family == 0x58450000 || family == TerrainEditsFamily))
+            family == 0x58450000 || family == TerrainEditsFamily || family == ComponentFamily))
             return false;
     }
     return true;

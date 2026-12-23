@@ -755,7 +755,7 @@ PreparedSavePtr get_prepared_save_with_retry(pcstr savedGameName)
 
 bool CSavedGameWrapper::recover_interrupted_transactions()
 {
-    if (CALifeStorageManager::save_capture_reentrant())
+    if (CALifeStorageManager::save_capture_active())
         return true;
     CALifeStorageManager::wait_for_pending_saves();
     std::lock_guard lock(saveRecoveryMutex);
@@ -804,7 +804,7 @@ bool CSavedGameWrapper::recover_interrupted_save_file_for_commit(LPCSTR main_nam
 
 bool CSavedGameWrapper::recover_interrupted_save(LPCSTR saved_game_name)
 {
-    if (CALifeStorageManager::save_capture_reentrant())
+    if (CALifeStorageManager::save_capture_active())
         return true;
     CALifeStorageManager::wait_for_pending_saves();
 
@@ -836,7 +836,7 @@ void CSavedGameWrapper::begin_async_load(LPCSTR saved_game_name)
 {
     if (!saved_game_name || !saved_game_name[0])
         return;
-    if (CALifeStorageManager::save_capture_reentrant())
+    if (CALifeStorageManager::save_capture_active())
         return;
     if (!recover_interrupted_save(saved_game_name))
         return;
@@ -1009,10 +1009,7 @@ pcstr CSavedGameWrapper::saved_game_full_name(pcstr saved_game_name, string_path
 
 bool CSavedGameWrapper::saved_game_exist(LPCSTR saved_game_name)
 {
-    const bool captureReentrant = CALifeStorageManager::save_capture_reentrant();
-    if (!captureReentrant)
-        CALifeStorageManager::wait_for_pending_saves();
-    if (captureReentrant)
+    if (CALifeStorageManager::save_capture_active())
     {
         string_path fileName;
         return FS.exist(saved_game_full_name(saved_game_name, fileName, SAVE_EXTENSION)) ||
@@ -1059,8 +1056,6 @@ bool CSavedGameWrapper::valid_saved_game(IReader& stream)
 
 bool CSavedGameWrapper::valid_saved_game(LPCSTR saved_game_name)
 {
-    if (!CALifeStorageManager::save_capture_reentrant())
-        CALifeStorageManager::wait_for_pending_saves();
     const bool captureActive = CALifeStorageManager::save_capture_active();
     if (!captureActive && !recover_interrupted_save(saved_game_name))
         return false;

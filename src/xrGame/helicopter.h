@@ -297,6 +297,7 @@ public:
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override{};
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
 

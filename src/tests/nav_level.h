@@ -79,6 +79,9 @@ public:
         CreateGraphEngines(m_level_graph->header().vertex_count());
     }
 
+    // The graph keeps the level's file open.
+    void close() { AISpaceBase::Unload(true); }
+
     CLevelGraph& graph() const { return *m_level_graph; }
 
     CCoverManager& covers()
@@ -232,10 +235,16 @@ inline void make_level(const char* name, u32 size, float late, unsigned seed)
     FS.w_close(file);
 }
 
-// The level, opened on the first request and kept while no other is asked for; null (and the test skipped) without it.
+// The level, opened on the first request and kept until another is asked for; null (and the test skipped) without it.
 inline Level* open_level(const char* name)
 {
     static Level* open;
+    static const auto close = [] {
+        if (open)
+            open->close();
+        open = nullptr;
+    };
+    [[maybe_unused]] static const bool closed_at_end = (tests::at_end(close), true);
     if (open && open->name == name)
     {
         g_ai_space = open;
@@ -244,7 +253,7 @@ inline Level* open_level(const char* name)
     string_path file;
     if (!FS.exist(file, "$game_data$", (std::string("levels\\") + name + "\\level.ai").c_str()))
         return tests::skip("the game has no such level"), nullptr;
-    // (The graph of the level before stays: a test's process is short.)
+    close();
     return open = xr_new<Level>(name);
 }
 

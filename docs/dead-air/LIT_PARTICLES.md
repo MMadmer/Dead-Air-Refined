@@ -53,7 +53,7 @@ what they crossed.
 An animated sequence (the effect's frames played at its speed: fireballs, flames, anomalies) blends into its next
 frame by the particle's progress through the current one, as DOOM Eternal's particles do, instead of stepping from
 frame to frame: a 77-frame fireball played at 39 frames a second no longer judders at 60 or 144 Hz. The particle's
-vertex carries the same corner in the next frame and the blend (`FVF::LIT_FLIP`, `ParticleEffect.cpp`); a sequence
+vertex carries the same corner in the next frame and the blend (`FVF::LIT_FLIP`, section 9); a sequence
 played backwards blends toward the frame before. Random still frames and single images take one fetch as before,
 the blending ones a second (`particle.ps`). QA: `r__particle_light 3` paints the blend over every particle (red
 toward the next frame, blue none).
@@ -81,3 +81,20 @@ Heli smoke and a storm haze 8 m ahead (the A/B against `r__particle_light 0`):
 
 A look constant, re-applied by the preset sync: `r__particle_light` (1; 0 the stock unlit particles; QA: 2 shows
 the light itself at half strength over the particles' coverage, 3 the flipbooks' blend).
+
+`r__particle_dist` (150 m; 0 is no limit): how far effects are drawn. Over the last 15 % of it an effect disappears by
+what its blend takes from the picture - its light when it is added, its coverage when it is laid over, its size with
+any other blend - and past it nothing of it is computed for the picture.
+
+## 9. The sprites
+
+The particles take steps of 33 ms (`src/xrParticles`), all effects in one stage of the frame on all threads, after the
+camera. When the stage is over every effect writes a record per particle - its place, turn, size, colour, velocity and
+moment of the flipbook on the way from its step before the last to the last one, so a frame shows the motion between
+two steps - and one record of its own: its space, its way of turning, its fade (`ParticleQuads.cpp`). One compute pass
+at the beginning of the picture, `da_particle_quads.cs`, turns them into the vertices that every pass of the frame then
+draws, the sun's shadow and the distortion among them. The vertices are the ones `particle.vs`, `particle_unlit.vs`,
+`deffer_particle.vs` and any shader of a mod for particles always read; an effect is still sorted and drawn by itself.
+
+The pass was held to the quads the processor made before it: the shader compiled as C++, 20 000 random particles over
+every combination of the effects' flags, no corner farther than 0.03 mm away.

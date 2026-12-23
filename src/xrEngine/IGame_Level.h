@@ -32,8 +32,8 @@ class IGame_Level : public IInputReceiver,
 
 protected:
     // Network interface
-    IGameObject* pCurrentEntity;
-    IGameObject* pCurrentViewEntity;
+    ObjectRef<IGameObject> pCurrentEntity;
+    ObjectRef<IGameObject> pCurrentViewEntity;
 
     // Static sounds
     xr_vector<ref_sound> Sounds_Random;
@@ -60,7 +60,7 @@ public:
 public: // deferred sound events
     struct _esound_delegate
     {
-        Feel::Sound* dest;
+        ObjectRef<Feel::Sound> dest;
         ref_sound source;
         float power;
     };
@@ -109,7 +109,6 @@ public:
 
     void SoundEvent_Register(const ref_sound& S, float range);
     void SoundEvent_Dispatch();
-    void SoundEvent_OnDestDestroy(Feel::Sound*);
 
     // Loader interface
     // ref_shader LL_CreateShader (int S, int T, int M, int C);

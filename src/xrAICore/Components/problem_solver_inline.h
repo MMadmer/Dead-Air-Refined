@@ -42,6 +42,7 @@ void CProblemSolverAbstract::setup()
 {
     m_target_state.clear();
     m_current_state.clear();
+    m_premises.reset();
     m_temp.clear();
     m_solution.clear();
     m_applied = false;
@@ -56,6 +57,15 @@ IC bool CProblemSolverAbstract::actual() const
     if (!m_actuality)
         return (false);
 
+    if (m_premises.size() != current_state().conditions().size())
+        collect_premises();
+    return m_premises.hold();
+}
+
+TEMPLATE_SPECIALIZATION
+void CProblemSolverAbstract::collect_premises() const
+{
+    m_premises.reset(current_state().conditions().size());
     // Both are sorted by the condition's id.
     const auto& ids = evaluators().keys();
     const auto& values = evaluators().values();
@@ -66,10 +76,8 @@ IC bool CProblemSolverAbstract::actual() const
             id = std::lower_bound(id, ids.end(), condition.condition());
         VERIFY(id != ids.end());
         VERIFY(*id == condition.condition());
-        if (values[id - ids.begin()]->evaluate() != condition.value())
-            return false;
+        m_premises.add(values[id - ids.begin()], condition.value());
     }
-    return true;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -164,6 +172,7 @@ IC void CProblemSolverAbstract::remove_evaluator(const condition_type& condition
         (*I).second = 0;
     }
     m_evaluators.erase(I);
+    m_premises.reset();
     m_actuality = false;
 }
 
@@ -361,6 +370,7 @@ IC void CProblemSolverAbstract::solve()
     m_actuality = true;
     m_solution_changed = true;
     m_current_state.clear();
+    m_premises.reset();
 
     // Call to ai() was replaced with GEnv.AISpace
     // XXX: looks bad!

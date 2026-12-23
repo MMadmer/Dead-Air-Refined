@@ -249,96 +249,53 @@ bool CHelmet::UseFilters() const
     return state != helmetFilterStates.end() && state->second.enabled;
 }
 
-void CHelmet::CollectFilterSaveState(xr_vector<SHelmetFilterSaveState>& result)
+xr_vector<SHelmetFilterSaveState> CHelmet::CollectFilterSaveState()
 {
-    SHelmetFilterSaveCaptureState state;
-    BeginFilterSaveCapture(state);
-    while (!ContinueFilterSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
+    xr_vector<SHelmetFilterSaveState> records;
+    if (!ai().get_alife() || (persistentHelmetFilterStates.empty() && stagedHelmetFilterStates.empty()))
+        return records;
 
-void CHelmet::BeginFilterSaveCapture(SHelmetFilterSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife() ||
-        (persistentHelmetFilterStates.empty() && stagedHelmetFilterStates.empty());
-}
-
-bool CHelmet::ContinueFilterSaveCapture(
-    SHelmetFilterSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.0f))
-        return false;
-    if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Helmet, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Helmet, nextId))
     {
         CSE_ALifeItemHelmet* serverHelmet = static_cast<CSE_ALifeItemHelmet*>(object);
         const u16 objectId = serverHelmet->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        const u32 sectionChecksum = helmet_section_checksum(serverHelmet->s_name.c_str());
+        const auto persistent = persistentHelmetFilterStates.find(serverHelmet);
+        auto staged = stagedHelmetFilterStates.find(objectId);
+        bool hasPersistentRecord = false;
+        if (persistent != persistentHelmetFilterStates.end())
         {
-            const u32 sectionChecksum = helmet_section_checksum(serverHelmet->s_name.c_str());
-            const auto persistent = persistentHelmetFilterStates.find(serverHelmet);
-            auto staged = stagedHelmetFilterStates.find(objectId);
-            bool hasPersistentRecord = false;
-            if (persistent != persistentHelmetFilterStates.end())
+            const SHelmetFilterSaveState& record = persistent->second;
+            if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
             {
-                const SHelmetFilterSaveState& record = persistent->second;
-                if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
-                {
-                    state.records.push_back(record);
-                    hasPersistentRecord = true;
-                }
-                else
-                {
-                    persistentHelmetFilterStates.erase(persistent);
-                }
+                records.push_back(record);
+                hasPersistentRecord = true;
             }
-
-            if (!hasPersistentRecord && staged != stagedHelmetFilterStates.end())
+            else
             {
-                const SHelmetFilterSaveState& record = staged->second;
-                if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
-                {
-                    state.records.push_back(record);
-                }
-                else
-                {
-                    stagedHelmetFilterStates.erase(staged);
-                }
+                persistentHelmetFilterStates.erase(persistent);
             }
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        if (!hasPersistentRecord && staged != stagedHelmetFilterStates.end())
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.0f >= budgetMilliseconds)
-                return false;
+            const SHelmetFilterSaveState& record = staged->second;
+            if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
+            {
+                records.push_back(record);
+            }
+            else
+            {
+                stagedHelmetFilterStates.erase(staged);
+            }
         }
     }
-
-    state.completed = true;
-    return true;
+    return records;
 }
 
 void CHelmet::StageFilterSaveState(const xr_vector<SHelmetFilterSaveState>& state)
