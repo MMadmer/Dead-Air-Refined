@@ -136,7 +136,9 @@ not the publisher. The index says which bytes of which package hold each file;
 the client compares it with the files it already has and asks for the rest with
 HTTP `Range` requests. The distance between the installed version and the
 released one does not matter - one version behind or twenty, the download is
-what actually differs, and nobody has to publish a patch for it.
+what actually differs, and nobody has to publish a patch for it. A publisher who
+wants less than whole files to travel adds an update pack (2.6), which may be
+missing and never replaces anything of the release.
 
 ### 2.1 Descriptor
 
@@ -165,6 +167,7 @@ madmer.agroprom_story-1.2.0.zip = 48211044, 9f86d081884c7d659a2feaa0c55ad015a3bf
 | `files` | no | Number of files in the release. When present it equals the index. |
 | `unpacked` | no | Total size of those files in bytes. When present it equals the index. |
 | `index` | yes | The file index: `<asset name>, <size in bytes>, <SHA-256 hex>`. |
+| `update_pack` | no | The update pack (2.6): `<asset name>, <size in bytes>, <SHA-256 hex>`. Read by Dead Air: Refined 1.7.0 and later; what is malformed counts as missing. |
 | `[packages]` | yes | One line per package: `<asset name> = <size in bytes>, <SHA-256 hex>`. |
 
 Two optional sections may follow: `[card]`,
@@ -176,7 +179,8 @@ module's release that is not signed by the key the catalog names. A signed
 descriptor is never edited afterwards: any changed byte breaks the signature.
 
 An asset name is 1-128 characters of `A-Z a-z 0-9 - . _` and does not start with
-a dot; a package ends with `.zip`, the index with `.files`. At most 64 packages.
+a dot; a package ends with `.zip`, the index with `.files`, the update pack with
+`.pack`. At most 64 packages.
 They are named `<id>-<version>.zip` - `<id>-<version>.partN.zip` when it
 splits a module: a package holds at most 512 MiB of files, so it stays under the
 650 MB VirusTotal takes (every package of a catalog module is scanned,
@@ -275,6 +279,30 @@ Nothing here binds the game; it says what a publisher has to get right.
   descriptor of another module - its own release would hide that module from
   its players.
 
+### 2.6 Update pack
+
+An optional asset, `<id>-<version>.pack`, named by `update_pack` of the
+descriptor: smaller ways to files of the release for a client that holds other
+versions of them. It is an addition in the terms of 2.4 - a client that does not
+know the key takes whole files out of the packages, and so does one that finds the
+pack missing, damaged or of no use.
+
+- The format is the game's own update pack ([AUTO_UPDATE.md](AUTO_UPDATE.md), *The
+  update pack*): a file packed whole with Zstandard, a patch from an older version
+  of it, or its content-defined chunks, each under the SHA-256 of what it makes.
+- `source <tag> <asset> <size>` in it names the pack of an older release of the
+  same repository, fetched from `/releases/download/<tag>/<asset>`. That is how a
+  module several versions behind arrives by a chain of patches. When that release is
+  gone, another way is taken; so nothing but the size of a download depends on it.
+- **Nothing in a pack is trusted.** A file made with it is accepted when it has the
+  size and the SHA-256 the file index names, and no other. The descriptor's
+  signature covers the index and the packages, and VirusTotal has seen the
+  packages; a pack can only lead to those same bytes.
+- `python tools\package\update_pack.py module` makes one from the new index and the
+  older ones, each with its packages beside it, proves it with the client's code
+  and prints the `update_pack` line. The line belongs to the descriptor before it is
+  signed.
+
 ## 3. Client behaviour
 
 ### 3.1 Check
@@ -302,9 +330,9 @@ A descriptor of a `schema` this game cannot read stays blocked whatever the play
 it can be read. Turning it on or off judges again every module that waited for it.
 
 For an available update the client also fetches the index and tells the player
-how much there is to download: the packed size of every file the installed
-module does not hold under the same path and size. It is an estimate - the
-update itself decides by content.
+how much there is to download: what it takes to get every file the installed
+module does not hold under the same path and size, by the ways of the update pack
+where there is one. It is an estimate - the update itself decides by content.
 
 **The same version, published again.** An author may delete a release and
 publish its version a second time with other files. Numbers cannot tell the two
@@ -340,17 +368,22 @@ module at a time and builds the complete new module in
 1. The descriptor is fetched again, and the index with it unless the one from the
    check still matches the descriptor's SHA-256.
 2. Installed files are matched by content. Every installed file whose size the
-   index names is hashed, and a file whose SHA-256 the index names is reused -
-   under whatever path the new version wants it, so a renamed or moved file
-   costs nothing. Reuse is a hard link, or a copy on a volume without them.
-3. Free disk space is checked against what is left to fetch.
-4. The rest is downloaded. Per package the needed ranges are sorted by offset,
-   ranges less than 256 KiB apart are merged into one request, and every file is
-   unpacked as it arrives and must match its size and SHA-256. A file the index
-   names more than once is fetched once. A dropped connection resumes at the
-   byte it stopped at, in the middle of a file if need be, and gives up after
-   five attempts in a row that brought nothing. A server that answers a ranged
-   request with `200` still works: the client skips what it did not ask for.
+   index names is hashed - with an update pack every installed file, since any of
+   them may be what a patch starts from - and a file whose SHA-256 the index names
+   is reused, under whatever path the new version wants it, so a renamed or moved
+   file costs nothing. Reuse is a hard link, or a copy on a volume without them.
+3. For each file that is left the way that fetches the least is chosen: its record
+   in a package, or a way of the update pack (2.6). A file the index names more than
+   once is fetched once. Free disk space is checked against what is left to fetch
+   and to write.
+4. It is downloaded and made (`src/xrContentSync/ModuleUpdate.h`, the same code the
+   update of the game runs on). Ranges less than 16 KiB apart are merged into one
+   request, and three connections fetch at a time. Every file must match its size
+   and SHA-256; one that does not is fetched once more, then taken out of its
+   package, and then the update fails. A dropped connection resumes at the byte it
+   stopped at and gives up after five attempts in a row that brought nothing. A
+   server that answers a ranged request with `200` still works: the packages are
+   then fetched whole.
 5. The staged `mod.ltx` must carry the descriptor's id and version.
 6. `modules\.staged\<id>\ready.ltx` is written last. It names the installed
    module folder the payload replaces.
@@ -358,6 +391,11 @@ module at a time and builds the complete new module in
 Files the new version no longer names are simply not carried over. Nothing above
 touches the installed module; a failure removes the staging folder and leaves the
 module as it was.
+
+What was fetched lies in `modules\.fetched\<id>\` until the update is staged, so an
+update that was cut off - by the network, by the player leaving the game - goes on
+from there as long as the release is the same. The folder holds one release at a
+time; one nobody came back to for two weeks is removed by a check.
 
 ### 3.3 Apply
 
@@ -456,6 +494,13 @@ the documents' encryption key; a new key (`official-keygen --force`) is a new ga
 released games believe only the key they carry.
 
 ## 5. QA
+
+`tools\qa\test_update_pack.py` (`--only module`) takes made-up releases of a module
+through the client's own code (`GrizzlyDelta --module`) and the release mock,
+without the game: one and two versions behind, a module that is not installed or
+that the player changed, a release without a pack, a damaged one, one that leads to
+a deleted release, a lost connection, a server without ranges, a tampered package
+and a download that is cut off and goes on.
 
 `tools\qa\mods\Run-ModsQa.ps1` builds an isolated root under `<game>\_qa\mods`,
 generates installed modules and their releases, serves them from
