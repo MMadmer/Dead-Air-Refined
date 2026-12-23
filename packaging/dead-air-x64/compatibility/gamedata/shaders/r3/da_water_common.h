@@ -192,7 +192,7 @@ float da_w_damp(float bound)
 //	raises no capillary at all and the water is a mirror, so the threshold comes off the wind and
 //	the law fades in over the next metre a second. The gust field goes in before the threshold,
 //	which is what makes cat's paws: in a light air the lulls go glassy and the tongues ripple.
-//	CEnvironment's water_mss is the same law for the wave budget and must stay so.
+//	The water service's mean_square_slope (env/Water.cpp) is the same law for the wave budget and must stay so.
 float da_w_mss(float ms, float scum, float gust)
 {
 	const float u = max(ms * gust - 0.5f, 0.0f);

@@ -32,24 +32,3 @@ void CLevelGraph::set_vertex_cover(u32 id, const u8 (&high)[4], const u8 (&low)[
     node.high = {high[0], high[1], high[2], high[3]};
     node.low = {low[0], low[1], low[2], low[3]};
 }
-
-std::pair<u32, u32> CLevelGraph::cell_vertices(int x, int z) const
-{
-    if (x < 0 || z < 0 || x >= int(m_column_length) || z >= int(m_row_length))
-        return {0, 0};
-    const CLevelVertex* const nodes = m_nodes->begin();
-    const CLevelVertex *first = nodes, *last = nodes + header().vertex_count();
-    if (!m_vertex_column_offsets.empty())
-    {
-        if (size_t(x) + 1 >= m_vertex_column_offsets.size())
-            return {0, 0};
-        last = nodes + m_vertex_column_offsets[x + 1];
-        first = nodes + m_vertex_column_offsets[x];
-    }
-    const u32 xz = u32(x) * m_row_length + u32(z);
-    first = std::partition_point(first, last, [xz](const CLevelVertex& v) { return v.position().xz() < xz; });
-    const CLevelVertex* end = first;
-    while (end != last && end->position().xz() == xz)
-        ++end;
-    return {u32(first - nodes), u32(end - nodes)};
-}

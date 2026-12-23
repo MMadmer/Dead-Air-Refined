@@ -2,12 +2,9 @@
 
 #include "xrCore/xr_types.h"
 #include "xrCore/_vector2.h"
-#include "xrCore/Text/StringConversion.hpp"
 
 class XR_NOVTABLE IGameFont
 {
-    friend class dxFontRender;
-
 public:
     enum EAligment : u8
     {
@@ -19,7 +16,6 @@ public:
     {
         fsGradient = (1 << 0),
         fsDeviceIndependent = (1 << 1),
-        fsValid = (1 << 2),
         fsMultibyte = (1 << 3),
     };
 
@@ -36,19 +32,13 @@ public:
     virtual void SetInterval(const Fvector2& v) = 0;
     virtual void SetAligment(EAligment aligment) = 0;
     virtual float SizeOf_(pcstr s) = 0;
-    virtual float SizeOf_(const xr_wide_char* wsStr) = 0;
-    virtual float SizeOf_(const char cChar) = 0; // only ANSI
     virtual float CurrentHeight_() = 0;
     virtual void OutSetI(float x, float y) = 0;
     virtual void OutSet(float x, float y) = 0;
     virtual Fvector2 GetPosition() const = 0;
     virtual void MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
         float _skip, pcstr fmt, va_list p) = 0;
-    virtual u32 smart_strlen(pcstr S) = 0;
-    virtual std::pair<u32, u32> get_actions_text_length(pcstr str) = 0; // returns count of actions plus total text size of all actions
     virtual bool IsMultibyte() const = 0;
-    virtual u16 SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, pcstr pszText) = 0;
-    virtual u16 GetCutLengthPos(float fTargetWidth, pcstr pszText) = 0;
     virtual void OutI(float _x, float _y, pcstr fmt, ...) = 0;
     virtual void Out(float _x, float _y, pcstr fmt, ...) = 0;
     virtual void OutNext(pcstr fmt, ...) = 0;

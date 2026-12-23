@@ -216,7 +216,7 @@ float CCustomOutfit::HitThroughArmor(float hit_power, s16 element, float ap, boo
     return NewHitPower;
 }
 
-bool CCustomOutfit::BonePassBullet(int boneID) { return m_boneProtection.getBonePassBullet(s16(boneID)); }
+bool CCustomOutfit::BonePassBullet(int boneID) { return m_boneProtection.getBonePassBullet(u16(boneID)); }
 void CCustomOutfit::OnMoveToSlot(const SInvItemPlace& prev)
 {
     if (m_pInventory)

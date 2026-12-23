@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "UIStaticItem.h"
+#include "UIQuads.h"
 
 #include "xrEngine/da_media.h"
 
@@ -30,7 +31,7 @@ void CUIStaticItem::SetHeadingPivot(const Fvector2& p, const Fvector2& offset, b
         uFlags.set(flFixedLTWhileHeading, FALSE);
 }
 
-void CUIStaticItem::RenderInternal(const Fvector2& in_pos)
+void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
 {
     Fvector2 pos;
     UI().ClientToScreenScaled(pos, in_pos.x, in_pos.y);
@@ -96,21 +97,11 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos)
         R = UI().ScreenFrustumLIT().ClipPoly(S, D);
     }
 
-    if (R && R->size())
-    {
-        for (u32 k = 0; k < R->size() - 2; ++k)
-        {
-            GEnv.UIRender->PushPoint(
-                (*R)[0 + 0].pt.x, (*R)[0 + 0].pt.y, 0, dwColor, (*R)[0 + 0].uv.x, (*R)[0 + 0].uv.y);
-            GEnv.UIRender->PushPoint(
-                (*R)[k + 1].pt.x, (*R)[k + 1].pt.y, 0, dwColor, (*R)[k + 1].uv.x, (*R)[k + 1].uv.y);
-            GEnv.UIRender->PushPoint(
-                (*R)[k + 2].pt.x, (*R)[k + 2].pt.y, 0, dwColor, (*R)[k + 2].uv.x, (*R)[k + 2].uv.y);
-        }
-    }
+    if (R)
+        quads.Poly(*R, dwColor);
 }
 
-void CUIStaticItem::RenderInternal(float angle)
+void CUIStaticItem::RenderInternal(float angle, UIQuads& quads)
 {
     Fvector2 ts{};
     hShader->GetBaseTextureResolution(ts);
@@ -176,18 +167,8 @@ void CUIStaticItem::RenderInternal(float angle)
 
     sPoly2D D;
     sPoly2D* R = UI().ScreenFrustum().ClipPoly(S, D);
-    if (R && R->size())
-    {
-        for (u32 k = 0; k < R->size() - 2; k++)
-        {
-            GEnv.UIRender->PushPoint(
-                (*R)[0 + 0].pt.x, (*R)[0 + 0].pt.y, 0, dwColor, (*R)[0 + 0].uv.x, (*R)[0 + 0].uv.y);
-            GEnv.UIRender->PushPoint(
-                (*R)[k + 1].pt.x, (*R)[k + 1].pt.y, 0, dwColor, (*R)[k + 1].uv.x, (*R)[k + 1].uv.y);
-            GEnv.UIRender->PushPoint(
-                (*R)[k + 2].pt.x, (*R)[k + 2].pt.y, 0, dwColor, (*R)[k + 2].uv.x, (*R)[k + 2].uv.y);
-        }
-    }
+    if (R)
+        quads.Poly(*R, dwColor);
 }
 
 //---from static-item
@@ -195,20 +176,17 @@ void CUIStaticItem::RenderInternal(float angle)
 void CUIStaticItem::Render()
 {
     VERIFY(g_bRendering);
-    GEnv.UIRender->SetShader(*hShader);
-    GEnv.UIRender->StartPrimitive(8, IUIRender::ptTriList, UI().m_currentPointType);
-    RenderInternal(vPos);
-    GEnv.UIRender->FlushPrimitive();
+    UIQuads quads;
+    RenderInternal(vPos, quads);
+    quads.Draw(hShader, UI().m_currentPointType);
 }
 
 void CUIStaticItem::Render(float angle)
 {
     VERIFY(g_bRendering);
-
-    GEnv.UIRender->SetShader(*hShader);
-    GEnv.UIRender->StartPrimitive(32, IUIRender::ptTriList, UI().m_currentPointType);
-    RenderInternal(angle);
-    GEnv.UIRender->FlushPrimitive();
+    UIQuads quads;
+    RenderInternal(angle, quads);
+    quads.Draw(hShader, UI().m_currentPointType);
 }
 
 void CUIStaticItem::CreateShader(LPCSTR tex, LPCSTR sh)

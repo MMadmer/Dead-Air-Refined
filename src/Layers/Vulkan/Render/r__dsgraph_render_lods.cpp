@@ -83,7 +83,7 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
             // The far plane clips whole trees in one frame, and the weather sets keep the fog
             // saturating only for what stands below the horizon; a crown against the sky went
             // out like a light. The last 12 % before the plane dissolve the impostor instead.
-            const float farPlane = g_pGamePersistent->Environment().CurrentEnv.far_plane;
+            const float farPlane = env::frame().weather.far_plane;
             if (farPlane > 1.f)
                 lodAlpha *= clampr((farPlane * 0.97f - dist) / (farPlane * 0.12f), 0.f, 1.f);
             int iA = iFloor(lodAlpha * 255.f);

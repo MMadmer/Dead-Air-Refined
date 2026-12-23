@@ -1,4 +1,4 @@
-; Water impact response of the procedural puddles (engine: Environment::water_hit,
+; Water impact response of the procedural puddles (engine: env::Water::Ring,
 ; Level_bullet_manager_firetrace.cpp, Explosive.cpp). Data here, mechanism in code:
 ; the material name routes the hit into the game's own bullet-x-water pair (sound,
 ; particles, no bullet-hole decal), the particle names are the game's own hit_fx set.
@@ -42,7 +42,7 @@ ring_object_velocity    = 12.0  ; impact measure of the largest ring
 ring_distance           = 45    ; metres from the camera past which feet and bodies skip the ring
 
 ; ============================================================================================
-; Optical profiles of the water itself (engine: CEnvironment's water solver, shader:
+; Optical profiles of the water itself (engine: env::Water, shader:
 ; da_water_common.h). These are inherent optical properties, not a tint: the shader runs
 ; Beer-Lambert over the path the light actually crossed, so the colour SHIFTS with depth
 ; instead of just darkening, and the same profile reads clear in the shallows and opaque in

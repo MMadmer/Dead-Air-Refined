@@ -3,32 +3,31 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
-float SBoneProtections::getBoneProtection(s16 bone_id) const
+namespace
 {
-    const auto it = m_bones_koeff.find(bone_id);
-    if (it != m_bones_koeff.end())
-        return it->second.koeff;
+// A line about a bone the model lacks says nothing about the model.
+u16 named_bone(IKinematics& kinematics, const shared_str& section, const shared_str& name)
+{
+    const u16 bone = kinematics.LL_BoneID(name);
+#ifdef DEBUG
+    if (bone == BI_NONE)
+        Msg("! [%s] protects the bone [%s], which the model lacks", section.c_str(), name.c_str());
+#endif
+    return bone;
+}
+} // namespace
 
-    return m_bones_koeff[BI_NONE].koeff;
+SBoneProtections::BoneProtection SBoneProtections::of(u16 bone_id) const
+{
+    auto it = m_bones_koeff.find(bone_id);
+    if (it == m_bones_koeff.end())
+        it = m_bones_koeff.find(BI_NONE);
+    return it != m_bones_koeff.end() ? it->second : BoneProtection{};
 }
 
-float SBoneProtections::getBoneArmor(s16 bone_id) const
-{
-    const auto it = m_bones_koeff.find(bone_id);
-    if (it != m_bones_koeff.end())
-        return it->second.armor;
-
-    return m_bones_koeff[BI_NONE].armor;
-}
-
-bool SBoneProtections::getBonePassBullet(s16 bone_id) const
-{
-    const auto it = m_bones_koeff.find(bone_id);
-    if (it != m_bones_koeff.end())
-        return it->second.BonePassBullet;
-
-    return m_bones_koeff[BI_NONE].BonePassBullet;
-}
+float SBoneProtections::getBoneProtection(u16 bone_id) const { return of(bone_id).koeff; }
+float SBoneProtections::getBoneArmor(u16 bone_id) const { return of(bone_id).armor; }
+bool SBoneProtections::getBonePassBullet(u16 bone_id) const { return of(bone_id).BonePassBullet; }
 
 void SBoneProtections::reload(const shared_str& bone_sect, IKinematics* kinematics)
 {
@@ -79,17 +78,8 @@ void SBoneProtections::reload(const shared_str& bone_sect, IKinematics* kinemati
         {
             m_bones_koeff[BI_NONE] = BP;
         }
-        else
-        {
-            if (!kinematics)
-                continue;
-
-            s16 bone_id = kinematics->LL_BoneID(name);
-            // TODO: fix that warning
-            // warning: result of comparison of constant 65535 with expression of type 's16' (aka 'short') is always true
-            R_ASSERT2(BI_NONE != bone_id, name.c_str());
+        else if (const u16 bone_id = named_bone(*kinematics, bone_sect, name); bone_id != BI_NONE)
             m_bones_koeff.emplace(bone_id, BP);
-        }
     }
 }
 
@@ -117,14 +107,8 @@ void SBoneProtections::add(const shared_str& bone_sect, IKinematics* kinematics)
             BP.koeff += (float)atof(_GetItem(value.c_str(), 0, buffer));
             BP.armor += (float)atof(_GetItem(value.c_str(), 1, buffer));
         }
-        else
+        else if (const u16 bone_id = named_bone(*kinematics, bone_sect, name); bone_id != BI_NONE)
         {
-            if (!kinematics)
-                continue;
-            s16 bone_id = kinematics->LL_BoneID(name);
-            // TODO: fix that warning
-            // warning: result of comparison of constant 65535 with expression of type 's16' (aka 'short') is always true
-            R_ASSERT2(BI_NONE != bone_id, name.c_str());
             BoneProtection& BP = m_bones_koeff[bone_id];
             BP.koeff += (float)atof(_GetItem(value.c_str(), 0, buffer));
             BP.armor += (float)atof(_GetItem(value.c_str(), 1, buffer));

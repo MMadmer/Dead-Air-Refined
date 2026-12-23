@@ -99,10 +99,9 @@ float3 rt_grade( float3 c, RtShade s )
 {
 	[branch] if ( s.grade.x < 0.001f )
 		return c;
-	const float3 LUM = float3( 0.2126f, 0.7152f, 0.0722f );
 	const float g = saturate( ( c.g - max( c.r, c.b ) ) / max( c.g, 1e-4f ) );
 	c.r = lerp( c.r, c.g, s.grade.z * g );
-	const float l = dot( c, LUM );
+	const float l = dot( c, DA_LUMINANCE );
 	const float k = s.grade.x * lerp( 1.0f, s.grade.y, g );
 	c = lerp( l.xxx, c, k );
 	return max( 0.0f, ( c - 0.18f ) * s.grade.w + 0.18f );
@@ -116,8 +115,7 @@ float3 rt_tonemap( float3 rgb, float scale, RtShade s )
 	float3 tm = ( rgb * ( 1.0f + rgb / white2 ) ) / ( rgb + 1.0f );
 	[branch] if ( s.tonemap.z > 0.001f )
 	{
-		const float3 LUM = float3( 0.2126f, 0.7152f, 0.0722f );
-		const float l = dot( rgb, LUM );
+		const float l = dot( rgb, DA_LUMINANCE );
 		const float lt = ( l * ( 1.0f + l / white2 ) ) / ( l + 1.0f );
 		float3 hue = rgb * ( lt / max( l, 1e-4f ) );
 		hue = lerp( hue, lt.xxx, pow( saturate( lt ), max( s.tonemap.w, 1.0f ) ) );
@@ -193,7 +191,8 @@ float rt_lamp_att( float x2, float4 falloff )
 }
 
 // The diffuse light a lamp gives a point with no shadow, as the light volumes give it (lmodel.h plight_local: the
-// falloff, the cosine, LIGHT_MUL1; a torch's beam, another spot's cone with a soft rim in place of its projector).
+// falloff, the cosine, DA_LIGHT_DIFFUSE; a torch's beam, another spot's cone with a soft rim in place of its
+// projector).
 float3 rt_lamp_light( RtLight L, float3 p, float3 n, float4 falloff )
 {
 	const float3 to_lamp = L.pos.xyz - p;
@@ -202,7 +201,7 @@ float3 rt_lamp_light( RtLight L, float3 p, float3 n, float4 falloff )
 	[branch] if ( x2 >= 1.0f )
 		return 0.0f;
 	const float3 dir = to_lamp * rsqrt( max( d2, 1e-6f ) );
-	float k = saturate( dot( n, dir ) ) * rt_lamp_att( x2, falloff ) * 0.7f;
+	float k = saturate( dot( n, dir ) ) * rt_lamp_att( x2, falloff ) * DA_LIGHT_DIFFUSE;
 	[branch] if ( frac( L.color.w * 0.5f ) > 0.25f )
 	{
 		const float c = dot( -dir, L.dir.xyz );
@@ -290,7 +289,7 @@ RtHitSurface rt_hit_surface( RtGeometry g, RtInstance inst, RtTriangle t, float2
 float3 rt_hit_light( RtHitSurface h, float sun_visibility, float3 lamps, float4 cached, RtShade s, TextureCube env0,
 	TextureCube env1, RtView v )
 {
-	const float3 sun = s.sun_color.rgb * saturate( dot( h.normal, v.sun.xyz ) ) * sun_visibility;
+	const float3 sun = s.sun_color.rgb * ( DA_LIGHT_DIFFUSE * saturate( dot( h.normal, v.sun.xyz ) ) * sun_visibility );
 	const float3 e0 = env0.SampleLevel( rt_linear_clamp, h.normal, 0 ).rgb;
 	const float3 e1 = env1.SampleLevel( rt_linear_clamp, h.normal, 0 ).rgb;
 	float3 env_d = s.env_color.rgb * lerp( e0, e1, s.env_color.w );

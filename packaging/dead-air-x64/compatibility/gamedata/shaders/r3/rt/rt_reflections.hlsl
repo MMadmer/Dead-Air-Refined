@@ -78,7 +78,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float t = traced ? skipped + h.t : refl.x;
 
 	// What the frame shows in the ray's way, up to just short of the traced hit (judged below).
-	const float3 seen_at = rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t, id.xy );
+	const float3 seen_at = rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t, da_ign( float2( id.xy ) ) );
 
 	float3 color = 0.0f;
 	float alpha = 0.0f;

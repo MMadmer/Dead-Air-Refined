@@ -86,14 +86,14 @@ EDaIce da_ice_at(const Fvector& p, float* strength)
         *strength = 0.f;
     if (!da_climate_enabled() || !g_pGamePersistent)
         return da_ice_none;
-    const CEnvironment& env = g_pGamePersistent->Environment();
-    const float cover = env.ice_at(p);
+    const env::WaterMap& water = *env::frame().water.map;
+    const float cover = water.IceAt(p);
     // Under half the cover it is water (the front's outer half, as water.ps draws it).
     if (cover <= 0.5f)
         return da_ice_none;
     if (da_ice_in_hole(p))
         return da_ice_none;
-    const float h = da_climate_ice_strength(cover, env.water_flowing_at(p));
+    const float h = da_climate_ice_strength(cover, water.FlowingAt(p));
     if (strength)
         *strength = h;
     const SDaIceCfg& cfg = da_ice_cfg();
