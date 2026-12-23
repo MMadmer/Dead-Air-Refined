@@ -1360,11 +1360,13 @@ public:
 private:
     // A list's record of one resource. Its subresources lie in m_first / m_current / m_touched from `base` on:
     // the first access of each (the list's entry requirement), its state now, and 0 untouched, 1 only read in the
-    // entry layout, 2 transitioned or written.
+    // entry layout, 2 transitioned or written. A resource that is only ever read whole - nearly every texture - has none
+    // of that (`base` is kWhole): `onlyRead` and what goes with it say everything.
     struct Local
     {
+        static constexpr u32 kWhole = ~0u;
         Resource* resource = nullptr;
-        u32 base = 0;
+        u32 base = kWhole;
         u32 count = 0;
         // Every subresource has only been read, in `layout`, by at least `stages` and `access`.
         bool onlyRead = false;
@@ -1375,6 +1377,10 @@ private:
     Local& LocalOf(Resource* resource, u32 count);
     // A read the record already covers whole.
     static bool Covered(const Local& local, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
+    // A read of all of a resource that is not split: true when the record took it in.
+    static bool ReadWhole(Local& local, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
+    // Gives every subresource a record of its own.
+    void Split(Local& local);
     // Sets `onlyRead` and what goes with it from the subresources.
     void Summarize(Local& local);
     // One subresource of a list's record.

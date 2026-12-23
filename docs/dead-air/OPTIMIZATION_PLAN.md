@@ -629,3 +629,79 @@ GPU as the limit that shows as waiting, not as frames: 48.7 FPS without these th
 **Traps of the measurement.** The snow cover differs from load to load of the same save: 1 ms of GPU, -2 FPS, so read
 `snow_prep` in the `[gpu]` line before believing a difference. A long session throttles the laptop: compare builds
 alternating, on the same minute, not against an hour-old number.
+
+## Stage 9 - the whole engine at once (December 2026)
+
+Everything before this was a change inside the architecture of 2007. This stage changed the architecture: one program
+instead of eighteen libraries, one platform, today's language, containers and threading, and no code nobody runs. The
+measure is the processor's time of a frame and the process's memory, not the frame rate: at the player's settings the
+card is the limit, and a frame that costs the processor less leaves the card's driver, the scripts and a weaker
+processor more room.
+
+| | before | after |
+|---|---|---|
+| processor, a frame of the game thread (`l01_escape`, 1440p, Extreme, RTX Ultra) | 9.6-10.4 ms | 6.7-6.9 ms |
+| the engine's own heap in play | 1094 MiB | 698 MiB |
+| the heap's peak while a level loads | 5278 MiB | 1983 MiB |
+| committed at most by the process | 9775 MiB | 7318 MiB |
+| the program | 18 libraries and an executable, 34.7 MB | one executable, 24.9 MB |
+
+**The program.** All modules are linked into `xrEngine.exe`. A call between them was a call through an import table that
+no optimiser crossed; link-time code generation sees them all now, and the exports - eleven thousand decorated names -
+are gone. What scripts call is registered in Lua and did not change. The Release program is laid out by a profile
+(`tools/build/train_profile.ps1`): two runs of a scenario over two saves say which branches are taken and which
+functions stand together. The counters are the fast ones (`/FASTGENPROFILE`): with the exact ones sixteen threads fight
+over the same lines of the cache and a level loads for seven minutes instead of forty seconds. `pgomgr /summary` over
+the profile lists every function by the instructions it ran, a better map of what to look at than any sampler; it found
+three of the points below. The linker writes into the profile it reads, so it works on a copy: otherwise every build
+would link again.
+
+**Removed:** other platforms and compilers, multiplayer, the level editors' hooks, Direct3D (its own stage), Loki, the
+fallback paths of old instruction sets that no x64 processor lacks, three XML layers over one parser.
+
+**Threads.** One task manager with a queue a worker, waits on addresses instead of kernel objects, and the engine's
+locks over `SRWLOCK`. A parallel loop costs no allocation.
+
+**Containers.** Hash maps are open-addressed (`xr_flat_hash_map`), small ordered maps are sorted vectors, delegates are
+two pointers without a heap, interned strings lie in blocks. A map whose order a script or a save can see kept its order.
+The containers' allocator had a `construct` and a `destroy` of its own, so every copy and every end of a vector went
+element by element, a billion times in four minutes; without them the library copies plain memory.
+
+The allocator (mimalloc) keeps no statistics and takes no samples: nothing reads them.
+
+**The file system's index** is one sorted table with the names in one block; it was a tree of heap nodes, a string each.
+
+**Memory.** What an object owned for its rarest case is made by its first use: the path searches' tables, the module
+composer's cross tables, the ini of an object without custom data (520 bytes of path in every one). What only the load
+needs goes after it: the level graph's builders, the ground's and the snow's working grids, the upload pages, the
+interface's off-screen targets, the loading screen's pictures, XeSS when it is not the upscaler.
+
+- *The visited nodes of a path search* are a hash table of 128 thousand slots, invalidated by the search's number. It was
+  an array over every node of the level, twelve megabytes for each of the ten engines, and a search touches a few
+  thousand of them all over it.
+- *The SpeedTree models* are made into their meshes by the task that reads them and streamed into the shared buffers. All
+  105 were read, then all packed, then joined, then copied for the upload: five gigabytes at the peak of a load for the
+  720 MB that reach the card.
+
+**Collision.** The tree over a level's triangles was a library of 2001 (OPCODE): two branches a node, forty bytes each,
+two pointers among them. It is the engine's own now (`xrCDB_tree.h`): four branches a node, their boxes on an 8-bit grid
+in one line of the cache, tested four at a time, the closest first for the nearest hit. A ray over 1.5 million triangles
+takes 3.1 us instead of 7.5, the tree 43 MB instead of 57. The answers were held to the old tree's (every hit of
+120,000 rays is the same triangle, but for faces that lie in each other) and to every triangle tested one by one (boxes,
+frustums). It is built in parallel in under a tenth of a second, so the cache of built trees on the disk - 230 MB a
+level, read and summed at every load - is gone, and the engine takes the player's old one away.
+
+**Command recording.** A list keeps one record for a texture it only reads, instead of one for every mip and layer, and
+hands one requirement to the main list. A path search looks up its worker's access mask once, not at every neighbour.
+
+**The game's Lua binding.** A bound function's record went from a tree of heap objects to one block, and a call that
+throws nothing sets up nothing.
+
+**Not done, on purpose.**
+- *AVX2 paths.* The build stays SSE2 (`PROJECT_RULES.md`: no processor that ran the game is dropped), and run-time
+  dispatch costs a file and a flag, but no engine function holds more than 0.7 % of the processor's time: the
+  driver and command recording do. There is nothing for a second code path to win.
+- *Compressing the game's textures.* 6.35 GB of the content are ours and lie uncompressed in the archives; zstd would
+  take about 1.9 GB off the disk, cost every load the unpacking and every player the download again.
+- *The driver's mirror of video memory.* The process's commit counts every device-local allocation of an NVIDIA card a
+  second time. It is not memory in use (a bare Vulkan program shows the same), and no device setting changes it.

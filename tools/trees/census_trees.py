@@ -368,21 +368,22 @@ def hint_of(name):
 
 def live_log_parity(path, kinds, shrub_kinds, max_top):
     """The engine's own counts in a game log (da_shrubs.cpp collect_placements: '[shrubs] <n> FLODs of tree parts,
-    <m> stock bushes of the data (..), <k> kept stock (oversize)', the level named by the caches loaded before it)
+    <m> stock bushes of the data (..), <k> kept stock (oversize)', the level named by the snow's line of the same load)
     against the same counts from this census."""
     if not path or not os.path.exists(path):
         return 'no game log'
     cls = {int(k, 16): v.split(',')[0].strip() for k, v in shrub_kinds.items()}
-    found, level = set(), None
-    pat = re.compile(r'\[shrubs\] (\d+) FLODs of tree parts, (\d+) stock bushes of the data \(\d+ placements\), '
+    found, counts = set(), None
+    pat = re.compile(r'\[shrubs\] (\d+) FLODs of tree parts, (\d+) stock bushes of the data \(\d+ place\w+\), '
                      r'(\d+) kept stock')
     with open(path, encoding='cp1251', errors='replace') as f:
         for line in f:
-            m = re.search(r'(?:cdb_cache|levels)[\\/]([a-z0-9_]+)[\\/]', line)
-            if m:
-                level = m.group(1)
-            m = pat.search(line)
-            if not m or level not in FLODS:
+            counts = pat.search(line) or counts
+            named = re.search(r'\[snow\] (\w+): \d+ x', line)
+            if not named or not counts:
+                continue
+            m, level, counts = counts, named.group(1), None
+            if level not in FLODS:
                 continue
             known = oversize = 0
             for kk, k in kinds.items():

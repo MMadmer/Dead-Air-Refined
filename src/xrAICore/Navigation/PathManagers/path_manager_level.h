@@ -31,6 +31,7 @@ protected:
     float m_sqr_distance_xz;
     float m_distance_xz;
     _Graph::CLevelVertex* best_node;
+    const xr_vector<bool>* m_access_mask; // of the worker the search runs on
 
 public:
     using const_iterator = typename inherited::const_iterator;

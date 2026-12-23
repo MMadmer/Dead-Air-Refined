@@ -116,7 +116,7 @@ function New-QaRoot {
     }
     New-Item -ItemType Junction -Path (Join-Path $qaRoot 'database') -Target (Join-Path $GameRoot 'database') | Out-Null
     Copy-Item -LiteralPath (Join-Path $GameRoot 'fsgame.ltx') -Destination (Join-Path $qaRoot 'fsgame.ltx') -Force
-    foreach ($cache in @('shaders_cache', 'shaders_cache_grizzly', 'shaders_cache_oxr', 'cdb_cache', 'render-hardware.cache')) {
+    foreach ($cache in @('shaders_cache', 'shaders_cache_grizzly', 'shaders_cache_oxr', 'render-hardware.cache')) {
         $source = Join-Path $GameRoot "appdata\$cache"
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $qaAppData -Recurse -Force }
     }

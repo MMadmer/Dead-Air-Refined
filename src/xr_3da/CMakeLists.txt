@@ -35,7 +35,6 @@ set(_program_modules
 # hardly ever runs. xr_3da_counted is the same program with counters in it; tools/build/train_profile.ps1 plays with it and
 # writes the profile. A tree without one builds the program as the compiler guesses it.
 set(XRAY_PROFILE "${CMAKE_SOURCE_DIR}/build/profile/xrEngine.pgd")
-cmake_path(NATIVE_PATH XRAY_PROFILE _profile)
 set(_counts "${CMAKE_BINARY_DIR}/counted/Release/xrEngine.pgd")
 cmake_path(NATIVE_PATH _counts _counts)
 
@@ -50,10 +49,19 @@ set_target_properties(xr_3da_counted PROPERTIES
     EXCLUDE_FROM_ALL TRUE
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/counted"
 )
-target_link_options(xr_3da_counted PRIVATE "/GENPROFILE:PGD=${_counts}")
+# (The fast counters: no interlocked additions and one set of them a function. With the exact ones a load on every core
+# fought over the same lines of the cache for minutes.)
+target_link_options(xr_3da_counted PRIVATE "/FASTGENPROFILE:PGD=${_counts}")
 
 if (EXISTS "${XRAY_PROFILE}")
-    target_link_options(xr_3da PRIVATE "$<$<CONFIG:Release>:/USEPROFILE:PGD=${_profile}>")
+    # (The linker writes into the profile it reads: it gets a copy, or every build would link again.)
+    set(_used "${CMAKE_BINARY_DIR}/xrEngine.pgd")
+    cmake_path(NATIVE_PATH _used _used)
+    add_custom_command(TARGET xr_3da PRE_LINK
+        COMMAND "$<$<CONFIG:Release>:${CMAKE_COMMAND};-E;copy;${XRAY_PROFILE};${_used}>"
+        COMMAND_EXPAND_LISTS VERBATIM
+    )
+    target_link_options(xr_3da PRIVATE "$<$<CONFIG:Release>:/USEPROFILE:PGD=${_used}>")
     set_property(TARGET xr_3da APPEND PROPERTY LINK_DEPENDS "$<$<CONFIG:Release>:${XRAY_PROFILE}>")
 else()
     message(STATUS "Profile of the game at work: none, see tools/build/train_profile.ps1")

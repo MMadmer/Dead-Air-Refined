@@ -29,27 +29,31 @@ $tools = Split-Path $msvc
 
 $runtime = Join-Path $Rig 'pgort140.dll'
 Copy-Item -LiteralPath (Join-Path $tools 'pgort140.dll') -Destination $runtime -Force
-Get-ChildItem -LiteralPath $Rig -Filter 'xrEngine!*.pgc' | Remove-Item -Force
+Get-ChildItem -LiteralPath $Rig, $counted -Filter '*.pgc' | Remove-Item -Force
+$merged = Join-Path $counted 'xrEngine.pgd'
 try {
     foreach ($save in $Saves) {
         & (Join-Path $root 'tools\qa\stand\Invoke-Stand.ps1') -Name "training-$save" -Scenario profile_training -Save $save `
             -Seconds $Seconds -Bin $counted -ExtraArgs '-always_active -prefetch' -PreCommands 'rs_always_active on;rs_v_sync off'
-    }
-    $counts = @(Get-ChildItem -LiteralPath $Rig -Filter 'xrEngine!*.pgc')
-    if ($counts.Count -lt $Saves.Count) {
-        throw "$($Saves.Count) runs left $($counts.Count) sets of counters: a run did not end by itself, see its log."
+        # The counters are written as the process ends: they go to the program's folder before the next run.
+        $count = $null
+        for ($wait = 0; $wait -lt 20 -and -not $count; $wait++) {
+            $count = Get-ChildItem -LiteralPath $Rig -Filter 'xrEngine!*.pgc' | Select-Object -First 1
+            if (-not $count) { Start-Sleep -Seconds 1 }
+        }
+        if (-not $count) { throw "The run of $save left no counters: it did not end by itself, see its log." }
+        Move-Item -LiteralPath $count.FullName -Destination (Join-Path $counted "$save.pgc") -Force
     }
 
-    $merged = Join-Path $counted 'xrEngine.pgd'
     & (Join-Path $tools 'pgomgr.exe') /clear $merged
-    foreach ($count in $counts) {
-        & (Join-Path $tools 'pgomgr.exe') /merge $count.FullName $merged
-        if ($LASTEXITCODE -ne 0) { throw "pgomgr refused $($count.Name)." }
+    foreach ($save in $Saves) {
+        & (Join-Path $tools 'pgomgr.exe') /merge (Join-Path $counted "$save.pgc") $merged
+        if ($LASTEXITCODE -ne 0) { throw "pgomgr refused the counters of $save." }
     }
-    & (Join-Path $tools 'pgomgr.exe') /summary $merged | Select-Object -First 40
+    $summary = & (Join-Path $tools 'pgomgr.exe') /summary $merged
+    $summary | Select-Object -First 40
     New-Item -ItemType Directory -Force -Path (Split-Path $profile) | Out-Null
     Copy-Item -LiteralPath $merged -Destination $profile -Force
 } finally {
     Remove-Item -LiteralPath $runtime -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $Rig -Filter 'xrEngine!*.pgc' | Remove-Item -Force
 }

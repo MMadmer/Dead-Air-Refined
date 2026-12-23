@@ -25,6 +25,7 @@ IC void CLevelPathManager::setup(const _Graph* _graph, _DataStorage* _data_stora
     inherited::setup(_graph, _data_storage, _path, _start_node_index, _goal_node_index, parameters);
     m_distance_xz = this->graph->header().cell_size();
     m_sqr_distance_xz = _sqr(this->graph->header().cell_size());
+    m_access_mask = &this->graph->access_mask();
 }
 
 TEMPLATE_SPECIALIZATION
@@ -80,7 +81,7 @@ TEMPLATE_SPECIALIZATION
 IC bool CLevelPathManager::is_accessible(const _index_type& vertex_id) const
 {
     VERIFY(this->graph);
-    return (this->graph->is_accessible(vertex_id));
+    return this->graph->valid_vertex_id(vertex_id) && (*m_access_mask)[vertex_id];
 }
 
 TEMPLATE_SPECIALIZATION

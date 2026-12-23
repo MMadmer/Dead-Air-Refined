@@ -304,12 +304,9 @@ StateTracker::Local& StateTracker::LocalOf(Resource* resource, u32 count)
         if (l.count != count)
         {
             // (A resource has one number of subresources: a record of another is not this resource's.)
-            l.base = u32(m_touched.size());
+            l = Local{};
+            l.resource = resource;
             l.count = count;
-            l.onlyRead = false;
-            m_first.resize(l.base + count);
-            m_current.resize(l.base + count);
-            m_touched.resize(l.base + count, 0);
         }
         return l;
     }
@@ -331,12 +328,30 @@ StateTracker::Local& StateTracker::LocalOf(Resource* resource, u32 count)
     m_slots[at] = u32(m_locals.size()) + 1;
     Local& l = m_locals.emplace_back();
     l.resource = resource;
-    l.base = u32(m_touched.size());
     l.count = count;
-    m_first.resize(l.base + count);
-    m_current.resize(l.base + count);
-    m_touched.resize(l.base + count, 0);
     return l;
+}
+
+void StateTracker::Split(Local& l)
+{
+    l.base = u32(m_touched.size());
+    const size_t end = size_t(l.base) + l.count;
+    const ImageState read{l.layout, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, l.stages, l.access};
+    m_first.resize(end, read);
+    m_current.resize(end, read);
+    m_touched.resize(end, l.onlyRead ? 1 : 0);
+}
+
+bool StateTracker::ReadWhole(Local& l, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access)
+{
+    if (IsWriteAccess(access) || (l.onlyRead && layout != l.layout && layout != VK_IMAGE_LAYOUT_UNDEFINED))
+        return false;
+    if (!l.onlyRead)
+        l.layout = layout;
+    l.onlyRead = true;
+    l.stages |= stages;
+    l.access |= access;
+    return true;
 }
 
 bool StateTracker::Covered(const Local& l, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access)
@@ -429,6 +444,12 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
         local = &LocalOf(r, count);
         if (Covered(*local, layout, stages, access))
             return;
+        if (local->base == Local::kWhole)
+        {
+            if (whole && ReadWhole(*local, layout, stages, access))
+                return;
+            Split(*local);
+        }
     }
     for (u32 layer = range.firstLayer; layer < range.firstLayer + range.layerCount && layer < layers; ++layer)
     {
@@ -488,6 +509,12 @@ bool StateTracker::RequireBuffer(Resource* r, VkPipelineStageFlags2 stages, VkAc
     Local& l = LocalOf(r, 1);
     if (Covered(l, VK_IMAGE_LAYOUT_UNDEFINED, stages, access))
         return false;
+    if (l.base == Local::kWhole)
+    {
+        if (ReadWhole(l, VK_IMAGE_LAYOUT_UNDEFINED, stages, access))
+            return false;
+        Split(l);
+    }
     const bool barrier = Access(l, 0, VK_IMAGE_LAYOUT_UNDEFINED, stages, access, src, srcAccess, old);
     Summarize(l);
     return barrier;
@@ -497,6 +524,20 @@ void StateTracker::Harvest(std::vector<CommandList::Requirement>& out)
 {
     for (const Local& l : m_locals)
     {
+        if (l.base == Local::kWhole)
+        {
+            if (!l.onlyRead)
+                continue;
+            CommandList::Requirement& req = out.emplace_back();
+            req.resource = l.resource;
+            req.subresource = ~0u;
+            req.layout = l.layout;
+            req.stages = l.stages;
+            req.access = l.access;
+            req.last = ImageState{l.layout, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, l.stages, l.access};
+            req.written = false;
+            continue;
+        }
         const u8* touched = m_touched.data() + l.base;
         const ImageState* first = m_first.data() + l.base;
         const ImageState* current = m_current.data() + l.base;

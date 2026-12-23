@@ -618,10 +618,14 @@ struct BbCell
 Fvector view_dir(u32 f) { return Fvector{std::sin(0.25f * PI * float(f)), 0.f, std::cos(0.25f * PI * float(f))}; }
 Fvector view_right(u32 f) { return Fvector{std::cos(0.25f * PI * float(f)), 0.f, -std::sin(0.25f * PI * float(f))}; }
 
-// The 3x3 of a transform: its determinant.
 // A triangle's area in texture coordinates within the texture's square (the part the leaf's texture can cover).
 float square_area(const float (&uv)[3][2])
 {
+    // (Nearly every one lies in the square whole.)
+    const auto within = [](const float (&p)[2]) { return p[0] >= 0.f && p[0] <= 1.f && p[1] >= 0.f && p[1] <= 1.f; };
+    if (within(uv[0]) && within(uv[1]) && within(uv[2]))
+        return 0.5f * std::abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]));
+
     float a[10][2], b[10][2];
     u32 n = 3;
     for (u32 k = 0; k < 3; ++k)
@@ -654,6 +658,7 @@ float square_area(const float (&uv)[3][2])
     return 0.5f * std::abs(area);
 }
 
+// The 3x3 of a transform: its determinant.
 float det3(const Fmatrix& m)
 {
     Fvector c;

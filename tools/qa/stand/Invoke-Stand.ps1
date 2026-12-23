@@ -98,9 +98,12 @@ try {
         Stop-Process -Id $engine.ProcessId -Force -ErrorAction SilentlyContinue
         Wait-Process -Id $engine.ProcessId -Timeout 15 -ErrorAction SilentlyContinue
     }
-    $rigLog = Join-Path $Rig 'appdata\logs\grizzly_admin.log'
-    for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $rigLog); $i++) {
-        try { [IO.File]::Open($rigLog, 'Open', 'ReadWrite', 'None').Dispose(); break } catch { Start-Sleep -Seconds 2 }
+    # The log and the program of a run that has just ended stay held for a moment.
+    foreach ($held in 'appdata\logs\grizzly_admin.log', 'xrEngine.exe') {
+        $held = Join-Path $Rig $held
+        for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $held); $i++) {
+            try { [IO.File]::Open($held, 'Open', 'ReadWrite', 'None').Dispose(); break } catch { Start-Sleep -Seconds 2 }
+        }
     }
 
     $hashes = foreach ($file in Get-BinaryList $source) {

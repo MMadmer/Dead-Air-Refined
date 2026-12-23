@@ -66,7 +66,6 @@ private:
     // and each masks its own borders around its own search: a shared mask let them clear each
     // other's bits and see each other's borders.
     mutable xr_vector<xr_vector<bool>> m_access_masks;
-    IC xr_vector<bool>& access_mask() const;
     GameGraph::_LEVEL_ID m_level_id; // unique level identifier
     u32 m_row_length;
     u32 m_column_length;
@@ -132,6 +131,8 @@ public:
     IC void clear_mask_no_check(u32 vertex_id);
 
     IC bool is_accessible(const u32 vertex_id) const;
+    // The calling worker's mask of the vertices a path may use: a search looks it up once.
+    IC xr_vector<bool>& access_mask() const;
     IC void level_id(const GameGraph::_LEVEL_ID& level_id);
     IC u32 max_x() const;
     IC u32 max_z() const;

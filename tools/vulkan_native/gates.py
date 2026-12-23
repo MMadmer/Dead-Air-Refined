@@ -201,6 +201,15 @@ def imports_of(path):
     return names
 
 
+# What SDL, linked into the program, has of its own: it asks DXGI for the colour a display can show and can load Direct3D 9
+# for a caller that wants its adapter number, which nobody here is.
+SDL_NAMES = {"dxgi.dll": 2, "d3d9.dll": 1}
+
+
+def names_in(data, name):
+    return data.count(name.encode("ascii")) + data.count(name.encode("utf-16-le"))
+
+
 def gate_imports():
     if not os.path.exists(PROGRAM):
         print("imports: %s does not exist" % PROGRAM)
@@ -221,7 +230,7 @@ def gate_imports():
         path = os.path.join(folder, f)
         data = open(path, "rb").read().lower()
         hits = sorted(set(n for n in imports_of(path) if n in ENGINE_FORBIDDEN) |
-                      set(n for n in ENGINE_FORBIDDEN if n.encode("ascii") in data or n.encode("utf-16-le") in data))
+                      set(n for n in ENGINE_FORBIDDEN if names_in(data, n) > SDL_NAMES.get(n, 0)))
         if hits:
             named.append("%s: %s" % (f, ", ".join(hits)))
     print("imports: engine modules naming DirectX: %s" % ("; ".join(named) or "none"))

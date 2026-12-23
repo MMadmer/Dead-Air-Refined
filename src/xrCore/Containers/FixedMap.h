@@ -2,6 +2,8 @@
 
 #include "xrCommon/xr_allocator.h"
 
+#include <memory>
+
 // Both xr_fixed_map and xr_fixed_map_node doesn't support move operation
 // Trying to do so will result in a crash at some point
 // (at first it would be just fine, but this is a lie)
@@ -104,8 +106,7 @@ private:
         }
         else
         {
-            for (value_type* cur = newNodes; cur != newNodes + newLimit; ++cur)
-                allocator::construct(cur);
+            std::uninitialized_value_construct_n(newNodes, newLimit);
             if (pool)
                 std::copy(first(), last(), newNodes);
         }
