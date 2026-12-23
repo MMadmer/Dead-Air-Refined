@@ -1,6 +1,8 @@
 #ifndef __XR_OBJECT_LIST_H__
 #define __XR_OBJECT_LIST_H__
 
+#include "IdMarks.h"
+
 #include <shared_mutex>
 
 #ifdef DEBUG
@@ -35,19 +37,22 @@ public:
     };
 
 private:
-    IGameObject* map_NETID[0xffff];
+    static constexpr u16 no_id = 0xffff;
+
+    IGameObject* map_NETID[no_id];
     using Objects = xr_vector<IGameObject*>;
+    // The lists are changed under the lock by the thread that owns the frame, which reads them without it; every other
+    // thread reads them under it.
     Objects destroy_queue;
     Objects objects_active;
     Objects objects_sleeping;
     mutable std::shared_mutex objectStateMutex;
-    /**
-     * @brief m_primary_crows   - list of items of the primary thread
-     * @brief m_secondary_crows - list of items of the secondary thread
-     */
-    Objects m_primary_crows;
-    xr_vector<Objects> m_secondary_crows;
+    // The objects the next update takes, marked by whatever comes near them, looks at them or draws them.
+    IdMarks<no_id> m_crows;
+    // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
+    Objects m_told;
+    Objects m_destroying;
     ObjectUpdateStatistics stats;
     u32 statsFrame;
 
@@ -107,7 +112,12 @@ public:
         return (map_NETID[ID]);
     }
 
-    void o_crow(IGameObject* O);
+    // From any thread: the object is updated the next time.
+    void o_crow(u16 id)
+    {
+        if (id != no_id)
+            m_crows.mark(id);
+    }
     bool o_remove(Objects& v, IGameObject* O);
     void o_activate(IGameObject* O);
     void o_sleep(IGameObject* O);
@@ -140,9 +150,6 @@ public:
 #endif // #ifdef DEBUG
 
 private:
-    IC Objects& get_crows();
-
-    static void clear_crow_vec(Objects& o);
     static void dump_list(Objects& v, pcstr reason);
 };
 

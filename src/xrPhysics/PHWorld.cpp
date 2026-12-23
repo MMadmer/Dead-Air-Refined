@@ -36,12 +36,11 @@
 CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
-void create_physics_world(
-    bool mt, CObjectSpace* os, CObjectList* lo)
+void create_physics_world(CObjectSpace* os, CObjectList* lo)
 {
     ph_world = xr_new<CPHWorld>();
     VERIFY(os);
-    ph_world->Create(mt, os, lo);
+    ph_world->Create(os, lo);
 }
 
 void destroy_physics_world()
@@ -111,13 +110,12 @@ void CPHWorld::SetStep(float s)
         ph_world->m_frame_time = frame_time;
     }
 }
-void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
+void CPHWorld::Create(CObjectSpace* os, CObjectList* lo)
 {
     LoadParams();
     dWorldID phWorld = nullptr;
     m_object_space = os;
     m_level_objects = lo;
-    Device.AddSeqFrame(this, mt);
     m_commander = xr_new<CPHCommander>();
 
     dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
@@ -158,7 +156,6 @@ void CPHWorld::Destroy()
     dCloseODE();
     dCylinderClassUser = -1;
     dRayMotionsClassUser = -1;
-    Device.RemoveSeqFrame(this);
     b_exist = false;
 }
 void CPHWorld::SetGravity(float g)

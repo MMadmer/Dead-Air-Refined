@@ -12,8 +12,6 @@
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
-#include <xrCore/Threading/TaskManager.hpp>
-
 class fClassEQ
 {
     CLASS_ID cls;
@@ -42,8 +40,7 @@ void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 CObjectList::CObjectList()
 {
     statsFrame = u32(-1);
-    ZeroMemory(map_NETID, 0xffff * sizeof(IGameObject*));
-    m_secondary_crows.resize(TaskScheduler->GetWorkersCount());
+    std::fill(std::begin(map_NETID), std::end(map_NETID), nullptr);
 }
 
 CObjectList::~CObjectList()
@@ -174,16 +171,6 @@ void CObjectList::SingleUpdate(IGameObject* O)
 #endif // #ifdef DEBUG
 }
 
-void CObjectList::clear_crow_vec(Objects& o)
-{
-    for (auto& it : o)
-    {
-        // Msg ("[%d][0x%08x]IAmNotACrowAnyMore (clear_crow_vec)", Device.dwFrame, smart_cast<void*>(it));
-        it->IAmNotACrowAnyMore();
-    }
-    o.clear();
-}
-
 void CObjectList::Update(bool bForce)
 {
     if (statsFrame != Device.dwFrame)
@@ -192,49 +179,26 @@ void CObjectList::Update(bool bForce)
         stats.FrameStart();
     }
 
-    for (auto& crows_list : m_secondary_crows)
-    {
-        m_primary_crows.insert(m_primary_crows.end(), crows_list.cbegin(), crows_list.cend());
-        crows_list.clear();
-    }
-
     if (!Device.Paused() || bForce)
     {
         // Clients
         if (Device.fTimeDelta > EPS_S || bForce)
         {
-            // Select Crow-Mode
             stats.Updated = 0;
-
-#ifdef DEBUG
-            std::sort(m_primary_crows.begin(), m_primary_crows.end());
-            VERIFY(std::unique(m_primary_crows.begin(), m_primary_crows.end()) == m_primary_crows.end());
-#endif // ifdef DEBUG
-
-            stats.Crows = m_primary_crows.size();
-            Objects* workload;
-            if (!psDeviceFlags.test(rsDisableObjectsAsCrows))
-                workload = &m_primary_crows;
-            else
-            {
-                workload = &objects_active;
-                clear_crow_vec(m_primary_crows);
-            }
-
             stats.Update.Begin();
             stats.Active = objects_active.size();
             stats.Total = objects_active.size() + objects_sleeping.size();
 
-            // Reuse heap storage so large ALife populations cannot exhaust the frame thread stack.
-            update_snapshot.assign(workload->begin(), workload->end());
-
-            m_primary_crows.clear();
-
-            for (IGameObject* object : update_snapshot)
+            // The marks go before the updates: an object asks for its next update out of this one.
+            update_snapshot.clear();
+            m_crows.take([this](const size_t id)
             {
-                object->IAmNotACrowAnyMore();
-                object->SetCrowUpdateFrame(u32(-1));
-            }
+                if (IGameObject* object = map_NETID[id])
+                    update_snapshot.push_back(object);
+            });
+            stats.Crows = update_snapshot.size();
+            if (psDeviceFlags.test(rsDisableObjectsAsCrows))
+                update_snapshot.assign(objects_active.begin(), objects_active.end());
 
             for (IGameObject* object : update_snapshot)
             {
@@ -253,22 +217,24 @@ void CObjectList::ProcessDestroyQueue()
     if (destroy_queue.empty())
         return;
 
+    // What the farewells below queue is destroyed the next time: the list they go through stays as it is.
+    R_ASSERT(m_destroying.empty());
+    m_destroying.swap(destroy_queue);
+
     // Process shared links once before individual objects handle the destruction batch.
     if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatch(destroy_queue);
+        g_pGamePersistent->OnObjectsRelcaseBatch(m_destroying);
 
-    for (IGameObject* object : objects_active)
-        for (auto destroyed = destroy_queue.rbegin(); destroyed != destroy_queue.rend(); ++destroyed)
-            object->net_Relcase(*destroyed);
-
-    for (IGameObject* object : objects_sleeping)
-        for (auto destroyed = destroy_queue.rbegin(); destroyed != destroy_queue.rend(); ++destroyed)
+    m_told.assign(objects_active.begin(), objects_active.end());
+    m_told.insert(m_told.end(), objects_sleeping.begin(), objects_sleeping.end());
+    for (IGameObject* object : m_told)
+        for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
             object->net_Relcase(*destroyed);
 
     if (g_pGamePersistent)
         g_pGamePersistent->OnObjectsRelcaseBatchComplete();
 
-    for (auto destroyed = destroy_queue.rbegin(); destroyed != destroy_queue.rend(); ++destroyed)
+    for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
         g_pGameLevel->Sound->object_relcase(*destroyed);
 
     // A callback may unregister itself (~pure_relcase) or register a new one while this walks, and
@@ -278,17 +244,17 @@ void CObjectList::ProcessDestroyQueue()
     for (size_t index = 0; index < m_relcase_callbacks.size();)
     {
         const SRelcasePair entry = m_relcase_callbacks[index];
-        for (IGameObject* destroyed : destroy_queue)
+        for (IGameObject* destroyed : m_destroying)
             entry.m_Callback(destroyed);
 
         if (index < m_relcase_callbacks.size() && m_relcase_callbacks[index].m_ID == entry.m_ID)
             ++index;
     }
 
-    for (IGameObject* destroyed : destroy_queue)
+    for (IGameObject* destroyed : m_destroying)
         g_pGameLevel->pHUD->net_Relcase(destroyed);
 
-    for (auto destroyed = destroy_queue.rbegin(); destroyed != destroy_queue.rend(); ++destroyed)
+    for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
     {
         IGameObject* object = *destroyed;
 #ifdef DEBUG
@@ -300,23 +266,26 @@ void CObjectList::ProcessDestroyQueue()
         Destroy(object);
     }
 
-    destroy_queue.clear();
+    m_destroying.clear();
 }
 
 void CObjectList::net_Register(IGameObject* O)
 {
     R_ASSERT(O);
-    R_ASSERT(O->ID() < 0xffff);
+    R_ASSERT(O->ID() < no_id);
 
     map_NETID[O->ID()] = O;
 }
 
 void CObjectList::net_Unregister(IGameObject* O)
 {
-    if (O->ID() < 0xffff && map_NETID[O->ID()] == O) // demo_spectator can have 0xffff
-        // IDs are recycled: when a new object has already taken this ID, its registration
-        // must survive the old object's teardown, so only our own slot may be cleared.
+    // An object that was never spawned has no id. IDs are recycled: when a new object has already taken this ID, its
+    // registration must survive the old object's teardown, so only our own slot may be cleared.
+    if (O->ID() < no_id && map_NETID[O->ID()] == O)
+    {
         map_NETID[O->ID()] = nullptr;
+        m_crows.unmark(O->ID());
+    }
 }
 
 int g_Dump_Export_Obj = 0;
@@ -328,10 +297,8 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
 
     NET_Packet& Packet = *_Packet;
     u32 position;
-    for (; start < objects_active.size() + objects_sleeping.size(); start++)
+    for (; IGameObject* P = o_get_by_iterator(start); start++)
     {
-        IGameObject* P =
-            (start < objects_active.size()) ? objects_active[start] : objects_sleeping[start - objects_active.size()];
         if (!P->getDestroy())
         {
             Packet.w_u16(u16(P->ID()));
@@ -422,6 +389,7 @@ void CObjectList::Unload()
 IGameObject* CObjectList::Create(pcstr name)
 {
     IGameObject* O = g_pGamePersistent->ObjectPool.create(name);
+    std::unique_lock lock(objectStateMutex);
     objects_sleeping.push_back(O);
     return O;
 }
@@ -433,37 +401,9 @@ void CObjectList::Destroy(IGameObject* game_obj)
     net_Unregister(game_obj);
 
     {
-        // Always remove the object from list of own crows. The object may be not a crow.
-        auto iter = std::find(m_primary_crows.begin(), m_primary_crows.end(), game_obj);
-        if (iter != m_primary_crows.end())
-            m_primary_crows.erase(iter);
-
-        for (auto& crows_list : m_secondary_crows)
-        {
-            auto iter = std::find(crows_list.begin(), crows_list.end(), game_obj);
-            if (iter != crows_list.end())
-                crows_list.erase(iter);
-        }
-    }
-
-    // Remove the object from list of active objects if the object is active,
-    // either remove it from list of sleeping objects if it is sleeping
-    // and throw fatal error if the object is neither active nor sleeping
-    auto iter = std::find(objects_active.begin(), objects_active.end(), game_obj);
-    if (iter != objects_active.end())
-    {
-        // this object is active, so remove it from the list
-        objects_active.erase(iter);
-        // check that the object does not belong to list of sleeping object too
-        VERIFY(std::find(objects_sleeping.begin(), objects_sleeping.end(), game_obj) == objects_sleeping.end());
-    }
-    else
-    {
-        iter = std::find(objects_sleeping.begin(), objects_sleeping.end(), game_obj);
-        if (iter == objects_sleeping.end())
+        std::unique_lock lock(objectStateMutex);
+        if (!o_remove(objects_active, game_obj) && !o_remove(objects_sleeping, game_obj))
             FATAL("! Unregistered object being destroyed");
-        objects_sleeping.erase(iter);
-
     }
 
     g_pGamePersistent->ObjectPool.destroy(game_obj);
@@ -508,61 +448,45 @@ bool CObjectList::dump_all_objects()
     dump_list(destroy_queue, "destroy_queue");
     dump_list(objects_active, "objects_active");
     dump_list(objects_sleeping, "objects_sleeping");
-    dump_list(m_primary_crows, "m_own_crows");
-    for (auto& crows_list : m_secondary_crows)
-    {
-        dump_list(crows_list, "m_other_crows");
-    }
     return false;
 }
 
 void CObjectList::register_object_to_destroy(IGameObject* object_to_destroy)
 {
     VERIFY(!registered_object_to_destroy(object_to_destroy));
-    destroy_queue.push_back(object_to_destroy);
 
-    for (auto& it : objects_active)
+    // A child told of its end queues itself and its own children, so the lock is not held over that.
+    Objects children;
     {
-        IGameObject* O = it;
-        if (!O->getDestroy() && O->H_Parent() == object_to_destroy)
+        std::unique_lock lock(objectStateMutex);
+        destroy_queue.push_back(object_to_destroy);
+
+        const auto collect = [&children, object_to_destroy](const Objects& objects)
         {
-            Msg("setDestroy called, but not-destroyed child found parent[%d] child[%d]", object_to_destroy->ID(),
-                O->ID(), Device.dwFrame);
-            O->setDestroy(true);
-        }
+            for (IGameObject* object : objects)
+                if (!object->getDestroy() && object->H_Parent() == object_to_destroy)
+                    children.push_back(object);
+        };
+        collect(objects_active);
+        collect(objects_sleeping);
     }
 
-    for (auto& it : objects_sleeping)
+    for (IGameObject* child : children)
     {
-        IGameObject* O = it;
-        if (!O->getDestroy() && O->H_Parent() == object_to_destroy)
-        {
-            Msg("setDestroy called, but not-destroyed child found parent[%d] child[%d]", object_to_destroy->ID(),
-                O->ID(), Device.dwFrame);
-            O->setDestroy(true);
-        }
+        if (child->getDestroy())
+            continue;
+        Msg("setDestroy called, but not-destroyed child found parent[%d] child[%d]", object_to_destroy->ID(), child->ID());
+        child->setDestroy(true);
     }
-}
-
-IC CObjectList::Objects& CObjectList::get_crows()
-{
-    const size_t list_id = TaskScheduler->GetCurrentWorkerID();
-    VERIFY(list_id < m_secondary_crows.size());
-    return m_secondary_crows[list_id];
-}
-
-void CObjectList::o_crow(IGameObject* O)
-{
-    Objects& crows = get_crows();
-    VERIFY(std::find(crows.begin(), crows.end(), O) == crows.end());
-    crows.push_back(O);
-
-    O->SetCrowUpdateFrame(Device.dwFrame);
 }
 
 #ifdef DEBUG
 bool CObjectList::registered_object_to_destroy(const IGameObject* object_to_destroy) const
 {
-    return (std::find(destroy_queue.begin(), destroy_queue.end(), object_to_destroy) != destroy_queue.end());
+    const auto holds = [object_to_destroy](const Objects& objects)
+    {
+        return std::find(objects.begin(), objects.end(), object_to_destroy) != objects.end();
+    };
+    return holds(destroy_queue) || holds(m_destroying);
 }
 #endif // DEBUG

@@ -34,6 +34,7 @@ public:
     virtual void RenderUI();
 
     CGameUI* GetGameUI() { return pUIGame; }
+    void UpdateGameUI();
     void HitMarked(const Fvector& dir);
     // a hit that took `lost` of the health came from the world direction `from`
     void DamageMarked(const Fvector& from, float lost) { m_damageIndicator.Add(from, lost); }

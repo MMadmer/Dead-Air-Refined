@@ -6,6 +6,7 @@
 #include "da_ice_game.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
+#include "frame_systems.h"
 #include "game_cl_base.h"
 #include "Actor.h"
 #include "GamePersistent.h"
@@ -911,8 +912,7 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
     m_BulletsRendered = m_Bullets;
     if (g_mt_config.test(mtBullets))
     {
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CBulletManager::UpdateWorkload>(this));
+        GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
     }
     else
     {
