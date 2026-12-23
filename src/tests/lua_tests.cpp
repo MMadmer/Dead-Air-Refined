@@ -1,0 +1,351 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What saves and scripts take for granted of the Lua runtime: the order in which pairs() walks a table (a script writes a
+// save with one walk and reads it with another) and the bytes of marshal, which the .scoc of a save is made of.
+#include "xrCore/stdafx.h"
+
+#include "check.h"
+
+#include <lua.hpp>
+
+#include <algorithm>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <vector>
+
+extern "C" int luaopen_marshal(lua_State* state);
+
+namespace
+{
+// A state with the libraries a game script has; what the scripts of a test share is made once in it.
+struct Lua
+{
+    lua_State* state{luaL_newstate()};
+
+    Lua()
+    {
+        luaL_openlibs(state);
+        luaopen_marshal(state);
+        lua_setglobal(state, "marshal");
+        lua_pushcfunction(state, [](lua_State* L) {
+            const bool ok = lua_toboolean(L, 1);
+            CHECK(ok, "%s", lua_tostring(L, 2));
+            return 0;
+        });
+        lua_setglobal(state, "check");
+        run(R"(
+            -- The bytes of a value made in steps of so many operations and read in pieces.
+            function in_steps(value, constants, budget, piece)
+                local encoder = constants and marshal.encode_begin(value, constants) or marshal.encode_begin(value)
+                while not marshal.encode_step(encoder, budget) do end
+                local size, pieces, done = marshal.encode_size(encoder), {}
+                repeat
+                    done, pieces[#pieces + 1] = marshal.encode_read(encoder, piece)
+                until done
+                local ended, rest = marshal.encode_read(encoder, piece)
+                check(ended and rest == "", "a read after the end is empty")
+                local bytes = table.concat(pieces)
+                check(#bytes == size, "encode_size says how much there is to read")
+                return bytes
+            end
+
+            -- The time of the game, the one userdata scripts keep in a save.
+            local times = setmetatable({}, { __mode = "k" })
+            local methods = {}
+            function methods:set(...) times[self] = { ... } end
+            game = {}
+            function game.CTime()
+                local time = newproxy(true)
+                local meta = getmetatable(time)
+                meta.__index = methods
+                meta.__persist = function(self)
+                    return string.format("local value=game.CTime();value:set(%d,%d,%d,%d,%d,%d,%d);return value",
+                        unpack(times[self]))
+                end
+                times[time] = { 0, 0, 0, 0, 0, 0, 0 }
+                return time
+            end
+            function time_parts(time) return table.concat(times[time], " ") end
+        )");
+    }
+    ~Lua() { lua_close(state); }
+
+    // Runs a chunk and returns the string it returns.
+    std::string run(const char* chunk, const std::vector<std::string>& arguments = {})
+    {
+        lua_settop(state, 0);
+        int status = luaL_loadstring(state, chunk);
+        if (!status)
+        {
+            for (const std::string& a : arguments)
+                lua_pushlstring(state, a.data(), a.size());
+            status = lua_pcall(state, int(arguments.size()), 1, 0);
+        }
+        size_t size = 0;
+        const char* text = lua_tolstring(state, -1, &size);
+        CHECK(!status, "%s", text ? text : "an error that is no text");
+        return !status && text ? std::string(text, size) : std::string();
+    }
+};
+
+std::string hex(const std::string& bytes)
+{
+    std::string text;
+    for (size_t i = 0; i < bytes.size(); ++i)
+        text += std::format("{:02x}{}", u8(bytes[i]), i % 48 == 47 ? "\n" : "");
+    return text + "\n";
+}
+
+std::string read_file(const std::filesystem::path& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+} // namespace
+
+TEST(lua, tables_are_walked_in_the_recorded_order)
+{
+    Lua lua;
+    tests::golden("lua_table_order.txt", lua.run(R"(
+        local lines = {}
+
+        local function walk_keys(t)
+            local walk = {}
+            for key, value in pairs(t) do
+                -- (A nested table prints as its address.)
+                walk[#walk + 1] = tostring(key) .. "=" .. (type(value) == "table" and "table" or tostring(value))
+            end
+            return walk
+        end
+
+        -- Stands for the text of a long walk.
+        local function digest(walk)
+            local a, b = 1, 0
+            for _, item in ipairs(walk) do
+                for i = 1, #item do
+                    a = (a + item:byte(i)) % 65521
+                    b = (b + a) % 65521
+                end
+                a = (a + 32) % 65521
+                b = (b + a) % 65521
+            end
+            return string.format("%d entries, adler %04x%04x", #walk, b, a)
+        end
+
+        local function line(name, walk) lines[#lines + 1] = name .. ": " .. table.concat(walk, " ") .. "\n" end
+
+        -- The keys game scripts use, in the order of the source.
+        local names = {}
+        for _, key in ipairs({
+            "id", "name", "section", "position", "level_vertex_id", "game_vertex_id", "story_id",
+            "squad_id", "smart_terrain", "community", "rank", "reputation", "money", "health", "power",
+            "radiation", "bleeding", "satiety", "thirst", "sleep", "psy_health", "task", "stage",
+            "state", "timer", "x", "y", "z", "h", "p", "b", "a", "", "_", "1", "01", "one",
+        }) do
+            names[key] = #key
+        end
+        line("game keys", walk_keys(names))
+
+        -- Every class of length the hash samples in its own way.
+        local generated = {}
+        for i = 1, 4096 do
+            generated[string.rep(string.char(97 + i % 26), 1 + i % 23) .. i] = i
+        end
+        line("generated", { digest(walk_keys(generated)) })
+
+        -- The array, the hash and the border between them.
+        local mixed = {}
+        for i = 1, 40 do mixed[i] = i end
+        for i = 100, 60, -7 do mixed[i] = -i end
+        for i = 1, 40 do mixed["k" .. i] = i end
+        mixed[2.5], mixed[-1], mixed[0], mixed[true], mixed[false] = "float", "negative", "zero", "true", "false"
+        line("mixed", { digest(walk_keys(mixed)) })
+
+        -- A key taken out and put back: what is left of it decides its place.
+        local churn = {}
+        for i = 1, 300 do churn["slot_" .. i] = i end
+        for i = 1, 300, 3 do churn["slot_" .. i] = nil end
+        for i = 301, 420 do churn["slot_" .. i] = i end
+        for i = 1, 300, 6 do churn["slot_" .. i] = -i end
+        line("churn", { digest(walk_keys(churn)) })
+
+        -- Growth: every new size orders the keys again.
+        local grow, samples = {}, {}
+        for i = 1, 2000 do
+            grow["g" .. i * 7919 % 10007] = i
+            if i == 3 or i == 17 or i == 129 or i == 1025 or i == 2000 then
+                samples[#samples + 1] = digest(walk_keys(grow))
+            end
+        end
+        line("growth", samples)
+
+        -- Constructors: the table of the prototype, copied at run time.
+        local records = {}
+        for n = 1, 3 do
+            local r = { id = n, name = "n" .. n, pos = { x = n, y = -n, z = 0 }, flags = { "a", "b", n }, alive = true }
+            records[n] = table.concat(walk_keys(r), ",") .. "|" .. table.concat(walk_keys(r.pos), ",")
+        end
+        line("constructors", records)
+
+        -- A walk taken up again with next().
+        local resumed, key = {}, nil
+        for i = 1, 5 do
+            key = next(names, key)
+            resumed[i] = tostring(key)
+        end
+        line("next", resumed)
+        return table.concat(lines)
+    )"));
+}
+
+TEST(lua, marshal_writes_the_recorded_bytes)
+{
+    Lua lua;
+    const std::string bytes = lua.run(R"(
+        local shared = { answer = 42, [1] = true, [2] = false, [3] = "" }
+        local time = game.CTime()
+        time:set(2012, 5, 1, 12, 34, 56, 789)
+        return marshal.encode({ -1.5, 1e300, "text\0with a zero", shared, shared, time, { { {} } }, [100] = "far", [2.5] = "between" })
+    )");
+    tests::golden("lua_marshal.txt", hex(bytes));
+    lua.run(R"(
+        local v = marshal.decode((...))
+        check(v[1] == -1.5 and v[2] == 1e300 and v[3] == "text\0with a zero", "numbers and text")
+        check(v[4] == v[5] and v[4].answer == 42 and v[4][2] == false, "one table twice is one table")
+        check(time_parts(v[6]) == "2012 5 1 12 34 56 789", "a time")
+        check(next(v[7][1][1]) == nil and v[100] == "far" and v[2.5] == "between", "nested and sparse tables")
+    )", {bytes});
+}
+
+TEST(lua, marshal_in_steps_writes_the_same_bytes)
+{
+    Lua lua;
+    lua.run(R"(
+        local shared = { answer = 42, flags = { true, false, true } }
+        -- (Made once: a function that is made again and again is dumped with a mark of that.)
+        local value = 73
+        local function made() return { value = value } end
+        local persisted = setmetatable({}, { __persist = function() return made end })
+        local time = game.CTime()
+        time:set(2026, 8, 5, 12, 34, 56, 789)
+        local root = {
+            first = shared, second = shared, persisted = persisted, time = time, same_time = time,
+            callback = function() return shared end, constant = print,
+        }
+        root.self = root
+        root[shared] = shared.flags
+        root[root.callback] = time
+        local constants = { print }
+        local whole = marshal.encode(root, constants)
+        for _, budget in ipairs({ 1, 3, 32 }) do
+            local bytes = in_steps(root, constants, budget, 7)
+            check(bytes == whole, "the bytes of steps of " .. budget)
+            local v = marshal.decode(bytes, constants)
+            check(v.self == v, "a table that holds itself")
+            check(v.first == v.second and v.callback() == v.first, "a table held twice and by a function")
+            check(v.constant == print, "a constant is not written")
+            check(v[v.first] == v.first.flags and v[v.callback] == v.time, "tables and functions as keys")
+            check(v.time == v.same_time, "one userdata twice")
+            check(v.persisted.value == 73, "a table that writes itself")
+        end
+        for length = 0, #whole - 1 do
+            check(not pcall(marshal.decode, whole:sub(1, length)), "bytes cut after " .. length .. " are refused")
+        end
+
+        local large = {}
+        for i = 1, 40000 do
+            large[i] = { id = i, enabled = i % 3 == 0, name = "persistent_object_" .. i, position = { i * 0.25, i * 0.5, i * 0.75 } }
+        end
+        check(in_steps(large, nil, 256, 65536) == marshal.encode(large), "the bytes of a large table")
+    )");
+}
+
+TEST(lua, marshal_leaves_nothing_of_a_run_that_did_not_end)
+{
+    Lua lua;
+    lua.run(R"(
+        local weak = setmetatable({}, { __mode = "v" })
+        do
+            local root = {}
+            root.self = root
+            weak[1] = root
+            check(not marshal.encode_step(marshal.encode_begin(root), 1), "a step of one operation is not all")
+        end
+        for _ = 1, 4 do collectgarbage() end
+        check(weak[1] == nil, "a run that was dropped keeps its value")
+
+        local encoder = marshal.encode_begin(setmetatable({}, { __persist = function() error("on purpose") end }))
+        check(not pcall(marshal.encode_step, encoder, 1), "an error of the value ends the step")
+        local ok, message = pcall(marshal.encode_step, encoder, 1)
+        check(not ok and tostring(message):find("previous step", 1, true), "and the run with it")
+    )");
+}
+
+// The script that writes the storage of the scripts does it in steps while the game goes on.
+TEST(lua, the_storage_written_in_steps_is_the_storage_written_at_once)
+{
+    Lua lua;
+    lua.run(R"(
+        USE_MARSHAL, GAME_VERSION = true, "a version"
+        db = { storage = {} }
+        function is_empty(value) return next(value) == nil end
+        function SendScriptCallback() end
+        function printf() end
+        assert(loadfile((...)))()
+
+        check(CALifeStorageManager_capture_prepare_begin("qa.scop"), "a capture begins")
+        while not CALifeStorageManager_capture_prepare_step(64) do end
+        local whole = CALifeStorageManager_capture_encode()
+        check(whole, "it is written at once")
+        check(CALifeStorageManager_capture_encode_begin(), "and in steps")
+        local pieces, size, status = {}
+        repeat
+            status = CALifeStorageManager_capture_encode_step(7)
+            check(status >= 0 and status <= 2, "a step answers what it did")
+            if status > 0 then
+                size = size or CALifeStorageManager_capture_encode_size()
+                pieces[#pieces + 1] = CALifeStorageManager_capture_encode_result()
+            end
+        until status == 2
+        check(table.concat(pieces) == whole and #whole == size, "the bytes are the same")
+
+        USE_MARSHAL = false
+        check(CALifeStorageManager_capture_prepare_begin("qa.scop") and CALifeStorageManager_capture_encode_begin(), "without marshal")
+        check(CALifeStorageManager_capture_encode_step(7) == 2 and CALifeStorageManager_capture_encode_size() == 0 and
+            CALifeStorageManager_capture_encode_result() == nil, "nothing is written")
+    )", {tests::golden_folder() + "/../../../packaging/dead-air-x64/compatibility/gamedata/scripts/alife_storage_manager.script"});
+}
+
+TEST(lua, the_storage_of_a_players_save_is_read_and_written_in_steps)
+{
+    if (!tests::game_folder())
+        return tests::skip("needs --game");
+    std::vector<std::filesystem::path> saves;
+    std::error_code error;
+    for (const auto& file : std::filesystem::directory_iterator(std::filesystem::path(tests::game_folder()) / "appdata/savedgames", error))
+    {
+        if (file.path().extension() == ".scoc")
+            saves.push_back(file.path());
+    }
+    if (saves.empty())
+        return tests::skip("no saves in the folder of --game");
+    std::ranges::sort(saves, std::greater{}, [](const auto& save) { return std::filesystem::file_size(save); });
+    if (saves.size() > 4)
+        saves.resize(4);
+    for (const auto& save : saves)
+    {
+        Lua lua;
+        const std::string name = save.filename().string();
+        lua.run(R"(
+            local bytes, name = ...
+            local value = marshal.decode(bytes)
+            check(type(value) == "table" and next(value) ~= nil, name .. " is read")
+            local whole = marshal.encode(value)
+            for _, budget in ipairs({ 1, 257 }) do
+                check(in_steps(value, nil, budget, 65536) == whole, name .. ": the bytes of steps of " .. budget)
+            end
+        )", {read_file(save), name});
+    }
+}

@@ -17,7 +17,7 @@ partitioner), `da_cluster_dag.{h,cpp}` (the hierarchy of one mesh), `da_clusters
 `r3/da_cluster_expand.cs`, `r3/da_fade.h` (the complementary dither). Hooks: `r2_loader.cpp` (load, unload),
 `r2_R_render.cpp` (the frame, the main view), `render_phase_sun.cpp` (the cascades), `r2_R_lights.cpp` (the lamp faces),
 `r__dsgraph_render.cpp` (the draws), `FSkinned.cpp` (the chains of the skinned and rigid meshes). The checks outside the
-engine: `tools/clusters/cluster_check.cpp` (`build_check.ps1`).
+engine: `GrizzlyTests clusters`.
 
 ## The hierarchy
 
@@ -50,7 +50,7 @@ their own, the children take them as their parents'; a root's parents' error is 
 parent of it share one pair of values, so the cut - a cluster drawn when its own error on the screen is within the
 threshold and its parents' is not - switches a group's children and its parents together, and leaves no crack between
 neighbours. A sphere inside another never projects larger (the projection's bound below), so the errors on the screen
-rise monotonically up the graph. `cluster_check` builds a closed sphere with a texture seam, a box of six faces with hard
+rise monotonically up the graph. `GrizzlyTests clusters` builds a closed sphere with a texture seam, a box of six faces with hard
 normals, a terrain grid and a soup of loose triangles, and checks every cut from four distances at two thresholds for open
 edges: none on the closed meshes.
 

@@ -5,7 +5,7 @@
 
 // Names of the whole game two owners take (docs/dead-air/XMS_ARCHITECTURE.md 13.1): the rules that decide who
 // keeps one, with nothing of the engine in them. The game asks them (the string table, the modes, the game
-// graph, the spawn composer) and their own cases ask them standing alone (tools/qa/ltx).
+// graph, the spawn composer) and their own cases ask them standing alone (src/tests/modules_tests.cpp).
 
 #include <cstddef>
 #include <string>

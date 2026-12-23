@@ -65,11 +65,10 @@ A line starting with `!` instead means that less than 512 MB could be reserved o
 allocation failed; the numbers tell a starved process (`reserved` small) from scripts that really
 used their memory up (`in use` close to `reserved`).
 
-`tools\qa\luajit-lowmem\Run-LuaJitLowMemQa.ps1` takes the address space below 2 GB away from a
-test process and runs a workload, an exhaustion and a two-thread case on top. With `-BaselineDll`
-it also shows that a DLL without the arena fails under the same conditions, and that both DLLs
-walk the tables of `table_order_fingerprint.lua` in the same order, which is the check to repeat
-after every LuaJIT update. `tools\qa\luajit-lowmem\Run-LowMemEngineBoot.ps1 -Rig <clone>` boots a
+`GrizzlyTests lua_memory` takes the address space below 2 GB away from its process and runs a
+workload, an exhaustion and a two-thread case on top. `GrizzlyTests lua` holds the order tables are
+walked in and the bytes `marshal` writes to their goldens, which is the check to repeat after every
+LuaJIT update. `tools\qa\luajit-lowmem\Run-LowMemEngineBoot.ps1 -Rig <clone>` boots a
 QA clone with bottom-up ASLR switched off for the engine process alone and waits for a loaded
 level; `qa_luajit_probe.script` adds a save for a second process to load.
 
