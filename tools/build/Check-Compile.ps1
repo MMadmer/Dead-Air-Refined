@@ -51,8 +51,22 @@ if (-not $File) { Write-Output "nothing to check"; exit 0 }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-cmd /d /s /c "chcp 65001 >nul && call `"$vs\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 >nul 2>nul && set" |
-    ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+# (Asking for the compiler's environment takes seconds, on a busy machine a minute: what it adds is kept until it changes.)
+$dev = "$vs\Common7\Tools\VsDevCmd.bat"
+$kept = Join-Path $buildDir "compiler-environment.json"
+if (-not (Test-Path -LiteralPath $kept) -or (Get-Item $kept).LastWriteTime -lt (Get-Item $dev).LastWriteTime) {
+    $added = [ordered]@{}
+    cmd /d /s /c "chcp 65001 >nul && call `"$dev`" -arch=x64 -host_arch=x64 >nul 2>nul && set" | ForEach-Object {
+        if ($_ -match '^([^=]+)=(.*)$' -and [Environment]::GetEnvironmentVariable($Matches[1]) -cne $Matches[2]) { $added[$Matches[1]] = $Matches[2] }
+    }
+    $before = $env:PATH -split ";"
+    $added["Path"] = @($added["Path"] -split ";" | Where-Object { $_ -and $_ -notin $before }) -join ";"
+    New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+    $added | ConvertTo-Json | Set-Content -LiteralPath $kept
+}
+foreach ($e in (Get-Content -LiteralPath $kept -Raw | ConvertFrom-Json).PSObject.Properties) {
+    Set-Item "env:$($e.Name)" $(if ($e.Name -eq "Path") { "$($e.Value);$env:PATH" } else { $e.Value })
+}
 
 # One ninja at a time in a tree.
 $lock = [Threading.Mutex]::new($false, "Global\grizzly_build_$(Split-Path $repo -Leaf)")
