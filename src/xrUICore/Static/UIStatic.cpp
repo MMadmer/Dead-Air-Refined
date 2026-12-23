@@ -111,9 +111,9 @@ void CUIStatic::DrawText()
 {
     if (m_pTextControl)
     {
-        if (!fsimilar(m_pTextControl->m_wndSize.x, m_wndSize.x) || !fsimilar(m_pTextControl->m_wndSize.y, m_wndSize.y))
+        if (!fsimilar(m_pTextControl->m_wndSize.x, GetWidth()) || !fsimilar(m_pTextControl->m_wndSize.y, GetHeight()))
         {
-            m_pTextControl->m_wndSize = m_wndSize;
+            m_pTextControl->m_wndSize = GetWndSize();
             m_pTextControl->ParseText(true);
         }
 
