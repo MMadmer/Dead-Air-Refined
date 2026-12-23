@@ -104,7 +104,7 @@ bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)
     return false;
 }
 
-bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _item, int width, int height)
+bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer item_list, PIItem _item, int width, int height)
 {
     bool* ruck_room = (bool*)xr_alloca(width * height);
 
@@ -167,14 +167,8 @@ bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _ite
         }
     }
 
-    // remove
-    item_list.erase(std::remove(item_list.begin(), item_list.end(), _item), item_list.end());
-
     //для какого-то элемента места не нашлось
-    if (!found_place)
-        return false;
-
-    return true;
+    return found_place;
 }
 
 const ui_shader& InventoryUtilities::GetBuyMenuShader()
@@ -201,15 +195,15 @@ const ui_shader& InventoryUtilities::GetEquipmentIconsShader()
 
 const ui_shader& InventoryUtilities::GetItemIconsShader(const shared_str& section)
 {
-    const pcstr texture = section.size() ? pSettings->read_if_exists<pcstr>(section, "icons_texture", nullptr) : nullptr;
-    if (!texture || !texture[0])
+    const shared_str& texture = item_defs()[section].icon.texture;
+    if (!texture.size())
         return GetEquipmentIconsShader();
 
     ui_shader*& shader = g_ItemIconsShaders[texture];
     if (!shader)
     {
         shader = xr_new<ui_shader>();
-        (*shader)->create("hud" DELIMITER "default", texture);
+        (*shader)->create("hud" DELIMITER "default", texture.c_str());
     }
     return *shader;
 }
@@ -408,7 +402,7 @@ void InventoryUtilities::UpdateWeight(CUIStatic& wnd, CInventoryOwner* pInvOwner
     R_ASSERT(pInvOwner);
     string128 buf;
 
-    const float total = pInvOwner->inventory().CalcTotalWeight();
+    const float total = pInvOwner->inventory().TotalWeight();
     const float max = displayed_max_weight(pInvOwner);
 
     string16 cl;
@@ -438,7 +432,7 @@ void InventoryUtilities::UpdateWeightStr(CUIStatic& wnd, CUIStatic& wnd_max, CIn
     R_ASSERT(pInvOwner);
     string128 buf;
 
-    const float total = pInvOwner->inventory().CalcTotalWeight();
+    const float total = pInvOwner->inventory().TotalWeight();
     const float max = displayed_max_weight(pInvOwner);
 
     LPCSTR kg_str = StringTable().translate("st_kg").c_str();

@@ -6,7 +6,17 @@
 #include "Common/world/MotionTarget.h"
 #include "Common/world/ObjectHandle.h"
 
+#include "xrEngine/device.h"
+#include "xrEngine/EventAPI.h"
+#include "xrEngine/IInputReceiver.h"
+#include "xrEngine/XR_IOConsole.h"
+#include "xrEngine/PictureSettings.h"
+#include "xrEngine/xr_ioc_cmd.h"
+
 #include "check.h"
+
+#include <filesystem>
+#include <fstream>
 
 TEST(world, body_frame_keeps_its_axes_square)
 {
@@ -31,4 +41,76 @@ TEST(world, body_frame_keeps_its_axes_square)
     const Fvector v{1.f, 2.f, 3.f};
     CHECK(ground.height(v) == 2.f && ground.flat(v).similar(Fvector{1.f, 0.f, 3.f}));
     CHECK(ground.right().similar(Fvector{1.f, 0.f, 0.f}));
+}
+
+TEST(world, the_index_of_an_archive_goes_with_the_archive)
+{
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / "grizzly_tests_indices";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    const auto index = [&](pcstr name, u32 version, const fs::path& archive) {
+        const u32 head[2]{ 0x31494656, version };
+        std::ofstream(folder / name, std::ios::binary).write(reinterpret_cast<pcstr>(head), sizeof(head))
+            << archive.string() << '\0' << "entries";
+    };
+    const fs::path archive = folder / "there.xdb0";
+    std::ofstream(archive) << "archive";
+    index("vfs-index-00000001.cache", 6, archive);
+    index("vfs-index-00000002.cache", 6, folder / "gone.xdb0");
+    index("vfs-index-00000003.cache", 5, archive); // no path in it
+    std::ofstream(folder / "vfs-index-00000004.cache") << "?";
+    std::ofstream(folder / "user.ltx") << "vfs-index-";
+
+    CLocatorAPI::delete_orphan_indices(folder.string().c_str());
+
+    CHECK(fs::exists(folder / "vfs-index-00000001.cache"));
+    CHECK(!fs::exists(folder / "vfs-index-00000002.cache"));
+    CHECK(!fs::exists(folder / "vfs-index-00000003.cache"));
+    CHECK(!fs::exists(folder / "vfs-index-00000004.cache"));
+    CHECK(fs::exists(folder / "user.ltx") && fs::exists(archive));
+    fs::remove_all(folder);
+    CLocatorAPI::delete_orphan_indices(folder.string().c_str()); // of no folder at all
+}
+
+TEST(world, a_changed_setting_of_the_picture_is_named)
+{
+    CConsole* const engines = std::exchange(Console, xr_new<CConsole>());
+    {
+        int quality = 1, texels = 1024, focus = 3, volume = 5;
+        CCC_Integer commands[]{
+            {"r2_sun_quality", &quality, 0, 9},
+            {"r__map", &texels, 0, 9999},
+            {"r2_dof_kernel", &focus, 0, 9}, // the weather's scripts drive it
+            {"snd_volume", &volume, 0, 9}, // no setting of the picture
+        };
+        for (CCC_Integer& command : commands)
+            Console->AddCommand(&command);
+
+        PictureSettings settings;
+        settings.Remember();
+        CHECK(settings.Changed().empty());
+
+        focus = 4;
+        volume = 0;
+        CHECK(settings.Changed().empty());
+
+        texels = 2048;
+        CHECK(settings.Changed() == "r__map");
+        quality = 2;
+        CHECK(settings.Changed() == "r2_sun_quality, r__map");
+
+        texels = 1024;
+        quality = 1;
+        CHECK(settings.Changed().empty());
+
+        int late = 0;
+        CCC_Integer added{"r__late", &late, 0, 9};
+        Console->AddCommand(&added);
+        CHECK(settings.Changed() == "r__late");
+        settings.Remember();
+        CHECK(settings.Changed().empty());
+    }
+    xr_delete(Console);
+    Console = engines;
 }

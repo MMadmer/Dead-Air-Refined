@@ -78,6 +78,13 @@ void CFontManager::InitializeFont(CGameFont*& F, LPCSTR section, u32 flags)
     F->m_font_name = section;
 #endif
 
+    // The size is an em in units of the interface.
+    if (pSettings->line_exist(section, "face"))
+    {
+        const float size = pSettings->read_if_exists<float>(section, "face_size", 0.f);
+        F->UseFace(pSettings->r_string(section, "face"), size * float(Device.dwHeight) / UI_BASE_HEIGHT);
+    }
+
     if (pSettings->line_exist(section, "size"))
     {
         const float sz = pSettings->r_float(section, "size");

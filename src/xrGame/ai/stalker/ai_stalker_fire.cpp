@@ -405,8 +405,8 @@ void CAI_Stalker::update_best_item_info_impl()
 
     // try to find the best item which can kill
     {
-        TIItemContainer::iterator I = inventory().m_all.begin();
-        TIItemContainer::iterator E = inventory().m_all.end();
+        auto I = inventory().m_all.begin();
+        auto E = inventory().m_all.end();
         for (; I != E; ++I)
         {
             if ((*I)->can_kill())

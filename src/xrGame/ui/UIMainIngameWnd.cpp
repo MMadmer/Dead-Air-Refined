@@ -450,34 +450,18 @@ void CUIMainIngameWnd::UpdatePickUpItem()
         return;
     };
 
-    shared_str sect_name = m_pPickUpItem->object().cNameSect();
+    const shared_str& sect_name = m_pPickUpItem->object().cNameSect();
+    const Frect texture_rect = item_icon(sect_name).texture_rect();
 
-    // properties used by inventory menu
-    int m_iGridWidth = pSettings->r_u32(sect_name, "inv_grid_width");
-    int m_iGridHeight = pSettings->r_u32(sect_name, "inv_grid_height");
-
-    int m_iXPos = pSettings->r_u32(sect_name, "inv_grid_x");
-    int m_iYPos = pSettings->r_u32(sect_name, "inv_grid_y");
-
-    float scale_x = m_iPickUpItemIconWidth / float(m_iGridWidth * INV_GRID_WIDTH);
-
-    float scale_y = m_iPickUpItemIconHeight / float(m_iGridHeight * INV_GRID_HEIGHT);
-
-    scale_x = (scale_x > 1) ? 1.0f : scale_x;
-    scale_y = (scale_y > 1) ? 1.0f : scale_y;
-
-    float scale = scale_x < scale_y ? scale_x : scale_y;
-
-    Frect texture_rect;
-    texture_rect.lt.set(m_iXPos * INV_GRID_WIDTH, m_iYPos * INV_GRID_HEIGHT);
-    texture_rect.rb.set(m_iGridWidth * INV_GRID_WIDTH, m_iGridHeight * INV_GRID_HEIGHT);
-    texture_rect.rb.add(texture_rect.lt);
+    // As large as its place allows, never larger than its own pixels.
+    const float scale = std::min(
+        {m_iPickUpItemIconWidth / texture_rect.width(), m_iPickUpItemIconHeight / texture_rect.height(), 1.0f});
     UIPickUpItemIcon->SetShader(InventoryUtilities::GetItemIconsShader(sect_name));
     UIPickUpItemIcon->GetStaticItem()->SetTextureRect(texture_rect);
     UIPickUpItemIcon->SetStretchTexture(true);
 
-    UIPickUpItemIcon->SetWidth(m_iGridWidth * INV_GRID_WIDTH * scale * UI().get_current_kx());
-    UIPickUpItemIcon->SetHeight(m_iGridHeight * INV_GRID_HEIGHT * scale);
+    UIPickUpItemIcon->SetWidth(texture_rect.width() * scale * UI().get_current_kx());
+    UIPickUpItemIcon->SetHeight(texture_rect.height() * scale);
 
     UIPickUpItemIcon->SetWndPos(
         Fvector2().set(m_iPickUpItemIconX + (m_iPickUpItemIconWidth - UIPickUpItemIcon->GetWidth()) / 2.0f,
@@ -692,6 +676,18 @@ void CUIMainIngameWnd::UpdateMainIndicators()
 
 void CUIMainIngameWnd::UpdateQuickSlots()
 {
+    CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
+
+    QuickSlotsState state;
+    state.inventory = pActor ? pActor->inventory().Revision() : 0;
+    state.texts = StringTable().Revision();
+    state.gamepad = UIPadGlyph::InUse();
+    static_assert(sizeof(state.slots) == sizeof(g_quick_use_slots));
+    std::memcpy(state.slots, g_quick_use_slots, sizeof(state.slots));
+    if (state == m_quick_slots_state)
+        return;
+    m_quick_slots_state = state;
+
     int i = 1;
     string32 tmp;
 
@@ -702,11 +698,10 @@ void CUIMainIngameWnd::UpdateQuickSlots()
         strncpy_s(tmp, sizeof(tmp), str, 3);
         if (tmp[2] == ',')
             tmp[2] = '\0';
-        slot->SetTextST(UIPadGlyph::InUse() ? "" : tmp);
+        slot->SetTextST(state.gamepad ? "" : tmp);
         ++i;
     }
 
-    CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
     if (!pActor)
         return;
 
@@ -720,9 +715,9 @@ void CUIMainIngameWnd::UpdateQuickSlots()
             shared_str item_name = g_quick_use_slots[i];
             if (item_name.size())
             {
-                const u32 count = pActor->inventory().QuickCount(item_name.c_str());
+                const u32 count = pActor->inventory().QuickCount(item_name);
                 // The icon of the item the key will use: a bottle with as much left in it.
-                if (const PIItem next = pActor->inventory().GetQuick(item_name.c_str()))
+                if (const PIItem next = pActor->inventory().GetQuick(item_name))
                     item_name = next->object().cNameSect();
                 string32 str;
                 xr_sprintf(str, "x%d", count);
@@ -730,13 +725,7 @@ void CUIMainIngameWnd::UpdateQuickSlots()
                 wnd->Show(true);
 
                 slot->SetShader(InventoryUtilities::GetItemIconsShader(item_name));
-                Frect texture_rect;
-                texture_rect.x1 = pSettings->r_float(item_name, "inv_grid_x") * INV_GRID_WIDTH;
-                texture_rect.y1 = pSettings->r_float(item_name, "inv_grid_y") * INV_GRID_HEIGHT;
-                texture_rect.x2 = pSettings->r_float(item_name, "inv_grid_width") * INV_GRID_WIDTH;
-                texture_rect.y2 = pSettings->r_float(item_name, "inv_grid_height") * INV_GRID_HEIGHT;
-                texture_rect.rb.add(texture_rect.lt);
-                slot->SetTextureRect(texture_rect);
+                slot->SetTextureRect(item_icon(item_name).texture_rect());
                 slot->TextureOn();
                 slot->SetStretchTexture(true);
                 if (!count)

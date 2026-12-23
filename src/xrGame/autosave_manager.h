@@ -23,7 +23,6 @@ private:
 public:
     CAutosaveManager();
     ~CAutosaveManager() override;
-    shared_str shedule_Name() const override { return shared_str("autosave_manager"); }
     void shedule_Update(u32 dt) override;
     float shedule_Scale() const override;
     bool shedule_Needed() override { return true; }

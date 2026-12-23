@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Hitches.h"
 #include "xrEngine/renderer_required.h"
 
 #include "HW.h"
@@ -112,6 +113,19 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         info.labels = !!strstr(Core.Params, "-vklabels");
         info.pipelineCachePath = ThisInstanceIsGlobal() ? pipelineCacheW : nullptr;
         info.log = [](const char* line) { Msg("%s", line); };
+        static_assert(sizeof(Hitches::Scope) <= gvk::HoldUps::kPlace && sizeof(Hitches::Wait) <= gvk::HoldUps::kPlace);
+        info.holdUps.begin = [](void* place, const char* pipeline) {
+            if (pipeline)
+                new (place) Hitches::Scope(Hitches::Work::Pipeline, pipeline);
+            else
+                new (place) Hitches::Wait(Hitches::For::Graphics);
+        };
+        info.holdUps.end = [](void* place, const char* pipeline) {
+            if (pipeline)
+                std::destroy_at(static_cast<Hitches::Scope*>(place));
+            else
+                std::destroy_at(static_cast<Hitches::Wait*>(place));
+        };
         info.disabledFeatures = xrRender_vulkan_disabled_features();
         info.recordingThread = !strstr(Core.Params, "-vk_no_rthread");
         // DLSS through Streamline: its extensions and features go into the device, then it gets the device.

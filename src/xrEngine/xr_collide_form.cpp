@@ -165,7 +165,6 @@ CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
     // getVisData
     IRenderVisual* pVisual = O->Visual();
     VERIFY3(PKinematics(pVisual), "Can't create skeleton without Kinematics.", O->cNameVisual().c_str());
-    vis_mask = 0;
 
     if (!pVisual)
     {
@@ -193,9 +192,9 @@ void CCF_Skeleton::BuildState()
     K->CalculateBones();
     const Fmatrix& L2W = owner->XFORM();
 
-    if (vis_mask != K->LL_GetBonesVisible())
+    if (vis_stamp != K->LL_GetBonesVisibleStamp())
     {
-        vis_mask = K->LL_GetBonesVisible();
+        vis_stamp = K->LL_GetBonesVisibleStamp();
         elements.clear();
         bv_box.set(pVisual->getVisData().box);
         bv_box.getsphere(bv_sphere.P, bv_sphere.R);
@@ -332,12 +331,12 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     // Stale, or the model changed between ray-picks. The bones are brought up to date outside the
     // form's lock - they take the animation lock of their own - and BuildState then finds them
     // published and never takes it under ours.
-    if (dwFrame != Device.dwFrame || K->LL_GetBonesVisible() != vis_mask)
+    if (dwFrame != Device.dwFrame || K->LL_GetBonesVisibleStamp() != vis_stamp)
     {
         lock.Leave();
         K->CalculateBones();
         lock.Enter();
-        if (dwFrame != Device.dwFrame || K->LL_GetBonesVisible() != vis_mask)
+        if (dwFrame != Device.dwFrame || K->LL_GetBonesVisibleStamp() != vis_stamp)
             BuildState();
     }
 

@@ -105,7 +105,7 @@ void CPHObject::Collide()
                 continue;
             dir.mul(1.f / magnitude);
             g_pGamePersistent->SpatialSpacePhysic.q_ray(
-                ph_world->r_spatial, 0, STYPE_PHYSIC, *from, dir, magnitude); //|ISpatial_DB::O_ONLYFIRST
+                ph_world->r_spatial, STYPE_PHYSIC, *from, dir, magnitude);
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawRayMotions))
             {
@@ -139,7 +139,7 @@ void CPHObject::Collide()
 }
 void CPHObject::CollideDynamics()
 {
-    g_pGamePersistent->SpatialSpacePhysic.q_box(ph_world->r_spatial, 0, STYPE_PHYSIC, spatial.sphere.P, AABB);
+    g_pGamePersistent->SpatialSpacePhysic.q_box(ph_world->r_spatial, STYPE_PHYSIC, spatial.sphere.P, AABB);
     qResultVec& result = ph_world->r_spatial;
     auto i = result.begin(), e = result.end();
     for (; i != e; ++i)

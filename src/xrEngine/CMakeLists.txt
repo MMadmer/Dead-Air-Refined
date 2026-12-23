@@ -379,6 +379,8 @@ target_sources_grouped(
     IPerformanceAlert.hpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
+    PictureSettings.cpp
+    PictureSettings.h
     StatGraph.cpp
     StatGraph.h
     Stats.cpp
@@ -418,6 +420,12 @@ target_sources_grouped(
     GameFont.cpp
     GameFont.h
     IGameFont.hpp
+    Text/DistanceField.cpp
+    Text/DistanceField.h
+    Text/FontFaces.cpp
+    Text/FontFaces.h
+    Text/TrueType.cpp
+    Text/TrueType.h
     TextSigns.h
 )
 

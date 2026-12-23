@@ -1,0 +1,9 @@
+l01_escape 624967 nodes c7955dda
+ 0 flood 62176 ef72257eb48fe4d3 nearest 0e5dac4fab991fb7
+ 1 flood 89824 2c5791f633d2e39b nearest f2a1f7e07241ee52
+ 2 flood 65475 5b0958d76800ea8c nearest c37ea06d1b54f8ed
+ 3 flood 70189 3e72bc4e15d2c2b5 nearest 4f477d53d8eab07b
+ 4 flood 85386 ea3a19b7445c587d nearest 790219b211e5fb73
+ 5 flood 46004 4be3969797c98a97 nearest 343e0d92774ff3b9
+ 6 flood 84277 80be077aa0f8d2f5 nearest c6d7e0c9faac88a8
+ 7 flood 56343 273dace4083b9ae6 nearest b5e7135ba6fc33c8

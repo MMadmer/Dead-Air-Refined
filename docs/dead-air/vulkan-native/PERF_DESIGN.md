@@ -361,8 +361,8 @@ How to test each cause without guessing:
 - **Attachment load and store**: every compute interlude in the G-buffer stage costs an end and a `LOAD` begin of the
   G-buffer (`Context::BeginRendering`); V1 and moving the cuts' dispatches before `phase_scene_begin` where their
   input allows (the near trees' cut needs only the opaque world's depth) halve the breaks.
-- **Barriers**: the earlier measurement ruled out the barrier batch at the start of a deferred list; the per-level
-  UAV barriers of the pyramid (`xrnative::UavBarrier` in `da_hzb_build`) are a different case and are removed by V1.
+- **Barriers**: the earlier measurement ruled out the barrier batch at the start of a deferred list. Nothing asks for a
+  barrier over every stage: the layer orders bound resources itself, the ray tracing lane its own stages (`AccelBarrier`).
 
 ## 8. Compute on a second queue
 
@@ -564,7 +564,8 @@ Nothing on this side shortens the frame until the card's part is under 8.5 ms.
 **The video memory**: the process holds 4.3 GB of a budget of 7.25: textures 1076 MB, targets 1075, buffers 1287, of
 which the trees' foliage vertices are 496.
 
-The `[tris]` line of `r__gpu_log` reads zero on Vulkan: the device is made without `pipelineStatisticsQuery`.
+The `[tris]` line of `r__gpu_log` counts what the lists of the worker threads draw too, and leaves out mesh draws (Vulkan
+allows no statistics of the vertex stages around one).
 
 ## 13. The blade grass taken apart (20.12.2026)
 

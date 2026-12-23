@@ -45,7 +45,6 @@ public:
 public:
     float shedule_Scale() const override;
     void shedule_Update(u32 dt) override;
-    shared_str shedule_Name() const override;
     bool shedule_Needed() override;
 
 public:
