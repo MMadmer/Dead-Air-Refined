@@ -1,9 +1,10 @@
-# Compiles single files with the exact flags of the build and links nothing: seconds instead of a build. What the files
+# Reads single files with the exact flags of the build, makes no code and links nothing: seconds instead of a build. What the files
 # need first - the configured tree and their module's precompiled header - is made here when it is missing or stale.
 #
 #   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_upscaler.cpp, src\xrGame\Car.cpp
 #   tools\build\Check-Compile.ps1 -Changed            every .cpp that differs from the branch point, and every .cpp that
-#                                                     includes a changed header by name
+#                                                     includes a changed header by name, batch by batch as the build
+#                                                     compiles them (names that collide in a batch are found too)
 #   tools\build\Check-Compile.ps1 -Changed -Since main
 #
 # A new file is known once its module's CMakeLists.txt lists it. -Define adds definitions, -Remove drops the ones that match.
@@ -16,7 +17,7 @@ param(
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
-    [int]$MaxUsers = 80,
+    [int]$MaxUsers = 60,
     [int]$Jobs = 3
 )
 
@@ -49,10 +50,25 @@ if ($Changed) {
 }
 if (-not $File) { Write-Output "nothing to check"; exit 0 }
 
+# The compiler's environment. VsDevCmd.bat starts dozens of programs, a minute on a busy machine: what it sets is kept
+# until Visual Studio changes.
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-cmd /d /s /c "chcp 65001 >nul && call `"$vs\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 >nul 2>nul && set" |
-    ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+$devCmd = "$vs\Common7\Tools\VsDevCmd.bat"
+$stamp = (Get-Item "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").LastWriteTime.Ticks
+$kept = Join-Path ([IO.Path]::GetTempPath()) "grizzly-vs-env-$stamp.txt"
+if (-not (Test-Path -LiteralPath $kept)) {
+    $before = @{}
+    Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+    $set = cmd /d /s /c "chcp 65001 >nul && call `"$devCmd`" -arch=x64 -host_arch=x64 >nul 2>nul && set" |
+        Where-Object { $_ -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -cne $Matches[2] } |
+        ForEach-Object { if ($_ -match '^PATH=') { $_.Replace($env:PATH, '%PATH%') } else { $_ } }
+    [IO.File]::WriteAllLines("$kept.$PID", [string[]]$set)
+    Move-Item -LiteralPath "$kept.$PID" -Destination $kept -Force
+}
+foreach ($line in [IO.File]::ReadAllLines($kept)) {
+    if ($line -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Replace('%PATH%', $env:PATH) }
+}
 
 # One ninja at a time in a tree.
 $lock = [Threading.Mutex]::new($false, "Global\grizzly_build_$(Split-Path $repo -Leaf)")
@@ -64,7 +80,8 @@ function Invoke-Locked([scriptblock]$what) {
 Push-Location $repo
 try {
     Invoke-Locked {
-        $lists = Get-ChildItem -Path (Join-Path $repo "CMakeLists.txt"), (Join-Path $repo "cmake"), (Join-Path $repo "src") -Recurse -Include CMakeLists.txt, *.cmake
+        # (Not Get-ChildItem -Recurse -Include with a file among its paths: it walks through the whole tree.)
+        $lists = @(git -C $repo ls-files -- CMakeLists.txt cmake '*CMakeLists.txt' '*.cmake') | ForEach-Object { Get-Item -LiteralPath (Join-Path $repo $_) -ErrorAction SilentlyContinue }
         if (-not (Test-Path -LiteralPath $db) -or ($lists | Where-Object { $_.LastWriteTime -gt (Get-Item $db).LastWriteTime })) {
             $said = & (Join-Path $env:ProgramFiles "CMake\bin\cmake.exe") --preset windows-x64 2>&1
             if ($LASTEXITCODE) { $said | Select-Object -Last 20 | Write-Output; exit 1 }
@@ -74,6 +91,7 @@ try {
 
     # File to command: a batch of files is compiled as one, and each of its files takes the batch's command.
     $commands = @{}
+    $batches = @{}
     foreach ($e in (Get-Content -LiteralPath $db -Raw | ConvertFrom-Json)) {
         if ($e.command -notmatch "\\$Configuration\\" -or $e.command -notmatch '\s-c\s') { continue }
         if ($Target -and $e.command -notmatch [regex]::Escape("\$Target.dir\")) { continue }
@@ -82,15 +100,19 @@ try {
         } else { $e.file }
         foreach ($f in $files) {
             $key = [IO.Path]::GetFullPath($f).ToLowerInvariant()
-            if (-not $commands.ContainsKey($key)) { $commands[$key] = $e.command }
+            if (-not $commands.ContainsKey($key)) { $commands[$key] = $e.command; $batches[$key] = $e.file }
         }
     }
 
     $work = foreach ($f in $File) {
         $full = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($f)) { $f } else { Join-Path $repo $f }))
         $command = $commands[$full.ToLowerInvariant()]
-        if ($command) { [pscustomobject]@{ name = $f; full = $full; command = $command } } else { Write-Output "SKIP $f (no module lists it)" }
+        if (-not $command) { Write-Output "SKIP $f (no module lists it)"; continue }
+        if ($Changed) { $full = [IO.Path]::GetFullPath($batches[$full.ToLowerInvariant()]) }
+        [pscustomobject]@{ name = $f; full = $full; command = $command }
     }
+
+    $work = @($work | Group-Object full | ForEach-Object { [pscustomobject]@{ name = $_.Group.name -join ', '; full = $_.Name; command = $_.Group[0].command } })
 
     $headers = @($work | ForEach-Object {
         if ($_.command -match '/Fp"?([^"]+?)\.pch') { [IO.Path]::GetRelativePath($buildDir, [IO.Path]::GetFullPath("$($Matches[1]).obj", $buildDir)) }
@@ -110,18 +132,16 @@ try {
     New-Item -ItemType Directory -Force -Path $out | Out-Null
     $results = $work | ForEach-Object -ThrottleLimit $Jobs -Parallel {
         $one = $_
-        $object = Join-Path $using:out ([guid]::NewGuid().ToString("N") + ".obj")
-        # (The precompiled header is bound to the pdb it was built with: only the object goes elsewhere.)
-        $c = [regex]::Replace($one.command, '\s-c\s+("[^"]+"|\S+)\s*$', " -c `"$($one.full)`"")
-        $c = [regex]::Replace($c, '/Fo\S+', "/Fo`"$object`"")
+        $c = [regex]::Replace($one.command, '\s-c\s+("[^"]+"|\S+)\s*$', " /Zs `"$($one.full)`"")
+        $c = [regex]::Replace($c, '\s/Fo\S+', '')
         foreach ($r in $using:Remove) { $c = [regex]::Replace($c, "\s$([regex]::Escape($r))(=\S+)?(?=\s)", ' ') }
         $extra = ($using:Define | ForEach-Object { " -D$_" }) -join ''
         $c = $c -replace '(cl\.exe"?)\s', "`$1 $extra "
-        $script = "$object.cmd"
+        $script = Join-Path $using:out ([guid]::NewGuid().ToString("N") + ".cmd")
         [IO.File]::WriteAllText($script, "@chcp 65001 >nul`r`n@cd /d `"$using:buildDir`"`r`n@$c`r`n", [Text.UTF8Encoding]::new($false))
         $said = & cmd.exe /d /c $script 2>&1 | ForEach-Object { "$_" }
         [pscustomobject]@{ name = $one.name; code = $LASTEXITCODE; said = $said }
-        Remove-Item -LiteralPath $object, $script -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $script -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -132,7 +152,8 @@ try {
         if (-not $errors) { $errors = $r.said | Select-Object -Last 15 }
         $errors | ForEach-Object { Write-Output "  $($_.Replace("$repo\", ''))" }
     }
-    $own = @($results | ForEach-Object { $n = Split-Path $_.name -Leaf; $_.said | Where-Object { $_ -match "$([regex]::Escape($n))\(\d+\): warning" } } | Select-Object -Unique)
+    $names = @($File | ForEach-Object { [regex]::Escape((Split-Path $_ -Leaf)) }) -join '|'
+    $own = @($results | ForEach-Object { $_.said | Where-Object { $_ -match "[\\/]($names)\(\d+\): warning" } } | Select-Object -Unique)
     $own | Select-Object -First 20 | ForEach-Object { Write-Output "  $($_.Replace("$repo\", ''))" }
     Write-Output "$(@($results).Count) checked, $($failed.Count) failed"
     if ($failed) { exit 1 }
