@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Hitches.h"
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -180,6 +181,15 @@ public:
         for (const xray::frame::Schedule::Entry& entry : Engine.Frame.entries())
             Msg("- %-11s %-15s %7.3f ms", xray::frame::phase_name(entry.system.phase), entry.system.name, entry.ms);
     }
+};
+
+// The classes of the scheduler with what their turns took since the last call.
+class CCC_Scheduler : public IConsole_Command
+{
+public:
+    CCC_Scheduler(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override { Engine.Sheduler.Report(); }
 };
 
 class CCC_DbgStrCheck : public IConsole_Command
@@ -379,10 +389,16 @@ public:
     CCC_VID_Reset(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(pcstr args) override
     {
-        if (Device.b_is_Ready)
-        {
-            Device.Reset();
-        }
+        if (!Device.b_is_Ready)
+            return;
+
+        // The game's own script (xr_actor) asks for this at every load. The targets are made again under a loading
+        // screen only when a setting has changed since they were made.
+        const xr_string changed = Device.ChangedPictureSettings();
+        if (changed.empty() && load_screen_renderer.IsActive())
+            return;
+
+        Device.Reset(changed.empty() ? cName : (xr_string(cName) + ", changed: " + changed).c_str());
     }
 };
 //-----------------------------------------------------------------------
@@ -509,6 +525,24 @@ public:
     };
 };
 using CCC_Fullscreen = CCC_VidWindowMode::CCC_Fullscreen;
+//-----------------------------------------------------------------------
+// What held up the frames (xrCore/Hitches.h).
+class CCC_Hitches final : public IConsole_Command
+{
+public:
+    CCC_Hitches(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override
+    {
+        if (!args || !*args)
+            Hitches::report();
+        else if (!xr_stricmp(args, "reset"))
+            Hitches::reset();
+        else
+            InvalidSyntax();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "nothing: the sums and the last slow frames into the log; or reset"); }
+};
+
 //-----------------------------------------------------------------------
 class CCC_SND_Restart : public IConsole_Command
 {
@@ -886,7 +920,11 @@ void CCC_Register()
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
+    // A frame in play that takes longer is told in the log with what it did; 0 tells none.
+    CMD4(CCC_Integer, "dar_hitch_ms", &Hitches::slower_than_ms, 0, 1000);
+    CMD1(CCC_Hitches, "dar_hitches");
     CMD1(CCC_FrameSchedule, "dar_frame_schedule");
+    CMD1(CCC_Scheduler, "dar_scheduler");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
 #ifdef DEBUG

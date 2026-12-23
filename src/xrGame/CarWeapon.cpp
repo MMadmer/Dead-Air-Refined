@@ -97,8 +97,6 @@ void CCarWeapon::UpdateCL()
 
 void CCarWeapon::UpdateFire()
 {
-    fShotTimeCounter -= Device.fTimeDelta;
-
     inheritedShooting::UpdateFlameParticles();
     inheritedShooting::UpdateLight();
 
@@ -112,16 +110,12 @@ void CCarWeapon::UpdateFire()
             FireEnd();
     };
 
-    if (!IsWorking())
-    {
-        clamp(fShotTimeCounter, 0.0f, flt_max);
-        return;
-    }
-
-    if (fShotTimeCounter <= 0)
+    m_fire_clock.advance(Device.fTimeDelta, IsWorking());
+    AimAlong(m_fire_pos, m_fire_dir);
+    while (IsWorking() && m_fire_clock.due())
     {
         OnShot();
-        fShotTimeCounter += fOneShotTime;
+        m_fire_clock.shot(fOneShotTime);
     }
 }
 
@@ -185,10 +179,10 @@ void CCarWeapon::UpdateBarrelDir()
 bool CCarWeapon::AllowFire() { return m_allow_fire; }
 float CCarWeapon::FireDirDiff()
 {
-    Fvector d1, d2;
-    d1.set(m_cur_x_rot, m_cur_y_rot, 0).normalize_safe();
-    d2.set(m_tgt_x_rot, m_tgt_y_rot, 0).normalize_safe();
-    return rad2deg(acos(d1.dotproduct(d2)));
+    Fvector current, target;
+    current.setHP(m_cur_y_rot, m_cur_x_rot);
+    target.setHP(m_tgt_y_rot, m_tgt_x_rot);
+    return rad2deg(acosf(clampr(current.dotproduct(target), -1.f, 1.f)));
 }
 
 const Fvector& CCarWeapon::get_CurrentFirePoint() { return m_fire_pos; }
@@ -202,7 +196,9 @@ void CCarWeapon::FireEnd()
 
 void CCarWeapon::OnShot()
 {
-    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase,
+    Fvector pos, dir;
+    LineOfShot(pos, dir);
+    FireBullet(pos, dir, fireDispersionBase,
         *m_Ammo, m_object->ID(), m_object->ID(), ::Random.randI(0,30));
 
     StartShotParticles();

@@ -125,6 +125,9 @@ float da_snow_depth_at(float x, float z);
 // The same without the overhangs' shelter: the snow lying on a cover's top (a roof's, a trailer's) - the shells'.
 float da_snow_open_depth_at(float x, float z);
 float da_snow_surface_y(float x, float z);
+// The mean height of the bare ground within `radius` of a place, without a step as the place moves; -flt_max without a
+// field.
+float da_snow_ground_mean(float x, float z, float radius);
 
 const SPrecipState& da_precip();
 // The rate of what falls at a density of the weather (0..1), and the haze it makes: its liquid share is rain, the rest

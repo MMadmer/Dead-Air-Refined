@@ -87,6 +87,7 @@ public:
     IC const CALifeSimulator& alife() const;
     IC const CALifeSimulator* get_alife() const;
     IC const CCoverManager& cover_manager() const;
+    IC CCoverManager& covers_to_change();
     IC moving_objects& get_moving_objects() const;
     IC doors::manager& doors() const;
 };

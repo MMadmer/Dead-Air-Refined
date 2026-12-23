@@ -449,7 +449,7 @@ void CWeaponKnife::LoadFireParams(LPCSTR section)
 bool CWeaponKnife::GetBriefInfo(II_BriefInfo& info)
 {
     info.clear();
-    info.name._set(m_nameShort);
+    info.name = m_def->name_short();
     info.icon._set(cNameSect());
     return true;
 }
@@ -770,7 +770,7 @@ bool CWeaponKnife::SelectBestHitVictim(
 #endif
 
     m_spartial_query_res.clear();
-    g_pGamePersistent->SpatialSpace.q_sphere(m_spartial_query_res, 0, STYPE_COLLIDEABLE, fendpos_dest, m_splash_radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(m_spartial_query_res, STYPE_COLLIDEABLE, fendpos_dest, m_splash_radius);
 
     if ((m_eHitType == m_eHitType_2) && (!m_spartial_query_res.empty()))
     {

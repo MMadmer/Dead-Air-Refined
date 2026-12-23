@@ -83,13 +83,10 @@ public:
     {
         // resting after sustained failures: skip without arming the wait flag, so
         // update_path() keeps polling and the attempt resumes once the rest expires
-        if (fail_backoff_active())
+        if (fail_backoff_active() || Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
             return;
 
         m_object->m_wait_for_distributed_computation = true;
-        if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
-            return;
-
         GameFrame::creatures.add<&CLevelPathBuilder::process>(this, &m_object->object());
     }
 
@@ -132,7 +129,11 @@ public:
     void process()
     {
         if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
+        {
+            // Another search failed since this one was asked for: update_path() asks again after the rest.
+            m_object->m_wait_for_distributed_computation = false;
             return;
+        }
 
         m_object->build_level_path();
     }

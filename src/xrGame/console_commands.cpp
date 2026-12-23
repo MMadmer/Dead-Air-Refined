@@ -94,10 +94,6 @@
 
 string_path g_last_saved_game;
 
-#ifdef DEBUG
-extern float air_resistance_epsilon;
-#endif // #ifdef DEBUG
-
 // ui/UpdateService.cpp - the major-release notice switch.
 extern int g_dar_major_update_notice;
 extern int g_mods_any_game_version;
@@ -371,19 +367,6 @@ public:
         StringTable().ReloadLanguage();
 
         Device.seqUIReset.Process();
-
-        if (!g_pGameLevel)
-            return;
-
-        for (u16 id = 0; id < 0xffff; id++)
-        {
-            IGameObject* gameObj = Level().Objects.net_Find(id);
-            if (gameObj)
-            {
-                if (CInventoryItem* invItem = gameObj->cast_inventory_item())
-                    invItem->ReloadNames();
-            }
-        }
     }
 
     const xr_token* GetToken() noexcept override
@@ -4323,7 +4306,6 @@ void CCC_RegisterCommands()
 
 #ifdef DEBUG
     CMD4(CCC_Float, "ai_smart_cover_animation_speed_factor", &g_smart_cover_animation_speed_factor, .1f, 10.f);
-    CMD4(CCC_Float, "air_resistance_epsilon", &air_resistance_epsilon, .0f, 1.f);
 #endif // #ifdef DEBUG
 
     CMD4(CCC_Integer, "g_sleep_time", &psActorSleepTime, 1, 24);

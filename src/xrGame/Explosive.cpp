@@ -126,7 +126,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fExplodeDurationMax = ini->r_float(section, "explode_duration");
 
     effector.effect_sect_name = ini->r_string("explode_effector", "effect_sect_name");
-    m_wallmark_manager.m_owner = cast_game_object();
+    m_wallmark_manager.Load(cast_game_object());
 
     m_bHideInExplosion = TRUE;
     if (ini->line_exist(section, "hide_in_explosion"))
@@ -497,7 +497,7 @@ void CExplosive::Explode()
     ////////////////////////////////
     //---------------------------------------------------------------------
     xr_vector<ISpatial*> ISpatialResult;
-    g_pGamePersistent->SpatialSpace.q_sphere(ISpatialResult, 0, STYPE_COLLIDEABLE, pos, m_fBlastRadius);
+    g_pGamePersistent->SpatialSpace.q_sphere(ISpatialResult, STYPE_COLLIDEABLE, pos, m_fBlastRadius);
 
     m_blasted_objects.clear();
     for (u32 o_it = 0; o_it < ISpatialResult.size(); o_it++)
@@ -766,14 +766,24 @@ void CExplosive::ExplodeWaveProcessObject(collide::rq_results& storage, CPhysics
 
     if (l_impuls > .001f || l_hit > 0.001)
     {
+        // Away from the blast, and thrown up by up_throw_factor of it.
         Fvector l_dir;
-        l_dir.sub(l_goPos, m_vExplodePos);
-
-        float rmag = _sqrt(m_fUpThrowFactor * m_fUpThrowFactor + 1.f + 2.f * m_fUpThrowFactor * l_dir.y);
+        l_dir.sub(l_goPos, m_vExplodePos).normalize_safe();
         l_dir.y += m_fUpThrowFactor;
-        // rmag -модуль l_dir после l_dir.y += m_fUpThrowFactor,
-        // модуль=_sqrt(l_dir^2+y^2+2.*(l_dir,y)),y=(0,m_fUpThrowFactor,0) (до этого модуль l_dir =1)
-        l_dir.mul(1.f / rmag); //перенормировка
+        if (l_dir.magnitude() <= EPS_L)
+            l_dir.set(0.f, 1.f, 0.f);
+        l_dir.normalize();
+
+        // The wave takes the whole object: the place of the hit is its middle, in the space of the root bone.
+        Fmatrix l_bone = l_pGO->XFORM();
+        if (IKinematics* K = l_pGO->Visual()->dcast_PKinematics())
+            l_bone.mulB_43(K->LL_GetTransform(0));
+        Fvector l_place;
+        Fmatrix().invert(l_bone).transform_tiny(l_place, l_goPos);
+        // The physics takes the origin of a bone for a place nobody has named (CPHShell::ExplosionHit).
+        if (l_place.magnitude() <= EPS_L)
+            l_place.set(0.f, 2.f * EPS_L, 0.f);
+
         NET_Packet P;
         SHit HS;
         HS.GenHeader(GE_HIT, l_pGO->ID()); //		cast_game_object()->u_EventGen		(P,GE_HIT,l_pGO->ID());
@@ -781,7 +791,7 @@ void CExplosive::ExplodeWaveProcessObject(collide::rq_results& storage, CPhysics
         HS.weaponID = cast_game_object()->ID(); //		P.w_u16			(cast_game_object()->ID());
         HS.dir = l_dir; //		P.w_dir			(l_dir);
         HS.power = l_hit; //		P.w_float		(l_hit);
-        HS.p_in_bone_space = l_goPos; //		P.w_vec3		(l_goPos);
+        HS.p_in_bone_space = l_place; //		P.w_vec3		(l_place);
         HS.impulse = l_impuls; //		P.w_float		(l_impuls);
         HS.hit_type = (m_eHitTypeBlast); //		P.w_u16			(u16(m_eHitTypeBlast));
         HS.boneID = 0; //		P.w_s16			(0);
@@ -869,6 +879,6 @@ void random_point_in_object_box(Fvector& out_pos, IGameObject* obj)
     Fvector l_c, l_d;
     l_b1.get_CD(l_c, l_d);
     out_pos.random_point(l_d);
-    obj->XFORM().transform_tiny(out_pos);
     out_pos.add(l_c);
+    obj->XFORM().transform_tiny(out_pos);
 }

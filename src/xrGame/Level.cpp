@@ -221,13 +221,7 @@ void CLevel::OnFrame()
     stats.ClientRecv.Begin();
     ClientReceive();
     stats.ClientRecv.End();
-    if (g_mt_config.test(mtMap))
-    {
-        R_ASSERT(m_map_manager);
-        GameFrame::map.add<&CMapManager::Update>(m_map_manager);
-    }
-    else
-        MapManager().Update();
+    MapManager().Update();
     if (Device.dwPrecacheFrame == 0)
     {
         GameTaskManager().UpdateTasks();

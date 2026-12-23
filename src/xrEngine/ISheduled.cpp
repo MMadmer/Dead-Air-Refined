@@ -1,43 +1,28 @@
 #include "stdafx.h"
 #include "xrSheduler.h"
 #include "xr_object.h"
-// XXX: rename this file to ScheduledBase.cpp
-ScheduledBase::ScheduledBase()
+
+u32 SchedulerData::Period(const float scale) const
 {
-    shedule.t_min = 20;
-    shedule.t_max = 1000;
-    shedule.b_locked = false;
-#ifdef DEBUG
-    shedule.dbg_startframe = 1;
-    shedule.dbg_update_shedule = 0;
-#endif
+    const u32 shortest = _max(30u, t_min);
+    const u32 longest = _max(shortest, (1000 + t_max) / 2);
+    const float place = scale > 0.f ? _min(scale, 1.f) : 0.f;
+    return shortest + u32(float(longest - shortest) * place);
 }
 
-ScheduledBase::~ScheduledBase()
-{
-    VERIFY2(!Engine.Sheduler.Registered(this), make_string("0x%08x : %s", this, shedule_Name().c_str()));
-
-// XXX: WTF???
-// sad, but true
-// we need this to become MASTER_GOLD
-#ifndef DEBUG
-    Engine.Sheduler.Unregister(this);
-#endif // DEBUG
-}
+ScheduledBase::~ScheduledBase() { shedule_unregister(); }
 
 void ScheduledBase::shedule_register() { Engine.Sheduler.Register(this); }
 void ScheduledBase::shedule_unregister() { Engine.Sheduler.Unregister(this); }
+
 void ScheduledBase::shedule_Update(u32 dt)
 {
 #ifdef DEBUG
-    if (shedule.dbg_startframe == shedule.dbg_update_shedule)
+    if (shedule.dbg_update_shedule == Device.dwFrame)
     {
-        pcstr name = "unknown";
         const auto object = smart_cast<IGameObject*>(this);
-        if (object)
-            name = object->cName().c_str();
-        xrDebug::Fatal(DEBUG_INFO, "'shedule_Update' called twice per frame for %s", name);
+        xrDebug::Fatal(DEBUG_INFO, "'shedule_Update' called twice per frame for %s", object ? object->cName().c_str() : "unknown");
     }
-    shedule.dbg_update_shedule = shedule.dbg_startframe;
+    shedule.dbg_update_shedule = Device.dwFrame;
 #endif
 }

@@ -383,6 +383,8 @@ target_sources_grouped(
     IPerformanceAlert.hpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
+    PictureSettings.cpp
+    PictureSettings.h
     StatGraph.cpp
     StatGraph.h
     Stats.cpp

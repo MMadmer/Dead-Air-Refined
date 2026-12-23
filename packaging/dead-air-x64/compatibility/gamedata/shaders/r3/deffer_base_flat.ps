@@ -6,7 +6,7 @@
 #include "da_wet_model.h"	// the rain on a model
 #endif
 
-f_deffer main( p_flat I )
+f_deffer main( p_flat I, float4 hpos : SV_Position )
 {
   f_deffer	O;
 
@@ -42,7 +42,7 @@ f_deffer main( p_flat I )
   float4 Ne		= float4( normalize((float3)I.N.xyz), h*H_MODELS );
   float gloss	= def_gloss;
 #ifdef DA_MODEL_WET
-  da_wet_model( I.bind, I.position.xyz, da_porosity( ms ), D, gloss, Ne.xyz );
+  da_wet_model( I.bind, I.position.xyz, hpos.z, da_porosity( ms ), D, gloss, Ne.xyz );
 #endif
   O				= pack_gbuffer(
 								Ne,

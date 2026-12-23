@@ -852,7 +852,7 @@ static void iterate_objects(xr_vector<ISpatial*>& found, const luabind::functor<
 void iterate_objects_in_sphere(const Fvector& center, float radius, luabind::functor<bool> functor)
 {
     xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, u32(-1), center, radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(found, u32(-1), center, radius);
     iterate_objects(found, functor);
 }
 
@@ -860,7 +860,7 @@ void iterate_objects_in_sphere(const Fvector& center, float radius, luabind::fun
 void iterate_objects_in_box(const Fvector& center, const Fvector& half_size, luabind::functor<bool> functor)
 {
     xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_box(found, 0, u32(-1), center, half_size);
+    g_pGamePersistent->SpatialSpace.q_box(found, u32(-1), center, half_size);
     iterate_objects(found, functor);
 }
 

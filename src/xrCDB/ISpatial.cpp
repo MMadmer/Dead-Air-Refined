@@ -2,384 +2,55 @@
 
 #include "ISpatial.h"
 
-#include "xrCore/_fbox.h"
-#include "xrCore/Threading/Lock.hpp"
-#include "xrCore/Threading/ScopeLock.hpp"
+#include <atomic>
 
-#include "xrEngine/Engine.h"
-
-#ifdef DEBUG
-#include "xrEngine/xr_object.h"
-#include "xrEngine/PS_instance.h"
-#endif
-
-Fvector c_spatial_offset[8] = {
-    {-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1}, {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
-
-//////////////////////////////////////////////////////////////////////////
-SpatialBase::SpatialBase(ISpatial_DB& space)
-{
-    spatial.sphere.P.set(0, 0, 0);
-    spatial.sphere.R = 0;
-    spatial.node_center.set(0, 0, 0);
-    spatial.node_radius = 0;
-    spatial.node_ptr = nullptr;
-    spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
-    spatial.space = &space;
-}
 SpatialBase::~SpatialBase() { spatial_unregister(); }
-bool SpatialBase::spatial_inside()
-{
-    float dr = -(-spatial.node_radius + spatial.sphere.R);
-    if (spatial.sphere.P.x < spatial.node_center.x - dr)
-        return FALSE;
-    if (spatial.sphere.P.x > spatial.node_center.x + dr)
-        return FALSE;
-    if (spatial.sphere.P.y < spatial.node_center.y - dr)
-        return FALSE;
-    if (spatial.sphere.P.y > spatial.node_center.y + dr)
-        return FALSE;
-    if (spatial.sphere.P.z < spatial.node_center.z - dr)
-        return FALSE;
-    if (spatial.sphere.P.z > spatial.node_center.z + dr)
-        return FALSE;
-    return true;
-}
-
-bool verify_sp(ISpatial* sp, Fvector& node_center, float node_radius)
-{
-    float dr = -(-node_radius + sp->GetSpatialData().sphere.R);
-    if (sp->GetSpatialData().sphere.P.x < node_center.x - dr)
-        return FALSE;
-    if (sp->GetSpatialData().sphere.P.x > node_center.x + dr)
-        return FALSE;
-    if (sp->GetSpatialData().sphere.P.y < node_center.y - dr)
-        return FALSE;
-    if (sp->GetSpatialData().sphere.P.y > node_center.y + dr)
-        return FALSE;
-    if (sp->GetSpatialData().sphere.P.z < node_center.z - dr)
-        return FALSE;
-    if (sp->GetSpatialData().sphere.P.z > node_center.z + dr)
-        return FALSE;
-    return TRUE;
-}
 
 void SpatialBase::spatial_register()
 {
-    spatial.type |= STYPEFLAG_INVALIDSECTOR;
-    if (spatial.node_ptr)
+    if (spatial_registered())
     {
-        // already registered - nothing to do
+        spatial_take();
+        return;
     }
-    else
-    {
-        // register
-        R_ASSERT(spatial.space);
-        spatial.space->insert(this);
-        spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
-    }
+    spatial.type.item = spatial.type.space.insert(this, spatial.sphere, spatial.type);
+    spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
+    spatial.sector_outdated = true;
 }
 
 void SpatialBase::spatial_unregister()
 {
-    if (spatial.node_ptr)
-    {
-        // remove
-        spatial.space->remove(this);
-        spatial.node_ptr = nullptr;
-        spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
-    }
-    else
-    {
-        // already unregistered
-    }
+    if (!spatial_registered())
+        return;
+    spatial.type.space.remove(std::exchange(spatial.type.item, SpatialIndex::None));
+    spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
 }
 
 void SpatialBase::spatial_move()
 {
-    if (spatial.node_ptr)
-    {
-        //*** somehow it was determined that object has been moved
-        spatial.type |= STYPEFLAG_INVALIDSECTOR;
-
-        //*** check if we are supposed to correct it's spatial location
-        if (spatial_inside())
-            return; // ???
-        spatial.space->remove(this);
-        spatial.space->insert(this);
-    }
-    else
-    {
-        //*** we are not registered yet, or already unregistered
-        //*** ignore request
-    }
+    if (spatial_registered())
+        spatial_take();
 }
 
-void SpatialBase::spatial_updatesector_internal(IRender_Sector::sector_id_t sector_id)
+void SpatialBase::spatial_take()
 {
-    spatial.type &= ~STYPEFLAG_INVALIDSECTOR;
+    if (spatial.type.space.move(spatial.type.item, spatial.sphere))
+    {
+        spatial.sector_outdated = true;
+        return;
+    }
+    static std::atomic<u32> s_cases;
+    if (const u32 cases = ++s_cases; cases <= 5 || cases % 500 == 0)
+        Msg("! %s: a non-finite position (%f,%f,%f) or radius %f, the object is left where it was (case %u)",
+            spatial.type.space.name(), VPUSH(spatial.sphere.P), spatial.sphere.R, cases);
+    spatial.type.space.place_of(spatial.type.item, spatial.sphere);
+}
+
+void SpatialBase::spatial_updatesector(IRender_Sector::sector_id_t sector_id)
+{
+    if (!spatial.sector_outdated)
+        return;
+    spatial.sector_outdated = false;
     if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         spatial.sector_id = sector_id;
-}
-
-//////////////////////////////////////////////////////////////////////////
-void ISpatial_NODE::_init(ISpatial_NODE* _parent)
-{
-    parent = _parent;
-    children[0] = children[1] = children[2] = children[3] = children[4] = children[5] = children[6] = children[7] =
-        nullptr;
-    items.clear();
-}
-
-void ISpatial_NODE::_insert(ISpatial* S)
-{
-    S->GetSpatialData().node_ptr = this;
-    items.push_back(S);
-    S->GetSpatialData().space->Stats.ObjectCount++;
-}
-
-void ISpatial_NODE::_remove(ISpatial* S)
-{
-    S->GetSpatialData().node_ptr = nullptr;
-    xr_vector<ISpatial*>::iterator it = std::find(items.begin(), items.end(), S);
-    VERIFY(it != items.end());
-    items.erase(it);
-    S->GetSpatialData().space->Stats.ObjectCount--;
-}
-
-//////////////////////////////////////////////////////////////////////////
-
-ISpatial_DB::ISpatial_DB(pcstr name)
-
-{
-    xr_strcpy(Name, name);
-}
-
-ISpatial_DB::~ISpatial_DB()
-{
-    if (m_root)
-    {
-        _node_destroy(m_root);
-    }
-
-    while (!allocator_pool.empty())
-    {
-        allocator.destroy(allocator_pool.back());
-        allocator_pool.pop_back();
-    }
-}
-
-void ISpatial_DB::initialize(const Fbox& BB)
-{
-    // initialize
-    Fvector bbc, bbd;
-    BB.get_CD(bbc, bbd);
-
-    allocator_pool.reserve(128);
-    m_center.set(bbc);
-    m_bounds = _max(_max(bbd.x, bbd.y), bbd.z);
-    rt_insert_object = nullptr;
-    if (!m_root)
-        m_root = _node_create();
-    m_root->_init(nullptr);
-}
-ISpatial_NODE* ISpatial_DB::_node_create()
-{
-    Stats.NodeCount++;
-    if (allocator_pool.empty())
-        return allocator.create();
-    else
-    {
-        ISpatial_NODE* N = allocator_pool.back();
-        allocator_pool.pop_back();
-        return N;
-    }
-}
-void ISpatial_DB::_node_destroy(ISpatial_NODE*& P)
-{
-    VERIFY(P->_empty());
-    Stats.NodeCount--;
-    allocator_pool.push_back(P);
-    P = nullptr;
-}
-
-void ISpatial_DB::_insert(ISpatial_NODE* N, Fvector& n_C, float n_R)
-{
-    //*** we are assured that object lives inside our node
-    float n_vR = 2 * n_R;
-    VERIFY(N);
-    VERIFY(verify_sp(rt_insert_object, n_C, n_vR));
-
-    // we have to make sure we aren't the leaf node
-    if (n_R <= c_spatial_min)
-    {
-        // this is leaf node
-        N->_insert(rt_insert_object);
-        rt_insert_object->GetSpatialData().node_center.set(n_C);
-        rt_insert_object->GetSpatialData().node_radius = n_vR; // vR
-        return;
-    }
-
-    // we have to check if it can be putted further down
-    float s_R = rt_insert_object->GetSpatialData().sphere.R; // spatial bounds
-    float c_R = n_R / 2; // children bounds
-    if (s_R < c_R)
-    {
-        // object can be pushed further down - select "octant", calc node position
-        Fvector& s_C = rt_insert_object->GetSpatialData().sphere.P;
-        u32 octant = _octant(n_C, s_C);
-        Fvector c_C;
-        c_C.mad(n_C, c_spatial_offset[octant], c_R);
-        VERIFY(octant == _octant(n_C, c_C)); // check table assosiations
-        ISpatial_NODE*& chield = N->children[octant];
-
-        if (!chield)
-        {
-            chield = _node_create();
-            VERIFY(chield);
-            chield->_init(N);
-            VERIFY(chield);
-        }
-        VERIFY(chield);
-        _insert(chield, c_C, c_R);
-        VERIFY(chield);
-    }
-    else
-    {
-        // we have to "own" this object (potentially it can be putted down sometimes...)
-        N->_insert(rt_insert_object);
-        rt_insert_object->GetSpatialData().node_center.set(n_C);
-        rt_insert_object->GetSpatialData().node_radius = n_vR;
-    }
-}
-
-void ISpatial_DB::insert(ISpatial* S)
-{
-    std::unique_lock scope(cs);
-
-    {
-        const auto& sd = S->GetSpatialData();
-        if (!_valid(sd.sphere.P) || !_valid(sd.sphere.R))
-        {
-            static u32 hits = 0;
-            ++hits;
-            if (hits <= 5 || (hits % 500) == 0)
-                Msg("! Spatial DB: non-finite position (%f,%f,%f) or radius %f - not registered (case %u)",
-                    VPUSH(sd.sphere.P), sd.sphere.R, hits);
-            return;
-        }
-    }
-#ifdef DEBUG
-    Stats.Insert.Begin();
-
-    const auto& spatialData = S->GetSpatialData();
-
-    bool bValid = _valid(spatialData.sphere.R) && _valid(spatialData.sphere.P);
-    if (!bValid)
-    {
-        IGameObject* O = smart_cast<IGameObject*>(S);
-        if (O)
-            xrDebug::Fatal(DEBUG_INFO, "Invalid OBJECT position or radius (%s)", O->cName().c_str());
-        else
-        {
-            CPS_Instance* P = smart_cast<CPS_Instance*>(S);
-            if (P)
-                xrDebug::Fatal(DEBUG_INFO, "Invalid PS spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                    VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-            else
-                xrDebug::Fatal(DEBUG_INFO, "Invalid OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                    VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-        }
-    }
-#endif
-
-    if (verify_sp(S, m_center, m_bounds))
-    {
-        // Object inside our DB
-        rt_insert_object = S;
-        _insert(m_root, m_center, m_bounds);
-        VERIFY(S->spatial_inside());
-    }
-    else if (m_root)
-    {
-        // Object outside our DB, put it into root node and hack bounds
-        // Object will reinsert itself until fits into "real", "controlled" space
-        // (m_root is null before initialize() and after destroy() - the verify_sp branch grows the
-        // root itself, this one dereferences it.)
-        m_root->_insert(S);
-        S->GetSpatialData().node_center.set(m_center);
-        S->GetSpatialData().node_radius = m_bounds;
-    }
-#ifdef DEBUG
-    Stats.Insert.End();
-#endif
-}
-
-void ISpatial_DB::_remove(ISpatial_NODE* N, ISpatial_NODE* N_sub)
-{
-    if (!N)
-        return;
-
-    //*** we are assured that node contains N_sub and this subnode is empty
-    u32 octant = u32(-1);
-    if (N_sub == N->children[0])
-        octant = 0;
-    else if (N_sub == N->children[1])
-        octant = 1;
-    else if (N_sub == N->children[2])
-        octant = 2;
-    else if (N_sub == N->children[3])
-        octant = 3;
-    else if (N_sub == N->children[4])
-        octant = 4;
-    else if (N_sub == N->children[5])
-        octant = 5;
-    else if (N_sub == N->children[6])
-        octant = 6;
-    else if (N_sub == N->children[7])
-        octant = 7;
-
-    // A loading-screen object may outlive the level tree that originally owned its node.
-    if (octant >= std::size(N->children))
-    {
-        Stats.NodeCount--;
-        allocator_pool.push_back(N_sub);
-        return;
-    }
-
-    VERIFY(octant < 8);
-    VERIFY(N_sub->_empty());
-    _node_destroy(N->children[octant]);
-
-    // Recurse
-    if (N->_empty())
-        _remove(N->parent, N);
-}
-
-void ISpatial_DB::remove(ISpatial* S)
-{
-    std::unique_lock scope(cs);
-#ifdef DEBUG
-    Stats.Remove.Begin();
-#endif
-    ISpatial_NODE* N = S->GetSpatialData().node_ptr;
-    N->_remove(S);
-
-    // Recurse
-    if (N->_empty())
-        _remove(N->parent, N);
-
-#ifdef DEBUG
-    Stats.Remove.End();
-#endif
-}
-
-void ISpatial_DB::update(u32 /*nodes = 8 */)
-{
-#ifdef DEBUG
-    if (!m_root)
-        return;
-    std::unique_lock scope(cs);
-    VERIFY(verify());
-#endif
 }

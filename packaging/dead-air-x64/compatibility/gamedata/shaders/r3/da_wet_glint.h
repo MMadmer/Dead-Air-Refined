@@ -9,6 +9,8 @@
 #ifndef DA_WET_GLINT_H
 #define DA_WET_GLINT_H
 
+#include "da_first_person.h"
+
 // da_wet_film (cl_da_wet_film): x the film on the ground under the open sky, 0 while there is none or the preset
 // leaves the glint out; yzw the world's up in view space.
 uniform float4 da_wet_film;
@@ -17,10 +19,10 @@ uniform float4 da_wet_film;
 static float da_px_film = 0.0f;
 
 // Only where the sky reaches, on what lies rather than stands - water leaves a wall - and off the first-person hands.
-void da_wet_film_pixel(float hemi, float3 N, float z)
+void da_wet_film_pixel(gbuffer_data gbd)
 {
-	[flatten] if (da_wet_film.x > 0.0f && z > 1.1f)
-		da_px_film = da_wet_film.x * saturate((hemi - 0.30f) * 2.2f) * saturate((dot(N, da_wet_film.yzw) - 0.5f) * 2.5f);
+	[branch] if (da_wet_film.x > 0.0f && !da_first_person(int2(gbd.pixel), gbd.P.z))
+		da_px_film = da_wet_film.x * saturate((gbd.hemi - 0.30f) * 2.2f) * saturate((dot(gbd.N, da_wet_film.yzw) - 0.5f) * 2.5f);
 }
 
 // GGX over water's reflectance of 2 %, alpha^2 0.008 with the pixel's own spread (spread: da_spec_aa_a2), and a knee

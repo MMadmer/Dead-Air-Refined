@@ -318,7 +318,7 @@ float3 rt_veg_colour( RtInstance inst, RtView v )
 	const float4 K0 = rt_veg_seas( inst, v, 0u ), K2 = rt_veg_seas( inst, v, 2u );
 	const float4 P6 = rt_veg_prof( inst, v, 6u );
 	const float3 summer = rt_veg_seas( inst, v, 4u ).rgb;
-	const float y = dot( summer, float3( 0.2126f, 0.7152f, 0.0722f ) );
+	const float y = dot( summer, DA_LUMINANCE );
 	const float3 live = max( y + ( summer - y ) * 1.08f, 0.0f );
 	const float3 c0 = lerp( rt_veg_seas( inst, v, 3u ).rgb, live, saturate( ( K0.x - 0.5f ) * 4.0f ) );
 	const float spread = max( K2.z, 0.02f );
