@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FHierrarhyVisual.h"
+#include "BoneSet.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
 
@@ -156,7 +157,8 @@ protected:
     bool UCalc_InProgress{};
     std::atomic<s32> UCalc_Visibox{};
 
-    Flags64 visimask;
+    BoneSet m_visible_bones;
+    u32 m_visible_stamp{};
 
     CSkeletonX* LL_GetChild(u32 idx);
 
@@ -164,7 +166,9 @@ protected:
     virtual CBoneData* CreateBoneData(u16 ID) { return xr_new<CBoneData>(ID); }
     virtual void IBoneInstances_Create();
     virtual void IBoneInstances_Destroy();
-    void Visibility_Invalidate() { Update_Visibility = TRUE; }
+    // The set of shown bones changed: the drawn parts follow at the next pose, and the stamp, never given twice, says so
+    // to whoever keeps something made of the set.
+    void Visibility_Invalidate();
     void Visibility_Update();
 
     void LL_Validate();
@@ -230,11 +234,7 @@ public:
         return bd;
     }
     u16 LL_BoneCount() const override { return u16(bones->size()); }
-    u16 LL_VisibleBoneCount() override
-    {
-        u64 F = visimask.flags & ((u64(1) << u64(LL_BoneCount())) - 1);
-        return (u16)btwCount1(F);
-    }
+    u16 LL_VisibleBoneCount() override { return u16(m_visible_bones.count(LL_BoneCount())); }
     ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF Fmatrix& LL_GetTransform_R(u16 bone_id) override
@@ -260,10 +260,11 @@ public:
     BOOL LL_GetBoneVisible(u16 bone_id) override
     {
         R_ASSERT1_CURE(bone_id < LL_BoneCount(), { return false; });
-        return visimask.is(u64(1) << bone_id);
+        return m_visible_bones.test(bone_id);
     }
     void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override;
-    u64 LL_GetBonesVisible() override { return visimask.get(); }
+    u64 LL_GetBonesVisible() override { return m_visible_bones.low(); }
+    u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void LL_SetBonesVisible(u64 mask) override;
 
     // Main functionality

@@ -301,9 +301,8 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 
     R_ASSERT(data->find_chunk(OGF_S_BONE_NAMES));
 
-    visimask.zero();
+    m_visible_bones.clear();
     int dwCount = data->r_u32();
-    VERIFY3(dwCount <= 64, "More than 64 bones is a crazy thing!", N);
     for (; dwCount; dwCount--)
     {
         string256 buf;
@@ -325,7 +324,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         L_parents.push_back(buf);
 
         data->r(&pBone->obb, sizeof(Fobb));
-        visimask.set(u64(1) << ID, TRUE);
+        m_visible_bones.set(ID, true);
     }
     std::sort(bone_map_N->begin(), bone_map_N->end(), [](const auto& A, const auto& B)
     {
@@ -493,7 +492,8 @@ void CKinematics::Copy(dxRender_Visual* P)
     iRoot = pFrom->iRoot;
     bone_map_N = pFrom->bone_map_N;
     bone_map_P = pFrom->bone_map_P;
-    visimask = pFrom->visimask;
+    m_visible_bones = pFrom->m_visible_bones;
+    Visibility_Invalidate();
 
     IBoneInstances_Create();
 
@@ -534,16 +534,11 @@ void CKinematics::Depart()
     ClearWallmarks();
 
     // unmask all bones
-    visimask.zero();
+    m_visible_bones.clear();
     if (bones)
     {
-        u32 count = bones->size();
-#ifdef DEBUG
-        if (count > 64)
-            Msg("ahtung !!! %d", count);
-#endif // #ifdef DEBUG
-        for (u32 b = 0; b < count; b++)
-            visimask.set((u64(1) << b), TRUE);
+        for (u32 b = 0; b < bones->size(); b++)
+            m_visible_bones.set(b, true);
     }
     // visibility
     children.insert(children.end(), children_invisible.begin(), children_invisible.end());
@@ -572,9 +567,8 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
 {
     R_ASSERT1_CURE(bone_id < LL_BoneCount(), { return; });
 
-    u64 mask = u64(1) << bone_id;
-    visimask.set(mask, val);
-    if (!visimask.is(mask))
+    m_visible_bones.set(bone_id, val);
+    if (!m_visible_bones.test(bone_id))
     {
         bone_instances[bone_id].mTransform.scale(0.f, 0.f, 0.f);
     }
@@ -595,13 +589,15 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
 
 void CKinematics::LL_SetBonesVisible(u64 mask)
 {
-    visimask.assign(0);
+    m_visible_bones.clear();
     for (u32 b = 0; b < bones->size(); b++)
     {
-        u64 bm = u64(1) << b;
-        if (mask & bm)
+        u32 told = b;
+        while (told >= 64 && told < bones->size())
+            told = (*bones)[told]->GetParentID();
+        if (told >= 64 || mask >> told & 1)
         {
-            visimask.set(bm, TRUE);
+            m_visible_bones.set(b, true);
         }
         else
         {
@@ -615,34 +611,24 @@ void CKinematics::LL_SetBonesVisible(u64 mask)
     Visibility_Invalidate();
 }
 
+void CKinematics::Visibility_Invalidate()
+{
+    static std::atomic<u32> last{};
+    m_visible_stamp = last.fetch_add(1, std::memory_order_relaxed) + 1;
+    Update_Visibility = TRUE;
+}
+
 void CKinematics::Visibility_Update()
 {
     Update_Visibility = FALSE;
-    // check visible
-    for (u32 c_it = 0; c_it < children.size(); c_it++)
-    {
-        CSkeletonX* _c = SkeletonChild(children[c_it]);
-        if (!_c->has_visible_bones())
-        {
-            // move into invisible list
-            children_invisible.push_back(children[c_it]);
-            std::swap(children[c_it], children.back());
-            children.pop_back();
-        }
-    }
-
-    // check invisible
-    for (u32 _it = 0; _it < children_invisible.size(); _it++)
-    {
-        CSkeletonX* _c = SkeletonChild(children_invisible[_it]);
-        if (_c->has_visible_bones())
-        {
-            // move into visible list
-            children.push_back(children_invisible[_it]);
-            std::swap(children_invisible[_it], children_invisible.back());
-            children_invisible.pop_back();
-        }
-    }
+    const auto shown = [this](dxRender_Visual* child) { return SkeletonChild(child)->has_visible_bones() != 0; };
+    const auto hidden = std::stable_partition(children.begin(), children.end(), shown);
+    const auto returned = std::stable_partition(children_invisible.begin(), children_invisible.end(), std::not_fn(shown));
+    const xr_vector<dxRender_Visual*> leaving(hidden, children.end());
+    children.erase(hidden, children.end());
+    children.insert(children.end(), returned, children_invisible.end());
+    children_invisible.erase(returned, children_invisible.end());
+    children_invisible.insert(children_invisible.end(), leaving.begin(), leaving.end());
 }
 
 IC static void RecursiveBindTransform(CKinematics* K, xr_vector<Fmatrix>& matrices, u16 bone_id, const Fmatrix& parent)

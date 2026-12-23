@@ -89,7 +89,7 @@ try {
     $work = foreach ($f in $File) {
         $full = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($f)) { $f } else { Join-Path $repo $f }))
         $command = $commands[$full.ToLowerInvariant()]
-        if ($command) { [pscustomobject]@{ name = $f; full = $full; command = $command } } else { Write-Output "SKIP $f (no module lists it)" }
+        if ($command) { [pscustomobject]@{ name = $f; full = $full; command = $command } } else { Write-Host "SKIP $f (no module lists it)" }
     }
 
     $headers = @($work | ForEach-Object {

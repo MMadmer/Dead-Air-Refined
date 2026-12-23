@@ -208,6 +208,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/blenders/MSAABlender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/blenders/RainBlender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/blenders/uber_deffer.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/BoneSet.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_autolod.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_autolod.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_cluster_dag.cpp"
