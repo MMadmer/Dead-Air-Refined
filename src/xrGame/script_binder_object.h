@@ -31,6 +31,8 @@ public:
     virtual void load(IReader* input_packet);
     virtual bool net_SaveRelevant();
     virtual void net_Relcase(CScriptGameObject* object);
+    // Whether the script's class says anything of its own in net_Relcase.
+    virtual bool hears_farewells() { return false; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
