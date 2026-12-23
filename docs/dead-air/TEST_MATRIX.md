@@ -13,7 +13,8 @@ marked "may grow" new lines are welcome and a line that changed or went is a fai
 | `console` | `console/commands.txt`, may grow | the console commands with their kind, default and limits |
 | `console` | `console/actions.txt`, `console/keys.txt`, may grow | the action ids scripts and `user.ltx` name, and the keys they are bound to |
 | `entities` | `entities/packets.txt`, may grow | the spawn and update packets of every class of server entity: saves, `all.spawn`, spawn layers |
-| `saves` | `saves/world.txt` | the chunks of `.scop`: the header, the time, the objects, the registries |
+| `saves` | `saves/world.txt` | the chunks of `.scop`: the header, the time, the objects, the registries, the spawns |
+| `saves` | `saves/objects.txt` | the records kept beside the objects in `.scov`: weapons, their faults, the actor, helmets, artefacts |
 | `saves` | `saves/extension.txt` | the `.scov` file, its chunk ids and the transaction marker |
 | `lua` | `lua/marshal.txt`, `lua/table_order.txt` | what `.scoc` is written as, and the order tables are walked in |
 | `xms` | `xms/*.txt` | what every reader of a module makes of the small game in `src/tests/small_game` |

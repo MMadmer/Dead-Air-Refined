@@ -10,8 +10,12 @@
 #include "alife_object_registry.h"
 #include "alife_registry_container.h"
 #include "alife_simulator_header.h"
+#include "alife_spawn_registry.h"
 #include "alife_time_manager.h"
+#include "da_ai_knowledge.h"
+#include "da_ai_profile.h"
 #include "save_extension_container.h"
+#include "save_extension_gameplay.h"
 #include "save_transaction_marker.h"
 #include "server_entity_wrapper.h"
 #include "xrServerEntities/object_factory.h"
@@ -222,6 +226,10 @@ TEST(saves, what_the_world_is_written_as)
     CMemoryWriter single;
     CServerEntityWrapper& wrapper = *xr_new<CServerEntityWrapper>(entity);
     text += "one entity\n" + saved(wrapper);
+
+    // No spawn file is read: the name and the GUID are empty, and no spawn has news.
+    static CALifeSpawnRegistry spawns("alife");
+    text += "spawns\n" + saved(spawns);
     tests::golden("saves/world.txt", text);
 
     CALifeObjectRegistry& read = *xr_new<CALifeObjectRegistry>("alife");
@@ -289,4 +297,44 @@ TEST(saves, the_extension_file)
         changed[at] ^= 0x10;
         CHECK(load(changed, binding.scop, binding.scoc, read) != LoadResult::Valid || read.skippedChunks, "byte %zu changed", at);
     }
+}
+
+// What the game keeps of an object beside its original state: a chunk of records for each kind.
+TEST(saves, what_is_kept_beside_the_objects)
+{
+    using namespace SaveExtensionGameplay;
+    constexpr u32 section = 0x1a2b3c4d;
+    CaptureState state;
+    state.initialized = true;
+    state.phase = 4; // the objects were walked: what they gave is below
+    state.weapon.records = {{0x0102, 0, section, u32(eWeaponConditionExtendedSaveMask)}, {0x0203, 0, ~section, u32(eWeaponConditionChamberCycle)}};
+    state.weapon.foulingRecords = {{0x0102, 0, section, 1, 2, 3, 4}, {0x0203, 0, ~section, 0, 0, 0xffff, 0}};
+    state.actor.records = {{section, 12.5f, 0}};
+    state.helmet.records = {{0x0304, 0, section}, {0x0305, 600, ~section}};
+    SArtefactOverrideSaveState artefact{.sectionChecksum = section, .changedMask = 0b1000000000000101, .objectId = 0x0405};
+    for (u32 i = 0; i < artefactOverrideValueCount; ++i)
+        artefact.values[i] = 0.5f * float(i) - 1.f;
+    state.artefact.records = {artefact};
+    CHECK(continue_capture(state, flt_max) && !state.failed, "the records are written");
+
+    std::string text;
+    for (const ChunkMutation& change : state.mutations)
+        text += std::format("{:#010x} version {}{}: {}\n", change.chunk.type, change.chunk.version, change.erase ? ", none" : "", hex(change.chunk.payload));
+    tests::golden("saves/objects.txt", text);
+
+    SaveExtensionContainer::ChunkList list;
+    CHECK(apply_mutations(list, state.mutations) && list.size() == 5, "%zu chunks of 5", list.size());
+    xr_vector<SWeaponExtendedSaveState> weapons;
+    const auto* chunk = SaveExtensionContainer::find_chunk(list, SaveExtensionChunkIds::WeaponExtended);
+    CHECK(chunk && CWeapon::DecodeExtendedSaveState(chunk->payload, weapons) && weapons.size() == 2 && weapons[1].sectionChecksum == ~section, "the weapons are read");
+
+    // The records of the NPCs are written of living ones; what is read of them has one size.
+    const auto records = [](size_t size, u8 fill) {
+        xr_vector<u8> payload(4 + size, fill);
+        payload[0] = 1, payload[1] = payload[2] = payload[3] = 0;
+        return payload;
+    };
+    CHECK(DaAi::Know::stage(records(32, 1)) && !DaAi::Know::stage(records(31, 1)) && !DaAi::Know::stage(records(33, 1)), "a belief is 32 bytes");
+    CHECK(DaAi::Traits::stage(records(7, 1)) && !DaAi::Traits::stage(records(6, 1)) && !DaAi::Traits::stage(records(8, 1)), "a trait is 7 bytes");
+    clear_state();
 }
