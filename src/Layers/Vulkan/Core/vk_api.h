@@ -325,16 +325,6 @@ bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z);
 // The same with the group counts read from `args` at `offset` (three words: x, y, z).
 bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset);
 
-// Hint around a run of dispatches/draws whose UAV writes do not overlap (DXVK's BeginUAVOverlap): no barrier
-// is inserted between them. Context state; End restores Direct3D 11 serialization.
-void BeginUavOverlap(gvk::Context* context);
-void EndUavOverlap(gvk::Context* context);
-
-// Orders every shader and transfer write recorded so far before what follows (a global UAV barrier; `resource`
-// is accepted and not used). The layer orders Direct3D 11 accesses by itself: only a run
-// inside BeginUavOverlap needs it.
-void UavBarrier(gvk::Context* context, gvk::Resource* resource);
-
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
@@ -569,9 +559,6 @@ using impl::DrawIndexedIndirectCount;
 using impl::DrawInstancedIndirectCount;
 using impl::DispatchMesh;
 using impl::DispatchMeshIndirect;
-using impl::BeginUavOverlap;
-using impl::EndUavOverlap;
-using impl::UavBarrier;
 using impl::WaitQuery;
 using impl::QueryVideoMemory;
 using impl::StreamedAllocations;

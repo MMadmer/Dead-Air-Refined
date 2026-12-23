@@ -1933,7 +1933,6 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
         context->UpdateSubresource(ctx.list, 0, &box, view.data.data(), 0, 0);
         const UINT zero[4]{};
         context->ClearUnorderedAccessViewUint(ctx.counts_uav, zero);
-        gvk::UavBarrier(context, nullptr);
 
         const bool node_list = (view.flags & kFlagNodeList) != 0;
         float volume[5]{}, distance[5]{};

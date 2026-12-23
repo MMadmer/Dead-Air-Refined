@@ -1418,6 +1418,20 @@ void Device::ReportLost(VkResult result)
     LogOnce(reinterpret_cast<const void*>(uintptr_t(0x1000 + int(result))), "! a Vulkan call failed: %s", ResultText(result));
 }
 
+bool Device::WaitFor(Timeline& line, u64 value)
+{
+    constexpr u64 kHangNs = 10ull * 1000 * 1000 * 1000;
+    const VkResult result = line.Wait(vk, value, kHangNs);
+    if (result == VK_TIMEOUT)
+    {
+        static constexpr char kFormat[] = "! timeline wait for %llu timed out (GPU hang?)";
+        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(value));
+    }
+    else
+        ReportLost(result);
+    return result == VK_SUCCESS;
+}
+
 void Device::Name(VkObjectType type, u64 handle, const char* name)
 {
     if (!debugUtils || !handle || !name || !g_vk.vkSetDebugUtilsObjectNameEXT)
@@ -1751,7 +1765,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     en.shaderStorageBufferArrayDynamicIndexing = supported.shaderStorageBufferArrayDynamicIndexing;
     en.shaderStorageImageArrayDynamicIndexing = supported.shaderStorageImageArrayDynamicIndexing;
     en.shaderStorageImageMultisample = supported.shaderStorageImageMultisample;
-    en.pipelineStatisticsQuery = VK_FALSE;
+    en.pipelineStatisticsQuery = supported.pipelineStatisticsQuery;
 
     // 1.1 / 1.2 / 1.3: keep what the layer uses.
     const VkPhysicalDeviceVulkan11Features s11 = f11;
@@ -2198,6 +2212,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     cubeArray = en.imageCubeArray;
     depthBiasClamp = en.depthBiasClamp;
     preciseOcclusion = en.occlusionQueryPrecise;
+    pipelineStatistics = en.pipelineStatisticsQuery;
     labels = debugUtils && (info.validation || info.labels);
 
     caps.apiVersion = props.apiVersion;
@@ -2473,7 +2488,7 @@ void Device::EndFrame(u64 lastValue)
     {
         // -vkstats: the time the CPU waits here for the GPU (high = GPU-bound, near zero = the GPU waits for us).
         const auto waitStart = stats ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-        timeline.Wait(vk, frameValues[next % kFramesInFlight]);
+        WaitFor(timeline, frameValues[next % kFramesInFlight]);
         if (stats)
             Count(StatFrameWaitUs, u64(std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - waitStart).count()));
@@ -2571,10 +2586,10 @@ void Device::WaitIdle()
     if (immediate)
     {
         const u64 value = immediate->Submit();
-        timeline.Wait(vk, value);
+        WaitFor(timeline, value);
     }
     init.Flush();
-    init.timeline().Wait(vk, init.timeline().NextValue() - 1);
+    WaitFor(init.timeline(), init.timeline().NextValue() - 1);
     submitter.Drain();
     std::lock_guard lock(graphicsQueueLock);
     g_vk.vkQueueWaitIdle(graphicsQueue);
@@ -2761,7 +2776,7 @@ void Flush(gvk::Context* immediate, bool wait)
         const u64 value = context->Submit();
         if (wait)
         {
-            context->device()->timeline.Wait(context->device()->vk, value);
+            context->device()->WaitFor(context->device()->timeline, value);
             // A queued Present has run too: the callers hook and shut down what it goes through.
             context->device()->submitter.Drain();
         }

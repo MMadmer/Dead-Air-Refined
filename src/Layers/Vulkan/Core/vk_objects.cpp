@@ -1701,6 +1701,8 @@ VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh)
 HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
 {
     *out = nullptr;
+    if (desc.Query == gvk::QUERY_PIPELINE_STATISTICS && !device->pipelineStatistics)
+        return E_INVALIDARG;
     Query* q = new (std::nothrow) Query(device);
     if (!q)
         return E_OUTOFMEMORY;
@@ -1712,6 +1714,7 @@ HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
     case gvk::QUERY_TIMESTAMP:
     case gvk::QUERY_EVENT:
     case gvk::QUERY_TIMESTAMP_DISJOINT:
+    case gvk::QUERY_PIPELINE_STATISTICS:
         break;
     default:
         LogOnce("Query.type", "query type %u is not implemented, its data reads as zeros", unsigned(desc.Query));
@@ -1748,7 +1751,7 @@ UINT Query::GetDataSize()
 void Query::FreeSlots()
 {
     Device* device = m_device;
-    const VkQueryType type = m_desc.Query == gvk::QUERY_TIMESTAMP ? VK_QUERY_TYPE_TIMESTAMP : VK_QUERY_TYPE_OCCLUSION;
+    const VkQueryType type = PoolType(m_desc.Query);
     std::vector<QueryPoolSet::Slot> slots = std::move(parts);
     parts.clear();
     if (slot.pool)
@@ -1788,6 +1791,15 @@ void CommandList::Destroy()
     for (Query* q : endedQueries)
         q->Release();
     endedQueries.clear();
+    if (!statistics.empty())
+    {
+        // Counted for no query: back once the list has run.
+        Device* device = m_device;
+        device->releaser.Defer([device, slots = std::move(statistics)] {
+            for (const QueryPoolSet::Slot& slot : slots)
+                device->queryPools.Free(VK_QUERY_TYPE_PIPELINE_STATISTICS, slot);
+        });
+    }
     if (recordedBy)
         recordedBy->Release();
     delete this;

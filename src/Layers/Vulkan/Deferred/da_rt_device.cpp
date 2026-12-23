@@ -101,7 +101,7 @@ bool da_rt_create_bindings()
         build.flags = DaRtBuildFastTrace;
         build.scratch = da_rt_address(scratch);
         section.build(build);
-        section.accel_barrier();
+        section.barrier();
     }
     da_rt_release(scratch);
     return true;
@@ -311,12 +311,6 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     gvk::SetComputePushConstants(m_context, &push, sizeof(push));
     m_context->Dispatch(d.groups_x, d.groups_y, d.groups_z);
     return true;
-}
-
-void DaRtSection::uav_barrier(gvk::Resource* resource)
-{
-    if (m_open)
-        gvk::UavBarrier(m_context, resource);
 }
 
 void da_rt_device_create()

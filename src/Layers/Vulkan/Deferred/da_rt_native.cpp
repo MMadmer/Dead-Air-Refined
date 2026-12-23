@@ -279,27 +279,10 @@ void DaRtSection::compact(DaRtAccel* dst, DaRtAccel* src)
     gvk::CopyAccelCompact(m_context, native(dst), native(src));
 }
 
-void DaRtSection::accel_barrier(DaRtAccel* accel)
+void DaRtSection::barrier()
 {
-    if (!m_open)
-        return;
-    UNUSED(accel);
-    gvk::AccelBarrier(m_context);
-}
-
-void DaRtSection::scratch_barrier(DaRtBuffer* scratch)
-{
-    if (!m_open)
-        return;
-    UNUSED(scratch);
-    gvk::AccelBarrier(m_context);
-}
-
-void DaRtSection::written(DaRtBuffer* buffer)
-{
-    if (!m_open || !buffer)
-        return;
-    gvk::AccelBarrier(m_context);
+    if (m_open)
+        gvk::AccelBarrier(m_context);
 }
 
 void DaRtSection::copy_sizes(DaRtSizeQuery* query, u32 count)

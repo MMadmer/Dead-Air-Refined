@@ -977,9 +977,9 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
     build.update = update;
     build.scratch = da_rt_address(g_scene.tlas_scratch);
     // The previous build's readers and this build's scratch.
-    section.accel_barrier();
+    section.barrier();
     section.build(build);
-    section.accel_barrier(g_scene.tlas);
+    section.barrier();
     g_scene.tlas_dynamic = dynamic_count != 0;
     g_scene.binding.tlas = g_scene.tlas_view;
     g_scene.tlas_valid = true;
@@ -1213,7 +1213,7 @@ bool da_rt_scene_build()
             if (offset + blas.scratch_size > scratch_size)
             {
                 // The next batch reuses the scratch.
-                section.scratch_barrier(scratch);
+                section.barrier();
                 offset = 0;
             }
             da_rt_blas_inputs(blas, inputs);
@@ -1228,7 +1228,7 @@ bool da_rt_scene_build()
             section.build(build);
             offset += blas.scratch_size;
         }
-        section.accel_barrier();
+        section.barrier();
         section.copy_sizes(sizes, count);
     }
     if (!g_scene.geometry_table || !g_scene.instance_table)
@@ -1278,7 +1278,7 @@ bool da_rt_scene_build()
                 after += blas.result_size;
             }
         }
-        section.accel_barrier();
+        section.barrier();
         for (u32 i = 0; i < g_scene.instances.size(); ++i)
             g_scene.instances[i].accel = da_rt_address(g_scene.blases[instance_blas[i]].as);
         // The static instances name the compacted structures now: a full build.
@@ -1886,12 +1886,12 @@ void da_rt_build_terrain(DaRtSection& section, const DaVoxelRays& rays, const xr
     u64 scratch_used = 0;
     const auto submit = [&] {
         section.build(builds.data(), u32(builds.size()));
-        section.scratch_barrier(g_scene.dyn_scratch);
+        section.barrier();
         builds.clear();
         scratch_used = 0;
     };
     // The meshes were copied this frame.
-    section.accel_barrier();
+    section.barrier();
     for (const DaVoxelChunk* c : fresh)
     {
         DaRtTerrainChunk& chunk = T.chunks[c->id];
@@ -1964,7 +1964,7 @@ void da_rt_compact_terrain(DaRtSection& section)
         T.bytes -= chunk.size - size;
         chunk.size = size;
     }
-    section.accel_barrier();
+    section.barrier();
     da_rt_release(batch.sizes);
     T.batches.erase(T.batches.begin());
     if (T.batches.empty() && !std::exchange(T.logged, true))
@@ -2310,7 +2310,7 @@ void da_rt_update_dynamic(DaRtSection& section)
         CGpuTimerScope gpu(CGpuTimers::RtSceneBlas);
         da_rt_require_geometry(section);
         for (const Refit& r : refits)
-            section.written(r.entry->out);
+            section.barrier();
         constexpr u32 skinned_flags = DaRtBuildFastBuild | DaRtBuildAllowUpdate;
         xr_vector<DaRtBuild> builds;
         builds.reserve(refits.size());
@@ -2392,7 +2392,7 @@ void da_rt_update_dynamic(DaRtSection& section)
         }
     }
     // Every structure written above is complete before the top level reads it.
-    section.accel_barrier();
+    section.barrier();
     bool built = false;
     {
         CGpuTimerScope gpu(CGpuTimers::RtSceneTlas);

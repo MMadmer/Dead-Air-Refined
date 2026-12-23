@@ -314,8 +314,6 @@ public:
 
     explicit operator bool() const { return m_open; }
     bool dispatch(const DaRtDispatch& d);
-    // A UAV written by one dispatch and read or written as a UAV by the next; null = every UAV.
-    void uav_barrier(gvk::Resource* resource = nullptr);
     gvk::Context* context() const { return m_context; }
 
     // The lane's native work (da_rt_native.cpp).
@@ -327,14 +325,10 @@ public:
     // Every build in one command; none may read what another writes.
     void build(const DaRtBuild* builds, u32 count);
     void compact(DaRtAccel* dst, DaRtAccel* src);
-    // Every structure and scratch write before what follows (`accel`, when set, is accepted and not
-    // used).
-    void accel_barrier(DaRtAccel* accel = nullptr);
-    // The next builds reuse this scratch.
-    void scratch_barrier(DaRtBuffer* scratch);
-    // A buffer a dispatch wrote through raw_output, read next by builds and passes.
-    void written(DaRtBuffer* buffer);
-    // The compacted sizes of the builds so far into `query` (after an accel_barrier).
+    // What the lane wrote so far (structures, scratch, buffers written by address) before what follows reads it or
+    // writes it again.
+    void barrier();
+    // The compacted sizes of the builds so far into `query` (after a barrier).
     void copy_sizes(DaRtSizeQuery* query, u32 count);
     // Resources the passes read through the bindless tables, into their read state.
     void require_read(gvk::Resource* const* resources, u32 count);

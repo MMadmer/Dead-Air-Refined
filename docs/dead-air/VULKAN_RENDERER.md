@@ -140,13 +140,16 @@ renderers are removed. The documents of its features are in `render-features/`.
   atomics (`g_ready` in `vk_device.cpp`: `PublishReady` at the end of `Init`, `WithdrawReady` at the start of
   `Shutdown`, both under `g_devicesLock`); `IsLayerDevice` and `FrontOwner`, which every native call of every
   recording thread asks, read it without a lock.
-- **Queries.** Occlusion and timestamp results are read as soon as the GPU wrote them (availability),
-  not when their submission ends; an event query completes with its own submission.
+- **Queries.** Occlusion, statistics and timestamp results are read as soon as the GPU wrote them (availability),
+  not when their submission ends; an event query completes with its own submission. A statistics query counts the
+  command lists executed inside it too: while one was asked for in the last frames, every list counts its renderings.
+- **Waits.** A wait that fails completes nothing: only a value the GPU signalled frees what it guarded, a lost device is
+  reported from the wait that met it.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
   BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB, a request placed in the smallest free range that
   holds it (best fit: the large ranges stay whole for the large resources); what holds the memory is section 13.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, mesh shaders, variable rate shading,
-  the UAV overlap hint, persistent staging pointers, video memory budget, and the image/command buffer
+  persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
   `RunNative` runs a piece of work where the immediate context's commands are recorded, in their order: on the
   recording thread when the engine writes ahead (the call returns at once, and what the work refers to must live

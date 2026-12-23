@@ -902,7 +902,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
             k.raw_output = da_rt_cache_address(rt);
             k.groups_x = (kRtGiCacheCells + 63) / 64;
             const bool ok = section.dispatch(k);
-            section.uav_barrier();
+            section.barrier();
             return ok;
         };
         if (cache_clear && cache_pass(true))
@@ -930,7 +930,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         }
         // The trace read the cache; the temporal pass writes the frame's samples into it.
         if (cache)
-            section.uav_barrier();
+            section.barrier();
         DaRtDispatch u;
         u.pipeline = g_rt_passes.gi_temporal;
         u.constants = &tc;
@@ -949,7 +949,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         // The frame's samples into the cache's light, before the reflections and the next frame read it.
         if (done && cache && !rt->gi_cache_clear)
         {
-            section.uav_barrier();
+            section.barrier();
             cache_pass(false);
         }
         // The a-trous passes, steps 1, 2, 4 (the tier's count): the history into the result, through the spare.

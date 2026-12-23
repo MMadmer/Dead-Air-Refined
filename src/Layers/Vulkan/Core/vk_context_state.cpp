@@ -487,9 +487,16 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
     const u64 epoch = dev->descriptorEpoch.load(std::memory_order_acquire);
     if (epoch != c.setCacheEpoch || c.setCache.size() >= kCachedSets)
         c.FlushSetCache(epoch);
-    const u64 key = Hash64(w.data, w.count * sizeof(DescriptorData), layout->hash);
-    if (const auto it = c.setCache.find(key); it != c.setCache.end())
-        return it->second;
+    const size_t bytes = w.count * sizeof(DescriptorData);
+    const u64 key = Hash64(w.data, bytes, layout->hash);
+    const auto known = c.setCache.find(key);
+    if (known != c.setCache.end())
+    {
+        // Two contents may share a hash: the set is this one's when the descriptors are.
+        const Context::CachedSet& cached = known->second;
+        if (cached.layout == layout && cached.count == w.count && !std::memcmp(c.setContents.data() + cached.first, w.data, bytes))
+            return cached.set;
+    }
     const VkDescriptorSet set = c.descriptors.AllocatePersistent(layout);
     if (!set)
         return VK_NULL_HANDLE;
@@ -497,7 +504,9 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
     c.Stat(Device::StatSets);
     try
     {
-        c.setCache.emplace(key, set);
+        const u32 first = u32(c.setContents.size());
+        c.setContents.insert(c.setContents.end(), w.data, w.data + w.count);
+        c.setCache.insert_or_assign(key, Context::CachedSet{set, layout, first, w.count});
     }
     catch (...)
     {
@@ -532,6 +541,7 @@ void Context::FlushSetCache(u64 epoch)
     if (setCache.empty())
         return;
     setCache.clear();
+    setContents.clear();
     descriptors.RetirePersistent();
     Stat(Device::StatSetFlushes);
     // The bound sets came from those pools: the next draws write theirs again.
@@ -687,7 +697,6 @@ void Context::ReleaseBindings()
     Assign(begunRate.image, static_cast<gvk::Resource*>(nullptr));
     begunRate = gvk::PassRate{};
     pass = PassOps{};
-    uavOverlap = 0;
     m_targetsDirty = true;
 }
 
@@ -808,9 +817,6 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                 View* v = AsView(psUavs[slot]);
                 Resource* r = v->resource;
                 constexpr VkAccessFlags2 rw = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
-                // Inside BeginUavOverlap draws do not wait for each other's UAV writes.
-                if (uavOverlap && m_rendering)
-                    continue;
                 if (r->IsBuffer())
                     RequireBuffer(r, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, rw);
                 else
@@ -1374,7 +1380,7 @@ bool Context::PrepareDispatch()
                 RequireImage(r, v->range, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, rw);
         }
         // Without UAVs nothing a later dispatch reads changed: the next one may skip this pass.
-        applied.computeHazardsDirty = cs->iface.uavMask != 0 && !uavOverlap;
+        applied.computeHazardsDirty = cs->iface.uavMask != 0;
     }
     FlushBarriers();
 
@@ -1542,6 +1548,17 @@ void Context::IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT m
         g_vk.vkCmdDrawIndirect(m_cmd, buffer, at, maxCount, stride);
 }
 
+// Vulkan allows no statistics of the vertex stages around a mesh draw: those queries alone step aside for it.
+bool Context::MeshDirect(UINT x, UINT y, UINT z)
+{
+    if (!PrepareDraw(false, true))
+        return false;
+    SuspendQueries(true);
+    g_vk.vkCmdDrawMeshTasksEXT(m_cmd, x, y, z);
+    ResumeQueries();
+    return true;
+}
+
 bool Context::MeshIndirect(gvk::Buffer* args, UINT offset)
 {
     VkBuffer buffer;
@@ -1552,7 +1569,9 @@ bool Context::MeshIndirect(gvk::Buffer* args, UINT offset)
     applied.hazardsDirty = true;
     if (!PrepareDraw(false, true))
         return false;
+    SuspendQueries(true);
     g_vk.vkCmdDrawMeshTasksIndirectEXT(m_cmd, buffer, at, 1, sizeof(VkDrawMeshTasksIndirectCommandEXT));
+    ResumeQueries();
     return true;
 }
 
