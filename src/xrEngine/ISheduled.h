@@ -3,17 +3,21 @@
 #include "Engine.h"
 #include "Common/Noncopyable.hpp"
 
+// How often an object takes its turn, and its place among the others.
 class SchedulerData
 {
 public:
-    u32 t_min : 14; // minimal bound of update time (sample: 20ms)
-    u32 t_max : 14; // maximal bound of update time (sample: 200ms)
-    u32 b_RT : 1;
-    u32 b_locked : 1;
+    static constexpr u32 no_slot = u32(-1);
+
+    u32 t_min{20}; // the shortest time between two turns, ms
+    u32 t_max{1000}; // half of it and half a second are the longest one
+    u32 slot{no_slot}; // the scheduler's own
 #ifdef DEBUG
-    u32 dbg_startframe;
-    u32 dbg_update_shedule;
+    u32 dbg_update_shedule{};
 #endif
+
+    // The time to the next turn: the scale leads from the shortest one, 0, to the longest one, 1.
+    [[nodiscard]] u32 Period(float scale) const;
 };
 
 class XR_NOVTABLE ISheduled
@@ -21,15 +25,11 @@ class XR_NOVTABLE ISheduled
 public:
     virtual ~ISheduled() = 0;
     virtual SchedulerData& GetSchedulerData() = 0;
+    // How little the object matters now, asked after each of its turns: see SchedulerData::Period.
     virtual float shedule_Scale() const = 0;
     virtual void shedule_Update(u32 dt) = 0;
-    // XXX nitrocaster: return (const char *) to reduce string pool spoiling
-    virtual shared_str shedule_Name() const = 0;
+    // An object that needs no turn when its time comes leaves the scheduler.
     virtual bool shedule_Needed() = 0;
-    // The scheduler runs a priority object before anything else on its first step after
-    // registration. Content assumes the actor has initialized the world before any AI
-    // observes it, and the plain queue orders equal due times arbitrarily.
-    virtual bool shedule_Priority() const { return false; }
 };
 
 inline ISheduled::~ISheduled() = default;
@@ -39,14 +39,12 @@ class XR_NOVTABLE ScheduledBase : public virtual ISheduled, Noncopyable
 public:
     SchedulerData shedule;
 
-    ScheduledBase();
     ~ScheduledBase() override;
 
     SchedulerData& GetSchedulerData() override { return shedule; }
     void shedule_Update(u32 dt) override;
-    shared_str shedule_Name() const override { return shared_str("unknown"); }
 
 protected:
-    virtual void shedule_register();
-    virtual void shedule_unregister();
+    void shedule_register();
+    void shedule_unregister();
 };

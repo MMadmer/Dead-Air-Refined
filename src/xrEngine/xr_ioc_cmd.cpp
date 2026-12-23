@@ -182,6 +182,15 @@ public:
     }
 };
 
+// The classes of the scheduler with what their turns took since the last call.
+class CCC_Scheduler : public IConsole_Command
+{
+public:
+    CCC_Scheduler(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override { Engine.Sheduler.Report(); }
+};
+
 class CCC_DbgStrCheck : public IConsole_Command
 {
 public:
@@ -887,6 +896,7 @@ void CCC_Register()
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
     CMD1(CCC_FrameSchedule, "dar_frame_schedule");
+    CMD1(CCC_Scheduler, "dar_scheduler");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
 #ifdef DEBUG

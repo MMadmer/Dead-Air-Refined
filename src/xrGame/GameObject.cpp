@@ -1290,6 +1290,18 @@ void CGameObject::OnChangeVisual()
         destroy_anim_mov_ctrl();
 }
 
+bool CGameObject::InPicture() const { return Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame; }
+
+// By the distance to the camera. What is in the picture is as near as the lens shows it: a man in a scope is followed as
+// closely as one who stands there without it.
+float CGameObject::shedule_Scale() const
+{
+    float distance = Device.vCameraPosition.distance_to(Position());
+    if (Device.fFOV < g_fov && InPicture())
+        distance *= tanf(deg2rad(Device.fFOV) * 0.5f) / tanf(deg2rad(g_fov) * 0.5f);
+    return distance / 200.f;
+}
+
 bool CGameObject::shedule_Needed() { return (!getDestroy()); }
 void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
@@ -1361,8 +1373,7 @@ void CGameObject::UpdateCL()
         float dist = Device.vCameraPosition.distance_to_sqr(Position());
         if (dist < CROW_RADIUS * CROW_RADIUS)
             MakeMeCrow();
-        else if ((Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame) &&
-            dist < CROW_RADIUS2 * CROW_RADIUS2)
+        else if (dist < CROW_RADIUS2 * CROW_RADIUS2 && InPicture())
             MakeMeCrow();
     }
 

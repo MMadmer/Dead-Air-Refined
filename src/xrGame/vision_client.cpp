@@ -95,13 +95,6 @@ void vision_client::shedule_Update(u32 dt)
     visual().update(float(dt) / 1000.f);
 }
 
-shared_str vision_client::shedule_Name() const
-{
-    string256 temp;
-    xr_sprintf(temp, "vision_client[%s]", object().cName().c_str());
-    return (temp);
-}
-
 bool vision_client::shedule_Needed() { return (true); }
 float vision_client::feel_vision_mtl_transp(IGameObject* O, u32 element)
 {
