@@ -27,7 +27,6 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/Threading/ThreadUtil.h"
 #include "xrCore/Debug/CrashReport.h"
-#include "autosave_manager.h"
 #include "MainMenu.h"
 #include "ui/UISaveIndicator.h"
 
@@ -1330,8 +1329,6 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 
     if (!g_pGameLevel)
         return;
-
-    Level().autosave_manager().on_game_loaded();
 
 	//Neloreck: For consistency with before/after save callbacks.
     luabind::functor<void> funct2;

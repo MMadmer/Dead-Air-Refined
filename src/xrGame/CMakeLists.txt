@@ -223,9 +223,6 @@ target_sources(xrGame PRIVATE
     attachable_item_inline.h
     attachment_owner.cpp
     attachment_owner.h
-    autosave_manager.cpp
-    autosave_manager.h
-    autosave_manager_inline.h
     base_client_classes_script.cpp
     base_client_classes_wrappers.h
     BastArtifact.cpp

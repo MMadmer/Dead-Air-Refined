@@ -825,12 +825,6 @@ bool CCustomMonster::feel_touch_contact(IGameObject* O)
     return false;
 }
 
-void CCustomMonster::set_ready_to_save()
-{
-    inherited::set_ready_to_save();
-    memory().enemy().set_ready_to_save();
-}
-
 void CCustomMonster::load_killer_clsids(LPCSTR section)
 {
     m_killer_clsids.clear();

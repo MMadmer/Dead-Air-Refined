@@ -85,9 +85,9 @@ error being reported keep it quiet; `dar_watchdog 0` turns it off. QA: `tools/qa
 
 ## Stack overflows
 
-A stack overflow is reported like any other crash. Every thread of the engine holds back 256 KB of its stack for the
-handler (`xrDebug::OnThreadSpawn`): the report needs more than 96 KB, and a thread that has less left dies without one.
-The program reserves 2 MB of address space a thread, so what is held back is not missed by the engine's own code.
+A stack overflow is reported like any other crash. Every thread of the engine holds back a part of its stack for the
+handler (`xrDebug::OnThreadSpawn`): the report needs more than 80 KB, and a thread that has less left dies in the middle
+of it. The program reserves 2 MB of address space a thread, so what is held back is not missed by the engine's own code.
 
 ## Diagnostic coverage
 

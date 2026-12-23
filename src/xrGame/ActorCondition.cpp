@@ -6,7 +6,6 @@
 #include "Level.h"
 #include "SleepEffector.h"
 #include "game_base_space.h"
-#include "autosave_manager.h"
 #include "xrServer.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_callback_ex.h"

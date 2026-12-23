@@ -184,25 +184,19 @@ void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLoca
     Log(assertionInfo);
     FlushLog();
 
-    if (DebuggerIsPresent() || strstr(GetCommandLine(), "-no_call_stack_assert"))
+    buffer = assertionInfo;
+    if (DebuggerIsPresent() || !strstr(GetCommandLine(), "-no_call_stack_assert"))
         return;
 
     Log("stack trace:\n");
-    xr_string report = assertionInfo;
-    report += "stack trace:\n\n";
-    const xr_vector<xr_string> stackTrace = BuildStackTrace();
-    // The first two frames are those that gather it.
+    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "stack trace:\n\n");
+
+    xr_vector<xr_string> stackTrace = BuildStackTrace();
     for (size_t i = 2; i < stackTrace.size(); i++)
-    {
-        Log(stackTrace[i].c_str());
-        report += stackTrace[i];
-        report += '\n';
-    }
+        Msg("%s", stackTrace[i].c_str());
 
     FlushLog();
-    // For the person before the message to paste.
-    if (ShowErrorMessage)
-        os_clipboard::copy_to_clipboard(report.c_str());
+    os_clipboard::copy_to_clipboard(assertionInfo);
 }
 
 void xrDebug::Fatal(const ErrorLocation& loc, const char* format, ...)
@@ -510,10 +504,6 @@ static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* 
 
 void xrDebug::OnThreadSpawn()
 {
-    // What an overflowed stack leaves to the handler that writes the report: with 96 KB there is none.
-    ULONG reserve = 256 * 1024;
-    SetThreadStackGuarantee(&reserve);
-
 #ifndef __SANITIZE_ADDRESS__
     std::signal(SIGINT,  nullptr);
     std::signal(SIGILL,  +[](int signal) { handler_base("illegal instruction"); });
