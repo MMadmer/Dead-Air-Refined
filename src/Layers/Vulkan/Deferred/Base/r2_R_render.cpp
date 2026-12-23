@@ -595,10 +595,7 @@ void CRender::Render()
     }
 
     r_rain.sync();
-    {
-        CGpuTimerScope gpu_sheet(CGpuTimers::RainSheet);
-        da_rain_sheet_run(RCache);
-    }
+    da_rain_sheet_run(RCache);
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
     {
