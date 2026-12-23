@@ -3,30 +3,72 @@
 //
 // What becomes of an object between a save and a load: its state beside the base game's record, its body on another
 // place, and those an object that is gone has left behind.
-#include "xrCore/xrCore.h"
-#include "xrEngine/stdafx.h"
-#include "xrScriptEngine/script_space_forward.hpp"
-#include "xrScriptEngine/script_engine.hpp"
-class CSE_Abstract;
-
-// The game's headers name their neighbours by the file alone.
-#pragma include_alias("xrServer_Objects_ALife.h", "xrServerEntities/xrServer_Objects_ALife.h")
-#pragma include_alias("ai_space.h", "xrGame/ai_space.h")
+#include "xrGame/StdAfx.h"
 
 #include "xrServerEntities/PHNetState.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
+#include "xrGame/Actor.h"
+#include "xrGame/ActorHelmet.h"
+#include "xrGame/Artefact.h"
+#include "xrGame/Weapon.h"
 #include "xrGame/alife_object_registry.h"
 #include "xrGame/save_components.h"
 #include "xrGame/save_extension_chunk_ids.h"
+#include "xrGame/save_extension_gameplay.h"
 
 #include "check.h"
 
 #include <cstring>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
+
+// The records of the kinds of objects, as the released engine writes them.
+TEST(saved_objects, the_records_beside_the_objects)
+{
+    using namespace SaveExtensionGameplay;
+    constexpr u32 section = 0x1a2b3c4d;
+    ObjectRecords records;
+    records.weapons = {{0x0102, 0, section, u32(eWeaponConditionExtendedSaveMask)},
+        {0x0203, 0, ~section, u32(eWeaponConditionChamberCycle)}};
+    records.fouling = {{0x0102, 0, section, 1, 2, 3, 4}, {0x0203, 0, ~section, 0, 0, 0xffff, 0}};
+    records.actors = {{section, 12.5f, 0}};
+    records.helmets = {{0x0304, 0, section}, {0x0305, 600, ~section}};
+    SArtefactOverrideSaveState artefact{
+        .sectionChecksum = section, .changedMask = 0b1000000000000101, .objectId = 0x0405};
+    for (u32 i = 0; i < artefactOverrideValueCount; ++i)
+        artefact.values[i] = 0.5f * float(i) - 1.f;
+    records.artefacts = {artefact};
+
+    ChunkMutationList mutations;
+    CHECK(encode(records, mutations));
+    std::string text;
+    for (const ChunkMutation& change : mutations)
+    {
+        text += std::format("{:#010x} version {}{}: ", change.chunk.type, change.chunk.version, change.erase ? ", none" : "");
+        for (const u8 byte : change.chunk.payload)
+            text += std::format("{:02x}", byte);
+        text += '\n';
+    }
+    tests::golden("saved_objects/records.txt", text);
+
+    SaveExtensionContainer::ChunkList chunks;
+    CHECK(apply_mutations(chunks, std::move(mutations)) && chunks.size() == 5);
+    xr_vector<SWeaponExtendedSaveState> weapons;
+    const auto* chunk = SaveExtensionContainer::find_chunk(chunks, SaveExtensionChunkIds::WeaponExtended);
+    CHECK(chunk && CWeapon::DecodeExtendedSaveState(chunk->payload, weapons) && weapons.size() == 2 &&
+        weapons[1].sectionChecksum == ~section);
+
+    // What nobody holds leaves no chunk, and what is not in order is not written at all.
+    mutations.clear();
+    CHECK(encode({}, mutations) && apply_mutations(chunks, std::move(mutations)) && chunks.empty());
+    std::swap(records.helmets[0], records.helmets[1]);
+    mutations.clear();
+    CHECK(!encode(records, mutations));
+}
 
 // What an object keeps beside the base game's record is its own while it is there, waits for it while it is away, and
 // is taken by no other object. What this build cannot read stays as it was.
