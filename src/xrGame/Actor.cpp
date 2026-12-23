@@ -717,7 +717,7 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_fImpulse = HDS.impulse;
         tLuaHit.m_tDirection = HDS.direction();
         tLuaHit.m_tHitType = HDS.hit_type;
-        tLuaHit.m_tpDraftsman = smart_cast<const CGameObject*>(HDS.who)->lua_game_object();
+        tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
         luabind::functor<bool> funct;
         if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
@@ -736,7 +736,7 @@ void CActor::Hit(SHit* pHDS)
             this->lua_game_object(),
             HDS.damage(),
             HDS.direction(),
-            smart_cast<const CGameObject*>(HDS.who)->lua_game_object(),
+            CGameObject::lua_game_object(HDS.who),
             HDS.boneID
         );
     }

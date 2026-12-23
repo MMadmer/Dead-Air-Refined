@@ -288,6 +288,8 @@ public:
     virtual void remove_visual_callback(visual_callback callback) override;
     virtual CALLBACK_VECTOR& visual_callbacks() override { return m_visual_callback; }
     virtual CScriptGameObject* lua_game_object() const override;
+    // An object as scripts see it, nil for none: who gave a hit may be gone by the time the hit arrives.
+    static CScriptGameObject* lua_game_object(const IGameObject* object);
     virtual int clsid() const override
     {
         VERIFY(m_script_clsid >= 0);
