@@ -9,6 +9,16 @@
 #include "actor_memory.h"
 #include "ai_trace.h"
 
+namespace
+{
+// How fast the distance to an enemy changes, in metres a second.
+constexpr float standing_speed = 1.5f; // below it the enemy stands
+constexpr float fast_speed = 3.f;
+
+constexpr u16 movement_flags = FLAG_ENEMY_STANDING | FLAG_ENEMY_GO_CLOSER | FLAG_ENEMY_GO_FARTHER |
+    FLAG_ENEMY_GO_CLOSER_FAST | FLAG_ENEMY_GO_FARTHER_FAST;
+} // namespace
+
 CMonsterEnemyManager::CMonsterEnemyManager()
 {
     flags.zero();
@@ -92,6 +102,7 @@ void CMonsterEnemyManager::update()
     }
 
     // обновить флаги
+    const u16 last_movement = flags.get() & movement_flags;
     flags.zero();
 
     if ((prev_enemy == enemy) && (time_last_seen != Device.dwTimeGlobal))
@@ -103,25 +114,23 @@ void CMonsterEnemyManager::update()
 
     if (prev_enemy == enemy)
     {
-        const Fvector monster_position = monster->Position();
-        const float dist_now  = position.distance_to(monster_position);
-        const float dist_prev = prev_enemy_position.distance_to(monster_position);
-
-        if (_abs(dist_now - dist_prev) < 0.2f)
-            flags._or (FLAG_ENEMY_STANDING);
+        const u32 elapsed = time() - m_time_updated;
+        if (!elapsed) // asked again at the same moment
+            flags._or (last_movement);
         else
         {
-            if (dist_now < dist_prev)
-                flags._or (FLAG_ENEMY_GO_CLOSER);
-            else
-                flags._or (FLAG_ENEMY_GO_FARTHER);
+            const Fvector monster_position = monster->Position();
+            const float dist_now = position.distance_to(monster_position);
+            const float dist_prev = prev_enemy_position.distance_to(monster_position);
+            const float speed = _abs(dist_now - dist_prev) * 1000.f / float(elapsed);
 
-            if (_abs(dist_now - dist_prev) < 1.2f)
+            if (speed < standing_speed)
+                flags._or (FLAG_ENEMY_STANDING);
+            else
             {
-                if (dist_now < dist_prev)
-                    flags._or (FLAG_ENEMY_GO_CLOSER_FAST);
-                else
-                    flags._or (FLAG_ENEMY_GO_FARTHER_FAST);
+                flags._or (dist_now < dist_prev ? FLAG_ENEMY_GO_CLOSER : FLAG_ENEMY_GO_FARTHER);
+                if (speed > fast_speed)
+                    flags._or (dist_now < dist_prev ? FLAG_ENEMY_GO_CLOSER_FAST : FLAG_ENEMY_GO_FARTHER_FAST);
             }
         }
 

@@ -1,7 +1,7 @@
 # Human NPC AI
 
-Active specification of the human NPC AI of Dead Air: Refined (engine Grizzly). Mutants are untouched: every
-change is gated on the human stalker path, and monster code runs bit for bit as before. Zombified stalkers are
+Active specification of the human NPC AI of Dead Air: Refined (engine Grizzly). Mutants are no part of it: what it
+describes is gated on the human stalker path. Zombified stalkers are
 stalkers: they perceive and remember by the new rules, with a "dumb" profile and no speech.
 
 Status: implemented and built; the final test stage has not passed yet. Every fairness, communication, save and
