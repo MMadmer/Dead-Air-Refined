@@ -24,12 +24,6 @@ private:
     u32 ambient_effect_next_time{};
     u32 ambient_effect_stop_time{};
 
-    float ambient_effect_wind_start{};
-    float ambient_effect_wind_in_time{};
-    float ambient_effect_wind_end{};
-    float ambient_effect_wind_out_time{};
-    bool ambient_effect_wind_on{};
-
     bool m_bPickableDOF{};
 
     CUISequencer* m_intro{};

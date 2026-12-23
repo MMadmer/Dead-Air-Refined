@@ -83,6 +83,20 @@ thread for its registers, writes that thread's stack into the log (`! [watchdog]
 offered at the next start like a crash: the player had to kill the game. One report per freeze; a debugger or an
 error being reported keep it quiet; `dar_watchdog 0` turns it off. QA: `tools/qa/water/watchdog_hang.lua`.
 
+## Slow frames
+
+A frame in play that takes more than `dar_hitch_ms` (25) and twice the usual one leaves a line in the log, and so in
+every report: `* [hitch] frame N took ... ms`, then what the main thread did in it, the longest first and by name (a
+model, a set of motions, a texture, a sound, a particle effect, a pipeline by its shaders, a script, a spawn, what was
+destroyed, a file read outside all of these), what the other threads did meanwhile, how long it waited for tasks and for
+the graphics, and how much of it nothing here names. `dar_hitches` writes the sums per kind and the last slow frames,
+`dar_hitches reset` starts the account anew.
+
+The account is `src/xrCore/Hitches.h`. Work that can hold a frame up belongs in it: `Hitches::Scope` around what is
+made or read, with the name of the thing, `Hitches::Wait` around a wait. A scope costs a tenth of a microsecond, so it
+goes around a load and never into a loop over triangles. Time within a nested scope counts for the nested one alone.
+The Vulkan layer knows nothing of the engine and tells it through `gvk::HoldUps`.
+
 ## Diagnostic coverage
 
 The manifest records:

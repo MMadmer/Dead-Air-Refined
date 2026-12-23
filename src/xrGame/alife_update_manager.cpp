@@ -137,6 +137,8 @@ void CALifeUpdateManager::set_process_time(int microseconds)
     const float processTimeSeconds =
         float(microseconds) * (1.f - update_monster_factor()) / 1000000.f;
     graph().set_process_time(processTimeSeconds);
+    // What the offline world updates beyond objects_per_update, to keep its pace in a long frame.
+    scheduled().set_process_time(float(microseconds) / 1000000.f);
 }
 
 void CALifeUpdateManager::objects_per_update(const u32& objects_per_update)

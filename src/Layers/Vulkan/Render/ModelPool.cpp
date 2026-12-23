@@ -3,6 +3,7 @@
 
 #include "ModelPool.h"
 
+#include "xrCore/Hitches.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include "xrEngine/IGame_Persistent.h"
@@ -70,6 +71,7 @@ dxRender_Visual* CModelPool::Instance_Duplicate(dxRender_Visual* V)
 
 dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
 {
+    const Hitches::Scope work(Hitches::Work::Model, N);
     string_path fn;
     string_path name;
 
@@ -336,13 +338,19 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
     if (g_bRendering)
     {
         VERIFY(!bDiscard);
-        ScopeLock lock{ &ModelsToDeleteLock };
-        ModelsToDelete.push_back(V);
+        DeleteLater(V);
     }
     else
     {
         DeleteInternal(V, bDiscard);
     }
+    V = nullptr;
+}
+
+void CModelPool::DeleteLater(dxRender_Visual*& V)
+{
+    ScopeLock lock{ &ModelsToDeleteLock };
+    ModelsToDelete.push_back(V);
     V = nullptr;
 }
 

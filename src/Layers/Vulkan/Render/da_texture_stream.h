@@ -39,9 +39,10 @@ bool da_texture_streams(pcstr name);
 void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq);
 // A pass bound t below the level its draws need (CTexture::Apply): that level is asked for, once until it comes.
 void da_texture_stream_ask(CTexture* t);
-// The season moved t to another file (CResourceManager::SyncTextureSeason): the file is loaded on the workers - its tail
-// and the level that was bound - and takes the old one's place between frames; the old one is drawn meanwhile.
-void da_texture_stream_season(CTexture* t);
+// t's file is loaded on the workers and is the texture's between frames. The season moved t to another one
+// (CResourceManager::SyncTextureSeason): its tail and the level that was bound come, and the old one is drawn meanwhile.
+// Or t has none yet (CTexture::LoadAhead).
+void da_texture_stream_file(CTexture* t);
 // t unloads: its request or the load under way is forgotten.
 void da_texture_stream_forget(CTexture* t);
 // A consumer keeps t's view or surface (CTexture::Pin): its whole chain is loaded now and streams no more.

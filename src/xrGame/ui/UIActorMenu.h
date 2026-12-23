@@ -20,6 +20,7 @@ class CUIStatic;
 class CUI3tButton;
 class CInventoryOwner;
 class CInventoryBox;
+class IInventoryHolder;
 class CUIInventoryUpgradeWnd;
 class UIInvUpgradeInfo;
 class CUIMessageBoxEx;
@@ -246,13 +247,15 @@ protected:
 
 public:
     void SetMenuMode(EMenuMode mode);
-    EMenuMode GetMenuMode() { return m_currMenuMode; };
+    EMenuMode GetMenuMode() const { return m_currMenuMode; };
     void SetActor(CInventoryOwner* io);
     void SetPartner(CInventoryOwner* io);
     CInventoryOwner* GetPartner() { return m_pPartnerInvOwner; };
     void net_Relcase(IGameObject* object);
     void SetInvBox(CInventoryBox* box);
     CInventoryBox* GetInvBox() { return m_pInvBox; };
+    // Whose things are looked through: a body's or a box's.
+    IInventoryHolder* Searched() const;
     // dar_ui_open trade: the partner may stand anywhere until the menu closes
     void SetDistanceExempt(bool exempt) { m_distanceExempt = exempt; }
 private:

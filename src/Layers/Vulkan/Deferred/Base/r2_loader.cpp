@@ -202,11 +202,9 @@ void CRender::level_Load(IReader* fs)
     // signal loaded
     b_loaded = TRUE;
 
-    // Publish tree world positions for the vegetation-audio layer (wind rustle picks the
-    // nearest crowns). Static tree instances are ordinary visuals with a baked xform; walking
-    // them once at load costs nothing and the engine side cannot see render types itself.
+    // The level's trees by their roots, for whoever has no visuals to look at (the plants' sound, the bake of the snow).
     {
-        auto& tree_out = g_pGamePersistent->Environment().wind_veg_trees;
+        auto& tree_out = g_pGamePersistent->Environment().level_trees;
         tree_out.clear();
         u32 rigid = 0, lying = 0;
         // -wvdbg: what the tree shader is bending, per level shader entry ("blender/texture"):
@@ -293,8 +291,8 @@ void CRender::level_Unload()
     // the published tree list points into this level's visuals - gone with them
     if (g_pGamePersistent)
     {
-        g_pGamePersistent->Environment().wind_veg_trees.clear();
-        g_pGamePersistent->Environment().wind_veg_green = 0.f;
+        g_pGamePersistent->Environment().level_trees.clear();
+        env::feedback().green = 0.f;
         if (g_pGamePersistent->Environment().eff_WindVeg)
             g_pGamePersistent->Environment().eff_WindVeg->OnLevelUnload();
     }
@@ -1885,7 +1883,7 @@ void CRender::PiecesFrame()
     LevelPieces& P = *m_pieces;
     const u32 now = Device.dwTimeGlobal;
     const Fvector& camera = Device.vCameraPosition;
-    float far_plane = g_pGamePersistent ? g_pGamePersistent->Environment().CurrentEnv.far_plane : 0.f;
+    float far_plane = env::frame().weather.far_plane;
     if (far_plane < 1.f)
         far_plane = 1000.f;
     const auto wanted = [&](const LevelPieces::Piece& piece) {

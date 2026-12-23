@@ -11,6 +11,7 @@
 #include "movement_manager.h"
 #include "frame_systems.h"
 #include "detail_path_manager.h"
+#include "ai_trace.h"
 
 class CDetailPathBuilder
 {
@@ -51,6 +52,8 @@ public:
 
         m_object->detail().build_path(*m_level_path, m_path_vertex_index);
 
+        AiTrace::put(AiTrace::Event::PathBuilt, m_object->object().ID(), m_level_path->back(),
+            u32(m_object->detail().path().size()), m_object->detail().failed(), 1);
         m_object->on_build_path();
 
         if (m_object->detail().failed())

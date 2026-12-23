@@ -28,7 +28,7 @@
 #include "Bolt.h"
 
 CInventoryOwner::CInventoryOwner()
-    : m_inventory(xr_new<CInventory>()),
+    : m_inventory(xr_new<CInventory>(*this)),
       bDisableBreakDialog(false),
       m_tmp_active_slot_num(NO_ACTIVE_SLOT),
       m_play_show_hide_reload_sounds(true),
@@ -68,7 +68,6 @@ void CInventoryOwner::Load(LPCSTR section)
 void CInventoryOwner::reload(LPCSTR section)
 {
     inventory().Clear();
-    inventory().m_pOwner = this;
     inventory().SetSlotsUseful(true);
 
     m_money = 0;
@@ -505,19 +504,16 @@ void CInventoryOwner::sell_useless_items()
 {
     CGameObject* object = smart_cast<CGameObject*>(this);
 
-    TIItemContainer::iterator I = inventory().m_all.begin();
-    TIItemContainer::iterator E = inventory().m_all.end();
-    for (; I != E; ++I)
+    for (const PIItem item : inventory().m_all)
     {
-        if (smart_cast<CBolt*>(*I))
+        if (smart_cast<CBolt*>(item))
         {
             continue;
         }
-        CInventoryItem* item = smart_cast<CInventoryItem*>(*I);
         if (item->CurrSlot() && item->cast_weapon())
             continue;
 
-        CPda* pda = smart_cast<CPda*>(*I);
+        CPda* pda = smart_cast<CPda*>(item);
         if (pda)
         {
             if (pda->GetOriginalOwnerID() == object->ID())
@@ -525,8 +521,8 @@ void CInventoryOwner::sell_useless_items()
                 continue;
             }
         }
-        (*I)->SetDropManual(FALSE);
-        (*I)->object().DestroyObject();
+        item->SetDropManual(FALSE);
+        item->object().DestroyObject();
     }
 }
 

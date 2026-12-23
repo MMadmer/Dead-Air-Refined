@@ -119,8 +119,6 @@ void destroy(KnowState* state);
 void update(CAI_Stalker& npc, float dt);
 void on_death(CAI_Stalker& npc, IGameObject* who);
 void level_unload();
-// Level-wide data the knowledge lane builds once per level (the vertex search's column index), at the first spawn.
-void level_prepare();
 
 // True while knowledge decides for this NPC: the feature is on and the NPC has live AI state.
 bool active(const CAI_Stalker& npc);
@@ -172,7 +170,7 @@ Estimate realise(const CAI_Stalker& observer, const CGameObject* target, const F
 // anchor: a point on the graph (the observer) toward which a spot far off the graph is snapped at a bounded cost.
 u32 resolve_vertex(Fvector& pos, const Fvector* anchor = nullptr);
 // The vertex under a position, else the nearest one, without moving it. No graph cell within [ai_errors]
-// vertex_search_m: the first cell on the way back to the anchor, else the stock nearest-vertex search.
+// vertex_search_m: the first cell on the way back to the anchor, else the nearest one of the whole graph.
 u32 find_vertex(const Fvector& pos, const Fvector* anchor = nullptr);
 
 // The script's enemy callback of CEnemyManager::useful: true = result holds this NPC's recent answer for the target.

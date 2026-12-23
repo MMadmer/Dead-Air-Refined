@@ -10,6 +10,7 @@
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
+#include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -46,7 +47,7 @@ bool CRender::sun_cascades_this_frame() const
     if (!ps_r2_ls_flags.test(R2FLAG_SUN) || o.sunstatic || !g_pGamePersistent)
         return false;
     // The sun light's colour as CLight_DB::Update sets it.
-    const Fvector3& c = g_pGamePersistent->Environment().CurrentEnv.sun_color;
+    const Fvector3& c = env::frame().weather.sun_color;
     return u_diffuse2s(c.x * ps_r2_sun_lumscale, c.y * ps_r2_sun_lumscale, c.z * ps_r2_sun_lumscale) > EPS;
 }
 
@@ -138,8 +139,8 @@ static class cl_water_intensity : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
-        const float fValue = env.m_fWaterIntensity;
+        const env::WeatherFrame& weather = env::frame().weather;
+        const float fValue = weather.water_intensity;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
 } binder_water_intensity;
@@ -148,11 +149,11 @@ static class cl_sun_shafts_intensity : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         // Rays come from the sun that reaches the ground: the cloud cover that dims the world
         // dims them too, so a sun behind a thick deck no longer shafts into the eyes.
-        const float fValue = (env.m_fSunShaftsIntensity + ps_r2_sun_shafts_value) *
-            g_pGamePersistent->Environment().cloud_sun_visibility;
+        const float fValue = (weather.sun_shafts + ps_r2_sun_shafts_value) *
+            RImplementation.Target->cloud_sun_visibility;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
 } binder_sun_shafts_intensity;
@@ -229,9 +230,8 @@ static void da_wet_tick()
     // its own rain ripples by it, and the Minimum preset turning puddles off must not also
     // becalm the lakes. Only the liquid share of what falls wets anything (snow neither wets
     // the ground nor rings the lakes).
-    const SPrecipState& precip = da_precip();
-    g_da_wet.rain =
-        (g_pGamePersistent ? g_pGamePersistent->Environment().CurrentEnv.rain_density : 0.f) * precip.liquid;
+    const SPrecipState& precip = env::frame().precipitation;
+    g_da_wet.rain = env::frame().weather.rain_density * precip.liquid;
     const float rain_for_wetness = ps_r__puddles ? g_da_wet.rain : 0.f;
 
     if (g_da_rain_wetness_reset)
@@ -285,13 +285,9 @@ static void da_wet_tick()
         float(ps_r__puddles_debug));
 
     // Published for gameplay: bullet/blast hits evaluate the same puddle mask the shader draws
-    // (Environment::SamplePuddleMask), and that mask still reads rain_params.y - so gameplay
-    // gets the standing water, which is the only kind it ever asked about.
-    if (g_pGamePersistent)
-    {
-        g_pGamePersistent->Environment().eff_puddle_wet = g_da_wet.puddle;
-        g_pGamePersistent->Environment().eff_puddle_size = ps_r__puddles_size;
-    }
+    // (env::WaterFrame::PuddleAt): the standing water, as rain_params.y.
+    env::feedback().puddle_wet.store(g_da_wet.puddle, std::memory_order_relaxed);
+    env::feedback().puddle_size.store(ps_r__puddles_size, std::memory_order_relaxed);
 }
 
 static class cl_rain_params : public R_constant_setup
@@ -437,10 +433,10 @@ static class cl_da_sky_tint : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const env::WeatherFrame& weather = env::frame().weather;
         const float overcast = da_sky_overcast();
         const float k = 1.f - overcast;
-        cmd_list.set_c(C, env.sky_color.x * k, env.sky_color.y * k, env.sky_color.z * k, overcast);
+        cmd_list.set_c(C, weather.sky_color.x * k, weather.sky_color.y * k, weather.sky_color.z * k, overcast);
     }
 } binder_da_sky_tint;
 
@@ -453,8 +449,8 @@ static class cl_da_cloud_shadow : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        const float cover = clampr((env.CurrentEnv.clouds_color.w - 0.15f) * 1.3f, 0.f, 1.f);
+        const env::WeatherFrame& weather = env::frame().weather;
+        const float cover = clampr((weather.clouds_color.w - 0.15f) * 1.3f, 0.f, 1.f);
         cmd_list.set_c(C, 0.f, 0.f, cover * 0.55f, 5.f);
     }
 } binder_da_cloud_shadow;
@@ -679,7 +675,7 @@ void CRender::create()
     // quality tier the one place those values come from.
     xrRender_apply_preset();
 
-    m_skinning = -1;
+    m_skinning = false;
     m_MSAASample = -1;
 
     // For ATI it's much faster to use D32F format
@@ -801,9 +797,11 @@ void CRender::create()
     da_rt_device_create();
     create_main_target(); // Main target
     GpuTimers.OnDeviceCreate();
+    skinning_create();
 
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
+    Quads.Create();
     HWOCC.occq_create(occq_size);
 
     rmNormal(RCache);
@@ -844,11 +842,13 @@ void CRender::destroy()
     da_clusters_destroy();
     // (After the model pool: the models gave their chains back.)
     da_autolod_destroy();
+    skinning_destroy();
     da_snow_destroy();
     da_menu_frame_destroy();
     da_ui_picture_destroy();
     xr_delete(Target);
     da_rt_device_destroy();
+    Quads.Destroy();
     PSLibrary.OnDestroy();
 }
 
@@ -990,13 +990,6 @@ void CRender::model_Delete(IRender_DetailModel*& F)
         xr_delete(D);
         F = nullptr;
     }
-}
-
-IRenderVisual* CRender::model_CreatePE(LPCSTR name)
-{
-    PS::CPEDef* SE = PSLibrary.FindPED(name);
-    R_ASSERT3(SE, "Particle effect doesn't exist", name);
-    return Models->CreatePE(SE);
 }
 
 IRenderVisual* CRender::model_CreateParticles(LPCSTR name)

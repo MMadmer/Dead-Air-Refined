@@ -5,7 +5,7 @@
 // The season's ice on standing and running water (docs/dead-air/WINTER.md, SNOW.md), shared by water.ps
 // (the surface beyond the snow grid) and the snow passes (the snow grid crosses frozen water near the
 // camera, da_snow_grid.vs / da_snow_layer.ps), so both draw the same ice front, the same snow on it and
-// the same bare ice. The cover rule is CEnvironment::ice_at's: the picture and gameplay agree.
+// the same bare ice. The cover rule is env::WaterMap::IceAt's: the picture and gameplay agree.
 //   float  da_ice_cover(xz, on_field, flowing, shore)  ice 0..1 here
 //   float  da_ice_snow(xz, ice)                        snow depth on that ice (m)
 //   float4 da_ice_albedo(xz, footprint)                bare ice: linear albedo, gloss
@@ -23,7 +23,7 @@ uniform float4 da_ice_state;
 // seed (kind 0 a hole of open water, 1 a bullet the ice stopped).
 uniform float4 da_ice_holes[96];
 
-// The integer hash and fade of CEnvironment::ice_at (Environment.cpp).
+// The integer hash and fade of env::WaterMap::IceAt (env/Water.cpp).
 float da_ice_hash(int2 c)
 {
 	uint v = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u;

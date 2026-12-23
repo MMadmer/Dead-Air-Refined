@@ -52,8 +52,8 @@ struct Job
     bool move = false;
     gvk::Resource* surface{};
     gvk::ShaderResourceView* view{};
-    // The texture's file of the new season (da_texture_stream_season): `base` its tail or whole chain, `surface` the
-    // level that was bound (`ask`, the whole chain for a pinned texture) when the tail is the base.
+    // The texture's file of the new season, or its first one (da_texture_stream_file): `base` its tail or whole chain,
+    // `surface` the level that was bound (`ask`, the whole chain for a pinned texture) when the tail is the base.
     bool season = false;
     bool pinned = false;
     bool whole = false;
@@ -122,8 +122,8 @@ void load_chain(Job& job, UINT streamed = 1)
     job.surface->SetDebugName(job.name.c_str());
 }
 
-// The new season's file as a texture's Load makes it, and the level that was bound above its tail; `streamed` as for
-// load_chain.
+// The new season's file, or the first one, as a texture's Load makes it, and the level that was bound above its tail;
+// `streamed` as for load_chain.
 void load_season(Job& job, UINT streamed = 1)
 {
     job.tail = DaTextureTail{da_texture_streams(job.name.c_str()) ? da_texture_tail_top : 0u};
@@ -169,7 +169,7 @@ Job* take_job()
             return job;
         }
         // A texture whose new season is on its way takes what it asked for after it (swap_done).
-        if (!t->m_stream.load(std::memory_order_relaxed) || t->m_seasonPending.load(std::memory_order_relaxed))
+        if (!t->m_stream.load(std::memory_order_relaxed) || t->m_filePending.load(std::memory_order_relaxed))
             continue;
         const u32 ask = r.down ? r.down : t->m_askedTop.load(std::memory_order_relaxed);
         if (!ask)
@@ -258,12 +258,22 @@ struct Retired
 // What a synchronous load replaced in the middle of a frame, for the next frame's step; the lock is held.
 Retired g_retired;
 
-// The new season's file takes the texture's place; the lock is held. What the texture asked for meanwhile is asked
-// again. False when it did not load: the texture keeps the old season's file.
+// The new season's file takes the texture's place, or the first one is the texture's; the lock is held. What the texture
+// asked for meanwhile is asked again. True when another picture was there before. One that did not load leaves the texture
+// with the old season's file, or with none.
 bool season_done(Job& job, Retired& retired)
 {
     CTexture* t = job.texture;
-    t->m_seasonPending.store(false, std::memory_order_relaxed);
+    const bool first = !t->flags.bLoaded;
+    t->m_filePending.store(false, std::memory_order_relaxed);
+    if (!job.baseView && first)
+    {
+        Msg("! [stream] %s: its file could not be loaded", t->cName.c_str());
+        t->flags.bLoaded = true;
+        t->PostLoad();
+        release(job);
+        return false;
+    }
     if (!job.baseView)
     {
         // Its levels load by name, which is the new season's now: the texture keeps the old file as it is bound.
@@ -280,6 +290,11 @@ bool season_done(Job& job, Retired& retired)
         job.surface, job.view, chain ? job.top : 0, job.pinned, s, v, ts, tv);
     job.base = job.surface = nullptr;
     job.baseView = job.view = nullptr;
+    if (first)
+    {
+        t->flags.bLoaded = true;
+        t->PostLoad();
+    }
     if (s)
         retired.add(s, v);
     if (ts)
@@ -289,7 +304,7 @@ bool season_done(Job& job, Retired& retired)
         g.asked.push_back({t, 0});
         g.wake.notify_one();
     }
-    return true;
+    return !first;
 }
 
 // Swaps the finished chains in; the lock is held. A request brings its level unless one is bound already; a step down
@@ -447,11 +462,11 @@ void da_texture_stream_ask(CTexture* t)
     g.wake.notify_one();
 }
 
-void da_texture_stream_season(CTexture* t)
+void da_texture_stream_file(CTexture* t)
 {
-    // A load that began before the switch may bring the old season's file.
+    // A load that began before the season's switch may bring the old season's file.
     da_texture_stream_forget(t);
-    t->m_seasonPending.store(true, std::memory_order_relaxed);
+    t->m_filePending.store(true, std::memory_order_relaxed);
     {
         std::lock_guard guard(g.lock);
         start();
@@ -476,7 +491,7 @@ void whole_now(CTexture* t, bool streamed)
 {
     da_texture_stream_forget(t);
     // The new season's file now, with its whole chain.
-    if (t->m_seasonPending.load(std::memory_order_relaxed))
+    if (t->m_filePending.load(std::memory_order_relaxed))
     {
         Job job{t, t->cName};
         job.season = true;
@@ -638,7 +653,7 @@ void da_texture_stream_shutdown()
     for (Job* job : g.done)
     {
         if (job->texture && job->season)
-            job->texture->m_seasonPending.store(false, std::memory_order_relaxed);
+            job->texture->m_filePending.store(false, std::memory_order_relaxed);
         release(*job);
         xr_delete(job);
     }

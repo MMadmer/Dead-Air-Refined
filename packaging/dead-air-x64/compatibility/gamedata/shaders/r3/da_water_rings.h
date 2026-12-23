@@ -2,7 +2,7 @@
 #ifndef DA_WATER_RINGS_H
 #define DA_WATER_RINGS_H
 
-// Water impact spots (Environment::water_hit), packed like the wind motors, pre-transposed:
+// Water impact spots (env::Water::Ring), packed like the wind motors, pre-transposed:
 // a pos row = (xyz, radius), a par row = (amplitude, ring-front radius, 0 ring / 1 drain,
 // crater radius the ripple field dug - zero when the field never saw the ring born), info.x =
 // the live count - a quiet world walks nothing. The envelopes are computed on the CPU, so

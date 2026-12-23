@@ -18,6 +18,7 @@ void CBlender_da_ssr::Compile(CBlender_Compile& C)
     C.r_dx11Texture("s_position", r2_RT_P);
     C.r_dx11Texture("s_normal", r2_RT_N);
     C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+    C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
     if (!C.iElement)
         C.r_dx11Texture("s_ssr_scene", da_ssr_scene_rt);
     else

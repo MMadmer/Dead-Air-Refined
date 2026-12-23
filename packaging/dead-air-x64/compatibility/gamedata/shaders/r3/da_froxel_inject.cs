@@ -20,7 +20,7 @@ uniform float4x4 m_froxel_reproj;	// view -> the previous frame's clip space (un
 uniform float4x4 m_froxel_shadow0;	// view -> cascade texture space, near
 uniform float4x4 m_froxel_shadow1;	// middle
 uniform float4x4 m_froxel_shadow2;	// far
-// x: scattering per metre at the eye's height, y: its fall-off with height per metre, z: the noise's share, w: unused.
+// x: scattering per metre at the height w (world y), y: its fall-off with height per metre, z: the noise's share.
 uniform float4 da_froxel_media;
 // xyz: the medium's drift with the wind (m, wrapped at the noise's period), w: the noise's frequency (1 / m).
 uniform float4 da_froxel_wind;
@@ -44,10 +44,10 @@ float da_froxel_noise(float3 p)
 		lerp(lerp(c001, c101, f.x), lerp(c011, c111, f.x), f.y), f.z);
 }
 
-// Thinner with height above the eye; wisps drifting with the wind, the mean density kept.
+// Thinner with height; wisps drifting with the wind, the mean density kept.
 float da_froxel_density(float3 Pw)
 {
-	float d = da_froxel_media.x * exp(-clamp(Pw.y - eye_position.y, -40.0f, 400.0f) * da_froxel_media.y);
+	float d = da_froxel_media.x * exp(-clamp(Pw.y - da_froxel_media.w, -40.0f, 400.0f) * da_froxel_media.y);
 	[branch] if (da_froxel_media.z > 0.0f)
 	{
 		const float3 q = (Pw + da_froxel_wind.xyz) * da_froxel_wind.w;

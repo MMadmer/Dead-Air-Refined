@@ -1,3 +1,6 @@
+# Goldens are compared line by line with what a test makes.
+src/tests/golden/** text eol=lf
+
 # Auto detect text files and perform LF normalization
 * text=auto
 

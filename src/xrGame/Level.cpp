@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
+#include "ai_trace.h"
 #include "da_ai.h"
 #include "frame_systems.h"
 #include "xms_level_dress.h"
@@ -92,6 +93,7 @@ CLevel::CLevel()
 
 CLevel::~CLevel()
 {
+    AiTrace::on_level_unload();
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
     GamepadFeel::Rest();
@@ -151,7 +153,11 @@ CLevel::~CLevel()
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
     if (g_pGamePersistent)
-        g_pGamePersistent->Environment().reset_water_body();
+    {
+        g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().Publish();
+        da_snow_field_reset();
+    }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
 }
@@ -202,6 +208,7 @@ void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
 void CLevel::OnFrame()
 {
     CScriptGameObject::ReleaseRetired(false);
+    AiTrace::on_frame();
 
 #ifdef DEBUG
     DBG_RenderUpdate();
@@ -216,13 +223,7 @@ void CLevel::OnFrame()
     stats.ClientRecv.Begin();
     ClientReceive();
     stats.ClientRecv.End();
-    if (g_mt_config.test(mtMap))
-    {
-        R_ASSERT(m_map_manager);
-        GameFrame::map.add<&CMapManager::Update>(m_map_manager);
-    }
-    else
-        MapManager().Update();
+    MapManager().Update();
     if (Device.dwPrecacheFrame == 0)
     {
         GameTaskManager().UpdateTasks();
@@ -230,7 +231,7 @@ void CLevel::OnFrame()
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
+    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
     GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     m_ph_commander->update();
     m_ph_commander_scripts->update();

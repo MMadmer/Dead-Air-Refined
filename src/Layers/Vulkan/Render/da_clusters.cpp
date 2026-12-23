@@ -833,11 +833,6 @@ void update(gvk::Context* ctx, gvk::Buffer* buf, u32 offset, const void* data, u
     ctx->UpdateSubresource(buf, 0, &box, data, 0, 0);
 }
 
-void barrier(gvk::Context* ctx)
-{
-    gvk::UavBarrier(ctx, nullptr);
-}
-
 // The view's frustum planes from its view-projection (rows as X-Ray multiplies: a point times the matrix), inside
 // positive: left, right, bottom, top, then near and far.
 void planes_of(const Fmatrix& m, Fvector4 (&out)[6])
@@ -1299,7 +1294,6 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         cmd.Compute(gx, gy, 1);
         clear_cs(cmd, ctx, 4, 3);
     }
-    barrier(ctx);
     // The draws' arguments and the dispatches.
     {
         set_pass(cmd, g.s_args);
@@ -1310,7 +1304,6 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         cmd.Compute(1, 1, 1);
         clear_cs(cmd, ctx, 0, 2);
     }
-    barrier(ctx);
     // The indices.
     {
         set_pass(cmd, g.s_expand);
@@ -1329,7 +1322,6 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         // index buffer is forgotten and the next draw binds it again.
         cmd.set_Indices(nullptr);
     }
-    barrier(ctx);
 }
 
 void da_clusters_draw_pass(R_dsgraph_structure& g_, CBackend& cmd, SPass* pass, u32 pass_index)
@@ -1396,7 +1388,6 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.ComputeIndirect(g.args_b.buf, V.slot * 32 + 16);
         clear_cs(cmd, ctx, 4, 3);
     }
-    barrier(ctx);
     {
         set_pass(cmd, g.s_args);
         cmd.set_c("da_cl_view", float(V.draw_first + V.draw_count), float(V.draw_count), float(kPoolIndices), float(slot));
@@ -1406,7 +1397,6 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.Compute(1, 1, 1);
         clear_cs(cmd, ctx, 0, 2);
     }
-    barrier(ctx);
     {
         set_pass(cmd, g.s_expand);
         cmd.set_c("da_cl_view", float(V.visible_first), float(V.visible_room), float(kArgsDraws), float(slot));
@@ -1424,7 +1414,6 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         // index buffer is forgotten and the next draw binds it again.
         cmd.set_Indices(nullptr);
     }
-    barrier(ctx);
     // The G-buffer's targets back, then the second pass's draws pass by pass (they follow the first's in the pool by the
     // view's draw count).
     RImplementation.Target->phase_scene_begin_parallel(cmd, cmd.xforms.m_motion_pass);

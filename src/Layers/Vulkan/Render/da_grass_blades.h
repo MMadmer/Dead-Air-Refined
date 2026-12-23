@@ -46,7 +46,7 @@ void da_grass_frame_latch();
 void da_grass_frame_ensure_latch();
 // The detail calc task (CDetailManager::DispatchMTCalc): the tiles and compute groups of this frame.
 void da_grass_calc(const Fvector& eye);
-// Share 0..1 of blade grass around the camera this frame (wind_veg_green, the vegetation audio).
+// Share 0..1 of blade grass around the camera this frame (env::Feedback::green, the plants' sound).
 float da_grass_green();
 // Does a boot at `feet` brush through blade grass (the press motor's rustle probe, calc task)?
 bool da_grass_brushes(const Fvector& feet, float radius, float min_height, float below_feet, float above_feet);

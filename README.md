@@ -302,6 +302,7 @@ versions and compatibility pins are recorded in
 - [`XMS_ARCHITECTURE.md`](docs/dead-air/XMS_ARCHITECTURE.md) — the module system: layers, overlays, formats.
 - [`NQ_RUNTIME.md`](docs/dead-air/NQ_RUNTIME.md) — the quest graph runtime and its formats.
 - [`RADIO.md`](docs/dead-air/RADIO.md) — the radios' music and the streamer mode.
+- [`FONTS.md`](docs/dead-air/FONTS.md) — the fonts of the interface, their encodings and a module's own font.
 - [`TEXTURE_MAPS.md`](docs/dead-air/TEXTURE_MAPS.md) — the texture maps of a material.
 - [`SAVE_COMPATIBILITY.md`](docs/dead-air/SAVE_COMPATIBILITY.md) — original-save compatibility, extension chunks, the
   atomic transaction format.

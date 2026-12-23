@@ -15,6 +15,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "ai/ai_monsters_anims.h"
 #include "animation_movement_controller.h"
+#include "ai_trace.h"
 #include "xrCore/buffer_vector.h"
 #ifdef DEBUG
 #include "PHDebug.h"
@@ -129,6 +130,7 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
         play_global_animation(
             skeleton_animated, callback, bone_part, use_animation_movement_control, local_animation, mix_animations);
     m_actual = true;
+    AiTrace::put(AiTrace::Event::Motion, m_object->ID(), animation().val, bone_part, global_animation());
 
     if (m_step_dependence)
         m_object->CStepManager::on_animation_start(animation(), blend());

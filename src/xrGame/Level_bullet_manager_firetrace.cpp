@@ -15,14 +15,9 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
-#include "character_info.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/xr_collide_form.h"
-#include "Weapon.h"
-#include "ik/math3d.h"
-#include "Actor.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "da_snow_deformers.h"
 #include "da_water_impact.h"
 #include "da_ice_game.h"
 #include "xrEngine/da_ice.h"
@@ -32,207 +27,428 @@
 
 extern int ps_r__WallmarksOnSkeleton;
 
-//константы ShootFactor, определяющие
-//поведение пули при столкновении с объектом
-// XXX: review
-#define RICOCHET_THRESHOLD 0.1
-#define STUCK_THRESHOLD 0.4
+#ifdef DEBUG
+xr_vector<Fvector> g_hit[3];
+#endif
 
-//расстояния не пролетев которого пуля не трогает того кто ее пустил
-extern float gCheckHitK;
-
-// test callback функция
-//  object - object for testing
-// return TRUE-тестировать объект / FALSE-пропустить объект
-bool CBulletManager::test_callback(const collide::ray_defs& rd, IGameObject* object, LPVOID params)
+namespace
 {
-    if (!object)
-        return TRUE;
+// A bullet leaves its shooter alone until it has flown this far or has bounced.
+constexpr float parent_ignore_distance = 3.f;
+// A flight that goes on from a surface looks for the next one behind this, so that it does not meet the same again.
+constexpr float contact_skin = 1e-3f;
+// How far behind a face of the level its solid may end.
+constexpr float solid_reach = 100.f;
 
-    bullet_test_callback_data* pData = (bullet_test_callback_data*)params;
-    SBullet* bullet = pData->pBullet;
-
-    if ((object->ID() == bullet->parent_id) && (bullet->fly_dist < parent_ignore_distance) &&
-        (!bullet->flags.ricochet_was))
-        return FALSE;
-
-    BOOL bRes = TRUE;
-    CEntity* entity = smart_cast<CEntity*>(object);
-    if (entity && entity->g_Alive() && (entity->ID() != bullet->parent_id))
-    {
-        ICollisionForm* cform = entity->GetCForm();
-        if ((nullptr != cform) && (cftObject == cform->Type()))
-        {
-            CActor* actor = smart_cast<CActor*>(entity);
-            CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(entity);
-            // в кого попали?
-            if (actor || stalker)
-            {
-                // попали в актера или сталкера
-                Fsphere S = cform->getSphere();
-                entity->XFORM().transform_tiny(S.P);
-                float dist = rd.range;
-                // проверим попали ли мы в описывающую сферу
-                if (Fsphere::rpNone != S.intersect_full(bullet->bullet_pos, bullet->dir, dist))
-                {
-                    // да попали, найдем кто стрелял
-                    bool play_whine = true;
-                    IGameObject* initiator = Level().Objects.net_Find(bullet->parent_id);
-                    if (actor)
-                    {
-                        // попали в актера
-                        float hpf = 1.f;
-                        float ahp = actor->HitProbability();
-                        float game_difficulty_hit_probability = actor->HitProbability();
-                        CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(initiator);
-                        if (stalker)
-                            hpf = stalker->SpecificCharacter().hit_probability_factor();
-
-                        float dist_factor = 1.f;
-                        IGameObject* weapon_object = Level().Objects.net_Find(bullet->weapon_id);
-                        if (weapon_object)
-                        {
-                            CWeapon* weapon = smart_cast<CWeapon*>(weapon_object);
-                            if (weapon)
-                            {
-                                game_difficulty_hit_probability = weapon->hit_probability();
-                                float fly_dist = bullet->fly_dist + dist;
-                                dist_factor = _min(1.f, fly_dist / Level().BulletManager().m_fHPMaxDist);
-                            }
-                        }
-
-                        ahp = dist_factor * game_difficulty_hit_probability + (1.f - dist_factor) * 1.f;
-                        if (Random.randF(0.f, 1.f) > (ahp * hpf))
-                        {
-                            bRes = FALSE; // don't hit actor
-                            play_whine = true; // play whine sound
-                        }
-                        else
-                        {
-                            // real test actor CFORM
-                            Level().BulletManager().m_rq_results.r_clear();
-
-                            if (cform->_RayQuery(rd, Level().BulletManager().m_rq_results))
-                            {
-                                bRes = TRUE; // hit actor
-                                play_whine = false; // don't play whine sound
-                            }
-                            else
-                            {
-                                bRes = FALSE; // don't hit actor
-                                play_whine = true; // play whine sound
-                            }
-                        }
-                    }
-                    // play whine sound
-                    if (play_whine)
-                    {
-                        Fvector pt;
-                        pt.mad(bullet->bullet_pos, bullet->dir, dist);
-                        Level().BulletManager().PlayWhineSound(bullet, initiator, pt);
-                        da_ai_sense_queue_near_miss(bullet->parent_id, entity->ID(), pt, bullet->dir);
-                    }
-                }
-                else
-                {
-                    // don't test this object again (return FALSE)
-                    bRes = FALSE;
-                }
-            }
-        }
-    }
-
-    return bRes;
+Fvector along(const Fvector& from, const Fvector& direction, float distance)
+{
+    return Fvector().mad(from, direction, distance);
 }
 
-void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fvector& vEnd, collide::rq_result& R,
-    u16 target_material, const Fvector& vNormal, bool ShowMark)
+combat::Surface surface_of(u16 material)
 {
-    SGameMtlPair* mtl_pair = GMLib.GetMaterialPairByIndices(bullet->bullet_material_idx, target_material);
+    combat::Surface surface;
+    if (const SGameMtl* mtl = GMLib.GetMaterialByIdx(material))
+    {
+        surface.resistance = mtl->fShootFactor;
+        surface.density = mtl->fDensityFactor;
+        surface.bounces = !mtl->Flags.test(SGameMtl::flNoRicoshet);
+    }
+    return surface;
+}
+
+// The ground's own material, or the season's ice over the water where it holds (da_ice_game.h).
+u16 level_material(int triangle, const Fvector& point)
+{
+    return da_ice_bullet_material(u16(Level().ObjectSpace.GetStaticTris()[triangle].material), point);
+}
+
+Fvector level_normal(int triangle)
+{
+    const CDB::TRI& tri = Level().ObjectSpace.GetStaticTris()[triangle];
+    const Fvector* verts = Level().ObjectSpace.GetStaticVerts();
+    return Fvector().mknormal(verts[tri.verts[0]], verts[tri.verts[1]], verts[tri.verts[2]]);
+}
+} // namespace
+
+// The first look at an object: whether the bullet may strike it at all. Somebody whose sphere the line crosses is noted for
+// FlownPast on the way.
+bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object, LPVOID params)
+{
+    const SObjectQuery& query = *static_cast<SObjectQuery*>(params);
+    const SBullet& bullet = query.bullet;
+    if (object->ID() == bullet.shot.parent_id)
+        return bullet.bounced || bullet.fly_dist >= parent_ignore_distance;
+
+    const CEntity* entity = smart_cast<const CEntity*>(object);
+    if (!entity || !entity->g_Alive())
+        return true;
+    const bool actor = smart_cast<const CActor*>(entity) != nullptr;
+    if (!actor && !smart_cast<const CAI_Stalker*>(entity))
+        return true;
+    const ICollisionForm* form = object->GetCForm();
+    if (!form || form->Type() != cftObject)
+        return true;
+
+    Fsphere sphere = form->getSphere();
+    object->XFORM().transform_tiny(sphere.P);
+    float distance = rd.range;
+    if (sphere.intersect_full(rd.start, rd.dir, distance) == Fsphere::rpNone)
+        return false;
+
+    if (query.passed && query.passed->count < std::size(query.passed->people))
+        query.passed->people[query.passed->count++] = { object->ID(), actor, distance };
+    if (!actor)
+        return true;
+
+    const float far_share = _min(1.f, (bullet.fly_dist + distance) / query.manager.m_fHPMaxDist);
+    return bullet.luck <= bullet.near_chance + (bullet.far_chance - bullet.near_chance) * far_share;
+}
+
+// The parts the line crosses come nearest first; a part the bullet begins in or has struck already is none.
+bool CBulletManager::TakeObject(collide::rq_result& result, LPVOID params)
+{
+    SObjectQuery& query = *static_cast<SObjectQuery*>(params);
+    if (result.range <= EPS)
+        return true;
+    if (result.O->ID() == query.bullet.struck_object && u32(result.element) < 64 &&
+        (query.bullet.struck_parts >> result.element & 1))
+        return true;
+    query.contact = { result.O, result.element, result.range };
+    return false;
+}
+
+bool CBulletManager::NearestObject(const SBullet& bullet, const Fvector& start, const Fvector& direction, float range,
+    SPassedList* passed, SContact& contact)
+{
+    if (range <= EPS)
+        return false;
+    SObjectQuery query{ *this, bullet, passed, {} };
+    const collide::ray_defs rd(start, direction, range, CDB::OPT_FULL_TEST, collide::rqtObject);
+    Level().ObjectSpace.RayQuery(m_rq_results, rd, TakeObject, &query, MayStrike, nullptr);
+    if (!query.contact.object)
+        return false;
+    contact = query.contact;
+    return true;
+}
+
+bool CBulletManager::FirstContact(SBullet& bullet, const combat::Chord& chord, SContact& contact)
+{
+    const float skin = bullet.time == 0.f && bullet.fly_dist > 0.f ? contact_skin : 0.f;
+    const Fvector start = along(chord.from, chord.direction, skin);
+    float range = chord.length - skin;
+    if (range <= EPS)
+        return false;
+
+    bool met = false;
+    m_collider.ray_query(CDB::OPT_ONLYNEAREST, Level().ObjectSpace.GetStaticModel(), start, chord.direction, range);
+    if (m_collider.r_count())
+    {
+        met = true;
+        range = m_collider.r_begin()->range;
+        contact = { nullptr, m_collider.r_begin()->id, range };
+    }
+
+    SPassedList passed;
+    met |= NearestObject(bullet, start, chord.direction, range, &passed, contact);
+    FlownPast(bullet, start, chord.direction, passed, met ? &contact : nullptr);
+    contact.distance += skin;
+
+#ifdef DEBUG
+    extern BOOL g_bDrawBulletHit;
+    if (g_bDrawBulletHit)
+    {
+        m_next_bullet_points.push_back(chord.from);
+        m_next_bullet_points.push_back(along(chord.from, chord.direction, met ? contact.distance : chord.length));
+    }
+#endif
+    return met;
+}
+
+// The people the bullet flew past hear it, and the people of the AI duck: whoever stands before the thing it struck, once.
+void CBulletManager::FlownPast(SBullet& bullet, const Fvector& start, const Fvector& direction, const SPassedList& passed,
+    const SContact* struck)
+{
+    for (u32 i = 0; i < passed.count; ++i)
+    {
+        const SPassed& person = passed.people[i];
+        if (struck && (person.distance > struck->distance || (struck->object && struck->object->ID() == person.id)))
+            continue;
+        if (std::find(std::begin(bullet.missed), std::end(bullet.missed), person.id) != std::end(bullet.missed))
+            continue;
+        bullet.missed[bullet.missed_next] = person.id;
+        bullet.missed_next = u8((bullet.missed_next + 1) % std::size(bullet.missed));
+
+        const Fvector point = along(start, direction, person.distance);
+        // One whine a bullet is enough for the others; the actor always hears his.
+        if (person.actor || !bullet.whined)
+            m_Whines.push_back({ point, bullet.shot.parent_id, bullet.shot.hit_type });
+        bullet.whined = true;
+        da_ai_sense_queue_near_miss(bullet.shot.parent_id, person.id, point, direction);
+    }
+}
+
+CBulletManager::SImpact& CBulletManager::AddImpact(const SBullet& bullet, const Fvector& from, const Fvector& direction,
+    const Fvector& point, const Fvector& normal, u16 object_id, int element, u16 material, combat::Outcome outcome)
+{
+    // The hit is as strong as the bullet is still fast.
+    const float power = bullet.shot.power * bullet.speed / bullet.max_speed;
+    return m_Impacts.emplace_back(SImpact{ bullet.shot, from, direction, point, normal, power, 0.f,
+        bullet.bullet.armor_piercing, element, object_id, material, outcome });
+}
+
+bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, const SContact& contact)
+{
+    const Fvector direction = chord.direction;
+    const Fvector point = along(chord.from, direction, contact.distance);
+    const u16 id = contact.object->ID(), part = u16(contact.element);
+
+    if (bullet.struck_object != id)
+    {
+        bullet.struck_object = id;
+        bullet.struck_parts = 0;
+    }
+    if (part < 64)
+        bullet.struck_parts |= u64(1) << part;
+
+    IKinematics* kinematics = smart_cast<IKinematics*>(contact.object->Visual());
+    if (!kinematics)
+    {
+        Restart(bullet, point, direction, bullet.speed);
+        return true;
+    }
+
+    const u16 material = kinematics->LL_GetData(part).game_mtl_idx;
+    const combat::Surface surface = surface_of(material);
+    Fvector normal;
+    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(contact.object->GetCForm());
+    if (!form || !form->_ElementNormal(part, point, normal))
+        normal.invert(direction);
+
+    const combat::Strike strike = combat::strike(bullet.bullet, direction, bullet.speed, normal, surface,
+        { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
+    SImpact& impact = AddImpact(bullet, chord.from, direction, point, normal, id, part, material, strike.outcome);
+    // The push is what the bullet has lost.
+    impact.impulse = bullet.shot.impulse * (bullet.speed - strike.speed) / bullet.max_speed;
+    if (strike.outcome == combat::Outcome::stopped)
+        return false;
+
+    Fvector away = strike.direction;
+    if (strike.outcome == combat::Outcome::bounced)
+    {
+        bullet.bounced = true;
+        bullet.bullet.may_bounce = false;
+    }
+    else if (strike.speed < bullet.speed)
+        away = combat::bend(direction, bullet.speed, strike.speed, bullet.random);
+    bullet.bullet.armor_piercing = strike.armor_piercing;
+    Restart(bullet, point, away, strike.speed);
+    return true;
+}
+
+const combat::Face* CBulletManager::SolidBehind(
+    const SBullet& bullet, const Fvector& point, const Fvector& direction, int triangle, bool& stops)
+{
+    stops = false;
+    const float reach = _min(bullet.max_dist - bullet.fly_dist, solid_reach);
+    m_collider.ray_query(CDB::OPT_FULL_TEST, Level().ObjectSpace.GetStaticModel(),
+        along(point, direction, -combat::one_place), direction, reach + combat::one_place);
+
+    // The back of a sheet may answer a hair before its front.
+    m_faces.clear();
+    for (size_t i = 0; i < m_collider.r_count(); ++i)
+    {
+        const CDB::RESULT& face = m_collider.r_begin()[i];
+        const float distance = face.range - combat::one_place;
+        if (face.id != triangle && distance > -contact_skin)
+            m_faces.push_back({ distance, face.id, level_normal(face.id).dotproduct(direction) < 0.f });
+    }
+    std::sort(m_faces.begin(), m_faces.end(), [](const combat::Face& a, const combat::Face& b) {
+        return a.distance < b.distance || (a.distance == b.distance && a.triangle < b.triangle);
+    });
+
+    const int exit = combat::solid_exit(m_faces.data(), int(m_faces.size()));
+    if (exit < 0 || m_faces[exit].distance < combat::one_place)
+        return nullptr;
+
+    // A solid with a body in it is a room, and what the bullet struck is the wall's skin.
+    SContact inside;
+    if (NearestObject(bullet, along(point, direction, contact_skin), direction, m_faces[exit].distance - contact_skin,
+            nullptr, inside))
+        return nullptr;
+
+    for (int i = 0; i < exit && !stops; ++i)
+    {
+        const combat::Surface surface = surface_of(level_material(m_faces[i].triangle, point));
+        stops = m_faces[i].entering && !surface.open() &&
+            combat::face_share(bullet.bullet.armor_piercing, surface.resistance) <= 0.f;
+    }
+    return &m_faces[exit];
+}
+
+bool CBulletManager::StrikeLevel(SBullet& bullet, const combat::Chord& chord, const SContact& contact, float& left)
+{
+    const Fvector direction = chord.direction;
+    const Fvector point = along(chord.from, direction, contact.distance);
+    const u16 material = level_material(contact.element, point);
+    const combat::Surface surface = surface_of(material);
+    Fvector normal = level_normal(contact.element);
+    const bool front = normal.dotproduct(direction) < 0.f;
+    bullet.water = 0.f;
+    // A back met from outside is the other side of a sheet.
+    if (!front)
+        normal.invert();
+
+    const float before = bullet.speed;
+    combat::Strike strike = combat::strike(bullet.bullet, direction, before, normal, surface,
+        { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
+    AddImpact(bullet, chord.from, direction, point, normal, u16(-1), contact.element, material, strike.outcome);
+
+    if (strike.outcome == combat::Outcome::stopped)
+        return false;
+    if (strike.outcome == combat::Outcome::bounced)
+    {
+        bullet.bounced = true;
+        bullet.bullet.may_bounce = false;
+        Restart(bullet, point, strike.direction, strike.speed);
+        return true;
+    }
+
+    Fvector exit_point = point;
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
+    if (mtl && mtl->Flags.test(SGameMtl::flLiquid))
+        // Water holds the bullet up to whatever comes next, the bed or the air.
+        bullet.water = front ? surface.density : 0.f;
+    else if (surface.density > EPS || !surface.open())
+    {
+        bool stops = false;
+        const combat::Face* exit = front ? SolidBehind(bullet, point, direction, contact.element, stops) : nullptr;
+        if (stops)
+            return false;
+        if (exit)
+        {
+            const float inside = strike.speed;
+            exit_point = along(point, direction, exit->distance);
+            const u16 last = level_material(exit->triangle, exit_point);
+            strike = combat::leave(bullet.bullet, strike, surface.density, exit->distance, surface_of(last));
+            if (strike.outcome == combat::Outcome::stopped)
+                return false;
+            AddImpact(bullet, point, direction, exit_point, level_normal(exit->triangle), u16(-1), exit->triangle, last,
+                strike.outcome);
+            bullet.fly_dist += exit->distance;
+            left = _max(0.f, left - 2.f * exit->distance / (inside + strike.speed));
+        }
+        else
+            strike.speed = _max(0.f, strike.speed - surface.density * combat::open_sheet);
+    }
+
+    bullet.bullet.armor_piercing = strike.armor_piercing;
+    Restart(bullet, exit_point,
+        surface.open() || bullet.bullet.beam ? direction :
+        combat::bend(direction, before, strike.speed, bullet.random),
+        strike.speed);
+    return true;
+}
+
+void CBulletManager::PlayExplodePS(const Fmatrix& xf)
+{
+    if (m_ExplodeParticles.empty())
+        return;
+
+    shared_str const& ps_name = m_ExplodeParticles[Random.randI(0, m_ExplodeParticles.size())];
+    CParticlesObject* const ps = CParticlesObject::Create(ps_name.c_str(), TRUE);
+    ps->UpdateParent(xf, zero_vel);
+    GamePersistent().ps_schedule_play(ps);
+}
+
+void CBulletManager::PlayRicochetSound(const SImpact& impact)
+{
+    if (m_RicochetSounds.empty() || impact.shot.hit_type != ALife::eHitTypeFireWound)
+        return;
+    ref_sound sound = m_RicochetSounds[Random.randI(0, m_RicochetSounds.size())];
+    sound.play_at_pos(Level().Objects.net_Find(impact.shot.parent_id), impact.point);
+}
+
+void CBulletManager::FireShotmark(const SImpact& impact, IGameObject* object, bool ShowMark /*= true*/)
+{
+    const SShot& shot = impact.shot;
+    const Fvector& vEnd = impact.point;
+    const u16 target_material = impact.material;
+    SGameMtlPair* mtl_pair = GMLib.GetMaterialPairByIndices(shot.material_idx, target_material);
 
     // A static hit inside a procedural puddle is a WATER hit: the response is rerouted to
     // the game's own bullet-x-water material pair (its sound, its splash particles, and no
     // bullet-hole decal - water pairs author none), plus an expanding ring ripple on the
     // puddle surface. The mask test replicates the shader, so this fires exactly where the
     // player sees water.
-    if (!R.O && ShowMark)
+    if (!object && ShowMark)
     {
         const SGameMtl* tgt = GMLib.GetMaterialByIdx(target_material);
         const auto& wcfg = da_water_impact_cfg();
         if (tgt && !tgt->Flags.test(SGameMtl::flDynamic) && wcfg.enabled)
         {
-            auto& env = g_pGamePersistent->Environment();
+            const env::WaterFrame& water = env::frame().water;
             // The season's ice: a bullet the ice stopped marks it with a star; one through ice too thin to stop it
             // holes it, and the water under it splashes without a ring (da_ice_game.h).
             const bool on_ice = da_ice_material() != u16(GAMEMTL_NONE_IDX) && target_material == da_ice_material();
-            const bool through_ice = da_climate_enabled() && tgt->Flags.test(SGameMtl::flLiquid) && env.ice_at(vEnd) > 0.5f;
+            const bool through_ice = da_climate_enabled() && tgt->Flags.test(SGameMtl::flLiquid) && water.map->IceAt(vEnd) > 0.5f;
             if (on_ice || through_ice)
                 da_ice_bullet_hit(vEnd, on_ice);
             // Water is water: the liquid material of a lake or a river as much as the rain
             // puddle - the same ring, the same splash pair.
-            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || env.SamplePuddleMask(vEnd, vNormal.y) > wcfg.mask_threshold))
+            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || water.PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
             {
                 static const u16 water_idx = GMLib.GetMaterialIdx(wcfg.material.c_str());
                 if (water_idx != u16(GAMEMTL_NONE_IDX))
-                    mtl_pair = GMLib.GetMaterialPairByIndices(bullet->bullet_material_idx, water_idx);
+                    mtl_pair = GMLib.GetMaterialPairByIndices(shot.material_idx, water_idx);
                 if (!through_ice)
-                    env.water_hit(vEnd, wcfg.ring_radius_bullet, CEnvironment::EWaterHit::ring);
+                    g_pGamePersistent->Environment().water.Ring(vEnd, wcfg.ring_radius_bullet);
             }
         }
     }
 
     Fvector particle_dir;
 
-    if (R.O)
+    if (object)
     {
-        particle_dir = vDir;
+        particle_dir = impact.direction;
         particle_dir.invert();
 
         // XXX: review
         // на текущем актере отметок не ставим
-        if (Level().CurrentEntity() && Level().CurrentEntity()->ID() == R.O->ID())
+        if (Level().CurrentEntity() && Level().CurrentEntity()->ID() == object->ID())
             return;
 
-        if (R.O->renderable_HUD())
+        if (object->renderable_HUD())
             return;
 
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
         {
             //добавить отметку на материале
             // From where this step of the bullet starts: the drawn skin may lie in front of the shape it hit.
-            const Fvector p = bullet->bullet_pos;
-            GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(),
-                                                  PKinematics(R.O->Visual()),
-                                                  &*mtl_pair->CollideMarks,
-                                                  p,
-                                                  bullet->dir,
-                                                  bullet->wallmark_size);
+            GEnv.Render->add_SkeletonWallmark(&object->XFORM(), PKinematics(object->Visual()),
+                &*mtl_pair->CollideMarks, impact.from, impact.direction, shot.wallmark_size);
         }
     }
     else
     {
         //вычислить нормаль к пораженной поверхности
-        particle_dir = vNormal;
+        particle_dir = impact.normal;
         Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
-        CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + R.element;
+        CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + impact.element;
 
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark)
         {
             //добавить отметку на материале
-            GEnv.Render->add_StaticWallmark(&*mtl_pair->CollideMarks, vEnd, bullet->wallmark_size, pTri, pVerts);
+            GEnv.Render->add_StaticWallmark(&*mtl_pair->CollideMarks, vEnd, shot.wallmark_size, pTri, pVerts);
         }
     }
 
-    ref_sound* pSound = (!mtl_pair || mtl_pair->CollideSounds.empty()) ?
-        nullptr :
-        &mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())];
-
     //проиграть звук
-    if (pSound && ShowMark)
+    if (ShowMark && mtl_pair && !mtl_pair->CollideSounds.empty())
     {
-        IGameObject* O = Level().Objects.net_Find(bullet->parent_id);
-        bullet->m_mtl_snd = *pSound;
-        bullet->m_mtl_snd.play_at_pos(O, vEnd, 0);
+        ref_sound sound = mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())];
+        sound.play_at_pos(Level().Objects.net_Find(shot.parent_id), vEnd);
     }
 
     LPCSTR ps_name = (!mtl_pair || mtl_pair->CollideParticles.empty()) ?
@@ -242,7 +458,7 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
     SGameMtl* tgt_mtl = GMLib.GetMaterialByIdx(target_material);
     BOOL bStatic = tgt_mtl && !tgt_mtl->Flags.test(SGameMtl::flDynamic);
 
-    if ((ps_name && ShowMark) || (bullet->flags.explosive && bStatic))
+    if ((ps_name && ShowMark) || (shot.explosive && bStatic))
     {
         VERIFY2((particle_dir.x * particle_dir.x + particle_dir.y * particle_dir.y + particle_dir.z * particle_dir.z) >
                 flt_zero,
@@ -260,267 +476,42 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
             GamePersistent().ps_schedule_play(ps);
         }
 
-        if (bullet->flags.explosive && bStatic)
+        if (shot.explosive && bStatic)
         {
             PlayExplodePS(pos);
         }
     }
 }
 
-void CBulletManager::StaticObjectHit(CBulletManager::_event& E)
+void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object)
 {
-    FireShotmark(&E.bullet, E.bullet.dir, E.point, E.R, E.tgt_material, E.normal);
-    // the channel it bored through the snow over the ground it struck
-    da_snow_deform_bullet(E.point, E.bullet.dir, E.bullet.wallmark_size);
-    //	ObjectHit	(&E.bullet,					E.point, E.R, E.tgt_material, hit_normal);
-}
+    CEntity* entity = smart_cast<CEntity*>(&object);
+    if (entity && !entity->in_solid_state())
+        return;
 
-static bool g_clear = false;
-void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
-{
-    //только для динамических объектов
-    VERIFY(E.R.O);
+    IKinematics* kinematics = smart_cast<IKinematics*>(object.Visual());
+    if (!kinematics || impact.element >= int(kinematics->LL_BoneCount()))
+        return;
 
-    if (CEntity* entity = smart_cast<CEntity*>(E.R.O))
-    {
-        if (!entity->in_solid_state())
-        {
-            return;
-        }
-    }
+    CBaseMonster* monster = smart_cast<CBaseMonster*>(&object);
+    FireShotmark(impact, &object, !monster || monster->need_shotmark());
 
-    if (g_clear)
-        E.Repeated = false;
-    E.Repeated = false;
-    bool NeedShootmark = true; //! E.Repeated;
+    // The place of the hit in the space of the bone.
+    VERIFY3(kinematics->LL_GetBoneVisible(u16(impact.element)), object.cNameVisual().c_str(),
+        kinematics->LL_BoneName_dbg(u16(impact.element)));
+    Fvector point;
+    Fmatrix().invert(object.XFORM()).transform_tiny(point, impact.point);
+    Fmatrix().invert(kinematics->LL_GetBoneInstance(u16(impact.element)).mTransform).transform_tiny(point);
 
-    if (CBaseMonster* monster = smart_cast<CBaseMonster*>(E.R.O))
-    {
-        NeedShootmark = monster->need_shotmark();
-    }
+    Fvector direction = impact.direction;
+    SHit Hit = SHit(impact.power, direction, nullptr, u16(impact.element), point, impact.impulse,
+        impact.shot.hit_type, impact.armor_piercing, impact.shot.aimed);
+    Hit.GenHeader(GE_HIT, object.ID());
+    Hit.whoID = impact.shot.parent_id;
+    Hit.weaponID = impact.shot.weapon_id;
+    Hit.BulletID = impact.shot.id;
 
-    //визуальное обозначение попадание на объекте
-    //	Fvector			hit_normal;
-    FireShotmark(&E.bullet, E.bullet.dir, E.point, E.R, E.tgt_material, E.normal, NeedShootmark);
-
-    Fvector original_dir = E.bullet.dir;
-
-    SBullet_Hit hit_param = E.hit_result;
-
-    // object-space
-    //вычислить координаты попадания
-    Fvector p_in_object_space, position_in_bone_space;
-    Fmatrix m_inv;
-    m_inv.invert(E.R.O->XFORM());
-    m_inv.transform_tiny(p_in_object_space, E.point);
-
-    // bone-space
-    IKinematics* V = smart_cast<IKinematics*>(E.R.O->Visual());
-
-    if (V)
-    {
-        VERIFY3(V->LL_GetBoneVisible(u16(E.R.element)), E.R.O->cNameVisual().c_str(), V->LL_BoneName_dbg(u16(E.R.element)));
-        Fmatrix& m_bone = (V->LL_GetBoneInstance(u16(E.R.element))).mTransform;
-        Fmatrix m_inv_bone;
-        m_inv_bone.invert(m_bone);
-        m_inv_bone.transform_tiny(position_in_bone_space, p_in_object_space);
-    }
-    else
-    {
-        position_in_bone_space.set(p_in_object_space);
-    }
-
-    //отправить хит пораженному объекту
-    if (!E.Repeated)
-    {
-        SHit Hit = SHit(hit_param.power, original_dir, nullptr, u16(E.R.element), position_in_bone_space,
-            hit_param.impulse, E.bullet.hit_type, E.bullet.armor_piercing, E.bullet.flags.aim_bullet);
-
-        Hit.GenHeader(GE_HIT, E.R.O->ID());
-        Hit.whoID = E.bullet.parent_id;
-        Hit.weaponID = E.bullet.weapon_id;
-        Hit.BulletID = E.bullet.m_dwID;
-
-        NET_Packet np;
-        Hit.Write_Packet(np);
-
-        CGameObject::u_EventSend(np);
-    }
-}
-
-#ifdef DEBUG
-xr_vector<Fvector> g_hit[3];
-#endif
-
-extern void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion);
-
-bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvector& end_point, collide::rq_result& R,
-    u16 target_material, Fvector& hit_normal)
-{
-    //----------- normal - start
-    if (R.O)
-    {
-        //вернуть нормаль по которой играть партиклы
-        if (CCF_Skeleton* skeleton = smart_cast<CCF_Skeleton*>(R.O->GetCForm()))
-        {
-            Fvector e_center;
-            hit_normal.set(0, 0, 0);
-            if (skeleton->_ElementCenter((u16)R.element, e_center))
-                hit_normal.sub(end_point, e_center);
-            float len = hit_normal.square_magnitude();
-            if (!fis_zero(len))
-                hit_normal.div(_sqrt(len));
-            else
-                hit_normal.invert(bullet->dir);
-        }
-    }
-    else
-    {
-        //вычислить нормаль к поверхности
-        Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
-        CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + R.element;
-        hit_normal.mknormal(pVerts[pTri->verts[0]], pVerts[pTri->verts[1]], pVerts[pTri->verts[2]]);
-        if (bullet->density_mode)
-        {
-            Fvector new_pos;
-            new_pos.mad(bullet->bullet_pos, bullet->dir, R.range);
-            float l = bullet->begin_density.distance_to(new_pos);
-            float shootFactor = l * bullet->density;
-            bullet->speed -= shootFactor;
-            if (bullet->speed < 0)
-                bullet->speed = 0;
-        }
-        if (DOT(hit_normal, bullet->dir) < 0)
-        {
-            if (bullet->density_mode)
-            {
-                //				Log("WARNING: Material in material found while bullet tracing. Incorrect behaviour of
-                //shooting
-                // is possible.");
-            }
-            bullet->density_mode = true;
-            SGameMtl* mtl = GMLib.GetMaterialByIdx(target_material);
-            bullet->density = mtl ? mtl->fDensityFactor : 1.f;
-            bullet->begin_density.mad(bullet->bullet_pos, bullet->dir, R.range);
-        }
-        else
-        {
-            bullet->density_mode = false;
-        }
-    }
-    //----------- normal - end
-    float old_speed = bullet->speed;
-
-    //коэффициент уменьшение силы с падением скорости
-    float speed_factor = bullet->speed / bullet->max_speed;
-    //получить силу хита выстрела с учетом патрона
-    *hit_res = bullet->hit_param; // default param
-
-    hit_res->power = bullet->hit_param.power * speed_factor;
-
-    //(Если = 0, то пуля либо рикошетит(если контакт идёт по касательной), либо застряёт в текущем
-    //объекте, если больше 0, то пуля прошивает объект)
-
-    SGameMtl* mtl = GMLib.GetMaterialByIdx(target_material);
-    float mtl_ap = mtl ? mtl->fShootFactor : 1.f; // unknown material stops the bullet
-    float shoot_factor = 0.0f; // default >> пуля НЕ пробила материал!
-    float ap = bullet->armor_piercing;
-
-    if (ap > EPS && ap >= mtl_ap)
-    {
-        //пуля пробила материал
-        shoot_factor = ((ap - mtl_ap) / ap);
-    }
-
-    hit_res->impulse = 0.0f;
-    float speed_scale = 0.0f;
-
-#ifdef DEBUG
-    int bullet_state = 0;
-#endif
-
-    if (fsimilar(mtl_ap, 0.0f)) //Если материал полностью простреливаемый (кусты)
-    {
-#ifdef DEBUG
-        bullet_state = 2;
-#endif
-        return true;
-    }
-
-    if (bullet->flags.magnetic_beam && (shoot_factor > EPS))
-    {
-#ifdef DEBUG
-        bullet_state = 2;
-#endif
-        // air resistance of magnetic_beam bullet is armor resistance too
-        bullet->armor_piercing -= mtl_ap * bullet->air_resistance;
-        return true;
-    }
-
-    //рикошет
-    Fvector new_dir;
-    new_dir.reflect(bullet->dir, hit_normal);
-    Fvector tgt_dir;
-    random_dir(tgt_dir, new_dir, deg2rad(10.0f));
-    float ricoshet_factor = bullet->dir.dotproduct(tgt_dir);
-
-    float f = Random.randF(0.5f, 0.8f); //(0.5f,1.f);
-    if ((f < ricoshet_factor) && !mtl->Flags.test(SGameMtl::flNoRicoshet) && bullet->flags.allow_ricochet)
-    {
-        // уменьшение скорости полета в зависимости от угла падения пули (чем прямее угол, тем больше потеря)
-        bullet->flags.allow_ricochet = 0;
-        float scale = 1.0f - _abs(bullet->dir.dotproduct(hit_normal)) * m_fCollisionEnergyMin;
-        clamp(scale, 0.0f, m_fCollisionEnergyMax);
-        speed_scale = scale;
-
-        // вычисление рикошета, делается немного фейком, т.к. пуля остается в точке столкновения
-        // и сразу выходит из RayQuery()
-        bullet->dir.set(tgt_dir);
-        bullet->bullet_pos = end_point;
-        bullet->flags.ricochet_was = 1;
-        PlayRicochetSound(bullet, end_point);
-
-#ifdef DEBUG
-        bullet_state = 0;
-#endif
-    }
-    else if (shoot_factor < EPS)
-    {
-        //застрявание пули в материале
-        speed_scale = 0.0f;
-#ifdef DEBUG
-        bullet_state = 1;
-#endif
-    }
-    else
-    {
-        //пробивание материала
-        speed_scale = shoot_factor; // mtl->fShootFactor;
-
-        bullet->bullet_pos.mad(bullet->bullet_pos, bullet->dir, EPS); // fake
-        //ввести коэффициент случайности при простреливании
-        Fvector rand_normal;
-        rand_normal.random_dir(bullet->dir, deg2rad(2.0f), Random);
-        bullet->dir.set(rand_normal);
-#ifdef DEBUG
-        bullet_state = 2;
-#endif
-    }
-
-    //уменьшить скорость в зависимости от простреливаемости
-    bullet->speed *= speed_scale;
-    //сколько энергии в процентах потеряла пуля при столкновении
-    float energy_lost = 1.0f - bullet->speed / old_speed;
-    //импульс переданный объекту равен прямопропорционален потерянной энергии
-    hit_res->impulse = bullet->hit_param.impulse * speed_factor * energy_lost;
-
-#ifdef DEBUG
-    extern BOOL g_bDrawBulletHit;
-    if (g_bDrawBulletHit)
-    {
-        g_hit[bullet_state].push_back(end_point);
-    }
-#endif
-
-    return true;
+    NET_Packet np;
+    Hit.Write_Packet(np);
+    CGameObject::u_EventSend(np);
 }

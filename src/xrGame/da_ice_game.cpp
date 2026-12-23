@@ -86,7 +86,7 @@ void break_at(const Fvector& surface, float radius, float volume)
     s_break.play(surface, volume);
     particles(cfg.ps_break, surface);
     particles(cfg.ps_splash, surface);
-    g_pGamePersistent->Environment().water_hit(surface, radius * 1.6f, CEnvironment::EWaterHit::ring);
+    g_pGamePersistent->Environment().water.Ring(surface, radius * 1.6f);
 }
 
 // The actor on the ice: the weight on weak ice, the cracks it makes, the break; the channel a man in the water breaks.
@@ -111,7 +111,7 @@ void da_ice_actor_update(CActor& actor)
         s_actor = {};
         return;
     }
-    auto& env = g_pGamePersistent->Environment();
+    const env::WaterMap& water = *env::frame().water.map;
     const Fvector feet = actor.Position();
     const float dt = Device.fTimeDelta;
     if (s_actor.has_last && dt > 0.f && dt < 0.5f)
@@ -124,7 +124,7 @@ void da_ice_actor_update(CActor& actor)
     s_actor.has_last = true;
 
     float surface, bed;
-    if (!env.water_at(feet, surface, bed) || feet.y > surface + 0.4f)
+    if (!water.At(feet, surface, bed) || feet.y > surface + 0.4f)
     {
         s_actor.load = std::max(s_actor.load - dt, 0.f);
         s_actor.has_trail = false;
@@ -132,7 +132,7 @@ void da_ice_actor_update(CActor& actor)
     }
     Fvector at = feet;
     at.y = surface;
-    if (env.ice_at(at) <= 0.5f)
+    if (water.IceAt(at) <= 0.5f)
     {
         s_actor.has_trail = false;
         return;
@@ -247,7 +247,7 @@ void da_ice_bullet_hit(const Fvector& p, bool solid)
 
 bool da_ice_blast(const Fvector& p, float blast_radius)
 {
-    if (!g_pGamePersistent || !da_climate_enabled() || g_pGamePersistent->Environment().ice_at(p) <= 0.5f)
+    if (!g_pGamePersistent || !da_climate_enabled() || env::frame().water.map->IceAt(p) <= 0.5f)
         return false;
     float strength = 0.f;
     if (da_ice_at(p, &strength) == da_ice_none)
@@ -278,22 +278,22 @@ public:
         float depth = 0.5f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &depth);
-        const CEnvironment& env = GamePersistent().Environment();
-        if (!env.water_field_valid())
+        const env::WaterMap& map = *env::frame().water.map;
+        if (!map.Valid())
         {
             Msg("! [qa] qa_ice_goto: this level has no water field");
             return;
         }
         // The texel of the field farthest from any bank (the middle of the largest water) at least that deep.
-        constexpr int dim = CEnvironment::water_field_dim;
+        constexpr int dim = env::WaterMap::dim;
         int best = -1;
         float best_shore = -1.f;
         for (int i = 0; i < dim * dim; ++i)
         {
-            const CEnvironment::SWaterTexel& t = env.water_field[i];
+            const env::WaterMap::Texel& t = map.texels[i];
             if (!t.mask || t.surface - t.bed < depth || t.shore <= best_shore)
                 continue;
-            if (size_t(i) < env.water_class.size() && env.water_class[i] == CEnvironment::water_class_indoor)
+            if (map.flow[i] == env::WaterMap::class_indoor)
                 continue;
             best_shore = t.shore;
             best = i;
@@ -303,17 +303,17 @@ public:
             Msg("! [qa] qa_ice_goto: no water %.2f m deep on the level", depth);
             return;
         }
-        const Fvector ext = Fvector().sub(env.water_field_bounds.vMax, env.water_field_bounds.vMin);
+        const Fvector ext = Fvector().sub(map.bounds.vMax, map.bounds.vMin);
         Fvector at;
-        at.set(env.water_field_bounds.vMin.x + (float(best % dim) + 0.5f) * ext.x / float(dim),
-            env.water_field[best].surface + 0.05f,
-            env.water_field_bounds.vMin.z + (float(best / dim) + 0.5f) * ext.z / float(dim));
+        at.set(map.bounds.vMin.x + (float(best % dim) + 0.5f) * ext.x / float(dim),
+            map.texels[best].surface + 0.05f,
+            map.bounds.vMin.z + (float(best / dim) + 0.5f) * ext.z / float(dim));
         Msg("* [qa] ice_goto: the water's middle, %.1f m from its banks, %.2f m deep", best_shore,
-            env.water_field[best].surface - env.water_field[best].bed);
+            map.texels[best].surface - map.texels[best].bed);
         actor->MoveActor(at, Fvector{-0.5f, 0.f, 0.f});
         float strength = 0.f;
         const EDaIce st = da_ice_at(at, &strength);
-        Msg("* [qa] ice_goto (%.1f, %.2f, %.1f): ice %.2f state %u strength %.3f m", at.x, at.y, at.z, env.ice_at(at),
+        Msg("* [qa] ice_goto (%.1f, %.2f, %.1f): ice %.2f state %u strength %.3f m", at.x, at.y, at.z, map.IceAt(at),
             u32(st), strength);
     }
 };
@@ -327,10 +327,10 @@ public:
         CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr;
         if (!actor)
             return;
-        const CEnvironment& env = GamePersistent().Environment();
+        const env::WaterMap& map = *env::frame().water.map;
         const Fvector feet = actor->Position();
         float surface = 0.f, bed = 0.f;
-        const bool water = env.water_at(feet, surface, bed);
+        const bool water = map.At(feet, surface, bed);
         Fvector at = feet;
         at.y = surface;
         float strength = 0.f;
@@ -342,8 +342,8 @@ public:
         const SGameMtlPair* pair = sm ? GMLib.GetMaterialPairByIndices(actor->material().self_material_idx(), step_mtl) : nullptr;
         Msg("* [qa] ice_probe feet (%.2f, %.3f, %.2f) water %d%s surface %.3f bed %.3f shore %.1f ice %.2f state %u "
             "strength %.3f holes %u material %u | steps on %s (%s), in water %.3f m",
-            feet.x, feet.y, feet.z, water ? 1 : 0, env.water_flowing_at(at) ? " running" : "", surface, bed,
-            env.water_shore_dist(at), water ? env.ice_at(at) : 0.f, u32(st), strength, u32(da_ice_holes().size()),
+            feet.x, feet.y, feet.z, water ? 1 : 0, map.FlowingAt(at) ? " running" : "", surface, bed,
+            map.ShoreDistance(at), water ? map.IceAt(at) : 0.f, u32(st), strength, u32(da_ice_holes().size()),
             u32(da_ice_material()), sm ? sm->m_Name.c_str() : "?", pair ? pair->src_step.c_str() : "?",
             mc ? mc->WaterDepth() : -1.f);
     }

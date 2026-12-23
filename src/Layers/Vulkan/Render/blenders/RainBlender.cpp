@@ -42,6 +42,7 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
         C.r_dx11Texture("s_position", r2_RT_P);
+        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_material", r2_material);
         // C.r_dx11Texture		("s_accumulator",	r2_RT_accum);

@@ -606,10 +606,10 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
 
     const CFluidData::Settings& VolumeSettings = FluidData.GetSettings();
 
-    Fvector4 hemi_color = g_pGamePersistent->Environment().CurrentEnv.hemi_color;
+    Fvector4 hemi_color = env::frame().weather.hemi_color;
     hemi_color.mul(VolumeSettings.m_fHemi);
     LightData.m_vLightIntencity.set(hemi_color.x, hemi_color.y, hemi_color.z);
-    LightData.m_vLightIntencity.add(g_pGamePersistent->Environment().CurrentEnv.ambient);
+    LightData.m_vLightIntencity.add(env::frame().weather.ambient);
 
     const Fmatrix& Transform = FluidData.GetTransform();
 
@@ -624,7 +624,6 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
 
     // Traverse object database
     g_pGamePersistent->SpatialSpace.q_box(m_lstRenderables,
-        0, // ISpatial_DB::O_ORDERED,
         STYPE_LIGHTSOURCE, center, size);
 
     //  A wood fire lights its own smoke in the march (da_fr_b), by how hot the smoke still is. The lamp the game
@@ -684,7 +683,7 @@ void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u3
 
     // The near and far planes are used to unproject the scene's z-buffer values
     RCache.set_c(strZNear, VIEWPORT_NEAR);
-    RCache.set_c(strZFar, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+    RCache.set_c(strZFar, env::frame().weather.far_plane);
 
     const Mat4 gridWorld = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&transform));
     const Mat4 View      = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&RCache.xforms.m_v));

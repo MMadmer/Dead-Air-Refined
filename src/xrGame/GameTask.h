@@ -192,7 +192,6 @@ public:
     void ChangeStateCallback() override;
 
     TASK_OBJECTIVE_ID ActiveObjectiveIdx() const;
-    auto ActiveObjective() { return Objective(m_active_objective); }
     SGameTaskObjective& Objective(TASK_OBJECTIVE_ID idx);
     const SGameTaskObjective& Objective(TASK_OBJECTIVE_ID idx) const;
     ETaskState ObjectiveState(TASK_OBJECTIVE_ID idx) const;

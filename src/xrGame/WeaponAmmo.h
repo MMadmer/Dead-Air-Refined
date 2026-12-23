@@ -74,6 +74,11 @@ public:
     bool m_4to1_tracer{};
     u16 m_boxSize;
     u16 m_boxCurr;
+    void SetRounds(u16 count)
+    {
+        m_boxCurr = count;
+        AmountChanged();
+    }
 
 public:
     CInventoryItem* can_make_killing(const CInventory* inventory) const override;

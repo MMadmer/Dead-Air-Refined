@@ -70,6 +70,8 @@ enum EEventType : u8
     eventPathSelectorFailed,
     eventThreatenEnd,
     eventCriticalWoundEnd,
+
+    eEventsCount,
 };
 
 enum ECaptureType

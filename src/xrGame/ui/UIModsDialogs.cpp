@@ -7,6 +7,7 @@
 #include "ModCatalog.h"
 #include "UIHelper.h"
 #include "UIXmlInit.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrEngine/xr_input.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Static/UIStatic.h"
@@ -36,19 +37,7 @@ CUIShapeButton* dialog_button(CUIXml& xml, pcstr path, CUIWindow* parent)
 }
 
 // The edit boxes type Windows-1251; a review travels as UTF-8.
-xr_string dialog_utf8(pcstr text)
-{
-    const int length = text ? static_cast<int>(xr_strlen(text)) : 0;
-    if (!length)
-        return {};
-    const int wide = MultiByteToWideChar(1251, 0, text, length, nullptr, 0);
-    std::wstring buffer(static_cast<size_t>(wide), L'\0');
-    MultiByteToWideChar(1251, 0, text, length, buffer.data(), wide);
-    const int narrow = WideCharToMultiByte(CP_UTF8, 0, buffer.data(), wide, nullptr, 0, nullptr, nullptr);
-    xr_string out(static_cast<size_t>(narrow), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, buffer.data(), wide, out.data(), narrow, nullptr, nullptr);
-    return out;
-}
+xr_string dialog_utf8(pcstr text) { return PageToUtf8(text ? text : ""); }
 
 // Printable characters, the way the reader counts them: what the edit box holds, trimmed.
 size_t dialog_length(pcstr text)

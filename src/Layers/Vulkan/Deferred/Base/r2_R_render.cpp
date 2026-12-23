@@ -14,8 +14,10 @@
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
+#include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
+#include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
@@ -155,6 +157,8 @@ struct demoted_shadow_guard
 void CRender::RenderMenu()
 {
     PIX_EVENT(render_menu);
+    UIRenderImpl.Flush();
+
     //	Globals
     RCache.set_CullMode(CULL_CCW);
     RCache.set_Stencil(FALSE);
@@ -172,12 +176,14 @@ void CRender::RenderMenu()
     {
         Target->u_setrt(RCache, menu_image, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
         g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+        UIRenderImpl.Flush();
     }
     // Distort
     {
         Target->u_setrt(RCache, menu_distort, nullptr, nullptr, Target->rt_Base_Depth); // Now RT is a distortion mask
         RCache.ClearRT(menu_distort, color_rgba(127, 127, 0, 127));
         g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
+        UIRenderImpl.Flush();
     }
 
     // Actual Display
@@ -272,10 +278,11 @@ void CRender::Render()
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
-    // The GPU-driven trees' wind state of this frame, before any view draws them.
+    // The GPU-driven trees' wind state and the particles' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
+        Quads.Expand(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.
@@ -308,6 +315,8 @@ void CRender::Render()
     // march went into jobs and the frame skips its own below.
     da_async_frame_begin();
     da_rt_frame_scene(RCache);
+    // What the main view listed, in one go before its first pass opens.
+    skinning_flush();
     const bool async_early = da_async_fork_early(RCache);
 
     {
@@ -543,21 +552,6 @@ void CRender::Render()
     if (split_the_scene_to_minimize_wait)
     {
         PIX_EVENT(DEFER_PART1_SPLIT);
-        // skybox can be drawn here
-        if (false)
-        {
-            Target->u_setrt(dsgraph.cmd_list, Target->rt_Generic_0_r, Target->rt_Generic_1_r, nullptr, Target->rt_MSAADepth);
-            dsgraph.cmd_list.set_CullMode(CULL_NONE);
-            dsgraph.cmd_list.set_Stencil(FALSE);
-
-            // draw skybox
-            dsgraph.cmd_list.set_ColorWriteEnable();
-            dsgraph.cmd_list.set_Z(false);
-            g_pGamePersistent->Environment().RenderSky();
-            dsgraph.cmd_list.set_Z(true);
-        }
-
-        // level
         Target->phase_scene_begin();
         dsgraph.render_hud();
         dsgraph.render_lods(true, true);
@@ -588,6 +582,12 @@ void CRender::Render()
         PIX_EVENT(MARK_MSAA_EDGES);
         CGpuTimerScope gpu_msaa(CGpuTimers::MsaaEdges);
         Target->mark_msaa_edges();
+    }
+
+    // Every pass from here on tells the first-person pixels by it (da_first_person.h).
+    {
+        CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
+        Target->copy_depth(RCache);
     }
 
     r_rain.sync();
@@ -685,10 +685,6 @@ void CRender::Render()
     // Lighting, non dependant on OCCQ
     {
         PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
-        {
-            CGpuTimerScope gpu_hud_depth(CGpuTimers::LightHudDepth);
-            Target->copy_depth_for_hud();
-        }
         render_lights(LP_normal);
     }
 
@@ -761,6 +757,8 @@ void CRender::render_forward()
 // Перед началом рендера мира --#SM+#--
 void CRender::BeforeWorldRender()
 {
+    UIRenderImpl.Flush();
+
     // 3D PDA: rasterize the PDA dialog into $user$ui before any world pass runs. This spot is
     // deliberate (docs/dead-air/PDA_3D.md): it is outside the parallel
     // context window (the UI locks the shared dynamic VB that r_sun/r_rain contexts also
@@ -791,6 +789,7 @@ void CRender::BeforeWorldRender()
     rmNormal(RCache);
     RCache.ClearRT(Target->rt_ui, color_rgba(0, 0, 0, 255));
     g_pWorld->pHUD->RenderPdaScreenUI();
+    UIRenderImpl.Flush();
     // Hand the backbuffer back so whatever runs before the scene phases sees the same state
     // RenderMenu leaves behind.
     Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());

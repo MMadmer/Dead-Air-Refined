@@ -42,7 +42,7 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 #else
 	const float mtl = abs(s_position.Load(int3(id, 0)).w);
 #endif
-	[branch] if (da_ssr_skips(P.z, g, mtl))
+	[branch] if (da_ssr_skips(id, P.z, g, mtl))
 		return da_ssr_write(0.0f);
 	const float z = P.z;
 	const float3 n = normalize(N);

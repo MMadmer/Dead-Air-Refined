@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "da_ai.h"
+#include "ai_trace.h"
 #include "da_ai_npc.h"
 #include "da_ai_profile.h"
 #include "da_ai_knowledge.h"
@@ -352,6 +353,7 @@ void da_ai_register_console()
     CMD1(CCC_AiStats, "ai_stats");
     CMD2(CCC_AiLogPeriod, "ai_log_period", &g_log_period_ms);
     CMD2(CCC_AiTrace, "ai_trace", &g_trace);
+    AiTrace::register_console();
 }
 
 void da_ai_spawn(CAI_Stalker& npc)
@@ -361,10 +363,7 @@ void da_ai_spawn(CAI_Stalker& npc)
 
     ScopedTimer timer(Stat::p_total_us);
     if (!g_config.loaded)
-    {
         load_config();
-        Know::level_prepare();
-    }
     Registry::add(npc);
 }
 

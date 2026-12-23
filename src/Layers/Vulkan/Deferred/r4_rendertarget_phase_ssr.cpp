@@ -135,7 +135,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
     PIX_EVENT_CTX(cmd_list, phase_ssr);
     CGpuTimerScope gpu(CGpuTimers::Ssr);
 
-    s.phase = (s.phase + 1) & 1023u;
+    s.phase = (s.phase + 1) & 0xFFFFFFu;
     const bool history = s.hist_frame && s.hist_frame + 1 == Device.dwFrame && !da_history_reset();
     Fmatrix reproj;
     reproj.mul(s.scene_viewproj, Device.mInvView);

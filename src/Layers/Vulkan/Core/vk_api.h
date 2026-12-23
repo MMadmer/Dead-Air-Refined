@@ -27,6 +27,15 @@ namespace gvk::impl
 
 using LogSink = void (*)(const char* line);
 
+// What holds the calling thread up, for whoever keeps an account of it: a pipeline being made, by its shaders' names, or,
+// without a name, a wait for the card or for the layer's own thread. Both calls get the same place to keep something in.
+struct HoldUps
+{
+    static constexpr size_t kPlace = 64;
+    void (*begin)(void* place, const char* pipeline) = nullptr;
+    void (*end)(void* place, const char* pipeline) = nullptr;
+};
+
 // Capabilities a run switches off (DeviceCreateInfo::disabledFeatures); every fallback can then be
 // tested on hardware that has everything.
 enum NativeFeature : UINT
@@ -80,6 +89,7 @@ struct DeviceCreateInfo
     bool labels = false;            // debug labels for capture tools (RenderDoc, Nsight); implied by validation
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
+    HoldUps holdUps;
     UINT disabledFeatures = 0;      // NativeFeature bits
     // The immediate context records on a thread of its own: the caller's calls become commands of a stream
     // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).
@@ -325,16 +335,6 @@ bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z);
 // The same with the group counts read from `args` at `offset` (three words: x, y, z).
 bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset);
 
-// Hint around a run of dispatches/draws whose UAV writes do not overlap (DXVK's BeginUAVOverlap): no barrier
-// is inserted between them. Context state; End restores Direct3D 11 serialization.
-void BeginUavOverlap(gvk::Context* context);
-void EndUavOverlap(gvk::Context* context);
-
-// Orders every shader and transfer write recorded so far before what follows (a global UAV barrier; `resource`
-// is accepted and not used). The layer orders Direct3D 11 accesses by itself: only a run
-// inside BeginUavOverlap needs it.
-void UavBarrier(gvk::Context* context, gvk::Resource* resource);
-
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
@@ -375,7 +375,8 @@ void* PersistentData(gvk::Buffer* buffer);
 // bindless arrays in descriptor set kBindlessSet ([[vk::binding(0, 7)]] 2D textures, [[vk::binding(1, 7)]] raw
 // buffers, one index space for both), a push-constant block of at most kRtPushConstantBytes and the scene as an SRV
 // of an acceleration structure. Everything here needs GetNativeCaps()->rayQuery - but the bindless arrays, which pixel
-// shaders read too, and RequireRead: GetNativeCaps()->bindless.
+// shaders read too, and RequireRead: GetNativeCaps()->bindless; the push constants, the sections, a buffer's address and
+// the upload memory need nothing.
 
 constexpr UINT kBindlessSet = 7;
 constexpr UINT kBindlessInvalid = ~0u;
@@ -403,7 +404,7 @@ HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
-// The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move) and without ray queries.
+// The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move).
 UINT64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
 // frame's work completed.
@@ -520,6 +521,7 @@ void Flush(gvk::Context* immediate, bool wait);
 // The library's interface as the renderer names it; the implementation stays in gvk::impl.
 namespace gvk
 {
+using impl::HoldUps;
 using impl::LogSink;
 using impl::NativeFeature;
 using impl::NativeFeatureAsyncCompute;
@@ -569,9 +571,6 @@ using impl::DrawIndexedIndirectCount;
 using impl::DrawInstancedIndirectCount;
 using impl::DispatchMesh;
 using impl::DispatchMeshIndirect;
-using impl::BeginUavOverlap;
-using impl::EndUavOverlap;
-using impl::UavBarrier;
 using impl::WaitQuery;
 using impl::QueryVideoMemory;
 using impl::StreamedAllocations;

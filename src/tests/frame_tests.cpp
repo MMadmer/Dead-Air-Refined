@@ -152,7 +152,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Interface: main menu", "Interface: game interface", "Interface: windows", "Interface: loading screen",
         "Interface: editor", "Interface: view",
         "Render: picture",
-        "Beside: offline life", "Beside: sight", "Beside: creatures", "Beside: map", "Beside: bullets",
+        "Beside: offline life", "Beside: sight", "Beside: creatures", "Beside: bullets",
         "Beside: level sounds", "Beside: network", "Beside: sound",
         "End: frame bench",
     };

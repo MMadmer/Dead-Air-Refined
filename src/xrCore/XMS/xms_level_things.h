@@ -157,6 +157,27 @@ struct LevelTrodden
     float radius{1.f};
 };
 
+// A way over the level's AI map that is no step to the next node.
+enum class ELevelLink : u8
+{
+    Jump,
+    Drop,
+    Ladder,
+    Door,
+    Takeoff,
+    Climb,
+};
+
+struct LevelLink
+{
+    xr_string name;
+    ELevelLink kind{};
+    Fvector position{};
+    Fvector to{};
+    float cost{}; // the metres of walking it is worth; 0: its length
+    bool both{}; // passable back as well
+};
+
 struct LevelThings
 {
     xr_vector<LevelSound> sounds;
@@ -169,11 +190,13 @@ struct LevelThings
     xr_vector<LevelModel> models;
     xr_vector<LevelCamera> cameras;
     xr_vector<LevelTrodden> trodden;
+    xr_vector<LevelLink> links;
 
     bool empty() const
     {
         return sounds.empty() && particles.empty() && lights.empty() && envs.empty() && glows.empty() &&
-            fogs.empty() && sound_envs.empty() && models.empty() && cameras.empty() && trodden.empty();
+            fogs.empty() && sound_envs.empty() && models.empty() && cameras.empty() && trodden.empty() &&
+            links.empty();
     }
 };
 

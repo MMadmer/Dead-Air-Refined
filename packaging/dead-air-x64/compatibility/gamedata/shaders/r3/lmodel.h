@@ -6,6 +6,7 @@
 #include "da_material_codes.h"
 #include "da_snow_light.h"
 #include "da_light_falloff.h"
+#include "da_light_units.h"
 
 // The light model of the base tree (configs\shaders\r3\lmodel.h) with the materials above the stock range
 // (docs/dead-air/GRASS.md, SNOW.md): codes 27-30 are two-sided foliage, which samples the Oren-Nayar slice
@@ -13,8 +14,8 @@
 // back term with a fixed GGX lobe around the light direction); code 31 is snow, whose term
 // da_snow_light.h owns. Every stock material keeps its own slice and its stock result.
 
-#define LIGHT_MUL1 0.7//.7f
-#define LIGHT_MUL2 .0//.5f
+// The content's own passes know the factor by this name.
+#define LIGHT_MUL1 DA_LIGHT_DIFFUSE
 
 // The specular of every stock material after DOOM Eternal (specBRDF): GGX without the 1/pi the diffuse lacks too,
 // Schlick-Smith visibility with k = alpha^2, Schlick Fresnel with f90 from f0 (an f0 under 2 % fades the grazing
@@ -100,7 +101,7 @@ float3	da_foliage_transmission	(float m, float3 N, float3 V, float3 L)
 	const float x		= saturate(-dot(V, L));
 	const float dd		= (x * 0.36f - x) * x + 1.0f;
 	const float scat	= 0.36f / (3.14159265f * dd * dd);	// D_GGX(a2 = 0.36): 0.115 side-lit .. 0.884 into the sun
-	return LIGHT_MUL1 * da_foliage_tr(m) * wrap * scat * DA_FOLIAGE_TINT;
+	return DA_LIGHT_DIFFUSE * da_foliage_tr(m) * wrap * scat * DA_FOLIAGE_TINT;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -111,16 +112,12 @@ float4 plight_infinity( float m, float3 pnt, float3 normal, float3 light_directi
   	float3 V 		= -normalize	(pnt);					// vector2eye
   	float3 L 		= -light_direction;						// vector2light
   	float3 H			= normalize	(L+V);						// float-angle-vector
-	float4 ret;
 	float4 light =  s_material.Sample( smp_material, float3( dot(L,N), dot(H,N), da_lut_z(m) ) ).xxxy;		// sample material
 	[branch] if (da_is_snowy(m))
 		light = da_snow_light(light, N, V, L, da_is_glint(m));
 	if (da_is_foliage(m))
 		light.w *= da_foliage_fresnel(V, H);
-	ret = (light*LIGHT_MUL1+float4(light.www*(Ldynamic_color.xyz*2),light.w)*Ldynamic_color.w/2*LIGHT_MUL2);
-
-	ret.rgb = Vibrance(ret.rgb,2);
-	// After Vibrance: the transmission tint is not doubled.
+	float4 ret = light*DA_LIGHT_DIFFUSE;
 	ret.rgb += da_foliage_transmission(m, N, V, L);
 
 	return ret;
@@ -131,7 +128,7 @@ float4 plight_infinity( float m, float3 pnt, float3 normal, float3 light_directi
 {
 	float4 ret = plight_infinity( m, pnt, normal, light_direction );
 	[branch] if ( da_spec_ggx_on( m ) )
-		ret.w = LIGHT_MUL1 * da_spec_ggx( gloss, normal, -normalize( pnt ), -light_direction );
+		ret.w = DA_LIGHT_DIFFUSE * da_spec_ggx( gloss, normal, -normalize( pnt ), -light_direction );
 	return ret;
 }
 
@@ -150,9 +147,7 @@ float4 plight_local( float m, float3 pnt, float3 normal, float3 light_position, 
 		light = da_snow_light(light, N, V, L, da_is_glint(m));
 	if (da_is_foliage(m))
 		light.w *= da_foliage_fresnel(V, H);
-  	float4 ret = (att*light*LIGHT_MUL1+att*float4(light.www*(Ldynamic_color.xyz*2),light.w)*Ldynamic_color.w/2*LIGHT_MUL2);
-
-	ret.rgb = Vibrance(ret.rgb,2);
+	float4 ret = att*light*DA_LIGHT_DIFFUSE;
 	ret.rgb += att*da_foliage_transmission(m, N, V, L);
 
 	return ret;
@@ -165,17 +160,15 @@ float4 plight_local( float m, float3 pnt, float3 normal, float3 light_position, 
 	[branch] if ( da_spec_ggx_on( m ) )
 	{
 		const float att = da_light_att( rsqr * light_range_rsq * L_RANGE ) * L_BRIGHT;
-		ret.w = att * LIGHT_MUL1 * da_spec_ggx( gloss, normal, -normalize( pnt ), normalize( light_position - pnt ) );
+		ret.w = att * DA_LIGHT_DIFFUSE * da_spec_ggx( gloss, normal, -normalize( pnt ), normalize( light_position - pnt ) );
 	}
 	return ret;
 }
 
-// The specular light's colour: combine_1 has the diffuse sum, whose Vibrance(2) doubled the lights' saturation around
-// their luminance; half of it back is the lights' own hue, at unit luminance.
+// The specular light's colour: the hue of the lights' diffuse sum, at unit luminance.
 float3 da_spec_hue( float3 diffuse )
 {
-	const float l = dot( diffuse, LUMINANCE_VECTOR );
-	return lerp( l.xxx, diffuse, 0.5f ) / max( l, 1e-4f );
+	return diffuse / max( dot( diffuse, DA_LUMINANCE ), 1e-4f );
 }
 
 //	TODO: DX10: Remove path without blending

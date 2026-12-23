@@ -165,6 +165,8 @@ public:
     void _destroy();
     // The level is loaded: gigabytes of the archives read for it leave the process's working set.
     void forget_archive_pages() const;
+    // Every archive's index is kept in a file of the folder: those of archives that are gone are deleted.
+    static void delete_orphan_indices(pcstr folder);
 
     CStreamReader* rs_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr initial, pcstr N);

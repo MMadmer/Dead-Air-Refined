@@ -10,6 +10,7 @@
 #include "CarLights.h"
 
 #include "holder_custom.h"
+#include "inventory_holder.h"
 #include "PHSkeleton.h"
 #include "DamagableItem.h"
 #include "PHCollisionDamageReceiver.h"
@@ -48,7 +49,8 @@ class CCar : public CEntity,
              public CPHCollisionDamageReceiver,
              public CHitImmunity,
              public CExplosive,
-             public CDelayedActionFuse
+             public CDelayedActionFuse,
+             public IInventoryHolder
 {
 private:
     collide::rq_results RQR;
@@ -629,6 +631,8 @@ public:
     u32 ExplodeTime();
     // Inventory for the car
     CInventory* GetInventory() override { return inventory; }
+    CGameObject& holder_object() override { return *this; }
+    float MaxCarryWeight() const override;
     void VisualUpdate(float fov = 90.0f);
 
 protected:

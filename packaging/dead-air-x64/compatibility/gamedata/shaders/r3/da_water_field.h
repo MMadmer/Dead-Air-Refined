@@ -39,7 +39,7 @@ uniform float4 da_water_rip;
 
 //	The absorbing band inside the window's rim, metres. The sim damps a wave out over it, every
 //	reader lets go of the field over the same band, and the analytic rings fade in over it - so
-//	the three agree by construction. The CPU twin is CEnvironment::water_ripple_edge.
+//	the three agree by construction. The CPU twin is env::WaterFrame::ripple_edge.
 #define DA_WF_RIM_M	4.0f
 
 //	What a reader tilts its normal by, per unit of the field's real slope, and where that stops.
@@ -67,7 +67,7 @@ float2 da_wf_uv(float2 wxz)
 //
 //	Point-sampled on purpose. Coverage is a rasterised mask and bilinear across a bank invents
 //	a half-covered texel where the bake says there is either water or ground; the CPU queries
-//	(CEnvironment::water_at) take the nearest texel too, so the two sides agree by construction.
+//	(env::WaterMap::At) take the nearest texel too, so the two sides agree by construction.
 float4 da_wf_sample(float2 wxz)
 {
 	[branch]

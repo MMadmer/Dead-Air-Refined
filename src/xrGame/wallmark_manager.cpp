@@ -8,64 +8,45 @@
 #include "PHDebug.h"
 #endif
 
-CWalmarkManager::CWalmarkManager() {}
-CWalmarkManager::~CWalmarkManager() { Clear(); }
-void CWalmarkManager::Clear() { m_wallmarks->clear(); }
-void CWalmarkManager::AddWallmark(const Fvector& dir, const Fvector& start_pos, float range, float wallmark_size,
-    IWallMarkArray& wallmarks_vector, int t)
+CWalmarkManager::~CWalmarkManager() { m_wallmarks->clear(); }
+
+void CWalmarkManager::Load(IGameObject* owner)
 {
-    CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + t; // result.element;
-    SGameMtl* pMaterial = GMLib.GetMaterialByIdx(pTri->material);
+    m_owner = owner;
+    m_wallmarks->clear();
 
-    if (pMaterial && pMaterial->Flags.is(SGameMtl::flBloodmark))
-    {
-        //вычислить нормаль к пораженной поверхности
-        Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
+    pcstr section = "explosion_marks";
+    if (!pSettings->section_exist(section))
+        return;
+    m_trace_dist = pSettings->r_float(section, "dist");
+    m_size = pSettings->r_float(section, "size");
+    m_max_count = pSettings->r_u32(section, "max_count");
 
-        //вычислить точку попадания
-        Fvector end_point;
-        end_point.set(0, 0, 0);
-        end_point.mad(start_pos, dir, range);
-
-        if (!wallmarks_vector.empty())
-        {
-            GEnv.Render->add_StaticWallmark(&wallmarks_vector, end_point, wallmark_size, pTri, pVerts);
-        }
-
-    }
-}
-
-void CWalmarkManager::PlaceWallmarks(const Fvector& start_pos)
-{
-    m_pos = start_pos;
-    Load("explosion_marks");
-
-    StartWorkflow();
+    string256 tmp;
+    pcstr marks = pSettings->r_string(section, "wallmarks");
+    const int count = _GetItemCount(marks);
+    for (int k = 0; k < count; ++k)
+        m_wallmarks->AppendMark(_GetItem(marks, k, tmp));
 }
 
 float Distance(
     const Fvector& rkPoint, const Fvector rkTri[3], float& pfSParam, float& pfTParam, Fvector& closest, Fvector& dir);
 
-void CWalmarkManager::StartWorkflow()
+void CWalmarkManager::PlaceWallmarks(const Fvector& pos)
 {
-    LPCSTR sect = "explosion_marks";
-    float m_trace_dist = pSettings->r_float(sect, "dist");
-    float m_wallmark_size = pSettings->r_float(sect, "size");
-    u32 max_wallmarks_count = pSettings->r_u32(sect, "max_count");
+    if (m_wallmarks->empty())
+        return;
 
-    XRC.box_query(0, Level().ObjectSpace.GetStaticModel(), m_pos, Fvector().set(m_trace_dist, m_trace_dist, m_trace_dist));
+    XRC.box_query(0, Level().ObjectSpace.GetStaticModel(), pos, Fvector().set(m_trace_dist, m_trace_dist, m_trace_dist));
 
     CDB::TRI* T_array = Level().ObjectSpace.GetStaticTris();
     Fvector* V_array = Level().ObjectSpace.GetStaticVerts();
     u32 wm_count = 0;
 
-    u32 _ray_test = 0;
-    u32 _tri_not_plane = 0;
-    u32 _not_dist = 0;
     for (auto &Res : *XRC.r_get())
     {
 
-        if (wm_count >= max_wallmarks_count)
+        if (wm_count >= m_max_count)
             break;
 
         //.		Triangle					tri;
@@ -83,44 +64,24 @@ void CWalmarkManager::StartWorkflow()
         _tri[1] = V_array[_t->verts[1]];
         _tri[2] = V_array[_t->verts[2]];
 
-        float dist = Distance(m_pos, _tri, pfSParam, pfTParam, end_point, pdir);
+        float dist = Distance(pos, _tri, pfSParam, pfTParam, end_point, pdir);
 
         float test = dist - EPS_L;
 
         if (test > 0.f)
         {
-            if (Level().ObjectSpace.RayTest(m_pos, pdir, test, collide::rqtStatic, nullptr, m_owner))
-            {
-                ++_ray_test;
+            if (Level().ObjectSpace.RayTest(pos, pdir, test, collide::rqtStatic, nullptr, m_owner))
                 continue;
-            }
         }
         if (fis_zero(pfSParam) || fis_zero(pfTParam) || fsimilar(pfSParam, 1.0f) || fsimilar(pfTParam, 1.0f))
-        {
-            ++_tri_not_plane;
             continue;
-        }
 
         if (dist <= m_trace_dist)
         {
-            GEnv.Render->add_StaticWallmark(&*m_wallmarks, end_point, m_wallmark_size, _t, V_array);
+            GEnv.Render->add_StaticWallmark(&*m_wallmarks, end_point, m_size, _t, V_array);
             ++wm_count;
         }
-        else
-            ++_not_dist;
     }
-}
-
-void CWalmarkManager::Load(LPCSTR section)
-{
-    //кровавые отметки на стенах
-    string256 tmp;
-    pcstr wallmarks_name = pSettings->r_string(section, "wallmarks");
-    const int cnt = _GetItemCount(wallmarks_name);
-    VERIFY(cnt);
-
-    for (int k = 0; k < cnt; ++k)
-        m_wallmarks->AppendMark(_GetItem(wallmarks_name, k, tmp));
 }
 
 float Distance(

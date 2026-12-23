@@ -121,7 +121,7 @@ void CRenderTarget::phase_upscale()
     frame.jitterY = jitter.y;
     frame.frameTimeMs = Device.fTimeDeltaUnscaled * 1000.f;
     frame.nearZ = VIEWPORT_NEAR;
-    frame.farZ = g_pGamePersistent ? g_pGamePersistent->Environment().CurrentEnv.far_plane : 1000.f;
+    frame.farZ = env::frame().weather.far_plane;
     frame.fovY = deg2rad(Device.fFOV);
     frame.reset = da_history_reset();
     frame.sharpness = ps_r__upscale_sharpness;

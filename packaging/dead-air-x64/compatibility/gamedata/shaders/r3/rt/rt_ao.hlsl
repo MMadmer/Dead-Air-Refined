@@ -28,6 +28,7 @@ void main( uint3 id : SV_DispatchThreadID )
 
 #ifdef RT_AO_HALF
 	// The block's pixel nearest the camera: silhouettes keep the foreground's occlusion.
+	const uint visit = view.scene.w;
 	uint2 pixel = min( id.xy * 2u, uint2( view.size.xy ) - 1u );
 	float depth = ao_depth.Load( int3( pixel, 0 ) );
 	[unroll] for ( uint k = 1u; k < 4u; ++k )
@@ -44,8 +45,10 @@ void main( uint3 id : SV_DispatchThreadID )
 	// One pixel of each 2x2 block a frame, the four in turn (rt_ao_temporal.hlsl rebuilds the others).
 	const uint f = view.scene.w & 3u;
 	const uint2 pixel = min( id.xy * 2u + uint2( f & 1u, ( ( f >> 1 ) ^ f ) & 1u ), uint2( view.size.xy ) - 1u );
+	const uint visit = view.scene.w >> 2;
 	const float depth = ao_depth.Load( int3( pixel, 0 ) );
 #else
+	const uint visit = view.scene.w;
 	const uint2 pixel = id.xy;
 	const float depth = ao_depth.Load( int3( pixel, 0 ) );
 #endif
@@ -65,7 +68,7 @@ void main( uint3 id : SV_DispatchThreadID )
 
 	const float3 p_world = rt_to_world( rt_view_pos( float2( pixel ) + 0.5f, z, view ), view );
 	const float3 n_world = normalize( rt_dir_to_world( s.n_view, view ) );
-	const float3 dir = rt_cosine_dir( n_world, rt_noise2( pixel, view.scene.w ) );
+	const float3 dir = rt_cosine_dir( n_world, da_sample2( pixel, visit, 0u, 1u, RT_STREAM_AO ) );
 
 	RayDesc ray;
 	ray.Origin = p_world + n_world * ( 0.01f + 0.001f * z );

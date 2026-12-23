@@ -1,7 +1,7 @@
 # Human NPC AI
 
-Active specification of the human NPC AI of Dead Air: Refined (engine Grizzly). Mutants are untouched: every
-change is gated on the human stalker path, and monster code runs bit for bit as before. Zombified stalkers are
+Active specification of the human NPC AI of Dead Air: Refined (engine Grizzly). Mutants are no part of it: what it
+describes is gated on the human stalker path. Zombified stalkers are
 stalkers: they perceive and remember by the new rules, with a "dumb" profile and no speech.
 
 Status: implemented and built; the final test stage has not passed yet. Every fairness, communication, save and
@@ -527,7 +527,7 @@ rays per frame round-robin (`[ai_config] rays_per_frame`); rays that already exi
 outside it and never deferred.
 
 Level of detail: at the start of each update an NPC is marked `distant` (farther than `[ai_config] lod_near_m`, 60 m,
-from the player's camera, the measure the engine's scheduler already uses for update intervals) and `calm` (no
+from the player's camera; the time between two updates is the engine scheduler's, `ENGINE_ARCHITECTURE.md`) and `calm` (no
 selected enemy). Only per-target refresh work is coarser for them: the script's enemy callback (3 s instead of 1 s),
 the belief ageing pass (1 s instead of 0.25 s), the occlusion ray cache (4 s instead of 2 s) and, for distant and
 calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
@@ -699,6 +699,16 @@ None of these is saved to `user.ltx` or shown in a menu; they are QA parameters 
 | `ai_stats` | print every non-zero counter (a global line and one line per community), then reset |
 | `ai_log_period <ms>` | print `ai_stats` every period; 0 = off (default) |
 | `ai_trace <0/1>` | per-NPC `[ai] trace` lines: `drop` (engine combat left while its enemy is alive and believed: the belief's source and age, the own sighting's age, the planner that runs now, combat registration, the agent's and the enemy manager's verdicts, the script's cached answer) and `handover` (the search handover: the enemy's age, the profile's delay, whether a search runs). Costly: a `drop` line asks the enemy manager (the script callback) and writes a log line, 1-11 ms counted in that NPC's search part; a run with the trace on measures no think time |
+| `ai_trace_all <seconds> <file>` | the decision trace of every creature and of the offline world, for so many seconds of the game, into a file of the logs folder; asked for before a load, it starts with the first frame of the level |
+| `ai_replay <0/1>` | what differs between two runs is fixed: the time step (1/60 s), the random sequences (one per object and update), the budgets of the wall clock; for a comparison of two traces, not for playing |
+
+The decision trace holds a record of 24 bytes for each decision: a mutant's state, the chosen enemy, the selected
+danger, a controller captured and released, a squad's command, a motion started, a path asked for and built, a planner's
+action, an object switched online or offline, released or updated by the offline world; and the cost of every update by
+the kind of object. `python tools/qa/ai/Read-AiTrace.py` reads it: `show` prints records, `cost` the mean, the 99th
+percentile and the maximum per class and kind of work, `compare` aligns two traces by object and by the order of the
+object's own records and names the first difference of each. To compare two builds, make both traces from one save:
+`ai_replay 1`, `ai_trace_all 60 before.trace`, load the save. Off, the hooks cost one branch each.
 
 Feature names: `knowledge`, `awareness`, `concealment`, `full_los`, `hearing`, `noise`, `light`, `near_miss`, `comms`,
 `radio`, `doctrine`, `cover_score`, `roles`, `suppression`, `grenades`, `reaction`, `settle`, `morale`, `search`,

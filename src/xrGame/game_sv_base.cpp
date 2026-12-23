@@ -236,7 +236,7 @@ void game_sv_GameState::SetGameTimeFactor(ALife::_TIME_ID game_time, float time_
 void game_sv_GameState::StartClock()
 {
     SetGameTimeFactor(GetGameTime(), m_time_factor);
-    GamePersistent().Environment().Invalidate();
+    GamePersistent().Environment().weather.Reset();
 }
 
 bool game_sv_GameState::change_level(NET_Packet& P) { return !ai().get_alife() || alife().change_level(P); }

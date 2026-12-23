@@ -3,7 +3,7 @@
 //
 // GrizzlyTests: the engine's own objects under test, without a window, a renderer or a game.
 //
-//     GrizzlyTests [--list] [--game <folder>] [--record] [--log] [suite | suite.test | suite*] ...
+//     GrizzlyTests [--list] [--game <folder>] [--path-log <file>] [--record] [--log] [suite | suite.test | suite*] ...
 //
 // --log prints the engine's log as it is written; without it, only the end of it when the engine stops on an error.
 // Ends with 0, with 1 when a test failed, 2 when none was found and 77 when every one of them was skipped.
@@ -33,10 +33,11 @@ namespace
 Test* g_first;
 std::atomic<int> g_failures{0};
 const char* g_skipped;
-std::string g_game;
+std::string g_game, g_path_log;
 bool g_record, g_print_log;
 bool g_file_system;
 std::deque<std::string> g_log;
+std::vector<void (*)()> g_at_end;
 
 constexpr int no_tests = 2, broken = 3, all_skipped = 77;
 } // namespace
@@ -63,6 +64,7 @@ void fail(const char* file, int line, const char* expression, const char* format
 
 void skip(const char* reason) { g_skipped = reason; }
 const char* game_folder() { return g_game.empty() ? nullptr : g_game.c_str(); }
+const char* path_log() { return g_path_log.empty() ? nullptr : g_path_log.c_str(); }
 std::string golden_folder() { return GRIZZLY_TESTS_FOLDER "/golden"; }
 bool recording() { return g_record; }
 
@@ -163,8 +165,12 @@ bool mount_game(bool original)
     return mounted;
 }
 
+void at_end(void (*run)()) { g_at_end.push_back(run); }
+
 static void leave_nothing_behind()
 {
+    for (const auto run : g_at_end)
+        run();
     if (g_file_system)
         FS._destroy();
     std::error_code error;
@@ -341,8 +347,9 @@ static int run_suites(const std::vector<const Test*>& chosen, const std::string&
     std::vector<std::pair<std::string, std::future<Result>>> results;
     for (const auto& [suite, tests] : suites)
     {
-        std::string command = std::format("\"{}\"{}{}{}{}", program, g_record ? " --record" : "", g_print_log ? " --log" : "",
-            g_game.empty() ? "" : std::format(" --game \"{}\"", g_game), tests);
+        std::string command = std::format("\"{}\"{}{}{}{}{}", program, g_record ? " --record" : "", g_print_log ? " --log" : "",
+            g_game.empty() ? "" : std::format(" --game \"{}\"", g_game),
+            g_path_log.empty() ? "" : std::format(" --path-log \"{}\"", g_path_log), tests);
         results.emplace_back(suite, std::async(std::launch::async, [&turn, command = std::move(command)] {
             turn.acquire();
             Result result{{}, false};
@@ -387,6 +394,8 @@ static int run(int argc, char** argv)
             g_print_log = true;
         else if (a == "--game" && i + 1 < argc)
             g_game = std::filesystem::absolute(argv[++i]).string();
+        else if (a == "--path-log" && i + 1 < argc)
+            g_path_log = std::filesystem::absolute(argv[++i]).string();
         else
             asked.push_back(a);
     }
