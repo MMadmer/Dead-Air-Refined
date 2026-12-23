@@ -925,6 +925,8 @@ target_sources(xrGame PRIVATE
     script_particles.cpp
     script_particles.h
     script_particles_script.cpp
+    script_evaluator_list.cpp
+    script_evaluator_list.h
     script_property_evaluator_wrapper.cpp
     script_property_evaluator_wrapper.h
     script_property_evaluator_wrapper_inline.h

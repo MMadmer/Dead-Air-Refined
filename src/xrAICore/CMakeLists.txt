@@ -12,6 +12,7 @@ target_sources_grouped(
     TARGET xrAICore
     NAME "AI\\Component\\ProblemSolver"
     FILES
+    Components/evaluator_list.h
     Components/problem_solver.h
     Components/problem_solver_inline.h
 )
