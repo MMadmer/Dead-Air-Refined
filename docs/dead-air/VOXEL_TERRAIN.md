@@ -184,10 +184,11 @@ A tunnel through ground that stays above it has no nodes: the map has one floor 
 
 The level's file is never written by the game. What was dug and built is a chunk a level of the extension save
 (`0x56580000|n`, `SAVE_COMPATIBILITY.md`): whole tiles, coded like the file, some 2 KB a pit. The field of that
-moment is encoded where the save is written, beside the game. The original game and a build without the terrain load the same `.scop`; the chunk stays with the save. A
-module's later version with a changed ground keeps the player's tiles where they were and its own everywhere else. The
-materials of the chunk are found by their names, so a terrain that got or lost some keeps the player's tiles right: what it
-has no more becomes one of the same game material, else the first. Another grid leaves the edits out with a line in the log.
+moment is encoded where the save is written, beside the game. The original game and a build without the terrain load the
+same `.scop`; the chunk stays with the save. A module's later version with a changed ground keeps the player's tiles where
+they were and its own everywhere else. The materials of the chunk are found by their names, so a terrain that got or lost
+some keeps the player's tiles right: what it has no more becomes one of the same game material, else the first. Another
+grid leaves the edits out with a line in the log.
 
 ## Scripts
 

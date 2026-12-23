@@ -83,6 +83,12 @@ thread for its registers, writes that thread's stack into the log (`! [watchdog]
 offered at the next start like a crash: the player had to kill the game. One report per freeze; a debugger or an
 error being reported keep it quiet; `dar_watchdog 0` turns it off. QA: `tools/qa/water/watchdog_hang.lua`.
 
+## Stack overflows
+
+A stack overflow is reported like any other crash. Every thread of the engine holds back 256 KB of its stack for the
+handler (`xrDebug::OnThreadSpawn`): the report needs more than 96 KB, and a thread that has less left dies without one.
+The program reserves 2 MB of address space a thread, so what is held back is not missed by the engine's own code.
+
 ## Diagnostic coverage
 
 The manifest records:

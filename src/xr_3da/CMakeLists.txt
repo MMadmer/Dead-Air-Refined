@@ -30,6 +30,9 @@ foreach (_program xr_3da xr_3da_counted)
     target_include_directories(${_program} PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(${_program} PRIVATE ${_program_modules})
     set_target_properties(${_program} PROPERTIES OUTPUT_NAME "xrEngine")
+    # The address space of a thread's stack. A quarter of a megabyte of it is held back for the report of an overflow
+    # (xrDebug::OnThreadSpawn).
+    target_link_options(${_program} PRIVATE "/STACK:0x200000")
 endforeach()
 
 set_target_properties(xr_3da_counted PROPERTIES
