@@ -566,7 +566,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
         if (ini->line_exist("bone_protection", "bones_protection_sect"))
         {
             m_boneHitProtection = xr_new<SBoneProtections>();
-            m_boneHitProtection->reload(ini->r_string("bone_protection", "bones_protection_sect"), pKinematics);
+            m_boneHitProtection->reload(ini->r_string("bone_protection", "bones_protection_sect"), *this);
         }
     }
 
@@ -1230,6 +1230,6 @@ void CAI_Stalker::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
         const pcstr section = bone_sect ? bone_sect : ini->r_string("bone_protection", "bones_protection_sect");
         if (!m_boneHitProtection)
             m_boneHitProtection = xr_new<SBoneProtections>();
-        m_boneHitProtection->reload(section, pKinematics);
+        m_boneHitProtection->reload(section, *this);
     }
 }

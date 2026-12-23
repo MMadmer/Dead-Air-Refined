@@ -1024,6 +1024,8 @@ target_sources(xrGame PRIVATE
     # [ai:core] end sources
     combat/Ballistics.cpp
     combat/Ballistics.h
+    combat/Damage.cpp
+    combat/Damage.h
     combat/FireClock.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h

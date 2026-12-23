@@ -51,19 +51,6 @@ CEntityCondition::CEntityCondition(CEntityAlive* object) : CEntityConditionSimpl
     m_fHealthHitPart = 1.0f;
     m_fPowerHitPart = 0.5f;
 
-    m_fBoostBurnImmunity = 0.f;
-    m_fBoostShockImmunity = 0.f;
-    m_fBoostRadiationImmunity = 0.f;
-    m_fBoostTelepaticImmunity = 0.f;
-    m_fBoostChemicalBurnImmunity = 0.f;
-    m_fBoostExplImmunity = 0.f;
-    m_fBoostStrikeImmunity = 0.f;
-    m_fBoostFireWoundImmunity = 0.f;
-    m_fBoostWoundImmunity = 0.f;
-    m_fBoostRadiationProtection = 0.f;
-    m_fBoostTelepaticProtection = 0.f;
-    m_fBoostChemicalBurnProtection = 0.f;
-
     m_fDeltaHealth = 0;
     m_fDeltaPower = 0;
     m_fDeltaRadiation = 0;
@@ -267,29 +254,41 @@ void CEntityCondition::UpdateCondition()
     clamp(m_fPsyHealth, 0.0f, m_fPsyHealthMax);
 }
 
-float CEntityCondition::HitOutfitEffect(
-    float hit_power, ALife::EHitType hit_type, s16 element, float ap, bool& add_wound)
+void CEntityCondition::HitOutfitEffect(combat::Load& load, bool wears)
 {
     CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(m_object);
     if (!pInvOwner)
-        return hit_power;
+        return;
 
-    CCustomOutfit* pOutfit = (CCustomOutfit*)pInvOwner->inventory().ItemFromSlot(OUTFIT_SLOT);
-    CHelmet* pHelmet = (CHelmet*)pInvOwner->inventory().ItemFromSlot(HELMET_SLOT);
-    if (!pOutfit && !pHelmet)
-        return hit_power;
-
-    float new_hit_power = hit_power;
-    if (pOutfit)
-        new_hit_power = pOutfit->HitThroughArmor(hit_power, element, ap, add_wound, hit_type);
-
-    if (pHelmet)
-        new_hit_power = pHelmet->HitThroughArmor(new_hit_power, element, ap, add_wound, hit_type);
+    const auto meet = [&](auto* worn)
+    {
+        if (!worn)
+            return;
+        const float power = load.power;
+        if (combat::through_worn(load, worn->ArmourAgainst(load.type, load.bone)) && wears)
+            worn->Hit(power, load.type);
+    };
+    meet(pInvOwner->GetOutfit());
+    meet(smart_cast<CHelmet*>(pInvOwner->inventory().ItemFromSlot(HELMET_SLOT)));
 
     if (bDebug)
-        Msg("new_hit_power = %.3f  hit_type = %s  ap = %.3f", new_hit_power, ALife::g_cafHitType2String(hit_type), ap);
+    {
+        Msg("new_hit_power = %.3f  hit_type = %s  ap = %.3f", load.power, ALife::g_cafHitType2String(load.type),
+            load.piercing);
+    }
+}
 
-    return new_hit_power;
+combat::Harm CEntityCondition::HarmOf(const combat::Load& load) const
+{
+    const combat::HitKind& kind = combat::hit_kind(load.type);
+    R_ASSERT2(kind.harm != combat::HitKind::Unknown, "unknown hit type");
+    return combat::harm(load,
+        {
+            .immunity = GetHitImmunity(kind.immunity) - m_hit_boosters.immunity[kind.boosters],
+            .dampening = m_hit_boosters.dampening[kind.boosters],
+            .health_share = m_fHealthHitPart,
+            .bone_share = m_fHitBoneScale,
+        });
 }
 
 float CEntityCondition::HitPowerEffect(float power_loss)
@@ -352,100 +351,32 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
 
     bool const is_special_hit_2_self = (pHDS->who == m_object) && (pHDS->boneID == BI_NONE);
 
-    bool bAddWound = pHDS->add_wound;
+    combat::Load load{pHDS->damage(), pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID, pHDS->add_wound};
+    HitOutfitEffect(load, true);
+    const combat::Harm harm = HarmOf(load);
 
-    float hit_power_org = pHDS->damage();
-    float hit_power = hit_power_org;
-    hit_power = HitOutfitEffect(hit_power_org, pHDS->hit_type, pHDS->boneID, pHDS->armor_piercing, bAddWound);
-
-    switch (pHDS->hit_type)
+    const auto kind = combat::hit_kind(load.type).harm;
+    if (kind == combat::HitKind::Radiation)
     {
-    case ALife::eHitTypeTelepatic:
-        hit_power -= m_fBoostTelepaticProtection;
-        if (hit_power < 0.f)
-            hit_power = 0.f;
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostTelepaticImmunity;
-        ChangePsyHealth(-hit_power);
-        m_fHealthLost = hit_power * m_fHealthHitPart;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        bAddWound = false;
-        break;
-    case ALife::eHitTypeLightBurn:
-    case ALife::eHitTypeBurn:
-        hit_power *= GetHitImmunity(ALife::eHitTypeBurn) - m_fBoostBurnImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        bAddWound = false;
-        break;
-    case ALife::eHitTypeChemicalBurn:
-        hit_power -= m_fBoostChemicalBurnProtection;
-        if (hit_power < 0.f)
-            hit_power = 0.f;
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostChemicalBurnImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        bAddWound = false;
-        break;
-    case ALife::eHitTypeShock:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostShockImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        bAddWound = false;
-        break;
-    case ALife::eHitTypeRadiation:
-        hit_power -= m_fBoostRadiationProtection;
-        if (hit_power < 0.f)
-            hit_power = 0.f;
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostRadiationImmunity;
-        m_fDeltaRadiation += hit_power;
-        bAddWound = false;
+        m_fDeltaRadiation += harm.power;
         return nullptr;
-        break;
-    case ALife::eHitTypeExplosion:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostExplImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        break;
-    case ALife::eHitTypeStrike:
-    case ALife::eHitTypePhysicStrike:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostStrikeImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        bAddWound = false;
-        break;
-    case ALife::eHitTypeFireWound:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostFireWoundImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart * m_fHitBoneScale;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        break;
-    case ALife::eHitTypeWound:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostWoundImmunity;
-        m_fHealthLost = hit_power * m_fHealthHitPart * m_fHitBoneScale;
-        m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
-        m_fDeltaPower -= hit_power * m_fPowerHitPart;
-        break;
-    default: { R_ASSERT2(0, "unknown hit type");
     }
-    break;
-    }
+    if (kind == combat::HitKind::Mind)
+        ChangePsyHealth(-harm.power);
+    m_fHealthLost = harm.health;
+    m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
+    m_fDeltaPower -= harm.power * m_fPowerHitPart;
 
     if (bDebug && !is_special_hit_2_self)
     {
         Msg("%s hitted in %s with %f[%f]", m_object->Name(),
             smart_cast<IKinematics*>(m_object->Visual())->LL_BoneName_dbg(pHDS->boneID), m_fHealthLost * 100.0f,
-            hit_power_org);
+            pHDS->damage());
     }
     //раны добавляются только живому
-    if (bAddWound && GetHealth() > 0)
+    if (harm.wounds && GetHealth() > 0)
     {
-        return AddWound(hit_power * m_fWoundBoneScale, pHDS->hit_type, pHDS->boneID);
+        return AddWound(harm.power * m_fWoundBoneScale, pHDS->hit_type, pHDS->boneID);
     }
     else
     {
