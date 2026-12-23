@@ -441,7 +441,7 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
     if (onlyBagList)
         m_pActorInvOwner->inventory().AddAvailableItems(ruck_list, true);
     else
-        ruck_list = m_pActorInvOwner->inventory().m_ruck;
+        ruck_list = m_pActorInvOwner->inventory().m_ruck.items();
 
     inventory_tools::sort_items(ruck_list);
 
@@ -492,17 +492,15 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
     //-Alundaio
 
     curr_list = m_pLists[eInventoryBeltList];
-    TIItemContainer::iterator itb = m_pActorInvOwner->inventory().m_belt.begin();
-    TIItemContainer::iterator ite = m_pActorInvOwner->inventory().m_belt.end();
-    for (; itb != ite; ++itb)
+    for (const PIItem item : m_pActorInvOwner->inventory().m_belt)
     {
-        if (!(*itb)->CanShow())
+        if (!item->CanShow())
             continue;
 
-        CUICellItem* itm = create_cell_item(*itb);
+        CUICellItem* itm = create_cell_item(item);
         curr_list->SetItem(itm);
         if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
-            ColorizeItem(itm, !CanMoveToPartner(*itb));
+            ColorizeItem(itm, !CanMoveToPartner(item));
     }
 
     if (m_pQuickSlot)

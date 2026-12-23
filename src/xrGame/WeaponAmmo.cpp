@@ -184,9 +184,7 @@ bool CWeaponAmmo::Get(CCartridge& cartridge)
     cartridge.m_flags.set(CCartridge::cfTracer, m_tracer);
     cartridge.m_flags.set(CCartridge::cf4to1Tracer, m_4to1_tracer);
     cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
-    --m_boxCurr;
-    if (m_pInventory)
-        m_pInventory->InvalidateState();
+    SetRounds(m_boxCurr - 1);
     return true;
 }
 
@@ -216,11 +214,9 @@ CInventoryItem* CWeaponAmmo::can_make_killing(const CInventory* inventory) const
 {
     VERIFY(inventory);
 
-    TIItemContainer::const_iterator I = inventory->m_all.begin();
-    TIItemContainer::const_iterator E = inventory->m_all.end();
-    for (; I != E; ++I)
+    for (const PIItem item : inventory->m_all)
     {
-        CWeapon* weapon = smart_cast<CWeapon*>(*I);
+        CWeapon* weapon = smart_cast<CWeapon*>(item);
         if (!weapon)
             continue;
         xr_vector<shared_str>::const_iterator i =

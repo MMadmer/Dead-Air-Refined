@@ -883,7 +883,7 @@ void CActor::Die(IGameObject* who)
     };
 
     ///!!! чистка пояса
-    TIItemContainer& l_blist = inventory().m_belt;
+    const auto& l_blist = inventory().m_belt;
     while (!l_blist.empty())
         inventory().Ruck(l_blist.front());
 

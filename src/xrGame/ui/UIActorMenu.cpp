@@ -276,7 +276,7 @@ void CUIActorMenu::Update()
             HideDialog();
             break;
         }
-        if (m_pPartnerInvOwner->inventory().ModifyFrame() != m_trade_partner_inventory_state)
+        if (m_pPartnerInvOwner->inventory().Revision() != m_trade_partner_inventory_state)
             InitPartnerInventoryContents();
         CheckDistance();
         if (m_message_static)

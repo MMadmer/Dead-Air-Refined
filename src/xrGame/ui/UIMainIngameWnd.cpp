@@ -676,6 +676,18 @@ void CUIMainIngameWnd::UpdateMainIndicators()
 
 void CUIMainIngameWnd::UpdateQuickSlots()
 {
+    CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
+
+    QuickSlotsState state;
+    state.inventory = pActor ? pActor->inventory().Revision() : 0;
+    state.texts = StringTable().Revision();
+    state.gamepad = UIPadGlyph::InUse();
+    static_assert(sizeof(state.slots) == sizeof(g_quick_use_slots));
+    std::memcpy(state.slots, g_quick_use_slots, sizeof(state.slots));
+    if (state == m_quick_slots_state)
+        return;
+    m_quick_slots_state = state;
+
     int i = 1;
     string32 tmp;
 
@@ -686,11 +698,10 @@ void CUIMainIngameWnd::UpdateQuickSlots()
         strncpy_s(tmp, sizeof(tmp), str, 3);
         if (tmp[2] == ',')
             tmp[2] = '\0';
-        slot->SetTextST(UIPadGlyph::InUse() ? "" : tmp);
+        slot->SetTextST(state.gamepad ? "" : tmp);
         ++i;
     }
 
-    CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
     if (!pActor)
         return;
 
@@ -704,9 +715,9 @@ void CUIMainIngameWnd::UpdateQuickSlots()
             shared_str item_name = g_quick_use_slots[i];
             if (item_name.size())
             {
-                const u32 count = pActor->inventory().QuickCount(item_name.c_str());
+                const u32 count = pActor->inventory().QuickCount(item_name);
                 // The icon of the item the key will use: a bottle with as much left in it.
-                if (const PIItem next = pActor->inventory().GetQuick(item_name.c_str()))
+                if (const PIItem next = pActor->inventory().GetQuick(item_name))
                     item_name = next->object().cNameSect();
                 string32 str;
                 xr_sprintf(str, "x%d", count);

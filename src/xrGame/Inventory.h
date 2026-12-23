@@ -1,5 +1,8 @@
 #pragma once
 #include "inventory_item.h"
+#include "item_list.h"
+
+#include <optional>
 
 class CInventory;
 class CInventoryItem;
@@ -43,7 +46,6 @@ public:
     static void RereadRules();
 
     float TotalWeight() const;
-    float CalcTotalWeight();
 
     void Take(CGameObject* pObj, bool bNotActivate, bool strict_placement);
     // if just_before_destroy is true, then activate will be forced (because deactivate message will not deliver)
@@ -68,7 +70,7 @@ public:
     bool InRuck(const CInventoryItem* pIItem) const;
 
     bool CanPutInSlot(PIItem pIItem, u16 slot_id) const;
-    bool CanPutInBelt(PIItem pIItem);
+    bool CanPutInBelt(PIItem pIItem) const;
     bool CanPutInRuck(PIItem pIItem) const;
 
     bool CanTakeItem(CInventoryItem* inventory_item) const;
@@ -98,31 +100,24 @@ public:
     // Ищет на поясе IItem для указанного слота
     PIItem SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) const;
     // Ищет на поясе или в рюкзаке IItem с указанным именем (cName())
-    PIItem Get(LPCSTR name, bool bSearchRuck) const;
-    // Ищет на поясе или в рюкзаке IItem с указанным именем (id)
-    PIItem Get(const u16 id, bool bSearchRuck) const;
-    // Ищет на поясе или в рюкзаке IItem с указанным CLS_ID
-    PIItem Get(CLASS_ID cls_id, bool bSearchRuck) const;
-    PIItem GetAny(LPCSTR name) const; // search both (ruck and belt)
+    PIItem Get(const shared_str& section, bool bSearchRuck) const;
+    PIItem GetAny(const shared_str& section) const; // search both (ruck and belt)
     // Quick slots: any item of the section's kind (multi-use items are one section per uses left), the one with
     // the fewest uses first, and how many of the kind are carried.
-    PIItem GetQuick(LPCSTR name) const;
-    u32 QuickCount(LPCSTR name) const;
+    PIItem GetQuick(const shared_str& section) const;
+    u32 QuickCount(const shared_str& section) const;
     PIItem item(CLASS_ID cls_id) const;
 
-    // get all the items with the same section name
-    virtual u32 dwfGetSameItemCount(LPCSTR caSection, bool SearchAll = false);
-    virtual u32 dwfGetGrenadeCount(LPCSTR caSection, bool SearchAll);
-    // get all the items with the same object id
-    virtual bool bfCheckForObject(ALife::_OBJECT_ID tObjectID);
-    PIItem get_object_by_id(ALife::_OBJECT_ID tObjectID);
+    // How many items of the section the ruck holds, or the whole inventory.
+    u32 dwfGetSameItemCount(const shared_str& section, bool SearchAll = false) const;
 
-    u32 dwfGetObjectCount();
-    PIItem tpfGetObjectByIndex(int iIndex);
-    PIItem GetItemFromInventory(LPCSTR caItemName);
+    u32 dwfGetObjectCount() const { return m_all.size(); }
+    PIItem tpfGetObjectByIndex(int iIndex) const;
+    PIItem GetItemFromInventory(const shared_str& section) const;
 
     bool Eat(PIItem pIItem);
-    bool ClientEat(PIItem pIItem);
+    // The item is thrown out with the next update.
+    void DropLater(PIItem pIItem);
 
     IC u16 GetActiveSlot() const { return m_iActiveSlot; }
     void SetPrevActiveSlot(u16 ActiveSlot) { m_iPrevActiveSlot = ActiveSlot; }
@@ -149,9 +144,9 @@ public:
         return (slot_id < m_blocked_slots.size()) ? m_blocked_slots[slot_id] : u8(0);
     }
 
-    TIItemContainer m_all;
-    TIItemContainer m_ruck, m_belt;
-    TIItemContainer m_activ_last_items;
+    // Read by anybody, changed by the inventory alone.
+    ItemList<CInventoryItem, &CInventoryItem::m_number> m_all;
+    ItemList<CInventoryItem, &CInventoryItem::m_place_number> m_ruck, m_belt;
 
 protected:
     TISlotArr m_slots;
@@ -169,21 +164,26 @@ public:
     // The character who holds the items, null for a box or a vehicle.
     CInventoryOwner* GetOwner() const;
 
-    u32 ModifyFrame() const { return m_dwModifyFrame; }
+    // Another number after every change of the items, their places and their amounts; no two inventories share one,
+    // and none is 0.
+    u32 Revision() const { return m_revision; }
     void InvalidateState() noexcept;
+    void InvalidateWeight() noexcept { m_total_weight.reset(); }
     void Items_SetCurrentEntityHud(bool current_entity);
-    bool isBeautifulForActiveSlot(CInventoryItem* pIItem);
+
+    // Whether the player's weapons are loaded from the belt alone.
+    static bool AmmoBeltUsed() { return rules().ammo_belt; }
 
 protected:
     void UpdateDropTasks();
-    void UpdateDropItem(PIItem pIItem);
+    float SumWeight() const;
 
     CActor* OwnerActor() const;
     bool IsOfViewEntity() const;
 
     // What a quick slot uses: the useful items of the section's kind on the belt and in the ruck, with the uses left.
     template <typename Visitor>
-    void ForEachQuick(LPCSTR name, Visitor&& visitor) const;
+    void ForEachQuick(const shared_str& section, Visitor&& visitor) const;
 
     // Активный слот и слот который станет активным после смены
     //значения совпадают в обычном состоянии (нет смены слотов)
@@ -201,15 +201,15 @@ protected:
 
     // максимальный вес инвентаря
     float m_fMaxWeight;
-    // текущий вес в инвентаре
-    float m_fTotalWeight{ -1.0f };
+    // Empty until somebody asks for the weight after a change.
+    mutable std::optional<float> m_total_weight;
 
     // Максимальное кол-во объектов на поясе
     u32 m_iMaxBelt;
 
-    //кадр на котором произошло последнее изменение в инвенторе
-    u32 m_dwModifyFrame{};
+    u32 m_revision{};
 
+    xr_vector<ALife::_OBJECT_ID> m_drop_queue;
     bool m_drop_last_frame{};
 
     void SendActionEvent(u16 cmd, u32 flags);
@@ -222,6 +222,7 @@ private:
 
         float max_weight{};
         u32 max_belt{};
+        bool ammo_belt{};
         TISlotArr slots;
         priority_group groups[qs_priorities_count];
     };

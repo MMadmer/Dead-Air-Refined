@@ -50,8 +50,7 @@ CInventoryItem::~CInventoryItem()
 {
     liveItems.erase(this);
 
-    bool B_GOOD = (!m_pInventory ||
-        (std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end()));
+    const bool B_GOOD = !m_pInventory || !m_pInventory->m_all.contains(this);
     if (!B_GOOD)
     {
         IGameObject* p = object().H_Parent();
@@ -252,12 +251,7 @@ bool CInventoryItem::net_Spawn(CSE_Abstract* DC)
 void CInventoryItem::net_Destroy()
 {
     if (m_pInventory)
-    {
-        VERIFY(std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end());
-    }
-
-    //инвентарь которому мы принадлежали
-    //.	m_pInventory = NULL;
+        m_pInventory->net_Relcase(&object());
 }
 
 void CInventoryItem::save(NET_Packet& packet)
@@ -501,9 +495,20 @@ u16 CInventoryItem::parent_id() const { return (object().H_Parent()) ? object().
 void CInventoryItem::SetDropManual(BOOL val)
 {
     m_flags.set(FdropManual, val);
+    if (val && m_pInventory)
+        m_pInventory->DropLater(this);
+}
 
-#ifdef DEBUG
-#endif // #ifdef DEBUG
+void CInventoryItem::WeightChanged() const
+{
+    if (m_pInventory)
+        m_pInventory->InvalidateWeight();
+}
+
+void CInventoryItem::AmountChanged() const
+{
+    if (m_pInventory)
+        m_pInventory->InvalidateState();
 }
 
 bool CInventoryItem::has_network_synchronization() const { return false; }

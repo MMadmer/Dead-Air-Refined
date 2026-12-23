@@ -136,11 +136,23 @@ public:
     virtual u32 Cost() const { return m_cost; }
     //			u32					Cost				()	const	{ return m_cost; }
     virtual float Weight() const { return m_weight; }
-    void SetWeight(float w) { m_weight = w; }
+    void SetWeight(float w)
+    {
+        m_weight = w;
+        WeightChanged();
+    }
+
+    // Whatever makes Weight() answer another number says so.
+    void WeightChanged() const;
+    // Less or more of the item is left: the rounds in a box, the uses.
+    void AmountChanged() const;
 
 public:
     CInventory* m_pInventory{};
     shared_str m_section_id;
+    // The item's numbers among all the items of the inventory and among those of the ruck or the belt.
+    u32 m_number{};
+    u32 m_place_number{};
 
     SInvItemPlace m_ItemCurrPlace;
 

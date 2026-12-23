@@ -486,8 +486,8 @@ void CAI_Stalker::Die(IGameObject* who)
         return;
 
     {
-        TIItemContainer::iterator I = inventory().m_all.begin();
-        TIItemContainer::iterator E = inventory().m_all.end();
+        auto I = inventory().m_all.begin();
+        auto E = inventory().m_all.end();
         for (; I != E; ++I)
         {
             if (std::find(weapon->m_ammoTypes.begin(), weapon->m_ammoTypes.end(), (*I)->object().cNameSect()) ==

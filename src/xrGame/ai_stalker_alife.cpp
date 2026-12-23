@@ -408,8 +408,8 @@ void CAI_Stalker::remove_personal_only_ammo(const CInventoryItem* item)
     {
         bool found = false;
 
-        TIItemContainer::const_iterator i = inventory().m_all.begin();
-        TIItemContainer::const_iterator e = inventory().m_all.end();
+        auto i = inventory().m_all.begin();
+        auto e = inventory().m_all.end();
         for (; i != e; ++i)
         {
             if ((*i)->object().ID() == weapon->ID())

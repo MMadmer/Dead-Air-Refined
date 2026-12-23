@@ -301,11 +301,11 @@ void CScriptGameObject::IterateInventory(luabind::functor<bool> functor, luabind
         return;
     }
 
-    TIItemContainer::iterator	I = inventory_owner->inventory().m_all.begin();
-    TIItemContainer::iterator	E = inventory_owner->inventory().m_all.end();
-    for (; I != E; ++I)
-        if (functor(object, (*I)->object().lua_game_object()) == true)
+    for (const PIItem item : inventory_owner->inventory().m_all)
+    {
+        if (functor(object, item->object().lua_game_object()) == true)
             return;
+    }
 }
 
 #include "InventoryBox.h"
@@ -2171,14 +2171,14 @@ CScriptGameObject* CScriptGameObject::ItemOnBelt(u32 item_id) const
         return nullptr;
     }
 
-    TIItemContainer* belt = &inventory_owner->inventory().m_belt;
-    if (item_id >= belt->size())
+    const auto& belt = inventory_owner->inventory().m_belt;
+    if (item_id >= belt.size())
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "item_on_belt: item id outside belt!");
         return nullptr;
     }
 
-    CInventoryItem* result = belt->at(item_id);
+    CInventoryItem* result = belt[item_id];
     return result ? result->object().lua_game_object() : nullptr;
 }
 

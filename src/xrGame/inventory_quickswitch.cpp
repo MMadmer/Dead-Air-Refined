@@ -126,7 +126,6 @@ bool CInventory::ActivateNextItemInActiveSlot()
         return false; // only 1 item for this slot
     }
 
-    m_activ_last_items.push_back(new_item);
     PIItem current_item = ActiveItem();
 
     NET_Packet P;
@@ -180,12 +179,19 @@ CInventory::Rules& CInventory::rules()
     return read;
 }
 
-void CInventory::RereadRules() { rules() = Rules(); }
+void CInventory::RereadRules()
+{
+    rules() = Rules();
+    // The player's quick slots show pictures the settings name.
+    if (g_actor)
+        g_actor->inventory().InvalidateState();
+}
 
 CInventory::Rules::Rules()
 {
     max_weight = pSettings->r_float("inventory", "max_weight");
     max_belt = pSettings->read_if_exists<s32>("inventory", "max_belt", 5);
+    ammo_belt = pSettings->read_if_exists<bool>("inventory", "use_ammo_belt", false);
 
     // The slot that is no slot.
     slots.emplace_back(CInventorySlot{});
@@ -261,12 +267,7 @@ PIItem CInventory::GetNextGrenade()
 
         shared_str sect_next_grn = m_available_grenade_types[next_num];
 
-        for (auto itm : m_ruck)
-        {
-            CGrenade* pGrenade = smart_cast<CGrenade*>(itm);
-            if (pGrenade && !xr_strcmp(pGrenade->cNameSect(), sect_next_grn))
-                return itm;
-        }
+        return m_ruck.find(sect_next_grn, [](PIItem item) { return smart_cast<CGrenade*>(item) != nullptr; });
     }
 
     return nullptr;

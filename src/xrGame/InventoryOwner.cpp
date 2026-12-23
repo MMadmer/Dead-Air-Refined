@@ -504,19 +504,16 @@ void CInventoryOwner::sell_useless_items()
 {
     CGameObject* object = smart_cast<CGameObject*>(this);
 
-    TIItemContainer::iterator I = inventory().m_all.begin();
-    TIItemContainer::iterator E = inventory().m_all.end();
-    for (; I != E; ++I)
+    for (const PIItem item : inventory().m_all)
     {
-        if (smart_cast<CBolt*>(*I))
+        if (smart_cast<CBolt*>(item))
         {
             continue;
         }
-        CInventoryItem* item = smart_cast<CInventoryItem*>(*I);
         if (item->CurrSlot() && item->cast_weapon())
             continue;
 
-        CPda* pda = smart_cast<CPda*>(*I);
+        CPda* pda = smart_cast<CPda*>(item);
         if (pda)
         {
             if (pda->GetOriginalOwnerID() == object->ID())
@@ -524,8 +521,8 @@ void CInventoryOwner::sell_useless_items()
                 continue;
             }
         }
-        (*I)->SetDropManual(FALSE);
-        (*I)->object().DestroyObject();
+        item->SetDropManual(FALSE);
+        item->object().DestroyObject();
     }
 }
 

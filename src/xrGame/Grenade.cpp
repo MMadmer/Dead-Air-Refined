@@ -382,7 +382,7 @@ bool CGrenade::GetBriefInfo(II_BriefInfo& info)
     info.name = m_def->name_short();
     info.icon._set(cNameSect());
 
-    u32 ThisGrenadeCount = m_pInventory->dwfGetSameItemCount(cNameSect().c_str(), true);
+    u32 ThisGrenadeCount = m_pInventory->dwfGetSameItemCount(cNameSect(), true);
 
     string16 stmp;
     xr_sprintf(stmp, "%d", ThisGrenadeCount);

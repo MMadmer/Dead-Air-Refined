@@ -3,9 +3,12 @@
 #include "xrCore/xrCore.h"
 
 #include "xrGame/item_def.h"
+#include "xrGame/item_list.h"
 
 #include "check.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -172,5 +175,137 @@ TEST(items, the_catalog_says_the_same_defaults)
     {
         const std::string section = std::string("item.") + key;
         CHECK(catalog.ini.line_exist(section.c_str(), "required"), "%s", key);
+    }
+}
+
+namespace
+{
+struct Thing
+{
+    shared_str m_section_id;
+    bool useful{true};
+    u32 number{}, place_number{};
+};
+
+using AllThings = ItemList<Thing, &Thing::number>;
+using PlaceThings = ItemList<Thing, &Thing::place_number>;
+
+xr_vector<shared_str> thing_sections(u32 count)
+{
+    xr_vector<shared_str> sections;
+    for (u32 i = 0; i < count; ++i)
+        sections.emplace_back(("thing_" + std::to_string(i)).c_str());
+    return sections;
+}
+
+template <typename List>
+void check_against_a_walk(const List& list, const xr_vector<Thing*>& walk, const xr_vector<shared_str>& sections,
+    const xr_vector<Thing>& things)
+{
+    CHECK(list.items() == walk, "the order");
+    for (const Thing& thing : things)
+        CHECK(list.contains(&thing) == (std::ranges::find(walk, &thing) != walk.end()));
+
+    for (const shared_str& section : sections)
+    {
+        CHECK(list.count(section) == u32(std::ranges::count_if(walk, [&](const Thing* thing) { return thing->m_section_id == section; })));
+
+        const auto found = std::ranges::find_if(
+            walk, [&](const Thing* thing) { return thing->m_section_id == section && thing->useful; });
+        CHECK(list.find(section, [](const Thing* thing) { return thing->useful; }) == (found == walk.end() ? nullptr : *found));
+
+        xr_vector<Thing*> visited, wanted;
+        list.for_each(section, [&](Thing* thing) { visited.push_back(thing); });
+        std::ranges::copy_if(walk, std::back_inserter(wanted), [&](const Thing* thing) { return thing->m_section_id == section; });
+        CHECK(visited == wanted);
+    }
+}
+} // namespace
+
+// Things come, go from the ruck to the belt and back, and leave, as in an inventory: the lists answer what a walk over
+// plain rows does.
+TEST(items, a_list_answers_as_a_walk_over_it)
+{
+    tests::Random random;
+    const xr_vector<shared_str> sections = thing_sections(24);
+    xr_vector<Thing> things(500);
+    for (Thing& thing : things)
+        thing.m_section_id = sections[random.below(u32(sections.size() - 1))];
+
+    AllThings all;
+    PlaceThings ruck, belt;
+    xr_vector<Thing*> all_walk, ruck_walk, belt_walk;
+
+    for (u32 step = 0; step < 20000; ++step)
+    {
+        Thing& thing = things[random.below(u32(things.size()))];
+        thing.useful = random.below(4) != 0;
+        if (!all.contains(&thing))
+        {
+            all.push_back(&thing);
+            ruck.push_back(&thing);
+            all_walk.push_back(&thing);
+            ruck_walk.push_back(&thing);
+        }
+        else if (random.below(2))
+        {
+            const bool to_belt = ruck.contains(&thing);
+            CHECK((to_belt ? ruck : belt).erase(&thing));
+            (to_belt ? belt : ruck).push_back(&thing);
+            std::erase(to_belt ? ruck_walk : belt_walk, &thing);
+            (to_belt ? belt_walk : ruck_walk).push_back(&thing);
+        }
+        else
+        {
+            CHECK(all.erase(&thing));
+            CHECK(ruck.erase(&thing) != belt.erase(&thing), "in one of the two places");
+            std::erase(all_walk, &thing);
+            std::erase(ruck_walk, &thing);
+            std::erase(belt_walk, &thing);
+        }
+
+        if (step % 500 == 0)
+        {
+            check_against_a_walk(all, all_walk, sections, things);
+            check_against_a_walk(ruck, ruck_walk, sections, things);
+            check_against_a_walk(belt, belt_walk, sections, things);
+        }
+    }
+
+    ruck.clear();
+    check_against_a_walk(ruck, {}, sections, things);
+}
+
+TEST(items_bench, a_script_walks_an_inventory_by_number)
+{
+    const xr_vector<shared_str> sections = thing_sections(100);
+    for (const u32 size : {50u, 200u, 800u})
+    {
+        xr_vector<Thing> things(size);
+        AllThings all;
+        for (u32 i = 0; i < size; ++i)
+        {
+            things[i].m_section_id = sections[i % sections.size()];
+            all.push_back(&things[i]);
+        }
+
+        constexpr u32 rounds = 1000;
+        u64 seen = 0;
+        const tests::Stopwatch by_number;
+        for (u32 round = 0; round < rounds; ++round)
+        {
+            for (u32 i = 0; i < all.size(); ++i)
+                seen += all[i]->number;
+        }
+        const double numbers = by_number.ms();
+
+        const tests::Stopwatch by_section;
+        for (u32 round = 0; round < rounds; ++round)
+        {
+            for (const shared_str& section : sections)
+                seen += all.count(section);
+        }
+        std::printf("%4u items: a walk by number %.3f us, the counts of 100 sections %.3f us (%llu)\n", size,
+            numbers * 1000.0 / rounds, by_section.ms() * 1000.0 / rounds, seen);
     }
 }

@@ -25,7 +25,7 @@ public:
     void net_Destroy() override;
     void net_Relcase(IGameObject* O) override;
     void AddAvailableItems(TIItemContainer& items_container) const;
-    const TIItemContainer& Items() const { return m_inventory.m_all; }
+    const TIItemContainer& Items() const { return m_inventory.m_all.items(); }
     IC bool IsEmpty() const { return Items().empty(); }
 
     CGameObject& holder_object() override { return *this; }

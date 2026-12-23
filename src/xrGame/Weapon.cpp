@@ -219,7 +219,7 @@ CWeapon::CWeapon()
     m_StrapOffset.identity();
 
     m_iAmmoCurrentTotal = 0;
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     iAmmoElapsed = -1;
     iMagazineSize = -1;
@@ -1335,7 +1335,7 @@ void CWeapon::OnActiveItem()
 {
     //. from Activate
     UpdateAddonsVisibility();
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     //. Show
     SwitchState(eShowing);
@@ -1346,7 +1346,7 @@ void CWeapon::OnActiveItem()
 
 void CWeapon::OnHiddenItem()
 {
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     SwitchState(eHiding);
 
@@ -1587,7 +1587,7 @@ bool CWeapon::SwitchAmmoType(u32 flags)
     {
         l_newType = u8((u32(l_newType + 1)) % m_ammoTypes.size());
         b1 = (l_newType != m_ammoType);
-        b2 = unlimited_ammo() ? false : !GetAmmoForReload(m_ammoTypes[l_newType].c_str());
+        b2 = unlimited_ammo() ? false : !GetAmmoForReload(m_ammoTypes[l_newType]);
     } while (b1 && b2);
 
     if (l_newType != m_ammoType)
@@ -1661,11 +1661,11 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
     }
 
     //чтоб не делать лишних пересчетов
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (m_pInventory->Revision() == m_ammo_revision)
     {
         return ae_count + m_iAmmoCurrentTotal;
     }
-    m_BriefInfo_CalcFrame = Device.dwFrame;
+    m_ammo_revision = m_pInventory->Revision();
 
     m_iAmmoCurrentTotal = 0;
     for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
@@ -1694,39 +1694,22 @@ int CWeapon::GetAmmoCount_forType(shared_str const& ammo_type) const
 {
     int res = 0;
 
-    TIItemContainer::iterator itb = m_pInventory->m_belt.begin();
-    TIItemContainer::iterator ite = m_pInventory->m_belt.end();
-    for (; itb != ite; ++itb)
-    {
-        CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(*itb);
-        if (pAmmo && (pAmmo->cNameSect() == ammo_type))
-        {
-            res += pAmmo->m_boxCurr;
-        }
-    }
-
-    if (UsesAmmoBelt())
-        return res;
-
-    itb = m_pInventory->m_ruck.begin();
-    ite = m_pInventory->m_ruck.end();
-    for (; itb != ite; ++itb)
-    {
-        CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(*itb);
-        if (pAmmo && (pAmmo->cNameSect() == ammo_type))
-        {
-            res += pAmmo->m_boxCurr;
-        }
-    }
+    const auto count = [&res](const CInventoryItem* item) {
+        if (const auto* box = smart_cast<const CWeaponAmmo*>(item))
+            res += box->m_boxCurr;
+    };
+    m_pInventory->m_belt.for_each(ammo_type, count);
+    if (!UsesAmmoBelt())
+        m_pInventory->m_ruck.for_each(ammo_type, count);
     return res;
 }
 
 bool CWeapon::UsesAmmoBelt() const
 {
-    return smart_cast<const CActor*>(H_Parent()) && pSettings->r_bool("inventory", "use_ammo_belt");
+    return smart_cast<const CActor*>(H_Parent()) && CInventory::AmmoBeltUsed();
 }
 
-CWeaponAmmo* CWeapon::GetAmmoForReload(LPCSTR ammo_section) const
+CWeaponAmmo* CWeapon::GetAmmoForReload(const shared_str& ammo_section) const
 {
     const PIItem ammo = UsesAmmoBelt() ? m_pInventory->Get(ammo_section, false) : m_pInventory->GetAny(ammo_section);
     return smart_cast<CWeaponAmmo*>(ammo);
@@ -2154,7 +2137,7 @@ void CWeapon::UpdateAddonsVisibility()
     pWeaponVisual->CalculateBones(TRUE);
 }
 
-void CWeapon::InitAddons() {}
+void CWeapon::InitAddons() { WeightChanged(); }
 float CWeapon::CurrentZoomFactor()
 {
     return IsScopeAttached() ? m_zoom_params.m_fScopeZoomFactor : m_zoom_params.m_fIronSightZoomFactor;
@@ -2411,14 +2394,8 @@ CInventoryItem* CWeapon::can_kill(CInventory* inventory) const
     if (GetAmmoElapsed() || m_ammoTypes.empty())
         return (const_cast<CWeapon*>(this));
 
-    TIItemContainer::iterator I = inventory->m_all.begin();
-    TIItemContainer::iterator E = inventory->m_all.end();
-    for (; I != E; ++I)
+    for (CInventoryItem* inventory_item : inventory->m_all)
     {
-        CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(*I);
-        if (!inventory_item)
-            continue;
-
         xr_vector<shared_str>::const_iterator i =
             std::find(m_ammoTypes.begin(), m_ammoTypes.end(), inventory_item->object().cNameSect());
         if (i != m_ammoTypes.end())
@@ -2531,6 +2508,7 @@ void CWeapon::SetAmmoElapsed(int ammo_count)
             while (uAmmo < m_magazine.size())
                 m_magazine.pop_back();
         };
+        WeightChanged();
     };
 }
 
@@ -2661,7 +2639,7 @@ const float& CWeapon::hit_probability() const
 void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     if (S == eReload)
     {

@@ -113,7 +113,7 @@ void CUIActorMenu::InitPartnerInventoryContents()
             m_pLists[eTradePartnerBagList]->SetItem(itm);
         }
     }
-    m_trade_partner_inventory_state = m_pPartnerInvOwner->inventory().ModifyFrame();
+    m_trade_partner_inventory_state = m_pPartnerInvOwner->inventory().Revision();
 }
 
 void CUIActorMenu::ColorizeItem(CUICellItem* itm, bool colorize)
@@ -332,7 +332,7 @@ bool CUIActorMenu::CanMoveToPartner(PIItem pItem)
     float r1 = CalcItemsWeight(m_pLists[eTradeActorList]); // actor
     float r2 = CalcItemsWeight(m_pLists[eTradePartnerList]); // partner
     float itmWeight = pItem->Weight();
-    float partner_inv_weight = m_pPartnerInvOwner->inventory().CalcTotalWeight();
+    float partner_inv_weight = m_pPartnerInvOwner->inventory().TotalWeight();
     float partner_max_weight = m_pPartnerInvOwner->MaxCarryWeight();
 
     if (partner_inv_weight - r2 + r1 + itmWeight > partner_max_weight)
