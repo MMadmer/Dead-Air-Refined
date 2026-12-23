@@ -28,7 +28,6 @@ class IGame_Level : public IInputReceiver,
                                public pureFrame,
                                public IEventReceiver
 {
-    bool m_world_rendered;
     bool m_game;
 
 protected:
@@ -93,9 +92,6 @@ public:
     virtual void OnTerrainChanged(const Fbox& box) {}
     void OnRender() override;
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
-
-    [[nodiscard]] bool WorldRendered() const { return m_world_rendered; }
-    void WorldRendered(bool rendered) { m_world_rendered = rendered; }
 
 
     // Main interface

@@ -305,16 +305,12 @@ void CLevel::OnRender()
 
 #ifdef DEBUG
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(Level().CurrentEntity());
-    if (stalker)
-        stalker->ShouldProcessOnRender(true);
 #endif
 
     inherited::OnRender();
     if (!game)
         return;
     BulletManager().Render();
-
-    WorldRendered(true);
 
     HUD().RenderUI();
 
@@ -327,7 +323,6 @@ void CLevel::OnRender()
     if (stalker)
     {
         stalker->OnRender();
-        stalker->ShouldProcessOnRender(false);
     }
     if (bDebug)
     {

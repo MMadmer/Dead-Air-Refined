@@ -245,6 +245,7 @@ target_sources_grouped(
     IGame_Persistent.h
     pure_relcase.cpp
     pure_relcase.h
+    IdMarks.h
     xr_object.h
     xr_object_list.cpp
     xr_object_list.h

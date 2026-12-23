@@ -625,7 +625,6 @@ void CAI_Stalker::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     // XXX: task scheduler
-    //TaskScheduler->RemoveTask({ this, &CAI_Stalker::update_object_handler });
     Device.remove_from_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this));
 
     VERIFY(!Device.in_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this)));
@@ -721,16 +720,6 @@ void CAI_Stalker::update_object_handler()
     }
 }
 
-bool CAI_Stalker::mt_object_handler_update_allowed() const
-{
-    return m_client_updated &&
-        (g_pGameLevel->WorldRendered() || g_pGamePersistent->IsMainMenuActive())
-#ifdef DEBUG
-        && !ShouldProcessOnRender()
-#endif
-    ;
-}
-
 void CAI_Stalker::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
@@ -770,10 +759,6 @@ void CAI_Stalker::UpdateCL()
         if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
             // XXX: task scheduler
-            //TaskScheduler->AddTask("CAI_Stalker::update_object_handler",
-            //    { this, &CAI_Stalker::update_object_handler },
-            //    { this, &CAI_Stalker::mt_object_handler_update_allowed });
-
             const auto handler = MakeDelegate<&CAI_Stalker::update_object_handler>(this);
             VERIFY(!Device.in_seq_parallel(handler));
             Device.add_to_seq_parallel(handler, this);
