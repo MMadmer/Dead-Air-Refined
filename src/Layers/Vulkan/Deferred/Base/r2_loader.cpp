@@ -25,6 +25,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/WindVegSound.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 
@@ -58,6 +59,7 @@ void CRender::level_Load(IReader* fs)
     // The previous level's lamp slots (da_smap_cache.h).
     da_smap_cache_reset();
     da_lv_reset();
+    da_light_grid_reset();
     // Nothing the previous level left in TAA or the upscaler belongs to this one.
     da_history_request_reset("level load");
     // A level load is a safe point: the season latches its texture folders (the calendar may have moved

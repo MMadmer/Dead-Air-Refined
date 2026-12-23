@@ -76,8 +76,6 @@ constexpr u64 kRtGiCacheBytes = u64(kRtGiCacheCells) * 32u;
 // The global illumination over the stock ambient (combine_1): the share of its shortfall of sky taken away, the least
 // share of it left, the gain of the bounced light (1: as the lights lit the hits).
 constexpr float kRtGiOcclusion = 0.7f, kRtGiFloor = 0.4f, kRtGiGain = 1.f;
-// The lamps whose light the rays' hits take (the global illumination's and the reflections' off-screen hits).
-constexpr u32 kRtHitLights = 32;
 const DaRtTier& da_rt_tier(); // this frame's (latched)
 const DaRtTier& da_rt_tier_of(u32 quality);
 

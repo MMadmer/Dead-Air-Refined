@@ -31,6 +31,7 @@
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 
 // Declared BEFORE the render namespace opens: a block-scope extern inside it binds to the
@@ -770,6 +771,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_light_falloff", &binder_da_light_falloff);
     Resources->RegisterConstantSetup("da_wmark", &binder_da_wmark);
     da_particle_light_register(*Resources);
+    da_light_grid_register(*Resources);
     Resources->RegisterConstantSetup("da_ssr", &binder_da_ssr);
     Resources->RegisterConstantSetup("da_grade_params", &binder_da_grade_params);
     Resources->RegisterConstantSetup("da_gamma", &binder_da_gamma);
@@ -839,6 +841,7 @@ void CRender::destroy()
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();
+    da_light_grid_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
