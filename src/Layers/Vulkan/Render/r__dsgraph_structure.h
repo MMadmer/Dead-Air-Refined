@@ -30,7 +30,7 @@ struct R_dsgraph_structure
     {
         u32 phase{};
         u32 portal_traverse_flags{};
-        u32 spatial_traverse_flags{};
+        bool spatial_by_distance{}; // the nearest first
         u32 spatial_types{ STYPE_RENDERABLE };
         Fvector view_pos{};
         Fmatrix xform{};
@@ -69,9 +69,8 @@ struct R_dsgraph_structure
         // The face's tree list: the fill records into it, a cached face inserts it in place of the static walk.
         xr_vector<dxRender_Visual*>* smap_trees{ nullptr };
         // A dynamic-object list collected ahead of time. When set, build_subspace_dynamic filters it
-        // with the view frustum instead of querying the spatial database - the database takes one
-        // lock for every query, and the shadow-map passes of one frame would otherwise queue up on
-        // it, one query per light.
+        // with the view frustum instead of asking the spatial index: the shadow maps of a frame ask
+        // for much the same things.
         const xr_vector<ISpatial*>* dynamic_source{ nullptr };
     } o;
 
@@ -183,7 +182,7 @@ struct R_dsgraph_structure
 
         o.use_hom = false;
         o.is_main_pass = false;
-        o.spatial_traverse_flags = 0;
+        o.spatial_by_distance = false;
         o.portal_traverse_flags = 0;
         o.spatial_types = STYPE_RENDERABLE;
         o.dynamic_source = nullptr;

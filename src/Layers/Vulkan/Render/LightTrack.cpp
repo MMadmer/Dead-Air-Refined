@@ -433,7 +433,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
         Fvector bb_size = {radius, radius, radius};
 
         static xr_vector<ISpatial*> lstSpatial;
-        g_pGamePersistent->SpatialSpace.q_box(lstSpatial, 0, STYPE_LIGHTSOURCEHEMI, position, bb_size);
+        g_pGamePersistent->SpatialSpace.q_box(lstSpatial, STYPE_LIGHTSOURCEHEMI, position, bb_size);
         for (u32 o_it = 0; o_it < lstSpatial.size(); o_it++)
         {
             ISpatial* spatial = lstSpatial[o_it];

@@ -115,8 +115,6 @@ void IGame_Level::LoadWorld(u32 dwNum)
         ObjectSpace.Load(build_callback, remapping_materials_callback);
         Terrain.Load(name().c_str(), ObjectSpace);
     });
-    g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
-    g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 
     // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
     if (m_game)
@@ -244,7 +242,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 
     // Query objects
     Fvector bb_size = {range, range, range};
-    g_pGamePersistent->SpatialSpace.q_box(snd_ER, 0, STYPE_REACTTOSOUND, snd_position, bb_size);
+    g_pGamePersistent->SpatialSpace.q_box(snd_ER, STYPE_REACTTOSOUND, snd_position, bb_size);
 
     // Iterate
     for (auto& it : snd_ER)

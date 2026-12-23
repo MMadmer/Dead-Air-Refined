@@ -6,10 +6,8 @@ target_sources_grouped(
     FILES
     ISpatial.cpp
     ISpatial.h
-    ISpatial_q_box.cpp
-    ISpatial_q_frustum.cpp
-    ISpatial_q_ray.cpp
-    ISpatial_verify.cpp
+    SpatialIndex.cpp
+    SpatialIndex.h
     xr_area.cpp
     xr_area.h
     xr_area_query.cpp

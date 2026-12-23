@@ -546,7 +546,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
             CForm = xr_new<CCF_Skeleton>(this);
         }
     }
-    R_ASSERT(spatial.space);
     spatial_register();
     if (register_schedule())
         shedule_register();
@@ -886,7 +885,7 @@ void CGameObject::spatial_update(float eps_P, float eps_R)
     }
     else
     {
-        if (spatial.node_ptr)
+        if (spatial_registered())
         {
             // Object registered!
             if (!fsimilar(Radius(), spatial.sphere.R, eps_R))
@@ -1364,7 +1363,7 @@ void CGameObject::UpdateCL()
     if (Device.dwFrame == dbg_update_cl)
         xrDebug::Fatal(DEBUG_INFO, "'UpdateCL' called twice per frame for %s", cName().c_str());
     dbg_update_cl = Device.dwFrame;
-    if (Parent && spatial.node_ptr)
+    if (Parent && spatial_registered())
         xrDebug::Fatal(DEBUG_INFO, "Object %s has parent but is still registered inside spatial DB", cName().c_str());
     if (!CForm && (spatial.type & STYPE_COLLIDEABLE))
         xrDebug::Fatal(DEBUG_INFO, "Object %s registered as 'collidable' but has no collidable model", cName().c_str());
