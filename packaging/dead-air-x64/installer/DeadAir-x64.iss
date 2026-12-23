@@ -1399,6 +1399,23 @@ begin
 end;
 #endif
 
+#ifndef MaintenanceOnly
+// Every managed file is this version's now: a journal an interrupted update left would make the game
+// put the files from before that update back over them.
+procedure ForgetInterruptedUpdate;
+var
+  Control: String;
+  Name: AnsiString;
+begin
+  Control := ExpandConstant('{app}\.dead-air-x64\');
+  if not LoadStringFromFile(Control + 'update-journal.txt', Name) then
+    exit;
+  DeleteFile(Control + 'update-journal.txt');
+  if (Name <> '') and (Name <> '.') and (Name <> '..') and (Pos('\', String(Name)) = 0) and (Pos('/', String(Name)) = 0) then
+    DelTree(Control + 'backups\' + String(Name), True, True, True);
+end;
+#endif
+
 procedure CurStepChanged(CurrentStep: TSetupStep);
 var
   ImagePath: String;
@@ -1413,6 +1430,8 @@ begin
   WizardForm.WizardSmallBitmapImage.PngImage.SaveToFile(ImagePath);
 
 #ifndef MaintenanceOnly
+  ForgetInterruptedUpdate;
+
   // The payload is installed, so .dead-air-x64\content-manifest.txt is now this version's.
   // Move the downloaded bundles into database\ and clear the latch.
   //

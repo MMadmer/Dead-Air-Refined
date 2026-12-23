@@ -31,6 +31,8 @@ target_sources(xrContentSync PRIVATE
     ImagePatch.h
     RangeStore.cpp
     RangeStore.h
+    UpdateJournal.cpp
+    UpdateJournal.h
     UpdatePack.cpp
     UpdatePack.h
 )

@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $work = Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Out))) "updater"
 $sync = "ContentChunks", "ContentCommit", "ContentDownload", "ContentHash", "ContentManifest", "ContentResolver", "ContentState",
-    "HttpClient", "ImagePatch", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
+    "HttpClient", "ImagePatch", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
 $zlib = "adler32.c", "crc32.c", "inflate.c", "inffast.c", "inftrees.c", "zutil.c", "contrib\minizip\ioapi.c",
     "contrib\minizip\iowin32.c", "contrib\minizip\unzip.c" | ForEach-Object { "Externals\zlib\$_" }
 $zstd = Get-ChildItem -Path (Join-Path $root "Externals\zstd\common"), (Join-Path $root "Externals\zstd\decompress") -Filter *.c |

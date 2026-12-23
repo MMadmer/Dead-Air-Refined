@@ -254,15 +254,21 @@ content, and a mod must not be able to grant itself a content opt-out.
 The game copies the external updater into the version-specific cache and exits.
 The updater then:
 
-1. waits for the game process to finish;
+1. waits for the game process to finish, and puts back what an update before
+   this one left half done (*One step or none* below);
 2. validates the downloaded archive and every entry in `update-manifest.txt`;
 3. rejects absolute paths, parent traversal, duplicate paths, more than 1024
    files and more than 1 GiB of expanded size;
-4. takes a `refined-version` snapshot of the managed file set;
+4. takes a `refined-version` snapshot of the managed file set - hard links, as
+   files are only ever replaced by a rename; copies on a volume without them and
+   for the service folder, whose files the maintenance program writes in place -
+   and writes the journal that names it;
 5. applies the payload with atomic file replacement, then deletes the files in
-   the snapshot scope that the incoming manifest does not name;
+   the snapshot scope that the incoming manifest does not name, and the folders
+   they were the last ones in;
 6. refreshes the installed maintenance program and uninstaller metadata;
-7. commits content, when the command line carried `--content-commit`;
+7. deletes the journal: the update is done; commits content, when the command
+   line carried `--content-commit`;
 8. deletes the snapshot;
 9. starts a cleanup instance, removes the downloaded cache and restarts the
    original game command line. The cache holds programs that ran a moment
@@ -281,6 +287,25 @@ fails, the saved snapshot is restored. On success the snapshot is deleted. It
 is the transaction rollback for this one update — not a retained version and
 not a rollback target. Nothing read it afterwards and nothing pruned it, so
 `backups\` used to grow by the whole managed set on every single update.
+
+### One step or none
+
+An installation is of one version at any moment a program may start from it, a
+crash and a power cut included. Before the first file changes, the updater writes
+`.dead-air-x64\update-journal.txt` through to the disk: the name of the snapshot
+under `backups\`. It removes the journal when the last file is in place. The game
+looks for it before it reads anything else (`UpdateJournal`, called first in
+`entry_point`): a journal means the files are of two versions, so it starts
+the updater out of `update-cache\recovery` with `--recover` and leaves. The updater
+puts the snapshot back, one rename a file, removes the files the new version had
+added, deletes the journal and starts the game again; a recovery that is cut off
+as well is simply done again. While an updater works it holds the mutex
+`Local\DeadAirRefined.Update`, and a game started meanwhile leaves without a word.
+`Setup.exe` puts every managed file in place itself and deletes the journal with
+its snapshot.
+
+An update applied by the updater of an older version has no journal and behaves as
+that version did.
 
 Content bundles are never inside that snapshot. `create_backup` strips every
 bundle-shaped name out of the managed list before it copies anything, because
@@ -504,6 +529,13 @@ QA scripts, all under `tools/qa`:
   healthy connection never reaches; every request is logged with its range and
   the bytes sent, which is how a test measures a delta. The tests build it from
   source;
+- `test_update_pack.py` takes made-up releases with their packs through the
+  client's own code (`GrizzlyDelta --update`), the release mock and the real
+  updater, without the game: a patch, a chain, chunks, a pack that is missing,
+  damaged or gone, a line that drops, an address that expires, a server without
+  ranges, a client killed in the middle; then the update applied, cut off and
+  recovered, and rolled back over a file in use. It measures the bytes the mock
+  sent and runs in two minutes;
 - `Test-UpdateDelta.ps1` takes the real game and the real updater through an
   update delta on a rig built from the worktree: a release whose full archive
   differs from the rig by three files, found with `-qa_update`, taken with
@@ -529,13 +561,6 @@ QA scripts, all under `tools/qa`:
   flipped data byte, stale and unrecognised leftovers that must not block play,
   a missing manifest that must land in recovery rather than silence, and a
   leftover latch on an intact install that has to clear itself;
-- `test_update_pack.py` takes made-up releases with their packs through the
-  client's own code (`GrizzlyDelta --update`), the release mock and the real
-  updater, without the game: a patch, a chain, chunks, a pack that is missing,
-  damaged or gone, a line that drops, an address that expires, a server without
-  ranges, a client killed in the middle; then the update applied, cut off and
-  recovered, and rolled back over a file in use. It measures the bytes the mock
-  sent and runs in two minutes;
 - `Run-ContentProbe.ps1` is the single-boot probe those cases are built on. It
   appends console commands to `user.ltx`, which is also the path the play gate
   has to survive;
