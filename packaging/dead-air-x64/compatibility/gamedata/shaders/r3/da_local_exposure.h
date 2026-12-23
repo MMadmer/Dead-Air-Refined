@@ -2,6 +2,8 @@
 #ifndef DA_LOCAL_EXPOSURE_H
 #define DA_LOCAL_EXPOSURE_H
 
+
+#include "da_light_units.h"
 // The local exposure: a dark room and the bright doorway of the same frame each at a gentler exposure of its own. The
 // maps are a 90-line picture of the frame's log2 luminance and its square, blurred (r4_rendertarget_phase_da_local_exposure.cpp);
 // from the two a pixel takes its surroundings' brightness the way a guided filter does: where the surroundings are one
@@ -14,7 +16,7 @@ Texture2D s_da_lexp_mean;
 // The logarithm is stored round zero: the variance is a difference of two nearly equal halves.
 #define DA_LEXP_BIAS 4.0f
 
-float da_lexp_log(float3 c) { return log2(max(dot(c, LUMINANCE_VECTOR), 1.0f / 512.0f)) + DA_LEXP_BIAS; }
+float da_lexp_log(float3 c) { return log2(max(dot(c, DA_LUMINANCE), 1.0f / 512.0f)) + DA_LEXP_BIAS; }
 
 // The maps' passes: xy - one texel of the map in uv (the blur: along its axis), z - this frame's share of the mean.
 uniform float4 da_lexp_step;

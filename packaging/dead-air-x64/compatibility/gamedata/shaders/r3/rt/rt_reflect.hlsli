@@ -77,7 +77,7 @@ float3 rf_hit_lamps( float3 p, float3 n, float cone, float u )
 	{
 		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
 		sum += c;
-		total += dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
+		total += dot( c, DA_LUMINANCE );
 	}
 	[branch] if ( total <= 1e-5f )
 		return 0.0f;
@@ -89,7 +89,7 @@ float3 rf_hit_lamps( float3 p, float3 n, float cone, float u )
 	[loop] for ( uint j = 0u; j < count; ++j )
 	{
 		const float3 c = rt_lamp_light( lights.light[ j ], p, n, lights.falloff );
-		const float w = dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
+		const float w = dot( c, DA_LUMINANCE );
 		[branch] if ( w > 0.0f )
 		{
 			chosen = j;

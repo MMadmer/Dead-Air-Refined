@@ -1,5 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_light_units.h"
 #include "da_dither.h"
 
 // Copyright (c) 2026 Grizzly
@@ -34,7 +35,7 @@ struct fo
 
 float da_wmark_cover( float4 t )
 {
-	const float lum = dot( t.rgb, LUMINANCE_VECTOR );
+	const float lum = dot( t.rgb, DA_LUMINANCE );
 	return t.a * saturate( abs( lum * 2.0f - 1.0f ) * 3.0f );
 }
 

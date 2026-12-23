@@ -2,6 +2,8 @@
 #ifndef DA_NIGHT_VISION_H
 #define DA_NIGHT_VISION_H
 
+
+#include "da_light_units.h"
 // The night vision (xrEngine/NightVision.h). The amplification is not here: it is in the exposure
 // (bloom_luminance_3.ps), so the dark of the scene is lifted before the first tone curve and the scene's target, and the
 // exposure meter is the tube's automatic brightness control. This is the tube: what the phosphor screen makes of the
@@ -55,7 +57,7 @@ float3 da_night_vision(float3 c, float3 glow, float2 uv)
 	const float2 f = frac(at);
 	const float h = lerp(lerp(da_nv_hash(cell, da_nv2.z), da_nv_hash(cell + int2(1, 0), da_nv2.z), f.x),
 		lerp(da_nv_hash(cell + int2(0, 1), da_nv2.z), da_nv_hash(cell + int2(1, 1), da_nv2.z), f.x), f.y);
-	const float light = dot(tube, LUMINANCE_VECTOR);
+	const float light = dot(tube, DA_LUMINANCE);
 	const float grain = (h * h * 1.5f - 0.44f) * da_nv0.z * (1.0f + da_nv2.y) * (0.07f * sqrt(light * gain) + 0.003f * gain);
 
 	// The image circle: darker towards the corners, and the faint light of the screen's own rim over that.

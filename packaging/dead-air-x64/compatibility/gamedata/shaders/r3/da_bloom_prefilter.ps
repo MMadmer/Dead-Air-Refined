@@ -1,5 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_light_units.h"
 #include "da_bloom.h"
 
 // The bloom's bright pass at half the render size (da_bloom.h). The light is the exposed HDR of combine_1's second
@@ -43,7 +44,7 @@ float3 da_bloom_uncurve(float3 t)
 // da_tonemap_params.z; the grade is left as it is, because what the forward passes draw is mostly not graded.
 float3 da_bloom_untonemap(float3 t)
 {
-	const float l = dot(t, float3(0.2126f, 0.7152f, 0.0722f));
+	const float l = dot(t, DA_LUMINANCE);
 	return lerp(da_bloom_uncurve(t), t * (da_bloom_uncurve(l.xxx).x / max(l, 1e-4f)), saturate(da_tonemap_params.z));
 }
 
@@ -82,7 +83,7 @@ out_bloom main(v2p I)
 		// The centre last; FXC refuses even an unread index past the ring.
 		const float2 o = da_bloom_ring[min(i, 3)] * (i < 4 ? 1.0f : 0.0f);
 		const float3 c = da_bloom_knee_of(da_bloom_light(I.tc0 + o * da_bloom_src.xy));
-		const float w = 1.0f / (1.0f + dot(c, LUMINANCE_VECTOR));
+		const float w = 1.0f / (1.0f + dot(c, DA_LUMINANCE));
 		sum += c * w;
 		total += w;
 		const float3 k = da_bloom_compress(c);

@@ -170,7 +170,7 @@ Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da
    albedo alpha (mip from a ray cone). Hit resolve, shared with the glossy rays (`rt/rt_reflect.hlsli`):
    - **On-screen reuse**: a screen-space march short of the traced hit; a hit the frame shows (8-pixel edge margin,
      depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
-   - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * N.L *` its own shadow ray (from Medium) and
+   - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * DA_LIGHT_DIFFUSE * N.L *` its own shadow ray (from Medium) and
      the clouds' shadow (3.13), the lamps of 3.15, ambient = hemi x `L_hemi_color` + `L_ambient`, emissive materials
      added; then the combine_1 fog (camera to hit) and tonemap with the current exposure, so both paths are in the
      same LDR space.

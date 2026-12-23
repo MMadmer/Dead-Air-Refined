@@ -7,6 +7,7 @@
 // passes share. Every pass declares its own constants (b0), inputs (t0-t15) and outputs (u0-u7).
 
 #include "gbuffer_pack.h"
+#include "da_light_units.h"
 #include "da_sampling.h"
 
 // Static world, trees and moving objects, split by what may cast which shadow (raytracing.md 3.3).
