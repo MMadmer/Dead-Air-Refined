@@ -25,7 +25,6 @@ function(xray_add_imported_shared_library target import_library runtime_library)
 endfunction()
 
 xray_add_imported_shared_library(OpenAL::OpenAL OpenAL32.lib OpenAL32.dll)
-xray_add_imported_static_library(JPEG::JPEG jpeg-static.lib jpeg-static-debug.lib)
 xray_add_imported_static_library(LZO::LZO lzo.lib lzo.lib)
 xray_add_imported_static_library(Ogg::Ogg libogg_static.lib libogg_static.lib)
 xray_add_imported_static_library(Theora::Theora libtheora_static.lib libtheora_static.lib)

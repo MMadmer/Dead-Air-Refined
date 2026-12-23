@@ -51,7 +51,7 @@ bool CRender::sun_cascades_this_frame() const
     return u_diffuse2s(c.x * ps_r2_sun_lumscale, c.y * ps_r2_sun_lumscale, c.z * ps_r2_sun_lumscale) > EPS;
 }
 
-void flush_gamesave_screenshots();
+void flush_screenshots();
 
 CRender RImplementation;
 
@@ -816,7 +816,7 @@ void CRender::CaptureMenuFrame() { da_menu_frame_request(); }
 
 void CRender::destroy()
 {
-    flush_gamesave_screenshots();
+    flush_screenshots();
     da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
@@ -952,7 +952,7 @@ void CRender::OnFrame()
     // The whole mip chains loaded since are swapped in, those idle for long give way to their tails.
     da_texture_stream_frame();
 
-    ProcessGamesaveScreenshots();
+    ProcessScreenshots();
     VideoCaptureTick();
 
     Models->DeleteQueue();

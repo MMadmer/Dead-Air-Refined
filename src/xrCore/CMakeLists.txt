@@ -362,9 +362,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Media"
     FILES
-    Media/Image.cpp
-    Media/Image.hpp
-    Media/ImageJPEG.cpp
 )
 
 target_sources_grouped(
@@ -483,7 +480,6 @@ target_link_libraries(xrCore
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
-    JPEG::JPEG
     LZO::LZO
     bcrypt
 )

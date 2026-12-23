@@ -399,8 +399,6 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
-    xrImage_Resampler.cpp
-    xrImage_Resampler.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp
