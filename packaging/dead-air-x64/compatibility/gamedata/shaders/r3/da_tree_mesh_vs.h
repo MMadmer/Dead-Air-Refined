@@ -140,7 +140,7 @@ void	tree_mesh_move	(inout float3 q, inout float3 n, inout float3 t, shrub_inst 
 {
 	[branch] if (I.tree)
 	{
-		q = shrub_tree_sway(tree_mesh_limb(q, I, word, prev), I, h, prev, (prev ? I.motors >> 8 : I.motors) & 0xFFu);
+		q = shrub_tree_sway(tree_mesh_limb(q, I, word, prev), I, h, prev, shrub_motors(I, prev));
 		return;
 	}
 	const plant_bend B = plant_bend_of(I, word, prev);

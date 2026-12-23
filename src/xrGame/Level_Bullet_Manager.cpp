@@ -16,7 +16,6 @@
 #include "mt_config.h"
 
 #include "xrUICore/UIQuads.h"
-#include "Include/xrRender/Kinematics.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -104,68 +103,78 @@ void CBulletManager::Clear()
     m_tracers_ready = false;
 }
 
-void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
-    float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
-    const CCartridge& cartridge, float const air_resistance_factor, bool AimBullet, int iShotNum /*= 0*/, float late /*= 0.f*/)
+CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
 {
     // Always called in Primary thread
     VERIFY(m_thread_id == std::this_thread::get_id());
-    VERIFY(u16(-1) != cartridge.bullet_material_idx);
-    VERIFY(starting_speed > 0.f && direction.magnitude() > 0.f);
+    VERIFY(u16(-1) != volley.cartridge.bullet_material_idx);
+    VERIFY(volley.speed > 0.f);
 
-    SBullet& bullet = m_Bullets.emplace_back();
+    const CCartridge& cartridge = volley.cartridge;
+    SLaunch launch;
+    SBullet& bullet = launch.bullet;
 
     SShot& shot = bullet.shot;
-    shot.id = ++m_next_id;
-    shot.parent_id = sender_id;
-    shot.weapon_id = sendersweapon_id;
+    shot.volley = m_next_id + 1;
+    shot.parent_id = volley.parent_id;
+    shot.weapon_id = volley.weapon_id;
     shot.material_idx = cartridge.bullet_material_idx;
     shot.color_id = cartridge.param_s.u8ColorID;
     // A belt of one tracer to four plain rounds shows every fifth.
     shot.tracer = cartridge.m_flags.test(CCartridge::cfTracer) &&
-        (!cartridge.m_flags.test(CCartridge::cf4to1Tracer) || iShotNum % 5 == 0);
+        (!cartridge.m_flags.test(CCartridge::cf4to1Tracer) || volley.number % 5 == 0);
     shot.explosive = cartridge.m_flags.test(CCartridge::cfExplosive);
-    shot.aimed = AimBullet;
-    shot.hit_type = e_hit_type;
-    shot.power = power * cartridge.param_s.kHit;
-    shot.impulse = impulse * cartridge.param_s.kImpulse;
+    shot.hit_type = volley.hit_type;
+    shot.power = volley.power * cartridge.param_s.kHit;
+    shot.impulse = volley.impulse * cartridge.param_s.kImpulse;
     shot.wallmark_size = cartridge.param_s.fWallmarkSize;
 
     bullet.bullet.armor_piercing = cartridge.param_s.kAP;
     bullet.bullet.beam = cartridge.m_flags.test(CCartridge::cfMagneticBeam);
-    bullet.bullet.beam_wear = cartridge.param_s.kAirRes * air_resistance_factor;
+    bullet.bullet.beam_wear = cartridge.param_s.kAirRes * volley.air_resistance;
     bullet.bullet.may_bounce = cartridge.m_flags.test(CCartridge::cfRicochet);
 
-    bullet.random = RandomStream(m_seed, shot.id);
-    bullet.late = late;
-    bullet.max_speed = starting_speed;
-    bullet.max_dist = maximum_distance * cartridge.param_s.kDist;
+    bullet.late = volley.late;
+    bullet.position = bullet.tracer_start = volley.position;
+    bullet.max_speed = volley.speed;
+    bullet.max_dist = volley.max_dist * cartridge.param_s.kDist;
 
     // The wind this shot drifts by, decided at the muzzle: the local field at chest height
     // scaled by how exposed the shooter's spot is. Sheltered means no drift, exactly as the
     // grenade thrown from the same spot.
-    const env::WindFrame& air = env::frame().wind;
-    bullet.flight.wind.mul(air.At(position, 1.5f), air.Exposure(position));
+    bullet.flight.wind.mul(env::frame().wind.At(volley.position, 1.5f), env::frame().WindExposure(volley.position));
     bullet.flight.gravity = m_fGravityConst;
     bullet.flight.drag = m_fAirResistanceK;
-    Restart(bullet, position, Fvector().normalize(direction), starting_speed);
-    bullet.tracer_start = position;
 
     // The chance of a bullet to hit the actor falls from the muzzle to hit_probability_max_dist, down to the weapon's own
     // for the difficulty; a shot of no weapon has the actor's at any distance.
     if (g_actor)
     {
-        const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(Level().Objects.net_Find(sender_id));
-        const CWeapon* weapon = smart_cast<const CWeapon*>(Level().Objects.net_Find(sendersweapon_id));
+        const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(Level().Objects.net_Find(volley.parent_id));
+        const CWeapon* weapon = smart_cast<const CWeapon*>(Level().Objects.net_Find(volley.weapon_id));
         const float skill = stalker ? stalker->SpecificCharacter().hit_probability_factor() : 1.f;
-        bullet.luck = bullet.random.unit();
         bullet.far_chance = skill * (weapon ? weapon->hit_probability() : g_actor->HitProbability());
         bullet.near_chance = weapon ? skill : bullet.far_chance;
     }
 
     // Every shot shivers the plants along its trace. Near the camera alone: the trace is a detail of metres.
-    if (position.distance_to_sqr(Device.vCameraPosition) < 50.f * 50.f)
-        g_pGamePersistent->Environment().wind.Shot(position, direction, std::min(maximum_distance, 25.f), 0.5f);
+    if (volley.position.distance_to_sqr(Device.vCameraPosition) < 50.f * 50.f)
+        launch.shiver = std::min(volley.max_dist, 25.f);
+    return launch;
+}
+
+void CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, bool aimed)
+{
+    VERIFY(direction.magnitude() > 0.f);
+    SBullet& bullet = m_Bullets.emplace_back(launch.bullet);
+    bullet.shot.id = ++m_next_id;
+    bullet.shot.aimed = aimed;
+    bullet.random = RandomStream(m_seed, bullet.shot.id);
+    bullet.luck = bullet.random.unit();
+    Restart(bullet, bullet.position, Fvector().normalize(direction), bullet.max_speed);
+
+    if (launch.shiver > 0.f)
+        g_pGamePersistent->Environment().wind.Shot(bullet.position, direction, launch.shiver, 0.5f);
 }
 
 void CBulletManager::Restart(SBullet& bullet, const Fvector& position, const Fvector& direction, float speed)
@@ -400,28 +409,40 @@ void CBulletManager::CommitEvents() // @ the start of frame
     if (m_Impacts.size() > 1000)
         Msg("! too many bullets during single frame: %u", u32(m_Impacts.size()));
 
+    m_shown.clear();
+    for (const SWhine& whine : m_Whines)
+        m_shown.push_back({ whine.point, whine.volley, 0, whine.person_id });
+    const combat::ImpactShow* show = m_show.arrange(m_shown).data();
     for (const SWhine& whine : m_Whines)
     {
-        if (m_WhineSounds.empty() || whine.hit_type != ALife::eHitTypeFireWound)
-            continue;
-        ref_sound sound = m_WhineSounds[::Random.randI(0, m_WhineSounds.size())];
-        sound.play_at_pos(Level().Objects.net_Find(whine.parent_id), whine.point);
+        const float loudness = show++->loudness;
+        if (loudness > 0.f && !m_WhineSounds.empty() && whine.hit_type == ALife::eHitTypeFireWound)
+            PlaySoundAt(m_WhineSounds[::Random.randI(0, m_WhineSounds.size())], whine.parent_id, whine.point, loudness);
     }
     m_Whines.clear();
 
+    m_shown.clear();
     for (const SImpact& impact : m_Impacts)
     {
-        if (impact.outcome == combat::Outcome::bounced)
-            PlayRicochetSound(impact);
+        const u32 matter = u32(impact.shot.material_idx) << 17 ^ u32(impact.material) << 1 ^
+            u32(impact.outcome == combat::Outcome::bounced);
+        m_shown.push_back({ impact.point, impact.shot.volley, matter, impact.object_id });
+    }
+    show = m_show.arrange(m_shown).data();
+    for (const SImpact& impact : m_Impacts)
+    {
+        if (impact.outcome == combat::Outcome::bounced && show->loudness > 0.f)
+            PlayRicochetSound(impact, show->loudness);
 
         if (impact.object_id == u16(-1))
         {
-            FireShotmark(impact, nullptr);
+            FireShotmark(impact, nullptr, *show);
             // the channel it bored through the snow over the ground it struck
             da_snow_deform_bullet(impact.point, impact.direction, impact.shot.wallmark_size);
         }
         else if (IGameObject* object = Level().Objects.net_Find(impact.object_id))
-            ObjectHit(impact, *object);
+            ObjectHit(impact, *object, *show);
+        ++show;
 
 #ifdef DEBUG
         extern xr_vector<Fvector> g_hit[];

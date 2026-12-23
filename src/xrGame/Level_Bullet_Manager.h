@@ -11,11 +11,13 @@
 #include "xrCommon/xr_vector.h"
 #include "xrSound/Sound.h"
 #include "combat/Ballistics.h"
+#include "combat/Volley.h"
 
 // What a shot is from the muzzle to the end: what the thing it strikes is told of it.
 struct SShot
 {
     u32 id{};
+    u32 volley{}; // the first bullet of those that left with it
     u16 parent_id{}; // who fired
     u16 weapon_id{};
     u16 material_idx{};
@@ -67,6 +69,24 @@ struct SBullet
     // The last people it has flown past.
     u16 missed[4]{ u16(-1), u16(-1), u16(-1), u16(-1) };
     u8 missed_next{};
+};
+
+// What leaves one place at one moment: a bullet, the pellets of a load, the fragments of a blast.
+struct SVolley
+{
+    Fvector position;
+    const CCartridge& cartridge;
+    float speed{};
+    float power{};
+    float impulse{};
+    float max_dist{};
+    u16 parent_id{}; // who fired
+    u16 weapon_id{};
+    ALife::EHitType hit_type{ ALife::eHitTypeFireWound };
+    float air_resistance{ 1.f };
+    u32 aimed{}; // how many of the first ones the aim was held for
+    int number{}; // of the shot in the magazine
+    float late{}; // by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age)
 };
 
 class CLevel;
@@ -126,8 +146,17 @@ class CBulletManager
     struct SWhine
     {
         Fvector point;
+        u32 volley;
         u16 parent_id;
+        u16 person_id;
         ALife::EHitType hit_type;
+    };
+
+    // What the bullets of a volley have in common.
+    struct SLaunch
+    {
+        SBullet bullet;
+        float shiver{}; // how far along the trace the plants shiver
     };
 
     struct STracerPiece
@@ -148,6 +177,10 @@ protected:
     xr_vector<SBullet> m_Bullets;
     xr_vector<SImpact> m_Impacts;
     xr_vector<SWhine> m_Whines;
+
+    // How a volley's impacts and whines are shown together.
+    xr_vector<combat::VolleyImpact> m_shown;
+    combat::VolleyShow m_show;
 
     // The job writes the pieces of the next frame while this frame's are drawn.
     xr_vector<STracerPiece> m_tracer_pieces;
@@ -191,6 +224,9 @@ protected:
     float m_fTracerLengthMin;
 
 protected:
+    SLaunch Prepare(const SVolley& volley);
+    void Launch(const SLaunch& launch, const Fvector& direction, bool aimed);
+
     // The flight of the bullets, run by the job.
     void UpdateWorkload();
     // Returns whether the bullet goes on.
@@ -216,11 +252,12 @@ protected:
         const Fvector& normal, u16 object_id, int element, u16 material, combat::Outcome outcome);
 
     // What the impacts do, on the game's thread.
-    void PlayRicochetSound(const SImpact& impact);
+    static void PlaySoundAt(ref_sound sound, u16 parent_id, const Fvector& point, float loudness);
+    void PlayRicochetSound(const SImpact& impact, float loudness);
     void PlayExplodePS(const Fmatrix& xf);
-    void ObjectHit(const SImpact& impact, IGameObject& object);
+    void ObjectHit(const SImpact& impact, IGameObject& object, const combat::ImpactShow& show);
     //отметка на пораженном объекте
-    void FireShotmark(const SImpact& impact, IGameObject* object, bool ShowMark = true);
+    void FireShotmark(const SImpact& impact, IGameObject* object, const combat::ImpactShow& show, bool ShowMark = true);
 
 public:
     CBulletManager();
@@ -228,11 +265,14 @@ public:
 
     void Load();
     void Clear();
-    // `late`: by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age).
-    void AddBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power, float impulse,
-        u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
-        const CCartridge& cartridge, float const air_resistance_factor, bool AimBullet = false, int iShotNum = 0,
-        float late = 0.f);
+    // `direction(i)` is the way the bullet `i` of the volley goes.
+    template <class Direction>
+    void AddBullets(const SVolley& volley, u32 count, Direction&& direction)
+    {
+        const SLaunch launch = Prepare(volley);
+        for (u32 i = 0; i < count; ++i)
+            Launch(launch, direction(i), i < volley.aimed);
+    }
 
     void CommitEvents(); // @ the start of frame
     void CommitRenderSet(); // @ the end of frame

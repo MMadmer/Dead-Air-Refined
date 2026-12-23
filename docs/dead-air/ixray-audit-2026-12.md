@@ -126,6 +126,7 @@ Ordered by value. All were found by reading; none was reproduced in the game.
 - Possible way to it: `CAI_Stalker::UpdateCL` queues `update_object_handler` to a worker (`xrGame\ai\stalker\ai_stalker.cpp:770-781`; `mtObjectHandler` is on by default, `xrGame\console_commands.cpp:167`).
 - Effect: a rare crash or a damaged list of blends.
 - Fix: the same lock in these functions; it is recursive. An hour, and a look at the cost under the profiler. Risk low.
+- State: a skeleton has a lock of its own (`CKinematics::m_pose_lock`), and every function that starts, stops, advances or poses a motion takes it; there is no lock of all skeletons.
 - Confidence: the missing locks are verified. That the worker really starts a cycle on a visual being drawn is an inference; no crash report was matched with it.
 
 #### C6. A ray against a character takes the first triangle of the bone, not the nearest

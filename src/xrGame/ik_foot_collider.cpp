@@ -55,21 +55,11 @@ bool ignore_static_tri(int tri)
     return ignore_tri(*triangle);
 }
 
-IC bool ignore_object(IGameObject* O)
+// A foot steps on no living body, and on none that was: they are left out before their collision is asked, which would
+// pose them, and two that stand close would each wait for the pose of the other.
+static bool underfoot(const collide::ray_defs&, IGameObject* O, void*)
 {
-    VERIFY(O);
-    if (static_cast<CGameObject*>(O)
-            ->cast_entity_alive() /*&& static_cast<CGameObject*>( O )->cast_entity_alive()->g_Alive() */)
-        return true;
-    return false;
-}
-
-IC bool ignore_result(collide::rq_result& R)
-{
-    if (R.O)
-        return ignore_object(R.O);
-    else
-        return ignore_static_tri(R.element);
+    return !static_cast<CGameObject*>(O)->cast_entity_alive();
 }
 
 IC void tri_plane(const Fvector& v0, const Fvector& v1, const Fvector& v2, Fplane& p)
@@ -127,9 +117,6 @@ IC bool get_plane_dynamic(ik_pick_result& r, Fvector& next_pos, float& next_rang
     next_pos.add(pos, Fvector().mul(pick_v, R.range + EPS_L));
     next_range = pick_dist - R.range - EPS_L;
 
-    if (ignore_object(R.O))
-        return false;
-
     IRenderVisual* V = R.O->Visual();
     if (V)
     {
@@ -172,12 +159,21 @@ bool Pick(ik_pick_result& r, const ik_pick_query& q, IGameObject* ignore_object)
     VERIFY(q.is_valid());
 
     float range = q.range();
+    const auto nearest = [&](const Fvector& from, collide::rq_result& hit)
+    {
+        thread_local collide::rq_results hits;
+        const collide::ray_defs ray(from, q.dir(), range, CDB::OPT_ONLYNEAREST | CDB::OPT_CULL, collide::rqtBoth);
+        if (!g_pGameLevel->ObjectSpace.RayQuery(hits, ray, nullptr, nullptr, &underfoot, ignore_object))
+            return false;
+        hit = *hits.r_begin();
+        return true;
+    };
 
     collide::rq_result R;
     bool collided = false;
     Fvector pos = q.pos();
 
-    while (g_pGameLevel->ObjectSpace.RayPick(pos, q.dir(), range, collide::rqtBoth, R, ignore_object))
+    while (nearest(pos, R))
     {
         Fvector next_pos = pos;
         float next_range = range;

@@ -204,7 +204,8 @@ struct DaRtLampFrame
 // The reach of a lamp's own fixture its shadow rays stop short of, metres; for a lamp the stock lit unshadowed (placed
 // knowing nothing would shadow it, often sunk into its ceiling or wall) a share of its range, to a ceiling.
 constexpr float kLampFixture = 0.15f, kLampFixtureUnshadowed = 0.06f, kLampFixtureMax = 0.6f;
-// The world cache of the traced light (raytracing.md 3.15): a written cell's new share, the frames an unwritten one lives.
+// The world cache of the traced light (raytracing.md 3.15): the most of a settled cell a frame replaces, the frames an
+// unwritten one lives.
 constexpr float kCacheBlend = 0.15f, kCacheLife = 300.f;
 
 // The global illumination (raytracing.md 3.11): the glow of an emissive hit, the history clip in sigmas, the least alpha, the least share of a pixel's own fresh sample,
@@ -842,7 +843,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     c.gi2.set(tier.gi_foliage ? kGiCanopy : 1.f, kGiCanopyReach, 0.f, 0.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
     // The world cache of the traced light (raytracing.md 3.15): cleared when made and for every new scene, else written by
-    // this pass's pixels and resolved after it.
+    // this pass's rays and pixels and resolved after it.
     const bool cache = rt->gi_cache && tier.gi_cache && g_rt_passes.gi_cache;
     // A pause of the global illumination (switched off, a quality without the cache, a cut) leaves cells of another
     // light: they go too.
@@ -850,8 +851,8 @@ void da_rt_gi_pass(CBackend& cmd_list)
         da_history_reset());
     if (cache_clear)
         rt->gi_cache_clear = true;
-    // z: the pass writes the cache.
-    c.gi2.z = cache ? 1.f : 0.f;
+    // z: the hits the screen does not show feed the cache.
+    c.gi2.z = cache && !cache_clear ? 1.f : 0.f;
     gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
     gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
     gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
@@ -860,7 +861,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         accumulated ? da_rt_srv(t.rt_Color) : nullptr};
     da_rt_bind_lights(c.lights, trace_in, rt);
     c.lights.cache[0] = cache && !cache_clear ? 1u : 0u;
-    gvk::UnorderedAccessView* trace_out[2] = {rt->gi_raw->pUAView, rt->gi_z->pUAView};
+    gvk::UnorderedAccessView* trace_out[3] = {rt->gi_raw->pUAView, rt->gi_z->pUAView, cache ? rt->gi_cache_uav : nullptr};
 
     DaRtGiTemporalConstants tc{};
     tc.view = da_rt_view(history ? kViewHistoryValid : 0u);
@@ -911,7 +912,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         d.inputs = trace_in.data();
         d.input_count = da_rt_max_inputs;
         d.outputs = trace_out;
-        d.output_count = 2;
+        d.output_count = 3;
         for (u32 i = 0; i < da_rt_max_tables; ++i)
             d.tables[i] = scene.tables[i];
         d.raw_output = cache ? da_rt_cache_address(rt) : 0;
@@ -921,7 +922,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
             CGpuTimerScope part(CGpuTimers::RtGiTrace);
             done = section.dispatch(d);
         }
-        // The trace read the cache; the temporal pass adds the frame's light to it.
+        // The trace read the cache and added its hits' light; the temporal pass adds the pixels'.
         if (cache)
             section.barrier();
         DaRtDispatch u;
