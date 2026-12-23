@@ -652,7 +652,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   to 48 MB the emptiest such block, at most half full, is emptied: its chains are loaded again into the other blocks'
   holes - never into a new block or system memory, and only when a fit of every one of them was found first - and the
   empty block goes back to the driver (`StreamedEvacuation`). The census lists the blocks by kind.
-- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_season`): a picture texture whose
+- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_file`): a picture texture whose
   file the season moves is loaded on the stream's workers - its new tail and the level that was bound - and takes the
   old file's place between frames; the old season is drawn until then, the old file goes with the swap, and the
   temporal history starts over. The stream loads nothing else for it meanwhile; a consumer that needs its whole chain
