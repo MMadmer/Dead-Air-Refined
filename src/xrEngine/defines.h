@@ -32,11 +32,6 @@ enum
     rsDrawDetails           = (1ul << 13ul),
     rsDrawParticles         = (1ul << 14ul),
 
-    mtSound                 = (1ul << 15ul),
-    mtPhysics               = (1ul << 16ul),
-    mtNetwork               = (1ul << 17ul),
-    mtParticles             = (1ul << 18ul),
-
     // 20-32 bit - reserved to Editor
 };
 

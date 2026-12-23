@@ -229,7 +229,7 @@ private:
     void p_free(Particle* P);
 
     // Some methods
-    // wind_v: the wind at the eye this frame (CEnvironment::WindAt), the drop's line is solved on it.
+    // wind_v: the wind at the eye this frame (env::frame().wind), the drop's line is solved on it.
     void Born(Item& dest, float radius, const Fvector& wind_v);
     void Hit(Fvector& pos);
     bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt);

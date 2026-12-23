@@ -19,6 +19,7 @@
 #include "UIMap.h"
 
 #include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/UIQuads.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -86,9 +87,12 @@ void draw_shape(const Frect& abs, float radius, u32 color, float ring_w)
     const float ring = ring_w > 0.f ? _max(1.f, UI().ClientToScreenScaledY(ring_w)) : 0.f;
     const u32 segments = rad < 1.f ? 0 : u32(clampr(rad * 0.5f, 3.f, 12.f));
 
-    // outline of a rounded rect inset by `inset`, clockwise from the top right corner
-    const auto outline = [&](float inset, xr_vector<Fvector2>& pts) {
-        pts.clear();
+    // outline of a rounded rect inset by `inset`, clockwise from the top right corner and closed; at most 12 segments a
+    // corner
+    constexpr u32 most_points = (12 + 1) * 4 + 1;
+    const auto outline = [&](float inset, UIVertex (&pts)[most_points]) {
+        u32 count = 0;
+        const auto add = [&](float x, float y) { pts[count++] = {x, y, 0.f, color, kWhiteU, kWhiteV}; };
         const float r = _max(rad - inset, 0.f);
         const Fvector2 centers[4] = {{rb.x - inset - r, lt.y + inset + r}, {rb.x - inset - r, rb.y - inset - r},
             {lt.x + inset + r, rb.y - inset - r}, {lt.x + inset + r, lt.y + inset + r}};
@@ -97,50 +101,32 @@ void draw_shape(const Frect& abs, float radius, u32 color, float ring_w)
             const float base = -PI_DIV_2 + PI_DIV_2 * float(c);
             if (!segments)
             {
-                pts.emplace_back(Fvector2().set(centers[c].x + r * _cos(base + PI_DIV_4) * 1.41421356f,
-                    centers[c].y + r * _sin(base + PI_DIV_4) * 1.41421356f));
+                add(centers[c].x + r * _cos(base + PI_DIV_4) * 1.41421356f,
+                    centers[c].y + r * _sin(base + PI_DIV_4) * 1.41421356f);
                 continue;
             }
             for (u32 s = 0; s <= segments; ++s)
             {
                 const float a = base + PI_DIV_2 * float(s) / float(segments);
-                pts.emplace_back(Fvector2().set(centers[c].x + r * _cos(a), centers[c].y + r * _sin(a)));
+                add(centers[c].x + r * _cos(a), centers[c].y + r * _sin(a));
             }
         }
+        pts[count++] = pts[0];
+        return count;
     };
 
-    static xr_vector<Fvector2> outer, inner;
-    outline(0.f, outer);
-    GEnv.UIRender->SetShader(*fill_shader());
-    const auto push = [&](const Fvector2& p) { GEnv.UIRender->PushPoint(p.x, p.y, 0.f, color, kWhiteU, kWhiteV); };
-
+    UIVertex outer[most_points], inner[most_points];
+    const u32 count = outline(0.f, outer);
+    UIQuads quads;
     if (ring <= 0.f)
+        quads.Fan({(lt.x + rb.x) * 0.5f, (lt.y + rb.y) * 0.5f, 0.f, color, kWhiteU, kWhiteV}, {outer, count});
+    else
     {
-        const Fvector2 center{(lt.x + rb.x) * 0.5f, (lt.y + rb.y) * 0.5f};
-        GEnv.UIRender->StartPrimitive(u32(outer.size()) * 3, IUIRender::ptTriList, UI().m_currentPointType);
-        for (size_t i = 0; i < outer.size(); ++i)
-        {
-            push(center);
-            push(outer[i]);
-            push(outer[(i + 1) % outer.size()]);
-        }
-        GEnv.UIRender->FlushPrimitive();
-        return;
+        outline(_min(ring, _min(w, h) * 0.5f), inner);
+        for (u32 i = 0; i + 1 < count; ++i)
+            quads.Quad(outer[i], outer[i + 1], inner[i], inner[i + 1]);
     }
-
-    outline(_min(ring, _min(w, h) * 0.5f), inner);
-    GEnv.UIRender->StartPrimitive(u32(outer.size()) * 6, IUIRender::ptTriList, UI().m_currentPointType);
-    for (size_t i = 0; i < outer.size(); ++i)
-    {
-        const size_t j = (i + 1) % outer.size();
-        push(outer[i]);
-        push(outer[j]);
-        push(inner[i]);
-        push(inner[i]);
-        push(outer[j]);
-        push(inner[j]);
-    }
-    GEnv.UIRender->FlushPrimitive();
+    quads.Draw(fill_shader(), UI().m_currentPointType);
 }
 
 // ---- reading the Lua item list ---------------------------------------------------

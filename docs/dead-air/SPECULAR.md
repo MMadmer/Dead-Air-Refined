@@ -20,8 +20,9 @@ and the light passes in the compatibility overlay.
   - Strength: f0 = 0.8 x gloss, at most 0.16. The content authored its gloss as the strength of its specular - a dry
     road 0.005, a bus 0.045, a wet road 0.15 to 0.25 - and the stock lobe's energy at a gloss of 0.05 is a
     dielectric's 4 %. No physical floor: 2 % gave a dry road five times the stock sheen.
-  - `combine_1` takes the lights' specular at its own strength in the lights' hue (the diffuse sum with its
-    `Vibrance(2)` undone), not the gloss times the diffuse sum.
+  - `combine_1` takes the lights' specular at its own strength in the lights' hue (the diffuse sum at
+    unit luminance), not the gloss times the diffuse sum. Every light's factor, 0.7, is `DA_LIGHT_DIFFUSE`
+    (`da_light_units.h`), which the ray passes read too.
 - Local lights and the sun alike (`plight_local` / `plight_infinity` with the gloss); the stock signatures stay for
   shaders that do not pass it. The light blenders bind the albedo target for the gloss (they named none, so the
   first version read whatever an earlier pass left in that slot). Every lamp, a point light without a shadow map

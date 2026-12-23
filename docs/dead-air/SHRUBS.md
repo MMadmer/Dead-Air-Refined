@@ -167,11 +167,11 @@ flowers and the fruits read the record of the axis they sit on, so nothing can p
 bend with the bush.
 
 - **What bends them**: the wind at the bush, its gusts and eddies ("Wind" below), and the motors of the wind service
-  (`CEnvironment::wind_motor_*`): a body walking through (the player and the creatures near the camera), a shot along
+  (`env::Wind::Press`, `Shot`, `Impulse`): a body walking through (the player and the creatures near the camera), a shot along
   its line, a blast as an expanding ring. A shot and a blast push an axis from its base with its length as the lever.
   A body pushes each axis where it touches it: an upright body 0.5 m about and 1.75 m tall
   (`da_wind_motors_body_push`), so the limbs it stands among part round it and the rest of the bush stays. Six bodies at
-  most press at a time; of more, the nearest to the camera (`wind_motor_press`), the player always among them. The push
+  most press at a time; of more, the nearest to the camera (`env::Wind::Press`), the player always among them. The push
   fades to none through the body's middle, so a limb that one walks through passes from side to side.
 - **How far**: the turns of an axis and of all it hangs from are 0.6 rad together at most, spent from the stem out: a limb takes
   what its stem left. Every record down the chain counts the same turns, so a twig stays on its limb in any blast.

@@ -3,6 +3,7 @@
 #ifdef DEBUG
 
 #include "dxDebugRender.h"
+#include "dxUIRender.h"
 #include "dxUIShader.h"
 
 namespace xray::render
@@ -19,6 +20,7 @@ void dxDebugRender::Render()
     if (m_line_vertices.empty())
         return;
 
+    UIRenderImpl.Flush();
     RCache.set_xform_world(Fidentity);
     RCache.set_Shader(RImplementation.m_WireShader);
     const u32 color = m_line_vertices[0].color;
@@ -128,12 +130,12 @@ private:
 public:
     void Register() override
     {
-        Device.seqRender.Add(this, REG_PRIORITY_LOW - 100);
+        Device.overlays.Add(this, CRenderDevice::OverlayDebugLines);
     }
 
     void Unregister() override
     {
-        Device.seqRender.Remove(this);
+        Device.overlays.Remove(this);
     }
 
     void OnRender() override

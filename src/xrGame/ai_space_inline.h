@@ -27,6 +27,12 @@ IC const CCoverManager& CAI_Space::cover_manager() const
     return (*m_cover_manager);
 }
 
+IC CCoverManager& CAI_Space::covers_to_change()
+{
+    VERIFY(m_cover_manager);
+    return (*m_cover_manager);
+}
+
 IC moving_objects& CAI_Space::get_moving_objects() const
 {
     VERIFY(m_moving_objects);

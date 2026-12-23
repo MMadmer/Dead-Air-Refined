@@ -3,7 +3,7 @@
 #define DA_WIND_MOTORS_H
 
 // Wind motors (the Tsushima "vorticle" idea, budgeted to 8 sources): local sources of
-// vegetation response, simulated on the CPU (Environment::UpdateEffectiveWind) and consumed
+// vegetation response, simulated on the CPU (env::Wind) and consumed
 // here per instance root.
 //  * press motors - an actor standing in the grass pushes it radially outward; when they move
 //    on, the CPU drives a damped spring-back oscillation (grass overshoots and settles);
@@ -142,7 +142,7 @@ float2 da_wind_motors_bend_ex(float3 root_w, float H, bool prev, out float press
             // a ONE-TIME push and from then on the root springs back to rest by itself. A
             // stateless VS still gets per-root memory for free, because the moment the front
             // crossed HERE is a pure function of distance: tau = seconds since the hit
-            // (front expands at 22 m/s, kept in sync with Environment.cpp). Damped cosine =
+            // (front expands at 22 m/s, kept in sync with env/Wind.cpp). Damped cosine =
             // ease back with one soft overshoot past vertical; tau 0 matches the gaussian
             // peak, so the handover at the front is seamless - and because the falloff above
             // is per-root too, every root finishes its OWN oscillation even after the ring

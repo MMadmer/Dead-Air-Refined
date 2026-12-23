@@ -34,7 +34,8 @@ struct wm_slot
 const float W_DIST_FADE = 15.f;
 const float W_DIST_FADE_SQR = W_DIST_FADE * W_DIST_FADE;
 const float I_DIST_FADE_SQR = 1.f / W_DIST_FADE_SQR;
-const int MAX_TRIS = 1024*16; //Prevent crash when explode on burer
+// The triangles of one locked range, and the most a single mark keeps.
+const u32 MAX_TRIS = 1024 * 16;
 
 IC bool operator==(const CWallmarksEngine::wm_slot* slot, const ref_shader& shader) { return slot->shader == shader; }
 CWallmarksEngine::wm_slot* CWallmarksEngine::FindSlot(const ref_shader& shader)
@@ -143,7 +144,7 @@ void CWallmarksEngine::RecurseTri(u32 t, Fmatrix& mView, CWallmarksEngine::stati
     // uv_gen = mView * []
     // UV = pos*uv_gen
 
-    if (P)
+    if (P && W.verts.size() + (P->size() - 2) * 3 <= MAX_TRIS * 3)
     {
         // Create vertices and triangulate poly (tri-fan style triangulation)
         FVF::LIT V0, V1, V2;
@@ -349,6 +350,9 @@ void CWallmarksEngine::RemoveSkeletonWallmarks(const CKinematics* parent)
 
 void CWallmarksEngine::AddSkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
 {
+    if (auto& faces = wm->m_Faces; faces.size() > MAX_TRIS)
+        faces.erase(faces.begin() + MAX_TRIS, faces.end());
+
     lock.Enter();
     // search if similar wallmark exists
     wm_slot* slot = FindSlot(wm->Shader());

@@ -1,5 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_first_person.h"
 
 // Temporal AA (Dead Air x64). The scene is rendered through a projection jittered by a
 // sub-pixel Halton offset every frame (da_temporal.h), and this pass accumulates those
@@ -13,10 +14,9 @@
 // frame's clip space. Both are unjittered; the G-buffer position already has the jitter taken
 // out (pos_decompression_params), so the jitter is added back to land on the history's grid.
 //
-// Two outputs: the frame the rest of the chain reads (RGBA8 rt_Generic) and the history
-// for the next frame (10-bit rt_taa_resolve). The history needs more than 8 bits: with
-// the 0.12 update gain an 8-bit target rounds away every correction under ~4/255, so the
-// softness picked up while the camera moved never converged back once it stopped.
+// Two outputs: the frame the rest of the chain reads (rt_Generic) and the history for the next
+// frame (rt_taa_resolve), which holds more bits: with an update gain of 0.06 the frame's ten round
+// away every correction under 8/1023, and a softness picked up while the camera moved would stay.
 
 Texture2D s_taa_history;
 // NDC(current) - NDC(previous), unjittered, y up (the velocity pass's target).
@@ -115,11 +115,11 @@ void taa_moments(float2 tc, float2 pos2d, float3 current, out float3 m1, out flo
 
 // The sky (P = 0) accumulates like any pixel once the motion vectors carry it (the sky velocity pass): passed
 // through, its silhouettes against canopies, wires and roofs flipped between resolved and raw every frame.
-// Without the vectors there is no depth to reproject it by. The HUD (closer than 1.1 m) always passes.
-bool taa_passes(float z)
+// Without the vectors there is no depth to reproject it by. The HUD always passes.
+bool taa_passes(int2 pixel, float z)
 {
     const bool sky = z <= 0.0001;
-    return sky ? da_taa_params.x < 0.5 : z < 1.10;
+    return sky ? da_taa_params.x < 0.5 : da_first_person(pixel, z);
 }
 
 // Exactly what da_fullscreen.vs outputs, in its order: D3D12 refuses a pipeline whose pixel
@@ -138,7 +138,7 @@ taa_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 #ifdef GRIZZLY_WAVE_LANES
     // The pass-through cases below, decided for the whole quad first: a quad with any pixel that
     // blends takes its neighbourhood here, while all four lanes still run.
-    const bool pass = da_taa_params.y > 0.5 || taa_passes(gbd.P.z) ||
+    const bool pass = da_taa_params.y > 0.5 || taa_passes(int2(pos2d.xy), gbd.P.z) ||
         (tc.x >= pda_taa_bbox.x && tc.y >= pda_taa_bbox.y && tc.x <= pda_taa_bbox.z && tc.y <= pda_taa_bbox.w);
     const bool quad_blends = !pass || !QuadReadAcrossX(pass) || !QuadReadAcrossY(pass) || !QuadReadAcrossDiagonal(pass);
     float3 m1 = current, m2 = current * current;
@@ -159,12 +159,9 @@ taa_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
     // The sky and the HUD (taa_passes). The HUD: hands and whatever is in them move with the
     // player, not the world - the camera reprojection is simply wrong for them, and running
     // history over the barrel doubles it on every turn and every bob step, which reads as
-    // cracks and a wireframe across the weapon. 0.65 m covered the hands and left a rifle's
-    // barrel and a scope outside; a held item reaches past a metre, so the cut is there.
-    // World geometry this close to the eye is a surface being leant against; losing TAA on it
-    // for a moment is invisible.
+    // cracks and a wireframe across the weapon.
     [branch]
-    if (taa_passes(gbd.P.z))
+    if (taa_passes(int2(pos2d.xy), gbd.P.z))
         return taa_write(still);
 
     float2 prev_uv;

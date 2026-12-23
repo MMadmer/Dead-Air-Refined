@@ -4,6 +4,7 @@
 #include "Common/object_broker.h"
 #include "UICellItem.h"
 #include "xrUICore/Static/UIShape.h"
+#include "xrUICore/UIQuads.h"
 #include "xrUICore/Cursor/UICursor.h"
 //Alundaio
 #include "Inventory.h"
@@ -1193,10 +1194,8 @@ void CUICellContainer::Draw()
         lt_abs_pos.y + tgt_cells.lt.y * (cell_sz.y + m_cellSpacing.y));
     UI().ClientToScreenScaled(drawLT, drawLT.x, drawLT.y);
 
-    const Fvector2 pts[6] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
     constexpr auto ty = 1.0f;
     constexpr auto tx = 0.25f;
-    const Fvector2 uvs[6] = {{0.0f, 0.0f}, {tx, 0.0f}, {tx, ty}, {0.0f, 0.0f}, {tx, ty}, {0.0f, ty}};
 
     // calculate cell size in screen pixels
     Fvector2 f_len, sp_len;
@@ -1204,9 +1203,6 @@ void CUICellContainer::Draw()
     UI().ClientToScreenScaled(sp_len, float(CellsSpacing().x), float(CellsSpacing().y));
 
     GetCellsInRange(tgt_cells, m_cells_to_draw);
-
-    // fill cell buffer
-    u32 max_prim_cnt = ((tgt_cells.width() + 1) * (tgt_cells.height() + 1) * 6);
 
     CUIStatic* highlighter = m_pParentDragDropList->GetHighlighter();
     if (highlighter && highlighter->IsShown())
@@ -1273,7 +1269,7 @@ void CUICellContainer::Draw()
     }
     else
     {
-    GEnv.UIRender->StartPrimitive(max_prim_cnt, IUIRender::ptTriList, UI().m_currentPointType);
+    UIQuads quads;
     for (int x = 0; x <= tgt_cells.width(); ++x)
     {
         for (int y = 0; y <= tgt_cells.height(); ++y /*, ++cell_i*/)
@@ -1316,21 +1312,13 @@ void CUICellContainer::Draw()
             Fvector2 tp;
             GetTexUVLT(tp, tgt_cells.x1 + x, tgt_cells.y1 + y, select_mode);
 
-            // for (u32 k=0; k<6; ++k,++pv)
-            for (u32 k = 0; k < 6; ++k)
-            {
-                const Fvector2& p = pts[k];
-                const Fvector2& uv = uvs[k];
-                GEnv.UIRender->PushPoint(iFloor(rect_offset.x + p.x * (f_len.x)) - 0.5f,
-                    iFloor(rect_offset.y + p.y * (f_len.y)) - 0.5f, 0, m_pParentDragDropList->back_color, tp.x + uv.x,
-                    tp.y + uv.y);
-            } // for k
+            const Fvector2 lt{iFloor(rect_offset.x) - 0.5f, iFloor(rect_offset.y) - 0.5f};
+            const Fvector2 rb{iFloor(rect_offset.x + f_len.x) - 0.5f, iFloor(rect_offset.y + f_len.y) - 0.5f};
+            quads.Rect(lt, rb, tp, {tp.x + tx, tp.y + ty}, m_pParentDragDropList->back_color);
         } // for y
     } // for x
     UI().PushScissor(clientArea);
-
-    GEnv.UIRender->SetShader(*hShader);
-    GEnv.UIRender->FlushPrimitive();
+    quads.Draw(hShader, UI().m_currentPointType);
     }
 
     // draw shown items in range

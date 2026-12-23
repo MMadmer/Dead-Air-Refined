@@ -3,20 +3,11 @@
 // pixel from signed distances, at the screen's own resolution. Nothing is sampled from a texture,
 // so a border stays one sharp pixel and a corner stays round at any size.
 //
-// Tex0 is the pixel's position relative to the shape's centre, in screen pixels; the vertex
-// colour is the fill. The output is premultiplied (xms_ui_shape.s blends ONE, INVSRCALPHA).
+// The shape comes with its corners (xms_ui_shape_io.h), so any number of them is one draw. The output is
+// premultiplied (xms_ui_shape.s blends ONE, INVSRCALPHA).
 #include "common.h"
 #include "xms_ui_glyphs.h"
-
-// half width, half height, corner radius, border (a glyph's stroke) width - screen pixels
-uniform float4 xms_shape_box;
-// the border colour; the empty part of a star
-uniform float4 xms_shape_line;
-// kind (0 box, 1 star, 2 search, 3 check, 4 cross, 5 chevron, 6 gas mask, 7.. pictograms of
-// xms_ui_glyphs.h); y: a star's filled fraction, a gas mask's badge (0 none, 1 done, 2 failed) or a
-// box's segment period in pixels (0 = whole); z: the width of the edge's fade in pixels (1 = crisp);
-// w: the badge's scale or the empty part of a box's segment, in pixels
-uniform float4 xms_shape_mode;
+#include "xms_ui_shape_io.h"
 
 float sd_box(float2 p, float2 b, float r)
 {
@@ -98,84 +89,86 @@ float3 da_hsv_to_rgb(float3 c)
 float3 da_to_linear(float3 c) { return lerp(pow((c + 0.055) / 1.055, 2.4), c / 12.92, step(c, 0.04045)); }
 float3 da_to_srgb(float3 c) { return lerp(1.055 * pow(max(c, 0.0), 1.0 / 2.4) - 0.055, c * 12.92, step(c, 0.0031308)); }
 
-float4 main(p_TL I) : SV_Target
+float4 main(xms_ui_shape I) : SV_Target
 {
-	float2 p = I.Tex0;
-	float2 half_size = xms_shape_box.xy;
-	float kind = xms_shape_mode.x;
-	float soft = max(xms_shape_mode.z, 1.0);
-	float4 fill = premultiplied(I.Color);
-	float4 edge = premultiplied(xms_shape_line);
+	float2 p = I.At;
+	float2 half_size = I.Half;
+	float radius = I.Corner.x;
+	float border = I.Corner.y;
+	float kind = I.Mode.x;
+	float soft = max(I.Mode.z, 1.0);
+	float4 fill = premultiplied(I.Fill);
+	float4 edge = premultiplied(I.Line);
 
 	if (kind > 99.5)
 	{
 		// The colour picker's paints in a box of the corner radius: 100 the hue round a disc and the saturation
-		// out from its centre at the value mode.y; 101 the fill blending into the border colour, from the left
-		// (from the top when mode.y is 1 or 3; in linear space when it is 2 or 3); 102 every hue along the box
-		// (down it when mode.y is 1). The fill's alpha is the paint's opacity.
-		float d = sd_box(p, half_size, min(xms_shape_box.z, min(half_size.x, half_size.y)));
-		float t = fmod(xms_shape_mode.y, 2.0) > 0.5 ? (p.y + half_size.y) / (2.0 * half_size.y) : (p.x + half_size.x) / (2.0 * half_size.x);
+		// out from its centre at the value Mode.y; 101 the fill blending into the border colour, from the left
+		// (from the top when Mode.y is 1 or 3; in linear space when it is 2 or 3); 102 every hue along the box
+		// (down it when Mode.y is 1). The fill's alpha is the paint's opacity.
+		float d = sd_box(p, half_size, min(radius, min(half_size.x, half_size.y)));
+		float t = fmod(I.Mode.y, 2.0) > 0.5 ? (p.y + half_size.y) / (2.0 * half_size.y) : (p.x + half_size.x) / (2.0 * half_size.x);
 		float4 c;
 		if (kind < 100.5)
 		{
 			float r = min(half_size.x, half_size.y);
 			d = length(p) - r;
 			float hue = frac(atan2(-p.y, p.x) / 6.2831853 + 1.0);
-			c = float4(da_hsv_to_rgb(float3(hue, saturate(length(p) / r), xms_shape_mode.y)), I.Color.a);
+			c = float4(da_hsv_to_rgb(float3(hue, saturate(length(p) / r), I.Mode.y)), I.Fill.a);
 		}
 		else if (kind > 103.5)
 		{
-			// a sector of the ring inscribed in the box: round the angle mode.y (0 up, clockwise), mode.w wide, a
-			// band box.w thick, its sides box.z pixels short of its neighbours'; the border colour is its inner edge
+			// a sector of the ring inscribed in the box: round the angle Mode.y (0 up, clockwise), Mode.w wide, a
+			// band `border` thick, its sides `radius` pixels short of its neighbours'; the border colour is its inner edge
 			float r = min(half_size.x, half_size.y);
-			float a = -xms_shape_mode.y;
+			float a = -I.Mode.y;
 			float2 q = float2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);
-			float h = min(xms_shape_mode.w * 0.5, 1.5707);
+			float h = min(I.Mode.w * 0.5, 1.5707);
 			float len = length(p);
-			float side = abs(q.x) * cos(h) + q.y * sin(h) + xms_shape_box.z * 0.5;
-			d = max(max(len - r, r - xms_shape_box.w - len), side);
-			c = lerp(xms_shape_line, I.Color, saturate((len - r + xms_shape_box.w) / max(xms_shape_box.w, 1.0)));
+			float side = abs(q.x) * cos(h) + q.y * sin(h) + radius * 0.5;
+			d = max(max(len - r, r - border - len), side);
+			c = lerp(I.Line, I.Fill, saturate((len - r + border) / max(border, 1.0)));
 		}
 		else if (kind > 102.5)
 		{
-			// a hit's arc: on the ring inscribed in the box, round the angle mode.y (0 up, clockwise), as wide as
-			// mode.w: a band box.w thick, and a glow from it into the screen towards the centre
-			float thick = max(xms_shape_box.w, 1.0);
+			// a hit's arc: on the ring inscribed in the box, round the angle Mode.y (0 up, clockwise), as wide as
+			// Mode.w: a band `border` thick, and a glow from it into the screen towards the centre
+			float thick = max(border, 1.0);
 			float r = min(half_size.x, half_size.y) - thick;
 			float a = atan2(p.x, -p.y);
-			float da = (frac((a - xms_shape_mode.y) / 6.2831853 + 0.5) - 0.5) * 6.2831853;
-			float spread = max(xms_shape_mode.w, 0.05) * 0.5;
+			float da = (frac((a - I.Mode.y) / 6.2831853 + 0.5) - 0.5) * 6.2831853;
+			float spread = max(I.Mode.w, 0.05) * 0.5;
 			float along = exp(-da * da / (2.0 * spread * spread));
 			float out_r = length(p) - r;
 			float band = saturate(0.5 - (abs(out_r) - thick * 0.5) / soft);
 			float glow = saturate(1.0 + (out_r + thick * 0.5) / (thick * 3.0));
-			c = float4(I.Color.rgb, I.Color.a * along * max(band, 0.4 * glow * glow * step(out_r, 0.0)));
+			c = float4(I.Fill.rgb, I.Fill.a * along * max(band, 0.4 * glow * glow * step(out_r, 0.0)));
 			d = -1.0;
 		}
 		else if (kind < 101.5)
 		{
-			c = lerp(I.Color, xms_shape_line, saturate(t));
-			if (xms_shape_mode.y > 1.5)
-				c.rgb = da_to_srgb(lerp(da_to_linear(I.Color.rgb), da_to_linear(xms_shape_line.rgb), saturate(t)));
+			c = lerp(I.Fill, I.Line, saturate(t));
+			if (I.Mode.y > 1.5)
+				c.rgb = da_to_srgb(lerp(da_to_linear(I.Fill.rgb), da_to_linear(I.Line.rgb), saturate(t)));
 		}
 		else
-			c = float4(da_hsv_to_rgb(float3(saturate(t), 1.0, 1.0)), I.Color.a);
+			c = float4(da_hsv_to_rgb(float3(saturate(t), 1.0, 1.0)), I.Fill.a);
 		return premultiplied(c) * saturate(0.5 - d / soft);
 	}
 
 	if (kind < 0.5)
 	{
 		// a box: the fill inside the border, the border as a ring of its own width
-		float d = sd_box(p, half_size, min(xms_shape_box.z, min(half_size.x, half_size.y)));
+		float d = sd_box(p, half_size, min(radius, min(half_size.x, half_size.y)));
 		float outer = saturate(0.5 - d / soft);
-		float inner = xms_shape_box.w > 0.0 ? saturate(0.5 - (d + xms_shape_box.w) / soft) : outer;
+		float inner = border > 0.0 ? saturate(0.5 - (d + border) / soft) : outer;
 		float4 color = fill * inner + edge * (outer - inner);
 		// cut into segments from the left edge, the way Dead Air drew its bars
-		float period = xms_shape_mode.y;
+		float period = I.Mode.y;
 		if (period > 0.5)
 		{
 			float along = g_mod(p.x + half_size.x, period);
-			color *= saturate(min(along, period - xms_shape_mode.w - along) + 0.5);
+			color *= saturate(min(along, period - I.Mode.w - along) + 0.5);
 		}
 		return color;
 	}
@@ -187,7 +180,7 @@ float4 main(p_TL I) : SV_Target
 		float r = size * 0.98 / 0.951;
 		float d = sd_star5(float2(p.x, -p.y + r * 0.0955), r, 0.45);
 		float coverage = saturate(0.5 - d);
-		float filled = saturate(xms_shape_mode.y * 2.0 * half_size.x - (p.x + half_size.x) + 0.5);
+		float filled = saturate(I.Mode.y * 2.0 * half_size.x - (p.x + half_size.x) + 0.5);
 		return lerp(edge, fill, filled) * coverage;
 	}
 
@@ -196,14 +189,14 @@ float4 main(p_TL I) : SV_Target
 		// a solid pictogram; the border colour glows round it over the border width
 		float scale = size * 0.92;
 		float2 q = float2(p.x, -p.y) / scale;
-		float d = (kind < 6.5 ? sd_gas_mask(q, xms_shape_mode.y, xms_shape_mode.w) : sd_glyph(kind, q, xms_shape_mode.y)) * scale;
+		float d = (kind < 6.5 ? sd_gas_mask(q, I.Mode.y, I.Mode.w) : sd_glyph(kind, q, I.Mode.y)) * scale;
 		float coverage = saturate(0.5 - d / soft);
-		float glow = xms_shape_box.w > 0.0 ? saturate(1.0 - max(d, 0.0) / xms_shape_box.w) : 0.0;
+		float glow = border > 0.0 ? saturate(1.0 - max(d, 0.0) / border) : 0.0;
 		return fill * coverage + edge * (glow * glow * (1.0 - coverage));
 	}
 
 	// strokes of the border width
-	float w = max(xms_shape_box.w, 1.0) * 0.5;
+	float w = max(border, 1.0) * 0.5;
 	float d;
 	if (kind < 2.5)
 	{

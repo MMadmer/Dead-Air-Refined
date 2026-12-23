@@ -416,32 +416,14 @@ void LevelGraphDebugRender::DrawNodes()
     Fvector maxPos = Device.vCameraPosition;
     minPos.sub(30.0f);
     maxPos.add(30.0f);
-    CLevelGraph::const_vertex_iterator it, end;
-    if (levelGraph->valid_vertex_position(minPos))
-    {
-        it = std::lower_bound(levelGraph->begin(), levelGraph->end(), levelGraph->vertex_position(minPos).xz(),
-            CLevelGraph::vertex::predicate2);
-    }
-    else
-        it = levelGraph->begin();
-    if (levelGraph->valid_vertex_position(maxPos))
-    {
-        end = std::upper_bound(levelGraph->begin(), levelGraph->end(), levelGraph->vertex_position(maxPos).xz(),
-            CLevelGraph::vertex::predicate);
-        if (end != levelGraph->end())
-            end++;
-    }
-    else
-        end = levelGraph->end();
     const float sc = levelGraph->header().cell_size() / 16;
     const float st = 0.98f * levelGraph->header().cell_size() / 2;
     const float tt = 0.01f;
-    for (; it != end; it++)
-    {
-        Fvector vertexPos = levelGraph->vertex_position(*it);
-        u32 Nid = levelGraph->vertex_id(it);
+    levelGraph->iterate_vertices(minPos, maxPos, [&](const CLevelGraph::CLevelVertex& vertex) {
+        Fvector vertexPos = levelGraph->vertex_position(vertex);
+        u32 Nid = levelGraph->vertex_id(&vertex);
         if (Device.vCameraPosition.distance_to(vertexPos) > 30)
-            continue;
+            return;
         float sr = levelGraph->header().cell_size();
         if (GEnv.Render->ViewBase.testSphere_dirty(vertexPos, sr))
         {
@@ -469,7 +451,7 @@ void LevelGraphDebugRender::DrawNodes()
             // unpack plane
             Fplane PL;
             Fvector vNorm;
-            pvDecompress(vNorm, it->plane());
+            pvDecompress(vNorm, vertex.plane());
             PL.build(vertexPos, vNorm);
             // create vertices
             auto createVertex = [&](Fplane& pl, const Fvector& v) {
@@ -496,13 +478,13 @@ void LevelGraphDebugRender::DrawNodes()
                 Fvector4 tsmPos;
                 Device.mFullTransform.transform(tsmPos, offsetPos);
                 if (tsmPos.z < 0 || tsmPos.w < 0 || _abs(tsmPos.x) > 1 || _abs(tsmPos.y) > 1)
-                    continue;
+                    return;
                 font->SetHeightI(0.05f / _sqrt(_abs(tsmPos.w)));
                 font->SetColor(0xffffffff);
                 font->OutI(tsmPos.x, -tsmPos.y, "~%d", Nid);
             }
         }
-    }
+    });
 }
 
 void LevelGraphDebugRender::DrawRestrictions()
@@ -537,7 +519,8 @@ void LevelGraphDebugRender::DrawCovers()
     const float halfSize = cellSize / 2;
     auto& nearest = coverPointCache;
     nearest.reserve(1000);
-    ai().cover_manager().covers().nearest(Device.vCameraPosition, 5.0f, nearest);
+    nearest.clear();
+    ai().cover_manager().covers().nearest(Device.vCameraPosition, 5.0f, [&](const CCoverTree::Cover& cover) { nearest.push_back(cover.point); });
     for (const auto& coverPoint : nearest)
     {
         // high cover

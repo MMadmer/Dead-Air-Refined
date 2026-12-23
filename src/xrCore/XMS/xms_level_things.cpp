@@ -6,6 +6,7 @@
 #include "xms_level_things.h"
 #include "xms_core.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -408,6 +409,28 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         if (t.to.distance_to(t.position) > 4000.f)
             return "a path out of the level";
         out.trodden.push_back(std::move(t));
+        return nullptr;
+    }
+    if (b.kind == "link")
+    {
+        LevelLink l;
+        l.name = b.name;
+        l.position = position;
+        if (!read_vector(b, "to", l.to))
+            return "no place it leads to";
+        constexpr pcstr kinds[] = {"jump", "drop", "ladder", "door", "takeoff", "climb"};
+        pcstr word = b.value("kind");
+        const auto kind = std::find_if(std::begin(kinds), std::end(kinds), [&](pcstr k) { return word && 0 == xr_strcmp(k, word); });
+        if (kind == std::end(kinds))
+            return "no kind this game knows";
+        l.kind = ELevelLink(kind - kinds);
+        l.both = truth(b, "both");
+        if (b.value("cost"))
+        {
+            read_number(b, "cost", l.cost);
+            clamp(l.cost, 0.1f, 1000.f);
+        }
+        out.links.push_back(std::move(l));
         return nullptr;
     }
     if (b.kind == "sound_env")

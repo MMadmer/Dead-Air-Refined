@@ -1,0 +1,9 @@
+zaton 1851251 nodes 46398b58
+ 0 flood 62172 edc4b75ba98c028f nearest 1e0c160b2847c383
+ 1 flood 88161 33cf4039fff07c2e nearest 3d94bc5fdbc61ce7
+ 2 flood 63456 b639b1e626d0d5af nearest 0d424aa50b625798
+ 3 flood 59364 eb44d738c1c32b00 nearest ba3f892966f28e55
+ 4 flood 86723 3d35fd812bfeecfe nearest 5deb88a853a97fc7
+ 5 flood 50412 97ccf7ee3a7b0f5c nearest e1ec488e2787ba1e
+ 6 flood 60905 c1ffaa0d8d67245d nearest 3d8575a108ae9f58
+ 7 flood 56340 e2c99d466615e78b nearest 51fb7e3de3677f52

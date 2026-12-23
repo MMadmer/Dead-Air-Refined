@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Frame/FrameSchedule.h"
 #include "xrCore/clsid.h"
 
 class IGame_Persistent;
@@ -31,6 +32,8 @@ namespace xrGame
 {
 void Initialize();
 void Finalize();
+// The game's part of the frame.
+[[nodiscard]] xray::frame::Table FrameTable();
 IGame_Persistent* CreatePersistent();
 // An object of the class, or nullptr when the game has no such class.
 IFactoryObject* CreateObject(CLASS_ID clsid);

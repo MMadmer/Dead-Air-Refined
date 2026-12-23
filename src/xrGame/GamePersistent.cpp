@@ -63,7 +63,6 @@ CGamePersistent::CGamePersistent()
         R_ASSERT2(fname[0], "Missing filename for 'demomode'");
         Msg("- playing in demo mode '%s'", fname);
         pDemoFile = FS.r_open(fname);
-        Device.seqFrame.Add(this);
         eDemoStart = Engine.Event.Handler_Attach("GAME:demo", this);
     }
 
@@ -75,7 +74,6 @@ CGamePersistent::CGamePersistent()
 CGamePersistent::~CGamePersistent()
 {
     FS.r_close(pDemoFile);
-    Device.seqFrame.Remove(this);
     Engine.Event.Handler_Detach(eDemoStart, this);
     Engine.Event.Handler_Detach(eQuickLoad, this);
 }
@@ -182,7 +180,7 @@ void CGamePersistent::WeathersUpdate()
         if (actor)
             bIndoor = actor->renderable_ROS()->get_luminocity_hemi() < 0.05f;
 
-        if (CEnvAmbient* env_amb = Environment().CurrentEnv.env_ambient)
+        if (CEnvAmbient* env_amb = Environment().weather.now.env_ambient)
         {
             CEnvAmbient::SSndChannelVec& vec = env_amb->get_snd_channels();
 
@@ -226,16 +224,9 @@ void CGamePersistent::WeathersUpdate()
             {
                 if (CEnvAmbient::SEffect* eff = env_amb->get_rnd_effect(); eff)
                 {
-                    Environment().wind_gust_factor = eff->wind_gust_factor;
+                    Environment().wind.SetGustRate(eff->wind_gust_factor);
                     ambient_effect_next_time = Device.dwTimeGlobal + env_amb->get_rnd_effect_time();
                     ambient_effect_stop_time = Device.dwTimeGlobal + eff->life_time;
-                    ambient_effect_wind_start = Device.fTimeGlobal;
-                    ambient_effect_wind_in_time = Device.fTimeGlobal + eff->wind_blast_in_time;
-                    ambient_effect_wind_end = Device.fTimeGlobal + eff->life_time / 1000.f;
-                    ambient_effect_wind_out_time =
-                        Device.fTimeGlobal + eff->life_time / 1000.f + eff->wind_blast_out_time;
-                    ambient_effect_wind_on = true;
-
                     ambient_particles = CParticlesObject::Create(eff->particles.c_str(), FALSE, false);
                     Fvector pos;
                     pos.add(Device.vCameraPosition, eff->offset);
@@ -243,50 +234,22 @@ void CGamePersistent::WeathersUpdate()
                     if (eff->sound._handle())
                         eff->sound.play_at_pos(nullptr, pos);
 
-                    // Ambient wind-blast effects (blowout gusts) also ripple the vegetation as
-                    // an expanding wind-motor ring from where the effect fires.
+                    // An effect that blows: a ring over the plants from where it goes off, and air that moves its way
+                    // while it lasts.
                     if (eff->wind_blast_strength > 0.f)
-                        Environment().wind_motor_impulse(pos, 40.f, 0.9f);
-
-                    Environment().wind_blast_strength_start_value = Environment().wind_strength_factor;
-                    Environment().wind_blast_strength_stop_value = eff->wind_blast_strength;
-
-                    if (Environment().wind_blast_strength_start_value == 0.f)
                     {
-                        Environment().wind_blast_start_time.set(
-                            0.f, eff->wind_blast_direction.x, eff->wind_blast_direction.y, eff->wind_blast_direction.z);
+                        Environment().wind.Impulse(pos, 40.f, 0.9f);
+
+                        env::WindSurge surge;
+                        surge.strength = eff->wind_blast_strength;
+                        surge.direction.mul(eff->wind_blast_direction, eff->wind_blast_strength);
+                        surge.rise = eff->wind_blast_in_time;
+                        surge.hold = std::max(float(eff->life_time) * 0.001f - eff->wind_blast_in_time, 0.f);
+                        surge.fall = eff->wind_blast_out_time;
+                        Environment().wind.Surge(surge);
                     }
-                    else
-                    {
-                        Environment().wind_blast_start_time.set(0.f, Environment().wind_blast_direction.x,
-                            Environment().wind_blast_direction.y, Environment().wind_blast_direction.z);
-                    }
-                    Environment().wind_blast_stop_time.set(
-                        0.f, eff->wind_blast_direction.x, eff->wind_blast_direction.y, eff->wind_blast_direction.z);
                 }
             }
-        }
-        if (Device.fTimeGlobal >= ambient_effect_wind_start && Device.fTimeGlobal <= ambient_effect_wind_in_time &&
-            ambient_effect_wind_on)
-        {
-            const float delta = ambient_effect_wind_in_time - ambient_effect_wind_start;
-            float t;
-            if (delta != 0.f)
-            {
-                const float cur_in = Device.fTimeGlobal - ambient_effect_wind_start;
-                t = cur_in / delta;
-            }
-            else
-            {
-                t = 0.f;
-            }
-            Environment().wind_blast_current.slerp(
-                Environment().wind_blast_start_time, Environment().wind_blast_stop_time, t);
-
-            Environment().wind_blast_direction.set(Environment().wind_blast_current.x,
-                Environment().wind_blast_current.y, Environment().wind_blast_current.z);
-            Environment().wind_strength_factor = Environment().wind_blast_strength_start_value +
-                t * (Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
         }
 
         // stop if time exceed or indoor
@@ -295,36 +258,7 @@ void CGamePersistent::WeathersUpdate()
             if (ambient_particles)
                 ambient_particles->Stop();
 
-            Environment().wind_gust_factor = 0.f;
-        }
-
-        if (Device.fTimeGlobal >= ambient_effect_wind_end && ambient_effect_wind_on)
-        {
-            Environment().wind_blast_strength_start_value = Environment().wind_strength_factor;
-            Environment().wind_blast_strength_stop_value = 0.f;
-
-            ambient_effect_wind_on = false;
-        }
-
-        if (Device.fTimeGlobal >= ambient_effect_wind_end && Device.fTimeGlobal <= ambient_effect_wind_out_time)
-        {
-            const float delta = ambient_effect_wind_out_time - ambient_effect_wind_end;
-            float t;
-            if (delta != 0.f)
-            {
-                const float cur_in = Device.fTimeGlobal - ambient_effect_wind_end;
-                t = cur_in / delta;
-            }
-            else
-            {
-                t = 0.f;
-            }
-            Environment().wind_strength_factor = Environment().wind_blast_strength_start_value +
-                t * (Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
-        }
-        if (Device.fTimeGlobal > ambient_effect_wind_out_time && ambient_effect_wind_out_time != 0.f)
-        {
-            Environment().wind_strength_factor = 0.0;
+            Environment().wind.SetGustRate(0.f);
         }
 
         // if particles not playing - destroy
@@ -515,17 +449,11 @@ void CGamePersistent::OnFrame()
     {
         // A level under the main menu lives without a game: its weather, its effects, its motions.
         if (XmsMenuWorld::Shown())
-        {
             inherited::OnFrame();
-            if (!Device.Paused())
-                Engine.Sheduler.Update();
-        }
         return;
     }
     if (!g_pGameLevel->bReady)
         return;
-
-    g_pGameLevel->WorldRendered(false);
 
     if (Device.Paused())
     {
@@ -593,13 +521,10 @@ void CGamePersistent::OnFrame()
         }
     }
     inherited::OnFrame();
+}
 
-    if (!Device.Paused())
-    {
-        Engine.Sheduler.Update();
-    }
-
-    // update weathers ambient
+void CGamePersistent::UpdateAmbience()
+{
     if (!Device.Paused())
         WeathersUpdate();
 

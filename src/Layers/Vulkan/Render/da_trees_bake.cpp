@@ -864,9 +864,9 @@ u64 tree_look(const DaTreeBbAtlas& info)
     float elev = 0.f, share = 0.f;
     if (g_pGamePersistent)
     {
-        const CEnvDescriptor& env = g_pGamePersistent->Environment().CurrentEnv;
-        const float l_sun = std::max(0.2126f * env.sun_color.x + 0.7152f * env.sun_color.y + 0.0722f * env.sun_color.z, 0.f);
-        const float l_sky = std::max(0.2126f * env.hemi_color.x + 0.7152f * env.hemi_color.y + 0.0722f * env.hemi_color.z, 0.f);
+        const env::WeatherFrame& weather = env::frame().weather;
+        const float l_sun = std::max(0.2126f * weather.sun_color.x + 0.7152f * weather.sun_color.y + 0.0722f * weather.sun_color.z, 0.f);
+        const float l_sky = std::max(0.2126f * weather.hemi_color.x + 0.7152f * weather.hemi_color.y + 0.0722f * weather.hemi_color.z, 0.f);
         share = l_sun / std::max(l_sun + l_sky, 1e-4f);
         elev = rad2deg(std::asin(std::clamp(L.sun.y, -1.f, 1.f)));
     }

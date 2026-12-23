@@ -68,7 +68,7 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
     m_exit_min_enemy_distance = smart_cover->m_exit_min_enemy_distance;
 
     if (ai().get_alife() && smart_cover->m_description.size())
-        m_cover = ai().cover_manager().add_smart_cover(smart_cover->m_description.c_str(), *this,
+        m_cover = ai().covers_to_change().add_smart_cover(smart_cover->m_description.c_str(), *this,
             smart_cover->m_is_combat_cover ? true : false, smart_cover->m_can_fire ? true : false,
             smart_cover->m_available_loopholes);
     else

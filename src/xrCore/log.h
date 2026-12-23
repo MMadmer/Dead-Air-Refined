@@ -45,7 +45,12 @@ void InitLog();
 void CloseLog();
 void FlushLog();
 
-extern xr_vector<xr_string> LogFile;
+// What the console shows: the last lines of the log, whatever thread wrote them.
+size_t LogLineCount();
+// Copies `count` lines from `first` on, or as many of them as there are.
+void ReadLogLines(size_t first, size_t count, xr_vector<xr_string>& lines);
+void ClearLogLines();
+
 extern bool LogExecCB;
 
 #endif

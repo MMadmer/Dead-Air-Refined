@@ -4,7 +4,7 @@
 
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/IRenderable.h"
-#include "xrEngine/EnvironmentWeatherState.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
@@ -53,9 +53,8 @@ static int facetable[6][4] =
 
 void render_rain::init()
 {
-    // Liquid wetness only (scaled by da_precip().liquid at the source): snow switches on neither the rain
-    // map nor the wet look.
-    rain_factor = GetCurrentWetness();
+    // (Snow wets nothing: it switches on neither the rain map nor the wet look.)
+    rain_factor = env::frame().weather.wetness;
 
     const bool camera_moved = !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L) ||
         !Device.vCameraDirectionSaved.similar(Device.vCameraDirection, EPS_L);

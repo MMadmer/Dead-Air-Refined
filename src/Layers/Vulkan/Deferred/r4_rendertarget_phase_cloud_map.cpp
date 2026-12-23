@@ -80,8 +80,7 @@ void CRenderTarget::phase_cloud_map()
     // The sun's column: the texel the camera-to-sun ray hits, copied to a staging texture and
     // read back a frame later (no stall), so the engine knows how much deck stands between the
     // player and the sun - the lens flare and the sun sprite fade with it.
-    auto& env = g_pGamePersistent->Environment();
-    Fvector to_sun = env.CurrentEnv.sun_dir;
+    Fvector to_sun = env::frame().weather.sun_dir;
     to_sun.invert();
     if (to_sun.y > 0.05f)
     {
@@ -104,7 +103,7 @@ void CRenderTarget::phase_cloud_map()
         static u32 slot = 0;
         if (cloud_readback[0] && cloud_readback[1])
         {
-            const float t = (env.eff_cloud_altitude - eye.y) / to_sun.y;
+            const float t = (env::frame().wind.cloud_altitude - eye.y) / to_sun.y;
             const float hx = eye.x + to_sun.x * t;
             const float hz = eye.z + to_sun.z * t;
             const float ux = (hx - g_da_cloud_map_center_x) / g_da_cloud_map_extent + 0.5f;
@@ -122,16 +121,16 @@ void CRenderTarget::phase_cloud_map()
                     const u8 a = static_cast<const u8*>(mapped.pData)[3];
                     ctx->Unmap(cloud_readback[slot ^ 1], 0);
                     const float target = float(a) / 255.f;
-                    env.cloud_sun_visibility += (target - env.cloud_sun_visibility) * 0.15f;
+                    cloud_sun_visibility += (target - cloud_sun_visibility) * 0.15f;
                 }
                 slot ^= 1;
             }
             else
-                env.cloud_sun_visibility += (1.f - env.cloud_sun_visibility) * 0.15f;
+                cloud_sun_visibility += (1.f - cloud_sun_visibility) * 0.15f;
         }
     }
     else
-        env.cloud_sun_visibility = 1.f;
+        cloud_sun_visibility = 1.f;
 }
 
 namespace

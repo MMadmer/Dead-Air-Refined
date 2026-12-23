@@ -939,37 +939,34 @@ void call_for_help(CAI_Stalker& npc, MoraleState& s, const Profile& p, float hea
 // retreat: covers and movement
 // ---------------------------------------------------------------------------------------------------------------
 
-xr_vector<CCoverPoint*> g_nearest;
-
 // The best scored cover within the radius; the score returns `reject` for covers the style must not use. The chosen
 // cover is registered with the agent manager like the stock cover searches do.
 template <typename Score>
 const CCoverPoint* choose_cover(CAI_Stalker& npc, float radius, Score&& score)
 {
     const Fvector& position = npc.Position();
-    ai().cover_manager().covers().nearest(position, radius, g_nearest);
     CStalkerMovementRestrictor restrictor(&npc, false);
     const CCoverPoint* best = nullptr;
     float best_value = reject;
-    for (const CCoverPoint* cover : g_nearest)
-    {
-        if (cover->m_is_smart_cover || position.distance_to_sqr(cover->position()) > _sqr(radius) ||
-            _abs(position.y - cover->position().y) > g_cfg.cover_max_dy)
+    ai().cover_manager().covers().nearest(position, radius, [&](const CCoverTree::Cover& found) {
+        const CCoverPoint* const cover = found.point;
+        if (cover->m_is_smart_cover || position.distance_to_sqr(found.position) > _sqr(radius) ||
+            _abs(position.y - found.position.y) > g_cfg.cover_max_dy)
         {
-            continue;
+            return;
         }
-        if (!npc.movement().restrictions().accessible(cover->position()) || !restrictor(cover))
-            continue;
+        if (!npc.movement().restrictions().accessible(found.position) || !restrictor(cover))
+            return;
         float value = score(*cover);
         if (value == reject)
-            continue;
+            return;
         value -= g_cfg.cover_w_danger * (1.f - restrictor.weight(cover));
         if (value > best_value)
         {
             best = cover;
             best_value = value;
         }
-    }
+    });
     restrictor.finalize(best);
     return best;
 }
@@ -1367,7 +1364,6 @@ void level_unload()
 {
     g_deaths.clear();
     g_alias.clear();
-    g_nearest.clear();
     g_cfg.loaded = false;
 }
 

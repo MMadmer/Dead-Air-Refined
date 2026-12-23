@@ -54,14 +54,21 @@ frame (`Deferred`: the table of passes).
 
 ## 3. The frame
 
-The phases of a frame, in order. A system says its phase, the data it reads and writes, and its thread
-(`src/xrEngine/Frame/FrameSchedule.h`); two systems that may overlap in time and touch the same data without an order
-between them stop the start with both names.
+The phases of a frame, in order. A system is a line of a table: its name, its phase, the data it reads and writes and,
+where the place in the table is not enough, the system it follows (`src/xrEngine/Frame/FrameSchedule.h`). The engine's
+table is `src/xrEngine/Frame/FrameSystems.cpp`, the game's is `src/xrGame/frame_systems.cpp`; within a phase the game's
+systems come first. The thread follows from the phase: Beside is one line of work beside Render, everything else runs on
+the primary thread, one system after another. A system of Beside and one of Render that touch the same data stop the
+start with both names, unless the table says why that overlap is whole. `dar_frame_schedule` prints the frame with the
+time of each system.
+
+An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue of the Beside phase
+(`src/xrGame/frame_systems.h`).
 
 | Phase | What happens |
 |---|---|
-| Input | devices are pumped to the last event; the player's command of the frame is made |
-| Time | the clock, the console, the streams' finished work, the weather snapshot |
+| Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
+| Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | Objects | the objects' frame update: weapons, timers, animation state |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
@@ -69,6 +76,7 @@ between them stop the start with both names.
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
 | Pose | skeletons are evaluated by jobs from the published states: layers, limbs, bounds, palettes |
 | Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
+| Interface | the menu, the windows of the game and the loading screen; the view is fixed |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
 | End | destroyed objects are freed, queues are swapped |

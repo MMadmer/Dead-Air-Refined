@@ -1,0 +1,21 @@
+l03u_agr_underground 11608 nodes eea29387
+ 0 nearest 1585855fbb4f5636 known 17c47669101c5daf exact 433a1a0d71afab18
+ 1 nearest 0c4f07815be890fc known 0c4f07815be890fc exact d007d753eda7fffa
+ 2 nearest 2a90b3ed5f2b2543 known e1cf78b711abee49 exact 8d31829ba2566d0a
+ 3 nearest 5ac3f846212e9b87 known 3b332b0bc2f645bc exact a3f6910f93f8b895
+ 4 nearest 033c5648956cf376 known 58679216cfc18b01 exact c225ce85a238295b
+ 5 nearest 94ae554e82b98508 known d6163af95276554c exact 853127b72658af91
+ 6 nearest ef58e97d0584c109 known afceb0bf0aef7aaf exact 4314e78892a15588
+ 7 nearest c12bf5ebba367adc known 958c5d7b69c24941 exact 3e1786be56a2507a
+ 8 nearest fae409eba1c86053 known e20032a770271c73 exact b89842880c81bfde
+ 9 nearest 3235ebd609ad9e39 known b8048d97a5264224 exact 657bf67195c946c3
+10 nearest 80f4df84a87e753b known 83550dc0a5a1581d exact 8c4e698d124b4fb9
+11 nearest df046a01b0624642 known f80e96a67e17ffa0 exact 51eabee64f52e734
+12 nearest 17a137c265b90bb4 known 17b78708ece876a0 exact 2ab68a269325ca92
+13 nearest ed430989edef4483 known 1e6e12367b60a7d4 exact 1cacf60c0953dc94
+14 nearest beedffe1861994a9 known bae80157fcdbe40a exact 6fd04482e3d5b946
+15 nearest afae7c9cb2509efa known 5c37d1b7fd9fe50b exact b07c97d3f331c819
+16 nearest e19eb39a93eac9db known 083d0001d4dd60e0 exact 825c56948792c867
+17 nearest a74740215cda7794 known ba151620f774c8dd exact 0d0b4805ab68ddab
+18 nearest 7c8c3e5bf66406d8 known ad623cb1f5db4b34 exact ce08547b699d480c
+19 nearest 08c20f4af9552cee known 8a07cad02495021e exact 30998a6e1676bbcd
