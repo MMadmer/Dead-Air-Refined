@@ -158,7 +158,7 @@ void anti_aim_ability::start_camera_effector()
 {
     VERIFY(!m_effector_id);
     VERIFY(m_effectors.size());
-    pcstr const effector_name = m_effectors[rand() % m_effectors.size()].c_str();
+    pcstr const effector_name = m_effectors[Random.randI(s32(m_effectors.size()))].c_str();
 
     m_effector_id = Actor()->Cameras().RequestCamEffectorId();
 

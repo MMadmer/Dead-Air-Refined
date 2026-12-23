@@ -182,7 +182,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                 }
                 for (u32 i = 0; i < j; ++i)
                 {
-                    if (randF(1.f) < p)
+                    if (Random.randF() < p)
                     {
                         CSE_Abstract* E = alife().spawn_item(N, o_Position, m_tNodeID, m_tGraphID, ID);
                         //подсоединить аддоны к оружию, если включены соответствующие флажки
@@ -226,7 +226,7 @@ bool CSE_ALifeObject::is_spawn_supplies_flag_set(pcstr value, pcstr flag)
                 return true;
             }
 
-            return randF(1.f) <= static_cast<float>(atof(flagSubstring + flagLength + 1));
+            return Random.randF() <= static_cast<float>(atof(flagSubstring + flagLength + 1));
         }
         // Short variant of flag without assigned value.
         else

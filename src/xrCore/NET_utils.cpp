@@ -393,27 +393,20 @@ void NET_Packet::r_sdir(Fvector& A)
     A.mul(s);
 }
 
-void NET_Packet::r_stringZ(pstr S)
+std::string_view NET_Packet::r_text()
 {
-    if (!inistream)
-    {
-        pcstr data = pcstr(&B.data[r_pos]);
-        size_t len = xr_strlen(data);
-        r(S, (u32)len + 1);
-    }
-    else
-    {
-        inistream->r_string(S, 4096); //???
-    }
+    const char* const text = reinterpret_cast<const char*>(B.data) + r_pos;
+    const size_t most = B.count > r_pos ? B.count - r_pos : 0;
+    const void* const end = std::memchr(text, 0, most);
+    const size_t length = end ? static_cast<const char*>(end) - text : most;
+    r_advance(static_cast<u32>(length) + 1);
+    return { text, length };
 }
 
 void NET_Packet::r_stringZ(xr_string& dest)
 {
     if (!inistream)
-    {
-        dest = pcstr(&B.data[r_pos]);
-        r_advance(u32(dest.size() + 1));
-    }
+        dest = r_text();
     else
     {
         string4096 buff;
@@ -425,10 +418,7 @@ void NET_Packet::r_stringZ(xr_string& dest)
 void NET_Packet::r_stringZ(shared_str& dest)
 {
     if (!inistream)
-    {
-        dest = pcstr(&B.data[r_pos]);
-        r_advance(dest.size() + 1);
-    }
+        dest._set(r_text());
     else
     {
         string4096 buff = { 0 };
@@ -440,15 +430,9 @@ void NET_Packet::r_stringZ(shared_str& dest)
 void NET_Packet::skip_stringZ()
 {
     if (!inistream)
-    {
-        pcstr data = pcstr(&B.data[r_pos]);
-        u32 len = xr_strlen(data);
-        r_advance(len + 1);
-    }
+        r_text();
     else
-    {
         inistream->skip_stringZ();
-    }
 }
 
 void NET_Packet::r_matrix(Fmatrix& M)
@@ -478,8 +462,8 @@ void NET_Packet::r_stringZ_s(pstr string, u32 const size)
         return;
     }
 
-    pcstr data = pcstr(B.data + r_pos);
-    u32 length = xr_strlen(data);
-    R_ASSERT2((length + 1) <= size, "buffer overrun");
-    r(string, length + 1);
+    const std::string_view text = r_text();
+    R_ASSERT2(text.size() < size, "buffer overrun");
+    std::memcpy(string, text.data(), text.size());
+    string[text.size()] = 0;
 }

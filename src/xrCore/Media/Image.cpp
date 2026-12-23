@@ -1,8 +1,6 @@
 #include "stdafx.h"
 #include "Image.hpp"
 
-#include <cstdio>
-
 using namespace XRay::Media;
 
 Image::Image(u32 w, u32 h, void* dataPtr, ImageDataFormat fmt)
@@ -16,14 +14,6 @@ Image::~Image()
         xr_free(data);
 }
 
-void Image::SaveTGA(const char* name, ImageDataFormat format, bool align)
-{
-    FILE* file = std::fopen(name, "wb");
-    auto writerFunc = [&](void* data, size_t dataSize) { std::fwrite(data, dataSize, 1, file); };
-    SaveTGA(writerFunc, format, align);
-    std::fclose(file);
-}
-
 void Image::SaveTGA(IWriter& writer, bool align) { SaveTGA(writer, format, align); }
 void Image::SaveTGA(IWriter& writer, ImageDataFormat format, bool align)
 {
@@ -31,7 +21,6 @@ void Image::SaveTGA(IWriter& writer, ImageDataFormat format, bool align)
     SaveTGA(writerFunc, format, align);
 }
 
-void Image::SaveTGA(const char* name, bool align) { SaveTGA(name, format, align); }
 template <typename TWriter>
 void Image::SaveTGA(TWriter& writerFunc, ImageDataFormat format, bool align)
 {
