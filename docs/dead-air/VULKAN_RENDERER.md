@@ -804,3 +804,13 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   float the finest. The error over the sphere is 0.015 degrees on average and 0.06 at most, and the same at grazing
   angles. The unpack returns a unit normal whatever length was packed. A shader reads a normal by these functions
   alone, never by a component.
+- **The view depth** is `gbuffer_view_z(tc, s_position.z)` (`da_depth.h`; `da_view_z` by the pixel). The position target
+  keeps it as a half float with the bump map's relief added, in steps of a thousandth of the distance; the hardware
+  depth resolves 2 mm at 60 m and 8 mm at 125 m. Up to 16 m the stored value is the depth, because its relief is the
+  detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
+  step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
+  the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
+  function on both sides. `s_position.z` stays written for a mod's own shaders.
+- **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
+  to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
+  projection for it. Under MSAA there is no copy and every function returns the stored depth.

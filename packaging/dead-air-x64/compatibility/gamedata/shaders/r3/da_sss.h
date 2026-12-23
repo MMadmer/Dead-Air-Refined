@@ -73,7 +73,7 @@ float da_contact_shadow( float3 pv, float3 dir, float len )
 #ifdef USE_MSAA
 		const float scene_z = s_position.Load( int3( uv * pos_decompression_params2.xy, 0 ), 0 ).z;
 #else
-		const float scene_z = s_position.SampleLevel( smp_nofilter, uv, 0 ).z;
+		const float scene_z = gbuffer_view_z( uv, s_position.SampleLevel( smp_nofilter, uv, 0 ).z );
 #endif
 
 		// The sky casts no shadow.

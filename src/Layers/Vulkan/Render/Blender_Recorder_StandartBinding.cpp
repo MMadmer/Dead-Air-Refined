@@ -538,6 +538,17 @@ static class cl_da_hud_light2 : public R_constant_setup
     }
 } binder_da_hud_light2;
 
+// The scene's depth buffer to view depth (da_depth.h): 1 / z = (1 - depth) * x + y. The rasterized matrix itself is
+// inverted, and the far term is taken apart from the near one, where its bits are.
+static class cl_da_depth_project : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const Fmatrix& project = Device.mProject;
+        cmd_list.set_c(C, -1.f / project._43, (1.f - project._33) / project._43, 0.f, 0.f);
+    }
+} binder_da_depth_project;
+
 static class cl_da_cloud_debug : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__clouds_debug), 0.f, 0.f, 0.f); }
@@ -1167,6 +1178,9 @@ static class cl_da_rt : public R_constant_setup
 // Standart constant-binding
 void CBlender_Compile::SetMapping()
 {
+    // The depth buffer as the G-buffer left it, for every pass that reads it (da_depth.h).
+    r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
+
     // misc
     r_Constant("m_hud_params", &binder_hud_params); //--#SM+#--
     r_Constant("m_script_params", &binder_script_params); //--#SM+#--
@@ -1251,6 +1265,7 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_cloud_debug", &binder_da_cloud_debug);
     r_Constant("da_hud_light", &binder_da_hud_light);
     r_Constant("da_hud_light2", &binder_da_hud_light2);
+    r_Constant("da_depth_project", &binder_da_depth_project);
     r_Constant("da_wm_pos0", &binder_da_wm_pos0);
     r_Constant("da_wm_pos1", &binder_da_wm_pos1);
     r_Constant("da_wm_par0", &binder_da_wm_par0);
