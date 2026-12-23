@@ -15,7 +15,7 @@
 #include "ui/ModCatalog.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/x_ray.h"
+#include "xrEngine/Start/StartupProfile.h"
 #include "xrEngine/CameraManager.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/XML/UITextureMaster.h"

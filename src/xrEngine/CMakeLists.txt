@@ -34,6 +34,20 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
+    NAME "Engine\\Start"
+    FILES
+    Start/EngineServices.cpp
+    Start/EngineServices.h
+    Start/GameConfig.cpp
+    Start/GameConfig.h
+    Start/Services.cpp
+    Start/Services.h
+    Start/StartupProfile.cpp
+    Start/StartupProfile.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
     NAME "Engine\\Console"
     FILES
     XR_IOConsole.cpp

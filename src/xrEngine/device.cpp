@@ -13,7 +13,7 @@
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
-#include "x_ray.h"
+#include "Start/StartupProfile.h"
 
 #include "xrScriptEngine/script_space.hpp"
 

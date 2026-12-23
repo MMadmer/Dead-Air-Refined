@@ -1,0 +1,179 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "stdafx.h"
+
+#include "EngineServices.h"
+#include "GameConfig.h"
+#include "StartupProfile.h"
+
+#include "Include/xrRender/xrRender.h"
+#include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/XMS/xms_catalog.h"
+
+#include "AccessibilityShortcuts.hpp"
+#include "IGame_Persistent.h"
+#include "LightAnimLibrary.h"
+#include "XR_IOConsole.h"
+#include "discord_presence.h"
+#include "grizzly_splash.h"
+
+#include <array>
+#include <filesystem>
+
+namespace xray::start
+{
+namespace
+{
+pcstr s_command_line = "";
+AccessibilityShortcuts s_shortcuts;
+DiscordPresence s_presence;
+
+bool asked_for(pcstr key) { return strstr(s_command_line, key); }
+
+void start_sdl()
+{
+    SDL_InitFlags flags = SDL_INIT_VIDEO;
+    if (!asked_for("-no_gamepad"))
+        flags |= SDL_INIT_GAMEPAD;
+    R_ASSERT3(SDL_Init(flags), "Unable to initialize SDL", SDL_GetError());
+}
+
+void start_splash()
+{
+    if (!asked_for("-nosplash"))
+        grizzly_splash_show(!asked_for("-splashnotop"));
+}
+
+void start_core()
+{
+    string_path fsgame = "";
+    constexpr pcstr key = "-fsltx ";
+    if (pcstr value = strstr(s_command_line, key))
+    {
+        value += xr_strlen(key);
+        // A quoted path may hold spaces (a config under a user's profile).
+        // The widths keep a value inside the smallest string_path (Windows: 520 bytes).
+        if (*value == '"')
+            sscanf(value + 1, "%519[^\"]", fsgame);
+        else
+            sscanf(value, "%519[^ ] ", fsgame);
+    }
+    Core.Initialize("Grizzly", s_command_line, true, *fsgame ? fsgame : nullptr);
+    StartupProfileLogReady();
+}
+
+// The shader caches under the engine's old names and the cache of built collision are read by nothing any more, nor are
+// the indices of archives that are gone: megabytes a player would never find to delete. The game starts and ends without
+// waiting for it.
+void remove_stale_caches()
+{
+    string_path app_data;
+    FS.update_path(app_data, "$app_data_root$", "");
+    Threading::SpawnThread("Stale caches", [folder = xr_string(app_data)] {
+        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
+        std::error_code error;
+        for (pcstr name : {"shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache"})
+            std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);
+        CLocatorAPI::delete_orphan_indices(folder.c_str());
+    });
+}
+
+void start_configuration()
+{
+    ComposeGameConfig();
+    // Adjust player & computer name for Asian
+    if (pSettings->line_exist("string_table", "no_native_input"))
+    {
+        xr_strcpy(Core.UserName, sizeof(Core.UserName), "Player");
+        xr_strcpy(Core.CompName, sizeof(Core.CompName), "Computer");
+    }
+}
+
+void start_console()
+{
+    Console = xr_new<CConsole>();
+    Console->Initialize();
+    xr_strcpy(Console->ConfigFile, "user.ltx");
+    constexpr pcstr key = "-ltx ";
+    if (pcstr value = strstr(Core.Params, key))
+        sscanf(value + xr_strlen(key), "%63[^ ] ", Console->ConfigFile);
+}
+
+void start_renderer()
+{
+    // Vulkan, the game's one renderer: what an older user.ltx says of the renderer is not read.
+    Console->Execute("renderer renderer_r6");
+    xray::render::Install();
+}
+
+void apply_player_settings()
+{
+    // user.ltx is the player's: in protected mode no script may write it (MOD_CATALOG 9.3)
+    XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
+    Console->Execute("default_controls");
+    Console->ExecuteScript(Console->ConfigFile);
+}
+
+void start_game()
+{
+    g_pGamePersistent = xrGame::CreatePersistent();
+    StartupProfileCheckpoint("the persistent part");
+    g_pGamePersistent->OnAppStart();
+}
+
+void stop_game()
+{
+    Device.PreCache(0, false);
+    g_pGamePersistent->OnAppEnd();
+    xr_delete(g_pGamePersistent);
+}
+
+void run_command_line()
+{
+    XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
+    for (pcstr key : {"-start ", "-load "})
+        if (pcstr command = strstr(Core.Params, key))
+            Console->Execute(command + 1);
+}
+
+constexpr Lane beside = Lane::Beside;
+
+constexpr Service services[]{
+    {"renderer's adapters", {}, &xray::render::Prepare},
+    {"crash handler", {}, [] { xrDebug::Initialize(s_command_line); }, &xrDebug::Finalize},
+    {"SDL", {"crash handler"}, &start_sdl, &SDL_Quit},
+    {"accessibility shortcuts", {}, [] { s_shortcuts.Disable(); }, [] { s_shortcuts.Restore(); }},
+    {"splash", {"SDL"}, &start_splash, &grizzly_splash_hide},
+    {"core", {"crash handler", "SDL"}, &start_core, [] { Core._destroy(); }},
+    {"stale caches", {"core"}, &remove_stale_caches},
+    {"sound devices", {"core"}, [] { Engine.Sound.CreateDevicesList(); }, [] { Engine.Sound.Destroy(); }, beside},
+
+    {"engine", {"core"}, [] { Engine.Initialize(); }, [] { Engine.Destroy(); }},
+    {"ImGui", {"core"}, [] { Device.InitializeImGui(); }, [] { Device.DestroyImGui(); }},
+    {"window", {"core", "ImGui"}, [] { Device.Initialize(); }, [] { Device.Finalize(); }},
+    {"input", {"window"}, [] { pInput = xr_new<CInput>(!asked_for("-i")); }, [] { xr_delete(pInput); }, beside},
+    {"configuration", {"core"}, &start_configuration, &DropGameConfig},
+    {"light animations", {"configuration"}, [] { LALib.OnCreate(); }, [] { LALib.OnDestroy(); }, beside},
+    // What the streamer mode keeps from playing. The game's list is a config, which is read on this thread.
+    {"sound rights", {"configuration"}, &snd_rights_read},
+
+    {"console", {"engine", "configuration"}, &start_console, [] { xr_delete(Console); }},
+    {"renderer", {"renderer's adapters", "console"}, &start_renderer},
+    {"game's commands", {"renderer", "input", "ImGui"}, &xrGame::Initialize, &xrGame::Finalize},
+    {"player's settings", {"game's commands", "window", "sound devices"}, &apply_player_settings},
+    {"sound", {"player's settings", "sound rights"}, [] { Engine.Sound.Create(); }, nullptr, beside},
+    {"render device", {"player's settings", "window"}, [] { Device.Create(); }, [] { Device.Destroy(); }},
+    // Written before the render device goes: whatever a driver does at the end, they are safe.
+    {"player's settings to keep", {"render device"}, nullptr, [] { Console->Execute("cfg_save"); }},
+    {"game", {"player's settings to keep", "sound", "light animations"}, &start_game, &stop_game},
+    {"command line", {"game"}, &run_command_line},
+    {"Discord presence", {"game"}, [] { s_presence.start(); }, [] { s_presence.stop(); }},
+};
+} // namespace
+
+std::span<const Service> engine_services(pcstr command_line)
+{
+    s_command_line = command_line;
+    return services;
+}
+} // namespace xray::start

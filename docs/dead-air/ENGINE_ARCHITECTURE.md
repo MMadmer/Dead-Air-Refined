@@ -52,6 +52,21 @@ The renderer's own layers, bottom to top: device and memory (`Core`), the backen
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
 frame (`Deferred`: the table of passes).
 
+### Start and end
+
+What the program is made of for the whole of its run is a table of services (`src/xrEngine/Start/EngineServices.cpp`):
+the name, the services it needs, how it starts and how it stops. Nothing else holds the order. A service starts when all
+it needs are up - on the primary thread in the order of the table, or beside it on a worker (`Lane::Beside`: the sound,
+the input devices, files that wait for the disk) - and the services stop on the primary thread in the reverse of the order
+they came up in, so what a service needs is there until it has stopped. A need that is no service and needs that go round
+in a circle end the start with the names (`src/xrEngine/Start/Services.h`); `src/tests/start_tests.cpp` holds the engine's
+own table to it.
+
+- A new part of that lifetime is a line of the table; one that waits for a disk, a device or the network starts beside.
+- A need says what is really used, not what happened to come first: a need too many makes the start longer.
+- The log says for every service how long it took and when it was up, and the same for the parts of the long ones
+  (`src/xrEngine/Start/StartupProfile.h`).
+
 ## 3. The frame
 
 The phases of a frame, in order. A system is a line of a table: its name, its phase, the data it reads and writes and,

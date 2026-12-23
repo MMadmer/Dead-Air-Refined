@@ -3,7 +3,7 @@
 #include "xms_menu_world.h"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
-#include "xrEngine/x_ray.h"
+#include "xrEngine/Start/StartupProfile.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/profiler.h"
@@ -102,7 +102,7 @@ void CGamePersistent::OnAppStart()
 {
     // load game materials
     GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with water became mercury on Windows.
-    StartupProfileCheckpoint("Game materials loaded");
+    StartupProfileCheckpoint("the materials");
 
     // init game globals
     const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
@@ -111,13 +111,13 @@ void CGamePersistent::OnAppStart()
     GEnv.UI->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
     m_pLoadingScreen = xr_new<UILoadingScreen>();
-    StartupProfileCheckpoint("Game UI and main menu created");
+    StartupProfileCheckpoint("the interface and the main menu");
 
     inherited::OnAppStart();
-    StartupProfileCheckpoint("Environment initialized");
+    StartupProfileCheckpoint("the weather");
 
     TaskScheduler->Wait(initializeGlobals);
-    StartupProfileCheckpoint("Game globals initialized");
+    StartupProfileCheckpoint("the game's globals");
 }
 
 void CGamePersistent::OnAppEnd()

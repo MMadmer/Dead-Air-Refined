@@ -20,8 +20,6 @@ void CRenderDevice::Destroy()
     seqAppDeactivate.Clear();
     seqDeviceReset.Clear();
     xr_delete(Statistic);
-
-    SDL_DestroyWindow(m_sdlWnd);
 }
 
 void CRenderDevice::Reset(pcstr what_for, bool precache /*= true*/)

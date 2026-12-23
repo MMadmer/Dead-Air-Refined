@@ -229,7 +229,9 @@ public:
     void UpdateWindowRects();
     void SelectResolution(bool windowed);
 
+    // The window.
     void Initialize();
+    void Finalize();
 
     void InitializeImGui();
     void DestroyImGui();

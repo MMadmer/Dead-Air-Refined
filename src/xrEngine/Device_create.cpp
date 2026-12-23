@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Include/xrRender/DrawUtils.h"
 #include "Render.h"
-#include "x_ray.h"
+#include "Start/StartupProfile.h"
 #include "xrCDB/xrXRC.h"
 
 void CRenderDevice::SetupStates()
@@ -28,9 +28,9 @@ void CRenderDevice::Create()
     fASPECT = 1.f;
 
     UpdateWindowProps();
-    StartupProfileCheckpoint("Window mode applied");
+    StartupProfileCheckpoint("the window's mode");
     GEnv.Render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
-    StartupProfileCheckpoint("Render device and swap chain created");
+    StartupProfileCheckpoint("the renderer's device and swap chain");
 
     Memory.mem_compact();
     b_is_Ready = true;
@@ -40,7 +40,7 @@ void CRenderDevice::Create()
     FS.update_path(fname, "$game_data$", "shaders.xr");
     GEnv.Render->OnDeviceCreate(fname);
     picture_settings.Remember();
-    StartupProfileCheckpoint("Renderer resources created");
+    StartupProfileCheckpoint("the renderer's resources");
     m_imgui_render = GEnv.RenderFactory->CreateImGuiRender();
     // ImGui windows dragged out of the game window would need swap chains of their own, which the renderer's device
     // does not back: they stay inside the main window.
@@ -48,5 +48,5 @@ void CRenderDevice::Create()
     m_imgui_render->OnDeviceCreate(GetImGuiContext());
     Statistic->OnDeviceCreate();
     dwFrame = 0;
-    StartupProfileCheckpoint("ImGui and renderer statistics created");
+    StartupProfileCheckpoint("ImGui's renderer and the statistics");
 }
