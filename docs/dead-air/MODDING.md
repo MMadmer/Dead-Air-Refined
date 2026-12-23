@@ -2002,6 +2002,9 @@ tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now ru
 
 ## Sound: the room from the geometry, muffling through walls
 
+The sound engine itself - what mixes and places a sound, the device, the memory, the console's options, what a sound's
+file says - is `SOUND.md`.
+
 The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr`) cover few places,
 and outside them - or in a zone with the room off, `identity` and `open_space` (the rookie
 village lies in one) - the stock reverb was off. There the listener now probes the static collision
@@ -2020,7 +2023,11 @@ A sound the stock occlusion ray finds behind the geometry (`[sound] occlusion_sc
 keeps; passable materials no longer count) now also loses its highs: a low-pass filter on the source, up to 2000 mB at 5 kHz with the lows
 left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
 `snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
-(2000), session only. Both need `snd_efx`.
+(2000), session only. Both need `snd_efx`. The room is heard on what sounds in the world and on the
+player's own weapon and body, never on music, the interface or any other flat sound.
+
+**A sound of the level** (`level.snd_static`, the sounds a module adds) is muffled while a wall
+stands between it and the listener, whatever type its file states.
 
 **Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six

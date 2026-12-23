@@ -467,7 +467,6 @@ target_include_directories(xrCore
 
 target_include_directories(xrCore SYSTEM PUBLIC
     "${XRAY_SDK_INCLUDE_DIR}"
-    "${XRAY_SDK_INCLUDE_DIR}/AL"
 )
 
 target_link_libraries(xrCore
