@@ -892,6 +892,25 @@ float da_snow_surface_y(float x, float z)
     return bilerp(t, base(t.i00), base(t.i10), base(t.i01), base(t.i11)) + da_snow_depth_at(x, z);
 }
 
+float da_snow_ground_mean(float x, float z, float radius)
+{
+    const SSnowField* f = da_snow_field();
+    if (!f)
+        return -flt_max;
+    const auto ground = [f](float px, float pz) {
+        const STexelTap t = tap(*f, px, pz);
+        return bilerp(t, f->ground[t.i00], f->ground[t.i10], f->ground[t.i01], f->ground[t.i11]);
+    };
+    float sum = ground(x, z);
+    for (u32 i = 0; i < 8; ++i)
+    {
+        const float angle = PI_DIV_4 * float(i);
+        const float dx = _cos(angle) * radius, dz = _sin(angle) * radius;
+        sum += ground(x + dx, z + dz) + ground(x + dx * 0.5f, z + dz * 0.5f);
+    }
+    return sum / 17.f;
+}
+
 // ---- Precipitation -------------------------------------------------------------------------------------
 
 const SPrecipState& da_precip() { return s_precip; }
