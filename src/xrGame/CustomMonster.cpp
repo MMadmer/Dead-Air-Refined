@@ -100,12 +100,6 @@ CCustomMonster::~CCustomMonster()
     xr_delete(m_movement_manager);
     xr_delete(m_sound_player);
 
-    // Lain: added (asking GameLevel to forget about self)
-    if (g_pGameLevel)
-    {
-        g_pGameLevel->SoundEvent_OnDestDestroy(this);
-    }
-
 #ifdef DEBUG
     Msg("dumping client spawn manager stuff for object with id %d", ID());
     Level().client_spawn_manager().dump(ID());
@@ -169,7 +163,6 @@ void CCustomMonster::reinit()
     m_dwLastUpdateTime = 0xffffffff;
     m_tEyeShift.set(0, 0, 0);
     m_fEyeShiftYaw = 0.f;
-    NET_WasExtrapolating = FALSE;
 
     //////////////////////////////////////////////////////////////////////////
     // Critical Wounds
@@ -223,32 +216,41 @@ void CCustomMonster::mk_orientation(Fvector& dir, Fmatrix& mR)
 
 void CCustomMonster::net_Export(NET_Packet& P) // export to server
 {
+    export_state(P);
+}
 
-    // export last known packet
-    R_ASSERT(!NET.empty());
-    net_update& N = NET.back();
+void CCustomMonster::export_state(NET_Packet& P) const
+{
+    const SRotation& torso = Orientation();
     P.w_float(GetfHealth());
-    P.w_u32(N.dwTimeStamp);
+    P.w_u32(Level().timeServer());
     P.w_u8(0);
-    P.w_vec3(N.p_pos);
-    P.w_float /*w_angle8*/ (N.o_model);
-    P.w_float /*w_angle8*/ (N.o_torso.yaw);
-    P.w_float /*w_angle8*/ (N.o_torso.pitch);
-    P.w_float /*w_angle8*/ (N.o_torso.roll);
+    P.w_vec3(Position());
+    P.w_float(movement().m_body.current.yaw);
+    P.w_float(torso.yaw);
+    P.w_float(torso.pitch);
+    P.w_float(torso.roll);
     P.w_u8(u8(g_Team()));
     P.w_u8(u8(g_Squad()));
     P.w_u8(u8(g_Group()));
 }
 
+void CCustomMonster::export_game_vertex(NET_Packet& P) const
+{
+    const GameGraph::_GRAPH_ID vertex_id = ai_location().game_vertex_id();
+    const float distance = ai().game_graph().valid_vertex_id(vertex_id) ?
+        Position().distance_to(ai().game_graph().vertex(vertex_id)->level_point()) :
+        0.f;
+    P.w(&vertex_id, sizeof(vertex_id));
+    P.w(&vertex_id, sizeof(vertex_id));
+    P.w_float(distance);
+    P.w_float(distance);
+}
+
 void CCustomMonster::shedule_Update(u32 DT)
 {
     VERIFY(!g_Alive() || processing_enabled());
-    // Queue shrink
     VERIFY(_valid(Position()));
-    u32 dwTimeCL = Level().timeServer() - NET_Latency;
-    VERIFY(!NET.empty());
-    while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
-        NET.pop_front();
 
     float dt = float(DT) / 1000.f;
     // *** general stuff
@@ -294,41 +296,12 @@ void CCustomMonster::shedule_Update(u32 DT)
     Level().AIStats.Think.End();
 
     // Look and action streams
-    float temp = conditions().health();
-    if (temp > 0)
+    if (conditions().health() > 0)
     {
         Exec_Action(dt);
         VERIFY(_valid(Position()));
-        // Exec_Visibility		();
-        VERIFY(_valid(Position()));
-        //////////////////////////////////////
-        //////////////////////////////////////
-        // С Олеся - ПИВО!!!! (Диме :-))))
-        // m_PhysicMovementControl->GetBoundingSphere	(C,R);
-        //////////////////////////////////////
-        //////////////////////////////////////
-        /// #pragma todo("Oles to all AI guys: perf/logical problem: Only few objects needs 'feel_touch' why to call
-        /// update for everybody?")
-        ///			feel_touch_update		(C,R);
-
-        net_update uNext;
-        uNext.dwTimeStamp = Level().timeServer();
-        uNext.o_model = movement().m_body.current.yaw;
-        uNext.o_torso = movement().m_body.current;
-        uNext.p_pos = Position();
-        uNext.fHealth = GetfHealth();
-        NET.push_back(uNext);
     }
-    else
-    {
-        net_update uNext;
-        uNext.dwTimeStamp = Level().timeServer();
-        uNext.o_model = movement().m_body.current.yaw;
-        uNext.o_torso = movement().m_body.current;
-        uNext.p_pos = Position();
-        uNext.fHealth = GetfHealth();
-        NET.push_back(uNext);
-    }
+    m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_body.current.pitch);
 }
 
 // A fight is followed as if it were half as far.
@@ -339,20 +312,11 @@ float CCustomMonster::shedule_Scale() const
     return fights ? scale * 0.5f : scale;
 }
 
-void CCustomMonster::net_update::lerp(CCustomMonster::net_update& A, CCustomMonster::net_update& B, float f)
-{
-    //
-    o_model = angle_lerp(A.o_model, B.o_model, f);
-    o_torso.yaw = angle_lerp(A.o_torso.yaw, B.o_torso.yaw, f);
-    o_torso.pitch = angle_lerp(A.o_torso.pitch, B.o_torso.pitch, f);
-    p_pos.lerp(A.p_pos, B.p_pos, f);
-    fHealth = A.fHealth * (1.f - f) + B.fHealth * f;
-}
-
 void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta()); }
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "da_snow_deformers.h"
+#include "ai_trace.h"
 
 void CCustomMonster::UpdateCL()
 {
@@ -382,7 +346,7 @@ void CCustomMonster::UpdateCL()
         // Feet and body on the snow and in the grass (stamps for the trail and push maps).
         da_snow_deform_entity(*this);
 
-        const float exposure = air.SpeedMs() > 3.f ? air.Exposure(Position()) : 0.f;
+        const float exposure = air.SpeedMs() > 3.f ? env::frame().WindExposure(Position()) : 0.f;
         if (exposure > 0.f && character_physics_support() && character_physics_support()->movement())
         {
             Fvector wind_v = air.At(Position(), 1.0f);
@@ -416,78 +380,23 @@ void CCustomMonster::UpdateCL()
         STOP_PROFILE
     }
 
-    START_PROFILE("CustomMonster/client_update/network extrapolation")
-    if (NET.empty())
-    {
-        update_animation_movement_controller();
-        return;
-    }
-
     m_dwCurrentTime = Device.dwTimeGlobal;
-
-    // distinguish interpolation/extrapolation
-    u32 dwTime = Level().timeServer() - NET_Latency;
-    net_update& N = NET.back();
-    if ((dwTime > N.dwTimeStamp) || (NET.size() < 2))
-    {
-        // BAD.	extrapolation
-        NET_Last = N;
-    }
-    else
-    {
-        // OK.	interpolation
-        NET_WasExtrapolating = FALSE;
-        // Search 2 keyframes for interpolation
-        int select = -1;
-        for (u32 id = 0; id < NET.size() - 1; ++id)
-        {
-            if ((NET[id].dwTimeStamp <= dwTime) && (dwTime <= NET[id + 1].dwTimeStamp))
-                select = id;
-        }
-        if (select >= 0)
-        {
-            // Interpolate state
-            net_update& A = NET[select + 0];
-            net_update& B = NET[select + 1];
-            u32 d1 = dwTime - A.dwTimeStamp;
-            u32 d2 = B.dwTimeStamp - A.dwTimeStamp;
-            //			VERIFY					(d2);
-            float factor = d2 ? (float(d1) / float(d2)) : 1.f;
-            Fvector l_tOldPosition = Position();
-            NET_Last.lerp(A, B, factor);
-            NET_Last.p_pos = l_tOldPosition;
-
-            // Signal, that last time we used interpolation
-            NET_WasInterpolating = TRUE;
-            NET_Time = dwTime;
-        }
-    }
-    STOP_PROFILE
-
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
+    m_pose.update(Level().timeServer());
 
     if (g_Alive())
     {
-#pragma todo("Dima to All : this is FAKE, network is not supported here!")
+        Fvector position = Position();
+        UpdatePositionAnimation(position);
 
-        UpdatePositionAnimation();
-    }
-
-    // Use interpolated/last state
-    if (g_Alive())
-    {
         if (!animation_movement_controlled() && m_update_rotation_on_frame)
-            XFORM().rotateY(NET_Last.o_model);
+            XFORM().rotateY(m_pose.yaw());
         if (!animation_movement_controlled())
-            XFORM().translate_over(NET_Last.p_pos);
+            XFORM().translate_over(position);
 
         if (!animation_movement_controlled() && m_update_rotation_on_frame)
         {
             Fmatrix M;
-            M.setHPB(0.0f, -NET_Last.o_torso.pitch, 0.0f);
+            M.setHPB(0.0f, -m_pose.pitch(), 0.0f);
             XFORM().mulB_43(M);
         }
     }
@@ -512,10 +421,10 @@ void CCustomMonster::UpdateCL()
     STOP_PROFILE
 }
 
-void CCustomMonster::UpdatePositionAnimation()
+void CCustomMonster::UpdatePositionAnimation(Fvector& position)
 {
     START_PROFILE("CustomMonster/client_update/movement")
-    movement().on_frame(character_physics_support()->movement(), NET_Last.p_pos);
+    movement().on_frame(character_physics_support()->movement(), position);
     STOP_PROFILE
 
     START_PROFILE("CustomMonster/client_update/animation")
@@ -624,6 +533,7 @@ void CCustomMonster::Exec_Visibility()
     if (!g_Alive())
         return;
 
+    const AiTrace::Update update(ID(), AiTrace::Work::Vision);
     Level().AIStats.Vis.Begin();
     switch (eye_pp_stage % 2)
     {
@@ -719,24 +629,14 @@ bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
     // Eyes
     eye_bone = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect(), "bone_head"));
 
-    // weapons
-    net_update N;
-    N.dwTimeStamp = Level().timeServer() - NET_Latency;
-    N.o_model = -E->o_torso.yaw;
-    N.o_torso.yaw = -E->o_torso.yaw;
-    N.o_torso.pitch = 0;
-    N.p_pos.set(Position());
-    NET.push_back(N);
-
-    N.dwTimeStamp += NET_Latency;
-    NET.push_back(N);
+    m_pose.reset(Level().timeServer(), -E->o_torso.yaw, 0.f);
 
     setVisible(TRUE);
     setEnabled(TRUE);
 
     // Sheduler
     shedule.t_min = 100;
-    shedule.t_max = 250; // This equaltiy is broken by Dima :-( // 30 * NET_Latency / 4;
+    shedule.t_max = 250;
 
     m_moving_object = xr_new<moving_object>(this);
 
@@ -831,12 +731,6 @@ bool CCustomMonster::feel_touch_contact(IGameObject* O)
         return true;
 
     return false;
-}
-
-void CCustomMonster::set_ready_to_save()
-{
-    inherited::set_ready_to_save();
-    memory().enemy().set_ready_to_save();
 }
 
 void CCustomMonster::load_killer_clsids(LPCSTR section)
@@ -1249,8 +1143,7 @@ void CCustomMonster::destroy_anim_mov_ctrl()
     movement().m_body.target.yaw = movement().m_body.current.yaw;
     movement().m_body.target.pitch = movement().m_body.current.pitch;
 
-    NET_Last.o_model = movement().m_body.current.yaw;
-    NET_Last.o_torso.pitch = movement().m_body.current.pitch;
+    m_pose.show(movement().m_body.current.yaw, movement().m_body.current.pitch);
 }
 
 void CCustomMonster::ForceTransform(const Fmatrix& m)

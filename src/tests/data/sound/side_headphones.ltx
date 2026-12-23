@@ -1,0 +1,14 @@
+; Two sounds at the listener's sides, one after the other, in headphones.
+[scene]
+seconds = 4.4
+output  = headphones
+[sound.left]
+file     = noise
+position = -4, 0, 0
+[sound.right]
+file     = noise
+position = 4, 0, 0
+start    = 2.2
+[expect]
+balance.left  = 0.2, 1.8, all, 5, 25
+balance.right = 2.4, 4.0, all, -25, -5

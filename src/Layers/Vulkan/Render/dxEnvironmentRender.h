@@ -14,7 +14,6 @@ public:
     void Clear() override;
     void RenderSky(const env::WeatherFrame& weather, CLensFlare& sun) override;
     void RenderClouds(const env::WeatherFrame& weather) override;
-    particles_systems::library_interface const& particles_systems_library() override;
 
 private:
     // A sky's textures: held, whether they are loaded or not.

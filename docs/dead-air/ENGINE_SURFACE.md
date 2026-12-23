@@ -49,7 +49,7 @@ Of the 4557 upstream source files that are still here:
 
 Plus 112 files added under `src/` that did not exist upstream at all - 104 of
 them code - including four subsystems that are entirely this project's:
-`xrContentSync` (the update and content-bundle client, 16 files),
+`xrContentSync` (the update and content-bundle client, 32 files),
 `xrCore/XMS` (the mod-module system), `xrCore/Content` (content pinning) and
 the render phases this project added to the renderer (water field,
 ripples, clouds, cloud map, puddle reflections, HUD shadow, visor drops, TAA,
@@ -212,10 +212,9 @@ visible NPC per frame. The distance gate added for it (`ph_ik_dist`, parity
 default 0, see `UPSTREAM.md`) skips the work at range but does not make the
 work cheaper - the solver itself has never been opened.
 
-### 7. Skinning - `Layers/Vulkan/Render/FSkinned.cpp` (809), `SkeletonX.cpp` (668)
+### 7. Skinning - no longer stock
 
-Untouched in an otherwise heavily reworked renderer: bone transform preparation
-and the single/multi-weight paths, per skinned visual per frame.
+One compute pass a frame for every view and the rays: `VULKAN_RENDERER.md`, section 17.
 
 ### 8. UI - `xrUICore` 11094 stock, `xrGame/ui` 19287 stock
 

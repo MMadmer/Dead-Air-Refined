@@ -29,21 +29,17 @@ bool CScriptPropertyEvaluatorWrapper::evaluate()
     {
         return (luabind::call_member<bool>(this, "evaluate"));
     }
-#if defined(DEBUG)
-    catch (const luabind::cast_failed& exception)
-    {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-            "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a %s type!", m_evaluator_name,
-            exception.info().name());
-    }
-#endif
     catch (...)
     {
-        //Alundaio: m_evaluator_name
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a bool type!", m_evaluator_name);
+        report_failure(*this);
     }
     return (false);
+}
+
+void CScriptPropertyEvaluatorWrapper::report_failure(const CScriptPropertyEvaluator& evaluator)
+{
+    GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+        "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a bool type!", evaluator.m_evaluator_name);
 }
 
 bool CScriptPropertyEvaluatorWrapper::evaluate_static(CScriptPropertyEvaluator* evaluator)

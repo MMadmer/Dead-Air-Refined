@@ -1413,7 +1413,7 @@ void draw_view(CBackend& cmd_list, ContextData& ctx, u32& draws, u32& records)
                 cmd_list.SRVSManager.SetVSResource(kSlotRoot, g_gd.root_srv);
             }
             cmd_list.set_Geometry(group.geometry);
-            cmd_list.set_InstanceStream(ctx.refs, sizeof(u32));
+            cmd_list.set_SecondStream(ctx.refs, sizeof(u32));
             cmd_list.RenderIndirect(ctx.args, group.first_bin * kArgsStride, group.bin_count);
             ++draws;
             records += group.bin_count;
@@ -1421,7 +1421,7 @@ void draw_view(CBackend& cmd_list, ContextData& ctx, u32& draws, u32& records)
     }
     if (current != kNone)
     {
-        cmd_list.set_InstanceStream(nullptr, 0);
+        cmd_list.set_SecondStream(nullptr, 0);
         cmd_list.SRVSManager.SetVSResource(kSlotInst, nullptr);
         cmd_list.SRVSManager.SetVSResource(kSlotRoot, nullptr);
     }
@@ -1721,12 +1721,12 @@ bool da_gpu_trees_draw_pass(CBackend& cmd_list, SPass* pass, R_dsgraph::mapNorma
     for (const auto& [g, count] : ctx.group_records)
     {
         cmd_list.set_Geometry(g_gd.groups[g].geometry);
-        cmd_list.set_InstanceStream(ctx.refs_stream.buffer, sizeof(u32));
+        cmd_list.set_SecondStream(ctx.refs_stream.buffer, sizeof(u32));
         cmd_list.RenderIndirect(ctx.args_stream.buffer, offset, count);
         offset += count * kArgsStride;
     }
     const u32 draws = u32(ctx.group_records.size());
-    cmd_list.set_InstanceStream(nullptr, 0);
+    cmd_list.set_SecondStream(nullptr, 0);
     cmd_list.SRVSManager.SetVSResource(kSlotInst, nullptr);
     cmd_list.SRVSManager.SetVSResource(kSlotRoot, nullptr);
 
@@ -1745,9 +1745,10 @@ DaGpuTreeWalk da_gpu_trees_view_begin(R_dsgraph_structure& graph)
     const bool normal = graph.o.phase == CRender::PHASE_NORMAL;
     // No static geometry, no priority 0, or a normal view other than the main one: the CPU way. So does a
     // local light's face (3.13): it sees a few trees, while a GPU view costs a cull of its cells, the
-    // records of every bin and the barriers between (a point light's six faces: +1.6 ms on k00_marsh).
+    // records of every bin and the barriers between (a point light's six faces: +1.6 ms on k00_marsh). The rain's
+    // map keeps a list of its own trees (r3_R_rain.cpp).
     if (!psDeviceFlags.test(rsDrawStatic) || !graph.o.pmask[0] || (normal && !graph.o.is_main_pass) ||
-        graph.o.local_light)
+        graph.o.local_light || graph.o.rain_map)
         return DaGpuTreeWalk::cpu;
 
     View& view = g_gd.contexts[graph.context_id].view;
@@ -1932,7 +1933,6 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
         context->UpdateSubresource(ctx.list, 0, &box, view.data.data(), 0, 0);
         const UINT zero[4]{};
         context->ClearUnorderedAccessViewUint(ctx.counts_uav, zero);
-        gvk::UavBarrier(context, nullptr);
 
         const bool node_list = (view.flags & kFlagNodeList) != 0;
         float volume[5]{}, distance[5]{};

@@ -140,7 +140,8 @@ void animation_movement_controller::InitalPositionBlending(const Fmatrix& to)
     DBG_previous_position = m_pObjXForm;
 #endif
 }
-static void get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematicsAnimated* KA, CBlend* control_blend)
+// False when the blend no longer moves the root: a bone holds a few blends and lets the weakest go.
+static bool get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematicsAnimated* KA, CBlend* control_blend)
 {
     VERIFY(KA);
     VERIFY(K);
@@ -156,7 +157,11 @@ static void get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematic
         if (keys.blends[0][i] == control_blend)
             key = &keys.keys[0][i];
     }
-    VERIFY(key);
+    if (!key)
+    {
+        pos.identity();
+        return false;
+    }
 
     float sv_amount = control_blend->blendAmount;
     control_blend->blendAmount = 1.f;
@@ -172,10 +177,11 @@ static void get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematic
     KA->LL_BoneMatrixBuild(BI, &Fidentity, keys);
     pos.set(BI.mTransform);
     control_blend->blendAmount = sv_amount;
+    return true;
 }
-void animation_movement_controller::animation_root_position(Fmatrix& pos)
+bool animation_movement_controller::animation_root_position(Fmatrix& pos)
 {
-    get_animation_root_position(pos, m_pKinematicsC, m_pKinematicsA, m_control_blend);
+    return get_animation_root_position(pos, m_pKinematicsC, m_pKinematicsA, m_control_blend);
 }
 
 void animation_movement_controller::OnFrame()
@@ -193,7 +199,8 @@ void animation_movement_controller::OnFrame()
 #endif
 
     Fmatrix root_pos;
-    animation_root_position(root_pos);
+    if (!animation_root_position(root_pos))
+        return;
 
     Fmatrix obj_pos = Fmatrix().mul_43(m_startObjXForm, root_pos);
     InitalPositionBlending(obj_pos);

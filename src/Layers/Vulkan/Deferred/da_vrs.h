@@ -14,9 +14,8 @@ class CRenderTarget;
 enum class VrsPass : u8
 {
     SunLight,
-    SunVolumetric,
+    Volumetric,
     Lights,
-    LightsVolumetric,
     PuddleRefl,
     Forward,
     VolumetricCombine,

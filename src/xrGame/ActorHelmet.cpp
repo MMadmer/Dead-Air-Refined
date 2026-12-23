@@ -43,14 +43,11 @@ CHelmet::CHelmet()
     m_HitTypeProtection.resize(ALife::eHitTypeMax);
     for (u32 i = 0; i < ALife::eHitTypeMax; i++)
         m_HitTypeProtection[i] = 1.0f;
-
-    m_boneProtection = xr_new<SBoneProtections>();
 }
 
 CHelmet::~CHelmet()
 {
     helmetFilterStates.erase(this);
-    xr_delete(m_boneProtection);
 }
 void CHelmet::Load(LPCSTR section)
 {
@@ -76,16 +73,16 @@ void CHelmet::Load(LPCSTR section)
 
     if (pSettings->line_exist(section, "hit_fraction_actor"))
     {
-        m_boneProtection->m_fHitFrac = pSettings->r_float(section, "hit_fraction_actor");
+        m_boneProtection.m_fHitFrac = pSettings->r_float(section, "hit_fraction_actor");
 
         // Since hit_fraction_actor exists both in CS and COP, but fire_wound_protection was removed in COP,
         // We can use this hacky solution to determine which damage formula to use.
         // It not robust for mods, because they can have fire_wound_protection in configs, despite that
         // original COP engine doesn't read it.
         if (pSettings->line_exist(section, "fire_wound_protection"))
-            m_boneProtection->m_hitFracType = SBoneProtections::HitFractionActorCS;
+            m_boneProtection.m_hitFracType = SBoneProtections::HitFractionActorCS;
         else
-            m_boneProtection->m_hitFracType = SBoneProtections::HitFractionActorCOP;
+            m_boneProtection.m_hitFracType = SBoneProtections::HitFractionActorCOP;
     }
 
     if (pSettings->line_exist(section, "nightvision_sect"))
@@ -110,11 +107,9 @@ void CHelmet::Load(LPCSTR section)
 
 void CHelmet::ReloadBonesProtection()
 {
-    IGameObject* parent = H_Parent();
-    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
-
+    const IGameObject* parent = Level().CurrentViewEntity();
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
-        m_boneProtection->reload(m_BonesProtectionSect, smart_cast<IKinematics*>(parent->Visual()));
+        m_boneProtection.reload(m_BonesProtectionSect, *parent);
 }
 
 bool CHelmet::net_Spawn(CSE_Abstract* DC)
@@ -222,7 +217,7 @@ float CHelmet::GetDefHitTypeProtection(ALife::EHitType hit_type) const
 
     const float base = m_HitTypeProtection[hit_type] * condition;
 
-    if (m_boneProtection->m_hitFracType == SBoneProtections::HitFraction)
+    if (m_boneProtection.m_hitFracType == SBoneProtections::HitFraction)
         return 1.0f - base; // SOC
 
     return base; // CS/COP
@@ -254,96 +249,53 @@ bool CHelmet::UseFilters() const
     return state != helmetFilterStates.end() && state->second.enabled;
 }
 
-void CHelmet::CollectFilterSaveState(xr_vector<SHelmetFilterSaveState>& result)
+xr_vector<SHelmetFilterSaveState> CHelmet::CollectFilterSaveState()
 {
-    SHelmetFilterSaveCaptureState state;
-    BeginFilterSaveCapture(state);
-    while (!ContinueFilterSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
+    xr_vector<SHelmetFilterSaveState> records;
+    if (!ai().get_alife() || (persistentHelmetFilterStates.empty() && stagedHelmetFilterStates.empty()))
+        return records;
 
-void CHelmet::BeginFilterSaveCapture(SHelmetFilterSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife() ||
-        (persistentHelmetFilterStates.empty() && stagedHelmetFilterStates.empty());
-}
-
-bool CHelmet::ContinueFilterSaveCapture(
-    SHelmetFilterSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.0f))
-        return false;
-    if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Helmet, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Helmet, nextId))
     {
         CSE_ALifeItemHelmet* serverHelmet = static_cast<CSE_ALifeItemHelmet*>(object);
         const u16 objectId = serverHelmet->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        const u32 sectionChecksum = helmet_section_checksum(serverHelmet->s_name.c_str());
+        const auto persistent = persistentHelmetFilterStates.find(serverHelmet);
+        auto staged = stagedHelmetFilterStates.find(objectId);
+        bool hasPersistentRecord = false;
+        if (persistent != persistentHelmetFilterStates.end())
         {
-            const u32 sectionChecksum = helmet_section_checksum(serverHelmet->s_name.c_str());
-            const auto persistent = persistentHelmetFilterStates.find(serverHelmet);
-            auto staged = stagedHelmetFilterStates.find(objectId);
-            bool hasPersistentRecord = false;
-            if (persistent != persistentHelmetFilterStates.end())
+            const SHelmetFilterSaveState& record = persistent->second;
+            if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
             {
-                const SHelmetFilterSaveState& record = persistent->second;
-                if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
-                {
-                    state.records.push_back(record);
-                    hasPersistentRecord = true;
-                }
-                else
-                {
-                    persistentHelmetFilterStates.erase(persistent);
-                }
+                records.push_back(record);
+                hasPersistentRecord = true;
             }
-
-            if (!hasPersistentRecord && staged != stagedHelmetFilterStates.end())
+            else
             {
-                const SHelmetFilterSaveState& record = staged->second;
-                if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
-                {
-                    state.records.push_back(record);
-                }
-                else
-                {
-                    stagedHelmetFilterStates.erase(staged);
-                }
+                persistentHelmetFilterStates.erase(persistent);
             }
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        if (!hasPersistentRecord && staged != stagedHelmetFilterStates.end())
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.0f >= budgetMilliseconds)
-                return false;
+            const SHelmetFilterSaveState& record = staged->second;
+            if (record.objectId == objectId && record.elapsed && record.sectionChecksum == sectionChecksum)
+            {
+                records.push_back(record);
+            }
+            else
+            {
+                stagedHelmetFilterStates.erase(staged);
+            }
         }
     }
-
-    state.completed = true;
-    return true;
+    return records;
 }
 
 void CHelmet::StageFilterSaveState(const xr_vector<SHelmetFilterSaveState>& state)
@@ -380,9 +332,9 @@ void CHelmet::ForgetFilterSaveState(const CSE_Abstract& serverObject)
 float CHelmet::GetHitTypeProtection(ALife::EHitType hit_type, s16 element) const
 {
     const float base = m_HitTypeProtection[hit_type] * GetCondition();
-    const float bone = m_boneProtection->getBoneProtection(element);
+    const float bone = m_boneProtection.getBoneProtection(element);
 
-    if (m_boneProtection->m_hitFracType == SBoneProtections::HitFraction)
+    if (m_boneProtection.m_hitFracType == SBoneProtections::HitFraction)
         return 1.0f - base * bone; // SOC
 
     return base * bone; // CS/COP
@@ -390,7 +342,7 @@ float CHelmet::GetHitTypeProtection(ALife::EHitType hit_type, s16 element) const
 
 float CHelmet::GetBoneArmor(s16 element) const
 {
-    return m_boneProtection->getBoneArmor(element);
+    return m_boneProtection.getBoneArmor(element);
 }
 
 bool CHelmet::install_upgrade_impl(LPCSTR section, bool test)
@@ -446,10 +398,10 @@ bool CHelmet::install_upgrade_impl(LPCSTR section, bool test)
     if (result2 && !test)
         AddBonesProtection(str);
 
-    if (m_boneProtection->m_hitFracType == SBoneProtections::HitFractionActorCS ||
-        m_boneProtection->m_hitFracType == SBoneProtections::HitFractionActorCOP)
+    if (m_boneProtection.m_hitFracType == SBoneProtections::HitFractionActorCS ||
+        m_boneProtection.m_hitFracType == SBoneProtections::HitFractionActorCOP)
     {
-        result |= process_if_exists(section, "hit_fraction_actor", &CInifile::r_float, m_boneProtection->m_fHitFrac, test);
+        result |= process_if_exists(section, "hit_fraction_actor", &CInifile::r_float, m_boneProtection.m_fHitFrac, test);
     }
 
     return result;
@@ -457,76 +409,22 @@ bool CHelmet::install_upgrade_impl(LPCSTR section, bool test)
 
 void CHelmet::AddBonesProtection(LPCSTR bones_section)
 {
-    IGameObject* parent = H_Parent();
-    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
-
+    const IGameObject* parent = Level().CurrentViewEntity();
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
-        m_boneProtection->add(bones_section, smart_cast<IKinematics*>(parent->Visual()));
+        m_boneProtection.add(bones_section, *parent);
 }
 
-float CHelmet::HitThroughArmor(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type)
+combat::Worn CHelmet::ArmourAgainst(ALife::EHitType hit_type, u16 bone) const
 {
-    float NewHitPower = hit_power;
-
-    switch (m_boneProtection->m_hitFracType)
+    const auto rule = m_boneProtection.m_hitFracType;
+    return
     {
-    default:
-    case SBoneProtections::HitFractionActorCOP:
-    case SBoneProtections::HitFractionActorCS:
-    {
-        const float ba = element == static_cast<s16>(BI_NONE) ? -1.0f : GetBoneArmor(element);
-        if (element != static_cast<s16>(BI_NONE) && ba <= 0.0f)
-            return NewHitPower;
-
-        if (hit_type == ALife::eHitTypeFireWound)
-        {
-            if (ba < 0.0f)
-                return NewHitPower;
-
-            float BoneArmor = ba * GetCondition();
-            if (/*!fis_zero(ba, EPS) && */ ap > BoneArmor)
-            {
-                //пуля пробила бронь
-                VERIFY(NewHitPower >= 0.0f);
-            }
-            else
-            {
-                //пуля НЕ пробила бронь
-                NewHitPower *= m_boneProtection->m_fHitFrac;
-                add_wound = false; //раны нет
-            }
-        }
-        else
-        {
-            // Original Dead Air applies the full condition-scaled helmet protection to non-bullet hits.
-            NewHitPower -= GetDefHitTypeProtection(hit_type);
-            if (NewHitPower < 0.0f)
-                NewHitPower = 0.0f;
-        }
-
-        //увеличить изношенность шлема
-        Hit(hit_power, hit_type);
-        break;
-    }
-    case SBoneProtections::HitFraction:
-    {
-        if (hit_type == ALife::eHitTypeFireWound)
-        {
-            const float BoneArmor = m_boneProtection->getBoneArmor(element) * GetCondition() * (1 - ap);
-            NewHitPower -= BoneArmor;
-            if (NewHitPower < hit_power * m_boneProtection->m_fHitFrac)
-                NewHitPower = hit_power * m_boneProtection->m_fHitFrac;
-        }
-        else
-        {
-            NewHitPower -= GetHitTypeProtection(hit_type, element);
-        }
-
-        //увеличить изношенность шлема
-        Hit(hit_power, hit_type);
-        break;
-    }
-    } // switch (m_boneProtection->m_hitFracType)
-
-    return NewHitPower;
+        .rule = rule,
+        .least_share = m_boneProtection.m_fHitFrac,
+        .armour = m_boneProtection.getBoneArmor(bone),
+        .condition = GetCondition(),
+        .protection = rule == SBoneProtections::HitFraction ? GetHitTypeProtection(hit_type, bone) :
+                                                              GetDefHitTypeProtection(hit_type),
+        .only_named = true,
+    };
 }

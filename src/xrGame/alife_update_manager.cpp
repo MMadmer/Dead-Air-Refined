@@ -26,10 +26,94 @@
 #include "alife_storage_manager.h"
 #include "saved_game_wrapper.h"
 #include "xms_world.h"
+#include "Actor.h"
+
+#include <optional>
 
 using namespace ALife;
 
 extern string_path g_last_saved_game;
+
+namespace
+{
+// The vehicle the player leaves the level in. Its server object stands at the destination while the save is made: around
+// the player as it did here, turned with him, as high over the ground as it was.
+class CarriedVehicle
+{
+    CSE_ALifeDynamicObject* m_object{};
+    CSE_PHSkeleton* m_body{};
+    GameGraph::_GRAPH_ID m_graph_vertex{};
+    u32 m_level_vertex{};
+    Fvector m_position{};
+    Fvector m_angles{};
+    SPHBonesData m_bones;
+
+    // The height of the vehicle's origin over the AI map's ground.
+    float height() const
+    {
+        const CLevelGraph& ground = ai().level_graph();
+        if (!ground.valid_vertex_position(m_position))
+            return 0.f;
+        const u32 vertex = ground.vertex_id(m_position);
+        if (!ground.valid_vertex_id(vertex))
+            return 0.f;
+        return clampr(m_position.y - ground.vertex_plane_y(vertex, m_position.x, m_position.z), 0.f, 1.f);
+    }
+
+public:
+    // `player` is the driver's place in the world, `destination` the server's player, already there.
+    CarriedVehicle(CSE_ALifeDynamicObject* object, const Fmatrix& player, const CSE_ALifeCreatureActor& destination)
+        : m_object(object)
+    {
+        if (!m_object)
+            return;
+        m_graph_vertex = m_object->m_tGraphID;
+        m_level_vertex = m_object->m_tNodeID;
+        m_position = m_object->o_Position;
+        m_angles = m_object->o_Angle;
+
+        float heading, pitch, bank;
+        player.getHPB(heading, pitch, bank);
+        Fmatrix motion;
+        motion.setHPB(destination.o_Angle.y - heading, 0.f, 0.f);
+        Fvector seat;
+        motion.transform_dir(seat, player.c);
+        motion.c.sub(destination.o_Position, seat);
+        motion.c.y = destination.o_Position.y + height() - m_position.y;
+
+        m_object->m_tGraphID = destination.m_tGraphID;
+        m_object->m_tNodeID = destination.m_tNodeID;
+        motion.transform_tiny(m_object->o_Position);
+        Fmatrix pose;
+        pose.setXYZ(m_angles);
+        pose.mulA_43(motion);
+        pose.getXYZ(m_object->o_Angle);
+
+        m_body = smart_cast<CSE_PHSkeleton*>(m_object);
+        if (m_body && m_body->_flags.test(CSE_PHSkeleton::flSavedData))
+        {
+            m_bones = m_body->saved_bones;
+            m_body->saved_bones.move(motion);
+        }
+        else
+            m_body = nullptr;
+    }
+    CarriedVehicle(const CarriedVehicle&) = delete;
+    CarriedVehicle& operator=(const CarriedVehicle&) = delete;
+
+    ~CarriedVehicle()
+    {
+        if (!m_object)
+            return;
+        m_object->m_tGraphID = m_graph_vertex;
+        m_object->m_tNodeID = m_level_vertex;
+        m_object->o_Position = m_position;
+        m_object->o_Angle = m_angles;
+        if (m_body)
+            m_body->saved_bones = std::move(m_bones);
+    }
+};
+} // namespace
 
 class CSwitchPredicate
 {
@@ -102,9 +186,6 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
 
 void CALifeUpdateManager::update()
 {
-    if (CALifeStorageManager::save_capture_active())
-        return;
-
     update_switch();
     update_scheduled(false);
 }
@@ -114,9 +195,6 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
     ScheduledBase::shedule_Update(dt);
 
     if (!initialized())
-        return;
-
-    if (CALifeStorageManager::save_capture_active())
         return;
 
     if (!m_first_time && g_mt_config.test(mtALife))
@@ -137,6 +215,8 @@ void CALifeUpdateManager::set_process_time(int microseconds)
     const float processTimeSeconds =
         float(microseconds) * (1.f - update_monster_factor()) / 1000000.f;
     graph().set_process_time(processTimeSeconds);
+    // What the offline world updates beyond objects_per_update, to keep its pace in a long frame.
+    scheduled().set_process_time(float(microseconds) / 1000000.f);
 }
 
 void CALifeUpdateManager::objects_per_update(const u32& objects_per_update)
@@ -198,12 +278,6 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
     Fvector safe_angles = graph().actor()->o_Angle;
     SRotation safe_torso = graph().actor()->o_torso;
 
-    GameGraph::_GRAPH_ID holder_safe_graph_vertex_id = GameGraph::_GRAPH_ID(-1);
-    u32 holder_safe_level_vertex_id = u32(-1);
-    Fvector holder_safe_position = Fvector().set(flt_max, flt_max, flt_max);
-    Fvector holder_safe_angles = Fvector().set(flt_max, flt_max, flt_max);
-    CSE_ALifeObject* holder = nullptr;
-
     net_packet.r(&graph().actor()->m_tGraphID, sizeof(graph().actor()->m_tGraphID));
     net_packet.r(&graph().actor()->m_tNodeID, sizeof(graph().actor()->m_tNodeID));
     net_packet.r_vec3(graph().actor()->o_Position);
@@ -215,20 +289,9 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
     graph().actor()->o_torso.pitch = graph().actor()->o_Angle.x;
     graph().actor()->o_torso.roll = 0.f;
 
-    if (graph().actor()->m_holderID != 0xffff)
-    {
-        holder = objects().object(graph().actor()->m_holderID);
-
-        holder_safe_graph_vertex_id = holder->m_tGraphID;
-        holder_safe_level_vertex_id = holder->m_tNodeID;
-        holder_safe_position = holder->o_Position;
-        holder_safe_angles = holder->o_Angle;
-
-        holder->m_tGraphID = graph().actor()->m_tGraphID;
-        holder->m_tNodeID = graph().actor()->m_tNodeID;
-        holder->o_Position = graph().actor()->o_Position;
-        holder->o_Angle = graph().actor()->o_Angle;
-    }
+    std::optional<CarriedVehicle> vehicle;
+    if (const u16 holder = graph().actor()->m_holderID; holder != 0xffff && g_actor)
+        vehicle.emplace(objects().object(holder), Actor()->XFORM(), *graph().actor());
 
     string256 autosaveName;
     strconcat(sizeof(autosaveName), autosaveName, Core.UserName, " - ", "autosave");
@@ -262,14 +325,7 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
     graph().actor()->o_Angle = safe_angles;
     graph().actor()->o_torso = safe_torso;
 
-    if (graph().actor()->m_holderID != 0xffff)
-    {
-        VERIFY(holder);
-        holder->m_tGraphID = holder_safe_graph_vertex_id;
-        holder->m_tNodeID = holder_safe_level_vertex_id;
-        holder->o_Position = holder_safe_position;
-        holder->o_Angle = holder_safe_angles;
-    }
+    vehicle.reset();
 
     if (!saveSucceeded)
     {
@@ -363,7 +419,7 @@ void CALifeUpdateManager::reload(LPCSTR section)
 
 bool CALifeUpdateManager::load_game(LPCSTR game_name, bool no_assert)
 {
-    if (CALifeStorageManager::save_capture_reentrant())
+    if (CALifeStorageManager::save_capture_active())
     {
         Msg("! Reentrant game load request was rejected during save capture");
         return false;

@@ -8,6 +8,7 @@
 #include "stdafx.h"
 
 #include "da_light_volumes.h"
+#include "da_air_lamps.h"
 #include "da_vrs.h"
 #include "da_rt.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -39,10 +40,12 @@ struct DaLvLight
     Fvector4 shadow[4];
     Fvector4 lmap[2];
     Fvector4 xform[3];
-    Fvector4 pad[3];
+    Fvector4 air; // DaAirLamp
+    Fvector4 pad[2];
 };
 static_assert(sizeof(DaLvLight) == 256, "r3\\da_light_volumes.h: DA_LV_STRIDE");
 static_assert(offsetof(DaLvLight, xform) == 160, "r3\\da_light_volumes.h: DA_LV_XFORM_OFFSET");
+static_assert(offsetof(DaLvLight, air) == 208, "r3\\da_light_volumes.h: DA_LV_AIR_OFFSET");
 
 // The lighting: what accum_base.ps reads, added to the accumulator on the G-buffer's pixels (stencil bit 0) the volume
 // covers. A volume the eye sees from outside draws its front faces with the depth test as the scene's, which the
@@ -260,17 +263,101 @@ DaLvLight make_record(light* L, u32 type, u32 flags, bool lod)
         xform.j.mul(1.05f);
     }
     rows(xform, r.xform, 3);
+
+    const DaAirLamp air = da_air_lamp(*L, (flags & kShadow) != 0);
+    r.air.set(air.gain, air.inv_reach2, 0.f, 0.f);
     return r;
+}
+
+// The records' part in the air: the bounds of the spheres their light in it stays in, a cone's the smallest about it.
+DaLvAir air_extent(const xr_vector<DaLvLight>& records, u32 first)
+{
+    DaLvAir out;
+    out.first = first;
+    constexpr float kWide = 1e4f;
+    out.z0 = out.x0 = out.y0 = kWide;
+    out.z1 = 0.f;
+    out.x1 = out.y1 = -kWide;
+    for (const DaLvLight& r : records)
+    {
+        if (r.air.x <= 0.f)
+            continue;
+        const float reach = 1.f / _sqrt(r.air.y);
+        float along = 0.f, radius = reach;
+        if ((r.info[0] & 15) == kSpot)
+        {
+            const float cosine = std::max(r.dir.w, 0.f);
+            along = cosine > 0.7071f ? reach * .5f / cosine : reach * cosine;
+            radius = cosine > 0.7071f ? along : reach * _sqrt(1.f - cosine * cosine);
+        }
+        const Fvector c{ r.pos.x + r.dir.x * along, r.pos.y + r.dir.y * along, r.pos.z + r.dir.z * along };
+        const float z0 = c.z - radius, z1 = c.z + radius;
+        if (z1 <= VIEWPORT_NEAR)
+            continue;
+        out.count = u32(records.size());
+        out.z0 = std::min(out.z0, std::max(z0, 0.f));
+        out.z1 = std::max(out.z1, z1);
+        if (z0 <= VIEWPORT_NEAR)
+        {
+            out.x0 = out.y0 = -kWide;
+            out.x1 = out.y1 = kWide;
+            continue;
+        }
+        // A side away from the axis is seen widest at the near depth, one across the axis at the far one.
+        const auto low = [&](float v) { return v / (v < 0.f ? z0 : z1); };
+        const auto high = [&](float v) { return v / (v > 0.f ? z0 : z1); };
+        out.x0 = std::min(out.x0, low(c.x - radius));
+        out.x1 = std::max(out.x1, high(c.x + radius));
+        out.y0 = std::min(out.y0, low(c.y - radius));
+        out.y1 = std::max(out.y1, high(c.y + radius));
+    }
+    return out;
+}
+
+// The projectors of the last draw, a texture nobody bound yet loaded on first use, as the stock pass did through its
+// shader.
+void projector_views(gvk::ShaderResourceView** views)
+{
+    for (u32 i = 0; i < g.projector_count; ++i)
+    {
+        CTexture* texture = g.projectors[i];
+        if (gvk::Resource* surface = texture->surface_get())
+            surface->Release();
+        views[i] = texture->get_SRView();
+    }
 }
 } // namespace
 
+void da_lv_set_axes(CBackend& cmd_list)
+{
+    // The world's axes in view space, for the cube faces of the point lamps; the first carries the share of one traced
+    // ray of a lamp's visibility.
+    for (u32 a = 0; a < 3; ++a)
+    {
+        const Fvector axis{ a == 0 ? 1.f : 0.f, a == 1 ? 1.f : 0.f, a == 2 ? 1.f : 0.f };
+        Fvector v;
+        Device.mView.transform_dir(v, axis);
+        cmd_list.set_ca("da_lv_axes", a, v.x, v.y, v.z, a ? 0.f : 1.f / float(da_rt_lamp_rays()));
+    }
+}
 
-void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_vector<light*>* unshadowed)
+void da_lv_bind_compute(CBackend& cmd_list, bool bound)
+{
+    gvk::ShaderResourceView* views[2 + kProjectorSlots]{};
+    if (bound)
+    {
+        views[0] = g.srv;
+        projector_views(views + 2);
+    }
+    HW.get_context(cmd_list.context_id)->CSSetShaderResources(kFirstSlot, 2 + kProjectorSlots, views);
+}
+
+DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_vector<light*>* unshadowed)
 {
     if (shadowed.empty() && (!unshadowed || unshadowed->empty()))
-        return;
+        return {};
     if (!ensure_resources())
-        return;
+        return {};
     if (g.frame != Device.dwFrame)
     {
         g.frame = Device.dwFrame;
@@ -337,7 +424,7 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
             g.warned_lights = true;
             Msg("! [light volumes] more than %u local lamps in one frame: the rest light nothing", kMaxLights);
         }
-        return;
+        return {};
     }
     RImplementation.Stats.l_visible += u32(g.records.size());
 
@@ -348,37 +435,23 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
             UINT((g.used + g.records.size()) * sizeof(DaLvLight)), 1, 1 };
         ctx->UpdateSubresource(g.buf, 0, &box, g.records.data(), 0, 0);
     }
+    // Rays do the lamps in the air at once (da_rt_air_lamps_pass).
+    const DaLvAir air = da_rt_air_lamps_live() ? DaLvAir{} : air_extent(g.records, g.used);
     g.used += u32(g.records.size());
 
-    // The world's axes in view space, for the cube faces of the point lamps.
-    Fvector axes[3];
-    for (u32 a = 0; a < 3; ++a)
-    {
-        const Fvector axis{ a == 0 ? 1.f : 0.f, a == 1 ? 1.f : 0.f, a == 2 ? 1.f : 0.f };
-        Device.mView.transform_dir(axes[a], axis);
-    }
     const auto bind = [&](u32 side) {
         cmd_list.set_Element(g.shader->E[side]);
         cmd_list.set_xform_world(Fidentity);
         cmd_list.set_xform_view(Device.mView);
         cmd_list.set_xform_project(da_jitter_project(Device.mProject));
-        // (The first axis carries the share of one traced ray of a lamp's visibility.)
-        for (u32 a = 0; a < 3; ++a)
-            cmd_list.set_ca("da_lv_axes", a, axes[a].x, axes[a].y, axes[a].z, a ? 0.f : 1.f / float(da_rt_lamp_rays()));
+        da_lv_set_axes(cmd_list);
     };
     // The volume passes before leave their lamp's rect.
     cmd_list.set_Scissor(nullptr);
 
     gvk::ShaderResourceView* views[2 + kProjectorSlots + kRtMasks]{ g.srv, nullptr };
     views[2 + kProjectorSlots] = da_rt_lamp_view();
-    for (u32 i = 0; i < g.projector_count; ++i)
-    {
-        CTexture* texture = g.projectors[i];
-        // A projector nobody bound yet is loaded on first use, as the stock pass did through its shader.
-        if (gvk::Resource* surface = texture->surface_get())
-            surface->Release();
-        views[2 + i] = texture->get_SRView();
-    }
+    projector_views(views + 2);
     ctx->PSSetShaderResources(kFirstSlot, 2 + kProjectorSlots + kRtMasks, views);
     ctx->VSSetShaderResources(kFirstSlot, 1, &g.srv);
 
@@ -413,6 +486,7 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
     gvk::ShaderResourceView* none[2 + kProjectorSlots + kRtMasks]{};
     ctx->PSSetShaderResources(kFirstSlot, 2 + kProjectorSlots + kRtMasks, none);
     ctx->VSSetShaderResources(kFirstSlot, 1, none);
+    return air;
 }
 
 void da_lv_reset()

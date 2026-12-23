@@ -8,6 +8,7 @@
 
 #pragma once
 #include "ai_space.h"
+#include "ai_trace.h"
 
 #define TEMPLATE_SPECIALIZATION                                                                                     \
     template <typename _object_type, bool _reverse_search, typename _world_operator, typename _condition_evaluator, \
@@ -83,6 +84,7 @@ void CPlanner::update()
     {
         if (current_action_id() != this->solution().front())
         {
+            trace_action();
             current_action().finalize();
             m_current_action_id = this->solution().front();
             //Alundaio: More detailed logging for initializing action
@@ -93,6 +95,7 @@ void CPlanner::update()
     }
     else
     {
+        trace_action();
         m_initialized = true;
         m_current_action_id = this->solution().front();
         //Alundaio: More detailed logging for initializing action
@@ -107,6 +110,20 @@ void CPlanner::update()
     //-Alundaio: Debug Action
 
     current_action().execute();
+}
+
+TEMPLATE_SPECIALIZATION
+void CPlanner::trace_action() const
+{
+    if (!AiTrace::tracing())
+        return;
+    u16 id = AiTrace::no_object;
+    if constexpr (requires { u16(m_object->ID()); })
+        id = m_object->ID();
+    else if constexpr (requires { u16(m_object->object().ID()); })
+        id = m_object->object().ID();
+    AiTrace::put(AiTrace::Event::Action, id, this->solution().front(), initialized() ? m_current_action_id : AiTrace::none,
+        u32(this->operators().size() << 16 | this->evaluators().size()));
 }
 
 TEMPLATE_SPECIALIZATION

@@ -5,6 +5,7 @@
 #include "UIPadKeyboard.h"
 
 #include "UIDialogWnd.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/EditBox/UICustomEdit.h"
@@ -29,11 +30,11 @@ char32_t capital(char32_t c)
 }
 
 // the code page of the game's fonts
-char cp1251(char32_t c)
+char typed(char32_t c)
 {
-    if (c < 0x80)
-        return char(c);
-    return c == 0x451 ? '\xB8' : c == 0x401 ? '\xA8' : char(0xC0 + (c - 0x410));
+    char byte = '?';
+    ByteOf(c, CodePage::Cyrillic, byte);
+    return byte;
 }
 
 u32 themed(pcstr name, u32 fallback)
@@ -148,7 +149,7 @@ void CUIPadKeyboard::Draw() const
                 chosen ? accent : key_line, 1.f, 4.f);
             font->SetColor(chosen ? dark : text);
             font->Out(UI().ClientToScreenScaledX(corner.x + Cell * kx * 0.5f), UI().ClientToScreenScaledY(corner.y + Cell * 0.5f) - rise,
-                "%c", cp1251(Letter(row, column)));
+                "%c", typed(Letter(row, column)));
         }
     }
 

@@ -4,7 +4,7 @@
 #include "GamePersistent.h"
 #include "Level.h"
 #include "xrEngine/LightAnimLibrary.h"
-#include "xrEngine/Rain.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/da_snow_field.h"
 
 //  Rain puts campfires out. Off restores the pre-1.4.1 behaviour, where a fire in the open
@@ -153,19 +153,11 @@ void CZoneCampfire::StopIdleParticles(bool bIdleLight)
         StopIdleLight();
 }
 
-//  Is there anything over this fire. Straight up through the static geometry: a roof, an
-//  awning, a bridge deck. Twenty metres tells a shelter from open sky, and the test only runs
-//  when the soaking clock has already run out, so it costs one ray per fire per downpour. The
-//  ray is the rain's own, so a tree crown is not a roof here either: the rain falls through it
-//  on screen, and a fire under it goes out like any other.
+//  Is there anything over this fire: a roof, an awning, a bridge deck. A tree crown is not a roof
+//  here either: the rain falls through it on screen, and a fire under it goes out like any other.
 bool CZoneCampfire::SkyAbove() const
 {
-    if (!g_pGameLevel)
-        return false;
-    Fvector p = Position();
-    p.y += 0.5f;
-    const Fvector up{ 0.f, 1.f, 0.f };
-    return CEffect_Rain::SkyOpen(p, up, 20.f);
+    return g_pGameLevel && env::frame().UnderSky(Position());
 }
 
 //  What falls on a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).

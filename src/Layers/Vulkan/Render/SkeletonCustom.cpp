@@ -9,23 +9,11 @@
 #include "xrCore/XMS/xms_assets.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/Intersect.hpp"
+#include "xrCore/Threading/ScopeLock.hpp"
 
 
 namespace xray::render
 {
-int psSkeletonUpdate = 32;
-Lock UCalc_Mutex
-    ;
-
-IC CSkeletonX* SkeletonChild(dxRender_Visual* visual)
-{
-    // The skeleton loader admits only these two concrete child types.
-    VERIFY(visual->Type == MT_SKELETON_GEOMDEF_ST || visual->Type == MT_SKELETON_GEOMDEF_PM);
-    if (visual->Type == MT_SKELETON_GEOMDEF_PM)
-        return static_cast<CSkeletonX_PM*>(visual);
-
-    return static_cast<CSkeletonX_ST*>(visual);
-}
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -129,30 +117,16 @@ void CKinematics::motion_advance(const Fmatrix& world)
 
     // Further than this in one frame is a placement (a teleport, a respawn), not motion.
     constexpr float teleport_distance = 10.f;
-    const u16 count = LL_BoneCount();
-    bool fresh = m_motion.frame == u32(-1) || m_motion.frame + 1 != frame || m_motion.bones_cur.size() != count ||
+    const bool fresh = m_motion.frame + 1 != frame || da_history_reset() ||
         world.c.distance_to_sqr(m_motion.world_cur.c) > _sqr(teleport_distance);
-    fresh = fresh || da_history_reset();
-
-    if (!fresh)
-    {
-        m_motion.world_prev = m_motion.world_cur;
-        m_motion.bones_prev.swap(m_motion.bones_cur);
-    }
-    m_motion.bones_cur.resize(count);
-    for (u16 id = 0; id < count; ++id)
-        m_motion.bones_cur[id] = LL_GetTransform_R(id);
+    m_motion.world_prev = fresh ? world : m_motion.world_cur;
     m_motion.world_cur = world;
-    if (fresh)
-    {
-        m_motion.world_prev = world;
-        m_motion.bones_prev = m_motion.bones_cur;
-    }
     m_motion.frame = frame;
 }
 
 CKinematics::~CKinematics()
 {
+    poses::phase().forget(*this);
     IBoneInstances_Destroy();
     // wallmarks
     ClearWallmarks();
@@ -177,6 +151,7 @@ void CKinematics::IBoneInstances_Create()
     bone_instances = xr_alloc<CBoneInstance>(size);
     for (u32 i = 0; i < size; i++)
         bone_instances[i].construct();
+    m_palette.assign(size, Fidentity);
 }
 
 void CKinematics::IBoneInstances_Destroy()
@@ -190,7 +165,7 @@ void CKinematics::IBoneInstances_Destroy()
 
 CSkeletonX* CKinematics::LL_GetChild(u32 idx)
 {
-    return SkeletonChild(children[idx]);
+    return skeleton_part(children[idx]);
 }
 
 namespace
@@ -301,9 +276,8 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 
     R_ASSERT(data->find_chunk(OGF_S_BONE_NAMES));
 
-    visimask.zero();
+    m_visible_bones.clear();
     int dwCount = data->r_u32();
-    VERIFY3(dwCount <= 64, "More than 64 bones is a crazy thing!", N);
     for (; dwCount; dwCount--)
     {
         string256 buf;
@@ -325,7 +299,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         L_parents.push_back(buf);
 
         data->r(&pBone->obb, sizeof(Fobb));
-        visimask.set(u64(1) << ID, TRUE);
+        m_visible_bones.set(ID, true);
     }
     std::sort(bone_map_N->begin(), bone_map_N->end(), [](const auto& A, const auto& B)
     {
@@ -493,9 +467,12 @@ void CKinematics::Copy(dxRender_Visual* P)
     iRoot = pFrom->iRoot;
     bone_map_N = pFrom->bone_map_N;
     bone_map_P = pFrom->bone_map_P;
-    visimask = pFrom->visimask;
+    m_visible_bones = pFrom->m_visible_bones;
+    Visibility_Invalidate();
 
     IBoneInstances_Create();
+    m_pose_box = vis.box;
+    m_pose_sphere = vis.sphere;
 
     for (u32 i = 0; i < children.size(); i++)
         LL_GetChild(i)->SetParent(this);
@@ -505,11 +482,7 @@ void CKinematics::Copy(dxRender_Visual* P)
     m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : nullptr;
 }
 
-void CKinematics::CalculateBones_Invalidate()
-{
-    UCalc_Visibox.store(psSkeletonUpdate, std::memory_order_relaxed);
-    UCalc_Epoch.fetch_add(1, std::memory_order_release);
-}
+void CKinematics::CalculateBones_Invalidate() { m_pose_epoch.fetch_add(1, std::memory_order_release); }
 
 void CKinematics::Spawn()
 {
@@ -517,7 +490,10 @@ void CKinematics::Spawn()
     // bones
     for (u32 i = 0; i < bones->size(); i++)
         bone_instances[i].construct();
+    std::fill(m_palette.begin(), m_palette.end(), Fidentity);
     Update_Callback = nullptr;
+    m_pose_source = nullptr;
+    m_pose_reading = 0;
     CalculateBones_Invalidate();
     // wallmarks
     ClearWallmarks();
@@ -525,25 +501,23 @@ void CKinematics::Spawn()
     LL_SetBoneRoot(0);
     // A pooled instance starts a new life: whatever it drew last is not its previous frame.
     m_motion.frame = u32(-1);
+    m_skin_pose.frame = u32(-1);
+    m_skin_pose.invalidate();
 }
 
 void CKinematics::Depart()
 {
     inherited::Depart();
+    poses::phase().forget(*this);
     // wallmarks
     ClearWallmarks();
 
     // unmask all bones
-    visimask.zero();
+    m_visible_bones.clear();
     if (bones)
     {
-        u32 count = bones->size();
-#ifdef DEBUG
-        if (count > 64)
-            Msg("ahtung !!! %d", count);
-#endif // #ifdef DEBUG
-        for (u32 b = 0; b < count; b++)
-            visimask.set((u64(1) << b), TRUE);
+        for (u32 b = 0; b < bones->size(); b++)
+            m_visible_bones.set(b, true);
     }
     // visibility
     children.insert(children.end(), children_invisible.begin(), children_invisible.end());
@@ -572,18 +546,16 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
 {
     R_ASSERT1_CURE(bone_id < LL_BoneCount(), { return; });
 
-    u64 mask = u64(1) << bone_id;
-    visimask.set(mask, val);
-    if (!visimask.is(mask))
+    ScopeLock lock(&m_pose_lock);
+    m_visible_bones.set(bone_id, val);
+    if (!m_visible_bones.test(bone_id))
     {
-        bone_instances[bone_id].mTransform.scale(0.f, 0.f, 0.f);
+        hide_bone(bone_id);
     }
     else
     {
         CalculateBones_Invalidate();
     }
-    bone_instances[bone_id].mRenderTransform.mul_43(
-        bone_instances[bone_id].mTransform, (*bones)[bone_id]->m2b_transform);
     if (bRecursive)
     {
         for (xr_vector<CBoneData*>::iterator C = (*bones)[bone_id]->children.begin();
@@ -593,56 +565,59 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
     Visibility_Invalidate();
 }
 
+void CKinematics::hide_bone(u16 bone_id)
+{
+    // What is being read stands still: there the bone goes with the next pose.
+    if (poses::phase().reading())
+    {
+        CalculateBones_Invalidate();
+        return;
+    }
+    bone_instances[bone_id].mTransform.scale(0.f, 0.f, 0.f);
+    m_palette[bone_id].scale(0.f, 0.f, 0.f);
+    m_skin_pose.invalidate();
+}
+
 void CKinematics::LL_SetBonesVisible(u64 mask)
 {
-    visimask.assign(0);
+    ScopeLock lock(&m_pose_lock);
+    m_visible_bones.clear();
     for (u32 b = 0; b < bones->size(); b++)
     {
-        u64 bm = u64(1) << b;
-        if (mask & bm)
+        u32 told = b;
+        while (told >= 64 && told < bones->size())
+            told = (*bones)[told]->GetParentID();
+        if (told >= 64 || mask >> told & 1)
         {
-            visimask.set(bm, TRUE);
+            m_visible_bones.set(b, true);
         }
         else
         {
-            Fmatrix& A = bone_instances[b].mTransform;
-            Fmatrix& B = bone_instances[b].mRenderTransform;
-            A.scale(0.f, 0.f, 0.f);
-            B.mul_43(A, (*bones)[b]->m2b_transform);
+            hide_bone(u16(b));
         }
     }
     CalculateBones_Invalidate();
     Visibility_Invalidate();
 }
 
+void CKinematics::Visibility_Invalidate()
+{
+    static std::atomic<u32> last{};
+    m_visible_stamp = last.fetch_add(1, std::memory_order_relaxed) + 1;
+    Update_Visibility = TRUE;
+}
+
 void CKinematics::Visibility_Update()
 {
     Update_Visibility = FALSE;
-    // check visible
-    for (u32 c_it = 0; c_it < children.size(); c_it++)
-    {
-        CSkeletonX* _c = SkeletonChild(children[c_it]);
-        if (!_c->has_visible_bones())
-        {
-            // move into invisible list
-            children_invisible.push_back(children[c_it]);
-            std::swap(children[c_it], children.back());
-            children.pop_back();
-        }
-    }
-
-    // check invisible
-    for (u32 _it = 0; _it < children_invisible.size(); _it++)
-    {
-        CSkeletonX* _c = SkeletonChild(children_invisible[_it]);
-        if (_c->has_visible_bones())
-        {
-            // move into visible list
-            children.push_back(children_invisible[_it]);
-            std::swap(children_invisible[_it], children_invisible.back());
-            children_invisible.pop_back();
-        }
-    }
+    const auto shown = [this](dxRender_Visual* child) { return skeleton_part(child)->has_visible_bones(); };
+    const auto hidden = std::stable_partition(children.begin(), children.end(), shown);
+    const auto returned = std::stable_partition(children_invisible.begin(), children_invisible.end(), std::not_fn(shown));
+    const xr_vector<dxRender_Visual*> leaving(hidden, children.end());
+    children.erase(hidden, children.end());
+    children.insert(children.end(), returned, children_invisible.end());
+    children_invisible.erase(returned, children_invisible.end());
+    children_invisible.insert(children_invisible.end(), leaving.begin(), leaving.end());
 }
 
 IC static void RecursiveBindTransform(CKinematics* K, xr_vector<Fmatrix>& matrices, u16 bone_id, const Fmatrix& parent)
@@ -861,68 +836,11 @@ void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT*&
     // skin vertices
     for (u32 f_idx = 0; f_idx < wm->m_Faces.size(); f_idx++)
     {
-        CSkeletonWallmark::WMFace F = wm->m_Faces[f_idx];
+        const CSkeletonWallmark::WMFace& F = wm->m_Faces[f_idx];
         float w = (Device.fTimeGlobal - wm->TimeStart()) / ps_r__WallmarkTTL;
         for (u32 k = 0; k < 3; k++)
         {
-            Fvector P;
-            if (F.bone_id[k][0] == F.bone_id[k][1])
-            {
-                // 1-link
-                Fmatrix& xform0 = LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-                xform0.transform_tiny(P, F.vert[k]);
-            }
-            else if (F.bone_id[k][1] == F.bone_id[k][2])
-            {
-                // 2-link
-                Fvector P0, P1;
-                Fmatrix& xform0 = LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-                Fmatrix& xform1 = LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform;
-                xform0.transform_tiny(P0, F.vert[k]);
-                xform1.transform_tiny(P1, F.vert[k]);
-                P.lerp(P0, P1, F.weight[k][0]);
-            }
-            else if (F.bone_id[k][2] == F.bone_id[k][3])
-            {
-                // 3-link
-                Fvector P0, P1, P2;
-                Fmatrix& xform0 = LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-                Fmatrix& xform1 = LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform;
-                Fmatrix& xform2 = LL_GetBoneInstance(F.bone_id[k][2]).mRenderTransform;
-                xform0.transform_tiny(P0, F.vert[k]);
-                xform1.transform_tiny(P1, F.vert[k]);
-                xform2.transform_tiny(P2, F.vert[k]);
-                float w0 = F.weight[k][0];
-                float w1 = F.weight[k][1];
-                P0.mul(w0);
-                P1.mul(w1);
-                P2.mul(1 - w0 - w1);
-                P = P0;
-                P.add(P1);
-                P.add(P2);
-            }
-            else
-            {
-                // 4-link
-                Fvector PB[4];
-                for (int i = 0; i < 4; ++i)
-                {
-                    Fmatrix& xform = LL_GetBoneInstance(F.bone_id[k][i]).mRenderTransform;
-                    xform.transform_tiny(PB[i], F.vert[k]);
-                }
-
-                float s = 0.f;
-                for (int i = 0; i < 3; ++i)
-                {
-                    PB[i].mul(F.weight[k][i]);
-                    s += F.weight[k][i];
-                }
-                PB[3].mul(1 - s);
-
-                P = PB[0];
-                for (int i = 1; i < 4; ++i)
-                    P.add(PB[i]);
-            }
+            const Fvector P = skin_position(F.vert[k], [this](u16 bone) -> const Fmatrix& { return LL_GetTransform_R(bone); });
             wm->XFORM()->transform_tiny(V->p, P);
             V->t.set(F.uv[k]);
             int aC = iFloor(w * 255.f);

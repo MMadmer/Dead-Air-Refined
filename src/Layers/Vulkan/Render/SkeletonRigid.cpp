@@ -4,26 +4,17 @@
 
 #include "SkeletonCustom.h"
 
+#include "xrCore/Threading/ScopeLock.hpp"
+
 namespace xray::render
 {
-extern int psSkeletonUpdate;
-
 #ifdef DEBUG
 void check_kinematics(CKinematics* _k, LPCSTR s);
 #endif
 
 namespace
 {
-constexpr u64 CalculationTimeMask = u64(u32(-1));
-
-IC u64 PublishedState(const u32 epoch, const u32 time) { return (u64(epoch) << 32) | time; }
-IC u32 PublishedEpoch(const u64 state) { return u32(state >> 32); }
-IC u32 PublishedTime(const u64 state) { return u32(state & CalculationTimeMask); }
-
-IC bool IsPublished(const u64 state, const u32 epoch, const u32 time)
-{
-    return PublishedEpoch(state) == epoch && PublishedTime(state) == time;
-}
+constexpr u64 pose_state(const u32 epoch, const u32 time) { return u64(epoch) << 32 | time; }
 
 class CalculationGuard final
 {
@@ -40,110 +31,154 @@ public:
 };
 }
 
+bool CKinematics::pose_is_current() const
+{
+    return m_pose_state.load(std::memory_order_acquire) ==
+        pose_state(m_pose_epoch.load(std::memory_order_acquire), Device.dwTimeGlobal);
+}
+
+// Before the reading of a frame the pose is made whenever it is asked for and has changed. In the reading it is made
+// once, by whoever comes first.
 void CKinematics::CalculateBones(BOOL bForceExact)
 {
-    u32 calculation_time = Device.dwTimeGlobal;
-    u64 published_state = UCalc_PublishedState.load(std::memory_order_acquire);
-    u32 calculation_epoch = UCalc_Epoch.load(std::memory_order_acquire);
-    if (IsPublished(published_state, calculation_epoch, calculation_time))
+    poses::Phase& phase = poses::phase();
+    const u32 reading = phase.reading();
+    if (!reading)
+    {
+        if (pose_is_current())
+            return;
+        ScopeLock lock(&m_pose_lock);
+        if (renew_pose())
+            take_bounds();
         return;
+    }
 
-    UCalc_mtlock lock;
-    calculation_time = Device.dwTimeGlobal;
-    published_state = UCalc_PublishedState.load(std::memory_order_acquire);
-    calculation_epoch = UCalc_Epoch.load(std::memory_order_acquire);
-    if (IsPublished(published_state, calculation_epoch, calculation_time))
+    // What follows another skeleton is posed after it, so not by the jobs at the start of the reading.
+    if (bForceExact && !m_pose_source)
+        phase.ask(*this);
+    if (m_pose_reading.load(std::memory_order_acquire) == reading)
         return;
-
-    // The global lock is recursive, so callbacks need an explicit same-object guard.
-    if (UCalc_InProgress)
+    ScopeLock lock(&m_pose_lock);
+    if (m_pose_reading == reading || m_pose_in_progress)
         return;
-    const CalculationGuard calculation_guard(UCalc_InProgress);
+    if (renew_pose())
+        phase.settle_later(*this);
+    m_pose_reading.store(reading, std::memory_order_release);
+}
 
+void CKinematics::pose_advance()
+{
+    ScopeLock lock(&m_pose_lock);
+    if (m_pose_in_progress || pose_is_current())
+        return;
+    const CalculationGuard guard(m_pose_in_progress);
     OnCalculateBones();
-    published_state = UCalc_PublishedState.load(std::memory_order_acquire);
-    calculation_epoch = UCalc_Epoch.load(std::memory_order_acquire);
-    if (!bForceExact && PublishedEpoch(published_state) == calculation_epoch &&
-        calculation_time < PublishedTime(published_state) + UCalc_Interval)
-        return;
+}
 
+void CKinematics::pose_make()
+{
+    const u32 reading = poses::phase().reading();
+    ScopeLock lock(&m_pose_lock);
+    if (m_pose_reading != reading && !m_pose_in_progress)
+    {
+        renew_pose();
+        m_pose_reading.store(reading, std::memory_order_release);
+    }
+    take_bounds();
+}
+
+void CKinematics::pose_settle()
+{
+    ScopeLock lock(&m_pose_lock);
+    take_bounds();
+}
+
+// Under the lock of the pose, which its thread may take again: a callback that asks for the pose it is part of gets it
+// as far as it is made. False when there was nothing to make.
+bool CKinematics::renew_pose()
+{
+    if (m_pose_in_progress || pose_is_current())
+        return false;
+    const CalculationGuard guard(m_pose_in_progress);
+
+    if (m_pose_source)
+        m_pose_source->CalculateBones(TRUE);
+    OnCalculateBones();
     if (Update_Visibility)
         Visibility_Update();
 
-    _DBG_SINGLE_USE_MARKER;
-    calculation_epoch = UCalc_Epoch.load(std::memory_order_acquire);
-
-// exact computation
-// Calculate bones
-#ifdef DEBUG
-    RImplementation.BasicStats.Animation.Begin();
-#endif
-
+    const u32 epoch = m_pose_epoch.load(std::memory_order_acquire);
     Bone_Calculate(bones->at(iRoot), &Fidentity);
 #ifdef DEBUG
     check_kinematics(this, dbg_name.c_str());
-    RImplementation.BasicStats.Animation.End();
 #endif
     VERIFY(LL_GetBonesVisible() != 0);
-    // Calculate BOXes/Spheres if needed
-    const s32 visibox_update = UCalc_Visibox.fetch_add(1, std::memory_order_relaxed) + 1;
-    if (visibox_update >= psSkeletonUpdate)
-    {
-        // mark
-        UCalc_Visibox.store(-(::Random.randI(psSkeletonUpdate - 1)), std::memory_order_relaxed);
-
-        // the update itself
-        Fbox Box;
-        Box.invalidate();
-        for (u32 b = 0; b < bones->size(); b++)
-        {
-            if (!LL_GetBoneVisible(u16(b)))
-                continue;
-            Fobb& obb = (*bones)[b]->obb;
-            Fmatrix& Mbone = bone_instances[b].mTransform;
-            Fmatrix Mbox;
-            obb.xform_get(Mbox);
-            Fmatrix X;
-            X.mul_43(Mbone, Mbox);
-            const Fvector& halfSize = obb.m_halfsize;
-            Fbox localBox;
-            localBox.set(-halfSize.x, -halfSize.y, -halfSize.z, halfSize.x, halfSize.y, halfSize.z);
-            Fbox transformedBox;
-            transformedBox.xform(localBox, X);
-            Box.merge(transformedBox);
-        }
-        if (bones->size())
-        {
-            // previous frame we have updated box - update sphere
-            vis.box.vMin = (Box.vMin);
-            vis.box.vMax = (Box.vMax);
-            vis.box.getsphere(vis.sphere.P, vis.sphere.R);
-        }
-#ifdef DEBUG
-        // Validate
-        VERIFY3(_valid(vis.box.vMin) && _valid(vis.box.vMax), "Invalid bones-xform in model", dbg_name.c_str());
-        if (vis.sphere.R > 1000.f)
-        {
-            for (u16 ii = 0; ii < LL_BoneCount(); ++ii)
-            {
-                Fmatrix tr;
-                tr = LL_GetTransform(ii);
-                Log("bone ", LL_BoneName_dbg(ii));
-                Log("bone_matrix", tr);
-            }
-            Log("end-------");
-        }
-        VERIFY3(vis.sphere.R < 1000.f, "Invalid bones-xform in model", dbg_name.c_str());
-#endif
-    }
-
-    //
     if (Update_Callback)
         Update_Callback(this);
+    build_palette();
+    build_bounds();
 
-    // Publish only a complete pose that no callback invalidated while calculating.
-    if (UCalc_Epoch.load(std::memory_order_acquire) == calculation_epoch)
-        UCalc_PublishedState.store(PublishedState(calculation_epoch, calculation_time), std::memory_order_release);
+    // A callback that changed what the pose is made of asks for another one.
+    if (m_pose_epoch.load(std::memory_order_acquire) == epoch)
+        m_pose_state.store(pose_state(epoch, Device.dwTimeGlobal), std::memory_order_release);
+    return true;
+}
+
+void CKinematics::build_palette()
+{
+    for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
+    {
+        if (LL_GetBoneVisible(bone))
+            m_palette[bone].mul_43(bone_instances[bone].mTransform, (*bones)[bone]->m2b_transform);
+        else
+            m_palette[bone].scale(0.f, 0.f, 0.f);
+    }
+    m_skin_pose.invalidate();
+}
+
+void CKinematics::build_bounds()
+{
+    Fbox bounds;
+    bounds.invalidate();
+    for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
+    {
+        if (!LL_GetBoneVisible(bone))
+            continue;
+        const Fobb& obb = (*bones)[bone]->obb;
+        const Fvector& half = obb.m_halfsize;
+        Fmatrix box, posed;
+        obb.xform_get(box);
+        posed.mul_43(bone_instances[bone].mTransform, box);
+        const Fvector reach = {_abs(posed.i.x) * half.x + _abs(posed.j.x) * half.y + _abs(posed.k.x) * half.z,
+            _abs(posed.i.y) * half.x + _abs(posed.j.y) * half.y + _abs(posed.k.y) * half.z,
+            _abs(posed.i.z) * half.x + _abs(posed.j.z) * half.y + _abs(posed.k.z) * half.z};
+        bounds.merge(Fbox().setb(posed.c, reach));
+    }
+    // With every bone hidden the bounds stay where the last one was.
+    if (!bounds.is_valid())
+        return;
+    m_pose_box = bounds;
+    m_pose_box.getsphere(m_pose_sphere.P, m_pose_sphere.R);
+#ifdef DEBUG
+    VERIFY3(_valid(m_pose_box.vMin) && _valid(m_pose_box.vMax), "Invalid bones-xform in model", dbg_name.c_str());
+    if (m_pose_sphere.R > 1000.f)
+    {
+        for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
+        {
+            Log("bone ", LL_BoneName_dbg(bone));
+            Log("bone_matrix", LL_GetTransform(bone));
+        }
+        Log("end-------");
+    }
+    VERIFY3(m_pose_sphere.R < 1000.f, "Invalid bones-xform in model", dbg_name.c_str());
+#endif
+}
+
+// What culls the skeleton: changed only while nobody culls.
+void CKinematics::take_bounds()
+{
+    vis.box = m_pose_box;
+    vis.sphere = m_pose_sphere;
 }
 
 #ifdef DEBUG
@@ -172,12 +207,14 @@ void check_kinematics(CKinematics* _k, LPCSTR s)
 // Добавить скриптовое смещение для кости --#SM+#--
 void CKinematics::LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset)
 {
+    ScopeLock lock(&m_pose_lock);
     m_bones_offsets.push_back(offset);
 }
 
 // Обнулить скриптовое смещение для конкретной кости или всех сразу (bone_id = BI_NONE) --#SM+#--
 void CKinematics::LL_ClearAdditionalTransform(u16 bone_id)
 {
+    ScopeLock lock(&m_pose_lock);
     if (bone_id == BI_NONE)
     {
         m_bones_offsets.clear();
@@ -223,7 +260,9 @@ void CKinematics::CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* 
 {
     u16 SelfID = bd->GetSelfID();
 
-    if (LL_GetBoneVisible(SelfID))
+    if (!LL_GetBoneVisible(SelfID))
+        bi.mTransform.scale(0.f, 0.f, 0.f);
+    else
     {
         if (bi.callback_overwrite())
         {
@@ -240,15 +279,14 @@ void CKinematics::CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* 
                 R_ASSERT2(_valid(bi.mTransform), make_string("callback kils bone matrix bone: %s ", bd->name.c_str()));
             }
         }
-        bi.mRenderTransform.mul_43(bi.mTransform, bd->m2b_transform);
     }
 }
 
 void CKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 mask_channel, bool ignore_callbacks)
 {
     R_ASSERT(id < LL_BoneCount());
-    // The AI's vision asks this from a worker while the render thread updates the same model's blends.
-    UCalc_mtlock lock;
+    // Sight asks this from a worker while the picture poses the same skeleton.
+    ScopeLock lock(&m_pose_lock);
     CBoneInstance bi = LL_GetBoneInstance(id);
     BoneChain_Calculate(&LL_GetData(id), bi, mask_channel, ignore_callbacks);
     R_ASSERT(_valid(bi.mTransform));

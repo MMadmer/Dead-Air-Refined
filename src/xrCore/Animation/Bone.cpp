@@ -253,19 +253,6 @@ void CBone::CopyData(CBone* bone)
     center_of_mass = bone->center_of_mass;
 }
 
-void CBoneInstance::set_param(u32 idx, float data)
-{
-    if (idx >= MAX_BONE_PARAMS)
-        return;
-    param[idx] = data;
-}
-float CBoneInstance::get_param(u32 idx)
-{
-    if (idx >= MAX_BONE_PARAMS)
-        return 0.f;
-    return param[idx];
-}
-
 #ifdef DEBUG
 void CBoneData::DebugQuery(BoneDebug& L)
 {

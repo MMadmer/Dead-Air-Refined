@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+
 #include "control_com_defs.h"
 
 #include "control_animation.h"
@@ -20,18 +22,27 @@ class CControl_Com;
 class CControl_Manager
 {
     CBaseMonster* m_object;
-    xr_vector<IGameObject*> m_nearest;
 
-    using CONTROLLERS_VECTOR = xr_vector<CControl_Com *>;
-    using LISTENERS_MAP = xr_map<ControlCom::EEventType, CONTROLLERS_VECTOR>;
-    LISTENERS_MAP m_listeners;
+    // By event. One that leaves while an event is told leaves an empty place, closed when the telling ends.
+    std::array<xr_vector<CControl_Com*>, ControlCom::eEventsCount> m_listeners;
+    u32 m_notifying = 0;
+    bool m_listener_left = false;
 
-    // contains all available controllers
-    using CONTROLLERS_MAP = xr_map<ControlCom::EControlType, CControl_Com*>;
-    CONTROLLERS_MAP m_control_elems;
-    CONTROLLERS_MAP m_base_elems;
+    // contains all available controllers, by type
+    using CONTROLLERS = std::array<CControl_Com*, ControlCom::eControllersCount>;
+    CONTROLLERS m_control_elems{};
+    CONTROLLERS m_base_elems{};
 
-    xr_vector<CControl_Com*> m_active_elems;
+    // The controllers that are updated, in the order they became active.
+    struct Activation
+    {
+        ControlCom::EControlType type;
+        u32 serial;
+    };
+    std::array<Activation, ControlCom::eControllersCount> m_active;
+    u32 m_active_count = 0;
+    std::array<u32, ControlCom::eControllersCount> m_active_serials{}; // by type, 0 when it is not updated
+    u32 m_last_serial = 0;
 
     CControlAnimation* m_animation;
     CControlDirection* m_direction;
@@ -109,5 +120,9 @@ private:
     bool is_pure(CControl_Com*);
     bool is_base(CControl_Com*);
     bool is_locked(CControl_Com*);
-    void check_active_com(CControl_Com* com, bool b_add);
+    void add_active(ControlCom::EControlType type);
+    void remove_active(ControlCom::EControlType type);
+    template <void (CControl_Com::*update)()>
+    void update_active();
+    void close_listeners();
 };

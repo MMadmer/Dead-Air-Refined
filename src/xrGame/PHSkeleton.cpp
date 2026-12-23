@@ -328,7 +328,7 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
 
     newPhysicsShell->set_Kinematics(newKinematics);
     VERIFY(_valid(newPhysicsShell->mXFORM));
-    newPhysicsShell->ResetCallbacks(split_bone, mask1);
+    newPhysicsShell->ResetCallbacks(split_bone);
     VERIFY(_valid(newPhysicsShell->mXFORM));
 
     newPhysicsShell->ObjectInRoot().identity();
@@ -370,10 +370,7 @@ void CPHSkeleton::RecursiveBonesCheck(u16 id)
     IKinematics* K = smart_cast<IKinematics*>(obj->Visual());
     CBoneData& BD = K->LL_GetData(u16(id));
     //////////////////////////////////////////
-    Flags64 mask;
-    mask.assign(K->LL_GetBonesVisible());
-    ///////////////////////////////////////////
-    if (mask.is(u64(1) << (u64)id) && !(BD.shape.flags.is(SBoneShape::sfRemoveAfterBreak)))
+    if (K->LL_GetBoneVisible(id) && !(BD.shape.flags.is(SBoneShape::sfRemoveAfterBreak)))
     {
         removable = false;
         return;

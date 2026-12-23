@@ -79,6 +79,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | --- | --- | --- |
 | parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
+| Zstandard, the decoder alone | 1.5.6 | Plain files under `Externals/zstd` (BSD): unpacks the records of an update pack and of a bundle's pack. The packing side is Python's `zstandard` package on the release machine. |
 | NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
@@ -87,7 +88,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | Component | Version | Notes |
 | --- | --- | --- |
 | libjpeg-turbo | 3.2.2 | Release and Debug static libraries include runtime SIMD dispatch. |
-| OpenAL Soft | 1.25.2 package | The official package still reports 1.25.1 in its Windows version resource. |
+| OpenAL Soft | 1.25.2 package | `Externals/openal-soft` (its README: origin, hashes, licences). The implementation itself is `OpenAL32.dll`; the router is not shipped. |
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libvorbis | 1.3.7 (`e3c9861f`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libtheora | `28fd5ec7` | Pinned upstream revision, rebuilt with the dynamic MSVC runtime. |

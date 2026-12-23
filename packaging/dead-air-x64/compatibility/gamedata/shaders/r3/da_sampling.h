@@ -31,6 +31,11 @@ float da_unorm(uint v)
 	return float(v >> 8) * (1.0f / 16777216.0f);
 }
 
+// The uses that are no traced pass's of the G-buffer (the others are RT_STREAM_ of rt/rt_common.hlsli, 0 to 6 and 9): the lamps
+// in the air, a froxel's point and the lamp it draws.
+#define DA_STREAM_AIR		7u
+#define DA_STREAM_AIR_LAMP	8u
+
 // Two numbers in [0, 1) for ray `ray` of the `rays` a pixel traces in its visit `visit`. `stream` tells the uses of one
 // pixel apart.
 float2 da_sample2(uint2 pixel, uint visit, uint ray, uint rays, uint stream)

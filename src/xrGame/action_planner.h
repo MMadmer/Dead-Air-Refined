@@ -42,6 +42,9 @@ protected:
     bool m_initialized;
     _action_id_type m_current_action_id;
 
+private:
+    void trace_action() const;
+
 public:
     bool m_use_log;
     string64 m_temp_string;

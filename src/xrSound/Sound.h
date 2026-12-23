@@ -8,8 +8,10 @@
 #include "xrCommon/xr_vector.h" // DEFINE_VECTOR
 #include "xrCommon/xr_string.h"
 
+#include <array>
+#include <atomic>
+
 constexpr pcstr SNDENV_FILENAME = "sEnvironment.xr";
-#define OGG_COMMENT_VERSION 0x0003
 
 // refs
 class IGameObject;
@@ -19,7 +21,6 @@ class ISoundScene;
 class CSound_params;
 class CSound_source;
 class CSound_emitter;
-class CSound_stream_interface;
 class CSound_environment;
 class SoundEnvironment_LIB; // editor only ref
 class CSound_stats_ext;
@@ -31,7 +32,6 @@ using Fvector2 = _vector2<float>;
 struct Fbox3;
 using Fbox = Fbox3;
 
-extern u32 psSoundModel;
 extern float psSoundVEffects;
 extern float psSoundVFactor;
 extern float psSoundVMusic;
@@ -75,26 +75,17 @@ extern float psSoundOcclusionHF;
 extern float psSoundTimeFactor; //--#SM+#--
 extern Flags32 psSoundFlags;
 extern int psSoundTargets;
-extern int psSoundCacheSizeMB;
-extern u32 psSoundPrecacheAll;
+extern int psSoundCacheSizeMB; // for the decoded short sounds
+// Which of CSoundManager::GetDevicesList, and whether it is a pair of headphones: 0 as the system says, 1 yes, 2 no.
 extern u32 snd_device_id;
+extern u32 psSoundHeadphones;
 
 extern ISoundScene* DefaultSoundScene;
 
 // Flags
 enum : u32
 {
-    ss_Hardware = 1ul << 1ul, //!< Use hardware mixing only
     ss_EFX = 1ul << 2ul, //!< Use efx
-    ss_UseFloat32 = 1ul << 3ul, //!< Use 32-bit float sound instead of 16-bit
-};
-
-enum : u32
-{
-    sq_DEFAULT,
-    sq_NOVIRT,
-    sq_LIGHT,
-    sq_HIGH,
 };
 
 enum : u32
@@ -125,7 +116,6 @@ public:
     [[nodiscard]] virtual u32 game_type() const = 0;
     [[nodiscard]] virtual pcstr file_name() const = 0;
     [[nodiscard]] virtual u16 channels_num() const = 0;
-    [[nodiscard]] virtual u32 bytes_total() const = 0;
 };
 
 inline CSound_source::~CSound_source() = default;
@@ -170,11 +160,6 @@ public:
 
 inline CSound_emitter::~CSound_emitter() = default;
 
-/// definition (Sound Stream Interface)
-class CSound_stream_interface
-{};
-
-/// definition (Sound Stream Interface)
 class CSound_stats
 {
 public:
@@ -203,8 +188,9 @@ public:
 
     virtual void play(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f) = 0;
     virtual void play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags = 0, float delay = 0.f) = 0;
+    // `volume` is how loud the sound is, for the listener and for who hears it; `gain` is the listener's alone.
     virtual void play_no_feedback(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
-        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr) = 0;
+        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f) = 0;
 
     virtual void stop_emitters() const = 0;
     virtual int pause_emitters(bool pauseState) = 0;
@@ -218,7 +204,6 @@ public:
     virtual CSound_environment* get_environment(const Fvector& P) = 0;
 
     virtual float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) = 0;
-    virtual float get_occlusion(const Fvector& P, float R, Fvector* occ) = 0;
 
     virtual void object_relcase(IGameObject* obj) = 0;
 };
@@ -261,21 +246,51 @@ public:
     virtual void refresh_sources() = 0;
 };
 
+// The sound without a device: the mixer is asked for its samples (docs/dead-air/SOUND.md).
+struct SoundOffline
+{
+    u32 rate{ 48000 };
+    u32 speakers{ 2 }; // 0 headphones, 2, 4, 6 (5.1) or 8 (7.1)
+};
+
 class CSoundManager
 {
+    // The names the menu shows, ended by an empty one, and what the system calls them. The first is whatever the system
+    // plays on, without a name.
     xr_vector<xr_token> soundDevices;
+    xr_vector<xr_string> soundDeviceNames;
+    std::atomic_bool soundDevicesListed{};
+    // The menu's name of the device the player has chosen, while the computer lacks it.
+    xr_string awaitedDevice;
 
     SoundEnvironment_LIB* soundEnvironment{};
 
+    void AddDevice(const xr_string& menuName, const xr_string& name);
+
 public:
-    void  CreateDevicesList();
-    auto& GetDevicesList() { return soundDevices; }
+    void CreateDevicesList();
+    // Waits until there is one: it is made while the game starts.
+    const xr_vector<xr_token>& GetDevicesList() const;
+    // By the menu's name. Before the sound starts, a device the computer lacks is remembered and takes over when it
+    // comes.
+    bool ChooseDevice(pcstr menuName);
+    [[nodiscard]] pcstr GetAwaitedDevice() const { return awaitedDevice.c_str(); }
+    [[nodiscard]] pcstr DeviceName(u32 id) const;
+    void UpdateDevices(const xr_vector<xr_string>& names);
 
     void Create();
+    void CreateOffline(const SoundOffline& output);
     void Destroy();
+
+    // Offline: the sound engine's update and render `seconds` after the last ones, and the next of the mix.
+    void StepOffline(const Fvector& position, const Fvector& ahead, const Fvector& up, float seconds);
+    void MixOffline(float* samples, u32 frames);
 
     [[nodiscard]]
     bool IsSoundEnabled() const;
+    // Of the sounds that are kept decoded.
+    [[nodiscard]]
+    u64 GetDecodedBytes() const;
 
     void env_load();
     void env_unload();
@@ -306,16 +321,22 @@ public:
 
     IGameObject* g_object{}; //!< Game object that emits ref_sound
     CSound_UserDataPtr g_userdata{};
-    shared_str fn_attached[2];
 
-    u32 dwBytesTotal{};
-    float fTimeTotal{};
+    // What plays after it, one after another, as a part of it.
+    std::array<CSound_source*, 2> tails{};
 
     // While the streamer mode plays a replacement in this sound's place: what the sound is itself, given back when
     // the replacement stops.
     CSound_source* own_handle{};
-    u32 own_bytes{};
-    float own_time{};
+
+    [[nodiscard]] float length_sec() const
+    {
+        float seconds = handle->length_sec();
+        if (!own_handle)
+            for (const CSound_source* tail : tails)
+                seconds += tail ? tail->length_sec() : 0.f;
+        return seconds;
+    }
 
     CSound(CSound_source* src) : handle(src) { VERIFY(src); }
     ~CSound() override { GEnv.Sound->destroy(*this); }
@@ -381,12 +402,8 @@ struct resptrcode_sound : public resptr_base<CSound>
         if (auto* feedback = _feedback())
             feedback->stop(false);
         // a copy of the sound itself, not of a replacement playing in its place
-        const bool stand_in = from->own_handle;
-        _set(xr_new<CSound>(stand_in ? from->own_handle : from->handle));
-        p_->dwBytesTotal = stand_in ? from->own_bytes : from->dwBytesTotal;
-        p_->fTimeTotal = stand_in ? from->own_time : from->fTimeTotal;
-        p_->fn_attached[0] = from->fn_attached[0];
-        p_->fn_attached[1] = from->fn_attached[1];
+        _set(xr_new<CSound>(from->own_handle ? from->own_handle : from->handle));
+        p_->tails = from->tails;
         p_->g_type = (game_type == sg_SourceType) ? p_->handle->game_type() : game_type;
         p_->s_type = sound_type;
     }
@@ -407,12 +424,13 @@ struct resptrcode_sound : public resptr_base<CSound>
         DefaultSoundScene->play_at_pos(static_cast<ref_sound&>(*this), O, pos, flags, delay);
     }
 
-    ICF void play_no_feedback(IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr, float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr)
+    ICF void play_no_feedback(IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
+        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f)
     {
         if (!p_ || !DefaultSoundScene)
             return;
         VerSndUnlocked();
-        DefaultSoundScene->play_no_feedback(static_cast<ref_sound&>(*this), O, flags, delay, pos, vol, freq, range);
+        DefaultSoundScene->play_no_feedback(static_cast<ref_sound&>(*this), O, flags, delay, pos, vol, freq, range, gain);
     }
 
     ICF void stop()                           const { VerSndUnlocked(); if (_feedback()) _feedback()->stop(false); }
@@ -445,7 +463,7 @@ struct resptrcode_sound : public resptr_base<CSound>
     }
 
     [[nodiscard]]
-    ICF float get_length_sec() const { return p_ ? p_->fTimeTotal : 0.0f; }
+    ICF float get_length_sec() const { return p_ ? p_->length_sec() : 0.0f; }
 
     static void VerSndUnlocked()
     {

@@ -30,8 +30,8 @@ bool Process(float budget_milliseconds);
 // ---- the extension save (chunks 0x5658'0000 | n, one per level) ----
 void ClearSaved();
 void StageSaved(const SaveExtensionContainer::ChunkList& chunks);
-// False while a worker still writes the edits out; with `wait` they are written here and now.
-bool CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations, u32& serial, bool wait);
+// The ground as it is now; its edits are written out where the save is.
+void CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations);
 
 // ---- scripts (xms.terrain, registered by xms_game.cpp) ----
 bool ScriptExists();

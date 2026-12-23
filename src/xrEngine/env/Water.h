@@ -140,7 +140,7 @@ struct WaterFrame
     // The puddles the renderer draws now: how wet the ground is and the share of it they take, 0..1 (Feedback).
     float puddle_wet{};
     float puddle_size{};
-    // How much of a puddle there is at a point, 0..1: the mask of r3\da_puddles.h. ground_ny is the y of the ground's normal.
+    // How much of a puddle the open ground holds at a point (EnvironmentFrame::PuddleAt).
     float PuddleAt(const Fvector& pos, float ground_ny) const;
 };
 

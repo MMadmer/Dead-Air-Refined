@@ -3,8 +3,6 @@
 //----------------------------------------------------
 #include "stdafx.h"
 #pragma hdrstop
-#include <atomic>
-
 #include "PS_instance.h"
 #include "IGame_Persistent.h"
 
@@ -14,23 +12,26 @@ CPS_Instance::CPS_Instance(bool destroy_on_game_load)
     {
         // ctors run from task workers too (Lua-driven spawns) while the main thread walks the set.
         ScopeLock scope{ &g_pGamePersistent->ps_lock };
-        g_pGamePersistent->ps_active.insert(this);
+        m_place = u32(g_pGamePersistent->ps_active.size());
+        g_pGamePersistent->ps_active.push_back(this);
     }
     renderable.pROS_Allowed = false;
 
     m_iLifeTime = int_max;
     m_bAutoRemove = true;
     m_bDead = false;
+    m_lived = Device.dwTimeGlobal;
 }
 //----------------------------------------------------
 CPS_Instance::~CPS_Instance()
 {
     {
         ScopeLock scope{ &g_pGamePersistent->ps_lock };
-        auto it = g_pGamePersistent->ps_active.find(this);
-        VERIFY(it != g_pGamePersistent->ps_active.end());
-        if (it != g_pGamePersistent->ps_active.end())
-            g_pGamePersistent->ps_active.erase(it);
+        auto& active = g_pGamePersistent->ps_active;
+        VERIFY(active[m_place] == this);
+        active[m_place] = active.back();
+        active[m_place]->m_place = m_place;
+        active.pop_back();
 
         // deleted past the destroy queue - unlink the record, no dangling pointer remains
         auto& queue = g_pGamePersistent->ps_destroy;
@@ -46,16 +47,11 @@ CPS_Instance::~CPS_Instance()
     }
 
     spatial_unregister();
-    shedule_unregister();
 }
 //----------------------------------------------------
-void CPS_Instance::shedule_Update(u32 dt)
+void CPS_Instance::Settle(u32 dt)
 {
-    if (renderable.pROS)
-        GEnv.Render->ros_destroy(renderable.pROS); //. particles doesn't need ROS
-
-    ScheduledBase::shedule_Update(dt);
-    m_iLifeTime -= dt;
+    m_iLifeTime -= int(dt);
 
     // remove???
     if (m_bDead)

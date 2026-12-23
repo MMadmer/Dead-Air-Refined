@@ -7,6 +7,7 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
@@ -129,7 +130,7 @@ void CRender::Calculate()
     if (last_sector_id == IRender_Sector::INVALID_SECTOR_ID ||
         !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L))
     {
-        const auto sector_id = dsgraph_main.detect_sector(Device.vCameraPosition);
+        const auto sector_id = dsgraph_main.sector_of(Device.vCameraPosition);
         if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         {
             if (sector_id != last_sector_id)
@@ -139,6 +140,8 @@ void CRender::Calculate()
         }
     }
 
+    dsgraph_main.refresh_sectors();
+
     //
     Lights.Update();
 
@@ -147,12 +150,7 @@ void CRender::Calculate()
     g_pGamePersistent->SpatialSpace.q_sphere(spatial_lights, STYPE_LIGHTSOURCE, Device.vCameraPosition, EPS_L);
     const auto add_spatial_light = [&](ISpatial* spatial)
     {
-        auto& spatialData = spatial->GetSpatialData();
-        if (spatialData.sector_outdated)
-        {
-            const auto& entityPosition = spatial->spatial_sector_point();
-            spatial->spatial_updatesector(dsgraph_main.detect_sector(entityPosition));
-        }
+        const auto& spatialData = spatial->GetSpatialData();
         const auto sector_id = spatialData.sector_id;
         if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= dsgraph_main.Sectors.size())
             return; // disassociated from S/P structure
@@ -195,6 +193,7 @@ void CRender::Calculate()
     r_rain.init();
 
     // The plants' pick of the frame beside the main view's walk (da_veg.h).
+    da_wind_local_begin();
     da_veg_frame_begin();
 
     // Main calc

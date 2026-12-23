@@ -10,22 +10,26 @@
 // light's range by (1 - (d/R)^4)^2 - scaled so a surface at half the range is lit as before: brighter under the lamp,
 // darker toward its edge, the authored lamps' balance kept where the eye mostly is.
 
-// x: the share of the new shape (0 = stock), y: the core's hardness k in 1 / (1 + k d^2/R^2), z: its gain.
-uniform float4 da_light_falloff;
-
-// x2: d^2 / R^2; stock: the caller's own window at x2.
-float da_light_att( float x2, float stock )
+// x2: d^2 / R^2; stock: the caller's own window at x2. falloff: x the share of the new shape (0 = stock), y the core's
+// hardness k in 1 / (1 + k d^2/R^2), z its gain.
+float da_light_att_of( float x2, float stock, float4 falloff )
 {
-	[branch] if ( da_light_falloff.x <= 0.0f )
+	[branch] if ( falloff.x <= 0.0f )
 		return stock;
 	const float w = saturate( 1.0f - x2 * x2 );
-	const float shaped = da_light_falloff.z * w * w / ( 1.0f + da_light_falloff.y * x2 );
-	return lerp( stock, shaped, da_light_falloff.x );
+	return lerp( stock, falloff.z * w * w / ( 1.0f + falloff.y * x2 ), falloff.x );
 }
+
+// A pass with constants of its own (the traced rays') defines DA_LIGHT_FALLOFF_PASSED and passes the falloff itself.
+#ifndef DA_LIGHT_FALLOFF_PASSED
+uniform float4 da_light_falloff;
+
+float da_light_att( float x2, float stock ) { return da_light_att_of( x2, stock, da_light_falloff ); }
 
 float da_light_att( float x2 )
 {
 	return da_light_att( x2, saturate( 1.0f - x2 ) );
 }
+#endif
 
 #endif

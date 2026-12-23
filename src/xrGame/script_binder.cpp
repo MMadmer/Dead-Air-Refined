@@ -99,6 +99,7 @@ void CScriptBinder::set_object(CScriptBinderObject* object)
 {
     VERIFY2(!m_object, "Cannot bind to the object twice!");
     m_object = object;
+    Level().Objects.o_listen(owner->ID());
 }
 
 void CScriptBinder::shedule_Update(u32 time_delta)
@@ -131,4 +132,12 @@ void CScriptBinder::net_Relcase(IGameObject* object)
 {
     if (m_object)
         Guarded("net_Relcase", [&] { m_object->net_Relcase(object->lua_game_object()); });
+}
+
+bool CScriptBinder::hears_farewells()
+{
+    bool hears = false;
+    if (m_object)
+        Guarded("net_Relcase", [&] { hears = m_object->hears_farewells(); });
+    return hears;
 }

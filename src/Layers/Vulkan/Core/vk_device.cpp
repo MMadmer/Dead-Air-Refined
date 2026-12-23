@@ -1418,6 +1418,20 @@ void Device::ReportLost(VkResult result)
     LogOnce(reinterpret_cast<const void*>(uintptr_t(0x1000 + int(result))), "! a Vulkan call failed: %s", ResultText(result));
 }
 
+bool Device::WaitFor(Timeline& line, u64 value)
+{
+    constexpr u64 kHangNs = 10ull * 1000 * 1000 * 1000;
+    const VkResult result = line.Wait(vk, value, kHangNs);
+    if (result == VK_TIMEOUT)
+    {
+        static constexpr char kFormat[] = "! timeline wait for %llu timed out (GPU hang?)";
+        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(value));
+    }
+    else
+        ReportLost(result);
+    return result == VK_SUCCESS;
+}
+
 void Device::Name(VkObjectType type, u64 handle, const char* name)
 {
     if (!debugUtils || !handle || !name || !g_vk.vkSetDebugUtilsObjectNameEXT)
@@ -1696,16 +1710,18 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!f13.dynamicRendering || !f13.synchronization2 || !f12.timelineSemaphore || !f12.hostQueryReset ||
         !f12.scalarBlockLayout || !f11.shaderDrawParameters || !have.independentBlend || !have.samplerAnisotropy ||
         !have.textureCompressionBC || !have.fragmentStoresAndAtomics || !have.drawIndirectFirstInstance ||
-        !have.shaderStorageImageReadWithoutFormat || !have.shaderStorageImageWriteWithoutFormat)
+        !have.shaderStorageImageReadWithoutFormat || !have.shaderStorageImageWriteWithoutFormat ||
+        !f12.bufferDeviceAddress || !have.shaderInt64)
     {
-        Reason(missing, sizeof(missing), "%s%s%s%s%s%s%s%s%s%s%s%s", f13.dynamicRendering ? "" : "dynamicRendering ",
+        Reason(missing, sizeof(missing), "%s%s%s%s%s%s%s%s%s%s%s%s%s%s", f13.dynamicRendering ? "" : "dynamicRendering ",
             f13.synchronization2 ? "" : "synchronization2 ", f12.timelineSemaphore ? "" : "timelineSemaphore ",
             f12.hostQueryReset ? "" : "hostQueryReset ", f12.scalarBlockLayout ? "" : "scalarBlockLayout ",
             f11.shaderDrawParameters ? "" : "shaderDrawParameters ", have.independentBlend ? "" : "independentBlend ",
             have.samplerAnisotropy ? "" : "samplerAnisotropy ", have.textureCompressionBC ? "" : "textureCompressionBC ",
             have.fragmentStoresAndAtomics ? "" : "fragmentStoresAndAtomics ",
             have.drawIndirectFirstInstance ? "" : "drawIndirectFirstInstance ",
-            have.shaderStorageImageReadWithoutFormat && have.shaderStorageImageWriteWithoutFormat ? "" : "storageImageWithoutFormat");
+            have.shaderStorageImageReadWithoutFormat && have.shaderStorageImageWriteWithoutFormat ? "" : "storageImageWithoutFormat ",
+            f12.bufferDeviceAddress ? "" : "bufferDeviceAddress ", have.shaderInt64 ? "" : "shaderInt64");
         Log("! %s lacks features the Vulkan renderer needs: %s", props.deviceName, missing);
         return gvk::ERR_UNSUPPORTED;
     }
@@ -1741,7 +1757,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     en.dualSrcBlend = supported.dualSrcBlend;
     en.multiDrawIndirect = supported.multiDrawIndirect;
     en.shaderFloat64 = supported.shaderFloat64;
-    en.shaderInt64 = supported.shaderInt64;
+    en.shaderInt64 = VK_TRUE;
     en.shaderInt16 = supported.shaderInt16;
     en.shaderResourceMinLod = supported.shaderResourceMinLod;
     en.depthBounds = supported.depthBounds;
@@ -1751,7 +1767,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     en.shaderStorageBufferArrayDynamicIndexing = supported.shaderStorageBufferArrayDynamicIndexing;
     en.shaderStorageImageArrayDynamicIndexing = supported.shaderStorageImageArrayDynamicIndexing;
     en.shaderStorageImageMultisample = supported.shaderStorageImageMultisample;
-    en.pipelineStatisticsQuery = VK_FALSE;
+    en.pipelineStatisticsQuery = supported.pipelineStatisticsQuery;
 
     // 1.1 / 1.2 / 1.3: keep what the layer uses.
     const VkPhysicalDeviceVulkan11Features s11 = f11;
@@ -1783,7 +1799,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     f12.descriptorBindingPartiallyBound = s12.descriptorBindingPartiallyBound;
     f12.descriptorBindingSampledImageUpdateAfterBind = s12.descriptorBindingSampledImageUpdateAfterBind;
     f12.descriptorBindingVariableDescriptorCount = s12.descriptorBindingVariableDescriptorCount;
-    f12.bufferDeviceAddress = hasAccel && s12.bufferDeviceAddress;
+    f12.bufferDeviceAddress = VK_TRUE;
     f12.shaderBufferInt64Atomics = s12.shaderBufferInt64Atomics;
     f12.vulkanMemoryModel = s12.vulkanMemoryModel;
     f12.vulkanMemoryModelDeviceScope = s12.vulkanMemoryModelDeviceScope;
@@ -1919,8 +1935,8 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         s12.descriptorBindingUpdateUnusedWhilePending && s12.shaderSampledImageArrayNonUniformIndexing &&
         s12.shaderStorageBufferArrayNonUniformIndexing && p12.maxPerStageDescriptorUpdateAfterBindSampledImages >= 4096 &&
         p12.maxPerStageDescriptorUpdateAfterBindStorageBuffers >= 4096;
-    const bool rayQuery = hasAccel && fAccel.accelerationStructure && fRayQuery.rayQuery && s12.bufferDeviceAddress &&
-        en.shaderInt64 && bindlessIndexing && pAccel.minAccelerationStructureScratchOffsetAlignment <= 256 &&
+    const bool rayQuery = hasAccel && fAccel.accelerationStructure && fRayQuery.rayQuery && bindlessIndexing &&
+        pAccel.minAccelerationStructureScratchOffsetAlignment <= 256 &&
         !(disabledFeatures & NativeFeatureRayQuery);
     if (bindlessIndexing)
     {
@@ -1946,7 +1962,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     {
         fAccel = VkPhysicalDeviceAccelerationStructureFeaturesKHR{fAccel.sType, fAccel.pNext};
         fRayQuery = VkPhysicalDeviceRayQueryFeaturesKHR{fRayQuery.sType, fRayQuery.pNext};
-        f12.bufferDeviceAddress = VK_FALSE;
     }
     caps.presentWait = hasPresentWait && fPresentId.presentId && fPresentWait.presentWait;
     if (caps.presentWait)
@@ -1999,12 +2014,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     // with the core bufferDeviceAddress feature, which serves the SDK the same.
     for (const char* name : external.deviceExtensions)
     {
-        if (!std::strcmp(name, VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME))
-        {
-            f12.bufferDeviceAddress = s12.bufferDeviceAddress;
-            continue;
-        }
-        if (Listed(dext, name))
+        if (!std::strcmp(name, VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME) || Listed(dext, name))
             continue;
         if (ext.Has(name))
             dext.push_back(name);
@@ -2198,6 +2208,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     cubeArray = en.imageCubeArray;
     depthBiasClamp = en.depthBiasClamp;
     preciseOcclusion = en.occlusionQueryPrecise;
+    pipelineStatistics = en.pipelineStatisticsQuery;
     labels = debugUtils && (info.validation || info.labels);
 
     caps.apiVersion = props.apiVersion;
@@ -2473,7 +2484,7 @@ void Device::EndFrame(u64 lastValue)
     {
         // -vkstats: the time the CPU waits here for the GPU (high = GPU-bound, near zero = the GPU waits for us).
         const auto waitStart = stats ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-        timeline.Wait(vk, frameValues[next % kFramesInFlight]);
+        WaitFor(timeline, frameValues[next % kFramesInFlight]);
         if (stats)
             Count(StatFrameWaitUs, u64(std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - waitStart).count()));
@@ -2571,10 +2582,10 @@ void Device::WaitIdle()
     if (immediate)
     {
         const u64 value = immediate->Submit();
-        timeline.Wait(vk, value);
+        WaitFor(timeline, value);
     }
     init.Flush();
-    init.timeline().Wait(vk, init.timeline().NextValue() - 1);
+    WaitFor(init.timeline(), init.timeline().NextValue() - 1);
     submitter.Drain();
     std::lock_guard lock(graphicsQueueLock);
     g_vk.vkQueueWaitIdle(graphicsQueue);
@@ -2667,11 +2678,11 @@ bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize)
             g_vk.vkGetPhysicalDeviceFeatures2(physical, &features);
             const VkPhysicalDeviceFeatures& core = features.features;
             ok = f13.dynamicRendering && f13.synchronization2 && f12.timelineSemaphore && f12.hostQueryReset &&
-                f12.scalarBlockLayout && core.textureCompressionBC && core.shaderStorageImageReadWithoutFormat &&
-                core.shaderStorageImageWriteWithoutFormat;
+                f12.scalarBlockLayout && f12.bufferDeviceAddress && core.shaderInt64 && core.textureCompressionBC &&
+                core.shaderStorageImageReadWithoutFormat && core.shaderStorageImageWriteWithoutFormat;
             if (!ok)
                 Reason(reason, reasonSize,
-                    "the device lacks dynamic rendering, synchronization2, timeline semaphores or format-less storage images");
+                    "the device lacks dynamic rendering, synchronization2, timeline semaphores, buffer addresses or format-less storage images");
         }
         g_vk.vkDestroyInstance(instance, nullptr);
         g_vk = saved;
@@ -2762,7 +2773,7 @@ void Flush(gvk::Context* immediate, bool wait)
         const u64 value = context->Submit();
         if (wait)
         {
-            context->device()->timeline.Wait(context->device()->vk, value);
+            context->device()->WaitFor(context->device()->timeline, value);
             // A queued Present has run too: the callers hook and shut down what it goes through.
             context->device()->submitter.Drain();
         }

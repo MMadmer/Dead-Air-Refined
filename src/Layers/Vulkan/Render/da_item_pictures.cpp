@@ -226,8 +226,7 @@ bool begin(const Key& key, Picture& p)
     if (IKinematics* skeleton = p.model->dcast_PKinematics())
     {
         skeleton->LL_SetBonesVisible(key.bones);
-        skeleton->CalculateBones_Invalidate();
-        skeleton->CalculateBones(TRUE);
+        skeleton->CalculateBones();
     }
     xr_vector<dxRender_Visual*> parts;
     return collect_parts(p.model, parts) && !parts.empty();
@@ -439,6 +438,12 @@ bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
     cmd.set_xform_project(camera.project);
     const u32 top = texture_top(key);
     for_each_texture(parts, [top](const CTexture& texture) { texture.stream_want(top); });
+    // All of them are skinned together before the first draw.
+    for (dxRender_Visual* part : parts)
+    {
+        if (CSkeletonX* skeleton = skeleton_part(part))
+            skeleton->listed();
+    }
     for (dxRender_Visual* part : parts)
     {
         cmd.set_Element(element_of(part));

@@ -11,6 +11,7 @@
 #include "xms_menu_world.h"
 #include "xms_screens.h"
 #include "xms_game.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -43,7 +44,6 @@
 #include "xrServer_Objects.h"
 #include "ui/UIMainIngameWnd.h"
 #include "xrPhysics/IPHWorld.h"
-#include "autosave_manager.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "date_time.h"
@@ -231,7 +231,7 @@ void log_stability_memory_stats(bool compact)
     CrashRuntimeTelemetry telemetry;
     telemetry.textureBytes = size_t(m_base + m_lmaps);
     telemetry.modelBytes = modelBytes;
-    telemetry.soundBytes = size_t(psSoundCacheSizeMB) * 1024 * 1024;
+    telemetry.soundBytes = size_t(Engine.Sound.GetDecodedBytes());
     telemetry.luaBytes = luaBytes;
     telemetry.alifeObjects = static_cast<u32>(alifeObjects);
     telemetry.onlineObjects = static_cast<u32>(onlineObjects);
@@ -1471,13 +1471,7 @@ public:
             }
             const xr_string id = rest.substr(0, first);
             const u32 stars = static_cast<u32>(atoi(rest.substr(first + 1, second - first - 1).c_str()));
-            const xr_string body = rest.substr(second + 1);
-            const int wide = MultiByteToWideChar(1251, 0, body.data(), static_cast<int>(body.size()), nullptr, 0);
-            std::wstring buffer(static_cast<size_t>(std::max(wide, 0)), L'\0');
-            MultiByteToWideChar(1251, 0, body.data(), static_cast<int>(body.size()), buffer.data(), wide);
-            const int narrow = WideCharToMultiByte(CP_UTF8, 0, buffer.data(), wide, nullptr, 0, nullptr, nullptr);
-            xr_string utf8(static_cast<size_t>(std::max(narrow, 0)), '\0');
-            WideCharToMultiByte(CP_UTF8, 0, buffer.data(), wide, utf8.data(), narrow, nullptr, nullptr);
+            const xr_string utf8 = PageToUtf8(rest.substr(second + 1));
             xr_string error;
             if (ModCatalog::PostReview(id.c_str(), stars, utf8, "QA", error))
                 Msg("* [catalog] review of [%s] is being sent", id.c_str());
@@ -3182,7 +3176,7 @@ public:
                     if (d < 2.0f)
                         continue; // a standing camera cannot submerge in less
                     Fvector probe{ p.x, surface + 0.5f, p.z };
-                    const bool open = !env::Sheltered(probe);
+                    const bool open = env::frame().UnderSky(probe);
                     if ((open && !best_open) || (open == best_open && d > best_depth))
                     {
                         best_depth = d;
@@ -3814,7 +3808,7 @@ public:
                     continue;
                 p.y = top.y - ground.range + 0.1f;
 
-                if (env::Sheltered(p))
+                if (!env::frame().UnderSky(p))
                 {
                     best = p;
                     best_d = r;
