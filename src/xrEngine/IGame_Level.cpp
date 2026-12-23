@@ -41,9 +41,6 @@ IGame_Level::~IGame_Level()
     // Render-level unload
     GEnv.Render->level_Unload();
     xr_delete(m_pCameras);
-    // Unregister
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
     CCameraManager::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
@@ -146,9 +143,8 @@ bool IGame_Level::Load(u32 dwNum)
     bReady = true;
 
     IR_Capture();
-    Device.seqRender.Add(this);
-
-    Device.seqFrame.Add(this);
+    SetUpdates(true);
+    SetDrawn(true);
     return true;
 }
 

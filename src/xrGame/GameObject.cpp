@@ -61,7 +61,6 @@ xr_flat_hash_map<const CGameObject*, bool> ghostObjects;
 
 CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
-    dwFrame_AsCrow = u32(-1);
     Props.storage = 0;
     Parent = nullptr;
     NameObject = nullptr;
@@ -105,22 +104,8 @@ CGameObject::~CGameObject()
 
 void CGameObject::MakeMeCrow()
 {
-    if (Props.crow)
-        return;
-    if (!processing_enabled())
-        return;
-
-    u32 const device_frame_id = Device.dwFrame;
-    u32 object_frame_id = dwFrame_AsCrow.load(std::memory_order_relaxed);
-    if (object_frame_id == device_frame_id)
-        return;
-
-    if (dwFrame_AsCrow.compare_exchange_strong(object_frame_id, device_frame_id, std::memory_order_acq_rel))
-    {
-        VERIFY(dwFrame_AsCrow.load(std::memory_order_acquire) == device_frame_id);
-        g_pGameLevel->Objects.o_crow(this);
-        Props.crow = 1;
-    }
+    if (processing_enabled())
+        g_pGameLevel->Objects.o_crow(ID());
 }
 
 void CGameObject::cName_set(shared_str N) { NameObject = N; }
@@ -398,7 +383,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     if (E->name_replace()[0])
         cName_set(E->name_replace());
 
-    bool demo_spectator = false;
 
     //Alundaio:
     //R_ASSERT(!Level().Objects.net_Find(E->ID));
@@ -462,8 +446,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     // Net params
 
     setReady(TRUE);
-    if (!demo_spectator)
-        g_pGameLevel->Objects.net_Register(this);
+    g_pGameLevel->Objects.net_Register(this);
 
     m_server_flags.one();
     if (O)
@@ -1391,9 +1374,6 @@ void CGameObject::UpdateCL()
     on_matrix_change(m_previous_matrix);
     m_previous_matrix = XFORM();
 }
-
-void CGameObject::PreUpdateCL() { m_client_updated = false; }
-void CGameObject::PostUpdateCL(bool /*bUpdateCL_disabled*/) { m_client_updated = true;}
 
 void CGameObject::on_matrix_change(const Fmatrix& previous) { obstacle().on_move(); }
 #ifdef DEBUG

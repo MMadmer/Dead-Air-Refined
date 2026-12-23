@@ -5,6 +5,7 @@
 #include "pch_script.h"
 #include "ai_debug.h"
 #include "CustomMonster.h"
+#include "frame_systems.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "xrServer_Objects_ALife_Monsters.h"
@@ -257,11 +258,11 @@ void CCustomMonster::shedule_Update(u32 DT)
         // (get_new_local_point_on_mesh), so the NPCs take their turns, off the main thread, beside the render.
         if (g_mt_config.test(mtAiVision))
 #ifndef DEBUG
-            Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
 #else // DEBUG
         {
             if (!psAI_Flags.test(aiStalker) || !!smart_cast<CActor*>(Level().CurrentEntity()))
-                Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+                GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
             else
                 Exec_Visibility();
         }
@@ -399,8 +400,7 @@ void CCustomMonster::UpdateCL()
     CScriptEntity::process_sound_callbacks();
 
     if (g_mt_config.test(mtSoundPlayer))
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CCustomMonster::update_sound_player>(this), this);
+        GameFrame::creatures.add<&CCustomMonster::update_sound_player>(this, this);
     else
     {
         START_PROFILE("CustomMonster/client_update/sound_player")
@@ -756,8 +756,8 @@ void CCustomMonster::net_Destroy()
     sound().unload();
     movement().net_Destroy();
 
-    Device.remove_from_seq_parallel(MakeDelegate<&CCustomMonster::update_sound_player>(this));
-    Device.remove_from_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+    GameFrame::creatures.cancel<&CCustomMonster::update_sound_player>(this);
+    GameFrame::sight.cancel<&CCustomMonster::Exec_Visibility>(this);
 
 #ifdef DEBUG
     DBG().on_destroy_object(this);

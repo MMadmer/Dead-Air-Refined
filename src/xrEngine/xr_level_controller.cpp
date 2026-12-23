@@ -852,7 +852,7 @@ static class KeyMapWatcher final : public pureKeyMapChanged
 public:
     void Initialize()
     {
-        pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_HIGH);
+        pInput->RegisterKeyMapChangeWatcher(this);
     }
 
     void Destroy()

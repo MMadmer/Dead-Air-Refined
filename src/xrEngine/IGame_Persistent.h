@@ -29,7 +29,6 @@ class IMainMenu;
 class CPS_Instance;
 //-----------------------------------------------------------------------------------------------------------
 class IGame_Persistent :
-    public pureFrame,
     public pureAppActivate,
     public pureAppDeactivate,
     public IEventReceiver
@@ -185,7 +184,7 @@ public:
     virtual void OnAppEnd();
     void OnAppActivate() override;
     void OnAppDeactivate() override;
-    void OnFrame() override;
+    virtual void OnFrame();
 
     // вызывается только когда изменяется тип игры
     virtual void OnGameStart();

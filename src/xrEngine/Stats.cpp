@@ -31,12 +31,12 @@ CStats::CStats()
 {
     statsFont = nullptr;
     fpsFont = nullptr;
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 }
 
 CStats::~CStats()
 {
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
     xr_delete(statsFont);
 }
 
