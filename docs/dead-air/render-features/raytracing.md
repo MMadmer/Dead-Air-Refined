@@ -332,9 +332,11 @@ most of the time.)
   no temporal pass, trace the first four lamps each (`rf_hit_lamps_each`).
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells
   of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal faces, two
-  cells a key; the GI temporal pass writes every settled world pixel's bounced light as its key's sample (no atomics: the
-  last pixel wins, the resolve averages over the frames, 15 % new a frame); a key keeps its cell while it is written,
-  another takes only a free cell or one unwritten for 60 frames, and a cell unwritten for 300 is let go; a hit of the GI
+  cells a key; the GI temporal pass adds the settled world pixels' bounced light to their key's cell in integers (about 64
+  pixels a cell and a frame: near the camera a share of the pixels that see it), and the resolve blends the frame's mean
+  in, 15 % new a frame. A cell is one key's in a frame, taken by a compare-exchange, so two keys never mix and every pixel
+  of a key counts; a key keeps its cell while it is written, another takes only a free cell or one unwritten for 60
+  frames, and a cell unwritten for 300 is let go; a hit of the GI
   and of the reflections adds the cell's light (further bounces, and the light behind the camera). Cleared when made,
   for every new scene (`da_rt_scene_epoch`), after a pause of the GI and on a cut (`da_history_reset`).
 - **Every lamp casts a traced shadow** within `lamps_max` (3.12), the ones the stock lit unshadowed too.

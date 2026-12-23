@@ -876,7 +876,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     tc.temporal2.set(kGiAlpha, kGiClip, kGiOwn, cache && !cache_clear ? 1.f : 0.f);
     gvk::ShaderResourceView* temporal_in[9] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),
         da_rt_srv(rt->gi_aux[prev]), depth, position, normal, da_rt_srv(t.rt_Velocity), nullptr};
-    gvk::UnorderedAccessView* temporal_out[2] = {rt->gi_hist[cur]->pUAView, rt->gi_aux[cur]->pUAView};
+    gvk::UnorderedAccessView* temporal_out[3] = {rt->gi_hist[cur]->pUAView, rt->gi_aux[cur]->pUAView, cache ? rt->gi_cache_uav : nullptr};
 
     bool done;
     {
@@ -928,7 +928,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
             CGpuTimerScope part(CGpuTimers::RtGiTrace);
             done = section.dispatch(d);
         }
-        // The trace read the cache; the temporal pass writes the frame's samples into it.
+        // The trace read the cache; the temporal pass adds the frame's light to it.
         if (cache)
             section.uav_barrier();
         DaRtDispatch u;
@@ -938,15 +938,14 @@ void da_rt_gi_pass(CBackend& cmd_list)
         u.inputs = temporal_in;
         u.input_count = 9;
         u.outputs = temporal_out;
-        u.output_count = 2;
-        u.raw_output = cache && !rt->gi_cache_clear ? da_rt_cache_address(rt) : 0;
+        u.output_count = 3;
         u.groups_x = da_rt_groups(Device.dwRenderWidth);
         u.groups_y = da_rt_groups(Device.dwRenderHeight);
         {
             CGpuTimerScope part(CGpuTimers::RtGiTemporal);
             done = done && section.dispatch(u);
         }
-        // The frame's samples into the cache's light, before the reflections and the next frame read it.
+        // What the frame added into the cache's light, before the reflections and the next frame read it.
         if (done && cache && !rt->gi_cache_clear)
         {
             section.uav_barrier();

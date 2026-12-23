@@ -1,7 +1,8 @@
 #pragma hlsl 2021
-// The world cache of the traced light (rt_cache.hlsli, raytracing.md 3.15): every cell's sample of the frame into its resolved
-// light, or every cell cleared (a new cache, a new scene). A cell written this frame blends its sample in (the first
-// one, or a key new to the cell, takes it whole); an unwritten one ages and is let go after its life.
+// The world cache of the traced light (rt_cache.hlsli, raytracing.md 3.15): the mean of what the frame's pixels added to every
+// cell into its resolved light, or every cell cleared (a new cache, a new scene). A cell written this frame blends its mean
+// in (the first one, or a key new to the cell, takes it whole) and is free to be taken again; an unwritten one ages and is
+// let go after its life.
 
 #include "rt_cache.hlsli"
 
@@ -23,17 +24,16 @@ void main( uint3 id : SV_DispatchThreadID )
 		rt_cache_store( offset + 16u, 0u );
 		return;
 	}
-	const uint4 sample = rt_cache_load( offset );
+	const uint4 frame = rt_cache_load( offset );
 	uint4 r = rt_cache_load( offset + 16u );
-	[branch] if ( sample.z & RT_CACHE_WRITTEN )
+	[branch] if ( frame.x != 0u )
 	{
-		const float3 c = float3( f16tof32( sample.y ), f16tof32( sample.y >> 16 ), f16tof32( sample.z ) );
+		const float3 c = float3( frame.yzw ) / ( RT_CACHE_UNIT * float( max( r.w, 1u ) ) );
 		float3 res = c;
-		[branch] if ( r.z == sample.x && ( r.y & RT_CACHE_VALID ) )
+		[branch] if ( rt_cache_holds( r, frame.x ) )
 			res = lerp( float3( f16tof32( r.x ), f16tof32( r.x >> 16 ), f16tof32( r.y ) ), c, blend.x );
-		r = uint4( f32tof16( res.r ) | ( f32tof16( res.g ) << 16 ), f32tof16( res.b ) | RT_CACHE_VALID, sample.x, 0u );
-		rt_cache_store( offset, uint4( sample.x, sample.y, sample.z & ~RT_CACHE_WRITTEN, 0u ) );
-		rt_cache_store( offset + 16u, r );
+		rt_cache_store( offset, 0u );
+		rt_cache_store( offset + 16u, uint4( f32tof16( res.r ) | ( f32tof16( res.g ) << 16 ), f32tof16( res.b ) | RT_CACHE_VALID, frame.x, 0u ) );
 		return;
 	}
 	[branch] if ( r.y & RT_CACHE_VALID )
