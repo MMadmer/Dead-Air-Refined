@@ -159,6 +159,8 @@ int main(int argc, char** argv)
     if (words.empty() || (words[0] != "list" && words.size() < 2))
         return usage();
 
+    // Nobody sits before it: a fatal error prints and ends the program.
+    _putenv_s("GRIZZLY_UNATTENDED", "1");
     xrDebug::Initialize("-nodialogs");
     Core.Initialize("GrizzlySound", "-nodialogs -nolog -no_xms", !game.empty(), game.empty() ? nullptr : game.c_str());
     if (sounds.empty() && words.size() > 1)

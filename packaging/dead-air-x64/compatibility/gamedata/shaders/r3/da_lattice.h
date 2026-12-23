@@ -15,7 +15,7 @@
 // the cloud deck and the fire broke into square cells on DirectX 12 and stayed smooth on DirectX 11.
 // PCG2D (Jarzynski & Olano 2020) on the corner's integers is exact on any compiler and on the CPU.
 //
-// Scalar arguments and no #include: the engine includes this file by relative path (Environment.cpp), and the
+// Scalar arguments and no #include: the engine includes this file by relative path (env/Water.cpp), and the
 // shader cache's include walker reads no <angle brackets>.
 
 #ifdef __cplusplus

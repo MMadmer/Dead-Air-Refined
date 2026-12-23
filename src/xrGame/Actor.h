@@ -621,7 +621,6 @@ public:
     virtual bool g_stateFire() { return true; }
     virtual BOOL g_State(SEntityState& state) const;
     virtual float GetWeaponAccuracy() const;
-    float GetFireDispertion() const { return m_fdisp_controller.GetCurrentDispertion(); }
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
     virtual float MaxCarryWeight() const;
     float MaxWalkWeight() const;
@@ -719,9 +718,6 @@ public:
     virtual void UpdateAnimation() { g_SetAnimation(mstate_real); };
     virtual void ChangeVisual(shared_str NewVisual);
     virtual void OnChangeVisual();
-
-    virtual void RenderIndicator(Fvector dpos, float r1, float r2, const ui_shader& IndShader);
-    virtual void RenderText(LPCSTR Text, Fvector dpos, float* pdup, u32 color);
 
     //////////////////////////////////////////////////////////////////////////
     // Controlled Routines

@@ -93,6 +93,8 @@ struct SPrecipState
 {
     float liquid = 1.f;    // liquid share of what falls now (rain 1, snow 0): wetness, rain FX gates
     float snow_rate = 0.f; // snowfall intensity 0..1 for the flakes
+    float rain_mmh = 0.f;  // rain, mm/h
+    float extinction = 0.f; // what the rain, the falling and the blowing snow add to the fog, 1/km
     float air_temp = 10.f; // C
     float frost = 0.f;     // hoarfrost on vegetation now 0..1
     float dew = 0.f;       // dew now 0..1
@@ -116,15 +118,21 @@ bool da_snow_stamp_add(const SSnowStamp& stamp);
 // How many more stamps this frame's list takes now (thread-safe; others may add meanwhile).
 u32 da_snow_stamps_room();
 const xr_vector<SSnowStamp>& da_snow_stamps();       // the previous frame's complete list
-void da_snow_stamps_publish();                       // once per frame (device.cpp, by FrameMove)
+void da_snow_stamps_publish();                       // once per frame (Frame/FrameSystems.cpp)
 
 // CPU replica of the season snow (no trails): depth (m) and the snow surface y at a world position.
 float da_snow_depth_at(float x, float z);
 // The same without the overhangs' shelter: the snow lying on a cover's top (a roof's, a trailer's) - the shells'.
 float da_snow_open_depth_at(float x, float z);
 float da_snow_surface_y(float x, float z);
+// The mean height of the bare ground within `radius` of a place, without a step as the place moves; -flt_max without a
+// field.
+float da_snow_ground_mean(float x, float z, float radius);
 
 const SPrecipState& da_precip();
+// The rate of what falls at a density of the weather (0..1), and the haze it makes: its liquid share is rain, the rest
+// snow; drift is the snow the wind lifts off the ground, 0..1.
+void da_precip_rate(float density, float liquid, float drift, float& rain_mmh, float& extinction);
 
 // ---- Additions of the WORLD stage (docs/dead-air/WINTER.md) ---------------------------------------
 

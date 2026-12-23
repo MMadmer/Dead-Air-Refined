@@ -2,6 +2,8 @@
 #ifndef DA_WETNESS_H
 #define DA_WETNESS_H
 
+
+#include "da_light_units.h"
 #include "da_material_codes.h"
 
 // ---- The shared wet-surface model ---------------------------------------------------------
@@ -103,7 +105,7 @@ float3 da_saunderson(float3 albedo)
 // not: the defect being fixed is "everything darkens by the same factor", not the chroma.
 float da_wet_darken_k(float3 albedo, float wet)
 {
-	const float rd = max(dot(albedo, LUMINANCE_VECTOR), 1e-3f);
+	const float rd = max(dot(albedo, DA_LUMINANCE), 1e-3f);
 	const float k = 0.4972f / max(1.0f - 0.4719f * rd, 1e-3f);
 	return lerp(1.0f, saturate(k), saturate(wet));
 }

@@ -3,7 +3,7 @@
 #include "xrEngine/Render.h"
 
 #include "Include/xrRender/UIShader.h"
-#include "Include/xrRender/UIRender.h"
+#include "xrUICore/UIQuads.h"
 #include "xrCore/_fbox2.h"
 
 CTracer::CTracer()
@@ -29,7 +29,7 @@ CTracer::CTracer()
     };
 }
 
-IC void FillSprite_Circle(const Fvector& pos, const float width, const float length, u32 color)
+IC void FillSprite_Circle(UIQuads& quads, const Fvector& pos, const float width, const float length, u32 color)
 {
     const Fvector& T = Device.vCameraTop;
     const Fvector& R = Device.vCameraRight;
@@ -51,25 +51,13 @@ IC void FillSprite_Circle(const Fvector& pos, const float width, const float len
     t_crcl.min.set(32.0f / 64.0f, 0.0f);
     t_crcl.max.set(1.0f, 32.0f / 512.0f);
 
-    //	TODO: return code back to indexed rendering since we use quads
-    //	Tri 1
-    GEnv.UIRender->PushPoint(
-        d.x + pos.x, d.y + pos.y, d.z + pos.z, color, t_crcl.min.x, t_crcl.max.y); // 0.f,1.f);
-    GEnv.UIRender->PushPoint(
-        a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_crcl.min.x, t_crcl.min.y); // 0.f,0.f);
-    GEnv.UIRender->PushPoint(
-        c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_crcl.max.x, t_crcl.max.y); // 1.f,1.f);
-    //	Tri 2
-    GEnv.UIRender->PushPoint(
-        c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_crcl.max.x, t_crcl.max.y); // 1.f,1.f);
-    GEnv.UIRender->PushPoint(
-        a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_crcl.min.x, t_crcl.min.y); // 0.f,0.f);
-    GEnv.UIRender->PushPoint(
-        b.x + pos.x, b.y + pos.y, b.z + pos.z, color, t_crcl.max.x, t_crcl.min.y); // 1.f,0.f);
-
+    const auto corner = [&](const Fvector& at, float u, float v) -> UIVertex
+    { return {at.x + pos.x, at.y + pos.y, at.z + pos.z, color, u, v}; };
+    quads.Quad(corner(d, t_crcl.min.x, t_crcl.max.y), corner(a, t_crcl.min.x, t_crcl.min.y),
+        corner(c, t_crcl.max.x, t_crcl.max.y), corner(b, t_crcl.max.x, t_crcl.min.y));
 }
 
-IC void FillSprite_Line(const Fvector& pos, const Fvector& dir, const float width, const float length, u32 color)
+IC void FillSprite_Line(UIQuads& quads, const Fvector& pos, const Fvector& dir, const float width, const float length, u32 color)
 {
     const Fvector& T = dir;
     Fvector R;
@@ -94,20 +82,14 @@ IC void FillSprite_Line(const Fvector& pos, const Fvector& dir, const float widt
     t_tracer.min.set(0.0f, 1.0f);
     t_tracer.max.set(16.0f / 64.0f, 0.0f);
 
-    //	TODO: return code back to indexed rendering since we use quads
-    //	Tri 1
-    GEnv.UIRender->PushPoint(d.x + pos.x, d.y + pos.y, d.z + pos.z, color, t_tracer.min.x, t_tracer.max.y);
-    GEnv.UIRender->PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_tracer.min.x, t_tracer.min.y);
-    GEnv.UIRender->PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_tracer.max.x, t_tracer.max.y);
-    //	Tri 2
-    GEnv.UIRender->PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_tracer.max.x, t_tracer.max.y);
-    GEnv.UIRender->PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_tracer.min.x, t_tracer.min.y);
-    GEnv.UIRender->PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, color, t_tracer.max.x, t_tracer.min.y);
-
+    const auto corner = [&](const Fvector& at, float u, float v) -> UIVertex
+    { return {at.x + pos.x, at.y + pos.y, at.z + pos.z, color, u, v}; };
+    quads.Quad(corner(d, t_tracer.min.x, t_tracer.max.y), corner(a, t_tracer.min.x, t_tracer.min.y),
+        corner(c, t_tracer.max.x, t_tracer.max.y), corner(b, t_tracer.max.x, t_tracer.min.y));
 }
 
-void CTracer::Render(const Fvector& pos, const Fvector& center, const Fvector& dir, float length, float width,
-    u8 colorID, float speed, bool bActor)
+void CTracer::Render(UIQuads& quads, const Fvector& pos, const Fvector& center, const Fvector& dir, float length,
+    float width, u8 colorID, float speed, bool bActor)
 {
     if (GEnv.Render->ViewBase.testSphere_dirty((Fvector&)center, length * .5f))
     {
@@ -118,9 +100,9 @@ void CTracer::Render(const Fvector& pos, const Fvector& center, const Fvector& d
             float k_speed = speed / 1000.0f;
 
             FillSprite_Circle(
-                pos, k_speed * width * m_circle_size_k, k_speed * width * m_circle_size_k, m_aColors[colorID]);
+                quads, pos, k_speed * width * m_circle_size_k, k_speed * width * m_circle_size_k, m_aColors[colorID]);
         }
 
-        FillSprite_Line(center, dir, width * .5f, length * .5f, m_aColors[colorID]);
+        FillSprite_Line(quads, center, dir, width * .5f, length * .5f, m_aColors[colorID]);
     }
 }

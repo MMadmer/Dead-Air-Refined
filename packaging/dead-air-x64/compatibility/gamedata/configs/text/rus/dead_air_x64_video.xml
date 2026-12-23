@@ -32,6 +32,9 @@
 	<string id="ui_mm_da_dlss">
 		<text>NVIDIA DLSS</text>
 	</string>
+	<string id="ui_mm_da_dlss_model">
+		<text>Модель DLSS</text>
+	</string>
 	<string id="ui_mm_da_xess">
 		<text>Intel XeSS</text>
 	</string>
@@ -132,6 +135,18 @@
 	</string>
 	<string id="st_opt_st_dlss_ultra_performance">
 		<text>Ультрапроизводительность</text>
+	</string>
+	<string id="st_opt_st_dlss_model_auto">
+		<text>Автоматически</text>
+	</string>
+	<string id="st_opt_st_dlss_model_k">
+		<text>K</text>
+	</string>
+	<string id="st_opt_st_dlss_model_l">
+		<text>L</text>
+	</string>
+	<string id="st_opt_st_dlss_model_m">
+		<text>M</text>
 	</string>
 	<string id="st_opt_st_xess_off">
 		<text>Отключено</text>
@@ -244,6 +259,12 @@
 	</string>
 	<string id="st_da_x64_video_hint_dlss">
 		<text>NVIDIA DLSS делает то же, что AMD FSR, но нейросетью видеокарт GeForce RTX. DLAA - без уменьшения, только сглаживание. Включается вместо AMD FSR и Intel XeSS.</text>
+	</string>
+	<string id="st_da_x64_video_hint_dlss_model">
+		<text>Нейросеть, с которой работает NVIDIA DLSS. K - самая быстрая; M и L устойчивее передают мелкие детали, но требуют больше времени, особенно на GeForce RTX 20 и 30. «Автоматически» - модель подбирается под режим DLSS и видеокарту.</text>
+	</string>
+	<string id="st_da_x64_video_hint_dlss_model_off">
+		<text>Действует, когда включён NVIDIA DLSS.</text>
 	</string>
 	<string id="st_da_x64_video_hint_xess">
 		<text>Intel XeSS делает то же, что AMD FSR, но нейросетью: на видеокартах Intel Arc - своей быстрой моделью, на остальных - универсальной. «Нативное (AA)» - без уменьшения, только сглаживание. Включается вместо AMD FSR и NVIDIA DLSS.</text>

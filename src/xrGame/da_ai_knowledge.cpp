@@ -536,116 +536,6 @@ bool see_me_line(KnowState& state, const CEntityAlive& enemy, const Fvector& eye
     return state.see_me_los;
 }
 
-// The first vertex of every x column of the xz-sorted vertex array (the last entry is the vertex count), built once
-// per level graph. A column's cells are then found by a search inside the column, not over the whole graph: each of
-// those was a dozen and more cache misses, and a window 32 cells wide over empty ground was 65 of them.
-struct ColumnIndex
-{
-    const CLevelGraph* graph{};
-    u32 vertices{};
-    xr_vector<u32> first;
-};
-ColumnIndex g_columns;
-
-const xr_vector<u32>& column_index(const CLevelGraph& graph)
-{
-    const u32 count = graph.header().vertex_count();
-    if (g_columns.graph == &graph && g_columns.vertices == count)
-        return g_columns.first;
-    g_columns.graph = &graph;
-    g_columns.vertices = count;
-    g_columns.first.clear();
-    const u32 row_length = graph.row_length();
-    if (!count || !row_length)
-        return g_columns.first;
-
-    const auto begin = graph.begin();
-    u32 previous = 0;
-    for (u32 index = 0; index < count; ++index)
-    {
-        const u32 xz = begin[index].position().xz();
-        // Not sorted: the searches keep the whole-array binary search.
-        if (xz < previous)
-        {
-            g_columns.first.clear();
-            return g_columns.first;
-        }
-        previous = xz;
-        for (const u32 column = xz / row_length; g_columns.first.size() <= column;)
-            g_columns.first.push_back(index);
-    }
-    g_columns.first.push_back(count);
-    return g_columns.first;
-}
-
-// The vertex nearest to pos (squared distance to its cell contour, the stock search's metric) among the cells within
-// radius cells of it: one search per column of the xz-sorted vertex array, then the column's few cells.
-u32 nearest_in_window(const CLevelGraph& graph, const Fvector& pos, int radius, float& distance_sqr)
-{
-    distance_sqr = flt_max;
-    u32 result = u32(-1);
-    const float cell = graph.header().cell_size();
-    const Fvector& origin = graph.header().box().vMin;
-    const int row_length = int(graph.row_length());
-    const int column = iFloor((pos.x - origin.x) / cell + .5f);
-    const int row = iFloor((pos.z - origin.z) / cell + .5f);
-    const int x0 = _max(column - radius, 0), x1 = _min(column + radius, int(graph.max_x()));
-    const int z0 = _max(row - radius, 0), z1 = _min(_min(row + radius, int(graph.max_z())), row_length - 1);
-    if (x0 > x1 || z0 > z1)
-        return result;
-
-    // The contour distance of a cell is at least the flat distance to its square: columns and cells farther than the
-    // best one so far are skipped on that alone, and the columns go outward from the spot's own, so the full distance
-    // is taken of a few cells near the spot instead of every cell of the window (a window 32 cells wide was ~0.5 ms).
-    const float half = cell * .5f;
-    const auto gap_sqr = [half](float centre, float at) {
-        const float gap = _abs(centre - at) - half;
-        return gap > 0.f ? gap * gap : 0.f;
-    };
-    const auto begin = graph.begin(), end = graph.end();
-    const xr_vector<u32>& columns = column_index(graph);
-    const auto scan_column = [&](int x, float gap_x) {
-        const u32 base = u32(x * row_length);
-        const u32 first = base + u32(z0), last = base + u32(z1);
-        auto from = begin, to = end;
-        if (!columns.empty())
-        {
-            // Columns past the last one with cells are empty.
-            if (size_t(x) + 1 >= columns.size())
-                return;
-            from = begin + columns[size_t(x)];
-            to = begin + columns[size_t(x) + 1];
-        }
-        for (auto it = std::lower_bound(from, to, first, &CLevelGraph::vertex::predicate2);
-             it != to && it->position().xz() <= last; ++it)
-        {
-            const float z = origin.z + float(it->position().xz() - base) * cell;
-            if (gap_x + gap_sqr(z, pos.z) > distance_sqr)
-                continue;
-            const u32 id = graph.vertex(it);
-            // A tie keeps the lowest id, as the stock search does.
-            if (const float d = graph.distance(id, pos); d < distance_sqr || (d == distance_sqr && id < result))
-            {
-                distance_sqr = d;
-                result = id;
-            }
-        }
-    };
-    for (int step = 0; column + step <= x1 || column - step >= x0; ++step)
-    {
-        const int right = column + step, left = column - step;
-        const float gap_right = gap_sqr(origin.x + float(right) * cell, pos.x);
-        const float gap_left = gap_sqr(origin.x + float(left) * cell, pos.x);
-        // Columns farther out only get farther.
-        if (_min(gap_right, gap_left) > distance_sqr)
-            break;
-        if (right >= x0 && right <= x1 && gap_right <= distance_sqr)
-            scan_column(right, gap_right);
-        if (step && left >= x0 && left <= x1 && gap_left <= distance_sqr)
-            scan_column(left, gap_left);
-    }
-    return result;
-}
 } // namespace
 
 KnowState* create(CAI_Stalker& npc)
@@ -732,14 +622,6 @@ void on_death(CAI_Stalker& npc, IGameObject* who) {}
 void level_unload()
 {
     g_cfg.loaded = false;
-    g_columns = {};
-}
-
-void level_prepare()
-{
-    // A walk over every vertex (~1.4 ms on Cordon): at the level's first spawn, not inside an NPC's update (r4a9).
-    if (ai().get_level_graph())
-        column_index(ai().level_graph());
 }
 
 bool active(const CAI_Stalker& npc) { return !!active_state(npc); }
@@ -1061,23 +943,14 @@ u32 find_vertex(const Fvector& pos, const Fvector* anchor)
             return vertex;
     }
 
-    // Growing windows of cells around the spot; the stock search walks every column out to the nearest vertex, which
-    // cost a heard shot landing in a building ~0.1-1 ms. A window's winner is the global nearest once it lies within
-    // the window's radius: every vertex outside is farther than that.
     const float cell = graph.header().cell_size();
-    const int limit = cell > EPS_L ? iCeil(cfg().vertex_search_m / cell) : 0;
-    for (int radius = _min(4, limit); radius > 0; radius = radius < limit ? _min(radius * 2, limit) : 0)
-    {
-        float distance_sqr;
-        if (const u32 vertex = nearest_in_window(graph, pos, radius, distance_sqr);
-            graph.valid_vertex_id(vertex) && distance_sqr <= _sqr(float(radius) * cell))
-        {
-            return vertex;
-        }
-    }
+    const u32 limit = cell > EPS_L ? u32(iCeil(_max(cfg().vertex_search_m, 0.f) / cell)) : 0;
+    float distance_sqr;
+    if (const u32 vertex = limit ? graph.nearest_vertex(pos, limit, distance_sqr) : u32(-1);
+        graph.valid_vertex_id(vertex) && distance_sqr <= _sqr(float(limit) * cell))
+        return vertex;
     // Farther off the graph (a guessed spot outside the level, over water, inside a large building): windows from
-    // the spot back toward the anchor, the observer on the graph, and the first cell found. The stock search below
-    // expands over every column until it passes the distance off the graph: milliseconds for a spot far outside.
+    // the spot back toward the anchor, the observer on the graph, and the first cell found.
     if (anchor && _valid(*anchor) && limit > 0)
     {
         const float span = pos.distance_to_xz(*anchor);
@@ -1085,12 +958,11 @@ u32 find_vertex(const Fvector& pos, const Fvector* anchor)
         for (int step = 1; step <= steps; ++step)
         {
             const Fvector point = Fvector().lerp(pos, *anchor, float(step) / float(steps));
-            float distance_sqr;
-            if (const u32 vertex = nearest_in_window(graph, point, limit, distance_sqr); graph.valid_vertex_id(vertex))
+            if (const u32 vertex = graph.nearest_vertex(point, limit, distance_sqr); graph.valid_vertex_id(vertex))
                 return vertex;
         }
     }
-    // The stock whole-graph scan: consumers of memory entries expect a valid vertex.
+    // Consumers of memory entries expect a valid vertex.
     return graph.vertex(u32(-1), pos);
 }
 

@@ -111,8 +111,8 @@ Chornobyl (51.27 N, 30.22 E) on the season day at the level's clock in Kyiv civi
 to late October: up 7:55-16:15 in mid-January, 4:45-21:15 at midsummer. The weather cycles were drawn for a day lit
 from 6:15 to 19:55; the **sky clock** maps the level's clock onto it - sunrise onto 6:15, solar noon onto its middle,
 sunset onto 19:55, the hour and a half of twilight either side kept at its own length, the night stretched or
-squeezed - so a cycle's dawn and dusk fall on the season's. `CEnvironment::GetGameTime()` is that clock (the cycles,
-the ambients, frost and dew, the AI's light); the level's own is `GetLevelTime()`. A weather effect holds the offset;
+squeezed - so a cycle's dawn and dusk fall on the season's. `env::Weather::Clock()` is that clock (the cycles,
+the ambients, frost and dew, the AI's light); the level's own is `LevelClock()`. A weather effect holds the offset;
 afterwards, or when the season jumps, it eases over at six sky seconds a second. Lua: `level.sky_hours()`. The stock
 "is it day" helpers (`xr_conditions.is_day/is_night/is_dark_night`, `utils.is_day`, the level lights' and
 helicopters' `is_night`) and the NPCs' torches (`sr_light`) ask the sky's hour; quest timings keep the clock.

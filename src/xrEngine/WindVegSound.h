@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "env/Wind.h"
 #include "xrSound/Sound.h"
 
 // Wind-driven vegetation rustle (the Ghost of Yotei scheme: point-source one-shots spawned
@@ -39,9 +40,9 @@ class CEffect_WindVeg
     float m_sector_cool[8]{};
     xr_vector<float> m_tree_cool;
     // Trampling rustle: dedicated voices (grass sound, direct volume - not the wind curve)
-    // and a per-wind-motor retrigger cooldown, footstep-paced.
+    // and a retrigger cooldown per walker, footstep-paced.
     SVoice m_press_voices[2];
-    float m_press_cool[8]{};
+    float m_press_cool[env::WindFrame::max_motors]{};
     // Nearest-trees cache, refreshed on a slow timer.
     xr_vector<u32> m_near_trees;
     float m_next_tree_sort{};

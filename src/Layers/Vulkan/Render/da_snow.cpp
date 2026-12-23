@@ -910,7 +910,7 @@ void build_start()
     g_build->w = g.dim_x;
     g_build->h = g.dim_z;
     if (g_pGamePersistent)
-        g_build->trees = g_pGamePersistent->Environment().wind_veg_trees;
+        g_build->trees = g_pGamePersistent->Environment().level_trees;
     // A thread of its own: a task of the pool runs past the slots the main thread's tasks reuse within a few frames.
     g_build_thread = std::thread([b = g_build.get()] { build_run(b); });
 }
@@ -1686,16 +1686,16 @@ void da_snow_apply_layer(CBackend& cmd_list)
     const SSnowFrame& fr = *g.frame;
     PIX_EVENT_CTX(cmd_list, DA_snow_layer);
 
-    const auto& env = g_pGamePersistent->Environment();
-    Fvector sun = env.CurrentEnv.sun_dir;
+    const env::WeatherFrame& weather = env::frame().weather;
+    Fvector sun = weather.sun_dir;
     sun.invert();
     sun.normalize_safe();
     // How strongly the sun shines through: its colour's luminance, nothing while it is down. An overcast
     // weather's dim sun makes no glints.
-    const Fvector& sun_rgb = env.CurrentEnv.sun_color;
+    const Fvector& sun_rgb = weather.sun_color;
     const float sun_lum = 0.2126f * sun_rgb.x + 0.7152f * sun_rgb.y + 0.0722f * sun_rgb.z;
     const float sun_strength = sun.y > 0.02f ? clampr((sun_lum - 0.08f) * 2.5f, 0.f, 1.f) : 0.f;
-    const float wind_speed = env.WindSpeedMs();
+    const env::WindFrame& air = env::frame().wind;
     const float metres_per_px = 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / float(std::max(Device.dwRenderHeight, 1u));
     const float covered = std::max(std::max(fr.cover.x, fr.cover.y), std::max(fr.cover.z, fr.cover.w));
 
@@ -1704,11 +1704,11 @@ void da_snow_apply_layer(CBackend& cmd_list)
         cmd_list.set_c("da_sn_v2w", Device.mInvView);
         cmd_list.set_c("da_sn_w2v", Device.mView);
         cmd_list.set_c("da_sn_sun", sun.x, sun.y, sun.z, sun_strength);
-        cmd_list.set_c("da_sn_wind", std::sin(env.eff_wind_dir), std::cos(env.eff_wind_dir), clampr(0.3f * wind_speed, 0.f, 1.f), 0.f);
+        cmd_list.set_c("da_sn_wind", std::sin(air.dir), std::cos(air.dir), clampr(0.3f * air.SpeedMs(), 0.f, 1.f), 0.f);
         // dusting from the cover keys only while the depth model has (almost) nothing to draw
         // the glints' strength (r__snow_glint) and reach
         cmd_list.set_c("da_sn_layer", covered > 0.f ? clampr(1.f - fr.mean_depth / 0.01f, 0.f, 1.f) : 0.f, 0.3f, ps_r__snow_glint, metres_per_px);
-        cmd_list.set_c("da_sn_layer2", clampr(fr.fall.x / 0.005f, 0.f, 1.f), 30.f, 150.f, r2_hud_depth_limit);
+        cmd_list.set_c("da_sn_layer2", clampr(fr.fall.x / 0.005f, 0.f, 1.f), 30.f, 150.f, 0.f);
         cmd_list.set_c("da_sn_stain", g.stain_xf);
         cmd_list.set_c("da_snow_cover", fr.cover);
         cmd_list.set_c("da_snow_state", fr.state);
@@ -1722,10 +1722,6 @@ void da_snow_apply_layer(CBackend& cmd_list)
         cmd_list.set_c("da_snow_albedo_road", albedo(fr.albedo_road));
         cmd_list.set_c("da_snow_albedo_trees", albedo(fr.albedo_trees));
     };
-
-    // The first-person view is rasterised into the top slice of the depth range: the layer reads the depth
-    // from a copy, since the depth stays bound for the stencil test.
-    T->copy_depth(cmd_list);
 
     // pass A: the G-buffer -> scratch (accumulator, generic 1), at the render size whatever the rain left
     T->u_setrt(cmd_list, T->rt_Accumulator, T->rt_Generic_1_r, T->rt_MSAADepth);

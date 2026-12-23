@@ -43,7 +43,10 @@ public:
     ref_rt rt_MSAADepth; // z-buffer for MSAA deferred shading. If MSAA is disabled, points to rt_Base_Depth so we can reduce branching
     ref_rt rt_Generic_0_r; // MRT generic 0, if MSAA is disabled, just an alias of rt_Generic_0
     ref_rt rt_Generic_1_r; // MRT generic 1, if MSAA is disabled, just an alias of rt_Generic_1
+    // The frame of the spatial and temporal passes; before them, from the sky to the exposure meter, the exposed light
+    // (the second output of tonemap(), a seventh of it).
     ref_rt rt_Generic;
+    ref_rt rt_Generic_r; // MRT generic, if MSAA is disabled, just an alias of rt_Generic
     ref_rt rt_Position; // 64bit,	fat	(x,y,z,?)				(eye-space)
     ref_rt rt_Normal; // 64bit,	fat	(x,y,z,hemi)			(eye-space)
     ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
@@ -51,7 +54,11 @@ public:
     //
     ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
-    ref_rt rt_Generic_0; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
+    // The scene between combine_1's tone curve and the display's (da_display.h): rt_Generic_0, rt_Generic, rt_SSR. Ten
+    // bits a channel, because the curve after them is up to 1.8 steep and eight reached two thirds of the display's
+    // codes. A normalised format, because it holds every blended source to 1 as the content's effects expect.
+    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A2B10G10R10;
+    ref_rt rt_Generic_0; // 32bit		(r,g,b)					// post-process, intermidiate results, etc.
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
@@ -60,7 +67,7 @@ public:
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
     // Ripple simulation ping-pong ("$user$water_ripple0/1"): R = height now, G = height one
-    // step back, over a window of CEnvironment::water_ripple_window metres snapped to whole
+    // step back, over a window of env::WaterFrame::ripple_size metres snapped to whole
     // texels around the camera (da_water_rip). Empty below the tier that runs the field.
     // The ripple field's state, (height, velocity) - the name every reader binds - and the two
     // complex scratch buffers its spectral solver ping-pongs through (see the phase).
@@ -98,13 +105,13 @@ public:
     // y up, RG16F at render size. MRT 2 of the packed G-buffer on the frames that want them;
     // exists only with the packed layout and without MSAA.
     ref_rt rt_Velocity;
-    ref_rt rt_Bloom_1; // 32bit, dim/4	(r,g,b,?)
-    ref_rt rt_Bloom_2; // 32bit, dim/4	(r,g,b,?)
-    ref_rt rt_LUM_64; // 64bit, 64x64,	log-average in all components
-    ref_rt rt_LUM_8; // 64bit, 8x8,		log-average in all components
+    // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred for the distortions
+    // that blur, the blur's second target, and the mean luminance of the picture's blocks.
+    ref_rt rt_Bloom_1;
+    ref_rt rt_Bloom_2;
+    ref_rt rt_da_meter;
     // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp, blender_da_bloom.h): RGBA16F levels from half the
-    // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair. rt_Bloom_1/2 stay
-    // the exposure meter's source.
+    // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair.
     ref_rt rt_da_bloom[6];
     ref_rt rt_da_bloom_temp[6];
     ref_rt rt_da_bloom_hist[2];
@@ -235,18 +242,7 @@ private:
     Fmatrix m_gtao_prev_vp;
     void phase_gtao_temporal(CBackend& cmd_list);
 
-    // Bloom
-    ref_geom g_bloom_build;
-    ref_geom g_bloom_filter;
-    ref_shader s_bloom_dbg_1;
-    ref_shader s_bloom_dbg_2;
-    ref_shader s_bloom;
-    ref_shader s_bloom_msaa; // if MSAA is disabled, just an alias of s_bloom
-    float f_bloom_factor;
-
-    // Luminance
-    ref_shader s_luminance;
-    float f_luminance_adapt;
+    ref_shader s_da_exposure;
 
     // Combine
     ref_geom g_combine;
@@ -256,7 +252,6 @@ private:
     ref_geom g_aa_blur;
     ref_geom g_aa_AA;
     ref_shader s_combine_dbg_0;
-    ref_shader s_combine_dbg_1;
     ref_shader s_combine_dbg_Accumulator;
     ref_shader s_combine;
     ref_shader s_combine_msaa[8];
@@ -297,7 +292,7 @@ private:
 
 public:
     ref_shader s_postprocess;
-    ref_shader s_postprocess_msaa; // if MSAA is disabled, just an alias of s_bloom
+    ref_shader s_postprocess_msaa; // if MSAA is disabled, just an alias of s_postprocess
     ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay (upscaling)
     ref_geom g_postprocess;
     ref_shader s_menu;
@@ -307,6 +302,9 @@ public:
     const ref_geom& volume_point() const { return g_accum_point; }
     const ref_geom& volume_spot() const { return g_accum_spot; }
     const ref_geom& volume_omnipart() const { return g_accum_omnipart; }
+    // The deck's transmittance between the camera and the sun, 1 = clear, read back from the cloud map: the lens flare,
+    // the sun's sprite and the shafts fade with it.
+    float cloud_sun_visibility{1.f};
 private:
     float im_noise_time;
     u32 im_noise_shift_w;
@@ -462,7 +460,8 @@ public:
     //	Igor: for volumetric lights
     void accum_volumetric(CBackend& cmd_list, light* L);
 
-    void phase_bloom();
+    void da_exposure_create();
+    void phase_exposure();
     void da_bloom_create();
     bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
     void phase_da_bloom(bool opaque_grab);
@@ -472,7 +471,6 @@ public:
     // previous: this frame's view space to the previous frame's clip space (the camera's motion without vectors).
     void phase_da_mblur(const Fmatrix& previous);
     void set_da_mblur_constants(bool on);
-    void phase_luminance();
     void phase_fxaa();
     // copy_back: the result into generic0; false leaves it in rt_Generic for the TAA after it.
     void phase_smaa(bool copy_back = true);
@@ -487,7 +485,6 @@ public:
     void dump_cloud_map();
     void phase_clouds_march();
     void phase_clouds_composite();
-    void copy_depth_for_hud(); // the depth for the local lights' first-person test, with the HUD self-shadow
     // The depth the G-buffer left, copied into $user$depth_copy; false under MSAA (no copy target).
     bool copy_depth(CBackend& cmd_list);
     void phase_combine();

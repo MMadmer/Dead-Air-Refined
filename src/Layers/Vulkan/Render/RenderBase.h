@@ -11,7 +11,7 @@
 namespace xray::render
 {
 // Common part of interface implementation for all D3D renderers
-class CRenderBase : public IRender, public pureFrame
+class CRenderBase : public IRender
 {
 public:
     RenderStatistics BasicStats;

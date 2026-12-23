@@ -50,13 +50,13 @@ void CUICursor::OnUIReset()
 CUICursor::CUICursor()
 {
     InitInternal();
-    Device.seqRender.Add(this, -3 /*2*/);
+    Device.overlays.Add(this, CRenderDevice::OverlayCursor);
 }
 //--------------------------------------------------------------------
 CUICursor::~CUICursor()
 {
     xr_delete(m_static);
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
 }
 
 //--------------------------------------------------------------------

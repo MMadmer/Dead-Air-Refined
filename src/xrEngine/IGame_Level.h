@@ -24,12 +24,11 @@ class Sound;
 
 //-----------------------------------------------------------------------------------------------------------
 class IGame_Level : public IInputReceiver,
-                               public pureRender,
-                               public pureFrame,
                                public IEventReceiver
 {
-    bool m_world_rendered;
     bool m_game;
+    bool m_updates{};
+    bool m_drawn{};
 
 protected:
     // Network interface
@@ -88,14 +87,18 @@ public:
     virtual void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) = 0;
     virtual void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) = 0;
 
-    void OnFrame() override;
+    virtual void OnFrame();
     // The voxel terrain changed within `box` (an edit of the running game, a save's): the collision is the new one already.
     virtual void OnTerrainChanged(const Fbox& box) {}
-    void OnRender() override;
+    virtual void OnRender();
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 
-    [[nodiscard]] bool WorldRendered() const { return m_world_rendered; }
-    void WorldRendered(bool rendered) { m_world_rendered = rendered; }
+    // Whether the frame updates the world and draws it: a loaded one is and does, the main menu holds it still and
+    // takes its place on the screen.
+    [[nodiscard]] bool Updates() const { return m_updates; }
+    [[nodiscard]] bool Drawn() const { return m_drawn; }
+    void SetUpdates(const bool updates) { m_updates = updates; }
+    void SetDrawn(const bool drawn) { m_drawn = drawn; }
 
 
     // Main interface

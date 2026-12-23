@@ -31,6 +31,7 @@ class CPathManager
 #include "xrAICore/Navigation/PathManagers/path_manager_game_level.h"
 #include "xrAICore/Navigation/PathManagers/path_manager_level.h"
 #include "xrAICore/Navigation/PathManagers/path_manager_level_flooder.h"
+#include "xrAICore/Navigation/PathManagers/path_manager_level_links.h"
 
 #include "xrAICore/Navigation/PathManagers/path_manager_level_nearest_vertex.h"
 #include "xrAICore/Navigation/PathManagers/path_manager_solver.h"

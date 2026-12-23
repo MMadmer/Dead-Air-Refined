@@ -103,7 +103,7 @@ public:
         SunFroxels, // the froxel volume of a frame without the sun's pass
         SunMinMax, // the cascades' depth ranges of the exact early-out
         Emissive, // the accumulator set and the self-illuminated geometry
-        LightHudDepth, // the depth copy the first-person lights read
+        DepthCopy, // the finished G-buffer's depth, copied (da_first_person.h)
         LightFog, // the volumetric light of the shadowed spots
         CombineClear, // the combine's targets cleared and set
         Combine1, // combine_1: the ambient, the sky's light and the fog over the G-buffer

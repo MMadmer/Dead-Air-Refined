@@ -218,8 +218,8 @@ void CRender::Calculate()
     da_veg_frame_prepare(RCache);
     // The voxel terrain's chunks of the frame, for the same reason.
     da_voxel_frame(RCache);
-    // The torch whose beam the froxel volume lights, read by the far cascade's recording.
-    da_froxel_capture_torch();
+    // The ground and the torch of the froxel volume, read by the far cascade's recording.
+    da_froxel_capture();
 
     // Rain calc
     r_rain.run();

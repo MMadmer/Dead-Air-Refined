@@ -24,12 +24,6 @@ private:
     u32 ambient_effect_next_time{};
     u32 ambient_effect_stop_time{};
 
-    float ambient_effect_wind_start{};
-    float ambient_effect_wind_in_time{};
-    float ambient_effect_wind_end{};
-    float ambient_effect_wind_out_time{};
-    bool ambient_effect_wind_on{};
-
     bool m_bPickableDOF{};
 
     CUISequencer* m_intro{};
@@ -84,6 +78,8 @@ public:
     void OnGameEnd() override;
 
     void OnFrame() override;
+    // What sounds and blurs around the player, after the thinking; with a level of the game alone.
+    void UpdateAmbience();
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
     void UpdateGameType() override;

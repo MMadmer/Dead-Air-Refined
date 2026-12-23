@@ -14,6 +14,7 @@ target_sources(xrUICore PRIVATE
     ui_styles.cpp
     ui_styles.h
     uiabstract.h
+    UIQuads.h
     UIMessages.h
     arrow/ui_arrow.cpp
     arrow/ui_arrow.h
