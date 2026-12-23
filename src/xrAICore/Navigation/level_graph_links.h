@@ -7,6 +7,7 @@
 
 #include "xrCore/XMS/xms_level_things.h"
 
+#include <algorithm>
 #include <span>
 
 namespace LevelGraph
