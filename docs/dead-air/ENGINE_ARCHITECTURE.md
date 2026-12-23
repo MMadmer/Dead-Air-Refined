@@ -75,10 +75,10 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
 | Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
-| Interface | the menu, the windows of the game and the loading screen; the view is fixed |
+| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
 | End | destroyed objects are freed, queues are swapped |
 
 ### Thinking in turns

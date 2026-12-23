@@ -11,17 +11,13 @@
 #include "xms_game.h"
 #include "Common/object_broker.h"
 #include "ai_space.h"
+#include "ai_trace.h"
 #include "xrAICore/Navigation/game_graph.h"
-
-namespace
-{
-constexpr size_t spawnUpdateBatchWords = 16 * 1024;
-} // namespace
 
 CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 {
     m_spawn_name = "";
-    seed(u32(CPU::QPC() & 0xffffffff));
+    seed(AiTrace::seed());
 }
 
 CALifeSpawnRegistry::~CALifeSpawnRegistry()
@@ -32,14 +28,6 @@ CALifeSpawnRegistry::~CALifeSpawnRegistry()
 
 void CALifeSpawnRegistry::save(IWriter& memory_stream)
 {
-    SaveState state;
-    begin_save(memory_stream, state);
-    continue_save(memory_stream, state, flt_max);
-}
-
-void CALifeSpawnRegistry::begin_save(IWriter& memory_stream, SaveState& state)
-{
-    Msg("* Saving spawns...");
     memory_stream.open_chunk(SPAWN_CHUNK_DATA);
 
     memory_stream.open_chunk(0);
@@ -47,34 +35,12 @@ void CALifeSpawnRegistry::begin_save(IWriter& memory_stream, SaveState& state)
     memory_stream.w(&header().guid(), sizeof(header().guid()));
     memory_stream.close_chunk();
 
+    // A spawn's update is empty in the format of a save: what is left are the chunks' headers, made once.
     memory_stream.open_chunk(1);
-    state.updateWordOffset = 0;
-}
-
-bool CALifeSpawnRegistry::continue_save(IWriter& memory_stream, SaveState& state, float budgetMilliseconds)
-{
-    CTimer budgetTimer;
-    budgetTimer.Start();
-
-    while (state.updateWordOffset < m_save_update_words.size())
-    {
-        const size_t batchWords = std::min(
-            spawnUpdateBatchWords, m_save_update_words.size() - state.updateWordOffset);
-
-        // Spawn updates are empty in this save format, so copy their prebuilt chunk headers in large batches.
-        memory_stream.w(m_save_update_words.data() + state.updateWordOffset, batchWords * sizeof(u32));
-        state.updateWordOffset += batchWords;
-
-        if (state.updateWordOffset != m_save_update_words.size() && budgetMilliseconds != flt_max &&
-            budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-        {
-            return false;
-        }
-    }
+    memory_stream.w(m_save_update_words.data(), m_save_update_words.size() * sizeof(u32));
+    memory_stream.close_chunk();
 
     memory_stream.close_chunk();
-    memory_stream.close_chunk();
-    return true;
 }
 
 void CALifeSpawnRegistry::load(IReader& file_stream, LPCSTR game_name)

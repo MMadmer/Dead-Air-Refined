@@ -29,6 +29,7 @@ const char* g_skipped;
 std::string g_game, g_path_log;
 bool g_record;
 bool g_scratch, g_file_system;
+std::vector<void (*)()> g_at_end;
 } // namespace
 
 Test::Test(const char* suite_, const char* name_, void (*run_)()) : suite(suite_), name(name_), run(run_), next(g_first)
@@ -80,8 +81,12 @@ void start_file_system()
     FS._initialize(config.c_str());
 }
 
+void at_end(void (*run)()) { g_at_end.push_back(run); }
+
 static void leave_nothing_behind()
 {
+    for (const auto run : g_at_end)
+        run();
     if (g_file_system)
         FS._destroy();
     std::error_code error;

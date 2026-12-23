@@ -8,8 +8,6 @@
             return c;             \
     }
 
-const u32 time_help_sound_remember = 10000;
-
 TSoundDangerValue SoundElem::ConvertSoundType(ESoundTypes stype)
 {
     if (((stype & SOUND_TYPE_WEAPON) != SOUND_TYPE_WEAPON) && ((stype & SOUND_TYPE_MONSTER) != SOUND_TYPE_MONSTER) &&
@@ -37,8 +35,6 @@ TSoundDangerValue SoundElem::ConvertSoundType(ESoundTypes stype)
 CMonsterSoundMemory::CMonsterSoundMemory() : time_memory(0), monster(nullptr)
 {
     Sounds.reserve(20);
-    m_time_help_sound = 0;
-    m_help_node = u32(-1);
 }
 
 CMonsterSoundMemory::~CMonsterSoundMemory() {}
@@ -155,10 +151,6 @@ void CMonsterSoundMemory::UpdateHearing()
     // пересчитать value
     for (xr_vector<SoundElem>::iterator I = Sounds.begin(); I != Sounds.end(); ++I)
         I->CalcValue(Device.dwTimeGlobal, monster->Position());
-
-    // update help sound
-    if (m_time_help_sound + time_help_sound_remember < time())
-        m_time_help_sound = 0;
 }
 
 bool CMonsterSoundMemory::is_loud_sound(float val)
@@ -199,30 +191,4 @@ void CMonsterSoundMemory::remove_links(IGameObject* O)
 {
     // удаление устаревших звуков
     Sounds.erase(std::remove_if(Sounds.begin(), Sounds.end(), pred_remove_relcase(O)), Sounds.end());
-}
-
-//////////////////////////////////////////////////////////////////////////
-// Help Sounds
-//////////////////////////////////////////////////////////////////////////
-bool CMonsterSoundMemory::hear_help_sound()
-{
-    if ((m_time_help_sound == 0) || (m_time_help_sound + time_help_sound_remember < time()))
-        return false;
-    return true;
-}
-
-void CMonsterSoundMemory::check_help_sound(int eType, u32 node)
-{
-    if ((eType & SOUND_TYPE_MONSTER_ATTACKING) != SOUND_TYPE_MONSTER_ATTACKING)
-        return;
-    if ((eType & SOUND_TYPE_MONSTER_INJURING) != SOUND_TYPE_MONSTER_INJURING)
-        return;
-    if ((eType & SOUND_TYPE_MONSTER_DYING) != SOUND_TYPE_MONSTER_DYING)
-        return;
-
-    if (m_time_help_sound)
-        return;
-
-    m_time_help_sound = time();
-    m_help_node = node;
 }

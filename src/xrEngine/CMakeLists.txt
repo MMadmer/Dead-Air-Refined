@@ -420,6 +420,12 @@ target_sources_grouped(
     GameFont.cpp
     GameFont.h
     IGameFont.hpp
+    Text/DistanceField.cpp
+    Text/DistanceField.h
+    Text/FontFaces.cpp
+    Text/FontFaces.h
+    Text/TrueType.cpp
+    Text/TrueType.h
     TextSigns.h
 )
 

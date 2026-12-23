@@ -37,6 +37,9 @@ public:
         m_at = 0;
     }
 
+    // Whether the text is read as UTF-8; otherwise a character is a byte.
+    bool Utf8() const { return m_utf8; }
+
     bool Next(TextSign& sign)
     {
         if (m_at >= m_text.size())

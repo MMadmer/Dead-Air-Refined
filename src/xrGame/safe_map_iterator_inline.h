@@ -81,7 +81,9 @@ IC void CSSafeMapIterator::start_timer() { m_timer.Start(); }
 TEMPLATE_SPEZIALIZATION
 IC bool CSSafeMapIterator::time_over()
 {
-    return (use_time_limit && !m_first_update && (m_timer.GetElapsed_sec() >= m_max_process_time));
+    // On a fixed frame clock the wall clock decides nothing.
+    return (use_time_limit && !m_first_update && !CTimerBase::FrameClockActive() &&
+        (m_timer.GetElapsed_sec() >= m_max_process_time));
 }
 
 TEMPLATE_SPEZIALIZATION

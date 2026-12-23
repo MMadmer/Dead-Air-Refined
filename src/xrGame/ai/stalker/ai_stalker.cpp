@@ -646,41 +646,8 @@ void CAI_Stalker::net_Save(NET_Packet& P)
 bool CAI_Stalker::net_SaveRelevant() { return (inherited::net_SaveRelevant() || (PPhysicsShell() != nullptr)); }
 void CAI_Stalker::net_Export(NET_Packet& P)
 {
-
-    // export last known packet
-    R_ASSERT(!NET.empty());
-    net_update& N = NET.back();
-
-    P.w_float(GetfHealth());
-
-    P.w_u32(N.dwTimeStamp);
-    P.w_u8(0);
-    P.w_vec3(N.p_pos);
-    P.w_float /*w_angle8*/ (N.o_model);
-    P.w_float /*w_angle8*/ (N.o_torso.yaw);
-    P.w_float /*w_angle8*/ (N.o_torso.pitch);
-    P.w_float /*w_angle8*/ (N.o_torso.roll);
-    P.w_u8(u8(g_Team()));
-    P.w_u8(u8(g_Squad()));
-    P.w_u8(u8(g_Group()));
-
-    float f1 = 0;
-    GameGraph::_GRAPH_ID l_game_vertex_id = ai_location().game_vertex_id();
-    P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    if (ai().game_graph().valid_vertex_id(l_game_vertex_id))
-    {
-        f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
-        P.w(&f1, sizeof(f1));
-        f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
-        P.w(&f1, sizeof(f1));
-    }
-    else
-    {
-        P.w(&f1, sizeof(f1));
-        P.w(&f1, sizeof(f1));
-    }
-
+    export_state(P);
+    export_game_vertex(P);
     P.w_stringZ(m_sStartDialog);
 }
 
@@ -689,6 +656,7 @@ void CAI_Stalker::update_object_handler()
     if (!g_Alive())
         return;
 
+    const AiTrace::Update update(ID(), AiTrace::Work::ObjectHandler);
     try
     {
         try
@@ -747,6 +715,7 @@ void CAI_Stalker::UpdateCL()
 {
     START_PROFILE("stalker")
     START_PROFILE("stalker/client_update")
+    const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     VERIFY2(PPhysicsShell() || getEnabled(), cName().c_str());
 
     // Grass trampling and the wind's push on the body live in CCustomMonster::UpdateCL now -
@@ -829,6 +798,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 {
     START_PROFILE("stalker")
     START_PROFILE("stalker/schedule_update")
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     VERIFY2(getEnabled() || PPhysicsShell(), cName().c_str());
 
     if (!CObjectHandler::planner().initialized())
@@ -837,13 +807,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
         update_object_handler();
         STOP_PROFILE
     }
-    VERIFY(_valid(Position()));
-    u32 dwTimeCL = Level().timeServer() - NET_Latency;
-    VERIFY(!NET.empty());
-    while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
-        NET.pop_front();
-
-    Fvector vNewPosition = Position();
     VERIFY(_valid(Position()));
     // *** general stuff
     float dt = float(DT) / 1000.f;
@@ -913,29 +876,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
             R = Radius();
             feel_touch_update(C, R);
             STOP_PROFILE
-
-            START_PROFILE("stalker/schedule_update/net_update")
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_head.current;
-            uNext.p_pos = vNewPosition;
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-            STOP_PROFILE
         }
-        else
-        {
-            START_PROFILE("stalker/schedule_update/net_update")
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_head.current;
-            uNext.p_pos = vNewPosition;
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-            STOP_PROFILE
-        }
+        m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_head.current.pitch);
     }
     VERIFY(_valid(Position()));
 

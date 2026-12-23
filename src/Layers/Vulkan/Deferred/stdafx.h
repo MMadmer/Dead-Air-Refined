@@ -8,8 +8,6 @@
 #include "xrEngine/Render.h"
 #include "xrEngine/IGame_Level.h"
 
-#include "xrParticles/psystem.h"
-
 #include "Layers/Vulkan/Core/gvk.h"
 
 #include "Layers/Vulkan/Backend/HW.h"

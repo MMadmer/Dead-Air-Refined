@@ -346,6 +346,8 @@ public:
     // The renderer's own work of a frame, before anything of the game: what was put off, streamed and deleted.
     virtual void OnFrame() = 0;
     virtual void OnCameraUpdated() = 0;
+    // The particles' stage of the frame is over: what they look like is taken for the picture.
+    virtual void OnParticlesUpdated() = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;
     virtual void End() = 0;
