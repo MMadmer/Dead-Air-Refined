@@ -155,6 +155,7 @@ target_sources(xrGame PRIVATE
     alife_registry_container.h
     alife_registry_wrapper.h
     alife_registry_wrappers.h
+    alife_pace.h
     alife_schedule_registry.cpp
     alife_schedule_registry.h
     alife_schedule_registry_inline.h
