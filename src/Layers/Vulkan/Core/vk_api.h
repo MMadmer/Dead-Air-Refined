@@ -27,6 +27,15 @@ namespace gvk::impl
 
 using LogSink = void (*)(const char* line);
 
+// What holds the calling thread up, for whoever keeps an account of it: a pipeline being made, by its shaders' names, or,
+// without a name, a wait for the card or for the layer's own thread. Both calls get the same place to keep something in.
+struct HoldUps
+{
+    static constexpr size_t kPlace = 64;
+    void (*begin)(void* place, const char* pipeline) = nullptr;
+    void (*end)(void* place, const char* pipeline) = nullptr;
+};
+
 // Capabilities a run switches off (DeviceCreateInfo::disabledFeatures); every fallback can then be
 // tested on hardware that has everything.
 enum NativeFeature : UINT
@@ -80,6 +89,7 @@ struct DeviceCreateInfo
     bool labels = false;            // debug labels for capture tools (RenderDoc, Nsight); implied by validation
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
+    HoldUps holdUps;
     UINT disabledFeatures = 0;      // NativeFeature bits
     // The immediate context records on a thread of its own: the caller's calls become commands of a stream
     // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).
@@ -520,6 +530,7 @@ void Flush(gvk::Context* immediate, bool wait);
 // The library's interface as the renderer names it; the implementation stays in gvk::impl.
 namespace gvk
 {
+using impl::HoldUps;
 using impl::LogSink;
 using impl::NativeFeature;
 using impl::NativeFeatureAsyncCompute;

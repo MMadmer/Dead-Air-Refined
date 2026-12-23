@@ -5,6 +5,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/Hitches.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "da_temporal.h"
 
@@ -222,6 +223,7 @@ BOOL CParticleEffect::Compile(CPEDef* def)
     m_Def = def;
     if (m_Def)
     {
+        const Hitches::Scope work(Hitches::Work::Particles, m_Def->m_Name.c_str());
         // refresh shader
         RefreshShader();
 

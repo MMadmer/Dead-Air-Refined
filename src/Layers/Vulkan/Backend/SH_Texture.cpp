@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Render/da_texture_stream.h"
 #include "Layers/Vulkan/Core/vk_api.h"
+#include "xrCore/Hitches.h"
 
 #define PRIORITY_HIGH 12
 #define PRIORITY_NORMAL 8
@@ -643,6 +644,7 @@ void CTexture::Load()
         return;
     }
 
+    const Hitches::Scope work(Hitches::Work::Texture, cName.c_str());
     Preload();
 
     bool bCreateView = true;

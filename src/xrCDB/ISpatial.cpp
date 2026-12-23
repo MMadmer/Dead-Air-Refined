@@ -2,6 +2,8 @@
 
 #include "ISpatial.h"
 
+#include <atomic>
+
 SpatialBase::~SpatialBase() { spatial_unregister(); }
 
 void SpatialBase::spatial_register()

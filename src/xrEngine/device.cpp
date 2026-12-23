@@ -4,6 +4,7 @@
 #include "Render.h"
 
 #include "xrCore/FS_impl.h"
+#include "xrCore/Hitches.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include "XR_IOConsole.h"
@@ -301,6 +302,7 @@ void CRenderDevice::ProcessFrame()
     // The low latency mode sleeps here, before input is read, so the frame starts as late as the GPU allows. What the
     // player pressed meanwhile belongs to this frame.
     frame_marker(IRender::FrameMarker::FrameStart);
+    Hitches::frame_begins(dwFrame);
     SDL_PumpEvents();
 
     if (!BeforeFrame())
@@ -390,6 +392,9 @@ void CRenderDevice::ProcessFrame()
     DoRender();
 
     TaskScheduler->Wait(processSeqParallel);
+
+    if (pcstr told = Hitches::frame_ends(g_pGameLevel && g_pGameLevel->bReady && !dwPrecacheFrame))
+        Msg("* [hitch] %s", told);
 
     int frameLimit = ps_fps_limit;
     if (const u32 vsyncLimit = GEnv.Render ? GEnv.Render->VsyncFrameLimit() : 0)

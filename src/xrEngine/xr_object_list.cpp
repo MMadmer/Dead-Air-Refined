@@ -6,6 +6,7 @@
 #include "xr_object_list.h"
 
 #include "xr_object.h"
+#include "xrCore/Hitches.h"
 #include "xrCore/net_utils.h"
 
 #include "CustomHUD.h"
@@ -253,6 +254,8 @@ void CObjectList::ProcessDestroyQueue()
     if (destroy_queue.empty())
         return;
 
+    const Hitches::Scope work(Hitches::Work::Destroy, "links to what goes");
+
     // Process shared links once before individual objects handle the destruction batch.
     if (g_pGamePersistent)
         g_pGamePersistent->OnObjectsRelcaseBatch(destroy_queue);
@@ -291,6 +294,8 @@ void CObjectList::ProcessDestroyQueue()
     for (auto destroyed = destroy_queue.rbegin(); destroyed != destroy_queue.rend(); ++destroyed)
     {
         IGameObject* object = *destroyed;
+        const shared_str section = object->cNameSect();
+        const Hitches::Scope one(Hitches::Work::Destroy, section.c_str());
 #ifdef DEBUG
         if (debug_destroy)
             Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", smart_cast<void*>(object), object,

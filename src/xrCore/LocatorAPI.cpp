@@ -13,6 +13,7 @@
 #include "FS_internal.h"
 #include "stream_reader.h"
 #include "file_stream_reader.h"
+#include "Hitches.h"
 #include "Crypto/trivial_encryptor.h"
 
 #include <deque>
@@ -1292,6 +1293,7 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
 template <typename T>
 T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
 {
+    const Hitches::Scope work(Hitches::Work::File, _fname);
     T* R = nullptr;
     string_path fname;
     const file* desc = nullptr;

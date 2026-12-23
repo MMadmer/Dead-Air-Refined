@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Hitches.h"
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -509,6 +510,24 @@ public:
 };
 using CCC_Fullscreen = CCC_VidWindowMode::CCC_Fullscreen;
 //-----------------------------------------------------------------------
+// What held up the frames (xrCore/Hitches.h).
+class CCC_Hitches final : public IConsole_Command
+{
+public:
+    CCC_Hitches(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override
+    {
+        if (!args || !*args)
+            Hitches::report();
+        else if (!xr_stricmp(args, "reset"))
+            Hitches::reset();
+        else
+            InvalidSyntax();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "nothing: the sums and the last slow frames into the log; or reset"); }
+};
+
+//-----------------------------------------------------------------------
 class CCC_SND_Restart : public IConsole_Command
 {
 public:
@@ -888,6 +907,9 @@ void CCC_Register()
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
+    // A frame in play that takes longer is told in the log with what it did; 0 tells none.
+    CMD4(CCC_Integer, "dar_hitch_ms", &Hitches::slower_than_ms, 0, 1000);
+    CMD1(CCC_Hitches, "dar_hitches");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
 #ifdef DEBUG
