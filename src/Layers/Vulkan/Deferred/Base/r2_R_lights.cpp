@@ -4,7 +4,6 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Deferred/da_particle_light.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -28,9 +27,6 @@ constexpr float kLampSlopeBiasClamp = 0.0005f;
 
 void CRender::render_lights(light_Package& LP)
 {
-    // The lit particles' nearest lights, before the package is consumed below.
-    da_particle_light_snapshot(LP);
-
     //////////////////////////////////////////////////////////////////////////
     // Refactor order based on ability to pack shadow-maps
     // 1. calculate area + sort in descending order

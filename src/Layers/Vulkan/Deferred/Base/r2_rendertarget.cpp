@@ -21,6 +21,7 @@
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#    include "Layers/Vulkan/Deferred/da_light_grid.h"
 #    include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
@@ -540,6 +541,7 @@ CRenderTarget::CRenderTarget()
         da_smap_cache_reset();
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
+        da_light_grid_reset();
         // The decals' G-buffer pass ships its shader with the content as well.
         IReader* wmark_ps = open_shader("da_wmark_gbuf.ps");
         m_wmark_gbuf_ok = wmark_ps != nullptr;

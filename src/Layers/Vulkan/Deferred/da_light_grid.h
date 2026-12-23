@@ -1,0 +1,35 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#pragma once
+
+#include <initializer_list>
+
+namespace xray::render
+{
+class CBackend;
+class CResourceManager;
+class light_Package;
+
+// The world light grid (docs/dead-air/LIGHT_VOLUMES.md, section 8; shaders r3\da_light_grid.h): the lamps round the camera
+// as one buffer of records, the strongest first, and two nested levels of cells round it, each cell a mask of the lamps
+// that reach it. What lights a point of the world and is no G-buffer pixel takes its lamps from here: the particles, the
+// rain, the glass and the water, and the hits of the traced rays.
+struct DaLightGridFrame
+{
+    u32 count = 0; // lamps
+    Fvector4 inner{}, outer{}; // the levels: the first corner, 1 / the cell's size
+};
+// This frame's grid; without one, levels that hold no point.
+const DaLightGridFrame& da_light_grid_frame();
+
+// Gathers the lamps from the spatial database and bins them (immediate context, before the frame's lamps are lit).
+// `seen`: the packages the main view lights.
+void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_Package*> seen);
+// The records and the masks for a pass that binds by slots; null while there are none.
+gvk::ShaderResourceView* da_light_grid_lights();
+gvk::ShaderResourceView* da_light_grid_cells();
+
+void da_light_grid_register(CResourceManager& resources);
+// A level load, a new render target: the buffers and the shader go, made again at the next build.
+void da_light_grid_reset();
+} // namespace xray::render

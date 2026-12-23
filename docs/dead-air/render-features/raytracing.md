@@ -317,18 +317,17 @@ most of the time.)
 - **The bounced light is the direct light's** (`rt/rt_gi.hlsl`): a ray's hit sends back its albedo times the direct
   light on it - where the screen shows it, this frame's accumulator (every lamp with its shadow and projector, the sun
   with its cascades) and the G-buffer's albedo; off screen, the sun by its own shadow ray (cosine, LIGHT_MUL1, the
-  clouds' shadow, the crowns' card test) and the frame's lamps - plus the bounced light the world cache holds at the hit;
+  clouds' shadow, the crowns' card test) and the lamps round it - plus the bounced light the world cache holds at the hit;
   the two blend over the band at the screen's border, and the albedo is kept below 0.9 (through the cache every bounce
   feeds the next).
-- **Every lamp is a light the rays' hits take** (`da_rt_lamps_select`, both light packages of the frame merged): the
-  `kRtHitLights` (32) brightest lamps around the camera, shadowed or not, in the constants of the GI, the glossy and the
-  water reflections (`RtLights`, `rt_material.hlsli`). The GI's off-screen hit takes the lamps in one pass
-  (`gi_hit_lamps`: a lamp chosen by its share as a single-sample reservoir, its light over its share) and traces the
-  shadow ray only where the lamps bring at least 3 % of the sun's and the bounced light already at the hit; its triangle
-  is fetched once, a wall seen through its back is rejected by the interpolated normal before anything else is read, and
-  the hit's albedo is read only where the screen does not show the hit. The reflections sum the lamps' unshadowed light
-  (`rt_lamp_light`) and trace one shadow ray toward a lamp chosen by its share (`rf_hit_lamps`); the water's, which have
-  no temporal pass, trace the first four lamps each (`rf_hit_lamps_each`).
+- **Every lamp is a light the rays' hits take**, on the screen or behind the camera: an off-screen hit walks the lamps
+  that reach its cell of the world light grid (`LIGHT_VOLUMES.md`, section 8; its buffers are t14 and t15 of the GI, the
+  glossy and the water reflections, its levels in `RtLights`). `rf_hit_lamps` takes them in one pass: a lamp drawn by its
+  share of their unshadowed light (a single-sample reservoir), its light over its share, one shadow ray; the GI saves that
+  ray where the lamps bring less than 3 % of the sun's and the bounced light already at the hit. The water's reflections,
+  which have no temporal pass, trace the four strongest lamps each and take the rest unshadowed (`rf_hit_lamps_each`). In
+  the GI the hit's triangle is fetched once, a wall seen through its back is rejected by the interpolated normal before
+  anything else is read, and the hit's albedo is read only where the screen does not show the hit.
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells
   of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal faces, two
   cells a key; the GI temporal pass adds the settled world pixels' bounced light to their key's cell in integers (about 64
