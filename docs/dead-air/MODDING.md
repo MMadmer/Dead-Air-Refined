@@ -2059,6 +2059,14 @@ left to the stock gain, so the room send dulls too. World ambients and 2D sounds
 - `air_resistance_k` and `gravity_const` of `[bullet_manager]` shape every flight. `k_air_resistance` of a cartridge and
   `air_resistance_factor` of a weapon do not: they say how fast a magnetic beam (`magnetic_beam_shot`) loses its piercing.
 - A line of an armour's or a stalker's bone section that names a bone the model lacks says nothing about the other bones.
+- The bullets of one shot (the pellets of a load, the fragments of a grenade) that strike the same thing within half a metre
+  in one frame are shown together: one sound, louder by the root of their number and at most twice as loud, and three
+  effects of dust. Every one of them deals its own hit and leaves its own mark.
+- `blast_hit` and `blast_impulse` of an explosive are dealt at once to everybody within `blast_r`, a frame after it goes off.
+  At the distance `d` from it a thing in the open takes `r*r / (2*d*d + r*r)` of them - all in the middle, a third at
+  `blast_r` - by the side it shows to the blast. What stands between lets `1 - k_shoot` (fShootFactor) of its material
+  through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
+  `[explosion_marks]` is one section for all that explodes.
 
 ## Colour grade and foliage saturation
 

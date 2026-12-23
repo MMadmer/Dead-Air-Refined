@@ -1037,6 +1037,8 @@ target_sources(xrGame PRIVATE
     combat/Damage.cpp
     combat/Damage.h
     combat/FireClock.h
+    combat/Volley.cpp
+    combat/Volley.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp

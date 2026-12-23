@@ -287,19 +287,11 @@ void CExplosive::Explode()
     //включаем подсветку от взрыва
     StartLight();
 
-    // trace frags
-    Fvector frag_dir;
-
     //////////////////////////////
     //осколки
     //////////////////////////////
-    //-------------------------------------
-
-    for (int i = 0; i < m_iFragsNum; ++i)
+    if (m_iFragsNum > 0)
     {
-        frag_dir.random_dir();
-        frag_dir.normalize();
-
         CCartridge cartridge;
         cartridge.param_s.kDist = 1.f;
         cartridge.param_s.kHit = 1.f;
@@ -310,8 +302,18 @@ void CExplosive::Explode()
         cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
         cartridge.m_flags.set(CCartridge::cfTracer, FALSE);
 
-        Level().BulletManager().AddBullet(pos, frag_dir, m_fFragmentSpeed, m_fFragHit, m_fFragHitImpulse, Initiator(),
-            cast_game_object()->ID(), m_eHitTypeFrag, m_fFragsRadius, cartridge, 1.f, false);
+        const SVolley fragments{
+            .position = pos,
+            .cartridge = cartridge,
+            .speed = m_fFragmentSpeed,
+            .power = m_fFragHit,
+            .impulse = m_fFragHitImpulse,
+            .max_dist = m_fFragsRadius,
+            .parent_id = Initiator(),
+            .weapon_id = cast_game_object()->ID(),
+            .hit_type = m_eHitTypeFrag,
+        };
+        Level().BulletManager().AddBullets(fragments, u32(m_iFragsNum), [](u32) { return Fvector().random_dir(); });
     }
 
     /////////////////////////////////
