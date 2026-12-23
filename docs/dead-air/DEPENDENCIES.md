@@ -8,18 +8,18 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | --- | --- | --- |
 | Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
 | litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
-| LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. Linked into `xrEngine.exe`. |
-| Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
+| LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). Linked into `xrEngine.exe`. |
+| Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
 | SDL3 | `3.4.22` (`release-3.4.22`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
-| xrLuaFix | `e0fadfd9d1` | Lua marshal compatibility is applied by the canonical build wrapper. |
+| xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
-commit on the `dependencies/luajit` branch. `patches/luajit-dead-air.patch` is the same list as one
-diff against the upstream revision named above, for a checkout that comes from upstream directly.
+commit on the `dependencies/luajit` branch. LuaJIT, Luabind, xrLuaFix and its Lua marshal are taken from the `dependencies/*`
+branches of this project's repository: a revision named here is pushed there before the commit that names it.
 
 LuaJIT is built without `LJ_GC64` (`LUAJIT_DISABLE_GC64`), and that is a compatibility decision, not
 an oversight. A save carries Lua closures as dumped bytecode, written either by the original x86

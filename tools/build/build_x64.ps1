@@ -13,49 +13,6 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer
 $outputDirectory = Join-Path $repositoryRoot "bin\x64\$Configuration"
 $buildDirectory = Join-Path $repositoryRoot "build\ninja-x64"
 
-function Apply-RequiredPatch {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Repository,
-        [Parameter(Mandatory)]
-        [string]$Patch,
-        [string]$AppliedFile,
-        [string[]]$AppliedMarkers = @()
-    )
-
-    & git -C $Repository apply --reverse --check --ignore-space-change --ignore-whitespace $Patch 2>$null
-    if ($LASTEXITCODE -eq 0) {
-        return
-    }
-
-    if ($AppliedFile -and $AppliedMarkers.Count -gt 0) {
-        $appliedPath = Join-Path $Repository $AppliedFile
-        if (Test-Path -LiteralPath $appliedPath) {
-            $appliedSource = [System.IO.File]::ReadAllText($appliedPath)
-            $hasAllMarkers = $true
-            foreach ($marker in $AppliedMarkers) {
-                if ($appliedSource.IndexOf($marker, [System.StringComparison]::Ordinal) -lt 0) {
-                    $hasAllMarkers = $false
-                    break
-                }
-            }
-            if ($hasAllMarkers) {
-                return
-            }
-        }
-    }
-
-    & git -C $Repository apply --check --ignore-space-change --ignore-whitespace $Patch
-    if ($LASTEXITCODE -ne 0) {
-        throw "Required patch cannot be applied: $Patch"
-    }
-
-    & git -C $Repository apply --whitespace=nowarn $Patch
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to apply required patch: $Patch"
-    }
-}
-
 function Remove-BuildDirectory {
     param(
         [Parameter(Mandatory)]
@@ -77,7 +34,7 @@ if (-not (Test-Path -LiteralPath $vswhere)) {
     throw "Visual Studio Installer could not be found."
 }
 
-# A fresh clone has no submodule content, and the patch step below reads several of them.
+# A fresh clone has no submodule content.
 # "git submodule status" prefixes every uninitialized entry with "-", including nested ones,
 # so a checkout that is merely on a different commit is left alone.
 function Initialize-Submodules {
@@ -109,57 +66,6 @@ foreach ($submodule in @("Externals\SDL", "Externals\mimalloc",
         throw "Required submodules are missing. Run: git submodule update --init --recursive"
     }
 }
-
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\LuaJIT") `
-    -Patch (Join-Path $repositoryRoot "patches\luajit-dead-air.patch")
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\xrLuaFix\lua-marshal") `
-    -Patch (Join-Path $repositoryRoot "patches\lua-marshal-decode-error.patch") `
-    -AppliedFile "lmarshal.c" `
-    -AppliedMarkers @(
-        "static void mar_encode_source_callback(",
-        "portable callback source is too long",
-        "__persist must return a function or Lua source string",
-        "cannot decode persisted Lua function: %s"
-    )
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
-    -Patch (Join-Path $repositoryRoot "patches\luabind-adopt-raw-pointer.patch") `
-    -AppliedFile "luabind\pointer_traits.hpp" `
-    -AppliedMarkers @(
-        "void release_ownership(T*&)"
-    )
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
-    -Patch (Join-Path $repositoryRoot "patches\luabind-instance-finalizers.patch") `
-    -AppliedFile "src\object_rep.cpp" `
-    -AppliedMarkers @(
-        "LUABIND_API void instance_needs_no_finalizer(",
-        "char dependency_set_key;"
-    )
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
-    -Patch (Join-Path $repositoryRoot "patches\luabind-fast-index.patch") `
-    -AppliedFile "src\object_rep.cpp" `
-    -AppliedMarkers @(
-        "luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);",
-        "luaJIT_udata_instance(L, index)"
-    )
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
-    -Patch (Join-Path $repositoryRoot "patches\luabind-cxx23.patch") `
-    -AppliedFile "luabind\scope.hpp" `
-    -AppliedMarkers @(
-        "scope joined_scope(First&& first, Rest&&... rest)"
-    )
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
-    -Patch (Join-Path $repositoryRoot "patches\luabind-compact-functions.patch") `
-    -AppliedFile "src\function.cpp" `
-    -AppliedMarkers @(
-        "bool invoke_context::chosen("
-    )
 
 if ($Clean) {
     Remove-BuildDirectory -Path $buildDirectory
