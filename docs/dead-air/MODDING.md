@@ -3280,8 +3280,8 @@ metres up - `materials\bush`, the game material every stock crown carries - and 
 to zero. The rain's ray
 (`CEffect_Rain::RayPickThrough`) now carries on through every PASSABLE material but water -
 foliage, occluders, kill volumes, invisible walls: what a bullet does not stop, a drop does not
-stop at - to the first surface the water lands on, and the cover probe and the
-campfire's own roof test (`CZoneCampfire::SkyAbove`) all ask it that way. No material is named:
+stop at - to the first surface the water lands on, and the cover probe asks it that way. (A campfire's own roof
+test, `CZoneCampfire::SkyAbove`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
 the flag is the game's, so a mod's foliage answers the same as the stock poplar. `visor_scene.lua`
 is the probe: a player's own save copied to the rig, nothing pinned, reported every second with
 every ray's hit (`qa_visor_state` prints the lean, the heading and what each ray met), and
