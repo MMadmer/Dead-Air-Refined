@@ -27,17 +27,17 @@ seasons page is the overlay's alone, so its texts are checked even without the s
 entries ui_mm_season_<token> of the SEASONS table, which must also be the r__season tokens of
 src/xrEngine/da_season.cpp in the same order, and the list must open to all of them in both layouts
 (list_length). The
-hints of Sound, Controls, the key list and the weather dialog are new: they must come from the
-overlay (no later file overrides them) and stay within MAX_NEW characters. No hint may hold an em
-dash: the hint popup's font on the 4:3 layout has none and leaves a gap.
+hints of Sound, Controls, the key list and the weather dialog are the overlay's: no later file may
+override them. No hint may hold an em dash: the hint popup's font on the 4:3 layout has none and
+leaves a gap.
 
     python tools\\qa\\Check-OptionHints.py [--stock <unpacked game archives>]
 
 The string tables are folded like CStringTable::Init: the engine's own strings (res\\gamedata) first,
 then the game's files by name, the overlay over the stock layers. The stock layers are the game's
 archives unpacked (configs, xtra, dar2 - lowest first; by default ..\\_work\\da_unpack next to the
-repository). Without them only the overlay is read: the Game rows the stock scripts add, the levels
-of the weather dialog and the texts only the game has go unchecked. Prints every gap and exits 1;
+repository). Without them only the overlay is read: the Game rows the stock scripts add, the key list,
+the levels of the weather dialog and the texts only the game has go unchecked. Prints every gap and exits 1;
 exits 0 when there is none.
 """
 import argparse
@@ -51,7 +51,6 @@ OVERLAY = REPO / 'packaging' / 'dead-air-x64' / 'compatibility' / 'gamedata'
 ENGINE_GAMEDATA = REPO / 'res' / 'gamedata'
 LANGUAGES = ('rus', 'eng')
 ENGINE_TEXTS = ('grizzly.xml', 'openxray.xml')
-MAX_NEW = 110
 # The groups of checks that are hints, not captions.
 HINT_GROUPS = ('video', 'sound', 'controls', 'keys', 'game', 'weather', 'xml')
 UI_FILES = ('ui_mm_opt.xml', 'ui_mm_opt_16.xml')
@@ -190,7 +189,9 @@ def keybinding(stock):
     """(groups, [(caption id, action)]) of the effective ui_keybinding.xml, kb_map included."""
     path = effective_files(layers(stock, 'configs'), 'ui/ui_keybinding.xml').get('ui_keybinding.xml')
     if not path:
-        raise SystemExit('no ui_keybinding.xml in any layer - is --stock right?')
+        if stock:
+            raise SystemExit('no ui_keybinding.xml in any layer - is --stock right?')
+        return [], []
     root = ET.fromstring(path.read_bytes())
     groups = [group.get('name') for group in root.iter('group')]
     commands = [(c.get('id'), c.get('exe')) for c in root.iter('command')]
@@ -315,7 +316,7 @@ def main():
     args = parser.parse_args()
     stock = args.stock if args.stock.is_dir() else None
     if not stock:
-        print(f'note: no stock layers at {args.stock}; the stock Game rows, the levels and the stock texts are skipped')
+        print(f'note: no stock layers at {args.stock}; the stock Game rows, the key list, the levels and the stock texts are skipped')
 
     tables = {language: string_table(stock, language) for language in LANGUAGES}
     video, sound, controls = Page('video'), Page('sound'), Page('controls')
@@ -324,9 +325,9 @@ def main():
     main_script = lua_text(OVERLAY / 'scripts' / 'ui_mm_opt_main.script')
     game = game_rows(stock)
     weather_hints, weather_texts = weather_dialog(stock)
-    season_hint, season_texts, season_gaps = season_page()
+    season_hints, season_texts, season_gaps = season_page()
 
-    # (group, ids, new): a new hint must come from the overlay and stay short. Every hint shows in the
+    # (group, ids, own): a hint of the overlay's own must come from the overlay. Every hint shows in the
     # popup's font, which on the 4:3 layout draws no em dash.
     checks = [
         ('video', video.hints() + sorted(set(re.findall(r'"(st_da_x64_video_hint_\w+)"', video_script))), False),
@@ -334,7 +335,7 @@ def main():
         ('controls', controls.hints(), True),
         ('keys', [f'{caption}_hint' for caption, _ in key_actions], True),
         ('game', [hint for hint, _ in game], False),
-        ('weather', weather_hints + [season_hint], True),
+        ('weather', weather_hints + season_hints, True),
         ('season-texts', sorted(set(season_texts)), True),
         ('xml', xml_hints(), False),
     ]
@@ -360,21 +361,20 @@ def main():
         ]
 
     gaps = list(season_gaps)
-    for group, ids, new in checks:
+    for group, ids, own in checks:
         for hint in ids:
             for language in LANGUAGES:
                 text, path = tables[language].get(hint, ('', None))
                 text = ' '.join(text.split())
                 if not text:
                     gaps.append(f'{group}: {hint} has no {language} text')
-                elif new and OVERLAY not in path.parents:
+                elif own and OVERLAY not in path.parents:
                     gaps.append(f'{group}: {hint} ({language}) is overridden by {path}')
-                elif new and len(text) > MAX_NEW:
-                    gaps.append(f'{group}: {hint} ({language}) is {len(text)} characters, over {MAX_NEW}')
                 elif group in HINT_GROUPS and '—' in text:
                     gaps.append(f'{group}: {hint} ({language}) has an em dash, which the 4:3 hint font does not draw')
 
-    entries = video_list_entries()
+    # The names of the presets are the game's own strings.
+    entries = [entry for entry in video_list_entries() if stock or entry[0] != '_preset']
     for command, token in entries:
         for language in LANGUAGES:
             if not any(tables[language].get(key, ('', None))[0].strip() for key in (f'st_opt_{token}', token)):

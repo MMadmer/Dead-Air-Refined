@@ -22,6 +22,19 @@ marked "may grow" new lines are welcome and a line that changed or went is a fai
 `GrizzlyTests --game <a game's folder>` runs all of them; a game is only read. `--record <suite>` writes the goldens anew: the
 difference is part of the change that made it and is read like code.
 
+### How the tests run
+
+```powershell
+cmake --preset windows-x64 -DGRIZZLY_TESTS_GAME="<a game's folder>" -DGRIZZLY_TESTS_UNPACKED="<its archives, unpacked>"
+cmake --build --preset windows-x64-dev --target GrizzlyTests
+ctest --preset windows-x64-dev [-L golden] [-R "^xms$"]
+```
+
+Both folders are optional: without a game the tests that read one are skipped, without the unpacked archives (`configs`, `xtra`
+and `dar2` of one folder) the shaders' check is off and the options' check reads the overlay alone. A suite is a test of ctest by
+standing in `src/tests/*_tests.cpp`, and the headless checks of the repository are listed in `cmake/XRay.Tests.cmake`. Labels:
+`unit`, `golden`, `gamedata`, `scripts`, `shaders`, and `bench`, which has a preset of its own: `ctest --preset windows-x64-bench`.
+
 ## Gates
 
 | Gate | Content/runtime | Result |
@@ -204,7 +217,7 @@ measured with is in `VULKAN_RENDERER.md` (sections 5 and 7).
 
 | Gate | Content/runtime | Result |
 | --- | --- | --- |
-| Every pass pair links | `python tools\qa\Check-ShaderLinkage.py`: 472 pipelines, 39,280 stage combinations, every permutation for both APIs | Pass after 16 overlay fixes; 7 pipelines of the old sun cascades do not link and are switched off on DX12 |
+| Every pass pair links | `python tools\qa\Check-ShaderLinkage.py`: 451 pipelines, every permutation for both APIs | Pass after 16 overlay fixes; 7 pipelines of the old sun cascades do not link and are switched off on DX12 |
 | AA and upscalers | `upscale_check`: SMAA, TAA, vector view, FSR quality and performance, DLSS quality, DLAA, back to SMAA, one `vid_restart` per upscaler change | Pass. Found on the way: after any `vid_restart` the render size came back as the display size (`SelectResolution` in `Reset`), so FSR drew a render-size corner and DLSS failed every evaluate; DLSS then drew black on D3D11 until its inputs went through frame tags that Streamline copies (a sweep of tagging variants, each on a fresh feature, found it) |
 | Motion vectors under camera motion | `motion_check`: the actor turns at 30 degrees a second, `r__motion_vectors 1`, twenty frames, DX11 and DX12, indoors and on grass | Pass: one smooth gradient across the frame in every frame, the hands and weapon on their own, grass from the parallel contexts identical; DLSS and FSR in the same turn show no ghosting |
 | Options, Video tab | `options_tab` with window shots, DX11 and DX12 | Pass 26/26: six subsections, a hint on every row, the DLSS row following `r__caps`, FSR greying out anti-aliasing, FSR and DLSS switching each other off; frame generation shown but disabled on DX11 |
