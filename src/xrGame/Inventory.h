@@ -169,6 +169,10 @@ protected:
     void UpdateDropTasks();
     void UpdateDropItem(PIItem pIItem);
 
+    // What a quick slot uses: the useful items of the section's kind on the belt and in the ruck, with the uses left.
+    template <typename Visitor>
+    void ForEachQuick(LPCSTR name, Visitor&& visitor) const;
+
     // Активный слот и слот который станет активным после смены
     //значения совпадают в обычном состоянии (нет смены слотов)
     u16 m_iActiveSlot{ NO_ACTIVE_SLOT };

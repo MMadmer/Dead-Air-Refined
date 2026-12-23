@@ -868,36 +868,39 @@ xr_string quick_kind(pcstr section, u32& uses)
 }
 }
 
-PIItem CInventory::GetQuick(LPCSTR name) const
+template <typename Visitor>
+void CInventory::ForEachQuick(LPCSTR name, Visitor&& visitor) const
 {
     u32 uses = 0;
     const xr_string kind = quick_kind(name, uses);
-    PIItem best = nullptr;
-    u32 best_uses = u32(-1);
     for (const TIItemContainer* list : {&m_belt, &m_ruck})
     {
         for (PIItem it : *list)
         {
-            if (it->Useful() && quick_kind(it->object().cNameSect().c_str(), uses) == kind && uses < best_uses)
-            {
-                best = it;
-                best_uses = uses;
-            }
+            if (it->Useful() && quick_kind(it->object().cNameSect().c_str(), uses) == kind)
+                visitor(it, uses);
         }
     }
+}
+
+PIItem CInventory::GetQuick(LPCSTR name) const
+{
+    PIItem best = nullptr;
+    u32 best_uses = u32(-1);
+    ForEachQuick(name, [&](PIItem it, u32 uses) {
+        if (uses < best_uses)
+        {
+            best = it;
+            best_uses = uses;
+        }
+    });
     return best;
 }
 
 u32 CInventory::QuickCount(LPCSTR name) const
 {
-    u32 uses = 0;
-    const xr_string kind = quick_kind(name, uses);
     u32 count = 0;
-    for (PIItem it : m_all)
-    {
-        if (quick_kind(it->object().cNameSect().c_str(), uses) == kind)
-            ++count;
-    }
+    ForEachQuick(name, [&](PIItem, u32) { ++count; });
     return count;
 }
 
