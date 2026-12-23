@@ -39,7 +39,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
                      ;   fixed_bones, shapes, smart_cover (an animpoint's
                      ;   description), a hanging lamp's light (lamp_flags,
                      ;   lamp_color, lamp_light = brightness,range,cone,size,
-                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow,
+                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow
+                     ;   (kept with the lamp, drawn by nothing),
                      ;   lamp_volumetric, lamp_animator, lamp_texture,
                      ;   lamp_health), custom_data, story_id
                      ; add-ops reach EXISTING playthroughs too: a loaded save

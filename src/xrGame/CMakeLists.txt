@@ -477,6 +477,8 @@ target_sources(xrGame PRIVATE
     HairsZone_script.cpp
     HangingLamp.cpp
     HangingLamp.h
+    light_fixture.cpp
+    light_fixture.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -1944,8 +1946,6 @@ target_sources(xrGame PRIVATE
     ui/UICellItem.h
     ui/UICharacterInfo.cpp
     ui/UICharacterInfo.h
-    ui/UIColorAnimatorWrapper.cpp
-    ui/UIColorAnimatorWrapper.h
     ui/UIDebugFonts.cpp
     ui/UIDebugFonts.h
     ui/UIDialogWnd.cpp

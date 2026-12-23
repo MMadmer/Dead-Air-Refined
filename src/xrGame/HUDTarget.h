@@ -4,7 +4,6 @@
 #include "xrCDB/xr_collide_defs.h"
 
 class CHUDManager;
-class CLAItem;
 
 struct SPickParam
 {

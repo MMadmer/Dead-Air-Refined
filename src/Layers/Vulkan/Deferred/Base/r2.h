@@ -528,7 +528,6 @@ public:
 
     // Lighting
     IRender_Light* light_create() override;
-    IRender_Glow* glow_create() override;
 
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;

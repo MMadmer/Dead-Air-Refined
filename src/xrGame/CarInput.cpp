@@ -99,24 +99,23 @@ bool CCar::bfAssignObject(CScriptEntityAction* tpEntityAction)
         }
         return false;
     }
-    SCarLight* light = nullptr;
-    if (m_lights.findLight(l_sBoneID, light))
+    if (LightFixture* light = m_lights.FindLight(l_sBoneID))
     {
         switch (l_tObjectAction.m_tGoalType)
         {
         case MonsterSpace::eObjectActionActivate:
         {
-            light->TurnOn();
+            light->set(true);
             return ((l_tObjectAction.m_bCompleted = true) == false);
         }
         case MonsterSpace::eObjectActionDeactivate:
         {
-            light->TurnOff();
+            light->set(false);
             return ((l_tObjectAction.m_bCompleted = true) == false);
         }
         case MonsterSpace::eObjectActionUse:
         {
-            light->Switch();
+            light->set(!light->burns());
             return ((l_tObjectAction.m_bCompleted = true) == false);
         }
         default: return ((l_tObjectAction.m_bCompleted = true) == false);

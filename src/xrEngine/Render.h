@@ -74,27 +74,6 @@ struct resptrcode_light : public resptr_base<IRender_Light>
 using ref_light = resptr_core<IRender_Light, resptrcode_light>;
 
 //////////////////////////////////////////////////////////////////////////
-// definition (Dynamic Glow)
-class IRender_Glow : public xr_resource
-{
-public:
-    virtual void set_active(bool) = 0;
-    virtual bool get_active() = 0;
-    virtual void set_position(const Fvector& P) = 0;
-    virtual void set_direction(const Fvector& P) = 0;
-    virtual void set_radius(float R) = 0;
-    virtual void set_texture(pcstr name) = 0;
-    virtual void set_color(const Fcolor& C) = 0;
-    virtual void set_color(float r, float g, float b) = 0;
-    ~IRender_Glow() override;
-};
-struct resptrcode_glow : public resptr_base<IRender_Glow>
-{
-    void destroy() { _set(nullptr); }
-};
-using ref_glow = resptr_core<IRender_Glow, resptrcode_glow>;
-
-//////////////////////////////////////////////////////////////////////////
 // definition (Per-object render-specific data)
 class IRender_ObjectSpecific
 {
@@ -277,8 +256,6 @@ public:
     // Lighting/glowing
     virtual IRender_Light* light_create() = 0;
     virtual void light_destroy(IRender_Light* p_){};
-    virtual IRender_Glow* glow_create() = 0;
-    virtual void glow_destroy(IRender_Glow* p_){};
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;

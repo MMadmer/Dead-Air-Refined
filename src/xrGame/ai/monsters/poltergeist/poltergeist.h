@@ -2,13 +2,13 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/telekinesis.h"
 #include "ai/monsters/energy_holder.h"
+#include "light_fixture.h"
 
 class CPhysicsShellHolder;
 class CStateManagerPoltergeist;
 class CPoltergeisMovementManager;
 class CPolterSpecialAbility;
 class CPolterTele;
-class CLAItem;
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -128,15 +128,7 @@ private:
     float get_detection_success_level();
     float get_post_process_factor() const;
 
-    ref_light m_light_render;
-    CLAItem* m_lanim = nullptr;
-    u16 m_light_bone = BI_NONE;
-    float m_light_range = 0.f;
-    float m_light_brightness = 0.f;
-    float m_light_angle = 0.f;
-    bool m_light_volumetric = false;
-    bool m_light_shadow = false;
-    Fcolor m_light_color;
+    LightFixture m_light;
 
 public:
 #ifdef DEBUG

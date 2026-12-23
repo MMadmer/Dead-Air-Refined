@@ -420,12 +420,11 @@ void CCar::VisualUpdate(float fov)
     {
         if (m_pPhysicsShell->isEnabled())
         {
-            Owner()->XFORM().mul_43(XFORM(), m_sits_transforms[0]);
+            Owner()->XFORM().mul_43(XFORM(), m_driver_place);
         }
     }
 
     UpdateExhausts();
-    m_lights.Update();
 }
 
 void CCar::renderable_Render(u32 context_id, IRenderable* root)
@@ -558,7 +557,7 @@ bool CCar::attach_Actor(CGameObject* actor)
         id = K->LL_GetBoneRoot();
     }
     CBoneInstance& instance = K->LL_GetBoneInstance(u16(id));
-    m_sits_transforms.push_back(instance.mTransform);
+    m_driver_place = instance.mTransform;
     OnCameraChange(ectFirst);
     PPhysicsShell()->Enable();
     PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
@@ -717,9 +716,7 @@ void CCar::ParseDefinitions()
     m_fuel_consumption /= 100000.f;
     if (ini->line_exist("car_definition", "exhaust_particles"))
         m_exhaust_particles = ini->r_string("car_definition", "exhaust_particles");
-    ///////////////////////////////lights///////////////////////////////////////////////////
-    m_lights.Init(this);
-    m_lights.ParseDefinitions();
+    m_lights.Load(*this);
 
     if (ini->section_exist("animations"))
     {

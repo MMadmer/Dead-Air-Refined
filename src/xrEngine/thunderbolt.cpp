@@ -21,7 +21,6 @@ SThunderboltDesc::SThunderboltDesc(const CInifile& pIni, shared_str const& sect)
     name = sect;
     color_anim = LALib.FindItem(pIni.r_string(sect, "color_anim"));
     VERIFY(color_anim);
-    color_anim->fFPS = (float)color_anim->iFrameCount;
 
     // models
     m_pRender->CreateModel(pIni.r_string(sect, "lightning_model"));
@@ -322,8 +321,7 @@ void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& currentEnv)
         }
         current_time += Device.fTimeDelta;
         Fvector fClr;
-        int frame;
-        u32 uClr = current->color_anim->CalculateRGB(current_time / life_time, frame);
+        u32 uClr = current->color_anim->CalculateShare(current_time / life_time);
         fClr.set(clampr(float(color_get_R(uClr) / 255.f), 0.f, 1.f), clampr(float(color_get_G(uClr) / 255.f), 0.f, 1.f),
             clampr(float(color_get_B(uClr) / 255.f), 0.f, 1.f));
 

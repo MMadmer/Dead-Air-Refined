@@ -144,6 +144,10 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
 
+**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
+and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

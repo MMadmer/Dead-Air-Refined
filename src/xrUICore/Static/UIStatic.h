@@ -10,7 +10,7 @@ class CUIXml;
 
 struct lanim_cont
 {
-    CLAItem* m_lanim;
+    const CLAItem* m_lanim;
     float m_lanim_start_time;
     float m_lanim_delay_time;
     Flags8 m_lanimFlags;

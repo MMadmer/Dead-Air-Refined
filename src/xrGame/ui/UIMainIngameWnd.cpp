@@ -22,7 +22,6 @@
 #include "seniority_hierarchy_holder.h"
 #include "date_time.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
-#include "xrEngine/LightAnimLibrary.h"
 #include "UIInventoryUtilities.h"
 #include "UIHelper.h"
 #include "UIMotionIcon.h"
