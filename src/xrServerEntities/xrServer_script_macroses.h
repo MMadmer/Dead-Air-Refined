@@ -39,7 +39,14 @@ class CALifeSmartTerrainTask;
     INHERIT_PURE                                                      \
     DEFINE_LUA_WRAPPER_METHOD_R2P1_V1(STATE_Write, NET_Packet)        \
     DEFINE_LUA_WRAPPER_METHOD_R2P1_V2(STATE_Read, NET_Packet, u16)    \
-    DEFINE_LUA_WRAPPER_METHOD_0(init, CSE_Abstract*)
+    DEFINE_LUA_WRAPPER_METHOD_0(init, CSE_Abstract*)                  \
+    bool state_write_native(NET_Packet& packet) override              \
+    {                                                                 \
+        if (!script_method<"STATE_Write", 1, false>.known_native(*this, typeid(inherited))) \
+            return false;                                             \
+        inherited::STATE_Write(packet);                               \
+        return true;                                                  \
+    }
 
 #define INHERIT_ALIFE                                           \
     INHERIT_ABSTRACT                                            \
@@ -47,7 +54,13 @@ class CALifeSmartTerrainTask;
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(can_save, bool)           \
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(can_switch_online, bool)  \
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(can_switch_offline, bool) \
-    DEFINE_LUA_WRAPPER_CONST_METHOD_0(interactive, bool)
+    DEFINE_LUA_WRAPPER_CONST_METHOD_0(interactive, bool)        \
+    std::optional<bool> can_save_native() const override        \
+    {                                                           \
+        if (!script_method<"can_save", 0, true>.known_native(*this, typeid(inherited))) \
+            return std::nullopt;                                \
+        return inherited::can_save();                           \
+    }
 
 #define INHERIT_DYNAMIC_ALIFE                                       \
     INHERIT_ALIFE                                                   \

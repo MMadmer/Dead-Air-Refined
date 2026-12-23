@@ -38,19 +38,20 @@ void CScriptParticlesCustom::PSI_destroy()
     CParticlesObject::PSI_destroy();
 }
 
-void CScriptParticlesCustom::shedule_Update(u32 _dt)
+void CScriptParticlesCustom::Simulate(u32 _dt)
 {
-    CParticlesObject::shedule_Update(_dt);
-    if (m_animator)
+    if (m_animator && _dt)
     {
-        float dt = float(_dt) / 1000.f;
+        const float dt = float(_dt) / 1000.f;
         Fvector prev_pos = m_animator->XFORM().c;
         m_animator->Update(dt);
         Fvector vel;
         vel.sub(m_animator->XFORM().c, prev_pos).div(dt);
         UpdateParent(m_animator->XFORM(), vel);
     }
+    CParticlesObject::Simulate(_dt);
 }
+
 void CScriptParticlesCustom::LoadPath(LPCSTR caPathName)
 {
     if (!m_animator)

@@ -172,6 +172,7 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     PKinematics(Visual())->CalculateBones(TRUE);
     m_fSaveMaxRPM = m_max_rpm;
     SetfHealth(co->health);
+    SaveComponents::attach(SaveComponents::Vehicle, DC->ID, DC->s_name.c_str(), *this);
 
     if (!g_Alive())
         b_exploded = true;
@@ -223,6 +224,7 @@ void CCar::net_Destroy()
 #ifdef DEBUG
     DBgClearPlots();
 #endif
+    SaveComponents::detach(*this);
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
     if (m_bone_steer != BI_NONE)
     {
@@ -292,6 +294,15 @@ void CCar::SaveNetState(NET_Packet& P)
             i->second.SaveNetState(P);
     }
     P.w_float(GetfHealth());
+}
+
+void CCar::save_state(SaveComponents::Writer& record) const { record.write(m_fuel); }
+
+void CCar::load_state(SaveComponents::Reader& record, u16)
+{
+    const float fuel = record.read<float>();
+    if (record.good() && _valid(fuel))
+        m_fuel = _max(fuel, 0.f);
 }
 
 void CCar::RestoreNetState(CSE_PHSkeleton* po)

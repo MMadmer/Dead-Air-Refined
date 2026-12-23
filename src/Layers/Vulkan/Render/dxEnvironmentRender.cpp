@@ -104,10 +104,6 @@ public:
     }
 };
 
-particles_systems::library_interface const& dxEnvironmentRender::particles_systems_library()
-{
-    return (RImplementation.PSLibrary);
-}
 
 void dxEnvironmentRender::Pictures::Take(const env::SkyPictures& wanted)
 {

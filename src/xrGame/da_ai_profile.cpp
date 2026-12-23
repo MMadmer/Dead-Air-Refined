@@ -906,7 +906,6 @@ constexpr u8 known_flags = flag_rolled | flag_radio;
 constexpr size_t count_size = sizeof(u32);
 constexpr size_t record_size = sizeof(u16) + sizeof(u32) + sizeof(u8);
 constexpr u32 max_records = u16(-1);
-constexpr u32 portion = 16;
 
 struct Record
 {
@@ -1005,66 +1004,36 @@ void roll_radio(CAI_Stalker& npc)
         stat_add(Stat::c_radio_npcs, 1.f, state->community);
 }
 
-void save_begin(ChunkCapture& state)
+bool save(xr_vector<u8>& payload)
 {
-    state = {};
-    state.begun = true;
-    state.ids.reserve(g_table.size());
-    for (const auto& [id, record] : g_table)
-        state.ids.push_back(id);
-    std::sort(state.ids.begin(), state.ids.end());
-}
-
-bool save_continue(ChunkCapture& state, float budget_ms)
-{
-    if (!state.begun)
-        save_begin(state);
-    if (!(budget_ms > 0.f))
+    payload.clear();
+    // Records of released objects and of an id reused by another section leave the table here.
+    xr_vector<u16> ids;
+    for (auto it = g_table.begin(); it != g_table.end();)
+    {
+        if (object_matches(it->first, it->second.section_crc))
+        {
+            ids.push_back(it->first);
+            ++it;
+        }
+        else
+            it = g_table.erase(it);
+    }
+    if (ids.size() > max_records)
         return false;
-    if (state.ids.size() > max_records)
-    {
-        state.failed = true;
+    if (ids.empty())
         return true;
-    }
 
-    if (state.payload.empty())
+    std::ranges::sort(ids);
+    payload.reserve(count_size + ids.size() * record_size);
+    write_le<u32>(payload, u32(ids.size()));
+    for (const u16 id : ids)
     {
-        state.payload.reserve(count_size + state.ids.size() * record_size);
-        write_le<u32>(state.payload, 0);
+        const auto& record = g_table[id];
+        write_le<u16>(payload, id);
+        write_le<u32>(payload, record.section_crc);
+        write_le<u8>(payload, record.flags);
     }
-
-    const bool unlimited = budget_ms == flt_max;
-    CTimer timer;
-    timer.Start();
-    u32 batch = 0;
-    while (state.index < state.ids.size())
-    {
-        const u16 id = state.ids[state.index++];
-        // Records of released objects or of an id reused by another section leave the table here.
-        if (const auto found = g_table.find(id); found != g_table.end())
-        {
-            if (object_matches(id, found->second.section_crc))
-            {
-                write_le<u16>(state.payload, id);
-                write_le<u32>(state.payload, found->second.section_crc);
-                write_le<u8>(state.payload, found->second.flags);
-            }
-            else
-                g_table.erase(found);
-        }
-
-        if (!unlimited && ++batch == portion)
-        {
-            batch = 0;
-            if (timer.GetElapsed_sec() * 1000.f >= budget_ms)
-                return false;
-        }
-    }
-
-    const u32 count = u32((state.payload.size() - count_size) / record_size);
-    for (size_t index = 0; index < count_size; ++index)
-        state.payload[index] = u8(count >> (index * 8));
-    state.present = count > 0;
     return true;
 }
 

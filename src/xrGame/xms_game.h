@@ -125,13 +125,16 @@ namespace XmsSaves
 // game without modules and without content kept for an absent one: the registry then writes
 // exactly what it always did.
 void BeginCapture(u64 save_id);
-// Called by the registry for every object it is about to write. A module's object goes to the
-// module's chunk and a placeholder with its id to `out`: true. The game's own: false, and the
-// registry writes it.
-bool CaptureObject(const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject& object, IWriter& out,
-    u32& record_count, NET_Packet& packet);
-// When nothing else carries the lineage, its anchor.
-void FinishCapture(const CALifeObjectRegistry& registry, IWriter& out, u32& record_count, NET_Packet& packet);
+// Whether the object is for CaptureObject: a module's, one that carries a module's data, a placeholder. Asked on
+// any thread while nobody changes the objects.
+[[nodiscard]] bool Claims(const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject& object);
+// Called for the claimed objects in the order of the save. A module's object goes to the module's chunk
+// and a placeholder with its id to `out`: true. One that is written as any other: false.
+bool CaptureObject(
+    const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject& object, IWriter& out, NET_Packet& packet);
+// After the last object, with the ids of all that were written. True when nothing else carries the lineage and
+// its anchor went to `out`, an object more.
+bool FinishCapture(const CALifeObjectRegistry& registry, std::span<const u16> written, IWriter& out, NET_Packet& packet);
 // The .scov side: the object chunks, the kept set. False stops the save (a chunk over its limit).
 bool CollectMutations(xr_vector<SaveExtensionGameplay::ChunkMutation>& mutations);
 

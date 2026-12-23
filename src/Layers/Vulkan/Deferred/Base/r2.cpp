@@ -801,6 +801,7 @@ void CRender::create()
 
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
+    Quads.Create();
     HWOCC.occq_create(occq_size);
 
     rmNormal(RCache);
@@ -847,6 +848,7 @@ void CRender::destroy()
     da_ui_picture_destroy();
     xr_delete(Target);
     da_rt_device_destroy();
+    Quads.Destroy();
     PSLibrary.OnDestroy();
 }
 
@@ -988,13 +990,6 @@ void CRender::model_Delete(IRender_DetailModel*& F)
         xr_delete(D);
         F = nullptr;
     }
-}
-
-IRenderVisual* CRender::model_CreatePE(LPCSTR name)
-{
-    PS::CPEDef* SE = PSLibrary.FindPED(name);
-    R_ASSERT3(SE, "Particle effect doesn't exist", name);
-    return Models->CreatePE(SE);
 }
 
 IRenderVisual* CRender::model_CreateParticles(LPCSTR name)
