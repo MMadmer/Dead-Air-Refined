@@ -137,6 +137,8 @@ target_sources_grouped(
     Debug/DXGetErrorDescription.inl
     Debug/DXGetErrorString.inl
     Debug/DXTrace.inl
+    Hitches.cpp
+    Hitches.h
     xrDebug.cpp
     xrDebug.h
     xrDebug_macros.h
@@ -419,6 +421,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Text"
     FILES
+    Text/CodePage.cpp
+    Text/CodePage.h
     Text/StringConversion.cpp
     Text/StringConversion.hpp
 )

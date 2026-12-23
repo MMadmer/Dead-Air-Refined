@@ -11,6 +11,7 @@
 #include "xms_menu_world.h"
 #include "xms_screens.h"
 #include "xms_game.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -367,19 +368,6 @@ public:
         StringTable().ReloadLanguage();
 
         Device.seqUIReset.Process();
-
-        if (!g_pGameLevel)
-            return;
-
-        for (u16 id = 0; id < 0xffff; id++)
-        {
-            IGameObject* gameObj = Level().Objects.net_Find(id);
-            if (gameObj)
-            {
-                if (CInventoryItem* invItem = gameObj->cast_inventory_item())
-                    invItem->ReloadNames();
-            }
-        }
     }
 
     const xr_token* GetToken() noexcept override
@@ -1484,13 +1472,7 @@ public:
             }
             const xr_string id = rest.substr(0, first);
             const u32 stars = static_cast<u32>(atoi(rest.substr(first + 1, second - first - 1).c_str()));
-            const xr_string body = rest.substr(second + 1);
-            const int wide = MultiByteToWideChar(1251, 0, body.data(), static_cast<int>(body.size()), nullptr, 0);
-            std::wstring buffer(static_cast<size_t>(std::max(wide, 0)), L'\0');
-            MultiByteToWideChar(1251, 0, body.data(), static_cast<int>(body.size()), buffer.data(), wide);
-            const int narrow = WideCharToMultiByte(CP_UTF8, 0, buffer.data(), wide, nullptr, 0, nullptr, nullptr);
-            xr_string utf8(static_cast<size_t>(std::max(narrow, 0)), '\0');
-            WideCharToMultiByte(CP_UTF8, 0, buffer.data(), wide, utf8.data(), narrow, nullptr, nullptr);
+            const xr_string utf8 = PageToUtf8(rest.substr(second + 1));
             xr_string error;
             if (ModCatalog::PostReview(id.c_str(), stars, utf8, "QA", error))
                 Msg("* [catalog] review of [%s] is being sent", id.c_str());

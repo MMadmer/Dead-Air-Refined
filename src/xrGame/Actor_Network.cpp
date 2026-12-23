@@ -225,6 +225,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     setEnabled(E->s_flags.is(M_SPAWN_OBJECT_LOCAL));
 
+    // In real time, before everybody else: scripts of others read what only the first update of the actor's binder makes.
     Engine.Sheduler.Register(this, TRUE);
 
     m_hit_slowmo = 0.f;

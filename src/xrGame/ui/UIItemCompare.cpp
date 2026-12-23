@@ -890,11 +890,7 @@ CUIStatic* CUIItemCompareWnd::AddShape(CUIWindow* parent, const Frect& rect, con
 CUIStatic* CUIItemCompareWnd::AddIcon(CUIWindow* parent, CInventoryItem& item, const Frect& box)
 {
     const shared_str& section = item.object().cNameSect();
-    Frect tex;
-    tex.x1 = float(pSettings->r_u32(section, "inv_grid_x") * INV_GRID_WIDTH);
-    tex.y1 = float(pSettings->r_u32(section, "inv_grid_y") * INV_GRID_HEIGHT);
-    tex.x2 = tex.x1 + float(pSettings->r_u32(section, "inv_grid_width") * INV_GRID_WIDTH);
-    tex.y2 = tex.y1 + float(pSettings->r_u32(section, "inv_grid_height") * INV_GRID_HEIGHT);
+    const Frect tex = item_icon(section).texture_rect();
 
     // as big as the box allows, the icon's own proportions on screen
     const float kx = UI().get_current_kx();

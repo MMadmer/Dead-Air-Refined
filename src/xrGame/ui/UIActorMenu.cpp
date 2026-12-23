@@ -114,6 +114,13 @@ void CUIActorMenu::SetInvBox(CInventoryBox* box)
     }
 }
 
+IInventoryHolder* CUIActorMenu::Searched() const
+{
+    if (m_pPartnerInvOwner)
+        return m_pPartnerInvOwner;
+    return m_pInvBox;
+}
+
 void CUIActorMenu::SetMenuMode(EMenuMode mode)
 {
     SetCurrentItem(nullptr);
@@ -269,7 +276,7 @@ void CUIActorMenu::Update()
             HideDialog();
             break;
         }
-        if (m_pPartnerInvOwner->inventory().ModifyFrame() != m_trade_partner_inventory_state)
+        if (m_pPartnerInvOwner->inventory().Revision() != m_trade_partner_inventory_state)
             InitPartnerInventoryContents();
         CheckDistance();
         if (m_message_static)
@@ -949,7 +956,7 @@ void CUIActorMenu::highlight_equipped() const
         if (!item)
             continue;
 
-        if (item->m_highlight_equipped && item->m_pInventory && item->m_pInventory->ItemFromSlot(item->BaseSlot()) == item)
+        if (item->Def().highlight_equipped && item->m_pInventory && item->m_pInventory->ItemFromSlot(item->BaseSlot()) == item)
             ci->m_select_equipped = true;
         else
             ci->m_select_equipped = false;

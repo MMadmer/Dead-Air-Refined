@@ -232,7 +232,7 @@ bool CWeaponMagazined::TryReload()
             Actor()->callback(GameObject::eWeaponNoAmmoAvailable)(lua_game_object(), AC);
         }
 
-        m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType].c_str());
+        m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
 
         if (IsMisfire() && iAmmoElapsed)
         {
@@ -250,7 +250,7 @@ bool CWeaponMagazined::TryReload()
         else
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
-                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i].c_str());
+                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i]);
                 if (m_pCurrentAmmo)
                 {
                     m_set_next_ammoType_on_reload = i;
@@ -269,11 +269,11 @@ bool CWeaponMagazined::TryReload()
 
 bool CWeaponMagazined::IsAmmoAvailable()
 {
-    if (GetAmmoForReload(m_ammoTypes[m_ammoType].c_str()))
+    if (GetAmmoForReload(m_ammoTypes[m_ammoType]))
         return true;
     else
         for (u32 i = 0; i < m_ammoTypes.size(); ++i)
-            if (GetAmmoForReload(m_ammoTypes[i].c_str()))
+            if (GetAmmoForReload(m_ammoTypes[i]))
                 return true;
     return false;
 }
@@ -335,6 +335,7 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
         m_magazine.pop_back();
         --iAmmoElapsed;
     }
+    WeightChanged();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
@@ -356,7 +357,7 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
             if (l_pA)
             {
                 u16 l_free = l_pA->m_boxSize - l_pA->m_boxCurr;
-                l_pA->m_boxCurr = l_pA->m_boxCurr + (l_free < l_it->second ? l_free : l_it->second);
+                l_pA->SetRounds(l_pA->m_boxCurr + (l_free < l_it->second ? l_free : l_it->second));
                 l_it->second = l_it->second - (l_free < l_it->second ? l_free : l_it->second);
             }
         }
@@ -377,7 +378,7 @@ bool CWeaponMagazined::HaveAmmoInMagazine() const
 
 void CWeaponMagazined::ReloadMagazine()
 {
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     if (IsMisfire())
     {
@@ -386,6 +387,7 @@ void CWeaponMagazined::ReloadMagazine()
         {
             m_magazine.pop_back();
             --iAmmoElapsed;
+            WeightChanged();
             VERIFY((u32)iAmmoElapsed == m_magazine.size());
         }
 
@@ -426,7 +428,7 @@ void CWeaponMagazined::ReloadMagazine()
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
                 //проверить патроны всех подходящих типов
-                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i].c_str());
+                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i]);
                 if (m_pCurrentAmmo)
                 {
                     m_ammoType = i;
@@ -466,6 +468,7 @@ void CWeaponMagazined::ReloadMagazine()
         l_cartridge.m_LocalAmmoType = m_ammoType;
         m_magazine.push_back(l_cartridge);
     }
+    WeightChanged();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
     SetConditionType(GetConditionType() & ~eWeaponConditionMagazineRemoved);
@@ -1651,11 +1654,11 @@ bool CWeaponMagazined::GetBriefInfo(II_BriefInfo& info)
     if (HasConditionType(eWeaponConditionChamberCycle) || bMisfire)
         info.fire_mode = "X";
 
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (m_pInventory->Revision() == m_ammo_revision)
     {
         return false;
     }
-    GetSuitableAmmoTotal(); // update m_BriefInfo_CalcFrame
+    GetSuitableAmmoTotal(); // update m_ammo_revision
 
     info.grenade = "";
 
@@ -1705,15 +1708,13 @@ bool CWeaponMagazined::GetBriefInfo(II_BriefInfo& info)
 
     if (ae != 0 && m_magazine.size() != 0)
     {
-        LPCSTR ammo_type = m_ammoTypes[m_magazine.back().m_LocalAmmoType].c_str();
-        info.name = StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short"));
-        info.icon = ammo_type;
+        info.icon = m_ammoTypes[m_magazine.back().m_LocalAmmoType];
+        info.name = item_defs()[info.icon].name_short();
     }
     else
     {
-        LPCSTR ammo_type = m_ammoTypes[m_ammoType].c_str();
-        info.name = StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short"));
-        info.icon = ammo_type;
+        info.icon = m_ammoTypes[m_ammoType];
+        info.name = item_defs()[info.icon].name_short();
     }
     return true;
 }

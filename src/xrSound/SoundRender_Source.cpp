@@ -2,6 +2,7 @@
 
 #include "SoundRender_Source.h"
 
+#include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrServerEntities/ai_sounds.h"
 
@@ -64,6 +65,7 @@ bool apply_description(pcstr name, SoundHeader& header)
 
 bool CSoundRender_Source::load(pcstr name, SoundCatalog& catalog)
 {
+    const Hitches::Scope work(Hitches::Work::Sound, name);
     m_name = name;
 
     string_path path;

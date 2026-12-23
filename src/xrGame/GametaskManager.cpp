@@ -94,8 +94,13 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(const TASK_ID& id,
     if (bCheckExisting && HasGameTask(id, false))
         return nullptr;
 
-    CGameTask* t = xr_new<CGameTask>(id);
-    return GiveGameTaskToActor(t, timeToComplete, bCheckExisting, timer_ttl);
+    if (HasGameTask(id, true))
+    {
+        Msg("! task [%s] already inprocess", id.c_str());
+        return nullptr;
+    }
+
+    return GiveGameTaskToActor(xr_new<CGameTask>(id), timeToComplete, bCheckExisting, timer_ttl);
 }
 
 CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplete, bool bCheckExisting, u32 timer_ttl)
@@ -295,9 +300,17 @@ void CGameTaskManager::MapLocationRelcase(CMapLocation* ml)
 {
     MapLocationRelcaseAll(ml);
 
-    CGameTask* gt = HasGameTask(ml, false);
-    if (gt)
-        gt->RemoveMapLocations(true);
+    for (const SGameTaskKey& key : GetGameTasks())
+    {
+        CGameTask& task = *key.game_task;
+        const TASK_OBJECTIVE_ID count = task.GetObjectivesCount();
+        for (TASK_OBJECTIVE_ID i = 0; i < count; ++i)
+        {
+            SGameTaskObjective& objective = task.Objective(i);
+            if (objective.m_linked_map_location == ml)
+                objective.RemoveMapLocations(true);
+        }
+    }
 }
 
 CGameTask* CGameTaskManager::HasGameTask(const CMapLocation* ml, bool only_inprocess)

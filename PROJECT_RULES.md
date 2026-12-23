@@ -593,6 +593,8 @@ drive. Do not install both. Existing saves are preserved.
   repair contract.
 - `docs/dead-air/DEPENDENCIES.md` — pinned dependencies and build policy.
 - `docs/dead-air/DIAGNOSTIC_REPORTS.md` — report schema and privacy contract.
+- `docs/dead-air/FONTS.md` — the fonts of the interface: bitmaps, outlines, encodings, a
+  module's own font.
 - `docs/dead-air/MODDING.md` — compatibility contract for addons.
 - `docs/dead-air/MOD_UPDATES.md` — module metadata, the Mods menu and the frozen
   module release contract.

@@ -882,7 +882,7 @@ void CActor::Die(IGameObject* who)
     };
 
     ///!!! чистка пояса
-    TIItemContainer& l_blist = inventory().m_belt;
+    const auto& l_blist = inventory().m_belt;
     while (!l_blist.empty())
         inventory().Ruck(l_blist.front());
 
@@ -2136,6 +2136,18 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
     CArtefact* artefact = smart_cast<CArtefact*>(inventory_item);
     if (artefact && artefact->m_ItemCurrPlace.type == eItemPlaceBelt)
         MoveArtefactBelt(artefact, false);
+
+    // What the actor lets go of is thrown before his feet.
+    if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item); object && !just_before_destroy)
+    {
+        if (!(weapon ? weapon->HasActivationSpeedOverride() : object->HasActivationSpeedOverride()))
+        {
+            Fvector direction = Direction();
+            direction.y = -M_SQRT1_2;
+            direction.normalize_safe();
+            object->SetActivationSpeedOverride(direction * 7.0f);
+        }
+    }
 }
 
 void CActor::OnItemDropUpdate()

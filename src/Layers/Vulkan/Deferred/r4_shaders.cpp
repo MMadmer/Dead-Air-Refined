@@ -385,22 +385,10 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 
     // skinning
     // SKIN_NONE
-    appendShaderOption(m_skinning < 0, "SKIN_NONE", "1");
+    appendShaderOption(!m_skinning, "SKIN_NONE", "1");
 
     // SKIN_0
-    appendShaderOption(0 == m_skinning, "SKIN_0", "1");
-
-    // SKIN_1
-    appendShaderOption(1 == m_skinning, "SKIN_1", "1");
-
-    // SKIN_2
-    appendShaderOption(2 == m_skinning, "SKIN_2", "1");
-
-    // SKIN_3
-    appendShaderOption(3 == m_skinning, "SKIN_3", "1");
-
-    // SKIN_4
-    appendShaderOption(4 == m_skinning, "SKIN_4", "1");
+    appendShaderOption(m_skinning, "SKIN_0", "1");
 
     //	Igor: need restart options
     // Soft water

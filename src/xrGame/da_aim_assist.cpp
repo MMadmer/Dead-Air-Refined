@@ -63,7 +63,7 @@ Fvector2 CAimAssist::Bearing(const Fvector& point) const
 CEntityAlive* CAimAssist::Pick(const CActor& actor, float cone)
 {
     static xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, STYPE_COLLIDEABLE, Device.vCameraPosition, Range);
+    g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_COLLIDEABLE, Device.vCameraPosition, Range);
 
     struct Candidate
     {

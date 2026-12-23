@@ -18,6 +18,7 @@
 
 #include "editor_base.h"
 #include "Include/xrRender/FactoryPtr.h"
+#include "PictureSettings.h"
 #include "Render.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
@@ -45,6 +46,7 @@ private:
     CTimer_paused Timer;
     CTimer_paused TimerGlobal;
     CTimer TimerMM;
+    PictureSettings picture_settings;
 
     void SetupStates();
 
@@ -212,7 +214,10 @@ public:
     void Create();
     void Destroy();
 
-    void Reset(bool precache = true);
+    // What for goes into the log with the time it took.
+    void Reset(pcstr what_for, bool precache = true);
+    // The picture's settings changed since the renderer's targets were made, by name.
+    [[nodiscard]] xr_string ChangedPictureSettings() const { return picture_settings.Changed(); }
 
     void Run();
     void Shutdown();

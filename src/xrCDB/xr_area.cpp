@@ -21,7 +21,7 @@ using namespace collide;
 // Class	: CObjectSpace
 // Purpose	: stores space slots
 //----------------------------------------------------------------------
-CObjectSpace::CObjectSpace(ISpatial_DB* spatialSpace)
+CObjectSpace::CObjectSpace(SpatialIndex* spatialSpace)
     : SpatialSpace(spatialSpace)
 {
 #ifdef DEBUG
@@ -50,7 +50,7 @@ int CObjectSpace::GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObj
     Q.set(point, range);
     Fvector B;
     B.set(range, range, range);
-    SpatialSpace->q_box(q_spatial, 0, STYPE_COLLIDEABLE, point, B);
+    SpatialSpace->q_box(q_spatial, STYPE_COLLIDEABLE, point, B);
 
     // Iterate
     for (auto& it : q_spatial)
