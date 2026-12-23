@@ -17,7 +17,8 @@ Fvector c_spatial_offset[8] = {
     {-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1}, {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
 
 //////////////////////////////////////////////////////////////////////////
-SpatialBase::SpatialBase(ISpatial_DB& space)
+SpatialBase::SpatialBase(ISpatial_DB& space) : SpatialBase() { spatial.space = &space; }
+SpatialBase::SpatialBase()
 {
     spatial.sphere.P.set(0, 0, 0);
     spatial.sphere.R = 0;
@@ -25,7 +26,7 @@ SpatialBase::SpatialBase(ISpatial_DB& space)
     spatial.node_radius = 0;
     spatial.node_ptr = nullptr;
     spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
-    spatial.space = &space;
+    spatial.space = nullptr;
 }
 SpatialBase::~SpatialBase() { spatial_unregister(); }
 bool SpatialBase::spatial_inside()

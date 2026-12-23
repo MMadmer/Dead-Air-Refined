@@ -1,0 +1,9 @@
+contact_speed_from_2                 8.8290 +- 0.4414
+height_from_2                       -0.0155 +- 0.0200
+contact_speed_from_4                12.5567 +- 0.6278
+height_from_4                       -0.0260 +- 0.0200
+contact_speed_from_7                16.4806 +- 0.8240
+height_from_7                       -0.0032 +- 0.0200
+contact_speed_from_12               21.7778 +- 1.0889
+height_from_12                      -0.0776 +- 0.0200
+trace 09205574b8f8f86e

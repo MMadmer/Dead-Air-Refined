@@ -118,6 +118,12 @@ from the engine as released under `src/tests/golden`. What must not change - byt
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
 
+The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,
+materials, bodies and characters in code, runs the world by frames and names what it measured, each number with the
+tolerance it is held to. The last line of a record, `trace`, is a hash of every state of the scene: it stays the same as
+long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
+again and answers for every number that left its tolerance.
+
 ## 8. Portability
 
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, waits on addresses,

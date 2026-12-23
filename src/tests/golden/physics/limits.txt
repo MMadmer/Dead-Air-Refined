@@ -1,0 +1,4 @@
+rest_angle                          30.0009 +- 1.5000
+joint_angle                        -30.0002 +- 1.5000
+highest_angle                       33.7971 +- 4.0000
+trace 8ee5cad3ae3e2b04

@@ -1,0 +1,17 @@
+open_crouched                        1.0000 +- 0.0000
+open_standing                        1.0000 +- 0.0000
+open_height                         -0.0005 +- 0.0500
+open_moved                           0.0000 +- 0.1000
+under_1.3_crouched                   0.0000 +- 0.0000
+under_1.3_standing                   0.0000 +- 0.0000
+under_1.3_height                    -0.0188 +- 0.0500
+under_1.3_moved                      0.0000 +- 0.1000
+under_1.65_crouched                  1.0000 +- 0.0000
+under_1.65_standing                  0.0000 +- 0.0000
+under_1.65_height                   -0.0111 +- 0.0500
+under_1.65_moved                     0.0000 +- 0.1000
+under_1.95_crouched                  1.0000 +- 0.0000
+under_1.95_standing                  1.0000 +- 0.0000
+under_1.95_height                   -0.0005 +- 0.0500
+under_1.95_moved                     0.0000 +- 0.1000
+trace e22dc5ce53731378

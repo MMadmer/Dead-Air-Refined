@@ -116,7 +116,6 @@ void IGame_Level::LoadWorld(u32 dwNum)
         Terrain.Load(name().c_str(), ObjectSpace);
     });
     g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
-    g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 
     // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
     if (m_game)

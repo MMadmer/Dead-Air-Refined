@@ -65,6 +65,7 @@ private:
     CPHCommander* m_commander;
     CObjectSpace* m_object_space;
     CObjectList* m_level_objects;
+    ISpatial_DB m_spatial_space{"Spatial phys"};
 
 public:
     xr_vector<ISpatial*> r_spatial;
@@ -106,7 +107,7 @@ public:
     void SetStep(float s) override;
     void Destroy();
     IC float FrameTime(bool frame_mark) { return b_frame_mark == frame_mark ? m_frame_time : m_previous_frame_time; }
-    void FrameStep(dReal step = 0.025f);
+    void FrameStep(float seconds) override;
     void Step() override;
     void StepTouch();
     void CutVelocity(float l_limit, float a_limit);
@@ -133,6 +134,7 @@ public:
         VERIFY(m_object_space);
         return *m_object_space;
     }
+    ISpatial_DB& SpatialSpace() { return m_spatial_space; }
     CObjectList& LevelObjects()
     {
         VERIFY(m_level_objects);

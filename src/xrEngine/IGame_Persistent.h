@@ -157,7 +157,6 @@ private:
 public:
 
     ISpatial_DB SpatialSpace      { "Spatial obj"  };
-    ISpatial_DB SpatialSpacePhysic{ "Spatial phys" };
 
     IGame_ObjectPool ObjectPool;
     CEnvironment* pEnvironment;

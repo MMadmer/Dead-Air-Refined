@@ -1,0 +1,6 @@
+shut                                 0.0009 +- 1.0000
+walked_through                       1.0000 +- 0.0000
+through_after                        1.3833 +- 0.4000
+opened                              97.4215 +- 15.0000
+actor_drift                         -0.0004 +- 0.2500
+trace 02412eef200e01fe

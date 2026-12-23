@@ -149,6 +149,8 @@ public:
     IRenderable* dcast_Renderable() override { return nullptr; }
     IRender_Light* dcast_Light() override { return nullptr; }
     SpatialBase(ISpatial_DB& space);
+    // An item whose index is known only when it registers (spatial.space).
+    SpatialBase();
     ~SpatialBase() override;
 };
 

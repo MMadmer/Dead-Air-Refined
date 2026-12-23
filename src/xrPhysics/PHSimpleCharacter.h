@@ -57,7 +57,7 @@ protected:
     /////////////////////////// callback
     ObjectContactCallbackFun* m_object_contact_callback;
     ////////////////////////// geometry
-    Fvector m_last_move;
+    Fvector m_last_move{};
     dGeomID m_geom_shell;
     dGeomID m_wheel;
     dGeomID m_hat;
@@ -70,28 +70,28 @@ protected:
 
     dSpaceID m_space;
 
-    dReal m_radius;
-    dReal m_cyl_hight;
+    dReal m_radius{};
+    dReal m_cyl_hight{};
     ///////////////////////////////////
     ////////////////////////// movement
     dVector3 m_control_force;
     Fvector m_acceleration;
-    Fvector m_cam_dir;
-    dVector3 m_wall_contact_normal;
-    dVector3 m_ground_contact_normal;
-    dVector3 m_clamb_depart_position;
+    Fvector m_cam_dir{};
+    dVector3 m_wall_contact_normal{};
+    dVector3 m_ground_contact_normal{};
+    dVector3 m_clamb_depart_position{};
     dVector3 m_depart_position;
-    dVector3 m_wall_contact_position;
-    dVector3 m_ground_contact_position;
+    dVector3 m_wall_contact_position{};
+    dVector3 m_ground_contact_position{};
     dReal jump_up_velocity; //=6.0f;//5.6f;
     dReal m_collision_damage_factor;
     dReal m_max_velocity;
 
     float m_air_control_factor;
 
-    dVector3 m_jump_depart_position;
-    dVector3 m_death_position;
-    Fvector m_jump_accel;
+    dVector3 m_jump_depart_position{};
+    dVector3 m_death_position{};
+    Fvector m_jump_accel{};
 
     Fvector m_last_environment_update;
     u16 m_last_picked_material;
@@ -103,7 +103,7 @@ protected:
     bool b_side_contact;
     bool b_was_side_contact;
     bool b_any_contacts;
-    bool b_air_contact_state;
+    bool b_air_contact_state{};
 
     bool b_valide_ground_contact;
     bool b_valide_wall_contact;
@@ -112,16 +112,16 @@ protected:
     bool m_wall_contact_steppable;
     bool b_on_object;
     bool b_was_on_object;
-    bool b_on_ground;
+    bool b_on_ground{};
     bool b_lose_ground;
     bool b_collision_restrictor_touch;
-    u32 m_contact_count;
+    u32 m_contact_count{};
 
     bool is_control;
     bool b_meet_control;
     bool b_lose_control;
     bool was_control;
-    bool b_stop_control;
+    bool b_stop_control{};
     bool b_depart_control;
     bool b_jump;
     bool b_jumping;

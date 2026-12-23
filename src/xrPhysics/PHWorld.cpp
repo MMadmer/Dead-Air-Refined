@@ -28,6 +28,8 @@
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 
+#include <ode/misc.h>
+
 #ifdef DEBUG
 #endif
 //////////////////////////////////////////////////////////////
@@ -117,6 +119,9 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
     dWorldID phWorld = nullptr;
     m_object_space = os;
     m_level_objects = lo;
+    m_spatial_space.initialize(os->GetBoundingVolume());
+    // The iterative solver takes the rows of an island in a random order: every world starts from the same one.
+    dRandSetSeed(0);
     Device.AddSeqFrame(this, mt);
     m_commander = xr_new<CPHCommander>();
 
@@ -144,6 +149,10 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
 
 void CPHWorld::Destroy()
 {
+    // An object that outlives the world leaves its index.
+    m_spatial_space.q_sphere(r_spatial, 0, STYPE_PHYSIC, Fvector().set(0.f, 0.f, 0.f), 1.e6f);
+    for (ISpatial* object : r_spatial)
+        object->spatial_unregister();
     r_spatial.clear();
     xr_delete(m_commander);
     Mesh.Destroy();
@@ -192,6 +201,12 @@ void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Physics:      %2.2fms, %2.1f%%", stats.MovCollision.result, percentage);
     font.OutNext("- collider:   %2.2fms", stats.Collision.result);
     font.OutNext("- solver:     %2.2fms, %d", stats.Core.result, stats.Core.count);
+#ifdef DEBUG
+    auto& index = m_spatial_space.Stats;
+    index.FrameEnd();
+    font.OutNext("- index:      %.2fms, %u; nodes/obj %u/%u", index.Query.result, index.Query.count, index.NodeCount, index.ObjectCount);
+    index.FrameStart();
+#endif
     if (alert && stats.MovCollision.result > 5.0f)
         alert->Print(font, "Physics   > 5ms:  %3.1f", stats.MovCollision.result);
 }

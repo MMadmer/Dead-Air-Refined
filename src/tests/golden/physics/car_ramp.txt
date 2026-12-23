@@ -1,0 +1,7 @@
+climbed                              1.0000 +- 0.0000
+climbed_after                        4.7667 +- 0.4000
+leans_most                          17.3695 +- 3.0000
+fell_after                           4.3500 +- 0.5000
+rest_speed                           0.0000 +- 0.3000
+still_whole                          1.0000 +- 0.0000
+trace 7d57f939b4f9f97f

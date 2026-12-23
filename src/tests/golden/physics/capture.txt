@@ -1,0 +1,8 @@
+taken                                1.0000 +- 0.0000
+held_height                          0.4877 +- 0.1000
+held_distance                        0.7921 +- 0.1500
+still_held                           1.0000 +- 0.0000
+carried_to                          -3.8016 +- 0.4000
+actor_at                            -4.4447 +- 0.4000
+let_go_height                        0.2963 +- 0.0500
+trace 48c7a98f4b192898

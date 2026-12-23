@@ -1,0 +1,4 @@
+box_moved                            0.1347 +- 0.3000
+actor_moved                          0.9357 +- 0.6000
+box_height                           0.3991 +- 0.0500
+trace 31f5523d0c137ff7

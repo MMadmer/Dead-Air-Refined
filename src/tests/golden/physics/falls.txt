@@ -1,0 +1,11 @@
+impact_speed                         8.8200 +- 0.1764
+landed_after                         0.6000 +- 0.0200
+box_height                           0.2490 +- 0.0100
+box_drift                            0.0002 +- 0.0500
+drum_height                          0.4495 +- 0.0100
+drum_drift                           0.0008 +- 0.0500
+ball_height                          0.0990 +- 0.0100
+box_asleep                           1.0000 +- 0.0000
+drum_asleep                          1.0000 +- 0.0000
+ball_asleep                          1.0000 +- 0.0000
+trace 5dd11286d1bc1eca

@@ -512,7 +512,6 @@ void IGame_Persistent::ShowLoadingScreen(bool show) const
 void IGame_Persistent::OnFrame()
 {
     SpatialSpace.update();
-    SpatialSpacePhysic.update();
 
     if (!Device.Paused() || Device.dwPrecacheFrame)
         Environment().OnFrame();

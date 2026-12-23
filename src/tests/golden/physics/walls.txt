@@ -1,0 +1,9 @@
+along_x                             -3.6713 +- 0.4000
+along_z                              2.7020 +- 0.0300
+along_speed                          2.4042 +- 0.1202
+straight_z                           2.7014 +- 0.0300
+straight_height                     -0.0014 +- 0.0300
+corner_x                           -19.7023 +- 0.0300
+corner_z                             2.7023 +- 0.0300
+passage_z                           -2.5564 +- 0.4000
+trace 936a035484e2eef0

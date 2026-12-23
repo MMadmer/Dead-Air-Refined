@@ -92,7 +92,6 @@ class CPHActorCharacter : public CPHSimpleCharacter
     using inherited = CPHSimpleCharacter;
 
     RESRICTORS_V m_restrictors;
-    float m_speed_goal;
     bool b_single_game;
 
 public:

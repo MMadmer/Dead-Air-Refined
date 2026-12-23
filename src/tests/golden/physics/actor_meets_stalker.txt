@@ -1,0 +1,4 @@
+nearest                              1.1302 +- 0.0500
+stalker_moved                        0.0000 +- 0.1000
+actor_z                              1.5853 +- 0.4000
+trace eda390f82c664451

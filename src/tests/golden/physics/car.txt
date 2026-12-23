@@ -1,0 +1,9 @@
+stands_at                            0.3557 +- 0.0300
+rolls_by_itself                      0.0000 +- 0.1000
+speed_after_4                        8.8576 +- 0.4429
+speed_after_8                       14.8381 +- 0.7419
+stopped_after                        2.0500 +- 0.4000
+braking_distance                    15.2138 +- 1.5000
+drift                                0.0018 +- 0.7000
+lean                                 0.4644 +- 1.5000
+trace 4dc2d8da28786c4d
