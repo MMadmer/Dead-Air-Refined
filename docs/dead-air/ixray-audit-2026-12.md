@@ -338,6 +338,7 @@ in-game effect was not reproduced. No game was started and nothing was built. Sp
 - Ours: neither found by grep. Our sound already models the room from the geometry (`docs/dead-air/MODDING.md`, "Sound: the room from the geometry").
 - Benefit: take the ricochet sound as a mechanism (a sound list per material pair or per ammunition); indoor variants are optional because the room model covers part of the effect.
 - Effort: a day with sounds. Risk: none without keys. Confidence: absence by grep, donor diff read.
+- Sounds: the donor has the key alone, no file and no list, in any of its repositories. Ours are cut from CC0 recordings (`tools/audio/ricochet_sounds.py`).
 
 ---
 

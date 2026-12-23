@@ -1,10 +1,11 @@
-"""The whine of a bullet that bounced off, synthesized: sounds\\dead_air_x64\\ricochet\\ricochet_<n>.ogg.
+"""The whine of a bullet that bounced off, cut from recordings: sounds\\dead_air_x64\\ricochet\\ricochet_<n>.ogg.
 
-    python tools/audio/ricochet_sounds.py <out dir> [install]
+    python tools/audio/ricochet_sounds.py <recordings dir> <out dir> [install]
 
-A bullet leaves the wall deformed and tumbling. Each turn of it beats the air once, so the tone is a whistle whose
-pitch and loudness flutter at the rate of the tumble; the flight away from the listener and the lost speed bend it
-down. In front of it stands the click of the blow itself, kept quiet: the material has a hit sound of its own.
+The recordings are cedarstudios' of real shooting outdoors, CC0 (public domain): freesound.org/s/148840 (ricochet),
+148827 (.22 ricochet) and 148833 (.38 targetside with ricochet), <id>.ogg each. The recordings lie in
+Dead-Air-Refined_Assets\\source\\cc0\\ricochet. A cut begins at the strike; the boom of the shot that is still in the
+air goes with everything below the whistle, and the strike itself is held down: the material has a hit sound of its own.
 Every file is normalized to -8 dB of peak like every sound of the project.
 """
 import os
@@ -13,58 +14,41 @@ import sys
 import wave
 
 import numpy as np
+from scipy.signal import butter, sosfiltfilt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'asset_pipeline'))
 
-OUT = sys.argv[1]
+SOURCE, OUT = sys.argv[1], sys.argv[2]
 RATE = 44100
-rng = np.random.default_rng(2312)
 
-# seconds, pitch at the wall and at the end (Hz), turns a second at the wall and at the end, share of hiss
-SHAPES = [
-    (0.95, 3900, 1500, 78, 34, 0.30),
-    (0.70, 4700, 2100, 96, 52, 0.22),
-    (1.15, 3100, 1150, 58, 24, 0.38),
-    (0.60, 5200, 2700, 120, 70, 0.25),
-    (0.85, 2700, 1300, 46, 30, 0.45),
-    (1.05, 4300, 1250, 88, 28, 0.28),
+# recording, the strike and the end (seconds), rise of the cut (seconds), length of the held-down strike,
+# what goes below (Hz)
+CUTS = [
+    (148840, 0.022, 0.262, 0.002, 0.030, 950),
+    (148840, 0.440, 0.840, 0.002, 0.030, 950),
+    (148840, 1.424, 1.770, 0.002, 0.030, 950),
+    (148827, 0.420, 0.950, 0.002, 0.035, 950),
+    (148827, 5.300, 5.740, 0.002, 0.035, 950),
+    (148833, 4.360, 5.850, 0.060, 0.000, 1400),
 ]
 
 
-def narrow(noise, freq, width):
-    """Noise through a resonator that follows `freq`: the breath around the whistle."""
-    out = np.zeros_like(noise)
-    y1 = y2 = 0.0
-    r = np.exp(-np.pi * width / RATE)
-    c = 2 * r * np.cos(2 * np.pi * freq / RATE)
-    for i, x in enumerate(noise):
-        y = (1 - r) * x + c[i] * y1 - r * r * y2
-        out[i] = y
-        y1, y2 = y, y1
-    return out
+def recording(number):
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', os.path.join(SOURCE, '%d.ogg' % number), '-af',
+                          'afftdn=nr=14:nf=-45', '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'],
+                         check=True, capture_output=True).stdout
+    return np.frombuffer(raw, '<f4').astype(np.float64)
 
 
-def ricochet(length, f0, f1, spin0, spin1, hiss):
-    n = int(length * RATE)
-    t = np.arange(n) / RATE
-    fall = 1 - np.exp(-t / (0.45 * length))
-    fall /= fall[-1]
-    spin = spin0 + (spin1 - spin0) * fall
-    turn = 2 * np.pi * np.cumsum(spin) / RATE + rng.uniform(0, 2 * np.pi)
-    wander = np.interp(t, np.linspace(0, length, 9), rng.normal(0, 0.012, 9))
-    pitch = (f0 + (f1 - f0) * fall) * (1 + 0.045 * np.sin(turn) + 0.02 * np.sin(2 * turn + 1.1) + wander)
-    phase = 2 * np.pi * np.cumsum(pitch) / RATE
-    tone = np.sin(phase) + 0.28 * np.sin(2 * phase + 0.7) + 0.10 * np.sin(3 * phase)
-    flutter = 0.62 + 0.38 * np.sin(turn + 0.6)
-    breath = narrow(rng.standard_normal(n), pitch, 420)
-    breath /= np.abs(breath).max()
-    env = (1 - np.exp(-t / 0.004)) * np.exp(-t / (0.33 * length))
-    x = (tone * (1 - hiss) + 2.2 * breath * hiss) * flutter * env
-    k = int(0.006 * RATE)
-    x[:k] += rng.standard_normal(k) * np.exp(-np.arange(k) / (0.0012 * RATE)) * 0.35
-    fade = int(0.04 * RATE)
-    x[-fade:] *= np.linspace(1, 0, fade)
+def cut(number, start, end, rise, strike, floor):
+    x = recording(number)
+    x = sosfiltfilt(butter(3, floor, 'hp', fs=RATE, output='sos'), x)[int(start * RATE):int(end * RATE)]
+    t = np.arange(len(x)) / RATE
+    if strike:
+        x = x * np.interp(t, [0, strike, strike * 1.8], [0.25, 0.25, 1.0])
+    left = t[-1] - t
+    x = x * np.minimum(1, t / rise) * np.minimum(1, left / (0.45 * t[-1])) ** 1.5
     return x / np.abs(x).max() * 10 ** (-8 / 20)
 
 
@@ -76,15 +60,15 @@ def write(name, x):
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes((x * 32767).astype('<i2').tobytes())
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '5', ogg], check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '6', ogg], check=True)
     os.remove(wav)
     subprocess.run([sys.executable, os.path.join(HERE, 'stamp_xray_ogg_comment.py'), ogg, '2', '80', '0.8', '0', '50'],
                    check=True, capture_output=True)
     return ogg
 
 
-made = [write('ricochet_%d' % i, ricochet(*shape)) for i, shape in enumerate(SHAPES, 1)]
-if len(sys.argv) > 2 and sys.argv[2] == 'install':
+made = [write('ricochet_%d' % i, cut(*piece)) for i, piece in enumerate(CUTS, 1)]
+if len(sys.argv) > 3 and sys.argv[3] == 'install':
     from common import install  # noqa: E402
     for ogg in made:
         install(ogg, 'sounds/dead_air_x64/ricochet/' + os.path.basename(ogg))
