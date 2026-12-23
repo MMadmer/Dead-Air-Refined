@@ -24,6 +24,7 @@ uniform float4		da_gamma;
 #include "blur.h"
 #include "da_mblur.h"
 #include "da_bloom.h"
+#include "da_display.h"
 #include "da_menu_blur.h"
 #include "da_local_exposure.h"
 #include "da_night_vision.h"
@@ -278,16 +279,7 @@ c2_out main( v2p_aa_AA I )
 		final.rgb = (C + 0.5h) * v + (B - 0.5h) * 0.5h - C * 0.5h + 0.25h;
 	}
 
-	// Output dithering: +-1/2 LSB triangular noise breaks the 8-bit banding on smooth
-	// gradients (sunset sky) into invisible grain. Two independent hashes summed give the
-	// triangular distribution; screen-position-only, so static frames stay static.
-	{
-		float2 dseed = I.Tex0 * screen_res.xy;
-		float dn0 = frac(sin(dot(dseed, float2(12.9898h, 78.233h))) * 43758.5453h);
-		float dn1 = frac(sin(dot(dseed, float2(39.3468h, 11.135h))) * 24634.6345h);
-		final.rgb += (dn0 + dn1 - 1.0h) * (1.0h / 255.0h);
-	}
-
+	final.rgb = da_display_dither(final.rgb, I.Tex0 * screen_res.xy);
 	res.Color = final;
 
 	#ifdef USE_MSAA

@@ -212,12 +212,12 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float3 origin = surface + n * ( 0.02f + 0.001f * z_ray );
 	const float cone0 = rt_pixel_size( z_ray, view );
 	const uint rays = max( refl_mask.y, 1u );
-	const float2 noise = rt_noise2( pixel, view.scene.w );
+	const uint visit = gi.x < 0.5f ? view.scene.w : view.scene.w >> 2;
 	float4 sum = 0.0f;
 	[loop] for ( uint i = 0u; i < rays; ++i )
 	{
-		const float2 u = frac( noise + float2( 0.7548776662f, 0.5698402910f ) * float( i ) );
-		sum += gi_ray( origin, rt_cosine_dir( n, u ), cone0, foliage, frac( u.x * 7.31f + u.y * 3.17f ) );
+		const float2 u = da_sample2( pixel, visit, i, rays, RT_STREAM_GI );
+		sum += gi_ray( origin, rt_cosine_dir( n, u ), cone0, foliage, da_sample1( pixel, visit, i, rays, RT_STREAM_GI ) );
 	}
 	sum /= float( rays );
 	// The sky seen, as the baked hemisphere means it: 1 in the open (where a wall sees half the sky).

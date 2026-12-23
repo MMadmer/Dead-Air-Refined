@@ -7,6 +7,7 @@
 // passes share. Every pass declares its own constants (b0), inputs (t0-t15) and outputs (u0-u7).
 
 #include "gbuffer_pack.h"
+#include "da_sampling.h"
 
 // Static world, trees and moving objects, split by what may cast which shadow (raytracing.md 3.3).
 #define RT_MASK_STATIC			0x01
@@ -28,6 +29,14 @@
 #define RT_RAYS_SHADOW_EYE		( RT_RAYS_SHADOW & ~RT_MASK_ACTOR )
 #define RT_RAYS_AO				( RT_MASK_STATIC | RT_MASK_STATIC_ALPHA | RT_MASK_TRUNK | RT_MASK_DYNAMIC | RT_MASK_SKINNED | RT_MASK_NOSHADOW )
 #define RT_RAYS_REFLECTION		0xFF
+
+// The passes' streams of sample points (da_sampling.h).
+#define RT_STREAM_SUN			0u
+#define RT_STREAM_LAMPS			1u
+#define RT_STREAM_AO			2u
+#define RT_STREAM_GI			3u
+#define RT_STREAM_GLOSS			4u
+#define RT_STREAM_GLOSS_LAMP	5u
 
 // RtView.scene.z
 #define RT_VIEW_GBUFFER_PACKED	0x1		// GBUFFER_OPTIMIZATION: normal and hemi live in the position target
@@ -213,7 +222,7 @@ float3 rt_hud_world( float2 pixel_center, float z_gbuffer, RtView v )
 	return rt_to_world( float3( z_gbuffer * ( pixel_center * v.hud.zw - v.hud.xy ), z_gbuffer ), v );
 }
 
-// ---- directions and noise --------------------------------------------------------------------
+// ---- directions --------------------------------------------------------------------------------
 
 float2 rt_oct_wrap( float2 v )
 {
@@ -233,18 +242,6 @@ float3 rt_oct_decode( float2 f )
 	const float t = saturate( -n.z );
 	n.xy += select( n.xy >= 0.0f, float2( -t, -t ), float2( t, t ) );
 	return normalize( n );
-}
-
-// Interleaved gradient noise (Jimenez 2014) on a pixel, stepped per frame by the R2 sequence.
-float rt_ign( float2 pixel )
-{
-	return frac( 52.9829189f * frac( dot( pixel, float2( 0.06711056f, 0.00583715f ) ) ) );
-}
-
-float2 rt_noise2( uint2 pixel, uint frame )
-{
-	const float2 r2 = frac( float2( 0.7548776662f, 0.5698402910f ) * float( frame & 1023u ) );
-	return frac( float2( rt_ign( float2( pixel ) ), rt_ign( float2( pixel.yx ) + 17.0f ) ) + r2 );
 }
 
 void rt_basis( float3 n, out float3 t, out float3 b )
