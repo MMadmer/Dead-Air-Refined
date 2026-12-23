@@ -449,7 +449,7 @@ void CWeaponKnife::LoadFireParams(LPCSTR section)
 bool CWeaponKnife::GetBriefInfo(II_BriefInfo& info)
 {
     info.clear();
-    info.name._set(m_nameShort);
+    info.name = m_def->name_short();
     info.icon._set(cNameSect());
     return true;
 }

@@ -201,15 +201,15 @@ const ui_shader& InventoryUtilities::GetEquipmentIconsShader()
 
 const ui_shader& InventoryUtilities::GetItemIconsShader(const shared_str& section)
 {
-    const pcstr texture = section.size() ? pSettings->read_if_exists<pcstr>(section, "icons_texture", nullptr) : nullptr;
-    if (!texture || !texture[0])
+    const shared_str& texture = item_defs()[section].icon.texture;
+    if (!texture.size())
         return GetEquipmentIconsShader();
 
     ui_shader*& shader = g_ItemIconsShaders[texture];
     if (!shader)
     {
         shader = xr_new<ui_shader>();
-        (*shader)->create("hud" DELIMITER "default", texture);
+        (*shader)->create("hud" DELIMITER "default", texture.c_str());
     }
     return *shader;
 }

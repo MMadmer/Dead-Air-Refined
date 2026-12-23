@@ -9,6 +9,7 @@
 #include "pch_script.h"
 
 #include "script_ini_file.h"
+#include "item_def.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 #include "xrScriptEngine/Functor.hpp"
@@ -63,6 +64,7 @@ CScriptIniFile* reload_system_ini()
     string_path fname;
     FS.update_path(fname, "$game_config$", "system.ltx");
     pSettings = xr_new<CInifile>(fname);
+    item_defs().reread();
     return (CScriptIniFile*)pSettings;
 }
 //Alundaio: END

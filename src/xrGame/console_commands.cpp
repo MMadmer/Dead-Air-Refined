@@ -371,19 +371,6 @@ public:
         StringTable().ReloadLanguage();
 
         Device.seqUIReset.Process();
-
-        if (!g_pGameLevel)
-            return;
-
-        for (u16 id = 0; id < 0xffff; id++)
-        {
-            IGameObject* gameObj = Level().Objects.net_Find(id);
-            if (gameObj)
-            {
-                if (CInventoryItem* invItem = gameObj->cast_inventory_item())
-                    invItem->ReloadNames();
-            }
-        }
     }
 
     const xr_token* GetToken() noexcept override

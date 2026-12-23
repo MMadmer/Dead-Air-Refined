@@ -10,6 +10,7 @@
 
 #include "inventory_space.h"
 #include "hit_immunity.h"
+#include "item_def.h"
 #include "attachable_item.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
@@ -55,29 +56,21 @@ private:
     using inherited = CAttachableItem;
 
 protected:
+    // What an item changes of its section's word.
     enum EIIFlags
     {
         FdropManual = (1 << 0),
         FCanTake = (1 << 1),
         FCanTrade = (1 << 2),
-        Fbelt = (1 << 3),
-        Fruck = (1 << 4),
-        FRuckDefault = (1 << 5),
-        FUsingCondition = (1 << 6),
-        FAllowSprint = (1 << 7),
-        Fuseful_for_NPC = (1 << 8),
-        FIsQuestItem = (1 << 11),
-        FIsHelperItem = (1 << 12),
-        FSystemItem = (1 << 13),
-        FNoStack = (1 << 14),
-        // The item may be activated (and stays up) while inventory slots are blocked by a
-        // no-weapon zone / ladder / vehicle: it is not a weapon. Data-driven via the
-        // "ignore_slots_blocked" section key; the 3D PDA presenter is the intended user.
-        FIgnoreSlotsBlocked = (1 << 15),
+        FRuckDefault = (1 << 3),
+        FUsingCondition = (1 << 4),
+        FAllowSprint = (1 << 5),
+        Fuseful_for_NPC = (1 << 6),
+        FIsHelperItem = (1 << 7),
     };
 
     Flags16 m_flags;
-    bool m_can_trade{ true };
+    const ItemDef* m_def{ &ItemDef::unknown };
 
 public:
     CInventoryItem();
@@ -88,12 +81,12 @@ public:
 
 public:
     virtual void Load(LPCSTR section);
-    void ReloadNames();
+    // What the configuration says of the item's section.
+    const ItemDef& Def() const { return *m_def; }
 
-    LPCSTR NameItem(); // remove <virtual> by sea
-    LPCSTR NameShort();
-    shared_str ItemDescription() { return m_Description; }
-    void SetItemDescription(const shared_str& description) { m_Description = description; }
+    LPCSTR NameItem() const { return m_def->name().c_str(); }
+    LPCSTR NameShort() const { return m_def->name_short().c_str(); }
+    const shared_str& ItemDescription() const { return m_def->description(); }
     virtual bool GetBriefInfo(II_BriefInfo& info)
     {
         info.clear();
@@ -136,10 +129,10 @@ public:
 
     BOOL IsInvalid() const;
 
-    BOOL IsQuestItem() const { return m_flags.test(FIsQuestItem); }
-    bool IgnoresSlotsBlocked() const { return !!m_flags.test(FIgnoreSlotsBlocked); }
-    bool CanShow() const { return !m_flags.test(FSystemItem); }
-    bool CanStack() const { return !m_flags.test(FNoStack); }
+    bool IsQuestItem() const { return m_def->quest_item; }
+    bool IgnoresSlotsBlocked() const { return m_def->ignores_slots_blocked; }
+    bool CanShow() const { return !m_def->system_item; }
+    bool CanStack() const { return !m_def->no_stack; }
     virtual u32 Cost() const { return m_cost; }
     //			u32					Cost				()	const	{ return m_cost; }
     virtual float Weight() const { return m_weight; }
@@ -148,10 +141,6 @@ public:
 public:
     CInventory* m_pInventory{};
     shared_str m_section_id;
-    shared_str m_name;
-    shared_str m_nameShort;
-    shared_str m_nameComplex;
-    bool m_highlight_equipped;
 
     SInvItemPlace m_ItemCurrPlace;
 
@@ -160,9 +149,8 @@ public:
     virtual void OnMoveToRuck(const SInvItemPlace& prev){};
 
     Irect GetInvGridRect() const;
-    Irect GetUpgrIconRect() const;
-    const shared_str& GetIconName() const { return m_icon_name; };
-    Frect GetKillMsgRect() const;
+    const Irect& GetUpgrIconRect() const { return m_def->upgrade_icon; }
+    const Frect& GetKillMsgRect() const { return m_def->kill_message; }
     //---------------------------------------------------------------------
     IC float GetCondition() const { return m_fCondition; }
     virtual float GetConditionToShow() const { return GetCondition(); }
@@ -177,19 +165,16 @@ public:
     virtual void EndPristineView() { m_fCondition = m_pristine_condition; }
     void ChangeCondition(float fDeltaCondition);
     void DrainCondition(float deltaSeconds);
-    bool GetDrainCondition() const;
+    bool GetDrainCondition() const { return m_def->condition_drain > 0.f; }
 
     u16 BaseSlot() const { return m_ItemCurrPlace.base_slot_id; }
     u16 CurrSlot() const { return m_ItemCurrPlace.slot_id; }
     u16 CurrPlace() const { return m_ItemCurrPlace.type; }
-    bool Belt() { return !!m_flags.test(Fbelt); }
-    void Belt(bool on_belt) { m_flags.set(Fbelt, on_belt); }
-    bool Ruck() { return !!m_flags.test(Fruck); }
-    void Ruck(bool on_ruck) { m_flags.set(Fruck, on_ruck); }
+    bool Belt() const { return m_def->belt; }
     bool RuckDefault() { return !!m_flags.test(FRuckDefault); }
     virtual bool CanTake() const { return !!m_flags.test(FCanTake); }
     bool CanTrade() const;
-    void AllowTrade() { m_flags.set(FCanTrade, m_can_trade); };
+    void AllowTrade() { m_flags.set(FCanTrade, m_def->can_trade); };
     void DenyTrade() { m_flags.set(FCanTrade, FALSE); };
     virtual bool IsNecessaryItem(CInventoryItem* item);
     virtual bool IsNecessaryItem(const shared_str& item_sect) { return false; };
@@ -198,18 +183,13 @@ protected:
     float m_weight;
     float m_fCondition{ 1.0f };
     float m_pristine_condition{ 1.0f };
-    shared_str m_Description;
 
 protected:
     ALife::_TIME_ID m_dwItemIndependencyTime;
 
-    float m_fControlInertionFactor;
-    shared_str m_icon_name;
+    float m_fControlInertionFactor{ 1.0f };
 
 public:
-#ifdef DEBUG
-#endif
-
     virtual void net_Export(NET_Packet& P); // export to server
 
 public:
@@ -228,7 +208,6 @@ protected:
 public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
-    virtual void reload(LPCSTR section);
     virtual void reinit();
     virtual bool can_kill() const;
     virtual CInventoryItem* can_kill(CInventory* inventory) const;
@@ -250,11 +229,6 @@ public:
     u16 object_id() const;
     u16 parent_id() const;
     virtual void on_activate_physic_shell() { R_ASSERT2(0, "failed call of virtual function!"); }
-protected:
-    float m_holder_range_modifier;
-    float m_holder_fov_modifier;
-
-public:
     virtual void modify_holder_params(float& range, float& fov) const;
 
 protected:

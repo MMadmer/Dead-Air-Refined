@@ -133,6 +133,7 @@ xr_unique_ptr<STRING_TABLE_DATA> CStringTable::pData{};
 u32 CStringTable::LanguageID = std::numeric_limits<u32>::max();
 string32 CStringTable::LanguageIDInLTX{};
 xr_vector<xr_token> CStringTable::languagesToken;
+u32 CStringTable::revision;
 
 void CStringTable::Destroy()
 {
@@ -253,6 +254,7 @@ void CStringTable::Init()
         pData->m_sCurrency = pSettingsGrizzly->read_if_exists<pcstr>("gameplay", "currency", "RU");
     }
 
+    ++revision;
     Msg("StringTable: loaded %d files", fset.size());
 }
 

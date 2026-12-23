@@ -2311,14 +2311,14 @@ void CWeapon::reload(LPCSTR section)
     if (m_eScopeStatus == ALife::eAddonAttachable)
     {
         m_addon_holder_range_modifier =
-            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_range_modifier", m_holder_range_modifier);
+            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_range_modifier", m_def->holder_range);
         m_addon_holder_fov_modifier =
-            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_fov_modifier", m_holder_fov_modifier);
+            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_fov_modifier", m_def->holder_fov);
     }
     else
     {
-        m_addon_holder_range_modifier = m_holder_range_modifier;
-        m_addon_holder_fov_modifier = m_holder_fov_modifier;
+        m_addon_holder_range_modifier = m_def->holder_range;
+        m_addon_holder_fov_modifier = m_def->holder_fov;
     }
 
     {
@@ -2616,15 +2616,15 @@ float CWeapon::Weight() const
     float res = CInventoryItemObject::Weight();
     if (IsGrenadeLauncherAttached() && GetGrenadeLauncherName().size())
     {
-        res += pSettings->r_float(GetGrenadeLauncherName(), "inv_weight");
+        res += item_defs()[GetGrenadeLauncherName()].weight;
     }
     if (IsScopeAttached() && m_scopes.size())
     {
-        res += pSettings->r_float(GetScopeName(), "inv_weight");
+        res += item_defs()[GetScopeName()].weight;
     }
     if (IsSilencerAttached() && GetSilencerName().size())
     {
-        res += pSettings->r_float(GetSilencerName(), "inv_weight");
+        res += item_defs()[GetSilencerName()].weight;
     }
     res += GetMagazineWeight(m_magazine);
 

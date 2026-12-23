@@ -52,6 +52,9 @@ public:
 
     void ReloadLanguage();
 
+    // Raised every time the strings are read: whoever keeps a translation asks for it again.
+    static u32 Revision() { return revision; }
+
     shared_str GetCurrentLanguage() const;
     shared_str GetCurrentFontPrefix() const;
     shared_str GetCurrency() const;
@@ -68,6 +71,7 @@ private:
     void SetLanguage();
     static STRING_VALUE ParseLine(pcstr str);
 
+    static u32 revision;
     static xr_unique_ptr<STRING_TABLE_DATA> pData;
     static xr_vector<xr_token> languagesToken;
 };

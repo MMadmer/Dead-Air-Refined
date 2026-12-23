@@ -850,35 +850,16 @@ PIItem CInventory::GetAny(LPCSTR name) const
     return itm;
 }
 
-namespace
-{
-// A multi-use item is one section per uses left, each inheriting the last (vodka, vodka_2, vodka_3). The kind is
-// the section without the uses; a section with no such base is its own kind. Out: the uses, 1 for the base.
-xr_string quick_kind(pcstr section, u32& uses)
-{
-    uses = 1;
-    pcstr tail = strrchr(section, '_');
-    if (!tail || !tail[1] || !std::all_of(tail + 1, tail + xr_strlen(tail), [](char c) { return isdigit(u8(c)); }))
-        return section;
-    xr_string base(section, tail - section);
-    if (!pSettings->section_exist(base.c_str()))
-        return section;
-    uses = u32(atoi(tail + 1));
-    return base;
-}
-}
-
 template <typename Visitor>
 void CInventory::ForEachQuick(LPCSTR name, Visitor&& visitor) const
 {
-    u32 uses = 0;
-    const xr_string kind = quick_kind(name, uses);
+    const shared_str kind = item_defs()[name].quick_kind;
     for (const TIItemContainer* list : {&m_belt, &m_ruck})
     {
         for (PIItem it : *list)
         {
-            if (it->Useful() && quick_kind(it->object().cNameSect().c_str(), uses) == kind)
-                visitor(it, uses);
+            if (it->Def().quick_kind == kind && it->Useful())
+                visitor(it, it->Def().quick_uses);
         }
     }
 }

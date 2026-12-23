@@ -1023,7 +1023,7 @@ void CUIActorMenu::PropertiesBoxForSlots(PIItem item, bool& b_show)
         b_show = true;
     }
 
-    if (item->Ruck() && inv.CanPutInRuck(item) && (cur_slot == NO_ACTIVE_SLOT || !inv.SlotIsPersistent(cur_slot)))
+    if (inv.CanPutInRuck(item) && (cur_slot == NO_ACTIVE_SLOT || !inv.SlotIsPersistent(cur_slot)))
     {
         if (!pOutfit)
         {
@@ -1133,7 +1133,7 @@ void CUIActorMenu::PropertiesBoxForAddon(PIItem item, bool& b_show)
             continue;
 
         shared_str text = StringTable().translate(label);
-        xr_sprintf(text, "%s %s", text.c_str(), target->m_name.c_str());
+        xr_sprintf(text, "%s %s", text.c_str(), target->NameItem());
         m_UIPropertiesBox->AddItem(text.c_str(), target, INVENTORY_ATTACH_ADDON);
         b_show = true;
     }

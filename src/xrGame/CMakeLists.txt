@@ -574,6 +574,8 @@ target_sources(xrGame PRIVATE
     inventory_upgrade_root.cpp
     inventory_upgrade_root.h
     inventory_upgrade_root_inline.h
+    item_def.cpp
+    item_def.h
     item_manager.cpp
     item_manager.h
     Level_Bullet_Manager.cpp
