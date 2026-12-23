@@ -15,12 +15,13 @@ namespace xray::render
 //--------------------------------------------------------------------------------------------------------------
 SPass* CResourceManager::_CreatePass(const SPass& proto)
 {
-    for (SPass* pass : v_passes)
-        if (pass->equal(proto))
-            return pass;
+    const void* const parts[] = {proto.state._get(), proto.ps._get(), proto.vs._get(), proto.gs._get(), proto.hs._get(),
+        proto.ds._get(), proto.cs._get(), proto.constants._get(), proto.T._get()};
+    const u64 content = xr_hash_bytes(parts, sizeof(parts));
+    if (SPass* pass = v_passes.find(content, [&](const SPass& other) { return other.equal(proto); }))
+        return pass;
 
-    SPass* P = v_passes.emplace_back(xr_new<SPass>());
-    P->dwFlags |= xr_resource_flagged::RF_REGISTERED;
+    SPass* P = xr_new<SPass>();
     P->state = proto.state;
     P->ps = proto.ps;
     P->vs = proto.vs;
@@ -31,7 +32,7 @@ SPass* CResourceManager::_CreatePass(const SPass& proto)
     P->constants = proto.constants;
     P->T = proto.T;
 
-    return P;
+    return v_passes.add(content, P);
 }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -180,22 +181,6 @@ SDeclaration* CResourceManager::_CreateDeclGD(const SDeclaration* base)
     D->dx11_dcl_code.push_back({});
     D->dwFlags |= xr_resource_flagged::RF_REGISTERED;
     return D;
-}
-
-SGeometry* CResourceManager::CreateGeomGD(SDeclaration* dcl, VertexBufferHandle vb, IndexBufferHandle ib, u32 vb_stride)
-{
-    for (SGeometry* geom : v_geoms)
-    {
-        if (geom->dcl == dcl && geom->vb == vb && geom->ib == ib && geom->vb_stride == vb_stride)
-            return geom;
-    }
-    SGeometry* geom = v_geoms.emplace_back(xr_new<SGeometry>());
-    geom->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    geom->dcl = dcl;
-    geom->vb = vb;
-    geom->vb_stride = vb_stride;
-    geom->ib = ib;
-    return geom;
 }
 
 //--------------------------------------------------------------------------------------------------------------

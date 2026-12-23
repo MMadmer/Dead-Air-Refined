@@ -30,6 +30,8 @@ struct xr_resource_flagged : public xr_resource
     };
 
     u32 dwFlags{ 0 };
+    // The hash its table finds it by, of one made once per content.
+    u64 content{ 0 };
 };
 
 struct xr_resource_named : public xr_resource_flagged

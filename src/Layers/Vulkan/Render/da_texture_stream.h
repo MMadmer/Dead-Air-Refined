@@ -3,14 +3,17 @@
 //
 // Mip streaming of the textures a level names (docs/dead-air/vulkan-native/VULKAN_RENDERER.md, "Texture streaming"):
 // a texture loads its tail - the mips whose larger side is at most da_texture_tail_top - and, once a pass binds it, the
-// chain from the mip its nearest draw needs (its object's size on the screen), loaded on worker threads and swapped in
-// between frames. A level no draw needs for a while steps down, a chain no pass binds for long gives way to the tail.
+// chain from the mip its nearest draw needs (its object's size on the screen), brought by the loaders
+// (docs/dead-air/ASSETS.md) and swapped in between frames. A level no draw needs for a while steps down, a chain no pass binds for long gives way to the tail.
 // The ray tracing reads what is bound and asks for nothing: a texture only the rays see keeps its tail.
 #pragma once
+
+#include "xrAssets/Lane.h"
 
 namespace xray::render
 {
 class CTexture;
+struct Shader;
 struct ShaderElement;
 
 // The largest side of a resident tail, in texels.
@@ -37,12 +40,19 @@ bool da_texture_streams(pcstr name);
 // The scene's gathering (any thread): an object of `radius` at squared distance `dist_sq` drawn with `sh` this frame
 // needs its textures' chains from the mip that gives it kTexelsPerPixel texels per pixel of its screen size.
 void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq);
-// A pass bound t below the level its draws need (CTexture::Apply): that level is asked for, once until it comes.
+// The same gathering, of every phase: whether each texture of the shader has a file. What is `seen` in the picture asks for
+// the missing ones first and at the size it needs; it is drawn from the frame they have come.
+bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, bool seen);
+// The level t asks for (CTexture::stream_ask), above the one its draws are bound to, or the level its first file comes with.
 void da_texture_stream_ask(CTexture* t);
-// t's file is loaded on the workers and is the texture's between frames. The season moved t to another one
+// t's file comes over the loaders and is the texture's between frames. The season moved t to another one
 // (CResourceManager::SyncTextureSeason): its tail and the level that was bound come, and the old one is drawn meanwhile.
 // Or t has none yet (CTexture::LoadAhead).
-void da_texture_stream_file(CTexture* t);
+void da_texture_stream_file(CTexture* t, Assets::Priority priority);
+// The first files of a level's textures at once, before everything else.
+void da_texture_stream_batch(const xr_vector<CTexture*>& textures, pcstr label);
+// Between frames: all that was asked for is bound when it returns. The main thread loads its share meanwhile.
+void da_texture_stream_join();
 // t unloads: its request or the load under way is forgotten.
 void da_texture_stream_forget(CTexture* t);
 // A consumer keeps t's view or surface (CTexture::Pin): its whole chain is loaded now and streams no more.
@@ -53,6 +63,6 @@ void da_texture_stream_ready(CTexture* t);
 void da_texture_stream_frame();
 // The end of a level's precache: every chain its frames asked for is loaded and swapped in before the screen shows.
 void da_texture_stream_flush();
-// The renderer goes: the workers stop, the loads under way are dropped.
+// The renderer goes, and what was asked for with it.
 void da_texture_stream_shutdown();
 } // namespace xray::render

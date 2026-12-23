@@ -27,7 +27,7 @@ private:
 
         // The textures of these names, not loaded.
         void Take(const env::SkyPictures& wanted);
-        // `now`, or asked of the stream's workers; true once all of them are there.
+        // `now`, or asked of the loaders; true once all of them are there.
         bool Load(bool now);
     };
     // The two that are drawn, the two the weather is between and the one it comes to next.

@@ -637,9 +637,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
   distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
-  a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. Two workers
-  load the chains asked for from the same files (any format the loader reads), and the main thread swaps them in
-  between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
+  a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. The loaders
+  (ASSETS.md) load the chains asked for from the same files (any format the loader reads), the ones with the most missing
+  texels on the screen first, and the main thread swaps them in between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
   moment, never a stall. A part of a chain that does not load is asked for whole once; a whole chain that does not
   load leaves the texture with the mips it has. A level no draw
   needed for 20 seconds steps one level down, a chain no pass bound for two minutes gives way to the tail at once
@@ -651,12 +651,21 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   back. Not streamed: the interface, fonts, the sky, the lightmaps, the terrain, the details, cube maps and volumes,
   and the engine's own textures; a consumer that keeps a texture's view or surface itself (a projector, a colour
   grading map, a ray traced pass's own texture) pins its whole chain (`CTexture::Pin`).
-- **A file known of ahead** (`CTexture::LoadAhead`): a texture somebody will need in a while - the next sky and its clouds,
-  half a minute before their hour (`env::Sky`) - is loaded by the same workers and is there between two frames; until
-  then the wrapper is empty and its owner draws something else.
+- **The first file** (`CTexture::LoadAhead`). Until it comes a texture has nothing: no size, no view.
+  - Behind the loading screen every file goes over the loaders: the level's textures as two batches
+    (`da_texture_stream_batch`), what a model or a window names later one by one, and the next frame of the screen begins when
+    all of it has come (`da_texture_stream_join`).
+  - In play the textures of a model that is loaded, or of a piece of the level that streams in, are asked for with it
+    (`TexturesAhead`). It is drawn from the first frame all of them are there, never with some of them missing
+    (`da_texture_stream_there`, as the scene is gathered); a model that is seen meanwhile raises its files before all others and
+    has them come with the level it needs.
+  - What somebody will need in a while - the next sky and its clouds, half a minute before their hour (`env::Sky`) - is
+    announced; until it is there its owner draws something else.
+  - A pass that binds a texture whose file has not come loads it there and then (`CTexture::apply_load`): the hands, the
+    interface, an effect of a script's. The account of slow frames names such a file.
 - **A file without mips** has no tail: it loads as a placeholder - one texel, one block of a block format, of its
   colour averaged over a sample of the file, its alpha 0, so a sprite or a cut-out draws nothing - and the first frame
-  a pass binds it the workers bring the whole file, which goes back to the placeholder after two minutes unbound
+  a pass binds it the loaders bring the whole file, which goes back to the placeholder after two minutes unbound
   (`DaTextureTail::placeholder`, `CTexture::m_noLevels`). A format whose channels the loader does not average (BC6H,
   BC7, the 16-bit and float ones) loads whole.
 - **The streamed chains' blocks** (`gvk::StreamedAllocations`): the chains the stream swaps in and out live in 16 MB
@@ -665,7 +674,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   holes - never into a new block or system memory, and only when a fit of every one of them was found first - and the
   empty block goes back to the driver (`StreamedEvacuation`). The census lists the blocks by kind.
 - **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_file`): a picture texture whose
-  file the season moves is loaded on the stream's workers - its new tail and the level that was bound - and takes the
+  file the season moves comes over the loaders - its new tail and the level that was bound - and takes the
   old file's place between frames; the old season is drawn until then, the old file goes with the swap, and the
   temporal history starts over. The stream loads nothing else for it meanwhile; a consumer that needs its whole chain
   at once loads the new file then, and one that can wait asks for it (`CTexture::Prepare`: the stock path's far tree
@@ -699,12 +708,11 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 
 `Deferred/da_texload.cpp` times every texture load (wall time; read = archive open and LZO inflate; create = the
 resource's creation; codec; bytes), whatever path took it, and keeps three groups apart:
-- **The upload pool's batches** (`ResourceManager.cpp`): one line per batch, written by the first thread that joins
-  it - `* [texload] batch <label>: N textures queued, M loads, MB, wall ms, wait ms, create ms, read ms, codec ms cpu,
-  K workers`; `* [texload] final upload call <ms>` when the level's final upload returns.
-- **A level's synchronous loads** outside the pool, split into its load (until the level is ready and its precache
-  frames are over) and its play: count, MB, total, max and p95. The stream's workers (section 13) are no game load
-  and are not counted.
+- **A level's batches** (`da_texture_stream_batch`): one line per batch, written when it is joined
+  - `* [texload] batch <label>: N textures queued, M loads, MB, wall ms, wait ms, create ms, read ms, codec ms cpu`; `* [texload] final upload call <ms>` when the level's final upload returns.
+- **A level's synchronous loads** outside the batches, split into its load (until the level is ready and its precache
+  frames are over) and its play: count, MB, total, max and p95. What the stream loads (section 13) is no game load
+  and is not counted.
 - **Geometry**: `* [texload] geometry <file>: <ms> (cpu)` for `CRender::LoadBuffers`.
 
 `r__texload_stats` prints the last batches, both synchronous groups and `live textures` (every `CTexture` alive: the

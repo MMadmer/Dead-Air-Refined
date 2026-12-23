@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrAssets/Lane.h"
 #include "xrCore/xr_resource.h"
 
 class CAviPlayerCustom;
@@ -9,6 +10,7 @@ enum class DaMediaKind;
 
 namespace xray::render
 {
+struct DaTextureRequest;
 
 class CTexture : public xr_resource_named
 {
@@ -110,11 +112,11 @@ public:
     // once it idles.
     void Ready();
     // A consumer that can wait: the chain from the mip of larger side `top` (the whole one without it) asked of the
-    // stream's workers; true once it is bound.
+    // stream; true once it is bound.
     bool Prepare(u32 top = u32(-1));
-    // A consumer that knows of it ahead: its file asked of the stream's workers, nothing of it before it has come; true
-    // once it is loaded. A name that is no picture file (a video, the engine's own) is loaded now.
-    bool LoadAhead();
+    // A consumer that knows of it ahead: its file asked of the stream, nothing of it before it has come; true once it is
+    // loaded. A pass that binds it before that loads it there and then.
+    bool LoadAhead(Assets::Priority priority = Assets::Priority::Announced);
     // The rays read it (the traced scene's tables): the bound chain never goes below the mip of larger side `top`.
     void stream_floor(u32 top) const;
     // The stream manager's swap, between frames: the chain of top mip side `top` takes the bound one's place, which is
@@ -136,7 +138,7 @@ public:
     [[nodiscard]] bool stream_has_tail() const { return m_tail; }
     // A draw this frame needs the chain from the mip of larger side `top` (the scene's gathering, any thread).
     void stream_want(u32 top) const;
-    // A level above the bound one is asked for, if none is on its way yet.
+    // A level above the bound one, or of the first file on its way, is asked for unless one as large is already.
     void stream_ask(u32 top) const;
 
 private:
@@ -147,6 +149,9 @@ private:
 
     void desc_enshure()
     {
+        // (The size of one that is on its way is known when it is here.)
+        if (!flags.bLoaded && m_filePending.load(std::memory_order_relaxed))
+            Load();
         if (!desc_valid())
             desc_update();
     }
@@ -190,6 +195,8 @@ public: //	Public class members (must be encapsulated further)
     std::atomic<u8> m_stream{0};
     // The new season's file or its first one is on its way (da_texture_stream_file): the stream loads nothing else for it.
     std::atomic<bool> m_filePending{false};
+    // What it waits for (da_texture_stream.cpp, under the stream's lock).
+    DaTextureRequest* m_request{};
     // A file without mips: its tail is a placeholder, and nothing lies between it and the whole chain.
     bool m_noLevels{false};
     // The larger side of the bound chain's top mip, of the whole chain's and of the tail's.

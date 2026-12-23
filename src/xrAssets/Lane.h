@@ -75,8 +75,9 @@ public:
 
     // From any thread.
     Ticket add(std::unique_ptr<Work> work, const Order& order);
-    // Moves what has not been begun forward, never back. False: the ticket is of nothing any more.
-    bool raise(Ticket ticket, Priority priority, float need = 0.f);
+    // Moves it forward to the order's priority and need, never back, and makes it its owner's if it names one. False: the
+    // ticket is of nothing any more.
+    bool raise(Ticket ticket, const Order& order);
     [[nodiscard]] bool pending(Ticket ticket) const;
     // Work being loaded is let go of when it comes.
     void drop(Ticket ticket);
@@ -85,7 +86,8 @@ public:
 
     // The game thread's. Loads what no loader has begun, waits for the one that has, and finishes it.
     void finish_now(Ticket ticket);
-    void finish_all_of(const void* owner);
+    // Without `wait` what a loader holds stays with it.
+    void finish_all_of(const void* owner, bool wait = true);
     // Finishes what has come for about so many microseconds. False: more has come than that.
     bool pump(u32 microseconds);
 

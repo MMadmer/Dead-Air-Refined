@@ -35,6 +35,13 @@ a tenth of a second behind the loading screen.
 that has, and finishes it. In play it is a hitch, and the account of slow frames names it (`Hitches::Scope` around the work,
 "loads" for the wait): the cure is to announce the thing earlier.
 
+## What goes over it
+
+| Work | Where | Until it is there |
+|---|---|---|
+| a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
+| a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
+
 ## The stores
 
 `Assets::Store` (`Store.h`) keeps the assets of one kind by name.

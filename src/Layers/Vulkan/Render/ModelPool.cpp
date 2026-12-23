@@ -107,7 +107,10 @@ dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
     ogf_header H;
     data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
     dxRender_Visual* V = Instance_Create(H.type);
-    V->Load(N, data, 0);
+    {
+        const TexturesAhead ahead;
+        V->Load(N, data, 0);
+    }
     FS.r_close(data);
 
     // Register material

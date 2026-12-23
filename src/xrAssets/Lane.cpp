@@ -187,17 +187,19 @@ Ticket Lane::add(std::unique_ptr<Work> work, const Order& order)
     return ticket;
 }
 
-bool Lane::raise(Ticket ticket, Priority priority, float need)
+bool Lane::raise(Ticket ticket, const Order& order)
 {
     const Guard guard(m_lock);
     Slot* const slot = slot_of(ticket);
     if (!slot || slot->dropped)
         return false;
-    Order& order = slot->order;
-    if (priority > order.priority || (priority == order.priority && need <= order.need))
+    Order& now = slot->order;
+    if (order.owner)
+        now.owner = order.owner;
+    if (order.priority > now.priority || (order.priority == now.priority && order.need <= now.need))
         return true;
-    order.priority = priority;
-    order.need = need;
+    now.priority = order.priority;
+    now.need = order.need;
     if (slot->state == State::Queued)
         enqueue(m_queued, ticket.place, State::Queued);
     else if (slot->state == State::Loaded)
@@ -266,7 +268,7 @@ void Lane::finish_now(Ticket ticket)
         finish(ticket.place, guard, nullptr);
 }
 
-void Lane::finish_all_of(const void* owner)
+void Lane::finish_all_of(const void* owner, bool wait)
 {
     Guard guard(m_lock);
     for (;;)
@@ -293,7 +295,7 @@ void Lane::finish_all_of(const void* owner)
             finish(loaded, guard, nullptr);
         else if (queued != NONE)
             load(queued, guard);
-        else if (loading != NONE)
+        else if (loading != NONE && wait)
             wait_for(loading, guard);
         else
             return;

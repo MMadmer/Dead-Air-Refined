@@ -133,9 +133,9 @@ TEST(assets, a_need_moves_forward_and_never_back)
     const Ticket late = lane.add(std::make_unique<Letter>(told, 'l'), order(Priority::Prefetch));
     const Ticket seen = lane.add(std::make_unique<Letter>(told, 's'), order(Priority::Visible, 5.f));
     lane.add(std::make_unique<Letter>(told, 't'), order(Priority::Visible, 3.f));
-    CHECK(lane.raise(late, Priority::Visible, 9.f));
-    CHECK(lane.raise(seen, Priority::Prefetch, 100.f));
-    CHECK(lane.raise(seen, Priority::Visible, 1.f));
+    CHECK(lane.raise(late, order(Priority::Visible, 9.f)));
+    CHECK(lane.raise(seen, order(Priority::Prefetch, 100.f)));
+    CHECK(lane.raise(seen, order(Priority::Visible, 1.f)));
     lane.start(1);
     drain(lane);
     CHECK(told.loaded == "lsta", "loaded as %s", told.loaded.c_str());
@@ -150,7 +150,7 @@ TEST(assets, a_ticket_never_means_another_work)
     CHECK(lane.pending(first));
     lane.finish_now(first);
     CHECK(told.loaded == "f" && told.finished == "f" && told.gone == "f");
-    CHECK(!lane.pending(first) && !lane.raise(first, Priority::Blocking));
+    CHECK(!lane.pending(first) && !lane.raise(first, order(Priority::Blocking)));
     const Ticket second = lane.add(std::make_unique<Letter>(told, 's'), {});
     CHECK(second.place == first.place && !(second == first));
     lane.drop(first);
@@ -296,7 +296,7 @@ TEST(assets, many_threads_ask_and_drop)
                         if (random.below(4) == 0)
                             lane.drop(one);
                         else
-                            lane.raise(one, Priority::Visible, random(0.f, 9.f));
+                            lane.raise(one, order(Priority::Visible, random(0.f, 9.f)));
                     }
                     --asking;
                 });
