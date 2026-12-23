@@ -128,7 +128,7 @@ void CStalkerActionHoldPositionLowCover::initialize()
 
     aim_ready();
 
-    set_inertia_time(1000 + ::Random32.random(2000));
+    set_inertia_time(1000 + Random.randI(2000));
 }
 
 void CStalkerActionHoldPositionLowCover::execute()

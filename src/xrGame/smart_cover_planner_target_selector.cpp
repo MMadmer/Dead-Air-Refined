@@ -25,7 +25,7 @@ using namespace StalkerDecisionSpace;
 void target_selector::setup(animation_planner* object, CPropertyStorage* storage)
 {
     inherited::setup(object, storage);
-    CActionPlanner::m_storage.set_property(eWorldPropertyLookedOut, m_random.randF() <= .7f ? true : false);
+    CActionPlanner::m_storage.set_property(eWorldPropertyLookedOut, Random.randF() <= .7f ? true : false);
     CActionPlanner::m_storage.set_property(eWorldPropertyLoopholeTooMuchTimeFiring, false);
     add_evaluators();
     add_actions();

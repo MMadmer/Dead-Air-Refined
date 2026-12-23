@@ -50,8 +50,6 @@ public:
 
     void SaveTGA(IWriter& writer, bool align);
     void SaveTGA(IWriter& writer, ImageDataFormat format, bool align);
-    void SaveTGA(const char* name, bool align);
-    void SaveTGA(const char* name, ImageDataFormat format, bool align);
 
     bool SaveJPEG(IWriter& writer, int quality, bool invert = false);
 

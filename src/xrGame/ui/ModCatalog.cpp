@@ -185,29 +185,6 @@ bool read_file(const std::filesystem::path& path, size_t limit, xr_string& out)
     return static_cast<u64>(file.gcount()) == size;
 }
 
-bool write_file(const std::filesystem::path& path, std::string_view data)
-{
-    std::error_code error;
-    std::filesystem::create_directories(path.parent_path(), error);
-    std::filesystem::path temporary = path;
-    temporary += L".tmp";
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        if (!file)
-            return false;
-        file.write(data.data(), static_cast<std::streamsize>(data.size()));
-        if (!file)
-            return false;
-    }
-    std::filesystem::rename(temporary, path, error);
-    if (error)
-    {
-        std::filesystem::remove(temporary, error);
-        return false;
-    }
-    return true;
-}
-
 // ---- thumbnails (MOD_CATALOG 6.1) -----------------------------------------------------------------
 
 // A DDS of 256 x 256, DXT1 or DXT5, one level or the full chain, of exactly the size those give.
@@ -972,13 +949,13 @@ void run_refresh(ModHttp::Session& session)
         if (fetched == ModHttp::Fetch::Ok)
         {
             out = std::move(body);
-            write_file(cache_path(name), out);
+            (void)Platform::replace_file(cache_path(name), Platform::bytes_of(out), false);
             return true;
         }
         if (fetched == ModHttp::Fetch::NotFound)
         {
             out.clear();
-            write_file(cache_path(name), out);
+            (void)Platform::replace_file(cache_path(name), Platform::bytes_of(out), false);
             return true;
         }
         Msg("~ [catalog] %s: %s (the cached copy is kept)", xr_string(name).c_str(), error.c_str());
@@ -1024,7 +1001,7 @@ void run_thumbnail(ModHttp::Session& session, const xr_string& sha, u64 size)
         bytes.clear();
         if (fetch_from_mirrors(session, "thumbs/" + sha + ".dds", ThumbnailLimit, bytes, error) == ModHttp::Fetch::Ok &&
             bytes.size() == size && XMS::Catalog::Sha256Hex(bytes.data(), bytes.size()) == sha && valid_thumbnail(bytes))
-            ready = write_file(file, bytes);
+            ready = !Platform::replace_file(file, Platform::bytes_of(bytes), false);
     }
     std::lock_guard lock(s.mutex);
     if (ready)
@@ -1422,7 +1399,8 @@ bool identity_proof(const Identity& identity, u32 bits, xr_string& nonce)
     if (!proof_of_work("xms-identity|" + identity.Public() + "|", bits, value, service().stop))
         return false;
     nonce = std::to_string(value).c_str();
-    write_file(file, "; the review identity's proof of work (MOD_CATALOG 12.1)\n" + identity.Id() + " = " + nonce + "\n");
+    const xr_string text = "; the review identity's proof of work (MOD_CATALOG 12.1)\n" + identity.Id() + " = " + nonce + "\n";
+    (void)Platform::replace_file(file, Platform::bytes_of(text), true);
     return true;
 }
 

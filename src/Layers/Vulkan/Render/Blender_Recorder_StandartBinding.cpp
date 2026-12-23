@@ -234,8 +234,8 @@ class cl_times : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        float t = Device.fTimeGlobal;
-        cmd_list.set_c(C, t, t * 10, t / 10, _sin(t));
+        const auto& waves = Device.clock.waves;
+        cmd_list.set_c(C, waves[0], waves[1], waves[2], waves[3]);
     }
 };
 static cl_times binder_times;

@@ -90,6 +90,7 @@ struct Descriptor
     u64 unpacked{}; // 0 = not declared
     Asset index;
     xr_vector<Asset> packages;
+    Asset updatePack; // without a name when the release has none
     Card card;
 
     u64 PackageBytes() const;
@@ -127,30 +128,6 @@ struct FileIndex
 // packages, every `file` has to lie inside the package it points into, and the totals have to
 // be the ones the descriptor declared.
 bool ParseFileIndex(std::string_view text, const Descriptor& descriptor, FileIndex& out, xr_string& error);
-
-// Writes one file of a release from the bytes a package stores for it. The data arrives in
-// whatever pieces the network delivers; Finish() is where the file either is what the index
-// promised - size and SHA-256 - or is deleted.
-class FileSink
-{
-public:
-    FileSink();
-    ~FileSink();
-    FileSink(const FileSink&) = delete;
-    FileSink& operator=(const FileSink&) = delete;
-
-    // Creates the file, never replaces one: the staging folder starts empty, so an existing
-    // file is a path the release names twice.
-    bool Open(const std::filesystem::path& target, const FileEntry& entry, xr_string& error);
-    bool Append(const void* data, size_t size, xr_string& error);
-    bool Finish(xr_string& error);
-
-private:
-    void Discard();
-
-    struct Impl;
-    std::unique_ptr<Impl> m_impl;
-};
 
 // [module] id and version of a manifest on disk.
 bool ReadManifestIdentity(const std::filesystem::path& manifest, xr_string& id, xr_string& version);

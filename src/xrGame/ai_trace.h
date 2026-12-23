@@ -101,8 +101,6 @@ public:
     Update& operator=(const Update&) = delete;
 };
 
-// A seed that differs from run to run, or the next one of the replay's sequence.
-s32 seed();
 // A vector as one number, for a comparison.
 u32 hash(const Fvector& value);
 
