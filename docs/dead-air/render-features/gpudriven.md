@@ -17,7 +17,7 @@ the GPU:
 - persistent GPU copies of every eligible instance, culling node and wind root, uploaded once per level;
 - the per-root wind oscillator integrated on the GPU once per frame (a port of
   `FTreeVisual::UpdateWindState`), so nothing per tree is uploaded per frame;
-- per view (main camera, each sun cascade, rain map) a compute cull and compaction that
+- per view (main camera, each sun cascade) a compute cull and compaction that
   writes `DrawIndexedInstanced` argument records and a compacted instance-reference stream;
 - one indirect multi-draw per (pass, geometry) group instead of a draw per tree batch.
 
@@ -53,7 +53,7 @@ Out of scope: grass (mesh.md), the far impostors (`FLOD`, drawn by the CPU), `tr
 |---|---|
 | main | `render_main::calculate` (`Deferred/Base/r2_R_calculate.cpp`), HOM |
 | sun cascades | `render_sun` (`Deferred/Base/render_phase_sun.cpp`), recorded on workers in parallel |
-| rain map | `r3_R_rain.cpp` |
+| rain map | `r3_R_rain.cpp`: when its square is laid; the frames between draw the trees the walk noted |
 | shadowed light faces | `calc_lights` / `flush_lights` (`Deferred/Base/r2_R_lights.cpp`) |
 
 Every view walks the sector/portal graph (`build_subspace_static`, `Render/r__dsgraph_build.cpp`): for
@@ -163,7 +163,7 @@ tables take float and int types; counts and offsets are exact as floats, frames 
 `da_gpu_trees_view_begin` after the portal traversal answers how the view treats the registry's nodes
 (`DaGpuTreeWalk`):
 
-1. **Shadow views** (sun cascades, rain map) - `skip`: the visible cells of the visited
+1. **Shadow views** (sun cascades) - `skip`: the visible cells of the visited
    sectors go into the view list with their sectors' frustums; the GPU tests the nodes. Shadow passes
    never draw impostors.
 2. **Main view** - `main`: the CPU walks the nodes with `gd_node_main` (HOM, value filter, the `FLOD`
@@ -270,7 +270,8 @@ face sees. `o.local_light` makes `da_gpu_trees_view_begin` answer `cpu`: the fac
 registry moved into its sectors' lists through `add_static`, so no tree is missing or drawn twice,
 `smapvis` retires occluded tree casters as on the CPU path, and `render_graph` draws the registered
 trees through `da_gpu_trees_draw_pass` with the frame's GPU wind state, so their shadows sway exactly
-as in the cascades. The main view, the sun cascades and the rain map keep the GPU cull.
+as in the cascades. The rain map (`o.rain_map`) answers `cpu` as well: it is walked once for a square and keeps a
+list of its trees. The main view and the sun cascades keep the GPU cull.
 `[gd] instances` adds the CPU-culled instances to the GPU's.
 
 **Auto (`r__gpu_driven -1`, `r__grass_mesh -1`, the defaults).** Both offloads trade CPU time for GPU

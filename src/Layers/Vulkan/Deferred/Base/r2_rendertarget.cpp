@@ -544,6 +544,8 @@ CRenderTarget::CRenderTarget()
         FS.r_close(wmark_ps);
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
+        rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
+        RImplementation.r_rain.forget();
         // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
         const bool gvk_sun = !options.msaa;
         if (gvk_sun)
