@@ -40,3 +40,9 @@ target_link_libraries(GrizzlySound PRIVATE
 set_target_properties(GrizzlySound PROPERTIES
     FOLDER "Utilities"
 )
+
+add_custom_command(TARGET GrizzlySound POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "$<TARGET_FILE:OpenAL::OpenAL>" "$<TARGET_FILE_DIR:GrizzlySound>"
+    VERBATIM
+)
