@@ -2,6 +2,7 @@
 #include "Include/xrRender/DrawUtils.h"
 #include "Render.h"
 #include "x_ray.h"
+#include "xrAssets/Lane.h"
 #include "xrCDB/xrXRC.h"
 
 void CRenderDevice::SetupStates()
@@ -26,6 +27,8 @@ void CRenderDevice::Create()
     Log("Starting RENDER device...");
     fFOV = 90.f;
     fASPECT = 1.f;
+
+    Assets::lane().start(std::clamp(std::thread::hardware_concurrency() / 2, 2u, 6u));
 
     UpdateWindowProps();
     StartupProfileCheckpoint("Window mode applied");

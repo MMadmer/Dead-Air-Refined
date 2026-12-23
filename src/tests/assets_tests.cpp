@@ -1,0 +1,384 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "xrCore/xrCore.h"
+#include "xrAssets/Lane.h"
+#include "xrAssets/Store.h"
+
+#include "check.h"
+
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace
+{
+using Assets::Lane;
+using Assets::Order;
+using Assets::Priority;
+using Assets::Ticket;
+
+struct Told
+{
+    std::mutex lock;
+    std::string loaded;
+    std::string finished;
+    std::string gone;
+};
+
+struct Letter final : Assets::Work
+{
+    Told& told;
+    char name;
+    int steps;
+    std::function<void()> while_loading;
+
+    Letter(Told& told, char name, int steps = 1, std::function<void()> while_loading = {})
+        : told(told), name(name), steps(steps), while_loading(std::move(while_loading))
+    {
+    }
+    ~Letter() override
+    {
+        const std::lock_guard guard(told.lock);
+        told.gone += name;
+    }
+    void load() override
+    {
+        if (while_loading)
+            while_loading();
+        const std::lock_guard guard(told.lock);
+        told.loaded += name;
+    }
+    bool finish() override
+    {
+        told.finished += name;
+        return --steps == 0;
+    }
+};
+
+Order order(Priority priority, float need = 0.f) { return {.priority = priority, .need = need}; }
+
+void sleep_ms(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+
+// Until everything has been loaded and finished, or ten seconds.
+void drain(Lane& lane)
+{
+    const tests::Stopwatch watch;
+    for (;;)
+    {
+        lane.pump(1000);
+        const Lane::Figures left = lane.figures();
+        if (!left.queued && !left.loading && !left.loaded)
+            return;
+        CHECK(watch.ms() < 10000., "the lane stands with %u queued, %u loading", left.queued, left.loading);
+        if (watch.ms() >= 10000.)
+            return;
+        sleep_ms(1);
+    }
+}
+
+struct Thing
+{
+    std::atomic<u32> users{};
+    size_t weight{};
+    std::string* gone{};
+    char name{};
+};
+struct ThingTraits
+{
+    static std::atomic<u32>& users(Thing& thing) { return thing.users; }
+    static size_t bytes(const Thing& thing) { return thing.weight; }
+    static void destroy(Thing* thing)
+    {
+        if (thing->gone)
+            *thing->gone += thing->name;
+        delete thing;
+    }
+};
+using Things = Assets::Store<Thing, ThingTraits>;
+
+Thing* make_thing(char name, size_t weight, std::string* gone)
+{
+    auto* const thing = new Thing;
+    thing->name = name;
+    thing->weight = weight;
+    thing->gone = gone;
+    return thing;
+}
+} // namespace
+
+TEST(assets, what_is_needed_sooner_is_loaded_first)
+{
+    Told told;
+    Lane lane;
+    lane.add(std::make_unique<Letter>(told, 'p'), order(Priority::Prefetch));
+    lane.add(std::make_unique<Letter>(told, 'v'), order(Priority::Visible, 10.f));
+    lane.add(std::make_unique<Letter>(told, 'V'), order(Priority::Visible, 20.f));
+    lane.add(std::make_unique<Letter>(told, 'w'), order(Priority::Visible, 10.f));
+    lane.add(std::make_unique<Letter>(told, 'a'), order(Priority::Announced));
+    lane.add(std::make_unique<Letter>(told, 'b'), order(Priority::Blocking));
+    lane.start(1);
+    drain(lane);
+    CHECK(told.loaded == "bVvwap", "loaded as %s", told.loaded.c_str());
+    CHECK(told.finished.size() == 6 && told.gone.size() == 6);
+}
+
+TEST(assets, a_need_moves_forward_and_never_back)
+{
+    Told told;
+    Lane lane;
+    lane.add(std::make_unique<Letter>(told, 'a'), order(Priority::Announced));
+    const Ticket late = lane.add(std::make_unique<Letter>(told, 'l'), order(Priority::Prefetch));
+    const Ticket seen = lane.add(std::make_unique<Letter>(told, 's'), order(Priority::Visible, 5.f));
+    lane.add(std::make_unique<Letter>(told, 't'), order(Priority::Visible, 3.f));
+    CHECK(lane.raise(late, Priority::Visible, 9.f));
+    CHECK(lane.raise(seen, Priority::Prefetch, 100.f));
+    CHECK(lane.raise(seen, Priority::Visible, 1.f));
+    lane.start(1);
+    drain(lane);
+    CHECK(told.loaded == "lsta", "loaded as %s", told.loaded.c_str());
+}
+
+TEST(assets, a_ticket_never_means_another_work)
+{
+    Told told;
+    Lane lane;
+    CHECK(!lane.pending({}));
+    const Ticket first = lane.add(std::make_unique<Letter>(told, 'f'), {});
+    CHECK(lane.pending(first));
+    lane.finish_now(first);
+    CHECK(told.loaded == "f" && told.finished == "f" && told.gone == "f");
+    CHECK(!lane.pending(first) && !lane.raise(first, Priority::Blocking));
+    const Ticket second = lane.add(std::make_unique<Letter>(told, 's'), {});
+    CHECK(second.place == first.place && !(second == first));
+    lane.drop(first);
+    lane.finish_now(first);
+    CHECK(lane.pending(second) && told.loaded == "f");
+}
+
+TEST(assets, what_is_dropped_is_never_finished)
+{
+    Told told;
+    Lane lane;
+    int mine = 0, yours = 0;
+    lane.drop(lane.add(std::make_unique<Letter>(told, 'q'), {}));
+    lane.add(std::make_unique<Letter>(told, 'l'), {.of_level = true});
+    lane.add(std::make_unique<Letter>(told, 'm'), {.owner = &mine});
+    lane.add(std::make_unique<Letter>(told, 'y'), {.owner = &yours});
+    lane.drop_level();
+    lane.drop_of(&mine);
+    CHECK(told.gone == "qlm" && told.loaded.empty(), "gone %s, loaded %s", told.gone.c_str(), told.loaded.c_str());
+
+    // One that a loader holds is let go of when it comes.
+    std::atomic<bool> begun{}, go{};
+    const Ticket held = lane.add(std::make_unique<Letter>(told, 'h', 1,
+                                     [&]
+                                     {
+                                         begun = true;
+                                         while (!go)
+                                             sleep_ms(1);
+                                     }),
+        order(Priority::Blocking));
+    lane.start(1);
+    while (!begun)
+        sleep_ms(1);
+    lane.drop(held);
+    CHECK(!lane.pending(held) && told.gone == "qlm");
+    go = true;
+    drain(lane);
+    CHECK(told.finished == "y", "finished %s", told.finished.c_str());
+    CHECK(told.loaded == "hy" && told.gone.size() == 5);
+}
+
+TEST(assets, a_frame_finishes_as_much_as_it_has_time_for)
+{
+    Told told;
+    Lane lane;
+    struct Slow final : Assets::Work
+    {
+        Told& told;
+        int left = 20;
+        explicit Slow(Told& told) : told(told) {}
+        void load() override {}
+        bool finish() override
+        {
+            const tests::Stopwatch watch;
+            while (watch.ms() < 1.)
+                ;
+            told.finished += '.';
+            return --left == 0;
+        }
+    };
+    int owner = 0;
+    const Ticket slow = lane.add(std::make_unique<Slow>(told), {.owner = &owner});
+    lane.start(1);
+    const tests::Stopwatch watch;
+    while (!lane.figures().loaded && watch.ms() < 10000.)
+        sleep_ms(1);
+    CHECK(!lane.pump(3000));
+    CHECK(told.finished.size() >= 1 && told.finished.size() <= 4, "%zu steps in 3 ms", told.finished.size());
+    CHECK(lane.pending(slow));
+    lane.finish_all_of(&owner);
+    CHECK(told.finished.size() == 20 && !lane.pending(slow));
+    CHECK(lane.pump(0));
+}
+
+TEST(assets, who_cannot_wait_loads_what_nobody_began)
+{
+    Told told;
+    Lane lane;
+    int batch = 0;
+    std::atomic<bool> begun{};
+    const Ticket held = lane.add(std::make_unique<Letter>(told, 'h', 1,
+                                     [&]
+                                     {
+                                         begun = true;
+                                         sleep_ms(50);
+                                     }),
+        {.priority = Priority::Blocking, .owner = &batch});
+    lane.start(1);
+    while (!begun)
+        sleep_ms(1);
+    lane.add(std::make_unique<Letter>(told, 'a'), {.owner = &batch});
+    lane.add(std::make_unique<Letter>(told, 'b'), {.priority = Priority::Visible, .owner = &batch});
+    lane.finish_all_of(&batch);
+    CHECK(told.loaded == "bah", "loaded as %s", told.loaded.c_str());
+    CHECK(told.finished.size() == 3 && !lane.pending(held));
+}
+
+TEST(assets, many_threads_ask_and_drop)
+{
+    struct Counts
+    {
+        std::atomic<u32> loaded, finished, gone;
+    } counts{};
+    struct Counted final : Assets::Work
+    {
+        Counts& counts;
+        std::atomic<u32> loads{}, finishes{};
+        explicit Counted(Counts& counts) : counts(counts) {}
+        ~Counted() override
+        {
+            CHECK(loads <= 1 && finishes <= loads);
+            ++counts.gone;
+        }
+        void load() override
+        {
+            ++loads;
+            ++counts.loaded;
+        }
+        bool finish() override
+        {
+            ++finishes;
+            ++counts.finished;
+            return true;
+        }
+    };
+    constexpr u32 THREADS = 4, EACH = 5000;
+    {
+        Lane lane;
+        lane.start(4);
+        lane.all_at_work(true);
+        std::atomic<u32> asking{THREADS};
+        std::vector<std::thread> threads;
+        for (u32 t = 0; t < THREADS; ++t)
+            threads.emplace_back(
+                [&, t]
+                {
+                    tests::Random random{t + 1};
+                    std::vector<Ticket> mine;
+                    for (u32 i = 0; i < EACH; ++i)
+                    {
+                        mine.push_back(lane.add(std::make_unique<Counted>(counts), order(Priority(random.below(4)), random(0.f, 9.f))));
+                        const Ticket one = mine[random.below(u32(mine.size()))];
+                        if (random.below(4) == 0)
+                            lane.drop(one);
+                        else
+                            lane.raise(one, Priority::Visible, random(0.f, 9.f));
+                    }
+                    --asking;
+                });
+        while (asking)
+            lane.pump(200);
+        for (std::thread& thread : threads)
+            thread.join();
+        drain(lane);
+        CHECK(counts.gone == THREADS * EACH, "%u of %u are gone", counts.gone.load(), THREADS * EACH);
+        CHECK(counts.finished <= counts.loaded && counts.finished > 0);
+        for (u32 i = 0; i < 100; ++i)
+            lane.add(std::make_unique<Counted>(counts), {});
+    }
+    CHECK(counts.gone == THREADS * EACH + 100, "a lane that ends leaves nothing");
+}
+
+TEST(assets, a_thing_asked_for_at_once_is_made_once)
+{
+    Things things;
+    std::atomic<u32> made{};
+    std::vector<std::thread> threads;
+    std::vector<Thing*> got(8);
+    for (size_t i = 0; i < got.size(); ++i)
+        threads.emplace_back(
+            [&, i]
+            {
+                got[i] = things.take("one",
+                    [&]
+                    {
+                        ++made;
+                        sleep_ms(20);
+                        return make_thing('1', 10, nullptr);
+                    });
+            });
+    for (std::thread& thread : threads)
+        thread.join();
+    CHECK(made == 1, "made %u times", made.load());
+    for (const Thing* one : got)
+        CHECK(one && one == got[0]);
+    CHECK(got[0]->users == 8 && things.bytes() == 10);
+    got[0]->users = 0;
+
+    // What could not be made is asked for again.
+    CHECK(!things.find("none"));
+    CHECK(!things.take("none", []() -> Thing* { return nullptr; }));
+    Thing* const later = things.take("none", [] { return make_thing('n', 1, nullptr); });
+    CHECK(later && later->users == 1);
+    later->users = 0;
+}
+
+TEST(assets, what_nobody_uses_goes_when_its_room_is_needed)
+{
+    std::string gone;
+    Things things;
+    const auto put = [&](pcstr name) { return things.take(name, [&] { return make_thing(name[0], 100, &gone); }); };
+    Thing* const a = put("a");
+    Thing* const b = put("b");
+    Thing* const c = put("c");
+    CHECK(things.bytes() == 300);
+    b->users = 0;
+    CHECK(things.sweep(1000, 0, 0) == 0 && gone.empty(), "the first look only finds it unused");
+    c->users = 0;
+    CHECK(things.sweep(2000, 0, 5000) == 0);
+    CHECK(things.sweep(9000, 300, 5000) == 0, "there is room for all");
+    CHECK(things.sweep(9000, 200, 5000) == 1 && gone == "b", "gone: %s", gone.c_str());
+    CHECK(things.sweep(9000, 0, 5000) == 1 && gone == "bc", "one in use stays: %s", gone.c_str());
+
+    // One that found a user meanwhile starts anew.
+    a->users = 0;
+    things.sweep(10000, 0, 5000);
+    CHECK(things.find("a") == a);
+    a->users = 0;
+    CHECK(things.sweep(20000, 0, 5000) == 0 && gone == "bc");
+
+    std::string names;
+    put("d");
+    things.for_each([&](const shared_str& name, const Thing&) { names += name.c_str(); });
+    CHECK(names == "ad", "%s", names.c_str());
+    CHECK(things.drop_unused([](const shared_str&, const Thing&) { return true; }) == 1 && gone == "bca");
+    Thing* const d = things.find("d");
+    d->weight = 250;
+    things.weigh("d");
+    CHECK(things.bytes() == 250);
+    d->users = 0;
+}
