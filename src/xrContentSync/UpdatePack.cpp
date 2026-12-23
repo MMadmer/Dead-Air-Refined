@@ -188,8 +188,14 @@ bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, In
         record.size = size;
         index.records.push_back(std::move(record));
     }
+    std::ranges::stable_sort(index.records, {}, &Record::target);
     error.clear();
     return true;
+}
+
+std::span<const Record> RecordsOf(const Index& index, const std::string& target)
+{
+    return std::ranges::equal_range(index.records, target, {}, &Record::target);
 }
 
 Route Cheapest(const Index& index, const std::string& target, const std::function<bool(const std::string&)>& held,
@@ -224,9 +230,9 @@ Route Cheapest(const Index& index, const std::string& target, const std::functio
                 route.records.push_back(files[at].record);
             return route;
         }
-        for (const Record& record : index.records)
+        for (const Record& record : RecordsOf(index, name))
         {
-            if (record.target != name || record.way == Way::Chunks)
+            if (record.way == Way::Chunks)
                 continue;
             const std::uint64_t total = spent + cost(record);
             const auto [file, fresh] = files.try_emplace(record.from);

@@ -80,11 +80,14 @@ struct Index
 {
     // The first one is the pack the index was read from, without a name.
     std::vector<Source> sources;
-    std::vector<Record> records;
+    std::vector<Record> records; // by target
 };
 
 bool ParseHead(Bytes head, std::uint32_t& packed, std::uint32_t& unpacked);
 bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, Index& index, std::string& error);
+
+// The records that make this file.
+std::span<const Record> RecordsOf(const Index& index, const std::string& target);
 
 // The records to apply in order to make `target`, the cheapest way; empty when there is none.
 struct Route

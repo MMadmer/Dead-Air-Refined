@@ -32,7 +32,6 @@ RangeStore::RangeStore(std::filesystem::path folder, std::string key, std::wstri
     : m_folder(std::move(folder)), m_key(std::move(key)), m_url(std::move(url)), m_size(size)
 {
     std::error_code error;
-    std::filesystem::create_directories(m_folder, error);
     const std::uint64_t held = std::filesystem::file_size(DataPath(), error);
     if (error)
         return;
@@ -122,8 +121,9 @@ bool RangeStore::Append(std::uint64_t begin, const std::uint8_t* data, std::size
     std::lock_guard guard(m_mutex);
     if (!m_data.is_open())
     {
-        m_data.open(DataPath(), std::ios::binary | std::ios::app);
         std::error_code error;
+        std::filesystem::create_directories(m_folder, error);
+        m_data.open(DataPath(), std::ios::binary | std::ios::app);
         const std::uint64_t held = std::filesystem::file_size(DataPath(), error);
         if (!m_data || error)
             return false;

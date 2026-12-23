@@ -126,7 +126,8 @@ the full archive its size and SHA-256 digest, a delta every file it carries.
 The distance between the installed version and the released one does not matter:
 one version behind or ten, a download is what really differs, inside the files
 and not whole files. `EngineUpdate` (`src/xrContentSync/EngineUpdate.h`) does it
-in two steps, and everything it is told on the way is checked against one thing,
+over `UpdateFiles`, which chooses, fetches and makes the files of a module's update too
+([MOD_UPDATES.md](MOD_UPDATES.md) 3.2), in two steps, and everything it is told on the way is checked against one thing,
 the manifest inside the release's archive.
 
 **Prepare**, during the update check. The end of `Update.zip` - the end of
@@ -153,7 +154,7 @@ piece wins over a chain of crumbs. Bytes that are in the cache already cost
 nothing. The total is the size the dialog shows.
 
 **Build**, when the player accepts. The ranges are fetched, several connections at
-a time, those less than 64 KiB apart in one request, and each file is made and
+a time, those less than 16 KiB apart in one request, and each file is made and
 checked against the manifest's SHA-256. A file that does not come out of the pack
 is taken from the archive's record; an older pack that is gone has its files
 planned again without it. The files are written into a patch archive of schema
@@ -213,7 +214,7 @@ archives of 1.6.7, 1.6.8, 1.7.0 are 247 to 256 MB; *before* is what a client of
 | A small fix: one rebuilt `xrGame.dll` | 6 563 342 | 141 464 |
 | A release's worth of changes in it | 6 562 854 | 2 648 666 |
 | Both at once, by a chain of two patches | 6 563 342 | 2 790 130 |
-| 1.6.x to 1.7.0: the engine as one program, new graphics libraries, 15 of 54 files | about 69 300 000 | 18 873 442 |
+| 1.6.x to 1.7.0: the engine as one program, new graphics libraries, 15 of 54 files | about 69 300 000 | 18 860 033 |
 
 The check itself reads some 33 KB more: the ends of the two files. The packs were
 7.6, 5.1 and 63.9 MB.
@@ -529,8 +530,8 @@ QA scripts, all under `tools/qa`:
   healthy connection never reaches; every request is logged with its range and
   the bytes sent, which is how a test measures a delta. The tests build it from
   source;
-- `test_update_pack.py` takes made-up releases with their packs through the
-  client's own code (`GrizzlyDelta --update`), the release mock and the real
+- `test_update_pack.py` takes made-up releases with their packs, of the game and of a
+  module (`MOD_UPDATES.md` 5), through the client's own code (`GrizzlyDelta --update`), the release mock and the real
   updater, without the game: a patch, a chain, chunks, a pack that is missing,
   damaged or gone, a line that drops, an address that expires, a server without
   ranges, a client killed in the middle; then the update applied, cut off and

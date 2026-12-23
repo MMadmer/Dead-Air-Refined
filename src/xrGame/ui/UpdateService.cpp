@@ -1343,7 +1343,7 @@ void download_worker()
     std::string reason;
     std::string built;
     const EngineUpdate::Result result = delta ?
-        engine.Build(DeadAirRefined::Version, archive, built, instance.downloadedBytes, instance.stopRequested, reason) :
+        engine.Build(DeadAirRefined::Version, archive, built, {instance.downloadedBytes, instance.totalBytes}, instance.stopRequested, reason) :
         EngineUpdate::Result::Failed;
     if (result == EngineUpdate::Result::Interrupted)
     {

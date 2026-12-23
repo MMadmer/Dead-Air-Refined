@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""Updates of the game from end to end, without the game: made-up releases with their packs, the release
-mock (tools/qa/release-mock, Go), the client's own code (GrizzlyDelta --update) and the real updater.
+"""Updates of the game and of a module from end to end, without the game: made-up releases with their
+packs, the release mock (tools/qa/release-mock, Go), the client's own code (GrizzlyDelta --update and
+--module) and the real updater.
 
   python tools/qa/test_update_pack.py --tool <GrizzlyDelta.exe> --updater <DeadAirUpdater.exe>
                                       [--work <folder>] [--only <word of a case's name>]
@@ -102,6 +103,55 @@ def made_releases(work, tool, stub, updater):
     return releases
 
 
+def made_modules(work, tool):
+    """Three releases of a module, the way MOD_UPDATES.md section 2 has them, with packs but for the first."""
+    noise = random.Random(41)
+    model = noise.randbytes(1_500_000)
+    one = {"mod.ltx": b"[module]\nid = qa.pack\nversion = 1.0.0\n", "textures/wall.dds": noise.randbytes(2_600_000),
+           "meshes/crate.ogf": model, "scripts/qa.script": b"-- one\n" * 400, "scripts/gone.script": b"-- goes\n",
+           "sounds/same.ogg": noise.randbytes(300_000), "configs/twice.ltx": b"[a]\nkey = 1\n" * 200}
+    two = one | {"mod.ltx": one["mod.ltx"].replace(b"1.0.0", b"1.1.0"), "textures/wall.dds": edited(one["textures/wall.dds"], 5, 4, 90_000)}
+    three = two | {"mod.ltx": one["mod.ltx"].replace(b"1.0.0", b"1.2.0"), "textures/wall.dds": edited(two["textures/wall.dds"], 6, 4, 70_000),
+                   "models/crate.ogf": model, "scripts/qa.script": b"-- three\n" * 400, "configs/new.ltx": b"[n]\nkey = 3\n" * 300,
+                   "configs/again/new.ltx": b"[n]\nkey = 3\n" * 300, "configs/empty.ltx": b""}
+    del three["meshes/crate.ogf"], three["scripts/gone.script"]
+    modules = {"1.0.0": one, "1.1.0": two, "1.2.0": three}
+    before = []
+    for version, files in modules.items():
+        release = work / "releases" / f"v{version}"
+        release.mkdir(parents=True)
+        package = release / f"qa.pack-{version}.zip"
+        with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as out:
+            for name, data in sorted(files.items()):
+                out.writestr(f"modules/qa.pack/{name}", data)
+        lines = ["xms-files 1", f"pack {package.name}"]
+        with zipfile.ZipFile(package) as made, open(package, "rb") as raw:
+            for entry in made.infolist():
+                raw.seek(entry.header_offset + 26)
+                begin = entry.header_offset + 30 + sum(int.from_bytes(raw.read(2), "little") for _ in range(2))
+                name = entry.filename.removeprefix("modules/qa.pack/")
+                lines.append(f"file {sha256(files[name])} {len(files[name])} 1 {begin} {entry.compress_size} {entry.compress_type} {name}")
+        index = release / f"qa.pack-{version}.files"
+        index.write_text("\n".join(lines) + "\n", newline="\n")
+        published = [package, index]
+        if before:
+            pack = release / f"qa.pack-{version}.pack"
+            arguments = [sys.executable, ROOT / "tools/package/update_pack.py", "--tool", tool, "module", "--index", index,
+                         "--base", before[-1][1], "--out", pack]
+            for older in before[1:]:
+                arguments += ["--older-pack", f"{older[0]}={older[2]}"]
+            subprocess.run([str(item) for item in arguments], check=True, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            published.append(pack)
+        before.append((f"v{version}", index, published[-1]))
+        write_assets(release, published)
+    return modules
+
+
+def write_assets(folder, published):
+    lines = [f"{sha256(path.read_bytes())} {path.stat().st_size} {path.name}\n" for path in published]
+    (folder / "assets.txt").write_text("".join(lines), newline="\n")
+
+
 def asset(work, version, extension):
     return work / "releases" / version / f"Dead-Air-Refined-{version}-Update.{extension}"
 
@@ -117,14 +167,20 @@ def make_pack(work, tool, version, base, older):
 
 
 def list_assets(work, version, *extensions):
-    folder = work / "releases" / version
-    lines = [f"{sha256(path.read_bytes())} {path.stat().st_size} {path.name}\n"
-             for path in (asset(work, version, extension) for extension in extensions)]
-    (folder / "assets.txt").write_text("".join(lines), newline="\n")
+    write_assets(work / "releases" / version, [asset(work, version, extension) for extension in extensions])
+
+
+def remove(folder):
+    """A program that has just run or been written may be held for a moment."""
+    for _ in range(40):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            break
+        time.sleep(0.25)
 
 
 def install(folder, version, files):
-    shutil.rmtree(folder, ignore_errors=True)
+    remove(folder)
     for name, data in files.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -223,6 +279,18 @@ class Suite:
         for version, base, older in (("1.0.1", None, []), ("1.0.2", "1.0.1", ["1.0.1"]), ("1.0.3", "1.0.2", ["1.0.2", "1.0.1"])):
             make_pack(work, self.tool, version, base, older)
             list_assets(work, version, "zip", "pack")
+        self.modules = made_modules(work, self.tool)
+        self.module, self.payload = work / "modules" / "qa.pack", work / "modules" / "payload"
+
+    def module_client(self, *, wait=True):
+        shutil.rmtree(self.payload, ignore_errors=True)
+        arguments = [str(item) for item in (self.tool, "--module", f"http://127.0.0.1:{PORT}/o/r/releases/download", "v1.2.0",
+                                            self.module if self.module.exists() else "", self.work / "cache", self.payload)]
+        process = subprocess.Popen(arguments, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=NO_WINDOW)
+        if not wait:
+            return process
+        self.output = " | ".join(process.communicate(timeout=180)[0].split("\n")).strip(" |")
+        return process.returncode
 
     def client(self, installed, target="1.0.3", *, wait=True):
         arguments = [str(item) for item in (self.tool, "--update", f"http://127.0.0.1:{PORT}/o/r/releases/download", target,
@@ -263,12 +331,31 @@ class Suite:
         gone.wait()
         return Hidden([cache / "ApplyUpdate.exe", *arguments, "--wait-pid", gone.pid, "--restart-command", restart])
 
+    def run_module(self, name, installed, case, *mock_options):
+        """`installed`: the files the module folder holds, or nothing when there is no such folder."""
+        if self.only and self.only not in name:
+            return
+        print(name, flush=True)
+        remove(self.work / "cache")
+        remove(self.module)
+        for path, data in (installed or {}).items():
+            (self.module / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.module / path).write_bytes(data)
+        with Mock(self.work, *mock_options) as mock:
+            case(mock)
+        check(tree(self.module) == (installed or {}), "the installed module is as it was")
+
+    def kept(self):
+        """Bytes of a download that lie in the cache."""
+        lines = [line.split() for path in (self.work / "cache").rglob("*.ranges") for line in path.read_text().splitlines()]
+        return sum(int(words[1]) for words in lines if len(words) == 3)
+
     def run(self, name, installed, case, *mock_options, held=None):
         if self.only and self.only not in name:
             return
         print(name, flush=True)
         self.out.unlink(missing_ok=True)
-        shutil.rmtree(self.work / "cache", ignore_errors=True)
+        remove(self.work / "cache")
         install(self.game, installed, held or self.releases[installed])
         with Mock(self.work, *mock_options) as mock:
             case(mock)
@@ -293,14 +380,11 @@ def main():
         options.work.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="update-pack-qa-", dir=options.work)).resolve()
     try:
-        cases(Suite(options, folder))
+        suite = Suite(options, folder)
+        cases(suite)
+        module_cases(suite)
     finally:
-        # What the updater started last may still stand in the folder.
-        for _ in range(20):
-            shutil.rmtree(folder, ignore_errors=True)
-            if not folder.exists():
-                break
-            time.sleep(0.25)
+        remove(folder)
     print(f"{failures} check(s) failed" if failures else "all checks passed")
     return 1 if failures else 0
 
@@ -359,17 +443,13 @@ def cases(suite):
     suite.run("no ranges", "1.0.2", whole, "-norange")
 
     def killed(mock):
-        def kept():
-            lines = [line.split() for path in (suite.work / "cache").rglob("*.ranges") for line in path.read_text().splitlines()]
-            return sum(int(words[1]) for words in lines if len(words) == 3)
-
         process = suite.client("1.0.1", wait=False)
-        while kept() < 1_200_000 and process.poll() is None:
+        while suite.kept() < 1_200_000 and process.poll() is None:
             time.sleep(0.02)
         check(process.poll() is None, "the client is stopped in the middle")
         process.kill()
         process.communicate()
-        before = kept()
+        before = suite.kept()
         code = suite.client("1.0.1")
         check(code == 0 and suite.makes(), f"the next run ends it: {suite.output}")
         words = suite.output.split(" byte(s) to fetch")[0].split()
@@ -426,6 +506,73 @@ def cases(suite):
         check(tree(suite.game) == suite.releases["1.0.1"], "the installation is the version before, byte for byte")
 
     suite.run("a file in use", "1.0.1", refused)
+
+
+def module_cases(suite):
+    one, two, target = suite.modules["1.0.0"], suite.modules["1.1.0"], suite.modules["1.2.0"]
+    release = suite.work / "releases" / "v1.2.0"
+    package, index, pack = (release / f"qa.pack-1.2.0.{extension}" for extension in ("zip", "files", "pack"))
+    whole = package.stat().st_size + 20_000 # and what is read of the pack to know better ways
+
+    def made(limit, *words):
+        def case(mock):
+            code = suite.module_client()
+            check(code == 0 and tree(suite.payload) == target, f"the payload is the release, byte for byte: {suite.output}")
+            sent = mock.sent() - index.stat().st_size
+            check(sent < limit, f"{sent} bytes sent, less than {limit}")
+            for word in words:
+                check(word in suite.output, f"as expected: {word}")
+        return case
+
+    suite.run_module("a module one version behind", two, made(30_000, "3 file(s) reused", "offered as ", "wall.dds (patch"))
+    suite.run_module("a module two versions behind", one, made(30_000, "wall.dds (2 patches"))
+    suite.run_module("a module not installed", None, made(whole, "0 file(s) reused"))
+    changed = two | {"textures/wall.dds": edited(two["textures/wall.dds"], 8, 2, 400_000)}
+    suite.run_module("a module the player changed", changed, made(800_000, "wall.dds (chunks"))
+    suite.run_module("a module over a lost connection", two, made(30_000), "-drop-after", "7000")
+    suite.run_module("a module and no ranges", two, made(whole + pack.stat().st_size), "-norange")
+
+    write_assets(release, [package, index])
+    suite.run_module("a module without a pack", two, made(2_700_000, "wall.dds (whole"))
+    write_assets(release, [package, index, pack])
+
+    older = suite.work / "releases" / "v1.1.0" / "qa.pack-1.1.0.pack"
+    older.rename(suite.work / "away.pack")
+    suite.run_module("a module whose older release is deleted", one, made(400_000, "wall.dds (2 patches"))
+    (suite.work / "away.pack").rename(older)
+
+    good = pack.read_bytes()
+    pack.write_bytes(good[:900] + bytes(byte ^ 0x5A for byte in good[900:]))
+    suite.run_module("a module's damaged pack", two, made(whole))
+    pack.write_bytes(good)
+
+    # A package that is not what its index says: refused after one more try, the module left alone.
+    def tampered(mock):
+        check(suite.module_client() != 0 and "a file does not match the index: textures/wall.dds" in suite.output, suite.output)
+        check(mock.sent() < 2 * 2_620_000 + 40_000, f"{mock.sent()} bytes sent, the file twice")
+
+    whole_package = package.read_bytes()
+    at = whole_package.index(b"modules/qa.pack/textures/wall.dds") + 1_000_000
+    package.write_bytes(whole_package[:at] + bytes([whole_package[at] ^ 1]) + whole_package[at + 1:])
+    write_assets(release, [package, index])
+    suite.run_module("a module's tampered package", two, tampered)
+    package.write_bytes(whole_package)
+    write_assets(release, [package, index, pack])
+
+    def killed(mock):
+        process = suite.module_client(wait=False)
+        while suite.kept() < 1_200_000 and process.poll() is None:
+            time.sleep(0.02)
+        check(process.poll() is None, "the client is stopped in the middle")
+        process.kill()
+        process.communicate()
+        before = suite.kept()
+        code = suite.module_client()
+        check(code == 0 and tree(suite.payload) == target, f"the next run ends it: {suite.output}")
+        left = int(suite.output.split(" byte(s) to fetch")[0].split()[-1])
+        check(left < whole - before, f"and goes on from the {before} bytes that were there")
+
+    suite.run_module("a module's download cut off", None, killed, "-throttle", "1500000")
 
 
 if __name__ == "__main__":

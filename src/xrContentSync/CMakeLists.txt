@@ -29,8 +29,13 @@ target_sources(xrContentSync PRIVATE
     HttpClient.h
     ImagePatch.cpp
     ImagePatch.h
+    Inflater.h
+    ModuleUpdate.cpp
+    ModuleUpdate.h
     RangeStore.cpp
     RangeStore.h
+    UpdateFiles.cpp
+    UpdateFiles.h
     UpdateJournal.cpp
     UpdateJournal.h
     UpdatePack.cpp

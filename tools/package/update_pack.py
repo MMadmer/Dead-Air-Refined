@@ -3,17 +3,20 @@
 """Makes update packs: the cheapest ways to a file from what an installation holds.
 
 The format is src/xrContentSync/UpdatePack.h; what is published where is in
-docs/dead-air/AUTO_UPDATE.md ("The update pack") and CONTENT_BUNDLES.md.
+docs/dead-air/AUTO_UPDATE.md ("The update pack"), CONTENT_BUNDLES.md and MOD_UPDATES.md (2.6).
 
   python update_pack.py engine --archive <new Update.zip> --base <older Update.zip> ...
                                [--older-pack <older Update.pack> ...] --out <new Update.pack>
+  python update_pack.py module --index <new .files> --base <older .files> ... [--older-pack <tag>=<older .pack> ...]
+                               --out <new .pack>
   python update_pack.py bundle <bundle.xdb0> ... --cache <folder of the bundles and their .chunks> [--check]
 
 An engine pack holds, for each file of the release, the file packed whole, a patch from every
 different revision of it among the bases - between programs an image patch, else a frame made with
 the old file as its dictionary, whichever is smaller - and the chunks of a large file that is no
 program. Of the older packs it lists what leads on to a file of this release, patches and whole files,
-so an installation older than the bases arrives by a chain. Every pack is read back and proven by
+so an installation older than the bases arrives by a chain. A module's pack is the same over the packages
+of its releases, which lie beside their index. Every pack is read back and proven by
 GrizzlyDelta --check-pack, which is the clients' own code, before it takes its name.
 
 Needs the zstandard package.
@@ -27,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -198,22 +202,19 @@ def chains(older_packs, wanted, bases, whole_here):
     """Index lines for what the older packs hold of the wanted files: the patches that lead on to one or
     to a base of this pack's patches, however many steps before it, and the files packed whole that this
     pack has not."""
-    packs = [(path, own_ways(path)) for path in older_packs]
+    packs = [(tag, path, own_ways(path)) for tag, path in older_packs]
     release = set(wanted) - whole_here
     wanted = wanted | bases
     before = -1
     while before != len(wanted):
         before = len(wanted)
-        wanted.update(base for _, ways in packs for target, _, base, _ in ways if base and target in wanted)
+        wanted.update(base for _, _, ways in packs for target, _, base, _ in ways if base and target in wanted)
     lines = []
-    for path, ways in packs:
+    for tag, path, ways in packs:
         used = [way for way in ways if way[0] in (wanted if way[2] else release)]
         if not used:
             continue
-        # A release's tag is its version, and the name of its pack carries it.
-        name = Path(path).name
-        tag = name.removeprefix("Dead-Air-Refined-").removesuffix("-Update.pack")
-        lines.append(f"source {tag} {name} {Path(path).stat().st_size}")
+        lines.append(f"source {tag} {Path(path).name} {Path(path).stat().st_size}")
         target = ""
         for way in used:
             if way[0] != target:
@@ -225,14 +226,31 @@ def chains(older_packs, wanted, bases, whole_here):
 
 
 class Payload:
-    """The files of an Update.zip as its manifest declares them, unpacked under a folder."""
+    """The files of a release, (hash, size) by path, unpacked under a folder as they are needed."""
+
+    def __init__(self, folder):
+        self.folder, self.version, self.files = Path(folder), "", {}
+
+    def extract(self, path):
+        """The file on the disk, checked and named by its hash, so equal files are kept once."""
+        sha256, _ = self.files[path]
+        target = self.folder / sha256
+        if not target.exists():
+            data = self.read(path)
+            if hashlib.sha256(data).hexdigest() != sha256:
+                raise SystemExit(f"{path} of {self.version} does not match its release")
+            target.write_bytes(data)
+        return target
+
+
+class Archive(Payload):
+    """An Update.zip, as its manifest declares it."""
 
     def __init__(self, archive, folder):
-        self.folder = Path(folder)
+        super().__init__(folder)
         self.zip = zipfile.ZipFile(archive)
         lines = self.zip.read("update-manifest.txt").decode("utf-8").splitlines()
         self.version = lines[1].removeprefix("version=")
-        self.files = {}
         for line in lines[2:]:
             sha256, size, path = line.split("\t")
             self.files[path] = (sha256.lower(), int(size))
@@ -240,23 +258,44 @@ class Payload:
     def packed_size(self, path):
         return self.zip.getinfo(path).compress_size
 
-    def extract(self, path):
-        """The file on the disk, checked and named by its hash, so equal files are kept once."""
-        sha256, _ = self.files[path]
-        target = self.folder / sha256
-        if not target.exists():
-            data = self.zip.read(path)
-            if hashlib.sha256(data).hexdigest() != sha256:
-                raise SystemExit(f"{path} of {self.version} does not match its manifest")
-            target.write_bytes(data)
-        return target
+    def read(self, path):
+        return self.zip.read(path)
+
+
+class Module(Payload):
+    """A module's release: its file index and, beside it, its packages (docs/dead-air/MOD_UPDATES.md, 2.2)."""
+
+    def __init__(self, index, folder):
+        super().__init__(folder)
+        self.version, self.records, packages = Path(index).stem, {}, []
+        lines = Path(index).read_text(encoding="utf-8").splitlines()
+        if not lines or lines[0] != "xms-files 1":
+            raise SystemExit(f"not a file index: {index}")
+        for line in lines[1:]:
+            word, _, rest = line.partition(" ")
+            if word == "pack":
+                packages.append(Path(index).with_name(rest))
+            elif word == "file":
+                sha256, size, package, offset, packed, method, path = rest.split(" ", 6)
+                self.files[path] = (sha256, int(size))
+                self.records[path] = (packages[int(package) - 1], int(offset), int(packed), int(method))
+
+    def packed_size(self, path):
+        return self.records[path][2]
+
+    def read(self, path):
+        package, offset, packed, method = self.records[path]
+        with open(package, "rb") as file:
+            file.seek(offset)
+            data = file.read(packed)
+        return zlib.decompress(data, -15) if method else data
 
 
 def ways_to(tool, scratch, release, bases, path):
     """Every way to one file of the release that is worth its bytes, with a line for the log."""
     sha256, size = release.files[path]
     in_archive = release.packed_size(path)
-    if size > MAXIMUM_FILE:
+    if not size or size > MAXIMUM_FILE:
         return [], f"{path}: {size} bytes, out of the archive only"
     after = release.extract(path)
     data = after.read_bytes()
@@ -271,7 +310,7 @@ def ways_to(tool, scratch, release, bases, path):
 
     seen = {sha256}
     for base in bases:
-        if path not in base.files or base.files[path][0] in seen or base.files[path][1] > MAXIMUM_FILE:
+        if path not in base.files or base.files[path][0] in seen or not 0 < base.files[path][1] <= MAXIMUM_FILE:
             continue
         seen.add(base.files[path][0])
         before = base.extract(path)
@@ -303,12 +342,12 @@ def prove(tool, path, folders):
     return result.stdout.strip()
 
 
-def engine(options):
+def make_pack(options, kind, target, bases, older_packs):
     with tempfile.TemporaryDirectory(prefix="update-pack-", dir=options.scratch) as scratch:
         payloads = Path(scratch) / "files"
         payloads.mkdir()
-        release = Payload(options.archive, payloads)
-        bases = [Payload(path, payloads) for path in options.base]
+        release = kind(target, payloads)
+        bases = [kind(path, payloads) for path in bases]
         # What every base holds already is no news to them, and the older packs know the way there for those before.
         paths = [path for path, (sha256, _) in release.files.items()
                  if not bases or any(base.files.get(path, ("",))[0] != sha256 for base in bases)]
@@ -324,7 +363,7 @@ def engine(options):
                 print("  " + note)
                 if ways:
                     writer.file(*release.files[path], ways)
-        writer.elsewhere = chains(options.older_pack, {sha256 for sha256, _ in release.files.values()},
+        writer.elsewhere = chains(older_packs, {sha256 for sha256, _ in release.files.values()},
                                   {way[3] for _, _, ways in writer.files for way in ways if way[0] in ("image", "bytes")},
                                   {sha256 for sha256, _, ways in writer.files if any(way[0] == "whole" for way in ways)})
         part = Path(str(options.out) + ".part")
@@ -332,6 +371,18 @@ def engine(options):
         print("  " + prove(options.tool, part, [payloads]))
         os.replace(part, options.out)
         print(f"{options.out}: {os.path.getsize(options.out)} bytes")
+
+
+def engine(options):
+    # A release's tag is its version, and the name of its pack carries it.
+    older = [(path.name.removeprefix("Dead-Air-Refined-").removesuffix("-Update.pack"), path) for path in options.older_pack]
+    make_pack(options, Archive, options.archive, options.base, older)
+
+
+def module(options):
+    make_pack(options, Module, options.index, options.base, [tuple(pair.split("=", 1)) for pair in options.older_pack])
+    data = options.out.read_bytes()
+    print(f"update_pack = {options.out.name}, {len(data)}, {hashlib.sha256(data).hexdigest()}")
 
 
 def bundles(options):
@@ -361,14 +412,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tool", type=Path, default=TOOL, help="GrizzlyDelta.exe")
     modes = parser.add_subparsers(required=True)
-    mode = modes.add_parser("engine")
-    mode.add_argument("--archive", type=Path, required=True)
-    mode.add_argument("--base", type=Path, action="append", default=[])
-    mode.add_argument("--older-pack", type=Path, action="append", default=[])
-    mode.add_argument("--out", type=Path, required=True)
-    mode.add_argument("--scratch", type=Path, help="where the temporary folder is made")
-    mode.add_argument("--jobs", type=int, default=max(1, min(8, (os.cpu_count() or 4) // 3)))
-    mode.set_defaults(run=engine)
+    for name, run, target in (("engine", engine, "--archive"), ("module", module, "--index")):
+        mode = modes.add_parser(name)
+        mode.add_argument(target, type=Path, required=True)
+        mode.add_argument("--base", type=Path, action="append", default=[])
+        mode.add_argument("--older-pack", type=Path if run is engine else str, action="append", default=[])
+        mode.add_argument("--out", type=Path, required=True)
+        mode.add_argument("--scratch", type=Path, help="where the temporary folder is made")
+        mode.add_argument("--jobs", type=int, default=max(1, min(8, (os.cpu_count() or 4) // 3)))
+        mode.set_defaults(run=run)
     mode = modes.add_parser("bundle")
     mode.add_argument("bundle", nargs="+")
     mode.add_argument("--cache", type=Path, required=True)

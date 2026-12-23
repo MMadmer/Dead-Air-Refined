@@ -19,6 +19,10 @@
 //       Takes an update the way the game does: <base url>/<version>/<asset>. The sizes and digests
 //       GitHub would say come from <base url>/<version>/assets.txt, a line "<sha256> <size> <name>" each.
 //
+//   GrizzlyDelta.exe --module <base url> <tag> <installed module> <cache folder> <payload folder>
+//       Lays down a module's release the way the game does: its index is the .files of assets.txt, its
+//       packages the .zip the index names, its pack the .pack.
+//
 // Exits non-zero on failure.
 
 #include <algorithm>
@@ -41,6 +45,7 @@
 #include "xrContentSync/ContentChunks.h"
 #include "xrContentSync/ContentHash.h"
 #include "xrContentSync/EngineUpdate.h"
+#include "xrContentSync/ModuleUpdate.h"
 
 #pragma comment(lib, "bcrypt.lib")
 
@@ -226,40 +231,60 @@ int check_pack(int count, wchar_t** argv)
     return 0;
 }
 
+bool fetch_text(const std::wstring& url, std::string& text)
+{
+    HttpClient::Session session;
+    HttpClient::Request request;
+    std::string error;
+    char buffer[4096];
+    std::uint32_t read = 0;
+    if (!request.Send(session, url, 0, 0, error) || request.Status() != 200)
+        return false;
+    while (request.Read(buffer, sizeof(buffer), read) && read)
+        text.append(buffer, read);
+    return true;
+}
+
+// The assets of a release, or none with a word about it.
+std::vector<UpdateFiles::Asset> published(const UpdateFiles::Elsewhere& address, const std::string& tag)
+{
+    std::string list;
+    std::vector<UpdateFiles::Asset> assets;
+    if (!fetch_text(address(tag, "assets.txt"), list))
+        std::fwprintf(stderr, L"no list of assets\n");
+    std::istringstream lines(list);
+    for (UpdateFiles::Asset asset; lines >> asset.sha256 >> asset.size >> asset.name;)
+    {
+        asset.url = address(tag, asset.name);
+        assets.push_back(asset);
+    }
+    return assets;
+}
+
+UpdateFiles::Elsewhere releases_of(std::string base)
+{
+    return [base = std::move(base)](const std::string& tag, const std::string& asset)
+    { return HttpClient::Widen(base + "/" + tag + "/" + asset); };
+}
+
 int update(wchar_t** argv)
 {
     const std::atomic_bool never{};
-    const std::string base = HttpClient::Narrow(argv[0]);
     const std::string version = HttpClient::Narrow(argv[1]);
-    const auto address = [&](const std::string& tag, const std::string& asset)
-    { return HttpClient::Widen(base + "/" + tag + "/" + asset); };
-
     std::string error;
-    std::string list;
-    HttpClient::Session session;
-    HttpClient::Request request;
-    char buffer[4096];
-    std::uint32_t read = 0;
-    if (!request.Send(session, address(version, "assets.txt"), 0, 0, error) || request.Status() != 200)
+    EngineUpdate::Release release{.version = version, .elsewhere = releases_of(HttpClient::Narrow(argv[0]))};
+    for (const EngineUpdate::Asset& asset : published(release.elsewhere, version))
     {
-        std::fwprintf(stderr, L"no list of assets\n");
-        return 3;
-    }
-    while (request.Read(buffer, sizeof(buffer), read) && read)
-        list.append(buffer, read);
-
-    EngineUpdate::Release release{.version = version, .elsewhere = address};
-    std::istringstream lines(list);
-    for (EngineUpdate::Asset asset; lines >> asset.sha256 >> asset.size >> asset.name;)
-    {
-        asset.url = address(version, asset.name);
         if (asset.name.ends_with("-Update.zip"))
             release.archive = asset;
         else if (asset.name.ends_with("-Update.pack"))
             release.pack = asset;
     }
+    if (release.archive.name.empty())
+        return 3;
 
     std::atomic<std::uint64_t> fetched{};
+    std::atomic<std::uint64_t> total{};
     EngineUpdate work(release, argv[3], argv[4]);
     if (!work.Prepare(never, error))
     {
@@ -275,12 +300,74 @@ int update(wchar_t** argv)
     std::wprintf(L"%zu of %zu file(s) differ, %llu byte(s) to fetch\n%hs\n", work.Differing(), work.Declared(),
         work.DownloadBytes(), work.Describe().c_str());
     std::string digest;
-    if (work.Build(HttpClient::Narrow(argv[2]), argv[5], digest, fetched, never, error) != EngineUpdate::Result::Done)
+    if (work.Build(HttpClient::Narrow(argv[2]), argv[5], digest, {fetched, total}, never, error) != EngineUpdate::Result::Done)
     {
         std::fwprintf(stderr, L"failed after %llu: %hs\n", fetched.load(), error.c_str());
         return 6;
     }
     std::wprintf(L"fetched %llu, archive %hs\n", fetched.load(), digest.c_str());
+    return 0;
+}
+
+int module(wchar_t** argv)
+{
+    const std::atomic_bool never{};
+    ModuleUpdate::Release release{.elsewhere = releases_of(HttpClient::Narrow(argv[0]))};
+    std::map<std::string, UpdateFiles::Asset> assets;
+    std::string index;
+    for (const UpdateFiles::Asset& asset : published(release.elsewhere, HttpClient::Narrow(argv[1])))
+    {
+        assets[asset.name] = asset;
+        if (asset.name.ends_with(".pack"))
+            release.pack = asset;
+        else if (asset.name.ends_with(".files") && !fetch_text(asset.url, index))
+            return 3;
+    }
+    std::istringstream lines(index);
+    for (std::string line; std::getline(lines, line);)
+    {
+        std::istringstream words(line);
+        std::string word;
+        words >> word;
+        if (word == "pack")
+        {
+            words >> word;
+            release.packages.push_back(assets.at(word));
+        }
+        else if (word == "file")
+        {
+            ModuleUpdate::File file;
+            std::uint64_t packed = 0;
+            unsigned method = 0;
+            words >> file.sha256 >> file.size >> file.package >> file.record.begin >> packed >> method >> std::ws;
+            std::getline(words, file.path);
+            --file.package;
+            file.record.end = file.record.begin + packed;
+            file.deflated = method != 0;
+            release.files.push_back(std::move(file));
+        }
+    }
+
+    std::atomic<std::uint64_t> done{};
+    std::atomic<std::uint64_t> total{};
+    std::string error;
+    std::filesystem::create_directories(argv[4]);
+    const std::uint64_t offered = ModuleUpdate(release, argv[2], {}, argv[3]).Estimate(never);
+    ModuleUpdate work(std::move(release), argv[2], argv[4], argv[3]);
+    if (!work.Prepare({done, total}, never, error))
+    {
+        std::fwprintf(stderr, L"failed: %hs\n", error.c_str());
+        return 6;
+    }
+    std::wprintf(L"offered as %llu\n%zu file(s) reused, %llu byte(s) to fetch\n%hs\n", offered, work.Reused(), work.DownloadBytes(), work.Describe().c_str());
+    done = 0;
+    total = work.DownloadBytes();
+    if (!work.Build({done, total}, never, error))
+    {
+        std::fwprintf(stderr, L"failed after %llu: %hs\n", done.load(), error.c_str());
+        return 6;
+    }
+    std::wprintf(L"fetched %llu of %llu\n", done.load(), total.load());
     return 0;
 }
 }
@@ -294,9 +381,11 @@ int wmain(int argc, wchar_t** argv)
         return check_pack(argc - 2, argv + 2);
     if (mode == L"--update" && argc == 8)
         return update(argv + 2);
+    if (mode == L"--module" && argc == 7)
+        return module(argv + 2);
     if (mode != L"--chunk-map" || argc != 4)
     {
-        std::fwprintf(stderr, L"usage: GrizzlyDelta --chunk-map | --image-patch | --check-pack | --update (see GrizzlyDelta.cpp)\n");
+        std::fwprintf(stderr, L"usage: GrizzlyDelta --chunk-map | --image-patch | --check-pack | --update | --module (see GrizzlyDelta.cpp)\n");
         return 2;
     }
 

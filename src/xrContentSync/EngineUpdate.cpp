@@ -4,16 +4,10 @@
 #include "EngineUpdate.h"
 
 #include "ContentHash.h"
-
-#include <zlib.h>
+#include "Inflater.h"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
-#include <cstring>
-#include <map>
-#include <mutex>
-#include <thread>
 #include <unordered_map>
 
 namespace
@@ -38,18 +32,6 @@ constexpr std::uint64_t MaximumEntries = 4096;
 constexpr std::uint64_t MaximumManifestBytes = 1024 * 1024;
 // The applier refuses more than this many files, so a release with more is not one it can take.
 constexpr std::size_t MaximumFiles = 1024;
-
-// Ranges closer together than this are fetched in one request, and a record is worth a request of
-// its own when it saves about as much.
-constexpr std::uint64_t RangeGap = 64 * 1024;
-constexpr std::uint64_t RequestCost = 16 * 1024;
-// One request of a connection; several are open at a time.
-constexpr std::uint64_t PieceBytes = 8 * 1024 * 1024;
-constexpr unsigned Connections = 3;
-// A file whose best other way costs less is not looked at chunk by chunk.
-constexpr std::uint64_t ChunksWorth = 256 * 1024;
-// What is read of a pack first: all of its index, as a rule.
-constexpr std::uint32_t FirstPackBytes = 16 * 1024;
 
 constexpr char ManifestName[] = "update-manifest.txt";
 constexpr std::string_view SchemaFull = "schema=dead-air-refined.update/1";
@@ -103,46 +85,6 @@ std::uint32_t crc_of(const void* data, std::size_t size)
 {
     return static_cast<std::uint32_t>(crc32_z(0, static_cast<const Bytef*>(data), size));
 }
-
-// Unpacks a raw deflate stream fed in pieces.
-class Inflater
-{
-public:
-    Inflater() { m_ready = inflateInit2(&m_stream, -MAX_WBITS) == Z_OK; }
-    ~Inflater() { inflateEnd(&m_stream); }
-    Inflater(const Inflater&) = delete;
-    Inflater& operator=(const Inflater&) = delete;
-
-    template <class Sink>
-    bool Feed(const std::uint8_t* data, std::size_t size, const Sink& sink)
-    {
-        if (!m_ready || m_ended)
-            return m_ready && !size;
-        m_stream.next_in = const_cast<Bytef*>(data);
-        m_stream.avail_in = static_cast<uInt>(size);
-        do
-        {
-            m_stream.next_out = m_buffer.data();
-            m_stream.avail_out = static_cast<uInt>(m_buffer.size());
-            const int result = inflate(&m_stream, Z_NO_FLUSH);
-            // Nothing more can come out before more goes in, which is not damage.
-            if (result == Z_BUF_ERROR && !m_stream.avail_in)
-                break;
-            if ((result != Z_OK && result != Z_STREAM_END) || !sink(m_buffer.data(), m_buffer.size() - m_stream.avail_out))
-                return false;
-            m_ended = result == Z_STREAM_END;
-        } while (!m_ended && (m_stream.avail_in || !m_stream.avail_out));
-        return !m_stream.avail_in;
-    }
-
-    bool Ended() const { return m_ended; }
-
-private:
-    z_stream m_stream{};
-    std::vector<std::uint8_t> m_buffer = std::vector<std::uint8_t>(256 * 1024);
-    bool m_ready{};
-    bool m_ended{};
-};
 
 struct Row
 {
@@ -214,24 +156,6 @@ struct EngineUpdate::Entry
     std::uint16_t flags{};
     std::uint16_t time{};
     std::uint16_t date{};
-};
-
-struct EngineUpdate::File
-{
-    enum class How
-    {
-        Record, // out of the release's archive
-        Route,  // records of the packs, one after another
-        Chunks  // out of the installed file, the rest out of a pack
-    };
-
-    Entry entry;
-    std::string sha256;
-    How how{How::Record};
-    UpdatePack::Route route;
-    const UpdatePack::Record* record{}; // the chunk table's
-    std::shared_ptr<const UpdatePack::Chunks> chunks;
-    ContentChunks::Plan plan;
 };
 
 // Writes the patch archive: a plain ZIP the applier's minizip reads.
@@ -334,10 +258,10 @@ private:
 };
 
 EngineUpdate::EngineUpdate(Release release, std::filesystem::path root, std::filesystem::path cache)
-    : m_release(std::move(release)), m_root(std::move(root)), m_cache(std::move(cache))
+    : m_release(std::move(release)), m_root(std::move(root)), m_files(cache)
 {
     const Asset& archive = m_release.archive;
-    m_archive = std::make_unique<RangeStore>(m_cache, "archive-" + archive.sha256.substr(0, 16), archive.url, archive.size);
+    m_archive = std::make_unique<RangeStore>(std::move(cache), "archive-" + archive.sha256.substr(0, 16), archive.url, archive.size);
 }
 
 EngineUpdate::~EngineUpdate() = default;
@@ -364,8 +288,6 @@ bool EngineUpdate::ReadArchive(const std::atomic_bool& cancel, std::string& erro
     std::vector<std::uint8_t> tail;
     if (size < 22 || !Take({tailStart, size}, tail, cancel, error))
         return false;
-
-    m_ranged = true;
 
     std::size_t end = tail.size() - 22;
     while (le32(tail.data() + end) != SignatureEnd || end + 22 + le16(tail.data() + end + 20) != tail.size())
@@ -509,6 +431,7 @@ bool EngineUpdate::ReadArchive(const std::atomic_bool& cancel, std::string& erro
     m_declared = rows.size();
 
     // What the installation already holds is what it hashes to; nothing is taken on trust.
+    std::vector<std::pair<const Entry*, const Row*>> differing;
     for (const Row& row : rows)
     {
         const auto entry = byName.find(row.path);
@@ -532,121 +455,27 @@ bool EngineUpdate::ReadArchive(const std::atomic_bool& cancel, std::string& erro
             return false;
         }
         if (!hash.empty())
-            m_held.emplace(hash, local);
+            m_files.Hold(hash, local);
         if (hash != row.sha256)
-            m_files.push_back({.entry = *entry->second, .sha256 = row.sha256});
+            differing.emplace_back(entry->second, &row);
     }
-    std::ranges::sort(m_files, {}, [](const File& file) { return file.entry.header; });
+    std::ranges::sort(differing, {}, [](const auto& file) { return file.first->header; });
+    for (const auto& [entry, row] : differing)
+    {
+        m_files.Add({.name = row->path, .sha256 = row->sha256, .size = row->size, .local = m_root / path_of(row->path),
+            .archive = m_archive.get(), .record = {entry->header, entry->end}});
+        m_entries.push_back(*entry);
+    }
     error.clear();
     return true;
-}
-
-bool EngineUpdate::ReadPack(const std::atomic_bool& cancel, std::string& error)
-{
-    const Asset& pack = m_release.pack;
-    if (pack.name.empty() || pack.size <= UpdatePack::HeadBytes)
-        return false;
-    auto store = std::make_unique<RangeStore>(m_cache, "pack-" + pack.sha256.substr(0, 16), pack.url, pack.size);
-    HttpClient::Session session;
-    std::vector<std::uint8_t> bytes;
-    ByteRange range{0, std::min<std::uint64_t>(FirstPackBytes, pack.size)};
-    std::uint32_t packed = 0;
-    std::uint32_t unpacked = 0;
-    if (store->Fetch(session, range, nullptr, cancel, error) != Outcome::Done || !store->Read(range, bytes) ||
-        !UpdatePack::ParseHead(bytes, packed, unpacked) || packed > pack.size - UpdatePack::HeadBytes)
-        return false;
-    range = {UpdatePack::HeadBytes, UpdatePack::HeadBytes + static_cast<std::uint64_t>(packed)};
-    if (store->Fetch(session, range, nullptr, cancel, error) != Outcome::Done || !store->Read(range, bytes))
-        return false;
-    if (!UpdatePack::ParseIndex(bytes, unpacked, pack.size, m_index, error))
-    {
-        store->Forget({0, pack.size});
-        m_index = {};
-        return false;
-    }
-
-    m_packs.push_back(std::move(store));
-    for (std::size_t source = 1; source != m_index.sources.size(); ++source)
-    {
-        const UpdatePack::Source& other = m_index.sources[source];
-        const std::wstring url = m_release.elsewhere ? m_release.elsewhere(other.tag, other.asset) : std::wstring{};
-        m_packs.push_back(url.empty() ? nullptr :
-                                        std::make_unique<RangeStore>(m_cache, "pack-" + other.tag + "-" + std::to_string(other.size), url, other.size));
-    }
-    return true;
-}
-
-RangeStore* EngineUpdate::Store(std::uint32_t source) const { return source < m_packs.size() ? m_packs[source].get() : nullptr; }
-
-std::uint64_t EngineUpdate::Cost(const UpdatePack::Record& record) const
-{
-    const RangeStore* const store = Store(record.source);
-    if (!store)
-        return UINT32_MAX * 1024ull;
-    const std::uint64_t missing = store->Missing({record.offset, record.offset + record.packed});
-    return missing ? missing + RequestCost : 0;
-}
-
-void EngineUpdate::Choose(File& file, const std::atomic_bool& cancel)
-{
-    file.how = File::How::Record;
-    const std::uint64_t missing = m_archive->Missing({file.entry.header, file.entry.end});
-    std::uint64_t best = missing ? missing + RequestCost : 0;
-    UpdatePack::Route route = UpdatePack::Cheapest(m_index, file.sha256,
-        [this](const std::string& hash) { return m_held.contains(hash); },
-        [this](const UpdatePack::Record& record) { return Cost(record); });
-    if (!route.records.empty() && route.cost < best)
-    {
-        best = route.cost;
-        file.how = File::How::Route;
-        file.route = std::move(route);
-    }
-
-    const std::filesystem::path local = m_root / path_of(file.entry.name);
-    std::error_code absent;
-    if (best < ChunksWorth || !std::filesystem::is_regular_file(local, absent))
-        return;
-    for (const UpdatePack::Record& record : m_index.records)
-    {
-        RangeStore* const store = Store(record.source);
-        if (record.way != UpdatePack::Way::Chunks || record.target != file.sha256 || !store || Cost(record) >= best)
-            continue;
-        HttpClient::Session session;
-        std::string ignored;
-        std::vector<std::uint8_t> table;
-        const ByteRange range{record.offset, record.offset + record.packed};
-        auto chunks = std::make_shared<UpdatePack::Chunks>();
-        ContentChunks::Plan plan;
-        if (store->Fetch(session, range, nullptr, cancel, ignored) != Outcome::Done || !store->Read(range, table) ||
-            !UpdatePack::ParseChunks(record, table, store->Size(), *chunks, ignored) ||
-            !ContentChunks::PlanTarget(chunks->map, {local}, 0, plan, cancel, ignored))
-            continue;
-        std::uint64_t cost = 0;
-        for (const ContentChunks::Segment& segment : plan.segments)
-            if (segment.Remote())
-            {
-                const ByteRange frames = UpdatePack::FramesOf(*chunks, segment);
-                cost += store->Missing(frames) + RequestCost;
-            }
-        if (cost >= best)
-            continue;
-        best = cost;
-        file.how = File::How::Chunks;
-        file.record = &record;
-        file.chunks = std::move(chunks);
-        file.plan = std::move(plan);
-    }
 }
 
 bool EngineUpdate::Prepare(const std::atomic_bool& cancel, std::string& error)
 {
     if (!ReadArchive(cancel, error))
         return false;
-    // Without a pack every file comes out of the archive.
-    std::string ignored;
-    ReadPack(cancel, ignored);
-    for (File& file : m_files)
-        Choose(file, cancel);
+    m_files.ReadPack(m_release.pack, m_release.elsewhere, cancel);
+    m_files.Choose(cancel);
     if (cancel.load(std::memory_order_acquire))
     {
         error = "cancelled";
@@ -655,195 +484,8 @@ bool EngineUpdate::Prepare(const std::atomic_bool& cancel, std::string& error)
     return true;
 }
 
-std::vector<EngineUpdate::Need> EngineUpdate::Needs(const File& file) const
+bool EngineUpdate::WriteRecord(const Entry& entry, const std::string& sha256, Archive& archive, std::string& error) const
 {
-    std::vector<Need> needs;
-    switch (file.how)
-    {
-    case File::How::Record: needs.push_back({m_archive.get(), {file.entry.header, file.entry.end}}); break;
-    case File::How::Route:
-        for (const UpdatePack::Record* const record : file.route.records)
-            needs.push_back({Store(record->source), {record->offset, record->offset + record->packed}});
-        break;
-    case File::How::Chunks:
-        for (const ContentChunks::Segment& segment : file.plan.segments)
-            if (segment.Remote())
-                needs.push_back({Store(file.record->source), UpdatePack::FramesOf(*file.chunks, segment)});
-        break;
-    }
-    return needs;
-}
-
-std::vector<EngineUpdate::Need> EngineUpdate::Needs(std::span<const File> files) const
-{
-    std::map<RangeStore*, std::vector<ByteRange>> ranges;
-    for (const File& file : files)
-        for (const Need& need : Needs(file))
-            ranges[need.store].push_back(need.range);
-    std::vector<Need> needs;
-    for (auto& [store, list] : ranges)
-        for (const ByteRange& range : MergeRanges(std::move(list), RangeGap))
-            needs.push_back({store, range});
-    return needs;
-}
-
-std::uint64_t EngineUpdate::DownloadBytes() const
-{
-    std::uint64_t bytes = 0;
-    for (const Need& need : Needs(m_files))
-        bytes += need.store->Missing(need.range);
-    return bytes;
-}
-
-std::size_t EngineUpdate::Differing() const { return m_files.size(); }
-
-std::string EngineUpdate::Describe() const
-{
-    std::string text;
-    for (const File& file : m_files)
-    {
-        std::uint64_t bytes = 0;
-        for (const Need& need : Needs(file))
-            bytes += need.range.end - need.range.begin;
-        const std::string how = file.how == File::How::Record ? "whole" :
-            file.how == File::How::Chunks                      ? "chunks" :
-            file.route.records.size() == 1 ? (file.route.records[0]->way == UpdatePack::Way::Whole ? "whole" : "patch") :
-                                             std::to_string(file.route.records.size()) + " patches";
-        text += (text.empty() ? "" : ", ") + file.entry.name + " (" + how + ", " + std::to_string(bytes) + ")";
-    }
-    return text;
-}
-
-bool EngineUpdate::FetchFor(std::span<File> files, std::atomic<std::uint64_t>& progress, const std::atomic_bool& cancel,
-    std::string& error)
-{
-    while (!Fetch(Needs(files), progress, cancel, error))
-    {
-        const auto gone = std::ranges::find(m_packs, m_gone, &std::unique_ptr<RangeStore>::get);
-        if (!m_gone || gone == m_packs.end())
-            return false;
-        gone->reset();
-        for (File& file : files)
-            Choose(file, cancel);
-    }
-    return true;
-}
-
-bool EngineUpdate::Fetch(const std::vector<Need>& needs, std::atomic<std::uint64_t>& progress,
-    const std::atomic_bool& cancel, std::string& error)
-{
-    std::vector<Need> pieces;
-    for (const Need& need : needs)
-    {
-        // Of a server without ranges an asset is asked for whole.
-        const std::uint64_t length = m_ranged ? PieceBytes : need.range.end - need.range.begin;
-        for (std::uint64_t at = need.range.begin; at < need.range.end; at += length)
-            pieces.push_back({need.store, {at, std::min(at + length, need.range.end)}});
-    }
-
-    std::atomic_size_t next{};
-    std::atomic_bool stop{};
-    std::mutex mutex;
-    const auto work = [&]
-    {
-        HttpClient::Session session;
-        for (std::size_t index = next++; index < pieces.size() && !stop.load(std::memory_order_acquire); index = next++)
-        {
-            std::string reason;
-            const Outcome outcome = pieces[index].store->Fetch(session, pieces[index].range, &progress, cancel, reason);
-            if (outcome == Outcome::Done)
-                continue;
-            stop.store(true, std::memory_order_release);
-            std::lock_guard guard(mutex);
-            if (outcome == Outcome::NotFound)
-                m_gone = pieces[index].store;
-            if (error.empty())
-                error = outcome == Outcome::NoRanges ? "the server does not answer ranged requests" : reason;
-        }
-    };
-    error.clear();
-    m_gone = nullptr;
-    std::vector<std::jthread> workers;
-    for (std::size_t index = 1; index < std::min<std::size_t>(Connections, pieces.size()); ++index)
-        workers.emplace_back(work);
-    work();
-    workers.clear();
-    return !stop.load(std::memory_order_acquire);
-}
-
-bool EngineUpdate::MakeFile(const File& file, std::vector<std::uint8_t>& output, std::string& error) const
-{
-    const auto read_whole = [&](const std::filesystem::path& path, std::vector<std::uint8_t>& bytes)
-    {
-        std::error_code failure;
-        const std::uint64_t size = std::filesystem::file_size(path, failure);
-        if (failure || size > UpdatePack::MaximumFile)
-            return false;
-        bytes.resize(static_cast<std::size_t>(size));
-        std::ifstream input(path, std::ios::binary);
-        return static_cast<bool>(input.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)));
-    };
-
-    std::vector<std::uint8_t> data;
-    if (file.how == File::How::Route)
-    {
-        std::vector<std::uint8_t> base;
-        for (const UpdatePack::Record* const record : file.route.records)
-        {
-            if (record->way != UpdatePack::Way::Whole && base.empty() && !read_whole(m_held.at(record->from), base))
-            {
-                error = "an installed file could not be read";
-                return false;
-            }
-            if (!Store(record->source)->Read({record->offset, record->offset + record->packed}, data) ||
-                !UpdatePack::Make(*record, data, base, output, error))
-                return false;
-            base = output;
-        }
-        return true;
-    }
-
-    std::vector<std::uint8_t> base;
-    if (!read_whole(m_root / path_of(file.entry.name), base))
-    {
-        error = "an installed file could not be read";
-        return false;
-    }
-    output.resize(static_cast<std::size_t>(file.entry.size));
-    const std::vector<ContentChunks::Chunk>& chunks = file.chunks->map.chunks;
-    for (const ContentChunks::Segment& segment : file.plan.segments)
-    {
-        const auto place = output.begin() + static_cast<std::ptrdiff_t>(segment.targetOffset);
-        if (!segment.Remote())
-        {
-            if (segment.baseOffset + segment.length > base.size())
-                return false;
-            std::copy_n(base.begin() + static_cast<std::ptrdiff_t>(segment.baseOffset), segment.length, place);
-            continue;
-        }
-        const ByteRange frames = UpdatePack::FramesOf(*file.chunks, segment);
-        if (!Store(file.record->source)->Read(frames, data))
-            return false;
-        const auto first = std::ranges::lower_bound(chunks, segment.targetOffset, {}, &ContentChunks::Chunk::offset);
-        for (std::size_t index = static_cast<std::size_t>(first - chunks.begin());
-             index != chunks.size() && chunks[index].offset < segment.targetOffset + segment.length; ++index)
-        {
-            const std::uint64_t from = file.chunks->places[index];
-            const UpdatePack::Bytes frame = UpdatePack::Bytes(data).subspan(
-                static_cast<std::size_t>(from - frames.begin), static_cast<std::size_t>(file.chunks->places[index + 1] - from));
-            if (!UpdatePack::Unpack(frame, std::span(output).subspan(static_cast<std::size_t>(chunks[index].offset), chunks[index].length)))
-            {
-                error = "a chunk of the update pack is damaged";
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-bool EngineUpdate::WriteRecord(const File& file, Archive& archive, std::string& error) const
-{
-    const Entry& entry = file.entry;
     error = entry.name + " is damaged in the archive";
     std::vector<std::uint8_t> header;
     if (!m_archive->Read({entry.header, entry.header + LocalHeaderBytes}, header) || le32(header.data()) != SignatureLocal)
@@ -859,20 +501,8 @@ bool EngineUpdate::WriteRecord(const File& file, Archive& archive, std::string& 
     Entry out = entry;
     out.flags &= NamesAreUtf8;
     archive.Begin(out);
-    ContentHash::Stream digest;
-    Inflater inflater;
-    std::uint64_t unpacked = 0;
-    const auto check = [&](const std::uint8_t* data, std::size_t size)
-    {
-        unpacked += size;
-        return digest.Append(data, size);
-    };
-    const bool whole = digest.Open() && m_archive->Read({begin, begin + entry.packed}, [&](const std::uint8_t* data, std::size_t size)
-    {
-        archive.Data(data, size);
-        return entry.method ? inflater.Feed(data, size, check) : check(data, size);
-    }) && (!entry.method || inflater.Ended()) && unpacked == entry.size && digest.Finish() == file.sha256;
-    if (!whole)
+    if (!UpdateFiles::ReadRecord(*m_archive, {begin, begin + entry.packed}, entry.method != 0, entry.size, sha256,
+            [&](const std::uint8_t* data, std::size_t size) { archive.Data(data, size); return archive.Ok(); }, {}))
     {
         archive.Drop();
         return false;
@@ -882,27 +512,30 @@ bool EngineUpdate::WriteRecord(const File& file, Archive& archive, std::string& 
     return true;
 }
 
-bool EngineUpdate::Write(const File& file, Archive& archive, std::string& error) const
+bool EngineUpdate::Write(std::size_t index, Archive& archive, std::string& error) const
 {
-    if (file.how == File::How::Record)
-        return WriteRecord(file, archive, error);
-    std::vector<std::uint8_t> bytes;
-    if (!MakeFile(file, bytes, error) || ContentHash::Buffer(bytes.data(), bytes.size()) != file.sha256)
+    const UpdateFiles::File& file = m_files.Files()[index];
+    if (file.how == UpdateFiles::File::How::Record)
+        return WriteRecord(m_entries[index], file.sha256, archive, error);
+    // The directory's checksum is of this very content, or the hash does not agree either.
+    Entry entry = m_entries[index];
+    entry.flags &= NamesAreUtf8;
+    entry.method = 0;
+    entry.packed = entry.size;
+    archive.Begin(entry);
+    if (!m_files.Make(file, [&](const std::uint8_t* data, std::size_t size) { archive.Data(data, size); return archive.Ok(); }, error))
     {
-        if (error.empty())
-            error = file.entry.name + " did not come out as the release has it";
+        archive.Drop();
         return false;
     }
-    Entry entry = file.entry;
-    entry.flags &= NamesAreUtf8;
-    archive.Add(std::move(entry), bytes.data(), bytes.size());
+    archive.End();
     return true;
 }
 
 EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std::filesystem::path& archive, std::string& digest,
-    std::atomic<std::uint64_t>& progress, const std::atomic_bool& cancel, std::string& error)
+    UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error)
 {
-    if (!FetchFor(m_files, progress, cancel, error))
+    if (!m_files.Fetch(m_files.Files(), progress, cancel, error))
         return Result::Interrupted;
 
     std::error_code ignored;
@@ -916,23 +549,18 @@ EngineUpdate::Result EngineUpdate::Build(const std::string& installed, const std
             folder.name = name;
             out.Add(std::move(folder), nullptr, 0);
         }
-        for (File& file : m_files)
+        for (std::size_t index = 0; index != m_entries.size(); ++index)
         {
-            // What was wrong is fetched once more, and after that the file comes out of the archive,
-            // which is the release itself.
-            for (unsigned attempt = 0; !Write(file, out, error); ++attempt)
+            for (unsigned attempt = 0; !Write(index, out, error); ++attempt)
             {
                 if (!out.Ok())
                     error = "could not write the update archive";
                 if (cancel.load(std::memory_order_acquire))
                     return Result::Interrupted;
-                if (!out.Ok() || attempt == 2)
+                UpdateFiles::File& file = m_files.Files()[index];
+                if (!out.Ok() || (attempt && file.how == UpdateFiles::File::How::Record))
                     return Result::Failed;
-                for (const Need& need : Needs(file))
-                    need.store->Forget(need.range);
-                if (attempt)
-                    file.how = File::How::Record;
-                if (!FetchFor({&file, 1}, progress, cancel, error))
+                if (!m_files.FetchAgain(file, attempt != 0, progress, cancel, error))
                     return Result::Interrupted;
             }
         }
@@ -971,7 +599,7 @@ bool EngineUpdate::FetchWhole(const std::filesystem::path& archive, std::atomic<
     std::filesystem::create_directories(archive.parent_path(), ignored);
     for (unsigned attempt = 0; attempt != 2; ++attempt)
     {
-        if (!Fetch({{m_archive.get(), whole}}, progress, cancel, error))
+        if (!m_files.FetchWhole(*m_archive, progress, cancel, error))
             return false;
         ContentHash::Stream digest;
         std::ofstream file(archive, std::ios::binary | std::ios::trunc);
