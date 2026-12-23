@@ -143,6 +143,7 @@ public:
         SElement() = default;
         SElement(u16 id, u16 t) : type(t), elem_id(id) {}
         bool valid() const { return !collapsed && elem_id != u16(-1) && type; }
+        void center(Fvector& center) const;
         void normal(const Fvector& point, Fvector& normal) const;
     };
     using ElementVec = xr_vector<SElement>;
