@@ -1,0 +1,11 @@
+; A sound told to stop fades: no click.
+[scene]
+seconds = 2
+[sound]
+file  = tone_long
+stop  = 1
+fades = on
+[expect]
+level.plays = 0.2, 0.95, front left, -25, -24
+level.over  = 1.6, 2.0, all, -120, -90
+step        = 0.1, 1.9, all, 0, 0.02

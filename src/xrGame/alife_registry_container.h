@@ -46,13 +46,6 @@ using CALifeRegistries =
 class CALifeRegistryContainer final : public CALifeRegistries
 {
 public:
-    struct SaveState
-    {
-        u32 phase{};
-        bool initialized{};
-        bool completed{};
-    };
-
     template <typename Registry>
     [[nodiscard]] Registry& get()
     {
@@ -69,6 +62,4 @@ public:
 
     void load(IReader& file_stream) override;
     void save(IWriter& memory_stream) override;
-    void begin_save(IWriter& memory_stream, SaveState& state);
-    [[nodiscard]] bool continue_save(IWriter& memory_stream, SaveState& state, float budgetMilliseconds);
 };

@@ -12,7 +12,7 @@ void CRenderTarget::phase_scene_prepare()
 
     //	TODO: Check if complete clear of _ALL_ rendertargets will increase
     //	FPS. Make check for SLI configuration.
-    if (RImplementation.o.advancedpp && (ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES | R2FLAG_DOF) ||
+    if (RImplementation.o.advancedpp && (ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES | R2FLAG_DOF | R2FLAG_VOLUMETRIC_LIGHTS) ||
                                             ((ps_r_sun_shafts > 0) && (fValue >= 0.0001)) || (ps_r_ssao > 0)))
     {
         //	TODO: Check if we need to set RT here.

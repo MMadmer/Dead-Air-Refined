@@ -44,7 +44,6 @@
 #include "xrServer_Objects.h"
 #include "ui/UIMainIngameWnd.h"
 #include "xrPhysics/IPHWorld.h"
-#include "autosave_manager.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "date_time.h"
@@ -232,7 +231,7 @@ void log_stability_memory_stats(bool compact)
     CrashRuntimeTelemetry telemetry;
     telemetry.textureBytes = size_t(m_base + m_lmaps);
     telemetry.modelBytes = modelBytes;
-    telemetry.soundBytes = size_t(psSoundCacheSizeMB) * 1024 * 1024;
+    telemetry.soundBytes = size_t(Engine.Sound.GetDecodedBytes());
     telemetry.luaBytes = luaBytes;
     telemetry.alifeObjects = static_cast<u32>(alifeObjects);
     telemetry.onlineObjects = static_cast<u32>(onlineObjects);
@@ -3164,7 +3163,7 @@ public:
                     if (d < 2.0f)
                         continue; // a standing camera cannot submerge in less
                     Fvector probe{ p.x, surface + 0.5f, p.z };
-                    const bool open = !env::Sheltered(probe);
+                    const bool open = env::frame().UnderSky(probe);
                     if ((open && !best_open) || (open == best_open && d > best_depth))
                     {
                         best_depth = d;
@@ -3795,7 +3794,7 @@ public:
                     continue;
                 p.y = top.y - ground.range + 0.1f;
 
-                if (env::Sheltered(p))
+                if (!env::frame().UnderSky(p))
                 {
                     best = p;
                     best_d = r;

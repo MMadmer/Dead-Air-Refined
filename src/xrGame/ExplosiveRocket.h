@@ -34,6 +34,7 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     void OnH_A_Independent() override;
     void OnH_B_Independent(bool just_before_destroy) override;
     void UpdateCL() override;

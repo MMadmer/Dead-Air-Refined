@@ -25,6 +25,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/WindVegSound.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 
@@ -35,7 +36,9 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
@@ -57,7 +60,9 @@ void CRender::level_Load(IReader* fs)
     da_rain_wetness_on_level_load();
     // The previous level's lamp slots (da_smap_cache.h).
     da_smap_cache_reset();
+    r_rain.forget();
     da_lv_reset();
+    da_light_grid_reset();
     // Nothing the previous level left in TAA or the upscaler belongs to this one.
     da_history_request_reset("level load");
     // A level load is a safe point: the season latches its texture folders (the calendar may have moved
@@ -159,6 +164,8 @@ void CRender::level_Load(IReader* fs)
     g_pGamePersistent->LoadPump();
     // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
     da_voxel_level_load();
+    da_rain_sheet_create();
+    da_wind_local_level_load();
     // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
     // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
     // loading screen gets a frame: LoadPump.)
@@ -264,7 +271,7 @@ void CRender::level_Load(IReader* fs)
     FluidManager.RebindResources();
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 
-    // Headlamp projector warmup - see m_torch_spot_warm in r2.h. The texture name is the
+    // Headlamp projector warmup - see m_torch_projector_warm in r2.h. The texture name is the
     // TorchType 2 branch of xr_actor.script, i.e. exactly what the beam really uses.
     // If the texture is absent, create() just yields a stub - no warmup, no harm either.
     if (Target)
@@ -272,8 +279,6 @@ void CRender::level_Load(IReader* fs)
         static constexpr pcstr torch_spot_texture = "internal" DELIMITER "torch1";
         // What light::set_texture makes on these renderers (light.cpp).
         m_torch_projector_warm.create(torch_spot_texture);
-        m_torch_spot_warm.create("accum_volumetric_nomsaa", torch_spot_texture);
-        m_torch_volume_warm.create("accum_volumetric_unshadowed", torch_spot_texture);
     }
 
     // The ray tracing scene may walk the finished level from now on; then the shader compiler's statistics.
@@ -284,9 +289,7 @@ void CRender::level_Load(IReader* fs)
 void CRender::level_Unload()
 {
     // the warmup held the projector shader and its texture - released with the level
-    m_torch_spot_warm.destroy();
     m_torch_projector_warm.destroy();
-    m_torch_volume_warm.destroy();
 
     // the published tree list points into this level's visuals - gone with them
     if (g_pGamePersistent)
@@ -1870,9 +1873,10 @@ void CRender::NotifyPieces(bool before, bool visible)
     }
     da_gpu_trees_level_load();
     da_rt_level_load();
-    // The lamps' cached static slices hold the casters they drew, and their lists of a piece's trees by pointer:
-    // every one is drawn again.
+    // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
+    // trees by pointer: every one is drawn again.
     da_smap_cache_reset();
+    r_rain.forget();
     // A change the camera can see: the temporal history starts over.
     if (!before && visible)
         da_history_request_reset("level pieces");

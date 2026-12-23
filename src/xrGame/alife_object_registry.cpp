@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_object_registry.h"
+#include "alife_object_snapshot.h"
 #include "xms_game.h"
 #include "xrCore/XMS/xms_core.h"
 #include "ai_debug.h"
@@ -16,15 +17,6 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 
 #include <bit>
-#include <intrin.h>
-
-namespace
-{
-u64 read_save_profile_cycles()
-{
-    return __rdtsc();
-}
-}
 
 CALifeObjectRegistry::CALifeObjectRegistry(LPCSTR section) {}
 CALifeObjectRegistry::~CALifeObjectRegistry()
@@ -39,104 +31,7 @@ CALifeObjectRegistry::~CALifeObjectRegistry()
         xr_delete((*I).second);
 }
 
-void CALifeObjectRegistry::save(
-    IWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count, NET_Packet& packet)
-{
-    save_object(memory_stream, object, object_count, packet);
-
-    for (const ALife::_OBJECT_ID childId : object->children)
-    {
-        CSE_ALifeDynamicObject* child = this->object(childId, true);
-        if (child && child->can_save())
-            save(memory_stream, child, object_count, packet);
-    }
-}
-
-u32 CALifeObjectRegistry::save_object(
-    IWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count, NET_Packet& packet)
-{
-    ++object_count;
-
-    // A reused packet must match the fresh per-object cursor state.
-    packet.r_pos = 0;
-
-    // Spawn
-    object->Spawn_Write(packet, TRUE);
-    const u32 spawnBytes = packet.B.count;
-    const u16 spawnSize = static_cast<u16>(spawnBytes);
-    memory_stream.w(&spawnSize, sizeof(spawnSize));
-    memory_stream.w(packet.B.data, spawnBytes);
-
-    // Update
-    packet.w_begin(M_UPDATE);
-    object->UPDATE_Write(packet);
-
-    const u32 updateBytes = packet.B.count;
-    const u16 updateSize = static_cast<u16>(updateBytes);
-    memory_stream.w(&updateSize, sizeof(updateSize));
-    memory_stream.w(packet.B.data, updateBytes);
-    return u32(2 * sizeof(u16)) + spawnBytes + updateBytes;
-}
-
-u32 CALifeObjectRegistry::save_object(
-    CMemoryWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count,
-    NET_Packet& packet, SaveObjectProfile* profile)
-{
-    ++object_count;
-
-    // A reused packet must match the fresh per-object cursor state.
-    packet.r_pos = 0;
-
-    const u64 spawnStarted = read_save_profile_cycles();
-    object->Spawn_Write(packet, TRUE);
-    const u64 spawnEnded = read_save_profile_cycles();
-    const u32 spawnBytes = packet.B.count;
-    memory_writer_write_packet(memory_stream, static_cast<u16>(spawnBytes), packet.B.data);
-    const u64 spawnCopyEnded = read_save_profile_cycles();
-
-    packet.w_begin(M_UPDATE);
-    object->UPDATE_Write(packet);
-    const u64 updateEnded = read_save_profile_cycles();
-    const u32 updateBytes = packet.B.count;
-    memory_writer_write_packet(memory_stream, static_cast<u16>(updateBytes), packet.B.data);
-    const u64 updateCopyEnded = read_save_profile_cycles();
-    if (profile)
-    {
-        profile->spawnCycles = spawnEnded - spawnStarted;
-        profile->spawnCopyCycles = spawnCopyEnded - spawnEnded;
-        profile->updateCycles = updateEnded - spawnCopyEnded;
-        profile->updateCopyCycles = updateCopyEnded - updateEnded;
-    }
-    return u32(2 * sizeof(u16)) + spawnBytes + updateBytes;
-}
-
-void CALifeObjectRegistry::save(IWriter& memory_stream)
-{
-    SaveState state;
-    begin_save(memory_stream, state);
-    continue_save(memory_stream, state, flt_max);
-}
-
-void CALifeObjectRegistry::begin_save(IWriter& memory_stream, SaveState& state)
-{
-    Msg("* Saving objects...");
-    memory_stream.open_chunk(OBJECT_CHUNK_DATA);
-
-    state = {};
-    state.open = true;
-    state.countPosition = memory_stream.tell();
-    memory_stream.w_u32(u32(-1));
-    state.pendingObjects.reserve(m_objects.size());
-    state.traversalObjects.reserve(m_objects.size());
-    state.visitedObjects.resize(std::numeric_limits<ALife::_OBJECT_ID>::max() + 1u, 0);
-}
-
-bool CALifeObjectRegistry::continue_save(
-    IWriter& memory_stream, SaveState& state, float budgetMilliseconds)
-{
-    NET_Packet packet;
-    return continue_save(memory_stream, state, budgetMilliseconds, packet);
-}
+void CALifeObjectRegistry::save(IWriter& memory_stream) { ALifeObjectSnapshot(*this).write(memory_stream); }
 
 void CALifeObjectRegistry::index_save_extension_object(CSE_ALifeDynamicObject* object)
 {
@@ -187,166 +82,6 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::next_save_extension_object(
             return object;
     }
     return nullptr;
-}
-
-bool CALifeObjectRegistry::continue_save(
-    IWriter& memory_stream, SaveState& state, float budgetMilliseconds, NET_Packet& savePacket)
-{
-    constexpr size_t maxBatchObjects = 8;
-    using SaveClock = CTimerBase::Clock;
-    using SaveDuration = SaveClock::duration;
-
-    VERIFY(state.open);
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    if (!unlimitedBudget && budgetMilliseconds <= 0.f)
-        return false;
-
-    const auto saveStartedAt = SaveClock::now();
-    const SaveDuration workBudget = unlimitedBudget ? SaveDuration::max() :
-        std::chrono::duration_cast<SaveDuration>(
-            std::chrono::duration<float, std::milli>(budgetMilliseconds));
-    const auto budget_exhausted_at = [&](const SaveClock::time_point current)
-    {
-        return !unlimitedBudget && current - saveStartedAt >= workBudget;
-    };
-    const auto budget_exhausted = [&]()
-    {
-        return budget_exhausted_at(SaveClock::now());
-    };
-    CMemoryWriter* fastMemoryStream = smart_cast<CMemoryWriter*>(&memory_stream);
-    const u32 planningObjectLimit = unlimitedBudget ? u32(-1) : 64u;
-
-    if (state.planningPhase == 0)
-    {
-        auto iterator = state.rootScanPosition > std::numeric_limits<ALife::_OBJECT_ID>::max() ?
-            m_objects.end() :
-            m_objects.lower_bound(static_cast<ALife::_OBJECT_ID>(state.rootScanPosition));
-        while (iterator != m_objects.end())
-        {
-            u32 processedObjects = 0;
-            while (iterator != m_objects.end() && processedObjects < planningObjectLimit)
-            {
-                const auto& [id, object] = *iterator++;
-                state.rootScanPosition = u32(id) + 1u;
-                ++processedObjects;
-                if (!object->can_save() || object->redundant() || object->ID_Parent != 0xffff)
-                    continue;
-
-                state.pendingObjects.push_back(id);
-            }
-            if (budget_exhausted())
-                return false;
-        }
-
-        state.traversalObjects.assign(state.pendingObjects.rbegin(), state.pendingObjects.rend());
-        state.pendingObjects.clear();
-        state.planningPhase = 1;
-        if (budget_exhausted())
-            return false;
-    }
-
-    if (state.planningPhase == 1)
-    {
-        while (!state.traversalObjects.empty())
-        {
-            u32 processedObjects = 0;
-            while (!state.traversalObjects.empty() && processedObjects < planningObjectLimit)
-            {
-                const ALife::_OBJECT_ID objectId = state.traversalObjects.back();
-                state.traversalObjects.pop_back();
-                ++processedObjects;
-                if (state.visitedObjects[objectId])
-                    continue;
-                state.visitedObjects[objectId] = 1;
-
-                CSE_ALifeDynamicObject* object = this->object(objectId, true);
-                if (!object || !object->can_save())
-                    continue;
-
-                state.pendingObjects.push_back(objectId);
-                for (auto iterator = object->children.rbegin(); iterator != object->children.rend(); ++iterator)
-                    state.traversalObjects.push_back(*iterator);
-            }
-            if (budget_exhausted())
-                return false;
-        }
-
-        state.visitedObjects.clear();
-        state.planningPhase = 2;
-        if (budget_exhausted())
-            return false;
-    }
-
-    auto schedulerTime = SaveClock::now();
-    if (budget_exhausted_at(schedulerTime))
-        return false;
-
-    while (state.nextObjectIndex < state.pendingObjects.size())
-    {
-        size_t batchObjectCount = 0;
-
-        while (state.nextObjectIndex < state.pendingObjects.size() && batchObjectCount < maxBatchObjects)
-        {
-            const ALife::_OBJECT_ID objectId = state.pendingObjects[state.nextObjectIndex];
-            CSE_ALifeDynamicObject* object = this->object(objectId, true);
-            if (!object || !object->can_save())
-            {
-                ++state.nextObjectIndex;
-                if (!unlimitedBudget)
-                {
-                    schedulerTime = SaveClock::now();
-                    if (budget_exhausted_at(schedulerTime))
-                        break;
-                }
-                continue;
-            }
-
-            ++state.nextObjectIndex;
-            // XMS: a module's object goes to the .scov, an inert placeholder holds its id here
-            if (XmsSaves::CaptureObject(*this, *object, memory_stream, state.objectCount, savePacket))
-            {
-                ++batchObjectCount;
-                schedulerTime = SaveClock::now();
-                if (budget_exhausted_at(schedulerTime))
-                    break;
-                continue;
-            }
-            if (fastMemoryStream)
-            {
-                SaveObjectProfile profile;
-                save_object(*fastMemoryStream, object, state.objectCount, savePacket, &profile);
-                const u64 objectCycles = profile.spawnCycles + profile.spawnCopyCycles +
-                    profile.updateCycles + profile.updateCopyCycles;
-                if (objectCycles > state.heaviestObjectCycles)
-                {
-                    state.heaviestObjectCycles = objectCycles;
-                    state.heaviestObjectId = objectId;
-                    state.heaviestObjectProfile = profile;
-                }
-            }
-            else
-                save_object(memory_stream, object, state.objectCount, savePacket);
-            ++batchObjectCount;
-
-            schedulerTime = SaveClock::now();
-            if (budget_exhausted_at(schedulerTime))
-                break;
-        }
-
-        if (budget_exhausted_at(schedulerTime))
-            return false;
-    }
-
-    XmsSaves::FinishCapture(*this, memory_stream, state.objectCount, savePacket);
-    const u32 last_position = memory_stream.tell();
-    memory_stream.seek(state.countPosition);
-    memory_stream.w_u32(state.objectCount);
-    memory_stream.seek(last_position);
-
-    memory_stream.close_chunk();
-    state.open = false;
-
-    return true;
 }
 
 CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
@@ -401,8 +136,9 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, N
     packet.r_begin(u_id);
     R_ASSERT2(M_SPAWN == u_id, "Invalid packet ID (!= M_SPAWN)");
 
-    string64 s_name;
-    packet.r_stringZ(s_name);
+    shared_str section;
+    packet.r_stringZ(section);
+    const pcstr s_name = section.c_str();
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
     {
@@ -470,7 +206,7 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, N
     return tpALifeDynamicObject;
 }
 
-void CALifeObjectRegistry::load(IReader& file_stream)
+u32 CALifeObjectRegistry::load(IReader& file_stream)
 {
     Msg("* Loading objects...");
     R_ASSERT2(file_stream.find_chunk(OBJECT_CHUNK_DATA), "Can't find chunk OBJECT_CHUNK_DATA!");
@@ -480,7 +216,8 @@ void CALifeObjectRegistry::load(IReader& file_stream)
     for (auto& typeWords : m_saveExtensionObjectTypes)
         typeWords.fill(0);
 
-    u32 count = file_stream.r_u32();
+    const u32 count = file_stream.r_u32();
+    u32 left_out = 0;
     // Reuse one packet to avoid clearing 16 KiB for every loaded object.
     NET_Packet loadPacket;
     XmsGame::ResetSkippedObjects();
@@ -489,9 +226,47 @@ void CALifeObjectRegistry::load(IReader& file_stream)
         CSE_ALifeDynamicObject* object = get_object(file_stream, loadPacket);
         if (object)
             add(object);
+        else
+            ++left_out;
     }
 
     if (const u32 skipped = XmsGame::SkippedObjectCount())
         Msg("! XMS: %u of %u saved object(s) skipped (their modules are not installed)", skipped, count);
-    Msg("* %d objects are successfully loaded", count - XmsGame::SkippedObjectCount());
+    Msg("* %u objects are successfully loaded", count - left_out);
+    return left_out;
+}
+
+u32 CALifeObjectRegistry::remove_orphans()
+{
+    // Parent and child.
+    xr_vector<std::pair<ALife::_OBJECT_ID, ALife::_OBJECT_ID>> held;
+    xr_vector<ALife::_OBJECT_ID> orphans;
+    for (const auto& [id, object] : m_objects)
+    {
+        const ALife::_OBJECT_ID parent = object->ID_Parent;
+        if (parent == ALife::_OBJECT_ID(-1))
+            continue;
+        if (m_objectIndex[parent])
+            held.emplace_back(parent, id);
+        else
+            orphans.push_back(id);
+    }
+    if (orphans.empty())
+        return 0;
+
+    std::sort(held.begin(), held.end());
+    for (size_t i = 0; i < orphans.size(); ++i)
+    {
+        const ALife::_OBJECT_ID parent = orphans[i];
+        for (auto it = std::lower_bound(held.begin(), held.end(), std::pair(parent, ALife::_OBJECT_ID(0)));
+             it != held.end() && it->first == parent; ++it)
+            orphans.push_back(it->second);
+    }
+    for (const ALife::_OBJECT_ID id : orphans)
+    {
+        CSE_Abstract* object = m_objectIndex[id];
+        remove(id);
+        F_entity_Destroy(object);
+    }
+    return u32(orphans.size());
 }

@@ -15,27 +15,6 @@ constexpr bool IsSaved =
 
 // The actor's log grows for as long as a game is played and is written whole into every save.
 constexpr size_t MaxLoadedNews = 1000;
-
-// Answers false when there is no registry of that number left to save.
-bool SaveRegistry(CALifeRegistryContainer& container, IWriter& writer, const u32 number)
-{
-    u32 index = 0;
-    return container.AnyOf([&]<typename Registry>(Registry& registry) {
-        if constexpr (IsSaved<Registry>)
-        {
-            if (index++ == number)
-            {
-                // XMS: the quest tasks of a module are the module's data, kept out of .scop
-                if constexpr (std::is_same_v<Registry, CGameTaskRegistry>)
-                    XmsSaves::SaveTaskRegistry(registry, writer);
-                else
-                    registry.Registry::save(writer);
-                return true;
-            }
-        }
-        return false;
-    });
-}
 } // namespace
 
 void CALifeRegistryContainer::forget(const u16 id, const bool had_relations)
@@ -88,42 +67,14 @@ void CALifeRegistryContainer::load(IReader& file_stream)
 
 void CALifeRegistryContainer::save(IWriter& memory_stream)
 {
-    SaveState state;
-    begin_save(memory_stream, state);
-    while (!continue_save(memory_stream, state, flt_max))
-    {
-    }
-}
-
-void CALifeRegistryContainer::begin_save(IWriter& memory_stream, SaveState& state)
-{
-    state = {};
     memory_stream.open_chunk(REGISTRY_CHUNK_DATA);
-    state.initialized = true;
-}
-
-bool CALifeRegistryContainer::continue_save(IWriter& memory_stream, SaveState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
+    AnyOf([&]<typename Registry>(Registry& registry) {
+        // XMS: the quest tasks of a module are the module's data, kept out of .scop
+        if constexpr (std::is_same_v<Registry, CGameTaskRegistry>)
+            XmsSaves::SaveTaskRegistry(registry, memory_stream);
+        else if constexpr (IsSaved<Registry>)
+            registry.Registry::save(memory_stream);
         return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.f))
-        return false;
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    while (SaveRegistry(*this, memory_stream, state.phase))
-    {
-        ++state.phase;
-        if (!unlimitedBudget && budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-            return false;
-    }
-
+    });
     memory_stream.close_chunk();
-    state.completed = true;
-    return true;
 }

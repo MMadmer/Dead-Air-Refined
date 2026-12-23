@@ -133,6 +133,8 @@ class CDaFireEffect final : public CParticleEffect
     };
 
     const SDaFirePreset* m_preset{};
+    bool m_playing{};
+    bool m_stopping{};          // stopped, and going out
     float m_time{};
     float m_dying{};            // 0 while burning; seconds since the deferred stop otherwise
     Fvector m_wind{};           // wind at the flame, m/s, shelter applied
@@ -182,7 +184,7 @@ class CDaFireEffect final : public CParticleEffect
     float dying_end() const;
     float wind_speed() const;
     void update_smoke(float dt, const Fvector& from, bool born);
-    void render_smoke(CBackend& cmd_list);
+    void render_smoke(CBackend& cmd_list, float fade);
 
 public:
     // Both out of line: the fluid grid behind the unique_ptr is a complete type only here.
@@ -196,6 +198,7 @@ public:
     void OnDeviceDestroy() override;
     void Play() override;
     void Stop(BOOL bDefferedStop = TRUE) override;
+    BOOL IsPlaying() override { return m_playing; }
     float GetTimeLimit() override { return m_preset && m_preset->blast ? m_preset->bl_duration : -1.f; }
     u32 ParticlesCount() override { return u32(m_puffs.size()); }
 };

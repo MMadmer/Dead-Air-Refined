@@ -1,0 +1,119 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "stdafx.h"
+
+#include "SoundCache.h"
+#include "SoundFile.h"
+#include "SoundRender_Source.h"
+
+namespace
+{
+// Sixteen bits hide their steps behind a noise of one step (a triangular dither): half the memory of floats, and what
+// is left of the error is a hiss at -93 dB instead of a rasp on every tail.
+void to_16_bits(std::span<const float> from, s16* to)
+{
+    u32 state = 0x9e3779b9u;
+    const auto random = [&state] {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return float(state >> 8) * (1.f / 16777216.f);
+    };
+    for (const float sample : from)
+        *to++ = s16(std::clamp(std::floor(sample * 32767.f + random() - random() + .5f), -32768.f, 32767.f));
+}
+} // namespace
+
+bool SoundCache::takes(const CSoundRender_Source& source) { return source.length_sec() <= LONGEST; }
+
+void SoundCache::acquire(CSoundRender_Source& source)
+{
+    SoundSample& sample = source.sample;
+    sample.used = m_update;
+    ++sample.voices;
+
+    if (sample.state.load(std::memory_order_relaxed) != SoundSample::Absent)
+    {
+        ++m_hits;
+        return;
+    }
+    ++m_misses;
+    sample.state.store(SoundSample::Decoding, std::memory_order_relaxed);
+    m_listed.push_back(&source);
+    sample.job.start([this, &source] { decode(source); });
+}
+
+void SoundCache::release(CSoundRender_Source& source)
+{
+    VERIFY(source.sample.voices);
+    --source.sample.voices;
+}
+
+void SoundCache::decode(CSoundRender_Source& source)
+{
+    SoundSample& sample = source.sample;
+    const u32 count = source.header().frames * source.header().channels;
+    xr_vector<float> samples(count);
+    SoundFile file;
+    if (!file.open(source.path()) || !file.read(samples.data(), source.header().frames))
+    {
+        sample.state.store(SoundSample::Failed, std::memory_order_release);
+        return;
+    }
+    xr_vector<s16> narrow(count);
+    to_16_bits(samples, narrow.data());
+
+    sample.bytes = count * sizeof(s16);
+    alGenBuffers(1, &sample.buffer);
+    alBufferData(sample.buffer, source.header().channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16, narrow.data(),
+        ALsizei(sample.bytes), ALsizei(source.header().rate));
+    m_bytes.fetch_add(sample.bytes, std::memory_order_relaxed);
+    sample.state.store(SoundSample::Ready, std::memory_order_release);
+}
+
+void SoundCache::update(u64 budget)
+{
+    ++m_update;
+    // The oldest go until a tenth of the budget is free, not one at every update.
+    u64 bytes = m_bytes.load(std::memory_order_relaxed);
+    if (bytes <= budget)
+        return;
+    std::ranges::sort(m_listed, std::ranges::greater(), [](const CSoundRender_Source* source) { return source->sample.used; });
+    for (size_t i = m_listed.size(); i-- && bytes > budget / 10 * 9;)
+    {
+        CSoundRender_Source& source = *m_listed[i];
+        if (source.sample.voices || source.sample.job.busy())
+            continue;
+        bytes -= source.sample.bytes;
+        ++m_evicted;
+        forget(source);
+        m_listed.erase(m_listed.begin() + i);
+    }
+}
+
+void SoundCache::forget(CSoundRender_Source& source)
+{
+    SoundSample& sample = source.sample;
+    if (sample.buffer)
+        alDeleteBuffers(1, &sample.buffer);
+    m_bytes.fetch_sub(sample.bytes, std::memory_order_relaxed);
+    sample.buffer = 0;
+    sample.bytes = 0;
+    sample.state.store(SoundSample::Absent, std::memory_order_release);
+}
+
+void SoundCache::clear()
+{
+    for (CSoundRender_Source* source : m_listed)
+    {
+        source->sample.job.wait();
+        forget(*source);
+    }
+    m_listed.clear();
+}
+
+SoundCache::Counters SoundCache::counters() const
+{
+    return { m_hits, m_misses, m_evicted, u32(m_listed.size()), m_bytes.load(std::memory_order_relaxed) };
+}

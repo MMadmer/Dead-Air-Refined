@@ -16,6 +16,8 @@ target_sources_grouped(
     Animation/SkeletonMotionDefs.hpp
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/PosePhase.cpp
+    Animation/PosePhase.h
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
 )
@@ -471,7 +473,6 @@ target_include_directories(xrCore
 
 target_include_directories(xrCore SYSTEM PUBLIC
     "${XRAY_SDK_INCLUDE_DIR}"
-    "${XRAY_SDK_INCLUDE_DIR}/AL"
 )
 
 target_link_libraries(xrCore

@@ -1560,7 +1560,7 @@ void CCustomZone::GoDisabledState()
         exit_Zone(*it);
 
     m_ObjectInfoMap.clear();
-    feel_touch.clear();
+    feel_touch_clear();
 }
 
 void CCustomZone::GoEnabledState()

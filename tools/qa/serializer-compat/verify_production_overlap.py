@@ -43,7 +43,7 @@ def main() -> int:
     require(source, "ioPreparation.main_temp_durable()")
     require(source, "completed = AsyncSaveIoPreparation{};")
     require(source, "CopyFileExA(source, destination, nullptr, nullptr, nullptr, COPY_FILE_NO_BUFFERING)")
-    require(source, "if (!bufferingRequired || !CopyFileA(source, destination, FALSE))")
+    require(source, "if (!copied && (!bufferingRequired || !CopyFileA(source, destination, FALSE)))")
 
     marker_write = require(
         source,

@@ -8,7 +8,7 @@ the ice and the deformers. The renderer side (the snow grid, the full-screen sno
 
 Code: `src/xrEngine/da_snow_field.{h,cpp}` (storage, frame, precipitation, CPU replica, QA commands),
 `src/xrGame/da_snow_bake.cpp` (the level bake), `src/xrGame/da_snow_deformers.cpp` (stamps),
-`src/xrEngine/Rain.{h,cpp}` + `src/Layers/Vulkan/Render/dxRainRender.cpp` (snowfall), `shaders/r3/water.ps` (ice).
+`src/Layers/Vulkan/Render/da_rain_sheet.cpp` (snowfall), `shaders/r3/water.ps` (ice).
 
 ## The level bake
 
@@ -135,7 +135,7 @@ Everything the rain drives follows the liquid share:
 |---|---|
 | rain rate, fog | `rain_rate_mmh = 25 d^1.5 liquid`; snow thickens the haze: `ext += 2.5 S^0.7` (S mm/h w.e.) |
 | published wetness | `env::frame().weather`: `wetness` = authored wetness x liquid (the wet look, the rain map); `snow` = max(authored, snow rate) |
-| rain sheet | each item is born a drop or a flake by the liquid share |
+| rain sheet | divided between streaks and flakes by the liquid share |
 | rain bed sound | x liquid (snowfall is silent) |
 | visor | (liquid + 0.3 snow) x sky cover |
 | crowns | none from flakes, none on snow, a crown on ice instead of a ring |
@@ -146,12 +146,12 @@ Everything the rain drives follows the liquid share:
 
 ## Snowfall
 
-The snow mode of the rain sheet (`CEffect_Rain`, `dxRainRender`): a flake sinks at 0.6-1.5 m/s and moves with
+The flakes of the sheet (WEATHER.md, "What falls"): a flake sinks at 0.6-1.5 m/s and moves with
 the whole wind (slant `atan(wind / fall)`, capped at 75 degrees), swings 5-20 cm round its line at 1-3 rad/s,
-is born in a 14 m column through the same shelter ray as the drops (no snow indoors or under roofs, crowns let
-it through), and lands without a crown or a sound. Flakes land in the inner 60 % of the sheet's disc (past some 8 m one is under a pixel) and are camera-facing
-quads of 2-4.5 cm, wound as the streaks are (the pass culls back faces), drawn by
-`da_rain_flake.ps` (`effects_rain_flake.s`): a soft disc with a denser core, lit like the streaks with ice's
+is born in a 14 m column under the same map of the sky as the drops (no snow indoors or under roofs, crowns let
+it through), and lands without a crown or a sound. Flakes keep to the inner 60 % of the sheet's disc (past some 8 m
+one is under a pixel) and are camera-facing quads of 2-4.5 cm (`da_rain_flake.vs`), drawn by
+`da_rain_flake.ps`: a soft disc with a denser core, lit like the streaks with ice's
 forward scatter, fogged and soft against the scene - no texture asset. The count follows the heavier of the
 rain and snow rates on the same `r__rain_quality` ladder.
 

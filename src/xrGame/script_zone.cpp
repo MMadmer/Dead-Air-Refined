@@ -24,7 +24,7 @@ CScriptZone::~CScriptZone() {}
 void CScriptZone::reinit() { inherited::reinit(); }
 bool CScriptZone::net_Spawn(CSE_Abstract* DC)
 {
-    feel_touch.clear();
+    feel_touch_clear();
 
     if (!inherited::net_Spawn(DC))
         return (FALSE);
@@ -68,8 +68,7 @@ void CScriptZone::net_Relcase(IGameObject* O)
     if (!l_tpGameObject)
         return;
 
-    xr_vector<IGameObject*>::iterator I = std::find(feel_touch.begin(), feel_touch.end(), O);
-    if (I != feel_touch.end())
+    if (std::find(feel_touch.begin(), feel_touch.end(), O) != feel_touch.end())
     {
         callback(GameObject::eZoneExit)(lua_game_object(), l_tpGameObject->lua_game_object());
     }
@@ -115,10 +114,8 @@ void CScriptZone::OnRender()
 
 bool CScriptZone::active_contact(u16 id) const
 {
-    xr_vector<IGameObject*>::const_iterator I = feel_touch.begin();
-    xr_vector<IGameObject*>::const_iterator E = feel_touch.end();
-    for (; I != E; ++I)
-        if ((*I)->ID() == id)
+    for (IGameObject* object : feel_touch)
+        if (object->ID() == id)
             return (true);
     return (false);
 }
