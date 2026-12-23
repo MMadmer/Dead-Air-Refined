@@ -30,12 +30,21 @@ struct out_bloom
 	float4 hist : SV_Target1;
 };
 
-// combine_1's curve, x (1 + x / W^2) / (1 + x) (tonemap(), the grade aside), solved for x.
-float3 da_bloom_untonemap(float3 t)
+// combine_1's curve (common_functions.h tonemap), x (1 + x / W^2) / (1 + x), solved for x. The scene holds 1 at most,
+// where x is W.
+float3 da_bloom_uncurve(float3 t)
 {
 	const float w2 = da_bloom_src.w * da_bloom_src.w;
-	const float3 b = 1.0f - min(t, 0.999f);
-	return 0.5f * w2 * (sqrt(b * b + 4.0f * (1.0f - b) / w2) - b);
+	const float3 b = 1.0f - t;
+	return 0.5f * w2 * (sqrt(b * b + 4.0f * t / w2) - b);
+}
+
+// The light behind a toned colour. The curve runs on the luminance and keeps the hue, by the share of
+// da_tonemap_params.z; the grade is left as it is, because what the forward passes draw is mostly not graded.
+float3 da_bloom_untonemap(float3 t)
+{
+	const float l = dot(t, float3(0.2126f, 0.7152f, 0.0722f));
+	return lerp(da_bloom_uncurve(t), t * (da_bloom_uncurve(l.xxx).x / max(l, 1e-4f)), saturate(da_tonemap_params.z));
 }
 
 float3 da_bloom_light(float2 uv)

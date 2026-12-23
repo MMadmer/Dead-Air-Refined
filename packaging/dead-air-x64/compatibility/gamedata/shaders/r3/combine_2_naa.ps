@@ -9,9 +9,6 @@ uniform float4		screen_res;
 uniform float4 		e_barrier;	// x=norm(.8f), y=depth(.1f), z=clr
 uniform float4 		e_weights;	// x=norm, y=depth, z=clr
 uniform float4 		e_kernel;	// x=norm, y=depth, z=clr
-// x = 1/gamma, y = brightness/2, z = contrast/2, w = 1 when the hardware ramp is dead
-// (windowed/borderless) and the sliders have to act here instead.
-uniform float4		da_gamma;
 #define MAXCOF		7.h
 #define EPSDEPTH	0.001h
 
@@ -20,23 +17,16 @@ uniform float4		da_gamma;
 // every declaration of that name in anything included after it - and the wind core under
 // the water optics has one.
 #include "da_water_under.h"
-#include "sweetfx.h"
+#include "da_display.h"
 #include "blur.h"
 #include "da_mblur.h"
-#include "da_bloom.h"
-#include "da_display.h"
 #include "da_menu_blur.h"
-#include "da_local_exposure.h"
-#include "da_night_vision.h"
 #include "dof.h"
 #include "grain.h"
 #include "visor.h"
 // visordrops.h is the base game's: a fixed lattice of cells with a hash threshold, no clock and
 // no memory. What replaces it keeps a field of the water itself (da_visor_drops.ps) and this
 // header is the optics of looking through it.
-// The visor's water is laid over the toned frame (ACESFilm below), through the night vision's tube while one is worn.
-float3 da_display_tone(float3 c) { return ACESFilm(da_nv0.x > 0.0f ? lerp(c, da_nv_phosphor(c), da_nv0.x) : c); }
-#define DA_VISOR_TONE(x) da_display_tone(x)
 #include "da_visor.h"
 
 // Contrast-adaptive sharpening after the native temporal pass, the way DOOM Eternal sharpens its TAA (AMD's RCAS):
@@ -152,7 +142,7 @@ c2_out main( v2p_aa_AA I )
 
 	center = da_nv_uv(center);
 
-	float3 sceneColor = s_image.Sample(smp_rtlinear, center).rgb;
+	float3 sceneColor = da_display_scene(s_image.Sample(smp_rtlinear, center).rgb);
 #ifndef USE_MSAA
 	sceneColor = da_mblur_gather( s_image, center, sceneColor, I.Tex0 * da_mblur_size.xy );
 #endif
@@ -196,21 +186,7 @@ c2_out main( v2p_aa_AA I )
 	[branch] if (da_menu_blur.x > 0.001f)
 		img = lerp(img, da_menu_blurred(s_image, center), da_menu_blur.x);
 
-	img = da_local_exposure(img, center);
-
-	// Before the tone curve, which rolls the halo off with the light it surrounds instead of clipping it.
-	[branch] if (da_nv0.x > 0.0f)
-	{
-		img = da_night_vision(img, glow, I.Tex0);
-		glow *= 1.0f - da_nv0.x;
-	}
-	else
-		img += glow;
-
-	img = ACESFilm(img);
-
-	if (vibrance.x != 0)
-		img = Vibrance(img, vibrance+1);
+	img = da_display(img, glow, center, I.Tex0);
 
 	// Dirt on the visor glowing round bright light. It is a mask's, so it exists only while there
 	// is glass in front of the eye (lensdirt.y, from the engine). The texture is square and the
@@ -267,18 +243,7 @@ c2_out main( v2p_aa_AA I )
 	[branch] if ( uw > 0.0h && uw_tier >= 4 )
 		final.rgb = da_uw_vignette( final.rgb, I.Tex0, uw );
 
-	// Gamma / brightness / contrast in the shader, same curve the engine builds for the
-	// hardware ramp (CGammaControl::GenLUT) - so the sliders match what they produced on the
-	// original DX9 build. Applied only when the ramp is not doing the job (da_gamma.w),
-	// i.e. windowed/borderless; at 1/1/1 it reduces exactly to the identity.
-	[branch] if ( da_gamma.w > 0.5h )
-	{
-		const float B = da_gamma.y;
-		const float C = da_gamma.z;
-		float3 v = pow(max(final.rgb, 0.0h), da_gamma.x);
-		final.rgb = (C + 0.5h) * v + (B - 0.5h) * 0.5h - C * 0.5h + 0.25h;
-	}
-
+	final.rgb = da_display_gamma(final.rgb);
 	final.rgb = da_display_dither(final.rgb, I.Tex0 * screen_res.xy);
 	res.Color = final;
 

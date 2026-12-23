@@ -3,9 +3,9 @@
 #define DA_NIGHT_VISION_H
 
 // The night vision (xrEngine/NightVision.h). The amplification is not here: it is in the exposure
-// (bloom_luminance_3.ps), so the dark of the scene is lifted before the first tone curve and its 8-bit target, and the
+// (bloom_luminance_3.ps), so the dark of the scene is lifted before the first tone curve and the scene's target, and the
 // exposure meter is the tube's automatic brightness control. This is the tube: what the phosphor screen makes of the
-// amplified light - its colour, its ceiling, its grain and its edges. Called by both combine_2 before the display curve.
+// amplified light - its colour, its ceiling, its grain and its edges. Called by da_display.h before the film curve.
 
 uniform float4 da_nv0; // x - level (0 off), y - the brightest the phosphor gets, z - noise, w - vignette
 uniform float4 da_nv1; // rgb - tint of luminance one, a - the share of the scene's own colour

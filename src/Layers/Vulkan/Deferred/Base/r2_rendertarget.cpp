@@ -359,7 +359,7 @@ CRenderTarget::CRenderTarget()
         // Scene-grab target for water SSLR ("$user$ssr", bound to s_image by effects_water.s).
         // ALWAYS single-sampled: with MSAA off the lit frame is CopyResource'd into it, with
         // MSAA on it is ResolveSubresource'd - both require a non-MSAA destination.
-        rt_SSR.create(r2_RT_SSR, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_SSR.create(r2_RT_SSR, w, h, kSceneFormat, 1);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and
         // the ripple boundaries all need. It is NOT a render target - nothing draws into it - so
@@ -419,9 +419,9 @@ CRenderTarget::CRenderTarget()
         rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
 
         // generic(LDR) RTs
-        rt_Generic_0.create(r2_RT_generic0, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Generic_0.create(r2_RT_generic0, w, h, kSceneFormat, 1);
         rt_Generic_1.create(r2_RT_generic1, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_Generic.create(r2_RT_generic, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Generic.create(r2_RT_generic, w, h, kSceneFormat, 1);
         // 3D PDA UI target is created LAZILY in BeforeWorldRender on first demand: a full
         // device-size RGBA8 (~14.7 MB at 1440p) that only 3D-PDA-capable installs ever
         // sample must not tax everyone else. Full device size on purpose - the UI canvas,
@@ -434,19 +434,18 @@ CRenderTarget::CRenderTarget()
         // it to tell first-person pixels apart (see da_hud_light.h).
         if (!options.msaa)
             rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
-        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A8R8G8B8, 1);
+        // Wide gradients added to the scene, with a mask in the alpha.
+        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A16B16G16R16, 1);
+        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A16B16G16R16, 1);
+        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A16B16G16R16, 1);
         // The SMAA working targets are made by its first pass (phase_smaa): another antialiasing spends no memory on them.
-        // Camera-TAA history pair, 10-bit: with the 0.12 update gain of the resolve an 8-bit
-        // history rounds away every correction under ~4/255 and never converges back to the
-        // sharp frame once the camera stops. The resolve writes rt_taa_resolve as its second
-        // target next to the RGBA8 frame and the copy into rt_taa_history is format-exact.
+        // The TAA's history pair, 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away
+        // every correction under 8/1023, so it never converges back to the sharp frame once the camera stops.
         // The pass reads the deferred position as a plain 2D surface, so not under MSAA.
         if (!RImplementation.o.msaa)
         {
-            rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A2B10G10R10, 1);
-            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A2B10G10R10, 1);
+            rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
+            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
         }
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
@@ -480,7 +479,7 @@ CRenderTarget::CRenderTarget()
         }
         else
         {
-            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
+            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, kSceneFormat, SampleCount);
             rt_Generic_1_r.create(r2_RT_generic1_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
         }
         //	Igor: for volumetric lights

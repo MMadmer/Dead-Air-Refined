@@ -39,8 +39,9 @@ sl::DLSSOptions dlss_options(int quality, u32 displayW, u32 displayH)
     options.mode = dlss_mode(quality);
     options.outputWidth = displayW;
     options.outputHeight = displayH;
-    // Tonemapped RGBA8: no HDR; exposure 1 comes through the tagged exposure texture.
-    options.colorBuffersHDR = sl::Boolean::eFalse;
+    // The scene before the display's curve (CRenderTarget::kSceneFormat), nearer to light than to a display's codes: DLSS'
+    // other mode expects a finished picture and works in eight bits. Exposure 1 comes through the tagged exposure texture.
+    options.colorBuffersHDR = sl::Boolean::eTrue;
     options.preExposure = 1.f;
     options.exposureScale = 1.f;
     options.useAutoExposure = sl::Boolean::eFalse;
@@ -59,7 +60,7 @@ class dlss_upscaler final : public IUpscaler
     std::atomic<bool> m_evaluated{};
     // An evaluate failed: the next Dispatch says so, a frame late.
     std::atomic<bool> m_failed{};
-    // 1x1 R32F holding 1.0: the input is tonemapped. Without an exposure texture DLSS runs its own
+    // 1x1 R32F holding 1.0: the input is exposed already. Without an exposure texture DLSS runs its own
     // auto-exposure, and one black first frame (a renderer reset) left it at NaN for good - the
     // output stayed black until the feature was created again.
     gvk::Texture2D* m_exposure{};

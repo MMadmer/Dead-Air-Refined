@@ -13,10 +13,9 @@
 // frame's clip space. Both are unjittered; the G-buffer position already has the jitter taken
 // out (pos_decompression_params), so the jitter is added back to land on the history's grid.
 //
-// Two outputs: the frame the rest of the chain reads (RGBA8 rt_Generic) and the history
-// for the next frame (10-bit rt_taa_resolve). The history needs more than 8 bits: with
-// the 0.12 update gain an 8-bit target rounds away every correction under ~4/255, so the
-// softness picked up while the camera moved never converged back once it stopped.
+// Two outputs: the frame the rest of the chain reads (rt_Generic) and the history for the next
+// frame (rt_taa_resolve), which holds more bits: with an update gain of 0.06 the frame's ten round
+// away every correction under 8/1023, and a softness picked up while the camera moved would stay.
 
 Texture2D s_taa_history;
 // NDC(current) - NDC(previous), unjittered, y up (the velocity pass's target).

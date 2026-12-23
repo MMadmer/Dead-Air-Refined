@@ -51,7 +51,11 @@ public:
     //
     ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
-    ref_rt rt_Generic_0; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
+    // The scene between combine_1's tone curve and the display's (da_display.h): rt_Generic_0, rt_Generic, rt_SSR. Ten
+    // bits a channel, because the curve after them is up to 1.8 steep and eight reached two thirds of the display's
+    // codes. A normalised format, because it holds every blended source to 1 as the content's effects expect.
+    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A2B10G10R10;
+    ref_rt rt_Generic_0; // 32bit		(r,g,b)					// post-process, intermidiate results, etc.
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.

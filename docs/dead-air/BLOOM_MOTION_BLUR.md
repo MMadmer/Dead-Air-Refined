@@ -16,7 +16,8 @@ The pyramid (`r4_rendertarget_phase_da_bloom.cpp`, `da_bloom*.ps`, `blender_da_b
 
 - **Light:** combine_1's second target (the exposed HDR, up to 7) plus what the forward passes added after it -
   fire, muzzle flashes, glowing particles, reflections, volumetric light: the finished scene against the opaque
-  grab (`$user$ssr`), both taken back through combine_1's tone curve.
+  grab (`$user$ssr`), both taken back through combine_1's tone curve, on the luminance and keeping the hue as the curve
+  does (`da_tonemap_params.z`).
 - **Bright pass** at half the render size: DOOM's 13-texel downsample (centre and four taps turned 30 degrees),
   each tap weighed down by its brightness (Karis) so one firefly cannot light a texel, then DOOM's soft knee
   `c * smoothstep(0, 1, (max(c) - threshold) / knee)`.
