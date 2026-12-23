@@ -2844,7 +2844,7 @@ void da_grass_frame_latch()
             L.sun.set(0.f, 1.f, 0.f);
         L.sun.normalize();
     }
-    const float now = Device.fTimeGlobal;
+    const float now = Device.clock.waves[0];
     L.time_prev = continuous ? L.time : now;
     L.time = now;
     L.motion = da_motion_vectors_active() || ps_r__motion_vectors;

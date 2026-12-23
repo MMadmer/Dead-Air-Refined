@@ -13,7 +13,7 @@ struct da_wind_frame
     Fmatrix wm_pos[2]{}; // the wind motor rows, untransposed, as CEnvironment packs them
     Fmatrix wm_par[2]{};
     float wm_active{}; // live motor rows
-    float time{}; // timers.x, Device.fTimeGlobal (the water's bob)
+    float time{}; // timers.x (the water's bob)
 };
 
 // The previous frame's wind. This frame's on a history reset and after a frame that drew

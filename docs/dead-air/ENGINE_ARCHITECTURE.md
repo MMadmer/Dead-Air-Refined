@@ -73,6 +73,11 @@ between them stop the start with both names.
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
 | End | destroyed objects are freed, queues are swapped |
 
+The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
+computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
+clock. The `timers` of a shader are its `waves`: they begin again every 14,200 seconds, where sines and scrolls pass
+unseen, so the tenth hour of a session moves like the first.
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -81,17 +86,17 @@ low priority that a frame never waits for. A task is named, is referred to by a 
 continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
 Lua runs on the thread that owns it.
 
-## 5. The contracts of moving things
-
-`src/Common/world`, headers only, no classes of the game:
-
-- `BodyFrame` - position, up, forward, velocity and what the body stands on. The default is a walker on the ground, and
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
 out the same every time is drawn from a `RandomStream` with a seed of its own, and what already grew from a seed in a
 released game - grass, the sway of a shot, the order of weathers, tables of noise - stays on `LegacyRandom`. The C
 library's `rand` is used by nothing.
 
+## 5. The contracts of moving things
+
+`src/Common/world`, headers only, no classes of the game:
+
+- `BodyFrame` - position, up, forward, velocity and what the body stands on. The default is a walker on the ground, and
   its numbers are the old ones.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.

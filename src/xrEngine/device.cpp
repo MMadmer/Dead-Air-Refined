@@ -662,13 +662,12 @@ void CRenderDevice::FrameMove()
         CTimerBase::FrameClockStop();
 
     {
-        static u32 continual_prev = TimerMM.GetElapsed_ms() - app_inactive_time;
-        const u32 continual_now = TimerMM.GetElapsed_ms() - app_inactive_time;
-        fTimeDeltaUnscaled = std::clamp(float(continual_now - continual_prev) * 0.001f, EPS_S + EPS_S, 0.25f);
+        const s64 real_before = clock.realUs;
+        clock.realUs = TimerMM.GetElapsed_us() - s64(app_inactive_time) * 1000;
+        fTimeDeltaUnscaled = std::clamp(float(clock.realUs - real_before) * 1e-6f, EPS_S + EPS_S, 0.25f);
         if (frame_clock)
             fTimeDeltaUnscaled = g_frame_clock_dt;
-        continual_prev = continual_now;
-        dwTimeContinual = continual_now;
+        dwTimeContinual = u32(clock.realUs / 1000);
     }
 
     fTimeDeltaReal = Timer.GetElapsed_sec();
@@ -679,9 +678,7 @@ void CRenderDevice::FrameMove()
     if (psDeviceFlags.test(rsConstantFPS))
     {
         fTimeDelta = 0.033f;
-        fTimeGlobal += 0.033f;
-        dwTimeDelta = 33;
-        dwTimeGlobal += 33;
+        clock.simulate(clock.simUs + 33'000);
     }
     else
     {
@@ -693,11 +690,12 @@ void CRenderDevice::FrameMove()
             fTimeDelta = frame_clock ? fTimeDeltaReal : 0.1f * fTimeDelta + 0.9f * fTimeDeltaReal; // smooth random system activity - worst case ~7% error
             clamp(fTimeDelta, EPS_S + EPS_S, .1f); // limit to 10fps minimum
         }
-        fTimeGlobal = TimerGlobal.GetElapsed_sec();
-        const u32 _old_global = dwTimeGlobal;
-        dwTimeGlobal = TimerGlobal.GetElapsed_ms();
-        dwTimeDelta = dwTimeGlobal - _old_global;
+        clock.simulate(TimerGlobal.GetElapsed_us());
     }
+    const u32 time_before = dwTimeGlobal;
+    fTimeGlobal = float(clock.simSeconds);
+    dwTimeGlobal = u32(clock.simUs / 1000);
+    dwTimeDelta = dwTimeGlobal - time_before;
     // Wall clock: with time_factor 20 the console's key repeat used to type twenty characters
     // per press, because ImGui paces repeats on this delta.
     ImGui::GetIO().DeltaTime = fTimeDeltaUnscaled;

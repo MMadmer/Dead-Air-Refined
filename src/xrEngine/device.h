@@ -8,6 +8,7 @@
 
 #include "pure.h"
 
+#include "xrCore/FrameClock.h"
 #include "xrCore/FTimer.h"
 #include "Stats.h"
 #include "xrCommon/xr_list.h"
@@ -140,6 +141,7 @@ public:
     // Wall-clock frame delta. fTimeDeltaReal comes off the game timer and follows time_factor;
     // input repeat and UI animation must not.
     float fTimeDeltaUnscaled{};
+    FrameClock clock; // the four below follow from it
     float fTimeGlobal{};
     u32 dwTimeDelta{};
     u32 dwTimeGlobal{};

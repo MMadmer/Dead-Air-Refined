@@ -258,6 +258,7 @@ target_sources_grouped(
     FILES
     cdecl_cast.hpp
     FTimer.cpp
+    FrameClock.h
     FTimer.h
     xr_shortcut.h
     xrCore.cpp
@@ -341,8 +342,8 @@ target_sources_grouped(
     Math/matrix.cpp
     Math/normalize.cpp
     Math/quaternion.cpp
-    Math/vector.cpp
     Math/Random.cpp
+    Math/vector.cpp
     Math/vector3d_ext.cpp
     Math/Random32.hpp
 )

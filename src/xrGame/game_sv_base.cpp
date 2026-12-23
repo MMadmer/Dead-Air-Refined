@@ -205,7 +205,7 @@ ALife::_TIME_ID game_sv_GameState::GetGameTime() const
 {
     if (simulated())
         return ai().alife().time_manager().game_time();
-    return m_start_game_time + ALife::_TIME_ID(m_time_factor * float(Level().timeServer() - m_clock_start));
+    return m_start_game_time + ALife::_TIME_ID(double(m_time_factor) * double(Level().timeServer() - m_clock_start));
 }
 
 float game_sv_GameState::GetGameTimeFactor() const

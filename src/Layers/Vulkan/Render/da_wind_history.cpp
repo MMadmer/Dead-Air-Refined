@@ -28,7 +28,7 @@ wind_history g_da_wind_history;
 da_wind_frame da_wind_capture()
 {
     da_wind_frame f;
-    f.time = Device.fTimeGlobal;
+    f.time = Device.clock.waves[0];
     if (!g_pGamePersistent)
         return f;
     const auto& env = g_pGamePersistent->Environment();
