@@ -13,7 +13,7 @@
 #include "xrEngine/Environment.h"
 #include "mt_config.h"
 
-#include "Include/xrRender/UIRender.h"
+#include "xrUICore/UIQuads.h"
 #include "Include/xrRender/Kinematics.h"
 
 #ifdef DEBUG
@@ -846,10 +846,7 @@ void CBulletManager::Render()
     if (m_BulletsRendered.empty())
         return;
 
-    u32 bullet_num = m_BulletsRendered.size();
-
-    GEnv.UIRender->StartPrimitive((u32)bullet_num * 12, IUIRender::ptTriList, IUIRender::pttLIT);
-
+    UIQuads quads;
     for (auto& sbullet : m_BulletsRendered)
     {
         SBullet* bullet = &sbullet;
@@ -896,15 +893,12 @@ void CBulletManager::Render()
         {
             bActor = (bullet->parent_id == Level().CurrentViewEntity()->ID());
         }
-        tracers.Render(
-            bullet->bullet_pos, center, tracer_direction, length, width, bullet->m_u8ColorID, bullet->speed, bActor);
+        tracers.Render(quads, bullet->bullet_pos, center, tracer_direction, length, width, bullet->m_u8ColorID,
+            bullet->speed, bActor);
     }
 
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
-    GEnv.UIRender->CacheSetXformWorld(Fidentity);
-    GEnv.UIRender->SetShader(*tracers.sh_Tracer);
-    GEnv.UIRender->FlushPrimitive();
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
+    GEnv.UIRender->SetWorld(Fidentity);
+    quads.Draw(tracers.sh_Tracer, IUIRender::pttLIT);
 }
 
 void CBulletManager::CommitRenderSet() // @ the end of frame

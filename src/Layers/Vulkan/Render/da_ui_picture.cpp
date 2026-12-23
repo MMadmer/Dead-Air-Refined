@@ -7,6 +7,7 @@
 
 #include "stdafx.h"
 #include "da_ui_picture.h"
+#include "dxUIRender.h"
 
 namespace xray::render
 {
@@ -99,6 +100,7 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
         targets.stagingHeight = sh;
     }
 
+    UIRenderImpl.Flush();
     auto* context = HW.get_context(CHW::IMM_CTX_ID);
     const gvk::Box box{ UINT(left), UINT(top), 0, UINT(right), UINT(bottom), 1 };
     for (u32 pass = 0; pass < 2; ++pass)
@@ -107,6 +109,7 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
         Target->u_setrt(RCache, w, h, targets.view, nullptr, nullptr, nullptr);
         RCache.ClearRT(targets.view, Fcolor(c, c, c, 0.f));
         draw();
+        UIRenderImpl.Flush();
         context->CopySubresourceRegion(targets.staging[pass], 0, 0, 0, 0, targets.target, 0, &box);
     }
     Target->u_setrt(RCache, w, h, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
