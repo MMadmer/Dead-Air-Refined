@@ -121,9 +121,8 @@ void CMincer::AffectPullAlife(CEntityAlive* EA, const Fvector& throw_in_dir, flo
     CActor* actor = smart_cast<CActor*>(EA);
     if (!actor || actor->GetfHealth() <= 0.10f)
     {
-        Fvector pos_in_bone_space;
-        pos_in_bone_space.set(0, 0, 0);
-        CreateHit(EA->ID(), ID(), throw_in_dir, power, 0, pos_in_bone_space, 0.0f, m_eHitTypeBlowout);
+        for (u32 step = 0; step < m_affect_steps; ++step)
+            CreateHit(EA->ID(), ID(), throw_in_dir, power, 0, zero_vel, 0.0f, m_eHitTypeBlowout);
     }
     inherited::AffectPullAlife(EA, throw_in_dir, dist);
 }

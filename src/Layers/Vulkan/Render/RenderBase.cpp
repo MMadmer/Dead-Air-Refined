@@ -64,12 +64,7 @@ void accumulate_backend_stats(CBackend::_stats& destination, const CBackend::_st
     accumulate_render_element(destination.r.s_details, source.r.s_details);
     accumulate_render_element(destination.r.s_ui, source.r.s_ui);
     accumulate_render_element(destination.r.s_dynamic, source.r.s_dynamic);
-    accumulate_render_element(destination.r.s_dynamic_sw, source.r.s_dynamic_sw);
     accumulate_render_element(destination.r.s_dynamic_inst, source.r.s_dynamic_inst);
-    accumulate_render_element(destination.r.s_dynamic_1B, source.r.s_dynamic_1B);
-    accumulate_render_element(destination.r.s_dynamic_2B, source.r.s_dynamic_2B);
-    accumulate_render_element(destination.r.s_dynamic_3B, source.r.s_dynamic_3B);
-    accumulate_render_element(destination.r.s_dynamic_4B, source.r.s_dynamic_4B);
 }
 } // namespace
 
@@ -286,6 +281,7 @@ void CRenderBase::Begin()
 
 void CRenderBase::Clear()
 {
+    UIRenderImpl.Flush();
     RCache.ClearZB(RCache.get_ZB(), 1.0f, 0);
     if (psDeviceFlags.test(rsClearBB))
     {
@@ -295,6 +291,7 @@ void CRenderBase::Clear()
 
 void CRenderBase::End()
 {
+    UIRenderImpl.Flush();
     get_imm_context().cmd_list.OnFrameEnd();
 
     // we're done with rendering
@@ -344,6 +341,7 @@ void CRenderBase::ResourcesDestroyNecessaryTextures()
 void CRenderBase::PrewarmPipelines() { HW.PrewarmPipelines(); }
 void CRenderBase::ClearTarget()
 {
+    UIRenderImpl.Flush();
     RCache.ClearRT(RCache.get_RT(), {}); // black
 }
 
@@ -407,11 +405,9 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
             font.OutNext("GPU frame:    n/a");
     }
     font.OutNext("Calc:         %2.2fms, %2.1f%%", BasicStats.Culling.result, PPP(BasicStats.Culling.result));
-    font.OutNext("Skeletons:    %2.2fms, %d", BasicStats.Animation.result, BasicStats.Animation.count);
     font.OutNext("Primitives:   %2.2fms, %2.1f%%", BasicStats.Primitives.result, PPP(BasicStats.Primitives.result));
     font.OutNext("Wait-L:       %2.2fms, %2.1f%%", BasicStats.Wait.result, PPP(BasicStats.Wait.result));
     font.OutNext("Wait-S:       %2.2fms, %2.1f%%", BasicStats.WaitS.result, PPP(BasicStats.WaitS.result));
-    font.OutNext("Skinning:     %2.2fms", BasicStats.Skinning.result);
     font.OutNext("DT_Vis/Cnt:   %2.2fms/%d", BasicStats.DetailVisibility.result, BasicStats.DetailCount);
     font.OutNext("DT_Render:    %2.2fms", BasicStats.DetailRender.result);
     font.OutNext("DT_Cache:     %2.2fms", BasicStats.DetailCache.result);
@@ -446,12 +442,7 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Flora:        %3.1f/%d", rcstats.r.s_flora.verts / 1024.f, rcstats.r.s_flora.dips);
     font.OutNext("- lods:       %3.1f/%d", rcstats.r.s_flora_lods.verts / 1024.f, rcstats.r.s_flora_lods.dips);
     font.OutNext("Dynamic:      %3.1f/%d", rcstats.r.s_dynamic.verts / 1024.f, rcstats.r.s_dynamic.dips);
-    font.OutNext("- sw:         %3.1f/%d", rcstats.r.s_dynamic_sw.verts / 1024.f, rcstats.r.s_dynamic_sw.dips);
     font.OutNext("- inst:       %3.1f/%d", rcstats.r.s_dynamic_inst.verts / 1024.f, rcstats.r.s_dynamic_inst.dips);
-    font.OutNext("- 1B:         %3.1f/%d", rcstats.r.s_dynamic_1B.verts / 1024.f, rcstats.r.s_dynamic_1B.dips);
-    font.OutNext("- 2B:         %3.1f/%d", rcstats.r.s_dynamic_2B.verts / 1024.f, rcstats.r.s_dynamic_2B.dips);
-    font.OutNext("- 3B:         %3.1f/%d", rcstats.r.s_dynamic_3B.verts / 1024.f, rcstats.r.s_dynamic_3B.dips);
-    font.OutNext("- 4B:         %3.1f/%d", rcstats.r.s_dynamic_4B.verts / 1024.f, rcstats.r.s_dynamic_4B.dips);
     font.OutNext("Details:      %3.1f/%d", rcstats.r.s_details.verts / 1024.f, rcstats.r.s_details.dips);
     if (alert)
     {

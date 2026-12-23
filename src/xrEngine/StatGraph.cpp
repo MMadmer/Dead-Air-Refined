@@ -7,7 +7,7 @@
 CStatGraph::CStatGraph(bool bRegister /* = true */)
 {
     if (bRegister)
-        Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+        Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
     OnDeviceCreate();
     mn = 0;
     mx = 1;
@@ -24,7 +24,7 @@ CStatGraph::CStatGraph(bool bRegister /* = true */)
 
 CStatGraph::~CStatGraph()
 {
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
     OnDeviceDestroy();
     m_Markers.clear();
 }

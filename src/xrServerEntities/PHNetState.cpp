@@ -173,3 +173,31 @@ void SPHBonesData::set_min_max(const Fvector& _min, const Fvector& _max)
     m_min = _min;
     m_max = _max;
 }
+
+void SPHBonesData::move(const Fmatrix& motion)
+{
+    if (bones.empty())
+        return;
+
+    Fvector lowest, highest;
+    lowest.set(flt_max, flt_max, flt_max);
+    highest.set(-flt_max, -flt_max, -flt_max);
+    for (SPHNetState& bone : bones)
+    {
+        motion.transform_tiny(bone.position);
+        bone.previous_position.set(bone.position);
+
+        Fmatrix pose;
+        pose.rotation(bone.quaternion);
+        pose.mulA_43(motion);
+        bone.quaternion.set(pose);
+        bone.previous_quaternion.set(bone.quaternion);
+
+        lowest.min(bone.position);
+        highest.max(bone.position);
+    }
+    // (As wide as CPHSkeleton::SaveNetState makes them: a body of one bone has a place too.)
+    lowest.sub(2.f * EPS_L);
+    highest.add(2.f * EPS_L);
+    set_min_max(lowest, highest);
+}

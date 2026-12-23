@@ -1,4 +1,4 @@
-// SkeletonX.cpp: implementation of the CSkeletonX class.
+// SkeletonX.cpp: a part of a skeleton's mesh.
 //
 //////////////////////////////////////////////////////////////////////
 
@@ -6,637 +6,368 @@
 #pragma hdrstop
 
 #include "SkeletonX.h"
-#include "SkeletonXSkinXW.h"
+#include "FVisual.h"
+#include "BufferUtils.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCDB/Intersect.hpp"
+#include "xrEngine/EnnumerateVertices.h"
 
 namespace xray::render
 {
-shared_str s_bones_array_const;
-shared_str s_bones_array_prev_const; // the previous frame's palette, for motion vectors
+namespace
+{
+template <typename T>
+void read_vertex(SkeletonFileVertices::Vertex& out, const T& v)
+{
+    out.P = v.P;
+    out.frame[0] = v.N;
+    out.frame[1] = v.T;
+    out.frame[2] = v.B;
+    out.tc = {v.u, v.v};
+}
+
+// A rigid part's vertex under a skin.h that unpacks its inputs: the position and the texture coordinates once more, as
+// v_model_skinned_0 takes them there.
+struct QuantisedVertex : SkinnedVertex
+{
+    s16 P16[4];
+    s16 tc16[2];
+};
+static_assert(sizeof(QuantisedVertex) == 44);
+
+s16 quantised(float v, float range) { return s16(std::clamp(iFloor(v * (32767.f / range)), -32768, 32767)); }
+
+// POSITION1 and POSITION2 are the previous frame's position and the bind pose's: the bind pose itself in a rigid part,
+// whose motion is its bone's matrix.
+constexpr VertexElement skin_frame_1 = {0, 12, gvk::DECLTYPE_UDEC3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_NORMAL, 0};
+constexpr VertexElement skin_frame_2 = {0, 16, gvk::DECLTYPE_UDEC3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TANGENT, 0};
+constexpr VertexElement skin_frame_3 = {0, 20, gvk::DECLTYPE_UDEC3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_BINORMAL, 0};
+
+constexpr VertexElement skinned_decl[] = {
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+    skin_frame_1, skin_frame_2, skin_frame_3,
+    {0, 24, gvk::DECLTYPE_FLOAT2, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+    {1, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 1},
+    {1, 12, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 2},
+    gvk::DECL_END()};
+constexpr VertexElement skinned_quantised_decl[] = {
+    {1, 24, gvk::DECLTYPE_SHORT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+    skin_frame_1, skin_frame_2, skin_frame_3,
+    {1, 32, gvk::DECLTYPE_SHORT2, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+    {1, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 1},
+    {1, 12, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 2},
+    gvk::DECL_END()};
+constexpr VertexElement rigid_decl[] = {
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+    skin_frame_1, skin_frame_2, skin_frame_3,
+    {0, 24, gvk::DECLTYPE_FLOAT2, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 1},
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 2},
+    gvk::DECL_END()};
+constexpr VertexElement rigid_quantised_decl[] = {
+    {0, 32, gvk::DECLTYPE_SHORT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+    skin_frame_1, skin_frame_2, skin_frame_3,
+    {0, 40, gvk::DECLTYPE_SHORT2, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 1},
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 2},
+    gvk::DECL_END()};
+
+SkinnedVertex rigid_vertex(const SkinVertex& v) { return {v.P, {v.frame[0], v.frame[1], v.frame[2]}, v.tc}; }
+} // namespace
+
+SkeletonFileVertices::Vertex SkeletonFileVertices::operator[](u32 i) const
+{
+    Vertex out{};
+    switch (links)
+    {
+    case 1:
+    {
+        const vertBoned1W& v = static_cast<const vertBoned1W*>(data)[i];
+        read_vertex(out, v);
+        out.bone[0] = u16(v.matrix);
+        out.weight[0] = 1.f;
+        break;
+    }
+    case 2:
+    {
+        // The file's weight is the second bone's.
+        const vertBoned2W& v = static_cast<const vertBoned2W*>(data)[i];
+        read_vertex(out, v);
+        out.bone[0] = v.matrix0;
+        out.bone[1] = v.matrix1;
+        out.weight[0] = 1.f - v.w;
+        out.weight[1] = v.w;
+        break;
+    }
+    case 3:
+    {
+        const vertBoned3W& v = static_cast<const vertBoned3W*>(data)[i];
+        read_vertex(out, v);
+        std::copy_n(v.m, 3, out.bone);
+        std::copy_n(v.w, 2, out.weight);
+        out.weight[2] = 1.f - v.w[0] - v.w[1];
+        break;
+    }
+    case 4:
+    {
+        const vertBoned4W& v = static_cast<const vertBoned4W*>(data)[i];
+        read_vertex(out, v);
+        std::copy_n(v.m, 4, out.bone);
+        std::copy_n(v.w, 3, out.weight);
+        out.weight[3] = 1.f - v.w[0] - v.w[1] - v.w[2];
+        break;
+    }
+    default: NODEFAULT;
+    }
+    return out;
+}
 
 //////////////////////////////////////////////////////////////////////
 // Body Part
 //////////////////////////////////////////////////////////////////////
-void CSkeletonX::AfterLoad(CKinematics* parent, u16 child_idx)
+SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount)
 {
-    SetParent(parent);
-    ChildIDX = child_idx;
+    R_ASSERT(data->find_chunk(OGF_VERTICES));
+    SkeletonFileVertices file;
+    switch (data->r_u32())
+    {
+    case OGF_VERTEXFORMAT_FVF_1L:
+    case 1: file.links = 1; break;
+    case OGF_VERTEXFORMAT_FVF_2L:
+    case 2: file.links = 2; break;
+    case OGF_VERTEXFORMAT_FVF_3L:
+    case 3: file.links = 3; break;
+    case OGF_VERTEXFORMAT_FVF_4L:
+    case 4: file.links = 4; break;
+    default: xrDebug::Fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N);
+    }
+    file.count = vCount = data->r_u32();
+    file.data = data->pointer();
+
+    xr_vector<SkinVertex> vertices(vCount);
+    xr_vector<u16> bones;
+    for (u32 i = 0; i < vCount; ++i)
+    {
+        const SkeletonFileVertices::Vertex v = file[i];
+        SkinVertex& out = vertices[i];
+        out.P = v.P;
+        out.tc = v.tc;
+        skin_pack_frame(v.frame, out.frame);
+        skin_set_links(out, v.bone, v.weight, file.links);
+        for (const u16 bone : out.bone)
+        {
+            if (std::find(bones.begin(), bones.end(), bone) == bones.end())
+                bones.push_back(bone);
+        }
+    }
+    if (bones.size() == 1)
+        m_rigid_bone = bones.front();
+    BonesUsed.create(crc32(bones.data(), u32(bones.size() * sizeof(u16))), u32(bones.size()), bones.data());
+    Vertices.create(crc32(vertices.data(), u32(vertices.size() * sizeof(SkinVertex))), vCount, vertices.data());
+
+    // The shaders see one kind of skeleton part: a vertex in the space of the world matrix.
+    RImplementation.shader_option_skinning(true);
+    return file;
 }
+
+void CSkeletonX::_Load_hw(Fvisual& V)
+{
+    const u32 count = V.vCount;
+    const bool quantise = !RImplementation.m_hq_skinning;
+    V.p_rm_Vertices = xr_new<VertexStagingBuffer>();
+    if (rigid() && quantise)
+    {
+        xr_vector<QuantisedVertex> vertices(count);
+        for (u32 i = 0; i < count; ++i)
+        {
+            const SkinVertex& v = Vertices[i];
+            static_cast<SkinnedVertex&>(vertices[i]) = rigid_vertex(v);
+            vertices[i].P16[0] = quantised(v.P.x, 12.f);
+            vertices[i].P16[1] = quantised(v.P.y, 12.f);
+            vertices[i].P16[2] = quantised(v.P.z, 12.f);
+            vertices[i].P16[3] = 1;
+            vertices[i].tc16[0] = quantised(v.tc.x, 16.f);
+            vertices[i].tc16[1] = quantised(v.tc.y, 16.f);
+        }
+        V.vStride = sizeof(QuantisedVertex);
+        V.p_rm_Vertices->CreateFromData(vertices.data(), size_t(count) * V.vStride);
+    }
+    else if (rigid())
+    {
+        xr_vector<SkinnedVertex> vertices(count);
+        for (u32 i = 0; i < count; ++i)
+            vertices[i] = rigid_vertex(Vertices[i]);
+        V.vStride = sizeof(SkinnedVertex);
+        V.p_rm_Vertices->CreateFromData(vertices.data(), size_t(count) * V.vStride);
+    }
+    else
+    {
+        V.vStride = sizeof(SkinVertex);
+        V.p_rm_Vertices->CreateFromData(*Vertices, size_t(count) * V.vStride);
+        m_skin.source = *V.p_rm_Vertices;
+        m_skin.vertices = count;
+    }
+    const VertexElement* decl = rigid() ? (quantise ? rigid_quantised_decl : rigid_decl) :
+                                          (quantise ? skinned_quantised_decl : skinned_decl);
+    V.rm_geom.create(decl, *V.p_rm_Vertices, *V.p_rm_Indices);
+}
+
 void CSkeletonX::_Copy(CSkeletonX* B)
 {
     Parent = nullptr;
     ChildIDX = B->ChildIDX;
-    Vertices1W = B->Vertices1W;
-    Vertices2W = B->Vertices2W;
-    Vertices3W = B->Vertices3W;
-    Vertices4W = B->Vertices4W;
+    m_rigid_bone = B->m_rigid_bone;
+    Vertices = B->Vertices;
     BonesUsed = B->BonesUsed;
-
-    // caution - overlapped (union)
-    cache_DiscardID = B->cache_DiscardID;
-    cache_vCount = B->cache_vCount;
-    cache_vOffset = B->cache_vOffset;
-    RenderMode = B->RenderMode;
-    RMS_boneid = B->RMS_boneid;
-    RMS_bonecount = B->RMS_bonecount;
+    m_skin.source = B->m_skin.source;
+    m_skin.vertices = B->m_skin.vertices;
 }
-//////////////////////////////////////////////////////////////////////
-void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
+
+void CSkeletonX::AfterLoad(CKinematics* parent, u16 child_idx)
 {
-    // Motion vectors (shaders/r3/da_velocity.h): a model moves and deforms on its own, so while
-    // the main scene draws them it reports the world and the pose of its previous frame.
-    const bool motion = cmd_list.xforms.m_motion_pass && Parent;
+    SetParent(parent);
+    ChildIDX = child_idx;
+
+    const u16 bone_count = Parent->LL_BoneCount();
+    for (u32 i = 0; i < BonesUsed.size(); ++i)
+        R_ASSERT2(BonesUsed[i] < bone_count, "A vertex of a model hangs on a bone its skeleton lacks");
+
+    const Faces faces = _Faces();
+    const u16* indices = static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true));
+    for (u32 i = 0; i < faces.index_count; ++i)
+    {
+        const SkinVertex& v = Vertices[indices[faces.first_index + i]];
+        for (u32 k = 0; k < kSkinLinks; ++k)
+        {
+            if (std::find(v.bone, v.bone + k, v.bone[k]) == v.bone + k)
+                Parent->LL_GetData(v.bone[k]).AppendFace(ChildIDX, u16(i / 3));
+        }
+    }
+    faces.mesh.p_rm_Indices->Unmap();
+}
+
+bool CSkeletonX::has_visible_bones() const
+{
+    for (u32 i = 0; i < BonesUsed.size(); ++i)
+    {
+        if (Parent->LL_GetBoneVisible(BonesUsed[i]))
+            return true;
+    }
+    return false;
+}
+
+void CSkeletonX::_Render(CBackend& cmd_list, SGeometry* geom, u32 vCount, u32 iOffset, u32 pCount)
+{
+    // Motion vectors (shaders/r3/da_velocity.h): a model moves and deforms on its own, so while the main scene draws them
+    // it reports the world and the pose of its previous frame.
+    const bool motion = cmd_list.xforms.m_motion_pass;
     if (motion)
     {
         Parent->motion_advance(cmd_list.xforms.m_w);
         cmd_list.xforms.set_W_prev(Parent->motion_world_prev());
     }
 
-    cmd_list.stat.r.s_dynamic.add(vCount);
-    switch (RenderMode)
+    if (rigid())
     {
-    case RM_SKINNING_SOFT:
-        _Render_soft(cmd_list, hGeom, vCount, iOffset, pCount);
-        cmd_list.stat.r.s_dynamic_sw.add(vCount);
-        break;
-    case RM_SINGLE:
-    case RM_SINGLE_HQ:
-    {
-        const Fmatrix world_prev = cmd_list.xforms.m_w_prev;
-        cmd_list.xforms.set_W_part(Parent->LL_GetTransform_R(u16(RMS_boneid)));
-        // The rigid part rides its bone: the previous world is the previous bone on the previous
-        // model world.
-        if (const Fmatrix* bones_prev = motion ? Parent->motion_bones_prev(RMS_boneid + 1u) : nullptr)
+        cmd_list.xforms.set_W_part(Parent->LL_GetTransform_R(m_rigid_bone));
+        if (motion)
         {
             Fmatrix W_prev;
-            W_prev.mul_43(world_prev, bones_prev[RMS_boneid]);
+            W_prev.mul_43(Parent->motion_world_prev(), skinning_previous_bones(*Parent)[m_rigid_bone]);
             cmd_list.xforms.set_W_prev(W_prev);
         }
-        cmd_list.set_Geometry(hGeom);
+        cmd_list.set_Geometry(geom);
         cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
         cmd_list.stat.r.s_dynamic_inst.add(vCount);
     }
-    break;
-    case RM_SKINNING_1B:
-    case RM_SKINNING_1B_HQ:
-    case RM_SKINNING_2B:
-    case RM_SKINNING_2B_HQ:
-    case RM_SKINNING_3B:
-    case RM_SKINNING_3B_HQ:
-    case RM_SKINNING_4B:
-    case RM_SKINNING_4B_HQ:
+    else
     {
-        // transfer matrices
-        ref_constant array = cmd_list.get_c(s_bones_array_const);
-        u32 count = RMS_bonecount;
-        for (u32 mid = 0; mid < count; mid++)
-        {
-            Fmatrix& M = Parent->LL_GetTransform_R(u16(mid));
-            u32 id = mid * 3;
-            cmd_list.set_ca(&*array, id + 0, M._11, M._21, M._31, M._41);
-            cmd_list.set_ca(&*array, id + 1, M._12, M._22, M._32, M._42);
-            cmd_list.set_ca(&*array, id + 2, M._13, M._23, M._33, M._43);
-        }
-
-        // The same palette as it was on the previous frame (skin.h, skinning_prev_*). Only the
-        // G-buffer shaders carry the array, and only the main scene pass fills it.
-        if (motion)
-        {
-            if (ref_constant array_prev = cmd_list.get_c(s_bones_array_prev_const))
-            {
-                // Without a previous pose that covers these bones the current one stands in: the
-                // part then moves with its model alone, never with whatever was uploaded last.
-                const Fmatrix* bones_prev = Parent->motion_bones_prev(count);
-                for (u32 mid = 0; mid < count; mid++)
-                {
-                    const Fmatrix& M = bones_prev ? bones_prev[mid] : Parent->LL_GetTransform_R(u16(mid));
-                    const u32 id = mid * 3;
-                    cmd_list.set_ca(&*array_prev, id + 0, M._11, M._21, M._31, M._41);
-                    cmd_list.set_ca(&*array_prev, id + 1, M._12, M._22, M._32, M._42);
-                    cmd_list.set_ca(&*array_prev, id + 2, M._13, M._23, M._33, M._43);
-                }
-            }
-        }
-
-        // render
-        cmd_list.set_Geometry(hGeom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
-        if (RM_SKINNING_1B == RenderMode || RM_SKINNING_1B_HQ == RenderMode)
-            cmd_list.stat.r.s_dynamic_1B.add(vCount);
-        else if (RM_SKINNING_2B == RenderMode || RM_SKINNING_2B_HQ == RenderMode)
-            cmd_list.stat.r.s_dynamic_2B.add(vCount);
-        else if (RM_SKINNING_3B == RenderMode || RM_SKINNING_3B_HQ == RenderMode)
-            cmd_list.stat.r.s_dynamic_3B.add(vCount);
-        else if (RM_SKINNING_4B == RenderMode || RM_SKINNING_4B_HQ == RenderMode)
-            cmd_list.stat.r.s_dynamic_4B.add(vCount);
+        SkinPlace place;
+        if (!skinned_place(place))
+            return;
+        if (cmd_list.context_id == CHW::IMM_CTX_ID)
+            skinning_flush();
+        cmd_list.set_Format(&*geom->dcl);
+        cmd_list.set_Vertices(place.vertices, sizeof(SkinnedVertex));
+        cmd_list.set_SecondStream(place.history, skinning_history_stride());
+        cmd_list.set_Indices(geom->ib);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, place.base, 0, vCount, iOffset, pCount);
     }
-    break;
-    }
+    cmd_list.stat.r.s_dynamic.add(vCount);
 }
-void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
-{
-    u32 vOffset = cache_vOffset;
 
-    _VertexStream& vstream = RImplementation.Vertex;
-    if (cache_DiscardID != vstream.DiscardID() || vCount != cache_vCount)
+Fvector CSkeletonX::posed(const SkinVertex& v) const
+{
+    return skin_position(v, [this](u16 bone) -> const Fmatrix& { return Parent->LL_GetTransform_R(bone); });
+}
+
+void CSkeletonX::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
+{
+    VERIFY(Parent && ChildIDX != u16(-1));
+    const Faces faces = _Faces();
+    const u16* indices =
+        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
+    for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
     {
-        vertRender* Dest = (vertRender*)vstream.Lock(vCount, hGeom->vb_stride, vOffset);
-        cache_DiscardID = vstream.DiscardID();
-        cache_vCount = vCount;
-        cache_vOffset = vOffset;
-
-        RImplementation.BasicStats.Skinning.Begin();
-        if (*Vertices1W)
-        {
-            Skin1W(Dest, // dest
-                *Vertices1W, // source
-                vCount, // count
-                Parent->bone_instances // bones
-                );
-        }
-        else if (*Vertices2W)
-        {
-            Skin2W(Dest, // dest
-                *Vertices2W, // source
-                vCount, // count
-                Parent->bone_instances // bones
-                );
-        }
-        else if (*Vertices3W)
-        {
-            Skin3W(Dest, // dest
-                *Vertices3W, // source
-                vCount, // count
-                Parent->bone_instances // bones
-                );
-        }
-        else if (*Vertices4W)
-        {
-            Skin4W(Dest, // dest
-                *Vertices4W, // source
-                vCount, // count
-                Parent->bone_instances // bones
-                );
-        }
-        else
-            R_ASSERT2(0, "unsupported soft rendering");
-
-        RImplementation.BasicStats.Skinning.End();
-        vstream.Unlock(vCount, hGeom->vb_stride);
+        for (u32 k = 0; k < 3; ++k)
+            C(Vertices[indices[u32(face) * 3 + k]].P);
     }
-
-    cmd_list.set_Geometry(hGeom);
-    cmd_list.Render(gvk::PT_TRIANGLELIST, vOffset, 0, vCount, iOffset, pCount);
+    faces.mesh.p_rm_Indices->Unmap();
 }
 
-void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
+// The nearest of the faces the ray meets: clothes fold over one another.
+BOOL CSkeletonX::PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id)
 {
-    s_bones_array_const = "sbones_array";
-    s_bones_array_prev_const = "sbones_array_prev";
-    xr_vector<u16> bids;
-
-    // Load vertices
-    R_ASSERT(data->find_chunk(OGF_VERTICES));
-
-    //	Igor: some shaders in r1 need more free constant registers
-    u16 hw_bones_cnt = u16((VertexConstantRegisters - 22 - 3) / 3);
-
-    u16 sw_bones_cnt = 0;
-
-    u32 dwVertType, size, it, crc;
-    dwVertType = data->r_u32();
-    dwVertCount = data->r_u32();
-
-    RenderMode = RM_SKINNING_SOFT;
-    RImplementation.shader_option_skinning(-1);
-
-    switch (dwVertType)
+    VERIFY(Parent && ChildIDX != u16(-1));
+    const Faces faces = _Faces();
+    const u16* indices =
+        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
+    float nearest = dist;
+    for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
     {
-    case OGF_VERTEXFORMAT_FVF_1L: // 1-Link
-    case 1:
-    {
-        size = dwVertCount * sizeof(vertBoned1W);
-        vertBoned1W* pVO = (vertBoned1W*)data->pointer();
-
-        for (it = 0; it < dwVertCount; ++it)
-        {
-            const vertBoned1W& VB = pVO[it];
-            u16 mid = (u16)VB.matrix;
-
-            if (bids.end() == std::find(bids.begin(), bids.end(), mid))
-                bids.push_back(mid);
-
-            sw_bones_cnt = _max(sw_bones_cnt, mid);
-        }
-
-        // Still allow HW skinning for single bone case
-        // go full SW skinning only if FFP is forced
-        if (1 == bids.size())
-        {
-            // HW- single bone
-            RenderMode = RImplementation.m_hq_skinning ? RM_SINGLE_HQ : RM_SINGLE;
-            RMS_boneid = *bids.begin();
-            RImplementation.shader_option_skinning(0);
-        }
-        else if (sw_bones_cnt <= hw_bones_cnt)
-        {
-            // HW- one weight
-            RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_1B_HQ : RM_SKINNING_1B;
-            RMS_bonecount = sw_bones_cnt + 1;
-            RImplementation.shader_option_skinning(1);
-        }
+        Fvector tri[3];
+        for (u32 k = 0; k < 3; ++k)
+            tri[k] = posed(Vertices[indices[u32(face) * 3 + k]]);
+        float u, v, range = flt_max;
+        if (!CDB::TestRayTri(start, dir, tri, u, v, range, true) || range >= nearest)
+            continue;
+        nearest = r.dist = range;
+        std::copy(std::begin(tri), std::end(tri), r.tri);
     }
-    break;
-    case OGF_VERTEXFORMAT_FVF_2L: // 2-Link
-    case 2:
+    faces.mesh.p_rm_Indices->Unmap();
+    if (nearest >= dist)
+        return FALSE;
+    r.normal.mknormal(r.tri[0], r.tri[1], r.tri[2]);
+    return TRUE;
+}
+
+void CSkeletonX::FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id)
+{
+    VERIFY(Parent && ChildIDX != u16(-1));
+    const Faces faces = _Faces();
+    const u16* indices =
+        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
+    for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
     {
-        size = dwVertCount * sizeof(vertBoned2W);
-        vertBoned2W* pVO = (vertBoned2W*)data->pointer();
-
-        for (it = 0; it < dwVertCount; ++it)
-        {
-            const vertBoned2W& VB = pVO[it];
-            sw_bones_cnt = _max(sw_bones_cnt, VB.matrix0);
-            sw_bones_cnt = _max(sw_bones_cnt, VB.matrix1);
-
-            if (bids.end() == std::find(bids.begin(), bids.end(), VB.matrix0))
-                bids.push_back(VB.matrix0);
-
-            if (bids.end() == std::find(bids.begin(), bids.end(), VB.matrix1))
-                bids.push_back(VB.matrix1);
-        }
-        if (sw_bones_cnt <= hw_bones_cnt)
-        {
-            // HW- two weights
-            RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_2B_HQ : RM_SKINNING_2B;
-            RMS_bonecount = sw_bones_cnt + 1;
-            RImplementation.shader_option_skinning(2);
-        }
-        else
-        {
-            // software
-            crc = crc32(data->pointer(), size);
-            Vertices2W.create(crc, dwVertCount, (vertBoned2W*)data->pointer());
-            RImplementation.shader_option_skinning(-1);
-        }
-    }
-    break;
-    case OGF_VERTEXFORMAT_FVF_3L: // 3-Link
-    case 3:
-    {
-        size = dwVertCount * sizeof(vertBoned3W);
-        vertBoned3W* pVO = (vertBoned3W*)data->pointer();
-
-        for (it = 0; it < dwVertCount; ++it)
-        {
-            const vertBoned3W& VB = pVO[it];
-            for (int i = 0; i < 3; ++i)
-            {
-                sw_bones_cnt = _max(sw_bones_cnt, VB.m[i]);
-
-                if (bids.end() == std::find(bids.begin(), bids.end(), VB.m[i]))
-                    bids.push_back(VB.m[i]);
-            }
-        }
-        if ((sw_bones_cnt <= hw_bones_cnt))
-        {
-            RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_3B_HQ : RM_SKINNING_3B;
-            RMS_bonecount = sw_bones_cnt + 1;
-            RImplementation.shader_option_skinning(3);
-        }
-        else
-        {
-            crc = crc32(data->pointer(), size);
-            Vertices3W.create(crc, dwVertCount, (vertBoned3W*)data->pointer());
-            RImplementation.shader_option_skinning(-1);
-        }
-    }
-    break;
-    case OGF_VERTEXFORMAT_FVF_4L: // 4-Link
-    case 4:
-    {
-        size = dwVertCount * sizeof(vertBoned4W);
-        vertBoned4W* pVO = (vertBoned4W*)data->pointer();
-
-        for (it = 0; it < dwVertCount; ++it)
-        {
-            const vertBoned4W& VB = pVO[it];
-
-            for (int i = 0; i < 4; ++i)
-            {
-                sw_bones_cnt = _max(sw_bones_cnt, VB.m[i]);
-
-                if (bids.end() == std::find(bids.begin(), bids.end(), VB.m[i]))
-                    bids.push_back(VB.m[i]);
-            }
-        }
-        if (sw_bones_cnt <= hw_bones_cnt)
-        {
-            RenderMode = RImplementation.m_hq_skinning ? RM_SKINNING_4B_HQ : RM_SKINNING_4B;
-            RMS_bonecount = sw_bones_cnt + 1;
-            RImplementation.shader_option_skinning(4);
-        }
-        else
-        {
-            crc = crc32(data->pointer(), size);
-            Vertices4W.create(crc, dwVertCount, (vertBoned4W*)data->pointer());
-            RImplementation.shader_option_skinning(-1);
-        }
-    }
-    break;
-    default: xrDebug::Fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N); break;
-    }
-
-    // Look at single bone case in the switch above
-    const size_t count = 1;
-
-    if (bids.size() > count)
-    {
-        crc = crc32(&*bids.begin(), bids.size() * sizeof(u16));
-        BonesUsed.create(crc, bids.size(), &*bids.begin());
-    }
-}
-
-BOOL CSkeletonX::has_visible_bones()
-{
-    if (RM_SINGLE == RenderMode || RM_SINGLE_HQ == RenderMode)
-    {
-        return Parent->LL_GetBoneVisible((u16)RMS_boneid);
-    }
-
-    for (u32 it = 0; it < BonesUsed.size(); it++)
-        if (Parent->LL_GetBoneVisible(BonesUsed[it]))
-        {
-            return TRUE;
-        }
-    return FALSE;
-}
-
-void get_pos_bones(const vertBoned1W& v, Fvector& p, CKinematics* Parent)
-{
-    const Fmatrix& xform = Parent->LL_GetBoneInstance((u16)v.matrix).mRenderTransform;
-    xform.transform_tiny(p, v.P);
-}
-
-void get_pos_bones(const vertBoned2W& vert, Fvector& p, CKinematics* Parent)
-{
-    Fvector P0, P1;
-
-    Fmatrix& xform0 = Parent->LL_GetBoneInstance(vert.matrix0).mRenderTransform;
-    Fmatrix& xform1 = Parent->LL_GetBoneInstance(vert.matrix1).mRenderTransform;
-    xform0.transform_tiny(P0, vert.P);
-    xform1.transform_tiny(P1, vert.P);
-    p.lerp(P0, P1, vert.w);
-}
-
-void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
-{
-    Fmatrix& M0 = Parent->LL_GetBoneInstance(vert.m[0]).mRenderTransform;
-    Fmatrix& M1 = Parent->LL_GetBoneInstance(vert.m[1]).mRenderTransform;
-    Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
-
-    Fvector P0, P1, P2;
-    M0.transform_tiny(P0, vert.P);
-    P0.mul(vert.w[0]);
-    M1.transform_tiny(P1, vert.P);
-    P1.mul(vert.w[1]);
-    M2.transform_tiny(P2, vert.P);
-    P2.mul(1.0f - vert.w[0] - vert.w[1]);
-
-    p = P0;
-    p.add(P1);
-    p.add(P2);
-}
-void get_pos_bones(const vertBoned4W& vert, Fvector& p, CKinematics* Parent)
-{
-    Fmatrix& M0 = Parent->LL_GetBoneInstance(vert.m[0]).mRenderTransform;
-    Fmatrix& M1 = Parent->LL_GetBoneInstance(vert.m[1]).mRenderTransform;
-    Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
-    Fmatrix& M3 = Parent->LL_GetBoneInstance(vert.m[3]).mRenderTransform;
-
-    Fvector P0, P1, P2, P3;
-    M0.transform_tiny(P0, vert.P);
-    P0.mul(vert.w[0]);
-    M1.transform_tiny(P1, vert.P);
-    P1.mul(vert.w[1]);
-    M2.transform_tiny(P2, vert.P);
-    P2.mul(vert.w[2]);
-    M3.transform_tiny(P3, vert.P);
-    P3.mul(1.0f - vert.w[0] - vert.w[1] - vert.w[2]);
-
-    p = P0;
-    p.add(P1);
-    p.add(P2);
-    p.add(P3);
-}
-
-//-----------------------------------------------------------------------------------------------------
-// Wallmarks
-//-----------------------------------------------------------------------------------------------------
-
-BOOL CSkeletonX::_PickBoneSoft1W(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
-    u16* indices, CBoneData::FacesVec& faces)
-{
-    return pick_bone<vertBoned1W>(Vertices1W, Parent, r, dist, S, D, indices, faces);
-}
-
-BOOL CSkeletonX::_PickBoneSoft2W(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
-    u16* indices, CBoneData::FacesVec& faces)
-{
-    return pick_bone<vertBoned2W>(Vertices2W, Parent, r, dist, S, D, indices, faces);
-}
-
-BOOL CSkeletonX::_PickBoneSoft3W(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
-    u16* indices, CBoneData::FacesVec& faces)
-{
-    return pick_bone<vertBoned3W>(Vertices3W, Parent, r, dist, S, D, indices, faces);
-}
-
-BOOL CSkeletonX::_PickBoneSoft4W(IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
-    u16* indices, CBoneData::FacesVec& faces)
-{
-    return pick_bone<vertBoned4W>(Vertices4W, Parent, r, dist, S, D, indices, faces);
-}
-// Fill Vertices
-void CSkeletonX::_FillVerticesSoft1W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
-                                     u16* indices, CBoneData::FacesVec& faces)
-{
-    VERIFY(*Vertices1W);
-    for (auto it = faces.begin(); it != faces.end(); ++it)
-    {
-        Fvector p[3];
-        u32 idx = (*it) * 3;
         CSkeletonWallmark::WMFace F;
-        for (u32 k = 0; k < 3; k++)
+        Fvector p[3];
+        for (u32 k = 0; k < 3; ++k)
         {
-            vertBoned1W& vert = Vertices1W[indices[idx + k]];
-            F.bone_id[k][0] = (u16)vert.matrix;
-            F.bone_id[k][1] = F.bone_id[k][0];
-            F.bone_id[k][2] = F.bone_id[k][0];
-            F.bone_id[k][3] = F.bone_id[k][0];
-            F.weight[k][0] = 0.f;
-            F.weight[k][1] = 0.f;
-            F.weight[k][2] = 0.f;
-
-            const Fmatrix& xform = Parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-            F.vert[k].set(vert.P);
-            xform.transform_tiny(p[k], F.vert[k]);
+            F.vert[k] = Vertices[indices[u32(face) * 3 + k]];
+            p[k] = posed(F.vert[k]);
         }
         Fvector test_normal;
         test_normal.mknormal(p[0], p[1], p[2]);
-        float cosa = test_normal.dotproduct(normal);
-        if (cosa < EPS)
+        if (test_normal.dotproduct(normal) < EPS || !CDB::TestSphereTri(wm.ContactPoint(), size, p))
             continue;
-        if (CDB::TestSphereTri(wm.ContactPoint(), size, p))
+        for (u32 k = 0; k < 3; ++k)
         {
             Fvector UV;
-            for (u32 k = 0; k < 3; k++)
-            {
-                Fvector2& uv = F.uv[k];
-                view.transform_tiny(UV, p[k]);
-                uv.x = (1 + UV.x) * .5f;
-                uv.y = (1 - UV.y) * .5f;
-            }
-            wm.m_Faces.push_back(F);
+            view.transform_tiny(UV, p[k]);
+            F.uv[k].set((1 + UV.x) * .5f, (1 - UV.y) * .5f);
         }
+        wm.m_Faces.push_back(F);
     }
-}
-
-void CSkeletonX::_FillVerticesSoft2W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
-                                     u16* indices, CBoneData::FacesVec& faces)
-{
-    VERIFY(*Vertices2W);
-    for (auto it = faces.begin(); it != faces.end(); ++it)
-    {
-        Fvector p[3];
-        u32 idx = (*it) * 3;
-        CSkeletonWallmark::WMFace F;
-        for (u32 k = 0; k < 3; k++)
-        {
-            Fvector P0, P1;
-
-            vertBoned2W& vert = Vertices2W[indices[idx + k]];
-            F.bone_id[k][0] = vert.matrix0;
-            F.bone_id[k][1] = vert.matrix1;
-            F.bone_id[k][2] = F.bone_id[k][1];
-            F.bone_id[k][3] = F.bone_id[k][1];
-            F.weight[k][0] = vert.w;
-            F.weight[k][1] = 0.f;
-            F.weight[k][2] = 0.f;
-
-            Fmatrix& xform0 = Parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-            Fmatrix& xform1 = Parent->LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform;
-            F.vert[k].set(vert.P);
-            xform0.transform_tiny(P0, F.vert[k]);
-            xform1.transform_tiny(P1, F.vert[k]);
-            p[k].lerp(P0, P1, F.weight[k][0]);
-        }
-        Fvector test_normal;
-        test_normal.mknormal(p[0], p[1], p[2]);
-        float cosa = test_normal.dotproduct(normal);
-        if (cosa < EPS)
-            continue;
-        if (CDB::TestSphereTri(wm.ContactPoint(), size, p))
-        {
-            Fvector UV;
-            for (u32 k = 0; k < 3; k++)
-            {
-                Fvector2& uv = F.uv[k];
-                view.transform_tiny(UV, p[k]);
-                uv.x = (1 + UV.x) * .5f;
-                uv.y = (1 - UV.y) * .5f;
-            }
-            wm.m_Faces.push_back(F);
-        }
-    }
-}
-
-void CSkeletonX::_FillVerticesSoft3W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
-                                     u16* indices, CBoneData::FacesVec& faces)
-{
-    VERIFY(*Vertices3W);
-    for (auto it = faces.begin(); it != faces.end(); ++it)
-    {
-        Fvector p[3];
-        u32 idx = *it * 3;
-        CSkeletonWallmark::WMFace F;
-
-        for (u32 k = 0; k < 3; k++)
-        {
-            const vertBoned3W& vert = Vertices3W[indices[idx + k]];
-            F.bone_id[k][0] = vert.m[0];
-            F.bone_id[k][1] = vert.m[1];
-            F.bone_id[k][2] = vert.m[2];
-            F.bone_id[k][3] = F.bone_id[k][2];
-            F.weight[k][0] = vert.w[0];
-            F.weight[k][1] = vert.w[1];
-            F.weight[k][2] = 0.f;
-            vert.get_pos(F.vert[k]);
-            get_pos_bones(vert, p[k], Parent);
-        }
-        Fvector test_normal;
-        test_normal.mknormal(p[0], p[1], p[2]);
-        float cosa = test_normal.dotproduct(normal);
-        if (cosa < EPS)
-            continue;
-
-        if (CDB::TestSphereTri(wm.ContactPoint(), size, p))
-        {
-            Fvector UV;
-            for (u32 k = 0; k < 3; k++)
-            {
-                Fvector2& uv = F.uv[k];
-                view.transform_tiny(UV, p[k]);
-                uv.x = (1 + UV.x) * .5f;
-                uv.y = (1 - UV.y) * .5f;
-            }
-            wm.m_Faces.push_back(F);
-        }
-    }
-}
-
-void CSkeletonX::_FillVerticesSoft4W(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
-                                     u16* indices, CBoneData::FacesVec& faces)
-{
-    VERIFY(*Vertices4W);
-    for (auto it = faces.begin(); it != faces.end(); ++it)
-    {
-        Fvector p[3];
-        u32 idx = *it * 3;
-        CSkeletonWallmark::WMFace F;
-
-        for (u32 k = 0; k < 3; k++)
-        {
-            const vertBoned4W& vert = Vertices4W[indices[idx + k]];
-            F.bone_id[k][0] = vert.m[0];
-            F.bone_id[k][1] = vert.m[1];
-            F.bone_id[k][2] = vert.m[2];
-            F.bone_id[k][3] = vert.m[3];
-            F.weight[k][0] = vert.w[0];
-            F.weight[k][1] = vert.w[1];
-            F.weight[k][2] = vert.w[2];
-            vert.get_pos(F.vert[k]);
-            get_pos_bones(vert, p[k], Parent);
-        }
-        Fvector test_normal;
-        test_normal.mknormal(p[0], p[1], p[2]);
-        float cosa = test_normal.dotproduct(normal);
-        if (cosa < EPS)
-            continue;
-
-        if (CDB::TestSphereTri(wm.ContactPoint(), size, p))
-        {
-            Fvector UV;
-            for (u32 k = 0; k < 3; k++)
-            {
-                Fvector2& uv = F.uv[k];
-                view.transform_tiny(UV, p[k]);
-                uv.x = (1 + UV.x) * .5f;
-                uv.y = (1 - UV.y) * .5f;
-            }
-            wm.m_Faces.push_back(F);
-        }
-    }
+    faces.mesh.p_rm_Indices->Unmap();
 }
 } // namespace xray::render

@@ -54,11 +54,6 @@ Query* AsQuery(gvk::Asynchronous* async)
     return static_cast<Query*>(static_cast<gvk::Query*>(async));
 }
 
-bool IsOcclusion(gvk::QueryType type)
-{
-    return type == gvk::QUERY_OCCLUSION || type == gvk::QUERY_OCCLUSION_PREDICATE;
-}
-
 bool IsIntegerFormat(VkFormat f)
 {
     switch (f)
@@ -1243,12 +1238,25 @@ void Context::EndRendering()
     m_rendering = false;
 }
 
-void Context::SuspendQueries()
+void Context::SuspendQueries(bool statisticsOnly)
 {
     Device* dev = m_device;
+    if (openStatistics.pool)
+    {
+        g_vk.vkCmdEndQuery(m_cmd, openStatistics.pool, openStatistics.index);
+        try
+        {
+            listStatistics.push_back(openStatistics);
+        }
+        catch (...)
+        {
+            Once("~ the statistics of a rendering are lost (out of memory)");
+        }
+        openStatistics = {};
+    }
     for (Query* q : activeQueries)
     {
-        if (!q->begun)
+        if (!q->begun || (statisticsOnly && q->m_desc.Query != gvk::QUERY_PIPELINE_STATISTICS))
             continue;
         g_vk.vkCmdEndQuery(m_cmd, q->slot.pool, q->slot.index);
         q->begun = false;
@@ -1259,15 +1267,21 @@ void Context::SuspendQueries()
         }
         catch (...)
         {
-            Once("~ an occlusion query split by a rendering boundary lost a part (out of memory)");
+            Once("~ a query split by a rendering boundary lost a part (out of memory)");
         }
-        q->slot = dev->queryPools.Allocate(VK_QUERY_TYPE_OCCLUSION);
+        q->slot = dev->queryPools.Allocate(PoolType(q->m_desc.Query));
         q->slotUsed = false;
     }
 }
 
 void Context::ResumeQueries()
 {
+    if (m_deferred && !openStatistics.pool && m_device->CountsStatistics())
+    {
+        openStatistics = m_device->queryPools.Allocate(VK_QUERY_TYPE_PIPELINE_STATISTICS);
+        if (openStatistics.pool)
+            g_vk.vkCmdBeginQuery(m_cmd, openStatistics.pool, openStatistics.index, 0);
+    }
     for (Query* q : activeQueries)
     {
         if (q->begun || !q->slot.pool)
@@ -1699,7 +1713,8 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags,
         if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
             return gvk::ERR_WAS_STILL_DRAWING;
         c.Stat(Device::StatMapWaits);
-        dev->timeline.Wait(dev->vk, r->lastGpuWrite);
+        if (!dev->WaitFor(dev->timeline, r->lastGpuWrite))
+            return gvk::ERR_DEVICE_REMOVED;
     }
     const Allocation& memory = r->IsBuffer() ? r->memory : r->linearMemory;
     if (!memory.cpu)
@@ -2474,13 +2489,15 @@ void Context::Begin(gvk::Asynchronous* async)
     }
     Query* q = AsQuery(async);
     const gvk::QueryType type = q->m_desc.Query;
-    if (IsOcclusion(type))
+    if (IsCounter(type))
     {
         if (q->active)
             return;
+        if (type == gvk::QUERY_PIPELINE_STATISTICS)
+            m_device->statisticsFrame.store(m_device->frame.load(std::memory_order_relaxed), std::memory_order_relaxed);
         // The previous run's slots may still be written by the GPU: fresh ones.
         q->FreeSlots();
-        q->slot = m_device->queryPools.Allocate(VK_QUERY_TYPE_OCCLUSION);
+        q->slot = m_device->queryPools.Allocate(PoolType(type));
         if (!q->slot.pool)
             return;
         try
@@ -2518,7 +2535,7 @@ void Context::End(gvk::Asynchronous* async)
     }
     Query* q = AsQuery(async);
     const gvk::QueryType type = q->m_desc.Query;
-    if (IsOcclusion(type))
+    if (IsCounter(type))
     {
         if (!q->active)
             return;
@@ -2595,18 +2612,21 @@ HRESULT Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT f
 
 HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
 {
-    // Occlusion and timestamp results are ready once the GPU has passed the query itself (as Direct3D 11 drivers report
+    // One value a slot, a statistics query's eleven.
+    constexpr size_t kValues = sizeof(gvk::QueryDataPipelineStatistics) / sizeof(u64);
+    const size_t values = q->m_desc.Query == gvk::QUERY_PIPELINE_STATISTICS ? kValues : 1;
+    // Counters and timestamps are ready once the GPU has passed the query itself (as Direct3D 11 drivers report
     // them), not when its whole submission ends: the engine polls the last frame's light queries early in the next
     // frame, and a wait for that frame's end would run the CPU and the GPU in turn.
     auto written = [&] {
         const gvk::QueryType type = q->m_desc.Query;
-        if (!IsOcclusion(type) && type != gvk::QUERY_TIMESTAMP)
+        if (!IsCounter(type) && type != gvk::QUERY_TIMESTAMP)
             return false;
         auto done = [&](const QueryPoolSet::Slot& slot) {
-            u64 result[2] = {};
-            g_vk.vkGetQueryPoolResults(device->vk, slot.pool, slot.index, 1, sizeof(result), result, sizeof(result),
+            u64 answer[kValues + 1] = {};
+            g_vk.vkGetQueryPoolResults(device->vk, slot.pool, slot.index, 1, sizeof(answer), answer, sizeof(answer),
                 VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
-            return result[1] != 0;
+            return answer[values] != 0;
         };
         if (q->slotUsed && q->slot.pool && !done(q->slot))
             return false;
@@ -2625,13 +2645,16 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
     if (!data)
         return S_OK;
 
-    u64 result = 0;
+    u64 sums[kValues] = {};
     auto read = [&](const QueryPoolSet::Slot& slot) {
-        u64 value = 0;
+        u64 part[kValues] = {};
         if (slot.pool &&
-            g_vk.vkGetQueryPoolResults(device->vk, slot.pool, slot.index, 1, sizeof(value), &value, sizeof(value),
+            g_vk.vkGetQueryPoolResults(device->vk, slot.pool, slot.index, 1, sizeof(part), part, sizeof(part),
                 VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
-            result += value;
+        {
+            for (size_t i = 0; i < values; ++i)
+                sums[i] += part[i];
+        }
     };
     if (q->slotUsed)
         read(q->slot);
@@ -2639,16 +2662,13 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
         read(part);
     switch (q->m_desc.Query)
     {
-    case gvk::QUERY_OCCLUSION: std::memcpy(data, &result, sizeof(result)); break;
+    // Ticks of timestampPeriod ns; the disjoint query reports the matching frequency.
     case gvk::QUERY_TIMESTAMP:
-    {
-        // Ticks of timestampPeriod ns; the disjoint query reports the matching frequency.
-        std::memcpy(data, &result, sizeof(result));
-        break;
-    }
+    case gvk::QUERY_OCCLUSION:
+    case gvk::QUERY_PIPELINE_STATISTICS: std::memcpy(data, sums, size); break;
     case gvk::QUERY_OCCLUSION_PREDICATE:
     {
-        const BOOL visible = result != 0;
+        const BOOL visible = sums[0] != 0;
         std::memcpy(data, &visible, sizeof(visible));
         break;
     }
@@ -2733,6 +2753,15 @@ void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
                 }
             }
             cl->buffers.clear();
+            // What its renderings counted is part of the query it runs in.
+            for (Query* q : activeQueries)
+            {
+                if (q->m_desc.Query != gvk::QUERY_PIPELINE_STATISTICS)
+                    continue;
+                q->parts.insert(q->parts.end(), cl->statistics.begin(), cl->statistics.end());
+                cl->statistics.clear();
+                break;
+            }
             // What the list left behind is what the immediate context tracks from now on.
             for (const CommandList::Requirement& req : cl->requirements)
             {
@@ -2806,6 +2835,7 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
         cl->pendingReadback.swap(pendingReadback);
         cl->writtenBuffers.swap(writtenBuffers);
         HarvestVersions(cl->renames, cl->retired);
+        cl->statistics.swap(listStatistics);
         cl->recordedBy = this;
         AddRef();
         if (!restoreState)

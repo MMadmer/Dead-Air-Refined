@@ -864,9 +864,9 @@ u64 tree_look(const DaTreeBbAtlas& info)
     float elev = 0.f, share = 0.f;
     if (g_pGamePersistent)
     {
-        const CEnvDescriptor& env = g_pGamePersistent->Environment().CurrentEnv;
-        const float l_sun = std::max(0.2126f * env.sun_color.x + 0.7152f * env.sun_color.y + 0.0722f * env.sun_color.z, 0.f);
-        const float l_sky = std::max(0.2126f * env.hemi_color.x + 0.7152f * env.hemi_color.y + 0.0722f * env.hemi_color.z, 0.f);
+        const env::WeatherFrame& weather = env::frame().weather;
+        const float l_sun = std::max(0.2126f * weather.sun_color.x + 0.7152f * weather.sun_color.y + 0.0722f * weather.sun_color.z, 0.f);
+        const float l_sky = std::max(0.2126f * weather.hemi_color.x + 0.7152f * weather.hemi_color.y + 0.0722f * weather.hemi_color.z, 0.f);
         share = l_sun / std::max(l_sun + l_sky, 1e-4f);
         elev = rad2deg(std::asin(std::clamp(L.sun.y, -1.f, 1.f)));
     }
@@ -975,8 +975,8 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
         cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
         // (No wind motor bends a baked tree.)
-        cmd.set_c("da_wm_info", 0.f, 0.f, 0.f, 0.f);
-        cmd.set_c("da_wm_info_prev", 0.f, 0.f, 0.f, 0.f);
+        for (pcstr name : {"da_wm_info", "da_wm_info_prev", "da_wind_local", "da_wind_local_prev"})
+            cmd.set_c(name, 0.f, 0.f, 0.f, 0.f);
         cmd.SRVSManager.SetVSResource(2, g_sh.inst_b.srv);
         cmd.SRVSManager.SetVSResource(4, g_sh.tables_b.srv);
         cmd.SRVSManager.SetPSResource(4, g_sh.tables_b.srv);

@@ -64,23 +64,32 @@ DaRtBuffer* da_rt_buffer_create(u64 size, pcstr name)
     return reinterpret_cast<DaRtBuffer*>(buffer);
 }
 
+DaRtBuffer* da_rt_buffer_create(u64 size, gvk::UnorderedAccessView*& view)
+{
+    view = nullptr;
+    gvk::BufferDesc desc{};
+    desc.ByteWidth = UINT(size);
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    gvk::Buffer* buffer = nullptr;
+    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
+        return nullptr;
+    gvk::UnorderedAccessViewDesc vd{};
+    vd.Format = gvk::FORMAT_R32_TYPELESS;
+    vd.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
+    vd.Buffer.NumElements = UINT(size / 4);
+    vd.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
+    if (FAILED(HW.pDevice->CreateUnorderedAccessView(buffer, &vd, &view)))
+        _RELEASE(buffer);
+    return reinterpret_cast<DaRtBuffer*>(buffer);
+}
+
 DaRtAddress da_rt_address(const DaRtBuffer* buffer)
 {
     if (!buffer)
         return 0;
     return gvk::BufferAddress(native(buffer));
-}
-
-u32 da_rt_bindless_raw(DaRtBuffer* buffer, u64 size)
-{
-    if (!buffer)
-        return da_rt_bindless_invalid;
-    const u32 index = da_rt_bindless_alloc(1);
-    if (index == da_rt_bindless_invalid)
-        return index;
-    UNUSED(size);
-    gvk::WriteBindlessBuffer(HW.pDevice, index, native(buffer));
-    return index;
 }
 
 DaRtAccel* da_rt_accel_create(u64 size, bool top, pcstr name)
@@ -150,14 +159,7 @@ bool da_rt_read_sizes(DaRtSizeQuery* query, u64* sizes, u32 count)
     return gvk::ReadCompactedSizes(query->query, sizes, count);
 }
 
-DaRtAddress da_rt_engine_address(gvk::Buffer* buffer, bool* tracked)
-{
-    if (tracked)
-        *tracked = false;
-    if (!buffer)
-        return 0;
-    return gvk::BufferAddress(buffer);
-}
+DaRtAddress da_rt_engine_address(gvk::Buffer* buffer) { return buffer ? gvk::BufferAddress(buffer) : 0; }
 
 u32 da_rt_bindless_alloc(u32 count)
 {
@@ -279,27 +281,10 @@ void DaRtSection::compact(DaRtAccel* dst, DaRtAccel* src)
     gvk::CopyAccelCompact(m_context, native(dst), native(src));
 }
 
-void DaRtSection::accel_barrier(DaRtAccel* accel)
+void DaRtSection::barrier()
 {
-    if (!m_open)
-        return;
-    UNUSED(accel);
-    gvk::AccelBarrier(m_context);
-}
-
-void DaRtSection::scratch_barrier(DaRtBuffer* scratch)
-{
-    if (!m_open)
-        return;
-    UNUSED(scratch);
-    gvk::AccelBarrier(m_context);
-}
-
-void DaRtSection::written(DaRtBuffer* buffer)
-{
-    if (!m_open || !buffer)
-        return;
-    gvk::AccelBarrier(m_context);
+    if (m_open)
+        gvk::AccelBarrier(m_context);
 }
 
 void DaRtSection::copy_sizes(DaRtSizeQuery* query, u32 count)

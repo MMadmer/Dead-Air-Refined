@@ -23,6 +23,7 @@
 //             codes (blades carry their own snow), the first-person view, the lake bed
 
 #include "common.h"
+#include "da_first_person.h"
 #include "da_material_codes.h"
 #include "da_snow_common.h"
 #include "da_snow_light.h"
@@ -38,7 +39,7 @@ uniform float4x4 da_sn_w2v;  // world -> view
 uniform float4 da_sn_sun;    // xyz world direction to the sun, w its strength 0..1 (0 while it is down or hidden)
 uniform float4 da_sn_wind;   // xy direction the wind blows to (xz), z tan of the flakes' slant, w unused
 uniform float4 da_sn_layer;  // x onset/melt dusting weight, y dusting above the surface, z glint strength, w metres per pixel at 1 m
-uniform float4 da_sn_layer2; // x snowfall freshness 0..1, y detail normal range (m), z glint range (m), w depth of the first-person slice
+uniform float4 da_sn_layer2; // x snowfall freshness 0..1, y detail normal range (m), z glint range (m), w unused
 
 uniform float4 da_snow_cover;  // class cover keys (open, under trees, road, drift)
 uniform float4 da_snow_state;  // weights fresh, settled, old, wet (slush = 1 - sum)
@@ -57,10 +58,6 @@ Texture2D<float> s_da_sn_road;
 Texture2D<float> s_da_ground_top;
 Texture2D<float> s_da_sn_top;
 
-#ifndef USE_MSAA
-Texture2D s_depth_copy; // the hardware depth the G-buffer left (da_snow.cpp copies it)
-#endif
-
 // The material bare ice is lit as: the stock gloss slice (deffer shaders write (m + 0.5) / 4, m = 1).
 #define DA_SN_ICE_MTL 0.375
 // Gloss of smooth snow. The sun's specular is five times the gloss times the light twice over (combine_1.ps:
@@ -70,17 +67,6 @@ Texture2D s_depth_copy; // the hardware depth the G-buffer left (da_snow.cpp cop
 #define DA_SN_GLOSS 0.012
 // The gloss of the meltwater pooled in a hollow and of wet ruts: a real mirror.
 #define DA_SN_GLOSS_WATER 0.25
-
-// The first-person view: rasterised into the top slice of the depth range. MSAA has no single-sampled
-// copy of the depth: everything nearer than the longest first-person item stays as it is there.
-bool da_sn_first_person(float2 pos2d, float view_z)
-{
-#ifdef USE_MSAA
-	return view_z < 1.0;
-#else
-	return s_depth_copy.Load(int3(int2(pos2d), 0)).x < da_sn_layer2.w;
-#endif
-}
 
 struct da_sn_layer_out
 {
@@ -582,7 +568,7 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	o.g0 = float4(0.0, 0.0, 0.0, 0.0);
 #endif
 	// the first-person view and the foliage codes (blades carry their own snow) stay as they are
-	[branch] if (da_is_foliage(mtl) || da_sn_first_person(pos2d.xy, Pv.z))
+	[branch] if (da_is_foliage(mtl) || da_first_person(int2(pos2d.xy), Pv.z))
 		return o;
 
 	const int cut = da_sn_cut();

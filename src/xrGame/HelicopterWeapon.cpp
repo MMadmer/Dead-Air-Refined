@@ -47,7 +47,6 @@ void CHelicopter::OnEvent(NET_Packet& P, u16 type)
 
 void CHelicopter::MGunUpdateFire()
 {
-    fShotTimeCounter -= Device.fTimeDelta;
     if (delta_t < 0)
     {
         delta_t = Device.fTimeGlobal;
@@ -70,12 +69,7 @@ void CHelicopter::MGunUpdateFire()
     CShootingObject::UpdateFlameParticles();
     CShootingObject::UpdateLight();
 
-    if (!IsWorking())
-    {
-        clamp(fShotTimeCounter, 0.0f, flt_max);
-        return;
-    }
-    if (no_fire_time > 0 && fire_time > 0)
+    if (IsWorking() && no_fire_time > 0 && fire_time > 0)
     {
         if (flag_by_fire == 1 && time_f > fire_time)
         {
@@ -89,21 +83,23 @@ void CHelicopter::MGunUpdateFire()
             time_f = Device.fTimeGlobal - delta_t;
             flag_by_fire = 1;
         }
-        if (flag_by_fire == 0 && time_f < no_fire_time)
-            return;
     }
+    const bool pause = no_fire_time > 0 && fire_time > 0 && flag_by_fire == 0 && time_f < no_fire_time;
 
-    if (fShotTimeCounter <= 0)
+    m_fire_clock.advance(Device.fTimeDelta, IsWorking() && !pause);
+    if (pause)
+        return;
+    AimAlong(get_CurrentFirePoint(), m_fire_dir);
+    while (IsWorking() && m_fire_clock.due())
     {
         OnShot();
-        fShotTimeCounter += fOneShotTime;
+        m_fire_clock.shot(fOneShotTime);
     }
 }
 void CHelicopter::OnShot()
 {
     Fvector fire_pos, fire_dir;
-    fire_pos = get_CurrentFirePoint();
-    fire_dir = m_fire_dir;
+    LineOfShot(fire_pos, fire_dir);
 
     float fire_trail_speed = 15.0f;
     clamp(fire_trail_speed, GetCurrVelocity(), 300.0f);
@@ -143,7 +139,7 @@ void CHelicopter::OnShot()
         fire_dir.sub(enemy_pos, fire_pos).normalize_safe();
     };
 
-    FireBullet(fire_pos, fire_dir, fireDispersionBase, m_CurrentAmmo, ID(), ID(), ::Random.randI(0, 30));
+    FireBullets(fire_pos, fire_dir, fireDispersionBase, m_CurrentAmmo, ID(), ID(), ::Random.randI(0, 30));
 
     StartShotParticles();
     if (m_bLightShotEnabled)

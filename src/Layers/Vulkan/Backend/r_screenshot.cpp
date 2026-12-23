@@ -5,6 +5,7 @@
 #include "xrEngine/xrImage_Resampler.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
+#include "Layers/Vulkan/Render/dxUIRender.h"
 
 #include <condition_variable>
 #include <deque>
@@ -390,6 +391,8 @@ GamesaveScreenshotQueue& gamesave_screenshot_queue()
 
 void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nullptr*/)
 {
+    UIRenderImpl.Flush();
+
     gvk::Resource* pSrcTexture;
     Target->get_base_rt()->GetResource(&pSrcTexture);
 

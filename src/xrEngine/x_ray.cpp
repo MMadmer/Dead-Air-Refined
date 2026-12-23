@@ -326,30 +326,17 @@ CApplication::CApplication(pcstr commandLine)
         Engine.Sound.Create();
     });
 
-    // The shader caches under the engine's old names and the cache of built collision are read by nothing any more:
-    // they go in the background, hundreds of megabytes a player would never find to delete.
-    {
-        xr_vector<std::filesystem::path> stale;
+    // The shader caches under the engine's old names and the cache of built collision are read by nothing any more, nor
+    // are the indices of archives that are gone: megabytes a player would never find to delete.
+    string_path appData;
+    FS.update_path(appData, "$app_data_root$", "");
+    Threading::SpawnThread("Stale caches", [folder = xr_string(appData)] {
+        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
+        std::error_code error;
         for (pcstr name : { "shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache" })
-        {
-            string_path dir;
-            FS.update_path(dir, "$app_data_root$", name);
-            std::error_code ec;
-            if (std::filesystem::is_directory(dir, ec))
-                stale.emplace_back(dir);
-        }
-        if (!stale.empty())
-        {
-            std::thread([stale]
-            {
-                for (const auto& dir : stale)
-                {
-                    std::error_code ec;
-                    std::filesystem::remove_all(dir, ec);
-                }
-            }).detach();
-        }
-    }
+            std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);
+        CLocatorAPI::delete_orphan_indices(folder.c_str());
+    });
 
     InitSettings();
     StartupProfileCheckpoint("Settings initialized");

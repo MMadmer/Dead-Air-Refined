@@ -52,7 +52,7 @@ public:
 
     light* omnipart[6];
     // Set on exported OMNIPART faces. Shadow-budget admission is per face, not per parent;
-    // this back-pointer is what the volume-only-face test in r2_R_lights reads.
+    // this back-pointer names the lamp the face is of.
     light* omnipart_owner;
     xr_vector<light_indirect> indirect;
     u32 indirect_photons;
@@ -72,15 +72,11 @@ public:
         xr_vector<dxRender_Visual*> trees;
     } smap_cache;
 
-    ref_shader s_volumetric;
-    ref_shader s_volumetric_unshadowed;
     // The spot's projector texture as the lamp's config names it (spot_texture), null for the stock one
     // (da_light_volumes.cpp).
     ref_texture projector;
     // Set in place of the projector where the texture is a stock torch cookie.
     TorchBeam beam = TorchBeam::none;
-
-    ref_shader s_volumetric_msaa[8];
 
     u32 m_xform_frame;
     Fmatrix m_xform;

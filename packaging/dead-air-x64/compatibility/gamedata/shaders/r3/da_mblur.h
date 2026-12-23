@@ -2,6 +2,8 @@
 #ifndef DA_MBLUR_H
 #define DA_MBLUR_H
 
+#include "da_first_person.h"
+
 // Motion blur (r4_rendertarget_phase_da_mblur.cpp, the option r__mblur), the reconstruction filter of McGuire et al.
 // 2012 as DOOM Eternal runs it: the largest motion of every 20x20 tile and of the tiles round it, then a gather along
 // that motion whose samples each count by whether they are in front of the pixel or behind it, how far they move
@@ -18,10 +20,6 @@ Texture2D s_da_mblur_tiles;		// the largest motion of each tile and its neighbou
 uniform float4 da_mblur;
 uniform float4 da_mblur_size;		// the render size in pixels, its inverse
 uniform float4x4 m_da_mblur_prev;	// this frame's view space to the previous frame's clip space
-
-// The first-person hands and item (nearer than a held item reaches, see da_taa.ps) blur a quarter as much: they
-// move with the eye, and a turn smearing the weapon reads as a fault.
-static const float da_mblur_hud_z = 1.10f;
 
 float da_mblur_depth(float2 uv)
 {
@@ -48,7 +46,9 @@ float2 da_mblur_motion(float2 uv, float z)
 		motion = prev.w > 0.0f ? uv - (prev.xy / prev.w * float2(0.5f, -0.5f) + 0.5f) : 0.0f;
 	}
 	float2 v = motion * da_mblur_size.xy * (0.5f * da_mblur.x);
-	if (z < da_mblur_hud_z)
+	// The first-person hands and item blur a quarter as much: they move with the eye, and a turn smearing the weapon
+	// reads as a fault.
+	[branch] if (da_first_person(int2(uv * da_mblur_size.xy), z))
 		v *= da_mblur.z > 0.5f ? 0.25f : 0.0f;
 	const float l = length(v);
 	return l > da_mblur.y ? v * (da_mblur.y / l) : v;

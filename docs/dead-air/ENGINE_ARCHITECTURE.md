@@ -54,24 +54,57 @@ frame (`Deferred`: the table of passes).
 
 ## 3. The frame
 
-The phases of a frame, in order. A system says its phase, the data it reads and writes, and its thread
-(`src/xrEngine/Frame/FrameSchedule.h`); two systems that may overlap in time and touch the same data without an order
-between them stop the start with both names.
+The phases of a frame, in order. A system is a line of a table: its name, its phase, the data it reads and writes and,
+where the place in the table is not enough, the system it follows (`src/xrEngine/Frame/FrameSchedule.h`). The engine's
+table is `src/xrEngine/Frame/FrameSystems.cpp`, the game's is `src/xrGame/frame_systems.cpp`; within a phase the game's
+systems come first. The thread follows from the phase: Beside is one line of work beside Render, everything else runs on
+the primary thread, one system after another. A system of Beside and one of Render that touch the same data stop the
+start with both names, unless the table says why that overlap is whole. `dar_frame_schedule` prints the frame with the
+time of each system.
+
+An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue of the Beside phase
+(`src/xrGame/frame_systems.h`).
 
 | Phase | What happens |
 |---|---|
-| Input | devices are pumped to the last event; the player's command of the frame is made |
-| Time | the clock, the console, the streams' finished work, the weather snapshot |
+| Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
+| Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
-| Objects | the objects' frame update: weapons, timers, animation state |
+| Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
-| Pose | skeletons are evaluated by jobs from the published states: layers, limbs, bounds, palettes |
 | Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
+| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
-| End | destroyed objects are freed, queues are swapped |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
+| End | queues are swapped |
+
+### Thinking in turns
+
+What need not happen every frame takes turns of the scheduler (`src/xrEngine/xrSheduler.h`): creatures, items, zones,
+particles, the offline life. An object says the shortest time between two of its turns (`t_min`, no less than 30 ms), the
+longest one (the middle between `t_max` and a second) and, after each turn, how little it matters now (`shedule_Scale`,
+0 to 1): that is the place of its next period between the two. The player's character takes its turn every frame, before
+all others.
+
+- **Importance.** The distance to the camera over 200 m. An object in the picture is as near as the lens shows it, a
+  creature that fights is taken as half as far, a body nobody sees as three times as far; a script that asks a sniper for
+  prompt updates gets the shortest period.
+- **Order.** Slots with a number of registration. What is due goes the most late for its period first, and in the order
+  of registration where that is the same: the same calls make the same order.
+- **Budget.** The cost of every object's turn is measured. A frame gives the turns what they need on the average and a
+  quarter more, from 1.5 to 10 ms, and but for the first one no turn begins that is not expected to fit; what is late by
+  a whole period may use the 10 ms. So what falls due together is spread over the next frames, and too much work makes
+  the periods longer, all of them alike, and not the frames. Behind the loading screen there is no limit.
+- **Phases.** The first turn comes in the frame after the registration, the second one after a part of the period that
+  the number of registration gives: what a load or a squad brings at once does not think at once for ever after.
+- **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
+  thread.
+
+`dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
+took, since the last call.
 
 ## 4. Jobs
 
@@ -89,7 +122,15 @@ Lua runs on the thread that owns it.
   its numbers are the old ones.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
-- `ObjectHandle` - an object's id with its generation; `ObjectRef<T>` (`xrEngine`) resolves it.
+- `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
+
+**One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
+comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
+object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
+watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
+the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
+it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
+keeps references and watches instead overrides neither. Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for

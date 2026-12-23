@@ -11,6 +11,8 @@
 #include "Common/Noncopyable.hpp"
 
 #include "script_engine.hpp"
+#include "script_function.hpp"
+#include "script_method.hpp"
 #include "script_process.hpp"
 #include "script_profiler.hpp"
 #include "script_thread.hpp"
@@ -18,6 +20,7 @@
 
 #include "xrLuaFix/xrLuaFix.h"
 #include "script_protect.hpp"
+#include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_catalog.h"
 
 #include <luabind/class_info.hpp>
@@ -126,6 +129,15 @@ const char* const CScriptEngine::GlobalNamespace = SCRIPT_GLOBAL_NAMESPACE;
 
 string4096 CScriptEngine::g_ca_stdout;
 
+void CScriptEngine::forget_functions()
+{
+    while (m_functions)
+    {
+        m_functions->m_function = luabind::object();
+        m_functions->detach();
+    }
+}
+
 void CScriptEngine::reinit()
 {
     if (m_virtual_machine)
@@ -133,6 +145,7 @@ void CScriptEngine::reinit()
         if (m_profiler)
             m_profiler->OnDispose(m_virtual_machine);
 
+        forget_functions();
         lua_close(m_virtual_machine);
     }
     m_gc_pace_set = 0;
@@ -369,6 +382,7 @@ lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameS
 
 bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 {
+    const Hitches::Scope work(Hitches::Work::Script, caScriptName);
     int start = lua_gettop(lua());
     string_path l_caLuaFileName;
     IReader* l_tpFileReader = FS.r_open(caScriptName);
@@ -606,7 +620,10 @@ CScriptEngine::~CScriptEngine()
     }
 
     if (m_virtual_machine)
+    {
+        forget_functions();
         lua_close(m_virtual_machine);
+    }
     while (!m_script_processes.empty())
         remove_script_process(m_script_processes.begin()->first);
     if (scriptBuffer)
@@ -640,20 +657,14 @@ int CScriptEngine::lua_pcall_failed(lua_State* L)
     print_output(L, "", LUA_ERRRUN);
     on_error(L);
 
-    luabind::detail::stack_pop pop{ L, lua_isstring(L, -1) ? 1 : 0 };
-
     if (xrDebug::WouldShowErrorMessage())
     {
-        const auto err = lua_tostring(L, -1);
-
         static bool ignoreAlways;
-        const auto result = xrDebug::Fail(ignoreAlways, DEBUG_INFO, "LUA error", err);
-
-        if (result == AssertionResult::tryAgain || result == AssertionResult::ignore)
-            return LUA_OK;
+        xrDebug::Fail(ignoreAlways, DEBUG_INFO, "LUA error", lua_tostring(L, -1));
     }
 
-    return LUA_ERRRUN;
+    // One result, the message: it is what the protected call answers with.
+    return 1;
 }
 
 void CScriptEngine::setup_callbacks()
@@ -737,6 +748,7 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
     // Nothing below works without a state; the null one used to crash inside luabind instead.
     R_ASSERT2(lua(), "Cannot create the Lua virtual machine: LuaJIT got no memory below 2 GB");
     luabind::open(lua());
+    ScriptMethod::on_new_machine(lua());
 
     // Workarounds to preserve backwards compatibility with game scripts
     {

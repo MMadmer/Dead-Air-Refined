@@ -7,12 +7,12 @@ void CRenderTarget::phase_scene_prepare()
 {
     PIX_EVENT(phase_scene_prepare);
 
-    const auto& env = g_pGamePersistent->Environment().CurrentEnv;
-    const float fValue = env.m_fSunShaftsIntensity * g_pGamePersistent->Environment().cloud_sun_visibility;
+    const env::WeatherFrame& weather = env::frame().weather;
+    const float fValue = weather.sun_shafts * cloud_sun_visibility;
 
     //	TODO: Check if complete clear of _ALL_ rendertargets will increase
     //	FPS. Make check for SLI configuration.
-    if (RImplementation.o.advancedpp && (ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES | R2FLAG_DOF) ||
+    if (RImplementation.o.advancedpp && (ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES | R2FLAG_DOF | R2FLAG_VOLUMETRIC_LIGHTS) ||
                                             ((ps_r_sun_shafts > 0) && (fValue >= 0.0001)) || (ps_r_ssao > 0)))
     {
         //	TODO: Check if we need to set RT here.

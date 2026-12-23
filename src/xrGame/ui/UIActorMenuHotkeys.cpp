@@ -969,9 +969,7 @@ bool CUIActorMenu::SplitCell(CUICellItem* cell)
                 m_pending_sort.panes |= u8(1 << u8(other));
             }
         }
-        ammo->m_boxCurr -= half;
-        if (ammo->m_pInventory)
-            ammo->m_pInventory->InvalidateState();
+        ammo->SetRounds(ammo->m_boxCurr - half);
         spawn(to, ammo->object().cNameSect().c_str(), half);
     }
     else

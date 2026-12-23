@@ -11,6 +11,8 @@
 #include <SDL3/SDL.h>
 
 #include <csignal>
+#include <cstdio>
+#include <cstdlib>
 
 #   include <dbghelp.h>
 #   include <direct.h>
@@ -29,8 +31,23 @@ constexpr SDL_MessageBoxButtonData buttons[] =
          (int)AssertionResult::abort, "Cancel" }
 };
 
+// Nobody sits before a test or a script's run: a box would stand there for good. GRIZZLY_UNATTENDED says so, and the
+// programs that such a run starts inherit it.
+bool xrDebug::Unattended()
+{
+    const pcstr value = std::getenv("GRIZZLY_UNATTENDED");
+    return value && *value && *value != '0';
+}
+
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
 {
+    if (Unattended())
+    {
+        std::fprintf(stderr, "%s: %s\n", title, message);
+        std::fflush(stderr);
+        return simpleMode ? AssertionResult::ok : AssertionResult::abort;
+    }
+
     HWND hwnd = nullptr;
     if (windowHandler)
         hwnd = static_cast<HWND>(windowHandler->GetApplicationWindowHandle());

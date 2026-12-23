@@ -4,7 +4,6 @@
 
 namespace xray::render
 {
-class light_Package;
 class CResourceManager;
 
 // The froxel volume's frame (r4_rendertarget_phase_froxels.cpp), for the passes that read it outside it: the lit
@@ -17,13 +16,12 @@ struct DaFroxelFrame
     Fvector4 ray{};
 };
 const DaFroxelFrame& da_froxel_frame();
-// The player's torch for the volume's beam, taken on the main thread before the sun's task records the cascades.
-void da_froxel_capture_torch();
+// What the volume reads of the world, taken on the main thread before the sun's task records the cascades: the ground's
+// height round the camera and the player's torch.
+void da_froxel_capture();
 
-// The lit particles (shaders/r3/particle.vs): the frame's nearest local lights, taken as the lights are rendered,
-// and the constants the particle vertex shader lights itself with.
-void da_particle_light_snapshot(const light_Package& lights);
-// Lit particles were drawn lately: the froxel volume is kept for their sun even without its glow.
+// The lit particles (shaders/r3/particle.vs) light themselves with the constants registered here and the world light grid
+// (da_light_grid.h). Lit particles were drawn lately: the froxel volume is kept for their sun even without its glow.
 bool da_particle_light_wanted();
 void da_particle_light_register(CResourceManager& resources);
 } // namespace xray::render

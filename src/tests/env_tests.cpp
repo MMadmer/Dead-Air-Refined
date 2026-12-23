@@ -1,0 +1,534 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "xrEngine/stdafx.h"
+
+#include "Include/xrRender/EnvironmentRender.h"
+#include "Include/xrRender/LensFlareRender.h"
+#include "Include/xrRender/RenderFactory.h"
+#include "Include/xrRender/ThunderboltDescRender.h"
+#include "Include/xrRender/ThunderboltRender.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Persistent.h"
+
+#include "check.h"
+
+namespace
+{
+// A renderer that draws nothing: the weather runs without a device.
+struct NoEnvironmentRender final : IEnvironmentRender
+{
+    // What it was asked for last, and whether the pictures of it have come.
+    inline static env::SkyPictures first, second, next;
+    inline static bool announced{};
+    inline static bool loaded{true};
+
+    bool Show(const env::SkyPictures& a, const env::SkyPictures& b, const env::SkyPictures* c) override
+    {
+        first = a;
+        second = b;
+        announced = c != nullptr;
+        next = c ? *c : env::SkyPictures{};
+        return loaded;
+    }
+    void Clear() override { first = second = next = {}; }
+    void RenderSky(const env::WeatherFrame&, CLensFlare&) override {}
+    void RenderClouds(const env::WeatherFrame&) override {}
+};
+
+#define NO_CLASS(Class)                                  \
+    I##Class* Create##Class() override { return nullptr; } \
+    void Destroy##Class(I##Class*) override {}
+
+struct NoRenderFactory final : IRenderFactory
+{
+    NO_CLASS(UISequenceVideoItem)
+    NO_CLASS(UIShader)
+    NO_CLASS(StatGraphRender)
+#ifdef DEBUG
+    NO_CLASS(ObjectSpaceRender)
+#endif
+    NO_CLASS(WallMarkArray)
+    IEnvironmentRender* CreateEnvironmentRender() override { return xr_new<NoEnvironmentRender>(); }
+    void DestroyEnvironmentRender(IEnvironmentRender* object) override { xr_delete(object); }
+    NO_CLASS(LensFlareRender)
+    NO_CLASS(ImGuiRender)
+    NO_CLASS(ThunderboltRender)
+    NO_CLASS(ThunderboltDescRender)
+    NO_CLASS(FlareRender)
+};
+#undef NO_CLASS
+
+void print(std::string& out, const char* format, ...)
+{
+    char text[512];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    out += text;
+}
+
+// An environment of its own with a cycle of four hours drawn by hand, held for the length of a test.
+struct Weather
+{
+    NoRenderFactory factory;
+    CInifile settings{static_cast<pcstr>(nullptr), true, false, false};
+    IRenderFactory* factory_before = GEnv.RenderFactory;
+    CInifile const* settings_before = pSettingsGrizzly;
+    xr_unique_ptr<CEnvironment> env;
+
+    Weather()
+    {
+        GEnv.RenderFactory = &factory;
+        pSettingsGrizzly = &settings;
+        // (A folder of configs that is not there: every table of the services is its built-in one.)
+        if (!FS.path_exist("$game_config$"))
+            FS.append_path("$game_config$", "no_configs_for_a_test", nullptr, false);
+        env = xr_make_unique<CEnvironment>();
+        env->weather.now.use_dynamic_sun_dir = false;
+        cycle("day", 0.f);
+        cycle("storm", 1.f);
+        env->weather.SetCycle("day");
+    }
+    ~Weather()
+    {
+        env->unload();
+        env.reset();
+        GEnv.RenderFactory = factory_before;
+        pSettingsGrizzly = settings_before;
+    }
+
+    static CEnvDescriptor* key(const char* name, float hour, float k)
+    {
+        auto* d = xr_new<CEnvDescriptor>(shared_str(name));
+        d->exec_time = d->exec_time_loaded = hour * 3600.f;
+        d->sky_texture_name = name;
+        d->sky_texture_env_name = name;
+        d->clouds_texture_name = name;
+        d->clouds_color.set(0.1f * k, 0.2f, 0.3f, 0.2f + 0.1f * k);
+        d->clouds_rotation = 0.1f * k;
+        d->sky_color.set(0.5f, 0.1f * k, 0.2f);
+        d->sky_rotation = 0.2f * k;
+        d->far_plane = 500.f + 50.f * k;
+        d->fog_color.set(0.1f, 0.1f * k, 0.3f);
+        d->fog_density = 0.1f * k;
+        d->fog_distance = 300.f + 20.f * k;
+        d->rain_density = std::min(0.15f * k, 1.f);
+        d->rain_color.set(0.3f, 0.03f * k, 0.1f);
+        d->bolt_period = 5.f + k;
+        d->bolt_duration = 0.1f * k;
+        d->wind_velocity = 60.f * k;
+        d->wind_direction = 0.3f * k;
+        d->ambient.set(0.01f * k, 0.02f, 0.03f);
+        d->hemi_color.set(0.1f * k, 0.2f, 0.3f, 0.4f);
+        d->sun_color.set(0.5f, 0.05f * k, 0.6f);
+        d->sun_dir.setHP(0.2f * k, -0.3f - 0.1f * k);
+        d->sun_azimuth = 0.1f * k;
+        d->m_fSunShaftsIntensity = 0.1f * k;
+        d->m_fWaterIntensity = 1.f - 0.1f * k;
+        return d;
+    }
+
+    void cycle(const char* name, float base)
+    {
+        auto& keys = env->weather.cycles[name];
+        keys.push_back(key("00:00:00", 0.f, base + 0.f));
+        keys.push_back(key("06:30:00", 6.5f, base + 1.f));
+        keys.push_back(key("13:00:00", 13.f, base + 3.f));
+        keys.push_back(key("21:00:00", 21.f, base + 2.f));
+    }
+};
+} // namespace
+
+// The mix of a cycle over a day and a half, a change of the cycle and a jump of the clock among it.
+TEST(env, weather_mix)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+    CEnvModifier& m = env.weather.modifiers.emplace_back();
+    m.position.set(0.f, 0.f, 0.f);
+    m.radius = 100.f;
+    m.power = 0.5f;
+    m.far_plane = 50.f;
+    m.fog_color.set(0.2f, 0.f, 0.f);
+    m.fog_density = 0.1f;
+    m.ambient.set(0.1f, 0.f, 0.f);
+    m.sky_color.set(0.f, 0.1f, 0.f);
+    m.hemi_color.set(0.f, 0.f, 0.1f);
+    m.use_flags.assign(0xffff);
+
+    std::string text;
+    float clock = 3600.f;
+    for (int i = 0; i < 150; ++i, clock += 870.f)
+    {
+        if (i == 60)
+            env.weather.SetCycle("storm");
+        if (i == 100)
+            clock += 6.f * 3600.f;
+        while (clock >= DAY_LENGTH)
+            clock -= DAY_LENGTH;
+        Device.vCameraPosition.set(float(i) * 2.f, 0.f, 0.f);
+        env.weather.SetClock(clock, 10.f);
+        env.Mix();
+        const CEnvDescriptorMixer& e = env.weather.now;
+        print(text, "%.0f %.4f %.1f | %.4f %.4f %.4f %.4f %.4f | %.4f %.4f %.4f %.4f | %.2f %.4f %.4f %.3f %.3f %.3f", env.weather.Clock(),
+            e.weight, e.exec_time, e.clouds_color.x, e.clouds_color.y, e.clouds_color.z, e.clouds_color.w, e.clouds_rotation,
+            e.sky_color.x, e.sky_color.y, e.sky_color.z, e.sky_rotation, e.far_plane, e.fog_color.x, e.fog_color.y, e.fog_density,
+            e.fog_near, e.fog_far);
+        print(text, " | %.4f %.4f %.3f %.3f %.3f %.4f | %.4f %.4f %.4f %.4f | %.4f %.4f | %.4f %.4f %.4f | %.4f %.4f | %.4f %.4f\n", e.rain_density,
+            e.rain_color.y, e.bolt_period, e.bolt_duration, e.wind_velocity, e.wind_direction, e.ambient.x, e.hemi_color.x, e.hemi_color.y,
+            e.hemi_color.z, e.sun_color.x, e.sun_color.y, e.sun_dir.x, e.sun_dir.y, e.sun_dir.z, e.m_fSunShaftsIntensity,
+            e.m_fWaterIntensity, e.env_color.x, e.env_color.z);
+    }
+    tests::golden("env/weather_mix.txt", text);
+}
+
+// The sky's pictures: the next ones are announced shortly before their hour, and while new ones are on their way the sky
+// stands where it stood.
+TEST(env, sky_waits_for_its_pictures)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+    using Render = NoEnvironmentRender;
+    Render::loaded = true;
+
+    // Ten seconds of the day a second: half an hour before 06:30 is three minutes, a hundred seconds of the day are ten.
+    env.weather.SetClock(6.f * 3600.f, 10.f);
+    env.Mix();
+    CHECK(Render::first.sky == shared_str("00:00:00") && Render::second.sky == shared_str("06:30:00"));
+    CHECK(!Render::announced);
+    env.weather.SetClock(6.5f * 3600.f - 100.f, 10.f);
+    env.Mix();
+    CHECK(Render::announced && Render::next.sky == shared_str("13:00:00"));
+    const float before = env.sky.Weight();
+    CHECK(before == env.weather.now.weight && before > 0.99f);
+
+    Render::loaded = false;
+    env.weather.SetClock(6.5f * 3600.f + 400.f, 10.f);
+    env.Mix();
+    CHECK(Render::second.sky == shared_str("13:00:00"));
+    CHECK(env.weather.now.weight < 0.1f && env.sky.Weight() == before);
+    Render::loaded = true;
+    env.Mix();
+    CHECK(env.sky.Weight() == env.weather.now.weight);
+}
+
+// The wind, its sources and the water it moves over two minutes of a pinned seed.
+namespace
+{
+// A level of a few boxes: the material 1 is leaves.
+struct Blocks
+{
+    xr_vector<Fvector> vertices;
+    xr_vector<CDB::TRI> triangles;
+
+    void quad(const Fvector& a, const Fvector& b, const Fvector& c, const Fvector& d, u32 material)
+    {
+        const u32 first = u32(vertices.size());
+        vertices.insert(vertices.end(), {a, b, c, d});
+        for (const auto [i, j, k] : {std::tuple{0u, 1u, 2u}, std::tuple{0u, 2u, 3u}})
+        {
+            CDB::TRI triangle{};
+            triangle.verts[0] = first + i;
+            triangle.verts[1] = first + j;
+            triangle.verts[2] = first + k;
+            triangle.material = material;
+            triangles.push_back(triangle);
+        }
+    }
+    void box(const Fvector& lo, const Fvector& hi, u32 material = 0)
+    {
+        quad({lo.x, hi.y, lo.z}, {lo.x, hi.y, hi.z}, {hi.x, hi.y, hi.z}, {hi.x, hi.y, lo.z}, material);
+        quad({lo.x, lo.y, lo.z}, {hi.x, lo.y, lo.z}, {hi.x, lo.y, hi.z}, {lo.x, lo.y, hi.z}, material);
+        quad({lo.x, lo.y, lo.z}, {lo.x, hi.y, lo.z}, {hi.x, hi.y, lo.z}, {hi.x, lo.y, lo.z}, material);
+        quad({lo.x, lo.y, hi.z}, {hi.x, lo.y, hi.z}, {hi.x, hi.y, hi.z}, {lo.x, hi.y, hi.z}, material);
+        quad({lo.x, lo.y, lo.z}, {lo.x, lo.y, hi.z}, {lo.x, hi.y, hi.z}, {lo.x, hi.y, lo.z}, material);
+        quad({hi.x, lo.y, lo.z}, {hi.x, hi.y, lo.z}, {hi.x, hi.y, hi.z}, {hi.x, lo.y, hi.z}, material);
+    }
+};
+} // namespace
+
+// Under a roof, on it and beside it; in the lee of a wall and in front of it; behind a bridge, under a tree, under a bank.
+TEST(env, openness)
+{
+    using Kind = env::OpennessSource::Kind;
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {60.f, 0.f, 60.f});
+    level.box({10.f, 3.f, 10.f}, {20.f, 3.2f, 20.f});
+    level.box({10.f, 0.f, 40.f}, {50.f, 4.f, 40.2f});
+    level.box({30.f, 4.f, 10.f}, {50.f, 4.4f, 14.f});
+    level.box({3.f, 4.f, 48.f}, {11.f, 9.f, 56.f}, 1);
+
+    env::OpennessMap map;
+    CHECK(!map.Valid());
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {60.f, 9.f, 60.f});
+    source.kinds = {Kind::solid, Kind::crown};
+    map.Bake(source);
+    CHECK(map.Valid());
+    env::OpennessFrame open;
+    CHECK(open.Sky({5.f, 0.f, 5.f}) == 0.f);
+    open.map = &map;
+
+    CHECK(open.Sky({5.f, 0.f, 5.f}) == 1.f);
+    CHECK(open.Sky({15.f, 0.f, 15.f}) == 0.f);
+    CHECK(open.Sky({15.f, 3.2f, 15.f}) == 1.f);
+    CHECK(open.Sky({7.f, 0.f, 52.f}) == 1.f);
+    CHECK(open.Sky({-20.f, 0.f, 5.f}) == 1.f);
+    const float eave = open.Sky({10.f - 0.25f * map.texel, 0.f, 15.f});
+    CHECK_NEAR(eave, 0.5f, 0.5f, "at the eave");
+
+    // The wind blows along +z.
+    CHECK_NEAR(open.Wind({5.f, 0.f, 5.f}, 0.f), 1.f, 1e-3f, "in the open");
+    CHECK_NEAR(open.Wind({15.f, 0.f, 15.f}, 0.f), 0.f, 1e-3f, "under the roof");
+    CHECK_NEAR(open.Wind({30.f, 0.f, 43.f}, 0.f), 0.35f, 1e-3f, "in the lee of the wall");
+    CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, 0.f), 1.f, 1e-3f, "in front of the wall");
+    CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, PI), 0.35f, 1e-3f, "in front of it with the wind turned");
+    CHECK_NEAR(open.Wind({40.f, 0.f, 17.f}, 0.f), 1.f, 1e-3f, "behind the bridge");
+    CHECK_NEAR(open.Wind({7.f, 0.f, 52.f}, 0.f), 0.45f, 1e-3f, "under the tree");
+}
+
+// What each source does to the air: out, in, round, down and along; a held one comes and goes with its owner; past the
+// field's room the farthest are left out, and a cell of its index gives what all the rows asked one by one do.
+TEST(env, wind_sources)
+{
+    using Shape = env::WindSource::Shape;
+    const Fvector eye{0.f, 0.f, 0.f};
+    env::WindField field;
+    const auto show = [&](Shape shape, float y, float height, const Fvector& axis, float age)
+    {
+        env::WindSource source;
+        source.shape = shape;
+        source.pos.set(10.f, y, 10.f);
+        source.axis = axis;
+        source.radius = 8.f;
+        source.height = height;
+        source.hold = 1.f;
+        env::WindSources sources;
+        Device.fTimeGlobal = 50.f;
+        sources.Submit(source);
+        sources.Pack(50.f + age, eye, field);
+    };
+    const Fvector up{0.f, 1.f, 0.f}, east{1.f, 0.f, 0.f};
+
+    show(Shape::blast, 1.f, 0.f, up, 0.2f);
+    Fvector push = field.PushAt({14.4f, 1.f, 10.f});
+    CHECK_NEAR(push.x, 2.f / 4.4f, 1e-3f, "at the front of a blast");
+    CHECK_NEAR(push.z, 0.f, 1e-4f, "beside its way");
+    CHECK(field.PushAt({17.9f, 1.f, 10.f}).magnitude() < 0.01f);
+    CHECK(!field.Reaches({19.f, 1.f, 10.f}));
+    show(Shape::blast, 1.f, 0.f, up, 0.35f);
+    CHECK(field.PushAt({10.6f, 1.f, 10.f}).x < -0.1f);
+    show(Shape::blast, 1.f, 0.f, up, 1.3f);
+    CHECK(field.rows.empty());
+
+    show(Shape::push, 1.f, 0.f, up, 0.5f);
+    CHECK(field.PushAt({12.f, 1.f, 10.f}).x > 0.5f);
+    show(Shape::pull, 1.f, 0.f, up, 0.5f);
+    CHECK(field.PushAt({12.f, 1.f, 10.f}).x < -0.5f);
+    CHECK(field.PushAt({10.f, 1.f, 8.f}).z > 0.5f);
+
+    show(Shape::vortex, 1.f, 6.f, up, 0.5f);
+    push = field.PushAt({12.4f, 1.f, 10.f});
+    CHECK_NEAR(push.z, -1.f, 1e-3f, "round the axis");
+    CHECK_NEAR(push.x, -0.25f, 1e-3f, "drawn in");
+    CHECK(push.y > 0.1f);
+    CHECK(field.PushAt({12.4f, 7.5f, 10.f}).magnitude() == 0.f);
+
+    show(Shape::downwash, 12.f, 12.f, up, 0.5f);
+    CHECK(field.PushAt({10.f, 6.f, 10.f}).y < -0.7f);
+    CHECK(field.PushAt({18.f, 0.f, 10.f}).x > 0.4f);
+    CHECK(field.PushAt({10.f, 0.f, 0.f}).z < -0.3f);
+    CHECK(field.PushAt({35.f, 0.f, 10.f}).magnitude() == 0.f);
+
+    show(Shape::jet, 1.f, 1.f, east, 0.5f);
+    CHECK_NEAR(field.PushAt({14.f, 1.f, 10.f}).x, 0.5f, 1e-3f, "half the way of a jet");
+    CHECK(field.PushAt({8.f, 1.f, 10.f}).magnitude() == 0.f);
+    CHECK(field.PushAt({12.f, 1.f, 13.f}).magnitude() < 0.01f);
+
+    env::WindSources held;
+    env::WindSource rotor;
+    rotor.shape = Shape::push;
+    rotor.radius = 6.f;
+    rotor.rise = rotor.fall = 0.5f;
+    float level = 0.f;
+    for (int i = 0; i < 40; ++i)
+    {
+        Device.fTimeGlobal = 60.f + 0.05f * float(i);
+        if (i < 20)
+        {
+            rotor.pos.set(0.4f * float(i), 0.f, 0.f);
+            held.Hold(7, rotor);
+        }
+        held.Pack(Device.fTimeGlobal, eye, field);
+        const float now = field.rows.empty() ? 0.f : field.rows.front().amplitude;
+        CHECK(field.rows.size() < 2);
+        CHECK(i < 20 ? now >= level : now <= level);
+        if (i == 19)
+            CHECK_NEAR(now, 1.f, 1e-4f, "held");
+        level = now;
+    }
+    CHECK(field.rows.empty());
+
+    tests::Random random;
+    env::WindSources many;
+    Device.fTimeGlobal = 70.f;
+    for (int i = 600; i--;)
+    {
+        env::WindSource source;
+        source.shape = Shape(i % 6);
+        source.pos.set(0.2f * float(i), random(-4.f, 4.f), 0.f);
+        source.axis.set(random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f));
+        source.radius = i % 50 ? random(1.f, 9.f) : 150.f;
+        source.height = random(1.f, 9.f);
+        source.strength = random(0.2f, 1.5f);
+        source.hold = 5.f;
+        many.Submit(source);
+    }
+    many.Pack(70.2f, eye, field);
+    CHECK(field.rows.size() == env::WindField::max_rows);
+    CHECK(field.rows.back().pos.x < 0.2f * 512.f);
+    env::WindField single;
+    for (int n = 0; n < 24; ++n)
+    {
+        const Fvector p{random(-20.f, 120.f), random(-6.f, 6.f), random(-20.f, 20.f)};
+        Fvector sum{0.f, 0.f, 0.f};
+        bool reached = false;
+        for (const env::WindSourceRow& row : field.rows)
+        {
+            single.rows.assign(1, row);
+            single.Index();
+            sum.add(single.PushAt(p));
+            reached |= single.Reaches(p);
+        }
+        CHECK(field.PushAt(p).distance_to(sum) < 1e-3f);
+        CHECK(field.Reaches(p) == reached);
+    }
+}
+
+TEST(env, wind_and_water)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+
+    env::WaterMap map;
+    map.bodies.resize(2);
+    map.bodies[0].extent.set(-60.f, -1.f, -20.f, 40.f, 0.f, 90.f);
+    map.bodies[0].depth = 2.f;
+    map.bodies[1].extent.set(200.f, -1.f, 200.f, 260.f, 0.f, 230.f);
+    map.bodies[1].depth = 0.7f;
+
+    constexpr int dim = env::WaterMap::dim;
+    map.texels.resize(size_t(dim) * dim);
+    map.fill.resize(size_t(dim) * dim);
+    map.flow.resize(size_t(dim) * dim);
+    for (int z = 0; z < dim; ++z)
+        for (int x = 0; x < dim; ++x)
+        {
+            env::WaterMap::Texel& t = map.texels[size_t(z) * dim + x];
+            t.surface = -1.f + 0.001f * float(x);
+            t.bed = -3.f + 0.002f * float(z);
+            t.shore = float((x * 7 + z) % 32);
+            t.mask = (x / 8 + z / 8) % 3 ? 1 : 0;
+            map.fill[size_t(z) * dim + x] = float((x + 3 * z) % 11) / 11.f;
+            map.flow[size_t(z) * dim + x] = x > 512 ? env::WaterMap::class_running : u8(0);
+        }
+    map.bounds.set(-256.f, -5.f, -256.f, 256.f, 5.f, 256.f);
+    env::Water& water = env.water;
+    water.SetMap(std::move(map));
+
+    env.weather.SetClock(9.f * 3600.f, 10.f);
+    env.Mix();
+    env::Wind& wind = env.wind;
+    wind.Step(env.wind_drive(), 0.5f, 0.f);
+    wind.Reseed(123.5f);
+
+    tests::Random random;
+    std::string text;
+    Device.fTimeGlobal = 100.f;
+    Device.vCameraPosition.set(5.f, 1.7f, 5.f);
+    for (int i = 0; i < 4800; ++i)
+    {
+        Device.fTimeDelta = i % 5 == 4 ? 0.031f : 0.0247f;
+        Device.fTimeGlobal += Device.fTimeDelta;
+        if (i % 40 == 0)
+        {
+            env.weather.SetClock(9.f * 3600.f + float(i) * 6.f, 10.f);
+            env.Mix();
+        }
+        if (i == 2000)
+            env.weather.SetCycle("storm");
+        const float t = float(i) * 0.02f;
+        wind.Press({5.f + t, 0.f, 5.f}, 0.6f, 1.f, true);
+        if (i % 3 == 0)
+            for (int n = 0; n < 7; ++n)
+                wind.Press({float(n) * 3.f - 8.f, 0.f, 12.f + t}, 0.6f, 1.f);
+        if (i % 500 == 250)
+            wind.Impulse({12.f, 0.f, 8.f}, 8.f, 1.15f);
+        if (i % 170 < 12)
+            wind.Shot({5.f, 1.5f, 5.f}, {0.8f, 0.1f, 0.59f}, 40.f, 0.6f);
+        if (i % 90 == 10)
+            water.Ring({float(i % 13), 0.f, float(i % 7)}, 1.2f + float(i % 4));
+        if (i % 1300 == 700)
+            water.Drain({3.f, 0.f, 4.f}, 3.f);
+        if (i % 600 < 400)
+            water.Wake({5.f + t, -0.2f, 6.f}, 0.1f, 0.8f, {0.7f, 0.1f}, 17);
+
+        const float delta = Device.fTimeDelta;
+        wind.Step(env.wind_drive(), 0.5f + 0.4f * sinf(float(i) * 0.05f), delta);
+        water.Update(wind.State(), env.weather.now.rain_density, delta);
+        if (i % 60)
+            continue;
+
+        const env::WindFrame& air = wind.State();
+        const env::WaterFrame& now = water.State();
+        float rain_mmh, extinction;
+        da_precip_rate(clampr(env.weather.now.rain_density, 0.f, 1.f), 1.f, 0.f, rain_mmh, extinction);
+
+        print(text, "%d wind %.4f %.4f %.4f %.4f %.4f %.4f %.4f | %.3f %.3f %.4f %.3f %.4f %.4f %.3f %.4f %.4f\n", i, air.dir,
+            air.dir_aloft, air.norm, air.var, air.gust, air.gust_smooth, air.gust_event, air.field_ofs.x, air.field_ofs.y, air.tree_phase,
+            air.cloud_run, air.puddle_run_rain, air.puddle_run_wind, air.time, air.aloft_ms, air.base);
+        for (u32 row = 0; row < air.motors; ++row)
+        {
+            const float* p = air.motor_pos[row / 4].m[row % 4];
+            const float* a = air.motor_par[row / 4].m[row % 4];
+            print(text, " motor %.2f %.2f %.2f %.2f / %.4f %.4f %.4f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2], a[3]);
+        }
+        for (u32 row = 0; row < now.hits; ++row)
+        {
+            const float* p = now.hit_pos[row / 4].m[row % 4];
+            const float* a = now.hit_par[row / 4].m[row % 4];
+            print(text, " hit %.2f %.2f %.2f %.2f / %.4f %.4f %.1f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2], a[3]);
+        }
+        for (u32 row = 0; row < now.wakes; ++row)
+        {
+            const float* p = now.wake_pos[row / 4].m[row % 4];
+            const float* a = now.wake_par[row / 4].m[row % 4];
+            print(text, " wake %.2f %.2f %.2f %.2f / %.4f %.4f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2]);
+        }
+        print(text, " sea %.4f %.4f %.5f %.3f | %.2f %.1f %.0f | rain %.3f %.4f\n", now.sea.x, now.sea.y, now.sea.z,
+            now.sea.w, now.body.x, now.body.y, now.body.w, rain_mmh, extinction);
+        for (int r = 0; r < 8; r += 3)
+        {
+            const float* v = now.wave[r / 4].m[r % 4];
+            print(text, " wave %.4f %.3f %.5f %.4f\n", v[0], v[1], v[2], v[3]);
+        }
+        for (int n = 0; n < 3; ++n)
+        {
+            const Fvector p{random(-40.f, 60.f), random(-3.f, 1.f), random(-40.f, 60.f)};
+            const Fvector all = air.At(p, 1.5f), far_ones = air.At(p, 4.f, false);
+            float surface = 0.f, bed = 0.f;
+            const bool wet = now.map->At(p, surface, bed);
+            // (The air of a blast is wind_sources' to check.)
+            if (!air.sources.rows.empty())
+                continue;
+            print(text, " at %.4f %.4f | %.4f %.4f | %.4f %.4f | %d %.3f %.3f %.1f %d %.4f\n", all.x, all.z, far_ones.x, far_ones.z,
+                air.ShakeAt(p), air.FieldAt(p.x, p.z), wet, surface, bed, now.map->ShoreDistance(p),
+                now.map->FlowingAt(p), now.map->FillAt(p));
+        }
+    }
+    tests::golden("env/wind_and_water.txt", text);
+}

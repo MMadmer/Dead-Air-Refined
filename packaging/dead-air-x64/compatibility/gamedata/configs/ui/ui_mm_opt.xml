@@ -343,6 +343,15 @@
             </text_color>
         </list_dlss>
 
+        <list_dlss_model x="200" y="2" width="190" height="20" list_length="4" always_show_scroll="0">
+            <options_item entry="r__dlss_model" group="mm_opt_video" depend="vid"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_dlss_model>
+
         <list_xess x="200" y="2" width="190" height="20" list_length="8" always_show_scroll="0">
             <options_item entry="r__xess" group="mm_opt_video" depend="vid"/>
             <list_font r="170" g="170" b="170" font="letterica16"/>
@@ -495,7 +504,7 @@
         </track_music_volume>
 
         <list_snd_device x="200" y="2" width="190" height="20" list_length="4" always_show_scroll="1">
-            <options_item entry="snd_device" group="mm_opt_sound" depend="restart"/>
+            <options_item entry="snd_device" group="mm_opt_sound"/>
             <list_font r="170" g="170" b="170" font="letterica16"/>
             <text_color>
                 <e r="170" g="170" b="170"/>
@@ -503,14 +512,23 @@
             </text_color>
         </list_snd_device>
 
+        <list_snd_headphones x="200" y="2" width="190" height="20" list_length="3" always_show_scroll="0">
+            <options_item entry="snd_headphones" group="mm_opt_sound"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_snd_headphones>
+
         <check_eax x="355" y="0" width="35" height="29" stretch="1">
             <texture>ui_inGame2_checkbox</texture>
-            <options_item entry="snd_efx" group="mm_opt_sound" depend="snd"/>
+            <options_item entry="snd_efx" group="mm_opt_sound"/>
         </check_eax>
 
         <check_dynamic_music x="355" y="0" width="35" height="29" stretch="1">
             <texture>ui_inGame2_checkbox</texture>
-            <options_item entry="g_dynamic_music" group="mm_opt_sound" depend="snd"/>
+            <options_item entry="g_dynamic_music" group="mm_opt_sound"/>
         </check_dynamic_music>
 
         <check_streamer_mode x="355" y="0" width="35" height="29" stretch="1">
@@ -1093,7 +1111,7 @@
             <text r="170" g="170" b="170" font="letterica16" align="r" vert_align="c">ui_mm_snd_device</text>
         </cap_snd_device>
         <list_snd_device x="143" y="65" width="188" height="20" always_show_scroll="1">
-            <options_item entry="snd_device" group="mm_opt_sound" depend="restart"/>
+            <options_item entry="snd_device" group="mm_opt_sound"/>
             <list_font r="170" g="170" b="170" font="letterica16"/>
             <text_color>
 	            <e r="170" g="170" b="170"/>
@@ -1106,7 +1124,7 @@
         </cap_check_eax>
         <check_eax x="132" y="90" width="35" stretch="1" height="29">
 	        <texture>ui_inGame2_checkbox</texture>
-            <options_item entry="snd_efx" group="mm_opt_sound" depend="snd"/>
+            <options_item entry="snd_efx" group="mm_opt_sound"/>
         </check_eax>
 
         <cap_check_dynamic_music x="15" y="123" width="108" height="24">
@@ -1114,7 +1132,7 @@
         </cap_check_dynamic_music>
         <check_dynamic_music x="132" y="120" width="35" stretch="1" height="29">
 	        <texture>ui_inGame2_checkbox</texture>
-            <options_item entry="g_dynamic_music" group="mm_opt_sound" depend="snd"/>
+            <options_item entry="g_dynamic_music" group="mm_opt_sound"/>
         </check_dynamic_music>
         <!--frame_captioning x="37" y="170" width="363" height="117">
             <texture>ui_inGame2_servers_list_frame</texture>

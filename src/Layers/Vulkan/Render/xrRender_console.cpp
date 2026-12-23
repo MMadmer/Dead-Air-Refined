@@ -34,12 +34,12 @@
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
 // than defined with its neighbours (and outside the render namespace, or the extern would name
-// a symbol nothing defines): the wave solver that clamps to it lives in CEnvironment, and the
+// a symbol nothing defines): the wave solver that clamps to it lives in env::Water, and the
 // engine cannot see a variable that belongs to the render DLL. It lives in xr_ioc_cmd.cpp with
 // ps_r__WallmarksOnSkeleton, which is shared the same way.
 extern int ps_r__water_waves;
 // The rest of the water ladder, shared the same way and for the same reason: the ripple window
-// and the rain rate are solved in CEnvironment, the targets and the shaders live here.
+// and the rain rate are solved by the environment, the targets and the shaders live here.
 extern int ps_r__water_ripple;
 extern int ps_r__visor_drops;
 extern int ps_r__water_underwater;
@@ -200,7 +200,6 @@ const xr_token q_optimize_static_token[] =
 };
 
 // Common
-extern int psSkeletonUpdate;
 extern float r__dtex_range;
 
 int ps_r__LightSleepFrames = 10;
@@ -451,6 +450,16 @@ const xr_token qdlss_token[] =
     { "st_dlss_balanced", 3 },
     { "st_dlss_performance", 4 },
     { "st_dlss_ultra_performance", 5 },
+    { nullptr, 0 }
+};
+// The neural network DLSS runs (da_upscaler_dlss.cpp).
+u32 ps_r__dlss_model = 0;
+const xr_token qdlss_model_token[] =
+{
+    { "st_dlss_model_auto", 0 },
+    { "st_dlss_model_k", 1 },
+    { "st_dlss_model_l", 2 },
+    { "st_dlss_model_m", 3 },
     { nullptr, 0 }
 };
 // What a DLSS row offers on an adapter that cannot run it: nothing but off.
@@ -751,8 +760,8 @@ float ps_r2_tonemap_adaptation = 1.f;
 float ps_r2_tonemap_low_lum = 0.0001f;
 float ps_r2_tonemap_amount = 0.7f;
 float ps_r2_ls_bloom_kernel_g = 3.f;
-float ps_r2_ls_bloom_kernel_b = .7f;
-float ps_r2_ls_bloom_speed = 100.f;
+static float ps_r2_ls_bloom_kernel_b = .7f;
+static float ps_r2_ls_bloom_speed = 100.f;
 float ps_r2_ls_bloom_kernel_scale = .7f; // gauss
 float ps_r2_ls_dsm_kernel = .7f;
 float ps_r2_ls_psm_kernel = .7f;
@@ -1452,7 +1461,7 @@ void xrRender_sync_preset_derived()
     static constexpr float wet_far_by_preset[] = {20.f, 30.f, 45.f, 65.f, 90.f};
     // The rain occlusion map covers that radius: its resolution rides along so a roof edge
     // stays a roof edge at the far end. Applied at start (the surface is created then).
-    static constexpr int wet_sm_res_by_preset[] = {256, 512, 1024, 1024, 2048};
+    static constexpr int wet_sm_res_by_preset[] = {512, 512, 1024, 1024, 2048};
     // Alpha-ref ladder (donor rspec values with Default pinned to our historical 128): lower =
     // denser foliage silhouettes = more shaded pixels; Minimum/Low trim exactly there.
     static constexpr int aref_by_preset[] = {180, 160, 128, 110, 100};
@@ -1584,7 +1593,7 @@ void xrRender_sync_preset_derived()
     ps_r__rain_splash = 1.0f;
     ps_r__rain_splash_time = 0.10f;
     // The drop BUDGET is a quality column, but it rides the ladder exactly once, downstream:
-    // dxRainRender scales this base by the r__rain_quality tier factor. A second table here
+    // da_rain_sheet.cpp scales this base by the r__rain_quality tier factor. A second table here
     // would apply the ladder twice, so what this heals is only a stale pinned count.
     ps_r__rain_drops = 6000;
     ps_current_detail_density = detail_density;
@@ -1998,7 +2007,10 @@ void xrRender_initconsole()
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
 
-    CMD4(CCC_Integer, "rs_skeleton_update", &psSkeletonUpdate, 2, 128);
+    // Changes nothing: the bounds of a skeleton follow every pose. It stays so the lines of rspec_*.ltx and of a
+    // player's user.ltx still parse.
+    static int skeleton_update = 32;
+    CMD4(CCC_Integer, "rs_skeleton_update", &skeleton_update, 2, 128);
     CMD1(CCC_DumpResources, "dump_resources");
     CMD1(CCC_MotionsStat, "stat_motions");
     CMD1(CCC_TexturesStat, "stat_textures");
@@ -2140,8 +2152,9 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_tonemap_amount", &ps_r2_tonemap_amount, 0.0000f, 1.0f);
     CMD4(CCC_Float, "r2_ls_bloom_kernel_scale", &ps_r2_ls_bloom_kernel_scale, 0.5f, 2.f);
     CMD4(CCC_Float, "r2_ls_bloom_kernel_g", &ps_r2_ls_bloom_kernel_g, 1.f, 20.f);
-    CMD4(CCC_Float, "r2_ls_bloom_kernel_b", &ps_r2_ls_bloom_kernel_b, 0.01f, 1.f);
     CMD4(CCC_Float, "r2_ls_bloom_threshold", &ps_r2_ls_bloom_threshold, 0.f, 1.f);
+    // Nothing reads these three: saved settings and the presets of mods set them.
+    CMD4(CCC_Float, "r2_ls_bloom_kernel_b", &ps_r2_ls_bloom_kernel_b, 0.01f, 1.f);
     CMD4(CCC_Float, "r2_ls_bloom_speed", &ps_r2_ls_bloom_speed, 0.f, 100.f);
     CMD3(CCC_Mask, "r2_ls_bloom_fast", &ps_r2_ls_flags, R2FLAG_FASTBLOOM);
     CMD4(CCC_Float, "r2_ls_dsm_kernel", &ps_r2_ls_dsm_kernel, .1f, 3.f);
@@ -2290,6 +2303,7 @@ void xrRender_initconsole()
             qxess_off_token);
         Console->AddCommand(&xess);
     }
+    CMD3(CCC_Token, "r__dlss_model", &ps_r__dlss_model, qdlss_model_token);
     CMD3(CCC_Token, "r__framegen", &ps_r__framegen, qframegen_token);
     CMD3(CCC_Token, "r__low_latency", &ps_r__low_latency, qlow_latency_token);
     CMD4(CCC_Float, "r__upscale_sharpness", &ps_r__upscale_sharpness, 0.f, 1.f);

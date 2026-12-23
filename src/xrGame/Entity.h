@@ -78,7 +78,7 @@ public:
     /*	virtual*/ IC void SetMaxHealth(float v) { m_entity_condition->max_health() = v; }
     /*virtual*/ IC BOOL g_Alive() const { return GetfHealth() > 0; }
     virtual BOOL g_State(SEntityState&) const { return FALSE; }
-    bool AlreadyDie() { return 0 != GetLevelDeathTime() ? true : false; }
+    bool AlreadyDie() const { return 0 != GetLevelDeathTime(); }
     ALife::_TIME_ID GetGameDeathTime() const { return m_game_death_time; }
     u32 GetLevelDeathTime() const { return m_level_death_time; }
     virtual float CalcCondition(float hit);
@@ -107,7 +107,6 @@ public:
     ALife::_TIME_ID m_game_death_time;
 
     void set_death_time();
-    virtual void set_ready_to_save();
 
 private:
     ALife::_OBJECT_ID m_killer_id;

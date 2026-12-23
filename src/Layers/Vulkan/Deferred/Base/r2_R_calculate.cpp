@@ -7,6 +7,7 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
@@ -52,7 +53,7 @@ void render_main::calculate()
     dsgraph_main.o.sector_id = RImplementation.last_sector_id;
     dsgraph_main.o.portal_traverse_flags =
         CPortalTraverser::VQ_HOM | CPortalTraverser::VQ_SSA | CPortalTraverser::VQ_FADE;
-    dsgraph_main.o.spatial_traverse_flags = ISpatial_DB::O_ORDERED;
+    dsgraph_main.o.spatial_by_distance = true;
     dsgraph_main.o.spatial_types = STYPE_RENDERABLE | STYPE_LIGHTSOURCE;
     dsgraph_main.o.view_pos = Device.vCameraPosition;
     dsgraph_main.o.xform = Device.mFullTransform;
@@ -129,7 +130,7 @@ void CRender::Calculate()
     if (last_sector_id == IRender_Sector::INVALID_SECTOR_ID ||
         !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L))
     {
-        const auto sector_id = dsgraph_main.detect_sector(Device.vCameraPosition);
+        const auto sector_id = dsgraph_main.sector_of(Device.vCameraPosition);
         if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         {
             if (sector_id != last_sector_id)
@@ -139,20 +140,17 @@ void CRender::Calculate()
         }
     }
 
+    dsgraph_main.refresh_sectors();
+
     //
     Lights.Update();
 
     // Check if we touch some light even trough portal
     static xr_vector<ISpatial*> spatial_lights;
-    g_pGamePersistent->SpatialSpace.q_sphere(spatial_lights, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, EPS_L);
+    g_pGamePersistent->SpatialSpace.q_sphere(spatial_lights, STYPE_LIGHTSOURCE, Device.vCameraPosition, EPS_L);
     const auto add_spatial_light = [&](ISpatial* spatial)
     {
-        auto& spatialData = spatial->GetSpatialData();
-        if (spatialData.type & STYPEFLAG_INVALIDSECTOR)
-        {
-            const auto& entityPosition = spatial->spatial_sector_point();
-            spatial->spatial_updatesector(dsgraph_main.detect_sector(entityPosition));
-        }
+        const auto& spatialData = spatial->GetSpatialData();
         const auto sector_id = spatialData.sector_id;
         if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= dsgraph_main.Sectors.size())
             return; // disassociated from S/P structure
@@ -169,7 +167,7 @@ void CRender::Calculate()
     // Keep nearby local shadows alive while their source crosses the viewport edge.
     constexpr float localLightFrustumGuard = 5.f;
     g_pGamePersistent->SpatialSpace.q_sphere(
-        spatial_lights, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, localLightFrustumGuard);
+        spatial_lights, STYPE_LIGHTSOURCE, Device.vCameraPosition, localLightFrustumGuard);
     for (auto spatial : spatial_lights)
     {
         light* L = (light*)spatial->dcast_Light();
@@ -195,6 +193,7 @@ void CRender::Calculate()
     r_rain.init();
 
     // The plants' pick of the frame beside the main view's walk (da_veg.h).
+    da_wind_local_begin();
     da_veg_frame_begin();
 
     // Main calc
@@ -218,8 +217,8 @@ void CRender::Calculate()
     da_veg_frame_prepare(RCache);
     // The voxel terrain's chunks of the frame, for the same reason.
     da_voxel_frame(RCache);
-    // The torch whose beam the froxel volume lights, read by the far cascade's recording.
-    da_froxel_capture_torch();
+    // The ground and the torch of the froxel volume, read by the far cascade's recording.
+    da_froxel_capture();
 
     // Rain calc
     r_rain.run();

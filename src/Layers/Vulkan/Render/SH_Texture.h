@@ -17,8 +17,8 @@ public:
     {
         //	Actually these values are 128
         mtMaxPixelShaderTextures = 16,
-        // The detail mesh shaders bind as the vertex stage: three grass buffers and the two snow depth textures.
-        mtMaxVertexShaderTextures = 8,
+        // The mesh shaders bind as the vertex stage.
+        mtMaxVertexShaderTextures = 16,
         mtMaxGeometryShaderTextures = 16,
         mtMaxHullShaderTextures = 16,
         mtMaxDomainShaderTextures = 16,
@@ -112,6 +112,9 @@ public:
     // A consumer that can wait: the chain from the mip of larger side `top` (the whole one without it) asked of the
     // stream's workers; true once it is bound.
     bool Prepare(u32 top = u32(-1));
+    // A consumer that knows of it ahead: its file asked of the stream's workers, nothing of it before it has come; true
+    // once it is loaded. A name that is no picture file (a video, the engine's own) is loaded now.
+    bool LoadAhead();
     // The rays read it (the traced scene's tables): the bound chain never goes below the mip of larger side `top`.
     void stream_floor(u32 top) const;
     // The stream manager's swap, between frames: the chain of top mip side `top` takes the bound one's place, which is
@@ -119,9 +122,9 @@ public:
     void stream_swap(gvk::Resource* surface, gvk::ShaderResourceView* view, u32 top, gvk::Resource*& old_surface,
         gvk::ShaderResourceView*& old_view);
     void stream_to_tail(gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view);
-    // The new season's file, between frames: `base` is its tail (`tail`, the whole chain `whole_w` x `whole_h`) or its
-    // whole chain, `chain` the level above the tail that was bound (or null); `pinned` keeps the texture out of the
-    // stream. The bound chain and the tail it replaces are handed out for release.
+    // The new season's file, or its first one, between frames: `base` is its tail (`tail`, the whole chain `whole_w` x
+    // `whole_h`) or its whole chain, `chain` the level above the tail that was bound (or null); `pinned` keeps the texture
+    // out of the stream. The bound chain and the tail it replaces are handed out for release.
     void season_adopt(gvk::Resource* base, gvk::ShaderResourceView* base_view, bool tail, u32 whole_w, u32 whole_h,
         bool no_levels, u32 mem, gvk::Resource* chain, gvk::ShaderResourceView* chain_view, u32 chain_top, bool pinned,
         gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view, gvk::Resource*& old_tail,
@@ -185,8 +188,8 @@ public: //	Public class members (must be encapsulated further)
     mutable std::atomic<u32> m_bound_frame{0};
     // Mip streaming: 1 while its chain streams (0 not streamed, or pinned).
     std::atomic<u8> m_stream{0};
-    // The new season's file is on its way (da_texture_stream_season): the stream loads nothing else for it.
-    std::atomic<bool> m_seasonPending{false};
+    // The new season's file or its first one is on its way (da_texture_stream_file): the stream loads nothing else for it.
+    std::atomic<bool> m_filePending{false};
     // A file without mips: its tail is a placeholder, and nothing lies between it and the whole chain.
     bool m_noLevels{false};
     // The larger side of the bound chain's top mip, of the whole chain's and of the tail's.
@@ -240,6 +243,7 @@ private:
 struct resptrcode_texture : public resptr_base<CTexture>
 {
     void create(LPCSTR _name);
+    void create_unloaded(LPCSTR _name); // the wrapper alone: CTexture::LoadAhead or the first pass that binds it loads it
     void destroy() { _set(nullptr); }
     shared_str bump_get() { return _get()->m_bumpmap; }
     bool bump_exist() { return 0 != bump_get().size(); }

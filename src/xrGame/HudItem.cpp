@@ -78,8 +78,7 @@ public:
 
         const IUIRender::ePointType previous_point_type = UI().m_currentPointType;
         UI().m_currentPointType = IUIRender::pttLIT;
-        GEnv.UIRender->CacheSetXformWorld(world);
-        GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
+        GEnv.UIRender->SetWorld(world);
 
         inherited::Draw();
 
@@ -88,7 +87,6 @@ public:
         UI().ScreenFrustumLIT().CreateFromRect(canvas_rect);
 
         UI().m_currentPointType = previous_point_type;
-        GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
     }
 
     void Update() override
@@ -614,7 +612,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 
     Fmatrix hud_project;
     hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        env::frame().weather.far_plane);
 
     mView.transform_tiny(worldPos);
     hud_project.transform_tiny(worldPos);
@@ -638,7 +636,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
 
     Fmatrix hud_project;
     hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        env::frame().weather.far_plane);
 
     mView.transform_dir(worldDir);
     hud_project.transform_dir(worldDir);

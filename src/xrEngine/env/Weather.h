@@ -1,0 +1,171 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The weather: the cycles and the effects of the configs, the clock they run by, the two keys the moment lies between and
+// the mix of them. CEnvironment owns the one there is and publishes it as EnvironmentFrame::weather, which is what
+// everybody but the environment's own services reads.
+#pragma once
+
+#include "WeatherKeys.h"
+
+#include "xrCommon/xr_map.h"
+
+#include <utility>
+
+class CEffect_Thunderbolt;
+class CLensFlare;
+
+// The seconds of a day.
+#define DAY_LENGTH 86400.f
+
+extern float psVisDistance; // rs_vis_distance: how much farther than its weather says the eye sees
+
+// The weather of a moment: a mix of two keys with the level's modifiers in it.
+class CEnvDescriptorMixer : public CEnvDescriptor
+{
+public:
+    float weight{};
+    float modif_power{1.f};
+    float fog_near{340.f};
+    float fog_far{396.f};
+    Fvector4 env_color{};
+
+    bool soc_style{};
+
+    // How far through the pair the ambient of its second key takes over: drawn once, so a mix of two ambients is one
+    // of them at a time and not a coin tossed every frame.
+    float ambient_turn{};
+
+    CEnvDescriptorMixer();
+
+    // Two keys become the current pair.
+    void begin_pair(const CEnvDescriptor& A, const CEnvDescriptor& B);
+
+    void lerp(const env::Weather& weather, const CEnvDescriptor& A, const CEnvDescriptor& B, float f, const CEnvModifier& M, float m_power);
+
+    static std::pair<Fvector3, float> calculate_dynamic_sun_dir(float fGameTime, float azimuth);
+
+    void ed_show_params(const env::Weather& weather); // ImGui editor
+};
+
+namespace env
+{
+class Weather
+{
+public:
+    // The keys of a weather by their time.
+    struct Keys : xr_vector<CEnvDescriptor*>
+    {
+        bool soc_style{}; // a Shadow of Chernobyl config: the reflections take the sky's colour, not the hemisphere's
+    };
+    struct ByText
+    {
+        bool operator()(const shared_str& x, const shared_str& y) const { return xr_strcmp(x, y) < 0; }
+    };
+    using Set = xr_map<shared_str, Keys, ByText>;
+
+    Weather();
+    ~Weather();
+    Weather(const Weather&) = delete;
+    Weather& operator=(const Weather&) = delete;
+
+    // Every weather of the configs, with the suns and the thunder their keys name asked of the two effects; the first cycle
+    // begins. What is loaded already stays.
+    void Load(CLensFlare& flares, CEffect_Thunderbolt& bolts);
+    void Unload();
+    // The level's own: its modifiers and its ambients.
+    void LoadLevel();
+    // Written back into the configs; `soc_config` takes the keys of the Shadow of Chernobyl style.
+    void Save(CInifile& soc_config) const;
+
+    // ---- The clock, seconds of the day
+    // The level's time and how fast it goes. The clock the keys are laid on is the level's, moved so that the cycles' dawn
+    // and dusk fall on the season's (da_sky_clock, docs/dead-air/WEATHER.md); an effect holds the move while it plays.
+    void SetClock(float level_time, float factor);
+    void Skip(float seconds);
+    float Clock() const { return m_clock; }
+    float LevelClock() const { return m_level_clock; }
+    float Factor() const { return m_factor; }
+    static float Normalize(float time);
+
+    // ---- What plays
+    // Another cycle: at once, or as the pair of now ends. An effect that plays goes on over it unless it is forced.
+    void SetCycle(const shared_str& name, bool forced = false);
+    // An effect over the cycle: the weather of now goes over into it and back out of it by itself. False, with the reason
+    // in the log, when one plays already or no weather is there yet.
+    bool PlayEffect(const shared_str& name);
+    // The same with so many seconds of it left: a loaded game's.
+    bool PlayEffectFrom(const shared_str& name, float time_left);
+    void StopEffect();
+    bool EffectPlays() const { return m_effect; }
+    float EffectTimeLeft() const { return m_effect_time; }
+    const shared_str& Name() const { return m_name; } // of the cycle or the effect
+    const shared_str& CycleName() const { return m_cycle_name; }
+    // No key is current: the next mix chooses anew.
+    void Reset();
+    // Whether the weather was cut since the last call and not led over into: a forced cycle, a reset.
+    bool TakeCut() { return std::exchange(m_cut, false); }
+
+    // ---- The moment
+    // The weather of now for an eye there.
+    void Mix(const Fvector& eye);
+    // The key that comes after the pair, null without one, and the seconds till then as the clock goes now.
+    const CEnvDescriptor* Next() const;
+    float PairLeft() const;
+
+    CEnvDescriptorMixer now;
+    CEnvDescriptor* pair[2]{};
+
+    // ---- What a key names, by the name in the config
+    CEnvAmbient* Ambient(const shared_str& section, const CInifile* config = nullptr);
+    CLensFlareDescriptor* Sun(const shared_str& section);
+    SThunderboltCollection* Bolts(const shared_str& section);
+
+    Set cycles;
+    Set effects;
+    xr_vector<CEnvAmbient*> ambients;
+    xr_vector<CEnvModifier> modifiers;
+
+    // For the editor's window.
+    Keys* Playing() { return m_keys; }
+    CLensFlare* Flares() const { return m_flares; }
+    CEffect_Thunderbolt* Thunder() const { return m_bolts; }
+    void Use(CEnvDescriptor* first, CEnvDescriptor* second);
+    // The two keys `time` lies between, and the first one at it or after it.
+    static std::pair<CEnvDescriptor*, CEnvDescriptor*> Around(const Keys& keys, float time);
+    static CEnvDescriptor* At(const Keys& keys, float time);
+
+private:
+    CEnvDescriptor* Key(const shared_str& time, const CInifile* config, pcstr section = nullptr);
+    void LoadCycles();
+    void LoadEffects();
+    void LoadLevelAmbients();
+    void SaveSet(const Set& set, CInifile& soc_config, pcstr place, pcstr folder, pcstr soc_list) const;
+    void Play(const shared_str& name, Keys& keys);
+    void Step();
+
+    CInifile* m_ambients_config{};
+    CInifile* m_sounds_config{};
+    CInifile* m_effects_config{};
+    CLensFlare* m_flares{};
+    CEffect_Thunderbolt* m_bolts{};
+
+    float m_clock{};
+    float m_level_clock{};
+    float m_factor{12.f};
+    // m_clock - m_level_clock, eased after an effect held it or the season jumped; the level's clock it was last worked
+    // out at, negative before the first time.
+    float m_offset{};
+    float m_offset_at{-1.f};
+    bool m_jumped{}; // the clock jumped (a sleep): the keys around the old moment no longer hold
+
+    Keys* m_keys{}; // what plays: a cycle's or an effect's
+    shared_str m_name;
+    shared_str m_cycle_name;
+    bool m_effect{};
+    float m_effect_time{};
+    CEnvDescriptor* m_effect_end{}; // the effect's last key
+    CEnvDescriptor* m_after[2]{}; // the keys of the cycle an effect hands over to
+    bool m_cut{};
+};
+} // namespace env

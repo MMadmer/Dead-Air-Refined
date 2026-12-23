@@ -9,7 +9,6 @@
 // da_fog_common.h, common_functions.h tonemap/da_grade).
 
 #include "rt_geometry.hlsli"
-#include "da_torch_beam.h"
 
 struct RtShade
 {
@@ -99,10 +98,9 @@ float3 rt_grade( float3 c, RtShade s )
 {
 	[branch] if ( s.grade.x < 0.001f )
 		return c;
-	const float3 LUM = float3( 0.2126f, 0.7152f, 0.0722f );
 	const float g = saturate( ( c.g - max( c.r, c.b ) ) / max( c.g, 1e-4f ) );
 	c.r = lerp( c.r, c.g, s.grade.z * g );
-	const float l = dot( c, LUM );
+	const float l = dot( c, DA_LUMINANCE );
 	const float k = s.grade.x * lerp( 1.0f, s.grade.y, g );
 	c = lerp( l.xxx, c, k );
 	return max( 0.0f, ( c - 0.18f ) * s.grade.w + 0.18f );
@@ -116,8 +114,7 @@ float3 rt_tonemap( float3 rgb, float scale, RtShade s )
 	float3 tm = ( rgb * ( 1.0f + rgb / white2 ) ) / ( rgb + 1.0f );
 	[branch] if ( s.tonemap.z > 0.001f )
 	{
-		const float3 LUM = float3( 0.2126f, 0.7152f, 0.0722f );
-		const float l = dot( rgb, LUM );
+		const float l = dot( rgb, DA_LUMINANCE );
 		const float lt = ( l * ( 1.0f + l / white2 ) ) / ( l + 1.0f );
 		float3 hue = rgb * ( lt / max( l, 1e-4f ) );
 		hue = lerp( hue, lt.xxx, pow( saturate( lt ), max( s.tonemap.w, 1.0f ) ) );
@@ -164,55 +161,15 @@ float3 rt_sky_diffuse( float3 dir, RtShade s, TextureCube env0, TextureCube env1
 
 // ---- the lamps (raytracing.md 3.15) -----------------------------------------------------------------------
 
-// A lamp the rays' hits take (DaRtLight, da_rt_passes.cpp): world position and 1 / range^2, colour and kind (+1 a spot,
-// +2 carried by the player, +4 a torch's narrow beam, +8 its wide one), the spot's world direction and the cosine of its
-// half cone.
-struct RtLight
-{
-	float4	pos;
-	float4	color;
-	float4	dir;
-};
-bool rt_lamp_carried( RtLight L ) { return frac( L.color.w * 0.25f ) > 0.4f; }
-// The frame's most important lamps (da_rt_lamps_select) and whether the world cache of the traced light holds anything.
+// What the rays' hits take of the frame's lamps (DaRtLightBlock, da_rt_passes.cpp) beside the world light grid's buffers
+// (da_light_grid.h).
 struct RtLights
 {
-	float4	falloff;	// da_light_falloff: the inverse-square shape's share, core, gain
-	uint4	count;		// x lamps, y the cache is live (0/1)
-	RtLight	light[ 32 ];
+	float4	falloff;	// da_light_falloff
+	float4	inner;		// the grid's levels
+	float4	outer;
+	uint4	cache;		// x the world cache of the traced light is live (0/1)
 };
-
-// The lamps' falloff (da_light_falloff.h da_light_att).
-float rt_lamp_att( float x2, float4 falloff )
-{
-	const float stock = saturate( 1.0f - x2 );
-	[branch] if ( falloff.x <= 0.0f )
-		return stock;
-	const float w = saturate( 1.0f - x2 * x2 );
-	return lerp( stock, falloff.z * w * w / ( 1.0f + falloff.y * x2 ), falloff.x );
-}
-
-// The diffuse light a lamp gives a point with no shadow, as the light volumes give it (lmodel.h plight_local: the
-// falloff, the cosine, LIGHT_MUL1; a torch's beam, another spot's cone with a soft rim in place of its projector).
-float3 rt_lamp_light( RtLight L, float3 p, float3 n, float4 falloff )
-{
-	const float3 to_lamp = L.pos.xyz - p;
-	const float d2 = dot( to_lamp, to_lamp );
-	const float x2 = d2 * L.pos.w;
-	[branch] if ( x2 >= 1.0f )
-		return 0.0f;
-	const float3 dir = to_lamp * rsqrt( max( d2, 1e-6f ) );
-	float k = saturate( dot( n, dir ) ) * rt_lamp_att( x2, falloff ) * 0.7f;
-	[branch] if ( frac( L.color.w * 0.5f ) > 0.25f )
-	{
-		const float c = dot( -dir, L.dir.xyz );
-		[branch] if ( L.color.w > 3.5f )
-			k *= c > 0.0f ? da_torch_beam( L.color.w > 7.5f, 1.0f, c, L.dir.w ) : 0.0f;
-		else
-			k *= saturate( ( c - L.dir.w ) / max( 0.15f * ( 1.0f - L.dir.w ), 1e-3f ) );
-	}
-	return L.color.rgb * k;
-}
 
 // ---- the hit ---------------------------------------------------------------------------------
 
@@ -290,7 +247,7 @@ RtHitSurface rt_hit_surface( RtGeometry g, RtInstance inst, RtTriangle t, float2
 float3 rt_hit_light( RtHitSurface h, float sun_visibility, float3 lamps, float4 cached, RtShade s, TextureCube env0,
 	TextureCube env1, RtView v )
 {
-	const float3 sun = s.sun_color.rgb * saturate( dot( h.normal, v.sun.xyz ) ) * sun_visibility;
+	const float3 sun = s.sun_color.rgb * ( DA_LIGHT_DIFFUSE * saturate( dot( h.normal, v.sun.xyz ) ) * sun_visibility );
 	const float3 e0 = env0.SampleLevel( rt_linear_clamp, h.normal, 0 ).rgb;
 	const float3 e1 = env1.SampleLevel( rt_linear_clamp, h.normal, 0 ).rgb;
 	float3 env_d = s.env_color.rgb * lerp( e0, e1, s.env_color.w );

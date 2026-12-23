@@ -1,0 +1,11 @@
+; The listener turns to the right by a quarter: what was ahead is at the left.
+[scene]
+seconds = 2.4
+[listener]
+turn = 90
+[sound]
+file     = tone_long
+position = 0, 0, 6
+[expect]
+balance.ahead = 0.0, 0.1, all, -2, 2
+balance.left  = 0.95, 1.05, all, 8, 200

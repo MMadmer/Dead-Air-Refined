@@ -21,18 +21,9 @@
 #include "xrEngine/xr_collide_form.h"
 #include "xms_world.h"
 
-xr_vector<CLevelChanger*> g_lchangers;
-
 CLevelChanger::~CLevelChanger() {}
 void CLevelChanger::Center(Fvector& C) const { XFORM().transform_tiny(C, GetCForm()->getSphere().P); }
 float CLevelChanger::Radius() const { return GetCForm()->getRadius(); }
-void CLevelChanger::net_Destroy()
-{
-    inherited::net_Destroy();
-    xr_vector<CLevelChanger*>::iterator it = std::find(g_lchangers.begin(), g_lchangers.end(), this);
-    if (it != g_lchangers.end())
-        g_lchangers.erase(it);
-}
 #define DEF_INVITATION "level_changer_invitation"
 
 bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
@@ -75,7 +66,7 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    feel_touch.clear();
+    feel_touch_clear();
 
     for (auto& S : l_tpALifeLevelChanger->shapes)
     {
@@ -102,7 +93,6 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
         XFORM().transform_tiny(P, GetCForm()->getSphere().P);
         setEnabled(TRUE);
     }
-    g_lchangers.push_back(this);
     // the mode's world closes what it closes (XMS world rules); a world that says
     // nothing about transitions leaves the changer alone
     XmsWorld::Apply(*this);
@@ -188,12 +178,9 @@ void CLevelChanger::update_actor_invitation()
 {
     if (m_bSilentMode)
         return;
-    xr_vector<IGameObject*>::iterator it = feel_touch.begin();
-    xr_vector<IGameObject*>::iterator it_e = feel_touch.end();
-
-    for (; it != it_e; ++it)
+    for (IGameObject* object : feel_touch)
     {
-        CActor* l_tpActor = smart_cast<CActor*>(*it);
+        CActor* l_tpActor = smart_cast<CActor*>(object);
         VERIFY(l_tpActor);
 
         if (!l_tpActor->g_Alive())

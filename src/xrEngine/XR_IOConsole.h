@@ -8,7 +8,6 @@
 class IConsole_Command;
 
 class CConsole :
-    public pureFrame,
     public IInputReceiver,
     public IEventReceiver,
     public IUserConfigHandler
@@ -71,7 +70,7 @@ protected:
     bool m_disable_tips;
 
 private:
-    EVENT eConsole;
+    EVENT eConsole{};
 
     vecHistory m_cmd_history;
     u32 m_cmd_history_max;
@@ -102,7 +101,7 @@ public:
 
     virtual void OnDeviceInitialize() {}
 
-    void OnFrame() override;
+    void OnFrame();
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
     void IR_OnKeyboardPress(int key) override;

@@ -7,6 +7,7 @@
 #include "stdafx.h"
 
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
@@ -81,6 +82,8 @@ Fvector2 da_jitter_px() { return g_da_frame.jitter_px; }
 Fvector2 da_jitter_clip() { return g_da_frame.jitter_clip; }
 
 bool da_history_reset() { return g_da_frame.reset; }
+
+const env::EnvironmentFrame& da_environment_prev() { return g_da_frame.reset ? env::frame() : env::previous_frame(); }
 
 void da_history_request_reset(pcstr why)
 {

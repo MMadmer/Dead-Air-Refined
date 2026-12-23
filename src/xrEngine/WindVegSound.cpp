@@ -8,7 +8,6 @@
 #include "IGame_Persistent.h"
 #include "IGame_Level.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include <atomic>
 
 namespace
 {
@@ -182,14 +181,14 @@ void CEffect_WindVeg::OnFrame()
     if (!m_sound_ok)
         return;
 
-    auto& env = g_pGamePersistent->Environment();
+    const env::WindFrame& air = env::frame().wind;
+    const float green = env::feedback().green.load(std::memory_order_relaxed);
     const Fvector cam = Device.vCameraPosition;
-    const float wind = env.eff_wind_norm;
 
     // ---- Trees: the loudest and the most located layer. -----------------------------------
     // Nearest-trees subset refreshes on a slow timer; per-tree cooldowns keep one oak from
     // machine-gunning its rustle while a long tongue sits on it.
-    const auto& trees = env.wind_veg_trees;
+    const auto& trees = g_pGamePersistent->Environment().level_trees;
     if (!trees.empty())
     {
         if (Device.fTimeGlobal >= m_next_tree_sort || m_near_trees.empty())
@@ -212,13 +211,13 @@ void CEffect_WindVeg::OnFrame()
         for (const u32 ti : m_near_trees)
         {
             const Fvector& tp = trees[ti];
-            // Wind field + wind motors: a blast ring passing through this crown makes it
+            // Wind field + local sources: a blast's front passing through this crown makes it
             // rustle even on a windless day - the sound rides the visible bend, and a strong
             // enough blast punches through the retrigger cooldown.
-            const float motors = env.SampleWindMotors(tp);
+            const float motors = air.ShakeAt(tp);
             if (Device.fTimeGlobal < m_tree_cool[ti] && motors < 0.3f)
                 continue;
-            const float local = wind * env.SampleWindField(tp.x, tp.z) + motors;
+            const float local = air.norm * air.FieldAt(tp.x, tp.z) + motors;
             if (local < k_threshold)
                 continue;
             // A stochastic gate on top of the field keeps simultaneous fronts from firing
@@ -234,18 +233,16 @@ void CEffect_WindVeg::OnFrame()
     }
 
     // ---- Trampling: entities pressing through actual grass. -------------------------------
-    // The press wind-motors already know who is flattening grass and where; the renderer
-    // marks which of them stand in real detail-cache grass (m.veg), and the motor carries
-    // the presser's smoothed speed. A soft, footstep-paced rustle at the feet - silent when
-    // standing still, a light swish walking, a touch more running. Direct volume: unlike
-    // the wind layer this must sound in a dead calm.
+    // The wind service knows who walks and where, the renderer which of them stand in grass. A soft, footstep-paced
+    // rustle at the feet - silent when standing still, a light swish walking, a touch more running. Direct volume:
+    // unlike the wind layer this must sound in a dead calm.
     static const bool dbg = !!strstr(Core.Params, "-wvdbg");
-    for (u32 mi = 0; mi < CEnvironment::wind_motor_count; ++mi)
+    for (u32 mi = 0; mi < env::WindFrame::max_motors; ++mi)
     {
-        auto& m = env.wind_motors[mi];
-        if (!m.used || m.type != CEnvironment::EWindMotor::press || m.released != 0.f)
+        const env::WindFrame::Press& m = air.presses[mi];
+        if (!m.walks)
             continue;
-        const float vegetation = std::atomic_ref<float>(m.veg).load(std::memory_order_relaxed);
+        const float vegetation = env::feedback().press_grass[mi].load(std::memory_order_relaxed);
         if (dbg && m.speed > 0.1f)
             Msg("* [wind-veg] press[%u]: veg=%.0f speed=%.2f dist=%.1f", mi, vegetation, m.speed,
                 m.pos.distance_to(cam));
@@ -282,7 +279,7 @@ void CEffect_WindVeg::OnFrame()
     // ---- Grass and bushes: eight azimuth sectors around the listener. ---------------------
     // Gate on the published green density so bare concrete yards stay silent; the field
     // decides which sector speaks. Bush voice at ground level, grass slightly quieter still.
-    if (env.wind_veg_green > 0.10f)
+    if (green > 0.10f)
     {
         for (u32 s = 0; s < 8; ++s)
         {
@@ -292,10 +289,10 @@ void CEffect_WindVeg::OnFrame()
             p.set(cam.x + _sin(ang) * dist, cam.y + 0.4f, cam.z + _cos(ang) * dist);
             // Motors count here too: a grenade going off in the grass makes the grass answer,
             // cooldown or not.
-            const float motors = env.SampleWindMotors(p);
+            const float motors = air.ShakeAt(p);
             if (Device.fTimeGlobal < m_sector_cool[s] && motors < 0.3f)
                 continue;
-            const float local = (wind * env.SampleWindField(p.x, p.z) + motors) * env.wind_veg_green;
+            const float local = (air.norm * air.FieldAt(p.x, p.z) + motors) * green;
             if (local < k_threshold)
                 continue;
             // Same wind-opened gate as the trees: strong wind guarantees ground rustle.

@@ -24,8 +24,6 @@ IGame_Level::IGame_Level(bool game)
     g_pWorld = this;
     pLevel = nullptr;
     bReady = false;
-    pCurrentEntity = nullptr;
-    pCurrentViewEntity = nullptr;
     // A world without a game plays its sounds in the application's scene: the menu's music is there already.
     Sound = game ? GEnv.Sound->create_scene() : g_pGamePersistent->m_pSound;
     DefaultSoundScene = Sound;
@@ -41,9 +39,6 @@ IGame_Level::~IGame_Level()
     // Render-level unload
     GEnv.Render->level_Unload();
     xr_delete(m_pCameras);
-    // Unregister
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
     CCameraManager::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
@@ -62,10 +57,6 @@ IGame_Level::~IGame_Level()
 
 void IGame_Level::net_Stop()
 {
-    // XXX: why update 6 times?
-    for (int i = 0; i < 6; i++)
-        Objects.Update(false);
-    // Destroy all objects
     Objects.Unload();
     IR_Release();
 
@@ -115,8 +106,6 @@ void IGame_Level::LoadWorld(u32 dwNum)
         ObjectSpace.Load(build_callback, remapping_materials_callback);
         Terrain.Load(name().c_str(), ObjectSpace);
     });
-    g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
-    g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 
     // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
     if (m_game)
@@ -131,7 +120,7 @@ void IGame_Level::LoadWorld(u32 dwNum)
 
     // Render-level Load
     GEnv.Render->level_Load(LL_Stream);
-    g_pGamePersistent->Environment().mods_load();
+    g_pGamePersistent->Environment().weather.LoadLevel();
     FS.r_close(LL_Stream);
 }
 
@@ -148,9 +137,8 @@ bool IGame_Level::Load(u32 dwNum)
     bReady = true;
 
     IR_Capture();
-    Device.seqRender.Add(this);
-
-    Device.seqFrame.Add(this);
+    SetUpdates(true);
+    SetDrawn(true);
     return true;
 }
 
@@ -244,7 +232,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 
     // Query objects
     Fvector bb_size = {range, range, range};
-    g_pGamePersistent->SpatialSpace.q_box(snd_ER, 0, STYPE_REACTTOSOUND, snd_position, bb_size);
+    g_pGamePersistent->SpatialSpace.q_box(snd_ER, STYPE_REACTTOSOUND, snd_position, bb_size);
 
     // Iterate
     for (auto& it : snd_ER)
@@ -273,8 +261,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
             Power *= occ;
             if (Power > EPS_S)
             {
-                _esound_delegate D = {L, S, Power};
-                snd_Events.push_back(D);
+                snd_Events.push_back({{L, CO}, S, Power});
             }
         }
     }
@@ -285,29 +272,16 @@ void IGame_Level::SoundEvent_Dispatch()
 {
     while (!snd_Events.empty())
     {
-        _esound_delegate& D = snd_Events.back();
-        VERIFY(D.dest && D.source);
-        if (D.source->feedback)
+        // Out of the queue first: who hears a sound may make another one.
+        const _esound_delegate D = std::move(snd_Events.back());
+        snd_Events.pop_back();
+        VERIFY(D.source);
+        Feel::Sound* dest = D.dest;
+        if (dest && D.source->feedback)
         {
-            D.dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
-
+            dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
                 D.source->feedback->is_2D() ? Device.vCameraPosition : D.source->feedback->get_params()->position,
                 D.power);
         }
-        snd_Events.pop_back();
     }
-}
-
-// Lain: added
-void IGame_Level::SoundEvent_OnDestDestroy(Feel::Sound* obj)
-{
-    struct rem_pred
-    {
-        rem_pred(Feel::Sound* obj) : m_obj(obj) {}
-        bool operator()(const _esound_delegate& d) { return d.dest == m_obj; }
-    private:
-        Feel::Sound* m_obj;
-    };
-
-    snd_Events.erase(std::remove_if(snd_Events.begin(), snd_Events.end(), rem_pred(obj)), snd_Events.end());
 }

@@ -2,7 +2,7 @@
 
 #include "xrCDB/xr_collide_defs.h"
 #include "Render.h"
-#include "pure_relcase.h"
+#include "ObjectRef.h"
 
 class IRender_Sector;
 class IGameObject;
@@ -15,14 +15,10 @@ const float fuzzy_update_novis = 1000.f; // speed of fuzzy-logic desisions
 const float fuzzy_guaranteed = 0.001f; // distance which is supposed 100% visible
 const float lr_granularity = 0.1f; // assume similar positions
 
-class Vision : private pure_relcase
+class Vision
 {
-    friend class pure_relcase;
-
 private:
-    xr_vector<IGameObject*> seen;
-    xr_vector<IGameObject*> query;
-    xr_vector<IGameObject*> diff;
+    xr_vector<ObjectRef<IGameObject>> seen; // what the last query found, by their ids
     collide::rq_results RQR;
     xr_vector<ISpatial*> r_spatial;
     IGameObject const* m_owner;
@@ -35,7 +31,7 @@ public:
         Fvector cp_LR_src;
         Fvector cp_LR_dst;
         Fvector cp_LAST; // last point found to be visible
-        IGameObject* O;
+        ObjectRef<IGameObject> O;
         float fuzzy; // note range: (-1[no]..1[yes])
         float Cache_vis;
         float trace_vis; // transparency product along the last trace, 0 = blocked
@@ -44,13 +40,13 @@ public:
 
 private:
     void o_new(IGameObject* E);
-    void o_delete(IGameObject* E);
     void o_trace(Fvector& P, float dt, float vis_threshold, u32 ray_flags);
     void o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float vis_threshold, u32 ray_flags);
 
 public:
     Vision(IGameObject const* owner);
-    ~Vision() override;
+    virtual ~Vision() = default;
+    // An object destroyed since the last update is among them still, with an empty reference.
     xr_vector<feel_visible_Item> feel_visible;
 
 public:
@@ -69,14 +65,12 @@ public:
                 return item.trace_vis;
         return 0.f;
     }
-    void feel_vision_relcase(IGameObject* object);
     void feel_vision_get(xr_vector<IGameObject*>& R)
     {
         R.clear();
-        xr_vector<feel_visible_Item>::iterator I = feel_visible.begin(), E = feel_visible.end();
-        for (; I != E; ++I)
-            if (positive(I->fuzzy))
-                R.push_back(I->O);
+        for (const feel_visible_Item& item : feel_visible)
+            if (IGameObject* object = item.O; object && positive(item.fuzzy))
+                R.push_back(object);
     }
     Fvector feel_vision_get_vispoint(IGameObject* _O)
     {

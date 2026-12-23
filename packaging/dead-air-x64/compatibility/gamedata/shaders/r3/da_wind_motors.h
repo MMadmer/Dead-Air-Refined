@@ -2,19 +2,17 @@
 #ifndef DA_WIND_MOTORS_H
 #define DA_WIND_MOTORS_H
 
-// Wind motors (the Tsushima "vorticle" idea, budgeted to 8 sources): local sources of
-// vegetation response, simulated on the CPU (Environment::UpdateEffectiveWind) and consumed
-// here per instance root.
-//  * press motors - an actor standing in the grass pushes it radially outward; when they move
-//    on, the CPU drives a damped spring-back oscillation (grass overshoots and settles);
-//  * impulse motors - explosions/blowouts send an expanding ring: the front hits each root
-//    ONCE as it passes, and behind it every root relaxes on its own (a source only owns a
-//    root while the root is inside its active zone - never the whole disc);
-//  * shot motors - a narrow line gust along a bullet trace: a brief outward shiver.
+#include "da_wind_local.h"
+
+// What bends the plants besides the wind of the weather, per instance root.
+//  * The sources of a place - blasts, anomalies, rotors, fans -, any number of them, from the field round the camera
+//    (da_wind_local.h): one lookup whatever their number.
+//  * What touches a plant a hand's width wide, finer than the field's cells, in up to 8 rows (env::Wind): a body
+//    standing in the grass presses it radially outward, and when it moves on the CPU drives a damped spring-back; a
+//    shot leaves a narrow line gust along its trace, a brief shiver.
 // Rows: pos = (world xyz, radius-or-length),
-//       par = (signed amplitude, ring radius | dir.x, ring width | dir.z,
-//              kind: 0 press / -1 blast / 1+slope line).
-// da_wm_info.x = number of live motors: the loop costs nothing while the world is quiet.
+//       par = (signed amplitude, 0 | dir.x, width | dir.z, kind: 0 press / 1+slope line).
+// da_wm_info.x = number of live rows: the loop costs nothing while nobody is near.
 uniform float4x4 da_wm_pos0;
 uniform float4x4 da_wm_pos1;
 uniform float4x4 da_wm_par0;
@@ -52,6 +50,7 @@ void da_wm_row(int i, bool prev, out float4 P, out float4 A)
 }
 
 int da_wm_count(bool prev) { return int(prev ? da_wm_info_prev.x : da_wm_info.x); }
+bool da_wm_any(bool prev) { return da_wm_count(prev) > 0 || da_wind_local_on(prev); }
 
 // Horizontal bend (world XZ) for a vegetation instance rooted at root_w (xyz - the Y matters
 // for the shot-trace height gate), scaled by height so tips move and roots stay planted.
@@ -60,7 +59,8 @@ int da_wm_count(bool prev) { return int(prev ? da_wm_info_prev.x : da_wm_info.x)
 // must not keep waving mid-air. prev: the previous frame's motors.
 float2 da_wind_motors_bend_ex(float3 root_w, float H, bool prev, out float press_w)
 {
-    float2 bend = float2(0.0f, 0.0f);
+    // The field's lean is a share of the height: the front of a blast bends a plant from its root, whatever its height.
+    float2 bend = da_wind_local_lean(root_w, prev) * H;
     press_w = 0.0f;
     const int count = da_wm_count(prev);
     [loop]
@@ -119,50 +119,20 @@ float2 da_wind_motors_bend_ex(float3 root_w, float H, bool prev, out float press
         if (dist > P.w + A.z * 2.0f || dist < 0.001f)
             continue;
 
-        // Radial motors. A.w = -1 marks a BLAST: A.x is only the peak strength, and the
-        // whole spatial shape is computed from this root's own distance - the Kinney-Graham
-        // ~1/R particle-velocity falloff (full flatten only near the epicentre, anchored at
-        // a quarter of the reach) plus an edge fade, so the front visibly weakens as it
-        // travels and arrives at the rim with nothing left. Presses (A.w = 0) keep their
-        // CPU-driven envelope untouched.
-        const bool is_blast = (A.w < -0.5f);
-        float amp = A.x;
-        [flatten]
-        if (is_blast)
-            amp *= min(1.1f, (0.25f * P.w) / max(dist, 0.5f)) *
-                saturate((P.w - dist) / (0.30f * P.w));
-        // Ring FRONT: a gaussian around the current ring radius. Press motors keep ring
-        // radius at 0, which turns the same formula into a bump centred on the actor.
-        const float t = (dist - A.y) / A.z;
-        float w = exp(-t * t);
-        [branch]
-        if (is_blast && dist < A.y)
-        {
-            // The front already passed this root, so the ring no longer owns it: the hit was
-            // a ONE-TIME push and from then on the root springs back to rest by itself. A
-            // stateless VS still gets per-root memory for free, because the moment the front
-            // crossed HERE is a pure function of distance: tau = seconds since the hit
-            // (front expands at 22 m/s, kept in sync with Environment.cpp). Damped cosine =
-            // ease back with one soft overshoot past vertical; tau 0 matches the gaussian
-            // peak, so the handover at the front is seamless - and because the falloff above
-            // is per-root too, every root finishes its OWN oscillation even after the ring
-            // edge has gone quiet.
-            const float tau = (A.y - dist) * (1.0f / 22.0f);
-            w = exp(-tau * 3.5f) * cos(tau * 9.0f);
-        }
+        const float t = dist / A.z;
+        const float w = exp(-t * t);
         // The height lever belongs to grass, bushes and the branches a body brushes, where the
         // plant bends from its root. The reach is measured from the PRESSER, not from the
         // plant's own root, which is the rule the tree path has always used (h_body below in
         // da_tree_motors_bend): a body presses what is at its own level, up to 3.2 m above it
         // and no more than a metre below. Against the root it was measured before, and then
         // standing on a crate flattened - and rustled - the grass a metre and a half
-        // underneath. A blast keeps the full lever at any height: its front bends the lot.
+        // underneath.
         const float h_body = (root_w.y + H) - P.y;
-        const float reach = is_blast ? 1.0f : (saturate(3.2f - h_body) * saturate(h_body + 1.0f));
-        bend += (d / dist) * (w * amp * H * reach);
-        // Press motors are the ones with a still ring (A.y == 0) and a positive amplitude
-        // envelope; their footprint also flattens the wind wave.
-        press_w = max(press_w, w * reach * saturate(A.x * 2.0f) * ((A.y <= 0.001f && !is_blast) ? 1.0f : 0.0f));
+        const float reach = saturate(3.2f - h_body) * saturate(h_body + 1.0f);
+        bend += (d / dist) * (w * A.x * H * reach);
+        // (Only while the body is there: the amplitude of the spring-back swings below nothing.)
+        press_w = max(press_w, w * reach * saturate(A.x * 2.0f));
     }
     return bend;
 }
@@ -179,17 +149,18 @@ float2 da_wind_motors_bend(float3 root_w, float H, out float press_w)
 // than the card tears it into spikes, and a lever of the crown's height throws it out by
 // metres. Two regimes, blended on the model height (c_tree.x - the height of the tallest part
 // sharing the root):
-//  * BUSH (under ~3 m): one plant. A press and a blast are measured at the root with the
-//    canopy radius taken off the distance, so a body inside the bush leans the whole bush
-//    away from itself and every card moves together; a shot through the canopy at card
-//    height shivers the whole bush, softly in the vertical, so a card a metre tall does not
-//    tear.
+//  * BUSH (under ~3 m): one plant. A press is measured at the root with the canopy radius
+//    taken off the distance, so a body inside the bush leans the whole bush away from itself
+//    and every card moves together; a shot through the canopy at card height shivers the
+//    whole bush, softly in the vertical, so a card a metre tall does not tear.
 //  * TREE (over ~4.5 m): the trunk is stiff and a body reaches no higher than it stands. A
 //    press moves only the flexible foliage (authored frac) within 2.2 m above the presser's
 //    feet, fading out by 3.2 m, with a body-wide footprint and a bounded travel; a shot gives
-//    the low foliage a gentle, wide shiver (nothing above six metres); a blast bends the
-//    whole tree from its root through the authored flexibility, the way the wind does.
-// prev: the previous frame's motors; mask: the rows to walk (a bit a row), the ones that may reach the plant.
+//    the low foliage a gentle, wide shiver (nothing above six metres).
+// The field bends both from the root through the authored flexibility, the way the wind does.
+// prev: the previous frame's motors; mask: what may reach the plant, a bit a row and da_wm_field_bit for the field.
+static const uint da_wm_field_bit = 0x100u;
+static const uint da_wm_all_bits = 0x1FFu;
 float2 da_tree_motors_bend_masked(float3 pos, float3 root, float H, float tree_h, float frac, bool prev, uint mask)
 {
     float2 bend = float2(0.0f, 0.0f);
@@ -207,6 +178,9 @@ float2 da_tree_motors_bend_masked(float3 pos, float3 root, float H, float tree_h
     // bends from its own spot on the ground, so each stalk leans as one plant of its own.
     const float spread = length(pos.xz - root.xz);
     const float2 root_xz = lerp(root.xz, pos.xz, bush_k * saturate((spread - canopy) / max(canopy, 0.3f)));
+    [branch]
+    if ((mask & da_wm_field_bit) != 0u)
+        bend += da_wind_local_lean(float3(root_xz.x, root.y, root_xz.y), prev) * (H * 0.8f * flex);
     [loop]
     while (rows != 0u)
     {
@@ -256,30 +230,7 @@ float2 da_tree_motors_bend_masked(float3 pos, float3 root, float H, float tree_h
             continue;
         }
 
-        const bool is_blast = (A.w < -0.5f);
         const float dist_r = length(d_root);
-        [branch]
-        if (is_blast)
-        {
-            // The whole tree from its root: one distance, one phase for every card of it. The
-            // shaping is the grass one (Kinney-Graham falloff, edge fade, one-time front with
-            // the per-root spring-back behind it), the travel the authored flexibility.
-            [branch]
-            if (dist_r > P.w + A.z * 2.0f || dist_r < 0.001f)
-                continue;
-            const float amp = A.x * min(1.1f, (0.25f * P.w) / max(dist_r, 0.5f)) * saturate((P.w - dist_r) / (0.30f * P.w));
-            const float t = (dist_r - A.y) / A.z;
-            float w = exp(-t * t);
-            [branch]
-            if (dist_r < A.y)
-            {
-                const float tau = (A.y - dist_r) * (1.0f / 22.0f);
-                w = exp(-tau * 3.5f) * cos(tau * 9.0f);
-            }
-            bend += (d_root / dist_r) * (w * amp * H * 0.8f * flex);
-            continue;
-        }
-
         // Press. Bush: the root against the body, canopy taken off - a body in the bush leans
         // the plant as one, the boot-sized footprint (A.z) only softens the edge. Tree: the
         // vertex against the body - a shoulder's reach rather than a boot's, no higher than
@@ -305,7 +256,7 @@ float2 da_tree_motors_bend_masked(float3 pos, float3 root, float H, float tree_h
 
 float2 da_tree_motors_bend_ex(float3 pos, float3 root, float H, float tree_h, float frac, bool prev)
 {
-    return da_tree_motors_bend_masked(pos, root, H, tree_h, frac, prev, 0xFFu);
+    return da_tree_motors_bend_masked(pos, root, H, tree_h, frac, prev, da_wm_all_bits);
 }
 
 float2 da_tree_motors_bend(float3 pos, float3 root, float H, float tree_h, float frac)

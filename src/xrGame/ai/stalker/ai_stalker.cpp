@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "ai_stalker.h"
+#include "frame_systems.h"
 #include "ai/ai_monsters_misc.h"
 #include "Weapon.h"
 #include "Hit.h"
@@ -83,7 +84,6 @@ CAI_Stalker::CAI_Stalker()
     m_movement_manager = nullptr;
     m_group_behaviour = true;
     m_boneHitProtection = nullptr;
-    m_power_fx_factor = flt_max;
     m_wounded = false;
     m_debug_planner = nullptr;
 #ifdef DEBUG
@@ -444,7 +444,6 @@ void CAI_Stalker::reload(LPCSTR section)
         m_auto_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_far", 30.0f);
     }
 
-    m_power_fx_factor = pSettings->r_float(section, "power_fx_factor");
     da_ai_reload(*this, section);
 }
 
@@ -486,8 +485,8 @@ void CAI_Stalker::Die(IGameObject* who)
         return;
 
     {
-        TIItemContainer::iterator I = inventory().m_all.begin();
-        TIItemContainer::iterator E = inventory().m_all.end();
+        auto I = inventory().m_all.begin();
+        auto E = inventory().m_all.end();
         for (; I != E; ++I)
         {
             if (std::find(weapon->m_ammoTypes.begin(), weapon->m_ammoTypes.end(), (*I)->object().cNameSect()) ==
@@ -567,7 +566,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
         if (ini->line_exist("bone_protection", "bones_protection_sect"))
         {
             m_boneHitProtection = xr_new<SBoneProtections>();
-            m_boneHitProtection->reload(ini->r_string("bone_protection", "bones_protection_sect"), pKinematics);
+            m_boneHitProtection->reload(ini->r_string("bone_protection", "bones_protection_sect"), *this);
         }
     }
 
@@ -625,10 +624,9 @@ void CAI_Stalker::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     // XXX: task scheduler
-    //TaskScheduler->RemoveTask({ this, &CAI_Stalker::update_object_handler });
-    Device.remove_from_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this));
+    GameFrame::creatures.cancel<&CAI_Stalker::update_object_handler>(this);
 
-    VERIFY(!Device.in_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this)));
+    VERIFY(!GameFrame::creatures.holds<&CAI_Stalker::update_object_handler>(this));
 
     xr_delete(m_ce_close);
     xr_delete(m_ce_far);
@@ -648,41 +646,8 @@ void CAI_Stalker::net_Save(NET_Packet& P)
 bool CAI_Stalker::net_SaveRelevant() { return (inherited::net_SaveRelevant() || (PPhysicsShell() != nullptr)); }
 void CAI_Stalker::net_Export(NET_Packet& P)
 {
-
-    // export last known packet
-    R_ASSERT(!NET.empty());
-    net_update& N = NET.back();
-
-    P.w_float(GetfHealth());
-
-    P.w_u32(N.dwTimeStamp);
-    P.w_u8(0);
-    P.w_vec3(N.p_pos);
-    P.w_float /*w_angle8*/ (N.o_model);
-    P.w_float /*w_angle8*/ (N.o_torso.yaw);
-    P.w_float /*w_angle8*/ (N.o_torso.pitch);
-    P.w_float /*w_angle8*/ (N.o_torso.roll);
-    P.w_u8(u8(g_Team()));
-    P.w_u8(u8(g_Squad()));
-    P.w_u8(u8(g_Group()));
-
-    float f1 = 0;
-    GameGraph::_GRAPH_ID l_game_vertex_id = ai_location().game_vertex_id();
-    P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    if (ai().game_graph().valid_vertex_id(l_game_vertex_id))
-    {
-        f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
-        P.w(&f1, sizeof(f1));
-        f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
-        P.w(&f1, sizeof(f1));
-    }
-    else
-    {
-        P.w(&f1, sizeof(f1));
-        P.w(&f1, sizeof(f1));
-    }
-
+    export_state(P);
+    export_game_vertex(P);
     P.w_stringZ(m_sStartDialog);
 }
 
@@ -691,6 +656,7 @@ void CAI_Stalker::update_object_handler()
     if (!g_Alive())
         return;
 
+    const AiTrace::Update update(ID(), AiTrace::Work::ObjectHandler);
     try
     {
         try
@@ -721,16 +687,6 @@ void CAI_Stalker::update_object_handler()
     }
 }
 
-bool CAI_Stalker::mt_object_handler_update_allowed() const
-{
-    return m_client_updated &&
-        (g_pGameLevel->WorldRendered() || g_pGamePersistent->IsMainMenuActive())
-#ifdef DEBUG
-        && !ShouldProcessOnRender()
-#endif
-    ;
-}
-
 void CAI_Stalker::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
@@ -759,6 +715,7 @@ void CAI_Stalker::UpdateCL()
 {
     START_PROFILE("stalker")
     START_PROFILE("stalker/client_update")
+    const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     VERIFY2(PPhysicsShell() || getEnabled(), cName().c_str());
 
     // Grass trampling and the wind's push on the body live in CCustomMonster::UpdateCL now -
@@ -769,14 +726,8 @@ void CAI_Stalker::UpdateCL()
         da_ai_update_cl(*this);
         if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
-            // XXX: task scheduler
-            //TaskScheduler->AddTask("CAI_Stalker::update_object_handler",
-            //    { this, &CAI_Stalker::update_object_handler },
-            //    { this, &CAI_Stalker::mt_object_handler_update_allowed });
-
-            const auto handler = MakeDelegate<&CAI_Stalker::update_object_handler>(this);
-            VERIFY(!Device.in_seq_parallel(handler));
-            Device.add_to_seq_parallel(handler, this);
+            VERIFY(!GameFrame::creatures.holds<&CAI_Stalker::update_object_handler>(this));
+            GameFrame::creatures.add<&CAI_Stalker::update_object_handler>(this, this);
         }
         else
         {
@@ -847,6 +798,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 {
     START_PROFILE("stalker")
     START_PROFILE("stalker/schedule_update")
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     VERIFY2(getEnabled() || PPhysicsShell(), cName().c_str());
 
     if (!CObjectHandler::planner().initialized())
@@ -855,13 +807,6 @@ void CAI_Stalker::shedule_Update(u32 DT)
         update_object_handler();
         STOP_PROFILE
     }
-    VERIFY(_valid(Position()));
-    u32 dwTimeCL = Level().timeServer() - NET_Latency;
-    VERIFY(!NET.empty());
-    while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
-        NET.pop_front();
-
-    Fvector vNewPosition = Position();
     VERIFY(_valid(Position()));
     // *** general stuff
     float dt = float(DT) / 1000.f;
@@ -875,7 +820,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 //		bool			check = !!memory().enemy().selected();
         // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
         if (g_mt_config.test(mtAiVision))
-            Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
         else
         {
             START_PROFILE("stalker/schedule_update/vision")
@@ -931,29 +876,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
             R = Radius();
             feel_touch_update(C, R);
             STOP_PROFILE
-
-            START_PROFILE("stalker/schedule_update/net_update")
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_head.current;
-            uNext.p_pos = vNewPosition;
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-            STOP_PROFILE
         }
-        else
-        {
-            START_PROFILE("stalker/schedule_update/net_update")
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_head.current;
-            uNext.p_pos = vNewPosition;
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-            STOP_PROFILE
-        }
+        m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_head.current.pitch);
     }
     VERIFY(_valid(Position()));
 
@@ -1248,6 +1172,6 @@ void CAI_Stalker::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
         const pcstr section = bone_sect ? bone_sect : ini->r_string("bone_protection", "bones_protection_sect");
         if (!m_boneHitProtection)
             m_boneHitProtection = xr_new<SBoneProtections>();
-        m_boneHitProtection->reload(section, pKinematics);
+        m_boneHitProtection->reload(section, *this);
     }
 }

@@ -80,7 +80,6 @@ union GameObjectProperties
         u32 bVisible : 1;
         u32 bDestroy : 1;
         u32 net_Ready : 1;
-        u32 crow : 1;
         u32 bPreDestroy : 1;
     };
     u32 storage;
@@ -106,15 +105,12 @@ public:
 #endif
     virtual u32 GetUpdateFrame() const = 0;
     virtual void SetUpdateFrame(u32 value) = 0;
-    virtual u32 GetCrowUpdateFrame() const = 0;
-    virtual void SetCrowUpdateFrame(u32 value) = 0;
 #ifdef DEBUG
     virtual void DBGGetProps(GameObjectProperties& p) const = 0;
 #endif
+    // From any thread: the object is near, looked at or drawn, its next frame update is due.
     virtual void MakeMeCrow() = 0;
-    virtual void IAmNotACrowAnyMore() = 0;
     virtual bool AlwaysTheCrow() = 0;
-    virtual bool AmICrow() const = 0;
     // Network
     virtual u16 ID() const = 0;
     virtual void setID(u16 id) = 0;
@@ -169,9 +165,7 @@ public:
     virtual void Load(pcstr section) = 0;
     virtual void PostLoad(pcstr section) = 0; //--#SM+#--
     // Update
-    virtual void PreUpdateCL() = 0;
     virtual void UpdateCL() = 0; // Called each frame, so no need for dt
-    virtual void PostUpdateCL(bool bUpdateCL_disabled) = 0; //--#SM+#-- Вызывается всегда, в отличии от UpdateCL [called always for object regardless of it being active\sleep]
     // Position stack
     virtual u32 ps_Size() const = 0;
     virtual GameObjectSavedPosition ps_Element(u32 id) const = 0;
@@ -226,7 +220,12 @@ public:
     virtual void net_Export(NET_Packet& packet) = 0; // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) = 0;
     virtual void net_Destroy() = 0;
-    virtual void net_Relcase(IGameObject* obj) = 0; // destroy all links to another objects
+    // Told of every object that is about to go, while it is whole. What only remembers another object keeps an
+    // ObjectRef, and what has to react to the end of one keeps an ObjectWatch (ObjectRef.h): neither needs this.
+    virtual void net_Relcase(IGameObject* obj) = 0;
+    // Whether net_Relcase does anything. A class that overrides it answers true; who answers false is not told, nor
+    // asked again until CObjectList::o_listen.
+    virtual bool hears_farewells() = 0;
     virtual void save(NET_Packet& packet) = 0;
     virtual void load(IReader& reader) = 0;
     virtual void OnEvent(NET_Packet& packet, u16 type) = 0;
@@ -249,8 +248,6 @@ public:
     virtual bool TestServerFlag(u32 flag) const = 0;
     virtual bool can_validate_position_on_spawn() = 0;
 #ifdef DEBUG
-    virtual bool ShouldProcessOnRender() const = 0;
-    virtual void ShouldProcessOnRender(bool should_process) = 0;
     virtual void OnRender() = 0;
 #endif
     virtual void reinit() = 0;

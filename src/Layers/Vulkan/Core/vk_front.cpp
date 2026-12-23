@@ -58,11 +58,6 @@ Query* AsQuery(gvk::Asynchronous* async)
     return static_cast<Query*>(static_cast<gvk::Query*>(async));
 }
 
-bool IsOcclusion(gvk::QueryType type)
-{
-    return type == gvk::QUERY_OCCLUSION || type == gvk::QUERY_OCCLUSION_PREDICATE;
-}
-
 // A wide label for the recording thread (debug labels and -vkstats scopes only).
 struct Label
 {
@@ -587,7 +582,8 @@ HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub,
         if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
             return gvk::ERR_WAS_STILL_DRAWING;
         dev->Count(Device::StatMapWaits);
-        dev->timeline.Wait(dev->vk, written);
+        if (!dev->WaitFor(dev->timeline, written))
+            return gvk::ERR_DEVICE_REMOVED;
     }
     const Allocation& memory = r->IsBuffer() ? r->memory : r->linearMemory;
     if (!memory.cpu)
@@ -648,7 +644,7 @@ void FrontContext::Begin(gvk::Asynchronous* async)
         return;
     Query* q = AsQuery(async);
     const gvk::QueryType type = q->m_desc.Query;
-    if (IsOcclusion(type))
+    if (IsCounter(type))
     {
         if (q->csActive)
             return;
@@ -668,7 +664,7 @@ void FrontContext::End(gvk::Asynchronous* async)
     if (!async)
         return;
     Query* q = AsQuery(async);
-    if (IsOcclusion(q->m_desc.Query) && !q->csActive)
+    if (IsCounter(q->m_desc.Query) && !q->csActive)
         return;
     m_stream->Run([async](Context& c) { c.Context::End(async); });
     q->csActive = false;

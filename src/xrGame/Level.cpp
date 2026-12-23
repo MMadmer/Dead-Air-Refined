@@ -1,6 +1,8 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
+#include "ai_trace.h"
 #include "da_ai.h"
+#include "frame_systems.h"
 #include "xms_level_dress.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
@@ -31,7 +33,6 @@
 #include "seniority_hierarchy_holder.h"
 #include "space_restrictor.h"
 #include "client_spawn_manager.h"
-#include "autosave_manager.h"
 #include "ClimableObject.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
@@ -76,7 +77,6 @@ CLevel::CLevel()
     m_level_sound_manager = xr_new<CLevelSoundManager>();
     m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
     m_client_spawn_manager = xr_new<CClientSpawnManager>();
-    m_autosave_manager = xr_new<CAutosaveManager>();
 #ifdef DEBUG
     m_debug_renderer = xr_new<CDebugRenderer>();
     levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
@@ -91,6 +91,7 @@ CLevel::CLevel()
 
 CLevel::~CLevel()
 {
+    AiTrace::on_level_unload();
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
     GamepadFeel::Rest();
@@ -124,7 +125,6 @@ CLevel::~CLevel()
     xr_delete(m_space_restriction_manager);
     xr_delete(m_seniority_hierarchy_holder);
     xr_delete(m_client_spawn_manager);
-    xr_delete(m_autosave_manager);
 #ifdef DEBUG
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
@@ -150,7 +150,12 @@ CLevel::~CLevel()
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
     if (g_pGamePersistent)
-        g_pGamePersistent->Environment().reset_water_body();
+    {
+        g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().openness.Reset();
+        g_pGamePersistent->Environment().Publish();
+        da_snow_field_reset();
+    }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
 }
@@ -201,6 +206,7 @@ void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
 void CLevel::OnFrame()
 {
     CScriptGameObject::ReleaseRetired(false);
+    AiTrace::on_frame();
 
 #ifdef DEBUG
     DBG_RenderUpdate();
@@ -215,14 +221,7 @@ void CLevel::OnFrame()
     stats.ClientRecv.Begin();
     ClientReceive();
     stats.ClientRecv.End();
-    if (g_mt_config.test(mtMap))
-    {
-        R_ASSERT(m_map_manager);
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CMapManager::Update>(m_map_manager));
-    }
-    else
-        MapManager().Update();
+    MapManager().Update();
     if (Device.dwPrecacheFrame == 0)
     {
         GameTaskManager().UpdateTasks();
@@ -230,7 +229,7 @@ void CLevel::OnFrame()
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
+    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
     GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     m_ph_commander->update();
     m_ph_commander_scripts->update();
@@ -243,8 +242,7 @@ void CLevel::OnFrame()
     if (g_mt_config.test(mtLevelSounds))
     {
         R_ASSERT(m_level_sound_manager);
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CLevelSoundManager::Update>(m_level_sound_manager));
+        GameFrame::level_sounds.add<&CLevelSoundManager::Update>(m_level_sound_manager);
     }
     else
         m_level_sound_manager->Update();
@@ -305,16 +303,12 @@ void CLevel::OnRender()
 
 #ifdef DEBUG
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(Level().CurrentEntity());
-    if (stalker)
-        stalker->ShouldProcessOnRender(true);
 #endif
 
     inherited::OnRender();
     if (!game)
         return;
     BulletManager().Render();
-
-    WorldRendered(true);
 
     HUD().RenderUI();
 
@@ -327,7 +321,6 @@ void CLevel::OnRender()
     if (stalker)
     {
         stalker->OnRender();
-        stalker->ShouldProcessOnRender(false);
     }
     if (bDebug)
     {

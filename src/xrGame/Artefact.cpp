@@ -229,7 +229,7 @@ void CArtefact::Load(LPCSTR section)
 void CArtefact::SetRuntimeWeight(float value)
 {
     R_ASSERT2(std::isfinite(value), "Artefact weight override must be finite");
-    m_weight = value;
+    SetWeight(value);
     mark_artefact_override(this, eOverrideWeight);
 }
 
@@ -285,122 +285,79 @@ void CArtefact::SetArtefactHitImmunity(ALife::EHitType hitType, float value)
         mark_artefact_override(this, index);
 }
 
-void CArtefact::CollectOverrideSaveState(xr_vector<SArtefactOverrideSaveState>& result)
+xr_vector<SArtefactOverrideSaveState> CArtefact::CollectOverrideSaveState()
 {
-    SArtefactOverrideSaveCaptureState state;
-    BeginOverrideSaveCapture(state);
-    while (!ContinueOverrideSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
+    xr_vector<SArtefactOverrideSaveState> records;
+    if (!ai().get_alife() || (persistentArtefactOverrides.empty() && stagedArtefactOverrides.empty()))
+        return records;
 
-void CArtefact::BeginOverrideSaveCapture(SArtefactOverrideSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife() ||
-        (persistentArtefactOverrides.empty() && stagedArtefactOverrides.empty());
-}
-
-bool CArtefact::ContinueOverrideSaveCapture(
-    SArtefactOverrideSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.0f))
-        return false;
-    if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Artefact, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Artefact, nextId))
     {
         CSE_ALifeItemArtefact* serverArtefact = static_cast<CSE_ALifeItemArtefact*>(object);
         const u16 objectId = serverArtefact->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        SArtefactOverrideSaveState record;
+        bool hasRecord = false;
+        const u32 sectionChecksum = artefact_section_checksum(serverArtefact->s_name.c_str());
+
+        const auto staged = stagedArtefactOverrides.find(objectId);
+        if (staged != stagedArtefactOverrides.end())
         {
-            SArtefactOverrideSaveState record;
-            bool hasRecord = false;
-            const u32 sectionChecksum = artefact_section_checksum(serverArtefact->s_name.c_str());
-
-            const auto staged = stagedArtefactOverrides.find(objectId);
-            if (staged != stagedArtefactOverrides.end())
+            if (staged->second.objectId == objectId && staged->second.sectionChecksum == sectionChecksum &&
+                (staged->second.changedMask & artefactOverrideKnownMask) &&
+                artefact_override_values_are_finite(staged->second))
             {
-                if (staged->second.objectId == objectId && staged->second.sectionChecksum == sectionChecksum &&
-                    (staged->second.changedMask & artefactOverrideKnownMask) &&
-                    artefact_override_values_are_finite(staged->second))
-                {
-                    record = staged->second;
-                    hasRecord = true;
-                }
-                else
-                {
-                    stagedArtefactOverrides.erase(staged);
-                }
+                record = staged->second;
+                hasRecord = true;
             }
-
-            const auto persistent = persistentArtefactOverrides.find(serverArtefact);
-            if (persistent != persistentArtefactOverrides.end())
+            else
             {
-                if (persistent->second.objectId == objectId && persistent->second.sectionChecksum == sectionChecksum &&
-                    (persistent->second.changedMask & artefactOverrideKnownMask) &&
-                    artefact_override_values_are_finite(persistent->second))
-                {
-                    record = persistent->second;
-                    hasRecord = true;
-                }
-                else
-                {
-                    persistentArtefactOverrides.erase(persistent);
-                }
+                stagedArtefactOverrides.erase(staged);
             }
-
-            CArtefact* artefact =
-                g_pGameLevel ? smart_cast<CArtefact*>(Level().Objects.net_Find(objectId)) : nullptr;
-            if (artefact)
-            {
-                const auto live = artefactOverrideStates.find(artefact);
-                if (live != artefactOverrideStates.end() && live->second.serverEntity == serverArtefact &&
-                    live->second.objectId == objectId && live->second.sectionChecksum == sectionChecksum &&
-                    (live->second.changedMask & artefactOverrideKnownMask))
-                {
-                    SArtefactOverrideSaveState liveRecord = make_artefact_override_record(*artefact, live->second);
-                    if (artefact_override_values_are_finite(liveRecord))
-                    {
-                        record = std::move(liveRecord);
-                        hasRecord = true;
-                    }
-                }
-            }
-
-            if (hasRecord)
-                state.records.push_back(std::move(record));
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        const auto persistent = persistentArtefactOverrides.find(serverArtefact);
+        if (persistent != persistentArtefactOverrides.end())
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.0f >= budgetMilliseconds)
-                return false;
+            if (persistent->second.objectId == objectId && persistent->second.sectionChecksum == sectionChecksum &&
+                (persistent->second.changedMask & artefactOverrideKnownMask) &&
+                artefact_override_values_are_finite(persistent->second))
+            {
+                record = persistent->second;
+                hasRecord = true;
+            }
+            else
+            {
+                persistentArtefactOverrides.erase(persistent);
+            }
         }
+
+        CArtefact* artefact =
+            g_pGameLevel ? smart_cast<CArtefact*>(Level().Objects.net_Find(objectId)) : nullptr;
+        if (artefact)
+        {
+            const auto live = artefactOverrideStates.find(artefact);
+            if (live != artefactOverrideStates.end() && live->second.serverEntity == serverArtefact &&
+                live->second.objectId == objectId && live->second.sectionChecksum == sectionChecksum &&
+                (live->second.changedMask & artefactOverrideKnownMask))
+            {
+                SArtefactOverrideSaveState liveRecord = make_artefact_override_record(*artefact, live->second);
+                if (artefact_override_values_are_finite(liveRecord))
+                {
+                    record = std::move(liveRecord);
+                    hasRecord = true;
+                }
+            }
+        }
+
+        if (hasRecord)
+            records.push_back(std::move(record));
     }
-
-    state.completed = true;
-    return true;
+    return records;
 }
 
 void CArtefact::StageOverrideSaveState(const xr_vector<SArtefactOverrideSaveState>& state)

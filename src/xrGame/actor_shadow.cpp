@@ -85,6 +85,7 @@ void CActor::bind_shadow_caster(IKinematics* body)
         caster->LL_GetBoneInstance(bone_id).set_callback(
             bctCustom, shadow_bone_callback, &m_shadow_bones[bone_id], TRUE);
     }
+    caster->FollowPose(body);
 }
 
 void CActor::collect_shadow_items()

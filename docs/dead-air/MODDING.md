@@ -1308,6 +1308,20 @@ end
 
 The ground changes at once, the grass, the snow, the AI map and what lay on it follow, and the save keeps it.
 
+### A module's own font
+
+A section of `fonts.ltx` takes a TrueType font of the module (`gamedata\fonts\<name>.ttf`) in place of its bitmap,
+sharp at every size and with every character the font has:
+
+```ini
+[ui_font_graffiti22_russian]
+face = my_mod_stencil      ; gamedata\fonts\my_mod_stencil.ttf
+face_size = 12             ; an em in units of the 768-line interface; without it a line is as high as the bitmap's
+```
+
+as lines of the module's `.ltxp`. `FONTS.md`, "A module's own font", says what the game reads of a font and how texts
+are encoded. A game that takes one states `font-faces`. Bitmap fonts (`ui\<name>.dds` with `.ini`) stay what they were.
+
 ### Console commands
 
 A module can add console commands of its own: a status line for the player, a switch for its
@@ -1498,6 +1512,11 @@ files without rebuilding `particles.xr`:
   a second one the effects that carried an action list:
   `* Loose particles: <n> effect(s) carry their action list, <bytes> bytes, crc <x>`
   (the CRC-32 of each list, XORed together, so the order does not matter).
+- Names between files: a group finds its effects, and the effects it starts with
+  one, with a particle's birth and with its death, once everything is read. A name
+  no effect has is left out of the group with a line in the log that names both,
+  and so is an effect without an end as the child of a birth or a death: the rest
+  of the group plays.
 - Limitations: the game reads the effect data of the runtime parser and the
   compiled `[actions]`; the editor's per-action sections (`action_0000`, ... and
   `_effect`'s `action_count`), which only the SDK particle editor compiles into a
@@ -2002,6 +2021,9 @@ tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now ru
 
 ## Sound: the room from the geometry, muffling through walls
 
+The sound engine itself - what mixes and places a sound, the device, the memory, the console's options, what a sound's
+file says - is `SOUND.md`.
+
 The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr`) cover few places,
 and outside them - or in a zone with the room off, `identity` and `open_space` (the rookie
 village lies in one) - the stock reverb was off. There the listener now probes the static collision
@@ -2020,11 +2042,46 @@ A sound the stock occlusion ray finds behind the geometry (`[sound] occlusion_sc
 keeps; passable materials no longer count) now also loses its highs: a low-pass filter on the source, up to 2000 mB at 5 kHz with the lows
 left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
 `snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
-(2000), session only. Both need `snd_efx`.
+(2000), session only. Both need `snd_efx`. The room is heard on what sounds in the world and on the
+player's own weapon and body, never on music, the interface or any other flat sound.
+
+**A sound of the level** (`level.snd_static`, the sounds a module adds) is muffled while a wall
+stands between it and the listener, whatever type its file states. **The volume of a sound line**
+(`snd_shoot = weapons\ak74\ak74_shot, 0.7`: the name, the volume, the delay) holds for shots and
+every other sound that plays over its predecessor too; how far the NPCs hear them does not depend on
+it. `snd_explode` of a car or a helicopter is read from the model's own `[explosion]`.
 
 **Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
+
+## Weapons and bullets: what the numbers mean
+
+- `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one
+  long frame leave each at its own moment, along the barrel's line of that moment; more than a tenth of a second is not made
+  up for. The two heat numbers of a mounted gun (`overheat_time_quant`, `overheat_decr_quant`) are per frame of a game that
+  runs at 60 frames a second, and come to the same at any other rate.
+- `k_ap` of a cartridge against `k_shoot` (fShootFactor) of a material: a bullet gets through a face when `k_ap` is not
+  below it and keeps `(k_ap - k_shoot) / k_ap` of its speed; the hit and its impulse go with the speed.
+- **A wall is a solid.** From the face a bullet enters by, the engine finds the face it leaves by: a front and a back pair up
+  like brackets, a pipe inside a wall is a part of the wall. The bullet loses `density` (fDensityFactor) metres a second for
+  every metre in between and pays the second face as well. A face without a back - a fence, a sheet of iron - is a sheet: it
+  costs its first face and two centimetres of its density, and nothing in the air behind it. A room with somebody in it is
+  no solid. A liquid holds the bullet up to its bed.
+- What a bullet strikes on a body is the shape of the bone: a ricochet leaves a box from its side and a cylinder from its
+  round, not from the line to the bone's middle. A bullet that has passed bends by the more the more speed it has lost, four
+  degrees at most.
+- `air_resistance_k` and `gravity_const` of `[bullet_manager]` shape every flight. `k_air_resistance` of a cartridge and
+  `air_resistance_factor` of a weapon do not: they say how fast a magnetic beam (`magnetic_beam_shot`) loses its piercing.
+- A line of an armour's or a stalker's bone section that names a bone the model lacks says nothing about the other bones.
+- The bullets of one shot (the pellets of a load, the fragments of a grenade) that strike the same thing within half a metre
+  in one frame are shown together: one sound, louder by the root of their number and at most twice as loud, and three
+  effects of dust. Every one of them deals its own hit and leaves its own mark.
+- `blast_hit` and `blast_impulse` of an explosive are dealt at once to everybody within `blast_r`, a frame after it goes off.
+  At the distance `d` from it a thing in the open takes `r*r / (2*d*d + r*r)` of them - all in the middle, a third at
+  `blast_r` - by the side it shows to the blast. What stands between lets `1 - k_shoot` (fShootFactor) of its material
+  through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
+  `[explosion_marks]` is one section for all that explodes.
 
 ## Colour grade and foliage saturation
 
@@ -2423,7 +2480,7 @@ a crown hard; 0.06 rang for cycles and read as rocking), the natural frequency i
 1.0/sqrt(H) Hz from the tree's real height, and the state starts at the field's value on
 the first frame after a load rather than swinging down to it.
 
-Water impact rings on all water. `Environment::water_hit` keeps eight impact spots (rings
+Water impact rings on all water. `env::Water::Ring` keeps eight impact spots (rings
 and, for puddles, drains) that the puddle shader and the open-water shader read through one
 header (`da_water_rings.h`): a bullet, a blast, a foot or a body makes the same ring on a
 lake as on a rain puddle. Emitters: bullets (`Level_bullet_manager_firetrace.cpp`),
@@ -2468,9 +2525,41 @@ env:wind_at(pos)                      -- vector, m/s, 1.5 m above the ground at 
 env:wind_at_height(pos, h)            -- the same at a height of your choice
 env:wind_exposure(pos)                -- 0 under a roof, 0.35 in the lee of a wall, 1 in the open
 env:wind_blast(pos, radius, strength) -- a burst (an explosion): grass, particles and bodies feel it
-env:wind_press(pos, radius, strength) -- a sustained push (rotor wash)
+env:wind_press(pos, radius, strength) -- a body in the grass; over a radius of 1.5 m a push of the air; called while it lasts
+-- a local source of wind for so many seconds, and one said again every frame for as long as it blows
+env:wind_source(shape, pos, axis, radius, height, strength, seconds)
+env:wind_hold(owner, shape, pos, axis, radius, height, strength)
 env:wind_freeze(true)                 -- pause the service clock (cutscenes)
 ```
+
+A local source is one of six shapes (`env/WindSources.h`, `da_wind_source.h`): `blast` (a front that runs
+out to the radius at 22 m/s, its air drawn back behind it), `push` and `pull` (out from the point and into
+it), `vortex` (round `axis`, clockwise seen from its tip, drawn in, up in the core; `height` is
+half of it), `downwash` (under a rotor of `radius` that stands `height` over the ground: down, and out
+over the ground to three radii in running waves) and `jet` (along `axis` for `radius` metres, `height`
+metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/s. `owner` is any number of
+the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
+own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
+(the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+
+There may be hundreds: a frame carries the 512 nearest to the camera. Whoever asks for the air of a place
+(`WindFrame::At`: bodies, particles, flames, smoke, sounds) gets it from an index of the ground by cells
+of 8 m; the plants read it from two volumes round the camera that a compute pass keeps
+(`da_wind_local.cpp`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine radians a
+second in each), one lookup however many sources there are. Only the bricks a source reaches are worked, and
+with no source about nothing is.
+
+How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
+askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
+surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
+two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+`env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
+how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
+bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
+leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
+bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),
@@ -2483,8 +2572,9 @@ headless QA rig uses the last two to grade a run without a window.
 
 ### Wind motors and tall vegetation
 
-The motors (`da_wind_motors.h`: a press under a walking actor or creature, the wake of a shot, the
-ring of a blast) drive two different rules.
+What moves a plant besides the weather's wind is the volumes of the local sources and the eight motors of
+a hand's width (`da_wind_motors.h`: a press under a walking actor or creature, the wake of a shot). Two
+rules turn them into a bend.
 
 Grass (the detail shaders, `da_wind_motors_bend`) keeps the original one: displacement = strength
 times the vertex height above the tuft root, measured at the root, so a tuft moves as a whole; the
@@ -2509,7 +2599,7 @@ the card's height threw it out by metres (the "lens" a trunk showed when the act
 it). Two regimes, blended on the model height (`c_tree.x`, the tallest part sharing the root: one
 under 3 m, the other over 4.5 m):
 
-- A *bush* is one plant. A press and a blast are measured at the root with the canopy radius
+- A *bush* is one plant. A press is measured at the root with the canopy radius
   (0.4 x height) taken off the distance: a body inside the bush leans the whole bush away from
   itself (0.7 x height x flexibility, the usual 0.5 H cap) and every card moves together. A shot
   through the canopy at card height shivers the whole bush (up to 0.8 x min(height, 1.2 m) x the
@@ -2520,9 +2610,10 @@ under 3 m, the other over 4.5 m):
   put - within 2.2 m above the presser's feet, fading out by 3.2 m, with a body-wide footprint
   (full within 0.35 m of the body axis, sigma 0.45 m beyond) and a bounded travel of
   0.22 x min(height, 2.2 m) x strength. A shot gives the low foliage a gentle wide shiver (sigma
-  0.45 m, 0.25 x min(height, 2.2 m), nothing above six metres). A blast bends the whole tree from
-  its root through the authored flexibility, one distance and one phase for every card, the way
-  the wind does.
+  0.45 m, 0.25 x min(height, 2.2 m), nothing above six metres).
+
+The local sources bend both from the root through the authored flexibility, one lean for every card, the
+way the wind does.
 
 Bullets and bushes are a separate matter and unchanged: Dead Air's `materials\bush` has a shoot
 factor of zero and no density, so a bullet passes through untouched (no speed or damage loss) while
@@ -2762,7 +2853,7 @@ per occupied cell, from a real liquid centroid rather than a cell centre, so dry
 drag the mean to nothing). One box around every puddle on the map would hand a two-metre pool the
 fetch and the depth of a lake, and fetch is most of what decides how big the waves are.
 
-Every frame, next to the wind service, `CEnvironment::water_tick()` picks the body nearest the
+Every frame, next to the wind service, `env::Water::Update` picks the body nearest the
 camera and solves the fetch-limited relations:
 
 ```
@@ -2836,7 +2927,7 @@ an immutable RGBA16F texture: **R** water surface world Y, **G** coverage, **B**
 
 Shaders read it through `da_water_field.h` (`da_wf_depth`, `da_wf_shore`, `da_wf_here`), mapped by
 the `da_water_map` constant. Gameplay reads the same numbers off the CPU copy through
-`CEnvironment::water_at` / `water_surface_at` / `water_shore_dist` - O(1) table lookups, safe every
+`env::WaterMap` (`env::frame().water.map`: `At`, `SurfaceAt`, `ShoreDistance`) - O(1) table lookups, safe every
 frame per actor. `qa_water_state` prints what got baked.
 
 The same sweep bakes the **puddle fill map** (`$user$puddle_fill`, R16F): a Planchon-Darboux fill
@@ -2928,8 +3019,8 @@ Four things about it are not preferences, and each is a way this feature is usua
   so without it a ring leaving one side would come back in from the other.
 
 Sources are injected inside the same pass from constants: the eight impact slots
-(`Environment::water_hit` - bullets, blasts, footsteps, bodies), the wake slots
-(`Environment::water_wake`, one per moving foot, refreshed every frame), and rain at a rate
+(`env::Water::Ring` - bullets, blasts, footsteps, bodies), the wake slots
+(`env::Water::Wake`, one per moving foot, refreshed every frame), and rain at a rate
 derived from mm/h on the top tier. An impact is a **depth in metres spread over a number of
 steps**, not a per-step amount: feeding a one-shot impulse once per step drives the whole field
 into its clamp inside a tenth of a second. A wake is a **target the surface is relaxed onto**,
@@ -2942,7 +3033,7 @@ bound in `uber_deffer.cpp` and `da_puddle_refl.s`). Rain is seeded only onto the
 puddle's drops are already rings of their own, at a scale the grid cannot carry.
 
 The eight analytic rings in `da_water_rings.h` cover only what the field cannot, and decide that
-per ring. A slot records whether the field saw the ring born (`SWaterHit::crater`, the par row's
+per ring. A slot records whether the field saw the ring born (its crater, the par row's
 `w`): a ring the field carries is drawn analytically only past the window's edge, over the same
 4 m the sim absorbs it in and at the same speed, so the front stays one front; a ring born outside
 the window has no wave in the field at all and is drawn everywhere, window included - without that
@@ -2989,31 +3080,25 @@ Wading is implemented in full.
 ### Rain
 
 Everything is parameterised on one number, the rain rate `R` in mm/h, solved from the weather's
-`rain_density` (`CEnvironment::RainRateMmh`). Drop count, streak length, splash rate, puddle fill
+`rain_density` (`da_precip_rate`). Drop count, streak length, splash rate, puddle fill
 and the extinction folded into the fog all come off it, so they cannot disagree with each other.
 `rain_density` itself is untouched as the authored input and as what `level.get_rain_volume()`
 means to the dozen scripts that read it.
 
-`r__rain_quality` is the ladder: oriented splashes from 2, streak lighting from 3, rain into the
+`r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
 
-A drop is born by one ray down its column from the cloud end, and that ray is the whole of what
-the rain knows about roofs. The drop's line (`Item::D`) is solved at birth from the gusting wind at
-the eye (`WindAt` with the blasts alone of the motors: the player's own footprints and his own shots' wakes,
-a hand's width from the eye, pushed the whole sheet the way he walked or aimed) and the drop's own share of the gust,
-the ray clears that line, and the drop
-falls along it and nothing else until it dies where the ray stopped (`Item::Phit`). A gust reaches
-the sheet through births - a drop lives a fraction of a second - so nothing is steered in flight
-and no drop is ever asked again. Two slips rained on the floor of the player's own new-game start
-in Cordon. The flight step reset every drop to straight down each frame (`normalize_safe(v)`
-REPLACES the vector with `v` normalised, it is not an in-place normalise), so a drop born on a
-slanted line over the house fell through its roof. And a drop born a hand's width over its landing
-took its first step before any check - a metre at 60 fps, metres after a hitch - and drew its head
-under the ceiling for that frame; the step now stops at `Phit`. `qa_rain_column [height] [half]`
-prints the column over the eye - where the drop's query stops, then every static face below the
-cloud end, near to far, with its material and the side the falling water meets - and with `half` a
-map of the columns round the eye, 0.25 m apart, `#` where the rain stops over the eye. That is
-where an indoor-rain report starts.
+The sheet the player sees is the graphics card's (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
+WEATHER.md, "What falls"). The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
+the camera seen from straight above, what stands still in it drawn when the camera walks out of its guard and kept,
+what moves drawn over a copy some fifteen times a second. A drop is seen where nothing of that map stands over it on the way
+it came down, so it is never under a roof, and a crown stands where the map says the ground is. Plants are no
+roof: they are in the picture the wet look reads and not in the drops' one.
+
+`qa_rain_column [height] [half]` prints the column over the eye by the collision mesh - where a ray of the rain stops,
+then every static face below the cloud end, near to far, with its material and the side the falling water meets - and
+with `half` a map of the columns round the eye, 0.25 m apart, `#` where the rain stops over the eye. A roof it shows
+and the drops fall through is one the level's picture lacks.
 
 ### The visor
 
@@ -3229,12 +3314,11 @@ dry for twenty seconds at a time and fill again for three, in step with the wind
 leans up to thirty degrees toward where the rain comes from and the ring twenty-five more, and
 whenever the wind's heading put the crown inside that cone all five rays met it sixteen to twenty
 metres up - `materials\bush`, the game material every stock crown carries - and the cover went
-to zero. The rain in the air went with it: a drop's birth ray met the same crown and the drop
-died on it, which is why the player's video showed no rain under the tree either. The rain's ray
+to zero. The rain's ray
 (`CEffect_Rain::RayPickThrough`) now carries on through every PASSABLE material but water -
 foliage, occluders, kill volumes, invisible walls: what a bullet does not stop, a drop does not
-stop at - to the first surface the water lands on, and the cover probe, the drop's birth and the
-campfire's own roof test (`CZoneCampfire::SkyAbove`) all ask it that way. No material is named:
+stop at - to the first surface the water lands on, and the cover probe asks it that way. (A campfire's own roof
+test, `CZoneCampfire::SkyAbove`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
 the flag is the game's, so a mod's foliage answers the same as the stock poplar. `visor_scene.lua`
 is the probe: a player's own save copied to the rig, nothing pinned, reported every second with
 every ray's hit (`qa_visor_state` prints the lean, the heading and what each ray met), and
@@ -3404,7 +3488,7 @@ A landing in water ends on the ground under it, and the water only slows the bod
 The first build of the water rework zeroed the damage outright once the feet stood
 `fall_safe_depth` (0.55 m) deep, so a jump from a tower into a knee-deep swamp was free. Now
 `CPHMovementControl::UpdateCollisionDamage` turns the column over the feet at the landing point -
-the whole depth from the baked water field through `CEnvironment::water_column_at`, deep water
+the whole depth from the baked water field through `env::WaterMap::ColumnAt`, deep water
 included, not the wade state's value that stops at `2 x wade_full` - into a lower contact speed,
 and the stock formula takes it from there:
 
@@ -4131,6 +4215,12 @@ assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
 `dar_pad leftx 0.5`, `dar_pad disconnect`.
 
+## A vehicle's trunk
+
+A vehicle (class `SCRPTCAR`) holds items as a person does: `npc:transfer_item(item, car)` puts one in,
+`car:transfer_item(item, npc)` takes it out. The trunk takes what fits under the `inv_max_weight` of the vehicle's
+section (kilograms; without the key, `max_weight` of `[inventory]`) and gives the rest back.
+
 ## Inventory hotkeys
 
 The inventory, the trade, the search of a body or a box and the upgrade window each have their own
@@ -4791,8 +4881,9 @@ nothing.
 
 - `[interference]` of the same files names the effects that disturb a tube, `<effect> = <strength 0..1>`: while one runs
   over a worn device, rows of the picture slip and its light flutters.
-- The amplification is a constant of `bloom_luminance_3.ps` (`da_nv_gain`). A mod with a copy of that shader from before
-  1.7.0 keeps its exposure and the tube's colour, and loses the gain.
+- The amplification is part of the exposure, which the engine meters in compute (`da_exposure_adapt.cs`): from 1.7.0 the
+  stock `bloom_build.ps`, `bloom_filter*.ps` and `bloom_luminance_*.ps` take no part in it, a mod's copy of them
+  included. The exposure answers to `r2_tonemap_middlegray`, `_adaptation`, `_lowlum` and `_amount`.
 
 ## Wet clothing, streaks on walls and the glint of wet ground
 

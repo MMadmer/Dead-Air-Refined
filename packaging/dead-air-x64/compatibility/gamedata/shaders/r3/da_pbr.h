@@ -17,6 +17,8 @@
 #ifndef DA_PBR_H
 #define DA_PBR_H
 
+
+#include "da_light_units.h"
 #include "da_dither.h"
 
 #include "da_material_codes.h"
@@ -56,7 +58,7 @@ void da_pbr_material(float m, float set, float metal_bit, float gloss, float3 al
 	{
 		// The base colour's hue at the luminance of one, so the reflection keeps its strength.
 		const float share = da_pbr.x * da_code_metal(m);
-		const float3 hue = min(lin / max(dot(lin, LUMINANCE_VECTOR), 1e-4f), 4.0f);
+		const float3 hue = min(lin / max(dot(lin, DA_LUMINANCE), 1e-4f), 4.0f);
 		f0 = min(gloss * da_spec.y, da_spec.z) * lerp(1.0f.xxx, hue, share);
 		metal = 0.0f;
 		hued = share > 0.0f;
@@ -75,8 +77,8 @@ void da_pbr_pixel(gbuffer_data gbd)
 	da_px_set = gbd.set;
 	da_pbr_material(gbd.mtl, gbd.set, gbd.metal, gbd.gloss, gbd.C, da_px_metal, da_px_f0_rgb, da_px_hued);
 	// An f0 without a hue exactly as lmodel.h has always taken it; one with a hue at its luminance.
-	da_px_f0 = da_px_hued ? dot(da_px_f0_rgb, LUMINANCE_VECTOR) : da_px_f0_rgb.x;
-	da_wet_film_pixel(gbd.hemi, gbd.N, gbd.P.z);
+	da_px_f0 = da_px_hued ? dot(da_px_f0_rgb, DA_LUMINANCE) : da_px_f0_rgb.x;
+	da_wet_film_pixel(gbd);
 }
 
 // What turns the lights' highlight of a hued pixel from f0's luminance into its colour (combine_1.ps): Schlick per

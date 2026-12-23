@@ -22,6 +22,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 #include "trader_animation.h"
+#include "ai_trace.h"
 #include "xrServerEntities/clsid_game.h"
 
 CAI_Trader::CAI_Trader() { AnimMan = xr_new<CTraderAnimation>(this); }
@@ -40,7 +41,6 @@ void CAI_Trader::Load(LPCSTR section)
 
     float max_weight = pSettings->r_float(section, "max_item_mass");
     inventory().SetMaxWeight(max_weight * 1000);
-    inventory().CalcTotalWeight();
 }
 
 void CAI_Trader::reinit()
@@ -136,7 +136,7 @@ bool CAI_Trader::net_Spawn(CSE_Abstract* DC)
     bone_head->set_callback(bctCustom, BoneCallback, this);
 
     shedule.t_min = 100;
-    shedule.t_max = 2500; // This equaltiy is broken by Dima :-( // 30 * NET_Latency / 4;
+    shedule.t_max = 2500;
 
     return (TRUE);
 }
@@ -222,6 +222,7 @@ void CAI_Trader::DropItemSendMessage(IGameObject* O)
 
 void CAI_Trader::shedule_Update(u32 dt)
 {
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
     UpdateInventoryOwner(dt);
 
@@ -260,6 +261,7 @@ void CAI_Trader::net_Destroy()
 
 void CAI_Trader::UpdateCL()
 {
+    const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     inherited::UpdateCL();
     sound().update(Device.fTimeDelta);
 

@@ -25,4 +25,7 @@ public:
 
 private:
     void Activate();
+
+    // The type of its screen effector, its own among all zones and apart from the ids the game and the scripts give.
+    const EEffectorPPType m_effector_type;
 };

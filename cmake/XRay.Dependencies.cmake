@@ -2,7 +2,6 @@ include_guard()
 
 set(XRAY_SDK_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/sdk/include")
 set(XRAY_SDK_LIBRARY_DIR "${CMAKE_SOURCE_DIR}/sdk/libraries/x64")
-set(XRAY_SDK_BINARY_DIR "${CMAKE_SOURCE_DIR}/sdk/binaries/x64")
 
 function(xray_add_imported_static_library target release_library debug_library)
     add_library(${target} STATIC IMPORTED GLOBAL)
@@ -15,16 +14,16 @@ function(xray_add_imported_static_library target release_library debug_library)
     )
 endfunction()
 
-function(xray_add_imported_shared_library target import_library runtime_library)
-    add_library(${target} SHARED IMPORTED GLOBAL)
-    set_target_properties(${target} PROPERTIES
-        IMPORTED_IMPLIB "${XRAY_SDK_LIBRARY_DIR}/${import_library}"
-        IMPORTED_LOCATION "${XRAY_SDK_BINARY_DIR}/${runtime_library}"
-        INTERFACE_INCLUDE_DIRECTORIES "${XRAY_SDK_INCLUDE_DIR}"
-    )
-endfunction()
+# OpenAL Soft 1.25.2, the mixer of the sound engine (Externals/openal-soft/README.md): the implementation itself, so
+# that what it can do beyond OpenAL 1.1 is there to be asked for.
+set(XRAY_OPENAL_DIR "${CMAKE_SOURCE_DIR}/Externals/openal-soft")
+add_library(OpenAL::OpenAL SHARED IMPORTED GLOBAL)
+set_target_properties(OpenAL::OpenAL PROPERTIES
+    IMPORTED_IMPLIB "${XRAY_OPENAL_DIR}/lib/x64/OpenAL32.lib"
+    IMPORTED_LOCATION "${XRAY_OPENAL_DIR}/bin/x64/OpenAL32.dll"
+    INTERFACE_INCLUDE_DIRECTORIES "${XRAY_OPENAL_DIR}/include"
+)
 
-xray_add_imported_shared_library(OpenAL::OpenAL OpenAL32.lib OpenAL32.dll)
 xray_add_imported_static_library(JPEG::JPEG jpeg-static.lib jpeg-static-debug.lib)
 xray_add_imported_static_library(LZO::LZO lzo.lib lzo.lib)
 xray_add_imported_static_library(Ogg::Ogg libogg_static.lib libogg_static.lib)
@@ -116,6 +115,9 @@ foreach(_license
     "DirectX Shader Compiler: LLVM|dxc/LICENSE-LLVM.txt"
     "DirectX Shader Compiler: MIT|dxc/LICENCE-MIT.txt"
     "Zstandard, decoder|zstd/LICENSE"
+    "OpenAL Soft (OpenAL32.dll), https://github.com/kcat/openal-soft|openal-soft/COPYING"
+    "OpenAL Soft: BSD 3-Clause parts|openal-soft/BSD-3Clause"
+    "OpenAL Soft: PFFFT|openal-soft/LICENSE-pffft"
 )
     string(REPLACE "|" ";" _license "${_license}")
     list(GET _license 0 _title)
@@ -129,7 +131,6 @@ file(GENERATE OUTPUT "${XRAY_THIRD_PARTY_LICENSES}" CONTENT "${_licenses}")
 function(xray_stage_windows_runtime target)
     set(_runtime_files
         "$<TARGET_FILE:OpenAL::OpenAL>"
-        "${XRAY_SDK_BINARY_DIR}/soft_oal.dll"
         ${XRAY_STREAMLINE_RUNTIME_FILES}
         ${XRAY_MFG_UNLOCKER_RUNTIME_FILES}
         ${XRAY_FIDELITYFX_RUNTIME_FILES}

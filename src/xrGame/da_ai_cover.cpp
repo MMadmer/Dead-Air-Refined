@@ -364,7 +364,7 @@ template <typename Evaluator>
 bool gather_route(TacticsState::FlankSearch::Leg& leg, float radius, Evaluator& evaluator, StepBudget& budget)
 {
     // Main thread only (the scheduler is serial).
-    static xr_vector<CCoverPoint*> covers;
+    static xr_vector<const CCoverPoint*> covers;
     if (!leg.tiles.active)
     {
         Fvector query = leg.origin;
@@ -832,7 +832,7 @@ void start_cover_tiles(CoverTiles& tiles, const Fvector& centre, float radius, f
     tiles.corner.set(centre.x - half, centre.y, centre.z - half);
 }
 
-bool next_cover_tile(CoverTiles& tiles, xr_vector<CCoverPoint*>& covers)
+bool next_cover_tile(CoverTiles& tiles, xr_vector<const CCoverPoint*>& covers)
 {
     covers.clear();
     const u32 count = u32(tiles.per_row) * tiles.per_row;
@@ -851,12 +851,11 @@ bool next_cover_tile(CoverTiles& tiles, xr_vector<CCoverPoint*>& covers)
         if (_sqr(near_x) + _sqr(near_z) > _sqr(tiles.radius) || _sqr(far_x) + _sqr(far_z) < _sqr(tiles.inner))
             continue;
         const Fvector middle = Fvector().set(.5f * (x0 + x1), tiles.centre.y, .5f * (z0 + z1));
-        ai().cover_manager().covers().nearest(tiles.per_row == 1 ? tiles.centre : middle, tiles.query, covers);
-        const auto outside = [&](const CCoverPoint* cover) {
-            const Fvector& at = cover->position();
-            return cover->m_is_smart_cover || at.x < x0 || at.x >= x1 || at.z < z0 || at.z >= z1;
-        };
-        covers.erase(std::remove_if(covers.begin(), covers.end(), outside), covers.end());
+        ai().cover_manager().covers().nearest(tiles.per_row == 1 ? tiles.centre : middle, tiles.query, [&](const CCoverTree::Cover& cover) {
+            const Fvector& at = cover.position;
+            if (at.x >= x0 && at.x < x1 && at.z >= z0 && at.z < z1 && !cover.point->m_is_smart_cover)
+                covers.push_back(cover.point);
+        });
         return true;
     }
     tiles.active = false;

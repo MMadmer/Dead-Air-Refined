@@ -118,11 +118,9 @@ void CCustomOutfit::Load(LPCSTR section)
 
 void CCustomOutfit::ReloadBonesProtection()
 {
-    IGameObject* parent = H_Parent();
-    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
-
+    const IGameObject* parent = Level().CurrentViewEntity();
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
-        m_boneProtection.reload(m_BonesProtectionSect, smart_cast<IKinematics*>(parent->Visual()));
+        m_boneProtection.reload(m_BonesProtectionSect, *parent);
 }
 
 void CCustomOutfit::Hit(float hit_power, ALife::EHitType hit_type)
@@ -148,75 +146,23 @@ float CCustomOutfit::GetBoneArmor(s16 element) const
     return m_boneProtection.getBoneArmor(element);
 }
 
-float CCustomOutfit::HitThroughArmor(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type)
+combat::Worn CCustomOutfit::ArmourAgainst(ALife::EHitType hit_type, u16 bone) const
 {
-    float NewHitPower = hit_power;
-
-    switch (m_boneProtection.m_hitFracType)
+    // The suit meets every hit but a bullet whatever bone it lands on: an anomaly or a bite lands on the root, which no
+    // armour table lists.
+    const auto rule = m_boneProtection.m_hitFracType;
+    return
     {
-    default:
-    case SBoneProtections::HitFractionActorCOP:
-    case SBoneProtections::HitFractionActorCS:
-    {
-        // Unlike the helmet, the suit meets every non-bullet hit whatever bone it lands on (Dead Air):
-        // an anomaly or a bite lands on the root, which no armour table lists, and skipping those
-        // bones let a snork or an electro kill through any suit.
-        const float ba = element == static_cast<s16>(BI_NONE) ? -1.0f : GetBoneArmor(element);
-
-        if (hit_type == ALife::eHitTypeFireWound)
-        {
-            if (ba < 0.0f)
-                return NewHitPower;
-
-            float BoneArmor = ba * GetCondition();
-            if (/*!fis_zero(ba, EPS) &&*/ ap > BoneArmor)
-            {
-                //пуля пробила бронь
-                VERIFY(NewHitPower >= 0.0f);
-            }
-            else
-            {
-                //пуля НЕ пробила бронь
-                NewHitPower *= m_boneProtection.m_fHitFrac;
-                add_wound = false; 	//раны нет
-            }
-        }
-        else
-        {
-            // Original Dead Air applies the full condition-scaled outfit protection to non-bullet hits.
-            NewHitPower -= GetDefHitTypeProtection(hit_type);
-            if (NewHitPower < 0.0f)
-                NewHitPower = 0.0f;
-        }
-
-        //увеличить изношенность костюма
-        Hit(hit_power, hit_type);
-        break;
-    }
-    case SBoneProtections::HitFraction:
-    {
-        if (hit_type == ALife::eHitTypeFireWound)
-        {
-            const float BoneArmor = GetBoneArmor(element) * GetCondition() * (1 - ap);
-            NewHitPower -= BoneArmor;
-            if (NewHitPower < hit_power * m_boneProtection.m_fHitFrac)
-                NewHitPower = hit_power * m_boneProtection.m_fHitFrac;
-        }
-        else
-        {
-            NewHitPower -= GetHitTypeProtection(hit_type, element);
-        }
-
-        //увеличить изношенность костюма
-        Hit(hit_power, hit_type);
-        break;
-    }
-    } // switch (m_boneProtection.m_hitFracType)
-
-    return NewHitPower;
+        .rule = rule,
+        .least_share = m_boneProtection.m_fHitFrac,
+        .armour = m_boneProtection.getBoneArmor(bone),
+        .condition = GetCondition(),
+        .protection = rule == SBoneProtections::HitFraction ? GetHitTypeProtection(hit_type, bone) :
+                                                              GetDefHitTypeProtection(hit_type),
+    };
 }
 
-bool CCustomOutfit::BonePassBullet(int boneID) { return m_boneProtection.getBonePassBullet(s16(boneID)); }
+bool CCustomOutfit::BonePassBullet(int boneID) { return m_boneProtection.getBonePassBullet(u16(boneID)); }
 void CCustomOutfit::OnMoveToSlot(const SInvItemPlace& prev)
 {
     if (m_pInventory)
@@ -379,9 +325,7 @@ bool CCustomOutfit::install_upgrade_impl(LPCSTR section, bool test)
 
 void CCustomOutfit::AddBonesProtection(LPCSTR bones_section)
 {
-    IGameObject* parent = H_Parent();
-    parent = smart_cast<IGameObject*>(Level().CurrentViewEntity());
-
+    const IGameObject* parent = Level().CurrentViewEntity();
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
-        m_boneProtection.add(bones_section, smart_cast<IKinematics*>(parent->Visual()));
+        m_boneProtection.add(bones_section, *parent);
 }

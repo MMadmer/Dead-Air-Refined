@@ -10,6 +10,7 @@
 #include "CarLights.h"
 
 #include "holder_custom.h"
+#include "inventory_holder.h"
 #include "PHSkeleton.h"
 #include "DamagableItem.h"
 #include "PHCollisionDamageReceiver.h"
@@ -20,6 +21,7 @@
 #include "Explosive.h"
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
+#include "save_components.h"
 // refs
 class CBoneInstance;
 class CActor;
@@ -48,7 +50,9 @@ class CCar : public CEntity,
              public CPHCollisionDamageReceiver,
              public CHitImmunity,
              public CExplosive,
-             public CDelayedActionFuse
+             public CDelayedActionFuse,
+             public IInventoryHolder,
+             public SaveComponents::State
 {
 private:
     collide::rq_results RQR;
@@ -579,6 +583,7 @@ public:
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
 
     // Input
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
@@ -601,7 +606,7 @@ public:
     void OnEvent(NET_Packet& P, u16 type) override;
     void OnAfterExplosion() override;
     void OnBeforeExplosion() override;
-    void GetRayExplosionSourcePos(Fvector& pos) override;
+    combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }
     void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override{};
     void ResetScriptData(void* P = nullptr) override;
 
@@ -629,6 +634,8 @@ public:
     u32 ExplodeTime();
     // Inventory for the car
     CInventory* GetInventory() override { return inventory; }
+    CGameObject& holder_object() override { return *this; }
+    float MaxCarryWeight() const override;
     void VisualUpdate(float fov = 90.0f);
 
 protected:
@@ -636,6 +643,8 @@ protected:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void SaveNetState(NET_Packet& P) override;
+    void save_state(SaveComponents::Writer& record) const override;
+    void load_state(SaveComponents::Reader& record, u16 version) override;
     void RestoreNetState(CSE_PHSkeleton* po) override;
     void SetDefaultNetState(CSE_PHSkeleton* po);
 

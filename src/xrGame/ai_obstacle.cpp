@@ -191,7 +191,6 @@ void ai_obstacle::compute_impl()
 {
 
     using CPosition = CLevelGraph::CPosition;
-    using const_iterator = CLevelGraph::const_vertex_iterator;
 
     Fvector min_position;
     Fvector max_position;
@@ -210,41 +209,12 @@ void ai_obstacle::compute_impl()
     u32 x_max, z_max;
     level_graph.unpack_xz(max_vertex_position, x_max, z_max);
 
-    u32 row_length = level_graph.row_length();
-    const_iterator B = level_graph.begin();
-    const_iterator E = level_graph.end();
-
     m_area.clear();
-
-    const auto merge = [this, &level_graph](const CLevelGraph::CLevelVertex& vertex)
-    {
-        const u32 vertex_id = level_graph.vertex_id(&vertex);
-        if (!this->inside(vertex_id))
-            return;
-
-        m_area.emplace_back(vertex_id);
-    };
-
     for (u32 x = x_min; x <= x_max; ++x)
-    {
         for (u32 z = z_min; z <= z_max; ++z)
-        {
-            u32 xz = x * row_length + z;
-            const_iterator I = std::lower_bound(B, E, xz);
-            if ((I == E) || ((*I).position().xz() != xz))
-                continue;
-
-            merge(*I);
-
-            for (++I; I != E; ++I)
-            {
-                if ((*I).position().xz() != xz)
-                    break;
-
-                merge(*I);
-            }
-        }
-    }
+            for (const u32 vertex_id : level_graph.cell_vertices(int(x), int(z)))
+                if (inside(vertex_id))
+                    m_area.emplace_back(vertex_id);
 
     if (m_area.empty())
     {

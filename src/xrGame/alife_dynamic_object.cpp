@@ -16,6 +16,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrServer.h"
+#include "xrScriptEngine/script_function.hpp"
 
 void CSE_ALifeDynamicObject::on_spawn()
 {
@@ -42,8 +43,8 @@ void CSE_ALifeDynamicObject::on_before_register() {}
 
 void CSE_ALifeDynamicObject::on_unregister()
 {
-    luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("_G.CSE_ALifeDynamicObject_on_unregister", funct))
+    static CScriptFunction<void> funct("_G.CSE_ALifeDynamicObject_on_unregister");
+    if (funct.find())
         funct(ID);
     Level().MapManager().OnObjectDestroyNotify(ID);
 }

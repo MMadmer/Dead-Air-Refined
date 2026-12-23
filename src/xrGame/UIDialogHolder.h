@@ -34,7 +34,7 @@ public:
     Flags8 m_flags;
 };
 
-class CDialogHolder : public pureFrame, public CUIDebuggable
+class CDialogHolder : public CUIDebuggable
 {
     friend class CUIDialogWnd;
 

@@ -5,12 +5,10 @@
 #include "Layers/Vulkan/Render/blenders/blender_light_mask.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_direct.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_point.h"
-#include "Layers/Vulkan/Render/blenders/blender_light_spot.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_reflected.h"
 #include "Layers/Vulkan/Render/blenders/blender_combine.h"
-#include "Layers/Vulkan/Render/blenders/blender_bloom_build.h"
+#include "Layers/Vulkan/Render/blenders/blender_postprocess.h"
 #include "Layers/Vulkan/Render/blenders/blender_smaa.h"
-#include "Layers/Vulkan/Render/blenders/blender_luminance.h"
 #include "Layers/Vulkan/Render/blenders/blender_ssao.h"
 
 #include "Layers/Vulkan/Render/blenders/MSAABlender.h"
@@ -22,6 +20,7 @@
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#    include "Layers/Vulkan/Deferred/da_light_grid.h"
 #    include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
@@ -64,26 +63,6 @@ void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texge
 };
 
     m_Texgen.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
-}
-
-// 2D texgen for jitter (texture adjustment matrix)
-void CRenderTarget::u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& m_Texgen_J)
-{
-    // place into 0..1 space
-    Fmatrix m_TexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, -0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-    };
-    m_Texgen_J.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
-
-    // rescale - tile it
-    float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-    float scale_Y = float(Device.dwRenderHeight) / float(TEX_jitter);
-    m_TexelAdjust.scale(scale_X, scale_Y, 1.f);
-    m_Texgen_J.mulA_44(m_TexelAdjust);
 }
 
 u8 fpack(float v)
@@ -150,20 +129,6 @@ Ivector vpack(const Fvector& src)
     return ipck;
 }
 
-void manually_assign_texture(ref_shader& shader, pcstr textureName, pcstr rendertargetTextureName)
-{
-    SPass& pass = *shader->E[0]->passes[0];
-    if (!pass.constants)
-        return;
-
-    const ref_constant constant = pass.constants->get(textureName);
-    if (!constant)
-        return;
-
-    const auto index = constant->samp.index;
-    pass.T->create_texture(index, rendertargetTextureName, false);
-}
-
 namespace
 {
 constexpr pcstr gvk_RT_sun_tile = "$user$gvk_sun_tile";
@@ -191,6 +156,7 @@ public:
             C.r_dx11Texture("s_position", r2_RT_P);
             C.r_dx11Texture("s_normal", r2_RT_N);
             C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+            C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
             C.r_dx11Texture("s_material", r2_material);
             C.r_dx11Texture("s_accumulator", r2_RT_accum);
             C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
@@ -260,6 +226,7 @@ public:
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_dx11Texture("s_material", r2_material);
         C.r_dx11Texture("s_accumulator", r2_RT_accum);
         C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
@@ -317,16 +284,6 @@ CRenderTarget::CRenderTarget()
 
     dwAccumulatorClearMark = 0;
 
-    // Blenders
-
-    if (options.msaa)
-    {
-        for (u32 i = 0; i < BoundSamples; ++i)
-        {
-            b_accum_volumetric_msaa[i] = xr_new<CBlender_accum_volumetric_msaa>("ISAMPLE", SAMPLE_DEFS[i]);
-        }
-    }
-
     // NORMAL
     {
         // The upscaler (r__fsr / r__dlss) decides the render size first: every scene target below
@@ -359,7 +316,7 @@ CRenderTarget::CRenderTarget()
         // Scene-grab target for water SSLR ("$user$ssr", bound to s_image by effects_water.s).
         // ALWAYS single-sampled: with MSAA off the lit frame is CopyResource'd into it, with
         // MSAA on it is ResolveSubresource'd - both require a non-MSAA destination.
-        rt_SSR.create(r2_RT_SSR, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_SSR.create(r2_RT_SSR, w, h, kSceneFormat, 1);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and
         // the ripple boundaries all need. It is NOT a render target - nothing draws into it - so
@@ -419,9 +376,9 @@ CRenderTarget::CRenderTarget()
         rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
 
         // generic(LDR) RTs
-        rt_Generic_0.create(r2_RT_generic0, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Generic_0.create(r2_RT_generic0, w, h, kSceneFormat, 1);
         rt_Generic_1.create(r2_RT_generic1, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_Generic.create(r2_RT_generic, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Generic.create(r2_RT_generic, w, h, kSceneFormat, 1);
         // 3D PDA UI target is created LAZILY in BeforeWorldRender on first demand: a full
         // device-size RGBA8 (~14.7 MB at 1440p) that only 3D-PDA-capable installs ever
         // sample must not tax everyone else. Full device size on purpose - the UI canvas,
@@ -430,23 +387,22 @@ CRenderTarget::CRenderTarget()
         // The cloud deck field: 512 texels over a 6 km square is ~12 m per texel, which is
         // finer than any cloud edge the field produces. One megabyte.
         rt_cloud_map.create(r2_RT_cloud_map, 1024, 1024, gvk::FMT_A8R8G8B8, 1);
-        // Same format as the base depth so CopyResource works; the light accumulation reads
-        // it to tell first-person pixels apart (see da_hud_light.h).
+        // Same format as the base depth so CopyResource works; the passes after the G-buffer
+        // read it to tell first-person pixels apart (da_first_person.h).
         if (!options.msaa)
             rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
-        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A8R8G8B8, 1);
+        // Wide gradients added to the scene, with a mask in the alpha.
+        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A16B16G16R16, 1);
+        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A16B16G16R16, 1);
+        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A16B16G16R16, 1);
         // The SMAA working targets are made by its first pass (phase_smaa): another antialiasing spends no memory on them.
-        // Camera-TAA history pair, 10-bit: with the 0.12 update gain of the resolve an 8-bit
-        // history rounds away every correction under ~4/255 and never converges back to the
-        // sharp frame once the camera stops. The resolve writes rt_taa_resolve as its second
-        // target next to the RGBA8 frame and the copy into rt_taa_history is format-exact.
+        // The TAA's history pair, 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away
+        // every correction under 8/1023, so it never converges back to the sharp frame once the camera stops.
         // The pass reads the deferred position as a plain 2D surface, so not under MSAA.
         if (!RImplementation.o.msaa)
         {
-            rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A2B10G10R10, 1);
-            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A2B10G10R10, 1);
+            rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
+            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
         }
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
@@ -477,11 +433,13 @@ CRenderTarget::CRenderTarget()
         {
             rt_Generic_0_r = rt_Generic_0;
             rt_Generic_1_r = rt_Generic_1;
+            rt_Generic_r = rt_Generic;
         }
         else
         {
-            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
+            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, kSceneFormat, SampleCount);
             rt_Generic_1_r.create(r2_RT_generic1_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
+            rt_Generic_r.create(r2_RT_generic_r, w, h, kSceneFormat, SampleCount);
         }
         //	Igor: for volumetric lights
         // rt_Generic_2.create			(r2_RT_generic2,w,h,gvk::FMT_A8R8G8B8		);
@@ -497,7 +455,6 @@ CRenderTarget::CRenderTarget()
     }
 
     // DIRECT (spot)
-    pcstr smapTarget = r2_RT_smap_depth;
     {
         const u32 smapsize = options.smapsize;
 
@@ -538,12 +495,16 @@ CRenderTarget::CRenderTarget()
         da_smap_cache_reset();
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
+        da_light_grid_reset();
         // The decals' G-buffer pass ships its shader with the content as well.
         IReader* wmark_ps = open_shader("da_wmark_gbuf.ps");
         m_wmark_gbuf_ok = wmark_ps != nullptr;
         FS.r_close(wmark_ps);
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
+        rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
+        rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
+        RImplementation.r_rain.forget();
         // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
         const bool gvk_sun = !options.msaa;
         if (gvk_sun)
@@ -632,8 +593,6 @@ CRenderTarget::CRenderTarget()
 
                 CBlender_rain_msaa b_rain_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
                 s_rain_msaa[i].create(&b_rain_msaa, "null");
-
-                s_accum_volume_msaa[i].create(b_accum_volumetric_msaa[i], "lights" DELIMITER "lights_spot01");
             }
         }
     }
@@ -658,16 +617,6 @@ CRenderTarget::CRenderTarget()
         g_accum_spot.create(gvk::FVF_XYZ, g_accum_spot_vb, g_accum_spot_ib);
     }
 
-    // SPOT VOLUMETRIC
-    if (options.advancedpp)
-    {
-        s_accum_volume.create("accum_volumetric", "lights" DELIMITER "lights_spot01");
-        manually_assign_texture(s_accum_volume, "s_smap", smapTarget);
-        s_accum_volume_unshadowed.create("accum_volumetric_unshadowed", "lights" DELIMITER "lights_spot01");
-        accum_volumetric_geom_create();
-        g_accum_volumetric.create(gvk::FVF_XYZ, g_accum_volumetric_vb, g_accum_volumetric_ib);
-    }
-
     // REFLECTED
     {
         CBlender_accum_reflected b_accum_reflected;
@@ -682,32 +631,9 @@ CRenderTarget::CRenderTarget()
         }
     }
 
-    // BLOOM
+    // EXPOSURE, BLOOM
     {
-        gvk::LegacyFormat fmt = gvk::FMT_A8R8G8B8; // gvk::FMT_X8R8G8B8;
-        u32 w = BLOOM_size_X, h = BLOOM_size_Y;
-        constexpr u32 fvf_build = gvk::FVF_XYZRHW | gvk::FVF_TEX4 | gvk::FVF_TEXCOORDSIZE2(0) | gvk::FVF_TEXCOORDSIZE2(1) |
-            gvk::FVF_TEXCOORDSIZE2(2) | gvk::FVF_TEXCOORDSIZE2(3);
-        constexpr u32 fvf_filter = (u32)gvk::FVF_XYZRHW | gvk::FVF_TEX8 | gvk::FVF_TEXCOORDSIZE4(0) | gvk::FVF_TEXCOORDSIZE4(1) |
-            gvk::FVF_TEXCOORDSIZE4(2) | gvk::FVF_TEXCOORDSIZE4(3) | gvk::FVF_TEXCOORDSIZE4(4) | gvk::FVF_TEXCOORDSIZE4(5) |
-            gvk::FVF_TEXCOORDSIZE4(6) | gvk::FVF_TEXCOORDSIZE4(7);
-        rt_Bloom_1.create(r2_RT_bloom1, w, h, fmt);
-        rt_Bloom_2.create(r2_RT_bloom2, w, h, fmt);
-        g_bloom_build.create(fvf_build, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-        g_bloom_filter.create(fvf_filter, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-        s_bloom_dbg_1.create("effects" DELIMITER "screen_set", r2_RT_bloom1);
-        s_bloom_dbg_2.create("effects" DELIMITER "screen_set", r2_RT_bloom2);
-
-        CBlender_bloom_build b_bloom;
-        s_bloom.create(&b_bloom, "r2" DELIMITER "bloom");
-        if (!options.msaa)
-            s_bloom_msaa = s_bloom;
-        else
-        {
-            CBlender_bloom_build_msaa b_bloom_msaa;
-            s_bloom_msaa.create(&b_bloom_msaa, "r2" DELIMITER "bloom");
-        }
-        f_bloom_factor = 0.5f;
+        da_exposure_create();
         da_bloom_create();
         da_local_exposure_create();
         da_mblur_create();
@@ -811,29 +737,6 @@ CRenderTarget::CRenderTarget()
         }
     }
 
-    // TONEMAP
-    {
-        rt_LUM_64.create(r2_RT_luminance_t64, 64, 64, gvk::FMT_A16B16G16R16F);
-        rt_LUM_8.create(r2_RT_luminance_t8, 8, 8, gvk::FMT_A16B16G16R16F);
-
-        CBlender_luminance b_luminance;
-        s_luminance.create(&b_luminance, "r2" DELIMITER "luminance");
-        f_luminance_adapt = 0.5f;
-
-        t_LUM_src.create(r2_RT_luminance_src);
-        t_LUM_dest.create(r2_RT_luminance_cur);
-
-        // create pool
-        for (u32 it = 0; it < std::size(rt_LUM_pool); it++)
-        {
-            string256 name;
-            xr_sprintf(name, "%s_%d", r2_RT_luminance_pool, it);
-            rt_LUM_pool[it].create(name, 1, 1, gvk::FMT_R32F);
-            RCache.ClearRT(rt_LUM_pool[it], 0x7f7f7f7f);
-        }
-        u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    }
-
     // COMBINE
     {
         static gvk::VertexElement dwDecl[] =
@@ -899,7 +802,6 @@ CRenderTarget::CRenderTarget()
         }
         s_combine_volumetric.create("combine_volumetric");
         s_combine_dbg_0.create("effects" DELIMITER "screen_set", r2_RT_smap_surf);
-        s_combine_dbg_1.create("effects" DELIMITER "screen_set", r2_RT_luminance_t8);
         s_combine_dbg_Accumulator.create("effects" DELIMITER "screen_set", r2_RT_accum);
         g_combine_VP.create(dwDecl, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
         g_combine.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -969,21 +871,9 @@ CRenderTarget::~CRenderTarget()
     accum_spot_geom_destroy();
     accum_omnip_geom_destroy();
     accum_point_geom_destroy();
-    accum_volumetric_geom_destroy();
     g_smap_cache_quad.destroy();
     if (g_smap_cache_vb)
         g_smap_cache_vb.Release();
-
-    // Blenders
-    if (RImplementation.o.msaa)
-    {
-        const u32 bound = RImplementation.o.msaa ? 1 : RImplementation.o.msaa_samples;
-
-        for (u32 i = 0; i < bound; ++i)
-        {
-            xr_delete(b_accum_volumetric_msaa[i]);
-        }
-    }
 }
 
 void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)

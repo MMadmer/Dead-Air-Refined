@@ -9,8 +9,7 @@
 
 namespace Feel
 {
-Vision::Vision(IGameObject const* owner) : pure_relcase(Calls<&Vision::feel_vision_relcase>{}), m_owner(owner) {}
-Vision::~Vision() {}
+Vision::Vision(IGameObject const* owner) : m_owner(owner) {}
 struct SFeelParam
 {
     Vision* parent;
@@ -37,6 +36,8 @@ IC bool feel_vision_callback(collide::rq_result& result, LPVOID params)
     }
     return (fp->vis > fp->vis_threshold);
 }
+static u16 id_of(const ObjectRef<IGameObject>& object) { return object.handle().id; }
+
 void Vision::o_new(IGameObject* O)
 {
     feel_visible.push_back(feel_visible_Item());
@@ -51,44 +52,11 @@ void Vision::o_new(IGameObject* O)
     I.cp_LP = O->get_new_local_point_on_mesh(I.bone_id);
     I.cp_LAST = O->get_last_local_point_on_mesh(I.cp_LP, I.bone_id);
 }
-void Vision::o_delete(IGameObject* O)
-{
-    xr_vector<feel_visible_Item>::iterator I = feel_visible.begin(), TE = feel_visible.end();
-    for (; I != TE; ++I)
-        if (I->O == O)
-        {
-            feel_visible.erase(I);
-            return;
-        }
-}
 
 void Vision::feel_vision_clear()
 {
     seen.clear();
-    query.clear();
-    diff.clear();
     feel_visible.clear();
-}
-
-void Vision::feel_vision_relcase(IGameObject* object)
-{
-    xr_vector<IGameObject*>::iterator Io;
-    Io = std::find(seen.begin(), seen.end(), object);
-    if (Io != seen.end())
-        seen.erase(Io);
-    Io = std::find(query.begin(), query.end(), object);
-    if (Io != query.end())
-        query.erase(Io);
-    Io = std::find(diff.begin(), diff.end(), object);
-    if (Io != diff.end())
-        diff.erase(Io);
-    xr_vector<feel_visible_Item>::iterator Ii = feel_visible.begin(), IiE = feel_visible.end();
-    for (; Ii != IiE; ++Ii)
-        if (Ii->O == object)
-        {
-            feel_visible.erase(Ii);
-            break;
-        }
 }
 
 void Vision::feel_vision_query(Fmatrix& mFull, Fvector& P)
@@ -98,7 +66,7 @@ void Vision::feel_vision_query(Fmatrix& mFull, Fvector& P)
 
     // Traverse object database
     r_spatial.clear();
-    g_pGamePersistent->SpatialSpace.q_frustum(r_spatial, 0, STYPE_VISIBLEFORAI, Frustum);
+    g_pGamePersistent->SpatialSpace.q_frustum(r_spatial, STYPE_VISIBLEFORAI, Frustum);
 
     // Determine visibility for dynamic part of scene
     seen.clear();
@@ -109,46 +77,34 @@ void Vision::feel_vision_query(Fmatrix& mFull, Fvector& P)
         if (object && feel_vision_isRelevant(object))
             seen.push_back(object);
     }
-    if (seen.size() > 1)
-    {
-        std::sort(seen.begin(), seen.end());
-        xr_vector<IGameObject*>::iterator end = std::unique(seen.begin(), seen.end());
-        if (end != seen.end())
-            seen.erase(end, seen.end());
-    }
+    std::ranges::sort(seen, {}, id_of);
+    const auto repeated = std::ranges::unique(seen, {}, id_of);
+    seen.erase(repeated.begin(), repeated.end());
 }
 
 void Vision::feel_vision_update(IGameObject* parent, Fvector& P, float dt, float vis_threshold, u32 ray_flags)
 {
-    // B-A = objects, that become visible
-    if (!seen.empty())
-    {
-        xr_vector<IGameObject*>::iterator E = std::remove(seen.begin(), seen.end(), parent);
-        seen.resize(E - seen.begin());
+    std::erase_if(seen, [parent](const ObjectRef<IGameObject>& ref) {
+        const IGameObject* object = ref;
+        return !object || object == parent;
+    });
 
-        {
-            diff.resize(_max(seen.size(), query.size()));
-            xr_vector<IGameObject*>::iterator E2 =
-                std::set_difference(seen.begin(), seen.end(), query.begin(), query.end(), diff.begin());
-            diff.resize(E2 - diff.begin());
-            for (u32 i = 0; i < diff.size(); i++)
-                o_new(diff[i]);
-        }
+    // The objects that became invisible
+    std::erase_if(feel_visible, [this](const feel_visible_Item& item) {
+        return !item.O || !std::ranges::binary_search(seen, id_of(item.O), {}, id_of);
+    });
+
+    // The objects that became visible, behind the ones that were
+    const size_t known = feel_visible.size();
+    for (const ObjectRef<IGameObject>& object : seen)
+    {
+        const auto end = feel_visible.begin() + known;
+        if (std::find_if(feel_visible.begin(), end,
+                [&object](const feel_visible_Item& item) { return item.O == object; }) == end)
+            o_new(object);
     }
 
-    // A-B = objects, that are invisible
-    if (!query.empty())
-    {
-        diff.resize(_max(seen.size(), query.size()));
-        xr_vector<IGameObject*>::iterator E =
-            std::set_difference(query.begin(), query.end(), seen.begin(), seen.end(), diff.begin());
-        diff.resize(E - diff.begin());
-        for (u32 i = 0; i < diff.size(); i++)
-            o_delete(diff[i]);
-    }
-
-    // Copy results and perform traces
-    query = seen;
+    // Perform traces
     o_trace(P, dt, vis_threshold, ray_flags);
 }
 
@@ -175,16 +131,17 @@ void Vision::o_trace(Fvector& P, float dt, float vis_threshold, u32 ray_flags)
 void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float vis_threshold, u32 ray_flags)
 {
     feel_visible_Item* I = &item;
-    if (!I->O->GetCForm())
+    IGameObject* const target = I->O;
+    if (!target->GetCForm())
     {
         I->fuzzy = -1;
         I->trace_vis = 0.f;
         return;
     }
 
-    I->cp_LR_dst = I->O->Position();
+    I->cp_LR_dst = target->Position();
     I->cp_LR_src = P;
-    I->cp_LAST = I->O->get_last_local_point_on_mesh(I->cp_LP, I->bone_id);
+    I->cp_LAST = target->get_last_local_point_on_mesh(I->cp_LP, I->bone_id);
 
     //
     Fvector D, OP = I->cp_LAST;
@@ -229,7 +186,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
                 // Skip the observer's own collision model: without this every vision trace
                 // raytested the owner's cform and folded its own material into fp->vis
                 // (feel_vision_callback does not filter self). The ignore_object parameter is
-                // already honoured by CObjectSpace::_RayQuery2.
+                // already honoured by CObjectSpace::_RayQuery.
                 if (g_pGameLevel->ObjectSpace.RayQuery(
                         RQR, RD, feel_vision_callback, &feel_params, nullptr, const_cast<IGameObject*>(m_owner)))
                 {
@@ -243,7 +200,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
             }
         }
         r_spatial.clear();
-        g_pGamePersistent->SpatialSpace.q_ray(r_spatial, 0, STYPE_VISIBLEFORAI, P, D, f);
+        g_pGamePersistent->SpatialSpace.q_ray(r_spatial, STYPE_VISIBLEFORAI, P, D, f);
 
         RD.flags = CDB::OPT_ONLYFIRST;
 
@@ -255,7 +212,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
             if (*i == m_owner)
                 continue;
 
-            if (*i == I->O)
+            if (*i == target)
                 continue;
 
             IGameObject const* object = (*i)->dcast_GameObject();
@@ -276,7 +233,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
             // INVISIBLE, choose next point
             I->fuzzy -= fuzzy_update_novis * dt;
             clamp(I->fuzzy, -.5f, 1.f);
-            I->cp_LP = I->O->get_new_local_point_on_mesh(I->bone_id);
+            I->cp_LP = target->get_new_local_point_on_mesh(I->bone_id);
         }
         else
         {

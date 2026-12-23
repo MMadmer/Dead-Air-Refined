@@ -220,8 +220,6 @@ enum class EKeyContext
     Aim, // a gamepad's while the player looks down the sights
 };
 
-constexpr char GAME_ACTION_MARK = 27; // escape symbol
-
 struct keyboard_key
 {
     pcstr key_name;

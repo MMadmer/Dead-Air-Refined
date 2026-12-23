@@ -144,31 +144,30 @@ public:
         SElement(u16 id, u16 t) : type(t), elem_id(id) {}
         bool valid() const { return !collapsed && elem_id != u16(-1) && type; }
         void center(Fvector& center) const;
+        void normal(const Fvector& point, Fvector& normal) const;
     };
     using ElementVec = xr_vector<SElement>;
 
 private:
-    u64 vis_mask;
+    u32 vis_stamp{};
     ElementVec elements;
 
-    u32 dwFrame; // The model itself
-    u32 dwFrameTL; // Top level
+    u32 m_built{}; // when the elements were taken from the pose
+    u32 m_bounds_built{}; // when the bounds were
 
     void BuildState();
     void BuildTopLevel();
+    const SElement* FindElement(u16 elem_id) const;
 
 public:
     CCF_Skeleton(IGameObject* _owner);
 
     bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
-    bool _ElementCenter(u16 elem_id, Fvector& e_center);
+    // The outward normal of the bone's shape at a point of its surface.
+    bool _ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal);
     const ElementVec& _GetElements() { return elements; }
 #ifdef DEBUG
-    void _dbg_refresh()
-    {
-        BuildTopLevel();
-        BuildState();
-    }
+    void _dbg_refresh();
 #endif
 };
 

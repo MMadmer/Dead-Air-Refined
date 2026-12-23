@@ -32,7 +32,7 @@ public:
 
     virtual void SetWndPos(const Fvector2& pos)
     {
-        m_wndPos.set(pos.x, pos.y);
+        Place(pos, m_wndSize);
     }
     [[nodiscard]]
     const Fvector2& GetWndPos() const
@@ -48,7 +48,7 @@ public:
 
     virtual void SetWndSize(const Fvector2& size)
     {
-        m_wndSize = size;
+        Place(m_wndPos, size);
     }
     [[nodiscard]]
     const Fvector2& GetWndSize() const
@@ -58,13 +58,14 @@ public:
 
     virtual void SetWndRect(const Frect& rect)
     {
-        m_wndPos.set(rect.lt);
-        rect.getsize(m_wndSize);
+        Fvector2 size;
+        rect.getsize(size);
+        Place(rect.lt, size);
     }
 
     virtual void SetHeight(float height)
     {
-        m_wndSize.y = height;
+        Place(m_wndPos, { m_wndSize.x, height });
     }
     [[nodiscard]]
     float GetHeight() const
@@ -73,7 +74,7 @@ public:
     }
     virtual void SetWidth(float width)
     {
-        m_wndSize.x = width;
+        Place(m_wndPos, { width, m_wndSize.y });
     }
     [[nodiscard]]
     float GetWidth() const
@@ -92,7 +93,10 @@ public:
     }
     void SetAlignment(EWindowAlignment al)
     {
+        if (m_alignment == al)
+            return;
         m_alignment = al;
+        ++s_layout;
     }
     [[nodiscard]]
     EWindowAlignment GetAlignment() const
@@ -108,9 +112,6 @@ public:
     }
     void GetWndRect(Frect& res) const
     {
-        const float width = (float)Device.dwWidth * (UI_BASE_WIDTH / (float)Device.dwWidth);
-        const float height = (float)Device.dwHeight * (UI_BASE_HEIGHT / (float)Device.dwHeight);
-
         switch (m_alignment)
         {
         case waNone:
@@ -128,7 +129,7 @@ public:
         }
         case waRight:
         {
-            res.set(width - m_wndSize.x, m_wndPos.y, width, m_wndPos.y + m_wndSize.y);
+            res.set(UI_BASE_WIDTH - m_wndSize.x, m_wndPos.y, UI_BASE_WIDTH, m_wndPos.y + m_wndSize.y);
             break;
         }
         case waTop:
@@ -137,7 +138,7 @@ public:
             break;
         }
         case waBottom:
-            res.set(m_wndPos.x, height - m_wndSize.y, m_wndPos.x + m_wndSize.x, height);
+            res.set(m_wndPos.x, UI_BASE_HEIGHT - m_wndSize.y, m_wndPos.x + m_wndSize.x, UI_BASE_HEIGHT);
             break;
         default: NODEFAULT;
         }
@@ -145,8 +146,7 @@ public:
 
     void MoveWndDelta(float dx, float dy)
     {
-        m_wndPos.x += dx;
-        m_wndPos.y += dy;
+        Place({ m_wndPos.x + dx, m_wndPos.y + dy }, m_wndSize);
     }
 
     void MoveWndDelta(const Fvector2& d)
@@ -288,7 +288,7 @@ public:
 
     //абсолютные координаты
     [[nodiscard]]
-    void GetAbsoluteRect(Frect& r) const;
+    void GetAbsoluteRect(Frect& r) const { r = AbsoluteRect(); }
 
     void GetAbsolutePos(Fvector2& p) const
     {
@@ -410,10 +410,6 @@ protected:
     bool m_bCursorOverWindow : 1 {};
     bool m_bCustomDraw : 1 {};
 
-    EWindowAlignment m_alignment{};
-    Fvector2 m_wndPos{};
-    Fvector2 m_wndSize{};
-
     shared_str m_windowName;
 
     //список дочерних окон
@@ -445,6 +441,25 @@ protected:
     u32 m_dwFocusReceiveTime{};
 
 private:
+    void Place(const Fvector2& pos, const Fvector2& size)
+    {
+        if (pos.x == m_wndPos.x && pos.y == m_wndPos.y && size.x == m_wndSize.x && size.y == m_wndSize.y)
+            return;
+        m_wndPos = pos;
+        m_wndSize = size;
+        ++s_layout;
+    }
+    const Frect& AbsoluteRect() const;
+
+    // Counts the changes of any window's place or parent: an absolute rectangle is good until the next one.
+    inline static u32 s_layout = 1;
+    mutable u32 m_absolute_layout{};
+    mutable Frect m_absolute{};
+
+    EWindowAlignment m_alignment{};
+    Fvector2 m_wndPos{};
+    Fvector2 m_wndSize{};
+
     static PPModeHandler m_ppModeHandler;
     static DestroyHandler m_destroyHandler;
     bool m_bPP{};

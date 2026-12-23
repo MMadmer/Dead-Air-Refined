@@ -40,6 +40,7 @@
 #include "BoneProtections.h"
 #include "script_hit.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "RadioactiveZone.h"
 #include "restricted_object.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -234,74 +235,20 @@ void CAI_Stalker::g_WeaponBones(int& L, int& R1, int& R2)
 
 void CAI_Stalker::Hit(SHit* pHDS)
 {
-    //хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)
     SHit HDS = *pHDS;
-    HDS.add_wound = true;
 
-    float hit_power = HDS.power * m_fRankImmunity;
-
-    if (m_boneHitProtection && HDS.hit_type == ALife::eHitTypeFireWound)
+    combat::Load load{HDS.damage(), HDS.armor_piercing, HDS.hit_type, HDS.boneID};
+    combat::Vest vest;
+    const bool meets_vest = m_boneHitProtection && HDS.hit_type == ALife::eHitTypeFireWound;
+    if (meets_vest)
     {
-        const float BoneArmor = m_boneHitProtection->getBoneArmor(HDS.bone());
-
-        if (wounded()) // уже лежит => добивание
-        {
-            hit_power = 1000.f;
-        }
-        else if (m_boneHitProtection->m_hitFracType == SBoneProtections::HitFractionNPC) // COP
-        {
-            if (!fis_zero(BoneArmor, EPS))
-            {
-                const float ap = HDS.armor_piercing;
-
-                if (ap > BoneArmor)
-                {
-                    float d_hit_power = (ap - BoneArmor) / ap;
-                    if (d_hit_power < m_boneHitProtection->m_fHitFrac)
-                        d_hit_power = m_boneHitProtection->m_fHitFrac;
-
-                    hit_power *= d_hit_power;
-                    VERIFY(hit_power >= 0.0f);
-                }
-                else
-                {
-                    hit_power *= m_boneHitProtection->m_fHitFrac;
-                    HDS.add_wound = false;
-                }
-            }
-        }
-        else if (GMLib.GetLibraryVersion() >= GAMEMTL_VERSION_CS)
-        {
-            const float ap = HDS.armor_piercing;
-
-            if (ap > EPS && ap > BoneArmor)
-            {
-                const float d_ap = ap - BoneArmor;
-                hit_power *= (d_ap / ap);
-
-                if (hit_power < m_boneHitProtection->m_fHitFrac)
-                    hit_power = m_boneHitProtection->m_fHitFrac;
-
-                if (hit_power < 0.0f)
-                    hit_power = 0.0f;
-            }
-            else
-            {
-                hit_power *= m_boneHitProtection->m_fHitFrac;
-                HDS.add_wound = false;
-            }
-        }
-        else if (GMLib.GetLibraryVersion() == GAMEMTL_VERSION_SOC)
-        {
-            const float NewHitPower = HDS.damage() - BoneArmor;
-
-            if (NewHitPower < HDS.power * m_boneHitProtection->m_fHitFrac)
-                hit_power = HDS.power * m_boneHitProtection->m_fHitFrac;
-            else
-                hit_power = NewHitPower;
-        }
+        vest = {m_boneHitProtection->getBoneArmor(HDS.boneID), m_boneHitProtection->m_fHitFrac,
+            m_boneHitProtection->m_hitFracType, GMLib.GetLibraryVersion() >= GAMEMTL_VERSION_CS, wounded()};
     }
-    HDS.power = hit_power;
+    //хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)
+    combat::through_vest(load, m_fRankImmunity, meets_vest ? &vest : nullptr);
+    HDS.power = load.power;
+    HDS.add_wound = load.wounds;
 
     if (g_Alive())
     {
@@ -334,41 +281,11 @@ void CAI_Stalker::Hit(SHit* pHDS)
                 sound().play(eStalkerSoundInjuring);
         }
 
-        if (!wounded() && !already_critically_wounded)
+        if (!wounded() && !already_critically_wounded && update_critical_wounded(HDS.boneID, HDS.power))
         {
-            bool became_critically_wounded = update_critical_wounded(HDS.boneID, HDS.power);
-            if (!became_critically_wounded && animation().script_animations().empty() && (HDS.bone() != BI_NONE))
-            {
-                Fvector D;
-                float yaw, pitch;
-                D.getHP(yaw, pitch);
-
-#pragma todo("Dima to Dima : forward-back bone impulse direction has been determined incorrectly!")
-                float power_factor = m_power_fx_factor * HDS.damage() / 100.f;
-                clamp(power_factor, 0.f, 1.f);
-
-#ifdef DEBUG
-                IKinematics* tpKinematics = smart_cast<IKinematics*>(Visual());
-                tpKinematics->LL_GetBoneInstance(HDS.bone());
-                if (HDS.bone() >= tpKinematics->LL_BoneCount())
-                {
-                    Msg("tpKinematics has no bone_id %d", HDS.bone());
-                    HDS._dump();
-                }
-#endif
-            }
-            else
-            {
-                if (!already_critically_wounded && became_critically_wounded)
-                {
-                    if (HDS.who)
-                    {
-                        CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(HDS.who);
-                        if (stalker && stalker->g_Alive())
-                            stalker->on_critical_wound_initiator(this);
-                    }
-                }
-            }
+            CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(HDS.who);
+            if (stalker && stalker->g_Alive())
+                stalker->on_critical_wound_initiator(this);
         }
     }
 
@@ -382,9 +299,8 @@ void CAI_Stalker::Hit(SHit* pHDS)
         const CGameObject* draftsman = smart_cast<const CGameObject*>(HDS.who);
         lua_hit.m_tpDraftsman = draftsman ? draftsman->lua_game_object() : nullptr;
 
-        luabind::functor<bool> before_hit;
-        if (GEnv.ScriptEngine->functor("_G.CAI_Stalker__BeforeHitCallback", before_hit) &&
-            !before_hit(lua_game_object(), &lua_hit, HDS.boneID))
+        static CScriptFunction<bool> before_hit("_G.CAI_Stalker__BeforeHitCallback");
+        if (before_hit.find() && !before_hit(lua_game_object(), &lua_hit, HDS.boneID))
             return;
 
         HDS.power = lua_hit.m_fPower;
@@ -446,8 +362,8 @@ void CAI_Stalker::update_best_item_info()
 
 void CAI_Stalker::update_best_item_info_impl()
 {
-    luabind::functor<CScriptGameObject*> funct;
-    if (GEnv.ScriptEngine->functor("ai_stalker.update_best_weapon", funct))
+    static CScriptFunction<CScriptGameObject*> funct("ai_stalker.update_best_weapon");
+    if (funct.find())
     {
         CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill);
         CScriptGameObject* GO = funct(lua_game_object(), cur_itm ? cur_itm->lua_game_object() : nullptr);
@@ -489,8 +405,8 @@ void CAI_Stalker::update_best_item_info_impl()
 
     // try to find the best item which can kill
     {
-        TIItemContainer::iterator I = inventory().m_all.begin();
-        TIItemContainer::iterator E = inventory().m_all.end();
+        auto I = inventory().m_all.begin();
+        auto E = inventory().m_all.end();
         for (; I != E; ++I)
         {
             if ((*I)->can_kill())

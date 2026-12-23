@@ -9,8 +9,13 @@
 #pragma once
 
 #include "property_storage.h"
+#include "script_evaluator_list.h"
 
 class CScriptGameObject;
+namespace luabind
+{
+struct wrap_base;
+}
 
 template <typename _object_type>
 class CPropertyEvaluator
@@ -31,6 +36,8 @@ public:
     virtual void setup(_object_type* object, CPropertyStorage* storage);
     virtual void Load(LPCSTR section);
     virtual _value_type evaluate();
+    // Of an evaluator written in Lua.
+    virtual const luabind::wrap_base* script_object() const { return nullptr; }
     IC const _value_type& property(const _condition_type& condition_id) const;
 
     virtual void save(NET_Packet& packet) {}

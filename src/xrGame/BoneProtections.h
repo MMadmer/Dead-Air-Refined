@@ -1,46 +1,31 @@
 #pragma once
 
-class IKinematics;
+#include "combat/Damage.h"
 
+class IGameObject;
+
+// The armour a character wears: its bones, shared by everybody who wears the same on the same model, and the rule it counts by.
 struct SBoneProtections
 {
+    using enum combat::HitFractionType;
+    using Table = combat::BoneTable<combat::BoneArmour>;
+
     static constexpr cpcstr HIT_FRACTION     = "hit_fraction";
     static constexpr cpcstr HIT_FRACTION_NPC = "hit_fraction_npc";
 
-    enum HitFractionType : u8
-    {
-        // Exists in SOC and CS
-        HitFraction,
-
-        // Introduced in CS, externally assigned
-        // Used in outfits instead of HitFraction
-        HitFractionActorCS,
-
-        // Introduced in COP
-        // Used for NPCs to distinguish from hit_frac_monster,
-        // which is non-relevant to this struct
-        HitFractionNPC,
-
-        // Hit formula changed in COP, externally assigned
-        HitFractionActorCOP,
-    };
-
-    struct BoneProtection
-    {
-        float koeff{ 1.0f };
-        float armor{ 0.0f };
-        bool BonePassBullet{};
-    };
-
-    mutable xr_map<s16, BoneProtection> m_bones_koeff;
-
     float m_fHitFrac{ 0.1f };
-    HitFractionType m_hitFracType{ HitFractionNPC };
+    combat::HitFractionType m_hitFracType{ HitFractionNPC };
 
-    [[nodiscard]] float getBoneProtection(s16 bone_id) const;
-    [[nodiscard]] float getBoneArmor(s16 bone_id) const;
-    [[nodiscard]] bool  getBonePassBullet(s16 bone_id) const;
+    [[nodiscard]] float getBoneProtection(u16 bone_id) const { return m_bones->of(bone_id).protection; }
+    [[nodiscard]] float getBoneArmor(u16 bone_id) const { return m_bones->of(bone_id).armour; }
+    [[nodiscard]] bool  getBonePassBullet(u16 bone_id) const { return m_bones->of(bone_id).passes_bullet; }
 
-    void reload(const shared_str& outfit_section, IKinematics* kinematics);
-    void add(const shared_str& outfit_section, IKinematics* kinematics);
+    // The bones are those of the model that `body` has now.
+    void reload(const shared_str& bone_sect, const IGameObject& body);
+    void add(const shared_str& bone_sect, const IGameObject& body);
+
+private:
+    static inline const std::shared_ptr<const Table> no_armour = std::make_shared<const Table>();
+
+    std::shared_ptr<const Table> m_bones{ no_armour };
 };

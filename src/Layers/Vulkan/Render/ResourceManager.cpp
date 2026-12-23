@@ -745,20 +745,21 @@ void CResourceManager::SyncTextureSeason()
     if (uploadPool)
         uploadPool->Wait();
 
-    // A loaded texture changes file when its category moved to another folder and either folder has an
-    // overlay of it; the categories that kept their folder are not even looked up. $user$ and the other
+    // A texture that is loaded or on its way changes file when its category moved to another folder and either folder
+    // has an overlay of it; the categories that kept their folder are not even looked up. $user$ and the other
     // engine-made names have no file: their owners set their surfaces.
     xr_vector<CTexture*> textures, streamed;
     string_path scratch;
     for (const auto& [name, texture] : m_textures)
     {
-        if (!texture->flags.bLoaded || name[0] == '$' ||
+        const bool coming = !texture->flags.bLoaded && texture->m_filePending.load(std::memory_order_relaxed);
+        if ((!texture->flags.bLoaded && !coming) || name[0] == '$' ||
             da_season_latch_folder(current, name) == da_season_latch_folder(target, name))
         {
             continue;
         }
         if (texture_season_overlay(name, current, scratch) || texture_season_overlay(name, target, scratch))
-            (texture->season_streams() ? streamed : textures).push_back(texture);
+            (coming || texture->season_streams() ? streamed : textures).push_back(texture);
     }
     // Every load from here on resolves against the new season, the later ones of cold wrappers included.
     textureSeason.store(target, std::memory_order_release);
@@ -766,7 +767,7 @@ void CResourceManager::SyncTextureSeason()
     // A picture's new file is loaded on the stream's workers and takes the old one's place between frames: the old
     // season is drawn until then, and the change costs the frame nothing. The old file goes as the new one comes.
     for (CTexture* texture : streamed)
-        da_texture_stream_season(texture);
+        da_texture_stream_file(texture);
 
     // In chunks, each keeping the views it drops alive until its new ones exist: a new view never takes the
     // address of the one it replaces, which is how the ray tracing tables tell a reloaded texture. They move

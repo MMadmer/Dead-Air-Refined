@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Hitches.h"
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -25,10 +26,10 @@ public:
     {
         if (!g_pGamePersistent)
             return;
-        const auto& env = g_pGamePersistent->Environment();
-        for (const auto& cycle : env.WeatherCycles)
+        const env::Weather& weather = g_pGamePersistent->Environment().weather;
+        for (const auto& cycle : weather.cycles)
             Msg("* [weather] cycle '%s' (%zu descriptors)", cycle.first.c_str(), cycle.second.size());
-        for (const auto& fx : env.WeatherFXs)
+        for (const auto& fx : weather.effects)
             Msg("* [weather] fx '%s'", fx.first.c_str());
     }
 };
@@ -39,19 +40,15 @@ public:
     CCC_WindSeed(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        extern float g_wind_seed_override;
         if (args && *args)
-            g_wind_seed_override = float(atof(args)); // honoured at the first tick if that is still ahead
-        if (!g_pGamePersistent)
-            return;
-        auto& env = g_pGamePersistent->Environment();
-        if (!args || !*args)
         {
-            Msg("* [wind] seed %.1f, time %.1f s%s", env.eff_wind_seed, env.eff_wind_time,
-                env.eff_wind_freeze ? " (frozen)" : "");
+            env::wind_settings.seed = float(atof(args)); // a session that has not begun yet starts from it
+            if (g_pGamePersistent)
+                g_pGamePersistent->Environment().wind.Reseed(env::wind_settings.seed);
             return;
         }
-        env.wind_reseed(g_wind_seed_override);
+        const env::WindFrame& air = env::frame().wind;
+        Msg("* [wind] seed %.1f, time %.1f s%s", air.seed, air.time, env::wind_settings.frozen ? " (frozen)" : "");
     }
     void Info(TInfo& I) override { xr_strcpy(I, "wind_seed [N] - show or pin the wind service seed"); }
 };
@@ -83,14 +80,8 @@ public:
     CCC_WindForce(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        extern float g_wind_force_override;
-        const float value = (args && *args) ? clampr(float(atof(args)), -1.f, 1.25f) : -1.f;
-        g_wind_force_override = value; // honoured at the first tick if that is still ahead
-        if (!g_pGamePersistent)
-            return;
-        auto& env = g_pGamePersistent->Environment();
-        env.eff_wind_force = value;
-        Msg("* [wind] force %s", env.eff_wind_force >= 0.f ? "pinned" : "released");
+        env::wind_settings.force = (args && *args) ? clampr(float(atof(args)), -1.f, 1.25f) : -1.f;
+        Msg("* [wind] force %s", env::wind_settings.force >= 0.f ? "pinned" : "released");
     }
     void Info(TInfo& I) override { xr_strcpy(I, "wind_force [0..1.25|-1] - pin or release the wind ceiling"); }
 };
@@ -101,11 +92,9 @@ public:
     CCC_WindFreeze(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        if (!g_pGamePersistent)
-            return;
-        auto& env = g_pGamePersistent->Environment();
-        env.eff_wind_freeze = (args && *args) ? (atoi(args) != 0 ? 1 : 0) : !env.eff_wind_freeze;
-        Msg("* [wind] %s", env.eff_wind_freeze ? "frozen" : "running");
+        bool& frozen = env::wind_settings.frozen;
+        frozen = (args && *args) ? atoi(args) != 0 : !frozen;
+        Msg("* [wind] %s", frozen ? "frozen" : "running");
     }
     void Info(TInfo& I) override { xr_strcpy(I, "wind_freeze [0|1] - hold the wind field still"); }
 };
@@ -121,7 +110,8 @@ extern xr_vector<xr_token> vid_monitor_token;
 extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
-const xr_token snd_precache_all_token[] = {{"off", 0}, {"on", 1}, {nullptr, 0}};
+const xr_token snd_headphones_token[] = {
+    {"headphones_auto", 0}, {"headphones_on", 1}, {"headphones_off", 2}, {nullptr, 0}};
 const xr_token gamepad_gyro_tokens[] = {
     {"off", GyroOff}, {"gyro_aiming", GyroAiming}, {"gyro_always", GyroAlways}, {nullptr, 0}};
 const xr_token gamepad_glyph_tokens[] = {
@@ -181,6 +171,28 @@ public:
     }
 };
 //-----------------------------------------------------------------------
+// The systems of the frame in their order, with the time of each.
+class CCC_FrameSchedule : public IConsole_Command
+{
+public:
+    CCC_FrameSchedule(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        for (const xray::frame::Schedule::Entry& entry : Engine.Frame.entries())
+            Msg("- %-11s %-15s %7.3f ms", xray::frame::phase_name(entry.system.phase), entry.system.name, entry.ms);
+    }
+};
+
+// The classes of the scheduler with what their turns took since the last call.
+class CCC_Scheduler : public IConsole_Command
+{
+public:
+    CCC_Scheduler(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override { Engine.Sheduler.Report(); }
+};
+
 class CCC_DbgStrCheck : public IConsole_Command
 {
 public:
@@ -378,10 +390,16 @@ public:
     CCC_VID_Reset(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(pcstr args) override
     {
-        if (Device.b_is_Ready)
-        {
-            Device.Reset();
-        }
+        if (!Device.b_is_Ready)
+            return;
+
+        // The game's own script (xr_actor) asks for this at every load. The targets are made again under a loading
+        // screen only when a setting has changed since they were made.
+        const xr_string changed = Device.ChangedPictureSettings();
+        if (changed.empty() && load_screen_renderer.IsActive())
+            return;
+
+        Device.Reset(changed.empty() ? cName : (xr_string(cName) + ", changed: " + changed).c_str());
     }
 };
 //-----------------------------------------------------------------------
@@ -509,6 +527,24 @@ public:
 };
 using CCC_Fullscreen = CCC_VidWindowMode::CCC_Fullscreen;
 //-----------------------------------------------------------------------
+// What held up the frames (xrCore/Hitches.h).
+class CCC_Hitches final : public IConsole_Command
+{
+public:
+    CCC_Hitches(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override
+    {
+        if (!args || !*args)
+            Hitches::report();
+        else if (!xr_stricmp(args, "reset"))
+            Hitches::reset();
+        else
+            InvalidSyntax();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "nothing: the sums and the last slow frames into the log; or reset"); }
+};
+
+//-----------------------------------------------------------------------
 class CCC_SND_Restart : public IConsole_Command
 {
 public:
@@ -522,8 +558,8 @@ public:
 //-----------------------------------------------------------------------
 // Rain look. The old sizes were hardcoded 2007 numbers for 800x600: a drop FIVE METRES
 // long and thirty centimetres wide - streaks across the screen, not drops. Proper length
-// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s. :
-// consumed by xrEngine's rain simulation and the renderer's dxRainRender alike.
+// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s.
+// (Read by the renderer's sheet, da_rain_sheet.cpp.)
 float ps_r__rain_len = 2.0f;
 float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 // Drop colour multiplier: weather configs paint drops dark grey-brown; real rain catches
@@ -532,12 +568,12 @@ float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 float ps_r__rain_bright = 2.2f;
 float ps_r__rain_splash_bright = 0.9f;
 // Drops in the air around the player and their radius. Thinner drops need more of them.
-// Count is EXPENSIVE: every birth raycasts the level for the landing point.
+// A drop costs the graphics card a few reads of the rain's map of the sky (da_rain_sheet.cs).
 int ps_r__rain_drops = 6000;
 float ps_r__rain_radius = 14.0f;
-// Ground splash share per landed drop (stock refused every second hit) and splash life.
+// Ground splash share per landed drop and splash life.
 float ps_r__rain_splash = 1.0f;
-// Crown lifetime. Rain.cpp clamps this into the physical crown envelope [0.06, 0.18] s, so the
+// Crown lifetime. The sheet clamps this into the physical crown envelope [0.06, 0.18] s, so the
 // registered range below is that envelope and nothing wider: a real crown peaks at 3 ms and is
 // gone by 100 ms, and the old 0.30 default sat at the top of the envelope pretending to be a
 // third of a second.
@@ -584,18 +620,8 @@ public:
     ~CCC_soundDevice() override {}
     void Execute(pcstr args) override
     {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::Execute(args);
-    }
-
-    void GetStatus(TStatus& S) override
-    {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::GetStatus(S);
+        if (!Engine.Sound.ChooseDevice(args))
+            InvalidSyntax();
     }
 
     const xr_token* GetToken() noexcept override
@@ -604,13 +630,24 @@ public:
         return tokens;
     }
 
+    // A device that is away for this run of the game stays the chosen one.
     void Save(IWriter* F) override
     {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::Save(F);
+        if (pcstr awaited = Engine.Sound.GetAwaitedDevice(); *awaited)
+            F->w_printf("%s %s\r\n", cName, awaited);
+        else
+            inherited::Save(F);
     }
+};
+
+// A command of older configurations that has nothing left to set: it is taken and changes nothing.
+class CCC_Retired final : public IConsole_Command
+{
+public:
+    CCC_Retired(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override {}
+    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
 };
 
 //-----------------------------------------------------------------------
@@ -716,11 +753,8 @@ float g_hud_mirror = 1.f;
 // device screen is a forward pass with no depth in the G-buffer, so reprojection under it
 // follows the BACKGROUND and smears the display. Empty when min > max.
 Fvector4 g_pda_taa_bbox = {1.f, 1.f, 0.f, 0.f};
-// Does the level being played hold any liquid collision at all? Measured once at load
-// (Level_load.cpp) and read by the render DLL, which skips its per-frame scene grab without it.
-bool g_da_level_has_water = false;
 // How many of the eight wave rows the water shader is allowed to evaluate. Rides the quality
-// preset (xrRender_console.cpp) and is read back by the wave solver in Environment.cpp, so it
+// preset (xrRender_console.cpp) and is read back by the water service (env/Water.cpp), so it
 // has to live where both the render DLL and the engine can reach it.
 int ps_r__water_waves = 8;
 // The rest of the water ladder. All of these are read on BOTH sides of the DLL boundary - the
@@ -742,7 +776,7 @@ int ps_r__water_underwater = 3;
 int ps_r__water_caustics = 0;
 // 1 = puddles are placed from the rain occlusion pass's fill map instead of value noise.
 int ps_r__puddle_fill = 1;
-// Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
+// Rain ladder: the drops' count, 3 +streak lighting, 4 +rain into the ripple field.
 int ps_r__rain_quality = 2;
 
 extern int ps_fps_limit;
@@ -888,16 +922,15 @@ void CCC_Register()
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
+    // A frame in play that takes longer is told in the log with what it did; 0 tells none.
+    CMD4(CCC_Integer, "dar_hitch_ms", &Hitches::slower_than_ms, 0, 1000);
+    CMD1(CCC_Hitches, "dar_hitches");
+    CMD1(CCC_FrameSchedule, "dar_frame_schedule");
+    CMD1(CCC_Scheduler, "dar_scheduler");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
 #ifdef DEBUG
-    CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);
-
     CMD1(CCC_DbgStrCheck, "dbg_str_check");
-
-    CMD3(CCC_Mask, "mt_sound", &psDeviceFlags, mtSound);
-    CMD3(CCC_Mask, "mt_physics", &psDeviceFlags, mtPhysics);
-    CMD3(CCC_Mask, "mt_network", &psDeviceFlags, mtNetwork);
 
     // Events
     CMD1(CCC_E_Dump, "e_list");
@@ -955,7 +988,7 @@ void CCC_Register()
     // The rain knobs are session overrides, not user.ltx lines. What rain LOOKS like (streak
     // size, brightness, splash share and lifetime, the drop volume's radius) is a look constant
     // re-applied by the preset sync, and the one genuine quality column - the drop budget -
-    // rides the ladder once, downstream: dxRainRender scales this base by the r__rain_quality
+    // rides the ladder once, downstream: da_rain_sheet.cpp scales this base by the r__rain_quality
     // tier. A pinned line here defeated both, and stale ones are out there (r__rain_splash_time
     // 0.3 ships in appdata\user.ltx).
     CMD4(CCC_RuntimeFloat, "r__rain_len", &ps_r__rain_len, 0.2f, 8.f);
@@ -969,7 +1002,6 @@ void CCC_Register()
     CMD4(CCC_RuntimeFloat, "r__rain_splash_time", &ps_r__rain_splash_time, 0.06f, 0.20f);
     CMD4(CCC_Integer, "r__fps_log", &ps_r__fps_log, 0, 60);
     {
-        extern int ps_e_wind_dbg;
         // 1 = log the live service numbers; 2 = also self-spawn a test blast ring ahead of
         // the camera every 5 s (verifies the ring chain without throwing grenades).
         CMD4(CCC_Integer, "wind_dbg", &ps_e_wind_dbg, 0, 3);
@@ -1000,14 +1032,15 @@ void CCC_Register()
     CMD2(CCC_Float, "snd_volume_eff", &psSoundVEffects);
     CMD2(CCC_Float, "snd_volume_music", &psSoundVMusic);
     CMD1(CCC_SND_Restart, "snd_restart");
-    CMD3(CCC_Mask, "snd_acceleration", &psSoundFlags, ss_Hardware);
+    CMD3(CCC_Token, "snd_headphones", &psSoundHeadphones, snd_headphones_token);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
     CMD4(CCC_RuntimeFloat, "snd_occlusion_hf", &psSoundOcclusionHF, 0.f, 6000.f);
-    CMD3(CCC_Mask, "snd_use_float32", &psSoundFlags, ss_UseFloat32);
     CMD4(CCC_Integer, "snd_targets", &psSoundTargets, 4, 256);
-    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 4, 64);
-    CMD3(CCC_Token, "snd_precache_all", &psSoundPrecacheAll, snd_precache_all_token);
+    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 64, 512);
+    CMD1(CCC_Retired, "snd_acceleration");
+    CMD1(CCC_Retired, "snd_use_float32");
+    CMD1(CCC_Retired, "snd_precache_all");
     // the streamer mode: nothing copyrighted plays (xrSound's SoundRender_Rights.cpp)
     CMD4(CCC_Integer, "snd_streamer_mode", &psSoundStreamerMode, 0, 1);
 

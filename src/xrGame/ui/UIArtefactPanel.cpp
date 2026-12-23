@@ -31,13 +31,7 @@ void CUIArtefactPanel::InitIcons(const xr_vector<const CArtefact*>& artefacts)
     {
         const shared_str& sectionName = artefact->cNameSect();
         m_vShaders.push_back(InventoryUtilities::GetItemIconsShader(sectionName));
-        Frect texture_rect;
-        texture_rect.x1 = pSettings->read<float>(sectionName, "inv_grid_x") * INV_GRID_WIDTH;
-        texture_rect.y1 = pSettings->read<float>(sectionName, "inv_grid_y") * INV_GRID_HEIGHT;
-        texture_rect.x2 = pSettings->read<float>(sectionName, "inv_grid_width") * INV_GRID_WIDTH;
-        texture_rect.y2 = pSettings->read<float>(sectionName, "inv_grid_height") * INV_GRID_HEIGHT;
-        texture_rect.rb.add(texture_rect.lt);
-        m_vRects.push_back(texture_rect);
+        m_vRects.push_back(item_icon(sectionName).texture_rect());
     }
 }
 

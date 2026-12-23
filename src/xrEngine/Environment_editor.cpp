@@ -14,7 +14,7 @@ bool window_weather_cycle = false;
 bool window_ambients = false;
 bool window_level_weathers = false;
 
-bool TimeFrameCombo(pcstr label, CEnvDescriptor*& descriptor, const CEnvironment::EnvVec* currentWeather)
+bool TimeFrameCombo(pcstr label, CEnvDescriptor*& descriptor, const env::Weather::Keys* keys)
 {
     if (ImGui::BeginCombo(label, descriptor ? descriptor->m_identifier.c_str() : "##"))
     {
@@ -25,9 +25,9 @@ bool TimeFrameCombo(pcstr label, CEnvDescriptor*& descriptor, const CEnvironment
             descriptor = nullptr;
             return true;
         }
-        if (currentWeather)
+        if (keys)
         {
-            for (const auto& desc : *currentWeather)
+            for (const auto& desc : *keys)
             {
                 if (ImGui::Selectable(desc->m_identifier.c_str(), descriptor ? descriptor->m_identifier == desc->m_identifier : false))
                 {
@@ -38,6 +38,25 @@ bool TimeFrameCombo(pcstr label, CEnvDescriptor*& descriptor, const CEnvironment
         }
     }
     return false;
+}
+
+// The name of a texture, taken when the field is left: nobody looks for a texture by the first letters of its name.
+bool TextureName(pcstr label, shared_str& name)
+{
+    shared_str edited = name;
+    xray::imgui::InputText(label, edited);
+    if (!ImGui::IsItemDeactivatedAfterEdit())
+        return false;
+    name = edited;
+    return true;
+}
+
+void SplitTime(float time, u32& hours, u32& minutes, u32& seconds)
+{
+    const u32 now = u32(iFloor(time)) % u32(DAY_LENGTH);
+    hours = now / 3600;
+    minutes = now / 60 % 60;
+    seconds = now % 60;
 }
 
 bool ConfigStyleSelector(pcstr label, bool& soc_style)
@@ -53,7 +72,7 @@ bool ConfigStyleSelector(pcstr label, bool& soc_style)
 }
 } // namespace
 
-void CEnvDescriptor::ed_show_params(const CEnvironment& env)
+void CEnvDescriptor::ed_show_params(const env::Weather& weather)
 {
     using namespace xray::imgui;
 
@@ -65,7 +84,7 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
         {
             if (ImGui::Selectable("##", !lens_flare))
                 lens_flare = nullptr;
-            for (CLensFlareDescriptor* desc : env.eff_LensFlare->GetDescriptors())
+            for (CLensFlareDescriptor* desc : weather.Flares()->GetDescriptors())
             {
                 if (ImGui::Selectable(desc->section.c_str(), desc == lens_flare))
                     lens_flare = desc;
@@ -127,16 +146,12 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
     }
     if (CascadingCollapsingHeader("hemisphere##category", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        const bool sky_texture_changed = InputText("sky texture", sky_texture_name);
-        const bool sky_texture_edit_finished = ImGui::IsItemDeactivatedAfterEdit();
-        if (sky_texture_changed)
+        if (TextureName("sky texture", sky_texture_name))
         {
             string_path temp;
             strconcat(temp, sky_texture_name.c_str(), "#small");
             sky_texture_env_name = temp;
         }
-        if (sky_texture_edit_finished && (this == env.Current[0] || this == env.Current[1]))
-            const_cast<CEnvironment&>(env).RefreshCurrentEnvironmentResources();
 
         ImGui::ColorEdit3("sky color", reinterpret_cast<float*>(&sky_color));
         ImGui::ColorEdit4("hemi color", reinterpret_cast<float*>(&hemi_color), ImGuiColorEditFlags_AlphaBar);
@@ -149,10 +164,7 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
     }
     if (CascadingCollapsingHeader("clouds##category", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        InputText("clouds texture", clouds_texture_name);
-        const bool clouds_texture_edit_finished = ImGui::IsItemDeactivatedAfterEdit();
-        if (clouds_texture_edit_finished && (this == env.Current[0] || this == env.Current[1]))
-            const_cast<CEnvironment&>(env).RefreshCurrentEnvironmentResources();
+        TextureName("clouds texture", clouds_texture_name);
 
         ImGui::ColorEdit4("clouds color", reinterpret_cast<float*>(&clouds_color), ImGuiColorEditFlags_AlphaBar);
 
@@ -171,7 +183,7 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
             if (ImGui::Selectable("##", !env_ambient))
                 env_ambient = nullptr;
             const shared_str current = env_ambient ? env_ambient->name() : nullptr;
-            for (const auto& amb : env.Ambients)
+            for (const auto& amb : weather.ambients)
             {
                 if (ImGui::Selectable(amb->name().c_str(), amb->name() == current))
                     env_ambient = amb;
@@ -207,7 +219,7 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
         {
             if (ImGui::Selectable("##", !thunderbolt))
                 thunderbolt = nullptr;
-            for (const auto& bolts : env.eff_Thunderbolt->GetCollections())
+            for (const auto& bolts : weather.Thunder()->GetCollections())
             {
                 if (ImGui::Selectable(bolts->section.c_str(), bolts == thunderbolt))
                     thunderbolt = bolts;
@@ -222,7 +234,7 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
         ImGui::Button("Edit##thunderbolts");
         if (ImGui::BeginPopupContextItem(nullptr, ImGuiPopupFlags_MouseButtonLeft))
         {
-            env.eff_Thunderbolt->ED_ShowParams();
+            weather.Thunder()->ED_ShowParams();
             if (thunderbolt)
                 thunderbolt->ed_show_params();
             ImGui::EndPopup();
@@ -241,11 +253,11 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
     }
 }
 
-void CEnvDescriptorMixer::ed_show_params(const CEnvironment& env)
+void CEnvDescriptorMixer::ed_show_params(const env::Weather& weather)
 {
     using namespace xray::imgui;
 
-    CEnvDescriptor::ed_show_params(env);
+    CEnvDescriptor::ed_show_params(weather);
 
     ScopeID scope(this);
     if (CascadingCollapsingHeader("mixer##category", ImGuiTreeNodeFlags_DefaultOpen))
@@ -279,7 +291,11 @@ void CEnvironment::on_tool_frame()
             if (ImGui::BeginMenu("File"))
             {
                 if (ImGui::Button("Reset all"))
-                    ED_Reload();
+                {
+                    unload();
+                    load();
+                    OnFrame();
+                }
 
                 if (ImGui::Button("Save all"))
                     save();
@@ -297,11 +313,11 @@ void CEnvironment::on_tool_frame()
             ImGui::EndMenuBar();
         }
 
-        float time_factor = g_pGameLevel ? g_pGameLevel->GetEnvironmentTimeFactor() : fTimeFactor;
+        float time_factor = g_pGameLevel ? g_pGameLevel->GetEnvironmentTimeFactor() : weather.Factor();
 
         if (ImGui::CollapsingHeader("Environment time", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            float time = g_pGameLevel ? g_pGameLevel->GetEnvironmentGameDayTimeSec() : GetGameTime();
+            float time = g_pGameLevel ? g_pGameLevel->GetEnvironmentGameDayTimeSec() : weather.Clock();
 
             u32 hours, minutes, seconds;
             SplitTime(time, hours, minutes, seconds);
@@ -311,17 +327,17 @@ void CEnvironment::on_tool_frame()
 
             if (ImGui::SliderFloat(temp, &time, 0, DAY_LENGTH, "", ImGuiSliderFlags_NoInput))
             {
-                Invalidate();
+                weather.Reset();
                 if (g_pGameLevel)
                     g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
-                SetGameTime(time, time_factor);
-                lerp();
+                weather.SetClock(time, time_factor);
+                Mix();
             }
             if (ImGui::DragFloat("Time factor", &time_factor, 1.f, 1.f, 1000.f))
             {
                 if (g_pGameLevel)
                     g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
-                SetGameTime(time, time_factor);
+                weather.SetClock(time, time_factor);
             }
         }
 
@@ -334,46 +350,46 @@ void CEnvironment::on_tool_frame()
                 if (ImGui::Checkbox("##force_change_weather", &force_change_weather))
                 {
                     if (force_change_weather)
-                        SetWeather(CurrentCycleName, true);
+                        weather.SetCycle(weather.CycleName(), true);
                 }
                 ItemHelp("Force change weather", false);
                 ImGui::SameLine();
 
-                if (ImGui::BeginCombo("Weather cycle", CurrentCycleName.c_str()))
+                if (ImGui::BeginCombo("Weather cycle", weather.CycleName().c_str()))
                 {
                     if (ImGui::Selectable("<edit>", false)) {}
-                    for (const auto& [identifier, env_descriptors] : WeatherCycles)
+                    for (const auto& [identifier, env_descriptors] : weather.cycles)
                     {
-                        if (ImGui::Selectable(identifier.c_str(), CurrentCycleName == identifier))
-                            SetWeather(identifier, force_change_weather);
+                        if (ImGui::Selectable(identifier.c_str(), weather.CycleName() == identifier))
+                            weather.SetCycle(identifier, force_change_weather);
                     }
                     ImGui::EndCombo();
                 }
-                if (ConfigStyleSelector("Weather config style", CurrentWeather->soc_style))
-                    CurrentEnv.soc_style = CurrentWeather->soc_style;
+                if (ConfigStyleSelector("Weather config style", weather.Playing()->soc_style))
+                    weather.now.soc_style = weather.Playing()->soc_style;
 
                 ImGui::TableNextColumn();
-                if (ImGui::BeginCombo("Effect", IsWFXPlaying() ? CurrentWeatherName.c_str() : ""))
+                if (ImGui::BeginCombo("Effect", weather.EffectPlays() ? weather.Name().c_str() : ""))
                 {
                     if (ImGui::Selectable("<edit>", false)) {}
 
-                    if (ImGui::Selectable("##", !IsWFXPlaying()))
-                        StopWFX();
+                    if (ImGui::Selectable("##", !weather.EffectPlays()))
+                        weather.StopEffect();
 
-                    for (const auto& [identifier, env_descriptors] : WeatherFXs)
+                    for (const auto& [identifier, env_descriptors] : weather.effects)
                     {
-                        if (ImGui::Selectable(identifier.c_str(), CurrentWeatherName == identifier))
+                        if (ImGui::Selectable(identifier.c_str(), weather.Name() == identifier))
                         {
-                            if (IsWFXPlaying())
-                                StopWFX();
-                            SetWeatherFX(identifier);
+                            if (weather.EffectPlays())
+                                weather.StopEffect();
+                            weather.PlayEffect(identifier);
                         }
                     }
                     ImGui::EndCombo();
                 }
-                ImGui::BeginDisabled(!IsWFXPlaying());
-                if (ConfigStyleSelector("Effect config style", CurrentWeather->soc_style))
-                    CurrentEnv.soc_style = CurrentWeather->soc_style;
+                ImGui::BeginDisabled(!weather.EffectPlays());
+                if (ConfigStyleSelector("Effect config style", weather.Playing()->soc_style))
+                    weather.now.soc_style = weather.Playing()->soc_style;
                 ImGui::EndDisabled();
                 ImGui::EndTable();
             }
@@ -392,69 +408,65 @@ void CEnvironment::on_tool_frame()
                 const bool target_is_hidden = (ImGui::TableGetColumnFlags(2) & ImGuiTableColumnFlags_IsEnabled) == 0;
 
                 ImGui::TableNextColumn();
-                CEnvDescriptor* selected_current = Current[0];
-                if (TimeFrameCombo("Time frame##current0", selected_current, CurrentWeather))
+                CEnvDescriptor* selected_current = weather.pair[0];
+                if (TimeFrameCombo("Time frame##current0", selected_current, weather.Playing()))
                 {
                     if (selected_current)
                     {
-                        CEnvDescriptor* first = nullptr;
-                        CEnvDescriptor* second = nullptr;
-                        SelectEnvs(CurrentWeather, first, second,
-                            NormalizeTime(selected_current->exec_time + 0.1f));
-                        SetCurrentEnvironmentPair(first, second);
+                        const auto [first, second] = env::Weather::Around(*weather.Playing(),
+                            env::Weather::Normalize(selected_current->exec_time + 0.1f));
+                        weather.Use(first, second);
                     }
                     else
                     {
-                        SetCurrentEnvironmentPair(nullptr, nullptr);
+                        weather.Use(nullptr, nullptr);
                     }
 
                     // Force set & update the weather in the simplified mode
-                    if (target_is_hidden && Current[0])
+                    if (target_is_hidden && weather.pair[0])
                     {
-                        const float time = Current[0]->exec_time + 0.1f; // hack for time between 23:00 and 00:00
+                        const float time = weather.pair[0]->exec_time + 0.1f; // hack for time between 23:00 and 00:00
                         if (g_pGameLevel)
                             g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
-                        SetGameTime(time, time_factor);
-                        lerp();
+                        weather.SetClock(time, time_factor);
+                        Mix();
                     }
                 }
 
                 ImGui::TableNextColumn();
                 u32 hours, minutes, seconds;
-                SplitTime(CurrentEnv.exec_time, hours, minutes, seconds);
+                SplitTime(weather.now.exec_time, hours, minutes, seconds);
 
                 string128 temp;
                 xr_sprintf(temp, "%02d:%02d:%02d###frame_time", hours, minutes, seconds);
 
-                const float current0_time = Current[0] ? Current[0]->exec_time : CurrentEnv.exec_time;
-                const float current1_time = Current[1] ? Current[1]->exec_time : CurrentEnv.exec_time;
+                const float current0_time = weather.pair[0] ? weather.pair[0]->exec_time : weather.now.exec_time;
+                const float current1_time = weather.pair[1] ? weather.pair[1]->exec_time : weather.now.exec_time;
 
-                ImGui::BeginDisabled(!Current[0] || !Current[1]);
-                if (ImGui::SliderFloat(temp, &CurrentEnv.exec_time,
+                ImGui::BeginDisabled(!weather.pair[0] || !weather.pair[1]);
+                if (ImGui::SliderFloat(temp, &weather.now.exec_time,
                     current0_time, current1_time, "", ImGuiSliderFlags_NoInput))
                 {
                     if (g_pGameLevel)
-                        g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(CurrentEnv.exec_time * 1000.f), time_factor);
-                    SetGameTime(CurrentEnv.exec_time, time_factor);
-                    lerp();
+                        g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(weather.now.exec_time * 1000.f), time_factor);
+                    weather.SetClock(weather.now.exec_time, time_factor);
+                    Mix();
                 }
                 ImGui::EndDisabled();
 
                 ImGui::TableNextColumn();
-                CEnvDescriptor* selected_target = Current[1];
-                if (TimeFrameCombo("Time frame##current1", selected_target, CurrentWeather))
+                CEnvDescriptor* selected_target = weather.pair[1];
+                if (TimeFrameCombo("Time frame##current1", selected_target, weather.Playing()))
                 {
                     if (selected_target)
                     {
-                        CEnvDescriptor* first = nullptr;
-                        CEnvDescriptor* second = nullptr;
-                        SelectEnvs(CurrentWeather, first, second,
-                            NormalizeTime(selected_target->exec_time - 0.1f));
-                        SetCurrentEnvironmentPair(first, second);
+                        const auto [first, second] = env::Weather::Around(*weather.Playing(),
+                            env::Weather::Normalize(selected_target->exec_time - 0.1f));
+                        weather.Use(first, second);
                     }
                     else
                     {
-                        SetCurrentEnvironmentPair(nullptr, nullptr);
+                        weather.Use(nullptr, nullptr);
                     }
                 }
 
@@ -469,17 +481,17 @@ void CEnvironment::on_tool_frame()
                 ImGui::TableHeadersRow();
 
                 ImGui::TableNextColumn();
-                if (Current[0])
-                    Current[0]->ed_show_params(*this);
+                if (weather.pair[0])
+                    weather.pair[0]->ed_show_params(weather);
                 else
                     ImGui::Text("Please, load a level or select time frame manually.");
 
                 ImGui::TableNextColumn();
-                CurrentEnv.ed_show_params(*this);
+                weather.now.ed_show_params(weather);
 
                 ImGui::TableNextColumn();
-                if (Current[1])
-                    Current[1]->ed_show_params(*this);
+                if (weather.pair[1])
+                    weather.pair[1]->ed_show_params(weather);
                 else
                     ImGui::Text("Please, load a level or select time frame manually.");
 

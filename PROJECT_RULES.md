@@ -598,6 +598,8 @@ drive. Do not install both. Existing saves are preserved.
   repair contract.
 - `docs/dead-air/DEPENDENCIES.md` — pinned dependencies and build policy.
 - `docs/dead-air/DIAGNOSTIC_REPORTS.md` — report schema and privacy contract.
+- `docs/dead-air/FONTS.md` — the fonts of the interface: bitmaps, outlines, encodings, a
+  module's own font.
 - `docs/dead-air/MODDING.md` — compatibility contract for addons.
 - `docs/dead-air/MOD_UPDATES.md` — module metadata, the Mods menu and the frozen
   module release contract.
@@ -605,6 +607,8 @@ drive. Do not install both. Existing saves are preserved.
   communication, tactics, morale, the `dead_air_x64_ai.ltx` data, Lua API, save chunks.
 - `docs/dead-air/NQ_RUNTIME.md` — the `.nqasset` format and NQ runtime contract.
 - `docs/dead-air/SAVE_COMPATIBILITY.md` — the binary save-group contract.
+- `docs/dead-air/SOUND.md` — the sound engine: what mixes and places a sound, the device,
+  the samples, the catalog, its check without a device.
 - `docs/dead-air/TEMPORAL_UPSCALER_RFC.md` — an open proposal, not implemented.
 - `docs/dead-air/TEST_MATRIX.md` — mandatory release gates.
 - `docs/dead-air/UPSTREAM.md` — provenance and attribution.

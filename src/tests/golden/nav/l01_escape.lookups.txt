@@ -1,0 +1,21 @@
+l01_escape 624967 nodes c7955dda
+ 0 nearest d3b4a3e582c3196f known d3b4a3e582c3196f exact cb46b9d44f3bfb8c
+ 1 nearest 6d2b38e2e64cefb5 known 6d2b38e2e64cefb5 exact 1c39aae9c12b367b
+ 2 nearest bc4a62e18bbb6b86 known bc4a62e18bbb6b86 exact e22c5720f05ea948
+ 3 nearest a8318be3f9d7d1fb known a8318be3f9d7d1fb exact c034811ad937900f
+ 4 nearest baa60f7cc72eab52 known baa60f7cc72eab52 exact e923378775ed2b4d
+ 5 nearest b0789649e1eab753 known b0789649e1eab753 exact 8ce5afca8fcf078e
+ 6 nearest b2abad345bd5b341 known 3836686a98028554 exact 2a39ca7db57006ec
+ 7 nearest 8818b4a634e7a4b9 known 12e468b6bc540a46 exact 5c18bc6759640a1e
+ 8 nearest d8e3251da60f2503 known d8e3251da60f2503 exact 59b62a3d8fb97910
+ 9 nearest 96da837bc7f5fb79 known 96da837bc7f5fb79 exact c79b1b2c97fefe93
+10 nearest 640ddcb03d017409 known 640ddcb03d017409 exact f524bd6739de7169
+11 nearest 5abbdfac34f2328a known c0fe0b3f9a70d34a exact a686fa6a6308793a
+12 nearest 808667a8ef5ef3dd known 976504c6d4a51c9b exact 33224ec7e450ad37
+13 nearest c04e7130afbf1180 known d450c7d21516b42a exact c771bc41d5cf52df
+14 nearest 26173e3ca6bb069e known ef8a64bf714cdddf exact d8a002e534e7e6e9
+15 nearest 2bdcb35b60e06c02 known 32a29925e7895c57 exact 28b6235cbdfb1fd5
+16 nearest 7addcc11473b5c90 known 7ef2383b57364220 exact 2b4e61b6a33069b3
+17 nearest 9605af371eb5d5fe known ee243099db338f43 exact f0ef1dfc44b17bcf
+18 nearest bea17e6a7c041fca known e2cd613a7df08bec exact 5f708ace406d2ed1
+19 nearest 8b75115e461dc690 known fe5e9ae11fe38500 exact 2e79199d7742a49c

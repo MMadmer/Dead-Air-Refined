@@ -5,11 +5,13 @@
 // and all, and moving with them. Rays leave every traced pixel's surface cosine-weighted about its normal:
 //  - a ray that meets the world brings back the light leaving the point it met: its albedo times the direct light on it
 //    - this frame's accumulated lights where the screen shows the point (every lamp with its shadow and projector, the
-//    sun with its cascades), else the sun by its own shadow ray (and the clouds' shadow) and the frame's lamps (one
+//    sun with its cascades), else the sun by its own shadow ray (and the clouds' shadow) and the lamps round it (one
 //    shadow ray for them all) - plus the bounced light the world cache holds there (the bounces before), plus its glow;
 //  - a ray that reaches the sky counts toward the share of the sky the surface sees (the combine's sky specular takes it
 //    in place of the baked hemisphere; a crown's card in the way lets 30 % through) and brings no light (the stock
 //    ambient has the sky).
+// Now and then a pixel's last hit, where the screen does not show it, sends one ray of its own the same way, and what that ray
+// brings goes into the world cache at the hit (rt_cache.hlsli).
 // The mean over the rays is the bounced light in the combine's units (D * light, as the accumulator's). The first-person
 // hands and what they hold trace from where they are in the world, as the world's pixels do. Half resolution traces one
 // pixel of each 2x2 block a frame, the four in turn (rt_gi_temporal.hlsl rebuilds the full resolution); full resolution
@@ -26,7 +28,8 @@ cbuffer rt_gi_constants : register( b0 )
 	uint4	refl_mask;	// x instance mask of the rays, y rays a traced pixel, zw trace size
 	float4	gi;			// x half resolution (1) or full (0), y the accumulated lights are bound (0/1), z -, w the glow of
 						// emissive hits
-	float4	gi2;		// x the light a crown lets through (1: the crowns are not tested), y their test's reach
+	float4	gi2;		// x the light a crown lets through (1: the crowns are not tested), y their test's reach, z the hits
+						// feed the world cache (0/1)
 	RtClouds clouds;
 	RtLights lights;
 };
@@ -47,7 +50,19 @@ RWTexture2D<float>	gi_z		: register( u1 );
 
 #define RF_CLOUDS
 #define RF_LIGHTS
+#define RT_CACHE_OUTPUT u2
 #include "rt_reflect.hlsli"
+
+// The visits of a traced pixel to one that feeds the cache.
+#define GI_FEED_VISITS	8u
+
+// Where a ray of its own may leave a hit: its place, normal and the cone there.
+struct GiFrom
+{
+	float3	p, n;
+	float	cone;
+	bool	unseen;		// a hit of the world the screen does not show
+};
 
 // The pixel of a 2x2 block this frame traces (rt_gi_temporal.hlsl takes the same); every pixel at full resolution.
 uint2 gi_trace_pixel( uint2 id )
@@ -75,46 +90,15 @@ float gi_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? gi2.x : 1.0f;
 }
 
-// The lamps' light at an off-screen hit in one pass: one lamp drawn by its share of the total (a single-sample
-// reservoir: the same choice rf_hit_lamps makes, one uniform rescaled at each step) and its light over that share. Its
-// shadow ray only where the lamps bring at least 3 % of the sun's and the bounced light already there: below that the
-// estimate is taken unshadowed.
-float3 gi_hit_lamps( float3 p, float3 n, float cone, float u, float lit_luma )
+// The light a ray brings back: (bounced light, reached the sky), and where it met the world. A blade, a leaf or a twig sits
+// inside its own plant's stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the
+// stand-ins' trunks and crowns.
+float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u, out GiFrom at )
 {
-	const uint count = min( lights.count.x, 32u );
-	float total = 0.0f;
-	float3 chosen_c = 0.0f;
-	float chosen_w = 0.0f;
-	uint chosen = 0u;
-	[loop] for ( uint i = 0u; i < count; ++i )
-	{
-		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
-		const float w = dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
-		[branch] if ( w <= 0.0f )
-			continue;
-		total += w;
-		const float share = w / total;
-		[flatten] if ( u < share )
-		{
-			chosen = i;
-			chosen_c = c;
-			chosen_w = w;
-			u /= share;
-		}
-		else
-			u = ( u - share ) / ( 1.0f - share );
-	}
-	[branch] if ( total <= 1e-5f )
-		return 0.0f;
-	const float visible = total < 0.03f * lit_luma ? 1.0f : rf_lamp_visible( p, n, lights.light[ chosen ], cone );
-	return visible * chosen_c * ( total / max( chosen_w, 1e-6f ) );
-}
-
-// The light a ray brings back: (bounced light, reached the sky). A blade, a leaf or a twig sits inside its own plant's
-// stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the stand-ins' trunks and
-// crowns.
-float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
-{
+	at.p = origin;
+	at.n = dir;
+	at.cone = cone0;
+	at.unseen = false;
 	RayDesc ray;
 	ray.Origin = origin;
 	ray.Direction = dir;
@@ -164,7 +148,12 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 		}
 	}
 
-	// Off the screen: the sun by its own ray (as the sun's accumulation lights: the cosine, LIGHT_MUL1) and the lamps.
+	at.p = hit;
+	at.n = hs.normal;
+	at.cone = cone;
+	at.unseen = seen_w <= 0.0f;
+
+	// Off the screen: the sun by its own ray (as the sun's accumulation lights: the cosine, DA_LIGHT_DIFFUSE) and the lamps.
 	rt_hit_albedo( hs, geo, inst, tri, h.bary, h.o2w, cone, view );
 	float sun = 0.0f;
 	[branch] if ( dot( hs.normal, view.sun.xyz ) > 0.0f )
@@ -173,9 +162,9 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 		[branch] if ( sun > 0.0f )
 			sun *= gi_canopy( hit + hs.normal * 0.03f, view.sun.xyz, gi2.y );
 	}
-	const float3 sun_light = shade.sun_color.rgb * ( 0.7f * saturate( dot( hs.normal, view.sun.xyz ) ) * sun );
+	const float3 sun_light = shade.sun_color.rgb * ( DA_LIGHT_DIFFUSE * saturate( dot( hs.normal, view.sun.xyz ) ) * sun );
 	const float3 direct = sun_light +
-		gi_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, float3( 0.2126f, 0.7152f, 0.0722f ) ) );
+		rf_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, DA_LUMINANCE ) );
 	const float3 albedo = min( saturate( hs.albedo ), 0.9f );
 	float3 lit = albedo * ( direct + around.rgb );
 	[flatten] if ( hs.emissive )
@@ -212,12 +201,32 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float3 origin = surface + n * ( 0.02f + 0.001f * z_ray );
 	const float cone0 = rt_pixel_size( z_ray, view );
 	const uint rays = max( refl_mask.y, 1u );
-	const float2 noise = rt_noise2( pixel, view.scene.w );
+	const uint visit = gi.x < 0.5f ? view.scene.w : view.scene.w >> 2;
+	// The pixels feed the cache in turn; the ray that does is one more, from where the last one ended.
+	const uint turn = visit + id.x + id.y * 3u;
+	const bool feeds = gi2.z > 0.5f && ( turn % GI_FEED_VISITS ) == 0u;
 	float4 sum = 0.0f;
-	[loop] for ( uint i = 0u; i < rays; ++i )
+	GiFrom from;
+	from.p = origin;
+	from.n = n;
+	from.cone = cone0;
+	from.unseen = false;
+	[loop] for ( uint i = 0u; i <= rays; ++i )
 	{
-		const float2 u = frac( noise + float2( 0.7548776662f, 0.5698402910f ) * float( i ) );
-		sum += gi_ray( origin, rt_cosine_dir( n, u ), cone0, foliage, frac( u.x * 7.31f + u.y * 3.17f ) );
+		const bool feed = i == rays;
+		[branch] if ( feed && !( feeds && from.unseen ) )
+			break;
+		const uint2 at = uint2( feed ? turn / GI_FEED_VISITS : visit, feed ? RT_STREAM_FEED : RT_STREAM_GI );
+		const uint ray = feed ? 0u : i, of = feed ? 1u : rays;
+		const float3 dir = rt_cosine_dir( feed ? from.n : n, da_sample2( pixel, at.x, ray, of, at.y ) );
+		GiFrom met;
+		const float4 light = gi_ray( feed ? from.p + from.n * 0.03f : origin, dir, feed ? from.cone : cone0, foliage && !feed,
+			da_sample1( pixel, at.x, ray, of, at.y ), met );
+		[branch] if ( feed )
+			rt_cache_add( from.p, from.n, view.camera.xyz, light.rgb, 1u );
+		else
+			sum += light;
+		from = met;
 	}
 	sum /= float( rays );
 	// The sky seen, as the baked hemisphere means it: 1 in the open (where a wall sees half the sky).

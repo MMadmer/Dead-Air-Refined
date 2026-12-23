@@ -71,7 +71,8 @@ std::wstring graphics_cards()
     // The device fails after the game's window is up: the message must not stand over a black window.
     if (Device.m_sdlWnd)
         SDL_HideWindow(Device.m_sdlWnd);
-    MessageBoxW(nullptr, text, L"Dead Air: Refined", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    if (!xrDebug::Unattended())
+        MessageBoxW(nullptr, text, L"Dead Air: Refined", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
     TerminateProcess(GetCurrentProcess(), 1);
     std::_Exit(1);
 }
