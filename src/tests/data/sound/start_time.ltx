@@ -1,0 +1,13 @@
+; A sound is heard within a frame and a half of its start.
+[scene]
+seconds = 2
+[sound.1]
+file  = burst
+start = 0.5
+[sound.2]
+file  = burst
+start = 1.25
+[expect]
+start.1 = 0.51, 0.025
+start.2 = 1.26, 0.025
+starts  = 2

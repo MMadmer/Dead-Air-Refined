@@ -3,7 +3,8 @@
 include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
 
 file(GLOB _tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp")
-add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
+add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests}
+    sound/SoundMeter.cpp sound/SoundMeter.h sound/SoundScene.cpp sound/SoundScene.h)
 target_include_directories(GrizzlyTests PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES})
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
