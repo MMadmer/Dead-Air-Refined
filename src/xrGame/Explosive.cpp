@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "da_gamepad_feedback.h"
 
 #include "Explosive.h"
 
@@ -331,6 +332,7 @@ void CExplosive::Explode()
 
     Fvector& pos = m_vExplodePos;
     Fvector& dir = m_vExplodeDir;
+    GamepadFeel::Explosion(pos, m_fBlastRadius);
 #ifdef DEBUG
     if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
     {

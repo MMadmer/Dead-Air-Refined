@@ -713,6 +713,15 @@ bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     return false;
 }
 
+void CUIPdaWnd::PadHints(xr_vector<SPadHint>& hints) const
+{
+    if (m_pActiveDialog == pUITaskWnd)
+        hints = { { kPDA_MAP_MOVE, "st_pad_map" }, { kPDA_MAP_ZOOM_OUT, "st_pad_zoom_out" }, { kPDA_MAP_ZOOM_IN, "st_pad_zoom_in" },
+            { kUI_ACTION_1, "st_pad_actions" } };
+    hints.push_back({ kUI_ACCEPT, "st_pad_select" });
+    hints.push_back({ kUI_BACK, "st_pad_back" });
+}
+
 bool CUIPdaWnd::OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action)
 {
     if (inherited::OnControllerAction(axis, state, controller_action))

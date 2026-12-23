@@ -18,6 +18,7 @@
 #include "shadow.h"
 #include "da_hud_light.h"
 #include "da_sss.h"
+#include "da_torch_beam.h"
 #include "da_light_volumes.h"
 
 DA_RAW(da_lv_lights, t16);
@@ -104,7 +105,9 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	float3 face_P = gbd.P;
 
 #ifdef GBUFFER_OPTIMIZATION
-	gbd.P += gbd.N * 0.015f;	// the virtual offset
+	// The virtual offset, off the surface on the lamp's side for a leaf or a blade lit from behind: on the other side its
+	// own shadow would take the light it lets through.
+	gbd.P += gbd.N * (da_is_foliage(gbd.mtl) && dot(gbd.N, lpos.xyz - gbd.P) < 0.0f ? -0.015f : 0.015f);
 #endif
 
 	float4 _P = float4(gbd.P, gbd.mtl);
@@ -142,11 +145,14 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	const float3 L2P = _P.xyz - lpos.xyz;
 	const float d2 = dot(L2P, L2P);
 	const uint type = info.x & 15u;
+	float axial = 0.0f, cos_half = 0.0f;
 	bool inside = (info.y & DA_LV_ENABLED) != 0u && d2 * lpos.w * L_RANGE < 1.0f;
 	[branch] if (type == DA_LV_SPOT)
 	{
 		const float4 ldir = asfloat(DA_LOAD4(da_lv_lights, a + 32u));
-		inside = inside && dot(L2P, ldir.xyz) >= ldir.w * sqrt(d2);
+		axial = dot(L2P, ldir.xyz);
+		cos_half = ldir.w;
+		inside = inside && axial >= cos_half * sqrt(d2);
 	}
 	else if (type == DA_LV_FACE)
 		inside = inside && da_lv_face(face_P - lpos.xyz) == (info.x >> 4);
@@ -179,7 +185,9 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 		return 0.0f;
 
 	float4 lightmap = 1.0f;
-	[branch] if ((info.y & (DA_LV_LMAP_XFORM | DA_LV_LMAP_SHADOW)) != 0u)
+	[branch] if ((info.y & DA_LV_BEAM) != 0u)
+		lightmap = da_torch_beam((info.y & DA_LV_BEAM_WIDE) != 0u, d2, axial, cos_half);
+	else if ((info.y & (DA_LV_LMAP_XFORM | DA_LV_LMAP_SHADOW)) != 0u)
 		lightmap = da_lv_projector(info.w, uv, uvdx, uvdy);
 
 	return lclr * lit * s * lightmap;

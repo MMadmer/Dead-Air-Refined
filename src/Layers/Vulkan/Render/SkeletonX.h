@@ -117,25 +117,29 @@ public:
 };
 
 template <typename T_vertex, typename T_buffer>
+// The nearest of the faces the ray meets: clothes fold over one another.
 BOOL pick_bone(T_buffer vertices, CKinematics* Parent, IKinematics::pick_result& r, float dist, const Fvector& S,
     const Fvector& D, u16* indices, CBoneData::FacesVec& faces)
 {
-    for (auto it = faces.begin(); it != faces.end(); ++it)
+    float nearest = dist;
+    for (const auto face : faces)
     {
-        u32 idx = (*it) * 3;
+        const u32 idx = u32(face) * 3;
+        Fvector tri[3];
         for (u32 k = 0; k < 3; k++)
         {
             T_vertex& vert = vertices[indices[idx + k]];
-            get_pos_bones(vert, r.tri[k], Parent);
+            get_pos_bones(vert, tri[k], Parent);
         }
-        float u, v;
-        r.dist = flt_max;
-        if (CDB::TestRayTri(S, D, r.tri, u, v, r.dist, true) && (r.dist < dist))
-        {
-            r.normal.mknormal(r.tri[0], r.tri[1], r.tri[2]);
-            return TRUE;
-        };
+        float u, v, range = flt_max;
+        if (!CDB::TestRayTri(S, D, tri, u, v, range, true) || range >= nearest)
+            continue;
+        nearest = r.dist = range;
+        std::copy(std::begin(tri), std::end(tri), r.tri);
     }
-    return FALSE;
+    if (nearest >= dist)
+        return FALSE;
+    r.normal.mknormal(r.tri[0], r.tri[1], r.tri[2]);
+    return TRUE;
 }
 } // namespace xray::render

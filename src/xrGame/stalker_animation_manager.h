@@ -50,7 +50,7 @@ private:
     EMovementDirection m_target_direction;
 
 private:
-    EMovementDirection m_previous_speed_direction;
+    EMovementDirection m_previous_speed_direction{};
     u32 m_change_direction_time;
     mutable int m_looking_back;
 

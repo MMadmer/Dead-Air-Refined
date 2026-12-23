@@ -2,6 +2,7 @@
 
 #include "xrUICore/Static/UIStatic.h"
 #include "UIDialogWnd.h"
+#include "UIItemPicture.h"
 
 class CUIDragItem;
 class CUIDragDropListEx;
@@ -119,7 +120,7 @@ public:
 class CUIDragItem final : public CUIWindow, public pureRender, public pureFrame
 {
     using inherited = CUIWindow;
-    CUIStatic m_static;
+    CUIItemIcon m_static;
     CUICellItem* m_pParent;
     Fvector2 m_pos_offset;
     CUIDragDropListEx* m_back_list{};
@@ -131,7 +132,7 @@ public:
     virtual ~CUIDragItem();
     void SetCustomDraw(ICustomDrawDragItem* c);
 
-    CUIStatic* wnd() { return &m_static; }
+    CUIItemIcon* wnd() { return &m_static; }
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
     virtual void Draw();
 

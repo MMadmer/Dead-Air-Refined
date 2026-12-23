@@ -78,6 +78,13 @@ Fmatrix const& door::get_matrix() const
     return m_object.XFORM();
 }
 
+Fvector2 door::height_span() const
+{
+    Fbox box = m_object.Visual()->getVisData().box;
+    box.xform(get_matrix());
+    return { box.vMin.y, box.vMax.y };
+}
+
 Fvector const& door::get_vector(door_state const state) const
 {
     VERIFY(valid(m_state));

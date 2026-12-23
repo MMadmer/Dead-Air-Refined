@@ -199,8 +199,8 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
         {
             //добавить отметку на материале
-            Fvector p;
-            p.mad(bullet->bullet_pos, bullet->dir, R.range - 0.01f);
+            // From where this step of the bullet starts: the drawn skin may lie in front of the shape it hit.
+            const Fvector p = bullet->bullet_pos;
             GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(),
                                                   PKinematics(R.O->Visual()),
                                                   &*mtl_pair->CollideMarks,
@@ -478,6 +478,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
         bullet->dir.set(tgt_dir);
         bullet->bullet_pos = end_point;
         bullet->flags.ricochet_was = 1;
+        PlayRicochetSound(bullet, end_point);
 
 #ifdef DEBUG
         bullet_state = 0;

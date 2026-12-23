@@ -410,14 +410,29 @@ void attachable_hud_item::update(bool bForce)
     }
 }
 
-void attachable_hud_item::update_hud_additional(Fmatrix& trans) const
+void attachable_hud_item::update_hud_additional(Fmatrix& trans)
 {
     if (!m_parent_hud_item)
         return;
+    const Fmatrix view = trans;
     m_parent_hud_item->UpdateHudAdditonal(trans);
 
-    // Leaning out (lookout): the item's lean offset, in step with the head roll and gone while it
-    // is raised to aim, so the sights stay where the aim offset put them.
+    // aiming with either hand raises the whole view: an item in the other hand straightens too
+    float aim = m_parent_hud_item->GetHudAimFactor();
+    if (g_player_hud)
+        for (u16 i = 0; i < 2; ++i)
+            if (const attachable_hud_item* held = g_player_hud->attached_item(i); held && held->m_parent_hud_item)
+                aim = _max(aim, held->m_parent_hud_item->GetHudAimFactor());
+
+    lean_offset(aim, trans);
+    // Last of all: it moves the item as every other addition left it.
+    m_obstacle.apply(*this, view, aim, trans);
+}
+
+// Leaning out (lookout): the item's lean offset, in step with the head roll and gone while it
+// is raised to aim, so the sights stay where the aim offset put them.
+void attachable_hud_item::lean_offset(float aim, Fmatrix& trans) const
+{
     const Fvector& lean_pos = m_measures.m_lean_offset[0];
     const Fvector& lean_rot = m_measures.m_lean_offset[1];
     if (lean_pos.square_magnitude() < EPS_S && lean_rot.square_magnitude() < EPS_S)
@@ -425,12 +440,6 @@ void attachable_hud_item::update_hud_additional(Fmatrix& trans) const
     const CActor* actor = smart_cast<const CActor*>(m_parent_hud_item->object().H_Parent());
     if (!actor)
         return;
-    // aiming with either hand raises the whole view: an item in the other hand straightens too
-    float aim = m_parent_hud_item->GetHudAimFactor();
-    if (g_player_hud)
-        for (u16 i = 0; i < 2; ++i)
-            if (const attachable_hud_item* held = g_player_hud->attached_item(i); held && held->m_parent_hud_item)
-                aim = _max(aim, held->m_parent_hud_item->GetHudAimFactor());
     const float lean = actor->LookoutFactor() * (1.f - clampr(aim, 0.f, 1.f));
     if (fis_zero(lean))
         return;
@@ -758,6 +767,7 @@ void attachable_hud_item::reload_measures()
         m_attach_offset = m_measures.load_monolithic(m_sect_name, m_model, m_parent_hud_item);
     else
         m_attach_offset = m_measures.load(m_sect_name, m_model);
+    m_obstacle.load(m_sect_name, *m_model);
 }
 
 u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, const CMotionDef*& md, u8& rnd_idx)
@@ -1940,6 +1950,7 @@ void player_hud::attach_item(CHudItem* item)
         m_attached_items[item_idx] = pi;
         pi->m_parent_hud_item = item;
         pi->reload_measures();
+        pi->m_obstacle.reset();
 
         if (item_idx == 0 && m_attached_items[1])
             m_attached_items[1]->m_parent_hud_item->CheckCompatibility(item);

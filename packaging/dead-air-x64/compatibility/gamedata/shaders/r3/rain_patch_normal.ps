@@ -6,6 +6,7 @@
 // The terrain's standing water, the same mask its G-buffer pass and the reflection pass draw. It
 // also brings da_puddle_wind (w = accumulated rain travel, which slides the run-off downhill).
 #include "da_puddles.h"
+#include "da_wet_walls.h"
 
 Texture2D s_waterFall;
 float4 RainDensity;
@@ -212,6 +213,8 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
 #endif
 
     const float4 position = float4(gbd.P, 1.0);
+    // The face the pixel lies on, for the walls' axis below: taken here, before the flow control.
+    const float3 geometric = cross(ddx(gbd.P), ddy(gbd.P));
     // The first-person hands and what they hold: closer than 1.1 m, as the TAA, the SSR and the motion blur tell them
     // (their G-buffer depth is the true eye depth). At 0.35 m a sleeve or a stock further off took the world's wet
     // gloss, and the world's continuity gate (below) dropped it again on the two pixels of the silhouette: in the rain
@@ -242,8 +245,15 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
     const float3 worldPosition = mul(m_sunmask, position);
     const float3 worldNormal = mul((float3x3)m_sunmask, normal);
     float wetness = shadow_rain(shadowPosition, worldPosition.xz - worldNormal.xz) * rainCoverage;
+    // The foot of a wall drinks from the ground, whether the rain reaches the wall itself or not.
+    const float upright = saturate((0.65 - abs(upwardFacing)) * 4.0);
+    float damp = 0.0;
     [branch]
-    if (wetness <= 0.0)
+    if (da_wet_look.x > 0.5 && !viewmodel && da_wetness.y > 0.01 && upright > 0.0 && !da_is_foliage(gbd.mtl))
+        damp = da_wall_damp(shadowPosition, normal, -Ldynamic_dir.xyz, worldPosition) * upright * distanceFade
+            * da_wetness.y * saturate(RainDensity.x * 4.0);
+    [branch]
+    if (max(wetness, damp) <= 0.0)
         return float4(normal * 0.5, 1.0);
 
     // Porosity from the material id the G-buffer already carries. It drives the darkening AND,
@@ -284,6 +294,9 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
     // The standing water on everything but the terrain: the reflection pass mirrors only the terrain's, so this one
     // shines by its gloss.
     float puddle_shine = 0.0;
+    // The share of the rain a wall's streaks carry, and the strip under a roof's edge.
+    float streaks = 1.0;
+    float drip = 0.0;
     [branch]
     if (viewmodel)
     {
@@ -366,7 +379,15 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
 
         // Same scaling reason as the viewmodel: the ring field returns a water-surface slope,
         // this pass wants a normal perturbation.
-        const float2 splash = da_rain_rings(worldPosition.xz, da_wetness.w, da_wet_params.y) * 8.0;
+        float2 splash = da_rain_rings(worldPosition.xz, da_wetness.w, da_wet_params.y) * 8.0;
+        [branch]
+        if (da_wet_look.x > 0.5 && upwardFacing > 0.7 && da_wetness.x > 0.01 && !da_is_foliage(gbd.mtl))
+        {
+            drip = da_roof_drip(shadowPosition, vX, vZ, vUp) * da_wetness.x;
+            [branch]
+            if (drip > 0.0 && da_wetness.w > 0.02)
+                splash += da_rain_ring_layer(worldPosition.xz, da_wet_params.w * 1.5, 0.52, 97.0) * (drip * 0.45);
+        }
 
         // Ground pops where rings are born - a fleck of water kicked up by the drop.
         const float3 pop = SplashPops(worldPosition.xz, da_wet_params.w * 2.0, 0.5, 0.35);
@@ -383,8 +404,13 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
         float2 riv = float2(0.0, 0.0);
         [branch]
         if (steep > 0.0)
-            riv = Rivulets(dot(worldPosition, across_w), dot(worldPosition, down_w),
+        {
+            riv = Rivulets(dot(worldPosition.xz, da_wall_axis(mul((float3x3)m_sunmask, geometric))), -worldPosition.y,
                 da_wet_params.w, da_wetness.w) * (steep * 0.9);
+            [branch]
+            if (da_wet_look.x > 0.5)
+                streaks = lerp(1.0, da_wall_streaks(worldPosition, wet_level), upright);
+        }
 
         const float angleFactor = 0.05 * ceil(10.0 * (1.0 - upwardWeight));
         const float flowTime = worldPosition.y * 0.5 + timers.x * angleFactor;
@@ -433,7 +459,9 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
     // Saunderson, at this pixel's own albedo and this pixel's own porosity, instead of one
     // curve for the whole world. Standing water saturates whatever it stands on, so the puddle
     // term bypasses porosity - a puddle on painted concrete is still a puddle.
-    const float wet_dark = max(wet_level * wetness, puddle);
+    // A wall's foot is dark by what its pores drink (0.85 of a soaked surface), the strip under a roof's edge soaked.
+    const float wet_dark = max(max(wet_level * wetness * streaks, damp * (0.15 + 0.70 * porosity)),
+        max(puddle, drip * wetness));
     const float colorIntensity = da_wet_darken_k(gbd.C, wet_dark);
 
     // ---- Gloss -----------------------------------------------------------------------------
@@ -448,7 +476,7 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
     // mirrors those with water's fresnel, and their gloss was the specular model's f0 of 0.16 on top (lmodel.h), a
     // sixth of a bright overcast in every puddle seen from above - a wet meadow read as snow.
     const float not_viewmodel = viewmodel ? 0.0 : 1.0;
-    const float gloss_add = max(da_wetness.x * wetness * 0.20, puddle_shine * 0.50) * cont * not_viewmodel;
+    const float gloss_add = max(da_wetness.x * wetness * streaks * (0.20 + 0.08 * drip), puddle_shine * 0.50) * cont * not_viewmodel;
 
     // The normal's length carries the finished gloss (0.5 none, 1 full); alpha carries the
     // finished albedo multiplier. Two independent numbers, neither recovered by inverting the

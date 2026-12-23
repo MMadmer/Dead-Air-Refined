@@ -8,6 +8,9 @@
 #include "Actor.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/CustomHUD.h"
+#include "xrEngine/xr_input.h"
+#include "xrUICore/Static/UIPadGlyph.h"
+#include "xrUICore/Static/UIShape.h"
 
 dlgItem::dlgItem(CUIWindow* pWnd)
 {
@@ -30,6 +33,29 @@ namespace
 // (AddDialogToRender alone, a script's raw SetMainInputReceiver), so a dying dialog asks all of them. A plain pointer
 // so that windows freed by static destructors never meet a destroyed registry.
 CDialogHolder* g_first_holder = nullptr;
+
+bool is_pad_button(int dik) { return dik > XR_CONTROLLER_BUTTON_INVALID && dik < XR_CONTROLLER_BUTTON_MAX; }
+bool is_pad_axis(int dik) { return dik > XR_CONTROLLER_AXIS_INVALID && dik < XR_CONTROLLER_AXIS_MAX; }
+
+Fvector2 step_way(EGameActions action)
+{
+    switch (action)
+    {
+    case kUI_MOVE_LEFT:  return { -1.f, 0.f };
+    case kUI_MOVE_RIGHT: return { 1.f, 0.f };
+    case kUI_MOVE_UP:    return { 0.f, -1.f };
+    case kUI_MOVE_DOWN:  return { 0.f, 1.f };
+    default:             return {};
+    }
+}
+
+// The one of the four ways a stick is pushed, none while it is near its middle.
+Fvector2 main_way(const ControllerAxisState& state)
+{
+    if (state.magnitude < 0.5f)
+        return {};
+    return _abs(state.x) > _abs(state.y) ? Fvector2{ state.x > 0.f ? 1.f : -1.f, 0.f } : Fvector2{ 0.f, state.y > 0.f ? 1.f : -1.f };
+}
 } // namespace
 
 CDialogHolder::CDialogHolder()
@@ -326,6 +352,7 @@ void CDialogHolder::DoRenderDialogs()
         if ((*it).enabled && (*it).wnd->IsShown())
             (*it).wnd->Draw();
     }
+    DrawPad();
 }
 
 void CDialogHolder::OnExternalHideIndicators()
@@ -486,34 +513,14 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
             return true;
     }
 
+    if (is_pad_button(dik) && CUIPadKeyboard::Shown(*TIR) && m_pad_keyboard.Press(*TIR, dik))
+        return true;
+
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_PRESSED))
         return true;
 
-    if (UI().GetUICursor().IsVisible() && dik > XR_CONTROLLER_BUTTON_INVALID && dik < XR_CONTROLLER_BUTTON_MAX)
-    {
-        FocusDirection direction = FocusDirection::Same;
-        switch (GetBindedAction(dik, EKeyContext::UI))
-        {
-        case kUI_MOVE_LEFT:  direction = FocusDirection::Left; break;
-        case kUI_MOVE_RIGHT: direction = FocusDirection::Right; break;
-        case kUI_MOVE_UP:    direction = FocusDirection::Up; break;
-        case kUI_MOVE_DOWN:  direction = FocusDirection::Down; break;
-        }
-
-        if (direction != FocusDirection::Same)
-        {
-            auto& focus = UI().Focus();
-            const auto focused = focus.GetFocused();
-            const Fvector2 vec = focused ? focused->GetAbsoluteCenterPos() : UI().GetUICursor().GetCursorPosition();
-            const auto [candidate, candidate2] = focus.FindClosestFocusable(vec, direction);
-
-            if (candidate || candidate2)
-            {
-                focus.SetFocused(candidate ? candidate : candidate2);
-            }
-            return true;
-        }
-    }
+    if (is_pad_button(dik) && PadPress(*TIR, dik))
+        return true;
 
     if (!TIR->StopAnyMove() && g_pGameLevel)
     {
@@ -553,6 +560,9 @@ bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
             return true;
     }
 
+    if (is_pad_button(dik) && PadRelease(*TIR, dik))
+        return true;
+
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_RELEASED))
         return true;
 
@@ -588,6 +598,9 @@ bool CDialogHolder::IR_UIOnKeyboardHold(int dik)
         return false;
     if (!TIR->IR_process())
         return false;
+
+    if (is_pad_button(dik) && PadHold(*TIR, dik))
+        return true;
 
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_HOLD))
         return true;
@@ -664,240 +677,298 @@ bool CDialogHolder::IR_UIOnMouseMove(int dx, int dy)
 
 bool CDialogHolder::IR_UIOnControllerPress(int dik, const ControllerAxisState& state)
 {
-    if (dik > XR_CONTROLLER_BUTTON_INVALID && dik < XR_CONTROLLER_BUTTON_MAX)
-    {
+    if (is_pad_button(dik))
         return IR_UIOnKeyboardPress(dik);
-    }
 
     CUIDialogWnd* TIR = TopInputReceiver();
-    if (!TIR)
-        return false;
-    if (!TIR->IR_process())
+    if (!TIR || !TIR->IR_process())
         return false;
 
-    if (TIR->OnControllerAction(dik, state, WINDOW_KEY_PRESSED))
+    const EGameActions action = GetBindedAction(dik, EKeyContext::UI);
+    // the scrolling stick reaches a window in steps, from its hold
+    if (action != kUI_MOVE && TIR->OnControllerAction(dik, state, WINDOW_KEY_PRESSED))
         return true;
 
-    // simulate mouse click
     if (GetUICursor().IsVisible())
     {
-        switch (GetBindedAction(dik, EKeyContext::UI))
+        const Fvector2 at = GetUICursor().GetCursorPosition();
+        switch (action)
         {
-        case kUI_MOVE:
-        {
-            return true;
+        case kUI_MOVE: return true;
+        case kUI_CLICK_1: TIR->OnMouseAction(at.x, at.y, WINDOW_LBUTTON_DOWN); return true;
+        case kUI_CLICK_2: TIR->OnMouseAction(at.x, at.y, WINDOW_RBUTTON_DOWN); return true;
         }
-        case kUI_MOVE_SECONDARY:
-        {
-            if (TIR->StopAnyMove())
-                return true;
-            break;
-        }
-        case kUI_CLICK_1:
-        {
-            Fvector2 cp = GetUICursor().GetCursorPosition();
-            TIR->OnMouseAction(cp.x, cp.y, WINDOW_LBUTTON_DOWN);
-            return true;
-        }
-        case kUI_CLICK_2:
-        {
-            Fvector2 cp = GetUICursor().GetCursorPosition();
-            TIR->OnMouseAction(cp.x, cp.y, WINDOW_RBUTTON_DOWN);
-            return true;
-        }
-        } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
 
     if (!TIR->StopAnyMove() && g_pGameLevel)
     {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-                IR->IR_OnControllerPress(dik, state);
-            return false;
-        }
-    };
+        if (IInputReceiver* actor = smart_cast<IInputReceiver*>(Level().CurrentEntity()))
+            actor->IR_OnControllerPress(GetBindedAction(dik), state);
+        return false;
+    }
     return true;
 }
 
 bool CDialogHolder::IR_UIOnControllerRelease(int dik, const ControllerAxisState& state)
 {
-    if (dik > XR_CONTROLLER_BUTTON_INVALID && dik < XR_CONTROLLER_BUTTON_MAX)
-    {
+    if (is_pad_button(dik))
         return IR_UIOnKeyboardRelease(dik);
-    }
 
     CUIDialogWnd* TIR = TopInputReceiver();
-    if (!TIR)
-        return false;
-    if (!TIR->IR_process())
+    if (!TIR || !TIR->IR_process())
         return false;
 
+    const EGameActions action = GetBindedAction(dik, EKeyContext::UI);
+    if (action == kUI_MOVE)
+        m_pad_scroll = {};
     if (TIR->OnControllerAction(dik, state, WINDOW_KEY_RELEASED))
         return true;
 
-    // simulate mouse click
     if (GetUICursor().IsVisible())
     {
-        switch (GetBindedAction(dik, EKeyContext::UI))
+        const Fvector2 at = GetUICursor().GetCursorPosition();
+        switch (action)
         {
-        case kUI_MOVE:
-        {
-            return true;
+        case kUI_MOVE: return true;
+        case kUI_CLICK_1: TIR->OnMouseAction(at.x, at.y, WINDOW_LBUTTON_UP); return true;
+        case kUI_CLICK_2: TIR->OnMouseAction(at.x, at.y, WINDOW_RBUTTON_UP); return true;
         }
-        case kUI_MOVE_SECONDARY:
-        {
-            if (TIR->StopAnyMove())
-                return true;
-            break;
-        }
-        case kUI_CLICK_1:
-        {
-            Fvector2 cp = GetUICursor().GetCursorPosition();
-            TIR->OnMouseAction(cp.x, cp.y, WINDOW_LBUTTON_UP);
-            return true;
-        }
-        case kUI_CLICK_2:
-        {
-            Fvector2 cp = GetUICursor().GetCursorPosition();
-            TIR->OnMouseAction(cp.x, cp.y, WINDOW_RBUTTON_UP);
-            return true;
-        }
-        } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
 
     if (!TIR->StopAnyMove() && g_pGameLevel)
     {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-                IR->IR_OnControllerRelease(dik, state);
-            return false;
-        }
-    };
+        if (IInputReceiver* actor = smart_cast<IInputReceiver*>(Level().CurrentEntity()))
+            actor->IR_OnControllerRelease(GetBindedAction(dik), state);
+        return false;
+    }
     return true;
 }
 
 bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& state)
 {
-    if (dik > XR_CONTROLLER_BUTTON_INVALID && dik < XR_CONTROLLER_BUTTON_MAX)
-    {
+    if (is_pad_button(dik))
         return IR_UIOnKeyboardHold(dik);
-    }
 
     CUIDialogWnd* TIR = TopInputReceiver();
-    if (!TIR)
+    if (!TIR || !TIR->IR_process())
         return false;
-    if (!TIR->IR_process())
-        return false;
+
+    const EGameActions action = GetBindedAction(dik, EKeyContext::UI);
+    if (CUIPadKeyboard::Shown(*TIR))
+    {
+        const Fvector2 way = main_way(state);
+        if (action == kUI_MOVE_SECONDARY && m_pad_step.Step(way))
+            m_pad_keyboard.Move(way);
+        return true;
+    }
 
     if (TIR->OnControllerAction(dik, state, WINDOW_KEY_HOLD))
         return true;
 
     if (GetUICursor().IsVisible())
     {
-        switch (GetBindedAction(dik, EKeyContext::UI))
+        switch (action)
         {
-        case kUI_MOVE:
-        {
-            if (state.magnitude < 0.9f)
-                return true;
+        case kUI_MOVE: PadScroll(*TIR, dik, state); return true;
+        case kUI_CLICK_1:
+        case kUI_CLICK_2: return true;
 
-            FocusDirection direction;
-
-            if (fis_zero(state.y))
-            {
-                if (state.x < 0)
-                    direction = FocusDirection::Left;
-                else
-                    direction = FocusDirection::Right;
-            }
-            else if (state.y < 0)
-            {
-                if (fis_zero(state.x))
-                    direction = FocusDirection::Up;
-                else if (state.x < 0)
-                    direction = FocusDirection::UpperLeft;
-                else
-                    direction = FocusDirection::UpperRight;
-            }
-            else
-            {
-                if (fis_zero(state.x)) // same x
-                    direction = FocusDirection::Down;
-                else if (state.x < 0)
-                    direction = FocusDirection::LowerLeft;
-                else
-                    direction = FocusDirection::LowerRight;
-            }
-
-            auto& focus = UI().Focus();
-            const auto focused = focus.GetFocused();
-            const Fvector2 vec = focused ? focused->GetAbsoluteCenterPos() : UI().GetUICursor().GetCursorPosition();
-            const auto [candidate, candidate2] = focus.FindClosestFocusable(vec, direction);
-
-            if (candidate || candidate2)
-            {
-                focus.SetFocused(candidate ? candidate : candidate2);
-            }
-            return true;
-        }
         case kUI_MOVE_SECONDARY:
         {
-            if (TIR->StopAnyMove())
-            {
-                static float intensity = psCursorIntensityMin;
-
-                if (state.magnitude > 0.1f)
-                {
-                    if (state.magnitude > 0.99f)
-                        intensity += psCursorIntensityStep;
-                    else
-                        intensity -= psCursorIntensityStep;
-
-                    clamp(intensity, psCursorIntensityMin, psCursorIntensityMax);
-                }
-                else
-                {
-                    intensity = psCursorIntensityMin;
-                }
-
-                const float scale = Device.fTimeDeltaReal * intensity * psControllerStickSensScale * 100.f;
-
-                Fvector2 newPos = state.xy;
-                newPos.mul(scale);
-                GetUICursor().UpdateCursorPosition(newPos);
-
-                Fvector2 cPos = GetUICursor().GetCursorPosition();
-                TIR->OnMouseAction(cPos.x, cPos.y, WINDOW_MOUSE_MOVE);
-                return true;
-            }
-            break;
-        }
-        case kUI_CLICK_1:
-        case kUI_CLICK_2:
-        {
+            // Fine near the middle; at the edge it gathers speed, and slows down over what can be chosen.
+            const float push = _min(state.magnitude, 1.f);
+            m_pad_cursor_time = push > 0.95f ? m_pad_cursor_time + Device.fTimeDeltaUnscaled : 0.f;
+            float speed = 720.f * powf(push, 1.8f) * (1.f + _min(m_pad_cursor_time * 1.6f, 1.2f)) * psUICursorSens;
+            if (UI().Focus().Hovered())
+                speed *= 0.55f;
+            PadCursor(*TIR, Fvector2(state.xy).mul(speed * Device.fTimeDeltaUnscaled / _max(state.magnitude, EPS_L)));
             return true;
         }
-        } // switch (GetBindedAction(dik, EKeyContext::UI))
+        }
     }
 
     if (!TIR->StopAnyMove() && g_pGameLevel)
     {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-                IR->IR_OnControllerHold(dik, state);
-            return false;
-        }
-    };
+        if (IInputReceiver* actor = smart_cast<IInputReceiver*>(Level().CurrentEntity()))
+            actor->IR_OnControllerHold(GetBindedAction(dik), state);
+        return false;
+    }
     return true;
+}
+
+bool CDialogHolder::IR_UIOnControllerTouch(const Fvector2& move)
+{
+    CUIDialogWnd* TIR = TopInputReceiver();
+    if (!TIR || !TIR->IR_process() || !GetUICursor().IsVisible())
+        return false;
+    PadCursor(*TIR, Fvector2(move).mul(900.f * psUICursorSens));
+    return true;
+}
+
+bool CDialogHolder::SPadRepeat::Step(const Fvector2& way_now)
+{
+    if (fis_zero(way_now.x) && fis_zero(way_now.y))
+    {
+        way = {};
+        return false;
+    }
+    const float now = Device.ContinualSeconds();
+    if (!way.similar(way_now))
+    {
+        way = way_now;
+        next = now + 0.38f;
+        return true;
+    }
+    if (now < next)
+        return false;
+    next = now + 0.1f;
+    return true;
+}
+
+// The window has had the button and did not take it.
+bool CDialogHolder::PadPress(CUIDialogWnd& window, int dik)
+{
+    if (!GetUICursor().IsVisible())
+        return false;
+
+    const EGameActions action = GetBindedAction(dik, EKeyContext::UI);
+    if (const Fvector2 way = step_way(action); way.x || way.y)
+    {
+        m_pad_step.way = {};
+        m_pad_step.Step(way);
+        PadStep(window, way);
+        return true;
+    }
+
+    const Fvector2 at = GetUICursor().GetCursorPosition();
+    if (action == kUI_ACCEPT || dik == XR_CONTROLLER_BUTTON_TOUCHPAD)
+    {
+        m_pad_click = dik;
+        window.OnMouseAction(at.x, at.y, WINDOW_LBUTTON_DOWN);
+        return true;
+    }
+    if (action == kUI_ACTION_1)
+    {
+        m_pad_click_right = dik;
+        window.OnMouseAction(at.x, at.y, WINDOW_RBUTTON_DOWN);
+        return true;
+    }
+    // Every window of the game and of the mods knows Escape.
+    if (action == kUI_BACK || GetBindedAction(dik) == kQUIT)
+        return window.OnKeyboardAction(SDL_SCANCODE_ESCAPE, WINDOW_KEY_PRESSED);
+    return false;
+}
+
+bool CDialogHolder::PadRelease(CUIDialogWnd& window, int dik)
+{
+    const bool left = dik == m_pad_click;
+    if (!left && dik != m_pad_click_right)
+        return false;
+    (left ? m_pad_click : m_pad_click_right) = 0;
+    const Fvector2 at = GetUICursor().GetCursorPosition();
+    window.OnMouseAction(at.x, at.y, left ? WINDOW_LBUTTON_UP : WINDOW_RBUTTON_UP);
+    return true;
+}
+
+bool CDialogHolder::PadHold(CUIDialogWnd& window, int dik)
+{
+    const Fvector2 way = step_way(GetBindedAction(dik, EKeyContext::UI));
+    const bool keyboard = CUIPadKeyboard::Shown(window);
+    if (!way.x && !way.y)
+    {
+        if (keyboard)
+            m_pad_keyboard.Hold(window, dik);
+        return keyboard;
+    }
+    if (!GetUICursor().IsVisible())
+        return false;
+    if (m_pad_step.Step(way))
+        PadStep(window, way);
+    return true;
+}
+
+void CDialogHolder::PadStep(CUIDialogWnd& window, const Fvector2& way)
+{
+    if (CUIPadKeyboard::Shown(window))
+    {
+        m_pad_keyboard.Move(way);
+        return;
+    }
+
+    // A list, a track or a talk takes it as a push of the stick they know.
+    const int axis = GetActionDik(kUI_MOVE, 2);
+    if (axis != SDL_SCANCODE_UNKNOWN && window.OnControllerAction(axis, { way, 1.f }, WINDOW_KEY_PRESSED))
+        return;
+
+    auto& focus = UI().Focus();
+    const CUIWindow* from = focus.GetFocused();
+    if (!from)
+        from = focus.Hovered();
+    const auto [ahead, aside] = focus.FindClosestFocusable(from ? from->GetAbsoluteCenterPos() : GetUICursor().GetCursorPosition(),
+        way.x < 0.f ? FocusDirection::Left : way.x > 0.f ? FocusDirection::Right : way.y < 0.f ? FocusDirection::Up : FocusDirection::Down);
+    if (const CUIWindow* to = ahead ? ahead : aside)
+    {
+        focus.SetFocused(to);
+        const Fvector2 at = GetUICursor().GetCursorPosition();
+        window.OnMouseAction(at.x, at.y, WINDOW_MOUSE_MOVE);
+    }
+}
+
+void CDialogHolder::PadScroll(CUIDialogWnd& window, int axis, const ControllerAxisState& state)
+{
+    const Fvector2 way = main_way(state);
+    if (m_pad_scroll.Step(way))
+        m_pad_scroll_taken = window.OnControllerAction(axis, { way, 1.f }, WINDOW_KEY_PRESSED);
+    if (m_pad_scroll_taken || fis_zero(way.y))
+        return;
+
+    m_pad_wheel += state.y * Device.fTimeDeltaUnscaled * 14.f;
+    const Fvector2 at = GetUICursor().GetCursorPosition();
+    for (; _abs(m_pad_wheel) >= 1.f; m_pad_wheel -= m_pad_wheel > 0.f ? 1.f : -1.f)
+        window.OnMouseAction(at.x, at.y, m_pad_wheel > 0.f ? WINDOW_MOUSE_WHEEL_DOWN : WINDOW_MOUSE_WHEEL_UP);
+}
+
+void CDialogHolder::PadCursor(CUIDialogWnd& window, const Fvector2& move)
+{
+    Fvector2 at = GetUICursor().GetCursorPosition();
+    at.x = clampr(at.x + move.x * UI().get_current_kx(), 0.f, UI_BASE_WIDTH);
+    at.y = clampr(at.y + move.y, 0.f, UI_BASE_HEIGHT);
+    GetUICursor().SetUICursorPosition(at);
+    window.OnMouseAction(at.x, at.y, WINDOW_MOUSE_MOVE);
+}
+
+void CDialogHolder::DrawPad()
+{
+    const CUIDialogWnd* window = m_is_foremost && UIPadGlyph::InUse() && GetUICursor().IsVisible() ? TopInputReceiver() : nullptr;
+    if (!window || !window->IsShown())
+        return;
+    if (CUIPadKeyboard::Shown(*window))
+    {
+        m_pad_keyboard.Draw();
+        return;
+    }
+
+    static xr_vector<SPadHint> hints;
+    hints.clear();
+    window->PadHints(hints);
+    std::erase_if(hints, [](const SPadHint& hint) { return !is_pad_button(GetActionDik(hint.action, 2)) && !is_pad_axis(GetActionDik(hint.action, 2)); });
+    if (hints.empty())
+        return;
+
+    constexpr float size = 22.f, height = 32.f, margin = 10.f;
+    const float kx = UI().get_current_kx();
+    float width = margin * kx;
+    for (const SPadHint& hint : hints)
+        width += UIPadGlyph::HintWidth(StringTable().translate(hint.words).c_str(), size) + margin * kx;
+
+    const Fvector2 corner = { UI_BASE_WIDTH - width - 12.f * kx, UI_BASE_HEIGHT - height - 8.f };
+    SUIShapeStyle plate;
+    plate.fill = 0xC0101010;
+    plate.radius = height * 0.5f;
+    UIShape::Draw(Frect().set(corner.x, corner.y, corner.x + width, corner.y + height), plate);
+    Fvector2 left = { corner.x + margin * kx, corner.y + height * 0.5f };
+    for (const SPadHint& hint : hints)
+        left.x += UIPadGlyph::DrawHint(GetActionDik(hint.action, 2), StringTable().translate(hint.words).c_str(), left, size) + margin * kx;
 }
 
 bool CDialogHolder::FillDebugTree(const CUIDebugState& debugState)

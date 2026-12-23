@@ -51,7 +51,8 @@ renderers are removed. The documents of its features are in `render-features/`.
   pre-exposure 1. DLSS also gets a tagged 1x1 exposure texture holding 1.0; without one it runs its own auto-exposure.
 - **Ray tracing** (the RTX section: reflections, sun shadows, occlusion, global illumination, the lamps' shadows) by
   inline ray queries in compute passes (section 8, `render-features/raytracing.md`).
-- **NVIDIA Reflex** and its PC latency stats through Streamline's Vulkan path (`VK_NV_low_latency2`, section 9).
+- **Low latency** without frame generation too: NVIDIA Reflex and its PC latency stats through Streamline's Vulkan path
+  (`VK_NV_low_latency2`), AMD Anti-Lag 2 through `VK_AMD_anti_lag` (section 9).
 - **Model geometry keeps the stock OGF** (measured 11.12.2026, `l01_escape`, rig of section 11): the level's
   vertex and index buffers are 110 MB of the 7 GB the process holds after the load and are read in 0.33 s of a
   load of some 25 s (the trees and bushes of that build, generated at level load, took 18 s of it); the models are 1.25 GB of the 19 GB of
@@ -297,6 +298,7 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__dlss` | token | `st_dlss_off` 0, `st_dlss_dlaa` 1, `st_dlss_quality` 2, `st_dlss_balanced` 3, `st_dlss_performance` 4, `st_dlss_ultra_performance` 5 | yes | switches the other two off; forced off at the start when unsupported |
 | `r__xess` | token | `st_xess_off` 0, `st_xess_native` 1, `st_xess_ultra_quality_plus` 2, `st_xess_ultra_quality` 3, `st_xess_quality` 4, `st_xess_balanced` 5, `st_xess_performance` 6, `st_xess_ultra_performance` 7 | yes | switches the other two off |
 | `r__framegen` | token | `st_fg_off` 0, `st_fg_fsr` 1, `st_fg_dlss` 2, `st_fg_dlss_x3` 3 to `st_fg_dlss_x6` 6 | yes | a value the adapter cannot run falls back to off at the start (section 7) |
+| `r__low_latency` | token | `st_low_latency_off` 0, `st_low_latency_on` 1 (default), `st_low_latency_boost` 2 | yes | the low latency mode (section 9); nothing on a card without one; boost is NVIDIA's, on for AMD's |
 | `r__upscale_sharpness` | float 0..1 | default 0.3 | yes | FSR RCAS; post sharpening for DLSS; the native TAA's contrast-adaptive sharpening in combine_2 (`da_rcas`, after DOOM Eternal's RCAS over its TAA; not over the motion blur or under water) |
 | `r__caps` | read-only string | section 6.2 | no | for the menu (`get_console():get_string("r__caps")`) |
 | `r__gpu_log` | runtime integer | 0..100000 | no | every N frames the `[gpu]` lines (section 6.3) |
@@ -306,17 +308,19 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 
 Changing `r__aa`, `r__fsr`, `r__dlss`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies without a restart
 (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
-of each feature is in its document (`render-features/`).
+of each feature is in its document (`render-features/`). `r__low_latency` changes with the next frame, without that
+restart.
 
 ### 6.2 `r__caps` keys
 
-Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;rt;rt_tier;vrs_tier;vrs_tile;vrs;ms;sm;wave;fp16;acq;dxc;gd`.
+Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tier;vrs_tier;vrs_tile;vrs;ms;sm;wave;fp16;acq;dxc;gd`.
 
 | Key | Meaning |
 | --- | --- |
 | `dlss`, `dlssg`, `dlssg_max`, `dlssg_next` | DLSS Super Resolution / DLAA; DLSS frame generation; the frames it can generate per rendered one (1 = 2x, 5 = 6x); frame generation that starts with the next start of the game (section 7.1) |
 | `fsr`, `fsrfg`, `xess` | the FFX loader has an upscaling provider; FSR frame generation is registered and has a provider; XeSS runs on this adapter |
 | `hags` | hardware-accelerated GPU scheduling is on |
+| `lowlat` | the low latency mode: 2 with boost (Reflex), 1 on and off (Anti-Lag), 0 none (section 9) |
 | `rt`, `rt_tier` | ray tracing is usable this session; 11 with ray queries, else 0 (`render-features/raytracing.md`) |
 | `vrs_tier`, `vrs_tile`, `vrs` | 2 with attachment shading rates, else 0; the rate image's texel size; variable rate shading runs (`render-features/vrs.md`) |
 | `ms` | mesh shaders (`VK_EXT_mesh_shader`) and `sm >= 65` (`render-features/mesh.md`) |
@@ -482,14 +486,28 @@ objects and pre-skinned characters, traced by inline ray queries in compute pass
   of at most 256; the bindless set holds up to 65536 of each kind. `-vk_no_rt` switches ray tracing off.
   Validation (`-vkdebug -vksync`) reports nothing of the lane.
 
-## 9. Reflex and async compute
+## 9. Low latency and async compute
 
+- **The low latency mode** (`r__low_latency`, Video > Screen; 1.7.0, `Deferred/da_low_latency.cpp`) is the player's
+  choice, on by default, with frame generation or without: the driver holds a frame before its input is read until
+  the card is about to run out of work, so no finished frame waits in a queue. The hold is at the frame's start
+  (`IRender::FrameMarker::FrameStart`); the engine then takes in the window's events, so the input is the newest there
+  is. The mode is one call of the driver and changes with the next frame: no device, chain or context is made again.
+  The engine's limiters - `vid_fps_limit`, the display's rate under the plugin's vertical sync - stay the only ones:
+  neither driver is given a limit. A card with neither interface has the row disabled, with the reason in its hint; no
+  preset touches the choice.
 - **Reflex.** Streamline loads `sl.reflex` and `sl.pcl`, and the device asks for what they require
   (`VK_NV_low_latency2`, merged with DLSS's requirements). The layer's swap chain calls go through Streamline's
   interposer (the `deviceProc` of the device), so the Reflex plugin puts the latency mode on every chain
   (`VkSwapchainLatencyCreateInfoNV`) and sleeps the frame on it; the presents carry the frame token's id
-  (`gvk::SetNextPresentId`), so the latency markers name the frames they belong to. The low latency mode is
-  what DLSS frame generation turns on (section 7.1).
+  (`gvk::SetNextPresentId`), so the latency markers name the frames they belong to. The simulation's markers
+  come from the game thread, the render submission's from the recording thread, where the frame's work is handed over.
+  Streamline starts with the renderer on an NVIDIA card for DLSS in any case, and the device and every chain have what
+  Reflex needs: the mode costs no further module. DLSS frame generation holds it at On at least (section 7.1). The mode
+  is sent when it changes and once to every new chain; the log says `* [Reflex] low latency mode: ...`.
+- **Anti-Lag.** With `VK_AMD_anti_lag` (the `antiLag` feature) `vkAntiLagUpdateAMD` is called before the frame's input
+  is read and before its present, with the same frame index (`gvk::AntiLagUpdate`). Off hands the control back to
+  AMD's driver and its own setting. The extension has no boost: On is all the row offers.
 - **Async compute.** The engine's own compute passes (GTAO, the water ripple solver) run on the graphics queue at their
   places in the frame; nothing of the engine's is submitted to the compute queue, which AMD FSR frame generation uses
   (`render-features/async.md`). The Video options have no Async Compute row and no console command chooses a path.
@@ -678,3 +696,23 @@ resource's creation; codec; bytes), whatever path took it, and keeps three group
 leak check of a level change); a level unload, or the next level load, prints the groups once.
 `tools/qa/water/texture_load.lua` takes the numbers on the stand (the stats, twelve stock items spawned next to the
 player, 20 s, the stats again).
+
+## 15. Item pictures (1.7.0)
+
+`Render/da_item_pictures.cpp` draws the models of the inventory's items into pictures for the interface
+(`IUIRender::DrawModelPicture`; what is shown and when is the game's, `src/xrGame/ui/UIItemPicture.cpp` and MODDING.md, "3D
+item icons").
+
+- **One picture per look and size.** The key is the model, its visible bones, the pose and the width and height in pixels
+  of the screen; the quad is drawn one texel to a pixel. A picture nobody shows for ten minutes goes, and past 48 MB the
+  one unused longest, never one of the last frames. Every picture goes before a device reset and is made again when asked.
+- **When.** At the end of `CRenderBase::Begin`, on the immediate context, before anything of the frame: up to three models
+  begun and three pictures finished a frame. A model waits for the mips of its textures it needs (`CTexture::Prepare(top)`),
+  so no file is read on the way; the interface shows the item's icon until then.
+- **How.** The model's own deferred elements write a small G-buffer of 3 x 3 samples a pixel (kept ten seconds after the
+  last picture), through an orthographic camera fitted to the vertices of the visible bones. `da_item_picture.ps` lights the
+  samples - a key light from the upper left, a weak cold rim, an even sky and floor, occlusion from the depth buffer, the
+  gloss and the metal bit of the G-buffer - and resolves them with straight alpha; `da_item_picture.vs` finds the exposure
+  of the whole picture. Nothing of the level takes part.
+- **Refused** for good are models with a surface outside the G-buffer (sorted or distorting) and animated skeletons without
+  an `idle` cycle.

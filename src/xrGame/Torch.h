@@ -19,7 +19,18 @@ protected:
     shared_str light_trace_bone;
 
     float m_delta_h;
-    Fvector2 m_prev_hp;
+
+    // The beam of the actor's torch against his look, in radians of heading and pitch (UpdateBeam).
+    struct BeamMotion
+    {
+        Fvector2 look{};     // the look it followed last
+        Fvector2 offset{};   // of the beam from the look, sprung
+        Fvector2 velocity{}; // of the offset
+        float run{};         // the share of the running sway
+        float breath{};      // the breathing's phase
+        bool landing{};
+    } m_beam;
+
     bool m_switched_on;
     ref_light light_render;
     ref_light light_render2;
@@ -33,6 +44,8 @@ protected:
 private:
     inline bool can_use_dynamic_lights();
     void ApplyAnimationColor();
+    // The heading and pitch of the beam for the actor's look this frame.
+    Fvector2 UpdateBeam(CActor& actor, const Fvector2& look);
 
 public:
     CTorch();

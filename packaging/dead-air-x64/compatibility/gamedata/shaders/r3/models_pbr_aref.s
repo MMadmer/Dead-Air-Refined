@@ -11,7 +11,7 @@ function normal(shader, t_base, t_second, t_detail)
 	shader:dx10texture("s_pbr_rma", t_base .. "_rma")
 	shader:dx10sampler("smp_base")
 	shader:dx10stencil(true, cmp_func.always, 255, 127, stencil_op.keep, stencil_op.replace, stencil_op.keep)
-	shader:dx10stencil_ref(1)
+	shader:dx10stencil_ref(3)	-- a model wets itself (da_wet_model.h): the full-screen wet pass leaves it out
 end
 
 function l_point(shader, t_base, t_second, t_detail)

@@ -4,11 +4,13 @@
 #include "xrCore/_flags.h"
 #include "xrEngine/pure.h"
 #include "xrUICore/ui_debug.h"
+#include "ui/UIPadKeyboard.h"
 
 #include <SDL3/SDL.h>
 
 class CUIDialogWnd;
 class CUIWindow;
+struct ControllerAxisState;
 
 class dlgItem
 {
@@ -47,6 +49,31 @@ class CDialogHolder : public pureFrame, public CUIDebuggable
     u32 m_become_visible_time{};
     bool m_b_in_update;
     bool m_is_foremost{};
+
+    // The gamepad in the windows: the left stick moves the cursor, the directional pad steps between what can be
+    // chosen, the right stick scrolls; what a window does not take of the buttons is the mouse's.
+    struct SPadRepeat
+    {
+        Fvector2 way{};
+        float next{};
+        // On the first push and again while it lasts.
+        bool Step(const Fvector2& way_now);
+    };
+    SPadRepeat m_pad_step, m_pad_scroll;
+    CUIPadKeyboard m_pad_keyboard;
+    float m_pad_wheel{};
+    float m_pad_cursor_time{};
+    int m_pad_click{};
+    int m_pad_click_right{};
+    bool m_pad_scroll_taken{};
+
+    bool PadPress(CUIDialogWnd& window, int dik);
+    bool PadRelease(CUIDialogWnd& window, int dik);
+    bool PadHold(CUIDialogWnd& window, int dik);
+    void PadStep(CUIDialogWnd& window, const Fvector2& way);
+    void PadScroll(CUIDialogWnd& window, int axis, const ControllerAxisState& state);
+    void PadCursor(CUIDialogWnd& window, const Fvector2& move);
+    void DrawPad();
 
     void StartMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators);
     void StopMenu(CUIDialogWnd* pDialog);
@@ -97,6 +124,7 @@ public:
     virtual bool IR_UIOnControllerPress(int dik, const ControllerAxisState& state);
     virtual bool IR_UIOnControllerRelease(int dik, const ControllerAxisState& state);
     virtual bool IR_UIOnControllerHold(int dik, const ControllerAxisState& state);
+    bool IR_UIOnControllerTouch(const Fvector2& move);
 
     void MarkForemost(bool foremost) { m_is_foremost = foremost; }
 

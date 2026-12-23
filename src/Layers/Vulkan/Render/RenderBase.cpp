@@ -9,9 +9,11 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_temporal.h"
 #include "da_texture_stream.h"
+#include "Layers/Vulkan/Deferred/da_low_latency.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
+#include "da_item_pictures.h"
 #include "da_menu_frame.h"
 
 #       define USE_RENDERDOC
@@ -279,6 +281,7 @@ void CRenderBase::Begin()
     immediate.set_CullMode(CULL_CCW);
     Vertex.Flush();
     Index.Flush();
+    da_item_pictures_frame();
 }
 
 void CRenderBase::Clear()
@@ -314,6 +317,7 @@ void CRenderBase::End()
 void CRenderBase::OnFrameMarker(FrameMarker marker)
 {
     da_offload_frame_marker(marker);
+    da_low_latency_frame_marker(marker);
     da_streamline_frame_marker(marker);
 }
 

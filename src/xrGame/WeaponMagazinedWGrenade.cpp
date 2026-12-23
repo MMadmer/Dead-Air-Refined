@@ -285,6 +285,9 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
             E->g_fireParams(this, p1, d);
         }
         p1.set(get_LastFP2());
+        // the grenade leaves from where the launcher is held, not from where a wall has turned it
+        if (const attachable_hud_item* hud_item = HudItemData())
+            hud_item->m_obstacle.undo(p1);
 
         Fmatrix launch_matrix;
         launch_matrix.identity();

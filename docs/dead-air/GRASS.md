@@ -565,8 +565,8 @@ disorder; `tools/qa/water/grass_look.lua` shoots the stand, or pinned species, t
   stage (`seed_ramp`: *Calamagrostis* grey-green heading, purplish-brown at anthesis, bronze-tawny ripe,
   grey-tan weathered).
 - Translucent two-sided foliage in the free material codes 27-30 (`da_material_codes.h`): four
-  translucency steps, dithered so their mean is exact, resolved by TAA. `lmodel.h` adds the sun's
-  transmission through the blade (UE TwoSidedFoliage: wrapped back light, a fixed GGX lobe around the
+  translucency steps, dithered so their mean is exact, resolved by TAA. `lmodel.h` adds the sun's and,
+  since 1.7.0, every lamp's transmission through the blade (UE TwoSidedFoliage: wrapped back light, a fixed GGX lobe around the
   light direction, a warm tint), `hmodel.h` some sky through it; both sample the Oren-Nayar slice of the
   material LUT for codes 27-31 (`da_lut_z`), and code 31 (snow) gets `da_snow_light`. A leaf's cuticle reflects
   by Fresnel (`da_foliage_fresnel`, Schlick-like: 0.15 of the stock lobe face-on, all of it along the leaf

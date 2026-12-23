@@ -1,6 +1,8 @@
 #include "pch.hpp"
 #include "UITabControl.h"
 #include "UITabButton.h"
+#include "Static/UIPadGlyph.h"
+#include "Cursor/UICursor.h"
 
 bool operator==(const CUITabButton* btn, const shared_str& id)
 {
@@ -228,6 +230,22 @@ bool CUITabControl::SetNextActiveTab(bool next, bool loop)
             return false;
     }
     return true;
+}
+
+// The bumpers' signs at both ends of the row they turn, while the window takes the input: the PDA is read on the move too.
+void CUITabControl::Draw()
+{
+    inherited::Draw();
+    if (!UIPadGlyph::InUse() || !GetUICursor().IsVisible() || !GetAcceleratorsMode() || m_TabsArr.size() < 2)
+        return;
+
+    constexpr float size = 22.f;
+    const float aside = size * 0.7f * UI().get_current_kx();
+    Frect first, last;
+    m_TabsArr.front()->GetAbsoluteRect(first);
+    m_TabsArr.back()->GetAbsoluteRect(last);
+    UIPadGlyph::Draw(GetActionDik(kUI_TAB_PREV, 2), { first.x1 - aside, (first.y1 + first.y2) * 0.5f }, size);
+    UIPadGlyph::Draw(GetActionDik(kUI_TAB_NEXT, 2), { last.x2 + aside, (last.y1 + last.y2) * 0.5f }, size);
 }
 
 bool CUITabControl::OnKeyboardAction(int dik, EUIMessages keyboard_action)

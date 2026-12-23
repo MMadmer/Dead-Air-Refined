@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "light.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 
 namespace xray::render
 {
@@ -53,8 +54,48 @@ light::~light()
 // remove from Lights_LastFrame
 }
 
+// The file decides, not its name alone: a cookie a mod put in the place of the stock one stays the mod's.
+static TorchBeam stock_torch_beam(pcstr name)
+{
+    struct StockCookie
+    {
+        pcstr name;
+        TorchBeam beam;
+        u32 size;
+        u32 crc;
+    };
+    static constexpr StockCookie cookies[] = {
+        { "internal" DELIMITER "internal_light_torch_r2", TorchBeam::narrow, 65664, 0x6b97705c },
+        { "internal" DELIMITER "torch1", TorchBeam::wide, 87536, 0x06fae8cf },
+    };
+    for (const StockCookie& cookie : cookies)
+    {
+        if (xr_stricmp(name, cookie.name) != 0)
+            continue;
+        string_path fn;
+        if (!texture_resolve_name(name, fn, true))
+            return TorchBeam::none;
+        const CLocatorAPI::file* desc = FS.GetFileDesc(fn);
+        if (!desc || desc->size_real != cookie.size)
+            return TorchBeam::none;
+        // Only an archive's entry carries the sum of its contents.
+        u32 crc = desc->crc;
+        if (!crc)
+        {
+            if (IReader* file = FS.r_open(fn))
+            {
+                crc = crc32(file->pointer(), u32(file->length()));
+                FS.r_close(file);
+            }
+        }
+        return crc == cookie.crc ? cookie.beam : TorchBeam::none;
+    }
+    return TorchBeam::none;
+}
+
 void light::set_texture(LPCSTR name)
 {
+    beam = name ? stock_torch_beam(name) : TorchBeam::none;
     if (!name || !name[0])
     {
         // default shaders
@@ -63,7 +104,10 @@ void light::set_texture(LPCSTR name)
         projector.destroy();
         return;
     }
-    projector.create(name);
+    if (beam == TorchBeam::none)
+        projector.create(name);
+    else
+        projector.destroy();
 
 #pragma todo("Only shadowed spot implements projective texture")
     string256 temp;

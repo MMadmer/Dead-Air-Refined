@@ -16,6 +16,8 @@ struct 	v2p
 
 //////////////////////////////////////////////////////////////////////////////////////////
 uniform float4	MiddleGray;
+// The night vision's amplification: x - this frame's, y - against the one the previous exposure was made with.
+uniform float4	da_nv_gain;
 //////////////////////////////////////////////////////////////////////////////////////////
 //	perform 4x4 bilinear, 8x8p, the step (C)
 //	c):	8x8p	=> 1x1p		with exp
@@ -64,7 +66,8 @@ float4 main ( p_filter I ) : SV_Target
 	float	scale 		= MiddleGray.x / (result*MiddleGray.y + MiddleGray.z);	// final
 //	float  	scale_prev	= tex2D	(s_tonemap,I.tc0).x;
 	float  	scale_prev	= s_tonemap.Sample( smp_nofilter, I.Tex0 ).x;
-	float 	rvalue		= lerp	(scale_prev,scale,MiddleGray.w);
+	// The device's gain is of the exposure itself: switched, it works at once and only the scene is adapted to.
+	float 	rvalue		= lerp	(scale_prev*da_nv_gain.y,scale*da_nv_gain.x,MiddleGray.w);
 
 	// The clamp the stock shader meant to apply and never did: clamp() RETURNS its result, it
 	// does not write through its argument, so both lines above were computed and thrown away and
@@ -77,7 +80,7 @@ float4 main ( p_filter I ) : SV_Target
 	// "the screen dims when you walk up to a building". 0.7 is the scale at L = 1.61, so a
 	// normally lit scene never reaches the floor and a wall in the face can no longer crush the
 	// image. The top end is left where it was authored.
-	rvalue = clamp(rvalue, 0.7f, 20.0f);
+	rvalue = clamp(rvalue, 0.7f, 20.0f * da_nv_gain.x);
 
 	return 	rvalue		;
 

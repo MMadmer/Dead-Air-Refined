@@ -2,6 +2,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "da_gamepad_feedback.h"
 
 #include "Actor.h"
 #include "ActorEffector.h"
@@ -201,6 +202,7 @@ void CActor::on_weapon_shot_start(CWeapon* weapon)
     effector->SetRndSeed(GetShotRndSeed());
     effector->SetActor(this);
     effector->Shot(weapon);
+    GamepadFeel::Shot(*weapon);
 }
 
 void CActor::on_weapon_shot_update()

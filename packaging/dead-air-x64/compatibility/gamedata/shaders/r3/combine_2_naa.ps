@@ -25,14 +25,17 @@ uniform float4		da_gamma;
 #include "da_mblur.h"
 #include "da_bloom.h"
 #include "da_menu_blur.h"
+#include "da_local_exposure.h"
+#include "da_night_vision.h"
 #include "dof.h"
 #include "grain.h"
 #include "visor.h"
 // visordrops.h is the base game's: a fixed lattice of cells with a hash threshold, no clock and
 // no memory. What replaces it keeps a field of the water itself (da_visor_drops.ps) and this
 // header is the optics of looking through it.
-// The visor's water is laid over the toned frame (ACESFilm below).
-#define DA_VISOR_TONE(x) ACESFilm(x)
+// The visor's water is laid over the toned frame (ACESFilm below), through the night vision's tube while one is worn.
+float3 da_display_tone(float3 c) { return ACESFilm(da_nv0.x > 0.0f ? lerp(c, da_nv_phosphor(c), da_nv0.x) : c); }
+#define DA_VISOR_TONE(x) da_display_tone(x)
 #include "da_visor.h"
 
 // Contrast-adaptive sharpening after the native temporal pass, the way DOOM Eternal sharpens its TAA (AMD's RCAS):
@@ -146,6 +149,8 @@ c2_out main( v2p_aa_AA I )
 		- pos_decompression_params.xy;
 	const float uw_dist = depth * length( float3( uw_ray, 1.0h ) );
 
+	center = da_nv_uv(center);
+
 	float3 sceneColor = s_image.Sample(smp_rtlinear, center).rgb;
 #ifndef USE_MSAA
 	sceneColor = da_mblur_gather( s_image, center, sceneColor, I.Tex0 * da_mblur_size.xy );
@@ -190,8 +195,16 @@ c2_out main( v2p_aa_AA I )
 	[branch] if (da_menu_blur.x > 0.001f)
 		img = lerp(img, da_menu_blurred(s_image, center), da_menu_blur.x);
 
+	img = da_local_exposure(img, center);
+
 	// Before the tone curve, which rolls the halo off with the light it surrounds instead of clipping it.
-	img += glow;
+	[branch] if (da_nv0.x > 0.0f)
+	{
+		img = da_night_vision(img, glow, I.Tex0);
+		glow *= 1.0f - da_nv0.x;
+	}
+	else
+		img += glow;
 
 	img = ACESFilm(img);
 

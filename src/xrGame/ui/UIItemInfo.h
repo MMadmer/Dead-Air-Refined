@@ -3,6 +3,7 @@
 
 class CInventoryItem;
 class CUIStatic;
+class CUIItemIcon;
 class CUIScrollView;
 class CUIProgressBar;
 class CUIConditionParams;
@@ -76,5 +77,5 @@ public:
     CUIBoosterInfo* UIBoosterInfo;
 
     Fvector2 UIItemImageSize;
-    CUIStatic* UIItemImage;
+    CUIItemIcon* UIItemImage;
 };

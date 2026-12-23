@@ -76,7 +76,18 @@ void CGrenade::net_Destroy()
     CExplosive::net_Destroy();
 }
 
-void CGrenade::OnH_B_Independent(bool just_before_destroy) { inherited::OnH_B_Independent(just_before_destroy); }
+void CGrenade::OnH_B_Independent(bool just_before_destroy)
+{
+    inherited::OnH_B_Independent(just_before_destroy);
+
+    // The grenade in flight is an object of its own; the spent one in the hand is destroyed at the end of the throw.
+    // An owner who dies before that would drop it as a second grenade.
+    if (!just_before_destroy && m_thrown)
+    {
+        m_thrown = false;
+        DestroyObject();
+    }
+}
 void CGrenade::OnH_A_Independent()
 {
     m_dwGrenadeIndependencyTime = Level().timeServer();
@@ -266,6 +277,12 @@ void CGrenade::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
+    case eThrow:
+        // A long frame can step over the mark that releases the grenade.
+        if (m_motion_marks_available && !m_throw && H_Parent())
+            Throw();
+        inherited::OnAnimationEnd(state);
+        break;
     case eThrowEnd: SwitchState(eHidden); break;
     default: inherited::OnAnimationEnd(state);
     }

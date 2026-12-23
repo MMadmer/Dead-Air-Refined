@@ -410,7 +410,7 @@ public:
     //  virtual void                    load                    (IReader& r){inherited::load(r);}
     //  using inherited::load(IReader&);
 private:
-    u32 m_freeze_time;
+    u32 m_freeze_time{};
     static const u32 m_freeze_delta_time;
 #ifdef DEBUG // only for testing interpolation
     u32 m_last_update_time;
@@ -668,8 +668,8 @@ class CSE_ALifeStationaryMgun : public CSE_ALifeDynamicObjectVisual
     using inherited = CSE_ALifeDynamicObjectVisual;
 
 public:
-    bool m_bWorking;
-    Fvector m_destEnemyDir;
+    bool m_bWorking{};
+    Fvector m_destEnemyDir{};
 
     CSE_ALifeStationaryMgun(LPCSTR caSection);
     virtual ~CSE_ALifeStationaryMgun();

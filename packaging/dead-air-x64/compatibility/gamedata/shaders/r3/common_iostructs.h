@@ -361,6 +361,9 @@ struct v2p_bumped
 #endif
 	float4	hpos_cur	: TEXCOORD7;	// unjittered clip position, this frame
 	float4	hpos_prev	: TEXCOORD8;	// unjittered clip position, previous frame
+#ifdef DA_MODEL_WET
+	float3	bind		: TEXCOORD9;	// bind pose position (da_wet_model.h)
+#endif
 	float4	hpos	: SV_Position;
 };
 
@@ -383,6 +386,9 @@ struct p_bumped
 #endif
 	float4	hpos_cur	: TEXCOORD7;	// unjittered clip position, this frame
 	float4	hpos_prev	: TEXCOORD8;	// unjittered clip position, previous frame
+#ifdef DA_MODEL_WET
+	float3	bind		: TEXCOORD9;	// bind pose position (da_wet_model.h)
+#endif
 };
 ////////////////////////////////////////////////////////////////
 //	Defer flat
@@ -403,6 +409,9 @@ struct	v2p_flat
 #endif
 	float4	hpos_cur	: TEXCOORD7;	// unjittered clip position, this frame
 	float4	hpos_prev	: TEXCOORD8;	// unjittered clip position, previous frame
+#ifdef DA_MODEL_WET
+	float3	bind		: TEXCOORD9;	// bind pose position (da_wet_model.h)
+#endif
 	float4	hpos	: SV_Position;
 };
 
@@ -423,6 +432,9 @@ struct	p_flat
 #endif
 	float4	hpos_cur	: TEXCOORD7;	// unjittered clip position, this frame
 	float4	hpos_prev	: TEXCOORD8;	// unjittered clip position, previous frame
+#ifdef DA_MODEL_WET
+	float3	bind		: TEXCOORD9;	// bind pose position (da_wet_model.h)
+#endif
 };
 
 ////////////////////////////////////////////////////////////////

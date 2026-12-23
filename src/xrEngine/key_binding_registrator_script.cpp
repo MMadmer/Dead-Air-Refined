@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "xr_level_controller.h"
+#include "xr_input.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -13,6 +14,9 @@ void key_binding_registrator::script_register(lua_State* luaState)
     using namespace luabind;
     module(luaState)
     [
+        // What the player holds is a gamepad; the motors (0..1, seconds) and the light of it (seconds).
+        def("gamepad_in_use", +[] { return pInput->IsCurrentInputTypeController(); }),
+        def("gamepad_rumble", +[](float low, float high, float seconds) { pInput->Feedback(CInput::FeedbackController, low, high, seconds); }),
         def("dik_to_bind", +[](int dik) -> int { return GetBindedAction(dik); }),
         def("dik_to_bind", +[](int dik, int ctx) -> int { return GetBindedAction(dik, (EKeyContext)ctx); }),
         def("bind_to_dik", +[](int action) { return GetActionDik((EGameActions)action);}),
@@ -24,7 +28,8 @@ void key_binding_registrator::script_register(lua_State* luaState)
                 value("undefined",                  int(EKeyContext::Undefined)),
                 value("ui",                         int(EKeyContext::UI)),
                 value("pda",                        int(EKeyContext::PDA)),
-                value("talk",                       int(EKeyContext::Talk))
+                value("talk",                       int(EKeyContext::Talk)),
+                value("aim",                        int(EKeyContext::Aim))
             ],
 
         class_<EnumGameActions>("key_bindings")
@@ -212,7 +217,18 @@ void key_binding_registrator::script_register(lua_State* luaState)
                 value("kTALK_SWITCH_TO_TRADE",      int(kTALK_SWITCH_TO_TRADE)),
                 value("kTALK_LOG_SCROLL",           int(kTALK_LOG_SCROLL)),
                 value("kTALK_LOG_SCROLL_UP",        int(kTALK_LOG_SCROLL_UP)),
-                value("kTALK_LOG_SCROLL_DOWN",      int(kTALK_LOG_SCROLL_DOWN))
+                value("kTALK_LOG_SCROLL_DOWN",      int(kTALK_LOG_SCROLL_DOWN)),
+
+                value("kWEAPON_WHEEL",              int(kWEAPON_WHEEL)),
+
+                // While aiming with a gamepad:
+                value("kAIM_LEAN_LEFT",             int(kAIM_LEAN_LEFT)),
+                value("kAIM_LEAN_RIGHT",            int(kAIM_LEAN_RIGHT)),
+                value("kAIM_ZOOM_IN",               int(kAIM_ZOOM_IN)),
+                value("kAIM_ZOOM_OUT",              int(kAIM_ZOOM_OUT)),
+                value("kAIM_FIREMODE",              int(kAIM_FIREMODE)),
+                value("kAIM_WPN_FUNC",              int(kAIM_WPN_FUNC)),
+                value("kAIM_WPN_NEXT",              int(kAIM_WPN_NEXT))
             ],
 
         class_<KeyBindingRegistrator>("DIK_keys")

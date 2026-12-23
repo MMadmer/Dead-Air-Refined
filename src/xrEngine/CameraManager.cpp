@@ -63,6 +63,9 @@ CCameraManager::~CCameraManager()
     for (auto it = m_EffectorsCam.begin(); it != m_EffectorsCam.end(); ++it)
         xr_delete(*it);
 
+    for (auto& effector : m_EffectorsCam_added_deffered)
+        xr_delete(effector);
+
     for (auto it = m_EffectorsPP.begin(); it != m_EffectorsPP.end(); ++it)
         xr_delete(*it);
 }

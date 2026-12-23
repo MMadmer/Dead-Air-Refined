@@ -382,7 +382,7 @@ void CBurer::UpdateGraviObject()
     for (u32 i = 0; i < m_nearest.size(); i++)
     {
         CPhysicsShellHolder* obj = smart_cast<CPhysicsShellHolder*>(m_nearest[i]);
-        if (!obj || !obj->m_pPhysicsShell)
+        if (!obj || !obj->m_pPhysicsShell || is_quest_item(obj))
             continue;
 
         Fvector dir;

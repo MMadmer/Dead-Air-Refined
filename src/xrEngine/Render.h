@@ -360,11 +360,11 @@ public:
     virtual RenderContext GetCurrentContext() const = 0;
     virtual void MakeContextCurrent(RenderContext context) = 0;
 
-    // Latency markers of the frame loop (NVIDIA Reflex and PC latency stats through Streamline),
+    // Latency markers of the frame loop (NVIDIA Reflex, PC latency stats, AMD Anti-Lag),
     // sent in this order every frame; a renderer without a use for them ignores the calls.
     enum class FrameMarker : u32
     {
-        FrameStart, // before input and simulation: Reflex paces the frame here
+        FrameStart, // before input and simulation: the low latency mode paces the frame here
         SimulationStart,
         SimulationEnd,
         RenderSubmitStart,

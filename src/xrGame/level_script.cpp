@@ -42,6 +42,7 @@
 #include "raypick.h"
 #include "player_hud.h"
 #include "da_script_cam.h"
+#include "da_gamepad_feedback.h"
 #include "xrPhysics/console_vars.h"
 #include "xrUICore/ui_defs.h"
 #include "ui/UIMainIngameWnd.h"
@@ -788,6 +789,36 @@ void iterate_online_objects(luabind::functor<bool> functor)
     }
 }
 
+// The online objects a shape touches, found through the spatial index and not one by one; the functor stops the walk
+// by returning true, as in iterate_online_objects. What lies in an inventory is in no place and is not among them.
+static void iterate_objects(xr_vector<ISpatial*>& found, const luabind::functor<bool>& functor)
+{
+    xr_vector<u16> ids;
+    ids.reserve(found.size());
+    for (ISpatial* spatial : found)
+        if (IGameObject* object = spatial->dcast_GameObject(); object && !object->getDestroy())
+            ids.push_back(object->ID());
+    // By id: the functor may do anything to the world.
+    for (const u16 id : ids)
+        if (IGameObject* object = Level().Objects.net_Find(id); object && functor(object->lua_game_object()))
+            return;
+}
+
+void iterate_objects_in_sphere(const Fvector& center, float radius, luabind::functor<bool> functor)
+{
+    xr_vector<ISpatial*> found;
+    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, u32(-1), center, radius);
+    iterate_objects(found, functor);
+}
+
+// Along the axes of the world.
+void iterate_objects_in_box(const Fvector& center, const Fvector& half_size, luabind::functor<bool> functor)
+{
+    xr_vector<ISpatial*> found;
+    g_pGamePersistent->SpatialSpace.q_box(found, 0, u32(-1), center, half_size);
+    iterate_objects(found, functor);
+}
+
 // KD: raypick
 bool ray_pick(const Fvector& start, const Fvector& dir, float range,
               collide::rq_target tgt, script_rq_result& script_R,
@@ -1059,6 +1090,9 @@ void CLevel::script_register(lua_State* luaState)
         //Alundaio: END
 
         def("iterate_online_objects", &iterate_online_objects),
+        def("gamepad_light", &GamepadFeel::HoldLight),
+        def("iterate_objects_in_sphere", &iterate_objects_in_sphere),
+        def("iterate_objects_in_box", &iterate_objects_in_box),
         // obsolete\deprecated
         def("object_by_id", get_object_by_id),
         def("debug_object", get_object_by_name),

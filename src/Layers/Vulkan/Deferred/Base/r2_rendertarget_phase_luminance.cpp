@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "xrEngine/NightVision.h"
+
 namespace xray::render
 {
 namespace phase_luminance
@@ -171,6 +173,9 @@ void CRenderTarget::phase_luminance()
         RCache.set_Element(s_luminance->E[2]);
         RCache.set_Geometry(g_bloom_filter);
         RCache.set_c("MiddleGray", _result.x, _result.y, _result.z, f_luminance_adapt);
+        const float nv_gain = g_night_vision.Current().gain;
+        RCache.set_c("da_nv_gain", nv_gain, nv_gain / m_nv_gain, 0.f, 0.f);
+        m_nv_gain = nv_gain;
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 

@@ -235,6 +235,7 @@ public:
     float o_hemi;
     float o_hemi_cube[/*CROS_impl::NUM_FACES*/6];
     float o_sun;
+    float o_wet{}; // the rain on the object (CROS_impl::get_wet)
 
     void apply_lmaterial();
 

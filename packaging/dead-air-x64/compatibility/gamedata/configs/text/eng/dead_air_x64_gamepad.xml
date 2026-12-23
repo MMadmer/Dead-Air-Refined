@@ -1,0 +1,439 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_wheel_main">
+        <text>Main weapon</text>
+    </string>
+    <string id="st_wheel_second">
+        <text>Second weapon</text>
+    </string>
+    <string id="st_wheel_sidearm">
+        <text>Sidearm</text>
+    </string>
+    <string id="st_wheel_grenade">
+        <text>Grenades</text>
+    </string>
+    <string id="st_wheel_bolt">
+        <text>Bolt</text>
+    </string>
+    <string id="st_wheel_detector">
+        <text>Detector</text>
+    </string>
+    <string id="st_wheel_night_vision">
+        <text>Night vision device</text>
+    </string>
+    <string id="st_wheel_torch">
+        <text>Flashlight</text>
+    </string>
+    <string id="st_wheel_binoculars">
+        <text>Binoculars</text>
+    </string>
+    <string id="st_wheel_knife">
+        <text>Knife</text>
+    </string>
+    <string id="st_wheel_empty">
+        <text>Empty</text>
+    </string>
+    <string id="st_pad_select">
+        <text>Select</text>
+    </string>
+    <string id="st_pad_back">
+        <text>Back</text>
+    </string>
+    <string id="st_pad_actions">
+        <text>Actions</text>
+    </string>
+    <string id="st_pad_use">
+        <text>Use / equip</text>
+    </string>
+    <string id="st_pad_drag">
+        <text>Move</text>
+    </string>
+    <string id="st_pad_scroll">
+        <text>Scroll</text>
+    </string>
+    <string id="st_pad_zoom_in">
+        <text>Zoom in</text>
+    </string>
+    <string id="st_pad_zoom_out">
+        <text>Zoom out</text>
+    </string>
+    <string id="st_pad_map">
+        <text>Move the map</text>
+    </string>
+    <string id="st_pad_trade">
+        <text>Trade</text>
+    </string>
+    <string id="st_pad_leave">
+        <text>Leave</text>
+    </string>
+    <string id="st_pad_drop">
+        <text>Drop</text>
+    </string>
+    <string id="st_pad_deal">
+        <text>Trade</text>
+    </string>
+    <string id="st_pad_take_all">
+        <text>Take all</text>
+    </string>
+    <string id="st_pad_upgrade">
+        <text>Install</text>
+    </string>
+    <string id="st_pad_write">
+        <text>Type</text>
+    </string>
+    <string id="st_pad_erase">
+        <text>Erase</text>
+    </string>
+    <string id="st_pad_space">
+        <text>Space</text>
+    </string>
+    <string id="st_pad_case">
+        <text>Case</text>
+    </string>
+    <string id="st_pad_alphabet">
+        <text>Alphabet</text>
+    </string>
+    <string id="st_pad_done">
+        <text>Done</text>
+    </string>
+    <string id="ui_mm_grp_gamepad">
+        <text>Gamepad</text>
+    </string>
+    <string id="ui_mm_gamepad_key">
+        <text>Gamepad</text>
+    </string>
+    <string id="ui_mm_pad_look_x">
+        <text>Horizontal speed</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_look_x">
+        <text>How fast the stick turns the camera left and right, in degrees a second at full push.</text>
+    </string>
+    <string id="ui_mm_pad_look_y">
+        <text>Vertical speed</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_look_y">
+        <text>How fast the stick turns the camera up and down, in degrees a second at full push.</text>
+    </string>
+    <string id="ui_mm_pad_aim_look">
+        <text>Speed while aiming</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_aim_look">
+        <text>Multiplier of the camera speed while aiming down sights.</text>
+    </string>
+    <string id="ui_mm_pad_deadzone">
+        <text>Stick dead zone</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_deadzone">
+        <text>How far a stick moves from its centre before it responds. Raise it if the camera drifts by itself.</text>
+    </string>
+    <string id="ui_mm_pad_curve">
+        <text>Response curve</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_curve">
+        <text>1 is a linear response. Higher values make small movements of the stick more precise.</text>
+    </string>
+    <string id="ui_mm_pad_invert_x">
+        <text>Invert horizontal axis</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_invert_x">
+        <text>Pushing the stick to the left turns the camera to the right.</text>
+    </string>
+    <string id="ui_mm_pad_invert_y">
+        <text>Invert vertical axis</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_invert_y">
+        <text>Pushing the stick forward lowers the camera.</text>
+    </string>
+    <string id="ui_mm_pad_assist">
+        <text>Aim assist</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_assist">
+        <text>Light slows the camera down over a target. Full also turns the weapon towards the nearest target when aiming starts. Works with a gamepad only.</text>
+    </string>
+    <string id="ui_mm_pad_gyro">
+        <text>Gyroscope</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_gyro">
+        <text>Turns the camera by tilting the gamepad. Requires a gamepad with a gyroscope.</text>
+    </string>
+    <string id="ui_mm_pad_gyro_sens">
+        <text>Gyroscope sensitivity</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_gyro_sens">
+        <text>How far the camera turns for the same turn of the gamepad. At 1 the angles are equal.</text>
+    </string>
+    <string id="ui_mm_pad_vibration">
+        <text>Vibration</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_vibration">
+        <text>Strength of the vibration. 0 turns it off.</text>
+    </string>
+    <string id="ui_mm_pad_triggers">
+        <text>Adaptive triggers</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_triggers">
+        <text>Resistance and recoil of the triggers that match the weapon in hand. Requires a DualSense gamepad.</text>
+    </string>
+    <string id="ui_mm_pad_light">
+        <text>Light bar</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_light">
+        <text>The light bar of the gamepad shows the health of the character. Requires a gamepad with a light bar.</text>
+    </string>
+    <string id="ui_mm_pad_glyphs">
+        <text>Button icons</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_glyphs">
+        <text>Which gamepad the button prompts are drawn for. Automatic follows the connected gamepad.</text>
+    </string>
+    <string id="st_opt_gyro_aiming">
+        <text>While aiming</text>
+    </string>
+    <string id="st_opt_gyro_always">
+        <text>Always</text>
+    </string>
+    <string id="st_opt_glyphs_auto">
+        <text>Automatic</text>
+    </string>
+    <string id="st_opt_glyphs_xbox">
+        <text>Xbox</text>
+    </string>
+    <string id="st_opt_glyphs_playstation">
+        <text>PlayStation</text>
+    </string>
+    <string id="st_opt_glyphs_nintendo">
+        <text>Nintendo</text>
+    </string>
+    <string id="st_opt_assist_off">
+        <text>Off</text>
+    </string>
+    <string id="st_opt_assist_light">
+        <text>Light</text>
+    </string>
+    <string id="st_opt_assist_full">
+        <text>Full</text>
+    </string>
+    <string id="kb_grp_aiming">
+        <text>While aiming</text>
+    </string>
+    <string id="kb_crouch_toggle">
+        <text>Toggle crouch</text>
+    </string>
+    <string id="kb_crouch_toggle_hint">
+        <text>Crouches with one press and stands up with another.</text>
+    </string>
+    <string id="kb_move_around">
+        <text>Movement</text>
+    </string>
+    <string id="kb_move_around_hint">
+        <text>The stick that moves the character.</text>
+    </string>
+    <string id="kb_look_around">
+        <text>Camera</text>
+    </string>
+    <string id="kb_look_around_hint">
+        <text>The stick that turns the camera.</text>
+    </string>
+    <string id="kb_weapon_wheel">
+        <text>Weapon wheel</text>
+    </string>
+    <string id="kb_weapon_wheel_hint">
+        <text>Hold to choose a weapon or a device from the wheel. A tap returns the previous weapon.</text>
+    </string>
+    <string id="kb_aim_lean_left">
+        <text>Lean left</text>
+    </string>
+    <string id="kb_aim_lean_left_hint">
+        <text>Leans to the left while aiming.</text>
+    </string>
+    <string id="kb_aim_lean_right">
+        <text>Lean right</text>
+    </string>
+    <string id="kb_aim_lean_right_hint">
+        <text>Leans to the right while aiming.</text>
+    </string>
+    <string id="kb_aim_zoom_in">
+        <text>Increase magnification</text>
+    </string>
+    <string id="kb_aim_zoom_in_hint">
+        <text>Increases the magnification of the scope.</text>
+    </string>
+    <string id="kb_aim_zoom_out">
+        <text>Decrease magnification</text>
+    </string>
+    <string id="kb_aim_zoom_out_hint">
+        <text>Decreases the magnification of the scope.</text>
+    </string>
+    <string id="kb_aim_firemode">
+        <text>Fire mode</text>
+    </string>
+    <string id="kb_aim_firemode_hint">
+        <text>Switches the fire mode while aiming.</text>
+    </string>
+    <string id="kb_aim_wpn_func">
+        <text>Alternative fire</text>
+    </string>
+    <string id="kb_aim_wpn_func_hint">
+        <text>Switches to the grenade launcher and back while aiming.</text>
+    </string>
+    <string id="kb_aim_wpn_next">
+        <text>Ammunition type</text>
+    </string>
+    <string id="kb_aim_wpn_next_hint">
+        <text>Switches the ammunition type while aiming.</text>
+    </string>
+    <!-- The buttons as the gamepad in use names them: Xbox, PlayStation (ps), Nintendo (nx). -->
+    <string id="st_key_gpA">
+        <text>A</text>
+    </string>
+    <string id="st_key_ps_gpA">
+        <text>Cross</text>
+    </string>
+    <string id="st_key_nx_gpA">
+        <text>B</text>
+    </string>
+    <string id="st_key_gpB">
+        <text>B</text>
+    </string>
+    <string id="st_key_ps_gpB">
+        <text>Circle</text>
+    </string>
+    <string id="st_key_nx_gpB">
+        <text>A</text>
+    </string>
+    <string id="st_key_gpX">
+        <text>X</text>
+    </string>
+    <string id="st_key_ps_gpX">
+        <text>Square</text>
+    </string>
+    <string id="st_key_nx_gpX">
+        <text>Y</text>
+    </string>
+    <string id="st_key_gpY">
+        <text>Y</text>
+    </string>
+    <string id="st_key_ps_gpY">
+        <text>Triangle</text>
+    </string>
+    <string id="st_key_nx_gpY">
+        <text>X</text>
+    </string>
+    <string id="st_key_gpBACK">
+        <text>View</text>
+    </string>
+    <string id="st_key_ps_gpBACK">
+        <text>Create</text>
+    </string>
+    <string id="st_key_nx_gpBACK">
+        <text>Minus</text>
+    </string>
+    <string id="st_key_gpSTART">
+        <text>Menu</text>
+    </string>
+    <string id="st_key_ps_gpSTART">
+        <text>Options</text>
+    </string>
+    <string id="st_key_nx_gpSTART">
+        <text>Plus</text>
+    </string>
+    <string id="st_key_gpLEFT_STICK">
+        <text>LS</text>
+    </string>
+    <string id="st_key_ps_gpLEFT_STICK">
+        <text>L3</text>
+    </string>
+    <string id="st_key_nx_gpLEFT_STICK">
+        <text>Left stick (press)</text>
+    </string>
+    <string id="st_key_gpRIGHT_STICK">
+        <text>RS</text>
+    </string>
+    <string id="st_key_ps_gpRIGHT_STICK">
+        <text>R3</text>
+    </string>
+    <string id="st_key_nx_gpRIGHT_STICK">
+        <text>Right stick (press)</text>
+    </string>
+    <string id="st_key_gpLEFT_SHOULDER">
+        <text>LB</text>
+    </string>
+    <string id="st_key_ps_gpLEFT_SHOULDER">
+        <text>L1</text>
+    </string>
+    <string id="st_key_nx_gpLEFT_SHOULDER">
+        <text>L</text>
+    </string>
+    <string id="st_key_gpRIGHT_SHOULDER">
+        <text>RB</text>
+    </string>
+    <string id="st_key_ps_gpRIGHT_SHOULDER">
+        <text>R1</text>
+    </string>
+    <string id="st_key_nx_gpRIGHT_SHOULDER">
+        <text>R</text>
+    </string>
+    <string id="st_key_gpAXIS_TRIGGER_LEFT">
+        <text>LT</text>
+    </string>
+    <string id="st_key_ps_gpAXIS_TRIGGER_LEFT">
+        <text>L2</text>
+    </string>
+    <string id="st_key_nx_gpAXIS_TRIGGER_LEFT">
+        <text>ZL</text>
+    </string>
+    <string id="st_key_gpAXIS_TRIGGER_RIGHT">
+        <text>RT</text>
+    </string>
+    <string id="st_key_ps_gpAXIS_TRIGGER_RIGHT">
+        <text>R2</text>
+    </string>
+    <string id="st_key_nx_gpAXIS_TRIGGER_RIGHT">
+        <text>ZR</text>
+    </string>
+    <string id="st_key_gpDPAD_UP">
+        <text>D-pad up</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_UP">
+        <text>Up button</text>
+    </string>
+    <string id="st_key_gpDPAD_DOWN">
+        <text>D-pad down</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_DOWN">
+        <text>Down button</text>
+    </string>
+    <string id="st_key_gpDPAD_LEFT">
+        <text>D-pad left</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_LEFT">
+        <text>Left button</text>
+    </string>
+    <string id="st_key_gpDPAD_RIGHT">
+        <text>D-pad right</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_RIGHT">
+        <text>Right button</text>
+    </string>
+    <string id="st_key_gpAXIS_LEFT">
+        <text>Left stick</text>
+    </string>
+    <string id="st_key_gpAXIS_RIGHT">
+        <text>Right stick</text>
+    </string>
+    <string id="st_key_gpTOUCHPAD">
+        <text>Touchpad</text>
+    </string>
+    <string id="st_key_gpPADDLE_P1">
+        <text>Paddle P1</text>
+    </string>
+    <string id="st_key_gpPADDLE_P2">
+        <text>Paddle P2</text>
+    </string>
+    <string id="st_key_gpPADDLE_P3">
+        <text>Paddle P3</text>
+    </string>
+    <string id="st_key_gpPADDLE_P4">
+        <text>Paddle P4</text>
+    </string>
+</string_table>

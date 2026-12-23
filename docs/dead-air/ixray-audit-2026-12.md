@@ -8,6 +8,15 @@ their diffs, with the donor's 1.4 release list and modder documentation beside t
 This is reading only: nothing was built, started or measured. An effect on the player is what the code implies unless a line
 says otherwise, and each defect is to be confirmed before its fix.
 
+## What became of it
+
+All of this went into 1.7.0, with code of our own: the defects of the areas Render, Core and Game and of the scripts; weapons
+that give way at a wall, the torch's beam and motion, Reflex and Anti-Lag without frame generation, cells that read their layout
+once, helicopters moved between simulation steps, ricochet sounds, quest items safe from telekinesis, covers for the AI measured
+by the editor; night vision by a shader, wet clothing and weapons, 3D pictures of items, and the gamepad in full (`MODDING.md`,
+"The gamepad": the wheel, aim assist, DualSense, the windows, the keyboard on the screen). The entries below describe the state
+before that.
+
 ## Checked twice
 
 These were read a second time in our source, apart from the area reports, and the faulty lines are there:
@@ -44,6 +53,7 @@ General finding: most of the donor's renderer work of this period is a render-gr
 ### A. Take (high value)
 
 #### A1. The flashlight as a real beam
+- **Done in 1.7.0** with code of our own: `LIGHT_VOLUMES.md`, section 7 (the beam, the light through foliage), `MODDING.md`, "The torch" (the motion). The rest of this entry describes the state before.
 - Donor: 6a54060fc8. `src/xrGame/FlashlightBeam.cpp/.h`, `gamedata/shaders/d3d11/light_beam.hlsli`, `accum_base.ps.hlsl`, `r4_rendertarget_accum_spot.cpp`.
 - What it does, three independent parts:
   1. A procedural profile computed in the light's shader: hot core, beam, spill, faint ring, warm edge, with per-item keys (`beam_core_size`, `beam_size`, `beam_edge_softness`, `beam_spill`, `beam_core_gain`, `beam_ring`, `beam_intensity`, `beam_edge_warmth`, `beam_reference_distance`, `beam_near_boost_max`; read in `FlashlightBeam.cpp:30-40`).
@@ -56,6 +66,7 @@ General finding: most of the donor's renderer work of this period is a render-gr
 - Confidence: verified in both codebases; the gain in the picture is a judgement.
 
 #### A2. Low latency mode without frame generation (Reflex), and the same for AMD
+- **Done in 1.7.0**: `VULKAN_RENDERER.md`, section 9. The rest of this entry describes the state before.
 - Donor: 6089306fec, `src/xrRHI/Drivers/AMDAntiLag.cpp`, `src/xrRHI/RHI.cpp:100-117`: Anti-Lag 2 is updated every frame, independent of frame generation.
 - Ours: Reflex is loaded and wired completely. `slReflexSleep` is already called every frame (`D\da_streamline.cpp:900-901`) and the markers are sent, but the mode is `eOff` (`D\da_streamline.cpp:515`) unless DLSS frame generation runs: the only call that turns it on is `D\da_framegen_dlss_vk.cpp:226`. There is no console command and no option. For AMD there is nothing (grep for `anti_lag` is empty).
 - Benefit: with the GPU as the limit, which is the normal state at 1440p with ray tracing, the queue of frames before the GPU is removed and the mouse answers sooner. The size of the gain is not measured.
@@ -197,7 +208,7 @@ Confidence words: **read in both** = the defect or absence is visible in our sou
 |---|---|---|---|
 | Level path search on a thread of its own with an access-mask snapshot | `91d54c0dd`, final `src/xrGame/level_path_builder.cpp`, `LevelPathSearch.*` | `src/xrGame/level_path_builder.h`: `Device.add_to_seq_parallel`, joined within the frame | Days; answers arrive frames later, NPC behaviour risk; not measured |
 | Crash dump written by a helper process, stack guarantee | `5c9043933`, `src/xrCrashDumpHelper` | In-process on the crashed thread (`src/xrCore/Debug/CrashReport.cpp:650-690`); no `SetThreadStackGuarantee` in `src` | A day (our own program with a switch may be the helper); the guarantee alone is minutes. That stack overflows leave no report is reasoned |
-| AMD Anti-Lag | `6089306fe` (DX11 SDK) | Reflex only (`src/xrEngine/device.cpp:301`, `Layers/Vulkan/Deferred/da_streamline.cpp:483-487`) | A day through `VK_AMD_anti_lag`; the donor code itself is not usable; not measured |
+| AMD Anti-Lag (done in 1.7.0, A2) | `6089306fe` (DX11 SDK) | Reflex only (`src/xrEngine/device.cpp:301`, `Layers/Vulkan/Deferred/da_streamline.cpp:483-487`) | A day through `VK_AMD_anti_lag`; the donor code itself is not usable; not measured |
 | DualSense adaptive triggers and light bar | `b6a7074ec`, `63d708e78`, `b2ac34e79`, `7a53647cc`, `1926953f9`, `6ac2a1bef`, `c59be5376`; `src/xrEngine/GamepadService.cpp` | Gyro, touchpad, rumble, trigger rumble (`src/xrEngine/xr_input.cpp:123, 393, 809, 819`); no `SDL_SendGamepadEffect`, no LED | A day; optional row in the options |
 | UI cursor with the Windows pointer speed and curve | `495d1ac77` (`SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE` while the cursor shows) | `src/xrUICore/Cursor/UICursor.cpp:134-141`: one pixel per raw count; equals the desktop pointer only at the default Windows speed without acceleration | Hours; the motion becomes fractional, so the remainder must be carried (`xr_input.cpp:238` truncates) |
 | Script binder errors with section, id and logic scheme | `2cac4d225` | `src/xrGame/script_binder.cpp:32-57` logs name and reason | Hours; better reports |

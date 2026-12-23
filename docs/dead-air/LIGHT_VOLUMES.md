@@ -80,9 +80,35 @@ nine batches walked every tile: 0.6 ms more GPU than the stock lights.
 ## 6. Mods and what went
 
 The stock accumulation shaders (`accum_spot_*`, `accum_omni_*`, `accum_base.ps`) light nothing on these renderers:
-`da_light_volume.ps` shades every lamp. A lamp's projector texture (`spot_texture`) still applies. Gone from these
+`da_light_volume.ps` shades every lamp. A lamp's projector texture (`spot_texture`) still applies, but for the two
+stock torch cookies (section 7). Gone from these
 renderers with the stock path: its spot and point blenders and shaders (`s_accum_spot`, `s_accum_point`, a lamp's
 `s_spot` / `s_point`, which `set_texture` compiled per projector), `accum_spot` / `accum_point`, the translucent shadow
 fill (`phase_smap_spot_tsh`: the volumes read no translucency, the translucent casters write their depth like the
 rest), the overlay's `accum_base.ps` and `accum_omni_unshadowed.ps`. The torch's warmup takes its projector texture
 and its volumetric shaders.
+
+## 7. The beam of a torch (1.7.0, `r3\da_torch_beam.h`)
+
+The stock torches shone through a cookie of 256 texels, which a cone of 50 to 90 degrees stretches over half the
+screen: texels, bands and a ragged rim at 1440p. Their beam is computed in the shader now, from the angle to its axis.
+
+- **Shape.** With `q` the squared tangent of the angle over that of the half cone (0 on the axis, 1 at the cone's edge):
+  a hot spot `1 / (1 + k q^2)`, the spill of the reflector round it, rings of 0.017 (4 to 9 % of the spill: a trace on a
+  flat wall), and a smooth edge over the outer part of the cone. The narrow shape (`internal\internal_light_torch_r2`,
+  the torch's own) and the wide one (`internal\torch1`, the hand lamps of `xr_actor.script`) carry the light of the
+  cookies they replace: the middle 0.94 and 0.97 of the light's colour, the mean over the projected frame 0.19 and 0.35
+  against the cookies' 0.19 and 0.33 to 0.41. The colour, the range, the cone and the falloff stay the lamp's own.
+- **Which lamps.** `light::set_texture` decides by the texture's name and by its file (size and checksum): only the two
+  stock files are computed. A mod's own `spot_texture`, or its file in the place of a stock one, is projected as before.
+  The torches of other characters use the same cookies and get the same beam.
+- **Where.** The light volumes (`DA_LV_BEAM`, `DA_LV_BEAM_WIDE`: surfaces, wet ground, snow, the weapon in the hands),
+  the volumetric slices (`da_volumetric_beam`), the froxels' torch (`VOLUMETRIC_LIGHT.md`, section 3), the lit
+  particles, the rain and the snowflakes (`LIT_PARTICLES.md`), and the lamps at the hits of the traced rays
+  (`rt_lamp_light`). The last three took a cone without the cookie's pattern: a bounce or a raindrop at the edge of the
+  beam was as bright as one in its middle.
+- **Cost.** 25 arithmetic instructions, 27 with the choice of the shape, no fetch and no shader variant, in place of
+  the texture's transform, an 11-way switch and a filtered read with gradients.
+
+A leaf or a blade lets a lamp's light through as it does the sun's (`plight_local`, `da_foliage_transmission`); one lit
+from behind takes its shadow on the lamp's side, or it would shadow the light it lets through.

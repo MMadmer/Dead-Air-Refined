@@ -213,6 +213,16 @@ game_action actions[] =
     { "wpn_8",                  kWPN_8 },
     { "debug_menu",             kDEBUG_MENU },
 
+    { "weapon_wheel",           kWEAPON_WHEEL },
+
+    { "aim_lean_left",          kAIM_LEAN_LEFT, EKeyContext::Aim },
+    { "aim_lean_right",         kAIM_LEAN_RIGHT, EKeyContext::Aim },
+    { "aim_zoom_in",            kAIM_ZOOM_IN, EKeyContext::Aim },
+    { "aim_zoom_out",           kAIM_ZOOM_OUT, EKeyContext::Aim },
+    { "aim_firemode",           kAIM_FIREMODE, EKeyContext::Aim },
+    { "aim_wpn_func",           kAIM_WPN_FUNC, EKeyContext::Aim },
+    { "aim_wpn_next",           kAIM_WPN_NEXT, EKeyContext::Aim },
+
     { nullptr,                  kLASTACTION }
 };
 
@@ -622,12 +632,24 @@ static void RemapKeys()
         {
             // What no keyboard layout names (mouse and gamepad buttons): the short name the text
             // files give (st_key_mouse1 is "LMB" in English), the table's English one otherwise.
-            string64 id;
-            xr_sprintf(id, "st_key_%s", kb.key_name);
-            const shared_str local = StringTable().translate(id);
-            if (local.size() && xr_strcmp(local.c_str(), id) != 0)
+            // A gamepad's button goes by what is printed on the gamepad in use: st_key_ps_gpA, st_key_nx_gpA.
+            const auto named = [&kb](pcstr maker)
+            {
+                string64 id;
+                xr_sprintf(id, "st_key_%s%s", maker, kb.key_name);
+                const shared_str local = StringTable().translate(id);
+                if (!local.size() || xr_strcmp(local.c_str(), id) == 0)
+                    return false;
                 kb.key_local_name = local.c_str();
-            else if (kb.key_local_name.empty())
+                return true;
+            };
+            pcstr maker = "";
+            if (kb.dik > XR_CONTROLLER_BUTTON_INVALID)
+            {
+                const auto family = pInput->GetGamepadFamily();
+                maker = family == GamepadFamily::PlayStation ? "ps_" : family == GamepadFamily::Nintendo ? "nx_" : "";
+            }
+            if (!(maker[0] && named(maker)) && !named("") && kb.key_local_name.empty())
                 kb.key_local_name = kb.key_name;
         }
 
@@ -810,6 +832,21 @@ pcstr GetActionBinding(EGameActions action)
     }
 }
 
+EGameActions PlainAction(EGameActions action)
+{
+    switch (action)
+    {
+    case kAIM_LEAN_LEFT: return kL_LOOKOUT;
+    case kAIM_LEAN_RIGHT: return kR_LOOKOUT;
+    case kAIM_ZOOM_IN: return kWPN_ZOOM_INC;
+    case kAIM_ZOOM_OUT: return kWPN_ZOOM_DEC;
+    case kAIM_FIREMODE: return kWPN_FIREMODE_NEXT;
+    case kAIM_WPN_FUNC: return kWPN_FUNC;
+    case kAIM_WPN_NEXT: return kWPN_NEXT;
+    default: return action;
+    }
+}
+
 static class KeyMapWatcher final : public pureKeyMapChanged
 {
 public:
@@ -842,6 +879,25 @@ static bool HoldsChosenKey(const key_binding& binding, int idx, const keyboard_k
     return std::find(std::begin(binding.m_keyboard), std::end(binding.m_keyboard), keyboard) != std::end(binding.m_keyboard) &&
         std::find(std::begin(defaults), std::end(defaults), keyboard) == std::end(defaults);
 }
+
+// The gamepad's buttons moved in 1.7.0. A settings file of before it names every button where it lay then: those lines
+// are the old default and not a choice of the player's. A file of now says so before its gamepad lines.
+static bool g_new_gamepad_layout = false;
+
+static bool OldGamepadDefault(int action, int key)
+{
+    return (action == kACTIVE_JOBS && key == XR_CONTROLLER_BUTTON_LEFTSHOULDER) ||
+        (action == kSCORES && key == XR_CONTROLLER_BUTTON_LEFTSTICK) ||
+        (action == kENTER && key == XR_CONTROLLER_BUTTON_START) || (action == kQUIT && key == XR_CONTROLLER_BUTTON_BACK);
+}
+
+class CCC_GamepadLayout : public IConsole_Command
+{
+public:
+    CCC_GamepadLayout(pcstr name) : IConsole_Command(name) {}
+    void Execute(pcstr) override { g_new_gamepad_layout = true; }
+    void Save(IWriter*) override {}
+};
 
 class CCC_Bind : public IConsole_Command
 {
@@ -899,6 +955,9 @@ public:
         if (!keyboard)
             return;
 
+        if (m_workIdx == 2 && CCC_LoadCFG::Loading() && !g_new_gamepad_layout && OldGamepadDefault(actionId, keyboard->dik))
+            return;
+
         key_binding* currBinding = &g_key_bindings[actionId];
 
         if (YieldsInFile(actionId, keyboard))
@@ -938,6 +997,8 @@ public:
     {
         if (m_workIdx == 0)
             f->w_printf("default_controls\r\n");
+        else if (m_workIdx == 2)
+            f->w_printf("bind_gpad_layout 2\r\n");
 
         for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
         {
@@ -1018,8 +1079,9 @@ class CCC_DefControls : public CCC_UnBindAll
         { kWPN_ZOOM,                { MOUSE_2,              SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_AXIS_TRIGGER_LEFT } },
 
         { kINVENTORY,               { SDL_SCANCODE_I,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSHOULDER } },
-        { kACTIVE_JOBS,             { SDL_SCANCODE_P,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSHOULDER } },
-        { kMAP,                     { SDL_SCANCODE_M,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
+        { kACTIVE_JOBS,             { SDL_SCANCODE_P,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_BACK } },
+        { kMAP,                     { SDL_SCANCODE_M,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_TOUCHPAD } },
+        { kWEAPON_WHEEL,            { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSHOULDER } },
         { kCONTACTS,                { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
 
         { kJUMP,                    { SDL_SCANCODE_SPACE,   SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_A } },
@@ -1028,10 +1090,20 @@ class CCC_DefControls : public CCC_UnBindAll
         { kUSE,                     { SDL_SCANCODE_F,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_Y } },
 
         { kTORCH,                   { SDL_SCANCODE_L,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSTICK } },
-        { kSCORES,                  { SDL_SCANCODE_TAB,     SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSTICK } },
+        { kSPRINT_TOGGLE,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSTICK } },
+        { kSCORES,                  { SDL_SCANCODE_TAB,     SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
 
-        { kENTER,                   { SDL_SCANCODE_RETURN,  SDL_SCANCODE_KP_ENTER,      XR_CONTROLLER_BUTTON_START } },
-        { kQUIT,                    { SDL_SCANCODE_ESCAPE,  SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_BACK } },
+        { kENTER,                   { SDL_SCANCODE_RETURN,  SDL_SCANCODE_KP_ENTER,      XR_CONTROLLER_BUTTON_INVALID } },
+        { kQUIT,                    { SDL_SCANCODE_ESCAPE,  SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_START } },
+
+        // While aiming:
+        { kAIM_LEAN_LEFT,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_LEFT } },
+        { kAIM_LEAN_RIGHT,          { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_RIGHT } },
+        { kAIM_ZOOM_IN,             { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_UP } },
+        { kAIM_ZOOM_OUT,            { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_DOWN } },
+        { kAIM_FIREMODE,            { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSHOULDER } },
+        { kAIM_WPN_FUNC,            { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_Y } },
+        { kAIM_WPN_NEXT,            { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSHOULDER } },
 
         { kQUICK_USE_1,             { SDL_SCANCODE_F1,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_UP } },
         { kQUICK_USE_2,             { SDL_SCANCODE_F2,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_LEFT } },
@@ -1102,6 +1174,7 @@ public:
     void Execute(LPCSTR args) override
     {
         CCC_UnBindAll::Execute(args);
+        g_new_gamepad_layout = false;
         std::memset(g_default_keys, 0, sizeof(g_default_keys));
 
         for (const auto& [action, keys] : predefined_bindings)
@@ -1226,6 +1299,7 @@ void CCC_RegisterInput()
     CMD2(CCC_Bind, "bind", 0);
     CMD2(CCC_Bind, "bind_sec", 1);
     CMD2(CCC_Bind, "bind_gpad", 2);
+    CMD1(CCC_GamepadLayout, "bind_gpad_layout");
     CMD2(CCC_UnBind, "unbind", 0);
     CMD2(CCC_UnBind, "unbind_sec", 1);
     CMD2(CCC_UnBind, "unbind_gpad", 2);

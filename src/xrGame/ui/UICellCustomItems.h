@@ -16,8 +16,14 @@ class CUIInventoryCellItem : public CUICellItem
 
     xr_vector<SIconLayer*> m_layers;
 
+protected:
+    // The model's picture stands in place of the icon with its layers and attachments.
+    bool m_pictured{};
+
 public:
     CUIInventoryCellItem(CInventoryItem* itm);
+
+    void DrawTexture() override;
 
     bool EqualTo(CUICellItem* itm) override;
     void UpdateItemText() override;
@@ -74,6 +80,7 @@ public:
 protected:
     CUIStatic* m_addons[eMaxAddon];
     Fvector2 m_addon_offset[eMaxAddon];
+    Fvector2 m_addons_size{}; // the cell's the icons were laid out for
     void CreateIcon(eAddonType);
     void DestroyIcon(eAddonType);
     void RefreshOffset();

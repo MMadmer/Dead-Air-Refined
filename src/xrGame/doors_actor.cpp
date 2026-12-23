@@ -88,18 +88,18 @@ public:
         Fvector const closed = door->get_vector(doors::door_state_closed);
         Fvector const diagonal = Fvector(open).sub(closed);
 
-        float distance_to_open_state = m_movement->is_going_through(matrix, open, m_danger_distance);
+        float distance_to_open_state = m_movement->is_going_through(matrix, open, door->height_span(), m_danger_distance);
         if (distance_to_open_state != -1.f)
             return false;
 
-        float distance_to_closed_state = m_movement->is_going_through(matrix, closed, m_danger_distance);
+        float distance_to_closed_state = m_movement->is_going_through(matrix, closed, door->height_span(), m_danger_distance);
         if (distance_to_closed_state != -1.f)
             return false;
 
         Fvector temp;
         matrix.transform_tiny(temp, closed);
         matrix.c = temp;
-        float distance_to_diagonal = m_movement->is_going_through(matrix, diagonal, m_danger_distance);
+        float distance_to_diagonal = m_movement->is_going_through(matrix, diagonal, door->height_span(), m_danger_distance);
         if (distance_to_diagonal != -1.f)
             return false;
 
@@ -188,16 +188,16 @@ bool actor::add_new_door(float const average_speed, door* const door, doors_type
     Fmatrix matrix = door->get_matrix();
     stalker_movement_manager_smart_cover const& movement = m_object.movement();
 
-    float distance_to_open_state = movement.is_going_through(matrix, open, danger_distance);
+    float distance_to_open_state = movement.is_going_through(matrix, open, door->height_span(), danger_distance);
     distance_to_open_state = distance_to_open_state == -1.f ? flt_max : distance_to_open_state;
 
-    float distance_to_closed_state = movement.is_going_through(matrix, closed, danger_distance);
+    float distance_to_closed_state = movement.is_going_through(matrix, closed, door->height_span(), danger_distance);
     distance_to_closed_state = distance_to_closed_state == -1.f ? flt_max : distance_to_closed_state;
 
     Fvector temp;
     matrix.transform_tiny(temp, closed);
     matrix.c = temp;
-    float distance_to_diagonal = movement.is_going_through(matrix, diagonal, danger_distance);
+    float distance_to_diagonal = movement.is_going_through(matrix, diagonal, door->height_span(), danger_distance);
     distance_to_diagonal = distance_to_diagonal == -1.f ? flt_max : distance_to_diagonal;
 
     float const min_distance =
@@ -232,9 +232,10 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
     {
         Fmatrix const& matrix = (*i)->get_matrix();
         float const distance_to_open =
-            movement.is_going_through(matrix, (*i)->get_vector(door_state_open), check_distance);
+            movement.is_going_through(matrix, (*i)->get_vector(door_state_open), (*i)->height_span(), check_distance);
         float const distance_to_closed =
-            movement.is_going_through(matrix, (*i)->get_vector(door_state_closed), check_distance);
+            movement.is_going_through(
+                matrix, (*i)->get_vector(door_state_closed), (*i)->height_span(), check_distance);
         if (distance_to_open >= 0.f)
         {
             if (distance_to_closed >= 0.f)

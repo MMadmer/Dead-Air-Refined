@@ -110,6 +110,8 @@ extern float ps_r__grade_contrast;
 extern float ps_r__bloom;
 extern float ps_r__bloom_threshold;
 extern float ps_r__bloom_knee;
+extern float ps_r__local_exposure;
+extern int ps_r__wet_detail;
 extern int ps_r__mblur;
 extern float ps_r__mblur_shutter;
 extern float ps_r__froxel_strength;
@@ -166,6 +168,7 @@ extern u32 ps_r__fsr;
 extern u32 ps_r__dlss;
 extern u32 ps_r__xess;
 extern u32 ps_r__framegen;
+extern u32 ps_r__low_latency; // r__low_latency: 0 off, 1 on, 2 on with boost (da_low_latency.h)
 extern float ps_r__upscale_sharpness;
 
 extern int ps_r__submit_thread; // r__submit_thread: queue submissions and presents off the game thread

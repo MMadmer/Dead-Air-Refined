@@ -63,6 +63,8 @@ public:
 
     auto GetFocused() const { return const_cast<CUIWindow*>(m_current_focused);}
     void SetFocused(const CUIWindow* window);
+    // what can be chosen under the cursor
+    const CUIWindow* Hovered() const;
 
     std::pair<CUIWindow*, CUIWindow*> FindClosestFocusable(const Fvector2& from, FocusDirection direction) const;
 

@@ -27,6 +27,7 @@ public:
 
     bool NeedCursor() const override;
     bool NeedCenterCursor() const override { return false; }
+    void PadHints(xr_vector<SPadHint>& hints) const override { hints.clear(); } // its buttons carry their signs
     CUIMessageBox* m_pMessageBox;
 
     pcstr GetDebugType() override { return "CUIMessageBoxEx"; }

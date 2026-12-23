@@ -38,6 +38,9 @@
 	<string id="ui_mm_da_framegen">
 		<text>Frame generation</text>
 	</string>
+	<string id="ui_mm_da_low_latency">
+		<text>Low latency</text>
+	</string>
 	<string id="ui_mm_da_upscale_sharpness">
 		<text>FSR/DLSS sharpness</text>
 	</string>
@@ -208,6 +211,21 @@
 	</string>
 	<string id="st_da_x64_video_hint_vsync">
 		<text>Syncs frames to the monitor's refresh rate. On: no tearing, at the cost of a little input lag; a frame rate below the refresh rate is not cut down further. Adaptive: synced while the frame rate keeps up with the monitor, tearing instead of stutter when it falls below.</text>
+	</string>
+	<string id="st_opt_st_low_latency_off">
+		<text>Off</text>
+	</string>
+	<string id="st_opt_st_low_latency_on">
+		<text>On</text>
+	</string>
+	<string id="st_opt_st_low_latency_boost">
+		<text>On + Boost</text>
+	</string>
+	<string id="st_da_x64_video_hint_low_latency">
+		<text>Starts each frame as late as possible and keeps none waiting in a queue: the game responds to the controls faster. Boost: the GPU holds a high clock speed even while the CPU limits the frame rate, and draws more power. Always on with NVIDIA DLSS frame generation.</text>
+	</string>
+	<string id="st_da_x64_video_hint_low_latency_unsupported">
+		<text>The GPU or its driver does not support the low latency mode.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
 		<text>Overall graphics quality: draw and shadow distances, grass, reflections and effects. Anti-aliasing is a setting of its own. Higher is heavier on the GPU. The two highest presets shade flat and dark areas at a reduced rate.</text>

@@ -324,3 +324,10 @@ public:
 }; // class CInventoryItem
 
 #include "inventory_item_inline.h"
+
+// What a quest needs stays where it lies: telekinesis would throw it out of reach.
+inline bool is_quest_item(IGameObject* object)
+{
+    const CInventoryItem* item = object ? object->cast_inventory_item() : nullptr;
+    return item && item->IsQuestItem();
+}

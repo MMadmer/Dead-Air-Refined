@@ -298,8 +298,10 @@ void CRenderDevice::ProcessFrame()
     da_watchdog_start();
     da_watchdog_beat();
 
-    // Reflex sleeps here, before input is read, so the frame starts as late as the GPU allows.
+    // The low latency mode sleeps here, before input is read, so the frame starts as late as the GPU allows. What the
+    // player pressed meanwhile belongs to this frame.
     frame_marker(IRender::FrameMarker::FrameStart);
+    SDL_PumpEvents();
 
     if (!BeforeFrame())
         return;

@@ -83,6 +83,7 @@ struct UpscalerCaps
     bool fsrfg{};      // FSR frame generation
     bool xess{};       // XeSS Super Resolution
     bool hags{};       // hardware-accelerated GPU scheduling is on
+    u32 lowlat{};      // the low latency mode: 0 none, 1 off and on, 2 with boost (da_low_latency.h)
     // The native features, filled by da_native_caps.cpp.
     bool rt{};         // ray tracing usable this session
     u32 rt_tier{};     // ray tracing tier 0/10/11/12

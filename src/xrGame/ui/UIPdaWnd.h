@@ -111,6 +111,7 @@ public:
 
     bool StopAnyMove() override { return false; }
     bool NeedCursor() const override;
+    void PadHints(xr_vector<SPadHint>& hints) const override;
     void UpdatePda();
     void UpdateRankingWnd();
 

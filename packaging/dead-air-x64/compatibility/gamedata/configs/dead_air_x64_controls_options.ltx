@@ -13,12 +13,29 @@ mouse_sense  = track, mouse_sens, %.2f
 invert_mouse = check, mouse_invert
 aim_toggle   = check, wpn_aim_toggle
 keyb_default = button, btn_keyb_default
+pad_look_x   = track, gamepad_look_x, %d
+pad_look_y   = track, gamepad_look_y, %d
+pad_aim_look = track, gamepad_aim_look, %.2f
+pad_deadzone = track, gamepad_stick_inner_deadzone, %.2f
+pad_curve    = track, gamepad_look_curve, %.1f
+pad_invert_x = check, gamepad_invert_x
+pad_invert_y = check, gamepad_invert_y
+pad_assist   = list, gamepad_aim_assist
+pad_gyro     = list, gamepad_gyro
+pad_gyro_sens = track, gamepad_gyro_sens, %.1f
+pad_vibration = track, gamepad_vibration, %.2f
+pad_triggers = check, gamepad_trigger_effects
+pad_light    = check, gamepad_light
+pad_glyphs   = list, gamepad_glyphs
 
 [groups]
-order = mouse, keys
+order = mouse, gamepad, keys
 
 [group_mouse]
 rows = mouse_sense, invert_mouse, aim_toggle
+
+[group_gamepad]
+rows = pad_look_x, pad_look_y, pad_aim_look, pad_deadzone, pad_curve, pad_invert_x, pad_invert_y, pad_assist, pad_gyro, pad_gyro_sens, pad_vibration, pad_triggers, pad_light, pad_glyphs
 
 [group_keys]
 rows = keyb_default

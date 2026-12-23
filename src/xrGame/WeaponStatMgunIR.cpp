@@ -11,15 +11,21 @@ void CWeaponStatMgun::OnAxisMove(float x, float y, float scaleX, float scaleY, b
     float h, p;
     m_destEnemyDir.getHP(h, p);
     h -= (invertX ? -1.f : 1.f) * x * scaleX;
-    p -= (invertY ? -1.f : 1.f) * y * scaleY * 3.f / 4.f;
+    p -= (invertY ? -1.f : 1.f) * y * scaleY;
     SetDesiredDir(h, p);
 }
 
 
+void CWeaponStatMgun::GamepadTurn(const ControllerAxisState& stick)
+{
+    const Fvector2 turn = m_gamepad_look.Turn(stick, false, 1.f);
+    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
+}
+
 void CWeaponStatMgun::OnMouseMove(int dx, int dy)
 {
     const float scale = psMouseSens * psMouseSensScale / 50.f;
-    OnAxisMove(float(dx), float(dy), scale, scale, false, psMouseInvert.test(1));
+    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
 }
 
 void CWeaponStatMgun::OnKeyboardPress(int dik)
@@ -48,12 +54,8 @@ void CWeaponStatMgun::OnControllerPress(int cmd, const ControllerAxisState& stat
     switch (cmd)
     {
     case kLOOK_AROUND:
-    {
-        const float scaleX = psControllerStickSensX * psControllerStickSensScale;
-        const float scaleY = psControllerStickSensY * psControllerStickSensScale;
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        GamepadTurn(state);
         break;
-    }
 
     default:
         OnKeyboardPress(cmd);
@@ -79,15 +81,13 @@ void CWeaponStatMgun::OnControllerHold(int cmd, const ControllerAxisState& state
     switch (cmd)
     {
     case kLOOK_AROUND:
-        const float scaleX = psControllerStickSensX * psControllerStickSensScale;
-        const float scaleY = psControllerStickSensY * psControllerStickSensScale;
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        GamepadTurn(state);
         break;
     }; // switch (cmd)
 }
 
 void CWeaponStatMgun::OnControllerAttitudeChange(Fvector change)
 {
-    const float scale = psControllerSensorSens / 50.f;
-    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+    const Fvector2 turn = GamepadGyroTurn(change, 1.f);
+    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }

@@ -226,6 +226,8 @@ MotionID CKinematicsAnimated::ID_Cycle(LPCSTR N)
 }
 void CKinematicsAnimated::LL_FadeCycle(u16 part, float falloff, u8 mask_channel /*= (1<<0)*/)
 {
+    // The game starts motions on its workers while the frame updates the same skeleton.
+    UCalc_mtlock lock;
     BlendSVec& Blend = blend_cycles[part];
 
     for (u32 I = 0; I < Blend.size(); I++)
@@ -246,6 +248,7 @@ void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
     if (part >= MAX_PARTS)
         return;
 
+    UCalc_mtlock lock;
     // destroy cycle(s)
     BlendSVecIt I = blend_cycles[part].begin(), E = blend_cycles[part].end();
     for (; I != E; I++)
@@ -432,6 +435,7 @@ CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMi
     blendAccrue = AnimationBlend::ApplyMinimumTime(blendAccrue, effective_minimum_time);
     blendFalloff = cut ? AnimationBlend::CutRate : AnimationBlend::ApplyMinimumTime(blendFalloff, effective_minimum_time);
 
+    UCalc_mtlock lock;
     // Process old cycles and create _new_
     if (channel == 0)
     {
@@ -544,6 +548,7 @@ CBlend* CKinematicsAnimated::LL_PlayFX(
 {
     if (!motion_ID.valid())
         return nullptr;
+    UCalc_mtlock lock;
     if (blend_fx.size() >= MAX_BLENDED)
         return nullptr;
     if (BI_NONE == bone)
@@ -572,6 +577,7 @@ void CKinematicsAnimated::DestroyCycle(CBlend& B)
 
 void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_blends)
 {
+    UCalc_mtlock lock;
     BlendSVecIt I, E;
     // Cycles
     for (u16 part = 0; part < MAX_PARTS; part++)
@@ -647,6 +653,7 @@ void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
 void CKinematicsAnimated::UpdateTracks()
 {
     _DBG_SINGLE_USE_MARKER;
+    UCalc_mtlock lock;
     if (Update_LastTime == Device.dwTimeGlobal)
         return;
 

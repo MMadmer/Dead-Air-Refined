@@ -50,6 +50,7 @@ protected:
 
 public:
     IC BOOL IsWorking() const { return bWorking; }
+    float ShotTime() const { return fOneShotTime; }
     virtual BOOL ParentMayHaveAimBullet() { return FALSE; }
     virtual BOOL ParentIsActor() { return FALSE; }
 protected:

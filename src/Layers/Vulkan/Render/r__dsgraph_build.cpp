@@ -877,19 +877,6 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
     gd_view = 0;
     gd_walk = 0;
 
-    if (o.precise_portals && RImplementation.rmPortals)
-    {
-        // Check if camera is too near to some portal - if so force DualRender
-        Fvector box_radius;
-        box_radius.set(o.query_box_side, o.query_box_side, o.query_box_side);
-        Sectors_xrc.box_query(CDB::OPT_FULL_TEST, RImplementation.rmPortals, o.view_pos, box_radius);
-        for (size_t K = 0; K < Sectors_xrc.r_count(); K++)
-        {
-            CPortal* pPortal = Portals[RImplementation.rmPortals->get_tris()[Sectors_xrc.r_begin()[K].id].dummy];
-            pPortal->bDualRender[context_id] = TRUE;
-        }
-    }
-
     if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
     {
         if (g_pWorld && g_pWorld->pHUD)

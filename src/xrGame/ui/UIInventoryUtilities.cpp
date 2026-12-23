@@ -15,6 +15,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "Include/xrRender/UIShader.h"
 #include "UIPdaLayout.h"
+#include "UIItemPicture.h"
 
 #define BUY_MENU_TEXTURE "ui" DELIMITER "ui_mp_buy_menu"
 #define EQUIPMENT_ICONS  "ui" DELIMITER "ui_icon_equipment"
@@ -59,7 +60,8 @@ CharInfoStrings* charInfoGoodwillStrings = nullptr;
 
 void InventoryUtilities::CreateShaders()
 {
-    // Nothing here. All needed shaders will be created on demand
+    // All needed shaders will be created on demand
+    ItemPicture::ReadSections();
 }
 
 void InventoryUtilities::DestroyShaders()

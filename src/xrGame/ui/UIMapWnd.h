@@ -133,7 +133,7 @@ public:
     void MoveMap(Fvector2 const& pos_delta);
     float GetZoom() { return m_currentZoom; }
     void SetZoom(float value);
-    bool UpdateZoom(bool b_zoom_in);
+    bool UpdateZoom(bool b_zoom_in, float by = 1.2f);
 
     void ShowHintStr(CUIWindow* parent, LPCSTR text);
     void ShowHintSpot(CMapSpot* spot);

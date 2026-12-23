@@ -22,6 +22,7 @@ public:
     bool IsChangedOptValue() const override; // backup!=current
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    void Draw() override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     virtual void OnTabChange(const shared_str& sCur, const shared_str& sPrev);
     virtual void OnStaticFocusReceive(CUIWindow* pWnd);

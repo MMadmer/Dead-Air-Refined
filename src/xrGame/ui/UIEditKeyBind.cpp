@@ -4,6 +4,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "Common/object_broker.h"
 #include "xrEngine/XR_IOConsole.h"
+#include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/XML/UITextureMaster.h"
 
 CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/)
@@ -161,7 +162,10 @@ bool CUIEditKeyBind::OnControllerAction(int axis, const ControllerAxisState& sta
     if (m_isEditMode)
     {
         // strictly separate keyboard/mouse from gamepad bindings
-        if (!m_isGamepadBinds)
+        // The trigger that opened the cell is let go of after that, and a stick is for the two actions it can do.
+        const bool stick = axis == XR_CONTROLLER_AXIS_LEFT || axis == XR_CONTROLLER_AXIS_RIGHT;
+        if (!m_isGamepadBinds || controller_action != WINDOW_KEY_PRESSED ||
+            stick != (m_action->id == kMOVE_AROUND || m_action->id == kLOOK_AROUND))
             return true;
 
         m_keyboard = DikToPtr(axis, true);
@@ -182,9 +186,13 @@ bool CUIEditKeyBind::OnControllerAction(int axis, const ControllerAxisState& sta
     return false;
 }
 
-void CUIEditKeyBind::Update()
+void CUIEditKeyBind::Draw()
 {
-    CUIStatic::Update();
+    CUIStatic::Draw();
+    if (!m_isGamepadBinds || !m_keyboard)
+        return;
+    const float alpha = m_isEditMode ? 0.55f + 0.45f * _sin(Device.ContinualSeconds() * 6.f) : 1.f;
+    UIPadGlyph::Draw(m_keyboard->dik, GetAbsoluteCenterPos(), GetHeight() * 1.05f, alpha);
 }
 
 void CUIEditKeyBind::SetEditMode(bool b)
@@ -215,10 +223,10 @@ void CUIEditKeyBind::AssignProps(const shared_str& entry, const shared_str& grou
 
 void CUIEditKeyBind::SetValue()
 {
-    if (m_keyboard)
-        SetText(m_keyboard->key_local_name.c_str());
+    if (m_keyboard && m_isGamepadBinds)
+        TextItemControl()->SetText("");
     else
-        SetText(nullptr);
+        SetText(m_keyboard ? m_keyboard->key_local_name.c_str() : nullptr);
 }
 
 void CUIEditKeyBind::SetCurrentOptValue()

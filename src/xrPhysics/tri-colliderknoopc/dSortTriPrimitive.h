@@ -220,7 +220,8 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                 debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(0, 0, 255));
 #endif
             float last_pos_dist = dDOT(last_pos, tri.norm) - tri.pos;
-            if ((!(last_pos_dist < 0.f)) || b_pushing)
+            // Before the first collision last_pos holds minus infinity, which is behind every plane.
+            if (no_last_pos || !(last_pos_dist < 0.f) || b_pushing)
                 if (__aabb_tri(box_center, box_extents, vertices))
                 {
 #ifdef DEBUG

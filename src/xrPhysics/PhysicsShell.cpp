@@ -190,9 +190,9 @@ void ApplySpawnIniToPhysicShell(CInifile const* ini, CPhysicsShell* physics_shel
 {
     if (!ini)
         return;
-    if (ini->section_exist("physics_common"))
+    if (ini->line_exist("physics_common", "fixed_bones"))
     {
-        fixed = fixed || (ini->line_exist("physics_common", "fixed_bones"));
+        fixed = true;
 #pragma todo("not ignore static if non realy fixed! ")
         fix_bones(ini->r_string("physics_common", "fixed_bones"), physics_shell);
     }

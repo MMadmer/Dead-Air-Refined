@@ -109,8 +109,9 @@ public:
     // A consumer that reads the view within this frame alone (a bake): the whole chain now; the stream takes it back
     // once it idles.
     void Ready();
-    // A consumer that can wait: the whole chain asked of the stream's workers; true once it is bound.
-    bool Prepare();
+    // A consumer that can wait: the chain from the mip of larger side `top` (the whole one without it) asked of the
+    // stream's workers; true once it is bound.
+    bool Prepare(u32 top = u32(-1));
     // The rays read it (the traced scene's tables): the bound chain never goes below the mip of larger side `top`.
     void stream_floor(u32 top) const;
     // The stream manager's swap, between frames: the chain of top mip side `top` takes the bound one's place, which is

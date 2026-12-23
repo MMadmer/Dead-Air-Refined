@@ -27,15 +27,21 @@ void CCar::OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX
     }
     if (!fis_zero(y))
     {
-        const float d = (invertY ? -1.f : 1.f) * y * scaleY * 3.f / 4.f;
+        const float d = (invertY ? -1.f : 1.f) * y * scaleY;
         C->Move((d > 0) ? kUP : kDOWN, _abs(d));
     }
+}
+
+void CCar::GamepadTurn(const ControllerAxisState& stick)
+{
+    const Fvector2 turn = m_gamepad_look.Turn(stick, false, active_camera->f_fov / g_fov);
+    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }
 
 void CCar::OnMouseMove(int dx, int dy)
 {
     const float scale = (active_camera->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
-    OnAxisMove(float(dx), float(dy), scale, scale, false, psMouseInvert.test(1));
+    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
 }
 
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
@@ -198,13 +204,8 @@ void CCar::OnControllerPress(int cmd, const ControllerAxisState& state)
     switch (cmd)
     {
     case kLOOK_AROUND:
-    {
-        const float scale  = active_camera->f_fov / g_fov * psControllerStickSensScale;
-        const float scaleX = scale * psControllerStickSensX;
-        const float scaleY = scale * psControllerStickSensY;
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        GamepadTurn(state);
         break;
-    }
 
     case kMOVE_AROUND:
     {
@@ -246,7 +247,7 @@ void CCar::OnControllerRelease(int cmd, const ControllerAxisState& state)
         break;
 
     default:
-        OnKeyboardPress(cmd);
+        OnKeyboardRelease(cmd);
         break;
     }
 }
@@ -256,13 +257,8 @@ void CCar::OnControllerHold(int cmd, const ControllerAxisState& state)
     switch (cmd)
     {
     case kLOOK_AROUND:
-    {
-        const float scale  = active_camera->f_fov / g_fov * psControllerStickSensScale;
-        const float scaleX = scale * psControllerStickSensX;
-        const float scaleY = scale * psControllerStickSensY;
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        GamepadTurn(state);
         break;
-    }
 
     case kMOVE_AROUND:
     {
@@ -305,8 +301,8 @@ void CCar::OnControllerHold(int cmd, const ControllerAxisState& state)
 
 void CCar::OnControllerAttitudeChange(Fvector change)
 {
-    const float scale = (active_camera->f_fov / g_fov) * psControllerSensorSens / 50.f;
-    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+    const Fvector2 turn = GamepadGyroTurn(change, active_camera->f_fov / g_fov);
+    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }
 
 void CCar::Action(u16 id, u32 flags)

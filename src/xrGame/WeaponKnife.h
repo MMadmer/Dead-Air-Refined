@@ -64,6 +64,7 @@ public:
     void Load(LPCSTR section) override;
 
     virtual bool IsZoomEnabled() const { return false; }
+    bool HudMeetsObstacles() const override { return false; }
     void Fire2Start();
     void FireStart() override;
 

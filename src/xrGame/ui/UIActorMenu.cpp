@@ -52,6 +52,21 @@ void CUIActorMenu::SetPartner(CInventoryOwner* io)
     m_pPartnerInvOwner = io;
 }
 
+void CUIActorMenu::net_Relcase(IGameObject* object)
+{
+    const bool partner = m_pPartnerInvOwner && smart_cast<CInventoryOwner*>(object) == m_pPartnerInvOwner;
+    const bool box = m_pInvBox && smart_cast<CInventoryBox*>(object) == m_pInvBox;
+    if (!partner && !box)
+        return;
+
+    if (IsShown())
+        HideDialog();
+    if (partner)
+        m_pPartnerInvOwner = nullptr;
+    if (box)
+        m_pInvBox = nullptr;
+}
+
 void CUIActorMenu::InitActorInfo()
 {
     if (!GetModeSpecificActorInfo())

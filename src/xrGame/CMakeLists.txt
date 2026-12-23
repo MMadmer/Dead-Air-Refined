@@ -979,6 +979,12 @@ target_sources(xrGame PRIVATE
     da_pda3d.h
     da_shells.cpp
     da_shells.h
+    da_aim_assist.cpp
+    da_aim_assist.h
+    da_gamepad_feedback.cpp
+    da_gamepad_feedback.h
+    da_hud_obstacle.cpp
+    da_hud_obstacle.h
     da_opt_bench.cpp
     da_opt_bench.h
     da_profiler.cpp
@@ -1955,6 +1961,8 @@ target_sources(xrGame PRIVATE
     ui/UIItemCompare.h
     ui/UIItemInfo.cpp
     ui/UIItemInfo.h
+    ui/UIItemPicture.cpp
+    ui/UIItemPicture.h
     ui/UIKeyBinding.cpp
     ui/UIKeyBinding.h
     ui/UILoadingScreen.cpp
@@ -2016,6 +2024,10 @@ target_sources(xrGame PRIVATE
     ui/UITalkDialogWnd.cpp
     ui/UITalkDialogWnd.h
     ui/UITalkWnd.cpp
+    ui/UIPadKeyboard.cpp
+    ui/UIPadKeyboard.h
+    ui/UIWeaponWheel.cpp
+    ui/UIWeaponWheel.h
     ui/UITalkWnd.h
     ui/UITaskWnd.cpp
     ui/UITaskWnd.h

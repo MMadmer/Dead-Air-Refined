@@ -247,6 +247,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     setEnabled(TRUE);
 
     m_stepRemains = 0.0f;
+    m_stepped = false;
 
     // lighting
     m_light_render = GEnv.Render->light_create();
@@ -406,10 +407,6 @@ void CHelicopter::MoveStep()
 
     float needBodyB = -ang_diff * sign * m_body.model_bank_k * m_movement.curLinearSpeed;
     angle_lerp(m_body.currBodyHPB.z, needBodyB, m_body.model_angSpeedBank, STEP);
-
-    XFORM().setHPB(m_body.currBodyHPB.x, m_body.currBodyHPB.y, m_body.currBodyHPB.z);
-
-    XFORM().translate_over(m_movement.currP);
 }
 
 void CHelicopter::UpdateCL()
@@ -438,8 +435,21 @@ void CHelicopter::UpdateCL()
     m_stepRemains += Device.fTimeDelta;
     while (m_stepRemains > STEP)
     {
+        m_previous_position = m_movement.currP;
+        m_previous_hpb = m_body.currBodyHPB;
         MoveStep();
         m_stepRemains -= STEP;
+        m_stepped = true;
+    }
+    if (m_stepped)
+    {
+        const float part = m_stepRemains / STEP;
+        const auto between = [part](float from, float to) { return from + angle_normalize_signed(to - from) * part; };
+        const Fvector& hpb = m_body.currBodyHPB;
+        XFORM().setHPB(between(m_previous_hpb.x, hpb.x), between(m_previous_hpb.y, hpb.y), between(m_previous_hpb.z, hpb.z));
+        Fvector position;
+        position.lerp(m_previous_position, m_movement.currP, part);
+        XFORM().translate_over(position);
     }
 
 #ifdef DEBUG

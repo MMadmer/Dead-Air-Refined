@@ -72,6 +72,9 @@ public:
     // forced to be public
 public:
     transition_action const& current_transition();
+    // The animation of the current transition as picked when the path was built: transitions::action::animation()
+    // answers a random one at every call.
+    animation_action const& selected_transition_animation();
     bool exit_transition();
     void go_next_loophole();
     void start_non_animated_loophole_change();

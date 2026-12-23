@@ -41,6 +41,7 @@
 #include "UIHudStatesWnd.h"
 #include "UIActorMenu.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
+#include "xrUICore/Static/UIPadGlyph.h"
 #include "UIArtefactPanel.h"
 
 #include "Include/xrRender/Kinematics.h"
@@ -249,6 +250,7 @@ void CUIMainIngameWnd::Draw()
     bool tmp = UIMotionIcon->IsShown();
     UIMotionIcon->Show(false);
     CUIWindow::Draw();
+    DrawQuickSlotKeys();
     UIMotionIcon->Show(tmp);
 
     RenderQuickInfos();
@@ -700,7 +702,7 @@ void CUIMainIngameWnd::UpdateQuickSlots()
         strncpy_s(tmp, sizeof(tmp), str, 3);
         if (tmp[2] == ',')
             tmp[2] = '\0';
-        slot->SetTextST(tmp);
+        slot->SetTextST(UIPadGlyph::InUse() ? "" : tmp);
         ++i;
     }
 
@@ -759,6 +761,15 @@ void CUIMainIngameWnd::UpdateQuickSlots()
     }
 }
 
+void CUIMainIngameWnd::DrawQuickSlotKeys() const
+{
+    if (!UIPadGlyph::InUse())
+        return;
+    for (size_t i = 0; i < m_quick_slots_texts.size(); ++i)
+        if (m_quick_slots_texts[i]->IsShown())
+            UIPadGlyph::DrawInPlaceOf(*m_quick_slots_texts[i], GetActionDik(EGameActions(kQUICK_USE_1 + i), 2));
+}
+
 void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
 {
     CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
@@ -773,6 +784,7 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
 
     for (const auto& slot : m_quick_slots_texts)
         slot->Draw();
+    DrawQuickSlotKeys();
 
     if (m_ind_boost_psy && m_ind_boost_psy->IsShown())
     {

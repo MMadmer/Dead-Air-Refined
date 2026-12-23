@@ -190,6 +190,20 @@ void SetSubmitThread(gvk::Device* device, bool enabled);
 using PresentMarker = void (*)(void* token, bool end);
 void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
 
+// How many driver chains were made behind `chain`: a setting the driver keeps per chain is given again when it moved.
+UINT SwapChainGeneration(gvk::SwapChain* chain);
+
+// AMD Anti-Lag (VK_AMD_anti_lag, NativeCaps::antiLag). Input: right before the input of `frame` is read, the driver
+// holds the caller there until the graphics card is about to run out of work. Present: right before that frame's real
+// present, on the thread that performs it. Released: the driver's own setting decides again.
+enum class AntiLagStage : UINT
+{
+    Input,
+    Present,
+    Released,
+};
+void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, UINT64 frame);
+
 // Whether the adapter can run the Vulkan renderer: a Vulkan 1.3 device with the features the layer needs.
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
 bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize);
@@ -284,6 +298,7 @@ struct NativeCaps
     bool rayQuery = false;            // VK_KHR_ray_query + acceleration structures
     bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
     bool presentWait = false;         // VK_KHR_present_wait
+    bool antiLag = false;             // VK_AMD_anti_lag
     bool memoryBudget = false;        // VK_EXT_memory_budget
     bool fragmentShaderInterlock = false; // rasterizer ordered views
     bool float16 = false, int16 = false, int64Atomics = false;
@@ -541,6 +556,9 @@ using impl::SetNextPresentId;
 using impl::SetSubmitThread;
 using impl::PresentMarker;
 using impl::SetPresentMarker;
+using impl::SwapChainGeneration;
+using impl::AntiLagStage;
+using impl::AntiLagUpdate;
 using impl::ProbeAdapter;
 using impl::IsLayerDevice;
 using impl::SavePipelineCache;

@@ -27,22 +27,38 @@ function opt_controls:InitControls(x, y, xml, handler)
 
 	-- rawget: an engine without the function leaves the list without keys instead of stopping.
 	local key_groups = rawget(_G, "key_binding_actions")
+	-- A mod's ui_mm_opt.xml may be older than the gamepad's column.
+	local pad = xml.NodeExist and xml:NodeExist("controls_page:key_pad")
 	for _, group in ipairs(key_groups and key_groups() or {}) do
-		local header = list.add_header(self, xml, group.name, group.name)
-		xml:InitStatic("controls_page:cap_key_primary", header)
-		xml:InitStatic("controls_page:cap_key_secondary", header)
+		local actions = {}
 		for _, entry in ipairs(group.actions) do
-			local id = entry.caption
-			local row = list.new_row(self, xml, id, group.name, self.captions[id] or id, id .. "_hint", "controls_page:cap_key")
-			-- A caption longer than its column ends in an ellipsis; the hint says the rest.
-			row.caption:SetEllipsis(true)
-			row.keys = {
-				xml:InitKeyBind("controls_page:key_primary", row.wnd, entry.action, true),
-				xml:InitKeyBind("controls_page:key_secondary", row.wnd, entry.action, false),
-			}
-			row.ctrl, row.kind, row.action = row.keys[1], "key", entry.action
-			list.commit_row(self, xml, row)
+			if (pad or not entry.pad_only) then actions[#actions + 1] = entry end
 		end
+		if (#actions > 0) then self:AddKeys(xml, group.name, actions, pad) end
+	end
+end
+
+-- A subsection of the key list: in each row the key, its alternative and the button of the gamepad, or the last
+-- alone for an action only a gamepad has.
+function opt_controls:AddKeys(xml, group, actions, pad)
+	local list = dead_air_x64_option_list
+	local header = list.add_header(self, xml, group, group)
+	xml:InitStatic("controls_page:cap_key_primary", header)
+	xml:InitStatic("controls_page:cap_key_secondary", header)
+	if (pad) then xml:InitStatic("controls_page:cap_key_pad", header) end
+	for _, entry in ipairs(actions) do
+		local id = entry.caption
+		local row = list.new_row(self, xml, id, group, self.captions[id] or id, id .. "_hint", "controls_page:cap_key")
+		-- A caption longer than its column ends in an ellipsis; the hint says the rest.
+		row.caption:SetEllipsis(true)
+		row.keys = {}
+		if (not entry.pad_only) then
+			row.keys[1] = xml:InitKeyBind("controls_page:key_primary", row.wnd, entry.action, true)
+			row.keys[2] = xml:InitKeyBind("controls_page:key_secondary", row.wnd, entry.action, false)
+		end
+		if (pad) then row.keys[#row.keys + 1] = xml:InitPadBind("controls_page:key_pad", row.wnd, entry.action) end
+		row.ctrl, row.kind, row.action = row.keys[1], "key", entry.action
+		list.commit_row(self, xml, row)
 	end
 end
 

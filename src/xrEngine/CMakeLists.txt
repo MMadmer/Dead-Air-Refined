@@ -126,6 +126,8 @@ target_sources_grouped(
     Effector.h
     EffectorPP.cpp
     EffectorPP.h
+    NightVision.cpp
+    NightVision.h
 )
 
 target_sources_grouped(
@@ -301,6 +303,8 @@ target_sources_grouped(
     FILES
     IInputReceiver.cpp
     IInputReceiver.h
+    xr_gamepad.cpp
+    xr_gamepad.h
     xr_input.cpp
     xr_input.h
 )

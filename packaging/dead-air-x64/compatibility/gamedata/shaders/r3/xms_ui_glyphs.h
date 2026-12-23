@@ -392,8 +392,132 @@ float g_scales(float2 q)
 	return d;
 }
 
-// kind: SUIShapeStyle::Kind, Trefoil (7) and after
-float sd_glyph(float kind, float2 q)
+// A directional pad: the whole of it (part 1), or one arm (2 up, 3 right, 4 down, 5 left).
+float g_dpad(float2 q, float part)
+{
+	if (part < 1.5)
+		return min(g_box(q, 0.0, float2(0.3, 0.92), 0.12), g_box(q, 0.0, float2(0.92, 0.3), 0.12));
+	float2 a = part < 2.5 ? q : part < 3.5 ? float2(-q.y, q.x) : part < 4.5 ? -q : float2(q.y, -q.x);
+	return max(g_box(a, float2(0.0, 0.46), float2(0.3, 0.46), 0.12), 0.2 - a.y);
+}
+
+// Signs on the buttons of a gamepad.
+float g_pad_circle(float2 q) { return abs(length(q) - 0.66) - 0.11; }
+float g_pad_square(float2 q) { return abs(g_box(q, 0.0, 0.62, 0.1)) - 0.11; }
+float g_pad_triangle(float2 q) { return abs(g_tri(q, float2(-0.7, -0.46), float2(0.0, 0.76), float2(0.7, -0.46))) - 0.11; }
+float g_pad_cross(float2 q) { return min(g_cap(q, float2(-0.6, -0.6), 0.6, 0.12), g_cap(q, float2(-0.6, 0.6), float2(0.6, -0.6), 0.12)); }
+float g_pad_stick(float2 q) { return min(abs(length(q) - 0.84) - 0.08, length(q) - 0.5); }
+
+float g_pad_menu(float2 q)
+{
+	q.y = abs(q.y);
+	return min(g_cap(q, 0.0, float2(0.52, 0.0), 0.1), g_cap(q, float2(0.0, 0.42), float2(0.52, 0.42), 0.1));
+}
+
+float g_pad_view(float2 q)
+{
+	float front = g_box(q, float2(0.2, -0.17), float2(0.48, 0.38), 0.16);
+	float back = abs(g_box(q, float2(-0.2, 0.17), float2(0.44, 0.34), 0.14)) - 0.08;
+	return min(max(back, 0.1 - front), abs(front + 0.06) - 0.08);
+}
+
+float g_pad_touch(float2 q) { return min(abs(g_box(q, 0.0, float2(0.86, 0.56), 0.16)) - 0.08, g_circle(q, float2(0.0, 0.0), 0.16)); }
+
+// A round stroke of the circle at c: from the middle angle (0 up, clockwise) half_angle to both sides.
+float g_arc(float2 q, float2 c, float r, float middle, float half_angle, float w)
+{
+	float2 m = float2(sin(middle), cos(middle));
+	q -= c;
+	q = float2(abs(q.x * m.y - q.y * m.x), dot(q, m));
+	float2 e = float2(sin(half_angle), cos(half_angle));
+	return (e.y * q.x > e.x * q.y ? length(q - e * r) : abs(length(q) - r)) - w;
+}
+
+// The bowl of B, P and R: straight from the spine, a half circle on the right.
+float g_bowl(float2 q, float top, float bottom, float right, float w)
+{
+	float r = (top - bottom) * 0.5;
+	float middle = (top + bottom) * 0.5;
+	float2 c = float2(right - r, middle);
+	float bars = g_cap(float2(q.x, middle + abs(q.y - middle)), float2(-0.38, top), float2(c.x, top), w);
+	return min(bars, g_arc(q, c, r, 1.5707963, 1.5707963, w));
+}
+
+// The letters, digits and signs written on a gamepad's buttons, as strokes: no font of the game is sharp at every size.
+float g_letter(float2 q, int c)
+{
+	const float w = 0.145;
+	float spine = g_cap(q, float2(-0.38, -0.7), float2(-0.38, 0.7), w);
+	switch (c)
+	{
+	case 1: // A
+		q.x = abs(q.x);
+		return min(g_cap(q, float2(0.0, 0.7), float2(0.54, -0.7), w), g_cap(q, float2(0.0, -0.24), float2(0.34, -0.24), w * 0.9));
+	case 2: // B
+		return min(spine, min(g_bowl(q, 0.7, 0.03, 0.36, w), g_bowl(q, 0.03, -0.7, 0.44, w)));
+	case 3: // X
+		q = abs(q);
+		return g_cap(q, 0.0, float2(0.5, 0.7), w);
+	case 4: // Y
+		return min(g_cap(float2(abs(q.x), q.y), float2(0.52, 0.7), float2(0.0, -0.06), w), g_cap(q, float2(0.0, -0.06), float2(0.0, -0.7), w));
+	case 5: // L
+		return min(spine, g_cap(q, float2(-0.38, -0.7), float2(0.4, -0.7), w));
+	case 6: // R
+		return min(min(spine, g_bowl(q, 0.7, -0.06, 0.42, w)), g_cap(q, float2(0.02, -0.06), float2(0.44, -0.7), w));
+	case 7: // T
+		return min(g_cap(q, float2(-0.5, 0.7), float2(0.5, 0.7), w), g_cap(q, float2(0.0, 0.7), float2(0.0, -0.7), w));
+	case 8: // Z
+		return min(g_cap(q, float2(0.44, 0.7), float2(-0.44, -0.7), w), min(g_cap(q, float2(-0.44, 0.7), float2(0.44, 0.7), w),
+			g_cap(q, float2(-0.44, -0.7), float2(0.44, -0.7), w)));
+	case 9: // P
+		return min(spine, g_bowl(q, 0.7, -0.08, 0.44, w));
+	case 10: // S: two circles that touch, the upper open on the right, the lower on the left
+		return min(g_arc(q, float2(0.0, 0.35), 0.35, -1.05, 2.0916, w), g_arc(q, float2(0.0, -0.35), 0.35, 2.0916, 2.0916, w));
+	case 11: // 1
+		return min(g_cap(q, float2(0.08, 0.7), float2(0.08, -0.7), w), g_cap(q, float2(0.08, 0.7), float2(-0.26, 0.42), w));
+	case 12: // 2: the diagonal leaves the arc along its tangent
+		return min(g_arc(q, float2(0.0, 0.33), 0.38, 0.4974, 1.8064, w),
+			min(g_cap(q, float2(0.282, 0.076), float2(-0.417, -0.7), w), g_cap(q, float2(-0.417, -0.7), float2(0.42, -0.7), w)));
+	case 13: // 3
+		q.y = abs(q.y);
+		return min(g_arc(q, float2(0.0, 0.35), 0.35, 1.0036, 2.138, w), g_cap(q, float2(-0.12, 0.0), 0.0, w));
+	case 14: // 4
+		return min(g_cap(q, float2(0.2, 0.7), float2(0.2, -0.7), w), min(g_cap(q, float2(0.2, 0.7), float2(-0.46, -0.26), w),
+			g_cap(q, float2(-0.46, -0.26), float2(0.48, -0.26), w)));
+	case 15: // +
+		q = abs(q);
+		return g_cap(q, 0.0, q.x > q.y ? float2(0.6, 0.0) : float2(0.0, 0.6), w);
+	default: // -
+		return g_cap(q, float2(-0.6, 0.0), float2(0.6, 0.0), w);
+	}
+}
+
+// One letter of g_letter, or two side by side: the first and 32 times the second.
+float g_pad_letters(float2 q, float code)
+{
+	int c = int(code + 0.5);
+	int second = c / 32;
+	if (second == 0)
+		return g_letter(q / 0.9, c) * 0.9;
+	q /= 0.72;
+	return min(g_letter(q + float2(0.66, 0.0), c - second * 32), g_letter(q - float2(0.66, 0.0), second)) * 0.72;
+}
+
+// The body of a shoulder button: 1 the left bumper, 2 the right one, 3 the left trigger, 4 the right one. Its outer
+// upper corner is the round one.
+float g_pad_shoulder(float2 q, float part)
+{
+	bool trigger = part > 2.5;
+	if (fmod(part + 0.5, 2.0) < 1.0)
+		q.x = -q.x;
+	float2 b = trigger ? float2(0.86, 0.94) : float2(1.0, 0.62);
+	float r = q.y < 0.0 ? (trigger ? 0.3 : 0.2) : q.x < 0.0 ? (trigger ? 0.84 : 0.56) : (trigger ? 0.46 : 0.2);
+	float2 d = abs(q) - b + r;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+// kind: SUIShapeStyle::Kind, Trefoil (7) and after; part: what a kind of several signs shows
+float sd_glyph(float kind, float2 q, float part)
 {
 	int k = int(kind + 0.5);
 	switch (k)
@@ -430,7 +554,18 @@ float sd_glyph(float kind, float2 q)
 	case 36: return g_upgrade(q);
 	case 37: return g_pin(q);
 	case 38: return g_keyboard(q);
-	default: return g_scales(q);
+	case 39: return g_scales(q);
+	case 40: return g_dpad(q, part);
+	case 41: return g_pad_circle(q);
+	case 42: return g_pad_square(q);
+	case 43: return g_pad_triangle(q);
+	case 44: return g_pad_cross(q);
+	case 45: return g_pad_stick(q);
+	case 46: return g_pad_menu(q);
+	case 47: return g_pad_view(q);
+	case 48: return g_pad_touch(q);
+	case 49: return g_pad_letters(q, part);
+	default: return g_pad_shoulder(q, part);
 	}
 }
 

@@ -49,6 +49,12 @@
 	<string id="ui_mm_left_handed_hint">
 		<text>Weapons are held in the left hand, the detector and other items in the right.</text>
 	</string>
+	<string id="ui_mm_wall_reaction">
+		<text>Weapon reacts to walls</text>
+	</string>
+	<string id="ui_mm_wall_reaction_hint">
+		<text>Close to a wall or another obstacle, the weapon is drawn back and its barrel is raised. While aiming, the weapon stays on the line of sight.</text>
+	</string>
 	<string id="ui_mm_crosshair_dot">
 		<text>Dot crosshair</text>
 	</string>
@@ -195,6 +201,12 @@
 	</string>
 	<string id="ui_mm_community_links_hint">
 		<text>Shows the icons of the mod's communities in the main menu and the pause menu. A click on an icon opens the page in the browser.</text>
+	</string>
+	<string id="ui_mm_item_icons_3d">
+		<text>3D Item Icons</text>
+	</string>
+	<string id="ui_mm_item_icons_3d_hint">
+		<text>Items in the inventory, trade, loot and upgrade windows are shown by their models with the attachments they carry. Items without a model of their own keep the drawn icon.</text>
 	</string>
 	<string id="ui_mm_seasonal_screens">
 		<text>Seasonal Screens</text>

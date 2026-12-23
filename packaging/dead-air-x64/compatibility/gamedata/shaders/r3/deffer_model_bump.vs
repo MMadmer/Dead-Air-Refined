@@ -1,4 +1,7 @@
 #pragma hlsl 2021
+#ifndef DA_MODEL_WET
+#define DA_MODEL_WET	// the bind pose for the drops on a wet model (da_wet_model.h)
+#endif
 #include	"common.h"
 #include	"skin.h"
 
@@ -6,8 +9,8 @@
 	uniform float3x4	    m_invW;
 #endif 	//	defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
 
-// P_prev: the vertex skinned with the previous frame's bones (skin.h), for the motion vector.
-v2p_bumped _main( v_model I, float4 P_prev )
+// P_prev: the vertex skinned with the previous frame's bones (skin.h), for the motion vector; bind: as the model stores it.
+v2p_bumped _main( v_model I, float4 P_prev, float3 bind )
 {
 	float4	w_pos	= I.P;
 
@@ -16,6 +19,7 @@ v2p_bumped _main( v_model I, float4 P_prev )
 	O.hpos 		= mul( m_WVP, w_pos	);
 	O.hpos_cur	= mul( m_WVP_nojit, w_pos );
 	O.hpos_prev	= mul( m_WVP_prev, P_prev );
+	O.bind		= bind;
 	float2 	tc 	= I.tc;
 	float3	Pe	= mul( m_WV, w_pos );
 	O.tcdh 		= float4( tc.xyyy );
@@ -68,27 +72,27 @@ v2p_bumped _main( v_model I, float4 P_prev )
 
 /////////////////////////////////////////////////////////////////////////
 #ifdef 	SKIN_NONE
-v2p_bumped	main(v_model v) 		{ return _main(v, v.P); 	}
+v2p_bumped	main(v_model v) 		{ return _main(v, v.P, v.P.xyz); 	}
 #endif
 
 #ifdef 	SKIN_0
-v2p_bumped	main(v_model_skinned_0 v) 	{ return _main(skinning_0(v), skinning_prev_0(v)); }
+v2p_bumped	main(v_model_skinned_0 v) 	{ return _main(skinning_0(v), skinning_prev_0(v), v.P.xyz); }
 #endif
 
 #ifdef	SKIN_1
-v2p_bumped	main(v_model_skinned_1 v) 	{ return _main(skinning_1(v), skinning_prev_1(v)); }
+v2p_bumped	main(v_model_skinned_1 v) 	{ return _main(skinning_1(v), skinning_prev_1(v), v.P.xyz); }
 #endif
 
 #ifdef	SKIN_2
-v2p_bumped	main(v_model_skinned_2 v) 	{ return _main(skinning_2(v), skinning_prev_2(v)); }
+v2p_bumped	main(v_model_skinned_2 v) 	{ return _main(skinning_2(v), skinning_prev_2(v), v.P.xyz); }
 #endif
 
 #ifdef	SKIN_3
-v2p_bumped	main(v_model_skinned_3 v) 	{ return _main(skinning_3(v), skinning_prev_3(v)); }
+v2p_bumped	main(v_model_skinned_3 v) 	{ return _main(skinning_3(v), skinning_prev_3(v), v.P.xyz); }
 #endif
 
 #ifdef	SKIN_4
-v2p_bumped	main(v_model_skinned_4 v) 	{ return _main(skinning_4(v), skinning_prev_4(v)); }
+v2p_bumped	main(v_model_skinned_4 v) 	{ return _main(skinning_4(v), skinning_prev_4(v), v.P.xyz); }
 #endif
 
 FXVS;

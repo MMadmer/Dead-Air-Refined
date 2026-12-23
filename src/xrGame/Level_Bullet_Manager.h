@@ -83,6 +83,7 @@ struct SBullet
     Fvector begin_density;
 
     ref_sound m_whine_snd;
+    ref_sound m_ricochet_snd;
     ref_sound m_mtl_snd;
 
     [[nodiscard]]
@@ -133,6 +134,7 @@ class CBulletManager
 
 protected:
     xr_vector<ref_sound> m_WhineSounds;
+    xr_vector<ref_sound> m_RicochetSounds;
     xr_vector<shared_str> m_ExplodeParticles;
 
     //список пуль находящихся в данный момент на уровне
@@ -174,6 +176,7 @@ protected:
 
 protected:
     void PlayWhineSound(SBullet* bullet, IGameObject* object, const Fvector& pos);
+    void PlayRicochetSound(SBullet* bullet, const Fvector& pos);
     void PlayExplodePS(const Fmatrix& xf);
     //функция обработки хитов объектов
     static bool test_callback(const collide::ray_defs& rd, IGameObject* object, LPVOID params);

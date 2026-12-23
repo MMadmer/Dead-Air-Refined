@@ -26,6 +26,7 @@
 #include "GametaskManager.h"
 #include "GameTask.h"
 #include "ui/UIDebugMenuWnd.h"
+#include "ui/UIWeaponWheel.h"
 #include "ui/UITalkWnd.h"
 #include "xrUICore/MessageBox/UIMessageBox.h"
 
@@ -94,9 +95,19 @@ void CGameUI::OnUIReset()
     ReinitDialogs();
 }
 
+void CGameUI::net_Relcase(IGameObject* object)
+{
+    if (TalkMenu)
+        TalkMenu->net_Relcase(object);
+    if (ActorMenu)
+        ActorMenu->net_Relcase(object);
+}
+
 void CGameUI::OnFrame()
 {
     CDialogHolder::OnFrame();
+    if (Wheel)
+        Wheel->Update();
     for (auto item : CustomStatics)
         item->Update();
     auto comparer = [](
@@ -168,6 +179,8 @@ void CGameUI::Render()
             UIMainIngameWnd->Draw();
     }
     m_pMessagesWnd->Draw();
+    if (Wheel)
+        Wheel->Draw();
     DoRenderDialogs();
 }
 
@@ -329,6 +342,7 @@ void CGameUI::UnLoad()
     xr_delete(Window);
     xr_delete(UIMainIngameWnd);
     xr_delete(m_pMessagesWnd);
+    xr_delete(Wheel);
 }
 
 void CGameUI::Load()
@@ -350,6 +364,8 @@ void CGameUI::Load()
     UIMainIngameWnd->Init();
     R_ASSERT(!m_pMessagesWnd);
     m_pMessagesWnd = xr_new<CUIMessagesWindow>();
+    R_ASSERT(!Wheel);
+    Wheel = xr_new<CUIWeaponWheel>();
 }
 
 void CGameUI::OnConnected()

@@ -47,6 +47,9 @@
 	<string id="st_da_x64_sound_hint_music_volume">
 		<text>Громкость музыки в меню и в игре.</text>
 	</string>
+	<string id="st_opt_system_default">
+		<text>Системное</text>
+	</string>
 	<string id="st_da_x64_sound_hint_snd_device">
 		<text>Устройство, через которое играет звук. Меняется после перезапуска игры.</text>
 	</string>

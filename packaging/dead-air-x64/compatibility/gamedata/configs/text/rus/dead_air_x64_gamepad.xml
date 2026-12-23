@@ -1,0 +1,439 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_wheel_main">
+        <text>Основное оружие</text>
+    </string>
+    <string id="st_wheel_second">
+        <text>Второе оружие</text>
+    </string>
+    <string id="st_wheel_sidearm">
+        <text>Пистолет</text>
+    </string>
+    <string id="st_wheel_grenade">
+        <text>Гранаты</text>
+    </string>
+    <string id="st_wheel_bolt">
+        <text>Болт</text>
+    </string>
+    <string id="st_wheel_detector">
+        <text>Детектор</text>
+    </string>
+    <string id="st_wheel_night_vision">
+        <text>Прибор ночного видения</text>
+    </string>
+    <string id="st_wheel_torch">
+        <text>Фонарь</text>
+    </string>
+    <string id="st_wheel_binoculars">
+        <text>Бинокль</text>
+    </string>
+    <string id="st_wheel_knife">
+        <text>Нож</text>
+    </string>
+    <string id="st_wheel_empty">
+        <text>Пусто</text>
+    </string>
+    <string id="st_pad_select">
+        <text>Выбрать</text>
+    </string>
+    <string id="st_pad_back">
+        <text>Назад</text>
+    </string>
+    <string id="st_pad_actions">
+        <text>Действия</text>
+    </string>
+    <string id="st_pad_use">
+        <text>Использовать</text>
+    </string>
+    <string id="st_pad_drag">
+        <text>Переместить</text>
+    </string>
+    <string id="st_pad_scroll">
+        <text>Прокрутка</text>
+    </string>
+    <string id="st_pad_zoom_in">
+        <text>Приблизить</text>
+    </string>
+    <string id="st_pad_zoom_out">
+        <text>Отдалить</text>
+    </string>
+    <string id="st_pad_map">
+        <text>Двигать карту</text>
+    </string>
+    <string id="st_pad_trade">
+        <text>Торговля</text>
+    </string>
+    <string id="st_pad_leave">
+        <text>Уйти</text>
+    </string>
+    <string id="st_pad_drop">
+        <text>Выбросить</text>
+    </string>
+    <string id="st_pad_deal">
+        <text>Совершить сделку</text>
+    </string>
+    <string id="st_pad_take_all">
+        <text>Забрать всё</text>
+    </string>
+    <string id="st_pad_upgrade">
+        <text>Установить</text>
+    </string>
+    <string id="st_pad_write">
+        <text>Ввести</text>
+    </string>
+    <string id="st_pad_erase">
+        <text>Стереть</text>
+    </string>
+    <string id="st_pad_space">
+        <text>Пробел</text>
+    </string>
+    <string id="st_pad_case">
+        <text>Регистр</text>
+    </string>
+    <string id="st_pad_alphabet">
+        <text>Алфавит</text>
+    </string>
+    <string id="st_pad_done">
+        <text>Готово</text>
+    </string>
+    <string id="ui_mm_grp_gamepad">
+        <text>Геймпад</text>
+    </string>
+    <string id="ui_mm_gamepad_key">
+        <text>Геймпад</text>
+    </string>
+    <string id="ui_mm_pad_look_x">
+        <text>Скорость по горизонтали</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_look_x">
+        <text>Скорость поворота камеры стиком влево и вправо: градусов в секунду при полном отклонении.</text>
+    </string>
+    <string id="ui_mm_pad_look_y">
+        <text>Скорость по вертикали</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_look_y">
+        <text>Скорость поворота камеры стиком вверх и вниз: градусов в секунду при полном отклонении.</text>
+    </string>
+    <string id="ui_mm_pad_aim_look">
+        <text>Скорость при прицеливании</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_aim_look">
+        <text>Множитель скорости камеры при прицеливании.</text>
+    </string>
+    <string id="ui_mm_pad_deadzone">
+        <text>Мёртвая зона стиков</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_deadzone">
+        <text>Отклонение от центра, с которого стик начинает действовать. Увеличьте значение, если камера смещается сама.</text>
+    </string>
+    <string id="ui_mm_pad_curve">
+        <text>Кривая отклика</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_curve">
+        <text>Значение 1 - линейный отклик. Чем выше значение, тем точнее малые отклонения стика.</text>
+    </string>
+    <string id="ui_mm_pad_invert_x">
+        <text>Инверсия по горизонтали</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_invert_x">
+        <text>Отклонение стика влево поворачивает камеру вправо.</text>
+    </string>
+    <string id="ui_mm_pad_invert_y">
+        <text>Инверсия по вертикали</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_invert_y">
+        <text>Отклонение стика вперёд опускает камеру.</text>
+    </string>
+    <string id="ui_mm_pad_assist">
+        <text>Помощь в прицеливании</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_assist">
+        <text>«Лёгкая» замедляет камеру, когда прицел наведён на цель. «Полная» также поворачивает оружие к ближайшей цели в начале прицеливания. Действует только с геймпадом.</text>
+    </string>
+    <string id="ui_mm_pad_gyro">
+        <text>Гироскоп</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_gyro">
+        <text>Поворот камеры наклоном геймпада. Требуется геймпад с гироскопом.</text>
+    </string>
+    <string id="ui_mm_pad_gyro_sens">
+        <text>Чувствительность гироскопа</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_gyro_sens">
+        <text>Отношение поворота камеры к повороту геймпада. При значении 1 углы равны.</text>
+    </string>
+    <string id="ui_mm_pad_vibration">
+        <text>Вибрация</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_vibration">
+        <text>Сила вибрации. Значение 0 отключает её.</text>
+    </string>
+    <string id="ui_mm_pad_triggers">
+        <text>Адаптивные триггеры</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_triggers">
+        <text>Сопротивление и отдача триггеров в соответствии с оружием в руках. Требуется геймпад DualSense.</text>
+    </string>
+    <string id="ui_mm_pad_light">
+        <text>Световая панель</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_light">
+        <text>Цвет световой панели показывает состояние здоровья персонажа. Требуется геймпад со световой панелью.</text>
+    </string>
+    <string id="ui_mm_pad_glyphs">
+        <text>Значки кнопок</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_glyphs">
+        <text>Вид кнопок в подсказках. «Автоматически» - по подключённому геймпаду.</text>
+    </string>
+    <string id="st_opt_gyro_aiming">
+        <text>При прицеливании</text>
+    </string>
+    <string id="st_opt_gyro_always">
+        <text>Всегда</text>
+    </string>
+    <string id="st_opt_glyphs_auto">
+        <text>Автоматически</text>
+    </string>
+    <string id="st_opt_glyphs_xbox">
+        <text>Xbox</text>
+    </string>
+    <string id="st_opt_glyphs_playstation">
+        <text>PlayStation</text>
+    </string>
+    <string id="st_opt_glyphs_nintendo">
+        <text>Nintendo</text>
+    </string>
+    <string id="st_opt_assist_off">
+        <text>Отключена</text>
+    </string>
+    <string id="st_opt_assist_light">
+        <text>Лёгкая</text>
+    </string>
+    <string id="st_opt_assist_full">
+        <text>Полная</text>
+    </string>
+    <string id="kb_grp_aiming">
+        <text>При прицеливании</text>
+    </string>
+    <string id="kb_crouch_toggle">
+        <text>Присесть / встать</text>
+    </string>
+    <string id="kb_crouch_toggle_hint">
+        <text>Первое нажатие - присесть, повторное - встать.</text>
+    </string>
+    <string id="kb_move_around">
+        <text>Движение</text>
+    </string>
+    <string id="kb_move_around_hint">
+        <text>Стик, которым перемещается персонаж.</text>
+    </string>
+    <string id="kb_look_around">
+        <text>Камера</text>
+    </string>
+    <string id="kb_look_around_hint">
+        <text>Стик, которым поворачивается камера.</text>
+    </string>
+    <string id="kb_weapon_wheel">
+        <text>Колесо оружия</text>
+    </string>
+    <string id="kb_weapon_wheel_hint">
+        <text>Удерживайте, чтобы выбрать оружие или устройство на колесе. Короткое нажатие возвращает предыдущее оружие.</text>
+    </string>
+    <string id="kb_aim_lean_left">
+        <text>Наклон влево</text>
+    </string>
+    <string id="kb_aim_lean_left_hint">
+        <text>Наклон влево при прицеливании.</text>
+    </string>
+    <string id="kb_aim_lean_right">
+        <text>Наклон вправо</text>
+    </string>
+    <string id="kb_aim_lean_right_hint">
+        <text>Наклон вправо при прицеливании.</text>
+    </string>
+    <string id="kb_aim_zoom_in">
+        <text>Увеличить кратность</text>
+    </string>
+    <string id="kb_aim_zoom_in_hint">
+        <text>Увеличение кратности прицела.</text>
+    </string>
+    <string id="kb_aim_zoom_out">
+        <text>Уменьшить кратность</text>
+    </string>
+    <string id="kb_aim_zoom_out_hint">
+        <text>Уменьшение кратности прицела.</text>
+    </string>
+    <string id="kb_aim_firemode">
+        <text>Режим огня</text>
+    </string>
+    <string id="kb_aim_firemode_hint">
+        <text>Переключение режима огня при прицеливании.</text>
+    </string>
+    <string id="kb_aim_wpn_func">
+        <text>Альтернативный огонь</text>
+    </string>
+    <string id="kb_aim_wpn_func_hint">
+        <text>Переключение на подствольный гранатомёт и обратно при прицеливании.</text>
+    </string>
+    <string id="kb_aim_wpn_next">
+        <text>Тип боеприпасов</text>
+    </string>
+    <string id="kb_aim_wpn_next_hint">
+        <text>Смена типа боеприпасов при прицеливании.</text>
+    </string>
+    <!-- The buttons as the gamepad in use names them: Xbox, PlayStation (ps), Nintendo (nx). -->
+    <string id="st_key_gpA">
+        <text>A</text>
+    </string>
+    <string id="st_key_ps_gpA">
+        <text>Крестик</text>
+    </string>
+    <string id="st_key_nx_gpA">
+        <text>B</text>
+    </string>
+    <string id="st_key_gpB">
+        <text>B</text>
+    </string>
+    <string id="st_key_ps_gpB">
+        <text>Круг</text>
+    </string>
+    <string id="st_key_nx_gpB">
+        <text>A</text>
+    </string>
+    <string id="st_key_gpX">
+        <text>X</text>
+    </string>
+    <string id="st_key_ps_gpX">
+        <text>Квадрат</text>
+    </string>
+    <string id="st_key_nx_gpX">
+        <text>Y</text>
+    </string>
+    <string id="st_key_gpY">
+        <text>Y</text>
+    </string>
+    <string id="st_key_ps_gpY">
+        <text>Треугольник</text>
+    </string>
+    <string id="st_key_nx_gpY">
+        <text>X</text>
+    </string>
+    <string id="st_key_gpBACK">
+        <text>View</text>
+    </string>
+    <string id="st_key_ps_gpBACK">
+        <text>Create</text>
+    </string>
+    <string id="st_key_nx_gpBACK">
+        <text>Минус</text>
+    </string>
+    <string id="st_key_gpSTART">
+        <text>Menu</text>
+    </string>
+    <string id="st_key_ps_gpSTART">
+        <text>Options</text>
+    </string>
+    <string id="st_key_nx_gpSTART">
+        <text>Плюс</text>
+    </string>
+    <string id="st_key_gpLEFT_STICK">
+        <text>LS</text>
+    </string>
+    <string id="st_key_ps_gpLEFT_STICK">
+        <text>L3</text>
+    </string>
+    <string id="st_key_nx_gpLEFT_STICK">
+        <text>Левый стик (нажатие)</text>
+    </string>
+    <string id="st_key_gpRIGHT_STICK">
+        <text>RS</text>
+    </string>
+    <string id="st_key_ps_gpRIGHT_STICK">
+        <text>R3</text>
+    </string>
+    <string id="st_key_nx_gpRIGHT_STICK">
+        <text>Правый стик (нажатие)</text>
+    </string>
+    <string id="st_key_gpLEFT_SHOULDER">
+        <text>LB</text>
+    </string>
+    <string id="st_key_ps_gpLEFT_SHOULDER">
+        <text>L1</text>
+    </string>
+    <string id="st_key_nx_gpLEFT_SHOULDER">
+        <text>L</text>
+    </string>
+    <string id="st_key_gpRIGHT_SHOULDER">
+        <text>RB</text>
+    </string>
+    <string id="st_key_ps_gpRIGHT_SHOULDER">
+        <text>R1</text>
+    </string>
+    <string id="st_key_nx_gpRIGHT_SHOULDER">
+        <text>R</text>
+    </string>
+    <string id="st_key_gpAXIS_TRIGGER_LEFT">
+        <text>LT</text>
+    </string>
+    <string id="st_key_ps_gpAXIS_TRIGGER_LEFT">
+        <text>L2</text>
+    </string>
+    <string id="st_key_nx_gpAXIS_TRIGGER_LEFT">
+        <text>ZL</text>
+    </string>
+    <string id="st_key_gpAXIS_TRIGGER_RIGHT">
+        <text>RT</text>
+    </string>
+    <string id="st_key_ps_gpAXIS_TRIGGER_RIGHT">
+        <text>R2</text>
+    </string>
+    <string id="st_key_nx_gpAXIS_TRIGGER_RIGHT">
+        <text>ZR</text>
+    </string>
+    <string id="st_key_gpDPAD_UP">
+        <text>Крестовина вверх</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_UP">
+        <text>Кнопка вверх</text>
+    </string>
+    <string id="st_key_gpDPAD_DOWN">
+        <text>Крестовина вниз</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_DOWN">
+        <text>Кнопка вниз</text>
+    </string>
+    <string id="st_key_gpDPAD_LEFT">
+        <text>Крестовина влево</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_LEFT">
+        <text>Кнопка влево</text>
+    </string>
+    <string id="st_key_gpDPAD_RIGHT">
+        <text>Крестовина вправо</text>
+    </string>
+    <string id="st_key_ps_gpDPAD_RIGHT">
+        <text>Кнопка вправо</text>
+    </string>
+    <string id="st_key_gpAXIS_LEFT">
+        <text>Левый стик</text>
+    </string>
+    <string id="st_key_gpAXIS_RIGHT">
+        <text>Правый стик</text>
+    </string>
+    <string id="st_key_gpTOUCHPAD">
+        <text>Сенсорная панель</text>
+    </string>
+    <string id="st_key_gpPADDLE_P1">
+        <text>Лепесток P1</text>
+    </string>
+    <string id="st_key_gpPADDLE_P2">
+        <text>Лепесток P2</text>
+    </string>
+    <string id="st_key_gpPADDLE_P3">
+        <text>Лепесток P3</text>
+    </string>
+    <string id="st_key_gpPADDLE_P4">
+        <text>Лепесток P4</text>
+    </string>
+</string_table>

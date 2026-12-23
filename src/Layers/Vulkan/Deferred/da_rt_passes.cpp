@@ -83,7 +83,8 @@ struct DaRtShade
 static_assert(sizeof(DaRtShade) == 176);
 
 // A lamp the rays' hits take (rt/rt_material.hlsli RtLight): world position and 1 / range^2, colour and kind (1 a spot,
-// 2 carried by the player), the spot's world direction and the cosine of its half cone.
+// 2 carried by the player, 4 and 8 a torch's narrow and wide beam), the spot's world direction and the cosine of its
+// half cone.
 struct DaRtLight
 {
     Fvector4 pos, color, dir;
@@ -1064,7 +1065,7 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
             const bool spot = L->flags.type == IRender_Light::SPOT;
             const float lod = spot ? L->get_LOD() : 1.f;
             out.color.set(L->color.r * lod, L->color.g * lod, L->color.b * lod,
-                (spot ? 1.f : 0.f) + (L->flags.bNeverDemote ? 2.f : 0.f));
+                (spot ? 1.f : 0.f) + (L->flags.bNeverDemote ? 2.f : 0.f) + 4.f * float(L->torch_beam()));
             Fvector d = L->direction;
             d.normalize_safe();
             out.dir.set(d.x, d.y, d.z, spot ? _cos(L->cone * .5f) : -2.f);

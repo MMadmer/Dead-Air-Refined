@@ -88,7 +88,12 @@ void xrServer::Perform_destroy(CSE_Abstract* object)
     while (!object->children.empty())
     {
         CSE_Abstract* child = ID_to_entity(object->children.back());
-        R_ASSERT2(child, make_string("child registered but not found [%d]", object->children.back()));
+        if (!child)
+        {
+            Msg("! [%s] lists a child [%d] that does not exist, skipped", object->name_replace(), object->children.back());
+            object->children.pop_back();
+            continue;
+        }
         Perform_reject(child, object, 2 * NET_Latency);
         Perform_destroy(child);
     }

@@ -122,6 +122,10 @@ extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
 const xr_token snd_precache_all_token[] = {{"off", 0}, {"on", 1}, {nullptr, 0}};
+const xr_token gamepad_gyro_tokens[] = {
+    {"off", GyroOff}, {"gyro_aiming", GyroAiming}, {"gyro_always", GyroAlways}, {nullptr, 0}};
+const xr_token gamepad_glyph_tokens[] = {
+    {"glyphs_auto", 0}, {"glyphs_xbox", 1}, {"glyphs_playstation", 2}, {"glyphs_nintendo", 3}, {nullptr, 0}};
 const xr_token animation_blend_curve_token[] = {
     {"linear", AnimationBlend::Linear}, {"smooth", AnimationBlend::Smooth}, {nullptr, 0}};
 
@@ -1025,15 +1029,20 @@ void CCC_Register()
     CMD4(CCC_Float, "ui_cursor_sens", &psUICursorSens, 0.1f, 10.f);
 
     // Gamepad
-    CMD3(CCC_Mask, "gamepad_invert_x", &psControllerFlags, ControllerInvertX);
-    CMD3(CCC_Mask, "gamepad_invert_y", &psControllerFlags, ControllerInvertY);
-    CMD4(CCC_Float, "gamepad_stick_sens_x", &psControllerStickSensX, 0.00001f, 2.0f);
-    CMD4(CCC_Float, "gamepad_stick_sens_y", &psControllerStickSensY, 0.00001f, 2.0f);
-    CMD4(CCC_Float, "gamepad_stick_inner_deadzone", &psControllerStickInnerDeadZone, 0.0f, 1.0f);
-    CMD4(CCC_Float, "gamepad_stick_outer_deadzone", &psControllerStickOuterDeadZone, 0.0f, 1.0f);
-    CMD4(CCC_Float, "gamepad_sensor_sens", &psControllerSensorSens, 0.01f, 3.f);
-    CMD4(CCC_Float, "gamepad_sensor_deadzone", &psControllerSensorDeadZone, 0.001f, 1.f);
-    CMD3(CCC_Mask,  "gamepad_sensors_enable", &psControllerFlags, ControllerEnableSensors);
+    CMD3(CCC_Mask, "gamepad_invert_x", &psGamepadFlags, GamepadInvertX);
+    CMD3(CCC_Mask, "gamepad_invert_y", &psGamepadFlags, GamepadInvertY);
+    CMD4(CCC_Float, "gamepad_look_x", &psGamepadLookX, 40.f, 500.f);
+    CMD4(CCC_Float, "gamepad_look_y", &psGamepadLookY, 40.f, 400.f);
+    CMD4(CCC_Float, "gamepad_aim_look", &psGamepadAimLook, 0.2f, 1.5f);
+    CMD4(CCC_Float, "gamepad_look_curve", &psGamepadLookCurve, 1.f, 3.f);
+    CMD4(CCC_Float, "gamepad_stick_inner_deadzone", &psControllerStickInnerDeadZone, 0.f, 0.5f);
+    CMD4(CCC_Float, "gamepad_stick_outer_deadzone", &psControllerStickOuterDeadZone, 0.5f, 1.f);
+    CMD3(CCC_Token, "gamepad_gyro", &psGamepadGyro, gamepad_gyro_tokens);
+    CMD4(CCC_Float, "gamepad_gyro_sens", &psGamepadGyroSens, 0.2f, 6.f);
+    CMD4(CCC_Float, "gamepad_vibration", &psGamepadVibration, 0.f, 1.f);
+    CMD3(CCC_Mask, "gamepad_trigger_effects", &psGamepadFlags, GamepadTriggerEffects);
+    CMD3(CCC_Mask, "gamepad_light", &psGamepadFlags, GamepadLight);
+    CMD3(CCC_Token, "gamepad_glyphs", &psGamepadGlyphs, gamepad_glyph_tokens);
     CMD4(CCC_Float, "gamepad_cursor_autohide_time", &psControllerCursorAutohideTime, 0.5f, 3.f);
 
     // Camera

@@ -137,10 +137,12 @@ public:
         };
         u16 type{};
         u16 elem_id{ u16(-1) };
+        // The bone has no volume in this pose (an animation scaled it away): it takes no hits until it has one again.
+        bool collapsed{};
 
         SElement() = default;
         SElement(u16 id, u16 t) : type(t), elem_id(id) {}
-        bool valid() const { return (elem_id != (u16(-1))) && (type != 0); }
+        bool valid() const { return !collapsed && elem_id != u16(-1) && type; }
         void center(Fvector& center) const;
     };
     using ElementVec = xr_vector<SElement>;

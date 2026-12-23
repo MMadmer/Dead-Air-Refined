@@ -919,13 +919,8 @@ void CEnvironment::load_level_specific_ambients()
     strconcat(sizeof(path), path, "environment" DELIMITER "ambients" DELIMITER, level_name.c_str(), ".ltx");
 
     string_path full_path;
+    // A level without a file of its own takes the common ambients back from the level before it.
     CInifile* level_ambients = xr_new<CInifile>(FS.update_path(full_path, "$game_config$", path), true, true, false);
-
-    if (level_ambients->section_count() == 0)
-    {
-        xr_delete(level_ambients);
-        return;
-    }
 
     for (const auto& ambient : Ambients)
     {
@@ -936,12 +931,14 @@ void CEnvironment::load_level_specific_ambients()
 
         // choose a source ini file
         CInifile const* source = nullptr;
-        if (level_ambients && level_ambients->section_exist(section_name))
+        if (level_ambients->section_exist(section_name))
             source = level_ambients;
         else if (m_ambients_config && m_ambients_config->section_exist(section_name))
             source = m_ambients_config;
         else
         {
+            if (!pSettings->section_exist(section_name))
+                continue;
             source = pSettings;
             sounds = pSettings;
             effects = pSettings;
@@ -1068,6 +1065,13 @@ CEnvDescriptor* CEnvironment::create_descriptor(shared_str const& identifier,
     return result;
 }
 
+// A weather file may hold helper sections beside its times of day, for them to inherit.
+static bool is_weather_time(pcstr section)
+{
+    int hours, minutes, seconds;
+    return sscanf(section, "%d:%d:%d", &hours, &minutes, &seconds) == 3;
+}
+
 void CEnvironment::load_weathers()
 {
     if (!WeatherCycles.empty())
@@ -1093,7 +1097,8 @@ void CEnvironment::load_weathers()
         env.reserve(sections.size());
 
         for (const auto& section : sections)
-            env.emplace_back(create_descriptor(section->Name, config));
+            if (is_weather_time(section->Name.c_str()))
+                env.emplace_back(create_descriptor(section->Name, config));
 
         CInifile::Destroy(config);
     }
@@ -1167,7 +1172,8 @@ void CEnvironment::load_weather_effects()
         env.back()->dont_save = true;
 
         for (const auto& section : sections)
-            env.emplace_back(create_descriptor(section->Name, config));
+            if (is_weather_time(section->Name.c_str()))
+                env.emplace_back(create_descriptor(section->Name, config));
 
         CInifile::Destroy(config);
 

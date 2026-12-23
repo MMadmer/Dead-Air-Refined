@@ -7,6 +7,8 @@
 #include "Actor_Flags.h"
 #include "actor_defs.h"
 #include "fire_disp_controller.h"
+#include "da_aim_assist.h"
+#include "xrEngine/xr_input.h"
 #include "entity_alive.h"
 #include "game_news.h"
 #include "PHMovementControl.h"
@@ -261,8 +263,8 @@ protected:
     xr_vector<ref_sound> sndHit[ALife::eHitTypeMax];
     ref_sound sndDie[SND_DIE_COUNT];
 
-    float m_fLandingTime;
-    float m_fJumpTime;
+    float m_fLandingTime{};
+    float m_fJumpTime{};
     float m_fFallTime;
     float m_fCamHeightFactor;
 
@@ -575,6 +577,7 @@ public:
     // User input/output
     //////////////////////////////////////////////////////////////////////////
 public:
+    // A turn of the view, right and down.
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
     virtual void IR_OnMouseMove(int x, int y);
     virtual void IR_OnMouseWheel(float x, float y);
@@ -592,6 +595,17 @@ public:
     virtual float GetLookFactor();
 
 private:
+    void GamepadLook(const ControllerAxisState& stick);
+    void GamepadMove(const ControllerAxisState& stick);
+    float GamepadPace() const;
+    void UpdateGamepad(float dt);
+
+    CGamepadLook m_gamepad_look;
+    CAimAssist m_aim_assist;
+    ControllerAxisState m_move_stick{};
+    float m_look_stick{};
+    bool m_gamepad_low_crouch{};
+
     struct controller_feedback
     {
         float high_freq;

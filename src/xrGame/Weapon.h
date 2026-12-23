@@ -178,6 +178,8 @@ public:
     void render_hud_mode() override;
     float GetHudFov();
     float GetHudAimFactor() const override { return m_zoom_params.m_fZoomRotationFactor; }
+    bool HudMeetsObstacles() const override { return true; }
+    bool HudShoots() const override { return GetState() == eFire || GetState() == eFire2; }
     bool need_renderable() override;
 
     virtual void render_item_ui();

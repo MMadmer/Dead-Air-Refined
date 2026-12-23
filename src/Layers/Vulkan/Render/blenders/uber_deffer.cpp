@@ -148,6 +148,13 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
             xr_strcat(params, "USE_TDETAIL_BUMP,");
         }
 
+        if (ps_define)
+        {
+            RImplementation.addShaderOption(ps_define, "1");
+            xr_strcat(params, ps_define);
+            xr_strcat(params, ",");
+        }
+
         xr_strcat(params, ")");
 
         strconcat(sizeof(vs), vs, "deffer_", _vspec, "_bump", params);

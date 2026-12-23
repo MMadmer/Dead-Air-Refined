@@ -183,6 +183,7 @@ public:
         y = p.y + d.y * r;
         return *this;
     }
+    IC SelfRef mad(const Self& d, T r) { return mad(*this, d, r); }
     IC Self Cross()
     {
         // vector3 orthogonal to (x,y) is (y,-x)

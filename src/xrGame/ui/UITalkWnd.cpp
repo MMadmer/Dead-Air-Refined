@@ -203,6 +203,9 @@ void CUITalkWnd::Update()
             HideDialog();
     }
 
+    if (!m_pActor || !m_pOthersInvOwner)
+        return;
+
     CGameUI* gameUi = CurrentGameUI();
     if (gameUi)
     {
@@ -354,6 +357,15 @@ void CUITalkWnd::SwitchToUpgrade()
     }
 }
 
+void CUITalkWnd::PadHints(xr_vector<SPadHint>& hints) const
+{
+    hints = { { kUI_ACCEPT, "st_pad_select" }, { kTALK_LOG_SCROLL, "st_pad_scroll" } };
+    if (m_pOthersInvOwner && m_pOthersInvOwner->IsTradeEnabled())
+        hints.push_back({ kTALK_SWITCH_TO_TRADE, "st_pad_trade" });
+    if (!b_disable_break)
+        hints.push_back({ kUI_BACK, "st_pad_leave" });
+}
+
 bool CUITalkWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
     if (keyboard_action == WINDOW_KEY_PRESSED)
@@ -392,16 +404,16 @@ bool CUITalkWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         }
     }
 
-    if (keyboard_action == WINDOW_KEY_PRESSED || keyboard_action == WINDOW_KEY_HOLD)
+    if (keyboard_action == WINDOW_KEY_PRESSED)
     {
         switch (GetBindedAction(dik, EKeyContext::UI))
         {
         case kUI_MOVE_UP:
-            UITalkDialogWnd->FocusOnNextQuestion(false, keyboard_action != WINDOW_KEY_HOLD);
+            UITalkDialogWnd->FocusOnNextQuestion(false, true);
             return true;
 
         case kUI_MOVE_DOWN:
-            UITalkDialogWnd->FocusOnNextQuestion(true, keyboard_action != WINDOW_KEY_HOLD);
+            UITalkDialogWnd->FocusOnNextQuestion(true, true);
             return true;
         } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
@@ -416,9 +428,9 @@ bool CUITalkWnd::OnControllerAction(int axis, const ControllerAxisState& state, 
 
     if (controller_action == WINDOW_KEY_PRESSED || controller_action == WINDOW_KEY_HOLD)
     {
-        if (IsBinded(kUI_MOVE, axis, EKeyContext::UI))
+        if (IsBinded(kUI_MOVE, axis, EKeyContext::UI) && controller_action == WINDOW_KEY_PRESSED && !fis_zero(state.y))
         {
-            UITalkDialogWnd->FocusOnNextQuestion(state.y > 0, controller_action != WINDOW_KEY_HOLD);
+            UITalkDialogWnd->FocusOnNextQuestion(state.y > 0, true);
             return true;
         }
         if (IsBinded(kTALK_LOG_SCROLL, axis, EKeyContext::Talk))
@@ -485,6 +497,18 @@ void CUITalkWnd::AddIconedMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_na
 void CUITalkWnd::AddIconedMessage(pcstr text, pcstr texture_name, Frect texture_rect, pcstr templ_name)
 {
     UITalkDialogWnd->AddIconedAnswer(text, texture_name, texture_rect, templ_name);
+}
+
+// The partner may be released in the middle of the talk (a script, an offline switch).
+void CUITalkWnd::net_Relcase(IGameObject* object)
+{
+    if (!m_pOthersInvOwner || smart_cast<CInventoryOwner*>(object) != m_pOthersInvOwner)
+        return;
+
+    if (IsShown())
+        StopTalk();
+    m_pOthersInvOwner = nullptr;
+    m_pOthersDialogManager = nullptr;
 }
 
 void CUITalkWnd::StopTalk() { HideDialog(); }

@@ -136,9 +136,9 @@ CSE_ALifeTraderAbstract::CSE_ALifeTraderAbstract(LPCSTR caSection)
 
 CSE_Abstract* CSE_ALifeTraderAbstract::init()
 {
-    string4096 S;
-    xr_sprintf(S, "%s\r\n[game_info]\r\n", !base()->m_ini_string.c_str() ? "" : base()->m_ini_string.c_str());
-    base()->m_ini_string = S;
+    xr_string custom_data = base()->m_ini_string.c_str() ? base()->m_ini_string.c_str() : "";
+    custom_data += "\r\n[game_info]\r\n";
+    base()->m_ini_string = custom_data.c_str();
 
     return (base());
 }

@@ -538,7 +538,7 @@ void CBackend::apply_lmaterial()
     if (ps_r2_ls_flags.test(R2FLAG_GLOBALMATERIAL))
         mtl = ps_r2_gmaterial;
 #endif
-    hemi.set_material(o_hemi, o_sun, 0, (mtl + .5f) / 4.f);
+    hemi.set_material(o_hemi, o_sun, o_wet, (mtl + .5f) / 4.f);
     hemi.set_pos_faces(o_hemi_cube[CROS_impl::CUBE_FACE_POS_X],
                                 o_hemi_cube[CROS_impl::CUBE_FACE_POS_Y],
                                 o_hemi_cube[CROS_impl::CUBE_FACE_POS_Z]);

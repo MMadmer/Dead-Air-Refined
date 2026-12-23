@@ -10,6 +10,7 @@
 #include "voxel_terrain_game.h"
 #include "script_game_object.h"
 #include "da_shells.h"
+#include "da_gamepad_feedback.h"
 #include "HUDManager.h"
 #include "xrServer.h"
 #include "game_cl_base.h"
@@ -92,6 +93,7 @@ CLevel::~CLevel()
 {
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
+    GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
     delete_data(hud_zones_list);

@@ -22,6 +22,7 @@ class CUIPdaWnd;
 class CUIMainIngameWnd;
 class CUIMessagesWindow;
 class CUIDebugMenuWnd;
+class CUIWeaponWheel;
 class CUITalkWnd;
 class CUIMessageBox;
 class CChangeLevelWnd;
@@ -62,6 +63,7 @@ public:
     CChangeLevelWnd* UIChangeLevelWnd;
     // made on the first opening (CUIDebugMenuWnd::Toggle)
     CUIDebugMenuWnd* DebugMenu{};
+    CUIWeaponWheel* Wheel{};
     StaticDrawableWrapper* m_game_objective{};
 
     CGameUI();
@@ -70,8 +72,10 @@ public:
     void Render();
     bool IR_UIOnKeyboardPress(int dik) override;
     void OnFrame() override;
+    void net_Relcase(IGameObject* object);
     void OnUIReset() override;
     CUIActorMenu& GetActorMenu() const { return *ActorMenu; }
+    CUIWeaponWheel* WeaponWheel() const { return Wheel; }
     CUIPdaWnd& GetPdaMenu() const { return *PdaMenu; }
     // Null-safe access for the 3D PDA paths: OnUIReset destroys and rebuilds the dialog
     // mid-session (resolution/language/style change), so callers must re-query every time.

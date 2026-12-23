@@ -2,6 +2,7 @@
 #include "common.h"
 #include "shadow.h"
 #include "da_light_falloff.h"
+#include "da_torch_beam.h"
 
 #ifndef ISAMPLE
 #define ISAMPLE 0
@@ -16,6 +17,7 @@ struct 	v2p
 };
 
 uniform float4              m_lmap        [2];
+uniform float4 da_volumetric_beam;	// a torch's beam in place of the projector: x its shape (1 narrow, 2 wide; 0 none), y cos of the half cone
 Texture2D 	s_noise;
 
 #define	USE_LMAP
@@ -51,7 +53,10 @@ float4 main ( v2p I, uint iSample : SV_SAMPLEINDEX ) : SV_Target
 					PS.y	= dot( P4, m_lmap[1]);
                 #endif
 //                lightmap = tex2Dproj(s_lmap, PS);        //
-					lightmap = s_lmap.Sample(smp_rtlinear, PS.xy/PS.w);        //
+					[branch] if (da_volumetric_beam.x > 0.5f)
+						lightmap = da_torch_beam(da_volumetric_beam.x > 1.5f, dot(I.lightToPos, I.lightToPos), PS.w, da_volumetric_beam.y);
+					else
+						lightmap = s_lmap.Sample(smp_rtlinear, PS.xy/PS.w);
         #endif
 
 	// ----- attenuate

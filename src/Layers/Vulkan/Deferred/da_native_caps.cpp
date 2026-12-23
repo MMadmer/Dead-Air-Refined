@@ -68,6 +68,7 @@ void da_native_caps_on_device(gvk::Device* device)
         caps.waveLanesMax = native->subgroupSizeMax;
         caps.native16Bit = native->float16 && native->int16;
         caps.asyncCompute = native->asyncCompute;
+        caps.antiLag = native->antiLag;
     }
     HW.native = caps;
 }

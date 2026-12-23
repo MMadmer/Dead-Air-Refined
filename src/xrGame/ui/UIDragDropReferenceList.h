@@ -1,5 +1,6 @@
 #pragma once
 #include "UIDragDropListEx.h"
+#include "UIItemPicture.h"
 #include "xrServerEntities/inventory_space.h"
 class CInventoryOwner;
 
@@ -7,7 +8,7 @@ class CUIDragDropReferenceList final : public CUIDragDropListEx
 {
 private:
     using inherited = CUIDragDropListEx;
-    using ITEMS_REFERENCES_VEC = xr_vector<CUIStatic*>;
+    using ITEMS_REFERENCES_VEC = xr_vector<CUIItemIcon*>;
     using ITEMS_REFERENCES_VEC_IT = ITEMS_REFERENCES_VEC::iterator;
     ITEMS_REFERENCES_VEC m_references;
     xr_vector<CUIStatic*> m_labels;
@@ -26,6 +27,7 @@ public:
     void LoadItemTexture(LPCSTR section, Ivector2 cell_pos);
     void ReloadReferences(CInventoryOwner* pActor);
     void UpdateLabels();
+    void Draw() override;
 
     void OnItemDBClick(CUIWindow* w, void* pData) override;
     void OnItemDrop(CUIWindow* w, void* pData) override;

@@ -12,6 +12,7 @@
 
 namespace xray::render
 {
+
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -36,6 +37,9 @@ CROS_impl::CROS_impl()
     last_position.set(0.0f, 0.0f, 0.0f);
     ticks_to_update = 0;
     sky_rays_uptodate = 0;
+
+    wet = 0.f;
+    wet_time = -1.f;
 
     MODE = IRender_ObjectSpecific::TRACE_ALL;
 }
@@ -310,6 +314,38 @@ void CROS_impl::update_smooth(IRenderable* O)
     {
         hemi_cube_smooth[i] = hemi_cube[i] * l_f + hemi_cube_smooth[i] * l_i;
     }
+
+    update_wetness();
+}
+
+// Rain soaks cloth in half a minute and leaves it in some five.
+constexpr float wet_soak_seconds = 25.f;
+constexpr float wet_dry_seconds = 300.f;
+// The rays of hdir nearest to the vertical: the share of them that reaches the sky is the share of the rain that
+// reaches the object.
+constexpr int wet_rays[] = {7, 9, 12, 17, 20, 24};
+
+void CROS_impl::update_wetness()
+{
+    if (result_count < lt_hemisamples)
+        return;
+
+    int open_rays = 0;
+    for (const int ray : wet_rays)
+        open_rays += result[ray];
+    const float open = float(open_rays) / float(std::size(wet_rays));
+
+    const SRainOnObjects rain = da_rain_on_objects();
+    // An object that was not drawn for a while catches up on the time it missed.
+    const float now = Device.fTimeGlobal;
+    const float dt = _max(0.f, now - wet_time);
+    if (rain.held || wet_time < 0.f)
+        wet = rain.soaked * open;
+    else if (rain.rate * open > 0.02f && wet < open)
+        wet = _min(open, wet + dt * open * (0.25f + 0.75f * rain.rate) / wet_soak_seconds);
+    else
+        wet = _max(0.f, wet - dt / wet_dry_seconds);
+    wet_time = now;
 }
 
 void CROS_impl::calc_sun_value(Fvector& position, IGameObject* _object)

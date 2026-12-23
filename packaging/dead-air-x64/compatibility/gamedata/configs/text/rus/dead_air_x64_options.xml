@@ -139,6 +139,12 @@
 	<string id="ui_mm_left_handed_hint">
 		<text>Оружие держится в левой руке, детектор и другие предметы — в правой.</text>
 	</string>
+	<string id="ui_mm_wall_reaction">
+		<text>Реакция оружия на стены</text>
+	</string>
+	<string id="ui_mm_wall_reaction_hint">
+		<text>Вблизи стены или другого препятствия оружие отводится назад, а его ствол поднимается. При прицеливании оружие остаётся на линии прицела.</text>
+	</string>
 	<string id="ui_mm_pause_in_background_hint">
 		<text>Игра встаёт на паузу, когда её окно теряет фокус, например при Alt+Tab.</text>
 	</string>
@@ -162,6 +168,12 @@
 	</string>
 	<string id="ui_mm_community_links_hint">
 		<text>Показывает в главном меню и меню паузы значки сообществ мода. Нажатие на значок открывает страницу в браузере.</text>
+	</string>
+	<string id="ui_mm_item_icons_3d">
+		<text>Объёмные значки предметов</text>
+	</string>
+	<string id="ui_mm_item_icons_3d_hint">
+		<text>Предметы в окнах инвентаря, торговли, обыска и улучшений показаны своими моделями с установленными обвесами. Предметы без собственной модели сохраняют рисованный значок.</text>
 	</string>
 	<string id="ui_mm_seasonal_screens">
 		<text>Сезонное оформление</text>

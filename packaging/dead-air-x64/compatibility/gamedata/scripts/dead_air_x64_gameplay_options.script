@@ -25,6 +25,8 @@ local function on_init(menu)
 	menu.gameplay_options["crosshair_dot"] = {typ="check"}
 	-- The hud mirrored: the weapon in the left hand, the detector and other items in the right.
 	menu.gameplay_options["left_handed"] = {typ="check"}
+	-- Firearms go back and turn up in front of an obstacle (hud_wall_reaction). Caption: ui_mm_wall_reaction.
+	menu.gameplay_options["wall_reaction"] = {typ="check"}
 	-- The same switch the major-release notice offers. It covers ONLY that notice: updates
 	-- inside the installed major line are always checked. Caption: ui_mm_major_update_notice.
 	menu.gameplay_options["major_update_notice"] = {typ="check"}
@@ -44,6 +46,8 @@ local function on_init(menu)
 	-- ui_mm_interface_colors.
 	menu.gameplay_options["interface_colors"] = {typ="button", button="st_da_colors_open",
 		on_click=function() get_console():execute("dar_ui_colors") end}
+	-- The items of the inventory shown by their models (ui_icons_3d). Caption: ui_mm_item_icons_3d.
+	menu.gameplay_options["item_icons_3d"] = {typ="check"}
 	menu.gameplay_options["cursor_sens"] = {typ="list", list=CURSOR_SENS_STEPS}
 	local positions = {}
 	for i, id in ipairs(DIALOG_POSITIONS) do
@@ -74,6 +78,11 @@ local function on_set_values(menu, opt_manager)
 		left_handed.ctrl:SetCheck(console:get_bool("hud_left_handed"))
 	end
 
+	local wall_reaction = menu.gameplay_options["wall_reaction"]
+	if (wall_reaction and wall_reaction.ctrl) then
+		wall_reaction.ctrl:SetCheck(console:get_bool("hud_wall_reaction"))
+	end
+
 	local major_update_notice = menu.gameplay_options["major_update_notice"]
 	if (major_update_notice and major_update_notice.ctrl) then
 		major_update_notice.ctrl:SetCheck(console:get_bool("dar_major_update_notice"))
@@ -92,6 +101,11 @@ local function on_set_values(menu, opt_manager)
 	local seasonal_screens = menu.gameplay_options["seasonal_screens"]
 	if (seasonal_screens and seasonal_screens.ctrl) then
 		seasonal_screens.ctrl:SetCheck(console:get_bool("xms_seasonal_screens"))
+	end
+
+	local item_icons_3d = menu.gameplay_options["item_icons_3d"]
+	if (item_icons_3d and item_icons_3d.ctrl) then
+		item_icons_3d.ctrl:SetCheck(console:get_bool("ui_icons_3d"))
 	end
 
 	local damage_indicator = menu.gameplay_options["damage_indicator"]
@@ -137,6 +151,11 @@ local function on_accept(menu, opt_manager, console)
 		console:execute("hud_left_handed " .. (left_handed.ctrl:GetCheck() and "1" or "0"))
 	end
 
+	local wall_reaction = menu.gameplay_options["wall_reaction"]
+	if (wall_reaction and wall_reaction.ctrl) then
+		console:execute("hud_wall_reaction " .. (wall_reaction.ctrl:GetCheck() and "1" or "0"))
+	end
+
 	local major_update_notice = menu.gameplay_options["major_update_notice"]
 	if (major_update_notice and major_update_notice.ctrl) then
 		console:execute("dar_major_update_notice " .. (major_update_notice.ctrl:GetCheck() and "1" or "0"))
@@ -155,6 +174,11 @@ local function on_accept(menu, opt_manager, console)
 	local seasonal_screens = menu.gameplay_options["seasonal_screens"]
 	if (seasonal_screens and seasonal_screens.ctrl) then
 		console:execute("xms_seasonal_screens " .. (seasonal_screens.ctrl:GetCheck() and "1" or "0"))
+	end
+
+	local item_icons_3d = menu.gameplay_options["item_icons_3d"]
+	if (item_icons_3d and item_icons_3d.ctrl) then
+		console:execute("ui_icons_3d " .. (item_icons_3d.ctrl:GetCheck() and "1" or "0"))
 	end
 
 	local damage_indicator = menu.gameplay_options["damage_indicator"]

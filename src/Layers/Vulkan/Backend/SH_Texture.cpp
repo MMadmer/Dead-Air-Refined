@@ -431,7 +431,7 @@ void CTexture::Ready()
         da_texture_stream_ready(this);
 }
 
-bool CTexture::Prepare()
+bool CTexture::Prepare(u32 top)
 {
     if (!flags.bLoaded)
         Load();
@@ -439,9 +439,11 @@ bool CTexture::Prepare()
         return true;
     m_drawnMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
     m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
-    if (!m_seasonPending.load(std::memory_order_relaxed) && m_residentTop.load(std::memory_order_relaxed) >= m_fullTop)
+    // The level above the bound one would pass `top`: a chain of odd sizes has no level of exactly that side.
+    const u64 resident = m_residentTop.load(std::memory_order_relaxed);
+    if (!m_seasonPending.load(std::memory_order_relaxed) && (resident >= m_fullTop || resident * 2 > top))
         return true;
-    stream_ask(m_fullTop);
+    stream_ask(std::min(top, m_fullTop));
     return false;
 }
 

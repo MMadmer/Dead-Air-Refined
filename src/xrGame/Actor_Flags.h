@@ -14,7 +14,6 @@ enum
     AF_CROUCH_TOGGLE = (1 << 10),
     AF_MULTI_ITEM_PICKUP = (1 << 11),
     AF_LOADING_STAGES = (1 << 12),
-    AF_ALWAYS_USE_ATTITUDE_SENSORS = (1 << 13), // or only when zooming if false
     AF_USE_TRACERS = (1 << 14),
     AF_OPEN_SCOPES = (1 << 15),
     AF_FINITE_BOLTS = (1 << 16)
@@ -23,12 +22,5 @@ enum
 extern Flags32 psActorFlags;
 extern BOOL GodMode();
 
-extern float psLookIntensityMin;
-extern float psLookIntensityMax;
-extern float psLookIntensityStep;
-
-extern float psCursorIntensityMin;
-extern float psCursorIntensityMax;
-extern float psCursorIntensityStep;
 
 extern int psActorSleepTime;

@@ -74,6 +74,14 @@ void CUIInventoryCellItem::OnAfterChild(CUIDragDropListEx* parent_list)
     }
 }
 
+void CUIInventoryCellItem::DrawTexture()
+{
+    const std::optional<UIModelPicture> model = ItemPicture::Of(*object());
+    m_pictured = m_bTextureEnable && model && ItemPicture::Draw(*this, *model);
+    if (!m_pictured)
+        inherited::DrawTexture();
+}
+
 bool CUIInventoryCellItem::EqualTo(CUICellItem* itm)
 {
     CUIInventoryCellItem* ci = smart_cast<CUIInventoryCellItem*>(itm);
@@ -107,10 +115,11 @@ CUIDragItem* CUIInventoryCellItem::CreateDragItem()
         return nullptr;
 
     CUIDragItem* i = inherited::CreateDragItem();
+    i->wnd()->SetItem(*object());
 
     for (const SIconLayer* layer : m_layers)
     {
-        CUIStatic* s = xr_new<CUIStatic>("Layer");
+        CUIStatic* s = xr_new<CUIItemIconPart>("Layer", i->wnd()->Pictured());
         s->SetAutoDelete(true);
         InitLayer(s, layer->m_name, layer->offset, false, layer->m_scale);
         s->SetTextureColor(i->wnd()->GetTextureColor());
@@ -161,7 +170,7 @@ CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
 {
     if (!s)
     {
-        s = xr_new<CUIStatic>("Layer");
+        s = xr_new<CUIItemIconPart>("Layer", m_pictured);
         s->SetAutoDelete(true);
         AttachChild(s);
         s->SetTextureColor(GetTextureColor());
@@ -365,7 +374,7 @@ void CUIWeaponCellItem::CreateIcon(eAddonType t)
 {
     if (m_addons[t])
         return;
-    m_addons[t] = xr_new<CUIStatic>("Addon icon");
+    m_addons[t] = xr_new<CUIItemIconPart>("Addon icon", m_pictured);
     m_addons[t]->SetAutoDelete(true);
     AttachChild(m_addons[t]);
 
@@ -405,7 +414,9 @@ void CUIWeaponCellItem::Update()
     bool b = Heading();
     inherited::Update();
 
-    bool bForceReInitAddons = (b != Heading());
+    const Fvector2 size = GetWndSize();
+    const bool bForceReInitAddons = b != Heading() || !size.similar(m_addons_size);
+    m_addons_size = size;
 
     if (object()->SilencerAttachable())
     {
@@ -564,7 +575,7 @@ CUIDragItem* CUIWeaponCellItem::CreateDragItem()
 
     if (GetIcon(eSilencer))
     {
-        s = xr_new<CUIStatic>("Silencer");
+        s = xr_new<CUIItemIconPart>("Silencer", i->wnd()->Pictured());
         s->SetAutoDelete(true);
         InitAddon(s,object()->GetSilencerName().c_str(), m_addon_offset[eSilencer], false);
         s->SetTextureColor(i->wnd()->GetTextureColor());
@@ -573,7 +584,7 @@ CUIDragItem* CUIWeaponCellItem::CreateDragItem()
 
     if (GetIcon(eScope))
     {
-        s = xr_new<CUIStatic>("Scope");
+        s = xr_new<CUIItemIconPart>("Scope", i->wnd()->Pictured());
         s->SetAutoDelete(true);
         InitAddon(s,object()->GetScopeName().c_str(), m_addon_offset[eScope], false);
         s->SetTextureColor(i->wnd()->GetTextureColor());
@@ -582,7 +593,7 @@ CUIDragItem* CUIWeaponCellItem::CreateDragItem()
 
     if (GetIcon(eLauncher))
     {
-        s = xr_new<CUIStatic>("Grenade launcher");
+        s = xr_new<CUIItemIconPart>("Grenade launcher", i->wnd()->Pictured());
         s->SetAutoDelete(true);
         InitAddon(s,object()->GetGrenadeLauncherName().c_str(), m_addon_offset[eLauncher], false);
         s->SetTextureColor(i->wnd()->GetTextureColor());

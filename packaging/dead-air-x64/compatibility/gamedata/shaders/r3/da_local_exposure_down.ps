@@ -1,0 +1,27 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "da_local_exposure.h"
+
+// The frame's log luminance and its square over one texel of the map: 8 x 8 bilinear taps spread over the texel.
+
+struct v2p
+{
+	float2 tc0 : TEXCOORD0;
+	float4 hpos : SV_Position;
+};
+
+float2 main(v2p I) : SV_Target
+{
+	const float2 tap = da_lexp_step.xy * 0.125f;
+	const float2 first = I.tc0 - tap * 3.5f;
+	float2 sum = 0.0f;
+	[loop]
+	for (int y = 0; y < 8; ++y)
+		[unroll]
+		for (int x = 0; x < 8; ++x)
+		{
+			const float l = da_lexp_log(s_image.SampleLevel(smp_rtlinear, first + tap * float2(x, y), 0).rgb);
+			sum += float2(l, l * l);
+		}
+	return sum / 64.0f;
+}

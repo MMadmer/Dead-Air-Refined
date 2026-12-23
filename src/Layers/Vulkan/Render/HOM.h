@@ -61,6 +61,8 @@ public:
     BOOL visible(const Fbox3& B) const;
     BOOL visible(const sPoly& P) const;
     BOOL visible(const Fbox2& B, float depth) const; // viewport-space (0..1)
+    // An opening may be narrower than a cell of the raster: it is asked for with half a cell around it.
+    BOOL visible_opening(const Fbox2& B, float depth) const;
 
     CHOM();
     ~CHOM();

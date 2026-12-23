@@ -970,6 +970,22 @@ return {
   about the vertical and the roll). They follow the head as it leans and fade out while the item
   is raised to aim, so the sights stay put. Left out or `0,0,0` - what every config the game ships
   says - the item stays as it was.
+- **In front of a wall**: a firearm that is too long for the room in front of the eye is drawn back and
+  its barrel turns up (the Game tab's Weapon reacts to walls, `hud_wall_reaction`). It works for every
+  weapon class except knives and binoculars, with values taken from the weapon: a HUD section needs no
+  key. Four optional keys of the HUD section override them:
+  - `wall_reaction = false` - the weapon does not react;
+  - `wall_reach` (metres) - the distance from the eye to the muzzle; left out, the fire point as the
+    weapon is held at the moment, or the bounds of the model when `fire_point` says nothing;
+  - `wall_push` (metres) - how far the grip goes back at most; left out, half of what the grip is
+    farther than 0.2 m from the eye, between 0.04 and 0.18;
+  - `wall_turn` (degrees, 65) - the turn the barrel comes near to but does not pass, up to 90; a
+    negative value turns the barrel down, 0 leaves the push alone.
+
+  `nearwall_dist_min`, `nearwall_dist_max`, `nearwall_target_hud_fov` and `nearwall_speed_mod` of the
+  item's own section are read as before and narrow the HUD field of view near a wall for the items the
+  motion does not serve: knives, binoculars, a weapon with `wall_reaction = false`, and every weapon
+  when the player turns the option off. A weapon that reacts to walls keeps its field of view.
 - **Sprint transitions**: a HUD section may carry `anm_idle_sprint_start` and `anm_idle_sprint_end`,
   followed by the suffix of the sprint cycle they belong to (`anm_idle_sprint_w_gl` takes
   `anm_idle_sprint_start_w_gl`, `anm_idle_sprint_empty` takes `anm_idle_sprint_start_empty`). The
@@ -1694,7 +1710,8 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   `r2_fxaa`, `r__smaa` and `r__taa`, which a preset file must not set. A saved profile without an
   `r__aa` line takes the one its preset used to give, once. AMD FSR (`r__fsr`) and NVIDIA DLSS
   (`r__dlss`) replace anti-aliasing while either runs and switch each other off; frame generation
-  is `r__framegen`. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
+  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0): the player's own choices too,
+  which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
 - `appdata\qa_autoexec.ltx`, the measurement hook, still executes last of all.
 - Every node of the old basic and advanced pages is still in `ui_mm_opt.xml` and
   `ui_mm_opt_16.xml` (`tab_video`, `video_adv`), next to the new `video_page`. An addon that ships
@@ -1924,6 +1941,25 @@ docs/dead-air/LIGHT_VOLUMES.md. For mods: the `accum_spot_*`, `accum_omni_*` and
 shaders light nothing there; a lamp's `spot_texture` still projects. `light_test` at night: 39.4
 to 45-50 FPS on Vulkan, the same picture.
 
+## The torch: a computed beam, a worn lamp's motion (1.7.0)
+
+A torch that names one of the two stock cookies (`internal\internal_light_torch_r2`,
+`internal\torch1`) takes a beam computed in the shaders with the cookie's brightness and spread:
+no texels at any resolution (`LIGHT_VOLUMES.md`, section 7). A mod keeps its own look by naming a
+texture of its own in `spot_texture` (`torch_set_texture` in scripts) or by shipping a file under a
+stock name: both are projected as before.
+
+The beam of the actor's torch follows his look as something worn (`CTorch::UpdateBeam`): it lags
+behind a turn by at most 5 degrees and swings back on a spring, sways with the steps by the phase
+and the amplitude of the camera bobbing (`[bobbing_effector]`; 0.4 degrees at a walk, 0.9 at a run,
+nothing with the amplitudes at zero), drifts by 0.14 degrees with the breath and dips when he
+lands, by 1.2 degrees, 2.5 after a fall that hurt. The motion is the same at any frame rate. The
+keys of the torch's section keep their meaning: `torch_inertion_speed_min` and
+`torch_inertion_speed_max` (rad/s; without the second one the script's `torch_set_inertion` adds to
+the first) say how fast the beam catches up, and higher values hold it closer to the look;
+`torch_offset` and `omni_offset` place the lights. The torches of other characters shine along
+their heads as before.
+
 ## Lamp falloff
 
 The local lights fell off by the stock window `saturate(1 - d^2/R^2)`: no hot spot, a pool of
@@ -1985,6 +2021,10 @@ keeps; passable materials no longer count) now also loses its highs: a low-pass 
 left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
 `snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
 (2000), session only. Both need `snd_efx`.
+
+**Ricochets.** A bullet that leaves a surface at an angle is heard from the place it struck. The sounds are the key
+`ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
+(`dead_air_x64\ricochet`), an empty one turns them off.
 
 ## Colour grade and foliage saturation
 
@@ -3804,6 +3844,37 @@ backpack frame. The bolt now has `ui\ui_da_x64_bolt` (built from the bolt model'
 hex head, its end face and the thread) and a description, `st_bolt_descr`; the section is carried in
 the overlay as `configs\weapons\w_bolt.ltx`.
 
+## 3D item icons
+
+The inventory, the trade, the loot, the upgrade window, the item card and the dragged item show an item by its model, with
+the attachments it wears (Options -> Game -> Interface, `ui_icons_3d 0|1`, on by default). The size of an item in cells
+never changes, and tints, texts and bars over a cell work as before. A module needs nothing for it: an item of its own
+with a model is drawn the same way.
+
+The icon of the atlas stays, layers and attachments included, where it says more or where a mod has drawn its own:
+
+* the section has `icons_texture` (a texture other than the equipment atlas), or a mod replaced `ui\ui_icon_equipment`;
+* the icon is put together from layers (`0icon_layer`, `1icon_layer`...), weapons excepted: their model wears the parts;
+* several items with different icons share one model (a box that stands in for a dozen foods): the picture belongs to the
+  section named like the model's file, the others keep their icons;
+* outfits: on the ground every suit is the same bundle, and only the icon shows which one it is;
+* the model has no bone for an attachment the weapon carries (`wpn_scope`, `wpn_silencer`, `wpn_launcher`), or a surface
+  the pictures cannot draw (glass, distortion, glow), or no `idle` motion on an animated skeleton.
+
+A section may say it itself:
+
+| Key | Meaning |
+| --- | --- |
+| `icon_3d = true\|false` | the picture of the model (unless it cannot be drawn, the last rule above), or the icon of the atlas |
+| `icon_3d_visual = <model>` | another model for the picture, all its bones shown; means `icon_3d = true` |
+| `icon_3d_rotation = <heading>, <pitch>, <bank>` | degrees; `0, 0, 0` is a gun's side view with the barrel to the right; the heading turns the right end to the viewer, the pitch the top, the bank turns the picture clockwise |
+| `icon_3d_scale = <number>` | the size against the one that fits the icon's rectangle (1) |
+| `icon_3d_offset = <x>, <y>` | a shift in shares of the rectangle, right and down |
+
+Without `icon_3d_rotation` the pose follows from the shape: a gun from its side, a flat thing from above, a long one along
+the picture, the rest three quarters from in front. The light is the same for every picture and does not depend on the
+level. A picture is rendered at the very pixels it takes on the screen, so an item shown at two sizes has two pictures.
+
 
 ## Legacy script calls and luabind overloads
 
@@ -3825,6 +3896,13 @@ player out and moves him into a locked room) - stopped moving anybody. The form 
 second signature, bind the old form explicitly as well; `tools\qa\water\quest_teleport.lua` is the
 acceptance probe for the one above.
 
+
+## Objects near a place, for scripts
+
+`level.iterate_objects_in_sphere(center, radius, function(object) ... end)` and
+`level.iterate_objects_in_box(center, half_size, function(object) ... end)` call the function for every online object of the
+space, the box along the axes of the world. `true` from the function ends the walk; it may remove or spawn objects meanwhile.
+Both ask the engine's own tree of objects and cost far less than a walk over every id.
 
 ## Loading screen tip, and the engine's own strings
 
@@ -3944,7 +4022,8 @@ same name. Changing `$accent` and `$panel` alone recolours every window.
 **Pictograms** (`kind=`): `trefoil`, `grid`, `pistol`, `helmet`, `cutlery`, `medkit`, `gem`, `gear`,
 `sort`, `biohazard`, `bolt`, `flame`, `psi`, `claw`, `bullet`, `impact`, `burst`, `heart`, `drop`,
 `runner`, `weight`, `clock`, `wrench`, `crosshair`, `hand`, `gauge`, `shield`, `cartridge`, `moon`,
-`upgrade`, `pin`, `keyboard`, `scales`, `gasmask`, and the stroke glyphs `search`, `check`, `cross`, `chevron`, `star`.
+`upgrade`, `pin`, `keyboard`, `scales`, `gasmask`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
+`pad_stick`, `pad_menu`, `pad_view`, `pad_touch`, and the stroke glyphs `search`, `check`, `cross`, `chevron`, `star`.
 They are solid shapes in the fill colour, square on screen whatever the node's aspect; a `line` with a
 `border` gives them a glow. A property icon of the item hint that the engine would swap for a "minus"
 texture is coloured instead: the property's negative colour for an artefact, `$negative` for a drug.
@@ -4010,6 +4089,47 @@ level, wherever it stands):
 | `dar_ui_key <key>` | a key pressed and let go in the top window (`V`, `kBACK`, `kESCAPE`...) |
 | `ui_inv_sort default\|type\|name\|weight\|price\|condition` | the order of the item grids (saved) |
 | `ui_inv_hotkeys 0\|1` | the panel of hotkeys is up whenever the menu opens (saved) |
+| `ui_icons_3d 0\|1` | the items are shown by their models (saved; "3D item icons") |
+
+## The gamepad
+
+A gamepad works in the whole game without a word from a module. What a module may want of it:
+
+**Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
+<button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
+holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
+keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+`bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
+
+**Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be
+chosen, the right stick scrolls, A clicks, X is the right button of the mouse, B is Escape, LB and RB turn a tab control.
+A script window needs nothing for it. `window:SetPadHint(key_bindings.kUI_ACTION_2, "my_string")` adds a hint to the bar at
+the bottom of the screen (an empty string takes it away); a button of the window with an accelerator that a gamepad has
+shows its sign by itself. An edit box brings up a keyboard on the screen.
+
+**Signs.** The buttons are drawn per pixel by `xms_ui_shape` for the gamepad in use - Xbox, PlayStation or Nintendo, or
+what Options -> Controls says -, in the theme's colours `pad_fill`, `pad_line`, `pad_sign`, `pad_green`, `pad_red`,
+`pad_blue`, `pad_yellow`, `pad_pink` (`ui_theme.xml`). In a text a button goes by its name: `st_key_<button>`, and
+`st_key_ps_<button>`, `st_key_nx_<button>` where the makers differ.
+
+**The weapon wheel** (`weapon_wheel`; held, it opens, tapped, it takes the previous weapon) is laid out by
+`ui_weapon_wheel.xml`. An item in it is the inventory's own cell, so an icon, its layers and its attachments are the ones
+the inventory shows.
+
+**Functions.**
+
+| Function | What it does |
+|---|---|
+| `gamepad_in_use()` | the last thing the player touched is a gamepad |
+| `gamepad_rumble(low, high, seconds)` | the two motors, 0 to 1; the player's vibration setting applies |
+| `level.gamepad_light(color, seconds)` | the light bar, `GetARGB(255, r, g, b)`; the game's own colour returns after that |
+
+**Console.** `gamepad_look_x`, `gamepad_look_y` (degrees a second), `gamepad_aim_look`, `gamepad_look_curve`,
+`gamepad_stick_inner_deadzone`, `gamepad_stick_outer_deadzone`, `gamepad_invert_x`, `gamepad_invert_y`, `gamepad_aim_assist
+assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`, `gamepad_gyro_sens`, `gamepad_vibration`,
+`gamepad_trigger_effects`, `gamepad_light`, `gamepad_glyphs glyphs_auto|glyphs_xbox|glyphs_playstation|glyphs_nintendo`.
+`dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
+`dar_pad leftx 0.5`, `dar_pad disconnect`.
 
 ## Inventory hotkeys
 
@@ -4643,3 +4763,62 @@ without a profile gets `ai_profile_default`, scaled by rank band, and one log li
 
 **Testing.** `ai_feature <name> 0/1` switches one part of the AI at run time (`all` for everything; stock behaviour
 when off), `ai_stats` prints the counters, `ai_log_period <ms>` prints them periodically. None of them is saved.
+
+## Night vision
+
+The night vision devices are drawn by the renderer as image intensifiers (1.7.0): the light of the scene is amplified
+before the first tone curve, so the dark carries detail instead of a brighter 8-bit black, the automatic exposure is
+the tube's own limit, and the finished picture takes the phosphor's colour, its ceiling, a grain that grows with the
+dark, a vignette and a tamed glow round the lamps (`da_night_vision.h`, both `combine_2`). A device switched off costs
+nothing.
+
+- **Nothing changes for scripts.** A device is the post-process effect it starts, whoever starts it: the torch of the
+  engine, `level.add_pp_effector`, `level.add_complex_effector`. `configs\dead_air_x64_night_vision.ltx` has a section
+  per effect name (`nightvision_1.ppe` is `[nightvision_1]`); an effect named there is drawn as a tube, with the
+  effect's own factor, and its `.ppe` colours are left out. **An effect without a section is what its `.ppe` says**, a
+  mod's own night vision included.
+- **A mod adds devices or tunes these** with a file `configs\night_vision_<name>.ltx`: a section per effect name, only
+  the keys that differ.
+
+| Key | Meaning |
+|---|---|
+| `gain` | times the light of the scene, 1..16 |
+| `tint` | the phosphor's colour `r, g, b`: the hue counts, the brightness is the gain's |
+| `colour` | the share of the scene's own colour that comes through, 0..1 |
+| `limit` | the brightest the phosphor gets before the display curve |
+| `noise`, `vignette`, `halo` | the grain, the dark corners, the share of the glow round lamps, 0..1 |
+| `disturbance` | how much an emission or a psi field tears the picture, 0..1 |
+
+- `[interference]` of the same files names the effects that disturb a tube, `<effect> = <strength 0..1>`: while one runs
+  over a worn device, rows of the picture slip and its light flutters.
+- The amplification is a constant of `bloom_luminance_3.ps` (`da_nv_gain`). A mod with a copy of that shader from before
+  1.7.0 keeps its exposure and the tube's colour, and loses the gain.
+
+## Wet clothing, streaks on walls and the glint of wet ground
+
+What the rain does to things beside the ground (`r__wet_detail`, by the preset: 0 on Minimum, 1 on Low, 2 from Default
+on; all of it off with `r3_dynamic_wet_surfaces`):
+
+- **1: characters, corpses, weapons and items** are wet by their own exposure and not by the full-screen layer. The
+  engine keeps a wetness per object (`CROS_impl::update_wetness`): it rises within half a minute in the rain, as far as
+  the rays to the sky over the object are open, and dries over five minutes. Cloth darkens by its porosity (the
+  material of the texture), takes a sheen, and drops stand on it in the bind pose of the model, so they move with the
+  sleeve. The code is `da_wet_model.h`, taken in by `deffer_base_*.ps` under `DA_MODEL_WET` and by `deffer_pbr.ps`; the
+  models mark themselves with a stencil of 3 and `rain_patch_normal.ps` leaves them out. A mod's copy of a
+  `deffer_base_*.ps` still draws its models, dry; a model shader of a mod's own (`.s`) with the stencil reference 1 stays
+  with the full-screen layer.
+- **2: walls** (`da_wet_walls.h`, in `rain_patch_normal.ps`) take the rain in streaks, are damp at the foot where open
+  ground meets them - under a roof's edge too - and the ground under a roof's edge is wetter and carries more rings.
+- **2: the glint** (`da_wet_glint.h`): a film of water adds a second, narrow highlight of the sun, the moon and the
+  lamps to what lies under the open sky. It is part of `da_spec_ggx` (`lmodel.h`), so every light that uses the light
+  model has it. The film is gone about a minute after the rain.
+- `r__puddles_force 1` shows all three at once, without a rain.
+
+## Local exposure
+
+A dark room and the bright doorway of one frame each get a gentler exposure of their own (`r__local_exposure`, by the
+preset: 0 on Minimum and Low, 1 from Default on). A 90-line picture of the frame's logarithmic luminance and its
+variance is blurred and read by both `combine_2` (`da_local_exposure.h`): surroundings more than about a stop darker
+than the frame's mean are lifted, at most by 0.75 of a stop, brighter ones held back by 0.45 at most; across a strong
+edge a pixel answers for itself, so there is no halo. The automatic exposure is untouched, a dark frame - night, a
+cellar - is not lifted, and a worn night vision device takes the effect away.

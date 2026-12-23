@@ -40,8 +40,15 @@ public:
     Fsphere S;
     // Parallel graph builds (sun cascades, shadowed lights) traverse portals concurrently;
     // shared marks would let one context abort another's walk, so each context owns a slot.
-    u32 marker[R__NUM_CONTEXTS];
-    BOOL bDualRender[R__NUM_CONTEXTS];
+    static constexpr u32 MaxVisits = 8;
+    struct Walk
+    {
+        u32 marker{0xffffffff};
+        u32 visits{};
+        bool on_path{};
+    };
+    Walk walk[R__NUM_CONTEXTS];
+    u32 fade_marker[R__NUM_CONTEXTS];
 
     void setup(const level_portal_data_t& data, const xr_vector<CSector*>& portals);
 
@@ -128,6 +135,7 @@ public:
     Fmatrix i_mXFORM; // input:	4x4 xform
     Fmatrix i_mXFORM_01; //
     CSector* i_start; // input:	starting point
+    float i_near; // portals closer to the view point are crossed without narrowing the view
     xr_vector<CSector*> r_sectors; // result
     xr_vector<std::pair<CPortal*, float>> f_portals; //
 
@@ -135,6 +143,7 @@ public:
     CPortalTraverser();
     void traverse(IRender_Sector* start, CFrustum& F, Fvector& vBase, Fmatrix& mXFORM, u32 options, u32 context_id);
     void traverse_sector(CSector *sector, CFrustum& F, _scissor& R);
+    bool is_near(const CPortal& portal) const;
     void fade_portal(CPortal* _p, float ssa);
     void fade_render();
 #ifdef DEBUG

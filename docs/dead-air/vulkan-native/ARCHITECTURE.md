@@ -94,7 +94,8 @@ The parts of the layer that are already native and proven:
 
 - Vulkan 1.3 baseline: dynamic rendering, synchronization2, timeline semaphores; optional
   abilities behind capability flags (ray query and acceleration structures, fragment shading
-  rate, descriptor indexing, host query reset, swap chain maintenance, present wait).
+  rate, descriptor indexing, host query reset, swap chain maintenance, present wait, AMD's
+  anti-lag).
 - Three threads: the game thread writes a command stream, a recording thread replays it into
   command buffers, a submit thread submits and presents. Deferred contexts record at call time
   on the worker that fills them.
@@ -171,10 +172,10 @@ measurement of the recording thread asks for it.
     `vkQueuePresentKHR`) - when a marker or the sleep falls inside an acquire or a present
     (checked 2026-12-10). The
     markers are timestamps Streamline's Reflex takes on the thread that reaches the frame's
-    stage, and `VK_NV_low_latency2` describes them as given by the simulation and the render
+    stage (the simulation's on the game thread, the render submission's on the recording thread), and `VK_NV_low_latency2` describes them as given by the simulation and the render
     threads; held until the present returns, a marker would stall the simulation behind a
     present that waits for the frame queue. The chain a marker names is alive: a swap chain is
-    made again only on the thread that sets those markers, with the submit thread drained;
+    made again only on the game thread, once the recording thread has caught up and the submit thread is drained;
   - AMD FSR's runtime writes three components into a four-component storage image
     (`rw_output`, a compute shader of the prebuilt `amd_fidelityfx_framegeneration_vk.dll`;
     checked 2026-12-10 with FSR SDK 2.4.0, frame generation 4.0.2). The SPIR-V is AMD's and

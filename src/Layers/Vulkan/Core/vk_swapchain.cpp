@@ -375,6 +375,7 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
     }
     m_acquired = false;
     m_outOfDate = false;
+    m_generation.fetch_add(1, std::memory_order_release);
     Log("* swap chain: %ux%u, %u images, %s, %s", m_extent.width, m_extent.height, count,
         m_mode == VK_PRESENT_MODE_FIFO_KHR ? "vsync" : m_mode == VK_PRESENT_MODE_FIFO_RELAXED_KHR ? "adaptive vsync" :
         m_mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "tearing" : "mailbox",
@@ -868,6 +869,29 @@ void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token)
     }
     s->m_marker = marker;
     s->m_markerToken = token;
+}
+
+UINT SwapChainGeneration(gvk::SwapChain* chain)
+{
+    SwapChain* s = LayerChain(chain);
+    return s ? s->m_generation.load(std::memory_order_acquire) : 0;
+}
+
+void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, UINT64 frame)
+{
+    if (!IsLayerDevice(device))
+        return;
+    Device* dev = Device::From(device);
+    if (!dev->caps.antiLag || dev->lost)
+        return;
+    VkAntiLagPresentationInfoAMD info{VK_STRUCTURE_TYPE_ANTI_LAG_PRESENTATION_INFO_AMD};
+    info.stage = stage == AntiLagStage::Present ? VK_ANTI_LAG_STAGE_PRESENT_AMD : VK_ANTI_LAG_STAGE_INPUT_AMD;
+    info.frameIndex = frame;
+    // No frame limit here: the engine's limiter holds the player's.
+    VkAntiLagDataAMD data{VK_STRUCTURE_TYPE_ANTI_LAG_DATA_AMD};
+    data.mode = stage == AntiLagStage::Released ? VK_ANTI_LAG_MODE_DRIVER_CONTROL_AMD : VK_ANTI_LAG_MODE_ON_AMD;
+    data.pPresentationInfo = stage == AntiLagStage::Released ? nullptr : &info;
+    g_vk.vkAntiLagUpdateAMD(dev->vk, &data);
 }
 
 void SetSubmitThread(gvk::Device* device, bool enabled)

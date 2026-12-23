@@ -151,20 +151,24 @@ namespace
 {
 // The key list for a script that lays it out itself (the Controls page): the groups of
 // ui_keybinding.xml in order, { name = <caption id>, actions = { { caption = <caption id>,
-// action = <action> }, ... } } each. An action the engine does not know is left out, and the PDA
-// map joins the backpack group when the file has no row for it, as in FillUpList.
+// action = <action>, pad_only = <true for an action of the gamepad alone> }, ... } } each. An action the engine
+// does not know is left out, and what the stock file lacks a row for joins the group it belongs to.
 luabind::object key_binding_actions(lua_State* L)
 {
     CUIXml xml_doc;
     xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_keybinding.xml");
 
+    struct key_action
+    {
+        shared_str caption, name;
+        bool pad_only;
+    };
     struct key_group
     {
         shared_str name;
-        xr_vector<std::pair<shared_str, shared_str>> actions;
+        xr_vector<key_action> actions;
     };
     xr_vector<key_group> groups;
-    bool hasMap = false, hasDebugMenu = false;
 
     const int groupsCount = static_cast<int>(xml_doc.GetNodesNum("", 0, "group"));
     for (int i = 0; i < groupsCount; ++i)
@@ -177,31 +181,41 @@ luabind::object key_binding_actions(lua_State* L)
         for (int j = 0; j < commandsCount; ++j)
         {
             const shared_str action = xml_doc.ReadAttrib("command", j, "exe");
-            hasMap |= action == "map";
-            hasDebugMenu |= action == "debug_menu";
             if (ActionNameToPtr(action.c_str(), true))
-                group.actions.emplace_back(xml_doc.ReadAttrib("command", j, "id"), action);
+                group.actions.push_back({ xml_doc.ReadAttrib("command", j, "id"), action, false });
         }
         xml_doc.SetLocalRoot(xml_doc.GetRoot());
     }
 
-    if (!hasMap && ActionNameToPtr("map", true))
+    // The debug menu's key works once Options -> Game -> Other turns the menu on.
+    struct { pcstr group, caption, action; bool pad_only; } static constexpr missing[] =
     {
-        for (key_group& group : groups)
-        {
-            if (group.name == "kb_grp_inventory")
-                group.actions.emplace_back("kb_map", "map");
-        }
-    }
-
-    // The debug menu's key (Options -> Game -> Other turns the menu on) joins the common group the same way.
-    if (!hasDebugMenu && ActionNameToPtr("debug_menu", true))
+        { "kb_grp_movement", "kb_crouch_toggle", "crouch_toggle", false },
+        { "kb_grp_movement", "kb_move_around", "move_around", true },
+        { "kb_grp_movement", "kb_look_around", "look_around", true },
+        { "kb_grp_weapons", "kb_weapon_wheel", "weapon_wheel", false },
+        { "kb_grp_inventory", "kb_map", "map", false },
+        { "kb_grp_common", "kb_debug_menu", "debug_menu", false },
+        { "kb_grp_aiming", "kb_aim_lean_left", "aim_lean_left", true },
+        { "kb_grp_aiming", "kb_aim_lean_right", "aim_lean_right", true },
+        { "kb_grp_aiming", "kb_aim_zoom_in", "aim_zoom_in", true },
+        { "kb_grp_aiming", "kb_aim_zoom_out", "aim_zoom_out", true },
+        { "kb_grp_aiming", "kb_aim_firemode", "aim_firemode", true },
+        { "kb_grp_aiming", "kb_aim_wpn_func", "aim_wpn_func", true },
+        { "kb_grp_aiming", "kb_aim_wpn_next", "aim_wpn_next", true },
+    };
+    if (const auto weapons = std::find_if(groups.begin(), groups.end(), [](const key_group& g) { return g.name == "kb_grp_weapons"; });
+        weapons != groups.end())
+        groups.insert(weapons + 1, { "kb_grp_aiming" });
+    for (const auto& row : missing)
     {
-        for (key_group& group : groups)
+        const auto listed = [&](const key_group& g)
         {
-            if (group.name == "kb_grp_common")
-                group.actions.emplace_back("kb_debug_menu", "debug_menu");
-        }
+            return std::any_of(g.actions.begin(), g.actions.end(), [&](const key_action& a) { return a.name == row.action; });
+        };
+        const auto group = std::find_if(groups.begin(), groups.end(), [&](const key_group& g) { return g.name == row.group; });
+        if (group != groups.end() && ActionNameToPtr(row.action, true) && std::none_of(groups.begin(), groups.end(), listed))
+            group->actions.push_back({ row.caption, row.action, row.pad_only });
     }
 
     luabind::object result = luabind::newtable(L);
@@ -213,11 +227,12 @@ luabind::object key_binding_actions(lua_State* L)
 
         luabind::object actions = luabind::newtable(L);
         int actionIndex = 1;
-        for (const auto& [caption, action] : group.actions)
+        for (const auto& [caption, action, pad_only] : group.actions)
         {
             luabind::object entry = luabind::newtable(L);
             entry["caption"] = caption.c_str();
             entry["action"] = action.c_str();
+            entry["pad_only"] = pad_only;
             actions[actionIndex++] = entry;
         }
 

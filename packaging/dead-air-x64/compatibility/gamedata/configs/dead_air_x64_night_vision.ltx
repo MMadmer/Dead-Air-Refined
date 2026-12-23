@@ -1,0 +1,130 @@
+; The night vision devices (docs/dead-air/MODDING.md, "Night vision").
+;
+; A section is named after the post-process effect a device starts (nightvision_1.ppe -> [nightvision_1]). The renderer
+; draws such an effect as an image intensifier; an effect without a section here stays what its .ppe says. A file
+; night_vision_<name>.ltx beside this one adds devices or changes some keys of these.
+;
+; gain         times the light of the scene, before the tone curve (the automatic exposure limits it on its own)
+; tint         the colour of the phosphor (r, g, b); only the hue counts, the brightness is the gain's
+; colour       the share of the scene's own colour that comes through, 0..1
+; limit        the brightest the phosphor gets, before the tone curve: bright light saturates to it softly
+; noise        the grain of the tube, stronger the darker the scene, 0..1
+; vignette     the darkening towards the corners, 0..1
+; halo         the share of the glow round bright lamps the tube keeps, 0..1
+; disturbance  how much an emission or a psi field shakes the picture, 0..1
+
+; First generation: bright green, grainy, dark at the edges, lamps bloom.
+[nightvision_1]
+gain        = 4.0
+tint        = 0.26, 1.00, 0.34
+colour      = 0.0
+limit       = 0.70
+noise       = 0.85
+vignette    = 0.60
+halo        = 0.70
+disturbance = 1.0
+
+; Second generation: the strongest gain, a cold white phosphor.
+[nightvision_2]
+gain        = 6.0
+tint        = 0.86, 1.00, 1.02
+colour      = 0.0
+limit       = 0.80
+noise       = 0.55
+vignette    = 0.40
+halo        = 0.50
+disturbance = 0.8
+
+; Third generation: a clean picture, faintly green, that keeps a part of the colour.
+[nightvision_3]
+gain        = 4.5
+tint        = 0.80, 1.00, 0.82
+colour      = 0.30
+limit       = 0.90
+noise       = 0.25
+vignette    = 0.25
+halo        = 0.30
+disturbance = 0.6
+
+; The effects below are not worn by any item of the game; its scripts and mods can start them.
+[nightvision]
+gain        = 6.0
+tint        = 0.86, 1.00, 1.02
+colour      = 0.0
+limit       = 0.80
+noise       = 0.55
+vignette    = 0.40
+halo        = 0.50
+disturbance = 0.8
+
+[nightvision_hi]
+gain        = 5.0
+tint        = 0.72, 1.00, 0.76
+colour      = 0.0
+limit       = 0.85
+noise       = 0.40
+vignette    = 0.35
+halo        = 0.45
+disturbance = 0.8
+
+[nightvision_good]
+gain        = 3.0
+tint        = 0.55, 1.00, 0.98
+colour      = 0.25
+limit       = 0.80
+noise       = 0.25
+vignette    = 0.30
+halo        = 0.35
+disturbance = 0.6
+
+[nightvision_good_02]
+gain        = 3.0
+tint        = 0.52, 0.62, 1.00
+colour      = 0.10
+limit       = 0.70
+noise       = 0.30
+vignette    = 0.30
+halo        = 0.35
+disturbance = 0.6
+
+[nightvision_bluer]
+gain        = 3.0
+tint        = 0.70, 0.84, 1.00
+colour      = 0.40
+limit       = 0.80
+noise       = 0.30
+vignette    = 0.30
+halo        = 0.35
+disturbance = 0.6
+
+[nightvision_redy]
+gain        = 3.0
+tint        = 1.00, 0.48, 0.20
+colour      = 0.0
+limit       = 0.60
+noise       = 0.50
+vignette    = 0.50
+halo        = 0.45
+disturbance = 0.9
+
+[nightvision_tactical_02]
+gain        = 3.5
+tint        = 1.00, 0.78, 0.34
+colour      = 0.0
+limit       = 0.70
+noise       = 0.40
+vignette    = 0.40
+halo        = 0.45
+disturbance = 0.8
+
+; The zone's own effects that disturb a running device while they last, 0..1. Their .ppe files play as they are.
+[interference]
+psychic               = 1.0
+psi_fade              = 0.9
+electro_fade          = 1.0
+psy_antenna           = 0.7
+psy_antenna_indoor    = 0.7
+psi                   = 0.7
+yantar_underground_psi = 0.7
+psy_condition         = 0.4
+controller_hit        = 0.8

@@ -691,16 +691,20 @@ bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result
     P.invert(parent_xform);
     P.transform_tiny(S, start);
     P.transform_dir(D, dir);
+    bool picked = false;
     for (u32 i = 0; i < children.size(); i++)
         if (LL_GetChild(i)->PickBone(r, dist, S, D, bone_id))
         {
-            parent_xform.transform_dir(r.normal);
-            parent_xform.transform_tiny(r.tri[0]);
-            parent_xform.transform_tiny(r.tri[1]);
-            parent_xform.transform_tiny(r.tri[2]);
-            return true;
+            picked = true;
+            dist = r.dist;
         }
-    return false;
+    if (picked)
+    {
+        parent_xform.transform_dir(r.normal);
+        for (Fvector& vertex : r.tri)
+            parent_xform.transform_tiny(vertex);
+    }
+    return picked;
 }
 
 void CKinematics::AddWallmark(
@@ -820,29 +824,26 @@ void CKinematics::CalculateWallmarks(bool hud)
     {
         wm_frame = Device.dwFrame;
         bool need_remove = false;
-        for (auto it = wallmarks.begin(); it != wallmarks.end(); ++it)
+        for (auto& wm : wallmarks)
         {
-            intrusive_ptr<CSkeletonWallmark>& wm = *it;
             float w = (Device.fTimeGlobal - wm->TimeStart()) / ps_r__WallmarkTTL;
             if (w < 1.f)
             {
+                // The mark goes where its owner went, seen or not.
+                wm->XFORM()->transform_tiny(wm->m_Bounds.P, wm->m_LocalBounds.P);
                 // append wm to WallmarkEngine
                 if (!hud && RImplementation.ViewBase.testSphere_dirty(wm->m_Bounds.P, wm->m_Bounds.R))
                     RImplementation.add_SkeletonWallmark(wm);
             }
             else
             {
-                // remove wallmark
+                wm = nullptr;
                 need_remove = true;
             }
         }
         if (need_remove)
         {
-            const auto new_end = std::remove_if(wallmarks.begin(), wallmarks.end(), [](const intrusive_ptr<CSkeletonWallmark> x)
-            {
-                return x == nullptr;
-            });
-            wallmarks.erase(new_end, wallmarks.end());
+            std::erase_if(wallmarks, [](const auto& wm) { return !wm; });
         }
     }
 }
@@ -930,7 +931,6 @@ void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT*&
             V++;
         }
     }
-    wm->XFORM()->transform_tiny(wm->m_Bounds.P, wm->m_LocalBounds.P);
 }
 
 void CKinematics::ClearWallmarks()

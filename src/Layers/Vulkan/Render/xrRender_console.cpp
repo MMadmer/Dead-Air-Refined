@@ -310,6 +310,12 @@ float ps_r__grade_contrast = 1.05f;
 float ps_r__bloom = 0.3f;
 float ps_r__bloom_threshold = 0.5f;
 float ps_r__bloom_knee = 0.5f;
+// The local exposure (r4_rendertarget_phase_da_local_exposure.cpp): the share of its full strength, by the preset.
+float ps_r__local_exposure = 1.f;
+// Rain on things, by the preset: 0 the full-screen wet layer alone, 1 characters and gear wet by their own exposure to
+// the rain, with drops on them (da_wet_model.h), 2 the streaks and the damp of walls (da_wet_walls.h) and the narrow
+// glint of a water film (da_wet_glint.h) too.
+int ps_r__wet_detail = 2;
 // Motion blur (r4_rendertarget_phase_da_mblur.cpp): the option, a matter of taste that no preset touches, and the
 // share of a frame's motion it spans (a 180-degree shutter), a look constant.
 int ps_r__mblur = 0;
@@ -484,6 +490,15 @@ const xr_token qframegen_token[] =
     { "st_fg_dlss_x4", 4 },
     { "st_fg_dlss_x5", 5 },
     { "st_fg_dlss_x6", 6 },
+    { nullptr, 0 }
+};
+// The low latency mode (da_low_latency.cpp).
+u32 ps_r__low_latency = 1;
+const xr_token qlow_latency_token[] =
+{
+    { "st_low_latency_off", 0 },
+    { "st_low_latency_on", 1 },
+    { "st_low_latency_boost", 2 },
     { nullptr, 0 }
 };
 // FSR's RCAS strength, and the post sharpening DLSS gets; 0 = none.
@@ -1032,11 +1047,12 @@ public:
         const UpscalerCaps caps = da_upscaler_caps();
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
-            "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;rt=%d;rt_tier=%u;"
+            "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;lowlat=%u;rt=%d;rt_tier=%u;"
             "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d;gd=%d",
             caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
             caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
-            caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
+            caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.lowlat,
+            caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
             caps.vrs ? 1 : 0, caps.ms ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
             caps.acq ? 1 : 0, caps.dxc ? 1 : 0, caps.gd ? 1 : 0);
         static bool reported = false;
@@ -1374,6 +1390,10 @@ void xrRender_sync_preset_derived()
     // nothing (the cover test, the splash lifetime, the drop size distribution) is unconditional
     // and is not on this ladder at all.
     static constexpr int rain_quality_by_preset[] = {1, 1, 2, 3, 4};
+    // The wet materials: a few instructions of passes that run anyway, so only the two weakest tiers go without.
+    static constexpr int wet_detail_by_preset[] = {0, 1, 2, 2, 2};
+    // The local exposure: four small passes and two texture reads in the combine.
+    static constexpr float local_exposure_by_preset[] = {0.f, 0.f, 1.f, 1.f, 1.f};
     // Visor droplets: a post effect in the combine, so it joins at Default with the rest of the
     // post stack. It is a shader option (USE_LENS_WATER), so it lands on the vid restart.
     static constexpr int lenswater_by_preset[] = {0, 0, 1, 1, 1};
@@ -1516,6 +1536,8 @@ void xrRender_sync_preset_derived()
     ps_r__water_caustics = water_caustics_by_preset[ps_Preset];
     ps_r__puddle_fill = puddle_fill_by_preset[ps_Preset];
     ps_r__rain_quality = rain_quality_by_preset[ps_Preset];
+    ps_r__wet_detail = wet_detail_by_preset[ps_Preset];
+    ps_r__local_exposure = local_exposure_by_preset[ps_Preset];
     // The look is not a quality tier: the same grade and foliage saturation on every preset,
     // re-applied here so a user.ltx line from an earlier build (the sibling's 1.6 / 2.0) or a
     // session experiment never outlives the start.
@@ -2064,6 +2086,8 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__bloom", &ps_r__bloom, 0.f, 4.f);
     CMD4(CCC_RuntimeFloat, "r__bloom_threshold", &ps_r__bloom_threshold, 0.f, 8.f);
     CMD4(CCC_RuntimeFloat, "r__bloom_knee", &ps_r__bloom_knee, 0.05f, 8.f);
+    CMD4(CCC_RuntimeFloat, "r__local_exposure", &ps_r__local_exposure, 0.f, 1.f);
+    CMD4(CCC_RuntimeInteger, "r__wet_detail", &ps_r__wet_detail, 0, 2);
     CMD4(CCC_Integer, "r__mblur", &ps_r__mblur, 0, 1);
     CMD4(CCC_RuntimeFloat, "r__mblur_shutter", &ps_r__mblur_shutter, 0.f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__froxel_strength", &ps_r__froxel_strength, 0.f, 100.f);
@@ -2267,6 +2291,7 @@ void xrRender_initconsole()
         Console->AddCommand(&xess);
     }
     CMD3(CCC_Token, "r__framegen", &ps_r__framegen, qframegen_token);
+    CMD3(CCC_Token, "r__low_latency", &ps_r__low_latency, qlow_latency_token);
     CMD4(CCC_Float, "r__upscale_sharpness", &ps_r__upscale_sharpness, 0.f, 1.f);
     CMD1(CCC_RenderCaps, "r__caps");
     CMD1(CCC_GpuCapture, "r__gpu_capture");

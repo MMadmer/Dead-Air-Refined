@@ -1,9 +1,13 @@
 #pragma once
 #include "xrCore/PostProcess/PostProcess.hpp"
 #include "xrEngine/EffectorPP.h"
+#include "xrEngine/NightVision.h"
 
 class CPostprocessAnimator : public CEffectorPP, public BasicPostProcessAnimator
 {
+    const CNightVision::SLook* m_night_vision{}; // the effect is a device the renderer draws
+    float m_interference{}; // what the effect does to a running device
+
 public:
     CPostprocessAnimator(int id, bool cyclic);
     CPostprocessAnimator();

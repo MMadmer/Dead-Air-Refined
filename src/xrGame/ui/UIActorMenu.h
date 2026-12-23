@@ -250,6 +250,7 @@ public:
     void SetActor(CInventoryOwner* io);
     void SetPartner(CInventoryOwner* io);
     CInventoryOwner* GetPartner() { return m_pPartnerInvOwner; };
+    void net_Relcase(IGameObject* object);
     void SetInvBox(CInventoryBox* box);
     CInventoryBox* GetInvBox() { return m_pInvBox; };
     // dar_ui_open trade: the partner may stand anywhere until the menu closes
@@ -471,6 +472,7 @@ public:
 
     virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    void PadHints(xr_vector<SPadHint>& hints) const override;
 
     void ShowMessage(pcstr message, pcstr staticMessage = nullptr, float staticMsgTtl = -1.0f);
 

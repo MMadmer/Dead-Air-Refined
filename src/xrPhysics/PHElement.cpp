@@ -720,7 +720,8 @@ void CPHElement::applyImpact(const SPHImpact& I)
 }
 void CPHElement::InterpolateGlobalTransform(Fmatrix* m)
 {
-    if (!m_flags.test(flUpdate))
+    // A body in motion is drawn between its two last steps in every frame, the ones without a step included.
+    if (!m_flags.test(flUpdate) && !dBodyIsEnabled(m_body))
     {
         GetGlobalTransformDynamic(m);
         VERIFY(_valid(*m));

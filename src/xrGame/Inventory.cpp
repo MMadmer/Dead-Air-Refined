@@ -994,7 +994,8 @@ bool CInventory::Eat(PIItem pIItem)
 {
     //устанаовить съедобна ли вещь
     CEatableItem* pItemToEat = smart_cast<CEatableItem*>(pIItem);
-    if (!pItemToEat)
+    // An item already eaten stays in the inventory until its destruction arrives.
+    if (!pItemToEat || pItemToEat->object().object_removed())
         return false;
 
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(m_pOwner);

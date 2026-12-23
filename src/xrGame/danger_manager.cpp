@@ -145,6 +145,10 @@ void CDangerManager::remove_links(const IGameObject* object)
 
 bool CDangerManager::useful(const CDangerObject& object) const
 {
+    // The sound outlives the one who made it.
+    if (object.type() == CDangerObject::eDangerTypeEnemySound && object.object() && !object.object()->g_Alive())
+        return (false);
+
     if (object.object() && !object.dependent_object())
     {
         IGNORED::const_iterator I = std::find(m_ignored.begin(), m_ignored.end(), object.object()->ID());

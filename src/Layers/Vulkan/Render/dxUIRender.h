@@ -20,6 +20,7 @@ public:
     void StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointType pointType) override;
     void FlushPrimitive() override;
     void SetShapeParams(const Fvector4& box, const Fvector4& line, const Fvector4& mode) override;
+    bool DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color) override;
 
     LPCSTR UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name) override;
 

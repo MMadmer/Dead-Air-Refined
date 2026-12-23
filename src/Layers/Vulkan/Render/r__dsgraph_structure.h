@@ -32,7 +32,6 @@ struct R_dsgraph_structure
         u32 portal_traverse_flags{};
         u32 spatial_traverse_flags{};
         u32 spatial_types{ STYPE_RENDERABLE };
-        float query_box_side{ EPS_L * 20.0f };
         Fvector view_pos{};
         Fmatrix xform{};
         CFrustum view_frustum{};
@@ -40,7 +39,6 @@ struct R_dsgraph_structure
         bool pmask[2];
         bool pmask_wmark;
         bool use_hom{ false };
-        bool precise_portals{ false };
         bool is_main_pass{ false };
         bool mt_calculate{ false };
         // Static casters marked dxRender_Visual::rt_static stay out of this view: ray traced sun
@@ -183,9 +181,7 @@ struct R_dsgraph_structure
     {
         context_id = INVALID_CONTEXT_ID;
 
-        o.query_box_side = EPS_L * 20;
         o.use_hom = false;
-        o.precise_portals = false;
         o.is_main_pass = false;
         o.spatial_traverse_flags = 0;
         o.portal_traverse_flags = 0;

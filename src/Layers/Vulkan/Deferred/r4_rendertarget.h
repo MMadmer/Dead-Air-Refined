@@ -108,6 +108,11 @@ public:
     ref_rt rt_da_bloom[6];
     ref_rt rt_da_bloom_temp[6];
     ref_rt rt_da_bloom_hist[2];
+    // Local exposure (r4_rendertarget_phase_da_local_exposure.cpp): the frame's log luminance and its square, blurred,
+    // and the followed mean of the frame.
+    ref_rt rt_da_lexp;
+    ref_rt rt_da_lexp_temp;
+    ref_rt rt_da_lexp_mean;
     // Motion blur (r4_rendertarget_phase_da_mblur.cpp): the longest motion of each tile, and of it and its neighbours.
     ref_rt rt_da_mblur_vz;
     ref_rt rt_da_mblur_tile;
@@ -260,6 +265,7 @@ private:
     ref_shader s_smaa;
     ref_shader s_taa;
     ref_shader s_da_bloom[4]; // six elements each (blender_da_bloom.h)
+    ref_shader s_da_lexp; // the local exposure's maps (blender_da_local_exposure.h)
     ref_shader s_da_mblur; // the motion blur's tile passes
     ref_shader s_sunshafts;
     ref_shader s_puddle_refl; // world reflections in rain puddles, fullscreen pass
@@ -330,6 +336,9 @@ private:
     u32 m_da_bloom_frame{}; // the frame the bloom pyramid last ran (its history is the previous frame's)
     u32 m_da_bloom_hist{}; // the history target the last bright pass wrote
     bool m_da_bloom_ran{}; // the pyramid is this frame's: combine_2 adds it
+    u32 m_da_lexp_frame{}; // the frame the local exposure's maps were last made
+    float m_da_lexp_strength{}; // the local exposure of this frame, 0: combine_2 leaves it out
+    float m_nv_gain{1.f}; // the night vision's gain in the exposure the meter last wrote
     bool m_da_mblur_ran{}; // the motion blur's tiles are this frame's: combine_2 gathers along them
     Fmatrix m_da_mblur_prev{}; // this frame's view space to the previous frame's clip space
 
@@ -457,6 +466,8 @@ public:
     void da_bloom_create();
     bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
     void phase_da_bloom(bool opaque_grab);
+    void da_local_exposure_create();
+    void phase_da_local_exposure();
     void da_mblur_create();
     // previous: this frame's view space to the previous frame's clip space (the camera's motion without vectors).
     void phase_da_mblur(const Fmatrix& previous);

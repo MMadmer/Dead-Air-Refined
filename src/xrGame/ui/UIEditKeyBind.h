@@ -36,7 +36,7 @@ public:
 
     // CUIWindow methods
     void InitKeyBind(Fvector2 pos, Fvector2 size);
-    void Update() override;
+    void Draw() override;
     bool OnMouseDown(int mouse_btn) override;
     void OnFocusLost() override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;

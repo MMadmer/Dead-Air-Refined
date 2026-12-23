@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The weapon wheel (CUIWeaponWheel): ten fixed places round the middle of the screen, held open with one button.
+     The ring is drawn per pixel by the xms_ui_shape shader; each place shows its item with the inventory's own cell.
+     outer and inner are the ring's radii, gap the space between neighbours, cell the side of the inventory's cell (a
+     picture is never enlarged past it): 768-line units. dead is how far the stick is pushed before it points, hold how
+     long the button is held before the wheel opens (seconds): let go earlier, it takes the previous weapon.
+     plate and plate_inner colour a place at its outer and inner edge, empty and empty_inner a place without an item,
+     chosen and chosen_inner the one pointed at; rim is the line round a place, held the same round what is in hand.
+     title names what is pointed at, detail its ammunition or number. -->
+<w>
+    <weapon_wheel outer="290" inner="152" gap="6" cell="41" dead="0.45" hold="0.18" rim_width="2"
+        plate="#141414D0" plate_inner="#14141490" empty="#14141460" empty_inner="#14141430"
+        chosen="#4A4742F0" chosen_inner="#2E2C29C0" rim="#E2E0DA40" held="#E2E0DAFF">
+        <title x="412" y="352" width="200" height="40" complex_mode="1">
+            <text font="letterica18" align="c" vert_align="c" color="ui_1"/>
+        </title>
+        <detail x="412" y="392" width="200" height="24">
+            <text font="letterica16" align="c" vert_align="c" color="ui_2"/>
+        </detail>
+    </weapon_wheel>
+</w>

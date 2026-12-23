@@ -7,6 +7,14 @@
 
 namespace xray::render
 {
+// The beam the shaders compute in place of a stock torch cookie (r3\da_torch_beam.h).
+enum class TorchBeam : u8
+{
+    none,
+    narrow, // internal\internal_light_torch_r2
+    wide,   // internal\torch1
+};
+
 class light : public IRender_Light, public SpatialBase
 {
 public:
@@ -69,6 +77,8 @@ public:
     // The spot's projector texture as the lamp's config names it (spot_texture), null for the stock one
     // (da_light_volumes.cpp).
     ref_texture projector;
+    // Set in place of the projector where the texture is a stock torch cookie.
+    TorchBeam beam = TorchBeam::none;
 
     ref_shader s_volumetric_msaa[8];
 
@@ -124,6 +134,9 @@ public:
     {
         flags.type = type;
     }
+
+    [[nodiscard]]
+    TorchBeam torch_beam() const { return flags.type == SPOT ? beam : TorchBeam::none; }
 
     void set_active(bool b) override;
 

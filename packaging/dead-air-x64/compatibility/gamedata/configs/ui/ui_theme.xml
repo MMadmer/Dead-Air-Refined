@@ -103,6 +103,18 @@
     </style>
     <style name="tool_glyph" fill="#FFFFFFFF"/>
 
+    <!-- The buttons of the gamepad in use, wherever a hint shows one: the body, its rim, what is written on it, and
+         the colours of the face buttons (Xbox: A green, B red, X blue, Y yellow; PlayStation: the cross blue, the
+         circle red, the square pink, the triangle green). -->
+    <color name="pad_fill" value="#1A1918E8"/>
+    <color name="pad_line" value="#E2E0DA90"/>
+    <color name="pad_sign" value="#E2E0DAFF"/>
+    <color name="pad_green" value="#86BF62FF"/>
+    <color name="pad_red" value="#D9624FFF"/>
+    <color name="pad_blue" value="#6C9FDBFF"/>
+    <color name="pad_yellow" value="#DDB64CFF"/>
+    <color name="pad_pink" value="#CB8DB8FF"/>
+
     <!-- The game's own windows over the menus - the updates, the bug and crash reports, the content
          repair, the Mods window - are black panels and light lines with a gold accent, apart from
          the in-game palette above: sys_* -->

@@ -113,7 +113,7 @@ bool CUITrackBar::OnControllerAction(int axis, const ControllerAxisState& state,
 {
     CUIWindow::OnControllerAction(axis, state, controller_action);
 
-    if (CursorOverWindow() && IsBinded(kUI_MOVE, axis, EKeyContext::UI))
+    if (controller_action == WINDOW_KEY_PRESSED && CursorOverWindow() && IsBinded(kUI_MOVE, axis, EKeyContext::UI))
     {
         if (std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
         {

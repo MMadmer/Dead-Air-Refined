@@ -167,7 +167,7 @@ void da_particle_light_snapshot(const light_Package& package)
         row[0].set(L.position.x, L.position.y, L.position.z, 1.f / (L.range * L.range));
         const bool spot = L.flags.type == IRender_Light::SPOT;
         row[1].set(L.color.r * lod, L.color.g * lod, L.color.b * lod, spot ? _cos(L.cone * 0.5f) : -2.f);
-        row[2].set(L.direction.x, L.direction.y, L.direction.z, 0.f);
+        row[2].set(L.direction.x, L.direction.y, L.direction.z, float(L.torch_beam()));
         ++g_lights.count;
     }
 }

@@ -195,6 +195,9 @@ enum E_COMMON_FLAGS
     flAiUseTorchDynamicLights = 1
 };
 
+const xr_token gamepad_aim_assist_tokens[] = {{"assist_off", AimAssistOff}, {"assist_light", AimAssistLight},
+    {"assist_full", AimAssistFull}, {nullptr, 0}};
+
 const xr_token lua_gc_method_token[] =
 {
     { "gc_disable", 0 },
@@ -3970,6 +3973,8 @@ void CCC_RegisterCommands()
         // a hud cycle taking over from another one starts at the frame nearest the hands' pose (2: and logs it)
         extern int g_hud_cycle_match;
         CMD4(CCC_Integer, "hud_cycle_match", &g_hud_cycle_match, 0, 2);
+        extern int g_hud_wall_reaction;
+        CMD4(CCC_Integer, "hud_wall_reaction", &g_hud_wall_reaction, 0, 1);
         CMD1(CCC_HudSceneItemDump, "hud_scene_item_dump");
     }
 
@@ -4113,7 +4118,6 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "g_dynamic_music", &psActorFlags, AF_DYNAMIC_MUSIC);
     CMD3(CCC_Mask, "g_important_save", &psActorFlags, AF_IMPORTANT_SAVE);
     CMD3(CCC_Mask, "g_loading_stages", &psActorFlags, AF_LOADING_STAGES);
-    CMD3(CCC_Mask, "g_always_use_attitude_sensors", &psActorFlags, AF_ALWAYS_USE_ATTITUDE_SENSORS);
     CMD3(CCC_Mask, "g_use_tracers", &psActorFlags, AF_USE_TRACERS);
     CMD3(CCC_Mask, "g_open_scopes", &psActorFlags, AF_OPEN_SCOPES);
     // Keep the legacy finite command and the positive UI option synchronized.
@@ -4132,13 +4136,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "g_normalize_mouse_sens", &g_normalize_mouse_sens, 0, 1);
     CMD4(CCC_Integer, "g_normalize_upgrade_mouse_sens", &g_normalize_upgrade_mouse_sens, 0, 1);
 
-    CMD4(CCC_Float, "g_look_intensity_min", &psLookIntensityMin, 10.f, 100.f);
-    CMD4(CCC_Float, "g_look_intensity_max", &psLookIntensityMax, 10.f, 100.f);
-    CMD4(CCC_Float, "g_look_intensity_step", &psLookIntensityStep, 0.f, 10.f);
-
-    CMD4(CCC_Float, "g_cursor_intensity_min", &psCursorIntensityMin, 1.f, 100.f);
-    CMD4(CCC_Float, "g_cursor_intensity_max", &psCursorIntensityMax, 1.f, 100.f);
-    CMD4(CCC_Float, "g_cursor_intensity_step", &psCursorIntensityStep, 0.f, 10.f);
+    CMD3(CCC_Token, "gamepad_aim_assist", &g_gamepad_aim_assist, gamepad_aim_assist_tokens);
 
     CMD1(CCC_CleanupTasks, "dbg_cleanup_tasks");
 

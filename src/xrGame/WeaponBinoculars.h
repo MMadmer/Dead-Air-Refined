@@ -35,6 +35,7 @@ public:
     void render_item_ui() override;
     bool render_item_ui_query() override;
     bool use_crosshair() const override { return false; }
+    bool HudMeetsObstacles() const override { return false; }
     bool GetBriefInfo(II_BriefInfo& info) override;
     void net_Relcase(IGameObject* object) override;
 

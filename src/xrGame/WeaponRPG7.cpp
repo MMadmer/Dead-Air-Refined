@@ -94,6 +94,9 @@ void CWeaponRPG7::switch2_Fire()
         Fvector p1, d1, p;
         Fvector p2, d2, d;
         p1.set(get_LastFP());
+        // the rocket leaves from where the launcher is held, not from where a wall has turned it
+        if (const attachable_hud_item* hud_item = HudItemData())
+            hud_item->m_obstacle.undo(p1);
         d1.set(get_LastFD());
         p = p1;
         d = d1;

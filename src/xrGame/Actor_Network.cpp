@@ -326,9 +326,14 @@ void CActor::net_Relcase(IGameObject* O)
 {
     VERIFY(O);
     CGameObject* GO = smart_cast<CGameObject*>(O);
-    if (GO && m_pObjectWeLookingAt == GO)
+    // Everything the crosshair rested on is one object seen under several types, and all of them go with it: the
+    // Use key may be handled before the next frame looks again.
+    if (GO && (m_pObjectWeLookingAt == GO || m_pUsableObject == GO))
     {
         m_pObjectWeLookingAt = nullptr;
+        m_pUsableObject = nullptr;
+        m_pPersonWeLookingAt = nullptr;
+        m_pInvBoxWeLookingAt = nullptr;
     }
     CHolderCustom* HC = smart_cast<CHolderCustom*>(GO);
     if (HC && HC == m_pVehicleWeLookingAt)

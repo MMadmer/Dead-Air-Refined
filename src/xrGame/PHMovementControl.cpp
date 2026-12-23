@@ -1628,6 +1628,16 @@ void CPHMovementControl::CollisionEnable(BOOL enable)
         m_character->collision_disable();
 }
 
+void CPHMovementControl::ResetGroundContact()
+{
+    if (!m_character)
+        return;
+    m_character->ContactWas();
+    m_character->Reinit();
+    gcontact_Was = FALSE;
+    gcontact_Power = gcontact_HealthLost = fContactSpeed = 0.f;
+}
+
 void CPHMovementControl::SetCharacterVelocity(const Fvector& v)
 {
     if (m_character)

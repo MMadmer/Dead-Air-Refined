@@ -1,0 +1,41 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The narrow glint of a wet ground. A film of water fills the grain of asphalt and stone: over the broad highlight of
+// the material itself the sun, the moon and the lamps draw a second, thin one, which the grazing view stretches
+// towards the eye and the relief of the surface breaks up. Folded into the light model every light pass shares
+// (lmodel.h, da_spec_ggx), so a dry pixel costs one comparison.
+#ifndef DA_WET_GLINT_H
+#define DA_WET_GLINT_H
+
+// da_wet_film (cl_da_wet_film): x the film on the ground under the open sky, 0 while there is none or the preset
+// leaves the glint out; yzw the world's up in view space.
+uniform float4 da_wet_film;
+
+// The film on the pixel a light pass is shading (da_wet_film_pixel, called by da_pbr_pixel).
+static float da_px_film = 0.0f;
+
+// Only where the sky reaches, on what lies rather than stands - water leaves a wall - and off the first-person hands.
+void da_wet_film_pixel(float hemi, float3 N, float z)
+{
+	[flatten] if (da_wet_film.x > 0.0f && z > 1.1f)
+		da_px_film = da_wet_film.x * saturate((hemi - 0.30f) * 2.2f) * saturate((dot(N, da_wet_film.yzw) - 0.5f) * 2.5f);
+}
+
+// GGX over water's reflectance of 2 %, alpha^2 0.008 with the pixel's own spread (spread: da_spec_aa_a2), and a knee
+// in place of the peak: a wet road glistens, it does not flare.
+float da_wet_glint(float spread, float nh, float nv, float nl, float lh)
+{
+	[branch] if (da_px_film <= 0.0f)
+		return 0.0f;
+	const float a2 = 0.008f + min(spread, 0.1f);
+	const float d = nh * nh * (a2 - 1.0f) + 1.0f;
+	const float vis = 1.0f / (4.0f * (nv * (1.0f - a2) + a2) * (nl * (1.0f - a2) + a2));
+	const float fc = 1.0f - lh;
+	const float fc2 = fc * fc;
+	const float x = a2 / (d * d) * vis * (0.02f + 0.98f * fc2 * fc2 * fc) * nl;
+	return da_px_film * 0.4f * x / (1.0f + 0.5f * x);
+}
+
+#endif // DA_WET_GLINT_H

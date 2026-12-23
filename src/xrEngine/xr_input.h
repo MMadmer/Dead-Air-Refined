@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include "xrCore/_vector2.h"
+#include "xr_gamepad.h"
 
 DECLARE_MESSAGE(KeyMapChanged);
 
@@ -121,8 +122,6 @@ struct ControllerState
 
     std::bitset<XR_CONTROLLER_BUTTON_COUNT> buttons;
 
-    Fvector gyroscope{};
-
     SDL_JoystickID id{}; // The current active controller ID, 0 without one
 
     const ControllerAxisState& get_axis(const int key) const noexcept
@@ -136,7 +135,6 @@ struct ControllerState
         return dummy;
     }
 
-    bool attitude_changed() const;
 };
 
 class IInputReceiver;
@@ -186,6 +184,32 @@ private:
 
     xr_vector<SDL_Gamepad*> controllers;
 
+    // Held when the receiver of the input changed: nobody's until they are let go.
+    std::bitset<XR_CONTROLLER_BUTTON_COUNT> staleButtons;
+    bool staleTriggers[2]{};
+
+    Fvector2 gyroTurn{}; // of this frame, radians, right and down
+    u64 gyroTime{};
+    bool gyroOn{};
+
+    struct Rumble
+    {
+        float low, high;
+        u32 until;
+    };
+    xr_vector<Rumble> rumbles;
+    float rumbleLow{}, rumbleHigh{};
+    u32 rumbleSent{};
+
+    GamepadTriggerEffect triggerEffects[2]; // left, right
+    SDL_JoystickID effectsPad{};
+    u32 light{};
+    SDL_JoystickID lightPad{};
+
+    float touchPoint[2]{};
+    bool touched{};
+    mutable u32 mouseWarped{}; // the pointer moved by the game is not a hand on the mouse
+
     void SetCurrentInputType(InputType type);
 
     void MouseUpdate();
@@ -193,6 +217,11 @@ private:
     void ControllerUpdate();
 
     void OpenController(SDL_JoystickID id);
+    SDL_Gamepad* ActiveGamepad() const;
+    bool ControllerEventMeant(const SDL_Event& event) const;
+    void HandOverController();
+    void UpdateRumble();
+    void ReleaseGamepad(SDL_Gamepad* pad);
 
     MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
 
@@ -266,6 +295,14 @@ public:
     *  @param duration The duration of the rumble effect, in seconds
     */
     void Feedback(FeedbackType type, float s1, float s2, float duration);
+
+    // Of the gamepad in use; the one that was plugged in first while none is.
+    GamepadFamily GetGamepadFamily() const;
+    bool GamepadHasGyro() const;
+
+    // What holds until it is set again; a gamepad without such triggers or a light has nothing to do.
+    void SetTriggerEffects(GamepadTriggerEffect left, GamepadTriggerEffect right);
+    void SetGamepadLight(u32 color);
 };
 
 extern CInput* pInput;

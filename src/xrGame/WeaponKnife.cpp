@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "da_gamepad_feedback.h"
 
 #include "WeaponKnife.h"
 #include "game_cl_base.h"
@@ -254,11 +255,7 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
 
     PlaySound("sndShot", pos);
     if (ParentIsActor())
-    {
-        const bool left = (IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) || IsBinded(kWPN_ZOOM, XR_CONTROLLER_AXIS_TRIGGER_LEFT)) && !g_player_hud->attached_item(1);
-        const bool right = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) || IsBinded(kWPN_ZOOM, XR_CONTROLLER_AXIS_TRIGGER_LEFT);
-        pInput->Feedback(CInput::FeedbackTriggers, left ? k_hit : 0.0f, right ? k_hit : 0.0f, 0.1f);
-    }
+        GamepadFeel::KnifeBlow(k_hit);
 
     Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed, fCurrentHit, fHitImpulse_cur, H_Parent()->ID(),
         ID(), m_eHitType, fireDistance, cartridge, 1.f, false);

@@ -232,7 +232,7 @@ static float get_distance(Fvector const& a_first, Fvector const& a_second, Fvect
 }
 
 float stalker_movement_manager_obstacles::is_going_through(
-    Fmatrix const& matrix, Fvector const& vector, float const max_distance) const
+    Fmatrix const& matrix, Fvector const& vector, Fvector2 const& height_span, float const max_distance) const
 {
     if (!actual())
         return -1.f;
@@ -254,7 +254,13 @@ float stalker_movement_manager_obstacles::is_going_through(
     detail_path_type::const_iterator e = detail().path().end();
     for (; i != e; ++i)
     {
-        float const distance = get_distance((*(i - 1)).position, (*i).position, start_position, stop_position, .35f);
+        // The crossing is sought in the plan view, and a door of another floor lies on the same place of it. A path
+        // runs at the floor, that is at the foot of the door it goes through; half a metre is a threshold or a slope.
+        auto const [low, high] = std::minmax((*(i - 1)).position.y, (*i).position.y);
+        bool const same_floor = high > height_span.x - .5f && low < height_span.y;
+        float const distance = same_floor ?
+            get_distance((*(i - 1)).position, (*i).position, start_position, stop_position, .35f) :
+            -1.f;
         min_distance = distance > -1.f ? std::min(min_distance, distance) : min_distance;
 
         current_distance += (*(i - 1)).position.distance_to((*i).position);

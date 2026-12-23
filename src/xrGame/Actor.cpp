@@ -129,13 +129,6 @@ Flags32 psActorFlags =
     AF_USE_TRACERS
 };
 
-float psLookIntensityMin  = 15.f;
-float psLookIntensityMax  = 60.f;
-float psLookIntensityStep = 0.7f;
-
-float psCursorIntensityMin  = 5.f;
-float psCursorIntensityMax  = 15.f;
-float psCursorIntensityStep = 0.5f;
 
 int psActorSleepTime = 1;
 
@@ -1411,6 +1404,7 @@ void CActor::UpdateCL()
     SetZoomAimingMode(false);
     CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 
+    UpdateGamepad(Device.fTimeDelta);
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
     Device.OnCameraUpdated();
@@ -1666,6 +1660,11 @@ void CActor::shedule_Update(u32 DT)
         extern bool g_bAutoClearCrouch;
         if (g_bAutoClearCrouch)
             mstate_wishful &= ~mcCrouch;
+        m_move_stick = {};
+        if (!(mstate_wishful & mcCrouch))
+            m_gamepad_low_crouch = false;
+        else if (m_gamepad_low_crouch)
+            mstate_wishful |= mcAccel;
     }
     if (this == Level().CurrentViewEntity())
     {
@@ -2156,9 +2155,18 @@ void CActor::SetPhPosition(const Fmatrix& transform)
 
 void CActor::ForceTransform(const Fmatrix& m)
 {
-
+    // The place is settled by a physics step of a box at the target; the body still stands at the old place and, being
+    // near, would throw that box off.
+    CPHMovementControl& movement = *character_physics_support()->movement();
+    movement.CollisionEnable(FALSE);
     character_physics_support()->ForceTransform(m);
-    const float block_damage_time_seconds = 2.f;
+    movement.CollisionEnable(TRUE);
+    if (!g_Alive())
+        return;
+    movement.ResetGroundContact();
+    mstate_real &= ~(mcJump | mcFall | mcLanding | mcLanding2);
+    m_fFallTime = s_fFallTime;
+    m_fLandingTime = 0.f;
 }
 
 void CActor::ForceTransformAndDirection(const Fmatrix& m)

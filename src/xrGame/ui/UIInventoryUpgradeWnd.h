@@ -11,6 +11,7 @@
 
 #include "xrUICore/Static/UIStatic.h"
 #include "UIInvUpgrade.h"
+#include "UIItemPicture.h"
 
 extern const LPCSTR g_inventory_upgrade_xml;
 #define MAX_UI_UPGRADE_CELLS 25
@@ -98,7 +99,7 @@ public:
 protected:
     CUIStatic* m_background{};
     CUIWindow* m_back{};
-    CUIStatic* m_item{};
+    CUIItemIcon* m_item{};
     CUIItemInfo* m_item_info{};
     CInventoryItem* m_inv_item{};
 

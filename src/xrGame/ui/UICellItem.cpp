@@ -72,8 +72,13 @@ CUICellItem::~CUICellItem()
 
 void CUICellItem::init()
 {
-    CUIXml uiXml;
-    if (!uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "actor_menu_item.xml", false))
+    // A screen makes hundreds of cells in one frame: the markup is read once for all of them.
+    static CUIXml& uiXml = *xr_new<CUIXml>();
+    static u32 read_frame = u32(-1);
+    static bool read = false;
+    if (std::exchange(read_frame, Device.dwFrame) != Device.dwFrame)
+        read = uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "actor_menu_item.xml", false);
+    if (!read)
         return;
 
     m_text = xr_new<CUIStatic>("Text");
@@ -110,7 +115,8 @@ void CUICellItem::Draw()
 
 void CUICellItem::Update()
 {
-    EnableHeading(m_pParentList->GetVerticalPlacement());
+    // A cell of its own, outside the grids (the weapon wheel), lies as it is.
+    EnableHeading(m_pParentList && m_pParentList->GetVerticalPlacement());
     if (Heading())
     {
         SetHeading(90.0f * (PI / 180.0f));
@@ -121,7 +127,11 @@ void CUICellItem::Update()
 
     inherited::Update();
 
-    if (CursorOverWindow())
+    // Outside a list the cell is as large as its owner made it: its text keeps to the bottom as in a list.
+    if (!m_pParentList && m_text)
+        m_text->SetWndPos({ 1.f, GetHeight() - m_text->GetHeight() - 2.f });
+
+    if (m_pParentList && CursorOverWindow())
     {
         Frect clientArea;
         m_pParentList->GetClientArea(clientArea);

@@ -269,6 +269,10 @@ protected:
     xr_map<s16, float> m_hitBones;
     using bonesIt = xr_map<s16, float>::iterator;
     float m_stepRemains;
+    // The state before the last step: a frame shows the helicopter between the two.
+    Fvector m_previous_position{};
+    Fvector m_previous_hpb{};
+    bool m_stepped{};
 
     void UpdateState();
 

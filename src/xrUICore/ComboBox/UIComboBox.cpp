@@ -664,7 +664,7 @@ bool CUIComboBox::OnControllerAction(int axis, const ControllerAxisState& state,
 {
     if (CUIWindow::OnControllerAction(axis, state, controller_action))
         return true;
-    if (!IsBinded(kUI_MOVE, axis, EKeyContext::UI))
+    if (!IsBinded(kUI_MOVE, axis, EKeyContext::UI) || controller_action != WINDOW_KEY_PRESSED)
         return IsOpen();
 
     if (IsOpen())

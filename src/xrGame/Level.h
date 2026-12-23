@@ -203,6 +203,8 @@ public:
     void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
 
     void IR_OnControllerAttitudeChange(Fvector change) override;
+    void IR_OnControllerTouch(Fvector2 move) override;
+    void IR_OnControllerLost() override;
 
     void IR_OnActivate() override;
     void IR_OnDeactivate() override;

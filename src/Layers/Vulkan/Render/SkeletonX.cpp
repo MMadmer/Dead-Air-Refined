@@ -64,9 +64,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
     case RM_SINGLE_HQ:
     {
         const Fmatrix world_prev = cmd_list.xforms.m_w_prev;
-        Fmatrix W;
-        W.mul_43(cmd_list.xforms.m_w, Parent->LL_GetTransform_R(u16(RMS_boneid)));
-        cmd_list.set_xform_world(W);
+        cmd_list.xforms.set_W_part(Parent->LL_GetTransform_R(u16(RMS_boneid)));
         // The rigid part rides its bone: the previous world is the previous bone on the previous
         // model world.
         if (const Fmatrix* bones_prev = motion ? Parent->motion_bones_prev(RMS_boneid + 1u) : nullptr)

@@ -4,6 +4,8 @@
 
 namespace xray::render
 {
+extern int da_wet_detail();
+
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
     // Liquid wetness only: snow does not wet the G-buffer.
@@ -99,6 +101,9 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         RImplementation.Vertex.Unlock(3, g_combine_2UV->vb_stride);
         RCache.set_Geometry(g_combine_2UV);
 
+        // The models that wet themselves (k_model_wet_stencil) are left out while they do.
+        const u32 mask = da_wet_detail() ? 0x03 : 0x01;
+
         //	Use for intermediate results
         //	Patch normal
         u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
@@ -113,13 +118,13 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x01, 0);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, mask, 0);
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
         else
         {
             // per pixel execution
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x80 | mask, 0);
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
             // per sample
@@ -132,7 +137,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
             cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
             cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x80 | mask, 0);
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
 
@@ -150,18 +155,18 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x01, 0);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, mask, 0);
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
         else
         {
             // per pixel execution
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x80 | mask, 0);
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
             // per sample
             cmd_list.set_Element(s_rain_msaa[0]->E[1]);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x80 | mask, 0);
             cmd_list.set_CullMode(CULL_NONE);
             cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }

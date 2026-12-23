@@ -727,9 +727,7 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
     case kLOOK_AROUND:
     {
         m_angle_speed = speed;
-        const float scaleX = .05f; // psControllerStickSensX;
-        const float scaleY = .05f; // psControllerStickSensY;
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        OnAxisMove(state.x, state.y, .05f, .05f, psGamepadFlags.test(GamepadInvertX), psGamepadFlags.test(GamepadInvertY));
         break;
     }
 
@@ -811,8 +809,7 @@ void CDemoRecord::IR_OnControllerAttitudeChange(Fvector change)
         return;
     }
 
-    const float scale = 5.f; // psControllerSensorSens;
-    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+    OnAxisMove(change.x, change.y, psGamepadGyroSens, psGamepadGyroSens, false, false);
 }
 
 void CDemoRecord::RecordKey()

@@ -91,13 +91,16 @@ void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
 bool ik_anim_state::time_step_begin(IKinematicsAnimated* K, const CBlend& B, u16 limb_id, float& time)
 {
     time = 0;
+    if (!B.playing || B.speed <= EPS_S)
+        return false;
     CMotionDef& m_def_cur = *K->LL_GetMotionDef(B.motionID);
     if (m_def_cur.marks.size() <= limb_id || !!(m_def_cur.flags & esmIdle))
         return false;
     motion_marks& marks = m_def_cur.marks[limb_id];
     if (marks.is_empty())
         return false;
-    time = time_to_next_mark(B, marks);
+    // Real seconds: whoever predicts the pose applies the speed of the blend itself.
+    time = time_to_next_mark(B, marks) / B.speed;
     VERIFY(time < FLT_MAX);
     return true;
 }

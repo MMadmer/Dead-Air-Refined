@@ -1,6 +1,7 @@
 #pragma hlsl 2021
 #include "common.h"
 #include "da_light_falloff.h"
+#include "da_torch_beam.h"
 
 struct v2p
 {
@@ -11,6 +12,7 @@ struct v2p
 
 uniform float4 m_lmap[2];
 uniform float4x4 m_shadow;
+uniform float4 da_volumetric_beam; // accum_volumetric.ps
 Texture2D s_noise;
 
 #ifndef MSAA_OPTIMIZATION
@@ -23,9 +25,14 @@ float4 main(v2p I, uint iSample : SV_SAMPLEINDEX) : SV_Target
     float4 projected = mul(m_shadow, position);
     projected.x = dot(position, m_lmap[0]);
     projected.y = dot(position, m_lmap[1]);
-    const float4 lightmap = s_lmap.Sample(smp_rtlinear, projected.xy / projected.w);
 
     const float radiusSquared = dot(I.lightToPos, I.lightToPos);
+    float4 lightmap;
+    [branch] if (da_volumetric_beam.x > 0.5f)
+        lightmap = da_torch_beam(da_volumetric_beam.x > 1.5f, radiusSquared, projected.w, da_volumetric_beam.y);
+    else
+        lightmap = s_lmap.Sample(smp_rtlinear, projected.xy / projected.w);
+
     const float attenuation = da_light_att(radiusSquared * Ldynamic_pos.w); // da_light_falloff.h
 
     projected.xy /= projected.w * 3.0;

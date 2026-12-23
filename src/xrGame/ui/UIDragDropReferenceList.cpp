@@ -3,6 +3,7 @@
 #include "UICellItem.h"
 #include "UICellItemFactory.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Static/UIPadGlyph.h"
 #include "Inventory.h"
 #include "InventoryOwner.h"
 #include "Actor.h"
@@ -35,7 +36,7 @@ void CUIDragDropReferenceList::Initialize(pcstr labelSection /*= nullptr*/, pcst
     {
         for (int j = 0; j < cellsCapacity.y; j++)
         {
-            CUIStatic* reference = m_references.emplace_back(xr_new<CUIStatic>("Item reference"));
+            CUIItemIcon* reference = m_references.emplace_back(xr_new<CUIItemIcon>("Item reference"));
 
             const Fvector2 pos = Fvector2().set((cellSize.x + cellSpacing.x) * i, (cellSize.y + cellSpacing.y) * j);
             const Fvector2 size = Fvector2().set(cellSize.x, cellSize.y);
@@ -83,8 +84,9 @@ void CUIDragDropReferenceList::SetItem(CUICellItem* itm, Fvector2 abs_pos)
 }
 void CUIDragDropReferenceList::SetItem(CUICellItem* itm, Ivector2 cell_pos)
 {
-    CUIStatic* ref = m_references[m_container->CellsCapacity().x * cell_pos.y + cell_pos.x];
+    CUIItemIcon* ref = m_references[m_container->CellsCapacity().x * cell_pos.y + cell_pos.x];
     ref->SetShader(itm->GetShader());
+    ref->SetItem(*static_cast<PIItem>(itm->m_pData));
     ref->SetTextureRect(itm->GetTextureRect());
     ref->TextureOn();
     ref->SetTextureColor(color_rgba(255, 255, 255, 255));
@@ -114,8 +116,9 @@ CUICellItem* CUIDragDropReferenceList::RemoveItem(CUICellItem* itm, bool force_r
 
 void CUIDragDropReferenceList::LoadItemTexture(LPCSTR section, Ivector2 cell_pos)
 {
-    CUIStatic* ref = m_references[m_container->CellsCapacity().x * cell_pos.y + cell_pos.x];
+    CUIItemIcon* ref = m_references[m_container->CellsCapacity().x * cell_pos.y + cell_pos.x];
     ref->SetShader(InventoryUtilities::GetItemIconsShader(section));
+    ref->SetItem(section);
     Frect texture_rect;
     texture_rect.x1 = pSettings->r_float(section, "inv_grid_x") * INV_GRID_WIDTH;
     texture_rect.y1 = pSettings->r_float(section, "inv_grid_y") * INV_GRID_HEIGHT;
@@ -179,6 +182,17 @@ void CUIDragDropReferenceList::UpdateLabels()
             tmp[2] = '\0';
         m_labels[i]->SetTextST(tmp);
     }
+}
+
+void CUIDragDropReferenceList::Draw()
+{
+    const bool pad = UIPadGlyph::InUse();
+    for (CUIStatic* label : m_labels)
+        label->Show(!pad);
+    inherited::Draw();
+    if (pad)
+        for (size_t i = 0; i < m_labels.size(); ++i)
+            UIPadGlyph::DrawInPlaceOf(*m_labels[i], GetActionDik(EGameActions(kQUICK_USE_1 + i), 2));
 }
 
 void CUIDragDropReferenceList::OnItemDBClick(CUIWindow* w, void* pData)

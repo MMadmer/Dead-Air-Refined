@@ -24,6 +24,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
+#include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
@@ -312,6 +313,39 @@ static class cl_da_wetness : public R_constant_setup
         cmd_list.set_c(C, g_da_wet.film, g_da_wet.porous, g_da_wet.puddle, g_da_wet.rain);
     }
 } binder_da_wetness;
+
+// r__wet_detail while the wet surfaces are on at all.
+int da_wet_detail() { return ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) ? ps_r__wet_detail : 0; }
+
+SRainOnObjects da_rain_on_objects()
+{
+    if (!da_wet_detail())
+        return { 0.f, 0.f, true };
+    da_wet_tick();
+    return { ps_r__puddles ? g_da_wet.rain : 0.f, _max(g_da_wet.film, g_da_wet.porous),
+        ps_r__puddles && ps_r__puddles_force > 0.f };
+}
+
+// x = the film the lights glint in (da_wet_glint.h), yzw = the world's up in view space.
+static class cl_da_wet_film : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        da_wet_tick();
+        Fvector up;
+        Device.mView.transform_dir(up, Fvector{ 0.f, 1.f, 0.f });
+        cmd_list.set_c(C, da_wet_detail() > 1 ? g_da_wet.film : 0.f, up.x, up.y, up.z);
+    }
+} binder_da_wet_film;
+
+// x = water on the walls (da_wet_walls.h).
+static class cl_da_wet_look : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, da_wet_detail() > 1 ? 1.f : 0.f, 0.f, 0.f, 0.f);
+    }
+} binder_da_wet_look;
 
 // The life of one raindrop ring: the front runs at ~0.35 m/s and the packet is dead by 0.25 m.
 // MUST match DA_RING_RADIUS / the cycle comment in shaders/r3/da_wetness.h - the shader counts
@@ -753,6 +787,8 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_puddle_look3", &binder_da_puddle_look3);
     Resources->RegisterConstantSetup("da_wetness", &binder_da_wetness);
     Resources->RegisterConstantSetup("da_wet_params", &binder_da_wet_params);
+    Resources->RegisterConstantSetup("da_wet_film", &binder_da_wet_film);
+    Resources->RegisterConstantSetup("da_wet_look", &binder_da_wet_look);
     Resources->RegisterConstantSetup("pos_decompression_params", &binder_pos_decompress_params);
     Resources->RegisterConstantSetup("pos_decompression_params2", &binder_pos_decompress_params2);
     Resources->RegisterConstantSetup("m_AlphaRef", &binder_alpha_ref);
@@ -789,6 +825,8 @@ void CRender::destroy()
     FluidManager.Destroy();
     q_sync_point.Destroy();
     HWOCC.occq_destroy();
+    // (Before the model pool: the pictures under way hold models of it.)
+    da_item_pictures_destroy();
     xr_delete(Models);
     GpuTimers.OnDeviceDestroy();
     // The SDK contexts go before the targets they were created for.
@@ -825,6 +863,7 @@ void CRender::reset_begin()
 
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
+    da_item_pictures_destroy();
     Resources->reset_begin();
 
     //AVO: let's reload details while changed details options on vid_restart

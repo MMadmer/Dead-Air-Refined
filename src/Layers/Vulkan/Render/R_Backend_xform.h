@@ -54,6 +54,9 @@ public:
     explicit R_xforms(CBackend& cmd_list_in);
     void unmap();
     void set_W(const Fmatrix& m);
+    // A rigid part of the object set last. Its view matrix comes from the object's: worked out from the part's own
+    // world, it would round at the coordinates of the level and tremble against the rest of the object.
+    void set_W_part(const Fmatrix& bone);
     void set_W_prev(const Fmatrix& m);
     void set_V(const Fmatrix& m);
     void set_P(const Fmatrix& m);
@@ -76,6 +79,7 @@ public:
     IC void set_c_w_prev(R_constant* C);
 
 private:
+    void load_W(const Fmatrix& m, const Fmatrix& wv);
     void apply_invw();
     void update_motion();
     void apply_motion();

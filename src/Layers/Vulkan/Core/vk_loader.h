@@ -204,6 +204,7 @@ namespace gvk::impl
     X(vkCmdDrawMultiEXT) \
     X(vkCmdDrawMultiIndexedEXT) \
     X(vkWaitForPresentKHR) \
+    X(vkAntiLagUpdateAMD) \
     X(vkGetBufferDeviceAddress) \
     X(vkCreateAccelerationStructureKHR) \
     X(vkDestroyAccelerationStructureKHR) \

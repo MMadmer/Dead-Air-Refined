@@ -424,15 +424,17 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     case WINDOW_KEY_HOLD:
     {
         Fvector2 pos_delta{};
+        // A held key is heard once a frame: what it does goes by the time, as at 60 frames a second for the steps.
+        const float frames = Device.fTimeDeltaUnscaled * 60.f, zoom = powf(4.f, Device.fTimeDeltaUnscaled);
 
         switch (GetBindedAction(dik, EKeyContext::PDA))
         {
         case kPDA_MAP_ZOOM_OUT:
-            UpdateZoom(false);
+            UpdateZoom(false, zoom);
             return true;
 
         case kPDA_MAP_ZOOM_IN:
-            UpdateZoom(true);
+            UpdateZoom(true, zoom);
             return true;
 
         case kPDA_MAP_MOVE_UP:
@@ -451,7 +453,7 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 
         if (pos_delta.x || pos_delta.y)
         {
-            MoveMap(pos_delta);
+            MoveMap(pos_delta.mul(frames));
             return true;
         }
         break;
@@ -472,8 +474,7 @@ bool CUIMapWnd::OnControllerAction(int axis, const ControllerAxisState& state, E
     {
         if (controller_action != WINDOW_KEY_HOLD)
             break;
-        const auto pos_delta = Fvector2{ m_map_move_step, m_map_move_step }.mul(Fvector2{ -state.x, -state.y }.normalize());
-        MoveMap(pos_delta);
+        MoveMap(Fvector2{ -state.x, -state.y }.mul(m_map_move_step * Device.fTimeDeltaUnscaled * 60.f));
         return true;
     }
     } // switch (GetBindedAction(axis, EKeyContext::PDA))
@@ -521,18 +522,18 @@ bool CUIMapWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return false;
 }
 
-bool CUIMapWnd::UpdateZoom(bool b_zoom_in)
+bool CUIMapWnd::UpdateZoom(bool b_zoom_in, float by)
 {
     float prev_zoom = GetZoom();
     float z = 0.0f;
     if (b_zoom_in)
     {
-        z = GetZoom() * 1.2f;
+        z = GetZoom() * by;
         SetZoom(z);
     }
     else
     {
-        z = GetZoom() / 1.2f;
+        z = GetZoom() / by;
         SetZoom(z);
     }
 

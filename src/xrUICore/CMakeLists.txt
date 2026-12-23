@@ -98,6 +98,8 @@ target_sources(xrUICore PRIVATE
     Static/UIAnimatedStatic.h
     Static/UILanimController.cpp
     Static/UILanimController.h
+    Static/UIPadGlyph.cpp
+    Static/UIPadGlyph.h
     Static/UIShape.cpp
     Static/UIShape.h
     Static/UIShapeStyle.h

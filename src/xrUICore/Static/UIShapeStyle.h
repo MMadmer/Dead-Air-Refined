@@ -52,6 +52,20 @@ struct SUIShapeStyle
         Pin,
         Keyboard,
         Scales,
+        // a gamepad's: the directional pad, whole or one arm of it (`fraction` 2 up, 3 right, 4 down, 5 left)
+        DPad,
+        PadCircle,
+        PadSquare,
+        PadTriangle,
+        PadCross,
+        PadStick,
+        PadMenu,
+        PadView,
+        PadTouch,
+        // what is written on a gamepad's button (`fraction` is UIPadGlyph's code of one letter or two) and the body
+        // of its shoulder buttons (`fraction` 1 the left bumper, 2 the right, 3 the left trigger, 4 the right)
+        PadLetters,
+        PadShoulder,
         // paints of the colour picker: the hue round a disc and the saturation out from its centre at the value
         // `fraction`; fill blending into line (from the left, or from the top when `fraction` is 1 or 3; blended
         // as light adds up, in linear space, when it is 2 or 3); every hue along the box (down it when `fraction`
@@ -62,6 +76,9 @@ struct SUIShapeStyle
         // a hit's arc on the ring inscribed in the box: round the angle `fraction` (radians, 0 up, clockwise), as
         // wide as `gap` (radians), `border` thick, fading towards the centre
         HitArc,
+        // a sector of the ring inscribed in the box: round the angle `fraction`, `gap` radians wide, `border` thick,
+        // `radius` kept between neighbours; from `line` at its inner edge to `fill` at its outer
+        Sector,
         Count
     };
 

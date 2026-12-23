@@ -144,6 +144,7 @@ public:
     u32 dwTimeDelta{};
     u32 dwTimeGlobal{};
     u32 dwTimeContinual{};
+    float ContinualSeconds() const { return dwTimeContinual * 0.001f; }
 
     // Cameras & projection
     Fvector vCameraPosition{};

@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "da_gamepad_feedback.h"
 
 #include "Actor.h"
 #include "Inventory.h"
@@ -81,6 +82,7 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
         {
             if (character_physics_support()->movement()->GetContactSpeed() > 4.f)
             {
+                GamepadFeel::Landing(character_physics_support()->movement()->GetContactSpeed());
                 if (fis_zero(character_physics_support()->movement()->gcontact_HealthLost))
                 {
                     m_fLandingTime = s_fLandingTime1;
@@ -217,6 +219,8 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         vControlAccel.x += -1;
     if (mstate_wf & mcRStrafe)
         vControlAccel.x += 1;
+    if ((mstate_wf & mcAnyMove) && m_move_stick.magnitude > EPS && !m_fall_roll.active)
+        vControlAccel.set(m_move_stick.x, 0.f, -m_move_stick.y);
 
     CPHMovementControl::EEnvironment curr_env = character_physics_support()->movement()->Environment();
     if (curr_env == CPHMovementControl::peOnGround || curr_env == CPHMovementControl::peAtWall)
@@ -353,7 +357,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
                     movementFactor *= std::lerp(1.0f, tuning.overweight_speed_floor, overweight);
                 }
 
-                scale *= movementFactor;
+                scale *= movementFactor * GamepadPace();
 
                 if (mstate_real & mcCrouch)
                     scale *= m_fCrouchFactor;

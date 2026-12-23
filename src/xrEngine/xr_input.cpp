@@ -41,15 +41,8 @@ float psUICursorSens = 1.f;
 float psMouseSensScale = 1.f;
 Flags32 psMouseInvert = {};
 
-float psControllerStickSensX = 0.12f;
-float psControllerStickSensY = 0.7f;
-float psControllerStickSensScale = 1.f;
-float psControllerStickInnerDeadZone = 0.15f;
+float psControllerStickInnerDeadZone = 0.12f;
 float psControllerStickOuterDeadZone = 0.96f;
-float psControllerStickAngularDeadZone = 0.95f;
-float psControllerSensorSens = 0.5f;
-float psControllerSensorDeadZone = 0.005f;
-Flags32 psControllerFlags = { ControllerEnableSensors };
 
 float psControllerCursorAutohideTime = 1.5f;
 
@@ -94,6 +87,8 @@ CInput::~CInput()
 {
     GrabInput(false);
 
+    if (const auto pad = ActiveGamepad())
+        ReleaseGamepad(pad);
     for (auto& controller : controllers)
         SDL_CloseGamepad(controller);
 
@@ -115,14 +110,11 @@ void CInput::OpenController(SDL_JoystickID id)
     if (!SDL_IsGamepad(id) || SDL_GetGamepadFromID(id))
         return;
 
-    const auto controller = SDL_OpenGamepad(id);
-    if (!controller)
-        return;
-
-    if (psControllerFlags.test(ControllerEnableSensors))
-        SDL_SetGamepadSensorEnabled(controller, SDL_SENSOR_GYRO, true);
-
-    controllers.emplace_back(controller);
+    if (const auto controller = SDL_OpenGamepad(id))
+    {
+        controllers.emplace_back(controller);
+        Msg("* Gamepad: %s", SDL_GetGamepadName(controller));
+    }
 }
 
 //-----------------------------------------------------------------------
@@ -134,31 +126,16 @@ void CInput::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 
 void CInput::SetCurrentInputType(InputType type)
 {
+    if (currentInputType == type)
+        return;
+
     currentInputType = type;
-
-    switch (type)
+    if (type == KeyboardMouse)
     {
-    case KeyboardMouse:
-        controllerState.id = 0;
-        if (psControllerFlags.test(ControllerEnableSensors))
-        {
-            for (auto controller : controllers)
-                SDL_SetGamepadSensorEnabled(controller, SDL_SENSOR_GYRO, false);
-        }
-        break;
-
-    case Controller:
-        if (psControllerFlags.test(ControllerEnableSensors))
-        {
-            for (auto controller : controllers)
-                SDL_SetGamepadSensorEnabled(controller, SDL_SENSOR_GYRO, true);
-        }
-        break;
+        if (const auto pad = ActiveGamepad())
+            ReleaseGamepad(pad);
+        controllerState = {};
     }
-    // Always flush it. On the first controller invocation,
-    // prefer to receive sensor updates "from scratch",
-    // on the next frame.
-    SDL_FlushEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
 }
 
 void CInput::MouseUpdate()
@@ -204,6 +181,7 @@ void CInput::MouseUpdate()
 
             const auto idx = RemapIdx[event.button.button - 1];
             mouseState[idx] = true;
+            SetCurrentInputType(KeyboardMouse);
             cbStack.back()->IR_OnMousePress(IdxToKey[idx]);
             break;
         }
@@ -236,6 +214,14 @@ void CInput::MouseUpdate()
     if (mouseMoved)
     {
         const int dx = static_cast<int>(offs[0]), dy = static_cast<int>(offs[1]);
+
+        // The mouse takes over from a gamepad when it is moved, not when the desk shakes or the game warps the pointer.
+        constexpr int Shake = 3;
+        constexpr u32 WarpEcho = 100;
+        const bool scrolled = !fis_zero(scroll[0]) || !fis_zero(scroll[1]);
+        if (scrolled || (_max(_abs(dx), _abs(dy)) > Shake && Device.dwTimeContinual > mouseWarped + WarpEcho))
+            SetCurrentInputType(KeyboardMouse);
+
         if (dx || dy)
             cbStack.back()->IR_OnMouseMove(dx, dy);
 
@@ -320,39 +306,86 @@ void CInput::KeyUpdate()
             cbStack.back()->IR_OnKeyboardHold(i);
 }
 
-bool ControllerState::attitude_changed() const
+namespace
 {
-    // XXX: maybe check if magnitude is 0 instead?
-    return gyroscope.similar(Fvector{ 0.f, 0.f, 0.f }, psControllerSensorDeadZone);
+constexpr int ControllerButtonToKey[] =
+{
+    XR_CONTROLLER_BUTTON_A,
+    XR_CONTROLLER_BUTTON_B,
+    XR_CONTROLLER_BUTTON_X,
+    XR_CONTROLLER_BUTTON_Y,
+    XR_CONTROLLER_BUTTON_BACK,
+    XR_CONTROLLER_BUTTON_GUIDE,
+    XR_CONTROLLER_BUTTON_START,
+    XR_CONTROLLER_BUTTON_LEFTSTICK,
+    XR_CONTROLLER_BUTTON_RIGHTSTICK,
+    XR_CONTROLLER_BUTTON_LEFTSHOULDER,
+    XR_CONTROLLER_BUTTON_RIGHTSHOULDER,
+    XR_CONTROLLER_BUTTON_DPAD_UP,
+    XR_CONTROLLER_BUTTON_DPAD_DOWN,
+    XR_CONTROLLER_BUTTON_DPAD_LEFT,
+    XR_CONTROLLER_BUTTON_DPAD_RIGHT,
+    XR_CONTROLLER_BUTTON_MISC1,
+    XR_CONTROLLER_BUTTON_PADDLE1,
+    XR_CONTROLLER_BUTTON_PADDLE2,
+    XR_CONTROLLER_BUTTON_PADDLE3,
+    XR_CONTROLLER_BUTTON_PADDLE4,
+    XR_CONTROLLER_BUTTON_TOUCHPAD,
+};
+static_assert(std::size(ControllerButtonToKey) == XR_CONTROLLER_BUTTON_COUNT);
+
+ControllerAxisState ReadStick(SDL_Gamepad* pad, SDL_GamepadAxis x, SDL_GamepadAxis y)
+{
+    Fvector2 axis{ float(SDL_GetGamepadAxis(pad, x)), float(SDL_GetGamepadAxis(pad, y)) };
+    axis.div(SDL_JOYSTICK_AXIS_MAX);
+
+    const float inner = psControllerStickInnerDeadZone, outer = _max(psControllerStickOuterDeadZone, inner + 0.01f);
+    const float magnitude = axis.magnitude();
+    if (magnitude <= inner)
+        return {};
+
+    const float normalized = _min((magnitude - inner) / (outer - inner), 1.f);
+    axis.mul(normalized / magnitude);
+    return { axis, normalized };
+}
+
+// A trigger is a button too: pressed past a quarter of its way, let go nearer to its rest.
+ControllerAxisState ReadTrigger(SDL_Gamepad* pad, SDL_GamepadAxis axis, bool active)
+{
+    constexpr float Press = 0.25f, Release = 0.15f;
+    const float value = float(SDL_GetGamepadAxis(pad, axis)) / SDL_JOYSTICK_AXIS_MAX;
+    return value > (active ? Release : Press) ? value : 0.f;
+}
+} // namespace
+
+// A stick that drifts on the desk and a sensor say nothing about who plays with what.
+bool CInput::ControllerEventMeant(const SDL_Event& event) const
+{
+    constexpr Sint16 Pushed = SDL_JOYSTICK_AXIS_MAX / 3;
+    switch (event.type)
+    {
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN: return true;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: return event.gaxis.value > Pushed || event.gaxis.value < -Pushed;
+    default: return false;
+    }
+}
+
+// What is held stays with the receiver it was pressed for: the button that closed a window does not act in the game
+// behind it, nor the trigger that chose a line fire a shot. The sticks go on.
+void CInput::HandOverController()
+{
+    staleButtons |= controllerState.buttons;
+    staleTriggers[0] |= !fis_zero(controllerState.axis.trigger_left.magnitude);
+    staleTriggers[1] |= !fis_zero(controllerState.axis.trigger_right.magnitude);
+
+    const auto id = controllerState.id;
+    controllerState = {};
+    controllerState.id = id;
 }
 
 void CInput::ControllerUpdate()
 {
-    constexpr int ControllerButtonToKey[] =
-    {
-        XR_CONTROLLER_BUTTON_A,
-        XR_CONTROLLER_BUTTON_B,
-        XR_CONTROLLER_BUTTON_X,
-        XR_CONTROLLER_BUTTON_Y,
-        XR_CONTROLLER_BUTTON_BACK,
-        XR_CONTROLLER_BUTTON_GUIDE,
-        XR_CONTROLLER_BUTTON_START,
-        XR_CONTROLLER_BUTTON_LEFTSTICK,
-        XR_CONTROLLER_BUTTON_RIGHTSTICK,
-        XR_CONTROLLER_BUTTON_LEFTSHOULDER,
-        XR_CONTROLLER_BUTTON_RIGHTSHOULDER,
-        XR_CONTROLLER_BUTTON_DPAD_UP,
-        XR_CONTROLLER_BUTTON_DPAD_DOWN,
-        XR_CONTROLLER_BUTTON_DPAD_LEFT,
-        XR_CONTROLLER_BUTTON_DPAD_RIGHT,
-        XR_CONTROLLER_BUTTON_MISC1,
-        XR_CONTROLLER_BUTTON_PADDLE1,
-        XR_CONTROLLER_BUTTON_PADDLE2,
-        XR_CONTROLLER_BUTTON_PADDLE3,
-        XR_CONTROLLER_BUTTON_PADDLE4,
-        XR_CONTROLLER_BUTTON_TOUCHPAD,
-    };
-
     SDL_Event events[MAX_CONTROLLER_EVENTS];
     auto count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
         SDL_GETEVENT, SDL_EVENT_GAMEPAD_ADDED, SDL_EVENT_GAMEPAD_REMAPPED);
@@ -360,163 +393,177 @@ void CInput::ControllerUpdate()
     for (int i = 0; i < count; ++i)
     {
         const SDL_Event& event = events[i];
-        switch (event.type)
-        {
-        case SDL_EVENT_GAMEPAD_ADDED:
+        if (event.type == SDL_EVENT_GAMEPAD_ADDED)
             OpenController(event.gdevice.which);
-            break;
-
-        case SDL_EVENT_GAMEPAD_REMOVED:
+        else if (event.type == SDL_EVENT_GAMEPAD_REMOVED)
         {
             const auto controller = SDL_GetGamepadFromID(event.gdevice.which);
             const auto it = std::find(controllers.begin(), controllers.end(), controller);
-            if (it != controllers.end())
-            {
-                controllers.erase(it);
-                SDL_CloseGamepad(controller);
-            }
-            break;
-        }
+            if (it == controllers.end())
+                continue;
 
-        case SDL_EVENT_GAMEPAD_REMAPPED:
-            // We are skipping it,
-            // but it's in the SDL_PeepEvents call
-            // to make sure it's removed from event queue
-            break;
-        } // switch (event.type)
+            controllers.erase(it);
+            SDL_CloseGamepad(controller);
+            if (controllerState.id == event.gdevice.which)
+            {
+                // It took its buttons with it.
+                const auto prev = controllerState;
+                controllerState = {};
+                staleButtons.reset();
+                for (int button = 0; button < XR_CONTROLLER_BUTTON_COUNT; ++button)
+                    if (prev.buttons[button])
+                        cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[button], ControllerAxisState{ 0.f });
+                for (int axis = 0; axis < XR_CONTROLLER_AXIS_COUNT; ++axis)
+                    if (!fis_zero(prev.axes[axis].magnitude))
+                        cbStack.back()->IR_OnControllerRelease(XR_CONTROLLER_AXIS_LEFT + axis, ControllerAxisState{ 0.f });
+                cbStack.back()->IR_OnControllerLost();
+            }
+        }
     }
 
     if (!IsControllerAvailable())
         return;
 
-    count = SDL_PeepEvents(nullptr, 0,
-        SDL_PEEKEVENT, SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_TOUCHPAD_UP);
+    constexpr ControllerAxisState pressedAxis{ 1.0f };
+    constexpr ControllerAxisState releasedAxis{ 0.0f };
 
-    if (count)
-        SetCurrentInputType(Controller);
-    else if (currentInputType != Controller)
-        return;
+    const auto controllerPrev = controllerState;
+    gyroTurn = {};
+    Fvector2 touchMove{};
 
     SDL_PumpEvents();
-    count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
-        SDL_GETEVENT, SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
-
-    constexpr ControllerAxisState pressedAxis{ 1.0f };
-    constexpr ControllerAxisState releasedAxis{};
-
-    static_assert(SDL_GAMEPAD_AXIS_COUNT == 6, "Align the depending code with the changes in SDL_GamepadAxis.");
-    static float axes[SDL_GAMEPAD_AXIS_COUNT]{};
-    bool axisMoved[SDL_GAMEPAD_AXIS_COUNT]{};
-    const auto controllerPrev = controllerState;
-
-    for (int i = 0; i < count; ++i)
+    do
     {
-        const SDL_Event& event = events[i];
+        count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
+            SDL_GETEVENT, SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
 
-        switch (event.type)
+        for (int i = 0; i < count; ++i)
         {
-        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        {
-            if (controllerState.id != event.gaxis.which) // don't write if don't really need to
-                controllerState.id = event.gaxis.which;
+            const SDL_Event& event = events[i];
 
-            axisMoved[event.gaxis.axis] = true;
-            axes[event.gaxis.axis] = event.gaxis.value;
-            break;
+            // `which` lies at one place in every event of a gamepad.
+            if (ControllerEventMeant(event))
+            {
+                SetCurrentInputType(Controller);
+                if (controllerState.id != event.gbutton.which)
+                {
+                    if (const auto pad = ActiveGamepad())
+                        ReleaseGamepad(pad);
+                    controllerState.id = event.gbutton.which;
+                    gyroOn = false;
+                    seqKeyMapChanged.Process(); // its buttons have names of their own
+                }
+            }
+            if (currentInputType != Controller || controllerState.id != event.gbutton.which)
+                continue;
+
+            switch (event.type)
+            {
+            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                if (event.gbutton.button >= std::size(ControllerButtonToKey)) // more buttons than the game has names for
+                    break;
+                staleButtons[event.gbutton.button] = false;
+                controllerState.buttons[event.gbutton.button] = true;
+                cbStack.back()->IR_OnControllerPress(ControllerButtonToKey[event.gbutton.button], pressedAxis);
+                break;
+
+            case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                if (event.gbutton.button >= std::size(ControllerButtonToKey))
+                    break;
+                controllerState.buttons[event.gbutton.button] = false;
+                if (staleButtons[event.gbutton.button])
+                    staleButtons[event.gbutton.button] = false;
+                else
+                    cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[event.gbutton.button], releasedAxis);
+                break;
+
+            case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+            case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+                if (event.gtouchpad.finger)
+                    break;
+                if (touched && event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION)
+                    touchMove.add({ event.gtouchpad.x - touchPoint[0], event.gtouchpad.y - touchPoint[1] });
+                touched = true;
+                touchPoint[0] = event.gtouchpad.x;
+                touchPoint[1] = event.gtouchpad.y;
+                break;
+
+            case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
+                if (!event.gtouchpad.finger)
+                    touched = false;
+                break;
+
+            case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
+            {
+                if (event.gsensor.sensor != SDL_SENSOR_GYRO)
+                    break;
+
+                // The sensor tells a speed, in radians a second: the turn is that speed over the time it was held.
+                const u64 time = event.gsensor.sensor_timestamp ? event.gsensor.sensor_timestamp : event.gsensor.timestamp;
+                const float dt = gyroTime && time > gyroTime ? float(double(time - gyroTime) * 1e-9) : 0.f;
+                gyroTime = time;
+                constexpr float LongestGap = 0.05f, Tremor = 0.01f;
+                const Fvector2 speed{ -event.gsensor.data[1], -event.gsensor.data[0] };
+                if (dt < LongestGap && speed.magnitude() > Tremor)
+                    gyroTurn.mad(speed, dt);
+                break;
+            }
+            } // switch (event.type)
         }
+    } while (count == MAX_CONTROLLER_EVENTS);
 
-        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-            if (event.gbutton.button >= std::size(ControllerButtonToKey)) // more buttons than the game has names for
-                break;
-            if (controllerState.id != event.gbutton.which) // don't write if don't really need to
-                controllerState.id = event.gbutton.which;
+    const auto pad = ActiveGamepad();
+    if (currentInputType != Controller || !pad)
+        return;
 
-            controllerState.buttons[event.gbutton.button] = true;
-            cbStack.back()->IR_OnControllerPress(ControllerButtonToKey[event.gbutton.button], pressedAxis);
-            break;
-
-        case SDL_EVENT_GAMEPAD_BUTTON_UP:
-            if (event.gbutton.button >= std::size(ControllerButtonToKey))
-                break;
-            if (controllerState.id != event.gbutton.which) // don't write if don't really need to
-                controllerState.id = event.gbutton.which;
-
-            controllerState.buttons[event.gbutton.button] = false;
-            cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[event.gbutton.button], releasedAxis);
-            break;
-
-        case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
-        {
-            if (controllerState.id != event.gsensor.which)
-                break; // only use data from the recently used controller
-            if (event.gsensor.sensor != SDL_SENSOR_GYRO)
-                break;
-
-            controllerState.gyroscope = Fvector{ -event.gsensor.data[1], -event.gsensor.data[0], -event.gsensor.data[2] };
-            if (controllerState.attitude_changed())
-                cbStack.back()->IR_OnControllerAttitudeChange(controllerState.gyroscope);
-            break;
-        }
-        } // switch (event.type)
+    if (const bool wanted = psGamepadGyro != GyroOff; wanted != gyroOn)
+    {
+        SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_GYRO, wanted);
+        gyroOn = wanted;
+        gyroTime = 0;
     }
+
+    if (!fis_zero(gyroTurn.x) || !fis_zero(gyroTurn.y))
+        cbStack.back()->IR_OnControllerAttitudeChange({ gyroTurn.x, gyroTurn.y, 0.f });
+    if (!fis_zero(touchMove.x) || !fis_zero(touchMove.y))
+        cbStack.back()->IR_OnControllerTouch(touchMove);
 
     for (int i = 0; i < XR_CONTROLLER_BUTTON_COUNT; ++i)
     {
-        if (controllerState.buttons[i] && controllerPrev.buttons[i])
+        if (controllerState.buttons[i] && controllerPrev.buttons[i] && !staleButtons[i])
             cbStack.back()->IR_OnControllerHold(ControllerButtonToKey[i], pressedAxis);
     }
 
-    const float innerDeadZone = psControllerStickInnerDeadZone * SDL_JOYSTICK_AXIS_MAX;
-    const float outerDeadZone = psControllerStickOuterDeadZone * SDL_JOYSTICK_AXIS_MAX;
-
-    const auto applyStickDeadZone = [&](Fvector2 axis) -> ControllerAxisState
+    // The previous state is asked for at each axis: the one before it may have handed the input over.
+    const auto readTrigger = [&](bool& stale, SDL_GamepadAxis axis, const ControllerAxisState& prev) -> ControllerAxisState
     {
-        float magnitude = axis.magnitude();
-
-        if (magnitude <= innerDeadZone || psControllerStickInnerDeadZone >= 1.0f)
-            return {};
-
-        axis.div(magnitude);
-
-        if (magnitude > outerDeadZone)
-            magnitude = outerDeadZone;
-
-        const float normalizedMagnitude = (magnitude - innerDeadZone) / (outerDeadZone - innerDeadZone);
-        axis.mul(normalizedMagnitude);
-        return { axis, normalizedMagnitude };
+        const auto state = ReadTrigger(pad, axis, stale || !fis_zero(prev.magnitude));
+        stale = stale && !fis_zero(state.magnitude);
+        return stale ? ControllerAxisState{ 0.f } : state;
     };
 
-    const auto applyTriggerDeadZone = [](float value) -> ControllerAxisState
+    for (int i = 0; i < XR_CONTROLLER_AXIS_COUNT; ++i)
     {
-        return value / SDL_JOYSTICK_AXIS_MAX;
-    };
+        const int key = XR_CONTROLLER_AXIS_LEFT + i;
+        const auto prev = controllerState.axes[i];
+        ControllerAxisState state;
+        switch (key)
+        {
+        case XR_CONTROLLER_AXIS_LEFT: state = ReadStick(pad, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY); break;
+        case XR_CONTROLLER_AXIS_RIGHT: state = ReadStick(pad, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY); break;
+        case XR_CONTROLLER_AXIS_TRIGGER_LEFT: state = readTrigger(staleTriggers[0], SDL_GAMEPAD_AXIS_LEFT_TRIGGER, prev); break;
+        default: state = readTrigger(staleTriggers[1], SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, prev); break;
+        }
 
-    if (axisMoved[0] || axisMoved[1])
-        controllerState.axis.left = applyStickDeadZone({ axes[0], axes[1] });
-    if (axisMoved[2] || axisMoved[3])
-        controllerState.axis.right = applyStickDeadZone({ axes[2], axes[3] });
-    if (axisMoved[4])
-        controllerState.axis.trigger_left = applyTriggerDeadZone(axes[4]);
-    if (axisMoved[5])
-        controllerState.axis.trigger_right = applyTriggerDeadZone(axes[5]);
-
-    const auto checkAxis = [this](int axis, const ControllerAxisState& state, const ControllerAxisState& prevState)
-    {
-        const bool isActive = !fis_zero(state.magnitude);
-        const bool isPrevActive = !fis_zero(prevState.magnitude);
-
-        if (isActive && isPrevActive)
-            cbStack.back()->IR_OnControllerHold(axis, state);
-        else if (isActive)
-            cbStack.back()->IR_OnControllerPress(axis, state);
-        else if (isPrevActive)
-            cbStack.back()->IR_OnControllerRelease(axis, state);
-    };
-
-    checkAxis(XR_CONTROLLER_AXIS_LEFT,          controllerState.axis.left,          controllerPrev.axis.left);
-    checkAxis(XR_CONTROLLER_AXIS_RIGHT,         controllerState.axis.right,         controllerPrev.axis.right);
-    checkAxis(XR_CONTROLLER_AXIS_TRIGGER_LEFT,  controllerState.axis.trigger_left,  controllerPrev.axis.trigger_left);
-    checkAxis(XR_CONTROLLER_AXIS_TRIGGER_RIGHT, controllerState.axis.trigger_right, controllerPrev.axis.trigger_right);
+        controllerState.axes[i] = state;
+        const bool active = !fis_zero(state.magnitude), wasActive = !fis_zero(prev.magnitude);
+        if (active && wasActive)
+            cbStack.back()->IR_OnControllerHold(key, state);
+        else if (active)
+            cbStack.back()->IR_OnControllerPress(key, state);
+        else if (wasActive)
+            cbStack.back()->IR_OnControllerRelease(key, state);
+    }
 }
 
 bool KbdKeyToButtonName(const int dik, xr_string& result)
@@ -608,6 +655,7 @@ void CInput::iGetAsyncMousePos(Ivector2& p, bool global /*= false*/) const
 void CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 {
     const auto x = static_cast<float>(p.x), y = static_cast<float>(p.y);
+    mouseWarped = Device.dwTimeContinual;
     if (global)
         SDL_WarpMouseGlobal(x, y);
     else
@@ -702,8 +750,7 @@ void CInput::iCapture(IInputReceiver* p)
     cbStack.push_back(p);
     cbStack.back()->IR_OnActivate();
 
-    // prepare for _new_ controller
-    controllerState = {};
+    HandOverController();
 }
 
 void CInput::iRelease(IInputReceiver* p)
@@ -712,6 +759,7 @@ void CInput::iRelease(IInputReceiver* p)
     {
         cbStack.back()->IR_OnDeactivate();
         cbStack.pop_back();
+        HandOverController();
         cbStack.back()->IR_OnActivate();
     }
     else
@@ -735,17 +783,20 @@ void CInput::OnAppActivate()
 
     mouseState.reset();
     keyboardState.reset();
-    controllerState = {};
+    HandOverController();
 }
 
 void CInput::OnAppDeactivate()
 {
+    if (const auto pad = ActiveGamepad())
+        ReleaseGamepad(pad);
+
     if (CurrentIR())
         CurrentIR()->IR_OnDeactivate();
 
     mouseState.reset();
     keyboardState.reset();
-    controllerState = {};
+    HandOverController();
 }
 
 void CInput::OnFrame()
@@ -761,6 +812,7 @@ void CInput::OnFrame()
         ControllerUpdate();
         KeyUpdate();
         MouseUpdate();
+        UpdateRumble();
 
         // What the game never reads comes with every report of a gamepad: left in the queue, it fills the queue up.
         SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_UPDATE_COMPLETE);
@@ -791,36 +843,4 @@ void CInput::ExclusiveMode(const bool exclusive)
 bool CInput::IsExclusiveMode() const
 {
     return exclusiveInput;
-}
-
-void CInput::Feedback(FeedbackType type, float s1, float s2, float duration)
-{
-    const u16 s1_rumble = iFloor(u16(-1) * clampr(s1, 0.0f, 1.0f));
-    const u16 s2_rumble = iFloor(u16(-1) * clampr(s2, 0.0f, 1.0f));
-    const u32 duration_ms = duration < 0.f ? 0 : iFloor(duration * 1000.f);
-
-    switch (type)
-    {
-    case FeedbackController:
-    {
-        if (controllerState.id)
-        {
-            const auto controller = SDL_GetGamepadFromID(controllerState.id);
-            SDL_RumbleGamepad(controller, s1_rumble, s2_rumble, duration_ms);
-        }
-        break;
-    }
-
-    case FeedbackTriggers:
-    {
-        if (controllerState.id)
-        {
-            const auto controller = SDL_GetGamepadFromID(controllerState.id);
-            SDL_RumbleGamepadTriggers(controller, s1_rumble, s2_rumble, duration_ms);
-        }
-        break;
-    }
-
-    default: NODEFAULT;
-    }
 }

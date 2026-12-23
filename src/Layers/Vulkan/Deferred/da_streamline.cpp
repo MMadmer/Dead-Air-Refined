@@ -59,11 +59,13 @@ struct streamline_state
     sl::FrameToken* token{};
     bool constantsSet{};
 
-    // Reflex: wanted and last applied options.
-    bool lowLatency{};
+    // Reflex: the player's mode (r__low_latency), what frame generation needs beside it, and what the driver has.
+    sl::ReflexMode lowLatency{ sl::ReflexMode::eOff };
+    bool dlssgPaced{};
     u32 refreshRate{};  // of the display, while a frame limit takes the place of vsync (0: it does not)
     bool reflexApplied{};
-    bool appliedLowLatency{};
+    sl::ReflexMode appliedMode{ sl::ReflexMode::eOff };
+    UINT appliedChain{}; // the swap chain it was given for (gvk::SwapChainGeneration)
 
     UINT pingMessage{};
     std::atomic<bool> pingPending{};
@@ -503,16 +505,23 @@ void sl_device_ready()
         g_sl.reflex ? "yes" : "no", g_sl.pcl ? "yes" : "no");
 }
 
-// Reflex options change rarely: only a difference reaches the driver. They must be set once
-// even while everything is off.
+// Reflex options change rarely: only a difference, or a new swap chain (the driver keeps the mode with the chain),
+// reaches the driver. They must be set once even while everything is off.
 void sl_apply_reflex()
 {
     if (!g_sl.reflex)
         return;
-    if (g_sl.reflexApplied && g_sl.appliedLowLatency == g_sl.lowLatency)
+    // DLSS frame generation does not run without the low latency mode.
+    const sl::ReflexMode mode =
+        g_sl.dlssgPaced && g_sl.lowLatency == sl::ReflexMode::eOff ? sl::ReflexMode::eLowLatency : g_sl.lowLatency;
+    const UINT chain = gvk::SwapChainGeneration(HW.m_pSwapChain);
+    if (g_sl.reflexApplied && g_sl.appliedMode == mode && g_sl.appliedChain == chain)
         return;
+    if (!g_sl.reflexApplied || g_sl.appliedMode != mode)
+        Msg("* [Reflex] low latency mode: %s", mode == sl::ReflexMode::eOff ? "off" :
+            mode == sl::ReflexMode::eLowLatency ? "on" : "on + boost");
     sl::ReflexOptions options{};
-    options.mode = g_sl.lowLatency ? sl::ReflexMode::eLowLatency : sl::ReflexMode::eOff;
+    options.mode = mode;
     sl::Result result;
     {
         std::lock_guard lock(da_streamline_serial());
@@ -522,14 +531,23 @@ void sl_apply_reflex()
         da_sl_report("slReflexSetOptions", result);
     // Also on a failure: a refused option is not retried every frame.
     g_sl.reflexApplied = true;
-    g_sl.appliedLowLatency = g_sl.lowLatency;
+    g_sl.appliedMode = mode;
+    g_sl.appliedChain = chain;
 }
-
 
 void sl_marker(sl::PCLMarker marker)
 {
     if (g_sl.pcl && g_sl.token)
         g_sl.fn.pclSetMarker(marker, *g_sl.token);
+}
+
+// The render markers belong to the thread that records and submits the frame, at their places among its commands.
+void sl_render_marker(sl::PCLMarker marker)
+{
+    if (!g_sl.pcl || !g_sl.token)
+        return;
+    gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID),
+        [marker, token = g_sl.token](gvk::Context*) { g_sl.fn.pclSetMarker(marker, *token); });
 }
 
 // The present markers belong to the real present, which may run on the layer's submit thread.
@@ -869,7 +887,8 @@ void da_streamline_shutdown()
     g_sl.fn = {};
     g_sl.token = nullptr;
     g_sl.constantsSet = false;
-    g_sl.lowLatency = false;
+    g_sl.lowLatency = sl::ReflexMode::eOff;
+    g_sl.dlssgPaced = false;
     g_sl.refreshRate = 0;
     g_sl.reflexApplied = false;
     g_sl.pingMessage = 0;
@@ -896,7 +915,7 @@ void da_streamline_frame_marker(IRender::FrameMarker marker)
     case Marker::FrameStart:
         sl_new_frame();
         sl_apply_reflex();
-        // Always, also with Reflex off: the driver measures the frame from here.
+        // Always, also with the low latency mode off: the driver measures the frame from here.
         if (g_sl.reflex && g_sl.token)
             g_sl.fn.reflexSleep(*g_sl.token);
         break;
@@ -909,8 +928,8 @@ void da_streamline_frame_marker(IRender::FrameMarker marker)
             sl_marker(sl::PCLMarker::ePCLatencyPing);
         break;
     case Marker::SimulationEnd: sl_marker(sl::PCLMarker::eSimulationEnd); break;
-    case Marker::RenderSubmitStart: sl_marker(sl::PCLMarker::eRenderSubmitStart); break;
-    case Marker::RenderSubmitEnd: sl_marker(sl::PCLMarker::eRenderSubmitEnd); break;
+    case Marker::RenderSubmitStart: sl_render_marker(sl::PCLMarker::eRenderSubmitStart); break;
+    case Marker::RenderSubmitEnd: sl_render_marker(sl::PCLMarker::eRenderSubmitEnd); break;
     case Marker::PresentStart:
         // The latency markers name the frame by its token: the present carries the same id.
         if (g_sl.reflex && g_sl.token && HW.m_pSwapChain)
@@ -974,10 +993,22 @@ bool da_streamline_dlssg_next_start()
 u32 da_streamline_dlssg_max() { return da_streamline_dlssg() ? g_sl.dlssgMax : 0; }
 bool da_streamline_hags() { return g_sl.hags; }
 
-void da_streamline_low_latency(bool on, u32 refreshRate)
+bool da_streamline_reflex()
 {
-    g_sl.lowLatency = on && g_sl.reflex;
-    g_sl.refreshRate = g_sl.lowLatency ? refreshRate : 0;
+    sl_settle();
+    return g_sl.device && g_sl.reflex;
+}
+
+void da_streamline_low_latency(bool on, bool boost)
+{
+    using Mode = sl::ReflexMode;
+    g_sl.lowLatency = !on ? Mode::eOff : boost ? Mode::eLowLatencyWithBoost : Mode::eLowLatency;
+}
+
+void da_streamline_dlssg_pacing(bool on, u32 refreshRate)
+{
+    g_sl.dlssgPaced = on && g_sl.reflex;
+    g_sl.refreshRate = g_sl.dlssgPaced ? refreshRate : 0;
     sl_apply_reflex();
 }
 

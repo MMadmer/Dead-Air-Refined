@@ -8,6 +8,9 @@
 #include "common.h"
 #include "sload.h"
 #include "da_fade.h"	// the dithered fade across the draw distance
+#ifdef DA_MODEL_WET
+#include "da_wet_model.h"	// the rain on a model
+#endif
 
 #ifdef	ATOC
 
@@ -91,6 +94,10 @@ S.base.xyz = da_debleach(S.base.xyz, da_foliage.w);
 	// paint here on purpose (this shader draws leaves and bushes, painting them is noise).
 	S.base.rgb *= da_parallax_shadow;
 	S.gloss *= da_parallax_shadow;
+
+#ifdef DA_MODEL_WET
+	da_wet_model( I.bind, I.position.xyz, da_porosity( ms ), S.base.xyz, S.gloss, Ne );
+#endif
 
 #ifndef EXTEND_F_DEFFER
 	O = pack_gbuffer(

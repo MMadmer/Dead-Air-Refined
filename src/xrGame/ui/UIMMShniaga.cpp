@@ -501,7 +501,7 @@ bool CUIMMShniaga::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 
 bool CUIMMShniaga::OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action)
 {
-    if (WINDOW_KEY_PRESSED == controller_action || WINDOW_KEY_HOLD == controller_action)
+    if (WINDOW_KEY_PRESSED == controller_action)
     {
         if (IsBinded(kUI_MOVE, axis, EKeyContext::UI) && !fis_zero(state.y))
         {

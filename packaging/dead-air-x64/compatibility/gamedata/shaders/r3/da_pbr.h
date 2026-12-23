@@ -20,6 +20,7 @@
 #include "da_dither.h"
 
 #include "da_material_codes.h"
+#include "da_wet_glint.h"
 
 // da_pbr (cl_da_pbr): x the hue a stock material's reflection takes per unit of its metal slices' share, y the f0 of
 // a set's dielectric, z the frame & 63 (the dither of a set's metal bit), w unused.
@@ -75,6 +76,7 @@ void da_pbr_pixel(gbuffer_data gbd)
 	da_pbr_material(gbd.mtl, gbd.set, gbd.metal, gbd.gloss, gbd.C, da_px_metal, da_px_f0_rgb, da_px_hued);
 	// An f0 without a hue exactly as lmodel.h has always taken it; one with a hue at its luminance.
 	da_px_f0 = da_px_hued ? dot(da_px_f0_rgb, LUMINANCE_VECTOR) : da_px_f0_rgb.x;
+	da_wet_film_pixel(gbd.hemi, gbd.N, gbd.P.z);
 }
 
 // What turns the lights' highlight of a hued pixel from f0's luminance into its colour (combine_1.ps): Schlick per

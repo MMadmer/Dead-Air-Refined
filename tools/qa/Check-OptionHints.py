@@ -68,6 +68,7 @@ VIDEO_TOKENS = {
     'r__dlss': (VIDEO_CONSOLE, 'qdlss_token'),
     'r__xess': (VIDEO_CONSOLE, 'qxess_token'),
     'r__framegen': (VIDEO_CONSOLE, 'qframegen_token'),
+    'r__low_latency': (VIDEO_CONSOLE, 'qlow_latency_token'),
     'r__rt_quality': (VIDEO_CONSOLE, 'qrt_quality_token'),
 }
 

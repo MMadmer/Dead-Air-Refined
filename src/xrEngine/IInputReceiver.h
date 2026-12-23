@@ -39,7 +39,12 @@ public:
     virtual void IR_OnControllerRelease(int /*dik*/, const ControllerAxisState& /*state*/) {}
     virtual void IR_OnControllerHold(int /*dik*/, const ControllerAxisState& /*state*/) {}
 
+    // The turn of the gamepad since the last frame, radians: right, down.
     virtual void IR_OnControllerAttitudeChange(Fvector /*change*/) {}
+    // A finger on the touchpad: how far it slid since the last frame, in widths and heights of the pad.
+    virtual void IR_OnControllerTouch(Fvector2 /*move*/) {}
+    // The gamepad in use is gone: its battery is empty or its cable is out.
+    virtual void IR_OnControllerLost() {}
 };
 
 extern float psMouseSens;
@@ -51,20 +56,6 @@ extern float psMouseSensScale;
 extern float psUICursorSens;
 extern Flags32 psMouseInvert;
 
-extern float psControllerStickSensX;
-extern float psControllerStickSensY;
-extern float psControllerStickSensScale;
 extern float psControllerStickInnerDeadZone;
 extern float psControllerStickOuterDeadZone;
-extern float psControllerStickAngularDeadZone;
-extern float psControllerSensorSens;
-extern float psControllerSensorDeadZone;
 extern float psControllerCursorAutohideTime;
-extern Flags32 psControllerFlags;
-
-enum EControllerFlags
-{
-    ControllerInvertX,
-    ControllerInvertY,
-    ControllerEnableSensors,
-};

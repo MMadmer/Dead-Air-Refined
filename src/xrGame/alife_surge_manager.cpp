@@ -30,8 +30,11 @@ void CALifeSurgeManager::spawn_new_spawns()
     xr_vector<ALife::_SPAWN_ID>::const_iterator E = m_temp_spawns.end();
     for (; I != E; ++I)
     {
-        CSE_ALifeDynamicObject *object,
-            *spawn = smart_cast<CSE_ALifeDynamicObject *>(&spawns().spawns().vertex(*I)->data()->object());
+        const auto* vertex = spawns().spawns().vertex(*I);
+        if (!vertex)
+            continue;
+
+        CSE_ALifeDynamicObject *object, *spawn = smart_cast<CSE_ALifeDynamicObject*>(&vertex->data()->object());
         VERIFY3(spawn, spawns().spawns().vertex(*I)->data()->object().name(),
             spawns().spawns().vertex(*I)->data()->object().name_replace());
 

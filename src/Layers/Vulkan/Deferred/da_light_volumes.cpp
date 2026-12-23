@@ -27,7 +27,7 @@ constexpr u32 kRtMasks = 1; // t29: the ray traced lamps' visibility (an array, 
 constexpr u32 kFirstSlot = 16; // t16: the records
 
 constexpr u32 kPoint = 0, kSpot = 1, kFace = 2, kTypes = 3;
-constexpr u32 kShadow = 1, kLmapXform = 2, kLmapShadow = 4, kEnabled = 8, kShadowRt = 16;
+constexpr u32 kShadow = 1, kLmapXform = 2, kLmapShadow = 4, kEnabled = 8, kShadowRt = 16, kBeam = 32, kBeamWide = 64;
 
 // r3\da_light_volumes.h, float4 by float4.
 struct DaLvLight
@@ -203,6 +203,11 @@ bool near_cut(light* L, u32 type)
 
 DaLvLight make_record(light* L, u32 type, u32 flags, bool lod)
 {
+    // A torch's beam is computed from the angle (r3\da_torch_beam.h): it takes no projector.
+    const TorchBeam beam = L->torch_beam();
+    if (beam != TorchBeam::none)
+        flags = (flags & ~(kLmapXform | kLmapShadow)) | kBeam | (beam == TorchBeam::wide ? kBeamWide : 0);
+
     DaLvLight r{};
     Fvector p;
     Device.mView.transform_tiny(p, L->position);
@@ -212,7 +217,8 @@ DaLvLight make_record(light* L, u32 type, u32 flags, bool lod)
     Fvector c{ L->color.r, L->color.g, L->color.b };
     if (lod)
         c.mul(L->get_LOD());
-    r.color.set(c.x, c.y, c.z, u_diffuse2s(c));
+    // The stock cookies held the highlight's share in alpha, 0.85 of the light's.
+    r.color.set(c.x, c.y, c.z, u_diffuse2s(c) * (beam != TorchBeam::none ? .85f : 1.f));
 
     Fvector d;
     Device.mView.transform_dir(d, L->direction);

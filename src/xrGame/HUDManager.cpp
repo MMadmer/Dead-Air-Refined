@@ -351,8 +351,11 @@ void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name) { HitMarker.InitShader_Gre
 
 void CHUDManager::Load()
 {
-    if (!pUIGame)
-        pUIGame = Game().createGameUI();
+    if (pUIGame)
+        return;
+    pUIGame = Game().createGameUI();
+    // The level may have the input already: what tells the interface so ran before there was one.
+    pUIGame->MarkForemost(pInput && pInput->CurrentIR() == &Level());
 }
 
 void CHUDManager::OnUIReset()
@@ -394,6 +397,8 @@ void CHUDManager::net_Relcase(IGameObject* obj)
 
     VERIFY(m_pHUDTarget);
     m_pHUDTarget->net_Relcase(obj);
+    if (pUIGame)
+        pUIGame->net_Relcase(obj);
 #ifdef DEBUG
     DBG_PH_NetRelcase(obj);
 #endif

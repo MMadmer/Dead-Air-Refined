@@ -36,6 +36,9 @@ public:
     void CaptureFocus(bool bCapture);
     // the player is typing into it
     bool IsInputFocused() const { return m_bInputFocus; }
+    // the one the player is typing into
+    static CUICustomEdit* Focused() { return s_focused; }
+    void Commit() { press_commit(); }
     void SetNextFocusCapturer(CUICustomEdit* next_capturer) { m_next_focus_capturer = next_capturer; };
     void ClearText();
     void SetText(LPCSTR str) override;
@@ -58,6 +61,7 @@ protected:
     void insert_newline();
 
 protected:
+    static inline CUICustomEdit* s_focused{};
     using Callback = Delegate<void()>;
 
     static constexpr size_t EDIT_BUF_SIZE = 256;

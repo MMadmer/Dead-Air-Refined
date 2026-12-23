@@ -47,6 +47,9 @@
 	<string id="st_da_x64_sound_hint_music_volume">
 		<text>Volume of the music in the menu and in the game.</text>
 	</string>
+	<string id="st_opt_system_default">
+		<text>System default</text>
+	</string>
 	<string id="st_da_x64_sound_hint_snd_device">
 		<text>The device the sound plays through. Takes effect after a game restart.</text>
 	</string>

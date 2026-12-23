@@ -85,6 +85,7 @@ struct DaTorch
     Fvector pos{}, dir{}, colour{};
     float range = 0.f;
     float cos_half = 1.f; // of the cone
+    TorchBeam beam = TorchBeam::none;
 };
 DaTorch g_torch;
 // The beam's in-scatter per unit of the torch's light, by the weather: the air of the volume holds the day's haze,
@@ -185,6 +186,7 @@ void da_froxel_capture_torch()
     g_torch.colour.set(best->color.r, best->color.g, best->color.b);
     g_torch.range = best->range;
     g_torch.cos_half = _cos(best->cone * 0.5f);
+    g_torch.beam = best->torch_beam();
 }
 
 void CRenderTarget::froxels_create()
@@ -332,16 +334,18 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
         const float sun_k = glow ? strength : 0.f;
         cmd_list.set_c("da_froxel_sun", colour.x * sun_k, colour.y * sun_k, colour.z * sun_k, 0.f);
         // The torch in view space: position and 1 / range^2 (0: none), direction and the cone's cosine, its light at
-        // the beam's strength and the cosine where the cone's edge has faded in.
+        // the beam's strength and the cosine where the cone's edge has faded in, or the shape of a torch's own beam.
         Fvector pos{}, dir{};
         Device.mView.transform_tiny(pos, g_torch.pos);
         Device.mView.transform_dir(dir, g_torch.dir);
         dir.normalize_safe();
         const float k = torch_k;
+        const float shape = g_torch.beam != TorchBeam::none ? 1.f + float(g_torch.beam) :
+            g_torch.cos_half + (1.f - g_torch.cos_half) * 0.6f;
         cmd_list.set_c("da_froxel_torch_pos", pos.x, pos.y, pos.z, torch ? 1.f / (g_torch.range * g_torch.range) : 0.f);
         cmd_list.set_c("da_froxel_torch_dir", dir.x, dir.y, dir.z, g_torch.cos_half);
         cmd_list.set_c("da_froxel_torch_col", g_torch.colour.x * k, g_torch.colour.y * k, g_torch.colour.z * k,
-            g_torch.cos_half + (1.f - g_torch.cos_half) * 0.6f);
+            shape);
     });
 
     // Every pixel's share, into the volumetric light target.

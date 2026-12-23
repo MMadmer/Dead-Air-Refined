@@ -3,12 +3,21 @@
 #include "xrUICore/Windows/UIWindow.h"
 
 #include "UIDialogHolder.h"
+#include "xrEngine/xr_level_controller.h"
+
+// What a button of the gamepad does in a window: "sign words" at the bottom of the screen.
+struct SPadHint
+{
+    EGameActions action;
+    shared_str words;
+};
 
 class CUIDialogWnd : public CUIWindow
 {
 private:
     using inherited = CUIWindow;
     CDialogHolder* m_pParentHolder;
+    xr_vector<SPadHint> m_pad_hints;
 
 protected:
 public:
@@ -32,6 +41,10 @@ public:
     virtual bool NeedCenterCursor() const { return true; }
     virtual bool WorkInPause() const { return m_bWorkInPause; }
     virtual bool Dispatch(int cmd, int param) { return true; }
+    // The hints of this moment, in their order.
+    virtual void PadHints(xr_vector<SPadHint>& hints) const;
+    // A hint of the window's own, before "Select" and "Back"; no words take it away.
+    void SetPadHint(EGameActions action, pcstr words);
     virtual void ShowOrHideDialog(bool bDoHideIndicators);
     virtual void ShowDialog(bool bDoHideIndicators);
     virtual void HideDialog();

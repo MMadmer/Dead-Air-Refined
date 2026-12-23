@@ -1,0 +1,27 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "da_local_exposure.h"
+
+// One axis of the map's Gaussian, sigma 4 texels: about a twentieth of the picture's height.
+
+struct v2p
+{
+	float2 tc0 : TEXCOORD0;
+	float4 hpos : SV_Position;
+};
+
+// Pairs of texels in one bilinear tap: offset, weight.
+static const float da_lexp_w0 = 0.100590f;
+static const float2 da_lexp_taps[5] = { float2(1.4766f, 0.186265f), float2(3.4455f, 0.136940f), float2(5.4149f, 0.078710f), float2(7.3849f, 0.035367f), float2(9.3558f, 0.012422f) };
+
+float2 main(v2p I) : SV_Target
+{
+	float2 c = s_da_lexp.SampleLevel(smp_rtlinear, I.tc0, 0).xy * da_lexp_w0;
+	[unroll]
+	for (int i = 0; i < 5; ++i)
+	{
+		const float2 o = da_lexp_step.xy * da_lexp_taps[i].x;
+		c += (s_da_lexp.SampleLevel(smp_rtlinear, I.tc0 + o, 0).xy + s_da_lexp.SampleLevel(smp_rtlinear, I.tc0 - o, 0).xy) * da_lexp_taps[i].y;
+	}
+	return c;
+}

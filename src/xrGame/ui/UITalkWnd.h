@@ -30,12 +30,15 @@ public:
     void InitTalkWnd();
 
     bool StopAnyMove() override { return true; }
+    void PadHints(xr_vector<SPadHint>& hints) const override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     void Draw() override;
     void Update() override;
 
     void Show(bool status) override;
+
+    void net_Relcase(IGameObject* object);
 
     void Stop(); // deffered
     void StopTalk();

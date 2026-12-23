@@ -170,7 +170,7 @@ void CCF_Skeleton::BuildState()
 
     for (auto I = elements.begin(); I != elements.end(); ++I)
     {
-        if (!I->valid())
+        if (I->elem_id == u16(-1) || !I->type)
             continue;
         SBoneShape& shape = K->LL_GetData(I->elem_id).shape;
         Fmatrix ME, T, TW;
@@ -193,18 +193,17 @@ void CCF_Skeleton::BuildState()
             // prepare matrix World to Element
             T.mul_43(Mbone, ME); // model space
             TW.mul_43(L2W, T); // world space
-            bool b = I->b_IM.invert_b(TW);
-            // check matrix validity
-            if (!b)
+            const bool was_collapsed = I->collapsed;
+            I->collapsed = !I->b_IM.invert_b(TW);
+            if (I->collapsed && !was_collapsed)
             {
-                Msg("! ERROR: invalid bone xform . Bone disabled.");
+                Msg("! ERROR: invalid bone xform. The bone takes no hits until it is valid again.");
                 Msg("! ERROR: bone_id=[%d], world_pos[%f,%f,%f]", I->elem_id, VPUSH(TW.c));
                 Msg("visual name %s", owner->cNameVisual().c_str());
                 Msg("object name %s", owner->cName().c_str());
 #ifdef DEBUG
                 Msg(dbg_object_full_dump_string(owner).c_str());
 #endif //#ifdef DEBUG
-                I->elem_id = u16(-1); //. hack - disable invalid bone
             }
         }
         break;

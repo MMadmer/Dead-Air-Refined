@@ -27,10 +27,12 @@ void CSE_ALifeOnlineOfflineGroup::update()
 {
     if (m_bOnline)
     {
-        MEMBER* commander = (*m_members.begin()).second;
-        o_Position = commander->o_Position;
-        m_tNodeID = commander->m_tNodeID;
-        m_tGraphID = commander->m_tGraphID;
+        if (const MEMBER* commander = live_member())
+        {
+            o_Position = commander->o_Position;
+            m_tNodeID = commander->m_tNodeID;
+            m_tGraphID = commander->m_tGraphID;
+        }
     }
     if (!bfActive())
         return;

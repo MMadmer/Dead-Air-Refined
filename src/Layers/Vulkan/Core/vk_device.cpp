@@ -1634,6 +1634,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fInterlock{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
     VkPhysicalDeviceMultiDrawFeaturesEXT fMultiDraw{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTI_DRAW_FEATURES_EXT};
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR fDerivatives{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
+    VkPhysicalDeviceAntiLagFeaturesAMD fAntiLag{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD};
     VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT fSwapMaint{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
     VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &f13};
 
@@ -1657,6 +1658,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasStencilExport = ext.Has(VK_EXT_SHADER_STENCIL_EXPORT_EXTENSION_NAME);
     const bool hasPushDescriptor = ext.Has(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
     const bool hasSwapMaint = surfaceMaintenance && ext.Has(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
+    const bool hasAntiLag = ext.Has(VK_AMD_ANTI_LAG_EXTENSION_NAME);
     const bool hasMutableSwapchain = ext.Has(VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME);
     const bool hasExecutables = ext.Has(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME);
 
@@ -1686,6 +1688,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     chain(hasMultiDraw, fMultiDraw);
     chain(derivativesExt != nullptr, fDerivatives);
     chain(hasSwapMaint, fSwapMaint);
+    chain(hasAntiLag, fAntiLag);
     g_vk.vkGetPhysicalDeviceFeatures2(physical, &features2);
 
     const VkPhysicalDeviceFeatures have = features2.features;
@@ -1978,6 +1981,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         dext.push_back(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
     else
         fSwapMaint.swapchainMaintenance1 = VK_FALSE;
+    caps.antiLag = hasAntiLag && fAntiLag.antiLag;
+    if (caps.antiLag)
+        dext.push_back(VK_AMD_ANTI_LAG_EXTENSION_NAME);
     if (hasStencilExport)
         dext.push_back(VK_EXT_SHADER_STENCIL_EXPORT_EXTENSION_NAME);
     pushDescriptors = hasPushDescriptor;
@@ -2351,9 +2357,10 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, mesh shaders %s, ray query %s, present wait %s, "
-        "multi draw %s, D24S8 %s",
+        "multi draw %s, anti-lag %s, D24S8 %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no", mesh ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
+        caps.antiLag ? "yes" : "no",
         Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");
     return S_OK;
 }

@@ -58,11 +58,25 @@ class CSoundRender_CoreA : public CSoundRender_Core
     ALCcontext* pContext;
     ALDeviceList* pDeviceList;
 
+    // The output survives its device: a headset that is unplugged, a default the player changes in the system.
+    xr_string m_device_name; // empty: what the system plays on
+    LPALCREOPENDEVICESOFT m_reopen{};
+    LPALCEVENTCALLBACKSOFT m_event_callback{};
+    std::atomic_bool m_default_changed{}, m_device_added{}; // raised on a thread of the system
+    bool m_reports_loss{}, m_lost{}, m_substitute{};
+    float m_next_device_check{};
+
+    void watch_device();
+    void check_device();
+    void reopen_device(pcstr name, pcstr what);
+
 protected:
     void update_listener(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R, float dt) override;
 
 public:
     CSoundRender_CoreA(CSoundManager& p);
+
+    void update(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R) override;
 
     void _initialize_devices_list() override;
     void _initialize() override;

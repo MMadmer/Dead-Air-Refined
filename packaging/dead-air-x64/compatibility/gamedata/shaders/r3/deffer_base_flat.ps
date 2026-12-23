@@ -2,6 +2,9 @@
 #include "common.h"
 #include "sload.h"
 #include "da_fade.h"	// the dithered fade across the draw distance
+#ifdef DA_MODEL_WET
+#include "da_wet_model.h"	// the rain on a model
+#endif
 
 f_deffer main( p_flat I )
 {
@@ -37,10 +40,14 @@ f_deffer main( p_flat I )
 
   // 2. Standart output
   float4 Ne		= float4( normalize((float3)I.N.xyz), h*H_MODELS );
+  float gloss	= def_gloss;
+#ifdef DA_MODEL_WET
+  da_wet_model( I.bind, I.position.xyz, da_porosity( ms ), D, gloss, Ne.xyz );
+#endif
   O				= pack_gbuffer(
 								Ne,
 								float4( I.position.xyz + Ne.xyz*def_virtualh/2.h, ms ),
-								float4( D.rgb, def_gloss ) );	// OUT: rgb.gloss
+								float4( D.rgb, gloss ) );	// OUT: rgb.gloss
 
 	// Motion vector (da_velocity.h)
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);

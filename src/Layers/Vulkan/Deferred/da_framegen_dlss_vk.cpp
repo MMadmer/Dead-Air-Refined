@@ -223,7 +223,7 @@ public:
         m_active = false;
         m_initialised = true;
         const u32 refreshRate = display_refresh_rate();
-        da_streamline_low_latency(true, refreshRate);
+        da_streamline_dlssg_pacing(true, refreshRate);
         gvk::RunNative(Immediate(), [this](gvk::Context*) {
             std::lock_guard serial(da_streamline_serial());
             Apply(false);
@@ -247,7 +247,7 @@ public:
             if (result != sl::Result::eOk)
                 da_sl_report("slFreeResources(DLSS-G)", result);
         }
-        da_streamline_low_latency(false);
+        da_streamline_dlssg_pacing(false);
         m_initialised = false;
     }
 

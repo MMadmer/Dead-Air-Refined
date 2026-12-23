@@ -255,7 +255,37 @@ local function patch_companion_patrol()
 	patrol_patched = true
 end
 
+-- Doors, switches and restrictors start their logic in their first update after a load; until then what the save says
+-- of it waits under the loaded_* names. A save made before that update wrote the empty live fields, and the next load
+-- activated the section "nil": the door or the trigger was dead for good.
+local LOGIC_FIELDS = { "ini_filename", "section_logic", "active_section", "gulag_name" }
+local logic_save_patched = false
+
+local function patch_logic_save()
+	if logic_save_patched or not (xr_logic and xr_logic.save_obj) then
+		return
+	end
+	local save_obj = xr_logic.save_obj
+	xr_logic.save_obj = function(obj, packet)
+		local st = obj and db.storage[obj:id()]
+		if not (st and st.loaded_active_section and not st.active_section and not st.ini_filename) then
+			return save_obj(obj, packet)
+		end
+		local live = {}
+		for _, name in ipairs(LOGIC_FIELDS) do
+			live[name] = st[name]
+			st[name] = st["loaded_" .. name]
+		end
+		save_obj(obj, packet)
+		for _, name in ipairs(LOGIC_FIELDS) do
+			st[name] = live[name]
+		end
+	end
+	logic_save_patched = true
+end
+
 function on_game_start()
+	patch_logic_save()
 	seed_actor_first_update_time()
 	patch_se_obj_storage()
 	patch_skeleton_pose()

@@ -232,6 +232,8 @@ public:
     const Fbox* Boxes() { return boxes; }
     float FootRadius();
     void CollisionEnable(BOOL enable);
+    // Forgets the ground of the place left: a contact made there means nothing at the new one.
+    void ResetGroundContact();
     void SetBox(u32 id, const Fbox& BB)
     {
         boxes[id].set(BB);

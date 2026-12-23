@@ -797,8 +797,8 @@ def lightmapped(tree, vspec):
     return (False, True) if any(n.startswith(f"deffer_{vspec}_lmh") for n in tree.files) else (False,)
 
 
-def uber_deffer(tree, hq, vspec, pspec, aref, tessellated, origin):
-    """Mirror of uber_deffer.cpp: every name pair it can put together, with its defines."""
+def uber_deffer(tree, hq, vspec, pspec, aref, tessellated, origin, variant=()):
+    """Mirror of uber_deffer.cpp: every name pair it can put together, with its defines (variant: ps_define)."""
     for lmap in lightmapped(tree, vspec):
         for bump in (False, True):
             for dd, db in ((False, False), (True, False), (False, True), (True, True)):
@@ -823,11 +823,11 @@ def uber_deffer(tree, hq, vspec, pspec, aref, tessellated, origin):
                         if bump and hq:
                             vs += "-hq"
                             ps += "-hq"
-                        yield Pipeline({"vs": vs, "ps": ps}, (), origin, True)
+                        yield Pipeline({"vs": vs, "ps": ps}, variant, origin, True)
                         if bump and hq and tessellated:
                             for method in TESS_METHODS:
                                 extras = method + (("USE_LM_HEMI",) if lmap else ()) + \
-                                    (("USE_TDETAIL",) if dd else ()) + (("USE_TDETAIL_BUMP",) if db else ())
+                                    (("USE_TDETAIL",) if dd else ()) + (("USE_TDETAIL_BUMP",) if db else ()) + variant
                                 yield Pipeline({"vs": f"deffer_{vspec}_bump", "hs": "dx11\\tess", "ds": "dx11\\tess",
                                                 "ps": f"deffer_{pspec}{'_aref' if aref else ''}_bump"},
                                                extras, origin + " [tessellated]", True)
@@ -892,7 +892,14 @@ def member_passes(members, texts, unresolved):
     return found
 
 
+def named_macros():
+    """constexpr pcstr k_name = "MACRO": how the callers of uber_deffer name their variant."""
+    return {k: v for p in (VULKAN_SOURCES / "Render" / "blenders").glob("*.*")
+            for k, v in re.findall(r'constexpr pcstr (\w+) = "(\w+)"', p.read_text("utf-8", errors="replace"))}
+
+
 def collect_cpp(tree, macros, unresolved):
+    names_of = named_macros()
     calls = re.compile(r"\b(r_Pass|r_TessPass|PassSET_Shaders|uber_deffer|uber_shadow)\s*\(")
     found, members, texts = [], [], []
     for path in cpp_sources():
@@ -926,12 +933,13 @@ def collect_cpp(tree, macros, unresolved):
                 if not vspecs or not pspecs:
                     unresolved.append(f"{origin}: uber_deffer({', '.join(args)})")
                     continue
+                variant = (names_of[args[9]],) if len(args) > 9 else ()
                 for hq in cpp_bool(args[1]):
                     for aref in cpp_bool(args[4]):
                         for vspec in vspecs:
                             for pspec in pspecs:
                                 label = f"{origin} uber_deffer(hq={int(hq)}, {vspec}, {pspec}, aref={int(aref)})"
-                                found.extend(uber_deffer(tree, hq, vspec, pspec, aref, tessellated, label))
+                                found.extend(uber_deffer(tree, hq, vspec, pspec, aref, tessellated, label, variant))
                 continue
             if fn == "r_TessPass":
                 order = ("vs", "hs", "ds", "gs", "ps")

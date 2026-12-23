@@ -1504,12 +1504,6 @@ bool CWeapon::Action(u16 cmd, u32 flags)
 
             if (flags & CMD_START)
             {
-                if (ParentIsActor() && !smart_cast<CWeaponKnife*>(this)) // for knife it is handled differently
-                {
-                    const bool left = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT);
-                    const bool right = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_RIGHT);
-                    pInput->Feedback(CInput::FeedbackTriggers, left ? 0.5f : 0.0f, right ? 0.5f : 0.0f, 0.1f);
-                }
                 FireStart();
             }
             else
@@ -2717,9 +2711,13 @@ float CWeapon::GetHudFov()
         float distance = HUD().GetCurrentRayQuery().range;
         clamp(distance, m_nearwall_dist_min, m_nearwall_dist_max);
 
+        // A weapon that goes back and turns in front of a wall keeps its field of view: one answer to the wall.
+        const attachable_hud_item* hud_item = HudItemData();
+        const bool narrows = !hud_item || !hud_item->m_obstacle.serves(*this);
+
         float distance_factor = 1.0f;
         const float distance_span = m_nearwall_dist_max - m_nearwall_dist_min;
-        if (!fis_zero(distance_span))
+        if (narrows && !fis_zero(distance_span))
             distance_factor = (distance - m_nearwall_dist_min) / distance_span;
 
         const float base_fov = _max(0.0f, psHUD_FOV_def + m_hud_fov_add_mod);

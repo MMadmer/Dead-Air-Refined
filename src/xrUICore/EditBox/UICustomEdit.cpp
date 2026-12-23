@@ -30,6 +30,8 @@ CUICustomEdit::CUICustomEdit() : CUIStatic("CUICustomEdit")
 
 CUICustomEdit::~CUICustomEdit()
 {
+    if (s_focused == this)
+        s_focused = nullptr;
     xr_delete(m_editor_control);
     UI().Focus().UnregisterFocusable(this);
 }
@@ -391,6 +393,10 @@ void CUICustomEdit::CaptureFocus(bool bCapture)
     }
 
     m_bInputFocus = bCapture;
+    if (bCapture)
+        s_focused = this;
+    else if (s_focused == this)
+        s_focused = nullptr;
 }
 
 u8 CUICustomEdit::ShapeLook() const

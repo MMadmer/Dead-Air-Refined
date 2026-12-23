@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/NightVision.h"
 #include "Layers/Vulkan/Render/dxEnvironmentRender.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -463,6 +464,7 @@ void CRenderTarget::phase_combine()
     GpuTimers.Begin(CGpuTimers::CombineBloom);
     phase_bloom(); // HDR RT invalidated here
     phase_da_bloom(opaque_grab);
+    phase_da_local_exposure();
     GpuTimers.End(CGpuTimers::CombineBloom);
 
     // Distortion filter
@@ -702,6 +704,12 @@ void CRenderTarget::phase_combine()
         // The menu's bloom slider scales the pyramid (0.7 is its default).
         RCache.set_c("da_bloom_params", m_da_bloom_ran ? ps_r__bloom * ps_r2_ls_bloom_kernel_scale / 0.7f : 0.f, 0.f,
             0.f, 0.f);
+        RCache.set_c("da_lexp", m_da_lexp_strength, 0.f, 0.f, 0.f);
+        const CNightVision::SState& nv = g_night_vision.Current();
+        RCache.set_c("da_nv0", nv.level, nv.look.limit, nv.look.noise, nv.look.vignette);
+        RCache.set_c("da_nv1", nv.look.tint.x, nv.look.tint.y, nv.look.tint.z, nv.look.colour);
+        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u32(Device.fTimeGlobal * 24.f) % 4096),
+            float(Device.dwWidth) / float(Device.dwHeight));
         // A window over the main menu blurs the level under it (da_menu_blur.h): 7 pixels of a 1080-line
         // frame, at the frame's scale.
         const bool menu_blur = g_pGamePersistent && g_pGamePersistent->BackdropBlurAsked(Device.dwFrame);
@@ -720,9 +728,13 @@ void CRenderTarget::phase_combine()
     RCache.set_Stencil(FALSE);
 
     PIX_EVENT(LENS_FLARES);
-    // XMS: the modules' glows, under the lens flares
-    xms_glows_render();
-    g_pGamePersistent->Environment().RenderFlares(); // lens-flares
+    // Both are drawn over the finished picture: a night vision tube shows them as light of its own (the bloom).
+    if (g_night_vision.Current().level < 0.5f)
+    {
+        // XMS: the modules' glows, under the lens flares
+        xms_glows_render();
+        g_pGamePersistent->Environment().RenderFlares(); // lens-flares
+    }
     GpuTimers.End(CGpuTimers::PostFinal);
 
     //	PP-if required

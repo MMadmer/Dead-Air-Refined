@@ -170,6 +170,10 @@ public:
     virtual float GetInertionFactor() { return 1.f; }; //--#SM+#--
     // 0 at the hip, 1 raised to aim (a weapon's zoom rotation); what fades the lean offset out.
     virtual float GetHudAimFactor() const { return 0.f; }
+    // Whether an obstacle in front of the eye pushes the item back and turns it (da_hud_obstacle.h): firearms.
+    virtual bool HudMeetsObstacles() const { return false; }
+    // The item fires now, so its muzzle has to stay near the line of fire.
+    virtual bool HudShoots() const { return false; }
     virtual float GetInertionPowerFactor() { return 1.f; }; //--#SM+#--
     virtual void render_hud_mode(){};
     virtual bool need_renderable() { return true; };

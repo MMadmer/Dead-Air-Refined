@@ -53,8 +53,9 @@ The player's torch lights the same air, after DOOM Eternal's injection of its li
 - **Which light:** the actor's own torch, the spot never demoted from its shadow (`CTorch::UpdateCL`), taken on the
   main thread before the sun's task records the cascades. From the eye its beam needs no shadow: what hides the beam
   lies behind the hider on screen too (in the third person its shadows in the air are missing).
-- **The light:** the torch's colour with the lamps' quadratic fall-off over its range and its cone, faded in from
-  the edge most of the way to the axis and squared - a hot centre, no rim -, evaluated at every slice's centre in
+- **The light:** the torch's colour with the lamps' quadratic fall-off over its range and the beam it lights surfaces
+  with (`da_torch_beam.h`; `LIGHT_VOLUMES.md`, section 7). A torch with a mod's own cookie takes a plain cone, faded in
+  from the edge most of the way to the axis and squared - a hot centre, no rim. It is evaluated at every slice's centre in
   the integration (nothing is stored for it).
 - **How much:** the volume's air holds the day's haze, which would show a beam even in clear air. The beam's
   in-scatter is 15 m over the weather's fog distance plus 12 % of its rain, at most 30 %: 1.5 % in clear air (not

@@ -128,6 +128,7 @@ public:
 
 protected:
     void UpdateQuickSlots();
+    void DrawQuickSlotKeys() const;
     void SetWarningIconColorUI(CUIStatic* s, const u32 cl);
     void InitFlashingIcons(CUIXml* node);
     void DestroyFlashingIcons();

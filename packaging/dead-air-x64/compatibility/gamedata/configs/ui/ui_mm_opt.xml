@@ -298,6 +298,15 @@
             </text_color>
         </list_vsync>
 
+        <list_low_latency x="200" y="2" width="190" height="20" list_length="3" always_show_scroll="0">
+            <options_item entry="r__low_latency" group="mm_opt_video" depend="runtime"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_low_latency>
+
         <list_preset x="200" y="2" width="190" height="20" list_length="5" always_show_scroll="0">
             <options_item entry="_preset" group="mm_opt_video_preset" depend="restart"/>
             <list_font r="170" g="170" b="170" font="letterica16"/>
@@ -529,8 +538,8 @@
         <!-- Options -> Controls, built by ui_mm_opt_controls.script from
              configs\dead_air_x64_controls_options.ltx like the video page, then the key list: a
              subsection per group of ui_keybinding.xml with the column captions in its header
-             (cap_key_primary, cap_key_secondary), and a row per action - its caption cap_key and the
-             key cells key_primary and key_secondary. The tab_controls nodes are for addons that ship
+             (cap_key_primary, cap_key_secondary, cap_key_pad), and a row per action - its caption cap_key,
+             the key cells key_primary and key_secondary and the gamepad's key_pad. The tab_controls nodes are for addons that ship
              the stock page script. -->
         <track_mouse_sense x="205" y="4" width="135" height="16" step="0.01">
             <options_item entry="mouse_sens" group="mm_opt_controls"/>
@@ -554,22 +563,104 @@
             </text_color>
         </button_keyb_default>
 
-        <cap_key_primary x="210" y="8" width="88" height="20">
+        <track_pad_look_x x="205" y="4" width="135" height="16" step="10">
+            <options_item entry="gamepad_look_x" group="mm_opt_controls"/>
+        </track_pad_look_x>
+
+        <track_pad_look_y x="205" y="4" width="135" height="16" step="10">
+            <options_item entry="gamepad_look_y" group="mm_opt_controls"/>
+        </track_pad_look_y>
+
+        <track_pad_aim_look x="205" y="4" width="135" height="16" step="0.05">
+            <options_item entry="gamepad_aim_look" group="mm_opt_controls"/>
+        </track_pad_aim_look>
+
+        <track_pad_deadzone x="205" y="4" width="135" height="16" step="0.01">
+            <options_item entry="gamepad_stick_inner_deadzone" group="mm_opt_controls"/>
+        </track_pad_deadzone>
+
+        <track_pad_curve x="205" y="4" width="135" height="16" step="0.1">
+            <options_item entry="gamepad_look_curve" group="mm_opt_controls"/>
+        </track_pad_curve>
+
+        <check_pad_invert_x x="355" y="0" width="35" height="29" stretch="1">
+            <texture>ui_inGame2_checkbox</texture>
+            <options_item entry="gamepad_invert_x" group="mm_opt_controls"/>
+        </check_pad_invert_x>
+
+        <check_pad_invert_y x="355" y="0" width="35" height="29" stretch="1">
+            <texture>ui_inGame2_checkbox</texture>
+            <options_item entry="gamepad_invert_y" group="mm_opt_controls"/>
+        </check_pad_invert_y>
+
+        <list_pad_assist x="200" y="2" width="190" height="20" list_length="4" always_show_scroll="0">
+            <options_item entry="gamepad_aim_assist" group="mm_opt_controls"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_pad_assist>
+
+        <list_pad_gyro x="200" y="2" width="190" height="20" list_length="4" always_show_scroll="0">
+            <options_item entry="gamepad_gyro" group="mm_opt_controls"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_pad_gyro>
+
+        <track_pad_gyro_sens x="205" y="4" width="135" height="16" step="0.1">
+            <options_item entry="gamepad_gyro_sens" group="mm_opt_controls"/>
+        </track_pad_gyro_sens>
+
+        <track_pad_vibration x="205" y="4" width="135" height="16" step="0.05">
+            <options_item entry="gamepad_vibration" group="mm_opt_controls"/>
+        </track_pad_vibration>
+
+        <check_pad_triggers x="355" y="0" width="35" height="29" stretch="1">
+            <texture>ui_inGame2_checkbox</texture>
+            <options_item entry="gamepad_trigger_effects" group="mm_opt_controls"/>
+        </check_pad_triggers>
+
+        <check_pad_light x="355" y="0" width="35" height="29" stretch="1">
+            <texture>ui_inGame2_checkbox</texture>
+            <options_item entry="gamepad_light" group="mm_opt_controls"/>
+        </check_pad_light>
+
+        <list_pad_glyphs x="200" y="2" width="190" height="20" list_length="4" always_show_scroll="0">
+            <options_item entry="gamepad_glyphs" group="mm_opt_controls"/>
+            <list_font r="170" g="170" b="170" font="letterica16"/>
+            <text_color>
+                <e r="170" g="170" b="170"/>
+                <d r="70" g="70" b="70"/>
+            </text_color>
+        </list_pad_glyphs>
+
+        <cap_key_primary x="196" y="8" width="80" height="20">
             <text r="130" g="130" b="130" font="letterica16" align="l" x="3">ui_mm_key</text>
         </cap_key_primary>
-        <cap_key_secondary x="302" y="8" width="88" height="20">
+        <cap_key_secondary x="279" y="8" width="80" height="20">
             <text r="130" g="130" b="130" font="letterica16" align="l" x="3">ui_mm_alternative</text>
         </cap_key_secondary>
 
-        <cap_key x="15" y="0" width="193" height="24">
+        <cap_key_pad x="350" y="8" width="50" height="20">
+            <text r="130" g="130" b="130" font="letterica16" align="c">ui_mm_gamepad_key</text>
+        </cap_key_pad>
+
+        <cap_key x="15" y="0" width="179" height="24">
             <text r="170" g="170" b="170" font="letterica16" align="l" vert_align="c"></text>
         </cap_key>
-        <key_primary x="210" y="3" width="88" height="18">
+        <key_primary x="196" y="3" width="80" height="18">
             <text r="170" g="170" b="170" font="letterica16" align="l" x="3"></text>
         </key_primary>
-        <key_secondary x="302" y="3" width="88" height="18">
+        <key_secondary x="279" y="3" width="80" height="18">
             <text r="170" g="170" b="170" font="letterica16" align="l" x="3"></text>
         </key_secondary>
+        <key_pad x="362" y="2" width="28" height="20">
+            <text r="170" g="170" b="170" font="letterica16" align="c"></text>
+        </key_pad>
     </controls_page>
 
     <video_adv>

@@ -17,6 +17,7 @@ public:
     //прорисовка окна
     void DrawTexture() override;
     void DrawText() override;
+    void Draw() override;
 
     void Update() override;
     void Enable(bool status) override;

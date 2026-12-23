@@ -75,6 +75,25 @@ bool CUIDialogWnd::IR_process()
     return true;
 }
 
+void CUIDialogWnd::PadHints(xr_vector<SPadHint>& hints) const
+{
+    hints = m_pad_hints;
+    const auto add = [&](EGameActions action, pcstr words)
+    {
+        if (std::none_of(hints.begin(), hints.end(), [&](const SPadHint& hint) { return hint.action == action; }))
+            hints.push_back({ action, words });
+    };
+    add(kUI_ACCEPT, "st_pad_select");
+    add(kUI_BACK, "st_pad_back");
+}
+
+void CUIDialogWnd::SetPadHint(EGameActions action, pcstr words)
+{
+    std::erase_if(m_pad_hints, [&](const SPadHint& hint) { return hint.action == action; });
+    if (words && words[0])
+        m_pad_hints.push_back({ action, words });
+}
+
 void CUIDialogWnd::FillDebugInfo()
 {
     CUIWindow::FillDebugInfo();

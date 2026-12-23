@@ -38,6 +38,9 @@
 	<string id="ui_mm_da_framegen">
 		<text>Генерация кадров</text>
 	</string>
+	<string id="ui_mm_da_low_latency">
+		<text>Снижение задержки</text>
+	</string>
 	<string id="ui_mm_da_upscale_sharpness">
 		<text>Резкость FSR/DLSS</text>
 	</string>
@@ -208,6 +211,21 @@
 	</string>
 	<string id="st_da_x64_video_hint_vsync">
 		<text>Подстраивает кадры под частоту монитора. Включено: без разрывов картинки, ценой небольшой задержки управления; частота кадров ниже частоты монитора дополнительно не урезается. Адаптивно: синхронизация, пока частота кадров не ниже частоты монитора, а ниже неё разрывы вместо подёргиваний.</text>
+	</string>
+	<string id="st_opt_st_low_latency_off">
+		<text>Выключено</text>
+	</string>
+	<string id="st_opt_st_low_latency_on">
+		<text>Включено</text>
+	</string>
+	<string id="st_opt_st_low_latency_boost">
+		<text>С ускорением</text>
+	</string>
+	<string id="st_da_x64_video_hint_low_latency">
+		<text>Кадр начинается как можно позже и не ждёт в очереди: игра быстрее отзывается на управление. С ускорением: видеокарта удерживает высокую частоту, даже когда кадры ограничивает процессор, и расходует больше энергии. При генерации кадров NVIDIA DLSS режим включён всегда.</text>
+	</string>
+	<string id="st_da_x64_video_hint_low_latency_unsupported">
+		<text>Видеокарта или её драйвер не поддерживают снижение задержки.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
 		<text>Качество графики целиком: дальности прорисовки и теней, трава, отражения и эффекты. Сглаживание выбирается отдельно. Чем выше, тем тяжелее для видеокарты. Два старших пресета затеняют ровные и тёмные участки в пониженном разрешении.</text>

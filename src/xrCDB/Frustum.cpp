@@ -89,8 +89,7 @@ void CFrustum::CreateFromPortal(sPoly* poly, Fvector& vPN, Fvector& vBase, Fmatr
     // Base creation
     CreateFromPoints(poly->begin(), poly->size(), vBase);
 
-    // Near clipping plane
-    _add(P);
+    // The portal's own plane is no near plane: what belongs to the sector behind may stick out through the opening.
 
     // Far clipping plane
     Fmatrix& M = mFullXFORM;

@@ -2,6 +2,7 @@
 #include "common.h"
 #define DA_FROXEL_NO_SAMPLE
 #include "da_froxel.h"
+#include "da_torch_beam.h"
 
 // Front to back along every column of the froxel grid (da_froxel.h): what the air has scattered toward the eye up to
 // the far edge of each slice and how much of what lies behind it still gets through. Each slice's in-scatter is
@@ -17,7 +18,7 @@ RWTexture3D<float4> u_froxel_int : register(u0);
 uniform float4 da_froxel_sun;
 // The player's torch in view space (r4_rendertarget_phase_froxels.cpp): xyz its position, w 1 / range^2 (0: none);
 // xyz its direction, w the cosine of its half cone; rgb its light at the beam's strength, w the cosine where the
-// cone's edge has faded in. From the eye it needs no shadow: what hides the beam lies behind the hider on screen too.
+// cone's edge has faded in, or 2 and 3 for the narrow and the wide beam of da_torch_beam.h. From the eye it needs no shadow: what hides the beam lies behind the hider on screen too.
 uniform float4 da_froxel_torch_pos;
 uniform float4 da_froxel_torch_dir;
 uniform float4 da_froxel_torch_col;
@@ -29,9 +30,15 @@ float3 da_froxel_torch(float3 P)
 	const float r2 = dot(d, d);
 	float att = saturate(1.0f - r2 * da_froxel_torch_pos.w);
 	att *= att;
-	// The beam fades in from the cone's edge most of the way to its axis, squared: a torch's hot centre, no rim.
-	const float edge = smoothstep(da_froxel_torch_dir.w, da_froxel_torch_col.w, dot(d * rsqrt(max(r2, 1e-4f)), da_froxel_torch_dir.xyz));
-	att *= edge * edge;
+	const float axial = dot(d, da_froxel_torch_dir.xyz);
+	[branch] if (da_froxel_torch_col.w > 1.5f)
+		att *= axial > 0.0f ? da_torch_beam(da_froxel_torch_col.w > 2.5f, r2, axial, da_froxel_torch_dir.w) : 0.0f;
+	else
+	{
+		// The beam fades in from the cone's edge most of the way to its axis, squared: a torch's hot centre, no rim.
+		const float edge = smoothstep(da_froxel_torch_dir.w, da_froxel_torch_col.w, axial * rsqrt(max(r2, 1e-4f)));
+		att *= edge * edge;
+	}
 	return da_froxel_torch_col.rgb * att;
 }
 

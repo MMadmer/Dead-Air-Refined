@@ -1,0 +1,20 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "da_local_exposure.h"
+
+// The mean of the whole frame from the blurred map; the blend follows it over time by the alpha.
+
+struct v2p
+{
+	float2 tc0 : TEXCOORD0;
+	float4 hpos : SV_Position;
+};
+
+float4 main(v2p I) : SV_Target
+{
+	float sum = 0.0f;
+	[loop]
+	for (int i = 0; i < 64; ++i)
+		sum += s_da_lexp.SampleLevel(smp_rtlinear, (float2(i & 7, i >> 3) + 0.5f) * 0.125f, 0).x;
+	return float4(sum / 64.0f, 0.0f, 0.0f, da_lexp_step.z);
+}

@@ -225,6 +225,8 @@ void CUIDialogWndEx::script_register(lua_State* luaState)
             .def("Update",          &BaseType::Update, &WrapType::Update_static)
             .def("Dispatch",        &BaseType::Dispatch, &WrapType::Dispatch_static)
             .def("Load",            &BaseType::Load)
+            // A gamepad's button and what it does in this window, a string id: shown at the bottom of the screen.
+            .def("SetPadHint",      +[](BaseType* self, int action, pcstr words) { self->SetPadHint(EGameActions(action), words); })
 
             .def("NeedCursor",      &BaseType::NeedCursor, &WrapType::NeedCursor_static)
 

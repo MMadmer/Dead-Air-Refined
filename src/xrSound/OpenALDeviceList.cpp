@@ -93,6 +93,10 @@ void ALDeviceList::IterateAndAddDevicesString(pcstr devices)
     if (!devices)
         return;
 
+    // First of all "whatever the system plays on": it has no name and follows the system's choice.
+    if (*devices != '\0')
+        m_devices.emplace_back("", 1, 1);
+
     // Opening every endpoint can block for seconds; capabilities are queried only for the selected device.
     while (*devices != '\0')
     {
@@ -155,7 +159,7 @@ void ALDeviceList::Enumerate()
     for (u32 i = 0; i < _cnt; ++i)
     {
         // The token is what the menu shows and user.ltx keeps, so it has to be unique too.
-        xr_string name = MenuName(m_devices[i].name);
+        xr_string name = i ? MenuName(m_devices[i].name) : xr_string("system_default");
         if (name.empty())
             name = "Audio device";
         const xr_string base = name;
@@ -173,9 +177,9 @@ void ALDeviceList::Enumerate()
     else
     {
         Log("SOUND: OpenAL: All available devices:");
-        for (u32 j = 0; j < GetNumDevices(); j++)
+        for (u32 j = 1; j < GetNumDevices(); j++)
         {
-            Msg("%d. %s %s", j + 1, GetDeviceName(j),
+            Msg("%d. %s %s", j, GetDeviceName(j),
                 xr_stricmp(GetDeviceName(j), m_defaultDeviceName) == 0 ? "(default)" : "");
         }
     }
@@ -194,43 +198,7 @@ void ALDeviceList::SelectBestDevice()
         return;
     }
 
-    int best_majorVersion = -1;
-    int best_minorVersion = -1;
-    int majorVersion;
-    int minorVersion;
-
-    if (snd_device_id == (u32)-1)
-    {
-        // select best
-        u32 new_device_id = snd_device_id;
-        for (u32 i = 0; i < GetNumDevices(); ++i)
-        {
-            if (xr_stricmp(m_defaultDeviceName, GetDeviceName(i)) != 0)
-                continue;
-
-            GetDeviceVersion(i, &majorVersion, &minorVersion);
-            if (majorVersion > best_majorVersion ||
-                (majorVersion == best_majorVersion && minorVersion > best_minorVersion))
-            {
-                best_majorVersion = majorVersion;
-                best_minorVersion = minorVersion;
-                new_device_id = i;
-            }
-        }
-        if (new_device_id == (u32)-1)
-        {
-            new_device_id = 0; // first
-        }
-        snd_device_id = new_device_id;
-    }
-    Msg("SOUND: Selected device is %s", GetDeviceName(snd_device_id));
-}
-
-/*
- * Returns the major and minor version numbers for a device at a specified index in the complete list
- */
-void ALDeviceList::GetDeviceVersion(size_t index, int* major, int* minor)
-{
-    *major = m_devices[index].major_ver;
-    *minor = m_devices[index].minor_ver;
+    if (snd_device_id >= GetNumDevices())
+        snd_device_id = 0;
+    Msg("SOUND: Selected device is %s", snd_device_id ? GetDeviceName(snd_device_id) : "the system's");
 }

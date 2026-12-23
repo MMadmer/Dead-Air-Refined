@@ -5,6 +5,7 @@
 #define DA_FROXEL_NO_SAMPLE
 #include "da_froxel.h"
 #include "da_light_falloff.h"
+#include "da_torch_beam.h"
 
 // Lit particles (da_particle_light.cpp), after DOOM Eternal: the blended particles take the sun with its shadow (the
 // froxel volume's sun visibility at the vertex), the sky, the ambient and the frame's nearest local lights, through
@@ -16,7 +17,8 @@ Texture3D s_froxel_cur;	// x: the air's density, y: the sun's visibility
 // x: 1 = lit (2: QA, the light itself), y: 1 = the froxel volume is this frame's, z: the local lights, w: the tone
 // curve's white point.
 uniform float4 da_particle_light;
-// Per light: position and 1 / range^2; colour and the spot's cosine of its half cone (-2: a point light); direction.
+// Per light: position and 1 / range^2; colour and the spot's cosine of its half cone (-2: a point light); direction
+// and a torch's beam (da_torch_beam.h: 1 narrow, 2 wide; 0 none).
 uniform float4 da_particle_lights[24];
 // The scene's light terms as combine_1 takes them: the sun light's colour (w: the clouds' share of it); the sky's
 // tint (w: the weathers' blend); the ambient.
@@ -80,7 +82,14 @@ float3 da_particle_irradiance(float3 Pw, float3 Vn, float lobe)
 		float att = saturate(1.0f - x2);
 		att = da_light_att(x2, att * att);
 		[branch] if (c.w > -1.5f)
-			att *= smoothstep(c.w, lerp(c.w, 1.0f, 0.3f), dot(from_light, da_particle_lights[i * 3 + 2].xyz));
+		{
+			const float4 d = da_particle_lights[i * 3 + 2];
+			const float along = dot(from_light, d.xyz);
+			[flatten] if (d.w > 0.5f)
+				att *= along > 0.0f ? da_torch_beam(d.w > 1.5f, 1.0f, along, c.w) : 0.0f;
+			else
+				att *= smoothstep(c.w, lerp(c.w, 1.0f, 0.3f), along);
+		}
 		E += c.rgb * (att * (1.0f + lobe * pow(saturate(dot(-from_light, Vn)), 8.0f)));
 	}
 	return E;

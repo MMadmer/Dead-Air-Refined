@@ -60,6 +60,7 @@ private:
     // Two flavours of zoom: LMB hold = look-only (mouse stays on the camera, read on the
     // move); RMB toggle = full focus (cursor + UI input). The flag routes OnZoomIn.
     bool m_want_focus{};
+    bool m_pad_focus{};
     // Edge latch for the raise-to-face transition animations.
     bool m_aim_started{};
     // A one-shot overlay motion (aim start/end, headlamp ack) is playing; when it ends,

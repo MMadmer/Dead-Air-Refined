@@ -178,7 +178,7 @@ bool CUIItemInfo::InitItemInfo(cpcstr xml_name)
 
     if (uiXml.NavigateToNode("image_static", 0))
     {
-        UIItemImage = xr_new<CUIStatic>("Item Image");
+        UIItemImage = xr_new<CUIItemIcon>("Item Image");
         AttachChild(UIItemImage);
         UIItemImage->SetAutoDelete(true);
         CUIXmlInit::InitStatic(uiXml, "image_static", 0, UIItemImage);
@@ -381,6 +381,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
     {
         // Загружаем картинку
         UIItemImage->SetShader(InventoryUtilities::GetItemIconsShader(pInvItem->m_section_id));
+        UIItemImage->SetItem(*pInvItem);
 
         Irect item_grid_rect = pInvItem->GetInvGridRect();
         Frect texture_rect;

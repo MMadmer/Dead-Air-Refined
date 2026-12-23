@@ -6,6 +6,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "WeaponShotgun.h"
+#include "WeaponAutomaticShotgun.h"
 #include "Explosive.h"
 #include "WeaponMagazined.h"
 #include "CharacterPhysicsSupport.h"
@@ -169,9 +170,8 @@ class type_motion2 : public type_motion
         IGameObject* O = Level().Objects.net_Find(H.weaponID);
         if (!O)
             return false;
-        // static_cast<CGameObject*>(O)->cast_weapon()
-        CWeaponShotgun* s = smart_cast<CWeaponShotgun*>(static_cast<CGameObject*>(O));
-        if (!s)
+        // The automatic shotgun is no CWeaponShotgun.
+        if (!smart_cast<CWeaponShotgun*>(O) && !smart_cast<CWeaponAutomaticShotgun*>(O))
             return false;
         Fvector p;
         const float max_distance = 20.f;

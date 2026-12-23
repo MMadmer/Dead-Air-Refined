@@ -44,7 +44,15 @@ void CSoundRender_CoreA::_initialize()
     const ALDeviceDesc& deviceDesc = pDeviceList->GetDeviceDesc(snd_device_id);
 
     // OpenAL device
-    pDevice = alcOpenDevice(deviceDesc.name);
+    // Who plays on the system's own device goes on doing so when the system gets another one.
+    m_device_name = xr_strcmp(deviceDesc.name, pDeviceList->GetDefaultDeviceName()) ? deviceDesc.name : "";
+    pDevice = alcOpenDevice(m_device_name.empty() ? nullptr : m_device_name.c_str());
+    m_substitute = !pDevice && !m_device_name.empty();
+    if (m_substitute)
+    {
+        Msg("! SOUND: OpenAL: '%s' cannot be opened, the system's device plays instead", m_device_name.c_str());
+        pDevice = alcOpenDevice(nullptr);
+    }
     if (!pDevice)
     {
         Log("! SOUND: OpenAL: Failed to create device.");
@@ -72,6 +80,8 @@ void CSoundRender_CoreA::_initialize()
 
     // Set active context
     AC_CHK(alcMakeContextCurrent(pContext));
+
+    watch_device();
 
     // initialize listener
     A_CHK(alListener3f(AL_POSITION, 0.f, 0.f, 0.f));
@@ -134,6 +144,10 @@ void CSoundRender_CoreA::_clear()
     s_targets.clear();
     // The effect slot is freed once no source is sent to it.
     xr_delete(m_effects);
+    if (m_event_callback)
+        m_event_callback(nullptr, nullptr);
+    m_event_callback = nullptr;
+    m_reopen = nullptr;
     // Reset the current context to NULL.
     alcMakeContextCurrent(nullptr);
     // Release the context and the device.
@@ -142,6 +156,79 @@ void CSoundRender_CoreA::_clear()
     alcCloseDevice(pDevice);
     pDevice = nullptr;
     xr_delete(pDeviceList);
+}
+
+void CSoundRender_CoreA::watch_device()
+{
+    m_lost = false;
+    m_default_changed = m_device_added = false;
+    m_reports_loss = alcIsExtensionPresent(pDevice, "ALC_EXT_disconnect");
+    if (!alcIsExtensionPresent(pDevice, "ALC_SOFT_reopen_device"))
+        return;
+    m_reopen = reinterpret_cast<LPALCREOPENDEVICESOFT>(alcGetProcAddress(pDevice, "alcReopenDeviceSOFT"));
+
+    if (!alcIsExtensionPresent(nullptr, "ALC_SOFT_system_events"))
+        return;
+    const auto control = reinterpret_cast<LPALCEVENTCONTROLSOFT>(alcGetProcAddress(nullptr, "alcEventControlSOFT"));
+    m_event_callback = reinterpret_cast<LPALCEVENTCALLBACKSOFT>(alcGetProcAddress(nullptr, "alcEventCallbackSOFT"));
+    if (!control || !m_event_callback)
+        return;
+    m_event_callback(
+        [](ALCenum event, ALCenum device_type, ALCdevice*, ALCsizei, const ALCchar*, void* self) noexcept
+        {
+            if (device_type != ALC_PLAYBACK_DEVICE_SOFT)
+                return;
+            auto& core = *static_cast<CSoundRender_CoreA*>(self);
+            (event == ALC_EVENT_TYPE_DEFAULT_DEVICE_CHANGED_SOFT ? core.m_default_changed : core.m_device_added) = true;
+        },
+        this);
+    const ALCenum events[] = {ALC_EVENT_TYPE_DEFAULT_DEVICE_CHANGED_SOFT, ALC_EVENT_TYPE_DEVICE_ADDED_SOFT};
+    control(ALCsizei(std::size(events)), events, ALC_TRUE);
+}
+
+void CSoundRender_CoreA::reopen_device(pcstr name, pcstr what)
+{
+    if (!m_reopen(pDevice, name, nullptr))
+        return;
+    m_lost = false;
+    m_substitute = !name && !m_device_name.empty();
+    Msg("SOUND: OpenAL: %s, playing on %s", what, name ? name : "the system's device");
+}
+
+void CSoundRender_CoreA::check_device()
+{
+    if (!m_reopen)
+        return;
+
+    // A chosen device that is back takes over from the one that stood in for it.
+    if (m_device_added.exchange(false) && m_substitute)
+        reopen_device(m_device_name.c_str(), "the chosen device is back");
+    if (m_default_changed.exchange(false) && (m_device_name.empty() || m_substitute))
+        reopen_device(nullptr, "the system's device changed");
+
+    const float now = TimerPersistent.GetElapsed_sec();
+    if (!m_reports_loss || now < m_next_device_check)
+        return;
+    m_next_device_check = now + 1.f;
+
+    ALCint connected = ALC_TRUE;
+    alcGetIntegerv(pDevice, ALC_CONNECTED, 1, &connected);
+    if (connected)
+        return;
+    if (!m_lost)
+        Log("! SOUND: OpenAL: the output device is gone");
+    m_lost = true;
+    if (!m_device_name.empty())
+        reopen_device(m_device_name.c_str(), "the chosen device is back");
+    if (m_lost)
+        reopen_device(nullptr, "the output device was lost");
+}
+
+void CSoundRender_CoreA::update(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R)
+{
+    if (bPresent && pDevice)
+        check_device();
+    inherited::update(P, D, N, R);
 }
 
 void CSoundRender_CoreA::update_listener(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R, float dt)

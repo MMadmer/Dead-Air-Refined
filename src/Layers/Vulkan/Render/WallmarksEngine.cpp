@@ -465,9 +465,9 @@ void CWallmarksEngine::Render()
         const ref_shader& gbuf = gbuf_shader(slot->shader);
 
         // static wallmarks
-        for (auto &w_it : slot->static_items)
+        for (size_t i = 0; i < slot->static_items.size();)
         {
-            static_wallmark* W = w_it;
+            static_wallmark* W = slot->static_items[i];
             if (RImplementation.ViewBase.testSphere_dirty(W->bounds.P, W->bounds.R))
             {
                 RImplementation.BasicStats.StaticWMCount++;
@@ -493,10 +493,11 @@ void CWallmarksEngine::Render()
             if (W->ttl <= EPS)
             {
                 static_wm_destroy(W);
-                w_it = slot->static_items.back();
+                slot->static_items[i] = slot->static_items.back();
                 slot->static_items.pop_back();
-                break;
+                continue;
             }
+            ++i;
         }
         // Flush stream
         RImplementation.BasicStats.WMTriCount += FlushStream(

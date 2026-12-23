@@ -423,7 +423,9 @@ void CPhysicsShellHolder::PHLoadState(IReader& P)
     {
         SPHNetState state;
         state.net_Load(P, min, max);
-        PHGetSyncItem(i)->set_State(state);
+        // The states of another model fit nothing here; the item then lies as its shell was built.
+        if (bones_number == PHGetSyncItemsNumber())
+            PHGetSyncItem(i)->set_State(state);
     }
 }
 

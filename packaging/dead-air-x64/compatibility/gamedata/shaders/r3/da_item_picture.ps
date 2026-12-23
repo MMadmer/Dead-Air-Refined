@@ -1,0 +1,126 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "da_item_picture.h"
+
+// The picture of an item: every sample lit by a studio of its own - a warm key light from the upper left, a weak cold
+// rim from behind on the right, an even sky and floor - and the samples of a pixel resolved, the share of them the item
+// covers its alpha. The lights stand in the view: a picture does not know the level, its weather or the hour.
+
+static const float3 kKey = normalize(float3(-0.50f, 0.70f, -0.65f));
+static const float3 kRim = normalize(float3(0.75f, 0.40f, 0.55f));
+static const float3 kKeyColour = float3(1.75f, 1.66f, 1.52f);
+static const float3 kRimColour = float3(0.34f, 0.44f, 0.60f);
+static const float3 kSky = float3(0.60f, 0.66f, 0.76f);
+static const float3 kFloor = float3(0.30f, 0.28f, 0.26f);
+static const float3 kFront = float3(0.36f, 0.36f, 0.36f);
+
+float3 da_item_normal(int2 at)
+{
+#ifdef GBUFFER_OPTIMIZATION
+	return gbuf_unpack_normal(s_item_position.Load(int3(at, 0)).xy);
+#else
+	return normalize(s_item_normal.Load(int3(at, 0)).xyz);
+#endif
+}
+
+float da_item_depth(int2 at) { return s_item_depth.Load(int3(at, 0)).x; }
+
+// The share of the sky the shape itself leaves open round a sample: two rings of the depth buffer.
+float da_item_occlusion(int2 at, float depth, float3 N)
+{
+	const int2 size = int2(da_item_view.xy) * DA_ITEM_SAMPLES;
+	const float reach = 0.13f;	// of the model's half size
+	const float2 step = reach / da_item_view.z;
+	const float turn = frac(52.9829189f * frac(dot(float2(at), float2(0.06711056f, 0.00583715f)))) * 6.2831853f;
+	float closed = 0.0f;
+	[loop]
+	for (int i = 0; i < 12; ++i)
+	{
+		float s, c;
+		sincos(turn + 2.3999632f * i, s, c);
+		const float r = sqrt((i + 0.5f) / 12.0f);
+		const int2 tap = at + int2(round(float2(c, s) * r * step));
+		if (any(tap < 0) || any(tap >= size))
+			continue;
+		const float d = da_item_depth(tap);
+		if (d >= 1.0f)
+			continue;
+		const float3 to = float3(float2(tap.x - at.x, at.y - tap.y) * da_item_view.z, (d - depth) * da_item_view.w);
+		const float far = length(to);
+		closed += saturate(dot(N, to) / max(far, 1e-4f) - 0.12f) * saturate(1.6f - far / reach);
+	}
+	return saturate(1.0f - closed * (1.5f / 12.0f));
+}
+
+float3 da_item_light(int2 at, float occlusion, float gain)
+{
+	const float3 albedo = da_item_albedo(at);
+	const float gloss = s_item_colour.Load(int3(at, 0)).a;
+	const float3 N = da_item_normal(at);
+	const float3 V = float3(0.0f, 0.0f, -1.0f);
+	const float nv = saturate(-N.z);
+
+	float metal = 0.0f;
+#ifdef GBUFFER_OPTIMIZATION
+	const float word = s_item_position.Load(int3(at, 0)).w;
+	metal = gbuf_unpack_set(word) * gbuf_unpack_metal(word);
+#endif
+	const float3 f0 = lerp((0.035f + 0.065f * gloss).xxx, albedo, metal);
+
+	const float key = saturate(dot(N, kKey)), rim = saturate(dot(N, kRim));
+	const float3 around = lerp(kFloor, kSky, N.y * 0.5f + 0.5f) + kFront * nv;
+	float3 c = albedo * (1.0f - metal) * (kKeyColour * key * lerp(1.0f, occlusion, 0.5f) + kRimColour * rim + around * occlusion);
+
+	// The gloss of the G-buffer is a smoothness (da_pbr.h); the highlight stays broad, as a picture this small needs it.
+	const float rough = clamp(1.0f - 0.8f * gloss, 0.3f, 1.0f);
+	const float a2 = rough * rough * rough * rough;
+	const float3 H = normalize(kKey + V);
+	const float nh = saturate(dot(N, H));
+	const float t = nh * nh * (a2 - 1.0f) + 1.0f;
+	const float lobe = a2 / (3.14159f * t * t) * 0.25f / lerp(rough, 1.0f, max(key, nv));
+	const float edge = pow(1.0f - nv, 5.0f);
+	const float3 fresnel = f0 + (max(gloss.xxx * 0.5f, f0) - f0) * edge;
+	const float3 R = reflect(-V, N);
+	const float3 room = lerp(kFloor * 0.6f, kSky * 1.5f, smoothstep(-0.25f, 0.75f, R.y));
+	c += (kKeyColour * (3.14159f * key * min(lobe, 4.0f)) + room * occlusion) * fresnel;
+
+	// The contour a dark thing keeps on a dark cell.
+	c += kRimColour * (0.10f * pow(1.0f - nv, 3.0f) * saturate(0.6f + N.y)) / gain;
+
+	// A soft shoulder: white stays a surface.
+	c *= gain;
+	return min(c, 0.6f) + 0.4f * (1.0f - exp(-max(c - 0.6f, 0.0f) / 0.4f));
+}
+
+float4 main(da_item_v2p I) : SV_Target
+{
+	const int2 corner = int2(I.hpos.xy) * DA_ITEM_SAMPLES;
+
+	int2 first = -1;
+	float nearest = 1.0f;
+	for (int i = 0; i < DA_ITEM_SAMPLES * DA_ITEM_SAMPLES; ++i)
+	{
+		const int2 at = corner + int2(i % DA_ITEM_SAMPLES, i / DA_ITEM_SAMPLES);
+		const float d = da_item_depth(at);
+		if (d < nearest)
+		{
+			nearest = d;
+			first = at;
+		}
+	}
+	if (nearest >= 1.0f)
+		return 0.0f;
+
+	const float occlusion = da_item_occlusion(first, nearest, da_item_normal(first));
+	float3 sum = 0.0f;
+	float hits = 0.0f;
+	for (int j = 0; j < DA_ITEM_SAMPLES * DA_ITEM_SAMPLES; ++j)
+	{
+		const int2 at = corner + int2(j % DA_ITEM_SAMPLES, j / DA_ITEM_SAMPLES);
+		if (da_item_depth(at) >= 1.0f)
+			continue;
+		sum += da_item_light(at, occlusion, I.gain);
+		hits += 1.0f;
+	}
+	return float4(sqrt(sum / hits), hits / float(DA_ITEM_SAMPLES * DA_ITEM_SAMPLES));
+}

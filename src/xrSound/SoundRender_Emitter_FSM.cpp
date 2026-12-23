@@ -290,6 +290,11 @@ IC void volume_lerp(float& c, float t, float s, float dt)
 
 bool CSoundRender_Emitter::update_culling(float dt)
 {
+    // What is too quiet to be worth a voice is told by the sound itself: the player's volume makes everything quieter
+    // alike and must not make sounds disappear.
+    const float slider = owner_data->s_type == st_Effect ? psSoundVEffects * psSoundVFactor : psSoundVMusic;
+    const bool muted = slider < EPS_S;
+
     if (b2D)
     {
         occluder_volume = 1.f;
@@ -308,12 +313,8 @@ bool CSoundRender_Emitter::update_culling(float dt)
         // Calc attenuated volume
         float att = p_source.min_distance / (psSoundRolloff * dist);
         clamp(att, 0.f, 1.f);
-        const float fade_scale =
-            bStopping || (att * p_source.base_volume * p_source.volume *
-                                 (owner_data->s_type == st_Effect ? psSoundVEffects * psSoundVFactor : psSoundVMusic) <
-                             psSoundCull) ?
-            -1.f :
-            1.f;
+        const bool quiet = muted || att * p_source.base_volume * p_source.volume < psSoundCull;
+        const float fade_scale = bStopping || quiet ? -1.f : 1.f;
         fade_volume += dt * 10.f * fade_scale;
 
         // Update occlusion
@@ -326,10 +327,8 @@ bool CSoundRender_Emitter::update_culling(float dt)
     clamp(fade_volume, 0.f, 1.f);
     // Update smoothing
     smooth_volume = .9f * smooth_volume +
-        .1f * (p_source.base_volume * p_source.volume *
-                  (owner_data->s_type == st_Effect ? psSoundVEffects * psSoundVFactor : psSoundVMusic) *
-                  occluder_volume * fade_volume);
-    if (smooth_volume < psSoundCull)
+        .1f * (p_source.base_volume * p_source.volume * slider * occluder_volume * fade_volume);
+    if (muted || smooth_volume < psSoundCull * slider)
         return FALSE; // allow volume to go up
     // Here we has enought "PRIORITY" to be soundable
     // If we are playing already, return OK

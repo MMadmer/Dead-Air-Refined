@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "blender_combine.h"
+#include "blender_da_local_exposure.h"
 #include "blender_da_ssr.h"
 
 namespace xray::render
@@ -106,6 +107,9 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", m_image);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1);
@@ -137,6 +141,9 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", m_image);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1);
@@ -167,6 +174,9 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", m_image);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1);
@@ -198,6 +208,9 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", m_image);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1);
@@ -274,6 +287,9 @@ void CBlender_combine_msaa::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", r2_RT_generic0);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1_r);
@@ -305,6 +321,9 @@ void CBlender_combine_msaa::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", r2_RT_generic0);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1_r);
@@ -335,6 +354,9 @@ void CBlender_combine_msaa::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", r2_RT_generic0);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1_r);
@@ -366,6 +388,9 @@ void CBlender_combine_msaa::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", r2_RT_generic0);
         C.r_dx11Texture("s_bloom", r2_RT_bloom1);
         C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
         C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
         C.r_dx11Texture("s_distort", r2_RT_generic1_r);

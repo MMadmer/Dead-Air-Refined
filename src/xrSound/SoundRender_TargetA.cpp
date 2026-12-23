@@ -160,7 +160,8 @@ void CSoundRender_TargetA::fill_parameters()
 
     float _gain = m_pEmitter->smooth_volume;
     clamp(_gain, EPS_S, 1.f);
-    if (!fsimilar(_gain, cache_gain, 0.01f))
+    // Relative, or a quiet sound fades in audible steps.
+    if (_abs(_gain - cache_gain) > 0.01f * _max(_gain, cache_gain))
     {
         cache_gain = _gain;
         A_CHK(alSourcef(pSource, AL_GAIN, _gain));

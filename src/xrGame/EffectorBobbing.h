@@ -35,6 +35,10 @@ public:
     ~CEffectorBobbing() override;
     bool ProcessCam(SCamEffectorInfo& info) override;
     void SetState(u32 st, bool limping, bool ZoomMode);
+
+    // The step the camera is in: a stride is 2 PI, a foot lands at 0 and at PI; the amplitude is 0 at a standstill.
+    float StepPhase() const { return m_phase; }
+    float StepAmplitude() const { return m_amplitude * fReminderFactor; }
 };
 
 #endif //_EFFECTOR_BOBBING_H

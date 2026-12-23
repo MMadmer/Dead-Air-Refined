@@ -54,6 +54,7 @@ struct CHWNativeCaps
     u32 waveLanesMax{};
     bool native16Bit{};
     bool asyncCompute{}; // jobs run on the compute queue
+    bool antiLag{}; // VK_AMD_anti_lag
 };
 
 class CHW

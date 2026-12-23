@@ -9,6 +9,7 @@
 // da_fog_common.h, common_functions.h tonemap/da_grade).
 
 #include "rt_geometry.hlsli"
+#include "da_torch_beam.h"
 
 struct RtShade
 {
@@ -164,13 +165,15 @@ float3 rt_sky_diffuse( float3 dir, RtShade s, TextureCube env0, TextureCube env1
 // ---- the lamps (raytracing.md 3.15) -----------------------------------------------------------------------
 
 // A lamp the rays' hits take (DaRtLight, da_rt_passes.cpp): world position and 1 / range^2, colour and kind (+1 a spot,
-// +2 carried by the player), the spot's world direction and the cosine of its half cone.
+// +2 carried by the player, +4 a torch's narrow beam, +8 its wide one), the spot's world direction and the cosine of its
+// half cone.
 struct RtLight
 {
 	float4	pos;
 	float4	color;
 	float4	dir;
 };
+bool rt_lamp_carried( RtLight L ) { return frac( L.color.w * 0.25f ) > 0.4f; }
 // The frame's most important lamps (da_rt_lamps_select) and whether the world cache of the traced light holds anything.
 struct RtLights
 {
@@ -190,7 +193,7 @@ float rt_lamp_att( float x2, float4 falloff )
 }
 
 // The diffuse light a lamp gives a point with no shadow, as the light volumes give it (lmodel.h plight_local: the
-// falloff, the cosine, LIGHT_MUL1; a spot's cone with a soft rim in place of its projector).
+// falloff, the cosine, LIGHT_MUL1; a torch's beam, another spot's cone with a soft rim in place of its projector).
 float3 rt_lamp_light( RtLight L, float3 p, float3 n, float4 falloff )
 {
 	const float3 to_lamp = L.pos.xyz - p;
@@ -203,7 +206,10 @@ float3 rt_lamp_light( RtLight L, float3 p, float3 n, float4 falloff )
 	[branch] if ( frac( L.color.w * 0.5f ) > 0.25f )
 	{
 		const float c = dot( -dir, L.dir.xyz );
-		k *= saturate( ( c - L.dir.w ) / max( 0.15f * ( 1.0f - L.dir.w ), 1e-3f ) );
+		[branch] if ( L.color.w > 3.5f )
+			k *= c > 0.0f ? da_torch_beam( L.color.w > 7.5f, 1.0f, c, L.dir.w ) : 0.0f;
+		else
+			k *= saturate( ( c - L.dir.w ) / max( 0.15f * ( 1.0f - L.dir.w ), 1e-3f ) );
 	}
 	return L.color.rgb * k;
 }

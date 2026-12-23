@@ -64,7 +64,13 @@ bool CUIInventoryUpgradeWnd::Init()
     m_ink_texture = uiXml.ReadAttrib("inking", 0, "texture");
 
     m_background = UIHelper::CreateStatic(uiXml, "background", this, false);
-    m_item = UIHelper::CreateStatic(uiXml, "item_static", this, false);
+    if (uiXml.NavigateToNode("item_static", 0))
+    {
+        m_item = xr_new<CUIItemIcon>("item_static");
+        m_item->SetAutoDelete(true);
+        AttachChild(m_item);
+        CUIXmlInit::InitStatic(uiXml, "item_static", 0, m_item);
+    }
     m_back = UIHelper::CreateNormalWindow(uiXml, "back", this, false);
     m_scheme_wnd = UIHelper::CreateNormalWindow(uiXml, "scheme", this);
 
@@ -123,6 +129,7 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
             texture_rect.rb.set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
             texture_rect.rb.add(texture_rect.lt);
             m_item->GetUIStaticItem().SetTextureRect(texture_rect);
+            m_item->SetItem(*m_inv_item);
             m_item->TextureOn();
             m_item->SetStretchTexture(true);
             Fvector2 v_r = Fvector2().set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);

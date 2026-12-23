@@ -78,12 +78,14 @@ void CDestroyablePhysicsObject::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
     IGameObject* who = HDS.who;
-    callback(GameObject::eHit)(lua_game_object(), HDS.power, HDS.dir, who->lua_game_object(), HDS.bone());
+    callback(GameObject::eHit)(lua_game_object(), HDS.power, HDS.dir, who ? who->lua_game_object() : nullptr, HDS.bone());
 
-    if (!hit_object_name.empty() && std::find(hit_object_name.begin(), hit_object_name.end(), who->Name()) == hit_object_name.end())
+    if (!hit_object_name.empty() && (!who || std::find(hit_object_name.begin(), hit_object_name.end(), who->Name()) == hit_object_name.end()))
         return;
 
-    HDS.power = CHitImmunity::AffectHit(HDS.power, HDS.hit_type);
+    // Props have no line for the second attack of a knife; creatures take it for a wound as well.
+    const ALife::EHitType immunity = HDS.hit_type == ALife::eHitTypeWound_2 ? ALife::eHitTypeWound : HDS.hit_type;
+    HDS.power = CHitImmunity::AffectHit(HDS.power, immunity);
     float hit_scale = 1.f, wound_scale = 1.f;
     CDamageManager::HitScale(HDS.bone(), hit_scale, wound_scale);
     HDS.power *= hit_scale;

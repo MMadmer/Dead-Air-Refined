@@ -60,13 +60,20 @@ bool da_streamline_dlssg();    // DLSS frame generation
 bool da_streamline_dlssg_next_start(); // it runs once the game is started with it chosen
 u32 da_streamline_dlssg_max(); // frames it can generate per rendered frame (1 = 2x, 5 = 6x), 0 = none
 bool da_streamline_hags();     // hardware-accelerated GPU scheduling is on for the adapter
+bool da_streamline_reflex();   // Reflex: the low latency mode, with boost
 
 // ---- frame generation (da_framegen_dlss_vk.cpp) -----------------------------------------------
 
 // The DLSS frame generation plugin in or out of Streamline. Only between two swap chains: it takes over the ones
 // made while it is loaded. False: it could not be done.
 bool da_streamline_dlssg_load(bool loaded);
-// Reflex low-latency mode: on while DLSS frame generation runs. `refreshRate`: of the display
-// (da_streamline_vsync_limit; 0: unknown).
-void da_streamline_low_latency(bool on, u32 refreshRate = 0);
+// While DLSS frame generation runs it needs Reflex's low latency mode, whatever the player chose. `refreshRate`: of
+// the display (da_streamline_vsync_limit; 0: unknown).
+void da_streamline_dlssg_pacing(bool on, u32 refreshRate = 0);
+
+// ---- the low latency mode (da_low_latency.cpp) -------------------------------------------------
+
+// The player's choice for Reflex, taken over as the next frame starts. Switching it touches neither the swap chain
+// nor the device: the plugin and what the device needs for it are there from the start of the game.
+void da_streamline_low_latency(bool on, bool boost);
 } // namespace xray::render

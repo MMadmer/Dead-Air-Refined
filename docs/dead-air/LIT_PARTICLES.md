@@ -25,7 +25,8 @@ the blend.
 - **Sky:** the irradiance cubes `env_s0/1` looked up and to the side, tinted and squared as `hmodel.h` does.
 - **Ambient:** the weather's ambient at the scene's scale.
 - **Local lights:** the frame's eight nearest lights (by the near side of their spheres, within 80 m of the eye),
-  taken as the lights are rendered: the stock attenuation, spots with their cone.
+  taken as the lights are rendered: the stock attenuation, a torch with its beam (`LIGHT_VOLUMES.md`, section 7), other
+  spots with their cone.
 - Through the scene's exposure (`s_tonemap`) and the tone curve's shoulder at its white point, relative to a white
   surface at the exposure's white - the light the effects were authored for - and capped at 1.5.
 

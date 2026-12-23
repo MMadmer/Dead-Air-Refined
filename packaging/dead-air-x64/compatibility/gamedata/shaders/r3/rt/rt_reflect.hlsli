@@ -53,7 +53,7 @@ float rf_lamp_visible( float3 p, float3 n, RtLight L, float cone )
 	ray.TMin = 0.02f;
 	ray.TMax = max( dist - 0.15f, 0.03f );
 	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
-	q.TraceRayInline( rt_scene, RAY_FLAG_NONE, L.color.w >= 1.5f ? RT_RAYS_SHADOW_LAMP_CARRIED : RT_RAYS_SHADOW, ray );
+	q.TraceRayInline( rt_scene, RAY_FLAG_NONE, rt_lamp_carried( L ) ? RT_RAYS_SHADOW_LAMP_CARRIED : RT_RAYS_SHADOW, ray );
 	while ( q.Proceed() )
 	{
 		if ( q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE &&

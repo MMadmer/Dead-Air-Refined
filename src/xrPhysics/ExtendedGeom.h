@@ -92,8 +92,10 @@ public:
 
     void Call(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
     {
-        for (CObjectContactCallback* i = this; i; i = i->next)
+        // A callback may remove itself from the list.
+        for (CObjectContactCallback *i = this, *following; i; i = following)
         {
+            following = i->next;
             VERIFY(i->callback);
             i->callback(do_colide, bo1, c, material_1, material_2);
         }

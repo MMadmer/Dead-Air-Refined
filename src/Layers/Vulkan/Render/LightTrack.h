@@ -10,6 +10,15 @@ const float lt_inc = 4.f;
 const float lt_dec = 2.f;
 const int lt_hemisamples = 26;
 
+// The rain as the objects under it take it (da_wet_model.h).
+struct SRainOnObjects
+{
+    float rate; // falling now, 0..1
+    float soaked; // what stood in it all along holds
+    bool held; // soaked is given, not grown (r__puddles_force, the effect switched off)
+};
+SRainOnObjects da_rain_on_objects();
+
 class CROS_impl : public IRender_ObjectSpecific
 {
 public:
@@ -76,6 +85,9 @@ private:
     Fvector last_position;
     s32 ticks_to_update;
     s32 sky_rays_uptodate;
+
+    float wet; // the rain on the object, 0..1
+    float wet_time; // when it was last brought up to date, below 0 never
 public:
     virtual void force_mode(u32 mode) { MODE = mode; };
     virtual float get_luminocity()
@@ -112,6 +124,13 @@ public:
         return approximate;
     }
 
+    ICF float get_wet()
+    {
+        if (dwFrameSmooth != Device.dwFrame)
+            update_smooth();
+        return wet;
+    }
+
     const float* get_hemi_cube()
     {
         if (dwFrameSmooth != Device.dwFrame)
@@ -132,6 +151,9 @@ private:
 
     // Calculates sky part of ambient occlusion
     void calc_sky_hemi_value(Fvector& position, IGameObject* _object);
+
+    // Soaks the object where the sky is open over it and dries it
+    void update_wetness();
 
     // prepares static or hemisphere lights for ambient occlusion calculations
     void prepare_lights(Fvector& position, IRenderable* O);

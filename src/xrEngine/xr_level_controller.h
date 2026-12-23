@@ -192,6 +192,17 @@ enum EGameActions : u32
     kWPN_8,
     // the debug menu (xrGame/ui/UIDebugMenuWnd.h), after the numbered ones scripts and addons know
     kDEBUG_MENU,
+
+    kWEAPON_WHEEL, // held: the wheel of weapons and devices; tapped: the weapon before this one
+
+    // What a gamepad's buttons do while the player aims, over their other actions:
+    kAIM_LEAN_LEFT,
+    kAIM_LEAN_RIGHT,
+    kAIM_ZOOM_IN,
+    kAIM_ZOOM_OUT,
+    kAIM_FIREMODE,
+    kAIM_WPN_FUNC,
+    kAIM_WPN_NEXT,
     kLASTACTION,
     kNOTBINDED
 };
@@ -206,6 +217,7 @@ enum class EKeyContext
     UI, // UI overall
     PDA,
     Talk,
+    Aim, // a gamepad's while the player looks down the sights
 };
 
 constexpr char GAME_ACTION_MARK = 27; // escape symbol
@@ -255,6 +267,9 @@ int GetActionDik(EGameActions action_id, int idx = -1);
 EGameActions GetBindedAction(int dik, EKeyContext context = EKeyContext::Undefined);
 
 pcstr GetActionBinding(EGameActions action);
+
+// The game's action behind one of the aiming context, any other as it is.
+EGameActions PlainAction(EGameActions action);
 
 template <typename Invocable>
 void ForAllActionKeys(EGameActions action_id, Invocable&& invocable)

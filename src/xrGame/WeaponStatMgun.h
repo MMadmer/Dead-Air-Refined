@@ -89,6 +89,8 @@ public:
     bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
 
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
+    void GamepadTurn(const ControllerAxisState& stick);
+    CGamepadLook m_gamepad_look;
 
     void OnMouseMove(int x, int y) override;
 

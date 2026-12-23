@@ -275,6 +275,19 @@ void CScriptXmlInit::script_register(lua_State* luaState)
                 _attach_child(pWnd, parent);
                 return pWnd;
             })
+            .def("NodeExist", +[](CScriptXmlInit* self, pcstr path) { return self->m_xml.NavigateToNode(path, 0) != nullptr; })
+            // The same for the action's button of the gamepad, shown as its sign.
+            .def("InitPadBind", +[](CScriptXmlInit* self, pcstr path, CUIWindow* parent, pcstr action) -> CUIStatic*
+            {
+                if (!action || !ActionNameToPtr(action, true) || !path)
+                    return nullptr;
+                CUIEditKeyBind* pWnd = xr_new<CUIEditKeyBind>(false, true);
+                CUIXmlInit::InitStatic(self->m_xml, path, 0, pWnd);
+                pWnd->InitKeyBind(pWnd->GetWndPos(), pWnd->GetWndSize());
+                pWnd->AssignProps(action, "key_binding");
+                _attach_child(pWnd, parent);
+                return pWnd;
+            })
             .def("InitMMShniaga", &CScriptXmlInit::InitMMShniaga)
             .def("InitScrollView", &CScriptXmlInit::InitScrollView)
             .def("InitList", &CScriptXmlInit::InitListWnd)

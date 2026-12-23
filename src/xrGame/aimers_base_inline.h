@@ -17,6 +17,8 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
 
     u16 const root_bone_id = m_kinematics.LL_GetBoneRoot();
     CBoneInstance& root_bone = m_kinematics.LL_GetBoneInstance(root_bone_id);
+    const auto callback_type = root_bone.callback_type();
+    const auto callback_overwrite = root_bone.callback_overwrite();
     BoneCallback callback = root_bone.callback();
     void* callback_params = root_bone.callback_param();
 
@@ -69,7 +71,7 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
     for (u16 i = 0; i < MAX_PARTS; ++i)
         m_animated.LL_CloseCycle(i, channel_mask);
 
-    root_bone.set_callback(bctCustom, callback, callback_params);
+    root_bone.set_callback(callback_type, callback, callback_params, callback_overwrite);
 }
 
 #endif // #ifndef AIMERS_BASE_INLINE_H_INCLUDED

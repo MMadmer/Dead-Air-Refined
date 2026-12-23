@@ -20,10 +20,7 @@ limitations under the License.
 #include "Windows/UIWindow.h"
 #include "Cursor/UICursor.h"
 
-#include "xrCore/buffer_vector.h"
 #include "xrEngine/editor_helper.h"
-
-#include <array>
 
 namespace
 {
@@ -45,50 +42,20 @@ constexpr cpcstr short_direction(FocusDirection direction)
     return "";
 }
 
-std::array<FocusDirection, 3> allowed_directions(FocusDirection direction)
+Fvector2 unit_vector(FocusDirection direction)
 {
+    constexpr float d = 0.7071068f;
     switch (direction)
     {
-    case FocusDirection::Up:
-        return { FocusDirection::UpperLeft, FocusDirection::Up, FocusDirection::UpperRight };
-
-    default:
-    case FocusDirection::Same:
-        // Normally, you should not request same direction.
-        VERIFY(false);
-
-        // Down would be the most natural default direction
-        // With the semantical meaning "enter into something"
-        [[fallthrough]];
-
-    case FocusDirection::Down:
-        return { FocusDirection::LowerLeft, FocusDirection::Down, FocusDirection::LowerRight };
-
-    case FocusDirection::Left:
-        return { FocusDirection::UpperLeft, FocusDirection::Left, FocusDirection::LowerLeft };
-
-    case FocusDirection::Right:
-        return { FocusDirection::UpperRight, FocusDirection::Right, FocusDirection::LowerRight };
-
-    case FocusDirection::UpperLeft:
-        return { FocusDirection::Up, FocusDirection::UpperLeft, FocusDirection::Left };
-
-    case FocusDirection::UpperRight:
-        return { FocusDirection::Up, FocusDirection::UpperRight, FocusDirection::Right };
-
-    case FocusDirection::LowerLeft:
-        return { FocusDirection::Left, FocusDirection::LowerLeft, FocusDirection::Down };
-
-    case FocusDirection::LowerRight:
-        return { FocusDirection::Right, FocusDirection::LowerRight, FocusDirection::Down };
-    } // switch (direction)
-}
-
-float get_distance(const Fvector2& a, const Fvector2& b)
-{
-    Fvector2 c;
-    c.sub(b, a);
-    return c.dotproduct(c);
+    case FocusDirection::Up:         return { 0.f, -1.f };
+    case FocusDirection::Left:       return { -1.f, 0.f };
+    case FocusDirection::Right:      return { 1.f, 0.f };
+    case FocusDirection::UpperLeft:  return { -d, -d };
+    case FocusDirection::UpperRight: return { d, -d };
+    case FocusDirection::LowerLeft:  return { -d, d };
+    case FocusDirection::LowerRight: return { d, d };
+    default:                         return { 0.f, 1.f };
+    }
 }
 
 FocusDirection get_focus_direction(const Fvector2& a, const Fvector2& b)
@@ -179,35 +146,37 @@ bool CUIFocusSystem::IsNonValuable(const CUIWindow* focusable) const
 
 void CUIFocusSystem::Update(const CUIWindow* root)
 {
-    // temp vector allows to prevent calling for IsFocusValuable twice.
-    buffer_vector<const CUIWindow*> temp{ xr_alloca(sizeof(CUIWindow*) * m_valuable.size()), m_valuable.size() };
-
-    for (auto it = m_valuable.begin(); it != m_valuable.end(); ++it)
+    // Those that change sides wait at the end of the other list, past the part this pass looks at.
+    const auto old_valuable = m_valuable.size();
+    for (auto it = m_non_valuable.begin(); it != m_non_valuable.end();)
     {
+        const auto next = std::next(it);
         if ((*it)->IsFocusValuable(root, m_focus_locker))
-            continue;
-        temp.push_back(*it);
-        it = m_valuable.erase(it);
-
-        if (*it == m_current_focused)
-            m_current_focused = nullptr;
+            m_valuable.splice(m_valuable.end(), m_non_valuable, it);
+        it = next;
     }
 
-    for (auto it = m_non_valuable.begin(); it != m_non_valuable.end(); ++it)
+    auto it = m_valuable.begin();
+    for (size_t i = 0; i < old_valuable; ++i)
     {
+        const auto next = std::next(it);
         if (!(*it)->IsFocusValuable(root, m_focus_locker))
-            continue;
-        m_valuable.emplace_back(*it);
-        it = m_non_valuable.erase(it);
+        {
+            if (*it == m_current_focused)
+                m_current_focused = nullptr;
+            m_non_valuable.splice(m_non_valuable.end(), m_valuable, it);
+        }
+        it = next;
     }
-
-    for (const auto window : temp)
-        m_non_valuable.emplace_back(window);
-
-    // no need to clear temp vector, it's stack allocated.
 
     if (m_current_focused && !m_current_focused->CursorOverWindow())
         m_current_focused = nullptr;
+}
+
+const CUIWindow* CUIFocusSystem::Hovered() const
+{
+    const auto it = std::find_if(m_valuable.begin(), m_valuable.end(), [](const CUIWindow* w) { return w->CursorOverWindow(); });
+    return it != m_valuable.end() ? *it : nullptr;
 }
 
 void CUIFocusSystem::SetFocused(const CUIWindow* window)
@@ -216,41 +185,48 @@ void CUIFocusSystem::SetFocused(const CUIWindow* window)
     UI().GetUICursor().WarpToWindow(window);
 }
 
+// The first is what lies ahead: nearer along the way counts, and to a side of it counts three times. A window the
+// straight line crosses is not aside at all, however wide it is. The second, for want of one ahead, is anything on
+// that side.
 std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestFocusable(const Fvector2& from, FocusDirection direction) const
 {
-    const CUIWindow* closest  = nullptr;
-    const CUIWindow* closest2 = nullptr;
-    float min_distance  = type_max<float>;
-    float min_distance2 = type_max<float>;
+    const CUIWindow* ahead{};
+    const CUIWindow* aside{};
+    float ahead_cost = type_max<float>;
+    float aside_cost = type_max<float>;
 
-    const auto [dir1, mainDir, dir2] = allowed_directions(direction);
+    const Fvector2 way = unit_vector(direction);
+    const bool straight = fis_zero(way.x) || fis_zero(way.y);
 
-    for (const auto& window : m_valuable)
+    for (const CUIWindow* window : m_valuable)
     {
-        const auto to_pos = window->GetAbsoluteCenterPos();
+        if (window == m_current_focused)
+            continue;
 
-        const auto dist = get_distance(from, to_pos);
-        const auto dir  = get_focus_direction(from, to_pos);
+        Frect rect;
+        window->GetAbsoluteRect(rect);
+        const Fvector2 centre = { (rect.x1 + rect.x2) * 0.5f, (rect.y1 + rect.y2) * 0.5f };
+        const Fvector2 delta = { centre.x - from.x, centre.y - from.y };
+        const float along = delta.dotproduct(way);
+        if (along < 1.f)
+            continue;
 
-        if (dist < min_distance && dir == mainDir)
+        float across = _abs(delta.x * way.y - delta.y * way.x);
+        if (straight)
+            across = _max(across - (fis_zero(way.x) ? rect.width() : rect.height()) * 0.5f, 0.f);
+
+        const float cost = along + across * 3.f;
+        const bool is_ahead = across <= along;
+        if (float& best = is_ahead ? ahead_cost : aside_cost; cost < best)
         {
-            min_distance = dist;
-            closest = window;
-        }
-        if (dist < min_distance2 && (dir == dir1 || dir == dir2))
-        {
-            min_distance2 = dist;
-            closest2 = window;
+            best = cost;
+            (is_ahead ? ahead : aside) = window;
         }
     }
 
     // We hold const pointers to guarantee that we don't do anything.
     // But the caller can do anything.
-    return
-    {
-        const_cast<CUIWindow*>(closest),
-        const_cast<CUIWindow*>(closest2)
-    };
+    return { const_cast<CUIWindow*>(ahead), const_cast<CUIWindow*>(aside) };
 }
 
 bool CUIFocusSystem::FillDebugTree(const CUIDebugState& debugState)

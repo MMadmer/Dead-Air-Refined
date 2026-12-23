@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "MainMenu.h"
+#include "da_gamepad_feedback.h"
 #include "xms_menu_world.h"
 #include "ui/UIDialogWnd.h"
 #include "ui/UIBugReportWnd.h"
@@ -143,6 +144,7 @@ void CMainMenu::Activate(bool bActivate)
 
     if (bActivate)
     {
+        GamepadFeel::Rest();
         b_shniaganeed_pp = true;
         Device.Pause(TRUE, FALSE, TRUE, "mm_activate1");
         m_Flags.set(flActive | flNeedChangeCapture, TRUE);
@@ -480,6 +482,12 @@ void CMainMenu::IR_OnControllerHold(int dik, const ControllerAxisState& state)
         return;
     }
     CDialogHolder::IR_UIOnControllerHold(dik, state);
+}
+
+void CMainMenu::IR_OnControllerTouch(Fvector2 move)
+{
+    if (IsActive())
+        CDialogHolder::IR_UIOnControllerTouch(move);
 }
 
 bool CMainMenu::OnRenderPPUI_query()

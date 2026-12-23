@@ -464,6 +464,7 @@ public:
 
     ICF void apply_object(CBackend& cmd_list, IRenderable* O)
     {
+        cmd_list.o_wet = 0.f;
         if (!O || !O->renderable_ROS())
             return;
 
@@ -471,6 +472,7 @@ public:
         LT.update_smooth(O);
         cmd_list.o_hemi = 0.75f * LT.get_hemi();
         cmd_list.o_sun = 0.75f * LT.get_sun();
+        cmd_list.o_wet = LT.get_wet();
         CopyMemory(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
     }
 

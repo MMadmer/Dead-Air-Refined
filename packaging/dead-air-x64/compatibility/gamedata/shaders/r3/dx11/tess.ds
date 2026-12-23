@@ -56,6 +56,9 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 	// Motion vector: the flat triangle's clip positions; the displacement is left out.
 	output.hpos_cur	= bp[0].hpos_cur*w + bp[1].hpos_cur*v + bp[2].hpos_cur*u;
 	output.hpos_prev	= bp[0].hpos_prev*w + bp[1].hpos_prev*v + bp[2].hpos_prev*u;
+#ifdef DA_MODEL_WET
+	output.bind		= bp[0].bind*w + bp[1].bind*v + bp[2].bind*u;
+#endif
 
 #if TESS_PN
 	float3 N[3] =

@@ -4,6 +4,7 @@
 #include "Cursor/UICursor.h"
 #include "xrEngine/xr_input.h"
 #include "Windows/UIWindow.h"
+#include "Static/UIPadGlyph.h"
 #include "Static/UIShapeStyle.h"
 
 #define PUSH_OFFSET_RIGHT 1
@@ -125,6 +126,25 @@ void CUIButton::ApplySkinTextColor(bool restore)
         TextItemControl()->SetTextColor(skin->text[look]);
     else if (restore)
         TextItemControl()->SetTextColor(m_skinTextBase);
+}
+
+void CUIButton::Draw()
+{
+    inherited::Draw();
+    if (!UIPadGlyph::InUse() || !m_bIsEnabled || GetWidth() < GetHeight() * 2.5f)
+        return;
+
+    for (const auto [accelerator, isKey] : m_accelerators)
+    {
+        if (isKey || accelerator == -1)
+            continue;
+        const float size = std::clamp(GetHeight() * 0.72f, 14.f, 26.f);
+        Frect rect;
+        GetAbsoluteRect(rect);
+        if (UIPadGlyph::Draw(GetActionDik(EGameActions(accelerator), 2),
+                { rect.x2 - size * 0.8f * UI().get_current_kx(), (rect.y1 + rect.y2) * 0.5f }, size))
+            break;
+    }
 }
 
 void CUIButton::DrawTexture()

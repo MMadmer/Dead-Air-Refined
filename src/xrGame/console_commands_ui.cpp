@@ -13,6 +13,7 @@
 #include "GameUI.h"
 #include "ui/UIActorMenu.h"
 #include "ui/UIActorMenuHotkeys.h"
+#include "ui/UIItemPicture.h"
 #include "ui/UIUpdateWnd.h"
 #include "ui/UIMajorUpdateWnd.h"
 #include "ui/UIContentWnd.h"
@@ -20,6 +21,7 @@
 #include "ui/UILoadingScreen.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/da_media.h"
+#include <SDL3/SDL.h>
 #include "MainMenu.h"
 #include "ui/UIDialogWnd.h"
 #include "xrUICore/Static/UIShape.h"
@@ -547,6 +549,67 @@ public:
 
     void Save(IWriter*) override {}
 };
+
+// dar_pad connect [xbox|playstation|nintendo] | disconnect | <button> 0|1 | <axis> <-1..1>: a gamepad that is not
+// there. The names are SDL's: a, b, x, y, back, start, leftshoulder, dpup, leftx, righttrigger...
+class CCC_DarPad final : public IConsole_Command
+{
+    static inline SDL_Joystick* s_pad{};
+
+public:
+    CCC_DarPad(pcstr name) : IConsole_Command(name) {}
+
+    void Execute(pcstr args) override
+    {
+        string64 what = "", value = "";
+        sscanf_s(args, "%63s %63s", what, u32(sizeof(what)), value, u32(sizeof(value)));
+
+        if (xr_strcmp(what, "connect") == 0 || xr_strcmp(what, "disconnect") == 0)
+        {
+            if (s_pad)
+            {
+                const SDL_JoystickID id = SDL_GetJoystickID(s_pad);
+                SDL_CloseJoystick(std::exchange(s_pad, nullptr));
+                SDL_DetachVirtualJoystick(id);
+            }
+            if (what[0] == 'd')
+                return;
+
+            SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+            SDL_VirtualJoystickDesc desc;
+            SDL_INIT_INTERFACE(&desc);
+            desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+            desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+            desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+            const bool ps = value[0] == 'p', nx = value[0] == 'n';
+            desc.vendor_id = ps ? 0x054c : nx ? 0x057e : 0x045e;
+            desc.product_id = ps ? 0x0ce6 : nx ? 0x2009 : 0x0b12;
+            desc.name = "Virtual gamepad";
+            const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+            s_pad = id ? SDL_OpenJoystick(id) : nullptr;
+            Msg("* dar_pad: %s", s_pad ? "connected" : SDL_GetError());
+            // A trigger rests at the end of its axis, not in the middle.
+            for (const int axis : { SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER })
+                SDL_SetJoystickVirtualAxis(s_pad, axis, SDL_JOYSTICK_AXIS_MIN);
+            return;
+        }
+
+        const auto button = SDL_GetGamepadButtonFromString(what);
+        const auto axis = SDL_GetGamepadAxisFromString(what);
+        if (!s_pad || button == SDL_GAMEPAD_BUTTON_INVALID && axis == SDL_GAMEPAD_AXIS_INVALID)
+            Msg("! dar_pad connect [xbox|playstation|nintendo] | disconnect | <button> 0|1 | <axis> <-1..1>");
+        else if (button != SDL_GAMEPAD_BUTTON_INVALID)
+            SDL_SetJoystickVirtualButton(s_pad, button, atoi(value) != 0);
+        else
+        {
+            const float push = clampr(float(atof(value)), -1.f, 1.f);
+            const bool trigger = axis >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+            SDL_SetJoystickVirtualAxis(s_pad, axis, Sint16((trigger ? push * 2.f - 1.f : push) * 32767.f));
+        }
+    }
+
+    void Save(IWriter*) override {}
+};
 } // namespace
 
 // the order of the actor menu's item grids (UIActorMenuTools.h, EInventorySort)
@@ -622,7 +685,9 @@ void register_ui_console_commands()
     CMD1(CCC_DarUiMedia, "dar_ui_media");
     CMD1(CCC_DarUiCursorItem, "dar_ui_cursor_item");
     CMD1(CCC_DarUiKey, "dar_ui_key");
+    CMD1(CCC_DarPad, "dar_pad");
     CMD4(CCC_Integer, "ui_inv_hotkeys", (int*)&g_inventory_hotkeys_panel, 0, 1);
+    CMD4(CCC_Integer, "ui_icons_3d", &g_ui_icons_3d, 0, 1);
     CMD1(CCC_DarUiColors, "dar_ui_colors");
     CMD2(CCC_UIColorSeed, "ui_color_main", "main");
     CMD2(CCC_UIColorSeed, "ui_color_accent", "accent");

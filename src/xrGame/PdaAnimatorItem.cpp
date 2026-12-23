@@ -13,6 +13,7 @@
 #include "GameUI.h"
 #include "player_hud.h"
 #include "ui/UIPdaWnd.h"
+#include "xrUICore/Static/UIPadGlyph.h"
 
 void CPdaAnimatorItem::attach_ui()
 {
@@ -50,6 +51,8 @@ void CPdaAnimatorItem::OnStateSwitch(u32 S, u32 oldState)
         m_oneshot_playing = false;
         m_torch_nv_valid = false;
         m_want_focus = false;
+        // Opened with a gamepad, the device comes to the face: its pages are turned by the same buttons as the game's.
+        m_pad_focus = UIPadGlyph::InUse();
         attach_ui();
         break;
     case eHiding:
@@ -342,6 +345,11 @@ void CPdaAnimatorItem::UpdateCL()
         OnZoomOut();
 
     const bool idle_ready = GetState() == eIdle && !IsPending();
+    if (m_pad_focus && idle_ready)
+    {
+        m_pad_focus = false;
+        Action(kWPN_ZOOM, CMD_START);
+    }
 
     // Joystick: in the focused stage the cursor motion drives the thumb. Re-enter idle on
     // a direction change; the quantizer itself rate-limits to the configured period.

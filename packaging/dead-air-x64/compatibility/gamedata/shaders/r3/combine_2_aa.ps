@@ -13,6 +13,8 @@ uniform float4		screen_res;
 #include "da_mblur.h"
 #include "da_bloom.h"
 #include "da_menu_blur.h"
+#include "da_local_exposure.h"
+#include "da_night_vision.h"
 
 uniform float4 		e_barrier;	// x=norm(.8f), y=depth(.1f), z=clr
 uniform float4 		e_weights;	// x=norm, y=depth, z=clr
@@ -122,6 +124,7 @@ float4 main ( p_aa_AA I ) : SV_Target
 	const int uw_tier = da_uw_tier();
 	[branch] if ( uw > 0.0h && uw_tier >= 3 )
 		center += da_uw_warp( center, uw );
+	center = da_nv_uv(center);
 
 	// dc.xyz is the view-space position, so its length is the path the light actually took -
 	// not dc.z, which is only the view-axis depth. Sky and anything else with no g-buffer
@@ -162,7 +165,13 @@ float4 main ( p_aa_AA I ) : SV_Target
 		glow = da_uw_medium( glow, uw_dist, uw, uw_tier );
 	}
 
-	float4	out_c	= float4( final + glow, 1.0h );
+	final = da_local_exposure( final, center );
+	[branch] if ( da_nv0.x > 0.0f )
+		final = da_night_vision( final, glow, I.Tex0 );
+	else
+		final += glow;
+
+	float4	out_c	= float4( final, 1.0h );
 
 	// The water on the visor. Carried here as well as in combine_2_naa, and this is the second
 	// time that has had to be said in this file: the post stack lived in the non-AA one alone,

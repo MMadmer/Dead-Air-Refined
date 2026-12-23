@@ -6,9 +6,11 @@
 // (coverage in alpha), the normal <name>_n (X along +U, Y along +V down the picture, Z rebuilt) and the surface
 // <name>_rma (roughness, metalness, ambient occlusion, height). The roughness and the metalness reach the G-buffer
 // as such (da_pbr.h). DA_PBR_AREF (deffer_pbr_aref.ps) tests the coverage.
+#define DA_MODEL_WET	// the bind pose from deffer_model_bump.vs
 #include "common.h"
 #include "lmodel.h"
 #include "da_fade.h"	// the dithered fade across the draw distance
+#include "da_wet_model.h"	// the rain on a model
 
 Texture2D s_pbr_n;
 Texture2D s_pbr_rma;
@@ -17,18 +19,19 @@ f_deffer main( p_bumped I, float4 hpos : SV_Position )
 {
 	da_fade_clip( I.hpos_cur );
 
-	const float4 base = s_base.Sample( smp_base, I.tcdh.xy );
+	float4 base = s_base.Sample( smp_base, I.tcdh.xy );
 #ifdef DA_PBR_AREF
 	clip( base.a - def_aref );
 #endif
 	const float2 nxy = s_pbr_n.Sample( smp_base, I.tcdh.xy ).rg * 2.0f - 1.0f;
 	const float3 Nt = float3( nxy, sqrt( saturate( 1.0f - dot( nxy, nxy ) ) ) );
 	const float4 rma = s_pbr_rma.Sample( smp_base, I.tcdh.xy );
-	const float3 Ne = normalize( mul( float3x3( I.M1, I.M2, I.M3 ), Nt ) );
+	float3 Ne = normalize( mul( float3x3( I.M1, I.M2, I.M3 ), Nt ) );
 
 	// The set's occlusion darkens what the sky lights, as the stock models' hemi term does.
 	const float h = I.position.w * rma.b;
-	const float gloss = da_pbr_gloss( rma.r );
+	float gloss = da_pbr_gloss( rma.r );
+	da_wet_model( I.bind, I.position.xyz, saturate( rma.r * 1.4f - 0.4f ) * ( 1.0f - rma.g ), base.rgb, gloss, Ne );
 	da_gbuf_set = 1u;
 	da_gbuf_metal = da_pbr_metal_bit( rma.g, hpos.xy );
 	f_deffer O = pack_gbuffer(

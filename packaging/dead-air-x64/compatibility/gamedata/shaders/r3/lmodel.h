@@ -9,7 +9,7 @@
 
 // The light model of the base tree (configs\shaders\r3\lmodel.h) with the materials above the stock range
 // (docs/dead-air/GRASS.md, SNOW.md): codes 27-30 are two-sided foliage, which samples the Oren-Nayar slice
-// of s_material and adds the transmission of sunlight through the blade (UE TwoSidedFoliage: a wrapped
+// of s_material and adds the transmission of the light through the blade (UE TwoSidedFoliage: a wrapped
 // back term with a fixed GGX lobe around the light direction); code 31 is snow, whose term
 // da_snow_light.h owns. Every stock material keeps its own slice and its stock result.
 
@@ -74,7 +74,7 @@ float da_spec_ggx(float gloss, float3 N, float3 V, float3 L)
 	const float Vis = 1.0f / (4.0f * (nv * (1.0f - a2) + a2) * (nl * (1.0f - a2) + a2));
 	const float f0 = da_spec_f0(gloss);
 	const float F = f0 + (saturate(50.0f * f0) - f0) * da_pow5(1.0f - lh);
-	return D * Vis * F * nl;
+	return D * Vis * F * nl + da_wet_glint(da_spec_aa_a2, nh, nv, nl, lh);
 }
 
 // Transmission tint: light through a grass blade is warmer than the light on it (combine multiplies by
@@ -91,7 +91,7 @@ float	da_foliage_fresnel	(float3 V, float3 H)
 }
 
 
-// The sun's transmission through a blade of material m (UE TwoSidedBxDF): zero unless m is foliage.
+// The transmission of a light through a blade of material m (UE TwoSidedBxDF): zero unless m is foliage.
 float3	da_foliage_transmission	(float m, float3 N, float3 V, float3 L)
 {
 	[branch] if (!da_is_foliage(m))
@@ -153,6 +153,7 @@ float4 plight_local( float m, float3 pnt, float3 normal, float3 light_position, 
   	float4 ret = (att*light*LIGHT_MUL1+att*float4(light.www*(Ldynamic_color.xyz*2),light.w)*Ldynamic_color.w/2*LIGHT_MUL2);
 
 	ret.rgb = Vibrance(ret.rgb,2);
+	ret.rgb += att*da_foliage_transmission(m, N, V, L);
 
 	return ret;
 }

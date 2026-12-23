@@ -709,6 +709,7 @@ CRenderTarget::CRenderTarget()
         }
         f_bloom_factor = 0.5f;
         da_bloom_create();
+        da_local_exposure_create();
         da_mblur_create();
     }
 

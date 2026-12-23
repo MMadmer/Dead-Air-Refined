@@ -74,6 +74,9 @@ p_bumped main( InputPatch<p_bumped, 3> ip,
 #endif
 	ouput.hpos_cur	= ip[i].hpos_cur;
 	ouput.hpos_prev	= ip[i].hpos_prev;
+#ifdef DA_MODEL_WET
+	ouput.bind		= ip[i].bind;
+#endif
 	
     return ouput;
 }

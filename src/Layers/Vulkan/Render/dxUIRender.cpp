@@ -2,6 +2,7 @@
 #include "dxUIRender.h"
 
 #include "dxUIShader.h"
+#include "da_item_pictures.h"
 #include "xrEngine/da_media.h"
 
 namespace xray::render
@@ -160,6 +161,29 @@ void dxUIRender::SetShapeParams(const Fvector4& box, const Fvector4& line, const
     m_shapeLine = line;
     m_shapeMode = mode;
     m_shapePending = true;
+}
+
+bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
+{
+    const u32 w = u32(std::max(rect.width(), 0)), h = u32(std::max(rect.height(), 0));
+    const ref_shader* shader = upright ? da_item_picture(model, h, w) : da_item_picture(model, w, h);
+    if (!shader)
+        return false;
+
+    // Clockwise from the left top, and the picture's corner at each; the interface's vertex shader adds the half pixel back.
+    const float x0 = float(rect.x1) - 0.5f, y0 = float(rect.y1) - 0.5f;
+    const float x1 = float(rect.x2) - 0.5f, y1 = float(rect.y2) - 0.5f;
+    const Fvector2 at[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    const Fvector2 uv[4] = {{0.f, 0.f}, {1.f, 0.f}, {1.f, 1.f}, {0.f, 1.f}};
+    RCache.set_Shader(shader->_get());
+    StartPrimitive(6, ptTriList, pttTL);
+    for (const u32 corner : {0u, 1u, 2u, 0u, 2u, 3u})
+    {
+        const Fvector2& t = uv[upright ? (corner + 1) % 4 : corner];
+        PushPoint(at[corner].x, at[corner].y, 0.f, color, t.x, t.y);
+    }
+    FlushPrimitive();
+    return true;
 }
 
 void dxUIRender::CacheSetXformWorld(const Fmatrix& M) { RCache.set_xform_world(M); }

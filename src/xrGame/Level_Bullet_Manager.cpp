@@ -94,6 +94,7 @@ CBulletManager::~CBulletManager()
 {
     m_Bullets.clear();
     m_WhineSounds.clear();
+    m_RicochetSounds.clear();
     m_Events.clear();
 }
 
@@ -129,6 +130,15 @@ void CBulletManager::Load()
         m_WhineSounds.back().create(_GetItem(whine_sounds, k, tmp), st_Effect, sg_SourceType);
     }
 
+    // The configs of the game name none; a mod may bring its own list or an empty one.
+    LPCSTR ricochet_sounds = READ_IF_EXISTS(pSettings, r_string, bullet_manager_sect, "ricochet_sounds",
+        "dead_air_x64\\ricochet\\ricochet_1, dead_air_x64\\ricochet\\ricochet_2, dead_air_x64\\ricochet\\ricochet_3, "
+        "dead_air_x64\\ricochet\\ricochet_4, dead_air_x64\\ricochet\\ricochet_5, dead_air_x64\\ricochet\\ricochet_6");
+    cnt = ricochet_sounds ? _GetItemCount(ricochet_sounds) : 0;
+    m_RicochetSounds.reserve(cnt);
+    for (int k = 0; k < cnt; ++k)
+        m_RicochetSounds.emplace_back().create(_GetItem(ricochet_sounds, k, tmp), st_Effect, sg_SourceType);
+
     LPCSTR explode_particles = pSettings->r_string(bullet_manager_sect, "explode_particles");
     cnt = _GetItemCount(explode_particles);
     m_ExplodeParticles.reserve(cnt);
@@ -158,6 +168,14 @@ void CBulletManager::PlayWhineSound(SBullet* bullet, IGameObject* object, const 
 
     bullet->m_whine_snd = m_WhineSounds[Random.randI(0, m_WhineSounds.size())];
     bullet->m_whine_snd.play_at_pos(object, pos);
+}
+
+void CBulletManager::PlayRicochetSound(SBullet* bullet, const Fvector& pos)
+{
+    if (m_RicochetSounds.empty() || bullet->hit_type != ALife::eHitTypeFireWound)
+        return;
+    bullet->m_ricochet_snd = m_RicochetSounds[Random.randI(0, m_RicochetSounds.size())];
+    bullet->m_ricochet_snd.play_at_pos(Level().Objects.net_Find(bullet->parent_id), pos);
 }
 
 void CBulletManager::Clear()

@@ -35,6 +35,7 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
     _scissor scissor;
     scissor.set(0, 0, 1, 1);
     scissor.depth = 0;
+    i_near = VIEWPORT_NEAR + EPS_L;
     traverse_sector(i_start, F, scissor);
 
     if (options & VQ_SCISSOR)
@@ -58,7 +59,19 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
     }
 }
 
-void CPortalTraverser::fade_portal(CPortal* _p, float ssa) { f_portals.emplace_back(_p, ssa); }
+void CPortalTraverser::fade_portal(CPortal* _p, float ssa)
+{
+    // Several ways may lead to one portal, it fades once.
+    if (std::exchange(_p->fade_marker[i_context], i_marker) != i_marker)
+        f_portals.emplace_back(_p, ssa);
+}
+
+// A frustum built from a portal the eye stands in is degenerate.
+bool CPortalTraverser::is_near(const CPortal& portal) const
+{
+    return _abs(portal.P.classify(i_vBase)) <= i_near &&
+        i_vBase.distance_to_sqr(portal.S.P) <= _sqr(portal.S.R + i_near);
+}
 extern float r_ssaDISCARD;
 extern float r_ssaLOD_A, r_ssaLOD_B;
 void CPortalTraverser::fade_render()
@@ -170,29 +183,34 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
     sPoly S, D;
     for (u32 I = 0; I < sector->m_portals.size(); I++)
     {
-        if (sector->m_portals[I]->marker[i_context] == i_marker)
+        CPortal* PORTAL = sector->m_portals[I];
+
+        // A sector seen through two openings needs the frustum of either. One way never crosses a portal twice, and
+        // the number of ways through it is limited: a dense graph of portals has too many.
+        CPortal::Walk& walk = PORTAL->walk[i_context];
+        if (walk.marker != i_marker)
+            walk = {i_marker};
+        if (walk.on_path || walk.visits >= CPortal::MaxVisits)
             continue;
 
-        CPortal* PORTAL = sector->m_portals[I];
-        CSector* pSector;
-
-        // Select sector (allow intersecting portals to be finely classified)
-        if (PORTAL->bDualRender[i_context])
-        {
-            pSector = PORTAL->getSector(sector);
-        }
-        else
-        {
-            pSector = PORTAL->getSectorBack(i_vBase);
-            if (pSector == sector)
-                continue;
-            if (pSector == i_start)
-                continue;
-        }
+        // The start is seen whole already.
+        const bool near_portal = is_near(*PORTAL);
+        CSector* pSector = near_portal ? PORTAL->getSector(sector) : PORTAL->getSectorBack(i_vBase);
+        if (!pSector || pSector == sector || pSector == i_start)
+            continue;
 
         // Early-out sphere
         if (!F.testSphere_dirty(PORTAL->S.P, PORTAL->S.R))
             continue;
+
+        if (near_portal)
+        {
+            ++walk.visits;
+            walk.on_path = true;
+            traverse_sector(pSector, F, R_scissor);
+            walk.on_path = false;
+            continue;
+        }
 
         // SSA  (if required)
         if (i_options & CPortalTraverser::VQ_SSA)
@@ -229,7 +247,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
 
         // Scissor and optimized HOM-testing
         _scissor scissor;
-        if (i_options & CPortalTraverser::VQ_SCISSOR && (!PORTAL->bDualRender[i_context]))
+        if (i_options & CPortalTraverser::VQ_SCISSOR)
         {
             // Build scissor rectangle in projection-space
             Fbox2 bb;
@@ -297,7 +315,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
 
                 // Cull by HOM (faster algo)
                 if ((i_options & CPortalTraverser::VQ_HOM) &&
-                    !RImplementation.HOM.visible(scissor, depth))
+                    !RImplementation.HOM.visible_opening(scissor, depth))
                 {
                     continue;
                 }
@@ -315,9 +333,10 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         // Create _new_ frustum and recurse
         CFrustum Clip;
         Clip.CreateFromPortal(P, PORTAL->P.n, i_vBase, i_mXFORM);
-        PORTAL->marker[i_context] = i_marker;
-        PORTAL->bDualRender[i_context] = FALSE;
+        ++walk.visits;
+        walk.on_path = true;
         traverse_sector(pSector, Clip, scissor);
+        walk.on_path = false;
     }
 }
 } // namespace xray::render

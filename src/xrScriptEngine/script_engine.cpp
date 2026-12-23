@@ -346,7 +346,7 @@ lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameS
             return false;
         xr_sprintf(insert, header, caNameSpaceName, a, b);
         const size_t str_len = xr_strlen(insert);
-        const size_t total_size = str_len + tSize;
+        const size_t total_size = str_len + tSize + 1;
         if (total_size >= scriptBufferSize)
         {
             scriptBufferSize = total_size;

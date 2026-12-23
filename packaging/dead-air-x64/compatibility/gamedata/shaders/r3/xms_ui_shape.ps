@@ -123,6 +123,19 @@ float4 main(p_TL I) : SV_Target
 			float hue = frac(atan2(-p.y, p.x) / 6.2831853 + 1.0);
 			c = float4(da_hsv_to_rgb(float3(hue, saturate(length(p) / r), xms_shape_mode.y)), I.Color.a);
 		}
+		else if (kind > 103.5)
+		{
+			// a sector of the ring inscribed in the box: round the angle mode.y (0 up, clockwise), mode.w wide, a
+			// band box.w thick, its sides box.z pixels short of its neighbours'; the border colour is its inner edge
+			float r = min(half_size.x, half_size.y);
+			float a = -xms_shape_mode.y;
+			float2 q = float2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);
+			float h = min(xms_shape_mode.w * 0.5, 1.5707);
+			float len = length(p);
+			float side = abs(q.x) * cos(h) + q.y * sin(h) + xms_shape_box.z * 0.5;
+			d = max(max(len - r, r - xms_shape_box.w - len), side);
+			c = lerp(xms_shape_line, I.Color, saturate((len - r + xms_shape_box.w) / max(xms_shape_box.w, 1.0)));
+		}
 		else if (kind > 102.5)
 		{
 			// a hit's arc: on the ring inscribed in the box, round the angle mode.y (0 up, clockwise), as wide as
@@ -183,7 +196,7 @@ float4 main(p_TL I) : SV_Target
 		// a solid pictogram; the border colour glows round it over the border width
 		float scale = size * 0.92;
 		float2 q = float2(p.x, -p.y) / scale;
-		float d = (kind < 6.5 ? sd_gas_mask(q, xms_shape_mode.y, xms_shape_mode.w) : sd_glyph(kind, q)) * scale;
+		float d = (kind < 6.5 ? sd_gas_mask(q, xms_shape_mode.y, xms_shape_mode.w) : sd_glyph(kind, q, xms_shape_mode.y)) * scale;
 		float coverage = saturate(0.5 - d / soft);
 		float glow = xms_shape_box.w > 0.0 ? saturate(1.0 - max(d, 0.0) / xms_shape_box.w) : 0.0;
 		return fill * coverage + edge * (glow * glow * (1.0 - coverage));

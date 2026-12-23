@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "da_gamepad_feedback.h"
 #include "Actor.h"
 #include "Torch.h"
 #include "trade.h"
@@ -115,9 +116,13 @@ void CActor::IR_OnKeyboardPress(int cmd)
     case kJUMP: { mstate_wishful |= mcJump;
     }
     break;
-    case kSPRINT_TOGGLE: { mstate_wishful ^= mcSprint;
-    }
-    break;
+    case kSPRINT_TOGGLE:
+        // Nobody sprints in a crouch: for a gamepad, which has no button to spare, it is the lower crouch.
+        if ((mstate_wishful & mcCrouch) && pInput->IsCurrentInputTypeController())
+            m_gamepad_low_crouch = !m_gamepad_low_crouch;
+        else
+            mstate_wishful ^= mcSprint;
+        break;
     case kCROUCH_TOGGLE:
     case kCROUCH:
     {
@@ -345,7 +350,7 @@ void CActor::OnAxisMove(float x, float y, float scaleX, float scaleY, bool inver
     }
     if (!fis_zero(y))
     {
-        const float d = (invertY ? -1.f : 1.f) * y * scaleY * 3.f / 4.f;
+        const float d = (invertY ? -1.f : 1.f) * y * scaleY;
         cam_Active()->Move((d > 0) ? kUP : kDOWN, _abs(d));
     }
 }
@@ -367,7 +372,64 @@ void CActor::IR_OnMouseMove(int dx, int dy)
 
     const float LookFactor = GetLookFactor();
     const float scale = (cam_Active()->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f / LookFactor;
-    OnAxisMove(float(dx), float(dy), scale, scale, false, psMouseInvert.test(1));
+    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
+}
+
+void CActor::GamepadLook(const ControllerAxisState& stick)
+{
+    Fvector2 turn = m_gamepad_look.Turn(stick, IsZoomAimingMode(), cam_Active()->f_fov / g_fov / GetLookFactor());
+    turn.mul(m_aim_assist.LookScale());
+    m_look_stick = stick.magnitude;
+    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
+}
+
+// A stick walks any way and at any speed. The keys' eight ways are for the animations: a way counts once it is a real
+// part of where the stick points.
+void CActor::GamepadMove(const ControllerAxisState& stick)
+{
+    m_move_stick = stick;
+    if (stick.magnitude <= EPS)
+        return;
+
+    const float part = stick.magnitude * 0.3827f; // sin 22.5
+    if (_abs(stick.x) > part)
+        mstate_wishful |= stick.x > 0.f ? mcRStrafe : mcLStrafe;
+    if (_abs(stick.y) > part)
+        mstate_wishful |= stick.y > 0.f ? mcBack : mcFwd;
+
+    // Half way out the walk becomes a run. In a crouch the same key means a lower crouch, which the stick has no say in.
+    if (stick.magnitude < 0.5f && !(mstate_wishful & (mcCrouch | mcSprint)))
+        mstate_wishful |= mcAccel;
+}
+
+// Of the speed of the gait the player is in.
+float CActor::GamepadPace() const
+{
+    const float push = m_move_stick.magnitude;
+    if (push <= EPS || (mstate_real & mcSprint))
+        return 1.f;
+    if (mstate_real & (mcCrouch | mcClimb))
+        return clampr(push * 1.1f, 0.3f, 1.f);
+    if (push < 0.5f)
+        return clampr(push * 2.f, 0.4f, 1.f);
+    if (!isActorAccelerated(mstate_real, IsZoomAimingMode()))
+        return 1.f;
+    const float walk = m_fRunFactor > EPS ? clampr(1.f / m_fRunFactor, 0.3f, 1.f) : 1.f;
+    return std::lerp(walk, 1.f, clampr((push - 0.5f) / 0.45f, 0.f, 1.f));
+}
+
+void CActor::UpdateGamepad(float dt)
+{
+    GamepadFeel::Update(*this);
+    if (!g_Alive() || m_holder || !pInput->IsCurrentInputTypeController())
+    {
+        m_aim_assist.Reset();
+        return;
+    }
+    const Fvector2 turn = m_aim_assist.Update(*this, m_look_stick, m_move_stick.magnitude, dt);
+    if (!fis_zero(turn.x) || !fis_zero(turn.y))
+        OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
+    m_look_stick = 0.f;
 }
 
 void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
@@ -410,44 +472,12 @@ void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
     switch (cmd)
     {
     case kLOOK_AROUND:
-    {
-        const auto fov = cam_Active()->f_fov;
-        const float lookFactor = GetLookFactor();
-
-        const float scale  = Device.fTimeDeltaReal * psLookIntensityMin * (fov / g_fov) * psControllerStickSensScale / lookFactor;
-        const float scaleX = scale * psControllerStickSensX;
-        const float scaleY = scale * psControllerStickSensY;
-
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        GamepadLook(state);
         break;
-    }
 
     case kMOVE_AROUND:
-    {
-        if (state.magnitude < 0.5f)
-            mstate_wishful |= mcAccel;
-
-        if (!fis_zero(state.x))
-        {
-            if (state.x > 0.3f)
-                mstate_wishful |= mcRStrafe;
-            else if (state.x < -0.3f)
-                mstate_wishful |= mcLStrafe;
-        }
-        if (!fis_zero(state.y))
-        {
-            if (state.y > 0.3f)
-                mstate_wishful |= mcBack;
-            else if (state.y < -0.3f)
-            {
-                mstate_wishful |= mcFwd;
-
-                if (state.y < -0.95f)
-                    mstate_wishful |= mcSprint;
-            }
-        }
+        GamepadMove(state);
         break;
-    }
 
     default:
         // bypass as keyboard
@@ -513,54 +543,12 @@ void CActor::IR_OnControllerHold(int cmd, const ControllerAxisState& state)
     switch (cmd)
     {
     case kLOOK_AROUND:
-    {
-        static float intensity = psLookIntensityMin;
-
-        const auto fov = cam_Active()->f_fov;
-        const float lookFactor = GetLookFactor();
-
-        const float scale  = Device.fTimeDeltaReal * intensity * (fov / g_fov) * psControllerStickSensScale / lookFactor;
-        const float scaleX = scale * psControllerStickSensX;
-        const float scaleY = scale * psControllerStickSensY;
-
-        if (state.magnitude > 0.99f)
-            intensity += psLookIntensityStep;
-        else if (state.magnitude > 0.1f)
-            intensity -= psLookIntensityStep;
-        else
-            intensity -= 5 * psLookIntensityStep;
-        clamp(intensity, psLookIntensityMin, psLookIntensityMax);
-
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        GamepadLook(state);
         break;
-    }
 
     case kMOVE_AROUND:
-    {
-        if (state.magnitude < 0.5f)
-            mstate_wishful |= mcAccel;
-
-        if (!fis_zero(state.x))
-        {
-            if (state.x > 0.3f)
-                mstate_wishful |= mcRStrafe;
-            else if (state.x < -0.3f)
-                mstate_wishful |= mcLStrafe;
-        }
-        if (!fis_zero(state.y))
-        {
-            if (state.y > 0.3f)
-                mstate_wishful |= mcBack;
-            else if (state.y < -0.3f)
-            {
-                mstate_wishful |= mcFwd;
-
-                if (state.y < -0.95f)
-                    mstate_wishful |= mcSprint;
-            }
-        }
+        GamepadMove(state);
         break;
-    }
 
     default:
         // bypass as keyboard
@@ -575,7 +563,7 @@ void CActor::IR_OnControllerAttitudeChange(Fvector change)
     if (iitem && iitem->cast_hud_item())
         iitem->cast_hud_item()->ResetSubStateTime();
 
-    if (!IsZoomAimingMode() && !psActorFlags.test(AF_ALWAYS_USE_ATTITUDE_SENSORS))
+    if (psGamepadGyro == GyroOff || (psGamepadGyro == GyroAiming && !IsZoomAimingMode()))
         return;
 
     if (m_holder)
@@ -584,9 +572,8 @@ void CActor::IR_OnControllerAttitudeChange(Fvector change)
         return;
     }
 
-    const float LookFactor = GetLookFactor();
-    const float scale = (cam_Active()->f_fov / g_fov) * psControllerSensorSens / 50.f / LookFactor;
-    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+    const Fvector2 turn = GamepadGyroTurn(change, cam_Active()->f_fov / g_fov / GetLookFactor());
+    OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }
 
 #include "HudItem.h"

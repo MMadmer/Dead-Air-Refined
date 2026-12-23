@@ -19,6 +19,8 @@ void CPostprocessAnimator::Stop(float speed)
 void CPostprocessAnimator::Load(LPCSTR name, bool internalFs /*= true*/)
 {
     BasicPostProcessAnimator::Load(name, internalFs);
+    m_night_vision = g_night_vision.Find(name);
+    m_interference = g_night_vision.Interference(name);
     if (!m_bCyclic)
         fLifeTime = f_length;
 }
@@ -79,6 +81,13 @@ bool CPostprocessAnimator::Process(SPPInfo& PPInfo)
     else
         m_EffectorParams.noise.fps *= 100.0f;
 
+    if (m_night_vision)
+    {
+        g_night_vision.Wear(*m_night_vision, m_factor);
+        m_EffectorParams = pp_identity;
+    }
+    if (m_interference > 0.f)
+        g_night_vision.Disturb(m_interference * m_factor);
     PPInfo.lerp(pp_identity, m_EffectorParams, m_factor);
 
     if (PPInfo.noise.grain <= 0.0f)

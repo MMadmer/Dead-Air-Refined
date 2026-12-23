@@ -35,6 +35,8 @@ public:
     Fvector const& position() const;
     Fmatrix const& get_matrix() const;
     Fvector const& get_vector(door_state state) const;
+    // The door's lower and upper edge in the world.
+    Fvector2 height_span() const;
     bool is_locked(door_state state) const;
     bool is_blocked(door_state state) const;
 

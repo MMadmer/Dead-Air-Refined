@@ -35,7 +35,9 @@ public:
     [[nodiscard]]
     pcstr GetDeviceName(size_t index) const;
 
-    void GetDeviceVersion(size_t index, int* major, int* minor);
+    // The device the system played on when the list was made.
+    [[nodiscard]]
+    pcstr GetDefaultDeviceName() const { return m_defaultDeviceName; }
 
     void SelectBestDevice();
 };

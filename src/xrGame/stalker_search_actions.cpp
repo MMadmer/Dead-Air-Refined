@@ -298,7 +298,8 @@ void CStalkerActionHoldAmbushLocation::execute()
     if (DaAi::Search::on_hold_complete(object()))
         return;
 
-    if (mem_object.m_last_level_time + 60000 < Device.dwTimeGlobal)
+    // Only an enemy nobody has seen for a minute is given up.
+    if (Device.dwTimeGlobal < mem_object.m_last_level_time + 60000)
         return;
 
     object().memory().enable(object().memory().enemy().selected(), false);

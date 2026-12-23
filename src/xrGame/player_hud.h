@@ -4,6 +4,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "actor_defs.h"
+#include "da_hud_obstacle.h"
 
 class player_hud;
 class CHudItem;
@@ -122,6 +123,7 @@ struct attachable_hud_item
     bool m_monolithic{};
     hud_item_measures m_measures;
     hud_pose_trail m_trail; // a monolithic item's own, its hands are in it
+    hud_obstacle m_obstacle;
 
     // runtime positioning
     Fmatrix m_attach_offset{};
@@ -141,7 +143,7 @@ struct attachable_hud_item
     bool cycle_missing(const shared_str& anm_name_b) const;
 
     void update(bool bForce);
-    void update_hud_additional(Fmatrix& trans) const;
+    void update_hud_additional(Fmatrix& trans);
 
     void setup_firedeps(firedeps& fd);
 
@@ -151,6 +153,10 @@ struct attachable_hud_item
     bool need_renderable() const;
     void set_bone_visible(const shared_str& bone_name, BOOL bVisibility, BOOL bSilent = FALSE);
 
+private:
+    void lean_offset(float aim, Fmatrix& trans) const;
+
+public:
     // hands bind position
     Fvector& hands_attach_pos();
     Fvector& hands_attach_rot();

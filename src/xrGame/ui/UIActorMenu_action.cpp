@@ -480,7 +480,15 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     if (WINDOW_KEY_PRESSED == keyboard_action && TryHotkey(EHotkeyTrigger::Key, dik))
         return true;
 
-    if (IsBinded(kDROP, dik))
+    // Y of the gamepad: what the window is about.
+    if (dik > XR_CONTROLLER_BUTTON_INVALID && IsBinded(kUI_ACTION_2, dik, EKeyContext::UI) && m_currMenuMode != mmInventory)
+    {
+        if (WINDOW_KEY_PRESSED == keyboard_action)
+            OnPressUserKey(true);
+        return true;
+    }
+
+    if (IsBinded(kDROP, dik) || dik > XR_CONTROLLER_BUTTON_INVALID && IsBinded(kUI_ACTION_2, dik, EKeyContext::UI))
     {
         if (WINDOW_KEY_PRESSED == keyboard_action && CurrentIItem() && !CurrentIItem()->IsQuestItem() &&
             CurrentIItem()->parent_id() == m_pActorInvOwner->object_id())
@@ -521,6 +529,25 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         return true;
 
     return false;
+}
+
+void CUIActorMenu::PadHints(xr_vector<SPadHint>& hints) const
+{
+    if (m_compare_wnd && m_compare_wnd->IsShown())
+    {
+        hints = { { kUI_BACK, "st_pad_back" } };
+        return;
+    }
+    hints = { { kUI_ACCEPT, m_currMenuMode == mmInventory ? "st_pad_use" : "st_pad_drag" }, { kUI_ACTION_1, "st_pad_actions" } };
+    switch (m_currMenuMode)
+    {
+    case mmInventory: hints.push_back({ kUI_ACTION_2, "st_pad_drop" }); break;
+    case mmTrade: hints.push_back({ kUI_ACTION_2, "st_pad_deal" }); break;
+    case mmDeadBodySearch: hints.push_back({ kUI_ACTION_2, "st_pad_take_all" }); break;
+    case mmUpgrade: hints = { { kUI_ACCEPT, "st_pad_select" }, { kUI_ACTION_2, "st_pad_upgrade" } }; break;
+    default: break;
+    }
+    hints.push_back({ kUI_BACK, "st_pad_back" });
 }
 
 void CUIActorMenu::OnPressUserKey(bool take)

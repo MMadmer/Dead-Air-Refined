@@ -19,6 +19,8 @@ local VIDEO_LAYOUT = "dead_air_x64_video_options.ltx"
 local FRAMEGEN_FSR = 1
 -- DLSS frame generation: the token is the multiplier (2 = 2x, 6 = 6x).
 local FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST = 2, 6
+-- The low latency mode's last token: on with boost, NVIDIA Reflex alone.
+local LOW_LATENCY_BOOST = 2
 -- The quality preset's tokens (_preset); the grass distance selector's tiers have the same ids.
 local PRESET_IDS = { Minimum = 0, Low = 1, Default = 2, High = 3, Extreme = 4 }
 
@@ -130,6 +132,17 @@ function opt_video:InitStates()
 		end
 		if (caps.fsrfg ~= 1 and caps.dlssg ~= 1) then
 			framegen.off_hint = hags and "st_da_x64_video_hint_framegen_hags" or "st_da_x64_video_hint_framegen_unsupported"
+		end
+	end
+
+	-- The low latency mode is the driver's: r__caps says 2 with boost, 1 without, 0 where it has none.
+	local latency = self.rows.low_latency
+	if (latency) then
+		if (caps.lowlat < 2) then
+			latency.ctrl:disable_id(LOW_LATENCY_BOOST)
+		end
+		if (caps.lowlat < 1) then
+			latency.off_hint = "st_da_x64_video_hint_low_latency_unsupported"
 		end
 	end
 
@@ -256,6 +269,11 @@ function opt_video:Refresh()
 	local framegen = self.rows.framegen
 	if (framegen) then
 		self:SetState("framegen", framegen.off_hint == nil, framegen.off_hint)
+	end
+
+	local latency = self.rows.low_latency
+	if (latency) then
+		self:SetState("low_latency", latency.off_hint == nil, latency.off_hint)
 	end
 
 	-- The ray tracing quality only means something while an effect is ticked.
