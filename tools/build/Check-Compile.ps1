@@ -1,4 +1,4 @@
-# Compiles single translation units with the exact flags the Release build uses, into a private
+# Compiles single translation units with the exact flags the build uses, into a private
 # output folder: several people (or agents) can check their files at once without touching the
 # shared ninja build directory, whose log and deps a second ninja process would corrupt.
 #
@@ -15,7 +15,7 @@ param(
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
     [string[]]$Include = @(),
-    [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Release",
+    [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
     [string]$Out,
     [switch]$NoPch
 )
@@ -31,7 +31,14 @@ $cache = Join-Path $buildDir "compile_commands.$Configuration.clixml"
 if (-not (Test-Path -LiteralPath $cache) -or (Get-Item $cache).LastWriteTime -lt (Get-Item $db).LastWriteTime) {
     $entries = Get-Content -LiteralPath $db -Raw | ConvertFrom-Json |
         Where-Object { $_.command -match "\\$Configuration\\" -and $_.command -match '\s-c\s' } |
-        ForEach-Object { [pscustomobject]@{ file = ($_.file -replace '/', '\').ToLowerInvariant(); command = $_.command } }
+        ForEach-Object {
+            $command = $_.command
+            # A batch of files is compiled as one: each of its files takes the batch's command.
+            $files = if ($_.file -match 'unity_\d+_\w+\.\w+$') {
+                [regex]::Matches((Get-Content -LiteralPath $_.file -Raw), '(?m)^#include "([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
+            } else { $_.file }
+            foreach ($f in $files) { [pscustomobject]@{ file = ($f -replace '/', '\').ToLowerInvariant(); command = $command } }
+        }
     $entries | Export-Clixml -LiteralPath $cache
 } else {
     $entries = Import-Clixml -LiteralPath $cache

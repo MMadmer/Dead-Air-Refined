@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Common/Common.hpp"
+
 #define MACRO_TO_STRING_HELPER(a) #a
 #define MACRO_TO_STRING(a) MACRO_TO_STRING_HELPER(a)
 

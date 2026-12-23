@@ -66,7 +66,7 @@ struct Stopwatch
     do \
     { \
         if (!(x)) \
-            tests::fail(__FILE__, __LINE__, #x __VA_OPT__(, ) __VA_ARGS__); \
+            tests::fail(__FILE__, __LINE__, #x, ##__VA_ARGS__); \
     } while (false)
 
-#define CHECK_NEAR(a, b, tolerance, ...) CHECK(std::fabs(double(a) - double(b)) <= double(tolerance) __VA_OPT__(, ) __VA_ARGS__)
+#define CHECK_NEAR(a, b, tolerance, ...) CHECK(std::fabs(double(a) - double(b)) <= double(tolerance), ##__VA_ARGS__)

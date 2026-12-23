@@ -2194,16 +2194,6 @@ target_sources(xrGame PRIVATE
     ui/UpdateService.h
 )
 
-# (The services over Windows and the network carry private helpers of one name.)
-set_source_files_properties(
-    ui/ModCatalog.cpp
-    ui/UIActorMenuTools.cpp
-    ui/UIUpdateWnd.cpp
-    ui/UpdateDelta.cpp
-    ui/UpdateService.cpp
-    PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
-)
-
 target_include_directories(xrGame
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
