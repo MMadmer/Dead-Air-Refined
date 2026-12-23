@@ -300,6 +300,7 @@ target_sources(xrGame PRIVATE
     cover_point_script.cpp
     CustomDetector.cpp
     CustomDetector.h
+    creature_pose.h
     CustomMonster.cpp
     CustomMonster.h
     CustomMonster_inline.h
