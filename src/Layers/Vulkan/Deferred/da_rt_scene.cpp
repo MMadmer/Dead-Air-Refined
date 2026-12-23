@@ -696,8 +696,6 @@ void da_rt_collect()
         if (!sector)
             continue;
         da_rt_collect_visual(sector->root(), visited);
-        // The vegetation the GPU-driven path took out of the hierarchies.
-        da_gpu_trees_for_each_node(sector, [&](dxRender_Visual* node) { da_rt_collect_visual(node, visited); });
     }
     // The stock trees and bushes the plants replace stand in for them (docs/dead-air/TREES.md, SHRUBS.md): the plants live
     // in the frame's buffers, in no acceleration structure, and the water and puddles reflected none. Their crowns are

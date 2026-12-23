@@ -38,7 +38,7 @@ public:
     float cone;
     Fcolor color;
 
-    vis_data hom;
+    u32 next_test{}; // the frame of its next occlusion test
     u32 frame_render;
 
     float m_volumetric_quality;
@@ -185,7 +185,7 @@ public:
     Fvector spatial_sector_point() override;
 
     IRender_Light* dcast_Light() override { return this; }
-    vis_data& get_homdata();
+    Fbox bounds() const;
 
     void gi_generate();
     void xform_calc();

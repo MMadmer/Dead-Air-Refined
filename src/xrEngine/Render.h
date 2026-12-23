@@ -291,9 +291,6 @@ public:
     virtual size_t models_GetMemoryUsage() = 0;
 
     // Occlusion culling
-    virtual bool occ_visible(vis_data& V) = 0;
-    virtual bool occ_visible(Fbox& B) = 0;
-    virtual bool occ_visible(sPoly& P) = 0;
 
     // Main
     virtual void Calculate() = 0;

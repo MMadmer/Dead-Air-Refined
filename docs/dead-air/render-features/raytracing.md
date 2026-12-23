@@ -78,8 +78,7 @@ window 0. Grouped into BLASes by 256 m world grid cell x {opaque, alpha-tested}:
 Static builds prefer fast trace and allow compaction. Each visual gets `rt_static = true`.
 **MU/tree BLAS**: one per unique mesh of `FTreeVisual` (PM: window 0), instanced with `FTreeVisual::xform`. Per root:
 `rigid()` -> mask `STATIC` and `rt_static = true`; foliage tree: crown visuals (`_aref`) -> `FOLIAGE`, trunk visuals ->
-`TRUNK` (forced non-opaque), `rt_static` stays false (cascades keep them). The GPU-driven trees (gpudriven.md) are
-read through `da_gpu_trees_for_each_node`.
+`TRUNK` (forced non-opaque), `rt_static` stays false (cascades keep them).
 **Instance masks** (`rt/rt_common.hlsli`): `0x01 STATIC`, `0x02 STATIC_ALPHA`, `0x04 FOLIAGE`, `0x08 TRUNK`,
 `0x10 DYNAMIC`, `0x20 SKINNED`, `0x40 NOSHADOW` (static geometry without a shadow pass), `0x80 ACTOR` (the player's
 shadow model). Ray masks: shadow `RT_RAYS_SHADOW` = static | static alpha | dynamic | skinned | actor (the eye ray and

@@ -73,8 +73,7 @@ void CRender::Calculate()
 {
     // The cluster hierarchy's frame (da_clusters.h): before any view culls - the sun's cascades may from the task run below.
     da_clusters_frame_prepare();
-    // A changed r__gpu_driven moves the GPU-driven trees between the sector roots and their own list,
-    // before any view walks the graph.
+    // A changed r__gpu_driven, before any view walks the graph.
     da_gpu_trees_apply_switch();
     // A changed r__trees: the stock bushes and trees leave or rejoin their hierarchies before the views walk them.
     da_veg_apply_switch();
@@ -140,6 +139,8 @@ void CRender::Calculate()
     }
 
     dsgraph_main.refresh_sectors();
+    // Which of the level's leaves are within their draw distance, for every view of the frame.
+    Statics.frame(dsgraph_main.Sectors);
 
     //
     Lights.Update();

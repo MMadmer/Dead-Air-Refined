@@ -1,15 +1,13 @@
 #pragma once
 
 #include "xrEngine/IRenderable.h"
+#include "LeafGroup.h"
 #include "r__sector.h"
 
 namespace xray::render
 {
 class FTreeVisual;
 
-// is_static_geometry_valuable's thresholds at the current quality, for the GPU-driven trees' cull;
-// false while the static value filter is off.
-bool dsgraph_static_value_thresholds(float (&volume)[5], float (&distance)[5]);
 // feedback	for receiving visuals
 class R_feedback
 {
@@ -24,7 +22,6 @@ struct R_dsgraph_structure
 
     R_feedback* val_feedback{}; // feedback for geometry being rendered
     u32 val_feedback_breakp{}; // breakpoint
-    u32 marker{};
     u32 context_id{ INVALID_CONTEXT_ID };
 
     struct options_t
@@ -104,21 +101,12 @@ struct R_dsgraph_structure
     xr_vector<std::pair<float, ISpatial*>> lstRenderablesOrdered;
     xr_vector<ISpatial*> lstSpatial;
 
-    struct deferred_static_visual_t
-    {
-        dxRender_Visual* visual{};
-        CFrustum view{};
-        u32 planes{};
-        bool partial{};
-        bool lod_managed{};
-    };
-    xr_vector<deferred_static_visual_t> deferred_static_visuals;
-    bool defer_static_main_thread_work{};
+    xr_vector<LeafOpening> static_openings;
 
     CBackend cmd_list{};
 
     // GPU-driven trees (da_gpu_trees.h): the view the last build set up (0: none), consumed by the first
-    // render_graph(0), and how the build walks the nodes the registry took out of the hierarchies.
+    // render_graph(0), and how the build walks the registry's nodes.
     u32 gd_view{};
     u8 gd_walk{};
 
@@ -203,8 +191,6 @@ struct R_dsgraph_structure
         lstRenderables.clear();
         lstRenderablesOrdered.clear();
         lstSpatial.clear();
-        deferred_static_visuals.clear();
-        defer_static_main_thread_work = false;
 
         for (int i = 0; i < SHADER_PASSES_MAX; ++i)
         {
@@ -279,35 +265,23 @@ struct R_dsgraph_structure
     // The view reached a sector the thing stands in, and the thing is seen through one of the openings it looks into it by.
     bool sees(const SpatialData& data) const;
 
-    // lod_managed marks a subtree hanging off an MT_LOD node: its visibility is already
-    // governed by r_ssaLOD_A/B against the imposter, so the static value filter must not
-    // cull it a second time.
-    void add_static(dxRender_Visual* pVisual, const CFrustum& view, u32 planes, bool lod_managed = false);
-    // A sector's static geometry through one of its frustums: its root, and the vegetation nodes the
-    // GPU-driven registry moved out of it, under the root's own tests as before.
-    void add_static_sector(CSector* sector, const CFrustum& view);
-    // The main view of phase 1 (gpudriven.md 3.5): add_static's tests of a GPU-driven node inside the
-    // frustum (HOM, value filter, the FLOD switch with its impostor); its instances go to the GPU cull.
-    void gd_node_main(u32 node, dxRender_Visual* visual);
+    // A sector's static geometry (StaticScene.h) through the openings the view reached it by.
+    void add_statics(const CSector& sector);
     // Takes a visual where it stands, with no tests of its own. root: whose light it is lit by, none in a light's view.
     void add_part(const ScenePart& part, IRenderable* root);
     // The same for what the viewer sees of himself (CCustomHUD).
     void add_viewer_parts(std::span<const ScenePart> parts);
     void add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual);
-    void add_leafs_static(dxRender_Visual* pVisual, bool lod_managed = false); // if detected node's full visibility
 
     void insert_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center);
-    // cover: the share of its pixels the main view's walk gave it (static_cover), -1 = the stock screen-size test.
-    void insert_static(dxRender_Visual* pVisual, float cover = -1.f);
+    // Takes a visual of the level with no tests of its own; cover: the share of its pixels that is drawn.
+    void insert_static(dxRender_Visual* pVisual, float cover = 1.f);
 
     // The fade across the draw distance (r__dsgraph_build.cpp): only the main view has one.
     bool fade_view() const;
     float fade_gate(dxRender_Visual* visual, bool in_range);
-    float static_cover(dxRender_Visual* visual, bool lod_managed);
-    // The product of the shares down the static walk to the current node.
-    float walk_cover{ 1.f };
-    // r__fade_stats: the gate's verdicts this frame - whole, fading, dropped.
-    u32 fade_counts[3]{};
+    // r__fade_stats: what this frame draws whole and what fading.
+    u32 fade_counts[2]{};
 
     // render primitives
     void render_graph(u32 _priority);
@@ -328,7 +302,7 @@ struct R_dsgraph_structure
     void render_wmarks();
     void render_distort();
 
-    bool build_subspace_static(bool defer_main_thread_work);
+    bool build_subspace_static();
     void build_subspace_dynamic();
     void build_subspace();
 };

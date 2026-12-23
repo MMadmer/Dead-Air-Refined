@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
+#include "Layers/Vulkan/Render/LeafGroup.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
 
@@ -156,4 +157,107 @@ TEST(render, what_a_thing_reaches_in_a_straight_line_is_in_its_set)
         const u16 there = xray::render::sector_after(room, p, to, row);
         CHECK(set.holds(there), "from room %u at %.2f %.2f %.2f, reach %.2f: room %u is missing", room, VPUSH(p), r, there);
     }
+}
+
+namespace
+{
+xray::render::LeafGroup leaves_around(tests::Random& random, const Fvector& middle, u32 count)
+{
+    xray::render::LeafGroup group;
+    for (u32 i = 0; i < count; ++i)
+    {
+        const Fvector at{middle.x + random(-20.f, 20.f), middle.y + random(-5.f, 5.f), middle.z + random(-20.f, 20.f)};
+        const Fvector half{random(0.05f, 4.f), random(0.05f, 4.f), random(0.05f, 4.f)};
+        group.hold(i, {at, half.magnitude()}, Fbox().setb(at, half));
+        group.reach[i] = random.below(4) ? _sqr(random(10.f, 90.f)) : flt_max;
+        group.bulk[i] = random.below(8) ? group.radius[i] : flt_max;
+    }
+    return group;
+}
+} // namespace
+
+TEST(render, leaves_are_seen_as_one_by_one)
+{
+    using namespace xray::render;
+    tests::Random random{0x1EAF};
+    for (u32 round = 0; round < 400; ++round)
+    {
+        const u32 count = 1 + random.below(LeafGroup::Size);
+        const LeafGroup group = leaves_around(random, {random(-40.f, 40.f), 0.f, random(-40.f, 40.f)}, count);
+
+        Fplane planes[6];
+        const u32 sides = 3 + random.below(4);
+        for (u32 i = 0; i < sides; ++i)
+        {
+            planes[i].n = Fvector{random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f)}.normalize();
+            planes[i].d = random(-60.f, 5.f);
+        }
+        CFrustum view;
+        view.CreateFromPlanes(planes, sides);
+        const u64 wanted = group.held & ~(u64(random.below(~0u)) << random.below(32));
+        const u64 seen = group.seen_through(LeafOpening{view}, wanted);
+        CHECK(!(seen & ~wanted), "round %u: only the wanted are answered", round);
+        for (u32 i = 0; i < count; ++i)
+        {
+            if (!(wanted >> i & 1))
+                continue;
+            float outside = -flt_max; // by the plane it is furthest past
+            for (u32 k = 0; k < sides; ++k)
+            {
+                const Fplane& plane = view.planes[k];
+                const Fvector half{group.box_half[0][i], group.box_half[1][i], group.box_half[2][i]};
+                const float size = _abs(plane.n.x) * half.x + _abs(plane.n.y) * half.y + _abs(plane.n.z) * half.z;
+                outside = std::max(outside, plane.classify({group.x[i], group.y[i], group.z[i]}) - size);
+            }
+            if (_abs(outside) > 0.001f)
+                CHECK((seen >> i & 1) == (outside < 0.f), "round %u, leaf %u of %u: %.4f outside", round, i, count, outside);
+        }
+    }
+}
+
+TEST(render, a_leaf_is_drawn_within_its_distance)
+{
+    using namespace xray::render;
+    tests::Random random{0xD157};
+    for (u32 round = 0; round < 400; ++round)
+    {
+        LeafGroup group = leaves_around(random, {}, LeafGroup::Size);
+        group.drawn = u64(random.below(~0u)) << 32 | random.below(~0u);
+        const LeafDistance distance{{random(-80.f, 80.f), 0.f, random(-80.f, 80.f)}, random(0.5f, 1.5f), random(0.0001f, 0.002f)};
+        const u64 verdict = group.measure(distance);
+        for (u32 i = 0; i < LeafGroup::Size; ++i)
+        {
+            const float band = group.drawn >> i & 1 ? _sqr(LeafGroup::Sticky) : 1.f;
+            const float away = distance.camera.distance_to_sqr({group.x[i], group.y[i], group.z[i]});
+            const float worth = away * distance.zoom / band / group.reach[i];
+            const float large = away * distance.least / band / group.bulk[i];
+            if (_abs(worth - 1.f) > 0.001f && _abs(large - 1.f) > 0.001f)
+                CHECK((verdict >> i & 1) == (worth < 1.f && large < 1.f), "round %u, leaf %u: %.4f of its reach, %.4f of its size",
+                    round, i, worth, large);
+        }
+    }
+}
+
+TEST(render, a_leaf_passes_its_distance_over_time)
+{
+    using xray::render::LeafGroup;
+    LeafGroup group;
+    for (u32 i = 0; i < 3; ++i)
+        group.hold(i, {{float(i), 0.f, 0.f}, 1.f}, Fbox().setb({float(i), 0.f, 0.f}, {0.5f, 0.5f, 0.5f}));
+    const auto near_to = [](float a, float b) { return _abs(a - b) < 0.0001f; };
+
+    group.take(0b001, 10.f, 1.f);
+    CHECK(group.drawn == 0b001 && !group.fading, "the first verdict holds at once");
+    group.take(0b011, 11.f, 1.f);
+    CHECK(group.fading == 0b010 && near_to(group.cover[1], 0.f), "the second comes in from nothing");
+    group.take(0b011, 11.25f, 1.f);
+    CHECK(near_to(group.cover[1], 0.25f), "a quarter of the way: %.3f", group.cover[1]);
+    group.take(0b001, 11.25f, 1.f);
+    CHECK(group.drawn == 0b001 && near_to(group.cover[1], 0.25f), "turned back it goes from where it stands: %.3f", group.cover[1]);
+    group.take(0b001, 11.4f, 1.f);
+    CHECK(near_to(group.cover[1], 0.1f), "and out: %.3f", group.cover[1]);
+    group.take(0b001, 11.6f, 1.f);
+    CHECK(!group.fading, "until it is gone");
+    group.take(0b111, 12.f, 0.f);
+    CHECK(group.drawn == 0b111 && !group.fading, "without a span it is there at once");
 }

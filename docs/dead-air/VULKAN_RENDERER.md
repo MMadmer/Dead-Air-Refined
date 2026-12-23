@@ -818,3 +818,18 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   once a frame before the views (`refresh_sectors`), with rays only for what moved a quarter of a metre or passed a
   portal.
 - **A lamp's face** starts its walk in the sector under the lamp.
+- **The level's own geometry is flat** (`Render/StaticScene.h`, `CRender::Statics`): the leaves of every sector's tree in
+  the order of the tree, sixty-four to a group, their spheres and boxes side by side (`Render/LeafGroup.h`). A leaf
+  decides alone; no hierarchy above it is asked. A tree with an impostor (`FLOD`) is one leaf with a list of its parts.
+- **The draw distance is measured once a frame for all views** (`StaticScene::frame`, from the player's camera): the
+  distance a leaf's volume is worth (`r__optimize_static_geom`) and its size on the screen, with a dead
+  band of 15 % for one that is drawn. The verdict is a bit per leaf; the main view also shows the leaves on their way in
+  or out (`r__fade_time`).
+- **A view reads the groups of the sectors it reached** (`R_dsgraph_structure::add_statics`): the group's box against the
+  planes of an opening, then four leaves at a time against the planes the group crosses, the verdicts of all openings
+  into one mask; what is left meets the occlusion raster in the main view (the group first, then the leaf) and goes into
+  the lists. A leaf comes once, however many openings show it.
+- **Whoever edits a sector's tree says so** (`StaticScene::outdate`): a piece of the level that comes or goes, the plants
+  and the reeds that stand in for the stock ones, the registry of the GPU-driven trees. The next frame takes the trees in
+  again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
+  not static and is left out with a line in the log.

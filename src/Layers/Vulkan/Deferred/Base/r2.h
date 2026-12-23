@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Render/da_texture_stream.h"
 
 #include "Layers/Vulkan/Render/HOM.h"
+#include "Layers/Vulkan/Render/StaticScene.h"
 #include "Layers/Vulkan/Render/DetailManager.h"
 #include "Layers/Vulkan/Render/ModelPool.h"
 #include "Layers/Vulkan/Render/WallmarksEngine.h"
@@ -292,6 +293,7 @@ public:
     xrXRC Sectors_xrc;
     CDB::MODEL* rmPortals;
     CHOM HOM;
+    StaticScene Statics;
     Task* ProcessHOMTask;
     R_occlusion HWOCC;
 
@@ -546,9 +548,6 @@ public:
     size_t models_GetMemoryUsage() override { return Models ? Models->memory_usage() : 0; }
 
     // Occlusion culling
-    bool occ_visible(vis_data& V) override;
-    bool occ_visible(Fbox& B) override;
-    bool occ_visible(sPoly& P) override;
 
     // Main
     void OnCameraUpdated() override;

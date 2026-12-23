@@ -745,10 +745,9 @@ void R_dsgraph_structure::render_graph(u32 _priority)
         if (ps_r__fade_stats > 0)
         {
             --ps_r__fade_stats;
-            Msg("* [fade] frame %u: whole %u, fading %u, dropped %u", Device.dwFrame, fade_counts[0], fade_counts[1],
-                fade_counts[2]);
+            Msg("* [fade] frame %u: whole %u, fading %u", Device.dwFrame, fade_counts[0], fade_counts[1]);
         }
-        fade_counts[0] = fade_counts[1] = fade_counts[2] = 0;
+        fade_counts[0] = fade_counts[1] = 0;
     }
 
     // The G-buffer's own view times its parts (r__gpu_log); every other view of this code is not timed.

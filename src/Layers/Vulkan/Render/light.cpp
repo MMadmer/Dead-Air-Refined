@@ -239,14 +239,11 @@ void light::spatial_move()
         gi_generate();
 }
 
-vis_data& light::get_homdata()
+Fbox light::bounds() const
 {
-    // commit vis-data
-    hom.sphere.set(spatial.sphere.P, spatial.sphere.R);
-    hom.box.set(spatial.sphere.P, spatial.sphere.P);
-    hom.box.grow(spatial.sphere.R);
-    return hom;
-};
+    const Fsphere& sphere = spatial.sphere;
+    return Fbox().setb(sphere.P, { sphere.R, sphere.R, sphere.R });
+}
 
 Fvector light::spatial_sector_point() { return position; }
 //////////////////////////////////////////////////////////////////////////
