@@ -45,7 +45,7 @@ void run_console()
 void run_scheduler()
 {
     if (g_pWorld && g_pWorld->bReady && !Device.Paused())
-        Engine.Sheduler.Update();
+        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0);
 }
 
 void run_world()

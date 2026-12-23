@@ -331,6 +331,14 @@ void CCustomMonster::shedule_Update(u32 DT)
     }
 }
 
+// A fight is followed as if it were half as far.
+float CCustomMonster::shedule_Scale() const
+{
+    const float scale = inherited::shedule_Scale();
+    const bool fights = g_Alive() && (memory().enemy().selected() || is_base_monster_with_enemy());
+    return fights ? scale * 0.5f : scale;
+}
+
 void CCustomMonster::net_update::lerp(CCustomMonster::net_update& A, CCustomMonster::net_update& B, float f)
 {
     //
