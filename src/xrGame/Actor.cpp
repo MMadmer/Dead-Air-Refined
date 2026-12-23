@@ -837,10 +837,9 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 ele
         D.getHP(yaw, pitch);
         IRenderVisual* pV = Visual();
         IKinematicsAnimated* tpKinematics = smart_cast<IKinematicsAnimated*>(pV);
-        IKinematics* pK = smart_cast<IKinematics*>(pV);
         VERIFY(tpKinematics);
 #pragma todo("Dima to Dima : forward-back bone impulse direction has been determined incorrectly!")
-        MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(pK->LL_GetBoneInstance(element).get_param(1) +
+        MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(HitMotion(element) +
             (angle_difference(r_model_yaw + r_model_yaw_delta, yaw) <= PI_DIV_2 ? 0 : 1))];
         float power_factor = perc / 100.f;
         clamp(power_factor, 0.f, 1.f);
@@ -1125,95 +1124,52 @@ void CActor::SetAdrenalineTime(float time)
     actorAdrenalineTimes[this] = time;
 }
 
-void CActor::CollectAdrenalineSaveState(xr_vector<SActorAdrenalineSaveState>& result)
+xr_vector<SActorAdrenalineSaveState> CActor::CollectAdrenalineSaveState()
 {
-    SActorAdrenalineSaveCaptureState state;
-    BeginAdrenalineSaveCapture(state);
-    while (!ContinueAdrenalineSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
+    xr_vector<SActorAdrenalineSaveState> records;
+    if (!ai().get_alife() || (actorAdrenalineTimes.empty() && stagedActorAdrenalineTimes.empty()))
+        return records;
 
-void CActor::BeginAdrenalineSaveCapture(SActorAdrenalineSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife() ||
-        (actorAdrenalineTimes.empty() && stagedActorAdrenalineTimes.empty());
-}
-
-bool CActor::ContinueAdrenalineSaveCapture(
-    SActorAdrenalineSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.0f))
-        return false;
-    if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Actor, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Actor, nextId))
     {
         CSE_ALifeCreatureActor* serverActor = static_cast<CSE_ALifeCreatureActor*>(object);
         const u16 objectId = serverActor->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        const u32 sectionChecksum = actor_section_checksum(serverActor->s_name.c_str());
+        bool hasLiveRecord = false;
+        CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().Objects.net_Find(objectId)) : nullptr;
+        if (actor)
         {
-            const u32 sectionChecksum = actor_section_checksum(serverActor->s_name.c_str());
-            bool hasLiveRecord = false;
-            CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().Objects.net_Find(objectId)) : nullptr;
-            if (actor)
+            const auto live = actorAdrenalineTimes.find(actor);
+            if (live != actorAdrenalineTimes.end() && actor->ID() == objectId &&
+                actor_section_checksum(actor->cNameSect().c_str()) == sectionChecksum &&
+                std::isfinite(live->second) && live->second > 0.0f)
             {
-                const auto live = actorAdrenalineTimes.find(actor);
-                if (live != actorAdrenalineTimes.end() && actor->ID() == objectId &&
-                    actor_section_checksum(actor->cNameSect().c_str()) == sectionChecksum &&
-                    std::isfinite(live->second) && live->second > 0.0f)
-                {
-                    state.records.push_back({sectionChecksum, live->second, objectId});
-                    hasLiveRecord = true;
-                }
-            }
-
-            const auto staged = stagedActorAdrenalineTimes.find(objectId);
-            if (!hasLiveRecord && staged != stagedActorAdrenalineTimes.end())
-            {
-                const SActorAdrenalineSaveState& record = staged->second;
-                if (record.sectionChecksum == sectionChecksum && std::isfinite(record.remaining) &&
-                    record.remaining > 0.0f)
-                {
-                    state.records.push_back(record);
-                }
-                else
-                {
-                    stagedActorAdrenalineTimes.erase(staged);
-                }
+                records.push_back({sectionChecksum, live->second, objectId});
+                hasLiveRecord = true;
             }
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        const auto staged = stagedActorAdrenalineTimes.find(objectId);
+        if (!hasLiveRecord && staged != stagedActorAdrenalineTimes.end())
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.0f >= budgetMilliseconds)
-                return false;
+            const SActorAdrenalineSaveState& record = staged->second;
+            if (record.sectionChecksum == sectionChecksum && std::isfinite(record.remaining) &&
+                record.remaining > 0.0f)
+            {
+                records.push_back(record);
+            }
+            else
+            {
+                stagedActorAdrenalineTimes.erase(staged);
+            }
         }
     }
-
-    state.completed = true;
-    return true;
+    return records;
 }
 
 void CActor::StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state)
@@ -1929,9 +1885,9 @@ void CActor::StartFallRoll(bool debug)
     if (m_fall_roll_snd._handle())
         m_fall_roll_snd.play(this, sm_2D);
     if (debug)
-        Msg("- fall roll: sound '%s' handle %s, %u bytes, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
-            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->bytes_total() : 0u,
-            m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->length_sec() : 0.f, m_fall_roll_snd._feedback() ? "yes" : "no");
+        Msg("- fall roll: sound '%s' handle %s, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
+            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
+            m_fall_roll_snd._feedback() ? "yes" : "no");
 }
 
 void CActor::UpdateFallRoll(float dt)

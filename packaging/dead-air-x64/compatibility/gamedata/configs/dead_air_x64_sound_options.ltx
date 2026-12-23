@@ -16,6 +16,7 @@
 master_volume = track, snd_volume_eff, %.2f
 music_volume  = track, snd_volume_music, %.2f
 snd_device    = list, snd_device
+snd_headphones = list, snd_headphones
 eax           = check, snd_efx
 dynamic_music = check, g_dynamic_music
 streamer_mode = check, snd_streamer_mode
@@ -30,7 +31,7 @@ order = volume, playback, music, subtitles
 rows = master_volume, music_volume
 
 [group_playback]
-rows = snd_device, eax, dynamic_music
+rows = snd_device, snd_headphones, eax, dynamic_music
 
 [group_music]
 rows = streamer_mode, radio_station
@@ -41,6 +42,7 @@ rows = cc_captioning, cc_icc
 [captions]
 streamer_mode = ui_mm_da_streamer_mode
 radio_station = ui_mm_da_radio_station
+snd_headphones = ui_mm_da_headphones
 master_volume = ui_mm_da_volume_sounds
 music_volume  = ui_mm_da_volume_music
 eax           = ui_mm_da_eax

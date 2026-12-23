@@ -198,7 +198,7 @@ void CCarWeapon::OnShot()
 {
     Fvector pos, dir;
     LineOfShot(pos, dir);
-    FireBullet(pos, dir, fireDispersionBase,
+    FireBullets(pos, dir, fireDispersionBase,
         *m_Ammo, m_object->ID(), m_object->ID(), ::Random.randI(0,30));
 
     StartShotParticles();

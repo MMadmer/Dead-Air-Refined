@@ -27,6 +27,15 @@ public:
 
     void unmark(const size_t id) { m_words[id / Bits].fetch_and(~(u64(1) << (id % Bits)), std::memory_order_relaxed); }
 
+    // The marks as they are: one made or taken back meanwhile is seen or not.
+    template <typename Function>
+    void each(Function&& function) const
+    {
+        for (size_t i = 0; i < m_words.size(); ++i)
+            for (u64 word = m_words[i].load(std::memory_order_relaxed); word; word &= word - 1)
+                function(i * Bits + size_t(std::countr_zero(word)));
+    }
+
     template <typename Function>
     void take(Function&& each)
     {

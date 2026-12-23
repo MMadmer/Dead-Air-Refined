@@ -79,221 +79,54 @@ function on_game_start()
 	RegisterScriptCallback("on_pstor_load_all", on_pstor_load_all)
 end
 
-local capture_prepare_state
-local capture_encode_state
-local capture_encode_chunk
-local capture_encode_size
-local capture_encode_phase
-
-function CALifeStorageManager_capture_prepare_begin(fname)
-	capture_encode_state = nil
-	capture_encode_chunk = nil
-	capture_encode_size = nil
-	capture_encode_phase = nil
-	if not USE_MARSHAL then
-		capture_prepare_state = nil
-		return true
-	end
-
+-- What the scripts keep goes into m_data, and what says nothing leaves it.
+local function prepare_state()
 	m_data.GAME_VERSION = GAME_VERSION
 	SendScriptCallback("save_state", m_data)
-	capture_prepare_state = {
-		stage = 1,
-		storage_key = next(db.storage),
-		game_key = next(m_data.game_object),
-		inner_key = nil,
-		prune_collection = 1,
-		prune_key = nil
-	}
-	return true
-end
 
-function CALifeStorageManager_capture_encode_begin()
-	capture_encode_state = nil
-	capture_encode_chunk = nil
-	capture_encode_size = nil
-	capture_encode_phase = nil
-	if not USE_MARSHAL then
-		capture_encode_state = false
-		capture_encode_size = 0
-		return true
-	end
-
-	local ok, state = pcall(marshal.encode_begin, m_data)
-	if not ok or not state then
-		printf("Error: Unable to begin incremental custom save encoding: %s", tostring(state))
-		return false
-	end
-
-	capture_encode_state = state
-	capture_encode_phase = 1
-	return true
-end
-
-function CALifeStorageManager_capture_encode_step(item_budget)
-	if capture_encode_state == false then
-		return 2
-	end
-	if not capture_encode_state then
-		return -1
-	end
-
-	if capture_encode_phase == 1 then
-		local ok, completed = pcall(marshal.encode_step, capture_encode_state, item_budget)
-		if not ok then
-			printf("Error: Unable to incrementally encode custom save data: %s", tostring(completed))
-			capture_encode_state = nil
-			capture_encode_phase = nil
-			return -1
-		end
-		if not completed then
-			return 0
-		end
-
-		local size_ok, encoded_size = pcall(marshal.encode_size, capture_encode_state)
-		if not size_ok or type(encoded_size) ~= "number" then
-			printf("Error: Unable to query incremental custom save size: %s", tostring(encoded_size))
-			capture_encode_state = nil
-			capture_encode_phase = nil
-			return -1
-		end
-		capture_encode_size = encoded_size
-		capture_encode_phase = 2
-	end
-
-	local ok, completed, chunk = pcall(marshal.encode_read, capture_encode_state, 64 * 1024)
-	if not ok or type(chunk) ~= "string" then
-		printf("Error: Unable to read incrementally encoded custom save data: %s", tostring(completed))
-		capture_encode_state = nil
-		capture_encode_phase = nil
-		return -1
-	end
-
-	capture_encode_chunk = chunk
-	if completed then
-		capture_encode_state = nil
-		capture_encode_phase = nil
-		return 2
-	end
-	return 1
-end
-
-function CALifeStorageManager_capture_encode_result()
-	local chunk = capture_encode_chunk
-	capture_encode_chunk = nil
-	return chunk
-end
-
-function CALifeStorageManager_capture_encode_size()
-	return capture_encode_size
-end
-
-function CALifeStorageManager_capture_prepare_step(item_budget)
-	local state = capture_prepare_state
-	if not state then
-		return true
-	end
-
-	local remaining = math.max(1, tonumber(item_budget) or 1)
-	while remaining > 0 do
-		if state.stage == 1 then
-			local id = state.storage_key
-			if id == nil then
-				state.stage = 2
-			else
-				state.storage_key = next(db.storage, id)
-				local stored = db.storage[id]
-				if m_data.game_object[id] and stored then
-					if stored.pstor and not is_empty(stored.pstor) then
-						m_data.game_object[id].pstor_all = stored.pstor
-					end
-					if stored.pstor_ctime and not is_empty(stored.pstor_ctime) then
-						m_data.game_object[id].pstor_ctime = stored.pstor_ctime
-					end
-				end
-				remaining = remaining - 1
+	for id, stored in pairs(db.storage) do
+		local state = stored and m_data.game_object[id]
+		if state then
+			if stored.pstor and not is_empty(stored.pstor) then
+				state.pstor_all = stored.pstor
 			end
-		elseif state.stage == 2 then
-			local id = state.game_key
-			if id == nil then
-				state.stage = 3
-				state.prune_key = next(m_data.game_object)
-			else
-				local object_state = m_data.game_object[id]
-				local key = state.inner_key or next(object_state)
-				if key == nil then
-					state.game_key = next(m_data.game_object, id)
-				else
-					local next_key = next(object_state, key)
-					local value = object_state[key]
-					if type(value) == "table" and is_empty(value) then
-						object_state[key] = nil
-					end
-					if next_key == nil then
-						state.game_key = next(m_data.game_object, id)
-						state.inner_key = nil
-					else
-						state.inner_key = next_key
-					end
-					remaining = remaining - 1
-				end
-			end
-		elseif state.stage == 3 then
-			local collection_name = state.prune_collection == 1 and "game_object" or "se_object"
-			local collection = m_data[collection_name]
-			local id = state.prune_key
-			if id == nil then
-				if state.prune_collection == 1 then
-					state.prune_collection = 2
-					state.prune_key = next(m_data.se_object)
-				else
-					capture_prepare_state = nil
-					return true
-				end
-			else
-				state.prune_key = next(collection, id)
-				local object_state = collection[id]
-				if type(object_state) ~= "table" or not has_persistent_payload(object_state) then
-					collection[id] = nil
-				end
-				remaining = remaining - 1
+			if stored.pstor_ctime and not is_empty(stored.pstor_ctime) then
+				state.pstor_ctime = stored.pstor_ctime
 			end
 		end
 	end
 
-	return false
-end
-
-function CALifeStorageManager_capture_prepare(fname)
-	if not CALifeStorageManager_capture_prepare_begin(fname) then
-		return false
+	for _, state in pairs(m_data.game_object) do
+		for key, value in pairs(state) do
+			if type(value) == "table" and is_empty(value) then
+				state[key] = nil
+			end
+		end
 	end
 
-	while not CALifeStorageManager_capture_prepare_step(1024) do
+	for _, collection in ipairs({ m_data.game_object, m_data.se_object }) do
+		for id, state in pairs(collection) do
+			if type(state) ~= "table" or not has_persistent_payload(state) then
+				collection[id] = nil
+			end
+		end
 	end
-	return true
 end
 
-function CALifeStorageManager_capture_encode()
+-- The engine asks for the scripts' part of a save while the game stands still. The bytes, nil when there is no such
+-- part, or false when it cannot be made: the save is not written then.
+function CALifeStorageManager_capture_save(fname)
 	if not USE_MARSHAL then
 		return nil
 	end
 
+	prepare_state()
 	local ok, data = pcall(marshal.encode, m_data)
 	if not ok or not data then
 		printf("Error: Unable to encode custom save data: %s", tostring(data))
 		return false
 	end
-
 	return data
-end
-
-function CALifeStorageManager_capture_save(fname)
-	if not CALifeStorageManager_capture_prepare(fname) then
-		return false
-	end
-
-	return CALifeStorageManager_capture_encode()
 end
 
 function CALifeStorageManager_before_save(fname, save_id)

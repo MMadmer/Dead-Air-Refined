@@ -2,11 +2,6 @@
 
 #include "xrCore/xrstring.h"
 
-namespace particles_systems
-{
-class library_interface;
-} // namespace particle_systems
-
 namespace env
 {
 struct WeatherFrame;
@@ -38,7 +33,6 @@ public:
     // The dome, and the sun on it.
     virtual void RenderSky(const env::WeatherFrame& weather, CLensFlare& sun) = 0;
     virtual void RenderClouds(const env::WeatherFrame& weather) = 0;
-    virtual particles_systems::library_interface const& particles_systems_library() = 0;
 };
 
 inline IEnvironmentRender::~IEnvironmentRender() = default;

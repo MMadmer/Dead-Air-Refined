@@ -14,6 +14,7 @@
 !Externals/fidelityfx-sdk/bin/
 !Externals/xess/bin/
 !Externals/dxc/bin/
+!Externals/openal-soft/bin/
 [Bb]uild*/
 !tools/build/
 !tools/build/**

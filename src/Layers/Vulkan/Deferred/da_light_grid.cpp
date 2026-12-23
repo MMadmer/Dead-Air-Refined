@@ -1,0 +1,263 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "stdafx.h"
+
+#include "da_light_grid.h"
+#include "da_light_grid_math.h"
+#include "da_air_lamps.h"
+#include "da_rt.h"
+#include "Layers/Vulkan/Render/da_snow_gpu.h"
+#include "Layers/Vulkan/Render/light.h"
+#include "Layers/Vulkan/Render/Light_Package.h"
+#include "Layers/Vulkan/Render/ResourceManager.h"
+#include "xrCDB/ISpatial.h"
+#include "xrEngine/IGame_Persistent.h"
+
+namespace xray::render
+{
+namespace
+{
+// The outer level's half width: a lamp farther from the camera reaches none of its cells but in the corners.
+constexpr float kGatherRadius = 0.5f * light_grid::kCellsX * light_grid::kCellSize[1];
+
+// The levels of a frame without lamps: no point of the world lies in them.
+constexpr float kNowhere = 1e30f;
+const DaLightGridFrame g_no_light_grid = {
+    0, 0, false, {kNowhere, kNowhere, kNowhere, 1.f}, {kNowhere, kNowhere, kNowhere, 1.f}};
+
+struct LightGrid
+{
+    DaLightGridFrame frame;
+    u32 built = u32(-1); // the frame it is of
+    da_snow_gpu::Compute bin;
+    gvk::Buffer* lights{};
+    gvk::Buffer* cells{};
+    gvk::UnorderedAccessView* cells_uav{};
+    ref_texture lights_named, cells_named;
+    bool failed = false;
+};
+LightGrid g_light_grid;
+
+void release_grid(LightGrid& g)
+{
+    for (ref_texture* named : {&g.lights_named, &g.cells_named})
+    {
+        if (*named)
+            (*named)->surface_set(nullptr);
+        *named = nullptr;
+    }
+    _RELEASE(g.cells_uav);
+    _RELEASE(g.cells);
+    _RELEASE(g.lights);
+    g.bin.destroy();
+    g.built = u32(-1);
+}
+
+bool make_structured(u32 stride, u32 count, u32 extra_bind, pcstr name, gvk::Buffer*& buffer, ref_texture& named)
+{
+    gvk::BufferDesc desc{};
+    desc.ByteWidth = stride * count;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE | extra_bind;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
+    desc.StructureByteStride = stride;
+    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
+        return false;
+    named = RImplementation.Resources->_CreateTexture(name);
+    named->surface_set(buffer);
+    return true;
+}
+
+bool grid_ready(LightGrid& g)
+{
+    if (g.failed)
+        return false;
+    if (g.cells_uav)
+        return true;
+    if (!make_structured(sizeof(light_grid::Light), light_grid::kMaxLights, 0, "$user$da_lights", g.lights, g.lights_named) ||
+        !make_structured(sizeof(u32) * 4, light_grid::kLevels * light_grid::kCells * light_grid::kWords / 4,
+            gvk::BIND_UNORDERED_ACCESS, "$user$da_light_grid", g.cells, g.cells_named) ||
+        !g.bin.create("da_light_grid", {{"s_da_lights", "$user$da_lights"}}) ||
+        FAILED(HW.pDevice->CreateUnorderedAccessView(g.cells, nullptr, &g.cells_uav)))
+    {
+        Msg("! [light grid] its buffers or its shader could not be made: the particles, the water and the rays' hits take no lamps");
+        release_grid(g);
+        g.failed = true;
+        return false;
+    }
+    return true;
+}
+
+struct Candidate
+{
+    const light* L;
+    float weight;
+};
+
+// What a lamp that lights the air was the frame before.
+struct LampWas
+{
+    const light* L;
+    Fvector position, direction;
+    float brightness;
+};
+// A lamp stands still within these: metres, the cosine of half a degree, the share of its brightness a flicker may take.
+constexpr float kStillMove = 0.01f, kStillTurn = 0.99996f, kStillLight = 0.15f;
+
+bool lamp_changed(const xr_vector<LampWas>& before, const LampWas& now)
+{
+    const auto was = std::lower_bound(before.begin(), before.end(), now.L,
+        [](const LampWas& a, const light* L) { return std::less<>()(a.L, L); });
+    return was == before.end() || was->L != now.L || was->position.distance_to_sqr(now.position) > kStillMove * kStillMove ||
+        was->direction.dotproduct(now.direction) < kStillTurn ||
+        _abs(was->brightness - now.brightness) > kStillLight * std::max(was->brightness, now.brightness);
+}
+
+light_grid::Light make_grid_light(const light& L, bool seen)
+{
+    light_grid::Light out{};
+    const float lod = L.get_LOD();
+    const float reach = L.range * .95f; // the light volumes'
+    out.pos.set(L.position.x, L.position.y, L.position.z, 1.f / (reach * reach));
+    out.color.set(L.color.r * lod, L.color.g * lod, L.color.b * lod, 0.f);
+    Fvector d = L.direction;
+    d.normalize_safe();
+    const bool spot = L.flags.type == IRender_Light::SPOT;
+    out.dir.set(d.x, d.y, d.z, spot ? _cos(L.cone * .5f) : -2.f);
+    const TorchBeam beam = L.torch_beam();
+    out.info[0] = (spot ? light_grid::kSpot : 0) | (L.flags.bNeverDemote ? light_grid::kCarried : 0) |
+        (beam != TorchBeam::none ? light_grid::kBeam : 0) | (beam == TorchBeam::wide ? light_grid::kBeamWide : 0) |
+        (seen ? light_grid::kSeen : 0);
+    const DaAirLamp air = da_air_lamp(L, true);
+    const Fvector in_air{air.gain, air.inv_reach2, da_rt_lamp_fixture(L, !L.flags.bShadow)};
+    std::memcpy(&out.info[1], &in_air, sizeof(in_air));
+    return out;
+}
+
+class cl_da_light_grid : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, float(da_light_grid_frame().count), 0.f, 0.f, 0.f);
+    }
+} binder_da_light_grid;
+
+class cl_da_light_grid_inner : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_light_grid_frame().inner); }
+} binder_da_light_grid_inner;
+
+class cl_da_light_grid_outer : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_light_grid_frame().outer); }
+} binder_da_light_grid_outer;
+} // namespace
+
+const DaLightGridFrame& da_light_grid_frame()
+{
+    return g_light_grid.built == Device.dwFrame ? g_light_grid.frame : g_no_light_grid;
+}
+
+gvk::ShaderResourceView* da_light_grid_lights()
+{
+    return g_light_grid.lights_named ? g_light_grid.lights_named->get_SRView() : nullptr;
+}
+
+gvk::ShaderResourceView* da_light_grid_cells()
+{
+    return g_light_grid.cells_named ? g_light_grid.cells_named->get_SRView() : nullptr;
+}
+
+void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_Package*> seen)
+{
+    LightGrid& g = g_light_grid;
+    if (!g_pGamePersistent || !grid_ready(g))
+        return;
+
+    // The lamps the main view lights; a point lamp's faces stand for it.
+    static xr_vector<const light*> lit;
+    lit.clear();
+    for (const light_Package* package : seen)
+    {
+        for (const xr_vector<light*>* list : {&package->v_point, &package->v_spot, &package->v_shadowed})
+        {
+            for (const light* L : *list)
+            {
+                if (L->vis.visible)
+                    lit.push_back(L->omnipart_owner ? L->omnipart_owner : L);
+            }
+        }
+    }
+    std::sort(lit.begin(), lit.end(), std::less<>());
+
+    // Every lamp round the camera, on the screen or not, by the light it gives the camera's surroundings (its brightness
+    // over the distance to its sphere): the list keeps the strongest.
+    static xr_vector<ISpatial*> around;
+    static xr_vector<Candidate> candidates;
+    candidates.clear();
+    g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, kGatherRadius);
+    for (ISpatial* spatial : around)
+    {
+        const light* L = static_cast<const light*>(spatial->dcast_Light());
+        if (!L || !L->flags.bActive || L->range <= 0.05f ||
+            (L->flags.type != IRender_Light::POINT && L->flags.type != IRender_Light::SPOT))
+            continue;
+        const float brightness = (0.2126f * L->color.r + 0.7152f * L->color.g + 0.0722f * L->color.b) * L->get_LOD();
+        if (brightness <= 1e-3f)
+            continue;
+        const float d = std::max(L->position.distance_to(Device.vCameraPosition) - L->range, 0.5f * L->range);
+        candidates.push_back({L, brightness * L->range * L->range / (d * d)});
+    }
+    static xr_vector<LampWas> before, now;
+    before.swap(now);
+    now.clear();
+    if (candidates.empty())
+        return;
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        return a.weight != b.weight ? a.weight > b.weight : std::less<>()(a.L, b.L);
+    });
+
+    static light_grid::Light records[light_grid::kMaxLights];
+    DaLightGridFrame& f = g.frame;
+    g.built = Device.dwFrame;
+    f.changed = false;
+    f.count = std::min(u32(candidates.size()), light_grid::kMaxLights);
+    f.inner = light_grid::level_frame(Device.vCameraPosition, 0);
+    f.outer = light_grid::level_frame(Device.vCameraPosition, 1);
+    for (u32 i = 0; i < f.count; ++i)
+    {
+        const light* L = candidates[i].L;
+        light_grid::Light& r = records[i];
+        r = make_grid_light(*L, std::binary_search(lit.begin(), lit.end(), L, std::less<>()));
+        if (!(r.info[0] & light_grid::kSeen) || !r.info[1])
+            continue;
+        now.push_back({L, L->position, {r.dir.x, r.dir.y, r.dir.z}, r.color.x + r.color.y + r.color.z});
+        if (lamp_changed(before, now.back()))
+        {
+            r.info[0] |= light_grid::kChanged;
+            f.changed = true;
+        }
+    }
+    f.air = u32(now.size());
+    std::sort(now.begin(), now.end(), [](const LampWas& a, const LampWas& b) { return std::less<>()(a.L, b.L); });
+
+    const gvk::Box box{0, 0, 0, UINT(f.count * sizeof(light_grid::Light)), 1, 1};
+    HW.get_context(cmd_list.context_id)->UpdateSubresource(g.lights, 0, &box, records, 0, 0);
+    da_snow_gpu::dispatch(cmd_list, g.bin, light_grid::kCellsX / 8, light_grid::kCellsY / 4,
+        light_grid::kLevels * light_grid::kCellsZ / 8, {}, {g.cells_uav}, [] {});
+}
+
+void da_light_grid_register(CResourceManager& resources)
+{
+    resources.RegisterConstantSetup("da_light_grid", &binder_da_light_grid);
+    resources.RegisterConstantSetup("da_light_grid_inner", &binder_da_light_grid_inner);
+    resources.RegisterConstantSetup("da_light_grid_outer", &binder_da_light_grid_outer);
+}
+
+void da_light_grid_reset()
+{
+    release_grid(g_light_grid);
+    g_light_grid.failed = false;
+}
+} // namespace xray::render

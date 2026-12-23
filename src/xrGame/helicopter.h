@@ -261,7 +261,7 @@ public:
 protected:
     // explosive
     void OnAfterExplosion() override{};
-    void GetRayExplosionSourcePos(Fvector& pos) override { random_point_in_object_box(pos, this); }
+    combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }
     void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override{};
     // general
     EHeliState m_curState;
@@ -297,6 +297,7 @@ public:
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override{};
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
 

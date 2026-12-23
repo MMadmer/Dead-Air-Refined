@@ -64,6 +64,9 @@ class CSE_Abstract : public IServerEntity, public CPureServerObject, public CScr
     using inherited2 = CPureServerObject;
     using inherited3 = CScriptValueContainer;
 
+    void write_spawn_head(NET_Packet& packet, BOOL local);
+    void close_spawn_state(NET_Packet& packet, u32 position);
+
 public:
     enum ESpawnFlags
     {
@@ -128,6 +131,10 @@ public:
     virtual BOOL Net_Relevant() { return FALSE; } // !!!! WARNING!!!
     //
     virtual void Spawn_Write(NET_Packet& tNetPacket, BOOL bLocal);
+    // Spawn_Write and STATE_Write on any thread, while the virtual machine rests and nobody changes the object. They
+    // answer false, with nothing to keep in the packet, where a script writes something of the object itself.
+    [[nodiscard]] bool spawn_write_native(NET_Packet& packet, BOOL local);
+    [[nodiscard]] virtual bool state_write_native(NET_Packet& packet);
     virtual BOOL Spawn_Read(NET_Packet& tNetPacket);
     // Whether the pointer names a server entity that still exists. Lua keeps raw pointers
     // to server objects, and the script-facing accessors ask before dispatching through one.

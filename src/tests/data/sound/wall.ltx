@@ -1,0 +1,16 @@
+; The same sound beside a wall and behind it.
+[scene]
+seconds = 4.4
+[wall]
+from = -3, -3, 3
+to   = 30, 6, 3.3
+[sound.open]
+file     = noise
+position = -6, 0, 1
+[sound.behind]
+file     = noise
+position = 0, 0, 6.08
+start    = 2.2
+[expect]
+level.open   = 0.2, 1.8, all, -40, -20
+level.behind = 2.4, 4.0, all, -50, -26

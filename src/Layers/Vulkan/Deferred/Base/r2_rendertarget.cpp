@@ -5,7 +5,6 @@
 #include "Layers/Vulkan/Render/blenders/blender_light_mask.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_direct.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_point.h"
-#include "Layers/Vulkan/Render/blenders/blender_light_spot.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_reflected.h"
 #include "Layers/Vulkan/Render/blenders/blender_combine.h"
 #include "Layers/Vulkan/Render/blenders/blender_postprocess.h"
@@ -21,6 +20,7 @@
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#    include "Layers/Vulkan/Deferred/da_light_grid.h"
 #    include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
@@ -63,26 +63,6 @@ void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texge
 };
 
     m_Texgen.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
-}
-
-// 2D texgen for jitter (texture adjustment matrix)
-void CRenderTarget::u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& m_Texgen_J)
-{
-    // place into 0..1 space
-    Fmatrix m_TexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, -0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-    };
-    m_Texgen_J.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
-
-    // rescale - tile it
-    float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-    float scale_Y = float(Device.dwRenderHeight) / float(TEX_jitter);
-    m_TexelAdjust.scale(scale_X, scale_Y, 1.f);
-    m_Texgen_J.mulA_44(m_TexelAdjust);
 }
 
 u8 fpack(float v)
@@ -147,20 +127,6 @@ Ivector vpack(const Fvector& src)
     Ivector ipck;
     ipck.set(r, g, b);
     return ipck;
-}
-
-void manually_assign_texture(ref_shader& shader, pcstr textureName, pcstr rendertargetTextureName)
-{
-    SPass& pass = *shader->E[0]->passes[0];
-    if (!pass.constants)
-        return;
-
-    const ref_constant constant = pass.constants->get(textureName);
-    if (!constant)
-        return;
-
-    const auto index = constant->samp.index;
-    pass.T->create_texture(index, rendertargetTextureName, false);
 }
 
 namespace
@@ -317,16 +283,6 @@ CRenderTarget::CRenderTarget()
     param_color_add.set(0.0f, 0.0f, 0.0f);
 
     dwAccumulatorClearMark = 0;
-
-    // Blenders
-
-    if (options.msaa)
-    {
-        for (u32 i = 0; i < BoundSamples; ++i)
-        {
-            b_accum_volumetric_msaa[i] = xr_new<CBlender_accum_volumetric_msaa>("ISAMPLE", SAMPLE_DEFS[i]);
-        }
-    }
 
     // NORMAL
     {
@@ -499,7 +455,6 @@ CRenderTarget::CRenderTarget()
     }
 
     // DIRECT (spot)
-    pcstr smapTarget = r2_RT_smap_depth;
     {
         const u32 smapsize = options.smapsize;
 
@@ -540,6 +495,7 @@ CRenderTarget::CRenderTarget()
         da_smap_cache_reset();
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
+        da_light_grid_reset();
         // The decals' G-buffer pass ships its shader with the content as well.
         IReader* wmark_ps = open_shader("da_wmark_gbuf.ps");
         m_wmark_gbuf_ok = wmark_ps != nullptr;
@@ -634,8 +590,6 @@ CRenderTarget::CRenderTarget()
 
                 CBlender_rain_msaa b_rain_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
                 s_rain_msaa[i].create(&b_rain_msaa, "null");
-
-                s_accum_volume_msaa[i].create(b_accum_volumetric_msaa[i], "lights" DELIMITER "lights_spot01");
             }
         }
     }
@@ -658,16 +612,6 @@ CRenderTarget::CRenderTarget()
     {
         accum_spot_geom_create();
         g_accum_spot.create(gvk::FVF_XYZ, g_accum_spot_vb, g_accum_spot_ib);
-    }
-
-    // SPOT VOLUMETRIC
-    if (options.advancedpp)
-    {
-        s_accum_volume.create("accum_volumetric", "lights" DELIMITER "lights_spot01");
-        manually_assign_texture(s_accum_volume, "s_smap", smapTarget);
-        s_accum_volume_unshadowed.create("accum_volumetric_unshadowed", "lights" DELIMITER "lights_spot01");
-        accum_volumetric_geom_create();
-        g_accum_volumetric.create(gvk::FVF_XYZ, g_accum_volumetric_vb, g_accum_volumetric_ib);
     }
 
     // REFLECTED
@@ -923,21 +867,9 @@ CRenderTarget::~CRenderTarget()
     accum_spot_geom_destroy();
     accum_omnip_geom_destroy();
     accum_point_geom_destroy();
-    accum_volumetric_geom_destroy();
     g_smap_cache_quad.destroy();
     if (g_smap_cache_vb)
         g_smap_cache_vb.Release();
-
-    // Blenders
-    if (RImplementation.o.msaa)
-    {
-        const u32 bound = RImplementation.o.msaa ? 1 : RImplementation.o.msaa_samples;
-
-        for (u32 i = 0; i < bound; ++i)
-        {
-            xr_delete(b_accum_volumetric_msaa[i]);
-        }
-    }
 }
 
 void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)

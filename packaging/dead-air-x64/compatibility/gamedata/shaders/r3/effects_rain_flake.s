@@ -26,5 +26,7 @@ function normal		(shader, t_base, t_second, t_detail)
 	shader	: dx10texture	("s_tonemap",    "$user$tonemap")
 	shader	: dx10texture	("env_s0",       "$user$env_s0")
 	shader	: dx10texture	("env_s1",       "$user$env_s1")
+	shader	: dx10texture	("s_da_lights",  "$user$da_lights")
+	shader	: dx10texture	("s_da_light_grid", "$user$da_light_grid")
 	shader	: dx10sampler	("smp_rtlinear")
 end

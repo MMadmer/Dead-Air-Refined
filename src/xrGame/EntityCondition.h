@@ -5,6 +5,7 @@ class NET_Packet;
 class CEntityAlive;
 class CLevel;
 
+#include "combat/Damage.h"
 #include "hit_immunity.h"
 
 struct SHit;
@@ -162,7 +163,7 @@ public:
     virtual bool ApplyBooster(const SBooster& B, const shared_str& sect);
     void ClearWounds();
 
-    IC float GetBoostRadiationImmunity() const { return m_fBoostRadiationImmunity; };
+    IC float GetBoostRadiationImmunity() const { return m_hit_boosters.immunity[ALife::eHitTypeRadiation]; }
     using BOOSTER_MAP = xr_map<EBoostParams, SBooster>;
 
 protected:
@@ -175,7 +176,8 @@ protected:
 
     //изменение силы хита в зависимости от надетого костюма
     //(только для InventoryOwner)
-    float HitOutfitEffect(float hit_power, ALife::EHitType hit_type, s16 element, float ap, bool& add_wound);
+    void HitOutfitEffect(combat::Load& load, bool wears);
+    combat::Harm HarmOf(const combat::Load& load) const;
     //изменение потери сил в зависимости от надетого костюма
     float HitPowerEffect(float power_loss);
 
@@ -231,18 +233,7 @@ protected:
     float m_fHealthHitPart;
     float m_fPowerHitPart;
 
-    float m_fBoostBurnImmunity;
-    float m_fBoostShockImmunity;
-    float m_fBoostRadiationImmunity;
-    float m_fBoostTelepaticImmunity;
-    float m_fBoostChemicalBurnImmunity;
-    float m_fBoostExplImmunity;
-    float m_fBoostStrikeImmunity;
-    float m_fBoostFireWoundImmunity;
-    float m_fBoostWoundImmunity;
-    float m_fBoostRadiationProtection;
-    float m_fBoostTelepaticProtection;
-    float m_fBoostChemicalBurnProtection;
+    combat::Boosters m_hit_boosters;
 
     //потеря здоровья от последнего хита
     float m_fHealthLost;

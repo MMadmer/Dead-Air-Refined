@@ -641,7 +641,6 @@ struct State
     bool captured{};
     u64 save_id{};
     xr_vector<u16> owner;
-    xr_vector<u8> written;
     xr_vector<Bytes> objects;
     xr_vector<u32> object_counts;
     xr_vector<Bytes> states;
@@ -1071,7 +1070,6 @@ void end_capture()
     s.capturing = false;
     s.captured = false;
     xr_vector<u16>().swap(s.owner);
-    xr_vector<u8>().swap(s.written);
     s.objects.clear();
     s.object_counts.clear();
     s.states.clear();
@@ -1150,7 +1148,7 @@ const XMS::Module* mesh_module(pcstr visual)
 }
 
 // The actor wearing a module's outfit has its mesh: .scop gets the actor section's own model.
-bool capture_actor(CSE_ALifeCreatureActor& actor, IWriter& out, u32& record_count, NET_Packet& packet)
+bool capture_actor(CSE_ALifeCreatureActor& actor, IWriter& out, NET_Packet& packet)
 {
     CSE_Visual* visual = actor.visual();
     const XMS::Module* module = visual ? mesh_module(visual->get_visual()) : nullptr;
@@ -1164,43 +1162,55 @@ bool capture_actor(CSE_ALifeCreatureActor& actor, IWriter& out, u32& record_coun
     put_string(payload, visual->get_visual());
     state_record(index_of(*module), actor.ID, section_crc_of(actor), ActorVisual, payload);
     write_object(out, actor, packet);
-    ++record_count;
     visual->set_visual(worn.c_str(), false);
     return true;
 }
 
+// What an item of the game holds of the modules.
+struct ItemState
+{
+    CSE_ALifeItemWeapon* weapon{};
+    CSE_ALifeItemWeaponShotGun* shotgun{};
+    CSE_ALifeInventoryItem* item{};
+    const XMS::Module* ammo{};
+    const XMS::Module* grenade{};
+    xr_vector<const XMS::Module*> cartridges; // of every cartridge in the tube, null for the game's; empty without any
+    xr_vector<std::pair<u32, const XMS::Module*>> upgrades; // by their places
+
+    explicit ItemState(CSE_ALifeDynamicObject& object)
+        : weapon(smart_cast<CSE_ALifeItemWeapon*>(&object)), item(smart_cast<CSE_ALifeInventoryItem*>(&object))
+    {
+        if (weapon)
+        {
+            shotgun = smart_cast<CSE_ALifeItemWeaponShotGun*>(&object);
+            ammo = XMS::ListEntryModule(object.s_name, false, weapon->ammo_type);
+            grenade = XMS::ListEntryModule(object.s_name, true, weapon->a_elapsed_grenades.grenades_type);
+        }
+        const auto module_of = [&object](u8 type) { return XMS::ListEntryModule(object.s_name, false, type); };
+        if (shotgun && std::ranges::any_of(shotgun->m_AmmoIDs, module_of))
+            for (const u8 type : shotgun->m_AmmoIDs)
+                cartridges.push_back(module_of(type));
+        if (item)
+            for (u32 i = 0; i < item->m_upgrades.size(); ++i)
+                if (const XMS::Module* m = XMS::ModuleOfSection(item->m_upgrades[i]))
+                    upgrades.emplace_back(i, m);
+    }
+
+    explicit operator bool() const { return ammo || grenade || !cartridges.empty() || !upgrades.empty(); }
+};
+
 // What an object of the game carries of a module's data is not written into .scop: the record
 // there keeps what the base game understands - the first ammo type, no module upgrade - and the
 // state chunk of the module the rest. True when it wrote the object.
-bool capture_state(CSE_ALifeDynamicObject& object, IWriter& out, u32& record_count, NET_Packet& packet)
+bool capture_state(CSE_ALifeDynamicObject& object, IWriter& out, NET_Packet& packet)
 {
     if (CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(&object))
-        return capture_actor(*actor, out, record_count, packet);
-    CSE_ALifeItemWeapon* weapon = smart_cast<CSE_ALifeItemWeapon*>(&object);
-    CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(&object);
-    if (!weapon && (!item || item->m_upgrades.empty()))
+        return capture_actor(*actor, out, packet);
+    const ItemState state(object);
+    if (!state)
         return false;
-    CSE_ALifeItemWeaponShotGun* shotgun = smart_cast<CSE_ALifeItemWeaponShotGun*>(&object);
-
-    const XMS::Module* ammo = weapon ? XMS::ListEntryModule(object.s_name, false, weapon->ammo_type) : nullptr;
-    const XMS::Module* grenade =
-        weapon ? XMS::ListEntryModule(object.s_name, true, weapon->a_elapsed_grenades.grenades_type) : nullptr;
-    xr_vector<const XMS::Module*> cartridge_modules;
-    bool cartridges_changed = false;
-    if (shotgun)
-        for (const u8 type : shotgun->m_AmmoIDs)
-        {
-            const XMS::Module* m = XMS::ListEntryModule(object.s_name, false, type);
-            cartridge_modules.push_back(m);
-            cartridges_changed |= !!m;
-        }
-    xr_vector<std::pair<u32, const XMS::Module*>> upgrades;
-    if (item)
-        for (u32 i = 0; i < item->m_upgrades.size(); ++i)
-            if (const XMS::Module* m = XMS::ModuleOfSection(item->m_upgrades[i]))
-                upgrades.emplace_back(i, m);
-    if (!ammo && !grenade && !cartridges_changed && upgrades.empty())
-        return false;
+    const auto& [weapon, shotgun, item, ammo, grenade, cartridge_modules, upgrades] = state;
+    const bool cartridges_changed = !cartridge_modules.empty();
 
     const u8 ammo_was = weapon ? weapon->ammo_type : 0;
     const u8 grenade_was = weapon ? u8(weapon->a_elapsed_grenades.grenades_type) : 0;
@@ -1260,7 +1270,6 @@ bool capture_state(CSE_ALifeDynamicObject& object, IWriter& out, u32& record_cou
     }
 
     write_object(out, object, packet);
-    ++record_count;
 
     if (weapon)
     {
@@ -1762,7 +1771,6 @@ void BeginCapture(u64 save_id)
     s.placeholder = placeholder;
     s.save_id = save_id;
     s.owner.assign(65536, kUnknown);
-    s.written.assign(65536, 0);
     const size_t modules = XMS::Modules().size();
     s.objects.assign(modules, {});
     s.object_counts.assign(modules, 0);
@@ -1772,13 +1780,20 @@ void BeginCapture(u64 save_id)
     s.capturing = true;
 }
 
-bool CaptureObject(const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject& object, IWriter& out,
-    u32& record_count, NET_Packet& packet)
+bool Claims(const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject& object)
+{
+    if (!st().capturing)
+        return false;
+    return is_placeholder(object) || smart_cast<CSE_ALifeCreatureActor*>(&object) ||
+        owner_of(registry, object, nullptr) >= kModule || ItemState(object);
+}
+
+bool CaptureObject(
+    const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject& object, IWriter& out, NET_Packet& packet)
 {
     State& s = st();
     if (!s.capturing)
         return false;
-    s.written[object.ID] = 1;
     if (is_placeholder(object))
     {
         // an absent module's placeholder carries the lineage of the .scov this save writes now
@@ -1788,7 +1803,7 @@ bool CaptureObject(const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject&
     }
     const u16 owner = owner_of(registry, object, &s.owner);
     if (owner < kModule)
-        return capture_state(object, out, record_count, packet);
+        return capture_state(object, out, packet);
 
     const u16 index = owner - kModule;
     Bytes& records = s.objects[index];
@@ -1807,22 +1822,22 @@ bool CaptureObject(const CALifeObjectRegistry& registry, CSE_ALifeDynamicObject&
     ++s.object_counts[index];
 
     write_placeholder(out, object.ID, location_of(registry, object), XMS::Modules()[index].id.c_str(), packet);
-    ++record_count;
     ++s.placeholders;
     return true;
 }
 
-void FinishCapture(const CALifeObjectRegistry& registry, IWriter& out, u32& record_count, NET_Packet& packet)
+bool FinishCapture(const CALifeObjectRegistry& registry, std::span<const u16> written, IWriter& out, NET_Packet& packet)
 {
     State& s = st();
     if (!s.capturing)
-        return;
+        return false;
+    bool anchor = false;
     CSE_ALifeDynamicObject* actor = actor_of(registry);
     if (!s.placeholders && module_state_follows())
     {
         // nothing else carries the lineage: one more inert object under a free id does
         for (u32 id = 1; id < kNoObject; ++id)
-            if (!s.written[id] && !registry.object(u16(id), true))
+            if (!registry.object(u16(id), true) && !std::ranges::contains(written, u16(id)))
             {
                 Location at;
                 if (actor && base_vertex(actor->m_tGraphID))
@@ -1834,7 +1849,7 @@ void FinishCapture(const CALifeObjectRegistry& registry, IWriter& out, u32& reco
                     at.position = ai().game_graph().vertex(0)->level_point();
                 at.node = ai().game_graph().vertex(at.graph)->level_vertex_id();
                 write_placeholder(out, u16(id), at, nullptr, packet);
-                ++record_count;
+                anchor = true;
                 break;
             }
     }
@@ -1861,6 +1876,7 @@ void FinishCapture(const CALifeObjectRegistry& registry, IWriter& out, u32& reco
     }
     s.capturing = false;
     s.captured = true;
+    return anchor;
 }
 
 bool CollectMutations(xr_vector<SaveExtensionGameplay::ChunkMutation>& mutations)

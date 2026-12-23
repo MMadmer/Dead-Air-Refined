@@ -4,7 +4,6 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Deferred/da_particle_light.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -28,9 +27,6 @@ constexpr float kLampSlopeBiasClamp = 0.0005f;
 
 void CRender::render_lights(light_Package& LP)
 {
-    // The lit particles' nearest lights, before the package is consumed below.
-    da_particle_light_snapshot(LP);
-
     //////////////////////////////////////////////////////////////////////////
     // Refactor order based on ability to pack shadow-maps
     // 1. calculate area + sort in descending order
@@ -64,14 +60,10 @@ void CRender::render_lights(light_Package& LP)
         da_voxel_lights_prepare(get_imm_context().cmd_list, shrub_lights.data(), u32(shrub_lights.size()));
     }
 
-    const bool volumetricLightsEnabled = RImplementation.o.advancedpp &&
-        ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS) && ps_r_lighting_quality > 1;
     // The instanced light volumes (da_light_volumes.h): each atlas batch below lights its lamps in a draw per volume
-    // type. The visible unshadowed lamps go with the last batch, the faces of a point lamp that only carry its fog with
-    // nothing.
-    static xr_vector<light*> lit_unshadowed, fog_spots;
+    // type. The visible unshadowed lamps go with the last batch.
+    static xr_vector<light*> lit_unshadowed;
     lit_unshadowed.clear();
-    fog_spots.clear();
     for (light* L : LP.v_point)
     {
         L->vis_update();
@@ -83,14 +75,8 @@ void CRender::render_lights(light_Package& LP)
         L->vis_update();
         if (!L->vis.visible)
             continue;
-        const bool volumeOnlyPointFace =
-            L->flags.type == IRender_Light::OMNIPART && L->flags.bVolumetric && !L->flags.bShadow &&
-            L->omnipart_owner && !L->omnipart_owner->flags.bShadow;
         LR.compute_xf_spot(L);
-        if (!volumeOnlyPointFace)
-            lit_unshadowed.push_back(L);
-        if (volumetricLightsEnabled && L->flags.bVolumetric)
-            fog_spots.push_back(L);
+        lit_unshadowed.push_back(L);
     }
     LP.v_point.clear();
     LP.v_spot.clear();
@@ -99,7 +85,7 @@ void CRender::render_lights(light_Package& LP)
     // the shadowed faces chosen leave the atlas, the unshadowed lamps chosen light through the masks, and the pass
     // traces the masks now, the G-buffer done. Every lamp lit this frame is a light the rays' hits take.
     static xr_vector<light*> rt_faces;
-    da_rt_lamps_select(LP.v_shadowed, lit_unshadowed, rt_faces, volumetricLightsEnabled);
+    da_rt_lamps_select(LP.v_shadowed, lit_unshadowed, rt_faces);
     da_rt_lamps_pass(get_imm_context().cmd_list);
 
     s_light_dynamic_casters.clear();
@@ -391,15 +377,12 @@ void CRender::render_lights(light_Package& LP)
             Target->phase_accumulator(cmd_list);
 
             PIX_EVENT(LIGHT_VOLUMES);
-            da_lv_draw(cmd_list, L_spot_s, b + 1 == batches ? &lit_unshadowed : nullptr);
+            const DaLvAir air = da_lv_draw(cmd_list, L_spot_s, b + 1 == batches ? &lit_unshadowed : nullptr);
             for (light* p_light : L_spot_s)
                 render_indirect(p_light);
-            PIX_EVENT(ACCUM_VOLUMETRIC);
-            if (volumetricLightsEnabled)
             {
                 CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
-                for (light* p_light : L_spot_s)
-                    Target->accum_volumetric(cmd_list, p_light);
+                Target->phase_froxel_lamps(cmd_list, air);
             }
             L_spot_s.clear();
         }
@@ -410,19 +393,15 @@ void CRender::render_lights(light_Package& LP)
     {
         Target->phase_accumulator(cmd_list);
         PIX_EVENT(LIGHT_VOLUMES);
-        da_lv_draw(cmd_list, rt_faces, shadowed_batches ? nullptr : &lit_unshadowed);
+        const DaLvAir air = da_lv_draw(cmd_list, rt_faces, shadowed_batches ? nullptr : &lit_unshadowed);
         for (light* p_light : rt_faces)
             render_indirect(p_light);
         rt_faces.clear();
+        CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
+        Target->phase_froxel_lamps(cmd_list, air);
     }
     for (light* p_light : lit_unshadowed)
         render_indirect(p_light);
-    PIX_EVENT(ACCUM_VOLUMETRIC);
-    {
-        CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
-        for (light* p_light : fog_spots)
-            Target->accum_volumetric(cmd_list, p_light);
-    }
 }
 
 void CRender::render_indirect(light* L) const

@@ -44,7 +44,6 @@
 #include "xrServer_Objects.h"
 #include "ui/UIMainIngameWnd.h"
 #include "xrPhysics/IPHWorld.h"
-#include "autosave_manager.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "date_time.h"
@@ -232,7 +231,7 @@ void log_stability_memory_stats(bool compact)
     CrashRuntimeTelemetry telemetry;
     telemetry.textureBytes = size_t(m_base + m_lmaps);
     telemetry.modelBytes = modelBytes;
-    telemetry.soundBytes = size_t(psSoundCacheSizeMB) * 1024 * 1024;
+    telemetry.soundBytes = size_t(Engine.Sound.GetDecodedBytes());
     telemetry.luaBytes = luaBytes;
     telemetry.alifeObjects = static_cast<u32>(alifeObjects);
     telemetry.onlineObjects = static_cast<u32>(onlineObjects);

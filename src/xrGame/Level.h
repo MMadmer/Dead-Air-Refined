@@ -17,7 +17,6 @@ class CSpaceRestrictionManager;
 class CSeniorityHierarchyHolder;
 class CClientSpawnManager;
 class CGameObject;
-class CAutosaveManager;
 class CPHCommander;
 class CLevelDebug;
 class LevelGraphDebugRender;
@@ -80,7 +79,6 @@ protected:
     CSpaceRestrictionManager* m_space_restriction_manager = nullptr;
     CSeniorityHierarchyHolder* m_seniority_hierarchy_holder = nullptr;
     CClientSpawnManager* m_client_spawn_manager = nullptr;
-    CAutosaveManager* m_autosave_manager = nullptr;
 #ifdef DEBUG
     LevelGraphDebugRender* levelGraphDebugRender = nullptr;
     CDebugRenderer* m_debug_renderer = nullptr;
@@ -222,7 +220,6 @@ public:
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();
     IC CClientSpawnManager& client_spawn_manager();
-    IC CAutosaveManager& autosave_manager();
 #ifdef DEBUG
     IC CDebugRenderer& debug_renderer();
 #endif
@@ -311,12 +308,6 @@ IC CClientSpawnManager& CLevel::client_spawn_manager()
 {
     VERIFY(m_client_spawn_manager);
     return *m_client_spawn_manager;
-}
-
-IC CAutosaveManager& CLevel::autosave_manager()
-{
-    VERIFY(m_autosave_manager);
-    return *m_autosave_manager;
 }
 
 #ifdef DEBUG

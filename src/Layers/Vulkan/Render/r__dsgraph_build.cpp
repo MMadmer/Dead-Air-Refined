@@ -424,8 +424,6 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
     {
         // Add all children, doesn't perform any tests
         PS::CParticleGroup* pG = (PS::CParticleGroup*)pVisual;
-        // Lua finalizers can be tearing this group down on a worker while we walk it.
-        ScopeLock lock{ &pG->render_sync() };
         for (auto& it : pG->items)
         {
             PS::CParticleGroup::SItem& I = it;

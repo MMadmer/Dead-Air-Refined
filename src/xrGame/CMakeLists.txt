@@ -147,6 +147,8 @@ target_sources(xrGame PRIVATE
     alife_object_registry.cpp
     alife_object_registry.h
     alife_object_registry_inline.h
+    alife_object_snapshot.cpp
+    alife_object_snapshot.h
     alife_online_offline_group_brain.cpp
     alife_online_offline_group_brain.h
     alife_online_offline_group_brain_inline.h
@@ -222,9 +224,6 @@ target_sources(xrGame PRIVATE
     attachable_item_inline.h
     attachment_owner.cpp
     attachment_owner.h
-    autosave_manager.cpp
-    autosave_manager.h
-    autosave_manager_inline.h
     base_client_classes_script.cpp
     base_client_classes_wrappers.h
     BastArtifact.cpp
@@ -233,6 +232,8 @@ target_sources(xrGame PRIVATE
     BlackDrops.h
     BlackGraviArtifact.cpp
     BlackGraviArtifact.h
+    BlastWave.cpp
+    BlastWave.h
     Bolt.cpp
     Bolt.h
     BoneProtections.cpp
@@ -841,6 +842,8 @@ target_sources(xrGame PRIVATE
     RustyHairArtifact.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_components.cpp
+    save_components.h
     save_extension_chunk_ids.h
     save_extension_container.cpp
     save_extension_container.h
@@ -1040,7 +1043,13 @@ target_sources(xrGame PRIVATE
     # [ai:core] end sources
     combat/Ballistics.cpp
     combat/Ballistics.h
+    combat/Blast.cpp
+    combat/Blast.h
+    combat/Damage.cpp
+    combat/Damage.h
     combat/FireClock.h
+    combat/Volley.cpp
+    combat/Volley.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp
@@ -1332,8 +1341,6 @@ target_sources(xrGame PRIVATE
     visual_memory_manager_inline.h
     visual_memory_params.cpp
     visual_memory_params.h
-    wallmark_manager.cpp
-    wallmark_manager.h
     WeaponAK74.cpp
     WeaponAK74.h
     WeaponAmmo.cpp

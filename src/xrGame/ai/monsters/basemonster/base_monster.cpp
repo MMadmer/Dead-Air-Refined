@@ -432,33 +432,13 @@ void CBaseMonster::Hit(SHit* pHDS)
         if (!critically_wounded())
             update_critical_wounded(pHDS->boneID, pHDS->power);
 
-    // No `has_protections_sect` gate: both reference trees run this branch unconditionally,
-    // so a monster without a protections section falls into the else below and takes
-    // hit_power *= m_fHitFracMonster (0.1 by default) with no wound. The gate arrived with
-    // the modern upstream base and made every such monster take TEN TIMES the firearm
-    // damage the original engine gives it - Dead Air's civilian zombies have no
-    // protections_sect at all, which is exactly the reported "die from one body hit".
-    if (pHDS->hit_type == ALife::eHitTypeFireWound)
-    {
-        float& hit_power = pHDS->power;
-        float ap = pHDS->armor_piercing;
-        // пуля пробила шкуру
-        if (!fis_zero(m_fSkinArmor, EPS) && ap > m_fSkinArmor)
-        {
-            float d_hit_power = (ap - m_fSkinArmor) / ap;
-            if (d_hit_power < m_fHitFracMonster)
-                d_hit_power = m_fHitFracMonster;
+    // A monster without a protections section has a hide too, one of no armour that nothing pierces: a bullet does the least
+    // share of its power to it.
+    combat::Load load{pHDS->power, pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID, pHDS->add_wound};
+    combat::through_hide(load, m_fSkinArmor, m_fHitFracMonster);
+    pHDS->power = load.power;
+    pHDS->add_wound = load.wounds;
 
-            hit_power *= d_hit_power;
-            VERIFY(hit_power >= 0.0f);
-        }
-        // пуля НЕ пробила шкуру
-        else
-        {
-            hit_power *= m_fHitFracMonster;
-            pHDS->add_wound = false; //раны нет
-        }
-    }
     inherited::Hit(pHDS);
 }
 

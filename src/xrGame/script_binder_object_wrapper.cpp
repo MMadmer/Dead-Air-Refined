@@ -37,7 +37,7 @@ bool is_empty_lua_function(lua_State* luaState)
 }
 
 CScriptBinderObjectWrapper::CScriptBinderObjectWrapper(CScriptGameObject* object)
-    : CScriptBinderObject(object), m_netRelcaseCheckFrame(u32(-1)), m_hasNetRelcaseOverride(false)
+    : CScriptBinderObject(object)
 {
 }
 CScriptBinderObjectWrapper::~CScriptBinderObjectWrapper() {}
@@ -107,9 +107,9 @@ bool CScriptBinderObjectWrapper::net_SaveRelevant_static(CScriptBinderObject* sc
     return (script_binder_object->CScriptBinderObject::net_SaveRelevant());
 }
 
-void CScriptBinderObjectWrapper::net_Relcase(CScriptGameObject* object)
+bool CScriptBinderObjectWrapper::hears_farewells()
 {
-    if (m_netRelcaseCheckFrame == u32(-1))
+    if (m_net_relcase == NetRelcase::Unknown)
     {
         // Match luabind's virtual dispatch selection without invoking empty Lua or native fallbacks.
         const auto& self = luabind::detail::wrap_access::ref(*this);
@@ -117,16 +117,17 @@ void CScriptBinderObjectWrapper::net_Relcase(CScriptGameObject* object)
         self.get(luaState);
         lua_pushliteral(luaState, "net_Relcase");
         lua_gettable(luaState, -2);
-        m_hasNetRelcaseOverride =
-            !luabind::detail::is_luabind_function(luaState, -1) && !is_empty_lua_function(luaState);
+        const bool present = !luabind::detail::is_luabind_function(luaState, -1) && !is_empty_lua_function(luaState);
+        m_net_relcase = present ? NetRelcase::Present : NetRelcase::Absent;
         lua_pop(luaState, 2);
-        m_netRelcaseCheckFrame = 0;
     }
+    return m_net_relcase == NetRelcase::Present;
+}
 
-    if (!m_hasNetRelcaseOverride)
-        return;
-
-    luabind::call_member<void>(this, "net_Relcase", object);
+void CScriptBinderObjectWrapper::net_Relcase(CScriptGameObject* object)
+{
+    if (hears_farewells())
+        luabind::call_member<void>(this, "net_Relcase", object);
 }
 
 void CScriptBinderObjectWrapper::net_Relcase_static(

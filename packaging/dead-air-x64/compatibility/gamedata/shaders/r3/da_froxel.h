@@ -7,9 +7,12 @@
 // shadows and the clouds', filtered over frames, then integrated front to back. A pixel reads what the air scattered
 // toward the eye up to its depth.
 
+// (A pass with constants of its own declares the three before the include and defines DA_FROXEL_PASSED.)
+#ifndef DA_FROXEL_PASSED
 uniform float4 da_froxel_grid;	// xyz: the grid's size, w: unused
 uniform float4 da_froxel_range;	// x: near plane (m), y: far - near, z: 1 / (far - near), w: far plane
 uniform float4 da_froxel_ray;	// xy: the view-space ray per unit of NDC (1 / P11, 1 / P22), zw: unused
+#endif
 
 // The view depth at continuous slice position s (0 at the near plane, grid.z at the far one), and its inverse.
 float da_froxel_depth(float s)

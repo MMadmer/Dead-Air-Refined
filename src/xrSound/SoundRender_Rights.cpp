@@ -5,6 +5,7 @@
 
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"
+#include "SoundRender_Scene.h"
 #include "SoundRender_Source.h"
 
 #include "xrCore/XMS/xms_assets.h"
@@ -173,8 +174,10 @@ bool snd_playable(pcstr name)
 }
 
 // A source's word, worked out the first time the mode asks and kept on the source.
-CSoundRender_Source* CSoundRender_Core::streamer_instead(CSoundRender_Source* own, bool& refused)
+CSoundRender_Source* CSoundRender_Core::streamer_choice(CSoundRender_Source* own)
 {
+    if (!psSoundStreamerMode || !own)
+        return own;
     SoundStreamerWord& word = own->streamer_word;
     u8 state = word.state.load(std::memory_order_acquire);
     if (state == SoundStreamerWord::Unasked)
@@ -194,33 +197,25 @@ CSoundRender_Source* CSoundRender_Core::streamer_instead(CSoundRender_Source* ow
         state = v.copyrighted ? SoundStreamerWord::Copyrighted : SoundStreamerWord::Free;
         word.state.store(state, std::memory_order_release);
     }
-    const bool copyrighted = state == SoundStreamerWord::Copyrighted;
-    CSoundRender_Source* instead = copyrighted ? word.instead.load(std::memory_order_relaxed) : nullptr;
-    refused = copyrighted && !instead;
-    return instead;
+    return state == SoundStreamerWord::Copyrighted ? word.instead.load(std::memory_order_relaxed) : own;
 }
 
 // Before a sound starts while the mode is on: false when it may not; a copyrighted one with a replacement gets the
-// replacement in its place, with the caller's parameters, until it stops (the emitter's i_stop gives the sound back).
+// replacement in its place, with the caller's parameters, until it stops (the emitter gives the sound back).
 bool CSoundRender_Core::streamer_admits(ref_sound& S, bool& flat)
 {
     auto* own = static_cast<CSoundRender_Source*>(S->handle);
-    bool refused = false;
-    CSoundRender_Source* instead = streamer_instead(own, refused);
-    if (!instead && !refused)
+    CSoundRender_Source* choice = streamer_choice(own);
+    if (choice == own)
         return true;
     // still playing: the mode came on since the last update
     if (S->feedback)
         S->feedback->stop(false);
-    if (refused)
+    if (!choice)
         return false;
     S->own_handle = own;
-    S->own_bytes = S->dwBytesTotal;
-    S->own_time = S->fTimeTotal;
-    S->handle = instead;
-    S->dwBytesTotal = instead->bytes_total();
-    S->fTimeTotal = instead->length_sec();
-    flat = flat || instead->channels_num() == 2;
+    S->handle = choice;
+    flat = flat || choice->channels_num() == 2;
     return true;
 }
 
@@ -230,10 +225,10 @@ void CSoundRender_Core::streamer_stop_copyrighted()
     for (CSoundRender_Scene* scene : m_scenes)
         for (CSoundRender_Emitter* emitter : scene->get_emitters())
         {
-            if (!emitter->isPlaying() || !emitter->owner_data)
-                continue;
-            bool refused = false;
-            if (streamer_instead(emitter->source(), refused) || refused)
+            const SoundChain& chain = emitter->chain();
+            const auto parts = std::span(chain.parts).first(chain.count);
+            if (emitter->isPlaying() &&
+                std::ranges::any_of(parts, [this](CSoundRender_Source* part) { return streamer_choice(part) != part; }))
                 emitter->stop(false);
         }
 }
