@@ -1251,7 +1251,7 @@ private:
     void set(const Fbox& box)
     {
         m_box = box;
-        dVector3 size = {box.x2 - box.x1, box.y2 - box.y1, box.z2 - box.z1};
+        const Fvector size = {box.x2 - box.x1, box.y2 - box.y1, box.z2 - box.z1};
         character()->SetBox(size);
     }
     Walker& m_walker;

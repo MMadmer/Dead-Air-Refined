@@ -1,11 +1,5 @@
 #pragma once
-#include "xrCore/xr_types.h"
-
-// fwd. decl.
-template <class T> struct _vector3;
-using Fvector = _vector3<float>;
-
-struct SGameMtl;
+#include "PhysicsExternalCommon.h"
 
 class XR_NOVTABLE ICollisionDamageReceiver
 {
@@ -18,9 +12,5 @@ protected:
 
 inline ICollisionDamageReceiver::~ICollisionDamageReceiver() = default;
 
-struct dContact;
-struct SGameMtl;
-void DamageReceiverCollisionCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-void BreakableObjectCollisionCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+void DamageReceiverCollisionCallback(bool& do_collide, SPHContact& contact);
+void BreakableObjectCollisionCallback(bool& do_collide, SPHContact& contact);

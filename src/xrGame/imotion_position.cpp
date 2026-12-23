@@ -2,7 +2,6 @@
 #include "imotion_position.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
-#include "xrPhysics/ExtendedGeom.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Common/Noncopyable.hpp"
 #include "PhysicsShellHolder.h"
@@ -67,23 +66,14 @@ void imotion_position::interactive_motion_diagnostic(LPCSTR message)
 CPhysicsShellHolder* collide_obj = nullptr;
 #endif
 
-static void get_depth(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+static void get_depth(bool& /**do_collide**/, SPHContact& contact)
 {
     using namespace ::detail::imotion_position;
 
-    save_max(depth, c.geom.depth);
+    save_max(depth, contact.depth);
 #ifdef DEBUG
-    if (depth != c.geom.depth)
-        return;
-    dxGeomUserData* ud = nullptr;
-    if (bo1)
-        ud = PHRetrieveGeomUserData(c.geom.g2);
-    else
-        ud = PHRetrieveGeomUserData(c.geom.g1);
-    if (ud)
-        collide_obj = static_cast<CPhysicsShellHolder*>(ud->ph_ref_object);
-    else
-        collide_obj = nullptr;
+    if (depth == contact.depth)
+        collide_obj = static_cast<CPhysicsShellHolder*>(contact.other.holder);
 #endif
 }
 static std::string collide_diag()

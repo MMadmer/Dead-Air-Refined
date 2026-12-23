@@ -60,8 +60,6 @@ private:
     void ProcessDamage();
     void SendDestroy();
     void enable_notificate() override;
-    //	static 	void	ObjectContactCallback(bool& /**do_colide**/,bool bo1,dContact& c,SGameMtl *
-    ///*material_1*/,SGameMtl * /*material_2*/);
 private:
     ICollisionDamageReceiver* PHCollisionDamageReceiver() override { return (this); }
     void CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos) override;

@@ -586,7 +586,7 @@ void CPHShell::AddElementRecursive(
         return;
     }
 
-    CPhysicsElement* E = nullptr;
+    CPHElement* E = nullptr;
     CPhysicsJoint* J = nullptr;
     bool breakable = joint_data.ik_flags.test(SJointIKData::flBreakable) && root_e &&
         !(no_physics_shape(bone_data.get_shape()) && joint_data.type == jtRigid);
@@ -618,7 +618,7 @@ void CPHShell::AddElementRecursive(
             vs_root_position.invert();
             vs_root_position.mulB_43(fm_position);
 
-            E = root_e;
+            E = static_cast<CPHElement*>(root_e);
             if (breakable)
             {
                 CPHFracture fracture;
@@ -649,7 +649,7 @@ void CPHShell::AddElementRecursive(
         }
         else //
         {
-            E = P_create_Element();
+            E = static_cast<CPHElement*>(P_create_Element());
             E->m_SelfID = id;
             E->mXFORM.set(fm_position);
             u16 mtlIndex = bone_data.get_game_mtl_idx();
@@ -691,7 +691,7 @@ void CPHShell::AddElementRecursive(
     }
     else
     {
-        E = root_e;
+        E = static_cast<CPHElement*>(root_e);
     }
 
     if (!no_physics_shape(bone_data.get_shape()))
@@ -1301,17 +1301,14 @@ void CPHShell::add_Joint(CPhysicsJoint* J)
     joints.back()->SetShell(this);
 }
 
-CODEGeom* CPHShell::get_GeomByID(u16 bone_id)
+void CPHShell::add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback)
 {
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-    {
-        CODEGeom* ret = (*i)->GeomByBoneID(bone_id);
-        if (ret)
-            return ret;
-    }
-    return nullptr;
+    for (CPHElement* element : elements)
+        if (CODEGeom* geom = element->GeomByBoneID(bone_id))
+        {
+            geom->add_obj_contact_cb(callback);
+            return;
+        }
 }
 
 void CPHShell::PureStep(float step)

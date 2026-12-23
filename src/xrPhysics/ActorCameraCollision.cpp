@@ -21,82 +21,53 @@ BOOL dbg_draw_camera_collision = FALSE;
 #endif
 static bool cam_collided = false;
 static bool cam_step = false;
-extern dJointGroupID ContactGroup;
 static const float camera_collision_sckin_depth = 0.04f;
 float camera_collision_character_skin_depth = 0.4f;
 float camera_collision_character_shift_z = 0.3f;
 static const float camera_collision_character_gl_shift_y = 0.8f;
-static void cammera_shell_collide_callback_common(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+static void cammera_shell_collide_callback_common(bool& do_collide, SPHContact& contact)
 {
     if (!do_collide)
         return;
     do_collide = false;
-    SGameMtl* oposite_matrial = bo1 ? material_1 : material_2;
-    if (oposite_matrial->Flags.test(SGameMtl::flPassable))
+    if (contact.own.material->Flags.test(SGameMtl::flPassable))
         return;
 
-    dxGeomUserData* my_data = retrieveGeomUserData(bo1 ? c.geom.g1 : c.geom.g2);
-    dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
-
-    VERIFY(my_data);
-    if (oposite_data && oposite_data->ph_ref_object == my_data->ph_ref_object)
+    if (contact.other.shape && contact.other.holder == contact.own.holder)
         return;
-    if (oposite_data && oposite_data->ph_ref_object &&
-        !oposite_data->ph_ref_object->IsCollideWithActorCamera()) //--#SM+#--
+    if (contact.other.holder && !contact.other.holder->IsCollideWithActorCamera()) //--#SM+#--
         return;
-    if (c.geom.depth > camera_collision_sckin_depth / 2.f)
+    if (contact.depth > camera_collision_sckin_depth / 2.f)
         cam_collided = true;
 
     if (!cam_step)
         return;
-    c.surface.mu = 0;
-
-    dJointID contact_joint =
-        dJointCreateContactSpecial(nullptr, ContactGroup, &c); // dJointCreateContact(0, ContactGroup, &c);//
-    CPHObject* obj = (CPHObject*)my_data->callback_data;
-    VERIFY(obj);
 #ifdef DEBUG
     if (dbg_draw_camera_collision)
-        debug_output().DBG_DrawContact(c);
+        debug_output().DBG_DrawContact(contact.point, contact.normal, contact.depth, false);
 #endif
-    obj->Island().DActiveIsland()->ConnectJoint(contact_joint);
-
-    if (bo1)
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), nullptr);
-    else
-        dJointAttach(contact_joint, nullptr, dGeomGetBody(c.geom.g2));
+    contact.friction = 0.f;
+    contact.response = SPHContact::respOwnLimited;
+    do_collide = true;
 }
 static const float soft_cfm_for_geometry = 0.01f;
 static const float soft_cfm_for_controllers = 0.05f;
 
-static void cammera_shell_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+static void cammera_shell_collide_callback(bool& do_collide, SPHContact& contact)
 {
-    c.surface.soft_cfm = soft_cfm_for_geometry;
-
-    dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
-
-    if (oposite_data && oposite_data->ph_object && oposite_data->ph_object->CastType() == CPHObject::tpCharacter)
-        c.surface.soft_cfm = soft_cfm_for_controllers;
-
-    cammera_shell_collide_callback_common(do_collide, bo1, c, material_1, material_2);
+    contact.softness = contact.other.character ? soft_cfm_for_controllers : soft_cfm_for_geometry;
+    cammera_shell_collide_callback_common(do_collide, contact);
 }
 
-static void cammera_shell_character_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+static void cammera_shell_character_collide_callback(bool& do_collide, SPHContact& contact)
 {
-    dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
     do_collide = false;
-    if (!oposite_data || !oposite_data->ph_object || oposite_data->ph_object->CastType() != CPHObject::tpCharacter)
-        return;
-
-    if (!oposite_data->ph_ref_object || !(oposite_data->ph_ref_object->IsStalker()))
+    if (!contact.other.character || !contact.other.holder || !contact.other.holder->IsStalker())
         return;
 
     do_collide = true;
-    c.surface.soft_cfm = soft_cfm_for_controllers;
-    cammera_shell_collide_callback_common(do_collide, bo1, c, material_1, material_2);
+    contact.softness = soft_cfm_for_controllers;
+    cammera_shell_collide_callback_common(do_collide, contact);
 }
 
 static void get_viewport_geom(Fvector& box, Fmatrix& form, const CCameraBase& camera, float _viewport_near)
@@ -127,8 +98,8 @@ static const float actor_camera_hudge_mass_size = 10000000.f;
 CPhysicsShell* create_camera_shell(IPhysicsShellHolder* actor)
 {
     VERIFY(actor);
-    CPhysicsShell* shell = P_build_SimpleShell(actor, actor_camera_hudge_mass, true);
-    CPhysicsElement* roote = shell->get_ElementByStoreOrder(0);
+    CPHShell* shell = static_cast<CPHShell*>(P_build_SimpleShell(actor, actor_camera_hudge_mass, true));
+    CPHElement* roote = static_cast<CPHElement*>(shell->get_ElementByStoreOrder(0));
     Fcylinder cyl;
     cyl.m_center.set(0, -0.8f, 0);
     cyl.m_direction.set(0, 1, 0);
@@ -136,10 +107,7 @@ CPhysicsShell* create_camera_shell(IPhysicsShellHolder* actor)
     cyl.m_radius = 0.5f;
     CODEGeom* character_test_geom = smart_cast<CODEGeom*>(xr_new<CCylinderGeom>(cyl));
     character_test_geom->build(Fvector().set(0, 0, 0)); // roote->mass_Center()
-    VERIFY(smart_cast<CPHElement*>(roote));
-    CPHElement* eeroot = static_cast<CPHElement*>(roote);
-
-    character_test_geom->set_body(eeroot->get_body());
+    character_test_geom->set_body(roote->get_body());
     character_test_geom->set_ref_object(actor);
     CPHGeometryBits::set_ignore_static(*character_test_geom);
     roote->add_geom(character_test_geom);
@@ -148,7 +116,6 @@ CPhysicsShell* create_camera_shell(IPhysicsShellHolder* actor)
     shell->set_ObjectContactCallback(cammera_shell_collide_callback);
     character_test_geom->set_obj_contact_cb(cammera_shell_character_collide_callback);
     shell->set_ContactCallback(nullptr);
-    shell->set_CallbackData(smart_cast<CPHObject*>(shell));
     dMass m;
     dMassSetSphere(&m, 1, actor_camera_hudge_mass_size);
     dMassAdjust(&m, actor_camera_hudge_mass);
@@ -186,7 +153,7 @@ void get_old_camera_box(Fvector& old_box_size, Fmatrix& old_form, const CPhysics
     box->get_size(old_box_size);
 }
 
-void set_camera_collision(const Fvector& box_size, const Fmatrix& xform, CPhysicsElement* roote, CBoxGeom* box)
+void set_camera_collision(const Fvector& box_size, const Fmatrix& xform, CPHElement* roote, CBoxGeom* box)
 {
     Fvector bs = box_size;
     bs.z = box_size.z * 2.f;
@@ -280,7 +247,7 @@ bool test_camera_box(const Fvector& box_size, const Fmatrix& xform, IPhysicsShel
 
     CPhysicsShell* shell = actor_camera_shell;
     VERIFY(shell);
-    CPhysicsElement* roote = shell->get_ElementByStoreOrder(0);
+    CPHElement* roote = static_cast<CPHElement*>(shell->get_ElementByStoreOrder(0));
     VERIFY(roote);
     CODEGeom* root_geom = roote->geometry(0);
     VERIFY(root_geom);
@@ -319,7 +286,7 @@ void collide_camera(CCameraBase& camera, float _viewport_near, IPhysicsShellHold
     get_camera_box(box_size, xform, camera, _viewport_near);
     CPhysicsShell* shell = actor_camera_shell;
     VERIFY(shell);
-    CPhysicsElement* roote = shell->get_ElementByStoreOrder(0);
+    CPHElement* roote = static_cast<CPHElement*>(shell->get_ElementByStoreOrder(0));
     VERIFY(roote);
     CODEGeom* root_geom = roote->geometry(0);
     VERIFY(root_geom);

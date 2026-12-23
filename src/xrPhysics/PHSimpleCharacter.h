@@ -1,5 +1,5 @@
 #pragma once
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "Physics.h"
 #include "MathUtils.h"
 #include "ElevatorState.h"
@@ -15,9 +15,9 @@ enum EHitType : u32;
 #endif
 class ICollisionHitCallback;
 
-class CPHSimpleCharacter : public CPHCharacter, ICollisionDamageInfo
+class CPHSimpleCharacter : public CPHCharacterBase, ICollisionDamageInfo
 {
-    using inherited = CPHCharacter;
+    using inherited = CPHCharacterBase;
 
 private:
     collide::rq_results RQR;
@@ -144,7 +144,7 @@ public:
     dSpaceID dSpace() override { return m_space; }
     dGeomID dSpacedGeom() override { return (dGeomID)m_space; }
     void get_spatial_params() override;
-    /////////////////CPHCharacter////////////////////////////////////////////
+    /////////////////CPHCharacterBase////////////////////////////////////////////
 public:
     // update
 
@@ -178,23 +178,21 @@ private:
     void Reinit() override { m_collision_damage_info.Reinit(); };
 public:
     // Creating
-    void Create(dVector3 sizes) override;
+    void Create(const Fvector& sizes) override;
     void Destroy() override;
     void Disable() override;
     void EnableObject(CPHObject* obj) override;
     void Enable() override;
-    void SetBox(const dVector3& sizes) override;
+    void SetBox(const Fvector& sizes) override;
     bool UpdateRestrictionType(CPHCharacter* ach) override;
     // get-set
     void SetObjectContactCallback(ObjectContactCallbackFun* callback) override;
-    void SetObjectContactCallbackData(void* data) override;
     void SetWheelContactCallback(ObjectContactCallbackFun* callback) override;
 
 private:
     void RemoveObjectContactCallback(ObjectContactCallbackFun* callback);
     void AddObjectContactCallback(ObjectContactCallbackFun* callback);
-    static void TestRestrictorContactCallbackFun(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    static void TestRestrictorContactCallbackFun(bool& do_collide, SPHContact& contact);
 
 public:
     ObjectContactCallbackFun* ObjectContactCallBack() override;
@@ -275,17 +273,11 @@ private:
     void UpdateDynamicDamage(dContact* c, u16 obj_material_idx, dBodyID b, bool bo1);
     IC void FootProcess(dContact* c, bool& do_collide, bool bo);
     IC void foot_material_update(u16 tri_material, u16 foot_material_idx);
-    static void TestPathCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void TestPathCallback(bool& do_collide, SPHContact& contact);
     void Collide() override;
     void OnStartCollidePhase();
 
 private:
-    void Freeze() override { CPHObject::Freeze(); }
-    void UnFreeze() override { CPHObject::UnFreeze(); }
-    void step(float dt) override { CPHObject::step(dt); }
-    void collision_disable() override { CPHObject::collision_disable(); }
-    void collision_enable() override { CPHObject::collision_enable(); }
     void NetRelcase(IPhysicsShellHolder* O) override;
 
 protected:

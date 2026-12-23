@@ -217,15 +217,8 @@ IC static int CollideIntoGroup(
             surface.bounce = std::min(material_1->fPHBouncing, material_2->fPHBouncing);
         }
         /////////////////////////////////////////////////////////////////////////////////////////////////
-        if (usr_data_2 && usr_data_2->object_callbacks)
-        {
-            usr_data_2->object_callbacks->Call(do_collide, false, c, material_1, material_2);
-        }
-
-        if (usr_data_1 && usr_data_1->object_callbacks)
-        {
-            usr_data_1->object_callbacks->Call(do_collide, true, c, material_1, material_2);
-        }
+        call_contact_callbacks(c, false, material_idx_1, material_idx_2, do_collide);
+        call_contact_callbacks(c, true, material_idx_1, material_idx_2, do_collide);
 
         if (usr_data_2)
         {
@@ -261,7 +254,8 @@ IC static int CollideIntoGroup(
             ++collided_contacts;
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawContacts))
-                debug_output().DBG_DrawContact(c);
+                debug_output().DBG_DrawContact(
+                    cast_fv(c.geom.pos), cast_fv(c.geom.normal), c.geom.depth, IsCyliderContact(c));
 #endif
             dJointID contact_joint = dJointCreateContact(nullptr, jointGroup, &c);
             world->ConnectJoint(contact_joint);

@@ -14,7 +14,7 @@ struct SPHCharacterRestrictor
         m_restrictor_radius = 0.1f;
     }
     ~SPHCharacterRestrictor() { Destroy(); };
-    CPHCharacter* m_character;
+    CPHCharacterBase* m_character;
     ERestrictionType m_type;
 
     dGeomID m_restrictor;
@@ -22,7 +22,7 @@ struct SPHCharacterRestrictor
     float m_restrictor_radius;
     void SetObjectContactCallback(ObjectContactCallbackFun* callback);
     void SetMaterial(u16 material);
-    void Create(CPHCharacter* ch, dVector3 sizes);
+    void Create(CPHCharacterBase* ch, const Fvector& sizes);
     void Destroy();
     void SetPhysicsRefObject(IPhysicsShellHolder* ref_object);
     void SetRadius(float r);
@@ -32,46 +32,14 @@ template <ERestrictionType Ttype>
 struct TPHCharacterRestrictor : public SPHCharacterRestrictor
 {
     TPHCharacterRestrictor() : SPHCharacterRestrictor(Ttype) {}
-    void Create(CPHCharacter* ch, dVector3 sizes)
+    void Create() { dGeomUserDataSetObjectContactCallback(m_restrictor, RestrictorCallBack); }
+    static void RestrictorCallBack(bool& do_collide, SPHContact& contact)
     {
-        dGeomUserDataSetObjectContactCallback(m_restrictor, RestrictorCallBack);
-    }
-    static void RestrictorCallBack(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-    {
-        do_colide = false;
-        dBodyID b1 = dGeomGetBody(c.geom.g1);
-        dBodyID b2 = dGeomGetBody(c.geom.g2);
-        if (!(b1 && b2))
+        do_collide = false;
+        if (!contact.own.character || !contact.other.character)
             return;
-        dxGeomUserData* ud1 = retrieveGeomUserData(c.geom.g1);
-        dxGeomUserData* ud2 = retrieveGeomUserData(c.geom.g2);
-        if (!(ud1 && ud2))
-            return;
-
-        CPHObject* o1 = nullptr;
-        if (ud1)
-            o1 = ud1->ph_object;
-        CPHObject* o2 = nullptr;
-        if (ud2)
-            o2 = ud2->ph_object;
-        if (!(o1 && o2))
-            return;
-        if (o1->CastType() != CPHObject::tpCharacter || o2->CastType() != CPHObject::tpCharacter)
-            return;
-
-        CPHCharacter* ch1 = static_cast<CPHCharacter*>(o1);
-        CPHCharacter* ch2 = static_cast<CPHCharacter*>(o2);
-
-        if (bo1)
-        {
-            ch1->ChooseRestrictionType(Ttype, c.geom.depth, ch2);
-            do_colide = ch2->TouchRestrictor(Ttype);
-        }
-        else
-        {
-            ch2->ChooseRestrictionType(Ttype, c.geom.depth, ch1);
-            do_colide = ch1->TouchRestrictor(Ttype);
-        }
+        contact.own.character->ChooseRestrictionType(Ttype, contact.depth, contact.other.character);
+        do_collide = static_cast<CPHCharacterBase*>(contact.other.character)->TouchRestrictor(Ttype);
     }
 };
 using RESRICTORS_V = xr_vector<SPHCharacterRestrictor*>;
@@ -103,7 +71,7 @@ public:
     CPHActorCharacter* CastActorCharacter() override { return this; }
     void SetObjectContactCallback(ObjectContactCallbackFun* callback) override;
     void SetMaterial(u16 material) override;
-    void Create(dVector3 sizes) override;
+    void Create(const Fvector& sizes) override;
     void Destroy() override;
     void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) override;
     void SetAcceleration(Fvector accel) override;

@@ -2,7 +2,7 @@
 #include "StdAfx.h"
 
 #include "PHCapture.h"
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "Physics.h"
 #include "ExtendedGeom.h"
 
@@ -12,6 +12,7 @@
 #include "xrEngine/device.h"
 #include "MathUtilsOde.h"
 #include "PHElement.h"
+#include "PHShell.h"
 
 ///////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////
@@ -101,7 +102,7 @@ void CPHCapture::PhTune(dReal /**step**/)
         else
         {
             m_character->Island().Merge(&m_island);
-            m_taget_element->PhysicsShell()->PIsland()->Merge(&m_island);
+            static_cast<CPHShell*>(m_taget_element->PhysicsShell())->PIsland()->Merge(&m_island);
             VERIFY(!m_island.IsActive());
         }
     }
@@ -283,51 +284,27 @@ void CPHCapture::ReleaseInCallBack()
     b_collide = true;
 }
 
-void CPHCapture::object_contactCallbackFun(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+// What a capturer holds, or has just let go of, passes through it.
+bool CPHCapture::MeetsCapturer(IPhysicsShellHolder* capturer, IPhysicsShellHolder* target)
 {
-    dxGeomUserData* l_pUD1 = nullptr;
-    dxGeomUserData* l_pUD2 = nullptr;
-    l_pUD1 = retrieveGeomUserData(c.geom.g1);
-    l_pUD2 = retrieveGeomUserData(c.geom.g2);
+    CPHCapture* capture = capturer ? static_cast<CPHCapture*>(capturer->PHCapture()) : nullptr;
+    if (!capture || capture->m_taget_element->PhysicsRefObject() != target)
+        return false;
 
-    if (!l_pUD1)
+    capture->m_taget_element->Enable();
+    if (capture->e_state == CPHCapture::cstReleased)
+        capture->ReleaseInCallBack();
+    return true;
+}
+
+void CPHCapture::object_contactCallbackFun(bool& do_collide, SPHContact& contact)
+{
+    if (!contact.own.shape || !contact.other.shape)
         return;
-    if (!l_pUD2)
-        return;
-
-    IPhysicsShellHolder* capturer = (l_pUD1->ph_ref_object);
-    if (capturer)
-    {
-        IPHCapture* icapture = capturer->PHCapture();
-        CPHCapture* capture = static_cast<CPHCapture*>(icapture);
-        if (capture)
-        {
-            if (capture->m_taget_element->PhysicsRefObject() == l_pUD2->ph_ref_object)
-            {
-                do_colide = false;
-                capture->m_taget_element->Enable();
-                if (capture->e_state == CPHCapture::cstReleased)
-                    capture->ReleaseInCallBack();
-            }
-        }
-    }
-
-    capturer = l_pUD2->ph_ref_object;
-    if (capturer)
-    {
-        CPHCapture* capture = static_cast<CPHCapture*>(capturer->PHCapture());
-        if (capture)
-        {
-            if (capture->m_taget_element->PhysicsRefObject() == l_pUD1->ph_ref_object)
-            {
-                do_colide = false;
-                capture->m_taget_element->Enable();
-                if (capture->e_state == CPHCapture::cstReleased)
-                    capture->ReleaseInCallBack();
-            }
-        }
-    }
+    if (MeetsCapturer(contact.own.holder, contact.other.holder))
+        do_collide = false;
+    if (MeetsCapturer(contact.other.holder, contact.own.holder))
+        do_collide = false;
 }
 void CPHCapture::RemoveConnection(IPhysicsShellHolder* O)
 {

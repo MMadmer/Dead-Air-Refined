@@ -1167,6 +1167,31 @@ void CPHElement::remove_geom(CODEGeom* g)
     CPHGeometryOwner::remove_geom(g);
 }
 
+void CPHElement::take_geometry(CPhysicsElement& from, xr_vector<IPhysicsGeometry*>& taken)
+{
+    CPHElement& source = static_cast<CPHElement&>(from);
+    while (source.has_geoms())
+    {
+        CODEGeom* g = source.geometry(0);
+        source.remove_geom(g);
+        g->set_bone_id(m_SelfID);
+        add_geom(g);
+        taken.push_back(g);
+    }
+}
+
+void CPHElement::drop_geometry(xr_vector<IPhysicsGeometry*>& taken)
+{
+    for (IPhysicsGeometry* geometry : taken)
+    {
+        CODEGeom* g = static_cast<CODEGeom*>(geometry);
+        remove_geom(g);
+        g->destroy();
+        xr_delete(g);
+    }
+    taken.clear();
+}
+
 #pragma todo(remake it using Geometry functions)
 
 void CPHElement::add_Mass(

@@ -198,8 +198,8 @@ int dcTriListCollider::dSortedTriBox(const dReal* triSideAx0, const dReal* triSi
         CONTACT(contact, i * skip)->normal[2] = norm[2];
         SURFACE(contact, i * skip)->mode = T->material;
     }
-    if (ret && dGeomGetUserData(o1)->callback)
-        dGeomGetUserData(o1)->callback(T, contact);
+    if (ret)
+        call_level_contact_callback(o1, T, *contact);
     return ret;
 }
 
@@ -681,7 +681,7 @@ depth##ox = sidePr - dFabs(dist##ox);                                           
         CONTACT(contact, i * skip)->normal[2] = norm[2];
         SURFACE(contact, i * skip)->mode = T->T->material;
     }
-    if (ret && dGeomGetUserData(o1)->callback)
-        dGeomGetUserData(o1)->callback(T->T, contact);
+    if (ret)
+        call_level_contact_callback(o1, T->T, *contact);
     return ret;
 }

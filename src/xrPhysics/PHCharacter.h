@@ -1,204 +1,122 @@
 #pragma once
 
-#include "PHObject.h"
-#include "PHInterpolation.h"
+#include "PhysicsExternalCommon.h"
+#include "xrEngine/IPhysicsShell.h"
 #include "xrServerEntities/PHSynchronize.h"
 #include "xrServerEntities/alife_space.h"
-#include "PHDisabling.h"
 
-#include "xrEngine/IPhysicsShell.h"
-
-class IPhysicsShellHolder;
-class IClimableObject;
-class CGameObject;
-class ICollisionDamageInfo;
-class CElevatorState;
 class CPHActorCharacter;
-class CPHAICharacter;
+class ICollisionDamageInfo;
+class IClimableObject;
+class IElevatorState;
+class IPhysicsShellHolder;
 namespace ALife
 {
 enum EHitType : u32;
 }
 enum EEnvironment { peOnGround, peAtWall, peInAir };
 
-class CPHCharacter :
-    public CPHObject,
-    public CPHSynchronize,
-    public CPHDisablingTranslational,
-    public IPhysicsElement
+// The body of a walking creature. Sizes are the full sides of the box the creature fits in, its foot at the position.
+class XR_NOVTABLE CPHCharacter : public CPHSynchronize, public IPhysicsElement
 {
 public:
-    u64 m_creation_step;
-    bool b_exist{};
-
-protected:
-    ////////////////////////// dynamic
-
-    CPHInterpolation m_body_interpolation;
-    dBodyID m_body;
-    IPhysicsShellHolder* m_phys_ref_object{};
-
-    dReal m_mass{};
-    bool was_enabled_before_freeze{};
-
-    /////////////////////////////////////////////////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
-    ///////////////////////////////////////////////////////////////////
-    u16* p_lastMaterialIDX;
-    u16 lastMaterialIDX;
-    u16 injuriousMaterialIDX;
-    ///////////////////////////////////////////////////////////////////////////
-    dVector3 m_safe_velocity;
-    dVector3 m_safe_position{};
-    dReal m_mean_y;
-
-public:
-private:
-#ifdef DEBUG
-    IPhysicsShellHolder* ref_object() override { return PhysicsRefObject(); }
-#endif
-
-protected:
-    ERestrictionType m_new_restriction_type;
-    ERestrictionType m_restriction_type;
-    bool b_actor_movable;
-
-    bool b_in_touch_resrtrictor;
-    float m_current_object_radius;
-
-public:
-    ECastType CastType() override { return CPHObject::tpCharacter; }
-    virtual CPHActorCharacter* CastActorCharacter() { return nullptr; }
-    virtual CPHAICharacter* CastAICharacter() { return nullptr; }
-    ERestrictionType RestrictionType() { return m_restriction_type; }
-    void SetNewRestrictionType(ERestrictionType rt) { m_new_restriction_type = rt; }
-    void SetRestrictionType(ERestrictionType rt) { m_new_restriction_type = m_restriction_type = rt; }
-    void SetObjectRadius(float R) { m_current_object_radius = R; }
-    float ObjectRadius() { return m_current_object_radius; }
-    virtual void ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch) {}
-    virtual bool UpdateRestrictionType(CPHCharacter* ach) = 0;
-    void FreezeContent() override;
-    void UnFreezeContent() override;
-    dBodyID get_body() override { return m_body; }
-    virtual void fix_body_rotation();
-    virtual dSpaceID dSpace() = 0;
-    virtual void get_body_position(Fvector& p);
-    void Disable() override;
-    void ReEnable() override { ; }
-    virtual void Enable(); //!!
-    virtual void SwitchOFFInitContact() = 0;
-    virtual void SwitchInInitContact() = 0;
-    virtual bool IsEnabled() = 0;
-    bool ActorMovable() { return b_actor_movable; }
-    void SetActorMovable(bool v) { b_actor_movable = v; }
-    virtual const ICollisionDamageInfo* CollisionDamageInfo() const = 0;
-    virtual ICollisionDamageInfo* CollisionDamageInfo() = 0;
+    // Life.
+    virtual void Create(const Fvector& sizes) = 0;
+    virtual void Destroy() = 0;
+    virtual bool Exists() const = 0;
     virtual void Reinit() = 0;
-    void SetPLastMaterialIDX(u16* p) { p_lastMaterialIDX = p; }
-    const u16& LastMaterialIDX() const { return *p_lastMaterialIDX; }
-    u16 InjuriousMaterialIDX() const { return injuriousMaterialIDX; }
-    virtual void SetHitType(ALife::EHitType type) = 0;
-    virtual bool TouchRestrictor(ERestrictionType rttype) = 0;
-    virtual void SetElevator(IClimableObject* climable){};
-    virtual void SetMaterial(u16 material) = 0;
-    virtual void SetMaximumVelocity(dReal /**vel**/) {} //!!
-    virtual dReal GetMaximumVelocity() { return 0; }
-    virtual void SetJupmUpVelocity(dReal /**velocity**/) {} //!!
-    virtual void IPosition(Fvector& /**pos**/) {}
-    virtual u16 ContactBone() { return 0; }
-    virtual void DeathPosition(Fvector& /**deathPos**/) {}
-    virtual void ApplyImpulse(const Fvector& /**dir**/, const dReal /**P**/) {}
+    virtual void Enable() = 0;
+    virtual void Disable() = 0;
+    virtual bool IsEnabled() = 0;
+    virtual void Freeze() = 0;
+    virtual void UnFreeze() = 0;
+    virtual void step(float seconds) = 0;
+    virtual void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
+    virtual IPhysicsShellHolder* PhysicsRefObject() = 0;
+    virtual void NetRelcase(IPhysicsShellHolder* O) = 0;
+    virtual CPHActorCharacter* CastActorCharacter() = 0;
+
+    // Body.
+    virtual void SetBox(const Fvector& sizes) = 0;
+    virtual float FootRadius() = 0;
+    virtual void SetMas(float mass) = 0;
+    virtual float Mass() = 0;
+    virtual void SetApplyGravity(BOOL flag) = 0;
+    virtual void fix_body_rotation() = 0;
+
+    // Place and motion.
+    virtual void SetPosition(const Fvector& pos) = 0;
+    virtual void GetPosition(Fvector& vpos) = 0;
+    virtual void IPosition(Fvector& pos) = 0;
+    virtual void GetBodyPosition(Fvector& vpos) = 0;
+    virtual const Fvector& BodyPosition() const = 0;
+    virtual void get_body_position(Fvector& p) = 0;
+    virtual void GetFootCenter(Fvector& vpos) = 0;
+    virtual void DeathPosition(Fvector& deathPos) = 0;
+    virtual bool TryPosition(Fvector pos, bool exact_state) = 0;
+    virtual void GetDesiredPosition(Fvector& dpos) = 0;
+    virtual void SetVelocity(Fvector vel) = 0;
+    virtual void GetVelocity(Fvector& vvel) const = 0;
+    virtual void GetSavedVelocity(Fvector& vvel) = 0;
+    virtual void GetSmothedVelocity(Fvector& vvel) = 0;
+    virtual void ApplyImpulse(const Fvector& dir, float P) = 0;
     virtual void ApplyForce(const Fvector& force) = 0;
     virtual void ApplyForce(const Fvector& dir, float force) = 0;
     virtual void ApplyForce(float x, float y, float z) = 0;
-    virtual void AddControlVel(const Fvector& vel) = 0;
+    virtual void setForce(const Fvector& force) = 0;
+
+    // Control.
+    virtual void SetAcceleration(Fvector accel) = 0;
+    virtual void SetMaximumVelocity(float vel) = 0;
+    virtual float GetMaximumVelocity() = 0;
+    virtual void SetJupmUpVelocity(float velocity) = 0;
+    virtual void SetAirControlFactor(float factor) = 0;
+    virtual void SetCamDir(const Fvector& cam_dir) = 0;
     virtual void Jump(const Fvector& jump_velocity) = 0;
     virtual bool JumpState() = 0;
+    virtual void SetForcedPhysicsControl(bool v) = 0;
+    virtual bool ForcedPhysicsControl() = 0;
+    virtual float& FrictionFactor() = 0;
+    virtual void SetElevator(IClimableObject* climable) = 0;
+    virtual IElevatorState* ElevatorState() = 0;
+
+    // What it stands on.
     virtual EEnvironment CheckInvironment() = 0;
     virtual bool ContactWas() = 0;
     virtual void GroundNormal(Fvector& norm) = 0;
-    virtual void Create(dVector3 /**sizes**/) = 0;
-    virtual void Destroy() = 0;
-    virtual void SetBox(const dVector3& sizes) = 0;
-    virtual void SetAcceleration(Fvector accel) = 0;
-    virtual void SetForcedPhysicsControl(bool v) {}
-    virtual bool ForcedPhysicsControl() { return false; }
-    virtual void SetCamDir(const Fvector& cam_dir) = 0;
-    virtual const Fvector& CamDir() const = 0;
-    virtual Fvector GetAcceleration() = 0;
-    virtual void SetPosition(const Fvector& pos) = 0;
-    virtual void SetApplyGravity(BOOL flag) { dBodySetGravityMode(m_body, flag); }
-    virtual void SetObjectContactCallbackData(void* callback) = 0;
-    virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
-    virtual void SetWheelContactCallback(ObjectContactCallbackFun* callback) = 0;
-    virtual void SetStaticContactCallBack(ContactCallbackFun* calback) = 0;
-    virtual ObjectContactCallbackFun* ObjectContactCallBack() { return nullptr; }
-    virtual void GetVelocity(Fvector& vvel) const = 0;
-    virtual void GetSavedVelocity(Fvector& vvel);
-    virtual void GetSmothedVelocity(Fvector& vvel) = 0;
-    virtual void SetVelocity(Fvector vel) = 0;
-    virtual void SetAirControlFactor(float factor) = 0;
-    virtual void GetPosition(Fvector& vpos) = 0;
-    virtual void GetBodyPosition(Fvector& vpos) = 0;
-    virtual const Fvector& BodyPosition() const = 0;
-    virtual void GetFootCenter(Fvector& vpos) { vpos.set(*(Fvector*)dBodyGetPosition(m_body)); }
-    virtual void SetMas(dReal mass) = 0;
-    virtual void SetCollisionDamageFactor(float f) = 0;
-    virtual float Mass() = 0;
-    virtual void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
-    virtual void SetNonInteractive(bool v) = 0;
-    virtual void SetRestrictorRadius(ERestrictionType rtype, float r){};
-    virtual IPhysicsShellHolder* PhysicsRefObject() { return m_phys_ref_object; }
-    // AICharacter
-    virtual void GetDesiredPosition(Fvector& /**dpos**/) {}
-    virtual void SetDesiredPosition(const Fvector& /**pos**/) {}
-    virtual void BringToDesired(float /**time**/, float /**velocity**/, float force = 1.f) {}
-    virtual bool TryPosition(Fvector /**pos**/, bool) { return false; }
-    virtual bool TouchBorder() { return false; }
-    virtual void getForce(Fvector& force);
-    virtual void setForce(const Fvector& force);
-    virtual float FootRadius() = 0;
-    void get_State(SPHNetState& state) override;
-    void set_State(const SPHNetState& state) override;
-    void cv2obj_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override { ; }
-    void cv2bone_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override { ; }
-    virtual const Fvector& ControlAccel() const = 0;
-    virtual float& FrictionFactor() = 0;
-    void CutVelocity(float l_limit, float a_limit) override;
-    u16 get_elements_number() override { return 1; };
-    CPHSynchronize* get_element_sync(u16 element) override
-    {
-        VERIFY(element == 0);
-        return static_cast<CPHSynchronize*>(this);
-    };
-    virtual CElevatorState* ElevatorState() = 0;
-
-public:
-    virtual void Freeze() = 0; //{ Freeze();		}
-    virtual void UnFreeze() = 0; //{ UnFreeze();	}
-    virtual void step(float dt) = 0; //{ step( dt ); }
-    virtual void collision_disable() = 0; //{ collision_disable(); }
-    virtual void collision_enable() = 0; //{ collision_enable(); }
-protected:
-    const Fmatrix& XFORM() const override;
-    void get_LinearVel(Fvector& velocity) const override;
-    void get_AngularVel(Fvector& velocity) const override;
-    u16 numberOfGeoms() const override { return 0; }
-    const IPhysicsGeometry* geometry(u16 i) const override { return nullptr; }
-    const Fvector& mass_Center() const override;
-
-    virtual void get_xform(Fmatrix& form) const { form.set(XFORM()); }
-    virtual bool collide_fluids() const { return true; }
-public:
+    virtual u16 ContactBone() = 0;
+    virtual void SetMaterial(u16 material) = 0;
+    virtual void SetPLastMaterialIDX(u16* p) = 0;
+    virtual const u16& LastMaterialIDX() const = 0;
+    virtual u16 InjuriousMaterialIDX() const = 0;
     virtual void update_last_material() = 0;
-    virtual void NetRelcase(IPhysicsShellHolder* O){};
 
-public:
-    CPHCharacter();
-    ~CPHCharacter() override;
+    // Contacts.
+    virtual void collision_enable() = 0;
+    virtual void collision_disable() = 0;
+    virtual void SetNonInteractive(bool v) = 0;
+    // Between the two the character leaves its contacts to the callback alone.
+    virtual void SwitchOFFInitContact() = 0;
+    virtual void SwitchInInitContact() = 0;
+    virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
+    virtual ObjectContactCallbackFun* ObjectContactCallBack() = 0;
+    virtual void SetWheelContactCallback(ObjectContactCallbackFun* callback) = 0;
+    virtual void SetStaticContactCallBack(ContactCallbackFun* callback) = 0;
+    virtual const ICollisionDamageInfo* CollisionDamageInfo() const = 0;
+    virtual ICollisionDamageInfo* CollisionDamageInfo() = 0;
+    virtual void SetCollisionDamageFactor(float f) = 0;
+    virtual void SetHitType(ALife::EHitType type) = 0;
+
+    // The distance the actor keeps to other creatures.
+    virtual void SetRestrictionType(ERestrictionType rt) = 0;
+    virtual void SetRestrictorRadius(ERestrictionType rtype, float r) = 0;
+    virtual void ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch) = 0;
+    virtual bool UpdateRestrictionType(CPHCharacter* ach) = 0;
+    virtual void SetObjectRadius(float R) = 0;
+    virtual void SetActorMovable(bool v) = 0;
 };
 
-void virtual_move_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+// Pushes the own character out of what it meets and nothing else: a character led along a path.
+void virtual_move_collide_callback(bool& do_collide, SPHContact& contact);
 CPHCharacter* create_ai_character();
 CPHCharacter* create_actor_character(bool single_game);

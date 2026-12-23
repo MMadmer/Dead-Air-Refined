@@ -224,16 +224,13 @@ void CHelicopter::PHHit(SHit& H)
 #include "team_hierarchy_holder.h"
 #include "squad_hierarchy_holder.h"
 
-#include "xrPhysics/ExtendedGeom.h"
-void CollisionCallbackDead(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+static void CollisionCallbackDead(bool& do_collide, SPHContact& contact)
 {
-    do_colide = true;
+    do_collide = true;
 
-    CHelicopter* l_this = bo1 ? smart_cast<CHelicopter*>(PHRetrieveGeomUserData(c.geom.g1)->ph_ref_object) :
-                                smart_cast<CHelicopter*>(PHRetrieveGeomUserData(c.geom.g2)->ph_ref_object);
-
-    if (l_this && !l_this->m_exploded)
-        l_this->m_ready_explode = true;
+    CHelicopter* helicopter = smart_cast<CHelicopter*>(contact.own.holder);
+    if (helicopter && !helicopter->m_exploded)
+        helicopter->m_ready_explode = true;
 }
 
 void CHelicopter::DieHelicopter()

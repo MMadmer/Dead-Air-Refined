@@ -6,7 +6,6 @@
 #include "StdAfx.h"
 #include "BastArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/ExtendedGeom.h"
 #include "ParticlesObject.h"
 
 CBastArtefact::CBastArtefact() : m_pHitedEntity(nullptr)
@@ -26,32 +25,14 @@ CBastArtefact::CBastArtefact() : m_pHitedEntity(nullptr)
 
 CBastArtefact::~CBastArtefact() {}
 //вызывается при столкновении мочалки с чем-то
-void CBastArtefact::ObjectContactCallback(
-    bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void CBastArtefact::ObjectContactCallback(bool& /**do_collide**/, SPHContact& contact)
 {
-    dxGeomUserData* l_pUD1 = nullptr;
-    dxGeomUserData* l_pUD2 = nullptr;
-    l_pUD1 = PHRetrieveGeomUserData(c.geom.g1);
-    l_pUD2 = PHRetrieveGeomUserData(c.geom.g2);
-
-    if (!l_pUD1 || !l_pUD2)
+    if (!contact.other.shape)
         return;
 
-    //определить кто есть кто, из двух столкнувшихся предметов
-    CBastArtefact* pBastArtefact = l_pUD1 ? smart_cast<CBastArtefact*>(l_pUD1->ph_ref_object) : nullptr;
-    if (!pBastArtefact)
-        pBastArtefact = l_pUD2 ? smart_cast<CBastArtefact*>(l_pUD2->ph_ref_object) : nullptr;
-    if (!pBastArtefact)
-        return;
-    if (!pBastArtefact->IsAttacking())
-        return;
-
-    CEntityAlive* pEntityAlive = nullptr;
-    pEntityAlive = l_pUD1 ? smart_cast<CEntityAlive*>(l_pUD1->ph_ref_object) : nullptr;
-    if (!pEntityAlive)
-        pEntityAlive = l_pUD2 ? smart_cast<CEntityAlive*>(l_pUD2->ph_ref_object) : nullptr;
-
-    pBastArtefact->BastCollision(pEntityAlive);
+    CBastArtefact* artefact = smart_cast<CBastArtefact*>(contact.own.holder);
+    if (artefact && artefact->IsAttacking())
+        artefact->BastCollision(smart_cast<CEntityAlive*>(contact.other.holder));
 }
 
 void CBastArtefact::BastCollision(CEntityAlive* pEntityAlive)

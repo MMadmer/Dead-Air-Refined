@@ -245,11 +245,11 @@ void CPHWorld::Step()
     {
         CPHObject* obj = (*i_object);
 #ifdef DEBUG
-        debug_output().DBG_ObjBeforeCollision(obj);
+        debug_output().DBG_ObjBeforeCollision(obj->ref_object());
 #endif
         obj->Collide();
 #ifdef DEBUG
-        debug_output().DBG_ObjAfterCollision(obj);
+        debug_output().DBG_ObjAfterCollision(obj->ref_object());
 #endif
         ++i_object;
     }
@@ -261,7 +261,7 @@ void CPHWorld::Step()
     {
         CPHObject* obj = (*i_object);
         if (debug_output().ph_dbg_draw_mask().test(phDbgDrawEnabledAABBS))
-            debug_output().DBG_DrawPHObject(obj);
+            obj->dbg_draw_aabb();
         ++i_object;
     }
 #endif
@@ -271,15 +271,7 @@ void CPHWorld::Step()
         CPHObject* obj = (*i_object);
         ++i_object;
 
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforePhTune(obj);
-#endif
-
         obj->PhTune(fixed_step);
-
-#ifdef DEBUG
-        debug_output().DBG_ObjeAfterPhTune(obj);
-#endif
     }
 
     for (i_update_object = m_update_objects.begin(); m_update_objects.end() != i_update_object;)
@@ -316,12 +308,12 @@ void CPHWorld::Step()
 #endif
 
 #ifdef DEBUG
-        debug_output().DBG_ObjBeforeStep(obj);
+        debug_output().DBG_ObjBeforeStep(obj->ref_object());
 #endif
         obj->IslandStep(fixed_step);
 
 #ifdef DEBUG
-        debug_output().DBG_ObjAfterStep(obj);
+        debug_output().DBG_ObjAfterStep(obj->ref_object());
 #endif
     }
 
@@ -333,14 +325,10 @@ void CPHWorld::Step()
         ++i_object;
         obj->IslandReinit();
 
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforePhDataUpdate(obj);
-#endif
-
         obj->PhDataUpdate(fixed_step);
 
 #ifdef DEBUG
-        debug_output().DBG_ObjAfterPhDataUpdate(obj);
+        debug_output().DBG_ObjAfterPhDataUpdate(obj->ref_object());
 #endif
 
         obj->spatial_move();

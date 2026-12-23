@@ -103,6 +103,17 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
 
+**The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
+macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
+shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
+(`PhysicsContact.h`), all in the engine's vectors and numbers.
+
+A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
+callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
+and nothing else. A callback decides whether the two collide, how (friction, softness, correction) and who gives way
+(`SPHContact::EResponse`); it runs inside a step, so it creates and destroys nothing in the world. What a body does to the
+level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

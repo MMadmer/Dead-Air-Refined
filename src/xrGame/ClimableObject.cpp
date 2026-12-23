@@ -4,7 +4,6 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/MathUtils.h"
-#include "xrPhysics/ExtendedGeom.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -294,40 +293,12 @@ bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/
 }
 
 bool CClimableObject::UsedAI_Locations() { return FALSE; }
-void CClimableObject::ObjectContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void CClimableObject::ObjectContactCallback(bool& do_collide, SPHContact& contact)
 {
-    dxGeomUserData* usr_data_1 = PHRetrieveGeomUserData(c.geom.g1);
-    dxGeomUserData* usr_data_2 = PHRetrieveGeomUserData(c.geom.g2);
-    dxGeomUserData* usr_data_ch = nullptr;
-    dxGeomUserData* usr_data_lad = nullptr;
-    CClimableObject* this_object = nullptr;
-    CPHCharacter* ch = nullptr;
-    if (bo1)
-    {
-        usr_data_ch = usr_data_2;
-        usr_data_lad = usr_data_1;
-    }
-    else
-    {
-        usr_data_ch = usr_data_1;
-        usr_data_lad = usr_data_2;
-    }
-
-    if (usr_data_ch && usr_data_ch->ph_object && usr_data_ch->ph_object->CastType() == CPHObject::tpCharacter)
-        ch = static_cast<CPHCharacter*>(usr_data_ch->ph_object);
-    else
-    {
-        do_colide = false;
-        return;
-    }
-    VERIFY(ch);
-    VERIFY(usr_data_lad);
-    this_object = static_cast<CClimableObject*>(usr_data_lad->ph_ref_object);
-    VERIFY(this_object);
+    CPHCharacter* character = contact.other.character;
     // XXX: negative tolerance?
-    if (!this_object->BeforeLadder(ch, -0.1f))
-        do_colide = false;
+    if (!character || !static_cast<CClimableObject*>(contact.own.holder)->BeforeLadder(character, -0.1f))
+        do_collide = false;
 }
 #ifdef DEBUG
 extern Flags32 dbg_net_Draw_Flags;

@@ -42,50 +42,35 @@ static const float erp = 1.f;
 #endif
 extern int dTriListClass;
 
-static void ActivateTestDepthCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+static bool resists(const SPHContact& contact)
+{
+    return !contact.own.material->Flags.test(SGameMtl::flPassable) &&
+        !contact.other.material->Flags.test(SGameMtl::flPassable);
+}
+
+static void ActivateTestDepthCallback(bool& do_collide, SPHContact& contact)
 {
     using namespace ::detail::activation_shape;
 
-    if (!do_colide || material_1->Flags.test(SGameMtl::flPassable) || material_2->Flags.test(SGameMtl::flPassable))
+    if (!do_collide || !resists(contact))
         return;
 
-    float& depth = c.geom.depth;
-    float test_depth = depth;
-    save_max(max_depth, test_depth);
-    c.surface.mu *= friction_factor;
-    c.surface.soft_cfm = cfm;
-    c.surface.soft_erp = erp;
+    save_max(max_depth, contact.depth);
+    contact.friction *= friction_factor;
+    contact.softness = cfm;
+    contact.correction = erp;
 }
 
-void StaticEnvironment(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+static void StaticEnvironment(bool& do_collide, SPHContact& contact)
 {
-    dJointID contact_joint = dJointCreateContact(nullptr, ContactGroup, &c);
-
-    if (bo1)
-    {
-        ((CPHActivationShape*)(retrieveGeomUserData(c.geom.g1)->callback_data))
-            ->DActiveIsland()
-            ->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), nullptr);
-    }
-    else
-    {
-        ((CPHActivationShape*)(retrieveGeomUserData(c.geom.g2)->callback_data))
-            ->DActiveIsland()
-            ->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, nullptr, dGeomGetBody(c.geom.g2));
-    }
-    do_colide = false;
+    contact.response = SPHContact::respOwn;
+    do_collide = true;
 }
-void GetMaxDepthCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-{
-    if (!do_colide || material_1->Flags.test(SGameMtl::flPassable) || material_2->Flags.test(SGameMtl::flPassable))
-        return;
 
-    float& depth = c.geom.depth;
-    float test_depth = depth;
-    detail::activation_shape::max_depth += test_depth;
+static void GetMaxDepthCallback(bool& do_collide, SPHContact& contact)
+{
+    if (do_collide && resists(contact))
+        detail::activation_shape::max_depth += contact.depth;
 }
 
 void RestoreVelocityState(V_PH_WORLD_STATE& state)
@@ -196,7 +181,6 @@ bool CPHActivationShape::Activate(
     if (max_a_vel > default_w_limit)
         max_a_vel = default_w_limit;
 
-    dGeomUserDataSetCallbackData(m_geom, this);
     dGeomUserDataSetObjectContactCallback(m_geom, ActivateTestDepthCallback);
     if (m_flags.test(flStaticEnvironment))
         dGeomUserDataAddObjectContactCallback(m_geom, StaticEnvironment);

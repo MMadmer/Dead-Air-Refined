@@ -3,7 +3,6 @@
 #include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrCore/xr_ini.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrPhysics/Geometry.h"
 #include "xrPhysics/PhysicsShell.h"
 
 #include "xrMessages.h"
@@ -26,9 +25,7 @@ void CPHCollisionDamageReceiver::Init()
             u16 index = K->LL_BoneID(item.first.c_str());
             R_ASSERT3(index != BI_NONE, "Wrong bone name", item.first.c_str());
             BoneInsert(index, float(atof(item.second.c_str())));
-            CODEGeom* og = sh->PPhysicsShell()->get_GeomByID(index);
-            if (og)
-                og->add_obj_contact_cb(DamageReceiverCollisionCallback);
+            sh->PPhysicsShell()->add_BoneContactCallback(index, DamageReceiverCollisionCallback);
         }
     }
 }

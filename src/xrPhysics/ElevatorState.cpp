@@ -2,7 +2,7 @@
 #include "console_vars.h"
 #include "ElevatorState.h"
 #include "IClimableObject.h"
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
 #include "xrEngine/device.h"
@@ -68,7 +68,6 @@ void CElevatorState::PhTune(float step)
 }
 
 void CElevatorState::PhDataUpdate(float step) {}
-void CElevatorState::InitContact(dContact* c, bool& do_collide, u16, u16) {}
 void CElevatorState::SetElevator(IClimableObject* climable)
 {
     Fvector d;
@@ -80,7 +79,7 @@ void CElevatorState::SetElevator(IClimableObject* climable)
     SwitchState(clbNone);
     m_ladder = climable;
 }
-void CElevatorState::SetCharacter(CPHCharacter* character)
+void CElevatorState::SetCharacter(CPHCharacterBase* character)
 {
     m_character = character;
     SwitchState(clbNoLadder);

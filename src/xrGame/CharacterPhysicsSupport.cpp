@@ -12,8 +12,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IActivationShape.h"
 
-#include "xrPhysics/Geometry.h"
-
+#include "xrEngine/IPhysicsGeometry.h"
 #include "xrPhysics/IPHCapture.h"
 
 #include "xrPhysics/IPHWorld.h"
@@ -489,14 +488,14 @@ BOOL dbg_draw_character_physics = false;
 BOOL dbg_draw_character_binds = false;
 BOOL dbg_draw_character_physics_pones = false;
 
-void dbg_draw_geoms(xr_vector<CODEGeom*>& m_weapon_geoms)
+static void dbg_draw_geoms(const xr_vector<IPhysicsGeometry*>& geometry)
 {
-    xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
-    for (; ii != ee; ++ii)
+    for (const IPhysicsGeometry* g : geometry)
     {
-        CODEGeom* g = (*ii);
-
-        g->dbg_draw(0.01f, color_xrgb(0, 255, 100), Flags32());
+        Fmatrix form;
+        Fvector size;
+        g->get_Box(form, size);
+        DBG_DrawOBB(form, size.mul(0.5f), color_xrgb(0, 255, 100));
     }
 }
 #endif
@@ -509,7 +508,7 @@ void CCharacterPhysicsSupport::in_UpdateCL()
     }
 #ifdef DEBUG
     if (dbg_draw_character_bones)
-        dbg_draw_geoms(m_weapon_geoms);
+        dbg_draw_geoms(m_weapon_geometry);
 
     if (dbg_draw_character_bones)
         DBG_DrawBones(m_EntityAlife);
@@ -725,15 +724,12 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
 {
     VERIFY(m_pPhysicsShell);
     VERIFY(m_weapon_attach_bone);
-    VERIFY(!m_weapon_geoms.empty());
-    xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
+    VERIFY(!m_weapon_geometry.empty());
     Fmatrix m0;
-    (*ii)->get_xform(m0);
+    m_weapon_geometry.front()->get_xform(m0);
     CPhysicsElement* root = m_active_item_obj->PPhysicsShell()->get_ElementByStoreOrder(0);
-    CODEGeom* rg = root->geometry(0);
-    VERIFY(rg);
     Fmatrix m1;
-    rg->get_xform(m1);
+    root->geometry(0)->get_xform(m1);
 
     Fmatrix me;
     root->GetGlobalTransformDynamic(&me);
@@ -743,14 +739,7 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     Fmatrix m0e = Fmatrix().mul_43(m0, m1_to_e);
     root->SetTransform(m0e, mh_unspecified);
 
-    for (; ii != ee; ++ii)
-    {
-        CODEGeom* g = (*ii);
-
-        m_weapon_attach_bone->remove_geom(g);
-        g->destroy();
-        xr_delete(g);
-    }
+    m_weapon_attach_bone->drop_geometry(m_weapon_geometry);
 
     Fvector a_vel, l_vel;
     const Fvector& mc = root->mass_Center();
@@ -760,7 +749,6 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     root->set_AngularVel(a_vel);
     root->set_LinearVel(l_vel);
 
-    m_weapon_geoms.clear();
     m_weapon_attach_bone = nullptr;
     m_active_item_obj = nullptr;
 
@@ -801,7 +789,7 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
         return;
     VERIFY(!m_weapon_attach_bone);
     VERIFY(!m_active_item_obj);
-    VERIFY(m_weapon_geoms.empty());
+    VERIFY(m_weapon_geometry.empty());
     VERIFY(m_weapon_bone_fixes.empty());
 
     CInventoryOwner* inv_owner = smart_cast<CInventoryOwner*>(&m_EntityAlife);
@@ -835,20 +823,7 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
         bone_chain_disable((u16)br2, weapon_attach_bone->m_SelfID, *m_pPhysicsShell->PKinematics());
     }
 
-    CPhysicsElement* weapon_element = weapon_shell->get_ElementByStoreOrder(0);
-
-    u16 geom_num = weapon_element->numberOfGeoms();
-    for (u16 i = 0; i < geom_num; ++i)
-        m_weapon_geoms.push_back(weapon_element->geometry(i));
-    xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
-
-    for (; ii != ee; ++ii)
-    {
-        CODEGeom* g = (*ii);
-        weapon_element->remove_geom(g);
-        g->set_bone_id(weapon_attach_bone->m_SelfID);
-        weapon_attach_bone->add_geom(g);
-    }
+    weapon_attach_bone->take_geometry(*weapon_shell->get_ElementByStoreOrder(0), m_weapon_geometry);
     m_weapon_attach_bone = weapon_attach_bone;
     m_active_item_obj = &(active_weapon_item->object());
 
@@ -1119,8 +1094,6 @@ void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
     bool g = m_pPhysicsShell->get_ApplyByGravity();
     m_pPhysicsShell->set_ApplyByGravity(false);
     m_pPhysicsShell->add_ObjectContactCallback(StaticEnvironmentCB);
-    void* cd = m_pPhysicsShell->get_CallbackData();
-    m_pPhysicsShell->set_CallbackData(m_pPhysicsShell->PIsland());
     m_pPhysicsShell->UnFreeze();
     Fvector vel;
     vel.set(disp);
@@ -1134,7 +1107,6 @@ void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
         physics_world()->Step();
     }
     m_pPhysicsShell->set_ApplyByGravity(g);
-    m_pPhysicsShell->set_CallbackData(cd);
     m_pPhysicsShell->remove_ObjectContactCallback(StaticEnvironmentCB);
     physics_world()->UnFreeze();
 }

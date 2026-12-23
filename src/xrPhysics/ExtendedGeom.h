@@ -10,8 +10,6 @@
 #include "debug_output.h"
 #endif
 
-#ifdef DEBUG
-#endif
 class IPhysicsShellHolder;
 
 class CObjectContactCallback
@@ -90,14 +88,14 @@ public:
         }
     }
 
-    void Call(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    void Call(bool& do_collide, SPHContact& contact)
     {
         // A callback may remove itself from the list.
         for (CObjectContactCallback *i = this, *following; i; i = following)
         {
             following = i->next;
             VERIFY(i->callback);
-            i->callback(do_colide, bo1, c, material_1, material_2);
+            i->callback(do_collide, contact);
         }
     }
 };
@@ -133,13 +131,15 @@ IC dGeomID retrieveGeom(dGeomID geom)
     else
         return geom;
 }
-dxGeomUserData* PHRetrieveGeomUserData(dGeomID geom);
 IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 {
     return dGeomGetUserData(retrieveGeom(geom));
 }
 
-void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
+// Lets the callbacks of one shape of a contact judge it: what they decide goes into the contact and do_collide.
+void call_contact_callbacks(dContact& c, bool first, u16 material_idx_1, u16 material_idx_2, bool& do_collide);
+// Tells the callback of a shape about its contact with a triangle of the level.
+void call_level_contact_callback(dGeomID shape, CDB::TRI* triangle, const dContactGeom& c);
 
 IC IPhysicsShellHolder* retrieveRefObject(dGeomID geom)
 {

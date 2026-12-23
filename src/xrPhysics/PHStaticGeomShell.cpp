@@ -3,7 +3,7 @@
 #include "SpaceUtils.h"
 
 #include "IPhysicsShellHolder.h"
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "IClimableObject.h"
 
 #include "Include/xrRender/Kinematics.h"
@@ -113,7 +113,7 @@ void CPHLeaderGeomShell::near_callback(CPHObject* obj)
 {
     if (obj && obj->CastType() == CPHObject::tpCharacter)
     {
-        CPHCharacter* ch = static_cast<CPHCharacter*>(obj);
+        CPHCharacterBase* ch = static_cast<CPHCharacterBase*>(obj);
         ch->SetElevator(m_pClimable);
     }
 }

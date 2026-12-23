@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "PHDynamicData.h"
 #include "Physics.h"
 #include "ExtendedGeom.h"
@@ -14,7 +14,7 @@
 #include "PHAICharacter.h"
 #include "PHActorCharacter.h"
 
-CPHCharacter::CPHCharacter() : CPHDisablingTranslational()
+CPHCharacterBase::CPHCharacterBase() : CPHDisablingTranslational()
 {
     m_params.acceleration = 0.001f;
     m_params.velocity = 0.0001f;
@@ -33,31 +33,31 @@ CPHCharacter::CPHCharacter() : CPHDisablingTranslational()
     m_current_object_radius = -1.f;
 }
 
-CPHCharacter::~CPHCharacter() {}
-void CPHCharacter::FreezeContent()
+CPHCharacterBase::~CPHCharacterBase() {}
+void CPHCharacterBase::FreezeContent()
 {
     dBodyDisable(m_body);
     CPHObject::FreezeContent();
 }
-void CPHCharacter::UnFreezeContent()
+void CPHCharacterBase::UnFreezeContent()
 {
     dBodyEnable(m_body);
     CPHObject::UnFreezeContent();
 }
-void CPHCharacter::getForce(Fvector& force)
+void CPHCharacterBase::getForce(Fvector& force)
 {
     if (!b_exist)
         return;
     force.set(*(Fvector*)dBodyGetForce(m_body));
 }
-void CPHCharacter::setForce(const Fvector& force)
+void CPHCharacterBase::setForce(const Fvector& force)
 {
     if (!b_exist)
         return;
     dBodySetForce(m_body, force.x, force.y, force.z);
 }
 
-void CPHCharacter::get_State(SPHNetState& state)
+void CPHCharacterBase::get_State(SPHNetState& state)
 {
     GetPosition(state.position);
     m_body_interpolation.GetPosition(state.previous_position, 0);
@@ -76,7 +76,7 @@ void CPHCharacter::get_State(SPHNetState& state)
     }
     state.enabled = CPHObject::is_active(); //!!dBodyIsEnabled(m_body);
 }
-void CPHCharacter::set_State(const SPHNetState& state)
+void CPHCharacterBase::set_State(const SPHNetState& state)
 {
     m_body_interpolation.SetPosition(state.previous_position, 0);
     m_body_interpolation.SetPosition(state.position, 1);
@@ -97,14 +97,14 @@ void CPHCharacter::set_State(const SPHNetState& state)
     VERIFY2(dBodyStateValide(m_body), "WRONG BODYSTATE WAS SET");
 }
 
-void CPHCharacter::Disable()
+void CPHCharacterBase::Disable()
 {
     CPHObject::deactivate();
     dBodyDisable(m_body);
     m_body_interpolation.ResetPositions();
 }
 
-void CPHCharacter::Enable()
+void CPHCharacterBase::Enable()
 {
     if (!b_exist)
         return;
@@ -112,8 +112,7 @@ void CPHCharacter::Enable()
     dBodyEnable(m_body);
 }
 
-void CarHitCallback(bool& /**do_colide**/, dContact& /**c**/) {}
-void CPHCharacter::GetSavedVelocity(Fvector& vvel)
+void CPHCharacterBase::GetSavedVelocity(Fvector& vvel)
 {
     if (IsEnabled())
         vvel.set(m_safe_velocity);
@@ -121,7 +120,7 @@ void CPHCharacter::GetSavedVelocity(Fvector& vvel)
         GetVelocity(vvel);
 }
 
-void CPHCharacter::CutVelocity(float l_limit, float /*a_limit*/)
+void CPHCharacterBase::CutVelocity(float l_limit, float /*a_limit*/)
 {
     dVector3 limitedl, diffl;
     if (dVectorLimit(dBodyGetLinearVel(m_body), l_limit, limitedl))
@@ -134,51 +133,37 @@ void CPHCharacter::CutVelocity(float l_limit, float /*a_limit*/)
     }
 }
 
-const Fmatrix& CPHCharacter::XFORM() const
+const Fmatrix& CPHCharacterBase::XFORM() const
 {
     return m_phys_ref_object->ObjectXFORM(); //>renderable.xform;
 }
-void CPHCharacter::get_LinearVel(Fvector& velocity) const { GetVelocity(velocity); }
-void CPHCharacter::get_AngularVel(Fvector& velocity) const { velocity.set(0, 0, 0); }
-const Fvector& CPHCharacter::mass_Center() const { return cast_fv(dBodyGetLinearVel(m_body)); }
-void CPHCharacter::get_body_position(Fvector& p)
+void CPHCharacterBase::get_LinearVel(Fvector& velocity) const { GetVelocity(velocity); }
+void CPHCharacterBase::get_AngularVel(Fvector& velocity) const { velocity.set(0, 0, 0); }
+const Fvector& CPHCharacterBase::mass_Center() const { return cast_fv(dBodyGetLinearVel(m_body)); }
+void CPHCharacterBase::get_body_position(Fvector& p)
 {
     VERIFY(b_exist);
     VERIFY(get_body());
     p.set(cast_fv(dBodyGetPosition(get_body())));
 }
 
-void virtual_move_collide_callback(bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void virtual_move_collide_callback(bool& do_collide, SPHContact& contact)
 {
     if (!do_collide)
         return;
     do_collide = false;
-    SGameMtl* oposite_matrial = bo1 ? material_1 : material_2;
-    if (oposite_matrial->Flags.test(SGameMtl::flPassable))
+    if (contact.own.material->Flags.test(SGameMtl::flPassable))
+        return;
+    if (contact.other.shape && contact.other.holder == contact.own.holder)
         return;
 
-    dxGeomUserData* my_data = retrieveGeomUserData(bo1 ? c.geom.g1 : c.geom.g2);
-    dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
-    VERIFY(my_data);
-    if (oposite_data && oposite_data->ph_ref_object == my_data->ph_ref_object)
-        return;
-
-    c.surface.mu = 0;
-    c.surface.soft_cfm = 0.01f;
-    dJointID contact_joint =
-        dJointCreateContact(nullptr, ContactGroup, &c); // dJointCreateContactSpecial(0, ContactGroup, &c);
-    CPHObject* obj = (CPHObject*)my_data->callback_data;
-    VERIFY(obj);
-
-    obj->Island().DActiveIsland()->ConnectJoint(contact_joint);
-
-    if (bo1)
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), nullptr);
-    else
-        dJointAttach(contact_joint, nullptr, dGeomGetBody(c.geom.g2));
+    contact.friction = 0.f;
+    contact.softness = 0.01f;
+    contact.response = SPHContact::respOwn;
+    do_collide = true;
 }
 
-void CPHCharacter::fix_body_rotation()
+void CPHCharacterBase::fix_body_rotation()
 {
     dBodyID b = get_body(); // GetBody();
     if (b)

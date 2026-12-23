@@ -34,8 +34,6 @@ void CCar::SDoor::Init()
     joint = bone_map.find(bone_id)->second.joint;
     if (!joint)
         return;
-    // R_ASSERT2(dJointGetType(joint->GetDJoint())==dJointTypeHinge,"Wrong door joint!!! Only simple joint valid for a
-    // door and only one axis can be active, check other axes are zerro limited !!!");
     R_ASSERT2(joint->IsHingeJoint(),
         "Wrong door joint!!! Only simple joint valid for a door and only one axis can be active, check other axes are "
         "zerro limited !!!");

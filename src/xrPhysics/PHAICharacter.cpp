@@ -16,7 +16,7 @@
 #endif
 
 CPHAICharacter::CPHAICharacter() { m_forced_physics_control = false; }
-void CPHAICharacter::Create(dVector3 sizes)
+void CPHAICharacter::Create(const Fvector& sizes)
 {
     inherited::Create(sizes);
 

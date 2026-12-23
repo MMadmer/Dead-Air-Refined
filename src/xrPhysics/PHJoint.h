@@ -5,6 +5,8 @@
 #include <ode/common.h>
 
 class CPHShell;
+class CPHElement;
+class CODEGeom;
 class CPHJointDestroyInfo;
 
 class CPHJoint : public CPhysicsJoint

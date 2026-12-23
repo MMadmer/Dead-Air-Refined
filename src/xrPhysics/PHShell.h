@@ -68,7 +68,7 @@ public:
     }
     void add_Joint(CPhysicsJoint* J) override;
 
-    CPHIsland* PIsland() override { return &Island(); };
+    CPHIsland* PIsland() { return &Island(); };
     void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val) override;
 
     void Update() override;
@@ -110,8 +110,8 @@ public:
     void setMass(float M) override;
 
     void setMass1(float M) override;
-    void setEquelInertiaForEls(const dMass& M) override;
-    void addEquelInertiaToEls(const dMass& M) override;
+    void setEquelInertiaForEls(const dMass& M);
+    void addEquelInertiaToEls(const dMass& M);
     void MassAddBox(float mass, const Fvector& full_size) override;
     float getMass() override;
     void setDensity(float M) override;
@@ -173,7 +173,7 @@ public:
     bool get_ApplyByGravity() override;
     void SetMaterial(u16 m) override;
     void SetMaterial(LPCSTR m) override;
-    ELEMENT_STORAGE& Elements() override { return elements; }
+    ELEMENT_STORAGE& Elements() { return elements; }
     CPhysicsElement* get_Element(u16 bone_id) override;
     CPhysicsElement* get_Element(const shared_str& bone_name) override;
     CPhysicsElement* get_Element(LPCSTR bone_name) override;
@@ -190,7 +190,7 @@ public:
     CPhysicsJoint* get_Joint(LPCSTR bone_name) override;
     CPhysicsJoint* get_JointByStoreOrder(u16 num) override;
     u16 get_JointsNumber() override;
-    CODEGeom* get_GeomByID(u16 bone_id) override;
+    void add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback) override;
 
     void Enable() override;
     void Disable() override;

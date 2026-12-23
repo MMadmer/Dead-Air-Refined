@@ -8,7 +8,7 @@
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsShell.h"
 
 CCar::SWheel::SWheelCollisionParams::SWheelCollisionParams()
 {
@@ -16,25 +16,12 @@ CCar::SWheel::SWheelCollisionParams::SWheelCollisionParams()
     damping_factor = 1;
     mu_factor = 1;
 }
-IC void CCar::SWheel::applywheelCollisionParams(
-    const dxGeomUserData* ud, bool& do_colide, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-{
-    if (ud && ud->object_callbacks && ud->object_callbacks->HasCallback(WheellCollisionCallback))
-    {
-        SWheelCollisionParams& cp = *((SWheelCollisionParams*)(ud->callback_data));
-        dSurfaceParameters& sp = c.surface;
-        sp.mu *= cp.mu_factor;
-        MulSprDmp(sp.soft_cfm, sp.soft_cfm, cp.spring_factor, cp.damping_factor);
-    }
-}
 
-void CCar::SWheel::WheellCollisionCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CCar::SWheel::WheellCollisionCallback(bool& /**do_collide**/, SPHContact& contact)
 {
-    dxGeomUserData* ud1 = PHRetrieveGeomUserData(c.geom.g1);
-    dxGeomUserData* ud2 = PHRetrieveGeomUserData(c.geom.g2);
-    applywheelCollisionParams(ud1, do_colide, c, material_1, material_2);
-    applywheelCollisionParams(ud2, do_colide, c, material_1, material_2);
+    const SWheelCollisionParams& cp = *static_cast<SWheelCollisionParams*>(contact.own.callback_data);
+    contact.friction *= cp.mu_factor;
+    MulSprDmp(contact.softness, contact.softness, cp.spring_factor, cp.damping_factor);
 }
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -63,8 +50,6 @@ void CCar::SWheel::Init()
     joint = j;
     joint->SetBackRef(&joint);
 
-    // R_ASSERT2(dJointGetType(joint->GetDJoint())==dJointTypeHinge2,"No wheel join was set for a wheel, only
-    // wheel-joint valid!!!");
     R_ASSERT2(joint->IsWheelJoint(), "No wheel join was set for a wheel, only wheel-joint valid!!!");
 
     ApplyDriveAxisVelTorque(0.f, 0.f);
@@ -98,7 +83,6 @@ void CCar::SWheel::ApplyDriveAxisTorque(float torque)
 {
     if (!joint)
         return;
-    // dJointSetHinge2Param(joint->GetDJoint(), dParamFMax2,torque);//car->m_axle_friction
     joint->SetForce(torque, 1);
 }
 void CCar::SWheel::ApplyDriveAxisVel(float vel)
@@ -230,8 +214,8 @@ float CCar::SWheelDrive::ASpeed()
     CPhysicsJoint* J = pwheel->joint;
     if (!J)
         return 0.f;
-    // return (dJointGetHinge2Angle2Rate(J->GetDJoint()))*pos_fvd;//dFabs
-    return (J->GetAxisAngleRate(1)) * pos_fvd; // dFabs
+
+    return (J->GetAxisAngleRate(1)) * pos_fvd;
 }
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void CCar::SWheelSteer::Init()
@@ -347,7 +331,7 @@ float CCar::SWheelSteer::GetSteerAngle()
 {
     VERIFY(pwheel);
     VERIFY(pwheel->joint);
-    return -pos_right * pwheel->joint->GetAxisAngle(0); // dJointGetHinge2Angle1 (pwheel->joint->GetDJoint());
+    return -pos_right * pwheel->joint->GetAxisAngle(0);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////

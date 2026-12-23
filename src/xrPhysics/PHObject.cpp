@@ -271,3 +271,10 @@ void CPHUpdateObject::Deactivate()
     ph_world->RemoveUpdateObject(this);
     b_activated = false;
 }
+
+#ifdef DEBUG
+void CPHObject::dbg_draw_aabb() const
+{
+    debug_output().DBG_DrawAABB(spatial.sphere.P, AABB, color_xrgb(255, 0, 0));
+}
+#endif

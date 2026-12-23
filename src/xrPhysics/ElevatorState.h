@@ -1,8 +1,7 @@
 #pragma once
 
 #include "IElevatorState.h"
-class CPHCharacter;
-struct dContact;
+class CPHCharacterBase;
 struct SGameMtl;
 class IClimableObject;
 
@@ -20,14 +19,14 @@ private:
     static SEnertionState m_etable[::clbNoState][::clbNoState];
 
     IClimableObject* m_ladder;
-    CPHCharacter* m_character;
+    CPHCharacterBase* m_character;
     Fvector m_start_position; // for depart state
     u32 m_start_time;
 
 public:
     CElevatorState();
     void PhTune(float step);
-    void SetCharacter(CPHCharacter* character);
+    void SetCharacter(CPHCharacterBase* character);
     void SetElevator(IClimableObject* climable);
     void EvaluateState();
     bool GetControlDir(Fvector& dir);
@@ -46,7 +45,6 @@ private:
     void NewState();
 
     void PhDataUpdate(float step);
-    void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_2*/);
     void SwitchState(Estate new_state);
     bool StateSwitchInertion(Estate new_state);
     void UpdateStNone();

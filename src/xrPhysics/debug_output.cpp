@@ -13,8 +13,7 @@ static class DebugOutputEmptyImpl : public IDebugOutput
     void DBG_DrawStatAfterFrameStep() override {}
     void DBG_OpenCashedDraw() override {}
     void DBG_ClosedCashedDraw(u32 remove_time) override {}
-    void DBG_DrawPHObject(const CPHObject* obj) override {}
-    void DBG_DrawContact(const dContact& c) override {}
+    void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder) override {}
     void DBG_DrawTri(CDB::RESULT* T, u32 c) override {}
     void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) override {}
     void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) override {}
@@ -56,14 +55,11 @@ static class DebugOutputEmptyImpl : public IDebugOutput
     u32& dbg_contacts_num() override { return contacts_num; }
     float vel_collid_damage_to_display;
     float dbg_vel_collid_damage_to_display() override { return vel_collid_damage_to_display; }
-    void DBG_ObjAfterPhDataUpdate(CPHObject* obj) override {}
-    void DBG_ObjBeforePhDataUpdate(CPHObject* obj) override {}
-    void DBG_ObjAfterStep(CPHObject* obj) override {}
-    void DBG_ObjBeforeStep(CPHObject* obj) override {}
-    void DBG_ObjeAfterPhTune(CPHObject* obj) override {}
-    void DBG_ObjBeforePhTune(CPHObject* obj) override {}
-    void DBG_ObjAfterCollision(CPHObject* obj) override {}
-    void DBG_ObjBeforeCollision(CPHObject* obj) override {}
+    void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj) override {}
+    void DBG_ObjAfterCollision(IPhysicsShellHolder* obj) override {}
+    void DBG_ObjBeforeStep(IPhysicsShellHolder* obj) override {}
+    void DBG_ObjAfterStep(IPhysicsShellHolder* obj) override {}
+    void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj) override {}
 } dbg_output_empty;
 
 IDebugOutput* ph_debug_output = &dbg_output_empty;

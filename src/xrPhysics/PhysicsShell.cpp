@@ -341,19 +341,8 @@ float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const 
     return E_NL(b1, b2, cast_fp(norm));
 }
 
-void StaticEnvironmentCB(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void StaticEnvironmentCB(bool& do_collide, SPHContact& contact)
 {
-    dJointID contact_joint = dJointCreateContact(nullptr, ContactGroup, &c);
-
-    if (bo1)
-    {
-        ((CPHIsland*)(retrieveGeomUserData(c.geom.g1)->callback_data))->DActiveIsland()->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), nullptr);
-    }
-    else
-    {
-        ((CPHIsland*)(retrieveGeomUserData(c.geom.g2)->callback_data))->DActiveIsland()->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, nullptr, dGeomGetBody(c.geom.g2));
-    }
-    do_colide = false;
+    contact.response = SPHContact::respOwn;
+    do_collide = true;
 }

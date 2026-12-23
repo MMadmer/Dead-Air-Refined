@@ -314,7 +314,7 @@ Walker::Walker(Kind kind, const Fvector& at, float height) : m_kind(kind)
     character = is_actor ? create_actor_character(true) : create_ai_character();
     character->SetMas(is_actor ? 80.f : 100.f);
     character->SetPosition(at);
-    dVector3 size = {0.6f, height, 0.6f};
+    const Fvector size = {0.6f, height, 0.6f};
     character->Create(size);
     character->SetMaterial(is_actor ? mActor : mHuman);
     character->SetAirControlFactor(0.02f);
