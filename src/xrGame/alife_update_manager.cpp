@@ -51,6 +51,8 @@ class CarriedVehicle
     float height() const
     {
         const CLevelGraph& ground = ai().level_graph();
+        if (!ground.valid_vertex_position(m_position))
+            return 0.f;
         const u32 vertex = ground.vertex_id(m_position);
         if (!ground.valid_vertex_id(vertex))
             return 0.f;
