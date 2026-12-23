@@ -16,22 +16,24 @@
 namespace
 {
 // A renderer that draws nothing: the weather runs without a device.
-struct NoDescriptorRender final : IEnvDescriptorRender
-{
-    void Copy(IEnvDescriptorRender&) override {}
-    void OnDeviceCreate(CEnvDescriptor&) override {}
-    void OnDeviceDestroy() override {}
-};
-
 struct NoEnvironmentRender final : IEnvironmentRender
 {
-    void Copy(IEnvironmentRender&) override {}
-    void RenderSky(CEnvironment&) override {}
-    void RenderClouds(CEnvironment&) override {}
-    void OnDeviceCreate() override {}
-    void OnDeviceDestroy() override {}
-    void Clear() override {}
-    void lerp(CEnvDescriptorMixer&, IEnvDescriptorRender*, IEnvDescriptorRender*) override {}
+    // What it was asked for last, and whether the pictures of it have come.
+    inline static env::SkyPictures first, second, next;
+    inline static bool announced{};
+    inline static bool loaded{true};
+
+    bool Show(const env::SkyPictures& a, const env::SkyPictures& b, const env::SkyPictures* c) override
+    {
+        first = a;
+        second = b;
+        announced = c != nullptr;
+        next = c ? *c : env::SkyPictures{};
+        return loaded;
+    }
+    void Clear() override { first = second = next = {}; }
+    void RenderSky(const env::WeatherFrame&, CLensFlare&) override {}
+    void RenderClouds(const env::WeatherFrame&) override {}
     particles_systems::library_interface const& particles_systems_library() override
     {
         return *static_cast<particles_systems::library_interface*>(nullptr);
@@ -53,8 +55,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(WallMarkArray)
     IEnvironmentRender* CreateEnvironmentRender() override { return xr_new<NoEnvironmentRender>(); }
     void DestroyEnvironmentRender(IEnvironmentRender* object) override { xr_delete(object); }
-    IEnvDescriptorRender* CreateEnvDescriptorRender() override { return xr_new<NoDescriptorRender>(); }
-    void DestroyEnvDescriptorRender(IEnvDescriptorRender* object) override { xr_delete(object); }
     NO_CLASS(RainRender)
     NO_CLASS(LensFlareRender)
     NO_CLASS(ImGuiRender)
@@ -92,10 +92,10 @@ struct Weather
         if (!FS.path_exist("$game_config$"))
             FS.append_path("$game_config$", "no_configs_for_a_test", nullptr, false);
         env = xr_make_unique<CEnvironment>();
-        env->CurrentEnv.use_dynamic_sun_dir = false;
+        env->weather.now.use_dynamic_sun_dir = false;
         cycle("day", 0.f);
         cycle("storm", 1.f);
-        env->SetWeather("day");
+        env->weather.SetCycle("day");
     }
     ~Weather()
     {
@@ -138,7 +138,7 @@ struct Weather
 
     void cycle(const char* name, float base)
     {
-        auto& keys = env->WeatherCycles[name];
+        auto& keys = env->weather.cycles[name];
         keys.push_back(key("00:00:00", 0.f, base + 0.f));
         keys.push_back(key("06:30:00", 6.5f, base + 1.f));
         keys.push_back(key("13:00:00", 13.f, base + 3.f));
@@ -152,7 +152,7 @@ TEST(env, weather_mix)
 {
     Weather w;
     CEnvironment& env = *w.env;
-    CEnvModifier& m = env.Modifiers.emplace_back();
+    CEnvModifier& m = env.weather.modifiers.emplace_back();
     m.position.set(0.f, 0.f, 0.f);
     m.radius = 100.f;
     m.power = 0.5f;
@@ -169,16 +169,16 @@ TEST(env, weather_mix)
     for (int i = 0; i < 150; ++i, clock += 870.f)
     {
         if (i == 60)
-            env.SetWeather("storm");
+            env.weather.SetCycle("storm");
         if (i == 100)
             clock += 6.f * 3600.f;
         while (clock >= DAY_LENGTH)
             clock -= DAY_LENGTH;
         Device.vCameraPosition.set(float(i) * 2.f, 0.f, 0.f);
-        env.SetGameTime(clock, 10.f);
-        env.lerp();
-        const CEnvDescriptorMixer& e = env.CurrentEnv;
-        print(text, "%.0f %.4f %.1f | %.4f %.4f %.4f %.4f %.4f | %.4f %.4f %.4f %.4f | %.2f %.4f %.4f %.3f %.3f %.3f", env.GetGameTime(),
+        env.weather.SetClock(clock, 10.f);
+        env.Mix();
+        const CEnvDescriptorMixer& e = env.weather.now;
+        print(text, "%.0f %.4f %.1f | %.4f %.4f %.4f %.4f %.4f | %.4f %.4f %.4f %.4f | %.2f %.4f %.4f %.3f %.3f %.3f", env.weather.Clock(),
             e.weight, e.exec_time, e.clouds_color.x, e.clouds_color.y, e.clouds_color.z, e.clouds_color.w, e.clouds_rotation,
             e.sky_color.x, e.sky_color.y, e.sky_color.z, e.sky_rotation, e.far_plane, e.fog_color.x, e.fog_color.y, e.fog_density,
             e.fog_near, e.fog_far);
@@ -188,6 +188,36 @@ TEST(env, weather_mix)
             e.m_fWaterIntensity, e.env_color.x, e.env_color.z);
     }
     tests::golden("env/weather_mix.txt", text);
+}
+
+// The sky's pictures: the next ones are announced shortly before their hour, and while new ones are on their way the sky
+// stands where it stood.
+TEST(env, sky_waits_for_its_pictures)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+    using Render = NoEnvironmentRender;
+    Render::loaded = true;
+
+    // Ten seconds of the day a second: half an hour before 06:30 is three minutes, a hundred seconds of the day are ten.
+    env.weather.SetClock(6.f * 3600.f, 10.f);
+    env.Mix();
+    CHECK(Render::first.sky == shared_str("00:00:00") && Render::second.sky == shared_str("06:30:00"));
+    CHECK(!Render::announced);
+    env.weather.SetClock(6.5f * 3600.f - 100.f, 10.f);
+    env.Mix();
+    CHECK(Render::announced && Render::next.sky == shared_str("13:00:00"));
+    const float before = env.sky.Weight();
+    CHECK(before == env.weather.now.weight && before > 0.99f);
+
+    Render::loaded = false;
+    env.weather.SetClock(6.5f * 3600.f + 400.f, 10.f);
+    env.Mix();
+    CHECK(Render::second.sky == shared_str("13:00:00"));
+    CHECK(env.weather.now.weight < 0.1f && env.sky.Weight() == before);
+    Render::loaded = true;
+    env.Mix();
+    CHECK(env.sky.Weight() == env.weather.now.weight);
 }
 
 // The wind, its sources and the water it moves over two minutes of a pinned seed.
@@ -222,8 +252,8 @@ TEST(env, wind_and_water)
     env::Water& water = env.water;
     water.SetMap(std::move(map));
 
-    env.SetGameTime(9.f * 3600.f, 10.f);
-    env.lerp();
+    env.weather.SetClock(9.f * 3600.f, 10.f);
+    env.Mix();
     env::Wind& wind = env.wind;
     wind.Step(env.wind_drive(), 0.5f, 0.f);
     wind.Reseed(123.5f);
@@ -238,11 +268,11 @@ TEST(env, wind_and_water)
         Device.fTimeGlobal += Device.fTimeDelta;
         if (i % 40 == 0)
         {
-            env.SetGameTime(9.f * 3600.f + float(i) * 6.f, 10.f);
-            env.lerp();
+            env.weather.SetClock(9.f * 3600.f + float(i) * 6.f, 10.f);
+            env.Mix();
         }
         if (i == 2000)
-            env.SetWeather("storm");
+            env.weather.SetCycle("storm");
         const float t = float(i) * 0.02f;
         wind.Press({5.f + t, 0.f, 5.f}, 0.6f, 1.f, true);
         if (i % 3 == 0)
@@ -261,14 +291,14 @@ TEST(env, wind_and_water)
 
         const float delta = Device.fTimeDelta;
         wind.Step(env.wind_drive(), 0.5f + 0.4f * sinf(float(i) * 0.05f), delta);
-        water.Update(wind.State(), env.CurrentEnv.rain_density, delta);
+        water.Update(wind.State(), env.weather.now.rain_density, delta);
         if (i % 60)
             continue;
 
         const env::WindFrame& air = wind.State();
         const env::WaterFrame& now = water.State();
         float rain_mmh, extinction;
-        da_precip_rate(clampr(env.CurrentEnv.rain_density, 0.f, 1.f), 1.f, 0.f, rain_mmh, extinction);
+        da_precip_rate(clampr(env.weather.now.rain_density, 0.f, 1.f), 1.f, 0.f, rain_mmh, extinction);
 
         print(text, "%d wind %.4f %.4f %.4f %.4f %.4f %.4f %.4f | %.3f %.3f %.4f %.3f %.4f %.4f %.3f %.4f %.4f\n", i, air.dir,
             air.dir_aloft, air.norm, air.var, air.gust, air.gust_smooth, air.gust_event, air.field_ofs.x, air.field_ofs.y, air.tree_phase,

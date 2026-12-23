@@ -101,17 +101,17 @@ CScriptGameObject* get_object_by_id(u16 id)
     return pGameObject->lua_game_object();
 }
 
-LPCSTR get_weather() { return g_pGamePersistent->Environment().GetWeather().c_str(); }
+LPCSTR get_weather() { return g_pGamePersistent->Environment().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
 {
     if (!Device.editor_mode())
-        g_pGamePersistent->Environment().SetWeather(weather_name, forced);
+        g_pGamePersistent->Environment().weather.SetCycle(weather_name, forced);
 }
 
 bool set_weather_fx(pcstr const weather_name)
 {
     if (!Device.editor_mode())
-        return g_pGamePersistent->Environment().SetWeatherFX(weather_name);
+        return g_pGamePersistent->Environment().weather.PlayEffect(weather_name);
 
     return false;
 }
@@ -119,14 +119,14 @@ bool set_weather_fx(pcstr const weather_name)
 bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 {
     if (!Device.editor_mode())
-        return g_pGamePersistent->Environment().StartWeatherFXFromTime(weather_name, time);
+        return g_pGamePersistent->Environment().weather.PlayEffectFrom(weather_name, time);
 
     return false;
 }
 
-bool is_wfx_playing() { return (g_pGamePersistent->Environment().IsWFXPlaying()); }
-float get_wfx_time() { return (g_pGamePersistent->Environment().wfx_time); }
-void stop_weather_fx() { g_pGamePersistent->Environment().StopWFX(); }
+bool is_wfx_playing() { return g_pGamePersistent->Environment().weather.EffectPlays(); }
+float get_wfx_time() { return g_pGamePersistent->Environment().weather.EffectTimeLeft(); }
+void stop_weather_fx() { g_pGamePersistent->Environment().weather.StopEffect(); }
 void set_time_factor(const float time_factor)
 {
     if (Device.editor_mode())
@@ -179,7 +179,7 @@ void change_game_time(u32 days, u32 hours, u32 mins)
         u32 value = days * 86400 + hours * 3600 + mins * 60;
         float fValue = static_cast<float>(value);
         value *= 1000; // msec
-        g_pGamePersistent->Environment().ChangeGameTime(fValue);
+        g_pGamePersistent->Environment().weather.Skip(fValue);
         Level().Server->GetGameState()->alife().time_manager().change_game_time(value);
     }
 }
@@ -205,7 +205,7 @@ float get_rain_volume() { return g_pGamePersistent->Environment().GetRainVolume(
 // radiation and campfire dousing, and it dies at night on purpose; a thing the rain physically
 // wets wants this one.
 float get_rain_exposure() { return g_pGamePersistent->Environment().GetRainExposure(); }
-float get_season_k() { return g_pGamePersistent->Environment().GetSeason(); }
+float get_season_k() { return g_pGamePersistent->Environment().season; }
 void set_season_k(float value) { g_pGamePersistent->Environment().SetSeason(value); }
 // The time of year the world shows (r__season, docs/dead-air/SEASONS.md): the day of a 365-day year,
 // 0 = 1 January 00:00, continuous; and the choice, 0 = the computer's calendar, 1..12 = a month, 13 = the game's.
@@ -389,7 +389,7 @@ void remove_calls_for_object(const luabind::object& lua_object)
 }
 
 CEnvironment* environment() { return (g_pGamePersistent->pEnvironment); }
-CEnvDescriptor* current_environment(CEnvironment* self) { return &self->CurrentEnv; }
+CEnvDescriptor* current_environment(CEnvironment* self) { return &self->weather.now; }
 
 // ---- The wind service, for scripts. ---------------------------------------------------------
 // Everything a mod might want to ask or do: the mean speed and heading, the local wind at a

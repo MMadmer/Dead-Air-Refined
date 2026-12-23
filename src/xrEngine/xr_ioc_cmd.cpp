@@ -25,10 +25,10 @@ public:
     {
         if (!g_pGamePersistent)
             return;
-        const auto& env = g_pGamePersistent->Environment();
-        for (const auto& cycle : env.WeatherCycles)
+        const env::Weather& weather = g_pGamePersistent->Environment().weather;
+        for (const auto& cycle : weather.cycles)
             Msg("* [weather] cycle '%s' (%zu descriptors)", cycle.first.c_str(), cycle.second.size());
-        for (const auto& fx : env.WeatherFXs)
+        for (const auto& fx : weather.effects)
             Msg("* [weather] fx '%s'", fx.first.c_str());
     }
 };

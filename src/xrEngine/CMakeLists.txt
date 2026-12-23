@@ -165,14 +165,18 @@ target_sources_grouped(
     Environment.cpp
     Environment.h
     Environment_editor.cpp
-    Environment_misc.cpp
-    Environment_render.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Sky.cpp
+    env/Sky.h
     env/Visor.h
     env/Water.cpp
     env/Water.h
+    env/Weather.cpp
+    env/Weather.h
     env/WeatherFrame.h
+    env/WeatherKeys.cpp
+    env/WeatherKeys.h
     env/Wind.cpp
     env/Wind.h
     xrHemisphere.cpp

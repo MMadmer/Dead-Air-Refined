@@ -5,7 +5,8 @@
 #include "Blender.h"
 #include "ResourceManager.h"
 
-#include "xrEngine/Environment.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/xrHemisphere.h"
 #include "xrEngine/xr_efflensflare.h"
 
 namespace xray::render
@@ -73,7 +74,7 @@ struct v_clouds
     Fvector3 p;
     u32 color;
     u32 intensity;
-    void set(Fvector3& _p, u32 _c, u32 _i)
+    void set(const Fvector3& _p, u32 _c, u32 _i)
     {
         p = _p;
         color = _c;
@@ -103,48 +104,47 @@ public:
     }
 };
 
-namespace
-{
-void acquire_weather_texture(ref_texture& texture, const shared_str& name, const CEnvDescriptor& owner, pcstr role)
-{
-    string512 context;
-    xr_sprintf(context, "%s: %s", role, name.size() ? name.c_str() : "<empty>");
-    R_ASSERT4(name.size(), "Weather descriptor is missing a required texture", owner.m_identifier.c_str(), context);
-
-    texture.create(name.c_str());
-    R_ASSERT4(texture, "Failed to create weather texture resource", owner.m_identifier.c_str(), context);
-
-    if (!Device.b_is_Ready)
-        return;
-
-    texture->Load();
-    gvk::Resource* surface = texture->surface_get();
-    const bool valid = surface;
-    _RELEASE(surface);
-    R_ASSERT4(valid, "Failed to load weather texture resource", owner.m_identifier.c_str(), context);
-}
-} // namespace
-
-void dxEnvDescriptorRender::Copy(IEnvDescriptorRender& _in) { *this = *(dxEnvDescriptorRender*)&_in; }
-void dxEnvironmentRender::Copy(IEnvironmentRender& _in) { *this = *(dxEnvironmentRender*)&_in; }
-
 particles_systems::library_interface const& dxEnvironmentRender::particles_systems_library()
 {
     return (RImplementation.PSLibrary);
 }
 
-void dxEnvDescriptorRender::OnDeviceCreate(CEnvDescriptor& owner)
+void dxEnvironmentRender::Pictures::Take(const env::SkyPictures& wanted)
 {
-    acquire_weather_texture(sky_texture, owner.sky_texture_name, owner, "sky");
-    acquire_weather_texture(sky_texture_env, owner.sky_texture_env_name, owner, "sky environment");
-    acquire_weather_texture(clouds_texture, owner.clouds_texture_name, owner, "clouds");
+    if (sky && wanted == names)
+        return;
+    names = wanted;
+    const std::pair<ref_texture*, pcstr> taken[] = {
+        {&sky, names.sky.c_str()}, {&sky_env, names.sky_env.c_str()}, {&clouds, names.clouds.c_str()}};
+    for (const auto& [texture, name] : taken)
+    {
+        R_ASSERT2(name && name[0], "A key of the weather names no texture for its sky, the sky's small copy or its clouds");
+        texture->create_unloaded(name);
+        R_ASSERT3(*texture, "Failed to create weather texture resource", name);
+    }
 }
 
-void dxEnvDescriptorRender::OnDeviceDestroy()
+bool dxEnvironmentRender::Pictures::Load(bool now)
 {
-    sky_texture.destroy();
-    sky_texture_env.destroy();
-    clouds_texture.destroy();
+    if (!Device.b_is_Ready)
+        return false;
+    bool all = true;
+    for (CTexture* t : {sky._get(), sky_env._get(), clouds._get()})
+    {
+        if (now)
+        {
+            if (!t->flags.bLoaded)
+                t->Load();
+        }
+        // (A sky kept outside the sky folder is a streamed texture: the whole of it is what the dome takes.)
+        else if (!t->LoadAhead() || !t->Prepare())
+        {
+            all = false;
+            continue;
+        }
+        R_ASSERT3(t->stream_surface(), "Failed to load weather texture resource", t->cName.c_str());
+    }
+    return all;
 }
 
 dxEnvironmentRender::dxEnvironmentRender()
@@ -154,67 +154,109 @@ dxEnvironmentRender::dxEnvironmentRender()
     t_envmap_0.create(r2_T_envs0);
     t_envmap_1.create(r2_T_envs1);
     tonemap.create(r2_RT_luminance_cur);
+
+    CBlender_skybox b_skybox;
+    sh_2sky.create(&b_skybox, "skybox_2t");
+    sh_2geom.create(v_skybox_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
+    clouds_sh.create("clouds", "null");
+    clouds_geom.create(v_clouds_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
+
+    const auto& sky2_constants = sh_2sky->E[0]->passes[0]->constants;
+    const auto& clouds_constants = clouds_sh->E[0]->passes[0]->constants;
+
+    // Just let texture stages be 0 if constants are missing
+    if (sky2_constants)
+    {
+        if (const auto C = sky2_constants->get(c_ssky0)._get())
+            tsky0_tstage = C->samp.index;
+
+        if (const auto C = sky2_constants->get(c_ssky1)._get())
+            tsky1_tstage = C->samp.index;
+    }
+    if (clouds_constants)
+    {
+        if (const auto C = clouds_constants->get(c_sclouds0)._get())
+            tclouds0_tstage = C->samp.index;
+
+        if (const auto C = clouds_constants->get(c_sclouds1)._get())
+            tclouds1_tstage = C->samp.index;
+    }
+
+    tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
+    tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
 }
 
 void dxEnvironmentRender::Clear()
 {
-    std::pair<u32, ref_texture> zero = std::make_pair(u32(0), ref_texture(nullptr));
+    for (Pictures* pictures : {&shown[0], &shown[1], &wanted[0], &wanted[1], &ahead})
+        *pictures = {};
     sky_r_textures.clear();
-    sky_r_textures.push_back(zero);
-    sky_r_textures.push_back(zero);
-    sky_r_textures.push_back(zero);
-
     clouds_r_textures.clear();
-    clouds_r_textures.push_back(zero);
-    clouds_r_textures.push_back(zero);
-    clouds_r_textures.push_back(zero);
-
-    tsky0->surface_set(nullptr);
-    tsky1->surface_set(nullptr);
-    t_envmap_0->surface_set(nullptr);
-    t_envmap_1->surface_set(nullptr);
+    for (const ref_texture& t : {tsky0, tsky1, t_envmap_0, t_envmap_1})
+        t->surface_set(nullptr);
 }
 
-void dxEnvironmentRender::lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB)
+bool dxEnvironmentRender::Show(const env::SkyPictures& first, const env::SkyPictures& second, const env::SkyPictures* next)
 {
-    dxEnvDescriptorRender* pA = static_cast<dxEnvDescriptorRender*>(inA);
-    dxEnvDescriptorRender* pB = static_cast<dxEnvDescriptorRender*>(inB);
+    const auto up = [&] { return shown[0].sky && shown[0].names == first && shown[1].names == second; };
+    // The pair before the one after it: what was read ahead for the pair is still held then.
+    if (!up())
+    {
+        wanted[0].Take(first);
+        wanted[1].Take(second);
+    }
+    if (next)
+    {
+        ahead.Take(*next);
+        ahead.Load(false);
+    }
+    else
+        ahead = {};
 
+    if (!up())
+    {
+        const bool now = !shown[0].sky;
+        const bool first_there = wanted[0].Load(now), second_there = wanted[1].Load(now);
+        if (first_there && second_there)
+        {
+            shown[0] = wanted[0];
+            shown[1] = wanted[1];
+        }
+    }
+    if (shown[0].sky)
+        Bind();
+    return up();
+}
+
+void dxEnvironmentRender::Bind()
+{
     sky_r_textures.clear();
-    sky_r_textures.emplace_back(tsky0_tstage, pA->sky_texture);
-    sky_r_textures.emplace_back(tsky1_tstage, pB->sky_texture);
+    sky_r_textures.emplace_back(tsky0_tstage, shown[0].sky);
+    sky_r_textures.emplace_back(tsky1_tstage, shown[1].sky);
     if (tonemap_tstage_2sky != u32(-1))
         sky_r_textures.emplace_back(tonemap_tstage_2sky, tonemap);
 
     clouds_r_textures.clear();
-    clouds_r_textures.emplace_back(tclouds0_tstage, pA->clouds_texture);
-    clouds_r_textures.emplace_back(tclouds1_tstage, pB->clouds_texture);
+    clouds_r_textures.emplace_back(tclouds0_tstage, shown[0].clouds);
+    clouds_r_textures.emplace_back(tclouds1_tstage, shown[1].clouds);
     if (tonemap_tstage_clouds != u32(-1))
         clouds_r_textures.emplace_back(tonemap_tstage_clouds, tonemap);
 
-    //. Setup skybox textures, somewhat ugly
-    auto e0 = sky_r_textures[0].second->surface_get();
-    auto e1 = sky_r_textures[1].second->surface_get();
-    tsky0->surface_set(e0);
-    _RELEASE(e0);
-    tsky1->surface_set(e1);
-    _RELEASE(e1);
-
+    const auto set = [](ref_texture& target, const ref_texture& picture)
+    {
+        gvk::Resource* surface = picture ? picture->surface_get() : nullptr;
+        target->surface_set(surface);
+        _RELEASE(surface);
+    };
+    set(tsky0, shown[0].sky);
+    set(tsky1, shown[1].sky);
     const bool menu_pp = g_pGamePersistent->OnRenderPPUI_query();
-    e0 = menu_pp ? nullptr : pA->sky_texture_env->surface_get();
-    e1 = menu_pp ? nullptr : pB->sky_texture_env->surface_get();
-    t_envmap_0->surface_set(e0);
-    _RELEASE(e0);
-    t_envmap_1->surface_set(e1);
-    _RELEASE(e1);
-
-    // ******************** Environment params (setting)
-    //	TODO: Implement the environment parameters setting (if necessary)
+    set(t_envmap_0, menu_pp ? ref_texture{} : shown[0].sky_env);
+    set(t_envmap_1, menu_pp ? ref_texture{} : shown[1].sky_env);
 }
 
-void dxEnvironmentRender::RenderSky(CEnvironment& env)
+void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare& sun)
 {
-    const env::WeatherFrame& weather = env::frame().weather;
     RImplementation.rmFar(RCache);
 
     // draw sky box
@@ -256,17 +298,15 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     //
     RCache.set_Z(FALSE);
     RCache.set_Z(TRUE);
-    env.eff_LensFlare->Render(TRUE, FALSE, FALSE);
+    sun.Render(TRUE, FALSE, FALSE);
     RCache.set_Z(FALSE);
-
 }
 
-void dxEnvironmentRender::RenderClouds(CEnvironment& env)
+void dxEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
 {
     if (!clouds_sh)
         return;
 
-    const env::WeatherFrame& weather = env::frame().weather;
     RImplementation.rmFar(RCache);
 
     Fmatrix mXFORM, mScale;
@@ -288,81 +328,35 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
     u32 C1 = color_rgba(iFloor(weather.clouds_color.z * 255.f), iFloor(weather.clouds_color.y * 255.f),
         iFloor(weather.clouds_color.x * 255.f), iFloor(weather.clouds_color.w * 255.f));
 
+    const Fvector* dome;
+    const u16* faces;
+    const u32 dome_count = xrHemisphereVertices(2, dome);
+    const u32 index_count = xrHemisphereIndices(2, faces);
+
     // Fill index buffer
-    u16* pib = RImplementation.Index.Lock(env.CloudsIndices.size(), i_offset);
-    CopyMemory(pib, &env.CloudsIndices.front(), env.CloudsIndices.size() * sizeof(u16));
-    RImplementation.Index.Unlock(env.CloudsIndices.size());
+    u16* pib = RImplementation.Index.Lock(index_count, i_offset);
+    CopyMemory(pib, faces, index_count * sizeof(u16));
+    RImplementation.Index.Unlock(index_count);
 
     // Fill vertex buffer
-    v_clouds* pv = (v_clouds*)RImplementation.Vertex.Lock(env.CloudsVerts.size(), clouds_geom.stride(), v_offset);
-    for (auto it = env.CloudsVerts.begin(); it != env.CloudsVerts.end(); ++it, pv++)
-        pv->set(*it, C0, C1);
-    RImplementation.Vertex.Unlock(env.CloudsVerts.size(), clouds_geom.stride());
+    v_clouds* pv = (v_clouds*)RImplementation.Vertex.Lock(dome_count, clouds_geom.stride(), v_offset);
+    for (u32 v = 0; v < dome_count; ++v)
+        pv[v].set(dome[v], C0, C1);
+    RImplementation.Vertex.Unlock(dome_count, clouds_geom.stride());
 
     // Render
     RCache.set_xform_world(mXFORM);
     RCache.set_Geometry(clouds_geom);
     RCache.set_Shader(clouds_sh);
     RCache.set_Textures(&clouds_r_textures);
-    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, env.CloudsVerts.size(), i_offset, env.CloudsIndices.size() / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, dome_count, i_offset, index_count / 3);
 
     RImplementation.rmNormal(RCache);
 }
 
-void dxEnvironmentRender::OnDeviceCreate()
+dxEnvironmentRender::~dxEnvironmentRender()
 {
-    CBlender_skybox b_skybox;
-    sh_2sky.create(&b_skybox, "skybox_2t");
-    sh_2geom.create(v_skybox_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
-    clouds_sh.create("clouds", "null");
-    clouds_geom.create(v_clouds_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
-
-    const auto& sky2_constants = sh_2sky->E[0]->passes[0]->constants;
-    const auto& clouds_constants = clouds_sh->E[0]->passes[0]->constants;
-
-    // Just let texture stages be 0 if constants are missing
-    if (sky2_constants)
-    {
-        if (const auto C = sky2_constants->get(c_ssky0)._get())
-            tsky0_tstage = C->samp.index;
-
-        if (const auto C = sky2_constants->get(c_ssky1)._get())
-            tsky1_tstage = C->samp.index;
-    }
-    if (clouds_constants)
-    {
-        if (const auto C = clouds_constants->get(c_sclouds0)._get())
-            tclouds0_tstage = C->samp.index;
-
-        if (const auto C = clouds_constants->get(c_sclouds1)._get())
-            tclouds1_tstage = C->samp.index;
-    }
-
-    tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
-    tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
-}
-
-void dxEnvironmentRender::OnDeviceDestroy()
-{
-    sky_r_textures.clear();
-    clouds_r_textures.clear();
-
-    tsky0->surface_set(nullptr);
-    tsky1->surface_set(nullptr);
-    t_envmap_0->surface_set(nullptr);
-    t_envmap_1->surface_set(nullptr);
+    Clear();
     tonemap->surface_set(nullptr);
-
-    sh_2sky.destroy();
-    sh_2geom.destroy();
-    clouds_sh.destroy();
-    clouds_geom.destroy();
-
-    tsky0_tstage = 0;
-    tsky1_tstage = 0;
-    tclouds0_tstage = 0;
-    tclouds1_tstage = 0;
-    tonemap_tstage_2sky = u32(-1);
-    tonemap_tstage_clouds = u32(-1);
 }
 } // namespace xray::render

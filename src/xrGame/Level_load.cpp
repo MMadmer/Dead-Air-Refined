@@ -1069,7 +1069,7 @@ bool CLevel::Load_GameSpecific_After()
         scripts = "";
     scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
 
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
 
     // Here and not earlier: the collision model is loaded and Load_GameSpecific_CFORM has already
     // remapped the game-material ids onto its triangles, so flLiquid means what it says.

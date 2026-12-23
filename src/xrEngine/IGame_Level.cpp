@@ -131,7 +131,7 @@ void IGame_Level::LoadWorld(u32 dwNum)
 
     // Render-level Load
     GEnv.Render->level_Load(LL_Stream);
-    g_pGamePersistent->Environment().mods_load();
+    g_pGamePersistent->Environment().weather.LoadLevel();
     FS.r_close(LL_Stream);
 }
 
