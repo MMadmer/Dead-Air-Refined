@@ -67,6 +67,9 @@ CInventoryItem::CInventoryItem()
 
 CInventoryItem::~CInventoryItem()
 {
+#ifdef DEBUG
+    Device.overlays.Remove(this);
+#endif
     liveItems.erase(this);
     conditionDrainRates.erase(this);
 
@@ -211,15 +214,10 @@ void CInventoryItem::UpdateCL()
 #ifdef DEBUG
     if (bDebug)
     {
-        if (dbg_net_Draw_Flags.test(dbg_draw_invitem))
-        {
-            Device.seqRender.Remove(this);
-            Device.seqRender.Add(this);
-        }
-        else
-        {
-            Device.seqRender.Remove(this);
-        }
+        if (!dbg_net_Draw_Flags.test(dbg_draw_invitem))
+            Device.overlays.Remove(this);
+        else if (!Device.overlays.Holds(this))
+            Device.overlays.Add(this, CRenderDevice::OverlayMarks);
     }
 
 #endif

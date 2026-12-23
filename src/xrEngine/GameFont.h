@@ -1,36 +1,49 @@
 #pragma once
 
 #include "xrEngine/IGameFont.hpp"
+#include "xrEngine/TextSigns.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector3d.h"
+#include "Include/xrRender/FactoryPtr.h"
 #ifdef DEBUG
 #include "xrCore/xrstring.h"
 #endif
 
-namespace xray::render
-{
-class dxFontRender;
-} // namespace xray::render
+#include <span>
 
-class IFontRender;
+// A text laid out by a font: what CGameFont::Draw puts on the screen again and again without reading the text.
+class CTextRun
+{
+    friend class CGameFont;
+
+    struct Glyph
+    {
+        float x; // from the start of the text, in pixels
+        u16 code;
+    };
+    xr_vector<Glyph> m_glyphs;
+    float m_width{};
+    u32 m_stamp{}; // CGameFont::m_stamp of the time; 0: to be laid out
+
+public:
+    // In pixels.
+    float Width() const { return m_width; }
+    void Reset() { m_stamp = 0; }
+};
 
 class CGameFont final : public IGameFont
 {
-    friend class xray::render::dxFontRender;
-
-private:
-    struct String
+    // A text waiting for OnRender.
+    struct Line
     {
-        string1024 string;
+        u32 first, count; // in m_queued
+        float width;
         float x, y;
         float height;
-        u32 c;
+        u32 color;
         EAligment align;
     };
 
-protected:
-    Fvector2 vHalfPixel;
-    Ivector2 vTS;
     EAligment eCurrentAlignment;
     u8 uFlags;
     u32 dwCurrentColor;
@@ -39,20 +52,26 @@ protected:
     Fvector2 vInterval;
     float fHeight;
     float fXStep;
-    float fYStep;
-    float fTCHeight;
-    u32 nNumChars{ 256 };
-    xr_vector<String> strings;
-    Fvector* TCMap{};
-    IFontRender* pFontRender;
 
-protected:
-    const Fvector& GetCharTC(u16 c) const { return TCMap[c]; }
+    xr_vector<Fvector> m_characters; // where each lies in the texture, and its width, in texels
+    FactoryPtr<IUIShader> m_shader;
+    Fvector2 m_atlas{}; // the size of the texture; 0: not known yet
+    u32 m_stamp{};      // of the state texts are laid out in, one of its own for every font and state
+
+    xr_vector<Line> m_lines;
+    xr_vector<CTextRun::Glyph> m_queued;
+
+    void Restamp();
+    bool KnowsAtlas();
+    float Advance(u16 code) const;
+    float Width(const TextSign& sign) const;
+    // Appends the glyphs of the text; returns its width. `keys` is set when the text names the key of an action.
+    float Place(std::string_view text, xr_vector<CTextRun::Glyph>& glyphs, bool& keys) const;
+    void Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& line) const;
 
 public:
     CGameFont(pcstr section, u8 flags = 0);
     CGameFont(pcstr shader, pcstr texture, u8 flags = 0);
-    ~CGameFont() override;
 
     void Initialize(pcstr shader, pcstr texture) override;
     void SetColor(u32 C) override { dwCurrentColor = C; }
@@ -60,30 +79,43 @@ public:
     void SetHeightI(float S) override;
     void SetHeight(float S) override;
     float GetHeight() const override { return fCurrentHeight; };
-    void SetInterval(float x, float y) override { vInterval.set(x, y); };
-    void SetInterval(const Fvector2& v) override { vInterval.set(v); };
+    void SetInterval(float x, float y) override;
+    void SetInterval(const Fvector2& v) override { SetInterval(v.x, v.y); };
     void SetAligment(EAligment aligment) override { eCurrentAlignment = aligment; }
     float SizeOf_(pcstr s) override;
-    float SizeOf_(const xr_wide_char* wsStr) override;
-    float SizeOf_(const char cChar) override; // only ANSII
     float CurrentHeight_() override;
     void OutSetI(float x, float y) override;
     void OutSet(float x, float y) override;
     Fvector2 GetPosition() const override { return {fCurrentX, fCurrentY}; }
     void MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
         float _skip, pcstr fmt, va_list p) override;
-    u32 smart_strlen(pcstr S) override;
-    std::pair<u32, u32> get_actions_text_length(pcstr s) override; // returns count of actions plus total text size of all actions
     bool IsMultibyte() const override { return (uFlags & fsMultibyte); };
-    u16 SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, pcstr pszText) override;
-    u16 GetCutLengthPos(float fTargetWidth, pcstr pszText) override;
     void OutI(float _x, float _y, pcstr fmt, ...) override;
     void Out(float _x, float _y, pcstr fmt, ...) override;
     void OutNext(pcstr fmt, ...) override;
     void OutNextVA(pcstr format, va_list args) override;
     void OutSkip(float val = 1.f) override;
     void OnRender() override;
-    void Clear() override { strings.clear(); }
+    void Clear() override;
+
+    // Whether the run is the text it was laid out from: the font and its interval have not changed since. A text that
+    // names the key of an action is laid out for every drawing, since the key may change.
+    bool Current(const CTextRun& run) const { return run.m_stamp == m_stamp; }
+    void Layout(CTextRun& run, std::string_view text) const;
+    // Draws at once, over the texts that wait for OnRender, in the current colour, height and alignment.
+    void Draw(const CTextRun& run, float x, float y);
+
+    // Calls `take` for every sign of the text with the sign and its width in pixels, until it returns false.
+    template <class Take>
+    void ForEachSign(std::string_view text, Take&& take) const
+    {
+        TextSign sign;
+        for (TextSigns signs(text, IsMultibyte()); signs.Next(sign);)
+            if (!take(sign, Width(sign)))
+                break;
+    }
+    // How many bytes from the start of the text fit into the width.
+    u32 CutToWidth(float width, std::string_view text) const;
 #ifdef DEBUG
     shared_str m_font_name;
 #endif

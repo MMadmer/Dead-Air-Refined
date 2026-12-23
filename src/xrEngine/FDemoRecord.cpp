@@ -90,7 +90,7 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
       m_angle_speed(speed_1),
       m_Font(pSettings->r_string(DEMO_RECORD_HELP_FONT, "shader"), GetFontTexName(DEMO_RECORD_HELP_FONT))
 {
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 
     stored_red_text = g_bDisableRedText;
     g_bDisableRedText = true;
@@ -155,7 +155,7 @@ CDemoRecord::~CDemoRecord()
     }
     g_bDisableRedText = stored_red_text;
 
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
 }
 
 // +X, -X, +Y, -Y, +Z, -Z
@@ -270,7 +270,7 @@ void CDemoRecord::MakeLevelMapProcess()
 
             if (!m_CurrentWeatherCycle.empty())
             {
-                g_pGamePersistent->Environment().SetWeather(m_CurrentWeatherCycle, true);
+                g_pGamePersistent->Environment().weather.SetCycle(m_CurrentWeatherCycle, true);
                 m_CurrentWeatherCycle = nullptr;
             }
 
@@ -835,9 +835,9 @@ void CDemoRecord::MakeScreenshot()
 
 void CDemoRecord::MakeLevelMapScreenshot(bool bHQ)
 {
-    auto& env = g_pGamePersistent->Environment();
-    m_CurrentWeatherCycle = env.CurrentCycleName;
-    env.SetWeather("map", true);
+    env::Weather& weather = g_pGamePersistent->Environment().weather;
+    m_CurrentWeatherCycle = weather.CycleName();
+    weather.SetCycle("map", true);
 
     if (!bHQ)
         m_iLMScreenshotFragment = -1;

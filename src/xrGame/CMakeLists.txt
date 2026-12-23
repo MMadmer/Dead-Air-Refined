@@ -1381,6 +1381,8 @@ target_sources(xrGame PRIVATE
     Wound.h
     wrapper_abstract.h
     wrapper_abstract_inline.h
+    frame_systems.cpp
+    frame_systems.h
     xrGame.cpp
     xrgame_dll_detach.cpp
     packet_queue.cpp

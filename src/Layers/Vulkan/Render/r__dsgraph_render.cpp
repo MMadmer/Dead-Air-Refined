@@ -14,6 +14,7 @@
 #include "da_clusters.h"
 #include "LightTrack.h"
 #include "FSkinned.h"
+#include "dxUIRender.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
@@ -973,7 +974,7 @@ public:
         //     customFOV = psHUD_FOV * Device.fFOV;
         //
         // Device.mProject.build_projection(deg2rad(customFOV), Device.fASPECT,
-        //    VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        //    VIEWPORT_NEAR, env::frame().weather.far_plane);
         //
         // Look at the function:
         // void __fastcall sorted_L1_HUD(mapSorted_Node* N)
@@ -982,7 +983,7 @@ public:
 
         Fmatrix prj_new;
         prj_new.build_projection(deg2rad(psHUD_FOV * Device.fFOV /* *Device.fASPECT*/), Device.fASPECT,
-            HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+            HUD_VIEWPORT_NEAR, env::frame().weather.far_plane);
         cmd_list.set_xform_project(da_jitter_project(prj_new));
         // The motion vectors of the HUD are measured in its own projection, current against its
         // previous frame's; the world's pair would compare two different cameras.
@@ -1089,6 +1090,7 @@ void R_dsgraph_structure::render_hud_ui()
         rt_null, rt_null, zb);
 
     levelHud->RenderActiveItemUI();
+    UIRenderImpl.Flush();
 }
 
 //////////////////////////////////////////////////////////////////////////

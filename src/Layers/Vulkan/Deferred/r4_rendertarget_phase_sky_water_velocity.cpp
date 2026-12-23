@@ -4,7 +4,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Render/da_wind_history.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "da_rt.h"
 
@@ -136,7 +136,7 @@ void CRenderTarget::phase_water_velocity()
     RCache.set_xform_world(Fidentity);
     RCache.set_Element(s_water_velocity->E[0]);
     // The bob's clock as the previous frame drew the water.
-    RCache.set_c("da_water_velocity", da_wind_prev().time, 0.f, 0.f, 0.f);
+    RCache.set_c("da_water_velocity", da_environment_prev().time_global, 0.f, 0.f, 0.f);
     for (const R_dsgraph::_NormalItem& item : g_da_water_velocity_items)
         item.pVisual->Render(RCache, da_water_lod(item.ssa), false);
     g_da_water_velocity_items.clear();

@@ -9,25 +9,16 @@
 #include "pch.hpp"
 #include "UISubLine.h"
 #include "ui_base.h"
-#include "xrEngine/GameFont.h"
 
-CUISubLine CUISubLine::Cut2Pos(size_t i)
+const CTextRun& CUISubLine::Run(const CGameFont* pFont) const
 {
-    CUISubLine result;
-    result.m_color = m_color;
-
-    R_ASSERT2_CURE(i < m_text.size(),
-        make_string("CUISubLine::Cut2Pos - invalid parameter [%zu][%zu]", i, m_text.size()).c_str(),
-        return result);
-
-    result.m_text.assign(m_text, 0, i + 1);
-    m_text.replace(0, i + 1, "");
-
-    return result;
+    if (!pFont->Current(m_run))
+        pFont->Layout(m_run, m_text);
+    return m_run;
 }
 
-void CUISubLine::Draw(CGameFont* pFont, float x, float y) const
+void CUISubLine::Draw(CGameFont* pFont, float x, float y, u32 text_color) const
 {
-    pFont->SetColor(m_color);
-    pFont->Out(UI().ClientToScreenScaledX(x), UI().ClientToScreenScaledY(y), "%s", m_text.c_str());
+    pFont->SetColor(m_color ? subst_alpha(*m_color, color_get_A(text_color)) : text_color);
+    pFont->Draw(Run(pFont), UI().ClientToScreenScaledX(x), UI().ClientToScreenScaledY(y));
 }

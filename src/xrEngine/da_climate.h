@@ -90,12 +90,12 @@ pcstr da_climate_state_save();
 bool da_climate_state_load(pcstr text);
 
 // The ice a point of water carries for gameplay: its thickness (m) where the season's ice covers it (cover from
-// CEnvironment::ice_at at the point, flowing from the level's water class), and how much of it a weight can trust
+// env::WaterMap::IceAt at the point, flowing from the level's water class), and how much of it a weight can trust
 // (the rotten spring ice is weaker than its thickness).
 float da_climate_ice_thickness(float cover, bool flowing);
 float da_climate_ice_strength(float cover, bool flowing);
 
-// xrEngine only: the climate of this frame (device.cpp, after da_season_frame) and its console.
+// xrEngine only: the climate of this frame (Frame/FrameSystems.cpp, after da_season_frame) and its console.
 void da_climate_frame();
 void da_climate_register_console();
 // xrEngine only: the hour of the sky clock (seasonal day length, docs/dead-air/WEATHER.md) for a level clock time

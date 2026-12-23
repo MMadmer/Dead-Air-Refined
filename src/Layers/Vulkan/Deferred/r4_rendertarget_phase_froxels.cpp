@@ -18,6 +18,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/da_snow_field.h"
 
 namespace xray::render
 {
@@ -33,14 +34,17 @@ constexpr FroxelTier kTiers[] = {{16, 64}, {12, 64}, {8, 96}};
 
 constexpr float kNear = 0.1f;
 constexpr float kFar = 200.f;
-// The air scatters (and dims) one e-fold of light every 40 m at the eye's height. What it scatters toward the eye
+// The air scatters (and dims) one e-fold of light every 40 m at the eyes of a person on the ground. What it scatters toward the eye
 // grows with the sunlit path and levels off by some 80 m of lit air at four times the weather's shaft strength: the
 // stock shafts lifted every pixel by the strength, a wall at arm's length as much as the horizon, and the same light
 // gathered where the air is deep keeps the frame's brightness (measured 7.1 against 8.1 of 255 at noon).
 constexpr float kExtinction = 1.f / 40.f;
 constexpr float kLevel = 4.f;
-// The air thins by e every 60 m above the eye; the wisps are 14 m across and move the density by up to 60 %.
+// The air thins by e every 60 m up from there, the ground being its mean height within 32 m of the camera; the wisps are
+// 14 m across and move the density by up to 60 %.
 constexpr float kHeightFalloff = 1.f / 60.f;
+constexpr float kEyesHeight = 1.7f;
+constexpr float kGroundRadius = 32.f;
 constexpr float kNoiseFrequency = 1.f / 14.f;
 constexpr float kNoiseShare = 0.6f;
 // The medium drifts slower than the wind at 10 m: it is the air near the ground.
@@ -75,6 +79,7 @@ enum : u32
 };
 
 DaFroxelFrame g_frame;
+float g_ground = -flt_max; // the ground's height round the camera, -flt_max: none is known (an underground level)
 
 // The player's own torch, the volume's one local light (DOOM Eternal injects its lights into the froxels). From the
 // eye its beam needs no shadow: what an object hides of it lies behind that object from the camera too (in the third
@@ -159,9 +164,9 @@ void dispatch(CBackend& cmd_list, ShaderElement* element, gvk::UnorderedAccessVi
 }
 } // namespace
 
-const DaFroxelFrame& da_froxel_frame() { return g_frame; }
-
-void da_froxel_capture_torch()
+namespace
+{
+void capture_torch()
 {
     g_torch.frame = 0;
     if (ps_r__froxel_torch <= 0.f || !g_pGamePersistent)
@@ -187,6 +192,15 @@ void da_froxel_capture_torch()
     g_torch.range = best->range;
     g_torch.cos_half = _cos(best->cone * 0.5f);
     g_torch.beam = best->torch_beam();
+}
+} // namespace
+
+const DaFroxelFrame& da_froxel_frame() { return g_frame; }
+
+void da_froxel_capture()
+{
+    g_ground = da_snow_ground_mean(Device.vCameraPosition.x, Device.vCameraPosition.z, kGroundRadius);
+    capture_torch();
 }
 
 void CRenderTarget::froxels_create()
@@ -230,16 +244,16 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
 
     // The glow wants the weather's shaft strength and the sun's cascades; the lit particles, while some are about, want
     // the sun's visibility while there is a sun.
-    const auto& env = g_pGamePersistent->Environment();
-    const float strength = (env.CurrentEnv.m_fSunShaftsIntensity + ps_r2_sun_shafts_value) * env.cloud_sun_visibility *
+    const env::WeatherFrame& weather = env::frame().weather;
+    const float strength = (weather.sun_shafts + ps_r2_sun_shafts_value) * cloud_sun_visibility *
         kLevel * ps_r__froxel_strength;
     const bool glow = cascades && strength > 0.0001f;
     light* sun = (light*)RImplementation.Lights.sun._get();
     Fvector colour{sun->color.r, sun->color.g, sun->color.b};
     const float length = colour.magnitude();
-    // The player's torch, taken before the cascades were recorded (da_froxel_capture_torch), at the weather's strength.
+    // The player's torch, taken before the cascades were recorded (da_froxel_capture), at the weather's strength.
     const float torch_k = ps_r__froxel_torch *
-        std::min(kTorchFog / std::max(env.CurrentEnv.fog_distance, 1.f) + kTorchRain * env.CurrentEnv.rain_density, kTorchMax);
+        std::min(kTorchFog / std::max(weather.fog_distance, 1.f) + kTorchRain * weather.rain_density, kTorchMax);
     const bool torch = g_torch.frame == Device.dwFrame && torch_k >= kTorchMin;
     const bool scatter = glow || torch;
     if (!scatter && !(da_particle_light_wanted() && length > 0.01f))
@@ -270,8 +284,9 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     // The medium drifts with the wind; the noise's lattice repeats every 256 cells, and so does the drift.
     const float dt = std::min(Device.fTimeDelta, 0.1f);
     const float period = 256.f / kNoiseFrequency;
-    f.drift.x = fmodf(f.drift.x - _sin(env.eff_wind_dir) * env.WindSpeedMs() * kDriftShare * dt, period);
-    f.drift.z = fmodf(f.drift.z - _cos(env.eff_wind_dir) * env.WindSpeedMs() * kDriftShare * dt, period);
+    const env::WindFrame& air = env::frame().wind;
+    f.drift.x = fmodf(f.drift.x - _sin(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
+    f.drift.z = fmodf(f.drift.z - _cos(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
 
     const bool history = f.frame && f.frame + 1 == Device.dwFrame && !da_history_reset();
     Fmatrix reproject;
@@ -311,8 +326,11 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
         cmd_list.set_c("m_froxel_shadow0", f.shadow[0]);
         cmd_list.set_c("m_froxel_shadow1", f.shadow[1]);
         cmd_list.set_c("m_froxel_shadow2", f.shadow[2]);
-        // Without a glow only the sun's visibility is read: the wisps' noise is skipped.
-        cmd_list.set_c("da_froxel_media", kExtinction, kHeightFalloff, scatter ? kNoiseShare : 0.f, 0.f);
+        // Without a glow only the sun's visibility is read: the wisps' noise is skipped. Without a ground (rooms) the
+        // air is as dense at every height.
+        const bool ground = g_ground > -flt_max;
+        cmd_list.set_c("da_froxel_media", kExtinction, ground ? kHeightFalloff : 0.f, scatter ? kNoiseShare : 0.f,
+            ground ? g_ground + kEyesHeight : 0.f);
         cmd_list.set_c("da_froxel_wind", f.drift.x, 0.f, f.drift.z, kNoiseFrequency);
         cmd_list.set_c("da_froxel_frame", jitter, float(cascades), history ? kHistory : 0.f, 0.f);
     });

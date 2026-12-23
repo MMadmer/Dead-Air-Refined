@@ -53,7 +53,7 @@ void ls_write_lit( uint2 pixel, uint rays )
 }
 
 // The rays of lamp i that reach the point: all of them out of its reach, none from a surface facing away.
-uint ls_lamp( uint i, float3 p, float3 n, bool hud, bool through, float z_ray, float cone, uint rays, float2 noise )
+uint ls_lamp( uint i, float3 p, float3 n, bool hud, bool through, float z_ray, float cone, uint rays, uint2 pixel )
 {
 	const float3 to_lamp = lamps[ i ].xyz - p;
 	const float d2 = dot( to_lamp, to_lamp );
@@ -76,7 +76,8 @@ uint ls_lamp( uint i, float3 p, float3 n, bool hud, bool through, float z_ray, f
 		float3 dir = L;
 		[branch] if ( lamp_info[ i ].x > 0.0f )
 		{
-			const float2 u = frac( noise + float2( 0.7548776662f, 0.5698402910f ) * float( r + i * 3u ) );
+			// (Every lamp is its own stretch of the sequence.)
+			const float2 u = da_sample2( pixel, view.scene.w + i * 11u, r, rays, RT_STREAM_LAMPS );
 			dir = rt_cone_dir( L, lamp_info[ i ].x / max( dist, 0.05f ), u );
 		}
 		lit += ls_ray( origin, dir, tmax, mask, cone ) > 0.5f ? 1u : 0u;
@@ -110,14 +111,13 @@ void main( uint3 id : SV_DispatchThreadID )
 	const bool through = !hud && ( da_is_foliage( mtl ) || da_is_snowy( mtl ) );
 	const float cone = rt_pixel_size( z_ray, view );
 	const uint count = min( lamp_count.x, 32u );
-	const float2 noise = rt_noise2( id.xy, view.scene.w );
 
 	// The lamps past the count stay lit.
 	uint2 word = ( 0x55555555u * rays ).xx;
 	[loop] for ( uint i = 0u; i < count; ++i )
 	{
 		const uint shift = ( i & 15u ) * 2u;
-		const uint lit = ls_lamp( i, p, n, hud, through, z_ray, cone, rays, noise ) << shift;
+		const uint lit = ls_lamp( i, p, n, hud, through, z_ray, cone, rays, id.xy ) << shift;
 		[flatten] if ( i < 16u )
 			word.x = ( word.x & ~( 3u << shift ) ) | lit;
 		else

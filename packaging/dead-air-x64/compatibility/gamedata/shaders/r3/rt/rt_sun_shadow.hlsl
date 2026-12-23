@@ -140,15 +140,14 @@ void main( uint3 id : SV_DispatchThreadID )
 	[branch] if ( rays > 1u && sun_settled( p_world ) )
 		rays = 1u;
 #endif
-	const float2 noise = rt_noise2( id.xy, view.scene.w );
 
 	float blocked = 0.0f, hit_min = 1e9f, moving = 0.0f;
 	[loop] for ( uint i = 0u; i < rays; ++i )
 	{
 		float3 L = view.sun.xyz;
-		// Points of the sun's disc, a golden-ratio step apart from the pixel's noise.
+		// Points of the sun's disc.
 		[branch] if ( sun_params.y > 0.5f )
-			L = rt_cone_dir( L, view.sun.w, frac( noise + float2( 0.7548776662f, 0.5698402910f ) * float( i ) ) );
+			L = rt_cone_dir( L, view.sun.w, da_sample2( id.xy, view.scene.w, i, rays, RT_STREAM_SUN ) );
 		RayDesc ray;
 		ray.Origin = p_world + n_world * ( sun_params.z + sun_params.w * z ) + L * ( 0.0005f * z );
 		ray.Direction = L;

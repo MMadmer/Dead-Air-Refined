@@ -13,10 +13,6 @@
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
 #include "x_ray.h"
-#include "da_season.h"
-#include "da_snow_field.h"
-#include "da_climate.h"
-#include "da_ice.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -27,7 +23,7 @@
 CRenderDevice Device;
 CLoadScreenRenderer load_screen_renderer;
 
-// Read from seqParallel workers (ModelPool::DeleteInternal decides queue-vs-delete on it) while the
+// Read from the work beside the picture (ModelPool::DeleteInternal decides queue-vs-delete on it) while the
 // main thread flips it in RenderBegin/RenderEnd - plain bool was a data race.
 std::atomic<bool> g_bRendering = false;
 
@@ -269,7 +265,9 @@ void CRenderDevice::DoRender()
     {
         frame_marker(IRender::FrameMarker::RenderSubmitStart);
         {
-            seqRender.Process(); // all rendering is done here
+            if (g_pWorld && g_pWorld->Drawn())
+                g_pWorld->OnRender();
+            overlays.Process();
         }
 
         CalcFrameStats();
@@ -306,90 +304,21 @@ void CRenderDevice::ProcessFrame()
     if (!BeforeFrame())
         return;
 
-    frame_marker(IRender::FrameMarker::SimulationStart);
-    FrameMove();
+    using xray::frame::Phase;
 
-    OnCameraUpdated();
+    frame_marker(IRender::FrameMarker::SimulationStart);
+    stats.EngineTotal.FrameStart();
+    stats.EngineTotal.Begin();
+    Engine.Frame.run(Phase::Input, Phase::Interface);
+    g_bLoaded = true;
+    stats.EngineTotal.End();
+    stats.EngineTotal.FrameEnd();
     frame_marker(IRender::FrameMarker::SimulationEnd);
 
-    {
-        std::lock_guard lock(seqParallelMutex);
-        seqParallelProcessing.clear();
-        seqParallelProcessing.swap(seqParallel);
-    }
-
-    const auto& processSeqParallel = TaskScheduler->AddTask([this]
-    {
-        struct Group
-        {
-            size_t first;
-            size_t last;
-        };
-        xr_vector<Group> groups;
-        xr_flat_hash_map<const void*, size_t> groupIndices;
-        xr_vector<size_t> next(seqParallelProcessing.size(), size_t(-1));
-        xr_vector<Task*> concurrentTasks;
-        groups.reserve(seqParallelProcessing.size());
-        groupIndices.reserve(seqParallelProcessing.size());
-        concurrentTasks.reserve(seqParallelProcessing.size());
-
-        const auto runGroup = [this, &next](size_t first)
-        {
-            for (size_t index = first; index != size_t(-1); index = next[index])
-                seqParallelProcessing[index].callback();
-        };
-
-        const auto flushConcurrentTasks = [&]
-        {
-            if (groups.empty())
-                return;
-
-            // Each group follows its own input-order chain. Scanning the entire batch per
-            // object made dispatch quadratic even when every callback was independent.
-            for (size_t i = 1; i < groups.size(); ++i)
-                concurrentTasks.push_back(&TaskScheduler->AddTask([&runGroup, first = groups[i].first]
-                {
-                    runGroup(first);
-                }));
-            runGroup(groups.front().first);
-
-            for (Task* task : concurrentTasks)
-                TaskScheduler->Wait(*task);
-            groups.clear();
-            groupIndices.clear();
-            concurrentTasks.clear();
-        };
-
-        for (size_t index = 0; index < seqParallelProcessing.size(); ++index)
-        {
-            const ParallelFrameTask& frameTask = seqParallelProcessing[index];
-            if (frameTask.concurrencyKey)
-            {
-                const auto [it, inserted] = groupIndices.emplace(frameTask.concurrencyKey, groups.size());
-                if (inserted)
-                    groups.push_back({index, index});
-                else
-                {
-                    Group& group = groups[it->second];
-                    next[group.last] = index;
-                    group.last = index;
-                }
-                continue;
-            }
-
-            // Serial entries preserve the dependency barriers of the legacy queue.
-            flushConcurrentTasks();
-            frameTask.callback();
-        }
-
-        flushConcurrentTasks();
-        seqParallelProcessing.clear();
-        seqFrameMT.Process();
-    });
-
-    DoRender();
-
-    TaskScheduler->Wait(processSeqParallel);
+    const Task& beside = TaskScheduler->AddTask([] { Engine.Frame.run(Phase::Beside); });
+    Engine.Frame.run(Phase::Render);
+    TaskScheduler->Wait(beside);
+    Engine.Frame.run(Phase::End);
 
     int frameLimit = ps_fps_limit;
     if (const u32 vsyncLimit = GEnv.Render ? GEnv.Render->VsyncFrameLimit() : 0)
@@ -637,7 +566,6 @@ void CRenderDevice::Shutdown()
     da_watchdog_stop();
     // the loading screen's own presenter goes before the device it lies over
     da_loading_presenter_shutdown();
-    seqAppEnd.Process();
 }
 
 u32 app_inactive_time = 0;
@@ -645,7 +573,7 @@ u32 app_inactive_time_start = 0;
 
 u32 CRenderDevice::TimeContinualNow() const { return u32(TimerMM.GetElapsed_ms()) - app_inactive_time; }
 
-void CRenderDevice::FrameMove()
+void CRenderDevice::AdvanceClock()
 {
     dwFrame++;
     Core.dwFrame = dwFrame;
@@ -706,28 +634,12 @@ void CRenderDevice::FrameMove()
 
     m_imgui_render->Frame();
     ImGui::NewFrame();
+}
 
-    // Frame move
-    stats.EngineTotal.FrameStart();
-    stats.EngineTotal.Begin();
-    // TODO: HACK to test loading screen.
-    // if(!g_bLoaded)
-
-    // One season day, one snow state and one stamp list for every OnFrame of this frame.
-    da_season_frame();
-    // The weather of the frame and what it left (docs/dead-air/WEATHER.md): before the snow reads the snowpack.
-    da_climate_frame();
-    da_ice_frame();
-    da_snow_stamps_publish();
-    da_snow_frame_update();
-
-    seqFrame.Process();
-
-    g_bLoaded = true;
-    stats.EngineTotal.End();
-    stats.EngineTotal.FrameEnd();
-
+void CRenderDevice::FixView()
+{
     ImGui::EndFrame();
+    OnCameraUpdated();
 }
 
 bool bShowPauseString = true;
@@ -838,20 +750,6 @@ void CRenderDevice::time_factor(const float time_factor)
         psSoundTimeFactor = time_factor; //--#SM+#--
 }
 
-void CRenderDevice::AddSeqFrame(pureFrame* f, bool mt)
-{
-    if (mt)
-        seqFrameMT.Add(f, REG_PRIORITY_HIGH);
-    else
-        seqFrame.Add(f, REG_PRIORITY_LOW);
-}
-
-void CRenderDevice::RemoveSeqFrame(pureFrame* f)
-{
-    seqFrameMT.Remove(f);
-    seqFrame.Remove(f);
-}
-
 void CRenderDevice::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -904,8 +802,7 @@ void CRenderDevice::script_register(lua_State* luaState)
 
 void CLoadScreenRenderer::Start(bool b_user_input)
 {
-    Device.seqFrame.Add(this, 0);
-    Device.seqRender.Add(this, 0);
+    Device.overlays.Add(this, CRenderDevice::OverlayLoadingScreen);
     m_registered = true;
     m_need_user_input = b_user_input;
 
@@ -917,8 +814,7 @@ void CLoadScreenRenderer::Stop()
 {
     if (!m_registered)
         return;
-    Device.seqFrame.Remove(this);
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
 
     m_registered = false;
     m_need_user_input = false;

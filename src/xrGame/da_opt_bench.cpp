@@ -168,11 +168,10 @@ public:
 // Frame time end to end. The targeted benches above cannot see physics, AI scheduling or the
 // renderer; this one sees all of it and nothing else, so it is the regression gate for every
 // change that does not have a bench of its own.
-class frame_sampler : public pureFrame
+class frame_sampler
 {
     xr_vector<float> m_samples;
     u32 m_remaining{};
-    bool m_registered{};
 
 public:
     void start(u32 frames)
@@ -180,25 +179,16 @@ public:
         m_samples.clear();
         m_samples.reserve(frames);
         m_remaining = frames;
-        if (!m_registered)
-        {
-            Device.seqFrame.Add(this, REG_PRIORITY_LOW);
-            m_registered = true;
-        }
     }
 
-    void OnFrame() override
+    void sample()
     {
         if (!m_remaining)
             return;
         // Unscaled wall clock: time_factor must not be able to flatter or punish a run.
         m_samples.push_back(Device.fTimeDeltaUnscaled);
-        if (--m_remaining)
-            return;
-
-        Device.seqFrame.Remove(this);
-        m_registered = false;
-        report();
+        if (--m_remaining == 0)
+            report();
     }
 
 private:
@@ -225,6 +215,8 @@ private:
 };
 
 static frame_sampler g_frame_sampler;
+
+void da_opt_bench_frame() { g_frame_sampler.sample(); }
 
 class CCC_BenchFrame : public IConsole_Command
 {

@@ -41,9 +41,6 @@ IGame_Level::~IGame_Level()
     // Render-level unload
     GEnv.Render->level_Unload();
     xr_delete(m_pCameras);
-    // Unregister
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
     CCameraManager::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
@@ -131,7 +128,7 @@ void IGame_Level::LoadWorld(u32 dwNum)
 
     // Render-level Load
     GEnv.Render->level_Load(LL_Stream);
-    g_pGamePersistent->Environment().mods_load();
+    g_pGamePersistent->Environment().weather.LoadLevel();
     FS.r_close(LL_Stream);
 }
 
@@ -148,9 +145,8 @@ bool IGame_Level::Load(u32 dwNum)
     bReady = true;
 
     IR_Capture();
-    Device.seqRender.Add(this);
-
-    Device.seqFrame.Add(this);
+    SetUpdates(true);
+    SetDrawn(true);
     return true;
 }
 

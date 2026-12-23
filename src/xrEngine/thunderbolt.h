@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "env/WeatherFrame.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/LensFlareRender.h"
 #include "Include/xrRender/ThunderboltDescRender.h"
@@ -93,7 +94,6 @@ protected:
 
 private:
     Fmatrix current_xform;
-    Fvector3 current_direction;
 
     FactoryPtr<IThunderboltRender> m_pRender;
     // ref_geom hGeom_model;
@@ -108,19 +108,12 @@ private:
     Fvector lightning_center;
     float lightning_size;
     float lightning_phase;
-    // The flash as the clouds see it: the colour of this instant, the amount the flash
-    // added to the fog colour (so a reader can take it back out), and whether the bolt is
-    // hidden inside the cloud - sheet lightning, a glow with no channel to look at.
+    // The colour of this instant, and whether the bolt is hidden inside the cloud - sheet
+    // lightning, a glow with no channel to look at.
     Fvector lightning_color{};
-    Fvector lightning_fog_add{};
-    Fvector lightning_sun_add{};
-    Fvector sun_dir_real{0.f, -1.f, 0.f};
     bool bolt_hidden{};
-    // The bolt as the eye sees it: the unit direction from the camera to the discharge
-    // (current_direction is inverted after the roll so it can stand in for the sun), and
-    // what the flash added to the sky colour this frame, so the dome can take it back out.
+    // The unit direction from the camera to the discharge.
     Fvector bolt_dir{0.f, 1.f, 0.f};
-    Fvector lightning_sky_add{};
     // The channel inside the cloud: a bent line a few kilometres long, its heading, length
     // and bend rolled per discharge - the glow is that shape, not a ball.
     float channel_heading{};
@@ -159,25 +152,12 @@ private:
     void Bolt(const CEnvDescriptorMixer& currentEnv);
 
 public:
-    bool lightning_active() const { return state == stWorking; }
-    const Fvector& lightning_direction() const { return bolt_dir; }
-    // The flash's brightness lives in its colour (the colour animation, the flicker
-    // envelope); lightning_phase only drives the channel texture's frames.
-    float lightning_intensity() const { return state == stWorking ? 1.f : 0.f; }
-    bool bolt_is_hidden() const { return bolt_hidden; }
-    const Fvector& lightning_sky_added() const { return lightning_sky_add; }
-    const Fvector& lightning_colour() const { return lightning_color; }
-    const Fvector& lightning_fog_added() const { return lightning_fog_add; }
-    const Fvector& lightning_sun_added() const { return lightning_sun_add; }
-    const Fvector& sun_direction_real() const { return sun_dir_real; }
-    float channel_heading_rad() const { return channel_heading; }
-    float channel_length_m() const { return channel_length; }
-    float channel_bend_k() const { return channel_bend; }
-
     CEffect_Thunderbolt();
     ~CEffect_Thunderbolt();
 
-    void OnFrame(CEnvDescriptorMixer& currentEnv);
+    void OnFrame(const CEnvDescriptorMixer& currentEnv);
+    // The discharge as the frame has it; its flash goes into the weather's colours, and its direction into the sun's place.
+    env::LightningFrame Light(env::WeatherFrame& weather) const;
     void Render();
 
     SThunderboltCollection* AppendDef(const shared_str& sect);

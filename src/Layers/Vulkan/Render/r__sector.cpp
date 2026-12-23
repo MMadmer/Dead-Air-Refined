@@ -17,14 +17,14 @@ namespace xray::render
 CPortal::CPortal()
 {
 #ifdef DEBUG
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 #endif
 }
 
 CPortal::~CPortal()
 {
 #ifdef DEBUG
-    Device.seqRender.Remove(this);
+    Device.overlays.Remove(this);
 #endif
 }
 

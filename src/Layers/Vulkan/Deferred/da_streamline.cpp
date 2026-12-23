@@ -48,6 +48,8 @@ struct streamline_state
     bool device{};      // slSetVulkanInfo succeeded
     LUID luid{};
     bool hags{};
+    bool rtx20or30{}; // the GPU is a GeForce RTX 20 or 30
+    u32 driver{};     // the version of NVIDIA's driver, 100 times, where it is one of them
 
     bool dlss{}, dlssg{}, reflex{}, pcl{};
     u32 dlssgMax{};
@@ -292,9 +294,10 @@ bool sl_load()
     return true;
 }
 
-// The GeForce RTX cards older than DLSS frame generation (RTX 20 and 30): NVIDIA's runtime refuses them whatever the
-// driver. Every later one runs it natively. `driver`: the version of NVIDIA's driver, 100 times.
-bool rtx_without_frame_generation(const LUID& luid, u32& driver)
+// The GeForce RTX 20 and 30: NVIDIA's runtime refuses them DLSS frame generation whatever the driver, which every later
+// card runs natively, and the newer DLSS models cost them twice the time. `driver`: the version of NVIDIA's driver,
+// 100 times.
+bool query_rtx_20_or_30(const LUID& luid, u32& driver)
 {
     driver = 0;
     if (NvAPI_Initialize() != NVAPI_OK)
@@ -371,15 +374,14 @@ bool sl_unlock_note(pcstr with, u32 failures)
 // process alone and has to be there before slInit asks what the card can do, which takes seconds: only for a player
 // who chose DLSS frame generation, everybody else gets it with the start after the choice. A card that runs frame
 // generation natively never loads it. The multiplier stays the engine's: the module's default is to follow the game.
-void sl_unlock_dlssg(const LUID& luid)
+void sl_unlock_dlssg()
 {
     wchar_t module[MAX_PATH]{};
     swprintf_s(module, L"%sMFGUnlocker.dll", g_sl_directory);
-    u32 driver = 0;
-    if (GetFileAttributesW(module) == INVALID_FILE_ATTRIBUTES || !rtx_without_frame_generation(luid, driver))
+    if (!g_sl.rtx20or30 || GetFileAttributesW(module) == INVALID_FILE_ATTRIBUTES)
         return;
     string128 with;
-    xr_sprintf(with, "driver %u.%02u, game %s", driver / 100, driver % 100, DAR_VERSION_STRING);
+    xr_sprintf(with, "driver %u.%02u, game %s", g_sl.driver / 100, g_sl.driver % 100, DAR_VERSION_STRING);
     const u32 failures = sl_unlock_failures(with);
     if (failures >= da_sl_unlock_tries)
     {
@@ -649,7 +651,8 @@ void sl_start()
 {
     if (!sl_load())
         return;
-    sl_unlock_dlssg(g_sl.luid);
+    g_sl.rtx20or30 = query_rtx_20_or_30(g_sl.luid, g_sl.driver);
+    sl_unlock_dlssg();
 
     static const sl::Feature features[] =
     {
@@ -957,6 +960,11 @@ bool da_streamline_dlss()
 {
     sl_settle();
     return g_sl.device && g_sl.dlss;
+}
+bool da_streamline_rtx_20_or_30()
+{
+    sl_settle();
+    return g_sl.rtx20or30;
 }
 bool da_streamline_dlss_expected()
 {

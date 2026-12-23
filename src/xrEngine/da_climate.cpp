@@ -896,7 +896,7 @@ bool da_climate_state_load(pcstr text)
 
 float da_climate_ice_thickness(float cover, bool flowing)
 {
-    // The front is the outer half of the cover (CEnvironment::ice_at under 0.5 is water): the ice thins to
+    // The front is the outer half of the cover (env::WaterMap::IceAt under 0.5 is water): the ice thins to
     // nothing across it.
     return s_state.ice[flowing ? 1 : 0] * clampr(cover * 2.f - 1.f, 0.f, 1.f);
 }

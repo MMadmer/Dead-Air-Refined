@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bitset>
+#include <span>
 
 #include <SDL3/SDL.h>
 
@@ -140,8 +141,7 @@ struct ControllerState
 class IInputReceiver;
 
 class CInput
-    : public pureFrame,
-      public pureAppActivate,
+    : public pureAppActivate,
       public pureAppDeactivate
 {
 public:
@@ -178,7 +178,10 @@ private:
     std::bitset<COUNT_KB_BUTTONS> keyboardState;
     std::bitset<COUNT_MOUSE_BUTTONS> mouseState;
     int mouseAxisState[COUNT_MOUSE_AXIS];
+    Fvector2 mouseTravel{}; // what is not told of yet: the game hears whole steps
     ControllerState controllerState;
+
+    xr_vector<SDL_Event> events; // the storage of TakeEvents
 
     xr_vector<IInputReceiver*> cbStack;
 
@@ -212,6 +215,8 @@ private:
 
     void SetCurrentInputType(InputType type);
 
+    // Every event of these kinds that waits in the queue. Valid until the next call.
+    std::span<const SDL_Event> TakeEvents(u32 first, u32 last);
     void MouseUpdate();
     void KeyUpdate();
     void ControllerUpdate();
@@ -224,7 +229,7 @@ private:
     void UpdateRumble();
     void ReleaseGamepad(SDL_Gamepad* pad);
 
-    MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
+    CallList<pureKeyMapChanged> seqKeyMapChanged;
 
     int textInputCounter{};
 
@@ -263,13 +268,13 @@ public:
     void DisableTextInput();
     bool IsTextInputEnabled() const;
 
-    void RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher, int priority = REG_PRIORITY_NORMAL);
+    void RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher);
     void RemoveKeyMapChangeWatcher(pureKeyMapChanged* watcher);
 
     CInput(const bool exclusive = true);
     ~CInput();
 
-    void OnFrame() override;
+    void OnFrame();
     void OnAppActivate() override;
     void OnAppDeactivate() override;
 
