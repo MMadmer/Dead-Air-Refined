@@ -68,7 +68,7 @@ public:
     void UpdateButtonsLayout(bool b_disable_break, bool trade_enabled);
 
     void TryScrollAnswersList(bool down);
-    void FocusOnNextQuestion(bool next, bool loop) const;
+    void FocusOnNextQuestion(bool next) const;
     void FocusOnFirstQuestion() const;
     void FocusOnLastQuestion() const;
 

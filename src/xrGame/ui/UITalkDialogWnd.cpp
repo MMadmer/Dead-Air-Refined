@@ -378,7 +378,7 @@ void CUITalkDialogWnd::TryScrollAnswersList(bool down)
         UIAnswersList->ScrollBar()->TryScrollDec();
 }
 
-void CUITalkDialogWnd::FocusOnNextQuestion(bool next, bool loop) const
+void CUITalkDialogWnd::FocusOnNextQuestion(bool next) const
 {
     auto& focus = UI().Focus();
 
@@ -399,13 +399,10 @@ void CUITalkDialogWnd::FocusOnNextQuestion(bool next, bool loop) const
         {
             focus.SetFocused(candidate);
         }
-        else if (loop)
-        {
-            if (next)
-                FocusOnFirstQuestion();
-            else
-                FocusOnLastQuestion();
-        }
+        else if (next)
+            FocusOnFirstQuestion();
+        else
+            FocusOnLastQuestion();
         return;
     }
 

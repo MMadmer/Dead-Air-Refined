@@ -220,6 +220,7 @@ private:
     SDL_Gamepad* ActiveGamepad() const;
     bool ControllerEventMeant(const SDL_Event& event) const;
     void HandOverController();
+    void LetGoController();
     void UpdateRumble();
     void ReleaseGamepad(SDL_Gamepad* pad);
 

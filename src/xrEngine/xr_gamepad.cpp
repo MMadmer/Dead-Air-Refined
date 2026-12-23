@@ -85,7 +85,7 @@ bool CInput::GamepadHasGyro() const
 void CInput::Feedback(FeedbackType type, float s1, float s2, float duration)
 {
     const auto pad = ActiveGamepad();
-    if (!pad)
+    if (!pad || currentInputType != Controller)
         return;
 
     s1 = clampr(s1 * psGamepadVibration, 0.f, 1.f);
@@ -211,7 +211,9 @@ void CInput::SetTriggerEffects(GamepadTriggerEffect left, GamepadTriggerEffect r
 void CInput::SetGamepadLight(u32 color)
 {
     const auto pad = ActiveGamepad();
-    if (!pad || !psGamepadFlags.test(GamepadLight) || (lightPad == controllerState.id && light == color))
+    if (!pad || currentInputType != Controller || !psGamepadFlags.test(GamepadLight))
+        return;
+    if (lightPad == controllerState.id && light == color)
         return;
 
     lightPad = controllerState.id;

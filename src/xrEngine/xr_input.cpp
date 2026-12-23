@@ -134,7 +134,6 @@ void CInput::SetCurrentInputType(InputType type)
     {
         if (const auto pad = ActiveGamepad())
             ReleaseGamepad(pad);
-        controllerState = {};
     }
 }
 
@@ -384,6 +383,21 @@ void CInput::HandOverController()
     controllerState.id = id;
 }
 
+// Whoever has the input hears that all of it is let go: the gamepad is gone, or another one took over.
+void CInput::LetGoController()
+{
+    const auto prev = std::exchange(controllerState, {});
+    const auto stale = std::exchange(staleButtons, {});
+    staleTriggers[0] = staleTriggers[1] = false;
+
+    for (int button = 0; button < XR_CONTROLLER_BUTTON_COUNT; ++button)
+        if (prev.buttons[button] && !stale[button])
+            cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[button], ControllerAxisState{ 0.f });
+    for (int axis = 0; axis < XR_CONTROLLER_AXIS_COUNT; ++axis)
+        if (!fis_zero(prev.axes[axis].magnitude))
+            cbStack.back()->IR_OnControllerRelease(XR_CONTROLLER_AXIS_LEFT + axis, ControllerAxisState{ 0.f });
+}
+
 void CInput::ControllerUpdate()
 {
     SDL_Event events[MAX_CONTROLLER_EVENTS];
@@ -406,16 +420,7 @@ void CInput::ControllerUpdate()
             SDL_CloseGamepad(controller);
             if (controllerState.id == event.gdevice.which)
             {
-                // It took its buttons with it.
-                const auto prev = controllerState;
-                controllerState = {};
-                staleButtons.reset();
-                for (int button = 0; button < XR_CONTROLLER_BUTTON_COUNT; ++button)
-                    if (prev.buttons[button])
-                        cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[button], ControllerAxisState{ 0.f });
-                for (int axis = 0; axis < XR_CONTROLLER_AXIS_COUNT; ++axis)
-                    if (!fis_zero(prev.axes[axis].magnitude))
-                        cbStack.back()->IR_OnControllerRelease(XR_CONTROLLER_AXIS_LEFT + axis, ControllerAxisState{ 0.f });
+                LetGoController();
                 cbStack.back()->IR_OnControllerLost();
             }
         }
@@ -444,17 +449,20 @@ void CInput::ControllerUpdate()
             // `which` lies at one place in every event of a gamepad.
             if (ControllerEventMeant(event))
             {
+                const bool returns = currentInputType != Controller, another = controllerState.id != event.gbutton.which;
                 SetCurrentInputType(Controller);
-                if (controllerState.id != event.gbutton.which)
+                if (another)
                 {
                     if (const auto pad = ActiveGamepad())
                         ReleaseGamepad(pad);
+                    LetGoController();
                     controllerState.id = event.gbutton.which;
                     gyroOn = false;
-                    seqKeyMapChanged.Process(); // its buttons have names of their own
                 }
+                if (returns || another)
+                    seqKeyMapChanged.Process(); // its buttons have names of their own
             }
-            if (currentInputType != Controller || controllerState.id != event.gbutton.which)
+            if (controllerState.id != event.gbutton.which)
                 continue;
 
             switch (event.type)
@@ -513,8 +521,14 @@ void CInput::ControllerUpdate()
     } while (count == MAX_CONTROLLER_EVENTS);
 
     const auto pad = ActiveGamepad();
-    if (currentInputType != Controller || !pad)
+    if (!pad)
         return;
+
+    // The mouse may take over while the gamepad is held, a gyroscope that plays the mouse above all: what is held goes
+    // on until it is let go of.
+    const bool leads = currentInputType == Controller;
+    if (!leads)
+        gyroTurn = touchMove = {};
 
     if (const bool wanted = psGamepadGyro != GyroOff; wanted != gyroOn)
     {
@@ -554,6 +568,10 @@ void CInput::ControllerUpdate()
         case XR_CONTROLLER_AXIS_TRIGGER_LEFT: state = readTrigger(staleTriggers[0], SDL_GAMEPAD_AXIS_LEFT_TRIGGER, prev); break;
         default: state = readTrigger(staleTriggers[1], SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, prev); break;
         }
+
+        constexpr float Drift = 0.25f; // a stick that only drifts is not held
+        if (!leads && (fis_zero(prev.magnitude) || (key <= XR_CONTROLLER_AXIS_RIGHT && state.magnitude < Drift)))
+            state = {};
 
         controllerState.axes[i] = state;
         const bool active = !fis_zero(state.magnitude), wasActive = !fis_zero(prev.magnitude);

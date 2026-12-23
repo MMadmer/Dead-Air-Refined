@@ -137,6 +137,9 @@ bool CUIEditKeyBind::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         // strictly separate keyboard/mouse from gamepad bindings
         if (m_isGamepadBinds != is_gamepad_key)
             return true;
+        // these two are a stick's
+        if (m_isGamepadBinds && (m_action->id == kMOVE_AROUND || m_action->id == kLOOK_AROUND))
+            return true;
 
         m_keyboard = DikToPtr(dik, true);
         if (!m_keyboard)

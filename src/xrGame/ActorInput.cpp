@@ -117,8 +117,9 @@ void CActor::IR_OnKeyboardPress(int cmd)
     }
     break;
     case kSPRINT_TOGGLE:
-        // Nobody sprints in a crouch: for a gamepad, which has no button to spare, it is the lower crouch.
-        if ((mstate_wishful & mcCrouch) && pInput->IsCurrentInputTypeController())
+        // Nobody sprints in a crouch: for a gamepad, which has no button to spare, it is the lower crouch. With the
+        // sights up the button holds the breath.
+        if ((mstate_wishful & mcCrouch) && !IsZoomAimingMode() && pInput->IsCurrentInputTypeController())
             m_gamepad_low_crouch = !m_gamepad_low_crouch;
         else
             mstate_wishful ^= mcSprint;

@@ -409,11 +409,11 @@ bool CUITalkWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         switch (GetBindedAction(dik, EKeyContext::UI))
         {
         case kUI_MOVE_UP:
-            UITalkDialogWnd->FocusOnNextQuestion(false, true);
+            UITalkDialogWnd->FocusOnNextQuestion(false);
             return true;
 
         case kUI_MOVE_DOWN:
-            UITalkDialogWnd->FocusOnNextQuestion(true, true);
+            UITalkDialogWnd->FocusOnNextQuestion(true);
             return true;
         } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
@@ -430,7 +430,7 @@ bool CUITalkWnd::OnControllerAction(int axis, const ControllerAxisState& state, 
     {
         if (IsBinded(kUI_MOVE, axis, EKeyContext::UI) && controller_action == WINDOW_KEY_PRESSED && !fis_zero(state.y))
         {
-            UITalkDialogWnd->FocusOnNextQuestion(state.y > 0, true);
+            UITalkDialogWnd->FocusOnNextQuestion(state.y > 0);
             return true;
         }
         if (IsBinded(kTALK_LOG_SCROLL, axis, EKeyContext::Talk))

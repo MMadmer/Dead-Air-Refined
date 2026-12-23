@@ -95,12 +95,12 @@ void ALDeviceList::IterateAndAddDevicesString(pcstr devices)
 
     // First of all "whatever the system plays on": it has no name and follows the system's choice.
     if (*devices != '\0')
-        m_devices.emplace_back("", 1, 1);
+        m_devices.emplace_back("");
 
     // Opening every endpoint can block for seconds; capabilities are queried only for the selected device.
     while (*devices != '\0')
     {
-        m_devices.emplace_back(devices, 1, 1);
+        m_devices.emplace_back(devices);
         devices += xr_strlen(devices) + 1;
     }
 }

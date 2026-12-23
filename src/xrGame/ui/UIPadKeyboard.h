@@ -22,6 +22,7 @@ public:
 private:
     static constexpr int Columns = 12, Rows = 4;
 
+    bool Russian() const;
     char32_t Letter(int row, int column) const;
     void Write(CUIDialogWnd& window) const;
 
@@ -29,5 +30,5 @@ private:
     int m_column{};
     float m_next_repeat{};
     bool m_capital{};
-    bool m_russian{ true };
+    bool m_other_alphabet{};
 };

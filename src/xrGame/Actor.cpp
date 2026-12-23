@@ -1401,10 +1401,11 @@ void CActor::UpdateCL()
 
     PickupModeUpdate_COD();
 
+    UpdateGamepad(Device.fTimeDelta); // before the aiming of the last frame is forgotten
+
     SetZoomAimingMode(false);
     CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 
-    UpdateGamepad(Device.fTimeDelta);
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
     Device.OnCameraUpdated();

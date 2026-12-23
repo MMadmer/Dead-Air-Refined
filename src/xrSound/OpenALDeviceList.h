@@ -5,14 +5,7 @@
 struct ALDeviceDesc
 {
     string256 name = { 0 };
-    int minor_ver;
-    int major_ver;
-    ALDeviceDesc(pcstr nm, int mn, int mj)
-    {
-        xr_strcpy(name, nm);
-        minor_ver = mn;
-        major_ver = mj;
-    }
+    ALDeviceDesc(pcstr nm) { xr_strcpy(name, nm); }
 };
 
 class ALDeviceList

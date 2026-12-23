@@ -179,6 +179,10 @@ function build(page, xml, handler, ini, node, hints, shown)
 		if not (spec and spec.command) then
 			return false
 		end
+		-- A mod's xml may be older than the row.
+		if (spec.kind ~= "script" and xml.NodeExist and not xml:NodeExist(node .. ":" .. spec.kind .. "_" .. id)) then
+			return false
+		end
 		if (spec.kind == "list" or spec.kind == "check" or spec.kind == "track") then
 			if (console:get_string(spec.command) == nil) then
 				return false

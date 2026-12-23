@@ -61,9 +61,17 @@ bool CUIPadKeyboard::Shown(const CUIDialogWnd& window)
     return edit == &window;
 }
 
+// The letters of the game's language come first.
+bool CUIPadKeyboard::Russian() const
+{
+    const std::string_view language = StringTable().GetCurrentLanguage().c_str();
+    const bool cyrillic = language == "rus" || language == "ukr" || language == "bel";
+    return cyrillic != m_other_alphabet;
+}
+
 char32_t CUIPadKeyboard::Letter(int row, int column) const
 {
-    const char32_t c = (m_russian ? russian : latin)[row][column];
+    const char32_t c = (Russian() ? russian : latin)[row][column];
     return m_capital ? capital(c) : c;
 }
 
@@ -92,7 +100,7 @@ bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
         break;
     case kUI_ACTION_2: window.OnTextInput(" "); break;
     case kUI_TAB_PREV: m_capital = !m_capital; break;
-    case kUI_TAB_NEXT: m_russian = !m_russian; break;
+    case kUI_TAB_NEXT: m_other_alphabet = !m_other_alphabet; break;
     case kUI_BACK: CUICustomEdit::Focused()->Commit(); break;
     default:
         if (GetBindedAction(key) != kQUIT)
