@@ -216,8 +216,6 @@ private:
 
 static frame_sampler g_frame_sampler;
 
-void da_opt_bench_frame() { g_frame_sampler.sample(); }
-
 class CCC_BenchFrame : public IConsole_Command
 {
 public:
@@ -366,6 +364,8 @@ public:
     }
 };
 } // namespace
+
+void da_opt_bench_frame() { g_frame_sampler.sample(); }
 
 void da_opt_bench_register()
 {
