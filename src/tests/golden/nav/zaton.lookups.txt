@@ -1,0 +1,21 @@
+zaton 1851251 nodes 46398b58
+ 0 nearest bd93a790e104a5f6 known 714055a312712da7 exact 2aa5d26da172526f
+ 1 nearest 35b98612332427f7 known 35b98612332427f7 exact 0ba7af3e41176529
+ 2 nearest c3e0ce2903bce30b known 0410a0a75dc58b04 exact 77abe9eb881dce09
+ 3 nearest 323de436aacee7c7 known 323de436aacee7c7 exact 5427b981e8cc6157
+ 4 nearest 632ea294643adb92 known 632ea294643adb92 exact debbf309a69d2e8f
+ 5 nearest 1eb035eff931116d known 0d25f699ee448844 exact 51b9ae4f978a87de
+ 6 nearest 1126191a0fca98db known 1126191a0fca98db exact 48f01b579e02ef48
+ 7 nearest 1deff90b5305c76e known 82aa696106975687 exact e55e768589696ba0
+ 8 nearest e339feaf462ff9a4 known e339feaf462ff9a4 exact 1500fd77047b5774
+ 9 nearest 68b7814313a9e99d known 68b7814313a9e99d exact b465b89c8905a874
+10 nearest 838a2f2c42b94f9c known 61df9a24f154bedf exact 2e9fbe38a269a93f
+11 nearest 2005a7fed563e850 known c71d5ca62aceab42 exact c4f55c44f67f764a
+12 nearest 5d392445ea47ed55 known a0d64e63ced8f402 exact d17a6bf263845724
+13 nearest b96e4846c0a39aca known b96e4846c0a39aca exact c1b02072a8562e43
+14 nearest eaa1e56b8d7c4d8a known eaa1e56b8d7c4d8a exact 5660ea5c84dd14d9
+15 nearest 917ab645fe310aec known 81a69cea2679442f exact 25cebc50833cd078
+16 nearest 2a309255bd280663 known 545d90e1a4c8cd58 exact 84688e063efb684f
+17 nearest b3cb17f9a6e4ec35 known 6e0eda2271070a5e exact 6c89949adafeed0e
+18 nearest 59ee5ef95eb92939 known eb8e03f9317ca400 exact 1cfe42b54de23e3a
+19 nearest 28bfcbefb6bc8435 known 5706694b0d52ab6e exact 9e2942ad23b0d953

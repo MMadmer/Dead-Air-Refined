@@ -1,0 +1,9 @@
+l03u_agr_underground 11608 nodes eea29387
+ 0 flood 15187 1086e069c745d275 nearest cfcc7c533b67e39b
+ 1 flood 18829 ad24fd15f507c80a nearest dcdfad43e998067a
+ 2 flood 14184 39a973420168f163 nearest e0b9e443760c2ab6
+ 3 flood 15447 541b7e30df8de3c2 nearest 855238b3fab3e6cf
+ 4 flood 20401 a1277405b37173f0 nearest 1047e5f38e1a20b4
+ 5 flood 11836 ecb71518ce2ae74c nearest 322b03b20410d2cf
+ 6 flood 17026 9591832e001e00c9 nearest 6419b5f58a3af1fe
+ 7 flood 14972 74372b0f18aadbde nearest ea36a3a560119cfe
