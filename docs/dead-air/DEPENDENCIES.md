@@ -87,7 +87,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | Component | Version | Notes |
 | --- | --- | --- |
 | libjpeg-turbo | 3.2.2 | Release and Debug static libraries include runtime SIMD dispatch. |
-| OpenAL Soft | 1.25.2 package | The official package still reports 1.25.1 in its Windows version resource. |
+| OpenAL Soft | 1.25.2 package | `Externals/openal-soft` (its README: origin, hashes, licences). The implementation itself is `OpenAL32.dll`; the router is not shipped. |
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libvorbis | 1.3.7 (`e3c9861f`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libtheora | `28fd5ec7` | Pinned upstream revision, rebuilt with the dynamic MSVC runtime. |

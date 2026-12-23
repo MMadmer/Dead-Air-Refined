@@ -3,7 +3,9 @@
 
 #include "stdafx.h"
 
-#include "SoundRender_EffectsA_EFX.h"
+#include "SoundDevice.h"
+#include "SoundRender_Effects.h"
+#include "SoundRender_Environment.h"
 
 namespace
 {
@@ -21,7 +23,7 @@ bool load(Function& function, pcstr name)
 }
 } // namespace
 
-bool CSoundRender_EffectsA_EFX::load_functions()
+bool SoundEffects::load_functions()
 {
 #define LOAD(name) load(name, #name)
     return LOAD(alGenEffects) && LOAD(alDeleteEffects) && LOAD(alEffecti) && LOAD(alEffectf) &&
@@ -30,10 +32,10 @@ bool CSoundRender_EffectsA_EFX::load_functions()
 #undef LOAD
 }
 
-CSoundRender_EffectsA_EFX::CSoundRender_EffectsA_EFX(ALCdevice* device)
+bool SoundEffects::create()
 {
-    if (!alcIsExtensionPresent(device, ALC_EXT_EFX_NAME) || !load_functions())
-        return;
+    if (!load_functions())
+        return false;
 
     alGetError();
     alGenEffects(1, &m_effect);
@@ -41,12 +43,10 @@ CSoundRender_EffectsA_EFX::CSoundRender_EffectsA_EFX(ALCdevice* device)
     alGenFilters(1, &m_filter);
     alFilteri(m_filter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
     alGenAuxiliaryEffectSlots(1, &m_slot);
-    m_initialized = alGetError() == AL_NO_ERROR;
-
-    Log("* SOUND: OpenAL: effects (EFX):", m_initialized ? "present" : "failed to create");
+    return alGetError() == AL_NO_ERROR;
 }
 
-CSoundRender_EffectsA_EFX::~CSoundRender_EffectsA_EFX()
+void SoundEffects::destroy()
 {
     if (m_slot)
         alDeleteAuxiliaryEffectSlots(1, &m_slot);
@@ -54,9 +54,11 @@ CSoundRender_EffectsA_EFX::~CSoundRender_EffectsA_EFX()
         alDeleteFilters(1, &m_filter);
     if (m_effect)
         alDeleteEffects(1, &m_effect);
+    m_slot = m_filter = m_effect = 0;
+    m_reverb_set = false;
 }
 
-void CSoundRender_EffectsA_EFX::set_listener(const CSoundRender_Environment& env)
+void SoundEffects::set_room(const CSoundRender_Environment& env)
 {
     apply(
     {
@@ -74,7 +76,7 @@ void CSoundRender_EffectsA_EFX::set_listener(const CSoundRender_Environment& env
     });
 }
 
-void CSoundRender_EffectsA_EFX::apply(const Reverb& reverb)
+void SoundEffects::apply(const Reverb& reverb)
 {
     if (m_reverb_set && m_reverb == reverb)
         return;
@@ -98,7 +100,7 @@ void CSoundRender_EffectsA_EFX::apply(const Reverb& reverb)
     A_CHK(alAuxiliaryEffectSloti(m_slot, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(m_effect)));
 }
 
-void CSoundRender_EffectsA_EFX::disable_listener()
+void SoundEffects::no_room()
 {
     if (!m_reverb_set)
         return;
@@ -107,27 +109,24 @@ void CSoundRender_EffectsA_EFX::disable_listener()
     A_CHK(alAuxiliaryEffectSloti(m_slot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL));
 }
 
-void CSoundRender_EffectsA_EFX::attach_source(u32 source)
-{
-    A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, static_cast<ALint>(m_slot), 0, AL_FILTER_NULL));
-}
-
 // The occlusion takes the highs of both paths; the room hears a source behind a wall quieter by a half of it as well.
-void CSoundRender_EffectsA_EFX::set_source_occlusion(u32 source, int occlusion)
+void SoundEffects::set_source(ALuint source, bool room, int occlusion)
 {
+    const auto slot = static_cast<ALint>(room ? m_slot : AL_EFFECTSLOT_NULL);
     if (!occlusion)
     {
         A_CHK(alSourcei(source, AL_DIRECT_FILTER, AL_FILTER_NULL));
-        attach_source(source);
+        A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, slot, 0, AL_FILTER_NULL));
         return;
     }
 
     const auto level = static_cast<float>(occlusion);
 
+    // A source takes a copy of the filter.
     A_CHK(alFilterf(m_filter, AL_LOWPASS_GAINHF, level_to_gain(level)));
     A_CHK(alFilterf(m_filter, AL_LOWPASS_GAIN, 1.f));
     A_CHK(alSourcei(source, AL_DIRECT_FILTER, static_cast<ALint>(m_filter)));
 
     A_CHK(alFilterf(m_filter, AL_LOWPASS_GAIN, level_to_gain(level * 0.5f)));
-    A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, static_cast<ALint>(m_slot), 0, static_cast<ALint>(m_filter)));
+    A_CHK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, slot, 0, static_cast<ALint>(m_filter)));
 }
