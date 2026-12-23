@@ -112,7 +112,7 @@ public:
     virtual void init() {}
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
-    bool feel_vision_isRelevant(IGameObject* O) override;
+    Perception::Notice eye_notices(IGameObject& object) override;
     bool feel_touch_on_contact(IGameObject* O) override;
     bool feel_touch_contact(IGameObject*) override;
 

@@ -8,6 +8,8 @@
 #include "xrEngine/pure.h"
 #include "xrEngine/Frame/WorkQueue.h"
 
+#include "ai/perception/sight.h"
+
 namespace GameFrame
 {
 using xray::frame::WorkQueue;
@@ -15,7 +17,7 @@ using xray::frame::WorkQueue;
 // What the thinking and the objects leave for the time the picture is drawn, a queue for each system of that line. What
 // may end before that time cancels its own work.
 extern WorkQueue offline_life;
-extern WorkQueue sight; // one after another: the traces fill caches on the object that is looked at
+extern Perception::Sight sight; // the eyes that look this frame
 extern WorkQueue creatures; // hands, voices and paths; the key is the creature
 extern WorkQueue bullets;
 extern WorkQueue level_sounds;

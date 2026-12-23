@@ -504,7 +504,8 @@ them.
 `CAI_Stalker::shedule_Update`, alive branch, in this order:
 
 1. `agent_manager().update()` - pooling off for stalker groups, distribution by known distances.
-2. `Exec_Visibility()` - plus the combat re-trace of the selected enemy.
+2. `ask_sight()` - the look of this update, taken beside the picture ("Sight" below); its findings are read in step 5 of
+   the next update.
 3. `process_enemies()` - a fighting friend becomes a witness cue.
 4. `da_ai_pre_memory` - the NPC's stimulus inbox (noises, flashes, lamps, near misses) becomes estimates.
 5. `memory().update(dt)` - the awareness meter runs inside the visual memory, beliefs back the lookups.
@@ -533,9 +534,31 @@ the belief ageing pass (1 s instead of 0.25 s), the occlusion ray cache (4 s ins
 calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
 target's first callback and every estimate's error model are the same at any distance.
 
-Code: `src/xrGame/da_ai*.h/.cpp` (core, profiles, script bindings, and one set of files per part), the hooks in the
-stalker, memory, sound, weapon, step, torch and bullet files, and `src/xrEngine/Feel_Vision.*` (full-test vision
-rays, per-item transparency, single-item re-trace).
+Code: `src/xrGame/da_ai*.h/.cpp` (core, profiles, script bindings, and one set of files per part) and the hooks in the
+stalker, memory, sound, weapon, step, torch and bullet files.
+
+## Sight
+
+`src/xrGame/ai/perception` is the eyesight of everybody: people, mutants, rats, the player and vehicles that shoot. An
+`Eye` is a part of its owner and holds what is in its view; the owner says what matters to it (`Watcher`): where the eye
+is, how far and wide it sees, which objects it cares for, how little light is still a sight. `Sight` runs once a frame
+beside the picture, in four stages:
+
+1. **look** - many eyes at once: the eye's place on the body, what its view takes in;
+2. **choose** - one eye after another: what of it matters, which bodies the rays need, the budget of the extra rays;
+3. **pose** - each looked at body once a frame, for all who look at it: its bones, its parts by their size;
+4. **rays** - many eyes at once: the level, then what stands in it, then other bodies. The share of the light that gets
+   through is the product of what the materials let through; less than the threshold is no sight.
+
+A creature looks on one update and sends its rays on the next; a fighter looks at its selected enemy in between
+(`eye_keeps_on`). The player and vehicles do both at once every 100 ms. A point that is hidden is given up for another
+point of the body the next time, a larger bone being the likelier (`body_points.h`); each eye draws its points from a
+sequence of its own, so what it finds does not depend on the threads or on who else looks. `mt_ai_vision 0` runs the same
+stages on one thread.
+
+People meet back faces like bullets do, mutants do not. People and carried things are looked at by people; a mutant looks
+at its enemies and at bodies, and from its own kind around it learns whom they fight. `ai_use_old_vision 1` aims at the
+box around a body instead of its bones.
 
 ## Planner wiring
 

@@ -818,15 +818,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
         agent_manager().update();
 
 //		bool			check = !!memory().enemy().selected();
-        // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
-        if (g_mt_config.test(mtAiVision))
-            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
-        else
-        {
-            START_PROFILE("stalker/schedule_update/vision")
-            Exec_Visibility();
-            STOP_PROFILE
-        }
+        ask_sight();
 
         START_PROFILE("stalker/schedule_update/memory")
 

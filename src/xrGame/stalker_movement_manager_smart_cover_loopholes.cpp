@@ -21,6 +21,7 @@
 #include "memory_space.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
+#include "ai/perception/sight.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/Functor.hpp"
 #include "xrCore/buffer_vector.h"
@@ -128,7 +129,7 @@ bool stalker_movement_manager_smart_cover::test_pick(Fvector source, Fvector des
         static bool callback(collide::rq_result& result, LPVOID user_data)
         {
             parameters* const param = (parameters*)user_data;
-            if (param->m_object->feel_vision_mtl_transp(result.O, result.element) < 1.f)
+            if (Perception::transparency(result.O, result.element) < 1.f)
             {
                 *param->m_range = result.range;
                 return (FALSE);

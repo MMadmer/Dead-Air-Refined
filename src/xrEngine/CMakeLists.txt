@@ -217,8 +217,6 @@ target_sources_grouped(
     Feel_Sound.h
     Feel_Touch.cpp
     Feel_Touch.h
-    Feel_Vision.cpp
-    Feel_Vision.h
 )
 
 target_sources_grouped(

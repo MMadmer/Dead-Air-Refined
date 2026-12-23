@@ -60,6 +60,7 @@
 #include "da_ai_knowledge.h"
 #include "da_ai_tactics.h"
 #include "da_ai_senses.h" // [ai:sense] hook
+#include "ai/perception/sight.h"
 
 using namespace StalkerSpace;
 
@@ -640,7 +641,7 @@ public:
 IC bool ray_query_callback(collide::rq_result& result, LPVOID params)
 {
     ray_query_param* param = (ray_query_param*)params;
-    float power = param->m_holder->feel_vision_mtl_transp(result.O, result.element);
+    float power = Perception::transparency(result.O, result.element);
     param->m_power *= power;
 
     if (!result.O)

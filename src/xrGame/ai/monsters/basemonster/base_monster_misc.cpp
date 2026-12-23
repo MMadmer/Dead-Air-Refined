@@ -15,6 +15,12 @@
 // Зрение, слух, вероятность победы, выгодность противника
 void CBaseMonster::UpdateMemory()
 {
+    // Whom the kin it saw around are after.
+    if (!m_skip_transfer_enemy)
+        for (IGameObject* kin : eye().kin())
+            EnemyMan.transfer_enemy(kin->cast_base_monster());
+    eye().kin().clear();
+
     // Обновить память
     EnemyMemory.update();
     SoundMemory.UpdateHearing();

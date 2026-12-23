@@ -9,6 +9,7 @@
 #include "Level.h"
 #include "MainMenu.h"
 #include "da_opt_bench.h"
+#include "mt_config.h"
 
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
@@ -16,7 +17,7 @@
 namespace GameFrame
 {
 WorkQueue offline_life{WorkQueue::Order::OneByOne};
-WorkQueue sight{WorkQueue::Order::OneByOne};
+Perception::Sight sight;
 WorkQueue creatures{WorkQueue::Order::ByKey};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
 WorkQueue level_sounds{WorkQueue::Order::OneByOne};
@@ -51,6 +52,8 @@ void run_game_interface()
         HUD().UpdateGameUI();
 }
 
+void run_sight() { sight.run(!g_mt_config.test(mtAiVision)); }
+
 void run_network()
 {
     if (g_pGameLevel && !Device.Paused())
@@ -71,7 +74,7 @@ constexpr System game_systems[]{
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
 
     {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
-    {"sight", Phase::Beside, [] { sight.run(); }, Data::Clock | Data::Weather | Data::Objects, Data::Poses | Data::Minds},
+    {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects, Data::Poses | Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects,
         Data::Carried | Data::Poses | Data::Minds | Data::Sounds},
     {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects, Data::Bullets | Data::Poses | Data::Sounds},

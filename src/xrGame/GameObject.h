@@ -246,8 +246,6 @@ public:
     virtual void On_SetEntity() override {}
     virtual void On_LostEntity() override {}
     virtual bool register_schedule() const override { return true; }
-    virtual Fvector get_new_local_point_on_mesh(u16& bone_id) const override;
-    virtual Fvector get_last_local_point_on_mesh(const Fvector& last_point, u16 bone_id) const override;
     virtual bool IsVisibleForZones() override { return true; }
     virtual bool NeedToDestroyObject() const override;
     virtual void DestroyObject() override;

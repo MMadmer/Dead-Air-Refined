@@ -1852,6 +1852,12 @@ target_sources(xrGame PRIVATE
     ai/monsters/zombie/zombie_state_attack_run_inline.h
     ai/monsters/zombie/zombie_state_manager.cpp
     ai/monsters/zombie/zombie_state_manager.h
+    ai/perception/body_points.cpp
+    ai/perception/body_points.h
+    ai/perception/eye.cpp
+    ai/perception/eye.h
+    ai/perception/sight.cpp
+    ai/perception/sight.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
