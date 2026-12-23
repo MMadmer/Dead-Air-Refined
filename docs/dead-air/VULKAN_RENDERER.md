@@ -795,3 +795,12 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   gets the position and the texture coordinates quantised as it expects.
 - **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
   shapes. The marks on a body are posed on the processor: they are a few triangles that the static vertex stream takes.
+
+## 18. The surface of a pixel
+
+- **The normal** is octahedral in the two half floats of the position target's xy (`gbuffer_pack.h`,
+  `gbuf_pack_normal` / `gbuf_unpack_normal`; four at once for a gather: `gbuf_unpack_normal_z`), its pole on the axis to
+  the camera: every normal that faces the camera lies in the inner diamond, where the code is continuous and a half
+  float the finest. The error over the sphere is 0.015 degrees on average and 0.06 at most, and the same at grazing
+  angles. The unpack returns a unit normal whatever length was packed. A shader reads a normal by these functions
+  alone, never by a component.
