@@ -170,6 +170,8 @@ target_sources_grouped(
     Environment_render.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Water.cpp
+    env/Water.h
     env/Wind.cpp
     env/Wind.h
     xrHemisphere.cpp

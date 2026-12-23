@@ -349,22 +349,22 @@ void CEffect_Rain::RenewItem(Item& dest, float height, bool bHit)
 // Two lookups and no query - the ray already answered the first and the field is an index.
 bool CEffect_Rain::SurfaceIsWater(const Fvector& pos, s32 mtl) const
 {
-    const auto& env = g_pGamePersistent->Environment();
+    const env::WaterMap& map = *env::frame().water.map;
     bool water = false;
     if (mtl >= 0 && mtl < s32(GMLib.CountMaterial()))
         if (const SGameMtl* m = GMLib.GetMaterialByIdx(u16(mtl)); m && m->Flags.test(SGameMtl::flLiquid))
             water = true;
 
-    if (!water && env.water_field_valid())
+    if (!water && map.Valid())
     {
-        const float surface = env.water_surface_at(pos);
+        const float surface = map.SurfaceAt(pos);
         // Just under the surface counts: the water mesh is passable, so a drop that reaches
         // the bed reports the bed's material.
         if (surface > -flt_max && pos.y < surface + 0.25f)
             water = true;
     }
     // Frozen water takes a crown like any hard ground.
-    return water && env.ice_at(pos) < 0.5f;
+    return water && map.IceAt(pos) < 0.5f;
 }
 
 // The sky-cover probe.
@@ -591,7 +591,7 @@ void CEffect_Rain::Splash(const Fvector& pos, const Fvector& n, s32 mtl)
     {
         // Water takes a ring, not a crown: the twelve-triangle cone is what water does when it
         // is a few millimetres deep over dirt. The ring itself is NOT fed from here. It used to
-        // go through Environment::water_hit, and there are eight of those slots for the whole
+        // go through env::Water::Ring, and there are eight of those slots for the whole
         // level: a shower filled them several times a second, and every bullet's ring was
         // evicted mid-life to make room for a drop - a wave that simply vanished. Rain on open
         // water rings through the ripple field's own rate-driven seeding and the rain layer of

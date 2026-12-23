@@ -3,10 +3,12 @@
 //
 // What the environment is this frame: one value the environment publishes as it ends its frame (CEnvironment::OnFrame) and
 // nobody changes. Whoever draws, sounds, thinks or simulates reads this and never the services themselves; whoever makes
-// wind or moves water tells the services (CEnvironment::wind).
+// wind or moves water tells the services (CEnvironment::wind, water).
 #pragma once
 
+#include "Water.h"
 #include "Wind.h"
+#include "da_snow_field.h"
 
 #include <atomic>
 
@@ -18,6 +20,8 @@ struct EnvironmentFrame
     float time_global{}; // Device.fTimeGlobal of the frame
 
     WindFrame wind;
+    WaterFrame water;
+    SPrecipState precipitation; // what falls, and the air
 };
 
 // The frame published last. Any thread.
@@ -30,6 +34,8 @@ const EnvironmentFrame& previous_frame();
 // publications in one device frame leave the previous frame as it is.
 EnvironmentFrame& next_frame();
 void publish();
+// The environment goes: every frame is an empty one, with nothing of its services in it.
+void forget_frames();
 
 // What the drawing tells the environment. Written by the renderer at any time, read by the services as they need it.
 struct Feedback
@@ -38,6 +44,9 @@ struct Feedback
     std::atomic<float> green{};
     // Whether there is grass under a walker, by WindFrame::presses: 1 or 0.
     std::atomic<float> press_grass[WindFrame::max_motors]{};
+    // The puddles as they are drawn: how wet the ground is and the share of it they take, 0..1.
+    std::atomic<float> puddle_wet{};
+    std::atomic<float> puddle_size{};
 };
 Feedback& feedback();
 } // namespace env

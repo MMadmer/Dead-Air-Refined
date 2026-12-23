@@ -63,10 +63,10 @@ void dxRainRender::Render(CEffect_Rain& owner)
     // always was - the authored 0..1 keyframe, and a public Lua signal half the mod reads -
     // but "how much rain" is a rate in mm/h, and drop count, streak alpha and splash
     // brightness all answer to that instead of to a number with no physical meaning.
-    const float rate01 = clampr(powf(env.RainRateMmh() * (1.f / 25.f), 0.7f), 0.f, 1.f);
-    // The rate is the LIQUID share's (Environment::water_tick); the snow falling alongside it has its
+    const float rate01 = clampr(powf(env::frame().precipitation.rain_mmh * (1.f / 25.f), 0.7f), 0.f, 1.f);
+    // The rate is the LIQUID share's (da_precip_rate); the snow falling alongside it has its
     // own (da_precip), and the sheet is sized on whichever is heavier.
-    const float snow01 = clampr(powf(std::max(da_precip().snow_rate, da_rain_drift()), 0.7f), 0.f, 1.f);
+    const float snow01 = clampr(powf(std::max(env::frame().precipitation.snow_rate, da_rain_drift()), 0.7f), 0.f, 1.f);
     const float fall01 = std::max(rate01, snow01);
 
     // The sheet stops when the weather does; the splash pool must NOT. That early-out used to

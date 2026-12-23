@@ -217,10 +217,8 @@ void CPHMovementControl::UpdateWaterState()
     m_fall_water_depth = 0.f;
     m_fall_water_entry = 0.f;
 
-    if (!g_pGamePersistent)
-        return;
-    const CEnvironment& env = g_pGamePersistent->Environment();
-    if (!env.water_field_valid())
+    const env::WaterMap& water = *env::frame().water.map;
+    if (!water.Valid())
         return;
 
     // vPosition is the character's ground point, so the column standing on top of it is the
@@ -228,7 +226,7 @@ void CPHMovementControl::UpdateWaterState()
     // over the surface, which is exactly "not in the water". The column test and not the bare
     // field: a cellar or a lower floor under some other sheet of water is dry.
     float surface, bed;
-    if (!env.water_column_at(vPosition, surface, bed, &m_water_probe))
+    if (!water.ColumnAt(vPosition, surface, bed, &m_water_probe))
         return;
 
     const float depth = surface - vPosition.y;

@@ -222,7 +222,7 @@ pcstr climate_state_save() { return da_climate_state_save(); }
 bool climate_state_load(pcstr text) { return da_climate_state_load(text); }
 // The air temperature here and now (C), the open snowpack (m) and the ice of standing water (m); the wind is
 // level.environment():wind_speed().
-float air_temperature() { return da_precip().air_temp; }
+float air_temperature() { return env::frame().precipitation.air_temp; }
 // The hour of the sky (0..24): the level's clock on the day the weather cycles were drawn for (sunrise 6:15, sunset
 // 19:55), so a winter's 17:00 is already its dusk; what "day" and "night" mean to anything that looks at the light.
 float sky_hours() { return g_pGamePersistent->Environment().GetGameTime() / 3600.f; }

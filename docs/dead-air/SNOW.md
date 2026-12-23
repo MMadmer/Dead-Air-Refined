@@ -285,7 +285,7 @@ A vertex stands on the snow base raised by the current depth, and only where geo
   design, and cut there a crate's or a stump's edge tore the grid into a ragged hole. Tree trunks and branches
   (`[snow_bake] trunk`) and the `skip` materials are no snow base: the snow lies on the ground round a trunk,
   never on a sheet stretched over its collision.
-- **Frozen water**: where water whose ice (`da_snow_ice.h`, the rule `water.ps` and `CEnvironment::ice_at`
+- **Frozen water**: where water whose ice (`da_snow_ice.h`, the rule `water.ps` and `env::WaterMap::IceAt`
   share) is past half its cover lies under a vertex, the grid is a sheet on the water surface raised by the
   snow on the ice, or by `0.04 m + 3 depth steps` over bare ice (the water mesh bobs by 1/30 m), and the
   deferred light shades the ice like the ground. Across the shore nothing switches per vertex: the base and

@@ -150,7 +150,11 @@ CLevel::~CLevel()
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
     if (g_pGamePersistent)
-        g_pGamePersistent->Environment().reset_water_body();
+    {
+        g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().Publish();
+        da_snow_field_reset();
+    }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
 }

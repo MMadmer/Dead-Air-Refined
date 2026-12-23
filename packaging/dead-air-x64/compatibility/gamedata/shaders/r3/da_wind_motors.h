@@ -3,7 +3,7 @@
 #define DA_WIND_MOTORS_H
 
 // Wind motors (the Tsushima "vorticle" idea, budgeted to 8 sources): local sources of
-// vegetation response, simulated on the CPU (Environment::UpdateEffectiveWind) and consumed
+// vegetation response, simulated on the CPU (env::Wind) and consumed
 // here per instance root.
 //  * press motors - an actor standing in the grass pushes it radially outward; when they move
 //    on, the CPU drives a damped spring-back oscillation (grass overshoots and settles);

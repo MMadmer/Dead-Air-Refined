@@ -317,8 +317,8 @@ DaRtShade da_rt_shade()
     // (The raster haze's tint, r2.cpp: an overcast's darkened sky the far hits converge to as the frame's do.)
     const float overcast = da_sky_overcast(), sky_k = 1.f - overcast;
     s.sky_tint.set(env.sky_color.x * sky_k, env.sky_color.y * sky_k, env.sky_color.z * sky_k, overcast);
-    const CEnvironment& environment = g_pGamePersistent->Environment();
-    s.rain2.set(environment.rain_rate_mmh, environment.rain_ext_km, 0.f, 0.f);
+    const SPrecipState& precipitation = env::frame().precipitation;
+    s.rain2.set(precipitation.rain_mmh, precipitation.extinction, 0.f, 0.f);
     s.tonemap.set(0.f, ps_r__tonemap_white, ps_r__tonemap_hue, ps_r__tonemap_desat);
     s.grade.set(ps_r__grade_sat, ps_r__grade_green, ps_r__grade_olive, ps_r__grade_contrast);
     return s;

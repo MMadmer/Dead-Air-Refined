@@ -229,7 +229,7 @@ static void da_wet_tick()
     // its own rain ripples by it, and the Minimum preset turning puddles off must not also
     // becalm the lakes. Only the liquid share of what falls wets anything (snow neither wets
     // the ground nor rings the lakes).
-    const SPrecipState& precip = da_precip();
+    const SPrecipState& precip = env::frame().precipitation;
     g_da_wet.rain =
         (g_pGamePersistent ? g_pGamePersistent->Environment().CurrentEnv.rain_density : 0.f) * precip.liquid;
     const float rain_for_wetness = ps_r__puddles ? g_da_wet.rain : 0.f;
@@ -285,13 +285,9 @@ static void da_wet_tick()
         float(ps_r__puddles_debug));
 
     // Published for gameplay: bullet/blast hits evaluate the same puddle mask the shader draws
-    // (Environment::SamplePuddleMask), and that mask still reads rain_params.y - so gameplay
-    // gets the standing water, which is the only kind it ever asked about.
-    if (g_pGamePersistent)
-    {
-        g_pGamePersistent->Environment().eff_puddle_wet = g_da_wet.puddle;
-        g_pGamePersistent->Environment().eff_puddle_size = ps_r__puddles_size;
-    }
+    // (env::WaterFrame::PuddleAt): the standing water, as rain_params.y.
+    env::feedback().puddle_wet.store(g_da_wet.puddle, std::memory_order_relaxed);
+    env::feedback().puddle_size.store(ps_r__puddles_size, std::memory_order_relaxed);
 }
 
 static class cl_rain_params : public R_constant_setup

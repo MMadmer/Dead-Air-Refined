@@ -195,34 +195,32 @@ TEST(env, wind_and_water)
 {
     Weather w;
     CEnvironment& env = *w.env;
-    using Hit = CEnvironment::EWaterHit;
 
-    CEnvironment::SWaterBody bodies[2];
-    bodies[0].extent.set(-60.f, -1.f, -20.f, 40.f, 0.f, 90.f);
-    bodies[0].depth = 2.f;
-    bodies[1].extent.set(200.f, -1.f, 200.f, 260.f, 0.f, 230.f);
-    bodies[1].depth = 0.7f;
-    env.set_water_bodies(bodies, 2);
+    env::WaterMap map;
+    map.bodies.resize(2);
+    map.bodies[0].extent.set(-60.f, -1.f, -20.f, 40.f, 0.f, 90.f);
+    map.bodies[0].depth = 2.f;
+    map.bodies[1].extent.set(200.f, -1.f, 200.f, 260.f, 0.f, 230.f);
+    map.bodies[1].depth = 0.7f;
 
-    constexpr int dim = CEnvironment::water_field_dim;
-    xr_vector<CEnvironment::SWaterTexel> field(size_t(dim) * dim);
-    xr_vector<float> fill(size_t(dim) * dim);
-    xr_vector<u8> flow(size_t(dim) * dim);
+    constexpr int dim = env::WaterMap::dim;
+    map.texels.resize(size_t(dim) * dim);
+    map.fill.resize(size_t(dim) * dim);
+    map.flow.resize(size_t(dim) * dim);
     for (int z = 0; z < dim; ++z)
         for (int x = 0; x < dim; ++x)
         {
-            auto& t = field[size_t(z) * dim + x];
+            env::WaterMap::Texel& t = map.texels[size_t(z) * dim + x];
             t.surface = -1.f + 0.001f * float(x);
             t.bed = -3.f + 0.002f * float(z);
             t.shore = float((x * 7 + z) % 32);
             t.mask = (x / 8 + z / 8) % 3 ? 1 : 0;
-            fill[size_t(z) * dim + x] = float((x + 3 * z) % 11) / 11.f;
-            flow[size_t(z) * dim + x] = u8(x > 512 ? 255 : 0);
+            map.fill[size_t(z) * dim + x] = float((x + 3 * z) % 11) / 11.f;
+            map.flow[size_t(z) * dim + x] = x > 512 ? env::WaterMap::class_running : u8(0);
         }
-    Fbox bounds;
-    bounds.set(-256.f, -5.f, -256.f, 256.f, 5.f, 256.f);
-    env.set_water_field(std::move(field), std::move(fill), bounds);
-    env.set_water_class(std::move(flow));
+    map.bounds.set(-256.f, -5.f, -256.f, 256.f, 5.f, 256.f);
+    env::Water& water = env.water;
+    water.SetMap(std::move(map));
 
     env.SetGameTime(9.f * 3600.f, 10.f);
     env.lerp();
@@ -255,19 +253,22 @@ TEST(env, wind_and_water)
         if (i % 170 < 12)
             wind.Shot({5.f, 1.5f, 5.f}, {0.8f, 0.1f, 0.59f}, 40.f, 0.6f);
         if (i % 90 == 10)
-            env.water_hit({float(i % 13), 0.f, float(i % 7)}, 1.2f + float(i % 4), Hit::ring);
+            water.Ring({float(i % 13), 0.f, float(i % 7)}, 1.2f + float(i % 4));
         if (i % 1300 == 700)
-            env.water_hit({3.f, 0.f, 4.f}, 3.f, Hit::drain);
+            water.Drain({3.f, 0.f, 4.f}, 3.f);
         if (i % 600 < 400)
-            env.water_wake({5.f + t, -0.2f, 6.f}, 0.1f, 0.8f, {0.7f, 0.1f}, 17);
+            water.Wake({5.f + t, -0.2f, 6.f}, 0.1f, 0.8f, {0.7f, 0.1f}, 17);
 
         const float delta = Device.fTimeDelta;
         wind.Step(env.wind_drive(), 0.5f + 0.4f * sinf(float(i) * 0.05f), delta);
-        env.water_update(delta);
+        water.Update(wind.State(), env.CurrentEnv.rain_density, delta);
         if (i % 60)
             continue;
 
         const env::WindFrame& air = wind.State();
+        const env::WaterFrame& now = water.State();
+        float rain_mmh, extinction;
+        da_precip_rate(clampr(env.CurrentEnv.rain_density, 0.f, 1.f), 1.f, 0.f, rain_mmh, extinction);
 
         print(text, "%d wind %.4f %.4f %.4f %.4f %.4f %.4f %.4f | %.3f %.3f %.4f %.3f %.4f %.4f %.3f %.4f %.4f\n", i, air.dir,
             air.dir_aloft, air.norm, air.var, air.gust, air.gust_smooth, air.gust_event, air.field_ofs.x, air.field_ofs.y, air.tree_phase,
@@ -278,23 +279,23 @@ TEST(env, wind_and_water)
             const float* a = air.motor_par[row / 4].m[row % 4];
             print(text, " motor %.2f %.2f %.2f %.2f / %.4f %.4f %.4f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2], a[3]);
         }
-        for (u32 row = 0; row < u32(env.water_hit_active); ++row)
+        for (u32 row = 0; row < now.hits; ++row)
         {
-            const float* p = env.water_hit_pos[row / 4].m[row % 4];
-            const float* a = env.water_hit_par[row / 4].m[row % 4];
+            const float* p = now.hit_pos[row / 4].m[row % 4];
+            const float* a = now.hit_par[row / 4].m[row % 4];
             print(text, " hit %.2f %.2f %.2f %.2f / %.4f %.4f %.1f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2], a[3]);
         }
-        for (u32 row = 0; row < u32(env.water_wake_active); ++row)
+        for (u32 row = 0; row < now.wakes; ++row)
         {
-            const float* p = env.water_wake_pos[row / 4].m[row % 4];
-            const float* a = env.water_wake_par[row / 4].m[row % 4];
+            const float* p = now.wake_pos[row / 4].m[row % 4];
+            const float* a = now.wake_par[row / 4].m[row % 4];
             print(text, " wake %.2f %.2f %.2f %.2f / %.4f %.4f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2]);
         }
-        print(text, " sea %.4f %.4f %.5f %.3f | %.2f %.1f %.0f | rain %.3f %.4f\n", env.water_sea.x, env.water_sea.y, env.water_sea.z,
-            env.water_sea.w, env.water_body.x, env.water_body.y, env.water_body.w, env.rain_rate_mmh, env.rain_ext_km);
+        print(text, " sea %.4f %.4f %.5f %.3f | %.2f %.1f %.0f | rain %.3f %.4f\n", now.sea.x, now.sea.y, now.sea.z,
+            now.sea.w, now.body.x, now.body.y, now.body.w, rain_mmh, extinction);
         for (int r = 0; r < 8; r += 3)
         {
-            const float* v = env.water_wave[r / 4].m[r % 4];
+            const float* v = now.wave[r / 4].m[r % 4];
             print(text, " wave %.4f %.3f %.5f %.4f\n", v[0], v[1], v[2], v[3]);
         }
         for (int n = 0; n < 3; ++n)
@@ -302,10 +303,10 @@ TEST(env, wind_and_water)
             const Fvector p{random(-40.f, 60.f), random(-3.f, 1.f), random(-40.f, 60.f)};
             const Fvector all = air.At(p, 1.5f), far_ones = air.At(p, 4.f, false);
             float surface = 0.f, bed = 0.f;
-            const bool wet = env.water_at(p, surface, bed);
+            const bool wet = now.map->At(p, surface, bed);
             print(text, " at %.4f %.4f | %.4f %.4f | %.4f %.4f | %d %.3f %.3f %.1f %d %.4f\n", all.x, all.z, far_ones.x, far_ones.z,
-                air.MotorsShakeAt(p), air.FieldAt(p.x, p.z), wet, surface, bed, env.water_shore_dist(p),
-                env.water_flowing_at(p), env.puddle_fill_at(p));
+                air.MotorsShakeAt(p), air.FieldAt(p.x, p.z), wet, surface, bed, now.map->ShoreDistance(p),
+                now.map->FlowingAt(p), now.map->FillAt(p));
         }
     }
     tests::golden("env/wind_and_water.txt", text);

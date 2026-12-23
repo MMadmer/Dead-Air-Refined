@@ -48,5 +48,11 @@ void publish()
     current.store(filled, std::memory_order_release);
 }
 
+void forget_frames()
+{
+    for (EnvironmentFrame& f : frames)
+        f = {};
+}
+
 Feedback& feedback() { return renderer_feedback; }
 } // namespace env

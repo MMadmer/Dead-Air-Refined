@@ -11,11 +11,6 @@
 
 #define STENCIL_CULL 0
 
-// Declared before the render namespace opens, or the extern would name a
-// xray::render::*::g_da_level_has_water that nothing defines. The variable lives in the engine
-// (xr_ioc_cmd.cpp) and is set by the level's water-body sweep in xrGame.
-extern bool g_da_level_has_water;
-
 namespace xray::render
 {
 // Accumulated ground wetness, published by the rain_params binder (r2.cpp). Gates the
@@ -368,7 +363,7 @@ void CRenderTarget::phase_combine()
     const bool upscaling = da_upscaler_active();
     const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive && !_menu_pp;
     // The bloom takes what the forward passes add to the scene from the same grab.
-    const bool opaque_grab = rt_SSR && (g_da_level_has_water || ps_r_water_reflection > 0 || puddles_read_grab ||
+    const bool opaque_grab = rt_SSR && (env::frame().water.map->HasWater() || ps_r_water_reflection > 0 || puddles_read_grab ||
         upscaling || taa_reactive || da_rt_wants_scene_grab() || da_bloom_wanted());
     if (opaque_grab)
     {

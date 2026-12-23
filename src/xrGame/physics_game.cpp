@@ -209,7 +209,7 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
         {
             // Ripples: a body landing in water (a liquid material) or on a rain puddle spreads
             // a ring, its radius growing with the impact. Characters make theirs per footstep
-            // (step_manager.cpp), not per capsule contact; Environment::water_hit folds the
+            // (step_manager.cpp), not per capsule contact; env::Water::Ring folds the
             // burst of contacts of one landing into one ring.
             {
                 const auto& wcfg = da_water_impact_cfg();
@@ -227,9 +227,8 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
                     if (water)
                     {
                         const float k = clampr(vel_cret / wcfg.ring_object_velocity, 0.f, 1.f);
-                        g_pGamePersistent->Environment().water_hit(surface,
-                            wcfg.ring_radius_object_min + (wcfg.ring_radius_object_max - wcfg.ring_radius_object_min) * k,
-                            CEnvironment::EWaterHit::ring);
+                        g_pGamePersistent->Environment().water.Ring(surface,
+                            wcfg.ring_radius_object_min + (wcfg.ring_radius_object_max - wcfg.ring_radius_object_min) * k);
                         // Something broke the surface: the ring is the disturbance, this is
                         // the water it threw. Deferred through the commander like every other
                         // particle here - this runs inside the contact callback - and through

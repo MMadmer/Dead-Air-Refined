@@ -1280,8 +1280,7 @@ void CActor::UpdateWaterFx()
             clampr((entry - cfg.entry_speed_min) / _max(cfg.entry_speed_max - cfg.entry_speed_min, EPS_S), 0.f, 1.f);
         Fvector at = Position();
         at.y = mc->WaterSurface();
-        env.water_hit(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * k,
-            CEnvironment::EWaterHit::ring);
+        env.water.Ring(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * k);
         da_water_splash(at, k > 0.5f ? cfg.ps_entry_big : cfg.ps_entry);
     }
 

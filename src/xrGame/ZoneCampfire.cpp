@@ -171,7 +171,7 @@ bool CZoneCampfire::SkyAbove() const
 //  What falls on a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).
 static float DouseDensity()
 {
-    const float liquid = clampr(da_precip().liquid, 0.f, 1.f);
+    const float liquid = clampr(env::frame().precipitation.liquid, 0.f, 1.f);
     return GamePersistent().Environment().CurrentEnv.rain_density * (liquid + 0.3f * (1.f - liquid));
 }
 

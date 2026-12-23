@@ -93,7 +93,7 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 // through s_lmap, the visible deck through s_cloud_map.
 // The baked, level-wide water map (R = surface world Y, G = coverage, B = bed world Y,
 // A = metres to the nearest bank) and the ripple simulation's ping-pong pair (R = height now,
-// G = height one step back), a window of CEnvironment::water_ripple_window metres around the
+// G = height one step back), a window of env::WaterFrame::ripple_size metres around the
 // camera. Mapped by da_water_map / da_water_map2 and da_water_rip.
 // Only the ripple pair is a render target. The field is a CPU bake uploaded once per level as
 // a plain immutable texture (r4_water_field.cpp), so it lives under the same $user$ namespace
@@ -111,7 +111,7 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 // binds; the scratch is what the step is written into before it is copied there.
 #define r2_RT_visor_drops "$user$visor_drops"
 // The puddle fill map: how deep rain would stand at this texel, R16F, 0..1 of
-// CEnvironment::puddle_fill_depth. Baked in the same sweep as the field above and uploaded
+// env::WaterMap::fill_depth. Baked in the same sweep as the field above and uploaded
 // beside it (r4_water_field.cpp), so it is no more a render target than the field is. Mapped by
 // da_water_map, read by da_puddles.h in both halves of a puddle.
 #define r2_RT_puddle_fill "$user$puddle_fill"

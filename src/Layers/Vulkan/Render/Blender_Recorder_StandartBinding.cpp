@@ -752,45 +752,25 @@ static class cl_da_wm_info_prev : public R_constant_setup
 // requirement as the wind motors above.
 static class cl_da_wh_pos0 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_hit_pos[0]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_pos[0]); }
 } binder_da_wh_pos0;
 static class cl_da_wh_pos1 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_hit_pos[1]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_pos[1]); }
 } binder_da_wh_pos1;
 static class cl_da_wh_par0 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_hit_par[0]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_par[0]); }
 } binder_da_wh_par0;
 static class cl_da_wh_par1 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_hit_par[1]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_par[1]); }
 } binder_da_wh_par1;
 static class cl_da_wh_info : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, g_pGamePersistent->Environment().water_hit_active, 0.f, 0.f, 0.f);
+        cmd_list.set_c(C, float(env::frame().water.hits), 0.f, 0.f, 0.f);
     }
 } binder_da_wh_info;
 
@@ -803,16 +783,14 @@ static class cl_da_water_sea : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        cmd_list.set_c(C, env.water_sea.x, env.water_sea.y, env.water_sea.z, env.water_sea.w);
+        cmd_list.set_c(C, env::frame().water.sea);
     }
 } binder_da_water_sea;
 static class cl_da_water_body : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        cmd_list.set_c(C, env.water_body.x, env.water_body.y, env.water_body.z, env.water_body.w);
+        cmd_list.set_c(C, env::frame().water.body);
     }
 } binder_da_water_body;
 
@@ -825,7 +803,7 @@ static class cl_da_water_iop : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& p = g_pGamePersistent->Environment().water_profile[0];
+        const env::WaterProfile& p = env::frame().water.profile[0];
         cmd_list.set_c(C, p.sigma_t.x, p.sigma_t.y, p.sigma_t.z, p.wave_damp);
     }
 } binder_da_water_iop;
@@ -833,7 +811,7 @@ static class cl_da_water_iop2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& p = g_pGamePersistent->Environment().water_profile[0];
+        const env::WaterProfile& p = env::frame().water.profile[0];
         cmd_list.set_c(C, p.body_r.x, p.body_r.y, p.body_r.z, p.scum);
     }
 } binder_da_water_iop2;
@@ -841,7 +819,7 @@ static class cl_da_water_iopb : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& p = g_pGamePersistent->Environment().water_profile[1];
+        const env::WaterProfile& p = env::frame().water.profile[1];
         cmd_list.set_c(C, p.sigma_t.x, p.sigma_t.y, p.sigma_t.z, p.wave_damp);
     }
 } binder_da_water_iopb;
@@ -849,7 +827,7 @@ static class cl_da_water_iop2b : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& p = g_pGamePersistent->Environment().water_profile[1];
+        const env::WaterProfile& p = env::frame().water.profile[1];
         cmd_list.set_c(C, p.body_r.x, p.body_r.y, p.body_r.z, p.scum);
     }
 } binder_da_water_iop2b;
@@ -859,21 +837,11 @@ static class cl_da_water_iop2b : public R_constant_setup
 // headings of four different waves instead of one whole wave.
 static class cl_da_water_wave0 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_wave[0]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wave[0]); }
 } binder_da_water_wave0;
 static class cl_da_water_wave1 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_wave[1]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wave[1]); }
 } binder_da_water_wave1;
 
 // The baked water field (DESIGN2.md section 1). map carries the XZ mapping a shader needs to
@@ -884,28 +852,26 @@ static class cl_da_water_map : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        if (!env.water_field_valid())
+        const env::WaterMap& map = *env::frame().water.map;
+        if (!map.Valid())
         {
             cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
             return;
         }
-        cmd_list.set_c(C, env.water_field_bounds.vMin.x, env.water_field_bounds.vMin.z,
-            env.water_field_inv_extent.x, env.water_field_inv_extent.y);
+        cmd_list.set_c(C, map.bounds.vMin.x, map.bounds.vMin.z, map.inv_extent.x, map.inv_extent.y);
     }
 } binder_da_water_map;
 static class cl_da_water_map2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        if (!env.water_field_valid())
+        const env::WaterMap& map = *env::frame().water.map;
+        if (!map.Valid())
         {
             cmd_list.set_c(C, 0.f, 0.f, 0.f, 0.f);
             return;
         }
-        cmd_list.set_c(C, env.water_field_texel, env.water_field_bounds.vMin.y,
-            env.water_field_bounds.vMax.y, 1.f);
+        cmd_list.set_c(C, map.texel, map.bounds.vMin.y, map.bounds.vMax.y, 1.f);
     }
 } binder_da_water_map2;
 
@@ -915,9 +881,8 @@ static class cl_da_underwater : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        cmd_list.set_c(C, env.eye_under_depth, env.eye_under_surface, 0.f,
-            env.eye_under_depth > 0.f ? 1.f : 0.f);
+        const env::WaterFrame& water = env::frame().water;
+        cmd_list.set_c(C, water.eye_depth, water.eye_surface, 0.f, water.eye_depth > 0.f ? 1.f : 0.f);
     }
 } binder_da_underwater;
 
@@ -932,14 +897,13 @@ static class cl_da_water_qual : public R_constant_setup
     }
 } binder_da_water_qual;
 
-// The ripple simulation window, solved in CEnvironment so the sim pass and every CPU consumer
+// The ripple simulation window, solved by the water service so the sim pass and every CPU consumer
 // land on the same texel grid: (centre x, centre z, window metres, 1/texels).
 static class cl_da_water_rip : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& w = g_pGamePersistent->Environment().water_ripple_win;
-        cmd_list.set_c(C, w.x, w.y, w.z, w.w);
+        cmd_list.set_c(C, env::frame().water.ripple_window);
     }
 } binder_da_water_rip;
 
@@ -947,58 +911,38 @@ static class cl_da_water_rip : public R_constant_setup
 // transpose requirement as the wind motors and the impact slots.
 static class cl_da_water_wake0 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_wake_pos[0]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_pos[0]); }
 } binder_da_water_wake0;
 static class cl_da_water_wake1 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_wake_pos[1]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_pos[1]); }
 } binder_da_water_wake1;
 static class cl_da_water_wakep0 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_wake_par[0]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_par[0]); }
 } binder_da_water_wakep0;
 static class cl_da_water_wakep1 : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        Fmatrix t;
-        t.transpose(g_pGamePersistent->Environment().water_wake_par[1]);
-        cmd_list.set_c(C, t);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_par[1]); }
 } binder_da_water_wakep1;
 static class cl_da_water_wakei : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, g_pGamePersistent->Environment().water_wake_active, 0.f, 0.f, 0.f);
+        cmd_list.set_c(C, float(env::frame().water.wakes), 0.f, 0.f, 0.f);
     }
 } binder_da_water_wakei;
 
 // Rain as a physical rate: mm/h and the extinction it adds to the fog, 1/km. Both solved in
-// water_tick from the weather's rain_density - a 0..1 dial says nothing about drop counts.
+// da_precip_tick from the weather's rain_density - a 0..1 dial says nothing about drop counts.
 // z carries the rain tier so the streak shader can ride the ladder the C++ half already reads;
 // a constant and not a shader option, because r__rain_quality is CCC_RuntimeInteger.
 static class cl_da_rain2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment();
-        cmd_list.set_c(C, env.rain_rate_mmh, env.rain_ext_km, float(ps_r__rain_quality), 0.f);
+        const SPrecipState& precipitation = env::frame().precipitation;
+        cmd_list.set_c(C, precipitation.rain_mmh, precipitation.extinction, float(ps_r__rain_quality), 0.f);
     }
 } binder_da_rain2;
 
@@ -1053,13 +997,13 @@ static class cl_da_season_day : public R_constant_setup
     }
 } binder_da_season_day;
 
-// What the weather does to vegetation now (da_precip()): x hoarfrost, y dew, z rain wetness (liquid
+// What the weather does to vegetation now (SPrecipState): x hoarfrost, y dew, z rain wetness (liquid
 // share only), w snowfall.
 static class cl_da_season_env : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const SPrecipState& p = da_precip();
+        const SPrecipState& p = env::frame().precipitation;
         cmd_list.set_c(C, p.frost, p.dew, GetCurrentWetness(), p.snow_rate);
     }
 } binder_da_season_env;
