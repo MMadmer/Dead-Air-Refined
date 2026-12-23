@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 
-
+#include "xrCore/Text/StringConversion.hpp"
 #include "xrEngine/editor_helper.h"
 
 #include "object_factory.h"
