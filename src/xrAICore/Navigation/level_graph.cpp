@@ -84,10 +84,8 @@ void CLevelGraph::Initialize(const char* filePath)
     m_access_masks.resize(std::max<size_t>(std::thread::hardware_concurrency(), 1));
     m_access_masks.front().assign(header().vertex_count(), true);
     unpack_xz(vertex_position(box.vMax), m_max_x, m_max_z);
-    build_vertex_column_index();
-    if (!overlay_nodes.empty() && m_vertex_column_offsets.empty())
-        Msg("! XMS: ai-map overlay broke the sort invariant, nearest-vertex search falls back to full scan");
-    // Positions keep their xz, so the column index built above still holds.
+    if (const u32 lost = m_cells.build(m_nodes->begin(), header().vertex_count(), m_column_length * m_row_length))
+        Msg("! [ai map] %s: %u node(s) lie outside of the level's grid, nothing will find them", filePath, lost);
     if (!ai_edits.empty())
         xms_apply_ai_edits(level_name, ai_edits);
 }
@@ -114,34 +112,13 @@ void CLevelGraph::xms_apply_ai_edits(pcstr level_name, const xr_vector<XMS::AiEd
     constexpr float max_height_gap = 2.f;
     constexpr u32 no_link = NodeCompressed::LINK_MASK;
     CLevelVertex* const nodes = m_nodes->begin();
-    const u32 count = header().vertex_count();
     u32 moved = 0, closed = 0, skipped = 0;
     for (const XMS::AiEdit& edit : edits)
     {
-        const Fvector at{edit.x, edit.old_y, edit.z};
-        if (!valid_vertex_position(at))
-        {
-            ++skipped;
-            continue;
-        }
-        const u32 xz = vertex_position(at).xz();
-        u32 first = 0, last = count;
-        if (!m_vertex_column_offsets.empty())
-        {
-            const u32 column = xz / m_row_length;
-            first = last = 0;
-            if (column + 1 < m_vertex_column_offsets.size())
-            {
-                first = m_vertex_column_offsets[column];
-                last = m_vertex_column_offsets[column + 1];
-            }
-        }
         u32 best = u32(-1);
         float best_gap = max_height_gap;
-        for (u32 id = first; id < last; ++id)
+        for (const u32 id : cell_vertices({edit.x, edit.old_y, edit.z}))
         {
-            if (nodes[id].position().xz() != xz)
-                continue;
             const float gap = _abs(vertex_position(nodes[id].position()).y - edit.old_y);
             if (gap < best_gap || (gap == best_gap && best == u32(-1)))
             {
@@ -219,133 +196,70 @@ void CLevelGraph::xms_collect_aimap_overlays(pcstr level_ai_path, xr_vector<u8>&
     }
 }
 
-// Vertices are stored sorted by packed xz = x * row_length + z, so every x column is one contiguous
-// range of the array. The invariant is validated here instead of assumed: a graph that breaks it
-// simply keeps the old full-scan nearest-vertex search.
-void CLevelGraph::build_vertex_column_index()
-{
-    m_vertex_column_offsets.clear();
-
-    const u32 count = header().vertex_count();
-    if (!count || !m_row_length)
-        return;
-
-    const CLevelVertex* const nodes = m_nodes->begin();
-    const u32 last_column = nodes[count - 1].position().xz() / m_row_length;
-    // A corrupt xz or a degenerate row length would demand an absurd table - keep the fallback.
-    if (last_column >= (1u << 22))
-        return;
-
-    xr_vector<u32> offsets;
-    offsets.reserve(last_column + 2);
-
-    u32 previous_xz = 0;
-    for (u32 i = 0; i < count; ++i)
-    {
-        const u32 xz = nodes[i].position().xz();
-        if (i && xz < previous_xz)
-            return; // not sorted
-        previous_xz = xz;
-
-        const u32 column = xz / m_row_length;
-        while (offsets.size() <= column)
-            offsets.push_back(i);
-    }
-    offsets.push_back(count);
-
-    m_vertex_column_offsets = std::move(offsets);
-}
-
 CLevelGraph::~CLevelGraph()
 {
     xr_delete(m_nodes);
     FS.r_close(m_reader);
 }
-// The old nearest-vertex search: distance to every vertex of the graph. Kept callable as the exact
-// fallback for graphs that failed column-index validation and as the QA oracle for the fast search.
-u32 CLevelGraph::vertex_full_scan(const Fvector& position) const
+
+u32 CLevelGraph::nearest_vertex(const Fvector& position, u32 cells, float& distance_sqr) const
 {
-    float min_dist = flt_max;
-    u32 selected;
-    set_invalid_vertex(selected);
-    for (u32 i = 0; i < header().vertex_count(); ++i)
-    {
-        float dist = distance(i, position);
-        if (dist < min_dist && !spare(i))
+    distance_sqr = flt_max;
+    u32 result;
+    set_invalid_vertex(result);
+
+    const float cell_size = header().cell_size();
+    const Fvector& low = header().box().vMin;
+    const int reach = int(_min(cells, u32(1) << 24));
+    const int own_x = cell_along(position.x, low.x), own_z = cell_along(position.z, low.z);
+    const int x0 = _max(own_x - reach, 0), x1 = _min(own_x + reach, int(m_column_length) - 1);
+    const int z0 = _max(own_z - reach, 0), z1 = _min(own_z + reach, int(m_row_length) - 1);
+    if (x0 > x1 || z0 > z1)
+        return result;
+
+    // The contour of a node is never nearer than its cell on the plan. The slack is above what rounding makes of it.
+    const float half = cell_size * .5f + .01f;
+    const auto gap_sqr = [cell_size, half](int cell, float from, float at) {
+        const float gap = _abs(from + float(cell) * cell_size - at) - half;
+        return gap > 0.f ? gap * gap : 0.f;
+    };
+    // False when no cell farther along can be nearer.
+    const auto look = [&](u32 cell, int z, float gap_x) {
+        if (gap_x + gap_sqr(z, low.z, position.z) > distance_sqr)
+            return false;
+        for (const u32 id : m_cells.vertices(cell))
         {
-            min_dist = dist;
-            selected = i;
-        }
-    }
-
-    VERIFY(valid_vertex_id(selected));
-    return (selected);
-}
-
-// Nearest vertex by expanding over packed-XZ columns instead of scanning the whole graph. Result
-// parity with vertex_full_scan: same distance() metric, ties resolve to the lowest vertex id, and
-// the expansion only stops once no unvisited column can hold a closer or equal contour.
-u32 CLevelGraph::vertex(const Fvector& position) const
-{
-    if (m_vertex_column_offsets.empty())
-        return (vertex_full_scan(position));
-
-    const float cell = header().cell_size();
-    const float fractional_column = (position.x - header().box().vMin.x) / cell;
-    // Non-finite input, a degenerate cell size, or a range where float precision could put the
-    // start column off by more than one: let the full scan define the behavior.
-    if (!(fractional_column > -1048576.f && fractional_column < 1048576.f))
-        return (vertex_full_scan(position));
-
-    const int last_column = int(m_vertex_column_offsets.size()) - 2;
-    int center = iFloor(fractional_column);
-    clamp(center, 0, last_column);
-
-    float min_dist = flt_max;
-    u32 selected;
-    set_invalid_vertex(selected);
-
-    for (int radius = 0;; ++radius)
-    {
-        // Every unvisited column lies more than (radius - 1) cells away from the query along X by
-        // vertex centers; a cell contour reaches half a cell back toward the query and the float
-        // start-column estimate may be off by one more, hence the 2.5 cells of slack.
-        if (valid_vertex_id(selected))
-        {
-            const float lower_bound = (float(radius) - 2.5f) * cell;
-            if (lower_bound > 0.f && lower_bound * lower_bound > min_dist)
-                break;
-        }
-
-        const int left = center - radius;
-        const int right = center + radius;
-
-        for (int side = 0; side < 2; ++side)
-        {
-            const int column = side ? right : left;
-            if (column < 0 || column > last_column || (side && !radius))
+            if (spare(id))
                 continue;
-
-            const u32 range_end = m_vertex_column_offsets[column + 1];
-            for (u32 id = m_vertex_column_offsets[column]; id < range_end; ++id)
+            if (const float distance = this->distance(id, position); distance < distance_sqr || (distance == distance_sqr && id < result))
             {
-                const float dist = distance(id, position);
-                // Strict improvement, plus lowest id wins exact ties: the full scan keeps the
-                // first minimum in ascending id order.
-                if ((dist < min_dist || (dist == min_dist && id < selected)) && !spare(id))
-                {
-                    min_dist = dist;
-                    selected = id;
-                }
+                distance_sqr = distance;
+                result = id;
             }
         }
-
-        if (left <= 0 && right >= last_column)
-            break; // all columns visited
+        return true;
+    };
+    // From the nearest cell of a column both ways, and from the nearest column both ways.
+    const int start_x = clampr(own_x, x0, x1), start_z = clampr(own_z, z0, z1);
+    const auto look_along = [&](int x) {
+        const float gap_x = gap_sqr(x, low.x, position.x);
+        if (gap_x > distance_sqr)
+            return false;
+        const u32 row = u32(x) * m_row_length, first = row + u32(z0), last = row + u32(z1);
+        for (u32 cell = m_cells.next(row + u32(start_z), last); cell != m_cells.None && look(cell, int(cell - row), gap_x);)
+            cell = m_cells.next(cell + 1, last);
+        if (start_z > z0)
+            for (u32 cell = m_cells.previous(row + u32(start_z) - 1, first); cell != m_cells.None && look(cell, int(cell - row), gap_x);)
+                cell = cell > first ? m_cells.previous(cell - 1, first) : m_cells.None;
+        return true;
+    };
+    bool right = true, left = start_x > x0;
+    for (int step = 0; right || left; ++step)
+    {
+        right = right && start_x + step <= x1 && look_along(start_x + step);
+        left = left && step < start_x - x0 && look_along(start_x - step - 1);
     }
-
-    VERIFY(valid_vertex_id(selected));
-    return (selected);
+    return result;
 }
 
 u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) const
@@ -428,8 +342,8 @@ u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) co
     if (!valid_vertex_id(current_node_id) || spare(current_node_id))
     {
         // so, we do not have a correct current node
-        // performing very slow full search
-        id = vertex(position);
+        float distance_sqr;
+        id = nearest_vertex(position, u32(-1), distance_sqr);
         VERIFY(valid_vertex_id(id));
         return (id);
     }
@@ -483,59 +397,22 @@ u32 CLevelGraph::vertex_id(const Fvector& position) const
     VERIFY2(valid_vertex_position(position),
         make_string("invalid position for CLevelGraph::vertex_id specified: [%f][%f][%f]", VPUSH(position)));
 
-    CPosition _vertex_position = vertex_position(position);
-    CLevelVertex* B = m_nodes->begin();
-    CLevelVertex* E = m_nodes->end();
-    CLevelVertex* I = std::lower_bound(B, E, _vertex_position.xz());
-    // A spare of a voxel terrain is no node to whoever asks where one can stand.
-    while (m_spares && I != E && (*I).position().xz() == _vertex_position.xz() && closed(u32(I - B)))
-        ++I;
-    if ((I == E) || ((*I).position().xz() != _vertex_position.xz()))
-        return (u32(-1));
-
-    u32 best_vertex_id = u32(I - B);
-    float y = vertex_plane_y(best_vertex_id, position.x, position.z);
-    for (++I; I != E; ++I)
+    // The highest floor under the position, or the lowest one when all are over it. A spare of a voxel terrain is no node
+    // to whoever asks where one can stand.
+    u32 best_vertex_id = u32(-1);
+    float y = 0.f;
+    for (const u32 new_vertex_id : cell_vertices(position))
     {
-        if ((*I).position().xz() != _vertex_position.xz())
-            break;
-
-        u32 new_vertex_id = u32(I - B);
         if (spare(new_vertex_id))
             continue;
-        float _y = vertex_plane_y(new_vertex_id, position.x, position.z);
-        if (y <= position.y)
+        const float _y = vertex_plane_y(new_vertex_id, position.x, position.z);
+        const bool under = _y <= position.y, best_under = y <= position.y;
+        if (!valid_vertex_id(best_vertex_id) || (under != best_under ? under : _abs(position.y - _y) < _abs(position.y - y)))
         {
-            // so, current node is under the specified position
-            if (_y <= position.y)
-            {
-                // so, new node is under the specified position
-                if (position.y - _y < position.y - y)
-                {
-                    // so, new node is closer to the specified position
-                    y = _y;
-                    best_vertex_id = new_vertex_id;
-                }
-            }
-        }
-        else
-            // so, current node is over the specified position
-            if (_y <= position.y)
-        {
-            // so, new node is under the specified position
-            y = _y;
-            best_vertex_id = new_vertex_id;
-        }
-        else
-            // so, new node is over the specified position
-            if (_y - position.y < y - position.y)
-        {
-            // so, new node is closer to the specified position
             y = _y;
             best_vertex_id = new_vertex_id;
         }
     }
-
     return (best_vertex_id);
 }
 
@@ -560,35 +437,17 @@ u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& po
     float result_distance = nearest(best_point, position, vertex_contour);
     u32 result_vertex_id = current_vertex_id;
 
-    CLevelVertex const* B = m_nodes->begin();
-    CLevelVertex const* E = m_nodes->end();
-    u32 start_x = (u32)std::max(0, int(x) - max_guess_vertex_count);
-    u32 stop_x = std::min(max_x(), x + (u32)max_guess_vertex_count);
-    u32 start_z = (u32)std::max(0, int(z) - max_guess_vertex_count);
-    u32 stop_z = std::min(max_z(), z + (u32)max_guess_vertex_count);
-    for (u32 i = start_x; i <= stop_x; ++i)
+    const int start_z = std::max(0, int(z) - max_guess_vertex_count);
+    const int stop_z = std::min(int(max_z()), int(z) + max_guess_vertex_count);
+    for (int i = std::max(0, int(x) - max_guess_vertex_count), n = std::min(int(max_x()), int(x) + max_guess_vertex_count); i <= n; ++i)
     {
-        for (u32 j = start_z; j <= stop_z; ++j)
+        const u32 row = u32(i) * m_row_length, last = row + u32(stop_z);
+        for (u32 cell = m_cells.next(row + u32(start_z), last); cell != m_cells.None; cell = m_cells.next(cell + 1, last))
         {
-            u32 test_xz = i * m_row_length + j;
-            CLevelVertex const* I = std::lower_bound(B, E, test_xz);
-            while (m_spares && I != E && (*I).position().xz() == test_xz && closed(u32(I - B)))
-                ++I;
-            if (I == E)
-                continue;
-
-            if ((*I).position().xz() != test_xz)
-                continue;
-
-            u32 best_vertex_id = u32(I - B);
-            contour(vertex_contour, best_vertex_id);
-            float best_distance = nearest(best_point, position, vertex_contour);
-            for (++I; I != E; ++I)
+            u32 best_vertex_id = u32(-1);
+            float best_distance = flt_max;
+            for (const u32 vertex_id : m_cells.vertices(cell))
             {
-                if ((*I).position().xz() != test_xz)
-                    break;
-
-                u32 vertex_id = u32(I - B);
                 if (spare(vertex_id))
                     continue;
                 Fvector point;
@@ -601,6 +460,9 @@ u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& po
                 best_distance = distance;
                 best_vertex_id = vertex_id;
             }
+
+            if (!valid_vertex_id(best_vertex_id))
+                continue;
 
             if (_abs(best_point.y - position.y) >= 3.f)
                 continue;

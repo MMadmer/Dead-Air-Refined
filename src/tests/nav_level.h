@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// A level of the game under the tests of navigation: its level.ai, a search engine and its covers, without a game graph,
-// scripts or objects.
+// A level under the tests of navigation - one of the game or one made here: its level.ai, a search engine and its covers,
+// without a game graph, scripts or objects.
 #pragma once
 
 #include "check.h"
@@ -19,7 +19,18 @@
 #include <format>
 #include <fstream>
 #include <string>
+#include <tuple>
 #include <vector>
+
+// Who may write the place of a node.
+struct CNodePositionCompressor
+{
+    static void place(NodePosition& position, u32 xz, u16 y)
+    {
+        position.xz(xz);
+        position.y(y);
+    }
+};
 
 namespace nav
 {
@@ -105,12 +116,71 @@ public:
     }
 };
 
+// Writes a level.ai of size x size cells: hills, holes, a second floor over a part of it. The last `late` share of its
+// nodes stands at the end of the array in no order, as nodes a module adds do.
+inline void make_level(const char* name, u32 size, float late, unsigned seed)
+{
+    struct Place
+    {
+        u32 x, z, floor;
+        float y;
+    };
+    constexpr float cell = .7f, high = 40.f;
+    tests::Random random{seed};
+    std::vector<Place> places;
+    for (u32 x = 0; x < size; ++x)
+        for (u32 z = 0; z < size; ++z)
+        {
+            if ((x / 9 * 7 + z / 6 * 5) % 11 == 0 || random.below(40) == 0)
+                continue;
+            const float y = 6.f + 4.f * std::sin(float(x) * .07f) * std::cos(float(z) * .05f);
+            places.push_back({x, z, 0, y});
+            if (x % 50 > 20 && z % 40 > 22)
+                places.push_back({x, z, 1, y + 3.f});
+        }
+    const size_t added = size_t(float(places.size()) * late);
+    for (size_t i = places.size(); i > places.size() - added; --i)
+        std::swap(places[i - 1], places[random.below(u32(i))]);
+    std::sort(places.begin(), places.end() - added,
+        [](const Place& a, const Place& b) { return std::tie(a.x, a.z, a.floor) < std::tie(b.x, b.z, b.floor); });
+
+    std::vector<u32> ids(size_t(size) * size * 2, u32(-1));
+    for (u32 id = 0; id < places.size(); ++id)
+        ids[(size_t(places[id].x) * size + places[id].z) * 2 + places[id].floor] = id;
+    hdrNODES header{};
+    header.version = XRAI_CURRENT_VERSION;
+    header.count = u32(places.size());
+    header.size = cell;
+    header.size_y = high;
+    header.aabb.set(-20.f, 0.f, 10.f, -20.f + float(size - 1) * cell, high, 10.f + float(size - 1) * cell);
+    IWriter* file = FS.w_open("$game_data$", (std::string("levels\\") + name + "\\level.ai").c_str());
+    R_ASSERT(file);
+    file->w(&header, sizeof(header));
+    for (const Place& place : places)
+    {
+        NodeCompressed node{};
+        constexpr int sides[4][2] = {{-1, 0}, {0, 1}, {1, 0}, {0, -1}};
+        for (u8 side = 0; side < 4; ++side)
+        {
+            const int x = int(place.x) + sides[side][0], z = int(place.z) + sides[side][1];
+            const bool in = x >= 0 && z >= 0 && x < int(size) && z < int(size);
+            node.link(side, in ? ids[(size_t(x) * size + z) * 2 + place.floor] : u32(-1));
+        }
+        node.high.cover0 = node.low.cover0 = u16(random.below(16));
+        node.high.cover1 = node.low.cover1 = u16(random.below(16));
+        node.high.cover2 = node.low.cover2 = u16(random.below(16));
+        node.high.cover3 = node.low.cover3 = u16(random.below(16));
+        node.plane = pvCompress(Fvector().set(random(-.2f, .2f), 1.f, random(-.2f, .2f)).normalize());
+        CNodePositionCompressor::place(node.p, place.x * size + place.z, u16(place.y / high * 65535.f));
+        file->w(&node, sizeof(node));
+    }
+    FS.w_close(file);
+}
+
 // The level, opened on the first request and kept while no other is asked for; null (and the test skipped) without it.
 inline Level* open_level(const char* name)
 {
     static Level* open;
-    if (!tests::mount_game())
-        return nullptr;
     if (open && open->name == name)
     {
         g_ai_space = open;

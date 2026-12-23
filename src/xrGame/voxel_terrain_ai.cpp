@@ -281,8 +281,7 @@ private:
         for (int x = x0; x <= x1; ++x)
             for (int z = z0; z <= z1; ++z)
             {
-                const auto [first, last] = graph.cell_vertices(x, z);
-                for (u32 id = first; id < last; ++id)
+                for (const u32 id : graph.cell_vertices(x, z))
                 {
                     know(id);
                     if (!m_ground[id])
@@ -322,21 +321,22 @@ private:
     {
         const Cell c = cell_of(id);
         const u32 back = (side + 2) & 3;
-        const auto [first, last] =
+        const auto others =
             graph.cell_vertices(c.x + (side == 2) - (side == 0), c.z + (side == 1) - (side == 3));
         const float edge = border(graph, id, side);
         u32 best = u32(-1);
         float least = kStep;
-        for (u32 other = first; other < last && m_open[id]; ++other)
-        {
-            know(other);
-            if (!m_open[other])
-                continue;
-            if (const float step = _abs(border(graph, other, back) - edge); step <= least)
-                best = other, least = step;
-        }
+        if (m_open[id])
+            for (const u32 other : others)
+            {
+                know(other);
+                if (!m_open[other])
+                    continue;
+                if (const float step = _abs(border(graph, other, back) - edge); step <= least)
+                    best = other, least = step;
+            }
         graph.set_vertex_link(id, side, best);
-        for (u32 other = first; other < last; ++other)
+        for (const u32 other : others)
         {
             const u32 to = graph.vertex(other)->link(back);
             if (other == best && !graph.valid_vertex_id(to))
@@ -389,8 +389,7 @@ private:
             for (int x = -2; x <= 2; ++x)
                 for (int z = -2; z <= 2; ++z)
                 {
-                    const auto [first, last] = graph.cell_vertices(c.x + x, c.z + z);
-                    for (u32 other = first; other < last; ++other)
+                    for (const u32 other : graph.cell_vertices(c.x + x, c.z + z))
                         m_around.push_back(other);
                 }
         }

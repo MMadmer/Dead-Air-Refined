@@ -10,6 +10,7 @@
 
 #include "Common/LevelStructure.hpp"
 #include "xrAICore/Navigation/level_graph_space.h"
+#include "xrAICore/Navigation/level_graph_cells.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrAICore/Navigation/level_graph_manager.h"
 #include "xrCore/_plane.h"
@@ -71,18 +72,14 @@ private:
     u32 m_column_length;
     u32 m_max_x;
     u32 m_max_z;
-    // Transient nearest-vertex index: begin offset of every packed-XZ column in the sorted vertex
-    // array (CSR layout, last entry = vertex count). Left empty when load-time validation of the
-    // sort invariant fails; vertex(position) then keeps the old full scan.
-    xr_vector<u32> m_vertex_column_offsets;
+    LevelGraph::CCellIndex m_cells;
 
 public:
     mutable CStatTimer NodeTime;
 
 private:
-    void build_vertex_column_index();
-    u32 vertex(const Fvector& position) const;
-    u32 vertex_full_scan(const Fvector& position) const;
+    // The index of a coordinate's cell along an axis of the grid; not finite, or far off the grid, it is still off it.
+    IC int cell_along(float at, float low) const;
     u32 guess_vertex_id(u32 const& current_vertex_id, Fvector const& position) const;
 
 public:
@@ -94,18 +91,10 @@ public:
     void set_vertex_ground(u32 id, float y, const Fvector& normal);
     void set_vertex_link(u32 id, u32 side, u32 to); // an invalid `to` takes the link away
     void set_vertex_cover(u32 id, const u8 (&high)[4], const u8 (&low)[4]);
-    std::pair<u32, u32> cell_vertices(int x, int z) const; // [first, last) of one cell
 
     using const_iterator = u32;
     using const_spawn_iterator = u32;
     using const_death_iterator = u32;
-    using const_vertex_iterator = const CLevelVertex*;
-
-    struct vertex
-    {
-        static IC bool predicate(const u32& value, const CLevelVertex& vertex) { return (value < vertex.position().xz()); }
-        static IC bool predicate2(const CLevelVertex& vertex, const u32& value) { return (vertex.position().xz() < value); }
-    };
 
 private:
     void Initialize(const char* filePath);
@@ -115,9 +104,6 @@ public:
     // for ai compiler
     CLevelGraph(const char* fileName);
     virtual ~CLevelGraph();
-    IC const_vertex_iterator begin() const;
-    IC const_vertex_iterator end() const;
-
     IC void set_mask(const xr_vector<u32>& mask);
     IC void set_mask_no_check(const xr_vector<u32>& mask);
 
@@ -231,6 +217,13 @@ public:
     IC u32 vertex_id(const CLevelGraph::CLevelVertex* vertex) const;
     u32 vertex_id(const Fvector& position) const;
 
+    // The nodes of the cell; none off the grid.
+    IC LevelGraph::CCellVertices cell_vertices(int x, int z) const;
+    IC LevelGraph::CCellVertices cell_vertices(const Fvector& position) const;
+    // The node whose contour is nearest to the position, the lowest id of equal ones, among the cells within `cells` of
+    // the position's own along both axes; an invalid id when they hold none. Spares are no nodes to it.
+    u32 nearest_vertex(const Fvector& position, u32 cells, float& distance_sqr) const;
+
 private:
     IC u32 VertexInternal(u32 current_vertex_id, const Fvector& position) const;
 
@@ -262,6 +255,7 @@ public:
         xr_vector<T>& tpaOutputPoints, const T& example, bool bAddFirstPoint, bool bClearPath = true) const;
     template <typename T>
     IC void assign_y_values(xr_vector<T>& path);
+    // Calls the predicate with every node a box may touch, in the order of cells and ids; the box has no height.
     template <typename P>
     IC void iterate_vertices(const Fvector& min_position, const Fvector& max_position, const P& predicate) const;
     IC bool check_vertex_in_direction(u32 start_vertex_id, const Fvector2& start_position, u32 finish_vertex_id) const;
@@ -275,16 +269,7 @@ public:
     IC Fvector2 v2d(const Fvector& vector3d) const;
     IC bool valid_vertex_position(const Fvector& position) const;
     bool neighbour_in_direction(const Fvector& direction, u32 start_vertex_id) const;
-
-    IC CLevelVertex* vertices() { return m_nodes->begin(); }
 };
-
-IC bool operator<(const CLevelGraph::CLevelVertex& vertex, const u32& vertex_xz);
-IC bool operator>(const CLevelGraph::CLevelVertex& vertex, const u32& vertex_xz);
-IC bool operator==(const CLevelGraph::CLevelVertex& vertex, const u32& vertex_xz);
-IC bool operator<(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex);
-IC bool operator>(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex);
-IC bool operator==(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex);
 
 #if defined(DEBUG)
 extern BOOL g_bDebugNode;

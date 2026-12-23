@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // Navigation over levels of the game (--game): lookups of nodes, searches, detail paths and covers against answers
-// recorded from the engine of the release 1.6.8. A golden holds for the very level.ai it was recorded from.
+// recorded from the engine of the release 1.6.8. A golden holds for the very level.ai it was recorded from. And over levels
+// made here: what the game's own have none of.
 #include "xrGame/StdAfx.h"
 
 #include "check.h"
@@ -20,6 +21,8 @@ constexpr const char* Levels[] = {"l01_escape", "zaton", "l03u_agr_underground"}
 template <typename F>
 void over_levels(const char* golden, F&& make)
 {
+    if (!tests::mount_game())
+        return;
     for (const char* name : Levels)
     {
         nav::Level* level = nav::open_level(name);
@@ -266,8 +269,90 @@ TEST(nav, covers_are_as_recorded)
     });
 }
 
+// The ids of the nodes are in no order of their cells: whoever asks by a place gets what a look at every node gives.
+TEST(nav, a_level_a_module_added_nodes_to_is_searched_as_any_other)
+{
+    tests::start_file_system();
+    for (const float late : {0.f, .2f, 1.f})
+    {
+        const std::string name = std::format("made_{}", int(late * 100.f));
+        nav::make_level(name.c_str(), 140, late, 5);
+        nav::Level* level = nav::open_level(name.c_str());
+        if (!level)
+            return;
+        const CLevelGraph& graph = level->graph();
+        const u32 count = graph.header().vertex_count();
+        const Fbox& box = graph.header().box();
+        const float cell = graph.header().cell_size();
+        const auto cell_of = [&](u32 id) {
+            int x, z;
+            graph.unpack_xz(graph.vertex(id), x, z);
+            return std::pair(x, z);
+        };
+        tests::Random random{9};
+        u32 found = 0, wrong = 0;
+        for (int i = 0; i < 1500; ++i)
+        {
+            const float out = i % 3 ? 0.f : 12.f;
+            const Fvector at = {random(box.vMin.x - out, box.vMax.x + out), random(0.f, 14.f), random(box.vMin.z - out, box.vMax.z + out)};
+            const std::pair own{iFloor((at.x - box.vMin.x) / cell + .5f), iFloor((at.z - box.vMin.z) / cell + .5f)};
+            const u32 window = i % 2 ? random.below(12) : u32(-1);
+            u32 nearest = u32(-1), under = u32(-1);
+            float nearest_sqr = flt_max, under_y = 0.f;
+            std::vector<u32> here;
+            for (u32 id = 0; id < count; ++id)
+            {
+                const auto [x, z] = cell_of(id);
+                if (window == u32(-1) || (std::abs(x - own.first) <= int(window) && std::abs(z - own.second) <= int(window)))
+                    if (const float distance = graph.distance(id, at); distance < nearest_sqr)
+                        nearest_sqr = distance, nearest = id;
+                if (std::pair(x, z) != own)
+                    continue;
+                here.push_back(id);
+                const float y = graph.vertex_plane_y(id, at.x, at.z);
+                const bool below = y <= at.y, best_below = under_y <= at.y;
+                if (under == u32(-1) || (below != best_below ? below : std::fabs(y - at.y) < std::fabs(under_y - at.y)))
+                    under = id, under_y = y;
+            }
+            float distance_sqr;
+            std::vector<u32> listed;
+            for (const u32 id : graph.cell_vertices(at))
+                listed.push_back(id);
+            found += nearest != u32(-1);
+            wrong += graph.nearest_vertex(at, window, distance_sqr) != nearest;
+            wrong += nearest != u32(-1) && distance_sqr != nearest_sqr;
+            wrong += listed != here;
+            wrong += graph.valid_vertex_position(at) && graph.vertex_id(at) != under;
+        }
+        CHECK(found > 1000, "%u", found);
+        CHECK(!wrong, "%s: %u answers differ", name.c_str(), wrong);
+
+        for (int i = 0; i < 60; ++i)
+        {
+            const Fvector low = {random(box.vMin.x - 5.f, box.vMax.x), 0.f, random(box.vMin.z - 5.f, box.vMax.z)};
+            const Fvector high = Fvector().add(low, Fvector().set(random(0.f, 30.f), 0.f, random(0.f, 30.f)));
+            std::vector<u32> listed, inside;
+            graph.iterate_vertices(low, high, [&](const CLevelGraph::CLevelVertex& vertex) {
+                const Fvector p = graph.vertex_position(vertex);
+                if (p.x >= low.x && p.x <= high.x && p.z >= low.z && p.z <= high.z)
+                    listed.push_back(graph.vertex_id(&vertex));
+            });
+            for (u32 id = 0; id < count; ++id)
+            {
+                const Fvector p = graph.vertex_position(id);
+                if (p.x >= low.x && p.x <= high.x && p.z >= low.z && p.z <= high.z)
+                    inside.push_back(id);
+            }
+            std::ranges::stable_sort(inside, {}, cell_of);
+            CHECK(listed == inside, "%s: box %d: %zu nodes, not %zu", name.c_str(), i, listed.size(), inside.size());
+        }
+    }
+}
+
 TEST(nav_bench, lookups_paths_and_covers)
 {
+    if (!tests::mount_game())
+        return;
     for (const char* name : Levels)
     {
         nav::Level* level = nav::open_level(name);
