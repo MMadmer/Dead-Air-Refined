@@ -86,14 +86,7 @@ void CMemoryWriter::w(const void* ptr, size_t count)
 
 bool CMemoryWriter::save_to(pcstr fn) const
 {
-    IWriter* F = FS.w_open(fn);
-    if (F)
-    {
-        F->w(pointer(), size());
-        FS.w_close(F);
-        return true;
-    }
-    return false;
+    return FS.replace_file(fn, pointer(), size(), false);
 }
 
 void IWriter::open_chunk(u32 type)

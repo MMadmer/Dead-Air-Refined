@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "xrCore/FS_internal.h"
+#include "xrCore/SettingsFile.h"
 #include "xrCore/Compression/rt_compressor.h"
 
 #include "check.h"
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <thread>
 #include <vector>
 
 namespace
@@ -117,4 +119,123 @@ TEST(files, archives_and_loose_files_are_found_as_released)
     for (const FS_File& file : found)
         text += std::format("{}\n", file.name);
     tests::golden("files/list.txt", text);
+}
+
+TEST(files, a_file_is_there_whatever_it_lies_in)
+{
+    const Disk disk;
+    const std::string root = disk.root + "\\packs\\";
+    write_archive(root + "one.xdb0", "packed\\", {{"a.ltx", "packed", false}});
+    FS.append_path("$packs$", root.c_str(), nullptr, true);
+    write_file(root + "later.txt", "later", 5);
+
+    const std::string packed = disk.root + "\\packed\\a.ltx", later = root + "later.txt", absent = root + "absent.txt";
+    CHECK(FS.exist(packed.c_str(), FSType::Any) && FS.exist(later.c_str(), FSType::Any) && !FS.exist(absent.c_str(), FSType::Any));
+    CHECK(FS.exist(packed.c_str(), FSType::Virtual) && !FS.exist(later.c_str(), FSType::Virtual));
+    CHECK(!FS.exist(packed.c_str(), FSType::External) && FS.exist(later.c_str(), FSType::External));
+}
+
+TEST(files, a_file_is_replaced_whole)
+{
+    const Disk disk;
+    const std::string path = disk.root + "\\some\\folder\\file.dat";
+    const std::vector<u32> numbers(50000, 7);
+    const Platform::Bytes parts[] = {Platform::bytes_of("head", 4), {}, Platform::bytes_of(numbers)};
+    const std::string whole = "head" + std::string(reinterpret_cast<const char*>(numbers.data()), numbers.size() * sizeof(u32));
+    CHECK(!Platform::replace_file(path.c_str(), parts, true) && read_all(path.c_str()) == whole);
+
+    const auto written = std::filesystem::last_write_time(path);
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    CHECK(!Platform::replace_file(path.c_str(), parts, true) && std::filesystem::last_write_time(path) == written);
+
+    const std::string next = "the next text";
+    std::filesystem::permissions(path, std::filesystem::perms::owner_write, std::filesystem::perm_options::remove);
+    CHECK(!Platform::replace_file(path.c_str(), Platform::bytes_of(next), false) && read_all(path.c_str()) == next);
+
+    {
+        // Read by one that lets others rename, and by one that does not.
+        std::ifstream reader(path, std::ios::binary);
+        CHECK(!Platform::replace_file(path.c_str(), Platform::bytes_of("third", 5), true) && read_all(path.c_str()) == "third");
+    }
+    CHECK(!Platform::replace_file(path.c_str(), {}, false) && std::filesystem::file_size(path) == 0);
+    CHECK(Platform::replace_file(disk.root.c_str(), Platform::bytes_of(next), false));
+
+    size_t left = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(disk.root))
+        left += entry.path().extension() == ".tmp";
+    CHECK(!left);
+}
+
+TEST(files, writers_of_one_file_never_mix)
+{
+    const Disk disk;
+    const std::string path = disk.root + "\\shared.txt";
+    std::vector<std::jthread> threads;
+    for (char letter = 'a'; letter < 'e'; ++letter)
+        threads.emplace_back([&path, letter] {
+            const std::string text(20000 + letter, letter);
+            for (int i = 0; i < 25; ++i)
+                CHECK(!Platform::replace_file(path.c_str(), Platform::bytes_of(text), false));
+        });
+    threads.clear();
+    const std::string text = read_all(path.c_str());
+    CHECK(!text.empty() && text == std::string(20000 + text[0], text[0]));
+}
+
+TEST(files, settings_survive_a_file_that_was_cut)
+{
+    const Disk disk;
+    const std::string path = disk.root + "\\appdata\\user.ltx", before = path + ".bak";
+    const auto settings = [](pcstr line) {
+        CMemoryWriter text;
+        SettingsFile::begin(text);
+        text.w_string(line);
+        SettingsFile::end(text);
+        return std::string(reinterpret_cast<const char*>(text.pointer()), text.size());
+    };
+    const auto save = [&path](const std::string& text) {
+        CMemoryWriter writer;
+        writer.w(text.data(), text.size());
+        return SettingsFile::save(path.c_str(), writer);
+    };
+    const auto opened = [&path] {
+        IReader* file = SettingsFile::open(path.c_str());
+        const std::string text = file ? std::string(static_cast<const char*>(file->begin()), file->length()) : "<none>";
+        FS.r_close(file);
+        return text;
+    };
+    const std::string first = settings("volume 1"), second = settings("volume 2"), third = settings("volume 3");
+    CHECK(opened() == "<none>" && save(first) && opened() == first && !std::filesystem::exists(before));
+    CHECK(save(second) && save(second) && opened() == second && read_all(before.c_str()) == first);
+
+    // Cut in the middle, of zeroes, gone: each time the settings of before it.
+    write_file(path, second.data(), second.size() / 2);
+    CHECK(opened() == first);
+    // (What was cut does not take the place of the good copy.)
+    CHECK(save(third) && opened() == third && read_all(before.c_str()) == first);
+    const std::string zeroes(third.size(), '\0');
+    write_file(path, zeroes.data(), zeroes.size());
+    CHECK(opened() == first);
+    std::filesystem::remove(path);
+    CHECK(opened() == first);
+
+    const std::string by_hand = "volume 4\r\n";
+    write_file(path, by_hand.data(), by_hand.size());
+    CHECK(opened() == by_hand && save(first) && read_all(before.c_str()) == by_hand);
+    std::filesystem::remove(before);
+    write_file(path, first.data(), first.size() / 2);
+    CHECK(opened() == first.substr(0, first.size() / 2));
+}
+
+TEST(files, a_config_is_saved_over_the_one_of_before)
+{
+    const Disk disk;
+    const std::string path = disk.root + "\\appdata\\options.ltx";
+    for (const pcstr value : {"one", "a longer value", "two"})
+    {
+        CInifile config(path.c_str(), false, true, false);
+        config.w_string("section", "key", value);
+        CHECK(config.save_as());
+        CHECK(!xr_strcmp(CInifile(path.c_str()).r_string("section", "key"), value));
+    }
 }

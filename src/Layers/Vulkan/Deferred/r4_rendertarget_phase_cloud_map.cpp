@@ -180,12 +180,7 @@ bool save_png(const img::ImageView& picture, pcstr path)
     std::vector<u8> encoded;
     if (!img::write_png(picture, encoded))
         return false;
-    IWriter* file = FS.w_open(path);
-    if (!file)
-        return false;
-    file->w(encoded.data(), encoded.size());
-    FS.w_close(file);
-    return true;
+    return FS.replace_file(path, encoded.data(), encoded.size(), false);
 }
 } // namespace
 

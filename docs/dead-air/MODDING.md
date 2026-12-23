@@ -440,7 +440,7 @@ with a catalog module enabled so does EVERY other Lua script, whoever ships it
 - files are read only inside the game folder and the player's data folder, and
   written there only as data (`txt`, `ltx`, `xml`, `json`, saves and a few more
   kinds), never under `modules\`, `mods\` or `gamedata\scripts\` and never into
-  `fsgame.ltx` or `user.ltx` ([MOD_CATALOG 9.3](MOD_CATALOG.md#93-paths));
+  `fsgame.ltx`, `user.ltx` or `user.ltx.bak` ([MOD_CATALOG 9.3](MOD_CATALOG.md#93-paths));
 - a console command from a script stays the script's however it runs (deferred,
   bound to a key, from a file of commands): it may not manage modules or the
   catalog (`xms_install`, `xms_disable`, `xms_catalog`, ...), carry a line break

@@ -6,107 +6,67 @@
 #include "Platform/File.h"
 
 #include <io.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <share.h>
 
 // The bytes of a file and their number; null when it cannot be opened.
 void* FileDownload(pcstr name, size_t& size);
 
+// Written as it comes. A write that fails ends the file: the rest is dropped, valid() says so, and FS.w_close() logs it.
 class CFileWriter final : public IWriter
 {
-private:
-    FILE* hf;
+    FILE* m_file;
+
+    void check(const bool done)
+    {
+        if (!done)
+        {
+            fclose(m_file);
+            m_file = nullptr;
+        }
+    }
 
 public:
-    CFileWriter(const char* name, bool exclusive)
+    explicit CFileWriter(pcstr name)
     {
         R_ASSERT(name && name[0]);
         fName = name;
-        VerifyPath(fName.c_str());
-        pstr conv_fn = xr_strdup(name);
-        convert_path_separators(conv_fn);
-        if (exclusive)
+        VerifyPath(name);
+        // (Not inherited: a program the engine starts and that outlives it would keep the file.)
+        m_file = fopen(name, "wbN");
+        if (!m_file)
         {
-            // Not inherited: a child the engine starts (the NGX driver updater outlives the game) would keep
-            // the log and every open file locked after the engine exits.
-            const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY | _O_NOINHERIT, SH_DENYWR);
-            if (handle == -1)
-            {
-                string1024 error;
-                xr_strerror(errno, error, sizeof(error));
-                Msg("! Can't create file: '%s'. Error: '%s'.", conv_fn, error);
-            }
-            hf = _fdopen(handle, "wb");
+            string1024 error;
+            xr_strerror(errno, error, sizeof(error));
+            Msg("! Can't write file: '%s'. Error: '%s'.", name, error);
         }
-        else
-        {
-            hf = fopen(conv_fn, "wbN");
-            if (!hf)
-            {
-                string1024 error;
-                xr_strerror(errno, error, sizeof(error));
-                Msg("! Can't write file: '%s'. Error: '%s'.", conv_fn, error);
-            }
-        }
-        xr_free(conv_fn);
     }
-
     ~CFileWriter() override
     {
-        if (hf)
-        {
-            fclose(hf);
-            // release RO attrib
-            u32 dwAttr = GetFileAttributes(fName.c_str());
-            if ((dwAttr != u32(-1)) && (dwAttr & FILE_ATTRIBUTE_READONLY))
-            {
-                dwAttr &= ~FILE_ATTRIBUTE_READONLY;
-                SetFileAttributes(fName.c_str(), dwAttr);
-            }
-        }
+        if (m_file)
+            fclose(m_file);
     }
-    // kernel
-    void w(const void* _ptr, size_t count) override
-    {
-        if ((nullptr != hf) && (0 != count))
-        {
-            const size_t mb_sz = 0x1000000; // 2 MB
-            u8* ptr = (u8*)_ptr;
-            size_t req_size;
-            for (req_size = count; req_size > mb_sz; req_size -= mb_sz, ptr += mb_sz)
-            {
-                size_t W = fwrite(ptr, mb_sz, 1, hf);
-                string1024 error;
-                xr_strerror(errno, error, sizeof(error));
-                R_ASSERT3(W == 1, "Can't write mem block to file. Disk maybe full.", error);
-            }
-            if (req_size)
-            {
-                size_t W = fwrite(ptr, req_size, 1, hf);
-                string1024 error;
-                xr_strerror(errno, error, sizeof(error));
-                R_ASSERT3(W == 1, "Can't write mem block to file. Disk maybe full.", error);
-            }
-        }
-    };
 
-    void seek(size_t pos) override
+    void w(const void* data, const size_t count) override
     {
-        if (hf)
-            fseek(hf, pos, SEEK_SET);
-    };
-    size_t tell() override { return (nullptr != hf) ? ftell(hf) : 0; };
-    bool valid() override { return (nullptr != hf); }
-
+        if (m_file && count)
+            check(fwrite(data, 1, count, m_file) == count);
+    }
+    void seek(const size_t pos) override
+    {
+        if (m_file)
+            check(!_fseeki64(m_file, static_cast<s64>(pos), SEEK_SET));
+    }
+    size_t tell() override { return m_file ? static_cast<size_t>(_ftelli64(m_file)) : 0; }
+    bool valid() override
+    {
+        if (m_file)
+            check(!fflush(m_file));
+        return m_file;
+    }
     void flush() override
     {
-        if (hf)
-        {
-            fflush(hf);
-            _commit(_fileno(hf));
-        }
-    };
+        if (m_file)
+            check(!fflush(m_file) && !_commit(_fileno(m_file)));
+    }
 };
 
 // It automatically frees memory after destruction

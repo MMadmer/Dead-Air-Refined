@@ -185,6 +185,8 @@ target_sources_grouped(
     log.h
     NET_utils.cpp
     net_utils.h
+    SettingsFile.cpp
+    SettingsFile.h
     xr_ini.cpp
     xr_ini.h
 )

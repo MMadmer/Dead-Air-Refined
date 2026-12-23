@@ -455,19 +455,10 @@ void publish(const xr_string& relative, const xr_string& text, u16 layer)
 {
     Published& state = published();
     const xr_string path = state.root + relative;
-    for (size_t slash = path.find('\\', 3); slash != xr_string::npos; slash = path.find('\\', slash + 1))
-        CreateDirectoryA(path.substr(0, slash).c_str(), nullptr);
-    xr_string now;
-    if (!read_file(path.c_str(), now) || now != text)
+    if (const std::error_code error = Platform::replace_file(path.c_str(), Platform::bytes_of(text), false))
     {
-        FILE* f = fopen(path.c_str(), "wb");
-        if (!f)
-        {
-            Msg("! XMS: cannot write %s", path.c_str());
-            return;
-        }
-        fwrite(text.data(), 1, text.size(), f);
-        fclose(f);
+        Msg("! XMS: cannot write %s: %s", path.c_str(), xrDebug::ErrorToString(error.value()));
+        return;
     }
     state.wanted.insert(lowered(path));
     if (!MountFile(relative.c_str(), path.c_str(), layer))

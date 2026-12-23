@@ -173,29 +173,6 @@ bool read_file(const xr_string& path, size_t limit, xr_string& out)
     return ok;
 }
 
-// Written beside and moved over, so a crash leaves the old file or the new one.
-bool write_file(const xr_string& path, std::string_view data)
-{
-    // Every folder on the way: a clean installation has no modules\ yet, and the catalog was refused there.
-    for (size_t slash = path.find_first_of("\\/"); slash != xr_string::npos; slash = path.find_first_of("\\/", slash + 1))
-        if (slash)
-            CreateDirectoryA(path.substr(0, slash).c_str(), nullptr);
-    const xr_string temporary = path + ".tmp";
-    const HANDLE file = CreateFileA(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-    DWORD written = 0;
-    const bool ok = data.empty() || (WriteFile(file, data.data(), DWORD(data.size()), &written, nullptr) && written == data.size());
-    FlushFileBuffers(file);
-    CloseHandle(file);
-    if (!ok || !MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-    {
-        DeleteFileA(temporary.c_str());
-        return false;
-    }
-    return true;
-}
-
 // ---- state -----------------------------------------------------------------------------------
 
 struct CatalogState
@@ -234,7 +211,7 @@ void save_state_locked(CatalogState& s)
     text += "\n[installed]\n";
     for (const auto& [id, date] : s.installed)
         text += id + " = " + date + "\n";
-    if (!write_file(s.cacheRoot + "state.ltx", text))
+    if (Platform::replace_file((s.cacheRoot + "state.ltx").c_str(), Platform::bytes_of(text), true))
         Msg("! XMS catalog: could not write %sstate.ltx", s.cacheRoot.c_str());
 }
 
@@ -877,7 +854,7 @@ bool Accept(std::string_view verifiedText, const Index& index, xr_string& error)
     if (!s.current || index.serial > s.current->serial)
     {
         // A folder nobody may write costs the copy for the next start, not the catalog that has arrived.
-        if (!write_file(s.cacheRoot + "index.ltx", verifiedText))
+        if (Platform::replace_file((s.cacheRoot + "index.ltx").c_str(), Platform::bytes_of(verifiedText), true))
             Msg("! XMS catalog: could not write %sindex.ltx (error %lu)", s.cacheRoot.c_str(), GetLastError());
         s.serial = index.serial;
         save_state_locked(s);
@@ -1090,7 +1067,7 @@ bool Allow(pcstr path, Access access, xr_string& why)
         }
     const size_t slash = real.find_last_of('\\');
     const std::string_view name = std::string_view(real).substr(slash == xr_string::npos ? 0 : slash + 1);
-    if (name == "fsgame.ltx" || name == "user.ltx")
+    if (name == "fsgame.ltx" || name == "user.ltx" || name == "user.ltx.bak")
     {
         why = "the game's start-up configuration is not writable";
         return false;

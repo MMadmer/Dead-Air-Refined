@@ -1209,21 +1209,7 @@ IWriter* CLocatorAPI::w_open(pcstr path, pcstr _fname)
         update_path(fname, path, fname);
     if (xms_deny_write(fname))
         return nullptr;
-    CFileWriter* W = xr_new<CFileWriter>(fname, false);
-    return W;
-}
-
-IWriter* CLocatorAPI::w_open_ex(pcstr path, pcstr _fname)
-{
-    string_path fname;
-    xr_strcpy(fname, _fname);
-    xr_fs_strlwr(fname); //,".$");
-
-    if (path && path[0])
-        update_path(fname, path, fname);
-    if (xms_deny_write(fname))
-        return nullptr;
-    CFileWriter* W = xr_new<CFileWriter>(fname, true);
+    CFileWriter* W = xr_new<CFileWriter>(fname);
     return W;
 }
 
@@ -1234,13 +1220,12 @@ void CLocatorAPI::w_close(IWriter*& S)
         R_ASSERT(S->fName.size());
         string_path fname;
         xr_strcpy(fname, sizeof fname, S->fName.c_str());
-        bool bReg = S->valid();
+        const bool whole = S->valid();
         xr_delete(S);
-
-        if (bReg)
-        {
+        if (whole)
             RegisterExternal(fname);
-        }
+        else
+            Msg("! '%s' is not written whole", fname);
     }
 }
 
@@ -1251,7 +1236,7 @@ bool CLocatorAPI::replace_file(pcstr path, const void* data, size_t size, bool d
     xr_fs_strlwr(name);
     if (xms_deny_write(name))
         return false;
-    if (const std::error_code error = Platform::replace_file(name, data, size, durable))
+    if (const std::error_code error = Platform::replace_file(name, Platform::bytes_of(data, size), durable))
     {
         Msg("! '%s' is not written: %s", name, xrDebug::ErrorToString(error.value()));
         return false;
@@ -1318,16 +1303,10 @@ void CLocatorAPI::file_copy(pcstr src, pcstr dest)
 {
     if (exist(src))
     {
-        IReader* S = r_open(src);
-        if (S)
+        if (IReader* source = r_open(src))
         {
-            IWriter* D = w_open(dest);
-            if (D)
-            {
-                D->w(S->pointer(), S->length());
-                w_close(D);
-            }
-            r_close(S);
+            replace_file(dest, source->begin(), source->length(), false);
+            r_close(source);
         }
     }
 }

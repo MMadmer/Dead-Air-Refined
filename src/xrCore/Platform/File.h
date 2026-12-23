@@ -5,7 +5,9 @@
 
 #include "xrCore/xr_types.h"
 
+#include <filesystem>
 #include <optional>
+#include <span>
 #include <system_error>
 #include <utility>
 
@@ -51,8 +53,25 @@ private:
     bool m_open{};
 };
 
-// Puts a file of these bytes in the place of `path` in one step, making the folders on the way: a reader finds the file
-// of before or the new one, never a part. A file that holds these bytes already is not touched. With `durable` the bytes
-// are on the disk before the name is theirs, so a power cut keeps the promise too.
-[[nodiscard]] std::error_code replace_file(pcstr path, const void* data, size_t size, bool durable);
+using Bytes = std::span<const u8>;
+
+[[nodiscard]] inline Bytes bytes_of(const void* data, size_t size) { return { static_cast<const u8*>(data), size }; }
+[[nodiscard]] inline Bytes bytes_of(const auto& values)
+{
+    return bytes_of(std::data(values), std::size(values) * sizeof(*std::data(values)));
+}
+
+// Puts a file of these bytes, one part after another, in the place of `path` in one step, making the folders on the way:
+// a reader finds the file of before or the new one, never a part. A file that holds these bytes already is not touched.
+// With `durable` the bytes are on the disk before the name is theirs, so a power cut keeps the promise too.
+// (A file that another program holds and lets nobody rename over is written where it lies.)
+[[nodiscard]] std::error_code replace_file(const std::filesystem::path& path, std::span<const Bytes> parts, bool durable);
+[[nodiscard]] std::error_code replace_file(pcstr path, std::span<const Bytes> parts, bool durable);
+[[nodiscard]] inline std::error_code replace_file(const auto& path, Bytes bytes, bool durable)
+{
+    return replace_file(path, std::span(&bytes, 1), durable);
+}
+
+// Asks the system to put a written file on the disk now. A thread of its own waits for the disk, the caller does not.
+void flush_behind(pcstr path);
 } // namespace Platform

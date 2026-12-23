@@ -162,8 +162,6 @@ public:
 
     IWriter* w_open(pcstr initial, pcstr N);
     IWriter* w_open(pcstr N) { return w_open(nullptr, N); }
-    IWriter* w_open_ex(pcstr initial, pcstr N);
-    IWriter* w_open_ex(pcstr N) { return w_open_ex(nullptr, N); }
     void w_close(IWriter*& S);
     // Puts a file of these bytes in the place of `path` in one step (Platform::replace_file): what a small file the
     // engine keeps is written with. The log says why when it could not.

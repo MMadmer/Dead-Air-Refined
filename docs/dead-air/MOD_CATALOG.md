@@ -524,8 +524,8 @@ refused outright.
 
 - **Read**: inside the game folder or the player's data folder (`$app_data_root$`).
 - **Write** (create, change, rename, delete, make or remove a folder): inside those two
-  folders, except `modules\`, `mods\`, `gamedata\scripts\`, `fsgame.ltx`, `user.ltx` and
-  any `desktop.ini` (Explorer reads it when the folder is opened, network icon paths
+  folders, except `modules\`, `mods\`, `gamedata\scripts\`, `fsgame.ltx`, `user.ltx`,
+  its copy `user.ltx.bak` and any `desktop.ini` (Explorer reads it when the folder is opened, network icon paths
   included), and only files with no extension or one of
   `txt log ltx xml json csv ini cfg dat sav scop scoc scov tmp bak md`.
 

@@ -501,16 +501,8 @@ void CStringTable::SaveCache(pcstr cachePath, u32 signature, const STRING_TABLE_
     writer.w_u32(contentCrc);
     writer.w(payload.pointer(), payload.size());
 
-    xr_string temporaryPath = cachePath;
-    temporaryPath += ".tmp";
-    if (writer.save_to(temporaryPath.c_str()))
-    {
-        FS.file_rename(temporaryPath.c_str(), cachePath, true);
-    }
-    else
-    {
+    if (!writer.save_to(cachePath))
         Msg("! StringTable: failed to update cache [%s]", cachePath);
-    }
 }
 
 void CStringTable::ReloadLanguage()

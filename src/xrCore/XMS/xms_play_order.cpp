@@ -85,24 +85,18 @@ void read_places()
     }
 }
 
-// Written whole after every pick: a handful of lines, once a track.
+// After every pick: a handful of lines, once a track.
 void write_places()
 {
-    string_path temp;
-    xr_sprintf(temp, "%s.new", s_file);
-    FILE* f = fopen(temp, "wb");
-    if (!f)
-        return;
+    std::string text;
     for (const auto& [key, p] : s_places)
     {
-        fprintf(f, "%s|%s", key.c_str(), p.last.c_str());
+        text.append(key).append("|").append(p.last);
         for (const xr_string& name : p.played)
-            fprintf(f, "|%s", name.c_str());
-        fputc('\n', f);
+            text.append("|").append(name);
+        text += '\n';
     }
-    const bool written = 0 == fclose(f);
-    if (!written || !MoveFileExA(temp, s_file, MOVEFILE_REPLACE_EXISTING))
-        DeleteFileA(temp);
+    (void)Platform::replace_file(s_file, Platform::bytes_of(text), false);
 }
 
 bool plain(const xr_string& name) { return !name.empty() && name.find_first_of("|\r\n") == xr_string::npos; }

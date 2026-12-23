@@ -110,6 +110,12 @@ creature) that says where the muzzle is, how it moves and who answers for the sh
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
+- A file the engine writes for itself is written whole or not at all: `Platform::replace_file`, or `FS.replace_file`
+  where the module guard and the file index have to know. Whoever reads finds the file of before or the new one, a file
+  with the same bytes is not touched, and a failure is in the log. Bytes that must outlive a power cut are written
+  `durable` on a thread that may wait; the game thread uses `Platform::flush_behind`. The player's settings go through
+  `SettingsFile`, which keeps the file of before as `<name>.bak`. `FS.w_open` is for what grows as it is written: logs,
+  demo records, dumps.
 
 ## 7. Proof
 
