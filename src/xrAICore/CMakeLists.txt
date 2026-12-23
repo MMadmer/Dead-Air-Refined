@@ -98,6 +98,8 @@ target_sources_grouped(
     Navigation/level_graph_manager.h
     Navigation/level_graph_space.h
     Navigation/level_graph_terrain.cpp
+    Navigation/path_query_log.cpp
+    Navigation/path_query_log.h
     Navigation/level_graph_vertex.cpp
     Navigation/level_graph_vertex_inline.h
 )

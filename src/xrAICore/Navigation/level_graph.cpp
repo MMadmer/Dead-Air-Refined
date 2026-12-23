@@ -8,6 +8,7 @@
 
 #include "pch.hpp"
 #include "level_graph.h"
+#include "path_query_log.h"
 #include "xrEngine/profiler.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
@@ -200,6 +201,7 @@ void CLevelGraph::xms_collect_aimap_overlays(pcstr level_ai_path, xr_vector<u8>&
 
 CLevelGraph::~CLevelGraph()
 {
+    PathQueryLog::stop();
     xr_delete(m_nodes);
     FS.r_close(m_reader);
 }

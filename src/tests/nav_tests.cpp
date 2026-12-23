@@ -11,6 +11,7 @@
 
 #include "xrGame/detail_path_manager.h"
 
+#include <atomic>
 #include <format>
 #include <memory>
 #include <thread>
@@ -532,6 +533,94 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
     CHECK(find(away, foot, 0, path) && path == plain);
     graph.set_links({});
     CHECK(graph.links().empty() && !find(away, aloft, ~0u, path));
+}
+
+// What a log holds is asked again with the same answers, on one worker and on all of them at once.
+TEST(nav, a_saved_log_of_paths_is_answered_the_same)
+{
+    tests::start_file_system();
+    nav::make_level("path_log", 160, .1f, 7);
+    nav::Level* level = nav::open_level("path_log");
+    if (!level)
+        return;
+    const CLevelGraph& graph = level->graph();
+    xr_vector<bool>& open = graph.access_mask();
+    tests::Random random{19};
+    PathQueryLog::start("path_log");
+    xr_vector<u32> path;
+    for (int i = 0; i < 200; ++i)
+    {
+        // Every other search has a disk of the level closed to it.
+        const Fvector middle = graph.vertex_position(random.below(graph.header().vertex_count()));
+        const auto close = [&](bool state) {
+            for (u32 id = 0; id < graph.header().vertex_count(); ++id)
+                if (graph.vertex_position(id).distance_to_xz_sqr(middle) < 100.f)
+                    open[id] = state;
+        };
+        if (i % 2)
+            close(false);
+        const nav::Query query{random.below(graph.header().vertex_count()), random.below(graph.header().vertex_count())};
+        level->search(query, path);
+        if (i % 2)
+            close(true);
+    }
+    PathQueryLog::stop();
+    CHECK(!PathQueryLog::is_on());
+
+    string_path file;
+    FS.update_path(file, "$logs$", "path_queries_path_log.bin");
+    nav::QueryLog log;
+    CHECK(log.load(file));
+    CHECK(log.level == "path_log" && log.vertex_count == graph.header().vertex_count() && log.queries.size() == 200);
+    CHECK(log.closed.size() > 50 && std::ranges::count(log.queries, 0u, &PathQueryLog::Query::path) < 180);
+    std::atomic<u32> other{0};
+    const auto ask = [&](size_t i) { other += log.ask(graph, log.queries[i]) != log.queries[i].path; };
+    for (size_t i = 0; i < log.queries.size(); ++i)
+        ask(i);
+    CHECK(!other, "%u other answers", other.load());
+    TaskScheduler->ForEachIndex(log.queries.size(), ask);
+    CHECK(!other, "%u other answers with the workers", other.load());
+}
+
+TEST(nav_bench, replay)
+{
+    if (!tests::path_log())
+        return tests::skip("needs --path-log");
+    if (!tests::mount_game())
+        return;
+    nav::QueryLog log;
+    CHECK(log.load(tests::path_log()), "%s is no log of paths", tests::path_log());
+    nav::Level* level = log.queries.empty() ? nullptr : nav::open_level(log.level.c_str());
+    if (!level)
+        return;
+    if (level->graph().header().vertex_count() != log.vertex_count)
+        return tests::skip("the log is of another level.ai: of another version, or with nodes of a module");
+    std::erase_if(log.queries, [&](const PathQueryLog::Query& query) { return !log.known(query); });
+    const size_t count = log.queries.size();
+    std::vector<float> times(count);
+    std::atomic<u32> other{0};
+    const auto ask = [&](size_t i) {
+        const tests::Stopwatch watch;
+        other += log.ask(level->graph(), log.queries[i]) != log.queries[i].path;
+        times[i] = float(watch.ms() * 1000.);
+    };
+    const auto report = [&](const char* who, auto&& run) {
+        other = 0;
+        const tests::Stopwatch watch;
+        run();
+        const double all = watch.ms();
+        std::ranges::sort(times);
+        printf("    %-22s %zu queries, %s: %.1f ms, p50 %.1f  p90 %.1f  p99 %.1f us\n", log.level.c_str(), count, who, all, times[count / 2],
+            times[count * 9 / 10], times[count * 99 / 100]);
+        CHECK(!other, "%u of %zu answers are not the recorded ones, %s", other.load(), count, who);
+    };
+    if (!count)
+        return;
+    report("one thread", [&] {
+        for (size_t i = 0; i < count; ++i)
+            ask(i);
+    });
+    report("all workers", [&] { TaskScheduler->ForEachIndex(count, ask); });
 }
 
 TEST(nav_bench, lookups_paths_and_covers)

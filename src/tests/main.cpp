@@ -3,7 +3,7 @@
 //
 // GrizzlyTests: the engine's own objects under test, without a window, a renderer or a game.
 //
-//     GrizzlyTests [--list] [--game <folder>] [--record] [suite | suite.test | suite*] ...
+//     GrizzlyTests [--list] [--game <folder>] [--path-log <file>] [--record] [suite | suite.test | suite*] ...
 #include "xrCore/xrCore.h"
 
 #include "check.h"
@@ -26,7 +26,7 @@ namespace
 Test* g_first;
 std::atomic<int> g_failures{0};
 const char* g_skipped;
-std::string g_game;
+std::string g_game, g_path_log;
 bool g_record;
 bool g_scratch, g_file_system;
 } // namespace
@@ -53,6 +53,7 @@ void fail(const char* file, int line, const char* expression, const char* format
 
 void skip(const char* reason) { g_skipped = reason; }
 const char* game_folder() { return g_game.empty() ? nullptr : g_game.c_str(); }
+const char* path_log() { return g_path_log.empty() ? nullptr : g_path_log.c_str(); }
 std::string golden_folder() { return GRIZZLY_TESTS_FOLDER "/golden"; }
 bool recording() { return g_record; }
 
@@ -150,6 +151,8 @@ static int run(int argc, char** argv)
             g_record = true;
         else if (a == "--game" && i + 1 < argc)
             g_game = argv[++i];
+        else if (a == "--path-log" && i + 1 < argc)
+            g_path_log = argv[++i];
         else
             asked.push_back(a);
     }

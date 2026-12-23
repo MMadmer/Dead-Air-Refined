@@ -11,6 +11,7 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/graph_engine.h"
+#include "xrAICore/Navigation/path_query_log.h"
 #include "xrCDB/xrCDB.h"
 #include "xrCDB/Frustum.h"
 #include "xrEngine/device.h"
@@ -309,7 +310,67 @@ public:
 
         Msg("~ [optbench] path searches=%u time=%.3f ms rate=%.1f/s found=%llu nodes=%llu length=%.4f", count,
             seconds * 1000.f, seconds > 0.f ? float(count) / seconds : 0.f, found, path_nodes, length_sum);
+        far_paths(graph, count / 4);
         Msg("~ [optbench] path done");
+    }
+
+private:
+    // The searches above are cut short to be alike; these are what a creature's far way costs: 80 to 600 m, under the
+    // game's own limit of visited nodes.
+    static void far_paths(const CLevelGraph& graph, u32 count)
+    {
+        const u32 vertices = graph.header().vertex_count();
+        const SBaseParameters<float, u32, u32> parameters;
+        bench_rng rng(0x5eed0102);
+        xr_vector<u32> path;
+        xr_vector<float> times;
+        u64 visited = 0, path_nodes = 0;
+        u32 found = 0, given_up = 0;
+        for (u32 tries = 0; times.size() < count && tries < count * 60; ++tries)
+        {
+            const u32 from = rng.next() % vertices;
+            const u32 to = rng.next() % vertices;
+            if (const float distance = graph.vertex_position(from).distance_to(graph.vertex_position(to)); distance < 80.f || distance > 600.f)
+                continue;
+            path.clear();
+            CTimer timer;
+            timer.Start();
+            const bool ok = ai().graph_engine().search(graph, from, to, &path, parameters);
+            times.push_back(timer.GetElapsed_sec() * 1000.f);
+            const u32 nodes = ai().graph_engine().algorithm().data_storage().get_visited_node_count();
+            visited += nodes;
+            found += ok;
+            given_up += !ok && nodes >= parameters.max_visited_node_count;
+            path_nodes += path.size();
+        }
+        if (times.empty())
+        {
+            Msg("~ [optbench] far searches=0");
+            return;
+        }
+        std::ranges::sort(times);
+        const auto share = [&](size_t part) { return times[times.size() * part / 100]; };
+        Msg("~ [optbench] far searches=%zu p50=%.3f p90=%.3f p99=%.3f ms found=%u given_up=%u visited=%llu nodes=%llu", times.size(), share(50),
+            share(90), share(99), found, given_up, visited, path_nodes);
+    }
+};
+
+class CCC_PathLog : public IConsole_Command
+{
+public:
+    CCC_PathLog(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        if (!g_pGameLevel || !ai().get_level_graph())
+            Msg("! [path log] there is no level");
+        else if (PathQueryLog::is_on())
+            PathQueryLog::stop();
+        else
+        {
+            PathQueryLog::start(Level().name().c_str());
+            Msg("* [path log] on: the same command saves it");
+        }
     }
 };
 } // namespace
@@ -318,5 +379,6 @@ void da_opt_bench_register()
 {
     CMD1(CCC_BenchCDB, "dar_bench_cdb");
     CMD1(CCC_BenchPath, "dar_bench_path");
+    CMD1(CCC_PathLog, "dar_path_log");
     CMD1(CCC_BenchFrame, "dar_bench_frame");
 }

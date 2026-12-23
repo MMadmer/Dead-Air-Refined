@@ -18,6 +18,7 @@
 
 #include <format>
 #include <fstream>
+#include <map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -113,6 +114,60 @@ public:
     {
         const SBaseParameters<float, u32, u32> parameters;
         return graph_engine().search(graph(), query.from, query.to, &path, parameters);
+    }
+};
+
+// The queries a log of a game holds (path_query_log.h).
+struct QueryLog
+{
+    std::string level;
+    u32 vertex_count{};
+    std::vector<PathQueryLog::Query> queries;
+    std::map<u32, xr_vector<u32>> closed;
+
+    bool load(const std::string& path)
+    {
+        std::ifstream file(path, std::ios::binary);
+        PathQueryLog::Header header{};
+        const auto read = [&](void* data, size_t size) { return bool(file.read(static_cast<char*>(data), std::streamsize(size))); };
+        if (!read(&header, sizeof(header)) || header.magic != header.Magic || header.version != header.Version || header.queries > PathQueryLog::Capacity)
+            return false;
+        level = header.level;
+        vertex_count = header.vertex_count;
+        queries.resize(header.queries);
+        if (!read(queries.data(), queries.size() * sizeof(queries[0])))
+            return false;
+        for (u32 i = 0; i < header.closed_sets; ++i)
+        {
+            u32 set[2]; // its hash, its size
+            if (!read(set, sizeof(set)) || set[1] > vertex_count)
+                return false;
+            xr_vector<u32>& ids = closed[set[0]];
+            ids.resize(set[1]);
+            if (!read(ids.data(), ids.size() * sizeof(u32)))
+                return false;
+        }
+        return true;
+    }
+    // A set the log had no room for makes its queries nobody's.
+    bool known(const PathQueryLog::Query& query) const { return !query.closed || closed.contains(query.closed); }
+
+    // The hash of today's answer, on the engine and the mask of the calling worker.
+    u32 ask(const CLevelGraph& graph, const PathQueryLog::Query& query) const
+    {
+        static const xr_vector<u32> none;
+        const xr_vector<u32>& shut = query.closed ? closed.at(query.closed) : none;
+        xr_vector<bool>& open = graph.access_mask();
+        for (const u32 id : shut)
+            open[id] = false;
+        xr_vector<u32> path;
+        GraphEngineSpace::CLinkedPathParameters parameters(query.links);
+        parameters.max_range = query.range;
+        parameters.max_visited_node_count = query.visited_limit;
+        const bool found = ai().graph_engine().search(graph, query.start, query.goal, &path, parameters);
+        for (const u32 id : shut)
+            open[id] = true;
+        return found ? PathQueryLog::hash_of(path) : 0;
     }
 };
 

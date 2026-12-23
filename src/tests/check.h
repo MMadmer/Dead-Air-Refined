@@ -36,6 +36,8 @@ void skip(const char* reason);
 
 // The folder given by --game, or null; the folder src/tests/golden; whether --record was given.
 const char* game_folder();
+// The file given by --path-log: the paths a game asked for (path_query_log.h).
+const char* path_log();
 std::string golden_folder();
 bool recording();
 // A folder of this run alone, removed when the run ends.
