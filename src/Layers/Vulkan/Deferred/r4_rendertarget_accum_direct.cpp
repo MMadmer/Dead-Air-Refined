@@ -435,10 +435,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
         // The sunlit air, once every cascade is in its slice (r4_rendertarget_phase_froxels.cpp).
         if (sub_phase == SE_SUN_FAR)
-        {
-            da_vrs_scope vrs(cmd_list, VrsPass::SunVolumetric);
-            phase_froxels(cmd_list);
-        }
+            phase_froxel_air(cmd_list, false);
     }
 }
 
