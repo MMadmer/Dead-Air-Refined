@@ -18,7 +18,7 @@ CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/)
     m_opt_backup_value = nullptr;
     m_action = nullptr;
     UI().Focus().RegisterFocusable(this);
-    pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_NORMAL);
+    pInput->RegisterKeyMapChangeWatcher(this);
 }
 
 CUIEditKeyBind::~CUIEditKeyBind()

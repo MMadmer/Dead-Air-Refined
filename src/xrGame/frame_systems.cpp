@@ -1,0 +1,101 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "frame_systems.h"
+
+#include "GamePersistent.h"
+#include "HUDManager.h"
+#include "Level.h"
+#include "MainMenu.h"
+#include "da_opt_bench.h"
+
+#include "xrEngine/EngineAPI.h"
+#include "xrPhysics/IPHWorld.h"
+
+namespace GameFrame
+{
+WorkQueue offline_life{WorkQueue::Order::OneByOne};
+WorkQueue sight{WorkQueue::Order::OneByOne};
+WorkQueue creatures{WorkQueue::Order::ByKey};
+WorkQueue map{WorkQueue::Order::OneByOne};
+WorkQueue bullets{WorkQueue::Order::OneByOne};
+WorkQueue level_sounds{WorkQueue::Order::OneByOne};
+
+CallList<pureFrame> windows;
+
+namespace
+{
+using namespace xray::frame;
+
+void run_ambience()
+{
+    if (g_pGameLevel && g_pGameLevel->bReady)
+        GamePersistent().UpdateAmbience();
+}
+
+void run_physics()
+{
+    if (physics_world())
+        physics_world()->OnFrame();
+}
+
+void run_main_menu()
+{
+    if (CMainMenu* menu = MainMenu())
+        menu->OnFrame();
+}
+
+void run_game_interface()
+{
+    if (g_pGameLevel && g_pGameLevel->pHUD)
+        HUD().UpdateGameUI();
+}
+
+void run_network()
+{
+    if (g_pGameLevel && !Device.Paused())
+        g_pGameLevel->net_Update();
+}
+
+constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carried | Data::Poses | Data::Minds | Data::Bullets |
+    Data::Map | Data::Sounds | Data::Windows;
+
+constexpr System game_systems[]{
+    {"ambience", Phase::Schedule, &run_ambience, Data::Clock | Data::Objects | Data::View, Data::Weather | Data::Sounds | Data::Picture,
+        "scheduler"},
+
+    {"physics", Phase::Physics, &run_physics, Data::Clock, Data::Bodies | Data::Objects | Data::Poses | Data::Sounds | Data::Picture},
+
+    {"main menu", Phase::Interface, &run_main_menu, Data::Clock | Data::Devices, rules | Data::View | Data::Picture},
+    {"game interface", Phase::Interface, &run_game_interface, Data::Clock | Data::Devices, rules},
+    {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
+
+    {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
+    {"sight", Phase::Beside, [] { sight.run(); }, Data::Clock | Data::Weather | Data::Objects, Data::Poses | Data::Minds},
+    {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects,
+        Data::Carried | Data::Poses | Data::Minds | Data::Sounds},
+    {"map", Phase::Beside, [] { map.run(); }, Data::Clock | Data::Offline | Data::Objects, Data::Map},
+    {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects, Data::Bullets | Data::Poses | Data::Sounds},
+    {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::View, Data::Sounds},
+    {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
+
+    {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
+};
+
+constexpr pcstr poses_locked = "whoever asks first computes the bones of a model, under the one lock of the skeletons";
+
+constexpr Overlap game_overlaps[]{
+    {"picture", "sight", Data::Poses, poses_locked},
+    {"picture", "creatures", Data::Poses, poses_locked},
+    {"picture", "bullets", Data::Poses, poses_locked},
+    {"picture", "creatures", Data::Carried,
+        "the hands change what an item does; its place is computed once a frame from the same bones, for the picture and for a shot"},
+};
+} // namespace
+} // namespace GameFrame
+
+namespace xrGame
+{
+xray::frame::Table FrameTable() { return {GameFrame::game_systems, GameFrame::game_overlaps}; }
+} // namespace xrGame

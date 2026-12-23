@@ -15,15 +15,10 @@ void CRenderDevice::Destroy()
     GEnv.Render->OnDeviceDestroy(false);
     Memory.mem_compact();
     GEnv.Render->Destroy();
-    seqRender.Clear();
+    overlays.Clear();
     seqAppActivate.Clear();
     seqAppDeactivate.Clear();
-    seqAppEnd.Clear();
-    seqFrame.Clear();
-    seqFrameMT.Clear();
     seqDeviceReset.Clear();
-    seqParallel.clear();
-    seqParallelProcessing.clear();
     xr_delete(Statistic);
 
     SDL_DestroyWindow(m_sdlWnd);

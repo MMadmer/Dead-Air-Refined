@@ -33,7 +33,6 @@ public:
 };
 
 class ide final :
-    public pureFrame,
     public pureAppActivate,
     public pureAppDeactivate,
     public IInputReceiver
@@ -69,7 +68,7 @@ public:
 
 public:
     // Interface implementations
-    void OnFrame() override;
+    void OnFrame();
 
     void OnAppActivate() override;
     void OnAppDeactivate() override;

@@ -140,7 +140,11 @@ bool CSheduler::internal_Unregister(ISheduled* object, bool realTime, bool warn_
         {
             if (ItemsRT[i].Object == object)
             {
-                ItemsRT.erase(ItemsRT.begin() + i);
+                // the walk of the update goes on over the list: it drops the emptied entries when it is through
+                if (m_processing_now)
+                    ItemsRT[i].Object = nullptr;
+                else
+                    ItemsRT.erase(ItemsRT.begin() + i);
                 return true;
             }
         }
@@ -207,6 +211,7 @@ bool CSheduler::Registered(ISheduled* object) const
         }
     }
 
+    ScopeLock lock{ &registration_lock };
     for (const auto& it : Registration)
     {
         if (it.Object == object)
@@ -266,22 +271,6 @@ void CSheduler::Unregister(ISheduled* A)
 
     ScopeLock lock{ &registration_lock };
     Registration.push_back(R);
-}
-
-void CSheduler::EnsureOrder(ISheduled* Before, ISheduled* After)
-{
-    VERIFY(Before->GetSchedulerData().b_RT && After->GetSchedulerData().b_RT);
-
-    for (u32 i = 0; i < ItemsRT.size(); i++)
-    {
-        if (ItemsRT[i].Object == After)
-        {
-            Item A = ItemsRT[i];
-            ItemsRT.erase(ItemsRT.begin() + i);
-            ItemsRT.push_back(A);
-            return;
-        }
-    }
 }
 
 void CSheduler::Push(Item& item)
@@ -409,7 +398,9 @@ void CSheduler::Update()
     const u32 dwTime = Device.dwTimeGlobal;
     for (auto& item : ItemsRT)
     {
-        R_ASSERT(item.Object);
+        // an update may unregister any object of the list, itself too: its entry is emptied and stays
+        if (!item.Object)
+            continue;
         if (!item.Object->shedule_Needed())
         {
             item.dwTimeOfLastExecute = dwTime;
@@ -433,6 +424,7 @@ void CSheduler::Update()
     stats.Load = psShedulerCurrent;
 
     // Finalize
+    std::erase_if(ItemsRT, [](const Item& item) { return !item.Object; });
     isSheduleInProgress = false;
     internal_Registration();
     stats.Update.End();

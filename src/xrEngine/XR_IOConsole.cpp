@@ -140,9 +140,6 @@ void CConsole::OnFrame()
         update_tips();
     }
 
-    if (!bVisible)
-        return;
-
     if (!Device.editor().IsActiveState())
     {
         Device.editor().UpdateTextInput();
@@ -516,7 +513,6 @@ void CConsole::Show()
 
     if (!Device.editor().IsActiveState())
         IR_Capture();
-    Device.seqFrame.Add(this);
 }
 
 extern CInput* pInput;
@@ -530,7 +526,6 @@ void CConsole::Hide()
     reset_selected_tip();
     update_tips();
 
-    Device.seqFrame.Remove(this);
     IR_Release();
     if (!Device.editor().IsActiveState())
         Device.editor().UpdateTextInput(true);
