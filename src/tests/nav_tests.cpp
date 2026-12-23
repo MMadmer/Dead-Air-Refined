@@ -236,6 +236,51 @@ TEST(nav, detail_paths_that_may_back_are_as_recorded)
     });
 }
 
+// Of the ways a creature may take the quickest is chosen, whatever order its velocities stand in: an end met walking
+// backwards says nothing of the ends tried after it.
+TEST(nav, the_order_of_velocities_changes_no_detail_path)
+{
+    using DetailPathManager::STravelPathPoint;
+    tests::start_file_system();
+    nav::make_level("velocities", 160, 0.f, 3);
+    nav::Level* level = nav::open_level("velocities");
+    if (!level)
+        return;
+    const CLevelGraph& graph = level->graph();
+    tests::Random random{13};
+    u32 built = 0, wrong = 0;
+    for (const nav::Query& query : level->queries({"5-40", 5.f, 40.f, 400}, 8))
+    {
+        xr_vector<u32> path;
+        const Fvector direction = Fvector().setHP(random(0.f, PI_MUL_2), 0.f), end = Fvector().setHP(random(0.f, PI_MUL_2), 0.f);
+        if (!level->search(query, path))
+            continue;
+        const auto build = [&](u32 stand, u32 walk, u32 back) {
+            DetailPath detail;
+            detail.add_velocity(stand, {0.f, PI_MUL_2});
+            detail.add_velocity(walk, {1.8f, PI_MUL_2 * .5f});
+            detail.add_velocity(back, {-1.6f, PI_MUL_2 * .4f});
+            detail.set_velocity_mask(stand | walk | back);
+            detail.set_desirable_mask(stand | walk | back);
+            detail.set_try_min_time(true);
+            detail.set_path_type(DetailPathManager::eDetailPathTypeSmooth);
+            detail.set_start_position(graph.vertex_position(path.front()));
+            detail.set_start_direction(direction);
+            detail.set_dest_position(graph.vertex_position(path.back()));
+            detail.set_use_dest_orientation(true);
+            detail.set_dest_direction(end);
+            detail.build_path(path, u32(path.size() - 1));
+            return detail.failed() ? xr_vector<STravelPathPoint>() : detail.path();
+        };
+        const xr_vector<STravelPathPoint> one = build(1, 2, 4), other = build(4, 2, 1);
+        built += !one.empty();
+        wrong += !std::ranges::equal(one, other, [](const STravelPathPoint& a, const STravelPathPoint& b) {
+            return a.vertex_id == b.vertex_id && a.position.similar(b.position);
+        });
+    }
+    CHECK(built > 100 && !wrong, "%u built, %u differ", built, wrong);
+}
+
 TEST(nav, covers_are_as_recorded)
 {
     over_levels("covers", [](nav::Level& level) {
