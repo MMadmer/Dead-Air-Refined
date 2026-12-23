@@ -42,12 +42,7 @@ struct R_statistics
     R_statistics_element s_details;
     R_statistics_element s_ui;
     R_statistics_element s_dynamic;
-    R_statistics_element s_dynamic_sw;
     R_statistics_element s_dynamic_inst;
-    R_statistics_element s_dynamic_1B;
-    R_statistics_element s_dynamic_2B;
-    R_statistics_element s_dynamic_3B;
-    R_statistics_element s_dynamic_4B;
 };
 
 #pragma warning(push)
@@ -443,8 +438,8 @@ public:
     ICF void Render(gvk::PrimitiveType T, u32 startV, u32 PC);
 
     // Native features.
-    // The per-instance stream in IA slot 1 (null unbinds): cached like slot 0, forgotten by Invalidate.
-    void set_InstanceStream(gvk::Buffer* buffer, u32 stride);
+    // The vertex stream in IA slot 1 (null unbinds): cached like slot 0, forgotten by Invalidate.
+    void set_SecondStream(gvk::Buffer* buffer, u32 stride);
     // maxCount indexed instanced triangle-list draws, 20-byte records of args from offset, with the
     // draw prologue of RenderInstanced.
     void RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount);
@@ -467,15 +462,7 @@ public:
     // The same with the group counts read from `args` at `offset` (three words).
     bool RenderMeshIndirect(gvk::Buffer* args, u32 offset);
 
-    ICF void submit()
-    {
-        VERIFY(context_id != CHW::IMM_CTX_ID);
-        gvk::CommandList* pCommandList{ nullptr };
-        CHK_DX(HW.get_context(context_id)->FinishCommandList(false, &pCommandList));
-        forget_pass();
-        HW.get_context(CHW::IMM_CTX_ID)->ExecuteCommandList(pCommandList, false);
-        _RELEASE(pCommandList);
-    }
+    ICF void submit() { execute(finish()); }
 
     // submit() in two halves: the thread that recorded the list closes it, the immediate context's thread executes it.
     ICF gvk::CommandList* finish()
@@ -487,14 +474,9 @@ public:
         return list;
     }
 
-    // A lost device finishes no list: there is nothing to execute then.
-    static ICF void execute(gvk::CommandList* list)
-    {
-        if (!list)
-            return;
-        HW.get_context(CHW::IMM_CTX_ID)->ExecuteCommandList(list, false);
-        list->Release();
-    }
+    // On the immediate context, behind the skinning of what the list draws (Skinning.h). A lost device finishes no list:
+    // there is nothing to execute then.
+    static void execute(gvk::CommandList* list);
 
     void gpu_mark_begin(const wchar_t* name);
     void gpu_mark_end();
@@ -574,8 +556,8 @@ private:
 private:
     const xr_vector<u8>* m_pInputSignature{ nullptr };
     bool m_bVSPositionOnly{ false };
-    gvk::Buffer* m_instanceStream{};
-    u32 m_instanceStride{};
+    gvk::Buffer* m_secondStream{};
+    u32 m_secondStride{};
     gvk::Texture2D* m_shadingRateImage{};
     u8 m_shadingRateBase{};
     u8 m_shadingRateCombiner{};

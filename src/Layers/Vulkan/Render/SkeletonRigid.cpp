@@ -141,6 +141,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     if (Update_Callback)
         Update_Callback(this);
 
+    m_pose.invalidate();
     // Publish only a complete pose that no callback invalidated while calculating.
     if (UCalc_Epoch.load(std::memory_order_acquire) == calculation_epoch)
         UCalc_PublishedState.store(PublishedState(calculation_epoch, calculation_time), std::memory_order_release);

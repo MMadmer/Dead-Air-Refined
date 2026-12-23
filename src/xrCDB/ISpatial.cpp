@@ -48,9 +48,6 @@ void SpatialBase::spatial_take()
 
 void SpatialBase::spatial_updatesector(IRender_Sector::sector_id_t sector_id)
 {
-    if (!spatial.sector_outdated)
-        return;
     spatial.sector_outdated = false;
-    if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
-        spatial.sector_id = sector_id;
+    spatial.sector_id = sector_id;
 }

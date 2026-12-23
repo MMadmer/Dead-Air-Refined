@@ -1998,10 +1998,7 @@ void CWeapon::SetScopeBoneVisible(const shared_str& bone_name, BOOL visible)
     if (!hud_item)
         return;
 
-    // visimask is a single 64-bit field and LL_SetBoneVisible shifts by the bone id without an
-    // upper bound, so a name resolving past bit 63 would flip an unrelated bone.
-    const u16 bone_id = hud_item->m_model->LL_BoneID(bone_name);
-    if (bone_id == BI_NONE || bone_id >= 64)
+    if (hud_item->m_model->LL_BoneID(bone_name) == BI_NONE)
         return;
 
     hud_item->set_bone_visible(bone_name, visible, TRUE);
