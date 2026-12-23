@@ -344,6 +344,7 @@ void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "da_snow_deformers.h"
+#include "ai_trace.h"
 
 void CCustomMonster::UpdateCL()
 {
@@ -616,6 +617,7 @@ void CCustomMonster::Exec_Visibility()
     if (!g_Alive())
         return;
 
+    const AiTrace::Update update(ID(), AiTrace::Work::Vision);
     Level().AIStats.Vis.Begin();
     switch (eye_pp_stage % 2)
     {

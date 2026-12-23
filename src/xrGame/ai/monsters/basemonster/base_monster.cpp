@@ -324,6 +324,7 @@ void CBaseMonster::UpdateCL()
     }
 #endif
 
+    const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     if (EatedCorpse && !CorpseMemory.is_valid_corpse(EatedCorpse))
     {
         EatedCorpse = nullptr;
@@ -354,6 +355,7 @@ void CBaseMonster::shedule_Update(u32 dt)
     }
 #endif
 
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
 
     update_eyes_visibility();

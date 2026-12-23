@@ -691,6 +691,7 @@ void CAI_Stalker::update_object_handler()
     if (!g_Alive())
         return;
 
+    const AiTrace::Update update(ID(), AiTrace::Work::ObjectHandler);
     try
     {
         try
@@ -759,6 +760,7 @@ void CAI_Stalker::UpdateCL()
 {
     START_PROFILE("stalker")
     START_PROFILE("stalker/client_update")
+    const AiTrace::Update update(ID(), AiTrace::Work::Frame);
     VERIFY2(PPhysicsShell() || getEnabled(), cName().c_str());
 
     // Grass trampling and the wind's push on the body live in CCustomMonster::UpdateCL now -
@@ -847,6 +849,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 {
     START_PROFILE("stalker")
     START_PROFILE("stalker/schedule_update")
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     VERIFY2(getEnabled() || PPhysicsShell(), cName().c_str());
 
     if (!CObjectHandler::planner().initialized())

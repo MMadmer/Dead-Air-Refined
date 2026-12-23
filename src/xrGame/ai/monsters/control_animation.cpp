@@ -2,6 +2,7 @@
 #include "control_animation.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
+#include "ai_trace.h"
 #include "xrEngine/profiler.h"
 
 void SAnimationPart::set_motion(MotionID const& m)
@@ -128,6 +129,7 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 
     part.time_started = Device.dwTimeGlobal;
     part.actual = true;
+    AiTrace::put(AiTrace::Event::Motion, m_object->ID(), part.get_motion().val, bone_or_part);
 
     m_man->notify(ControlCom::eventAnimationStart, nullptr);
 

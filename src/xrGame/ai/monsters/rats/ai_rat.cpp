@@ -380,6 +380,7 @@ void CAI_Rat::shedule_Update(u32 dt)
     {
         monster_squad().get_squad(this)->SetLeader(this);
     }
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
 }
 
@@ -400,6 +401,7 @@ void CAI_Rat::UpdateCL()
 
     if (!Useful())
     {
+        const AiTrace::Update update(ID(), AiTrace::Work::Frame);
         inherited::UpdateCL();
         Exec_Look(Device.fTimeDelta);
 

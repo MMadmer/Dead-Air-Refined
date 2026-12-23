@@ -4,6 +4,7 @@
 #include "entity_alive.h"
 #include "memory_manager.h"
 #include "basemonster/base_monster.h"
+#include "ai_trace.h"
 
 CMonsterSquad::CMonsterSquad()
 {
@@ -119,6 +120,11 @@ void CMonsterSquad::UpdateCommand(const CEntity* pE, const SSquadCommand& com)
     MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);
     VERIFY(it != m_commands.end());
 
+    if (AiTrace::tracing())
+    {
+        AiTrace::put(AiTrace::Event::SquadCommand, pE->ID(), com.type, com.entity ? com.entity->ID() : AiTrace::none,
+            AiTrace::hash(com.type == SC_ATTACK ? com.direction : com.position));
+    }
     it->second = com;
 }
 

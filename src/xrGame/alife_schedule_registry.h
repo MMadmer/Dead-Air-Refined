@@ -11,6 +11,7 @@
 #include "safe_map_iterator.h"
 #include "xrServer_Objects_ALife.h"
 #include "ai_debug.h"
+#include "ai_trace.h"
 #include "xrEngine/profiler.h"
 
 class CALifeScheduleRegistry
@@ -45,6 +46,12 @@ private:
         IC void operator()(_iterator& i, u64 cycle_count) const
         {
             START_PROFILE("ALife/scheduled/update")
+            const AiTrace::Update update((*i).first, AiTrace::Work::Offline);
+            if (AiTrace::tracing())
+            {
+                const auto* object = smart_cast<const CSE_ALifeDynamicObject*>((*i).second);
+                AiTrace::put(AiTrace::Event::ALifeUpdate, (*i).first, object->m_tGraphID, object->m_tNodeID);
+            }
             (*i).second->update();
             STOP_PROFILE
         }

@@ -992,6 +992,8 @@ target_sources(xrGame PRIVATE
     da_script_cam.cpp
     da_script_cam.h
     # [ai:core] begin sources
+    ai_trace.cpp
+    ai_trace.h
     da_ai.cpp
     da_ai.h
     da_ai_comms.cpp

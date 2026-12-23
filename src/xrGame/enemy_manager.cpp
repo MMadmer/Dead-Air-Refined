@@ -27,6 +27,7 @@
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "da_ai_knowledge.h"
+#include "ai_trace.h"
 
 static const u32 ENEMY_INERTIA_TIME_TO_SOMEBODY = 3000;
 static const u32 ENEMY_INERTIA_TIME_TO_ACTOR = 0;
@@ -391,7 +392,11 @@ void CEnemyManager::try_change_enemy()
     }
 
     if (selected() != previous_selected)
+    {
+        AiTrace::put(AiTrace::Event::Enemy, m_object->ID(), selected() ? selected()->ID() : AiTrace::none,
+            previous_selected ? previous_selected->ID() : AiTrace::none);
         m_object->on_enemy_change(previous_selected);
+    }
 }
 
 void CEnemyManager::update()

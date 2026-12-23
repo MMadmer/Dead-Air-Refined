@@ -699,6 +699,16 @@ None of these is saved to `user.ltx` or shown in a menu; they are QA parameters 
 | `ai_stats` | print every non-zero counter (a global line and one line per community), then reset |
 | `ai_log_period <ms>` | print `ai_stats` every period; 0 = off (default) |
 | `ai_trace <0/1>` | per-NPC `[ai] trace` lines: `drop` (engine combat left while its enemy is alive and believed: the belief's source and age, the own sighting's age, the planner that runs now, combat registration, the agent's and the enemy manager's verdicts, the script's cached answer) and `handover` (the search handover: the enemy's age, the profile's delay, whether a search runs). Costly: a `drop` line asks the enemy manager (the script callback) and writes a log line, 1-11 ms counted in that NPC's search part; a run with the trace on measures no think time |
+| `ai_trace_all <seconds> <file>` | the decision trace of every creature and of the offline world, for so many seconds of the game, into a file of the logs folder; asked for before a load, it starts with the first frame of the level |
+| `ai_replay <0/1>` | what differs between two runs is fixed: the time step (1/60 s), the random sequences (one per object and update), the budgets of the wall clock; for a comparison of two traces, not for playing |
+
+The decision trace holds a record of 24 bytes for each decision: a mutant's state, the chosen enemy, the selected
+danger, a controller captured and released, a squad's command, a motion started, a path asked for and built, a planner's
+action, an object switched online or offline, released or updated by the offline world; and the cost of every update by
+the kind of object. `python tools/qa/ai/Read-AiTrace.py` reads it: `show` prints records, `cost` the mean, the 99th
+percentile and the maximum per class and kind of work, `compare` aligns two traces by object and by the order of the
+object's own records and names the first difference of each. To compare two builds, make both traces from one save:
+`ai_replay 1`, `ai_trace_all 60 before.trace`, load the save. Off, the hooks cost one branch each.
 
 Feature names: `knowledge`, `awareness`, `concealment`, `full_los`, `hearing`, `noise`, `light`, `near_miss`, `comms`,
 `radio`, `doctrine`, `cover_score`, `roles`, `suppression`, `grenades`, `reaction`, `settle`, `morale`, `search`,

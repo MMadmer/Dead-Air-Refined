@@ -7,6 +7,7 @@
 #include "visual_memory_manager.h"
 #include "Actor.h"
 #include "actor_memory.h"
+#include "ai_trace.h"
 
 CMonsterEnemyManager::CMonsterEnemyManager()
 {
@@ -131,6 +132,8 @@ void CMonsterEnemyManager::update()
         flags._or (FLAG_ENEMY_STATS_NOT_READY);
 
     // сохранить текущего врага
+    if (prev_enemy != enemy && AiTrace::tracing())
+        AiTrace::put(AiTrace::Event::Enemy, monster->ID(), enemy->ID(), prev_enemy ? prev_enemy->ID() : AiTrace::none);
     prev_enemy = enemy;
     prev_enemy_position = position;
 
