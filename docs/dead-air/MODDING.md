@@ -3048,26 +3048,20 @@ and the extinction folded into the fog all come off it, so they cannot disagree 
 `rain_density` itself is untouched as the authored input and as what `level.get_rain_volume()`
 means to the dozen scripts that read it.
 
-`r__rain_quality` is the ladder: oriented splashes from 2, streak lighting from 3, rain into the
+`r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
 
-A drop is born by one ray down its column from the cloud end, and that ray is the whole of what
-the rain knows about roofs. The drop's line (`Item::D`) is solved at birth from the gusting wind at
-the eye (`WindAt` with the blasts alone of the motors: the player's own footprints and his own shots' wakes,
-a hand's width from the eye, pushed the whole sheet the way he walked or aimed) and the drop's own share of the gust,
-the ray clears that line, and the drop
-falls along it and nothing else until it dies where the ray stopped (`Item::Phit`). A gust reaches
-the sheet through births - a drop lives a fraction of a second - so nothing is steered in flight
-and no drop is ever asked again. Two slips rained on the floor of the player's own new-game start
-in Cordon. The flight step reset every drop to straight down each frame (`normalize_safe(v)`
-REPLACES the vector with `v` normalised, it is not an in-place normalise), so a drop born on a
-slanted line over the house fell through its roof. And a drop born a hand's width over its landing
-took its first step before any check - a metre at 60 fps, metres after a hitch - and drew its head
-under the ceiling for that frame; the step now stops at `Phit`. `qa_rain_column [height] [half]`
-prints the column over the eye - where the drop's query stops, then every static face below the
-cloud end, near to far, with its material and the side the falling water meets - and with `half` a
-map of the columns round the eye, 0.25 m apart, `#` where the rain stops over the eye. That is
-where an indoor-rain report starts.
+The sheet the player sees is the graphics card's (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
+WEATHER.md, "What falls"). The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
+the camera seen from straight above, what stands still in it drawn when the camera walks out of its guard and kept,
+what moves drawn over a copy some fifteen times a second. A drop is seen where nothing of that map stands over it on the way
+it came down, so it is never under a roof, and a crown stands where the map says the ground is. Plants are no
+roof: they are in the picture the wet look reads and not in the drops' one.
+
+`qa_rain_column [height] [half]` prints the column over the eye by the collision mesh - where a ray of the rain stops,
+then every static face below the cloud end, near to far, with its material and the side the falling water meets - and
+with `half` a map of the columns round the eye, 0.25 m apart, `#` where the rain stops over the eye. A roof it shows
+and the drops fall through is one the level's picture lacks.
 
 ### The visor
 
@@ -3283,11 +3277,10 @@ dry for twenty seconds at a time and fill again for three, in step with the wind
 leans up to thirty degrees toward where the rain comes from and the ring twenty-five more, and
 whenever the wind's heading put the crown inside that cone all five rays met it sixteen to twenty
 metres up - `materials\bush`, the game material every stock crown carries - and the cover went
-to zero. The rain in the air went with it: a drop's birth ray met the same crown and the drop
-died on it, which is why the player's video showed no rain under the tree either. The rain's ray
+to zero. The rain's ray
 (`CEffect_Rain::RayPickThrough`) now carries on through every PASSABLE material but water -
 foliage, occluders, kill volumes, invisible walls: what a bullet does not stop, a drop does not
-stop at - to the first surface the water lands on, and the cover probe, the drop's birth and the
+stop at - to the first surface the water lands on, and the cover probe and the
 campfire's own roof test (`CZoneCampfire::SkyAbove`) all ask it that way. No material is named:
 the flag is the game's, so a mod's foliage answers the same as the stock poplar. `visor_scene.lua`
 is the probe: a player's own save copied to the rig, nothing pinned, reported every second with

@@ -96,8 +96,6 @@ bool allocate(WindVolumes& v)
     desc.Format = gvk::FORMAT_R16G16B16A16_FLOAT;
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
-    static CBlender_da_wind_local blender;
-    v.shader.create(&blender, "r2" DELIMITER "da_wind_local");
     bool made = v.shader && v.shader->E[0] && da_veg::make_buffer(v.data, kItemsAt + kMaxItems * 4, nullptr);
     for (u32 level = 0; level < kLevels; ++level)
         for (u32 copy = 0; copy < 2; ++copy)
@@ -161,6 +159,12 @@ u32 slot_of(const BrickPlace& b)
     return u32((((b.z & (kBricksXZ - 1)) * kBricksY) + (b.y & (kBricksY - 1))) * kBricksXZ + (b.x & (kBricksXZ - 1)));
 }
 } // namespace
+
+void da_wind_local_level_load()
+{
+    static CBlender_da_wind_local blender;
+    g_volumes.shader.create(&blender, "r2" DELIMITER "da_wind_local");
+}
 
 void da_wind_local_begin()
 {

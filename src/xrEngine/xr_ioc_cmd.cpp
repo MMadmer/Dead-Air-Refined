@@ -557,8 +557,8 @@ public:
 //-----------------------------------------------------------------------
 // Rain look. The old sizes were hardcoded 2007 numbers for 800x600: a drop FIVE METRES
 // long and thirty centimetres wide - streaks across the screen, not drops. Proper length
-// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s. :
-// consumed by xrEngine's rain simulation and the renderer's dxRainRender alike.
+// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s.
+// (Read by the renderer's sheet, da_rain_sheet.cpp.)
 float ps_r__rain_len = 2.0f;
 float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 // Drop colour multiplier: weather configs paint drops dark grey-brown; real rain catches
@@ -567,12 +567,12 @@ float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 float ps_r__rain_bright = 2.2f;
 float ps_r__rain_splash_bright = 0.9f;
 // Drops in the air around the player and their radius. Thinner drops need more of them.
-// Count is EXPENSIVE: every birth raycasts the level for the landing point.
+// A drop costs the graphics card a few reads of the rain's map of the sky (da_rain_sheet.cs).
 int ps_r__rain_drops = 6000;
 float ps_r__rain_radius = 14.0f;
-// Ground splash share per landed drop (stock refused every second hit) and splash life.
+// Ground splash share per landed drop and splash life.
 float ps_r__rain_splash = 1.0f;
-// Crown lifetime. Rain.cpp clamps this into the physical crown envelope [0.06, 0.18] s, so the
+// Crown lifetime. The sheet clamps this into the physical crown envelope [0.06, 0.18] s, so the
 // registered range below is that envelope and nothing wider: a real crown peaks at 3 ms and is
 // gone by 100 ms, and the old 0.30 default sat at the top of the envelope pretending to be a
 // third of a second.
@@ -774,7 +774,7 @@ int ps_r__water_underwater = 3;
 int ps_r__water_caustics = 0;
 // 1 = puddles are placed from the rain occlusion pass's fill map instead of value noise.
 int ps_r__puddle_fill = 1;
-// Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
+// Rain ladder: the drops' count, 3 +streak lighting, 4 +rain into the ripple field.
 int ps_r__rain_quality = 2;
 
 extern int ps_fps_limit;
@@ -986,7 +986,7 @@ void CCC_Register()
     // The rain knobs are session overrides, not user.ltx lines. What rain LOOKS like (streak
     // size, brightness, splash share and lifetime, the drop volume's radius) is a look constant
     // re-applied by the preset sync, and the one genuine quality column - the drop budget -
-    // rides the ladder once, downstream: dxRainRender scales this base by the r__rain_quality
+    // rides the ladder once, downstream: da_rain_sheet.cpp scales this base by the r__rain_quality
     // tier. A pinned line here defeated both, and stale ones are out there (r__rain_splash_time
     // 0.3 ships in appdata\user.ltx).
     CMD4(CCC_RuntimeFloat, "r__rain_len", &ps_r__rain_len, 0.2f, 8.f);

@@ -10,6 +10,8 @@ namespace xray::render
 {
 class CBackend;
 
+// The pass is compiled as a level loads and not at the first blast; the volumes are made at the first need.
+void da_wind_local_level_load();
 // Top of CRender::Calculate, before any plant is picked: what the frame's pass will move, and the volumes' names on
 // their textures of the frame. Every list of the frame is recorded after it.
 void da_wind_local_begin();

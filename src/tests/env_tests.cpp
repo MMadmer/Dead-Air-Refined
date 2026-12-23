@@ -4,7 +4,6 @@
 
 #include "Include/xrRender/EnvironmentRender.h"
 #include "Include/xrRender/LensFlareRender.h"
-#include "Include/xrRender/RainRender.h"
 #include "Include/xrRender/RenderFactory.h"
 #include "Include/xrRender/ThunderboltDescRender.h"
 #include "Include/xrRender/ThunderboltRender.h"
@@ -55,7 +54,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(WallMarkArray)
     IEnvironmentRender* CreateEnvironmentRender() override { return xr_new<NoEnvironmentRender>(); }
     void DestroyEnvironmentRender(IEnvironmentRender* object) override { xr_delete(object); }
-    NO_CLASS(RainRender)
     NO_CLASS(LensFlareRender)
     NO_CLASS(ImGuiRender)
     NO_CLASS(ThunderboltRender)

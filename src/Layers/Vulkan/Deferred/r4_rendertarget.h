@@ -146,7 +146,7 @@ public:
     bool wallmarks_gbuf_ready() const { return m_wmark_gbuf_ok; }
     bool m_wmark_gbuf_ok = false;
     ref_rt rt_smap_rain;
-    ref_rt rt_smap_rain_static;
+    ref_rt rt_smap_rain_static, rt_smap_rain_cover;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.

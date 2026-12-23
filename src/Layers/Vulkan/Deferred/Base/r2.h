@@ -130,6 +130,9 @@ struct render_main : public i_render_phase
 // when the square is laid and kept while the camera walks inside it; what moves and the crowns go over a copy of it.
 struct render_rain : public i_render_phase
 {
+    // The square is seen from this high over the eye, and this far down, metres.
+    static constexpr float above = 500.f, depth = 1000.f;
+
     render_rain() : i_render_phase("rain_render") {}
 
     void init() override;

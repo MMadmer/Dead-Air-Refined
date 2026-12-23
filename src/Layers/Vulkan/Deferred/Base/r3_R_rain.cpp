@@ -2,6 +2,7 @@
 
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/env/EnvironmentFrame.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 
@@ -12,8 +13,6 @@ namespace
 // How far the camera walks before the square is laid round it again, metres: the static geometry of the square is drawn
 // anew then and at no other time.
 constexpr float kRainGuard = 8.f;
-// The square is seen from this high over the eye, and this far down.
-constexpr float kRainAbove = 500.f, kRainDepth = 1000.f;
 // Between two frames that redraw what moves in the map, milliseconds.
 constexpr u32 kRainRefresh = 66;
 
@@ -26,10 +25,10 @@ Fmatrix rain_view(const Fvector& middle, float half)
     m._22 = 0.f;
     m._32 = 1.f / half;
     m._33 = 0.f;
-    m._23 = -1.f / kRainDepth;
+    m._23 = -1.f / render_rain::depth;
     m._41 = -middle.x / half;
     m._42 = -middle.z / half;
-    m._43 = (middle.y + kRainAbove) / kRainDepth;
+    m._43 = (middle.y + render_rain::above) / render_rain::depth;
     return m;
 }
 } // namespace
@@ -42,20 +41,22 @@ void render_rain::forget()
 
 void render_rain::init()
 {
-    // (Snow wets nothing: it switches on neither the rain map nor the wet look.)
+    // (Snow wets nothing; what falls asks for the map in either season.)
+    const bool was_wet = wet;
     rain_factor = env::frame().weather.wetness;
     wet = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) && rain_factor >= EPS_L;
     o.active = false;
-    if (!wet)
+    if (!wet && !da_rain_sheet_falls())
         return;
 
-    // The square holds the radius the wet look fades over, wherever the camera stands inside its guard.
+    // The square holds the radius the wet look fades over and the drops with the ways they came down, wherever the
+    // camera stands inside its guard.
     const Fvector& eye = Device.vCameraPosition;
-    const float half = ps_r3_dyn_wet_surf_far + kRainGuard;
+    const float half = std::max(ps_r3_dyn_wet_surf_far, da_rain_sheet_reach()) + kRainGuard;
     const float texel = 2.f * half / float(RImplementation.o.rain_smapsize);
     const bool inside = square.laid && fsimilar(square.half, half) && _abs(eye.x - square.middle.x) <= kRainGuard &&
-        _abs(eye.z - square.middle.z) <= kRainGuard && _abs(eye.y - square.middle.y) <= kRainAbove * 0.5f;
-    if (inside && Device.dwTimeContinual - drawn_at < kRainRefresh)
+        _abs(eye.z - square.middle.z) <= kRainGuard && _abs(eye.y - square.middle.y) <= above * 0.5f;
+    if (inside && (was_wet || !wet) && Device.dwTimeContinual - drawn_at < kRainRefresh)
         return;
 
     o.active = true;
@@ -90,7 +91,7 @@ void render_rain::calculate()
     dsgraph.o.sector_id = RImplementation.get_largest_sector();
     dsgraph.o.xform = RainLight.X.D[0].combine;
     dsgraph.o.view_frustum.CreateFromMatrix(RainLight.X.D[0].combine, FRUSTUM_P_LRTB);
-    dsgraph.o.view_pos.set(square.middle.x, square.middle.y + kRainAbove, square.middle.z);
+    dsgraph.o.view_pos.set(square.middle.x, square.middle.y + above, square.middle.z);
     dsgraph.o.mt_calculate = o.mt_calc_enabled;
     dsgraph.o.rain_map = true;
     // The fill walks the level and notes its trees; the frames between take those and what moves.
@@ -117,12 +118,20 @@ void render_rain::render()
         cmd.ClearZB(T.rt_smap_rain_static, 1.0f);
         dsgraph.o.smap_draw = 1;
         dsgraph.render_graph(0);
-        dsgraph.o.smap_draw = 0;
     }
-    HW.get_context(cmd.context_id)->CopyResource(T.rt_smap_rain->pSurface, T.rt_smap_rain_static->pSurface);
-    T.phase_smap_rain(cmd, T.rt_smap_rain, RainLight.X.D[0].combine);
+    // What stops a drop: the plants let it through.
+    HW.get_context(cmd.context_id)->CopyResource(T.rt_smap_rain_cover->pSurface, T.rt_smap_rain_static->pSurface);
+    T.phase_smap_rain(cmd, T.rt_smap_rain_cover, RainLight.X.D[0].combine);
+    dsgraph.o.smap_draw = 2;
     dsgraph.render_graph(0);
     da_voxel_render_rain(cmd);
+    dsgraph.o.smap_draw = 0;
+    if (!wet)
+        return;
+    // What keeps the ground dry: the trees too, and the crowns (flush).
+    HW.get_context(cmd.context_id)->CopyResource(T.rt_smap_rain->pSurface, T.rt_smap_rain_cover->pSurface);
+    T.phase_smap_rain(cmd, T.rt_smap_rain, RainLight.X.D[0].combine);
+    dsgraph.render_graph(0);
 }
 
 void render_rain::flush()
@@ -140,7 +149,7 @@ void render_rain::flush()
 
         // The plants shelter the ground under them as the stock ones did: their crowns from
         // above into the map just drawn (their frame is built in Calculate).
-        if (da_veg_casts_rain())
+        if (wet && da_veg_casts_rain())
         {
             auto& cmd = RImplementation.get_imm_context().cmd_list;
             RImplementation.Target->phase_smap_rain(cmd, RImplementation.Target->rt_smap_rain, RainLight.X.D[0].combine);

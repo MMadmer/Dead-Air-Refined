@@ -32,7 +32,7 @@ the blend.
 
 ## 3. Rain, snow and splashes
 
-The rain's streaks, the snowflakes and the splash crowns (`da_rain.vs`, `da_rain_splash.vs`) take the same light in
+The rain's streaks, the snowflakes and the splash crowns (`da_rain.vs`, `da_rain_flake.vs`, `da_rain_splash.vs`) take the same light in
 their vertex shaders. They kept a constant floor of half their authored grey whatever the light, so a night's rain,
 a downpour under a roof's edge and the crowns in a dark yard stood out at the brightness of the day's. A drop and a
 flake are lenses: on the High rung of the rain's ladder (`r__rain_quality`) the sun and the local lights add a
