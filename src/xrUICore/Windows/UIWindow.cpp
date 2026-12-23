@@ -697,7 +697,7 @@ bool CUIWindow::FillDebugTree(const CUIDebugState& debugState)
             const u32 alpha = hovered ? 255 : 200;
             // This is pseudo RNG, so when we are seeding it with 'this' pointer
             // we can expect predictable and stable values (no *blinking* at all)
-            CRandom rnd;
+            LegacyRandom rnd;
             rnd.seed((s32)(intptr_t)this);
             color = color_rgba(rnd.randI(255), rnd.randI(255), rnd.randI(255), alpha);
         }

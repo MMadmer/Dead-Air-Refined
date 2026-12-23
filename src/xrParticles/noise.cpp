@@ -23,55 +23,47 @@ ICF int iFloor_SSE(float const x) { return _mm_cvtt_ss2si(_mm_set_ss(x)); }
     r0 = t - float(tt);             \
     r1 = r0 - 1.f;
 
-static int p[B + B + 2];
-static float g[B + B + 2][3];
-
-//--------------------------------------------------------------------
-void noise3Init()
+namespace
 {
-    int i, j, k;
-    float v[3], s;
-    int rnd;
+struct NoiseTables
+{
+    int p[B + B + 2]{};
+    float g[B + B + 2][3]{};
 
-    srand(1);
-
-    for (i = 0; i < B; i++)
+    NoiseTables()
     {
-        do
+        LegacyRandom random(1);
+        for (int i = 0; i < B; ++i)
         {
-            for (j = 0; j < 3; j++)
+            float v[3], s;
+            do
             {
-                rnd = rand();
-                v[j] = float((rnd % (B + B)) - B) / B;
+                for (float& axis : v)
+                    axis = float((random.next() % (B + B)) - B) / B;
+                s = DOT(v, v);
             }
-            s = DOT(v, v);
+            while (s > 1.0);
+            s = _sqrt(s);
+            for (int j = 0; j < 3; ++j)
+                g[i][j] = v[j] / s;
+            p[i] = i;
         }
-        while (s > 1.0);
-        s = _sqrt(s);
-        for (j = 0; j < 3; j++)
-            g[i][j] = v[j] / s;
+
+        // (Begins one past the last: what stands there is part of the released pattern.)
+        for (int i = B; i > 0; i -= 2)
+            std::swap(p[i], p[random.next() % B]);
+
+        for (int i = 0; i < B + 2; ++i)
+        {
+            p[B + i] = p[i];
+            for (int j = 0; j < 3; ++j)
+                g[B + i][j] = g[i][j];
+        }
     }
+};
 
-    for (i = 0; i < B; i++)
-        p[i] = i;
-
-    for (i = B; i > 0; i -= 2)
-    {
-        rnd = rand();
-        k = p[i];
-        p[i] = p[(j = rnd % B)];
-        p[j] = k;
-    }
-
-    for (i = 0; i < B + 2; i++)
-    {
-        p[B + i] = p[i];
-        for (j = 0; j < 3; j++)
-            g[B + i][j] = g[i][j];
-    }
-}
-
-//--------------------------------------------------------------------
+const NoiseTables s_tables;
+} // namespace
 
 float noise3(const Fvector& vec)
 {
@@ -82,7 +74,8 @@ float noise3(const Fvector& vec)
     float rx0, rx1;
     float ry0, ry1;
     float rz0, rz1;
-    float* q;
+    const float* q;
+    const auto& [p, g] = s_tables;
     float sx, sy, sz;
     float a, b, c, d, t, u, v;
     int i, j, tt;

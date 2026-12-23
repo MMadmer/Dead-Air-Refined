@@ -306,7 +306,7 @@ private:
                 m_weather_order[i] = i;
             if (m_rules.weather_shuffle)
             {
-                CRandom random(s32(m_weather_seed + pass * 7919u));
+                LegacyRandom random(s32(m_weather_seed + pass * 7919u));
                 for (u32 i = n - 1; i > 0; --i)
                     std::swap(m_weather_order[i], m_weather_order[u32(random.randI(s32(i + 1)))]);
             }

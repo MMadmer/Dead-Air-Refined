@@ -188,7 +188,7 @@ void CFluidRenderer::CreateJitterTexture()
     u8 data[256 * 256];
     for (int i = 0; i < 256 * 256; i++)
     {
-        data[i] = (unsigned char)(rand() / float(RAND_MAX) * 256);
+        data[i] = u8(Random.randI(256));
     }
 
     gvk::Texture2DDesc desc;

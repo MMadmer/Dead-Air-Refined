@@ -26,7 +26,7 @@ float PAPI::NRand(float sigma)
     }
     while (drand48() > expf(-_sqr(y - 1.0f) * 0.5f));
 
-    if (rand() & 0x1)
+    if (Random.randI(2))
         return y * sigma * ONE_OVER_SIGMA_EXP;
     return -y * sigma * ONE_OVER_SIGMA_EXP;
 }

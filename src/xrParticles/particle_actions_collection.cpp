@@ -1587,9 +1587,6 @@ void PAVortex::Transform(const Fmatrix& m)
 // Turbulence
 #include "noise.h"
 
-static int noise_start = 1;
-extern void noise3Init();
-
 #include <xmmintrin.h>
 
 ICF __m128 _mm_load_fvector(const Fvector& v)
@@ -1619,12 +1616,6 @@ ICF void _mm_store_fvector(Fvector& v, const __m128 R1)
 
 void PATurbulence::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 {
-    if (noise_start)
-    {
-        noise_start = 0;
-        noise3Init();
-    }
-
     age += dt;
 
     const u32 p_cnt = effect->p_count;

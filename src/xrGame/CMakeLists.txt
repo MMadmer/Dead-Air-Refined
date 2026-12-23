@@ -797,8 +797,6 @@ target_sources(xrGame PRIVATE
     queued_async_method.h
     RadioactiveZone.cpp
     RadioactiveZone.h
-    Random.cpp
-    Random.hpp
     rat_state_base.cpp
     rat_state_base.h
     rat_state_base_inline.h

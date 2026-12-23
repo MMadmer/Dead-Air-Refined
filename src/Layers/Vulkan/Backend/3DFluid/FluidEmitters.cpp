@@ -111,7 +111,7 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
 }
 
 //  TODO: Remove this hack
-static float lilrand() { return (rand() / float(RAND_MAX) - 0.5f) * 5.0f; }
+static float lilrand() { return Random.randFs(2.5f); }
 void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
 {
     static shared_str strImpulseSize{ "size" };

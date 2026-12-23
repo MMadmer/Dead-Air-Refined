@@ -342,6 +342,7 @@ target_sources_grouped(
     Math/normalize.cpp
     Math/quaternion.cpp
     Math/vector.cpp
+    Math/Random.cpp
     Math/vector3d_ext.cpp
     Math/Random32.hpp
 )

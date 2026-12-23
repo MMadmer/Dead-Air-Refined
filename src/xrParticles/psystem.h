@@ -13,7 +13,6 @@
 #endif
 
 #define drand48() ::Random.randF()
-//#define drand48() (((float) rand())/((float) RAND_MAX))
 
 namespace PAPI
 {

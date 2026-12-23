@@ -191,7 +191,6 @@ private:
     using hit_bone_surface_areas_type = xr_vector<std::pair<u16, float>>;
 
     mutable hit_bone_surface_areas_type m_hit_bone_surface_areas;
-    mutable CRandom m_hit_bones_random;
     mutable bool m_hit_bone_surface_areas_actual;
 };
 

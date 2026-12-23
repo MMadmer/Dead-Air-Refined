@@ -18,7 +18,7 @@
 class CServerEntityWrapper;
 class CGameGraph;
 
-class CALifeSpawnRegistry : CRandom
+class CALifeSpawnRegistry
 {
 public:
     using ARTEFACT_SPAWNS = CGameGraph::LEVEL_POINT_VECTOR;

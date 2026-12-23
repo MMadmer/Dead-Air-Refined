@@ -7,7 +7,9 @@
 
 #include "check.h"
 
+#include <array>
 #include <format>
+#include <thread>
 
 // What is grown from a seed - grass, the spread of shots, spawns, the noise of cameras and particles - grows the same.
 TEST(random, seeded_sequences_are_the_released_ones)
@@ -15,10 +17,10 @@ TEST(random, seeded_sequences_are_the_released_ones)
     std::string text;
     for (const s32 seed : {0, 1, 0x12071980, -5})
     {
-        CRandom random(seed);
+        LegacyRandom random(seed);
         text += std::format("seed {}\n", seed);
         for (int i = 0; i < 8; ++i)
-            text += std::format("{} {} {} {:.9g} {:.9g} {:.9g}\n", random.randI(), random.randI(1000), random.randI(-7, 90),
+            text += std::format("{} {} {} {:.9g} {:.9g} {:.9g}\n", random.next(), random.randI(1000), random.randI(-7, 90),
                 random.randF(), random.randF(-3.f, 11.f), random.randFs(2.f, 1.f));
         Fvector direction, point;
         direction.random_dir(random);
@@ -52,4 +54,59 @@ TEST(random, noise_tables_are_the_released_ones)
         text += std::format("{:.6g} {:.6g}\n", noise3(Fvector{t, 5.f - t, 0.3f * t}), fractalsum3(Fvector{t, t, 1.f}, 0.7f, 3));
     }
     tests::golden("random/noise.txt", text);
+}
+
+TEST(random, a_stream_gives_the_numbers_of_pcg32)
+{
+    Pcg32 stream(42, 54);
+    for (const u32 number : {0xa15c02b7u, 0x7b47f409u, 0xba1d3330u, 0x83d2f293u, 0xbfa4784bu, 0xcbed606eu})
+        CHECK(stream.next() == number);
+}
+
+TEST(random, every_number_of_a_range_is_as_likely)
+{
+    RandomStream random(1);
+    std::array<u32, 10> tenths{};
+    std::array<u32, 7> sevenths{};
+    u32 rare = 0;
+    for (u32 i = 0; i < 700'000; ++i)
+    {
+        const float unit = random.randF();
+        CHECK(unit >= 0.f && unit < 1.f);
+        ++tenths[static_cast<size_t>(unit * 10.f)];
+        ++sevenths[random.randI(7)];
+        rare += random.randF() < 1.f / 100'000.f;
+    }
+    for (const u32 count : tenths)
+        CHECK(count > 68'500 && count < 71'500);
+    for (const u32 count : sevenths)
+        CHECK(count > 98'500 && count < 101'500);
+    CHECK(rare > 0 && rare < 25);
+}
+
+TEST(random, an_empty_range_gives_its_start)
+{
+    RandomStream random(1);
+    CHECK(random.randI(0) == 0);
+    CHECK(random.randI(-4) == 0);
+    CHECK(random.randI(5, 5) == 5);
+    CHECK(random.randI(5, 2) == 5);
+    CHECK(random.randIs(0, 3) == 3);
+    LegacyRandom legacy(1);
+    CHECK(legacy.randI(0) == 0);
+}
+
+TEST(random, every_thread_has_a_stream_of_its_own)
+{
+    std::array<std::array<s32, 8>, 3> drawn;
+    for (auto& numbers : drawn)
+    {
+        std::thread([&numbers] {
+            for (s32& number : numbers)
+                number = ::Random.randI(1'000'000'000);
+        }).join();
+    }
+    CHECK(drawn[0] != drawn[1]);
+    CHECK(drawn[1] != drawn[2]);
+    CHECK(drawn[0] != drawn[2]);
 }

@@ -21,7 +21,6 @@ constexpr size_t spawnUpdateBatchWords = 16 * 1024;
 CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 {
     m_spawn_name = "";
-    seed(u32(CPU::QPC() & 0xffffffff));
 }
 
 CALifeSpawnRegistry::~CALifeSpawnRegistry()

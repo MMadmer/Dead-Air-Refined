@@ -793,7 +793,7 @@ Fvector CEntityAlive::get_new_local_point_on_mesh(u16& bone_id) const
     }
 
     VERIFY2(hit_bones_surface_area > 0.f, make_string("m_hit_bone_surface_areas[%d]", m_hit_bone_surface_areas.size()));
-    float const selected_area = m_hit_bones_random.randF(hit_bones_surface_area);
+    float const selected_area = Random.randF(hit_bones_surface_area);
 
     i = m_hit_bone_surface_areas.begin();
     for (float accumulator = 0.f; i != e; ++i)

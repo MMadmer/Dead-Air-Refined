@@ -1,45 +1,117 @@
-#ifndef _LOCAL_RAND
-#define _LOCAL_RAND
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#pragma once
+
 #include "xr_types.h"
-#include "xrCore/xrDebug.h"
 
-#include <atomic>
+#include <bit>
 
-class CRandom
+// PCG32: 64 bits of state, 32 of every number, and a sequence of its own for every stream.
+class Pcg32
 {
-    s32 holdrand;
+    u64 m_state{};
+    u64 m_increment{};
 
 public:
-    CRandom() : holdrand(1){};
-    CRandom(s32 _seed) : holdrand(_seed){};
+    constexpr Pcg32() noexcept = default;
+    constexpr explicit Pcg32(const u64 seed, const u64 stream = 0) noexcept { this->seed(seed, stream); }
 
-    void seed(s32 val) { std::atomic_ref(holdrand).store(val, std::memory_order_relaxed); }
-    s32 maxI() { return 32767; }
-    ICN s32 randI() noexcept
+    constexpr void seed(const u64 seed, const u64 stream = 0) noexcept
     {
-        std::atomic_ref state(holdrand);
-        s32 current = state.load(std::memory_order_relaxed);
-        s32 next;
-        do
-        {
-            next = static_cast<s32>(static_cast<u32>(current) * 214013u + 2531011u);
-        }
-        while (!state.compare_exchange_weak(current, next, std::memory_order_relaxed));
-        return static_cast<s32>((static_cast<u32>(next) >> 16u) & 0x7fffu);
+        m_state = 0;
+        m_increment = stream << 1 | 1;
+        next();
+        m_state += seed;
+        next();
     }
-    // % 0 is a hardware crash in release, and empty ranges come from mod data
-    s32 randI(s32 max) { VERIFY(max); return max > 0 ? randI() % max : 0; };
-    s32 randI(s32 min, s32 max) { return min + randI(max - min); }
-    s32 randIs(s32 range) { return randI(-range, range); }
-    s32 randIs(s32 range, s32 offs) { return offs + randIs(range); }
-    float maxF() { return 32767.f; }
-    float randF() { return float(randI()) / maxF(); }
-    float randF(float max) { return randF() * max; }
-    float randF(float min, float max) { return min + randF(max - min); }
-    float randFs(float range) { return randF(-range, range); }
-    float randFs(float range, float offs) { return offs + randFs(range); }
+    constexpr bool seeded() const noexcept { return m_increment; }
+
+    constexpr u32 next() noexcept
+    {
+        const u64 state = m_state;
+        m_state = state * 6364136223846793005ull + m_increment;
+        return std::rotr(static_cast<u32>((state >> 18 ^ state) >> 27), static_cast<int>(state >> 59));
+    }
+
+    // [0, range), each as likely as any other: the few numbers that would favour some of them are drawn again.
+    constexpr u32 below(const u32 range) noexcept
+    {
+        u64 product = static_cast<u64>(next()) * range;
+        if (static_cast<u32>(product) < range) [[unlikely]]
+        {
+            const u32 threshold = (0u - range) % range;
+            while (static_cast<u32>(product) < threshold)
+                product = static_cast<u64>(next()) * range;
+        }
+        return static_cast<u32>(product >> 32);
+    }
+
+    // [0, 1) in steps of 2^-24
+    constexpr float unit() noexcept { return static_cast<float>(next() >> 8) * 0x1p-24f; }
 };
 
-extern CRandom Random;
+// A stream for each thread, all grown from one seed of the process.
+class ThreadPcg32
+{
+    static constinit thread_local Pcg32 s_stream;
 
-#endif
+    static void begin() noexcept;
+    static Pcg32& stream() noexcept
+    {
+        if (!s_stream.seeded()) [[unlikely]]
+            begin();
+        return s_stream;
+    }
+
+public:
+    // Once, by the main thread, before there are others: its stream is number zero.
+    static void start(u64 seed) noexcept;
+
+    static u32 below(const u32 range) noexcept { return stream().below(range); }
+    static float unit() noexcept { return stream().unit(); }
+};
+
+// The numbers of the C library's rand(). What is grown from a seed on purpose - grass, the sway of a shot, the order of
+// weathers, tables of noise - has to grow the same for ever.
+class RandLcg
+{
+    u32 m_state{1};
+
+public:
+    constexpr RandLcg() noexcept = default;
+    constexpr explicit RandLcg(const s32 seed) noexcept : m_state(static_cast<u32>(seed)) {}
+
+    constexpr void seed(const s32 seed) noexcept { m_state = static_cast<u32>(seed); }
+    constexpr s32 next() noexcept
+    {
+        m_state = m_state * 214013u + 2531011u;
+        return static_cast<s32>(m_state >> 16 & 0x7fff);
+    }
+    constexpr u32 below(const u32 range) noexcept { return static_cast<u32>(next()) % range; }
+    constexpr float unit() noexcept { return static_cast<float>(next()) / 32767.f; }
+};
+
+// A range that is empty or turned round gives its start: ranges come from configs.
+template <class Engine>
+class RandomNumbers : public Engine
+{
+public:
+    using Engine::Engine;
+
+    s32 randI(const s32 max) noexcept { return max > 0 ? static_cast<s32>(this->below(static_cast<u32>(max))) : 0; }
+    s32 randI(const s32 min, const s32 max) noexcept { return min + randI(max - min); }
+    s32 randIs(const s32 range) noexcept { return randI(-range, range); }
+    s32 randIs(const s32 range, const s32 offset) noexcept { return offset + randIs(range); }
+
+    float randF() noexcept { return this->unit(); }
+    float randF(const float max) noexcept { return randF() * max; }
+    float randF(const float min, const float max) noexcept { return min + randF(max - min); }
+    float randFs(const float range) noexcept { return randF(-range, range); }
+    float randFs(const float range, const float offset) noexcept { return offset + randFs(range); }
+};
+
+using RandomStream = RandomNumbers<Pcg32>;
+using ThreadRandom = RandomNumbers<ThreadPcg32>;
+using LegacyRandom = RandomNumbers<RandLcg>;
+
+inline ThreadRandom Random;

@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <mutex>
-#include <random>
 
 namespace XMS
 {
@@ -27,7 +26,6 @@ string_path s_file{};
 // The lists, the one that played last first: the file keeps the newest ones, so the lists of modules long gone drop out.
 constexpr size_t places_max = 64;
 xr_vector<std::pair<xr_string, Place>> s_places;
-std::minstd_rand s_random;
 
 // A list's place, moved to the front.
 Place& place_of(const xr_string& key)
@@ -51,7 +49,6 @@ Place& place_of(const xr_string& key)
 void read_places()
 {
     s_read = true;
-    s_random.seed(GetTickCount() ^ u32(size_t(&s_places)));
     FS.update_path(s_file, "$app_data_root$", "xms_music_order.txt");
     FILE* f = fopen(s_file, "rb");
     if (!f)
@@ -168,7 +165,7 @@ size_t NextInOrder(pcstr key, const xr_vector<OrderTrack>& tracks, bool in_order
         float total = 0.f;
         for (size_t i = 0; i < tracks.size(); ++i)
             total += open(i) ? tracks[i].weight : 0.f;
-        float roll = std::uniform_real_distribution<float>(0.f, total)(s_random);
+        float roll = Random.randF(total);
         for (size_t i = 0; i < tracks.size(); ++i)
         {
             if (!open(i))

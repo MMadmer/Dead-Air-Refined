@@ -164,7 +164,6 @@
 #include "xrGame/property_evaluator.h"
 #include "xrGame/property_evaluator_const.h"
 #include "xrGame/quadtree.h"
-#include "xrGame/Random.hpp" // ~150
 #include "xrScriptEngine/script_callback_ex.h" // ~120, VERY heavy to compile
 #include "xrGame/seniority_hierarchy_holder.h"
 #include "xrGame/setup_manager.h"

@@ -37,12 +37,12 @@ void ATTACK_ON_RUN_STATE::initialize()
     m_target_vertex = (u32)(-1);
     m_attacking = false;
 
-    m_attack_side = !(rand() % 2) ? left : right;
+    m_attack_side = Random.randI(2) ? left : right;
     m_prepare_side_chosen_time = 0;
 
     m_try_min_time_chosen_time = 0;
     m_try_min_time_period = 0;
-    m_can_do_rotation_jump = !(rand() % 2);
+    m_can_do_rotation_jump = Random.randI(2);
 
     m_predicted_enemy_velocity = cr_fvector3(0.f);
     m_last_prediction_time = 0;
@@ -68,7 +68,7 @@ void ATTACK_ON_RUN_STATE::choose_next_atack_animation()
     {
         u32 num_animations = this->object->anim().get_animation_variants_count(animation_types[i]);
         VERIFY(num_animations > 0);
-        m_animation_index[i] = rand() % num_animations;
+        m_animation_index[i] = Random.randI(num_animations);
         m_animation_hit_time[i] = this->object->anim().get_animation_hit_time(animation_types[i], m_animation_index[i]);
     }
 }
@@ -110,7 +110,7 @@ void ATTACK_ON_RUN_STATE::set_movement_phaze(phaze const new_phaze)
     else if (m_phaze == go_prepare)
     {
         m_go_far_start_point = this->object->Position();
-        m_can_do_rotation_jump = !(rand() % 2);
+        m_can_do_rotation_jump = Random.randI(2);
         CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
         Fvector const enemy_pos = enemy->Position();
         Fvector const self2enemy = enemy_pos - this->object->Position();
@@ -423,8 +423,8 @@ void ATTACK_ON_RUN_STATE::update_try_min_time()
     if (xr_current_time() > m_try_min_time_chosen_time + m_try_min_time_period)
     {
         m_try_min_time_chosen_time = xr_current_time();
-        m_try_min_time_period = 3000 + (rand() % 3000);
-        m_try_min_time = !(rand() % 2);
+        m_try_min_time_period = Random.randI(3000, 6000);
+        m_try_min_time = Random.randI(2);
     }
 }
 

@@ -82,7 +82,6 @@ CSE_ALifeObject::CSE_ALifeObject(LPCSTR caSection) : CSE_Abstract(caSection)
     m_spawn_story_id = INVALID_SPAWN_STORY_ID;
     m_alife_simulator = nullptr;
     m_flags.set(flOfflineNoMove, false);
-    seed(u32(CPU::QPC() & 0xffffffff));
 
     static const bool extraLog = strstr(Core.Params, "-extralog");
     if (extraLog)
@@ -485,7 +484,6 @@ CSE_ALifeObjectPhysic::CSE_ALifeObjectPhysic(LPCSTR caSection)
 #ifdef DEBUG
     m_last_update_time = Device.dwTimeGlobal;
 #endif
-    m_relevent_random.seed(u32(CPU::QPC() & u32(-1)));
 }
 
 CSE_ALifeObjectPhysic::~CSE_ALifeObjectPhysic() {}
@@ -567,7 +565,7 @@ BOOL CSE_ALifeObjectPhysic::Net_Relevant()
         return TRUE;
     }
 
-    if (m_relevent_random.randI(random_limit))
+    if (Random.randI(random_limit))
         return FALSE;
 
     return TRUE;
