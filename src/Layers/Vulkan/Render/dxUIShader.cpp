@@ -27,7 +27,12 @@ CTexture* dxUIShader::GetBaseTexture() const
 
     const R_constant* sbase = pass.constants->get(baseTexture)._get();
 
-    return textures[sbase ? sbase->samp.index : 0].second._get();
+    if (!sbase)
+        return textures.front().second._get();
+    for (const auto& [stage, texture] : textures)
+        if (stage == sbase->samp.index)
+            return texture._get();
+    return nullptr;
 }
 
 xrImTextureData dxUIShader::GetImGuiTextureId()
@@ -54,6 +59,10 @@ bool dxUIShader::GetBaseTextureResolution(Fvector2& res)
         res = {};
         return false;
     }
+
+    // A picture has a size once it was bound: its file is read there, a film makes its surface there.
+    if (!texture->get_Width())
+        RCache.set_Shader(hShader);
 
     res = { float(texture->get_Width()), float(texture->get_Height()) };
     return true;

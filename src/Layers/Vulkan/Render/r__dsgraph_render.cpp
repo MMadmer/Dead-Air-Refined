@@ -14,6 +14,7 @@
 #include "da_clusters.h"
 #include "LightTrack.h"
 #include "FSkinned.h"
+#include "dxUIRender.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
@@ -1089,6 +1090,7 @@ void R_dsgraph_structure::render_hud_ui()
         rt_null, rt_null, zb);
 
     levelHud->RenderActiveItemUI();
+    UIRenderImpl.Flush();
 }
 
 //////////////////////////////////////////////////////////////////////////

@@ -668,7 +668,6 @@ static void create_main_target()
 // Just two static storage
 void CRender::create()
 {
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 0x12345678);
 
     // user.ltx has run: the season latches its texture folders (a safe point) and textures resolve
     // against them from the first one on.
@@ -851,7 +850,6 @@ void CRender::destroy()
     xr_delete(Target);
     da_rt_device_destroy();
     PSLibrary.OnDestroy();
-    Device.seqFrame.Remove(this);
 }
 
 void CRender::reset_begin()
@@ -960,9 +958,6 @@ void CRender::OnFrame()
     VideoCaptureTick();
 
     Models->DeleteQueue();
-
-    if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
-        return;
 }
 
 // Implementation

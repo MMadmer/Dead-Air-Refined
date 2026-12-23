@@ -200,9 +200,8 @@ bool CEventAPI::Peek(pcstr EName)
 
 void CEventAPI::_destroy()
 {
+    for (Deferred& deferred : Events_Deferred)
+        Destroy(deferred.E);
+    Events_Deferred.clear();
     Dump();
-    if (Events.empty())
-        Events.clear();
-    if (Events_Deferred.empty())
-        Events_Deferred.clear();
 }

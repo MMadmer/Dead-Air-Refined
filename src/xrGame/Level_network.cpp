@@ -254,14 +254,3 @@ void CLevel::net_Update()
     }
     Server->Update();
 }
-
-struct _NetworkProcessor : public pureFrame
-{
-    void OnFrame() override
-    {
-        if (g_pGameLevel && !Device.Paused())
-            g_pGameLevel->net_Update();
-    }
-} NET_processor;
-
-pureFrame* g_pNetProcessor = &NET_processor;

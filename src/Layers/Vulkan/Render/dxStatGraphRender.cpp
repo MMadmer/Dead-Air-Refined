@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dxStatGraphRender.h"
+#include "dxUIRender.h"
 
 namespace xray::render
 {
@@ -19,6 +20,7 @@ void dxStatGraphRender::OnDeviceDestroy()
 void dxStatGraphRender::OnRender(CStatGraph& owner)
 {
     PIX_EVENT(StatGraph);
+    UIRenderImpl.Flush();
 
     Fmatrix ViewM;
     ViewM.identity();

@@ -15,8 +15,6 @@ class CUILine final
     friend class CUILines;
 
 public:
-    void AddSubLine(const xr_string& str, u32 color) { m_subLines.emplace_back(CUISubLine{ str, color }); }
-    void AddSubLine(pcstr str, u32 color) { m_subLines.emplace_back(CUISubLine{ str, color }); }
     void AddSubLine(CUISubLine&& subLine) { m_subLines.emplace_back(std::move(subLine)); }
 
     void Clear() { m_subLines.clear(); }
@@ -24,9 +22,11 @@ public:
     [[nodiscard]]
     bool IsEmpty() const { return m_subLines.empty(); }
 
-    void ProcessNewLines();
+    // Cuts the text at every written "\n"; true if there was one. With `keep_empty_end` a text that ends with one has an
+    // empty line after it.
+    bool ProcessNewLines(bool keep_empty_end);
 
-    void Draw(CGameFont* pFont, float x, float y) const;
+    void Draw(CGameFont* pFont, float x, float y, u32 text_color) const;
 
 protected:
     xr_vector<CUISubLine> m_subLines;

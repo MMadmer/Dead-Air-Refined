@@ -256,7 +256,7 @@ class cl_xms_ui_time : public R_constant_setup
 };
 static cl_xms_ui_time binder_xms_ui_time;
 
-// (xms_ui_rect and xms_ui_uv change with every static: dxUIRender::FlushPrimitive sets them.)
+// (xms_ui_rect and xms_ui_uv change with every static: dxUIRender::Flush sets them.)
 
 // the cursor in pixels, and over the screen 0..1
 class cl_xms_ui_cursor : public R_constant_setup

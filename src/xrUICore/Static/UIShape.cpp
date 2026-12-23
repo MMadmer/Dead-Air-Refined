@@ -29,12 +29,6 @@ constexpr std::pair<pcstr, Kind> kinds[] = {{"box", Kind::Box}, {"star", Kind::S
     {"hue_wheel", Kind::HueWheel}, {"gradient", Kind::Gradient}, {"hue_bar", Kind::HueBar}, {"hit_arc", Kind::HitArc}, {"sector", Kind::Sector}};
 static_assert(std::size(kinds) == size_t(Kind::Count), "every kind has a name");
 
-Fvector4 shape_color(u32 argb)
-{
-    return Fvector4().set(color_get_R(argb) / 255.f, color_get_G(argb) / 255.f, color_get_B(argb) / 255.f,
-        color_get_A(argb) / 255.f);
-}
-
 // The attributes of one node, and which of them it gives.
 enum Field : u16
 {
@@ -506,7 +500,8 @@ bool to_screen(const Frect& rect, const SUIShapeStyle& style, SScreenShape& out)
     return true;
 }
 
-void set_params(const SScreenShape& s, const SUIShapeStyle& style)
+// `s` with everything but its place and colour the same for all shapes of the style.
+UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
 {
     const float unit = UI().ClientToScreenScaledY(1.f);
     // mode.y and mode.w: a star's fraction, a box's segment period and gap, a gas mask's badge
@@ -519,22 +514,9 @@ void set_params(const SScreenShape& s, const SUIShapeStyle& style)
         mode.set(float(style.kind), float(style.badge), s.soft, style.badgeScale);
     else
         mode.set(float(style.kind), style.fraction, s.soft, 0.f);
-    GEnv.UIRender->SetShapeParams(Fvector4().set((s.x1 - s.x0) * 0.5f, (s.y1 - s.y0) * 0.5f, s.radius, s.border),
-        shape_color(style.line), mode);
-}
-
-void push_quad(float cx, float cy, float hx, float hy, float margin, u32 fill)
-{
-    // Positions go in half a pixel back, which stub_notransform_t adds again; the texture
-    // coordinate is the position relative to the centre, so a pixel's centre reads x + 0.5.
-    const auto point = [&](float x, float y) { GEnv.UIRender->PushPoint(x - 0.5f, y - 0.5f, 0.f, fill, x - cx, y - cy); };
-    const float l = cx - hx - margin, t = cy - hy - margin, r = cx + hx + margin, b = cy + hy + margin;
-    point(l, t);
-    point(r, t);
-    point(r, b);
-    point(l, t);
-    point(r, b);
-    point(l, b);
+    return {.x = (s.x0 + s.x1) * 0.5f, .y = (s.y0 + s.y1) * 0.5f, .half_x = (s.x1 - s.x0) * 0.5f,
+        .half_y = (s.y1 - s.y0) * 0.5f, .margin = s.margin, .radius = s.radius, .border = s.border, .fill = style.fill,
+        .line = style.line, .mode = {mode.x, mode.y, mode.z, mode.w}};
 }
 
 void ensure_created(ui_shader& shader)
@@ -555,11 +537,8 @@ void UIShape::Draw(ui_shader& shader, const Frect& rect, const SUIShapeStyle& st
     if (!to_screen(rect, style, s))
         return;
 
-    GEnv.UIRender->SetShader(*shader);
-    set_params(s, style);
-    GEnv.UIRender->StartPrimitive(6, IUIRender::ptTriList, IUIRender::pttTL);
-    push_quad((s.x0 + s.x1) * 0.5f, (s.y0 + s.y1) * 0.5f, (s.x1 - s.x0) * 0.5f, (s.y1 - s.y0) * 0.5f, s.margin, style.fill);
-    GEnv.UIRender->FlushPrimitive();
+    const UIShapeQuad quad = shape_quad(s, style);
+    GEnv.UIRender->DrawShapes(*shader, {&quad, 1});
 }
 
 void UIShape::Draw(const Frect& rect, const SUIShapeStyle& style) { Draw(UI().ShapeShader(), rect, style); }
@@ -576,20 +555,20 @@ void UIShape::DrawBatch(const Fvector2& size, const xr_vector<Fvector2>& centres
     SScreenShape s;
     if (!to_screen(Frect().set(0.f, 0.f, size.x, size.y), style, s))
         return;
-    const float hx = (s.x1 - s.x0) * 0.5f;
-    const float hy = (s.y1 - s.y0) * 0.5f;
+    UIShapeQuad quad = shape_quad(s, style);
 
-    GEnv.UIRender->SetShader(*shader);
-    set_params(s, style);
-    GEnv.UIRender->StartPrimitive(u32(centres.size() * 6), IUIRender::ptTriList, IUIRender::pttTL);
+    static xr_vector<UIShapeQuad> quads;
+    quads.clear();
     for (size_t i = 0; i < centres.size(); ++i)
     {
         // the corner on a whole pixel, or an odd border would straddle two rows
-        const float cx = std::round(UI().ClientToScreenScaledX(centres[i].x) - hx) + hx;
-        const float cy = std::round(UI().ClientToScreenScaledY(centres[i].y) - hy) + hy;
-        push_quad(cx, cy, hx, hy, s.margin, colors ? (*colors)[i] : style.fill);
+        quad.x = std::round(UI().ClientToScreenScaledX(centres[i].x) - quad.half_x) + quad.half_x;
+        quad.y = std::round(UI().ClientToScreenScaledY(centres[i].y) - quad.half_y) + quad.half_y;
+        if (colors)
+            quad.fill = (*colors)[i];
+        quads.push_back(quad);
     }
-    GEnv.UIRender->FlushPrimitive();
+    GEnv.UIRender->DrawShapes(*shader, quads);
 }
 
 void CUIShape::Draw()
