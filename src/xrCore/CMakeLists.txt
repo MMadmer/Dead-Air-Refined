@@ -352,6 +352,7 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Math\\STLext"
     FILES
+    FixedVector.cpp
     FixedVector.h
     xrPool.h
 )

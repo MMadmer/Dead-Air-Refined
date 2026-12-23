@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <map>
 #include <ranges>
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -163,4 +164,40 @@ TEST(core, a_short_vector_loses_the_element_it_is_told_to)
     numbers.insert(1, put);
     const u32 more[] = {1, 9, 2, 3, 5, 6};
     CHECK(std::ranges::equal(numbers, more));
+}
+
+TEST(core, a_short_vector_leaves_out_what_does_not_fit)
+{
+    struct
+    {
+        svector<u32, 4> numbers;
+        u32 behind{7};
+    } place;
+    svector<u32, 4>& numbers = place.numbers;
+    const u32 many[] = {1, 2, 3, 4, 5, 6};
+    for (const u32 number : many)
+        numbers.push_back(number);
+    CHECK(std::ranges::equal(numbers, std::span(many, 4)));
+    u32 put = 9;
+    numbers.insert(1, put);
+    CHECK(std::ranges::equal(numbers, std::span(many, 4)));
+    numbers.assign(many + 1, 5);
+    CHECK(std::ranges::equal(numbers, std::span(many + 1, 4)));
+    numbers.resize(100);
+    CHECK(numbers.size() == 4);
+    numbers.pop_back();
+    numbers.insert(3, put);
+    CHECK(numbers.back() == 9);
+    CHECK(place.behind == 7);
+}
+
+TEST(core, a_fixed_map_gives_back_all_it_made)
+{
+    {
+        xr_fixed_map<u32, Counted> map;
+        for (u32 key = 0; key < 100; ++key)
+            map.insert(key * 37 % 101)->second.value = s32(key);
+        CHECK(map.size() == 100);
+    }
+    CHECK(Counted::alive == 0, "%d are left", Counted::alive);
 }
