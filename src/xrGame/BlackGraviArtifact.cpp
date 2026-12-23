@@ -81,4 +81,3 @@ void CBlackGraviArtefact::Hit(SHit* pHDS)
 
     inherited::Hit(&HDS);
 }
-

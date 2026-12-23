@@ -4,7 +4,6 @@
 // The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A
 // number that content or a script reads may not change in its last bit.
 #include "xrCore/xrCore.h"
-#include "xrCore/Animation/Bone.hpp"
 
 #include "xrGame/combat/Damage.h"
 

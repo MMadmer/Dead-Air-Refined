@@ -32,8 +32,8 @@ public:
     void Start(const IGameObject& what_explodes, const combat::BlastSource& source, float radius);
     void Cancel();
     void Forget(const IGameObject* object);
-    // Nothing is left to be taken.
-    [[nodiscard]] bool Over() const { return m_victims.empty() && m_scorched.empty(); }
+    // The wave has been measured, and nothing of it is left to be taken.
+    [[nodiscard]] bool Over() const { return m_measured && m_victims.empty() && m_scorched.empty(); }
 
     // Hands over everybody the wave has reached, the hardest struck first.
     template <class Strike>
