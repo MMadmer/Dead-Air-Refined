@@ -640,20 +640,14 @@ int CScriptEngine::lua_pcall_failed(lua_State* L)
     print_output(L, "", LUA_ERRRUN);
     on_error(L);
 
-    luabind::detail::stack_pop pop{ L, lua_isstring(L, -1) ? 1 : 0 };
-
     if (xrDebug::WouldShowErrorMessage())
     {
-        const auto err = lua_tostring(L, -1);
-
         static bool ignoreAlways;
-        const auto result = xrDebug::Fail(ignoreAlways, DEBUG_INFO, "LUA error", err);
-
-        if (result == AssertionResult::tryAgain || result == AssertionResult::ignore)
-            return LUA_OK;
+        xrDebug::Fail(ignoreAlways, DEBUG_INFO, "LUA error", lua_tostring(L, -1));
     }
 
-    return LUA_ERRRUN;
+    // One result, the message: it is what the protected call answers with.
+    return 1;
 }
 
 void CScriptEngine::setup_callbacks()
