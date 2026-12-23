@@ -226,8 +226,7 @@ bool begin(const Key& key, Picture& p)
     if (IKinematics* skeleton = p.model->dcast_PKinematics())
     {
         skeleton->LL_SetBonesVisible(key.bones);
-        skeleton->CalculateBones_Invalidate();
-        skeleton->CalculateBones(TRUE);
+        skeleton->CalculateBones();
     }
     xr_vector<dxRender_Visual*> parts;
     return collect_parts(p.model, parts) && !parts.empty();

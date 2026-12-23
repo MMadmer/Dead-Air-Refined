@@ -8,7 +8,7 @@
 
 namespace xray::render
 {
-void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
+void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, const Fmatrix* Bones)
 {
     //	return;
     // Prepare
@@ -19,7 +19,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
     // Unrolled loop
     for (; S != E;)
     {
-        Fmatrix& M0 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M0 = Bones[S->matrix];
         M0.transform_tiny(D->P, S->P);
         M0.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -27,7 +27,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M1 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M1 = Bones[S->matrix];
         M1.transform_tiny(D->P, S->P);
         M1.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -35,7 +35,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M2 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M2 = Bones[S->matrix];
         M2.transform_tiny(D->P, S->P);
         M2.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -43,7 +43,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M3 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M3 = Bones[S->matrix];
         M3.transform_tiny(D->P, S->P);
         M3.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -51,7 +51,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M4 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M4 = Bones[S->matrix];
         M4.transform_tiny(D->P, S->P);
         M4.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -59,7 +59,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M5 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M5 = Bones[S->matrix];
         M5.transform_tiny(D->P, S->P);
         M5.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -67,7 +67,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M6 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M6 = Bones[S->matrix];
         M6.transform_tiny(D->P, S->P);
         M6.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -75,7 +75,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
         S++;
         D++;
 
-        Fmatrix& M7 = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M7 = Bones[S->matrix];
         M7.transform_tiny(D->P, S->P);
         M7.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -88,7 +88,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
     vertBoned1W* E2 = V + vCount;
     for (; S != E2;)
     {
-        Fmatrix& M = Bones[S->matrix].mRenderTransform;
+        const Fmatrix& M = Bones[S->matrix];
         M.transform_tiny(D->P, S->P);
         M.transform_dir(D->N, S->N);
         D->u = S->u;
@@ -98,7 +98,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
     }
 }
 
-void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, CBoneInstance* Bones)
+void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, const Fmatrix* Bones)
 {
     // Prepare
     int U_Count = vCount;
@@ -111,8 +111,8 @@ void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, CBoneInstance* Bones)
     {
         if (S->matrix1 != S->matrix0)
         {
-            Fmatrix& M0 = Bones[S->matrix0].mRenderTransform;
-            Fmatrix& M1 = Bones[S->matrix1].mRenderTransform;
+            const Fmatrix& M0 = Bones[S->matrix0];
+            const Fmatrix& M1 = Bones[S->matrix1];
             M0.transform_tiny(P0, S->P);
             M0.transform_dir(N0, S->N);
             M1.transform_tiny(P1, S->P);
@@ -124,7 +124,7 @@ void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, CBoneInstance* Bones)
         }
         else
         {
-            Fmatrix& M0 = Bones[S->matrix0].mRenderTransform;
+            const Fmatrix& M0 = Bones[S->matrix0];
             M0.transform_tiny(D->P, S->P);
             M0.transform_dir(D->N, S->N);
             D->u = S->u;
@@ -135,7 +135,7 @@ void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, CBoneInstance* Bones)
     }
 }
 
-void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, CBoneInstance* Bones)
+void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, const Fmatrix* Bones)
 {
     // Prepare
     int U_Count = vCount;
@@ -146,9 +146,9 @@ void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, CBoneInstance* Bones)
     // NON-Unrolled loop
     for (; S != E;)
     {
-        Fmatrix& M0 = Bones[S->m[0]].mRenderTransform;
-        Fmatrix& M1 = Bones[S->m[1]].mRenderTransform;
-        Fmatrix& M2 = Bones[S->m[2]].mRenderTransform;
+        const Fmatrix& M0 = Bones[S->m[0]];
+        const Fmatrix& M1 = Bones[S->m[1]];
+        const Fmatrix& M2 = Bones[S->m[2]];
 
         M0.transform_tiny(P0, S->P);
         P0.mul(S->w[0]);
@@ -183,17 +183,17 @@ void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, CBoneInstance* Bones)
     }
 }
 
-void Skin4W(vertRender* D, vertBoned4W* S, u32 vCount, CBoneInstance* Bones)
+void Skin4W(vertRender* D, vertBoned4W* S, u32 vCount, const Fmatrix* Bones)
 {
     xr_parallel_for(TaskRange<u32>(0, vCount), [&](const TaskRange<u32>& range)
     {
         Fvector P0, N0, P1, N1, P2, N2, P3, N3;
         for (u32 i = range.begin(); i != range.end(); ++i)
         {
-            Fmatrix& M0 = Bones[S[i].m[0]].mRenderTransform;
-            Fmatrix& M1 = Bones[S[i].m[1]].mRenderTransform;
-            Fmatrix& M2 = Bones[S[i].m[2]].mRenderTransform;
-            Fmatrix& M3 = Bones[S[i].m[3]].mRenderTransform;
+            const Fmatrix& M0 = Bones[S[i].m[0]];
+            const Fmatrix& M1 = Bones[S[i].m[1]];
+            const Fmatrix& M2 = Bones[S[i].m[2]];
+            const Fmatrix& M3 = Bones[S[i].m[3]];
 
             M0.transform_tiny(P0, S[i].P);
             P0.mul(S[i].w[0]);

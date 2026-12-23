@@ -14,6 +14,7 @@
 #include "da_snow_field.h"
 #include "device.h"
 #include "xr_input.h"
+#include "xrCore/Animation/PosePhase.h"
 
 namespace xray::frame
 {
@@ -89,11 +90,16 @@ constexpr System systems[]{
     {"editor", Phase::Interface, [] { Device.editor().OnFrame(); }, Data::Clock | Data::Devices, thinking | Data::Weather},
     {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
 
+    // The motions advance and tell the ends they come to, which the game answers at once.
+    {"poses", Phase::Pose, [] { poses::phase().publish(); }, Data::Clock | Data::Objects | Data::Bodies, thinking},
+
     {"picture", Phase::Render, [] { Device.DoRender(); },
-        Data::Clock | Data::Weather | Data::Objects | Data::Tracers | Data::View | Data::Windows,
-        Data::Carried | Data::Poses | Data::Windows | Data::Picture},
+        Data::Clock | Data::Weather | Data::Objects | Data::Poses | Data::Tracers | Data::View | Data::Windows,
+        Data::Carried | Data::Windows | Data::Picture},
 
     {"sound", Phase::Beside, [] { GEnv.Sound->render(); }, Data::Clock, Data::Sounds},
+
+    {"late motion ends", Phase::End, [] { poses::phase().release(); }, Data::Clock, thinking},
 };
 } // namespace
 

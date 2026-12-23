@@ -2,6 +2,8 @@
 
 #include "FHierrarhyVisual.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Animation/PosePhase.h"
+#include "xrCore/Threading/Lock.hpp"
 #include "Include/xrRender/Kinematics.h"
 
 #include <atomic>
@@ -12,19 +14,9 @@ struct SEnumVerticesCallback;
 
 namespace xray::render
 {
-// consts
-extern Lock UCalc_Mutex;
-
 // refs
 class CKinematics;
 class CSkeletonX;
-
-// MT-locker
-struct UCalc_mtlock
-{
-    UCalc_mtlock() { UCalc_Mutex.Enter(); }
-    ~UCalc_mtlock() { UCalc_Mutex.Leave(); }
-};
 
 #pragma warning(push)
 #pragma warning(disable : 4275)
@@ -103,7 +95,7 @@ struct dbg_marker
 
 //////////////////////////////////////////////////////////////////
 
-class CKinematics : public FHierrarhyVisual, public IKinematics
+class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::Posed
 {
     using inherited = FHierrarhyVisual;
     friend class CBoneData;
@@ -151,10 +143,21 @@ protected:
     accel* bone_map_P; // bones associations (shared) - sorted by name-pointer
 
     BOOL Update_Visibility;
-    std::atomic<u64> UCalc_PublishedState{};
-    std::atomic<u32> UCalc_Epoch{1};
-    bool UCalc_InProgress{};
-    std::atomic<s32> UCalc_Visibox{};
+
+    // One thread at a time makes the pose or changes what it is made of: the motions, the bones shown.
+    Lock m_pose_lock;
+    std::atomic<u64> m_pose_state{}; // the epoch and the time the pose was made of
+    std::atomic<u32> m_pose_epoch{1};
+    std::atomic<u32> m_pose_reading{}; // the last reading the pose stands still in
+    u32 m_pose_turn{}; // the reading the pose was made for
+    bool m_pose_in_progress{};
+    IKinematics* m_pose_source{};
+
+    // What the picture draws: the pose, and beside it the one shown at the reading before.
+    xr_vector<Fmatrix> m_palettes[2];
+    u8 m_palette{};
+    Fbox m_pose_box{};
+    Fsphere m_pose_sphere{};
 
     Flags64 visimask;
 
@@ -169,7 +172,19 @@ protected:
 
     void LL_Validate();
 
+private:
+    bool pose_is_current() const;
+    bool renew_pose(bool exact);
+    void build_palette();
+    void build_bounds();
+    void take_bounds();
+    void hide_bone(u16 bone_id);
+
 public:
+    void pose_advance() override;
+    void pose_make() override;
+    void pose_settle() override;
+
     UpdateCallback Update_Callback;
     void* Update_Callback_Param;
 
@@ -237,16 +252,15 @@ public:
     }
     ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return LL_GetBoneInstance(bone_id).mTransform; }
-    ICF Fmatrix& LL_GetTransform_R(u16 bone_id) override
-    {
-        return LL_GetBoneInstance(bone_id).mRenderTransform;
-    } // rendering only
+    ICF const Fmatrix& LL_GetTransform_R(u16 bone_id) const override { return palette()[bone_id]; }
+    // From the model's space as it is bound to the model's space as it is posed, a matrix a bone.
+    ICF const Fmatrix* palette() const { return m_palettes[m_palette].data(); }
     Fobb& LL_GetBox(u16 bone_id) override
     {
         VERIFY(bone_id < LL_BoneCount());
         return (*bones)[bone_id]->obb;
     }
-    const Fbox& GetBox() const override { return vis.box; }
+    const Fbox& GetBox() const override { return m_pose_box; }
     void LL_GetBindTransform(xr_vector<Fmatrix>& matrices) override;
     int LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups) override;
 
@@ -269,6 +283,7 @@ public:
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton
     void CalculateBones_Invalidate() override;
+    void FollowPose(IKinematics* source) override { m_pose_source = source; }
     void Callback(UpdateCallback C, void* Param) override
     {
         Update_Callback = C;
@@ -306,6 +321,8 @@ public:
     {
         u32 sz = sizeof(*this);
         sz += bone_instances ? bone_instances->mem_usage() : 0;
+        for (const xr_vector<Fmatrix>& palette : m_palettes)
+            sz += u32(palette.capacity() * sizeof(Fmatrix));
         if (!bInstance)
         {
             for (vecBonesIt b_it = bones->begin(); b_it != bones->end(); ++b_it)
@@ -315,28 +332,24 @@ public:
     }
 
     // Motion vectors (shaders/r3/da_velocity.h): the world matrix and the bone palette this
-    // instance was drawn with on the previous frame. Advanced once a frame by its first draw in
-    // the main scene pass (CSkeletonX::_Render). After a gap in drawing, a history reset or a
-    // jump the previous pose is the current one: no motion is a few pixels wrong, a stale pose
-    // is half a screen wrong.
+    // instance was drawn with on the previous frame. The world advances once a frame by the first
+    // draw in the main scene pass (CSkeletonX::_Render). After a gap in drawing, a history reset
+    // or a jump the previous pose is the current one: no motion is a few pixels wrong, a stale
+    // pose is half a screen wrong.
     void motion_advance(const Fmatrix& world);
     const Fmatrix& motion_world_prev() const { return m_motion.world_prev; }
     // The previous palette when it covers the first count bones, else null.
-    const Fmatrix* motion_bones_prev(u32 count) const
-    {
-        return m_motion.bones_prev.size() >= count ? m_motion.bones_prev.data() : nullptr;
-    }
+    const Fmatrix* motion_bones_prev(u32 count) const;
 
 private:
     bool m_is_original_lod;
 
     struct motion_history
     {
-        u32 frame{ u32(-1) }; // the frame world_cur and bones_cur were taken on; -1: never
+        u32 frame{ u32(-1) }; // the frame world_cur was taken on; -1: never
+        bool fresh{ true }; // the frame before showed nothing this one goes on from
         Fmatrix world_prev{ Fidentity };
         Fmatrix world_cur{ Fidentity };
-        xr_vector<Fmatrix> bones_prev;
-        xr_vector<Fmatrix> bones_cur;
     };
     motion_history m_motion;
 };

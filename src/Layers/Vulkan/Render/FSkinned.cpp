@@ -614,7 +614,7 @@ ICF void fill_face(CKinematics* parent, Fvector p[3], CSkeletonWallmark::WMFace&
     F.weight[k][1] = 0.f;
     F.weight[k][2] = 0.f;
 
-    const Fmatrix& xform = parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
+    const Fmatrix& xform = parent->LL_GetTransform_R(F.bone_id[k][0]);
     vert.get_pos(F.vert[k]);
     xform.transform_tiny(p[k], F.vert[k]);
 }
@@ -630,8 +630,8 @@ ICF void fill_face(CKinematics* parent, Fvector p[3], CSkeletonWallmark::WMFace&
     F.weight[k][1] = 0.f;
     F.weight[k][2] = 0.f;
 
-    Fmatrix& xform0 = parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-    Fmatrix& xform1 = parent->LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform;
+    const Fmatrix& xform0 = parent->LL_GetTransform_R(F.bone_id[k][0]);
+    const Fmatrix& xform1 = parent->LL_GetTransform_R(F.bone_id[k][1]);
     vert.get_pos(F.vert[k]);
 
     Fvector P0, P1;

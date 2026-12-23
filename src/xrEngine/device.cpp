@@ -309,7 +309,7 @@ void CRenderDevice::ProcessFrame()
     frame_marker(IRender::FrameMarker::SimulationStart);
     stats.EngineTotal.FrameStart();
     stats.EngineTotal.Begin();
-    Engine.Frame.run(Phase::Input, Phase::Interface);
+    Engine.Frame.run(Phase::Input, Phase::Pose);
     g_bLoaded = true;
     stats.EngineTotal.End();
     stats.EngineTotal.FrameEnd();

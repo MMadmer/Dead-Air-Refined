@@ -5,8 +5,10 @@
 #include "Layers/Vulkan/Module/stdafx.h"
 
 #include "Layers/Vulkan/Render/SkeletonAnimated.h"
+#include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Threading/TaskManager.hpp"
 
 #include "check.h"
 
@@ -285,4 +287,160 @@ TEST(animation, timing_of_the_game)
         }
     }
     near_golden("animation_timing.txt", out.str(), 2e-4);
+}
+
+// What was asked for in one reading, and only that, is made before the next one begins.
+TEST(animation, a_drawn_skeleton_is_posed_ahead)
+{
+    struct Counted final : poses::Posed
+    {
+        poses::Phase& phase;
+        Counted* takes_away{};
+        int advanced{}, made{}, settled{};
+
+        explicit Counted(poses::Phase& owner) : phase(owner) {}
+        void pose_advance() override
+        {
+            ++advanced;
+            if (takes_away)
+                phase.forget(*takes_away);
+        }
+        void pose_make() override { ++made; }
+        void pose_settle() override { ++settled; }
+    };
+
+    poses::Phase phase;
+    Counted drawn(phase), gone(phase), idle(phase), taken(phase);
+    drawn.takes_away = &taken;
+
+    CHECK(!phase.reading());
+    phase.publish();
+    const u32 first = phase.reading();
+    CHECK(first && first == phase.turn());
+    phase.ask(drawn);
+    phase.ask(drawn);
+    phase.ask(gone);
+    phase.ask(taken);
+    phase.settle_later(drawn);
+    phase.settle_later(gone);
+    phase.forget(gone);
+    CHECK(!drawn.made && !drawn.settled);
+    phase.release();
+    CHECK(!phase.reading() && phase.turn() == first + 2);
+    CHECK(drawn.settled == 1 && !gone.settled);
+
+    phase.publish();
+    CHECK(phase.reading() == first + 2);
+    CHECK(drawn.advanced == 1 && drawn.made == 1);
+    CHECK(!gone.advanced && !gone.made && !idle.made);
+    CHECK(!taken.advanced && !taken.made, "the end of a motion took this one away");
+    phase.release();
+
+    phase.publish();
+    CHECK(drawn.made == 1 && drawn.settled == 1, "nobody drew it at the reading before");
+    phase.release();
+}
+
+// However many ask, a skeleton is posed once while poses are read, and nothing moves it until that ends.
+TEST(animation, a_pose_stands_still_while_it_is_read)
+{
+    if (!mount())
+        return tests::skip("needs --game");
+    Model model("monsters\\dog\\dog");
+    CHECK(model);
+    if (!model)
+        return;
+    poses::Phase& phase = poses::phase();
+    const auto cycles = pick(model.motions(false), 6);
+    const auto pose = [&] {
+        std::ostringstream out;
+        write_pose(out, *model.instance);
+        return out.str();
+    };
+
+    static std::atomic<int> made;
+    made = 0;
+    model->Callback([](IKinematics*) { ++made; }, nullptr);
+    step_frame();
+    model->PlayCycle(cycles.back().second, FALSE);
+    phase.publish();
+    TaskScheduler->ForEachIndex(64, [&](size_t) { model->CalculateBones(TRUE); });
+    CHECK(made == 1, "%d", made.load());
+    const std::string read = pose();
+    const Fmatrix* const palette = model->palette();
+    const u16 last = model->LL_BoneCount() - 1;
+    model->LL_SetBoneVisible(last, FALSE, FALSE);
+    model->PlayCycle(cycles.front().second, FALSE);
+    model->CalculateBones_Invalidate();
+    model->CalculateBones(TRUE);
+    CHECK(made == 1 && pose() == read);
+    phase.release();
+
+    step_frame();
+    phase.publish();
+    CHECK(made == 2, "the jobs of the reading pose what was drawn, %d", made.load());
+    CHECK(pose() != read);
+    CHECK_NEAR(model->LL_GetTransform(last).i.magnitude(), 0.f, 0.f);
+    CHECK(model->palette() != palette, "the pose shown before stays beside this one");
+    phase.release();
+}
+
+// The game hears of the end of a motion on its own thread, at once or when nobody reads poses any more.
+TEST(animation, the_end_of_a_motion_is_told_once)
+{
+    if (!mount())
+        return tests::skip("needs --game");
+    Model model("dynamics\\weapons\\wpn_ak74\\wpn_ak74_hud");
+    CHECK(model);
+    if (!model)
+        return;
+    poses::Phase& phase = poses::phase();
+    // The shortest motion that does end.
+    MotionID chosen;
+    float shortest = 5.f;
+    for (const auto& [motion, id] : model.motions(false))
+    {
+        const float length = model->get_animation_length(id);
+        if (std::isfinite(length) && length > 0.1f && length < shortest && model->LL_GetMotionDef(id)->StopAtEnd())
+        {
+            chosen = id;
+            shortest = length;
+        }
+    }
+    CHECK(chosen.valid());
+    if (!chosen.valid())
+        return;
+
+    const u32 parts = [&] {
+        u32 told = 0;
+        model->PlayCycle(chosen, FALSE, [](CBlend* blend) { ++*static_cast<u32*>(blend->CallbackParam); }, &told);
+        for (u32 frame = 0; frame < 400; ++frame)
+        {
+            step_frame();
+            model->UpdateTracks();
+        }
+        return told;
+    }();
+    CHECK(parts > 0);
+
+    for (const bool ahead : {false, true})
+    {
+        u32 told = 0, in_publish = 0, in_reading = 0, after = 0;
+        model->PlayCycle(chosen, FALSE, [](CBlend* blend) { ++*static_cast<u32*>(blend->CallbackParam); }, &told);
+        for (u32 frame = 0; frame < 400; ++frame)
+        {
+            step_frame();
+            const u32 before = told;
+            phase.publish();
+            in_publish += told - before;
+            const u32 published = told;
+            model->CalculateBones(ahead);
+            in_reading += told - published;
+            phase.release();
+            after += told - published;
+        }
+        CHECK(told == parts, "%u of %u", told, parts);
+        CHECK(!in_reading);
+        CHECK(ahead ? in_publish == parts : after == parts, "in time %u, after %u", in_publish, after);
+    }
 }

@@ -72,23 +72,18 @@ constexpr System game_systems[]{
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
 
     {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
-    {"sight", Phase::Beside, [] { sight.run(); }, Data::Clock | Data::Weather | Data::Objects, Data::Poses | Data::Minds},
-    {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects,
-        Data::Carried | Data::Poses | Data::Minds | Data::Sounds},
+    {"sight", Phase::Beside, [] { sight.run(); }, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
+    {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
+        Data::Carried | Data::Minds | Data::Sounds},
     {"map", Phase::Beside, [] { map.run(); }, Data::Clock | Data::Offline | Data::Objects, Data::Map},
-    {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects, Data::Bullets | Data::Poses | Data::Sounds},
+    {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Bullets | Data::Sounds},
     {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::View, Data::Sounds},
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };
 
-constexpr pcstr poses_locked = "whoever asks first computes the bones of a model, under the one lock of the skeletons";
-
 constexpr Overlap game_overlaps[]{
-    {"picture", "sight", Data::Poses, poses_locked},
-    {"picture", "creatures", Data::Poses, poses_locked},
-    {"picture", "bullets", Data::Poses, poses_locked},
     {"picture", "creatures", Data::Carried,
         "the hands change what an item does; its place is computed once a frame from the same bones, for the picture and for a shot"},
 };

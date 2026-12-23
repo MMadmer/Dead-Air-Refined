@@ -61,7 +61,8 @@ public:
     virtual Fmatrix& LL_GetTransform(u16 bone_id) = 0;
     virtual const Fmatrix& LL_GetTransform(u16 bone_id) const = 0;
 
-    virtual Fmatrix& LL_GetTransform_R(u16 bone_id) = 0;
+    // From the bind pose to the pose, for what is drawn on the bone; LL_GetTransform is the place of the bone itself.
+    virtual const Fmatrix& LL_GetTransform_R(u16 bone_id) const = 0;
     virtual Fobb& LL_GetBox(u16 bone_id) = 0;
     virtual const Fbox& GetBox() const = 0;
     virtual void LL_GetBindTransform(xr_vector<Fmatrix>& matrices) = 0;
@@ -81,6 +82,8 @@ public:
     // Main functionality
     virtual void CalculateBones(BOOL bForceExact = FALSE) = 0; // Recalculate skeleton
     virtual void CalculateBones_Invalidate() = 0;
+    // The bones take their places from another skeleton, which is posed first whenever this one is.
+    virtual void FollowPose(IKinematics* source) = 0;
     virtual void Callback(UpdateCallback C, void* Param) = 0;
 
     //	Callback: data manipulation

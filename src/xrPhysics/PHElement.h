@@ -44,8 +44,8 @@ class CPHElement : public CPhysicsElement,
     Fvector m_wind_ms{};
     float m_wind_stamp{-1.f};
     void ApplyWind();
-    // Invalid-pose containment state for BonesCallBack. Per element on purpose: bone callbacks
-    // are serialized by the renderer's UCalc_Mutex, so unshared state needs no extra sync.
+    // Invalid-pose containment state for BonesCallBack. Per element on purpose: a skeleton is posed
+    // by one thread at a time, so unshared state needs no extra sync.
     u64 m_invalid_pose_report_step{};
     u32 m_invalid_pose_contained{};
     enum

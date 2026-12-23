@@ -92,7 +92,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
         u32 count = RMS_bonecount;
         for (u32 mid = 0; mid < count; mid++)
         {
-            Fmatrix& M = Parent->LL_GetTransform_R(u16(mid));
+            const Fmatrix& M = Parent->LL_GetTransform_R(u16(mid));
             u32 id = mid * 3;
             cmd_list.set_ca(&*array, id + 0, M._11, M._21, M._31, M._41);
             cmd_list.set_ca(&*array, id + 1, M._12, M._22, M._32, M._42);
@@ -152,7 +152,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin1W(Dest, // dest
                 *Vertices1W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->palette() // bones
                 );
         }
         else if (*Vertices2W)
@@ -160,7 +160,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin2W(Dest, // dest
                 *Vertices2W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->palette() // bones
                 );
         }
         else if (*Vertices3W)
@@ -168,7 +168,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin3W(Dest, // dest
                 *Vertices3W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->palette() // bones
                 );
         }
         else if (*Vertices4W)
@@ -176,7 +176,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin4W(Dest, // dest
                 *Vertices4W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->palette() // bones
                 );
         }
         else
@@ -375,7 +375,7 @@ BOOL CSkeletonX::has_visible_bones()
 
 void get_pos_bones(const vertBoned1W& v, Fvector& p, CKinematics* Parent)
 {
-    const Fmatrix& xform = Parent->LL_GetBoneInstance((u16)v.matrix).mRenderTransform;
+    const Fmatrix& xform = Parent->LL_GetTransform_R((u16)v.matrix);
     xform.transform_tiny(p, v.P);
 }
 
@@ -383,8 +383,8 @@ void get_pos_bones(const vertBoned2W& vert, Fvector& p, CKinematics* Parent)
 {
     Fvector P0, P1;
 
-    Fmatrix& xform0 = Parent->LL_GetBoneInstance(vert.matrix0).mRenderTransform;
-    Fmatrix& xform1 = Parent->LL_GetBoneInstance(vert.matrix1).mRenderTransform;
+    const Fmatrix& xform0 = Parent->LL_GetTransform_R(vert.matrix0);
+    const Fmatrix& xform1 = Parent->LL_GetTransform_R(vert.matrix1);
     xform0.transform_tiny(P0, vert.P);
     xform1.transform_tiny(P1, vert.P);
     p.lerp(P0, P1, vert.w);
@@ -392,9 +392,9 @@ void get_pos_bones(const vertBoned2W& vert, Fvector& p, CKinematics* Parent)
 
 void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
 {
-    Fmatrix& M0 = Parent->LL_GetBoneInstance(vert.m[0]).mRenderTransform;
-    Fmatrix& M1 = Parent->LL_GetBoneInstance(vert.m[1]).mRenderTransform;
-    Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
+    const Fmatrix& M0 = Parent->LL_GetTransform_R(vert.m[0]);
+    const Fmatrix& M1 = Parent->LL_GetTransform_R(vert.m[1]);
+    const Fmatrix& M2 = Parent->LL_GetTransform_R(vert.m[2]);
 
     Fvector P0, P1, P2;
     M0.transform_tiny(P0, vert.P);
@@ -410,10 +410,10 @@ void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
 }
 void get_pos_bones(const vertBoned4W& vert, Fvector& p, CKinematics* Parent)
 {
-    Fmatrix& M0 = Parent->LL_GetBoneInstance(vert.m[0]).mRenderTransform;
-    Fmatrix& M1 = Parent->LL_GetBoneInstance(vert.m[1]).mRenderTransform;
-    Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
-    Fmatrix& M3 = Parent->LL_GetBoneInstance(vert.m[3]).mRenderTransform;
+    const Fmatrix& M0 = Parent->LL_GetTransform_R(vert.m[0]);
+    const Fmatrix& M1 = Parent->LL_GetTransform_R(vert.m[1]);
+    const Fmatrix& M2 = Parent->LL_GetTransform_R(vert.m[2]);
+    const Fmatrix& M3 = Parent->LL_GetTransform_R(vert.m[3]);
 
     Fvector P0, P1, P2, P3;
     M0.transform_tiny(P0, vert.P);
@@ -479,7 +479,7 @@ void CSkeletonX::_FillVerticesSoft1W(const Fmatrix& view, CSkeletonWallmark& wm,
             F.weight[k][1] = 0.f;
             F.weight[k][2] = 0.f;
 
-            const Fmatrix& xform = Parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
+            const Fmatrix& xform = Parent->LL_GetTransform_R(F.bone_id[k][0]);
             F.vert[k].set(vert.P);
             xform.transform_tiny(p[k], F.vert[k]);
         }
@@ -525,8 +525,8 @@ void CSkeletonX::_FillVerticesSoft2W(const Fmatrix& view, CSkeletonWallmark& wm,
             F.weight[k][1] = 0.f;
             F.weight[k][2] = 0.f;
 
-            Fmatrix& xform0 = Parent->LL_GetBoneInstance(F.bone_id[k][0]).mRenderTransform;
-            Fmatrix& xform1 = Parent->LL_GetBoneInstance(F.bone_id[k][1]).mRenderTransform;
+            const Fmatrix& xform0 = Parent->LL_GetTransform_R(F.bone_id[k][0]);
+            const Fmatrix& xform1 = Parent->LL_GetTransform_R(F.bone_id[k][1]);
             F.vert[k].set(vert.P);
             xform0.transform_tiny(P0, F.vert[k]);
             xform1.transform_tiny(P1, F.vert[k]);

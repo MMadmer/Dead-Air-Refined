@@ -151,8 +151,8 @@ private:
     u64 vis_mask;
     ElementVec elements;
 
-    u32 dwFrame; // The model itself
-    u32 dwFrameTL; // Top level
+    u32 m_built{}; // when the elements were taken from the pose
+    u32 m_bounds_built{}; // when the bounds were
 
     void BuildState();
     void BuildTopLevel();
@@ -164,11 +164,7 @@ public:
     bool _ElementCenter(u16 elem_id, Fvector& e_center);
     const ElementVec& _GetElements() { return elements; }
 #ifdef DEBUG
-    void _dbg_refresh()
-    {
-        BuildTopLevel();
-        BuildState();
-    }
+    void _dbg_refresh();
 #endif
 };
 

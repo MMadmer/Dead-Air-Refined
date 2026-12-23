@@ -33,7 +33,6 @@ class CBoneInstance
 public:
     // data
     Fmatrix mTransform; // final x-form matrix (local to model)
-    Fmatrix mRenderTransform; // final x-form matrix (model_base -> bone -> model)
 private:
     BoneCallback Callback;
     void* Callback_Param;
@@ -358,7 +357,6 @@ public:
     IC Fmatrix& MTransform() { return mot_transform; }
     IC Fmatrix& LTransform() { return mTransform; } // { return last_transform; }
     [[maybe_unused]] [[nodiscard]] IC const Fmatrix& LTransform() const { return mTransform; }
-    [[maybe_unused]] IC Fmatrix& RenderTransform() { return mRenderTransform; } // { return render_transform; }
     IC Fvector& RestOffset() { return rest_offset; }
     IC Fvector& RestRotate() { return rest_rotate; }
     void Update(const Fvector& T, const Fvector& R)
@@ -506,7 +504,6 @@ enum EBoneCallbackType : u32
 IC void CBoneInstance::construct()
 {
     mTransform.identity();
-    mRenderTransform.identity();
 
     Callback = nullptr;
     Callback_Param = nullptr;

@@ -16,6 +16,8 @@ target_sources_grouped(
     Animation/SkeletonMotionDefs.hpp
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/PosePhase.cpp
+    Animation/PosePhase.h
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
 )

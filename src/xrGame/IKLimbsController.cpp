@@ -212,7 +212,6 @@ void CIKLimbsController::ShiftObject(const SCalculateData cd[max_size])
         if (!skeleton_animated->LL_GetBoneVisible(i) || (bi.callback() && bi.callback_overwrite()))
             continue;
         bi.mTransform.c.y += y_shift;
-        skeleton_animated->LL_GetTransform_R(i).c.y += y_shift;
     }
 }
 

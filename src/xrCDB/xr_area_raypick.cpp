@@ -23,15 +23,58 @@ IC ICollisionForm* query_cform(IGameObject* collidable)
     return collidable->GetCForm();
 }
 
+namespace
+{
+// A form poses its skeleton as a ray asks it, and the feet of that skeleton cast rays of their own. A ray met while
+// another is under way on its thread works in other lists, and gives the outer one back its own.
+class RayLists
+{
+    struct Lists
+    {
+        collide::rq_results found;
+        xr_vector<ISpatial*> met;
+    };
+    thread_local static xr_vector<Lists> t_outer;
+    thread_local static size_t t_depth;
+
+    collide::rq_results& m_found;
+    xr_vector<ISpatial*>& m_met;
+
+    void exchange()
+    {
+        std::swap(m_found, t_outer[t_depth - 1].found);
+        m_met.swap(t_outer[t_depth - 1].met);
+    }
+
+public:
+    RayLists(collide::rq_results& found, xr_vector<ISpatial*>& met) : m_found(found), m_met(met)
+    {
+        if (t_outer.size() < t_depth)
+            t_outer.resize(t_depth);
+        if (t_depth)
+            exchange();
+        ++t_depth;
+    }
+    ~RayLists()
+    {
+        m_met.clear();
+        if (--t_depth)
+            exchange();
+    }
+};
+
+thread_local xr_vector<RayLists::Lists> RayLists::t_outer;
+thread_local size_t RayLists::t_depth;
+} // namespace
+
 //--------------------------------------------------------------------------------
 // RayTest - Occluded/No
 //--------------------------------------------------------------------------------
 bool CObjectSpace::RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
     collide::ray_cache* cache, IGameObject* ignore_object)
 {
-    bool _ret = _RayTest(start, dir, range, tgt, cache, ignore_object);
-    r_spatial.clear();
-    return _ret;
+    const RayLists lists(r_temp, r_spatial);
+    return _RayTest(start, dir, range, tgt, cache, ignore_object);
 }
 bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
     collide::ray_cache* cache, IGameObject* ignore_object)
@@ -121,9 +164,8 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
 bool CObjectSpace::RayPick(
     const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R, IGameObject* ignore_object)
 {
-    bool _res = _RayPick(start, dir, range, tgt, R, ignore_object);
-    r_spatial.clear();
-    return _res;
+    const RayLists lists(r_temp, r_spatial);
+    return _RayPick(start, dir, range, tgt, R, ignore_object);
 }
 bool CObjectSpace::_RayPick(
     const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R, IGameObject* ignore_object)
@@ -193,9 +235,8 @@ bool CObjectSpace::_RayPick(
 bool CObjectSpace::RayQuery(collide::rq_results& dest, const collide::ray_defs& R, collide::rq_callback* CB,
     LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
-    bool _res = _RayQuery2(dest, R, CB, user_data, tb, ignore_object);
-    r_spatial.clear();
-    return (_res);
+    const RayLists lists(r_temp, r_spatial);
+    return _RayQuery2(dest, R, CB, user_data, tb, ignore_object);
 }
 bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
     LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)

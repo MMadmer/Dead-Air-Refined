@@ -202,7 +202,7 @@ struct vertHW_1W
 
     void get_pos_bones(Fvector& p, CKinematics* Parent) const
     {
-        const Fmatrix& xform = Parent->LL_GetBoneInstance(get_bone()).mRenderTransform;
+        const Fmatrix& xform = Parent->LL_GetTransform_R(get_bone());
         get_pos(p);
         xform.transform_tiny(p);
     }
@@ -265,8 +265,8 @@ struct vertHW_2W
     void get_pos_bones(Fvector& p, CKinematics* Parent) const
     {
         Fvector P0, P1;
-        Fmatrix& xform0 = Parent->LL_GetBoneInstance(get_bone(0)).mRenderTransform;
-        Fmatrix& xform1 = Parent->LL_GetBoneInstance(get_bone(1)).mRenderTransform;
+        const Fmatrix& xform0 = Parent->LL_GetTransform_R(get_bone(0));
+        const Fmatrix& xform1 = Parent->LL_GetTransform_R(get_bone(1));
         get_pos(P0);
         xform0.transform_tiny(P0);
         get_pos(P1);
@@ -338,9 +338,9 @@ struct vertHW_3W
     void get_pos_bones(Fvector& p, CKinematics* Parent) const
     {
         Fvector P0, P1, P2;
-        Fmatrix& xform0 = Parent->LL_GetBoneInstance(get_bone(0)).mRenderTransform;
-        Fmatrix& xform1 = Parent->LL_GetBoneInstance(get_bone(1)).mRenderTransform;
-        Fmatrix& xform2 = Parent->LL_GetBoneInstance(get_bone(2)).mRenderTransform;
+        const Fmatrix& xform0 = Parent->LL_GetTransform_R(get_bone(0));
+        const Fmatrix& xform1 = Parent->LL_GetTransform_R(get_bone(1));
+        const Fmatrix& xform2 = Parent->LL_GetTransform_R(get_bone(2));
         get_pos(P0);
         xform0.transform_tiny(P0);
         get_pos(P1);
@@ -429,7 +429,7 @@ struct vertHW_4W
         Fvector P[4];
         for (u16 i = 0; i < 4; ++i)
         {
-            Fmatrix& xform = Parent->LL_GetBoneInstance(get_bone(i)).mRenderTransform;
+            const Fmatrix& xform = Parent->LL_GetTransform_R(get_bone(i));
             get_pos(P[i]);
             xform.transform_tiny(P[i]);
         }

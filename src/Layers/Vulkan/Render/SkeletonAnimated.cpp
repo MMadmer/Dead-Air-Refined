@@ -8,6 +8,7 @@
 #include "SkeletonX.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Threading/ScopeLock.hpp"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrCore/xr_token.h"
 #ifdef DEBUG
@@ -22,7 +23,6 @@ extern int g_player_hud_model_loading;
 
 namespace xray::render
 {
-extern int psSkeletonUpdate;
 using namespace animation;
 
 //////////////////////////////////////////////////////////////////////////
@@ -53,18 +53,12 @@ void CBlendInstance::blend_remove(CBlend* H)
 // Motion control
 void CKinematicsAnimated::Bone_Motion_Start(CBoneData* bd, CBlend* handle)
 {
-    // Writers run off-thread too: CObjectHandler::update() reaches here from beside the picture
-    // (mtObjectHandler is in the default g_mt_config) while render workers walk the same blend
-    // vectors inside CalculateBones. Readers already hold UCalc_Mutex (SkeletonRigid.cpp) and the
-    // lock is recursive, so re-entering from the child recursion is the cheap owned-path.
-    UCalc_mtlock lock;
     LL_GetBlendInstance(bd->GetSelfID()).blend_add(handle);
     for (auto &it : bd->children)
         Bone_Motion_Start(it, handle);
 }
 void CKinematicsAnimated::Bone_Motion_Stop(CBoneData* bd, CBlend* handle)
 {
-    UCalc_mtlock lock;
     LL_GetBlendInstance(bd->GetSelfID()).blend_remove(handle);
     for (auto &it : bd->children)
         Bone_Motion_Stop(it, handle);
@@ -226,8 +220,8 @@ MotionID CKinematicsAnimated::ID_Cycle(LPCSTR N)
 }
 void CKinematicsAnimated::LL_FadeCycle(u16 part, float falloff, u8 mask_channel /*= (1<<0)*/)
 {
-    // The game starts motions on its workers while the frame updates the same skeleton.
-    UCalc_mtlock lock;
+    // The game starts motions on its workers while the picture poses the same skeleton.
+    ScopeLock lock(&m_pose_lock);
     BlendSVec& Blend = blend_cycles[part];
 
     for (u32 I = 0; I < Blend.size(); I++)
@@ -237,6 +231,7 @@ void CKinematicsAnimated::LL_FadeCycle(u16 part, float falloff, u8 mask_channel 
             continue;
         B.set_falloff_state();
         B.blendFalloff = falloff;
+        B.end_untold = false;
         if (B.stop_at_end)
             B.stop_at_end_callback = false; // callback не должен приходить!
     }
@@ -248,7 +243,7 @@ void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
     if (part >= MAX_PARTS)
         return;
 
-    UCalc_mtlock lock;
+    ScopeLock lock(&m_pose_lock);
     // destroy cycle(s)
     BlendSVecIt I = blend_cycles[part].begin(), E = blend_cycles[part].end();
     for (; I != E; I++)
@@ -364,6 +359,7 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
     B.stop_at_end = noloop;
     B.playing = true;
     B.stop_at_end_callback = true;
+    B.end_untold = false;
     B.Callback = Callback;
     B.CallbackParam = CallbackParam;
 
@@ -386,6 +382,7 @@ void CKinematicsAnimated::IFXBlendSetup(
 
     B.playing = true;
     B.stop_at_end_callback = true;
+    B.end_untold = false;
     B.stop_at_end = false;
     //
     B.Callback = nullptr;
@@ -430,7 +427,7 @@ CBlend* CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMi
     blendAccrue = AnimationBlend::ApplyMinimumTime(blendAccrue, effective_minimum_time);
     blendFalloff = cut ? AnimationBlend::CutRate : AnimationBlend::ApplyMinimumTime(blendFalloff, effective_minimum_time);
 
-    UCalc_mtlock lock;
+    ScopeLock lock(&m_pose_lock);
     // Process old cycles and create _new_
     if (channel == 0)
     {
@@ -543,7 +540,7 @@ CBlend* CKinematicsAnimated::LL_PlayFX(
 {
     if (!motion_ID.valid())
         return nullptr;
-    UCalc_mtlock lock;
+    ScopeLock lock(&m_pose_lock);
     if (blend_fx.size() >= MAX_BLENDED)
         return nullptr;
     if (BI_NONE == bone)
@@ -572,7 +569,10 @@ void CKinematicsAnimated::DestroyCycle(CBlend& B)
 
 void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_blends)
 {
-    UCalc_mtlock lock;
+    ScopeLock lock(&m_pose_lock);
+    // The end of a motion is the game's to hear on its own thread: while poses are read it waits for the end of that.
+    const bool reading = poses::phase().reading() != 0;
+    bool untold = false;
     BlendSVecIt I, E;
     // Cycles
     for (u16 part = 0; part < MAX_PARTS; part++)
@@ -587,7 +587,10 @@ void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_ble
             if (!b_force && B.dwFrame == Device.dwFrame)
                 continue;
             B.dwFrame = Device.dwFrame;
-            if (B.update(dt, B.Callback) && !leave_blends)
+            const PlayCallback told = reading && B.Callback ? [](CBlend* ended) { ended->end_untold = true; } : B.Callback;
+            const bool faded = B.update(dt, told);
+            untold |= B.end_untold;
+            if (faded && !leave_blends)
             {
                 DestroyCycle(B);
                 blend_cycles[part].erase(I);
@@ -597,7 +600,24 @@ void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_ble
         }
     }
 
+    if (untold)
+        poses::phase().settle_later(*this);
+
     LL_UpdateFxTracks(dt);
+}
+void CKinematicsAnimated::pose_settle()
+{
+    inherited::pose_settle();
+    // By number: the game may start and stop motions as it hears of an end.
+    for (u32 i = 0; i < blend_pool.size(); ++i)
+    {
+        CBlend& B = blend_pool[i];
+        if (B.end_untold && B.blend_state() != CBlend::eFREE_SLOT)
+        {
+            B.end_untold = false;
+            B.Callback(&B);
+        }
+    }
 }
 void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
 {
@@ -648,7 +668,7 @@ void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
 void CKinematicsAnimated::UpdateTracks()
 {
     _DBG_SINGLE_USE_MARKER;
-    UCalc_mtlock lock;
+    ScopeLock lock(&m_pose_lock);
     if (Update_LastTime == Device.dwTimeGlobal)
         return;
 
@@ -718,13 +738,18 @@ void CKinematicsAnimated::Spawn()
     channels.init();
 }
 void CKinematicsAnimated::ChannelFactorsStartup() { channels.init(); }
-void CKinematicsAnimated::LL_SetChannelFactor(u16 channel, float factor) { channels.set_factor(channel, factor); }
+void CKinematicsAnimated::LL_SetChannelFactor(u16 channel, float factor)
+{
+    ScopeLock lock(&m_pose_lock);
+    channels.set_factor(channel, factor);
+}
 void CKinematicsAnimated::IBlend_Startup()
 {
     _DBG_SINGLE_USE_MARKER;
     CBlend B;
 
     B.set_free_state();
+    B.end_untold = false;
 
 #ifdef DEBUG
     B.set_falloff_state();
