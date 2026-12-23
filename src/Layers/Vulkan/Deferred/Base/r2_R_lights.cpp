@@ -13,11 +13,8 @@
 
 namespace xray::render
 {
-// One dynamic-object query for the whole light phase instead of one per shadowed light. Every
-// query takes the spatial database lock, and the caster builds of one frame are parallel tasks - so
-// with a dozen shadowed lights the phase spent its time queueing on that lock, not drawing (the
-// sibling port measured 1.25 ms of waiting against 0.07 ms of shadow maps, and 1.30 -> 0.39 ms for
-// the phase once the query was hoisted). A box covering the influence spheres of every shadowed
+// One dynamic-object query for the whole light phase instead of one per shadowed light: their lists
+// are mostly the same things. A box covering the influence spheres of every shadowed
 // light is queried once, and each light then filters that list with its own frustum, applying the
 // same type-and-sphere test the tree would have. Any object inside a light's frustum is inside its
 // sphere, and the box covers the union of the spheres, so the list is a superset of every per-light
@@ -123,7 +120,7 @@ void CRender::render_lights(light_Package& LP)
         // needed, with casters vanishing at the edges of lights.
         Fvector center, half_size;
         bounds.get_CD(center, half_size);
-        g_pGamePersistent->SpatialSpace.q_box(s_light_dynamic_casters, 0, STYPE_RENDERABLE, center, half_size);
+        g_pGamePersistent->SpatialSpace.q_box(s_light_dynamic_casters, STYPE_RENDERABLE, center, half_size);
     }
 
     // 2. refactor - infact we could go from the backside and sort in ascending order

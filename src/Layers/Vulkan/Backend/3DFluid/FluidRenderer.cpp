@@ -624,7 +624,6 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
 
     // Traverse object database
     g_pGamePersistent->SpatialSpace.q_box(m_lstRenderables,
-        0, // ISpatial_DB::O_ORDERED,
         STYPE_LIGHTSOURCE, center, size);
 
     //  A wood fire lights its own smoke in the march (da_fr_b), by how hot the smoke still is. The lamp the game
