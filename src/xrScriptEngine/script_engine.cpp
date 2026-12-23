@@ -11,6 +11,7 @@
 #include "Common/Noncopyable.hpp"
 
 #include "script_engine.hpp"
+#include "script_method.hpp"
 #include "script_process.hpp"
 #include "script_profiler.hpp"
 #include "script_thread.hpp"
@@ -737,6 +738,7 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
     // Nothing below works without a state; the null one used to crash inside luabind instead.
     R_ASSERT2(lua(), "Cannot create the Lua virtual machine: LuaJIT got no memory below 2 GB");
     luabind::open(lua());
+    ScriptMethod::on_new_machine(lua());
 
     // Workarounds to preserve backwards compatibility with game scripts
     {
