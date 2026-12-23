@@ -204,6 +204,33 @@ TEST(saves, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
 TEST(saves, world_of_escape) { rewrite("bugreport_font_0919"); }
 TEST(saves, world_of_pripyat) { rewrite("pripyat"); }
 
+// What an object that is not in the save held goes with all it held itself; the rest stays.
+TEST(saves, the_held_of_a_lost_object_go_with_it)
+{
+    if (!Installation::start())
+        return;
+    constexpr u16 none = 0xffff;
+    CALifeObjectRegistry registry("");
+    for (const auto& [id, parent] : {std::pair<u16, u16>{1, none}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}})
+    {
+        CSE_Abstract* entity = F_entity_Create("bread");
+        entity->ID = id;
+        entity->ID_Parent = parent;
+        registry.add(smart_cast<CSE_ALifeDynamicObject*>(entity));
+    }
+    CHECK(registry.remove_orphans() == 4);
+    CHECK(registry.remove_orphans() == 0);
+    CHECK(registry.objects().size() == 3);
+    for (const u16 id : {1, 2, 6})
+        CHECK(registry.object(id, true));
+    for (const auto& [id, object] : registry.objects())
+    {
+        CSE_Abstract* entity = object;
+        F_entity_Destroy(entity);
+    }
+    registry.objects().clear();
+}
+
 // Every class the scripts register, as it is when it is made.
 TEST(saves, fresh_objects)
 {

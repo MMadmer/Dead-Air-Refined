@@ -136,22 +136,22 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, N
     packet.r_begin(u_id);
     R_ASSERT2(M_SPAWN == u_id, "Invalid packet ID (!= M_SPAWN)");
 
-    string64 s_name;
+    shared_str s_name;
     packet.r_stringZ(s_name);
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
     {
-        Msg("Loading object %s [%d]b", s_name, packet.B.count);
+        Msg("Loading object %s [%d]b", s_name.c_str(), packet.B.count);
     }
 #endif
     // XMS: an object whose section vanished (its module was removed) is
     // skipped instead of killing the load; the u16 length prefixes keep the
     // stream framing intact
     const bool known_section = pSettings->section_exist(s_name) && pSettings->line_exist(s_name, "class");
-    CSE_Abstract* tpSE_Abstract = known_section ? F_entity_Create(s_name, true) : nullptr;
+    CSE_Abstract* tpSE_Abstract = known_section ? F_entity_Create(s_name.c_str(), true) : nullptr;
     if (!tpSE_Abstract)
     {
-        XmsGame::NoteSkippedObject(s_name);
+        XmsGame::NoteSkippedObject(s_name.c_str());
         const u32 update_size = file_stream.r_u16();
         CHECK_OR_EXIT(update_size < NET_PacketSizeLimit,
             make_string("Invalid update packet size: %u", update_size));
@@ -183,18 +183,19 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, N
         return tpALifeDynamicObject;
 
     xr_string why;
-    why_unread(s_name, why);
+    why_unread(s_name.c_str(), why);
     const u16 id = tpALifeDynamicObject->ID;
     F_entity_Destroy(tpSE_Abstract);
     if (spawn_unread)
     {
         // Not even its spawn data is the class's: nothing of it can be told, it stays out of the world.
-        Msg("! Saved object [%u] of [%s] is left out: its spawn data is not its class's (%s)", id, s_name, why.c_str());
+        Msg("! Saved object [%u] of [%s] is left out: its spawn data is not its class's (%s)", id, s_name.c_str(),
+            why.c_str());
         return nullptr;
     }
     Msg("! Saved object [%u] of [%s]: its saved state is not its class's (%s); it is made from its spawn data", id,
-        s_name, why.c_str());
-    tpSE_Abstract = F_entity_Create(s_name, true);
+        s_name.c_str(), why.c_str());
+    tpSE_Abstract = F_entity_Create(s_name.c_str(), true);
     tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(tpSE_Abstract);
     R_ASSERT2(tpALifeDynamicObject, "Non-ALife object in the saved game!");
     std::copy(spawn_bytes.begin(), spawn_bytes.end(), packet.B.data);
@@ -205,7 +206,7 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, N
     return tpALifeDynamicObject;
 }
 
-void CALifeObjectRegistry::load(IReader& file_stream)
+u32 CALifeObjectRegistry::load(IReader& file_stream)
 {
     Msg("* Loading objects...");
     R_ASSERT2(file_stream.find_chunk(OBJECT_CHUNK_DATA), "Can't find chunk OBJECT_CHUNK_DATA!");
@@ -215,7 +216,8 @@ void CALifeObjectRegistry::load(IReader& file_stream)
     for (auto& typeWords : m_saveExtensionObjectTypes)
         typeWords.fill(0);
 
-    u32 count = file_stream.r_u32();
+    const u32 count = file_stream.r_u32();
+    u32 left_out = 0;
     // Reuse one packet to avoid clearing 16 KiB for every loaded object.
     NET_Packet loadPacket;
     XmsGame::ResetSkippedObjects();
@@ -224,9 +226,47 @@ void CALifeObjectRegistry::load(IReader& file_stream)
         CSE_ALifeDynamicObject* object = get_object(file_stream, loadPacket);
         if (object)
             add(object);
+        else
+            ++left_out;
     }
 
     if (const u32 skipped = XmsGame::SkippedObjectCount())
         Msg("! XMS: %u of %u saved object(s) skipped (their modules are not installed)", skipped, count);
-    Msg("* %d objects are successfully loaded", count - XmsGame::SkippedObjectCount());
+    Msg("* %u objects are successfully loaded", count - left_out);
+    return left_out;
+}
+
+u32 CALifeObjectRegistry::remove_orphans()
+{
+    // Parent and child.
+    xr_vector<std::pair<ALife::_OBJECT_ID, ALife::_OBJECT_ID>> held;
+    xr_vector<ALife::_OBJECT_ID> orphans;
+    for (const auto& [id, object] : m_objects)
+    {
+        const ALife::_OBJECT_ID parent = object->ID_Parent;
+        if (parent == ALife::_OBJECT_ID(-1))
+            continue;
+        if (m_objectIndex[parent])
+            held.emplace_back(parent, id);
+        else
+            orphans.push_back(id);
+    }
+    if (orphans.empty())
+        return 0;
+
+    std::sort(held.begin(), held.end());
+    for (size_t i = 0; i < orphans.size(); ++i)
+    {
+        const ALife::_OBJECT_ID parent = orphans[i];
+        for (auto it = std::lower_bound(held.begin(), held.end(), std::pair(parent, ALife::_OBJECT_ID(0)));
+             it != held.end() && it->first == parent; ++it)
+            orphans.push_back(it->second);
+    }
+    for (const ALife::_OBJECT_ID id : orphans)
+    {
+        CSE_Abstract* object = m_objectIndex[id];
+        remove(id);
+        F_entity_Destroy(object);
+    }
+    return u32(orphans.size());
 }

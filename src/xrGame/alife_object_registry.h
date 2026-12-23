@@ -50,7 +50,10 @@ public:
     CALifeObjectRegistry(LPCSTR section);
     virtual ~CALifeObjectRegistry();
     virtual void save(IWriter& memory_stream);
-    void load(IReader& file_stream);
+    // Answers how many of the saved objects it left out.
+    u32 load(IReader& file_stream);
+    // Destroys what is held by an object that is not here, with all it holds itself; answers how many there were.
+    u32 remove_orphans();
     CSE_ALifeDynamicObject* next_save_extension_object(
         ESaveExtensionObjectType type, u32& nextObjectId) const;
     IC void add(CSE_ALifeDynamicObject* object);
