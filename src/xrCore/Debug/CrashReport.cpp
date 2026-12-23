@@ -40,7 +40,6 @@ constexpr pcstr CrashReportPrefix = "dar-report-crash-";
 constexpr pcstr HangReportPrefix = "dar-report-hang-";
 constexpr pcstr LegacyReportPrefix = "dar-crash-";
 constexpr pcstr HandledCrashMarkerName = "handled-crash-report.txt";
-constexpr pcstr HandledCrashMarkerTemporaryName = "handled-crash-report.tmp";
 constexpr size_t MaximumReports = 10;
 constexpr size_t MaximumStackFrames = 96;
 constexpr size_t MaximumLogBytes = 4 * 1024 * 1024;
@@ -487,28 +486,7 @@ bool write_handled_crash_name(std::string_view name)
     if (name.empty() || name.size() >= MAX_PATH)
         return false;
 
-    const xr_string markerPath = make_path(HandledCrashMarkerName);
-    const xr_string temporaryPath = make_path(HandledCrashMarkerTemporaryName);
-    HANDLE file = CreateFileA(temporaryPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-        FILE_ATTRIBUTE_TEMPORARY, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-
-    DWORD written = 0;
-    const bool saved = WriteFile(file, name.data(), static_cast<DWORD>(name.size()), &written, nullptr) &&
-        written == static_cast<DWORD>(name.size()) && FlushFileBuffers(file);
-    CloseHandle(file);
-    if (!saved)
-    {
-        DeleteFileA(temporaryPath.c_str());
-        return false;
-    }
-
-    const bool replaced = !!MoveFileExA(temporaryPath.c_str(), markerPath.c_str(),
-        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    if (!replaced)
-        DeleteFileA(temporaryPath.c_str());
-    return replaced;
+    return !Platform::replace_file(make_path(HandledCrashMarkerName).c_str(), Platform::bytes_of(name), true);
 }
 
 xr_string find_pending_crash_report()

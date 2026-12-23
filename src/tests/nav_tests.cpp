@@ -425,6 +425,97 @@ TEST(nav, covers_are_chosen_on_many_threads_at_once)
     CHECK(!low && high > 0, "%u %u", low, high);
 }
 
+// Ground that is dug moves, opens and closes nodes in place. The covers around the changed nodes are made anew, and the level
+// has the covers it would have if all of them were; one that stands as it stood keeps its point, which somebody may hold.
+TEST(nav, covers_follow_ground_that_is_dug)
+{
+    tests::start_file_system();
+    nav::make_level("dug", 100, 0.f, 17);
+    if (IWriter* terrain = FS.w_open("$game_data$", "levels\\dug\\level.voxels"))
+        FS.w_close(terrain);
+    nav::Level* level = nav::open_level("dug");
+    if (!level)
+        return;
+    CLevelGraph& graph = level->graph();
+    CCoverManager& covers = level->covers();
+    CHECK(graph.has_spares());
+
+    using Place = std::pair<u32, float>; // the node, its height
+    const auto all = [](const CCoverManager& manager) {
+        std::map<Place, const CCoverPoint*> result;
+        for (const CCoverTree::Cover& cover : manager.covers().all())
+            result.emplace(Place{cover.point->level_vertex_id(), cover.position.y}, cover.point);
+        return result;
+    };
+    constexpr int sides[4][2] = {{-1, 0}, {0, 1}, {1, 0}, {0, -1}};
+    tests::Random random{23};
+    u32 other = 0, moved = 0, fresh = 0, gone = 0;
+    for (int round = 0; round < 40; ++round)
+    {
+        const auto before = all(covers);
+        xr_vector<u32> changed, around;
+        const int from_x = int(random.below(96)), from_z = int(random.below(96)), size = 1 + int(random.below(8));
+        for (int x = from_x; x < from_x + size; ++x)
+            for (int z = from_z; z < from_z + size; ++z)
+                for (const u32 id : graph.cell_vertices(x, z))
+                    changed.push_back(id);
+        for (const u32 id : changed)
+        {
+            int x, z;
+            graph.unpack_xz(graph.vertex(id), x, z);
+            const bool closed = !random.below(3);
+            for (u32 side = 0; side < 4; ++side)
+            {
+                const u32 back = (side + 2) & 3, to = graph.vertex(id)->link(side);
+                if (graph.valid_vertex_id(to))
+                {
+                    if (closed || !random.below(4))
+                    {
+                        graph.set_vertex_link(id, side, u32(-1));
+                        graph.set_vertex_link(to, back, u32(-1));
+                    }
+                }
+                else if (!closed)
+                    for (const u32 next : graph.cell_vertices(x + sides[side][0], z + sides[side][1]))
+                        if (!graph.valid_vertex_id(graph.vertex(next)->link(back)))
+                        {
+                            graph.set_vertex_link(id, side, next);
+                            graph.set_vertex_link(next, back, id);
+                            break;
+                        }
+            }
+            u8 high[4], low[4];
+            for (u32 side = 0; side < 4; ++side)
+                high[side] = u8(random.below(16)), low[side] = u8(random.below(16));
+            graph.set_vertex_cover(id, high, low);
+            if (random.below(2))
+                graph.set_vertex_ground(id, graph.vertex_position(id).y + random(-1.f, 1.f), {0.f, 1.f, 0.f});
+            for (int near_x = x - 2; near_x <= x + 2; ++near_x)
+                for (int near_z = z - 2; near_z <= z + 2; ++near_z)
+                    for (const u32 near_id : graph.cell_vertices(near_x, near_z))
+                        around.push_back(near_id);
+        }
+        std::ranges::sort(around);
+        around.erase(std::ranges::unique(around).begin(), around.end());
+        covers.update(around);
+
+        CCoverManager anew;
+        anew.compute_static_cover();
+        const auto after = all(covers), expected = all(anew);
+        other += !std::ranges::equal(after, expected, {}, &std::pair<const Place, const CCoverPoint*>::first, &std::pair<const Place, const CCoverPoint*>::first);
+        for (const auto& [place, point] : after)
+        {
+            const auto it = before.find(place);
+            fresh += it == before.end();
+            moved += it != before.end() && it->second != point;
+        }
+        for (const auto& [place, point] : before)
+            gone += !after.contains(place);
+    }
+    CHECK(!other && !moved, "%u of 40 changes gave other covers, %u points were made anew for nothing", other, moved);
+    CHECK(fresh > 50 && gone > 50, "%u %u", fresh, gone);
+}
+
 // The ids of the nodes are in no order of their cells: whoever asks by a place gets what a look at every node gives.
 TEST(nav, a_level_a_module_added_nodes_to_is_searched_as_any_other)
 {

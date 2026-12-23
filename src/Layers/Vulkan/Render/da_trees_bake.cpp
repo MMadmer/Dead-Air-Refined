@@ -2041,12 +2041,7 @@ void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
     FS.update_path(png, "$screenshots$", file);
     VerifyPath(dds);
     const auto save = [](pcstr path, const std::vector<u8>& bytes) {
-        IWriter* writer = FS.w_open(path);
-        if (!writer)
-            return false;
-        writer->w(bytes.data(), bytes.size());
-        FS.w_close(writer);
-        return true;
+        return FS.replace_file(path, bytes.data(), bytes.size(), false);
     };
 
     std::vector<img::ImageView> views;

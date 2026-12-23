@@ -13,6 +13,7 @@
 #undef NOMINMAX
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
+#include "xrCore/Platform/File.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -2014,19 +2015,15 @@ private:
     {
         string_path fn;
         xr_sprintf(fn, "%sframe_%03u.tga", captureDir, m_captured);
-        FILE* f = nullptr;
-        if (!fopen_s(&f, fn, "wb") && f)
-        {
-            u8 header[18]{};
-            header[2] = 2;
-            header[12] = u8(m_width & 0xFF), header[13] = u8(m_width >> 8);
-            header[14] = u8(m_height & 0xFF), header[15] = u8(m_height >> 8);
-            header[16] = 32;
-            header[17] = 0x28;
-            fwrite(header, 1, sizeof(header), f);
-            fwrite(m_readback.mapped, 1, size_t(m_width) * m_height * 4, f);
-            fclose(f);
-        }
+        u8 header[18]{};
+        header[2] = 2;
+        header[12] = u8(m_width & 0xFF), header[13] = u8(m_width >> 8);
+        header[14] = u8(m_height & 0xFF), header[15] = u8(m_height >> 8);
+        header[16] = 32;
+        header[17] = 0x28;
+        const Platform::Bytes parts[] = {Platform::bytes_of(header), Platform::bytes_of(m_readback.mapped, size_t(m_width) * m_height * 4)};
+        if (const std::error_code error = Platform::replace_file(fn, parts, false))
+            Log("~ loading screen picture could not be written (error %d)", error.value());
         m_capturedAt = time;
         if (++m_captured >= u32(psLoadingScreenCapture))
             m_captured = 0, psLoadingScreenCapture = 0;

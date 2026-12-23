@@ -79,7 +79,7 @@ protected:
 
     // When the next shot leaves. FireBullets sends a bullet off as late as the clock says the shot is.
     combat::FireClock m_fire_clock;
-    combat::RandomStream m_spread;
+    RandomStream m_spread;
 
     // The line of fire of the current frame, told every frame of firing.
     void AimAlong(const Fvector& pos, const Fvector& dir);

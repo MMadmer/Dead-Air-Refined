@@ -4,9 +4,6 @@
 #include "stdafx.h"
 #pragma hdrstop
 #include "lzhuf.h"
-#include <io.h>
-#include <fcntl.h>
-#include <sys/stat.h>
 #include <mutex>
 
 #define MODULE
@@ -49,9 +46,9 @@ private:
     unsigned putbuf;
     unsigned putlen;
 
-    u8* in_start;
-    u8* in_end;
-    u8* in_iterator;
+    const u8* in_start;
+    const u8* in_end;
+    const u8* in_iterator;
 
     u8* out_start;
     u8* out_end;
@@ -68,7 +65,7 @@ public:
     {
         if (out_iterator == out_end)
         {
-            u32 out_size = u32(out_end - out_start);
+            const size_t out_size = size_t(out_end - out_start);
             out_start = (u8*)xr_realloc(out_start, out_size + 1024);
             out_iterator = out_start + out_size;
             out_end = out_iterator + 1024;
@@ -82,7 +79,7 @@ public:
         out_start = out_end = out_iterator = nullptr;
     }
 
-    IC void Init_Input(u8* _start, u8* _end)
+    IC void Init_Input(const u8* _start, const u8* _end)
     {
         // input
         in_start = _start;
@@ -92,7 +89,7 @@ public:
         // bitwise input/output
         getbuf = getlen = putbuf = putlen = 0;
     }
-    IC void Init_Output(int _rsize)
+    IC void Init_Output(size_t _rsize)
     {
         // output
         out_start = (u8*)xr_malloc(_rsize);
@@ -102,13 +99,6 @@ public:
     IC size_t InputSize() { return size_t(in_end - in_start); }
     IC size_t OutSize() { return size_t(out_iterator - out_start); }
     IC u8* OutPointer() { return out_start; }
-    IC void OutRelease()
-    {
-        xr_free(out_start);
-        out_start = nullptr;
-        out_end = nullptr;
-        out_iterator = nullptr;
-    }
     IC int GetBit() /* get one bit */
     {
         unsigned i;
@@ -605,18 +595,19 @@ void Encode() /* compression */
     fs.PutFlush();
 }
 
-bool Decode(int total_size) /* recover */
+bool Decode(size_t most) /* recover */
 {
     int i, j, k, r, c;
     unsigned int count;
 
+    if (fs.InputSize() < sizeof(u32))
+        return false;
     textsize = (fs._getb());
     textsize |= (fs._getb() << 8);
     textsize |= (fs._getb() << 16);
     textsize |= (fs._getb() << 24);
-    if (textsize == 0)
-        return false;
-    if (total_size != -1 && static_cast<int>(textsize) > total_size)
+    // The longest match takes ten bits at the least: a byte of a packed stream never stands for more than 48.
+    if (textsize == 0 || textsize > most || textsize / F > fs.InputSize())
         return false;
 
     fs.Init_Output(textsize);
@@ -657,62 +648,28 @@ bool Decode(int total_size) /* recover */
 // inside at once silently interleave the Huffman tree and both get plausible garbage out.
 static std::mutex g_lz_mutex;
 
-size_t _writeLZ(int hf, void* d, size_t size)
+void _compressLZ(u8** dest, size_t* dest_sz, const void* src, size_t src_sz)
 {
     std::lock_guard lock(g_lz_mutex);
-    u8* start = (u8*)d;
-    fs.Init_Input(start, start + size);
-
-    // Actual compression
-    Encode();
-    // Flush cache
-    size_t size_out = fs.OutSize();
-    if (size_out)
-        _write(hf, fs.OutPointer(), size_out);
-    fs.OutRelease();
-    return size_out;
-}
-
-void _compressLZ(u8** dest, size_t* dest_sz, void* src, size_t src_sz)
-{
-    std::lock_guard lock(g_lz_mutex);
-    u8* start = (u8*)src;
+    const u8* start = static_cast<const u8*>(src);
     fs.Init_Input(start, start + src_sz);
     Encode();
     *dest = fs.OutPointer();
     *dest_sz = fs.OutSize();
 }
 
-bool _decompressLZ(u8** dest, size_t* dest_sz, void* src, size_t src_sz, size_t total_size /*= -1*/)
+bool _decompressLZ(u8** dest, size_t* dest_sz, const void* src, size_t src_sz, size_t most)
 {
     std::lock_guard lock(g_lz_mutex);
-    u8* start = (u8*)src;
+    const u8* start = static_cast<const u8*>(src);
     fs.Init_Input(start, start + src_sz);
 
-    if (!Decode(total_size))
+    if (!Decode(most))
         return false;
 
     *dest = fs.OutPointer();
     *dest_sz = fs.OutSize();
     return true;
-}
-
-size_t _readLZ(int hf, void*& d, size_t size)
-{
-    std::lock_guard lock(g_lz_mutex);
-    // Read file in memory
-    u8* data = (u8*)xr_malloc(size);
-    _read(hf, data, size);
-
-    fs.Init_Input(data, data + size);
-
-    // Actual compression
-    Decode(-1);
-
-    // Flush cache
-    xr_free(data);
-    d = fs.OutPointer();
-    return fs.OutSize();
 }
 
 #undef N

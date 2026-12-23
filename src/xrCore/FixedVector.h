@@ -2,7 +2,12 @@
 #include "xrCore/xr_types.h"
 #include "xrCore/xrDebug_macros.h"
 
-// deprecated, use xr_array instead
+#include <algorithm>
+
+void report_full_list(size_t wanted, size_t capacity);
+
+// A list in place, of at most `dim` elements. Lengths come from files and configurations: what does not fit is left out
+// and said in the log.
 template <class T, size_t dim>
 class svector
 {
@@ -18,6 +23,14 @@ private:
     value_type array[dim];
     u32 count;
 
+    static u32 fitting(size_t wanted)
+    {
+        if (wanted <= dim) [[likely]]
+            return u32(wanted);
+        report_full_list(wanted, dim);
+        return u32(dim);
+    }
+
 public:
     svector() : count(0) {}
     svector(iterator p, size_t c) { assign(p, c); }
@@ -32,16 +45,17 @@ public:
 
     IC void resize(size_t c)
     {
-        VERIFY(c <= dim);
-        count = c;
+        count = fitting(c);
     }
 
     IC void reserve(size_t c) {}
 
     IC void push_back(value_type e)
     {
-        VERIFY(count < dim);
-        array[count++] = e;
+        if (count < dim) [[likely]]
+            array[count++] = e;
+        else
+            report_full_list(count + size_t(1), dim);
     }
 
     IC void pop_back()
@@ -92,17 +106,18 @@ public:
     IC void erase(iterator it) { erase(u32(it - begin())); }
     IC void insert(u32 id, reference V)
     {
-        VERIFY(id < count);
-        for (int i = count; i > int(id); i--)
-            array[i] = array[i - 1];
-        count++;
+        VERIFY(id <= count);
+        const u32 longer = fitting(count + size_t(1));
+        if (longer == count)
+            return;
+        std::move_backward(array + id, array + count, array + longer);
         array[id] = V;
+        count = longer;
     }
     IC void assign(const_iterator p, size_t c)
     {
-        VERIFY(c > 0 && c <= dim);
-        CopyMemory(array, p, c * sizeof(value_type));
-        count = c;
+        count = fitting(c);
+        std::copy_n(p, count, array);
     }
     IC bool equal(const svector<value_type, dim>& base) const
     {
