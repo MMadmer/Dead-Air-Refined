@@ -23,7 +23,6 @@ class CLevelDebug;
 class LevelGraphDebugRender;
 class CLevelSoundManager;
 class CGameTaskManager;
-class CZoneList;
 
 #ifdef DEBUG
 class CDebugRenderer;
@@ -137,8 +136,6 @@ public:
     game_cl_GameState* game = nullptr;
     xrServer* Server = nullptr;
     GlobalFeelTouch m_feel_deny;
-    CZoneList* hud_zones_list = nullptr;
-    CZoneList* create_hud_zones_list();
 
 private:
     // preload sounds registry

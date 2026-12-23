@@ -208,6 +208,5 @@ protected:
     bool feel_touch_contact(IGameObject* O) override;
 
 public:
-    CZoneList();
     ~CZoneList() override;
-}; // class CZoneList
+};

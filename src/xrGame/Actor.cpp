@@ -65,6 +65,7 @@
 #include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
+#include "hazard_sense.h"
 #include "ui/UIDamageIndicator.h"
 #include "da_snow_deformers.h"
 #include "da_ice_game.h"
@@ -133,6 +134,8 @@ int psActorSleepTime = 1;
 
 CActor::CActor() : CEntityAlive()
 {
+    m_hazards = std::make_unique<HazardSense>();
+
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
 
@@ -1400,6 +1403,9 @@ void CActor::UpdateCL()
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
     Device.OnCameraUpdated();
+
+    if (g_Alive() && Level().CurrentViewEntity() == this)
+        m_hazards->Update(*this);
 
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
     {

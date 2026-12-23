@@ -47,7 +47,7 @@
 #include "Torch.h"
 #include "PhysicObject.h"
 #include "ui/UIMainIngameWnd.h"
-#include "ui/UIHudStatesWnd.h"
+#include "hazard_sense.h"
 //Alundaio
 #include "inventory_upgrade_manager.h"
 #include "inventory_upgrade_root.h"
@@ -2242,13 +2242,8 @@ void CScriptGameObject::SetActorMaxWeight(float max_weight)
 
 void CScriptGameObject::SetRadiationDetector(bool enabled)
 {
-    CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor || !CurrentGameUI() || !CurrentGameUI()->UIMainIngameWnd)
-        return;
-
-    CUIHudStatesWnd* hud_states = CurrentGameUI()->UIMainIngameWnd->get_hud_states();
-    if (hud_states)
-        hud_states->set_radiation_detector(enabled);
+    if (CActor* actor = smart_cast<CActor*>(&object()))
+        actor->hazards().SwitchClicks(enabled);
 }
 
 void CScriptGameObject::SetActorRecoilCoeff(float recoil_coeff)
@@ -2300,11 +2295,7 @@ void CScriptGameObject::SetActorAdrenalineTime(float time)
 float CScriptGameObject::GetRadiationDetector() const
 {
     CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor || !CurrentGameUI() || !CurrentGameUI()->UIMainIngameWnd)
-        return 0.0f;
-
-    CUIHudStatesWnd* hud_states = CurrentGameUI()->UIMainIngameWnd->get_hud_states();
-    return hud_states ? hud_states->get_radiation_detector() : 0.0f;
+    return actor ? actor->hazards().RadiationPeriod() : 0.f;
 }
 
 float CScriptGameObject::SleepForecast(float game_seconds, float satiety_add, float psy_add, float radiation_add)
