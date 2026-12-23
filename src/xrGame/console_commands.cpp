@@ -1994,13 +1994,6 @@ public:
     }
 };
 
-#ifdef DEBUG
-
-    void Execute(LPCSTR args) override { clear_smart_cast_stats(); }
-};
-
-#endif
-
 struct CCC_ToggleNoClip : public IConsole_Command
 {
     CCC_ToggleNoClip(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; };
