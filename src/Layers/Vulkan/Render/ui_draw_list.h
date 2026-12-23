@@ -75,12 +75,12 @@ public:
     {
         Bounds bounds;
         u32 first, count; // in the owner's array of the kind
-        u32 next;         // of the same run
+        u32 run;
+        u32 next; // of the same run
     };
     struct Run
     {
         Key key;
-        Bounds bounds;
         u32 first, last; // primitives
         u32 count;       // elements of all of them
     };
@@ -99,14 +99,37 @@ public:
     const xr_vector<Run>& Runs() const { return m_runs; }
     const Primitive& At(u32 primitive) const { return m_primitives[primitive]; }
     bool Empty() const { return m_runs.empty(); }
-    void Clear()
-    {
-        m_runs.clear();
-        m_primitives.clear();
-    }
+    void Clear();
 
 private:
+    // The screen in tiles, each with the primitives that touch it: what may cover a primitive is looked for among its
+    // neighbours. What lies past the last tile belongs to it.
+    static constexpr u32 TilePixels = 64, TilesAcross = 64, TilesDown = 40;
+    struct Tiles
+    {
+        u32 x1, y1, x2, y2; // the last ones inside
+
+        u32 count() const { return (x2 - x1 + 1) * (y2 - y1 + 1); }
+    };
+    struct Touch
+    {
+        u32 primitive;
+        u32 next; // of the same tile
+    };
+
+    static Tiles TilesOf(const Bounds& bounds);
+    // Whether a primitive of a run after `run` lies over a pixel of the rectangle.
+    bool CoveredAfter(u32 run, const Bounds& bounds, const Tiles& tiles) const;
+    bool Covers(u32 primitive, u32 run, const Bounds& bounds) const
+    {
+        const Primitive& p = m_primitives[primitive];
+        return p.run > run && p.bounds.overlaps(bounds);
+    }
+
     xr_vector<Run> m_runs;
     xr_vector<Primitive> m_primitives;
+    xr_vector<Touch> m_touches;
+    xr_vector<u32> m_wide;  // primitives over too many tiles to stand in each
+    xr_vector<u32> m_tiles; // the last touch of each; empty with no primitive
 };
 } // namespace xray::render

@@ -8,9 +8,10 @@ namespace xray::render
 {
 namespace
 {
-// Rectangles compared for one primitive before it gives up looking for a run: a screen of the interface has a few
-// dozen runs, and the search ends at the first thing that lies under the primitive anyway.
-constexpr u32 kCompared = 256;
+// Runs looked at for one of the same key.
+constexpr u32 kLooked = 256;
+// A thing over more tiles stands in a list of its own.
+constexpr u32 kWide = 64;
 } // namespace
 
 UIDrawList::Cut UIDrawList::Clip(const Bounds& bounds, const Irect& scissor)
@@ -24,34 +25,88 @@ UIDrawList::Cut UIDrawList::Clip(const Bounds& bounds, const Irect& scissor)
     return Cut::Part;
 }
 
-u32 UIDrawList::Add(const Key& key, const Bounds& bounds, u32 first, u32 count)
+UIDrawList::Tiles UIDrawList::TilesOf(const Bounds& bounds)
 {
-    const u32 primitive = u32(m_primitives.size());
-    m_primitives.push_back({bounds, first, count, End});
-
-    u32 compared = 0;
-    for (u32 r = u32(m_runs.size()); r-- > 0 && compared < kCompared;)
+    const auto tile = [](float at, u32 count)
     {
-        Run& run = m_runs[r];
-        if (run.key == key)
-        {
-            m_primitives[run.last].next = primitive;
-            run.last = primitive;
-            run.count += count;
-            run.bounds.add(bounds.x1, bounds.y1, bounds.x2, bounds.y2);
-            return r;
-        }
-        ++compared;
-        if (!run.bounds.overlaps(bounds))
-            continue;
-        bool covered = false;
-        for (u32 p = run.first; p != End && !covered; p = m_primitives[p].next)
-            covered = ++compared > kCompared || m_primitives[p].bounds.overlaps(bounds);
-        if (covered)
-            break;
+        return at > 0.f ? (at < float(count * TilePixels) ? u32(at) / TilePixels : count - 1) : 0;
+    };
+    return {tile(bounds.x1, TilesAcross), tile(bounds.y1, TilesDown), tile(bounds.x2, TilesAcross),
+        tile(bounds.y2, TilesDown)};
+}
+
+bool UIDrawList::CoveredAfter(u32 run, const Bounds& bounds, const Tiles& tiles) const
+{
+    if (run + 1 == m_runs.size())
+        return false;
+
+    if (tiles.count() > kWide)
+    {
+        for (u32 p = u32(m_primitives.size()); p-- > 0;)
+            if (Covers(p, run, bounds))
+                return true;
+        return false;
     }
 
-    m_runs.push_back({key, bounds, primitive, primitive, count});
-    return u32(m_runs.size() - 1);
+    for (const u32 p : m_wide)
+        if (Covers(p, run, bounds))
+            return true;
+    for (u32 y = tiles.y1; y <= tiles.y2; ++y)
+        for (u32 x = tiles.x1; x <= tiles.x2; ++x)
+            for (u32 t = m_tiles[y * TilesAcross + x]; t != End; t = m_touches[t].next)
+                if (Covers(m_touches[t].primitive, run, bounds))
+                    return true;
+    return false;
+}
+
+u32 UIDrawList::Add(const Key& key, const Bounds& bounds, u32 first, u32 count)
+{
+    if (m_tiles.empty())
+        m_tiles.assign(TilesAcross * TilesDown, End);
+
+    const Tiles tiles = TilesOf(bounds);
+    const u32 primitive = u32(m_primitives.size());
+
+    u32 run = u32(m_runs.size());
+    for (u32 r = run, looked = 0; r-- > 0 && looked < kLooked; ++looked)
+    {
+        if (!(m_runs[r].key == key))
+            continue;
+        if (!CoveredAfter(r, bounds, tiles))
+            run = r;
+        break;
+    }
+
+    m_primitives.push_back({bounds, first, count, run, End});
+    if (run == m_runs.size())
+        m_runs.push_back({key, primitive, primitive, count});
+    else
+    {
+        Run& joined = m_runs[run];
+        m_primitives[joined.last].next = primitive;
+        joined.last = primitive;
+        joined.count += count;
+    }
+
+    if (tiles.count() > kWide)
+        m_wide.push_back(primitive);
+    else
+        for (u32 y = tiles.y1; y <= tiles.y2; ++y)
+            for (u32 x = tiles.x1; x <= tiles.x2; ++x)
+            {
+                u32& last = m_tiles[y * TilesAcross + x];
+                m_touches.push_back({primitive, last});
+                last = u32(m_touches.size() - 1);
+            }
+    return run;
+}
+
+void UIDrawList::Clear()
+{
+    m_runs.clear();
+    m_primitives.clear();
+    m_touches.clear();
+    m_wide.clear();
+    m_tiles.clear();
 }
 } // namespace xray::render

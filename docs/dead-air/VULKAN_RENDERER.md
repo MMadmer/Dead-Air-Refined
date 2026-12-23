@@ -724,7 +724,8 @@ the frame back.
 
 - **A run is one draw call.** Quads, lines and shapes of one shader (a shader, its texture and its states), one plane and
   one scissor make a run. A thing joins an earlier run of its key when nothing recorded between them covers a pixel of it,
-  so the picture is the one of the order the windows drew in. A scissor that cuts nothing off a thing is no part of its key.
+  so the picture is the one of the order the windows drew in (`ui` of GrizzlyTests paints both and compares). A scissor
+  that cuts nothing off a thing is no part of its key. What may lie under a thing is looked for in the tiles it touches.
 - **What is never moved.** A shader whose vertex shader may put a corner elsewhere (`keeps_corners` knows those of the
   interface that do not) and everything drawn in the world (`pttLIT`) count as covering the whole target. A shader that asks
   for `xms_ui_rect` or `xms_ui_uv` draws every window alone, with the rectangle the window had.

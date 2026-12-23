@@ -9,6 +9,9 @@
 
 #include "check.h"
 
+#include <chrono>
+#include <random>
+
 using xray::render::UIDrawList;
 
 namespace
@@ -69,6 +72,70 @@ TEST(ui, a_run_has_one_scissor_and_a_thing_alone_none_beside_it)
     alone.alone = 1;
     CHECK(list.Add(alone, {200, 0, 210, 10}, 16, 4) == 3);
     CHECK(list.Add(alone, {220, 0, 230, 10}, 20, 4) == 4);
+}
+
+TEST(ui, the_runs_paint_the_picture_of_the_order_things_were_drawn_in)
+{
+    constexpr int side = 80, things = 150;
+    struct Thing
+    {
+        int x, y, width, height;
+    };
+    std::mt19937 random(7);
+    UIDrawList list;
+    xr_vector<Thing> drawn(things);
+    for (int round = 0; round < 200; ++round)
+    {
+        // Small things and things wider than the tiles of the list, a part of them past the edges of the screen.
+        const float scale = round % 2 ? 61.f : 7.f, shift = round % 2 ? -500.f : 0.f;
+        static constexpr int shaders[]{1, 2, 3, 4, 5, 6};
+        list.Clear();
+        for (int i = 0; i < things; ++i)
+        {
+            const Thing t{int(random() % 60), int(random() % 60), int(1 + random() % 12), int(1 + random() % 12)};
+            drawn[i] = t;
+            list.Add(key(shaders[random() % std::size(shaders)]),
+                {t.x * scale + shift, t.y * scale + shift, (t.x + t.width) * scale + shift,
+                    (t.y + t.height) * scale + shift}, i, 1);
+        }
+
+        xr_vector<int> in_order(side * side, -1), in_runs(side * side, -1);
+        const auto paint = [&drawn](xr_vector<int>& picture, int i)
+        {
+            for (int y = drawn[i].y; y < drawn[i].y + drawn[i].height; ++y)
+                for (int x = drawn[i].x; x < drawn[i].x + drawn[i].width; ++x)
+                    picture[y * side + x] = i;
+        };
+        for (int i = 0; i < things; ++i)
+            paint(in_order, i);
+        int painted = 0;
+        for (const auto& run : list.Runs())
+            for (u32 p = run.first; p != UIDrawList::End; p = list.At(p).next, ++painted)
+                paint(in_runs, int(list.At(p).first));
+        CHECK(painted == things);
+        CHECK(in_order == in_runs, "round %d", round);
+    }
+}
+
+TEST(ui_bench, four_hundred_cells_of_an_inventory)
+{
+    static constexpr int shaders[]{1, 2, 3}; // the frame, the item, the text
+    constexpr int frames = 1000;
+    UIDrawList list;
+    const auto start = std::chrono::steady_clock::now();
+    for (int frame = 0; frame < frames; ++frame)
+    {
+        list.Clear();
+        for (int cell = 0; cell < 400; ++cell)
+        {
+            const float x = float(cell % 20 * 50), y = float(cell / 20 * 50);
+            for (const int& shader : shaders)
+                list.Add(key(shader), {x + 1, y + 1, x + 49, y + 49}, 0, 4);
+        }
+    }
+    const std::chrono::duration<double, std::micro> taken = std::chrono::steady_clock::now() - start;
+    printf("    %.1f us a frame, %zu calls\n", taken.count() / frames, list.Runs().size());
+    CHECK(list.Runs().size() == std::size(shaders));
 }
 
 TEST(ui, a_scissor_counts_only_where_it_cuts)
