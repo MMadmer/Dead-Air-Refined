@@ -32,7 +32,6 @@ public:
     IC bool PSI_IsAutomatic() { return m_bAutoRemove; }
     IC void PSI_SetLifeTime(float life_time) { m_iLifeTime = iFloor(life_time * 1000); }
     virtual void Play(bool bHudMode) = 0;
-    shared_str shedule_Name() const override { return shared_str("particle_instance"); };
     void shedule_Update(u32 dt) override;
     IRenderable* dcast_Renderable() override { return this; }
 };

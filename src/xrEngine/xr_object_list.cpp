@@ -6,6 +6,7 @@
 #include "xr_object_list.h"
 
 #include "xr_object.h"
+#include "xrCore/Hitches.h"
 #include "xrCore/net_utils.h"
 
 #include "CustomHUD.h"
@@ -217,6 +218,8 @@ void CObjectList::ProcessDestroyQueue()
     if (destroy_queue.empty())
         return;
 
+    const Hitches::Scope work(Hitches::Work::Destroy, "links to what goes");
+
     // What the farewells below queue is destroyed the next time: the list they go through stays as it is.
     R_ASSERT(m_destroying.empty());
     m_destroying.swap(destroy_queue);
@@ -257,6 +260,8 @@ void CObjectList::ProcessDestroyQueue()
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
     {
         IGameObject* object = *destroyed;
+        const shared_str section = object->cNameSect();
+        const Hitches::Scope one(Hitches::Work::Destroy, section.c_str());
 #ifdef DEBUG
         if (debug_destroy)
             Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", smart_cast<void*>(object), object,
@@ -345,6 +350,10 @@ void CObjectList::Load()
 
 void CObjectList::Unload()
 {
+    // What was told to go goes the usual way; its farewells may queue more.
+    while (!destroy_queue.empty())
+        ProcessDestroyQueue();
+
     if (objects_sleeping.size() || objects_active.size())
         Msg("! objects-leaked: %d", objects_sleeping.size() + objects_active.size());
 

@@ -676,6 +676,6 @@ void CMissile::ExitContactCallback(
 bool CMissile::GetBriefInfo(II_BriefInfo& info)
 {
     info.clear();
-    info.name._set(m_nameShort);
+    info.name = m_def->name_short();
     return true;
 }

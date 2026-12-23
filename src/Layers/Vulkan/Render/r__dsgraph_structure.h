@@ -30,7 +30,7 @@ struct R_dsgraph_structure
     {
         u32 phase{};
         u32 portal_traverse_flags{};
-        u32 spatial_traverse_flags{};
+        bool spatial_by_distance{}; // the nearest first
         u32 spatial_types{ STYPE_RENDERABLE };
         Fvector view_pos{};
         Fmatrix xform{};
@@ -69,9 +69,8 @@ struct R_dsgraph_structure
         // The face's tree list: the fill records into it, a cached face inserts it in place of the static walk.
         xr_vector<dxRender_Visual*>* smap_trees{ nullptr };
         // A dynamic-object list collected ahead of time. When set, build_subspace_dynamic filters it
-        // with the view frustum instead of querying the spatial database - the database takes one
-        // lock for every query, and the shadow-map passes of one frame would otherwise queue up on
-        // it, one query per light.
+        // with the view frustum instead of asking the spatial index: the shadow maps of a frame ask
+        // for much the same things.
         const xr_vector<ISpatial*>* dynamic_source{ nullptr };
     } o;
 
@@ -98,7 +97,6 @@ struct R_dsgraph_structure
     xr_vector<CSector*> Sectors;
     xr_vector<CPortal*> Portals;
     CPortalTraverser PortalTraverser;
-    xrXRC Sectors_xrc;
 
     // Runtime structures
     xr_vector<R_dsgraph::mapNormal_T::value_type*> nrmPasses;
@@ -172,7 +170,7 @@ struct R_dsgraph_structure
         cachedMatrixItems[priority][passIndex] = nullptr;
     }
 
-    R_dsgraph_structure() : Sectors_xrc("dsgraph")
+    R_dsgraph_structure()
     {
         r_pmask(true, true);
     };
@@ -183,7 +181,7 @@ struct R_dsgraph_structure
 
         o.use_hom = false;
         o.is_main_pass = false;
-        o.spatial_traverse_flags = 0;
+        o.spatial_by_distance = false;
         o.portal_traverse_flags = 0;
         o.spatial_types = STYPE_RENDERABLE;
         o.dynamic_source = nullptr;
@@ -278,8 +276,13 @@ struct R_dsgraph_structure
         VERIFY(id < Sectors.size());
         return Sectors[id];
     }
-    IRender_Sector::sector_id_t detect_sector(const Fvector& P);
-    IRender_Sector::sector_id_t detect_sector(const Fvector& P, Fvector& D);
+    // The sector under a point, else the one over it; none where the level has nothing on that line.
+    IRender_Sector::sector_id_t detect_sector(const Fvector& P) const;
+    IRender_Sector::sector_id_t detect_sector(const Fvector& P, const Fvector& D) const;
+    // The same, and the level's open air where there is nothing under or over the point.
+    IRender_Sector::sector_id_t sector_of(const Fvector& P) const;
+    // Once a frame, before any view is walked: the sectors of everything that moved since the last frame.
+    void refresh_sectors();
 
     // lod_managed marks a subtree hanging off an MT_LOD node: its visibility is already
     // governed by r_ssaLOD_A/B against the imposter, so the static value filter must not

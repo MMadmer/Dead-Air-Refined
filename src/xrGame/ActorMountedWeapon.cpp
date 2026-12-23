@@ -32,13 +32,13 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
         }
         return true;
     }
-    if (smart_cast<CCar*>(m_holder))
-    {
-        attach_Vehicle(object);
-        return true;
-    }
     if (object && !object->EnterLocked())
     {
+        if (smart_cast<CCar*>(object))
+        {
+            attach_Vehicle(object);
+            return m_holder != nullptr;
+        }
         Fvector center;
         Center(center);
         if (object->Use(Device.vCameraPosition, Device.vCameraDirection, center))

@@ -13,11 +13,8 @@
 
 namespace xray::render
 {
-// One dynamic-object query for the whole light phase instead of one per shadowed light. Every
-// query takes the spatial database lock, and the caster builds of one frame are parallel tasks - so
-// with a dozen shadowed lights the phase spent its time queueing on that lock, not drawing (the
-// sibling port measured 1.25 ms of waiting against 0.07 ms of shadow maps, and 1.30 -> 0.39 ms for
-// the phase once the query was hoisted). A box covering the influence spheres of every shadowed
+// One dynamic-object query for the whole light phase instead of one per shadowed light: their lists
+// are mostly the same things. A box covering the influence spheres of every shadowed
 // light is queried once, and each light then filters that list with its own frustum, applying the
 // same type-and-sphere test the tree would have. Any object inside a light's frustum is inside its
 // sphere, and the box covers the union of the spheres, so the list is a superset of every per-light
@@ -123,7 +120,7 @@ void CRender::render_lights(light_Package& LP)
         // needed, with casters vanishing at the edges of lights.
         Fvector center, half_size;
         bounds.get_CD(center, half_size);
-        g_pGamePersistent->SpatialSpace.q_box(s_light_dynamic_casters, 0, STYPE_RENDERABLE, center, half_size);
+        g_pGamePersistent->SpatialSpace.q_box(s_light_dynamic_casters, STYPE_RENDERABLE, center, half_size);
     }
 
     // 2. refactor - infact we could go from the backside and sort in ascending order
@@ -368,7 +365,6 @@ void CRender::render_lights(light_Package& LP)
         for (u32 k = 0; k < lists; ++k)
             release_context(contexts[k]);
 
-        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         u32 next_unit = 0;
         for (u32 b = 0; b < batches; ++b)
         {
@@ -376,13 +372,7 @@ void CRender::render_lights(light_Package& LP)
             GpuTimers.Begin(CGpuTimers::LightSmap);
             Target->phase_smap_spot_clear(cmd_list);
             for (; next_unit < units.size() && units[next_unit].batch == b; ++next_unit)
-            {
-                if (gvk::CommandList* list = units[next_unit].list)
-                {
-                    imm->ExecuteCommandList(list, false);
-                    list->Release();
-                }
-            }
+                CBackend::execute(units[next_unit].list);
             // ExecuteCommandList clears the immediate context's state: its backend cache must not survive it.
             cmd_list.Invalidate();
             for (u32 i = batch_first[b]; i < batch_first[b + 1]; ++i)

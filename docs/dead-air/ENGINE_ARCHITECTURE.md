@@ -81,6 +81,31 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
 | End | destroyed objects are freed, queues are swapped |
 
+### Thinking in turns
+
+What need not happen every frame takes turns of the scheduler (`src/xrEngine/xrSheduler.h`): creatures, items, zones,
+particles, the offline life. An object says the shortest time between two of its turns (`t_min`, no less than 30 ms), the
+longest one (the middle between `t_max` and a second) and, after each turn, how little it matters now (`shedule_Scale`,
+0 to 1): that is the place of its next period between the two. The player's character takes its turn every frame, before
+all others.
+
+- **Importance.** The distance to the camera over 200 m. An object in the picture is as near as the lens shows it, a
+  creature that fights is taken as half as far, a body nobody sees as three times as far; a script that asks a sniper for
+  prompt updates gets the shortest period.
+- **Order.** Slots with a number of registration. What is due goes the most late for its period first, and in the order
+  of registration where that is the same: the same calls make the same order.
+- **Budget.** The cost of every object's turn is measured. A frame gives the turns what they need on the average and a
+  quarter more, from 1.5 to 10 ms, and but for the first one no turn begins that is not expected to fit; what is late by
+  a whole period may use the 10 ms. So what falls due together is spread over the next frames, and too much work makes
+  the periods longer, all of them alike, and not the frames. Behind the loading screen there is no limit.
+- **Phases.** The first turn comes in the frame after the registration, the second one after a part of the period that
+  the number of registration gives: what a load or a squad brings at once does not think at once for ever after.
+- **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
+  thread.
+
+`dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
+took, since the last call.
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on

@@ -8,6 +8,8 @@
 
 #include "alife_space.h"
 #include "xrEngine/Render.h"
+#include "combat/Ballistics.h"
+#include "combat/FireClock.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -74,9 +76,26 @@ protected:
     //рассеивание во время стрельбы
     float fireDispersionBase;
 
-    //счетчик времени, затрачиваемого на выстрел
-    float fShotTimeCounter{};
+    // When the next shot leaves. FireBullet sends a bullet off as late as the clock says the shot is.
+    combat::FireClock m_fire_clock;
+    combat::RandomStream m_spread;
 
+    // The line of fire of the current frame, told every frame of firing.
+    void AimAlong(const Fvector& pos, const Fvector& dir);
+    // The line of the shot being fired: a shot that is late against its frame leaves along the line of its own moment.
+    void LineOfShot(Fvector& pos, Fvector& dir) const;
+
+private:
+    struct FireLine
+    {
+        Fvector pos{};
+        Fvector dir{};
+        u32 frame{ u32(-1) };
+    };
+    FireLine m_line;
+    FireLine m_last_line;
+
+protected:
     struct SilencerKoeffs // value *= koef;
     {
         float hit_power;

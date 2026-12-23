@@ -162,7 +162,7 @@ bool CWeaponMagazinedWGrenade::SwitchMode()
 
     PlayAnimModeSwitch();
 
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     return true;
 }
@@ -180,8 +180,9 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
 
     m_magazine.swap(m_magazine2);
     iAmmoElapsed = (int)m_magazine.size();
+    WeightChanged();
 
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 }
 
 bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
@@ -338,6 +339,7 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
         VERIFY(m_magazine.size());
         m_magazine.pop_back();
         --iAmmoElapsed;
+        WeightChanged();
         VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
         NET_Packet P;
@@ -821,6 +823,7 @@ void CWeaponMagazinedWGrenade::load(IReader& input_packet)
 
     while (sz > m_magazine2.size())
         m_magazine2.push_back(l_cartridge);
+    WeightChanged();
 }
 
 void CWeaponMagazinedWGrenade::net_Export(NET_Packet& P)
@@ -959,7 +962,7 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
     if (!m_bGrenadeMode && (HasConditionType(eWeaponConditionChamberCycle) || bMisfire))
         info.fire_mode._set("X");
 
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (m_pInventory->Revision() == m_ammo_revision)
         return false;
 
     const size_t at_size = m_bGrenadeMode ? m_ammoTypes2.size() : m_ammoTypes.size();
@@ -1004,15 +1007,13 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
 
     if (ae != 0 && m_magazine.size() != 0)
     {
-        LPCSTR ammo_type = m_ammoTypes[m_magazine.back().m_LocalAmmoType].c_str();
-        info.name._set(StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short")));
-        info.icon._set(ammo_type);
+        info.icon = m_ammoTypes[m_magazine.back().m_LocalAmmoType];
+        info.name = item_defs()[info.icon].name_short();
     }
     else
     {
-        LPCSTR ammo_type = m_ammoTypes[m_ammoType].c_str();
-        info.name._set(StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short")));
-        info.icon._set(ammo_type);
+        info.icon = m_ammoTypes[m_ammoType];
+        info.name = item_defs()[info.icon].name_short();
     }
 
     if (!IsGrenadeLauncherAttached())

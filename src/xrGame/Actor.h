@@ -117,9 +117,6 @@ public:
     virtual void Load(LPCSTR section);
 
     virtual void shedule_Update(u32 T);
-    // Script logic reads actor state that only the actor binder's first update publishes,
-    // so the actor has to reach the scheduler ahead of any AI after a level load.
-    virtual bool shedule_Priority() const override { return true; }
     virtual void UpdateCL();
 
     virtual void OnEvent(NET_Packet& P, u16 type);
@@ -621,9 +618,9 @@ public:
     virtual bool g_stateFire() { return true; }
     virtual BOOL g_State(SEntityState& state) const;
     virtual float GetWeaponAccuracy() const;
-    float GetFireDispertion() const { return m_fdisp_controller.GetCurrentDispertion(); }
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
     virtual float MaxCarryWeight() const;
+    bool UnlimitedWeight() const override { return true; }
     float MaxWalkWeight() const;
     float get_additional_weight() const;
 

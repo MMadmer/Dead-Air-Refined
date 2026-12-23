@@ -274,7 +274,7 @@ public:
             return;
 
         m_condition_type = condition_type;
-        m_BriefInfo_CalcFrame = 0;
+        m_ammo_revision = 0;
     }
     bool HasConditionType(EWeaponConditionType condition_type) const
     {
@@ -363,7 +363,7 @@ public:
     const shared_str& GetGrenadeLauncherName() const { return m_sGrenadeLauncherName; }
     const shared_str GetScopeName() const { return pSettings->r_string(m_scopes[m_cur_scope], "scope_name"); }
     const shared_str& GetSilencerName() const { return m_sSilencerName; }
-    IC void ForceUpdateAmmo() { m_BriefInfo_CalcFrame = 0; }
+    IC void ForceUpdateAmmo() { m_ammo_revision = 0; }
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
 protected:
@@ -634,7 +634,7 @@ protected:
 protected:
     int GetAmmoCount(u8 ammo_type) const;
     bool UsesAmmoBelt() const;
-    CWeaponAmmo* GetAmmoForReload(LPCSTR ammo_section) const;
+    CWeaponAmmo* GetAmmoForReload(const shared_str& ammo_section) const;
 
 public:
     IC int GetAmmoElapsed() const { return /*int(m_magazine.size())*/ iAmmoElapsed; }
@@ -660,7 +660,8 @@ protected:
 
     //для подсчета в GetSuitableAmmoTotal
     mutable int m_iAmmoCurrentTotal;
-    mutable u32 m_BriefInfo_CalcFrame; //кадр на котором просчитали кол-во патронов
+    // The state of the inventory whose rounds were counted, 0 to count again.
+    mutable u32 m_ammo_revision;
     bool m_bAmmoWasSpawned;
 
     virtual bool IsNecessaryItem(const shared_str& item_sect);

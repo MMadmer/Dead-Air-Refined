@@ -193,9 +193,14 @@ upstream's.
 Small but scalding: `xrCDB_ray.cpp` (589), `xrCDB_box.cpp` (339),
 `xrCDB_Collector.cpp` (409), `Intersect.hpp` (917). Every ray the game casts -
 AI vision, bullets, the rain-cover oracle, the fire and wind probes this project
-added - lands here. The spatial layer above it (`ISpatial_*`, `xr_area.cpp`) has
-already been reworked and is SSE where it counts; the CDB triangle test
-underneath still is not.
+added - lands here. The CDB triangle test underneath is not SSE yet.
+
+The moving things above it are found through `SpatialIndex` (`SpatialIndex.h`):
+flat trees of eight-wide blocks without bounds to the world, asked by any number
+of threads, answering in the order of registration. A thing is a sphere and its
+`STYPE_` bits; `SpatialBase` registers and moves it. What it must answer is held
+by the suite `spatial` of GrizzlyTests, whose golden is the octree of the
+released engines.
 
 `Intersect.hpp` is the highest value-per-line file in this document: 917 lines
 of scalar ray/triangle and AABB tests called from everything.
@@ -207,10 +212,9 @@ visible NPC per frame. The distance gate added for it (`ph_ik_dist`, parity
 default 0, see `UPSTREAM.md`) skips the work at range but does not make the
 work cheaper - the solver itself has never been opened.
 
-### 7. Skinning - `Layers/Vulkan/Render/FSkinned.cpp` (809), `SkeletonX.cpp` (668)
+### 7. Skinning - no longer stock
 
-Untouched in an otherwise heavily reworked renderer: bone transform preparation
-and the single/multi-weight paths, per skinned visual per frame.
+One compute pass a frame for every view and the rays: `VULKAN_RENDERER.md`, section 17.
 
 ### 8. UI - `xrUICore` 11094 stock, `xrGame/ui` 19287 stock
 

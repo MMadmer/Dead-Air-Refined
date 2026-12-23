@@ -70,6 +70,18 @@ public:
     xr_vector<CUIStatic*> m_quick_slots_texts;
 
 protected:
+    // What the quick slots show now: they are made again when one of these is another.
+    struct QuickSlotsState
+    {
+        u32 inventory{};
+        u32 texts{u32(-1)};
+        bool gamepad{};
+        string32 slots[4]{};
+
+        bool operator==(const QuickSlotsState&) const = default;
+    };
+    QuickSlotsState m_quick_slots_state;
+
     // 5 статиков для отображения иконок:
     // - сломанного оружия(only mp)
     // - радиации

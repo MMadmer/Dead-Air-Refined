@@ -19,7 +19,6 @@
 #include "relation_registry.h"
 #include "InventoryOwner.h"
 #include "Common/object_broker.h"
-#include "level_changer.h"
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
 #include "location_manager.h"
@@ -227,42 +226,6 @@ void CMapLocation::LoadSpot(pcstr type)
     }
 }
 
-void CMapLocation::InitUserSpot(const shared_str& level_name, const Fvector& pos)
-{
-    m_cached.m_LevelName = level_name;
-    m_position_global = pos;
-    m_position_on_map.set(pos.x, pos.z);
-    m_cached.m_graphID = GameGraph::_GRAPH_ID(-1);
-    m_cached.m_Position.set(pos.x, pos.z);
-    m_cached.m_Direction.set(0.f, 0.f);
-
-    if (ai().get_alife())
-    {
-        const CGameGraph::SLevel& level = ai().game_graph().header().level(level_name.c_str());
-        float min_dist = 128; // flt_max;
-
-        GameGraph::_GRAPH_ID n = ai().game_graph().header().vertex_count();
-
-        for (GameGraph::_GRAPH_ID i = 0; i < n; ++i)
-        {
-            if (ai().game_graph().vertex(i)->level_id() == level.id())
-            {
-                float distance = ai().game_graph().vertex(i)->game_point().distance_to_sqr(m_position_global);
-                if (distance < min_dist)
-                {
-                    min_dist = distance;
-                    m_cached.m_graphID = i;
-                }
-            }
-        }
-        if (!ai().game_graph().vertex(m_cached.m_graphID))
-        {
-            Msg("qweasdd! Cannot assign game vertex for CUserDefinedMapLocation [map=%s]", level_name.c_str());
-            R_ASSERT(ai().game_graph().vertex(m_cached.m_graphID));
-        }
-    }
-}
-
 void CMapLocation::CalcPosition()
 {
     if (m_flags.test(ePosToActor) && Level().CurrentEntity())
@@ -377,21 +340,20 @@ void CMapLocation::UpdateTTL()
     m_actual_time = Device.dwTimeGlobal + m_ttl * 1000;
 }
 
-extern xr_vector<CLevelChanger*> g_lchangers;
-xr_vector<u32> map_point_path;
-
 void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
 {
+    // What the simulation does not know has no place on a map.
+    if (!m_owner_se_object || !ai().get_alife())
+        return;
+
     if (map->MapName() == GetLevelName())
     {
-        bool b_alife = !!ai().get_alife();
-
-        if (b_alife && m_flags.test(eHideInOffline) && !m_owner_se_object->m_bOnline)
+        if (m_flags.test(eHideInOffline) && !m_owner_se_object->m_bOnline)
         {
             return;
         }
 
-        if (b_alife && m_owner_se_object->m_flags.test(CSE_ALifeObject::flVisibleForMap) == FALSE)
+        if (!m_owner_se_object->m_flags.test(CSE_ALifeObject::flVisibleForMap))
         {
             return;
         }
@@ -459,80 +421,32 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
     }
     else if (Level().name() == map->MapName() && GetSpotPointer(sp))
     {
-        GameGraph::_GRAPH_ID dest_graph_id;
+        const CActor* actor = Actor();
+        if (!actor)
+            return;
 
-        dest_graph_id = m_owner_se_object->m_tGraphID;
+        static xr_vector<u32> path;
+        path.clear();
 
-        map_point_path.clear();
-
-        VERIFY(Actor());
-        GraphEngineSpace::CGameVertexParams params(Actor()->locations().vertex_types(), flt_max);
-        bool res = ai().graph_engine().search(
-            ai().game_graph(), Actor()->ai_location().game_vertex_id(), dest_graph_id, &map_point_path, params);
-
-        if (res)
+        GraphEngineSpace::CGameVertexParams params(actor->locations().vertex_types(), flt_max);
+        if (!ai().graph_engine().search(ai().game_graph(), actor->ai_location().game_vertex_id(),
+                m_owner_se_object->m_tGraphID, &path, params))
         {
+            return;
+        }
 
-            xr_vector<CLevelChanger*>::iterator lit = g_lchangers.begin();
-            bool bDone = false;
-            // for(; (it!=it_e)&&(!bDone) ;++it){
-            //	for(lit=g_lchangers.begin();lit!=lit_e; ++lit){
+        // The pointer leads to the last point of the way that is still on this level.
+        const auto leave = std::find_if(path.rbegin(), path.rend(), [](u32 vertex) {
+            return ai().game_graph().header().level(ai().game_graph().vertex(vertex)->level_id()).name() == Level().name();
+        });
+        if (leave == path.rend())
+            return;
 
-            static bool bbb = false;
-            if (!bDone && bbb)
-            {
-                Msg("! Error. Path from actor to selected map spot does not contain level changer :(");
-                Msg("Path:");
-                xr_vector<u32>::iterator it = map_point_path.begin();
-                xr_vector<u32>::iterator it_e = map_point_path.end();
-                for (; it != it_e; ++it)
-                {
-                    //					Msg("%d-%s",(*it),ai().game_graph().vertex(*it));
-                    Msg("[%d] level[%s]", (*it),
-                        ai().game_graph().header().level(ai().game_graph().vertex(*it)->level_id()).name().c_str());
-                }
-                Msg("- Available LevelChangers:");
-                xr_vector<CLevelChanger *>::iterator lit, lit_e;
-                lit_e = g_lchangers.end();
-                for (lit = g_lchangers.begin(); lit != lit_e; ++lit)
-                {
-                    GameGraph::_GRAPH_ID gid = (*lit)->ai_location().game_vertex_id();
-                    Msg("[%d]", gid);
-                    Fvector p = ai().game_graph().vertex(gid)->level_point();
-                    Msg("lch_name=%s pos=%f %f %f",
-                        ai().game_graph().header().level(ai().game_graph().vertex(gid)->level_id()).name().c_str(), p.x, p.y,
-                        p.z);
-                }
-            };
-            if (bDone)
-            {
-                Fvector2 position;
-                position.set((*lit)->Position().x, (*lit)->Position().z);
-                m_position_on_map = map->ConvertRealToLocal(position, false);
-                UpdateSpotPointer(map, GetSpotPointer(sp));
-            }
-            else
-            {
-                xr_vector<u32>::reverse_iterator it = map_point_path.rbegin();
-                xr_vector<u32>::reverse_iterator it_e = map_point_path.rend();
-                for (; (it != it_e) && (!bDone); ++it)
-                {
-                    if (ai().game_graph().header().level(ai().game_graph().vertex(*it)->level_id()).name().c_str() ==
-                        Level().name())
-                        break;
-                }
-                if (it != it_e)
-                {
-                    Fvector p = ai().game_graph().vertex(*it)->level_point();
-                    if (Actor()->Position().distance_to_sqr(p) > 45.0f * 45.0f)
-                    {
-                        Fvector2 position;
-                        position.set(p.x, p.z);
-                        m_position_on_map = map->ConvertRealToLocal(position, false);
-                        UpdateSpotPointer(map, GetSpotPointer(sp));
-                    }
-                }
-            }
+        const Fvector& point = ai().game_graph().vertex(*leave)->level_point();
+        if (actor->Position().distance_to_sqr(point) > 45.0f * 45.0f)
+        {
+            m_position_on_map = map->ConvertRealToLocal({ point.x, point.z }, false);
+            UpdateSpotPointer(map, GetSpotPointer(sp));
         }
     }
 }
@@ -819,10 +733,11 @@ bool CRelationMapLocation::Update()
     }
     // update visibility
     bool vis_res = true;
+    const CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(m_pInvOwnerActorID));
     if (m_last_relation == ALife::eRelationTypeEnemy || m_last_relation == ALife::eRelationTypeWorstEnemy)
     {
         IGameObject* _object_ = Level().Objects.net_Find(m_objectID);
-        if (_object_)
+        if (_object_ && actor)
         {
             CEntityAlive* ea = smart_cast<CEntityAlive*>(_object_);
             if (ea && !ea->g_Alive())
@@ -830,17 +745,12 @@ bool CRelationMapLocation::Update()
             else
             {
                 const CGameObject* pObj = smart_cast<const CGameObject*>(_object_);
-                CActor* pAct = smart_cast<CActor*>(Level().Objects.net_Find(m_pInvOwnerActorID));
-                CHelmet* helm = smart_cast<CHelmet*>(pAct->inventory().ItemFromSlot(HELMET_SLOT));
-                if (helm && helm->m_fShowNearestEnemiesDistance)
-                {
-                    if (pAct->Position().distance_to(pObj->Position()) < helm->m_fShowNearestEnemiesDistance)
-                        vis_res = true;
-                    else
-                        vis_res = Actor()->memory().visual().visible_now(pObj);
-                }
+                CHelmet* helm = smart_cast<CHelmet*>(actor->inventory().ItemFromSlot(HELMET_SLOT));
+                if (helm && helm->m_fShowNearestEnemiesDistance &&
+                    actor->Position().distance_to(pObj->Position()) < helm->m_fShowNearestEnemiesDistance)
+                    vis_res = true;
                 else
-                    vis_res = Actor()->memory().visual().visible_now(pObj);
+                    vis_res = actor->memory().visual().visible_now(pObj);
             }
         }
         else
@@ -849,22 +759,11 @@ bool CRelationMapLocation::Update()
 
     if (bAlive == false)
     {
-        IGameObject* _object_ = Level().Objects.net_Find(m_objectID);
-        if (_object_)
-        {
-            const CGameObject* pObj = smart_cast<const CGameObject*>(_object_);
-            CActor* pAct = smart_cast<CActor*>(Level().Objects.net_Find(m_pInvOwnerActorID));
-            if (/*pAct->Position().distance_to_sqr(pObj->Position()) < 100.0F && */ abs(
-                    pObj->Position().y - pAct->Position().y) < 3.0f)
-                vis_res = true;
-            else
-                vis_res = false;
-        }
-        else
-            vis_res = false;
+        const IGameObject* body = Level().Objects.net_Find(m_objectID);
+        vis_res = body && actor && _abs(body->Position().y - actor->Position().y) < 3.0f;
     }
 
-    if (m_b_visible == false && vis_res == true)
+    if (!m_b_visible && vis_res && m_minimap_spot)
         m_minimap_spot->ResetXformAnimation();
 
     m_b_visible = vis_res;

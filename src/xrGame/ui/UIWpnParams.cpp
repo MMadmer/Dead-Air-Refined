@@ -207,21 +207,14 @@ void CUIWpnParams::SetInfo(CInventoryItem* slot_wpn, CInventoryItem& cur_wpn)
 
     if (m_textAmmoUsedType)
     {
-        string128 str;
-        xr_sprintf(
-            str, sizeof(str), "%s", pSettings->r_string(ammo_types[weapon->GetAmmoType()].c_str(), "inv_name_short"));
-        m_textAmmoUsedType->SetTextST(str);
+        m_textAmmoUsedType->SetText(item_defs()[ammo_types[weapon->GetAmmoType()]].name_short().c_str());
     }
 
     Frect tex_rect;
     if (m_stAmmoType1)
     {
         m_stAmmoType1->SetShader(InventoryUtilities::GetEquipmentIconsShader());
-        tex_rect.x1 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_x") * INV_GRID_WIDTH);
-        tex_rect.y1 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_y") * INV_GRID_HEIGHT);
-        tex_rect.x2 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_width") * INV_GRID_WIDTH);
-        tex_rect.y2 = float(pSettings->r_u32(ammo_types[0].c_str(), "inv_grid_height") * INV_GRID_HEIGHT);
-        tex_rect.rb.add(tex_rect.lt);
+        tex_rect = item_icon(ammo_types[0]).texture_rect();
         m_stAmmoType1->SetTextureRect(tex_rect);
         m_stAmmoType1->TextureOn();
         m_stAmmoType1->SetStretchTexture(true);
@@ -238,11 +231,7 @@ void CUIWpnParams::SetInfo(CInventoryItem* slot_wpn, CInventoryItem& cur_wpn)
         }
         else
         {
-            tex_rect.x1 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_x") * INV_GRID_WIDTH);
-            tex_rect.y1 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_y") * INV_GRID_HEIGHT);
-            tex_rect.x2 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_width") * INV_GRID_WIDTH);
-            tex_rect.y2 = float(pSettings->r_u32(ammo_types[1].c_str(), "inv_grid_height") * INV_GRID_HEIGHT);
-            tex_rect.rb.add(tex_rect.lt);
+            tex_rect = item_icon(ammo_types[1]).texture_rect();
         }
         m_stAmmoType2->SetTextureRect(tex_rect);
         m_stAmmoType2->TextureOn();

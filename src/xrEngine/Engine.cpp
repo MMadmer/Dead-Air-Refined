@@ -33,7 +33,6 @@ void CEngine::Initialize()
     Console->Execute("renderer renderer_r6");
     xray::render::Install();
     xrGame::Initialize();
-    Sheduler.Initialize();
 }
 
 void CEngine::Destroy()

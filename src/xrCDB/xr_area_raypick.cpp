@@ -47,7 +47,7 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
         u32 d_flags =
             STYPE_COLLIDEABLE | ((tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((tgt & rqtShape) ? STYPE_SHAPE : 0);
         // traverse object database
-        SpatialSpace->q_ray(r_spatial, 0, d_flags, start, dir, range);
+        SpatialSpace->q_ray(r_spatial, d_flags, start, dir, range);
         // Determine visibility for dynamic part of scene
         for (auto spatial : r_spatial)
         {
@@ -146,7 +146,7 @@ bool CObjectSpace::_RayPick(
         // traverse object database
         u32 d_flags =
             STYPE_COLLIDEABLE | ((tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((tgt & rqtShape) ? STYPE_SHAPE : 0);
-        SpatialSpace->q_ray(r_spatial, 0, d_flags, start, dir, range);
+        SpatialSpace->q_ray(r_spatial, d_flags, start, dir, R.range);
         // Determine visibility for dynamic part of scene
 #ifdef DEBUG
         if (bDebug())
@@ -193,11 +193,11 @@ bool CObjectSpace::_RayPick(
 bool CObjectSpace::RayQuery(collide::rq_results& dest, const collide::ray_defs& R, collide::rq_callback* CB,
     LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
-    bool _res = _RayQuery2(dest, R, CB, user_data, tb, ignore_object);
+    bool _res = _RayQuery(dest, R, CB, user_data, tb, ignore_object);
     r_spatial.clear();
     return (_res);
 }
-bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
+bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
     LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
     // initialize query
@@ -221,8 +221,9 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
     // Test dynamic
     if (R.tgt & d_mask)
     {
-        // Traverse object database
-        SpatialSpace->q_ray(r_spatial, 0, d_flags, R.start, R.dir, R.range);
+        // Traverse object database. Of the nearest hit alone nothing behind the wall can be.
+        const float reach = (R.flags & CDB::OPT_ONLYNEAREST) && r_temp.r_count() ? r_temp.r_begin()->range : R.range;
+        SpatialSpace->q_ray(r_spatial, d_flags, R.start, R.dir, reach);
         for (auto& p_spatial : r_spatial)
         {
             IGameObject* collidable = p_spatial->dcast_GameObject();
@@ -254,250 +255,6 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
                 return r_dest.r_count();
         }
     }
-    return r_dest.r_count();
-}
-
-bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
-{
-    // initialize query
-    r_dest.r_clear();
-
-    ray_defs d_rd(R);
-    ray_defs s_rd(R.start, R.dir, R.range, CDB::OPT_ONLYNEAREST | R.flags, R.tgt);
-    rq_target s_mask = rqtStatic;
-    rq_target d_mask = rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) |
-        ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) | ((R.tgt & rqtShape) ? rqtShape : rqtNone));
-    u32 d_flags =
-        STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
-    float d_range = 0.f;
-
-    do
-    {
-        r_temp.r_clear();
-        if (R.tgt & s_mask)
-        {
-            // static test allowed
-
-            // test static
-            xrc.ray_query(s_rd.flags, &Static, s_rd.start, s_rd.dir, s_rd.range);
-
-            if (xrc.r_count())
-            {
-                VERIFY(xrc.r_count() == 1);
-                rq_result s_res;
-                s_res.set(nullptr, xrc.r_begin()->range, xrc.r_begin()->id);
-                // update dynamic test range
-                d_rd.range = s_res.range;
-                // set next static start & range
-                s_rd.range -= (s_res.range + EPS_L);
-                s_rd.start.mad(s_rd.dir, s_res.range + EPS_L);
-                s_res.range = R.range - s_rd.range - EPS_L;
-                r_temp.append_result(s_res);
-            }
-            else
-            {
-                d_rd.range = s_rd.range;
-            }
-        }
-        // test dynamic
-        if (R.tgt & d_mask)
-        {
-            // Traverse object database
-            SpatialSpace->q_ray(r_spatial, 0, d_flags, d_rd.start, d_rd.dir, d_rd.range);
-            for (auto& p_spatial : r_spatial)
-            {
-                IGameObject* collidable = p_spatial->dcast_GameObject();
-                if (!collidable)
-                    continue;
-                if (collidable == ignore_object)
-                    continue;
-                ICollisionForm* cform = query_cform(collidable);
-                if (!cform)
-                    continue;
-                ECollisionFormType tp = cform->Type();
-                if (((R.tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) ||
-                    ((R.tgt & rqtShape) && (tp == cftShape)))
-                {
-                    if (tb && !tb(d_rd, collidable, user_data))
-                        continue;
-                    u32 r_cnt = r_temp.r_count();
-                    cform->_RayQuery(d_rd, r_temp);
-                    for (int k = r_cnt; k < r_temp.r_count(); k++)
-                    {
-                        rq_result& d_res = *(r_temp.r_begin() + k);
-                        d_res.range += d_range;
-                    }
-                }
-            }
-        }
-        // set dynamic ray def
-        d_rd.start = s_rd.start;
-        d_range = R.range - s_rd.range;
-        if (r_temp.r_count())
-        {
-            r_temp.r_sort();
-            for (auto &i : *r_temp.r_get())
-            {
-                r_dest.append_result(i);
-                if (!(CB ? CB(i, user_data) : TRUE))
-                    return r_dest.r_count();
-                if (R.flags & CDB::OPT_ONLYFIRST)
-                    return r_dest.r_count();
-            }
-        }
-        if ((R.flags & (CDB::OPT_ONLYNEAREST | CDB::OPT_ONLYFIRST)) && r_dest.r_count())
-            return r_dest.r_count();
-    } while (r_temp.r_count());
-    return r_dest.r_count();
-}
-
-bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
-{
-#ifdef DEBUG
-    if (R.range < EPS || !_valid(R.range))
-        xrDebug::Fatal(DEBUG_INFO, "Invalid RayQuery range passed: %f.", R.range);
-#endif
-    // initialize query
-    r_dest.r_clear();
-    r_temp.r_clear();
-
-    Flags32 sd_test;
-    sd_test.assign(R.tgt);
-    rq_target next_test = R.tgt;
-
-    rq_result s_res;
-    ray_defs s_rd(R.start, R.dir, R.range, CDB::OPT_ONLYNEAREST | R.flags, R.tgt);
-    ray_defs d_rd(R.start, R.dir, R.range, CDB::OPT_ONLYNEAREST | R.flags, R.tgt);
-    rq_target s_mask = rqtStatic;
-    rq_target d_mask = rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) |
-        ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) | ((R.tgt & rqtShape) ? rqtShape : rqtNone));
-    u32 d_flags =
-        STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
-
-    s_res.set(nullptr, s_rd.range, -1);
-    do
-    {
-        if ((R.tgt & s_mask) && sd_test.is(s_mask) && (next_test & s_mask))
-        {
-            s_res.set(nullptr, s_rd.range, -1);
-            // Test static model
-            if (s_rd.range > EPS)
-            {
-                xrc.ray_query(s_rd.flags, &Static, s_rd.start, s_rd.dir, s_rd.range);
-                if (xrc.r_count())
-                {
-                    if (s_res.set_if_less(xrc.r_begin()))
-                    {
-                        // set new static start & range
-                        s_rd.range -= (s_res.range + EPS_L);
-                        s_rd.start.mad(s_rd.dir, s_res.range + EPS_L);
-                        s_res.range = R.range - s_rd.range - EPS_L;
-#ifdef DEBUG
-                        if (!(fis_zero(s_res.range, EPS) || s_res.range >= 0.f))
-                            xrDebug::Fatal(
-                                DEBUG_INFO, "Invalid RayQuery static range: %f (%f). /#1/", s_res.range, s_rd.range);
-#endif
-                    }
-                }
-            }
-            if (!s_res.valid())
-                sd_test.set(s_mask, FALSE);
-        }
-        if ((R.tgt & d_mask) && sd_test.is_any(d_mask) && (next_test & d_mask))
-        {
-            r_temp.r_clear();
-
-            if (d_rd.range > EPS)
-            {
-                // Traverse object database
-                SpatialSpace->q_ray(r_spatial, 0, d_flags, d_rd.start, d_rd.dir, d_rd.range);
-                // Determine visibility for dynamic part of scene
-                for (auto& p_spatial : r_spatial)
-                {
-                    IGameObject* collidable = p_spatial->dcast_GameObject();
-                    if (!collidable)
-                        continue;
-                    if (collidable == ignore_object)
-                        continue;
-                    ICollisionForm* cform = query_cform(collidable);
-                    if (!cform)
-                        continue;
-                    ECollisionFormType tp = cform->Type();
-                    if (((R.tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) ||
-                        ((R.tgt & rqtShape) && (tp == cftShape)))
-                    {
-                        if (tb && !tb(d_rd, collidable, user_data))
-                            continue;
-                        cform->_RayQuery(d_rd, r_temp);
-                    }
-#ifdef DEBUG
-                    if (!((0 == r_temp.r_count()) || (r_temp.r_count() && (fis_zero(r_temp.r_begin()->range, EPS) ||
-                                                                              (r_temp.r_begin()->range >= 0.f)))))
-                        xrDebug::Fatal(DEBUG_INFO, "Invalid RayQuery dynamic range: %f (%f). /#2/",
-                            r_temp.r_begin()->range, d_rd.range);
-#endif
-                }
-            }
-            if (r_temp.r_count())
-            {
-                // set new dynamic start & range
-                rq_result& d_res = *r_temp.r_begin();
-                d_rd.range -= (d_res.range + EPS_L);
-                d_rd.start.mad(d_rd.dir, d_res.range + EPS_L);
-                d_res.range = R.range - d_rd.range - EPS_L;
-#ifdef DEBUG
-                if (!(fis_zero(d_res.range, EPS) || d_res.range >= 0.f))
-                    xrDebug::Fatal(
-                        DEBUG_INFO, "Invalid RayQuery dynamic range: %f (%f). /#3/", d_res.range, d_rd.range);
-#endif
-            }
-            else
-            {
-                sd_test.set(d_mask, FALSE);
-            }
-        }
-        if (s_res.valid() && r_temp.r_count())
-        {
-            // all test return result
-            if (s_res.range < r_temp.r_begin()->range)
-            {
-                // static nearer
-                bool need_calc = CB ? CB(s_res, user_data) : true;
-                next_test = need_calc ? s_mask : rqtNone;
-                r_dest.append_result(s_res);
-            }
-            else
-            {
-                // dynamic nearer
-                bool need_calc = CB ? CB(*r_temp.r_begin(), user_data) : true;
-                next_test = need_calc ? d_mask : rqtNone;
-                r_dest.append_result(*r_temp.r_begin());
-            }
-        }
-        else if (s_res.valid())
-        {
-            // only static return result
-            bool need_calc = CB ? CB(s_res, user_data) : true;
-            next_test = need_calc ? s_mask : rqtNone;
-            r_dest.append_result(s_res);
-        }
-        else if (r_temp.r_count())
-        {
-            // only dynamic return result
-            bool need_calc = CB ? CB(*r_temp.r_begin(), user_data) : true;
-            next_test = need_calc ? d_mask : rqtNone;
-            r_dest.append_result(*r_temp.r_begin());
-        }
-        else
-        {
-            // nothing selected
-            next_test = rqtNone;
-        }
-        if ((R.flags & CDB::OPT_ONLYFIRST) || (R.flags & CDB::OPT_ONLYNEAREST))
-            break;
-    } while (next_test != rqtNone);
     return r_dest.r_count();
 }
 
