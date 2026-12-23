@@ -350,6 +350,10 @@ void CObjectList::Load()
 
 void CObjectList::Unload()
 {
+    // What was told to go goes the usual way; its farewells may queue more.
+    while (!destroy_queue.empty())
+        ProcessDestroyQueue();
+
     if (objects_sleeping.size() || objects_active.size())
         Msg("! objects-leaked: %d", objects_sleeping.size() + objects_active.size());
 
