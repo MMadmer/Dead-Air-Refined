@@ -6,6 +6,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "client_spawn_manager.h"
+#include "xrCore/Hitches.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/IGame_Persistent.h"
 
@@ -63,6 +64,7 @@ void CLevel::g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos)
 
 void CLevel::g_sv_Spawn(CSE_Abstract* E)
 {
+    const Hitches::Scope work(Hitches::Work::Spawn, E->s_name.c_str());
     if (IGameObject* existing = Objects.net_Find(E->ID))
     {
         if (!existing->getDestroy())

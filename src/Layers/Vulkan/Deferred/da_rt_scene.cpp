@@ -8,8 +8,8 @@
 // CPU (at the end of level_Load when an effect is on, else on the first frame that wants one) and
 // built on the first frame that needs it: bottom-level structures in scratch batches of at most 64 MB,
 // compacted after one wait, one top-level structure over them. With every effect off neither exists.
-// While occlusion or reflections run, moving rigid objects and the nearest characters (pre-skinned
-// by a compute pass, refitted every frame, rebuilt every 30) join a top-level structure rebuilt every
+// While occlusion or reflections run, moving rigid objects and the nearest characters (the frame's skinned
+// vertices of Render/Skinning.h, refitted every frame, rebuilt every 30) join a top-level structure rebuilt every
 // frame. Shadow rays never see anything that moves or sways (instance masks). The GPU objects are the
 // lane's (da_rt_native.cpp).
 
@@ -36,7 +36,6 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "xrCore/Animation/Bone.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/CustomHUD.h"
 
@@ -45,26 +44,11 @@ extern float g_hud_mirror;
 
 namespace xray::render
 {
-// The protected parts of the engine's visuals the scene reads (pointers to members named through a
-// derived class): the slide windows of a progressive mesh and the skinning data of a model part.
+// The protected part of the engine's visuals the scene reads (a pointer to a member named through a derived class): the
+// slide windows of a progressive mesh.
 struct DaRtProgressiveAccess : FProgressive
 {
     static const FSlideWindowItem& windows(const FProgressive& v) { return v.*(&DaRtProgressiveAccess::nSWI); }
-};
-
-struct DaRtSkeletonAccess : CSkeletonX
-{
-    static u16 render_mode(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::RenderMode); }
-    static u32 bone(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::RMS_boneid); }
-    static bool single(const CSkeletonX& s)
-    {
-        const u16 mode = render_mode(s);
-        return mode == RM_SINGLE || mode == RM_SINGLE_HQ;
-    }
-    static const ref_smem<vertBoned1W>& v1(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::Vertices1W); }
-    static const ref_smem<vertBoned2W>& v2(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::Vertices2W); }
-    static const ref_smem<vertBoned3W>& v3(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::Vertices3W); }
-    static const ref_smem<vertBoned4W>& v4(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::Vertices4W); }
 };
 
 namespace
@@ -114,17 +98,13 @@ enum : u32
     kNormalNone,
     kNormalColor,
     kNormalFloat3,
-    kNormalOct16,
+    kNormalUnorm10,
     kNormalVoxel, // a vertex of the voxel terrain as a whole (rt_geometry.hlsli rt_vertex)
 };
 
-// The scene's own vertices (rigid model parts, skinned output): float3 position, octahedral snorm16
-// normal, float2 texcoord.
-constexpr u32 kPackedStride = 24;
-constexpr u32 kPackedLayout = kPackedStride | (12u << 8) | (16u << 16) | (kTcFloat2 << 24) | (kNormalOct16 << 28);
-constexpr u32 kPackedLayout2 = 0xFFFFu;
-// The pre-skinning source: position, normal, texcoord, four 16-bit bones, four weights (rt_skin.hlsl).
-constexpr u32 kSkinSourceStride = 64;
+// A vertex of a skeleton's part (SkinVertex.h SkinnedVertex), without the stride: float3 position, the normal in ten bits
+// an axis, float2 texcoord.
+constexpr u32 kSkinnedLayout = (12u << 8) | (24u << 16) | (kTcFloat2 << 24) | (kNormalUnorm10 << 28);
 
 constexpr float kCellSize = 256.f;
 constexpr u64 kScratchBatch = 64ull << 20;
@@ -164,10 +144,9 @@ struct DaRtMeshKey
     const void* vb;
     const void* ib;
     u32 vb_offset, stride, vertex_count, ib_offset, index_count, flags;
-    u64 source; // the upload of a model part's vertices (DaRtModelBuffer::serial); 0 for engine buffers
     bool operator==(const DaRtMeshKey& o) const { return !memcmp(this, &o, sizeof(*this)); }
 };
-static_assert(sizeof(DaRtMeshKey) == 48); // no padding: compared and hashed as bytes
+static_assert(sizeof(DaRtMeshKey) == 40); // no padding: compared and hashed as bytes
 struct DaRtMeshKeyHash
 {
     size_t operator()(const DaRtMeshKey& k) const
@@ -402,24 +381,6 @@ void da_rt_instance(DaRtInstanceDesc& d, const Fmatrix& m, u32 id, u8 mask, u32 
     d.accel = blas;
 }
 
-u32 da_rt_oct16(Fvector n)
-{
-    const float l = _abs(n.x) + _abs(n.y) + _abs(n.z);
-    if (l < 1e-12f)
-        n.set(0.f, 1.f, 0.f);
-    else
-        n.div(l);
-    float x = n.x, y = n.y;
-    if (n.z < 0.f)
-    {
-        x = (1.f - _abs(n.y)) * (n.x >= 0.f ? 1.f : -1.f);
-        y = (1.f - _abs(n.x)) * (n.y >= 0.f ? 1.f : -1.f);
-    }
-    const s32 qx = iFloor(clampr(x, -1.f, 1.f) * 32767.f + 0.5f);
-    const s32 qy = iFloor(clampr(y, -1.f, 1.f) * 32767.f + 0.5f);
-    return (u32(qx) & 0xFFFFu) | (u32(qy) << 16);
-}
-
 // ---- the scene --------------------------------------------------------------------------------
 
 struct DaRtStaticItem
@@ -458,36 +419,17 @@ struct DaRtDynBlas
     bool built{};
 };
 
-// A model part's vertices uploaded once: the scene's own vertex format (rigid parts) or the
-// pre-skinning source (skinned parts).
-struct DaRtModelBuffer
-{
-    DaRtBuffer* buffer{};
-    u32 vertices{};
-    u32 bindless{kNone};
-    u32 last_frame{};
-    // The shared data's checksum and length: an address freed and reused by another model's data
-    // is uploaded again, under a new serial.
-    u32 crc{}, length{};
-    u64 serial{};
-    bool uploaded{};
-};
-
-// One character part on the GPU: its skinned vertices and its refitted structure.
+// One character part on the GPU: the refitted structure over its place among the frame's skinned vertices.
 struct DaRtSkinned
 {
-    DaRtBuffer* out{};
-    u32 out_bindless{kNone};
     DaRtAccel* as{};
     u64 as_size{}, build_scratch{}, update_scratch{};
-    u32 vertices{};
     u32 built_frame{};
     u32 last_frame{};
     bool built{};
     // What the structure was built from: a refit needs the same topology.
-    u64 source{};
     gvk::Buffer* index_buffer{};
-    u32 first{}, count{};
+    u32 vertices{}, first{}, count{}, flags{};
     DaRtGeometryRecord record{};
 };
 
@@ -575,18 +517,14 @@ struct DaRtScene
     xr_vector<gvk::ShaderResourceView*> texture_views;
     u32 texture_base{kNone};
     xr_flat_hash_map<gvk::Buffer*, DaRtBufferSlot> buffers;
-    // Engine buffers the layer tracks (dedicated): native reads require
-    // their state; page ranges need nothing.
-    xr_vector<gvk::Resource*> tracked_buffers;
+    // Those the device writes: every pass requires their read state.
+    xr_vector<gvk::Resource*> written_buffers;
     u64 texture_generation{};
 
     // Moving objects.
     xr_node_hash_map<DaRtMeshKey, DaRtDynBlas, DaRtMeshKeyHash> dyn_blas;
-    xr_node_hash_map<const void*, DaRtModelBuffer> model_buffers; // by the model's shared vertex data
-    xr_node_hash_map<const void*, DaRtModelBuffer> skin_sources;
     xr_node_hash_map<dxRender_Visual*, DaRtSkinned> skinned;
     xr_flat_hash_map<CTexture*, DaRtDynTexture> dyn_textures;
-    u64 upload_serial{}; // DaRtModelBuffer::serial
     bool dyn_textures_added{}; // a texture joined this frame: its read state is required
     DaRtTerrain terrain;
     DaRtBuffer* dyn_scratch{};
@@ -617,8 +555,9 @@ constexpr u32 kRetryLogged = 3;
 namespace
 {
 // The bindless slot of an engine buffer; kNone when the range is full (not remembered: a later frame
-// may find room). `moving`: a moving object's buffer, referenced until da_rt_evict_dynamic lets it go.
-u32 da_rt_buffer_slot(gvk::Buffer* buffer, bool moving = false)
+// may find room). `moving`: a moving object's buffer, referenced until da_rt_evict_dynamic lets it go. `written`: the
+// device writes it while the scene stands.
+u32 da_rt_buffer_slot(gvk::Buffer* buffer, bool moving = false, bool written = false)
 {
     if (!buffer)
         return kNone;
@@ -634,16 +573,9 @@ u32 da_rt_buffer_slot(gvk::Buffer* buffer, bool moving = false)
     if (moving)
         buffer->AddRef();
     g_scene.buffers.emplace(buffer, DaRtBufferSlot{index, Device.dwFrame, moving});
-    bool tracked = false;
-    if (da_rt_engine_address(buffer, &tracked) && tracked)
-        g_scene.tracked_buffers.push_back(buffer);
+    if (written)
+        g_scene.written_buffers.push_back(buffer);
     return index;
-}
-
-u32 da_rt_native_slot(DaRtBuffer* buffer, u64 size)
-{
-    const u32 index = da_rt_bindless_raw(buffer, size);
-    return index == da_rt_bindless_invalid ? kNone : index;
 }
 
 void da_rt_free_bindless(u32& index, u32 count = 1)
@@ -817,8 +749,8 @@ const DaRtSceneBinding& da_rt_scene_binding() { return g_scene.binding; }
 
 void da_rt_require_geometry(DaRtSection& section)
 {
-    if (!g_scene.tracked_buffers.empty())
-        section.require_read(g_scene.tracked_buffers.data(), u32(g_scene.tracked_buffers.size()));
+    if (!g_scene.written_buffers.empty())
+        section.require_read(g_scene.written_buffers.data(), u32(g_scene.written_buffers.size()));
 }
 
 namespace
@@ -977,9 +909,9 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
     build.update = update;
     build.scratch = da_rt_address(g_scene.tlas_scratch);
     // The previous build's readers and this build's scratch.
-    section.accel_barrier();
+    section.barrier();
     section.build(build);
-    section.accel_barrier(g_scene.tlas);
+    section.barrier();
     g_scene.tlas_dynamic = dynamic_count != 0;
     g_scene.binding.tlas = g_scene.tlas_view;
     g_scene.tlas_valid = true;
@@ -1213,7 +1145,7 @@ bool da_rt_scene_build()
             if (offset + blas.scratch_size > scratch_size)
             {
                 // The next batch reuses the scratch.
-                section.scratch_barrier(scratch);
+                section.barrier();
                 offset = 0;
             }
             da_rt_blas_inputs(blas, inputs);
@@ -1228,7 +1160,7 @@ bool da_rt_scene_build()
             section.build(build);
             offset += blas.scratch_size;
         }
-        section.accel_barrier();
+        section.barrier();
         section.copy_sizes(sizes, count);
     }
     if (!g_scene.geometry_table || !g_scene.instance_table)
@@ -1278,7 +1210,7 @@ bool da_rt_scene_build()
                 after += blas.result_size;
             }
         }
-        section.accel_barrier();
+        section.barrier();
         for (u32 i = 0; i < g_scene.instances.size(); ++i)
             g_scene.instances[i].accel = da_rt_address(g_scene.blases[instance_blas[i]].as);
         // The static instances name the compacted structures now: a full build.
@@ -1300,14 +1232,14 @@ bool da_rt_scene_build()
     g_scene.binding.tables[3] = 0;
     g_scene.binding.static_instances = u32(g_scene.instances.size());
     g_scene.binding.static_texture_base = g_scene.texture_base;
-    // The vegetation's species and season tables, read by the stand-ins' crowns (rt_geometry.hlsli rt_veg_*): its
-    // slot keeps the buffer in the tracked set, so every native pass requires its read state after the day's copy.
+    // The vegetation's species and season tables, read by the stand-ins' crowns (rt_geometry.hlsli rt_veg_*): the day's
+    // copy writes them.
     {
         gvk::Buffer* veg = nullptr;
         u32 prof = 0, seas_first = 0, seas = 0;
         float snow = 0.f;
         const bool on = da_veg_rt_tables(veg, prof, seas_first, seas, snow);
-        g_scene.binding.veg_tables = on ? da_rt_buffer_slot(veg) : kNone;
+        g_scene.binding.veg_tables = on ? da_rt_buffer_slot(veg, false, true) : kNone;
         g_scene.binding.veg_prof = prof;
         g_scene.binding.veg_seas = seas_first;
         g_scene.binding.veg_rows = seas;
@@ -1370,12 +1302,9 @@ struct DaRtFrameDynamic
 
 struct DaRtSkinCandidate
 {
-    dxRender_Visual* child;
-    CKinematics* parent;
-    CSkeletonX* skeleton;
+    CSkeletonX* part;
     Fvisual* mesh;
     Fmatrix world;
-    float distance;
     float hemi;
     u32 root; // DaRtSelection::roots
     bool casts; // has a shadow element: the cascades drew its shadow
@@ -1384,9 +1313,6 @@ struct DaRtSkinCandidate
 struct DaRtRigidCandidate
 {
     DaRtMesh mesh;
-    const void* model_data; // a model part's shared vertices (null: the engine buffers carry it)
-    CSkeletonX* skeleton;
-    Fvisual* visual;
     Fmatrix world;
     float hemi;
     u32 root;
@@ -1462,134 +1388,6 @@ bool da_rt_part_window(Fvisual* v, u32& first, u32& count)
     return count >= 3 && v->p_rm_Indices;
 }
 
-// A model part's shared vertex data: the address keys the caches, the checksum and length tell a
-// reused address from the data uploaded earlier.
-struct DaRtPartData
-{
-    const void* data{};
-    u32 vertices{}, crc{}, length{};
-};
-
-DaRtPartData da_rt_part_data(const CSkeletonX& s)
-{
-    const auto of = [](const auto& v) {
-        const smem_value* m = v._get();
-        return DaRtPartData{*v, v.size(), m->dwHash, m->dwLength};
-    };
-    if (const auto& v = DaRtSkeletonAccess::v1(s); *v)
-        return of(v);
-    if (const auto& v = DaRtSkeletonAccess::v2(s); *v)
-        return of(v);
-    if (const auto& v = DaRtSkeletonAccess::v3(s); *v)
-        return of(v);
-    if (const auto& v = DaRtSkeletonAccess::v4(s); *v)
-        return of(v);
-    return {};
-}
-
-// Bind-pose vertices of a model part in the scene's vertex format (rigid parts) or as the
-// pre-skinning source (skinned parts).
-xr_vector<u8> da_rt_part_vertices(const CSkeletonX& s, bool skin_source)
-{
-    const u32 stride = skin_source ? kSkinSourceStride : kPackedStride;
-    xr_vector<u8> out;
-    const auto emit = [&](u32 index, const Fvector& p, const Fvector& n, float u, float v, const u16 (&bones)[4], const float (&w)[4]) {
-        u8* dst = out.data() + size_t(index) * stride;
-        if (skin_source)
-        {
-            float* f = reinterpret_cast<float*>(dst);
-            f[0] = p.x, f[1] = p.y, f[2] = p.z, f[3] = n.x, f[4] = n.y, f[5] = n.z, f[6] = u, f[7] = v;
-            u32* b = reinterpret_cast<u32*>(dst + 32);
-            b[0] = u32(bones[0]) | (u32(bones[1]) << 16);
-            b[1] = u32(bones[2]) | (u32(bones[3]) << 16);
-            float* weights = reinterpret_cast<float*>(dst + 40);
-            for (u32 i = 0; i < 4; ++i)
-                weights[i] = w[i];
-        }
-        else
-        {
-            float* f = reinterpret_cast<float*>(dst);
-            f[0] = p.x, f[1] = p.y, f[2] = p.z;
-            *reinterpret_cast<u32*>(dst + 12) = da_rt_oct16(n);
-            f[4] = u, f[5] = v;
-        }
-    };
-    if (const auto& v = DaRtSkeletonAccess::v1(s); *v)
-    {
-        out.resize(size_t(v.size()) * stride);
-        for (u32 i = 0; i < v.size(); ++i)
-        {
-            const vertBoned1W& x = v[i];
-            emit(i, x.P, x.N, x.u, x.v, {u16(x.matrix), 0, 0, 0}, {1.f, 0.f, 0.f, 0.f});
-        }
-    }
-    else if (const auto& v2 = DaRtSkeletonAccess::v2(s); *v2)
-    {
-        out.resize(size_t(v2.size()) * stride);
-        for (u32 i = 0; i < v2.size(); ++i)
-        {
-            const vertBoned2W& x = v2[i];
-            emit(i, x.P, x.N, x.u, x.v, {x.matrix0, x.matrix1, 0, 0}, {1.f - x.w, x.w, 0.f, 0.f});
-        }
-    }
-    else if (const auto& v3 = DaRtSkeletonAccess::v3(s); *v3)
-    {
-        out.resize(size_t(v3.size()) * stride);
-        for (u32 i = 0; i < v3.size(); ++i)
-        {
-            const vertBoned3W& x = v3[i];
-            emit(i, x.P, x.N, x.u, x.v, {x.m[0], x.m[1], x.m[2], 0}, {x.w[0], x.w[1], 1.f - x.w[0] - x.w[1], 0.f});
-        }
-    }
-    else if (const auto& v4 = DaRtSkeletonAccess::v4(s); *v4)
-    {
-        out.resize(size_t(v4.size()) * stride);
-        for (u32 i = 0; i < v4.size(); ++i)
-        {
-            const vertBoned4W& x = v4[i];
-            emit(i, x.P, x.N, x.u, x.v, {x.m[0], x.m[1], x.m[2], x.m[3]},
-                {x.w[0], x.w[1], x.w[2], 1.f - x.w[0] - x.w[1] - x.w[2]});
-        }
-    }
-    return out;
-}
-
-DaRtModelBuffer* da_rt_model_buffer(DaRtSection& section, const CSkeletonX& s, bool skin_source)
-{
-    const DaRtPartData part = da_rt_part_data(s);
-    if (!part.data || !part.vertices)
-        return nullptr;
-    auto& map = skin_source ? g_scene.skin_sources : g_scene.model_buffers;
-    DaRtModelBuffer& entry = map[part.data];
-    entry.last_frame = Device.dwFrame;
-    if (entry.uploaded && (entry.crc != part.crc || entry.length != part.length))
-    {
-        da_rt_release(entry.buffer);
-        da_rt_free_bindless(entry.bindless);
-        entry.uploaded = false;
-    }
-    if (entry.uploaded)
-    {
-        // The bindless range was full at the upload.
-        if (entry.buffer && !skin_source && entry.bindless == kNone)
-            entry.bindless = da_rt_native_slot(entry.buffer, da_align(u64(entry.vertices) * kPackedStride, 256));
-        return entry.buffer ? &entry : nullptr;
-    }
-    entry.uploaded = true;
-    entry.crc = part.crc;
-    entry.length = part.length;
-    entry.serial = ++g_scene.upload_serial;
-    const xr_vector<u8> data = da_rt_part_vertices(s, skin_source);
-    entry.buffer = section.upload_buffer(data.data(), data.size(), skin_source ? "rt skin source" : "rt model vertices");
-    if (!entry.buffer)
-        return nullptr;
-    entry.vertices = part.vertices;
-    if (!skin_source)
-        entry.bindless = da_rt_native_slot(entry.buffer, da_align(data.size(), 256));
-    g_scene.memory += data.size();
-    return &entry;
-}
-
 bool da_rt_dyn_scratch(u64 size)
 {
     if (size <= g_scene.dyn_scratch_size)
@@ -1630,15 +1428,13 @@ bool da_rt_build_rigid(DaRtSection& section, DaRtDynBlas& entry, const DaRtTrian
 
 // The chosen roots' parts into candidates; `complete[root]` is false where a part that casts could not be taken (the
 // cascades keep such a root whole).
-void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtSkinCandidate>& skinned, xr_vector<u8>& complete,
-    const DaRtTier& tier)
+void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtSkinCandidate>& skinned, xr_vector<u8>& complete)
 {
     struct Walk
     {
         xr_vector<DaRtRigidCandidate>& rigid;
         xr_vector<DaRtSkinCandidate>& skinned;
-        const DaRtTier& tier;
-        float distance, hemi;
+        float hemi;
         u32 root;
         bool complete{true};
 
@@ -1652,7 +1448,7 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
         {
             auto* f = smart_cast<Fvisual*>(v);
             ShaderElement* element = da_rt_scene_element(v);
-            if (!f || !element || smart_cast<CSkeletonX*>(v))
+            if (!f || !element || skeleton_part(v))
             {
                 if (f && !element)
                     lost(v);
@@ -1661,7 +1457,6 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
             DaRtRigidCandidate c{};
             if (!da_rt_engine_mesh(f, element, c.mesh))
                 return lost(v);
-            c.visual = f;
             c.world = world;
             c.hemi = hemi;
             c.root = root;
@@ -1671,33 +1466,37 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
 
         void part(dxRender_Visual* child, CKinematics* parent, const Fmatrix& world)
         {
-            auto* skeleton = smart_cast<CSkeletonX*>(child);
+            CSkeletonX* skeleton = skeleton_part(child);
             auto* f = smart_cast<Fvisual*>(child);
             ShaderElement* element = da_rt_scene_element(child);
             if (!skeleton || !f || !element)
                 return lost(child);
-            if (DaRtSkeletonAccess::single(*skeleton))
+            const bool casts = da_rt_casts_sun_shadow(child);
+            if (!skeleton->rigid())
             {
-                // A part riding one bone: its bind-pose vertices, instanced with the bone's world.
-                const u16 bone = u16(DaRtSkeletonAccess::bone(*skeleton));
-                if (bone >= parent->LL_BoneCount())
-                    return lost(child);
-                DaRtRigidCandidate c{};
-                c.world.mul_43(world, parent->LL_GetTransform_R(bone));
-                c.skeleton = skeleton;
-                c.visual = f;
-                c.hemi = hemi;
-                c.root = root;
-                c.casts = da_rt_casts_sun_shadow(child);
-                c.model_data = da_rt_part_data(*skeleton).data;
-                if (!c.model_data)
-                    return lost(child);
-                c.mesh.albedo = da_rt_albedo(element);
-                c.mesh.flags = (da_rt_alpha_tested(element) ? kGeomAlpha : 0u) | (element->flags.bEmissive ? kGeomEmissive : 0u);
-                rigid.push_back(std::move(c));
+                skeleton->listed();
+                skinned.push_back({skeleton, f, world, hemi, root, casts});
+                return;
             }
-            else
-                skinned.push_back({child, parent, skeleton, f, world, distance, hemi, root, da_rt_casts_sun_shadow(child)});
+            // A part riding one bone: its bind-pose vertices, instanced with the bone's world.
+            DaRtRigidCandidate c{};
+            u32 first = 0, count = 0;
+            if (!da_rt_part_window(f, first, count))
+                return lost(child);
+            c.mesh.vb = *f->p_rm_Vertices;
+            c.mesh.stride = f->vStride;
+            c.mesh.vertex_count = f->vCount;
+            c.mesh.ib = *f->p_rm_Indices;
+            c.mesh.ib_offset = first * 2;
+            c.mesh.index_count = count;
+            c.mesh.layout = kSkinnedLayout | f->vStride;
+            c.mesh.albedo = da_rt_albedo(element);
+            c.mesh.flags = (da_rt_alpha_tested(element) ? kGeomAlpha : 0u) | (element->flags.bEmissive ? kGeomEmissive : 0u);
+            c.world.mul_43(world, parent->LL_GetTransform_R(skeleton->rigid_bone()));
+            c.hemi = hemi;
+            c.root = root;
+            c.casts = casts;
+            rigid.push_back(std::move(c));
         }
 
         void visual(dxRender_Visual* v, const Fmatrix& world)
@@ -1729,7 +1528,7 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
     for (u32 i = 0; i < g_rt_sel.roots.size(); ++i)
     {
         const DaRtSelection::Root& r = g_rt_sel.roots[i];
-        Walk walk{rigid, skinned, tier, r.distance, r.hemi, i};
+        Walk walk{rigid, skinned, r.hemi, i};
         walk.visual(static_cast<dxRender_Visual*>(r.visual), r.xform);
         complete[i] = walk.complete ? 1 : 0;
     }
@@ -1750,6 +1549,19 @@ Fmatrix da_rt_mirror_actor(const Fmatrix& m, const Fmatrix& body)
     return r;
 }
 
+// The skeletons of a visual at this frame's pose: one that no view has walked still holds the pose it was last drawn at.
+void da_rt_pose(IRenderVisual* visual)
+{
+    auto* v = static_cast<dxRender_Visual*>(visual);
+    if (v->Type == MT_HIERRARHY)
+    {
+        for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(v)->children)
+            da_rt_pose(child);
+    }
+    else if (CKinematics* skeleton = PCKinematics(v))
+        skeleton->CalculateBones(TRUE);
+}
+
 void da_rt_select_moving(const DaRtTier& tier, bool shadows)
 {
     DaRtSelection& sel = g_rt_sel;
@@ -1760,7 +1572,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     sel.shadows = shadows;
     const Fvector& camera = Device.vCameraPosition;
     xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, STYPE_RENDERABLE, camera, tier.rigid_radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_RENDERABLE, camera, tier.rigid_radius);
     IGameObject* viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
     for (ISpatial* spatial : found)
     {
@@ -1787,14 +1599,18 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         float hemi = 0.5f;
         if (data.pROS)
             hemi = 0.75f * static_cast<CROS_impl*>(data.pROS)->peek_hemi();
+        // (Before what it carries, whose places follow its bones.)
+        da_rt_pose(data.visual);
         sel.roots.push_back({renderable, data.visual, data.xform, distance, hemi, character});
         // What it carries, as roots of its own with its distance: the weapon in its hands and its gear cast with it.
         static xr_vector<std::pair<IRenderVisual*, Fmatrix>> carried;
         renderable->renderable_Attachments(carried);
         for (const auto& [visual, xform] : carried)
         {
-            if (visual && visual != data.visual)
-                sel.roots.push_back({renderable, visual, xform, distance, hemi, false});
+            if (!visual || visual == data.visual)
+                continue;
+            da_rt_pose(visual);
+            sel.roots.push_back({renderable, visual, xform, distance, hemi, false});
         }
     }
     std::sort(sel.roots.begin(), sel.roots.end(), [](const DaRtSelection::Root& a, const DaRtSelection::Root& b) {
@@ -1886,12 +1702,12 @@ void da_rt_build_terrain(DaRtSection& section, const DaVoxelRays& rays, const xr
     u64 scratch_used = 0;
     const auto submit = [&] {
         section.build(builds.data(), u32(builds.size()));
-        section.scratch_barrier(g_scene.dyn_scratch);
+        section.barrier();
         builds.clear();
         scratch_used = 0;
     };
     // The meshes were copied this frame.
-    section.accel_barrier();
+    section.barrier();
     for (const DaVoxelChunk* c : fresh)
     {
         DaRtTerrainChunk& chunk = T.chunks[c->id];
@@ -1964,7 +1780,7 @@ void da_rt_compact_terrain(DaRtSection& section)
         T.bytes -= chunk.size - size;
         chunk.size = size;
     }
-    section.accel_barrier();
+    section.barrier();
     da_rt_release(batch.sizes);
     T.batches.erase(T.batches.begin());
     if (T.batches.empty() && !std::exchange(T.logged, true))
@@ -2071,7 +1887,8 @@ void da_rt_update_dynamic(DaRtSection& section)
     {
         rigid.clear();
         skin.clear();
-        da_rt_collect_dynamic(rigid, skin, g_rt_collect.complete, tier);
+        da_rt_collect_dynamic(rigid, skin, g_rt_collect.complete);
+        skinning_flush();
     }
     // Per chosen root: its candidates, and how many of them reached the top level.
     const u32 roots = u32(g_rt_sel.roots.size());
@@ -2111,50 +1928,17 @@ void da_rt_update_dynamic(DaRtSection& section)
     CGpuTimerScope rigid_gpu(CGpuTimers::RtSceneBlas);
     for (DaRtRigidCandidate& c : rigid)
     {
-        DaRtMesh mesh = c.mesh;
-        u32 vb_bindless = kNone;
-        DaRtAddress vb = 0;
-        u64 source = 0;
-        if (c.model_data)
-        {
-            DaRtModelBuffer* buffer = da_rt_model_buffer(section, *c.skeleton, false);
-            u32 first = 0, count = 0;
-            if (!buffer || !da_rt_part_window(c.visual, first, count))
-                continue;
-            mesh.vb = nullptr;
-            mesh.ib = *c.visual->p_rm_Indices;
-            mesh.stride = kPackedStride;
-            mesh.vb_offset = 0;
-            mesh.vertex_count = buffer->vertices;
-            mesh.ib_offset = first * 2;
-            mesh.index_count = count;
-            mesh.layout = kPackedLayout;
-            mesh.layout2 = kPackedLayout2;
-            vb_bindless = buffer->bindless;
-            vb = da_rt_address(buffer->buffer);
-            source = buffer->serial;
-        }
-        else
-        {
-            vb_bindless = da_rt_buffer_slot(mesh.vb, true);
-            vb = da_rt_engine_address(mesh.vb);
-        }
-        DaRtMeshKey key = da_rt_key(mesh);
-        if (c.model_data)
-            key.vb = c.model_data;
-        key.source = source;
-        const DaRtAddress ib = da_rt_engine_address(mesh.ib);
-        const u32 ib_bindless = da_rt_buffer_slot(mesh.ib, true);
+        const DaRtMesh& mesh = c.mesh;
+        const DaRtAddress vb = da_rt_engine_address(mesh.vb), ib = da_rt_engine_address(mesh.ib);
+        const u32 vb_bindless = da_rt_buffer_slot(mesh.vb, true), ib_bindless = da_rt_buffer_slot(mesh.ib, true);
         if (!vb || !ib || vb_bindless == kNone || ib_bindless == kNone)
             continue;
-        DaRtDynBlas& entry = g_scene.dyn_blas[key];
+        DaRtDynBlas& entry = g_scene.dyn_blas[da_rt_key(mesh)];
         entry.last_frame = frame_index;
         if (!entry.built)
         {
             if (builds >= tier.blas_per_frame)
                 continue;
-            // A buffer registered just now may be a tracked one.
-            da_rt_require_geometry(section);
             const DaRtTriangles g = da_rt_triangles(vb + mesh.vb_offset, mesh.stride, mesh.vertex_count, ib + mesh.ib_offset,
                 mesh.index_count, mesh.flags & kGeomAlpha);
             if (!da_rt_build_rigid(section, entry, g, scratch_used))
@@ -2182,8 +1966,7 @@ void da_rt_update_dynamic(DaRtSection& section)
 
     }
 
-    // Characters: pre-skinned into their own vertices, the structure refitted (rebuilt every 30 frames).
-    const DaRtPipeline skin_pipeline = da_rt_skin_pipeline();
+    // Characters: the structures over the frame's skinned vertices, refitted (rebuilt every 30 frames).
     struct Refit
     {
         DaRtSkinned* entry;
@@ -2191,126 +1974,49 @@ void da_rt_update_dynamic(DaRtSection& section)
         bool update;
     };
     xr_vector<Refit> refits;
-    // Every part's skinning in one dispatch (rt_skin.hlsl's Vulkan path): the parts, and the part of each group.
-    struct SkinPart
-    {
-        DaRtAddress source, palette, out;
-        u32 vertices, bones, first_group, padding;
-    };
-    static_assert(sizeof(SkinPart) == 40, "rt_skin.hlsl reads 40 bytes a part");
-    static xr_vector<SkinPart> skin_parts;
-    static xr_vector<u32> skin_groups;
-    skin_parts.clear();
-    skin_groups.clear();
-    // A dispatch's groups along one axis (rt_skin.hlsl kSkinRow): the frame's groups past it are the dispatch's next rows.
-    constexpr u32 kSkinRow = 65535;
     for (const DaRtSkinCandidate& c : skin)
     {
-        if (!skin_pipeline)
-            break;
-        DaRtModelBuffer* source = da_rt_model_buffer(section, *c.skeleton, true);
+        SkinPlace place;
         u32 first = 0, count = 0;
-        if (!source || !da_rt_part_window(c.mesh, first, count))
+        if (!da_rt_part_window(c.mesh, first, count) || !c.part->skinned_place(place))
             continue;
         gvk::Buffer* index_buffer = *c.mesh->p_rm_Indices;
-        const DaRtAddress ib = da_rt_engine_address(index_buffer);
+        const DaRtAddress vb = da_rt_engine_address(place.vertices), ib = da_rt_engine_address(index_buffer);
         // Looked up every frame the entry is used, so the slots live at least as long as it does.
+        const u32 vb_bindless = da_rt_buffer_slot(place.vertices, true, true);
         const u32 ib_bindless = da_rt_buffer_slot(index_buffer, true);
-        ShaderElement* element = da_rt_scene_element(c.child);
+        ShaderElement* element = da_rt_scene_element(c.mesh);
         const u32 albedo = da_rt_dynamic_texture(da_rt_albedo(element));
-        if (!ib || ib_bindless == kNone)
+        if (!vb || !ib || vb_bindless == kNone || ib_bindless == kNone)
             continue;
-        DaRtSkinned& entry = g_scene.skinned[c.child];
+        const u32 flags = kGeomAbsolute | (da_rt_alpha_tested(element) ? kGeomAlpha : 0u);
+        DaRtSkinned& entry = g_scene.skinned[c.mesh];
         entry.last_frame = frame_index;
         // Another part at a reused visual address: a structure sized and built anew, never refitted.
-        if (entry.source != source->serial || entry.index_buffer != index_buffer || entry.first != first || entry.count != count)
+        if (entry.index_buffer != index_buffer || entry.vertices != c.mesh->vCount || entry.first != first ||
+            entry.count != count || entry.flags != flags)
         {
             da_rt_release(entry.as);
             entry.built = false;
-            entry.source = source->serial;
             entry.index_buffer = index_buffer;
+            entry.vertices = c.mesh->vCount;
             entry.first = first;
             entry.count = count;
+            entry.flags = flags;
         }
-        if (!entry.out || entry.vertices != source->vertices)
-        {
-            da_rt_release(entry.out);
-            da_rt_release(entry.as);
-            da_rt_free_bindless(entry.out_bindless);
-            entry.built = false;
-            const u64 bytes = da_align(u64(source->vertices) * kPackedStride, 256);
-            if (!(entry.out = da_rt_buffer_create(bytes, "rt skinned vertices")))
-                continue;
-            entry.vertices = source->vertices;
-            entry.out_bindless = da_rt_native_slot(entry.out, bytes);
-            g_scene.memory += bytes;
-        }
-        // The bindless range was full when the vertices were made (add_instance skips kNone).
-        if (entry.out_bindless == kNone)
-            entry.out_bindless = da_rt_native_slot(entry.out, da_align(u64(entry.vertices) * kPackedStride, 256));
-        entry.record.vb = entry.out_bindless;
-        entry.record.vb_offset = 0;
-        entry.record.ib = ib_bindless;
-        entry.record.ib_offset = first * 2;
-        entry.record.layout = kPackedLayout;
-        entry.record.layout2 = kPackedLayout2;
-        entry.record.albedo = albedo;
-        entry.record.flags = kGeomAbsolute | (da_rt_alpha_tested(element) ? kGeomAlpha : 0u);
-        // This frame's palette, as SkeletonX uploads sbones_array.
-        const u32 bones = c.parent->LL_BoneCount();
-        const DaRtUpload palette = section.upload(u64(bones) * 48, 16);
-        if (!palette.cpu || !bones)
-            continue;
-        auto* rows = static_cast<Fvector4*>(palette.cpu);
-        for (u32 b = 0; b < bones; ++b)
-        {
-            const Fmatrix& m = c.parent->LL_GetTransform_R(u16(b));
-            rows[b * 3 + 0].set(m._11, m._21, m._31, m._41);
-            rows[b * 3 + 1].set(m._12, m._22, m._32, m._42);
-            rows[b * 3 + 2].set(m._13, m._23, m._33, m._43);
-        }
-        const u32 groups = (entry.vertices + 63) / 64;
-        skin_parts.push_back({da_rt_address(source->buffer), palette.address, da_rt_address(entry.out), entry.vertices, bones,
-            u32(skin_groups.size()), 0});
-        skin_groups.insert(skin_groups.end(), groups, u32(skin_parts.size() - 1));
+        const u32 offset = place.base * u32(sizeof(SkinnedVertex));
+        entry.record = {vb_bindless, offset, ib_bindless, first * 2, kSkinnedLayout | u32(sizeof(SkinnedVertex)), 0xFFFFu,
+            albedo, flags};
         Refit& r = refits.emplace_back();
         r.entry = &entry;
-        r.geometry = da_rt_triangles(da_rt_address(entry.out), kPackedStride, entry.vertices, ib + first * 2, count, false);
+        r.geometry = da_rt_triangles(vb + offset, sizeof(SkinnedVertex), entry.vertices, ib + first * 2, count, flags & kGeomAlpha);
         r.update = entry.built && frame_index - entry.built_frame < kSkinRebuildFrames;
     }
     if (!refits.empty())
     {
-        CGpuTimerScope gpu(CGpuTimers::RtSceneSkin);
-        const u64 part_bytes = skin_parts.size() * sizeof(SkinPart);
-        const u64 group_bytes = skin_groups.size() * sizeof(u32);
-        const DaRtUpload parts = section.upload(part_bytes, 16);
-        const DaRtUpload groups = section.upload(group_bytes, 16);
-        bool skinned = false;
-        if (parts.cpu && groups.cpu)
-        {
-            std::memcpy(parts.cpu, skin_parts.data(), part_bytes);
-            std::memcpy(groups.cpu, skin_groups.data(), group_bytes);
-            const u32 total = u32(skin_groups.size());
-            const u32 constants[4] = {total, 0, 0, 0};
-            DaRtDispatch d;
-            d.pipeline = skin_pipeline;
-            d.constants = constants;
-            d.constants_size = sizeof(constants);
-            d.tables[0] = parts.address;
-            d.tables[1] = groups.address;
-            d.groups_x = std::min(total, kSkinRow);
-            d.groups_y = (total + kSkinRow - 1) / kSkinRow;
-            skinned = section.dispatch(d);
-        }
-        if (!skinned)
-            refits.clear();
-    }
-    if (!refits.empty())
-    {
         CGpuTimerScope gpu(CGpuTimers::RtSceneBlas);
-        da_rt_require_geometry(section);
-        for (const Refit& r : refits)
-            section.written(r.entry->out);
+        // The skinning is complete before the builds read its vertices.
+        section.barrier();
         constexpr u32 skinned_flags = DaRtBuildFastBuild | DaRtBuildAllowUpdate;
         xr_vector<DaRtBuild> builds;
         builds.reserve(refits.size());
@@ -2353,7 +2059,7 @@ void da_rt_update_dynamic(DaRtSection& section)
     }
     for (const DaRtSkinCandidate& c : skin)
     {
-        const auto it = g_scene.skinned.find(c.child);
+        const auto it = g_scene.skinned.find(c.mesh);
         if (it == g_scene.skinned.end() || !it->second.built || it->second.last_frame != frame_index)
             continue;
         const bool actor = c.root >= g_rt_sel.actor_first;
@@ -2363,8 +2069,7 @@ void da_rt_update_dynamic(DaRtSection& section)
             da_rt_address(it->second.as), c.root);
     }
 
-    // Engine buffers first seen this frame, and every tracked one again (they decay at each submission);
-    // the textures when one joined.
+    // The buffers the device writes, the skinned vertices among them; the textures when one joined.
     da_rt_require_geometry(section);
     if (g_scene.dyn_textures_added)
     {
@@ -2392,7 +2097,7 @@ void da_rt_update_dynamic(DaRtSection& section)
         }
     }
     // Every structure written above is complete before the top level reads it.
-    section.accel_barrier();
+    section.barrier();
     bool built = false;
     {
         CGpuTimerScope gpu(CGpuTimers::RtSceneTlas);
@@ -2456,27 +2161,11 @@ void da_rt_evict_dynamic()
     {
         if (now - it->second.last_frame > kDynamicEvictFrames)
         {
-            da_rt_release(it->second.out);
             da_rt_release(it->second.as);
-            da_rt_free_bindless(it->second.out_bindless);
             it = g_scene.skinned.erase(it);
         }
         else
             ++it;
-    }
-    for (auto* map : {&g_scene.model_buffers, &g_scene.skin_sources})
-    {
-        for (auto it = map->begin(); it != map->end();)
-        {
-            if (now - it->second.last_frame > kDynamicEvictFrames)
-            {
-                da_rt_release(it->second.buffer);
-                da_rt_free_bindless(it->second.bindless);
-                it = map->erase(it);
-            }
-            else
-                ++it;
-        }
     }
     // The records naming these slots were evicted with them (looked up every frame they are used).
     for (auto it = g_scene.dyn_textures.begin(); it != g_scene.dyn_textures.end();)
@@ -2494,7 +2183,7 @@ void da_rt_evict_dynamic()
         if (it->second.held && now - it->second.last_frame > kDynamicEvictFrames)
         {
             da_rt_free_bindless(it->second.index);
-            std::erase(g_scene.tracked_buffers, static_cast<gvk::Resource*>(it->first));
+            std::erase(g_scene.written_buffers, static_cast<gvk::Resource*>(it->first));
             it->first->Release();
             it = g_scene.buffers.erase(it);
         }
@@ -2536,17 +2225,7 @@ void da_rt_scene_release()
         da_rt_release(entry.as);
     for (auto& [child, entry] : g_scene.skinned)
     {
-        da_rt_release(entry.out);
         da_rt_release(entry.as);
-        da_rt_free_bindless(entry.out_bindless);
-    }
-    for (auto* map : {&g_scene.model_buffers, &g_scene.skin_sources})
-    {
-        for (auto& [key, entry] : *map)
-        {
-            da_rt_release(entry.buffer);
-            da_rt_free_bindless(entry.bindless);
-        }
     }
     for (auto& [texture, slot] : g_scene.dyn_textures)
         da_rt_free_bindless(slot.index);
@@ -2615,7 +2294,7 @@ void da_rt_frame_collect()
     g_rt_collect.rigid.clear();
     g_rt_collect.skin.clear();
     g_rt_collect.task = &TaskScheduler->AddTask([] {
-        da_rt_collect_dynamic(g_rt_collect.rigid, g_rt_collect.skin, g_rt_collect.complete, da_rt_tier());
+        da_rt_collect_dynamic(g_rt_collect.rigid, g_rt_collect.skin, g_rt_collect.complete);
     });
 }
 
@@ -2693,6 +2372,7 @@ void da_rt_frame_scene(CBackend& cmd_list)
 
     // Moving objects: every effect traces them now, the sun's shadow rays included. The voxel terrain's chunks come with them.
     const bool track = da_rt_moving_wanted() || da_voxel_active();
+    skinning_flush();
     CGpuTimerScope gpu(CGpuTimers::RtScene);
     DaRtSection section;
     if (!section)

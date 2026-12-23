@@ -172,7 +172,7 @@ void CActor::PickupModeUpdate_COD()
     ISpatialResult.clear();
     const Fvector pickupQueryHalfSize{2.0f, 2.0f, 2.0f};
     // CGameObject centers its spatial sphere on Center(), so this box cannot reject an item within 2 m.
-    g_pGamePersistent->SpatialSpace.q_box(ISpatialResult, 0, STYPE_COLLIDEABLE, Position(), pickupQueryHalfSize);
+    g_pGamePersistent->SpatialSpace.q_box(ISpatialResult, STYPE_COLLIDEABLE, Position(), pickupQueryHalfSize);
 
     float maxlen = 1000.0f;
     CInventoryItem* pNearestItem = nullptr;

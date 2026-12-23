@@ -189,6 +189,13 @@ void CEntityAlive::reload(LPCSTR section)
     m_fFood = 100 * pSettings->r_float(section, "ph_mass");
 }
 
+// Nobody looks at a body out of the picture: it is followed as if it lay three times as far.
+float CEntityAlive::shedule_Scale() const
+{
+    const float scale = inherited::shedule_Scale();
+    return AlreadyDie() && !InPicture() ? scale * 3.f : scale;
+}
+
 void CEntityAlive::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);

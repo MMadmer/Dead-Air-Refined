@@ -17,7 +17,6 @@ using xray::frame::WorkQueue;
 extern WorkQueue offline_life;
 extern WorkQueue sight; // one after another: the traces fill caches on the object that is looked at
 extern WorkQueue creatures; // hands, voices and paths; the key is the creature
-extern WorkQueue map;
 extern WorkQueue bullets;
 extern WorkQueue level_sounds;
 

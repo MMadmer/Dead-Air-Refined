@@ -3095,7 +3095,6 @@ void da_grass_generate(CBackend& cmd)
     const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build_stage(cmd);
     const UINT zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
-    gvk::UavBarrier(ctx, nullptr);
     const Latch& L = g.latch;
     g.cascades = (da_sun_cascade_renders(0) ? 1u : 0u) | (da_sun_cascade_renders(1) ? 2u : 0u);
     if (g.group_count)

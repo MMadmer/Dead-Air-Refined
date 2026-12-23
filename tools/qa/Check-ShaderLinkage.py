@@ -76,7 +76,7 @@ PERMS = (
     ("MSAA4-opt-native", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "GBUFFER_OPTIMIZATION=1", "USE_MSAA=1", "MSAA_SAMPLES=4",
                           "MSAA_OPTIMIZATION=1", "MSAA_ALPHATEST_DX10_1=1")),
 )
-SKINS = ("SKIN_NONE", "SKIN_0", "SKIN_1", "SKIN_2", "SKIN_3", "SKIN_4")
+SKINS = ("SKIN_NONE", "SKIN_0")
 
 # The rest of what r4_shaders.cpp defines in the game: the constants (advanced post-process on, hardware
 # shadow maps with PCF) and what each preset of the ladder switches on (rspec_*.ltx plus the *_by_preset tables

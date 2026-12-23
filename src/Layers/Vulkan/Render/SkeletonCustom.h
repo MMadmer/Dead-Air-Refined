@@ -1,6 +1,9 @@
 #pragma once
 
 #include "FHierrarhyVisual.h"
+#include "BoneSet.h"
+#include "SkinVertex.h"
+#include "Skinning.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
 
@@ -43,10 +46,8 @@ public:
     Fsphere m_LocalBounds; // 16        model space
     struct WMFace
     {
-        Fvector3 vert[3];
+        SkinVertex vert[3];
         Fvector2 uv[3];
-        u16 bone_id[3][4];
-        float weight[3][3];
     };
     using WMFacesVec = xr_vector<WMFace>;
     WMFacesVec m_Faces; // 16
@@ -156,7 +157,8 @@ protected:
     bool UCalc_InProgress{};
     std::atomic<s32> UCalc_Visibox{};
 
-    Flags64 visimask;
+    BoneSet m_visible_bones;
+    u32 m_visible_stamp{};
 
     CSkeletonX* LL_GetChild(u32 idx);
 
@@ -164,7 +166,9 @@ protected:
     virtual CBoneData* CreateBoneData(u16 ID) { return xr_new<CBoneData>(ID); }
     virtual void IBoneInstances_Create();
     virtual void IBoneInstances_Destroy();
-    void Visibility_Invalidate() { Update_Visibility = TRUE; }
+    // The set of shown bones changed: the drawn parts follow at the next pose, and the stamp, never given twice, says so
+    // to whoever keeps something made of the set.
+    void Visibility_Invalidate();
     void Visibility_Update();
 
     void LL_Validate();
@@ -230,11 +234,7 @@ public:
         return bd;
     }
     u16 LL_BoneCount() const override { return u16(bones->size()); }
-    u16 LL_VisibleBoneCount() override
-    {
-        u64 F = visimask.flags & ((u64(1) << u64(LL_BoneCount())) - 1);
-        return (u16)btwCount1(F);
-    }
+    u16 LL_VisibleBoneCount() override { return u16(m_visible_bones.count(LL_BoneCount())); }
     ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF Fmatrix& LL_GetTransform_R(u16 bone_id) override
@@ -260,10 +260,11 @@ public:
     BOOL LL_GetBoneVisible(u16 bone_id) override
     {
         R_ASSERT1_CURE(bone_id < LL_BoneCount(), { return false; });
-        return visimask.is(u64(1) << bone_id);
+        return m_visible_bones.test(bone_id);
     }
     void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override;
-    u64 LL_GetBonesVisible() override { return visimask.get(); }
+    u64 LL_GetBonesVisible() override { return m_visible_bones.low(); }
+    u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void LL_SetBonesVisible(u64 mask) override;
 
     // Main functionality
@@ -314,31 +315,26 @@ public:
         return sz;
     }
 
-    // Motion vectors (shaders/r3/da_velocity.h): the world matrix and the bone palette this
-    // instance was drawn with on the previous frame. Advanced once a frame by its first draw in
-    // the main scene pass (CSkeletonX::_Render). After a gap in drawing, a history reset or a
-    // jump the previous pose is the current one: no motion is a few pixels wrong, a stale pose
-    // is half a screen wrong.
+    // The bones of the frame and of the previous one (Skinning.cpp).
+    SkinPose& skin_pose() { return m_pose; }
+    // Motion vectors (shaders/r3/da_velocity.h): the world matrix this instance was drawn with on
+    // the previous frame. Advanced once a frame by its first draw in the main scene pass
+    // (CSkeletonX::_Render). After a gap in drawing, a history reset or a jump the previous world
+    // is the current one: no motion is a few pixels wrong, a stale world is half a screen wrong.
     void motion_advance(const Fmatrix& world);
     const Fmatrix& motion_world_prev() const { return m_motion.world_prev; }
-    // The previous palette when it covers the first count bones, else null.
-    const Fmatrix* motion_bones_prev(u32 count) const
-    {
-        return m_motion.bones_prev.size() >= count ? m_motion.bones_prev.data() : nullptr;
-    }
 
 private:
     bool m_is_original_lod;
 
     struct motion_history
     {
-        u32 frame{ u32(-1) }; // the frame world_cur and bones_cur were taken on; -1: never
+        u32 frame{ u32(-1) }; // the frame world_cur was taken on; -1: never
         Fmatrix world_prev{ Fidentity };
         Fmatrix world_cur{ Fidentity };
-        xr_vector<Fmatrix> bones_prev;
-        xr_vector<Fmatrix> bones_cur;
     };
     motion_history m_motion;
+    SkinPose m_pose;
 };
 
 IC CKinematics* PCKinematics(dxRender_Visual* V) { return V ? (CKinematics*)V->dcast_PKinematics() : nullptr; }

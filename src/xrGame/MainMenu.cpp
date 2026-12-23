@@ -251,7 +251,7 @@ void CMainMenu::Activate(bool bActivate)
         {
             m_Flags.set(flNeedVidRestart, FALSE);
 #ifdef NDEBUG
-            Device.Reset();
+            Device.Reset("the menu's options");
 #else
             Device.PreCache(20, false);
 #endif

@@ -61,6 +61,7 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
     // Ammo
     m_magazine.pop_back();
     --iAmmoElapsed;
+    WeightChanged();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 }

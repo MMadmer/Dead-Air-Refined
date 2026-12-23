@@ -3,6 +3,7 @@
 
 #include "Render.h"
 
+#include "xrCore/Hitches.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include "XR_IOConsole.h"
@@ -71,7 +72,7 @@ bool CRenderDevice::RenderBegin()
 
     case DeviceState::NeedReset:
         // Check if the device is ready to be reset
-        Reset();
+        Reset("the device asked for it");
         return false;
 
     default: R_ASSERT(0);
@@ -297,6 +298,7 @@ void CRenderDevice::ProcessFrame()
     // The low latency mode sleeps here, before input is read, so the frame starts as late as the GPU allows. What the
     // player pressed meanwhile belongs to this frame.
     frame_marker(IRender::FrameMarker::FrameStart);
+    Hitches::frame_begins(dwFrame);
     SDL_PumpEvents();
 
     if (!BeforeFrame())
@@ -317,6 +319,9 @@ void CRenderDevice::ProcessFrame()
     Engine.Frame.run(Phase::Render);
     TaskScheduler->Wait(beside);
     Engine.Frame.run(Phase::End);
+
+    if (pcstr told = Hitches::frame_ends(g_pGameLevel && g_pGameLevel->bReady && !dwPrecacheFrame))
+        Msg("* [hitch] %s", told);
 
     int frameLimit = ps_fps_limit;
     if (const u32 vsyncLimit = GEnv.Render ? GEnv.Render->VsyncFrameLimit() : 0)
@@ -458,7 +463,7 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
         // A window loses its fullscreen state with the display it was on.
         const bool fullscreen = psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless;
         if (fullscreen && !(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_FULLSCREEN))
-            Reset();
+            Reset("the window lost its display");
         break;
     }
 
@@ -511,7 +516,7 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
                 psDeviceMode.Width = event.window.data1;
                 psDeviceMode.Height = event.window.data2;
 
-                Reset();
+                Reset("the window has another size");
             }
             viewport->PlatformRequestResize = true;
             break;
