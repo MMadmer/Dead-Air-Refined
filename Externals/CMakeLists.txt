@@ -30,6 +30,8 @@ set(MINIZIP_BUILD_TESTING OFF CACHE BOOL "Do not build minizip tests" FORCE)
 set(MINIZIP_INSTALL OFF CACHE BOOL "Do not install minizip" FORCE)
 add_subdirectory(zlib/contrib/minizip EXCLUDE_FROM_ALL)
 
+add_subdirectory(zstd)
+
 add_subdirectory(LuaJIT-proj)
 set(XRAY_USE_LUAJIT ON) # luabind and xrLuaFix ask
 add_subdirectory(luabind)

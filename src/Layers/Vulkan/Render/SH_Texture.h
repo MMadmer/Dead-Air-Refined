@@ -19,8 +19,8 @@ public:
     {
         //	Actually these values are 128
         mtMaxPixelShaderTextures = 16,
-        // The detail mesh shaders bind as the vertex stage: three grass buffers and the two snow depth textures.
-        mtMaxVertexShaderTextures = 8,
+        // The mesh shaders bind as the vertex stage.
+        mtMaxVertexShaderTextures = 16,
         mtMaxGeometryShaderTextures = 16,
         mtMaxHullShaderTextures = 16,
         mtMaxDomainShaderTextures = 16,

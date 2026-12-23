@@ -22,6 +22,7 @@ public:
     env::Sky sky;
     env::Wind wind;
     env::Water water;
+    env::Openness openness;
     env::Visor visor;
     float season{}; // the factor the scripts set, for the shaders
 

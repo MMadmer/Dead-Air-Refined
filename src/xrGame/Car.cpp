@@ -1723,7 +1723,6 @@ float CCar::RefWheelCurTorque()
         return 0.f;
     return EngineCurTorque() * ((m_current_gear_ratio < 0.f) ? -m_current_gear_ratio : m_current_gear_ratio);
 }
-void CCar::GetRayExplosionSourcePos(Fvector& pos) { random_point_in_object_box(pos, this); }
 void CCar::net_Relcase(IGameObject* O)
 {
     CExplosive::net_Relcase(O);

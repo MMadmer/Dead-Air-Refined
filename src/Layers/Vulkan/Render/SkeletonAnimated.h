@@ -66,8 +66,8 @@ public:
     void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE) override; //--#SM+#--
 
     void OnCalculateBones() override;
+    void pose_settle() override;
 
-public:
 private:
     u32 Update_LastTime{};
 

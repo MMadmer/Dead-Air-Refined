@@ -43,11 +43,6 @@
 
 #include "Include/xrRender/Kinematics.h"
 #define EFFECTOR_RADIUS 30.f
-const u16 TEST_RAYS_PER_OBJECT = 5;
-const u16 BLASTED_OBJ_PROCESSED_PER_FRAME = 3;
-const float exp_dist_extinction_factor = 3.f; //(>1.f, 1.f -means no dist change of exp effect)	on the dist of
-// m_fBlastRadius exp. wave effect in exp_dist_extinction_factor times less
-// than maximum
 
 CExplosive::CExplosive()
 {
@@ -126,7 +121,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fExplodeDurationMax = ini->r_float(section, "explode_duration");
 
     effector.effect_sect_name = ini->r_string("explode_effector", "effect_sect_name");
-    m_wallmark_manager.Load(cast_game_object());
+    m_wave.Load();
 
     m_bHideInExplosion = TRUE;
     if (ini->line_exist(section, "hide_in_explosion"))
@@ -146,182 +141,11 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
 
 void CExplosive::net_Destroy()
 {
-    m_blasted_objects.clear();
+    m_wave.Cancel();
     StopLight();
     m_explosion_flags.assign(0);
 }
 
-struct SExpQParams
-{
-#ifdef DEBUG
-
-    SExpQParams(const Fvector& ec, const Fvector& d)
-    {
-        shoot_factor = 1.f;
-        source_p.set(ec);
-        l_dir.set(d);
-    }
-    Fvector source_p;
-    Fvector l_dir;
-#else
-    SExpQParams() { shoot_factor = 1.f; }
-#endif
-
-    float shoot_factor;
-};
-//проверка на попадание "осколком" по объекту
-ICF static bool grenade_hit_callback(collide::rq_result& result, LPVOID params)
-{
-    SExpQParams& ep = *(SExpQParams*)params;
-    u16 mtl_idx = GAMEMTL_NONE_IDX;
-    if (result.O)
-    {
-        IKinematics* V = nullptr;
-        if (nullptr != (V = smart_cast<IKinematics*>(result.O->Visual())))
-        {
-            CBoneData& B = V->LL_GetData((u16)result.element);
-            mtl_idx = B.game_mtl_idx;
-        }
-    }
-    else
-    {
-        //получить треугольник и узнать его материал
-        CDB::TRI* T = Level().ObjectSpace.GetStaticTris() + result.element;
-        mtl_idx = T->material;
-    }
-    SGameMtl* mtl = GMLib.GetMaterialByIdx(mtl_idx);
-    float shoot_factor = mtl ? 1.f - mtl->fShootFactor : 0.f;
-    ep.shoot_factor *= shoot_factor;
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
-        Fvector p;
-        p.set(ep.l_dir);
-        p.mul(result.range);
-        p.add(ep.source_p);
-        u8 c = u8(shoot_factor * 255.f);
-        DBG_DrawPoint(p, 0.1f, color_xrgb(255 - c, 0, c));
-    }
-#endif
-    return (ep.shoot_factor > 0.01f);
-}
-
-float CExplosive::ExplosionEffect(collide::rq_results& storage, CExplosive* exp_obj, CPhysicsShellHolder* blasted_obj,
-    const Fvector& expl_centre, const float expl_radius)
-{
-    const Fmatrix& obj_xform = blasted_obj->XFORM();
-    Fmatrix inv_obj_form;
-    inv_obj_form.invert(obj_xform);
-    Fvector local_exp_center;
-    inv_obj_form.transform_tiny(local_exp_center, expl_centre);
-
-    const Fbox& l_b1 = blasted_obj->BoundingBox();
-    if (l_b1.contains(local_exp_center))
-        return 1.f;
-    Fvector l_c, l_d;
-    l_b1.get_CD(l_c, l_d);
-    float effective_volume = l_d.x * l_d.y * l_d.z;
-    float max_s = effective_volume / (std::min(std::min(l_d.x, l_d.y), l_d.z));
-    if (blasted_obj->PPhysicsShell() && blasted_obj->PPhysicsShell()->isActive())
-    {
-        float ph_volume = blasted_obj->PPhysicsShell()->getVolume();
-        if (ph_volume < effective_volume)
-            effective_volume = ph_volume;
-    }
-    float effect = 0.f;
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
-        Fmatrix dbg_box_m;
-        dbg_box_m.set(obj_xform);
-        dbg_box_m.c.set(l_c);
-        obj_xform.transform(dbg_box_m.c);
-        DBG_DrawOBB(dbg_box_m, l_d, color_xrgb(255, 255, 0));
-    }
-#endif
-
-    for (u16 i = 0; i < TEST_RAYS_PER_OBJECT; ++i)
-    {
-        Fvector l_source_p, l_end_p;
-        l_end_p.random_point(l_d);
-        l_end_p.add(l_c);
-        obj_xform.transform_tiny(l_end_p);
-        GetRaySourcePos(exp_obj, expl_centre, l_source_p);
-        Fvector l_local_source_p;
-        inv_obj_form.transform_tiny(l_local_source_p, l_source_p);
-        if (l_b1.contains(l_local_source_p))
-        {
-            effect += 1.f;
-            continue;
-        }
-        Fvector l_dir;
-        l_dir.sub(l_end_p, l_source_p);
-        float mag = l_dir.magnitude();
-
-        if (fis_zero(mag))
-            return 1.f;
-
-        l_dir.mul(1.f / mag);
-#ifdef DEBUG
-        if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-        {
-            DBG_DrawPoint(l_source_p, 0.1f, color_xrgb(0, 0, 255));
-            DBG_DrawPoint(l_end_p, 0.1f, color_xrgb(0, 0, 255));
-            DBG_DrawLine(l_source_p, l_end_p, color_xrgb(0, 0, 255));
-        }
-#endif
-
-#ifdef DEBUG
-        float l_S = effective_volume *
-            (_abs(l_dir.dotproduct(obj_xform.i)) / l_d.x + _abs(l_dir.dotproduct(obj_xform.j)) / l_d.y +
-                _abs(l_dir.dotproduct(obj_xform.k)) / l_d.z);
-        float add_eff = _sqrt(l_S / max_s) * TestPassEffect(l_source_p, l_dir, mag, expl_radius, storage, blasted_obj);
-        effect += add_eff;
-        if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-        {
-            Msg("dist %f,effect R %f", mag, expl_radius);
-            Msg("test pass effect %f", add_eff);
-            Msg("S effect %f", _sqrt(l_S / max_s));
-            Msg("dist/overlap effect, %f", add_eff / _sqrt(l_S / max_s));
-        }
-#else
-        float l_S = effective_volume *
-            (_abs(l_dir.dotproduct(obj_xform.i)) / l_d.x + _abs(l_dir.dotproduct(obj_xform.j)) / l_d.y +
-                _abs(l_dir.dotproduct(obj_xform.k)) / l_d.z);
-        effect += _sqrt(l_S / max_s) * TestPassEffect(l_source_p, l_dir, mag, expl_radius, storage, blasted_obj);
-#endif
-    }
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
-        Msg("damage effect %f", effect / TEST_RAYS_PER_OBJECT);
-    }
-#endif
-    return effect / TEST_RAYS_PER_OBJECT;
-}
-float CExplosive::TestPassEffect(const Fvector& source_p, const Fvector& dir, float range, float ef_radius,
-    collide::rq_results& storage, IGameObject* blasted_obj)
-{
-    float sq_ef_radius = ef_radius * ef_radius;
-    float dist_factor = sq_ef_radius / (range * range * (exp_dist_extinction_factor - 1.f) + sq_ef_radius);
-    float shoot_factor = 1.f;
-    if (range > EPS_L)
-    {
-        VERIFY(!fis_zero(dir.square_magnitude()));
-        collide::ray_defs RD(source_p, dir, range, CDB::OPT_CULL, collide::rqtBoth);
-        VERIFY(!fis_zero(RD.dir.square_magnitude()));
-#ifdef DEBUG
-        SExpQParams ep(source_p, dir);
-#else
-        SExpQParams ep;
-#endif
-        g_pGameLevel->ObjectSpace.RayQuery(storage, RD, grenade_hit_callback, &ep, nullptr, blasted_obj);
-        shoot_factor = ep.shoot_factor;
-    }
-    else
-        return dist_factor;
-    return shoot_factor * dist_factor;
-}
 void CExplosive::Explode()
 {
     VERIFY(0xffff != Initiator());
@@ -413,7 +237,7 @@ void CExplosive::Explode()
             }
             if (found)
             {
-                const float mask = open_water ? 1.f : water.PuddleAt(gp, n.y);
+                const float mask = open_water ? 1.f : env::frame().PuddleAt(gp, n.y);
                 if (mask > wcfg.mid_threshold)
                 {
                     const float depth = open_water ? 1.f : mask * water.puddle_wet;
@@ -444,8 +268,6 @@ void CExplosive::Explode()
     }
 
     //показываем эффекты
-    m_wallmark_manager.PlaceWallmarks(pos);
-
     Fvector vel;
     smart_cast<CPhysicsShellHolder*>(cast_game_object())->PHGetLinearVell(vel);
 
@@ -465,19 +287,11 @@ void CExplosive::Explode()
     //включаем подсветку от взрыва
     StartLight();
 
-    // trace frags
-    Fvector frag_dir;
-
     //////////////////////////////
     //осколки
     //////////////////////////////
-    //-------------------------------------
-
-    for (int i = 0; i < m_iFragsNum; ++i)
+    if (m_iFragsNum > 0)
     {
-        frag_dir.random_dir();
-        frag_dir.normalize();
-
         CCartridge cartridge;
         cartridge.param_s.kDist = 1.f;
         cartridge.param_s.kHit = 1.f;
@@ -488,31 +302,29 @@ void CExplosive::Explode()
         cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
         cartridge.m_flags.set(CCartridge::cfTracer, FALSE);
 
-        Level().BulletManager().AddBullet(pos, frag_dir, m_fFragmentSpeed, m_fFragHit, m_fFragHitImpulse, Initiator(),
-            cast_game_object()->ID(), m_eHitTypeFrag, m_fFragsRadius, cartridge, 1.f, false);
+        const SVolley fragments{
+            .position = pos,
+            .cartridge = cartridge,
+            .speed = m_fFragmentSpeed,
+            .power = m_fFragHit,
+            .impulse = m_fFragHitImpulse,
+            .max_dist = m_fFragsRadius,
+            .parent_id = Initiator(),
+            .weapon_id = cast_game_object()->ID(),
+            .hit_type = m_eHitTypeFrag,
+        };
+        Level().BulletManager().AddBullets(fragments, u32(m_iFragsNum), [](u32) { return Fvector().random_dir(); });
     }
 
     /////////////////////////////////
     //взрывная волна
     ////////////////////////////////
     //---------------------------------------------------------------------
-    xr_vector<ISpatial*> ISpatialResult;
-    g_pGamePersistent->SpatialSpace.q_sphere(ISpatialResult, STYPE_COLLIDEABLE, pos, m_fBlastRadius);
-
-    m_blasted_objects.clear();
-    for (u32 o_it = 0; o_it < ISpatialResult.size(); o_it++)
-    {
-        ISpatial* spatial = ISpatialResult[o_it];
-
-        CPhysicsShellHolder* pGameObject = smart_cast<CPhysicsShellHolder*>(spatial->dcast_GameObject());
-        if (pGameObject && cast_game_object()->ID() != pGameObject->ID())
-            m_blasted_objects.push_back(pGameObject);
-    }
-
     GetExplosionBox(m_vExplodeSize);
     START_PROFILE("explosive/activate explosion box")
     ActivateExplosionBox(m_vExplodeSize, m_vExplodePos);
     STOP_PROFILE
+    m_wave.Start(*cast_game_object(), ExplosionSource(), m_fBlastRadius);
 //---------------------------------------------------------------------
 #ifdef DEBUG
     if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
@@ -533,20 +345,6 @@ void CExplosive::Explode()
     }
 }
 
-void CExplosive::PositionUpdate()
-{
-    Fvector vel;
-    Fvector& pos = m_vExplodePos;
-    Fvector& dir = m_vExplodeDir;
-    GetExplVelocity(vel);
-    GetExplPosition(pos);
-    GetExplDirection(dir);
-    Fmatrix explode_matrix;
-    explode_matrix.identity();
-    explode_matrix.j.set(dir);
-    Fvector::generate_orthonormal_basis(explode_matrix.j, explode_matrix.i, explode_matrix.k);
-    explode_matrix.c.set(pos);
-}
 void CExplosive::GetExplPosition(Fvector& p) { p.set(m_vExplodePos); }
 void CExplosive::GetExplDirection(Fvector& d) { d.set(m_vExplodeDir); }
 void CExplosive::GetExplVelocity(Fvector& v)
@@ -568,7 +366,7 @@ void CExplosive::UpdateCL()
         return;
     }
     //время вышло, убираем объект взрывчатки
-    if (m_fExplodeDuration < 0.f && m_blasted_objects.empty())
+    if (m_fExplodeDuration < 0.f && m_wave.Over())
     {
         m_explosion_flags.set(flExploded, TRUE);
 
@@ -585,9 +383,9 @@ void CExplosive::UpdateCL()
                 HideExplosive();
             }
         }
-        UpdateExplosionPos();
         UpdateExplosionParticles();
-        ExplodeWaveProcess();
+        m_wave.Take([this](const CBlastWave::Victim& victim) { StrikeByWave(victim); });
+        m_wave.LeaveMarks();
         //обновить подсветку взрыва
         if (m_pLight && m_pLight->get_active() && m_fLightTime > 0)
         {
@@ -731,96 +529,64 @@ void CExplosive::StopLight()
     }
 }
 
-void CExplosive::GetRaySourcePos(CExplosive* exp_obj, const Fvector& expl_center, Fvector& p)
+combat::BlastSource CExplosive::ExplosionSource()
 {
-    if (exp_obj)
-    {
-        exp_obj->GetRayExplosionSourcePos(p);
-    }
+    return combat::BlastSource::box(m_vExplodePos, Fvector(m_vExplodeSize).mul(0.5f));
 }
-void CExplosive::GetRayExplosionSourcePos(Fvector& pos)
-{
-    pos.set(m_vExplodeSize);
-    pos.mul(0.5f);
-    pos.random_point(pos);
-    pos.add(m_vExplodePos);
-}
-void CExplosive::ExplodeWaveProcessObject(collide::rq_results& storage, CPhysicsShellHolder* l_pGO)
-{
-    Fvector l_goPos;
-    if (l_pGO->Visual())
-        l_pGO->Center(l_goPos);
-    else
-        return; //мне непонятно зачем наносить хит от взрыва по объектам не имеющим вижуал - поэтому игнорируем
 
+void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
+{
+    CPhysicsShellHolder& object = *victim.object;
+    if (object.getDestroy() || !object.Visual())
+        return;
 #ifdef DEBUG
     if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
     {
         DBG_OpenCashedDraw();
-    }
-#endif
-
-    float l_effect = ExplosionEffect(storage, this, l_pGO, m_vExplodePos, m_fBlastRadius);
-    float l_impuls = m_fBlastHitImpulse * l_effect;
-    float l_hit = m_fBlastHit * l_effect;
-
-    if (l_impuls > .001f || l_hit > 0.001)
-    {
-        // Away from the blast, and thrown up by up_throw_factor of it.
-        Fvector l_dir;
-        l_dir.sub(l_goPos, m_vExplodePos).normalize_safe();
-        l_dir.y += m_fUpThrowFactor;
-        if (l_dir.magnitude() <= EPS_L)
-            l_dir.set(0.f, 1.f, 0.f);
-        l_dir.normalize();
-
-        // The wave takes the whole object: the place of the hit is its middle, in the space of the root bone.
-        Fmatrix l_bone = l_pGO->XFORM();
-        if (IKinematics* K = l_pGO->Visual()->dcast_PKinematics())
-            l_bone.mulB_43(K->LL_GetTransform(0));
-        Fvector l_place;
-        Fmatrix().invert(l_bone).transform_tiny(l_place, l_goPos);
-        // The physics takes the origin of a bone for a place nobody has named (CPHShell::ExplosionHit).
-        if (l_place.magnitude() <= EPS_L)
-            l_place.set(0.f, 2.f * EPS_L, 0.f);
-
-        NET_Packet P;
-        SHit HS;
-        HS.GenHeader(GE_HIT, l_pGO->ID()); //		cast_game_object()->u_EventGen		(P,GE_HIT,l_pGO->ID());
-        HS.whoID = Initiator(); //		P.w_u16			(Initiator());
-        HS.weaponID = cast_game_object()->ID(); //		P.w_u16			(cast_game_object()->ID());
-        HS.dir = l_dir; //		P.w_dir			(l_dir);
-        HS.power = l_hit; //		P.w_float		(l_hit);
-        HS.p_in_bone_space = l_place; //		P.w_vec3		(l_place);
-        HS.impulse = l_impuls; //		P.w_float		(l_impuls);
-        HS.hit_type = (m_eHitTypeBlast); //		P.w_u16			(u16(m_eHitTypeBlast));
-        HS.boneID = 0; //		P.w_s16			(0);
-        HS.Write_Packet(P);
-        cast_game_object()->u_EventSend(P);
-    }
-#ifdef DEBUG
-    if (ph_dbg_draw_mask.test(phDbgDrawExplosions))
-    {
+        for (const Fvector& point : victim.body.points())
+            DBG_DrawLine(m_vExplodePos, point, color_xrgb(0, 0, 255));
         DBG_ClosedCashedDraw(100000);
+        Msg("damage effect of [%s] on [%s]: %f", cast_game_object()->cName().c_str(), object.cName().c_str(), victim.share);
     }
 #endif
-}
-struct SRemovePred
-{
-    bool operator()(CGameObject* O) { return !!O->getDestroy(); }
-};
-void CExplosive::ExplodeWaveProcess()
-{
-    auto I = std::remove_if(m_blasted_objects.begin(), m_blasted_objects.end(), SRemovePred());
-    m_blasted_objects.erase(I, m_blasted_objects.end());
-    rq_storage.r_clear();
-    u16 i = BLASTED_OBJ_PROCESSED_PER_FRAME;
-    while (m_blasted_objects.size() && 0 != i)
-    {
-        ExplodeWaveProcessObject(rq_storage, m_blasted_objects.back());
-        m_blasted_objects.pop_back();
-        --i;
-    }
+    const float power = m_fBlastHit * victim.share;
+    const float impulse = m_fBlastHitImpulse * victim.share;
+    if (impulse <= .001f && power <= .001f)
+        return;
+
+    // Away from the blast, and thrown up by up_throw_factor of it.
+    Fvector middle;
+    object.Center(middle);
+    Fvector direction;
+    direction.sub(middle, m_vExplodePos).normalize_safe();
+    direction.y += m_fUpThrowFactor;
+    if (direction.magnitude() <= EPS_L)
+        direction.set(0.f, 1.f, 0.f);
+    direction.normalize();
+
+    // The wave takes the whole object: the place of the hit is its middle, in the space of the root bone.
+    Fmatrix root = object.XFORM();
+    if (IKinematics* skeleton = object.Visual()->dcast_PKinematics())
+        root.mulB_43(skeleton->LL_GetTransform(0));
+    Fvector place;
+    Fmatrix().invert(root).transform_tiny(place, middle);
+    // The physics takes the origin of a bone for a place nobody has named (CPHShell::ExplosionHit).
+    if (place.magnitude() <= EPS_L)
+        place.set(0.f, 2.f * EPS_L, 0.f);
+
+    SHit hit;
+    hit.GenHeader(GE_HIT, object.ID());
+    hit.whoID = Initiator();
+    hit.weaponID = cast_game_object()->ID();
+    hit.dir = direction;
+    hit.power = power;
+    hit.p_in_bone_space = place;
+    hit.impulse = impulse;
+    hit.hit_type = m_eHitTypeBlast;
+    hit.boneID = 0;
+    NET_Packet packet;
+    hit.Write_Packet(packet);
+    cast_game_object()->u_EventSend(packet);
 }
 
 void CExplosive::GetExplosionBox(Fvector& size) { size.set(m_vExplodeSize); }
@@ -839,13 +605,7 @@ void CExplosive::net_Relcase(IGameObject* O)
 {
     if (O->ID() == m_iCurrentParentID)
         m_iCurrentParentID = u16(-1);
-
-    auto I =
-        std::find(m_blasted_objects.begin(), m_blasted_objects.end(), smart_cast<CPhysicsShellHolder*>(O));
-    if (m_blasted_objects.end() != I)
-    {
-        m_blasted_objects.erase(I);
-    }
+    m_wave.Forget(O);
 }
 
 u16 CExplosive::Initiator()
@@ -872,13 +632,3 @@ void CExplosive::UpdateExplosionParticles()
 }
 
 bool CExplosive::Useful() const { return m_explosion_flags.flags == 0; }
-
-void random_point_in_object_box(Fvector& out_pos, IGameObject* obj)
-{
-    const Fbox& l_b1 = obj->BoundingBox();
-    Fvector l_c, l_d;
-    l_b1.get_CD(l_c, l_d);
-    out_pos.random_point(l_d);
-    out_pos.add(l_c);
-    obj->XFORM().transform_tiny(out_pos);
-}

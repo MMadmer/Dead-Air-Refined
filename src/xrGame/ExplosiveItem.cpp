@@ -82,4 +82,3 @@ void CExplosiveItem::net_Relcase(IGameObject* O)
 void CExplosiveItem::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
 {
 }
-void CExplosiveItem::GetRayExplosionSourcePos(Fvector& pos) { random_point_in_object_box(pos, this); }

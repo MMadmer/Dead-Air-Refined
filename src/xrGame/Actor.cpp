@@ -834,10 +834,9 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 ele
         D.getHP(yaw, pitch);
         IRenderVisual* pV = Visual();
         IKinematicsAnimated* tpKinematics = smart_cast<IKinematicsAnimated*>(pV);
-        IKinematics* pK = smart_cast<IKinematics*>(pV);
         VERIFY(tpKinematics);
 #pragma todo("Dima to Dima : forward-back bone impulse direction has been determined incorrectly!")
-        MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(pK->LL_GetBoneInstance(element).get_param(1) +
+        MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(HitMotion(element) +
             (angle_difference(r_model_yaw + r_model_yaw_delta, yaw) <= PI_DIV_2 ? 0 : 1))];
         float power_factor = perc / 100.f;
         clamp(power_factor, 0.f, 1.f);
@@ -1284,7 +1283,7 @@ void CActor::UpdateCL()
         // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
         if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
         {
-            const float exposure = air.Exposure(Position());
+            const float exposure = env::frame().WindExposure(Position());
             if (exposure > 0.f)
             {
                 Fvector wind_v = air.At(Position(), 1.2f);

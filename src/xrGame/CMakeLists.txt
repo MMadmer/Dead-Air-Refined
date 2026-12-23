@@ -232,6 +232,8 @@ target_sources(xrGame PRIVATE
     BlackDrops.h
     BlackGraviArtifact.cpp
     BlackGraviArtifact.h
+    BlastWave.cpp
+    BlastWave.h
     Bolt.cpp
     Bolt.h
     BoneProtections.cpp
@@ -1037,7 +1039,13 @@ target_sources(xrGame PRIVATE
     # [ai:core] end sources
     combat/Ballistics.cpp
     combat/Ballistics.h
+    combat/Blast.cpp
+    combat/Blast.h
+    combat/Damage.cpp
+    combat/Damage.h
     combat/FireClock.h
+    combat/Volley.cpp
+    combat/Volley.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp
@@ -1329,8 +1337,6 @@ target_sources(xrGame PRIVATE
     visual_memory_manager_inline.h
     visual_memory_params.cpp
     visual_memory_params.h
-    wallmark_manager.cpp
-    wallmark_manager.h
     WeaponAK74.cpp
     WeaponAK74.h
     WeaponAmmo.cpp
@@ -2204,8 +2210,6 @@ target_sources(xrGame PRIVATE
     ui/UIModsDialogs.cpp
     ui/UIModsDialogs.h
     ui/UIModsWnd.h
-    ui/UpdateDelta.cpp
-    ui/UpdateDelta.h
     ui/UpdateService.cpp
     ui/UpdateService.h
 )

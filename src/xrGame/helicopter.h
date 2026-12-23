@@ -261,7 +261,7 @@ public:
 protected:
     // explosive
     void OnAfterExplosion() override{};
-    void GetRayExplosionSourcePos(Fvector& pos) override { random_point_in_object_box(pos, this); }
+    combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }
     void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override{};
     // general
     EHeliState m_curState;
@@ -275,6 +275,12 @@ protected:
     bool m_stepped{};
 
     void UpdateState();
+
+    // The air under the rotor: its radius, the height over the ground and when that was measured.
+    float m_rotor_radius{};
+    float m_rotor_height{};
+    float m_rotor_stamp{-1.f};
+    void UpdateRotorWash();
 
 public:
     void ExplodeHelicopter();

@@ -35,12 +35,12 @@ static void ApplyTexgen(CBackend& cmd_list, const Fmatrix& mVP)
 //------------------------------------------------------------------------------
 static void particle_wind(const Fvector& at, Fvector& velocity)
 {
-    const env::WindFrame& air = env::frame().wind;
-    const float exposure = air.Exposure(at);
+    const env::EnvironmentFrame& now = env::frame();
+    const float exposure = now.WindExposure(at);
     if (exposure == 0.f)
         velocity.set(0.f, 0.f, 0.f);
     else
-        velocity = air.At(at, 1.5f).mul(exposure);
+        velocity = now.wind.At(at, 1.5f).mul(exposure);
 }
 
 static bool particle_ray(

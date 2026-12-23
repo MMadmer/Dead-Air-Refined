@@ -860,9 +860,9 @@ absorbation	shock_immunity	float	0		artefact	0	0		_work/da_unpack/xtra/scripts/i
 absorbation	strike_immunity	float	0		artefact	0	0		_work/da_unpack/xtra/scripts/itms_manager.script:1440
 absorbation	telepatic_immunity	float	0		artefact	0	0		_work/da_unpack/xtra/scripts/itms_manager.script:1452
 absorbation	wound_immunity	float	0		artefact	0	0		_work/da_unpack/xtra/scripts/itms_manager.script:1446
-bones	<bone>	list	0		helmet,outfit	1	0		xrGame/BoneProtections.cpp:60
-bones	hit_fraction	float	0		helmet,outfit	0	0		xrGame/BoneProtections.cpp:43
-bones	hit_fraction_npc	float	0		helmet,outfit	0	0		xrGame/BoneProtections.cpp:43
+bones	<bone>	list	0		helmet,outfit	1	0		xrGame/BoneProtections.cpp:30
+bones	hit_fraction	float	0		helmet,outfit	0	0		xrGame/BoneProtections.cpp:82
+bones	hit_fraction_npc	float	0		helmet,outfit	0	0		xrGame/BoneProtections.cpp:77
 sound_layers	snd_1_layer	sound	0		*	0	0		xrGame/HudSound.cpp:255
 sound_layers	snd_<N>_layer	sound	0		*	1	0		xrGame/HudSound.cpp:255
 model	color	color	1		torch	0	0		xrGame/Torch.cpp:505
