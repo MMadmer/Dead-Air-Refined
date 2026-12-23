@@ -8,15 +8,14 @@ Both follow DOOM Eternal's renderer (from the static breakdown of its shaders). 
 
 The stock bloom drew nothing that could be seen: one 256x256 RGBA8 target of combine_1's opaque light past a
 threshold the exposed scene almost never reaches, added after the tone curve (measured: under 1/255 on a sunny
-road and next to a bare bulb). Its chain stays, unchanged, as the source of the exposure meter (`phase_luminance`)
-and of the distortion's blur; its filter scale is pinned at the stock 0.7, so the bloom slider no longer moves the
-exposure.
+road and next to a bare bulb). Section 3 is what remains of its chain.
 
 The pyramid (`r4_rendertarget_phase_da_bloom.cpp`, `da_bloom*.ps`, `blender_da_bloom.h`):
 
-- **Light:** combine_1's second target (the exposed HDR, up to 7) plus what the forward passes added after it -
+- **Light:** combine_1's second target (`rt_Generic`: the exposed HDR, up to 7) plus what the forward passes added after it -
   fire, muzzle flashes, glowing particles, reflections, volumetric light: the finished scene against the opaque
-  grab (`$user$ssr`), both taken back through combine_1's tone curve.
+  grab (`$user$ssr`), both taken back through combine_1's tone curve, on the luminance and keeping the hue as the curve
+  does (`da_tonemap_params.z`).
 - **Bright pass** at half the render size: DOOM's 13-texel downsample (centre and four taps turned 30 degrees),
   each tap weighed down by its brightness (Karis) so one firefly cannot light a texel, then DOOM's soft knee
   `c * smoothstep(0, 1, (max(c) - threshold) / knee)`.
@@ -46,7 +45,8 @@ McGuire et al. 2012, as DOOM Eternal runs it (`r4_rendertarget_phase_da_mblur.cp
 - **Motion:** the motion vectors, made on every frame the option is on (`da_temporal.cpp`); without them (MSAA, the
   unpacked G-buffer) the camera's motion through the depth. Half of what moves during the shutter
   (`r__mblur_shutter` 0.5, a 180-degree shutter, a look constant) each way, at most 20 render pixels, so the blur
-  follows the frame time like a camera's. The hands and the held item (nearer than 1.1 m) blur a quarter as much.
+  follows the frame time like a camera's. The hands and the held item (told by their depth slice,
+  `da_first_person.h`) blur a quarter as much.
 - **Passes:** the half motion and the depth of every render pixel (one fetch for what follows), the longest motion of
   every 20x20 tile, of every tile and its eight neighbours.
 - **Gather** in combine_2, after TAA and the upscalers (neither sees the blur), before the depth of field, the bloom
@@ -58,3 +58,24 @@ McGuire et al. 2012, as DOOM Eternal runs it (`r4_rendertarget_phase_da_mblur.cp
 
 Cost (same stand): about 0.6 ms while turning at 90 degrees a second, nothing measurable at rest (a pixel whose
 neighbourhood does not move returns at once).
+
+## 3. The exposure meter
+
+`r4_rendertarget_phase_exposure.cpp`, `blender_da_exposure.h`, `da_exposure_*.cs`: three compute shaders after the forward
+passes, before the bloom.
+
+- **Source:** the second output of combine_1's and the sky's `tonemap()`, the exposed light over seven, held to 1. Ten
+  bits a channel in `rt_Generic`, which the anti-aliasing takes over later in the frame, so it costs no memory; with
+  MSAA a multisampled twin resolves into it. The distortion mask (`rt_Generic_1`) stays eight bits.
+- **Meter** (`da_exposure_meter.cs`): a 256x256 picture, four bilinear taps a texel, twice the mean light and therefore
+  saturated at an exposed 3.5, and the mean luminance of each 8x8 block with the weights of the original meter.
+- **Adaptation** (`da_exposure_adapt.cs`): one group averages the 32x32 blocks and moves the exposure
+  `x / (luminance * y + z)` by this frame's share, `r2_tonemap_*` as ever, times the night vision's gain, held to 0.7 .. 20.
+- **The distortion's glow** (`da_exposure_blur.cs`): the picture blurred by a separable Gaussian (`r2_ls_bloom_kernel_g`,
+  the gain is fixed, so the bloom slider moves neither it nor the exposure). combine_2 shows it through a distortion
+  that blurs what is behind it. The texture is `$user$bloom1`.
+
+Against the original raster chain, which read an eight-bit source through an eight-bit picture (synthetic frames,
+computed): the exposure of a day, a dusk and a wall in the face differs by less than 0.5 %, of a night by 2.8 % and of a
+lamp in the dark by 1.6 %, in each case toward the value without quantisation - the original read a fifth of a night's
+light, because what lies under half a code was zero to it.

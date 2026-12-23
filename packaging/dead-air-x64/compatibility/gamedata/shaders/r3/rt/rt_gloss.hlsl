@@ -164,7 +164,8 @@ void main( uint3 id : SV_DispatchThreadID )
 	float3 dir = reflect( v, n );
 	// A rough surface spreads its mirror image; a ray that would leave below the surface grazes it instead.
 	const float rough = 1.0f - g;
-	dir = rt_cone_dir( dir, gloss.z * rough * rough, rt_noise2( pixel, view.scene.w ) );
+	const uint visit = refl_mask.z >= uint( view.size.x ) ? view.scene.w : view.scene.w >> 2;
+	dir = rt_cone_dir( dir, gloss.z * rough * rough, da_sample2( pixel, visit, 0u, 1u, RT_STREAM_GLOSS ) );
 	const float rise = dot( dir, n );
 	[flatten] if ( rise < 0.02f )
 		dir = normalize( dir + n * ( 0.02f - rise ) );
@@ -204,7 +205,8 @@ void main( uint3 id : SV_DispatchThreadID )
 
 	// What this frame shows in the ray's way short of the traced hit: grass and swaying crowns, which the scene
 	// lacks or holds at rest; their colour is the previous frame's at the same point.
-	const float3 seen_at = hud ? 0.0f : rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t, pixel );
+	const float3 seen_at = hud ? 0.0f : rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t,
+		da_sample1( pixel, visit, 0u, 1u, RT_STREAM_GLOSS ) );
 
 	float3 color = 0.0f;
 	float alpha = 0.0f;
@@ -230,8 +232,7 @@ void main( uint3 id : SV_DispatchThreadID )
 			const float cone = cone0 + refl.y * t;
 			const RtHitSurface hs = rt_hit_surface( geo, inst, tri, h.bary, h.o2w, dir, cone, view );
 			const float sun = rf_sun_visibility( hit, hs.normal, cone );
-			const float2 u = rt_noise2( pixel + 31u, view.scene.w );
-			const float3 lamps = rf_hit_lamps( hit, hs.normal, cone, u.x );
+			const float3 lamps = rf_hit_lamps( hit, hs.normal, cone, da_sample1( pixel, visit, 0u, 1u, RT_STREAM_GLOSS_LAMP ) );
 			const float4 around = rf_hit_around( hit, hs.normal );
 			float3 lit = rt_hit_light( hs, sun, lamps, around, shade, gl_env0, gl_env1, view );
 			// as the frame copy has it (fogged from the camera), so the two blend without a seam

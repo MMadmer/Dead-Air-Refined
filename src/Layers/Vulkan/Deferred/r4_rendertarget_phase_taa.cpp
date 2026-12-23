@@ -11,7 +11,7 @@ IReader* open_shader(pcstr shader); // ResourceManager.cpp
 // (da_temporal.h), is blended with the previous resolved frame reprojected through the motion
 // vectors when the velocity pass made them this frame, through the unjittered camera matrices of
 // the mblur block otherwise - under a 3x3 neighbourhood clamp (see da_taa.ps for the ghosting
-// bounds). The result lands in generic0 (RGBA8, target 0); the 10-bit second target is the next
+// bounds). The result lands in generic0 (target 0); the 16-bit second target is the next
 // frame's history.
 // Runs right after the spatial AA slot of phase_combine - SMAA removes geometric staircases,
 // this pass resolves the jitter and the temporal shimmer SMAA cannot see. SMAA leaves its frame in

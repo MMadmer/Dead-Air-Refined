@@ -205,10 +205,10 @@ void CRenderTarget::phase_combine()
         const ref_rt* gloss_scene = _menu_pp ? nullptr : da_rt_gloss_scene_target();
         if (!gloss_scene && !_menu_pp)
             gloss_scene = ssr_scene_target();
-        u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, gloss_scene ? *gloss_scene : none, rt_MSAADepth);
+        u_setrt(RCache, rt_Generic_0_r, rt_Generic_r, gloss_scene ? *gloss_scene : none, rt_MSAADepth);
         // Clear to zero
         RCache.ClearRT(rt_Generic_0_r, {});
-        RCache.ClearRT(rt_Generic_1_r, {});
+        RCache.ClearRT(rt_Generic_r, {});
         if (gloss_scene)
             RCache.ClearRT((*gloss_scene)->pRT, {});
     }
@@ -447,19 +447,16 @@ void CRenderTarget::phase_combine()
     GpuTimers.End(CGpuTimers::CombineVelocity);
     m_taa_reactive = taa_reactive && rt_SSR;
 
-    // Perform blooming filter and distortion if needed
     RCache.set_Stencil(FALSE);
 
     if (RImplementation.o.msaa)
     {
-        // we need to resolve rt_Generic_1_r into rt_Generic_1
         rt_Generic_0_r->resolve_into(*rt_Generic_0);
-        rt_Generic_1_r->resolve_into(*rt_Generic_1);
+        rt_Generic_r->resolve_into(*rt_Generic);
     }
 
-    // for msaa we need a resolved color buffer - Holger
     GpuTimers.Begin(CGpuTimers::CombineBloom);
-    phase_bloom(); // HDR RT invalidated here
+    phase_exposure();
     phase_da_bloom(opaque_grab);
     phase_da_local_exposure();
     GpuTimers.End(CGpuTimers::CombineBloom);
@@ -847,7 +844,7 @@ void CRenderTarget::phase_combine_volumetric()
     u32 Offset = 0;
 
     //	TODO: Remove half pixel offset here
-    u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, nullptr, rt_MSAADepth);
+    u_setrt(RCache, rt_Generic_0_r, rt_Generic_r, nullptr, rt_MSAADepth);
 
     //	Sets limits to both render targets
     RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);

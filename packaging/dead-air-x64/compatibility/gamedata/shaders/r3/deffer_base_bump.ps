@@ -6,7 +6,7 @@
 #include "da_wet_model.h"	// the rain on a model
 #endif
 
-f_deffer main ( p_bumped I )
+f_deffer main ( p_bumped I, float4 hpos : SV_Position )
 {
   f_deffer	O;
 
@@ -54,7 +54,7 @@ f_deffer main ( p_bumped I )
 	S.gloss *= da_parallax_shadow;
 
 #ifdef DA_MODEL_WET
-	da_wet_model( I.bind, I.position.xyz, da_porosity( ms ), S.base.xyz, S.gloss, Ne );
+	da_wet_model( I.bind, I.position.xyz, hpos.z, da_porosity( ms ), S.base.xyz, S.gloss, Ne );
 #endif
 
 	// Debug: 1 = the shadow itself, 2 = height at the found point, 3 = every pixel the

@@ -115,7 +115,7 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 
 	bool hud = false;
 #ifndef USE_MSAA
-	hud = da_hud_pixel(pos2d.xy);
+	hud = da_hud_pixel(pos2d.xy, gbd.P.z);
 	[branch] if (hud)
 	{
 		_P.xyz = da_hud_position(pos2d.xy, gbd.P.z) + gbd.N * 0.004f;
