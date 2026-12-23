@@ -374,7 +374,7 @@ UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
     UploadSpan out;
     const ContextRef ref = ResolveContext(context);
     Device* d = ref.device;
-    if (!d || !d->caps.rayQuery || !d->bindless.set || d->lost || !size)
+    if (!d || d->lost || !size)
         return out;
     // Memory of the frame the caller writes: the writer's frame when it writes ahead.
     const VkDeviceSize align = (std::max)(alignment, UINT64(16));

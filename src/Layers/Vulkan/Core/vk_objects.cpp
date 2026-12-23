@@ -298,7 +298,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
 
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     info.size = AlignUp(desc.ByteWidth, 4);
-    info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     if (desc.BindFlags & gvk::BIND_VERTEX_BUFFER)
         info.usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_INDEX_BUFFER)
@@ -313,7 +313,6 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         info.usage |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
     if (device->caps.rayQuery)
     {
-        info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         // Vertex and index data feed bottom-level acceleration structures as they are, and the RT lane reads them as
         // bindless raw buffers.
         if (desc.BindFlags & (gvk::BIND_VERTEX_BUFFER | gvk::BIND_INDEX_BUFFER | gvk::BIND_SHADER_RESOURCE))
@@ -354,12 +353,9 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
     }
     if (!staging)
         device->Counted(*b);
-    if (device->caps.rayQuery)
-    {
-        VkBufferDeviceAddressInfo addr{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
-        addr.buffer = b->buffer;
-        b->address = g_vk.vkGetBufferDeviceAddress(device->vk, &addr);
-    }
+    VkBufferDeviceAddressInfo addr{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
+    addr.buffer = b->buffer;
+    b->address = g_vk.vkGetBufferDeviceAddress(device->vk, &addr);
     b->gpuWritten = (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS) != 0;
     if (data && data->pSysMem)
     {

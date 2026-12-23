@@ -365,7 +365,8 @@ void* PersistentData(gvk::Buffer* buffer);
 // bindless arrays in descriptor set kBindlessSet ([[vk::binding(0, 7)]] 2D textures, [[vk::binding(1, 7)]] raw
 // buffers, one index space for both), a push-constant block of at most kRtPushConstantBytes and the scene as an SRV
 // of an acceleration structure. Everything here needs GetNativeCaps()->rayQuery - but the bindless arrays, which pixel
-// shaders read too, and RequireRead: GetNativeCaps()->bindless.
+// shaders read too, and RequireRead: GetNativeCaps()->bindless; the push constants, the sections, a buffer's address and
+// the upload memory need nothing.
 
 constexpr UINT kBindlessSet = 7;
 constexpr UINT kBindlessInvalid = ~0u;
@@ -393,7 +394,7 @@ HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
-// The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move) and without ray queries.
+// The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move).
 UINT64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
 // frame's work completed.

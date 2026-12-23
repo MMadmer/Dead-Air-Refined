@@ -846,14 +846,11 @@ bool MemoryAllocator::AllocateDedicated(const VkMemoryRequirements& req, u32 typ
     dedicated.buffer = buffer;
     if (image || buffer)
         info.pNext = &dedicated;
+    // Every buffer has a device address: any memory a buffer may be bound to needs the flag.
     VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-    // Buffers carry device addresses with ray queries; any memory a buffer may be bound to needs the flag.
-    if (m_device->caps.rayQuery)
-    {
-        flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-        flagsInfo.pNext = info.pNext;
-        info.pNext = &flagsInfo;
-    }
+    flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    flagsInfo.pNext = info.pNext;
+    info.pNext = &flagsInfo;
     VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
     if (m_device->memoryPriority)
     {
@@ -1044,11 +1041,8 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& wanted, u32 typ
     info.allocationSize = blockSize;
     info.memoryTypeIndex = type;
     VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-    if (m_device->caps.rayQuery)
-    {
-        flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-        info.pNext = &flagsInfo;
-    }
+    flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    info.pNext = &flagsInfo;
     VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
     if (m_device->memoryPriority)
     {
@@ -1346,10 +1340,10 @@ bool CreateHostBuffer(Device* device, MemoryClass cls, VkDeviceSize size, VkBuff
 {
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     info.size = size;
-    info.usage = usage;
-    // The RT lane reads frame data by address (tables, bone palettes) and builds from it (instances).
+    // Shaders read frame data by address (bone palettes, tables); acceleration structures are built from it (instances).
+    info.usage = usage | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     if (device->caps.rayQuery)
-        info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+        info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
     info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     VkResult result = g_vk.vkCreateBuffer(device->vk, &info, nullptr, &buffer);
     if (result != VK_SUCCESS)

@@ -11,7 +11,8 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Vulkan 1.3.** The engine installs the renderer at the start (`Module/xrRender.cpp`), and its hardware test,
   `gvk::ProbeAdapter` (`Core/vk_device.cpp`), looks for an adapter that can run it: a Vulkan 1.3 loader (`vulkan-1.dll`,
   loaded at run time) and a device with dynamic rendering, synchronization2, timeline semaphores, host query reset,
-  scalar block layout, BC textures and format-less storage images. In practice that is NVIDIA GeForce GTX 750 and
+  scalar block layout, BC textures, format-less storage images, buffer device addresses and 64-bit integers in
+  shaders. Every buffer has an address (`gvk::BufferAddress`), and a compute pass may read tables by it. In practice that is NVIDIA GeForce GTX 750 and
   newer, AMD Radeon RX 400 and newer and Intel HD Graphics 500 (6th-generation Core) and newer, each with a current
   driver. Left out: NVIDIA Kepler, AMD GCN 1-3, Intel before Skylake and very old drivers; remote desktop sessions and
   virtual machines usually offer no Vulkan.
@@ -484,7 +485,7 @@ objects and pre-skinned characters, traced by inline ray queries in compute pass
   `rt_scene_blas`, `rt_scene_tlas`, `rt_sun_trace`, `rt_sun_temporal`, `rt_sun_filter1/2`, `rt_ao_trace`,
   `rt_ao_temporal`, `rt_ao_upsample`, `rt_ao_filter`, `rt_gloss_trace`, `rt_gloss_temporal`, `rt_gi_trace`,
   `rt_gi_temporal`, `rt_gi_cache`, `rt_gi_filter1..3`) and the time none of them covers.
-- **Requirements:** ray query with acceleration structures, buffer device address, 64-bit integers, descriptor
+- **Requirements** beside the renderer's own (section 1): ray query with acceleration structures, descriptor
   indexing with updates after bind (partially bound, non-uniform indexing, 4096 slots at least), a scratch alignment
   of at most 256; the bindless set holds up to 65536 of each kind. `-vk_no_rt` switches ray tracing off.
   Validation (`-vkdebug -vksync`) reports nothing of the lane.
