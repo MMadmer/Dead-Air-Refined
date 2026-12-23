@@ -64,6 +64,8 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
 
     // Sidecar state must die with its ALife generation before IDs can be reused.
     SaveExtensionGameplay::forget_object(*object);
+    registry().forget(object->ID,
+        smart_cast<CSE_ALifeCreatureAbstract*>(object) || smart_cast<CSE_ALifeTraderAbstract*>(object));
 
     CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
     if (item && item->attached())
