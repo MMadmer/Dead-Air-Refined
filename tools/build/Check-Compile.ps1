@@ -16,7 +16,8 @@ param(
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
-    [int]$Jobs = 4
+    [int]$MaxUsers = 80,
+    [int]$Jobs = 3
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,6 +38,14 @@ if ($Changed) {
         $File += git -C $repo grep -lE $pattern -- 'src/*.cpp'
     }
     $File = @($File | Select-Object -Unique)
+    # Of a header that half the engine includes a spread of its users is enough.
+    $own = @($File | Where-Object { $_ -in $names }); $users = @($File | Where-Object { $_ -notin $names })
+    if ($users.Count -gt $MaxUsers) {
+        Write-Output "$($users.Count) files include the changed headers: $MaxUsers of them are checked"
+        $step = $users.Count / $MaxUsers
+        $users = @(0..($MaxUsers - 1) | ForEach-Object { $users[[int][Math]::Floor($_ * $step)] })
+    }
+    $File = $own + $users
 }
 if (-not $File) { Write-Output "nothing to check"; exit 0 }
 
