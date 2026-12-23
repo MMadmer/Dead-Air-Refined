@@ -2468,9 +2468,41 @@ env:wind_at(pos)                      -- vector, m/s, 1.5 m above the ground at 
 env:wind_at_height(pos, h)            -- the same at a height of your choice
 env:wind_exposure(pos)                -- 0 under a roof, 0.35 in the lee of a wall, 1 in the open
 env:wind_blast(pos, radius, strength) -- a burst (an explosion): grass, particles and bodies feel it
-env:wind_press(pos, radius, strength) -- a sustained push (rotor wash)
+env:wind_press(pos, radius, strength) -- a body in the grass; over a radius of 1.5 m a push of the air; called while it lasts
+-- a local source of wind for so many seconds, and one said again every frame for as long as it blows
+env:wind_source(shape, pos, axis, radius, height, strength, seconds)
+env:wind_hold(owner, shape, pos, axis, radius, height, strength)
 env:wind_freeze(true)                 -- pause the service clock (cutscenes)
 ```
+
+A local source is one of six shapes (`env/WindSources.h`, `da_wind_source.h`): `blast` (a front that runs
+out to the radius at 22 m/s, its air drawn back behind it), `push` and `pull` (out from the point and into
+it), `vortex` (round `axis`, clockwise seen from its tip, drawn in, up in the core; `height` is
+half of it), `downwash` (under a rotor of `radius` that stands `height` over the ground: down, and out
+over the ground to three radii in running waves) and `jet` (along `axis` for `radius` metres, `height`
+metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/s. `owner` is any number of
+the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
+own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
+(the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+
+There may be hundreds: a frame carries the 512 nearest to the camera. Whoever asks for the air of a place
+(`WindFrame::At`: bodies, particles, flames, smoke, sounds) gets it from an index of the ground by cells
+of 8 m; the plants read it from two volumes round the camera that a compute pass keeps
+(`da_wind_local.cpp`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine radians a
+second in each), one lookup however many sources there are. Only the bricks a source reaches are worked, and
+with no source about nothing is.
+
+How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
+askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
+surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
+two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+`env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
+how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
+bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
+leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
+bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),
@@ -2483,8 +2515,9 @@ headless QA rig uses the last two to grade a run without a window.
 
 ### Wind motors and tall vegetation
 
-The motors (`da_wind_motors.h`: a press under a walking actor or creature, the wake of a shot, the
-ring of a blast) drive two different rules.
+What moves a plant besides the weather's wind is the volumes of the local sources and the eight motors of
+a hand's width (`da_wind_motors.h`: a press under a walking actor or creature, the wake of a shot). Two
+rules turn them into a bend.
 
 Grass (the detail shaders, `da_wind_motors_bend`) keeps the original one: displacement = strength
 times the vertex height above the tuft root, measured at the root, so a tuft moves as a whole; the
@@ -2509,7 +2542,7 @@ the card's height threw it out by metres (the "lens" a trunk showed when the act
 it). Two regimes, blended on the model height (`c_tree.x`, the tallest part sharing the root: one
 under 3 m, the other over 4.5 m):
 
-- A *bush* is one plant. A press and a blast are measured at the root with the canopy radius
+- A *bush* is one plant. A press is measured at the root with the canopy radius
   (0.4 x height) taken off the distance: a body inside the bush leans the whole bush away from
   itself (0.7 x height x flexibility, the usual 0.5 H cap) and every card moves together. A shot
   through the canopy at card height shivers the whole bush (up to 0.8 x min(height, 1.2 m) x the
@@ -2520,9 +2553,10 @@ under 3 m, the other over 4.5 m):
   put - within 2.2 m above the presser's feet, fading out by 3.2 m, with a body-wide footprint
   (full within 0.35 m of the body axis, sigma 0.45 m beyond) and a bounded travel of
   0.22 x min(height, 2.2 m) x strength. A shot gives the low foliage a gentle wide shiver (sigma
-  0.45 m, 0.25 x min(height, 2.2 m), nothing above six metres). A blast bends the whole tree from
-  its root through the authored flexibility, one distance and one phase for every card, the way
-  the wind does.
+  0.45 m, 0.25 x min(height, 2.2 m), nothing above six metres).
+
+The local sources bend both from the root through the authored flexibility, one lean for every card, the
+way the wind does.
 
 Bullets and bushes are a separate matter and unchanged: Dead Air's `materials\bush` has a shoot
 factor of zero and no density, so a bullet passes through untouched (no speed or damage loss) while

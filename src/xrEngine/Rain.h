@@ -252,13 +252,10 @@ public:
     ~CEffect_Rain();
 
     // The rain's own ray: through everything the water goes through (foliage, occluders, kill
-    // volumes - every passable material but water) to the first surface it lands on. Anything
-    // that asks "is this spot under a roof" must ask it this way, or a tree crown is a roof.
+    // volumes - every passable material but water) to the first surface it lands on. Whether a
+    // place is under a roof is no question for a ray: env::frame().UnderSky.
     static bool RayPickThrough(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt,
         Fvector& normal, s32& material, IGameObject* ignore);
-    // True when nothing the rain lands on lies within range along dir - open sky, as the rain
-    // sees it.
-    static bool SkyOpen(const Fvector& from, const Fvector& dir, float range);
 
     float GetVolume() { return rain_volume; }
     float GetExposure() const { return rain_exposure; }

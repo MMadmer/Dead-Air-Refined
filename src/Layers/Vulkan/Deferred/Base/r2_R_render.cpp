@@ -12,6 +12,7 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
@@ -281,6 +282,12 @@ void CRender::Render()
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
+    }
+
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    {
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
+        da_wind_local_run(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.

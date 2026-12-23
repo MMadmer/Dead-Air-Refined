@@ -150,6 +150,9 @@ void CEnvironment::Publish()
     next.wind = wind.State();
     next.water = water.State();
     next.precipitation = da_precip();
+    if (g_pWorld)
+        openness.Follow(g_pWorld->Terrain);
+    next.openness = openness.State();
     next.visor = visor;
     env::publish();
 }

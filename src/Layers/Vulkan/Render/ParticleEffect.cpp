@@ -62,14 +62,14 @@ void PS::OnEffectParticleDead(void*, u32, PAPI::Particle&, u32)
 // effect ever created.
 static float da_particle_wind(const Fvector& pos, Fvector& out)
 {
-    const env::WindFrame& air = env::frame().wind;
-    const float exposure = air.Exposure(pos);
+    const env::EnvironmentFrame& now = env::frame();
+    const float exposure = now.WindExposure(pos);
     if (exposure == 0.f)
     {
         out.set(0.f, 0.f, 0.f);
         return 0.f;
     }
-    out = air.At(pos, 1.5f);
+    out = now.wind.At(pos, 1.5f);
     out.mul(exposure);
     return exposure;
 }

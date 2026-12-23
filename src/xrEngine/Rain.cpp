@@ -270,15 +270,6 @@ bool CEffect_Rain::RayPickEx(
     return RayPickThrough(s, d, range, tgt, normal, material, g_pWorld->CurrentViewEntity());
 }
 
-bool CEffect_Rain::SkyOpen(const Fvector& from, const Fvector& dir, float range)
-{
-    if (!g_pWorld)
-        return true;
-    Fvector n;
-    s32 mtl = -1;
-    return !RayPickThrough(from, dir, range, collide::rqtStatic, n, mtl, nullptr);
-}
-
 bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt,
     Fvector& normal, s32& material, IGameObject* ignore)
 {

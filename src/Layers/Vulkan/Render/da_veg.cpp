@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "da_hzb.h"
 #include "da_veg_internal.h"
+#include "da_wind_local.h"
 #include "da_reeds.h"
 #include "da_grass_data.h"
 #include "da_temporal.h"
@@ -953,8 +954,9 @@ u32 frame_record_alloc(u32 i)
 
 // A slot's record: nothing shared but its own bytes, so a worker's job.
 // The wind motors' rows of the frame (0 now, 1 a frame back) that may move a tree (r3\da_wind_motors.h
-// da_tree_motors_bend_masked: a row past these reaches gives the tree nothing), a bit a row. The reach is taken from
-// the tree's bounding sphere grown by its trunk's sway and the canopy a motor's distance is measured from.
+// da_tree_motors_bend_masked: a row past these reaches gives the tree nothing) and whether the field of the local
+// sources holds anything about it, as r3\da_shrub_common.h shrub_motors reads them. The reach is taken from the tree's
+// bounding sphere grown by its trunk's sway and the canopy a motor's distance is measured from.
 u32 motor_mask(const Instance& I, u32 side)
 {
     const Latch& L = g.latch;
@@ -978,12 +980,17 @@ u32 motor_mask(const Instance& I, u32 side)
         else
         {
             d = std::sqrt(dx * dx + dz * dz);
-            reach = A[3] < -0.5f ? P[3] + 2.f * std::abs(A[2]) : std::max(P[3] + 2.f * std::abs(A[2]), 1.6f);
+            reach = std::max(P[3] + 2.f * std::abs(A[2]), 1.6f);
         }
         if (d - slack <= reach)
             mask |= 1u << r;
     }
-    return mask;
+    // The shader asks the field at the tree's root, of a bush metres wide at each stalk's own spot (bush_k there), and
+    // blends the cells about it.
+    const Fvector root{I.row[0][3], I.row[1][3], I.row[2][3]};
+    const float stalks = I.tree_h < 4.5f ? root.distance_to_xz(I.bound.P) + I.bound.R : 0.f;
+    const bool field = da_wind_local_reaches(root, 2.5f + stalks, side != 0);
+    return mask << (8 * side) | (field ? 1u << (16 + side) : 0u);
 }
 
 void frame_record_fill(Population& P, u32 i, u32 slot)
@@ -1015,7 +1022,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
     // (A bush's bend records: choose_bends.)
     rec[24] = ~0u;
     // (A tree's wind motors: r3\da_shrub_common.h shrub_inst motors.)
-    rec[27] = motor_mask(I, 0) | (motor_mask(I, 1) << 8);
+    rec[27] = motor_mask(I, 0) | motor_mask(I, 1);
     CopyMemory(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
 }
 } // namespace
@@ -1490,6 +1497,8 @@ void bend_dispatch(CBackend& cmd, u32 first, u32 count)
         return;
     const Latch& L = g.latch;
     SPass& S = *g.s_bend->E[0]->passes[0];
+    if (S.T)
+        cmd.set_Textures(S.T);
     cmd.set_States(S.state);
     cmd.set_CS(S.cs);
     cmd.set_Constants(S.constants);

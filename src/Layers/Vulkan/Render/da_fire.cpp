@@ -1065,12 +1065,12 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
 
     const Fvector base = flame_base();
 
-    // The wind at the flame, refreshed a few times a second: a world query with a shelter test.
+    // The wind at the flame, refreshed a few times a second.
     m_wind_stamp += dt;
     if (m_wind_stamp > 0.25f)
     {
         m_wind_stamp = 0.f;
-        m_wind_exposure = env::frame().wind.Exposure(base);
+        m_wind_exposure = env::frame().WindExposure(base);
         m_wind = env::frame().wind.At(base, 0.75f);
         m_wind.mul(m_wind_exposure);
     }

@@ -425,7 +425,7 @@ Fvector env_wind_at_height(CEnvironment*, const Fvector& pos, float height)
 {
     return env::frame().wind.At(pos, height);
 }
-float env_wind_exposure(CEnvironment*, const Fvector& pos) { return env::frame().wind.Exposure(pos); }
+float env_wind_exposure(CEnvironment*, const Fvector& pos) { return env::frame().WindExposure(pos); }
 void env_wind_blast(CEnvironment* self, const Fvector& pos, float radius, float strength)
 {
     self->wind.Impulse(pos, radius, strength);
@@ -433,6 +433,51 @@ void env_wind_blast(CEnvironment* self, const Fvector& pos, float radius, float 
 void env_wind_press(CEnvironment* self, const Fvector& pos, float radius, float strength)
 {
     self->wind.Press(pos, radius, strength);
+}
+static bool wind_shape(pcstr name, env::WindSource::Shape& shape)
+{
+    static constexpr std::pair<pcstr, env::WindSource::Shape> shapes[] = {{"blast", env::WindSource::Shape::blast},
+        {"push", env::WindSource::Shape::push}, {"pull", env::WindSource::Shape::pull},
+        {"vortex", env::WindSource::Shape::vortex}, {"downwash", env::WindSource::Shape::downwash},
+        {"jet", env::WindSource::Shape::jet}};
+    for (const auto& [word, value] : shapes)
+        if (!xr_strcmp(word, name))
+        {
+            shape = value;
+            return true;
+        }
+    Msg("! [wind] no source of the shape '%s'", name);
+    return false;
+}
+void env_wind_source(CEnvironment* self, pcstr shape, const Fvector& pos, const Fvector& axis, float radius, float height,
+    float strength, float seconds)
+{
+    env::WindSource source;
+    if (!wind_shape(shape, source.shape))
+        return;
+    source.pos = pos;
+    source.axis = axis;
+    source.radius = std::min(radius, 100.f);
+    source.height = height;
+    source.strength = strength;
+    source.rise = source.fall = std::min(0.25f * seconds, 0.3f);
+    source.hold = seconds - source.rise - source.fall;
+    self->wind.Submit(source);
+}
+void env_wind_hold(CEnvironment* self, u32 owner, pcstr shape, const Fvector& pos, const Fvector& axis, float radius,
+    float height, float strength)
+{
+    env::WindSource source;
+    if (!wind_shape(shape, source.shape))
+        return;
+    source.pos = pos;
+    source.axis = axis;
+    source.radius = std::min(radius, 100.f);
+    source.height = height;
+    source.strength = strength;
+    source.rise = source.fall = 0.3f;
+    // (The engine's own owners are the objects' ids and end below 65537.)
+    self->wind.Hold(owner + 0x20000u, source);
 }
 void env_wind_freeze(CEnvironment*, bool freeze) { env::wind_settings.frozen = freeze; }
 extern bool g_bDisableAllInput;
@@ -993,6 +1038,8 @@ void CLevel::script_register(lua_State* luaState)
             .def("wind_exposure", env_wind_exposure)
             .def("wind_blast", env_wind_blast)
             .def("wind_press", env_wind_press)
+            .def("wind_source", env_wind_source)
+            .def("wind_hold", env_wind_hold)
             .def("wind_freeze", env_wind_freeze),
         class_<CRayPick>("ray_pick")
             .def(constructor<>())

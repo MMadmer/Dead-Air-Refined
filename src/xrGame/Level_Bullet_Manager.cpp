@@ -205,7 +205,7 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
     {
         const env::WindFrame& air = env::frame().wind;
         bullet.wind = air.At(position, 1.5f);
-        bullet.wind.mul(air.Exposure(position));
+        bullet.wind.mul(env::frame().WindExposure(position));
     }
 
     // Every shot shivers the plants along its trace. Near the camera alone: the trace is a detail of metres.

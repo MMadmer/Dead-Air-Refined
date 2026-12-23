@@ -374,7 +374,7 @@ void CCustomMonster::UpdateCL()
         // Feet and body on the snow and in the grass (stamps for the trail and push maps).
         da_snow_deform_entity(*this);
 
-        const float exposure = air.SpeedMs() > 3.f ? air.Exposure(Position()) : 0.f;
+        const float exposure = air.SpeedMs() > 3.f ? env::frame().WindExposure(Position()) : 0.f;
         if (exposure > 0.f && character_physics_support() && character_physics_support()->movement())
         {
             Fvector wind_v = air.At(Position(), 1.0f);

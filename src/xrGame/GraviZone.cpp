@@ -9,6 +9,8 @@
 #include "PhysicsShellHolder.h"
 #include "Level.h"
 #include "CharacterPhysicsSupport.h"
+#include "GamePersistent.h"
+#include "xrEngine/Environment.h"
 
 CBaseGraviZone::CBaseGraviZone() {}
 
@@ -55,8 +57,26 @@ bool CBaseGraviZone::BlowoutState()
 
     UpdateBlowout();
     AffectObjects();
+    MoveAir();
 
     return result;
+}
+
+void CBaseGraviZone::MoveAir()
+{
+    // The burst itself throws the air out (CCustomZone::UpdateBlowout).
+    if (!m_zone_flags.test(eBlowoutWind) || u32(m_iStateTime) >= m_dwBlowoutExplosionTime ||
+        Position().distance_to_sqr(Device.vCameraPosition) > _sqr(120.f))
+        return;
+    env::WindSource air;
+    air.shape = AirShape();
+    ThrowInCenter(air.pos);
+    air.radius = 1.5f * Radius();
+    air.height = Radius();
+    air.strength = clampr(m_fBlowoutWindPowerMax * 2.f, 0.4f, 1.f);
+    air.rise = 0.3f;
+    air.fall = 0.2f;
+    g_pGamePersistent->Environment().wind.Hold(ID() + 1u, air);
 }
 
 bool CBaseGraviZone::IdleState()
