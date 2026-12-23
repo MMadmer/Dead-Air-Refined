@@ -61,7 +61,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(ThunderboltRender)
     NO_CLASS(ThunderboltDescRender)
     NO_CLASS(FlareRender)
-    NO_CLASS(FontRender)
 };
 #undef NO_CLASS
 
