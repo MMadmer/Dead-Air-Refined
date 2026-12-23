@@ -8,12 +8,15 @@
 
 #include "check.h"
 
+#include <chrono>
 #include <cstdarg>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <sstream>
+#include <thread>
 #include <vector>
 
 namespace tests
@@ -189,10 +192,23 @@ static int run(int argc, char** argv)
 
 int main(int argc, char** argv)
 {
-    // (A test must not stop on a dialog: a fatal error prints and ends the program.)
+    // A test must not wait for anybody: a fatal error prints and ends the program, and so does a run that hangs.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-    xrDebug::Initialize("-nodialogs");
-    Core.Initialize("GrizzlyTests", "-nodialogs", false);
+    _putenv_s("GRIZZLY_UNATTENDED", "1");
+    std::set_terminate([] {
+        fprintf(stderr, "terminated: an exception nobody caught\n");
+        fflush(nullptr);
+        TerminateProcess(GetCurrentProcess(), 3);
+    });
+    std::thread([] {
+        std::this_thread::sleep_for(std::chrono::minutes(5));
+        fprintf(stderr, "a run of tests ends within five minutes: this one hangs\n");
+        fflush(nullptr);
+        TerminateProcess(GetCurrentProcess(), 4);
+    }).detach();
+
+    xrDebug::Initialize("");
+    Core.Initialize("GrizzlyTests", "", false);
     const int code = tests::run(argc, argv);
     fflush(stdout);
     tests::leave_nothing_behind();
