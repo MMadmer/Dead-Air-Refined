@@ -10,6 +10,7 @@
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "character_info.h"
 #include "inventory_space.h"
+#include "inventory_holder.h"
 #include "ActorBackpack.h"
 
 class CSE_Abstract;
@@ -29,7 +30,7 @@ class CPurchaseList;
 class CWeapon;
 class CCustomOutfit;
 
-class CInventoryOwner : public CAttachmentOwner
+class CInventoryOwner : public CAttachmentOwner, public IInventoryHolder
 {
 public:
     CInventoryOwner();
@@ -37,6 +38,9 @@ public:
 
 public:
     virtual CInventoryOwner* cast_inventory_owner() { return this; }
+
+    CGameObject& holder_object() override { return *cast_game_object(); }
+    CInventoryOwner* holder_character() override { return this; }
 public:
     virtual IFactoryObject* _construct();
     virtual bool net_Spawn(CSE_Abstract* DC);
@@ -53,7 +57,7 @@ public:
 
     //обновление
     virtual void UpdateInventoryOwner(u32 deltaT);
-    virtual bool CanPutInSlot(PIItem item, u32 slot) { return true; };
+    bool CanPutInSlot(PIItem item, u32 slot) override { return true; }
     CPda* GetPDA() const;
 
     // инвентарь
@@ -149,7 +153,7 @@ public:
     //возвращает текуший разброс стрельбы (в радианах) с учетом движения
     virtual float GetWeaponAccuracy() const;
     //максимальный переносимы вес
-    virtual float MaxCarryWeight() const;
+    float MaxCarryWeight() const override;
 
     CCustomOutfit* GetOutfit() const;
     CBackpack* GetBackpack() const;
@@ -193,14 +197,14 @@ protected:
 
 public:
     void renderable_Render(u32 context_id, IRenderable* root) override;
-    virtual void OnItemTake(CInventoryItem* inventory_item);
+    void OnItemTake(CInventoryItem* inventory_item) override;
 
-    virtual void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place);
-    virtual void OnItemRuck(CInventoryItem* inventory_item, const SInvItemPlace& previous_place);
-    virtual void OnItemSlot(CInventoryItem* inventory_item, const SInvItemPlace& previous_place);
+    void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
+    void OnItemRuck(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
+    void OnItemSlot(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
 
-    virtual void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy);
-    virtual void OnItemDropUpdate();
+    void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy) override;
+    void OnItemDropUpdate() override;
     virtual bool use_bolts() const { return (true); }
     virtual void spawn_supplies();
 

@@ -10,9 +10,7 @@
 
 #include "Inventory.h"
 
-IC CInventoryOwner& CInventoryItem::inventory_owner() const
+inline CInventoryOwner* CInventoryItem::inventory_owner() const
 {
-    VERIFY(m_pInventory);
-    VERIFY(m_pInventory->GetOwner());
-    return (*m_pInventory->GetOwner());
+    return m_pInventory ? m_pInventory->GetOwner() : nullptr;
 }

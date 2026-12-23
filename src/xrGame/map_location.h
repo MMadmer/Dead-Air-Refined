@@ -90,7 +90,6 @@ public:
     const CMapSpot* LevelMapSpot() const { return m_level_spot; }
     const CMiniMapSpot* MiniMapSpot() const { return m_minimap_spot; }
     Fvector2 SpotSize();
-    void InitUserSpot(const shared_str& level_name, const Fvector& pos);
     void HighlightSpot(bool state, const Fcolor& color);
     IC bool IsUserDefined() const { return !!m_flags.test(eUserDefined); }
     IC void SetUserDefinedFlag(BOOL state) { m_flags.set(eUserDefined, state); }

@@ -35,7 +35,7 @@ bool move_item_check(PIItem itm, CInventoryOwner* from, CInventoryOwner* to, boo
 {
     if (weight_check)
     {
-        float invWeight = to->inventory().CalcTotalWeight();
+        float invWeight = to->inventory().TotalWeight();
         float maxWeight = to->MaxCarryWeight();
         float itmWeight = itm->Weight();
         if (invWeight + itmWeight >= maxWeight)
@@ -154,7 +154,7 @@ bool CUIActorMenu::ToDeadBodyBag(CUICellItem* itm, bool b_use_cursor_pos)
         if (GEnv.ScriptEngine->functor("actor_menu_inventory.CUIActorMenu_CanMoveToPartner", can_move_to_partner))
         {
             const float item_weight = quest_item->Weight();
-            const float partner_weight = m_pPartnerInvOwner->inventory().CalcTotalWeight();
+            const float partner_weight = m_pPartnerInvOwner->inventory().TotalWeight();
             const float partner_max_weight = m_pPartnerInvOwner->MaxCarryWeight();
             if (!can_move_to_partner(m_pPartnerInvOwner->cast_game_object()->lua_game_object(),
                     quest_item->object().lua_game_object(), 0, 0, item_weight, partner_weight, partner_max_weight))
