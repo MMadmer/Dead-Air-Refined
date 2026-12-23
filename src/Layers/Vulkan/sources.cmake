@@ -286,6 +286,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/r__sector_traversal.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/r__sync_point.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/r_constants.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/SectorVolume.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkinVertex.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Skinning.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/stats_manager.cpp"

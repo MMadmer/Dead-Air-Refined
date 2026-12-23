@@ -573,7 +573,7 @@ public:
     void UpdateEx(float fov) override; // called by owner
 
     void shedule_Update(u32 dt) override;
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Drawn() override;
     bool bfAssignMovement(CScriptEntityAction* tpEntityAction) override;
     bool bfAssignObject(CScriptEntityAction* tpEntityAction) override;
 
@@ -624,7 +624,7 @@ public:
     void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/) override{};
     u16 Initiator() override;
     // HUD
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
+    void OnHUDDraw(SceneParts& hands) override;
 
     CCameraBase* Camera() override { return active_camera; }
     void SetExplodeTime(u32 et);

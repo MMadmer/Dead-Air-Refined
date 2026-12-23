@@ -328,14 +328,12 @@ void CRender::Render()
         Target->phase_scene_prepare();
     }
 
-    // Insert the first-person body only after scene building has
-    // finished. It is not optional: the player always has legs, and Render_First gates itself on
-    // the camera mode anyway.
+    // The first-person body goes in only after scene building has finished.
     if (g_pWorld->pHUD)
     {
         dsgraph.o.phase = PHASE_NORMAL;
         dsgraph.r_pmask(true, true, true);
-        g_pWorld->pHUD->Render_First(dsgraph.context_id);
+        dsgraph.add_viewer_parts(g_pWorld->pHUD->Body_Parts());
     }
 
     BOOL split_the_scene_to_minimize_wait = FALSE;

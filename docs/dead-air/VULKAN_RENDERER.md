@@ -793,3 +793,28 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   gets the position and the texture coordinates quantised as it expects.
 - **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
   shapes. The marks on a body are posed on the processor: they are a few triangles that the static vertex stream takes.
+
+## 18. What a view sees (1.7.0)
+
+The main view, the sun's cascades, the rain's map and every lamp's face walk the scene the same way
+(`R_dsgraph_structure::build_subspace`), each in a context of its own and beside the others.
+
+- **An object tells what it shows once a frame** (`SceneProxy`, `xrEngine/IRenderable.h`). `renderable_Parts` lists the
+  visuals with their matrices: a model, the weapon in its hands, its gear. The first view that reaches the object asks
+  it, whichever thread that is, the others wait for that and read the same list; so do the rays. An object brings its
+  transforms and its effects up to the frame there, and does nothing else: being asked is not being seen.
+- **`renderable_Drawn`** is what an object does because a view draws it (it is updated every frame from then on, a
+  weapon lights its muzzle flash). It comes once a frame, from the first view that draws the object.
+- **A part's flags**: `Ghost` casts a shadow and is not seen, `Unshadowed` is seen and casts none, `Hands` goes through
+  the first person's own projection and depth.
+- **The first person** is not in the spatial index. `CCustomHUD::Tell_Scene` lists its parts on the main thread before
+  any view is walked: the body under the player's eyes, the hands with what they hold, the casters of his shadow in the
+  world. The views take them by hand.
+- **An object is in every sector its sphere reaches into** (`SpatialData::place`, `R_dsgraph_structure::find_place`,
+  `Render/SectorVolume.h`), and a view that reached any of them sees it. Two sectors are the beginning: the one a ray
+  finds under the object's point, and the one its way led into through the portals, which a ray through a gap in a floor
+  does not change; from them the set grows through every portal the sphere touches. What stands under the open sky is in
+  the level's largest sector too. A set of more than seven sectors is all of them. The sectors of what moved are found
+  once a frame before the views (`refresh_sectors`), with rays only for what moved a quarter of a metre or passed a
+  portal.
+- **A lamp's face** starts its walk in the sector under the lamp.

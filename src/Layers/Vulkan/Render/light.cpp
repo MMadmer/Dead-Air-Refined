@@ -378,7 +378,7 @@ void light::Export(light_Package& package)
                 L->set_range(range);
                 L->set_virtual_size(virtual_size);
                 L->set_color(color);
-                L->spatial.sector_id = spatial.sector_id; //. dangerous?
+                L->spatial.place = spatial.place;
                 L->s_volumetric = s_volumetric;
                 L->s_volumetric_unshadowed = s_volumetric_unshadowed;
 

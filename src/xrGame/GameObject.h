@@ -74,6 +74,7 @@ protected:
     u32 dbg_update_cl;
 #endif
     u32 dwFrame_UpdateCL;
+    std::atomic<u32> m_drawn_frame{ u32(-3) }; // a view of this frame drew it
 
 private:
     shared_str m_sTipText;
@@ -148,7 +149,6 @@ public:
     virtual const Fvector& Position() const override { return renderable.xform.c; }
     virtual float Radius() const override;
     virtual const Fbox& BoundingBox() const override;
-    virtual IRender_Sector::sector_id_t Sector() override { return H_Root()->GetSpatialData().sector_id; }
     virtual IRender_ObjectSpecific* ROS() override { return RenderableBase::renderable_ROS(); }
     virtual bool renderable_ShadowGenerate() override { return TRUE; }
     virtual bool renderable_ShadowReceive() override { return TRUE; }
@@ -226,12 +226,12 @@ public:
     virtual void ForceTransform(const Fmatrix& m) override {}
     void ForceTransformAndDirection(const Fmatrix& m) override { ForceTransform(m); }
 
-    void OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/) override {}
+    void OnHUDDraw(SceneParts& /*hands*/) override {}
     void OnRenderHUD(IGameObject* pCurViewEntity) override {} //--#SM+#--
     void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) override  {} //--#SM+#--
     virtual bool Ready() override { return getReady(); } // update only if active and fully initialized by/for network
-    void renderable_Render(u32 context_id, IRenderable* root) override;
-    void renderable_Attachments(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) override;
+    void renderable_Parts(SceneParts& parts) override;
+    void renderable_Drawn() override;
     virtual void OnEvent(NET_Packet& P, u16 type) override;
     virtual void Hit(SHit* pHDS) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }

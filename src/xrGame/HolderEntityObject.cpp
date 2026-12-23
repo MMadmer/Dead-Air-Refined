@@ -126,11 +126,6 @@ void CHolderEntityObject::cam_Update(float dt, float fov)
     Level().Cameras().UpdateFromCamera(Camera());
 }
 
-void CHolderEntityObject::renderable_Render(u32 context_id, IRenderable* root)
-{
-    inheritedPH::renderable_Render(context_id, root);
-}
-
 void CHolderEntityObject::Action(u16 id, u32 flags)
 {
     inheritedHolder::Action(id, flags);

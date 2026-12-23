@@ -122,8 +122,8 @@ public:
     virtual void OnEvent(NET_Packet& P, u16 type);
 
     // Render
-    void renderable_RenderBody(u32 context_id, IRenderable* root);
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
+    void body_part(SceneParts& parts) { inherited::renderable_Parts(parts); }
     virtual bool renderable_ShadowGenerate();
 
     // First-person world shadow. The visible model is a legs-only mesh, so the caster is a
@@ -134,9 +134,10 @@ public:
         u16 source_id;
     };
     void update_shadow_caster(bool enabled);
-    void render_shadow_caster(u32 context_id, IRenderable* root, const Fvector& source, bool carried_light);
-    // The first-person shadow's casters for the ray traced sun shadow (empty while it has none).
-    void shadow_casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) const;
+    // Its parts: the model, then the weapon and the gear; none while there is no such shadow.
+    std::span<const ScenePart> shadow_parts() const { return m_shadow_parts.all(); }
+    // Those that cast in the light standing at `source`; carried_light: he carries it.
+    std::span<const ScenePart> shadow_parts(const Fvector& source, bool carried_light) const;
     void drop_shadow_caster();
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
@@ -358,7 +359,7 @@ public:
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
 public:
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
+    void OnHUDDraw(SceneParts& hands) override;
     BOOL HUDview() const;
 
     // visiblity
@@ -736,20 +737,13 @@ protected:
 
     // First-person shadow caster: the model itself, its per-bone link into the actor's skeleton
     // and the world items that ride along with it. All of it exists only while the setting is on.
-    struct shadow_item
-    {
-        IRenderVisual* visual;
-        Fmatrix xform;
-    };
     IRenderVisual* m_shadow_caster{};
     shared_str m_shadow_caster_name;
-    bool m_shadow_ready{}; // the first-person shadow was prepared this frame
     xr_vector<shadow_bone> m_shadow_bones;
-    xr_vector<shadow_item> m_shadow_items;
+    SceneParts m_shadow_parts; // of this frame
 
     shared_str shadow_caster_visual() const;
     void bind_shadow_caster(IKinematics* body);
-    void collect_shadow_items();
 
 #ifdef DEBUG
     friend class CLevelGraph;

@@ -192,21 +192,21 @@ ICF float CalcSSA(float& distSQ, Fvector& C, float R)
     return R / distSQ;
 }
 
-void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform, Fvector& Center)
+void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center)
 {
-    CRender& RI = RImplementation;
+    const Fmatrix& xform = part.xform;
 
     if (pVisual->vis.seen[context_id].marker == marker)
         return;
     pVisual->vis.seen[context_id].marker = marker;
 
     // Ghosts stay in shadow-map passes but never enter regular or distortion graphs.
-    if (root && root->renderable_Invisible() && o.phase != CRender::PHASE_SMAP)
+    if ((part.flags & ScenePart::Ghost) && o.phase != CRender::PHASE_SMAP)
         return;
 
     float distSQ;
     float SSA = CalcSSA(distSQ, Center, pVisual);
-    if (fade_view() && !(root && root->renderable_HUD()))
+    if (fade_view() && !(part.flags & ScenePart::Hands))
     {
         // The model's own centre, not the visual's rest pose: the dead band of ssa_keeps on it.
         const float limit = pVisual->vis.fade_in ? r_ssaDISCARD / _sqr(staticGeometryStickyScale) : r_ssaDISCARD;
@@ -217,18 +217,12 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
     }
     else if (SSA <= r_ssaDISCARD)
         return;
-    if (CSkeletonX* part = skeleton_part(pVisual))
-        part->listed();
+    if (CSkeletonX* skin = skeleton_part(pVisual))
+        skin->listed();
 
-    // HUD rendering.
-    // The decision is taken by phase, not by the flag alone: mapHUD and mapHUDSorted are drained
-    // by render_hud, which only the main pass calls, so anything a shadow context parks there is
-    // dropped without a trace and wiped by the next reset. renderable_HUD is a single plain bool
-    // on the object that the main pass raises for the length of its HUD draw, while the cascade
-    // and rain culling tasks run alongside it - a shadow task reading it mid-window would lose
-    // the first-person shadow caster for that frame. The main pass keeps its own z-prefill on
-    // PHASE_SMAP, so it is excluded by is_main_pass rather than by phase.
-    const bool hud = root && root->renderable_HUD() && !(o.phase == CRender::PHASE_SMAP && !o.is_main_pass);
+    // The hands go to the lists of their own, which only the main view draws: in a light's view they are casters like any
+    // other. The main view has its z-prefill on PHASE_SMAP too.
+    const bool hud = (part.flags & ScenePart::Hands) && !(o.phase == CRender::PHASE_SMAP && !o.is_main_pass);
 
     // Distortive geometry should be marked and the renderer special-cases it
     // a) Allow to optimize RT order
@@ -412,7 +406,22 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform)
+void R_dsgraph_structure::add_part(const ScenePart& part, IRenderable* root)
+{
+    add_leafs_dynamic(part, root, static_cast<dxRender_Visual*>(part.visual));
+}
+
+void R_dsgraph_structure::add_viewer_parts(std::span<const ScenePart> parts)
+{
+    IGameObject* viewer = g_pWorld->CurrentViewEntity();
+    for (const ScenePart& part : parts)
+    {
+        part.owner->renderable_Drawn();
+        add_part(part, viewer->H_Root());
+    }
+}
+
+void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual)
 {
     if (!pVisual)
         return;
@@ -430,11 +439,11 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         {
             PS::CParticleGroup::SItem& I = it;
             if (I._effect)
-                add_leafs_dynamic(root, I._effect, xform);
+                add_leafs_dynamic(part, root, I._effect);
             for (auto& pit : I._children_related)
-                add_leafs_dynamic(root, pit, xform);
+                add_leafs_dynamic(part, root, pit);
             for (auto& pit : I._children_free)
-                add_leafs_dynamic(root, pit, xform);
+                add_leafs_dynamic(part, root, pit);
         }
     }
         return;
@@ -446,7 +455,7 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         {
                                                          // [use shader data from parent model, rather than it childrens]
 
-            add_leafs_dynamic(root, i, xform);
+            add_leafs_dynamic(part, root, i);
         }
     }
         return;
@@ -460,26 +469,26 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         {
             Fvector Tpos;
             float D;
-            xform.transform_tiny(Tpos, pV->vis.sphere.P);
+            part.xform.transform_tiny(Tpos, pV->vis.sphere.P);
             float ssa = CalcSSA(D, Tpos, pV->vis.sphere.R / 2.f); // assume dynamics never consume full sphere
             if (ssa < r_ssaLOD_A)
                 _use_lod = TRUE;
         }
         if (_use_lod)
         {
-            add_leafs_dynamic(root, pV->m_lod, xform);
+            add_leafs_dynamic(part, root, pV->m_lod);
         }
         else
         {
             pV->CalculateBones(TRUE);
             if (o.phase == CRender::PHASE_NORMAL)
             {
-                pV->CalculateWallmarks(root ? root->renderable_HUD() : false); //. bug?
+                pV->CalculateWallmarks((part.flags & ScenePart::Hands) != 0);
             }
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]
-                add_leafs_dynamic(root, i, xform);
+                add_leafs_dynamic(part, root, i);
             }
         }
     }
@@ -489,8 +498,8 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         // General type of visual
         // Calculate distance to it's center
         Fvector Tpos;
-        xform.transform_tiny(Tpos, pVisual->vis.sphere.P);
-        insert_dynamic(root, pVisual, xform, Tpos);
+        part.xform.transform_tiny(Tpos, pVisual->vis.sphere.P);
+        insert_dynamic(part, root, pVisual, Tpos);
     }
         return;
     }
@@ -885,7 +894,7 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
     if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
     {
         if (g_pWorld && g_pWorld->pHUD)
-            g_pWorld->pHUD->Render_Last(context_id);
+            add_viewer_parts(g_pWorld->pHUD->Hands_Parts());
         defer_static_main_thread_work = false;
         return false;
     }
@@ -1030,13 +1039,12 @@ void R_dsgraph_structure::build_subspace_dynamic()
         {
             ISpatial* spatial = lstRenderables[o_it];
             auto& data = spatial->GetSpatialData();
-            const auto& [type, sphere, sector_id] = std::tuple(u32(data.type), data.sphere, data.sector_id);
-            if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= Sectors.size())
-                continue; // disassociated from S/P structure, or a stale id past the sector list
-            auto* sector = Sectors[sector_id];
+            const u32 type = data.type;
 
             if (collect_lights && (type & STYPE_LIGHTSOURCE))
             {
+                if (!data.place.known())
+                    continue;
                 // lightsource
                 light* L = (light*)spatial->dcast_Light();
                 VERIFY(L);
@@ -1050,53 +1058,40 @@ void R_dsgraph_structure::build_subspace_dynamic()
                 continue;
             }
 
-            if (PortalTraverser.i_marker != sector->r_marker[context_id])
-                continue; // inactive (untouched) sector
-            for (u32 v_it = 0; v_it < sector->r_frustums[context_id].size(); v_it++)
+            if (!(type & STYPE_RENDERABLE) || !sees(data))
+                continue;
+            IRenderable* renderable = spatial->dcast_Renderable();
+            VERIFY(renderable);
+            RenderData& shown = renderable->GetRenderData();
+
+            if (o.is_main_pass)
             {
-                const CFrustum& view = sector->r_frustums[context_id][v_it];
-                if (!view.testSphere_dirty(sphere.P, sphere.R))
+                // Occlusion
+                Fbox box;
+                box.xform(shown.visual->getVisData().box, shown.xform);
+                if (box.is_valid() && _valid(box) && !RImplementation.HOM.visible(box))
                     continue;
 
-                if (o.is_main_pass)
+                // update light-vis for selected entity
+                if (o_it == uID_LTRACK && renderable->renderable_ROS())
                 {
-                    if (type & STYPE_RENDERABLE)
-                    {
-                        // renderable
-                        IRenderable* renderable = spatial->dcast_Renderable();
-                        VERIFY(renderable);
-
-                        // Occlusion
-                        vis_data& vis = static_cast<dxRender_Visual*>(renderable->GetRenderData().visual)->vis;
-                        Fbox box;
-                        box.xform(vis.box, renderable->GetRenderData().xform);
-                        if (!RImplementation.HOM.visible(box, vis.hom_frame))
-                            break; // exit loop on frustums
-
-                        // update light-vis for selected entity
-                        if (o_it == uID_LTRACK && renderable->renderable_ROS())
-                        {
-                            // track lighting environment
-                            CROS_impl* T = (CROS_impl*)renderable->renderable_ROS();
-                            T->update(renderable);
-                        }
-
-                        // Rendering
-                        renderable->renderable_Render(context_id, renderable);
-                    }
-                    break; // exit loop on frustums
+                    // track lighting environment
+                    CROS_impl* T = (CROS_impl*)renderable->renderable_ROS();
+                    T->update(renderable);
                 }
-                else
+
+                for (const ScenePart& part : shown.proxy.draw(*renderable))
+                    add_part(part, renderable);
+            }
+            else
+            {
+                // Traced by the sun's rays this frame: the shadow of its own model and of what it carries (the weapon in
+                // its hands, its gear) comes from them; anything else it shows still casts here.
+                const bool traced = o.rt_skip_moving && da_rt_traces_moving(renderable);
+                for (const ScenePart& part : shown.proxy.draw(*renderable))
                 {
-                    // renderable
-                    IRenderable* renderable = spatial->dcast_Renderable();
-                    if (!renderable)
-                        continue; // unknown, but renderable object (r1_glow???)
-                    // Traced by the sun's rays this frame: the shadow of its own model and of what it carries (the weapon in
-                    // its hands, its gear) comes from them; anything else it draws still casts here.
-                    o.rt_skip_traced = o.rt_skip_moving && da_rt_traces_moving(renderable);
-                    renderable->renderable_Render(context_id, nullptr);
-                    o.rt_skip_traced = false;
+                    if (!(part.flags & ScenePart::Unshadowed) && !(traced && da_rt_traced_visual(part.visual)))
+                        add_part(part, nullptr);
                 }
             }
         }
@@ -1104,7 +1099,7 @@ void R_dsgraph_structure::build_subspace_dynamic()
         if (g_pWorld && g_pWorld->pHUD)
         {
             if (o.is_main_pass)
-                g_pWorld->pHUD->Render_Last(context_id);
+                add_viewer_parts(g_pWorld->pHUD->Hands_Parts());
         }
     }
 
@@ -1118,15 +1113,14 @@ void R_dsgraph_structure::build_subspace()
     // In first person the actor is dropped from the spatial database, so the query above can
     // never find it and its shadow has to be inserted into each shadow map by hand. The main
     // pass keeps its own z-prefill on PHASE_SMAP, hence the is_main_pass guard. A light he carries takes the body
-    // but not the weapon and gear around the lamp (CActor::render_shadow_caster).
+    // but not the weapon and gear around the lamp (CActor::shadow_parts).
     if (o.phase == CRender::PHASE_SMAP && !o.is_main_pass && ps_r__actor_shadow && g_pWorld && g_pWorld->pHUD &&
         !(o.rt_skip_moving && da_rt_traces_actor()))
     {
         // The left-handed hud: he casts as a left-hander, his mirrored casters with their front faces flipped.
-        o.mirror_actor = g_hud_mirror < 0.f;
-        o.mirror_winding |= o.mirror_actor;
-        g_pWorld->pHUD->Render_Actor_Shadow(context_id, o.view_pos, o.carried_light);
-        o.mirror_actor = false;
+        o.mirror_winding |= g_hud_mirror < 0.f;
+        for (const ScenePart& part : g_pWorld->pHUD->Actor_Shadow_Parts(o.view_pos, o.carried_light))
+            add_part(part, nullptr);
     }
 }
 } // namespace xray::render

@@ -735,12 +735,10 @@ void CAI_Bloodsucker::manual_deactivate()
     setVisible(TRUE);
 }
 
-void CAI_Bloodsucker::renderable_Render(u32 context_id, IRenderable* root)
+void CAI_Bloodsucker::renderable_Parts(SceneParts& parts)
 {
     if (m_visibility_state != no_visibility)
-    {
-        inherited::renderable_Render(context_id, root);
-    }
+        inherited::renderable_Parts(parts);
 }
 
 bool CAI_Bloodsucker::done_enough_hits_before_vampire()

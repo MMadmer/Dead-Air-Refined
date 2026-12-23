@@ -300,12 +300,6 @@ void CPoltergeist::Show()
     ability()->on_show();
 }
 
-void CPoltergeist::renderable_Render(u32 context_id, IRenderable* root)
-{
-    Visual()->getVisData().hom_frame = Device.dwFrame;
-    inherited::renderable_Render(context_id, root);
-}
-
 void CPoltergeist::UpdateCL()
 {
     update_detection();

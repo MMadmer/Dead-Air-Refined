@@ -39,9 +39,6 @@
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/CustomHUD.h"
 
-// The left-handed hud's sign (xr_ioc_cmd.cpp): the player's shadow model is mirrored with it.
-extern float g_hud_mirror;
-
 namespace xray::render
 {
 // The protected part of the engine's visuals the scene reads (a pointer to a member named through a derived class): the
@@ -1534,19 +1531,18 @@ void da_rt_collect_dynamic(xr_vector<DaRtRigidCandidate>& rigid, xr_vector<DaRtS
     }
 }
 
-// The reflection the left-handed hud gives the player's shadow casters (r2.cpp add_Visual): through the plane of the
-// body's right axis.
-Fmatrix da_rt_mirror_actor(const Fmatrix& m, const Fmatrix& body)
+// What the rays can meet of the moving scene.
+bool da_rt_traceable(const IRenderVisual* visual)
 {
-    Fvector n = body.i;
-    n.normalize_safe();
-    const float plane = body.c.dotproduct(n);
-    Fmatrix r = m;
-    r.i.mad(n, -2.f * r.i.dotproduct(n));
-    r.j.mad(n, -2.f * r.j.dotproduct(n));
-    r.k.mad(n, -2.f * r.k.dotproduct(n));
-    r.c.mad(n, -2.f * (r.c.dotproduct(n) - plane));
-    return r;
+    switch (static_cast<const dxRender_Visual*>(visual)->Type)
+    {
+    case MT_HIERRARHY:
+    case MT_SKELETON_ANIM:
+    case MT_SKELETON_RIGID:
+    case MT_NORMAL:
+    case MT_PROGRESSIVE: return true;
+    default: return false;
+    }
 }
 
 // The skeletons of a visual at this frame's pose: one that no view has walked still holds the pose it was last drawn at.
@@ -1579,38 +1575,24 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         IRenderable* renderable = spatial->dcast_Renderable();
         if (!renderable || (viewer && spatial->dcast_GameObject() == viewer))
             continue;
-        const RenderData& data = renderable->GetRenderData();
-        if (!data.visual || data.hud || data.invisible)
+        RenderData& data = renderable->GetRenderData();
+        if (!data.visual || !da_rt_traceable(data.visual))
             continue;
-        auto* v = static_cast<dxRender_Visual*>(data.visual);
-        switch (v->Type)
-        {
-        case MT_HIERRARHY:
-        case MT_SKELETON_ANIM:
-        case MT_SKELETON_RIGID:
-        case MT_NORMAL:
-        case MT_PROGRESSIVE: break;
-        default: continue;
-        }
         const float distance = camera.distance_to(data.xform.c);
-        const bool character = v->Type == MT_SKELETON_ANIM;
+        const bool character = static_cast<dxRender_Visual*>(data.visual)->Type == MT_SKELETON_ANIM;
         if (distance > tier.rigid_radius || (character && distance > tier.skinned_radius))
             continue;
         float hemi = 0.5f;
         if (data.pROS)
             hemi = 0.75f * static_cast<CROS_impl*>(data.pROS)->peek_hemi();
-        // (Before what it carries, whose places follow its bones.)
-        da_rt_pose(data.visual);
-        sel.roots.push_back({renderable, data.visual, data.xform, distance, hemi, character});
-        // What it carries, as roots of its own with its distance: the weapon in its hands and its gear cast with it.
-        static xr_vector<std::pair<IRenderVisual*, Fmatrix>> carried;
-        renderable->renderable_Attachments(carried);
-        for (const auto& [visual, xform] : carried)
+        // What it shows, all with its distance: the weapon in its hands and its gear cast with it.
+        for (const ScenePart& part : data.proxy.ask(*renderable))
         {
-            if (!visual || visual == data.visual)
+            if ((part.flags & (ScenePart::Ghost | ScenePart::Unshadowed)) || !da_rt_traceable(part.visual))
                 continue;
-            da_rt_pose(visual);
-            sel.roots.push_back({renderable, visual, xform, distance, hemi, false});
+            da_rt_pose(part.visual);
+            sel.roots.push_back(
+                {renderable, part.visual, part.xform, distance, hemi, character && part.visual == data.visual});
         }
     }
     std::sort(sel.roots.begin(), sel.roots.end(), [](const DaRtSelection::Root& a, const DaRtSelection::Root& b) {
@@ -1635,16 +1617,8 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     // The player's first-person shadow model, which the spatial database does not hold.
     if (shadows && ps_r__actor_shadow && g_pWorld && g_pWorld->pHUD)
     {
-        xr_vector<std::pair<IRenderVisual*, Fmatrix>> casters;
-        g_pWorld->pHUD->Actor_Shadow_Casters(casters);
-        const Fmatrix body = casters.empty() ? Fidentity : casters.front().second;
-        for (const auto& [visual, xform] : casters)
-        {
-            if (!visual)
-                continue;
-            const Fmatrix m = g_hud_mirror < 0.f ? da_rt_mirror_actor(xform, body) : xform;
-            sel.roots.push_back({nullptr, visual, m, 0.f, 0.5f, false});
-        }
+        for (const ScenePart& part : g_pWorld->pHUD->Actor_Shadow_Parts())
+            sel.roots.push_back({nullptr, part.visual, part.xform, 0.f, 0.5f, false});
     }
     if (!shadows)
         return;

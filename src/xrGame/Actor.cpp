@@ -1982,16 +1982,11 @@ void CActor::EndFallRoll()
     }
 }
 
-void CActor::renderable_RenderBody(u32 context_id, IRenderable* root)
+void CActor::renderable_Parts(SceneParts& parts)
 {
     VERIFY(_valid(XFORM()));
-    inherited::renderable_Render(context_id, root);
-}
-
-void CActor::renderable_Render(u32 context_id, IRenderable* root)
-{
-    renderable_RenderBody(context_id, root);
-    CInventoryOwner::renderable_Render(context_id, root);
+    inherited::renderable_Parts(parts);
+    CInventoryOwner::renderable_Parts(parts);
 }
 
 bool CActor::renderable_ShadowGenerate()
@@ -2032,10 +2027,10 @@ bool CActor::use_default_throw_force()
 float CActor::missile_throw_force() { return 0.f; }
 
 // HUD
-void CActor::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
+void CActor::OnHUDDraw(SceneParts& hands)
 {
     R_ASSERT(IsFocused());
-    g_player_hud->render_hud(context_id, root);
+    g_player_hud->scene_parts(*H_Root(), hands);
 }
 
 void CActor::SetPhPosition(const Fmatrix& transform)

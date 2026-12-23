@@ -80,5 +80,9 @@ void CHudItemObject::UpdateCL()
     CHudItem::UpdateCL();
 }
 
-void CHudItemObject::renderable_Render(u32 context_id, IRenderable* root) { CHudItem::renderable_Render(context_id, root); }
-void CHudItemObject::on_renderable_Render(u32 context_id, IRenderable* root) { CInventoryItemObject::renderable_Render(context_id, root); }
+void CHudItemObject::renderable_Parts(SceneParts& parts)
+{
+    cast_hud_item()->UpdateXForm();
+    if (ShownInWorld())
+        CInventoryItemObject::renderable_Parts(parts);
+}

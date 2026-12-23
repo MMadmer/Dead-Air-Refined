@@ -354,7 +354,6 @@ public:
     xr_vector<Item> items[2];
     u32 shadow_count[2]{};
     std::atomic<u32> front{0};
-    std::atomic<u32> render_calls{0}; // qa_shells: passes that asked for the cases
 
     ShellsRenderable() : SpatialBase(g_pGamePersistent->SpatialSpace)
     {
@@ -373,15 +372,13 @@ public:
 
     IRenderable* dcast_Renderable() override { return this; }
 
-    void renderable_Render(u32 context_id, IRenderable* root) override
+    void renderable_Parts(SceneParts& parts) override
     {
         const u32 index = front.load(std::memory_order_acquire);
-        auto& list = items[index];
-        render_calls.fetch_add(1, std::memory_order_relaxed);
+        const auto& list = items[index];
         // Lights and cascades get only the nearest cases: farther off a centimetre of brass is below a shadow texel.
-        const u32 count = root ? u32(list.size()) : _min(shadow_count[index], u32(list.size()));
-        for (u32 i = 0; i < count; ++i)
-            GEnv.Render->add_Visual(context_id, root, list[i].visual, list[i].xform);
+        for (u32 i = 0; i < list.size(); ++i)
+            parts.add(*this, list[i].visual, list[i].xform, i < shadow_count[index] ? 0 : ScenePart::Unshadowed);
     }
 
     void place(const Fvector& center, float radius)
@@ -1062,10 +1059,9 @@ void report()
         (s.resting ? resting : (s.ground ? ground : flying))++;
         own += s.shooter == actor;
     }
-    Msg("* [shells] %u case(s) of %d (%u the player's): %u flying, %u sliding, %u lying; %u drawn, %u render call(s)",
+    Msg("* [shells] %u case(s) of %d (%u the player's): %u flying, %u sliding, %u lying; %u drawn",
         u32(shells.size()), ps_shells_max, own, flying, ground, resting,
-        g_renderable ? u32(g_renderable->items[g_renderable->front.load()].size()) : 0u,
-        g_renderable ? g_renderable->render_calls.load() : 0u);
+        g_renderable ? u32(g_renderable->items[g_renderable->front.load()].size()) : 0u);
     Msg("* [shells] %u kick(s) by feet so far", kicks_total);
     u32 shown = 0;
     for (const Shell& s : shells)

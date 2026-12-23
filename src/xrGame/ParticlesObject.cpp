@@ -13,10 +13,10 @@ const Fvector zero_vel = {0.f, 0.f, 0.f};
 CParticlesObject::CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load)
     : inherited(destroy_on_game_load)
 {
-    Init(p_name, IRender_Sector::INVALID_SECTOR_ID, bAutoRemove);
+    Init(p_name, bAutoRemove);
 }
 
-void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id, BOOL bAutoRemove)
+void CParticlesObject::Init(LPCSTR p_name, BOOL bAutoRemove)
 {
     m_bLooped = false;
     m_bStopping = false;
@@ -55,7 +55,6 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
 
     // spatial
     spatial.type = 0;
-    spatial.sector_id = sector_id;
 
     // sheduled
     shedule.t_min = 20;
@@ -173,7 +172,6 @@ void CParticlesObject::shedule_Update(u32 _dt)
     u32 dt = Device.dwTimeGlobal - dwLastTime;
     if (dt)
     {
-        // Claimed before the update, see renderable_Render.
         dwLastTime = Device.dwTimeGlobal;
         IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
         VERIFY(V);
@@ -195,7 +193,6 @@ void CParticlesObject::PerformAllTheWork(u32 _dt)
         VERIFY(V);
         if (!V)
             return;
-        // Claimed before the update, see renderable_Render.
         dwLastTime = Device.dwTimeGlobal;
         V->OnFrame(dt);
     }
@@ -261,20 +258,13 @@ float CParticlesObject::shedule_Scale() const
     return Device.vCameraPosition.distance_to(Position()) / 200.f;
 }
 
-void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
+void CParticlesObject::renderable_Parts(SceneParts& parts)
 {
     if (!psDeviceFlags.test(rsDrawParticles))
         return;
 
-    // The main pass, the rain pass, every sun cascade and every local light shadow map build
-    // their graphs in parallel tasks, and each of them lands here for the same object. The
-    // reference ran these passes one after another, so the first visit updated the effect and
-    // the rest only added it. Unserialised, two tasks update the same effect at once: a group
-    // OnFrame pushes and pops its child vectors while another task walks them in add_Visual,
-    // and the same stopped child gets handed to model_Delete twice - the reported crashes in
-    // CParticleManager::Update (garbage action list) and CModelPool::DeleteQueue (double free).
-    // Every other way in (Play, Stop, the transform) takes the same lock: effects are created,
-    // started and stopped from task workers too (see CPS_Instance) while the graphs are built.
+    // The views ask from tasks of their own. Every other way in (Play, Stop, the transform) takes the same lock: effects
+    // are created, started and stopped from task workers too (see CPS_Instance).
     ScopeLock lock{ &render_lock };
 
     if (!renderable.visual)
@@ -286,13 +276,11 @@ void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
         VERIFY(V);
         if (!V)
             return;
-        // Claimed before the update: a render pass that reaches this object again in the same
-        // frame only adds the visual.
         dwLastTime = Device.dwTimeGlobal;
         V->OnFrame(dt);
     }
 
-    GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
+    parts.add(*this, renderable.visual, renderable.xform);
 }
 
 bool CParticlesObject::IsAutoRemove()

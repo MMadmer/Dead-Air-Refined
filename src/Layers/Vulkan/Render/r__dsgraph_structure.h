@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrEngine/IRenderable.h"
 #include "r__sector.h"
 
 namespace xray::render
@@ -46,8 +47,6 @@ struct R_dsgraph_structure
         bool rt_skip_static{ false };
         // The sun's near and middle cascades: the moving objects the rays trace this frame cast no second shadow here.
         bool rt_skip_moving{ false };
-        // A traced renderable's renderable_Render is adding its visuals: those the rays traced cast no second shadow.
-        bool rt_skip_traced{ false };
         // A local light's shadow face: the GPU-driven trees stay on the CPU walk there (gpudriven.md 3.13).
         bool local_light{ false };
         // A light the actor carries (his torch, a glowstick or a detector in hand: set_never_demote): his own shadow
@@ -63,9 +62,6 @@ struct R_dsgraph_structure
         // The moving objects' draws flip the front face of a mirrored world matrix (negative determinant): the hud
         // passes, the hud self-shadow map, and the shadow maps the left-handed actor casts into.
         bool mirror_winding{ false };
-        // While the actor's shadow is inserted (build_subspace): add_Visual reflects his body and gear through his
-        // own sagittal plane, the left-handed hud's third-person look.
-        bool mirror_actor{ false };
         // The face's tree list: the fill records into it, a cached face inserts it in place of the static walk.
         xr_vector<dxRender_Visual*>* smap_trees{ nullptr };
         // A dynamic-object list collected ahead of time. When set, build_subspace_dynamic filters it
@@ -107,7 +103,6 @@ struct R_dsgraph_structure
     xr_vector<ISpatial*> lstRenderables;
     xr_vector<std::pair<float, ISpatial*>> lstRenderablesOrdered;
     xr_vector<ISpatial*> lstSpatial;
-    xr_vector<dxRender_Visual*> lstVisuals;
 
     struct deferred_static_visual_t
     {
@@ -187,7 +182,6 @@ struct R_dsgraph_structure
         o.dynamic_source = nullptr;
         o.rt_skip_static = false;
         o.rt_skip_moving = false;
-        o.rt_skip_traced = false;
         o.local_light = false;
         o.carried_light = false;
         o.rain_map = false;
@@ -195,7 +189,6 @@ struct R_dsgraph_structure
         o.smap_draw = 0;
         o.smap_trees = nullptr;
         o.mirror_winding = false;
-        o.mirror_actor = false;
         gd_view = 0;
         gd_walk = 0;
 
@@ -210,7 +203,6 @@ struct R_dsgraph_structure
         lstRenderables.clear();
         lstRenderablesOrdered.clear();
         lstSpatial.clear();
-        lstVisuals.clear();
         deferred_static_visuals.clear();
         defer_static_main_thread_work = false;
 
@@ -283,6 +275,9 @@ struct R_dsgraph_structure
     IRender_Sector::sector_id_t sector_of(const Fvector& P) const;
     // Once a frame, before any view is walked: the sectors of everything that moved since the last frame.
     void refresh_sectors();
+    void find_place(ISpatial& thing) const;
+    // The view reached a sector the thing stands in, and the thing is seen through one of the openings it looks into it by.
+    bool sees(const SpatialData& data) const;
 
     // lod_managed marks a subtree hanging off an MT_LOD node: its visibility is already
     // governed by r_ssaLOD_A/B against the imposter, so the static value filter must not
@@ -294,10 +289,14 @@ struct R_dsgraph_structure
     // The main view of phase 1 (gpudriven.md 3.5): add_static's tests of a GPU-driven node inside the
     // frustum (HOM, value filter, the FLOD switch with its impostor); its instances go to the GPU cull.
     void gd_node_main(u32 node, dxRender_Visual* visual);
-    void add_leafs_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform); // if detected node's full visibility
+    // Takes a visual where it stands, with no tests of its own. root: whose light it is lit by, none in a light's view.
+    void add_part(const ScenePart& part, IRenderable* root);
+    // The same for what the viewer sees of himself (CCustomHUD).
+    void add_viewer_parts(std::span<const ScenePart> parts);
+    void add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual);
     void add_leafs_static(dxRender_Visual* pVisual, bool lod_managed = false); // if detected node's full visibility
 
-    void insert_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform, Fvector& Center);
+    void insert_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center);
     // cover: the share of its pixels the main view's walk gave it (static_cover), -1 = the stock screen-size test.
     void insert_static(dxRender_Visual* pVisual, float cover = -1.f);
 
@@ -328,7 +327,6 @@ struct R_dsgraph_structure
     void render_emissive();
     void render_wmarks();
     void render_distort();
-    void render_R1_box(IRender_Sector::sector_id_t sector_id, Fbox& _bb, int _element);
 
     bool build_subspace_static(bool defer_main_thread_work);
     void build_subspace_dynamic();

@@ -44,7 +44,6 @@ public:
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
     bool net_SaveRelevant() override { return TRUE; }
-    void renderable_Render(u32 context_id, IRenderable* root) override;
     void reload(LPCSTR section) override;
     void reinit() override;
     void activate_physic_shell() override;

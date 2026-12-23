@@ -261,12 +261,12 @@ void CInventoryOwner::StopTrading()
 
 bool CInventoryOwner::IsTrading() { return m_bTrading; }
 //==============
-void CInventoryOwner::renderable_Render(u32 context_id, IRenderable* root)
+void CInventoryOwner::renderable_Parts(SceneParts& parts)
 {
     if (inventory().ActiveItem())
-        inventory().ActiveItem()->renderable_Render(context_id, root);
+        inventory().ActiveItem()->object().renderable_Parts(parts);
 
-    CAttachmentOwner::renderable_Render(context_id, root);
+    CAttachmentOwner::renderable_Parts(parts);
 }
 
 void CInventoryOwner::OnItemTake(CInventoryItem* inventory_item)

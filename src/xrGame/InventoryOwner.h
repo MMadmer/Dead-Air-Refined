@@ -196,7 +196,7 @@ protected:
     xr_string m_game_name;
 
 public:
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
     void OnItemTake(CInventoryItem* inventory_item) override;
 
     void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;

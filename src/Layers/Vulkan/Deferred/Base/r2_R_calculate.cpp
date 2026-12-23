@@ -150,8 +150,7 @@ void CRender::Calculate()
     const auto add_spatial_light = [&](ISpatial* spatial)
     {
         const auto& spatialData = spatial->GetSpatialData();
-        const auto sector_id = spatialData.sector_id;
-        if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= dsgraph_main.Sectors.size())
+        if (!spatialData.place.known())
             return; // disassociated from S/P structure
 
         VERIFY(spatialData.type & STYPE_LIGHTSOURCE);
@@ -182,10 +181,10 @@ void CRender::Calculate()
         TaskScheduler->Wait(*ProcessHOMTask);
     ProcessHOMTask = nullptr;
 
-    // The first-person shadow caster is prepared before any graph is built: creating its model
-    // and refreshing the actor's pose must stay on the main thread, outside the parallel passes.
+    // The first person is told before any graph is built: creating the shadow caster's model and refreshing the actor's
+    // pose must stay on the main thread, outside the parallel passes.
     if (g_pWorld && g_pWorld->pHUD)
-        g_pWorld->pHUD->Update_Actor_Shadow(ps_r__actor_shadow != 0);
+        g_pWorld->pHUD->Tell_Scene(ps_r__actor_shadow != 0);
 
     r_main.init();
     r_sun.init();

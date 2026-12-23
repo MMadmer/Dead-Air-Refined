@@ -208,7 +208,7 @@ void CRender::render_lights(light_Package& LP)
             L->smap_cache.trees.clear();
         dsgraph.o.smap_trees = bool(cache) ? &L->smap_cache.trees : nullptr;
         dsgraph.r_pmask(true, RImplementation.o.Tshadows);
-        dsgraph.o.sector_id = L->spatial.sector_id;
+        dsgraph.o.sector_id = L->spatial.place.under;
         dsgraph.o.view_pos = L->position;
         dsgraph.o.xform = L->X.S.combine;
         dsgraph.o.view_frustum.CreateFromMatrix(L->X.S.combine, FRUSTUM_P_ALL & (~FRUSTUM_P_NEAR));
@@ -458,7 +458,6 @@ void CRender::render_indirect(light* L) const
             L_up = { 0, 0, 1 };
 
         L_right.crossproduct(L_up, LI.D).normalize();
-        LIGEN.spatial.sector_id = LI.S;
         LIGEN.set_position(LI.P);
         LIGEN.set_rotation(LI.D, L_right);
 

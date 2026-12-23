@@ -107,7 +107,7 @@ public:
     CInventory* GetInventory() override { return nullptr; };
     void cam_Update(float dt, float fov = 90.0f) override;
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Drawn() override;
 
     bool attach_Actor(CGameObject* actor) override;
     void detach_Actor() override;

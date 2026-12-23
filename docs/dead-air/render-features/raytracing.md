@@ -226,8 +226,8 @@ the result in place of the probes in the specular term. Here the opaque surfaces
 The characters, the player and every moving object are in every effect, the sun's rays included:
 - **Selection** (`da_rt_select_moving`, `da_rt_scene.cpp`, on the main thread before the frame's jobs): the renderables
   around the camera (`q_sphere`, the tier's rigid radius), supported visual types only; characters within the skinned
-  radius, the nearest `skinned_max`; the player's first-person shadow model (`CCustomHUD::Actor_Shadow_Casters` ->
-  `CActor::shadow_casters`, mirrored when the left-handed mode mirrors the HUD) as instances of their own with mask
+  radius, the nearest `skinned_max`; the player's first-person shadow model (`CCustomHUD::Actor_Shadow_Parts` ->
+  `CActor::shadow_parts`, mirrored when the left-handed mode mirrors the HUD) as instances of their own with mask
   `ACTOR`. A root whose casting part could not be taken (a BLAS not built yet) is left to the cascades whole for that
   frame.
 - **Handover**: `o.rt_skip_moving` (set with `rt_skip_static` for the near and middle cascades) skips a renderable only
@@ -344,7 +344,7 @@ most of the time.)
   the traced lamps' shadows leave where they are in the world, past the player's own shadow model. A first-person pixel
   is one drawn below the HUD's depth slice (`rt_is_hud`, `RtView.frame.w` = `r2_hud_depth_limit`); its histories stay on
   its pixel, its temporal and filter passes take hand samples only.
-- **NPCs whole**: what a character carries (`IRenderable::renderable_Attachments`: the active item of a
+- **NPCs whole**: what a character carries (the parts of its `SceneProxy`: the active item of a
   `CInventoryOwner` unless hidden, the attached items of a `CAttachmentOwner` after the carrier's bones) enters the scene
   with it as roots of its own; the cascades leave every visual of an object traced whole (`da_rt_traced_visual`) to the
   rays.

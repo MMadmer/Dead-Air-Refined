@@ -13,7 +13,7 @@ class CParticlesObject : public CPS_Instance
     // Where the effect's source stands (play_at_pos, SetXFORM, UpdateParent).
     Fvector m_source{};
     bool m_source_known{};
-    void Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id, BOOL bAutoRemove);
+    void Init(LPCSTR p_name, BOOL bAutoRemove);
     void UpdateSpatial();
 
 protected:
@@ -31,7 +31,7 @@ public:
     virtual bool shedule_Needed() { return true; };
     virtual float shedule_Scale() const;
     virtual void shedule_Update(u32 dt);
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
     void PerformAllTheWork(u32 dt);
 
     Fvector& Position() const;

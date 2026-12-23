@@ -158,7 +158,7 @@ public:
 
     struct RenderStatistics
     {
-        CStatTimer Culling; // portal traversal, frustum culling, entities "renderable_Render"
+        CStatTimer Culling; // portal traversal, frustum culling, the objects telling what they show
         CStatTimer Animation; // skeleton calculation
         CStatTimer Primitives; // actual primitive rendering
         CStatTimer Wait; // ...waiting something back (queries results, etc.)
@@ -263,7 +263,6 @@ public:
     virtual xrImTextureData GetImGuiTextureId(pcstr texture_name) = 0;
 
     // Main
-    virtual void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m) = 0; // add visual leaf (no culling performed at all)
     virtual void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     // Prefer this function when possible
     virtual void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
