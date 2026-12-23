@@ -65,7 +65,11 @@ float CWeapon::GetFireDispersion(float cartridge_k, bool for_crosshair)
 
 //////////////////////////////////////////////////////////////////////////
 // Для эффекта отдачи оружия
-void CWeapon::AddShotEffector() { inventory_owner().on_weapon_shot_start(this); }
+void CWeapon::AddShotEffector()
+{
+    if (CInventoryOwner* owner = inventory_owner())
+        owner->on_weapon_shot_start(this);
+}
 void CWeapon::RemoveShotEffector()
 {
     CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(H_Parent());

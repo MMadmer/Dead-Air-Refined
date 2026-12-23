@@ -49,6 +49,7 @@ VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 // ---- logging ----------------------------------------------------------------------------------
 
 std::atomic<LogSink> g_logSink{nullptr};
+HoldUps g_holdUps;
 std::mutex g_logLock;
 std::mutex g_onceLock;
 
@@ -300,6 +301,23 @@ UINT StreamedAllocationsMode() { return t_streamed; }
 void SetLogSink(LogSink sink)
 {
     g_logSink.store(sink, std::memory_order_release);
+}
+
+void SetHoldUps(const HoldUps& holdUps)
+{
+    g_holdUps = holdUps;
+}
+
+HoldUp::HoldUp(const char* pipeline) : m_pipeline(pipeline)
+{
+    if (g_holdUps.begin)
+        g_holdUps.begin(m_place, m_pipeline);
+}
+
+HoldUp::~HoldUp()
+{
+    if (g_holdUps.end)
+        g_holdUps.end(m_place, m_pipeline);
 }
 
 void Log(const char* fmt, ...)
@@ -663,6 +681,7 @@ VkResult Timeline::Wait(VkDevice device, u64 value, u64 timeoutNs)
     info.semaphoreCount = 1;
     info.pSemaphores = &m_semaphore;
     info.pValues = &value;
+    const HoldUp wait;
     // Only a signalled value is complete: after an error the GPU may still read what it was given.
     if (const VkResult result = g_vk.vkWaitSemaphores(device, &info, timeoutNs); result != VK_SUCCESS)
         return result;

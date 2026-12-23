@@ -172,10 +172,10 @@ void CROS_impl::update(IRenderable* O)
 
     // Process ambient lighting and approximate average lighting
     // Process our lights to find average luminescences
-    const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
-    Fvector accum = {desc.ambient.x, desc.ambient.y, desc.ambient.z};
-    Fvector hemi = {desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z};
-    Fvector sun_ = {desc.sun_color.x, desc.sun_color.y, desc.sun_color.z};
+    const env::WeatherFrame& weather = env::frame().weather;
+    Fvector accum = {weather.ambient.x, weather.ambient.y, weather.ambient.z};
+    Fvector hemi = {weather.hemi_color.x, weather.hemi_color.y, weather.hemi_color.z};
+    Fvector sun_ = {weather.sun_color.x, weather.sun_color.y, weather.sun_color.z};
     if (MODE & IRender_ObjectSpecific::TRACE_HEMI)
         hemi.mul(hemi_smooth);
     else
@@ -433,7 +433,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
         Fvector bb_size = {radius, radius, radius};
 
         static xr_vector<ISpatial*> lstSpatial;
-        g_pGamePersistent->SpatialSpace.q_box(lstSpatial, 0, STYPE_LIGHTSOURCEHEMI, position, bb_size);
+        g_pGamePersistent->SpatialSpace.q_box(lstSpatial, STYPE_LIGHTSOURCEHEMI, position, bb_size);
         for (u32 o_it = 0; o_it < lstSpatial.size(); o_it++)
         {
             ISpatial* spatial = lstSpatial[o_it];

@@ -160,7 +160,7 @@ u32 read_weapon_extended_u32(const u8*& cursor)
 
 BOOL b_toggle_weapon_aim = FALSE;
 
-static class CUIWpnScopeXmlManager : public pureUIReset, public pureAppEnd
+static class CUIWpnScopeXmlManager : public pureUIReset
 {
     CUIXml m_xml;
     bool m_loaded{};
@@ -184,12 +184,6 @@ public:
 
         Load();
         Device.seqUIReset.Add(this);
-    }
-
-    void OnAppEnd() override
-    {
-        Clear();
-        Device.seqUIReset.Remove(this);
     }
 
     void OnUIReset() override
@@ -219,7 +213,7 @@ CWeapon::CWeapon()
     m_StrapOffset.identity();
 
     m_iAmmoCurrentTotal = 0;
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     iAmmoElapsed = -1;
     iMagazineSize = -1;
@@ -379,13 +373,16 @@ void CWeapon::ForceUpdateFireParticles()
         if (!H_Parent())
             return;
 
-        Fvector p, d;
-        smart_cast<CEntity*>(H_Parent())->g_fireParams(this, p, d);
+        CEntity* parent = smart_cast<CEntity*>(H_Parent());
+        if (!parent)
+            return;
 
-        Fmatrix _pxf;
+        Fvector p, d;
+        parent->g_fireParams(this, p, d);
+
+        Fmatrix _pxf = Fidentity;
         _pxf.k = d;
-        _pxf.i.crossproduct(Fvector().set(0.0f, 1.0f, 0.0f), _pxf.k);
-        _pxf.j.crossproduct(_pxf.k, _pxf.i);
+        Fvector::generate_orthonormal_basis_normalized(_pxf.k, _pxf.j, _pxf.i);
         _pxf.c = XFORM().c;
 
         m_current_firedeps.m_FireParticlesXForm.set(_pxf);
@@ -1335,7 +1332,7 @@ void CWeapon::OnActiveItem()
 {
     //. from Activate
     UpdateAddonsVisibility();
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     //. Show
     SwitchState(eShowing);
@@ -1346,7 +1343,7 @@ void CWeapon::OnActiveItem()
 
 void CWeapon::OnHiddenItem()
 {
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     SwitchState(eHiding);
 
@@ -1587,7 +1584,7 @@ bool CWeapon::SwitchAmmoType(u32 flags)
     {
         l_newType = u8((u32(l_newType + 1)) % m_ammoTypes.size());
         b1 = (l_newType != m_ammoType);
-        b2 = unlimited_ammo() ? false : !GetAmmoForReload(m_ammoTypes[l_newType].c_str());
+        b2 = unlimited_ammo() ? false : !GetAmmoForReload(m_ammoTypes[l_newType]);
     } while (b1 && b2);
 
     if (l_newType != m_ammoType)
@@ -1661,11 +1658,11 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
     }
 
     //чтоб не делать лишних пересчетов
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (m_pInventory->Revision() == m_ammo_revision)
     {
         return ae_count + m_iAmmoCurrentTotal;
     }
-    m_BriefInfo_CalcFrame = Device.dwFrame;
+    m_ammo_revision = m_pInventory->Revision();
 
     m_iAmmoCurrentTotal = 0;
     for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
@@ -1676,11 +1673,8 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
         {
             continue;
         }
-        if (!inventory_owner().item_to_spawn())
-        {
-            continue;
-        }
-        m_iAmmoCurrentTotal += inventory_owner().ammo_in_box_to_spawn();
+        if (const CInventoryOwner* owner = inventory_owner(); owner && owner->item_to_spawn())
+            m_iAmmoCurrentTotal += owner->ammo_in_box_to_spawn();
     }
     return ae_count + m_iAmmoCurrentTotal;
 }
@@ -1697,39 +1691,22 @@ int CWeapon::GetAmmoCount_forType(shared_str const& ammo_type) const
 {
     int res = 0;
 
-    TIItemContainer::iterator itb = m_pInventory->m_belt.begin();
-    TIItemContainer::iterator ite = m_pInventory->m_belt.end();
-    for (; itb != ite; ++itb)
-    {
-        CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(*itb);
-        if (pAmmo && (pAmmo->cNameSect() == ammo_type))
-        {
-            res += pAmmo->m_boxCurr;
-        }
-    }
-
-    if (UsesAmmoBelt())
-        return res;
-
-    itb = m_pInventory->m_ruck.begin();
-    ite = m_pInventory->m_ruck.end();
-    for (; itb != ite; ++itb)
-    {
-        CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(*itb);
-        if (pAmmo && (pAmmo->cNameSect() == ammo_type))
-        {
-            res += pAmmo->m_boxCurr;
-        }
-    }
+    const auto count = [&res](const CInventoryItem* item) {
+        if (const auto* box = smart_cast<const CWeaponAmmo*>(item))
+            res += box->m_boxCurr;
+    };
+    m_pInventory->m_belt.for_each(ammo_type, count);
+    if (!UsesAmmoBelt())
+        m_pInventory->m_ruck.for_each(ammo_type, count);
     return res;
 }
 
 bool CWeapon::UsesAmmoBelt() const
 {
-    return smart_cast<const CActor*>(H_Parent()) && pSettings->r_bool("inventory", "use_ammo_belt");
+    return smart_cast<const CActor*>(H_Parent()) && CInventory::AmmoBeltUsed();
 }
 
-CWeaponAmmo* CWeapon::GetAmmoForReload(LPCSTR ammo_section) const
+CWeaponAmmo* CWeapon::GetAmmoForReload(const shared_str& ammo_section) const
 {
     const PIItem ammo = UsesAmmoBelt() ? m_pInventory->Get(ammo_section, false) : m_pInventory->GetAny(ammo_section);
     return smart_cast<CWeaponAmmo*>(ammo);
@@ -2154,7 +2131,7 @@ void CWeapon::UpdateAddonsVisibility()
     pWeaponVisual->CalculateBones(TRUE);
 }
 
-void CWeapon::InitAddons() {}
+void CWeapon::InitAddons() { WeightChanged(); }
 float CWeapon::CurrentZoomFactor()
 {
     return IsScopeAttached() ? m_zoom_params.m_fScopeZoomFactor : m_zoom_params.m_fIronSightZoomFactor;
@@ -2308,14 +2285,14 @@ void CWeapon::reload(LPCSTR section)
     if (m_eScopeStatus == ALife::eAddonAttachable)
     {
         m_addon_holder_range_modifier =
-            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_range_modifier", m_holder_range_modifier);
+            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_range_modifier", m_def->holder_range);
         m_addon_holder_fov_modifier =
-            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_fov_modifier", m_holder_fov_modifier);
+            READ_IF_EXISTS(pSettings, r_float, GetScopeName(), "holder_fov_modifier", m_def->holder_fov);
     }
     else
     {
-        m_addon_holder_range_modifier = m_holder_range_modifier;
-        m_addon_holder_fov_modifier = m_holder_fov_modifier;
+        m_addon_holder_range_modifier = m_def->holder_range;
+        m_addon_holder_fov_modifier = m_def->holder_fov;
     }
 
     {
@@ -2411,14 +2388,8 @@ CInventoryItem* CWeapon::can_kill(CInventory* inventory) const
     if (GetAmmoElapsed() || m_ammoTypes.empty())
         return (const_cast<CWeapon*>(this));
 
-    TIItemContainer::iterator I = inventory->m_all.begin();
-    TIItemContainer::iterator E = inventory->m_all.end();
-    for (; I != E; ++I)
+    for (CInventoryItem* inventory_item : inventory->m_all)
     {
-        CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(*I);
-        if (!inventory_item)
-            continue;
-
         xr_vector<shared_str>::const_iterator i =
             std::find(m_ammoTypes.begin(), m_ammoTypes.end(), inventory_item->object().cNameSect());
         if (i != m_ammoTypes.end())
@@ -2531,6 +2502,7 @@ void CWeapon::SetAmmoElapsed(int ammo_count)
             while (uAmmo < m_magazine.size())
                 m_magazine.pop_back();
         };
+        WeightChanged();
     };
 }
 
@@ -2580,15 +2552,9 @@ void CWeapon::render_item_ui()
 
 bool CWeapon::unlimited_ammo()
 {
-    if (m_pInventory)
-    {
-        return inventory_owner().unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
-    }
-    else
-        return false;
-
-    return false;
-};
+    CInventoryOwner* owner = inventory_owner();
+    return owner && owner->unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
+}
 
 float CWeapon::GetMagazineWeight(const decltype(CWeapon::m_magazine)& mag) const
 {
@@ -2613,15 +2579,15 @@ float CWeapon::Weight() const
     float res = CInventoryItemObject::Weight();
     if (IsGrenadeLauncherAttached() && GetGrenadeLauncherName().size())
     {
-        res += pSettings->r_float(GetGrenadeLauncherName(), "inv_weight");
+        res += item_defs()[GetGrenadeLauncherName()].weight;
     }
     if (IsScopeAttached() && m_scopes.size())
     {
-        res += pSettings->r_float(GetScopeName(), "inv_weight");
+        res += item_defs()[GetScopeName()].weight;
     }
     if (IsSilencerAttached() && GetSilencerName().size())
     {
-        res += pSettings->r_float(GetSilencerName(), "inv_weight");
+        res += item_defs()[GetSilencerName()].weight;
     }
     res += GetMagazineWeight(m_magazine);
 
@@ -2638,12 +2604,7 @@ float CWeapon::GetConditionToShow() const
     return (GetCondition()); // powf(GetCondition(),4.0f));
 }
 
-BOOL CWeapon::ParentMayHaveAimBullet()
-{
-    IGameObject* O = H_Parent();
-    CEntityAlive* EA = smart_cast<CEntityAlive*>(O);
-    return EA->cast_actor() != nullptr;
-}
+BOOL CWeapon::ParentMayHaveAimBullet() { return ParentIsActor(); }
 
 BOOL CWeapon::ParentIsActor()
 {
@@ -2667,7 +2628,7 @@ const float& CWeapon::hit_probability() const
 void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
-    m_BriefInfo_CalcFrame = 0;
+    m_ammo_revision = 0;
 
     if (S == eReload)
     {

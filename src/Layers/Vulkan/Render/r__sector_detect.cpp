@@ -80,9 +80,9 @@ void R_dsgraph_structure::refresh_sectors()
         return;
     // Twice the far plane: the corners of the view and the casters behind them lie past it.
     auto& moved = lstRenderables;
-    g_pGamePersistent->SpatialSpace.q_sphere(moved, 0, STYPE_RENDERABLE | STYPE_LIGHTSOURCE, Device.vCameraPosition,
+    g_pGamePersistent->SpatialSpace.q_sphere(moved, STYPE_RENDERABLE | STYPE_LIGHTSOURCE, Device.vCameraPosition,
         2.f * g_pGamePersistent->Environment().CurrentEnv.far_plane);
-    std::erase_if(moved, [](ISpatial* spatial) { return !(spatial->GetSpatialData().type & STYPEFLAG_INVALIDSECTOR); });
+    std::erase_if(moved, [](ISpatial* spatial) { return !spatial->GetSpatialData().sector_outdated; });
     xr_parallel_for(TaskRange<size_t>(0, moved.size(), 16), [&](const TaskRange<size_t>& range)
     {
         for (size_t i = range.begin(); i != range.end(); ++i)

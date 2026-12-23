@@ -48,8 +48,16 @@ renderers are removed. The documents of its features are in `render-features/`.
   through Streamline (section 7).
 - **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to
   FSR's `cameraFovAngleVertical` and Streamline's `cameraFOV` unchanged.
-- **The upscaler input is LDR.** The scene is tonemapped in combine_1 into RGBA8 `generic0`: no HDR flags, exposure 1,
-  pre-exposure 1. DLSS also gets a tagged 1x1 exposure texture holding 1.0; without one it runs its own auto-exposure.
+- **The scene between the two curves has ten bits a channel.** combine_1 exposes, tones and grades it into `generic0`
+  (`CRenderTarget::kSceneFormat`, A2B10G10R10; `generic` and the opaque grab `$user$ssr` too), and the final pass puts the
+  film curve over it (`da_display.h`: the scene's ceiling, local exposure, night vision, bloom, curve, vibrance, gamma,
+  dither). That curve is up to 1.8 steep: of 8-bit input it reached 166 of the display's 206 codes in steps of up to 1.8,
+  of 10-bit input it reaches all in steps of 0.45, which the dither covers. The format is a normalised one on purpose:
+  blending holds every source to 1, as the content's effects expect, so a float target would change them. The alpha has
+  two bits and nobody reads it. The TAA's history has 16 bits.
+- **The upscalers take it as light, not as a finished picture**: HDR mode, exposure 1, pre-exposure 1 (their other mode
+  expects display codes, and DLSS works in eight bits there). DLSS also gets a tagged 1x1 exposure texture holding 1.0;
+  without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at the ceiling.
 - **Ray tracing** (the RTX section: reflections, sun shadows, occlusion, global illumination, the lamps' shadows) by
   inline ray queries in compute passes (section 8, `render-features/raytracing.md`).
 - **Low latency** without frame generation too: NVIDIA Reflex and its PC latency stats through Streamline's Vulkan path
@@ -256,12 +264,12 @@ by pixel position convert through `tc * pos_decompression_params2.xy`.
 - Names (`shaders/r3/da_velocity.h`): the VS fills `hpos_cur`/`hpos_prev` (TEXCOORD7/8 of the `v2p_`/`p_` structs),
   the PS writes `O.velocity = da_velocity(I.hpos_cur, I.hpos_prev)` (`f_deffer`; `pack_gbuffer` defaults it to 0).
   Constants, per draw through `R_xforms`: `m_VP_nojit`, `m_VP_prev` (the HUD's pair inside `hud_transform_helper`),
-  `m_WVP_nojit`, `m_WVP_prev`, `m_W_prev`; skinned: the previous position as `POSITION1` (section 16). C++:
+  `m_WVP_nojit`, `m_WVP_prev`, `m_W_prev`; skinned: the previous position as `POSITION1` (section 17). C++:
   `da_vp_nojit/da_vp_prev/da_hud_vp` (`Render/da_temporal.h`), `R_xforms::set_W_prev` for movers,
   `CRenderTarget::velocity_ready()` for readers. QA view: `r__motion_vectors 1` (runtime; draws the vectors even
   without TAA).
 - Per-object previous transforms: static (identity world, previous VP), dynamic models (`m_W_prev` per draw),
-  skinned models (the vertex in the previous frame's pose, section 16), trees and
+  skinned models (the vertex in the previous frame's pose, section 17), trees and
   grass (previous values of every wind uniform, evaluated twice in the VS), HUD (previous HUD VP), water (the
   displaced surface, separate velocity pass, `r4_rendertarget_phase_sky_water_velocity.cpp`), sky (analytic
   reprojection at far distance), particles and transparents (none: they go into the reactive mask).
@@ -300,6 +308,7 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__aa` | token | `st_aa_off` 0, `st_aa_fxaa` 1, `st_aa_smaa` 2, `st_aa_taa` 3 | yes | default `st_aa_smaa`; drives `r2_fxaa`/`r__smaa`/`r__taa` (runtime) |
 | `r__fsr` | token | `st_fsr_off` 0, `st_fsr_native` 1, `st_fsr_quality` 2, `st_fsr_balanced` 3, `st_fsr_performance` 4, `st_fsr_ultra_performance` 5 | yes | a value other than off switches `r__dlss` and `r__xess` off |
 | `r__dlss` | token | `st_dlss_off` 0, `st_dlss_dlaa` 1, `st_dlss_quality` 2, `st_dlss_balanced` 3, `st_dlss_performance` 4, `st_dlss_ultra_performance` 5 | yes | switches the other two off; forced off at the start when unsupported |
+| `r__dlss_model` | token | `st_dlss_model_auto` 0 (default), `st_dlss_model_k` 1, `st_dlss_model_l` 2, `st_dlss_model_m` 3 | yes | the neural network of DLSS; auto is NVIDIA's default for the mode, except on GeForce RTX 20 and 30, where performance takes K for M and ultra performance M for L |
 | `r__xess` | token | `st_xess_off` 0, `st_xess_native` 1, `st_xess_ultra_quality_plus` 2, `st_xess_ultra_quality` 3, `st_xess_quality` 4, `st_xess_balanced` 5, `st_xess_performance` 6, `st_xess_ultra_performance` 7 | yes | switches the other two off |
 | `r__framegen` | token | `st_fg_off` 0, `st_fg_fsr` 1, `st_fg_dlss` 2, `st_fg_dlss_x3` 3 to `st_fg_dlss_x6` 6 | yes | a value the adapter cannot run falls back to off at the start (section 7) |
 | `r__low_latency` | token | `st_low_latency_off` 0, `st_low_latency_on` 1 (default), `st_low_latency_boost` 2 | yes | the low latency mode (section 9); nothing on a card without one; boost is NVIDIA's, on for AMD's |
@@ -310,10 +319,13 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__gpu_capture` | call | - | no | a RenderDoc capture of the next frame |
 | `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
 
-Changing `r__aa`, `r__fsr`, `r__dlss`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies without a restart
-(`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
+Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies
+without a restart (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
 of each feature is in its document (`render-features/`). `r__low_latency` changes with the next frame, without that
-restart.
+restart. A `vid_restart` asked for while a level loads (the game's `xr_actor.script` asks at every load) makes the
+targets again only when a setting of the picture (`r_*`, `rs_*`, `vid_*`) has changed since they were made
+(`PictureSettings`); at any other time it always does. The log's `*** RESET` line says what a reset was for and which
+settings had changed.
 
 ### 6.2 `r__caps` keys
 
@@ -455,7 +467,7 @@ AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`, `am
 
 The RTX section (`render-features/raytracing.md`): sun shadows, ambient occlusion, global illumination, the lamps'
 shadows, reflections on water and puddles and of glossy surfaces (raytracing.md 3.9, after DOOM Eternal), moving
-objects and characters (the frame's skinned vertices, section 16), traced by inline ray queries in compute passes (`VK_KHR_ray_query`,
+objects and characters (the frame's skinned vertices, section 17), traced by inline ray queries in compute passes (`VK_KHR_ray_query`,
 `VK_KHR_acceleration_structure`).
 - **Scene and passes.** `da_rt_scene.cpp` and `da_rt_passes.cpp` work through the lane's objects (`da_rt_native.cpp`,
   `da_rt_device.h`): native buffers, acceleration structures, builds with their compacted sizes, compacting copies,
@@ -643,6 +655,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   back. Not streamed: the interface, fonts, the sky, the lightmaps, the terrain, the details, cube maps and volumes,
   and the engine's own textures; a consumer that keeps a texture's view or surface itself (a projector, a colour
   grading map, a ray traced pass's own texture) pins its whole chain (`CTexture::Pin`).
+- **A file known of ahead** (`CTexture::LoadAhead`): a texture somebody will need in a while - the next sky and its clouds,
+  half a minute before their hour (`env::Sky`) - is loaded by the same workers and is there between two frames; until
+  then the wrapper is empty and its owner draws something else.
 - **A file without mips** has no tail: it loads as a placeholder - one texel, one block of a block format, of its
   colour averaged over a sample of the file, its alpha 0, so a sprite or a cut-out draws nothing - and the first frame
   a pass binds it the workers bring the whole file, which goes back to the placeholder after two minutes unbound
@@ -653,7 +668,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   to 48 MB the emptiest such block, at most half full, is emptied: its chains are loaded again into the other blocks'
   holes - never into a new block or system memory, and only when a fit of every one of them was found first - and the
   empty block goes back to the driver (`StreamedEvacuation`). The census lists the blocks by kind.
-- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_season`): a picture texture whose
+- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_file`): a picture texture whose
   file the season moves is loaded on the stream's workers - its new tail and the level that was bound - and takes the
   old file's place between frames; the old season is drawn until then, the old file goes with the swap, and the
   temporal history starts over. The stream loads nothing else for it meanwhile; a consumer that needs its whole chain
@@ -721,7 +736,32 @@ item icons").
 - **Refused** for good are models with a surface outside the G-buffer (sorted or distorting) and animated skeletons without
   an `idle` cycle.
 
-## 16. Skinning
+## 16. The interface's draw list (1.7.0)
+
+`Render/dxUIRender.cpp` over `Render/ui_draw_list.h`: what a window draws is recorded, and drawn when the interface hands
+the frame back.
+
+- **A run is one draw call.** Quads, lines and shapes of one shader (a shader, its texture and its states), one plane and
+  one scissor make a run. A thing joins an earlier run of its key when nothing recorded between them covers a pixel of it,
+  so the picture is the one of the order the windows drew in (`ui` of GrizzlyTests paints both and compares). A scissor
+  that cuts nothing off a thing is no part of its key. What may lie under a thing is looked for in the tiles it touches.
+- **What is never moved.** A shader whose vertex shader may put a corner elsewhere (`keeps_corners` knows those of the
+  interface that do not) and everything drawn in the world (`pttLIT`) count as covering the whole target. A shader that asks
+  for `xms_ui_rect` or `xms_ui_uv` draws every window alone, with the rectangle the window had.
+- **When.** `UIRenderImpl.Flush()` stands where the renderer takes the frame over: around the menu's passes, the PDA's
+  screen, a hand-held device's screen, the frame's combination, the pictures of a shader layer, a clear, a screenshot, the
+  debug lines, the graphs, ImGui, the end of the frame. A pass that draws into the interface's target or changes it calls
+  it first.
+- **Shapes** (`xms_ui_shape`) carry their size, corner, border and mode in the vertices, so shapes of any style share a call.
+- **Texts are laid out once** (`xrEngine/GameFont.h`). `CTextRun` holds the glyphs of a text with their places; a line of a
+  window keeps its run until the text, the font or its interval changes, and drawing it makes quads of the list and reads no
+  text. A text that names the key of an action (`$$ACTION_<name>$$`) is laid out for every drawing: the key follows the
+  bindings and the device in the player's hands. What `OutNext` and its like say is laid out as it is said and drawn by
+  `OnRender` in one call of the list. A text is read by `TextSigns` alone, in the code page or in UTF-8.
+- **Windows know where they lie.** `CUIWindow::GetAbsoluteRect` answers from the window until any window moves, changes its
+  size or its parent.
+
+## 17. Skinning
 
 A model's vertices are skinned once a frame, by one compute pass, for everything that reads them: the G-buffer, the
 shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinning.cpp`, `r3/da_skinning.hlsl`).

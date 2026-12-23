@@ -32,7 +32,7 @@ void da_season_relatch();
 // A world of the main menu that shows a day of its own (a screen's `season`, XMS): D and the texture folders hold
 // `day` (0..365) while it stands, under a QA run or pin; a day below 0 lets go and the player's choice shows again.
 void da_season_hold(float day);
-// xrEngine only: advances D once per frame (CRenderDevice::FrameMove, before seqFrame.Process()).
+// xrEngine only: advances D once per frame (the system "seasons" of Frame/FrameSystems.cpp).
 void da_season_frame();
 // xrEngine only: r__season and the QA commands (CCC_Register, before user.ltx runs).
 void da_season_register_commands();

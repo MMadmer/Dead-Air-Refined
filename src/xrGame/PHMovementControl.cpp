@@ -66,6 +66,7 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     vVelocity.set(0, 0, 0);
     vPosition.set(0, 0, 0);
     vExternalImpulse.set(0, 0, 0);
+    vExternalForce.set(0, 0, 0);
     bExernalImpulse = false;
     fLastMotionMag = 1.f;
     SetPathDir(Fvector().set(0, 0, 1));
@@ -108,9 +109,10 @@ static ALife::EHitType DefineCollisionHitType(u16 material_idx)
     return ALife::eHitTypeStrike;
 }
 
-void CPHMovementControl::AddControlVel(const Fvector& vel)
+void CPHMovementControl::AddControlVel(const Fvector& vel, float force_share)
 {
     vExternalImpulse.add(vel);
+    vExternalForce.mad(vel, force_share);
     bExernalImpulse = true;
 }
 void CPHMovementControl::ApplySteadyForce(const Fvector& force)
@@ -172,8 +174,9 @@ void CPHMovementControl::Calculate(
     if (bExernalImpulse)
     {
         vAccel.add(vExternalImpulse);
-        m_character->ApplyForce(vExternalImpulse);
+        m_character->ApplyForce(vExternalForce);
         vExternalImpulse.set(0.f, 0.f, 0.f);
+        vExternalForce.set(0.f, 0.f, 0.f);
 
         bExernalImpulse = false;
     }
@@ -214,10 +217,8 @@ void CPHMovementControl::UpdateWaterState()
     m_fall_water_depth = 0.f;
     m_fall_water_entry = 0.f;
 
-    if (!g_pGamePersistent)
-        return;
-    const CEnvironment& env = g_pGamePersistent->Environment();
-    if (!env.water_field_valid())
+    const env::WaterMap& water = *env::frame().water.map;
+    if (!water.Valid())
         return;
 
     // vPosition is the character's ground point, so the column standing on top of it is the
@@ -225,7 +226,7 @@ void CPHMovementControl::UpdateWaterState()
     // over the surface, which is exactly "not in the water". The column test and not the bare
     // field: a cellar or a lower floor under some other sheet of water is dry.
     float surface, bed;
-    if (!env.water_column_at(vPosition, surface, bed, &m_water_probe))
+    if (!water.ColumnAt(vPosition, surface, bed, &m_water_probe))
         return;
 
     const float depth = surface - vPosition.y;
@@ -497,7 +498,7 @@ void CPHMovementControl::Calculate(
         V.set(dir);
         V.mul(speed * 10.f);
         V.add(vExternalImpulse);
-        m_character->ApplyForce(vExternalImpulse);
+        m_character->ApplyForce(vExternalForce);
         speed = V.magnitude();
 
         if (!fis_zero(speed))
@@ -507,6 +508,7 @@ void CPHMovementControl::Calculate(
         }
         speed /= 10.f;
         vExternalImpulse.set(0.f, 0.f, 0.f);
+        vExternalForce.set(0.f, 0.f, 0.f);
         bExernalImpulse = false;
     }
     /////////////////////////

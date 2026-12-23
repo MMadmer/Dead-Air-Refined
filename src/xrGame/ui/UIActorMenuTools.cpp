@@ -343,9 +343,7 @@ inventory_tools::SSortPlan inventory_tools::consolidate(
         CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(item);
         if (ammo->m_boxCurr != target)
         {
-            ammo->m_boxCurr = u16(target);
-            if (item->m_pInventory)
-                item->m_pInventory->InvalidateState();
+            ammo->SetRounds(u16(target));
             ++plan.changed;
         }
         // An emptied box goes, unless its section keeps empty boxes as things of their own.
@@ -360,8 +358,6 @@ inventory_tools::SSortPlan inventory_tools::consolidate(
         {
             eatable->SetRemainingUses(u8(target));
             eatable->SyncUseCondition();
-            if (item->m_pInventory)
-                item->m_pInventory->InvalidateState();
             ++plan.changed;
         }
         if (!target)
@@ -1153,7 +1149,7 @@ void CUIActorMenu::RefillInventoryPane(EInventoryPane pane, const xr_vector<u16>
     switch (pane)
     {
     case EInventoryPane::Actor:
-        items = m_pActorInvOwner->inventory().m_ruck;
+        items = m_pActorInvOwner->inventory().m_ruck.items();
         break;
     case EInventoryPane::Loot:
         if (m_pPartnerInvOwner)
@@ -1189,7 +1185,7 @@ void CUIActorMenu::RefillInventoryPane(EInventoryPane pane, const xr_vector<u16>
     }
 
     if (pane == EInventoryPane::Trader && m_pPartnerInvOwner)
-        m_trade_partner_inventory_state = m_pPartnerInvOwner->inventory().ModifyFrame();
+        m_trade_partner_inventory_state = m_pPartnerInvOwner->inventory().Revision();
     if (pane == EInventoryPane::Actor && m_pQuickSlot)
         m_pQuickSlot->ReloadReferences(m_pActorInvOwner);
 

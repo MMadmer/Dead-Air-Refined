@@ -156,42 +156,41 @@ void CLight_DB::Update()
     if (sun)
     {
         light* _sun = (light*)sun._get();
-        const auto& E = g_pGamePersistent->Environment().CurrentEnv;
-        VERIFY(_valid(E.sun_dir));
+        const env::WeatherFrame& weather = env::frame().weather;
+        VERIFY(_valid(weather.sun_dir));
 #ifdef DEBUG
-        if (E.sun_dir.y >= 0)
+        if (weather.sun_dir.y >= 0)
         {
-            Log("E.sun_dir", E.sun_dir);
-            Log("E.wind_direction", E.wind_direction);
-            Log("E.wind_velocity", E.wind_velocity);
-            Log("E.sun_color", E.sun_color);
-            Log("E.rain_color", E.rain_color);
-            Log("E.rain_density", E.rain_density);
-            Log("E.fog_distance", E.fog_distance);
-            Log("E.fog_density", E.fog_density);
-            Log("E.fog_color", E.fog_color);
-            Log("E.far_plane", E.far_plane);
-            Log("E.sky_rotation", E.sky_rotation);
-            Log("E.sky_color", E.sky_color);
+            Log("weather.sun_dir", weather.sun_dir);
+            Log("weather.wind_velocity", weather.wind_velocity);
+            Log("weather.sun_color", weather.sun_color);
+            Log("weather.rain_color", weather.rain_color);
+            Log("weather.rain_density", weather.rain_density);
+            Log("weather.fog_distance", weather.fog_distance);
+            Log("weather.fog_density", weather.fog_density);
+            Log("weather.fog_color", weather.fog_color);
+            Log("weather.far_plane", weather.far_plane);
+            Log("weather.sky_rotation", weather.sky_rotation);
+            Log("weather.sky_color", weather.sky_color);
         }
 #endif
 
-        VERIFY2(E.sun_dir.y < 0, "Invalid sun direction settings in evironment-config");
+        VERIFY2(weather.sun_dir.y < 0, "Invalid sun direction settings in evironment-config");
         Fvector dir, pos;
 
         if (ps_r2_sun_complex && !RImplementation.is_sun_static())
         {
             // true sunlight direction
-            dir.set(E.sun_dir).normalize();
+            dir.set(weather.sun_dir).normalize();
         }
         else
         {
-            // for some reason E.sun_dir can point-up
-            dir.set(0.0f, -0.75f, 0.0f).add(E.sun_dir);
+            // for some reason weather.sun_dir can point-up
+            dir.set(0.0f, -0.75f, 0.0f).add(weather.sun_dir);
             u32 counter = 0;
             while (dir.magnitude() < 0.001f && counter < 10)
             {
-                dir.add(E.sun_dir);
+                dir.add(weather.sun_dir);
                 ++counter;
             }
             dir.normalize();
@@ -200,7 +199,7 @@ void CLight_DB::Update()
 
         sun->set_rotation(dir, _sun->right);
         sun->set_position(pos);
-        sun->set_color(E.sun_color.x * ps_r2_sun_lumscale, E.sun_color.y * ps_r2_sun_lumscale, E.sun_color.z * ps_r2_sun_lumscale);
+        sun->set_color(weather.sun_color.x * ps_r2_sun_lumscale, weather.sun_color.y * ps_r2_sun_lumscale, weather.sun_color.z * ps_r2_sun_lumscale);
         sun->set_range(600.f);
     }
     // Clear selection

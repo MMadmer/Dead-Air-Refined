@@ -1572,7 +1572,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     sel.shadows = shadows;
     const Fvector& camera = Device.vCameraPosition;
     xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, STYPE_RENDERABLE, camera, tier.rigid_radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_RENDERABLE, camera, tier.rigid_radius);
     IGameObject* viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
     for (ISpatial* spatial : found)
     {

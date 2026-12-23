@@ -7,7 +7,6 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
-#include "xrCommon/xr_hash_map.h"
 #include "inventory_item.h"
 #include "inventory_item_impl.h"
 #include "Inventory.h"
@@ -28,14 +27,9 @@
 
 #define ITEM_REMOVE_TIME 30000
 
-constexpr pcstr INV_NAME_KEY = "inv_name";
-constexpr pcstr INV_NAME_SHORT_KEY = "inv_name_short";
-constexpr pcstr DESCRIPTION_KEY = "description";
-
 namespace
 {
-xr_flat_hash_map<const CInventoryItem*, float> conditionDrainRates;
-// Every item made and not yet destroyed (made and destroyed on the main thread, as the rates above).
+// Every item made and not yet destroyed (made and destroyed on the main thread).
 phmap::flat_hash_set<const CInventoryItem*> liveItems;
 }
 
@@ -44,34 +38,22 @@ bool CInventoryItem::IsAlive(const CInventoryItem* item) { return liveItems.cont
 CInventoryItem::CInventoryItem()
 {
     liveItems.insert(this);
-    m_flags.set(Fbelt, FALSE);
-    m_flags.set(Fruck, TRUE);
-    m_flags.set(FRuckDefault, TRUE);
-
-    SetDropManual(FALSE);
-
-    m_flags.set(FCanTake, TRUE);
-    m_flags.set(FCanTrade, m_can_trade);
-    m_flags.set(FUsingCondition, FALSE);
-    m_flags.set(FSystemItem, FALSE);
-    m_flags.set(FNoStack, FALSE);
+    m_flags.assign(FRuckDefault | FCanTake | FCanTrade | FAllowSprint);
 
     m_ItemCurrPlace.value = 0;
     m_ItemCurrPlace.type = eItemPlaceUndefined;
     m_ItemCurrPlace.base_slot_id = NO_ACTIVE_SLOT;
     m_ItemCurrPlace.slot_id = NO_ACTIVE_SLOT;
-
-    m_Description = "";
-    m_flags.set(FIsHelperItem, FALSE);
 }
 
 CInventoryItem::~CInventoryItem()
 {
+#ifdef DEBUG
+    Device.overlays.Remove(this);
+#endif
     liveItems.erase(this);
-    conditionDrainRates.erase(this);
 
-    bool B_GOOD = (!m_pInventory ||
-        (std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end()));
+    const bool B_GOOD = !m_pInventory || !m_pInventory->m_all.contains(this);
     if (!B_GOOD)
     {
         IGameObject* p = object().H_Parent();
@@ -86,69 +68,25 @@ CInventoryItem::~CInventoryItem()
 
 void CInventoryItem::Load(LPCSTR section)
 {
-    CHitImmunity::LoadImmunities(pSettings->r_string(section, "immunities_sect"), pSettings);
+    m_section_id._set(section);
+    m_def = &item_defs()[m_section_id];
+    m_def->require_item(*pSettings);
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
         self->GetSpatialData().type |= STYPE_VISIBLEFORAI;
 
-    m_section_id._set(section);
-    m_name = StringTable().translate(pSettings->r_string(section, INV_NAME_KEY));
-    m_nameShort = StringTable().translate(pSettings->r_string(section, INV_NAME_SHORT_KEY));
+    static_cast<CHitImmunity&>(*this) = m_def->immunities;
+    m_weight = m_def->weight;
+    m_cost = m_def->cost;
+    m_fControlInertionFactor = m_def->control_inertion;
+    m_ItemCurrPlace.base_slot_id = m_def->base_slot;
 
-    m_weight = pSettings->r_float(section, "inv_weight");
-    R_ASSERT(m_weight >= 0.f);
-
-    m_cost = pSettings->r_u32(section, "cost");
-
-    // Assets follow initial SOC system, where slots start from -1
-    u32 sl = pSettings->read_if_exists<u32>(section, "slot", NO_ACTIVE_SLOT - 1);
-    // Engine is following new system since COP: slots start from 0
-    m_ItemCurrPlace.base_slot_id = sl + 1;
-
-    // Description
-    if (pSettings->line_exist(section, DESCRIPTION_KEY))
-        m_Description = StringTable().translate(pSettings->r_string(section, DESCRIPTION_KEY));
-    else
-        m_Description = "";
-
-    m_flags.set(Fbelt, READ_IF_EXISTS(pSettings, r_bool, section, "belt", FALSE));
-    m_can_trade = READ_IF_EXISTS(pSettings, r_bool, section, "can_trade", TRUE);
-    m_flags.set(FCanTake, READ_IF_EXISTS(pSettings, r_bool, section, "can_take", TRUE));
-    m_flags.set(FCanTrade, m_can_trade);
-    m_flags.set(FIsQuestItem, READ_IF_EXISTS(pSettings, r_bool, section, "quest_item", FALSE));
-    m_flags.set(FSystemItem, READ_IF_EXISTS(pSettings, r_bool, section, "system_item", FALSE));
-    m_flags.set(FIgnoreSlotsBlocked, READ_IF_EXISTS(pSettings, r_bool, section, "ignore_slots_blocked", FALSE));
-    m_flags.set(FNoStack, READ_IF_EXISTS(pSettings, r_bool, section, "dont_stack", FALSE));
-
-    // Added by Axel, to enable optional condition use on any item
-    m_flags.set(FUsingCondition, READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", false));
-
-    m_highlight_equipped = READ_IF_EXISTS(pSettings, r_bool, section, "highlight_equipped", false);
-
-    const float conditionDrain = pSettings->read_if_exists<float>(section, "condition_drain", 0.f);
-    if (conditionDrain > 0.f)
-        conditionDrainRates[this] = conditionDrain;
-    else
-        conditionDrainRates.erase(this);
-
-    if (BaseSlot() != NO_ACTIVE_SLOT || Belt())
-    {
-        m_flags.set(FRuckDefault, pSettings->read_if_exists<bool>(section, "default_to_ruck", true));
-        m_flags.set(FAllowSprint, pSettings->read_if_exists<bool>(section, "sprint_allowed", true));
-        m_fControlInertionFactor = pSettings->read_if_exists<float>(section, "control_inertion_factor", 1.0f);
-    }
-    m_icon_name = READ_IF_EXISTS(pSettings, r_string, section, "icon_name", nullptr);
-}
-
-void CInventoryItem::ReloadNames()
-{
-    m_name = StringTable().translate(pSettings->r_string(m_object->cNameSect(), INV_NAME_KEY));
-    m_nameShort = StringTable().translate(pSettings->r_string(m_object->cNameSect(), INV_NAME_SHORT_KEY));
-    if (pSettings->line_exist(m_object->cNameSect(), DESCRIPTION_KEY))
-        m_Description = StringTable().translate(pSettings->r_string(m_object->cNameSect(), DESCRIPTION_KEY));
-    else
-        m_Description = "";
+    m_flags.set(FCanTake, m_def->can_take);
+    m_flags.set(FCanTrade, m_def->can_trade);
+    m_flags.set(FUsingCondition, m_def->uses_condition);
+    m_flags.set(FRuckDefault, m_def->default_to_ruck);
+    m_flags.set(FAllowSprint, m_def->sprint_allowed);
 }
 
 void CInventoryItem::ChangeCondition(float fDeltaCondition)
@@ -159,16 +97,8 @@ void CInventoryItem::ChangeCondition(float fDeltaCondition)
 
 void CInventoryItem::DrainCondition(float deltaSeconds)
 {
-    const auto it = conditionDrainRates.find(this);
-    if (it == conditionDrainRates.end() || deltaSeconds <= 0.f || m_fCondition <= 0.f)
-        return;
-
-    ChangeCondition(-it->second * deltaSeconds);
-}
-
-bool CInventoryItem::GetDrainCondition() const
-{
-    return conditionDrainRates.contains(this);
+    if (deltaSeconds > 0.f && m_fCondition > 0.f && GetDrainCondition())
+        ChangeCondition(-m_def->condition_drain * deltaSeconds);
 }
 
 void CInventoryItem::Hit(SHit* pHDS)
@@ -182,8 +112,6 @@ void CInventoryItem::Hit(SHit* pHDS)
     ChangeCondition(-hit_power);
 }
 
-LPCSTR CInventoryItem::NameItem() { return m_name.c_str(); }
-LPCSTR CInventoryItem::NameShort() { return m_nameShort.c_str(); }
 bool CInventoryItem::Useful() const { return CanTake(); }
 bool CInventoryItem::ActivateItem() { return false; }
 void CInventoryItem::DeactivateItem() {}
@@ -211,15 +139,10 @@ void CInventoryItem::UpdateCL()
 #ifdef DEBUG
     if (bDebug)
     {
-        if (dbg_net_Draw_Flags.test(dbg_draw_invitem))
-        {
-            Device.seqRender.Remove(this);
-            Device.seqRender.Add(this);
-        }
-        else
-        {
-            Device.seqRender.Remove(this);
-        }
+        if (!dbg_net_Draw_Flags.test(dbg_draw_invitem))
+            Device.overlays.Remove(this);
+        else if (!Device.overlays.Holds(this))
+            Device.overlays.Add(this, CRenderDevice::OverlayMarks);
     }
 
 #endif
@@ -326,12 +249,7 @@ bool CInventoryItem::net_Spawn(CSE_Abstract* DC)
 void CInventoryItem::net_Destroy()
 {
     if (m_pInventory)
-    {
-        VERIFY(std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end());
-    }
-
-    //инвентарь которому мы принадлежали
-    //.	m_pInventory = NULL;
+        m_pInventory->net_Relcase(&object());
 }
 
 void CInventoryItem::save(NET_Packet& packet)
@@ -424,13 +342,6 @@ void CInventoryItem::load(IReader& packet)
 
 #ifdef DEBUG
 #endif
-
-void CInventoryItem::reload(LPCSTR section)
-{
-    inherited::reload(section);
-    m_holder_range_modifier = READ_IF_EXISTS(pSettings, r_float, section, "holder_range_modifier", 1.f);
-    m_holder_fov_modifier = READ_IF_EXISTS(pSettings, r_float, section, "holder_fov_modifier", 1.f);
-}
 
 void CInventoryItem::reinit()
 {
@@ -541,8 +452,8 @@ IFactoryObject* CInventoryItem::_construct()
 
 void CInventoryItem::modify_holder_params(float& range, float& fov) const
 {
-    range *= m_holder_range_modifier;
-    fov *= m_holder_fov_modifier;
+    range *= m_def->holder_range;
+    fov *= m_def->holder_fov;
 }
 
 bool CInventoryItem::NeedToDestroyObject() const
@@ -562,46 +473,17 @@ bool CInventoryItem::CanTrade() const
 {
     bool res = true;
 #pragma todo("Dima to Andy : why CInventoryItem::CanTrade can be called for the item, which doesn't have owner?")
-    if (m_pInventory)
-        res = inventory_owner().AllowItemToTrade(this, m_ItemCurrPlace);
+    if (const CInventoryOwner* owner = inventory_owner())
+        res = owner->AllowItemToTrade(this, m_ItemCurrPlace);
 
     return (res && m_flags.test(FCanTrade) && !IsQuestItem());
 }
 
-Frect CInventoryItem::GetKillMsgRect() const
-{
-    float x, y, w, h;
-
-    x = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_x", 0.0f);
-    y = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_y", 0.0f);
-    w = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_width", 0.0f);
-    h = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect(), "kill_msg_height", 0.0f);
-
-    return Frect().set(x, y, w, h);
-}
-
 Irect CInventoryItem::GetInvGridRect() const
 {
-    u32 x, y, w, h;
-
-    x = pSettings->r_u32(m_object->cNameSect(), "inv_grid_x");
-    y = pSettings->r_u32(m_object->cNameSect(), "inv_grid_y");
-    w = pSettings->r_u32(m_object->cNameSect(), "inv_grid_width");
-    h = pSettings->r_u32(m_object->cNameSect(), "inv_grid_height");
-
-    return Irect().set(x, y, w, h);
-}
-
-Irect CInventoryItem::GetUpgrIconRect() const
-{
-    u32 x, y, w, h;
-
-    x = READ_IF_EXISTS(pSettings, r_u32, m_object->cNameSect(), "upgr_icon_x", 0);
-    y = READ_IF_EXISTS(pSettings, r_u32, m_object->cNameSect(), "upgr_icon_y", 0);
-    w = READ_IF_EXISTS(pSettings, r_u32, m_object->cNameSect(), "upgr_icon_width", 0);
-    h = READ_IF_EXISTS(pSettings, r_u32, m_object->cNameSect(), "upgr_icon_height", 0);
-
-    return Irect().set(x, y, w, h);
+    m_def->require_icon(*pSettings);
+    const ItemIcon& icon = m_def->icon;
+    return Irect().set(int(icon.x), int(icon.y), int(icon.width), int(icon.height));
 }
 
 bool CInventoryItem::IsNecessaryItem(CInventoryItem* item) { return IsNecessaryItem(item->object().cNameSect()); };
@@ -611,9 +493,20 @@ u16 CInventoryItem::parent_id() const { return (object().H_Parent()) ? object().
 void CInventoryItem::SetDropManual(BOOL val)
 {
     m_flags.set(FdropManual, val);
+    if (val && m_pInventory)
+        m_pInventory->DropLater(this);
+}
 
-#ifdef DEBUG
-#endif // #ifdef DEBUG
+void CInventoryItem::WeightChanged() const
+{
+    if (m_pInventory)
+        m_pInventory->InvalidateWeight();
+}
+
+void CInventoryItem::AmountChanged() const
+{
+    if (m_pInventory)
+        m_pInventory->InvalidateState();
 }
 
 bool CInventoryItem::has_network_synchronization() const { return false; }

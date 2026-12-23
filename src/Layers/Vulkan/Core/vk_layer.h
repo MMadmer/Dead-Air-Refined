@@ -28,6 +28,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -129,6 +130,19 @@ constexpr u64 kDedicatedThreshold = 64ull << 20; // bigger images get their own 
 // ============================================================================================
 
 void SetLogSink(LogSink sink);
+void SetHoldUps(const HoldUps& holdUps); // before any other thread runs
+class HoldUp
+{
+public:
+    explicit HoldUp(const char* pipeline = nullptr);
+    ~HoldUp();
+    HoldUp(const HoldUp&) = delete;
+    HoldUp& operator=(const HoldUp&) = delete;
+
+private:
+    alignas(16) std::byte m_place[HoldUps::kPlace];
+    const char* m_pipeline;
+};
 void Log(const char* fmt, ...);
 void LogOnce(const void* key, const char* fmt, ...);
 u64 Hash64(const void* data, size_t size, u64 seed = 0);

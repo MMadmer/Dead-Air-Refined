@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "StringTable.h"
 
+#include "TextSigns.h"
 #include "xr_level_controller.h"
 
 #include "xrCommon/xr_hash_map.h"
@@ -27,9 +28,10 @@ constexpr u32 STRING_TABLE_CACHE_MAGIC = 0x31435453;
 // Version 4: the engine's own file folds in first, as defaults.
 // Version 5, with modules only: the ids a module defines again over another module's ride after the
 // table, so a start that reads the cache says them too; a file the game makes for a module folds in with
-// that module. A game without modules keeps version 4, and its cache, byte for byte.
-constexpr u32 STRING_TABLE_CACHE_VERSION = 4;
-constexpr u32 STRING_TABLE_CACHE_VERSION_MODULES = 5;
+// that module.
+// Versions 6 and 7, with modules: the mark of an action's key holds the id in two bytes (TextSigns.h).
+constexpr u32 STRING_TABLE_CACHE_VERSION = 6;
+constexpr u32 STRING_TABLE_CACHE_VERSION_MODULES = 7;
 u32 CacheVersion() { return XMS::Active() ? STRING_TABLE_CACHE_VERSION_MODULES : STRING_TABLE_CACHE_VERSION; }
 constexpr u32 MAX_CACHED_STRINGS = 1'000'000;
 constexpr size_t MAX_CACHED_STRING_LENGTH = 1024 * 1024;
@@ -133,6 +135,7 @@ xr_unique_ptr<STRING_TABLE_DATA> CStringTable::pData{};
 u32 CStringTable::LanguageID = std::numeric_limits<u32>::max();
 string32 CStringTable::LanguageIDInLTX{};
 xr_vector<xr_token> CStringTable::languagesToken;
+u32 CStringTable::revision;
 
 void CStringTable::Destroy()
 {
@@ -253,6 +256,7 @@ void CStringTable::Init()
         pData->m_sCurrency = pSettingsGrizzly->read_if_exists<pcstr>("gameplay", "currency", "RU");
     }
 
+    ++revision;
     Msg("StringTable: loaded %d files", fset.size());
 }
 
@@ -400,7 +404,7 @@ void CStringTable::Load(LPCSTR xml_file_full, STRING_TABLE_MAP& strings)
             continue;
         }
 
-        const auto [entry, added] = strings.insert_or_assign(shared_str{ string_name }, ParseLine(string_text));
+        const auto [entry, added] = strings.insert_or_assign(shared_str{ string_name }, ParseLine(string_text, string_name));
         if (!added)
             Msg("* String table override [%s]", string_name);
     }
@@ -522,7 +526,7 @@ void CStringTable::ReloadLanguage()
     Init();
 }
 
-STRING_VALUE CStringTable::ParseLine(pcstr str)
+STRING_VALUE CStringTable::ParseLine(pcstr str, pcstr id)
 {
     constexpr char   ACTION_STR[]     = "$$ACTION_";
     constexpr size_t ACTION_STR_LEN   = std::size(ACTION_STR) - 1;
@@ -542,14 +546,18 @@ STRING_VALUE CStringTable::ParseLine(pcstr str)
     while ((actionStartPos = string.find(ACTION_STR, actionStartPos)) != xr_string::npos)
     {
         const size_t actionEndPos = string.find(ACTION_STR_END, actionStartPos + ACTION_STR_LEN);
+        if (actionEndPos == xr_string::npos)
+        {
+            Msg("! String [%s]: %s has no closing %s", id, ACTION_STR, ACTION_STR_END);
+            break;
+        }
         const xr_string actionName = string.substr(actionStartPos + ACTION_STR_LEN, actionEndPos - (actionStartPos + ACTION_STR_LEN));
 
         if (const auto action = ActionNameToPtr(actionName.c_str())) // if exist, get bindings
         {
-            static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
-            const char actionCode[] = { GAME_ACTION_MARK, (char)action->id, '\0' };
-            string.replace(actionStartPos, actionEndPos + ACTION_STR_END_LEN - actionStartPos, actionCode);
-            actionStartPos += std::size(actionCode) - 1;
+            const auto mark = ActionMark(action->id);
+            string.replace(actionStartPos, actionEndPos + ACTION_STR_END_LEN - actionStartPos, mark.data());
+            actionStartPos += mark.size() - 1;
         }
         else // skip
         {

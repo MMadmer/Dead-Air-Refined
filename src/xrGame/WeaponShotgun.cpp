@@ -255,7 +255,7 @@ u8 CWeaponShotgun::AddCartridge(u8 cnt)
     if (!HaveCartridgeInInventory(1))
         return 0;
 
-    m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType].c_str());
+    m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
@@ -274,6 +274,7 @@ u8 CWeaponShotgun::AddCartridge(u8 cnt)
         l_cartridge.m_LocalAmmoType = m_ammoType;
         m_magazine.push_back(l_cartridge);
     }
+    WeightChanged();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 

@@ -53,8 +53,6 @@ struct RELATION_REGISTRY
     void ChangeCommunityGoodwill(
         CHARACTER_COMMUNITY_INDEX from_community, u16 to_character, CHARACTER_GOODWILL delta_goodwill);
 
-    void ClearRelations(u16 person_id);
-
     CHARACTER_GOODWILL GetCommunityRelation(CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY_INDEX) const;
     void SetCommunityRelation(
         CHARACTER_COMMUNITY_INDEX index1, CHARACTER_COMMUNITY_INDEX index2, CHARACTER_GOODWILL goodwill);

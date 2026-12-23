@@ -346,6 +346,8 @@ public:
     //	Device state
     virtual DeviceState GetDeviceState() = 0;
     virtual u32 GetCacheStatPolys() = 0;
+    // The renderer's own work of a frame, before anything of the game: what was put off, streamed and deleted.
+    virtual void OnFrame() = 0;
     virtual void OnCameraUpdated() = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;

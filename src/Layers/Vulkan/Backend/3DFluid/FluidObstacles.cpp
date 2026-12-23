@@ -149,7 +149,6 @@ void CFluidObstacles::ProcessDynamicObstacles(
 
     // Traverse object database
     g_pGamePersistent->SpatialSpace.q_box(m_lstRenderables,
-        0, // ISpatial_DB::O_ORDERED,
         STYPE_RENDERABLE, center, size);
 
     // Determine visibility for dynamic part of scene

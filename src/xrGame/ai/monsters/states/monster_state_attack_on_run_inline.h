@@ -207,23 +207,14 @@ void ATTACK_ON_RUN_STATE::update_aim_side()
 
 inline bool is_valid_point_to_move(Fvector const& point, u32* out_vertex)
 {
-    if (!ai().level_graph().valid_vertex_position(point))
+    const CLevelGraph& graph = ai().level_graph();
+    for (const u32 vertex_id : graph.cell_vertices(point))
     {
-        return false;
-    }
-
-    CLevelGraph::CPosition vertex_pos = ai().level_graph().vertex_position(point);
-    CLevelGraph::CLevelVertex* B = ai().level_graph().vertices();
-    CLevelGraph::CLevelVertex* E = B + ai().level_graph().header().vertex_count();
-    CLevelGraph::CLevelVertex* I = std::lower_bound(B, E, vertex_pos.xz());
-
-    for (; (I != E) && ((*I).position().xz() == vertex_pos.xz()); ++I)
-    {
-        if (abs(ai().level_graph().vertex_plane_y(*I) - point.y) < 4.f)
+        if (!graph.spare(vertex_id) && _abs(graph.vertex_plane_y(vertex_id) - point.y) < 4.f)
         {
             if (out_vertex)
             {
-                *out_vertex = ai().level_graph().vertex_id(I);
+                *out_vertex = vertex_id;
             }
             return true;
         }

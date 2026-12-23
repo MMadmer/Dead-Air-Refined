@@ -383,14 +383,14 @@ bool CDetailPathManager::compute_path(STrajectoryPoint& _start, STrajectoryPoint
     xr_vector<STravelParamsIndex>::const_iterator E = start_params.end();
     for (; I != E; ++I)
     {
-        EDirectionType direction_type = eDirectionTypePP;
+        EDirectionType start_direction_type = eDirectionTypePP;
         start = _start;
         (STravelParams&)start = (*I);
         real_straight_line_index = straight_line_index;
         if (is_negative(start.linear_velocity))
         {
             real_straight_line_index = straight_line_index_negative;
-            direction_type = EDirectionType(direction_type | eDirectionTypeFN);
+            start_direction_type = EDirectionType(start_direction_type | eDirectionTypeFN);
             start.direction.mul(-1.f);
         }
         xr_vector<STravelParamsIndex>::const_iterator i = dest_params.begin();
@@ -400,6 +400,7 @@ bool CDetailPathManager::compute_path(STrajectoryPoint& _start, STrajectoryPoint
             dest = _dest;
             (STravelParams&)dest = (*i);
 
+            EDirectionType direction_type = start_direction_type;
             if (is_negative(dest.linear_velocity))
                 direction_type = EDirectionType(direction_type | eDirectionTypeSN);
 
@@ -753,39 +754,6 @@ void CDetailPathManager::postprocess_key_points(const xr_vector<u32>& level_path
         STravelPoint key_point1 =
             compute_better_key_point(m_key_points[i + 1], m_key_points[i], m_key_points[i - 1], true);
 
-        // XXX: check out what is this
-        {
-            u32 vertex_id = ai().level_graph().check_position_in_direction(
-                m_key_points[i - 1].vertex_id, m_key_points[i - 1].position, key_point0.position);
-            if (!ai().level_graph().valid_vertex_id(vertex_id))
-            {
-                vertex_id = vertex_id;
-            }
-        }
-        {
-            u32 vertex_id = ai().level_graph().check_position_in_direction(
-                m_key_points[i - 1].vertex_id, m_key_points[i - 1].position, key_point1.position);
-            if (!ai().level_graph().valid_vertex_id(vertex_id))
-            {
-                vertex_id = vertex_id;
-            }
-        }
-        {
-            u32 vertex_id = ai().level_graph().check_position_in_direction(
-                key_point0.vertex_id, key_point0.position, m_key_points[i + 1].position);
-            if (!ai().level_graph().valid_vertex_id(vertex_id))
-            {
-                vertex_id = vertex_id;
-            }
-        }
-        {
-            u32 vertex_id = ai().level_graph().check_position_in_direction(
-                key_point1.vertex_id, key_point1.position, m_key_points[i + 1].position);
-            if (!ai().level_graph().valid_vertex_id(vertex_id))
-            {
-                vertex_id = vertex_id;
-            }
-        }
         if (better_key_point(m_key_points[i - 1], m_key_points[i + 1], key_point0, key_point1))
             m_key_points[i] = key_point0;
         else

@@ -147,6 +147,7 @@ struct DaRtTargets
     // The world cache of the traced light (raytracing.md 3.15): cells of irradiance by position and facing, written by the
     // global illumination's pixels, read by the rays' off-screen hits; whether it holds anything yet.
     DaRtBuffer* gi_cache{};
+    gvk::UnorderedAccessView* gi_cache_uav{};
     bool gi_cache_clear{true};
     u32 gi_cache_epoch{};
     ref_shader s_puddle_req, s_water_req, s_water_req_b;
@@ -251,6 +252,9 @@ bool da_rt_sizes(const DaRtTriangles* geometry, u32 count, u32 flags, DaRtSizes&
 
 // Device-local, shader-writable buffers (scratch).
 DaRtBuffer* da_rt_buffer_create(u64 size, pcstr name);
+// The same with a view a pass binds as an output of its own (RWByteAddressBuffer: the atomics an address lacks); null, and
+// no view, on a failure.
+DaRtBuffer* da_rt_buffer_create(u64 size, gvk::UnorderedAccessView*& view);
 DaRtAddress da_rt_address(const DaRtBuffer* buffer);
 DaRtAccel* da_rt_accel_create(u64 size, bool top, pcstr name);
 DaRtAddress da_rt_address(const DaRtAccel* accel);

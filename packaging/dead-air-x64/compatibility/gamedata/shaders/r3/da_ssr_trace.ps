@@ -1,6 +1,7 @@
 #pragma hlsl 2021
 #include "common.h"
 #include "da_ssr.h"
+#include "da_sampling.h"
 
 // The screen-space mirror ray of one pixel of each 2x2 block (da_ssr.h): the colour the previous frame showed where
 // the ray meets this frame's depth, premultiplied by its confidence, and the distance to it (for the history's
@@ -16,18 +17,6 @@ struct ssr_out
 	float4 color	: SV_Target0;
 	float dist		: SV_Target1;
 };
-
-float da_ssr_ign(float2 p)
-{
-	return frac(52.9829189f * frac(dot(p, float2(0.06711056f, 0.00583715f))));
-}
-
-// Two numbers per pixel, a fresh pair every frame (an R2 sequence over the interleaved gradient noise).
-float2 da_ssr_noise2(uint2 pixel, uint frame)
-{
-	const float2 r2 = frac(float2(0.7548776662f, 0.5698402910f) * float(frame & 1023u));
-	return frac(float2(da_ssr_ign(float2(pixel)), da_ssr_ign(float2(pixel.yx) + 17.0f)) + r2);
-}
 
 // A direction inside the cone of tan_r round d.
 float3 da_ssr_cone_dir(float3 d, float tan_r, float2 u)
@@ -66,8 +55,9 @@ float da_ssr_exit(float p, float d)
 // The first surface the frame shows in the way of the view-space ray o + d t, t up to t_end: its uv (xy) and weight
 // (z, 0 = none). Uniform steps on the screen with 1/z linear along them (perspective-correct); a step that takes the
 // ray behind the frame's depth is bisected, and the crossing counts where the ray meets that surface within its
-// thickness: a ray passing well behind a post goes on (rt/rt_reflect.hlsli rf_march).
-float3 da_ssr_march(float3 o, float3 d, float t_end, float2 pixel)
+// thickness: a ray passing well behind a post goes on (rt/rt_reflect.hlsli rf_march). `offset`, in [0, 1), shifts the
+// strides: another one for every pixel and frame breaks their banding.
+float3 da_ssr_march(float3 o, float3 d, float t_end, float offset)
 {
 	// A ray coming toward the camera stops short of it: behind the camera the projection flips.
 	[flatten] if (d.z < 0.0f)
@@ -83,9 +73,8 @@ float3 da_ssr_march(float3 o, float3 d, float t_end, float2 pixel)
 		return 0.0f;
 	const uint steps = clamp(uint(pixels * 0.25f), 4u, max(uint(da_ssr_gloss.w), 4u));
 	const float ds = s_end / float(steps);
-	// Clear of the origin's own pixel; a per-pixel offset of the strides breaks their banding.
+	// Clear of the origin's own pixel.
 	const float s_first = 1.5f * s_end / pixels;
-	const float offset = da_ssr_ign(pixel + float2(da_ssr_frame.x * 5.588238f, 0.0f));
 	float s_prev = 0.0f;
 	bool front = true;
 	[loop] for (uint i = 0u; i < steps; ++i)
@@ -132,7 +121,7 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 #else
 	const float mtl = abs(s_position.Load(int3(pixel, 0)).w);
 #endif
-	[branch] if (da_ssr_skips(P.z, C.w, mtl))
+	[branch] if (da_ssr_skips(pixel, P.z, C.w, mtl))
 		return o;
 
 	const float3 n = normalize(N);
@@ -140,13 +129,15 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 	// A rough surface spreads its mirror image (the ray traced reflections' spread); a ray that would leave below the
 	// surface grazes it instead.
 	const float rough = 1.0f - C.w;
-	dir = da_ssr_cone_dir(dir, da_ssr_gloss.z * rough * rough, da_ssr_noise2(pixel, uint(da_ssr_frame.x)));
+	// (The block's four pixels are traced in turn: a pixel's visit is a fourth of the frames.)
+	const uint visit = uint(da_ssr_frame.x) >> 2;
+	dir = da_ssr_cone_dir(dir, da_ssr_gloss.z * rough * rough, da_sample2(pixel, visit, 0u, 1u, 0u));
 	const float rise = dot(dir, n);
 	[flatten] if (rise < 0.02f)
 		dir = normalize(dir + n * (0.02f - rise));
 
 	const float3 origin = P + n * (0.02f + 0.001f * P.z);
-	const float3 seen = da_ssr_march(origin, dir, DA_SSR_REACH, float2(pixel));
+	const float3 seen = da_ssr_march(origin, dir, DA_SSR_REACH, da_sample1(pixel, visit, 0u, 1u, 0u));
 	[branch] if (seen.z <= 0.0f)
 		return o;
 

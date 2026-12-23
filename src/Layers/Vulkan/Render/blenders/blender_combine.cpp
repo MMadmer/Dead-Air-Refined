@@ -60,6 +60,43 @@ void CBlender_sunshafts::Compile(CBlender_Compile& C)
     }
 }
 
+namespace
+{
+// What the final pass over the frame in image reads: one set with and without the edge filter and the distortion mask
+// (elements 1-4 of both classes).
+void end_display_pass(CBlender_Compile& C, pcstr image, pcstr distort)
+{
+    C.r_dx11Texture("s_position", r2_RT_P);
+    C.r_dx11Texture("s_normal", r2_RT_N);
+    C.r_dx11Texture("s_image", image);
+    C.r_dx11Texture("s_bloom", r2_RT_bloom1);
+    C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
+    C.r_dx11Texture("s_da_lexp", da_lexp_rt);
+    C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
+    C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
+    C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
+    C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
+    C.r_dx11Texture("s_distort", distort);
+    C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
+    C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
+    C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
+    C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
+    // The medium pass puts the sun's caustic on the bed while the eye is under water: the
+    // field for the depth under the surface, the ripple pair and the surface's own detail
+    // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
+    C.r_dx11Texture("s_water_field", r2_RT_water_field);
+    C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
+    // The water standing on the visor.
+    C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
+    C.r_dx11Texture("s_water_nmap", "water\\water_normal");
+    C.r_dx11Texture("s_blue_noise", r2_blue_noise);
+    C.r_dx11Sampler("smp_linear");
+    C.r_dx11Sampler("smp_nofilter");
+    C.r_dx11Sampler("smp_rtlinear");
+    C.r_End();
+}
+} // namespace
+
 CBlender_combine::CBlender_combine() { description.CLS = 0; }
 CBlender_combine::CBlender_combine(pcstr image) : m_image(image) { description.CLS = 0; }
 CBlender_combine::~CBlender_combine() {}
@@ -99,139 +136,21 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
         break;
-    case 1: // aa-edge-detection + AA :)
+    case 1: // edge filter
         C.r_Pass("stub_notransform_aa_AA", "combine_2_AA", FALSE, FALSE, FALSE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", m_image);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, m_image, r2_RT_generic1);
         break;
-    case 2: // non-AA
-        //	Can use simpler VS (need only Tex0)
+    case 2:
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA", FALSE, FALSE, FALSE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", m_image);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, m_image, r2_RT_generic1);
         break;
-    case 3: // aa-edge-detection + AA :) + DISTORTION
+    case 3: // edge filter, distortion
         C.r_Pass("stub_notransform_aa_AA", "combine_2_AA_D", FALSE, FALSE, FALSE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", m_image);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, m_image, r2_RT_generic1);
         break;
-    case 4: // non-AA + DISTORTION
-        //	Can use simpler VS (need only Tex0)
+    case 4: // distortion
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA_D", FALSE, FALSE, FALSE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", m_image);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, m_image, r2_RT_generic1);
         break;
     case 5: // post-processing
         break;
@@ -279,139 +198,21 @@ void CBlender_combine_msaa::Compile(CBlender_Compile& C)
         C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
         break;
-    case 1: // aa-edge-detection + AA :)
+    case 1: // edge filter
         C.r_Pass("stub_notransform_aa_AA", "combine_2_AA", FALSE, FALSE, FALSE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1_r);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
         break;
-    case 2: // non-AA
-        //	Can use simpler VS (need only Tex0)
+    case 2:
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA", FALSE, FALSE, TRUE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1_r);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
         break;
-    case 3: // aa-edge-detection + AA :) + DISTORTION
+    case 3: // edge filter, distortion
         C.r_Pass("stub_notransform_aa_AA", "combine_2_AA_D", FALSE, FALSE, FALSE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1_r);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
         break;
-    case 4: // non-AA + DISTORTION
-        //	Can use simpler VS (need only Tex0)
+    case 4: // distortion
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA_D", FALSE, FALSE, TRUE);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_image", r2_RT_generic0);
-        C.r_dx11Texture("s_bloom", r2_RT_bloom1);
-        C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
-        C.r_dx11Texture("s_da_lexp", da_lexp_rt);
-        C.r_dx11Texture("s_da_lexp_mean", da_lexp_mean_rt);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
-        C.r_dx11Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
-        C.r_dx11Texture("s_distort", r2_RT_generic1_r);
-        C.r_dx11Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-        C.r_dx11Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-        C.r_dx11Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-        C.r_dx11Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
-        // The medium pass puts the sun's caustic on the bed while the eye is under water: the
-        // field for the depth under the surface, the ripple pair and the surface's own detail
-        // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
-        // The water standing on the visor. In every element, including the MSAA ones: the
-        // effect was bound into one of the four and died whenever any of the other three ran.
-        C.r_dx11Texture("s_visor", r2_RT_visor_drops "0");
-        C.r_dx11Texture("s_water_nmap", "water\\water_normal");
-        C.r_dx11Sampler("smp_linear");
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
+        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
         break;
     case 5: // post-processing
         break;

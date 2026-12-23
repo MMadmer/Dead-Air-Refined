@@ -285,7 +285,7 @@ A vertex stands on the snow base raised by the current depth, and only where geo
   design, and cut there a crate's or a stump's edge tore the grid into a ragged hole. Tree trunks and branches
   (`[snow_bake] trunk`) and the `skip` materials are no snow base: the snow lies on the ground round a trunk,
   never on a sheet stretched over its collision.
-- **Frozen water**: where water whose ice (`da_snow_ice.h`, the rule `water.ps` and `CEnvironment::ice_at`
+- **Frozen water**: where water whose ice (`da_snow_ice.h`, the rule `water.ps` and `env::WaterMap::IceAt`
   share) is past half its cover lies under a vertex, the grid is a sheet on the water surface raised by the
   snow on the ice, or by `0.04 m + 3 depth steps` over bare ice (the water mesh bobs by 1/30 m), and the
   deferred light shades the ice like the ground. Across the shore nothing switches per vertex: the base and
@@ -410,10 +410,10 @@ target cannot be read while written). Per pixel:
 
 - **Skipped**: foliage codes 27-30 (blades carry their own snow), the first-person view, the lake bed (a pixel
   more than 3 cm under the water surface of the window). The first-person view is told apart by the hardware
-  depth, as the local lights do (`da_hud_light.h`): the HUD is rasterised into the top slice of the depth range
-  (`r2_hud_depth_limit`), and the layer reads a copy of the depth (`$user$depth_copy`, taken right before it,
-  since the depth stays bound for the stencil test). Under MSAA there is no single-sampled copy: everything
-  nearer than 1 m (the longest first-person item) is skipped.
+  depth, as every pass after the G-buffer does (`da_first_person.h`): the HUD is rasterised into the top slice
+  of the depth range (`r2_hud_depth_limit`), and the passes read a copy of the depth (`$user$depth_copy`, taken once
+  the G-buffer is finished, since the depth stays bound for the stencil test). Under MSAA there is no copy:
+  everything nearer than 1.1 m (the longest first-person item) counts as it.
 - **The ice sheet**: a grid pixel where the pond's continuous share (`da_sn_pond`, the grid's own) passes one
   half is bare ice under the season's snow on it (below), flat as the ice whatever the triangle did. The bank's
   own snow runs on over the ice and thins out by three quarters of the share, wet as the bank's (snow on
@@ -533,7 +533,7 @@ is lit as a stock glossy material, the snow on it as code 31.
 ## Yellow snow
 
 Where a man or a dog relieved himself: rarely, and never amid the houses. At level load (`stains_build`, da_snow.cpp)
-one tree or stump in twenty in the open (`Environment::wind_veg_trees`, fewer than 60 overhang texels in the 41 x 41 m
+one tree or stump in twenty in the open (`CEnvironment::level_trees`, fewer than 60 overhang texels in the 41 x 41 m
 round it) gets a stain 0.35-0.9 m off its root; one in a hundred of the 4 m cells along a static object's foot and one
 in two hundred along a building's (on the outskirts: fewer than 250 overhang texels round it) get one 0.25-0.65 m off
 it; stains stand at least 6 m apart (escape: about 150). They go to the GPU by 8 m cells (`$user$da_snow_stain_cells`,

@@ -55,10 +55,16 @@ public:
 
 protected:
     // %c[255,255,255,255]
-    u32 GetColorFromText(const xr_string& str) const;
+    // Nothing: the text's own.
+    std::optional<u32> GetColorFromText(const xr_string& str) const;
     float GetVIndentByAlign();
-    xr_string CutFirstColoredTextEntry(u32& color, xr_string& text) const;
-    CUILine ParseTextToColoredLine(const std::string_view& str);
+    CUISubLine CutFirstColoredTextEntry(xr_string& text) const;
+    CUILine ParseTextToColoredLine(const std::string_view& str) const;
+    void BreakByWords(CUILine& line);
+    void BreakByCharacters(CUILine& line, bool new_lines);
+    // How many pixels of the font fit into the width of the window.
+    float RoomInPixels() const;
+    const CTextRun& SimpleRun();
 
 protected:
     enum : u8
@@ -69,7 +75,8 @@ protected:
         flColoringMode = (1 << 3),
         flCutWordsMode = (1 << 4),
         flRecognizeNewLine = (1 << 5),
-        flEllipsis = (1 << 6)
+        flEllipsis = (1 << 6),
+        flNeedRefit = (1 << 7) // to be parsed again if the width is another one than it was parsed for
     };
 
     Flags8 uFlags{};
@@ -78,6 +85,9 @@ protected:
     u32 m_dwTextColor{ 0xffffffff };
 
     xr_vector<CUILine> m_lines; // parsed text
+    float m_parsed_width{};
+    CTextRun m_run; // what the simple mode draws
+    float m_run_room{};
     shared_str m_text{ "" };
     CGameFont* m_pFont{};
 };

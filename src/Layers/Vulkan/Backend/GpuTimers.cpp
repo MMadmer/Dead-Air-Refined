@@ -101,7 +101,7 @@ constexpr slot_info g_slots[] = {
     { "froxels", CGpuTimers::Sun },
     { "sun_mm", CGpuTimers::Sun },
     { "emissive", CGpuTimers::Frame },
-    { "hud_depth", CGpuTimers::Lights },
+    { "depth_copy", CGpuTimers::Frame },
     { "fog", CGpuTimers::Lights },
     { "clear", CGpuTimers::Combine },
     { "combine1", CGpuTimers::Combine },

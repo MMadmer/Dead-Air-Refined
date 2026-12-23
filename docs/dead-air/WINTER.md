@@ -134,7 +134,7 @@ Everything the rain drives follows the liquid share:
 | System | Rule |
 |---|---|
 | rain rate, fog | `rain_rate_mmh = 25 d^1.5 liquid`; snow thickens the haze: `ext += 2.5 S^0.7` (S mm/h w.e.) |
-| published wetness | `GetCurrentWetness()` = authored wetness x liquid (the wet look, the rain map); `GetCurrentSnowFactor()` = max(authored, snow rate) |
+| published wetness | `env::frame().weather`: `wetness` = authored wetness x liquid (the wet look, the rain map); `snow` = max(authored, snow rate) |
 | rain sheet | each item is born a drop or a flake by the liquid share |
 | rain bed sound | x liquid (snowfall is silent) |
 | visor | (liquid + 0.3 snow) x sky cover |
@@ -159,12 +159,12 @@ rain and snow rates on the same `r__rain_quality` ladder.
 
 With the climate on (WEATHER.md) the ice keys below are the climate's - the cover closes over with the thickness
 the frosts grew - and the ice carries a man where it is thick enough, cracks and gives way where it is not, and holes
-(WEATHER.md, ice); with it off, the season keys and the ice is visual only (decision D7). `CEnvironment::ice_at(p)`,
+(WEATHER.md, ice); with it off, the season keys and the ice is visual only (decision D7). `env::WaterMap::IceAt(p)`,
 `water.ps` and the snow passes share one rule
 (`shaders/r3/da_snow_ice.h`): the season's ice keys (`[ice_keys]`: still and running water), a front that grows
 from the banks (`key x 38 m` on still water, `key x 40 m` on running water: both close over at key 1, and the
 running key lags, so a channel keeps an open lane while its ice is young), ragged by a 20 m noise. Running water is told from standing water at load
-(`CEnvironment::water_class`: connected sheets of the water field narrower than 60 m and at least six widths
+(`env::WaterMap::flow`: connected sheets of the water field narrower than 60 m and at least six widths
 long). Water the field does not carry (the marsh's radiation water) takes the still key, patchy while partial.
 Water is frozen from half its ice cover on, as gameplay takes it; the outer half of the cover is the front
 where the ice thins into open water.
@@ -272,7 +272,7 @@ on the snow the shells lay on the roofs as well (SNOW.md, the roof map).
 - `da_snow_walkable(top, walk)`: whether the AI walks a top (the cover rule).
 - `da_snow_texel_depth(field, i, S, Mc)`: the depth formula of one texel.
 - `da_snow_targets()`: the class targets with the winter pins (what the bake calibrates against).
-- `CEnvironment::ice_at(p)`, `CEnvironment::water_class`.
+- `env::WaterMap::IceAt(p)`, `env::WaterMap::flow`.
 
 ## QA
 

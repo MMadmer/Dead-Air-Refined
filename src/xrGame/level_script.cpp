@@ -101,17 +101,17 @@ CScriptGameObject* get_object_by_id(u16 id)
     return pGameObject->lua_game_object();
 }
 
-LPCSTR get_weather() { return g_pGamePersistent->Environment().GetWeather().c_str(); }
+LPCSTR get_weather() { return g_pGamePersistent->Environment().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
 {
     if (!Device.editor_mode())
-        g_pGamePersistent->Environment().SetWeather(weather_name, forced);
+        g_pGamePersistent->Environment().weather.SetCycle(weather_name, forced);
 }
 
 bool set_weather_fx(pcstr const weather_name)
 {
     if (!Device.editor_mode())
-        return g_pGamePersistent->Environment().SetWeatherFX(weather_name);
+        return g_pGamePersistent->Environment().weather.PlayEffect(weather_name);
 
     return false;
 }
@@ -119,14 +119,14 @@ bool set_weather_fx(pcstr const weather_name)
 bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 {
     if (!Device.editor_mode())
-        return g_pGamePersistent->Environment().StartWeatherFXFromTime(weather_name, time);
+        return g_pGamePersistent->Environment().weather.PlayEffectFrom(weather_name, time);
 
     return false;
 }
 
-bool is_wfx_playing() { return (g_pGamePersistent->Environment().IsWFXPlaying()); }
-float get_wfx_time() { return (g_pGamePersistent->Environment().wfx_time); }
-void stop_weather_fx() { g_pGamePersistent->Environment().StopWFX(); }
+bool is_wfx_playing() { return g_pGamePersistent->Environment().weather.EffectPlays(); }
+float get_wfx_time() { return g_pGamePersistent->Environment().weather.EffectTimeLeft(); }
+void stop_weather_fx() { g_pGamePersistent->Environment().weather.StopEffect(); }
 void set_time_factor(const float time_factor)
 {
     if (Device.editor_mode())
@@ -179,7 +179,7 @@ void change_game_time(u32 days, u32 hours, u32 mins)
         u32 value = days * 86400 + hours * 3600 + mins * 60;
         float fValue = static_cast<float>(value);
         value *= 1000; // msec
-        g_pGamePersistent->Environment().ChangeGameTime(fValue);
+        g_pGamePersistent->Environment().weather.Skip(fValue);
         Level().Server->GetGameState()->alife().time_manager().change_game_time(value);
     }
 }
@@ -198,14 +198,14 @@ float low_cover_in_direction(u32 level_vertex_id, const Fvector& direction)
     return (ai().level_graph().low_cover_in_direction(y, level_vertex_id));
 }
 
-float rain_factor() { return (g_pGamePersistent->Environment().CurrentEnv.rain_density); }
+float rain_factor() { return env::frame().weather.rain_density; }
 float get_rain_volume() { return g_pGamePersistent->Environment().GetRainVolume(); }
 // The rain arriving at the head - density times sky cover - with none of the daylight term
 // get_rain_volume carries. That one is a sound level tuned for scripts that turn it into
 // radiation and campfire dousing, and it dies at night on purpose; a thing the rain physically
 // wets wants this one.
 float get_rain_exposure() { return g_pGamePersistent->Environment().GetRainExposure(); }
-float get_season_k() { return g_pGamePersistent->Environment().GetSeason(); }
+float get_season_k() { return g_pGamePersistent->Environment().season; }
 void set_season_k(float value) { g_pGamePersistent->Environment().SetSeason(value); }
 // The time of year the world shows (r__season, docs/dead-air/SEASONS.md): the day of a 365-day year,
 // 0 = 1 January 00:00, continuous; and the choice, 0 = the computer's calendar, 1..12 = a month, 13 = the game's.
@@ -222,13 +222,13 @@ pcstr climate_state_save() { return da_climate_state_save(); }
 bool climate_state_load(pcstr text) { return da_climate_state_load(text); }
 // The air temperature here and now (C), the open snowpack (m) and the ice of standing water (m); the wind is
 // level.environment():wind_speed().
-float air_temperature() { return da_precip().air_temp; }
+float air_temperature() { return env::frame().precipitation.air_temp; }
 // The hour of the sky (0..24): the level's clock on the day the weather cycles were drawn for (sunrise 6:15, sunset
 // 19:55), so a winter's 17:00 is already its dusk; what "day" and "night" mean to anything that looks at the light.
-float sky_hours() { return g_pGamePersistent->Environment().GetGameTime() / 3600.f; }
+float sky_hours() { return env::frame().weather.clock / 3600.f; }
 float snow_depth() { return da_climate_outdoors() ? da_climate_state().depth : 0.f; }
 float ice_thickness() { return da_climate_outdoors() ? da_climate_state().ice[0] : 0.f; }
-float snow_factor() { return g_pGamePersistent->Environment().GetSnowFactor(); }
+float snow_factor() { return env::frame().weather.snow; }
 u32 vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distance)
 {
     direction.normalize_safe();
@@ -389,15 +389,15 @@ void remove_calls_for_object(const luabind::object& lua_object)
 }
 
 CEnvironment* environment() { return (g_pGamePersistent->pEnvironment); }
-CEnvDescriptor* current_environment(CEnvironment* self) { return &self->CurrentEnv; }
+CEnvDescriptor* current_environment(CEnvironment* self) { return &self->weather.now; }
 
 // ---- The wind service, for scripts. ---------------------------------------------------------
 // Everything a mod might want to ask or do: the mean speed and heading, the local wind at a
 // point (gust field, eddies, height profile, blast rings), how exposed a point is, and two
 // ways to push on it - a blast ring (an explosion the engine did not see) and a freeze for
 // screenshots. Speeds are m/s, headings radians (0 = +Z, clockwise from above).
-float env_wind_speed(CEnvironment* self) { return self->WindSpeedMs(); }
-float env_wind_direction(CEnvironment* self) { return self->eff_wind_dir; }
+float env_wind_speed(CEnvironment*) { return env::frame().wind.SpeedMs(); }
+float env_wind_direction(CEnvironment*) { return env::frame().wind.dir; }
 
 // Input actions from script: press, hold (every frame, the way a held key arrives) and release
 // an action of xr_level_controller.h by id, or look an id up by its binding name. The QA probes
@@ -419,22 +419,22 @@ void level_release_action(int action)
         a->IR_OnKeyboardRelease(action);
 }
 int level_action_id(pcstr name) { return int(ActionNameToId(name, true)); }
-float env_wind_gust(CEnvironment* self) { return self->eff_wind_gust; }
-Fvector env_wind_at(CEnvironment* self, const Fvector& pos) { return self->WindAt(pos, 1.5f); }
-Fvector env_wind_at_height(CEnvironment* self, const Fvector& pos, float height)
+float env_wind_gust(CEnvironment*) { return env::frame().wind.gust; }
+Fvector env_wind_at(CEnvironment*, const Fvector& pos) { return env::frame().wind.At(pos, 1.5f); }
+Fvector env_wind_at_height(CEnvironment*, const Fvector& pos, float height)
 {
-    return self->WindAt(pos, height);
+    return env::frame().wind.At(pos, height);
 }
-float env_wind_exposure(CEnvironment* self, const Fvector& pos) { return self->WindExposure(pos); }
+float env_wind_exposure(CEnvironment*, const Fvector& pos) { return env::frame().wind.Exposure(pos); }
 void env_wind_blast(CEnvironment* self, const Fvector& pos, float radius, float strength)
 {
-    self->wind_motor_impulse(pos, radius, strength);
+    self->wind.Impulse(pos, radius, strength);
 }
 void env_wind_press(CEnvironment* self, const Fvector& pos, float radius, float strength)
 {
-    self->wind_motor_press(pos, radius, strength);
+    self->wind.Press(pos, radius, strength);
 }
-void env_wind_freeze(CEnvironment* self, bool freeze) { self->eff_wind_freeze = freeze ? 1 : 0; }
+void env_wind_freeze(CEnvironment*, bool freeze) { env::wind_settings.frozen = freeze; }
 extern bool g_bDisableAllInput;
 extern bool g_bDisableAllActions;
 void disable_input()
@@ -807,7 +807,7 @@ static void iterate_objects(xr_vector<ISpatial*>& found, const luabind::functor<
 void iterate_objects_in_sphere(const Fvector& center, float radius, luabind::functor<bool> functor)
 {
     xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, u32(-1), center, radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(found, u32(-1), center, radius);
     iterate_objects(found, functor);
 }
 
@@ -815,7 +815,7 @@ void iterate_objects_in_sphere(const Fvector& center, float radius, luabind::fun
 void iterate_objects_in_box(const Fvector& center, const Fvector& half_size, luabind::functor<bool> functor)
 {
     xr_vector<ISpatial*> found;
-    g_pGamePersistent->SpatialSpace.q_box(found, 0, u32(-1), center, half_size);
+    g_pGamePersistent->SpatialSpace.q_box(found, u32(-1), center, half_size);
     iterate_objects(found, functor);
 }
 

@@ -101,13 +101,10 @@ CMainMenu::CMainMenu()
 
     g_btnHint = xr_new<CUIButtonHint>();
     g_statHint = xr_new<CUIButtonHint>();
-
-    Device.seqFrame.Add(this, REG_PRIORITY_LOW - 1000);
 }
 
 CMainMenu::~CMainMenu()
 {
-    Device.seqFrame.Remove(this);
     XmsMenuWorld::Hide();
 
     UpdateService::Shutdown();
@@ -177,14 +174,14 @@ void CMainMenu::Activate(bool bActivate)
         g_da_ui_shader.opened = da_media_time();
         if (g_pGameLevel)
         {
-            Device.seqFrame.Remove(g_pGameLevel);
+            g_pGameLevel->SetUpdates(false);
             // The level stays drawn for the next frame, the menu not yet: that frame becomes the render
             // target of the game under the menu, $user$game_frame.
             m_Flags.set(flFrameCapture, TRUE);
             m_frameCaptureFrame = Device.dwFrame;
             GEnv.Render->CaptureMenuFrame();
         };
-        Device.seqRender.Add(this, 4); // 1-console 2-cursor 3-tutorial
+        Device.overlays.Add(this, CRenderDevice::OverlayMenu);
 
     }
     else
@@ -194,10 +191,10 @@ void CMainMenu::Activate(bool bActivate)
         m_Flags.set(flNeedChangeCapture, TRUE);
         // closed before its frame was taken: the level is still drawn and is added again below
         if (m_Flags.test(flFrameCapture) && g_pGameLevel)
-            Device.seqRender.Remove(g_pGameLevel);
+            g_pGameLevel->SetDrawn(false);
         m_Flags.set(flFrameCapture, FALSE);
 
-        Device.seqRender.Remove(this);
+        Device.overlays.Remove(this);
         ForgetScreen();
 
         const bool show = Console->bVisible;
@@ -218,8 +215,8 @@ void CMainMenu::Activate(bool bActivate)
         CleanInternals();
         if (g_pGameLevel)
         {
-            Device.seqFrame.Add(g_pGameLevel);
-            Device.seqRender.Add(g_pGameLevel);
+            g_pGameLevel->SetUpdates(true);
+            g_pGameLevel->SetDrawn(true);
         };
         if (m_Flags.test(flRestoreConsole))
             Console->Show();
@@ -254,7 +251,7 @@ void CMainMenu::Activate(bool bActivate)
         {
             m_Flags.set(flNeedVidRestart, FALSE);
 #ifdef NDEBUG
-            Device.Reset();
+            Device.Reset("the menu's options");
 #else
             Device.PreCache(20, false);
 #endif
@@ -604,7 +601,7 @@ void CMainMenu::OnRenderPPUI_PP()
     UI().pp_stop();
     StartupProfileMenuRendered();
 }
-// pureFrame
+
 void CMainMenu::OnFrame()
 {
     if (m_Flags.test(flNeedChangeCapture))
@@ -633,8 +630,8 @@ void CMainMenu::OnFrame()
 
         if (g_pGameLevel && m_Flags.test(flActive))
         {
-            Device.seqFrame.Remove(g_pGameLevel);
-            Device.seqRender.Remove(g_pGameLevel);
+            g_pGameLevel->SetUpdates(false);
+            g_pGameLevel->SetDrawn(false);
         };
 
         if (m_Flags.test(flRestoreConsole))
@@ -648,7 +645,7 @@ void CMainMenu::OnFrame()
         // (a save's screenshot asked for meanwhile still needs the level: its own end takes it away)
         if (g_pGameLevel && m_Flags.test(flActive) && !m_Flags.test(flGameSaveScreenshot))
         {
-            Device.seqRender.Remove(g_pGameLevel);
+            g_pGameLevel->SetDrawn(false);
             CCameraManager::ResetPP();
         }
     }
@@ -696,10 +693,10 @@ void CMainMenu::Screenshot(IRender::ScreenshotMode mode, LPCSTR name)
         xr_strcpy(m_screenshot_name, name);
         if (g_pGameLevel && m_Flags.test(flActive))
         {
-            Device.seqFrame.Add(g_pGameLevel);
+            g_pGameLevel->SetUpdates(true);
             // (the frame for $user$game_frame still has it drawn)
             if (!m_Flags.test(flFrameCapture))
-                Device.seqRender.Add(g_pGameLevel);
+                g_pGameLevel->SetDrawn(true);
         };
         m_screenshotFrame = Device.dwFrame + 1;
         m_Flags.set(flRestoreConsole, Console->bVisible);

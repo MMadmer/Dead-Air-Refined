@@ -11,7 +11,6 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_group_registry.h"
-#include "relation_registry.h"
 #include "alife_time_manager.h"
 #include "alife_graph_registry.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -44,7 +43,6 @@ void CSE_ALifeMonsterAbstract::on_register()
 void CSE_ALifeMonsterAbstract::on_unregister()
 {
     inherited1::on_unregister();
-    RELATION_REGISTRY().ClearRelations(ID);
     brain().on_unregister();
     if (m_group_id != 0xffff)
         ai().alife().groups().object(m_group_id).unregister_member(ID);
