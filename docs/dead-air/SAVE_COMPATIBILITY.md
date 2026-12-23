@@ -394,7 +394,9 @@ the middle of a frame (`M_SAVE_GAME`) gets it at the start of the next one.
   the Lua machine rests. An object whose `STATE_Write` or `can_save` a script really overrides, and one that is a
   module's or carries a module's data, follows on the game thread in the order of the save. A Lua override that only
   forwards to the C++ class is none (`ScriptMethod`, `LUA_RUNTIME.md`). `.scop` holds the bytes that one thread writing
-  one object after another makes; `src/tests/world_records_tests.cpp` holds them to the released engine's.
+  one object after another makes. The suites of `GrizzlyTests` hold all of it: `world_records` the bytes of the objects
+  to the released engine's, `saved_objects` the records and components of `.scov`, `save_script` the storage of the
+  scripts, `script_method` what is called an override.
 - **What is copied by the writer**: the order of the objects' records, the loaded save's unknown chunks (an immutable
   shared list) and the edits of a voxel terrain (an immutable field) are taken by reference and turned into bytes on the
   background writer, with the compression, the container's merge, the checksums, the files and the commit.
