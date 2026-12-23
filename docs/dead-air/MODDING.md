@@ -1308,6 +1308,20 @@ end
 
 The ground changes at once, the grass, the snow, the AI map and what lay on it follow, and the save keeps it.
 
+### A module's own font
+
+A section of `fonts.ltx` takes a TrueType font of the module (`gamedata\fonts\<name>.ttf`) in place of its bitmap,
+sharp at every size and with every character the font has:
+
+```ini
+[ui_font_graffiti22_russian]
+face = my_mod_stencil      ; gamedata\fonts\my_mod_stencil.ttf
+face_size = 12             ; an em in units of the 768-line interface; without it a line is as high as the bitmap's
+```
+
+as lines of the module's `.ltxp`. `FONTS.md`, "A module's own font", says what the game reads of a font and how texts
+are encoded. A game that takes one states `font-faces`. Bitmap fonts (`ui\<name>.dds` with `.ini`) stay what they were.
+
 ### Console commands
 
 A module can add console commands of its own: a status line for the player, a switch for its
