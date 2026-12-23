@@ -140,8 +140,7 @@ struct ControllerState
 class IInputReceiver;
 
 class CInput
-    : public pureFrame,
-      public pureAppActivate,
+    : public pureAppActivate,
       public pureAppDeactivate
 {
 public:
@@ -224,7 +223,7 @@ private:
     void UpdateRumble();
     void ReleaseGamepad(SDL_Gamepad* pad);
 
-    MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
+    CallList<pureKeyMapChanged> seqKeyMapChanged;
 
     int textInputCounter{};
 
@@ -263,13 +262,13 @@ public:
     void DisableTextInput();
     bool IsTextInputEnabled() const;
 
-    void RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher, int priority = REG_PRIORITY_NORMAL);
+    void RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher);
     void RemoveKeyMapChangeWatcher(pureKeyMapChanged* watcher);
 
     CInput(const bool exclusive = true);
     ~CInput();
 
-    void OnFrame() override;
+    void OnFrame();
     void OnAppActivate() override;
     void OnAppDeactivate() override;
 

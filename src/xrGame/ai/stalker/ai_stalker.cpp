@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "ai_stalker.h"
+#include "frame_systems.h"
 #include "ai/ai_monsters_misc.h"
 #include "Weapon.h"
 #include "Hit.h"
@@ -625,9 +626,9 @@ void CAI_Stalker::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     // XXX: task scheduler
-    Device.remove_from_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this));
+    GameFrame::creatures.cancel<&CAI_Stalker::update_object_handler>(this);
 
-    VERIFY(!Device.in_seq_parallel(MakeDelegate<&CAI_Stalker::update_object_handler>(this)));
+    VERIFY(!GameFrame::creatures.holds<&CAI_Stalker::update_object_handler>(this));
 
     xr_delete(m_ce_close);
     xr_delete(m_ce_far);
@@ -758,10 +759,8 @@ void CAI_Stalker::UpdateCL()
         da_ai_update_cl(*this);
         if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
-            // XXX: task scheduler
-            const auto handler = MakeDelegate<&CAI_Stalker::update_object_handler>(this);
-            VERIFY(!Device.in_seq_parallel(handler));
-            Device.add_to_seq_parallel(handler, this);
+            VERIFY(!GameFrame::creatures.holds<&CAI_Stalker::update_object_handler>(this));
+            GameFrame::creatures.add<&CAI_Stalker::update_object_handler>(this, this);
         }
         else
         {
@@ -860,7 +859,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 //		bool			check = !!memory().enemy().selected();
         // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
         if (g_mt_config.test(mtAiVision))
-            Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
         else
         {
             START_PROFILE("stalker/schedule_update/vision")

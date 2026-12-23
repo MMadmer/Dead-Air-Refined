@@ -9,6 +9,7 @@
 #pragma once
 
 #include "movement_manager.h"
+#include "frame_systems.h"
 #include "level_path_manager.h"
 #include "detail_path_builder.h"
 
@@ -89,8 +90,7 @@ public:
         if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
             return;
 
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CLevelPathBuilder::process>(this), &m_object->object());
+        GameFrame::creatures.add<&CLevelPathBuilder::process>(this, &m_object->object());
     }
 
     void process_impl()
@@ -146,6 +146,6 @@ public:
         m_consecutive_fails = 0;
         m_fail_backoff_end = 0;
 
-        Device.remove_from_seq_parallel(MakeDelegate<&CLevelPathBuilder::process>(this));
+        GameFrame::creatures.cancel<&CLevelPathBuilder::process>(this);
     }
 };

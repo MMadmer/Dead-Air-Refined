@@ -128,12 +128,12 @@ private:
 public:
     void Register() override
     {
-        Device.seqRender.Add(this, REG_PRIORITY_LOW - 100);
+        Device.overlays.Add(this, CRenderDevice::OverlayDebugLines);
     }
 
     void Unregister() override
     {
-        Device.seqRender.Remove(this);
+        Device.overlays.Remove(this);
     }
 
     void OnRender() override

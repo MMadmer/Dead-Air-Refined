@@ -68,8 +68,7 @@ CInput::CInput(const bool exclusive)
     SDL_SetHint(SDL_HINT_WINDOWS_CLOSE_ON_ALT_F4, "0"); // We need to handle it manually
 
     Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this, REG_PRIORITY_HIGH);
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH);
+    Device.seqAppDeactivate.Add(this);
 
     for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i)
         mouseCursors[i] = SDL_CreateSystemCursor(static_cast<SDL_SystemCursor>(i));
@@ -99,7 +98,6 @@ CInput::~CInput()
     }
     lastCursor = nullptr;
 
-    Device.seqFrame.Remove(this);
     Device.seqAppDeactivate.Remove(this);
     Device.seqAppActivate.Remove(this);
 }
@@ -748,9 +746,9 @@ bool CInput::IsTextInputEnabled() const
     return textInputCounter > 0;
 }
 
-void CInput::RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher, int priority /*= REG_PRIORITY_NORMAL*/)
+void CInput::RegisterKeyMapChangeWatcher(pureKeyMapChanged* watcher)
 {
-    seqKeyMapChanged.Add(watcher, priority);
+    seqKeyMapChanged.Add(watcher);
 }
 
 void CInput::RemoveKeyMapChangeWatcher(pureKeyMapChanged* watcher)
