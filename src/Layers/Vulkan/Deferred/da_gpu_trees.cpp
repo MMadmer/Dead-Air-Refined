@@ -1413,7 +1413,7 @@ void draw_view(CBackend& cmd_list, ContextData& ctx, u32& draws, u32& records)
                 cmd_list.SRVSManager.SetVSResource(kSlotRoot, g_gd.root_srv);
             }
             cmd_list.set_Geometry(group.geometry);
-            cmd_list.set_InstanceStream(ctx.refs, sizeof(u32));
+            cmd_list.set_SecondStream(ctx.refs, sizeof(u32));
             cmd_list.RenderIndirect(ctx.args, group.first_bin * kArgsStride, group.bin_count);
             ++draws;
             records += group.bin_count;
@@ -1421,7 +1421,7 @@ void draw_view(CBackend& cmd_list, ContextData& ctx, u32& draws, u32& records)
     }
     if (current != kNone)
     {
-        cmd_list.set_InstanceStream(nullptr, 0);
+        cmd_list.set_SecondStream(nullptr, 0);
         cmd_list.SRVSManager.SetVSResource(kSlotInst, nullptr);
         cmd_list.SRVSManager.SetVSResource(kSlotRoot, nullptr);
     }
@@ -1722,12 +1722,12 @@ bool da_gpu_trees_draw_pass(CBackend& cmd_list, SPass* pass, R_dsgraph::mapNorma
     for (const auto& [g, count] : ctx.group_records)
     {
         cmd_list.set_Geometry(g_gd.groups[g].geometry);
-        cmd_list.set_InstanceStream(ctx.refs_stream.buffer, sizeof(u32));
+        cmd_list.set_SecondStream(ctx.refs_stream.buffer, sizeof(u32));
         cmd_list.RenderIndirect(ctx.args_stream.buffer, offset, count);
         offset += count * kArgsStride;
     }
     const u32 draws = u32(ctx.group_records.size());
-    cmd_list.set_InstanceStream(nullptr, 0);
+    cmd_list.set_SecondStream(nullptr, 0);
     cmd_list.SRVSManager.SetVSResource(kSlotInst, nullptr);
     cmd_list.SRVSManager.SetVSResource(kSlotRoot, nullptr);
 

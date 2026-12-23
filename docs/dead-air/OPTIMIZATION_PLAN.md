@@ -593,7 +593,7 @@ old and new builds alternated on one save measure the same (50.17 against 50.19 
 - **The grass's compute groups** and **the ray tracing's moving objects** are built on workers from `Calculate`.
 - **The main view's moving objects** record on deferred contexts from 64 draws up, split by object (a model's parts
   share its previous pose). Under that the lists cost more than they save: 30 draws took the game thread 0.4 ms instead
-  of 0.2 ms. Particles and software skinning stay on the immediate context, they map the shared vertex stream.
+  of 0.2 ms. Particles stay on the immediate context, they map the shared vertex stream.
   `r__mt_dynamic 0` is the switch. The context pool grew to twelve for it.
 - **The task manager** wakes a worker only when one sleeps (`SetEvent` was a system call per task) and pauses in its
   spin.

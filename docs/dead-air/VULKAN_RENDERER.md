@@ -256,12 +256,12 @@ by pixel position convert through `tc * pos_decompression_params2.xy`.
 - Names (`shaders/r3/da_velocity.h`): the VS fills `hpos_cur`/`hpos_prev` (TEXCOORD7/8 of the `v2p_`/`p_` structs),
   the PS writes `O.velocity = da_velocity(I.hpos_cur, I.hpos_prev)` (`f_deffer`; `pack_gbuffer` defaults it to 0).
   Constants, per draw through `R_xforms`: `m_VP_nojit`, `m_VP_prev` (the HUD's pair inside `hud_transform_helper`),
-  `m_WVP_nojit`, `m_WVP_prev`, `m_W_prev`; skinned: `sbones_array_prev` and `skinning_prev_0..4` (`skin.h`). C++:
+  `m_WVP_nojit`, `m_WVP_prev`, `m_W_prev`; skinned: the previous position as `POSITION1` (section 16). C++:
   `da_vp_nojit/da_vp_prev/da_hud_vp` (`Render/da_temporal.h`), `R_xforms::set_W_prev` for movers,
   `CRenderTarget::velocity_ready()` for readers. QA view: `r__motion_vectors 1` (runtime; draws the vectors even
   without TAA).
 - Per-object previous transforms: static (identity world, previous VP), dynamic models (`m_W_prev` per draw),
-  skinned models (previous bone palette uploaded as a second array, seeded again after visibility gaps), trees and
+  skinned models (the vertex in the previous frame's pose, section 16), trees and
   grass (previous values of every wind uniform, evaluated twice in the VS), HUD (previous HUD VP), water (the
   displaced surface, separate velocity pass, `r4_rendertarget_phase_sky_water_velocity.cpp`), sky (analytic
   reprojection at far distance), particles and transparents (none: they go into the reactive mask).
@@ -455,7 +455,7 @@ AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`, `am
 
 The RTX section (`render-features/raytracing.md`): sun shadows, ambient occlusion, global illumination, the lamps'
 shadows, reflections on water and puddles and of glossy surfaces (raytracing.md 3.9, after DOOM Eternal), moving
-objects and pre-skinned characters, traced by inline ray queries in compute passes (`VK_KHR_ray_query`,
+objects and characters (the frame's skinned vertices, section 16), traced by inline ray queries in compute passes (`VK_KHR_ray_query`,
 `VK_KHR_acceleration_structure`).
 - **Scene and passes.** `da_rt_scene.cpp` and `da_rt_passes.cpp` work through the lane's objects (`da_rt_native.cpp`,
   `da_rt_device.h`): native buffers, acceleration structures, builds with their compacted sizes, compacting copies,
@@ -465,24 +465,24 @@ objects and pre-skinned characters, traced by inline ray queries in compute pass
   outputs u0-u7, constants b0, the static samplers as sampler states s0-s3. Beside them: the device's bindless set
   (descriptor indexing with updates after bind, 2D textures and raw buffers in one index space), which the shaders
   declare at `[[vk::binding(n, 7)]]` and the layer moves to set 1 of the compute layout; the geometry and instance
-  tables and the skinning source, palette and output, read and written by device address from a push-constant block
-  (`GRIZZLY_SPIRV` in `rt/rt_common.hlsli`, `vk::RawBufferLoad` / `RawBufferStore`).
+  tables, read by device address from a push-constant block (`GRIZZLY_SPIRV` in `rt/rt_common.hlsli`,
+  `vk::RawBufferLoad`).
 - **Synchronization.** What the passes read by address or through the bindless set the layer cannot see:
-  builds, compacting copies and the pre-skinning write are ordered by full barriers (`gvk::AccelBarrier`), the
-  scene's textures go to their read layout when they changed (`gvk::RequireRead`, `TextureWriteGeneration`).
+  builds and compacting copies are ordered by barriers (`gvk::AccelBarrier`), the skinned vertices and the vegetation's
+  tables, which the device writes, go to their read state before every pass (`da_rt_require_geometry`), the scene's
+  textures go to their read layout when they changed (`gvk::RequireRead`, `TextureWriteGeneration`).
   A section takes the frame's render targets off while it runs and puts them back: the passes read the depth the
   frame still has bound as its depth target, and an input that is also bound for output reads as null (the
   occlusion then took every pixel for sky and traced nothing).
 - **Objects.** Every acceleration structure in a buffer of its own (256-byte aligned, as the scratch), compacted
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
-  per-frame tables, bone palettes) in the context's upload pages by address. Vertex and index buffers carry the
+  per-frame tables) in the context's upload pages by address. Vertex and index buffers carry the
   build-input and storage usages, so the level's own buffers feed the builds and the bindless slots as they are.
 - **The passes' own shapes** (raytracing.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`),
   the occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its
   guided filter as a compute pass (`rt/rt_ao_filter.hlsl`), the GI temporal pass's group-memory tile, the glossy rays'
-  alpha test by footprint, the GI's lamps in one pass, the top level updated in place, the characters skinned in one
-  dispatch. `r__gpu_log`'s `[gpu.rt]` line splits each ray tracing slot into its dispatches (`rt_scene_skin`,
-  `rt_scene_blas`, `rt_scene_tlas`, `rt_sun_trace`, `rt_sun_temporal`, `rt_sun_filter1/2`, `rt_ao_trace`,
+  alpha test by footprint, the GI's lamps in one pass, the top level updated in place. `r__gpu_log`'s `[gpu.rt]` line
+  splits each ray tracing slot into its dispatches (`rt_scene_blas`, `rt_scene_tlas`, `rt_sun_trace`, `rt_sun_temporal`, `rt_sun_filter1/2`, `rt_ao_trace`,
   `rt_ao_temporal`, `rt_ao_upsample`, `rt_ao_filter`, `rt_gloss_trace`, `rt_gloss_temporal`, `rt_gi_trace`,
   `rt_gi_temporal`, `rt_gi_cache`, `rt_gi_filter1..3`) and the time none of them covers.
 - **Requirements** beside the renderer's own (section 1): ray query with acceleration structures, descriptor
@@ -720,3 +720,36 @@ item icons").
   of the whole picture. Nothing of the level takes part.
 - **Refused** for good are models with a surface outside the G-buffer (sorted or distorting) and animated skeletons without
   an `idle` cycle.
+
+## 16. Skinning
+
+A model's vertices are skinned once a frame, by one compute pass, for everything that reads them: the G-buffer, the
+shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinning.cpp`, `r3/da_skinning.hlsl`).
+
+- **One vertex format.** Whatever the number of links in the model's file (one to four), a part's vertex is a
+  `SkinVertex` of 48 bytes (`Render/SkinVertex.h`): the bind pose's position, the normal, tangent and binormal in ten
+  bits an axis, the texture coordinates, four 16-bit bones, four 16-bit weights that are exactly one in sum. A bone is a
+  whole index, so a skeleton's size is bounded by `u16` alone. The processor keeps the same vertices for bullets, marks
+  and the bones' boxes.
+- **A part that rides one bone** is not skinned: its vertices are drawn as they are with the bone's matrix in the world,
+  and the rays instance its structure with it.
+- **The pose.** `CKinematics::skin_pose()` holds the bones of this frame and of the previous one, copied when the
+  first view of the frame asks for the skeleton; `CalculateBones` invalidates them, and a skeleton posed again within
+  the frame is skinned again. A skeleton the last frame did not draw, and every one after a history reset, moves from
+  where it stands.
+- **The claim.** A view that lists a part (`insert_dynamic`, `insert_static`, the rays' collection) claims its place
+  among the frame's vertices (`skinning_place`): any thread, one lock on the first claim of a pose, none after. Every
+  view gets the same place. The places are cut from chunks of 128 thousand vertices, made when the frame needs them
+  and given back after 120 idle frames.
+- **The dispatch.** `skinning_flush()` skins what was claimed since the last one: a palette per pose and frame in upload
+  memory, a dispatch per chunk, groups of 64 vertices. It runs before the ray tracing scene or the first pass of the
+  frame, whichever comes first, and before every command list (`CBackend::execute`) and every immediate draw that could
+  need it, so a part claimed late (an item picture, a late view) is skinned before it is drawn. The timer is `skinning`.
+- **What a draw reads.** Stream 0: the position in the model's space, the packed directions, the texture coordinates (32
+  bytes). Stream 1: the position in the previous frame's pose (`POSITION1`) and the bind pose's (`POSITION2`), which
+  only the G-buffer shaders take. Vertex shaders see one kind of skeleton vertex, `SKIN_0` (`v_model_skinned_0`,
+  `skinning_0`); `SKIN_NONE` is a model without a skeleton. A mod's own shader with branches for `SKIN_1..4` works
+  through its `SKIN_0` branch. A mod's `skin.h` that unpacks quantised positions (`ResourceManager::CompatibilityCheck`)
+  gets the position and the texture coordinates quantised as it expects.
+- **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
+  shapes. The marks on a body are posed on the processor: they are a few triangles that the static vertex stream takes.

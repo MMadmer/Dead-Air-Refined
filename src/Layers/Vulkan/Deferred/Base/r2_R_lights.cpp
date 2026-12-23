@@ -368,7 +368,6 @@ void CRender::render_lights(light_Package& LP)
         for (u32 k = 0; k < lists; ++k)
             release_context(contexts[k]);
 
-        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         u32 next_unit = 0;
         for (u32 b = 0; b < batches; ++b)
         {
@@ -376,13 +375,7 @@ void CRender::render_lights(light_Package& LP)
             GpuTimers.Begin(CGpuTimers::LightSmap);
             Target->phase_smap_spot_clear(cmd_list);
             for (; next_unit < units.size() && units[next_unit].batch == b; ++next_unit)
-            {
-                if (gvk::CommandList* list = units[next_unit].list)
-                {
-                    imm->ExecuteCommandList(list, false);
-                    list->Release();
-                }
-            }
+                CBackend::execute(units[next_unit].list);
             // ExecuteCommandList clears the immediate context's state: its backend cache must not survive it.
             cmd_list.Invalidate();
             for (u32 i = batch_first[b]; i < batch_first[b + 1]; ++i)

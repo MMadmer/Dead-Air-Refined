@@ -71,18 +71,6 @@ DaRtAddress da_rt_address(const DaRtBuffer* buffer)
     return gvk::BufferAddress(native(buffer));
 }
 
-u32 da_rt_bindless_raw(DaRtBuffer* buffer, u64 size)
-{
-    if (!buffer)
-        return da_rt_bindless_invalid;
-    const u32 index = da_rt_bindless_alloc(1);
-    if (index == da_rt_bindless_invalid)
-        return index;
-    UNUSED(size);
-    gvk::WriteBindlessBuffer(HW.pDevice, index, native(buffer));
-    return index;
-}
-
 DaRtAccel* da_rt_accel_create(u64 size, bool top, pcstr name)
 {
     return reinterpret_cast<DaRtAccel*>(gvk::CreateAccel(HW.pDevice, top, size, name));
@@ -150,14 +138,7 @@ bool da_rt_read_sizes(DaRtSizeQuery* query, u64* sizes, u32 count)
     return gvk::ReadCompactedSizes(query->query, sizes, count);
 }
 
-DaRtAddress da_rt_engine_address(gvk::Buffer* buffer, bool* tracked)
-{
-    if (tracked)
-        *tracked = false;
-    if (!buffer)
-        return 0;
-    return gvk::BufferAddress(buffer);
-}
+DaRtAddress da_rt_engine_address(gvk::Buffer* buffer) { return buffer ? gvk::BufferAddress(buffer) : 0; }
 
 u32 da_rt_bindless_alloc(u32 count)
 {

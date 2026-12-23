@@ -53,7 +53,7 @@ struct RtInstance
 #define RT_N_NONE				0u
 #define RT_N_COLOR				1u			// D3DCOLOR, bgra, bx2; alpha = hemisphere
 #define RT_N_FLOAT3				2u
-#define RT_N_OCT16				3u			// two snorm16 octahedral (the scene's own vertices)
+#define RT_N_UNORM10			3u			// ten bits an axis, z in the lowest (a skeleton's vertices)
 #define RT_N_VOXEL				4u			// a vertex of the voxel terrain as a whole (da_voxel_vs.h)
 
 // The tables by device address (rt_addresses: geometry, instances, their per-frame tables).
@@ -182,10 +182,10 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 	}
 	else if ( n_kind == RT_N_FLOAT3 )
 		o.normal = asfloat( vb.Load3( base + n_off ) );
-	else if ( n_kind == RT_N_OCT16 )
+	else if ( n_kind == RT_N_UNORM10 )
 	{
 		const uint c = vb.Load( base + n_off );
-		o.normal = rt_oct_decode( float2( rt_short2( c ) ) * ( 1.0f / 32767.0f ) );
+		o.normal = float3( ( c >> 20 ) & 0x3FFu, ( c >> 10 ) & 0x3FFu, c & 0x3FFu ) * ( 2.0f / 1023.0f ) - 1.0f;
 	}
 
 	[branch] if ( tc_kind == RT_TC_SHORT2_FRAC )

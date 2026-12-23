@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "FHierrarhyVisual.h"
+#include "FSkinned.h"
 #include "SkeletonCustom.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrEngine/CustomHUD.h"
@@ -216,6 +217,8 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
     }
     else if (SSA <= r_ssaDISCARD)
         return;
+    if (CSkeletonX* part = skeleton_part(pVisual))
+        part->listed();
 
     // HUD rendering.
     // The decision is taken by phase, not by the flag alone: mapHUD and mapHUDSorted are drained
@@ -328,6 +331,8 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     }
     else if (SSA <= r_ssaDISCARD && o.smap_cache != 1)
         return;
+    if (CSkeletonX* part = skeleton_part(pVisual))
+        part->listed();
 
     // Distortive geometry should be marked and the renderer special-cases it
     // a) Allow to optimize RT order

@@ -48,7 +48,7 @@ struct DaRtTier
     bool refl_sun_rays; // off-screen reflection hits trace their sun shadow
     float rigid_radius; // moving rigid objects in the scene, metres around the camera
     float skinned_radius; // characters in the scene
-    u32 skinned_max; // nearest characters pre-skinned per frame
+    u32 skinned_max; // of them, the nearest
     u32 blas_per_frame; // new moving-object structures built per frame
     u32 refl_steps; // screen-space steps of a reflection ray before its traced hit, at most
     bool gloss; // glossy surfaces reflect the traced world (raytracing.md 3.9), else the sky's cube
@@ -194,11 +194,9 @@ const DaRtSceneBinding& da_rt_scene_binding();
 // Grows with every scene released (a new level, every effect off): what was cached of the old one is gone.
 u32 da_rt_scene_epoch();
 class DaRtSection;
-// Engine vertex and index buffers the layer tracks into the read
-// state before a native pass reads them: BLAS builds, the alpha test, hit shading.
+// The scene's buffers the device writes (skinned vertices, the vegetation's tables) into the read state before a pass reads
+// them: the alpha test, hit shading.
 void da_rt_require_geometry(DaRtSection& section);
-// The pre-skinning pipeline (rt/rt_skin.hlsl), null when it failed.
-DaRtPipeline da_rt_skin_pipeline();
 // The glossy reflections ran this frame (combine_1 reads them; the `da_rt` constant says so).
 bool da_rt_gloss_ran();
 // The global illumination ran this frame (combine_1 reads it; the `da_rt_gi` constant says so).
@@ -251,11 +249,9 @@ struct DaRtSizes
 // A bottom level over `count` meshes, or (geometry null) a top level of `count` instances.
 bool da_rt_sizes(const DaRtTriangles* geometry, u32 count, u32 flags, DaRtSizes& out);
 
-// Device-local, shader-writable buffers (scratch, pre-skinned vertices).
+// Device-local, shader-writable buffers (scratch).
 DaRtBuffer* da_rt_buffer_create(u64 size, pcstr name);
 DaRtAddress da_rt_address(const DaRtBuffer* buffer);
-// Its first `size` bytes as a bindless raw buffer; da_rt_bindless_invalid when the range is full.
-u32 da_rt_bindless_raw(DaRtBuffer* buffer, u64 size);
 DaRtAccel* da_rt_accel_create(u64 size, bool top, pcstr name);
 DaRtAddress da_rt_address(const DaRtAccel* accel);
 // The view a pass binds the scene with (a new reference; released before the structure).
@@ -268,9 +264,8 @@ void da_rt_release(DaRtSizeQuery*& query);
 DaRtSizeQuery* da_rt_size_query(u32 count);
 bool da_rt_read_sizes(DaRtSizeQuery* query, u64* sizes, u32 count);
 
-// An engine buffer's address (0: none, a dynamic buffer); `tracked`: the layer tracks its state
-// and native reads must require it.
-DaRtAddress da_rt_engine_address(gvk::Buffer* buffer, bool* tracked = nullptr);
+// An engine buffer's address (0: none, a dynamic buffer).
+DaRtAddress da_rt_engine_address(gvk::Buffer* buffer);
 // The device's bindless range: contiguous, da_rt_bindless_invalid when full;
 // a freed range comes back after the frames in flight.
 u32 da_rt_bindless_alloc(u32 count);

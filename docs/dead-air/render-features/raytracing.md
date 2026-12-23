@@ -60,8 +60,8 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
   compacting copies, compacted-size queries, bindless slots, upload memory; full barriers (`gvk::AccelBarrier`)
   order what the layer cannot track.
 - `da_rt_scene.cpp` - level walk, BLAS/TLAS build and compaction, geometry/material/instance tables, moving objects,
-  pre-skinned characters, the memory budget.
-- `da_rt_passes.cpp` - every pass (sun, AO, reflections, glossy, GI, lamps, skinning, debug) and the tier table.
+  characters, the memory budget.
+- `da_rt_passes.cpp` - every pass (sun, AO, reflections, glossy, GI, lamps, debug) and the tier table.
 - `r4_rendertarget_phase_rt.cpp` - the targets (`CRenderTarget::m_da_rt`), the water and puddle requests, the debug
   view.
 - `Core/vk_raytracing.cpp` - the layer side: the bindless set, device-address buffers, `vkCmdBuildAccelerationStructuresKHR`,
@@ -188,10 +188,9 @@ No denoiser; the anti-aliasing or the upscaler resolves aliasing; water is alrea
 - Rigid dynamic renderables (`MT_NORMAL`/`MT_HIERRARHY`/`MT_SKELETON_RIGID` children) within the tier's rigid radius
   (3.14): BLAS per model mesh, built on first use (at most `blas_per_frame` new ones a frame) and cached, instanced per
   frame with the renderable's world (bone world for rigid bone parts), mask `DYNAMIC`.
-- Skinned (`RM_SKINNING_*B`): the nearest `skinned_max` characters within `skinned_radius`, pre-skinned by one compute
-  dispatch (`rt/rt_skin.hlsl`, the palette as `SkeletonX.cpp` uploads it, the vertex decode of `FSkinnedTypes.h`) into
-  per-part position buffers; BLAS fast build with update, refitted every frame, rebuilt every 30 frames; mask
-  `SKINNED`.
+- Skinned: the parts of the nearest `skinned_max` characters within `skinned_radius` that hang on more than one bone,
+  over the very vertices the views draw (`VULKAN_RENDERER.md`, section 16); BLAS fast build with update, refitted every
+  frame, rebuilt every 30 frames; mask `SKINNED`.
 - Since 3.10 both cast the traced sun shadow too.
 
 ### 3.9 RT reflections of glossy surfaces (after DOOM Eternal)
@@ -441,7 +440,7 @@ reconstruction, octahedral, noise, guide), `rt_geometry.hlsli` (vertex/texcoord 
 `rt_reflect.hlsli`, `rt_cache.hlsli`, `rt_guide.hlsl`, `rt_sun_shadow.hlsl`, `rt_temporal.hlsl`, `rt_atrous.hlsl`,
 `rt_ao.hlsl`, `rt_ao_temporal.hlsl`, `rt_ao_upsample.hlsl`, `rt_ao_filter.hlsl`, `rt_reflections.hlsl`,
 `rt_gloss.hlsl`, `rt_gloss_temporal.hlsl`, `rt_gi.hlsl`, `rt_gi_temporal.hlsl`, `rt_gi_cache.hlsl`,
-`rt_gi_filter.hlsl`, `rt_light_shadow.hlsl`, `rt_skin.hlsl`, `rt_probe.hlsl` (the start probe), `rt_debug.hlsl`. The
+`rt_gi_filter.hlsl`, `rt_light_shadow.hlsl`, `rt_probe.hlsl` (the start probe), `rt_debug.hlsl`. The
 request passes `water_rtreq.ps`, `da_water_rtreq.s`, `da_puddle_refl_req.ps` and the consumers of section 4 are
 ordinary engine shaders. Pipelines are created with the device or its targets, never on a frame; a pass that does not
 compile is logged once (`! [rt] <file> does not compile`) and its effect stays off.
@@ -511,7 +510,7 @@ Scenarios (`tools\qa\Run-WaterQa.ps1 -Scenario <name>`, `-ExtraArgs '-always_act
    against the G-buffer.
 3. **LDR seam** between on-screen reuse and off-screen shading - same fog and tonemap code, edge fade.
 4. **fp16 G-buffer depth** - origins come from the hardware depth; bias scales with distance.
-5. **Synchronization the layer cannot see** - builds, compacting copies and the pre-skinning writes are read by
+5. **Synchronization the layer cannot see** - builds and compacting copies are read by
    address or through the bindless set; `gvk::AccelBarrier` orders them, validation covers it.
 6. **Texture state** - material textures read bindless rely on the write generation; a texture reloaded in place would
    otherwise be read in the wrong layout.

@@ -10,6 +10,7 @@
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
+#include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -680,7 +681,7 @@ void CRender::create()
     // quality tier the one place those values come from.
     xrRender_apply_preset();
 
-    m_skinning = -1;
+    m_skinning = false;
     m_MSAASample = -1;
 
     // For ATI it's much faster to use D32F format
@@ -802,6 +803,7 @@ void CRender::create()
     da_rt_device_create();
     create_main_target(); // Main target
     GpuTimers.OnDeviceCreate();
+    skinning_create();
 
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
@@ -845,6 +847,7 @@ void CRender::destroy()
     da_clusters_destroy();
     // (After the model pool: the models gave their chains back.)
     da_autolod_destroy();
+    skinning_destroy();
     da_snow_destroy();
     da_menu_frame_destroy();
     da_ui_picture_destroy();

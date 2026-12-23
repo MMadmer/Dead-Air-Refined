@@ -365,16 +365,16 @@ u32 matrix_chunk(const IRenderable* object, u32 chunks)
     return (u32(uintptr_t(object) >> 8) * 2654435761u >> 16) % chunks;
 }
 
-// What a deferred context may record: a model's own geometry. Particles and software skinning fill the shared dynamic
-// vertex stream, which only the immediate context may lock and map.
+// What a deferred context may record: a model's own geometry. Particles fill the shared dynamic vertex stream, which only
+// the immediate context may lock and map.
 bool matrix_item_deferrable(const _MatrixItem& item)
 {
     switch (item.pVisual->Type)
     {
     case MT_NORMAL:
-    case MT_PROGRESSIVE: return true;
-    case MT_SKELETON_GEOMDEF_ST: return !static_cast<CSkeletonX_ST*>(item.pVisual)->soft_skinned();
-    case MT_SKELETON_GEOMDEF_PM: return !static_cast<CSkeletonX_PM*>(item.pVisual)->soft_skinned();
+    case MT_PROGRESSIVE:
+    case MT_SKELETON_GEOMDEF_ST:
+    case MT_SKELETON_GEOMDEF_PM: return true;
     default: return false;
     }
 }
