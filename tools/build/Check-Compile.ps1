@@ -1,103 +1,130 @@
-# Compiles single translation units with the exact flags the build uses, into a private
-# output folder: several people (or agents) can check their files at once without touching the
-# shared ninja build directory, whose log and deps a second ninja process would corrupt.
+# Compiles single files with the exact flags of the build and links nothing: seconds instead of a build. What the files
+# need first - the configured tree and their module's precompiled header - is made here when it is missing or stale.
 #
-#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_upscaler.cpp
-#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_new.cpp -Template src\Layers\Vulkan\Deferred\da_upscaler.cpp
+#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_upscaler.cpp, src\xrGame\Car.cpp
+#   tools\build\Check-Compile.ps1 -Changed            every .cpp that differs from the branch point, and every .cpp that
+#                                                     includes a changed header by name
+#   tools\build\Check-Compile.ps1 -Changed -Since main
 #
-# A file the build does not know yet borrows the command of -Template (a file of the same target);
-# -Define adds definitions, -Remove drops the ones matching a pattern (e.g. '-DDEBUG').
+# A new file is known once its module's CMakeLists.txt lists it. -Define adds definitions, -Remove drops the ones that match.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string[]]$File,
-    [string]$Template,
+    [string[]]$File = @(),
+    [switch]$Changed,
+    [string]$Since = "engine-overhaul",
     [string]$Target,
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
-    [string[]]$Include = @(),
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
-    [string]$Out,
-    [switch]$NoPch
+    [int]$Jobs = 4
 )
 
 $ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+[Diagnostics.Process]::GetCurrentProcess().PriorityClass = "BelowNormal"
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
 $buildDir = Join-Path $repo "build\ninja-x64"
 $db = Join-Path $buildDir "compile_commands.json"
-if (-not (Test-Path -LiteralPath $db)) { throw "no compile_commands.json in $buildDir - run a build first" }
+$File = @($File | ForEach-Object { $_ -split "," } | ForEach-Object Trim | Where-Object { $_ })
 
-# The parsed database is cached next to it per configuration: 20 MB of JSON costs seconds to parse.
-$cache = Join-Path $buildDir "compile_commands.$Configuration.clixml"
-if (-not (Test-Path -LiteralPath $cache) -or (Get-Item $cache).LastWriteTime -lt (Get-Item $db).LastWriteTime) {
-    $entries = Get-Content -LiteralPath $db -Raw | ConvertFrom-Json |
-        Where-Object { $_.command -match "\\$Configuration\\" -and $_.command -match '\s-c\s' } |
-        ForEach-Object {
-            $command = $_.command
-            # A batch of files is compiled as one: each of its files takes the batch's command.
-            $files = if ($_.file -match 'unity_\d+_\w+\.\w+$') {
-                [regex]::Matches((Get-Content -LiteralPath $_.file -Raw), '(?m)^#include "([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
-            } else { $_.file }
-            foreach ($f in $files) { [pscustomobject]@{ file = ($f -replace '/', '\').ToLowerInvariant(); command = $command } }
-        }
-    $entries | Export-Clixml -LiteralPath $cache
-} else {
-    $entries = Import-Clixml -LiteralPath $cache
+if ($Changed) {
+    $base = git -C $repo merge-base HEAD $Since
+    $names = @(git -C $repo diff --name-only --diff-filter=d $base -- src) + @(git -C $repo ls-files --others --exclude-standard -- src) | Select-Object -Unique
+    $File += $names | Where-Object { $_ -match '\.(cpp|c)$' }
+    $headers = @($names | Where-Object { $_ -match '\.(h|hpp|inl|ipp)$' } | ForEach-Object { [regex]::Escape((Split-Path $_ -Leaf)) })
+    if ($headers) {
+        $pattern = '^\s*#\s*include\s+["<]([^">]*[\\/])?(' + ($headers -join '|') + ')[">]'
+        $File += git -C $repo grep -lE $pattern -- 'src/*.cpp'
+    }
+    $File = @($File | Select-Object -Unique)
 }
+if (-not $File) { Write-Output "nothing to check"; exit 0 }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-$devCmd = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
+cmd /d /s /c "chcp 65001 >nul && call `"$vs\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 >nul 2>nul && set" |
+    ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
 
-if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) ("xr-check-" + [guid]::NewGuid().ToString("N").Substring(0, 8)) }
-New-Item -ItemType Directory -Force -Path $Out | Out-Null
-
-function Find-Command([string]$path) {
-    $key = $path.ToLowerInvariant()
-    $hits = @($entries | Where-Object { $_.file -eq $key })
-    if ($Target) { $hits = @($hits | Where-Object { $_.command -match [regex]::Escape("\$Target.dir\") }) }
-    return $hits | Select-Object -First 1
+# One ninja at a time in a tree.
+$lock = [Threading.Mutex]::new($false, "Global\grizzly_build_$(Split-Path $repo -Leaf)")
+function Invoke-Locked([scriptblock]$what) {
+    try { [void]$lock.WaitOne() } catch [Threading.AbandonedMutexException] {}
+    try { & $what } finally { $lock.ReleaseMutex() }
 }
 
-$failed = 0
-foreach ($f in $File) {
-    $full = if ([IO.Path]::IsPathRooted($f)) { $f } else { Join-Path $repo $f }
-    $full = [IO.Path]::GetFullPath($full)
-    $entry = Find-Command $full
-    $source = $full
-    if (-not $entry) {
-        if (-not $Template) { throw "$f is not in the build and no -Template was given" }
-        $tfull = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($Template)) { $Template } else { Join-Path $repo $Template }))
-        $entry = Find-Command $tfull
-        if (-not $entry) { throw "template $Template is not in the build either" }
+Push-Location $repo
+try {
+    Invoke-Locked {
+        $lists = Get-ChildItem -Path (Join-Path $repo "CMakeLists.txt"), (Join-Path $repo "cmake"), (Join-Path $repo "src") -Recurse -Include CMakeLists.txt, *.cmake
+        if (-not (Test-Path -LiteralPath $db) -or ($lists | Where-Object { $_.LastWriteTime -gt (Get-Item $db).LastWriteTime })) {
+            $said = & (Join-Path $env:ProgramFiles "CMake\bin\cmake.exe") --preset windows-x64 2>&1
+            if ($LASTEXITCODE) { $said | Select-Object -Last 20 | Write-Output; exit 1 }
+            (Get-Item $db).LastWriteTime = Get-Date
+        }
     }
-    $cmd = $entry.command
-    # the source: the last quoted or bare path after -c
-    $cmd = [regex]::Replace($cmd, '\s-c\s+("[^"]+"|\S+)\s*$', " -c `"$source`"")
-    $name = [IO.Path]::GetFileNameWithoutExtension($source)
-    # Only the object goes elsewhere: the precompiled header is bound to the pdb it was built
-    # with, so /Fd and /GL stay as the build has them (/FS serialises the pdb writes).
-    $cmd = [regex]::Replace($cmd, '/Fo\S+', "/Fo`"$Out\$name.obj`"")
-    if ($NoPch) { $cmd = [regex]::Replace($cmd, '"/(Yu|Fp|FI)[^"]*"', '') }
-    foreach ($r in $Remove) { $cmd = [regex]::Replace($cmd, "\s$([regex]::Escape($r))(=\S+)?(?=\s)", ' ') }
-    $extra = ($Define | ForEach-Object { " -D$_" }) -join ''
-    $extra += ($Include | ForEach-Object { " -I`"$_`"" }) -join ''
-    $cmd = $cmd -replace '(cl\.exe)\s', "`$1 $extra "
-    $bat = Join-Path $Out "$name.cmd"
-    Set-Content -LiteralPath $bat -Value "@call `"$devCmd`" -arch=x64 -host_arch=x64 >nul`r`n@cd /d `"$buildDir`"`r`n$cmd" -Encoding ASCII
-    $output = & cmd.exe /d /c "`"$bat`"" 2>&1
-    $code = $LASTEXITCODE
-    $diag = $output | Where-Object { $_ -match ': (error|fatal error|warning) [A-Z]+\d+' }
-    if ($code -ne 0) {
-        $failed++
-        Write-Output "FAIL $f"
-        # errors first: a header's warnings repeat per include and push them out of the first lines
-        (@($diag | Where-Object { $_ -notmatch 'warning' }) + @($diag | Where-Object { $_ -match 'warning' }) | Select-Object -First 60) | ForEach-Object { Write-Output "  $_" }
-        if (-not $diag) { $output | Select-Object -Last 30 | ForEach-Object { Write-Output "  $_" } }
-    } else {
-        $warn = @($diag | Where-Object { $_ -match 'warning' })
-        Write-Output ("OK   {0}{1}" -f $f, $(if ($warn.Count) { " ($($warn.Count) warning(s))" } else { "" }))
-        $warn | Select-Object -First 20 | ForEach-Object { Write-Output "  $_" }
+
+    # File to command: a batch of files is compiled as one, and each of its files takes the batch's command.
+    $commands = @{}
+    foreach ($e in (Get-Content -LiteralPath $db -Raw | ConvertFrom-Json)) {
+        if ($e.command -notmatch "\\$Configuration\\" -or $e.command -notmatch '\s-c\s') { continue }
+        if ($Target -and $e.command -notmatch [regex]::Escape("\$Target.dir\")) { continue }
+        $files = if ($e.file -match 'unity_\w+\.\w+$') {
+            [regex]::Matches([IO.File]::ReadAllText($e.file), '(?m)^#include "([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
+        } else { $e.file }
+        foreach ($f in $files) {
+            $key = [IO.Path]::GetFullPath($f).ToLowerInvariant()
+            if (-not $commands.ContainsKey($key)) { $commands[$key] = $e.command }
+        }
     }
-}
-Remove-Item -LiteralPath $Out -Recurse -Force -ErrorAction SilentlyContinue
-if ($failed) { exit 1 }
+
+    $work = foreach ($f in $File) {
+        $full = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($f)) { $f } else { Join-Path $repo $f }))
+        $command = $commands[$full.ToLowerInvariant()]
+        if ($command) { [pscustomobject]@{ name = $f; full = $full; command = $command } } else { Write-Output "SKIP $f (no module lists it)" }
+    }
+
+    $headers = @($work | ForEach-Object {
+        if ($_.command -match '/Fp"?([^"]+?)\.pch') { [IO.Path]::GetRelativePath($buildDir, [IO.Path]::GetFullPath("$($Matches[1]).obj", $buildDir)) }
+    } | Select-Object -Unique)
+    if ($headers) {
+        Invoke-Locked {
+            $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1
+            if ($LASTEXITCODE) {
+                Write-Output "FAIL the precompiled header"
+                $said | Where-Object { $_ -match ': (fatal )?error|ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }
+                exit 1
+            }
+        }
+    }
+
+    $out = Join-Path ([IO.Path]::GetTempPath()) ("xr-check-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    $results = $work | ForEach-Object -ThrottleLimit $Jobs -Parallel {
+        $one = $_
+        $object = Join-Path $using:out ([guid]::NewGuid().ToString("N") + ".obj")
+        # (The precompiled header is bound to the pdb it was built with: only the object goes elsewhere.)
+        $c = [regex]::Replace($one.command, '\s-c\s+("[^"]+"|\S+)\s*$', " -c `"$($one.full)`"")
+        $c = [regex]::Replace($c, '/Fo\S+', "/Fo`"$object`"")
+        foreach ($r in $using:Remove) { $c = [regex]::Replace($c, "\s$([regex]::Escape($r))(=\S+)?(?=\s)", ' ') }
+        $extra = ($using:Define | ForEach-Object { " -D$_" }) -join ''
+        $c = $c -replace '(cl\.exe"?)\s', "`$1 $extra "
+        $script = "$object.cmd"
+        [IO.File]::WriteAllText($script, "@chcp 65001 >nul`r`n@cd /d `"$using:buildDir`"`r`n@$c`r`n", [Text.UTF8Encoding]::new($false))
+        $said = & cmd.exe /d /c $script 2>&1 | ForEach-Object { "$_" }
+        [pscustomobject]@{ name = $one.name; code = $LASTEXITCODE; said = $said }
+        Remove-Item -LiteralPath $object, $script -ErrorAction SilentlyContinue
+    }
+    Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
+
+    $failed = @($results | Where-Object code)
+    foreach ($r in $failed) {
+        Write-Output "FAIL $($r.name)"
+        $errors = @($r.said | Where-Object { $_ -match ': (fatal )?error' } | Select-Object -Unique -First 25)
+        if (-not $errors) { $errors = $r.said | Select-Object -Last 15 }
+        $errors | ForEach-Object { Write-Output "  $($_.Replace("$repo\", ''))" }
+    }
+    $own = @($results | ForEach-Object { $n = Split-Path $_.name -Leaf; $_.said | Where-Object { $_ -match "$([regex]::Escape($n))\(\d+\): warning" } } | Select-Object -Unique)
+    $own | Select-Object -First 20 | ForEach-Object { Write-Output "  $($_.Replace("$repo\", ''))" }
+    Write-Output "$(@($results).Count) checked, $($failed.Count) failed"
+    if ($failed) { exit 1 }
+} finally { Pop-Location }
