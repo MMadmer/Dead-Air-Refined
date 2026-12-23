@@ -10,12 +10,11 @@
 #include "Level.h"
 #include "PhysicsShellHolder.h"
 #include "save_extension_chunk_ids.h"
-#include "xrCore/Threading/TaskManager.hpp"
 #include "xrEngine/VoxelTerrainEdits.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-#include <atomic>
+#include <memory>
 
 namespace
 {
@@ -32,35 +31,6 @@ struct SavedLevel
 xr_map<shared_str, SavedLevel> s_saved;
 xr_vector<u16> s_taken; // the numbers of the save's chunks, those this game does not read among them
 bool s_loading{};
-
-// The current level's edits as a worker writes them out.
-struct Encoding
-{
-    u32 serial;
-    const vox_field* field;
-    xr_vector<u8> payload;
-    bool written{};
-    std::atomic<bool> done{};
-
-    void run(pcstr level)
-    {
-        const size_t name = xr_strlen(level) + 1;
-        payload.assign(reinterpret_cast<const u8*>(level), reinterpret_cast<const u8*>(level) + name);
-        written = CVoxelTerrain::WriteEdits(field, payload);
-        vox_release(field);
-        done.store(true, std::memory_order_release);
-    }
-};
-std::shared_ptr<Encoding> s_encoding;
-u32 s_failed_serial{};
-
-std::shared_ptr<Encoding> encoding_of(const CVoxelTerrain& terrain)
-{
-    auto encoding = std::make_shared<Encoding>();
-    encoding->serial = terrain.Serial();
-    encoding->field = terrain.Acquire();
-    return encoding;
-}
 
 // The terrain the game may read and change now.
 CVoxelTerrain* terrain_of_level()
@@ -124,8 +94,6 @@ void OnLevelLoaded()
 void OnLevelUnload()
 {
     Nav::Reset();
-    s_encoding.reset();
-    s_failed_serial = 0;
 }
 
 void OnFrame() { Nav::Process(kNavBudget); }
@@ -163,8 +131,6 @@ void ClearSaved()
 {
     s_saved.clear();
     s_taken.clear();
-    s_encoding.reset();
-    s_failed_serial = 0;
 }
 
 void StageSaved(const SaveExtensionContainer::ChunkList& chunks)
@@ -188,38 +154,12 @@ void StageSaved(const SaveExtensionContainer::ChunkList& chunks)
     }
 }
 
-bool CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations, u32& serial, bool wait)
+void CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations)
 {
-    CVoxelTerrain* terrain = terrain_of_level();
+    const CVoxelTerrain* terrain = terrain_of_level();
     if (!terrain || !terrain->Edited())
-        return true;
-    if (!serial)
-        serial = terrain->Serial();
+        return;
     const shared_str name = g_pGameLevel->name();
-    if (!s_encoding || (s_encoding->serial < serial && s_encoding->done.load(std::memory_order_acquire)))
-    {
-        s_encoding = encoding_of(*terrain);
-        if (wait)
-            s_encoding->run(name.c_str());
-        else
-            TaskScheduler->AddTask([encoding = s_encoding, name] { encoding->run(name.c_str()); });
-    }
-    while (!s_encoding->done.load(std::memory_order_acquire))
-    {
-        if (!wait)
-            return false;
-        Sleep(0);
-    }
-    if (s_encoding->serial < serial)
-        return CaptureSaved(mutations, serial, wait);
-    if (!s_encoding->written || s_encoding->payload.size() > kChunkLimit)
-    {
-        if (s_failed_serial != s_encoding->serial)
-            Msg("! [voxel terrain] the edits of [%s] take %.1f MB, more than a save holds: it keeps the last ones that fitted",
-                name.c_str(), float(s_encoding->payload.size()) / 1048576.f);
-        s_failed_serial = s_encoding->serial;
-        return true;
-    }
     auto it = s_saved.find(name);
     if (it == s_saved.end())
     {
@@ -229,9 +169,16 @@ bool CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations, u32& seri
         s_taken.push_back(number);
         it = s_saved.emplace(name, SavedLevel{number, {}}).first;
     }
-    mutations.push_back({{SaveExtensionChunkIds::TerrainEditsFamily | it->second.number, kChunkVersion, 0, s_encoding->payload},
-        kChunkVersion, false});
-    return true;
+    const std::shared_ptr<const vox_field> field(terrain->Acquire(), vox_release);
+    mutations.push_back({{SaveExtensionChunkIds::TerrainEditsFamily | it->second.number, kChunkVersion, 0, {}}, kChunkVersion,
+        false, [field, name](xr_vector<u8>& payload) {
+            payload.assign(name.c_str(), name.c_str() + name.size() + 1);
+            if (CVoxelTerrain::WriteEdits(field.get(), payload) && payload.size() <= kChunkLimit)
+                return true;
+            Msg("! [voxel terrain] the edits of [%s] take %.1f MB, more than a save holds: it keeps the last ones that fitted",
+                name.c_str(), float(payload.size()) / 1048576.f);
+            return false;
+        }});
 }
 
 // ---- scripts ----------------------------------------------------------------------------------------------------

@@ -67,12 +67,12 @@ void CServerEntityWrapper::load(IReader& stream)
     net_packet.r_begin(ID);
     R_ASSERT2(M_SPAWN == ID, "Invalid packet ID (!= M_SPAWN)!");
 
-    string64 s_name;
+    shared_str s_name;
     net_packet.r_stringZ(s_name);
 
-    m_object = F_entity_Create(s_name);
+    m_object = F_entity_Create(s_name.c_str());
 
-    R_ASSERT3(m_object, "Can't create entity.", s_name);
+    R_ASSERT3(m_object, "Can't create entity.", s_name.c_str());
     m_object->Spawn_Read(net_packet);
 
     chunk = stream.open_chunk(1);

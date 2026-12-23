@@ -57,7 +57,6 @@ void CEntity::Die(IGameObject* who)
 {
     if (!AlreadyDie())
         set_death_time();
-    set_ready_to_save();
     SetfHealth(-1.f);
 
     VERIFY(m_registered_member);
@@ -236,8 +235,6 @@ void CEntity::net_Destroy()
     }
 
     inherited::net_Destroy();
-
-    set_ready_to_save();
 }
 
 void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
@@ -307,7 +304,6 @@ void CEntity::set_death_time()
 
 bool CEntity::IsFocused() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentEntity()) == this); }
 bool CEntity::IsMyCamera() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentViewEntity()) == this); }
-void CEntity::set_ready_to_save() {}
 IFactoryObject* CEntity::_construct()
 {
     inherited::_construct();

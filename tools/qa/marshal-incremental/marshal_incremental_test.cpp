@@ -425,31 +425,20 @@ void validate_capture_script(lua_State* state, const char* scriptPath)
         function printf() end
         assert(loadfile(qa_capture_script_path))()
 
-        assert(CALifeStorageManager_capture_prepare_begin("qa.scop"))
-        while not CALifeStorageManager_capture_prepare_step(64) do end
-        local expected = assert(CALifeStorageManager_capture_encode())
-        assert(CALifeStorageManager_capture_encode_begin())
-        local chunks = {}
-        local expected_size
-        while true do
-            local status = CALifeStorageManager_capture_encode_step(7)
-            assert(status >= 0 and status <= 2)
-            if status > 0 then
-                expected_size = expected_size or CALifeStorageManager_capture_encode_size()
-                chunks[#chunks + 1] = assert(CALifeStorageManager_capture_encode_result())
-            end
-            if status == 2 then break end
-        end
-        local actual = table.concat(chunks)
-        assert(expected_size == #actual)
-        assert(expected == actual)
+        local state = get_state()
+        state.game_object[1] = {name = "empty"}
+        state.game_object[2] = {name = "kept", list = {}, value = 1}
+        state.game_object[3] = {name = "stored"}
+        state.se_object[4] = {name = "corpse", se_loot = {}}
+        db.storage[3] = {pstor = {key = true}, pstor_ctime = {}}
+        local captured = assert(CALifeStorageManager_capture_save("qa.scop"))
+        assert(captured == marshal.encode(state))
+        assert(state.game_object[1] == nil and state.game_object[2].list == nil)
+        assert(state.game_object[3].pstor_all.key and not state.game_object[3].pstor_ctime)
+        assert(state.se_object[4].se_loot)
 
         USE_MARSHAL = false
-        assert(CALifeStorageManager_capture_prepare_begin("qa-disabled.scop"))
-        assert(CALifeStorageManager_capture_encode_begin())
-        assert(CALifeStorageManager_capture_encode_step(7) == 2)
-        assert(CALifeStorageManager_capture_encode_size() == 0)
-        assert(CALifeStorageManager_capture_encode_result() == nil)
+        assert(CALifeStorageManager_capture_save("qa-disabled.scop") == nil)
     )";
     check_lua(state, luaL_dostring(state, source), "validate ALife capture script");
     std::cout << "capture_script_wiring=pass\n";
@@ -478,10 +467,14 @@ int main(int argc, char** argv)
         const auto legacyBytes = read_file(argv[1]);
         const int legacyReference = decode(state, legacyBytes);
         std::cout << "legacy_decode=pass\n";
+        const auto legacyBegin = Clock::now();
         const auto legacyBaseline = encode_once(state, legacyReference);
+        const double legacyMilliseconds =
+            std::chrono::duration<double, std::milli>(Clock::now() - legacyBegin).count();
         std::cout << "legacy_input_bytes=" << legacyBytes.size()
                   << " reencoded_bytes=" << legacyBaseline.size()
-                  << " monolithic_reencode_input_exact=" << (legacyBytes == legacyBaseline ? 1 : 0) << '\n';
+                  << " monolithic_reencode_input_exact=" << (legacyBytes == legacyBaseline ? 1 : 0)
+                  << " monolithic_ms=" << legacyMilliseconds << '\n';
 
         for (const int budget : {1, 7, 64, 257})
         {
