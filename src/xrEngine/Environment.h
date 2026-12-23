@@ -572,7 +572,7 @@ public:
     // ---- The baked water field --------------------------------------------------------------
     // Water surfaces are static level geometry, so "is there water at this XZ, at what height,
     // over what bed, how far is the bank" never changes: it is baked once at level load and read
-    // by everything on both sides of the fence. See DESIGN2.md section 1.
+    // by everything on both sides of the fence.
 
     // A texel of the level-wide water map. shore is metres to the nearest bank (clamped by the
     // bake), mask is the coverage: 0 means no liquid triangle covers this texel.

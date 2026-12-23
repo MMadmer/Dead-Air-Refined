@@ -2,7 +2,7 @@
 #ifndef DA_WATER_FIELD_H
 #define DA_WATER_FIELD_H
 
-//	The baked water field, and the ripple window that rides on top of it (DESIGN2.md 1 and 2).
+//	The baked water field, and the ripple window that rides on top of it.
 //	This is the shared reader: every consumer - the surface, the underwater pass, the caustics,
 //	the puddles - asks the same four questions here and gets the same answers, so they cannot
 //	disagree about where the water is.

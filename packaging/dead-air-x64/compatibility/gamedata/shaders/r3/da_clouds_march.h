@@ -24,8 +24,8 @@ uniform float4 da_cloud_prev_d;
 // The march target: xy = its size in texels, zw = 1 / size.
 uniform float4 da_cloud_target;
 
-// The early-out on DirectX 12 (PLAN.md C14): the march runs after the G-buffer, so it can skip the
-// texels the composite never shows. DirectX 11 has no depth alias and marches everything.
+// The early-out: the march runs after the G-buffer, so it can skip the
+// texels the composite never shows.
 // da_cloud_early.x = 1 (da_clouds_hist.h): s_cloud_depth holds this frame's G-buffer depth.
 Texture2D s_cloud_depth; // the scene depth, render size ($user$cloud_depth)
 

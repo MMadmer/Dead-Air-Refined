@@ -919,7 +919,7 @@ static class cl_da_water_wave1 : public R_constant_setup
     }
 } binder_da_water_wave1;
 
-// The baked water field (DESIGN2.md section 1). map carries the XZ mapping a shader needs to
+// The baked water field. map carries the XZ mapping a shader needs to
 // address it - uv = (wp.xz - map.xy) * map.zw - and map2 the scale and the "this level has a
 // field at all" flag. An invalid field publishes zeros rather than the sentinel corners of an
 // invalidated box, so a shader that forgets to test map2.w reads the origin and not 1e30.

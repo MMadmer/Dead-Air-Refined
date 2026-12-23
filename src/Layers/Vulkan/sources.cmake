@@ -1,4 +1,4 @@
-# The sources of the renderer module (xrRender_R6.dll).
+# The sources of the renderer module.
 set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Backend/3DFluid/FluidBlenders.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/3DFluid/FluidData.cpp"

@@ -577,30 +577,14 @@ drive. Do not install both. Existing saves are preserved.
   Forbidding manual archive installation is not allowed; saying what the manual
   archive does not carry — content bundles and the content manifest — and what
   that means for a first-time installation is required.
-- `docs/dead-air` holds only active technical specifications, currently open
-  problems, and the release validation matrix.
+- `docs/dead-air` holds contracts (what a module, a save, a script or a player
+  may rely on), how each subsystem is built (one document per subsystem, with
+  what was refused for it and why) and the release validation matrix.
 - Finished plans, temporary iteration reports, local absolute paths, old
   binary hashes, and already closed task lists do not remain working
-  documentation. The needed shared conclusion is moved here or into the
-  current specification, after which the temporary document is deleted.
+  documentation. What was refused, and why, goes into the subsystem's document
+  or into `docs/dead-air/history`; the rest is deleted.
 - When a contract changes, update the corresponding specification and the
-  README references in the same batch.
-
-## 13. Active technical specifications
-
-- `docs/dead-air/AUTO_UPDATE.md` — release/update protocol.
-- `docs/dead-air/CONTENT_BUNDLES.md` — the content bundle, manifest, delta and
-  repair contract.
-- `docs/dead-air/DEPENDENCIES.md` — pinned dependencies and build policy.
-- `docs/dead-air/DIAGNOSTIC_REPORTS.md` — report schema and privacy contract.
-- `docs/dead-air/MODDING.md` — compatibility contract for addons.
-- `docs/dead-air/MOD_UPDATES.md` — module metadata, the Mods menu and the frozen
-  module release contract.
-- `docs/dead-air/NPC_AI.md` — the human NPC AI: fairness rules, senses, knowledge,
-  communication, tactics, morale, the `dead_air_x64_ai.ltx` data, Lua API, save chunks.
-- `docs/dead-air/NQ_RUNTIME.md` — the `.nqasset` format and NQ runtime contract.
-- `docs/dead-air/SAVE_COMPATIBILITY.md` — the binary save-group contract.
-- `docs/dead-air/TEMPORAL_UPSCALER_RFC.md` — an open proposal, not implemented.
-- `docs/dead-air/TEST_MATRIX.md` — mandatory release gates.
-- `docs/dead-air/UPSTREAM.md` — provenance and attribution.
-- `docs/dead-air/x64-parity-open-issues.md` — genuinely open problems only.
+  README references in the same batch. The README lists every document.
+- `python tools/check/docs.py` holds the documents to the repository: every
+  path, link, console command and pinned revision they name exists.

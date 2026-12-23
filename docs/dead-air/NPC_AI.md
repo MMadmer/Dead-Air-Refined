@@ -533,7 +533,7 @@ the belief ageing pass (1 s instead of 0.25 s), the occlusion ray cache (4 s ins
 calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
 target's first callback and every estimate's error model are the same at any distance.
 
-Code: `src/xrGame/da_ai*.h/.cpp` (core, profiles, script bindings, and one set of files per part), the hooks in the
+Code: `src/xrGame/da_ai*.h` and `.cpp` (core, profiles, script bindings, and one set of files per part), the hooks in the
 stalker, memory, sound, weapon, step, torch and bullet files, and `src/xrEngine/Feel_Vision.*` (full-test vision
 rays, per-item transparency, single-item re-trace).
 
@@ -793,3 +793,24 @@ those near its fights); scenarios and criteria in `TEST_MATRIX.md` ("NPC AI"). E
   up to a schedule period, longest far from the player: the army came 1.40x its gate, now 1.16x).
 - Stock DA NPCs saw 20-38 m in clear weather; stalkers now see to the fog, so open ground is more dangerous than
   before.
+
+## Decisions, and what was rejected
+
+| Question | Decision and reason |
+| --- | --- |
+| Which sections of the data win | `dead_air_x64_ai.ltx` is merged into the settings before the modules' stage, so a module's section or `.ltxp` directive lands on top of it |
+| Changing the base game's scripts | Our own `dead_air_x64_ai.script` wraps them. Copies only where the function's body is the fault: `visual_memory_manager.script`, `xr_combat_ignore.script` and the data of `ai_tweaks/xrs_kill_wounded.ltx`. Loose files and modules still replace the copies |
+| New planners | None. Only plain operators and plain evaluators are added, and a world property is backed by an evaluator, never stored: a nested planner or a stored property shifts the planner's bytes in a save |
+| New danger types | None: the enum is exported to scripts and filtered by `xr_danger`. A suspicion is a sound danger with an estimated position |
+| Who leads a squad | The highest band alive, not the engine's commander, which is the lowest object id |
+| When a radio is given | Once in an NPC's life, kept in the save; rolled anew at every switch online, a successor would gain the dead leader's radio |
+| Memories after a load | Each NPC has its own (`AIK1`). A save without them starts with none: the shared pool would tell everybody everything |
+| `make_object_visible_somewhen` from scripts | A rumour with an error, never a sighting |
+| Hostility of a whole faction | Spreads with the report to those who heard or saw it, not to everybody within 100 m |
+| Voices of the silent ranks | Death, wound and grenade lines are loaded for them as hushed ones; the rest stays silent as Dead Air decided |
+| `kill_if_not_visible` | Not a way through walls: left alone |
+
+Rejected: tokens that decide who may hit (a cheat of the simulation); a target that is lost by distance alone; learning the
+player across saves; a telepathic link of Monolith; an option in the menu; a radio as an item; new voice lines (content of its
+own). Not touched on purpose: mutants, the offline simulation, squads' travel and smart terrains' jobs, the accuracy ladder
+`dummy_1` to `dummy_7`, goodwill lost by a kill without witnesses, what helps the player's companions see.

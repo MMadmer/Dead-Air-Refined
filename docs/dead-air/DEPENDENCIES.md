@@ -11,7 +11,7 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). Linked into `xrEngine.exe`. |
 | Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
-| SDL3 | `3.4.22` (`release-3.4.22`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
+| SDL3 | `3.4.22` (`release-3.4.22`, `4efb4a0d95`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
 | xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
@@ -109,8 +109,7 @@ OpenAL Soft.
 
 Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All three are plain
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
-the SHA-256 of every file and how to update it, and `tools/qa/sdk/Run-SdkSmoke.ps1` checks all
-three against the GPU of the machine after an update. The CMake targets live in
+the SHA-256 of every file and how to update it. The CMake targets live in
 `cmake/XRay.Dependencies.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
 `xrEngine.exe`; every one of them is listed in `packaging/dead-air-x64/installer/runtime-files.txt`,
 so the installer ships them and the uninstaller removes them.

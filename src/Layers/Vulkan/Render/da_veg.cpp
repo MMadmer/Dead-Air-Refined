@@ -639,7 +639,7 @@ namespace
 // The parts' content keys, read back from $level$\level.geom (the GPU buffers keep no CPU copy): every vertex as its
 // position in millimetres and its uv wrapped into one tile, every triangle by its three vertex hashes sorted, the part by
 // its shader string, its triangle count and the wrapping sum of its triangle hashes - the same model hashes the same
-// however xrLC ordered it in a level (BUSHES_ENGINE.md 1.3). The instances of a model share its geometry ranges: each
+// however xrLC ordered it in a level. The instances of a model share its geometry ranges: each
 // distinct range is keyed once.
 bool read_part_keys(xr_vector<StockPart>& parts)
 {

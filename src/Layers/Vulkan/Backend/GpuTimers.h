@@ -76,7 +76,7 @@ public:
         PostMblur, // the motion blur's tiles
         PostFinal, // combine_2 and the lens flares
         PostPP, // the post-process effectors
-        // The frame's anatomy (docs/dead-air/vulkan-native/PLAN.md, P0): the slots from Prep on are written only on
+        // The frame's anatomy: the slots from Prep on are written only on
         // frames that r__gpu_log logs. Each names its parent in the table of GpuTimers.cpp; a child is bracketed
         // inside its parent, and the log gives its time inside the parent and the parent's time no child covers.
         Prep, // the frame's uploads ahead of any view: the GPU-driven trees' wind, the grass rows

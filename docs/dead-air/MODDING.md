@@ -1559,7 +1559,7 @@ Rules and limits:
 - Visibility affects the first-person model only. The world model is untouched, which
   matches the reference implementation.
 - Bones are returned to the model default when the weapon leaves the player's hands,
-  so a weapon that shares its `hud_section` with another one never inherits its state.
+  so a weapon that shares its HUD section with another one never inherits its state.
 
 ## Weapon misfire ceiling
 
@@ -1908,9 +1908,7 @@ switch outright). The verdict has the cut's dead band (15 % of the distance), an
 enters the view - turning round, out from behind a hill - is drawn at once: only a crossing seen
 happening fades. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
 keep the plain verdict. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs the verdicts. The old depth prefill (`r2_zfill`, off by default) is gone: it drew the scene
-through the shadow-map shaders ahead of the G-buffer and left the world white as snow, and its
-depth would have shown the dither's dropped pixels as holes.
+logs the verdicts.
 
 ## Lamp shadow cache
 

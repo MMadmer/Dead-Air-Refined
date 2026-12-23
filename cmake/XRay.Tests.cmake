@@ -48,6 +48,8 @@ if (Python3_Interpreter_FOUND)
     if (NOT _unpacked)
         set(_unpacked none)
     endif()
+    grizzly_check(documents LABELS scripts TIMEOUT 300 COMMAND "${Python3_EXECUTABLE}" tools/check/docs.py)
+    grizzly_check(renderer_names LABELS scripts TIMEOUT 120 COMMAND "${Python3_EXECUTABLE}" tools/vulkan_native/gates.py names)
     grizzly_check(option_hints LABELS scripts TIMEOUT 120
         COMMAND "${Python3_EXECUTABLE}" tools/qa/Check-OptionHints.py --stock "${_unpacked}")
     grizzly_check(shader_linkage LABELS shaders TIMEOUT 1800

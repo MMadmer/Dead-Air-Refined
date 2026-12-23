@@ -535,8 +535,8 @@ header twice on purpose, and the first include leaves `DECLARE_SPECIALIZATION` d
 macro that switches the second one to the defining form.
 
 **But the table had decayed while it was out of the build**, which is exactly what one would
-expect of a type table nothing compiles. `tools/qa/Check-SmartCastTable.py` reads the class
-hierarchy and every definition of every cast method, and asks the only question that matters: does
+expect of a type table nothing compiles. A script of the day read the class
+hierarchy and every definition of every cast method, and asked the only question that matters: does
 every class that derives from a declared target resolve that method to an unconditional `this`?
 Three pairs of 65 do not, and all three would have been silent wrong answers rather than slow ones:
 
