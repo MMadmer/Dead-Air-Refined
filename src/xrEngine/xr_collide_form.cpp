@@ -35,6 +35,19 @@ Lock g_cform_locks[64];
 Lock& cform_lock(const void* form) { return g_cform_locks[(reinterpret_cast<uintptr_t>(form) >> 6) & 63]; }
 } // namespace
 
+void CCF_Skeleton::SElement::center(Fvector& center) const
+{
+    switch (type)
+    {
+    case SBoneShape::stBox:
+        center.set(-b_IM.c.dotproduct(b_IM.i), -b_IM.c.dotproduct(b_IM.j), -b_IM.c.dotproduct(b_IM.k));
+        break;
+    case SBoneShape::stSphere: center.set(s_sphere.P); break;
+    case SBoneShape::stCylinder: center.set(c_cylinder.m_center); break;
+    default: NODEFAULT;
+    }
+}
+
 void CCF_Skeleton::SElement::normal(const Fvector& point, Fvector& normal) const
 {
     switch (type)
