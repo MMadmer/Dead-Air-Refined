@@ -3,6 +3,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/NightVision.h"
 #include "Layers/Vulkan/Render/dxEnvironmentRender.h"
+#include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_async.h"
@@ -420,6 +421,7 @@ void CRenderTarget::phase_combine()
         {
             CGpuTimerScope gpu_ppui(CGpuTimers::FwdPPUI);
             g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+            UIRenderImpl.Flush();
         }
     }
 

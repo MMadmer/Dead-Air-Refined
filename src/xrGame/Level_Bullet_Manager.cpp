@@ -6,13 +6,14 @@
 #include "da_ice_game.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
+#include "frame_systems.h"
 #include "game_cl_base.h"
 #include "Actor.h"
 #include "GamePersistent.h"
 #include "xrEngine/Environment.h"
 #include "mt_config.h"
 
-#include "Include/xrRender/UIRender.h"
+#include "xrUICore/UIQuads.h"
 #include "Include/xrRender/Kinematics.h"
 
 #ifdef DEBUG
@@ -841,10 +842,7 @@ void CBulletManager::Render()
     if (m_BulletsRendered.empty())
         return;
 
-    u32 bullet_num = m_BulletsRendered.size();
-
-    GEnv.UIRender->StartPrimitive((u32)bullet_num * 12, IUIRender::ptTriList, IUIRender::pttLIT);
-
+    UIQuads quads;
     for (auto& sbullet : m_BulletsRendered)
     {
         SBullet* bullet = &sbullet;
@@ -891,15 +889,12 @@ void CBulletManager::Render()
         {
             bActor = (bullet->parent_id == Level().CurrentViewEntity()->ID());
         }
-        tracers.Render(
-            bullet->bullet_pos, center, tracer_direction, length, width, bullet->m_u8ColorID, bullet->speed, bActor);
+        tracers.Render(quads, bullet->bullet_pos, center, tracer_direction, length, width, bullet->m_u8ColorID,
+            bullet->speed, bActor);
     }
 
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
-    GEnv.UIRender->CacheSetXformWorld(Fidentity);
-    GEnv.UIRender->SetShader(*tracers.sh_Tracer);
-    GEnv.UIRender->FlushPrimitive();
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
+    GEnv.UIRender->SetWorld(Fidentity);
+    quads.Draw(tracers.sh_Tracer, IUIRender::pttLIT);
 }
 
 void CBulletManager::CommitRenderSet() // @ the end of frame
@@ -907,8 +902,7 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
     m_BulletsRendered = m_Bullets;
     if (g_mt_config.test(mtBullets))
     {
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CBulletManager::UpdateWorkload>(this));
+        GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
     }
     else
     {

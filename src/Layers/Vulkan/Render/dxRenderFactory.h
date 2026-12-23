@@ -25,7 +25,6 @@ class dxRenderFactory : public IRenderFactory
     RENDER_FACTORY_DECLARE(LensFlareRender)
     RENDER_FACTORY_DECLARE(ImGuiRender)
     RENDER_FACTORY_DECLARE(EnvironmentRender)
-    RENDER_FACTORY_DECLARE(FontRender)
 };
 
 extern dxRenderFactory RenderFactoryImpl;

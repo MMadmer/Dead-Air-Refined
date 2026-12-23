@@ -63,7 +63,6 @@ CGamePersistent::CGamePersistent()
         R_ASSERT2(fname[0], "Missing filename for 'demomode'");
         Msg("- playing in demo mode '%s'", fname);
         pDemoFile = FS.r_open(fname);
-        Device.seqFrame.Add(this);
         eDemoStart = Engine.Event.Handler_Attach("GAME:demo", this);
     }
 
@@ -75,7 +74,6 @@ CGamePersistent::CGamePersistent()
 CGamePersistent::~CGamePersistent()
 {
     FS.r_close(pDemoFile);
-    Device.seqFrame.Remove(this);
     Engine.Event.Handler_Detach(eDemoStart, this);
     Engine.Event.Handler_Detach(eQuickLoad, this);
 }
@@ -451,17 +449,11 @@ void CGamePersistent::OnFrame()
     {
         // A level under the main menu lives without a game: its weather, its effects, its motions.
         if (XmsMenuWorld::Shown())
-        {
             inherited::OnFrame();
-            if (!Device.Paused())
-                Engine.Sheduler.Update();
-        }
         return;
     }
     if (!g_pGameLevel->bReady)
         return;
-
-    g_pGameLevel->WorldRendered(false);
 
     if (Device.Paused())
     {
@@ -529,13 +521,10 @@ void CGamePersistent::OnFrame()
         }
     }
     inherited::OnFrame();
+}
 
-    if (!Device.Paused())
-    {
-        Engine.Sheduler.Update();
-    }
-
-    // update weathers ambient
+void CGamePersistent::UpdateAmbience()
+{
     if (!Device.Paused())
         WeathersUpdate();
 

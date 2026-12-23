@@ -62,5 +62,5 @@ constexpr u32 da_ice_holes_gpu = da_ice_holes_max;
 u32 da_ice_holes_near(const Fvector& eye, Fvector4 (&out)[da_ice_holes_gpu]);
 // A level load clears them (the holes of another level, or of a load, are not this one's).
 void da_ice_reset();
-// xrEngine only: the refreeze of the frame (device.cpp).
+// xrEngine only: the refreeze of the frame (Frame/FrameSystems.cpp).
 void da_ice_frame();

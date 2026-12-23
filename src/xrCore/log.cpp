@@ -8,7 +8,7 @@ bool LogExecCB = true;
 string_path log_file_name{};
 bool no_log = true;
 Lock logCS;
-xr_vector<xr_string> LogFile;
+static xr_vector<xr_string> LogFile; // under logCS
 LogCallback LogCB = nullptr;
 
 bool ForceFlushLog = false;
@@ -35,8 +35,8 @@ void AddOne(pcstr split)
         OutputDebugString("\n");
     }
 
-    // The console and the crash report read the tail of this buffer, not the whole session; left
-    // unbounded it grew by megabytes an hour. Trim from the head, both readers count from size().
+    // The console reads the tail of this buffer, not the whole session; left unbounded it grew by
+    // megabytes an hour.
     // Trim in blocks: head-erase is O(size), and a one-element trim per call turns every Msg()
     // after the cap into a 40k-element shuffle under this lock for the rest of the session.
     constexpr size_t log_lines_kept = 40000;
@@ -228,10 +228,27 @@ LogCallback SetLogCB(const LogCallback& cb)
 
 pcstr log_name() { return (log_file_name); }
 
+size_t LogLineCount()
+{
+    ScopeLock scope{ &logCS };
+    return LogFile.size();
+}
+
+void ReadLogLines(size_t first, size_t count, xr_vector<xr_string>& lines)
+{
+    ScopeLock scope{ &logCS };
+    first = std::min(first, LogFile.size());
+    lines.assign(LogFile.begin() + first, LogFile.begin() + first + std::min(count, LogFile.size() - first));
+}
+
+void ClearLogLines()
+{
+    ScopeLock scope{ &logCS };
+    LogFile.clear();
+}
+
 void CreateLog(bool nl)
 {
-    LogFile.reserve(1000);
-
     no_log = nl;
 
     const bool unique_logs = strstr(Core.Params, "-unique_logs");
@@ -266,14 +283,10 @@ void CreateLog(bool nl)
 
     if (const auto w = FS.w_open(log_file_name))
     {
-        for (u32 it = 0; it < LogFile.size(); it++)
-        {
-            cpcstr s = LogFile[it].c_str();
-            w->w_printf("%s\r\n", s ? s : "");
-        }
-        w->flush();
-
         ScopeLock scope{ &logCS };
+        for (const xr_string& line : LogFile)
+            w->w_printf("%s\r\n", line.c_str());
+        w->flush();
         LogWriter = w;
     }
 

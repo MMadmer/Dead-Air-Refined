@@ -6,7 +6,6 @@
 #if !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)
 #define AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_
 
-#include <atomic>
 
 #include "xrEngine/xr_object.h"
 
@@ -75,7 +74,6 @@ protected:
     u32 dbg_update_cl;
 #endif
     u32 dwFrame_UpdateCL;
-    std::atomic_uint32_t dwFrame_AsCrow;
 
 private:
     shared_str m_sTipText;
@@ -98,10 +96,6 @@ protected:
     CScriptBinder scriptBinder;
     bool m_bObjectRemoved;
     CInifile* m_ini_file;
-    bool m_client_updated{};
-#ifdef DEBUG
-    bool m_should_process_onrender{};
-#endif
 
 public:
     CGameObject();
@@ -113,15 +107,11 @@ public:
 #endif
     virtual u32 GetUpdateFrame() const override { return dwFrame_UpdateCL; }
     virtual void SetUpdateFrame(u32 value) override { dwFrame_UpdateCL = value; }
-    virtual u32 GetCrowUpdateFrame() const override { return dwFrame_AsCrow; }
-    virtual void SetCrowUpdateFrame(u32 value) override { dwFrame_AsCrow = value; }
 #ifdef DEBUG
     virtual void DBGGetProps(GameObjectProperties& p) const override { p = Props; }
 #endif
     virtual void MakeMeCrow() override;
-    virtual void IAmNotACrowAnyMore() override { Props.crow = false; }
     virtual bool AlwaysTheCrow() override { return FALSE; }
-    virtual bool AmICrow() const override { return !!Props.crow; }
     // Network
     virtual u16 ID() const override { return Props.net_ID; }
     virtual void setID(u16 _ID) override { Props.net_ID = _ID; }
@@ -216,9 +206,7 @@ public:
     // Methods
     virtual void Load(LPCSTR section) override;
     void PostLoad(LPCSTR section) override; //--#SM+#--
-    void PreUpdateCL() override;
     virtual void UpdateCL() override; // Called each frame, so no need for dt
-    void PostUpdateCL(bool bUpdateCL_disabled) override; //--#SM+#--
     virtual void OnChangeVisual() override;
     // object serialization
     virtual void net_Save(NET_Packet& packet) override;
@@ -274,8 +262,6 @@ public:
     virtual bool TestServerFlag(u32 Flag) const override;
     virtual bool can_validate_position_on_spawn() override { return true; }
 #ifdef DEBUG
-    bool ShouldProcessOnRender() const override { return m_should_process_onrender; }
-    void ShouldProcessOnRender(bool should_process) override { m_should_process_onrender = should_process; }
     virtual void OnRender() override;
 #endif
     virtual void reinit() override;

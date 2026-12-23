@@ -95,7 +95,7 @@ bool da_climate_state_load(pcstr text);
 float da_climate_ice_thickness(float cover, bool flowing);
 float da_climate_ice_strength(float cover, bool flowing);
 
-// xrEngine only: the climate of this frame (device.cpp, after da_season_frame) and its console.
+// xrEngine only: the climate of this frame (Frame/FrameSystems.cpp, after da_season_frame) and its console.
 void da_climate_frame();
 void da_climate_register_console();
 // xrEngine only: the hour of the sky clock (seasonal day length, docs/dead-air/WEATHER.md) for a level clock time

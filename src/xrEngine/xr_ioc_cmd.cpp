@@ -169,6 +169,19 @@ public:
     }
 };
 //-----------------------------------------------------------------------
+// The systems of the frame in their order, with the time of each.
+class CCC_FrameSchedule : public IConsole_Command
+{
+public:
+    CCC_FrameSchedule(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        for (const xray::frame::Schedule::Entry& entry : Engine.Frame.entries())
+            Msg("- %-11s %-15s %7.3f ms", xray::frame::phase_name(entry.system.phase), entry.system.name, entry.ms);
+    }
+};
+
 class CCC_DbgStrCheck : public IConsole_Command
 {
 public:
@@ -873,16 +886,11 @@ void CCC_Register()
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
+    CMD1(CCC_FrameSchedule, "dar_frame_schedule");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
 #ifdef DEBUG
-    CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);
-
     CMD1(CCC_DbgStrCheck, "dbg_str_check");
-
-    CMD3(CCC_Mask, "mt_sound", &psDeviceFlags, mtSound);
-    CMD3(CCC_Mask, "mt_physics", &psDeviceFlags, mtPhysics);
-    CMD3(CCC_Mask, "mt_network", &psDeviceFlags, mtNetwork);
 
     // Events
     CMD1(CCC_E_Dump, "e_list");

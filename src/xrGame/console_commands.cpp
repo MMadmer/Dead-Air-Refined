@@ -1201,7 +1201,7 @@ public:
     CCC_ClearLog(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(LPCSTR) override
     {
-        LogFile.clear();
+        ClearLogLines();
         FlushLog();
         Msg("* Log file has been cleaned successfully!");
     }

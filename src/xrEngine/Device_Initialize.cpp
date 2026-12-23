@@ -59,8 +59,6 @@ void CRenderDevice::Initialize()
         main_viewport->PlatformHandleRaw = GetApplicationWindowHandle();
     }
 #endif
-
-    seqFrame.Add(&m_editor, -5);
 }
 
 void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)

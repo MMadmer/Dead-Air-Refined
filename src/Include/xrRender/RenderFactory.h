@@ -8,7 +8,6 @@ class IWallMarkArray;
 class IObjectSpaceRender;
 #endif // DEBUG
 
-class IFontRender;
 class IApplicationRender;
 class IFlareRender;
 class ILensFlareRender;
@@ -50,7 +49,6 @@ public:
     RENDER_FACTORY_INTERFACE(ThunderboltRender)
     RENDER_FACTORY_INTERFACE(ThunderboltDescRender)
     RENDER_FACTORY_INTERFACE(FlareRender)
-    RENDER_FACTORY_INTERFACE(FontRender)
 protected:
 };
 

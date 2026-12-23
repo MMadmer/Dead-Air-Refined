@@ -78,8 +78,7 @@ public:
 
         const IUIRender::ePointType previous_point_type = UI().m_currentPointType;
         UI().m_currentPointType = IUIRender::pttLIT;
-        GEnv.UIRender->CacheSetXformWorld(world);
-        GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
+        GEnv.UIRender->SetWorld(world);
 
         inherited::Draw();
 
@@ -88,7 +87,6 @@ public:
         UI().ScreenFrustumLIT().CreateFromRect(canvas_rect);
 
         UI().m_currentPointType = previous_point_type;
-        GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
     }
 
     void Update() override

@@ -78,6 +78,8 @@ public:
     void OnGameEnd() override;
 
     void OnFrame() override;
+    // What sounds and blurs around the player, after the thinking; with a level of the game alone.
+    void UpdateAmbience();
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
     void UpdateGameType() override;

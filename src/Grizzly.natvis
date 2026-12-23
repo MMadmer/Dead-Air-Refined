@@ -61,8 +61,8 @@
   <!-- /xrCore -->
 
   <!-- xrEngine -->
-  <Type Name="MessageRegistry&lt;*&gt;::MessageObject">
-    <DisplayString>{*Object}</DisplayString>
+  <Type Name="CallList&lt;*&gt;::Entry">
+    <DisplayString>{*object}</DisplayString>
   </Type>
 
   <Type Name="CSheduler::Item">

@@ -719,3 +719,28 @@ item icons").
   of the whole picture. Nothing of the level takes part.
 - **Refused** for good are models with a surface outside the G-buffer (sorted or distorting) and animated skeletons without
   an `idle` cycle.
+
+## 16. The interface's draw list (1.7.0)
+
+`Render/dxUIRender.cpp` over `Render/ui_draw_list.h`: what a window draws is recorded, and drawn when the interface hands
+the frame back.
+
+- **A run is one draw call.** Quads, lines and shapes of one shader (a shader, its texture and its states), one plane and
+  one scissor make a run. A thing joins an earlier run of its key when nothing recorded between them covers a pixel of it,
+  so the picture is the one of the order the windows drew in (`ui` of GrizzlyTests paints both and compares). A scissor
+  that cuts nothing off a thing is no part of its key. What may lie under a thing is looked for in the tiles it touches.
+- **What is never moved.** A shader whose vertex shader may put a corner elsewhere (`keeps_corners` knows those of the
+  interface that do not) and everything drawn in the world (`pttLIT`) count as covering the whole target. A shader that asks
+  for `xms_ui_rect` or `xms_ui_uv` draws every window alone, with the rectangle the window had.
+- **When.** `UIRenderImpl.Flush()` stands where the renderer takes the frame over: around the menu's passes, the PDA's
+  screen, a hand-held device's screen, the frame's combination, the pictures of a shader layer, a clear, a screenshot, the
+  debug lines, the graphs, ImGui, the end of the frame. A pass that draws into the interface's target or changes it calls
+  it first.
+- **Shapes** (`xms_ui_shape`) carry their size, corner, border and mode in the vertices, so shapes of any style share a call.
+- **Texts are laid out once** (`xrEngine/GameFont.h`). `CTextRun` holds the glyphs of a text with their places; a line of a
+  window keeps its run until the text, the font or its interval changes, and drawing it makes quads of the list and reads no
+  text. A text that names the key of an action (`$$ACTION_<name>$$`) is laid out for every drawing: the key follows the
+  bindings and the device in the player's hands. What `OutNext` and its like say is laid out as it is said and drawn by
+  `OnRender` in one call of the list. A text is read by `TextSigns` alone, in the code page or in UTF-8.
+- **Windows know where they lie.** `CUIWindow::GetAbsoluteRect` answers from the window until any window moves, changes its
+  size or its parent.
