@@ -56,9 +56,9 @@ void CEngine::Destroy()
     Sheduler.Destroy();
     xrGame::Finalize();
     XRC.r_clear_compact();
-    Event._destroy();
 
     Event.Handler_Detach(eQuit, this);
+    Event._destroy();
 
     Device.seqFrame.Remove(&g_sound_processor);
     Device.seqFrame.Remove(this);
