@@ -96,6 +96,13 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "CMake x64 build failed with exit code $LASTEXITCODE."
     }
+    if (Get-Command python -CommandType Application -ErrorAction SilentlyContinue) {
+        & python (Join-Path $PSScriptRoot "sweep.py")
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "The build folder was not swept."
+            $global:LASTEXITCODE = 0
+        }
+    }
 }
 finally {
     Pop-Location

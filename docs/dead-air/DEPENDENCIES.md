@@ -215,6 +215,9 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Temporary downloads remain outside tracked source. Bootstrapped local tools
   live under ignored `tools/third_party`; build and package output lives under
   ignored `build` and `artifacts`.
+- `tools/build/sweep.py` runs after every build of `build_x64.ps1`: objects no configuration makes any more, folders and
+  build files of configurations the presets no longer have and debug files without their program go, and a build folder
+  over 40 GB (`--cap-gb`) loses the configuration built longest ago.
 - The content bundle cache is not build output and the rule above does not apply
   to it. A published bundle can never be replaced, and a repack is not guaranteed
   to reproduce the published bytes, so losing the cache while a release is still
