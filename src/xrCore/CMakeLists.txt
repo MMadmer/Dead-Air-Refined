@@ -421,6 +421,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Text"
     FILES
+    Text/CodePage.cpp
+    Text/CodePage.h
     Text/StringConversion.cpp
     Text/StringConversion.hpp
 )

@@ -176,7 +176,7 @@ void CUIWeightBar::UpdateData(CInventoryOwner* pInvOwner)
         const CActor* actor = smart_cast<CActor*>(pInvOwner);
         m_Load->Show(actor != nullptr);
         if (actor)
-            m_Load->SetLoad(pInvOwner->inventory().CalcTotalWeight(), actor->MaxCarryWeight(), actor->MaxWalkWeight());
+            m_Load->SetLoad(pInvOwner->inventory().TotalWeight(), actor->MaxCarryWeight(), actor->MaxWalkWeight());
     }
 
     if (!m_Weight || !m_WeightMax || !m_BottomInfo)

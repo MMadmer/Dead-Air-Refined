@@ -123,10 +123,10 @@ bool CBolt::Useful() const { return !is_infinite_bolt(m_section_id); }
 bool CBolt::GetBriefInfo(II_BriefInfo& info)
 {
     info.clear();
-    info.name = m_nameShort;
+    info.name = m_def->name_short();
     info.icon = cNameSect();
 
-    const u32 count = m_pInventory ? m_pInventory->dwfGetSameItemCount(cNameSect().c_str(), true) : 1;
+    const u32 count = m_pInventory ? m_pInventory->dwfGetSameItemCount(cNameSect(), true) : 1;
     string16 value;
     xr_sprintf(value, "%u", count);
     info.cur_ammo = value;

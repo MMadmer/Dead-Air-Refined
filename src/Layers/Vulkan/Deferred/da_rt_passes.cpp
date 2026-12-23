@@ -4,10 +4,9 @@
 // Ray tracing passes (docs/dead-air/render-features/raytracing.md 3.5-3.7): sun shadows (trace, temporal,
 // two a-trous passes), ambient occlusion (trace, temporal, depth-aware upsample into the GTAO target,
 // the GTAO guided filter), reflections (requests, trace with on-screen reuse), the reflections of glossy surfaces
-// (half-resolution trace, temporal upscale; before combine_1, which reads them), the pre-skinning of
-// characters and the r__rt_debug views. Every pass is a compute dispatch in a section on the
-// immediate context (da_rt_device.h); the per-frame latch (da_rt.cpp) decides
-// which run.
+// (half-resolution trace, temporal upscale; before combine_1, which reads them) and the r__rt_debug views. Every pass is a
+// compute dispatch in a section on the immediate context (da_rt_device.h); the per-frame latch (da_rt.cpp) decides which
+// run.
 
 #include "stdafx.h"
 
@@ -54,7 +53,6 @@ struct DaRtPasses
     DaRtPipeline gi_filter{};
     DaRtPipeline lamps{};
     DaRtPipeline gi_cache{};
-    DaRtPipeline skin{};
     DaRtPipeline debug{};
 };
 DaRtPasses g_rt_passes;
@@ -397,8 +395,6 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
 
 const DaRtTier& da_rt_tier_of(u32 quality) { return kTiers[std::min(quality, 3u)]; }
 
-DaRtPipeline da_rt_skin_pipeline() { return g_rt_passes.skin; }
-
 bool da_rt_gloss_ran()
 {
     const DaRtTargets* rt = da_rt_targets();
@@ -481,16 +477,15 @@ void da_rt_passes_create()
     p.gi_filter = da_rt_pipeline("rt/rt_gi_filter.hlsl", "main");
     p.lamps = da_rt_pipeline("rt/rt_light_shadow.hlsl", "main");
     p.gi_cache = da_rt_pipeline("rt/rt_gi_cache.hlsl", "main");
-    p.skin = da_rt_pipeline("rt/rt_skin.hlsl", "main");
     p.debug = da_rt_pipeline("rt/rt_debug.hlsl", "main");
     p.ready[u32(RtEffect::Shadows)] = p.guide && p.sun && p.sun_direct && p.temporal && p.atrous_first && p.atrous_last;
     p.ready[u32(RtEffect::AO)] = p.guide && p.ao_interleaved && p.ao_temporal && p.ao_half && p.temporal && p.ao_upsample && p.ao_filter;
     p.ready[u32(RtEffect::Reflections)] = p.reflections;
     p.ready[u32(RtEffect::GI)] = p.guide && p.gi && p.gi_temporal && p.gi_filter;
-    Msg("* [rt] passes: reflections %s (glossy surfaces %s), sun shadows %s, occlusion %s, global illumination %s, characters %s",
+    Msg("* [rt] passes: reflections %s (glossy surfaces %s), sun shadows %s, occlusion %s, global illumination %s",
         p.ready[u32(RtEffect::Reflections)] ? "ok" : "failed", p.gloss && p.gloss_temporal ? "ok" : "failed",
         p.ready[u32(RtEffect::Shadows)] ? "ok" : "failed", p.ready[u32(RtEffect::AO)] ? "ok" : "failed",
-        p.ready[u32(RtEffect::GI)] ? "ok" : "failed", p.skin ? "ok" : "failed");
+        p.ready[u32(RtEffect::GI)] ? "ok" : "failed");
 }
 
 void da_rt_passes_destroy()
@@ -902,7 +897,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
             k.raw_output = da_rt_cache_address(rt);
             k.groups_x = (kRtGiCacheCells + 63) / 64;
             const bool ok = section.dispatch(k);
-            section.uav_barrier();
+            section.barrier();
             return ok;
         };
         if (cache_clear && cache_pass(true))
@@ -930,7 +925,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         }
         // The trace read the cache; the temporal pass adds the frame's light to it.
         if (cache)
-            section.uav_barrier();
+            section.barrier();
         DaRtDispatch u;
         u.pipeline = g_rt_passes.gi_temporal;
         u.constants = &tc;
@@ -948,7 +943,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         // What the frame added into the cache's light, before the reflections and the next frame read it.
         if (done && cache && !rt->gi_cache_clear)
         {
-            section.uav_barrier();
+            section.barrier();
             cache_pass(false);
         }
         // The a-trous passes, steps 1, 2, 4 (the tier's count): the history into the result, through the spare.

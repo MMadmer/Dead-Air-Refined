@@ -127,14 +127,14 @@ whose vertex shader reads the position alone takes the visual's fast hierarchy.
 
 ## The automatic levels of detail
 
-A skinned or rigid model mesh (`CSkeletonX_ST`: one without the sliding windows of a progressive mesh, software skinning
-aside) of 400 triangles or more (`r__autolod_min_tris`) gets a chain on worker threads after its load: each level
-reduced from the full one, not from the last, to a half, a quarter and an eighth of its triangles (a floor of 64; a level
-that saves under a tenth over the last ends the chain) by the reducer's weights - a normal 16, the tangent and binormal
-0.1, the texture set 0.5 over its range - in centimetres, the border lines 512 times their length, the degree penalty 100
-past 24, the bones' regions kept apart (a triangle's seam id its first corner's strongest bone); every level the mesh's
-own vertices, bones and weights. The levels' indices become the chain's index buffer over the mesh's vertex buffer; the
-chain is kept in `$app_data_root$\cache\autolod\<hash>_<version>.bin` and shared by every copy of the model.
+A skinned or rigid model mesh (`CSkeletonX_ST`: one without the sliding windows of a progressive mesh) of 400 triangles
+or more (`r__autolod_min_tris`) gets a chain on worker threads after its load: each level reduced from the full one, not
+from the last, to a half, a quarter and an eighth of its triangles (a floor of 64; a level that saves under a tenth over
+the last ends the chain) by the reducer's weights - a normal 16, the tangent and binormal 0.1, the texture set 0.5 over
+its range - in centimetres, the border lines 512 times their length, the degree penalty 100 past 24, the bones' regions
+kept apart (a triangle's seam id its first corner's strongest bone); every level the mesh's own vertices, bones and
+weights. The levels' indices become the chain's index buffer over the mesh's vertex buffer; the chain is kept in
+`$app_data_root$\cache\autolod\<hash>_<version>.bin` and shared by every copy of the model.
 
 **Screen sizes.** The full level's is 2; a level's is where its deviation covers `r__autolod_px` pixels of a 1920 x 1080
 view of 90 degrees: 1.7778 R / max(0.01 m, 960 deviation / pixels + R), R the bounding sphere's radius, never over half

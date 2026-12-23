@@ -18,6 +18,12 @@ Loading and saving that `.scop`/`.scoc` pair in the original game does not
 invalidate either original file; Refined treats a now-mismatched sidecar as
 stale instead of changing the original payloads.
 
+The registries of `.scop` keep their layout and hold no more than the world does.
+An object that leaves the simulation takes its infos and its relations with it,
+others' feelings about its id included, because the id is given out again. A load
+drops what an older save still keeps about ids that no object has, and of the
+actor's log all but the newest 1,000 entries.
+
 ## Frozen container format
 
 All scalar values are explicitly encoded in little-endian order. Container

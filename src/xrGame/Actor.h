@@ -620,6 +620,7 @@ public:
     virtual float GetWeaponAccuracy() const;
     bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
     virtual float MaxCarryWeight() const;
+    bool UnlimitedWeight() const override { return true; }
     float MaxWalkWeight() const;
     float get_additional_weight() const;
 

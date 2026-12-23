@@ -174,7 +174,13 @@ void CInventoryItem::net_Spawn_install_upgrades(CSE_Abstract* DC) // net_Spawn
     }
 }
 
-bool CInventoryItem::install_upgrade(LPCSTR section) { return install_upgrade_impl(section, false); }
+bool CInventoryItem::install_upgrade(LPCSTR section)
+{
+    const bool installed = install_upgrade_impl(section, false);
+    WeightChanged();
+    return installed;
+}
+
 bool CInventoryItem::verify_upgrade(LPCSTR section) { return install_upgrade_impl(section, true); }
 
 bool CInventoryItem::install_upgrade_impl(LPCSTR section, bool test)

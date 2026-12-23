@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "LightTrack.h"
+#include "Skinning.h"
 #include "xrEngine/IRenderable.h"
 
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -97,9 +98,9 @@ void CBackend::Invalidate()
     StateManager.Reset();
     SRVSManager.ResetDeviceState();
     SSManager.ResetContext(context_id);
-    // Unknown until set again: the next set_InstanceStream / set_ShadingRate always reaches the context.
-    m_instanceStream = nullptr;
-    m_instanceStride = u32(-1);
+    // Unknown until set again: the next set_SecondStream / set_ShadingRate always reaches the context.
+    m_secondStream = nullptr;
+    m_secondStride = u32(-1);
     m_shadingRateValid = false;
 
     for (u32 gs_it = 0; gs_it < CTexture::mtMaxGeometryShaderTextures;)
@@ -126,12 +127,21 @@ void CBackend::Invalidate()
     last_texture_cs = -1;
 }
 
-void CBackend::set_InstanceStream(gvk::Buffer* buffer, u32 stride)
+void CBackend::execute(gvk::CommandList* list)
 {
-    if (buffer == m_instanceStream && stride == m_instanceStride)
+    if (!list)
         return;
-    m_instanceStream = buffer;
-    m_instanceStride = stride;
+    skinning_flush();
+    HW.get_context(CHW::IMM_CTX_ID)->ExecuteCommandList(list, false);
+    list->Release();
+}
+
+void CBackend::set_SecondStream(gvk::Buffer* buffer, u32 stride)
+{
+    if (buffer == m_secondStream && stride == m_secondStride)
+        return;
+    m_secondStream = buffer;
+    m_secondStride = stride;
     const UINT offset = 0;
     HW.get_context(context_id)->IASetVertexBuffers(1, 1, &buffer, &stride, &offset);
 }
