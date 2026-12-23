@@ -3,6 +3,7 @@
 #include "SoundRender_Core.h"
 #include "SoundRender_Source.h"
 
+#include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrServerEntities/ai_sounds.h"
 
@@ -217,6 +218,7 @@ void CSoundRender_Source::close(OggVorbis_File*& ovf)
 
 bool CSoundRender_Source::LoadWave(pcstr pName)
 {
+    const Hitches::Scope work(Hitches::Work::Sound, pName);
     pname = pName;
 
     // Load file into memory and parse WAV-format

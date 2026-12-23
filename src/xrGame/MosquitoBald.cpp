@@ -71,35 +71,29 @@ void CMosquitoBald::UpdateSecondaryHit()
     if (Device.dwPrecacheFrame)
         return;
 
-    for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
+    Fvector P;
+    XFORM().transform_tiny(P, GetCForm()->getSphere().P);
+
+    for (const SZoneObjectInfo& info : m_ObjectInfoMap)
     {
-        if (!(*it).object->getDestroy())
+        if (info.zone_ignore || info.object->getDestroy())
+            continue;
+        CPhysicsShellHolder* pGameObject = smart_cast<CPhysicsShellHolder*>(info.object);
+        if (!pGameObject)
+            continue;
+
+        const float dist = pGameObject->Position().distance_to(P) - pGameObject->Radius();
+        const float power = m_fSecondaryHitPower * RelativePower(dist > 0.f ? dist : 0.f, Radius());
+        if (power < 0.f)
+            continue;
+
+        const float impulse = m_fHitImpulseScale * power * pGameObject->GetMass();
+        for (u32 step = 0; step < m_affect_steps; ++step)
         {
-            CPhysicsShellHolder* pGameObject = smart_cast<CPhysicsShellHolder*>((&(*it))->object);
-            if (!pGameObject)
-                return;
-
-            if ((&(*it))->zone_ignore)
-                return;
-            Fvector P;
-            XFORM().transform_tiny(P, GetCForm()->getSphere().P);
-
             Fvector hit_dir;
             hit_dir.set(::Random.randF(-.5f, .5f), ::Random.randF(.0f, 1.f), ::Random.randF(-.5f, .5f));
             hit_dir.normalize();
-
-            Fvector position_in_bone_space;
-
-            VERIFY(!pGameObject->getDestroy());
-
-            float dist = pGameObject->Position().distance_to(P) - pGameObject->Radius();
-            float power = m_fSecondaryHitPower * RelativePower(dist > 0.f ? dist : 0.f, Radius());
-            if (power < 0.0f)
-                return;
-
-            float impulse = m_fHitImpulseScale * power * pGameObject->GetMass();
-            position_in_bone_space.set(0.f, 0.f, 0.f);
-            CreateHit(pGameObject->ID(), ID(), hit_dir, power, 0, position_in_bone_space, impulse, m_eHitTypeBlowout);
+            CreateHit(pGameObject->ID(), ID(), hit_dir, power, 0, zero_vel, impulse, m_eHitTypeBlowout);
         }
     }
 }

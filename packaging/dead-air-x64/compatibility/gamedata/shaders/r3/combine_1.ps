@@ -1,5 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_light_units.h"
 
 //#define USE_SUPER_SPECULAR
 //#define USE_ORIGINAL_SSAO
@@ -297,15 +298,15 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	// Under the GGX model the lights' specular carries its own Fresnel (lmodel.h): the light's hue at its strength,
 	// not the gloss times the diffuse sum, which squared the light's intensity and took the albedo's tint of it.
 	[branch] if ( da_spec_ggx_on( mtl ) )
-		spec = L.w * ( 1.0f / LIGHT_MUL1 ) * da_spec_hue( L.rgb ) + hspecular;
+		spec = L.w * ( 1.0f / DA_LIGHT_DIFFUSE ) * da_spec_hue( L.rgb ) + hspecular;
 	// A metal's lights: the light passes reflected them at the luminance of its f0, the hue is f0's toward a white
 	// grazing reflection (da_pbr.h).
 	[branch] if ( da_px_hued && da_spec_ggx_on( mtl ) )
 	{
 		const float nv = saturate( dot( N.xyz, -P.xyz * rsqrt( max( dot( P.xyz, P.xyz ), 1e-8f ) ) ) );
-		spec = L.w * ( 1.0f / LIGHT_MUL1 ) * da_spec_hue( L.rgb ) * da_pbr_light_tint( nv ) + hspecular;
+		spec = L.w * ( 1.0f / DA_LIGHT_DIFFUSE ) * da_spec_hue( L.rgb ) * da_pbr_light_tint( nv ) + hspecular;
 	}
-	const float3 qa_spec = float3( dot( spec - hspecular, LUMINANCE_VECTOR ), dot( hspecular, LUMINANCE_VECTOR ), 0.0f );
+	const float3 qa_spec = float3( dot( spec - hspecular, DA_LUMINANCE ), dot( hspecular, DA_LUMINANCE ), 0.0f );
 
 #ifdef         USE_SUPER_SPECULAR
                       spec      = (C.rgb*.5h + .5h)*C.w + hspecular        ;

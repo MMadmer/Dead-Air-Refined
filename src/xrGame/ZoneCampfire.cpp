@@ -108,12 +108,7 @@ void CZoneCampfire::shedule_Update(u32 dt)
     }
 
     if (m_pIdleParticles)
-    {
-        Fvector vel;
-        vel.mul(
-            GamePersistent().Environment().wind_blast_direction, GamePersistent().Environment().wind_strength_factor);
-        m_pIdleParticles->UpdateParent(XFORM(), vel);
-    }
+        m_pIdleParticles->UpdateParent(XFORM(), env::frame().wind.surge);
     inherited::shedule_Update(dt);
 }
 
@@ -176,8 +171,8 @@ bool CZoneCampfire::SkyAbove() const
 //  What falls on a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).
 static float DouseDensity()
 {
-    const float liquid = clampr(da_precip().liquid, 0.f, 1.f);
-    return GamePersistent().Environment().CurrentEnv.rain_density * (liquid + 0.3f * (1.f - liquid));
+    const float liquid = clampr(env::frame().precipitation.liquid, 0.f, 1.f);
+    return env::frame().weather.rain_density * (liquid + 0.3f * (1.f - liquid));
 }
 
 bool CZoneCampfire::can_turn_on() const

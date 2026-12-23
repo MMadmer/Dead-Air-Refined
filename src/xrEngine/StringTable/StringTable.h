@@ -60,6 +60,9 @@ public:
     shared_str GetCurrency() const;
     xr_token* GetLanguagesToken() const;
 
+    // Puts the marks of actions' keys (TextSigns.h) in place of $$ACTION_<name>$$; `id` names the string in the log.
+    static STRING_VALUE ParseLine(pcstr str, pcstr id);
+
     static u32 LanguageID;
     static string32 LanguageIDInLTX;
 
@@ -69,7 +72,6 @@ private:
     void SaveCache(pcstr cachePath, u32 signature, const STRING_TABLE_MAP& strings, const STRING_TABLE_CLASHES& clashes);
     void FillLanguageToken();
     void SetLanguage();
-    static STRING_VALUE ParseLine(pcstr str);
 
     static u32 revision;
     static xr_unique_ptr<STRING_TABLE_DATA> pData;

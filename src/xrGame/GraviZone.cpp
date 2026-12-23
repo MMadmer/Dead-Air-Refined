@@ -63,7 +63,7 @@ bool CBaseGraviZone::IdleState()
 {
     bool result = inherited::IdleState();
 
-    m_dwTeleTime += Device.dwTimeDelta;
+    m_dwTeleTime += m_workload_dt;
 
     if (!result)
     {
@@ -174,12 +174,12 @@ void CBaseGraviZone::AffectPullAlife(CEntityAlive* EA, const Fvector& throw_in_d
     Fvector vel;
     vel.set(throw_in_dir);
     vel.mul(throw_power);
-    EA->character_physics_support()->movement()->AddControlVel(vel);
+    EA->character_physics_support()->movement()->AddControlVel(vel, m_affect_share);
 }
 
 void CBaseGraviZone::AffectPullDead(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist)
 {
-    GO->PPhysicsShell()->applyImpulse(throw_in_dir, dist * m_fThrowInImpulse * GO->GetMass() / 100.f);
+    GO->PPhysicsShell()->applyImpulse(throw_in_dir, m_affect_share * dist * m_fThrowInImpulse * GO->GetMass() / 100.f);
 }
 
 void CBaseGraviZone::AffectThrow(SZoneObjectInfo* O, CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist)

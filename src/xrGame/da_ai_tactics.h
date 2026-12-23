@@ -646,7 +646,7 @@ bool judge_flank_vias(CAI_Stalker& npc, const Fvector& threat, float limit, Tact
 // one query when it is no wider than tile_m.
 void start_cover_tiles(CoverTiles& tiles, const Fvector& centre, float radius, float inner, float tile_m);
 // The covers (smart covers left out) of the next tile that meets the disk or ring; false once every tile is done.
-bool next_cover_tile(CoverTiles& tiles, xr_vector<CCoverPoint*>& covers);
+bool next_cover_tile(CoverTiles& tiles, xr_vector<const CCoverPoint*>& covers);
 // A short gun's next covered bound toward a goal of the search, null = none.
 const CCoverPoint* find_step_cover(CAI_Stalker& npc, const Fvector& goal, const Fvector& threat, float limit);
 // Side (0 left, 1 right) of a point relative to the line from the threat through the anchor.

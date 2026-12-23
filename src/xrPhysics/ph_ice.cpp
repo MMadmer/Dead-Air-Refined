@@ -33,7 +33,7 @@ u16 ph_foot_material(u16 material, const Fvector& feet)
         return material;
     const u16 ice = da_ice_material();
     float surface = 0.f, bed = 0.f;
-    if (ice == u16(GAMEMTL_NONE_IDX) || !g_pGamePersistent->Environment().water_at(feet, surface, bed) ||
+    if (ice == u16(GAMEMTL_NONE_IDX) || !env::frame().water.map->At(feet, surface, bed) ||
         feet.y < surface - ice_contact_depth)
         return material;
     return da_ice_holds(Fvector().set(feet.x, surface, feet.z)) ? ice : material;

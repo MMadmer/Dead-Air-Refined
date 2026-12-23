@@ -3,6 +3,7 @@
 #include "pure.h"
 #include "EngineAPI.h"
 #include "EventAPI.h"
+#include "Frame/FrameSchedule.h"
 #include "xrSheduler.h"
 #include "xrSound/Sound.h"
 
@@ -18,11 +19,12 @@
 #define R__NUM_PARALLEL_CONTEXTS    (R__NUM_SUN_CASCADES + R__NUM_AUX_CONTEXTS)
 #define R__NUM_CONTEXTS             (R__NUM_PARALLEL_CONTEXTS + 1/* imm */)
 
-class CEngine final : public pureFrame, public IEventReceiver
+class CEngine final : public IEventReceiver
 {
     EVENT eQuit;
 
 public:
+    xray::frame::Schedule Frame;
     CEventAPI Event;
     CSheduler Sheduler;
     CSoundManager Sound;
@@ -31,7 +33,6 @@ public:
     void Destroy();
 
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
-    void OnFrame() override;
 
     CEngine();
     ~CEngine();

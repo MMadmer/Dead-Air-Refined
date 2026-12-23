@@ -1,9 +1,10 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_light_units.h"
 #include "da_bloom.h"
 
 // The bloom's bright pass at half the render size (da_bloom.h). The light is the exposed HDR of combine_1's second
-// target plus what the forward passes added to the scene after it (fire, muzzle flashes, glowing particles,
+// target (rt_Generic) plus what the forward passes added to the scene after it (fire, muzzle flashes, glowing particles,
 // reflections): the finished scene against the opaque grab, both taken back through combine_1's tone curve. DOOM
 // Eternal's soft knee keeps what is bright, and its temporal stabilisation (the previous level reprojected and
 // clamped to this frame's neighbourhood) stops a glint that the jitter moves by a pixel from blinking the halo.
@@ -30,12 +31,21 @@ struct out_bloom
 	float4 hist : SV_Target1;
 };
 
-// combine_1's curve, x (1 + x / W^2) / (1 + x) (tonemap(), the grade aside), solved for x.
-float3 da_bloom_untonemap(float3 t)
+// combine_1's curve (common_functions.h tonemap), x (1 + x / W^2) / (1 + x), solved for x. The scene holds 1 at most,
+// where x is W.
+float3 da_bloom_uncurve(float3 t)
 {
 	const float w2 = da_bloom_src.w * da_bloom_src.w;
-	const float3 b = 1.0f - min(t, 0.999f);
-	return 0.5f * w2 * (sqrt(b * b + 4.0f * (1.0f - b) / w2) - b);
+	const float3 b = 1.0f - t;
+	return 0.5f * w2 * (sqrt(b * b + 4.0f * t / w2) - b);
+}
+
+// The light behind a toned colour. The curve runs on the luminance and keeps the hue, by the share of
+// da_tonemap_params.z; the grade is left as it is, because what the forward passes draw is mostly not graded.
+float3 da_bloom_untonemap(float3 t)
+{
+	const float l = dot(t, DA_LUMINANCE);
+	return lerp(da_bloom_uncurve(t), t * (da_bloom_uncurve(l.xxx).x / max(l, 1e-4f)), saturate(da_tonemap_params.z));
 }
 
 float3 da_bloom_light(float2 uv)
@@ -73,7 +83,7 @@ out_bloom main(v2p I)
 		// The centre last; FXC refuses even an unread index past the ring.
 		const float2 o = da_bloom_ring[min(i, 3)] * (i < 4 ? 1.0f : 0.0f);
 		const float3 c = da_bloom_knee_of(da_bloom_light(I.tc0 + o * da_bloom_src.xy));
-		const float w = 1.0f / (1.0f + dot(c, LUMINANCE_VECTOR));
+		const float w = 1.0f / (1.0f + dot(c, DA_LUMINANCE));
 		sum += c * w;
 		total += w;
 		const float3 k = da_bloom_compress(c);

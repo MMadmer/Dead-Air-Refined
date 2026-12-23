@@ -170,7 +170,7 @@ Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da
    albedo alpha (mip from a ray cone). Hit resolve, shared with the glossy rays (`rt/rt_reflect.hlsli`):
    - **On-screen reuse**: a screen-space march short of the traced hit; a hit the frame shows (8-pixel edge margin,
      depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
-   - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * N.L *` its own shadow ray (from Medium) and
+   - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * DA_LIGHT_DIFFUSE * N.L *` its own shadow ray (from Medium) and
      the clouds' shadow (3.13), the lamps of 3.15, ambient = hemi x `L_hemi_color` + `L_ambient`, emissive materials
      added; then the combine_1 fog (camera to hit) and tonemap with the current exposure, so both paths are in the
      same LDR space.
@@ -332,9 +332,11 @@ most of the time.)
   no temporal pass, trace the first four lamps each (`rf_hit_lamps_each`).
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells
   of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal faces, two
-  cells a key; the GI temporal pass writes every settled world pixel's bounced light as its key's sample (no atomics: the
-  last pixel wins, the resolve averages over the frames, 15 % new a frame); a key keeps its cell while it is written,
-  another takes only a free cell or one unwritten for 60 frames, and a cell unwritten for 300 is let go; a hit of the GI
+  cells a key; the GI temporal pass adds the settled world pixels' bounced light to their key's cell in integers (about 64
+  pixels a cell and a frame: near the camera a share of the pixels that see it), and the resolve blends the frame's mean
+  in, 15 % new a frame. A cell is one key's in a frame, taken by a compare-exchange, so two keys never mix and every pixel
+  of a key counts; a key keeps its cell while it is written, another takes only a free cell or one unwritten for 60
+  frames, and a cell unwritten for 300 is let go; a hit of the GI
   and of the reflections adds the cell's light (further bounces, and the light behind the camera). Cleared when made,
   for every new scene (`da_rt_scene_epoch`), after a pause of the GI and on a cut (`da_history_reset`).
 - **Every lamp casts a traced shadow** within `lamps_max` (3.12), the ones the stock lit unshadowed too.
@@ -368,6 +370,23 @@ hands, 0 on the sky), y the view normal, octahedral in 16 and 15 bits, and bit 3
 `RtGuide`). The sun's a-trous passes (`rt_atrous.hlsl`), the occlusion's temporal pass (`rt_ao_temporal.hlsl`) and
 the global illumination's temporal and filter passes read it in place of the depth, position and normal targets; the
 traced shadows, the occlusion and the global illumination are not ready without it.
+
+### 3.17 Sampling
+
+Every random number of the averaging passes comes from `da_sampling.h` (the screen-space reflections' too). A pixel walks
+one low-discrepancy sequence: R2 (the plastic number) for a direction or a point of a light, the golden ratio for a third
+number - a lamp picked, the steps of a march. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
+traces the pixel: `frame` where every pixel is traced, `frame >> 2` where the four pixels of a 2x2 block take turns
+(the interleaved occlusion, the global illumination and the glossy reflections at half resolution). A sequence stepped by
+the frame number in such a pass, or by the ray in a pass of two rays, repeats itself: four R2 steps move the first number
+by 0.0195 alone, and ray 1 of a frame is ray 0 of the next.
+
+Neighbouring pixels start at offsets that fill the square together: interleaved gradient noise for the first number, the
+R2 lattice over the pixels for the second. `tools/qa/render/ray_sequence.py` ports both and measures them. The error of a
+cosine hemisphere's visibility after 8 visits of one ray: 0.086 for a pixel by itself, 0.014 after one a-trous pass, against
+0.134 and 0.016 for a sequence stepped by the frame and 0.147 and 0.040 for white noise. Offsets from a blue noise tile
+gave 0.087 and 0.020: the filters' small kernels average the lattice better, so there is no such texture. Every pass has a
+stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 
 ## 4. Integration points (`src/Layers/Vulkan`)
 
@@ -436,7 +455,7 @@ like any dispatch; what the passes read by address or through the bindless set i
 ## 6. Shaders
 
 DXC (`cs_6_5`, HLSL 2021) to SPIR-V, in `gamedata/shaders/r3/rt/`: `rt_common.hlsli` (constants, bindings,
-reconstruction, octahedral, noise, guide), `rt_geometry.hlsli` (vertex/texcoord decode, alpha test),
+reconstruction, octahedral, streams, guide), `da_sampling.h` (3.17), `rt_geometry.hlsli` (vertex/texcoord decode, alpha test),
 `rt_material.hlsli` (albedo, hemi, off-screen lighting, lamps, clouds, fog, tonemap copies of combine_1),
 `rt_reflect.hlsli`, `rt_cache.hlsli`, `rt_guide.hlsl`, `rt_sun_shadow.hlsl`, `rt_temporal.hlsl`, `rt_atrous.hlsl`,
 `rt_ao.hlsl`, `rt_ao_temporal.hlsl`, `rt_ao_upsample.hlsl`, `rt_ao_filter.hlsl`, `rt_reflections.hlsl`,

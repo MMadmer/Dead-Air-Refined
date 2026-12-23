@@ -1,0 +1,78 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#pragma once
+
+#include "xrCommon/xr_vector.h"
+
+#include <mutex>
+
+namespace xray::frame
+{
+// Work the frame asks for and a system of the Beside phase does. Any thread adds and cancels; what is added while the
+// queue runs waits for the next frame.
+class WorkQueue
+{
+public:
+    enum class Order : u8
+    {
+        OneByOne, // in the order it was asked for
+        ByKey // of one key in the order it was asked for, of different keys at the same time
+    };
+
+    explicit WorkQueue(const Order order) : m_order(order) {}
+
+    template <auto Method, typename T>
+    void add(T* object, const void* key = nullptr)
+    {
+        add({&invoke<Method, T>, object, key});
+    }
+
+    template <auto Method, typename T>
+    void cancel(T* object)
+    {
+        cancel({&invoke<Method, T>, object, nullptr});
+    }
+
+    template <auto Method, typename T>
+    [[nodiscard]] bool holds(T* object) const
+    {
+        return holds({&invoke<Method, T>, object, nullptr});
+    }
+
+    void run();
+
+private:
+    struct Work
+    {
+        void (*run)(void*);
+        void* object;
+        const void* key;
+
+        [[nodiscard]] bool same(const Work& other) const { return run == other.run && object == other.object; }
+    };
+
+    struct Group
+    {
+        u32 first, last; // places in m_places
+    };
+
+    const Order m_order;
+    mutable std::mutex m_lock;
+    xr_vector<Work> m_waiting;
+    // of the thread that runs the queue, kept for their storage
+    xr_vector<Work> m_running;
+    xr_vector<u32> m_places;
+    xr_vector<Group> m_groups;
+
+    template <auto Method, typename T>
+    static void invoke(void* object)
+    {
+        (static_cast<T*>(object)->*Method)();
+    }
+
+    void add(const Work& work);
+    void cancel(const Work& work);
+    [[nodiscard]] bool holds(const Work& work) const;
+    void run_groups();
+};
+} // namespace xray::frame

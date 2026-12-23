@@ -535,11 +535,8 @@ void CWeaponMagazined::UpdateCL()
         case eHiding:
         case eReload:
         case eIdle:
-        {
-            fShotTimeCounter -= dt;
-            clamp(fShotTimeCounter, 0.0f, flt_max);
-        }
-        break;
+            m_fire_clock.advance(dt, false);
+            break;
         case eFire: { state_Fire(dt);
         }
         break;
@@ -573,22 +570,48 @@ void CWeaponMagazined::UpdateSounds()
 
 }
 
+float CWeaponMagazined::IntervalAfterShot()
+{
+    // The first two rounds of an AN-94 come at the rate of its two-round burst.
+    const int mode = GetCurrentFireMode();
+    float interval = fOneShotTime;
+    if (mode == 2 || mode == 3 || (bCycleDown && m_iShotNum <= 1))
+        interval = fModeShotTime;
+    else if (ParentIsActor())
+        interval = GetActorShotTime();
+
+    float delay_penalty = 0.f;
+    if (m_condition_type & 0x4)
+        delay_penalty += 0.3f;
+    if (m_condition_type & 0x8)
+        delay_penalty += 0.6f;
+    if (mode == -1)
+    {
+        if (m_condition_type & 0x10)
+            delay_penalty += 0.2f;
+        if (m_condition_type & 0x20)
+            delay_penalty += 0.4f;
+    }
+    return interval * (1.f + ::Random.randF(0.5f, 2.5f) * delay_penalty);
+}
+
 void CWeaponMagazined::state_Fire(float dt)
 {
+    const auto queue_open = [this] { return m_iQueueSize < 0 || m_iShotNum < m_iQueueSize; };
+    const auto trigger_down = [this] { return IsWorking() || m_bFireSingleShot; };
+    m_fire_clock.advance(dt, trigger_down() && queue_open());
+
     if (iAmmoElapsed > 0)
     {
         VERIFY(fOneShotTime > 0.f);
 
-        Fvector p1, d;
-        p1.set(get_LastFP());
-        d.set(get_LastFD());
-
-        if (!H_Parent())
+        CEntity* shooter = smart_cast<CEntity*>(H_Parent());
+        CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
+        if (!shooter || !io)
         {
             StopShooting();
             return;
         }
-        CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
         if (nullptr == io->inventory().ActiveItem())
         {
             Log("current_state", GetState());
@@ -599,30 +622,31 @@ void CWeaponMagazined::state_Fire(float dt)
             return; //Alundaio: This is not supposed to happen but it does. GSC was aware but why no return here? Known to cause crash on game load if NPC immediately enters combat.
         }
 
-        CEntity* E = smart_cast<CEntity*>(H_Parent());
-        E->g_fireParams(this, p1, d);
+        Fvector pos = get_LastFP(), dir = get_LastFD();
+        shooter->g_fireParams(this, pos, dir);
+        AimAlong(pos, dir);
 
-        if (!E->g_stateFire())
+        if (!shooter->g_stateFire())
             StopShooting();
         // [ai:core] hook: an AI stalker's round leaves only at a target in its sight or as suppression; the single
         // shot a fire state always owes is cancelled too.
-        if (!da_ai_may_fire(*E))
+        if (!da_ai_may_fire(*shooter))
         {
             m_bFireSingleShot = false;
             StopShooting();
         }
 
-        if (m_iShotNum == 0)
-        {
-            m_vStartPos = p1;
-            m_vStartDir = d;
-        };
-
         VERIFY(!m_magazine.empty());
 
-        while (!m_magazine.empty() && fShotTimeCounter < 0 && (IsWorking() || m_bFireSingleShot) &&
-            (m_iQueueSize < 0 || m_iShotNum < m_iQueueSize))
+        while (!m_magazine.empty() && m_fire_clock.due() && trigger_down() && queue_open())
         {
+            LineOfShot(pos, dir);
+            if (m_iShotNum == 0)
+            {
+                m_vStartPos = pos;
+                m_vStartDir = dir;
+            }
+
             if (CheckForMisfire())
             {
                 StopShooting();
@@ -631,30 +655,7 @@ void CWeaponMagazined::state_Fire(float dt)
             }
 
             m_bFireSingleShot = false;
-
-            //Alundaio: Use fModeShotTime instead of fOneShotTime if current fire mode is 2-shot burst
-            //Alundaio: Cycle down RPM after two shots; used for Abakan/AN-94
-            if (GetCurrentFireMode() == 2 || GetCurrentFireMode() == 3 || (bCycleDown && m_iShotNum <= 1))
-                fShotTimeCounter = fModeShotTime;
-            else if (ParentIsActor())
-                fShotTimeCounter = GetActorShotTime();
-            else
-                fShotTimeCounter = fOneShotTime;
-
-            float delay_penalty = 0.f;
-            if (m_condition_type & 0x4)
-                delay_penalty += 0.3f;
-            if (m_condition_type & 0x8)
-                delay_penalty += 0.6f;
-            if (GetCurrentFireMode() == -1)
-            {
-                if (m_condition_type & 0x10)
-                    delay_penalty += 0.2f;
-                if (m_condition_type & 0x20)
-                    delay_penalty += 0.4f;
-            }
-            fShotTimeCounter *= 1.f + ::Random.randF(0.5f, 2.5f) * delay_penalty;
-            //Alundaio: END
+            const float interval = IntervalAfterShot();
 
             ++m_iShotNum;
             TryAddConditionFailure();
@@ -662,9 +663,11 @@ void CWeaponMagazined::state_Fire(float dt)
             OnShot();
 
             if (m_iShotNum > m_iBaseDispersionedBulletsCount)
-                FireTrace(p1, d);
+                FireTrace(pos, dir);
             else
                 FireTrace(m_vStartPos, m_vStartDir);
+
+            m_fire_clock.shot(interval);
         }
 
         if (m_iShotNum == m_iQueueSize)
@@ -673,17 +676,13 @@ void CWeaponMagazined::state_Fire(float dt)
         UpdateSounds();
     }
 
-    if (fShotTimeCounter < 0)
+    if (m_fire_clock.due())
     {
         if (iAmmoElapsed == 0)
             OnMagazineEmpty();
 
         if (m_dwMotionCurrTm >= m_dwMotionEndTm)
             StopShooting();
-    }
-    else
-    {
-        fShotTimeCounter -= dt;
     }
 }
 

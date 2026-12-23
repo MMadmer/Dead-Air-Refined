@@ -47,6 +47,8 @@ public:
     virtual void Freeze() = 0;
     virtual void UnFreeze() = 0;
     virtual void Step() = 0;
+    // The world's part of a frame of the game.
+    virtual void OnFrame() = 0;
     virtual void SetStep(float s) = 0;
     virtual void StepNumIterations(int num_it) = 0;
     virtual void set_default_contact_shotmark(ContactCallbackFun* f) = 0;
@@ -62,6 +64,6 @@ public:
 };
 
 IPHWorld* physics_world();
-void create_physics_world(bool mt, CObjectSpace* os, CObjectList* lo);
+void create_physics_world(CObjectSpace* os, CObjectList* lo);
 void destroy_physics_world();
 void destroy_object_space(CObjectSpace*& os);

@@ -15,21 +15,16 @@ void CRenderDevice::Destroy()
     GEnv.Render->OnDeviceDestroy(false);
     Memory.mem_compact();
     GEnv.Render->Destroy();
-    seqRender.Clear();
+    overlays.Clear();
     seqAppActivate.Clear();
     seqAppDeactivate.Clear();
-    seqAppEnd.Clear();
-    seqFrame.Clear();
-    seqFrameMT.Clear();
     seqDeviceReset.Clear();
-    seqParallel.clear();
-    seqParallelProcessing.clear();
     xr_delete(Statistic);
 
     SDL_DestroyWindow(m_sdlWnd);
 }
 
-void CRenderDevice::Reset(bool precache /*= true*/)
+void CRenderDevice::Reset(pcstr what_for, bool precache /*= true*/)
 {
     const auto dwWidth_before = dwWidth;
     const auto dwHeight_before = dwHeight;
@@ -64,11 +59,12 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     UpdateWindowProps(); // hack
 
     SetupStates();
+    picture_settings.Remember();
 
     if (precache)
         PreCache(20, false);
 
-    Msg("*** RESET [%u ms], the renderer's %u ms", u32(timer.GetElapsed_ms()), renderer_ms);
+    Msg("*** RESET [%u ms], the renderer's %u ms: %s", u32(timer.GetElapsed_ms()), renderer_ms, what_for);
 
     // TODO: Remove this! It may hide crash
     Memory.mem_compact();

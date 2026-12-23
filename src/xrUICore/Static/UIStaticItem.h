@@ -6,6 +6,8 @@
 #include "xrCore/xrstring.h"
 #endif
 
+class UIQuads;
+
 enum class EUIMirroring : u8
 {
     None,
@@ -75,8 +77,8 @@ public:
     IC EUIMirroring GetMirrorMode() const { return eMirrorMode; }
 
 private:
-    void RenderInternal(const Fvector2& pos);
-    void RenderInternal(float angle);
+    void RenderInternal(const Fvector2& pos, UIQuads& quads);
+    void RenderInternal(float angle, UIQuads& quads);
 
     shared_str m_texture;
     shared_str m_shader;

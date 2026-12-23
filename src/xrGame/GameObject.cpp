@@ -61,7 +61,6 @@ xr_flat_hash_map<const CGameObject*, bool> ghostObjects;
 
 CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
-    dwFrame_AsCrow = u32(-1);
     Props.storage = 0;
     Parent = nullptr;
     NameObject = nullptr;
@@ -105,22 +104,8 @@ CGameObject::~CGameObject()
 
 void CGameObject::MakeMeCrow()
 {
-    if (Props.crow)
-        return;
-    if (!processing_enabled())
-        return;
-
-    u32 const device_frame_id = Device.dwFrame;
-    u32 object_frame_id = dwFrame_AsCrow.load(std::memory_order_relaxed);
-    if (object_frame_id == device_frame_id)
-        return;
-
-    if (dwFrame_AsCrow.compare_exchange_strong(object_frame_id, device_frame_id, std::memory_order_acq_rel))
-    {
-        VERIFY(dwFrame_AsCrow.load(std::memory_order_acquire) == device_frame_id);
-        g_pGameLevel->Objects.o_crow(this);
-        Props.crow = 1;
-    }
+    if (processing_enabled())
+        g_pGameLevel->Objects.o_crow(ID());
 }
 
 void CGameObject::cName_set(shared_str N) { NameObject = N; }
@@ -398,7 +383,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     if (E->name_replace()[0])
         cName_set(E->name_replace());
 
-    bool demo_spectator = false;
 
     //Alundaio:
     //R_ASSERT(!Level().Objects.net_Find(E->ID));
@@ -462,8 +446,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     // Net params
 
     setReady(TRUE);
-    if (!demo_spectator)
-        g_pGameLevel->Objects.net_Register(this);
+    g_pGameLevel->Objects.net_Register(this);
 
     m_server_flags.one();
     if (O)
@@ -546,7 +529,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
             CForm = xr_new<CCF_Skeleton>(this);
         }
     }
-    R_ASSERT(spatial.space);
     spatial_register();
     if (register_schedule())
         shedule_register();
@@ -886,7 +868,7 @@ void CGameObject::spatial_update(float eps_P, float eps_R)
     }
     else
     {
-        if (spatial.node_ptr)
+        if (spatial_registered())
         {
             // Object registered!
             if (!fsimilar(Radius(), spatial.sphere.R, eps_R))
@@ -1307,6 +1289,18 @@ void CGameObject::OnChangeVisual()
         destroy_anim_mov_ctrl();
 }
 
+bool CGameObject::InPicture() const { return Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame; }
+
+// By the distance to the camera. What is in the picture is as near as the lens shows it: a man in a scope is followed as
+// closely as one who stands there without it.
+float CGameObject::shedule_Scale() const
+{
+    float distance = Device.vCameraPosition.distance_to(Position());
+    if (Device.fFOV < g_fov && InPicture())
+        distance *= tanf(deg2rad(Device.fFOV) * 0.5f) / tanf(deg2rad(g_fov) * 0.5f);
+    return distance / 200.f;
+}
+
 bool CGameObject::shedule_Needed() { return (!getDestroy()); }
 void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
@@ -1364,7 +1358,7 @@ void CGameObject::UpdateCL()
     if (Device.dwFrame == dbg_update_cl)
         xrDebug::Fatal(DEBUG_INFO, "'UpdateCL' called twice per frame for %s", cName().c_str());
     dbg_update_cl = Device.dwFrame;
-    if (Parent && spatial.node_ptr)
+    if (Parent && spatial_registered())
         xrDebug::Fatal(DEBUG_INFO, "Object %s has parent but is still registered inside spatial DB", cName().c_str());
     if (!CForm && (spatial.type & STYPE_COLLIDEABLE))
         xrDebug::Fatal(DEBUG_INFO, "Object %s registered as 'collidable' but has no collidable model", cName().c_str());
@@ -1378,8 +1372,7 @@ void CGameObject::UpdateCL()
         float dist = Device.vCameraPosition.distance_to_sqr(Position());
         if (dist < CROW_RADIUS * CROW_RADIUS)
             MakeMeCrow();
-        else if ((Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame) &&
-            dist < CROW_RADIUS2 * CROW_RADIUS2)
+        else if (dist < CROW_RADIUS2 * CROW_RADIUS2 && InPicture())
             MakeMeCrow();
     }
 
@@ -1392,9 +1385,6 @@ void CGameObject::UpdateCL()
     on_matrix_change(m_previous_matrix);
     m_previous_matrix = XFORM();
 }
-
-void CGameObject::PreUpdateCL() { m_client_updated = false; }
-void CGameObject::PostUpdateCL(bool /*bUpdateCL_disabled*/) { m_client_updated = true;}
 
 void CGameObject::on_matrix_change(const Fmatrix& previous) { obstacle().on_move(); }
 #ifdef DEBUG

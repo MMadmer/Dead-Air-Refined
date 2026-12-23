@@ -217,22 +217,20 @@ void CUIWindow::DetachAll()
     }
 }
 
-void CUIWindow::GetAbsoluteRect(Frect& r) const
+const Frect& CUIWindow::AbsoluteRect() const
 {
-    auto parent = GetParent();
-    if (!parent)
-    {
-        GetWndRect(r);
-        return;
-    }
-    parent->GetAbsoluteRect(r);
+    if (m_absolute_layout == s_layout)
+        return m_absolute;
 
-    Frect rr;
-    GetWndRect(rr);
-    r.left += rr.left;
-    r.top += rr.top;
-    r.right = r.left + GetWidth();
-    r.bottom = r.top + GetHeight();
+    GetWndRect(m_absolute);
+    if (const CUIWindow* parent = GetParent())
+    {
+        const Frect& around = parent->AbsoluteRect();
+        const float left = around.left + m_absolute.left, top = around.top + m_absolute.top;
+        m_absolute.set(left, top, left + GetWidth(), top + GetHeight());
+    }
+    m_absolute_layout = s_layout;
+    return m_absolute;
 }
 
 //реакция на мышь
@@ -600,6 +598,7 @@ void CUIWindow::SetParent(CUIWindow* pNewParent)
     R_ASSERT(!(m_pParentWnd && m_pParentWnd->IsChild(this)));
 
     m_pParentWnd = pNewParent;
+    ++s_layout;
 }
 
 void CUIWindow::ShowChildren(bool show)
@@ -731,8 +730,10 @@ void CUIWindow::FillDebugInfo()
     if (!ImGui::CollapsingHeader(CUIWindow::GetDebugType()))
         return;
 
-    ImGui::DragFloat2("Position", (float*)&m_wndPos);
-    ImGui::DragFloat2("Size", (float*)&m_wndSize);
+    Fvector2 pos = m_wndPos, size = m_wndSize;
+    ImGui::DragFloat2("Position", (float*)&pos);
+    ImGui::DragFloat2("Size", (float*)&size);
+    Place(pos, size);
 
     bool v = m_bShowMe;
     if (ImGui::Checkbox("Visible", &v))

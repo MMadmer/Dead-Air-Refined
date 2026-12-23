@@ -10,8 +10,6 @@
 
 class CGameFont;
 
-DECLARE_MESSAGE(Stats);
-
 class CStats : public pureRender
 {
 private:

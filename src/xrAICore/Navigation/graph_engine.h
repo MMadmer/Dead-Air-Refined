@@ -15,6 +15,7 @@
 #include "xrAICore/Navigation/data_storage_bucket_list.h"
 #include "xrAICore/Navigation/PathManagers/path_manager.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
+#include "xrAICore/Navigation/path_query_log.h"
 #include "xrAICore/Navigation/vertex_manager_hash_fixed.h"
 #include "xrAICore/Navigation/data_storage_binary_heap.h"
 #include "xrEngine/profiler.h"

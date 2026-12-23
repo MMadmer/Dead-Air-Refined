@@ -5,6 +5,7 @@
 #include "pch_script.h"
 #include "ai_debug.h"
 #include "CustomMonster.h"
+#include "frame_systems.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "xrServer_Objects_ALife_Monsters.h"
@@ -257,11 +258,11 @@ void CCustomMonster::shedule_Update(u32 DT)
         // (get_new_local_point_on_mesh), so the NPCs take their turns, off the main thread, beside the render.
         if (g_mt_config.test(mtAiVision))
 #ifndef DEBUG
-            Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+            GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
 #else // DEBUG
         {
             if (!psAI_Flags.test(aiStalker) || !!smart_cast<CActor*>(Level().CurrentEntity()))
-                Device.add_to_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+                GameFrame::sight.add<&CCustomMonster::Exec_Visibility>(this);
             else
                 Exec_Visibility();
         }
@@ -330,6 +331,14 @@ void CCustomMonster::shedule_Update(u32 DT)
     }
 }
 
+// A fight is followed as if it were half as far.
+float CCustomMonster::shedule_Scale() const
+{
+    const float scale = inherited::shedule_Scale();
+    const bool fights = g_Alive() && (memory().enemy().selected() || is_base_monster_with_enemy());
+    return fights ? scale * 0.5f : scale;
+}
+
 void CCustomMonster::net_update::lerp(CCustomMonster::net_update& A, CCustomMonster::net_update& B, float f)
 {
     //
@@ -363,20 +372,20 @@ void CCustomMonster::UpdateCL()
     //    it on the ground, an airborne body drifts with the gale.
     if (g_Alive())
     {
-        auto& env = g_pGamePersistent->Environment();
+        const env::WindFrame& air = env::frame().wind;
         // Same footprint reasoning as the actor (see Actor.cpp): the shader's gaussian makes
         // the visible bend roughly 1.5 * 0.55 * radius, so this is a body, not a clearing.
         // A touch wider than the actor's - this covers boars and bloodsuckers too.
         if (Position().distance_to_sqr(Device.vCameraPosition) < 30.f * 30.f)
-            env.wind_motor_press(Position(), 0.6f, 1.0f);
+            g_pGamePersistent->Environment().wind.Press(Position(), 0.6f, 1.0f);
 
         // Feet and body on the snow and in the grass (stamps for the trail and push maps).
         da_snow_deform_entity(*this);
 
-        const float exposure = env.WindSpeedMs() > 3.f ? env.WindExposure(Position()) : 0.f;
+        const float exposure = air.SpeedMs() > 3.f ? air.Exposure(Position()) : 0.f;
         if (exposure > 0.f && character_physics_support() && character_physics_support()->movement())
         {
-            Fvector wind_v = env.WindAt(Position(), 1.0f);
+            Fvector wind_v = air.At(Position(), 1.0f);
             const float w_ms = wind_v.magnitude() * exposure;
             if (w_ms > 4.f)
             {
@@ -399,8 +408,7 @@ void CCustomMonster::UpdateCL()
     CScriptEntity::process_sound_callbacks();
 
     if (g_mt_config.test(mtSoundPlayer))
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CCustomMonster::update_sound_player>(this), this);
+        GameFrame::creatures.add<&CCustomMonster::update_sound_player>(this, this);
     else
     {
         START_PROFILE("CustomMonster/client_update/sound_player")
@@ -552,9 +560,9 @@ void CCustomMonster::update_range_fov(float& new_range, float& new_fov, float st
 {
     const float standard_far_plane = eye_range;
 
-    float current_fog_density = GamePersistent().Environment().CurrentEnv.fog_density;
+    float current_fog_density = env::frame().weather.fog_density;
     // 0=no_fog, 1=full_fog, >1 = super-fog
-    float current_far_plane = GamePersistent().Environment().CurrentEnv.far_plane;
+    float current_far_plane = env::frame().weather.far_plane;
     // 300=standart, 50=super-fog
 
     new_fov = start_fov;
@@ -756,8 +764,8 @@ void CCustomMonster::net_Destroy()
     sound().unload();
     movement().net_Destroy();
 
-    Device.remove_from_seq_parallel(MakeDelegate<&CCustomMonster::update_sound_player>(this));
-    Device.remove_from_seq_parallel(MakeDelegate<&CCustomMonster::Exec_Visibility>(this));
+    GameFrame::creatures.cancel<&CCustomMonster::update_sound_player>(this);
+    GameFrame::sight.cancel<&CCustomMonster::Exec_Visibility>(this);
 
 #ifdef DEBUG
     DBG().on_destroy_object(this);

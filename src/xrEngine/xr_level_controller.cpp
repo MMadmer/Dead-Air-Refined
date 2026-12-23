@@ -818,6 +818,9 @@ EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undef
 
 pcstr GetActionBinding(EGameActions action)
 {
+    if (static_cast<size_t>(action) >= bindings_count)
+        return "";
+
     auto& binding = g_action_bindings[action];
 
     switch (pInput->GetCurrentInputType())
@@ -852,7 +855,7 @@ static class KeyMapWatcher final : public pureKeyMapChanged
 public:
     void Initialize()
     {
-        pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_HIGH);
+        pInput->RegisterKeyMapChangeWatcher(this);
     }
 
     void Destroy()

@@ -2595,6 +2595,7 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
         return E_INVALIDARG;
     if (info.log)
         SetLogSink(info.log);
+    SetHoldUps(info.holdUps);
     Device* created = nullptr;
     try
     {

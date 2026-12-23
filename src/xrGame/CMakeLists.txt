@@ -298,6 +298,8 @@ target_sources(xrGame PRIVATE
     cover_point.h
     cover_point_inline.h
     cover_point_script.cpp
+    cover_tree.cpp
+    cover_tree.h
     CustomDetector.cpp
     CustomDetector.h
     CustomMonster.cpp
@@ -1026,6 +1028,9 @@ target_sources(xrGame PRIVATE
     da_ai_tactics.h
     da_ai_tactics_planner.cpp
     # [ai:core] end sources
+    combat/Ballistics.cpp
+    combat/Ballistics.h
+    combat/FireClock.h
     PdaAnimatorItem.cpp
     PdaAnimatorItem.h
     ShootingObject.cpp
@@ -1383,6 +1388,8 @@ target_sources(xrGame PRIVATE
     Wound.h
     wrapper_abstract.h
     wrapper_abstract_inline.h
+    frame_systems.cpp
+    frame_systems.h
     xrGame.cpp
     xrgame_dll_detach.cpp
     packet_queue.cpp

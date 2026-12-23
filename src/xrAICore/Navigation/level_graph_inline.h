@@ -9,8 +9,6 @@
 #pragma once
 #include "xrCore/_fbox2.h"
 
-IC CLevelGraph::const_vertex_iterator CLevelGraph::begin() const { return (m_nodes->begin()); }
-IC CLevelGraph::const_vertex_iterator CLevelGraph::end() const { return (m_nodes->end()); }
 IC const CLevelGraph::CHeader& CLevelGraph::header() const { return (*m_header); }
 ICF bool CLevelGraph::valid_vertex_id(u32 id) const
 {
@@ -595,61 +593,46 @@ IC void CLevelGraph::clear_mask(u32 vertex_id)
 }
 
 IC void CLevelGraph::clear_mask_no_check(u32 vertex_id) { access_mask()[vertex_id] = true; }
+IC int CLevelGraph::cell_along(float at, float low) const
+{
+    constexpr float far_off = 1e6f;
+    const float index = (at - low) / header().cell_size() + .5f;
+    return index > -far_off ? iFloor(_min(index, far_off)) : -int(far_off);
+}
+
+IC LevelGraph::CCellVertices CLevelGraph::cell_vertices(int x, int z) const
+{
+    if (x < 0 || z < 0 || x >= int(m_column_length) || z >= int(m_row_length))
+        return {};
+    return m_cells.vertices(u32(x) * m_row_length + u32(z));
+}
+
+IC LevelGraph::CCellVertices CLevelGraph::cell_vertices(const Fvector& position) const
+{
+    const Fvector& low = header().box().vMin;
+    return cell_vertices(cell_along(position.x, low.x), cell_along(position.z, low.z));
+}
+
 template <typename P>
 IC void CLevelGraph::iterate_vertices(
     const Fvector& min_position, const Fvector& max_position, const P& predicate) const
 {
-    const auto begin = m_nodes->begin(), end = m_nodes->end();
-
-    CLevelVertex *I, *E;
-    if (valid_vertex_position(min_position))
-        I = std::lower_bound(
-            begin, end, vertex_position(min_position).xz(), &vertex::predicate2);
-    else
-        I = begin;
-
-    if (valid_vertex_position(max_position))
+    const Fvector& low = header().box().vMin;
+    const int x0 = std::max(cell_along(min_position.x, low.x), 0);
+    const int x1 = std::min(cell_along(max_position.x, low.x), int(m_column_length) - 1);
+    // One cell more on both sides: a shape is held to a node's contour with a tolerance.
+    const int z0 = std::max(cell_along(min_position.z, low.z) - 1, 0);
+    const int z1 = std::min(cell_along(max_position.z, low.z) + 1, int(m_row_length) - 1);
+    if (z0 > z1)
+        return;
+    for (int x = x0; x <= x1; ++x)
     {
-        E = std::upper_bound(
-            begin, end, vertex_position(max_position).xz(), &vertex::predicate);
-        if (E != (end))
-            ++E;
+        const u32 row = u32(x) * m_row_length, last = row + u32(z1);
+        for (u32 cell = m_cells.next(row + u32(z0), last); cell != m_cells.None; cell = m_cells.next(cell + 1, last))
+            for (const u32 id : m_cells.vertices(cell))
+                predicate(*vertex(id));
     }
-    else
-        E = end;
-
-    for (; I != E; ++I)
-        predicate(*I);
 }
 
 IC u32 CLevelGraph::max_x() const { return (m_max_x); }
 IC u32 CLevelGraph::max_z() const { return (m_max_z); }
-IC bool operator<(const CLevelGraph::CLevelVertex& vertex, const u32& vertex_xz)
-{
-    return (vertex.position().xz() < vertex_xz);
-}
-
-IC bool operator>(const CLevelGraph::CLevelVertex& vertex, const u32& vertex_xz)
-{
-    return (vertex.position().xz() > vertex_xz);
-}
-
-IC bool operator==(const CLevelGraph::CLevelVertex& vertex, const u32& vertex_xz)
-{
-    return (vertex.position().xz() == vertex_xz);
-}
-
-IC bool operator<(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex)
-{
-    return (vertex_xz < vertex.position().xz());
-}
-
-IC bool operator>(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex)
-{
-    return (vertex_xz > vertex.position().xz());
-}
-
-IC bool operator==(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex)
-{
-    return (vertex_xz == vertex.position().xz());
-}

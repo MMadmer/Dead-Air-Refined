@@ -166,6 +166,7 @@ bool CommandStream::WaitUntil(Pred&& done, u32 timeoutMs)
 {
     if (done())
         return true;
+    const HoldUp wait;
     // The thread usually finishes within microseconds of a hand-over: spin before the kernel wait.
     for (u32 i = 0; i < 2048; ++i)
     {

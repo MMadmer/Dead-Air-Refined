@@ -447,6 +447,7 @@ bool SwapChain::Acquire()
         }
         const VkSemaphore semaphore = m_acquire[m_acquireIndex];
         u32 index = 0;
+        const HoldUp wait;
         const VkResult result = m_chainProvider ?
             VkResult(m_chainProvider->Acquire(m_swapchain, UINT64_MAX, semaphore, &index)) :
             g_vk.vkAcquireNextImageKHR(m_device->vk, m_swapchain, UINT64_MAX, semaphore, VK_NULL_HANDLE, &index);
@@ -670,6 +671,7 @@ void SwapChain::PresentFromThread(const SubmitJob& job)
         job.marker(job.markerToken, false);
     VkResult result;
     {
+        const HoldUp wait;
         std::unique_lock lock(dev->graphicsQueueLock, std::defer_lock);
         if (!m_chainProvider || m_chainProvider->PresentsUnderQueueLock())
             lock.lock();

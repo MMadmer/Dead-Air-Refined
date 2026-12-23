@@ -112,7 +112,7 @@ void CEffect_Rain::Born(Item& dest, float radius, const Fvector& wind_v)
     // Snow, sleet or rain: the item takes the phase falling now (da_precip), so a change of phase
     // spreads through the sheet as items are reborn rather than switching it in one frame.
     const float drift_d = da_rain_drift();
-    const float dens = std::max(g_pGamePersistent->Environment().CurrentEnv.rain_density, 0.f);
+    const float dens = std::max(env::frame().weather.rain_density, 0.f);
     dest.drift = drift_d > 0.f && ::Random.randF() * (dens + drift_d) < drift_d;
     dest.flake = dest.drift || ::Random.randF() >= da_precip().liquid;
     float column = da_rain::source_offset;
@@ -349,22 +349,22 @@ void CEffect_Rain::RenewItem(Item& dest, float height, bool bHit)
 // Two lookups and no query - the ray already answered the first and the field is an index.
 bool CEffect_Rain::SurfaceIsWater(const Fvector& pos, s32 mtl) const
 {
-    const auto& env = g_pGamePersistent->Environment();
+    const env::WaterMap& map = *env::frame().water.map;
     bool water = false;
     if (mtl >= 0 && mtl < s32(GMLib.CountMaterial()))
         if (const SGameMtl* m = GMLib.GetMaterialByIdx(u16(mtl)); m && m->Flags.test(SGameMtl::flLiquid))
             water = true;
 
-    if (!water && env.water_field_valid())
+    if (!water && map.Valid())
     {
-        const float surface = env.water_surface_at(pos);
+        const float surface = map.SurfaceAt(pos);
         // Just under the surface counts: the water mesh is passable, so a drop that reaches
         // the bed reports the bed's material.
         if (surface > -flt_max && pos.y < surface + 0.25f)
             water = true;
     }
     // Frozen water takes a crown like any hard ground.
-    return water && env.ice_at(pos) < 0.5f;
+    return water && map.IceAt(pos) < 0.5f;
 }
 
 // The sky-cover probe.
@@ -383,14 +383,14 @@ void CEffect_Rain::CoverTick(float dt)
     if (!g_pWorld)
         return;
 
-    const auto& env = g_pGamePersistent->Environment();
-    const float wind_ms = env.eff_wind_norm * 11.f * (0.55f + 0.45f * env.eff_wind_gust);
+    const env::WindFrame& air = env::frame().wind;
+    const float wind_ms = air.SpeedMs() * (0.55f + 0.45f * air.gust);
     float slant = atanf(wind_ms / da_rain::fall_ms);
     clamp(slant, 0.f, da_rain::cover_slant);
     const float sl = _sin(slant), cl = _cos(slant);
     // The fall axis reversed: where the drops come FROM, leaned less than the drops are.
     Fvector sky;
-    sky.set(-_sin(env.eff_wind_dir) * sl, cl, -_cos(env.eff_wind_dir) * sl);
+    sky.set(-_sin(air.dir) * sl, cl, -_cos(air.dir) * sl);
 
     Fvector start = Device.vCameraPosition;
     start.y += 0.2f;
@@ -422,7 +422,7 @@ void CEffect_Rain::CoverTick(float dt)
     cover_range[idx] = blocked ? reach : -1.f;
     cover_mtl[idx] = blocked ? mtl : -1;
     cover_lean = slant;
-    cover_heading = env.eff_wind_dir;
+    cover_heading = air.dir;
     cover_ray++;
 
     // The axis itself counts double - that is the direction the water actually arrives from.
@@ -464,8 +464,7 @@ void CEffect_Rain::OnFrame()
     if (!g_pWorld)
         return;
 
-    auto& env = g_pGamePersistent->Environment();
-    const float factor = env.CurrentEnv.rain_density;
+    const float factor = env::frame().weather.rain_density;
 
     if (factor >= EPS_L)
     {
@@ -531,10 +530,9 @@ void CEffect_Rain::QaReport() const
         sheltered += one.sheltered ? 1 : 0;
         alive += one.dwTime_Life ? 1 : 0;
     }
-    const CEnvironment& env = g_pGamePersistent->Environment();
     Msg("[qa] rain_state %s density %.3f drift %.3f liquid %.2f snow_rate %.3f | items %u alive %u flakes %u drifts %u "
         "sheltered %u | cover %.2f exposure %.2f",
-        state == stWorking ? "working" : "idle", env.CurrentEnv.rain_density, da_rain_drift(), da_precip().liquid,
+        state == stWorking ? "working" : "idle", env::frame().weather.rain_density, da_rain_drift(), da_precip().liquid,
         da_precip().snow_rate, u32(items.size()), alive, flakes, drifts, sheltered, cover_factor, rain_exposure);
 }
 
@@ -567,7 +565,7 @@ void CEffect_Rain::HitItem(Item& src)
 
 float da_rain_drift()
 {
-    if (!g_pGamePersistent || !da_climate_outdoors() || g_pGamePersistent->Environment().IsWFXPlaying())
+    if (!g_pGamePersistent || !da_climate_outdoors() || g_pGamePersistent->Environment().weather.EffectPlays())
         return 0.f;
     return da_rain::drift_density * clampr(da_climate_state().drift, 0.f, 1.f);
 }
@@ -591,7 +589,7 @@ void CEffect_Rain::Splash(const Fvector& pos, const Fvector& n, s32 mtl)
     {
         // Water takes a ring, not a crown: the twelve-triangle cone is what water does when it
         // is a few millimetres deep over dirt. The ring itself is NOT fed from here. It used to
-        // go through Environment::water_hit, and there are eight of those slots for the whole
+        // go through env::Water::Ring, and there are eight of those slots for the whole
         // level: a shower filled them several times a second, and every bullet's ring was
         // evicted mid-life to make room for a drop - a wave that simply vanished. Rain on open
         // water rings through the ripple field's own rate-driven seeding and the rain layer of

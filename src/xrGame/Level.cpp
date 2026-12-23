@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
 #include "da_ai.h"
+#include "frame_systems.h"
 #include "xms_level_dress.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
@@ -150,7 +151,11 @@ CLevel::~CLevel()
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
     if (g_pGamePersistent)
-        g_pGamePersistent->Environment().reset_water_body();
+    {
+        g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().Publish();
+        da_snow_field_reset();
+    }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
 }
@@ -223,7 +228,7 @@ void CLevel::OnFrame()
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
-    g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
+    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
     GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     m_ph_commander->update();
     m_ph_commander_scripts->update();
@@ -236,8 +241,7 @@ void CLevel::OnFrame()
     if (g_mt_config.test(mtLevelSounds))
     {
         R_ASSERT(m_level_sound_manager);
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CLevelSoundManager::Update>(m_level_sound_manager));
+        GameFrame::level_sounds.add<&CLevelSoundManager::Update>(m_level_sound_manager);
     }
     else
         m_level_sound_manager->Update();
@@ -298,16 +302,12 @@ void CLevel::OnRender()
 
 #ifdef DEBUG
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(Level().CurrentEntity());
-    if (stalker)
-        stalker->ShouldProcessOnRender(true);
 #endif
 
     inherited::OnRender();
     if (!game)
         return;
     BulletManager().Render();
-
-    WorldRendered(true);
 
     HUD().RenderUI();
 
@@ -320,7 +320,6 @@ void CLevel::OnRender()
     if (stalker)
     {
         stalker->OnRender();
-        stalker->ShouldProcessOnRender(false);
     }
     if (bDebug)
     {

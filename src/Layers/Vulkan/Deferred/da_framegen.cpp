@@ -338,7 +338,7 @@ void da_framegen_frame()
     frame.jitterY = jitter.y;
     frame.frameTimeMs = Device.fTimeDeltaUnscaled * 1000.f;
     frame.nearZ = VIEWPORT_NEAR;
-    frame.farZ = g_pGamePersistent->Environment().CurrentEnv.far_plane;
+    frame.farZ = env::frame().weather.far_plane;
     frame.fovY = deg2rad(Device.fFOV);
     frame.reset = da_history_reset();
     // Device keeps the unjittered matrices; the saved ones are last frame's (RenderEnd).

@@ -160,7 +160,7 @@ u32 read_weapon_extended_u32(const u8*& cursor)
 
 BOOL b_toggle_weapon_aim = FALSE;
 
-static class CUIWpnScopeXmlManager : public pureUIReset, public pureAppEnd
+static class CUIWpnScopeXmlManager : public pureUIReset
 {
     CUIXml m_xml;
     bool m_loaded{};
@@ -184,12 +184,6 @@ public:
 
         Load();
         Device.seqUIReset.Add(this);
-    }
-
-    void OnAppEnd() override
-    {
-        Clear();
-        Device.seqUIReset.Remove(this);
     }
 
     void OnUIReset() override
@@ -379,13 +373,16 @@ void CWeapon::ForceUpdateFireParticles()
         if (!H_Parent())
             return;
 
-        Fvector p, d;
-        smart_cast<CEntity*>(H_Parent())->g_fireParams(this, p, d);
+        CEntity* parent = smart_cast<CEntity*>(H_Parent());
+        if (!parent)
+            return;
 
-        Fmatrix _pxf;
+        Fvector p, d;
+        parent->g_fireParams(this, p, d);
+
+        Fmatrix _pxf = Fidentity;
         _pxf.k = d;
-        _pxf.i.crossproduct(Fvector().set(0.0f, 1.0f, 0.0f), _pxf.k);
-        _pxf.j.crossproduct(_pxf.k, _pxf.i);
+        Fvector::generate_orthonormal_basis_normalized(_pxf.k, _pxf.j, _pxf.i);
         _pxf.c = XFORM().c;
 
         m_current_firedeps.m_FireParticlesXForm.set(_pxf);
@@ -2610,12 +2607,7 @@ float CWeapon::GetConditionToShow() const
     return (GetCondition()); // powf(GetCondition(),4.0f));
 }
 
-BOOL CWeapon::ParentMayHaveAimBullet()
-{
-    IGameObject* O = H_Parent();
-    CEntityAlive* EA = smart_cast<CEntityAlive*>(O);
-    return EA->cast_actor() != nullptr;
-}
+BOOL CWeapon::ParentMayHaveAimBullet() { return ParentIsActor(); }
 
 BOOL CWeapon::ParentIsActor()
 {

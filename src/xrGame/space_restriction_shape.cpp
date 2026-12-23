@@ -52,10 +52,11 @@ void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape)
     {
     case 0:
     {
-        start.sub(Fvector().set(shape.data.sphere.P), Fvector().set(shape.data.sphere.R, 0.f, shape.data.sphere.R));
-        dest.add(Fvector().set(shape.data.sphere.P), Fvector().set(shape.data.sphere.R, 0.f, shape.data.sphere.R));
-        start.add(m_restrictor->Position());
-        dest.add(m_restrictor->Position());
+        Fvector centre;
+        m_restrictor->XFORM().transform_tiny(centre, shape.data.sphere.P);
+        const Fvector extent = Fvector().set(shape.data.sphere.R, 0.f, shape.data.sphere.R);
+        start.sub(centre, extent);
+        dest.add(centre, extent);
         break;
     }
     case 1:
@@ -64,7 +65,7 @@ void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape)
             Fvector().set(-.5f, +.5f, -.5f), Fvector().set(-.5f, +.5f, +.5f), Fvector().set(+.5f, -.5f, -.5f),
             Fvector().set(+.5f, -.5f, +.5f), Fvector().set(+.5f, +.5f, -.5f), Fvector().set(+.5f, +.5f, +.5f)};
         start = Fvector().set(flt_max, flt_max, flt_max);
-        dest = Fvector().set(flt_min, flt_min, flt_min);
+        dest = Fvector().set(-flt_max, -flt_max, -flt_max);
         Fmatrix Q;
         Q.mul_43(m_restrictor->XFORM(), shape.data.box);
         Fvector temp;

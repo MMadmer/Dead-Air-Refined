@@ -9,38 +9,40 @@
 #include "pch.hpp"
 #include "UILine.h"
 #include "ui_base.h"
-#include "xrEngine/GameFont.h"
 
-void CUILine::ProcessNewLines()
+bool CUILine::ProcessNewLines(bool keep_empty_end)
 {
-    for (u32 i = 0; i < m_subLines.size(); i++)
-    {
-        auto pos = m_subLines[i].m_text.find("\\n");
+    constexpr std::string_view new_line = "\\n";
 
-        if (pos != xr_string::npos)
+    bool found = false;
+    xr_vector<CUISubLine> cut;
+    for (CUISubLine& subline : m_subLines)
+    {
+        size_t from = 0;
+        for (size_t to; (to = subline.m_text.find(new_line, from)) != xr_string::npos; from = to + new_line.size())
+            cut.push_back({ subline.m_text.substr(from, to - from), subline.m_color, true });
+
+        if (!from)
+            cut.push_back(std::move(subline));
+        else
         {
-            CUISubLine sbLine;
-            if (pos)
-                sbLine = m_subLines[i].Cut2Pos(pos - 1);
-            sbLine.m_last_in_line = true;
-            m_subLines.insert(m_subLines.begin() + i, sbLine);
-            m_subLines[i + 1].m_text.erase(0, 2);
-            if (m_subLines[i + 1].m_text.empty())
-            {
-                m_subLines.erase(m_subLines.begin() + i + 1);
-            }
+            found = true;
+            if (keep_empty_end || from < subline.m_text.size())
+                cut.push_back({ subline.m_text.substr(from), subline.m_color, subline.m_last_in_line });
         }
     }
+    m_subLines = std::move(cut);
+    return found;
 }
 
-void CUILine::Draw(CGameFont* pFont, float x, float y) const
+void CUILine::Draw(CGameFont* pFont, float x, float y, u32 text_color) const
 {
     float length = 0;
 
     for (const auto& subline : m_subLines)
     {
-        subline.Draw(pFont, x + length, y);
-        float ll = pFont->SizeOf_(subline.m_text.c_str()); //. all ok
+        subline.Draw(pFont, x + length, y, text_color);
+        float ll = subline.Width(pFont);
         UI().ClientToScreenScaledWidth(ll);
         length += ll;
     }
