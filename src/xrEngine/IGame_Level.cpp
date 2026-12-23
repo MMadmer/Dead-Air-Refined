@@ -24,8 +24,6 @@ IGame_Level::IGame_Level(bool game)
     g_pWorld = this;
     pLevel = nullptr;
     bReady = false;
-    pCurrentEntity = nullptr;
-    pCurrentViewEntity = nullptr;
     // A world without a game plays its sounds in the application's scene: the menu's music is there already.
     Sound = game ? GEnv.Sound->create_scene() : g_pGamePersistent->m_pSound;
     DefaultSoundScene = Sound;
@@ -269,8 +267,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
             Power *= occ;
             if (Power > EPS_S)
             {
-                _esound_delegate D = {L, S, Power};
-                snd_Events.push_back(D);
+                snd_Events.push_back({{L, CO}, S, Power});
             }
         }
     }
@@ -281,29 +278,16 @@ void IGame_Level::SoundEvent_Dispatch()
 {
     while (!snd_Events.empty())
     {
-        _esound_delegate& D = snd_Events.back();
-        VERIFY(D.dest && D.source);
-        if (D.source->feedback)
+        // Out of the queue first: who hears a sound may make another one.
+        const _esound_delegate D = std::move(snd_Events.back());
+        snd_Events.pop_back();
+        VERIFY(D.source);
+        Feel::Sound* dest = D.dest;
+        if (dest && D.source->feedback)
         {
-            D.dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
-
+            dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
                 D.source->feedback->is_2D() ? Device.vCameraPosition : D.source->feedback->get_params()->position,
                 D.power);
         }
-        snd_Events.pop_back();
     }
-}
-
-// Lain: added
-void IGame_Level::SoundEvent_OnDestDestroy(Feel::Sound* obj)
-{
-    struct rem_pred
-    {
-        rem_pred(Feel::Sound* obj) : m_obj(obj) {}
-        bool operator()(const _esound_delegate& d) { return d.dest == m_obj; }
-    private:
-        Feel::Sound* m_obj;
-    };
-
-    snd_Events.erase(std::remove_if(snd_Events.begin(), snd_Events.end(), rem_pred(obj)), snd_Events.end());
 }
