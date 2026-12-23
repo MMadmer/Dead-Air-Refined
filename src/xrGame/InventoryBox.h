@@ -22,6 +22,7 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
     void AddAvailableItems(TIItemContainer& items_container) const;
     IC bool IsEmpty() const { return m_items.empty(); }
     void UpdateCL() override;

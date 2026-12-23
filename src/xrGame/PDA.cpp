@@ -35,7 +35,7 @@ void CPda::net_Destroy()
 {
     inherited::net_Destroy();
     TurnOff();
-    feel_touch.clear();
+    feel_touch_clear();
     UpdateActiveContacts();
 }
 
@@ -72,13 +72,12 @@ void CPda::shedule_Update(u32 dt)
 void CPda::UpdateActiveContacts()
 {
     m_active_contacts.clear();
-    xr_vector<IGameObject*>::iterator it = feel_touch.begin();
-    for (; it != feel_touch.end(); ++it)
+    for (IGameObject* object : feel_touch)
     {
-        CEntityAlive* pEA = smart_cast<CEntityAlive*>(*it);
+        CEntityAlive* pEA = smart_cast<CEntityAlive*>(object);
         if (!!pEA->g_Alive() && !pEA->cast_base_monster())
         {
-            m_active_contacts.push_back(*it);
+            m_active_contacts.push_back(object);
         }
     }
 }
@@ -159,7 +158,7 @@ void CPda::OnH_B_Independent(bool just_before_destroy)
         for (IGameObject* contact : feel_touch)
             feel_touch_delete(contact);
     }
-    feel_touch.clear();
+    feel_touch_clear();
     m_active_contacts.clear();
 
     inherited::OnH_B_Independent(just_before_destroy);

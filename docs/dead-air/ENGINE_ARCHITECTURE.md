@@ -70,7 +70,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
-| Objects | the objects' frame update: weapons, timers, animation state |
+| Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
@@ -79,7 +79,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Interface | the menu, the windows of the game and the loading screen; the view is fixed |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
-| End | destroyed objects are freed, queues are swapped |
+| End | queues are swapped |
 
 ### Thinking in turns
 
@@ -122,7 +122,15 @@ Lua runs on the thread that owns it.
   its numbers are the old ones.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
-- `ObjectHandle` - an object's id with its generation; `ObjectRef<T>` (`xrEngine`) resolves it.
+- `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
+
+**One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
+comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
+object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
+watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
+the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
+it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
+keeps references and watches instead overrides neither. Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for

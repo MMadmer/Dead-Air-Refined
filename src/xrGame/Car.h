@@ -579,6 +579,7 @@ public:
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
 
     // Input
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
