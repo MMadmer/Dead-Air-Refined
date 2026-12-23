@@ -9,7 +9,6 @@
 #pragma once
 
 #include "xrServer_Objects_ALife.h"
-#include "xrEngine/profiler.h"
 
 #include <array>
 

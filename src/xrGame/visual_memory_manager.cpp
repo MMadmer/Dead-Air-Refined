@@ -19,7 +19,6 @@
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "ai_space.h"
-#include "xrEngine/profiler.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
 #include "GamePersistent.h"
@@ -365,13 +364,11 @@ float CVisualMemoryManager::get_visible_value(const CGameObject* game_object,
 
 CNotYetVisibleObject* CVisualMemoryManager::not_yet_visible_object(const CGameObject* game_object)
 {
-    START_PROFILE("Memory Manager/visuals/not_yet_visible_object")
     xr_vector<CNotYetVisibleObject>::iterator I = std::find_if(
         m_not_yet_visible_objects.begin(), m_not_yet_visible_objects.end(), CNotYetVisibleObjectPredicate(game_object));
     if (I == m_not_yet_visible_objects.end())
         return (nullptr);
     return (&*I);
-    STOP_PROFILE
 }
 
 void CVisualMemoryManager::add_not_yet_visible_object(const CNotYetVisibleObject& not_yet_visible_object)
@@ -544,23 +541,18 @@ void CVisualMemoryManager::add_visible_object(const IGameObject* object, float t
     const CGameObject* game_object;
     const CGameObject* self;
 
-    //	START_PROFILE("Memory Manager/visuals/update/add_visibles/visible")
     game_object = smart_cast<const CGameObject*>(object);
     if (!game_object || (!fictitious && !visible(game_object, time_delta)))
         return;
-    //	STOP_PROFILE
 
     // [ai:know] begin add_visible_object
     if (m_stalker)
         DaAi::Know::on_add_visible(*m_stalker, *game_object, fictitious);
     // [ai:know] end add_visible_object
 
-    //	START_PROFILE("Memory Manager/visuals/update/add_visibles/find_object_by_id")
     self = m_object;
     J = std::find(m_objects->begin(), m_objects->end(), object_id(game_object));
-    //	STOP_PROFILE
 
-    //	START_PROFILE("Memory Manager/visuals/update/add_visibles/fill")
     if (m_objects->end() == J)
     {
         CVisibleObject visible_object;
@@ -598,7 +590,6 @@ void CVisualMemoryManager::add_visible_object(const IGameObject* object, float t
             (*J).m_enabled = true;
         }
     }
-    //	STOP_PROFILE
 }
 
 void CVisualMemoryManager::add_visible_object(const CVisibleObject visible_object)
@@ -752,8 +743,6 @@ squad_mask_type CVisualMemoryManager::mask() const
 
 void CVisualMemoryManager::update(float time_delta)
 {
-    START_PROFILE("Memory Manager/visuals/update")
-
     clear_delayed_objects();
 
     if (!enabled())
@@ -765,7 +754,6 @@ void CVisualMemoryManager::update(float time_delta)
     VERIFY(m_objects);
     m_visible_objects.clear();
 
-    START_PROFILE("Memory Manager/visuals/update/feel_vision_get")
     if (m_object)
         m_object->feel_vision_get(m_visible_objects);
     else
@@ -773,9 +761,7 @@ void CVisualMemoryManager::update(float time_delta)
         VERIFY(m_client);
         m_client->feel_vision_get(m_visible_objects);
     }
-    STOP_PROFILE
 
-    START_PROFILE("Memory Manager/visuals/update/make_invisible")
     {
         xr_vector<CVisibleObject>::iterator I = m_objects->begin();
         xr_vector<CVisibleObject>::iterator E = m_objects->end();
@@ -789,18 +775,14 @@ void CVisualMemoryManager::update(float time_delta)
                 (*I).visible(mask, false);
         }
     }
-    STOP_PROFILE
 
-    START_PROFILE("Memory Manager/visuals/update/add_visibles")
     {
         xr_vector<IGameObject*>::const_iterator I = m_visible_objects.begin();
         xr_vector<IGameObject*>::const_iterator E = m_visible_objects.end();
         for (; I != E; ++I)
             add_visible_object(*I, time_delta);
     }
-    STOP_PROFILE
 
-    START_PROFILE("Memory Manager/visuals/update/make_not_yet_visible")
     {
         // The awareness of a stalker fades while the rays do not reach the object; stock resets it at once.
         const bool metered = m_stalker && DaAi::Sense::metered(*m_stalker);
@@ -816,9 +798,7 @@ void CVisualMemoryManager::update(float time_delta)
                 0.f;
         }
     }
-    STOP_PROFILE
 
-    START_PROFILE("Memory Manager/visuals/update/removing_offline")
     // verifying if object is online
     {
         m_objects->erase(
@@ -831,7 +811,6 @@ void CVisualMemoryManager::update(float time_delta)
                                             m_not_yet_visible_objects.end(), SRemoveOfflinePredicate()),
             m_not_yet_visible_objects.end());
     }
-    STOP_PROFILE
 
     if (m_object && g_actor)
     {
@@ -849,8 +828,6 @@ void CVisualMemoryManager::update(float time_delta)
         else
             SetActorVisibility(m_object->ID(), 0.f);
     }
-
-    STOP_PROFILE
 }
 
 static inline bool is_object_valuable_to_save(

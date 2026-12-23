@@ -256,22 +256,10 @@ void CUIMainIngameWnd::Draw()
     RenderQuickInfos();
 }
 
-void CUIMainIngameWnd::SetMPChatLog(CUIWindow* pChat, CUIWindow* pLog)
-{
-    m_pMPChatWnd = pChat;
-    m_pMPLogWnd = pLog;
-}
-
 void CUIMainIngameWnd::Update()
 {
     CUIWindow::Update();
     CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
-
-    if (m_pMPChatWnd)
-        m_pMPChatWnd->Update();
-
-    if (m_pMPLogWnd)
-        m_pMPLogWnd->Update();
 
     if (!pActor)
         return;

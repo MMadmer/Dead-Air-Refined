@@ -132,11 +132,6 @@ target_sources_grouped(
     FILES
     Debug/CrashReport.cpp
     Debug/CrashReport.h
-    Debug/dxerr.cpp
-    Debug/dxerr.h
-    Debug/DXGetErrorDescription.inl
-    Debug/DXGetErrorString.inl
-    Debug/DXTrace.inl
     Hitches.cpp
     Hitches.h
     xrDebug.cpp
