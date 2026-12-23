@@ -8,52 +8,14 @@
 
 #include "xrCDB/xr_collide_defs.h"
 
-#include "Include/xrRender/FactoryPtr.h"
-#include "Include/xrRender/RainRender.h"
-
-// refs
-class IRender_DetailModel;
-
-namespace xray::render
-{
-class dxRainRender;
-} // namespace xray::render
-
-// The constants both halves of the system need. The simulation lives in Rain.cpp and the
-// integrator in dxRainRender.cpp, and these used to be written out once in each file with
-// hand-maintained "Warning: duplicated in ..." comments. Both files include this header.
+// What falls is heard, felt and answered for here; the sheet the player sees is the renderer's
+// (Layers/Vulkan/Render/da_rain_sheet.h, docs/dead-air/WEATHER.md).
 namespace da_rain
 {
-// Height of the spawn column above the eye plane, and how far below the eye a drop may sink
-// before it is recycled.
+// How high over the eye the rain is born, metres.
 constexpr float source_offset = 40.f;
-constexpr float max_distance = source_offset * 1.25f;
-constexpr float sink_offset = -(max_distance - source_offset);
-
-// A large drop reaches ~9 m/s terminal velocity - the denominator of the wind slant. The speed
-// the streaks are DRAWN at is several times that on purpose: a physically timed drop crosses
-// the frame too fast to read as a streak at all.
+// A large drop reaches ~9 m/s terminal velocity - the denominator of the wind slant.
 constexpr float fall_ms = 9.0f;
-constexpr float speed_min = 40.f;
-constexpr float speed_max = 80.f;
-constexpr float speed_mean = 0.5f * (speed_min + speed_max);
-
-// Readability cap on the wind slant: the physical atan(wind/fall) reaches ~55 deg in a
-// hurricane, but past ~45 the sheets read as a renderer glitch rather than as weather.
-constexpr float max_slant = deg2rad(45.f);
-// Per-drop scatter around the fall axis.
-constexpr float spread = deg2rad(3.0f);
-
-// Splash pool. Was 1000 with every second hit refused; now every drop splashes and a dense
-// rain runs out of a thousand - new splashes were simply never born.
-constexpr int max_particles = 4000;
-// A real crown peaks within a few milliseconds and is gone inside a tenth of a second. The
-// stock 0.3 s, at full size for the whole of it, is the single biggest reason splashes read as
-// decals - so r__rain_splash_time trims INSIDE the physical envelope rather than setting it.
-constexpr float crown_life_min = 0.06f;
-constexpr float crown_life_max = 0.18f;
-// A crown needs something like level ground under it; on a wall a drop runs off instead.
-constexpr float crown_min_ny = 0.35f;
 
 // What is left of the rain bed under full cover. Rain on the roof over your head, and on the
 // ground a step away through the doorway, is not silence - and a shop on the marsh with
@@ -83,36 +45,8 @@ constexpr float cover_slant = deg2rad(30.f);
 constexpr float cover_spread = 0.47f; // tan of ~25 degrees, as the off-axis mad below uses it
 constexpr float cover_range = 20.f;
 
-// Snow mode (docs/dead-air/WINTER.md). What falls is decided per item at its birth by the season's
-// phase (da_precip().liquid: snow 0, sleet 0.5, rain 1), so a sheet turns from streaks to flakes as its
-// items are reborn. A flake sinks at its own terminal speed and drifts with the whole wind - a low
-// fall speed against a breeze is a steep slant, capped where the sheet would lie flat - and flutters
-// round its line. It is born in a short column, lands without a crown and makes no sound.
-constexpr float flake_fall_min = 0.6f;
-constexpr float flake_fall_max = 1.5f;
-constexpr float flake_column = 14.f;
-constexpr float flake_max_slant = deg2rad(75.f);
-// Flutter: a sideways swing of 5-20 cm at 1-3 rad/s round the flake's line.
-constexpr float flake_flutter_min = 0.05f;
-constexpr float flake_flutter_max = 0.20f;
-constexpr float flake_flutter_rate_min = 1.f;
-constexpr float flake_flutter_rate_max = 3.f;
-// Half the width of a flake's quad (a falling aggregate is 2-4.5 cm across).
-constexpr float flake_half_min = 0.011f;
-constexpr float flake_half_max = 0.022f;
-// Flakes land in the inner share of the sheet's disc: past some 8 m one is under a pixel, and the sheet's count
-// is better spent where it reads.
-constexpr float flake_radius_share = 0.6f;
 // A visor gets wet from snow too: the flakes melt on the glass, at this share of what rain would do.
 constexpr float flake_visor_share = 0.3f;
-// Blowing snow (docs/dead-air/WEATHER.md): a wind over loose dry snow lifts it - low, nearly level streams of fine
-// grains that run along the ground under a blizzard and on their own in a ground blizzard. Born in a short column
-// round knee to chest height, sinking slowly, flying with the wind almost flat.
-constexpr float drift_fall_min = 0.15f;
-constexpr float drift_fall_max = 0.5f;
-constexpr float drift_column = 2.5f;
-constexpr float drift_max_slant = deg2rad(86.f);
-constexpr float drift_height = 1.2f; // how far under the eye the stream runs
 constexpr float drift_density = 0.6f; // the sheet's density of a full drift
 } // namespace da_rain
 
@@ -123,49 +57,6 @@ class IGameObject;
 
 class CEffect_Rain
 {
-    friend class xray::render::dxRainRender;
-
-private:
-    struct Item
-    {
-        Fvector P;
-        Fvector Phit;
-        // The one line the drop falls along, solved at birth and cleared by the birth ray (Born).
-        // Where the drop dies is known along this line and nowhere else, so nothing turns it in
-        // flight.
-        Fvector D;
-        // What the birth ray found under the drop. The query carried the surface all along and
-        // the old code kept only the range, which is why every crown stood world-up on a
-        // pitched roof and water got the same twelve-triangle cone as concrete.
-        Fvector Nhit;
-        s32 mtl_hit;
-        float fSpeed;
-        u32 dwTime_Life;
-        u32 dwTime_Hit;
-        u32 uv_set;
-        // Snow mode: a flake rather than a drop, its flutter (amplitude m, rate rad/s, phase rad)
-        // and its half size (m).
-        float flutter_amp;
-        float flutter_rate;
-        float flutter_phase;
-        float flake_half;
-        bool flake;
-        // Blowing snow rather than falling snow: a low, nearly level flight with the wind.
-        bool drift;
-        // The spawn column is blocked at its very top: the drop would be born inside geometry.
-        // Parked out of the sheet instead of being reborn, and re-raycast, every frame.
-        bool sheltered;
-        void invalidate() { dwTime_Life = 0; }
-    };
-    struct Particle
-    {
-        Particle *next, *prev;
-        Fmatrix mXForm;
-        Fsphere bounds;
-        float time; // seconds left
-        float life; // seconds it was born with - the renderer needs both to shape the crown
-        float size; // per-hit size jitter, so a sheet of crowns is not one stamp repeated
-    };
     enum States
     {
         stIdle = 0,
@@ -173,17 +64,7 @@ private:
     };
 
 private:
-    // Visualization (rain) and (drops)
-    FactoryPtr<IRainRender> m_pRender;
-
-    // Data and logic
-    xr_vector<Item> items;
     States state;
-
-    // Particles
-    xr_vector<Particle> particle_pool;
-    Particle* particle_active;
-    Particle* particle_idle;
 
     // Sounds
     ref_sound snd_Ambient;
@@ -218,31 +99,6 @@ private:
     float cover_lean;
     float cover_heading;
 
-    // Utilities
-    void p_create();
-    void p_destroy();
-
-    void p_remove(Particle* P, Particle*& LST);
-    void p_insert(Particle* P, Particle*& LST);
-    int p_size(Particle* LST);
-    Particle* p_allocate();
-    void p_free(Particle* P);
-
-    // Some methods
-    // wind_v: the wind at the eye this frame (env::frame().wind), the drop's line is solved on it.
-    void Born(Item& dest, float radius, const Fvector& wind_v);
-    void Hit(Fvector& pos);
-    bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt);
-    void RenewItem(Item& dest, float height, bool bHit);
-
-    // The same query, keeping the surface normal and the game material the old one discarded.
-    bool RayPickEx(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt, Fvector& normal,
-        s32& material);
-    // What a landed drop does, given what it landed on: a crown, a ring on water, or nothing.
-    void Splash(const Fvector& pos, const Fvector& n, s32 mtl);
-    // A drop's own landing: the crown where its birth ray found the surface.
-    void HitItem(Item& src);
-    bool SurfaceIsWater(const Fvector& pos, s32 mtl) const;
     void CoverTick(float dt);
     // The old lighting oracle, kept alive for the Lua export only. See rain_volume.
     void HemiTick(float dt);
@@ -252,17 +108,14 @@ public:
     ~CEffect_Rain();
 
     // The rain's own ray: through everything the water goes through (foliage, occluders, kill
-    // volumes - every passable material but water) to the first surface it lands on. Anything
-    // that asks "is this spot under a roof" must ask it this way, or a tree crown is a roof.
+    // volumes - every passable material but water) to the first surface it lands on. Whether a
+    // place is under a roof is no question for a ray: env::frame().UnderSky.
     static bool RayPickThrough(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt,
         Fvector& normal, s32& material, IGameObject* ignore);
-    // True when nothing the rain lands on lies within range along dir - open sky, as the rain
-    // sees it.
-    static bool SkyOpen(const Fvector& from, const Fvector& dir, float range);
 
     float GetVolume() { return rain_volume; }
     float GetExposure() const { return rain_exposure; }
-    // qa_rain_state: the sheet as it stands (state, items, flakes, drifts, sheltered, cover).
+    // qa_rain_state: what falls and how much of it the head gets.
     void QaReport() const;
     float GetCover() const { return cover_factor; }
     struct CoverRay
@@ -274,7 +127,6 @@ public:
     CoverRay GetCoverRay(int i) const { return {cover_open[i], cover_range[i], cover_mtl[i]}; }
     float GetCoverLean() const { return cover_lean; }
     float GetCoverHeading() const { return cover_heading; }
-    void Render();
     void OnFrame();
     void InvalidateState();
 };

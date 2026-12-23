@@ -1461,7 +1461,7 @@ void xrRender_sync_preset_derived()
     static constexpr float wet_far_by_preset[] = {20.f, 30.f, 45.f, 65.f, 90.f};
     // The rain occlusion map covers that radius: its resolution rides along so a roof edge
     // stays a roof edge at the far end. Applied at start (the surface is created then).
-    static constexpr int wet_sm_res_by_preset[] = {256, 512, 1024, 1024, 2048};
+    static constexpr int wet_sm_res_by_preset[] = {512, 512, 1024, 1024, 2048};
     // Alpha-ref ladder (donor rspec values with Default pinned to our historical 128): lower =
     // denser foliage silhouettes = more shaded pixels; Minimum/Low trim exactly there.
     static constexpr int aref_by_preset[] = {180, 160, 128, 110, 100};
@@ -1593,7 +1593,7 @@ void xrRender_sync_preset_derived()
     ps_r__rain_splash = 1.0f;
     ps_r__rain_splash_time = 0.10f;
     // The drop BUDGET is a quality column, but it rides the ladder exactly once, downstream:
-    // dxRainRender scales this base by the r__rain_quality tier factor. A second table here
+    // da_rain_sheet.cpp scales this base by the r__rain_quality tier factor. A second table here
     // would apply the ladder twice, so what this heals is only a stale pinned count.
     ps_r__rain_drops = 6000;
     ps_current_detail_density = detail_density;

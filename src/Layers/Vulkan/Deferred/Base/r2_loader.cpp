@@ -36,7 +36,9 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
@@ -58,6 +60,7 @@ void CRender::level_Load(IReader* fs)
     da_rain_wetness_on_level_load();
     // The previous level's lamp slots (da_smap_cache.h).
     da_smap_cache_reset();
+    r_rain.forget();
     da_lv_reset();
     da_light_grid_reset();
     // Nothing the previous level left in TAA or the upscaler belongs to this one.
@@ -161,6 +164,8 @@ void CRender::level_Load(IReader* fs)
     g_pGamePersistent->LoadPump();
     // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
     da_voxel_level_load();
+    da_rain_sheet_create();
+    da_wind_local_level_load();
     // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
     // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
     // loading screen gets a frame: LoadPump.)
@@ -1868,9 +1873,10 @@ void CRender::NotifyPieces(bool before, bool visible)
     }
     da_gpu_trees_level_load();
     da_rt_level_load();
-    // The lamps' cached static slices hold the casters they drew, and their lists of a piece's trees by pointer:
-    // every one is drawn again.
+    // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
+    // trees by pointer: every one is drawn again.
     da_smap_cache_reset();
+    r_rain.forget();
     // A change the camera can see: the temporal history starts over.
     if (!before && visible)
         da_history_request_reset("level pieces");

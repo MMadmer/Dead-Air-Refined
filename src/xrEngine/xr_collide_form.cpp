@@ -26,7 +26,7 @@ using namespace collide;
 
 namespace
 {
-// One skeleton is ray-queried from several threads at once - the rain's birth rays on the main
+// One skeleton is ray-queried from several threads at once - the actor's own rays on the main
 // thread, the visibility and object-handler tasks of the parallel frame sequence - and the first
 // to find the frame stale rebuilt the element list while the others walked it, or rebuilt it as
 // well: two threads growing one vector. Striped by form, so unrelated skeletons never wait for

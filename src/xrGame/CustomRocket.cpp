@@ -533,7 +533,7 @@ void CCustomRocket::PhTune(float step)
         // explosion pushes it too, and the exposure of the spot (a doorway, a trench) scales
         // it the same way it scales the bullets fired from there.
         Fvector wind = air.At(Position(), 1.5f);
-        const float exposure = air.Exposure(Position());
+        const float exposure = env::frame().WindExposure(Position());
         wind.mul(exposure);
         const float w = wind.magnitude();
         if (w > 0.5f)

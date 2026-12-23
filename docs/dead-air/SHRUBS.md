@@ -166,9 +166,10 @@ longer and a thinner axis bends further) and its own frequency. A compute pass a
 flowers and the fruits read the record of the axis they sit on, so nothing can part from its twig, and the shadows
 bend with the bush.
 
-- **What bends them**: the wind at the bush, its gusts and eddies ("Wind" below), and the motors of the wind service
-  (`env::Wind::Press`, `Shot`, `Impulse`): a body walking through (the player and the creatures near the camera), a shot along
-  its line, a blast as an expanding ring. A shot and a blast push an axis from its base with its length as the lever.
+- **What bends them**: the wind at the bush, its gusts and eddies ("Wind" below), the local sources of the wind service
+  (blasts, anomalies, rotors: MODDING.md) and its motors (`env::Wind::Press`, `Shot`): a body walking through (the player and
+  the creatures near the camera), a shot along its line. A shot and a source push an axis from its base with its length as
+  the lever.
   A body pushes each axis where it touches it: an upright body 0.5 m about and 1.75 m tall
   (`da_wind_motors_body_push`), so the limbs it stands among part round it and the rest of the bush stays. Six bodies at
   most press at a time; of more, the nearest to the camera (`env::Wind::Press`), the player always among them. The push
