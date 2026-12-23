@@ -13,7 +13,7 @@ void SStaticSound::Load(IReader& F)
     R_ASSERT(F.find_chunk(0));
     xr_string wav_name;
     F.r_stringZ(wav_name);
-    m_Source.create(wav_name.c_str(), st_Effect, sg_SourceType);
+    m_Source.create(wav_name.c_str(), st_Effect, sg_Undefined);
     F.r_fvector3(m_Position);
     m_Volume = F.r_float();
     m_Freq = F.r_float();
@@ -34,14 +34,10 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
     {
         if (!m_Source._feedback())
         {
-            Fvector occ[3];
-            const float occluder_volume = g_pWorld->Sound->get_occlusion(m_Position, .2f, occ);
-            const float vol = m_Volume * occluder_volume;
-
             if ((0 == m_PauseTime.x) && (0 == m_PauseTime.y))
             {
                 m_Source.play_at_pos(nullptr, m_Position, sm_Looped);
-                m_Source.set_volume(vol);
+                m_Source.set_volume(m_Volume);
                 m_Source.set_frequency(m_Freq);
                 m_StopTime = 0xFFFFFFFF;
             }
@@ -51,7 +47,7 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
                 {
                     bool bFullPlay = (0 == m_PlayTime.x) && (0 == m_PlayTime.y);
                     m_Source.play_at_pos(nullptr, m_Position, bFullPlay ? 0 : sm_Looped);
-                    m_Source.set_volume(vol);
+                    m_Source.set_volume(m_Volume);
                     m_Source.set_frequency(m_Freq);
                     if (bFullPlay)
                     {
@@ -200,7 +196,7 @@ void CLevelSoundManager::Load()
             }
             m_StaticSounds.push_back(SStaticSound());
             SStaticSound& made = m_StaticSounds.back();
-            made.m_Source.create(s.name.c_str(), st_Effect, sg_SourceType);
+            made.m_Source.create(s.name.c_str(), st_Effect, sg_Undefined);
             made.m_Position = s.position;
             made.m_Volume = s.volume;
             made.m_Freq = s.frequency;

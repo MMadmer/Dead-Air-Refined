@@ -34,8 +34,10 @@ public:
     void feel_touch_delete(IGameObject* O) override;
     bool feel_touch_contact(IGameObject* O) override;
 
-protected:
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
+
+protected:
     void UpdateCLChild() override;
 
     //гравитационный удар по всем объектам в зоне досягаемости

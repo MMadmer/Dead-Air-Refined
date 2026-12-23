@@ -1880,9 +1880,9 @@ void CActor::StartFallRoll(bool debug)
     if (m_fall_roll_snd._handle())
         m_fall_roll_snd.play(this, sm_2D);
     if (debug)
-        Msg("- fall roll: sound '%s' handle %s, %u bytes, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
-            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->bytes_total() : 0u,
-            m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->length_sec() : 0.f, m_fall_roll_snd._feedback() ? "yes" : "no");
+        Msg("- fall roll: sound '%s' handle %s, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
+            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
+            m_fall_roll_snd._feedback() ? "yes" : "no");
 }
 
 void CActor::UpdateFallRoll(float dt)

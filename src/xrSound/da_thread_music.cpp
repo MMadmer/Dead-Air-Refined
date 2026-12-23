@@ -2,68 +2,44 @@
 // Released under the MIT licence, see License.txt
 
 #include "stdafx.h"
-#include "Sound.h"
+
+#include "SoundDevice.h"
+#include "SoundFile.h"
+#include "SoundRender_Core.h"
+
 #include "xrCore/XMS/xms_play_order.h"
 
-// The project targets an older Windows than this header allows; the library is looked up at run time.
-#pragma push_macro("_WIN32_WINNT")
-#undef _WIN32_WINNT
-#define _WIN32_WINNT 0x0A00
-#include <xaudio2.h>
-#pragma pop_macro("_WIN32_WINNT")
-#include <vorbis/vorbisfile.h>
-
-#include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 
 namespace
 {
-constexpr u32 BufferCount = 4;
-constexpr u32 BufferBytes = 64 * 1024;
-constexpr u32 FadeMs = 250;
+constexpr u32 BLOCKS = 8;
+constexpr float BLOCK_SECONDS = .25f;
+constexpr auto TICK = std::chrono::milliseconds(10);
+constexpr float FADE_OUT = .25f; // seconds
 
-const ov_callbacks s_callbacks = {
-    [](void* ptr, size_t size, size_t nmemb, void* source) -> size_t {
-        auto* file = static_cast<IReader*>(source);
-        const size_t blocks = std::min(size_t(file->elapsed()) / size, nmemb);
-        file->r(ptr, u32(blocks * size));
-        return blocks;
-    },
-    [](void* source, ogg_int64_t offset, int whence) -> int {
-        auto* file = static_cast<IReader*>(source);
-        switch (whence)
-        {
-        case SEEK_SET: file->seek(int(offset)); break;
-        case SEEK_CUR: file->advance(int(offset)); break;
-        case SEEK_END: file->seek(int(offset) + file->length()); break;
-        default: break;
-        }
-        return 0;
-    },
-    nullptr,
-    [](void* source) -> long { return long(static_cast<IReader*>(source)->tell()); },
-};
-
-// One list of tracks, played until it is told to go: a thread, its own XAudio2 and voice, nothing shared with the
-// sound engine, which stands still for as long as a loading step takes.
+// One list of tracks, played until it is told to go: a thread and a context of its own on the output the game plays on.
+// The sound engine stands still for as long as a loading step takes, and the volume of its own context is off then.
 class Player
 {
+    using Clock = std::chrono::steady_clock;
+
     xr_vector<DaThreadMusicTrack> m_tracks;
     bool m_next;
     xr_string m_order_key;
     bool m_in_order;
-    std::atomic<u32> m_fade_at{ 0 };
-    std::atomic<bool> m_quit{ false };
+    std::atomic<Clock::time_point> m_fade_from{ Clock::time_point::max() };
+    std::atomic_bool m_quit{};
     std::thread m_thread;
 
     float fade() const
     {
-        const u32 from = m_fade_at.load(std::memory_order_relaxed);
-        if (!from)
+        const Clock::time_point from = m_fade_from.load(std::memory_order_relaxed);
+        if (from == Clock::time_point::max())
             return 1.f;
-        const u32 passed = GetTickCount() - from;
-        return passed >= FadeMs ? 0.f : 1.f - float(passed) / float(FadeMs);
+        return std::max(1.f - std::chrono::duration<float>(Clock::now() - from).count() / FADE_OUT, 0.f);
     }
 
     // the list's next track, where the list stood when the game last played it
@@ -78,120 +54,83 @@ class Player
     }
 
     // false when playing should end: told to, or the track cannot be played
-    bool play(IXAudio2* xaudio, const DaThreadMusicTrack& track)
+    bool play(ALuint source, const DaThreadMusicTrack& track) const
     {
-        string_path name;
-        strconcat(name, track.name.c_str(), ".ogg");
-        IReader* file = FS.r_open("$game_sounds$", name);
-        if (!file)
+        string_path path;
+        SoundFile file;
+        if (!FS.exist(path, "$game_sounds$", track.name.c_str(), ".ogg") || !file.open(path))
         {
-            Msg("! [screens] no sound %s", name);
+            Msg("! [screens] no sound %s", track.name.c_str());
             return false;
         }
+        Msg("* [screens] music: %s", track.name.c_str());
 
-        OggVorbis_File vorbis{};
-        if (ov_open_callbacks(file, &vorbis, nullptr, 0, s_callbacks) != 0)
+        std::array<ALuint, BLOCKS> buffers;
+        alGenBuffers(BLOCKS, buffers.data());
+        const u32 frames = u32(file.rate() * BLOCK_SECONDS);
+        xr_vector<float> samples(size_t(frames) * file.channels());
+        u32 used = 0;
+        bool ended = false, over = false;
+        for (float k = 1.f; !over && (k = fade()) > 0.f && !m_quit.load(std::memory_order_relaxed);)
         {
-            Msg("! [screens] %s: not an Ogg Vorbis file", name);
-            FS.r_close(file);
-            return false;
-        }
+            alSourcef(source, AL_GAIN, std::clamp(psSoundVFactor * psSoundVMusic, 0.f, 1.f) * track.volume * k);
 
-        Msg("* [screens] music: %s", name);
-        const vorbis_info* info = ov_info(&vorbis, -1);
-        WAVEFORMATEX format{};
-        format.wFormatTag = WAVE_FORMAT_PCM;
-        format.nChannels = WORD(info->channels);
-        format.nSamplesPerSec = DWORD(info->rate);
-        format.wBitsPerSample = 16;
-        format.nBlockAlign = format.nChannels * 2;
-        format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
-
-        bool go_on = false;
-        IXAudio2SourceVoice* voice = nullptr;
-        if (SUCCEEDED(xaudio->CreateSourceVoice(&voice, &format)) && voice)
-        {
-            xr_vector<u8> memory(BufferCount * BufferBytes);
-            u32 next = 0;
-            bool ended = false;
-            voice->SetVolume(0.f);
-            voice->Start();
-            while (!m_quit.load(std::memory_order_relaxed))
+            ALint processed = 0;
+            alGetSourcei(source, AL_BUFFERS_PROCESSED, &processed);
+            while (!ended && (used < BLOCKS || processed > 0))
             {
-                const float k = fade();
-                if (k <= 0.f)
-                    break;
-
-                XAUDIO2_VOICE_STATE state{};
-                voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-                while (!ended && state.BuffersQueued < BufferCount)
+                ALuint buffer = 0;
+                if (used < BLOCKS)
+                    buffer = buffers[used++];
+                else
                 {
-                    u8* at = memory.data() + next * BufferBytes;
-                    u32 filled = 0;
-                    while (filled < BufferBytes)
-                    {
-                        int section = 0;
-                        const long got = ov_read(&vorbis, reinterpret_cast<char*>(at) + filled, int(BufferBytes - filled), 0, 2, 1, &section);
-                        if (got <= 0)
-                        {
-                            ended = true;
-                            break;
-                        }
-                        filled += u32(got);
-                    }
-                    if (filled)
-                    {
-                        XAUDIO2_BUFFER buffer{};
-                        buffer.AudioBytes = filled;
-                        buffer.pAudioData = at;
-                        buffer.Flags = ended ? XAUDIO2_END_OF_STREAM : 0;
-                        voice->SubmitSourceBuffer(&buffer);
-                        next = (next + 1) % BufferCount;
-                        ++state.BuffersQueued;
-                    }
+                    alSourceUnqueueBuffers(source, 1, &buffer);
+                    --processed;
                 }
-                if (ended && !state.BuffersQueued)
-                {
-                    go_on = true;
-                    break;
-                }
-                voice->SetVolume(std::clamp(psSoundVFactor * psSoundVMusic, 0.f, 1.f) * track.volume * k);
-                Sleep(10);
+                const u32 got = file.read(samples.data(), frames);
+                ended = got < frames;
+                alBufferData(buffer, file.channels() == 1 ? AL_FORMAT_MONO_FLOAT32 : AL_FORMAT_STEREO_FLOAT32,
+                    samples.data(), ALsizei(size_t(got) * file.channels() * sizeof(float)), ALsizei(file.rate()));
+                alSourceQueueBuffers(source, 1, &buffer);
             }
-            voice->Stop();
-            voice->DestroyVoice();
+
+            ALint state = 0;
+            alGetSourcei(source, AL_SOURCE_STATE, &state);
+            if (state != AL_PLAYING)
+            {
+                over = ended && state == AL_STOPPED;
+                if (!over)
+                    alSourcePlay(source);
+            }
+            std::this_thread::sleep_for(TICK);
         }
-        ov_clear(&vorbis);
-        FS.r_close(file);
-        return go_on;
+        alSourceRewind(source);
+        alSourcei(source, AL_BUFFER, 0);
+        alDeleteBuffers(BLOCKS, buffers.data());
+        return over;
     }
 
-    void run()
+    void run() const
     {
-        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        // by hand: no Windows without it is worth refusing to start for a loading screen's music
-        using Create = HRESULT(WINAPI*)(IXAudio2**, UINT32, XAUDIO2_PROCESSOR);
-        HMODULE library = LoadLibraryExW(L"xaudio2_9.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        const auto create = library ? reinterpret_cast<Create>(GetProcAddress(library, "XAudio2Create")) : nullptr;
-        IXAudio2* xaudio = nullptr;
-        IXAudio2MasteringVoice* master = nullptr;
-        if (create && SUCCEEDED(create(&xaudio, 0, XAUDIO2_DEFAULT_PROCESSOR)) && SUCCEEDED(xaudio->CreateMasteringVoice(&master)))
+        if (!SoundRender || !SoundRender->bPresent)
+            return;
+        const SoundDevice& device = SoundRender->device();
+        ALCcontext* context = device.open_thread_context();
+        if (!context)
         {
-            size_t current = pick();
-            while (play(xaudio, m_tracks[current]))
-                if (m_next && m_tracks.size() > 1)
-                    current = pick();
+            Msg("! [screens] the device takes no second player for the loading screen's music");
+            return;
         }
-        else
-            Msg("! [screens] the loading screen's music has no XAudio2 to play through");
-        if (master)
-            master->DestroyVoice();
-        if (xaudio)
-            xaudio->Release();
-        if (library)
-            FreeLibrary(library);
-        if (SUCCEEDED(com))
-            CoUninitialize();
+        ALuint source = 0;
+        alGenSources(1, &source);
+        alSourcei(source, AL_SOURCE_RELATIVE, AL_TRUE);
+        alSourcei(source, AL_DIRECT_CHANNELS_SOFT, AL_REMIX_UNMATCHED_SOFT);
+        size_t current = pick();
+        while (play(source, m_tracks[current]))
+            if (m_next && m_tracks.size() > 1)
+                current = pick();
+        alDeleteSources(1, &source);
+        device.close_thread_context(context);
     }
 
 public:
@@ -202,14 +141,12 @@ public:
     ~Player()
     {
         m_quit = true;
-        if (m_thread.joinable())
-            m_thread.join();
+        m_thread.join();
     }
     void fade_out()
     {
-        u32 expected = 0;
-        const u32 now = GetTickCount();
-        m_fade_at.compare_exchange_strong(expected, now ? now : 1);
+        Clock::time_point never = Clock::time_point::max();
+        m_fade_from.compare_exchange_strong(never, Clock::now());
     }
 };
 

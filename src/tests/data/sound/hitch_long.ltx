@@ -1,0 +1,10 @@
+; Longer than what is decoded ahead: the sound goes on from where it stood still.
+[scene]
+seconds = 6
+hitch   = 1, 2
+[sound]
+file = tone_long
+[expect]
+level.during = 2.3, 2.9, all, -120, -90
+level.after  = 3.2, 5.0, front left, -25, -24
+starts       = 2
