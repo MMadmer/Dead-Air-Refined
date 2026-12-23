@@ -544,6 +544,7 @@ target_sources(xrGame PRIVATE
     InventoryBox.h
     Inventory.cpp
     Inventory.h
+    inventory_holder.h
     inventory_item.cpp
     inventory_item.h
     inventory_item_impl.h

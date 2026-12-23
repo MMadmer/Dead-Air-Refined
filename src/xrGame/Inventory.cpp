@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "Inventory.h"
+#include "inventory_holder.h"
 #include "Actor.h"
 #include "CustomOutfit.h"
 #include "trade.h"
@@ -32,44 +33,18 @@ u16 INV_STATE_INV_WND = INV_STATE_BLOCK_ALL;
 u16 INV_STATE_BUY_MENU = INV_STATE_BLOCK_ALL;
 int g_auto_ammo_unload = 0;
 
-CInventory::CInventory()
+CInventory::CInventory(IInventoryHolder& holder)
+    : m_isActivatingNextGrenade(false), m_slots(rules().slots), m_iLastSlot(u16(m_slots.size() - 1)), m_holder(holder),
+      m_fMaxWeight(rules().max_weight), m_iMaxBelt(rules().max_belt), m_blocked_slots(m_slots.size())
 {
-    m_fMaxWeight = pSettings->r_float("inventory", "max_weight");
-    m_iMaxBelt = pSettings->read_if_exists<s32>("inventory", "max_belt", 5);
-
-    m_slots.reserve(SLOTS_COUNT);
-
-    // Inactive slot [0]
-    m_slots.emplace_back(CInventorySlot{});
-
-    m_iLastSlot = NO_ACTIVE_SLOT;
-    for (u16 i = 1;; ++i)
-    {
-        string256 slot_persistent;
-        string256 slot_active;
-        xr_sprintf(slot_persistent, "slot_persistent_%d", i);
-        xr_sprintf(slot_active,     "slot_active_%d",     i);
-
-        if (!pSettings->line_exist("inventory", slot_persistent) ||
-            !pSettings->line_exist("inventory", slot_active))
-            break;
-
-        const bool isPersistent = pSettings->r_bool("inventory", slot_persistent);
-        const bool isActive = pSettings->r_bool("inventory", slot_active);
-
-        m_slots.emplace_back(CInventorySlot{ nullptr, isPersistent, isActive });
-        m_iLastSlot = i;
-    }
-
-    m_blocked_slots.resize(m_slots.size());
-    // ^ no need to initialize members of array
-    // ^ resize will default initialize everything with 0
-
-    InitPriorityGroupsForQSwitch();
-    m_isActivatingNextGrenade = false;
 }
 
 CInventory::~CInventory() {}
+
+CInventoryOwner* CInventory::GetOwner() const { return m_holder.holder_character(); }
+CActor* CInventory::OwnerActor() const { return smart_cast<CActor*>(GetOwner()); }
+bool CInventory::IsOfViewEntity() const { return Level().CurrentViewEntity() == &m_holder.holder_object(); }
+
 void CInventory::Clear()
 {
     m_all.clear();
@@ -78,8 +53,6 @@ void CInventory::Clear()
 
     for (u16 i = FirstSlot(); i <= LastSlot(); i++)
         m_slots[i].m_pIItem = nullptr;
-
-    m_pOwner = nullptr;
 
     CalcTotalWeight();
     InvalidateState();
@@ -90,7 +63,6 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
     CInventoryItem* pIItem = smart_cast<CInventoryItem*>(pObj);
     VERIFY(pIItem);
     VERIFY(!pIItem->m_pInventory);
-    VERIFY(CanTakeItem(pIItem));
 
     pIItem->m_pInventory = this;
     pIItem->SetDropManual(FALSE);
@@ -156,14 +128,14 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
             result = Ruck(pIItem, strict_placement);
             VERIFY(result);
             CWeaponMagazined* pWeapon = smart_cast<CWeaponMagazined*>(pIItem);
-            if (pWeapon && result && !defaultToRuck && g_auto_ammo_unload)
+            if (pWeapon && result && !defaultToRuck && g_auto_ammo_unload && GetOwner())
             {
                 pWeapon->UnloadMagazine();
             }
         }
     }
 
-    m_pOwner->OnItemTake(pIItem);
+    m_holder.OnItemTake(pIItem);
 
     CalcTotalWeight();
     InvalidateState();
@@ -171,28 +143,20 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
     pIItem->object().processing_deactivate();
     VERIFY(pIItem->CurrPlace() != eItemPlaceUndefined);
 
-    if (CurrentGameUI())
+    if (CGameUI* ui = CurrentGameUI())
     {
-        IGameObject* pActor_owner = smart_cast<IGameObject*>(m_pOwner);
-
-        if (Level().CurrentViewEntity() == pActor_owner)
-        {
-            CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_TAKE);
-        }
-        else if (CurrentGameUI()->GetActorMenu().GetMenuMode() == mmDeadBodySearch)
-        {
-            if (m_pOwner == CurrentGameUI()->GetActorMenu().GetPartner())
-                CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_TAKE);
-        }
-    };
+        const CUIActorMenu& menu = ui->GetActorMenu();
+        if (IsOfViewEntity() || (menu.GetMenuMode() == mmDeadBodySearch && menu.Searched() == &m_holder))
+            ui->OnInventoryAction(pIItem, GE_OWNERSHIP_TAKE);
+    }
 }
 
 bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont_create_shell)
 {
     CInventoryItem* pIItem = smart_cast<CInventoryItem*>(pObj);
-    VERIFY(pIItem);
-    VERIFY(pIItem->m_pInventory);
-    VERIFY(pIItem->m_pInventory == this);
+    // An item that was refused is given back too.
+    if (!pIItem || pIItem->m_pInventory != this)
+        return false;
     VERIFY(pIItem->m_ItemCurrPlace.type != eItemPlaceUndefined);
 
     pIItem->object().processing_activate();
@@ -233,7 +197,7 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
         VERIFY(InSlot(pIItem));
         if (m_iActiveSlot == pIItem->CurrSlot())
         {
-            CActor* pActor = smart_cast<CActor*>(m_pOwner);
+            const CActor* pActor = OwnerActor();
             if (!pActor || pActor->g_Alive())
             {
                 if (just_before_destroy)
@@ -266,35 +230,37 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
 
     pIItem->m_pInventory = nullptr;
 
-    m_pOwner->OnItemDrop(smart_cast<CInventoryItem*>(pObj), just_before_destroy);
+    m_holder.OnItemDrop(pIItem, just_before_destroy);
 
     CalcTotalWeight();
     InvalidateState();
     m_drop_last_frame = true;
 
-    if (CurrentGameUI())
-    {
-        IGameObject* pActor_owner = smart_cast<IGameObject*>(m_pOwner);
-
-        if (Level().CurrentViewEntity() == pActor_owner)
-            CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_REJECT);
-    };
-    const CActor* actorOwner = smart_cast<const CActor*>(m_pOwner);
-    CInventoryItemObject* itemObject = smart_cast<CInventoryItemObject*>(pObj);
-    if (actorOwner && itemObject && !just_before_destroy)
-    {
-        CWeapon* weapon = itemObject->cast_weapon();
-        if (!(weapon ? weapon->HasActivationSpeedOverride() : itemObject->HasActivationSpeedOverride()))
-        {
-            Fvector direction = actorOwner->Direction();
-            direction.y = -M_SQRT1_2;
-            direction.normalize_safe();
-            itemObject->SetActivationSpeedOverride(direction * 7.0f);
-        }
-    }
+    if (CurrentGameUI() && IsOfViewEntity())
+        CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_REJECT);
 
     pObj->H_SetParent(nullptr, dont_create_shell);
     return true;
+}
+
+void CInventory::net_Relcase(IGameObject* object)
+{
+    PIItem pIItem = smart_cast<CInventoryItem*>(object);
+    if (!pIItem || pIItem->m_pInventory != this)
+        return;
+
+    std::erase(m_all, pIItem);
+    std::erase(m_ruck, pIItem);
+    std::erase(m_belt, pIItem);
+    for (CInventorySlot& slot : m_slots)
+    {
+        if (slot.m_pIItem == pIItem)
+            slot.m_pIItem = nullptr;
+    }
+    pIItem->m_pInventory = nullptr;
+
+    CalcTotalWeight();
+    InvalidateState();
 }
 
 //положить вещь в слот
@@ -341,7 +307,7 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
         Activate(slot_id);
     }
     SInvItemPlace p = pIItem->m_ItemCurrPlace;
-    m_pOwner->OnItemSlot(pIItem, pIItem->m_ItemCurrPlace);
+    m_holder.OnItemSlot(pIItem, pIItem->m_ItemCurrPlace);
     pIItem->m_ItemCurrPlace.type = eItemPlaceSlot;
     pIItem->m_ItemCurrPlace.slot_id = slot_id;
     pIItem->OnMoveToSlot(p);
@@ -386,7 +352,7 @@ bool CInventory::Belt(PIItem pIItem, bool strict_placement)
 
     SInvItemPlace p = pIItem->m_ItemCurrPlace;
     pIItem->m_ItemCurrPlace.type = eItemPlaceBelt;
-    m_pOwner->OnItemBelt(pIItem, p);
+    m_holder.OnItemBelt(pIItem, p);
     pIItem->OnMoveToBelt(p);
 
     if (in_slot)
@@ -425,7 +391,7 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
     CalcTotalWeight();
     InvalidateState();
 
-    m_pOwner->OnItemRuck(pIItem, pIItem->m_ItemCurrPlace);
+    m_holder.OnItemRuck(pIItem, pIItem->m_ItemCurrPlace);
     SInvItemPlace prev_place = pIItem->m_ItemCurrPlace;
     pIItem->m_ItemCurrPlace.type = eItemPlaceRuck;
     pIItem->OnMoveToRuck(prev_place);
@@ -518,7 +484,7 @@ void CInventory::Activate(u16 slot, bool bForce)
         }
         else
         {
-            if (!smart_cast<CActor*>(m_pOwner) && slot == GRENADE_SLOT) // fake for grenade
+            if (!OwnerActor() && slot == GRENADE_SLOT) // fake for grenade
             {
                 PIItem gr = SameSlot(GRENADE_SLOT, nullptr, true);
                 if (gr)
@@ -564,7 +530,7 @@ PIItem CInventory::ItemFromSlot(u16 slot) const
 
 void CInventory::SendActionEvent(u16 cmd, u32 flags)
 {
-    CActor* pActor = smart_cast<CActor*>(m_pOwner);
+    CActor* pActor = OwnerActor();
     if (!pActor)
         return;
 
@@ -579,7 +545,7 @@ void CInventory::SendActionEvent(u16 cmd, u32 flags)
 
 bool CInventory::Action(u16 cmd, u32 flags)
 {
-    CActor* pActor = smart_cast<CActor*>(m_pOwner);
+    CActor* pActor = OwnerActor();
 
     if (pActor)
     {
@@ -671,8 +637,7 @@ void CInventory::Update()
 {
     if (m_iActiveSlot != m_iNextActiveSlot)
     {
-        IGameObject* pActor_owner = smart_cast<IGameObject*>(m_pOwner);
-        if (Level().CurrentViewEntity() == pActor_owner)
+        if (IsOfViewEntity())
         {
             if ((m_iNextActiveSlot != NO_ACTIVE_SLOT) && ItemFromSlot(m_iNextActiveSlot) &&
                 !g_player_hud->allow_activation(ItemFromSlot(m_iNextActiveSlot)->cast_hud_item()))
@@ -749,7 +714,7 @@ void CInventory::UpdateDropTasks()
     if (m_drop_last_frame)
     {
         m_drop_last_frame = false;
-        m_pOwner->OnItemDropUpdate();
+        m_holder.OnItemDropUpdate();
     }
 }
 
@@ -982,7 +947,7 @@ bool CInventory::Eat(PIItem pIItem)
     if (!pItemToEat || pItemToEat->object().object_removed())
         return false;
 
-    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(m_pOwner);
+    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(GetOwner());
     if (!entity_alive)
         return false;
 
@@ -1054,7 +1019,7 @@ bool CInventory::ClientEat(PIItem pIItem)
     if (!pItemToEat)
         return false;
 
-    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(m_pOwner);
+    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(GetOwner());
     if (!entity_alive)
         return false;
 
@@ -1106,20 +1071,13 @@ bool CInventory::CanPutInSlot(PIItem pIItem, u16 slot_id) const
     if (!m_bSlotsUseful || slot_id == NO_ACTIVE_SLOT || slot_id >= m_slots.size())
         return false;
 
-    if (!GetOwner()->CanPutInSlot(pIItem, slot_id))
+    if (!m_holder.CanPutInSlot(pIItem, slot_id))
         return false;
 
-    if (slot_id == HELMET_SLOT)
+    if (slot_id == HELMET_SLOT || slot_id == BACKPACK_SLOT)
     {
-        CCustomOutfit* pOutfit = m_pOwner->GetOutfit();
-        if (pOutfit && !pOutfit->bIsHelmetAvaliable)
-            return false;
-    }
-
-    if (slot_id == BACKPACK_SLOT)
-    {
-        CCustomOutfit* pOutfit = m_pOwner->GetOutfit();
-        if (pOutfit && !pOutfit->bIsBackpackAvaliable)
+        const auto* outfit = smart_cast<const CCustomOutfit*>(ItemFromSlot(OUTFIT_SLOT));
+        if (outfit && !(slot_id == HELMET_SLOT ? outfit->bIsHelmetAvaliable : outfit->bIsBackpackAvaliable))
             return false;
     }
 
@@ -1179,7 +1137,6 @@ CInventoryItem* CInventory::GetItemFromInventory(LPCSTR caItemName)
 bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
 {
     VERIFY(inventory_item);
-    VERIFY(m_pOwner);
 
     if (inventory_item->object().getDestroy())
         return false;
@@ -1192,17 +1149,12 @@ bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
             break;
     VERIFY3(it == m_all.end(), "item already exists in inventory", inventory_item->object().cName().c_str());
 
-    CActor* pActor = smart_cast<CActor*>(m_pOwner);
-    //актер всегда может взять вещь
-    if (!pActor && (TotalWeight() + inventory_item->Weight() > m_pOwner->MaxCarryWeight()))
-        return false;
-
-    return true;
+    return m_holder.UnlimitedWeight() || TotalWeight() + inventory_item->Weight() <= m_holder.MaxCarryWeight();
 }
 
 u32 CInventory::BeltWidth() const
 {
-    CActor* pActor = smart_cast<CActor*>(m_pOwner);
+    CActor* pActor = OwnerActor();
     if (pActor)
     {
         CCustomOutfit* outfit = pActor->GetOutfit();
@@ -1221,74 +1173,27 @@ u32 CInventory::BeltMaxWidth() const
 
 void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_trade, bool bOverride /*= false*/) const
 {
-    for (TIItemContainer::const_iterator it = m_ruck.begin(); m_ruck.end() != it; ++it)
-    {
-        PIItem pIItem = *it;
-        if (!pIItem->CanShow())
-            continue;
+    luabind::functor<bool> available;
+    const bool asked = bOverride &&
+        GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", available);
 
-        if (!for_trade || pIItem->CanTrade())
-        {
-            if (bOverride)
-            {
-                luabind::functor<bool> funct;
-                if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
-                {
-                    if (!funct(m_pOwner->cast_game_object()->lua_game_object(), pIItem->cast_game_object()->lua_game_object()))
-                        continue;
-                }
-            }
-            items_container.push_back(pIItem);
-        }
-    }
+    const auto add = [&](PIItem item) {
+        if (!item->CanShow() || (for_trade && !item->CanTrade()))
+            return;
+        if (asked && !available(m_holder.holder_object().lua_game_object(), item->cast_game_object()->lua_game_object()))
+            return;
+        items_container.push_back(item);
+    };
 
+    std::ranges::for_each(m_ruck, add);
     if (m_bBeltUseful)
-    {
-        for (TIItemContainer::const_iterator it = m_belt.begin(); m_belt.end() != it; ++it)
-        {
-            PIItem pIItem = *it;
-            if (!pIItem->CanShow())
-                continue;
-
-            if (!for_trade || pIItem->CanTrade())
-            {
-                if (bOverride)
-                {
-                    luabind::functor<bool> funct;
-                    if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
-                    {
-                        if (!funct(m_pOwner->cast_game_object()->lua_game_object(), pIItem->cast_game_object()->lua_game_object()))
-                            continue;
-                    }
-                }
-                items_container.push_back(pIItem);
-            }
-        }
-    }
-
+        std::ranges::for_each(m_belt, add);
     if (m_bSlotsUseful)
     {
-        u16 I = FirstSlot();
-        u16 E = LastSlot();
-        for (; I <= E; ++I)
+        for (u16 slot = FirstSlot(); slot <= LastSlot(); ++slot)
         {
-            PIItem item = ItemFromSlot(I);
-            if (item && item->CanShow() && (!for_trade || item->CanTrade()))
-            {
-                if (!SlotIsPersistent(I))
-                {
-                    if (bOverride)
-                    {
-                        luabind::functor<bool> funct;
-                        if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
-                        {
-                            if (!funct(m_pOwner->cast_game_object()->lua_game_object(), item->cast_game_object()->lua_game_object()))
-                                continue;
-                        }
-                    }
-                    items_container.push_back(item);
-                }
-            }
+            if (const PIItem item = ItemFromSlot(slot); item && !SlotIsPersistent(slot))
+                add(item);
         }
     }
 }

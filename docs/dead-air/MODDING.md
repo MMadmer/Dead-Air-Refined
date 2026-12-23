@@ -4131,6 +4131,12 @@ assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
 `dar_pad leftx 0.5`, `dar_pad disconnect`.
 
+## A vehicle's trunk
+
+A vehicle (class `SCRPTCAR`) holds items as a person does: `npc:transfer_item(item, car)` puts one in,
+`car:transfer_item(item, npc)` takes it out. The trunk takes what fits under the `inv_max_weight` of the vehicle's
+section (kilograms; without the key, `max_weight` of `[inventory]`) and gives the rest back.
+
 ## Inventory hotkeys
 
 The inventory, the trade, the search of a body or a box and the upgrade window each have their own

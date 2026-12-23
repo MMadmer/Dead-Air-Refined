@@ -114,6 +114,13 @@ void CUIActorMenu::SetInvBox(CInventoryBox* box)
     }
 }
 
+IInventoryHolder* CUIActorMenu::Searched() const
+{
+    if (m_pPartnerInvOwner)
+        return m_pPartnerInvOwner;
+    return m_pInvBox;
+}
+
 void CUIActorMenu::SetMenuMode(EMenuMode mode)
 {
     SetCurrentItem(nullptr);

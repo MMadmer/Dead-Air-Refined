@@ -481,8 +481,8 @@ bool CInventoryItem::CanTrade() const
 {
     bool res = true;
 #pragma todo("Dima to Andy : why CInventoryItem::CanTrade can be called for the item, which doesn't have owner?")
-    if (m_pInventory)
-        res = inventory_owner().AllowItemToTrade(this, m_ItemCurrPlace);
+    if (const CInventoryOwner* owner = inventory_owner())
+        res = owner->AllowItemToTrade(this, m_ItemCurrPlace);
 
     return (res && m_flags.test(FCanTrade) && !IsQuestItem());
 }

@@ -4,7 +4,9 @@
 class CInventory;
 class CInventoryItem;
 class CHudItem;
+class CActor;
 class CInventoryOwner;
+class IInventoryHolder;
 
 class CInventorySlot final
 {
@@ -32,8 +34,13 @@ using TISlotArr = xr_vector<CInventorySlot>;
 class CInventory
 {
 public:
-    CInventory();
+    explicit CInventory(IInventoryHolder& holder);
     virtual ~CInventory();
+    CInventory(const CInventory&) = delete;
+    CInventory& operator=(const CInventory&) = delete;
+
+    // The settings were read again.
+    static void RereadRules();
 
     float TotalWeight() const;
     float CalcTotalWeight();
@@ -42,6 +49,8 @@ public:
     // if just_before_destroy is true, then activate will be forced (because deactivate message will not deliver)
     bool DropItem(CGameObject* pObj, bool just_before_destroy, bool dont_create_shell);
     void Clear();
+    // An item may go without having been dropped.
+    void net_Relcase(IGameObject* object);
 
     IC u16 FirstSlot() const { return KNIFE_SLOT; }
     IC u16 LastSlot() const { return m_iLastSlot; } // not "end"
@@ -76,8 +85,7 @@ public:
     static u32 const qs_priorities_count = 5;
     PIItem GetNextItemInActiveSlot(u8 const priority_value, bool ignore_ammo);
     bool ActivateNextItemInActiveSlot();
-    priority_group& GetPriorityGroup(u8 const priority_value, u16 slot);
-    void InitPriorityGroupsForQSwitch();
+    static const priority_group& GetPriorityGroup(u8 const priority_value, u16 slot);
 
     PIItem ActiveItem() const { return (m_iActiveSlot == NO_ACTIVE_SLOT) ? nullptr : ItemFromSlot(m_iActiveSlot); }
     PIItem ItemFromSlot(u16 slot) const;
@@ -157,8 +165,9 @@ public:
     u32 BeltWidth() const;
     u32 BeltMaxWidth() const;
 
-    inline CInventoryOwner* GetOwner() const { return m_pOwner; }
-    friend class CInventoryOwner;
+    IInventoryHolder& GetHolder() const { return m_holder; }
+    // The character who holds the items, null for a box or a vehicle.
+    CInventoryOwner* GetOwner() const;
 
     u32 ModifyFrame() const { return m_dwModifyFrame; }
     void InvalidateState() noexcept;
@@ -168,6 +177,9 @@ public:
 protected:
     void UpdateDropTasks();
     void UpdateDropItem(PIItem pIItem);
+
+    CActor* OwnerActor() const;
+    bool IsOfViewEntity() const;
 
     // What a quick slot uses: the useful items of the section's kind on the belt and in the ruck, with the uses left.
     template <typename Visitor>
@@ -180,7 +192,7 @@ protected:
     u16 m_iPrevActiveSlot{ NO_ACTIVE_SLOT };
     u16 m_iLastSlot;
 
-    CInventoryOwner* m_pOwner;
+    IInventoryHolder& m_holder;
 
     //флаг, показывающий наличие пояса в инвенторе
     bool m_bBeltUseful{ false };
@@ -203,11 +215,18 @@ protected:
     void SendActionEvent(u16 cmd, u32 flags);
 
 private:
-    priority_group* m_slot2_priorities[qs_priorities_count];
-    priority_group* m_slot3_priorities[qs_priorities_count];
+    // What the settings say of every inventory, read with the first.
+    struct Rules
+    {
+        Rules();
 
-    priority_group m_groups[qs_priorities_count];
-    priority_group m_null_priority;
+        float max_weight{};
+        u32 max_belt{};
+        TISlotArr slots;
+        priority_group groups[qs_priorities_count];
+    };
+    static Rules& rules();
+
     using except_next_items_t = xr_set<PIItem>;
     except_next_items_t m_next_items_exceptions;
     u32 m_next_item_iteration_time{};

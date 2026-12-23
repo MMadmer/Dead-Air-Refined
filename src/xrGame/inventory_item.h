@@ -232,7 +232,8 @@ public:
     virtual void modify_holder_params(float& range, float& fov) const;
 
 protected:
-    IC CInventoryOwner& inventory_owner() const;
+    // The character who carries the item, null when nobody does.
+    CInventoryOwner* inventory_owner() const;
 
 private:
     CPhysicsShellHolder* m_object;

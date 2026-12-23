@@ -1676,11 +1676,8 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
         {
             continue;
         }
-        if (!inventory_owner().item_to_spawn())
-        {
-            continue;
-        }
-        m_iAmmoCurrentTotal += inventory_owner().ammo_in_box_to_spawn();
+        if (const CInventoryOwner* owner = inventory_owner(); owner && owner->item_to_spawn())
+            m_iAmmoCurrentTotal += owner->ammo_in_box_to_spawn();
     }
     return ae_count + m_iAmmoCurrentTotal;
 }
@@ -2583,15 +2580,9 @@ void CWeapon::render_item_ui()
 
 bool CWeapon::unlimited_ammo()
 {
-    if (m_pInventory)
-    {
-        return inventory_owner().unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
-    }
-    else
-        return false;
-
-    return false;
-};
+    CInventoryOwner* owner = inventory_owner();
+    return owner && owner->unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
+}
 
 float CWeapon::GetMagazineWeight(const decltype(CWeapon::m_magazine)& mag) const
 {

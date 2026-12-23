@@ -319,13 +319,10 @@ void CScriptGameObject::IterateInventoryBox(luabind::functor<bool> functor, luab
         return;
     }
 
-    xr_vector<u16>::const_iterator I = inventory_box->m_items.begin();
-    xr_vector<u16>::const_iterator E = inventory_box->m_items.end();
-    for (; I != E; ++I)
+    for (const PIItem item : inventory_box->Items())
     {
-        if (const auto GO = smart_cast<CGameObject*>(Level().Objects.net_Find(*I)))
-            if (functor(object, GO->lua_game_object()) == true)
-                return;
+        if (functor(object, item->object().lua_game_object()) == true)
+            return;
     }
 }
 
