@@ -98,6 +98,19 @@ TEST(sound, scenes_sound_as_they_say_and_the_same_every_time)
     CHECK(scenes > 10);
 }
 
+// The two ways samples reach a voice, and the 16 bits a shared one is kept in, are told apart by nobody.
+TEST(sound, a_shared_sound_is_the_streamed_one)
+{
+    const Bench bench;
+    Recording shared, streamed;
+    Cost cost;
+    CHECK(play(scene("shared").c_str(), shared, cost) && play(scene("streamed").c_str(), streamed, cost));
+    float apart = 0.f;
+    for (size_t i = 0, count = size_t(1.9 * shared.rate) * shared.channels; i < count; ++i)
+        apart = std::max(apart, std::abs(shared.samples[i] - streamed.samples[i]));
+    CHECK(apart > 0.f && apart < 1.5f / 32768.f, "%.2f steps of 16 bits", apart * 32768.f);
+}
+
 // What the catalog kept from an earlier run is what the files say, and a spoilt one is as good as none.
 TEST(sound, catalog_keeps_what_the_files_say)
 {
