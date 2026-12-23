@@ -3,6 +3,7 @@
 #include "UIFrameLineWnd.h"
 
 #include "Static/UIStatic.h"
+#include "UIQuads.h"
 #include "XML/UITextureMaster.h"
 
 #include "xrEngine/editor_helper.h"
@@ -66,7 +67,7 @@ void CUIFrameLineWnd::Draw()
 
 constexpr Fvector2 pt_offset = { -0.5f, -0.5f };
 
-void draw_rect(Fvector2 LTp, Fvector2 RBp, Fvector2 LTt, Fvector2 RBt, u32 clr, Fvector2 const& ts)
+void draw_rect(UIQuads& quads, Fvector2 LTp, Fvector2 RBp, Fvector2 LTt, Fvector2 RBt, u32 clr, Fvector2 const& ts)
 {
     UI().AlignPixel(LTp.x);
     UI().AlignPixel(LTp.y);
@@ -77,13 +78,7 @@ void draw_rect(Fvector2 LTp, Fvector2 RBp, Fvector2 LTt, Fvector2 RBt, u32 clr, 
     LTt.div(ts);
     RBt.div(ts);
 
-    GEnv.UIRender->PushPoint(LTp.x, LTp.y, 0, clr, LTt.x, LTt.y);
-    GEnv.UIRender->PushPoint(RBp.x, RBp.y, 0, clr, RBt.x, RBt.y);
-    GEnv.UIRender->PushPoint(LTp.x, RBp.y, 0, clr, LTt.x, RBt.y);
-
-    GEnv.UIRender->PushPoint(LTp.x, LTp.y, 0, clr, LTt.x, LTt.y);
-    GEnv.UIRender->PushPoint(RBp.x, LTp.y, 0, clr, RBt.x, LTt.y);
-    GEnv.UIRender->PushPoint(RBp.x, RBp.y, 0, clr, RBt.x, RBt.y);
+    quads.Rect(LTp, RBp, LTt, RBt, clr);
 }
 
 void CUIFrameLineWnd::DrawElements() const
@@ -110,7 +105,6 @@ void CUIFrameLineWnd::DrawElements() const
         second_len = UI().ClientToScreenScaledY(second_len);
     }
 
-    u32 total_tiles{};
     u32 back_tiles{};
     float back_remainder{};
 
@@ -120,7 +114,6 @@ void CUIFrameLineWnd::DrawElements() const
     if (back_available_len > 0.0f && back_len > 0.0f)
     {
         const float back_tiles_full = back_available_len / back_len;
-        total_tiles   += iCeil(back_tiles_full);
         back_tiles     = iFloor(back_tiles_full);
         back_remainder = back_tiles_full - float(back_tiles);
     }
@@ -133,6 +126,7 @@ void CUIFrameLineWnd::DrawElements() const
     }
 
     float cursor{};
+    UIQuads quads;
 
     const auto draw_tile = [&](const float length, const Frect tex_rect, const RectSegment segment)
     {
@@ -166,25 +160,14 @@ void CUIFrameLineWnd::DrawElements() const
 
         Fvector2 ts{};
         m_shader[segment]->GetBaseTextureResolution(ts);
-        GEnv.UIRender->SetShader(*m_shader[segment]);
-
-        draw_rect(lt, rb, tex_rect.lt, tex_rect.rb, m_texture_color, ts);
+        draw_rect(quads, lt, rb, tex_rect.lt, tex_rect.rb, m_texture_color, ts);
     };
 
-    bool one_shader = false;
-    if (m_shader[flFirst] == m_shader[flBack] && m_shader[flBack] == m_shader[flSecond])
-        one_shader = true;
+    const IUIRender::ePointType type = UI().m_currentPointType;
 
     // first
-    const auto first_tiles = one_shader ? total_tiles + 2 : 1;
-    GEnv.UIRender->StartPrimitive(6 * first_tiles, IUIRender::ptTriList, UI().m_currentPointType);
     draw_tile(first_len, m_tex_rect[flFirst], flFirst);
-
-    if (!one_shader)
-    {
-        GEnv.UIRender->FlushPrimitive();
-        GEnv.UIRender->StartPrimitive(6 * total_tiles, IUIRender::ptTriList, UI().m_currentPointType);
-    }
+    quads.Draw(m_shader[flFirst], type);
 
     // back
     for (u32 i = 0; i < back_tiles; ++i)
@@ -203,15 +186,11 @@ void CUIFrameLineWnd::DrawElements() const
         draw_tile(back_len * back_remainder, remainder_tc, flBack);
     }
 
-    if (!one_shader)
-    {
-        GEnv.UIRender->FlushPrimitive();
-        GEnv.UIRender->StartPrimitive(6, IUIRender::ptTriList, UI().m_currentPointType);
-    }
+    quads.Draw(m_shader[flBack], type);
 
     // second
     draw_tile(second_len, m_tex_rect[flSecond], flSecond);
-    GEnv.UIRender->FlushPrimitive();
+    quads.Draw(m_shader[flSecond], type);
 }
 
 CUIStatic* CUIFrameLineWnd::GetTitleText(bool create_on_demand /*= false*/)

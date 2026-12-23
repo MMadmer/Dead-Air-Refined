@@ -52,9 +52,9 @@ void dxRainRender::Copy(IRainRender& _in) { *this = *(dxRainRender*)&_in; }
 
 void dxRainRender::Render(CEffect_Rain& owner)
 {
-    CEnvironment& env = g_pGamePersistent->Environment();
+    const env::WeatherFrame& weather = env::frame().weather;
     // What falls, and the snow the wind lifts (Rain.h, blowing snow).
-    const float factor = std::max(env.CurrentEnv.rain_density, da_rain_drift());
+    const float factor = std::max(weather.rain_density, da_rain_drift());
     const float dt = Device.fTimeDelta;
     const Fvector& vEye = Device.vCameraPosition;
     const int tier = ps_r__rain_quality;
@@ -63,10 +63,10 @@ void dxRainRender::Render(CEffect_Rain& owner)
     // always was - the authored 0..1 keyframe, and a public Lua signal half the mod reads -
     // but "how much rain" is a rate in mm/h, and drop count, streak alpha and splash
     // brightness all answer to that instead of to a number with no physical meaning.
-    const float rate01 = clampr(powf(env.RainRateMmh() * (1.f / 25.f), 0.7f), 0.f, 1.f);
-    // The rate is the LIQUID share's (Environment::water_tick); the snow falling alongside it has its
+    const float rate01 = clampr(powf(env::frame().precipitation.rain_mmh * (1.f / 25.f), 0.7f), 0.f, 1.f);
+    // The rate is the LIQUID share's (da_precip_rate); the snow falling alongside it has its
     // own (da_precip), and the sheet is sized on whichever is heavier.
-    const float snow01 = clampr(powf(std::max(da_precip().snow_rate, da_rain_drift()), 0.7f), 0.f, 1.f);
+    const float snow01 = clampr(powf(std::max(env::frame().precipitation.snow_rate, da_rain_drift()), 0.7f), 0.f, 1.f);
     const float fall01 = std::max(rate01, snow01);
 
     // The sheet stops when the weather does; the splash pool must NOT. That early-out used to
@@ -90,7 +90,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         // is thirty across, so a per-drop sample would buy nothing for thousands of noise
         // evaluations a frame. The blasts alone of the motors: the actor's own footprints and his own shots' wakes,
         // a hand's width from the eye, pushed the whole sheet the way he walked or aimed.
-        const Fvector wind_v = env.WindAt(vEye, 6.f, false);
+        const Fvector wind_v = env::frame().wind.At(vEye, 6.f, false);
 
         // born _new_ if needed
         if (owner.items.size() < desired_items)
@@ -113,7 +113,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         // Drop colour times r__rain_bright: the weather configs paint drops dark grey-brown,
         // and a thin drop vanished against a storm sky. Real rain catches skylight and reads
         // LIGHTER than the background. Alpha is per-drop - see the vertex loop.
-        const Fvector3 f_rain_color = env.CurrentEnv.rain_color;
+        const Fvector3 f_rain_color = weather.rain_color;
         const float rain_bright = ps_r__rain_bright;
         const float rain_r = _min(1.f, f_rain_color.x * rain_bright);
         const float rain_g = _min(1.f, f_rain_color.y * rain_bright);
@@ -262,7 +262,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         // Ground splashes get their OWN brightness: sharing the drop colour turned them into
         // white grit on dark ground ("like hail"). A flying drop reads lighter than the
         // background; a splash lying on wet ground does not - it is in shade and soaked.
-        const Fvector3 f_rain_color = env.CurrentEnv.rain_color;
+        const Fvector3 f_rain_color = weather.rain_color;
         const float splash_bright = ps_r__rain_splash_bright;
         const float splash_r = _min(1.f, f_rain_color.x * splash_bright);
         const float splash_g = _min(1.f, f_rain_color.y * splash_bright);
@@ -379,7 +379,7 @@ void dxRainRender::RenderFlakes(CEffect_Rain& owner, u32 items, u32 flakes, floa
     const float sheet_alpha = 0.65f + 0.35f * snow01;
     // The weather's own precipitation colour, as the streaks take it, lifted toward white: a flake is
     // ice, it reads lighter than a drop against the same sky.
-    const Fvector3& tint = g_pGamePersistent->Environment().CurrentEnv.rain_color;
+    const Fvector3& tint = env::frame().weather.rain_color;
     const float lift = ps_r__rain_bright * 1.15f;
     const float fr = _min(1.f, tint.x * lift), fg = _min(1.f, tint.y * lift), fb = _min(1.f, tint.z * lift);
     const float fade_start = ps_r__rain_radius * 0.35f;

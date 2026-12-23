@@ -39,13 +39,12 @@ static void ApplyTexgen(CBackend& cmd_list, const Fmatrix& mVP)
 //------------------------------------------------------------------------------
 static void particle_wind(const Fvector& at, Fvector& velocity)
 {
-    velocity.set(0.f, 0.f, 0.f);
-    if (!g_pGamePersistent || !g_pWorld)
-        return;
-    const auto& env = g_pGamePersistent->Environment();
-    const float exposure = env.WindExposure(at);
-    if (exposure != 0.f)
-        velocity = env.WindAt(at, 1.5f).mul(exposure);
+    const env::WindFrame& air = env::frame().wind;
+    const float exposure = air.Exposure(at);
+    if (exposure == 0.f)
+        velocity.set(0.f, 0.f, 0.f);
+    else
+        velocity = air.At(at, 1.5f).mul(exposure);
 }
 
 static bool particle_ray(
@@ -559,7 +558,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                     Fmatrix hudProject;
                     hudProject.build_projection(
                         deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                        env::frame().weather.far_plane);
                     // Jittered like the rest of the scene the temporal pass resolves.
                     hudProject = da_jitter_project(hudProject);
 

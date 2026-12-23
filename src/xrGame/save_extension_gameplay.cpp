@@ -577,7 +577,7 @@ bool continue_capture(CaptureState& state, float budgetMilliseconds)
 
         if (state.phase == 9)
         {
-            const float season = g_pGamePersistent ? g_pGamePersistent->Environment().GetSeason() : 0.f;
+            const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
             if (!std::isfinite(season))
             {
                 state.failed = true;

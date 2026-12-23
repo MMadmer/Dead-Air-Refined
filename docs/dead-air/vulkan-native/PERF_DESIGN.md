@@ -551,8 +551,10 @@ passes to 60 %. The distance hardly matters either: the price is the stand up to
 of 20628 groups are evaluated a frame for some 515 thousand blades and heads. What can return time is fewer vertices
 a blade at the middle levels and a generation that does not start from nothing every frame (V4 of section 2.3).
 
-**DLSS Performance buys nothing here**: the upscaler itself takes 3.88 ms there against 1.96 in Quality, and the frame
-is 14.6 ms against 14.9. The engine names no model, so the mode's default of the library is used.
+**DLSS Performance buys nothing with NVIDIA's default model**: the upscaler itself takes 3.88 ms there against 1.96 in
+Quality, and the frame is 14.6 ms against 14.9. The library runs model K in Quality and M in Performance; NVIDIA states
+2.39 ms for K, 5.05 for M and 6.53 for L on an RTX 3070 at 2560x1440. So on GeForce RTX 20 and 30 `r__dlss_model` auto
+takes K in Performance and M, not L, in Ultra Performance (the frame with them is not measured yet).
 
 **The processor.** The game thread waits for the card 47 % of the frame (7.3 ms of 15.7 under the profiler); its own
 work is 8.4 ms: the render's 3.5, the frame's move 2.6 (Lua 1.1 of it and of the scheduler), the visibility 1.2. All

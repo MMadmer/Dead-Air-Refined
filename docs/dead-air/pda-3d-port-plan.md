@@ -279,7 +279,7 @@ struct vf { float2 tc0 : TEXCOORD0; float4 c0 : COLOR0; float4 hpos : SV_Positio
 
 **`CRender::BeforeWorldRender()`**, пустой хук в `r2_R_render.cpp:522`. Три аргумента:
 
-1. **Вне окна параллельных контекстов.** `dxUIRender::StartPrimitive` лочит общий динамический VB `RImplementation.Vertex` (4 МБ, `R_DStreams.cpp:12`). Тот же стрим лочат шрифты, партиклы, дождь, детали, вольюм-марки. `BeforeWorldRender` зовётся из `CLevel::OnRender` **до** `IGame_Level::OnRender` → `Calculate(); Render();`, т.е. до `r_main.run()`. Вариант «внутри `Render()` после `r_main.sync()`» (место IX-Ray) попадает в окно, где живы контексты `r_sun`/`r_rain` — тот же класс гонки, что мы уже ловили на партиклах.
+1. **Вне окна параллельных контекстов.** `dxUIRender::Flush` лочит общий динамический VB `RImplementation.Vertex` (4 МБ, `R_DStreams.cpp:12`). Тот же стрим лочат шрифты, партиклы, дождь, детали, вольюм-марки. `BeforeWorldRender` зовётся из `CLevel::OnRender` **до** `IGame_Level::OnRender` → `Calculate(); Render();`, т.е. до `r_main.run()`. Вариант «внутри `Render()` после `r_main.sync()`» (место IX-Ray) попадает в окно, где живы контексты `r_sun`/`r_rain` — тот же класс гонки, что мы уже ловили на партиклах.
 2. **Не глохнет под меню.** `CRender::Render()` рано выходит при `pMainMenu->CanSkipSceneRendering()` (`r2_R_render.cpp:108-118`). Проход, живущий внутри `Render()`, замерзает при Esc и, что хуже, даёт чёрный экран на скриншоте сейва (единственное исключение — флаг `flGameSaveScreenshot`).
 3. **`g_bRendering` уже true**, RCache простаивает, ни один сценовый таргет не связан.
 
@@ -296,7 +296,7 @@ struct vf { float2 tc0 : TEXCOORD0; float4 c0 : COLOR0; float4 hpos : SV_Positio
 * `cl_screen_res::setup` (`Blender_Recorder_StandartBinding.cpp:321-328`) отдаёт `Device.dwWidth/dwHeight`, а `stub_notransform_t.vs` через `screen_res.zw` переводит пиксели в клип-спейс — через это идёт **каждый** UI-квад с шейдером `hud\default`;
 * `UICore::PushScissor` (`ui_base.cpp:145-180`) отдаёт бэкенду device-пиксели;
 * `CFontManager::GetFontTexName` (`FontManager.cpp:43-64`) выбирает атлас глифов (`texture800`/`texture`/`texture1600`) по `Device.dwHeight`;
-* `dxFontRender::OnRender` эмитит `float X = float(iFloor(PS.x))` в сырых device-пикселях.
+* `CGameFont::Imprint` эмитит `float(iFloor(line.x))` в сырых device-пикселях.
 
 Цена: 8.29 МБ @1080p, 14.75 МБ @1440p, 33.18 МБ @2160p. Это **честная плата за то, что весь виджет-трей, все шрифты, все скиссоры и все четыре Lua-вкладки работают без единой правки.**
 

@@ -124,7 +124,8 @@ public:
     // Editor cooperation
     void ED_UpdateBlender(LPCSTR Name, IBlender* data);
     // Low level resource creation
-    CTexture* _CreateTexture(LPCSTR Name);
+    // `load`: a new one is loaded at once, unless the uploads are deferred.
+    CTexture* _CreateTexture(LPCSTR Name, bool load = true);
     void _DeleteTexture(const CTexture* T);
 
     R_constant_table* _CreateConstantTable(R_constant_table& C);

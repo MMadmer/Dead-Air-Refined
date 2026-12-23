@@ -140,9 +140,6 @@ void CConsole::OnFrame()
         update_tips();
     }
 
-    if (!bVisible)
-        return;
-
     if (!Device.editor().IsActiveState())
     {
         Device.editor().UpdateTextInput();
@@ -185,7 +182,7 @@ void CConsole::OnFrame()
     {
         ImGui::SetCursorPosY(padding.y); // since we have disabled padding
 
-        const size_t amount = LogFile.size();
+        const size_t amount = LogLineCount();
         const float footer_height_to_reserve = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
 
         static float prev_scroll_max = ImGui::GetScrollMaxY();
@@ -195,13 +192,12 @@ void CConsole::OnFrame()
         {
             ImGuiListClipper clipper;
             clipper.Begin(static_cast<int>(amount));
+            static xr_vector<xr_string> lines;
             while (clipper.Step())
             {
-                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                ReadLogLines(clipper.DisplayStart, clipper.DisplayEnd - clipper.DisplayStart, lines);
+                for (const xr_string& line : lines)
                 {
-                    const auto& line = LogFile[i];
-                    if (!line.c_str())
-                        continue;
                     const auto& color = get_mark_color(static_cast<Console_mark>(line[0]));
                     ImGui::PushStyleColor(ImGuiCol_Text, reinterpret_cast<const ImVec4&>(color));
                     ImGui::TextUnformatted(line.c_str(), line.data() + line.size());
@@ -517,7 +513,6 @@ void CConsole::Show()
 
     if (!Device.editor().IsActiveState())
         IR_Capture();
-    Device.seqFrame.Add(this);
 }
 
 extern CInput* pInput;
@@ -531,7 +526,6 @@ void CConsole::Hide()
     reset_selected_tip();
     update_tips();
 
-    Device.seqFrame.Remove(this);
     IR_Release();
     if (!Device.editor().IsActiveState())
         Device.editor().UpdateTextInput(true);

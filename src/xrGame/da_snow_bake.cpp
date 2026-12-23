@@ -1082,7 +1082,7 @@ void da_snow_bake_level()
     {
         const int r = std::max(iCeil(P.tree_disc_radius / g.texel), 1);
         const float r2 = _sqr(P.tree_disc_radius / g.texel);
-        for (const Fvector& t : g_pGamePersistent->Environment().wind_veg_trees)
+        for (const Fvector& t : g_pGamePersistent->Environment().level_trees)
         {
             const int cx = iFloor(g.fx(t.x) + 0.5f), cz = iFloor(g.fz(t.z) + 0.5f);
             for (int dz = -r; dz <= r; ++dz)

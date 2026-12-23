@@ -587,9 +587,7 @@ void CDetailManager::UpdateRenderState()
     m_wind_dir1_prev = m_wind_dir1;
     m_wind_dir2_prev = m_wind_dir2;
 
-    const auto& env = g_pGamePersistent->Environment();
-    const float gust_smooth = env.eff_wind_gust_smooth;
-    const float wind_dir = env.eff_wind_dir;
+    const env::WindFrame& air = env::frame().wind;
     // The effective-wind service supplies the real-life variability (minute trends, waves,
     // discrete gusts) inside the weather envelope; the slope here is deliberately steep,
     // because a storm read as near-calm through three multiplied moderating layers.
@@ -598,8 +596,8 @@ void CDetailManager::UpdateRenderState()
     // still ran at a third of its storm amplitude with the oscillator turning at three quarters
     // speed - the whole range from nothing to a gale bought a 35 per cent change, and tall marsh
     // reed, whose tip travels with its real height, looked stormy in every weather.
-    const float wind_norm = 0.03f + 1.50f * env.eff_wind_norm;
-    const float whip = 0.30f + 1.20f * env.eff_wind_norm;
+    const float wind_norm = 0.03f + 1.50f * air.norm;
+    const float whip = 0.30f + 1.20f * air.norm;
 
     float delta = Device.fTimeGlobal - m_global_time_old;
     if (delta < 0.f || delta > 1.f)
@@ -608,14 +606,14 @@ void CDetailManager::UpdateRenderState()
     // Frozen wind holds the grass as well; a wind reseed (its clock jumps back) restarts the
     // phase, so reseed + freeze gives the same meadow in every run (QA frame parity).
     static float wind_time_seen = 0.f;
-    if (env.eff_wind_time < wind_time_seen)
+    if (air.time < wind_time_seen)
         m_time_rot_1 = m_time_rot_2 = m_time_pos = m_time_pos_prev = 0.f;
-    wind_time_seen = env.eff_wind_time;
-    if (env.eff_wind_freeze)
+    wind_time_seen = air.time;
+    if (air.frozen)
         delta = 0.f;
 
     // The swing preset (calm vs storm set) follows the smoothed gustiness from the wind service.
-    swing_current.lerp(swing_desc[0], swing_desc[1], gust_smooth);
+    swing_current.lerp(swing_desc[0], swing_desc[1], air.gust_smooth);
 
     // Phase advances FASTER in strong wind (grass whips, not just leans): the factor scales the
     // accumulator increments, so a changing wind never jumps the phase.
@@ -626,8 +624,8 @@ void CDetailManager::UpdateRenderState()
     // Direction comes from the service (weather heading + its own bounded wander); the two wave
     // groups get a small fixed split so the field does not move as one sheet.
     constexpr float group_split = deg2rad(4.f);
-    const float dir1 = wind_dir + group_split;
-    const float dir2 = wind_dir - group_split;
+    const float dir1 = air.dir + group_split;
+    const float dir2 = air.dir - group_split;
 
     m_wind_dir1.set(_sin(dir1), 0.f, _cos(dir1), 0.f).normalize().mul(swing_current.amp1 * wind_norm);
     m_wind_dir2.set(_sin(dir2), 0.f, _cos(dir2), 0.f).normalize().mul(swing_current.amp2 * wind_norm);
@@ -653,7 +651,7 @@ void CDetailManager::UpdateRenderState()
         for (u32 object = 0; object < list.size(); ++object)
             visible_count += float(list[object].size()) * m_stock_season[SeasonClass(object)].x;
     const float blades = m_blades ? da_grass_green() : 0.f;
-    g_pGamePersistent->Environment().wind_veg_green = clampr(visible_count / 600.f + blades, 0.f, 1.f);
+    env::feedback().green.store(clampr(visible_count / 600.f + blades, 0.f, 1.f), std::memory_order_relaxed);
 }
 
 void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const CFrustum* frustum, const u32 dumps)
@@ -737,21 +735,13 @@ void CDetailManager::DispatchMTCalc()
 
     m_calc_scheduled_frame = Device.dwFrame;
     const Fvector eye = Device.vCameraPosition;
-    auto* environment = g_pGamePersistent ? &g_pGamePersistent->Environment() : nullptr;
-    if (environment)
-    {
-        m_wind_probes.resize(CEnvironment::wind_motor_count);
-        for (u32 i = 0; i < CEnvironment::wind_motor_count; ++i)
-        {
-            const auto& motor = environment->wind_motors[i];
-            m_wind_probes[i] = {motor.pos, motor.used && motor.type == CEnvironment::EWindMotor::press};
-        }
-    }
+    const env::WindFrame& air = env::frame().wind;
+    std::copy(std::begin(air.presses), std::end(air.presses), m_wind_probes);
 
     if (!da_voxel_changed(m_voxel_serial, m_dug))
         m_dug.invalidate();
 
-    m_calc_task.store(&TaskScheduler->AddTask([this, eye, environment]
+    m_calc_task.store(&TaskScheduler->AddTask([this, eye]
     {
         EYE = eye;
 
@@ -769,23 +759,15 @@ void CDetailManager::DispatchMTCalc()
         if (m_blades)
             da_grass_calc(EYE);
 
-        // Feed the press wind-motors the one fact only this side knows: is there actual
-        // grass in the detail cache under the pressing entity. The sound layer
-        // (WindVegSound) reads it for the walking-through-grass rustle. Positions are a
-        // main-thread snapshot; only the atomic result is shared with the sound reader.
-        //
-        // The first cut asked the SLOT ("does this 2x2 m cell hold any details at all") and
-        // was wrong twice over, reported from the field as rustle while walking a bare road:
-        // a cell that big straddles the verge, and details are not only grass - gravel and
-        // dry litter are details too. So walk the actual tufts near the feet and judge each
-        // by its own height: what a boot brushes through is TALL, ground clutter is flat.
-        if (environment)
+        // Whether there is grass under each walker, for the rustle of its steps (WindVegSound). The tufts near the feet
+        // are walked and judged each by its own height: what a boot brushes through is tall, and a slot, two metres
+        // wide, straddles the verge of a road and holds gravel and litter as well.
         {
             static const bool wvdbg = !!strstr(Core.Params, "-wvdbg");
-            for (u32 i = 0; i < m_wind_probes.size(); ++i)
+            for (u32 i = 0; i < std::size(m_wind_probes); ++i)
             {
                 const auto& m = m_wind_probes[i];
-                if (!m.active)
+                if (!m.bends)
                     continue;
 
                 float vegetation = 0.f;
@@ -879,7 +861,7 @@ void CDetailManager::DispatchMTCalc()
                 if (wvdbg && dbg_d2 < flt_max)
                     Msg("* [wind-veg] probe[%u]: feet=%.2f nearest tuft root=%.2f top=%.2f -> veg=%.0f", i,
                         m.pos.y, dbg_root, dbg_top, vegetation);
-                std::atomic_ref<float>(environment->wind_motors[i].veg).store(vegetation, std::memory_order_relaxed);
+                env::feedback().press_grass[i].store(vegetation, std::memory_order_relaxed);
             }
         }
 

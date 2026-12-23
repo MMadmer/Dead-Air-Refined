@@ -36,7 +36,6 @@ IGame_Persistent::IGame_Persistent()
     eStartLoad = Engine.Event.Handler_Attach("KERNEL:load", this);
     eDisconnect = Engine.Event.Handler_Attach("KERNEL:disconnect", this);
 
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1);
     Device.seqAppActivate.Add(this);
     Device.seqAppDeactivate.Add(this);
 
@@ -53,7 +52,6 @@ IGame_Persistent::~IGame_Persistent()
     GEnv.Sound->destroy_scene(m_pSound);
     DefaultSoundScene = nullptr;
 
-    Device.seqFrame.Remove(this);
     Device.seqAppActivate.Remove(this);
     Device.seqAppDeactivate.Remove(this);
 

@@ -682,13 +682,13 @@ void CDaFireEffect::fluid_params(float h, float carry)
     //  One step toward the sun, in the grid's texture space: the box is an axis-aligned
     //  scale, so a world direction is just divided by the box's size on each axis, and the
     //  texture's y runs the other way from the world's.
-    const auto& env = g_pGamePersistent->Environment();
-    Fvector sun = env.CurrentEnv.sun_dir;
+    const env::WeatherFrame& weather = env::frame().weather;
+    Fvector sun = weather.sun_dir;
     sun.invert();
     sun.normalize_safe();
     f.m_vSunStep.set(sun.x * P.fl_shadow_step / (cell * float(W)),
         -sun.y * P.fl_shadow_step / (cell * float(H)), sun.z * P.fl_shadow_step / (cell * float(D)));
-    f.m_vSunColor.set(env.CurrentEnv.sun_color.x, env.CurrentEnv.sun_color.y, env.CurrentEnv.sun_color.z);
+    f.m_vSunColor.set(weather.sun_color.x, weather.sun_color.y, weather.sun_color.z);
     f.m_fShadow = P.fl_shadow;
     //  The same while a fire goes out: the plume over a flame draws the air up through it, and a lift that changed
     //  with the fire's state let the flame stand up as a ball the moment it was doused.
@@ -944,7 +944,6 @@ float CDaFireEffect::wind_speed() const
 
 void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
 {
-    const auto& env = g_pGamePersistent->Environment();
     const SDaFirePreset& P = *m_preset;
     const float uh = wind_speed();
     const Fvector O = origin();
@@ -1009,7 +1008,7 @@ void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
         if (m_dying > 0.f)
             w *= std::max(0.22f, 1.f - m_dying * 0.5f);
         const float above = std::max(s.pos.y - O.y, 0.3f);
-        Fvector air = env.WindAt(s.pos, above);
+        Fvector air = env::frame().wind.At(s.pos, above);
         air.mul(m_wind_exposure);
         s.ou_x = s.ou_x * ou_k + ::Random.randF(-1.f, 1.f) * ou_noise * 1.7f;
         s.ou_z = s.ou_z * ou_k + ::Random.randF(-1.f, 1.f) * ou_noise * 1.7f;
@@ -1064,7 +1063,6 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
         }
     }
 
-    const auto& env = g_pGamePersistent->Environment();
     const Fvector base = flame_base();
 
     // The wind at the flame, refreshed a few times a second: a world query with a shelter test.
@@ -1072,8 +1070,8 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     if (m_wind_stamp > 0.25f)
     {
         m_wind_stamp = 0.f;
-        m_wind_exposure = env.WindExposure(base);
-        m_wind = env.WindAt(base, 0.75f);
+        m_wind_exposure = env::frame().wind.Exposure(base);
+        m_wind = env::frame().wind.At(base, 0.75f);
         m_wind.mul(m_wind_exposure);
     }
     const float uh = wind_speed();
@@ -1235,7 +1233,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
     if (m_puffs.empty() || !shader)
         return;
     const SDaFirePreset& P = *m_preset;
-    const auto& env = g_pGamePersistent->Environment();
+    const env::WeatherFrame& weather = env::frame().weather;
     const Fvector tip = fluid_plume_start();
     const Fvector fire = flame_base();
     const Fvector& eye = Device.vCameraPosition;
@@ -1251,11 +1249,11 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
 
     // Sky light on the albedo: a well-burning fire smokes light grey, a resinous one dark.
     const float albedo = 0.62f - 0.34f * P.smoke_grey;
-    const Fvector4& hemi = env.CurrentEnv.hemi_color;
-    const Fvector3& amb = env.CurrentEnv.ambient;
+    const Fvector4& hemi = weather.hemi_color;
+    const Fvector3& amb = weather.ambient;
     const Fvector3 sky{(hemi.x * 0.55f + amb.x) * albedo, (hemi.y * 0.55f + amb.y) * albedo, (hemi.z * 0.55f + amb.z) * albedo};
-    const Fvector3& sun = env.CurrentEnv.sun_color;
-    Fvector to_sun = env.CurrentEnv.sun_dir;
+    const Fvector3& sun = weather.sun_color;
+    Fvector to_sun = weather.sun_dir;
     to_sun.invert();
     to_sun.normalize_safe();
     const float sun_r = to_sun.dotproduct(Device.vCameraRight);

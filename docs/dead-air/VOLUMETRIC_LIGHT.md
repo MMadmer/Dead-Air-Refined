@@ -28,9 +28,12 @@ are gone; the far cascade now covers only what lies past the middle one, at a be
   the three slices of the shadow map array are still the sun's):
   - the cell's point, jittered in depth only inside its slice (DOOM: a 16-phase bit-reversed sequence plus a
     blue-noise offset per column);
-  - the air's density: an e-fold of light every 40 m at the eye's height, thinning by e every 60 m above it, with
-    wisps 14 m across (two octaves of value noise on the integer lattice hash, `da_lattice.h`) moving the density by
-    up to 60 % and drifting with the wind at 60 % of its speed;
+  - the air's density: an e-fold of light every 40 m at the eyes of a person on the ground (1.7 m), thinning by e every
+    60 m above that and thickening below, whatever height the camera is at: a tower's top stands in thinner air. The
+    ground is its mean height within 32 m of the camera (`da_snow_ground_mean`, from the level's 1 m field, so a crate
+    or a house under the camera does not count); underground, where there is no such field, the density is the same at
+    every height. Wisps 14 m across (two octaves of value noise on the integer lattice hash, `da_lattice.h`) move the
+    density by up to 60 % and drift with the wind at 60 % of its speed;
   - the sun it sees: the finest cascade that holds the point (one hardware PCF tap; the temporal filter averages the
     jitter), times the cloud deck's shadow (`da_cloud_transmittance`, the field the ground's cloud shadow reads);
   - the previous frame's value of the cell's centre, reprojected and blended in at 0.9 while it was on screen and in

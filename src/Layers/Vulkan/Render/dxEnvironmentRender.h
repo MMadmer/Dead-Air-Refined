@@ -4,38 +4,39 @@
 
 namespace xray::render
 {
-class dxEnvironmentRender;
-
-class dxEnvDescriptorRender : public IEnvDescriptorRender
-{
-    friend class dxEnvironmentRender;
-
-public:
-    void OnDeviceCreate(CEnvDescriptor& owner) override;
-    void OnDeviceDestroy() override;
-
-    void Copy(IEnvDescriptorRender& _in) override;
-
-private:
-    ref_texture sky_texture;
-    ref_texture sky_texture_env;
-    ref_texture clouds_texture;
-};
-
 class dxEnvironmentRender : public IEnvironmentRender
 {
 public:
     dxEnvironmentRender();
-    void Copy(IEnvironmentRender& _in) override;
+    ~dxEnvironmentRender() override;
 
-    void RenderSky(CEnvironment& env) override;
-    void RenderClouds(CEnvironment& env) override;
-    void OnDeviceCreate() override;
-    void OnDeviceDestroy() override;
+    bool Show(const env::SkyPictures& first, const env::SkyPictures& second, const env::SkyPictures* next) override;
     void Clear() override;
-    void lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB) override;
+    void RenderSky(const env::WeatherFrame& weather, CLensFlare& sun) override;
+    void RenderClouds(const env::WeatherFrame& weather) override;
 
 private:
+    // A sky's textures: held, whether they are loaded or not.
+    struct Pictures
+    {
+        env::SkyPictures names;
+        ref_texture sky;
+        ref_texture sky_env;
+        ref_texture clouds;
+
+        // The textures of these names, not loaded.
+        void Take(const env::SkyPictures& wanted);
+        // `now`, or asked of the stream's workers; true once all of them are there.
+        bool Load(bool now);
+    };
+    // The two that are drawn, the two the weather is between and the one it comes to next.
+    Pictures shown[2];
+    Pictures wanted[2];
+    Pictures ahead;
+
+    // What the dome, the clouds and the reflections read.
+    void Bind();
+
     STextureList sky_r_textures;
     STextureList clouds_r_textures;
 

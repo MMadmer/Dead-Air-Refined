@@ -172,10 +172,10 @@ void CROS_impl::update(IRenderable* O)
 
     // Process ambient lighting and approximate average lighting
     // Process our lights to find average luminescences
-    const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
-    Fvector accum = {desc.ambient.x, desc.ambient.y, desc.ambient.z};
-    Fvector hemi = {desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z};
-    Fvector sun_ = {desc.sun_color.x, desc.sun_color.y, desc.sun_color.z};
+    const env::WeatherFrame& weather = env::frame().weather;
+    Fvector accum = {weather.ambient.x, weather.ambient.y, weather.ambient.z};
+    Fvector hemi = {weather.hemi_color.x, weather.hemi_color.y, weather.hemi_color.z};
+    Fvector sun_ = {weather.sun_color.x, weather.sun_color.y, weather.sun_color.z};
     if (MODE & IRender_ObjectSpecific::TRACE_HEMI)
         hemi.mul(hemi_smooth);
     else

@@ -9,7 +9,14 @@
 #include "PostprocessAnimator.h"
 #include "CustomOutfit.h"
 
-CZoneEffector::CZoneEffector()
+static EEffectorPPType next_effector_type()
+{
+    constexpr u32 first = 0x7a000000, count = 0x01000000;
+    static u32 given = 0;
+    return EEffectorPPType(first + given++ % count);
+}
+
+CZoneEffector::CZoneEffector() : m_effector_type(next_effector_type())
 {
     m_pp_effector = nullptr;
     m_pActor = nullptr;
@@ -31,15 +38,13 @@ void CZoneEffector::Load(LPCSTR section)
     VERIFY(r_min_perc <= r_max_perc);
 }
 
-#pragma warning(push)
-#pragma warning(disable : 4826) // XXX: Do something with that cheap ID generation, remove warning
 void CZoneEffector::Activate()
 {
     m_pActor = smart_cast<CActor*>(Level().CurrentEntity());
     if (!m_pActor)
         return;
     m_pp_effector = xr_new<CPostprocessAnimatorLerp>();
-    m_pp_effector->SetType(EEffectorPPType(u32(u64(this) & u32(-1))));
+    m_pp_effector->SetType(m_effector_type);
     m_pp_effector->SetCyclic(true);
     m_pp_effector->SetFactorFunc(MakeDelegate<&CZoneEffector::GetFactor>(this));
     m_pp_effector->Load(m_pp_fname.c_str());
@@ -51,11 +56,10 @@ void CZoneEffector::Stop()
     if (!m_pp_effector)
         return;
 
-    m_pActor->Cameras().RemovePPEffector(EEffectorPPType(u32(u64(this) & u32(-1))));
+    m_pActor->Cameras().RemovePPEffector(m_effector_type);
     m_pp_effector = nullptr;
     m_pActor = nullptr;
 };
-#pragma warning(pop)
 
 void CZoneEffector::Update(float dist, float r, ALife::EHitType hit_type)
 {

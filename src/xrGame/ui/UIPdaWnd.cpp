@@ -398,7 +398,7 @@ void CUIPdaWnd::Update()
         m_clock->SetText(time.c_str());
     }
     if (pUILogsWnd)
-        Device.add_to_seq_parallel(MakeDelegate<&CUILogsWnd::PerformWork>(pUILogsWnd));
+        pUILogsWnd->PerformWork();
 }
 
 void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)

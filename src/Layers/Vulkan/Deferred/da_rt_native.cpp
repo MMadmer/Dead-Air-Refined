@@ -64,6 +64,27 @@ DaRtBuffer* da_rt_buffer_create(u64 size, pcstr name)
     return reinterpret_cast<DaRtBuffer*>(buffer);
 }
 
+DaRtBuffer* da_rt_buffer_create(u64 size, gvk::UnorderedAccessView*& view)
+{
+    view = nullptr;
+    gvk::BufferDesc desc{};
+    desc.ByteWidth = UINT(size);
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    gvk::Buffer* buffer = nullptr;
+    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
+        return nullptr;
+    gvk::UnorderedAccessViewDesc vd{};
+    vd.Format = gvk::FORMAT_R32_TYPELESS;
+    vd.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
+    vd.Buffer.NumElements = UINT(size / 4);
+    vd.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
+    if (FAILED(HW.pDevice->CreateUnorderedAccessView(buffer, &vd, &view)))
+        _RELEASE(buffer);
+    return reinterpret_cast<DaRtBuffer*>(buffer);
+}
+
 DaRtAddress da_rt_address(const DaRtBuffer* buffer)
 {
     if (!buffer)

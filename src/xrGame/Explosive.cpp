@@ -348,14 +348,11 @@ void CExplosive::Explode()
     // Blast wave through the vegetation: an expanding wind-motor ring bends grass and crowns
     // outward from the epicentre - EVERY explosion (grenades, barrels, rockets) comes through
     // this base class.
-    {
-        extern int ps_e_wind_dbg;
-        if (ps_e_wind_dbg)
-            Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
-    }
+    if (ps_e_wind_dbg)
+        Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
     // The wind ring scales with THIS charge's authored lethal radius (Hopkinson-Cranz
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
-    g_pGamePersistent->Environment().wind_motor_impulse(pos, m_fBlastRadius, 1.15f);
+    g_pGamePersistent->Environment().wind.Impulse(pos, m_fBlastRadius, 1.15f);
     // ...and through the snow: a blast near the ground blows a ragged hole down to the ground.
     da_snow_deform_crater(pos, m_fBlastRadius);
 
@@ -373,7 +370,8 @@ void CExplosive::Explode()
             collide::rq_result rq;
             const Fvector down{0.f, -1.f, 0.f};
             const Fvector up{0.f, 1.f, 0.f};
-            auto& env = g_pGamePersistent->Environment();
+            env::Water& service = g_pGamePersistent->Environment().water;
+            const env::WaterFrame& water = env::frame().water;
             const auto pick = [&](const Fvector& from, const Fvector& dir, float range, Fvector& hit, Fvector& hn,
                                   bool& liquid) {
                 if (!Level().ObjectSpace.RayPick(from, dir, range, collide::rqtStatic, rq, nullptr))
@@ -408,24 +406,21 @@ void CExplosive::Explode()
                 found = false;
             // Frozen water throws no fountain where the ice stays; the blast breaks it by its strength
             // (da_ice_game.h), and a hole it opened answers as open water.
-            if (found && open_water && env.ice_at(gp) > 0.5f)
+            if (found && open_water && water.map->IceAt(gp) > 0.5f)
             {
                 da_ice_blast(gp, m_fBlastRadius);
-                found = env.ice_at(gp) <= 0.5f;
+                found = water.map->IceAt(gp) <= 0.5f;
             }
             if (found)
             {
-                const float mask = open_water ? 1.f : env.SamplePuddleMask(gp, n.y);
+                const float mask = open_water ? 1.f : water.PuddleAt(gp, n.y);
                 if (mask > wcfg.mid_threshold)
                 {
-                    const float depth = open_water ? 1.f : mask * env.eff_puddle_wet;
-                    env.water_hit(gp, std::max(m_fBlastRadius * wcfg.ring_radius_scale, 2.f),
-                        CEnvironment::EWaterHit::ring);
+                    const float depth = open_water ? 1.f : mask * water.puddle_wet;
+                    service.Ring(gp, std::max(m_fBlastRadius * wcfg.ring_radius_scale, 2.f));
                     if (!open_water)
-                        env.water_hit(gp,
-                            clampr(m_fBlastRadius * wcfg.drain_radius_scale, wcfg.drain_radius_min,
-                                wcfg.drain_radius_max),
-                            CEnvironment::EWaterHit::drain);
+                        service.Drain(gp,
+                            clampr(m_fBlastRadius * wcfg.drain_radius_scale, wcfg.drain_radius_min, wcfg.drain_radius_max));
 
                     const auto play = [&](const shared_str& name) {
                         if (!name.size() || da_particle_suppressed(name.c_str()))

@@ -48,49 +48,11 @@ ref_texture g_fill_tex;
 constexpr pcstr water_class_name = "$user$water_class";
 ref_texture g_class_tex;
 
-// True while the surfaces hold a real bake rather than the 1x1 placeholder.
-bool g_field_live{};
+// The map the surfaces were built from (env::WaterMap::revision), 0 for the placeholder.
+u32 g_revision{};
 
-// What that surface was built from. The bake carries no generation counter, so the identity of
-// the array plus the footprint it was rasterised into is the stamp: a new level allocates a new
-// array (reset_water_field shrink_to_fit's the old one) and squares its own bounding volume, so
-// the pointer, the count and the four bounds cannot all match across a load by accident.
-const void* g_src_data{};
-const void* g_src_class{};
-size_t g_src_count{};
-float g_src_bounds[4]{};
-
-constexpr size_t field_dim = size_t(CEnvironment::water_field_dim);
+constexpr size_t field_dim = size_t(env::WaterMap::dim);
 constexpr size_t field_texels = field_dim * field_dim;
-
-bool same_source(const CEnvironment& env)
-{
-    const Fbox& b = env.water_field_bounds;
-    return g_src_data == static_cast<const void*>(env.water_field.data()) &&
-        g_src_class == static_cast<const void*>(env.water_class.data()) && g_src_count == env.water_field.size() &&
-        g_src_bounds[0] == b.vMin.x && g_src_bounds[1] == b.vMin.z && g_src_bounds[2] == b.vMax.x &&
-        g_src_bounds[3] == b.vMax.z;
-}
-
-void remember(const CEnvironment& env)
-{
-    const Fbox& b = env.water_field_bounds;
-    g_src_data = env.water_field.data();
-    g_src_class = env.water_class.data();
-    g_src_count = env.water_field.size();
-    g_src_bounds[0] = b.vMin.x;
-    g_src_bounds[1] = b.vMin.z;
-    g_src_bounds[2] = b.vMax.x;
-    g_src_bounds[3] = b.vMax.z;
-}
-
-void forget()
-{
-    g_src_data = nullptr;
-    g_src_class = nullptr;
-    g_src_count = 0;
-    ZeroMemory(g_src_bounds, sizeof(g_src_bounds));
-}
 
 // A fresh immutable surface handed to the same CTexture. Immutable rather than a dynamic one we
 // map every load: the field is written once per level and read for the whole of it, so there is
@@ -126,7 +88,7 @@ void publish(u32 dim, const u16* texels)
 }
 
 // The fill map's surface. Single channel, half float: the stored value is 0..1 of
-// CEnvironment::puddle_fill_depth, and a millimetre of standing water is far below what fp16
+// env::WaterMap::fill_depth, and a millimetre of standing water is far below what fp16
 // loses over that range.
 void publish_fill(u32 dim, const u16* texels)
 {
@@ -192,8 +154,7 @@ void publish_placeholder()
     publish_fill(1, zero);
     const u8 standing = 0;
     publish_class(1, &standing);
-    g_field_live = false;
-    forget();
+    g_revision = 0;
 }
 
 // Does the named texture still own a surface. A level change unloads every texture the resource
@@ -225,24 +186,17 @@ void da_water_field_release()
     g_field_tex = nullptr;
     g_fill_tex = nullptr;
     g_class_tex = nullptr;
-    g_field_live = false;
-    forget();
+    g_revision = 0;
 }
 
-// Once per frame, early. Four compares and a return on every frame but the one after a bake.
+// Once per frame, early.
 void da_water_field_update()
 {
-    if (!g_pGamePersistent)
+    const env::WaterMap& map = *env::frame().water.map;
+    if (has_surface(g_field_tex) && has_surface(g_fill_tex) && has_surface(g_class_tex) && map.revision == g_revision)
         return;
 
-    const auto& env = g_pGamePersistent->Environment();
-    const bool valid = env.water_field_valid() && env.water_field.size() == field_texels;
-
-    if (has_surface(g_field_tex) && has_surface(g_fill_tex) && has_surface(g_class_tex) && valid == g_field_live &&
-        (!valid || same_source(env)))
-        return;
-
-    if (!valid)
+    if (!map.Valid())
     {
         publish_placeholder();
         da_water_ripple_reset();
@@ -255,14 +209,10 @@ void da_water_field_update()
     // the same work.
     xr_vector<u16> packed(field_texels * 4);
     xr_vector<u16> fill(field_texels);
-    // CEnvironment keeps the two arrays the same length or the fill empty; the test is what
-    // makes "empty" upload as a dry map instead of walking off the end of it.
-    const bool has_fill = env.puddle_fill.size() == field_texels;
-    const auto* src = env.water_field.data();
     for (size_t i = 0; i < field_texels; ++i)
     {
-        fill[i] = FloatToHalf(has_fill ? env.puddle_fill[i] : 0.f);
-        const CEnvironment::SWaterTexel& t = src[i];
+        fill[i] = FloatToHalf(map.fill[i]);
+        const env::WaterMap::Texel& t = map.texels[i];
         const bool wet = t.mask != 0;
         u16* d = &packed[i * 4];
         // Heights are zeroed where there is no coverage instead of carried through: the shader
@@ -277,16 +227,8 @@ void da_water_field_update()
 
     publish(u32(field_dim), packed.data());
     publish_fill(u32(field_dim), fill.data());
-    // A level baked before the classification (or without water sheets) reads as standing water.
-    if (env.water_class.size() == field_texels)
-        publish_class(u32(field_dim), env.water_class.data());
-    else
-    {
-        const xr_vector<u8> standing(field_texels, 0);
-        publish_class(u32(field_dim), standing.data());
-    }
-    g_field_live = true;
-    remember(env);
+    publish_class(u32(field_dim), map.flow.data());
+    g_revision = map.revision;
 
     // The bake changed, so the level did. This is the only place in the renderer that notices,
     // and the ripple pair is not recreated between levels: without this the new level starts
