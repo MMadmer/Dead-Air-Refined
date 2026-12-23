@@ -101,9 +101,6 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
 
 void CALifeUpdateManager::update()
 {
-    if (CALifeStorageManager::save_capture_active())
-        return;
-
     update_switch();
     update_scheduled(false);
 }
@@ -113,9 +110,6 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
     ScheduledBase::shedule_Update(dt);
 
     if (!initialized())
-        return;
-
-    if (CALifeStorageManager::save_capture_active())
         return;
 
     if (!m_first_time && g_mt_config.test(mtALife))
@@ -362,7 +356,7 @@ void CALifeUpdateManager::reload(LPCSTR section)
 
 bool CALifeUpdateManager::load_game(LPCSTR game_name, bool no_assert)
 {
-    if (CALifeStorageManager::save_capture_reentrant())
+    if (CALifeStorageManager::save_capture_active())
     {
         Msg("! Reentrant game load request was rejected during save capture");
         return false;

@@ -890,21 +890,40 @@ local function wrap_storage_manager()
 	local m = rawget(_G, "alife_storage_manager") or alife_storage_manager
 	if not (m) then return false end
 	if (rawget(m, "xms_saves_wrapped")) then return true end
-	local prepare, load = m.CALifeStorageManager_capture_prepare_begin, m.CALifeStorageManager_load
-	if (type(prepare) ~= "function" or type(load) ~= "function") then return false end
+	local load = m.CALifeStorageManager_load
+	local takes = {}
+	for _, name in ipairs({ "CALifeStorageManager_capture_save", "CALifeStorageManager_before_save" }) do
+		if (type(m[name]) == "function") then takes[name] = m[name] end
+	end
+	if (type(load) ~= "function" or not next(takes)) then return false end
 	m.xms_saves_wrapped = true
 
-	-- the save_state handlers run inside: what they put into a storage table is in this save
-	m.CALifeStorageManager_capture_prepare_begin = function(...)
+	-- After the last save_state handler and before the state is written: what the handlers put into a
+	-- storage table is in this save. (before_save may take the state by the other function: once is enough.)
+	local taking = false
+	local function take(fn, ...)
+		local send = rawget(_G, "SendScriptCallback")
+		if (taking or type(send) ~= "function") then return fn(...) end
+		taking = true
 		tags = nil
-		local r = prepare(...)
-		local ok, e = pcall(flush_storage)
-		if not (ok) then say("! xms_saves: storage: " .. tostring(e)) end
-		if (wraps_possible()) then
-			ok, e = pcall(function() strip_scoc(m.get_state and m.get_state()) end)
-			if not (ok) then say("! xms_saves: the .scoc records: " .. tostring(e)) end
-		end
+		rawset(_G, "SendScriptCallback", function(name, state, ...)
+			send(name, state, ...)
+			if (name ~= "save_state") then return end
+			local ok, e = pcall(flush_storage)
+			if not (ok) then say("! xms_saves: storage: " .. tostring(e)) end
+			if (wraps_possible()) then
+				ok, e = pcall(strip_scoc, state)
+				if not (ok) then say("! xms_saves: the .scoc records: " .. tostring(e)) end
+			end
+		end)
+		local ok, r = pcall(fn, ...)
+		rawset(_G, "SendScriptCallback", send)
+		taking = false
+		if not (ok) then error(r, 0) end
 		return r
+	end
+	for name, fn in pairs(takes) do
+		m[name] = function(...) return take(fn, ...) end
 	end
 
 	m.CALifeStorageManager_load = function(...)

@@ -13,6 +13,9 @@
 
 #include "check.h"
 
+#include <atomic>
+#include <thread>
+
 namespace
 {
 struct Thing
@@ -25,14 +28,14 @@ struct Thing
     virtual bool ready() { return true; }
 };
 
+constexpr const ScriptMethod& write_method = script_method<"write", 1, false>;
+constexpr const ScriptMethod& count_method = script_method<"count", 2, true>;
+constexpr const ScriptMethod& ready_method = script_method<"ready", 0, true>;
+
 u32 native_calls;
 
 struct ThingWrapper : Thing, luabind::wrap_base
 {
-    static inline constinit ScriptMethod write_method{"write", 1, false};
-    static inline constinit ScriptMethod count_method{"count", 2, true};
-    static inline constinit ScriptMethod ready_method{"ready", 0, true};
-
     void write(int value) override { call<void>("write", value); }
     int count(int a, int b) override { return call<int>("count", a, b); }
     bool ready() override { return call<bool>("ready"); }
@@ -112,9 +115,9 @@ struct Machine
         run(text);
         ThingWrapper& object = dynamic_cast<ThingWrapper&>(*taken);
         const int top = lua_gettop(L);
-        CHECK(ThingWrapper::write_method.ends_native(object, typeid(Thing)) == write, "write: %s", text);
-        CHECK(ThingWrapper::count_method.ends_native(object, typeid(Thing)) == count, "count: %s", text);
-        CHECK(ThingWrapper::ready_method.ends_native(object, typeid(Thing)) == ready, "ready: %s", text);
+        CHECK(write_method.ends_native(object, typeid(Thing)) == write, "write: %s", text);
+        CHECK(count_method.ends_native(object, typeid(Thing)) == count, "count: %s", text);
+        CHECK(ready_method.ends_native(object, typeid(Thing)) == ready, "ready: %s", text);
         CHECK(lua_gettop(L) == top);
 
         native_calls = object.written = 0;
@@ -189,4 +192,35 @@ TEST(script_method, another_machine)
         machine.run(hands_on);
         machine.expect("h = hands() take(h)", true, true, true);
     }
+}
+
+TEST(script_method, any_thread_while_the_machine_rests)
+{
+    constexpr u32 objects = 64;
+    Machine machine;
+    machine.run(hands_on);
+    machine.run("class 'drops' (thing) function drops:__init() super() end function drops:write(v) end all = {}");
+    const ThingWrapper* things[objects];
+    for (u32 i = 0; i < objects; ++i)
+    {
+        machine.run(i % 2 ? "all[#all + 1] = hands() take(all[#all])" : "all[#all + 1] = drops() take(all[#all])");
+        things[i] = &dynamic_cast<ThingWrapper&>(*taken);
+    }
+    CHECK(!count_method.known_native(*things[0], typeid(Thing)) && !count_method.known_native(*things[1], typeid(Thing)));
+    CHECK(count_method.ends_native(*things[0], typeid(Thing)) && count_method.ends_native(*things[1], typeid(Thing)));
+
+    std::atomic<u32> wrong{};
+    std::thread threads[4];
+    for (std::thread& thread : threads)
+        thread = std::thread([&] {
+            for (u32 i = 0; i < 1000 * objects; ++i)
+            {
+                const ThingWrapper& thing = *things[i % objects];
+                wrong += write_method.known_native(thing, typeid(Thing)) != (i % 2 != 0);
+                wrong += !count_method.known_native(thing, typeid(Thing));
+            }
+        });
+    for (std::thread& thread : threads)
+        thread.join();
+    CHECK(!wrong, "%u answers", wrong.load());
 }

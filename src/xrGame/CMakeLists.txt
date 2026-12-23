@@ -147,6 +147,8 @@ target_sources(xrGame PRIVATE
     alife_object_registry.cpp
     alife_object_registry.h
     alife_object_registry_inline.h
+    alife_object_snapshot.cpp
+    alife_object_snapshot.h
     alife_online_offline_group_brain.cpp
     alife_online_offline_group_brain.h
     alife_online_offline_group_brain_inline.h

@@ -12,6 +12,7 @@
 #include "alife_time_manager.h"
 #include "alife_spawn_registry.h"
 #include "alife_object_registry.h"
+#include "alife_object_snapshot.h"
 #include "alife_graph_registry.h"
 #include "alife_group_registry.h"
 #include "alife_registry_container.h"
@@ -43,52 +44,16 @@ using namespace ALife;
 
 extern string_path g_last_saved_game;
 
-namespace
-{
-u64 current_thread_cycles()
-{
-    u64 cycles{};
-    QueryThreadCycleTime(GetCurrentThread(), &cycles);
-    return cycles;
-}
-
-struct ThreadCpuTime
-{
-    u64 kernel100ns{};
-    u64 user100ns{};
-};
-
-ThreadCpuTime current_thread_cpu_time()
-{
-    FILETIME creationTime;
-    FILETIME exitTime;
-    FILETIME kernelTime;
-    FILETIME userTime;
-    if (!GetThreadTimes(GetCurrentThread(), &creationTime, &exitTime, &kernelTime, &userTime))
-        return {};
-
-    ULARGE_INTEGER kernelValue;
-    kernelValue.LowPart = kernelTime.dwLowDateTime;
-    kernelValue.HighPart = kernelTime.dwHighDateTime;
-    ULARGE_INTEGER userValue;
-    userValue.LowPart = userTime.dwLowDateTime;
-    userValue.HighPart = userTime.dwHighDateTime;
-    return {kernelValue.QuadPart, userValue.QuadPart};
-}
-
-class DiagnosticOperation
-{
-public:
-    explicit DiagnosticOperation(pcstr name) { CrashReporter::BeginOperation(name); }
-    ~DiagnosticOperation() { CrashReporter::EndOperation(); }
-};
-
+// A save as it was taken, for the thread that writes it.
 struct AsyncSaveJob
 {
     std::string saveName;
     std::string finalName;
     std::string customTempName;
-    std::unique_ptr<CMemoryWriter> sourceStream;
+    // The world is what the three hold, one after another.
+    std::unique_ptr<CMemoryWriter> head;
+    std::unique_ptr<ALifeObjectSnapshot> objects;
+    std::unique_ptr<CMemoryWriter> tail;
     std::vector<u8> customData;
     SaveExtensionContainer::ChunkSnapshot extensionBase;
     SaveExtensionGameplay::ChunkMutationList extensionMutations;
@@ -97,6 +62,15 @@ struct AsyncSaveJob
     bool customTempPrepared{};
     bool showStatus{true};
     float captureMilliseconds{};
+};
+
+namespace
+{
+class DiagnosticOperation
+{
+public:
+    explicit DiagnosticOperation(pcstr name) { CrashReporter::BeginOperation(name); }
+    ~DiagnosticOperation() { CrashReporter::EndOperation(); }
 };
 
 struct AsyncSaveCompletion
@@ -112,48 +86,6 @@ struct AsyncSaveCompletion
     bool showStatus{true};
     bool succeeded{};
 };
-
-enum class ScriptCustomCaptureResult
-{
-    Absent,
-    Present,
-    Error,
-};
-
-ScriptCustomCaptureResult capture_script_custom_data(
-    const luabind::object& snapshot, std::vector<u8>& customData, bool append = false)
-{
-    lua_State* lua = snapshot.interpreter();
-    if (!lua)
-        return ScriptCustomCaptureResult::Error;
-
-    snapshot.push(lua);
-    const int valueType = lua_type(lua, -1);
-    if (valueType == LUA_TNIL)
-    {
-        lua_pop(lua, 1);
-        return ScriptCustomCaptureResult::Absent;
-    }
-    if (valueType != LUA_TSTRING)
-    {
-        lua_pop(lua, 1);
-        return ScriptCustomCaptureResult::Error;
-    }
-
-    size_t customSize = 0;
-    const char* customBytes = lua_tolstring(lua, -1, &customSize);
-    if (!customBytes)
-    {
-        lua_pop(lua, 1);
-        return ScriptCustomCaptureResult::Error;
-    }
-    if (append)
-        customData.insert(customData.end(), customBytes, customBytes + customSize);
-    else
-        customData.assign(customBytes, customBytes + customSize);
-    lua_pop(lua, 1);
-    return ScriptCustomCaptureResult::Present;
-}
 
 thread_local u32 lastNativeError{};
 
@@ -756,9 +688,16 @@ AsyncSaveCompletion execute_save_job(AsyncSaveJob&& job, AsyncSaveIoWorker& ioWo
     completion.saveName = job.saveName;
     completion.finalName = job.finalName;
     completion.showStatus = job.showStatus;
-    const u8* sourceData = static_cast<const u8*>(job.sourceStream->pointer());
-    const size_t sourceSize = job.sourceStream->tell();
     completion.captureMilliseconds = job.captureMilliseconds;
+
+    CMemoryWriter source;
+    source.reserve(job.head->tell() + job.objects->size() + job.tail->tell());
+    source.w(job.head->pointer(), job.head->tell());
+    job.objects->write(source);
+    source.w(job.tail->pointer(), job.tail->tell());
+    job.objects.reset();
+    const u8* sourceData = source.pointer();
+    const size_t sourceSize = source.tell();
 
     if (sourceSize > std::numeric_limits<u32>::max() || sourceSize > CSavedGameWrapper::maxSourceSize)
     {
@@ -1023,102 +962,88 @@ void show_save_status(bool succeeded)
         MainMenu()->SaveIndicator().Finish(succeeded);
 }
 
-bool client_save_snapshot_step(const xr_vector<u16>& objectIds, u32& start, u32 objectBudget)
+// What the scripts keep of their own for the save. False when they could not say it.
+bool capture_script_data(luabind::functor<luabind::object>& captureSave, AsyncSaveJob& job)
 {
-    NET_Packet packet;
-    packet.w_begin(M_SAVE_PACKET);
+    const luabind::object data = captureSave(job.saveName.c_str());
+    lua_State* lua = data.interpreter();
+    if (!lua)
+        return false;
 
-    u32 processedObjects = 0;
-    while (start < objectIds.size() && processedObjects < objectBudget)
+    data.push(lua);
+    size_t size = 0;
+    const bool absent = lua_isnil(lua, -1);
+    const char* bytes = lua_type(lua, -1) == LUA_TSTRING ? lua_tolstring(lua, -1, &size) : nullptr;
+    if (bytes)
+        job.customData.assign(bytes, bytes + size);
+    job.customDataExpected = bytes;
+    lua_pop(lua, 1);
+    return bytes || absent;
+}
+
+// A storage script that writes its file itself, over the last save's: that one is put aside meanwhile, and what the
+// script wrote becomes the file of the save being taken.
+bool capture_script_file(pcstr saveIdText, AsyncSaveJob& job)
+{
+    // A save that is still being written holds the same files.
+    async_save_coordinator().wait();
+
+    string_path customName;
+    make_custom_save_name(job.finalName.c_str(), customName);
+    string_path customPreserved;
+    strconcat(sizeof(customPreserved), customPreserved, customName, ".", saveIdText, ".preserved");
+    const bool hadCustomData = native_file_exists(customName);
+    const std::string markerName = job.finalName + SaveTransactionMarker::suffix;
+    SaveTransactionMarker::State marker;
+    marker.saveId = job.saveId;
+    marker.flags = SaveTransactionMarker::legacyCustomCapture;
+    if (native_file_exists(job.finalName.c_str()))
+        marker.flags |= SaveTransactionMarker::previousMainPresent;
+    if (hadCustomData)
+        marker.flags |= SaveTransactionMarker::previousCustomPresent;
+    xr_vector<u8> markerContents;
+    SaveTransactionMarker::build(marker, markerContents);
+    if (!native_write_file(markerName.c_str(), markerContents.data(), markerContents.size()) ||
+        (hadCustomData && !native_copy_file(customName, customPreserved)))
     {
-        IGameObject* object = Level().Objects.net_Find(objectIds[start]);
-        CGameObject* gameObject = smart_cast<CGameObject*>(object);
-        if (!gameObject || gameObject->getDestroy() || !gameObject->net_SaveRelevant())
-        {
-            ++start;
-            ++processedObjects;
-            continue;
-        }
-
-        // Budget check BEFORE the write (same fix as Objects_net_Save): an oversized object used to
-        // overrun the 16 KB packet, guarded only by a VERIFY that vanishes in release. Leaving
-        // `start` untouched re-opens the next packet with this object first.
-        constexpr u32 maximumObjectBytes = 8 * 1024;
-        if (maximumObjectBytes >= NET_PacketSizeLimit - packet.w_tell())
-            break;
-
-        ++start;
-        ++processedObjects;
-        packet.w_u16(static_cast<u16>(gameObject->ID()));
-        u32 position = 0;
-        packet.w_chunk_open16(position);
-        gameObject->net_Save(packet);
-        packet.w_chunk_close16(position);
+        if (hadCustomData && native_file_exists(customPreserved))
+            native_replace_file(customPreserved, customName);
+        native_remove_file(markerName.c_str());
+        return false;
     }
 
-    if (packet.B.count > 2)
-        Level().Send(packet);
-    return start >= objectIds.size();
-}
-}
+    luabind::functor<void> beforeSave;
+    if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_before_save", beforeSave))
+        beforeSave(job.saveName.c_str(), saveIdText);
 
-struct SaveCaptureQueue
-{
-    struct Pending
+    string_path legacyTempName;
+    strconcat(sizeof(legacyTempName), legacyTempName, customName, ".tmp");
+    bool ready = true;
+    if (native_file_exists(job.customTempName.c_str()))
+        job.customDataExpected = true;
+    else if (native_file_exists(legacyTempName))
     {
-        AsyncSaveJob job;
-        std::unique_ptr<CMemoryWriter> stream;
-        CALifeSpawnRegistry::SaveState spawnState;
-        CALifeObjectRegistry::SaveState objectState;
-        std::unique_ptr<NET_Packet> objectPacket;
-        CALifeRegistryContainer::SaveState registryState;
-        SaveExtensionGameplay::CaptureState extensionState;
-        float mainThreadMilliseconds{};
-        float scriptMilliseconds{};
-        float headerMilliseconds{};
-        float spawnMilliseconds{};
-        float objectMilliseconds{};
-        float registryMilliseconds{};
-        float extensionMilliseconds{};
-        float maxScriptCallMilliseconds{};
-        float maxSpawnCallMilliseconds{};
-        float maxObjectCallMilliseconds{};
-        u64 maxObjectCallCycles{};
-        u64 maxObjectCallKernel100ns{};
-        u64 maxObjectCallUser100ns{};
-        float maxRegistryCallMilliseconds{};
-        float maxExtensionCallMilliseconds{};
-        float initialFrameMilliseconds{};
-        float maxSliceMilliseconds{};
-        u32 sliceCount{};
-        u32 queuedAt{};
-        bool scriptPreparePending{};
-        bool scriptEncodePending{};
-        bool scriptIncrementalEncode{};
-        bool scriptEncodeStarted{};
-        bool scriptEncodeSizeKnown{};
-        u8 phase{};
-    };
-
-    std::deque<std::unique_ptr<Pending>> pending;
-    bool failed{};
-};
-
-struct SaveRequestQueue
-{
-    struct Pending
+        job.customDataExpected = true;
+        ready = native_replace_file(legacyTempName, job.customTempName.c_str());
+    }
+    else if (native_file_exists(customName))
     {
-        std::string saveName;
-        xr_vector<u16> clientObjectIds;
-        u32 clientSaveStart{};
-        bool updateName{};
-        bool showStatus{true};
-        bool clientSaveComplete{};
-    };
+        job.customDataExpected = true;
+        ready = native_copy_file(customName, job.customTempName.c_str());
+    }
 
-    std::deque<Pending> pending;
-    bool failed{};
-};
+    const bool customRestored =
+        hadCustomData ? native_replace_file(customPreserved, customName) : native_remove_file(customName);
+    ready = customRestored && native_remove_file(markerName.c_str()) && ready;
+    if (!ready || !job.customDataExpected)
+        return ready;
+
+    SaveExtensionContainer::FileSignature signature;
+    job.customTempPrepared = SaveExtensionContainer::read_file_signature(job.customTempName.c_str(), signature) ==
+        SaveExtensionContainer::SignatureResult::Valid;
+    return job.customTempPrepared;
+}
+} // namespace
 
 CALifeStorageManager::CALifeStorageManager(xrServer* server, LPCSTR section) : inherited(server, section)
 {
@@ -1134,31 +1059,9 @@ CALifeStorageManager::~CALifeStorageManager()
         activeStorageManager = nullptr;
 }
 
-bool CALifeStorageManager::process_async_save_completions()
+bool CALifeStorageManager::process_saves()
 {
-    bool allSucceeded = true;
-    if (activeStorageManager)
-    {
-        constexpr float saveWorkBudgetMilliseconds = 3.f;
-        CTimer budgetTimer;
-        budgetTimer.Start();
-        activeStorageManager->process_save_requests(saveWorkBudgetMilliseconds);
-        const float remainingMilliseconds =
-            saveWorkBudgetMilliseconds - budgetTimer.GetElapsed_sec() * 1000.f;
-        if (remainingMilliseconds > 0.f)
-            activeStorageManager->process_save_captures(remainingMilliseconds);
-
-        if (activeStorageManager->m_save_requests && activeStorageManager->m_save_requests->failed)
-        {
-            activeStorageManager->m_save_requests->failed = false;
-            allSucceeded = false;
-        }
-        if (activeStorageManager->m_save_captures && activeStorageManager->m_save_captures->failed)
-        {
-            activeStorageManager->m_save_captures->failed = false;
-            allSucceeded = false;
-        }
-    }
+    bool allSucceeded = !activeStorageManager || activeStorageManager->take_requested_save();
 
     auto completions = async_save_coordinator().take_completions();
     if (completions.empty())
@@ -1201,554 +1104,56 @@ bool CALifeStorageManager::wait_for_pending_saves()
         return false;
 
     bool requestsSucceeded = true;
-    while (activeStorageManager)
+    while (activeStorageManager && !activeStorageManager->m_save_requests.empty())
     {
-        CALifeStorageManager* manager = activeStorageManager;
-        const bool requestsPending = manager->m_save_requests && !manager->m_save_requests->pending.empty();
-        const bool capturesPending = manager->m_save_captures && !manager->m_save_captures->pending.empty();
-        if (!requestsPending && !capturesPending)
-            break;
-
-        // Lua capture state is process-global, so finish it before beginning another request.
-        if (capturesPending)
-        {
-            manager->process_save_captures(flt_max);
-            continue;
-        }
-
         if (!g_pGameLevel)
         {
             Msg("! Discarded %zu pending save request(s) because the game level is unavailable",
-                manager->m_save_requests->pending.size());
-            manager->m_save_requests->pending.clear();
+                activeStorageManager->m_save_requests.size());
+            activeStorageManager->m_save_requests.clear();
             requestsSucceeded = false;
             break;
         }
-
-        manager->process_save_requests(flt_max);
+        requestsSucceeded = activeStorageManager->take_requested_save() && requestsSucceeded;
     }
     async_save_coordinator().wait();
-    return process_async_save_completions() && requestsSucceeded;
+    return process_saves() && requestsSucceeded;
 }
 
-void CALifeStorageManager::process_save_requests(float budgetMilliseconds)
-{
-    if (!m_save_requests || m_save_requests->pending.empty() || !g_pGameLevel)
-        return;
-
-    CTimer budgetTimer;
-    budgetTimer.Start();
-    while (!m_save_requests->pending.empty())
-    {
-        if ((m_save_captures && !m_save_captures->pending.empty()) || !g_pGameLevel)
-            return;
-
-        SaveRequestQueue::Pending& request = m_save_requests->pending.front();
-        if (!request.clientSaveComplete)
-        {
-            if (!client_save_snapshot_step(request.clientObjectIds, request.clientSaveStart, 16))
-            {
-                if (budgetMilliseconds != flt_max &&
-                    budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-                {
-                    return;
-                }
-                continue;
-            }
-
-            request.clientSaveComplete = true;
-            // Finite work resumes next frame so native capture starts with a fresh global budget.
-            if (budgetMilliseconds != flt_max)
-                return;
-        }
-
-        if (!save(request.saveName.c_str(), request.updateName, request.showStatus))
-            m_save_requests->failed = true;
-        m_save_requests->pending.pop_front();
-
-        if (m_save_captures && !m_save_captures->pending.empty())
-            return;
-
-        if (budgetMilliseconds != flt_max &&
-            budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-        {
-            return;
-        }
-    }
-}
-
-bool CALifeStorageManager::save_capture_active()
-{
-    return saveCaptureScopeActive || (activeStorageManager &&
-        ((activeStorageManager->m_save_requests && !activeStorageManager->m_save_requests->pending.empty()) ||
-            (activeStorageManager->m_save_captures && !activeStorageManager->m_save_captures->pending.empty())));
-}
-
-bool CALifeStorageManager::save_capture_reentrant()
-{
-    return saveCaptureScopeActive;
-}
+bool CALifeStorageManager::save_capture_active() { return saveCaptureScopeActive; }
 
 bool CALifeStorageManager::save_in_flight()
 {
-    return save_capture_active() || async_save_coordinator().busy();
+    return saveCaptureScopeActive || (activeStorageManager && !activeStorageManager->m_save_requests.empty()) ||
+        async_save_coordinator().busy();
 }
 
-void CALifeStorageManager::process_save_captures(float budgetMilliseconds)
+bool CALifeStorageManager::take_requested_save()
 {
-    if (!m_save_captures || saveCaptureScopeActive)
-        return;
+    if (saveCaptureScopeActive || m_save_requests.empty() || !g_pGameLevel)
+        return true;
 
     const SaveCaptureScope captureScope;
-
-    CTimer budgetTimer;
-    budgetTimer.Start();
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    const auto budgetExhausted = [&]()
-    {
-        return !unlimitedBudget && budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds;
-    };
-    const auto remainingBudget = [&]()
-    {
-        return unlimitedBudget ? flt_max :
-            std::max(0.01f, budgetMilliseconds - budgetTimer.GetElapsed_sec() * 1000.f);
-    };
-
-    while (!m_save_captures->pending.empty())
-    {
-        if (budgetExhausted())
-            return;
-
-        SaveCaptureQueue::Pending& capture = *m_save_captures->pending.front();
-        CTimer sliceTimer;
-        sliceTimer.Start();
-        ++capture.sliceCount;
-        pcstr scriptFailureStage{};
-        const auto failScriptCapture = [&](pcstr stage)
-        {
-            Msg("! Script save capture failed for '%s' during %s; the previous save set was preserved",
-                capture.job.saveName.c_str(), stage);
-            native_remove_file(capture.job.customTempName.c_str());
-            if (capture.job.showStatus)
-                show_save_status(false);
-            m_save_captures->failed = true;
-            m_save_captures->pending.pop_front();
-        };
-
-        if (capture.phase == 0)
-        {
-            bool completed = false;
-            while (!completed)
-            {
-                CTimer scriptTimer;
-                scriptTimer.Start();
-                luabind::functor<bool> prepareStep;
-                if (!GEnv.ScriptEngine->functor(
-                        "alife_storage_manager.CALifeStorageManager_capture_prepare_step", prepareStep))
-                {
-                    scriptFailureStage = "prepare step lookup";
-                    break;
-                }
-                completed = prepareStep(64);
-                const float scriptMilliseconds = scriptTimer.GetElapsed_sec() * 1000.f;
-                capture.scriptMilliseconds += scriptMilliseconds;
-                capture.mainThreadMilliseconds += scriptMilliseconds;
-                capture.maxScriptCallMilliseconds =
-                    std::max(capture.maxScriptCallMilliseconds, scriptMilliseconds);
-
-                if (!completed && budgetExhausted())
-                {
-                    capture.maxSliceMilliseconds =
-                        std::max(capture.maxSliceMilliseconds, sliceTimer.GetElapsed_sec() * 1000.f);
-                    return;
-                }
-            }
-            if (scriptFailureStage)
-            {
-                failScriptCapture(scriptFailureStage);
-                if (budgetExhausted())
-                    return;
-                continue;
-            }
-            capture.scriptPreparePending = false;
-            capture.phase = 1;
-        }
-
-        if (capture.phase == 1 && !budgetExhausted())
-        {
-            if (capture.scriptIncrementalEncode)
-            {
-                if (!capture.scriptEncodeStarted)
-                {
-                    CTimer scriptTimer;
-                    scriptTimer.Start();
-                    luabind::functor<bool> encodeBegin;
-                    if (!GEnv.ScriptEngine->functor(
-                            "alife_storage_manager.CALifeStorageManager_capture_encode_begin", encodeBegin) ||
-                        !encodeBegin())
-                    {
-                        scriptFailureStage = "incremental encode begin";
-                    }
-                    const float scriptMilliseconds = scriptTimer.GetElapsed_sec() * 1000.f;
-                    capture.scriptMilliseconds += scriptMilliseconds;
-                    capture.mainThreadMilliseconds += scriptMilliseconds;
-                    capture.maxScriptCallMilliseconds =
-                        std::max(capture.maxScriptCallMilliseconds, scriptMilliseconds);
-                    capture.scriptEncodeStarted = !scriptFailureStage;
-                }
-
-                bool completed = false;
-                while (!scriptFailureStage && !completed && !budgetExhausted())
-                {
-                    CTimer scriptTimer;
-                    scriptTimer.Start();
-                    int status = -1;
-                    luabind::functor<int> encodeStep;
-                    if (!GEnv.ScriptEngine->functor(
-                            "alife_storage_manager.CALifeStorageManager_capture_encode_step", encodeStep))
-                    {
-                        scriptFailureStage = "incremental encode step lookup";
-                    }
-                    else
-                        status = encodeStep(256);
-                    float scriptMilliseconds = scriptTimer.GetElapsed_sec() * 1000.f;
-                    capture.scriptMilliseconds += scriptMilliseconds;
-                    capture.mainThreadMilliseconds += scriptMilliseconds;
-                    capture.maxScriptCallMilliseconds =
-                        std::max(capture.maxScriptCallMilliseconds, scriptMilliseconds);
-
-                    if (status < 0 || status > 2)
-                    {
-                        scriptFailureStage = "incremental encode step";
-                        break;
-                    }
-                    if (!status)
-                        continue;
-
-                    if (!capture.scriptEncodeSizeKnown)
-                    {
-                        scriptTimer.Start();
-                        luabind::functor<u32> encodeSize;
-                        if (!GEnv.ScriptEngine->functor(
-                                "alife_storage_manager.CALifeStorageManager_capture_encode_size", encodeSize))
-                        {
-                            scriptFailureStage = "incremental encode size lookup";
-                        }
-                        else
-                        {
-                            capture.job.customData.reserve(encodeSize());
-                            capture.scriptEncodeSizeKnown = true;
-                        }
-                        scriptMilliseconds = scriptTimer.GetElapsed_sec() * 1000.f;
-                        capture.scriptMilliseconds += scriptMilliseconds;
-                        capture.mainThreadMilliseconds += scriptMilliseconds;
-                        capture.maxScriptCallMilliseconds =
-                            std::max(capture.maxScriptCallMilliseconds, scriptMilliseconds);
-                        if (scriptFailureStage)
-                            break;
-                    }
-
-                    scriptTimer.Start();
-                    luabind::functor<luabind::object> encodeResult;
-                    if (!GEnv.ScriptEngine->functor(
-                            "alife_storage_manager.CALifeStorageManager_capture_encode_result", encodeResult))
-                    {
-                        scriptFailureStage = "incremental encode result lookup";
-                    }
-                    else
-                    {
-                        const luabind::object chunk = encodeResult();
-                        switch (capture_script_custom_data(chunk, capture.job.customData, true))
-                        {
-                        case ScriptCustomCaptureResult::Present:
-                            capture.job.customDataExpected = true;
-                            break;
-                        case ScriptCustomCaptureResult::Absent:
-                            break;
-                        case ScriptCustomCaptureResult::Error:
-                            scriptFailureStage = "incremental encode result";
-                            break;
-                        }
-                    }
-                    scriptMilliseconds = scriptTimer.GetElapsed_sec() * 1000.f;
-                    capture.scriptMilliseconds += scriptMilliseconds;
-                    capture.mainThreadMilliseconds += scriptMilliseconds;
-                    capture.maxScriptCallMilliseconds =
-                        std::max(capture.maxScriptCallMilliseconds, scriptMilliseconds);
-                    completed = status == 2;
-                }
-
-                if (!scriptFailureStage && !completed)
-                {
-                    capture.maxSliceMilliseconds =
-                        std::max(capture.maxSliceMilliseconds, sliceTimer.GetElapsed_sec() * 1000.f);
-                    return;
-                }
-            }
-            else
-            {
-                CTimer scriptTimer;
-                scriptTimer.Start();
-                luabind::functor<luabind::object> encodeSave;
-                if (!GEnv.ScriptEngine->functor(
-                        "alife_storage_manager.CALifeStorageManager_capture_encode", encodeSave))
-                {
-                    scriptFailureStage = "encode lookup";
-                }
-                else
-                {
-                    const luabind::object snapshot = encodeSave();
-                    switch (capture_script_custom_data(snapshot, capture.job.customData))
-                    {
-                    case ScriptCustomCaptureResult::Present:
-                        capture.job.customDataExpected = true;
-                        break;
-                    case ScriptCustomCaptureResult::Absent:
-                        break;
-                    case ScriptCustomCaptureResult::Error:
-                        scriptFailureStage = "encode result";
-                        break;
-                    }
-                }
-                const float scriptMilliseconds = scriptTimer.GetElapsed_sec() * 1000.f;
-                capture.scriptMilliseconds += scriptMilliseconds;
-                capture.mainThreadMilliseconds += scriptMilliseconds;
-                capture.maxScriptCallMilliseconds =
-                    std::max(capture.maxScriptCallMilliseconds, scriptMilliseconds);
-            }
-
-            if (scriptFailureStage)
-            {
-                failScriptCapture(scriptFailureStage);
-                if (budgetExhausted())
-                    return;
-                continue;
-            }
-            capture.scriptEncodePending = false;
-            capture.phase = 2;
-        }
-
-        if (capture.phase == 2 && !budgetExhausted())
-        {
-            CTimer spawnTimer;
-            spawnTimer.Start();
-            spawns().begin_save(*capture.stream, capture.spawnState);
-            const float spawnMilliseconds = spawnTimer.GetElapsed_sec() * 1000.f;
-            capture.spawnMilliseconds += spawnMilliseconds;
-            capture.mainThreadMilliseconds += spawnMilliseconds;
-            capture.maxSpawnCallMilliseconds =
-                std::max(capture.maxSpawnCallMilliseconds, spawnMilliseconds);
-            capture.phase = 3;
-        }
-
-        if (capture.phase == 3 && !budgetExhausted())
-        {
-            CTimer spawnTimer;
-            spawnTimer.Start();
-            const bool completed =
-                spawns().continue_save(*capture.stream, capture.spawnState, remainingBudget());
-            const float spawnMilliseconds = spawnTimer.GetElapsed_sec() * 1000.f;
-            capture.spawnMilliseconds += spawnMilliseconds;
-            capture.mainThreadMilliseconds += spawnMilliseconds;
-            capture.maxSpawnCallMilliseconds =
-                std::max(capture.maxSpawnCallMilliseconds, spawnMilliseconds);
-            if (!completed)
-            {
-                capture.maxSliceMilliseconds =
-                    std::max(capture.maxSliceMilliseconds, sliceTimer.GetElapsed_sec() * 1000.f);
-                return;
-            }
-            capture.phase = 4;
-        }
-
-        if (capture.phase == 4 && !budgetExhausted())
-        {
-            CTimer objectTimer;
-            const u64 objectCyclesStarted = current_thread_cycles();
-            const ThreadCpuTime objectCpuStarted = current_thread_cpu_time();
-            objectTimer.Start();
-            XmsSaves::BeginCapture(capture.job.saveId);
-            objects().begin_save(*capture.stream, capture.objectState);
-            const float objectMilliseconds = objectTimer.GetElapsed_sec() * 1000.f;
-            const ThreadCpuTime objectCpuEnded = current_thread_cpu_time();
-            const u64 objectCycles = current_thread_cycles() - objectCyclesStarted;
-            capture.objectMilliseconds += objectMilliseconds;
-            capture.mainThreadMilliseconds += objectMilliseconds;
-            if (objectMilliseconds > capture.maxObjectCallMilliseconds)
-            {
-                capture.maxObjectCallMilliseconds = objectMilliseconds;
-                capture.maxObjectCallCycles = objectCycles;
-                capture.maxObjectCallKernel100ns =
-                    objectCpuEnded.kernel100ns - objectCpuStarted.kernel100ns;
-                capture.maxObjectCallUser100ns =
-                    objectCpuEnded.user100ns - objectCpuStarted.user100ns;
-            }
-            capture.phase = 5;
-        }
-
-        bool objectsCompleted = capture.phase >= 6;
-        if (capture.phase == 5 && !budgetExhausted())
-        {
-            CTimer objectTimer;
-            const u64 objectCyclesStarted = current_thread_cycles();
-            const ThreadCpuTime objectCpuStarted = current_thread_cpu_time();
-            objectTimer.Start();
-            objectsCompleted = objects().continue_save(
-                *capture.stream, capture.objectState, remainingBudget(), *capture.objectPacket);
-            const float objectMilliseconds = objectTimer.GetElapsed_sec() * 1000.f;
-            const ThreadCpuTime objectCpuEnded = current_thread_cpu_time();
-            const u64 objectCycles = current_thread_cycles() - objectCyclesStarted;
-            capture.objectMilliseconds += objectMilliseconds;
-            capture.mainThreadMilliseconds += objectMilliseconds;
-            if (objectMilliseconds > capture.maxObjectCallMilliseconds)
-            {
-                capture.maxObjectCallMilliseconds = objectMilliseconds;
-                capture.maxObjectCallCycles = objectCycles;
-                capture.maxObjectCallKernel100ns =
-                    objectCpuEnded.kernel100ns - objectCpuStarted.kernel100ns;
-                capture.maxObjectCallUser100ns =
-                    objectCpuEnded.user100ns - objectCpuStarted.user100ns;
-            }
-            if (objectsCompleted)
-                capture.phase = 6;
-        }
-
-        float sliceMilliseconds = sliceTimer.GetElapsed_sec() * 1000.f;
-        capture.maxSliceMilliseconds = std::max(capture.maxSliceMilliseconds, sliceMilliseconds);
-        if (!objectsCompleted)
-            return;
-        if (budgetExhausted())
-            return;
-
-        if (capture.phase == 6)
-        {
-            CTimer registryTimer;
-            registryTimer.Start();
-            registry().begin_save(*capture.stream, capture.registryState);
-            const float registryMilliseconds = registryTimer.GetElapsed_sec() * 1000.f;
-            capture.registryMilliseconds += registryMilliseconds;
-            capture.mainThreadMilliseconds += registryMilliseconds;
-            capture.maxRegistryCallMilliseconds =
-                std::max(capture.maxRegistryCallMilliseconds, registryMilliseconds);
-            capture.phase = 7;
-        }
-
-        if (capture.phase == 7)
-        {
-            if (budgetExhausted())
-                return;
-
-            CTimer registryTimer;
-            registryTimer.Start();
-            const bool registriesCompleted =
-                registry().continue_save(*capture.stream, capture.registryState, remainingBudget());
-            const float registryMilliseconds = registryTimer.GetElapsed_sec() * 1000.f;
-            capture.registryMilliseconds += registryMilliseconds;
-            capture.mainThreadMilliseconds += registryMilliseconds;
-            capture.maxRegistryCallMilliseconds =
-                std::max(capture.maxRegistryCallMilliseconds, registryMilliseconds);
-            sliceMilliseconds = sliceTimer.GetElapsed_sec() * 1000.f;
-            capture.maxSliceMilliseconds = std::max(capture.maxSliceMilliseconds, sliceMilliseconds);
-            if (!registriesCompleted)
-                return;
-            capture.phase = 8;
-        }
-
-        if (budgetExhausted())
-            return;
-
-        if (capture.phase == 8)
-        {
-            CTimer extensionTimer;
-            extensionTimer.Start();
-            capture.job.extensionBase = SaveExtensionContainer::snapshot_loaded_chunks();
-            SaveExtensionGameplay::begin_capture(capture.extensionState);
-            const float extensionMilliseconds = extensionTimer.GetElapsed_sec() * 1000.f;
-            capture.extensionMilliseconds += extensionMilliseconds;
-            capture.mainThreadMilliseconds += extensionMilliseconds;
-            capture.maxExtensionCallMilliseconds =
-                std::max(capture.maxExtensionCallMilliseconds, extensionMilliseconds);
-            capture.phase = 9;
-        }
-
-        if (budgetExhausted())
-            return;
-
-        CTimer extensionTimer;
-        extensionTimer.Start();
-        const bool extensionsCompleted =
-            SaveExtensionGameplay::continue_capture(capture.extensionState, remainingBudget());
-        const float extensionMilliseconds = extensionTimer.GetElapsed_sec() * 1000.f;
-        capture.extensionMilliseconds += extensionMilliseconds;
-        capture.mainThreadMilliseconds += extensionMilliseconds;
-        capture.maxExtensionCallMilliseconds =
-            std::max(capture.maxExtensionCallMilliseconds, extensionMilliseconds);
-        capture.maxSliceMilliseconds =
-            std::max(capture.maxSliceMilliseconds, sliceTimer.GetElapsed_sec() * 1000.f);
-        if (!extensionsCompleted)
-            return;
-        if (capture.extensionState.failed)
-        {
-            Msg("! Save-extension capture failed for '%s'; the previous save set was preserved",
-                capture.job.saveName.c_str());
-            native_remove_file(capture.job.customTempName.c_str());
-            if (capture.job.showStatus)
-                show_save_status(false);
-            m_save_captures->failed = true;
-            m_save_captures->pending.pop_front();
-            if (budgetExhausted())
-                return;
-            continue;
-        }
-        capture.job.extensionMutations = std::move(capture.extensionState.mutations);
-        capture.job.sourceStream = std::move(capture.stream);
-        capture.job.captureMilliseconds = capture.mainThreadMilliseconds;
-
-        Msg("* Game %s snapshot queued for asynchronous compression and commit (main-thread work %.3f ms)",
-            capture.job.saveName.c_str(), capture.mainThreadMilliseconds);
-        Msg("* Save snapshot stages: script %.3f ms, header %.3f ms, spawns %.3f ms, objects %.3f ms, "
-            "registry %.3f ms, extensions %.3f ms",
-            capture.scriptMilliseconds, capture.headerMilliseconds, capture.spawnMilliseconds,
-            capture.objectMilliseconds, capture.registryMilliseconds, capture.extensionMilliseconds);
-        Msg("* Save phase call maxima: script %.3f ms, spawns %.3f ms, objects %.3f ms, "
-            "registry %.3f ms, extensions %.3f ms",
-            capture.maxScriptCallMilliseconds, capture.maxSpawnCallMilliseconds,
-            capture.maxObjectCallMilliseconds, capture.maxRegistryCallMilliseconds,
-            capture.maxExtensionCallMilliseconds);
-        Msg("* Save max-wall object call: %.3f ms, %llu thread cycles, %.3f ms kernel, %.3f ms user",
-            capture.maxObjectCallMilliseconds, capture.maxObjectCallCycles,
-            double(capture.maxObjectCallKernel100ns) / 10000.0,
-            double(capture.maxObjectCallUser100ns) / 10000.0);
-        const auto& objectProfile = capture.objectState.heaviestObjectProfile;
-        Msg("* Save heaviest object: id %u, %llu cycles (spawn %llu, spawn copy %llu, update %llu, update copy %llu)",
-            static_cast<u32>(capture.objectState.heaviestObjectId), capture.objectState.heaviestObjectCycles,
-            objectProfile.spawnCycles, objectProfile.spawnCopyCycles,
-            objectProfile.updateCycles, objectProfile.updateCopyCycles);
-        Msg("* Save frame budget: initial %.3f ms, max follow-up slice %.3f ms, %u slices, %.3f s wall time",
-            capture.initialFrameMilliseconds, capture.maxSliceMilliseconds, capture.sliceCount,
-            float(Device.TimerAsync() - capture.queuedAt) / 1000.f);
-
-        async_save_coordinator().enqueue(std::move(capture.job));
-        m_save_captures->pending.pop_front();
-
-        if (budgetExhausted())
-            return;
-    }
+    const SaveRequest request = std::move(m_save_requests.front());
+    m_save_requests.pop_front();
+    // What the level's objects know of themselves reaches their server objects first.
+    Level().ClientSave();
+    return take_save(request.name.c_str(), request.update_name, request.show_status);
 }
 
-bool CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name, bool show_status)
+bool CALifeStorageManager::save(LPCSTR save_name, bool update_name, bool show_status)
 {
     if (saveCaptureScopeActive)
     {
         Msg("! Reentrant save capture request was rejected");
         return false;
     }
-    if (m_save_captures && !m_save_captures->pending.empty())
-    {
-        Msg("! Concurrent save capture request was rejected");
-        return false;
-    }
     const SaveCaptureScope captureScope;
+    return take_save(save_name, update_name, show_status);
+}
+
+bool CALifeStorageManager::take_save(LPCSTR save_name_no_check, bool update_name, bool show_status)
+{
     const DiagnosticOperation operation("save_game");
     pcstr gameSaveExtension = SAVE_EXTENSION;
 
@@ -1776,257 +1181,88 @@ bool CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name, boo
     string_path saveBackup;
     xr_strcpy(saveBackup, m_save_name);
     if (save_name[0])
-    {
         strconcat(sizeof(m_save_name), m_save_name, save_name, gameSaveExtension);
-    }
-    else
+    else if (!m_save_name[0])
     {
-        if (!xr_strlen(m_save_name))
-        {
-            Log("There is no file name specified!");
-            return false;
-        }
+        Log("There is no file name specified!");
+        return false;
     }
 
-    const u64 saveId = static_cast<u64>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
-    string32 saveIdText;
-    xr_sprintf(saveIdText, "%016llx", static_cast<unsigned long long>(saveId));
-
-    CTimer captureTimer;
-    captureTimer.Start();
-    CTimer stageTimer;
-    stageTimer.Start();
-
-    string_path finalName;
-    FS.update_path(finalName, "$game_saves$", m_save_name);
-    string_path customName;
-    make_custom_save_name(finalName, customName);
-    const std::string customTempName = std::string(customName) + "." + saveIdText + ".tmp";
-
-    bool customDataExpected = false;
-    bool customTempPrepared = false;
-    bool scriptPreparePending = false;
-    bool scriptEncodePending = false;
-    bool scriptIncrementalEncode = false;
-    bool scriptCaptureFailed = false;
-    float maxScriptCallMilliseconds = 0.f;
-    std::vector<u8> customData;
-    luabind::functor<bool> prepareBegin;
-    luabind::functor<bool> prepareStep;
-    luabind::functor<bool> encodeBegin;
-    luabind::functor<int> encodeStep;
-    luabind::functor<luabind::object> encodeResult;
-    luabind::functor<u32> encodeSize;
-    luabind::functor<luabind::object> encodeSave;
-    const bool incrementalPrepareAvailable = GEnv.ScriptEngine->functor(
-            "alife_storage_manager.CALifeStorageManager_capture_prepare_begin", prepareBegin) &&
-        GEnv.ScriptEngine->functor(
-            "alife_storage_manager.CALifeStorageManager_capture_prepare_step", prepareStep);
-    const bool incrementalEncodeAvailable = GEnv.ScriptEngine->functor(
-            "alife_storage_manager.CALifeStorageManager_capture_encode_begin", encodeBegin) &&
-        GEnv.ScriptEngine->functor(
-            "alife_storage_manager.CALifeStorageManager_capture_encode_step", encodeStep) &&
-        GEnv.ScriptEngine->functor(
-            "alife_storage_manager.CALifeStorageManager_capture_encode_result", encodeResult) &&
-        GEnv.ScriptEngine->functor(
-            "alife_storage_manager.CALifeStorageManager_capture_encode_size", encodeSize);
-    const bool synchronousEncodeAvailable = GEnv.ScriptEngine->functor(
-        "alife_storage_manager.CALifeStorageManager_capture_encode", encodeSave);
-    const bool incrementalCaptureAvailable =
-        incrementalPrepareAvailable && (incrementalEncodeAvailable || synchronousEncodeAvailable);
-    if (incrementalCaptureAvailable)
-    {
-        CTimer scriptCallTimer;
-        scriptCallTimer.Start();
-        const bool prepared = prepareBegin((pcstr)m_save_name);
-        maxScriptCallMilliseconds = scriptCallTimer.GetElapsed_sec() * 1000.f;
-        if (prepared)
-        {
-            scriptPreparePending = true;
-            scriptEncodePending = true;
-            scriptIncrementalEncode = incrementalEncodeAvailable;
-        }
-        else
-            scriptCaptureFailed = true;
-    }
-    else
-    {
-        luabind::functor<bool> prepareSave;
-        const bool synchronousCaptureAvailable = GEnv.ScriptEngine->functor(
-                "alife_storage_manager.CALifeStorageManager_capture_prepare", prepareSave) &&
-            GEnv.ScriptEngine->functor(
-                "alife_storage_manager.CALifeStorageManager_capture_encode", encodeSave);
-        if (synchronousCaptureAvailable)
-        {
-            CTimer scriptCallTimer;
-            scriptCallTimer.Start();
-            const bool prepared = prepareSave((pcstr)m_save_name);
-            maxScriptCallMilliseconds = scriptCallTimer.GetElapsed_sec() * 1000.f;
-            if (prepared)
-                scriptEncodePending = true;
-            else
-                scriptCaptureFailed = true;
-        }
-        else
-        {
-            luabind::functor<luabind::object> captureSave;
-            if (GEnv.ScriptEngine->functor(
-                    "alife_storage_manager.CALifeStorageManager_capture_save", captureSave))
-            {
-                CTimer scriptCallTimer;
-                scriptCallTimer.Start();
-                const luabind::object snapshot = captureSave((pcstr)m_save_name);
-                maxScriptCallMilliseconds = scriptCallTimer.GetElapsed_sec() * 1000.f;
-                switch (capture_script_custom_data(snapshot, customData))
-                {
-                case ScriptCustomCaptureResult::Present:
-                    customDataExpected = true;
-                    break;
-                case ScriptCustomCaptureResult::Absent:
-                    break;
-                case ScriptCustomCaptureResult::Error:
-                    scriptCaptureFailed = true;
-                    break;
-                }
-            }
-            else
-            {
-                // Legacy callbacks mutate the final .scoc, so finish any worker commit first.
-                async_save_coordinator().wait();
-                string_path customPreserved;
-                strconcat(sizeof(customPreserved), customPreserved, customName, ".", saveIdText, ".preserved");
-                const bool hadCustomData = native_file_exists(customName);
-                const std::string captureMarkerName =
-                    std::string(finalName) + SaveTransactionMarker::suffix;
-                SaveTransactionMarker::State captureMarker;
-                captureMarker.saveId = saveId;
-                captureMarker.flags = SaveTransactionMarker::legacyCustomCapture;
-                if (native_file_exists(finalName))
-                    captureMarker.flags |= SaveTransactionMarker::previousMainPresent;
-                if (hadCustomData)
-                    captureMarker.flags |= SaveTransactionMarker::previousCustomPresent;
-                xr_vector<u8> captureMarkerContents;
-                SaveTransactionMarker::build(captureMarker, captureMarkerContents);
-                bool legacyCaptureReady = native_write_file(captureMarkerName.c_str(),
-                    captureMarkerContents.data(), captureMarkerContents.size());
-                if (legacyCaptureReady && hadCustomData)
-                    legacyCaptureReady = native_copy_file(customName, customPreserved);
-                if (!legacyCaptureReady)
-                {
-                    if (hadCustomData && native_file_exists(customPreserved))
-                        native_replace_file(customPreserved, customName);
-                    native_remove_file(captureMarkerName.c_str());
-                    xr_strcpy(m_save_name, saveBackup);
-                    if (show_status)
-                        show_save_status(false);
-                    return false;
-                }
-
-                luabind::functor<void> beforeSave;
-                if (GEnv.ScriptEngine->functor(
-                        "alife_storage_manager.CALifeStorageManager_before_save", beforeSave) &&
-                    legacyCaptureReady)
-                {
-                    beforeSave((pcstr)m_save_name, (pcstr)saveIdText);
-                }
-
-                string_path legacyTempName;
-                strconcat(sizeof(legacyTempName), legacyTempName, customName, ".tmp");
-                if (native_file_exists(customTempName.c_str()))
-                    customDataExpected = true;
-                else if (native_file_exists(legacyTempName))
-                {
-                    customDataExpected = true;
-                    legacyCaptureReady = native_replace_file(legacyTempName, customTempName.c_str());
-                }
-                else if (native_file_exists(customName))
-                {
-                    customDataExpected = true;
-                    legacyCaptureReady = native_copy_file(customName, customTempName.c_str());
-                }
-
-                const bool customRestored = hadCustomData ?
-                    native_replace_file(customPreserved, customName) : native_remove_file(customName);
-                const bool captureMarkerRemoved =
-                    customRestored && native_remove_file(captureMarkerName.c_str());
-                legacyCaptureReady =
-                    legacyCaptureReady && customRestored && captureMarkerRemoved;
-                if (!legacyCaptureReady)
-                {
-                    native_remove_file(customTempName.c_str());
-                    xr_strcpy(m_save_name, saveBackup);
-                    if (show_status)
-                        show_save_status(false);
-                    return false;
-                }
-
-                if (customDataExpected)
-                {
-                    SaveExtensionContainer::FileSignature customSignature;
-                    if (SaveExtensionContainer::read_file_signature(
-                            customTempName.c_str(), customSignature) !=
-                        SaveExtensionContainer::SignatureResult::Valid)
-                    {
-                        native_remove_file(customTempName.c_str());
-                        xr_strcpy(m_save_name, saveBackup);
-                        if (show_status)
-                            show_save_status(false);
-                        return false;
-                    }
-                    else
-                        customTempPrepared = true;
-                }
-            }
-        }
-    }
-    if (scriptCaptureFailed)
-    {
-        Msg("! Script save capture failed for '%s'; the previous save set was preserved", m_save_name);
-        native_remove_file(customTempName.c_str());
+    AsyncSaveJob job;
+    job.saveName = m_save_name;
+    job.showStatus = show_status;
+    const bool taken = capture_world(job);
+    if (!update_name || !taken)
         xr_strcpy(m_save_name, saveBackup);
+    if (!taken)
+    {
+        native_remove_file(job.customTempName.c_str());
         if (show_status)
             show_save_status(false);
         return false;
     }
-    const float scriptMilliseconds = stageTimer.GetElapsed_sec() * 1000.f;
-
-    constexpr size_t minimumSaveReserve = 2 * 1024 * 1024;
-    constexpr size_t estimatedSaveBytesPerObject = 256;
-    auto capture = std::make_unique<SaveCaptureQueue::Pending>();
-    capture->stream = std::make_unique<CMemoryWriter>();
-    capture->objectPacket = std::make_unique<NET_Packet>();
-    capture->stream->reserve(std::max<size_t>(
-        minimumSaveReserve, objects().objects().size() * estimatedSaveBytesPerObject));
-    capture->job.saveName = m_save_name;
-    capture->job.finalName = finalName;
-    capture->job.customTempName = customTempName;
-    capture->job.customData = std::move(customData);
-    capture->job.saveId = saveId;
-    capture->job.customDataExpected = customDataExpected;
-    capture->job.customTempPrepared = customTempPrepared;
-    capture->job.showStatus = show_status;
-    capture->scriptMilliseconds = scriptMilliseconds;
-    capture->maxScriptCallMilliseconds = maxScriptCallMilliseconds;
-    capture->scriptPreparePending = scriptPreparePending;
-    capture->scriptEncodePending = scriptEncodePending;
-    capture->scriptIncrementalEncode = scriptIncrementalEncode;
-    capture->phase = scriptPreparePending ? 0 : scriptEncodePending ? 1 : 2;
-
-    stageTimer.Start();
-    header().save(*capture->stream);
-    time_manager().save(*capture->stream);
-    capture->headerMilliseconds = stageTimer.GetElapsed_sec() * 1000.f;
-
-    capture->initialFrameMilliseconds = captureTimer.GetElapsed_sec() * 1000.f;
-    capture->mainThreadMilliseconds = capture->initialFrameMilliseconds;
-    capture->queuedAt = Device.TimerAsync();
-    if (!m_save_captures)
-        m_save_captures = std::make_unique<SaveCaptureQueue>();
-    m_save_captures->pending.emplace_back(std::move(capture));
+    async_save_coordinator().enqueue(std::move(job));
     activeStorageManager = this;
+    return true;
+}
 
-    if (!update_name)
-        xr_strcpy(m_save_name, saveBackup);
+// Everything of a save, as it is at this moment: no frame passes and no script runs between two parts of it but the ones
+// that are asked for theirs.
+bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
+{
+    CTimer timer;
+    timer.Start();
+    float previous = 0.f;
+    const auto stage = [&] {
+        const float now = timer.GetElapsed_sec() * 1000.f;
+        return now - std::exchange(previous, now);
+    };
+
+    job.saveId = static_cast<u64>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+    string32 saveIdText;
+    xr_sprintf(saveIdText, "%016llx", static_cast<unsigned long long>(job.saveId));
+    string_path finalName;
+    FS.update_path(finalName, "$game_saves$", job.saveName.c_str());
+    string_path customName;
+    make_custom_save_name(finalName, customName);
+    job.finalName = finalName;
+    job.customTempName = std::string(customName) + "." + saveIdText + ".tmp";
+
+    luabind::functor<luabind::object> captureSave;
+    const bool scriptsCaptured =
+        GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_capture_save", captureSave) ?
+        capture_script_data(captureSave, job) :
+        capture_script_file(saveIdText, job);
+    if (!scriptsCaptured)
+    {
+        Msg("! Script save capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
+        return false;
+    }
+    const float scripts = stage();
+
+    job.head = std::make_unique<CMemoryWriter>();
+    header().save(*job.head);
+    time_manager().save(*job.head);
+    spawns().save(*job.head);
+
+    XmsSaves::BeginCapture(job.saveId);
+    job.objects = std::make_unique<ALifeObjectSnapshot>(objects());
+    const float world = stage();
+
+    job.tail = std::make_unique<CMemoryWriter>();
+    registry().save(*job.tail);
+
+    job.extensionBase = SaveExtensionContainer::snapshot_loaded_chunks();
+    if (!SaveExtensionGameplay::capture(job.extensionMutations))
+    {
+        Msg("! Save-extension capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
+        return false;
+    }
+    const float rest = stage();
+
+    job.captureMilliseconds = previous;
+    Msg("* Game %s is taken in %.1f ms: scripts %.1f ms, %u objects %.1f ms (%u by scripts and modules), the rest %.1f ms",
+        job.saveName.c_str(), previous, scripts, job.objects->count(), world, job.objects->scripted(), rest);
     return true;
 }
 
@@ -2176,7 +1412,7 @@ bool CALifeStorageManager::validate_load_companions(LPCSTR save_name)
 bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 {
     const DiagnosticOperation operation("load_game");
-    if (save_capture_reentrant())
+    if (saveCaptureScopeActive)
     {
         Msg("! Reentrant game load request was rejected during save capture");
         return false;
@@ -2356,25 +1592,14 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     return true;
 }
 
+// The save is taken at the start of the next frame: the packet may come out of the middle of a script.
 void CALifeStorageManager::save(NET_Packet& net_packet)
 {
     shared_str game_name;
     net_packet.r_stringZ(game_name);
-    if (!m_save_requests)
-        m_save_requests = std::make_unique<SaveRequestQueue>();
-
-    SaveRequestQueue::Pending request;
-    request.saveName = game_name.c_str();
-    request.updateName = !!net_packet.r_u8();
-    request.showStatus = net_packet.r_eof() || !!net_packet.r_u8();
-    const u32 objectCount = Level().Objects.o_count();
-    request.clientObjectIds.reserve(objectCount);
-    // Stable IDs keep a multi-frame capture independent of active/sleeping list reshuffles.
-    for (u32 objectIndex = 0; objectIndex < objectCount; ++objectIndex)
-    {
-        if (IGameObject* object = Level().Objects.o_get_by_iterator(objectIndex))
-            request.clientObjectIds.push_back(u16(object->ID()));
-    }
-    m_save_requests->pending.emplace_back(std::move(request));
+    SaveRequest& request = m_save_requests.emplace_back();
+    request.name = game_name.c_str();
+    request.update_name = !!net_packet.r_u8();
+    request.show_status = net_packet.r_eof() || !!net_packet.r_u8();
     activeStorageManager = this;
 }

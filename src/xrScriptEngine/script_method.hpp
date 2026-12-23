@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include <algorithm>
 #include <typeinfo>
 
 struct GCstr;
@@ -22,27 +23,40 @@ class ScriptMethod
     pcstr m_name;
     u32 m_arguments;
     bool m_returns;
-    // The name as the virtual machine of that number keeps it.
-    u32 m_machine{};
-    const GCstr* m_key{};
+    const GCstr* m_key{}; // the name as the virtual machine keeps it
+    ScriptMethod* m_next;
 
 public:
     // The arguments are counted without the object itself.
-    constexpr ScriptMethod(pcstr name, u32 arguments, bool returns)
-        : m_name(name), m_arguments(arguments), m_returns(returns)
-    {
-    }
+    ScriptMethod(pcstr name, u32 arguments, bool returns);
+    ScriptMethod(const ScriptMethod&) = delete;
+    ScriptMethod& operator=(const ScriptMethod&) = delete;
 
     // Whether the call ends in the implementation of the object's own C++ class. True as well for an object whose script
     // half is gone. Asked on the thread of the virtual machine.
-    bool ends_native(const luabind::wrap_base& object, const std::type_info& own_class);
+    bool ends_native(const luabind::wrap_base& object, const std::type_info& own_class) const;
+
+    // The same, asked on any thread while the virtual machine rests. A class nobody has asked about yet cannot be
+    // looked at there and answers false.
+    bool known_native(const luabind::wrap_base& object, const std::type_info& own_class) const;
 
     // A virtual machine was made, luabind is open in it and it has run no script yet.
     static void on_new_machine(lua_State* L);
 };
 
+template <size_t Size>
+struct ScriptMethodName
+{
+    char text[Size];
+
+    consteval ScriptMethodName(const char (&name)[Size]) { std::ranges::copy(name, text); }
+};
+
+// The function of that name and shape, one for all the classes that have it.
+template <ScriptMethodName Name, u32 Arguments, bool Returns>
+inline ScriptMethod script_method{Name.text, Arguments, Returns};
+
 // Leaves a wrapper's virtual function by the C++ class's own where a call through the scripts would end there.
-#define LUA_WRAPPER_NATIVE_FIRST(v_func_name, arguments, returns, ...)      \
-    static constinit ScriptMethod method{#v_func_name, arguments, returns}; \
-    if (method.ends_native(*this, typeid(inherited)))                       \
+#define LUA_WRAPPER_NATIVE_FIRST(v_func_name, arguments, returns, ...)                             \
+    if (script_method<#v_func_name, arguments, returns>.ends_native(*this, typeid(inherited)))     \
         return self_type::inherited::v_func_name(__VA_ARGS__);

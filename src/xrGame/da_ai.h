@@ -178,18 +178,6 @@ u32 left();
 u32 granted();
 } // namespace RayBudget
 
-// Resumable capture of one .scov record chunk (AIK1, AIT1): the object ids are snapshot at the start of the save and
-// encoded 16 at a time within the save budget.
-struct ChunkCapture
-{
-    xr_vector<u16> ids;
-    xr_vector<u8> payload;
-    size_t index{};
-    bool begun{};
-    bool present{};
-    bool failed{};
-};
-
 // [ai_config] of dead_air_x64_ai.ltx, read at the first spawn of a level.
 struct Config
 {

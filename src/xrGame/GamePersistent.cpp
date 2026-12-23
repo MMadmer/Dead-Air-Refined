@@ -475,7 +475,7 @@ extern CUISequencer* g_tutorial2;
 
 void CGamePersistent::OnFrame()
 {
-    CALifeStorageManager::process_async_save_completions();
+    CALifeStorageManager::process_saves();
 
     const bool canPrepareLoadContinuation = g_pGameLevel && g_pGameLevel->bReady &&
         load_screen_renderer.NeedsUserInput();
