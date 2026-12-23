@@ -761,8 +761,8 @@ float ps_r2_tonemap_adaptation = 1.f;
 float ps_r2_tonemap_low_lum = 0.0001f;
 float ps_r2_tonemap_amount = 0.7f;
 float ps_r2_ls_bloom_kernel_g = 3.f;
-float ps_r2_ls_bloom_kernel_b = .7f;
-float ps_r2_ls_bloom_speed = 100.f;
+static float ps_r2_ls_bloom_kernel_b = .7f;
+static float ps_r2_ls_bloom_speed = 100.f;
 float ps_r2_ls_bloom_kernel_scale = .7f; // gauss
 float ps_r2_ls_dsm_kernel = .7f;
 float ps_r2_ls_psm_kernel = .7f;
@@ -2150,8 +2150,9 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_tonemap_amount", &ps_r2_tonemap_amount, 0.0000f, 1.0f);
     CMD4(CCC_Float, "r2_ls_bloom_kernel_scale", &ps_r2_ls_bloom_kernel_scale, 0.5f, 2.f);
     CMD4(CCC_Float, "r2_ls_bloom_kernel_g", &ps_r2_ls_bloom_kernel_g, 1.f, 20.f);
-    CMD4(CCC_Float, "r2_ls_bloom_kernel_b", &ps_r2_ls_bloom_kernel_b, 0.01f, 1.f);
     CMD4(CCC_Float, "r2_ls_bloom_threshold", &ps_r2_ls_bloom_threshold, 0.f, 1.f);
+    // Nothing reads these three: saved settings and the presets of mods set them.
+    CMD4(CCC_Float, "r2_ls_bloom_kernel_b", &ps_r2_ls_bloom_kernel_b, 0.01f, 1.f);
     CMD4(CCC_Float, "r2_ls_bloom_speed", &ps_r2_ls_bloom_speed, 0.f, 100.f);
     CMD3(CCC_Mask, "r2_ls_bloom_fast", &ps_r2_ls_flags, R2FLAG_FASTBLOOM);
     CMD4(CCC_Float, "r2_ls_dsm_kernel", &ps_r2_ls_dsm_kernel, .1f, 3.f);

@@ -2,9 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The bloom pyramid, after DOOM Eternal's (shaders/r3/da_bloom.h): the light the lens and the eye scatter round
-// what is bright, a tight core and a wide halo, added before the tone curve in combine_2. The stock bloom left
-// nothing on the screen: one 256x256 RGBA8 target of combine_1's opaque light past a threshold the exposed scene
-// rarely reaches, added after the tone curve. It stays the exposure meter's source (phase_luminance).
+// what is bright, a tight core and a wide halo, added before the tone curve in combine_2.
 
 #include "stdafx.h"
 

@@ -150,7 +150,7 @@ c2_out main( v2p_aa_AA I )
 	// The light the lens and the eye scatter round what is bright (da_bloom.h).
 	float3 glow = da_bloom_glow( center );
 #ifdef USE_DISTORT
-	// The stock bloom target stays the exposure meter's source; the distortion's blur reads it.
+	// The exposure meter's small picture of the scene, blurred (da_exposure_blur.cs).
 	float4 bloom	= s_bloom.Sample( smp_rtlinear, center);
 #endif
 

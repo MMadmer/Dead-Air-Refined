@@ -4791,8 +4791,9 @@ nothing.
 
 - `[interference]` of the same files names the effects that disturb a tube, `<effect> = <strength 0..1>`: while one runs
   over a worn device, rows of the picture slip and its light flutters.
-- The amplification is a constant of `bloom_luminance_3.ps` (`da_nv_gain`). A mod with a copy of that shader from before
-  1.7.0 keeps its exposure and the tube's colour, and loses the gain.
+- The amplification is part of the exposure, which the engine meters in compute (`da_exposure_adapt.cs`): from 1.7.0 the
+  stock `bloom_build.ps`, `bloom_filter*.ps` and `bloom_luminance_*.ps` take no part in it, a mod's copy of them
+  included. The exposure answers to `r2_tonemap_middlegray`, `_adaptation`, `_lowlum` and `_amount`.
 
 ## Wet clothing, streaks on walls and the glint of wet ground
 

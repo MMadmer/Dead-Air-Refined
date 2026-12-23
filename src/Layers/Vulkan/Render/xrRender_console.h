@@ -331,9 +331,7 @@ extern float ps_r2_tonemap_low_lum;
 extern float ps_r2_tonemap_amount;
 extern float ps_r2_ls_bloom_kernel_scale; // gauss
 extern float ps_r2_ls_bloom_kernel_g; // gauss
-extern float ps_r2_ls_bloom_kernel_b; // bilinear
 extern float ps_r2_ls_bloom_threshold;
-extern float ps_r2_ls_bloom_speed;
 extern float ps_r2_ls_dsm_kernel;
 extern float ps_r2_ls_psm_kernel;
 extern float ps_r2_ls_ssm_kernel;

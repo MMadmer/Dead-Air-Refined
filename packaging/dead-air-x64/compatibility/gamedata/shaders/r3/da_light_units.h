@@ -10,7 +10,7 @@
 #define DA_LIGHT_DIFFUSE	0.7f
 
 // The luminance of linear light and of the frame (Rec. 709). LUMINANCE_VECTOR (common_defines.h) belongs to the
-// saturation of Vibrance and sat, whose look the content was made under.
+// saturation of Vibrance and sat and to the exposure meter, whose look the content was made under.
 #define DA_LUMINANCE	float3(0.2126f, 0.7152f, 0.0722f)
 
 #endif // DA_LIGHT_UNITS_H

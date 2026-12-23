@@ -543,21 +543,6 @@ void CRender::Render()
     if (split_the_scene_to_minimize_wait)
     {
         PIX_EVENT(DEFER_PART1_SPLIT);
-        // skybox can be drawn here
-        if (false)
-        {
-            Target->u_setrt(dsgraph.cmd_list, Target->rt_Generic_0_r, Target->rt_Generic_1_r, nullptr, Target->rt_MSAADepth);
-            dsgraph.cmd_list.set_CullMode(CULL_NONE);
-            dsgraph.cmd_list.set_Stencil(FALSE);
-
-            // draw skybox
-            dsgraph.cmd_list.set_ColorWriteEnable();
-            dsgraph.cmd_list.set_Z(false);
-            g_pGamePersistent->Environment().RenderSky();
-            dsgraph.cmd_list.set_Z(true);
-        }
-
-        // level
         Target->phase_scene_begin();
         dsgraph.render_hud();
         dsgraph.render_lods(true, true);

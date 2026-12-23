@@ -4,7 +4,7 @@
 #include "da_bloom.h"
 
 // The bloom's bright pass at half the render size (da_bloom.h). The light is the exposed HDR of combine_1's second
-// target plus what the forward passes added to the scene after it (fire, muzzle flashes, glowing particles,
+// target (rt_Generic) plus what the forward passes added to the scene after it (fire, muzzle flashes, glowing particles,
 // reflections): the finished scene against the opaque grab, both taken back through combine_1's tone curve. DOOM
 // Eternal's soft knee keeps what is bright, and its temporal stabilisation (the previous level reprojected and
 // clamped to this frame's neighbourhood) stops a glint that the jitter moves by a pixel from blinking the halo.

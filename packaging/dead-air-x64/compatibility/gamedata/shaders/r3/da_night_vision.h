@@ -5,7 +5,7 @@
 
 #include "da_light_units.h"
 // The night vision (xrEngine/NightVision.h). The amplification is not here: it is in the exposure
-// (bloom_luminance_3.ps), so the dark of the scene is lifted before the first tone curve and the scene's target, and the
+// (da_exposure_adapt.cs), so the dark of the scene is lifted before the first tone curve and the scene's target, and the
 // exposure meter is the tube's automatic brightness control. This is the tube: what the phosphor screen makes of the
 // amplified light - its colour, its ceiling, its grain and its edges. Called by da_display.h before the film curve.
 

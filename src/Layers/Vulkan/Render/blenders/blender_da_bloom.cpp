@@ -19,7 +19,7 @@ void CBlender_da_bloom::Compile(CBlender_Compile& C)
     if (e < da_bloom_e_down)
     {
         C.r_Pass("da_fullscreen", "da_bloom_prefilter", FALSE, FALSE, FALSE);
-        C.r_dx11Texture("s_image", r2_RT_generic1);
+        C.r_dx11Texture("s_image", r2_RT_generic);
         C.r_dx11Texture("s_scene", r2_RT_generic0);
         C.r_dx11Texture("s_da_opaque", r2_RT_SSR);
         C.r_dx11Texture("s_bloom_hist", da_bloom_hist_rt[e ^ 1]);
