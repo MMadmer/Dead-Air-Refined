@@ -21,7 +21,7 @@ Texture2D<uint2>	gf_guide	: register( t5 );	// rt_guide.hlsl, in place of the th
 
 RWTexture2D<float4>	gf_out		: register( u0 );
 
-float gf_luma( float3 c ) { return dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) ); }
+float gf_luma( float3 c ) { return dot( c, DA_LUMINANCE ); }
 
 [numthreads( 8, 8, 1 )]
 void main( uint3 id : SV_DispatchThreadID )

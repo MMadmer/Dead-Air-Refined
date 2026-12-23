@@ -18,12 +18,12 @@
 
 #include "editor_base.h"
 #include "Include/xrRender/FactoryPtr.h"
+#include "PictureSettings.h"
 #include "Render.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
 #include <SDL3/SDL.h>
-#include <mutex>
 
 // refs
 class Task;
@@ -46,6 +46,7 @@ private:
     CTimer_paused Timer;
     CTimer_paused TimerGlobal;
     CTimer TimerMM;
+    PictureSettings picture_settings;
 
     void SetupStates();
 
@@ -95,31 +96,31 @@ public:
     }
 
 public:
-    struct ParallelFrameTask
+    // How deep a thing lies that is drawn over the world; the deeper is drawn first. The small depths are the content's:
+    // a tutorial says its own (render_prio).
+    enum OverlayDepth : int
     {
-        Delegate<void()> callback;
-        const void* concurrencyKey{};
+        OverlayMarks = 4'000'000, // the marks of objects under a debugger's eye
+        OverlayDebugLines = 3'000'000,
+        OverlayStatistics = 2'000'000,
+        OverlayCarriedItem = 1'000'000,
+        OverlayMenu = 4,
+        OverlayLoadingScreen = 0,
+        OverlayTutorial = -2,
+        OverlayCursor = -3,
     };
+    CallList<pureRender> overlays;
 
-    // Registrators
-    MessageRegistry<pureRender> seqRender;
-    MessageRegistry<pureAppActivate> seqAppActivate;
-    MessageRegistry<pureAppDeactivate> seqAppDeactivate;
-    MessageRegistry<pureAppEnd> seqAppEnd;
-    MessageRegistry<pureFrame> seqFrame;
-    MessageRegistry<pureFrame> seqFrameMT;
-    MessageRegistry<pureDeviceReset> seqDeviceReset;
-    MessageRegistry<pureUIReset> seqUIReset;
-    xr_vector<ParallelFrameTask> seqParallel;
+    CallList<pureAppActivate> seqAppActivate;
+    CallList<pureAppDeactivate> seqAppDeactivate;
+    CallList<pureDeviceReset> seqDeviceReset;
+    CallList<pureUIReset> seqUIReset;
 
 private:
-    xr_vector<ParallelFrameTask> seqParallelProcessing;
-    mutable std::mutex seqParallelMutex;
-
     struct RenderDeviceStatistics
     {
-        CStatTimer RenderTotal; // pureRender
-        CStatTimer EngineTotal; // pureFrame
+        CStatTimer RenderTotal; // the picture
+        CStatTimer EngineTotal; // the frame before it
         float fFPS, fRFPS, fTPS; // FPS, RenderFPS, TPS
 
         RenderDeviceStatistics()
@@ -190,9 +191,12 @@ public:
     void PreCache(u32 amount, bool wait_user_input);
 
     bool BeforeFrame();
-    void FrameMove();
+    // The frame's number, its times and its interface of windows.
+    void AdvanceClock();
 
     void OnCameraUpdated();
+    // The interface has said its last word: its windows are closed, the matrices of the picture are made.
+    void FixView();
     void DoRender();
     bool RenderBegin();
     void Clear();
@@ -210,7 +214,10 @@ public:
     void Create();
     void Destroy();
 
-    void Reset(bool precache = true);
+    // What for goes into the log with the time it took.
+    void Reset(pcstr what_for, bool precache = true);
+    // The picture's settings changed since the renderer's targets were made, by name.
+    [[nodiscard]] xr_string ChangedPictureSettings() const { return picture_settings.Changed(); }
 
     void Run();
     void Shutdown();
@@ -275,30 +282,6 @@ public:
         SDL_PumpEvents();
     }
 
-    void AddSeqFrame(pureFrame* f, bool mt);
-    void RemoveSeqFrame(pureFrame* f);
-
-    void add_to_seq_parallel(
-        const Delegate<void()>& delegate, const void* concurrencyKey = nullptr)
-    {
-        std::lock_guard lock(seqParallelMutex);
-        seqParallel.push_back({delegate, concurrencyKey});
-    }
-
-    void remove_from_seq_parallel(const Delegate<void()>& delegate)
-    {
-        std::lock_guard lock(seqParallelMutex);
-        std::erase_if(seqParallel, [&delegate](const ParallelFrameTask& task) { return task.callback == delegate; });
-    }
-
-    [[nodiscard]] bool in_seq_parallel(const Delegate<void()>& delegate) const
-    {
-        std::lock_guard lock(seqParallelMutex);
-        return std::find_if(seqParallel.begin(), seqParallel.end(),
-                   [&delegate](const ParallelFrameTask& task) { return task.callback == delegate; }) !=
-            seqParallel.end();
-    }
-
 private:
     void CalcFrameStats();
 
@@ -355,10 +338,10 @@ extern float g_frame_clock_dt;
 using LOADING_EVENT = Delegate<bool()>;
 extern xr_list<LOADING_EVENT> g_loading_events;
 
-class CLoadScreenRenderer : public pureFrame, public pureRender
+class CLoadScreenRenderer : public pureRender
 {
 public:
-    void OnFrame() override;
+    void OnFrame();
     void OnRender() override;
 
     void Start(bool b_user_input);
@@ -376,16 +359,16 @@ extern CLoadScreenRenderer load_screen_renderer;
 class CDeviceResetNotifier : public pureDeviceReset
 {
 public:
-    CDeviceResetNotifier(const int prio = REG_PRIORITY_NORMAL) { Device.seqDeviceReset.Add(this, prio); }
+    CDeviceResetNotifier() { Device.seqDeviceReset.Add(this); }
     virtual ~CDeviceResetNotifier() { Device.seqDeviceReset.Remove(this); }
 };
 
 class CUIResetNotifier : public pureUIReset
 {
 public:
-    CUIResetNotifier(const int uiResetPrio = REG_PRIORITY_NORMAL)
+    CUIResetNotifier()
     {
-        Device.seqUIReset.Add(this, uiResetPrio);
+        Device.seqUIReset.Add(this);
     }
 
     virtual ~CUIResetNotifier()

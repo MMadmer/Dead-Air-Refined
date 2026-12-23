@@ -7,42 +7,26 @@
 
 void CMonsterSquad::ProcessAttack()
 {
-    m_enemy_map.clear();
-    m_temp_entities.clear();
-
-    // Выделить элементы с общими врагами и состянием атаки
-    for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
+    m_attackers.clear();
+    for (const auto& [member, goal] : m_goals)
     {
-        SMemberGoal goal = it_goal->second;
-
-        if (goal.type == MG_AttackEnemy)
-        {
-            VERIFY(goal.entity && !goal.entity->getDestroy());
-
-            auto it = m_enemy_map.find(goal.entity);
-            if (it != m_enemy_map.end())
-            {
-                it->second.push_back(it_goal->first);
-            }
-            else
-            {
-                m_temp_entities.push_back(it_goal->first);
-                m_enemy_map.insert(std::make_pair(goal.entity, m_temp_entities));
-            }
-        }
-    }
-
-    // Пройти по всем группам и назначить углы всем елементам в группе
-    for (auto it_enemy = m_enemy_map.begin(); it_enemy != m_enemy_map.end(); ++it_enemy)
-    {
-        ENTITY_VEC* monsters = &(*it_enemy).second;
-        if (!monsters->size())
-        {
+        if (goal.type != MG_AttackEnemy)
             continue;
-        }
+        VERIFY(goal.entity && !goal.entity->getDestroy());
+        m_attackers.push_back({goal.entity, member});
+    }
+    std::sort(m_attackers.begin(), m_attackers.end(), [](const Attacker& left, const Attacker& right) {
+        return left.enemy != right.enemy ? left.enemy->ID() < right.enemy->ID() : left.member->ID() < right.member->ID();
+    });
 
-        Attack_AssignTargetDir(it_enemy->second, it_enemy->first);
-
+    // The ones that attack one enemy share the directions around it.
+    for (auto it = m_attackers.begin(); it != m_attackers.end();)
+    {
+        const CEntity* const enemy = it->enemy;
+        m_temp_entities.clear();
+        for (; it != m_attackers.end() && it->enemy == enemy; ++it)
+            m_temp_entities.push_back(it->member);
+        Attack_AssignTargetDir(m_temp_entities, enemy);
     }
 }
 
@@ -57,97 +41,28 @@ struct sort_predicate
     };
 };
 
-void CMonsterSquad::set_rat_squad_index(const CEntity* m_enemy)
+const CMonsterSquad::ENTITY_VEC& CMonsterSquad::index_by_distance(const CEntity* entity)
 {
-    ENEMY_MAP m_enemy_maps;
-    ENTITY_VEC m_entities;
-    m_enemy_maps.clear();
-    m_entities.clear();
-
-    // Выделить элементы с общей целью
-
-    for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
+    m_temp_entities.clear();
+    for (const auto& [member, goal] : m_goals)
     {
-        if (it_goal->first->g_Alive())
-        {
-            auto it = m_enemy_maps.find(m_enemy);
-            if (it != m_enemy_maps.end())
-            {
-                it->second.push_back(it_goal->first);
-            }
-            else
-            {
-                m_entities.push_back(it_goal->first);
-                m_enemy_maps.insert(std::make_pair(m_enemy, m_entities));
-            }
-        }
+        if (member->g_Alive())
+            m_temp_entities.push_back(member);
     }
-
-    for (auto it_enemy = m_enemy_maps.begin(); it_enemy != m_enemy_maps.end(); ++it_enemy)
-    {
-        get_index_in_rat_squad(it_enemy->second, it_enemy->first);
-    }
+    std::sort(m_temp_entities.begin(), m_temp_entities.end(), sort_predicate(entity));
+    std::reverse(m_temp_entities.begin(), m_temp_entities.end());
+    u8 index = 0;
+    for (CEntity* member : m_temp_entities)
+        member->cast_entity_alive()->m_squad_index = ++index;
+    return m_temp_entities;
 }
 
-void CMonsterSquad::get_index_in_rat_squad(ENTITY_VEC& members, const CEntity* m_enemy)
-{
-    u8 m_index = 0;
-    std::sort(members.begin(), members.end(), sort_predicate(m_enemy));
-    while (!members.empty())
-    {
-        CEntity* pEntity;
-        m_index++;
-        pEntity = members.back();
-        pEntity->cast_entity_alive()->m_squad_index = m_index;
-        members.pop_back();
-    }
-}
+void CMonsterSquad::set_rat_squad_index(const CEntity* m_enemy) { index_by_distance(m_enemy); }
 
 void CMonsterSquad::set_squad_index(const CEntity* m_enemy)
 {
-    ENEMY_MAP m_enemy_maps;
-    ENTITY_VEC m_entities;
-    m_enemy_maps.clear();
-    m_entities.clear();
-
-    // Выделить элементы с общей целью
-
-    for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
-    {
-        if (it_goal->first->g_Alive())
-        {
-            auto it = m_enemy_maps.find(m_enemy);
-            if (it != m_enemy_maps.end())
-            {
-                it->second.push_back(it_goal->first);
-            }
-            else
-            {
-                m_entities.push_back(it_goal->first);
-                m_enemy_maps.insert(std::make_pair(m_enemy, m_entities));
-            }
-        }
-    }
-
-    for (auto it_enemy = m_enemy_maps.begin(); it_enemy != m_enemy_maps.end(); ++it_enemy)
-    {
-        get_index_in_squad(it_enemy->second, it_enemy->first);
-    }
-}
-
-void CMonsterSquad::get_index_in_squad(ENTITY_VEC& members, const CEntity* m_enemy) const
-{
-    u8 m_index = 0;
-    std::sort(members.begin(), members.end(), sort_predicate(m_enemy));
-    while (!members.empty())
-    {
-        CEntity* pEntity;
-        m_index++;
-        pEntity = members.back();
-        pEntity->cast_entity_alive()->m_squad_index = m_index;
-        smart_cast<CBaseMonster&>(*pEntity).SetEnemy(smart_cast<const CEntityAlive*>(m_enemy));
-        members.pop_back();
-    }
+    for (CEntity* member : index_by_distance(m_enemy))
+        smart_cast<CBaseMonster&>(*member).SetEnemy(smart_cast<const CEntityAlive*>(m_enemy));
 }
 
 void CMonsterSquad::Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* enemy)

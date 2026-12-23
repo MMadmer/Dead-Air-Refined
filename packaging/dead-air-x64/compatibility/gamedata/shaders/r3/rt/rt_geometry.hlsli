@@ -53,7 +53,7 @@ struct RtInstance
 #define RT_N_NONE				0u
 #define RT_N_COLOR				1u			// D3DCOLOR, bgra, bx2; alpha = hemisphere
 #define RT_N_FLOAT3				2u
-#define RT_N_OCT16				3u			// two snorm16 octahedral (the scene's own vertices)
+#define RT_N_UNORM10			3u			// ten bits an axis, z in the lowest (a skeleton's vertices)
 #define RT_N_VOXEL				4u			// a vertex of the voxel terrain as a whole (da_voxel_vs.h)
 
 // The tables by device address (rt_addresses: geometry, instances, their per-frame tables).
@@ -182,10 +182,10 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 	}
 	else if ( n_kind == RT_N_FLOAT3 )
 		o.normal = asfloat( vb.Load3( base + n_off ) );
-	else if ( n_kind == RT_N_OCT16 )
+	else if ( n_kind == RT_N_UNORM10 )
 	{
 		const uint c = vb.Load( base + n_off );
-		o.normal = rt_oct_decode( float2( rt_short2( c ) ) * ( 1.0f / 32767.0f ) );
+		o.normal = float3( ( c >> 20 ) & 0x3FFu, ( c >> 10 ) & 0x3FFu, c & 0x3FFu ) * ( 2.0f / 1023.0f ) - 1.0f;
 	}
 
 	[branch] if ( tc_kind == RT_TC_SHORT2_FRAC )
@@ -318,7 +318,7 @@ float3 rt_veg_colour( RtInstance inst, RtView v )
 	const float4 K0 = rt_veg_seas( inst, v, 0u ), K2 = rt_veg_seas( inst, v, 2u );
 	const float4 P6 = rt_veg_prof( inst, v, 6u );
 	const float3 summer = rt_veg_seas( inst, v, 4u ).rgb;
-	const float y = dot( summer, float3( 0.2126f, 0.7152f, 0.0722f ) );
+	const float y = dot( summer, DA_LUMINANCE );
 	const float3 live = max( y + ( summer - y ) * 1.08f, 0.0f );
 	const float3 c0 = lerp( rt_veg_seas( inst, v, 3u ).rgb, live, saturate( ( K0.x - 0.5f ) * 4.0f ) );
 	const float spread = max( K2.z, 0.02f );

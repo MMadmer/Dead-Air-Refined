@@ -264,7 +264,7 @@ public:
     const CEntityAlive* EatedCorpse;
     // Lain: added
     bool check_eated_corpse_draggable();
-    bool is_base_monster_with_enemy() override { return EnemyMan.get_enemy() != nullptr; }
+    bool is_base_monster_with_enemy() const override { return EnemyMan.get_enemy() != nullptr; }
     bool hear_dangerous_sound;
     bool hear_interesting_sound;
 

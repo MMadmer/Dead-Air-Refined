@@ -205,11 +205,11 @@ void CUIInterfaceColorsWnd::BuildPreview()
     for (int i = 0, count = int(m_xml.GetNodesNum(m_xml.GetLocalRoot(), "item")); i < count; ++i)
     {
         const shared_str section = m_xml.ReadAttrib("item", i, "section", "");
-        if (!section.size() || !pSettings->section_exist(section) || !pSettings->line_exist(section, "inv_grid_x"))
+        if (!section.size() || !item_defs()[section].has_icon())
             continue;
+        const ItemIcon& cells = item_icon(section);
         const float cell = m_xml.ReadAttribFlt("item", i, "cell", 41.f);
-        const float gw = pSettings->r_float(section, "inv_grid_width"), gh = pSettings->r_float(section, "inv_grid_height");
-        const float gx = pSettings->r_float(section, "inv_grid_x"), gy = pSettings->r_float(section, "inv_grid_y");
+        const float gw = cells.width, gh = cells.height;
         const bool turn = m_xml.ReadAttribInt("item", i, "turn", 0) != 0;
         const float fitW = m_xml.ReadAttribFlt("item", i, "fit_w", 0.f), fitH = m_xml.ReadAttribFlt("item", i, "fit_h", 0.f);
 
@@ -237,7 +237,7 @@ void CUIInterfaceColorsWnd::BuildPreview()
         auto* icon = xr_new<CUIStatic>("icon");
         icon->SetAutoDelete(true);
         icon->SetShader(InventoryUtilities::GetItemIconsShader(section));
-        icon->SetTextureRect(Frect().set(gx * 50.f, gy * 50.f, (gx + gw) * 50.f, (gy + gh) * 50.f));
+        icon->SetTextureRect(cells.texture_rect());
         icon->SetStretchTexture(true);
         if (turn)
         {

@@ -41,9 +41,6 @@ IGame_Level::~IGame_Level()
     // Render-level unload
     GEnv.Render->level_Unload();
     xr_delete(m_pCameras);
-    // Unregister
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
     CCameraManager::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
@@ -62,10 +59,6 @@ IGame_Level::~IGame_Level()
 
 void IGame_Level::net_Stop()
 {
-    // XXX: why update 6 times?
-    for (int i = 0; i < 6; i++)
-        Objects.Update(false);
-    // Destroy all objects
     Objects.Unload();
     IR_Release();
 
@@ -115,7 +108,6 @@ void IGame_Level::LoadWorld(u32 dwNum)
         ObjectSpace.Load(build_callback, remapping_materials_callback);
         Terrain.Load(name().c_str(), ObjectSpace);
     });
-    g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
 
     // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
     if (m_game)
@@ -130,7 +122,7 @@ void IGame_Level::LoadWorld(u32 dwNum)
 
     // Render-level Load
     GEnv.Render->level_Load(LL_Stream);
-    g_pGamePersistent->Environment().mods_load();
+    g_pGamePersistent->Environment().weather.LoadLevel();
     FS.r_close(LL_Stream);
 }
 
@@ -147,9 +139,8 @@ bool IGame_Level::Load(u32 dwNum)
     bReady = true;
 
     IR_Capture();
-    Device.seqRender.Add(this);
-
-    Device.seqFrame.Add(this);
+    SetUpdates(true);
+    SetDrawn(true);
     return true;
 }
 
@@ -243,7 +234,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 
     // Query objects
     Fvector bb_size = {range, range, range};
-    g_pGamePersistent->SpatialSpace.q_box(snd_ER, 0, STYPE_REACTTOSOUND, snd_position, bb_size);
+    g_pGamePersistent->SpatialSpace.q_box(snd_ER, STYPE_REACTTOSOUND, snd_position, bb_size);
 
     // Iterate
     for (auto& it : snd_ER)

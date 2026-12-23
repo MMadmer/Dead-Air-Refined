@@ -54,12 +54,6 @@ struct TreeWindShared
 static xr_map<u64, TreeWindShared*> g_tree_wind_shared;
 static std::mutex g_tree_wind_shared_lock;
 
-// A history reset (level load, teleport, back from the menu) starts the previous frame over.
-static bool tree_history_reset()
-{
-    return da_history_reset();
-}
-
 static u64 tree_wind_key(const Fvector& root)
 {
     // 5 cm cells: the visuals of one model carry the same placement to the bit.
@@ -219,46 +213,31 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
     c_c_sun = "c_sun";
 }
 
+// What the tree shaders take from a frame's wind.
 struct FTreeVisual_setup
 {
-    u32 dwFrame;
-    float scale;
     Fvector4 wave;
     Fvector4 wind;
 
-    FTreeVisual_setup(): dwFrame(0), scale(0) {}
-
-    void calculate()
+    void calculate(const env::WindFrame& air)
     {
-        dwFrame = Device.dwFrame;
-        auto& env = g_pGamePersistent->Environment();
+        wind.set(_sin(air.dir), 0, _cos(air.dir), 0);
+        // The bend is the wind's alone, never a weather cycle's tree amplitude: Dead Air's cycles leave it out or zero it
+        // for hours (the storm's own keys). Drag bends a tree with the square of the speed; its crown streamlining as it
+        // bends brings that down to about the power of 1.4 (the Vogel exponent of trees). The shader caps the total bend
+        // at 0.50*H, so a gale cannot fold a crown over.
+        wind.mul(0.004f + 0.36f * powf(std::max(air.norm, 0.f), 1.4f));
 
-        // The heading comes from the effective-wind service (weather heading + bounded wander).
-        const float dir = env.eff_wind_dir;
-        wind.set(_sin(dir), 0, _cos(dir), 0);
-        wind.normalize();
-        // The bend is the wind's alone: the service's strength (gusts and the climate's wind
-        // included), never a weather cycle's tree amplitude - Dead Air's cycles leave it out (a
-        // cloudy or a partly sunny sky fell back to 0.005, a twentieth of a storm's) or zero it
-        // for hours (the storm's own keys), so a gale on such a cycle left every crown still.
-        // Drag bends a tree with the square of the speed; its crown streamlining as it bends
-        // brings that down to about the power of 1.4 (the Vogel exponent of trees): calm nearly
-        // still, a storm (strength 1) where the old curve put it with a storm cycle's 0.10. The
-        // shader caps the total bend at 0.50*H, so a gale cannot fold a crown over.
-        wind.mul(0.004f + 0.36f * powf(std::max(env.eff_wind_norm, 0.f), 1.4f));
-
-        scale = 1.f / float(FTreeVisual_quant);
-
-        // setup constants: the wave over the level is fixed, its phase the service accumulator's
-        // (a constant clock: a crown swings at its own natural frequency).
-        wave.set(.1f, .01f, .11f, env.eff_tree_phase);
+        // The wave over the level is fixed, its phase the wind's clock of the trees: a crown swings at its own natural
+        // frequency.
+        wave.set(.1f, .01f, .11f, air.tree_phase);
         wave.div(PI_MUL_2);
     }
 };
+constexpr float tree_scale = 1.f / float(FTreeVisual_quant);
 
-// This frame's setup and the previous frame's, published once per frame: the first caller of a
-// frame computes it and every render thread reads the same record. (A thread_local copy per
-// thread cannot know the previous frame - a thread that drew no tree then holds an older one.)
+// This frame's setup and the previous frame's: the first caller of a frame computes them and every render thread reads
+// the same record.
 struct FTreeVisual_frame
 {
     std::atomic<u32> frame{u32(-1)};
@@ -275,14 +254,10 @@ static FTreeVisual_frame& GetTreeVisualFrame()
     if (f.frame.load(std::memory_order_acquire) != frame)
     {
         std::lock_guard guard(f.lock);
-        const u32 last = f.frame.load(std::memory_order_relaxed);
-        if (last != frame)
+        if (f.frame.load(std::memory_order_relaxed) != frame)
         {
-            FTreeVisual_setup now;
-            now.calculate();
-            // A frame without trees in between, or a reset: no history, the sway reads as still.
-            f.previous = last + 1 == frame && !tree_history_reset() ? f.current : now;
-            f.current = now;
+            f.current.calculate(env::frame().wind);
+            f.previous.calculate(da_environment_prev().wind);
             f.frame.store(frame, std::memory_order_release);
         }
     }
@@ -347,16 +322,16 @@ void FTreeVisual::UpdateWindState() const
     std::lock_guard lock(s->update_lock);
     if (s->frame.load(std::memory_order_relaxed) == frame)
         return;
-    if (!g_pGamePersistent || s->omega <= 0.f)
+    if (s->omega <= 0.f)
         return;
     // What the previous frame drew with, when it integrated this tree; otherwise (first sight,
     // back from a visibility gap, a history reset) the new state, and the crown's own motion
     // reads as none for that one frame.
-    const bool continuous = s->settled && s->frame.load(std::memory_order_relaxed) + 1 == frame && !tree_history_reset();
+    const bool continuous = s->settled && s->frame.load(std::memory_order_relaxed) + 1 == frame && !da_history_reset();
     const float q_last = s->q, gust_last = s->gust, deviation_last = s->deviation;
-    const auto& env = g_pGamePersistent->Environment();
-    s->gust = env.SampleWindGust(xform.c.x, xform.c.z);
-    s->deviation = env.SampleWindDeviation(xform.c.x, xform.c.z);
+    const env::WindFrame& air = env::frame().wind;
+    s->gust = air.GustAt(xform.c.x, xform.c.z);
+    s->deviation = air.DeviationAt(xform.c.x, xform.c.z);
     s->sampled_root = xform.c;
 
     // The target is the gust field at THIS root - the tongue passing over it - lifted by a
@@ -364,11 +339,11 @@ void FTreeVisual::UpdateWindState() const
     // the crown follows the tongues through its own inertia (lags one, overshoots a little
     // after it). Multiplying the field by a ringing copy of itself, as before, squared the
     // lull-to-tongue contrast and rocked every crown.
-    const float target = (0.60f + 0.65f * s->gust) * (1.f + 0.6f * env.eff_wind_gust_event);
+    const float target = (0.60f + 0.65f * s->gust) * (1.f + 0.6f * air.gust_event);
 
     // Frozen wind (QA shots) holds the crown at its field: the state then depends on the frozen
     // field alone, not on how long the ring-down has run.
-    if (!s->settled || env.eff_wind_freeze)
+    if (!s->settled || air.frozen)
     {
         // The first frame after a load starts AT the field, not at 1: every crown on the level
         // swinging down to its lull at once was a visible settle.
@@ -449,7 +424,7 @@ void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
     cmd_list.tree.set_m_xform_v(xform_v); // matrix
     float s = ps_r__Tree_SBC;
     cmd_list.tree.set_m_xform(xform); // matrix
-    cmd_list.tree.set_consts(tvs.scale, tvs.scale, 0, 0); // consts/scale
+    cmd_list.tree.set_consts(tree_scale, tree_scale, 0, 0); // consts/scale
     cmd_list.tree.set_wave(tvs.wave); // wave
     // The shadow passes take the same wind: a crown's shadow is the crown's, not a stiff copy.
     cmd_list.tree.set_wind(tvs.wind); // wind
@@ -472,7 +447,7 @@ void FTreeVisual::SetupInstancedGlobals(CBackend& cmd_list)
 {
     FTreeVisual_frame& frame = GetTreeVisualFrame();
     FTreeVisual_setup& tvs = frame.current;
-    cmd_list.tree.set_consts(tvs.scale, tvs.scale, 0, 0);
+    cmd_list.tree.set_consts(tree_scale, tree_scale, 0, 0);
     cmd_list.tree.set_wave(tvs.wave);
     cmd_list.tree.set_wind(tvs.wind);
     cmd_list.tree.set_wave_prev(frame.previous.wave);

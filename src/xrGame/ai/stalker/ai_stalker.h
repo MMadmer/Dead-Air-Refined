@@ -107,7 +107,6 @@ private:
     float m_disp_stand_crouch_zoom;
 
 private:
-    float m_power_fx_factor;
 
 private:
     float m_fRankDisperison;
@@ -386,7 +385,6 @@ public:
     IC bool group_behaviour() const;
     virtual void update_range_fov(float& new_range, float& new_fov, float start_range, float start_fov);
     void update_object_handler();
-    bool mt_object_handler_update_allowed() const;
     bool zoom_state() const;
     void react_on_grenades();
     void react_on_member_death();

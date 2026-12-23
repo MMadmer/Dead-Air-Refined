@@ -68,6 +68,8 @@ void CDamageManager::init_bones(LPCSTR section, CInifile const* ini)
         bone_instance.set_param(0, m_default_hit_factor);
         bone_instance.set_param(1, 1.f);
         bone_instance.set_param(2, m_default_wound_factor);
+        // No factor of its own for an aimed bullet: HitScale takes the first one.
+        bone_instance.set_param(3, 0.f);
     }
 }
 void CDamageManager::load_section(LPCSTR section, CInifile const* ini)

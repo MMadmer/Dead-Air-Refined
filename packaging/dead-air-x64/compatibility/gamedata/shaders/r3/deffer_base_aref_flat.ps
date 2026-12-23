@@ -23,11 +23,7 @@ float4 	main	( p_flat I ) : SV_Target
 
 #else	//	ATOC
 
-#ifdef	MSAA_ALPHATEST_DX10_1_ATOC
 f_deffer 	main	( p_flat I, float4 pos2d : SV_Position )
-#else	//	MSAA_ALPHATEST_DX10_1_ATOC
-f_deffer 	main	( p_flat I )
-#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
 {
   f_deffer	O;
 
@@ -110,7 +106,7 @@ f_deffer 	main	( p_flat I )
   float4 Ne     = float4	(normalize((float3)I.N.xyz), 					h*H_GRASS			);
   float gloss	= def_gloss;
 #ifdef DA_MODEL_WET
-  da_wet_model( I.bind, I.position.xyz, da_porosity( ms ), D.rgb, gloss, Ne.xyz );
+  da_wet_model( I.bind, I.position.xyz, pos2d.z, da_porosity( ms ), D.rgb, gloss, Ne.xyz );
 #endif
 #if !( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1) )
   O				= pack_gbuffer(

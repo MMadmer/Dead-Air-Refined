@@ -3,9 +3,10 @@
 #include "UIFrameWindow.h"
 
 #include "Static/UIStatic.h"
+#include "UIQuads.h"
 #include "XML/UITextureMaster.h"
 
-void draw_rect(Fvector2 LTp, Fvector2 RBp, Fvector2 LTt, Fvector2 RBt, u32 clr, Fvector2 const& ts);
+void draw_rect(UIQuads& quads, Fvector2 LTp, Fvector2 RBp, Fvector2 LTt, Fvector2 RBt, u32 clr, Fvector2 const& ts);
 
 CUIFrameWindow::CUIFrameWindow(pcstr window_name)
     : CUIWindow(window_name),
@@ -177,8 +178,6 @@ CUIStatic* CUIFrameWindow::GetTitleText(bool create_on_demand /*= false*/)
 
 void CUIFrameWindow::DrawElements()
 {
-    GEnv.UIRender->SetShader(*m_shader);
-
     Fvector2 ts{};
     m_shader->GetBaseTextureResolution(ts);
 
@@ -188,48 +187,34 @@ void CUIFrameWindow::DrawElements()
     UI().ClientToScreenScaled(rect.rb);
 
     Fvector2 back_len = {0.0f, 0.0f};
-    u32 rect_count = 4; // lt+rt+lb+rb
     back_len.x = rect.width() - m_tex_rect[fmLT].width() - m_tex_rect[fmRT].width();
     back_len.y = rect.height() - m_tex_rect[fmLT].height() - m_tex_rect[fmRB].height();
     back_len.x = _max(back_len.x, 0.f);
     back_len.y = _max(back_len.y, 0.f);
 
-    if (back_len.x > 0.0f) // top+bottom
-        rect_count += 2 * iCeil(back_len.x / m_tex_rect[fmT].width());
-
-    if (back_len.y > 0.0f) // left+right
-        rect_count += 2 * iCeil(back_len.y / m_tex_rect[fmL].height());
-
-    if (back_len.x > 0.0f && back_len.y > 0.0f) // back
-        rect_count += iCeil(back_len.x / m_tex_rect[fmBK].width()) *
-            iCeil(back_len.y / m_tex_rect[fmBK].height());
-
-    rect_count *= 6;
-
-    GEnv.UIRender->StartPrimitive(rect_count, IUIRender::ptTriList, UI().m_currentPointType);
-
+    UIQuads quads;
     Fvector2 LTt, RBt;
     Fvector2 LTp, RBp;
 
     Frect tmp = rect;
     get_points(tmp, fmLT, LTp, RBp, LTt, RBt);
-    draw_rect(LTp, RBp, LTt, RBt, m_texture_color, ts);
+    draw_rect(quads, LTp, RBp, LTt, RBt, m_texture_color, ts);
 
     tmp.lt.x = rect.lt.x;
     tmp.lt.y = rect.rb.y - m_tex_rect[fmLB].height();
     get_points(tmp, fmLB, LTp, RBp, LTt, RBt);
-    draw_rect(LTp, RBp, LTt, RBt, m_texture_color, ts);
+    draw_rect(quads, LTp, RBp, LTt, RBt, m_texture_color, ts);
 
     tmp.lt.x = rect.rb.x - m_tex_rect[fmRT].width();
     tmp.lt.y = rect.lt.y;
     ;
     get_points(tmp, fmRT, LTp, RBp, LTt, RBt);
-    draw_rect(LTp, RBp, LTt, RBt, m_texture_color, ts);
+    draw_rect(quads, LTp, RBp, LTt, RBt, m_texture_color, ts);
 
     tmp.lt.x = rect.rb.x - m_tex_rect[fmRB].width();
     tmp.lt.y = rect.rb.y - m_tex_rect[fmRB].height();
     get_points(tmp, fmRB, LTp, RBp, LTt, RBt);
-    draw_rect(LTp, RBp, LTt, RBt, m_texture_color, ts);
+    draw_rect(quads, LTp, RBp, LTt, RBt, m_texture_color, ts);
 
     if (back_len.x > 0.0f)
     {
@@ -237,13 +222,13 @@ void CUIFrameWindow::DrawElements()
         tmp.lt.x += m_tex_rect[fmLT].width();
         tmp.rb.x = rect.rb.x - m_tex_rect[fmRT].width();
         tmp.rb.y = rect.lt.y + m_tex_rect[fmT].height();
-        draw_tile_line(tmp, fmT, true, ts);
+        draw_tile_line(quads, tmp, fmT, true, ts);
 
         tmp.lt.x = rect.lt.x + m_tex_rect[fmLT].width();
         tmp.lt.y = rect.rb.y - m_tex_rect[fmB].height();
         tmp.rb.x = rect.rb.x - m_tex_rect[fmRT].width();
         tmp.rb.y = rect.rb.y;
-        draw_tile_line(tmp, fmB, true, ts);
+        draw_tile_line(quads, tmp, fmB, true, ts);
     }
 
     if (back_len.y > 0.0f)
@@ -252,14 +237,14 @@ void CUIFrameWindow::DrawElements()
         tmp.lt.y += m_tex_rect[fmLT].height();
         tmp.rb.x = rect.lt.x + m_tex_rect[fmL].width();
         tmp.rb.y = rect.rb.y - m_tex_rect[fmLB].height();
-        draw_tile_line(tmp, fmL, false, ts);
+        draw_tile_line(quads, tmp, fmL, false, ts);
 
         tmp.lt.x = rect.rb.x - m_tex_rect[fmR].width();
         tmp.lt.y = rect.lt.y + m_tex_rect[fmRT].height();
         ;
         tmp.rb.x = rect.rb.x;
         tmp.rb.y = rect.rb.y - m_tex_rect[fmRB].height();
-        draw_tile_line(tmp, fmR, false, ts);
+        draw_tile_line(quads, tmp, fmR, false, ts);
     }
 
     if (back_len.x > 0.0f && back_len.y > 0.0f)
@@ -268,10 +253,10 @@ void CUIFrameWindow::DrawElements()
         tmp.lt.y = rect.lt.y + m_tex_rect[fmLT].height();
         tmp.rb.x = rect.rb.x - m_tex_rect[fmRB].width();
         tmp.rb.y = rect.rb.y - m_tex_rect[fmRB].height();
-        draw_tile_rect(tmp, fmBK, ts);
+        draw_tile_rect(quads, tmp, fmBK, ts);
     }
 
-    GEnv.UIRender->FlushPrimitive();
+    quads.Draw(m_shader, UI().m_currentPointType);
 }
 
 bool CUIFrameWindow::get_points(Frect const& r, int i, Fvector2& LTp, Fvector2& RBp, Fvector2& LTt, Fvector2& RBt)
@@ -300,7 +285,7 @@ bool CUIFrameWindow::get_points(Frect const& r, int i, Fvector2& LTp, Fvector2& 
     return true;
 }
 
-void CUIFrameWindow::draw_tile_line(Frect rect, int i, bool b_horz, Fvector2 const& ts)
+void CUIFrameWindow::draw_tile_line(UIQuads& quads, Frect rect, int i, bool b_horz, Fvector2 const& ts)
 {
     Fvector2 LTt, RBt;
     Fvector2 LTp, RBp;
@@ -311,7 +296,7 @@ void CUIFrameWindow::draw_tile_line(Frect rect, int i, bool b_horz, Fvector2 con
         {
             get_points(rect, i, LTp, RBp, LTt, RBt);
             rect.lt.x = RBp.x;
-            draw_rect(LTp, RBp, LTt, RBt, m_texture_color, ts);
+            draw_rect(quads, LTp, RBp, LTt, RBt, m_texture_color, ts);
         }
     }
     else
@@ -320,17 +305,17 @@ void CUIFrameWindow::draw_tile_line(Frect rect, int i, bool b_horz, Fvector2 con
         {
             get_points(rect, i, LTp, RBp, LTt, RBt);
             rect.lt.y = RBp.y;
-            draw_rect(LTp, RBp, LTt, RBt, m_texture_color, ts);
+            draw_rect(quads, LTp, RBp, LTt, RBt, m_texture_color, ts);
         }
     }
 }
 
-void CUIFrameWindow::draw_tile_rect(Frect rect, int i, Fvector2 const& ts)
+void CUIFrameWindow::draw_tile_rect(UIQuads& quads, Frect rect, int i, Fvector2 const& ts)
 {
     Frect tmp = rect;
     while (rect.lt.x + EPS_L < rect.rb.x)
     {
-        draw_tile_line(rect, i, false, ts);
+        draw_tile_line(quads, rect, i, false, ts);
         rect.lt.x += m_tex_rect[i].width();
         rect.lt.x = _min(rect.lt.x, tmp.rb.x);
     }

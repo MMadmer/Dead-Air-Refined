@@ -14,7 +14,7 @@ void CWeaponCustomPistol::switch2_Fire()
 
 void CWeaponCustomPistol::FireEnd()
 {
-    if (fShotTimeCounter <= 0)
+    if (m_fire_clock.due())
     {
         SetPending(false);
         inherited::FireEnd();

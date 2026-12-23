@@ -15,7 +15,10 @@ public:
     void feel_touch_new(IGameObject* O) override;
     void UpdateWorkload(u32 dt) override; // related to fast-mode optimizations
     bool feel_touch_contact(IGameObject* O) override;
-    float nearest_shape_radius(SZoneObjectInfo* O);
+
+    // The share of the zone's power at a point: of its bounding sphere, and in a zone of several shapes of the
+    // nearest one.
+    float PowerAt(const Fvector& point);
 
 protected:
     bool BlowoutState() override;

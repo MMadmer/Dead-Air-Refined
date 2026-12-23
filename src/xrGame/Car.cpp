@@ -72,7 +72,7 @@ CCar::CCar()
     m_car_sound = xr_new<SCarSound>(this);
 
     //у машины слотов в инвентаре нет
-    inventory = xr_new<CInventory>();
+    inventory = xr_new<CInventory>(*this);
     inventory->SetSlotsUseful(false);
     m_doors_torque_factor = 2.f;
     m_power_increment_factor = 0.5f;
@@ -146,7 +146,12 @@ void CCar::Load(LPCSTR section)
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
         self->GetSpatialData().type |= STYPE_VISIBLEFORAI;
+
+    if (pSettings->line_exist(section, "inv_max_weight"))
+        inventory->SetMaxWeight(pSettings->r_float(section, "inv_max_weight"));
 }
+
+float CCar::MaxCarryWeight() const { return inventory->GetMaxWeight(); }
 
 bool CCar::net_Spawn(CSE_Abstract* DC)
 {
@@ -233,6 +238,7 @@ void CCar::net_Destroy()
         xr_delete(m_pPhysicsShell);
     }
     CHolderCustom::detach_Actor();
+    inventory->Clear();
     ClearExhausts();
     m_wheels_map.clear();
     m_steering_wheels.clear();
@@ -1493,19 +1499,20 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
     u16 id;
     switch (type)
     {
+    case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
         P.r_u16(id);
         IGameObject* O = Level().Objects.net_Find(id);
-        if (GetInventory()->CanTakeItem(smart_cast<CInventoryItem*>(O)))
+        if (!O)
+            break;
+        if (CInventoryItem* item = smart_cast<CInventoryItem*>(O); item && GetInventory()->CanTakeItem(item))
         {
             O->H_SetParent(this);
             GetInventory()->Take(smart_cast<CGameObject*>(O), false, false);
         }
         else
         {
-            if (!O || !O->H_Parent() || (this != O->H_Parent()))
-                return;
             NET_Packet P2;
             u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
             P2.w_u16(u16(O->ID()));
@@ -1513,14 +1520,18 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
         }
     }
     break;
+    case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
         P.r_u16(id);
         IGameObject* O = Level().Objects.net_Find(id);
+        if (!O)
+            break;
 
-        bool just_before_destroy = !P.r_eof() && P.r_u8();
+        const bool just_before_destroy = !P.r_eof() && P.r_u8();
+        const bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
         O->SetTmpPreDestroy(just_before_destroy);
-        GetInventory()->DropItem(smart_cast<CGameObject*>(O), just_before_destroy, just_before_destroy);
+        GetInventory()->DropItem(smart_cast<CGameObject*>(O), just_before_destroy, dont_create_shell);
     }
     break;
     }
@@ -1702,6 +1713,7 @@ void CCar::net_Relcase(IGameObject* O)
 {
     CExplosive::net_Relcase(O);
     inherited::net_Relcase(O);
+    inventory->net_Relcase(O);
     if (m_memory)
         m_memory->remove_links(O);
 }

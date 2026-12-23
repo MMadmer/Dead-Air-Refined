@@ -9,7 +9,9 @@
 #pragma once
 
 #include "movement_manager.h"
+#include "frame_systems.h"
 #include "detail_path_manager.h"
+#include "ai_trace.h"
 
 class CDetailPathBuilder
 {
@@ -40,8 +42,7 @@ public:
     void register_to_process()
     {
         m_object->m_wait_for_distributed_computation = true;
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CDetailPathBuilder::process>(this), &m_object->object());
+        GameFrame::creatures.add<&CDetailPathBuilder::process>(this, &m_object->object());
     }
 
     void process_impl(bool separate_computing = true)
@@ -51,6 +52,8 @@ public:
 
         m_object->detail().build_path(*m_level_path, m_path_vertex_index);
 
+        AiTrace::put(AiTrace::Event::PathBuilt, m_object->object().ID(), m_level_path->back(),
+            u32(m_object->detail().path().size()), m_object->detail().failed(), 1);
         m_object->on_build_path();
 
         if (m_object->detail().failed())
@@ -65,6 +68,6 @@ public:
         if (m_object->m_wait_for_distributed_computation)
             m_object->m_wait_for_distributed_computation = false;
 
-        Device.remove_from_seq_parallel(MakeDelegate<&CDetailPathBuilder::process>(this));
+        GameFrame::creatures.cancel<&CDetailPathBuilder::process>(this);
     }
 };

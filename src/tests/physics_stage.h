@@ -95,6 +95,7 @@ public:
 private:
     std::unique_ptr<CInifile> m_user_data;
     u64 m_visible{};
+    u32 m_visible_stamp{1};
     u16 m_root{};
     Fbox m_box{};
 
@@ -125,7 +126,8 @@ public:
     BOOL LL_GetBoneVisible(u16 id) override { return m_visible >> id & 1; }
     void LL_SetBoneVisible(u16 id, BOOL visible, BOOL recursive) override;
     u64 LL_GetBonesVisible() override { return m_visible; }
-    void LL_SetBonesVisible(u64 mask) override { m_visible = mask; }
+    void LL_SetBonesVisible(u64 mask) override { m_visible = mask, ++m_visible_stamp; }
+    u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void LL_AddTransformToBone(KinematicsABT::additional_bone_transform&) override {}
     void LL_ClearAdditionalTransform(u16) override {}
     void CalculateBones(BOOL) override {}
@@ -269,7 +271,7 @@ private:
     std::vector<const CPhysicsShell*> m_shells;
     std::vector<const Walker*> m_walkers;
     u64 m_trace{0xcbf29ce484222325ull};
-    ISpatial_DB m_objects{"stage"};
+    SpatialIndex m_objects{"Stage objects"};
     CObjectSpace m_space{&m_objects};
 };
 } // namespace physics_stage

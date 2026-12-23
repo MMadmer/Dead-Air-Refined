@@ -9,8 +9,10 @@
 #pragma once
 
 #include "movement_manager.h"
+#include "frame_systems.h"
 #include "level_path_manager.h"
 #include "detail_path_builder.h"
+#include "ai_trace.h"
 
 class CLevelPathBuilder : public CDetailPathBuilder
 {
@@ -82,21 +84,20 @@ public:
     {
         // resting after sustained failures: skip without arming the wait flag, so
         // update_path() keeps polling and the attempt resumes once the rest expires
-        if (fail_backoff_active())
+        if (fail_backoff_active() || Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
             return;
 
         m_object->m_wait_for_distributed_computation = true;
-        if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
-            return;
-
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CLevelPathBuilder::process>(this), &m_object->object());
+        AiTrace::put(AiTrace::Event::PathAsked, m_object->object().ID(), m_start_vertex_id, m_dest_vertex_id);
+        GameFrame::creatures.add<&CLevelPathBuilder::process>(this, &m_object->object());
     }
 
     void process_impl()
     {
         m_object->m_wait_for_distributed_computation = false;
         m_object->level_path().build_path(m_start_vertex_id, m_dest_vertex_id);
+        AiTrace::put(AiTrace::Event::PathBuilt, m_object->object().ID(), m_dest_vertex_id,
+            u32(m_object->level_path().path().size()), m_object->level_path().failed());
 
         if (m_object->level_path().failed())
         {
@@ -132,7 +133,11 @@ public:
     void process()
     {
         if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
+        {
+            // Another search failed since this one was asked for: update_path() asks again after the rest.
+            m_object->m_wait_for_distributed_computation = false;
             return;
+        }
 
         m_object->build_level_path();
     }
@@ -146,6 +151,6 @@ public:
         m_consecutive_fails = 0;
         m_fail_backoff_end = 0;
 
-        Device.remove_from_seq_parallel(MakeDelegate<&CLevelPathBuilder::process>(this));
+        GameFrame::creatures.cancel<&CLevelPathBuilder::process>(this);
     }
 };

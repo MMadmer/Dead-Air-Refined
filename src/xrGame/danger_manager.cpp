@@ -17,6 +17,7 @@
 #include "Common/object_broker.h"
 #include "ai/stalker/ai_stalker.h"
 #include "da_ai_knowledge.h"
+#include "ai_trace.h"
 
 struct CDangerPredicate
 {
@@ -100,6 +101,12 @@ void CDangerManager::update()
             result = value;
             m_selected = &*I;
         }
+    }
+    if (m_selected && AiTrace::tracing())
+    {
+        const CGameObject* source = m_selected->object();
+        AiTrace::put(AiTrace::Event::Danger, m_object->ID(), m_selected->type(),
+            source ? source->ID() : AiTrace::none, m_selected->time());
     }
 
     STOP_PROFILE

@@ -22,7 +22,7 @@
 #include "Inventory.h"
 #include "Weapon.h"
 #include "Hit.h"
-#include "xrScriptEngine/script_engine.hpp"
+#include "xrScriptEngine/script_function.hpp"
 
 namespace DaAi::Comms
 {
@@ -1502,8 +1502,8 @@ void dispatch_script_reports()
     ScopedTimer timer(Stat::p_comms_us);
     // The script may deliver nothing itself, but a report queued while it runs waits for the next frame.
     g_script_batch.swap(g_script_reports);
-    luabind::functor<void> callback;
-    if (!g_report_missing && !GEnv.ScriptEngine->functor("dead_air_x64_ai.on_ai_report", callback))
+    static CScriptFunction<void> callback("dead_air_x64_ai.on_ai_report");
+    if (!g_report_missing && !callback.find())
         g_report_missing = true;
 
     const auto live = [](u16 id) {

@@ -23,6 +23,7 @@
 #include "inventory_upgrade_manager.h"
 #include "Level.h"
 #include "save_extension_gameplay.h"
+#include "ai_trace.h"
 
 #ifdef DEBUG
 #include "alife_simulator_base_inline.h"
@@ -46,7 +47,8 @@ CALifeSimulatorBase::CALifeSimulatorBase(xrServer* server, LPCSTR section)
     m_registry_container = nullptr;
     m_upgrade_manager = nullptr;
 
-    random().seed(u32(CPU::QPC() & 0xffffffff));
+    AiTrace::on_world();
+    random().seed(AiTrace::seed());
     m_can_register_objects = true;
 }
 
@@ -290,6 +292,7 @@ void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
             smart_cast<void*>(abstract));
     }
 #endif
+    AiTrace::put(AiTrace::Event::ALifeRelease, abstract->ID);
     CSE_ALifeDynamicObject* object = objects().object(abstract->ID);
     VERIFY(object);
 

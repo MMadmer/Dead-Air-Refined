@@ -11,7 +11,7 @@ public:
     void Copy(IUISequenceVideoItem& _in) override;
 
     bool HasTexture() override { return !!m_texture; }
-    void CaptureTexture() override;
+    void CaptureTexture(IUIShader& shader) override;
     void ResetTexture() override { m_texture = nullptr; }
     BOOL video_IsPlaying() override { return m_texture->video_IsPlaying(); }
     void video_Sync(u32 _time) override { m_texture->video_Sync(_time); }

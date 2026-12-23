@@ -184,7 +184,7 @@ void CResourceManager::DeleteGeom(const SGeometry* Geom)
     Msg("! ERROR: Failed to find compiled geometry-declaration");
 }
 
-CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
+CTexture* CResourceManager::_CreateTexture(LPCSTR _Name, bool load)
 {
     // DBG_VerifyTextures	();
     if (!_Name || !_Name[0])
@@ -213,7 +213,7 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
     m_textures.emplace(T->set_name(Name), T);
     texture_residency::mark_requested(T);
     T->Preload();
-    if (Device.b_is_Ready && !bDeferredLoad)
+    if (load && Device.b_is_Ready && !bDeferredLoad)
         T->Load();
     return T;
 }

@@ -62,7 +62,17 @@ something 2% faster. Before a single optimization lands:
   the equivalence check: it must not move).
 - `dar_bench_path` - runs a fixed set of level-graph searches between seeded
   vertex pairs and reports time, nodes expanded and path lengths (again, the
-  expansion count and path length are the equivalence check).
+  expansion count and path length are the equivalence check). A second line,
+  `far searches`, is what the first one cannot show because it cuts a search at
+  4096 visited nodes: ways of 80 to 600 m under the game's own limit, with
+  percentiles and how many were given up at the limit.
+- `dar_path_log` - takes down every search for a creature's path (start, goal,
+  the nodes closed to it, a hash of the answer, visited nodes, microseconds) until
+  it is given again or the level ends, and saves them to
+  `appdata\logs\path_queries_<level>.bin`, saying how many found no path and how
+  many of those gave up at the limit. `GrizzlyTests --game <folder> --path-log
+  <file> nav_bench.replay` asks them again on one thread and on all of them: the
+  same answers, and what they cost.
 - Both are deterministic given the same level and seed, print one machine-
   readable line each, and exist only to be run from the QA rig.
 - `tools/qa/optimization/Run-OptBench.ps1` boots the rig on a save, runs both,
@@ -593,7 +603,7 @@ old and new builds alternated on one save measure the same (50.17 against 50.19 
 - **The grass's compute groups** and **the ray tracing's moving objects** are built on workers from `Calculate`.
 - **The main view's moving objects** record on deferred contexts from 64 draws up, split by object (a model's parts
   share its previous pose). Under that the lists cost more than they save: 30 draws took the game thread 0.4 ms instead
-  of 0.2 ms. Particles and software skinning stay on the immediate context, they map the shared vertex stream.
+  of 0.2 ms. Particles stay on the immediate context, they map the shared vertex stream.
   `r__mt_dynamic 0` is the switch. The context pool grew to twelve for it.
 - **The task manager** wakes a worker only when one sleeps (`SetEvent` was a system call per task) and pauses in its
   spin.

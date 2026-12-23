@@ -13,7 +13,7 @@
 
 extern CPHWorld* ph_world;
 
-CPHObject::CPHObject()
+CPHObject::CPHObject() : SpatialBase(physics_bodies())
 {
     m_flags.flags = 0;
     spatial.type |= STYPE_PHYSIC;
@@ -102,8 +102,7 @@ void CPHObject::Collide()
             if (magnitude < EPS)
                 continue;
             dir.mul(1.f / magnitude);
-            ph_world->SpatialSpace().q_ray(
-                ph_world->r_spatial, 0, STYPE_PHYSIC, *from, dir, magnitude); //|ISpatial_DB::O_ONLYFIRST
+            physics_bodies().q_ray(ph_world->r_spatial, STYPE_PHYSIC, *from, dir, magnitude);
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawRayMotions))
             {
@@ -137,7 +136,7 @@ void CPHObject::Collide()
 }
 void CPHObject::CollideDynamics()
 {
-    ph_world->SpatialSpace().q_box(ph_world->r_spatial, 0, STYPE_PHYSIC, spatial.sphere.P, AABB);
+    physics_bodies().q_box(ph_world->r_spatial, STYPE_PHYSIC, spatial.sphere.P, AABB);
     qResultVec& result = ph_world->r_spatial;
     auto i = result.begin(), e = result.end();
     for (; i != e; ++i)
@@ -232,11 +231,7 @@ void CPHObject::spatial_register()
 }
 
 void CPHObject::collision_disable() { SpatialBase::spatial_unregister(); }
-void CPHObject::collision_enable()
-{
-    spatial.space = &ph_world->SpatialSpace();
-    SpatialBase::spatial_register();
-}
+void CPHObject::collision_enable() { SpatialBase::spatial_register(); }
 void CPHObject::Freeze()
 {
     if (!m_flags.test(st_activated))

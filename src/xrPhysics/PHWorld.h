@@ -19,6 +19,9 @@ struct SPHNetState;
 class CPHSynchronize;
 using V_PH_WORLD_STATE = xr_vector<std::pair<CPHSynchronize*, SPHNetState>>;
 
+// Where the bodies are.
+SpatialIndex& physics_bodies();
+
 class CPHMesh
 {
     dGeomID Geom;
@@ -36,12 +39,7 @@ public:
 class CObjectSpace;
 class CObjectList;
 class CPHWorld final : public IPHWorld,
-                       public pureFrame,
                        private Noncopyable
-#ifdef DEBUG
-                       ,
-                       public pureRender
-#endif
 {
 private:
     PHWorldStatistics stats;
@@ -65,7 +63,6 @@ private:
     CPHCommander* m_commander;
     CObjectSpace* m_object_space;
     CObjectList* m_level_objects;
-    ISpatial_DB m_spatial_space{"Spatial phys"};
 
 public:
     xr_vector<ISpatial*> r_spatial;
@@ -93,7 +90,7 @@ public:
     CPHWorld();
 
     IC bool Exist() { return b_exist; }
-    void Create(bool mt, CObjectSpace* os, CObjectList* lo);
+    void Create(CObjectSpace* os, CObjectList* lo);
     void SetGravity(float g) override;
     IC float Gravity() override { return m_gravity; }
     void AddObject(CPHObject* object);
@@ -134,7 +131,6 @@ public:
         VERIFY(m_object_space);
         return *m_object_space;
     }
-    ISpatial_DB& SpatialSpace() { return m_spatial_space; }
     CObjectList& LevelObjects()
     {
         VERIFY(m_level_objects);

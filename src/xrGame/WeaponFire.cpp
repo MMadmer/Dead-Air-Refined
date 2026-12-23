@@ -15,38 +15,6 @@
 
 #define FLAME_TIME 0.05f
 
-float _nrand(float sigma)
-{
-#define ONE_OVER_SIGMA_EXP (1.0f / 0.7975f)
-
-    if (sigma == 0)
-        return 0;
-
-    float y;
-    do
-    {
-        y = -logf(Random.randF());
-    } while (Random.randF() > expf(-_sqr(y - 1.0f) * 0.5f));
-    if (rand() & 0x1)
-        return y * sigma * ONE_OVER_SIGMA_EXP;
-    else
-        return -y * sigma * ONE_OVER_SIGMA_EXP;
-}
-
-void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion)
-{
-    float sigma = dispersion / 3.f;
-    float alpha = clampr(_nrand(sigma), -dispersion, dispersion);
-    float theta = Random.randF(0, PI);
-    float r = tan(alpha);
-    Fvector U, V, T;
-    Fvector::generate_orthonormal_basis(src_dir, U, V);
-    U.mul(r * _sin(theta));
-    V.mul(r * _cos(theta));
-    T.add(U, V);
-    tgt_dir.add(src_dir, T).normalize();
-}
-
 // Upgrade deltas are summed straight onto the base value, and several stock reliability
 // trees (SKS, G43, M249) add up past zero. A negative wear per shot repairs the weapon as
 // it fires and collapses the fault divisors in TryAddConditionFailure to one, which is a
@@ -77,19 +45,7 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
         0.1f * static_cast<float>((condition_type & (1u << 13)) != 0);
     ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair * fault_wear_multiplier);
 
-    float fire_disp = 0.f;
-    CActor* tmp_actor = nullptr;
-    if (fsimilar(fire_disp, 0.f))
-    {
-        if (H_Parent() && (H_Parent() == tmp_actor))
-        {
-            fire_disp = tmp_actor->GetFireDispertion();
-        }
-        else
-        {
-            fire_disp = GetFireDispersion(true);
-        }
-    }
+    const float fire_disp = GetFireDispersion(true);
 
     //выстерлить пулю (с учетом возможной стрельбы дробью)
     for (int i = 0; i < l_cartridge.param_s.buckShot; ++i)
@@ -105,6 +61,7 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
     // Ammo
     m_magazine.pop_back();
     --iAmmoElapsed;
+    WeightChanged();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 }

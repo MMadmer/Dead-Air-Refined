@@ -5,28 +5,34 @@
 // The world cache of the traced light (raytracing.md 3.15): the bounced light the global illumination found at the surfaces the
 // screen showed, kept by world position and facing, for the rays' hits - a hit adds the light the cache holds there to
 // what lights it, and the light bounces again, off screen and behind the camera too. A hashed grid of cells whose size
-// grows with the distance to the camera; a key has two cells (its own and the one beside it), a cell holds the last
-// sample a pixel wrote this frame and the light resolved over the frames (rt_gi_cache.hlsl). No atomics: pixels of one
-// key write in turn, the last one wins, the resolve averages over the frames. A key keeps its cell while it is written:
-// another key takes only a free cell or one unwritten for RT_CACHE_STALE frames, else writes nothing (the reader checks
-// the key).
+// grows with the distance to the camera; a key has two cells, its own and the one beside it.
 //
-// The includer binds the cache as the pass's raw output (its address in the push constants).
+// The pixels of a frame add their light to their key's cell in integers, and the resolve (rt_gi_cache.hlsl) blends the mean
+// into the light the cell holds over the frames. A cell belongs to one key a frame: the first pixel takes it by a
+// compare-exchange, and what it answers is final, so every pixel of a key ends in the same cell. A key keeps its cell while
+// it is written: another key takes only a free cell or one unwritten for RT_CACHE_STALE frames.
+//
+// The includer binds the cache as the pass's raw output (its address in the push constants) to read it; a pass that adds to
+// it defines RT_CACHE_OUTPUT, the register the cache is bound to as well.
 
 #include "rt_common.hlsli"
 
 uint4 rt_cache_load( uint offset ) { return vk::RawBufferLoad<uint4>( rt_addresses.raw_output + offset, 16 ); }
 void rt_cache_store( uint offset, uint4 v ) { vk::RawBufferStore<uint4>( rt_addresses.raw_output + offset, v, 16 ); }
 
-// Cells (a power of two; kRtGiCacheCells), bytes a cell: the last sample (its key, rg, b | written), then the resolved
-// light (rg, b | valid | age << 17, its key).
+// Cells (a power of two; kRtGiCacheCells), bytes a cell: the key the frame's pixels took it for (0: none), the sums of
+// their light (r, g, b); then the resolved light (rg, b | valid | age << 17, its key) and how many pixels the sums hold.
 #define RT_CACHE_CELLS		( 1u << 19 )
 #define RT_CACHE_STRIDE		32u
-// The last sample was written this frame; the resolved light holds a value (rt_gi_cache.hlsl).
-#define RT_CACHE_WRITTEN	0x10000u
+// The resolved light holds a value (rt_gi_cache.hlsl).
 #define RT_CACHE_VALID		0x10000u
 // Frames a cell stays its key's without a sample before another key may take it.
 #define RT_CACHE_STALE		60u
+// The pixels a surface filling a cell adds in a frame at most, on average; a unit of light in the sums and the most one
+// pixel brings: four times as many pixels still fit 32 bits.
+#define RT_CACHE_SAMPLES	64.0f
+#define RT_CACHE_UNIT		65536.0f
+#define RT_CACHE_LIGHT_MAX	255.0f
 
 uint rt_cache_hash( uint x )
 {
@@ -36,13 +42,21 @@ uint rt_cache_hash( uint x )
 	return ( w >> 22u ) ^ w;
 }
 
-// The key of the cell a surface point falls in, never 0 (an empty cell): its position on a grid of the distance's
-// level (25 cm within 16 m of the camera, doubling with every doubling of the distance), the axis its normal faces most.
-uint rt_cache_key( float3 p, float3 n, float3 camera )
+// The cells' level at a point: their size is 25 cm within 16 m of the camera and doubles with every doubling of the distance.
+uint rt_cache_level( float3 p, float3 camera )
 {
 	const float d = max( length( p - camera ), 1.0f );
-	const uint level = min( uint( max( floor( log2( d / 16.0f ) ) + 1.0f, 0.0f ) ), 7u );
-	const float size = 0.25f * float( 1u << level );
+	return min( uint( max( floor( log2( d / 16.0f ) ) + 1.0f, 0.0f ) ), 7u );
+}
+
+float rt_cache_size( uint level ) { return 0.25f * float( 1u << level ); }
+
+// The key of the cell a surface point falls in, never 0 (an empty cell): its position on the grid of its level, the axis
+// its normal faces most.
+uint rt_cache_key( float3 p, float3 n, float3 camera )
+{
+	const uint level = rt_cache_level( p, camera );
+	const float size = rt_cache_size( level );
 	const float3 a = abs( n );
 	const uint facing = a.x >= a.y && a.x >= a.z ? ( n.x >= 0.0f ? 0u : 1u ) :
 		( a.y >= a.z ? ( n.y >= 0.0f ? 2u : 3u ) : ( n.z >= 0.0f ? 4u : 5u ) );
@@ -74,28 +88,42 @@ float4 rt_cache_read( float3 p, float3 n, float3 camera )
 	return float4( f16tof32( r.x ), f16tof32( r.x >> 16 ), f16tof32( r.y ), 1.0f );
 }
 
+#ifdef RT_CACHE_OUTPUT
+RWByteAddressBuffer	rt_cache_cells	: register( RT_CACHE_OUTPUT );
+
 // A cell another key may take: free, or unwritten for RT_CACHE_STALE frames.
 bool rt_cache_free( uint4 resolved ) { return !( resolved.y & RT_CACHE_VALID ) || ( resolved.y >> 17 ) > RT_CACHE_STALE; }
 
-// This pixel's light as its key's sample of the frame: in the key's own cell, else a free one of its two, else nowhere.
-void rt_cache_write( float3 p, float3 n, float3 camera, float3 light )
+// The cell is this frame's of the key.
+bool rt_cache_claim( uint offset, uint key )
+{
+	uint owner;
+	rt_cache_cells.InterlockedCompareExchange( offset, 0u, key, owner );
+	return owner == 0u || owner == key;
+}
+
+// The light of a pixel into its key's cell: the one that holds the key's light, else a free one of its two; a key that finds
+// neither adds nothing this frame. (The resolved halves do not change while the pixels add.)
+void rt_cache_add( float3 p, float3 n, float3 camera, float3 light )
 {
 	const uint key = rt_cache_key( p, n, camera );
-	const uint o0 = rt_cache_offset( key ), o1 = o0 ^ RT_CACHE_STRIDE;
-	const uint4 r0 = rt_cache_load( o0 + 16u ), r1 = rt_cache_load( o1 + 16u );
-	uint offset = 0xFFFFFFFFu;
-	[flatten] if ( r0.z == key )
-		offset = o0;
-	else if ( r1.z == key )
-		offset = o1;
-	else if ( rt_cache_free( r0 ) )
-		offset = o0;
-	else if ( rt_cache_free( r1 ) )
-		offset = o1;
-	[branch] if ( offset == 0xFFFFFFFFu )
-		return;
-	const float3 c = min( max( light, 0.0f ), 60000.0f );
-	rt_cache_store( offset, uint4( key, f32tof16( c.r ) | ( f32tof16( c.g ) << 16 ), f32tof16( c.b ) | RT_CACHE_WRITTEN, 0u ) );
+	const uint own = rt_cache_offset( key ), beside = own ^ RT_CACHE_STRIDE;
+	const uint4 r0 = rt_cache_cells.Load4( own + 16u ), r1 = rt_cache_cells.Load4( beside + 16u );
+	const bool first = r0.z == key || ( r1.z != key && rt_cache_free( r0 ) );
+	const bool second = r1.z == key || rt_cache_free( r1 );
+	uint offset = own;
+	[branch] if ( !first || !rt_cache_claim( own, key ) )
+	{
+		[branch] if ( !second || !rt_cache_claim( beside, key ) )
+			return;
+		offset = beside;
+	}
+	const uint3 c = uint3( min( max( light, 0.0f ), RT_CACHE_LIGHT_MAX ) * RT_CACHE_UNIT + 0.5f );
+	rt_cache_cells.InterlockedAdd( offset + 4u, c.r );
+	rt_cache_cells.InterlockedAdd( offset + 8u, c.g );
+	rt_cache_cells.InterlockedAdd( offset + 12u, c.b );
+	rt_cache_cells.InterlockedAdd( offset + 28u, 1u );
 }
+#endif
 
 #endif	//	rt_cache_hlsli_included

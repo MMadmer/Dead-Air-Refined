@@ -9,7 +9,7 @@
 // particle names are the game's own hit_fx set. Header-only, one lazily loaded copy shared by
 // the movement control, the step manager, the actor and the physics collision path.
 //
-// Everything here reads the baked water field on CEnvironment. A level without a field simply
+// Everything here reads the level's baked water field, env::frame().water. A level without a field simply
 // reports no depth, which degrades to the behaviour before this work rather than to nothing.
 
 #include "xrCore/xr_ini.h"
@@ -28,7 +28,7 @@ struct SDaWaterActorCfg
     float sprint_depth{0.45f}; // no sprinting deeper than this
     float jump_depth{0.80f}; // no jumping deeper than this
 
-    // ---- The pressure footprint of a moving leg (CEnvironment::water_wake). ----
+    // ---- The pressure footprint of a moving leg (env::Water::Wake). ----
     float wake_radius{0.10f}; // metres, the leg's own: the sim digs its Bernoulli trough here
     float wake_strength{1.f}; // scale on that trough
 
@@ -123,7 +123,7 @@ inline const SDaWaterActorCfg& da_water_actor_cfg()
 }
 
 // One splash per spot per quarter second. A body sliding into water fires a contact every
-// physics step and both feet land inside the same puddle; CEnvironment::water_hit folds its
+// physics step and both feet land inside the same puddle; env::Water::Ring folds its
 // rings exactly this way, and the particle has to be folded with them or a single entry
 // spawns a dozen systems.
 inline void da_water_splash(const Fvector& pos, const shared_str& ps_name)

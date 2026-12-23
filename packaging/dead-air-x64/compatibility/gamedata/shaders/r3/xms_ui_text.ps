@@ -1,0 +1,20 @@
+#pragma hlsl 2021
+// Text of the interface: a letter from the distances to its outline (xrEngine/Text/DistanceField.h), sharp at any
+// size. The middle one of the three colour channels keeps the corners; alpha is the distance to the whole outline.
+#include "common.h"
+
+static const float PAGE_SIDE = 1024.0; // texels, FontFaces.cpp
+static const float RANGE = 8.0;        // texels from nought to one, GlyphField::Range
+
+float4 main(p_TL I) : SV_Target
+{
+	float4 field = s_base.Sample(smp_rtlinear, I.Tex0);
+	float corners = max(min(field.r, field.g), min(max(field.r, field.g), field.b));
+
+	// the range in pixels of the screen; under two of them corners are finer than a pixel and only leave noise
+	float2 texels = fwidth(I.Tex0) * PAGE_SIDE;
+	float pixels = RANGE * 0.5 * (rcp(max(texels.x, 1e-4)) + rcp(max(texels.y, 1e-4)));
+	float distance_ = lerp(field.a, corners, saturate(pixels - 1.0));
+
+	return float4(I.Color.rgb, I.Color.a * saturate((distance_ - 0.5) * max(pixels, 1.0) + 0.5));
+}

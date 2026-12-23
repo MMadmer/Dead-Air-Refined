@@ -55,10 +55,7 @@ void CMonsterEnemyMemory::update()
         }
     }
 
-    // XXX: monster doesn't react to sounds when Actor doesn't see him
-    // and the distance to an Actor being calculated, instead of the actual enemy who made the sound
-    // Probably this was made for optimization or for immersiveness
-    // But this conflicts with the ALife idea
+    // An enemy is told by its dangerous sound when it is near and sees the monster.
     if (monster->SoundMemory.IsRememberSound())
     {
         SoundElem sound;
@@ -68,12 +65,13 @@ void CMonsterEnemyMemory::update()
         {
             if (CEntityAlive const* enemy = smart_cast<CEntityAlive const*>(sound.who))
             {
-                float const xz_dist = monster->Position().distance_to_xz(g_actor->Position());
-                float const y_dist = _abs(monster->Position().y - g_actor->Position().y);
+                float const xz_dist = monster->Position().distance_to_xz(enemy->Position());
+                float const y_dist = _abs(monster->Position().y - enemy->Position().y);
+                CVisualMemoryManager const* const enemy_sight = enemy->visual_memory();
 
                 if (monster->CCustomMonster::useful(&monster->memory().enemy(), enemy) && y_dist < 10 &&
-                    xz_dist < monster->get_feel_enemy_who_made_sound_max_distance() &&
-                    g_actor->memory().visual().visible_now(monster))
+                    xz_dist < monster->get_feel_enemy_who_made_sound_max_distance() && enemy_sight &&
+                    enemy_sight->visible_now(monster))
                 {
                     add_enemy(enemy);
 

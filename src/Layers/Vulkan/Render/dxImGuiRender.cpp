@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "dxImGuiRender.h"
+#include "dxUIRender.h"
 
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 
@@ -434,6 +435,7 @@ void dxImGuiRender::Frame()
 
 void dxImGuiRender::Render(ImDrawData* data)
 {
+    UIRenderImpl.Flush();
     imgui_render(data);
 }
 

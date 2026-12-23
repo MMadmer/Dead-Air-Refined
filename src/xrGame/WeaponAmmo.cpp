@@ -18,6 +18,7 @@ namespace
 struct AmmoBoxConfig
 {
     float emptyWeight{};
+    float roundWeight{};
     u32 emptyCost{};
     bool perRoundWeight{};
     bool perRoundCost{};
@@ -37,6 +38,10 @@ const AmmoBoxConfig& ammo_box_config(const shared_str& section)
     config.perRoundCost = pSettings->line_exist(section, "box_cost");
     config.emptyWeight = pSettings->read_if_exists<float>(section, "box_weight", 0.f);
     config.emptyCost = pSettings->read_if_exists<u32>(section, "box_cost", 0);
+    if (const float weight = item_defs()[section].weight; config.perRoundWeight)
+        config.roundWeight = std::max(weight, 0.f);
+    else if (const float box = pSettings->r_float(section, "box_size"); box > 0)
+        config.roundWeight = weight / box;
     config.keepEmpty = pSettings->read_if_exists<bool>(
         section, "keep_empty_box", config.perRoundWeight || config.perRoundCost);
     return config;
@@ -99,24 +104,7 @@ void CCartridge::Load(LPCSTR section, u8 LocalAmmoType)
     VERIFY(param_s.fWallmarkSize > 0);
 }
 
-float CCartridge::Weight() const
-{
-    auto s = m_ammoSect.c_str();
-    float res = 0;
-    if (s)
-    {
-        if (pSettings->line_exist(s, "box_weight"))
-            return std::max(pSettings->r_float(s, "inv_weight"), 0.f);
-
-        float box = pSettings->r_float(s, "box_size");
-        if (box > 0)
-        {
-            float w = pSettings->r_float(s, "inv_weight");
-            res = w / box;
-        }
-    }
-    return res;
-}
+float CCartridge::Weight() const { return m_ammoSect.c_str() ? ammo_box_config(m_ammoSect).roundWeight : 0.f; }
 
 void CWeaponAmmo::Load(LPCSTR section)
 {
@@ -196,9 +184,7 @@ bool CWeaponAmmo::Get(CCartridge& cartridge)
     cartridge.m_flags.set(CCartridge::cfTracer, m_tracer);
     cartridge.m_flags.set(CCartridge::cf4to1Tracer, m_4to1_tracer);
     cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
-    --m_boxCurr;
-    if (m_pInventory)
-        m_pInventory->InvalidateState();
+    SetRounds(m_boxCurr - 1);
     return true;
 }
 
@@ -228,11 +214,9 @@ CInventoryItem* CWeaponAmmo::can_make_killing(const CInventory* inventory) const
 {
     VERIFY(inventory);
 
-    TIItemContainer::const_iterator I = inventory->m_all.begin();
-    TIItemContainer::const_iterator E = inventory->m_all.end();
-    for (; I != E; ++I)
+    for (const PIItem item : inventory->m_all)
     {
-        CWeapon* weapon = smart_cast<CWeapon*>(*I);
+        CWeapon* weapon = smart_cast<CWeapon*>(item);
         if (!weapon)
             continue;
         xr_vector<shared_str>::const_iterator i =

@@ -38,12 +38,17 @@
 CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
-void create_physics_world(
-    bool mt, CObjectSpace* os, CObjectList* lo)
+// The module's own, not a world's: an object may be made before the world of a level and freed after it.
+SpatialIndex& physics_bodies()
+{
+    static SpatialIndex s_bodies{"Physics bodies"};
+    return s_bodies;
+}
+void create_physics_world(CObjectSpace* os, CObjectList* lo)
 {
     ph_world = xr_new<CPHWorld>();
     VERIFY(os);
-    ph_world->Create(mt, os, lo);
+    ph_world->Create(os, lo);
 }
 
 void destroy_physics_world()
@@ -113,16 +118,14 @@ void CPHWorld::SetStep(float s)
         ph_world->m_frame_time = frame_time;
     }
 }
-void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
+void CPHWorld::Create(CObjectSpace* os, CObjectList* lo)
 {
     LoadParams();
     dWorldID phWorld = nullptr;
     m_object_space = os;
     m_level_objects = lo;
-    m_spatial_space.initialize(os->GetBoundingVolume());
     // The iterative solver takes the rows of an island in a random order: every world starts from the same one.
     dRandSetSeed(0);
-    Device.AddSeqFrame(this, mt);
     m_commander = xr_new<CPHCommander>();
 
     dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
@@ -149,10 +152,6 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
 
 void CPHWorld::Destroy()
 {
-    // An object that outlives the world leaves its index.
-    m_spatial_space.q_sphere(r_spatial, 0, STYPE_PHYSIC, Fvector().set(0.f, 0.f, 0.f), 1.e6f);
-    for (ISpatial* object : r_spatial)
-        object->spatial_unregister();
     r_spatial.clear();
     xr_delete(m_commander);
     Mesh.Destroy();
@@ -167,7 +166,6 @@ void CPHWorld::Destroy()
     dCloseODE();
     dCylinderClassUser = -1;
     dRayMotionsClassUser = -1;
-    Device.RemoveSeqFrame(this);
     b_exist = false;
 }
 void CPHWorld::SetGravity(float g)
@@ -201,12 +199,8 @@ void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Physics:      %2.2fms, %2.1f%%", stats.MovCollision.result, percentage);
     font.OutNext("- collider:   %2.2fms", stats.Collision.result);
     font.OutNext("- solver:     %2.2fms, %d", stats.Core.result, stats.Core.count);
-#ifdef DEBUG
-    auto& index = m_spatial_space.Stats;
-    index.FrameEnd();
-    font.OutNext("- index:      %.2fms, %u; nodes/obj %u/%u", index.Query.result, index.Query.count, index.NodeCount, index.ObjectCount);
-    index.FrameStart();
-#endif
+    const SpatialIndex::Counts bodies = physics_bodies().counts();
+    font.OutNext("- bodies:     %u in %u blocks, laid out %u times", bodies.things, bodies.blocks, bodies.layouts);
     if (alert && stats.MovCollision.result > 5.0f)
         alert->Print(font, "Physics   > 5ms:  %3.1f", stats.MovCollision.result);
 }
@@ -430,6 +424,7 @@ void CPHWorld::FrameStep(dReal step)
     debug_output().DBG_DrawStatBeforeFrameStep();
 #endif
     b_processing = true;
+    physics_bodies().update();
 
     if (ph_console::g_bDebugDumpPhysicsStep && it_number > 20)
         Msg("!!! TOO MANY PHYSICS STEPS PER FRAME = %d !!!", it_number);

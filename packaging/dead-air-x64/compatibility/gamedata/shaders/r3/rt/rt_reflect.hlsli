@@ -77,7 +77,7 @@ float3 rf_hit_lamps( float3 p, float3 n, float cone, float u )
 	{
 		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
 		sum += c;
-		total += dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
+		total += dot( c, DA_LUMINANCE );
 	}
 	[branch] if ( total <= 1e-5f )
 		return 0.0f;
@@ -89,7 +89,7 @@ float3 rf_hit_lamps( float3 p, float3 n, float cone, float u )
 	[loop] for ( uint j = 0u; j < count; ++j )
 	{
 		const float3 c = rt_lamp_light( lights.light[ j ], p, n, lights.falloff );
-		const float w = dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
+		const float w = dot( c, DA_LUMINANCE );
 		[branch] if ( w > 0.0f )
 		{
 			chosen = j;
@@ -227,7 +227,8 @@ float rf_exit( float p, float d )
 // weight (z, 0 = none). Uniform steps on the screen with 1/z linear along them (perspective-correct);
 // a step that takes the ray behind the frame's depth is bisected, and the crossing counts where the
 // ray meets that surface within its thickness: a ray passing well behind a blade or a post goes on.
-float3 rf_march( float3 origin, float3 dir, float t_end, uint2 pixel )
+// `offset`, in [0, 1), shifts the strides: another one for every pixel breaks their banding.
+float3 rf_march( float3 origin, float3 dir, float t_end, float offset )
 {
 	const float3 a = rf_frame_pos( origin );
 	// A ray coming toward the camera stops short of it: behind the camera the projection flips.
@@ -245,9 +246,8 @@ float3 rf_march( float3 origin, float3 dir, float t_end, uint2 pixel )
 		return 0.0f;
 	const uint steps = clamp( uint( pixels * 0.25f ), 4u, max( refl_mask.y, 4u ) );
 	const float ds = s_end / float( steps );
-	// Clear of the origin's own pixel; a per-pixel offset of the strides breaks their banding.
+	// Clear of the origin's own pixel.
 	const float s_first = 1.5f * s_end / pixels;
-	const float offset = rt_ign( float2( pixel ) );
 	float s_prev = 0.0f;
 	bool front = true;
 	[loop] for ( uint i = 0u; i < steps; ++i )

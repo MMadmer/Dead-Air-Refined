@@ -18,7 +18,6 @@
 #include "da_reeds.h"
 #include "da_grass_data.h"
 #include "da_temporal.h"
-#include "da_wind_history.h"
 #include "FTreeVisual.h"
 #include "FHierrarhyVisual.h"
 #include "FLOD.h"
@@ -1340,28 +1339,29 @@ void latch_frame()
     L.px_per_m = render_h / (2.f * std::tan(deg2rad(Device.fFOV) * 0.5f));
     if (g_pGamePersistent)
     {
-        const auto& env = g_pGamePersistent->Environment();
-        L.wind_field.set(env.eff_wind_field_ofs.x, env.eff_wind_field_ofs.y, env.eff_wind_norm, env.eff_wind_gust);
-        L.wind_field_prev = da_wind_prev().field;
-        L.wind_hx = _sin(env.eff_wind_dir);
-        L.wind_hz = _cos(env.eff_wind_dir);
-        L.sun = g_pGamePersistent->Environment().CurrentEnv.sun_dir;
+        const env::WeatherFrame& weather = env::frame().weather;
+        const env::WindFrame& air = env::frame().wind;
+        const env::WindFrame& air_prev = da_environment_prev().wind;
+        L.wind_field.set(air.field_ofs.x, air.field_ofs.y, air.norm, air.gust);
+        L.wind_field_prev.set(air_prev.field_ofs.x, air_prev.field_ofs.y, air_prev.norm, air_prev.gust);
+        L.wind_hx = _sin(air.dir);
+        L.wind_hz = _cos(air.dir);
+        L.sun = env::frame().weather.sun_dir;
         L.sun.invert();
         if (L.sun.square_magnitude() < 1e-6f)
             L.sun.set(0.f, 1.f, 0.f);
         L.sun.normalize();
-        L.far_plane = env.CurrentEnv.far_plane;
+        L.far_plane = weather.far_plane;
         FTreeVisual::FrameWind(L.tree_wave, L.tree_wind, L.tree_wave_prev, L.tree_wind_prev);
-        const da_wind_frame& prev = da_wind_prev();
         for (u32 k = 0; k < 2; ++k)
         {
-            L.wm_pos[0][k] = env.wind_motor_pos[k];
-            L.wm_par[0][k] = env.wind_motor_par[k];
-            L.wm_pos[1][k] = prev.wm_pos[k];
-            L.wm_par[1][k] = prev.wm_par[k];
+            L.wm_pos[0][k] = air.motor_pos[k];
+            L.wm_par[0][k] = air.motor_par[k];
+            L.wm_pos[1][k] = air_prev.motor_pos[k];
+            L.wm_par[1][k] = air_prev.motor_par[k];
         }
-        L.wm_n[0] = u32(std::clamp(env.wind_motor_active, 0.f, 8.f));
-        L.wm_n[1] = u32(std::clamp(prev.wm_active, 0.f, 8.f));
+        L.wm_n[0] = air.motors;
+        L.wm_n[1] = air_prev.motors;
     }
     // The shaders' clock (r3\da_shrub_common.h shrub_fq): the frame times summed in double and wrapped at 64 s; the
     // float seconds since the start keep whole milliseconds only after a couple of hours.

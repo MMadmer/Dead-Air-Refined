@@ -11,6 +11,7 @@
 #include "save_extension_gameplay.h"
 #include "save_extension_chunk_ids.h"
 #include "PhraseDialog.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai_space.h"
@@ -3549,21 +3550,7 @@ bool valid_command_function(const xr_string& spec)
 
 // The console draws Windows-1251. A module's text is UTF-8 unless it was written in the game's
 // own code page, which is passed as it is - the Mods window's rule.
-xr_string console_text(std::string_view text)
-{
-    const int length = static_cast<int>(text.size());
-    const int wide_length = length ? MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, nullptr, 0) : 0;
-    if (wide_length <= 0)
-        return xr_string(text.data(), text.size());
-    std::wstring wide(static_cast<size_t>(wide_length), L'\0');
-    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, wide.data(), wide_length);
-    const int ansi_length = WideCharToMultiByte(1251, 0, wide.data(), wide_length, nullptr, 0, "?", nullptr);
-    if (ansi_length <= 0)
-        return xr_string(text.data(), text.size());
-    xr_string ansi(static_cast<size_t>(ansi_length), '\0');
-    WideCharToMultiByte(1251, 0, wide.data(), wide_length, ansi.data(), ansi_length, "?", nullptr);
-    return ansi;
-}
+xr_string console_text(std::string_view text) { return Utf8ToPage(text); }
 
 // One log line per line of the text, each with `prefix` in front.
 void log_lines(pcstr prefix, std::string_view text)

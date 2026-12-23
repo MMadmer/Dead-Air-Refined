@@ -10,6 +10,7 @@
 #include "alife_update_manager.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
+#include "frame_systems.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
 #include "alife_spawn_registry.h"
@@ -70,7 +71,7 @@ CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
 CALifeUpdateManager::~CALifeUpdateManager()
 {
     shedule_unregister();
-    Device.remove_from_seq_parallel(MakeDelegate<&CALifeUpdateManager::update>(this));
+    GameFrame::offline_life.cancel<&CALifeUpdateManager::update>(this);
 }
 
 float CALifeUpdateManager::shedule_Scale() const
@@ -120,7 +121,7 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 
     if (!m_first_time && g_mt_config.test(mtALife))
     {
-        Device.add_to_seq_parallel(MakeDelegate<&CALifeUpdateManager::update>(this));
+        GameFrame::offline_life.add<&CALifeUpdateManager::update>(this);
         return;
     }
 
@@ -136,6 +137,8 @@ void CALifeUpdateManager::set_process_time(int microseconds)
     const float processTimeSeconds =
         float(microseconds) * (1.f - update_monster_factor()) / 1000000.f;
     graph().set_process_time(processTimeSeconds);
+    // What the offline world updates beyond objects_per_update, to keep its pace in a long frame.
+    scheduled().set_process_time(float(microseconds) / 1000000.f);
 }
 
 void CALifeUpdateManager::objects_per_update(const u32& objects_per_update)

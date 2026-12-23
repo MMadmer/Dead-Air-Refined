@@ -254,6 +254,7 @@ void Skeleton::LL_SetBoneVisible(u16 id, BOOL visible, BOOL recursive)
         m_visible |= u64(1) << id;
     else
         m_visible &= ~(u64(1) << id);
+    ++m_visible_stamp;
     if (!recursive)
         return;
     for (const CBoneData* child : bones[id]->children)
@@ -383,7 +384,7 @@ Stage::Stage(const char* scene, const Ground& ground) : m_scene(scene)
     m_space.Edit({}, verts, ground.tris);
     Device.fTimeDelta = frame_time;
     Device.dwTimeGlobal = 0;
-    create_physics_world(false, &m_space, nullptr);
+    create_physics_world(&m_space, nullptr);
 }
 
 Stage::~Stage()

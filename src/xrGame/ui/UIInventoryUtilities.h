@@ -28,7 +28,7 @@ namespace InventoryUtilities
 //для сортировки
 bool GreaterRoomInRuck(PIItem item1, PIItem item2);
 //для проверки свободного места
-bool FreeRoom_inBelt(TIItemContainer& item_list, PIItem item, int width, int height);
+bool FreeRoom_inBelt(TIItemContainer item_list, PIItem item, int width, int height);
 
 // get shader for BuyWeaponWnd
 const ui_shader& GetBuyMenuShader();

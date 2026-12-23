@@ -13,6 +13,9 @@ template <typename Registry>
 constexpr bool IsSaved =
     !std::is_same_v<Registry, CKnownContactsRegistry> && !std::is_same_v<Registry, CEncyclopediaRegistry>;
 
+// The actor's log grows for as long as a game is played and is written whole into every save.
+constexpr size_t MaxLoadedNews = 1000;
+
 // Answers false when there is no registry of that number left to save.
 bool SaveRegistry(CALifeRegistryContainer& container, IWriter& writer, const u32 number)
 {
@@ -34,6 +37,41 @@ bool SaveRegistry(CALifeRegistryContainer& container, IWriter& writer, const u32
     });
 }
 } // namespace
+
+void CALifeRegistryContainer::forget(const u16 id, const bool had_relations)
+{
+    get<CInfoPortionRegistry>().remove(id, true);
+    if (!had_relations)
+        return;
+
+    get<CRelationRegistry>().remove_if([id](const u16 owner, RELATION_DATA& data) {
+        data.personal.erase(id);
+        return owner == id;
+    });
+}
+
+size_t CALifeRegistryContainer::compact(const std::function<bool(u16)>& is_known)
+{
+    size_t entries = 0;
+    const size_t infos = get<CInfoPortionRegistry>().remove_if(
+        [&](const u16 owner, const KNOWN_INFO_VECTOR&) { return !is_known(owner); });
+    const size_t relations = get<CRelationRegistry>().remove_if([&](const u16 owner, RELATION_DATA& data) {
+        if (!is_known(owner))
+            return true;
+        entries += std::erase_if(data.personal, [&](const auto& relation) { return !is_known(relation.first); });
+        return false;
+    });
+
+    get<CGameNewsRegistry>().remove_if([&](u16, GAME_NEWS_VECTOR& news) {
+        if (news.size() > MaxLoadedNews)
+        {
+            entries += news.size() - MaxLoadedNews;
+            news.erase(news.begin(), news.end() - MaxLoadedNews);
+        }
+        return false;
+    });
+    return infos + relations + entries;
+}
 
 void CALifeRegistryContainer::load(IReader& file_stream)
 {

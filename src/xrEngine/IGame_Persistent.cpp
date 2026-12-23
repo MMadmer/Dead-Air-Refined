@@ -36,7 +36,6 @@ IGame_Persistent::IGame_Persistent()
     eStartLoad = Engine.Event.Handler_Attach("KERNEL:load", this);
     eDisconnect = Engine.Event.Handler_Attach("KERNEL:disconnect", this);
 
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1);
     Device.seqAppActivate.Add(this);
     Device.seqAppDeactivate.Add(this);
 
@@ -53,7 +52,6 @@ IGame_Persistent::~IGame_Persistent()
     GEnv.Sound->destroy_scene(m_pSound);
     DefaultSoundScene = nullptr;
 
-    Device.seqFrame.Remove(this);
     Device.seqAppActivate.Remove(this);
     Device.seqAppDeactivate.Remove(this);
 
@@ -533,11 +531,6 @@ void IGame_Persistent::OnFrame()
     {
         CPS_Instance* psi = ps_destroy.back();
         VERIFY(psi);
-        if (psi->Locked())
-        {
-            Log("--locked");
-            break;
-        }
         ps_destroy.pop_back();
         psi->PSI_internal_delete();
     }
@@ -552,7 +545,6 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     {
         CPS_Instance* psi = ps_destroy.back();
         VERIFY(psi);
-        VERIFY(!psi->Locked());
         ps_destroy.pop_back();
         psi->PSI_internal_delete();
     }
