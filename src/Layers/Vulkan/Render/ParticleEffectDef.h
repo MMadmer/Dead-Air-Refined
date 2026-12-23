@@ -2,27 +2,12 @@
 
 #include "Shader.h"
 
-namespace PAPI
-{
-struct Particle;
-struct ParticleEffect;
-struct PAHeader;
-struct ParticleAction;
-using PAVec = xr_vector<ParticleAction*>;
-}
-struct EParticleAction;
+#include "xrParticles/particle_effect.h"
 
 namespace xray::render
 {
 namespace PS
 {
-class CParticleEffect;
-
-using CollisionCallback = BOOL (*)(
-    CParticleEffect* E, PAPI::Particle& P, const Fvector& pt, const Fvector& norm); // TRUE-continue collision exec
-using DestroyCallback = void (*)(CParticleEffect* E, PAPI::Particle& P);
-
-class PFunction;
 struct SFrame
 {
     Fvector2 m_fTexSize;
@@ -77,50 +62,34 @@ public:
     shared_str m_TextureName;
     ref_shader m_CachedShader;
     SFrame m_Frame;
-    // compiled actions
-    CMemoryWriter m_Actions;
-    // def
-    float m_fTimeLimit; // time limit
-    int m_MaxParticles; // max particle count
-    // Share of the world wind the particles take, 0..1. Not serialised: resolved by the library
-    // from the [particle_wind] rules (CPSLibrary::ResolveWindScales) after the archive and the
-    // loose overrides are read.
-    float m_WindScale{};
+    // How its particles behave: one program for all its effects. The share of the wind is the library's to say
+    // (CPSLibrary::ResolveWindScales, the [particle_wind] rules).
+    particles::Behaviour m_Behaviour;
     // The shader-fire preset this effect is drawn with instead of its sprites (empty = a
     // sprite effect, "off" = draws nothing). Not serialised: resolved by the library from
     // [shader_fire] (CPSLibrary::ResolveShaderFire).
     shared_str m_DaFire;
     Fvector m_VelocityScale; // velocity scale
     Fvector m_APDefaultRotation; // align to path
-    // collision
-    float m_fCollideOneMinusFriction;
-    float m_fCollideResilience;
-    float m_fCollideSqrCutoff;
-
-    BOOL SaveActionList(IWriter& F);
-    BOOL LoadActionList(IReader& F);
-    // execute
-    void ExecuteAnimate(PAPI::Particle* particles, u32 p_cnt, float dt);
-    void ExecuteCollision(PAPI::Particle* particles, u32 p_cnt, float dt, CParticleEffect* owner, CollisionCallback cb) const;
 
     CPEDef();
-    ~CPEDef();
 
     void SetName(LPCSTR name);
     pcstr Name() const { return m_Name.c_str(); }
+    // An effect that plays until it is stopped.
+    bool Looped() const;
     void CreateShader();
     void DestroyShader();
 
-    void Save(IWriter& F);
     BOOL Load(IReader& F);
-
-    void Save2(CInifile& ini);
     BOOL Load2(CInifile& ini);
+
+private:
     // the compiled action list a loose file carries in [actions]; false, with a line, when it is malformed
     bool LoadActions2(const CInifile& ini);
-
+    void ResolveBehaviour();
 };
-};
+}
 #define PED_VERSION 0x0001
 #define PED_CHUNK_VERSION 0x0001
 #define PED_CHUNK_NAME 0x0002

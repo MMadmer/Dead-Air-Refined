@@ -1,8 +1,5 @@
 #include "stdafx.h"
 
-#include "xrParticles/psystem.h"
-
-
 #include "ParticleGroup.h"
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
@@ -101,69 +98,15 @@ BOOL CPGDef::Load2(CInifile& ini)
     return TRUE;
 }
 
-void CPGDef::Save(IWriter& F)
-{
-    F.open_chunk(PGD_CHUNK_VERSION);
-    F.w_u16(PGD_VERSION);
-    F.close_chunk();
-
-    F.open_chunk(PGD_CHUNK_NAME);
-    F.w_stringZ(m_Name);
-    F.close_chunk();
-
-    F.w_chunk(PGD_CHUNK_FLAGS, &m_Flags, sizeof(m_Flags));
-
-    F.open_chunk(PGD_CHUNK_EFFECTS);
-    F.w_u32(m_Effects.size());
-    for (auto& e : m_Effects)
-    {
-        F.w_stringZ(e->m_EffectName);
-        F.w_stringZ(e->m_OnPlayChildName);
-        F.w_stringZ(e->m_OnBirthChildName);
-        F.w_stringZ(e->m_OnDeadChildName);
-        F.w_float(e->m_Time0);
-        F.w_float(e->m_Time1);
-        F.w_u32(e->m_Flags.get());
-    }
-    F.close_chunk();
-
-    F.open_chunk(PGD_CHUNK_TIME_LIMIT);
-    F.w_float(m_fTimeLimit);
-    F.close_chunk();
-}
-
-void CPGDef::Save2(CInifile& ini)
-{
-    ini.w_u16("_group", "version", PGD_VERSION);
-
-    ini.w_u32("_group", "flags", m_Flags.get());
-
-    ini.w_u32("_group", "effects_count", m_Effects.size());
-
-    u32 counter = 0;
-    string256 buff;
-    for (auto it = m_Effects.begin(); it != m_Effects.end(); ++it, ++counter)
-    {
-        xr_sprintf(buff, sizeof(buff), "effect_%04d", counter);
-
-        ini.w_string(buff, "effect_name", (*it)->m_EffectName.c_str());
-        ini.w_string(
-            buff, "on_play_child", (*it)->m_Flags.test(SEffect::flOnPlayChild) ? (*it)->m_OnPlayChildName.c_str() : "");
-        ini.w_string(buff, "on_birth_child",
-                     (*it)->m_Flags.test(SEffect::flOnBirthChild) ? (*it)->m_OnBirthChildName.c_str() : "");
-        ini.w_string(buff, "on_death_child",
-                     (*it)->m_Flags.test(SEffect::flOnDeadChild) ? (*it)->m_OnDeadChildName.c_str() : "");
-        ini.w_float(buff, "time0", (*it)->m_Time0);
-        ini.w_float(buff, "time1", (*it)->m_Time1);
-        ini.w_u32(buff, "flags", (*it)->m_Flags.get());
-    }
-
-    ini.w_float("_group", "timelimit", m_fTimeLimit);
-}
 //------------------------------------------------------------------------------
 // Particle Group item
 //------------------------------------------------------------------------------
-void CParticleGroup::SItem::Set(dxRender_Visual* e) { _effect = e; }
+void CParticleGroup::SItem::Set(const CPGDef::SEffect& def, CParticleEffect* e)
+{
+    _def = &def;
+    _effect = e;
+    e->SetListener(this);
+}
 void CParticleGroup::SItem::Clear()
 {
     VisualVec visuals;
@@ -177,72 +120,56 @@ void CParticleGroup::SItem::Clear()
     _children_related.clear();
     _children_free.clear();
 }
-void CParticleGroup::SItem::StartRelatedChild(CParticleEffect* emitter, LPCSTR eff_name, PAPI::Particle& m)
+
+// An effect a particle plays is where the particle is, turned as its emitter, and moves as the particle does.
+static void FollowParticle(const CParticleEffect& emitter, const particles::Particle& particle, CParticleEffect& child)
 {
-    if (da_particle_suppressed(eff_name))
-        return;
-    CParticleEffect* C = static_cast<CParticleEffect*>(RImplementation.model_CreatePE(eff_name));
-
-    C->SetHudMode(emitter->GetHudMode());
-
+    Fvector velocity;
+    velocity.sub(particle.pos, particle.posB).div(particles::Effect::step_seconds);
     Fmatrix M;
-    M.identity();
-    Fvector vel;
-    vel.sub(m.pos, m.posB);
-    vel.div(fDT_STEP);
-    if (emitter->m_RT_Flags.is(CParticleEffect::flRT_XFORM))
+    if (emitter.m_RT_Flags.is(CParticleEffect::flRT_XFORM))
     {
-        M.set(emitter->m_XFORM);
-        M.transform_dir(vel);
-    };
-    Fvector p;
-    M.transform_tiny(p, m.pos);
-    M.c.set(p);
-    C->Play();
-    C->UpdateParent(M, vel, FALSE);
-    _children_related.push_back(C);
-}
-void CParticleGroup::SItem::StopRelatedChild(u32 idx)
-{
-    // A suppressed on-play child is never started, so its list stays empty.
-    if (idx >= _children_related.size())
-        return;
-    dxRender_Visual*& V = _children_related[idx];
-    ((CParticleEffect*)V)->Stop(TRUE);
-    _children_free.push_back(V);
-    _children_related[idx] = _children_related.back();
-    _children_related.pop_back();
-}
-void CParticleGroup::SItem::StartFreeChild(CParticleEffect* emitter, LPCSTR nm, PAPI::Particle& m)
-{
-    if (da_particle_suppressed(nm))
-        return;
-    CParticleEffect* C = static_cast<CParticleEffect*>(RImplementation.model_CreatePE(nm));
-    C->SetHudMode(emitter->GetHudMode());
-    if (!C->IsLooped())
-    {
-        Fmatrix M;
-        M.identity();
-        Fvector vel;
-        vel.sub(m.pos, m.posB);
-        vel.div(fDT_STEP);
-        if (emitter->m_RT_Flags.is(CParticleEffect::flRT_XFORM))
-        {
-            M.set(emitter->m_XFORM);
-            M.transform_dir(vel);
-        };
-        Fvector p;
-        M.transform_tiny(p, m.pos);
-        M.c.set(p);
-        C->Play();
-        C->UpdateParent(M, vel, FALSE);
-        _children_free.push_back(C);
+        M.set(emitter.m_XFORM);
+        M.transform_dir(velocity);
+        emitter.m_XFORM.transform_tiny(M.c, particle.pos);
     }
     else
-    {
-        xrDebug::Fatal(DEBUG_INFO, "Can't use looped effect '%s' as 'On Birth' child for group.", nm);
-    }
+        M.translate(particle.pos);
+    child.UpdateParent(M, velocity, FALSE);
 }
+
+void CParticleGroup::SItem::StartChild(CPEDef* child, const particles::Particle& particle, VisualVec& children)
+{
+    if (!child || da_particle_suppressed(child->Name()))
+        return;
+    CParticleEffect* emitter = static_cast<CParticleEffect*>(_effect);
+    CParticleEffect* C = static_cast<CParticleEffect*>(RImplementation.Models->CreatePE(child));
+    C->SetHudMode(emitter->GetHudMode());
+    C->Play();
+    FollowParticle(*emitter, particle, *C);
+    children.push_back(C);
+}
+
+void CParticleGroup::SItem::on_birth(const particles::Particle& particle)
+{
+    StartChild(_def->m_OnBirthChild, particle, _children_free);
+    StartChild(_def->m_OnPlayChild, particle, _children_related);
+}
+
+void CParticleGroup::SItem::on_death(const particles::Particle& particle, u32 index)
+{
+    // A suppressed on-play child is never started, so its list stays empty.
+    if (index < _children_related.size())
+    {
+        dxRender_Visual* child = _children_related[index];
+        static_cast<CParticleEffect*>(child)->Stop(TRUE);
+        _children_free.push_back(child);
+        _children_related[index] = _children_related.back();
+        _children_related.pop_back();
+    }
+    StartChild(_def->m_OnDeadChild, particle, _children_free);
+}
+
 void CParticleGroup::SItem::Play()
 {
     CParticleEffect* E = static_cast<CParticleEffect*>(_effect);
@@ -265,10 +192,10 @@ void CParticleGroup::SItem::Stop(BOOL def_stop)
     if (!def_stop)
     {
         for (auto& child : _children_related)
-            RImplementation.model_Delete((IRenderVisual*&)child, false);
+            RImplementation.Models->DeleteLater(child);
 
         for (auto& child : _children_free)
-            RImplementation.model_Delete((IRenderVisual*&)child, false);
+            RImplementation.Models->DeleteLater(child);
 
         _children_related.clear();
         _children_free.clear();
@@ -289,48 +216,7 @@ void CParticleGroup::SItem::UpdateParent(const Fmatrix& m, const Fvector& veloci
 
 //------------------------------------------------------------------------------
 
-void OnGroupParticleBirth(void* owner, u32 param, PAPI::Particle& m, u32 idx)
-{
-    CParticleGroup* PG = static_cast<CParticleGroup*>(owner);
-    VERIFY(PG);
-
-    CParticleEffect* PE = static_cast<CParticleEffect*>(PG->items[param]._effect);
-    PS::OnEffectParticleBirth(PE, param, m, idx);
-
-    // if have child
-    const CPGDef* PGD = PG->GetDefinition();
-    VERIFY(PGD);
-
-    const CPGDef::SEffect* eff = PGD->m_Effects[param];
-
-    if (eff->m_Flags.is(CPGDef::SEffect::flOnBirthChild))
-        PG->items[param].StartFreeChild(PE, eff->m_OnBirthChildName.c_str(), m);
-
-    if (eff->m_Flags.is(CPGDef::SEffect::flOnPlayChild))
-        PG->items[param].StartRelatedChild(PE, eff->m_OnPlayChildName.c_str(), m);
-}
-void OnGroupParticleDead(void* owner, u32 param, PAPI::Particle& m, u32 idx)
-{
-    CParticleGroup* PG = static_cast<CParticleGroup*>(owner);
-    VERIFY(PG);
-
-    CParticleEffect* PE = static_cast<CParticleEffect*>(PG->items[param]._effect);
-    PS::OnEffectParticleDead(PE, param, m, idx);
-
-    // if have child
-    const CPGDef* PGD = PG->GetDefinition();
-    VERIFY(PGD);
-
-    const CPGDef::SEffect* eff = PGD->m_Effects[param];
-
-    if (eff->m_Flags.is(CPGDef::SEffect::flOnPlayChild))
-        PG->items[param].StopRelatedChild(idx);
-
-    if (eff->m_Flags.is(CPGDef::SEffect::flOnDeadChild))
-        PG->items[param].StartFreeChild(PE, eff->m_OnDeadChildName.c_str(), m);
-}
-//------------------------------------------------------------------------------
-void CParticleGroup::SItem::OnFrame(u32 u_dt, const CPGDef::SEffect& def, Fbox& box, bool& bPlaying)
+void CParticleGroup::SItem::OnFrame(u32 u_dt, Fbox& box, bool& bPlaying)
 {
     CParticleEffect* E1 = static_cast<CParticleEffect*>(_effect);
     if (E1)
@@ -341,28 +227,11 @@ void CParticleGroup::SItem::OnFrame(u32 u_dt, const CPGDef::SEffect& def, Fbox& 
             bPlaying = true;
             if (E1->vis.box.is_valid())
                 box.merge(E1->vis.box);
-            if (def.m_Flags.is(CPGDef::SEffect::flOnPlayChild) && def.m_OnPlayChildName.size())
-            {
-                PAPI::Particle* particles;
-                u32 p_cnt;
-                PAPI::ParticleManager()->GetParticles(E1->GetHandleEffect(), particles, p_cnt);
-                VERIFY(p_cnt == _children_related.size() || _children_related.empty());
-                p_cnt = std::min(p_cnt, u32(_children_related.size()));
-                if (p_cnt)
-                {
-                    for (u32 i = 0; i < p_cnt; i++)
-                    {
-                        PAPI::Particle& m = particles[i];
-                        CParticleEffect* C = static_cast<CParticleEffect*>(_children_related[i]);
-                        Fmatrix M;
-                        M.translate(m.pos);
-                        Fvector vel;
-                        vel.sub(m.pos, m.posB);
-                        vel.div(fDT_STEP);
-                        C->UpdateParent(M, vel, FALSE);
-                    }
-                }
-            }
+            const auto particles = E1->Particles();
+            VERIFY(particles.size() == _children_related.size() || _children_related.empty());
+            const size_t count = std::min(particles.size(), _children_related.size());
+            for (size_t i = 0; i < count; ++i)
+                FollowParticle(*E1, particles[i], *static_cast<CParticleEffect*>(_children_related[i]));
         }
     }
 
@@ -382,7 +251,7 @@ void CParticleGroup::SItem::OnFrame(u32 u_dt, const CPGDef::SEffect& def, Fbox& 
                 }
                 else
                 {
-                    if (def.m_Flags.is(CPGDef::SEffect::flOnPlayChildRewind))
+                    if (_def->m_Flags.is(CPGDef::SEffect::flOnPlayChildRewind))
                     {
                         E->Play();
                     }
@@ -409,7 +278,7 @@ void CParticleGroup::SItem::OnFrame(u32 u_dt, const CPGDef::SEffect& def, Fbox& 
             else
             {
                 rem_cnt++;
-                RImplementation.model_Delete((IRenderVisual*&)child, false);
+                RImplementation.Models->DeleteLater(child);
             }
         }
         // remove if stopped
@@ -457,10 +326,6 @@ CParticleGroup::CParticleGroup()
 
 CParticleGroup::~CParticleGroup()
 {
-    // Lua finalizers on seqParallel workers destroy groups while a render task can still be walking
-    // the same items (script_gc runs concurrently with DoRender) - same race family 1.3.4 fixed.
-    ScopeLock lock{ &render_lock };
-    // Msg ("!!! destroy PG");
     for (auto& pg : items)
         pg.Clear();
     items.clear();
@@ -468,7 +333,6 @@ CParticleGroup::~CParticleGroup()
 
 void CParticleGroup::OnFrame(u32 u_dt)
 {
-    ScopeLock lock{ &render_lock };
     if (m_Def && m_RT_Flags.is(flRT_Playing))
     {
         float ct = m_CurrentTime;
@@ -500,8 +364,8 @@ void CParticleGroup::OnFrame(u32 u_dt)
         bool bPlaying = false;
         Fbox box;
         box.invalidate();
-        for (auto i_it = items.begin(); i_it != items.end(); ++i_it)
-            i_it->OnFrame(u_dt, *m_Def->m_Effects[i_it - items.begin()], box, bPlaying);
+        for (auto& item : items)
+            item.OnFrame(u_dt, box, bPlaying);
 
         if (m_RT_Flags.is(flRT_DefferedStop) && !bPlaying)
         {
@@ -523,7 +387,6 @@ void CParticleGroup::OnFrame(u32 u_dt)
 
 void CParticleGroup::UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM)
 {
-    ScopeLock lock{ &render_lock };
     m_InitialPosition = m.c;
     for (auto& item : items)
         item.UpdateParent(m, velocity, bXFORM);
@@ -531,7 +394,6 @@ void CParticleGroup::UpdateParent(const Fmatrix& m, const Fvector& velocity, BOO
 
 BOOL CParticleGroup::Compile(CPGDef* def)
 {
-    ScopeLock lock{ &render_lock };
     m_Def = def;
 
     // destroy existing
@@ -543,15 +405,12 @@ BOOL CParticleGroup::Compile(CPGDef* def)
     if (m_Def)
     {
         items.resize(m_Def->m_Effects.size());
-        for (CPGDef::EffectVec::const_iterator e_it = m_Def->m_Effects.begin(); e_it != m_Def->m_Effects.end(); ++e_it)
+        for (size_t i = 0; i < items.size(); ++i)
         {
-            // A child the data suppresses stays an empty item: every reader of _effect already
-            // tolerates the null, the callbacks are only ever registered on a real effect.
-            if (da_particle_suppressed((*e_it)->m_EffectName.c_str()))
-                continue;
-            CParticleEffect* eff = (CParticleEffect*)RImplementation.model_CreatePE((*e_it)->m_EffectName.c_str());
-            eff->SetBirthDeadCB(OnGroupParticleBirth, OnGroupParticleDead, this, u32(e_it - m_Def->m_Effects.begin()));
-            items[e_it - def->m_Effects.begin()].Set(eff);
+            // An effect that is not played stays an empty item: every reader of _effect tolerates the null.
+            const CPGDef::SEffect& effect = *m_Def->m_Effects[i];
+            if (effect.m_Effect && !da_particle_suppressed(effect.m_Effect->Name()))
+                items[i].Set(effect, static_cast<CParticleEffect*>(RImplementation.Models->CreatePE(effect.m_Effect)));
         }
     }
     return TRUE;
@@ -566,7 +425,6 @@ void CParticleGroup::Play()
 
 void CParticleGroup::Stop(BOOL bDefferedStop)
 {
-    ScopeLock lock{ &render_lock };
     if (bDefferedStop)
     {
         m_RT_Flags.set(flRT_DefferedStop, TRUE);
@@ -581,21 +439,18 @@ void CParticleGroup::Stop(BOOL bDefferedStop)
 
 void CParticleGroup::OnDeviceCreate()
 {
-    ScopeLock lock{ &render_lock };
     for (auto& item : items)
         item.OnDeviceCreate();
 }
 
 void CParticleGroup::OnDeviceDestroy()
 {
-    ScopeLock lock{ &render_lock };
     for (auto& item : items)
         item.OnDeviceDestroy();
 }
 
 u32 CParticleGroup::ParticlesCount()
 {
-    ScopeLock lock{ &render_lock };
     int p_count = 0;
     for (auto& item : items)
         p_count += item.ParticlesCount();
@@ -604,7 +459,6 @@ u32 CParticleGroup::ParticlesCount()
 
 void CParticleGroup::SetHudMode(BOOL b)
 {
-    ScopeLock lock{ &render_lock };
     // A suppressed item has no effect (Compile).
     for (auto& item : items)
         if (auto* E = static_cast<CParticleEffect*>(item._effect))
@@ -613,7 +467,6 @@ void CParticleGroup::SetHudMode(BOOL b)
 
 BOOL CParticleGroup::GetHudMode()
 {
-    ScopeLock lock{ &render_lock };
     for (const auto& item : items)
         if (auto* E = static_cast<CParticleEffect*>(item._effect))
             return E->GetHudMode();

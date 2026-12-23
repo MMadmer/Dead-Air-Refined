@@ -34,7 +34,6 @@ public:
     void OnDeviceDestroy() override;
     void Clear() override;
     void lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB) override;
-    particles_systems::library_interface const& particles_systems_library() override;
 
 private:
     STextureList sky_r_textures;

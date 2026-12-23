@@ -310,6 +310,8 @@ void CRenderDevice::ProcessFrame()
     FrameMove();
 
     OnCameraUpdated();
+    if (g_pGamePersistent)
+        g_pGamePersistent->UpdateParticles();
     frame_marker(IRender::FrameMarker::SimulationEnd);
 
     {

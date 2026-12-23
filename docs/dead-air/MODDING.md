@@ -1498,6 +1498,11 @@ files without rebuilding `particles.xr`:
   a second one the effects that carried an action list:
   `* Loose particles: <n> effect(s) carry their action list, <bytes> bytes, crc <x>`
   (the CRC-32 of each list, XORed together, so the order does not matter).
+- Names between files: a group finds its effects, and the effects it starts with
+  one, with a particle's birth and with its death, once everything is read. A name
+  no effect has is left out of the group with a line in the log that names both,
+  and so is an effect without an end as the child of a birth or a death: the rest
+  of the group plays.
 - Limitations: the game reads the effect data of the runtime parser and the
   compiled `[actions]`; the editor's per-action sections (`action_0000`, ... and
   `_effect`'s `action_count`), which only the SDK particle editor compiles into a

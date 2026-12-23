@@ -21,20 +21,21 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     m_bLooped = false;
     m_bStopping = false;
     m_bAutoRemove = bAutoRemove;
+    m_frame.identity();
     float time_limit = 0.0f;
 
     // create visual
     renderable.visual = GEnv.Render->model_CreateParticles(p_name);
     // a name missing from particles.xr yields a null visual (mod data)
-    IParticleCustom* V = renderable.visual ? smart_cast<IParticleCustom*>(renderable.visual) : nullptr;
-    if (!V)
+    m_effect = renderable.visual ? renderable.visual->dcast_ParticleCustom() : nullptr;
+    if (!m_effect)
     {
         Msg("! Particle system '%s' was not created - not in particles.xr; the object stays without an effect",
             p_name ? p_name : "(unnamed)");
         time_limit = 1.0f;
     }
     else
-        time_limit = V->GetTimeLimit();
+        time_limit = m_effect->GetTimeLimit();
 
     if (time_limit > 0.f)
     {
@@ -56,23 +57,6 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     // spatial
     spatial.type = 0;
     spatial.sector_id = sector_id;
-
-    // sheduled
-    shedule.t_min = 20;
-    shedule.t_max = 50;
-    shedule_register();
-
-    dwLastTime = Device.dwTimeGlobal;
-    mt_dt = 0;
-}
-
-//----------------------------------------------------
-CParticlesObject::~CParticlesObject()
-{
-    VERIFY(0 == mt_dt);
-
-    //	we do not need this since CPS_Instance does it
-    //	shedule_unregister		();
 }
 
 void CParticlesObject::UpdateSpatial()
@@ -112,148 +96,88 @@ void CParticlesObject::UpdateSpatial()
     }
 }
 
-const shared_str CParticlesObject::Name()
-{
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    return V ? V->Name() : "";
-}
+const shared_str CParticlesObject::Name() { return m_effect ? m_effect->Name() : ""; }
 
 //----------------------------------------------------
+void CParticlesObject::Move(const Fmatrix& m, const Fvector& vel, bool local)
+{
+    m_frame = m;
+    m_velocity = vel;
+    m_placed = true;
+    m_orders.move = true;
+    m_orders.local = local;
+}
+
+void CParticlesObject::SetXFORM(const Fmatrix& m) { Move(m, zero_vel, true); }
+void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel) { Move(m, vel, false); }
+
 void CParticlesObject::Play(bool bHudMode)
 {
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
-    if (bHudMode)
-        V->SetHudMode(bHudMode);
-
-    V->Play();
-    dwLastTime = Device.dwTimeGlobal - 33ul;
-    mt_dt = 0;
-    PerformAllTheWork(0);
+    VERIFY(m_effect);
+    m_orders.hud |= bHudMode;
+    m_orders.play = true;
+    m_orders.stop = false;
     m_bStopping = false;
 }
 
 void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
 {
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
     Fmatrix m;
     m.translate(pos);
-    m_source = pos;
-    m_source_known = true;
-    V->UpdateParent(m, zero_vel, xform);
-    V->Play();
-    dwLastTime = Device.dwTimeGlobal - 33ul;
-    mt_dt = 0;
-    PerformAllTheWork(0);
-    m_bStopping = false;
+    Move(m, zero_vel, xform);
+    Play(false);
 }
 
 void CParticlesObject::Stop(BOOL bDefferedStop)
 {
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
-    V->Stop(bDefferedStop);
+    VERIFY(m_effect);
+    if (bDefferedStop)
+        m_orders.stop = true;
+    else
+    {
+        m_orders.clear = true;
+        m_orders.play = m_orders.stop = false;
+    }
     m_bStopping = true;
 }
 
-void CParticlesObject::shedule_Update(u32 _dt)
+void CParticlesObject::Simulate(u32 dt)
 {
-    inherited::shedule_Update(_dt);
+    if (m_bDead || !m_effect)
+        return;
 
-    // Update
+    const auto orders = std::exchange(m_orders, {});
+    if (orders.move)
+    {
+        m_effect->UpdateParent(m_frame, m_velocity, orders.local);
+        if (orders.local)
+            renderable.xform = m_frame;
+    }
+    if (orders.hud)
+        m_effect->SetHudMode(TRUE);
+    if (orders.clear)
+        m_effect->Stop(FALSE);
+
+    if (orders.play)
+    {
+        // Its time begins now, with its first step.
+        m_effect->Play();
+        dt = 0;
+    }
+    else if (orders.stop)
+        m_effect->Stop(TRUE);
+    m_effect->OnFrame(dt);
+    if (orders.play && orders.stop)
+        m_effect->Stop(TRUE);
+}
+
+void CParticlesObject::Settle(u32 dt)
+{
     if (m_bDead)
         return;
-    ScopeLock lock{ &render_lock };
-    u32 dt = Device.dwTimeGlobal - dwLastTime;
-    if (dt)
-    {
-        // Claimed before the update, see renderable_Render.
-        dwLastTime = Device.dwTimeGlobal;
-        if (false)
-        { //.psDeviceFlags.test(mtParticles))	{    //. AlexMX comment this line// NO UNCOMMENT - DON'T WORK PROPERLY
-            mt_dt = dt;
-            Delegate<void()> delegate = MakeDelegate<&CParticlesObject::PerformAllTheWork_mt>(this);
-            Device.add_to_seq_parallel(delegate);
-        }
-        else
-        {
-            mt_dt = 0;
-            IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-            VERIFY(V);
-            if (!V)
-                return;
-            V->OnFrame(dt);
-        }
-    }
-    UpdateSpatial();
-}
-
-void CParticlesObject::PerformAllTheWork(u32 _dt)
-{
-    // Update
-    ScopeLock lock{ &render_lock };
-    u32 dt = Device.dwTimeGlobal - dwLastTime;
-    if (dt)
-    {
-        IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-        VERIFY(V);
-        if (!V)
-            return;
-        // Claimed before the update, see renderable_Render.
-        dwLastTime = Device.dwTimeGlobal;
-        V->OnFrame(dt);
-    }
-    UpdateSpatial();
-}
-
-void CParticlesObject::PerformAllTheWork_mt()
-{
-    if (0 == mt_dt)
-        return; //???
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
-    V->OnFrame(mt_dt);
-    mt_dt = 0;
-}
-
-void CParticlesObject::SetXFORM(const Fmatrix& m)
-{
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
-    m_source = m.c;
-    m_source_known = true;
-    V->UpdateParent(m, zero_vel, TRUE);
-    renderable.xform.set(m);
-    UpdateSpatial();
-}
-
-void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel)
-{
-    ScopeLock lock{ &render_lock };
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    VERIFY(V);
-    if (!V)
-        return;
-    m_source = m.c;
-    m_source_known = true;
-    V->UpdateParent(m, vel, FALSE);
-    UpdateSpatial();
+    inherited::Settle(dt);
+    if (!m_bDead)
+        UpdateSpatial();
 }
 
 // The sector an effect is drawn with is the one its source stands in. The middle of its bounds is not that place: a
@@ -261,12 +185,13 @@ void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel)
 // flame with it - then went undrawn from wherever in the building that sector is out of sight.
 Fvector CParticlesObject::spatial_sector_point()
 {
-    if (!m_source_known)
+    if (!m_placed)
         return inherited::spatial_sector_point();
+    const Fvector& source = m_frame.c;
     // A little over the source, toward the middle of the bounds and never past it: a point on the floor would look
     // for its sector through the floor, and one lifted over a source under a ceiling would find the room above.
-    const float up = clampr(inherited::spatial_sector_point().y - m_source.y, 0.f, 0.3f);
-    return Fvector().set(m_source.x, m_source.y + up, m_source.z);
+    const float up = clampr(inherited::spatial_sector_point().y - source.y, 0.f, 0.3f);
+    return Fvector().set(source.x, source.y + up, source.z);
 }
 
 Fvector& CParticlesObject::Position() const
@@ -280,46 +205,10 @@ Fvector& CParticlesObject::Position() const
     return vis.sphere.P;
 }
 
-float CParticlesObject::shedule_Scale() const
-{
-    if (!renderable.visual)
-        return 5.0f;
-
-    return Device.vCameraPosition.distance_to(Position()) / 200.f;
-}
-
 void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
 {
-    if (!psDeviceFlags.test(rsDrawParticles))
-        return;
-
-    // The main pass, the rain pass, every sun cascade and every local light shadow map build
-    // their graphs in parallel tasks, and each of them lands here for the same object. The
-    // reference ran these passes one after another, so the first visit updated the effect and
-    // the rest only added it. Unserialised, two tasks update the same effect at once: a group
-    // OnFrame pushes and pops its child vectors while another task walks them in add_Visual,
-    // and the same stopped child gets handed to model_Delete twice - the reported crashes in
-    // CParticleManager::Update (garbage action list) and CModelPool::DeleteQueue (double free).
-    // Every other way in (Play, Stop, the transform) takes the same lock: effects are created,
-    // started and stopped from task workers too (see CPS_Instance) while the graphs are built.
-    ScopeLock lock{ &render_lock };
-
-    if (!renderable.visual)
-        return;
-    const auto dt = Device.dwTimeGlobal - dwLastTime;
-    if (dt)
-    {
-        IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-        VERIFY(V);
-        if (!V)
-            return;
-        // Claimed before the update: a render pass that reaches this object again in the same
-        // frame only adds the visual.
-        dwLastTime = Device.dwTimeGlobal;
-        V->OnFrame(dt);
-    }
-
-    GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
+    if (psDeviceFlags.test(rsDrawParticles) && renderable.visual)
+        GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
 }
 
 bool CParticlesObject::IsAutoRemove()
@@ -339,6 +228,5 @@ void CParticlesObject::SetAutoRemove(bool auto_remove)
 //остановки Stop партиклы могут еще доигрывать анимацию IsPlaying = true
 bool CParticlesObject::IsPlaying()
 {
-    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-    return V && !!V->IsPlaying();
+    return m_effect && (m_orders.play || (!m_orders.clear && m_effect->IsPlaying()));
 }

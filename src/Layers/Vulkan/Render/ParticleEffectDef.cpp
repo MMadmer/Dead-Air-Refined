@@ -2,12 +2,11 @@
 #pragma hdrstop
 
 #include "ParticleEffectDef.h"
-#include "ParticleEffect.h"
+#include "da_fire.h"
 
 namespace xray::render
 {
 //---------------------------------------------------------------------------
-using namespace PAPI;
 using namespace PS;
 
 //------------------------------------------------------------------------------
@@ -16,13 +15,6 @@ using namespace PS;
 CPEDef::CPEDef()
 {
     m_Frame.InitDefault();
-    m_MaxParticles = 0;
-    m_CachedShader = nullptr;
-    m_fTimeLimit = 0.f;
-    // collision
-    m_fCollideOneMinusFriction = 1.f;
-    m_fCollideResilience = 0.f;
-    m_fCollideSqrCutoff = 0.f;
     // velocity scale
     m_VelocityScale.set(0.f, 0.f, 0.f);
     // align to path
@@ -31,9 +23,6 @@ CPEDef::CPEDef()
     m_Flags.zero();
 }
 
-CPEDef::~CPEDef()
-{
-}
 void CPEDef::CreateShader()
 {
     if (m_ShaderName.c_str() && m_TextureName.c_str())
@@ -43,92 +32,33 @@ void CPEDef::CreateShader()
 }
 void CPEDef::DestroyShader() { m_CachedShader.destroy(); }
 void CPEDef::SetName(LPCSTR name) { m_Name = name; }
-void CPEDef::ExecuteAnimate(Particle* particles, u32 p_cnt, float dt)
+
+bool CPEDef::Looped() const
 {
-    float speedFac = m_Frame.m_fSpeed * dt;
-    for (u32 i = 0; i < p_cnt; i++)
+    if (m_DaFire.size())
     {
-        Particle& m = particles[i];
-        float f = (float(m.frame) / 255.f + ((m.flags.is(Particle::ANIMATE_CCW)) ? -1.f : 1.f) * speedFac);
-        if (f > m_Frame.m_iFrameCount)
-            f -= m_Frame.m_iFrameCount;
-        if (f < 0.f)
-            f += m_Frame.m_iFrameCount;
-        m.frame = (u16)iFloor(f * 255.f);
+        const SDaFirePreset* preset = SDaFirePreset::find(m_DaFire);
+        return preset && !preset->blast;
     }
+    return !m_Behaviour.limited || m_Behaviour.time_limit < 0.f;
 }
 
-void CPEDef::ExecuteCollision(
-    PAPI::Particle* particles, u32 p_cnt, float dt, CParticleEffect* owner, CollisionCallback cb) const
+// What the flags turn on of the numbers read beside them.
+void CPEDef::ResolveBehaviour()
 {
-    pVector pt, n;
-    // Must traverse list in reverse order so Remove will work
-    for (int i = p_cnt - 1; i >= 0; i--)
-    {
-        Particle& m = particles[i];
+    m_Behaviour.limited = m_Flags.is(dfTimeLimit);
 
-        bool pick_needed;
-        int pick_cnt = 0;
-        do
-        {
-            pick_needed = false;
-            Fvector dir;
-            dir.sub(m.pos, m.posB);
-            const float dist = dir.magnitude();
-            if (dist >= EPS)
-            {
-                dir.div(dist);
-                collide::rq_result RQ;
-                collide::rq_target RT = m_Flags.is(dfCollisionDyn) ? collide::rqtBoth : collide::rqtStatic;
-                if (g_pWorld->ObjectSpace.RayPick(m.posB, dir, dist, RT, RQ, nullptr))
-                {
-                    pt.mad(m.posB, dir, RQ.range);
-                    if (RQ.O)
-                    {
-                        n.set(0.f, 1.f, 0.f);
-                    }
-                    else
-                    {
-                        CDB::TRI* T = g_pWorld->ObjectSpace.GetStaticTris() + RQ.element;
-                        Fvector* verts = g_pWorld->ObjectSpace.GetStaticVerts();
-                        n.mknormal(verts[T->verts[0]], verts[T->verts[1]], verts[T->verts[2]]);
-                    }
-                    pick_cnt++;
-                    if (cb && (pick_cnt == 1))
-                        if (!cb(owner, m, pt, n))
-                            break;
-                    if (m_Flags.is(dfCollisionDel))
-                    {
-                        ParticleManager()->RemoveParticle(owner->m_HandleEffect, i);
-                    }
-                    else
-                    {
-                        // Compute tangential and normal components of velocity
-                        const float nmag = m.vel * n;
-                        const pVector vn(n * nmag); // Normal Vn = (V.N)N
-                        const pVector vt(m.vel - vn); // Tangent Vt = V - Vn
+    auto& flipbook = m_Behaviour.flipbook;
+    flipbook.count = m_Frame.m_iFrameCount;
+    flipbook.speed = m_Frame.m_fSpeed;
+    flipbook.plays = m_Flags.is(dfFramed | dfAnimated);
+    flipbook.random_start = m_Flags.is(dfRandomFrame);
+    flipbook.random_way = m_Flags.is(dfAnimated | dfRandomPlayback);
 
-                        // Compute _new velocity heading out:
-                        // Don't apply friction if tangential velocity < cutoff
-                        if (vt.length2() <= m_fCollideSqrCutoff)
-                        {
-                            m.vel = vt - vn * m_fCollideResilience;
-                        }
-                        else
-                        {
-                            m.vel = vt * m_fCollideOneMinusFriction - vn * m_fCollideResilience;
-                        }
-                        m.pos = m.posB + m.vel * dt;
-                        pick_needed = true;
-                    }
-                }
-            }
-            else
-            {
-                m.pos = m.posB;
-            }
-        } while (pick_needed && (pick_cnt < 2));
-    }
+    auto& collision = m_Behaviour.collision;
+    collision.on = m_Flags.is(dfCollision);
+    collision.objects = m_Flags.is(dfCollisionDyn);
+    collision.deletes = m_Flags.is(dfCollisionDel);
 }
 
 //------------------------------------------------------------------------------
@@ -146,12 +76,14 @@ BOOL CPEDef::Load(IReader& F)
     F.r_stringZ(m_Name);
 
     R_ASSERT(F.find_chunk(PED_CHUNK_EFFECTDATA));
-    m_MaxParticles = F.r_u32();
+    m_Behaviour.max_particles = F.r_u32();
 
     {
-        u32 action_list = F.find_chunk(PED_CHUNK_ACTIONLIST);
+        const size_t action_list = F.find_chunk(PED_CHUNK_ACTIONLIST);
         R_ASSERT(action_list);
-        m_Actions.w(F.pointer(), action_list);
+        string256 why;
+        if (!m_Behaviour.program.load({static_cast<const std::byte*>(F.pointer()), action_list}, why))
+            Msg("! Particle effect '%s': its action list %s", m_Name.c_str(), why);
     }
 
     F.r_chunk(PED_CHUNK_FLAGS, &m_Flags);
@@ -172,15 +104,15 @@ BOOL CPEDef::Load(IReader& F)
     if (m_Flags.is(dfTimeLimit))
     {
         R_ASSERT(F.find_chunk(PED_CHUNK_TIMELIMIT));
-        m_fTimeLimit = F.r_float();
+        m_Behaviour.time_limit = F.r_float();
     }
 
     if (m_Flags.is(dfCollision))
     {
         R_ASSERT(F.find_chunk(PED_CHUNK_COLLISION));
-        m_fCollideOneMinusFriction = F.r_float();
-        m_fCollideResilience = F.r_float();
-        m_fCollideSqrCutoff = F.r_float();
+        m_Behaviour.collision.one_minus_friction = F.r_float();
+        m_Behaviour.collision.resilience = F.r_float();
+        m_Behaviour.collision.cutoffSqr = F.r_float();
     }
 
     if (m_Flags.is(dfVelocityScale))
@@ -197,12 +129,13 @@ BOOL CPEDef::Load(IReader& F)
         }
     }
 
+    ResolveBehaviour();
     return TRUE;
 }
 
 BOOL CPEDef::Load2(CInifile& ini)
 {
-    m_MaxParticles = ini.r_u32("_effect", "max_particles");
+    m_Behaviour.max_particles = ini.r_u32("_effect", "max_particles");
     m_Flags.assign(ini.r_u32("_effect", "flags"));
 
     if (m_Flags.is(dfSprite))
@@ -222,14 +155,14 @@ BOOL CPEDef::Load2(CInifile& ini)
 
     if (m_Flags.is(dfTimeLimit))
     {
-        m_fTimeLimit = ini.r_float("timelimit", "value");
+        m_Behaviour.time_limit = ini.r_float("timelimit", "value");
     }
 
     if (m_Flags.is(dfCollision))
     {
-        m_fCollideOneMinusFriction = ini.r_float("collision", "one_minus_friction");
-        m_fCollideResilience = ini.r_float("collision", "collide_resilence");
-        m_fCollideSqrCutoff = ini.r_float("collision", "collide_sqr_cutoff");
+        m_Behaviour.collision.one_minus_friction = ini.r_float("collision", "one_minus_friction");
+        m_Behaviour.collision.resilience = ini.r_float("collision", "collide_resilence");
+        m_Behaviour.collision.cutoffSqr = ini.r_float("collision", "collide_sqr_cutoff");
     }
 
     if (m_Flags.is(dfVelocityScale))
@@ -244,12 +177,13 @@ BOOL CPEDef::Load2(CInifile& ini)
     if (ini.section_exist("actions") && !LoadActions2(ini))
         return FALSE;
 
+    ResolveBehaviour();
     return TRUE;
 }
 
 // [actions] of a loose file: `size`, then the bytes of the effect's PED_CHUNK_ACTIONLIST in hex, split over
-// data_0000, data_0001, ... in order. They become m_Actions exactly as Load copies that chunk, so the effect
-// emits what the archive's would. A list LoadActions could not take is refused here, with the file.
+// data_0000, data_0001, ... in order: the effect emits what the archive's would. A list the game cannot take whole
+// is refused with the file.
 bool CPEDef::LoadActions2(const CInifile& ini)
 {
     constexpr pcstr section = "actions";
@@ -310,123 +244,6 @@ bool CPEDef::LoadActions2(const CInifile& ini)
         return refuse(why);
     }
 
-    IReader list(bytes.data(), bytes.size());
-    if (!bytes.empty() && !ParticleManager()->CheckActions(list, why))
-        return refuse(why);
-
-    m_Actions.clear();
-    m_Actions.w(bytes.data(), bytes.size());
-    return true;
+    return m_Behaviour.program.load(std::as_bytes(std::span(bytes)), why) || refuse(why);
 }
-
-void CPEDef::Save2(CInifile& ini)
-{
-    ini.w_u16("_effect", "version", PED_VERSION);
-    ini.w_u32("_effect", "max_particles", m_MaxParticles);
-    ini.w_u32("_effect", "flags", m_Flags.get());
-
-    if (m_Flags.is(dfSprite))
-    {
-        ini.w_string("sprite", "shader", m_ShaderName.c_str());
-        ini.w_string("sprite", "texture", m_TextureName.c_str());
-    }
-
-    if (m_Flags.is(dfFramed))
-    {
-        ini.w_fvector2("frame", "tex_size", m_Frame.m_fTexSize);
-        ini.w_fvector2("frame", "reserved", m_Frame.reserved);
-        ini.w_s32("frame", "dim_x", m_Frame.m_iFrameDimX);
-        ini.w_s32("frame", "frame_count", m_Frame.m_iFrameCount);
-        ini.w_float("frame", "speed", m_Frame.m_fSpeed);
-    }
-
-    if (m_Flags.is(dfTimeLimit))
-    {
-        ini.w_float("timelimit", "value", m_fTimeLimit);
-    }
-
-    if (m_Flags.is(dfCollision))
-    {
-        ini.w_float("collision", "one_minus_friction", m_fCollideOneMinusFriction);
-        ini.w_float("collision", "collide_resilence", m_fCollideResilience);
-        ini.w_float("collision", "collide_sqr_cutoff", m_fCollideSqrCutoff);
-    }
-
-    if (m_Flags.is(dfVelocityScale))
-    {
-        ini.w_fvector3("velocity_scale", "value", m_VelocityScale);
-    }
-
-    if (m_Flags.is(dfAlignToPath))
-    {
-        ini.w_fvector3("align_to_path", "default_rotation", m_APDefaultRotation);
-    }
-}
-
-void CPEDef::Save(IWriter& F)
-{
-    F.open_chunk(PED_CHUNK_VERSION);
-    F.w_u16(PED_VERSION);
-    F.close_chunk();
-
-    F.open_chunk(PED_CHUNK_NAME);
-    F.w_stringZ(m_Name);
-    F.close_chunk();
-
-    F.open_chunk(PED_CHUNK_EFFECTDATA);
-    F.w_u32(m_MaxParticles);
-    F.close_chunk();
-
-    F.open_chunk(PED_CHUNK_ACTIONLIST);
-    F.w(m_Actions.pointer(), m_Actions.size());
-    F.close_chunk();
-
-    F.w_chunk(PED_CHUNK_FLAGS, &m_Flags, sizeof(m_Flags));
-
-    if (m_Flags.is(dfSprite))
-    {
-        F.open_chunk(PED_CHUNK_SPRITE);
-        F.w_stringZ(m_ShaderName);
-        F.w_stringZ(m_TextureName);
-        F.close_chunk();
-    }
-
-    if (m_Flags.is(dfFramed))
-    {
-        F.open_chunk(PED_CHUNK_FRAME);
-        F.w(&m_Frame, sizeof(SFrame));
-        F.close_chunk();
-    }
-
-    if (m_Flags.is(dfTimeLimit))
-    {
-        F.open_chunk(PED_CHUNK_TIMELIMIT);
-        F.w_float(m_fTimeLimit);
-        F.close_chunk();
-    }
-
-    if (m_Flags.is(dfCollision))
-    {
-        F.open_chunk(PED_CHUNK_COLLISION);
-        F.w_float(m_fCollideOneMinusFriction);
-        F.w_float(m_fCollideResilience);
-        F.w_float(m_fCollideSqrCutoff);
-        F.close_chunk();
-    }
-
-    if (m_Flags.is(dfVelocityScale))
-    {
-        F.open_chunk(PED_CHUNK_VEL_SCALE);
-        F.w_fvector3(m_VelocityScale);
-        F.close_chunk();
-    }
-
-    if (m_Flags.is(dfAlignToPath))
-    {
-        F.open_chunk(PED_CHUNK_ALIGN_TO_PATH);
-        F.w_fvector3(m_APDefaultRotation);
-        F.close_chunk();
-    }
-}
-
 } // namespace xray::render

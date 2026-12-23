@@ -1,9 +1,5 @@
 #pragma once
 
-namespace particles_systems
-{
-class library_interface;
-} // namespace particle_systems
 
 class CEnvironment;
 class CEnvDescriptor;
@@ -32,7 +28,6 @@ public:
     virtual void OnDeviceDestroy() = 0;
     virtual void Clear() = 0;
     virtual void lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB) = 0;
-    virtual particles_systems::library_interface const& particles_systems_library() = 0;
 };
 
 inline IEnvironmentRender::~IEnvironmentRender() = default;

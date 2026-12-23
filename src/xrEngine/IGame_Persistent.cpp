@@ -16,7 +16,7 @@
 #include "CustomHUD.h"
 #include "da_media.h"
 #include "da_loading_presenter.h"
-#include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Threading/ParallelFor.hpp"
 
 IGame_Persistent* g_pGamePersistent = nullptr;
 
@@ -534,11 +534,6 @@ void IGame_Persistent::OnFrame()
     {
         CPS_Instance* psi = ps_destroy.back();
         VERIFY(psi);
-        if (psi->Locked())
-        {
-            Log("--locked");
-            break;
-        }
         ps_destroy.pop_back();
         psi->PSI_internal_delete();
     }
@@ -553,7 +548,6 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     {
         CPS_Instance* psi = ps_destroy.back();
         VERIFY(psi);
-        VERIFY(!psi->Locked());
         ps_destroy.pop_back();
         psi->PSI_internal_delete();
     }
@@ -562,7 +556,7 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     if (all_particles)
     {
         for (; !ps_active.empty();)
-            (*ps_active.begin())->PSI_internal_delete();
+            ps_active.back()->PSI_internal_delete();
     }
     else
     {
@@ -579,6 +573,21 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     }
 
     VERIFY(ps_needtoplay.empty() && ps_destroy.empty() && (!all_particles || ps_active.empty()));
+}
+
+void IGame_Persistent::UpdateParticles()
+{
+    {
+        ScopeLock scope{ &ps_lock };
+        ps_frame.assign(ps_active.begin(), ps_active.end());
+    }
+    const u32 now = Device.dwTimeGlobal;
+    xr_parallel_for(TaskRange<size_t>(0, ps_frame.size(), 4), [this, now](const TaskRange<size_t>& range) {
+        for (size_t i = range.begin(); i != range.end(); ++i)
+            ps_frame[i]->Simulate(now - ps_frame[i]->m_lived);
+    });
+    for (CPS_Instance* psi : ps_frame)
+        psi->Settle(now - std::exchange(psi->m_lived, now));
 }
 
 //ECO_RENDER add

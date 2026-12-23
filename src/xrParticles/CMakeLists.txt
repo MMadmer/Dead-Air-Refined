@@ -4,27 +4,25 @@ target_sources_grouped(
     TARGET xrParticles
     NAME "Kernel"
     FILES
-    "psystem.h"
     "stdafx.h"
     "stdafx.cpp"
 )
 
 target_sources_grouped(
     TARGET xrParticles
-    NAME "ParticleAPI"
+    NAME "Particles"
     FILES
     "noise.cpp"
     "noise.h"
+    "particle.h"
+    "particle_actions.cpp"
     "particle_actions.h"
-    "particle_actions_collection.cpp"
-    "particle_actions_collection.h"
-    "particle_actions_collection_io.cpp"
-    "particle_core.cpp"
-    "particle_core.h"
+    "particle_domain.cpp"
+    "particle_domain.h"
     "particle_effect.cpp"
     "particle_effect.h"
-    "particle_manager.cpp"
-    "particle_manager.h"
+    "particle_program.cpp"
+    "particle_program.h"
 )
 
 target_include_directories(xrParticles
@@ -36,7 +34,6 @@ target_include_directories(xrParticles
 target_link_libraries(xrParticles
     PRIVATE
     xrCore
-    xrEngine
 )
 
 target_precompile_headers(xrParticles

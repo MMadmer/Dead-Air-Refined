@@ -86,7 +86,7 @@ public:
     // OnFrame/destroy_particles walk these on the main thread - every access goes under this
     // recursive lock (recursion happens: the destroy loop deletes instances whose dtor re-enters).
     Lock ps_lock;
-    xr_set<CPS_Instance*> ps_active;
+    xr_vector<CPS_Instance*> ps_active; // in no order; an instance knows its place
     xr_vector<CPS_Instance*> ps_destroy;
     xr_vector<CPS_Instance*> ps_needtoplay;
 
@@ -101,7 +101,12 @@ public:
 
     void destroy_particles(const bool& all_particles);
 
+    // The particles' stage of a frame, after the simulation and the camera and before the picture: every particle
+    // system takes its steps, on all threads, one system to a thread.
+    void UpdateParticles();
+
 private:
+    xr_vector<CPS_Instance*> ps_frame; // the systems of the stage that runs
     EVENT eStart;
     EVENT eStartLoad;
     EVENT eDisconnect;

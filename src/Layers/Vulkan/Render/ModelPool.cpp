@@ -336,13 +336,19 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
     if (g_bRendering)
     {
         VERIFY(!bDiscard);
-        ScopeLock lock{ &ModelsToDeleteLock };
-        ModelsToDelete.push_back(V);
+        DeleteLater(V);
     }
     else
     {
         DeleteInternal(V, bDiscard);
     }
+    V = nullptr;
+}
+
+void CModelPool::DeleteLater(dxRender_Visual*& V)
+{
+    ScopeLock lock{ &ModelsToDeleteLock };
+    ModelsToDelete.push_back(V);
     V = nullptr;
 }
 

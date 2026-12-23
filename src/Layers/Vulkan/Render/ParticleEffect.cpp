@@ -14,11 +14,7 @@ extern float psHUD_FOV;
 
 namespace xray::render
 {
-using namespace PAPI;
 using namespace PS;
-
-const u32 PS::uDT_STEP = 33;
-const float PS::fDT_STEP = float(uDT_STEP) / 1000.f;
 
 #pragma warning(disable : 4701) // " potentially uninitialized local variable" (magnitude_sse does initialize it)
 
@@ -38,90 +34,57 @@ static void ApplyTexgen(CBackend& cmd_list, const Fmatrix& mVP)
     cmd_list.set_c("mVPTexgen", mTexgen);
 }
 
-void PS::OnEffectParticleBirth(void* owner, u32, PAPI::Particle& m, u32)
+//------------------------------------------------------------------------------
+// The world the particles live in
+//------------------------------------------------------------------------------
+static void particle_wind(const Fvector& at, Fvector& velocity)
 {
-    CParticleEffect* PE = static_cast<CParticleEffect*>(owner);
-    VERIFY(PE);
-    CPEDef* PED = PE->GetDefinition();
-    if (PED)
+    velocity.set(0.f, 0.f, 0.f);
+    if (!g_pGamePersistent || !g_pWorld)
+        return;
+    const auto& env = g_pGamePersistent->Environment();
+    const float exposure = env.WindExposure(at);
+    if (exposure != 0.f)
+        velocity = env.WindAt(at, 1.5f).mul(exposure);
+}
+
+static bool particle_ray(
+    const Fvector& from, const Fvector& way, float length, bool objects, float& range, Fvector& normal)
+{
+    if (!g_pWorld)
+        return false;
+    CObjectSpace& space = g_pWorld->ObjectSpace;
+    collide::rq_result hit;
+    if (!space.RayPick(from, way, length, objects ? collide::rqtBoth : collide::rqtStatic, hit, nullptr))
+        return false;
+    range = hit.range;
+    if (hit.O)
+        normal.invert(way);
+    else
     {
-        if (PED->m_Flags.is(CPEDef::dfRandomFrame))
-            m.frame = (u16)iFloor(Random.randI(PED->m_Frame.m_iFrameCount) * 255.f);
-        if (PED->m_Flags.is(CPEDef::dfAnimated) && PED->m_Flags.is(CPEDef::dfRandomPlayback) && Random.randI(2))
-            m.flags.set(Particle::ANIMATE_CCW, TRUE);
+        const CDB::TRI& face = space.GetStaticTris()[hit.element];
+        const Fvector* verts = space.GetStaticVerts();
+        normal.mknormal(verts[face.verts[0]], verts[face.verts[1]], verts[face.verts[2]]);
     }
+    return true;
 }
-void PS::OnEffectParticleDead(void*, u32, PAPI::Particle&, u32)
-{
-}
+
+static constexpr particles::World particle_world{&particle_wind, &particle_ray};
+
 //------------------------------------------------------------------------------
 // class CParticleEffect
 //------------------------------------------------------------------------------
-// The wind service, handed down to the particle library (which sits below the engine and
-// cannot include it): the local wind at a point, shelter applied. Installed once, by the first
-// effect ever created.
-static float da_particle_wind(const Fvector& pos, Fvector& out)
-{
-    if (!g_pGamePersistent || !g_pWorld)
-    {
-        out.set(0.f, 0.f, 0.f);
-        return 0.f;
-    }
-    const auto& env = g_pGamePersistent->Environment();
-    const float exposure = env.WindExposure(pos);
-    if (exposure == 0.f)
-    {
-        out.set(0.f, 0.f, 0.f);
-        return 0.f;
-    }
-    out = env.WindAt(pos, 1.5f);
-    out.mul(exposure);
-    return exposure;
-}
-
 CParticleEffect::CParticleEffect()
 {
-    if (!PAPI::g_wind_sampler)
-        PAPI::g_wind_sampler = &da_particle_wind;
-    m_HandleEffect = ParticleManager()->CreateEffect(1);
-    VERIFY(m_HandleEffect >= 0);
-    m_HandleActionList = ParticleManager()->CreateActionList();
-    VERIFY(m_HandleActionList >= 0);
     m_RT_Flags.zero();
-    m_Def = nullptr;
-    m_fElapsedLimit = 0.f;
-    m_MemDT = 0;
-    m_InitialPosition.set(0, 0, 0);
-    m_DestroyCallback = nullptr;
-    m_CollisionCallback = nullptr;
     m_XFORM.identity();
 }
-CParticleEffect::~CParticleEffect()
-{
-    // Log					("--- destroy PE");
-    OnDeviceDestroy();
-    ParticleManager()->DestroyEffect(m_HandleEffect);
-    ParticleManager()->DestroyActionList(m_HandleActionList);
-}
 
-void CParticleEffect::Play()
-{
-    m_RT_Flags.set(flRT_DefferedStop, FALSE);
-    m_RT_Flags.set(flRT_Playing, TRUE);
-    ParticleManager()->PlayEffect(m_HandleEffect, m_HandleActionList);
-}
-void CParticleEffect::Stop(BOOL bDefferedStop)
-{
-    ParticleManager()->StopEffect(m_HandleEffect, m_HandleActionList, bDefferedStop);
-    if (bDefferedStop)
-    {
-        m_RT_Flags.set(flRT_DefferedStop, TRUE);
-    }
-    else
-    {
-        m_RT_Flags.set(flRT_Playing, FALSE);
-    }
-}
+CParticleEffect::~CParticleEffect() { OnDeviceDestroy(); }
+
+void CParticleEffect::Play() { m_Effect.play(); }
+void CParticleEffect::Stop(BOOL bDefferedStop) { m_Effect.stop(bDefferedStop); }
+
 void CParticleEffect::RefreshShader()
 {
     OnDeviceDestroy();
@@ -136,85 +99,25 @@ void CParticleEffect::UpdateParent(const Fmatrix& m, const Fvector& velocity, BO
     else
     {
         m_InitialPosition = m.c;
-        ParticleManager()->Transform(m_HandleActionList, m, velocity);
+        m_Effect.place(m, velocity);
     }
 }
 
 void CParticleEffect::OnFrame(u32 frame_dt)
 {
-    if (m_Def && m_RT_Flags.is(flRT_Playing))
+    if (m_Def && m_Effect.playing())
     {
-        m_MemDT += frame_dt;
-
-        int StepCount = 0;
-        if (m_MemDT >= static_cast<s32>(uDT_STEP))
-        {
-            // allow maximum of three steps (99ms) to avoid slowdown after loading
-            // it will really skip updates at less than 10fps, which is unplayable
-            StepCount = m_MemDT / uDT_STEP;
-            m_MemDT = m_MemDT % uDT_STEP;
-            clamp(StepCount, 0, 3);
-        }
-
-        for (; StepCount; StepCount--)
-        {
-            if (m_Def->m_Flags.is(CPEDef::dfTimeLimit))
-            {
-                if (!m_RT_Flags.is(flRT_DefferedStop))
-                {
-                    m_fElapsedLimit -= fDT_STEP;
-                    if (m_fElapsedLimit < 0.f)
-                    {
-                        m_fElapsedLimit = m_Def->m_fTimeLimit;
-                        Stop(true);
-                        break;
-                    }
-                }
-            }
-            ParticleManager()->Update(m_HandleEffect, m_HandleActionList, fDT_STEP);
-
-            PAPI::Particle* particles;
-            u32 p_cnt;
-            ParticleManager()->GetParticles(m_HandleEffect, particles, p_cnt);
-
-            // our actions
-            if (m_Def->m_Flags.is(CPEDef::dfFramed | CPEDef::dfAnimated))
-                m_Def->ExecuteAnimate(particles, p_cnt, fDT_STEP);
-            if (m_Def->m_Flags.is(CPEDef::dfCollision))
-                m_Def->ExecuteCollision(particles, p_cnt, fDT_STEP, this, m_CollisionCallback);
-
-            //-move action
-            if (p_cnt)
-            {
-                vis.box.invalidate();
-                float p_size = 0.f;
-                for (u32 i = 0; i < p_cnt; i++)
-                {
-                    Particle& m = particles[i];
-                    vis.box.modify((Fvector&)m.pos);
-                    if (m.size.x > p_size)
-                        p_size = m.size.x;
-                    if (m.size.y > p_size)
-                        p_size = m.size.y;
-                    if (m.size.z > p_size)
-                        p_size = m.size.z;
-                }
-                vis.box.grow(p_size);
-                vis.box.getsphere(vis.sphere.P, vis.sphere.R);
-            }
-            if (m_RT_Flags.is(flRT_DefferedStop) && (0 == p_cnt))
-            {
-                m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
-                break;
-            }
-        }
+        m_Effect.advance(frame_dt, particle_world);
+        if (!m_Effect.box().is_valid())
+            return;
+        vis.box.set(m_Effect.box());
     }
     else
     {
         vis.box.set(m_InitialPosition, m_InitialPosition);
         vis.box.grow(EPS_L);
-        vis.box.getsphere(vis.sphere.P, vis.sphere.R);
     }
+    vis.box.getsphere(vis.sphere.P, vis.sphere.R);
 }
 
 BOOL CParticleEffect::Compile(CPEDef* def)
@@ -225,27 +128,14 @@ BOOL CParticleEffect::Compile(CPEDef* def)
         // refresh shader
         RefreshShader();
 
-        // append actions
-        IReader F(m_Def->m_Actions.pointer(), m_Def->m_Actions.size());
-        ParticleManager()->LoadActions(m_HandleActionList, F);
-        ParticleManager()->SetMaxParticles(m_HandleEffect, m_Def->m_MaxParticles);
-        ParticleManager()->SetWindScale(m_HandleEffect, m_Def->m_WindScale);
-        ParticleManager()->SetCallback(m_HandleEffect, OnEffectParticleBirth, OnEffectParticleDead, this, 0);
-        // time limit
-        if (m_Def->m_Flags.is(CPEDef::dfTimeLimit))
-            m_fElapsedLimit = m_Def->m_fTimeLimit;
+        m_Effect.set(m_Def->m_Behaviour);
     }
     if (def)
         shader = def->m_CachedShader;
     return TRUE;
 }
 
-void CParticleEffect::SetBirthDeadCB(PAPI::OnBirthParticleCB bc, PAPI::OnDeadParticleCB dc, void* owner, u32 p) const
-{
-    ParticleManager()->SetCallback(m_HandleEffect, bc, dc, owner, p);
-}
-
-u32 CParticleEffect::ParticlesCount() { return ParticleManager()->GetParticlesCount(m_HandleEffect); }
+u32 CParticleEffect::ParticlesCount() { return u32(m_Effect.particles().size()); }
 //------------------------------------------------------------------------------
 // Render
 //------------------------------------------------------------------------------
@@ -454,7 +344,7 @@ IC void FillSprite(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector
     FillSprite(pv, T, R, pos, lt, rb, r1, r2, clr, sina, cosa);
 }
 
-ICF void magnitude_sse(Fvector& vec, float& res) // XXX: move this to Fvector class
+ICF void magnitude_sse(const Fvector& vec, float& res) // XXX: move this to Fvector class
 {
     __m128 tv, tu;
 
@@ -469,8 +359,9 @@ ICF void magnitude_sse(Fvector& vec, float& res) // XXX: move this to Fvector cl
     _mm_store_ss((float*)&res, tv);
 }
 
-void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::Particle * particles)
+void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, std::span<const particles::Particle> particles)
 {
+    const u32 count = u32(particles.size());
     const auto renderParticles = [this, pv, particles](const TaskRange<u32>& range)
     {
         float sina = 0.0f;
@@ -479,7 +370,7 @@ void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::P
 
         for (u32 i = range.begin(); i != range.end(); ++i)
         {
-            PAPI::Particle& m = particles[i];
+            const particles::Particle& m = particles[i];
             FVF::LIT_FLIP* particleVertices = pv + i * 4;
             FVF::LIT_FLIP* const quad = particleVertices;
             Fvector2 lt, rb;
@@ -490,16 +381,12 @@ void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::P
             Fvector2 next{};
             float blend = 0.f;
 
-            _mm_prefetch((char*)&particles[i + 1], _MM_HINT_NTA);
-
-            if (angle != m.rot.x)
+            if (angle != m.rotation)
             {
-                angle = m.rot.x;
+                angle = m.rotation;
                 sina = sinf(angle);
                 cosa = cosf(angle);
             }
-
-            _mm_prefetch(64 + (char*)&particles[i + 1], _MM_HINT_NTA);
 
             if (m_Def->m_Flags.is(CPEDef::dfFramed))
             {
@@ -509,7 +396,7 @@ void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::P
                 if (m_Def->m_Flags.is(CPEDef::dfAnimated) && count > 1)
                 {
                     // Backward sequences blend toward the frame before, from the end of the current one.
-                    const bool ccw = m.flags.is(Particle::ANIMATE_CCW);
+                    const bool ccw = (m.flags & particles::Particle::plays_backward) != 0;
                     const float f = float(m.frame % 255u) / 255.f;
                     blend = ccw ? 1.f - f : f;
                     Fvector2 lt2, rb2;
@@ -650,10 +537,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
     }
 
     u32 dwOffset, dwCount;
-    // Get a pointer to the particles in gp memory
-    PAPI::Particle* particles;
-    u32 p_cnt;
-    ParticleManager()->GetParticles(m_HandleEffect, particles, p_cnt);
+    const u32 p_cnt = ParticlesCount();
 
     if (p_cnt > 0)
     {
@@ -661,7 +545,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
         {
             FVF::LIT_FLIP* pv_start = (FVF::LIT_FLIP*)RImplementation.Vertex.Lock(p_cnt * 4, geom->vb_stride, dwOffset);
 
-            ParticleRenderStream(pv_start, p_cnt, particles);
+            ParticleRenderStream(pv_start, m_Effect.particles());
 
             dwCount = p_cnt << 2;
 

@@ -2,187 +2,85 @@
 
 #include "noise.h"
 
-#include <xmmintrin.h>
-
-ICF int iFloor_SSE(float const x) { return _mm_cvtt_ss2si(_mm_set_ss(x)); }
-
-//==============================================================================
-// Perlin's noise from Texturing and Modeling...
-#define B 256
-
-#define DOT(a, b) (a[0] * b[0] + a[1] * b[1] + a[2] * b[2])
-#define AT(rx, ry, rz) (rx * q[0] + ry * q[1] + rz * q[2]);
-#define S_CURVE(t) (t * t * (3.f - 2.f * t))
-#define LERP(t, a, b) (a + t * (b - a))
-
-#define PN_SETUP(i, b0, b1, r0, r1) \
-    t = vec[i] + 10000.f;           \
-    tt = iFloor_SSE(t);             \
-    b0 = tt & (B - 1);              \
-    b1 = (b0 + 1) & (B - 1);        \
-    r0 = t - float(tt);             \
-    r1 = r0 - 1.f;
-
-static int p[B + B + 2];
-static float g[B + B + 2][3];
-
-//--------------------------------------------------------------------
-void noise3Init()
+namespace particles
 {
-    int i, j, k;
-    float v[3], s;
-    int rnd;
+// Perlin's noise from Texturing and Modeling...
+Noise::Noise()
+{
+    u32 state = 1;
+    const auto random = [&state] {
+        state = state * 214013u + 2531011u;
+        return int(state >> 16 & 0x7fff);
+    };
 
-    srand(1);
-
-    for (i = 0; i < B; i++)
+    for (int i = 0; i < size; ++i)
     {
+        float v[3], s;
         do
         {
-            for (j = 0; j < 3; j++)
-            {
-                rnd = rand();
-                v[j] = float((rnd % (B + B)) - B) / B;
-            }
-            s = DOT(v, v);
-        }
-        while (s > 1.0);
+            for (float& c : v)
+                c = float(random() % (size + size) - size) / size;
+            s = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        } while (s > 1.f);
         s = _sqrt(s);
-        for (j = 0; j < 3; j++)
-            g[i][j] = v[j] / s;
+        for (int j = 0; j < 3; ++j)
+            m_gradient[i][j] = v[j] / s;
     }
 
-    for (i = 0; i < B; i++)
-        p[i] = i;
+    for (int i = 0; i < size; ++i)
+        m_order[i] = i;
+    for (int i = size; i > 0; i -= 2)
+        std::swap(m_order[i], m_order[random() % size]);
 
-    for (i = B; i > 0; i -= 2)
+    for (int i = 0; i < size + 2; ++i)
     {
-        rnd = rand();
-        k = p[i];
-        p[i] = p[(j = rnd % B)];
-        p[j] = k;
-    }
-
-    for (i = 0; i < B + 2; i++)
-    {
-        p[B + i] = p[i];
-        for (j = 0; j < 3; j++)
-            g[B + i][j] = g[i][j];
+        m_order[size + i] = m_order[i];
+        for (int j = 0; j < 3; ++j)
+            m_gradient[size + i][j] = m_gradient[i][j];
     }
 }
 
-//--------------------------------------------------------------------
-
-float noise3(const Fvector& vec)
+const Noise& Noise::shared()
 {
-    int bx0, bx1;
-    int by0, by1;
-    int bz0, bz1;
-    int b00, b10, b01, b11;
-    float rx0, rx1;
-    float ry0, ry1;
-    float rz0, rz1;
-    float* q;
-    float sx, sy, sz;
-    float a, b, c, d, t, u, v;
-    int i, j, tt;
-
-    PN_SETUP(0, bx0, bx1, rx0, rx1);
-    PN_SETUP(1, by0, by1, ry0, ry1);
-    PN_SETUP(2, bz0, bz1, rz0, rz1);
-
-    i = p[bx0];
-    j = p[bx1];
-
-    b00 = p[i + by0];
-    b10 = p[j + by0];
-    b01 = p[i + by1];
-    b11 = p[j + by1];
-
-    sx = S_CURVE(rx0);
-    sy = S_CURVE(ry0);
-    sz = S_CURVE(rz0);
-
-    q = g[b00 + bz0];
-    u = AT(rx0, ry0, rz0);
-    q = g[b10 + bz0];
-    v = AT(rx1, ry0, rz0);
-    a = LERP(sx, u, v);
-
-    q = g[b01 + bz0];
-    u = AT(rx0, ry1, rz0);
-    q = g[b11 + bz0];
-    v = AT(rx1, ry1, rz0);
-    b = LERP(sx, u, v);
-
-    c = LERP(sy, a, b);
-
-    q = g[b00 + bz1];
-    u = AT(rx0, ry0, rz1);
-    q = g[b10 + bz1];
-    v = AT(rx1, ry0, rz1);
-    a = LERP(sx, u, v);
-
-    q = g[b01 + bz1];
-    u = AT(rx0, ry1, rz1);
-    q = g[b11 + bz1];
-    v = AT(rx1, ry1, rz1);
-    b = LERP(sx, u, v);
-
-    d = LERP(sy, a, b);
-
-    return 1.5f * LERP(sz, c, d);
+    static const Noise noise;
+    return noise;
 }
 
-//--------------------------------------------------------------------
-float fractalsum3(const Fvector& v, float freq, int octaves)
+float Noise::at(const Fvector& point) const
 {
-
-    int i;
-    float sum = 0.0;
-    Fvector v_;
-    float boost = freq;
-    v_[0] = v[0] * freq;
-    v_[1] = v[1] * freq;
-    v_[2] = v[2] * freq;
-
-    for (i = 0; i < octaves; i++)
+    int cell[3][2];
+    float r[3][2], s[3];
+    for (int i = 0; i < 3; ++i)
     {
-        sum += noise3(v_) / freq;
-        freq *= 2.059f;
-        v_[0] = v[0] * freq;
-        v_[1] = v[1] * freq;
-        v_[2] = v[2] * freq;
+        const float t = point[i] + 10000.f;
+        const int whole = int(t);
+        cell[i][0] = whole & (size - 1);
+        cell[i][1] = (cell[i][0] + 1) & (size - 1);
+        r[i][0] = t - float(whole);
+        r[i][1] = r[i][0] - 1.f;
+        s[i] = r[i][0] * r[i][0] * (3.f - 2.f * r[i][0]);
+    }
+
+    const int from[2] = {m_order[cell[0][0]], m_order[cell[0][1]]};
+    const auto corner = [&](int x, int y, int z) {
+        const float* g = m_gradient[m_order[from[x] + cell[1][y]] + cell[2][z]];
+        return r[0][x] * g[0] + r[1][y] * g[1] + r[2][z] * g[2];
+    };
+    const auto lerp = [](float t, float a, float b) { return a + t * (b - a); };
+    const auto along_x = [&](int y, int z) { return lerp(s[0], corner(0, y, z), corner(1, y, z)); };
+    const auto along_y = [&](int z) { return lerp(s[1], along_x(0, z), along_x(1, z)); };
+    return 1.5f * lerp(s[2], along_y(0), along_y(1));
+}
+
+float Noise::fractal_sum(const Fvector& point, float frequency, int octaves) const
+{
+    float sum = 0.f;
+    const float boost = frequency;
+    for (int i = 0; i < octaves; ++i)
+    {
+        sum += at({point.x * frequency, point.y * frequency, point.z * frequency}) / frequency;
+        frequency *= 2.059f;
     }
     return sum * boost;
 }
-
-//--------------------------------------------------------------------
-float turbulence3(const Fvector& v, float freq, int octaves)
-{
-
-    int i;
-    float sum = 0.0;
-    Fvector v_;
-    float boost = freq;
-    v_[0] = v[0] * freq;
-    v_[1] = v[1] * freq;
-    v_[2] = v[2] * freq;
-
-    for (i = 0; i < octaves; i++)
-    {
-        sum += _abs(noise3(v_)) / freq;
-        freq *= 2.059f;
-        v_[0] = v[0] * freq;
-        v_[1] = v[1] * freq;
-        v_[2] = v[2] * freq;
-    }
-    return sum * boost;
-}
-
-#undef B
-#undef DOT
-#undef AT
-#undef S_CURVE
-#undef LERP
-#undef PN_SETUP
+} // namespace particles

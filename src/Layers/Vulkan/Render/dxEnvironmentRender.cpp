@@ -128,10 +128,6 @@ void acquire_weather_texture(ref_texture& texture, const shared_str& name, const
 void dxEnvDescriptorRender::Copy(IEnvDescriptorRender& _in) { *this = *(dxEnvDescriptorRender*)&_in; }
 void dxEnvironmentRender::Copy(IEnvironmentRender& _in) { *this = *(dxEnvironmentRender*)&_in; }
 
-particles_systems::library_interface const& dxEnvironmentRender::particles_systems_library()
-{
-    return (RImplementation.PSLibrary);
-}
 
 void dxEnvDescriptorRender::OnDeviceCreate(CEnvDescriptor& owner)
 {
