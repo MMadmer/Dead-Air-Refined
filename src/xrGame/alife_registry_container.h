@@ -10,7 +10,7 @@
 #include "relation_registry_defs.h"
 #include "GameTaskDefs.h"
 #include "game_news.h"
-#include "map_location_defs.h"
+#include "map_location_list.h"
 #include "actor_statistic_defs.h"
 #include "alife_abstract_registry.h"
 

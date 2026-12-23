@@ -45,7 +45,7 @@ void CSE_ALifeDynamicObject::on_unregister()
     luabind::functor<void> funct;
     if (GEnv.ScriptEngine->functor("_G.CSE_ALifeDynamicObject_on_unregister", funct))
         funct(ID);
-    Level().MapManager().OnObjectDestroyNotify(ID);
+    Level().MapManager().RemoveMapLocationByObjectID(ID);
 }
 
 void CSE_ALifeDynamicObject::switch_online()

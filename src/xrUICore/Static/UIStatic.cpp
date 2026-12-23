@@ -318,7 +318,7 @@ void CUIStatic::Update()
     }
 }
 
-void CUIStatic::ResetXformAnimation() { m_lanim_xform.m_lanim_start_time = Device.dwTimeContinual / 1000.0f; }
+void CUIStatic::ResetXformAnimation(const u32 since) { m_lanim_xform.m_lanim_start_time = since / 1000.0f; }
 void CUIStatic::SetShader(const ui_shader& sh) { m_UIStaticItem.SetShader(sh); }
 
 CUILines* CUIStatic::TextItemControl()

@@ -30,7 +30,6 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "game_sv_base.h"
 #include "map_manager.h"
-#include "map_spot.h"
 #include "map_location.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
@@ -247,19 +246,20 @@ Fvector vertex_position(u32 level_vertex_id)
 bool valid_vertex_id(u32 level_vertex_id) { return ai().level_graph().valid_vertex_id(level_vertex_id); }
 void map_add_object_spot(u16 id, LPCSTR spot_type, LPCSTR text)
 {
-    CMapLocation* ml = Level().MapManager().AddMapLocation(spot_type, id);
-    if (xr_strlen(text))
-    {
+    CMapManager& maps = Level().MapManager();
+    CMapLocation* ml = maps.Find(maps.AddMapLocation(spot_type, id));
+    if (ml && xr_strlen(text))
         ml->SetHint(text);
-    }
 }
 
 void map_add_object_spot_ser(u16 id, LPCSTR spot_type, LPCSTR text)
 {
-    CMapLocation* ml = Level().MapManager().AddMapLocation(spot_type, id);
+    CMapManager& maps = Level().MapManager();
+    CMapLocation* ml = maps.Find(maps.AddMapLocation(spot_type, id));
+    if (!ml)
+        return;
     if (xr_strlen(text))
         ml->SetHint(text);
-
     ml->SetSerializable(true);
 }
 
