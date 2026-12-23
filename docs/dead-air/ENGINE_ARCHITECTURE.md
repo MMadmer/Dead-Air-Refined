@@ -76,9 +76,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
 | Pose | skeletons are evaluated by jobs from the published states: layers, limbs, bounds, palettes |
 | Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
-| Interface | the menu, the windows of the game and the loading screen; the view is fixed |
+| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, particles, offline life |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
 | End | destroyed objects are freed, queues are swapped |
 
 ### Thinking in turns
