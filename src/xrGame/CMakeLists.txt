@@ -298,6 +298,8 @@ target_sources(xrGame PRIVATE
     cover_point.h
     cover_point_inline.h
     cover_point_script.cpp
+    cover_tree.cpp
+    cover_tree.h
     CustomDetector.cpp
     CustomDetector.h
     CustomMonster.cpp
