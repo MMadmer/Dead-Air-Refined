@@ -632,13 +632,19 @@ target_sources(xrGame PRIVATE
     MainMenu.cpp
     MainMenu.h
     map_location.cpp
-    map_location_defs.h
     map_location.h
+    map_location_list.cpp
+    map_location_list.h
     map_manager.cpp
     map_manager.h
+    map_route.cpp
+    map_route.h
     map_script.cpp
+    map_script.h
     map_spot.cpp
     map_spot.h
+    map_spot_style.cpp
+    map_spot_style.h
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
@@ -1998,6 +2004,8 @@ target_sources(xrGame PRIVATE
     ui/UIMap.h
     ui/UIMapLegend.cpp
     ui/UIMapLegend.h
+    ui/UIMapSpots.cpp
+    ui/UIMapSpots.h
     ui/UIMapWnd2.cpp
     ui/UIMapWndActions.cpp
     ui/UIMapWndActions.h

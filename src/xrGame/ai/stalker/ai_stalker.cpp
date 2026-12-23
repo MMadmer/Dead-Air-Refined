@@ -596,9 +596,9 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 #ifdef _DEBUG
     if (ai().get_alife() && !Level().MapManager().HasMapLocation("debug_stalker", ID()))
     {
-        CMapLocation* map_location = Level().MapManager().AddMapLocation("debug_stalker", ID());
-
-        map_location->SetHint(cName());
+        CMapManager& maps = Level().MapManager();
+        if (CMapLocation* map_location = maps.Find(maps.AddMapLocation("debug_stalker", ID())))
+            map_location->SetHint(cName());
     }
 #endif // _DEBUG
 
