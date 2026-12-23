@@ -60,6 +60,10 @@ bool dxUIShader::GetBaseTextureResolution(Fvector2& res)
         return false;
     }
 
+    // A picture has a size once it was bound: its file is read there, a film makes its surface there.
+    if (!texture->get_Width())
+        RCache.set_Shader(hShader);
+
     res = { float(texture->get_Width()), float(texture->get_Height()) };
     return true;
 }

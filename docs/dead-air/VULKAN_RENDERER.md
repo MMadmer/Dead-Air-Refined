@@ -733,3 +733,10 @@ the frame back.
   debug lines, the graphs, ImGui, the end of the frame. A pass that draws into the interface's target or changes it calls
   it first.
 - **Shapes** (`xms_ui_shape`) carry their size, corner, border and mode in the vertices, so shapes of any style share a call.
+- **Texts are laid out once** (`xrEngine/GameFont.h`). `CTextRun` holds the glyphs of a text with their places; a line of a
+  window keeps its run until the text, the font or its interval changes, and drawing it makes quads of the list and reads no
+  text. A text that names the key of an action (`$$ACTION_<name>$$`) is laid out for every drawing: the key follows the
+  bindings and the device in the player's hands. What `OutNext` and its like say is laid out as it is said and drawn by
+  `OnRender` in one call of the list. A text is read by `TextSigns` alone, in the code page or in UTF-8.
+- **Windows know where they lie.** `CUIWindow::GetAbsoluteRect` answers from the window until any window moves, changes its
+  size or its parent.

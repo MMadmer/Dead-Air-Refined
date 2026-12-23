@@ -393,6 +393,7 @@ target_sources_grouped(
     GameFont.cpp
     GameFont.h
     IGameFont.hpp
+    TextSigns.h
 )
 
 target_sources_grouped(

@@ -259,7 +259,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/du_sphere_part.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxDebugRender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxEnvironmentRender.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/dxFontRender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxImGuiRender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxLensFlareRender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/dxObjectSpaceRender.cpp"
