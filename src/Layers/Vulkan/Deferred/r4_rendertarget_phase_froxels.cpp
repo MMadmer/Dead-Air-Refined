@@ -231,7 +231,7 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     // The glow wants the weather's shaft strength and the sun's cascades; the lit particles, while some are about, want
     // the sun's visibility while there is a sun.
     const auto& env = g_pGamePersistent->Environment();
-    const float strength = (env.CurrentEnv.m_fSunShaftsIntensity + ps_r2_sun_shafts_value) * env.cloud_sun_visibility *
+    const float strength = (env.CurrentEnv.m_fSunShaftsIntensity + ps_r2_sun_shafts_value) * cloud_sun_visibility *
         kLevel * ps_r__froxel_strength;
     const bool glow = cascades && strength > 0.0001f;
     light* sun = (light*)RImplementation.Lights.sun._get();
@@ -270,8 +270,9 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     // The medium drifts with the wind; the noise's lattice repeats every 256 cells, and so does the drift.
     const float dt = std::min(Device.fTimeDelta, 0.1f);
     const float period = 256.f / kNoiseFrequency;
-    f.drift.x = fmodf(f.drift.x - _sin(env.eff_wind_dir) * env.WindSpeedMs() * kDriftShare * dt, period);
-    f.drift.z = fmodf(f.drift.z - _cos(env.eff_wind_dir) * env.WindSpeedMs() * kDriftShare * dt, period);
+    const env::WindFrame& air = env::frame().wind;
+    f.drift.x = fmodf(f.drift.x - _sin(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
+    f.drift.z = fmodf(f.drift.z - _cos(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
 
     const bool history = f.frame && f.frame + 1 == Device.dwFrame && !da_history_reset();
     Fmatrix reproject;

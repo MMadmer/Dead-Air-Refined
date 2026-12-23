@@ -214,7 +214,6 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
             {
                 const auto& wcfg = da_water_impact_cfg();
                 const bool character = data->ph_object && data->ph_object->CastType() == CPHObject::tpCharacter;
-                extern int ps_e_wind_dbg;
                 if (wcfg.enabled && !character && !on_ice && vel_cret > wcfg.ring_object_threshold &&
                     square_cam_dist < wcfg.ring_distance * wcfg.ring_distance)
                 {

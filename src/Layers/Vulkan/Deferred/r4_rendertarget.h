@@ -307,6 +307,9 @@ public:
     const ref_geom& volume_point() const { return g_accum_point; }
     const ref_geom& volume_spot() const { return g_accum_spot; }
     const ref_geom& volume_omnipart() const { return g_accum_omnipart; }
+    // The deck's transmittance between the camera and the sun, 1 = clear, read back from the cloud map: the lens flare,
+    // the sun's sprite and the shafts fade with it.
+    float cloud_sun_visibility{1.f};
 private:
     float im_noise_time;
     u32 im_noise_shift_w;

@@ -1305,20 +1305,13 @@ void CActor::UpdateWaterFx()
 
 void CActor::UpdateCL()
 {
-    // Trampling: the actor's feet press the grass around them, and the wind-motor system
-    // drives the damped spring-back once we move on. Refreshed per frame while alive.
-    // Strength >= 1 matters: with the arc-length correction in the grass shader it LAYS the
-    // tuft flat instead of tilting it.
-    //
-    // Radius is NOT the reach: the shader builds a gaussian of sigma = radius * 0.55 around
-    // the actor, so tufts still visibly bend out to about one sigma and a half. At the old
-    // 1.2 that was a metre of flattened grass on every side - reported from the field as
-    // laying down far too early, ahead and to the sides, even crouched. 0.55 puts the bend
-    // inside a body's footprint (~0.45 m), where a boot can actually reach.
     if (g_Alive())
     {
-        auto& env = g_pGamePersistent->Environment();
-        env.wind_motor_press(Position(), 0.55f, 1.15f, true);
+        // The grass under the feet. The strength lays a tuft flat (r3\da_wind_motors.h turns it into an arc). The radius
+        // is no reach: the shader builds a gaussian of sigma 0.55 of it, so tufts bend out to one and a half sigma - with
+        // this one inside a body's own footprint.
+        const env::WindFrame& air = env::frame().wind;
+        g_pGamePersistent->Environment().wind.Press(Position(), 0.55f, 1.15f, true);
 
         // The actor's feet on the snow and in the grass, and once a frame the resting objects round
         // the camera that still need their footprint.
@@ -1334,12 +1327,12 @@ void CActor::UpdateCL()
         // stiff wind the force is single-digit newtons and the threshold skips it entirely.
         // The local wind at chest height: the gust field, the eddy, the height profile and any
         // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
-        if (env.WindSpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
+        if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
         {
-            const float exposure = env.WindExposure(Position());
+            const float exposure = air.Exposure(Position());
             if (exposure > 0.f)
             {
-                Fvector wind_v = env.WindAt(Position(), 1.2f);
+                Fvector wind_v = air.At(Position(), 1.2f);
                 const float w_ms = wind_v.magnitude();
                 if (w_ms > 4.f)
                 {

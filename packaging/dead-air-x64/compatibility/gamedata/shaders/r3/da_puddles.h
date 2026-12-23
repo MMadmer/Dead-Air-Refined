@@ -60,9 +60,9 @@ uniform float4 da_puddle_look2;
 // свободен был лишь один слот, а каймe нужно два — сила и ширина. Остальное свободно.
 uniform float4 da_puddle_look3;
 
-// Ветер и пробег ряби: xy — мировое XZ-направление ветра, умноженное на силу (eff_wind_norm),
+// Ветер и пробег ряби: xy — мировое XZ-направление ветра, умноженное на силу (env::WindFrame::norm),
 // z — накопленный ВЕТРОВОЙ пробег узора ряби, w — накопленный ДОЖДЕВОЙ пробег (оба в единицах
-// q-пространства, копятся на CPU — Environment::UpdateEffectiveWind). Биндер cl_da_puddle_wind.
+// q-пространства, копятся на CPU — env::Wind). Биндер cl_da_puddle_wind.
 uniform float4 da_puddle_wind;
 
 // Водяные импакты (Environment::water_hit): константы и сами кольца живут в da_water_rings.h,
@@ -374,7 +374,7 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	// зеркальной воде это читалось как «полоски текут», и списать их на ray-march было легко: узор
 	// действительно похож на бандинг отражений. Здесь же анимированный шум — рисунок нерегулярный, и
 	// собрать его в полосы глазу не на чем.
-	// Ветровое состояние: длина xy = сила ветра (eff_wind_norm уже содержит изменчивость).
+	// Ветровое состояние: длина xy = сила ветра (env::WindFrame::norm уже содержит изменчивость).
 	const float wind_len = length(da_puddle_wind.xy);
 	const float wind_k = saturate(wind_len * 1.15f);
 	const float2 wind_u = da_puddle_wind.xy / max(wind_len, 0.001f);

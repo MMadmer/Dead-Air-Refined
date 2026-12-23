@@ -10,6 +10,7 @@
 #include "xrSound/Sound.h"
 #include "editor_base.h"
 #include "EnvironmentWeatherState.h"
+#include "env/EnvironmentFrame.h"
 
 // refs
 class IRender_Visual;
@@ -31,8 +32,6 @@ class CLensFlare;
 class CEffect_Rain;
 class CEffect_WindVeg;
 class CEffect_Thunderbolt;
-
-class CPerlinNoise1D;
 
 struct SThunderboltDesc;
 struct SThunderboltCollection;
@@ -274,8 +273,6 @@ public:
     }
 
 protected:
-    CPerlinNoise1D* PerlinNoise1D;
-
     // The weather's clock: the level's time of day remapped to the day the cycles were drawn for, so their dawn and
     // dusk fall on the season's (da_sky_clock, docs/dead-air/WEATHER.md). The level's own clock is fLevelTime.
     float fGameTime{};
@@ -293,174 +290,11 @@ public:
 public:
     FactoryPtr<IEnvironmentRender> m_pRender;
 
-    float wind_strength_factor{};
-    float wind_gust_factor{};
+    env::Wind wind;
 
-    // ---- Effective wind: the single source of truth for every wind consumer ----------------
-    // (grass, trees, rain slant, puddle drift). Weather configs provide the ENVELOPE
-    // (wind_velocity = the ceiling, wind_direction = the mean heading); this service adds the
-    // real-life variability inside one weather: minute-scale trends, tens-of-seconds waves and
-    // short discrete gusts, plus a bounded direction wander. Scalar math once per frame.
-    float eff_wind_dir{};        // radians, (sin, 0, cos) space; weather heading + bounded wander
-    // Heading of the wind ALOFT (radians): the synoptic drift only, low-passed over minutes,
-    // veered by the Ekman turn. A cloud deck at 1.5 km sits far above the surface layer
-    // and must not see the ground's second-scale wander - the cloud shadow projection and
-    // the cloud renderer read this, never eff_wind_dir.
-    float eff_wind_dir_aloft{};
-    float eff_wind_seed{-1.f};   // per-session offset into the noise fields (set on first use)
-    float eff_wind_norm{};       // 0..1 current strength: weather envelope x variability
-    float eff_wind_var{};        // 0..1 the variability alone (envelope-free, for amplitude mods)
-    float eff_wind_gust{};       // 0..1 gustiness right now (blowout override flows through)
-    float eff_wind_gust_smooth{};// low-passed gust for slow mode lerps (grass swing set)
-
-    // Scroll accumulator of the SPATIAL gust field: a 2D noise field of gust tongues that
-    // travels downwind, evaluated per grass tuft / tree root in the vertex shaders. This is
-    // what makes a gust front ROLL across a meadow instead of the whole field swaying in
-    // lockstep. Wrapped to the field's repeat length (2560 m) so precision never degrades.
-    Fvector2 eff_wind_field_ofs{};
-
-    // Tree sway phase accumulator: phase advances FASTER in strong wind (real crowns whip
-    // quicker in a gust, they do not just lean further). Integrated with the CURRENT weather's
-    // tree speed so consumers never multiply absolute time by a time-varying speed (that jumps
-    // the phase on every change). Wrapped to a whole number of the sawtooth wave's periods.
-    float eff_tree_phase{};
-
-    // Cloud-shadow travel accumulator (metres): the sun pass builds the stock cloud-shadow
-    // projection matrix (r4_rendertarget_accum_direct) and shifts it downwind by this run -
-    // clouds at altitude move noticeably faster than the ground gust field. Accumulated so a
-    // gust never jumps the shadow field; fmod at a huge bound only guards against infinity.
-    float eff_cloud_run{};
-
-    // Puddle-ripple travel accumulators, in noise-space units (world m x 12), wrapped to the
-    // 64-cell period of the puddle noise. The ripple pattern SCROLLS continuously along the
-    // local flow direction - rain drives the downhill term (scaled by slope per pixel), wind
-    // drives the along-wind term (scaled by puddle depth per pixel). No layer crossfade: the
-    // eye reads crossfading noise layers as "the whole texture rocking back and forth".
-    float eff_water_run_rain{};
-    float eff_water_run_wind{};
-
-    // The service clock. Advanced in fixed 60 Hz ticks from the frame time, so every noise
-    // and every accumulator sees the same dt on every machine, and a pinned seed replays the
-    // same wind. Frozen by wind_freeze for screenshots.
-    float eff_wind_time{};
-    float eff_wind_tick_acc{};
-    float eff_wind_base{}; // the weather ceiling the tick resolved (diagnostics)
-    float eff_wind_force{-1.f}; // wind_force N: pin the weather ceiling (0..1.25), -1 = off
-    int eff_wind_freeze{};
-    // Surface roughness length (m) and the derived wind aloft: speed at the cloud deck via the
-    // log profile (capped - the profile is unbounded as a ratio), heading in eff_wind_dir_aloft.
-    float eff_wind_z0{0.03f};
-    float eff_wind_aloft_ms{};
-    // The cloud deck: base altitude above the level's ground and its thickness (m). Read from
-    // [clouds] in dead_air_x64_wind.ltx; the deck field drifts eff_cloud_run metres along
-    // eff_wind_dir_aloft.
-    // Transmittance of the deck between the camera and the sun, read back from the cloud map
-    // by the renderer (1 = clear). The lens flare and the sun sprite fade with it.
-    float cloud_sun_visibility{1.f};
-    float eff_cloud_altitude{1500.f};
-    float eff_cloud_thickness{600.f};
-    // Discrete gust events: Poisson arrivals with a raised-cosine envelope. The noise layers
-    // give the wind its texture; these give it EVENTS - the gust that arrives, peaks and lets
-    // go, which is what a player remembers as "a gust".
-    struct SWindGust
-    {
-        float start{};
-        float duration{};
-        float amplitude{};
-        bool used{};
-    };
-    SWindGust wind_gusts[3];
-    float eff_wind_gust_event{}; // 0..1 sum of the live envelopes
-
-    // Gust-field amplitude at a world XZ (0.60 lull .. 1.25 tongue) and the local heading
-    // deviation (-1..1). Same maths as the vertex shaders: both compile da_wind_core.h.
-    float SampleWindField(float x, float z) const;
-    float SampleWindGust(float x, float z) const;
-    float SampleWindDeviation(float x, float z) const;
-
-    // ---- The query surface every physical consumer uses. ---------------------------------
-    // Mean speed at 10 m over open ground, m/s (normalised strength x DA_WIND_MS_PER_NORM).
-    float WindSpeedMs() const;
-    // Wind velocity (m/s, world space, y = 0) at a point: the global heading turned by the
-    // local eddy, the gust-field amplitude, the surface-layer profile for the height above
-    // ground, and the directional push of any live motor (a blast ring, a walker). This is
-    // what particles, debris and bodies integrate. local = false keeps the blasts alone: the rain sheet is sampled at
-    // the eye, where the actor's own footprints and the wakes of his own shots, a hand's width wide, pushed the whole
-    // thirty metres of it the way he walked or aimed.
-    Fvector WindAt(const Fvector& pos, float height_above_ground = 1.5f, bool local = true) const;
-    // Directional push of the live motors at a point (m/s equivalent); local: the presses and the shots' wakes too.
-    Fvector SampleWindMotorsVec(const Fvector& p, bool local = true) const;
-    // 0..1 how exposed a point is to the wind: 0 under a roof or indoors, 0.35 in the lee of
-    // a wall or a bank (the wind still swirls round), 1 in the open. Two static rays: one up,
-    // one upwind. Callers gate their own frequency.
-    float WindExposure(const Fvector& pos) const;
-
-    void wind_tick(float dt);
-    // Re-seed the service and restart its clock: the same seed replays the same wind.
-    void wind_reseed(float seed);
-
-    // Per-weather wind profile (dead_air_x64_wind.ltx): DA cycles do not author wind_velocity,
-    // so the cycle NAME maps to a nominal strength. Resolved on weather change, low-passed so
-    // a cycle switch swells the wind over seconds instead of snapping it.
-    float weather_wind_profile();
-    float wind_profile_smooth{-1.f};
-    shared_str wind_profile_for; // cycle name the cached target below belongs to
-    float wind_profile_target{};
-
-
-    // Published by the renderer for the vegetation-audio layer: world positions of every tree
-    // visual on the level (filled after level load, cleared on unload), and a 0..1 "how much
-    // green is around the camera" from the detail manager's visible sets.
-    xr_vector<Fvector> wind_veg_trees;
-    float wind_veg_green{};
-
-    // ---- Wind motors (the Tsushima "vorticle" idea, budgeted) ------------------------------
-    // Up to 8 local sources of vegetation response, consumed by the vegetation vertex shaders:
-    //  * press motors - actors walking through grass: a radial push around the feet while the
-    //    actor stands there, and a damped spring-back oscillation once they move on;
-    //  * impulse motors - explosions and blowout starts: an expanding ring that bends grass
-    //    and crowns outward from the epicentre and fades as it travels;
-    //  * shot motors - a narrow line gust along a bullet trace: vegetation shivers outward
-    //    from the trajectory for a fraction of a second after each shot.
-    enum
-    {
-        wind_motor_count = 8
-    };
-    enum class EWindMotor : u8
-    {
-        press,
-        impulse,
-        shot
-    };
-    struct SWindMotor
-    {
-        Fvector pos{};      // press/impulse: centre; shot: trace start
-        Fvector2 dir{};     // shot: horizontal trace direction (unit)
-        float dir_y{};      // shot: vertical slope per metre of ground track (clamped)
-        float radius{};     // press/impulse: reach; shot: trace length
-        float strength{};   // authored strength of the source
-        float touched{};    // press: last refresh time; impulse/shot: birth time
-        float released{};   // press: when the actor left (0 = still pressing)
-        // press only: smoothed ground speed of the pressing entity (m/s) and whether the
-        // detail cache actually holds grass under it (written by the renderer) - together
-        // they drive the walking-through-grass rustle (WindVegSound).
-        float speed{};
-        float veg{};
-        EWindMotor type{};
-        bool used{};
-        bool player{};      // press: the player's own, no other walker takes its slot
-    };
-    SWindMotor wind_motors[wind_motor_count];
-    // Packed shader output, refreshed each frame: row i of pos = (xyz, radius-or-length),
-    // row i of par = (signed bend amplitude, ring radius | dir.x, ring width | dir.z,
-    // 0 = radial | 1 = line).
-    Fmatrix wind_motor_pos[2];  // rows: motors 0..3, 4..7
-    Fmatrix wind_motor_par[2];
-    float wind_motor_active{};  // how many rows the shader loop has to walk (0 = free)
-
-    void wind_motor_press(const Fvector& pos, float radius, float strength, bool player = false);
-    void wind_motor_impulse(const Fvector& pos, float lethal_r, float strength);
-    void wind_motor_shot(const Fvector& pos, const Fvector& dir, float length, float strength);
+    // Every tree of the level by its root, said by the renderer as a level is loaded and until it is unloaded: the plants'
+    // sound and the bake of the snow go by it.
+    xr_vector<Fvector> level_trees;
 
     // ---- Water impact spots: bullet/blast response of the procedural puddles. --------------
     // Same architecture as the wind motors: a small CPU pool packed into matrices for the
@@ -566,6 +400,7 @@ public:
     // phase runs off an absolute clock, so the previous angular frequencies are kept to carry
     // the phase across - without that a re-seed jumps the whole surface by whole cycles.
     float water_wind_lp{-1.f};
+    float water_wind_time{}; // the wind's clock at the last tick: it jumps back when the wind starts anew
     float water_seed_wind{-1.f};
     float water_seed_dir{};
     float water_seed_omega[8]{};
@@ -764,24 +599,7 @@ public:
     float eye_under_surface{};
     SWaterProbe eye_probe;
 
-    // "Is this spot sheltered from the wind" - static geometry overhead means indoors/under a
-    // roof, where the physical wind push on bodies and projectiles must die. One static-only
-    // ray up; callers gate their frequency.
-    bool wind_sheltered(const Fvector& pos) const;
-    // CPU sum of the live motors' bend strength at a point - the audio layer uses it so a blast
-    // ring makes the bushes it passes through rustle, exactly where the bend is seen.
-    float SampleWindMotors(const Fvector& p) const;
-
-    void UpdateEffectiveWind();
-
-    // wind blast params
-    float wind_blast_strength{};
-    Fvector wind_blast_direction{};
-    Fquaternion wind_blast_start_time;
-    Fquaternion wind_blast_stop_time;
-    float wind_blast_strength_start_value{};
-    float wind_blast_strength_stop_value{};
-    Fquaternion wind_blast_current;
+    void water_update(float delta);
 
     // Environments
     CEnvDescriptorMixer CurrentEnv;
@@ -829,6 +647,10 @@ public:
     void mods_unload();
 
     void OnFrame();
+    // What the weather says to the wind now.
+    env::WindDrive wind_drive() const;
+    // This frame's state for everybody else (env::frame()).
+    void Publish();
     void on_tool_frame() override;
     void lerp();
 

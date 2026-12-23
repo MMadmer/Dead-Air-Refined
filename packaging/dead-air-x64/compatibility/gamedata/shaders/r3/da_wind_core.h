@@ -5,7 +5,7 @@
 // The wind field, in one place, for two compilers.
 //
 // This file is included by the vegetation vertex shaders AND by the engine
-// (src/xrEngine/Environment.cpp includes it by relative path). It is written in the scalar
+// (src/xrEngine/env/Wind.cpp includes it by relative path). It is written in the scalar
 // subset that HLSL and C++ share, so the sound layer, the bullet drift, the grass, the trees
 // and the clouds all evaluate the SAME function - the old CPU "twin" of the shader field
 // drifted within an hour of being written and left the audio a third quieter than the eye.

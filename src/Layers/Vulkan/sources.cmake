@@ -251,7 +251,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_veg_internal.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_voxel.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_voxel.h"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/da_wind_history.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/du_box.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/du_cone.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/du_cylinder.cpp"

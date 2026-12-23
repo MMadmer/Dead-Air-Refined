@@ -1179,8 +1179,10 @@ void CEnvironment::load()
     if (!eff_WindVeg)
         eff_WindVeg = xr_new<CEffect_WindVeg>();
 
+    wind.Load();
     load_weathers();
     load_weather_effects();
+    Publish();
 }
 
 void CEnvironment::unload()

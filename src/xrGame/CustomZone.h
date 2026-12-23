@@ -94,7 +94,6 @@ protected:
         eBlowoutWind = (1 << 4),
         eBlowoutLight = (1 << 5),
         eIdleLight = (1 << 6),
-        eBlowoutWindActive = (1 << 7),
         eUseOnOffTime = (1 << 8),
         eIdleLightVolumetric = (1 << 9),
         eIdleLightShadow = (1 << 10),
@@ -205,11 +204,6 @@ protected:
     u32 m_dwBlowoutWindTimeEnd;
     //сила ветра (увеличение текущего) (0,1) когда в аномалию попадает актер
     float m_fBlowoutWindPowerMax;
-    float m_fStoreWindPower;
-
-    void StartWind();
-    void StopWind();
-    void UpdateWind();
 
     //время, через которое, зона перестает реагировать
     //на объект мертвый объект (-1 если не указано)

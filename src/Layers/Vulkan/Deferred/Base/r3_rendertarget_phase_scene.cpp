@@ -8,7 +8,7 @@ void CRenderTarget::phase_scene_prepare()
     PIX_EVENT(phase_scene_prepare);
 
     const auto& env = g_pGamePersistent->Environment().CurrentEnv;
-    const float fValue = env.m_fSunShaftsIntensity * g_pGamePersistent->Environment().cloud_sun_visibility;
+    const float fValue = env.m_fSunShaftsIntensity * cloud_sun_visibility;
 
     //	TODO: Check if complete clear of _ALL_ rendertargets will increase
     //	FPS. Make check for SLI configuration.

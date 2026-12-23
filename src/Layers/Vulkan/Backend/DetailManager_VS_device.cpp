@@ -2,7 +2,7 @@
 #include "Layers/Vulkan/Render/DetailManager.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Render/da_wind_history.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 
 namespace xray::render
 {
@@ -210,7 +210,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
             if (cWindPrevInfo)
             {
                 const bool prev_bend = !shadow_pass && (da_motion_vectors_active() || ps_r__motion_vectors);
-                cmd_list.set_c(cWindPrevInfo, da_wind_prev().wm_active, prev_bend ? 1.f : 0.f, 0.f, 0.f);
+                cmd_list.set_c(cWindPrevInfo, float(da_environment_prev().wind.motors), prev_bend ? 1.f : 0.f, 0.f, 0.f);
             }
 
             void* pVData = nullptr;

@@ -90,7 +90,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         // is thirty across, so a per-drop sample would buy nothing for thousands of noise
         // evaluations a frame. The blasts alone of the motors: the actor's own footprints and his own shots' wakes,
         // a hand's width from the eye, pushed the whole sheet the way he walked or aimed.
-        const Fvector wind_v = env.WindAt(vEye, 6.f, false);
+        const Fvector wind_v = env::frame().wind.At(vEye, 6.f, false);
 
         // born _new_ if needed
         if (owner.items.size() < desired_items)

@@ -348,14 +348,11 @@ void CExplosive::Explode()
     // Blast wave through the vegetation: an expanding wind-motor ring bends grass and crowns
     // outward from the epicentre - EVERY explosion (grenades, barrels, rockets) comes through
     // this base class.
-    {
-        extern int ps_e_wind_dbg;
-        if (ps_e_wind_dbg)
-            Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
-    }
+    if (ps_e_wind_dbg)
+        Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
     // The wind ring scales with THIS charge's authored lethal radius (Hopkinson-Cranz
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
-    g_pGamePersistent->Environment().wind_motor_impulse(pos, m_fBlastRadius, 1.15f);
+    g_pGamePersistent->Environment().wind.Impulse(pos, m_fBlastRadius, 1.15f);
     // ...and through the snow: a blast near the ground blows a ragged hole down to the ground.
     da_snow_deform_crater(pos, m_fBlastRadius);
 

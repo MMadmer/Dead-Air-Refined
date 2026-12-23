@@ -1009,7 +1009,7 @@ void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
         if (m_dying > 0.f)
             w *= std::max(0.22f, 1.f - m_dying * 0.5f);
         const float above = std::max(s.pos.y - O.y, 0.3f);
-        Fvector air = env.WindAt(s.pos, above);
+        Fvector air = env::frame().wind.At(s.pos, above);
         air.mul(m_wind_exposure);
         s.ou_x = s.ou_x * ou_k + ::Random.randF(-1.f, 1.f) * ou_noise * 1.7f;
         s.ou_z = s.ou_z * ou_k + ::Random.randF(-1.f, 1.f) * ou_noise * 1.7f;
@@ -1072,8 +1072,8 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     if (m_wind_stamp > 0.25f)
     {
         m_wind_stamp = 0.f;
-        m_wind_exposure = env.WindExposure(base);
-        m_wind = env.WindAt(base, 0.75f);
+        m_wind_exposure = env::frame().wind.Exposure(base);
+        m_wind = env::frame().wind.At(base, 0.75f);
         m_wind.mul(m_wind_exposure);
     }
     const float uh = wind_speed();

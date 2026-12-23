@@ -21,7 +21,7 @@
 
 //////////////////////////////////////////////////////////////////////////
 #define PREFETCHED_ARTEFACTS_NUM 1	//количество предварительно проспавненых артефактов
-#define WIND_RADIUS (4 * Radius()) //расстояние до актера, когда появляется ветер
+
 #define FASTMODE_DISTANCE (50.f) // distance to camera from sphere, when zone switches to fast update sequence
 //  A flickering light is seen from further off than a zone acts: it changes every frame up to here.
 #define FLICKER_DISTANCE (150.f)
@@ -56,14 +56,13 @@ CCustomZone::CCustomZone()
     m_fArtefactSpawnProbability = 0.f;
     m_fThrowOutPower = 0.f;
     m_fArtefactSpawnHeight = 0.f;
-    m_fBlowoutWindPowerMax = m_fStoreWindPower = 0.f;
+    m_fBlowoutWindPowerMax = 0.f;
     m_fDistanceToCurEntity = flt_max;
     m_ef_weapon_type = u32(-1);
     m_owner_id = u32(-1);
 
     m_actor_effector = nullptr;
     m_zone_flags.set(eIdleObjectParticlesDontStop, FALSE);
-    m_zone_flags.set(eBlowoutWindActive, FALSE);
     m_zone_flags.set(eFastMode, TRUE);
 
     m_eZoneState = eZoneStateIdle;
@@ -431,8 +430,6 @@ void CCustomZone::net_Destroy()
     StopIdleParticles();
 
     inherited::net_Destroy();
-
-    StopWind();
 
     m_pLight.destroy();
     m_pIdleLight.destroy();
@@ -1173,20 +1170,25 @@ void CCustomZone::UpdateBlowout()
 
     if (m_zone_flags.test(eBlowoutWind) && m_dwBlowoutWindTimeStart >= (u32)m_iPreviousStateTime &&
         m_dwBlowoutWindTimeStart < (u32)m_iStateTime)
-        StartWind();
-
-    UpdateWind();
+    {
+        env::WindSurge surge;
+        surge.pos = Position();
+        surge.radius = 4.f * Radius();
+        surge.strength = m_fBlowoutWindPowerMax;
+        surge.rise = float(m_dwBlowoutWindTimePeak - m_dwBlowoutWindTimeStart) * 0.001f;
+        surge.fall = float(m_dwBlowoutWindTimeEnd - m_dwBlowoutWindTimePeak) * 0.001f;
+        g_pGamePersistent->Environment().wind.Surge(surge);
+    }
 
     if (m_dwBlowoutExplosionTime >= (u32)m_iPreviousStateTime && m_dwBlowoutExplosionTime < (u32)m_iStateTime)
     {
         AffectObjects();
         BornArtefact();
 
-        // The vegetation answers a zone that blows air (blowout_wind in its section: the springboard, the gravitational
-        // ones): a ring pushed out from it like a blast's (da_wind_motors.h). The stock gust (StartWind) only nudged
-        // the global wind factor, which the wind field overwrites every frame - the grass never saw it.
+        // The plants answer a zone that blows air (blowout_wind in its section: the springboard, the gravitational ones):
+        // a ring pushed out from it like a blast's.
         if (m_zone_flags.test(eBlowoutWind) && Position().distance_to_sqr(Device.vCameraPosition) < _sqr(80.f))
-            g_pGamePersistent->Environment().wind_motor_impulse(
+            g_pGamePersistent->Environment().wind.Impulse(
                 Position(), clampr(Radius() * 3.f, 3.f, 12.f), clampr(m_fBlowoutWindPowerMax * 2.f, 0.4f, 1.15f));
     }
 }
@@ -1421,52 +1423,6 @@ void CCustomZone::SpawnArtefact() const
     Center(pos);
     Level().spawn_item(m_ArtefactSpawn[i].section.c_str(), pos,
         ai_location().level_vertex_id(), ID());
-}
-
-void CCustomZone::StartWind()
-{
-    if (m_fDistanceToCurEntity > WIND_RADIUS)
-        return;
-
-    m_zone_flags.set(eBlowoutWindActive, TRUE);
-
-    m_fStoreWindPower = g_pGamePersistent->Environment().wind_strength_factor;
-    clamp(g_pGamePersistent->Environment().wind_strength_factor, 0.f, 1.f);
-}
-
-void CCustomZone::StopWind()
-{
-    if (!m_zone_flags.test(eBlowoutWindActive))
-        return;
-    m_zone_flags.set(eBlowoutWindActive, FALSE);
-    g_pGamePersistent->Environment().wind_strength_factor = m_fStoreWindPower;
-}
-
-void CCustomZone::UpdateWind()
-{
-    if (!m_zone_flags.test(eBlowoutWindActive))
-        return;
-
-    if (m_fDistanceToCurEntity > WIND_RADIUS || m_dwBlowoutWindTimeEnd < (u32)m_iStateTime)
-    {
-        StopWind();
-        return;
-    }
-
-    if (m_dwBlowoutWindTimePeak > (u32)m_iStateTime)
-    {
-        g_pGamePersistent->Environment().wind_strength_factor = m_fBlowoutWindPowerMax +
-            (m_fStoreWindPower - m_fBlowoutWindPowerMax) * float(m_dwBlowoutWindTimePeak - (u32)m_iStateTime) /
-                float(m_dwBlowoutWindTimePeak - m_dwBlowoutWindTimeStart);
-        clamp(g_pGamePersistent->Environment().wind_strength_factor, 0.f, 1.f);
-    }
-    else
-    {
-        g_pGamePersistent->Environment().wind_strength_factor = m_fBlowoutWindPowerMax +
-            (m_fStoreWindPower - m_fBlowoutWindPowerMax) * float((u32)m_iStateTime - m_dwBlowoutWindTimePeak) /
-                float(m_dwBlowoutWindTimeEnd - m_dwBlowoutWindTimePeak);
-        clamp(g_pGamePersistent->Environment().wind_strength_factor, 0.f, 1.f);
-    }
 }
 
 u32 CCustomZone::ef_anomaly_type() const { return (m_ef_anomaly_type); }

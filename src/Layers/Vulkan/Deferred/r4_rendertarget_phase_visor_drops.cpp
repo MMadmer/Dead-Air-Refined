@@ -184,8 +184,9 @@ void CRenderTarget::phase_visor_drops()
     g_visor_have_eye = true;
 
     Fvector air;
-    air.set(_sin(env.eff_wind_dir), 0.f, _cos(env.eff_wind_dir));
-    air.mul(env.WindSpeedMs());
+    const env::WindFrame& wind = env::frame().wind;
+    air.set(_sin(wind.dir), 0.f, _cos(wind.dir));
+    air.mul(wind.SpeedMs());
     air.sub(eye_vel);
     // In the plane, and smoothed: the camera difference is one frame of a head that bobs, and the
     // unsmoothed value makes every track wobble.

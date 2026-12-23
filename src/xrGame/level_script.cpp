@@ -396,8 +396,8 @@ CEnvDescriptor* current_environment(CEnvironment* self) { return &self->CurrentE
 // point (gust field, eddies, height profile, blast rings), how exposed a point is, and two
 // ways to push on it - a blast ring (an explosion the engine did not see) and a freeze for
 // screenshots. Speeds are m/s, headings radians (0 = +Z, clockwise from above).
-float env_wind_speed(CEnvironment* self) { return self->WindSpeedMs(); }
-float env_wind_direction(CEnvironment* self) { return self->eff_wind_dir; }
+float env_wind_speed(CEnvironment*) { return env::frame().wind.SpeedMs(); }
+float env_wind_direction(CEnvironment*) { return env::frame().wind.dir; }
 
 // Input actions from script: press, hold (every frame, the way a held key arrives) and release
 // an action of xr_level_controller.h by id, or look an id up by its binding name. The QA probes
@@ -419,22 +419,22 @@ void level_release_action(int action)
         a->IR_OnKeyboardRelease(action);
 }
 int level_action_id(pcstr name) { return int(ActionNameToId(name, true)); }
-float env_wind_gust(CEnvironment* self) { return self->eff_wind_gust; }
-Fvector env_wind_at(CEnvironment* self, const Fvector& pos) { return self->WindAt(pos, 1.5f); }
-Fvector env_wind_at_height(CEnvironment* self, const Fvector& pos, float height)
+float env_wind_gust(CEnvironment*) { return env::frame().wind.gust; }
+Fvector env_wind_at(CEnvironment*, const Fvector& pos) { return env::frame().wind.At(pos, 1.5f); }
+Fvector env_wind_at_height(CEnvironment*, const Fvector& pos, float height)
 {
-    return self->WindAt(pos, height);
+    return env::frame().wind.At(pos, height);
 }
-float env_wind_exposure(CEnvironment* self, const Fvector& pos) { return self->WindExposure(pos); }
+float env_wind_exposure(CEnvironment*, const Fvector& pos) { return env::frame().wind.Exposure(pos); }
 void env_wind_blast(CEnvironment* self, const Fvector& pos, float radius, float strength)
 {
-    self->wind_motor_impulse(pos, radius, strength);
+    self->wind.Impulse(pos, radius, strength);
 }
 void env_wind_press(CEnvironment* self, const Fvector& pos, float radius, float strength)
 {
-    self->wind_motor_press(pos, radius, strength);
+    self->wind.Press(pos, radius, strength);
 }
-void env_wind_freeze(CEnvironment* self, bool freeze) { self->eff_wind_freeze = freeze ? 1 : 0; }
+void env_wind_freeze(CEnvironment*, bool freeze) { env::wind_settings.frozen = freeze; }
 extern bool g_bDisableAllInput;
 extern bool g_bDisableAllActions;
 void disable_input()

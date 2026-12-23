@@ -329,12 +329,8 @@ public:
     std::atomic<Task*> m_calc_task{};
     std::atomic_bool m_calc_running{};
     u32 m_calc_scheduled_frame{u32(-1)};
-    struct WindProbe
-    {
-        Fvector pos;
-        bool active;
-    };
-    xr_vector<WindProbe> m_wind_probes;
+    // The walkers of the frame the calc runs for: it says of each whether there is grass under it.
+    env::WindFrame::Press m_wind_probes[env::WindFrame::max_motors];
     // What was dug of the voxel terrain since the last calc: the slots over it decompress again.
     Fbox m_dug;
     u32 m_voxel_serial{};

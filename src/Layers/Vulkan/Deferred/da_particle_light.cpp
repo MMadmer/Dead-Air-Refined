@@ -67,7 +67,7 @@ class cl_da_particle_sun : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         const light* sun = (light*)RImplementation.Lights.sun._get();
-        const float clouds = g_pGamePersistent->Environment().cloud_sun_visibility;
+        const float clouds = RImplementation.Target->cloud_sun_visibility;
         if (sun)
             cmd_list.set_c(C, sun->color.r, sun->color.g, sun->color.b, clouds);
         else

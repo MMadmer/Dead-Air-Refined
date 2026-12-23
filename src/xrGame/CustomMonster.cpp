@@ -363,20 +363,20 @@ void CCustomMonster::UpdateCL()
     //    it on the ground, an airborne body drifts with the gale.
     if (g_Alive())
     {
-        auto& env = g_pGamePersistent->Environment();
+        const env::WindFrame& air = env::frame().wind;
         // Same footprint reasoning as the actor (see Actor.cpp): the shader's gaussian makes
         // the visible bend roughly 1.5 * 0.55 * radius, so this is a body, not a clearing.
         // A touch wider than the actor's - this covers boars and bloodsuckers too.
         if (Position().distance_to_sqr(Device.vCameraPosition) < 30.f * 30.f)
-            env.wind_motor_press(Position(), 0.6f, 1.0f);
+            g_pGamePersistent->Environment().wind.Press(Position(), 0.6f, 1.0f);
 
         // Feet and body on the snow and in the grass (stamps for the trail and push maps).
         da_snow_deform_entity(*this);
 
-        const float exposure = env.WindSpeedMs() > 3.f ? env.WindExposure(Position()) : 0.f;
+        const float exposure = air.SpeedMs() > 3.f ? air.Exposure(Position()) : 0.f;
         if (exposure > 0.f && character_physics_support() && character_physics_support()->movement())
         {
-            Fvector wind_v = env.WindAt(Position(), 1.0f);
+            Fvector wind_v = air.At(Position(), 1.0f);
             const float w_ms = wind_v.magnitude() * exposure;
             if (w_ms > 4.f)
             {

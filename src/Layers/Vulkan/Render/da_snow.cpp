@@ -910,7 +910,7 @@ void build_start()
     g_build->w = g.dim_x;
     g_build->h = g.dim_z;
     if (g_pGamePersistent)
-        g_build->trees = g_pGamePersistent->Environment().wind_veg_trees;
+        g_build->trees = g_pGamePersistent->Environment().level_trees;
     // A thread of its own: a task of the pool runs past the slots the main thread's tasks reuse within a few frames.
     g_build_thread = std::thread([b = g_build.get()] { build_run(b); });
 }
@@ -1695,7 +1695,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
     const Fvector& sun_rgb = env.CurrentEnv.sun_color;
     const float sun_lum = 0.2126f * sun_rgb.x + 0.7152f * sun_rgb.y + 0.0722f * sun_rgb.z;
     const float sun_strength = sun.y > 0.02f ? clampr((sun_lum - 0.08f) * 2.5f, 0.f, 1.f) : 0.f;
-    const float wind_speed = env.WindSpeedMs();
+    const env::WindFrame& air = env::frame().wind;
     const float metres_per_px = 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / float(std::max(Device.dwRenderHeight, 1u));
     const float covered = std::max(std::max(fr.cover.x, fr.cover.y), std::max(fr.cover.z, fr.cover.w));
 
@@ -1704,7 +1704,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
         cmd_list.set_c("da_sn_v2w", Device.mInvView);
         cmd_list.set_c("da_sn_w2v", Device.mView);
         cmd_list.set_c("da_sn_sun", sun.x, sun.y, sun.z, sun_strength);
-        cmd_list.set_c("da_sn_wind", std::sin(env.eff_wind_dir), std::cos(env.eff_wind_dir), clampr(0.3f * wind_speed, 0.f, 1.f), 0.f);
+        cmd_list.set_c("da_sn_wind", std::sin(air.dir), std::cos(air.dir), clampr(0.3f * air.SpeedMs(), 0.f, 1.f), 0.f);
         // dusting from the cover keys only while the depth model has (almost) nothing to draw
         // the glints' strength (r__snow_glint) and reach
         cmd_list.set_c("da_sn_layer", covered > 0.f ? clampr(1.f - fr.mean_depth / 0.01f, 0.f, 1.f) : 0.f, 0.3f, ps_r__snow_glint, metres_per_px);

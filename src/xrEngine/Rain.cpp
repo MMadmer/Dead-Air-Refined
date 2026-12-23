@@ -383,14 +383,14 @@ void CEffect_Rain::CoverTick(float dt)
     if (!g_pWorld)
         return;
 
-    const auto& env = g_pGamePersistent->Environment();
-    const float wind_ms = env.eff_wind_norm * 11.f * (0.55f + 0.45f * env.eff_wind_gust);
+    const env::WindFrame& air = env::frame().wind;
+    const float wind_ms = air.SpeedMs() * (0.55f + 0.45f * air.gust);
     float slant = atanf(wind_ms / da_rain::fall_ms);
     clamp(slant, 0.f, da_rain::cover_slant);
     const float sl = _sin(slant), cl = _cos(slant);
     // The fall axis reversed: where the drops come FROM, leaned less than the drops are.
     Fvector sky;
-    sky.set(-_sin(env.eff_wind_dir) * sl, cl, -_cos(env.eff_wind_dir) * sl);
+    sky.set(-_sin(air.dir) * sl, cl, -_cos(air.dir) * sl);
 
     Fvector start = Device.vCameraPosition;
     start.y += 0.2f;
@@ -422,7 +422,7 @@ void CEffect_Rain::CoverTick(float dt)
     cover_range[idx] = blocked ? reach : -1.f;
     cover_mtl[idx] = blocked ? mtl : -1;
     cover_lean = slant;
-    cover_heading = env.eff_wind_dir;
+    cover_heading = air.dir;
     cover_ray++;
 
     // The axis itself counts double - that is the direction the water actually arrives from.

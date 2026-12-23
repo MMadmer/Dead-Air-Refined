@@ -3087,7 +3087,7 @@ public:
         }
         Msg("* [qa] rain: %.1f mm/h, extinction %.2f 1/km", env.rain_rate_mmh, env.rain_ext_km);
         Msg("* [qa] sea: Hs %.3f m, peak %.2f m, mss %.4f, wind %.2f m/s (raw %.2f)", env.water_sea.x,
-            env.water_sea.y, env.water_sea.z, env.water_sea.w, env.WindSpeedMs());
+            env.water_sea.y, env.water_sea.z, env.water_sea.w, env::frame().wind.SpeedMs());
         Msg("* [qa] here: depth %.2f m, fetch %.0f m, %d wave row(s)", env.water_body.x, env.water_body.y,
             int(env.water_body.w));
         for (int i = 0; i < int(env.water_body.w); ++i)
@@ -3183,7 +3183,7 @@ public:
                     if (d < 2.0f)
                         continue; // a standing camera cannot submerge in less
                     Fvector probe{ p.x, surface + 0.5f, p.z };
-                    const bool open = !env.wind_sheltered(probe);
+                    const bool open = !env::Sheltered(probe);
                     if ((open && !best_open) || (open == best_open && d > best_depth))
                     {
                         best_depth = d;
@@ -3600,8 +3600,8 @@ public:
                 xr_strcat(rays, one);
             }
             Msg("* [qa] visor: cover rays lean %.0f deg toward heading %.0f deg (wind %.2f gust %.2f):%s",
-                rad2deg(rain->GetCoverLean()), rad2deg(rain->GetCoverHeading()), env.eff_wind_norm,
-                env.eff_wind_gust, rays);
+                rad2deg(rain->GetCoverLean()), rad2deg(rain->GetCoverHeading()), env::frame().wind.norm,
+                env::frame().wind.gust, rays);
         }
     }
 };
@@ -3815,7 +3815,7 @@ public:
                     continue;
                 p.y = top.y - ground.range + 0.1f;
 
-                if (env.wind_sheltered(p))
+                if (env::Sheltered(p))
                 {
                     best = p;
                     best_d = r;
