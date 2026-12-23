@@ -10,11 +10,12 @@
 
 #include "alife_simulator_base.h"
 
+#include <deque>
 #include <span>
+#include <string>
 
 class NET_Packet;
-struct SaveCaptureQueue;
-struct SaveRequestQueue;
+struct AsyncSaveJob;
 
 class CALifeStorageManager : public virtual CALifeSimulatorBase
 {
@@ -28,25 +29,35 @@ protected:
     LPCSTR m_section;
 
 private:
-    void process_save_requests(float budget_milliseconds);
-    void process_save_captures(float budget_milliseconds);
+    struct SaveRequest
+    {
+        std::string name;
+        bool update_name{};
+        bool show_status{true};
+    };
+    std::deque<SaveRequest> m_save_requests;
+
+    // Takes the oldest of the saves asked for, if there is one; false when that failed.
+    bool take_requested_save();
+    bool take_save(LPCSTR save_name, bool update_name, bool show_status);
+    bool capture_world(AsyncSaveJob& job);
     void load(void* buffer, const u32& buffer_size, LPCSTR file_name, u64 save_id,
         bool custom_present, std::span<const u8> custom_data,
         bool custom_backup_present, std::span<const u8> custom_backup_data);
-    std::unique_ptr<SaveCaptureQueue> m_save_captures;
-    std::unique_ptr<SaveRequestQueue> m_save_requests;
 
 public:
     CALifeStorageManager(xrServer* server, LPCSTR section);
     virtual ~CALifeStorageManager();
-    static bool process_async_save_completions();
+    // Once a frame: takes a save that was asked for and says how the written ones went. False when one of them failed.
+    static bool process_saves();
     static bool wait_for_pending_saves();
+    // The caller stands in the middle of a save being taken: it is a script that is asked for its part.
     static bool save_capture_active();
-    static bool save_capture_reentrant();
-    // a save is still being captured, written or waits for its completion to be handled
+    // A save is asked for, being taken or written, or nobody has said yet how it went.
     static bool save_in_flight();
     static bool validate_load_companions(LPCSTR save_name);
     bool load(LPCSTR save_name = 0);
+    // Takes the world as it is now; a thread of its own writes it.
     bool save(LPCSTR save_name = 0, bool update_name = true, bool show_status = true);
     void save(NET_Packet& net_packet);
 };

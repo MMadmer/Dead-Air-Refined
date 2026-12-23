@@ -21,6 +21,8 @@ target_sources_grouped(
     script_engine.hpp
     script_function.cpp
     script_function.hpp
+    script_method.cpp
+    script_method.hpp
     script_protect.cpp
     script_protect.hpp
     script_space.hpp
@@ -70,6 +72,9 @@ target_sources_grouped(
     script_thread.cpp
     script_thread.hpp
 )
+
+# (It reads the tables of the virtual machine through its internal headers.)
+set_source_files_properties(script_method.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_include_directories(xrScriptEngine
     PRIVATE

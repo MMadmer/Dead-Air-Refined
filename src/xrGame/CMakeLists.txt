@@ -147,6 +147,8 @@ target_sources(xrGame PRIVATE
     alife_object_registry.cpp
     alife_object_registry.h
     alife_object_registry_inline.h
+    alife_object_snapshot.cpp
+    alife_object_snapshot.h
     alife_online_offline_group_brain.cpp
     alife_online_offline_group_brain.h
     alife_online_offline_group_brain_inline.h
@@ -222,9 +224,6 @@ target_sources(xrGame PRIVATE
     attachable_item_inline.h
     attachment_owner.cpp
     attachment_owner.h
-    autosave_manager.cpp
-    autosave_manager.h
-    autosave_manager_inline.h
     base_client_classes_script.cpp
     base_client_classes_wrappers.h
     BastArtifact.cpp
@@ -835,6 +834,8 @@ target_sources(xrGame PRIVATE
     RustyHairArtifact.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_components.cpp
+    save_components.h
     save_extension_chunk_ids.h
     save_extension_container.cpp
     save_extension_container.h

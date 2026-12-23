@@ -1,0 +1,12 @@
+; A sound flies past from the left to the right: no steps in its level.
+[scene]
+seconds = 4
+[sound]
+file     = tone_long
+position = -20, 0, 2
+velocity = 10, 0, 0
+[expect]
+balance.before = 0.5, 1.0, all, 8, 200
+balance.after  = 3.0, 3.5, all, -200, -8
+level.near     = 1.95, 2.05, all, -32, -20
+step           = 0.1, 3.9, all, 0, 0.02

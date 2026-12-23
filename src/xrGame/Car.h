@@ -21,6 +21,7 @@
 #include "Explosive.h"
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
+#include "save_components.h"
 // refs
 class CBoneInstance;
 class CActor;
@@ -50,7 +51,8 @@ class CCar : public CEntity,
              public CHitImmunity,
              public CExplosive,
              public CDelayedActionFuse,
-             public IInventoryHolder
+             public IInventoryHolder,
+             public SaveComponents::State
 {
 private:
     collide::rq_results RQR;
@@ -581,6 +583,7 @@ public:
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
+    bool hears_farewells() override { return true; }
 
     // Input
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
@@ -640,6 +643,8 @@ protected:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void SaveNetState(NET_Packet& P) override;
+    void save_state(SaveComponents::Writer& record) const override;
+    void load_state(SaveComponents::Reader& record, u16 version) override;
     void RestoreNetState(CSE_PHSkeleton* po) override;
     void SetDefaultNetState(CSE_PHSkeleton* po);
 

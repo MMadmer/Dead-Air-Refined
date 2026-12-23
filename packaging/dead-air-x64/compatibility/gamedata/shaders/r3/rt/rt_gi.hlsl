@@ -5,7 +5,7 @@
 // and all, and moving with them. Rays leave every traced pixel's surface cosine-weighted about its normal:
 //  - a ray that meets the world brings back the light leaving the point it met: its albedo times the direct light on it
 //    - this frame's accumulated lights where the screen shows the point (every lamp with its shadow and projector, the
-//    sun with its cascades), else the sun by its own shadow ray (and the clouds' shadow) and the frame's lamps (one
+//    sun with its cascades), else the sun by its own shadow ray (and the clouds' shadow) and the lamps round it (one
 //    shadow ray for them all) - plus the bounced light the world cache holds there (the bounces before), plus its glow;
 //  - a ray that reaches the sky counts toward the share of the sky the surface sees (the combine's sky specular takes it
 //    in place of the baked hemisphere; a crown's card in the way lets 30 % through) and brings no light (the stock
@@ -75,41 +75,6 @@ float gi_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? gi2.x : 1.0f;
 }
 
-// The lamps' light at an off-screen hit in one pass: one lamp drawn by its share of the total (a single-sample
-// reservoir: the same choice rf_hit_lamps makes, one uniform rescaled at each step) and its light over that share. Its
-// shadow ray only where the lamps bring at least 3 % of the sun's and the bounced light already there: below that the
-// estimate is taken unshadowed.
-float3 gi_hit_lamps( float3 p, float3 n, float cone, float u, float lit_luma )
-{
-	const uint count = min( lights.count.x, 32u );
-	float total = 0.0f;
-	float3 chosen_c = 0.0f;
-	float chosen_w = 0.0f;
-	uint chosen = 0u;
-	[loop] for ( uint i = 0u; i < count; ++i )
-	{
-		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
-		const float w = dot( c, DA_LUMINANCE );
-		[branch] if ( w <= 0.0f )
-			continue;
-		total += w;
-		const float share = w / total;
-		[flatten] if ( u < share )
-		{
-			chosen = i;
-			chosen_c = c;
-			chosen_w = w;
-			u /= share;
-		}
-		else
-			u = ( u - share ) / ( 1.0f - share );
-	}
-	[branch] if ( total <= 1e-5f )
-		return 0.0f;
-	const float visible = total < 0.03f * lit_luma ? 1.0f : rf_lamp_visible( p, n, lights.light[ chosen ], cone );
-	return visible * chosen_c * ( total / max( chosen_w, 1e-6f ) );
-}
-
 // The light a ray brings back: (bounced light, reached the sky). A blade, a leaf or a twig sits inside its own plant's
 // stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the stand-ins' trunks and
 // crowns.
@@ -175,7 +140,7 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 	}
 	const float3 sun_light = shade.sun_color.rgb * ( DA_LIGHT_DIFFUSE * saturate( dot( hs.normal, view.sun.xyz ) ) * sun );
 	const float3 direct = sun_light +
-		gi_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, DA_LUMINANCE ) );
+		rf_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, DA_LUMINANCE ) );
 	const float3 albedo = min( saturate( hs.albedo ), 0.9f );
 	float3 lit = albedo * ( direct + around.rgb );
 	[flatten] if ( hs.emissive )

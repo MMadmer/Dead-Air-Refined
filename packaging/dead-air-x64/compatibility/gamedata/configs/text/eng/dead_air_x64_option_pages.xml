@@ -51,7 +51,22 @@
 		<text>System default</text>
 	</string>
 	<string id="st_da_x64_sound_hint_snd_device">
-		<text>The device the sound plays through. Takes effect after a game restart.</text>
+		<text>The device the sound plays through.</text>
+	</string>
+	<string id="ui_mm_da_headphones">
+		<text>Headphones</text>
+	</string>
+	<string id="st_da_x64_sound_hint_snd_headphones">
+		<text>Surround sound for headphones: each sound is heard from its own side, above and behind included. In the automatic mode it is on when the system reports headphones.</text>
+	</string>
+	<string id="st_opt_headphones_auto">
+		<text>Automatic</text>
+	</string>
+	<string id="st_opt_headphones_on">
+		<text>On</text>
+	</string>
+	<string id="st_opt_headphones_off">
+		<text>Off</text>
 	</string>
 	<string id="st_da_x64_sound_hint_eax">
 		<text>Echo and reverb by place: sound differs indoors, in tunnels and in the open.</text>

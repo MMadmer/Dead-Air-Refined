@@ -23,6 +23,7 @@
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
+#include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -654,7 +655,7 @@ void CRender::Render()
         if (!Target->froxels_ran())
         {
             CGpuTimerScope gpu_froxels(CGpuTimers::SunFroxels);
-            Target->phase_froxels(dsgraph.cmd_list);
+            Target->phase_froxel_air(dsgraph.cmd_list, false);
         }
     }
 
@@ -682,6 +683,8 @@ void CRender::Render()
     }
 
     GpuTimers.Begin(CGpuTimers::Lights);
+    // The lamps round the camera for what is lit in the world and not on the screen, before the packages are consumed.
+    da_light_grid_build(dsgraph.cmd_list, {&LP_normal, &LP_pending});
     // Lighting, non dependant on OCCQ
     {
         PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
@@ -692,6 +695,11 @@ void CRender::Render()
     {
         PIX_EVENT(DEFER_LIGHT_OCCQ);
         render_lights(LP_pending);
+    }
+    // The light in the air, every light in its volume.
+    {
+        CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
+        Target->phase_froxel_apply(dsgraph.cmd_list);
     }
     GpuTimers.End(CGpuTimers::Lights);
 

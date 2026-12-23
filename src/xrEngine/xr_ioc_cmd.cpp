@@ -111,7 +111,8 @@ extern xr_vector<xr_token> vid_monitor_token;
 extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
-const xr_token snd_precache_all_token[] = {{"off", 0}, {"on", 1}, {nullptr, 0}};
+const xr_token snd_headphones_token[] = {
+    {"headphones_auto", 0}, {"headphones_on", 1}, {"headphones_off", 2}, {nullptr, 0}};
 const xr_token gamepad_gyro_tokens[] = {
     {"off", GyroOff}, {"gyro_aiming", GyroAiming}, {"gyro_always", GyroAlways}, {nullptr, 0}};
 const xr_token gamepad_glyph_tokens[] = {
@@ -615,18 +616,8 @@ public:
     ~CCC_soundDevice() override {}
     void Execute(pcstr args) override
     {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::Execute(args);
-    }
-
-    void GetStatus(TStatus& S) override
-    {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::GetStatus(S);
+        if (!Engine.Sound.ChooseDevice(args))
+            InvalidSyntax();
     }
 
     const xr_token* GetToken() noexcept override
@@ -635,13 +626,24 @@ public:
         return tokens;
     }
 
+    // A device that is away for this run of the game stays the chosen one.
     void Save(IWriter* F) override
     {
-        GetToken();
-        if (!tokens)
-            return;
-        inherited::Save(F);
+        if (pcstr awaited = Engine.Sound.GetAwaitedDevice(); *awaited)
+            F->w_printf("%s %s\r\n", cName, awaited);
+        else
+            inherited::Save(F);
     }
+};
+
+// A command of older configurations that has nothing left to set: it is taken and changes nothing.
+class CCC_Retired final : public IConsole_Command
+{
+public:
+    CCC_Retired(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override {}
+    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
 };
 
 //-----------------------------------------------------------------------
@@ -1026,14 +1028,15 @@ void CCC_Register()
     CMD2(CCC_Float, "snd_volume_eff", &psSoundVEffects);
     CMD2(CCC_Float, "snd_volume_music", &psSoundVMusic);
     CMD1(CCC_SND_Restart, "snd_restart");
-    CMD3(CCC_Mask, "snd_acceleration", &psSoundFlags, ss_Hardware);
+    CMD3(CCC_Token, "snd_headphones", &psSoundHeadphones, snd_headphones_token);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
     CMD4(CCC_RuntimeFloat, "snd_occlusion_hf", &psSoundOcclusionHF, 0.f, 6000.f);
-    CMD3(CCC_Mask, "snd_use_float32", &psSoundFlags, ss_UseFloat32);
     CMD4(CCC_Integer, "snd_targets", &psSoundTargets, 4, 256);
-    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 4, 64);
-    CMD3(CCC_Token, "snd_precache_all", &psSoundPrecacheAll, snd_precache_all_token);
+    CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 64, 512);
+    CMD1(CCC_Retired, "snd_acceleration");
+    CMD1(CCC_Retired, "snd_use_float32");
+    CMD1(CCC_Retired, "snd_precache_all");
     // the streamer mode: nothing copyrighted plays (xrSound's SoundRender_Rights.cpp)
     CMD4(CCC_Integer, "snd_streamer_mode", &psSoundStreamerMode, 0, 1);
 

@@ -300,11 +300,8 @@ public:
     // light::set_texture creates the projector shader for the texture name (light.cpp:86)
     // together with loading the texture itself, and the first press paid for exactly
     // that. The reference is held for the whole level so the refcount cannot drop and
-    // undo the warmup. No light parameters are touched - only the resource exists. The light volumes
-    // take the texture alone; the volumetric shaders name it too.
-    ref_shader m_torch_spot_warm;
+    // undo the warmup. No light parameters are touched - only the resource exists.
     ref_texture m_torch_projector_warm;
-    ref_shader m_torch_volume_warm;
 
     // Global vertex-buffer container
     xr_vector<FSlideWindowItem> SWIs;

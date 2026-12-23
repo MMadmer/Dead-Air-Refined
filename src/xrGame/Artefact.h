@@ -18,14 +18,6 @@ struct SArtefactOverrideSaveState
     u16 objectId{u16(-1)};
 };
 
-struct SArtefactOverrideSaveCaptureState
-{
-    xr_vector<SArtefactOverrideSaveState> records;
-    u32 nextObjectId{};
-    bool initialized{};
-    bool completed{};
-};
-
 class CArtefact : public CHudItemObject, public CPHUpdateObject
 {
     using inherited = CHudItemObject;
@@ -68,10 +60,7 @@ public:
     void SetPowerPower(float value);
     void SetBleedingPower(float value);
 
-    static void CollectOverrideSaveState(xr_vector<SArtefactOverrideSaveState>& result);
-    static void BeginOverrideSaveCapture(SArtefactOverrideSaveCaptureState& state);
-    [[nodiscard]] static bool ContinueOverrideSaveCapture(
-        SArtefactOverrideSaveCaptureState& state, float budgetMilliseconds);
+    [[nodiscard]] static xr_vector<SArtefactOverrideSaveState> CollectOverrideSaveState();
     static void StageOverrideSaveState(const xr_vector<SArtefactOverrideSaveState>& state);
     static void ClearOverrideSaveState();
     static void ForgetOverrideSaveState(const CSE_Abstract& serverObject);

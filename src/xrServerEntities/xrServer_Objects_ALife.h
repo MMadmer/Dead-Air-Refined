@@ -14,6 +14,8 @@
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrGame/alife_smart_terrain_task.h"
 
+#include <optional>
+
 #pragma warning(push)
 #pragma warning(disable : 4005)
 
@@ -115,6 +117,8 @@ public:
     virtual ~CSE_ALifeObject();
     virtual bool used_ai_locations() const /* noexcept* */;
     virtual bool can_save() const /* noexcept */;
+    // can_save on any thread, while the virtual machine rests: none where the answer is a script's.
+    [[nodiscard]] virtual std::optional<bool> can_save_native() const { return can_save(); }
     virtual bool can_switch_online() const /* noexcept */;
     virtual bool can_switch_offline() const /* noexcept */;
     virtual bool interactive() const /* noexcept */;

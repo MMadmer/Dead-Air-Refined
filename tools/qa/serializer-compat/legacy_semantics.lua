@@ -109,10 +109,6 @@ return function()
         end
     end
 
-    storage.CALifeStorageManager_capture_prepare_begin = nil
-    storage.CALifeStorageManager_capture_prepare_step = nil
-    storage.CALifeStorageManager_capture_prepare = nil
-    storage.CALifeStorageManager_capture_encode = nil
     storage.CALifeStorageManager_capture_save = nil
 
     storage.CALifeStorageManager_before_save = function(fname)
