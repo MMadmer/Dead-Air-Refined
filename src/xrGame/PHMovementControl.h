@@ -153,7 +153,8 @@ private:
     float m_fall_water_entry{};
 
 public:
-    Fvector vExternalImpulse;
+    Fvector vExternalImpulse; // what steers the body this frame
+    Fvector vExternalForce;   // what pushes it, over the frame's length
     bool bExernalImpulse;
     BOOL bSleep;
     bool bNonInteractiveMode;
@@ -261,7 +262,8 @@ public:
         u32& travel_point, // in- travel start, out - current trev point
         float& precesition // in- tolerance, out - precesition
         );
-    void AddControlVel(const Fvector& vel);
+    // A pull held over several frames is steered by its full value each of them and pushes by the frame's share.
+    void AddControlVel(const Fvector& vel, float force_share = 1.f);
     void SetVelocityLimit(float val);
     float VelocityLimit();
     void PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path

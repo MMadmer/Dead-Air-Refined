@@ -182,6 +182,15 @@ protected:
 
     u32 m_dwAffectFrameNum;
 
+    // What a zone does to a body continuously runs in steps of a sixtieth of a second, whatever the frame rate: the
+    // numbers of the sections are per step.
+    static constexpr float affect_step_ms = 1000.f / 60.f;
+    static constexpr u32 affect_steps_max = 6;
+    float m_affect_time_ms{}; // time not yet made into steps
+    u32 m_affect_steps{};     // whole steps of this update
+    float m_affect_share{};   // the length of this update in steps
+    u32 m_workload_dt{};      // the length of this update, ms
+
     //параметры для выброса, с какой задержкой
     //включать эффекты и логику
     u32 m_dwBlowoutParticlesTime;

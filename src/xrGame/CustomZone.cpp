@@ -252,11 +252,9 @@ void CCustomZone::Load(LPCSTR section)
         R_ASSERT(m_dwBlowoutWindTimeStart < m_dwBlowoutWindTimePeak);
         R_ASSERT(m_dwBlowoutWindTimePeak < m_dwBlowoutWindTimeEnd);
 
-        if ((s32)m_dwBlowoutWindTimeEnd < m_StateTime[eZoneStateBlowout])
-        {
-            m_dwBlowoutWindTimeEnd = u32(m_StateTime[eZoneStateBlowout] - 1);
-            Msg("! ERROR: invalid 'blowout_wind_time_end' in '%s'", section);
-        }
+        // The wind of a blowout ends with it at the latest.
+        if (m_StateTime[eZoneStateBlowout] > 0)
+            m_dwBlowoutWindTimeEnd = std::min(m_dwBlowoutWindTimeEnd, u32(m_StateTime[eZoneStateBlowout] - 1));
 
         m_fBlowoutWindPowerMax = pSettings->r_float(section, "blowout_wind_power");
     }
@@ -501,6 +499,13 @@ void CCustomZone::UpdateWorkload(u32 dt)
 {
     m_iPreviousStateTime = m_iStateTime;
     m_iStateTime += (int)dt;
+
+    m_workload_dt = dt;
+    m_affect_time_ms += float(dt);
+    const u32 steps = u32(m_affect_time_ms / affect_step_ms);
+    m_affect_time_ms -= float(steps) * affect_step_ms;
+    m_affect_steps = std::min(steps, affect_steps_max);
+    m_affect_share = std::min(float(dt) / affect_step_ms, float(affect_steps_max));
 
     if (!IsEnabled())
     {
@@ -1340,7 +1345,7 @@ bool CCustomZone::Disable()
     if (m_actor_effector)
         m_actor_effector->Stop();
 
-    return false;
+    return true;
 };
 
 void CCustomZone::ZoneEnable() { SwitchZoneState(eZoneStateIdle); };

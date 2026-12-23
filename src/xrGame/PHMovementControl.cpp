@@ -66,6 +66,7 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     vVelocity.set(0, 0, 0);
     vPosition.set(0, 0, 0);
     vExternalImpulse.set(0, 0, 0);
+    vExternalForce.set(0, 0, 0);
     bExernalImpulse = false;
     fLastMotionMag = 1.f;
     SetPathDir(Fvector().set(0, 0, 1));
@@ -108,9 +109,10 @@ static ALife::EHitType DefineCollisionHitType(u16 material_idx)
     return ALife::eHitTypeStrike;
 }
 
-void CPHMovementControl::AddControlVel(const Fvector& vel)
+void CPHMovementControl::AddControlVel(const Fvector& vel, float force_share)
 {
     vExternalImpulse.add(vel);
+    vExternalForce.mad(vel, force_share);
     bExernalImpulse = true;
 }
 void CPHMovementControl::ApplySteadyForce(const Fvector& force)
@@ -172,8 +174,9 @@ void CPHMovementControl::Calculate(
     if (bExernalImpulse)
     {
         vAccel.add(vExternalImpulse);
-        m_character->ApplyForce(vExternalImpulse);
+        m_character->ApplyForce(vExternalForce);
         vExternalImpulse.set(0.f, 0.f, 0.f);
+        vExternalForce.set(0.f, 0.f, 0.f);
 
         bExernalImpulse = false;
     }
@@ -497,7 +500,7 @@ void CPHMovementControl::Calculate(
         V.set(dir);
         V.mul(speed * 10.f);
         V.add(vExternalImpulse);
-        m_character->ApplyForce(vExternalImpulse);
+        m_character->ApplyForce(vExternalForce);
         speed = V.magnitude();
 
         if (!fis_zero(speed))
@@ -507,6 +510,7 @@ void CPHMovementControl::Calculate(
         }
         speed /= 10.f;
         vExternalImpulse.set(0.f, 0.f, 0.f);
+        vExternalForce.set(0.f, 0.f, 0.f);
         bExernalImpulse = false;
     }
     /////////////////////////

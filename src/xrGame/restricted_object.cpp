@@ -226,6 +226,23 @@ IC void CRestrictedObject::remove_object_restriction(
     Level().Send(net_packet);
 }
 
+// Whether the comma-separated list names this very item.
+static bool list_holds(pcstr list, pcstr item)
+{
+    const std::string_view wanted{item};
+    std::string_view rest{list ? list : ""};
+    while (!rest.empty())
+    {
+        const size_t comma = rest.find(',');
+        if (rest.substr(0, comma) == wanted)
+            return true;
+        if (comma == std::string_view::npos)
+            break;
+        rest.remove_prefix(comma + 1);
+    }
+    return false;
+}
+
 template <typename P, bool value>
 IC void CRestrictedObject::construct_restriction_string(pstr temp_restrictions, u32 const temp_restrictions_size,
     const xr_vector<ALife::_OBJECT_ID>& restrictions, shared_str current_restrictions, const P& p)
@@ -237,7 +254,7 @@ IC void CRestrictedObject::construct_restriction_string(pstr temp_restrictions, 
     for (; I != E; ++I)
     {
         IGameObject* object = Level().Objects.net_Find(*I);
-        if (!object || !!strstr(current_restrictions.c_str(), object->cName().c_str()) == value)
+        if (!object || list_holds(current_restrictions.c_str(), object->cName().c_str()) == value)
             continue;
 
         p(this, object->ID());
