@@ -13,6 +13,12 @@ CMonsterSquad::CMonsterSquad()
 }
 
 CMonsterSquad::~CMonsterSquad() {}
+
+bool CMonsterSquad::by_id::operator()(const CEntity* left, const CEntity* right) const
+{
+    return left->ID() < right->ID();
+}
+
 void CMonsterSquad::RegisterMember(CEntity* pE)
 {
     // Добавить цель
@@ -208,14 +214,10 @@ u8 CMonsterSquad::get_count(const CEntity* object, float radius)
 {
     u8 count = 0;
 
-    for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
+    for (const auto& [member, goal] : m_goals)
     {
-        SMemberGoal goal = it_goal->second;
-        if ((goal.entity != nullptr) && (goal.entity != object) && (goal.entity->g_Alive()))
-        {
-            if (goal.entity->Position().distance_to(object->Position()) < radius)
-                count++;
-        }
+        if (member != object && member->g_Alive() && member->Position().distance_to(object->Position()) < radius)
+            ++count;
     }
 
     return count;
