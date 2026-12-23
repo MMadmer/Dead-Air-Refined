@@ -68,6 +68,11 @@ public:
         return false;
     }
 
+    // A square texture of empty RGBA texels for shaders to name ("$user$..."); one of that name is made anew.
+    virtual void MakePage(pcstr name, u32 side) = 0;
+    // Puts texels, R lowest, into a rectangle of it.
+    virtual void UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels) = 0;
+
     virtual LPCSTR UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name) = 0;
 };
 

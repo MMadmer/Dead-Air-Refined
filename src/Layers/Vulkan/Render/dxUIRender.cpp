@@ -100,6 +100,12 @@ void dxUIRender::DestroyUIGeom()
     m_list.Clear();
     m_states.clear();
     m_studied = nullptr;
+    for (Page& page : m_pages)
+    {
+        page.texture = nullptr;
+        _RELEASE(page.surface);
+    }
+    m_pages.clear();
     hGeom_TL = nullptr;
     hGeom_LIT = nullptr;
     hGeom_Shape = nullptr;
@@ -246,6 +252,46 @@ bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect
         {x2, y2, 0.f, color, 0.f, 1.f}, {x2, y1, 0.f, color, 1.f, 1.f}};
     DrawVertices(*shader, upright ? turned : across, UIDrawList::Kind::Quads, pttTL);
     return true;
+}
+
+void dxUIRender::MakePage(pcstr name, u32 side)
+{
+    auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
+    if (it == m_pages.end())
+    {
+        it = m_pages.emplace(m_pages.end());
+        it->name = name;
+        it->texture.create(name);
+    }
+    _RELEASE(it->surface);
+
+    gvk::Texture2DDesc desc{};
+    desc.Width = desc.Height = side;
+    desc.MipLevels = desc.ArraySize = 1;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    const xr_vector<u32> empty(size_t(side) * side);
+    gvk::SubresourceData data{};
+    data.pSysMem = empty.data();
+    data.SysMemPitch = side * sizeof(u32);
+    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &it->surface)))
+    {
+        Msg("! [ui] no memory for the page [%s]", name);
+        it->surface = nullptr;
+    }
+    it->texture->surface_set(it->surface);
+}
+
+void dxUIRender::UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels)
+{
+    VERIFY(texels.size() == size_t(rect.width()) * rect.height());
+    const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Page& page) { return page.name == name; });
+    if (it == m_pages.end() || !it->surface)
+        return;
+    const gvk::Box box{u32(rect.x1), u32(rect.y1), 0, u32(rect.x2), u32(rect.y2), 1};
+    HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, 0, &box, texels.data(), rect.width() * sizeof(u32), 0);
 }
 
 void dxUIRender::DrawRun(const UIDrawList::Run& run)

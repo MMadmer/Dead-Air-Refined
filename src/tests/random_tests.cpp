@@ -48,10 +48,11 @@ TEST(random, noise_tables_are_the_released_ones)
             text += std::format("{:.6g} {:.6g} {:.6g}\n", one.Get(t), two.Get(t, 1.3f - t), three.Get(t, 2.f * t, -t));
         }
     }
+    const particles::Noise& noise = particles::Noise::shared();
     for (int i = 0; i < 24; ++i)
     {
         const float t = float(i) * 0.61f;
-        text += std::format("{:.6g} {:.6g}\n", noise3(Fvector{t, 5.f - t, 0.3f * t}), fractalsum3(Fvector{t, t, 1.f}, 0.7f, 3));
+        text += std::format("{:.6g} {:.6g}\n", noise.fractal_sum({t, 5.f - t, 0.3f * t}, 1.f, 1), noise.fractal_sum({t, t, 1.f}, 0.7f, 3));
     }
     tests::golden("random/noise.txt", text);
 }

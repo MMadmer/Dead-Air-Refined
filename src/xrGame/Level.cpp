@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
+#include "ai_trace.h"
 #include "da_ai.h"
 #include "frame_systems.h"
 #include "xms_level_dress.h"
@@ -92,6 +93,7 @@ CLevel::CLevel()
 
 CLevel::~CLevel()
 {
+    AiTrace::on_level_unload();
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
     GamepadFeel::Rest();
@@ -206,6 +208,7 @@ void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
 void CLevel::OnFrame()
 {
     CScriptGameObject::ReleaseRetired(false);
+    AiTrace::on_frame();
 
 #ifdef DEBUG
     DBG_RenderUpdate();

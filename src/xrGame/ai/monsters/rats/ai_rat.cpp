@@ -314,39 +314,8 @@ void CAI_Rat::net_Destroy()
 
 void CAI_Rat::net_Export(NET_Packet& P)
 {
-
-    // export last known packet
-    R_ASSERT(!NET.empty());
-    net_update& N = NET.back();
-    P.w_float(GetfHealth());
-    P.w_u32(N.dwTimeStamp);
-    P.w_u8(0);
-    P.w_vec3(N.p_pos);
-    P.w_float(N.o_model);
-    P.w_float(N.o_torso.yaw);
-    P.w_float(N.o_torso.pitch);
-    P.w_float(N.o_torso.roll);
-    P.w_u8(u8(g_Team()));
-    P.w_u8(u8(g_Squad()));
-    P.w_u8(u8(g_Group()));
-
-    GameGraph::_GRAPH_ID l_game_vertex_id = ai_location().game_vertex_id();
-    P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    P.w(&l_game_vertex_id, sizeof(l_game_vertex_id));
-    float f1 = 0;
-    if (ai().game_graph().valid_vertex_id(l_game_vertex_id))
-    {
-        f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
-        P.w(&f1, sizeof(f1));
-        f1 = Position().distance_to(ai().game_graph().vertex(l_game_vertex_id)->level_point());
-        P.w(&f1, sizeof(f1));
-    }
-    else
-    {
-        P.w(&f1, sizeof(f1));
-        P.w(&f1, sizeof(f1));
-    }
-
+    export_state(P);
+    export_game_vertex(P);
     CEatableItem::net_Export(P);
 }
 
@@ -380,6 +349,7 @@ void CAI_Rat::shedule_Update(u32 dt)
     {
         monster_squad().get_squad(this)->SetLeader(this);
     }
+    const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
 }
 
@@ -400,6 +370,7 @@ void CAI_Rat::UpdateCL()
 
     if (!Useful())
     {
+        const AiTrace::Update update(ID(), AiTrace::Work::Frame);
         inherited::UpdateCL();
         Exec_Look(Device.fTimeDelta);
 
@@ -425,17 +396,15 @@ void CAI_Rat::UpdateCL()
     }
 }
 
-void CAI_Rat::UpdatePositionAnimation()
+void CAI_Rat::UpdatePositionAnimation(Fvector& position)
 {
     Fmatrix l_tSavedTransform = XFORM();
     m_fTimeUpdateDelta = Device.fTimeDelta;
     move(m_bCanAdjustSpeed, m_bStraightForward);
     float y, p, b;
     XFORM().getHPB(y, p, b);
-    NET_Last.p_pos = Position();
-    NET_Last.o_model = -y;
-    NET_Last.o_torso.yaw = -y;
-    NET_Last.o_torso.pitch = -p;
+    position = Position();
+    m_pose.show(-y, -p);
     XFORM() = l_tSavedTransform;
 
     if (!bfScriptAnimation())

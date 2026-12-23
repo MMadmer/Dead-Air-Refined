@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_switch_manager.h"
+#include "ai_trace.h"
 #include "xrServer_Objects_ALife.h"
 #include "alife_graph_registry.h"
 #include "alife_object_registry.h"
@@ -110,6 +111,7 @@ void CALifeSwitchManager::switch_online(CSE_ALifeDynamicObject* object)
         Device.dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
         VPUSH(object->o_Position), "*SERVER*");
 #endif
+    AiTrace::put(AiTrace::Event::Switch, object->ID, 0, 0, 0, 1);
     object->switch_online();
     STOP_PROFILE
 }
@@ -123,6 +125,7 @@ void CALifeSwitchManager::switch_offline(CSE_ALifeDynamicObject* object)
         Device.dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
         VPUSH(object->o_Position), "*SERVER*");
 #endif
+    AiTrace::put(AiTrace::Event::Switch, object->ID);
     object->switch_offline();
     STOP_PROFILE
 }

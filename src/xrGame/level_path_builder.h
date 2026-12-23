@@ -12,6 +12,7 @@
 #include "frame_systems.h"
 #include "level_path_manager.h"
 #include "detail_path_builder.h"
+#include "ai_trace.h"
 
 class CLevelPathBuilder : public CDetailPathBuilder
 {
@@ -87,6 +88,7 @@ public:
             return;
 
         m_object->m_wait_for_distributed_computation = true;
+        AiTrace::put(AiTrace::Event::PathAsked, m_object->object().ID(), m_start_vertex_id, m_dest_vertex_id);
         GameFrame::creatures.add<&CLevelPathBuilder::process>(this, &m_object->object());
     }
 
@@ -94,6 +96,8 @@ public:
     {
         m_object->m_wait_for_distributed_computation = false;
         m_object->level_path().build_path(m_start_vertex_id, m_dest_vertex_id);
+        AiTrace::put(AiTrace::Event::PathBuilt, m_object->object().ID(), m_dest_vertex_id,
+            u32(m_object->level_path().path().size()), m_object->level_path().failed());
 
         if (m_object->level_path().failed())
         {

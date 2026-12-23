@@ -160,7 +160,9 @@ void CUILines::BreakByWords(CUILine& line)
     {
         u32 begin, end;
         float width; // of the interface
+        u16 code;
         bool space;
+        bool ideograph;
     };
     static xr_vector<Sign> signs;
 
@@ -179,25 +181,30 @@ void CUILines::BreakByWords(CUILine& line)
         signs.clear();
         m_pFont->ForEachSign(subline.m_text, [&](const TextSign& sign, float width)
         {
-            signs.push_back({ sign.begin, sign.end, width_of(width), !sign.action && isspace(sign.code) });
+            signs.push_back({ sign.begin, sign.end, width_of(width), sign.code,
+                !sign.action && sign.code < 0x100 && isspace(sign.code), !sign.action && sign.code >= 0x2E80 });
             return true;
         });
 
-        size_t from = 0, last_space = 0;
+        size_t from = 0, last_break = 0;
         for (size_t idx = 0; idx < signs.size(); ++idx)
         {
             const bool last = idx + 1 == signs.size();
             if (signs[idx].space)
-                last_space = idx;
+                last_break = idx;
+            // Ideographs are written without spaces: a line may end at any of them.
+            else if (idx > from && (signs[idx].ideograph || signs[idx - 1].ideograph) &&
+                !IsBadStartCharacter(signs[idx].code) && !IsBadEndCharacter(signs[idx - 1].code))
+                last_break = idx - 1;
 
             const float width = signs[idx].width;
             const bool over = curr_width + width + eps > max_width;
             if (over || last)
             {
-                if (last_space && !last)
+                if (last_break && !last)
                 {
-                    idx = last_space;
-                    last_space = 0;
+                    idx = last_break;
+                    last_break = 0;
                 }
                 const u32 begin = signs[from].begin;
                 broken.AddSubLine({ subline.m_text.substr(begin, signs[idx].end - begin), subline.m_color });
