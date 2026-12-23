@@ -70,7 +70,7 @@ public:
 
     bool Action(u16 cmd, u32 flags) override;
 
-    bool GetBriefInfo(II_BriefInfo& info) override;
+    ItemBrief Brief() const override;
 
 #ifdef DEBUG
     void OnRender() override;

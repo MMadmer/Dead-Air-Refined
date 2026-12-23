@@ -1,6 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrServerEntities/inventory_space.h"
+#include "item_brief.h"
 #include "hazard_sense.h"
 
 #include <optional>
@@ -40,11 +40,10 @@ private:
     CUIStatic* m_ui_weapon_third_ammo; //Alundaio
     CUIStatic* m_fire_mode;
     CUIStatic* m_ui_grenade;
-    II_BriefInfo m_item_info;
 
     CUIStatic* m_ui_weapon_sign_ammo;
     CUIStatic* m_ui_weapon_icon;
-    Frect m_ui_weapon_icon_rect;
+    std::optional<ItemBrief> m_brief; // what the windows above tell, empty when they are hidden
 
     CUIProgressBar* m_ui_health_bar;
     CUIProgressBar* m_ui_armor_bar;
@@ -58,17 +57,11 @@ private:
     float m_last_health{};
     float m_health_blink;
 
-    bool m_b_force_update;
-
 public:
     CUIHudStatesWnd();
 
     void InitFromXml(CUIXml& xml, LPCSTR path);
     void Update() override;
-
-    void UpdateHealth(CActor* actor);
-    void SetAmmoIcon(const shared_str& sect_name);
-    void UpdateActiveItemInfo(CActor* actor);
 
     void DrawHazards(const HazardSense& sense);
 
@@ -77,4 +70,9 @@ public:
 private:
     void InitHazard(ALife::EInfluenceType type, CUIXml& xml, pcstr node, pcstr texture);
     void ShowHazards(const HazardSense& sense);
+
+    void UpdateHealth(CActor* actor);
+    void UpdateActiveItemInfo(CActor* actor);
+    void ShowBrief();
+    void SetAmmoIcon(const shared_str& sect_name);
 };

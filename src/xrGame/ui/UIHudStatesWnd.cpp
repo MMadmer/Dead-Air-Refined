@@ -12,12 +12,10 @@
 #include "UIHelper.h"
 #include "xrUICore/arrow/ui_arrow.h"
 #include "UIInventoryUtilities.h"
-#include "WeaponMagazinedWGrenade.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrEngine/CustomHUD.h"
 
-CUIHudStatesWnd::CUIHudStatesWnd()
-    : CUIWindow(CUIHudStatesWnd::GetDebugType()), m_b_force_update(true)
+CUIHudStatesWnd::CUIHudStatesWnd() : CUIWindow(CUIHudStatesWnd::GetDebugType())
 {
     m_health_blink = pSettings->read_if_exists<float>("actor_condition", "hud_health_blink", 0.f);
     clamp(m_health_blink, 0.0f, 1.0f);
@@ -98,7 +96,6 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
 
     m_ui_weapon_icon = UIHelper::CreateStatic(xml, "static_wpn_icon", weaponsParent);
     m_ui_weapon_icon->SetShader(InventoryUtilities::GetEquipmentIconsShader());
-    m_ui_weapon_icon_rect = m_ui_weapon_icon->GetWndRect();
 
     m_progress_self = UIHelper::CreateProgressShape(xml, "progress", this, false);
 
@@ -106,6 +103,8 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     {
         m_bleeding->Show(false);
     }
+
+    ShowBrief();
 
     xml.SetLocalRoot(stored_root);
 }
@@ -203,146 +202,78 @@ void CUIHudStatesWnd::UpdateHealth(CActor* actor)
 
 void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
 {
-    const bool drawInfo = psHUD_Flags.test(HUD_DRAW_INFO);
-    PIItem item = actor->inventory().ActiveItem();
+    const CInventoryItem* item = actor->inventory().ActiveItem();
+    std::optional<ItemBrief> brief;
     // A weapon released under the hands (the arena takes its gun back as the fight ends) is not shown.
-    if (item && (item->object().getDestroy() || !item->m_pInventory))
-        item = nullptr;
-    if (item)
+    if (item && item->m_pInventory && !item->object().getDestroy() && psHUD_Flags.test(HUD_DRAW_INFO))
+        brief = item->Brief();
+
+    if (brief == m_brief)
+        return;
+    m_brief = std::move(brief);
+    ShowBrief();
+}
+
+void CUIHudStatesWnd::ShowBrief()
+{
+    const bool shown = m_brief.has_value();
+    const ItemBrief brief = m_brief.value_or(ItemBrief{});
+
+    struct Count
     {
-        if (m_b_force_update)
+        string16 text{};
+        explicit Count(int count)
         {
-            if (item->cast_weapon())
-                item->cast_weapon()->ForceUpdateAmmo();
-            m_b_force_update = false;
+            if (count == ItemBrief::UNLIMITED)
+                xr_strcpy(text, "--");
+            else if (count != ItemBrief::NONE)
+                xr_sprintf(text, "%d", count);
         }
+    };
+    const auto tell = [shown](CUIStatic* place, pcstr text) {
+        if (!place)
+            return;
+        place->Show(shown);
+        place->SetText(text);
+    };
+    // The brighter one is what fires.
+    const auto color = [](bool fires) { return color_rgba(238, 155, 23, fires ? 255 : 150); };
 
-        item->GetBriefInfo(m_item_info);
+    SetAmmoIcon(brief.icon);
+    tell(m_ui_weapon_cur_ammo, Count(brief.rounds).text);
+    tell(m_fire_mode, brief.jammed ? "X" : brief.burst == ItemBrief::UNLIMITED ? "A" : Count(brief.burst).text);
 
-        m_fire_mode->SetText(m_item_info.fire_mode.c_str());
-        SetAmmoIcon(m_item_info.icon.c_str());
-
-        if (m_ui_weapon_cur_ammo)
-        {
-            m_ui_weapon_cur_ammo->Show(drawInfo);
-            m_ui_weapon_cur_ammo->SetText(m_item_info.cur_ammo.c_str());
-        }
-
-        if (m_ui_weapon_fmj_ammo)
-        {
-            m_ui_weapon_fmj_ammo->Show(drawInfo);
-            m_ui_weapon_fmj_ammo->SetText(m_item_info.fmj_ammo.c_str());
-            m_ui_weapon_fmj_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
-        }
-
-        if (m_ui_weapon_ap_ammo)
-        {
-            m_ui_weapon_ap_ammo->Show(drawInfo);
-            m_ui_weapon_ap_ammo->SetText(m_item_info.ap_ammo.c_str());
-            m_ui_weapon_ap_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
-        }
-
-        //Alundaio: Third ammo type and also set text color for each ammo type
-        if (m_ui_weapon_third_ammo)
-        {
-            m_ui_weapon_third_ammo->Show(drawInfo);
-            m_ui_weapon_third_ammo->SetText(m_item_info.third_ammo.c_str());
-            m_ui_weapon_third_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
-        }
-
-        if (m_ui_weapon_sign_ammo)
-        {
-            if (drawInfo && m_item_info.cur_ammo.size() && m_item_info.total_ammo.size())
-            {
-                string64 temp;
-                xr_sprintf(temp, "%s/%s", m_item_info.cur_ammo.c_str(), m_item_info.total_ammo.c_str());
-
-                m_ui_weapon_sign_ammo->Show(true);
-                m_ui_weapon_sign_ammo->SetText(temp);
-
-                // hack ^ begin
-                CGameFont* pFont32 = GEnv.UI->Font().pFontGraffiti32Russian;
-                CGameFont* pFont22 = GEnv.UI->Font().pFontGraffiti22Russian;
-                CGameFont* pFont = pFont32;
-
-                if (UICore::is_widescreen())
-                {
-                    pFont = pFont22;
-                }
-                else
-                {
-                    if (xr_strlen(temp) > 5)
-                    {
-                        pFont = pFont22;
-                    }
-                }
-                m_ui_weapon_sign_ammo->SetFont(pFont);
-            }
-            else
-            {
-                m_ui_weapon_sign_ammo->Show(false);
-            }
-        }
-
-        m_fire_mode->Show(drawInfo);
-
-        if (m_ui_grenade)
-        {
-            m_ui_grenade->Show(drawInfo);
-
-            m_ui_grenade->SetText(m_item_info.grenade.c_str());
-
-            CWeaponMagazinedWGrenade* wpn = smart_cast<CWeaponMagazinedWGrenade*>(item);
-            if (wpn && wpn->m_bGrenadeMode)
-                m_ui_grenade->SetTextColor(color_rgba(238, 155, 23, 255));
-            else
-                m_ui_grenade->SetTextColor(color_rgba(238, 155, 23, 150));
-        }
-
-        CWeaponMagazined* wpnm = smart_cast<CWeaponMagazined*>(item);
-        if (wpnm)
-        {
-            if (wpnm->m_ammoType == 0 && m_ui_weapon_fmj_ammo)
-                m_ui_weapon_fmj_ammo->SetTextColor(color_rgba(238, 155, 23, 255));
-            else if (wpnm->m_ammoType == 1 && m_ui_weapon_ap_ammo)
-                m_ui_weapon_ap_ammo->SetTextColor(color_rgba(238, 155, 23, 255));
-            else if (wpnm->m_ammoType == 2 && m_ui_weapon_third_ammo)
-                m_ui_weapon_third_ammo->SetTextColor(color_rgba(238, 155, 23, 255));
-        }
-        //-Alundaio
+    CUIStatic* const kinds[] = { m_ui_weapon_fmj_ammo, m_ui_weapon_ap_ammo, m_ui_weapon_third_ammo };
+    for (int kind = 0; kind < int(std::size(kinds)); ++kind)
+    {
+        tell(kinds[kind], Count(brief.kinds[kind]).text);
+        if (kinds[kind])
+            kinds[kind]->SetTextColor(color(kind == brief.kind));
     }
-    else
+
+    tell(m_ui_grenade, brief.grenades ? Count(brief.grenades).text : "X");
+    if (m_ui_grenade)
+        m_ui_grenade->SetTextColor(color(brief.launcher));
+
+    if (m_ui_weapon_sign_ammo)
     {
-        m_ui_weapon_icon->Show(false);
-
-        if (m_ui_weapon_cur_ammo)
-            m_ui_weapon_cur_ammo->Show(false);
-
-        if (m_ui_weapon_fmj_ammo)
-            m_ui_weapon_fmj_ammo->Show(false);
-
-        if (m_ui_weapon_ap_ammo)
-            m_ui_weapon_ap_ammo->Show(false);
-
-        if (m_ui_weapon_third_ammo)
-            m_ui_weapon_third_ammo->Show(false);
-
-        if (m_ui_weapon_sign_ammo)
-            m_ui_weapon_sign_ammo->Show(false);
-
-        m_fire_mode->Show(false);
-
-        if (m_ui_grenade)
-            m_ui_grenade->Show(false);
+        const bool counted = brief.rounds != ItemBrief::NONE && brief.total != ItemBrief::NONE;
+        m_ui_weapon_sign_ammo->Show(counted);
+        if (counted)
+        {
+            string64 text;
+            xr_sprintf(text, "%s/%s", Count(brief.rounds).text, Count(brief.total).text);
+            m_ui_weapon_sign_ammo->SetText(text);
+            const bool narrow = UICore::is_widescreen() || xr_strlen(text) > 5;
+            const auto& fonts = GEnv.UI->Font();
+            m_ui_weapon_sign_ammo->SetFont(narrow ? fonts.pFontGraffiti22Russian : fonts.pFontGraffiti32Russian);
+        }
     }
 }
 
 void CUIHudStatesWnd::SetAmmoIcon(const shared_str& sect_name)
 {
-    if (!m_ui_weapon_icon)
-        return;
-
-    if (!sect_name.size() || !psHUD_Flags.test(HUD_DRAW_INFO))
+    if (!sect_name.size())
     {
         m_ui_weapon_icon->Show(false);
         return;
