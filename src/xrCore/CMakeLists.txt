@@ -174,7 +174,6 @@ target_sources_grouped(
     FileSystem.h
     FS.cpp
     FS.h
-    FS_impl.h
     FS_internal.h
     FileIndex.cpp
     FileIndex.h
@@ -230,21 +229,18 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "FS\\file_stream_reader"
+    NAME "Platform"
     FILES
-    file_stream_reader.cpp
-    file_stream_reader.h
+    Platform/File.cpp
+    Platform/File.h
 )
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "FS\\stream_reader"
+    NAME "smart_cast"
     FILES
     smart_cast.cpp
     smart_cast.h
-    stream_reader.cpp
-    stream_reader.h
-    stream_reader_inline.h
 )
 
 target_sources_grouped(

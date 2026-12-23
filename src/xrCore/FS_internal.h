@@ -3,14 +3,15 @@
 #pragma once
 
 #include "lzhuf.h"
+#include "Platform/File.h"
+
 #include <io.h>
 #include <fcntl.h>
-#include <sys\stat.h>
+#include <sys/stat.h>
 #include <share.h>
 
-void* FileDownload(pcstr fn, size_t* pdwSize = nullptr);
-void FileCompress(pcstr fn, pcstr sign, void* data, size_t size);
-void* FileDecompress(pcstr fn, pcstr sign, size_t* size = nullptr);
+// The bytes of a file and their number; null when it cannot be opened.
+void* FileDownload(pcstr name, size_t& size);
 
 class CFileWriter final : public IWriter
 {
@@ -115,34 +116,18 @@ public:
     CTempReader(void* _data, size_t _size, size_t _iterpos) : IReader(_data, _size, _iterpos) {}
     ~CTempReader() override;
 };
-class CPackReader final : public IReader
-{
-    void* base_address;
-
-public:
-    CPackReader(void* _base, void* _data, size_t _size) : IReader(_data, _size), base_address(_base) {}
-    ~CPackReader() override;
-};
 class CFileReader final : public IReader
 {
 public:
     CFileReader(pcstr name);
     ~CFileReader() override;
 };
-class CCompressedReader final : public IReader
-{
-public:
-    CCompressedReader(const char* name, const char* sign);
-    ~CCompressedReader() override;
-};
 class CVirtualFileReader final : public IReader
 {
-private:
-    void *hSrcFile, *hSrcMap;
+    Platform::FileMapping m_file;
 
 public:
-    CVirtualFileReader(pcstr cFileName);
-    ~CVirtualFileReader() override;
+    CVirtualFileReader(pcstr name);
 };
 
 #endif

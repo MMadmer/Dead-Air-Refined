@@ -241,9 +241,9 @@ void CInventoryItem::OnEvent(NET_Packet& P, u16 type)
     break;
     case GE_ADDON_DETACH:
     {
-        string64 i_name;
+        shared_str i_name;
         P.r_stringZ(i_name);
-        Detach(i_name, true);
+        Detach(i_name.c_str(), true);
     }
     break;
     case GE_CHANGE_POS:

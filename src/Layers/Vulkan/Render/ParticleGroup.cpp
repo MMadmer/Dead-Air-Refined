@@ -45,7 +45,7 @@ BOOL CPGDef::Load(IReader& F)
     R_ASSERT(F.find_chunk(PGD_CHUNK_NAME));
     F.r_stringZ(m_Name);
 
-    F.r_chunk(PGD_CHUNK_FLAGS, &m_Flags);
+    F.r_chunk_safe(PGD_CHUNK_FLAGS, &m_Flags, sizeof(m_Flags));
 
     if (F.find_chunk(PGD_CHUNK_TIME_LIMIT))
         m_fTimeLimit = F.r_float();

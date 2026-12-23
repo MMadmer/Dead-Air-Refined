@@ -2,7 +2,6 @@
 #pragma hdrstop
 
 #include "FS_internal.h"
-#include "FS_impl.h"
 
 #include <io.h>
 #include <direct.h>
@@ -27,79 +26,27 @@ void VerifyPath(pcstr path)
     }
 }
 
-static int open_internal(pcstr fn, int& handle)
+void* FileDownload(pcstr name, size_t& size)
 {
-    return (_sopen_s(&handle, fn, _O_RDONLY | _O_BINARY, _SH_DENYNO, _S_IREAD));
-}
-
-bool file_handle_internal(pcstr file_name, size_t& size, int& file_handle)
-{
-    if (open_internal(file_name, file_handle))
+    const auto open = [name](int& handle) { return _sopen_s(&handle, name, _O_RDONLY | _O_BINARY, _SH_DENYNO, _S_IREAD) == 0; };
+    int handle;
+    if (!open(handle))
     {
         Sleep(1);
-        if (open_internal(file_name, file_handle))
-            return (false);
+        if (!open(handle))
+            return nullptr;
     }
 
-    size = _filelength(file_handle);
-    return (true);
-}
-
-void* FileDownload(pcstr file_name, const int& file_handle, size_t& file_size)
-{
-    void* buffer = xr_malloc(file_size);
-
-    const auto r_bytes = _read(file_handle, buffer, file_size);
-    R_ASSERT3(file_size == static_cast<size_t>(r_bytes), "Can't read from file : ", file_name);
-
-    R_ASSERT3(!_close(file_handle), "can't close file : ", file_name);
-
-    return (buffer);
-}
-
-void* FileDownload(pcstr file_name, size_t* buffer_size)
-{
-    int file_handle;
-    R_ASSERT3(file_handle_internal(file_name, *buffer_size, file_handle), "can't open file : ", file_name);
-
-    return (FileDownload(file_name, file_handle, *buffer_size));
-}
-
-using MARK = char[9];
-IC void mk_mark(MARK& M, const char* S) { strncpy_s(M, sizeof(M), S, 8); }
-void FileCompress(pcstr fn, pcstr sign, void* data, size_t size)
-{
-    MARK M;
-    mk_mark(M, sign);
-
-    int H = _open(fn, O_BINARY | O_CREAT | O_WRONLY | O_TRUNC, S_IREAD | S_IWRITE);
-    R_ASSERT2(H > 0, fn);
-    std::ignore = _write(H, &M, 8);
-    _writeLZ(H, data, size);
-    _close(H);
-}
-
-void* FileDecompress(pcstr fn, pcstr sign, size_t* size)
-{
-    MARK M, F;
-    mk_mark(M, sign);
-
-    int H = _open(fn, O_BINARY | O_RDONLY);
-    R_ASSERT2(H > 0, fn);
-    std::ignore = _read(H, &F, 8);
-    if (strncmp(M, F, 8) != 0)
+    size = static_cast<size_t>(_filelengthi64(handle));
+    u8* const buffer = xr_alloc<u8>(size);
+    for (size_t at = 0; at < size;)
     {
-        F[8] = 0;
-        Msg("FATAL: signatures doesn't match, file(%s) / requested(%s)", F, sign);
+        const int read = _read(handle, buffer + at, static_cast<u32>(std::min<size_t>(size - at, 1u << 30)));
+        R_ASSERT3(read > 0, "Can't read from file : ", name);
+        at += static_cast<size_t>(read);
     }
-    R_ASSERT(strncmp(M, F, 8) == 0);
-
-    void* ptr = nullptr;
-    const size_t SZ = _readLZ(H, ptr, _filelength(H) - 8);
-    _close(H);
-    if (size)
-        *size = SZ;
-    return ptr;
+    _close(handle);
+    return buffer;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -208,7 +155,6 @@ void IWriter::w_sdir(const Fvector& D)
     w_dir(C);
     w_float(mag);
 }
-// XXX: reimplement to prevent buffer overflows
 void IWriter::w_printf(const char* format, ...)
 {
     va_list args;
@@ -219,277 +165,229 @@ void IWriter::w_printf(const char* format, ...)
 
 void IWriter::VPrintf(const char* format, va_list args)
 {
+    va_list again;
+    va_copy(again, args);
     char buf[1024];
-    std::vsnprintf(buf, sizeof(buf), format, args);
-    w(buf, xr_strlen(buf));
+    const int length = std::vsnprintf(buf, sizeof(buf), format, args);
+    if (length >= static_cast<int>(sizeof(buf)))
+    {
+        xr_vector<char> whole(static_cast<size_t>(length) + 1);
+        std::vsnprintf(whole.data(), whole.size(), format, again);
+        w(whole.data(), static_cast<size_t>(length));
+    }
+    else if (length > 0)
+        w(buf, static_cast<size_t>(length));
+    va_end(again);
 }
 
 //---------------------------------------------------
 // base stream
+static IReader* open_chunk_bytes(u32 id, bool compressed, void* bytes, size_t size, size_t next)
+{
+    if (!compressed)
+        return xr_new<IReader>(bytes, size, next);
+
+    u8* unpacked = nullptr;
+    size_t unpacked_size = 0;
+    if (!_decompressLZ(&unpacked, &unpacked_size, bytes, size))
+    {
+        Msg("! IReader: the compressed chunk 0x%08x is damaged, skipped", id);
+        return nullptr;
+    }
+    return xr_new<CTempReader>(unpacked, unpacked_size, next);
+}
+
 IReader* IReader::open_chunk(u32 ID)
 {
-    bool bCompressed;
+    bool compressed;
+    const size_t size = find_chunk(ID, &compressed);
+    return size ? open_chunk_bytes(ID, compressed, pointer(), size, Pos + size) : nullptr;
+}
 
-    const size_t dwSize = find_chunk(ID, &bCompressed);
-    if (dwSize != 0)
-    {
-        if (bCompressed)
-        {
-            // A truncated compressed chunk makes _decompressLZ bail before writing the outputs -
-            // consuming them anyway meant a reader over a garbage pointer and a wild xr_free later.
-            u8* dest = nullptr;
-            size_t dest_sz = 0;
-            if (!_decompressLZ(&dest, &dest_sz, pointer(), dwSize))
-            {
-                Msg("! IReader::open_chunk: corrupted compressed chunk 0x%08x, skipped", ID);
-                xr_free(dest);
-                return nullptr;
-            }
-            return xr_new<CTempReader>(dest, dest_sz, tell() + dwSize);
-        }
-        else
-        {
-            return xr_new<IReader>(pointer(), dwSize, tell() + dwSize);
-        }
-    }
-    else
-        return nullptr;
-};
 void IReader::close()
 {
     IReader* self = this;
     xr_delete(self);
 }
 
-size_t IReader::find_chunk(u32 ID, bool* bCompressed) { return inherited::find_chunk(ID, bCompressed); }
-IReader* IReader::open_chunk_iterator(u32& ID, IReader* _prev)
+size_t IReader::find_chunk(u32 ID, bool* bCompressed)
 {
-    if (!_prev)
+    constexpr size_t header = 2 * sizeof(u32);
+    u32 type = 0;
+    size_t size = 0;
+    const auto read_header = [&]
     {
-        // first
-        rewind();
-    }
-    else
-    {
-        // next
-        seek(_prev->iterpos);
-        _prev->close();
-    }
+        type = r_u32();
+        size = r_u32();
+        return (type & ~CFS_CompressMark) == ID;
+    };
 
-    // open
-    if (elapsed() < 8)
-        return nullptr;
-    ID = r_u32();
-    const size_t _size = r_u32();
-    if (ID & CFS_CompressMark)
+    bool found = false;
+    if (m_next_chunk && m_next_chunk + header <= Size)
     {
-        // compressed - same corrupted-chunk guard as open_chunk above.
-        u8* dest = nullptr;
-        size_t dest_sz = 0;
-        if (!_decompressLZ(&dest, &dest_sz, pointer(), _size))
+        Pos = m_next_chunk;
+        found = read_header();
+    }
+    if (!found)
+    {
+        for (Pos = 0; Size - Pos >= header; Pos += size)
         {
-            Msg("! IReader::open_chunk_iterator: corrupted compressed chunk 0x%08x, skipped", ID);
-            xr_free(dest);
-            return nullptr;
-        }
-        return xr_new<CTempReader>(dest, dest_sz, tell() + _size);
-    }
-    else
-    {
-        // normal
-        return xr_new<IReader>(pointer(), _size, tell() + _size);
-    }
-}
-
-void IReader::r(void* p, size_t cnt)
-{
-    if (Pos > Size || cnt > Size - Pos)
-    {
-        // Named and traced, and then NOT read past the end: the available bytes are copied, the
-        // rest of the destination is zeroed, and the reader parks at the end.
-        Msg("! IReader overflow: position=%zu, requested=%zu, size=%zu", Pos, cnt, Size);
-        xrDebug::LogStackTrace("IReader overflow");
-        const size_t available = Pos <= Size ? Size - Pos : 0;
-        if (available)
-            CopyMemory(p, pointer(), available);
-        if (cnt > available)
-            ZeroMemory(static_cast<u8*>(p) + available, cnt - available);
-        Pos = Size;
-        return;
-    }
-    CopyMemory(p, pointer(), cnt);
-    advance(cnt);
-#ifdef DEBUG
-    bool bShow = false;
-    if (smart_cast<CFileReader*>(this))
-        bShow = true;
-    if (smart_cast<CVirtualFileReader*>(this))
-        bShow = true;
-    if (bShow)
-    {
-        FS.dwOpenCounter++;
-    }
-#endif
-};
-
-void ReportReaderAdvanceOverflow(size_t position, size_t requested, size_t size)
-{
-    Msg("! IReader::advance overflow: position=%zu, requested=%zu, size=%zu", position, requested, size);
-    xrDebug::LogStackTrace("IReader::advance overflow");
-}
-
-IC bool is_term(char a) { return (a == 13) || (a == 10); };
-IC size_t IReader::advance_term_string()
-{
-    size_t sz = 0;
-    char* src = (char*)data;
-    while (!eof())
-    {
-        Pos++;
-        sz++;
-        if (!eof() && is_term(src[Pos]))
-        {
-            while (!eof() && is_term(src[Pos]))
-                Pos++;
-            break;
+            found = read_header();
+            if (found || size > Size - Pos)
+                break;
         }
     }
-    return sz;
-}
-void IReader::r_string(char* dest, size_t tgt_sz)
-{
-    char* src = (char*)data + Pos;
-    size_t sz = advance_term_string();
-    R_ASSERT2(sz < (tgt_sz - 1), "Dest string less than needed.");
-    R_ASSERT(!IsBadReadPtr((void*)src, sz));
 
-    strncpy_s(dest, tgt_sz, src, sz);
-    dest[sz] = 0;
-}
-void IReader::r_string(xr_string& dest)
-{
-    char* src = (char*)data + Pos;
-    size_t sz = advance_term_string();
-    dest.assign(src, sz);
-}
-void IReader::r_stringZ(char* dest, size_t tgt_sz)
-{
-    char* src = (char*)data;
-    size_t sz = xr_strlen(src);
-    R_ASSERT2(sz < tgt_sz, "Dest string less than needed.");
-    while ((src[Pos] != 0) && (!eof()))
-        *dest++ = src[Pos++];
-    *dest = 0;
-    Pos++;
-}
-void IReader::r_stringZ(shared_str& dest)
-{
-    dest = (char*)(data + Pos);
-    Pos += (dest.size() + 1);
-}
-void IReader::r_stringZ(xr_string& dest)
-{
-    dest = (char*)(data + Pos);
-    Pos += dest.size() + 1;
-};
+    m_next_chunk = 0;
+    if (!found)
+        return 0;
 
-void IReader::skip_stringZ()
-{
-    char* src = (char*)data;
-    while ((src[Pos] != 0) && (!eof()))
-        Pos++;
-    Pos++;
-};
+    if (size > Size - Pos)
+    {
+        if (type & CFS_CompressMark)
+            return 0;
+        // Models of mods end in a chunk that claims more than the file holds, their motion reference for one. What is
+        // there is good, and a model without its motions ends the game.
+        size = Size - Pos;
+    }
+    if (bCompressed)
+        *bCompressed = (type & CFS_CompressMark) != 0;
+    if (Pos + size < Size)
+        m_next_chunk = Pos + size;
+    return size;
+}
 
-bool IReader::try_r_string(char* dest, size_t tgt_sz)
+bool IReader::r_chunk_safe(u32 ID, void* dest, size_t dest_size)
 {
-    char* src = (char*)data + Pos;
-    size_t sz = advance_term_string();
-    if (sz >= tgt_sz)
+    const size_t size = find_chunk(ID);
+    if (!size)
         return false;
-
-    R_ASSERT(!IsBadReadPtr((void*)src, sz));
-
-    strncpy_s(dest, tgt_sz, src, sz);
-    dest[sz] = 0;
-
+    if (size != dest_size)
+        Msg("! IReader: the chunk 0x%08x holds %zu bytes in place of %zu", ID, size, dest_size);
+    const size_t there = std::min(size, dest_size);
+    r(dest, there);
+    std::memset(static_cast<u8*>(dest) + there, 0, dest_size - there);
     return true;
 }
 
+IReader* IReader::open_chunk_iterator(u32& ID, IReader* previous)
+{
+    if (previous)
+    {
+        seek(previous->iterpos);
+        previous->close();
+    }
+    else
+        rewind();
+
+    if (Size - Pos < 2 * sizeof(u32))
+        return nullptr;
+    ID = r_u32();
+    const size_t claimed = r_u32();
+    const size_t size = std::min(claimed, Size - Pos);
+    const bool compressed = (ID & CFS_CompressMark) != 0;
+    if (size != claimed)
+    {
+        Msg("! IReader: the chunk 0x%08x claims %zu bytes, %zu are there", ID, claimed, size);
+        if (compressed)
+            return nullptr;
+    }
+    return open_chunk_bytes(ID, compressed, pointer(), size, Pos + size);
+}
+
+void IReader::tell_overrun(pcstr action, size_t cnt)
+{
+    if (m_overrun_told)
+        return;
+    m_overrun_told = true;
+    Msg("! IReader: %s of %zu at %zu leaves the stream of %zu bytes", action, cnt, Pos, Size);
+    xrDebug::LogStackTrace("IReader overflow");
+}
+
+void IReader::r_past_end(void* p, size_t cnt)
+{
+    tell_overrun("read", cnt);
+    peek(p, cnt);
+    Pos = Size;
+}
+
+void IReader::stop_at_end(pcstr action, size_t cnt)
+{
+    tell_overrun(action, cnt);
+    Pos = Size;
+}
+
+// The line at the stream, which is left past the line's end and the empty lines after it. The first byte is the line's
+// whatever it is: a stream that begins with a line end gives it.
+std::string_view IReader::line()
+{
+    const auto ends_line = [](char c) { return c == '\r' || c == '\n'; };
+    const char* const begin = data + Pos;
+    const char* const last = data + Size;
+    if (begin == last)
+        return {};
+    const char* const end = std::find_if(begin + 1, last, ends_line);
+    Pos = static_cast<size_t>(std::find_if_not(end, last, ends_line) - data);
+    return {begin, end};
+}
+
+std::string_view IReader::zero_terminated()
+{
+    const char* const begin = data + Pos;
+    const size_t left = Size - Pos;
+    if (const void* const zero = left ? std::memchr(begin, 0, left) : nullptr)
+    {
+        const std::string_view text(begin, static_cast<const char*>(zero));
+        Pos += text.size() + 1;
+        return text;
+    }
+    tell_overrun("a string", left + 1);
+    Pos = Size;
+    return {begin, left};
+}
+
+static void copy_cut(std::string_view text, char* dest, size_t size)
+{
+    const size_t fits = std::min(text.size(), size - 1);
+    if (fits != text.size())
+        Msg("! IReader: a text of %zu bytes is cut to %zu: %.64s", text.size(), fits, xr_string(text.substr(0, 64)).c_str());
+    std::memcpy(dest, text.data(), fits);
+    dest[fits] = 0;
+}
+
+void IReader::r_string(char* dest, size_t tgt_sz) { copy_cut(line(), dest, tgt_sz); }
+void IReader::r_string(xr_string& dest) { dest = line(); }
+
+bool IReader::try_r_string(char* dest, size_t tgt_sz)
+{
+    const std::string_view text = line();
+    if (text.size() >= tgt_sz)
+        return false;
+    copy_cut(text, dest, tgt_sz);
+    return true;
+}
+
+void IReader::r_stringZ(char* dest, size_t tgt_sz) { copy_cut(zero_terminated(), dest, tgt_sz); }
+void IReader::r_stringZ(shared_str& dest) { dest._set(zero_terminated()); }
+void IReader::r_stringZ(xr_string& dest) { dest = zero_terminated(); }
+void IReader::skip_stringZ() { std::ignore = zero_terminated(); }
+
 //---------------------------------------------------
 // temp stream
-CTempReader::~CTempReader() { xr_free(data); };
-//---------------------------------------------------
-// pack stream
-CPackReader::~CPackReader()
-{
-    if (!base_address)
-        return;
-    UnmapViewOfFile(base_address);
-};
+CTempReader::~CTempReader() { xr_free(data); }
 //---------------------------------------------------
 // file stream
 CFileReader::CFileReader(pcstr name)
 {
-    data = (char*)FileDownload(name, (size_t*)&Size);
-    Pos = 0;
-};
-CFileReader::~CFileReader() { xr_free(data); };
+    data = static_cast<char*>(FileDownload(name, Size));
+    R_ASSERT3(data, "can't open file : ", name);
+}
+CFileReader::~CFileReader() { xr_free(data); }
 //---------------------------------------------------
-// compressed stream
-CCompressedReader::CCompressedReader(const char* name, const char* sign)
+// mapped file
+CVirtualFileReader::CVirtualFileReader(pcstr name) : m_file(name)
 {
-    data = (char*)FileDecompress(name, sign, (size_t*)&Size);
-    Pos = 0;
-}
-CCompressedReader::~CCompressedReader() { xr_free(data); };
-CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
-{
-    // Open the file
-    hSrcFile = CreateFile(cFileName, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    R_ASSERT3(hSrcFile != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-    LARGE_INTEGER size;
-    BOOL result = GetFileSizeEx(hSrcFile, &size);
-    Size = static_cast<size_t>(size.QuadPart);
-    R_ASSERT3(result && Size, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-    hSrcMap = CreateFileMapping(hSrcFile, nullptr, PAGE_READWRITE, 0, 0, nullptr);
-    R_ASSERT3(hSrcMap != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-    data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_ALL_ACCESS, 0, 0, 0);
-    R_ASSERT3(data, cFileName, xrDebug::ErrorToString(GetLastError()));
-}
-
-CVirtualFileRW::~CVirtualFileRW()
-{
-    UnmapViewOfFile((void*)data);
-    CloseHandle(hSrcMap);
-    CloseHandle(hSrcFile);
-}
-
-CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
-{
-    // Open the file
-    hSrcFile = CreateFile(cFileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    R_ASSERT3(hSrcFile != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-    LARGE_INTEGER size;
-    BOOL result = GetFileSizeEx(hSrcFile, &size);
-    Size = static_cast<size_t>(size.QuadPart);
-    R_ASSERT3(result && Size, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-    hSrcMap = CreateFileMapping(hSrcFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
-    R_ASSERT3(hSrcMap != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-    data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_READ, 0, 0, 0);
-    R_ASSERT3(data, cFileName, xrDebug::ErrorToString(GetLastError()));
-
-}
-
-CVirtualFileReader::~CVirtualFileReader()
-{
-    UnmapViewOfFile((void*)data);
-    CloseHandle(hSrcMap);
-    CloseHandle(hSrcFile);
+    R_ASSERT3(m_file, name, xrDebug::ErrorToString(GetLastError()));
+    data = const_cast<char*>(reinterpret_cast<const char*>(m_file.data()));
+    Size = m_file.size();
 }

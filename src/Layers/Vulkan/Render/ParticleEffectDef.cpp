@@ -154,7 +154,7 @@ BOOL CPEDef::Load(IReader& F)
         m_Actions.w(F.pointer(), action_list);
     }
 
-    F.r_chunk(PED_CHUNK_FLAGS, &m_Flags);
+    F.r_chunk_safe(PED_CHUNK_FLAGS, &m_Flags, sizeof(m_Flags));
 
     if (m_Flags.is(dfSprite))
     {

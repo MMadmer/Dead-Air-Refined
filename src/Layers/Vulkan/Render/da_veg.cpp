@@ -32,7 +32,6 @@
 #include "xrEngine/Environment.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Common/LevelStructure.hpp"
-#include "xrCore/stream_reader.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
@@ -643,7 +642,7 @@ namespace
 // distinct range is keyed once.
 bool read_part_keys(xr_vector<StockPart>& parts)
 {
-    CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+    IReader* geom = FS.r_open("$level$", "level.geom");
     if (!geom)
         return false;
     // The distinct ranges (vertex buffer, base, count, index buffer, base, triangles, shader) and their parts.
@@ -674,16 +673,17 @@ bool read_part_keys(xr_vector<StockPart>& parts)
         by_vb[parts[ranges[r].part].vb].push_back(r);
     }
     xr_vector<xr_vector<u16>> indices(ranges.size());
-    if (CStreamReader* fs = geom->open_chunk(fsL_IB))
+    if (IReader* fs = geom->open_chunk(fsL_IB))
     {
         const u32 count = fs->r_u32();
         for (u32 b = 0; b < count; ++b)
         {
             const u32 n = fs->r_u32();
-            const size_t bytes = size_t(n) * 2;
+            const u16* data = static_cast<const u16*>(fs->r_view(size_t(n) * 2));
+            if (!data)
+                break;
             if (const auto it = by_ib.find(b); it != by_ib.end())
             {
-                const u16* data = static_cast<const u16*>(fs->pointer_contiguous(bytes));
                 for (const u32 r : it->second)
                 {
                     const StockPart& P = parts[ranges[r].part];
@@ -691,11 +691,10 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                         indices[r].assign(data + P.ibase, data + P.ibase + size_t(P.tris) * 3);
                 }
             }
-            fs->advance(int(bytes));
         }
         fs->close();
     }
-    if (CStreamReader* fs = geom->open_chunk(fsL_VB))
+    if (IReader* fs = geom->open_chunk(fsL_VB))
     {
         const u32 count = fs->r_u32();
         constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
@@ -709,7 +708,9 @@ bool read_part_keys(xr_vector<StockPart>& parts)
             fs->advance(int(dcl_len * sizeof(VertexElement)));
             const u32 n = fs->r_u32();
             const u32 stride = GetDeclVertexSize(dcl, 0);
-            const size_t bytes = size_t(n) * stride;
+            const u8* data = static_cast<const u8*>(fs->r_view(size_t(n) * stride));
+            if (!data)
+                break;
             if (const auto it = by_vb.find(b); it != by_vb.end())
             {
                 int pos_off = -1, tc_off = -1;
@@ -721,7 +722,6 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                         (dcl[e].Type == gvk::DECLTYPE_SHORT4 || dcl[e].Type == gvk::DECLTYPE_SHORT2))
                         tc_off = dcl[e].Offset;
                 }
-                const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                 for (const u32 r : it->second)
                 {
                     StockPart& P = parts[ranges[r].part];
@@ -771,7 +771,6 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                     P.key = fnv(&sum, sizeof(sum), h);
                 }
             }
-            fs->advance(int(bytes));
         }
         fs->close();
     }

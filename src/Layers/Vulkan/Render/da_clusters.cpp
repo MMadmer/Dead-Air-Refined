@@ -11,7 +11,6 @@
 #include "FProgressive.h"
 #include "FVisual.h"
 #include "Common/LevelStructure.hpp"
-#include "xrCore/stream_reader.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
@@ -353,7 +352,7 @@ struct GeomFile
 // keep no CPU copy): only those the sources use.
 bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
 {
-    CStreamReader* geom = FS.rs_open("$level$", fast ? "level.geomX" : "level.geom");
+    IReader* geom = FS.r_open("$level$", fast ? "level.geomX" : "level.geom");
     if (!geom)
         return false;
     xr_vector<u8> want_vb, want_ib;
@@ -369,7 +368,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
         want_vb[s.vb] = want_ib[s.ib] = 1;
     }
     bool ok = true;
-    if (CStreamReader* fs = geom->open_chunk(fsL_VB))
+    if (IReader* fs = geom->open_chunk(fsL_VB))
     {
         const u32 count = fs->r_u32();
         out.vbs.resize(count);
@@ -383,35 +382,38 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
             const u32 n = fs->r_u32();
             const u32 stride = GetDeclVertexSize(dcl, 0);
             const size_t bytes = size_t(n) * stride;
+            const u8* data = static_cast<const u8*>(fs->r_view(bytes));
+            if (!data)
+            {
+                ok = false;
+                break;
+            }
             GeomFile::VB& vb = out.vbs[b];
             vb.decl.assign(dcl, dcl + dcl_len);
             vb.stride = stride;
             vb.count = n;
             if (b < want_vb.size() && want_vb[b])
-            {
-                const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                 vb.data.assign(data, data + bytes);
-            }
-            fs->advance(int(bytes));
         }
         fs->close();
     }
     else
         ok = false;
-    if (CStreamReader* fs = geom->open_chunk(fsL_IB))
+    if (IReader* fs = geom->open_chunk(fsL_IB))
     {
         const u32 count = fs->r_u32();
         out.ibs.resize(count);
         for (u32 b = 0; b < count && !g.cancel; ++b)
         {
             const u32 n = fs->r_u32();
-            const size_t bytes = size_t(n) * 2;
-            if (b < want_ib.size() && want_ib[b])
+            const u16* data = static_cast<const u16*>(fs->r_view(size_t(n) * 2));
+            if (!data)
             {
-                const u16* data = static_cast<const u16*>(fs->pointer_contiguous(bytes));
-                out.ibs[b].assign(data, data + n);
+                ok = false;
+                break;
             }
-            fs->advance(int(bytes));
+            if (b < want_ib.size() && want_ib[b])
+                out.ibs[b].assign(data, data + n);
         }
         fs->close();
     }

@@ -340,11 +340,11 @@ public:
 
 private:
     // Loading / Unloading
-    void LoadBuffers(CStreamReader* fs, bool alternative);
+    void LoadBuffers(IReader* fs, bool alternative);
     void LoadVisuals(IReader* fs);
     void LoadLights(IReader* fs);
     void LoadSectors(IReader* fs);
-    void LoadSWIs(CStreamReader* fs);
+    void LoadSWIs(IReader* fs);
     void Load3DFluid();
 
     void LoadOverlayVisuals();

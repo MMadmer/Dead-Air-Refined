@@ -3,7 +3,6 @@
 
 #include "Render.h"
 
-#include "xrCore/FS_impl.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include "XR_IOConsole.h"
@@ -106,7 +105,6 @@ void CRenderDevice::RenderEnd()
             FS.forget_archive_pages();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
-            FIND_CHUNK_COUNTER_FLUSH();
             if (g_pGamePersistent->GameType() == eGameIDSingle && !psDeviceFlags.test(rsAlwaysActive))
             {
                 if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))

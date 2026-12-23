@@ -401,8 +401,9 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream, N
     packet.r_begin(u_id);
     R_ASSERT2(M_SPAWN == u_id, "Invalid packet ID (!= M_SPAWN)");
 
-    string64 s_name;
-    packet.r_stringZ(s_name);
+    shared_str section;
+    packet.r_stringZ(section);
+    const pcstr s_name = section.c_str();
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
     {
