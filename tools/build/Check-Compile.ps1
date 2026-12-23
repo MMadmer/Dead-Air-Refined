@@ -65,7 +65,10 @@ Push-Location $repo
 try {
     Invoke-Locked {
         $lists = Get-ChildItem -Path (Join-Path $repo "CMakeLists.txt"), (Join-Path $repo "cmake"), (Join-Path $repo "src") -Recurse -Include CMakeLists.txt, *.cmake
-        if (-not (Test-Path -LiteralPath $db) -or ($lists | Where-Object { $_.LastWriteTime -gt (Get-Item $db).LastWriteTime })) {
+        # (A suite is found by its name: no list says that there is a new one.)
+        $known = if (Test-Path -LiteralPath $db) { Get-Content -LiteralPath $db -Raw } else { "" }
+        $new = Get-ChildItem -Path (Join-Path $repo "src\tests") -Filter *_tests.cpp | Where-Object { -not $known.Contains($_.Name) }
+        if (-not $known -or $new -or ($lists | Where-Object { $_.LastWriteTime -gt (Get-Item $db).LastWriteTime })) {
             $said = & (Join-Path $env:ProgramFiles "CMake\bin\cmake.exe") --preset windows-x64 2>&1
             if ($LASTEXITCODE) { $said | Select-Object -Last 20 | Write-Output; exit 1 }
             (Get-Item $db).LastWriteTime = Get-Date
@@ -89,17 +92,19 @@ try {
     $work = foreach ($f in $File) {
         $full = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($f)) { $f } else { Join-Path $repo $f }))
         $command = $commands[$full.ToLowerInvariant()]
-        if ($command) { [pscustomobject]@{ name = $f; full = $full; command = $command } } else { Write-Output "SKIP $f (no module lists it)" }
+        if ($command) { [pscustomobject]@{ name = $f; full = $full; command = $command } } else { [Console]::WriteLine("SKIP $f (no module lists it)") }
     }
 
+    # The headers that the build generates for a module, and its precompiled one.
     $headers = @($work | ForEach-Object {
+        if ($_.command -match '[\\/](\w+)\.dir[\\/]') { "cmake_object_order_depends_target_$($Matches[1])_$($Configuration.ToUpperInvariant())" }
         if ($_.command -match '/Fp"?([^"]+?)\.pch') { [IO.Path]::GetRelativePath($buildDir, [IO.Path]::GetFullPath("$($Matches[1]).obj", $buildDir)) }
     } | Select-Object -Unique)
     if ($headers) {
         Invoke-Locked {
             $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1
             if ($LASTEXITCODE) {
-                Write-Output "FAIL the precompiled header"
+                Write-Output "FAIL what the files need first"
                 $said | Where-Object { $_ -match ': (fatal )?error|ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }
                 exit 1
             }

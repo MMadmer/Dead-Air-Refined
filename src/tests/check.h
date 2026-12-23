@@ -9,7 +9,8 @@
 //         CHECK_NEAR(speed, 5.f, 0.1f, "slope %d", degrees);
 //     }
 //
-// Labels: a suite named "<area>_bench" runs only when it is asked for by name.
+// Several suites run each in a process of its own: a suite may start the file system, the settings, the console or Lua and
+// leave them as they are. A suite named "<area>_bench" runs only when it is asked for by name.
 #pragma once
 
 #include <chrono>
@@ -40,6 +41,20 @@ std::string golden_folder();
 bool recording();
 // Compares a text with the golden of that name, or writes it when recording.
 void golden(const char* name, const std::string& text);
+// The same for a list that may grow, of lines "<name>\t<what holds of it>": every recorded line must still be there.
+void golden_list(const char* name, const std::string& text);
+
+// A folder of this run alone, removed when the run ends.
+const std::string& scratch_folder();
+// Starts the engine's file system over the scratch folder: $fs_root$ is it, and everything else lies in it. Files a suite
+// needs there are written before.
+void start_file_system();
+// The game's settings (pSettings, pSettingsGrizzly, pGameIni) made of this text.
+void set_settings(const std::string& text);
+// Mounts the archives of --game over the scratch folder, read only and without the game's loose files, modules and user
+// data. False, with the reason said, without a game. `original` mounts the configs, scripts and spawns Dead Air itself
+// shipped and nothing of ours: data that never changes, for goldens.
+bool mount_game(bool original = false);
 
 // A repeatable random sequence.
 struct Random
