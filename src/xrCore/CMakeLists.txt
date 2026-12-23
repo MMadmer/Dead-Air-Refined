@@ -139,6 +139,8 @@ target_sources_grouped(
     Debug/DXGetErrorDescription.inl
     Debug/DXGetErrorString.inl
     Debug/DXTrace.inl
+    Hitches.cpp
+    Hitches.h
     xrDebug.cpp
     xrDebug.h
     xrDebug_macros.h

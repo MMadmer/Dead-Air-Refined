@@ -163,7 +163,6 @@ public:
         CStatTimer Wait; // ...waiting something back (queries results, etc.)
         CStatTimer WaitS; // ...frame-limit sync
         CStatTimer RenderTargets; // ...render-targets
-        CStatTimer Skinning; // ...skinning
         CStatTimer DetailVisibility; // ...details visibility detection
         CStatTimer DetailRender; // ...details rendering
         CStatTimer DetailCache; // ...details slot cache access
@@ -188,7 +187,6 @@ public:
             Wait.FrameStart();
             WaitS.FrameStart();
             RenderTargets.FrameStart();
-            Skinning.FrameStart();
             DetailVisibility.FrameStart();
             DetailRender.FrameStart();
             DetailCache.FrameStart();
@@ -214,7 +212,6 @@ public:
             Wait.FrameEnd();
             WaitS.FrameEnd();
             RenderTargets.FrameEnd();
-            Skinning.FrameEnd();
             DetailVisibility.FrameEnd();
             DetailRender.FrameEnd();
             DetailCache.FrameEnd();
@@ -231,7 +228,7 @@ public:
 public:
     // options
     bool m_hq_skinning;
-    s32 m_skinning;
+    bool m_skinning; // the vertex shaders being made take a skeleton's vertex
     s32 m_MSAASample;
     u32 m_SMAPSize;
 
@@ -250,7 +247,7 @@ public:
     virtual void level_Load(IReader* fs) = 0;
     virtual void level_Unload() = 0;
 
-    void shader_option_skinning(s32 mode) { m_skinning = mode; }
+    void shader_option_skinning(bool on) { m_skinning = on; }
     virtual HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
         void*& result) = 0;
 

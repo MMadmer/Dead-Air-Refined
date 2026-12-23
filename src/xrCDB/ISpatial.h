@@ -1,20 +1,13 @@
 #pragma once
 
-#include <shared_mutex>
-
 #include "Common/Noncopyable.hpp"
-#include "xrCore/Threading/Lock.hpp"
 
-#include "xrCore/xrPool.h"
-//#include "xr_collide_defs.h"
 #include "xrCore/xr_types.h"
 #include "xrCore/_vector3d.h"
 #include "xrCore/_sphere.h"
-#include "xrCore/FTimer.h"
 
+#include "SpatialIndex.h"
 #include "xrCDB.h"
-
-#pragma pack(push, 4)
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Portal)
@@ -36,25 +29,6 @@ public:
     sector_id_t unique_id{INVALID_SECTOR_ID};
 };
 
-/*
-Requirements:
-0. Generic
-    * O(1) insertion
-        - radius completely determines	"level"
-        - position completely determines "node"
-    * O(1) removal
-    *
-1. Rendering
-    * Should live inside spatial DB
-    * Should have at least "bounding-sphere" or "bounding-box"
-    * Should have pointer to "sector" it lives in
-    * Approximate traversal order relative to point ("camera")
-2. Spatial queries
-    * Should live inside spatial DB
-    * Should have at least "bounding-sphere" or "bounding-box"
-*/
-
-const float c_spatial_min = 8.f;
 //////////////////////////////////////////////////////////////////////////
 enum
 {
@@ -66,9 +40,7 @@ enum
     STYPE_PHYSIC = (1 << 5),
     STYPE_OBSTACLE = (1 << 6),
     STYPE_SHAPE = (1 << 7),
-    STYPE_LIGHTSOURCEHEMI = (1 << 8),
-
-    STYPEFLAG_INVALIDSECTOR = (1 << 16)
+    STYPE_LIGHTSOURCEHEMI = (1 << 8)
 };
 //////////////////////////////////////////////////////////////////////////
 // Comment:
@@ -81,8 +53,6 @@ enum
 //////////////////////////////////////////////////////////////////////////
 
 //////////////////////////////////////////////////////////////////////////
-class ISpatial_NODE;
-class ISpatial_DB;
 class IGameObject;
 namespace Feel
 {
@@ -91,16 +61,44 @@ class Sound;
 class IRenderable;
 class IRender_Light;
 
+// The STYPE_ bits a thing is found by. The index of a registered thing hears of every change at once.
+class SpatialType : private Noncopyable
+{
+    friend class SpatialBase;
+    friend class SpatialData;
+
+    u32 bits{};
+    SpatialIndex::Item item{ SpatialIndex::None };
+    SpatialIndex& space;
+
+    explicit SpatialType(SpatialIndex& index) : space(index) {}
+
+public:
+    operator u32() const { return bits; }
+    SpatialType& operator=(u32 value)
+    {
+        if (bits != value)
+        {
+            bits = value;
+            if (item != SpatialIndex::None)
+                space.retype(item, bits);
+        }
+        return *this;
+    }
+    SpatialType& operator|=(u32 value) { return *this = bits | value; }
+    SpatialType& operator&=(u32 value) { return *this = bits & value; }
+    SpatialType& operator^=(u32 value) { return *this = bits ^ value; }
+};
+
 class SpatialData
 {
 public:
-    u32 type = 0; // STYPE_
-    Fsphere sphere;
-    Fvector node_center; // Cached node center for TBV optimization
-    float node_radius; // Cached node bounds for TBV optimization
-    ISpatial_NODE* node_ptr; // Cached parent node for "empty-members" optimization
-    IRender_Sector::sector_id_t sector_id;
-    ISpatial_DB* space; // allow different spaces
+    SpatialType type;
+    Fsphere sphere{}; // the index reads it when the thing is registered and when it is moved
+    IRender_Sector::sector_id_t sector_id{ IRender_Sector::INVALID_SECTOR_ID };
+    bool sector_outdated{}; // moved since the sector was found
+
+    explicit SpatialData(SpatialIndex& space) : type(space) {}
 };
 
 class XR_NOVTABLE ISpatial
@@ -108,7 +106,6 @@ class XR_NOVTABLE ISpatial
 public:
     virtual ~ISpatial() = 0;
     virtual SpatialData& GetSpatialData() = 0;
-    virtual bool spatial_inside() = 0;
     virtual void spatial_register() = 0;
     virtual void spatial_unregister() = 0;
     virtual void spatial_move() = 0;
@@ -127,158 +124,21 @@ class XR_NOVTABLE SpatialBase : public virtual ISpatial
 public:
     SpatialData spatial;
 
-private:
-    void spatial_updatesector_internal(IRender_Sector::sector_id_t sector_id);
-
-public:
     SpatialData& GetSpatialData() final { return spatial; }
-    bool spatial_inside() final;
+    bool spatial_registered() const { return spatial.type.item != SpatialIndex::None; }
     void spatial_register() override;
     void spatial_unregister() override;
     void spatial_move() override;
     Fvector spatial_sector_point() override { return spatial.sphere.P; }
-    void spatial_updatesector(IRender_Sector::sector_id_t sector_id) final
-    {
-        if (0 == (spatial.type & STYPEFLAG_INVALIDSECTOR))
-            return;
-        spatial_updatesector_internal(sector_id);
-    }
+    void spatial_updatesector(IRender_Sector::sector_id_t sector_id) final;
 
     IGameObject* dcast_GameObject() override { return nullptr; }
     Feel::Sound* dcast_FeelSound() override { return nullptr; }
     IRenderable* dcast_Renderable() override { return nullptr; }
     IRender_Light* dcast_Light() override { return nullptr; }
-    SpatialBase(ISpatial_DB& space);
+    explicit SpatialBase(SpatialIndex& space) : spatial(space) {}
     ~SpatialBase() override;
-};
-
-//////////////////////////////////////////////////////////////////////////
-class ISpatial_NODE
-{
-public:
-    ISpatial_NODE* parent; // parent node for "empty-members" optimization
-    ISpatial_NODE* children[8]; // children nodes
-    xr_vector<ISpatial*> items; // own items
-
-    void _init(ISpatial_NODE* _parent);
-    void _remove(ISpatial* S);
-    void _insert(ISpatial* S);
-    bool _empty()
-    {
-        return items.empty() &&
-            0 == (uintptr_t(children[0]) | uintptr_t(children[1]) |
-                  uintptr_t(children[2]) | uintptr_t(children[3]) |
-                  uintptr_t(children[4]) | uintptr_t(children[5]) |
-                  uintptr_t(children[6]) | uintptr_t(children[7]));
-    }
-};
-
-class ISpatial_DB : private Noncopyable
-{
-public:
-    struct SpatialDBStatistics
-    {
-        u32 NodeCount;
-        u32 ObjectCount;
-#ifdef DEBUG
-        CStatTimer Insert; // debug only
-        CStatTimer Remove; // debug only
-#endif
-        CStatTimer Query;
-
-        SpatialDBStatistics()
-        {
-            NodeCount = ObjectCount = 0;
-            FrameStart();
-        }
-
-        void FrameStart()
-        {
-#ifdef DEBUG
-            Insert.FrameStart();
-            Remove.FrameStart();
-#endif
-            Query.FrameStart();
-        }
-
-        void FrameEnd()
-        {
-#ifdef DEBUG
-            Insert.FrameEnd();
-            Remove.FrameEnd();
-#endif
-            Query.FrameEnd();
-        }
-    };
 
 private:
-    // Readers (q_box/q_frustum/q_ray) walk the tree concurrently - sun cascades go through
-    // xr_parallel_for and per-light subspace tasks hit this from workers. Structure writes
-    // (insert/remove) take it exclusively. Query results travel by parameter, NOT through a
-    // shared member, or two concurrent readers would scribble over each other.
-    std::shared_mutex cs;
-    // CStatTimer is not thread-safe; timing runs under its own tiny lock, outside the shared one.
-    Lock stats_cs;
-
-    poolSS<ISpatial_NODE, 128> allocator;
-
-    xr_vector<ISpatial_NODE*> allocator_pool;
-    ISpatial* rt_insert_object{};
-
-public:
-    string64 Name;
-    ISpatial_NODE* m_root{};
-    Fvector m_center{};
-    float m_bounds{};
-    SpatialDBStatistics Stats;
-
-private:
-    friend class ISpatial_NODE;
-
-    IC u32 _octant(u32 x, u32 y, u32 z) { return z * 4 + y * 2 + x; }
-    IC u32 _octant(Fvector& base, Fvector& rel)
-    {
-        u32 o = 0;
-        if (rel.x > base.x)
-            o += 1;
-        if (rel.y > base.y)
-            o += 2;
-        if (rel.z > base.z)
-            o += 4;
-        return o;
-    }
-
-    ISpatial_NODE* _node_create();
-    void _node_destroy(ISpatial_NODE*& P);
-
-    void _insert(ISpatial_NODE* N, Fvector& n_center, float n_radius);
-    void _remove(ISpatial_NODE* N, ISpatial_NODE* N_sub);
-
-public:
-    ISpatial_DB(pcstr name);
-    ~ISpatial_DB();
-
-    // managing
-    void initialize(const Fbox& BB);
-    void insert(ISpatial* S);
-    void remove(ISpatial* S);
-    void update(u32 nodes = 8);
-    bool verify();
-
-    enum
-    {
-        O_ONLYFIRST = (1 << 0),
-        O_ONLYNEAREST = (1 << 1),
-        O_ORDERED = (1 << 2),
-        O_force_u32 = u32(-1)
-    };
-
-    // query
-    void q_ray(
-        xr_vector<ISpatial*>& R, u32 _o, u32 _mask_and, const Fvector& _start, const Fvector& _dir, float _range);
-    void q_box(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const Fvector& _center, const Fvector& _size);
-    void q_sphere(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const Fvector& _center, const float _radius);
-    void q_frustum(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const CFrustum& _frustum);
+    void spatial_take();
 };
-
-#pragma pack(pop)

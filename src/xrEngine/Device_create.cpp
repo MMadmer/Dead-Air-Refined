@@ -39,6 +39,7 @@ void CRenderDevice::Create()
     string_path fname;
     FS.update_path(fname, "$game_data$", "shaders.xr");
     GEnv.Render->OnDeviceCreate(fname);
+    picture_settings.Remember();
     StartupProfileCheckpoint("Renderer resources created");
     m_imgui_render = GEnv.RenderFactory->CreateImGuiRender();
     // ImGui windows dragged out of the game window would need swap chains of their own, which the renderer's device

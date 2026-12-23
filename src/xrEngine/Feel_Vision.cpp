@@ -98,7 +98,7 @@ void Vision::feel_vision_query(Fmatrix& mFull, Fvector& P)
 
     // Traverse object database
     r_spatial.clear();
-    g_pGamePersistent->SpatialSpace.q_frustum(r_spatial, 0, STYPE_VISIBLEFORAI, Frustum);
+    g_pGamePersistent->SpatialSpace.q_frustum(r_spatial, STYPE_VISIBLEFORAI, Frustum);
 
     // Determine visibility for dynamic part of scene
     seen.clear();
@@ -229,7 +229,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
                 // Skip the observer's own collision model: without this every vision trace
                 // raytested the owner's cform and folded its own material into fp->vis
                 // (feel_vision_callback does not filter self). The ignore_object parameter is
-                // already honoured by CObjectSpace::_RayQuery2.
+                // already honoured by CObjectSpace::_RayQuery.
                 if (g_pGameLevel->ObjectSpace.RayQuery(
                         RQR, RD, feel_vision_callback, &feel_params, nullptr, const_cast<IGameObject*>(m_owner)))
                 {
@@ -243,7 +243,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
             }
         }
         r_spatial.clear();
-        g_pGamePersistent->SpatialSpace.q_ray(r_spatial, 0, STYPE_VISIBLEFORAI, P, D, f);
+        g_pGamePersistent->SpatialSpace.q_ray(r_spatial, STYPE_VISIBLEFORAI, P, D, f);
 
         RD.flags = CDB::OPT_ONLYFIRST;
 

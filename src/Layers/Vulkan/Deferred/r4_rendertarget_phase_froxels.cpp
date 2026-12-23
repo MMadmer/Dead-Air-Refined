@@ -174,7 +174,7 @@ void capture_torch()
     // The lights whose reach takes in the camera's surroundings (the third-person camera stands metres behind the
     // actor); the actor's torch is the one never demoted from its shadow (CTorch::UpdateCL), its widest-reaching spot.
     thread_local xr_vector<ISpatial*> around;
-    g_pGamePersistent->SpatialSpace.q_sphere(around, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, 10.f);
+    g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, 10.f);
     const light* best = nullptr;
     for (ISpatial* s : around)
     {

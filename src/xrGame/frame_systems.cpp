@@ -18,7 +18,6 @@ namespace GameFrame
 WorkQueue offline_life{WorkQueue::Order::OneByOne};
 WorkQueue sight{WorkQueue::Order::OneByOne};
 WorkQueue creatures{WorkQueue::Order::ByKey};
-WorkQueue map{WorkQueue::Order::OneByOne};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
 WorkQueue level_sounds{WorkQueue::Order::OneByOne};
 
@@ -75,7 +74,6 @@ constexpr System game_systems[]{
     {"sight", Phase::Beside, [] { sight.run(); }, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
         Data::Carried | Data::Minds | Data::Sounds},
-    {"map", Phase::Beside, [] { map.run(); }, Data::Clock | Data::Offline | Data::Objects, Data::Map},
     {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Bullets | Data::Sounds},
     {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::View, Data::Sounds},
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},

@@ -214,7 +214,7 @@ FTreeVisual::SetupInstancedGlobals(cmd_list);                  // consts, wave, 
 cmd_list.set_c("da_gd_params", ps_r__Tree_SBC * 1.3333f, 0, 0, 0);
 cmd_list.SRVSManager.SetVSResource(2, gd_inst_draw); SetVSResource(3, gd_root_state);
 cmd_list.set_Geometry(group.geometry);                          // instanced declaration
-cmd_list.set_InstanceStream(ctx.refs, 4);                       // slot 1, per instance
+cmd_list.set_SecondStream(ctx.refs, 4);                       // slot 1, per instance
 cmd_list.RenderIndirect(ctx.args, group.first_bin * 20, group.bin_count);
 ```
 
@@ -317,7 +317,7 @@ decides for both, once per frame:
 | `Render/da_veg.cpp`, `Render/da_reeds.cpp` | registry rebuilt when the plants or reeds detach or return models |
 | `Deferred/Base/r2_R_calculate.cpp`, `r2_R_render.cpp`, `r2_R_lights.cpp`, `r2_loader.cpp` | the switch, the wind dispatch, `o.local_light`, the sync point's wait, the level load |
 | `Render/RenderBase.cpp` | the frame markers for the auto choice |
-| `Render/R_Backend.h`, `R_Backend_Runtime.cpp` | `RenderIndirect`, `set_InstanceStream` |
+| `Render/R_Backend.h`, `R_Backend_Runtime.cpp` | `RenderIndirect`, `set_SecondStream` |
 | `Core/vk_native.cpp`, `Core/vk_context_state.cpp` | indexed indirect draws, argument-buffer barriers |
 | `Deferred/da_rt_scene.cpp` | reads the moved nodes (`da_gpu_trees_for_each_node`) and refreshes the `rt_static` flags |
 | `Backend/GpuTimers.cpp` | `GdCull` (`gd`) |

@@ -18,6 +18,7 @@
 
 #include "xrLuaFix/xrLuaFix.h"
 #include "script_protect.hpp"
+#include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_catalog.h"
 
 #include <luabind/class_info.hpp>
@@ -369,6 +370,7 @@ lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameS
 
 bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
 {
+    const Hitches::Scope work(Hitches::Work::Script, caScriptName);
     int start = lua_gettop(lua());
     string_path l_caLuaFileName;
     IReader* l_tpFileReader = FS.r_open(caScriptName);

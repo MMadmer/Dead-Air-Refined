@@ -61,11 +61,8 @@ bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z)
     if (!d || !d->caps.meshShaders || !x || !y || !z || d->meshRefused.load(std::memory_order_relaxed))
         return false;
     const auto draw = [x, y, z](Context* c) {
-        if (c->PrepareDraw(false, true))
-        {
-            g_vk.vkCmdDrawMeshTasksEXT(c->Cmd(), x, y, z);
+        if (c->MeshDirect(x, y, z))
             return true;
-        }
         c->Owner()->meshRefused.store(true, std::memory_order_relaxed);
         return false;
     };
@@ -136,7 +133,10 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
     // One budget for both waits.
     const u64 spent = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
     const u64 budget = u64(timeoutMs) * 1000000ull;
-    return dev->timeline.Wait(dev->vk, value, budget > spent ? budget - spent : 0);
+    const VkResult result = dev->timeline.Wait(dev->vk, value, budget > spent ? budget - spent : 0);
+    if (result != VK_TIMEOUT)
+        dev->ReportLost(result);
+    return result == VK_SUCCESS;
 }
 
 void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
@@ -147,40 +147,6 @@ void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
 void RestoreComputeSection(gvk::Context* context)
 {
     Record(context, [](Context* c) { c->RestoreSection(); });
-}
-
-void BeginUavOverlap(gvk::Context* context)
-{
-    Record(context, [](Context* c) { ++c->uavOverlap; });
-}
-
-void EndUavOverlap(gvk::Context* context)
-{
-    Record(context, [](Context* c) {
-        if (!c->uavOverlap)
-            return;
-        if (--c->uavOverlap == 0)
-        {
-            // Direct3D 11 serialization again: the next UAV access waits for what the overlapped run wrote.
-            c->applied.hazardsDirty = true;
-            c->applied.computeHazardsDirty = true;
-        }
-    });
-}
-
-void UavBarrier(gvk::Context* context, gvk::Resource* /*resource*/)
-{
-    Record(context, [](Context* c) {
-        // Folded into the merged memory barrier the next draw or dispatch flushes.
-        c->memoryBarrier.srcStageMask |= VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-        c->memoryBarrier.srcAccessMask |= VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
-        c->memoryBarrier.dstStageMask |= VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-        c->memoryBarrier.dstAccessMask |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
-            VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
-        c->memoryBarrierPending = true;
-        c->applied.hazardsDirty = true;
-        c->applied.computeHazardsDirty = true;
-    });
 }
 
 bool GetNativeDevice(gvk::Device* device, NativeDeviceInfo& out, void** getDeviceProcAddr)

@@ -70,8 +70,11 @@ public:
 
     virtual BOOL LL_GetBoneVisible(u16 bone_id) = 0;
     virtual void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) = 0;
+    // The first 64 bones as a mask, what a save holds. A bone past them is shown as its parent is.
     virtual u64 LL_GetBonesVisible() = 0;
     virtual void LL_SetBonesVisible(u64 mask) = 0;
+    // Another number after every change of the shown bones, never one another model had.
+    virtual u32 LL_GetBonesVisibleStamp() const = 0;
 
     virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) = 0; //--#SM+#--
     virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--

@@ -10,8 +10,9 @@
 #include "GameUI.h"
 #include "inventory_item.h"
 
-CInventoryBox::CInventoryBox()
+CInventoryBox::CInventoryBox() : m_inventory(*this)
 {
+    m_inventory.SetSlotsUseful(false);
     m_in_use = false;
     m_can_take = true;
     m_closed = false;
@@ -29,28 +30,17 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
     {
         u16 id;
         P.r_u16(id);
-        IGameObject* itm = Level().Objects.net_Find(id);
-        CInventoryItem* pIItem = smart_cast<CInventoryItem*>(itm);
-        if (!itm || !pIItem)
+        CGameObject* object = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
+        CInventoryItem* item = smart_cast<CInventoryItem*>(object);
+        if (!item)
         {
             Msg("! Inventory box [%u] rejected invalid item [%u]", ID(), id);
             break;
         }
 
-        if (std::find(m_items.begin(), m_items.end(), id) == m_items.end())
-            m_items.push_back(id);
-        itm->H_SetParent(this);
-        itm->setVisible(FALSE);
-        itm->setEnabled(FALSE);
-
-        if (CurrentGameUI())
-        {
-            if (CurrentGameUI()->GetActorMenu().GetMenuMode() == mmDeadBodySearch)
-            {
-                if (this == CurrentGameUI()->GetActorMenu().GetInvBox())
-                    CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_TAKE);
-            }
-        };
+        object->H_SetParent(this);
+        if (item->m_pInventory != &m_inventory)
+            m_inventory.Take(object, true, false);
     }
     break;
 
@@ -59,33 +49,32 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
     {
         u16 id;
         P.r_u16(id);
-        IGameObject* itm = Level().Objects.net_Find(id);
-        std::erase(m_items, id);
-
-        if (!itm)
+        CGameObject* object = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
+        if (!object)
         {
             Msg("! Inventory box [%u] released unavailable item [%u]", ID(), id);
             break;
         }
 
-        bool just_before_destroy = !P.r_eof() && P.r_u8();
-        bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        const bool just_before_destroy = !P.r_eof() && P.r_u8();
+        const bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
 
-        itm->H_SetParent(nullptr, dont_create_shell);
+        if (!m_inventory.DropItem(object, just_before_destroy, dont_create_shell))
+            object->H_SetParent(nullptr, dont_create_shell);
 
         if (m_in_use)
-        {
-            CGameObject* GO = smart_cast<CGameObject*>(itm);
-            if (GO)
-                Actor()->callback(GameObject::eInvBoxItemTake)(this->lua_game_object(), GO->lua_game_object());
-        }
+            Actor()->callback(GameObject::eInvBoxItemTake)(lua_game_object(), object->lua_game_object());
     }
     break;
     };
 }
 
-void CInventoryBox::UpdateCL() { inherited::UpdateCL(); }
-void CInventoryBox::net_Destroy() { inherited::net_Destroy(); }
+void CInventoryBox::net_Destroy()
+{
+    m_inventory.Clear();
+    inherited::net_Destroy();
+}
+
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
 {
@@ -107,27 +96,12 @@ bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
 
 void CInventoryBox::net_Relcase(IGameObject* O)
 {
-    if (O)
-        std::erase(m_items, O->ID());
-
+    m_inventory.net_Relcase(O);
     inherited::net_Relcase(O);
 }
-#include "inventory_item.h"
 void CInventoryBox::AddAvailableItems(TIItemContainer& items_container) const
 {
-    xr_vector<u16>::const_iterator it = m_items.begin();
-    xr_vector<u16>::const_iterator it_e = m_items.end();
-
-    for (; it != it_e; ++it)
-    {
-        PIItem itm = smart_cast<PIItem>(Level().Objects.net_Find(*it));
-        if (!itm)
-        {
-            Msg("! Inventory box [%u] skipped unavailable item [%u]", ID(), *it);
-            continue;
-        }
-        items_container.push_back(itm);
-    }
+    items_container.insert(items_container.end(), Items().begin(), Items().end());
 }
 
 void CInventoryBox::set_can_take(bool status)

@@ -156,7 +156,6 @@ CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
     // getVisData
     IRenderVisual* pVisual = O->Visual();
     VERIFY3(PKinematics(pVisual), "Can't create skeleton without Kinematics.", O->cNameVisual().c_str());
-    vis_mask = 0;
 
     if (!pVisual)
     {
@@ -183,9 +182,9 @@ void CCF_Skeleton::BuildState()
     }
     const Fmatrix& L2W = owner->XFORM();
 
-    if (vis_mask != K->LL_GetBonesVisible())
+    if (vis_stamp != K->LL_GetBonesVisibleStamp())
     {
-        vis_mask = K->LL_GetBonesVisible();
+        vis_stamp = K->LL_GetBonesVisibleStamp();
         elements.clear();
         for (u16 i = 0; i < K->LL_BoneCount(); i++)
         {
@@ -325,7 +324,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     }
 
     // The pose of the moment is made outside the form's lock: its maker may cast rays of its own.
-    const auto stale = [&] { return m_built != pose_moment() || K->LL_GetBonesVisible() != vis_mask; };
+    const auto stale = [&] { return m_built != pose_moment() || K->LL_GetBonesVisibleStamp() != vis_stamp; };
     if (stale())
     {
         lock.Leave();

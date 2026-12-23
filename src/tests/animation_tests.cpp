@@ -364,7 +364,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
     CHECK(!phase.reading());
     phase.publish();
     const u32 first = phase.reading();
-    CHECK(first && first == phase.turn());
+    CHECK(first);
     phase.ask(drawn);
     phase.ask(drawn);
     phase.ask(gone);
@@ -374,11 +374,11 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
     phase.forget(gone);
     CHECK(!drawn.made && !drawn.settled);
     phase.release();
-    CHECK(!phase.reading() && phase.turn() == first + 2);
+    CHECK(!phase.reading());
     CHECK(drawn.settled == 1 && !gone.settled);
 
     phase.publish();
-    CHECK(phase.reading() == first + 2);
+    CHECK(phase.reading() && phase.reading() != first);
     CHECK(drawn.advanced == 1 && drawn.made == 1);
     CHECK(!gone.advanced && !gone.made && !idle.made);
     CHECK(!taken.advanced && !taken.made, "the end of a motion took this one away");
@@ -415,7 +415,6 @@ TEST(animation, a_pose_stands_still_while_it_is_read)
     TaskScheduler->ForEachIndex(64, [&](size_t) { model->CalculateBones(TRUE); });
     CHECK(made == 1, "%d", made.load());
     const std::string read = pose();
-    const Fmatrix* const palette = model->palette();
     const u16 last = model->LL_BoneCount() - 1;
     model->LL_SetBoneVisible(last, FALSE, FALSE);
     model->PlayCycle(cycles.front().second, FALSE);
@@ -429,7 +428,6 @@ TEST(animation, a_pose_stands_still_while_it_is_read)
     CHECK(made == 2, "the jobs of the reading pose what was drawn, %d", made.load());
     CHECK(pose() != read);
     CHECK_NEAR(model->LL_GetTransform(last).i.magnitude(), 0.f, 0.f);
-    CHECK(model->palette() != palette, "the pose shown before stays beside this one");
     phase.release();
 }
 

@@ -548,6 +548,8 @@ VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, c
         }
     }
     const auto start = std::chrono::steady_clock::now();
+    const std::string name = (desc.vs ? ShaderName(desc.vs) : "-") + " + " + (desc.ps ? ShaderName(desc.ps) : "-");
+    const HoldUp work(name.c_str());
     VkPipeline pipeline = VK_NULL_HANDLE;
     bool linked = false;
     if (m_device->caps.pipelineLibrary && !desc.vs->mesh)
@@ -1042,6 +1044,8 @@ VkPipeline PipelineCache::Compute(Shader* cs, const PipelineLayout* layout)
     info.stage.pName = cs->entry.c_str();
     info.layout = layout->layout;
     const auto start = std::chrono::steady_clock::now();
+    const std::string name = ShaderName(cs);
+    const HoldUp work(name.c_str());
     VkPipeline pipeline = VK_NULL_HANDLE;
     const VkResult result = g_vk.vkCreateComputePipelines(m_device->vk, Handle(), 1, &info, nullptr, &pipeline);
     m_compileNs.fetch_add(u64(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()),

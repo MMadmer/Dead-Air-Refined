@@ -126,19 +126,14 @@ bool CKinematics::renew_pose()
 
 void CKinematics::build_palette()
 {
-    if (const u32 turn = poses::phase().turn(); m_pose_turn != turn)
-    {
-        m_palette ^= 1;
-        m_pose_turn = turn;
-    }
-    xr_vector<Fmatrix>& palette = m_palettes[m_palette];
     for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
     {
         if (LL_GetBoneVisible(bone))
-            palette[bone].mul_43(bone_instances[bone].mTransform, (*bones)[bone]->m2b_transform);
+            m_palette[bone].mul_43(bone_instances[bone].mTransform, (*bones)[bone]->m2b_transform);
         else
-            palette[bone].scale(0.f, 0.f, 0.f);
+            m_palette[bone].scale(0.f, 0.f, 0.f);
     }
+    m_skin_pose.invalidate();
 }
 
 void CKinematics::build_bounds()

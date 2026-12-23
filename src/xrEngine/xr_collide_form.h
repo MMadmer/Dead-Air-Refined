@@ -148,7 +148,7 @@ public:
     using ElementVec = xr_vector<SElement>;
 
 private:
-    u64 vis_mask;
+    u32 vis_stamp{};
     ElementVec elements;
 
     u32 m_built{}; // when the elements were taken from the pose

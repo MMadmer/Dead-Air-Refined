@@ -42,8 +42,6 @@ public:
         const u32 turn = m_turn.load(std::memory_order_acquire);
         return turn & 1 ? turn : 0;
     }
-    // The number of the reading that a pose made now is for; the next one is two more.
-    u32 turn() const { return m_turn.load(std::memory_order_acquire) | 1; }
 
     // The skeleton is drawn: the next reading begins with its pose made.
     void ask(Posed& skeleton);

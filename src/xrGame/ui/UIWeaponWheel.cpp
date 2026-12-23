@@ -190,7 +190,7 @@ void CUIWeaponWheel::Select(int place)
     if (const auto weapon = smart_cast<CWeaponMagazined*>(item))
         xr_sprintf(detail, "%d / %d", weapon->GetAmmoElapsed(), weapon->GetSuitableAmmoTotal(true) - weapon->GetAmmoElapsed());
     else if (s_places[place].slot == GRENADE_SLOT)
-        xr_sprintf(detail, "%u", actor->inventory().dwfGetSameItemCount(item->object().cNameSect().c_str(), true));
+        xr_sprintf(detail, "%u", actor->inventory().dwfGetSameItemCount(item->object().cNameSect(), true));
     m_detail->SetText(detail);
 }
 

@@ -153,7 +153,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Interface: editor", "Interface: view",
         "Pose: poses",
         "Render: picture",
-        "Beside: offline life", "Beside: sight", "Beside: creatures", "Beside: map", "Beside: bullets",
+        "Beside: offline life", "Beside: sight", "Beside: creatures", "Beside: bullets",
         "Beside: level sounds", "Beside: network", "Beside: sound",
         "End: frame bench", "End: late motion ends",
     };

@@ -527,7 +527,7 @@ rays per frame round-robin (`[ai_config] rays_per_frame`); rays that already exi
 outside it and never deferred.
 
 Level of detail: at the start of each update an NPC is marked `distant` (farther than `[ai_config] lod_near_m`, 60 m,
-from the player's camera, the measure the engine's scheduler already uses for update intervals) and `calm` (no
+from the player's camera; the time between two updates is the engine scheduler's, `ENGINE_ARCHITECTURE.md`) and `calm` (no
 selected enemy). Only per-target refresh work is coarser for them: the script's enemy callback (3 s instead of 1 s),
 the belief ageing pass (1 s instead of 0.25 s), the occlusion ray cache (4 s instead of 2 s) and, for distant and
 calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
