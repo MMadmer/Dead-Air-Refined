@@ -20,6 +20,7 @@
 #include "Explosive.h"
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
+#include "save_components.h"
 // refs
 class CBoneInstance;
 class CActor;
@@ -48,7 +49,8 @@ class CCar : public CEntity,
              public CPHCollisionDamageReceiver,
              public CHitImmunity,
              public CExplosive,
-             public CDelayedActionFuse
+             public CDelayedActionFuse,
+             public SaveComponents::State
 {
 private:
     collide::rq_results RQR;
@@ -636,6 +638,8 @@ protected:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void SaveNetState(NET_Packet& P) override;
+    void save_state(SaveComponents::Writer& record) const override;
+    void load_state(SaveComponents::Reader& record, u16 version) override;
     void RestoreNetState(CSE_PHSkeleton* po) override;
     void SetDefaultNetState(CSE_PHSkeleton* po);
 

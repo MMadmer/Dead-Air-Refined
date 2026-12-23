@@ -120,14 +120,33 @@ ID can be reused; ordinary online/offline transitions keep the record alive.
 | `0x58450000\|ns` | 1 | What the game's own objects carry of a module's data: `u32 count`, `stringZ module id`, `stringZ module version`, then records `u16 objectId`, `u32 sectionCRC`, `u8 kind` and the kind's fields: 1 loaded ammo type and 2 grenade type (`u8 value`, `u8 written`), 3 a shotgun's cartridges (`u32 writtenCRC`, `u8 n`, `n` × (`u8 place`, `u8 value`)), 4 an installed upgrade (`u32 writtenCRC`, `u8 place`, `stringZ upgrade`), 5 the actor's model (`stringZ worn`, `stringZ written`), 6 a quest task of the module in the actor's task registry (`u16 registryKey`, `u16 place`, `u32 size`, then the task as the registry writes it: id and `CGameTask`). `written` is the value `.scop` was given, `writtenCRC` the CRC-32 of the list as `.scop` holds it - the game's own entries, the module entries left out or set to the first type. A kind this build does not know ends the reading of the chunk. Absent when nothing names the module's data. |
 | `0x56580000\|n` | 1 | What the running game dug and built of one level's voxel terrain (`VOXEL_TERRAIN.md`, "Saves"), a chunk a level: `stringZ level name`, then the bytes of `vox_save_edits`; `n` counts the levels in the order they were first changed in. A level's chunk is replaced while that level is played and kept as it is meanwhile. Over 16 MiB the save keeps the level's last chunk that fitted, with a line in the log. Absent for a level nobody changed. |
 | `0x584DFF04` | 1 | The radios' state (`xms_radio.script`, `xms.save_data("xms.radio", ...)`): an opaque blob on the per-module data channel under the core pseudo-namespace `0xFF04`, kept like the quest runtime's. |
+| `0x4F430000\|c` | 1 | The state of component `c` of the game's objects (below, "Components"): `u32 count`, then `count` records `u16 objectId`, `u32 sectionCRC`, `u16 version`, `u32 size` and `size` bytes, sorted by id. Absent when no object has one. |
 
 The XMS module set manifest (`XMS1`) and the per-module data (`0x584D0000|ns`)
 and spawn-ledger (`0x584C0000|ns`) chunk families are described in
 `XMS_ARCHITECTURE.md`; a core blob such as `0x584DFF01` follows the module blob
 rules (opaque payload, version 1, erased when the owner stores an empty blob).
-The five families `0x584D`, `0x584C`, `0x584F`, `0x5845` and `0x5658` are ranges by the
+The six families `0x584D`, `0x584C`, `0x584F`, `0x5845`, `0x5658` and `0x4F43` are ranges by the
 high word: no fixed chunk id is registered inside them (`save_extension_chunk_ids.h`
 proves it at compile time).
+
+## Components
+
+State of an object the base game's record has no place for is a component (`save_components.h`): an id and a version
+in the list there, and a `State` of the object that writes and reads it. A new kind of state is a new component, never
+another chunk of its own. The object attaches the state when it spawns and detaches it when it leaves the level;
+meanwhile a save asks the state itself, afterwards the record waits for the object. Rules:
+
+- a component's id is never reused; a change of what its record holds is a new version of the component, and `load_state`
+  reads every version up to its own;
+- a record of a later version, and the chunk of a component this build does not know, are kept and written back as they
+  are;
+- a record belongs to an object id and the CRC-32 of its section, and goes with the object when it is unregistered;
+- `.scop` holds a whole record of the same object for the base game, which knows nothing of the component.
+
+| `c` | Component | Version | Bytes |
+| ---: | --- | ---: | --- |
+| 1 | Vehicle | 1 | `f32` fuel, litres in the tank. Without a record the tank is full. |
 
 ## What a module brings
 

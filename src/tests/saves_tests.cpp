@@ -21,6 +21,8 @@ class CSE_Abstract;
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "xrGame/ai_space.h"
 #include "xrGame/alife_object_registry.h"
+#include "xrGame/save_components.h"
+#include "xrGame/save_extension_chunk_ids.h"
 
 #include "check.h"
 
@@ -204,6 +206,81 @@ void rewrite(pcstr name)
 TEST(saves, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
 TEST(saves, world_of_escape) { rewrite("bugreport_font_0919"); }
 TEST(saves, world_of_pripyat) { rewrite("pripyat"); }
+
+// What an object keeps beside the base game's record is its own while it is there, waits for it while it is away, and
+// is taken by no other object. What this build cannot read stays as it was.
+TEST(saves, a_component_belongs_to_its_object)
+{
+    using namespace SaveComponents;
+    struct Tank final : State
+    {
+        float fuel{40.f};
+        void save_state(Writer& record) const override { record.write(fuel); }
+        void load_state(Reader& record, u16) override
+        {
+            const float value = record.read<float>();
+            if (record.good())
+                fuel = value;
+        }
+    };
+    const auto save = [] {
+        SaveExtensionGameplay::ChunkMutationList mutations;
+        SaveComponents::capture(mutations);
+        SaveExtensionContainer::ChunkList chunks;
+        CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
+        return chunks;
+    };
+
+    clear();
+    CHECK(save().empty());
+
+    SaveExtensionContainer::ChunkList chunks;
+    {
+        Tank first, second;
+        attach(Vehicle, 7, "vehicle_niva", first);
+        attach(Vehicle, 9, "vehicle_btr", second);
+        CHECK(first.fuel == 40.f);
+        first.fuel = 12.5f;
+        second.fuel = 3.f;
+        detach(first);
+        first.fuel = 1.f;
+        chunks = save();
+        forget(9);
+        detach(second);
+    }
+    CHECK(chunks.size() == 1 && chunks.front().type == (SaveExtensionChunkIds::ComponentFamily | 1));
+    CHECK(save().front().payload.size() < chunks.front().payload.size());
+
+    clear();
+    stage(chunks);
+    CHECK(save().front().payload == chunks.front().payload);
+    Tank same, other;
+    attach(Vehicle, 7, "vehicle_niva", same);
+    attach(Vehicle, 9, "vehicle_niva", other);
+    CHECK(same.fuel == 12.5f);
+    CHECK(other.fuel == 40.f);
+
+    // The first record's version: behind the count, the object and the section.
+    SaveExtensionContainer::ChunkList later = chunks;
+    later.front().payload[sizeof(u32) + sizeof(u16) + sizeof(u32)] = 200;
+    clear();
+    stage(later);
+    Tank older;
+    attach(Vehicle, 7, "vehicle_niva", older);
+    CHECK(older.fuel == 40.f);
+    older.fuel = 5.f;
+    CHECK(save().front().payload == later.front().payload);
+
+    for (size_t size = 0; size < chunks.front().payload.size(); ++size)
+    {
+        SaveExtensionContainer::ChunkList cut = chunks;
+        cut.front().payload.resize(size);
+        clear();
+        stage(cut);
+        CHECK(save().empty());
+    }
+    clear();
+}
 
 // The parts of a saved body stand to each other as they stood, wherever it is put, in memory and in its record.
 TEST(saves, a_body_is_moved_as_a_whole)

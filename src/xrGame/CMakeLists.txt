@@ -828,6 +828,8 @@ target_sources(xrGame PRIVATE
     RustyHairArtifact.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_components.cpp
+    save_components.h
     save_extension_chunk_ids.h
     save_extension_container.cpp
     save_extension_container.h

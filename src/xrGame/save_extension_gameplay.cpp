@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "save_extension_gameplay.h"
+#include "save_components.h"
 #include "xms_game.h"
 
 #include "Actor.h"
@@ -375,6 +376,7 @@ bool capture(ChunkMutationList& mutations)
     add_mutation(mutations, SaveExtensionChunkIds::AiTraits, std::move(traits), traitsPresent);
 
     VoxelGame::CaptureSaved(mutations);
+    SaveComponents::capture(mutations);
     return true;
 }
 
@@ -486,6 +488,7 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
     }
 
     VoxelGame::StageSaved(chunks);
+    SaveComponents::stage(chunks);
 }
 
 void clear_state()
@@ -501,6 +504,7 @@ void clear_state()
     // [ai:know] end clear_state
     DaAi::Traits::clear();
     VoxelGame::ClearSaved();
+    SaveComponents::clear();
 }
 
 void forget_object(const CSE_Abstract& serverObject)
@@ -514,5 +518,6 @@ void forget_object(const CSE_Abstract& serverObject)
     // [ai:know] end forget_object
     DaAi::Traits::forget(serverObject.ID);
     XmsSaves::ForgetObject(serverObject.ID);
+    SaveComponents::forget(serverObject.ID);
 }
 }
