@@ -266,7 +266,7 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
     R_ASSERT(M_SPAWN == dummy16);
     tNetPacket.r_stringZ(s_name);
 
-    xr_string temp;
+    shared_str temp;
     tNetPacket.r_stringZ(temp);
     set_name_replace(temp.c_str());
     u8 temp_gt;
