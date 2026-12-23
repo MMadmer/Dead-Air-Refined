@@ -10,6 +10,7 @@
 
 #include "xrCommon/xr_flat_map.h"
 #include "Common/object_broker.h"
+#include "xrAICore/Components/evaluator_list.h"
 
 template <typename _operator_condition, typename _condition_state, typename _operator, typename _condition_evaluator,
     typename _operator_id_type, bool _reverse_search = false, typename _operator_ptr = _operator*,
@@ -61,6 +62,8 @@ protected:
     xr_vector<_operator_id_type> m_solution;
     CState m_target_state;
     mutable CState m_current_state;
+    // What the solution rests on: the current state as questions, collected when it is asked for the first time.
+    mutable CEvaluatorList<_condition_evaluator> m_premises;
     mutable CState m_temp;
     mutable bool m_applied;
     bool m_actuality;
@@ -100,6 +103,8 @@ private:
             return self.estimate_edge_weight_impl(vertex_index, true);
         }
     }; // struct helper
+
+    void collect_premises() const;
 
 protected:
 #ifdef DEBUG

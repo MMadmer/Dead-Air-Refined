@@ -155,6 +155,7 @@ target_sources(xrGame PRIVATE
     alife_registry_container.h
     alife_registry_wrapper.h
     alife_registry_wrappers.h
+    alife_pace.h
     alife_schedule_registry.cpp
     alife_schedule_registry.h
     alife_schedule_registry_inline.h
@@ -302,6 +303,7 @@ target_sources(xrGame PRIVATE
     cover_tree.h
     CustomDetector.cpp
     CustomDetector.h
+    creature_pose.h
     CustomMonster.cpp
     CustomMonster.h
     CustomMonster_inline.h
@@ -930,6 +932,8 @@ target_sources(xrGame PRIVATE
     script_particles.cpp
     script_particles.h
     script_particles_script.cpp
+    script_evaluator_list.cpp
+    script_evaluator_list.h
     script_property_evaluator_wrapper.cpp
     script_property_evaluator_wrapper.h
     script_property_evaluator_wrapper_inline.h
@@ -998,6 +1002,8 @@ target_sources(xrGame PRIVATE
     da_script_cam.cpp
     da_script_cam.h
     # [ai:core] begin sources
+    ai_trace.cpp
+    ai_trace.h
     da_ai.cpp
     da_ai.h
     da_ai_comms.cpp
@@ -1778,8 +1784,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/states/monster_state_hear_danger_sound_inline.h
     ai/monsters/states/monster_state_hear_int_sound.h
     ai/monsters/states/monster_state_hear_int_sound_inline.h
-    ai/monsters/states/monster_state_help_sound.h
-    ai/monsters/states/monster_state_help_sound_inline.h
     ai/monsters/states/monster_state_hitted.h
     ai/monsters/states/monster_state_hitted_hide.h
     ai/monsters/states/monster_state_hitted_hide_inline.h

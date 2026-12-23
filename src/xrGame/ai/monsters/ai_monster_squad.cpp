@@ -4,6 +4,7 @@
 #include "entity_alive.h"
 #include "memory_manager.h"
 #include "basemonster/base_monster.h"
+#include "ai_trace.h"
 
 CMonsterSquad::CMonsterSquad()
 {
@@ -12,6 +13,12 @@ CMonsterSquad::CMonsterSquad()
 }
 
 CMonsterSquad::~CMonsterSquad() {}
+
+bool CMonsterSquad::by_id::operator()(const CEntity* left, const CEntity* right) const
+{
+    return left->ID() < right->ID();
+}
+
 void CMonsterSquad::RegisterMember(CEntity* pE)
 {
     // Добавить цель
@@ -119,6 +126,11 @@ void CMonsterSquad::UpdateCommand(const CEntity* pE, const SSquadCommand& com)
     MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);
     VERIFY(it != m_commands.end());
 
+    if (AiTrace::tracing())
+    {
+        AiTrace::put(AiTrace::Event::SquadCommand, pE->ID(), com.type, com.entity ? com.entity->ID() : AiTrace::none,
+            AiTrace::hash(com.type == SC_ATTACK ? com.direction : com.position));
+    }
     it->second = com;
 }
 
@@ -202,14 +214,10 @@ u8 CMonsterSquad::get_count(const CEntity* object, float radius)
 {
     u8 count = 0;
 
-    for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
+    for (const auto& [member, goal] : m_goals)
     {
-        SMemberGoal goal = it_goal->second;
-        if ((goal.entity != nullptr) && (goal.entity != object) && (goal.entity->g_Alive()))
-        {
-            if (goal.entity->Position().distance_to(object->Position()) < radius)
-                count++;
-        }
+        if (member != object && member->g_Alive() && member->Position().distance_to(object->Position()) < radius)
+            ++count;
     }
 
     return count;

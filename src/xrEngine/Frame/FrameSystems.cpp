@@ -45,7 +45,8 @@ void run_console()
 void run_scheduler()
 {
     if (g_pWorld && g_pWorld->bReady && !Device.Paused())
-        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0);
+        // (A replay takes every turn: how many fit into the time is the machine's, not the game's.)
+        Engine.Sheduler.Update(Device.dwTimeGlobal, Device.dwPrecacheFrame != 0 || CTimerBase::FrameClockActive());
 }
 
 void run_world()
