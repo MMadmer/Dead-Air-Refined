@@ -91,9 +91,9 @@ public:
         xess->SetLoggingCallback(m_context, strstr(Core.Params, "-dxdebug") || strstr(Core.Params, "-vkdebug") ?
             XESS_LOGGING_LEVEL_WARNING : XESS_LOGGING_LEVEL_ERROR, &xess_message);
 
-        // Tonemapped LDR input with standard depth and motion vectors at render size; the reactive mask is the
-        // responsive one.
-        constexpr uint32_t flags = XESS_INIT_FLAG_LDR_INPUT_COLOR | XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
+        // The exposed scene before the display's curve (CRenderTarget::kSceneFormat) with standard depth and motion
+        // vectors at render size; the reactive mask is the responsive one.
+        constexpr uint32_t flags = XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
         xess_vk_init_params_t init{};
         init.outputResolution = { displayW, displayH };
         init.qualitySetting = da_xess_quality(quality);

@@ -160,7 +160,7 @@ u32 read_weapon_extended_u32(const u8*& cursor)
 
 BOOL b_toggle_weapon_aim = FALSE;
 
-static class CUIWpnScopeXmlManager : public pureUIReset, public pureAppEnd
+static class CUIWpnScopeXmlManager : public pureUIReset
 {
     CUIXml m_xml;
     bool m_loaded{};
@@ -184,12 +184,6 @@ public:
 
         Load();
         Device.seqUIReset.Add(this);
-    }
-
-    void OnAppEnd() override
-    {
-        Clear();
-        Device.seqUIReset.Remove(this);
     }
 
     void OnUIReset() override

@@ -5,6 +5,7 @@
 #include "StdAfx.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
+#include "frame_systems.h"
 #include "Actor.h"
 #include "GamePersistent.h"
 #include "Weapon.h"
@@ -14,7 +15,7 @@
 #include "xrEngine/Environment.h"
 #include "mt_config.h"
 
-#include "Include/xrRender/UIRender.h"
+#include "xrUICore/UIQuads.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -112,7 +113,6 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
     VERIFY(starting_speed > 0.f && direction.magnitude() > 0.f);
 
     SBullet& bullet = m_Bullets.emplace_back();
-    const auto& env = g_pGamePersistent->Environment();
 
     SShot& shot = bullet.shot;
     shot.id = ++m_next_id;
@@ -143,7 +143,8 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
     // The wind this shot drifts by, decided at the muzzle: the local field at chest height
     // scaled by how exposed the shooter's spot is. Sheltered means no drift, exactly as the
     // grenade thrown from the same spot.
-    bullet.flight.wind.mul(env.WindAt(position, 1.5f), env.WindExposure(position));
+    const env::WindFrame& air = env::frame().wind;
+    bullet.flight.wind.mul(air.At(position, 1.5f), air.Exposure(position));
     bullet.flight.gravity = m_fGravityConst;
     bullet.flight.drag = m_fAirResistanceK;
     Restart(bullet, position, Fvector().normalize(direction), starting_speed);
@@ -161,13 +162,9 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
         bullet.near_chance = weapon ? skill : bullet.far_chance;
     }
 
-    // Every shot shivers the vegetation along its trace: a narrow line gust in the wind-motor
-    // system, fading in a third of a second. Bursts re-arm the same motor (see the merge in
-    // wind_motor_shot), so automatic fire never floods the pool. Capped near the camera - the
-    // trace is a metre-scale detail, invisible farther out.
+    // Every shot shivers the plants along its trace. Near the camera alone: the trace is a detail of metres.
     if (position.distance_to_sqr(Device.vCameraPosition) < 50.f * 50.f)
-        g_pGamePersistent->Environment().wind_motor_shot(
-            position, direction, std::min(maximum_distance, 25.f), 0.5f);
+        g_pGamePersistent->Environment().wind.Shot(position, direction, std::min(maximum_distance, 25.f), 0.5f);
 }
 
 void CBulletManager::Restart(SBullet& bullet, const Fvector& position, const Fvector& direction, float speed)
@@ -334,8 +331,7 @@ void CBulletManager::Render()
     if (m_tracer_pieces.empty() || !psActorFlags.test(AF_USE_TRACERS))
         return;
 
-    GEnv.UIRender->StartPrimitive((u32)m_tracer_pieces.size() * 12, IUIRender::ptTriList, IUIRender::pttLIT);
-
+    UIQuads quads;
     const u16 viewer = Level().CurrentViewEntity() ? Level().CurrentViewEntity()->ID() : u16(-1);
     for (const STracerPiece& piece : m_tracer_pieces)
     {
@@ -369,15 +365,12 @@ void CBulletManager::Render()
 
         Fvector center;
         center.mad(piece.head, tracer_direction, -length * .5f);
-        tracers.Render(piece.head, center, tracer_direction, length, width, piece.color_id, piece.speed,
+        tracers.Render(quads, piece.head, center, tracer_direction, length, width, piece.color_id, piece.speed,
             piece.parent_id == viewer);
     }
 
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
-    GEnv.UIRender->CacheSetXformWorld(Fidentity);
-    GEnv.UIRender->SetShader(*tracers.sh_Tracer);
-    GEnv.UIRender->FlushPrimitive();
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
+    GEnv.UIRender->SetWorld(Fidentity);
+    quads.Draw(tracers.sh_Tracer, IUIRender::pttLIT);
 }
 
 void CBulletManager::CommitRenderSet() // @ the end of frame
@@ -393,8 +386,7 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
 
     if (g_mt_config.test(mtBullets))
     {
-        Device.add_to_seq_parallel(
-            MakeDelegate<&CBulletManager::UpdateWorkload>(this));
+        GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
     }
     else
     {

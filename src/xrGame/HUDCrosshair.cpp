@@ -6,6 +6,19 @@
 
 #include "HUDCrosshair.h"
 #include "xrUICore/ui_base.h"
+#include "xrUICore/UIQuads.h"
+
+namespace
+{
+// The four strokes round the centre, `from` and `to` pixels away from it: two ends a line.
+void cross_strokes(UIVertex (&ends)[8], const Fvector2& centre, float from, float to, u32 color)
+{
+    const auto at = [&](float x, float y) -> UIVertex { return {centre.x + x, centre.y + y, 0.f, color, 0.f, 0.f}; };
+    const UIVertex strokes[] = {
+        at(0.f, from), at(0.f, to), at(0.f, -from), at(0.f, -to), at(from, 0.f), at(to, 0.f), at(-from, 0.f), at(-to, 0.f)};
+    std::copy(std::begin(strokes), std::end(strokes), ends);
+}
+} // namespace
 
 CHUDCrosshair::CHUDCrosshair()
 {
@@ -56,8 +69,6 @@ void CHUDCrosshair::OnRenderFirstBulletDispertion()
     Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
     Fvector2 center{ scr_size.x / 2.0f, scr_size.y / 2.0f };
 
-    GEnv.UIRender->StartPrimitive(10, IUIRender::ptLineList, UI().m_currentPointType);
-
     u32 fb_cross_color = color_rgba(255, 0, 0, 255); // red
 
     float cross_length = /*cross_length_perc*/ 0.008f * scr_size.x;
@@ -69,29 +80,12 @@ void CHUDCrosshair::OnRenderFirstBulletDispertion()
     float x_min = min_radius + fb_radius;
     float x_max = x_min + cross_length;
 
-    float y_min = x_min;
-    float y_max = x_max;
+    UIVertex strokes[8];
+    cross_strokes(strokes, center, x_min, x_max, fb_cross_color);
+    GEnv.UIRender->DrawLines(*hShader, strokes, UI().m_currentPointType);
 
-    // 0
-    GEnv.UIRender->PushPoint(center.x, center.y + y_min, 0, fb_cross_color, 0, 0);
-    GEnv.UIRender->PushPoint(center.x, center.y + y_max, 0, fb_cross_color, 0, 0);
-    // 1
-    GEnv.UIRender->PushPoint(center.x, center.y - y_min, 0, fb_cross_color, 0, 0);
-    GEnv.UIRender->PushPoint(center.x, center.y - y_max, 0, fb_cross_color, 0, 0);
-    // 2
-    GEnv.UIRender->PushPoint(center.x + x_min, center.y, 0, fb_cross_color, 0, 0);
-    GEnv.UIRender->PushPoint(center.x + x_max, center.y, 0, fb_cross_color, 0, 0);
-    // 3
-    GEnv.UIRender->PushPoint(center.x - x_min, center.y, 0, fb_cross_color, 0, 0);
-    GEnv.UIRender->PushPoint(center.x - x_max, center.y, 0, fb_cross_color, 0, 0);
-
-    // point
-    GEnv.UIRender->PushPoint(center.x - 0.5f, center.y, 0, fb_cross_color, 0, 0);
-    GEnv.UIRender->PushPoint(center.x + 0.5f, center.y, 0, fb_cross_color, 0, 0);
-
-    // render
-    GEnv.UIRender->SetShader(*hShader);
-    GEnv.UIRender->FlushPrimitive();
+    const UIVertex point[] = {{center.x - 0.5f, center.y, 0, fb_cross_color, 0, 0}, {center.x + 0.5f, center.y, 0, fb_cross_color, 0, 0}};
+    GEnv.UIRender->DrawLines(*hShader, point, UI().m_currentPointType);
 }
 #endif
 
@@ -117,13 +111,9 @@ void CHUDCrosshair::OnRender()
     float x_min = min_radius + radius;
     float x_max = x_min + cross_length;
 
-    float y_min = x_min;
-    float y_max = x_max;
-
     if (dot_reticle)
     {
         constexpr u32 dot_segments = 16;
-        constexpr u32 ring_segments = 48;
 
         // A line list would give a one pixel dash, so the dot is a triangle fan. Its radius
         // follows the screen width and never falls below a pixel, otherwise it disappears at
@@ -136,22 +126,16 @@ void CHUDCrosshair::OnRender()
         const u32 dot_color = color_rgba(u32(color_get_R(cross_color) * dot_shade),
             u32(color_get_G(cross_color) * dot_shade), u32(color_get_B(cross_color) * dot_shade), 128);
 
-        GEnv.UIRender->StartPrimitive(dot_segments * 3, IUIRender::ptTriList, UI().m_currentPointType);
-
-        for (u32 segment = 0; segment < dot_segments; ++segment)
+        UIVertex dot[dot_segments + 1];
+        for (u32 segment = 0; segment <= dot_segments; ++segment)
         {
-            const float from = PI_MUL_2 * float(segment) / float(dot_segments);
-            const float to = PI_MUL_2 * float(segment + 1) / float(dot_segments);
-
-            GEnv.UIRender->PushPoint(center.x, center.y, 0, dot_color, 0, 0);
-            GEnv.UIRender->PushPoint(
-                center.x + dot_radius * _cos(from), center.y + dot_radius * _sin(from), 0, dot_color, 0, 0);
-            GEnv.UIRender->PushPoint(
-                center.x + dot_radius * _cos(to), center.y + dot_radius * _sin(to), 0, dot_color, 0, 0);
+            const float angle = PI_MUL_2 * float(segment) / float(dot_segments);
+            dot[segment] = {center.x + dot_radius * _cos(angle), center.y + dot_radius * _sin(angle), 0, dot_color, 0, 0};
         }
 
-        GEnv.UIRender->SetShader(*hShader);
-        GEnv.UIRender->FlushPrimitive();
+        UIQuads quads;
+        quads.Fan({center.x, center.y, 0, dot_color, 0, 0}, dot);
+        quads.Draw(hShader, UI().m_currentPointType);
 
         // The ring sits where the strokes start, so it grows and shrinks exactly like they do.
         if (psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) && x_min > dot_radius)
@@ -166,28 +150,24 @@ void CHUDCrosshair::OnRender()
             const float edge_width = _max(1.0f, dot_radius * 0.5f);
             const u32 ring_segments_adaptive = u32(clampr(x_min * 0.6f, 48.0f, 256.0f));
 
-            GEnv.UIRender->StartPrimitive(ring_segments_adaptive * (fade_bands + 2) * 6,
-                IUIRender::ptTriList, UI().m_currentPointType);
-
             const auto push_band = [&](float inner, float outer, u32 inner_alpha, u32 outer_alpha)
             {
                 const u32 inner_color = subst_alpha(dot_color, inner_alpha);
                 const u32 outer_color = subst_alpha(dot_color, outer_alpha);
 
-                for (u32 segment = 0; segment < ring_segments_adaptive; ++segment)
+                const auto edge = [&](u32 segment)
                 {
-                    const float from = PI_MUL_2 * float(segment) / float(ring_segments_adaptive);
-                    const float to = PI_MUL_2 * float(segment + 1) / float(ring_segments_adaptive);
-                    const float cf = _cos(from), sf = _sin(from);
-                    const float ct = _cos(to), st = _sin(to);
-
-                    GEnv.UIRender->PushPoint(center.x + inner * cf, center.y + inner * sf, 0, inner_color, 0, 0);
-                    GEnv.UIRender->PushPoint(center.x + outer * cf, center.y + outer * sf, 0, outer_color, 0, 0);
-                    GEnv.UIRender->PushPoint(center.x + inner * ct, center.y + inner * st, 0, inner_color, 0, 0);
-
-                    GEnv.UIRender->PushPoint(center.x + outer * cf, center.y + outer * sf, 0, outer_color, 0, 0);
-                    GEnv.UIRender->PushPoint(center.x + outer * ct, center.y + outer * st, 0, outer_color, 0, 0);
-                    GEnv.UIRender->PushPoint(center.x + inner * ct, center.y + inner * st, 0, inner_color, 0, 0);
+                    const float angle = PI_MUL_2 * float(segment) / float(ring_segments_adaptive);
+                    const float c = _cos(angle), s = _sin(angle);
+                    return std::pair<UIVertex, UIVertex>{{center.x + inner * c, center.y + inner * s, 0, inner_color, 0, 0},
+                        {center.x + outer * c, center.y + outer * s, 0, outer_color, 0, 0}};
+                };
+                auto from = edge(0);
+                for (u32 segment = 1; segment <= ring_segments_adaptive; ++segment)
+                {
+                    const auto to = edge(segment);
+                    quads.Quad(from.first, from.second, to.first, to.second);
+                    from = to;
                 }
             };
 
@@ -204,30 +184,14 @@ void CHUDCrosshair::OnRender()
                     u32(ring_alpha * (1.0f - smoothstep(t_inner))), u32(ring_alpha * (1.0f - smoothstep(t_outer))));
             }
 
-            GEnv.UIRender->SetShader(*hShader);
-            GEnv.UIRender->FlushPrimitive();
+            quads.Draw(hShader, UI().m_currentPointType);
         }
     }
     else
     {
-        GEnv.UIRender->StartPrimitive(8, IUIRender::ptLineList, UI().m_currentPointType);
-
-        // 0
-        GEnv.UIRender->PushPoint(center.x, center.y + y_min, 0, cross_color, 0, 0);
-        GEnv.UIRender->PushPoint(center.x, center.y + y_max, 0, cross_color, 0, 0);
-        // 1
-        GEnv.UIRender->PushPoint(center.x, center.y - y_min, 0, cross_color, 0, 0);
-        GEnv.UIRender->PushPoint(center.x, center.y - y_max, 0, cross_color, 0, 0);
-        // 2
-        GEnv.UIRender->PushPoint(center.x + x_min, center.y, 0, cross_color, 0, 0);
-        GEnv.UIRender->PushPoint(center.x + x_max, center.y, 0, cross_color, 0, 0);
-        // 3
-        GEnv.UIRender->PushPoint(center.x - x_min, center.y, 0, cross_color, 0, 0);
-        GEnv.UIRender->PushPoint(center.x - x_max, center.y, 0, cross_color, 0, 0);
-
-        // render
-        GEnv.UIRender->SetShader(*hShader);
-        GEnv.UIRender->FlushPrimitive();
+        UIVertex strokes[8];
+        cross_strokes(strokes, center, x_min, x_max, cross_color);
+        GEnv.UIRender->DrawLines(*hShader, strokes, UI().m_currentPointType);
     }
 
     if (!fsimilar(target_radius, radius))

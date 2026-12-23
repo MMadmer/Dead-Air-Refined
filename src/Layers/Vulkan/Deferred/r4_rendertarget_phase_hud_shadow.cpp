@@ -135,16 +135,6 @@ void CRender::render_hud_shadow()
     Target->phase_hud_shadow(RCache);
 }
 
-// The depth buffer as the g-buffer left it, copied once before the local lights accumulate:
-// their shader reads it to tell first-person pixels (rasterized into the top slice of the
-// depth range) from the world, rebuilds their position with the HUD field of view and marches
-// the self-shadow toward each light. Nothing to copy under MSAA - the feature stays off there.
-void CRenderTarget::copy_depth_for_hud()
-{
-    if (ps_r__hud_shadow)
-        copy_depth(RCache);
-}
-
 bool CRenderTarget::copy_depth(CBackend& cmd_list)
 {
     if (!rt_depth_copy || RImplementation.o.msaa)

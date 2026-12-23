@@ -23,11 +23,7 @@ float4 	main	( p_bumped I ) : SV_Target
 
 #else	//	ATOC
 
-#ifdef	MSAA_ALPHATEST_DX10_1_ATOC
 f_deffer 	main	( p_bumped I, float4 pos2d : SV_Position )
-#else	//	MSAA_ALPHATEST_DX10_1_ATOC
-f_deffer 	main	( p_bumped I )
-#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
 {
 	f_deffer		O;
 
@@ -96,7 +92,7 @@ S.base.xyz = da_debleach(S.base.xyz, da_foliage.w);
 	S.gloss *= da_parallax_shadow;
 
 #ifdef DA_MODEL_WET
-	da_wet_model( I.bind, I.position.xyz, da_porosity( ms ), S.base.xyz, S.gloss, Ne );
+	da_wet_model( I.bind, I.position.xyz, pos2d.z, da_porosity( ms ), S.base.xyz, S.gloss, Ne );
 #endif
 
 #ifndef EXTEND_F_DEFFER

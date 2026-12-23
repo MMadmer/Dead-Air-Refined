@@ -8,8 +8,9 @@
 //
 // History: colour (rgb, the sky's share) and aux (frames accumulated, view z). The first-person hands keep their history
 // where they are on the screen (they move with the camera) over fewer frames. With the world cache of the traced light
-// (raytracing.md 3.15), every world pixel's accumulated light is its cell's sample of the frame (rt_cache.hlsli).
+// (raytracing.md 3.15), the world pixels' accumulated light is added to their cells (rt_cache.hlsli).
 
+#define RT_CACHE_OUTPUT u2
 #include "rt_cache.hlsli"
 
 cbuffer rt_gi_temporal_constants : register( b0 )
@@ -226,13 +227,19 @@ void main( uint3 id : SV_DispatchThreadID )
 	}
 	gt_out[ id.xy ] = result;
 	gt_out_aux[ id.xy ] = float2( n, zc );
-	// The world's settled light is its cell's sample of the frame.
-	// Written by the pixels traced this frame alone: a cell as large as a 2x2 block is still written every frame, a
-	// smaller one every fourth frame at worst.
+	// The world's settled light into its cell, by the pixels traced this frame alone: a cell as large as a 2x2 block is
+	// still written every frame, a smaller one every fourth frame at worst. Of a cell near the camera, which thousands of
+	// pixels see, a share of them is the same mean.
 	const bool cache_writer = !half_res || all( gt_trace_pixel( id.xy / 2u ) == id.xy );
 	[branch] if ( cache_writer && temporal2.w > 0.5f && !hud && n >= 2.0f && result.a >= 0.0f )
 	{
 		const float3 p = rt_to_world( rt_view_pos( float2( id.xy ) + 0.5f, z, view ), view );
-		rt_cache_write( p, normalize( rt_dir_to_world( s.n_view, view ) ), view.camera.xyz, result.rgb );
+		// The traced pixels a surface filling the cell and facing the camera takes.
+		const float cell = rt_cache_size( rt_cache_level( p, view.camera.xyz ) ) / z;
+		const float pixels = cell * cell / abs( view.pos_decompress.z * view.pos_decompress.w ) * ( half_res ? 0.25f : 1.0f );
+		const float pick = half_res ? da_sample1( id.xy / 2u, view.scene.w >> 2, 0u, 1u, RT_STREAM_CACHE ) :
+			da_sample1( id.xy, view.scene.w, 0u, 1u, RT_STREAM_CACHE );
+		[branch] if ( pick * pixels < RT_CACHE_SAMPLES )
+			rt_cache_add( p, normalize( rt_dir_to_world( s.n_view, view ) ), view.camera.xyz, result.rgb );
 	}
 }

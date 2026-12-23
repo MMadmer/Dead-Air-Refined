@@ -27,6 +27,7 @@ uniform float           da_aref_u;
 #define def_hdr_clip	float(0.75h)        		//
 #define def_lum_hrange	float(0.7h)	// hight luminance range
 
+// The grey of Vibrance and sat; the luminance of light is DA_LUMINANCE.
 #define	LUMINANCE_VECTOR	float3(0.3f, 0.48f, 0.22f)
 
 #define MAXCOF		7.h

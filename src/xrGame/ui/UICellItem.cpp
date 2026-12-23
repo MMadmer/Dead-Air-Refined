@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "UICellItem.h"
+#include "frame_systems.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "inventory_item.h"
 #include "UIDragDropListEx.h"
@@ -396,15 +397,15 @@ CUIDragItem::CUIDragItem(CUICellItem* parent)
 {
     m_pParent = parent;
     AttachChild(&m_static);
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 5000);
-    Device.seqFrame.Add(this, REG_PRIORITY_LOW - 5000);
+    Device.overlays.Add(this, CRenderDevice::OverlayCarriedItem);
+    GameFrame::windows.Add(this, GameFrame::DraggedItem);
     VERIFY(m_pParent->GetMessageTarget());
 }
 
 CUIDragItem::~CUIDragItem()
 {
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
+    Device.overlays.Remove(this);
+    GameFrame::windows.Remove(this);
     delete_data(m_custom_draw);
 }
 

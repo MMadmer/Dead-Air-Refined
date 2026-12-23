@@ -27,6 +27,7 @@ std::atomic<u32> liveTextures{ 0 };
 u32 da_texload_live_textures() { return liveTextures.load(std::memory_order_relaxed); }
 
 void resptrcode_texture::create(LPCSTR _name) { _set(RImplementation.Resources->_CreateTexture(_name)); }
+void resptrcode_texture::create_unloaded(LPCSTR _name) { _set(RImplementation.Resources->_CreateTexture(_name, false)); }
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -88,13 +89,13 @@ void CTexture::release_surface_views()
 void CTexture::surface_set(gvk::Resource* surf)
 {
 
-    // A surface set from outside is no streamed chain any more: the tail kept beside it goes, and so does a new season's
-    // file on its way (it would take the surface's place).
-    if (m_stream.load(std::memory_order_relaxed) || m_tail || m_seasonPending.load(std::memory_order_relaxed))
+    // A surface set from outside is no streamed chain any more: the tail kept beside it goes, and so does a file
+    // on its way (it would take the surface's place).
+    if (m_stream.load(std::memory_order_relaxed) || m_tail || m_filePending.load(std::memory_order_relaxed))
     {
         da_texture_stream_forget(this);
         m_stream.store(0, std::memory_order_relaxed);
-        m_seasonPending.store(false, std::memory_order_relaxed);
+        m_filePending.store(false, std::memory_order_relaxed);
         m_noLevels = false;
         _RELEASE(m_tailView);
         _RELEASE(m_tail);
@@ -441,9 +442,26 @@ bool CTexture::Prepare(u32 top)
     m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
     // The level above the bound one would pass `top`: a chain of odd sizes has no level of exactly that side.
     const u64 resident = m_residentTop.load(std::memory_order_relaxed);
-    if (!m_seasonPending.load(std::memory_order_relaxed) && (resident >= m_fullTop || resident * 2 > top))
+    if (!m_filePending.load(std::memory_order_relaxed) && (resident >= m_fullTop || resident * 2 > top))
         return true;
     stream_ask(std::min(top, m_fullTop));
+    return false;
+}
+
+bool CTexture::LoadAhead()
+{
+    if (flags.bLoaded)
+        return true;
+    if (!Device.b_is_Ready || m_filePending.load(std::memory_order_relaxed))
+        return false;
+    string_path fn;
+    const DaMediaKind media = da_media_resolve(cName.c_str(), fn);
+    if (cName[0] == '$' || (media != DaMediaKind::None && media != DaMediaKind::Image))
+    {
+        Load();
+        return true;
+    }
+    da_texture_stream_file(this);
     return false;
 }
 
@@ -626,6 +644,9 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
 
 void CTexture::Load()
 {
+    // Its file may be on its way: it is not waited for.
+    if (!flags.bLoaded && m_filePending.exchange(false, std::memory_order_relaxed))
+        da_texture_stream_forget(this);
     flags.bLoaded = true;
     desc_cache = nullptr;
     if (pSurface)
@@ -837,10 +858,10 @@ void CTexture::Unload()
 #endif // DEBUG
 
     flags.bLoaded = FALSE;
-    if (m_stream.load(std::memory_order_relaxed) || m_tail || m_seasonPending.load(std::memory_order_relaxed))
+    if (m_stream.load(std::memory_order_relaxed) || m_tail || m_filePending.load(std::memory_order_relaxed))
     {
         da_texture_stream_forget(this);
-        m_seasonPending.store(false, std::memory_order_relaxed);
+        m_filePending.store(false, std::memory_order_relaxed);
         m_noLevels = false;
         m_stream.store(0, std::memory_order_relaxed);
         _RELEASE(m_tailView);

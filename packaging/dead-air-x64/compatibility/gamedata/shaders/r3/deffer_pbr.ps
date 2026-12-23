@@ -31,7 +31,7 @@ f_deffer main( p_bumped I, float4 hpos : SV_Position )
 	// The set's occlusion darkens what the sky lights, as the stock models' hemi term does.
 	const float h = I.position.w * rma.b;
 	float gloss = da_pbr_gloss( rma.r );
-	da_wet_model( I.bind, I.position.xyz, saturate( rma.r * 1.4f - 0.4f ) * ( 1.0f - rma.g ), base.rgb, gloss, Ne );
+	da_wet_model( I.bind, I.position.xyz, hpos.z, saturate( rma.r * 1.4f - 0.4f ) * ( 1.0f - rma.g ), base.rgb, gloss, Ne );
 	da_gbuf_set = 1u;
 	da_gbuf_metal = da_pbr_metal_bit( rma.g, hpos.xy );
 	f_deffer O = pack_gbuffer(

@@ -59,20 +59,17 @@ std::string dbg_object_props_dump_string(const IGameObject* obj)
     const char* format =
         " "
         "net_ID :%d, bActiveCounter :%d, bEnabled :%s, bVisible :%s, bDestroy :%s, \n "
-        "net_Ready :%s, crow :%s, bPreDestroy : %s \n "
-        "dbg_update_cl: %d, dwFrame_UpdateCL: %d, dwFrame_AsCrow :%d, Device.dwFrame :%d, Device.dwTimeGlobal: %d \n";
+        "net_Ready :%s, bPreDestroy : %s \n "
+        "dbg_update_cl: %d, dwFrame_UpdateCL: %d, Device.dwFrame :%d, Device.dwTimeGlobal: %d \n";
     auto enabled = get_string(bool(!!props.bEnabled));
     auto visible = get_string(bool(!!props.bVisible));
     auto destroy = get_string(bool(!!props.bDestroy));
     auto netReady = get_string(bool(!!props.net_Ready));
-    auto crow = get_string(bool(!!props.crow));
     auto preDestroy = get_string(bool(!!props.bPreDestroy));
     auto updateFrameDbg = obj->GetDbgUpdateFrame();
     auto updateFrame = obj->GetUpdateFrame();
-    auto updateFrameCrow = obj->GetCrowUpdateFrame();
     return make_string(format, props.net_ID, props.bActiveCounter, enabled.c_str(), visible.c_str(), destroy.c_str(), netReady.c_str(),
-        crow.c_str(), preDestroy.c_str(), updateFrameDbg, updateFrame, updateFrameCrow, Device.dwFrame,
-        Device.dwTimeGlobal);
+        preDestroy.c_str(), updateFrameDbg, updateFrame, Device.dwFrame, Device.dwTimeGlobal);
 }
 std::string dbg_object_full_dump_string(const IGameObject* obj)
 {

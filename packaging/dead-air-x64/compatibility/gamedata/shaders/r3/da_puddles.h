@@ -60,12 +60,12 @@ uniform float4 da_puddle_look2;
 // свободен был лишь один слот, а каймe нужно два — сила и ширина. Остальное свободно.
 uniform float4 da_puddle_look3;
 
-// Ветер и пробег ряби: xy — мировое XZ-направление ветра, умноженное на силу (eff_wind_norm),
+// Ветер и пробег ряби: xy — мировое XZ-направление ветра, умноженное на силу (env::WindFrame::norm),
 // z — накопленный ВЕТРОВОЙ пробег узора ряби, w — накопленный ДОЖДЕВОЙ пробег (оба в единицах
-// q-пространства, копятся на CPU — Environment::UpdateEffectiveWind). Биндер cl_da_puddle_wind.
+// q-пространства, копятся на CPU — env::Wind). Биндер cl_da_puddle_wind.
 uniform float4 da_puddle_wind;
 
-// Водяные импакты (Environment::water_hit): константы и сами кольца живут в da_water_rings.h,
+// Водяные импакты (env::Water::Ring): константы и сами кольца живут в da_water_rings.h,
 // общем с открытой водой (water.ps) — кольцо есть кольцо на любой воде. Здесь остаётся только
 // осушение: лужу взрыв выплёскивает, озеро — нет.
 #include "da_water_rings.h"
@@ -136,12 +136,12 @@ float da_vnoise(float2 p)
 // Returns x = the stored depth, 0..1 of DA_PUDDLE_FILL_MAX; y = whether there is an answer here
 // at all, so the caller can fall back to the noise where there is not. No rim fade: the bake
 // seeds the map's own border as an outlet, so it is already zero where it ends.
-#define DA_PUDDLE_FILL_MAX	0.25f	// metres of standing water that read as full (CEnvironment::puddle_fill_depth)
+#define DA_PUDDLE_FILL_MAX	0.25f	// metres of standing water that read as full (env::WaterMap::fill_depth)
 // How far a full dip raises the noise's level, in the noise's own 0..1 domain. Mirrored on the CPU
-// as da_puddle_fill_gain (Environment.cpp) - the two masks are one mask.
+// as puddle_fill_gain (env/Water.cpp) - the two masks are one mask.
 #define DA_PUDDLE_FILL_GAIN	0.8f
-// How far under the water's surface the ground is the water body's and no puddle's (m; da_puddle_submerged in
-// Environment.cpp): past the waterline's own wobble.
+// How far under the water's surface the ground is the water body's and no puddle's (m; puddle_submerged in
+// env/Water.cpp): past the waterline's own wobble.
 #define DA_PUDDLE_SUBMERGED	0.02f
 
 float2 da_puddle_fill_level(float2 wp)
@@ -195,7 +195,7 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 
 	// rain_params.y is now specifically the STANDING WATER accumulator - the mask, the rim and
 	// the threshold ladder below are unchanged and still read it, so the fp32 replica of this
-	// mask in Environment.cpp still agrees with the picture. What used to be one number for
+	// mask in env/Water.cpp still agrees with the picture. What used to be one number for
 	// everything is split in da_wetness; damp takes the film and the porous term instead.
 	const float wet = rain_params.y;
 	const float damp_w = saturate(da_wetness.x * 0.6f + da_wetness.y);
@@ -222,7 +222,7 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	// Under a pond, a lake or a river (the level's baked water field: covered here, its surface above the ground)
 	// no puddle stands and no rain wets the ground: the water body is there, and its surface draws it. The bed of
 	// a pond is a dip, and the mask filled it with a glossy sheet that lit up yellow in the sun through the water.
-	// (CEnvironment::SamplePuddleMask asks the same of the CPU field. After the derivatives: they need the whole quad.)
+	// (env::WaterFrame::PuddleAt asks the same of the CPU field. After the derivatives: they need the whole quad.)
 	{
 		const float4 wf = da_wf_load(pos_w.xz);
 		if (wf.y > 0.5f && wf.x > pos_w.y + DA_PUDDLE_SUBMERGED)
@@ -374,7 +374,7 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	// зеркальной воде это читалось как «полоски текут», и списать их на ray-march было легко: узор
 	// действительно похож на бандинг отражений. Здесь же анимированный шум — рисунок нерегулярный, и
 	// собрать его в полосы глазу не на чем.
-	// Ветровое состояние: длина xy = сила ветра (eff_wind_norm уже содержит изменчивость).
+	// Ветровое состояние: длина xy = сила ветра (env::WindFrame::norm уже содержит изменчивость).
 	const float wind_len = length(da_puddle_wind.xy);
 	const float wind_k = saturate(wind_len * 1.15f);
 	const float2 wind_u = da_puddle_wind.xy / max(wind_len, 0.001f);

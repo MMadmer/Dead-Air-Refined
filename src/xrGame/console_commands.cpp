@@ -1197,7 +1197,7 @@ public:
     CCC_ClearLog(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(LPCSTR) override
     {
-        LogFile.clear();
+        ClearLogLines();
         FlushLog();
         Msg("* Log file has been cleaned successfully!");
     }
@@ -2856,8 +2856,8 @@ public:
         pitch = clampr(pitch, -1.5f, 1.5f);
         wade = clampr(wade, 0.02f, 3.f);
 
-        const CEnvironment& env = GamePersistent().Environment();
-        if (!env.water_field_valid())
+        const env::WaterMap& map = *env::frame().water.map;
+        if (!map.Valid())
         {
             Msg("! [qa] qa_water_goto: this level has no water field");
             return;
@@ -2878,7 +2878,7 @@ public:
                 p.x += _cos(ang) * r;
                 p.z += _sin(ang) * r;
                 float surface, bed;
-                if (!env.water_at(p, surface, bed))
+                if (!map.At(p, surface, bed))
                     continue;
                 const float d = surface - bed;
                 if (d < wade)
@@ -2908,7 +2908,7 @@ public:
                 q.x += _sin(yaw) * d;
                 q.z += _cos(yaw) * d;
                 float su, bd;
-                if (env.water_at(q, su, bd))
+                if (map.At(q, su, bd))
                     open = d;
                 else
                     break;
@@ -2939,8 +2939,8 @@ public:
     void Execute(pcstr args) override
     {
         CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr;
-        const CEnvironment& env = GamePersistent().Environment();
-        if (!actor || !env.water_field_valid())
+        const env::WaterMap& map = *env::frame().water.map;
+        if (!actor || !map.Valid())
         {
             Msg("! [qa] qa_water_dry_under: no actor or no water field");
             return;
@@ -2968,7 +2968,7 @@ public:
         xr_vector<spot> found;
         CDB::COLLIDER collider;
         xr_vector<std::pair<float, u32>> hits;
-        const float step = env.water_field_texel;
+        const float step = map.texel;
         static const Fvector down = {0.f, -1.f, 0.f};
         for (float dz = -radius; dz <= radius; dz += step)
             for (float dx = -radius; dx <= radius; dx += step)
@@ -2977,7 +2977,7 @@ public:
                     continue;
                 const Fvector p = {from.x + dx, from.y, from.z + dz};
                 float sheet, bed;
-                if (!env.water_at(p, sheet, bed))
+                if (!map.At(p, sheet, bed))
                     continue;
 
                 // Every solid face under the sheet, top down. A floor is an upward-facing one
@@ -3013,7 +3013,7 @@ public:
             eye.y += 1.6f;
             float su, bd;
             Msg("* [qa]   (%.1f, %.1f, %.1f) %.0f m away, sheet %.2f m over the eye, column: %s", s.at.x, s.at.y,
-                s.at.z, s.dist, s.sheet - eye.y, env.water_column_at(eye, su, bd) ? "WET" : "dry");
+                s.at.z, s.dist, s.sheet - eye.y, map.ColumnAt(eye, su, bd) ? "WET" : "dry");
         }
         if (go && !found.empty())
         {
@@ -3036,34 +3036,33 @@ public:
     {
         if (!g_pGamePersistent)
             return;
-        const CEnvironment& env = g_pGamePersistent->Environment();
+        const env::WaterFrame& water = env::frame().water;
+        const env::WaterMap& map = *water.map;
 
-        Msg("* [qa] water: %d body(s) measured on this level", env.water_body_count);
-        for (int i = 0; i < env.water_body_count; ++i)
+        Msg("* [qa] water: %d body(s) measured on this level", int(map.bodies.size()));
+        for (size_t i = 0; i < map.bodies.size(); ++i)
         {
-            const auto& b = env.water_bodies[i];
-            Msg("* [qa]   body %d: %.0f x %.0f m at (%.0f, %.0f, %.0f), depth %.2f m", i,
+            const env::WaterBody& b = map.bodies[i];
+            Msg("* [qa]   body %d: %.0f x %.0f m at (%.0f, %.0f, %.0f), depth %.2f m", int(i),
                 b.extent.vMax.x - b.extent.vMin.x, b.extent.vMax.z - b.extent.vMin.z,
                 0.5f * (b.extent.vMin.x + b.extent.vMax.x), b.extent.vMin.y,
                 0.5f * (b.extent.vMin.z + b.extent.vMax.z), b.depth);
         }
         // The baked field and the ripple window are the two things part 2 hangs off, and
         // neither is visible in a screenshot: a dead field looks exactly like calm water.
-        if (env.water_field_valid())
+        if (map.Valid())
         {
             const Fvector p = Device.vCameraPosition;
-            const float surf = env.water_surface_at(p);
+            const float surf = map.SurfaceAt(p);
             Msg("* [qa] field: %dx%d over %.0f x %.0f m; under the camera surface %s, shore %.1f m",
-                CEnvironment::water_field_dim, CEnvironment::water_field_dim,
-                env.water_field_bounds.vMax.x - env.water_field_bounds.vMin.x,
-                env.water_field_bounds.vMax.z - env.water_field_bounds.vMin.z,
-                surf > -flt_max * 0.5f ? "yes" : "no", env.water_shore_dist(p));
+                env::WaterMap::dim, env::WaterMap::dim, map.bounds.vMax.x - map.bounds.vMin.x,
+                map.bounds.vMax.z - map.bounds.vMin.z, surf > -flt_max * 0.5f ? "yes" : "no", map.ShoreDistance(p));
             // The field's sheet is 2.5D; whether the camera is actually in that water is the
             // column test, and the two disagreeing is exactly the cellar case.
             if (surf > -flt_max * 0.5f && p.y < surf)
             {
                 float column, bed;
-                const bool in = env.water_column_at(p, column, bed);
+                const bool in = map.ColumnAt(p, column, bed);
                 Msg("* [qa] field sheet %.2f m above the camera; column: %s", surf - p.y,
                     in ? "open water" : "blocked (dry)");
             }
@@ -3072,38 +3071,42 @@ public:
             Msg("* [qa] field: not baked on this level");
         Msg("* [qa] ripple: window %.0f m at (%.1f, %.1f), 1/texels %.5f, spectral at depth %.2f m, "
             "analytic front %.2f m/s%s",
-            env.water_ripple_win.z, env.water_ripple_win.x, env.water_ripple_win.y, env.water_ripple_win.w,
-            env.water_body.x, env.water_ripple_speed, env.water_ripple_win.z > 0.f ? "" : "  (field off - analytic rings only)");
-        Msg("* [qa] under water: %.2f m below a surface at %.2f", env.eye_under_depth, env.eye_under_surface);
+            water.ripple_window.z, water.ripple_window.x, water.ripple_window.y, water.ripple_window.w, water.body.x,
+            water.ripple_speed, water.ripple_window.z > 0.f ? "" : "  (field off - analytic rings only)");
+        Msg("* [qa] under water: %.2f m below a surface at %.2f", water.eye_depth, water.eye_surface);
         if (CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr)
         {
             const CPHMovementControl* mc = actor->character_physics_support()->movement();
             Msg("* [qa] actor wading: %.2f m of water over the feet at (%.1f, %.1f, %.1f)", mc->WaterDepth(),
                 actor->Position().x, actor->Position().y, actor->Position().z);
         }
-        Msg("* [qa] rain: %.1f mm/h, extinction %.2f 1/km", env.rain_rate_mmh, env.rain_ext_km);
-        Msg("* [qa] sea: Hs %.3f m, peak %.2f m, mss %.4f, wind %.2f m/s (raw %.2f)", env.water_sea.x,
-            env.water_sea.y, env.water_sea.z, env.water_sea.w, env.WindSpeedMs());
-        Msg("* [qa] here: depth %.2f m, fetch %.0f m, %d wave row(s)", env.water_body.x, env.water_body.y,
-            int(env.water_body.w));
-        for (int i = 0; i < int(env.water_body.w); ++i)
+        Msg("* [qa] rain: %.1f mm/h, extinction %.2f 1/km", env::frame().precipitation.rain_mmh,
+            env::frame().precipitation.extinction);
+        Msg("* [qa] sea: Hs %.3f m, peak %.2f m, mss %.4f, wind %.2f m/s (raw %.2f)", water.sea.x,
+            water.sea.y, water.sea.z, water.sea.w, env::frame().wind.SpeedMs());
+        Msg("* [qa] here: depth %.2f m, fetch %.0f m, %d wave row(s)", water.body.x, water.body.y,
+            int(water.body.w));
+        for (int i = 0; i < int(water.body.w); ++i)
         {
-            const float* row = &env.water_wave[i / 4].m[i % 4][0];
+            const float* row = &water.wave[i / 4].m[i % 4][0];
             Msg("* [qa]   wave %d: heading %.0f deg, %.3f m long, amp %.4f m, slope %.4f", i,
                 rad2deg(row[0]), PI_MUL_2 / _max(row[1], EPS_S), row[2], row[1] * row[2]);
         }
         for (int slot = 0; slot < 2; ++slot)
         {
-            const auto& pr = env.water_profile[slot];
+            const env::WaterProfile& pr = water.profile[slot];
             Msg("* [qa] profile %c: sigma_t (%.2f, %.2f, %.2f) 1/m, body (%.3f, %.3f, %.3f), scum %.2f, "
                 "fetch_max %.0f m, wave_damp %.2f",
                 slot ? 'B' : 'A', pr.sigma_t.x, pr.sigma_t.y, pr.sigma_t.z, pr.body_r.x, pr.body_r.y,
                 pr.body_r.z, pr.scum, pr.fetch_max, pr.wave_damp);
         }
-        for (const auto& w : env.water_wakes)
-            if (w.used)
-                Msg("* [qa] wake %u: at (%.1f, %.2f, %.1f), r %.2f m, strength %.2f, foot velocity (%.2f, %.2f) m/s, fed %.2f s ago",
-                    w.id, w.pos.x, w.pos.y, w.pos.z, w.radius, w.strength, w.vel.x, w.vel.y, Device.fTimeGlobal - w.touched);
+        for (u32 i = 0; i < water.wakes; ++i)
+        {
+            const float* at = water.wake_pos[i / 4].m[i % 4];
+            const float* by = water.wake_par[i / 4].m[i % 4];
+            Msg("* [qa] wake %u: at (%.1f, %.2f, %.1f), r %.2f m, strength %.2f, foot velocity (%.2f, %.2f) m/s", i, at[0],
+                at[1], at[2], at[3], by[0], by[1], by[2]);
+        }
         // The wading source itself: where the engine thinks the feet are, against the body.
         if (CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr)
         {
@@ -3148,8 +3151,8 @@ public:
         if (args && xr_strlen(args))
             sscanf(args, "%f", &below);
 
-        const CEnvironment& env = GamePersistent().Environment();
-        if (!env.water_field_valid())
+        const env::WaterMap& map = *env::frame().water.map;
+        if (!map.Valid())
         {
             Msg("! [qa] qa_water_dive: this level has no water field");
             return;
@@ -3162,9 +3165,9 @@ public:
         Fvector best = actor->Position();
         float best_depth = -1.f;
         bool best_open = false;
-        for (int i = 0; i < env.water_body_count; ++i)
+        for (const env::WaterBody& body : map.bodies)
         {
-            const Fbox& e = env.water_bodies[i].extent;
+            const Fbox& e = body.extent;
             for (int gz = 0; gz < 12; ++gz)
                 for (int gx = 0; gx < 12; ++gx)
                 {
@@ -3173,13 +3176,13 @@ public:
                     p.z = e.vMin.z + (e.vMax.z - e.vMin.z) * (gz + 0.5f) / 12.f;
                     p.y = e.vMax.y;
                     float surface, bed;
-                    if (!env.water_at(p, surface, bed))
+                    if (!map.At(p, surface, bed))
                         continue;
                     const float d = surface - bed;
                     if (d < 2.0f)
                         continue; // a standing camera cannot submerge in less
                     Fvector probe{ p.x, surface + 0.5f, p.z };
-                    const bool open = !env.wind_sheltered(probe);
+                    const bool open = !env::Sheltered(probe);
                     if ((open && !best_open) || (open == best_open && d > best_depth))
                     {
                         best_depth = d;
@@ -3233,7 +3236,7 @@ public:
         float delay = 0.f, len = 0.55f;
         if (args && xr_strlen(args))
             sscanf(args, "%f %f", &delay, &len);
-        GamePersistent().Environment().visor_wipe(delay, len);
+        GamePersistent().Environment().visor.Wipe(Device.fTimeGlobal, delay, len);
     }
 };
 
@@ -3287,7 +3290,7 @@ public:
         float r = 0.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &r);
-        GamePersistent().Environment().visor.qa_blob = clampr(r, 0.f, 40.f);
+        GamePersistent().Environment().visor.held_drop = clampr(r, 0.f, 40.f);
     }
 };
 
@@ -3305,7 +3308,7 @@ public:
         float v = -1.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &v);
-        GamePersistent().Environment().visor.qa_wet = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
+        GamePersistent().Environment().visor.held_rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
         Msg("* [qa] visor wetting rate %s", (v < 0.f) ? "back to the drivers" : "pinned");
     }
 };
@@ -3568,12 +3571,12 @@ public:
         const CEnvironment& env = GamePersistent().Environment();
         Msg("* [qa] visor: worn %d (negative = not driven yet), glass %s, wipe phase %.2f, direction %d, "
             "sweep %.2f s",
-            env.visor.worn, env.visor_glass() ? "yes" : "no", env.visor_wipe_phase(), env.visor.wipe_dir,
-            env.visor.wipe_len);
+            env.visor.worn, env.visor.Glass() ? "yes" : "no", env.visor.WipePhase(Device.fTimeGlobal),
+            env::Visor::wipe_direction, env.visor.wipe_length);
         Msg("* [qa] visor: rain %.1f mm/h at the eye, visor_rate %.3f (negative = not driven yet), "
             "exposure %.3f = density %.3f x cover %.3f, lens %.1f mm",
-            env.rain_rate_mmh, env.visor.rate, env.GetRainExposure(), env.CurrentEnv.rain_density,
-            env.GetRainCover(), env.visor.qa_blob);
+            env::frame().precipitation.rain_mmh, env.visor.rate, env.GetRainExposure(),
+            env::frame().weather.rain_density, env.GetRainCover(), env.visor.held_drop);
         // The cover, ray by ray: open, or blocked this far up by this material. When the visor
         // dries in the open this is the line that says what the rain thinks is overhead.
         if (const CEffect_Rain* rain = env.eff_Rain)
@@ -3596,8 +3599,8 @@ public:
                 xr_strcat(rays, one);
             }
             Msg("* [qa] visor: cover rays lean %.0f deg toward heading %.0f deg (wind %.2f gust %.2f):%s",
-                rad2deg(rain->GetCoverLean()), rad2deg(rain->GetCoverHeading()), env.eff_wind_norm,
-                env.eff_wind_gust, rays);
+                rad2deg(rain->GetCoverLean()), rad2deg(rain->GetCoverHeading()), env::frame().wind.norm,
+                env::frame().wind.gust, rays);
         }
     }
 };
@@ -3753,16 +3756,15 @@ public:
         if (args && xr_strlen(args))
             sscanf(args, "%f", &radius);
 
-        CEnvironment& env = GamePersistent().Environment();
         Fvector p = actor->Position();
-        const float surface = env.water_surface_at(p);
+        const float surface = env::frame().water.map->SurfaceAt(p);
         if (surface <= -flt_max * 0.5f)
         {
             Msg("! [qa] qa_water_ring: no water under the actor");
             return;
         }
         p.y = surface;
-        env.water_hit(p, radius, CEnvironment::EWaterHit::ring);
+        GamePersistent().Environment().water.Ring(p, radius);
         Msg("* [qa] ring r=%.2f at (%.1f, %.1f, %.1f)", radius, p.x, p.y, p.z);
     }
 };
@@ -3811,7 +3813,7 @@ public:
                     continue;
                 p.y = top.y - ground.range + 0.1f;
 
-                if (env.wind_sheltered(p))
+                if (env::Sheltered(p))
                 {
                     best = p;
                     best_d = r;
