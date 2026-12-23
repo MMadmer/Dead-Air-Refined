@@ -200,7 +200,6 @@ const xr_token q_optimize_static_token[] =
 };
 
 // Common
-extern int psSkeletonUpdate;
 extern float r__dtex_range;
 
 int ps_r__LightSleepFrames = 10;
@@ -2008,7 +2007,10 @@ void xrRender_initconsole()
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
 
-    CMD4(CCC_Integer, "rs_skeleton_update", &psSkeletonUpdate, 2, 128);
+    // Changes nothing: the bounds of a skeleton follow every pose. It stays so the lines of rspec_*.ltx and of a
+    // player's user.ltx still parse.
+    static int skeleton_update = 32;
+    CMD4(CCC_Integer, "rs_skeleton_update", &skeleton_update, 2, 128);
     CMD1(CCC_DumpResources, "dump_resources");
     CMD1(CCC_MotionsStat, "stat_motions");
     CMD1(CCC_TexturesStat, "stat_textures");

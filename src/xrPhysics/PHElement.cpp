@@ -5,6 +5,7 @@
 #include "PHFracture.h"
 #include "PHContactBodyEffector.h"
 #include "MathUtils.h"
+#include "xrCore/Threading/ScopeLock.hpp"
 #include "matrix_utils.h"
 #include "IPhysicsShellHolder.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -929,6 +930,9 @@ void CPHElement::BonesCallBack(CBoneInstance* B)
 
     if (m_flags.test(flActivating))
     {
+        // Skeletons are posed side by side, and the world their bodies are placed in is one.
+        static Lock placing;
+        ScopeLock lock(&placing);
         ActivatingPos(B->mTransform);
         B->set_callback_overwrite(TRUE);
     }

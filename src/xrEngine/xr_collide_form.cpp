@@ -9,6 +9,7 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
@@ -158,6 +159,9 @@ void cform_report(const char* where, IGameObject* owner)
         where, owner ? owner->cName().c_str() : "no object",
         owner ? owner->cNameVisual().c_str() : "no visual", g_cform_hits);
 }
+
+// What a form was made for: a frame while its world is simulated, then the one pose everybody reads.
+u32 pose_moment() { return Device.dwFrame << 1 | u32(poses::phase().reading() != 0); }
 } // namespace
 
 CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
@@ -181,7 +185,7 @@ CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
 
 void CCF_Skeleton::BuildState()
 {
-    dwFrame = Device.dwFrame;
+    m_built = pose_moment();
     IRenderVisual* pVisual = owner->Visual();
     IKinematics* K = PKinematics(pVisual);
     if (!K)
@@ -189,15 +193,12 @@ void CCF_Skeleton::BuildState()
         cform_report("rebuild", owner);
         return;
     }
-    K->CalculateBones();
     const Fmatrix& L2W = owner->XFORM();
 
     if (vis_stamp != K->LL_GetBonesVisibleStamp())
     {
         vis_stamp = K->LL_GetBonesVisibleStamp();
         elements.clear();
-        bv_box.set(pVisual->getVisData().box);
-        bv_box.getsphere(bv_sphere.P, bv_sphere.R);
         for (u16 i = 0; i < K->LL_BoneCount(); i++)
         {
             if (!K->LL_GetBoneVisible(i))
@@ -276,23 +277,30 @@ void CCF_Skeleton::BuildState()
 
 void CCF_Skeleton::BuildTopLevel()
 {
-    dwFrameTL = Device.dwFrame;
+    m_bounds_built = pose_moment();
     IRenderVisual* K = owner->Visual();
     if (!K)
     {
         cform_report("bounds", owner);
         return;
     }
-    vis_data& vis = K->getVisData();
-    Fbox& B = vis.box;
-    bv_box.vMin.average(B.vMin);
-    bv_box.vMax.average(B.vMax);
-    bv_box.grow(0.05f);
-    bv_sphere.P.average(vis.sphere.P);
-    bv_sphere.R += vis.sphere.R;
-    bv_sphere.R *= 0.5f;
+    const vis_data& vis = K->getVisData();
+    // The box answers how near something comes to the body, and stands off it by a hand.
+    bv_box.set(vis.box);
+    bv_box.grow(0.1f);
+    bv_sphere = vis.sphere;
     VERIFY(_valid(bv_sphere));
 }
+
+#ifdef DEBUG
+void CCF_Skeleton::_dbg_refresh()
+{
+    if (IKinematics* K = PKinematics(owner->Visual()))
+        K->CalculateBones();
+    BuildTopLevel();
+    BuildState();
+}
+#endif
 
 bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
@@ -310,7 +318,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 
     Lock& lock = cform_lock(this);
     lock.Enter();
-    if (dwFrameTL != Device.dwFrame)
+    if (m_bounds_built != pose_moment())
         BuildTopLevel();
 
     Fsphere w_bv_sphere;
@@ -328,15 +336,14 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
         return false;
     }
 
-    // Stale, or the model changed between ray-picks. The bones are brought up to date outside the
-    // form's lock - they take the animation lock of their own - and BuildState then finds them
-    // published and never takes it under ours.
-    if (dwFrame != Device.dwFrame || K->LL_GetBonesVisibleStamp() != vis_stamp)
+    // The pose of the moment is made outside the form's lock: its maker may cast rays of its own.
+    const auto stale = [&] { return m_built != pose_moment() || K->LL_GetBonesVisibleStamp() != vis_stamp; };
+    if (stale())
     {
         lock.Leave();
         K->CalculateBones();
         lock.Enter();
-        if (dwFrame != Device.dwFrame || K->LL_GetBonesVisibleStamp() != vis_stamp)
+        if (stale())
             BuildState();
     }
 
