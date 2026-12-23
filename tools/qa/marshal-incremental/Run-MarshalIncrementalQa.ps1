@@ -23,8 +23,8 @@ if (-not $installationPath) {
 
 $developerShell = Join-Path $installationPath "Common7\Tools\VsDevCmd.bat"
 $luaInclude = Join-Path $repoRoot "Externals\LuaJIT\src"
-$luaLibrary = Join-Path $repoRoot "build\lib\x64\Release\LuaJIT.lib"
-$luaRuntime = Join-Path $repoRoot "bin\x64\Release"
+$luaLibrary = Join-Path $repoRoot "build\ninja-x64\Externals\LuaJIT-proj\Release\LuaJIT.lib"
+$luaRuntime = Join-Path $repoRoot "bin\x64\Release\tools"
 $marshalSource = Join-Path $repoRoot "Externals\xrLuaFix\lua-marshal\lmarshal.c"
 $captureScript = Join-Path $repoRoot "packaging\dead-air-x64\compatibility\gamedata\scripts\alife_storage_manager.script"
 $testSource = Join-Path $PSScriptRoot "marshal_incremental_test.cpp"
