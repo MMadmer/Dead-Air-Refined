@@ -12,6 +12,8 @@
 #include "xrGame/detail_path_manager.h"
 
 #include <format>
+#include <memory>
+#include <thread>
 
 namespace
 {
@@ -238,12 +240,10 @@ TEST(nav, covers_are_as_recorded)
     over_levels("covers", [](nav::Level& level) {
         const CLevelGraph& graph = level.graph();
         CCoverManager& covers = level.covers();
-        xr_vector<CCoverPoint*> points;
-        covers.covers().all(points);
         nav::Hash all;
-        for (const CCoverPoint* point : points)
-            all.add(point->level_vertex_id());
-        std::string text = std::format("points {} {}\n", points.size(), all.text());
+        for (const CCoverTree::Cover& cover : covers.covers().all())
+            all.add(cover.point->level_vertex_id());
+        std::string text = std::format("points {} {}\n", covers.covers().all().size(), all.text());
         tests::Random random{17};
         for (int part = 0; part < 12; ++part)
         {
@@ -254,10 +254,10 @@ TEST(nav, covers_are_as_recorded)
                 Fvector at = graph.vertex_position(random.below(graph.header().vertex_count()));
                 at.add(Fvector().set(random(-1.f, 1.f), random(0.f, 1.f), random(-1.f, 1.f)));
                 const float radius = random(2.f, part < 6 ? 12.f : 50.f);
-                covers.covers().nearest(at, radius, points);
-                found += points.size();
-                for (const CCoverPoint* point : points)
-                    order.add(point->level_vertex_id());
+                covers.covers().nearest(at, radius, [&](const CCoverTree::Cover& cover) {
+                    order.add(cover.point->level_vertex_id());
+                    ++found;
+                });
                 order.add(u32(-1));
                 nav::FirstBest evaluator(graph, i % 3);
                 const CCoverPoint* chosen = covers.best_cover(at, radius, evaluator);
@@ -267,6 +267,116 @@ TEST(nav, covers_are_as_recorded)
         }
         return text;
     });
+}
+
+// The order covers are met in chooses among equal ones, so it is the quadtree's own, whatever was taken out and put in.
+TEST(nav, covers_stand_in_the_order_of_a_quadtree)
+{
+    tests::Random random{23};
+    Fbox box;
+    box.set(-70.f, 0.f, 15.f, 90.f, 20.f, 121.f);
+    CCoverTree tree;
+    tree.reset(box, .35f);
+    CQuadTree<CCoverPoint> quadtree(box, .35f);
+    std::vector<std::unique_ptr<CCoverPoint>> points;
+    xr_vector<CCoverPoint*> held;
+    const auto add = [&](u32 count) {
+        xr_vector<CCoverPoint*> added;
+        for (u32 i = 0; i < count; ++i)
+        {
+            // On a grid, so that floors share a leaf; a cover out of the box now and then.
+            const Fvector at = {box.vMin.x + .7f * float(random.below(230)), random(0.f, 20.f), box.vMin.z + .7f * float(random.below(155))};
+            points.push_back(std::make_unique<CCoverPoint>(at, u32(points.size())));
+            added.push_back(points.back().get());
+            held.push_back(added.back());
+            quadtree.insert(added.back());
+        }
+        return added;
+    };
+    tree.change({}, add(6000));
+    u32 wrong = 0, found = 0;
+    for (int round = 0; round < 8; ++round)
+    {
+        xr_vector<CCoverPoint*> expected;
+        quadtree.all(expected);
+        CHECK(std::ranges::equal(expected, tree.all(), {}, {}, &CCoverTree::Cover::point));
+        for (int i = 0; i < 400; ++i)
+        {
+            const Fvector at = {random(box.vMin.x - 20.f, box.vMax.x + 20.f), 0.f, random(box.vMin.z - 20.f, box.vMax.z + 20.f)};
+            const float radius = random(.2f, i % 4 ? 15.f : 90.f);
+            quadtree.nearest(at, radius, expected);
+            xr_vector<CCoverPoint*> met;
+            tree.nearest(at, radius, [&](const CCoverTree::Cover& cover) { met.push_back(cover.point); });
+            wrong += met != expected;
+            found += u32(met.size());
+        }
+        xr_vector<CCoverPoint*> removed;
+        for (u32 i = 0; i < 700; ++i)
+        {
+            const u32 index = random.below(u32(held.size()));
+            quadtree.remove(held[index]);
+            removed.push_back(held[index]);
+            held.erase(held.begin() + index);
+        }
+        tree.change(removed, add(500));
+    }
+    CHECK(!wrong && found > 10000, "%u wrong, %u found", wrong, found);
+    const CCoverPoint& some = *held[held.size() / 2];
+    CHECK(tree.cover_of_vertex(some.position(), some.level_vertex_id()) == &some);
+    CHECK(!tree.cover_of_vertex(some.position(), u32(points.size())));
+}
+
+TEST(nav, covers_are_chosen_on_many_threads_at_once)
+{
+    tests::start_file_system();
+    nav::make_level("covers", 120, 0.f, 31);
+    nav::Level* level = nav::open_level("covers");
+    if (!level)
+        return;
+    const CLevelGraph& graph = level->graph();
+    const CCoverManager& covers = level->covers();
+    CHECK(covers.covers().all().size() > 200, "%zu", covers.covers().all().size());
+    const auto choose = [&](std::vector<const CCoverPoint*>& chosen) {
+        tests::Random random{41};
+        for (int i = 0; i < 1500; ++i)
+        {
+            nav::FirstBest evaluator(graph, i % 3);
+            chosen.push_back(covers.best_cover(graph.vertex_position(random.below(graph.header().vertex_count())), random(3.f, 30.f), evaluator));
+        }
+    };
+    std::vector<const CCoverPoint*> alone, together[6];
+    choose(alone);
+    {
+        std::vector<std::jthread> threads;
+        for (auto& chosen : together)
+            threads.emplace_back([&] { choose(chosen); });
+    }
+    for (const auto& chosen : together)
+        CHECK(chosen == alone);
+
+    // The height a cover may stand at is the query's: with the usual 3 m the other floor is no choice, with 4 m it is.
+    u32 low = 0, high = 0;
+    for (u32 id = 0; id < graph.header().vertex_count(); id += 7)
+    {
+        const Fvector at = graph.vertex_position(id);
+        const auto floors_off = [&](float height) {
+            nav::FirstBest evaluator(graph, 0);
+            u32 off = 0;
+            struct Any
+            {
+                const Fvector& at;
+                u32& off;
+                bool operator()(const CCoverPoint* point) const { return off += _abs(point->position().y - at.y) > 3.f, true; }
+                float weight(const CCoverPoint*) const { return 1.f; }
+                void finalize(const CCoverPoint*) const {}
+            };
+            covers.best_cover(at, 12.f, evaluator, Any{at, off}, height);
+            return off;
+        };
+        low += floors_off(3.f);
+        high += floors_off(4.f);
+    }
+    CHECK(!low && high > 0, "%u %u", low, high);
 }
 
 // The ids of the nodes are in no order of their cells: whoever asks by a place gets what a look at every node gives.
@@ -485,13 +595,9 @@ TEST(nav_bench, lookups_paths_and_covers)
                 times[times.size() * 9 / 10], times[times.size() * 99 / 100], visited / queries.size());
         }
         CCoverManager& covers = level->covers();
-        xr_vector<CCoverPoint*> points;
         time("covers within 20 m", spots.size(), [&] {
             for (const Fvector& at : spots)
-            {
-                covers.covers().nearest(at, 20.f, points);
-                sink += u32(points.size());
-            }
+                covers.covers().nearest(at, 20.f, [&](const CCoverTree::Cover&) { ++sink; });
         });
         CHECK(sink != 1);
     }

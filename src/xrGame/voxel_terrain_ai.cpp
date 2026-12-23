@@ -395,7 +395,7 @@ private:
         }
         std::sort(m_around.begin(), m_around.end());
         m_around.erase(std::unique(m_around.begin(), m_around.end()), m_around.end());
-        const_cast<CCoverManager&>(ai().cover_manager()).update(m_around);
+        ai().covers_to_change().update(m_around);
         m_changed.clear();
         m_covered = 0;
     }

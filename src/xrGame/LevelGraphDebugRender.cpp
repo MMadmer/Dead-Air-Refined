@@ -519,7 +519,8 @@ void LevelGraphDebugRender::DrawCovers()
     const float halfSize = cellSize / 2;
     auto& nearest = coverPointCache;
     nearest.reserve(1000);
-    ai().cover_manager().covers().nearest(Device.vCameraPosition, 5.0f, nearest);
+    nearest.clear();
+    ai().cover_manager().covers().nearest(Device.vCameraPosition, 5.0f, [&](const CCoverTree::Cover& cover) { nearest.push_back(cover.point); });
     for (const auto& coverPoint : nearest)
     {
         // high cover
