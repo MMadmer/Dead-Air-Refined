@@ -15,8 +15,6 @@ void check_kinematics(CKinematics* _k, LPCSTR s);
 namespace
 {
 constexpr u64 pose_state(const u32 epoch, const u32 time) { return u64(epoch) << 32 | time; }
-constexpr u32 pose_epoch(const u64 state) { return u32(state >> 32); }
-constexpr u32 pose_time(const u64 state) { return u32(state); }
 
 class CalculationGuard final
 {
@@ -39,8 +37,8 @@ bool CKinematics::pose_is_current() const
         pose_state(m_pose_epoch.load(std::memory_order_acquire), Device.dwTimeGlobal);
 }
 
-// Before the reading of a frame the pose is made whenever it is asked for and has changed, and one that need not be
-// exact may be a little old. In the reading it is made once, exactly, by whoever comes first.
+// Before the reading of a frame the pose is made whenever it is asked for and has changed. In the reading it is made
+// once, by whoever comes first.
 void CKinematics::CalculateBones(BOOL bForceExact)
 {
     poses::Phase& phase = poses::phase();
@@ -50,7 +48,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
         if (pose_is_current())
             return;
         ScopeLock lock(&m_pose_lock);
-        if (renew_pose(bForceExact))
+        if (renew_pose())
             take_bounds();
         return;
     }
@@ -63,7 +61,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     ScopeLock lock(&m_pose_lock);
     if (m_pose_reading == reading || m_pose_in_progress)
         return;
-    if (renew_pose(true))
+    if (renew_pose())
         phase.settle_later(*this);
     m_pose_reading.store(reading, std::memory_order_release);
 }
@@ -83,7 +81,7 @@ void CKinematics::pose_make()
     ScopeLock lock(&m_pose_lock);
     if (m_pose_reading != reading && !m_pose_in_progress)
     {
-        renew_pose(true);
+        renew_pose();
         m_pose_reading.store(reading, std::memory_order_release);
     }
     take_bounds();
@@ -97,7 +95,7 @@ void CKinematics::pose_settle()
 
 // Under the lock of the pose, which its thread may take again: a callback that asks for the pose it is part of gets it
 // as far as it is made. False when there was nothing to make.
-bool CKinematics::renew_pose(bool exact)
+bool CKinematics::renew_pose()
 {
     if (m_pose_in_progress || pose_is_current())
         return false;
@@ -106,11 +104,6 @@ bool CKinematics::renew_pose(bool exact)
     if (m_pose_source)
         m_pose_source->CalculateBones(TRUE);
     OnCalculateBones();
-    const u64 made = m_pose_state.load(std::memory_order_acquire);
-    if (!exact && pose_epoch(made) == m_pose_epoch.load(std::memory_order_acquire) &&
-        Device.dwTimeGlobal < pose_time(made) + UCalc_Interval)
-        return false;
-
     if (Update_Visibility)
         Visibility_Update();
 

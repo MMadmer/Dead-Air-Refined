@@ -174,7 +174,7 @@ protected:
 
 private:
     bool pose_is_current() const;
-    bool renew_pose(bool exact);
+    bool renew_pose();
     void build_palette();
     void build_bounds();
     void take_bounds();

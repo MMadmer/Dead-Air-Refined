@@ -289,6 +289,47 @@ TEST(animation, timing_of_the_game)
     near_golden("animation_timing.txt", out.str(), 2e-4);
 }
 
+// Nothing a body stretches out is culled or missed: its bounds hold the box of every joint in every pose.
+TEST(animation, bounds_follow_every_pose)
+{
+    if (!mount())
+        return tests::skip("needs --game");
+    for (const char* name : golden_models)
+    {
+        Model model(name);
+        if (!model)
+            continue;
+        for (const auto& [motion, id] : pick(model.motions(false), 6))
+        {
+            model->PlayCycle(id, FALSE);
+            for (u32 frame = 1; frame <= 40; ++frame)
+            {
+                step_frame();
+                model->CalculateBones();
+                if (frame % 10)
+                    continue;
+                Fbox bounds = model->GetBox();
+                bounds.grow(1e-3f);
+                CHECK(model->getVisData().box.contains(model->GetBox()), "%s %s", name, motion.c_str());
+                for (u16 bone = 0; bone < model->LL_BoneCount(); ++bone)
+                {
+                    const Fobb& joint = model->LL_GetBox(bone);
+                    Fmatrix place, posed;
+                    joint.xform_get(place);
+                    posed.mul_43(model->LL_GetTransform(bone), place);
+                    for (u32 corner = 0; corner < 8; ++corner)
+                    {
+                        const Fvector& half = joint.m_halfsize;
+                        Fvector point{corner & 1 ? half.x : -half.x, corner & 2 ? half.y : -half.y, corner & 4 ? half.z : -half.z};
+                        posed.transform_tiny(point);
+                        CHECK(bounds.contains(point), "%s %s frame %u joint %u", name, motion.c_str(), frame, bone);
+                    }
+                }
+            }
+        }
+    }
+}
+
 // What was asked for in one reading, and only that, is made before the next one begins.
 TEST(animation, a_drawn_skeleton_is_posed_ahead)
 {

@@ -19,9 +19,6 @@ using Fbox = Fbox3;
 
 struct Fobb;
 
-// 100 ms = 10 fps
-#define UCalc_Interval (u32(100))
-
 class XR_NOVTABLE IKinematics
 {
 public:
@@ -80,7 +77,8 @@ public:
     virtual void LL_ClearAdditionalTransform(u16 bone_id) = 0; //--#SM+#--
 
     // Main functionality
-    virtual void CalculateBones(BOOL bForceExact = FALSE) = 0; // Recalculate skeleton
+    // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
+    virtual void CalculateBones(BOOL bForceExact = FALSE) = 0;
     virtual void CalculateBones_Invalidate() = 0;
     // The bones take their places from another skeleton, which is posed first whenever this one is.
     virtual void FollowPose(IKinematics* source) = 0;
