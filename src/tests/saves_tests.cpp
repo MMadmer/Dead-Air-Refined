@@ -15,6 +15,7 @@ class CSE_Abstract;
 #pragma include_alias("ai_space.h", "xrGame/ai_space.h")
 
 #include "xrCore/Compression/rt_compressor.h"
+#include "xrServerEntities/PHNetState.h"
 #include "xrServerEntities/xrMessages.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
@@ -203,6 +204,53 @@ void rewrite(pcstr name)
 TEST(saves, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
 TEST(saves, world_of_escape) { rewrite("bugreport_font_0919"); }
 TEST(saves, world_of_pripyat) { rewrite("pripyat"); }
+
+// The parts of a saved body stand to each other as they stood, wherever it is put, in memory and in its record.
+TEST(saves, a_body_is_moved_as_a_whole)
+{
+    const auto pose_of = [](const SPHNetState& bone) {
+        Fmatrix pose;
+        pose.mk_xform(bone.quaternion, bone.position);
+        return pose;
+    };
+    const auto same = [](const Fmatrix& a, const Fmatrix& b, float tolerance) {
+        return a.i.similar(b.i, tolerance) && a.j.similar(b.j, tolerance) && a.k.similar(b.k, tolerance) &&
+            a.c.similar(b.c, tolerance);
+    };
+
+    SPHBonesData body;
+    for (const Fvector& place : {Fvector{120.f, 3.f, -40.f}, Fvector{121.5f, 2.6f, -38.f}, Fvector{118.f, 2.5f, -41.f}})
+    {
+        SPHNetState bone{};
+        Fmatrix pose;
+        pose.setHPB(place.x, 0.2f, -0.1f * place.y);
+        bone.position = place;
+        bone.quaternion.set(pose);
+        body.bones.push_back(bone);
+    }
+    const PHNETSTATE_VECTOR before = body.bones;
+
+    Fmatrix motion;
+    motion.setHPB(2.1f, 0.f, 0.f);
+    motion.c.set(-300.f, 12.f, 75.f);
+    body.move(motion);
+
+    NET_Packet record;
+    record.w_begin(0);
+    const u32 start = record.B.count;
+    body.net_Save(record);
+    record.r_seek(start);
+    SPHBonesData loaded;
+    loaded.net_Load(record);
+    CHECK(loaded.bones.size() == before.size());
+    for (size_t i = 0; i < before.size(); ++i)
+    {
+        Fmatrix expected = pose_of(before[i]);
+        expected.mulA_43(motion);
+        CHECK(same(expected, pose_of(body.bones[i]), 0.001f));
+        CHECK(same(expected, pose_of(loaded.bones[i]), 0.03f));
+    }
+}
 
 // What an object that is not in the save held goes with all it held itself; the rest stays.
 TEST(saves, the_held_of_a_lost_object_go_with_it)
