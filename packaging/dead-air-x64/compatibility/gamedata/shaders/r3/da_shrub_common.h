@@ -392,7 +392,8 @@ float	shrub_elem_hash	(shrub_elem E, uint kind)
 // (24) | its youth (8); then x the plant's first record in the frame's axis bends (da_shrub_axis_bend.cs, all ones
 // none: its chunks bend by their slots), y its template's axes, z (Vulkan) how many
 // levels of them turn (da_tree_mesh_bend.h), w (Vulkan, a tree) the wind motors that reach it: bits 0-7 this frame's
-// rows, 8-15 the previous frame's (da_veg.cpp motor_mask).
+// rows, 8-15 the previous frame's (da_veg.cpp motor_mask), 16 and 17 the field of the local sources now and then
+// (da_wind_local_reaches).
 struct shrub_inst
 {
 	float3x4	xf;
@@ -615,7 +616,7 @@ shrub_wind	shrub_wind_at	(shrub_inst I, bool prev)
 	const float2 push = prev ? I.push_prev : I.push;
 	W.pressure = push.x;
 	W.lean = push.y;
-	W.motors = da_wm_count(prev) > 0;
+	W.motors = da_wm_any(prev);
 	return W;
 }
 
@@ -897,7 +898,11 @@ void	shrub_bend_by	(shrub_bend_rec B, inout float3 q, inout float3 n, inout floa
 // half the height and the drop that keeps the length. While the player may be in the tree, its wood on the collision
 // is held to a few centimetres (the collision does not move: a climber's handholds), the wood above it swaying on
 // from there. h: the point's rest height above the root (world), q: its bent position; the same in every pass.
-// motors: the rows of that frame's wind motors that may reach the tree (a bit a row).
+// motors: what of that frame's wind motors may reach the tree (da_wind_motors.h, da_tree_motors_bend_masked).
+uint	shrub_motors	(shrub_inst I, bool prev)
+{
+	return prev ? ((I.motors >> 8) & 0xFFu) | ((I.motors >> 9) & da_wm_field_bit) : (I.motors & 0xFFu) | ((I.motors >> 8) & da_wm_field_bit);
+}
 float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev, uint motors)
 {
 	[branch] if (da_shrub_draw.w > 3.5f)
@@ -920,7 +925,7 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev, uint motors)
 		const float lc = length(dc);
 		d += ((lc > 1e-4f ? dc * (cap * tanh(lc / cap) / lc) : dc) - dc) * climber;
 	}
-	[branch] if (motors != 0u && da_wm_count(prev) > 0)
+	[branch] if (motors != 0u && da_wm_any(prev))
 		d += da_tree_motors_bend_masked(q, root, hh, H, saturate(hh / H), prev, motors);
 	const float len = length(d);
 	const float lim = max(hh * da_trunk_bend_share(H), 1e-3f);
@@ -929,7 +934,7 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev, uint motors)
 	const float drop = hh - sqrt(max(hh * hh - dot(d, d), 0.0f));
 	return q + float3(d.x, -drop, d.y);
 }
-float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)	{ return shrub_tree_sway(q, I, h, prev, 0xFFu); }
+float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)	{ return shrub_tree_sway(q, I, h, prev, da_wm_all_bits); }
 
 // The height of a world point above the instance's root (a tree's trunk sway).
 float	shrub_root_height	(shrub_inst I, float3 p)	{ return p.y - I.xf[1].w; }

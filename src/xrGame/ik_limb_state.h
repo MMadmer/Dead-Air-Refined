@@ -69,7 +69,9 @@ IC bool state_valide(const calculate_state& prev_state)
     if (dbg_always_valide)
         return true;
 #endif
-    return (Device.dwTimeGlobal <= (prev_state.calc_time + UCalc_Interval + Device.dwTimeDelta));
+    // The foot of a body that nobody posed for longer than this takes its place anew.
+    constexpr u32 lifetime = 100;
+    return Device.dwTimeGlobal <= prev_state.calc_time + lifetime + Device.dwTimeDelta;
 }
 
 IC bool state_valide(const ik_limb_state& s) { return s.valide(); }

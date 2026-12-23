@@ -29,7 +29,7 @@ class CEffectorZoomInertion : public CEffectorCam
     //время через которое эффектор меняет направление движения
     u32 m_dwDeltaTime;
 
-    CRandom m_Random;
+    LegacyRandom m_Random;
 
     void CalcNextPoint();
     void LoadParams(LPCSTR Section, LPCSTR Prefix);

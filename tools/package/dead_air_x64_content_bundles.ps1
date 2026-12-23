@@ -24,6 +24,9 @@ Every bundle also gets its chunk map, <bundle>.chunks, cut by GrizzlyDelta and k
 beside it. Published with the bundle, it lets a client rebuild the bundle from whatever revision
 of its slot it already holds and fetch only the rest by range - from any earlier release, with
 nothing published per pair of releases.
+
+Beside the map lies the bundle's pack, <bundle>.pack: the same chunks compressed, so that a client
+fetches fewer bytes for a changed chunk and for a bundle it has nothing of.
 #>
 [CmdletBinding()]
 param(
@@ -424,6 +427,11 @@ foreach ($bundle in $bundles) {
         $chunkMaps++
     }
 }
+
+# ---- packs ---------------------------------------------------------------------------------
+# Kept beside the bundle like its map; one that is there and describes its bundle is left alone.
+& python (Join-Path $PSScriptRoot "update_pack.py") --tool $DeltaTool bundle @($bundles | ForEach-Object Name) --cache $BundleCache | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "The packs of the bundles were not made." }
 
 # ---- disjointness --------------------------------------------------------------------------
 $seen = @{}

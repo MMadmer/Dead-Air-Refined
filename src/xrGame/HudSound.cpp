@@ -11,7 +11,7 @@ void InitHudSoundSettings()
     psHUDStepSoundVolume = pSettings->read_if_exists<float>("hud_sound", "hud_step_sound_vol_k", 1.0f);
 }
 
-void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, int type)
+void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, int type, const CInifile& ini)
 {
     hud_snd.m_activeSnd = nullptr;
     hud_snd.sounds.clear();
@@ -19,19 +19,20 @@ void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_
     string256 sound_line;
     xr_strcpy(sound_line, line);
     int k = 0;
-    while (pSettings->line_exist(section, sound_line))
+    while (ini.line_exist(section, sound_line))
     {
         hud_snd.sounds.push_back(SSnd());
         SSnd& s = hud_snd.sounds.back();
 
-        LoadSound(section, sound_line, s.snd, type, &s.volume, &s.delay);
+        LoadSound(section, sound_line, s.snd, type, &s.volume, &s.delay, ini);
         xr_sprintf(sound_line, "%s%d", line, ++k);
     } // while
 }
 
-void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, ref_sound& snd, int type, float* volume, float* delay)
+void HUD_SOUND_ITEM::LoadSound(
+    LPCSTR section, LPCSTR line, ref_sound& snd, int type, float* volume, float* delay, const CInifile& ini)
 {
-    LPCSTR str = pSettings->r_string(section, line);
+    LPCSTR str = ini.r_string(section, line);
     string256 buf_str;
 
     int count = _GetItemCount(str);
@@ -96,18 +97,19 @@ void HUD_SOUND_ITEM::PlaySound(
     // Non-exclusive one-shots play detached, exactly as CoC and Dead Air 1.0 ship this
     // branch: a new shot must not cut the previous shot's tail. The modern upstream base
     // carried it commented out, and players reported the result as clipped gunfire.
+    const float volume = hud_snd.m_activeSnd->volume * (b_hud_mode ? psHUDSoundVolume : 1.0f);
     if (hud_snd.m_b_exclusive)
     {
         hud_snd.m_activeSnd->snd.play_at_pos(const_cast<IGameObject*>(parent),
             flags & sm_2D ? Fvector().set(0, 0, 0) : position, flags, hud_snd.m_activeSnd->delay);
+        hud_snd.m_activeSnd->snd.set_volume(volume);
     }
     else
     {
         Fvector pos = flags & sm_2D ? Fvector{} : position;
         hud_snd.m_activeSnd->snd.play_no_feedback(const_cast<IGameObject*>(parent),
-            flags, hud_snd.m_activeSnd->delay, &pos, nullptr, nullptr, nullptr);
+            flags, hud_snd.m_activeSnd->delay, &pos, nullptr, nullptr, nullptr, volume);
     }
-    hud_snd.m_activeSnd->snd.set_volume(hud_snd.m_activeSnd->volume * (b_hud_mode ? psHUDSoundVolume : 1.0f));
 }
 
 void HUD_SOUND_ITEM::StopSound(HUD_SOUND_ITEM& hud_snd)
@@ -171,12 +173,13 @@ void HUD_SOUND_COLLECTION::StopAllSounds()
         HUD_SOUND_ITEM::StopSound(sound_item);
 }
 
-void HUD_SOUND_COLLECTION::LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive, int type)
+void HUD_SOUND_COLLECTION::LoadSound(
+    LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive, int type, const CInifile& ini)
 {
     R_ASSERT(!FindSoundItem(alias, false));
     m_sound_items.resize(m_sound_items.size() + 1);
     HUD_SOUND_ITEM& snd_item = m_sound_items.back();
-    HUD_SOUND_ITEM::LoadSound(section, line, snd_item, type);
+    HUD_SOUND_ITEM::LoadSound(section, line, snd_item, type, ini);
     snd_item.m_alias = alias;
     snd_item.m_b_exclusive = exclusive;
 }
@@ -227,67 +230,33 @@ HUD_SOUND_ITEM* HUD_SOUND_COLLECTION_LAYERED::FindSoundItem(pcstr alias, bool b_
 
 void HUD_SOUND_COLLECTION_LAYERED::LoadSound(pcstr section, pcstr line, pcstr alias, bool exclusive, int type)
 {
-    if (!pSettings->line_exist(section, line))
-        return;
-
-    pcstr str = pSettings->r_string(section, line);
-    string256 buf_str;
-
-    _GetItem(str, 0, buf_str);
-
-    if (pSettings->section_exist(buf_str))
-    {
-        string256 sound_line;
-        xr_strcpy(sound_line,"snd_1_layer");
-        int k = 1;
-        while (pSettings->line_exist(buf_str, sound_line))
-        {
-            m_sound_layered_items.resize(m_sound_layered_items.size() + 1);
-            HUD_SOUND_COLLECTION& snd_item = m_sound_layered_items.back();
-            snd_item.LoadSound(buf_str, sound_line, alias, exclusive, type);
-            snd_item.m_alias = alias;
-            xr_sprintf(sound_line,"snd_%d_layer", ++k);
-        }
-    }
-    else // For compatibility with normal HUD_SOUND_COLLECTION sounds
-    {
-        m_sound_layered_items.resize(m_sound_layered_items.size() + 1);
-        HUD_SOUND_COLLECTION& snd_item = m_sound_layered_items.back();
-        snd_item.LoadSound(section, line, alias, exclusive, type);
-        snd_item.m_alias = alias;
-    }
+    LoadSound(pSettings, section, line, alias, exclusive, type);
 }
 
-void HUD_SOUND_COLLECTION_LAYERED::LoadSound(CInifile const *ini, pcstr section, pcstr line, pcstr alias, bool exclusive, int type)
+void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
+    CInifile const* ini, pcstr section, pcstr line, pcstr alias, bool exclusive, int type)
 {
-    if (!pSettings->line_exist(section, line))
+    if (!ini->line_exist(section, line))
         return;
 
-    pcstr str = ini->r_string(section, line);
-    string256 buf_str;
+    const auto add = [&](pcstr of_section, pcstr of_line) {
+        HUD_SOUND_COLLECTION& layer = m_sound_layered_items.emplace_back();
+        layer.LoadSound(of_section, of_line, alias, exclusive, type, *ini);
+        layer.m_alias = alias;
+    };
 
-    _GetItem(str, 0, buf_str);
+    // A line names either a section with a layer a line, or a sound itself.
+    string256 name;
+    _GetItem(ini->r_string(section, line), 0, name);
+    if (!ini->section_exist(name))
+        return add(section, line);
 
-    if (ini->section_exist(buf_str))
+    string256 layer_line;
+    xr_strcpy(layer_line, "snd_1_layer");
+    for (int k = 2; ini->line_exist(name, layer_line); ++k)
     {
-        string256 sound_line;
-        xr_strcpy(sound_line, "snd_1_layer");
-        int k = 1;
-        while (ini->line_exist(buf_str, sound_line))
-        {
-            m_sound_layered_items.resize(m_sound_layered_items.size() + 1);
-            HUD_SOUND_COLLECTION& snd_item = m_sound_layered_items.back();
-            snd_item.LoadSound(buf_str, sound_line, alias, exclusive, type);
-            snd_item.m_alias = alias;
-            xr_sprintf(sound_line, "snd_%d_layer", ++k);
-        }
-    }
-    else //For compatibility with normal HUD_SOUND_COLLECTION sounds
-    {
-        m_sound_layered_items.resize(m_sound_layered_items.size() + 1);
-        HUD_SOUND_COLLECTION& snd_item = m_sound_layered_items.back();
-        snd_item.LoadSound(section, line, alias, exclusive, type);
-        snd_item.m_alias = alias;
+        add(name, layer_line);
+        xr_sprintf(layer_line, "snd_%d_layer", k);
     }
 }
 //-Alundaio

@@ -822,8 +822,8 @@ it at the next load.
    `[ns, id, version, spawn_range, content_hash]`. **`.scop` is not touched at all**: the project
    runs a frozen contract (`SAVE_COMPATIBILITY.md`) under which `.scop` fields and order are
    immutable and all new state lives exclusively in `.scov`. Technically an extra top-level chunk in
-   `.scop` would be safe (every `find_chunk` implementation jumps over foreign chunks via
-   `advance(size)` — `FS_impl.h:65,102,186,257`), but the contract outweighs the technical
+   `.scop` would be safe (`IReader::find_chunk`, `FS.cpp`, jumps over foreign chunks by their
+   size), but the contract outweighs the technical
    possibility: the single extension channel is `.scov`.
 2. **The spawn GUID check is rewritten.** Today `header().guid()` is compared with the stored one and
    any spawn change = "DELETE SAVED GAME" (`alife_spawn_registry.cpp:132`). It becomes: verify the
@@ -963,8 +963,8 @@ order is the same as always in this project: **IDA on x86 → CoC ↔ DA 1.0 dif
 Three verification levels, cheapest to most expensive:
 
 1. **Static, by code.** Read the real implementation instead of remembering it. An example from this
-   very task: all four variants of `IReaderBase::find_chunk` (`FS_impl.h:65,102,186,257`) scan
-   `{u32 type, u32 size}` headers and jump over a foreign chunk via `advance(size)` — so an unknown
+   very task: `IReader::find_chunk` (`FS.cpp`) scans
+   `{u32 type, u32 size}` headers and jumps over a foreign chunk by its size — so an unknown
    top-level chunk is technically safe. Yet `SAVE_COMPATIBILITY.md` still forbids touching `.scop`,
    and that settles the question without a single game launch.
 2. **Comparison with the original binary through IDA** — when there is no source for the behavior

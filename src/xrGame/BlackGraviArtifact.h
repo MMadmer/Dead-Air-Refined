@@ -6,23 +6,14 @@
 
 #pragma once
 #include "GraviArtifact.h"
-#include "xrEngine/Feel_Touch.h"
-#include "PhysicsShellHolder.h"
-#include "xrCDB/xr_collide_defs.h"
 
-using GAME_OBJECT_LIST = xr_vector<CPhysicsShellHolder*>;
-
-class CBlackGraviArtefact : public CGraviArtefact, public Feel::Touch
+class CBlackGraviArtefact : public CGraviArtefact
 {
-private:
-    collide::rq_results rq_storage;
-
 private:
     using inherited = CGraviArtefact;
 
 public:
     CBlackGraviArtefact();
-    ~CBlackGraviArtefact() override;
 
     bool net_Spawn(CSE_Abstract* DC) override;
 
@@ -30,25 +21,11 @@ public:
 
     void Hit(SHit* pHDS) override;
 
-    void feel_touch_new(IGameObject* O) override;
-    void feel_touch_delete(IGameObject* O) override;
-    bool feel_touch_contact(IGameObject* O) override;
-
 protected:
-    void net_Relcase(IGameObject* O) override;
     void UpdateCLChild() override;
-
-    //гравитационный удар по всем объектам в зоне досягаемости
-    void GraviStrike();
-
-    GAME_OBJECT_LIST m_GameObjectList;
 
     //которого артефакт активизируется
     float m_fImpulseThreshold;
-    //радиус действия артефакта
-    float m_fRadius;
-    //импульс передаваемый окружающим предметам
-    float m_fStrikeImpulse;
 
     //флаг, того что артефакт получил хит
     //и теперь может совершить бросок

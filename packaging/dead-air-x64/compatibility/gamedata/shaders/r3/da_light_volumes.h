@@ -22,6 +22,7 @@
 //  4-7       view -> shadow map, rows
 //  8-9       view -> projector xy, rows
 //  10-12     the volume's world transform, rows (light::m_xform)
+//  13 air     its light in the air: the gain per metre of view depth, 1 / its reach there^2 (da_air_lamps.h)
 #define DA_LV_POINT			0u		// a sphere
 #define DA_LV_SPOT			1u		// a cone
 #define DA_LV_FACE			2u		// one cube face of a point lamp
@@ -35,5 +36,6 @@
 #define DA_LV_BEAM_WIDE		64u		// its wide shape
 
 #define DA_LV_XFORM_OFFSET	160u
+#define DA_LV_AIR_OFFSET	208u
 
 #endif // DA_LIGHT_VOLUMES_H

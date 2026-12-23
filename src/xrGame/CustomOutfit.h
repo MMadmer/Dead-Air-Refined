@@ -29,7 +29,7 @@ public:
     //если на персонаже надет костюм
     [[nodiscard]] float GetPowerLoss() const;
 
-    float HitThroughArmor(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type);
+    [[nodiscard]] combat::Worn ArmourAgainst(ALife::EHitType hit_type, u16 bone) const;
 
     void OnMoveToSlot(const SInvItemPlace& prev) override;
     void OnMoveToRuck(const SInvItemPlace& previous_place) override;

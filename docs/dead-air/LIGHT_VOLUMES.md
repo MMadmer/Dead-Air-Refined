@@ -85,8 +85,9 @@ stock torch cookies (section 7). Gone from these
 renderers with the stock path: its spot and point blenders and shaders (`s_accum_spot`, `s_accum_point`, a lamp's
 `s_spot` / `s_point`, which `set_texture` compiled per projector), `accum_spot` / `accum_point`, the translucent shadow
 fill (`phase_smap_spot_tsh`: the volumes read no translucency, the translucent casters write their depth like the
-rest), the overlay's `accum_base.ps` and `accum_omni_unshadowed.ps`. The torch's warmup takes its projector texture
-and its volumetric shaders.
+rest), the overlay's `accum_base.ps` and `accum_omni_unshadowed.ps`; and the volumetric slices (`accum_volumetric*`, a
+lamp's `s_volumetric`): the records light the air as well (`VOLUMETRIC_LIGHT.md`, section 4). The torch's warmup takes its
+projector texture.
 
 ## 7. The beam of a torch (1.7.0, `r3\da_torch_beam.h`)
 
@@ -103,12 +104,40 @@ screen: texels, bands and a ragged rim at 1440p. Their beam is computed in the s
   stock files are computed. A mod's own `spot_texture`, or its file in the place of a stock one, is projected as before.
   The torches of other characters use the same cookies and get the same beam.
 - **Where.** The light volumes (`DA_LV_BEAM`, `DA_LV_BEAM_WIDE`: surfaces, wet ground, snow, the weapon in the hands),
-  the volumetric slices (`da_volumetric_beam`), the froxels' torch (`VOLUMETRIC_LIGHT.md`, section 3), the lit
-  particles, the rain and the snowflakes (`LIT_PARTICLES.md`), and the lamps at the hits of the traced rays
-  (`rt_lamp_light`). The last three took a cone without the cookie's pattern: a bounce or a raindrop at the edge of the
-  beam was as bright as one in its middle.
+  the lamps and the torch in the air (`VOLUMETRIC_LIGHT.md`, sections 3 and 4), the lit
+  particles, the rain and the snowflakes (`LIT_PARTICLES.md`), the water, and the lamps at the hits of the traced rays
+  (`da_grid_light_at`, section 8). The particles and the rays took a cone without the cookie's pattern: a bounce or a
+  raindrop at the edge of the beam was as bright as one in its middle.
 - **Cost.** 25 arithmetic instructions, 27 with the choice of the shape, no fetch and no shader variant, in place of
   the texture's transform, an 11-way switch and a filtered read with gradients.
 
 A leaf or a blade lets a lamp's light through as it does the sun's (`plight_local`, `da_foliage_transmission`); one lit
 from behind takes its shadow on the lamp's side, or it would shadow the light it lets through.
+
+## 8. The world light grid (1.7.0, `da_light_grid.cpp`, `r3\da_light_grid.h`, `r3\da_light_grid.cs`)
+
+The light volumes light the G-buffer. What lies in the world and is no pixel of it - a puff of smoke, a raindrop, the
+glass, the water, the point a traced ray met - finds its lamps by its place in the world.
+
+- **The lamps.** Once a frame, before the lamps are lit, every active lamp whose sphere comes within 128 m of the camera
+  is taken from the spatial database, on the screen or not, a point lamp once for its faces. They are sorted by the light
+  they give the camera's surroundings (brightness x range^2 / the distance to the sphere squared), and the 256 strongest
+  go into the records (`DaGridLight`, 64 bytes, world space, the light volumes' 0.95 of the range and the lamp's LOD). A
+  cap therefore drops the weakest.
+- **The cells.** Two nested levels round the camera of 32 x 16 x 32 cells, of 2 m (32 m out) and of 8 m (128 m out),
+  standing on their own lattice so that a lamp at rest keeps its cells while the camera walks. A cell is a mask of 256
+  bits, 1 MB for both levels. One dispatch tests every lamp's sphere against every cell's box and a spot's cone against
+  the sphere about the box; the test may take a cell the lamp does not light and never misses one it does
+  (`src/tests/image_tests.cpp`: the same test on the processor, `da_light_grid_math.h`).
+- **Reading it.** `da_grid_cell` gives the cell of a point, `da_light_walk` / `da_light_next` its lamps, the strongest
+  first, `da_grid_light_at` the share of a lamp's light there: the one attenuation, beam and cone of all of them. A
+  material's script binds `s_da_lights` to `$user$da_lights` and `s_da_light_grid` to `$user$da_light_grid`; a script
+  without them takes no lamps.
+- **Who reads it.** The lit particles, the rain, the splashes and the glass (`LIT_PARTICLES.md`), and the water (its
+  body, its film and foam, and the lamps' glint by the sun's lobe): they have no shadow of a lamp, so they take only
+  the lamps the camera sees light by (`DA_LIGHT_SEEN`) - a lamp of a closed room stays there. The hits of the global
+  illumination, of the glossy and of the water's reflections (`render-features/raytracing.md` 3.15) take every lamp and
+  trace its shadow. The froxels of the air where the shadows are rays (`VOLUMETRIC_LIGHT.md`, section 4) take the lamps
+  the camera sees light by, a shadow ray to one of them a froxel.
+- **In the air.** A record holds the lamp's gain in the air, its reach there and the reach of its fixture
+  (`DaGridLight.info`), and whether it is another lamp than the frame before (`DA_LIGHT_CHANGED`).

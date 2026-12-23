@@ -211,10 +211,10 @@ void CEffect_WindVeg::OnFrame()
         for (const u32 ti : m_near_trees)
         {
             const Fvector& tp = trees[ti];
-            // Wind field + wind motors: a blast ring passing through this crown makes it
+            // Wind field + local sources: a blast's front passing through this crown makes it
             // rustle even on a windless day - the sound rides the visible bend, and a strong
             // enough blast punches through the retrigger cooldown.
-            const float motors = air.MotorsShakeAt(tp);
+            const float motors = air.ShakeAt(tp);
             if (Device.fTimeGlobal < m_tree_cool[ti] && motors < 0.3f)
                 continue;
             const float local = air.norm * air.FieldAt(tp.x, tp.z) + motors;
@@ -289,7 +289,7 @@ void CEffect_WindVeg::OnFrame()
             p.set(cam.x + _sin(ang) * dist, cam.y + 0.4f, cam.z + _cos(ang) * dist);
             // Motors count here too: a grenade going off in the grass makes the grass answer,
             // cooldown or not.
-            const float motors = air.MotorsShakeAt(p);
+            const float motors = air.ShakeAt(p);
             if (Device.fTimeGlobal < m_sector_cool[s] && motors < 0.3f)
                 continue;
             const float local = (air.norm * air.FieldAt(p.x, p.z) + motors) * green;
