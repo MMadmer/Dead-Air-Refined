@@ -530,8 +530,7 @@ void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
     if (!groups[0] || !groups[1] || !groups[2])
         return;
 
-    // Each batch adds to what the ones before it wrote.
-    gvk::UavBarrier(HW.get_context(cmd_list.context_id), nullptr);
+    // Each batch adds to what the ones before it wrote: the layer orders the volume's writers.
     da_lv_bind_compute(cmd_list, true);
     dispatch(cmd_list, &*f.shader->E[4], l.uav[0], groups[0], groups[1], groups[2], [&]
     {
@@ -554,10 +553,7 @@ void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)
         PIX_EVENT_CTX(cmd_list, phase_froxel_lamps);
         detach_outputs(cmd_list);
         if (begin_lamps(cmd_list, f, true))
-        {
-            gvk::UavBarrier(HW.get_context(cmd_list.context_id), nullptr);
             da_rt_air_lamps_pass(lamp_grid(l), g_frame.range, g_frame.ray, l.uav[0]);
-        }
     }
     const bool lamps = l.frame == Device.dwFrame;
     if (!froxels_ran() || (f.glow.square_magnitude() <= 0.f && f.torch <= 0.f && !lamps))
