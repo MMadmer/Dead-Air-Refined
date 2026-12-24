@@ -224,8 +224,6 @@ public:
     virtual void net_Export(NET_Packet& packet) override {} // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) override;
     virtual void net_Destroy() override;
-    virtual void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return scriptBinder.hears_farewells(); }
     virtual void save(NET_Packet& output_packet) override;
     virtual void load(IReader& input_packet);
     // Position stack
@@ -356,6 +354,7 @@ public:
     virtual void set_nonscript_usable(bool usable) override;
     virtual CScriptBinderObject* GetScriptBinderObject() override { return scriptBinder.object(); }
     virtual void SetScriptBinderObject(CScriptBinderObject* object) override { scriptBinder.set_object(object); }
+    [[nodiscard]] CScriptBinder& script_binder() { return scriptBinder; }
 
 protected:
     virtual void spawn_supplies();

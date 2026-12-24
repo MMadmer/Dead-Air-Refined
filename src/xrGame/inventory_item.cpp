@@ -245,7 +245,7 @@ bool CInventoryItem::net_Spawn(CSE_Abstract* DC)
 void CInventoryItem::net_Destroy()
 {
     if (m_pInventory)
-        m_pInventory->net_Relcase(&object());
+        m_pInventory->Forget(this);
 }
 
 void CInventoryItem::save(NET_Packet& packet)

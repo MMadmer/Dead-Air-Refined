@@ -214,9 +214,9 @@ to the entity after `alife():create` is in the object, and what the spawn repair
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
 
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
-ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
-then it is on the level, is not updated and is passed by. All of them go at once when the id of one comes back to the
-level and when the level ends.
+ones took, one at least. The scripts' binders hear of all of them in one round, then whoever watches one of them, and
+all are whole still. Until then it is on the level, is not updated and is passed by. All of them go at once when the id
+of one comes back to the level and when the level ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
 than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
@@ -328,11 +328,10 @@ knows whose it is by `SoundOwners`. **A list of what is remembered of others** (
 heard, was hit by and fears; what a mutant holds of enemies and bodies; `CAgentManager`: the enemies, the fallen and the
 grenades of a group) is a list of references: its owner takes the lost ones out at the start of a turn, before a save
 and before a script reads it (`erase_lost`), and whoever reads it in between passes over an empty one. An object goes
-only when the objects' phase ends, so nothing is lost in the middle of a turn. `IGameObject::net_Relcase` is the old
-way, a call to every listener for every destroyed object: it reaches the classes that answer `hears_farewells` and the
-script binders whose class defines it, and a class that keeps references and watches instead overrides neither. None of
-the engine's own is left there, and nothing new joins it. The binders stay: `net_Relcase` of a Lua class is a promise to
-mods. Handles are never saved.
+only when the objects' phase ends, so nothing is lost in the middle of a turn. No class of the engine hears of the
+end of an object it did not ask about. Scripts do: `net_Relcase` of a binder's Lua class is a promise to mods, called
+for every object that goes, and only the binders whose class defines it are gone through
+(`CScriptBinder::tell_of_farewells`, which the level hands to `CObjectList::o_farewell`). Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for

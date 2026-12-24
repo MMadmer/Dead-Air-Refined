@@ -1177,11 +1177,6 @@ u32 CGameObject::ef_detector_type() const
     return (u32(-1));
 }
 
-void CGameObject::net_Relcase(IGameObject* O)
-{
-    scriptBinder.net_Relcase(O);
-}
-
 LPCSTR CGameObject::visual_name(CSE_Abstract* server_entity)
 {
     const CSE_Visual* visual = smart_cast<const CSE_Visual*>(server_entity);
