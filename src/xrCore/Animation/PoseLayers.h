@@ -4,6 +4,7 @@
 #pragma once
 
 #include "xrCore/Animation/Blends.h"
+#include "xrCore/Animation/PoseStamp.h"
 #include "xrCore/xrCore.h"
 
 #include <span>
@@ -65,6 +66,8 @@ public:
             return {};
         return {m_layers.data() + m_first[bone], size_t(m_first[bone + 1] - m_first[bone])};
     }
+    // What the layers do to a pose of this moment.
+    void tell(PoseStamp& stamp) const;
 
 private:
     size_t find(LayerId id) const;

@@ -424,6 +424,14 @@ since the last pose, that one is read again: a person who stands far away is pos
 begins to run in every frame, and there is no distance or rate to set. The motions, their ends and their marks go on in
 every frame, and the game gets the exact pose whenever it asks outside the reading of the frame.
 
+**A pose nothing has changed in is not made again** (`poses::PoseStamp`, `src/xrCore/Animation/PoseStamp.h`). Everything a
+pose is made of - the shown bones, the layers, the motions with their weights and the frames they stand between - is told
+into one number, and a skeleton whose number is that of the pose it has keeps it: a weapon carried in the world, a lamp, a
+model whose motion has come to its end. Whoever changes a skeleton need not say so; `CalculateBones_Invalidate` asks for a
+pose of the same moment, or after the bones were written to directly. A skeleton that follows another one, has a body
+moving a bone of it or an update callback is posed as before: what it is made of is not its own. A cycle that nothing on
+its part hides is in the pose of the frame it begins in, with no word from whoever played it.
+
 **The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
 that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the
 motion is over, so a motion is read once for all the bones it moves. The skeleton then goes over its bones once, parents

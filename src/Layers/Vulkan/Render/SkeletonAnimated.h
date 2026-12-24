@@ -74,6 +74,7 @@ private:
 protected:
     // internal functions
     void motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places) override;
+    void tell_motions(poses::PoseStamp& stamp) const override;
 
     void IBlend_Startup();
 

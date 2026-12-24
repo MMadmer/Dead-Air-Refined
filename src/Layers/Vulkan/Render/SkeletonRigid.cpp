@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace xray::render
 {
@@ -156,8 +157,28 @@ void CKinematics::pose_settle()
     take_bounds();
 }
 
+// Everything a pose of this moment is made of. Zero when some of it is not the skeleton's own: a skeleton it follows, a
+// body, a callback.
+u64 CKinematics::pose_stamp(const u32 epoch) const
+{
+    if (m_pose_source || (Update_Callback && !m_pose_held))
+        return 0;
+    const auto moved_by_body = [](const CBoneInstance& bone) { return bone.body_moves_it(); };
+    if (std::any_of(bone_instances, bone_instances + LL_BoneCount(), moved_by_body))
+        return 0;
+    poses::PoseStamp stamp;
+    stamp.add(epoch);
+    stamp.add(m_visible_stamp);
+    stamp.add(iRoot);
+    stamp.add(m_pose_held);
+    m_layers.tell(stamp);
+    tell_motions(stamp);
+    return stamp.value();
+}
+
 // Under the lock of the pose, which its thread may take again: a callback that asks for the pose it is part of gets it
-// as far as it is made. False when there was nothing to make.
+// as far as it is made. False when there was nothing to make: the pose is of this moment, or this moment changes nothing
+// in it.
 bool CKinematics::renew_pose()
 {
     if (m_pose_in_progress || pose_is_current())
@@ -167,6 +188,14 @@ bool CKinematics::renew_pose()
     if (m_pose_source)
         m_pose_source->CalculateBones(TRUE);
     OnCalculateBones();
+    const u32 epoch = m_pose_epoch.load(std::memory_order_acquire);
+    const u64 stamp = pose_stamp(epoch), made_of = std::exchange(m_pose_stamp, stamp);
+    if (stamp && stamp == made_of)
+    {
+        m_pose_speed = 0.f;
+        m_pose_state.store(pose_state(epoch, Device.dwTimeGlobal), std::memory_order_release);
+        return false;
+    }
     if (Update_Visibility)
         Visibility_Update();
 
@@ -175,7 +204,6 @@ bool CKinematics::renew_pose()
         before[bone] = bone_instances[bone].mTransform;
     const u32 age = Device.dwTimeGlobal - u32(m_pose_state.load(std::memory_order_acquire));
 
-    const u32 epoch = m_pose_epoch.load(std::memory_order_acquire);
     place_from(iRoot);
 #ifdef DEBUG
     check_kinematics(this, dbg_name.c_str());
@@ -412,6 +440,7 @@ void CKinematics::place_from(const u16 root, const float ahead)
 void CKinematics::PlaceBones(const float ahead)
 {
     ScopeLock lock(&m_pose_lock);
+    m_pose_stamp = 0;
     place_from(m_tree->root(), ahead);
 }
 

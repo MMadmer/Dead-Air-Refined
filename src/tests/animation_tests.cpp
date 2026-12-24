@@ -1104,6 +1104,107 @@ TEST(animation, a_pose_is_made_as_often_as_it_is_seen_to_change)
     phase.release();
 }
 
+// A skeleton in which nothing moves is not posed again as time goes by, and whatever is changed in it is seen at once.
+TEST(animation, a_pose_nothing_changed_in_stands)
+{
+    if (!mount())
+        return;
+    Model weapon("dynamics\\weapons\\wpn_ak74\\wpn_ak74_hud");
+    CHECK(weapon);
+    if (!weapon)
+        return;
+    Skeleton& model = *weapon.instance;
+    const u16 root = model.LL_GetBoneRoot(), last = u16(model.LL_BoneCount() - 1);
+    const auto cycles = weapon.motions(false);
+    const auto still = std::ranges::find_if(cycles, [&](const auto& cycle) { return model.LL_MotionFrames(cycle.second) == 1; });
+    const auto moving = std::ranges::find_if(cycles, [&](const auto& cycle) { return model.LL_MotionFrames(cycle.second) > 20; });
+    CHECK(moving != cycles.end() && last != root);
+    if (moving == cycles.end() || last == root)
+        return;
+
+    // Whether the pose of the next frame is made anew: a mark on a bone does not outlive that.
+    const auto made = [&](const auto& change) {
+        model.CalculateBones(TRUE);
+        const Fmatrix place = model.LL_GetTransform(last);
+        model.LL_GetTransform(last).c.x += 100.f;
+        step_frame();
+        change();
+        model.CalculateBones(TRUE);
+        const bool marked = model.LL_GetTransform(last).c.x > place.c.x + 50.f;
+        if (marked)
+            model.LL_GetTransform(last) = place;
+        return !marked;
+    };
+    const auto nothing = [] {};
+
+    model.CalculateBones(TRUE);
+    CHECK(!made(nothing), "a model without a motion");
+    poses::LayerId layer{};
+    CHECK(made([&] { layer = model.AddLayer({.bone = root, .kind = poses::LayerKind::ModelTurn, .value = Fmatrix().rotateY(0.3f)}); }));
+    CHECK(!made(nothing), "a layer that stays as it is");
+    CHECK(!made([&] { model.SetLayer(layer, Fmatrix().rotateY(0.3f)); }), "a layer given the value it has");
+    CHECK(made([&] { model.SetLayer(layer, Fmatrix().rotateY(0.4f)); }));
+    CHECK(made([&] { model.RemoveLayer(layer); }));
+    CHECK(made([&] { model.LL_SetBoneVisible(root, TRUE, FALSE); }));
+    CHECK(!made(nothing));
+    CHECK(made([&] { model.CalculateBones_Invalidate(); }), "what the skeleton is asked to make again");
+    CHECK(made([&] {
+        model.PlaceBones();
+        model.LL_GetTransform(last).c.x += 100.f;
+    }), "bones that were put past the pose");
+    CHECK(!made(nothing));
+
+    model.PlayCycle(moving->second, FALSE);
+    CHECK(made(nothing) && made(nothing), "a motion that goes on");
+    for (u16 part = 0; part < MAX_PARTS; ++part)
+    {
+        if (const BlendRef motion = model.LL_PartBlend(part, 0))
+            motion->playing = false;
+    }
+    CHECK(!made(nothing), "a motion that waits");
+    if (still != cycles.end())
+    {
+        model.PlayCycle(still->second, FALSE);
+        CHECK(made(nothing) && !made(nothing), "%s has one frame", still->first.c_str());
+    }
+
+    // With a callback, or after a skeleton it follows, nobody can tell.
+    static int calls;
+    calls = 0;
+    model.Callback([](IKinematics*) { ++calls; }, nullptr);
+    CHECK(made(nothing) && made(nothing) && calls > 1);
+    model.Callback(nullptr, nullptr);
+}
+
+// The first moment of a motion nothing hides is in the pose of the frame it began in, though that was made already.
+TEST(animation, a_cut_is_seen_at_once)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const auto shown = [&] {
+        model.CalculateBones(TRUE);
+        std::vector<Fmatrix> all;
+        for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+            all.push_back(model.LL_GetTransform(bone));
+        return all;
+    };
+    const std::vector<Fmatrix> before = shown();
+    model.PlayCycle(pick(posed.model.motions(false), 5)[4].second, TRUE);
+    check_places(shown(), before, "a motion that comes in over another one");
+    model.PlayCycle(pick(posed.model.motions(false), 5)[0].second, FALSE);
+    const std::vector<Fmatrix> after = shown();
+    check_places(after, places(model), "a cut");
+    float moved = 0.f;
+    for (size_t bone = 0; bone < after.size(); ++bone)
+        moved = std::max(moved, apart(after[bone], before[bone]));
+    CHECK(moved > 1e-3f);
+}
+
 // A cycle takes a person over from what is shown, whatever that is, and the pose does not jump. Once it is in, it alone is
 // seen.
 TEST(animation, a_cycle_comes_in_over_what_is_shown)
