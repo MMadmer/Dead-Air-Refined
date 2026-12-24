@@ -7,7 +7,7 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | Component | Revision | Notes |
 | --- | --- | --- |
 | Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
-| litehtml | `a54eb599` (upstream `v0.10`, `9bc84b8b`) | One change on top, on the branch `dependencies/litehtml`: a table's rows and columns start with pixels, not with whole numbers. Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
+| litehtml | `c1a9da2f` (upstream `v0.10`, `9bc84b8b`) | Two changes on top, on the branch `dependencies/litehtml`: a table's rows and columns start with pixels, not with whole numbers, and its parser compiles without a warning. Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
 | LuaJIT | `64b89d7910` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). Linked into `xrEngine.exe`. |
 | Luabind | `d31d7e4` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
