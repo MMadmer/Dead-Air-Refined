@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "TextureUtils.h"
 
@@ -14,7 +16,8 @@ CRT::~CRT()
     RImplementation.Resources->_DeleteRT(this);
 }
 
-void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
+void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/,
+    const TargetPlace& place /*= {}*/)
 {
     if (pSurface)
         return;
@@ -132,7 +135,10 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
             }
         }
 
-        CHK_DX(HW.pDevice->CreateTexture2D(&desc, nullptr, &pSurface));
+        if (place.heap)
+            CHK_DX(gvk::CreateTransientTexture(place.heap, place.offset, desc, &pSurface));
+        else
+            CHK_DX(HW.pDevice->CreateTexture2D(&desc, nullptr, &pSurface));
     }
 
     if (pSurface)
@@ -301,6 +307,19 @@ void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCoun
 void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
 {
     _set(RImplementation.Resources->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));
+}
+
+void resptrcode_crt::create(const FrameMemory& memory, FrameTarget target)
+{
+    FrameShape shape;
+    TargetPlace place;
+    if (memory.place(target, shape, place))
+    {
+        _set(RImplementation.Resources->_CreateRT(frame_target_name(target), shape.width, shape.height, shape.format, 1, 1,
+            Flags32{shape.storage ? u32(CRT::CreateUAV) : 0u}, place));
+    }
+    else
+        destroy();
 }
 
 } // namespace xray::render

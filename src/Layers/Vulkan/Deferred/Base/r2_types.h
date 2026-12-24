@@ -152,6 +152,8 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 #define r2_RT_rt_gi_aux1 "$user$rt_gi_aux1"
 #define r2_RT_rt_gi_tmp "$user$rt_gi_tmp"
 #define r2_RT_rt_gi "$user$rt_gi"
+// The filters' guide (rt/rt_guide.hlsl): linear view z, view normal, foliage.
+#define r2_RT_rt_guide "$user$rt_guide"
 // The lamps' traced visibility (raytracing.md 3.12), four lamps a slice of one array.
 #define r2_RT_rt_lamps "$user$rt_lamps"
 

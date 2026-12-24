@@ -6,6 +6,7 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_bloom.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -17,22 +18,24 @@ namespace
 // The levels' shares of the halo, half the render size first: a tight core and a long tail. They sum to one, so the
 // pyramid spreads the light past the knee without adding to it.
 constexpr float kLevelWeight[da_bloom_levels] = {0.35f, 0.22f, 0.15f, 0.12f, 0.09f, 0.07f};
-
-u32 level_size(u32 size, u32 level) { return std::max(1u, (size + (2u << level) - 1) / (2u << level)); }
+constexpr FrameTarget kBloomLevels[] = {FrameTarget::Bloom0, FrameTarget::Bloom1, FrameTarget::Bloom2, FrameTarget::Bloom3,
+    FrameTarget::Bloom4, FrameTarget::Bloom5};
+constexpr FrameTarget kBloomTemps[] = {FrameTarget::BloomTemp0, FrameTarget::BloomTemp1, FrameTarget::BloomTemp2,
+    FrameTarget::BloomTemp3, FrameTarget::BloomTemp4, FrameTarget::BloomTemp5};
+static_assert(std::size(kBloomLevels) == da_bloom_levels && std::size(kBloomTemps) == da_bloom_levels);
 } // namespace
 
 void CRenderTarget::da_bloom_create()
 {
     static_assert(std::extent_v<decltype(rt_da_bloom)> == da_bloom_levels);
     static_assert(std::extent_v<decltype(s_da_bloom)> == da_bloom_shaders);
-    const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
     for (u32 i = 0; i < da_bloom_levels; ++i)
     {
-        rt_da_bloom[i].create(da_bloom_level_rt[i], level_size(w, i), level_size(h, i), gvk::FMT_A16B16G16R16F, 1);
-        rt_da_bloom_temp[i].create(da_bloom_temp_rt[i], level_size(w, i), level_size(h, i), gvk::FMT_A16B16G16R16F, 1);
+        rt_da_bloom[i].create(*frame_memory, kBloomLevels[i]);
+        rt_da_bloom_temp[i].create(*frame_memory, kBloomTemps[i]);
     }
     for (u32 i = 0; i < 2; ++i)
-        rt_da_bloom_hist[i].create(da_bloom_hist_rt[i], level_size(w, 0), level_size(h, 0), gvk::FMT_A16B16G16R16F, 1);
+        rt_da_bloom_hist[i].create(da_bloom_hist_rt[i], rt_da_bloom[0]->dwWidth, rt_da_bloom[0]->dwHeight, rt_da_bloom[0]->fmt, 1);
     for (u32 i = 0; i < da_bloom_shaders; ++i)
     {
         CBlender_da_bloom blender(i * 6);

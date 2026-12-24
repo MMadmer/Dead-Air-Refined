@@ -274,7 +274,8 @@ The render code around the upscale slot (sections 5.1-5.6) is the same for the t
   resets it to the display size only when the display size changes.
 - Render-size targets: G-buffer (`rt_Position`, `rt_Color`, `rt_Accumulator`, `rt_Generic_2`), scene depth
   (`rt_Render_Depth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
-  targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`.
+  targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`. Those that hold
+  something for a part of the frame only lie over one another (section 13).
 - Display-size targets: `rt_Base` (back buffer; with an HDR output a target of its own, and `rt_Output` the back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
   output `rt_PostDisplay` for the post-process pass when upscaling or with an HDR output, `rt_ui` (PDA canvas), screenshots.
 
@@ -370,7 +371,7 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__gpu_log` | runtime integer | 0..100000 | no | every N frames the `[gpu]` lines (section 6.3) |
 | `r__texload_stats` | call | - | no | the texture loading numbers (section 14) |
 | `r__gpu_capture` | call | - | no | a RenderDoc capture of the next frame |
-| `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
+| `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, the places of the frame's targets, and the textures loaded for drawing that no pass drew (section 13) |
 
 Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen`, `r__hdr_output` or `r__upscale_sharpness` applies
 without a restart (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
@@ -751,11 +752,28 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   copy made again for the season, TREES.md). A video, a GIF or a sequence reloads at once, as before.
 - **The snow's level fields, shells and ground window** (SNOW.md) are made by a thread of their own when the season brings
   snow and given back a minute after it melts: before the onset the level holds none of their some 120 MB.
+- **The targets of a part of the frame share their memory** (`Render/FrameTargets.cpp`, `Render/FrameMemory.cpp`). A
+  table names them with their format and size, the passes of the frame in their order, and which pass makes or needs
+  which target. The life of a target follows from the table: from a pass that makes its contents to the last one that
+  needs them. The renderer lays targets whose lives never meet over one another in heaps of 256 MB at most
+  (`plan_frame_memory`) and makes each in its place (`ref_rt::create(memory, target)`); which of them holds the bytes
+  follows from their use (section 2, "Memory shared by turns").
+  - A new target of a frame is a line of the table and its uses; a pass that comes to read a target earlier or later than
+    the table says is a change of its uses. Of a target read outside its life the shader gets zeros, and the log says
+    `is read after another target took the memory they share`.
+  - What the next frame reads is not in the table and keeps memory of its own: the histories, the exposure, the motion
+    vectors, the G-buffer's position, the depth, the shadow maps, the traced light's world cache, the targets of the swap
+    chain and of the interface.
+  - A pass the options switch on and off counts as one that runs; an upscaler, an HDR output and the traced effects are what
+    the renderer is made with.
+  - The plan of all targets in the table, against a memory of its own for each: 114 MB against 328 at 1707x960 upscaled
+    to 2560x1440 with every traced effect, 250 against 639 at 2560x1440 with them, 95 against 211 at 1920x1080 without.
+    The log states the renderer's own at its start (`* [targets]`), `r__vram_census` every target with its place and its passes.
 - **What does not need its memory gives it back or never takes it**:
   - the traced lamps' visibility is two bits a lamp in one texel (raytracing.md 3.12): 30 MB at 2560x1440 instead of 120;
-  - the screen-space reflections' targets go after 60 frames in which the traced reflections answered, and come back
-    the frame they are wanted (some 130 MB at 1440p);
-  - SMAA's, the motion blur's and the fluid volumes' targets are made the first frame that draws them;
+  - the screen-space reflections' scene and history go after 60 frames in which the traced reflections answered, and come
+    back the frame they are wanted (some 90 MB at 1440p);
+  - the fluid volumes' targets are made the first frame that draws them;
   - the shrubs' GPU cut takes the room its lists need (SHRUBS.md), not the 64 MB of the most a frame may ask;
   - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
   - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free
