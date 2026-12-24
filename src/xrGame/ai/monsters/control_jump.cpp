@@ -51,7 +51,7 @@ void CControlJump::load(LPCSTR section)
 
 bool CControlJump::check_start_conditions()
 {
-    if (is_active())
+    if (!m_data.state_glide.motion.valid() || is_active())
         return false;
     if (m_man->is_captured_pure())
         return false;

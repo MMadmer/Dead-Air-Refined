@@ -4,7 +4,8 @@
 // da_rain_sheet.h. A class of what falls is thousands of numbers in 32 buckets, a bucket a speed and a share of the
 // wind. A number stands in a window of the air round the camera and falls through it over and over: r3\da_rain_sheet.cs
 // works its place out from the way its bucket has gone, so nothing is kept a drop, nothing is born by a ray, and the
-// whole sheet turns with the wind at once.
+// whole sheet turns with the wind at once. It leaves plain vertices, which the scripts effects\rain, effects\rain_flake and
+// effects\rain_splash draw, the game's own or a mod's.
 #include "stdafx.h"
 #include "da_rain_sheet.h"
 #include "da_veg_internal.h"
@@ -43,7 +44,18 @@ enum FallDraw : u32
     drawCrowns,
     drawCount
 };
-constexpr u32 kSheetQuads = 16384, kSheetCrowns = 4096; // rows of a section: what the view can hold of the fullest sheet
+// What each of them is drawn with, the texture it is given: scripts, for a mod to bring its own (MODDING.md, "Mod shaders on
+// the Vulkan renderer"). Their vertices are FVF::LIT, whatever shader reads them.
+struct FallShader
+{
+    pcstr script, texture;
+};
+constexpr FallShader kFallShaders[drawCount] = {
+    {"effects" DELIMITER "rain", "fx" DELIMITER "fx_rain"},
+    {"effects" DELIMITER "rain_flake", "fx" DELIMITER "fx_rain"},
+    {"effects" DELIMITER "rain_splash", "fx" DELIMITER "fx_rainsplash1"},
+};
+constexpr u32 kSheetQuads = 16384, kSheetCrowns = 4096; // shapes of a section: what the view can hold of the fullest sheet
 
 // A class's window round the eye, and how many metres of it a number of the class holds on the average: from where it
 // was born down to the ground under the player's feet.
@@ -86,12 +98,11 @@ static_assert(sizeof(FallBucket) == 32);
 
 struct RainSheet
 {
-    ref_shader compute, draws;
-    da_veg::GpuBuffer buckets, rows, args, mesh;
+    ref_shader compute, draws[drawCount];
+    da_veg::GpuBuffer buckets, vertices, args, mesh;
     gvk::Buffer* indices{};
-    u32 mesh_indices{};
-    // The backend wants a geometry; the vertex shaders read none of its stream.
-    VertexStagingBuffer stub_vb;
+    u32 mesh_vertices{}, mesh_indices{};
+    // A geometry's indices are of 16 bits: the sheet's own, of 32, are bound over these.
     IndexStagingBuffer stub_ib;
     ref_geom geom;
     bool made{};
@@ -122,48 +133,6 @@ public:
         C.r_dx11Texture("s_water_class", "$user$water_class");
         C.r_dx11Texture("s_wind_air", "$user$wind_air");
         C.r_dx11Sampler("smp_linear");
-        C.r_End();
-    }
-};
-
-class CBlender_da_rain_draw : public IBlender
-{
-public:
-    LPCSTR getComment() override { return "INTERNAL: what falls"; }
-    BOOL canBeDetailed() override { return FALSE; }
-    BOOL canBeLMAPped() override { return FALSE; }
-    void Compile(CBlender_Compile& C) override
-    {
-        IBlender::Compile(C);
-        switch (C.iElement)
-        {
-        case drawStreaks:
-            C.r_Pass("da_rain", "da_rain", FALSE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA);
-            C.r_dx11Texture("s_base", "fx" DELIMITER "fx_rain");
-            C.r_dx11Sampler("smp_base");
-            break;
-        case drawFlakes:
-            C.r_Pass("da_rain_flake", "da_rain_flake", FALSE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA);
-            break;
-        case drawCrowns:
-            C.r_Pass("da_rain_splash", "da_rain_splash", FALSE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA);
-            C.r_dx11Texture("s_base", "fx" DELIMITER "fx_rainsplash1");
-            C.r_dx11Sampler("smp_base");
-            break;
-        default: return;
-        }
-        C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        // The soft fade's depth.
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Sampler("smp_nofilter");
-        // The light of the vertex shaders (r3\da_particle_light.h).
-        C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
-        C.r_dx11Texture("s_da_lights", "$user$da_lights");
-        C.r_dx11Texture("s_da_light_grid", "$user$da_light_grid");
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("env_s0", r2_T_envs0);
-        C.r_dx11Texture("env_s1", r2_T_envs1);
-        C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
     }
 };
@@ -274,13 +243,17 @@ FallAmount amount_falling(float crown_life)
 bool make_sheet_buffers(RainSheet& s)
 {
     const CrownMesh crown = read_crown();
+    s.mesh_vertices = u32(crown.vertices.size()) / 20;
     s.mesh_indices = u32(crown.indices.size());
+    // The quads of a section, then the crowns of theirs: an indirect draw brings its section's first vertex.
     xr_vector<u32> indices;
-    indices.reserve(kSheetQuads * 6 + s.mesh_indices);
+    indices.reserve(kSheetQuads * 6 + kSheetCrowns * s.mesh_indices);
     for (u32 i = 0; i < kSheetQuads; ++i)
         for (const u32 corner : {0u, 1u, 2u, 3u, 2u, 1u})
             indices.push_back(i * 4 + corner);
-    indices.insert(indices.end(), crown.indices.begin(), crown.indices.end());
+    for (u32 i = 0; i < kSheetCrowns; ++i)
+        for (const u16 index : crown.indices)
+            indices.push_back(i * s.mesh_vertices + index);
 
     gvk::BufferDesc desc{};
     desc.ByteWidth = u32(indices.size() * sizeof(u32));
@@ -291,8 +264,9 @@ bool make_sheet_buffers(RainSheet& s)
     if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &data, &s.indices)))
         return false;
     s.indices->SetDebugName("rain sheet indices");
+    const u32 vertices = drawCrowns * kSheetQuads * 4 + kSheetCrowns * s.mesh_vertices;
     return da_veg::make_buffer(s.buckets, fallClasses * kFallBuckets * sizeof(FallBucket), nullptr, false, true, 0, "rain sheet buckets") &&
-        da_veg::make_buffer(s.rows, (drawCrowns * kSheetQuads + kSheetCrowns) * 32, nullptr, true, true, 0, "rain sheet rows") &&
+        da_veg::make_buffer(s.vertices, vertices * sizeof(FVF::LIT), nullptr, true, false, 0, "rain sheet vertices", gvk::BIND_VERTEX_BUFFER) &&
         da_veg::make_buffer(s.args, drawCount * 20, nullptr, true, false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, "rain sheet draws") &&
         da_veg::make_buffer(s.mesh, u32(crown.vertices.size()), crown.vertices.data(), false, true, 0, "rain crown");
 }
@@ -304,20 +278,21 @@ void da_rain_sheet_create()
     if (s.made)
         return;
     static CBlender_da_rain_compute compute;
-    static CBlender_da_rain_draw draws;
     s.compute.create(&compute, "r2" DELIMITER "da_rain_sheet");
-    s.draws.create(&draws, "r2" DELIMITER "da_rain");
-    static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
-    constexpr u32 stub_bytes = kSheetQuads * 4 * sizeof(float);
-    s.stub_vb.Create(stub_bytes);
-    memset(s.stub_vb.Map(), 0, stub_bytes);
-    s.stub_vb.Unmap(true);
-    s.stub_ib.Create(16);
-    memset(s.stub_ib.Map(), 0, 16);
-    s.stub_ib.Unmap(true);
-    s.geom.create(decl, s.stub_vb, s.stub_ib);
-    s.made = s.compute->E[0] && s.draws->E[drawStreaks] && s.draws->E[drawFlakes] && s.draws->E[drawCrowns] && make_sheet_buffers(s);
-    if (!s.made)
+    s.made = s.compute->E[0] && make_sheet_buffers(s);
+    for (u32 d = 0; d < drawCount && s.made; ++d)
+    {
+        s.draws[d].create(kFallShaders[d].script, kFallShaders[d].texture);
+        s.made = s.draws[d] && s.draws[d]->E[0];
+    }
+    if (s.made)
+    {
+        s.stub_ib.Create(16);
+        memset(s.stub_ib.Map(), 0, 16);
+        s.stub_ib.Unmap(true);
+        s.geom.create(FVF::F_LIT, s.vertices.buf, s.stub_ib);
+    }
+    else
     {
         Msg("! [rain] the sheet could not be made: neither rain nor snow is drawn");
         da_rain_sheet_destroy();
@@ -329,13 +304,13 @@ void da_rain_sheet_destroy()
     RainSheet& s = g_sheet;
     s.made = false;
     s.compute.destroy();
-    s.draws.destroy();
+    for (ref_shader& draw : s.draws)
+        draw.destroy();
     s.geom.destroy();
-    s.stub_vb.Release();
     s.stub_ib.Release();
     _RELEASE(s.indices);
     s.buckets.release();
-    s.rows.release();
+    s.vertices.release();
     s.args.release();
     s.mesh.release();
 }
@@ -358,7 +333,7 @@ void da_rain_sheet_run(CBackend& cmd)
     const float dt = std::max(Device.fTimeDelta, 0.f), R = ps_r__rain_radius;
     const float crown_life = clampr(ps_r__rain_splash_time, kCrownMin, kCrownMax);
     const float side[fallClasses] = {2.f * R, 2.f * R * kFlakeReach, 2.f * R, 2.f * R};
-    const FallAmount amount = amount_falling(crown_life);
+    const FallAmount amount = amount_falling(s.mesh_indices ? crown_life : 0.f); // (an empty mesh has no crowns)
 
     // The whole sheet leans by the weather's wind at the eye: the gusts are tens of metres wide and the sheet is thirty.
     // What a local source does is the affair of the drops in its reach (da_wind_air.h).
@@ -384,7 +359,8 @@ void da_rain_sheet_run(CBackend& cmd)
         }
 
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const u32 args[drawCount][5] = {{0, 1, 0, 0, 0}, {0, 1, 0, 0, 0}, {s.mesh_indices, 0, kSheetQuads * 6, 0, 0}};
+    // Indices, instances, the first index, the vertex it counts from, the first instance.
+    const u32 args[drawCount][5] = {{0, 1, 0, 0, 0}, {0, 1, 0, kSheetQuads * 4, 0}, {0, 1, kSheetQuads * 6, kSheetQuads * 8, 0}};
     const gvk::Box abox{0, 0, 0, sizeof(args), 1, 1}, bbox{0, 0, 0, sizeof(buckets), 1, 1};
     ctx->UpdateSubresource(s.args.buf, 0, &abox, args, 0, 0);
     ctx->UpdateSubresource(s.buckets.buf, 0, &bbox, buckets, 0, 0);
@@ -407,11 +383,22 @@ void da_rain_sheet_run(CBackend& cmd)
         else
             cmd.set_ca("da_rs_planes", i, 0.f, 0.f, 0.f, -1e30f);
     }
+    const Fvector &right = Device.vCameraRight, &top = Device.vCameraTop;
+    cmd.set_c("da_rs_right", right.x, right.y, right.z, ps_r__rain_width);
+    cmd.set_c("da_rs_top", top.x, top.y, top.z, 0.f);
+    cmd.set_c("da_rs_crown", float(s.mesh_vertices), float(s.mesh_indices), 0.f, 0.f);
+    // The weathers paint the drops a dark grey-brown, and real rain catches the sky: it reads lighter than what is
+    // behind it, and a flake lighter still. A crown lies in the shade of the wet ground and has a brightness of its own.
+    const Fvector3& tint = env::frame().weather.rain_color;
+    const float bright[drawCount] = {ps_r__rain_bright, ps_r__rain_bright * 1.15f, ps_r__rain_splash_bright};
+    for (u32 d = 0; d < drawCount; ++d)
+        cmd.set_ca("da_rs_tint", d, tint.x * bright[d], tint.y * bright[d], tint.z * bright[d], 0.f);
     const float texels = float(RImplementation.o.rain_smapsize);
     cmd.set_c("da_rs_map", square.middle.x, square.middle.z, 0.5f / square.half, square.middle.y + render_rain::above);
     cmd.set_c("da_rs_map2", texels, render_rain::depth, 2.f * square.half / texels, 0.f);
     cmd.set_Resource(gvk::Stage::CS, 0, s.buckets.srv);
-    gvk::UnorderedAccessView *uavs[2]{s.args.uav, s.rows.uav}, *none[2]{};
+    cmd.set_Resource(gvk::Stage::CS, 1, s.mesh.srv);
+    gvk::UnorderedAccessView *uavs[2]{s.args.uav, s.vertices.uav}, *none[2]{};
     const UINT initial[2]{~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute((amount.first[fallCrown] + 63) / 64, 1, 1);
@@ -425,27 +412,15 @@ void da_rain_sheet_draw(CBackend& cmd)
     if (!s.made || s.frame != Device.dwFrame)
         return;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const Fvector3& tint = env::frame().weather.rain_color;
-    // The weathers paint the drops a dark grey-brown, and real rain catches the sky: it reads lighter than what is
-    // behind it, and a flake lighter still. A crown lies in the shade of the wet ground and has a brightness of its own.
-    const float bright[drawCount] = {ps_r__rain_bright, ps_r__rain_bright * 1.15f, ps_r__rain_splash_bright};
     cmd.set_xform_world(Fidentity);
     for (u32 d = 0; d < drawCount; ++d)
     {
-        cmd.set_Element(s.draws->E[d]);
-        cmd.set_c("da_rs_draw", float(d * kSheetQuads), ps_r__rain_width, 0.f, 0.f);
-        cmd.set_c("da_rs_tint", std::min(tint.x * bright[d], 1.f), std::min(tint.y * bright[d], 1.f), std::min(tint.z * bright[d], 1.f), 0.f);
-        if (d == drawFlakes)
-        {
-            cmd.set_c("da_rs_right", Device.vCameraRight.x, Device.vCameraRight.y, Device.vCameraRight.z, 0.f);
-            cmd.set_c("da_rs_top", Device.vCameraTop.x, Device.vCameraTop.y, Device.vCameraTop.z, 0.f);
-        }
-        cmd.set_Resource(gvk::Stage::VS, 0, s.rows.srv);
-        if (d == drawCrowns)
-            cmd.set_Resource(gvk::Stage::VS, 1, s.mesh.srv);
+        cmd.set_Shader(s.draws[d]);
+        cmd.set_CullMode(CULL_NONE);
         cmd.set_Geometry(s.geom);
         ctx->IASetIndexBuffer(s.indices, gvk::FORMAT_R32_UINT, 0);
         cmd.RenderIndirect(s.args.buf, d * 20, 1);
     }
+    cmd.set_CullMode(CULL_CCW);
 }
 } // namespace xray::render

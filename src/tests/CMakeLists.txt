@@ -44,12 +44,14 @@ else()
         mover_tests.cpp
         net_tests.cpp
         packet_tests.cpp
+        protect_tests.cpp
         random_tests.cpp
         readers_tests.cpp
         rules_tests.cpp
         sampler_tests.cpp
         scratch_tests.cpp
         spatial_tests.cpp
+        staging_tests.cpp
         strings_tests.cpp
         video_tests.cpp
         volume_tests.cpp
@@ -63,8 +65,8 @@ target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})
 if (WIN32)
-    # The crash suite opens the reports.
-    target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC)
+    # The crash suite opens the reports, the film suite makes a Theora film.
+    target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC Ogg::Ogg Theora::Theora)
 endif()
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
 

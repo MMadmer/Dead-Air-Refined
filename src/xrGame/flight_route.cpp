@@ -36,6 +36,7 @@ void CFlightRoute::fly(
         give_up();
         m_pursuit.ends();
         m_line.clear();
+        m_nowhere = false;
         return;
     }
 
@@ -43,7 +44,11 @@ void CFlightRoute::fly(
     const u32 now = Device.dwTimeGlobal;
     switch (m_pursuit.look(*this, place.position, *goal, m_space->voxel(), now, [] { return false; }))
     {
-    case Nav::Pursuit::Look::Anew: m_line.clear(); break; // straight, until the way there is known
+    case Nav::Pursuit::Look::Anew:
+        // Straight, until the way there is known.
+        m_line.clear();
+        m_nowhere = false;
+        break;
     case Nav::Pursuit::Look::Again: break;
     default: return;
     }
@@ -63,6 +68,7 @@ void CFlightRoute::land()
     m_space = nullptr;
     m_pursuit.ends();
     m_line.clear();
+    m_nowhere = false;
 }
 
 Nav::Aim CFlightRoute::aim(const Place& place, const Fvector& goal, const float ahead)
@@ -147,6 +153,7 @@ Nav::Outcome CFlightRoute::solve(const bool begins)
 
 void CFlightRoute::answer(const Nav::Outcome outcome)
 {
+    m_nowhere = outcome == Nav::Outcome::NoWay;
     if (m_kept)
         return;
     m_line.clear();

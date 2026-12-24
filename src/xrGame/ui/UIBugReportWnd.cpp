@@ -180,7 +180,7 @@ void CUIBugReportWnd::Update()
         if (CrashReporter::GetSession() == CrashReporter::Session::Written)
             Send(CrashReporter::LatestReportPath());
         else
-            ShowResult(false, "Diagnostic report creation failed");
+            ShowResult(BugReportService::Failure::Dump);
     }
 
     const BugReportService::State state = BugReportService::GetState();
@@ -198,13 +198,12 @@ void CUIBugReportWnd::Update()
         BugReportService::Reset();
         AcknowledgeCrashReport();
         HideDialog();
-        ShowResult(true);
+        ShowResult(BugReportService::Failure::None);
     }
     else if (state == BugReportService::State::Failed)
     {
-        const xr_string detail = BugReportService::Message();
         BugReportService::Reset();
-        ShowResult(false, detail.c_str());
+        ShowResult(BugReportService::GetFailure());
     }
 }
 
@@ -236,13 +235,12 @@ void CUIBugReportWnd::OnSubmit(CUIWindow*, void*)
     else if (CrashReporter::GetSession() == CrashReporter::Session::Writing || CrashReporter::BeginSession())
         m_collecting = true;
     else
-        ShowResult(false, "Diagnostic report creation failed");
+        ShowResult(BugReportService::Failure::Dump);
 }
 
 void CUIBugReportWnd::Send(pcstr attachment)
 {
-    if (!BugReportService::Submit(m_title->GetText(), m_description->GetText(), attachment))
-        ShowResult(false, "The upload could not be started");
+    BugReportService::Submit(m_title->GetText(), m_description->GetText(), attachment);
 }
 
 bool CUIBugReportWnd::IsBusy() const
@@ -282,19 +280,21 @@ void CUIBugReportWnd::OnMessageOk(CUIWindow*, void*)
     m_closeAfterMessage = false;
 }
 
-void CUIBugReportWnd::ShowResult(bool success, pcstr detail)
+void CUIBugReportWnd::ShowResult(BugReportService::Failure failure)
 {
-    m_closeAfterMessage = success;
+    m_closeAfterMessage = failure == BugReportService::Failure::None;
     if (!m_messageBox->InitMessageBox("message_box_sys_ok") && !m_messageBox->InitMessageBox("message_box_ok"))
         return;
 
-    xr_string text = StringTable().translate(success ? "st_bug_report_success" : "st_bug_report_failed").c_str();
-    if (!success && detail && *detail)
+    if (m_closeAfterMessage)
+        m_messageBox->SetText(StringTable().translate("st_bug_report_success").c_str());
+    else
     {
-        text.append("\n");
-        text.append(detail);
+        string512 text{};
+        xr_sprintf(text, StringTable().translate("st_bug_report_failed").c_str(),
+            StringTable().translate(BugReportService::Advice(failure)).c_str());
+        m_messageBox->SetText(text);
     }
-    m_messageBox->SetText(text.c_str());
     m_messageBox->ShowDialog(true);
 }
 

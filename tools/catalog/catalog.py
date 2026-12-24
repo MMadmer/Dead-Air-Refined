@@ -104,7 +104,7 @@ MAGICS = [
 TAGS = ["story", "quests", "gameplay", "weapons", "equipment", "npcs", "mutants", "locations", "graphics", "audio",
         "interface", "fixes"]
 # a module id; a release asset name cannot start with a dot, so neither can an id the catalog lists
-ID_RE = re.compile(r"^[a-z0-9_-][a-z0-9_.-]{0,63}$")
+ID_RE = re.compile(r"^[a-z0-9_-](?:[a-z0-9_.-]{0,62}[a-z0-9_-])?$")
 REPO_RE = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 LOGIN_RE = re.compile(r"^[A-Za-z0-9-]{1,39}(\[bot\])?$")
 VERSION_TEXT = re.compile(r"^(\*|[0-9][0-9A-Za-z.+-]{0,31})$")
@@ -422,7 +422,7 @@ class Submission:
         out = []
         expected = os.path.splitext(os.path.basename(self.path))[0]
         if not ID_RE.match(self.id):
-            out.append("id is not a module id (a-z 0-9 _ . -, not starting with a dot)")
+            out.append("id is not a module id (a-z 0-9 _ . -, neither starting nor ending with a dot)")
         elif self.id != expected:
             out.append("id %s does not match the file name %s.ltx" % (self.id, expected))
         if not REPO_RE.match(self.github):
@@ -2186,6 +2186,7 @@ def cmd_selftest(_args):
     assert not any("io.popen" in t for _, t in levels) and not any(":4" in t for _, t in levels), levels
     assert version_tuple("1.0") == (1, 0, 0, 0) and version_tuple("0.9.9") < (1, 0, 0, 0)
     assert ID_RE.match("darf-overnight-delivery") and not ID_RE.match(".hidden") and not ID_RE.match("A")
+    assert ID_RE.match("a") and ID_RE.match("a" * 64) and not ID_RE.match("a" * 65) and not ID_RE.match("ends.")
     for good in ("https://ap-pro.ru/stuff/zov_pripjati/overnight-delivery-r600/", "https://www.moddb.com/mods/dead-air",
                  "https://ap-pro.ru/forums/topic/15259-konkurs-kvestov-2026/"):
         assert any(p.match(good) for p in WEBSITE_RE), good

@@ -54,7 +54,8 @@ enum class Fetch : std::uint8_t
 {
     Ok,
     NotFound,
-    Failed
+    Refused, // the server answers, and not with this text
+    Failed   // the connection brings nothing
 };
 
 // A small text, whole. `error` says why there is none.

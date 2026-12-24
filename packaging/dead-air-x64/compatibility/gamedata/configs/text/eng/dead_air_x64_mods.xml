@@ -235,7 +235,7 @@
         <text>A newer game version is required to update</text>
     </string>
     <string id="st_mods_status_refused">
-        <text>The Mod Browser refused this release: %s</text>
+        <text>The Mod Browser refused this release. %s</text>
     </string>
     <string id="st_mods_status_check_failed">
         <text>Update check failed</text>
@@ -256,7 +256,43 @@
         <text>Version %s will be installed at the next game start</text>
     </string>
     <string id="st_mods_status_failed">
-        <text>Download failed: %s</text>
+        <text>Download failed. %s</text>
+    </string>
+    <string id="st_mods_fail_network">
+        <text>No connection to the server. Check the internet connection and try again.</text>
+    </string>
+    <string id="st_mods_fail_server">
+        <text>The server does not provide this release now. Try again later.</text>
+    </string>
+    <string id="st_mods_fail_space">
+        <text>Not enough free disk space. Free some up and try again.</text>
+    </string>
+    <string id="st_mods_fail_disk">
+        <text>The game folder cannot be written to. Check access to it and try again.</text>
+    </string>
+    <string id="st_mods_fail_damaged">
+        <text>The release is damaged. Try again later or wait for a new version.</text>
+    </string>
+    <string id="st_mods_fail_rules">
+        <text>Wait for a new version from the author.</text>
+    </string>
+    <string id="st_mods_fail_unlisted">
+        <text>The browser does not offer the mod. See its author's page.</text>
+    </string>
+    <string id="st_mods_fail_moved">
+        <text>The mod has a new address. Remove it and install it from the browser again.</text>
+    </string>
+    <string id="st_mods_fail_flagged">
+        <text>Antivirus engines flagged its files. Wait for a new version.</text>
+    </string>
+    <string id="st_mods_fail_present">
+        <text>It is already installed or being installed.</text>
+    </string>
+    <string id="st_mods_fail_taken">
+        <text>Another mod with the same id is installed. Remove it first.</text>
+    </string>
+    <string id="st_mods_fail_unexpected">
+        <text>An unexpected error occurred. Try again or send a bug report.</text>
     </string>
     <string id="st_mods_status_removal">
         <text>Will be removed at the next game start</text>
@@ -376,7 +412,7 @@
         <text>Version %s, about %s to download. The mod is installed at the next game start.</text>
     </string>
     <string id="st_mods_install_refused">
-        <text>The mod cannot be installed: %s</text>
+        <text>The mod cannot be installed. %s</text>
     </string>
     <string id="st_mods_update_caption">
         <text>Update %s?</text>
@@ -418,7 +454,13 @@
         <text>Checking a mod yourself needs a free VirusTotal API key: sign up at virustotal.com and copy the key from your profile. It is kept in the Windows Credential Manager and used for nothing else.</text>
     </string>
     <string id="st_mods_vt_key_refused">
-        <text>The key was not saved: %s</text>
+        <text>The key was not saved. %s</text>
+    </string>
+    <string id="st_mods_vt_key_malformed">
+        <text>A key is 64 characters long: digits and letters from a to f. Copy it from your VirusTotal profile.</text>
+    </string>
+    <string id="st_mods_vt_key_not_stored">
+        <text>The system's key storage did not accept it. Restart the game and try again.</text>
     </string>
     <string id="st_mods_restart_caption">
         <text>Updates are ready</text>
@@ -451,7 +493,28 @@
         <text>Sending...</text>
     </string>
     <string id="st_mods_review_failed">
-        <text>The review was not sent: %s</text>
+        <text>The review was not sent. %s</text>
+    </string>
+    <string id="st_mods_review_fail_closed">
+        <text>The browser takes no reviews of this mod.</text>
+    </string>
+    <string id="st_mods_review_fail_draft">
+        <text>Set a rating and write 30 to 2000 characters.</text>
+    </string>
+    <string id="st_mods_review_fail_busy">
+        <text>Wait until the previous one is sent.</text>
+    </string>
+    <string id="st_mods_review_fail_identity">
+        <text>The system gave no key to sign it. Restart the game.</text>
+    </string>
+    <string id="st_mods_review_fail_network">
+        <text>Check the internet connection and try again.</text>
+    </string>
+    <string id="st_mods_review_fail_server">
+        <text>The server did not accept it. Try again later.</text>
+    </string>
+    <string id="st_mods_review_fail_unexpected">
+        <text>Try again or send a bug report.</text>
     </string>
     <string id="st_mods_review_sent_caption">
         <text>Thank you</text>

@@ -61,6 +61,8 @@ public:
     u32 SampledImage(pcstr sampler, pcstr image, shared_str texture);
 
     CSimulator& R() { return RS; }
+    // Whether the pass's pixel shader is made for the scene's light (SPS::states_light).
+    bool states_light() const { return !program.ps || program.ps->states_light; }
     void SetParams(int iPriority, bool bStrictB2F);
     void SetMapping();
 
@@ -128,8 +130,6 @@ public:
     {
         return r_dx11Texture(ResourceName, texture.c_str());
     };
-    // A picture of the scene: a pixel shader that expects a display's colour gets the shown one (SceneOutput.h, Picture).
-    void r_SceneTexture(LPCSTR ResourceName, LPCSTR texture);
     u32 r_dx11Sampler(LPCSTR ResourceName);
 
     u32 r_Sampler(LPCSTR name, LPCSTR texture, u32 address = gvk::TADDRESS_WRAP,

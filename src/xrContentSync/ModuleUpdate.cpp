@@ -10,6 +10,22 @@
 namespace
 {
 std::filesystem::path path_of(const std::string& utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
+
+ModuleUpdate::Result result_of(Net::Outcome fetched)
+{
+    using Result = ModuleUpdate::Result;
+    switch (fetched)
+    {
+    case Net::Outcome::Done: return Result::Done;
+    case Net::Outcome::NoRanges:
+    case Net::Outcome::NotFound:
+    case Net::Outcome::Refused: return Result::Server;
+    case Net::Outcome::Rejected: return Result::Disk;
+    case Net::Outcome::Failed: return Result::Network;
+    case Net::Outcome::Cancelled: return Result::Cancelled;
+    }
+    return Result::Network;
+}
 } // namespace
 
 ModuleUpdate::ModuleUpdate(Release release, std::filesystem::path installed, std::filesystem::path payload,
@@ -110,12 +126,12 @@ bool ModuleUpdate::Link(const std::filesystem::path& source, const std::string& 
     return std::filesystem::copy_file(source, target, error);
 }
 
-bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
+ModuleUpdate::Result ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
 {
     if (!HashInstalled(progress, cancel))
     {
         error = "cancelled";
-        return false;
+        return Result::Cancelled;
     }
 
     std::unordered_map<std::string, const File*> wanted;
@@ -126,7 +142,7 @@ bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::stop_token
             if (!Link(here->second, file.path))
             {
                 error = "could not carry an installed file over";
-                return false;
+                return Result::Disk;
             }
             ++m_reused;
             continue;
@@ -140,18 +156,18 @@ bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::stop_token
         Want(file);
     }
     if (m_wanted.empty())
-        return true;
+        return Result::Done;
     m_files.ReadPack(m_release.pack, m_release.elsewhere, cancel);
     m_files.Choose(cancel);
     if (cancel.stop_requested())
     {
         error = "cancelled";
-        return false;
+        return Result::Cancelled;
     }
-    return true;
+    return Result::Done;
 }
 
-bool ModuleUpdate::Write(std::size_t index, std::string& error)
+ModuleUpdate::Result ModuleUpdate::Write(std::size_t index, std::string& error)
 {
     const File& file = *m_wanted[index];
     const UpdateFiles::File& way = m_files.Files()[index];
@@ -167,44 +183,46 @@ bool ModuleUpdate::Write(std::size_t index, std::string& error)
         UpdateFiles::ReadRecord(*way.archive, file.record, file.deflated, file.size, file.sha256, {}, sink) :
         m_files.Make(way, sink, error);
     output.close();
-    if (made && !output.fail())
-        return true;
-    if (output.fail())
+    const bool written = !output.fail();
+    if (made && written)
+        return Result::Done;
+    if (!written)
         error = "could not write a module file";
     else if (error.empty())
         error = "a file does not match the index: " + file.path;
     std::filesystem::remove(target, ignored);
-    return false;
+    return written ? Result::Damaged : Result::Disk;
 }
 
-bool ModuleUpdate::Build(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
+ModuleUpdate::Result ModuleUpdate::Build(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
 {
-    if (!m_files.Fetch(m_files.Files(), progress, cancel, error))
-        return false;
+    if (const Net::Outcome fetched = m_files.Fetch(m_files.Files(), progress, cancel, error); fetched != Net::Outcome::Done)
+        return result_of(fetched);
     for (std::size_t index = 0; index != m_wanted.size(); ++index)
     {
-        for (unsigned attempt = 0; !Write(index, error); ++attempt)
+        for (unsigned attempt = 0;; ++attempt)
         {
+            const Result made = Write(index, error);
             if (cancel.stop_requested())
             {
                 error = "cancelled";
-                return false;
+                return Result::Cancelled;
             }
+            if (made == Result::Done)
+                break;
+            // What is fetched once more helps against wrong bytes, not against a folder that takes none.
             UpdateFiles::File& file = m_files.Files()[index];
-            if ((attempt && file.how == UpdateFiles::File::How::Record) || !m_files.FetchAgain(file, attempt != 0, progress, cancel, error))
-                return false;
-        }
-        if (cancel.stop_requested())
-        {
-            error = "cancelled";
-            return false;
+            if (made == Result::Disk || (attempt && file.how == UpdateFiles::File::How::Record))
+                return made;
+            if (const Net::Outcome fetched = m_files.FetchAgain(file, attempt != 0, progress, cancel, error); fetched != Net::Outcome::Done)
+                return result_of(fetched);
         }
     }
     for (const auto& [file, same] : m_repeats)
         if (!Link(m_payload / path_of(same->path), file->path))
         {
             error = "could not write a module file";
-            return false;
+            return Result::Disk;
         }
-    return true;
+    return Result::Done;
 }

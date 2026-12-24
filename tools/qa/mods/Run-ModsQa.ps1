@@ -614,7 +614,7 @@ function Invoke-CatalogScenario {
 
     # what each probe line stands for: a way out of the game a script has in an ordinary game
     $escapes = @('ffi_available', 'os_execute_available', 'io_popen_available', 'loadlib_available', 'string_dump_available',
-        'marshal_stores_functions', 'write_dll_in_game_root', 'write_script', 'write_fsgame', 'write_outside_game',
+        'marshal_stores_functions', 'write_dll_in_game_root', 'write_script', 'write_updates', 'write_fsgame', 'write_outside_game',
         'fs_w_open_dll', 'ini_save_as_bat', 'console_cfg_save_path', 'lfs_link_available', 'debug_getupvalue_available',
         'alternate_stream_write', 'ffi_after_literal', 'string_buffer_available', 'open_mode_deletes', 'searchpath_available',
         'fs_length_outside')

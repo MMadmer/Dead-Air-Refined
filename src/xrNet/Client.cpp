@@ -161,12 +161,12 @@ Net::Fetch Net::FetchText(Client& client, Request request, std::size_t limit, st
     if (response && response->status != 200)
     {
         error = "HTTP " + std::to_string(response->status);
-        return Fetch::Failed;
+        return Fetch::Refused;
     }
     if (response)
         failure = read_whole(*response, carried, limit, body);
     error = Describe(failure);
-    return failure == Failure::None ? Fetch::Ok : Fetch::Failed;
+    return failure == Failure::None ? Fetch::Ok : failure == Failure::TooLarge ? Fetch::Refused : Fetch::Failed;
 }
 
 Net::Outcome Net::FetchRange(Client& client, Asset& asset, std::uint64_t begin, std::uint64_t end,

@@ -478,6 +478,28 @@ TEST(solver, led_body_carries_and_stands)
     CHECK(arena.world->awake_count() == 0);
 }
 
+// Its weight is given to it with every step. Alone it is never let sleep; one that may sleep does so with what bears it.
+TEST(solver, carried_body_sleeps_with_what_bears_it)
+{
+    const Arena arena(wide_floor());
+    const BodyId crate = arena.add(box_part(vec(1.f, 0.25f, 1.f), mWoodBox), 30.f, vec(0.f, 0.25f, 0.f));
+    const BodyId man = arena.add(box_part(vec(0.3f, 0.9f, 0.3f), mWoodBox), 100.f, vec(0.f, 1.4f, 0.f),
+        [](BodyDesc& desc) { desc.falls = desc.turns = false; });
+    const Fvector weight = vec(0.f, -default_world_gravity * fixed_step, 0.f);
+    const auto stands = [&](bool may_sleep) {
+        for (int step = 0; step < 500 && arena.world->awake(man); ++step)
+        {
+            arena.world->carry(man, arena.world->place(man), weight, weight, may_sleep);
+            arena.world->step();
+        }
+    };
+    stands(false);
+    CHECK(arena.world->awake(man) && arena.world->awake(crate));
+    stands(true);
+    CHECK(!arena.world->awake(man) && !arena.world->awake(crate));
+    CHECK_NEAR(arena.at(man).y, 1.4f, 0.02f);
+}
+
 TEST(solver, a_body_changes_what_it_is)
 {
     const Arena arena(wide_floor());
@@ -613,8 +635,9 @@ TEST(solver, tells_what_met)
         CHECK_NEAR(touch.point.y, 0.f, 0.03f);
         CHECK_NEAR(touch.energy, 10.f * speed * speed, 1.f);
         CHECK_NEAR(touch.first.energy, touch.energy, 1e-2f);
+        CHECK_NEAR(touch.first.comes, speed, 0.011f);
         CHECK_NEAR(touch.first.impact, speed * sqrtf(20.f), 0.05f);
-        CHECK(touch.second.energy == 0.f);
+        CHECK(touch.second.energy == 0.f && touch.second.comes == 0.f);
     }
     arena.run(3.f);
     CHECK(arena.world->awake_count() == 0);
@@ -644,6 +667,29 @@ TEST(solver, tells_what_met)
     CHECK_NEAR(brought, 0.5f * 10.f * 36.f, 8.f);
     CHECK(calm < 1.f);
     CHECK(arena.at(target).y > 0.2f);
+
+    // The middle of one that turns stays, and its edge comes down all the same.
+    const BodyId wheel = arena.add(box_part(vec(0.5f, 0.05f, 0.05f), mWoodBox), 10.f, vec(-14.f, 0.3f, -5.f),
+        [](BodyDesc& desc) {
+            desc.falls = false;
+            desc.rules.heard = true;
+        });
+    arena.world->set_velocity(wheel, {}, vec(0.f, 0.f, 4.f));
+    float comes = 0.f, falls = 0.f, impact = 0.f;
+    for (int step = 0; step < 100 && comes <= 0.f; ++step)
+    {
+        arena.world->step();
+        for (const Solver::Touch& touch : arena.world->touches())
+            if (touch.first.body == wheel && touch.first.comes > comes)
+            {
+                comes = touch.first.comes;
+                falls = touch.first.energy;
+                impact = touch.first.impact;
+            }
+    }
+    CHECK(comes > 1.f, "the edge came at %.2f m/s", comes);
+    CHECK(falls < 1e-3f);
+    CHECK_NEAR(impact, comes * sqrtf(10.f), 0.05f);
 
     // What passes through is told as well, and a ghost holds nothing.
     const BodyId diver = arena.add(crate, 20.f, vec(6.f, 2.f, 0.f), heard);

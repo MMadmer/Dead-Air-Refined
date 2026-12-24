@@ -27,6 +27,22 @@ uint32_t WordHash(std::string_view word)
     return uint32_t(digest ^ (digest >> 32));
 }
 
+// The name of an #include, `rest` being the line after the #; empty for any other line.
+std::string_view IncludeName(std::string_view rest)
+{
+    constexpr std::string_view directive = "include";
+    const auto skip = [&rest] { rest.remove_prefix(std::min(rest.find_first_not_of(" \t"), rest.size())); };
+    skip();
+    if (!rest.starts_with(directive))
+        return {};
+    rest.remove_prefix(directive.size());
+    skip();
+    if (rest.empty() || (rest[0] != '"' && rest[0] != '<'))
+        return {};
+    const size_t end = rest.find(rest[0] == '"' ? '"' : '>', 1);
+    return end == std::string_view::npos ? std::string_view() : rest.substr(1, end - 1);
+}
+
 std::string FolderOf(const std::string& path) { return path.substr(0, path.find_last_of('/') + 1); }
 
 // Texts one after another, none running into the next.
@@ -187,21 +203,6 @@ std::string SourcePath(std::string_view path)
     return result;
 }
 
-std::string_view IncludeName(std::string_view rest)
-{
-    constexpr std::string_view directive = "include";
-    const auto skip = [&rest] { rest.remove_prefix(std::min(rest.find_first_not_of(" \t"), rest.size())); };
-    skip();
-    if (!rest.starts_with(directive))
-        return {};
-    rest.remove_prefix(directive.size());
-    skip();
-    if (rest.empty() || (rest[0] != '"' && rest[0] != '<'))
-        return {};
-    const size_t end = rest.find(rest[0] == '"' ? '"' : '>', 1);
-    return end == std::string_view::npos ? std::string_view() : rest.substr(1, end - 1);
-}
-
 bool SourceFile::names(std::string_view word) const { return std::ranges::binary_search(words, WordHash(word)); }
 
 SourceFile ScanSource(std::string_view text)
@@ -278,16 +279,6 @@ std::shared_ptr<const SourceFile> Sources::file(const std::string& path)
     return m_files.try_emplace(path, std::move(file)).first->second;
 }
 
-std::string Sources::included(const std::string& folder, const std::string& name)
-{
-    for (std::string path : {SourcePath(folder + name), SourcePath(name)})
-    {
-        if (file(path))
-            return path;
-    }
-    return {};
-}
-
 std::vector<std::shared_ptr<const SourceFile>> Sources::closure(const std::string& folder, std::string_view source)
 {
     std::vector<std::shared_ptr<const SourceFile>> files{std::make_shared<const SourceFile>(ScanSource(source))};
@@ -298,13 +289,19 @@ std::vector<std::shared_ptr<const SourceFile>> Sources::closure(const std::strin
         const std::shared_ptr<const SourceFile> from = files[i];
         for (const std::string& name : from->includes)
         {
-            std::string path = included(folders[i], name);
-            std::shared_ptr<const SourceFile> beside = file(path);
-            if (!beside || std::ranges::find(seen, path) != seen.end())
-                continue;
-            files.push_back(std::move(beside));
-            folders.push_back(FolderOf(path));
-            seen.push_back(std::move(path));
+            for (std::string path : {SourcePath(folders[i] + name), SourcePath(name)})
+            {
+                std::shared_ptr<const SourceFile> included = file(path);
+                if (!included)
+                    continue;
+                if (std::ranges::find(seen, path) == seen.end())
+                {
+                    files.push_back(std::move(included));
+                    folders.push_back(FolderOf(path));
+                    seen.push_back(std::move(path));
+                }
+                break;
+            }
         }
     }
     return files;

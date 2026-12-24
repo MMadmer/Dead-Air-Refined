@@ -8,6 +8,7 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
+#include "xrEngine/ObjectRef.h"
 
 class CActor;
 class Phantom;
@@ -25,7 +26,7 @@ class Phantoms final : public CreaturePart
     u32 m_pause{}; // ms
 
     pcstr m_picture{};
-    PhantomAura* m_aura{};
+    ObjectRef<PhantomAura> m_aura; // in the cameras of the player, gone with him
     u32 m_seen_by_actor{};
     u32 m_saw_actor{};
 

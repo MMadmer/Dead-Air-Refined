@@ -177,6 +177,18 @@ void each_texture(const Shader& shader, Each&& each)
             each_texture(*element, each);
 }
 
+// Whether every pixel shader of the element is made for the scene's light (SPS::states_light).
+inline bool states_light(const ShaderElement& element)
+{
+    for (const ref_pass& pass : element.passes)
+    {
+        const SPS* ps = pass->program ? pass->program->ps._get() : nullptr;
+        if (ps && !ps->states_light)
+            return false;
+    }
+    return true;
+}
+
 enum SE_R1
 {
     SE_R1_NORMAL_HQ = 0, // high quality/detail

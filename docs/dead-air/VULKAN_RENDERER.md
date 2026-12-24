@@ -51,8 +51,8 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **The scene is linear light to its last filter** (`OUTPUT_TRANSFORM.md`): combine_1 exposes it into `generic0`
   (`CRenderTarget::kSceneFormat`, RGBA16F; `generic` and the opaque grab `$user$ssr` too), and the output transform of the
   final pass makes the picture (`da_display.h`: the tone curve, the grade, local exposure, night vision, bloom, the film
-  curve, vibrance, gamma, dither). A shader made for a display's colours is converted as it is compiled and is given such
-  colours where it reads the scene (`CRenderTarget::show_scene`). The TAA's history has 16 bits.
+  curve, vibrance, gamma, dither). A shader made for a display's colours is converted as it is compiled. The TAA's
+  history has 16 bits.
 - **The upscalers take it as light, not as a finished picture**: HDR mode, exposure 1, pre-exposure 1 (their other mode
   expects display codes, and DLSS works in eight bits there). DLSS also gets a tagged 1x1 exposure texture holding 1.0;
   without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at zero and at the
@@ -287,11 +287,14 @@ combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) �
 build (render res) → distortion mask (render res) → sun shafts (render res) → **reactive mask + upscale (generic0 →
 rt_Upscaled)** → **depth upscale** (render depth → `rt_Base_Depth` by nearest sample, for lens flares, tracers, UI) →
 combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → UI.
-combine_2 draws into the back buffer itself; while a post-process effector has a value that changes a pixel
-(`u_need_PP`), it draws into `rt_PostDisplay` (without an upscaler and in sRGB `rt_Color`) and `phase_pp` takes the picture from
-there to the back buffer before the UI. A pass that rewrites the whole frame (sun shafts, FXAA, SMAA, TAA) draws into
+combine_2 draws into the back buffer itself; while a post-process effector has a value that changes a pixel, and on every
+frame when the post process is a mod's in the original's form (`u_need_PP`), it draws into `rt_PostDisplay` (without an
+upscaler and in sRGB `rt_Color`) and `phase_pp` takes the picture from there to the back buffer before the UI. A pass that rewrites the whole frame (sun shafts, FXAA, SMAA, TAA) draws into
 `rt_Generic` and the two targets exchange their images (`CRT::swap_surface`): nothing is copied back, and
-`$user$generic0` stays the scene's name. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
+`$user$generic0` stays the scene's name. For a shader of a mod's that states no light (`OUTPUT_TRANSFORM.md`, section 3) the
+scene is drawn once more the same way, in display colours, and led back after it (`CRenderTarget::scene_for`); its last pass over
+an upscaler's output reads a copy, `rt_Upscaled_display`, and its water `rt_SSR_display`. Neither target is there without such a
+shader. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
 dither, gamma) therefore never reach an upscaler's history. Binders: `pos_decompression_params2` = render size
 (G-buffer addressing, `Load(int3(tc*xy))`), `screen_res` = the bound target; post shaders that address the G-buffer
 by pixel position convert through `tc * pos_decompression_params2.xy`.

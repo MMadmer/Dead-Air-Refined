@@ -4,6 +4,7 @@
 #include "anim_triple.h"
 #include "control_jump.h"
 #include "control_rotation_jump.h"
+#include "creature_moves.h"
 
 class CAnimationSequencer;
 class CControlRotationJump;
@@ -11,7 +12,6 @@ class CControlRunAttack;
 class CControlThreaten;
 class CControlCriticalWound;
 class CEntityAlive;
-struct CreatureMoves;
 
 class CControlManagerCustom : public CControl_ComBase
 {
@@ -29,7 +29,8 @@ class CControlManagerCustom : public CControl_ComBase
     using ROT_JUMP_DATA_VEC = xr_vector<SControlRotationJumpData>;
     ROT_JUMP_DATA_VEC m_rot_jump_data;
 
-    const CreatureMoves* m_moves{};
+    const CreatureMoves* m_moves_of_kind{};
+    CreatureMoves m_moves; // those its model has the motions for
     bool m_may_threaten{}; // an attack has begun
 
 public:

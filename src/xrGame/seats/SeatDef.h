@@ -65,6 +65,7 @@ struct SeatDef
     float damage_share{1.f}; // so much of a hit on the one who sits comes through to him
 
     bool allow_weapon{}; // the hands stay free for what they carry
+    bool hands_in_view{}; // the first view is that of his head: what comes into his hands even so, the PDA, is seen there
     bool lock_enter{};
     bool lock_exit{};
     shared_str hint; // what the player is told when he looks at the object
@@ -78,4 +79,7 @@ struct SeatDef
     xr_vector<Fvector> exits; // where one gets out, in the frame of the object, the best first
 
     void read(const CInifile& config, pcstr section);
+
+    // Whether he sees his hands in the first view.
+    [[nodiscard]] bool shows_hands() const { return allow_weapon || hands_in_view; }
 };

@@ -75,14 +75,8 @@ bool parse_u64(std::string_view text, u64& out)
     return true;
 }
 
-bool module_id_ok(std::string_view id)
-{
-    if (id.empty() || id.size() > 64)
-        return false;
-    return std::ranges::all_of(id, [](char c) {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
-    });
-}
+// What the Mod Browser installs lies in a folder of its id.
+bool module_id_ok(std::string_view id) { return id.size() <= 64 && ValidModuleId(id) && ValidFolderName(id); }
 
 // One to four numbers, the MOD_UPDATES 1.2 ordering; anything after the numbers is ignored.
 struct Version
@@ -822,9 +816,12 @@ void Evaluate(xr_vector<Module>& modules, pcstr game_root, pcstr app_data_root)
         s.evaluated = true;
         s.gameRoot = real_root(game_root);
         s.appDataRoot = real_root(app_data_root);
-        for (pcstr denied : {"modules", "mods", "gamedata\\scripts"})
+        for (pcstr denied : {"modules", "mods", "gamedata\\scripts", ".dead-air-x64"})
             if (!s.gameRoot.empty())
                 s.writeDenied.push_back(s.gameRoot + denied + "\\");
+        // The updater's folder lies beside the program, which is not always the root of the fs config.
+        if (const xr_string program = real_root(Core.ApplicationPath); !program.empty())
+            s.writeDenied.push_back(program + ".dead-air-x64\\");
     }
 
     xr_string text, error;
@@ -904,11 +901,19 @@ bool Allow(pcstr path, Access access, xr_string& why)
         return true;
 
     for (const xr_string& denied : s.writeDenied)
+    {
         if (under(real + '\\', denied))
         {
-            why = "the game's modules and scripts are not writable";
+            why = "the game's modules, scripts and updates are not writable";
             return false;
         }
+        // moved or removed, it takes along what lies in it
+        if (under(denied, real + '\\') && Platform::name_exists(DiskName(real.c_str())))
+        {
+            why = "a folder that holds the game's modules, scripts or updates is not writable";
+            return false;
+        }
+    }
     const size_t slash = real.find_last_of('\\');
     const std::string_view name = std::string_view(real).substr(slash == xr_string::npos ? 0 : slash + 1);
     if (name == "fsgame.ltx" || name == "user.ltx" || name == "user.ltx.bak")

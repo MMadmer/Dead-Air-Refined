@@ -85,6 +85,10 @@ inline bool IsBundleName(std::string_view name)
     return SplitBundleName(name, parts);
 }
 
+// The name of the file at `path`, for these patterns. Empty when it holds more than printable ASCII: no bundle and no
+// file of the cache is called so, and path::string() throws for what the code page of the system lacks.
+std::string PlainName(const std::filesystem::path& path);
+
 // Parses the manifest text. Returns false and leaves `manifest` untouched on any deviation -
 // there is no partial success, because a half-read manifest would understate what an
 // installation needs and present a broken install as healthy.

@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The scene's targets hold linear light at the frame's exposure (docs/dead-air/OUTPUT_TRANSFORM.md). A pixel shader whose
-// entry stands in a file that states "#pragma hlsl 2021" reads and writes that light itself; one whose entry does not - the
-// original game's, a mod's - expects the colour a display shows in the pictures of the scene and writes such a colour. It
-// is given such pictures (SceneOutput.h, Picture), and its result is taken into the scene as the light the output transform
-// makes the same colour of (da_scene_output.h).
+// The scene's targets hold linear light at the frame's exposure (docs/dead-air/OUTPUT_TRANSFORM.md). A pixel shader that
+// states "#pragma hlsl 2021" writes that light itself; one that does not - the original game's, a mod's - writes the colour a
+// display shows, and its result is taken into the scene as the light the output transform makes the same colour of
+// (da_scene_output.h).
+//
+// The file that holds the entry decides. A file that only sets another shader up ("#define SOFT", "#include "water.ps"") is
+// what that shader is: a mod may bring either of the two.
 #pragma once
 
 #include <string>
@@ -15,19 +17,15 @@ namespace gvk::shader
 {
 class Sources;
 
-struct SceneShader
-{
-    bool display = false; // it writes a display's colour and expects one in the pictures of the scene
-    std::string source;   // the text to compile, with the way into the scene; empty when the shader's own stands
-};
+// Whether the shader is made for the scene's light. One without an entry is taken at its own word.
+bool StatesLight(std::string_view source, const Sources& sources);
 
-// The file that defines the entry decides, whichever file includes it: water_soft.ps is water.ps with a macro. A file
-// without the line that reads a picture of the scene decides too, wherever the entry stands: the whole shader works in a
-// display's colours then, and what its other files convert between light and such a colour stays as it is
-// (da_scene_output.h). The way into the scene is da_scene_output around the entry - da_scene_output_light, where the
-// entry's file takes its light from the engine's tonemap(). An entry with several targets is led there by its first one,
-// when its file defines the structure it returns. An included file whose entry is led stands in the text in the place of
-// its #include. `path` is the SourcePath of the source, which looks for its includes in the shader folder. The renderer and
-// GrizzlyShaders compile, and name in the caches, the result.
-SceneShader TakeIntoScene(const std::string& path, std::string_view source, Sources& sources);
+// The source of a shader that writes a display's colour, its result passed through da_scene_output - or through
+// da_scene_output_light, where the shader takes that result from the engine's tonemap(), which gives light. The result is
+// the entry's own colour, or the member of the first target in a structure the text defines. False, and `out` is left as
+// it is, for a shader that states the scene's light or whose entry gives neither.
+// The text defines DA_SCENE_DISPLAYED for the headers that work on what the shader reads of the scene, which the renderer
+// gives it in a display's colours (CRenderTarget::scene_for).
+// `out` may be the text `source` looks into. The renderer and GrizzlyShaders compile, and name in the caches, the result.
+bool TakeIntoScene(std::string_view source, const Sources& sources, std::string& out);
 } // namespace gvk::shader

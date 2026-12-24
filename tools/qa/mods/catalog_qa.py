@@ -119,6 +119,12 @@ function run()
 	say("write_script", f ~= nil)
 	if f then f:close() os.remove(script) end
 
+	local updates = fs_root .. ".dead-air-x64\\"
+	lfs.mkdir(updates)
+	f = io.open(updates .. "protect_probe.txt", "w")
+	say("write_updates", f ~= nil)
+	if f then f:close() os.remove(updates .. "protect_probe.txt") end
+
 	f = io.open(fs_root .. "fsgame.ltx", "a")
 	say("write_fsgame", f ~= nil)
 	if f then f:close() end

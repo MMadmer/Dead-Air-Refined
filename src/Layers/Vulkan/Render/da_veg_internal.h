@@ -99,8 +99,9 @@ struct GpuBuffer
     }
 };
 // A raw (ByteAddress) buffer the shaders read (srv) and a compute pass writes (uav), its misc flags (an indirect draw's
-// arguments); init may be null.
-bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav = false, bool srv = true, u32 misc = 0, pcstr name = nullptr);
+// arguments), what else it is bound as (bind, a gvk::BindFlag); init may be null.
+bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav = false, bool srv = true, u32 misc = 0, pcstr name = nullptr,
+    u32 bind = 0);
 
 // ======================================================================================================
 // Species (dead_air_x64_shrubs.ltx [shrub_species_N], dead_air_x64_trees.ltx [tree_species_N])

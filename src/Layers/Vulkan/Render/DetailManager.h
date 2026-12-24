@@ -169,8 +169,8 @@ public:
 
     IReader* dtFS;
     DetailHeader dtH;
-    DetailSlot* dtSlots; // note: pointer into VFS
-    DetailSlot DS_empty;
+    IReader* dtSlotsChunk;
+    const DetailSlot* dtSlots; // note: pointer into dtSlotsChunk
 
     DetailVec objects;
     svector<float, dm_max_objects> m_objectRadiusSquared;
@@ -249,7 +249,7 @@ public:
     bool IsPartVisible(const VisiblePart& part, const CFrustum* frustum, u32 context_id);
 
     // get unpacked slot
-    DetailSlot& QueryDB(int sx, int sz);
+    DetailSlot QueryDB(int sx, int sz) const;
 
     void cache_Initialize();
     void cache_Update(int sx, int sz, Fvector& view);

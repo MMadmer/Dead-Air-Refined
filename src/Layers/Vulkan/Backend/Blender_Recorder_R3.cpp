@@ -5,7 +5,6 @@
 #include "Layers/Vulkan/Render/Blender_Recorder.h"
 #include "Layers/Vulkan/Render/Blender.h"
 #include "Layers/Vulkan/Render/tss.h"
-#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 
 #include <mutex>
@@ -52,6 +51,11 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
         return;
 
     R_ASSERT(C->type == RC_dx11texture);
+    if (!states_light() && 0 == xr_strcmp(TexName, r2_RT_SSR))
+    {
+        xr_strcpy(TexName, r2_RT_SSR_display);
+        RImplementation.scene_copy_displayed = true;
+    }
     const ref_texture tex(RImplementation.Resources->_CreateTexture(TexName));
 
     // The merged table keeps one slot per name, the last merged stage's, so a texture that several stages
@@ -76,17 +80,6 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
     bind_at(dest.cs);
     if (!bound)
         passTextures.emplace_back(C->samp.index, tex);
-}
-
-void CBlender_Compile::r_SceneTexture(LPCSTR ResourceName, LPCSTR texture)
-{
-    const scene_output::Picture picture = scene_output::picture_of(texture);
-    if (picture != scene_output::Picture::Count && program.ps && program.ps->display && ctable.get(ResourceName))
-    {
-        scene_output::ask_shown(picture);
-        texture = scene_output::shown_name(picture);
-    }
-    r_dx11Texture(ResourceName, texture);
 }
 
 void CBlender_Compile::i_dx11FilterAnizo(u32 s, BOOL value)

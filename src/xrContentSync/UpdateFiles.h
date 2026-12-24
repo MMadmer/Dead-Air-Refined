@@ -90,12 +90,12 @@ public:
 
     // Fetches what the files need. A way whose pack is not to be had is chosen anew, and of a server
     // that answers no ranges the archives are asked for whole.
-    bool Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error);
+    Net::Outcome Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error);
     // What came out wrong is fetched once more, and after that the file comes out of its archive,
     // which is the release itself.
-    bool FetchAgain(File& file, bool archive, Progress progress, const std::stop_token& cancel, std::string& error);
+    Net::Outcome FetchAgain(File& file, bool archive, Progress progress, const std::stop_token& cancel, std::string& error);
     // An archive of the release as it is, going on from whatever of it is here.
-    bool FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel, std::string& error);
+    Net::Outcome FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel, std::string& error);
 
     // Makes a file that does not come out of its archive. What the sink got counts only when this is
     // true: then it was the content the release names.

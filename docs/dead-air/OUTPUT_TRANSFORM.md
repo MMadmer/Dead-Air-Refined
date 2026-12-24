@@ -43,65 +43,55 @@ blur, the depth of field, the sharpening and the water's medium, which all mix l
 6. the visor's drops, the dirt, the grain, the player's gamma, the dither.
 
 The rays' hits (`rt/rt_material.hlsli`) and every forward pass stop before step 1: `da_tone.h` is the one copy of the
-curve, and the only shaders that run it are this transform and those that go the way back.
+curve, and the only shaders that run it are this transform, those that go the way back, and `da_scene_display.ps`, which makes
+the picture that section 3 gives a shader of the original's kind.
 
-## 3. Shaders made for a display's colours
+## 3. Shaders that write a display's colour
 
-The original game's pixel shaders and those of mods return the colour a display shows, and expect such colours where they
-read the scene: the scene had its curves in every shader, and its target held them to 1. They go on working as they are.
-
-What they write:
+The original game's pixel shaders and those of mods return the colour a display shows: the scene had its curves in every
+shader, and its target held them to 1. They go on working as they are.
 
 - A pixel shader of the game's own states `#pragma hlsl 2021` in its first line and writes the scene's light (section 1).
-- **The file that defines `main` decides**, whichever file includes it. The original's `water_soft.ps` is a macro and
-  `water.ps`: over a mod's `water.ps` it writes a display's colour, over the game's it writes light. The game's own
-  `particle_hard.ps` states the line and still writes a display's colour when a mod replaces the `particle.ps` behind it.
-- A pixel shader whose `main` stands in a file **without that line** is converted as it is compiled
+- A pixel shader **without that line** whose `main` returns one `float4` is converted as it is compiled
   (`TakeIntoScene`, `Shader/gvk_shader_display.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
-  (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light, and in
-  the antialiasing and the sun shafts, which give the scene back) and the pass's first target is the scene's, the result is
-  held to 1 and taken into the scene by `da_scene_from_display`. Everywhere else it passes unchanged: the interface, the shadows, the post process, and what a pass of the scene draws
+  (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) and
+  the pass's first target is the scene's, the result is held to 1 and taken into the scene by `da_scene_from_display`.
+  Everywhere else it passes unchanged: the interface, the shadows, the post process, and what a pass of the scene draws
   into a target of its own, such as the ray data of a volume of smoke. The answer follows the target
   (`CBackend::set_RT`), not the order in which a pass sets its shader and its target.
+- The line is read in **the file that holds `main`**. A file that only sets another up (`#define USE_SOFT_PARTICLES`,
+  `#include "particle.ps"`) is what that shader is, whichever of the two a mod brings: a mod's `particle.ps`, `water.ps` or
+  `combine_1.ps` is converted behind the game's own setups too. A header's line, or that of a helper beside `main`, decides
+  nothing (`StatesLight`).
 - One that calls the engine's `tonemap()` in its own text and defines no function of that name has light in its hands
   already: its result is held to the scene's range and nothing more (`da_scene_output_light`). The call is looked for in
-  the file of the entry, not in what it includes.
-- `main` returns one `float4`, or a structure that the same file defines. Of a structure the member of the first target
-  (`SV_Target`, `SV_Target0`) is converted and the others pass unchanged: the original's `sky2.ps` hands its second target a
-  copy of the colour that nothing keeps.
+  the shader's file, not in what it includes.
 - A pass whose blend multiplies its target (`destcolor`, `invdestcolor`, `srccolor` as the destination's factor, ...) writes a
   share, not light: its result is held to 1 and nothing more.
-- An entry that returns anything else - the structure of an include, such as the G-buffer's, a depth, a number -, or whose
-  parameter list has a preprocessor directive in it, is not converted.
+- A shader with several targets is converted by its first: the member of `SV_Target` or `SV_Target0` in the structure its
+  `main` returns, when the shader's own file defines the structure. What it writes into the others stays as written.
+- A shader whose structure lies in a file it includes (the original's G-buffer), or whose parameter list has a preprocessor
+  directive in it, is not converted. One that calls `tonemap()` gets the exposed light from it and writes that.
 
-What they read:
+### What such a shader reads of the scene
 
-- **The same line decides.** Where the file of `main` does not state it, the shader gets in the place of the scene the
-  picture it expects, toned, graded and held to 1 but without the film curve, as the original's scene was. The renderer
-  draws it (`CRenderTarget::show_scene`, `da_scene_shown.ps`) right before the pass that reads it, and only while a shader
-  that wants it is there; a target of that kind bears the picture's name with `_shown` behind it.
+It is made for the picture as much as it writes it: toned, graded, held to 1. So it is given that picture, under the names it
+always read (`SPS::states_light` says whether a shader states light, `StatesLight` whether its text does):
 
-  | Read as | The picture | By |
-  |---|---|---|
-  | `s_image` | `$user$generic0`, after an upscaler `$user$upscaled` | the final pass: `combine_2_naa.ps`, `combine_2_aa.ps` and what includes them |
-  | `s_image`, `s_base0` | `$user$generic0` | `smaa_edge_detect.ps`, `smaa_neighbour_blend.ps`, `da_taa.ps`, `fxaa_main.ps` |
-  | `sScene` | `$user$generic0` | `sunshaftsmask.ps`, `sunshaftsdisplay.ps` |
-  | `s_image`, `s_rt_refl` | `$user$ssr`, `$user$rt_refl` | a material that names them in its script: the water, the puddles |
+- The passes that read the scene after the forward ones - FXAA (`s_base0`), SMAA (`s_image`), the TAA's resolve, the sun
+  shafts' mask and mix (`sScene`), the last pass (`combine_2_*.ps`, `s_image`): `CRenderTarget::scene_for` brings
+  `$user$generic0` into the form the next of them is made for, by `da_scene_display.ps`, and back into light by
+  `da_scene_light.ps` before one that states light. With an upscaler a last pass of the kind reads
+  `$user$upscaled_display`, a copy made for it.
+- The copy of the scene that the water and the puddles read (`$user$ssr`): a shader of the kind has `$user$ssr_display`
+  bound in its place (`CBlender_Compile::r_dx11Texture`), which `pass_grab` makes while such a shader is loaded.
+- The headers of the game follow (`DA_SCENE_DISPLAYED`, defined in the text `TakeIntoScene` makes): `da_scene_shown` and
+  `da_display_toned` leave the picture as it is, `da_scene_fold` does not fold it, the visor's drops take the curve the
+  shader names in `DA_VISOR_TONE`, and `da_uw_medium` has its form for a picture. A last pass made from the one of 1.6.8 or
+  from the original's therefore looks as it did there.
 
-- What the antialiasing and the sun shafts of the list give back goes into the scene as any other display's colour. The
-  final pass writes the finished picture: a mod's own curves, grain and gamma in it stay the last word.
-- **A file without the line that reads one of these pictures by its name decides for the whole shader**, whatever the file
-  of `main` states: a mod's `ogse_reflections.h` behind the game's `water.ps`, its `blur.h` behind the game's final pass. A
-  declaration alone (`Texture2D s_image;`) decides nothing, and a picture handed to a function as its parameter is that of
-  the file that hands it over.
-- In a shader that works in a display's colours `da_scene_to_display`, `da_scene_from_display`, `da_tone_channels`,
-  `da_scene_fold` and `da_scene_unfold` give back their argument, so the game's headers do the right thing in it as they
-  are.
-- What it costs: a full-screen pass for each such picture, and the light past white, which the picture does not hold. After
-  a filter that reads it, a sun in the frame is as bright as white paper; without such a shader nothing changes.
-- The renderer's own passes read the light whatever their file states: the bloom (`da_bloom_*`), the reactive mask and the
-  upscalers' passes (`da_reactive.ps`, `da_upscale_*`), the exposure and the shading rates. A mod that replaces one of them
-  writes it for the scene of section 1.
+What is brighter than the display's white ends at white in the first such pass, as it did in the original's eight-bit
+target: with an HDR output the picture then has no highlights. Where no such shader is loaded nothing of this runs.
 
 A mod that brings a shader for the scene in today's language writes light:
 
@@ -178,6 +168,5 @@ setting, once more for an HDR output, and would band where the curves bend. The 
 its colours lie within 1 and it depends on nothing but the settings. If the pair above shows more than 0.3 ms in `forward`,
 `da_scene_from_display` reads a table; otherwise this stays as it is.
 
-The conversion of section 3, which shaders are given a display's picture of the scene, the targets the conversion holds
-for, the table of blends, the choice of the output and its levels, and the slope the highlights begin with are
-`GrizzlyTests output`.
+The conversion of section 3, the targets it holds for, the table of blends, the choice of the output and its levels, and
+the slope the highlights begin with are `GrizzlyTests output`.

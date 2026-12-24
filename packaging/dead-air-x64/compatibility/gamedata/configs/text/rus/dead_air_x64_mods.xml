@@ -235,7 +235,7 @@
         <text>Для обновления нужна новая версия игры</text>
     </string>
     <string id="st_mods_status_refused">
-        <text>Браузер модов отклонил этот релиз: %s</text>
+        <text>Браузер модов отклонил этот релиз. %s</text>
     </string>
     <string id="st_mods_status_check_failed">
         <text>Не удалось проверить обновления</text>
@@ -256,7 +256,43 @@
         <text>Версия %s будет установлена при следующем запуске игры</text>
     </string>
     <string id="st_mods_status_failed">
-        <text>Загрузка не удалась: %s</text>
+        <text>Загрузка не удалась. %s</text>
+    </string>
+    <string id="st_mods_fail_network">
+        <text>Нет связи с сервером. Проверьте подключение к интернету и повторите попытку.</text>
+    </string>
+    <string id="st_mods_fail_server">
+        <text>Сервер сейчас не отдаёт этот релиз. Повторите попытку позже.</text>
+    </string>
+    <string id="st_mods_fail_space">
+        <text>Недостаточно места на диске. Освободите место и повторите попытку.</text>
+    </string>
+    <string id="st_mods_fail_disk">
+        <text>Папка игры недоступна для записи. Проверьте доступ к ней и повторите попытку.</text>
+    </string>
+    <string id="st_mods_fail_damaged">
+        <text>Релиз повреждён. Повторите попытку позже или дождитесь новой версии.</text>
+    </string>
+    <string id="st_mods_fail_rules">
+        <text>Дождитесь новой версии от автора.</text>
+    </string>
+    <string id="st_mods_fail_unlisted">
+        <text>Мода нет в браузере. Обратитесь к странице автора.</text>
+    </string>
+    <string id="st_mods_fail_moved">
+        <text>У мода новый адрес. Удалите его и установите из браузера заново.</text>
+    </string>
+    <string id="st_mods_fail_flagged">
+        <text>Антивирусы нашли угрозу в его файлах. Дождитесь новой версии.</text>
+    </string>
+    <string id="st_mods_fail_present">
+        <text>Он уже установлен или устанавливается.</text>
+    </string>
+    <string id="st_mods_fail_taken">
+        <text>Установлен другой мод с тем же идентификатором. Сначала удалите его.</text>
+    </string>
+    <string id="st_mods_fail_unexpected">
+        <text>Непредвиденная ошибка. Повторите попытку или отправьте отчёт об ошибке.</text>
     </string>
     <string id="st_mods_status_removal">
         <text>Будет удалён при следующем запуске игры</text>
@@ -376,7 +412,7 @@
         <text>Версия %s, к загрузке около %s. Мод будет установлен при следующем запуске игры.</text>
     </string>
     <string id="st_mods_install_refused">
-        <text>Мод нельзя установить: %s</text>
+        <text>Мод нельзя установить. %s</text>
     </string>
     <string id="st_mods_update_caption">
         <text>Обновить %s?</text>
@@ -418,7 +454,13 @@
         <text>Для самостоятельной проверки мода нужен бесплатный API-ключ VirusTotal: зарегистрируйтесь на virustotal.com и скопируйте ключ из профиля. Ключ хранится в диспетчере учётных данных Windows и больше ни для чего не используется.</text>
     </string>
     <string id="st_mods_vt_key_refused">
-        <text>Ключ не сохранён: %s</text>
+        <text>Ключ не сохранён. %s</text>
+    </string>
+    <string id="st_mods_vt_key_malformed">
+        <text>Ключ состоит из 64 символов: цифр и букв от a до f. Скопируйте его из профиля VirusTotal.</text>
+    </string>
+    <string id="st_mods_vt_key_not_stored">
+        <text>Хранилище ключей системы его не приняло. Перезапустите игру и повторите попытку.</text>
     </string>
     <string id="st_mods_restart_caption">
         <text>Обновления загружены</text>
@@ -451,7 +493,28 @@
         <text>Отправка...</text>
     </string>
     <string id="st_mods_review_failed">
-        <text>Отзыв не отправлен: %s</text>
+        <text>Отзыв не отправлен. %s</text>
+    </string>
+    <string id="st_mods_review_fail_closed">
+        <text>Отзывы на этот мод не принимаются.</text>
+    </string>
+    <string id="st_mods_review_fail_draft">
+        <text>Поставьте оценку и напишите от 30 до 2000 символов.</text>
+    </string>
+    <string id="st_mods_review_fail_busy">
+        <text>Дождитесь отправки предыдущего.</text>
+    </string>
+    <string id="st_mods_review_fail_identity">
+        <text>Система не выдала ключ для подписи. Перезапустите игру.</text>
+    </string>
+    <string id="st_mods_review_fail_network">
+        <text>Проверьте подключение к интернету и повторите.</text>
+    </string>
+    <string id="st_mods_review_fail_server">
+        <text>Сервер его не принял. Повторите попытку позже.</text>
+    </string>
+    <string id="st_mods_review_fail_unexpected">
+        <text>Повторите попытку или отправьте отчёт об ошибке.</text>
     </string>
     <string id="st_mods_review_sent_caption">
         <text>Спасибо</text>

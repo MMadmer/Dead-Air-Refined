@@ -84,7 +84,7 @@ float3 da_uw_medium(float3 c, float3 scatter, float dist, float amt)
 	return lerp(c, c * da_w_transmit(dist) + scatter, amt);
 }
 
-//	Of a display's colour, the form the final passes that mods carry call.
+//	Over a picture in display colours, which is what a last pass that states no light has.
 float3 da_uw_medium(float3 c, float dist, float amt, int tier)
 {
 	return da_uw_medium(c, da_uw_scatter(dist, tier), dist, amt);

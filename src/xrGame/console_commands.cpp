@@ -1473,11 +1473,8 @@ public:
             const xr_string id = rest.substr(0, first);
             const u32 stars = static_cast<u32>(atoi(rest.substr(first + 1, second - first - 1).c_str()));
             const xr_string utf8 = PageToUtf8(rest.substr(second + 1));
-            xr_string error;
-            if (ModCatalog::PostReview(id.c_str(), stars, utf8, "QA", error))
+            if (ModCatalog::PostReview(id.c_str(), stars, utf8, "QA") == ModCatalog::PostFailure::None)
                 Msg("* [catalog] review of [%s] is being sent", id.c_str());
-            else
-                Msg("! [catalog] review of [%s] not sent: %s", id.c_str(), error.c_str());
             return;
         }
         const auto snapshot = ModCatalog::Current();
@@ -1509,10 +1506,7 @@ public:
     CCC_XmsInstall(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
     void Execute(LPCSTR args) override
     {
-        xr_string error;
-        if (!ModUpdateService::StartInstall(args, error))
-            Msg("! [catalog] %s cannot be installed: %s", args, error.c_str());
-        else
+        if (ModUpdateService::StartInstall(args) == ModUpdateService::Failure::None)
             Msg("* [catalog] installation of %s requested - progress in xms_update_status, applied on the next start", args);
     }
     void Info(TInfo& I) override { xr_strcpy(I, "install a module the mod catalog lists (next start)"); }

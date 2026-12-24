@@ -1176,7 +1176,7 @@ exit_points = 0, 0, -4
 | `seat_hand_left`, `seat_hand_right`, `seat_foot_left`, `seat_foot_right` | Where his hand or his foot is whatever the motion says: a bone of the object and the place in its frame, `bone_steer, -0.18, 0.02, 0` - metres, and three more numbers for the heading, the pitch and the bank in degrees; without them it is turned as the motion has it. The place is that of the bone `bip01_l_hand` (`bip01_r_hand`, `bip01_l_foot`, `bip01_r_foot`) of his model. What is held goes with its bone: a hand on the bone of a steering wheel turns with it. A hand that carries something keeps to that. |
 | `seat_wheel_pace`, `seat_pedal_pace` | How fast the steering wheel turns and a pedal goes down, in shares of the whole way a second: a key is up or down, and the wheel needs time for it. A foot is off a pedal at once. Left out, or 0: both are at once where they are wanted. |
 | `seat_damage_share` | How much of a hit on him comes through to him, 0 to 1; 1 when left out. |
-| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
+| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise, in a car as well, it is put away until he gets out. The PDA comes to his hands in the first view of a car all the same; in another seat without a weapon it is a window of the interface. |
 | `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
 | `use_action_hint` | A string id: what the player is told when he looks at the object. |
 | `camera_first`, `camera_chase`, `camera_free` | The sections of the views: through his eyes, from behind the object, around it. A view that is not named is not offered; the first one is `actor_firsteye_cam` when nobody names it. |
@@ -1236,6 +1236,7 @@ fast as the vehicle goes.
 | Function of `game_object` | Where he drives |
 |---|---|
 | `drive_to(place, speed)`, `drive_to(place, speed, ahead)` | To a place in the world, or as near to it as there is room; `ahead` is a wish for the way he looks there. |
+| `drive_to_point(path, speed)` | To the first point of a patrol path, as `drive_to` does; the second one is what he looks at there. A path of a script that moves leads him along with it. False: the level has no such path. |
 | `drive_along(path, speed)` | By the points of a patrol path from the nearest one on, without a stop, as an NPC walks one: by the weights of its links, back only where there is nowhere else. He stops at a point that leads nowhere, and passes over one he cannot get to. False: the level has no such path. |
 | `drive_after(object, gap, speed)` | In the tracks of another vehicle, a creature or the player, on foot or in a seat, so many metres behind; he stands when that one does. |
 | `drive_stop()` | He stops where he is and holds the hand brake. |
@@ -1278,16 +1279,17 @@ on_signal = arrived | walker@post
 | `vehicle` | The story id of the object with the seats, or `nearest`: the nearest one within `radius` metres (50) that has a seat for him - one that somebody drives, for a gunner any with a weapon to aim. Left out: what he sits in already. `vehicle_id` names it by its object id, for a section a script writes. |
 | `seat` | `driver`, `gunner`, `passenger`, the number of the seat, or `any` (the default): the first one free. A seat somebody is on his way to is not free for the others. |
 | `path_drive` | The driver drives along this patrol path, as `drive_along` does. |
-| `path_goal` | He drives to the first point of this path; a second point says which way he looks there. |
+| `path_goal` | He drives to the first point of this path, as `drive_to_point` does; a second point says which way he looks there. |
 | `follow`, `gap` | He drives after the object of this story id, or after the player (`actor`), so many metres behind (12). `follow_id` names it by its object id. |
 | `speed` | Kilometres an hour at most; 0, the default, is as fast as the vehicle goes. |
-| `crew` | He sets off when so many sit in the vehicle, himself among them. |
+| `crew` | He sets off when so many sit in the vehicle, himself among them. Once he has, he drives on with whoever is left, after a load too. |
 | `leave` | `true`: he gets out where the way ends, and stands beside the vehicle. |
 | `def_state_moving`, `def_state_standing` | How he walks to the vehicle (`patrol`; `rush` to run) and how he waits (`guard`). |
 
 A driver without `path_drive`, `path_goal` and `follow` sits at the wheel and holds the brake. The signals of the scheme, for
-`on_signal`, are `seated` (he is in his seat), `arrived` (the way has ended; who is driven by an NPC of this scheme hears it
-with him), `no_vehicle` (for five seconds there has been no vehicle, no free seat or no way to one) and `no_way` (for five
+`on_signal`, are `seated` (he is in the vehicle the section names, in such a seat as it says), `arrived` (the way has ended;
+who sits in the vehicle by this scheme then hears it with the driver), `no_vehicle` (for five seconds there has been no
+vehicle, no free seat of that kind or no way to one, from a wrong seat of the same vehicle too) and `no_way` (for five
 seconds the vehicle could not go on). After either of the last two he goes on trying until his logic turns to something else.
 
 When the logic turns to another scheme, a driver stops the vehicle first and everybody gets out once it stands; who is
@@ -2214,6 +2216,23 @@ from `shadow.h` instead of a bare `float2`.
 - **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
   writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
 
+- **The post process** (`postprocess.ps`, `postprocess_cm.ps`) made for the original game runs on every frame, as it did
+  there: a look that is always on - a sepia, a vignette, black bars - may live in it. One that says `#pragma hlsl 2021` in its
+  first line runs like the game's own, only while an effector (an injury, a psi field, a blowout, a dream) has something to
+  change; a look for every frame leaves that line out.
+- **The last pass, the sun shafts and the edge filters** (`combine_2_naa.ps`, `combine_2_aa.ps` and their `_d` forms,
+  `sunshaftsmask.ps`, `sunshaftsdisplay.ps`, `fxaa_main.ps`, `smaa_*.ps`) made for the original game or for Refined up to
+  1.6.8 read the scene in `s_image`, `sScene` or `s_base0` as they did there: the picture after the tone curve and before
+  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`). One
+  that says `#pragma hlsl 2021` in its first line reads linear light at the frame's exposure, up to 64, in all of them, and
+  a last pass makes the picture of it itself: `da_display` in `da_display.h` (`OUTPUT_TRANSFORM.md`, sections 2 and 3).
+- **What falls** is drawn by three scripts, and a mod's copy of one takes its place: `effects_rain.s` the rain's streaks
+  (`t_base` is `fx\fx_rain`), `effects_rain_flake.s` the snowflakes and the snow the wind lifts, `effects_rain_splash.s` the
+  crowns where the rain lands (`t_base` is `fx\fx_rainsplash1`, the mesh `meshes\dm\rain.dm`). A vertex shader of theirs
+  reads what the original's `stub_default.vs` does, in world space: `POSITION`, `COLOR` (`unpack_D3DCOLOR`) with the
+  weather's colour and the drop's own alpha, `TEXCOORD0`. Scripts and shaders made for the original game or for an earlier
+  Refined work as they are. Where the drops are and how many is the engine's (`WEATHER.md`, "What falls").
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
@@ -2224,11 +2243,8 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 - DXC's preprocessor reads the source with the engine's include rules and macros and compiles it as
   HLSL 2018 with row-major matrices, or as HLSL 2021 when the shader and every file it includes say
   `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021). The
-  same line in the file that defines `main`, whichever file includes it, says that a pixel shader drawn into the scene
-  writes linear light and finds it where it reads the scene (`s_image`, `sScene`, `s_rt_refl`); one without it writes a
-  display's colour, as the original's did, and is converted, and what it reads of the scene are such colours too: a mod's
-  final pass, sun shafts, antialiasing or water reflections made for the original's picture work as they are
-  (`OUTPUT_TRANSFORM.md`, section 3). Constant buffers keep
+  same line says that a pixel shader drawn into the scene writes linear light; one without it writes a display's colour,
+  as the original's did, and is converted (`OUTPUT_TRANSFORM.md`, section 3). Constant buffers keep
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
@@ -2317,13 +2333,16 @@ section, where the sun stands as the keys say, every picture does.
 - `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
   already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
   higher level reads a blurred sky.
-- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
-  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
-  `i` for a direction of the world and what its colour is multiplied by.
-- `sky2.vs` and `sky2.ps` may be replaced one without the other. Between them go `COLOR0` (rgb the colour by the tonemap's
-  scale, a the second picture's weight), `TEXCOORD0` and `TEXCOORD1` (the look into either picture), as in the original, then
-  `TEXCOORD2` (the direction in the world) and `TEXCOORD3` (the tonemap's scale). The game's own `sky2.ps` reads `COLOR0.rgb`
-  alone.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. The game's
+  `sky2.vs` hands it what the original's did: `COLOR0`, the sky's colour with the exposure in it and the second picture's share
+  in `w`; `TEXCOORD0` and `TEXCOORD1`, the looks into the two pictures; and beyond the original's, `TEXCOORD2`, the direction in
+  the world, and `TEXCOORD3`, the exposure the colour carries. Its two targets of the original (`SV_Target0`, `SV_Target1`) may
+  stay: the first is taken into the scene as light, the second goes nowhere.
+- To show the sky the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look
+  into picture `i` for a direction of the world and what its colour is multiplied by.
+- The flash of a discharge is in the colour the vertices of the dome bring: a mod's own pair (`sky2.vs` and `sky2.ps`) lights up
+  whole, as the original's did. The game's `sky2.vs` takes it out, and its `sky2.ps` puts a glow about the discharge
+  (`da_flash_glow`, `da_flash.h`).
 
 ## How far things are drawn
 
@@ -3757,8 +3776,8 @@ means to the dozen scripts that read it.
 `r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
 
-The sheet the player sees is the graphics card's (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
-WEATHER.md, "What falls"). The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
+The sheet the player sees is placed by the graphics card (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
+WEATHER.md, "What falls") and drawn by the scripts of "Mod shaders on the Vulkan renderer". The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
 the camera seen from straight above, what stands still in it drawn when the camera walks out of its guard and kept,
 what moves drawn over a copy some fifteen times a second. A drop is seen where nothing of that map stands over it on the way
 it came down, so it is never under a roof, and a crown stands where the map says the ground is. Plants are no
@@ -5150,7 +5169,8 @@ its own a few frames ahead and waits while nobody draws it; a GIF keeps up to 96
 composes a larger one as it plays. An `.ogm` comes to the screen through the `hud\movie` shader that turns
 its YUV into colour, so it takes no shader of a mod's; a GIF or a video does. A video that Windows cannot
 play (no codec, an N edition without the Media Feature Pack) is said in the log, and the name falls back to
-its `.dds`.
+its `.dds`; so is a film or a GIF that is damaged or larger than 16384 texels along a side. A picture of a
+`.seq` lasts a millisecond at least and a second at most.
 
 **A shader of a mod's.** `<texture shader="my_effect">` on any static draws it with `shaders\r3\my_effect.s`
 (and its `.ps`), as everywhere in the game; the `.s` may bind more textures, render targets among them
@@ -5387,7 +5407,7 @@ Paths are inside the module, in any folder. A layer is told by its file:
 | --- | --- |
 | `.dds`, `.seq`, `.gif`, `.ogm`, `.mp4`, `.webm`, `.wmv` | a picture, a sequence, a GIF or a video (see *A texture that moves* above) |
 | `.s` (and the `.ps` of the same name beside it) | a shader, with the constants of *A shader of a mod's* above; give it a name of its own, the shaders of all modules share one list |
-| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
+| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it, 64 style sheets at most with the imported ones. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
 
 **Who gives way.** Screens and music are decided apart, per surface: the loading screen, the main menu and the pause
 menu each have their own. A screen is taken from the first of these pools that holds one:
@@ -5695,7 +5715,7 @@ or takes out single rows by name, for a species or for one monster section:
 
 ```ini
 [creature_boar]                           ; every boar; [creature_<species>]
-run_attack     = off                      ; does not charge
+turn_jump.back = off                      ; does not turn round with a leap
 
 [my_howler]:pseudodog_weak
 creature       = my_howler_kind           ; this section alone, over the rows of its species
@@ -5719,7 +5739,8 @@ is what the scripts and the simulation take it for (whether it is a monster at a
 species will do; what it is, how it moves and what it thinks is all in its rows.
 
 `off` takes a row out. A row that cannot be read is named in the log (`! [section] row = ...`) with what is wrong and
-left out; the rest works. A motion the model lacks is passed over where it would be played.
+left out; the rest works. A motion the model lacks is passed over where it would be played, and a move that needs it is
+not made.
 
 **Motions.** A place is what the mutant does (`stand_idle`, `walk_fwd`, `run`, `attack`, `eat`, `sleep`, `die`,
 `threaten`...; the rows of the engine use every one of them).
@@ -5742,7 +5763,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `jump.on_order`, `jump.runs_on`, `jump.led` = `on` | a script may send it where to jump; the speeds of its jump are played as a run; of a pack only the leader jumps |
 | `jump.up_at` = `<metres>` | an enemy that stands higher by so much is jumped at by any of the pack |
 | `turn_jump.<name>` = `<left>[ > <then>], <right>[ > <then>], <degrees>[, stops_at_once][, once]` | turns round with a leap as it runs |
-| `run_attack` = `on` or `unless <key>` | charges and strikes as it runs, by `Run_Attack_Dist` and `Run_Attack_Delay` of the section; not where the section has the key |
+| `run_attack` = `<motion>[, <motion>...]` | charges and strikes as it runs, with any of the motions, by `Run_Attack_Dist` and `Run_Attack_Delay` of the section |
 | `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
 | `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
 

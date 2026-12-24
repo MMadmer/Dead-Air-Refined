@@ -558,6 +558,56 @@ void CTexture::Preload()
     m_material = RImplementation.Resources->m_textures_description.GetMaterial(cName);
 }
 
+// A dynamic surface the frames of a film are written into. A film of a size no surface has is refused.
+bool CTexture::make_film_surface(pcstr fn, u32 width, u32 height, const gvk::SubresourceData* first)
+{
+    gvk::Texture2DDesc desc{};
+    desc.Width = width;
+    desc.Height = height;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = gvk::USAGE_DYNAMIC;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
+    gvk::Texture2D* texture = nullptr;
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, first, &texture)))
+    {
+        Msg("! [media] %s: no %ux%u texture for it", fn, width, height);
+        return false;
+    }
+    pSurface = texture;
+    flags.MemoryUsage = width * height * 4;
+    CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
+    return true;
+}
+
+bool CTexture::load_theora(pcstr fn)
+{
+    pTheora = xr_new<CTheoraSurface>();
+    if (!pTheora->Load(fn) || !make_film_surface(fn, pTheora->Width(false), pTheora->Height(false), nullptr))
+    {
+        xr_delete(pTheora);
+        return false;
+    }
+    m_play_time = 0xFFFFFFFF;
+    pTheora->Play(TRUE, da_media_time());
+    return true;
+}
+
+bool CTexture::load_avi(pstr fn)
+{
+    pAVI = xr_new<CAviPlayerCustom>();
+    if (!pAVI->Load(fn) || !make_film_surface(fn, pAVI->m_dwWidth, pAVI->m_dwHeight, nullptr))
+    {
+        Msg("! [media] %s cannot be played", fn);
+        xr_delete(pAVI);
+        return false;
+    }
+    return true;
+}
+
 bool CTexture::load_media(DaMediaKind kind, pcstr fn)
 {
     // Two threads may load one texture at once (a batch worker and a frame): the second takes the first's
@@ -570,29 +620,14 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
     if (!pMedia)
         return false;
 
-    // a dynamic surface the frames are written into, the first one from the start
-    gvk::Texture2DDesc desc{};
-    desc.Width = pMedia->Width();
-    desc.Height = pMedia->Height();
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = gvk::USAGE_DYNAMIC;
-    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-    desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    gvk::SubresourceData first{ pMedia->Pixels(), desc.Width * 4, 0 };
-    gvk::Texture2D* texture = nullptr;
-    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &first, &texture)))
+    // the first frame is there from the start
+    const gvk::SubresourceData first{ pMedia->Pixels(), pMedia->Width() * 4, 0 };
+    if (!make_film_surface(fn, pMedia->Width(), pMedia->Height(), &first))
     {
-        Msg("! [media] %s: no %ux%u texture for it", fn, desc.Width, desc.Height);
         xr_delete(pMedia);
         return false;
     }
-    pSurface = texture;
-    flags.MemoryUsage = desc.Width * desc.Height * 4;
-    CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
-    Msg("* [media] %s: %ux%u, %s", fn, desc.Width, desc.Height,
+    Msg("* [media] %s: %ux%u, %s", fn, pMedia->Width(), pMedia->Height(),
         kind == DaMediaKind::Gif ? "GIF" : (kind == DaMediaKind::Picture ? "picture" : "video"));
     return true;
 }
@@ -622,109 +657,24 @@ void CTexture::Load()
     const Hitches::Scope work(Hitches::Work::Texture, cName.c_str());
     Preload();
 
-    bool bCreateView = true;
-
     // A video, a GIF or a sequence before a picture; a mod's loose file before the game's archived one.
     string_path fn;
     const DaMediaKind media = da_media_resolve(cName.c_str(), fn);
-    if ((media == DaMediaKind::Gif || media == DaMediaKind::Video || media == DaMediaKind::Picture) && load_media(media, fn))
+    const auto load_film = [&]
     {
-        // the frames go into a surface of its own (apply_media)
-    }
-    else if (media == DaMediaKind::Theora)
+        switch (media)
+        {
+        case DaMediaKind::Gif:
+        case DaMediaKind::Video:
+        case DaMediaKind::Picture: return load_media(media, fn);
+        case DaMediaKind::Theora: return load_theora(fn);
+        case DaMediaKind::Avi: return load_avi(fn);
+        default: return false;
+        }
+    };
+    if (load_film())
     {
-        // AVI
-        pTheora = xr_new<CTheoraSurface>();
-        m_play_time = 0xFFFFFFFF;
-
-        if (!pTheora->Load(fn))
-        {
-            xr_delete(pTheora);
-            FATAL("Can't open video stream");
-        }
-        else
-        {
-            flags.MemoryUsage = pTheora->Width(true) * pTheora->Height(true) * 4;
-            pTheora->Play(TRUE, da_media_time());
-
-            // Now create texture
-            gvk::Texture2D* pTexture = nullptr;
-            u32 _w = pTheora->Width(false);
-            u32 _h = pTheora->Height(false);
-
-            gvk::Texture2DDesc desc;
-            desc.Width = _w;
-            desc.Height = _h;
-            desc.MipLevels = 1;
-            desc.ArraySize = 1;
-            desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
-            desc.SampleDesc.Count = 1;
-            desc.SampleDesc.Quality = 0;
-            desc.Usage = gvk::USAGE_DYNAMIC;
-            desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-            desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-            desc.MiscFlags = 0;
-            gvk::Result made = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
-
-            pSurface = pTexture;
-            if (gvk::Failed(made))
-            {
-                FATAL("Invalid video stream");
-                R_CHK(made);
-                xr_delete(pTheora);
-                pSurface = nullptr;
-                m_pSRView = nullptr;
-            }
-            else
-            {
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
-            }
-        }
-    }
-    else if (media == DaMediaKind::Avi)
-    {
-        // AVI
-        pAVI = xr_new<CAviPlayerCustom>();
-
-        if (!pAVI->Load(fn))
-        {
-            xr_delete(pAVI);
-            FATAL("Can't open video stream");
-        }
-        else
-        {
-            flags.MemoryUsage = pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
-
-            // Now create texture
-            gvk::Texture2D* pTexture = nullptr;
-            gvk::Texture2DDesc desc;
-            desc.Width = pAVI->m_dwWidth;
-            desc.Height = pAVI->m_dwHeight;
-            desc.MipLevels = 1;
-            desc.ArraySize = 1;
-            desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
-            desc.SampleDesc.Count = 1;
-            desc.SampleDesc.Quality = 0;
-            desc.Usage = gvk::USAGE_DYNAMIC;
-            desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
-            desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-            desc.MiscFlags = 0;
-            gvk::Result made = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
-
-            pSurface = pTexture;
-            if (gvk::Failed(made))
-            {
-                FATAL("Invalid video stream");
-                R_CHK(made);
-                xr_delete(pAVI);
-                pSurface = nullptr;
-                m_pSRView = nullptr;
-            }
-            else
-            {
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
-            }
-        }
+        // the frames go into a surface of its own (apply_media, apply_theora, apply_avi)
     }
     else if (media == DaMediaKind::Sequence)
     {
@@ -739,8 +689,8 @@ void CTexture::Load()
             flags.seqCycles = TRUE;
             _fs->r_string(buffer, sizeof(buffer));
         }
-        u32 fps = atoi(buffer);
-        seqMSPF = 1000 / fps;
+        // A picture lasts a millisecond at least and a second at most, whatever the file says.
+        seqMSPF = 1000 / std::clamp(atoi(buffer), 1, 1000);
 
         while (!_fs->eof())
         {

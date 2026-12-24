@@ -39,10 +39,8 @@ bool CRenderTarget::taa_follow(bool wanted)
 void CRenderTarget::phase_taa(const Fmatrix& reproject)
 {
     PIX_EVENT(phase_taa);
-
     ref_selement& resolve = s_taa->E[m_taa_history_in_resolve ? 1 : 0];
-    show_scene_to(scene_output::Picture::Scene, {&*resolve});
-    const scene_output::Stage scene(RCache, rt_Generic->pRT);
+    scene_for(*resolve);
 
     u32 Offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);

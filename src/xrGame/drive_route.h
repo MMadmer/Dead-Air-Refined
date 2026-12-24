@@ -8,7 +8,7 @@
 #include "level_floor.h"
 #include "road_user.h"
 
-#include "xrNav/Pursuit.h"
+#include "xrNav/DriveGoals.h"
 #include "xrNav/RoadPilot.h"
 
 #include <optional>
@@ -47,16 +47,18 @@ public:
     // comes near the end of the one it is on, and the whole of it anew when the goal has moved, the ground has changed, the
     // vehicle is off its way or stuck, or something stands on it. Of two goals the first is one it goes by without a stop.
     void go(const CGameObject& driver, const Place& place, std::span<const Goal> goals);
-    void stop();
+    // The place it goes to next has nothing to do with those before it: its driver was told something new, or passes one
+    // over. What is known of the way to the same place stays.
+    void turn_to(const Fvector& goal) { m_goals.turn_to(goal); }
     // True once when it has gone by the first of two goals: the one after it is the first one from here on.
-    bool take_passed();
+    bool take_passed() { return m_goals.take_passed(m_point); }
 
     // What is known of the way.
     std::span<const Nav::RoadPoint> line() const { return m_line; }
     // The last question was answered, and it cannot be driven there.
-    bool leads_nowhere() const { return m_nowhere && !waits(); }
+    bool leads_nowhere() const { return m_goals.leads_nowhere() && !waits(); }
     // It stands at the goal, or as near to it as there is room.
-    bool is_there() const { return m_is_there; }
+    bool is_there() const { return m_goals.is_there(); }
 
     // What the driver does now, no faster than so: the speed along the vehicle, less than zero backwards, and where its
     // wheel stands, as ControlIntent says it. It stands on the brake where no way is known and before whoever is on its
@@ -80,7 +82,7 @@ private:
 
     // the question
     const Nav::RoadSpace* m_space{};
-    Nav::Pursuit m_pursuit;
+    Nav::DriveGoals m_goals;
     Place m_from{};
     std::optional<Fvector> m_ahead_there;
     Asks m_asks{};
@@ -93,18 +95,7 @@ private:
     float m_aside{}; // from the line
     bool m_whole{};
     bool m_ends_here{}; // the next section was not found
-    bool m_nowhere{};
-    bool m_is_there{};
     u32 m_seen{}; // the last point the driver has seen the ground at
-
-    // The first of two goals, when the line goes on to the second or is to.
-    struct GoneBy
-    {
-        u32 point; // of the line
-        Fvector goal;
-    };
-    std::optional<GoneBy> m_first;
-    bool m_no_leg{}; // none was found to the second
 
     // where it cannot get on although it knows of nothing that stands there
     std::optional<u32> m_stuck_since;

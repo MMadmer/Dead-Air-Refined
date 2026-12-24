@@ -80,6 +80,12 @@ void FlyDrive::begin(const bool flies)
     m_stop.reset();
 }
 
+void FlyDrive::reinit()
+{
+    gone();
+    GroundDrive::reinit();
+}
+
 void FlyDrive::spawned()
 {
     leave_physics();
@@ -102,13 +108,17 @@ void FlyDrive::placed()
 void FlyDrive::gone()
 {
     m_flight.end();
+    m_end.reset();
     m_sound.stop();
     m_sounds = false;
 }
 
 void FlyDrive::update()
 {
+    GroundDrive::update();
     m_flight.turn(body);
+    if (m_end && m_flight.leads_nowhere())
+        leads_nowhere_to(*m_end);
 
     const bool idles = m_rests && !m_comes_down && m_rested > m_looks_for_perch;
     if (!idles || m_perch_range <= 0.f || body.memory().enemy().selected() || body.is_base_monster_with_enemy())
@@ -128,6 +138,7 @@ Fvector FlyDrive::follow(const float dt)
     {
         if (hangs())
             m_flight.body.state().heading = -body.movement().m_body.current.yaw;
+        m_end.reset();
         if (m_flight.attacks())
         {
             m_comes_down = false;
@@ -169,6 +180,9 @@ void FlyDrive::lead(const float dt)
 
     const bool high = left > 2.f * (m_height - m_low);
     const float pace = way.old_desirable_speed();
+    // High over its end there may be no room where there is a way to the end itself.
+    if (!high)
+        m_end = line.path().back().vertex_id;
     m_flight.go_to({
         .place = {end.x, end.y + (high ? m_height : m_low), end.z},
         .end_speed = high || line.state_patrol_path() ? pace : 0.f,

@@ -24,6 +24,8 @@ u32 da_dxc_compiler_model();
 void da_dxc_log_stats();
 // The shader files may have changed on the disk: the next keys are made of what lies there.
 void da_dxc_forget_sources();
+// The shader folder as the compiler reads it.
+const gvk::shader::Sources& da_dxc_sources();
 
 struct DaDxcDefine
 {
@@ -55,8 +57,6 @@ bool da_dxc_compile_native(pcstr path, pcstr entry, pcstr target, const DaDxcDef
 
 // ---- engine path (r4_shaders.cpp) ----
 
-// The files of the shader folder. Thread-safe.
-gvk::shader::Sources& da_dxc_sources();
 // What the caches know a permutation by. Its path is a gvk::shader::SourcePath.
 gvk::shader::PermutationKey da_dxc_key(const gvk::shader::Permutation& permutation);
 // "combine_1.ps\0123456789abcdef": the name in the player's cache, the log and the layer's reports.

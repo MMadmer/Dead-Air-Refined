@@ -164,6 +164,7 @@ Touch Walker::Inside::touch_of(const JPH::Body& other, const JPH::SubShapeID& pa
         side.body = BodyId(of.GetID().GetIndexAndSequenceNumber());
         side.middle = to_engine(of.GetCenterOfMassPosition());
         side.energy = 0.5f * mass * _sqr(std::min(0.f, speed));
+        side.comes = -speed;
         side.impact = _abs(speed) * _sqrt(mass);
         return side;
     };
@@ -271,6 +272,16 @@ bool Walker::walk(const Way& way)
     const bool climbed = way.step > 0.f && in.climb(way, from);
     in.tell(to_jolt(way.velocity));
     return climbed;
+}
+
+void Walker::look()
+{
+    Inside& in = *m_inside;
+    in.character.SetLinearVelocity(JPH::Vec3::sZero());
+    in.ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
+        in.character.RefreshContacts(tree, layers, others, ground, in.world.scratch);
+    });
+    in.tell(JPH::Vec3::sZero());
 }
 
 std::span<const Touch> Walker::touches() const { return m_inside->touches; }

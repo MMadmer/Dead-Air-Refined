@@ -118,10 +118,7 @@ std::vector<Job> Declare(const Tree& tree, Sources& sources, std::map<std::strin
             throw std::runtime_error("cannot read " + path);
         // As the renderer compiles it: a shader that writes a display's colour with the way into the linear scene.
         if (extension == "ps")
-        {
-            if (SceneShader taken = TakeIntoScene(path, text, sources); !taken.source.empty())
-                text = std::move(taken.source);
-        }
+            TakeIntoScene(text, sources, text);
         // The other .hlsl files are parts of the passes.
         if (native && !ScanSource(text).names("numthreads"))
             continue;

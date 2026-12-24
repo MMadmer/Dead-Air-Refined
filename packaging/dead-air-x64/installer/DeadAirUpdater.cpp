@@ -714,7 +714,7 @@ std::optional<std::filesystem::path> create_backup(const std::filesystem::path& 
     // the backup could not restore a bundle because the update manifest never declared it -
     // so one stray bundle name in managed-files.txt would be permanent, silent data loss.
     std::erase_if(current, [](const std::filesystem::path& path)
-    { return ContentManifest::IsBundleName(path.filename().string()); });
+    { return ContentManifest::IsBundleName(ContentManifest::PlainName(path)); });
 
     scope = current;
     for (const auto& file : incoming)
@@ -1265,6 +1265,21 @@ int content_commit(const Arguments& arguments)
     return ContentExitOk;
 }
 
+// A failed allocation or a file that cannot be reached is a result as well: whoever waits for this program reads the
+// file, and an update that is complete goes on.
+int content_work(const Arguments& arguments, int (*const mode)(const Arguments&))
+{
+    try
+    {
+        return mode(arguments);
+    }
+    catch (const std::exception& reason)
+    {
+        write_content_result(ContentPaths::Layout{arguments.gameDirectory}, ContentExitFailed, reason.what());
+        return ContentExitFailed;
+    }
+}
+
 int finish_update(const Arguments& arguments)
 {
     if (!wait_for_process(arguments.waitPid))
@@ -1436,7 +1451,7 @@ int apply_update(const Arguments& arguments)
         // and that has its own recovery channel - the latch is still set, so the next launch
         // reports an incomplete installation and repairs it. Rolling the whole update back
         // would turn a self-healing state into a lost one.
-        if (content_commit(commit) != ContentExitOk)
+        if (content_work(commit, content_commit) != ContentExitOk)
             Sleep(0);
     }
 
@@ -1516,9 +1531,9 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
     {
     case Mode::Recover: result = recover(*arguments); break;
     case Mode::Finish: result = finish_update(*arguments); break;
-    case Mode::ContentPlan: result = content_plan(*arguments); break;
-    case Mode::ContentFetch: result = content_fetch(*arguments); break;
-    case Mode::ContentCommit: result = content_commit(*arguments); break;
+    case Mode::ContentPlan: result = content_work(*arguments, content_plan); break;
+    case Mode::ContentFetch: result = content_work(*arguments, content_fetch); break;
+    case Mode::ContentCommit: result = content_work(*arguments, content_commit); break;
     default: result = apply_update(*arguments); break;
     }
 

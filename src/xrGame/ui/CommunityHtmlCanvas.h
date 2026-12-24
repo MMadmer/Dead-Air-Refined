@@ -32,7 +32,11 @@ public:
     void SetViewport(float width, float height, float scale);
     // A page of a module's screen: its pictures and style sheets may also be files next to it, under this folder
     // (physical, with its trailing delimiter). Nothing above it and nothing on the network.
-    void SetLocalFolder(pcstr folder) { m_folder = folder; }
+    void SetLocalFolder(pcstr folder)
+    {
+        m_folder = folder;
+        m_sheets = 0;
+    }
 
     // The part of the page something is drawn on: the boxes of every draw of `doc`, CSS pixels.
     litehtml::position Measure(const litehtml::document::ptr& doc);
@@ -121,6 +125,7 @@ private:
     float m_height{};
     float m_scale{ 1.f };
     xr_string m_folder;
+    u32 m_sheets{}; // style sheets read for the page
 
     xr_map<xr_string, Picture> m_pictures;
 };

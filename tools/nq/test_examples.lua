@@ -3180,6 +3180,190 @@ do
 	check(xms_nq.get_var(UID_RIDE, "aborted") == true, "and the caller hears of it")
 end
 
+section("(z24) a place that moves leads the driver along, and he is told nothing again")
+setup()
+beh_paths()
+do
+	local f = assert(io.open(FIXTURES .. "\\mod_b\\beh_ride.behasset", "rb"))
+	local text, places = string.gsub(f:read("*a"), '{ path = "qa_post" }', '{ ref = "post" }')
+	f:close()
+	check(places == 1, "the ride of the fixture goes to a drawn path")
+	mock.overrides["mod_b/beh_ride.behasset"] = text
+	mock.first_update()
+
+	local UID_RIDE = "mod_b.beh_ride_caller"
+	xms_nq_console.exec("activate " .. UID_RIDE)
+	mock.ticks(1)
+	local caller = xms_nq.quest_state(UID_RIDE)
+	local post = mock.add_container("inventory_box", nil, true, vector():set(90, 0, 90))
+	xms_nq.ref_set(caller, "car", { id = mock.add_container("inventory_box", nil, true, vector():set(30, 0, 30)).id })
+	xms_nq.ref_set(caller, "post", { id = post.id })
+	mock.ticks(2)
+	vehicle_scheme({ seated = true })
+	mock.ticks(2)
+	local rec = mock.applied[wolf:id()]
+	local slot = rec and string.match(rec.text, "path_goal = (xms_rt_%d+)")
+	check(slot and mock.rt_points[slot] and mock.rt_points[slot][1] == 90, "he drives to where the ref is")
+
+	vehicle_scheme({ seated = true })
+	local handed = mock.apply_count
+	post.position = vector():set(150, 0, 90)
+	if (post._pos) then post._pos = vector():set(150, 0, 90) end
+	mock.ticks(12, 300)
+	check(slot and mock.rt_points[slot][1] == 150, "the point of his path goes with it")
+	check(mock.apply_count == handed, "and his logic is not begun again")
+	vehicle_scheme({ seated = true, arrived = true }, true)
+	mock.ticks(2)
+	check(string.find(mock.applied[wolf:id()].text, "follow = actor", 1, true) ~= nil, "there he goes on with the graph")
+end
+
+-- The scheme "vehicle" itself, with vehicles made up of seats and people who sit in them. What leads him on his feet is
+-- the engine's planner and no part of it.
+local function seats_world()
+	local world = { now = 0, vehicles = {} }
+	local told = { path = true }
+	local env = setmetatable({
+		level = { object_by_id = function(id) return world.vehicles[id] end },
+		seat_driver = { rests = 0, drives = 1, is_there = 2, no_way = 3, cannot_drive = 4 },
+		stalker_ids = { property_script = 0 },
+		time_global = function() return world.now end,
+		LoadScheme = function() end,
+		RegisterScriptCallback = function(_, on_update) world.on_update = on_update end,
+		utils = {
+			save_var = function(npc, name, value) db.storage[npc:id()].pstor[name] = value end,
+			load_var = function(npc, name) return db.storage[npc:id()].pstor[name] end,
+		},
+	}, { __index = _G })
+	env.class = function(name)
+		env[name] = {}
+		return function() end
+	end
+	setfenv(assert(loadfile(SCRIPTS .. "\\xr_vehicle.script")), env)()
+	env.on_game_start()
+
+	function world.vehicle(id, ...)
+		local roles, sitters = { ... }, {}
+		local object = { sitters = sitters }
+		function object:id() return id end
+		function object:position() return vector():set(id, 0, 0) end
+		function object:seat_count() return #roles end
+		function object:seat_role(index) return roles[index + 1] end
+		function object:seat_occupant(index) return sitters[index] end
+		function object:open_seat() return true end
+		world.vehicles[id] = object
+		return object
+	end
+
+	function world.person(id)
+		local npc = { stops = 0 }
+		db.storage[id] = { pstor = {} }
+		function npc:id() return id end
+		function npc:sit(object, index)
+			if (self.object) then self.object.sitters[self.index] = nil end
+			self.object, self.index, self.errand, self.state = object, index, nil, 0
+			if (object) then object.sitters[index] = self end
+			return true
+		end
+		function npc:get_attached_vehicle() return self.object end
+		function npc:seat_index() return self.index end
+		function npc:take_seat(object, index) return self:sit(object, index) end
+		function npc:leave_seat() return self:sit(nil) end
+		function npc:drive_stop() self.errand, self.stops = nil, self.stops + 1 return true end
+		function npc:drive_along(path) self.errand, self.state = path, 1 return true end
+		function npc:drive_state() return self.state end
+		return npc
+	end
+
+	-- His logic turns to a section, or comes back to it with a save.
+	function world.give(npc, section_name, keys, loading)
+		local st = { section = section_name, signals = {}, seat = "any", crew = 0, speed = 0 }
+		for key, value in pairs(keys) do st[key] = value end
+		local storage = db.storage[npc:id()]
+		storage.active_scheme, storage.vehicle = "vehicle", st
+		setmetatable({ st = st }, { __index = env.action_vehicle }):activate_scheme(loading or false, npc)
+		return st
+	end
+
+	function world.turns(count, ...)
+		for _ = 1, count do
+			world.now = world.now + 1000
+			for _, npc in ipairs({ ... }) do world.on_update(npc, db.storage[npc:id()]) end
+		end
+	end
+	return world
+end
+
+section("(z24) he is seated where he was told to sit and nowhere else")
+setup()
+do
+	local world = seats_world()
+	local old, new = world.vehicle(901, "driver", "passenger"), world.vehicle(902, "driver", "passenger")
+	local npc, other = world.person(911), world.person(912)
+	npc:sit(old, 0)
+	local st = world.give(npc, "vehicle@new", { vehicle_id = 902, seat = "driver" })
+	world.turns(1, npc)
+	check(npc.object == old and not st.signals.seated, "in another vehicle he is not seated")
+	world.turns(2, npc)
+	check(npc.object == nil and not st.signals.seated, "he gets out of it")
+	npc:sit(new, 1)
+	world.turns(1, npc)
+	check(npc.index == 0 and not st.signals.seated, "from another seat of the right one he moves to his own")
+	world.turns(1, npc)
+	check(st.signals.seated and not st.signals.no_vehicle, "there he is seated")
+
+	npc:sit(new, 1)
+	other:sit(new, 0)
+	st = world.give(npc, "vehicle@taken", { vehicle_id = 902, seat = "driver" })
+	world.turns(4, npc)
+	check(npc.index == 1 and not (st.signals.seated or st.signals.no_vehicle), "a taken seat is waited for")
+	world.turns(4, npc)
+	check(st.signals.no_vehicle and not st.signals.seated, "and not for ever")
+	other:sit(nil)
+	world.turns(2, npc)
+	check(npc.index == 0 and st.signals.seated, "once it is free he takes it")
+end
+
+section("(z24) who has set off waits for nobody again, and all aboard arrive with him")
+setup()
+do
+	local world = seats_world()
+	local car = world.vehicle(901, "driver", "passenger", "passenger")
+	local driver, friend, late = world.person(911), world.person(912), world.person(913)
+	local road = { path_drive = "qa_post", crew = 2 }
+	driver:sit(car, 0)
+	world.give(driver, "vehicle@road", road)
+	world.turns(2, driver)
+	check(driver.errand == nil, "he waits for his crew")
+	friend:sit(car, 1)
+	world.turns(1, driver)
+	check(driver.errand == "qa_post", "with it he sets off")
+
+	friend:sit(nil)
+	driver.errand, driver.state = nil, 0
+	world.give(driver, "vehicle@road", road, true)
+	world.turns(1, driver)
+	check(driver.errand == "qa_post", "after a load he drives on without who is gone")
+	world.give(driver, "vehicle@road", road)
+	world.turns(1, driver)
+	check(driver.errand == "qa_post", "and so he does when he is given the same section again")
+
+	friend:sit(car, 1)
+	late:sit(car, 2)
+	local his = world.give(friend, "vehicle@crew", {})
+	local its = world.give(late, "vehicle@other", { vehicle_id = 902 })
+	driver.state = 2
+	world.turns(1, driver)
+	check(his.done and his.signals.arrived, "who sits with him has arrived before his own turn comes")
+	check(not (its.done or its.signals.arrived), "who is to sit elsewhere has not")
+	world.give(driver, "vehicle@next", { path_drive = "qa_next" })
+	world.turns(1, driver, friend)
+	check(driver.errand == "qa_next" and his.done, "whatever the driver does next")
+
+	world.give(driver, "vehicle@road", { path_drive = "qa_post", crew = 4 })
+	world.turns(2, driver)
+	check(driver.errand == nil, "the same way another time asks for the crew anew")
+end
+
 section("(z17) removing an NPC that is busy with something is safe")
 setup()
 beh_paths()

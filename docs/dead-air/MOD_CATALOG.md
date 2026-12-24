@@ -525,10 +525,15 @@ refused outright.
 
 - **Read**: inside the game folder or the player's data folder (`$app_data_root$`).
 - **Write** (create, change, rename, delete, make or remove a folder): inside those two
-  folders, except `modules\`, `mods\`, `gamedata\scripts\`, `fsgame.ltx`, `user.ltx`,
+  folders, except `modules\`, `mods\`, `gamedata\scripts\`, `.dead-air-x64\` (the updater
+  puts back what its journal names at the next start, before the game and outside
+  protected mode), `fsgame.ltx`, `user.ltx`,
   its copy `user.ltx.bak` and any `desktop.ini` (Explorer reads it when the folder is opened, network icon paths
   included), and only files with no extension or one of
-  `txt log ltx xml json csv ini cfg dat sav scop scoc scov tmp bak md`.
+  `txt log ltx xml json csv ini cfg dat sav scop scoc scov tmp bak md`. A folder that is
+  there and holds one of the excepted folders is not writable itself: `gamedata\` is
+  neither renamed nor removed. A folder deleted together with its files goes only when
+  each of the files may be deleted.
 
 ### 9.4 The network
 
@@ -900,7 +905,9 @@ Without `inbox_url` reviews are shown but cannot be written.
 
 The review form says that reviews do not appear at once, and a posted review is
 acknowledged with "it will appear after a while, usually within a few hours". It does not
-say why: a reviewer who expects a delay writes for a reader, not for a counter.
+say why: a reviewer who expects a delay writes for a reader, not for a counter. Of a
+review that was not sent it says what to do about it (`ModCatalog::PostFailure`); the log
+says in words what happened.
 
 ### 12.4 What counts
 

@@ -31,6 +31,7 @@ constexpr float actor_air_control = 10.f;
 constexpr float highest_step = 0.4f;
 constexpr float shown_climb = 3.f; // m/s, at least
 constexpr float place_noise = 2.0e-4f; // of a place far from the middle of the world
+constexpr float at_rest = 0.01f; // m/s, at most, of one that may fall asleep
 } // namespace
 
 void CPHCharacter::Tune()
@@ -42,8 +43,6 @@ void CPHCharacter::Tune()
     }
     if (m_clings || !Upright())
         Cling();
-    if (IsActor())
-        KeepApart();
 
     m_from = m_frame.position;
     m_ladder.PhTune(fixed_step);
@@ -57,8 +56,10 @@ void CPHCharacter::Go()
 {
     const Fvector weight = Weight();
     Fvector velocity = m_frame.velocity;
-    velocity.mad(m_force, fixed_step / m_mass).add(weight);
+    velocity.mad(m_force, fixed_step / m_mass);
     m_force = {};
+    m_may_sleep = m_may_sleep && !m_control && Borne(velocity).magnitude() < at_rest;
+    velocity.add(weight);
     m_wish = Limited(velocity);
     Hold(velocity);
     m_frame.velocity = Limited(velocity);
@@ -77,7 +78,7 @@ void CPHCharacter::Arrive()
     }
     if (const Fvector way = Fvector().mul(velocity, fixed_step); by.similar(way, place_noise))
         by = way;
-    by.add(m_out);
+    by.add(m_out).add(std::exchange(m_aside, {}));
 
     if (m_contacts.rules.ghost)
         m_walker->stand(Fvector().add(m_frame.position, by), m_frame.up);
@@ -104,6 +105,7 @@ void CPHCharacter::Arrive()
     m_lag = std::max(0.f, m_lag - std::max(shown_climb, m_frame.flat(velocity).magnitude()) * fixed_step);
     m_shown[1].mad(m_frame.position, m_frame.up, -m_lag);
     FindContacts();
+    m_look = false;
 }
 
 Fvector CPHCharacter::Weight() const
@@ -305,9 +307,12 @@ bool CPHCharacter::EndStep()
     m_safe_velocity = m_frame.velocity;
     const Fvector velocity = Borne(m_frame.velocity);
 
-    bool goes_on = true;
-    if (m_contact && !m_control && !m_lost_ground)
-        goes_on = !m_rest.update(m_frame.matrix(), velocity, {});
+    const bool stands = m_contact && !m_control && !m_lost_ground;
+    const bool rests = stands && m_rest.update(m_frame.matrix(), velocity, {});
+    // Among free bodies it comes to rest as one of them: by their measure, and when all of them do.
+    const bool asleep = m_may_sleep && !Bodies().awake(m_presence);
+    m_may_sleep = stands && !m_met.empty();
+    bool goes_on = !asleep && (!rests || m_may_sleep);
     if (ph_world->StepsNum() > m_impulse_end)
     {
         m_external_impulse = false;

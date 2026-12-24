@@ -366,7 +366,8 @@ fresh one. Deleting the file costs one comparison.
 
 `Update` queues one module, `Update all` every available one; the queue runs one
 module at a time and builds the complete new module in
-`modules\.staged\<id>\payload\`:
+`modules\.staged\<id>\payload\` (an id that ends with a dot names no folder and has no
+updates):
 
 1. The descriptor is fetched again, and the index with it unless the one from the
    check still matches the descriptor's SHA-256.
@@ -393,7 +394,9 @@ module at a time and builds the complete new module in
 
 Files the new version no longer names are simply not carried over. Nothing above
 touches the installed module; a failure removes the staging folder and leaves the
-module as it was.
+module as it was. The Mods window then says what the player can do about it, by the
+kind of the failure (`ModUpdateService::Failure`); the log says in words what
+happened.
 
 What was fetched lies in `modules\.fetched\<id>\` until the update is staged, so an
 update that was cut off - by the network, by the player leaving the game - goes on

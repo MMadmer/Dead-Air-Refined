@@ -18,6 +18,13 @@ local function signal(st, name)
 	st.signals[name] = true
 end
 
+-- He has no vehicle, or no way, by now: after a while of it the logic hears.
+local function fail(st, name)
+	local now = time_global()
+	st.fails_since = st.fails_since or now
+	if (now - st.fails_since > PATIENCE) then signal(st, name) end
+end
+
 local function is_free(object, index, id)
 	if (object:seat_occupant(index)) then return false end
 	local claim = claims[object:id()] and claims[object:id()][index]
@@ -110,34 +117,34 @@ function action_vehicle:initialize()
 	self:look_anew()
 end
 function action_vehicle:activate_scheme(loading, npc)
+	local st = self.st
 	-- What he has done already he does not do again after a load.
 	if (loading) then
-		self.st.done = utils.load_var(npc, "vehicle_done") == self.st.section
+		st.done = utils.load_var(npc, "vehicle_done") == st.section
 	else
 		utils.save_var(npc, "vehicle_done", nil)
 	end
+	-- Who has set off waits for no crew again, some of whom may be dead by now: not after a load, and not when he is given
+	-- the same section once more at the wheel.
+	st.goes = utils.load_var(npc, "vehicle_goes") == st.section and (loading or npc:get_attached_vehicle() ~= nil)
+	if not (st.goes) then utils.save_var(npc, "vehicle_goes", nil) end
 	self:look_anew()
 end
 function action_vehicle:look_anew()
 	self.place = nil
 	self.looks_at = 0
-	self.fails_since = nil
+	self.st.fails_since = nil
 	self.st.opens_since = nil
 end
 
-function action_vehicle:fail(now)
-	self.fails_since = self.fails_since or now
-	if (now - self.fails_since > PATIENCE) then signal(self.st, "no_vehicle") end
-end
-
-function action_vehicle:look_for_seat(now)
+function action_vehicle:look_for_seat()
 	local npc, st = self.object, self.st
 	local object = vehicle_told(npc, st)
 	local index = object and free_seat(st, object, npc:id())
 	local place = vector()
 	if not (index and npc:seat_place(object, index, place)) then
 		self.place = nil
-		self:fail(now)
+		fail(st, "no_vehicle")
 		return
 	end
 	claim(object, index, npc:id())
@@ -151,7 +158,7 @@ function action_vehicle:execute()
 	local npc, st, now = self.object, self.st, time_global()
 	if not (st.done or st.opens_since or now < self.looks_at) then
 		self.looks_at = now + 1000
-		self:look_for_seat(now)
+		self:look_for_seat()
 	end
 	if (st.done or not self.place) then
 		state_mgr.set_state(npc, st.standing)
@@ -166,15 +173,15 @@ function action_vehicle:execute()
 		if not (object) then
 			self:look_anew()
 		elseif (way_is_open(st, object, self.seat) and not npc:take_seat(object, self.seat, false)) then
-			self:fail(now)
+			fail(st, "no_vehicle")
 		end
 		return
 	end
 	st.opens_since = nil
 	if (is_there) then
-		self:fail(now)
+		fail(st, "no_vehicle")
 	else
-		self.fails_since = nil
+		st.fails_since = nil
 	end
 	state_mgr.set_state(npc, is_there and st.standing or st.moving)
 end
@@ -192,16 +199,28 @@ end
 -- Nobody gets out of what moves: who drives stops it first.
 local function get_out(npc, st, object)
 	npc:drive_stop()
+	utils.save_var(npc, "vehicle_goes", nil)
 	utils.save_var(npc, "vehicle_leaves", true)
 	if (stands(st, object) and way_is_open(st, object, npc:seat_index()) and npc:leave_seat(false)) then
 		utils.save_var(npc, "vehicle_leaves", nil)
 	end
 end
 
-local function finish(npc, st)
-	st.done = true
-	utils.save_var(npc, "vehicle_done", st.section)
-	signal(st, "arrived")
+-- The way has ended for the driver and for everybody this scheme has put into the vehicle. All of them hear of it at once:
+-- the driver's logic may turn to something else before theirs has its turn.
+local function finish(object)
+	for index = 0, object:seat_count() - 1 do
+		local rider = object:seat_occupant(index)
+		local storage = rider and db.storage[rider:id()]
+		local st = storage and storage.active_scheme == SCHEME and storage[SCHEME]
+		local wanted = st and not st.done and vehicle_told(rider, st)
+		if (wanted and wanted:id() == object:id()) then
+			st.done, st.goes = true, false
+			utils.save_var(rider, "vehicle_done", st.section)
+			utils.save_var(rider, "vehicle_goes", nil)
+			signal(st, "arrived")
+		end
+	end
 end
 
 -- Says where to; false: it cannot be said yet.
@@ -211,12 +230,7 @@ local function tell_driver(npc, st)
 		return npc:drive_along(st.path_drive, st.speed)
 	elseif (st.path_goal) then
 		st.errand = "goal"
-		local path = patrol(st.path_goal)
-		local place = path:point(0)
-		if (path:count() > 1) then
-			return npc:drive_to(place, st.speed, vector():sub(path:point(1), place))
-		end
-		return npc:drive_to(place, st.speed)
+		return npc:drive_to_point(st.path_goal, st.speed)
 	elseif (st.follow_id or st.follow) then
 		st.errand = "follow"
 		local leader = st.follow == "actor" and db.actor or object_told(st.follow_id, st.follow)
@@ -229,27 +243,24 @@ end
 
 local function drive(npc, st, object)
 	if not (st.told) then
-		st.told = crew_of(object) >= st.crew and tell_driver(npc, st)
+		st.told = (st.goes or crew_of(object) >= st.crew) and tell_driver(npc, st)
+		if (st.told) then
+			st.goes = true
+			utils.save_var(npc, "vehicle_goes", st.section)
+		else
+			-- What another section has told him holds no longer.
+			npc:drive_stop()
+		end
 		return
 	end
 	if (st.errand == "none") then return end
-	local state, now = npc:drive_state(), time_global()
+	local state = npc:drive_state()
 	if (state == seat_driver.is_there and st.errand ~= "follow") then
-		finish(npc, st)
+		finish(object)
 	elseif (state == seat_driver.no_way or state == seat_driver.cannot_drive) then
-		st.fails_since = st.fails_since or now
-		if (now - st.fails_since > PATIENCE) then signal(st, "no_way") end
+		fail(st, "no_way")
 	else
 		st.fails_since = nil
-	end
-end
-
--- Who is driven has arrived with the one who drives.
-local function be_driven(npc, st, object)
-	for index = 0, object:seat_count() - 1 do
-		local driver = object:seat_role(index) == "driver" and object:seat_occupant(index)
-		local his = driver and db.storage[driver:id()] and db.storage[driver:id()][SCHEME]
-		if (his and his.rides and his.done) then finish(npc, st) end
 	end
 end
 
@@ -259,7 +270,8 @@ local function on_update(npc, storage)
 	if not (st and st.rides or leaves or storage.active_scheme == SCHEME) then return end
 	local object = npc:get_attached_vehicle()
 	if not (object) then
-		if (st) then st.rides = nil end
+		-- Out of the seat the engine forgets where he was told to drive.
+		if (st) then st.rides, st.seated, st.told = nil end
 		if (leaves) then utils.save_var(npc, "vehicle_leaves", nil) end
 		return
 	end
@@ -270,27 +282,26 @@ local function on_update(npc, storage)
 		return
 	end
 
-	if not (st.rides) then
-		st.rides = true
-		signal(st, "seated")
-		npc:drive_stop()
-	end
+	st.rides = true
 	local wanted = vehicle_told(npc, st)
 	if (st.done and st.leave or wanted and wanted:id() ~= object:id()) then
 		get_out(npc, st, object)
 		return
 	end
 	if (st.done) then return end
-	if not (suits(st, object, npc:seat_index())) then
-		local index = free_seat(st, object, npc:id())
-		if (index) then npc:take_seat(object, index, false) end
+	-- What he was told of is not in the world, or he sits in another seat of it than he is to.
+	if not (wanted and suits(st, object, npc:seat_index())) then
+		npc:drive_stop()
+		st.told = nil
+		local index = wanted and free_seat(st, object, npc:id())
+		if not (index and npc:take_seat(object, index, false)) then fail(st, "no_vehicle") end
 		return
 	end
-	if (object:seat_role(npc:seat_index()) == "driver") then
-		drive(npc, st, object)
-	else
-		be_driven(npc, st, object)
+	if not (st.seated) then
+		st.seated, st.fails_since = true, nil
+		signal(st, "seated")
 	end
+	if (object:seat_role(npc:seat_index()) == "driver") then drive(npc, st, object) end
 end
 
 -- ============================================================================ the scheme
@@ -343,7 +354,7 @@ function set_scheme(npc, ini, scheme, section, gulag_name)
 	st.moving = ini:r_string_ex(section, "def_state_moving") or "patrol"
 	st.standing = ini:r_string_ex(section, "def_state_standing") or "guard"
 
-	st.done, st.told, st.errand, st.rides, st.fails_since, st.stood_at, st.opens_since = nil
+	st.done, st.goes, st.told, st.errand, st.rides, st.seated, st.fails_since, st.stood_at, st.opens_since = nil
 end
 
 function on_game_start()

@@ -438,7 +438,7 @@ void World::set_velocity(BodyId id, const Fvector& velocity, const Fvector& turn
     m_inside->stir(body);
 }
 
-void World::carry(BodyId id, const Fmatrix& place, const Fvector& velocity, const Fvector& fall)
+void World::carry(BodyId id, const Fmatrix& place, const Fvector& velocity, const Fvector& fall, bool may_sleep)
 {
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
@@ -446,7 +446,8 @@ void World::carry(BodyId id, const Fmatrix& place, const Fvector& velocity, cons
         body.GetID(), to_jolt(place.c), turn_of(place.i, place.j, place.k), JPH::EActivation::DontActivate);
     body.SetLinearVelocityClamped(to_jolt(velocity));
     record_of(body)->fall = to_jolt(fall);
-    in.stir(body);
+    if (!may_sleep)
+        in.stir(body);
 }
 
 void World::push(BodyId id, const Fvector& impulse, const Fvector& at)

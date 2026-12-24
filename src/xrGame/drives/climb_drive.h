@@ -14,11 +14,11 @@
 #pragma once
 
 #include "drives/ground_drive.h"
+#include "level_faces.h"
 #include "surface_route.h"
 
 #include "xrNav/ClimbBody.h"
-
-#include <atomic>
+#include "xrNav/Foothold.h"
 
 class CPHMovementControl;
 
@@ -32,12 +32,18 @@ class ClimbDrive final : public GroundDrive
     float m_radius{};
     float m_leap{};
 
-    // The node nothing leads to, and until when it is not looked for again.
-    std::atomic<u32> m_nowhere{u32(-1)};
-    u32 m_nowhere_until{};
     u32 m_had_way{};
     u32 m_leaps_after{};
     u32 m_asks_physics_until{};
+
+    // Where the level has been found to bear it, and what the level was then.
+    struct Borne
+    {
+        Nav::SurfacePlace place;
+        u32 level; // CDB::MODEL::terrain_serial()
+    };
+    std::optional<Borne> m_borne;
+    mutable LevelFaces::Faces m_faces; // what it looked at last
 
     // What the physics is told of its way: from where it is to somewhat ahead.
     xr_vector<Nav::PathPoint> m_ahead;
@@ -45,6 +51,10 @@ class ClimbDrive final : public GroundDrive
     xr_vector<IGameObject*> m_near;
 
     [[nodiscard]] CPHMovementControl& control() const;
+    // What stops it in a part of the level, until it looks again.
+    [[nodiscard]] Nav::Foothold::Level level_in(const Fbox& box) const;
+    [[nodiscard]] Nav::Foothold::Level level_around(const Fvector& place, float reach) const;
+    [[nodiscard]] bool level_bears();
     // On what is nearest to where it is.
     void settle();
     void ask_physics();
@@ -83,7 +93,6 @@ public:
     [[nodiscard]] float turned(float) const override { return m_turned; }
 
     [[nodiscard]] bool finds_own_way() const override { return true; }
-    [[nodiscard]] bool leads_nowhere(u32 node) const override;
     [[nodiscard]] bool goes_to(Fvector& direction) const override;
 
     [[nodiscard]] std::optional<Nav::Leap> leap_to(const Fvector& target, float times) const override;

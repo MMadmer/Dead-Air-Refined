@@ -12,6 +12,11 @@ class CUIEditBox;
 class CUIMessageBoxEx;
 class CUIStatic;
 
+namespace BugReportService
+{
+enum class Failure : u8;
+}
+
 class CUIBugReportWnd final : public CUIDialogWnd, public CUIWndCallback
 {
     using inherited = CUIDialogWnd;
@@ -38,7 +43,7 @@ private:
     void OnMessageOk(CUIWindow*, void*);
     void Send(pcstr attachment);
     bool IsBusy() const; // the report is being made or is on its way
-    void ShowResult(bool success, pcstr detail = nullptr);
+    void ShowResult(BugReportService::Failure failure);
     void ClearForm();
     void AcknowledgeCrashReport();
     void UpdateReportMode();

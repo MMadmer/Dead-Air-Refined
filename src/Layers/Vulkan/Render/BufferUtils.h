@@ -50,6 +50,7 @@ public:
     void Create(size_t size, bool allowReadBack = false);
     void CreateInPool(GeometryPool& pool, const void* vertices, u32 count, u32 stride);
     u32 First() const { return m_Place.first; }
+    u32 Count() const { return m_Place.count; }
     // What the vertices are known by: other data at the same place of the same buffer has another serial.
     u32 Serial() const { return m_Place.serial; }
     bool IsValid() const;
@@ -108,6 +109,7 @@ public:
     void Create(size_t size, bool allowReadBack = false, bool managed = true);
     void CreateInPool(GeometryPool& pool, const u16* indices, u32 count, bool allowReadBack = false);
     u32 First() const { return m_Place.first; }
+    u32 Count() const { return m_Place.count; }
     // What the indices are known by, like the vertices'.
     u32 Serial() const { return m_Place.serial; }
     bool IsValid() const;

@@ -175,11 +175,13 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     permutation.path = gs::SourcePath(std::string(name, strcspn(name, "(")) + "." + std::string(pTarget, 2));
     permutation.source = {static_cast<pcstr>(fs->pointer()), size_t(fs->length())};
     // A shader that writes a display's colour is compiled, and known by its text, with the way into the linear scene.
-    gs::SceneShader taken;
+    std::string wrapped;
     if (pTarget[0] == 'p')
-        taken = gs::TakeIntoScene(permutation.path, permutation.source, da_dxc_sources());
-    if (!taken.source.empty())
-        permutation.source = taken.source;
+    {
+        static_cast<SPS*>(result)->states_light = gs::StatesLight(permutation.source, da_dxc_sources());
+        if (gs::TakeIntoScene(permutation.source, da_dxc_sources(), wrapped))
+            permutation.source = wrapped;
+    }
     permutation.entry = pFunctionName;
     permutation.target = pTarget;
 
@@ -214,10 +216,6 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     choose(gs::Option::Reflections, ps_r_water_reflection);
     choose(gs::Option::ReflectionJitter, ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER));
 
-    if (!make_shader(permutation, o.disasm, result))
-        return false;
-    if (pTarget[0] == 'p')
-        static_cast<SPS*>(result)->display = taken.display;
-    return true;
+    return make_shader(permutation, o.disasm, result);
 }
 } // namespace xray::render

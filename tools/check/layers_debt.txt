@@ -171,7 +171,7 @@ system-type src/xrEngine/discord_presence.cpp 8
 system-type src/xrEngine/embedded_resources_management.h 1
 system-type src/xrEngine/grizzly_splash.cpp 2
 system-type src/xrEngine/renderer_required.cpp 2
-system-type src/xrEngine/tntQAVI.cpp 4
+system-type src/xrEngine/tntQAVI.cpp 2
 system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3
 system-type src/xrNet/WinHttpTransport.cpp 14
 system-type src/xr_3da/entry_point.cpp 3

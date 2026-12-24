@@ -749,8 +749,8 @@ local function step_path(ctx, p, kind, tag)
 end
 
 -- Where a step's destination is now, false when it was there and is gone, nil when it was never there yet. One that moved
--- takes its path with it, and the people on their way are sent again - at most once every two seconds.
-local function keep_up(ctx, step, tag, slack)
+-- takes its path with it, at most once every two seconds; the second value is true then.
+local function keep_up(ctx, step, slack)
 	local now = destination_pos(ctx, step.dest)
 	if not (now) then
 		if (step.at) then return false end
@@ -761,14 +761,12 @@ local function keep_up(ctx, step, tag, slack)
 		if ((w.moved or 0) + 2000 <= (ctx.now and ctx.now.r or 0)) then
 			w.moved = ctx.now and ctx.now.r or 0
 			if (step_ready(ctx, step)) then
-				for key, t in pairs(ctx.qs.applied or {}) do
-					if (t == tag) then apply_now(tonumber(key), tag, step.text) end
-				end
 				core.mark_dirty()
+				return now, true
 			end
 		end
 	end
-	return now
+	return now, false
 end
 
 K["npc.goto"] = {
@@ -805,7 +803,13 @@ K["npc.goto"] = {
 		local radius = p.radius or 3
 		local pos
 		if (step and step.dest) then
-			local now = keep_up(ctx, step, tag, radius)
+			local now, moved = keep_up(ctx, step, radius)
+			-- A walker reads the points of his path as he is given it: whoever is on his way is sent again.
+			if (moved) then
+				for key, t in pairs(ctx.qs.applied or {}) do
+					if (t == tag) then apply_now(tonumber(key), tag, step.text) end
+				end
+			end
 			-- gone: the graph moves on. Never there: the step is parked, and so is the node.
 			if (now == false) then return "done" end
 			if not (now) then return nil end
@@ -1006,7 +1010,8 @@ K["npc.drive"] = {
 		local tag = tag_of(ctx)
 		local step = ctx.qs.steps and ctx.qs.steps[tag]
 		if (step and step.dest) then
-			local now = keep_up(ctx, step, tag, 10)
+			-- Who drives sees by himself where the point of his path is.
+			local now = keep_up(ctx, step, 10)
 			if (now == false) then return "done" end
 			if not (now) then return nil end
 		end

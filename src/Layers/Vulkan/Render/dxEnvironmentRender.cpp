@@ -6,7 +6,7 @@
 #include "ResourceManager.h"
 #include "da_sky.h"
 
-#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/xrHemisphere.h"
 #include "xrEngine/xr_efflensflare.h"
 
@@ -266,8 +266,9 @@ void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare
     // u32 is declared as R8G8B8A8 (BufferUtils.cpp) and the sky shader reads
     // the colour unswizzled, so the byte order has to be written the way the shader expects:
     // blue first. Packing the "correct" way handed the shader the sky's R and B swapped.
-    u32 C = color_rgba(iFloor(weather.sky_color.z * 255.f), iFloor(weather.sky_color.y * 255.f),
-        iFloor(weather.sky_color.x * 255.f), iFloor(weather.weight * 255.f));
+    // The flash of a discharge is in it, for a dome that lights up whole; the game's own takes it out (sky2.vs).
+    const Fvector3 color = Fvector3().add(weather.sky_color, env::frame().lightning.sky);
+    u32 C = color_rgba(iFloor(color.z * 255.f), iFloor(color.y * 255.f), iFloor(color.x * 255.f), iFloor(weather.weight * 255.f));
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(20 * 3, i_offset);

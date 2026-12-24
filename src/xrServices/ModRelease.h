@@ -38,7 +38,7 @@ struct Version
     bool operator==(const Version& other) const { return (*this <=> other) == 0; }
 };
 
-// The XMS module id grammar: [a-z0-9_.-]+
+// Whether a release may be of this module: a module's id that names a folder too, which what is fetched of it lies in.
 bool ValidModuleId(std::string_view id);
 
 // One to four dot-separated numbers; whatever follows the numeric part is ignored.

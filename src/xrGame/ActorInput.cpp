@@ -494,7 +494,7 @@ void CActor::ActorCarry()
 BOOL CActor::HUDview() const
 {
     const Seat* const seat = sitting().seat();
-    return IsFocused() && cam_active == eacFirstEye && (!seat || seat->def().allow_weapon && seat->through_own_eyes());
+    return IsFocused() && cam_active == eacFirstEye && (!seat || seat->def().shows_hands() && seat->through_own_eyes());
 }
 
 struct WeaponSlotBinding
