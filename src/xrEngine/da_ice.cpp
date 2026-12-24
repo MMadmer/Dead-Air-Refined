@@ -25,7 +25,7 @@ double game_day()
     return g_pWorld ? double(g_pWorld->GetEnvironmentGameTime()) * 0.001 / 86400.0 : 0.0;
 }
 
-SDaIceCfg read_ice_cfg()
+SDaIceCfg read_cfg()
 {
     SDaIceCfg cfg;
     string_path path;
@@ -64,10 +64,9 @@ SDaIceCfg read_ice_cfg()
 }
 } // namespace
 
-// Asked by the contacts of the physics too, from any thread.
 const SDaIceCfg& da_ice_cfg()
 {
-    static const SDaIceCfg cfg = read_ice_cfg();
+    static const SDaIceCfg cfg = read_cfg();
     return cfg;
 }
 
@@ -75,7 +74,7 @@ u16 da_ice_material()
 {
     if (!GMLib.CountMaterial())
         return u16(GAMEMTL_NONE_IDX);
-    static const u16 idx = u16(GMLib.GetMaterialIdx(da_ice_cfg().material.c_str()));
+    static const u16 idx = GMLib.GetMaterialIdx(da_ice_cfg().material.c_str());
     return idx;
 }
 

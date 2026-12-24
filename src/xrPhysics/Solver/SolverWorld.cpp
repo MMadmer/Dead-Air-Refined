@@ -92,8 +92,14 @@ private:
 class Waking final : public JPH::BodyActivationListener
 {
 public:
-    void OnBodyActivated(const JPH::BodyID&, JPH::uint64 record) override { reinterpret_cast<Record*>(record)->stirred = true; }
-    void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64 record) override { reinterpret_cast<Record*>(record)->ground = {}; }
+    void OnBodyActivated(const JPH::BodyID&, JPH::uint64 record) override
+    {
+        reinterpret_cast<Record*>(record)->stirred = true;
+    }
+    void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64 record) override
+    {
+        reinterpret_cast<Record*>(record)->ground = {};
+    }
 };
 
 JPH::PhysicsSettings solver_settings()
@@ -283,7 +289,8 @@ void World::Inside::begin_step()
         else if (record.stirred.exchange(false))
         {
             body.SetAllowSleeping(false);
-            record.rest.restart(place_of(body), to_engine(body.GetLinearVelocity()), to_engine(body.GetAngularVelocity()));
+            record.rest.restart(
+                place_of(body), to_engine(body.GetLinearVelocity()), to_engine(body.GetAngularVelocity()));
         }
     });
     contacts.begin_step(Fvector().set(0.f, -gravity * fixed_step, 0.f));
@@ -295,10 +302,14 @@ void World::Inside::report(JPH::EPhysicsUpdateError error)
         return;
     ++failed_steps;
     if (failed_steps <= 5 || failed_steps % 500 == 0)
-        Msg("! [physics] more contacts than a step can hold (%u): some were left out (case %u)", u32(error), failed_steps);
+        Msg("! [physics] more contacts than a step can hold (%u): some were left out (case %u)", u32(error),
+            failed_steps);
 }
 
-World::World(const CDB::MODEL& level) : m_inside(std::make_unique<Inside>(level)) { set_gravity(default_world_gravity); }
+World::World(const CDB::MODEL& level) : m_inside(std::make_unique<Inside>(level))
+{
+    set_gravity(default_world_gravity);
+}
 World::~World() = default;
 
 BodyId World::add(const BodyDesc& desc)
