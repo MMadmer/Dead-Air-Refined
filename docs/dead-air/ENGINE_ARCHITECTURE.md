@@ -205,8 +205,10 @@ to the entity after `alife():create` is in the object, and what the spawn repair
   What comes online by itself waits: an object with everything it holds is one unit and is made whole; the nearest unit
   goes first, a squad is as near as its nearest member and goes one after another, and ten milliseconds of waiting count
   for a metre. A frame has 2 ms for them and makes one unit at least.
-- **The assets are asked for with the notice**: the entity's model and every sound its section names, in the voice of
-  its owner. A unit is passed over until they are there, 250 ms at most.
+- **The assets are asked for with the notice** of one that waits, and of everything a level begins with, which is made
+  one after another: the entity's model and every sound its section names, in the voice of its owner. A unit is passed
+  over until they are there, 250 ms at most. What is made at once in the middle of a level reads its own; two who want
+  one sound at the same time read it once (`CSoundRender_Core::i_create_source`).
 - **Between the two** the entity is online and `level.object_by_id` answers nil. On the server's side it can be taken,
   given and let go of, and its object is made with the owner it has by then. An event for one that waits makes its whole
   unit first, so whoever is spoken to hears it. One that is released goes at once, and the level hears nothing of it.

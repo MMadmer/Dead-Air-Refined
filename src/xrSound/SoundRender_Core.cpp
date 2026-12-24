@@ -168,18 +168,29 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(pcstr name)
     string_path id;
     cut_extension(id, name);
     xr_strlwr(id);
+
+    std::unique_lock lock(m_sources_lock);
+    for (auto known = m_sources.find(id); known != m_sources.end(); known = m_sources.find(id))
     {
-        ScopeLock lock(&m_sources_lock);
-        const auto it = m_sources.find(id);
-        if (it != m_sources.end())
-            return it->second.get();
+        if (known->second)
+            return known->second.get();
+        m_source_read.wait(lock);
     }
+    m_sources.try_emplace(id);
+    lock.unlock();
 
     auto source = xr_make_unique<CSoundRender_Source>();
-    if (!source->load(id, m_catalog))
-        return nullptr;
-    ScopeLock lock(&m_sources_lock);
-    return m_sources.try_emplace(id, std::move(source)).first->second.get();
+    CSoundRender_Source* const read = source->load(id, m_catalog) ? source.get() : nullptr;
+
+    lock.lock();
+    const auto place = m_sources.find(id);
+    if (read)
+        place->second = std::move(source);
+    else
+        m_sources.erase(place);
+    lock.unlock();
+    m_source_read.notify_all();
+    return read;
 }
 
 void CSoundRender_Core::listen(const Fvector& P, const Fvector& D, const Fvector& N)
