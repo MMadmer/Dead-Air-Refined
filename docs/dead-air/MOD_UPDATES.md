@@ -285,7 +285,7 @@ An optional asset, `<id>-<version>.pack`, named by `update_pack` of the
 descriptor: smaller ways to files of the release for a client that holds other
 versions of them. It is an addition in the terms of 2.4 - a client that does not
 know the key takes whole files out of the packages, and so does one that finds the
-pack missing, damaged or of no use.
+pack missing, refused, of another size, damaged or of no use.
 
 - The format is the game's own update pack ([AUTO_UPDATE.md](AUTO_UPDATE.md), *The
   update pack*): a file packed whole with Zstandard, a patch from an older version

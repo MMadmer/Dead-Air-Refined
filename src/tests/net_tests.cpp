@@ -34,6 +34,7 @@ struct Turn
     unsigned status{206};
     std::uint64_t breaks{~std::uint64_t{}}; // the connection drops after this many bytes of the body
     std::string url;                        // where the request was redirected to
+    std::string length;                     // what the answer says of its length
 };
 
 struct Server
@@ -86,6 +87,8 @@ public:
             end = std::min<std::size_t>(end, std::stoull(range.substr(dash + 1)) + 1);
         }
         const std::string url = turn.url.empty() ? request.url : turn.url;
+        if (request.method == "HEAD")
+            end = begin;
         m_server.requests.push_back(std::move(request));
         failure = cancel.stop_requested() ? Net::Failure::Cancelled : turn.status ? Net::Failure::None : Net::Failure::Connect;
         if (failure != Net::Failure::None)
@@ -94,6 +97,8 @@ public:
         auto response = std::make_unique<ServerResponse>(found ? m_server.asset.substr(begin, end - begin) : "no", turn.breaks);
         response->status = turn.status;
         response->url = url;
+        if (!turn.length.empty())
+            response->headers.push_back({"content-length", turn.length});
         if (turn.status == 206)
             response->headers.push_back({"content-range", "bytes " + std::to_string(begin) + "-" + std::to_string(end - 1) + "/" +
                 std::to_string(m_server.asset.size())});
@@ -286,6 +291,20 @@ TEST(net, a_transfer_that_brings_nothing_ends)
     CHECK(got.outcome == Net::Outcome::Failed && server.requests.size() == Net::MaximumAttempts && !got.error.empty());
 }
 
+TEST(net, a_server_that_answers_with_something_else_refuses)
+{
+    for (const unsigned status : {403u, 500u})
+    {
+        Server server{kAsset, {{.status = 0}, {.status = status}}};
+        Net::Asset asset{kUrl};
+        CHECK(fetch(server, asset, 0, 10).outcome == Net::Outcome::Refused && server.requests.size() == Net::MaximumAttempts);
+    }
+    // An asset of another length is another asset.
+    Server server{kAsset, {{}}};
+    Net::Asset asset{kUrl, kAsset.size() + 1};
+    CHECK(fetch(server, asset, 0, 10).outcome == Net::Outcome::Refused);
+}
+
 TEST(net, a_server_without_ranges_gives_the_whole_alone)
 {
     Server server{kAsset, {{.status = 200, .breaks = 9}, {.status = 200}}};
@@ -328,6 +347,16 @@ TEST(net, the_client_refuses_before_it_sends)
     CHECK(server.requests.empty());
     CHECK(Net::Exchange(client, {.url = kUrl}, 100, answer) == Net::Failure::None && answer.body == kAsset);
     CHECK(Net::Exchange(client, {.url = kUrl}, 10, answer) == Net::Failure::TooLarge && answer.body.empty());
+}
+
+TEST(net, a_length_is_judged_where_a_body_follows_it)
+{
+    Server server{kAsset, {{.status = 200, .length = "20971520"}}};
+    Net::Client client = client_of(server);
+    Net::Answer answer;
+    CHECK(Net::Exchange(client, {.url = kUrl, .method = "HEAD"}, 100, answer) == Net::Failure::None);
+    CHECK(answer.status == 200 && answer.body.empty() && answer.headers.size() == 1 && answer.headers[0].value == "20971520");
+    CHECK(Net::Exchange(client, {.url = kUrl}, 100, answer) == Net::Failure::TooLarge && answer.body.empty());
 }
 
 TEST(net, a_text_is_there_missing_or_wrong)

@@ -135,7 +135,9 @@ central directory record, then the central directory, ZIP64 included - is read
 with HTTP `Range` requests; so is the record of `update-manifest.txt`, which is
 unpacked and checked against its archive CRC. Every row of that manifest is
 compared with the installation by size and SHA-256 - nothing installed is taken
-on trust - and what differs or is missing is to be made. The archive has to
+on trust - and what differs or is missing is to be made. An installed file of
+another size is read only when the release has an update pack: then a patch may
+start from it. The archive has to
 describe itself the way the applier needs it to: every manifest row present in
 the directory at its declared size, no encrypted entry, nothing packed other than
 stored or deflated, nothing past 4 GiB. Anything else, and the client takes the
@@ -144,6 +146,7 @@ cheapest way is taken:
 
 | Way | Taken from | When |
 | --- | --- | --- |
+| A copy | the installation | the same content is installed under another path |
 | A patch, or a chain of them | the pack, and the packs of older releases it names | the installed file is a revision some release shipped |
 | Chunks | the pack | a large file nobody published in this state: a damaged or changed one |
 | The file packed whole | the pack | anything else; Zstandard at its strongest |
@@ -156,8 +159,9 @@ nothing. The total is the size the dialog shows.
 **Build**, when the player accepts. The ranges are fetched, several connections at
 a time, those less than 16 KiB apart in one request, and each file is made and
 checked against the manifest's SHA-256. A file that does not come out of the pack
-is taken from the archive's record; an older pack that is gone has its files
-planned again without it. The files are written into a patch archive of schema
+is taken from the archive's record. A pack that is not to be had - it is gone,
+refused (403, 5xx) or of another size - has its files planned again without it;
+only what the release itself does not give ends the download. The files are written into a patch archive of schema
 `/2` (see *Archive manifest*) with `base=` the installed version, whose SHA-256 is
 handed to the updater as its `--digest`. The installed updater applies it exactly
 as it would a published patch, which is the point: the applier, its verification,
@@ -172,7 +176,9 @@ closed, killed or lost its power goes on from there at the next check, whose
 dialog then shows what is left. The storage URL a request was redirected to is
 reused for the next ones and dropped when it refuses. Five attempts in a row that
 bring nothing end the download and keep what is there. The whole archive resumes
-the same way. The check that finds another version, or none, empties the folder.
+the same way; what was fetched of it is removed as soon as the archive is written
+and checked. Before the download the free space is compared with what the bytes
+still to come and the patch archive - or the whole archive twice - will take. The check that finds another version, or none, empties the folder.
 
 ### The update pack
 
@@ -180,7 +186,8 @@ A binary file read by range (`src/xrContentSync/UpdatePack.h` holds the exact
 layout): a head, an index of lines packed with Zstandard, and records.
 
 - `file <sha256> <size>` names a file by its content, and the lines after it say
-  how it is made: `whole`, `image` (a patch between two builds of a program),
+  how it is made: `whole` (a frame unpacked as it is read, of a window of 128 MB at
+  most), `image` (a patch between two builds of a program),
   `bytes` (a frame made with the older file as its dictionary) and `chunks` (a
   table in the terms of `CONTENT_BUNDLES.md`, *Packs and chunk maps*, with a frame per
   chunk).
@@ -211,10 +218,14 @@ archives of 1.6.7, 1.6.8, 1.7.0 are 247 to 256 MB; *before* is what a client of
 
 | Update | Before | Now |
 | --- | --- | --- |
-| A small fix: one rebuilt `xrGame.dll` | 6 563 342 | 141 464 |
-| A release's worth of changes in it | 6 562 854 | 2 648 666 |
-| Both at once, by a chain of two patches | 6 563 342 | 2 790 130 |
+| A small fix: one rebuilt `xrGame.dll` (*) | 6 563 342 | 141 464 |
+| A release's worth of changes in it (*) | 6 562 854 | 2 648 666 |
+| Both at once, by a chain of two patches (*) | 6 563 342 | 2 790 130 |
 | 1.6.x to 1.7.0: the engine as one program, new graphics libraries, 15 of 54 files | about 69 300 000 | 18 860 033 |
+
+(*) Measured with the library the game's code was before 1.7.0. Since then the whole
+engine is one `xrEngine.exe`, so a fix is a patch of that file; what it costs is
+not measured yet.
 
 The check itself reads some 33 KB more: the ends of the two files. The packs were
 7.6, 5.1 and 63.9 MB.
