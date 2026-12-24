@@ -162,9 +162,6 @@ public:
     void r_matrix(Fmatrix& M);
     void r_clientID(ClientID& C);
 
-private:
-    // The text at the reading position, which its terminator in the packet follows.
-    std::string_view r_text();
 };
 
 #endif /*_INCDEF_NETUTILS_H_*/
