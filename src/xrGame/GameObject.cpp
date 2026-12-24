@@ -353,6 +353,12 @@ void CGameObject::OnEvent(const GameEvent& event)
         hit.who = Level().Objects.net_Find(hit.whoID);
         if (!hit.who)
             Msg("! ERROR: hitter object [%d] is NULL on client.", hit.whoID);
+        // The type comes from a script as a number. A hit of no type pushes a thing and is no harm for a living body.
+        if (hit.hit_type > ALife::eHitTypeMax || (hit.hit_type == ALife::eHitTypeMax && cast_entity_alive()))
+        {
+            Msg("! [%s] takes no hit of type %u", cName().c_str(), u32(hit.hit_type));
+            break;
+        }
         TakeHit(hit);
     }
     break;

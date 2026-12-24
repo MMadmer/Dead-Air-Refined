@@ -27,9 +27,14 @@ public:
     IC CScriptHit(const CScriptHit* tpLuaHit);
     virtual ~CScriptHit();
     IC void set_bone_name(LPCSTR bone_name);
+    // The type the script left in the hit, the given one where its number names none.
+    ALife::EHitType type(ALife::EHitType otherwise) const;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
+
+// Whether a script's number is a type of a hit. "dummy" is none.
+bool script_hit_type_known(pcstr method, u32 type);
 
 #include "script_hit_inline.h"

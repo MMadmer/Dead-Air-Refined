@@ -10,6 +10,7 @@
 #define SMART_COVER_H_INCLUDED
 
 #include "Common/Noncopyable.hpp"
+#include "xrScriptEngine/script_space_forward.hpp"
 #include "smart_cover_description.h"
 #include "cover_point.h"
 #include "smart_cover_loophole.h"
@@ -19,21 +20,11 @@ namespace smart_cover
 {
 class storage;
 
-struct loophole_data
-{
-    using Action = std::pair<shared_str, u32>;
-    using ActionVertices = xr_vector<Action>;
-
-    ActionVertices m_action_vertices;
-    u32 m_level_vertex_id;
-};
-
 class cover final : public CCoverPoint, private Noncopyable
 {
 public:
     using DescriptionPtr = intrusive_ptr<smart_cover::description, detail::intrusive_base_time>;
-    using Vertex = std::pair<loophole const*, loophole_data>;
-    using Vertices = xr_vector<Vertex>;
+    using Vertices = xr_vector<std::pair<loophole const*, u32>>;
     using Loopholes = description::Loopholes;
 
 private:
@@ -41,15 +32,13 @@ private:
 
 private:
     DescriptionPtr m_description;
+    // The nodes of every loophole of the description: a way leads through the ones that are not offered too.
     Vertices m_vertices;
     Loopholes m_loopholes;
     object const& m_object;
     shared_str m_id;
     bool m_is_combat_cover;
     bool m_can_fire;
-
-private:
-    void vertex(loophole const& loophole, loophole_data& loophole_data);
 
 public:
     cover(object const& object, DescriptionPtr description, bool is_combat_cover, bool can_fire,
@@ -61,9 +50,9 @@ public:
     IC Fvector fov_direction(loophole const& loophole) const;
     IC Fvector danger_fov_direction(loophole const& loophole) const;
     IC Fvector enter_direction(loophole const& loophole) const;
-    u32 const& level_vertex_id(loophole const& loophole) const;
+    // u32(-1) for a loophole of another description.
+    u32 level_vertex_id(loophole const& loophole) const;
     IC Fvector position(Fvector const& position) const;
-    u32 const& action_level_vertex_id(loophole const& loophole, shared_str const& action_id) const;
     loophole* best_loophole(
         Fvector const& position, float& value, bool const& use_default_behaviour, bool is_smart_cover_entered) const;
     IC DescriptionPtr const& get_description() const;
@@ -75,15 +64,8 @@ public:
     bool is_position_in_fov(loophole const& source, Fvector const& position) const;
     bool is_position_in_danger_fov(loophole const& source, Fvector const& position) const;
     bool is_position_in_range(loophole const& source, Fvector const& position) const;
-    bool in_min_acceptable_range(loophole const& source, Fvector const& position, float const& min_range) const;
     IC bool is_combat_cover() const;
     IC bool can_fire() const;
-
-#ifdef DEBUG
-private:
-    bool loophole_path(shared_str const& source_raw, shared_str const& target_raw) const;
-    void check_loopholes_connectivity() const;
-#endif // DEBUG
 };
 
 } // namespace smart_cover

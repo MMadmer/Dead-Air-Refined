@@ -29,8 +29,8 @@ void CUITradeBar::UpdateData(u32 price, float weight) const
 
     if (m_TradeWeightMax)
     {
-        pcstr kg_str = StringTable().translate("st_kg").c_str();
-        xr_sprintf(buf, "(%.1f %s)", weight, kg_str);
+        const shared_str kg_str = StringTable().translate("st_kg");
+        xr_sprintf(buf, "(%.1f %s)", weight, kg_str.c_str());
         m_TradeWeightMax->SetText(buf);
     }
 

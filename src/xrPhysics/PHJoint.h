@@ -146,6 +146,8 @@ private:
     // The axes that turn or slide; none of a ball.
     u32 used_axes() const;
     void LimitAxisNum(int& axis_num) const;
+    // The axis of a number, null where the number names none or the joint has none.
+    const SPHAxis* axis_of(int axis_num) const;
     SolverAxis solver_axis(u32 axis) const;
     Fvector to_world(eVs vs, const Fvector& direction) const;
     void set_anchor(eVs vs, const Fvector& position);

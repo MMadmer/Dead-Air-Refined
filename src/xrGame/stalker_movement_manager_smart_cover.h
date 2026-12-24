@@ -10,6 +10,8 @@
 #ifndef STALKER_MOVEMENT_MANAGER_SMART_COVER_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_SMART_COVER_H_INCLUDED
 
+#include <optional>
+
 #include "stalker_movement_manager_obstacles.h"
 #include "Include/xrRender/animation_motion.h"
 
@@ -69,10 +71,12 @@ public:
 
     // forced to be public
 public:
-    transition_action const& current_transition();
+    // Null when the description knows no action for the next step: it is walked.
+    transition_action const* current_transition();
     // The animation of the current transition as picked when the path was built: transitions::action::animation()
-    // answers a random one at every call.
-    animation_action const& selected_transition_animation();
+    // answers a random one at every call. Null without a transition.
+    animation_action const* selected_transition_animation();
+    bool next_step_animated();
     bool exit_transition();
     void go_next_loophole();
     void start_non_animated_loophole_change();
@@ -114,13 +118,20 @@ private:
 
     // fov range checks
 private:
-    bool in_min_acceptable_range(shared_str const& cover_id, shared_str const& loophole_id, Fvector const& position,
-        float const& min_range) const;
+    struct target_place
+    {
+        cover_type const* cover{};
+        loophole_type const* loophole{};
+        explicit operator bool() const { return loophole; }
+    };
+    target_place place(shared_str const& cover_id, shared_str const& loophole_id) const;
+    target_place current_place() const;
 
     // loopholes stuff
 private:
+    // Whether there is a loophole to go to: a cover whose description could not be read has none.
+    bool target_loophole_known() const;
     loophole_type const& nearest_enterable_loophole();
-    loophole_type const& loophole(cover_type const& cover, shared_str const& loophole_id) const;
     void bind_global_selector();
     void unbind_global_selector();
 
@@ -131,22 +142,24 @@ private:
     IC void non_animated_loophole_change(bool const& value);
 
 private:
-    IC animation_action const& current_transition_animation() const;
-
-private:
     using LoopholePath = xr_vector<shared_str>;
 
 private:
-    void loophole_path(
+    // The weight of the way over the transitions, nothing when none leads there.
+    std::optional<float> loophole_path(
         smart_cover::cover const& cover, shared_str const& source, shared_str const& target, LoopholePath& path) const;
     void build_enter_path();
     void build_exit_path();
     void build_exit_path_to_cover();
     void actualize_path();
     void try_actualize_path();
-    transition_action const& action(
+    void set_transition(transition_action const* transition);
+    // Null when no action is possible now.
+    transition_action const* action(
         smart_cover::cover const& cover, shared_str const& loophole_id0, shared_str const& loophole_id1) const;
-    transition_action const& nearest_action(smart_cover::cover const& cover, shared_str const& loophole_id0,
+    // The action whose animation begins nearest to the position. When none is possible now it is null, and the result is
+    // the place of the loophole itself.
+    transition_action const* nearest_action(smart_cover::cover const& cover, loophole_type const& loophole,
         shared_str const& loophole_id1, Fvector const& position, Fvector& result_position, u32& result_vertex_id,
         EBodyState* target_body_state) const;
     bool fill_enemy_position(Fvector& position) const;
@@ -154,7 +167,7 @@ private:
     float exit_path_weight(u32 const& source_node, Fvector const& source_position, u32 const& target_node,
         Fvector const& target_position) const;
     float enter_path(LoopholePath* result, Fvector const& position, u32 const level_vertex_id,
-        smart_cover::cover const& cover, shared_str const& target_loophole_id);
+        smart_cover::cover const& cover, loophole_type const& target_loophole);
 
 private:
     void setup_movement_params();

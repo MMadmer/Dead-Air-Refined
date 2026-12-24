@@ -858,6 +858,7 @@ target_sources(xrGame PRIVATE
     saved_game_wrapper_script.cpp
     saved_group.cpp
     saved_group.h
+    saved_value.h
     saved_world.cpp
     saved_world.h
     script_abstract_action.h
@@ -1124,6 +1125,8 @@ target_sources(xrGame PRIVATE
     smart_cover_description_inline.h
     smart_cover_detail.cpp
     smart_cover_detail.h
+    smart_cover_entry.cpp
+    smart_cover_entry.h
     smart_cover_evaluators.cpp
     smart_cover_evaluators.h
     smart_cover.h

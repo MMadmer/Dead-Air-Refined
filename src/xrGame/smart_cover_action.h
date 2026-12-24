@@ -10,8 +10,6 @@
 
 #include "Common/Noncopyable.hpp"
 #include "smart_cover_detail.h"
-#include "xrScriptEngine/script_space_forward.hpp"
-#include "ai_monster_space.h"
 #include "xrCommon/xr_flat_map.h"
 
 namespace smart_cover
@@ -27,23 +25,15 @@ private:
 
 public:
     using Animations = xr_vector<shared_str>;
-    using AnimationList = xr_flat_map<shared_str, Animations*, animation_predicate>;
+    using AnimationList = xr_flat_map<shared_str, Animations, animation_predicate>;
 
 private:
     AnimationList m_animations;
 
-    bool m_movement;
-    Fvector m_target_position;
-
 public:
-    action(luabind::adl::object const& description);
-    ~action();
-    IC bool const& movement() const;
-    IC Fvector const& target_position() const;
-    IC Animations const& animations(shared_str const& cover_id, shared_str const& id) const;
-
-private:
-    void add_animation(LPCSTR animation_type, luabind::adl::object const& table);
+    bool load(detail::entry const& source);
+    // Null when the action has none under the name, never an empty list.
+    IC Animations const* animations(shared_str const& id) const;
 };
 
 } // namespace smart_cover

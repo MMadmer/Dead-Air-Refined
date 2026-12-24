@@ -130,7 +130,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `combat_behind` | What a bullet finds behind a face of a level, and what the bullets and the blasts of a fight cost over one. | unit | 3 | - |
 | `combat_bench` | the times of `combat` | bench | 3 | - |
 | `combat_blast` | The blast against the release 1.6.8, which looked at a thing along five random rays, three things a frame. | unit | 7 | - |
-| `combat_damage` | The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A number that content or a script reads may not change in its last bit. | unit | 6 | - |
+| `combat_damage` | The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A number that content or a script reads may not change in its last bit. | unit | 7 | - |
 | `combat_mount` | What the stationary gun, the car and the helicopter of release 1.6.8 worked out is written here as they had it, and the one turret is held to it. | unit | 7 | - |
 | `combat_state` | The timeline of a state of an item in the hands, what a hud section says of it, and the presses kept for it. | unit | 11 | - |
 | `combat_volley` | What a load of shot sounds like (xrGame/combat/Volley.h): one sound where the pellets land together on one stuff, with the power of all of them. | unit | 4 | - |
@@ -145,7 +145,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 7 | - |
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | - |
 | `detector` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
-| `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 2 | `entities/packets.txt` |
+| `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 4 | `entities/packets.txt` |
 | `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 12 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
@@ -216,7 +216,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `sampler` | The look from outside at what the threads are doing (Platform/Sampler.h), which the profiler of the console counts. | unit | 3 | - |
 | `save_files` | The files of a save (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit"): a new set takes the place of the last one whole or not at all, wherever the program is cut off and whatever the disk refuses, and what a released game has left half done is ended as well. | unit | 11 | - |
 | `save_parts` | The parts of a save (docs/dead-air/SAVE_COMPATIBILITY.md is the contract; the original game reads what .scop holds): each is made of a known state, its bytes are the golden, and a part that is read is written the same. | golden | 8 | `save_parts/extension.txt`, `save_parts/world.txt` |
-| `saved_objects` | What becomes of an object between a save and a load: its state beside the base game's record, its body on another place, and those an object that is gone has left behind. | golden | 6 | `saved_objects/records.txt` |
+| `saved_objects` | What becomes of an object between a save and a load: its state beside the base game's record, its body on another place, and those an object that is gone has left behind. | golden | 7 | `saved_objects/records.txt` |
 | `saves` | Whole saves (docs/dead-air/SAVE_COMPATIBILITY.md): what a load says of one that is damaged or whose files are of different saves, and what a save and a load cost by their stages. With --game the saves of that installation take part. They are only read: what is damaged is a copy in the scratch folder. | unit, gamedata | 4 | - |
 | `saves_bench` | the times of `saves` | bench | 1 | - |
 | `saves_memory_bench` | Whole saves (docs/dead-air/SAVE_COMPATIBILITY.md): what a load says of one that is damaged or whose files are of different saves, and what a save and a load cost by their stages. With --game the saves of that installation take part. They are only read: what is damaged is a copy in the scratch folder. | bench | 1 | - |
@@ -228,6 +228,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `seats` | Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it. | unit | 10 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
+| `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 26 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 23 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |

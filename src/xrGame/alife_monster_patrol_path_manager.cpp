@@ -107,8 +107,7 @@ void CALifeMonsterPatrolPathManager::actualize()
         m_current_vertex_index = m_start_vertex_index;
         break;
     }
-    case ePatrolStartTypeNext:
-    // we advisedly do not process this case since it is far-fetched
+    // the next point is a start of the online path alone, the exported start_type refuses it
     default: NODEFAULT;
     };
 

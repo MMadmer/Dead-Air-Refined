@@ -173,23 +173,8 @@ CCoverManager::Cover const* CCoverManager::add_smart_cover(LPCSTR table_name, sm
     return (smart_cover);
 }
 
-CCoverManager::SmartCovers::const_iterator CCoverManager::find_smart_cover(shared_str const& cover_id) const
-{
-    const auto found = std::lower_bound(m_smart_covers.begin(), m_smart_covers.end(), cover_id, name_less);
-    return found != m_smart_covers.end() && (*found)->id()._get() == cover_id._get() ? found : m_smart_covers.end();
-}
-
 CCoverManager::Cover* CCoverManager::smart_cover(shared_str const& cover_id) const
 {
-    const auto found = find_smart_cover(cover_id);
-    VERIFY2(found != m_smart_covers.end(), make_string("smart_cover [%s] not found", cover_id.c_str()));
-
-    return (*found);
-}
-
-// smart_cover() dereferences end() on a miss once the VERIFY is gone, so callers that get the id
-// from outside (Lua) ask this first.
-bool CCoverManager::has_smart_cover(shared_str const& cover_id) const
-{
-    return find_smart_cover(cover_id) != m_smart_covers.end();
+    const auto found = std::lower_bound(m_smart_covers.begin(), m_smart_covers.end(), cover_id, name_less);
+    return found != m_smart_covers.end() && (*found)->id()._get() == cover_id._get() ? *found : nullptr;
 }

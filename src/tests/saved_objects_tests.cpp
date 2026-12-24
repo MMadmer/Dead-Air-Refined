@@ -19,6 +19,7 @@
 #include "xrGame/save_components.h"
 #include "xrGame/save_extension_chunk_ids.h"
 #include "xrGame/save_extension_gameplay.h"
+#include "xrGame/saved_value.h"
 
 #include "check.h"
 
@@ -362,4 +363,18 @@ TEST(saved_objects, the_held_of_a_lost_object_go_with_it)
     CHECK(world.objects.objects().size() == 3);
     for (const u16 id : {1, 2, 6})
         CHECK(world.objects.object(id, true));
+}
+
+TEST(saved_objects, a_number_that_names_nothing_is_the_given_value)
+{
+    enum Door
+    {
+        Open,
+        Ajar,
+        Shut
+    };
+    for (const Door door : {Open, Ajar, Shut})
+        CHECK(saved_value("a door", door, Shut, Open) == door);
+    for (const s32 number : {-1, 3, 255, 32767})
+        CHECK(saved_value("a door", number, Shut, Ajar) == Ajar, "%d", number);
 }

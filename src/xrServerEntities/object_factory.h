@@ -64,18 +64,20 @@ protected:
     template <typename _client_type, typename _server_type>
     IC void add(const CLASS_ID& clsid, LPCSTR script_clsid);
 
-    IC const CObjectItemAbstract& item(const CLASS_ID& clsid) const;
-    IC const CObjectItemAbstract* item(const CLASS_ID& clsid, bool no_assert) const;
+    // Null when the class is not registered.
+    IC const CObjectItemAbstract* item(const CLASS_ID& clsid) const;
 
 public:
     CObjectFactory();
     virtual ~CObjectFactory();
     void init();
 
+    // Null for a class that is not registered. An entity the caller cannot do without (no_assert is false) ends the game
+    // instead, with the section and the class named.
     inline ClientObjectBaseClass* client_object(const CLASS_ID& clsid) const;
-    inline ServerObjectBaseClass* server_object(const CLASS_ID& clsid, LPCSTR section) const;
-    inline ServerObjectBaseClass* server_object(const CLASS_ID& clsid, LPCSTR section, bool no_assert) const;
+    inline ServerObjectBaseClass* server_object(const CLASS_ID& clsid, LPCSTR section, bool no_assert = false) const;
 
+    // The number scripts know the class by, -1 for one that is not registered.
     IC int script_clsid(const CLASS_ID& clsid) const;
     void register_script() const;
     void register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid);

@@ -1851,8 +1851,11 @@ bool CScriptGameObject::suitable_smart_cover(CScriptGameObject* object)
         return false;
     }
 
-    smart_cover::cover const& cover = smart_object->get_cover();
-    if (!cover.can_fire())
+    smart_cover::cover const* const cover = smart_object->get_cover();
+    if (!cover)
+        return false;
+
+    if (!cover->can_fire())
         return true;
 
     CInventoryItem const* inventory_item = stalker->inventory().ActiveItem();

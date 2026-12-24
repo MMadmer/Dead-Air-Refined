@@ -22,7 +22,7 @@ public:
 
     int r_clsid(LPCSTR S, LPCSTR L);
     int r_token(LPCSTR S, LPCSTR L, const CScriptTokenList& token_list);
-    LPCSTR update(LPCSTR initial, LPCSTR file_name);
+    static xr_string update(LPCSTR initial, LPCSTR file_name);
     u32 line_count(LPCSTR S);
     LPCSTR r_string(LPCSTR S, LPCSTR L);
     u32 r_u32(LPCSTR S, LPCSTR L);

@@ -94,13 +94,13 @@ bool CUIArtefactParams::InitFromXml(CUIXml& xml)
 
     for (auto [id, section, actor_condition, caption_id, magnitude, sign_inverse, unit] : af_restore)
     {
-        const auto caption = StringTable().translate(caption_id).c_str();
-        m_restore_item[id] = create_item(section, caption, magnitude, sign_inverse, unit);
+        const auto caption = StringTable().translate(caption_id);
+        m_restore_item[id] = create_item(section, caption.c_str(), magnitude, sign_inverse, unit);
     }
     for (auto [id, section, caption_id, magnitude, sign_inverse, unit] : af_immunity)
     {
-        const auto caption = StringTable().translate(caption_id).c_str();
-        m_immunity_item[id] = create_item(section, caption, magnitude, sign_inverse, unit);
+        const auto caption = StringTable().translate(caption_id);
+        m_immunity_item[id] = create_item(section, caption.c_str(), magnitude, sign_inverse, unit);
     }
 
     const auto weight = StringTable().translate("ui_inv_weight", "ui_inv_outfit_additional_weight");

@@ -299,6 +299,8 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 case gvk::TEXF_NONE:
                 case gvk::TEXF_POINT: desc.Filter = (gvk::Filter)(desc.Filter & (~MagfilterLinear)); break;
                 case gvk::TEXF_LINEAR:
+                // The filter of minification makes the whole sampler anisotropic.
+                case gvk::TEXF_ANISOTROPIC:
                     desc.Filter = (gvk::Filter)(desc.Filter | MagfilterLinear);
                     //desc.Filter |= MagfilterLinear;
                     break;
@@ -317,6 +319,9 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
                 case gvk::TEXF_LINEAR:
                     desc.Filter = (gvk::Filter)(desc.Filter | MinfilterLinear);
                     // desc.Filter |= MinfilterLinear;
+                    break;
+                case gvk::TEXF_ANISOTROPIC:
+                    desc.Filter = (gvk::Filter)(desc.Filter | MinfilterLinear | FilterAnisotropic);
                     break;
                 default: NODEFAULT;
                 }
