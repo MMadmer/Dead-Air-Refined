@@ -13,6 +13,7 @@
 #include "aimers_weapon.h"
 #include "aimers_bone.h"
 #include "stalker_animation_manager.h"
+#include "stalker_bones.h"
 #include "Weapon.h"
 
 using MonsterSpace::SBoneRotation;
@@ -41,6 +42,7 @@ void CSightManager::reinit()
 
 void CSightManager::reload(LPCSTR section)
 {
+    m_bones = &def_of<StalkerBones>(object().cNameSect());
     m_max_left_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_left_torso_angle", 90.f));
     m_max_right_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_right_torso_angle", 60.f));
 }
@@ -524,10 +526,7 @@ void CSightManager::compute_aiming(float const time_delta, float const angular_s
         VERIFY(smart_cast<CWeapon const*>(object().best_weapon()));
         VERIFY(_valid(aiming_position()));
         aimers::weapon aimer(&object(), m_animation_id.c_str(), m_animation_frame == animation_frame_start,
-            aiming_position(), pSettings->r_string(object().cNameSect().c_str(), "bone_spin"),
-            pSettings->r_string(object().cNameSect().c_str(), "bone_shoulder"),
-            pSettings->r_string(object().cNameSect().c_str(), "weapon_bone0"),
-            pSettings->r_string(object().cNameSect().c_str(), "weapon_bone2"),
+            aiming_position(), m_bones->turned[0], m_bones->turned[1], m_bones->weapon[0], m_bones->weapon[2],
             *smart_cast<CWeapon const*>(object().best_weapon()));
 
         m_target.m_spine.m_rotation = aimer.get_bone(0);
@@ -563,15 +562,9 @@ void CSightManager::compute_aiming(float const time_delta, float const angular_s
 
         VERIFY(m_animation_id.size());
         VERIFY(m_animation_frame != animation_frame_none);
-        LPCSTR bones[] = {
-            pSettings->r_string(object().cNameSect().c_str(), "bone_spin"),
-            pSettings->r_string(object().cNameSect().c_str(), "bone_shoulder"),
-            pSettings->r_string(object().cNameSect().c_str(), "bone_head"),
-        };
-
         VERIFY(_valid(aiming_position()));
-        aimers::bone<3> aimer(
-            &object(), m_animation_id.c_str(), m_animation_frame == animation_frame_start, aiming_position(), bones);
+        aimers::bone<3> aimer(&object(), m_animation_id.c_str(), m_animation_frame == animation_frame_start,
+            aiming_position(), m_bones->turned);
 
         m_target.m_spine.m_rotation = aimer.get_bone(0);
         m_target.m_shoulder.m_rotation = aimer.get_bone(1);

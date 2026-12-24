@@ -127,8 +127,8 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
-| End | queues are swapped |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
+| End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
 
 So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
 it, and the camera stands where the body came to. What the frame update of an object asks of the physics - a push, a
@@ -140,6 +140,11 @@ touchpad moved while the turns, the steps and the other objects took their time,
 phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
 is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
 and nothing turns it afterwards.
+
+**Time to spare** (`Device.spare_time`) is a part of what the primary thread waited in the last frames for the card and for
+the frame limit. A system of the End phase that has work which may wait - the collector of the scripts - takes it from
+there and says how much it used, and the wait that follows is shorter by as much. A machine whose processor holds the
+frames back has none.
 
 The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
 computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
@@ -166,7 +171,8 @@ all others.
 - **Phases.** The first turn comes in the frame after the registration, the second one after a part of the period that
   the number of registration gives: what a load or a squad brings at once does not think at once for ever after.
 - **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
-  thread.
+  thread, the offline life's as well: its update runs the scripts of the game, which reach the news, the map, the
+  sounds and the windows, so there is no line it could work beside.
 
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
@@ -253,7 +259,11 @@ object's class or a part of it. **What has to react to an end** keeps an `Object
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
 the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
 it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Handles are never saved.
+keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
+(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
+(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
+off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
+saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
@@ -276,7 +286,8 @@ What a weapon is comes from definitions, each section read once (`weapon_def.h`,
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
-`combat/WeaponStats.cpp`.
+`combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones
+a stalker aims with are `stalker_bones.h`.
 
 **A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
 stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
@@ -286,6 +297,12 @@ thread; the pose reads values alone, so it is made by a job and any number of ti
 last: `CBoneInstance::link_body` says whether the bone carries the body or the body moves the bone. A question about a
 pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
 nothing.
+
+**The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
+that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the
+motion is over, so a motion is read once for all the bones it moves. The skeleton then goes over its bones once, parents
+first (`BoneTree`), and lays the places of the motions, the layers and the bodies over one another. A question about a few
+bones reads the motions of those alone. Sets of bones are `BoneSet`, 256 bones wide.
 
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
@@ -306,28 +323,65 @@ and nothing else. A callback decides whether the two collide, how (friction, sof
 (`SPHContact::EResponse`); it runs inside a step, so it creates and destroys nothing in the world. What a body does to the
 level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
 
+**What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera keeps its yaw
+and pitch in the frame it is linked to - the world's, or that of the thing that carries it - and makes a `CameraPose` of
+them: a position, a rotation whose up is free, the vertical of that frame, a lens. It gives the pose once a frame,
+whoever the player looks through, and the rig lays the effects over it in a fixed order: those that move the view, the
+latest first; a scene that owns the view outright; a demo. An effect is added and found at once, may leave from its own
+update or from a callback, and changes the pose by a step in the camera's own frame, never by the world's axes. When a
+step is lost with its effect, what is left of it dies out by an exact spring, so a chain of `.anm` files has no seam and
+an effect cut short does not jump; another camera near by is come to the same way, a far one is a cut. The hands hang on
+a pose of their own, which only the effects with `SetHudAffect` move. Whatever follows a target over time does so by
+`src/Common/math/Damp.h`, which gives one path at any frame rate.
+
+**Where a camera may stand** is asked of `CameraClearance` (`src/xrGame/player`), never of the physics' world. Once a frame
+it gathers what is around - the level's triangles, the shapes of things' bones, a pillar for each creature on its feet - and
+sweeps a box the size of the near plane through it by separating axes (`src/Common/math/BoxSweep.h`), so nothing is too
+thin to be met. The eye goes from the middle of the body up and aside to its place and slides along what it meets; a lean
+goes along its arc as far as there is room, and no roll is asked beyond that; a camera outside goes back from the point it
+looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
+comes so near to a person that it sees into him.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
-light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
-and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
+light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
+a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything
+stands; an object neither reads a track nor moves a light in its own update. What flickers, a fire above all, says how
+its colour, its range and its place differ from the described ones at this moment. The bones of an owner are not computed
+for a light that falls on nothing in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and
+rockets, the flare and the devices in the hands are fixtures. Outside stay the flashes, which last a moment at a point
+and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), a zone's discharge
+(`CCustomZone::m_pLight`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
+light of the loading screen's first frames.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
 level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
 Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
-materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+materials, the nearest first and each kind within its budget. A contact that will get no answer is refused where it is
+handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
+and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
-and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
-looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies
+a frame at the most - past that the pieces take turns and make up for the time; a piece that lies is tested against the
+creatures that walk near, one sphere for all of it, and against the object it lies on. Whatever only looks and sounds -
+a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object, and so is a part
+whose model had not come yet when the thing broke. What debris and cartridge cases have in common - what one lies on,
+which of too many goes - is `src/xrGame/loose_things.h`.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
 **What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
 (`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
 0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
 moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
-phase and its rate off the bodies, and only what moves costs anything.
+phase and its rate off the bodies, and only what moves costs anything. A mover whose object is not updated stands, whatever
+the speed of its animation.
 A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
-shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+shapes and the times are the mover's, measured when it is made. A creature is asked about the doors within the distance a
+usual door is noticed at; the few wider and slower ones are a list of their own, each with its own distance.
+Whoever walks along a path (`CMovementManager`, people and other creatures alike) stands before a mover that would meet him
+and before a door he has asked for, for six seconds in a row at most, and is patient again once his way has been free for a
+second. Who may ask is a word of his section (`can_open_doors`; people always may).
 
 **A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
 times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its
@@ -377,10 +431,11 @@ is made of").
 
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
 topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, faults and
-the stacks of threads, the user's folders and clock, libraries loaded by name) and of SDL (windows, input, display modes,
-the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement all
-of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a `.cpp` of
-that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the installer).
+the stacks of threads, the local time, libraries loaded by name) and of SDL (windows, input, display modes, the
+clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
+all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
+`.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the
+installer).
 `Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
 services, the program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
 

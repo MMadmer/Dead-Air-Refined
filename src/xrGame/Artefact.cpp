@@ -495,8 +495,6 @@ void CArtefact::net_Destroy()
     inherited::net_Destroy();
 
     StopLights();
-    if (m_pTrailLight)
-        m_pTrailLight.destroy();
 
     CPHUpdateObject::Deactivate();
     xr_delete(m_activationObj);
@@ -564,8 +562,6 @@ void CArtefact::UpdateWorkload(u32 dt)
     }
     CParticlesPlayer::SetParentVel(vel);
 
-    //
-    UpdateLights();
     if (m_activationObj && m_activationObj->IsInProgress())
     {
         CPHUpdateObject::Activate();
@@ -618,34 +614,20 @@ void CArtefact::StartLights()
     if (!m_bLightsEnabled)
         return;
 
-    VERIFY(!m_pTrailLight);
-    m_pTrailLight = GEnv.Render->light_create();
-    bool const b_light_shadow = pSettings->read_if_exists<bool>(cNameSect(), "idle_light_shadow", false);
-
-    m_pTrailLight->set_shadow(b_light_shadow);
-
-    m_pTrailLight->set_color(m_TrailLightColor);
-    m_pTrailLight->set_range(m_fTrailLightRange);
-    m_pTrailLight->set_position(Position());
-    m_pTrailLight->set_active(true);
+    VERIFY(!m_trail_light.burns());
+    IRender_Light& light = m_trail_light.create(IRender_Light::POINT);
+    light.set_shadow(pSettings->read_if_exists<bool>(cNameSect(), "idle_light_shadow", false));
+    m_trail_light.set_color(m_TrailLightColor);
+    m_trail_light.set_range(m_fTrailLightRange);
+    m_trail_light.follow(*this, false);
+    m_trail_light.set(true);
 }
 
 void CArtefact::StopLights()
 {
     VERIFY(!physics_world()->Processing());
-    if (!m_bLightsEnabled || !m_pTrailLight)
-        return;
-
-    m_pTrailLight->set_active(false);
-    m_pTrailLight.destroy();
-}
-
-void CArtefact::UpdateLights()
-{
-    VERIFY(!physics_world()->Processing());
-    if (!m_bLightsEnabled || !m_pTrailLight || !m_pTrailLight->get_active())
-        return;
-    m_pTrailLight->set_position(Position());
+    m_trail_light.set(false);
+    m_trail_light.destroy();
 }
 
 void CArtefact::ActivateArtefact()

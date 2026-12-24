@@ -24,7 +24,6 @@ public:
     using Reaction = Delegate<void(IGameObject*)>;
 
     ObjectWatch() = default;
-    ObjectWatch(const IGameObject* object, const Reaction& reaction) { set(object, reaction); }
     ~ObjectWatch() { clear(); }
 
     ObjectWatch(ObjectWatch&& other) noexcept { take(other); }
@@ -40,6 +39,7 @@ public:
 
     // The reaction is called once, with the object still whole, and the watch is over by then.
     void set(const IGameObject* object, const Reaction& reaction);
+    void set(ObjectHandle object, const Reaction& reaction);
     void clear();
 
     [[nodiscard]] explicit operator bool() const { return m_place; }

@@ -1571,9 +1571,7 @@ Rules and limits:
 - Bone names are matched case-insensitively; they are lowercased on both sides.
 - A name absent from the current visual is skipped silently. Nothing is logged, so
   a typo looks exactly like the key doing nothing.
-- Only the first 64 bones of a visual can be addressed. The engine's visibility mask
-  is 64 bits wide; bones past that index are skipped instead of corrupting a
-  neighbour.
+- Any bone of a visual can be named; a visual has up to 256 of them.
 - The keys apply only while `scope_status` is attachable. A weapon with a permanent
   scope, or one whose scope was promoted to permanent by an upgrade, ignores them.
 - Visibility affects the first-person model only. The world model is untouched, which
@@ -1971,6 +1969,17 @@ the first) say how fast the beam catches up, and higher values hold it closer to
 `torch_offset` and `omni_offset` place the lights. The torches of other characters shine along
 their heads as before.
 
+## Lamps with `use_extra_light`
+
+A hanging lamp whose section says `use_extra_light = true` (and that has no ambient light of its own) shines with a cone
+half as wide and, from the third step of the lighting quality on, with a second, round light of three times its range and
+0.35 of its brightness, which stands for the light the walls throw back; `use_extra_shadow = true` gives that one a shadow.
+The beam itself has a fifth of the lamp's brightness at every quality when the lamp is of one colour, and all of it when
+the lamp has a `color_animator`: that is how such lamps have always been lit, and levels are lit by it.
+
+A zone's idle light with `use_extra_light = true` has the same round light, and its own keeps 0.7 of the colour while that
+one burns.
+
 ## Lamp falloff
 
 The local lights fell off by the stock window `saturate(1 - d^2/R^2)`: no hot spot, a pool of
@@ -2100,7 +2109,11 @@ What follows from it:
   1.4 seconds before they reach it, for a door that takes longer as much sooner as it takes, up to 4 seconds. Who goes
   through the doorway asks for the door to be opened, who only passes where the open leaf would stand for it to be shut.
   The door itself is moved by its script in `use_callback`, as before.
-- **People wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half.
+- **Other creatures do so with `can_open_doors = true`** in their section; without it (the default) a shut door is a wall
+  to them, as before. The script of the door gets the creature in `use_callback` as the one who uses it: a script that
+  takes its user for a person has to ask who it is before a creature that opens doors meets it.
+- **People and creatures wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half,
+  for six seconds at most.
 - **Whoever stands on a platform goes along with it**, turns with it, walks and jumps relative to it and keeps its speed
   when jumping off: the player, people, creatures. So does whoever stands on a thing at least four times as heavy, the
   roof of a car included.

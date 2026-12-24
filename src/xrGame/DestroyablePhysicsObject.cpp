@@ -78,7 +78,8 @@ void CDestroyablePhysicsObject::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
     IGameObject* who = HDS.who;
-    callback(GameObject::eHit)(lua_game_object(), HDS.power, HDS.dir, who ? who->lua_game_object() : nullptr, HDS.bone());
+    if (const auto& listener = callback(GameObject::eHit))
+        listener(lua_game_object(), HDS.power, HDS.dir, who ? who->lua_game_object() : nullptr, HDS.bone());
 
     if (!hit_object_name.empty() && (!who || std::find(hit_object_name.begin(), hit_object_name.end(), who->Name()) == hit_object_name.end()))
         return;
@@ -102,7 +103,8 @@ void CDestroyablePhysicsObject::Destroy()
 {
     VERIFY(!physics_world()->Processing());
     const CGameObject* who_object = smart_cast<const CGameObject*>(FatalHit().initiator());
-    callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
+    if (const auto& listener = callback(GameObject::eDeath))
+        listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
     CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
     if (m_destroy_sound._handle())
     {

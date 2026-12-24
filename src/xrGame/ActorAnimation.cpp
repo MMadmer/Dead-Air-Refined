@@ -299,12 +299,6 @@ void CActor::g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso
         legs = (jump && sprint.legs_jump_rs.valid()) ? sprint.legs_jump_rs : sprint.legs_rs;
 }
 
-CMotion* FindMotionKeys(MotionID motion_ID, IRenderVisual* V)
-{
-    IKinematicsAnimated* VA = smart_cast<IKinematicsAnimated*>(V);
-    return (VA && motion_ID.valid()) ? VA->LL_GetRootMotion(motion_ID) : nullptr;
-}
-
 #ifdef DEBUG
 BOOL g_ShowAnimationInfo = FALSE;
 constexpr pcstr mov_state[] = {

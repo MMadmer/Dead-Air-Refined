@@ -61,6 +61,7 @@ public:
     // The motion has ended.
     void forget(const CBlend& motion);
 
+    std::span<const Layer> all() const { return m_layers; }
     std::span<const Layer> of(u16 bone) const
     {
         if (m_layers.empty())

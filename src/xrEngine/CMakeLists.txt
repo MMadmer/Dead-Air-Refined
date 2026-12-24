@@ -28,6 +28,7 @@ target_sources_grouped(
     Frame/FrameSchedule.h
     Frame/FrameSystems.cpp
     Frame/FrameSystems.h
+    Frame/SpareTime.h
     Frame/WorkQueue.cpp
     Frame/WorkQueue.h
 )
@@ -171,8 +172,10 @@ target_sources_grouped(
     CameraBase.cpp
     CameraBase.h
     CameraDefs.h
-    CameraManager.cpp
-    CameraManager.h
+    camera/CameraPose.cpp
+    camera/CameraPose.h
+    camera/CameraRig.cpp
+    camera/CameraRig.h
     Effector.h
     EffectorPP.cpp
     EffectorPP.h
@@ -330,7 +333,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "General"
     FILES
-    AccessibilityShortcuts.hpp
     defines.cpp
     defines.h
     embedded_resources_management.h

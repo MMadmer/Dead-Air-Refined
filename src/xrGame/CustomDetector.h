@@ -177,6 +177,7 @@ protected:
     CAfList m_artefacts;
 
     LightFixture m_light;
+    u16 m_light_bone{u16(-1)};
     bool m_light_enabled;
 
     bool m_particles_enabled;
@@ -188,6 +189,7 @@ protected:
 
     void UpdateHudParticles(bool active);
     void UpdateDeviceEffects();
+    Fmatrix LightPlace();
     bool UsesActorTorchLightProxy();
 };
 

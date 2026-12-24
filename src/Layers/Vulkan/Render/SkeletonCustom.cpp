@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "SkeletonCustom.h"
+#include "ModelRest.h"
 #include "FSkinned.h"
 #include "SkeletonX.h"
 #include "da_decals.h"
@@ -218,6 +219,68 @@ void describe_bones(pcstr model_name, vecBones& bones)
 }
 } // namespace
 
+// The bones by their names and what each of them hangs on. False: the model has no skeleton the game can pose.
+bool CKinematics::read_bones(const pcstr model, IReader& data)
+{
+    m_visible_bones.clear();
+    const u32 count = data.find_chunk(OGF_S_BONE_NAMES) ? data.r_u32() : 0;
+    if (!count || count > BoneSet::capacity)
+    {
+        ModelRest::fail("model '%s' has %u bones, a skeleton has from one to %u", model, count, BoneSet::capacity);
+        return false;
+    }
+    xr_vector<shared_str> parents;
+    string256 text;
+    for (u16 id = 0; id < count; ++id)
+    {
+        CBoneData* const bone = CreateBoneData(id);
+        data.r_stringZ(text, sizeof(text));
+        bone->name = xr_strlwr(text);
+        bone->child_faces.resize(children.size());
+        bones->push_back(bone);
+        bone_map_N->emplace_back(bone->name, id);
+        bone_map_P->emplace_back(bone->name, id);
+        data.r_stringZ(text, sizeof(text));
+        parents.push_back(xr_strlwr(text));
+        data.r(&bone->obb, sizeof(Fobb));
+        m_visible_bones.set(id);
+    }
+    std::sort(bone_map_N->begin(), bone_map_N->end(),
+        [](const auto& A, const auto& B) { return xr_strcmp(A.first, B.first) < 0; });
+    std::sort(bone_map_P->begin(), bone_map_P->end(),
+        [](const auto& A, const auto& B) { return A.first._get() < B.first._get(); });
+
+    const auto rootless = std::ranges::find_if(parents, [](const shared_str& parent) { return !parent || !parent[0]; });
+    if (rootless == parents.end())
+    {
+        ModelRest::fail("model '%s': every bone hangs on another one, there is no root", model);
+        return false;
+    }
+    iRoot = u16(rootless - parents.begin());
+    for (u16 id = 0; id < count; ++id)
+    {
+        if (id == iRoot)
+            continue;
+        CBoneData* const bone = (*bones)[id];
+        u16 parent = parents[id] && parents[id][0] ? LL_BoneID(parents[id]) : BI_NONE;
+        if (parent == BI_NONE)
+        {
+            Msg("! model '%s': its bone '%s' hangs on '%s', which it has not: it hangs on the root '%s'", model,
+                bone->name.c_str(), parents[id].c_str(), (*bones)[iRoot]->name.c_str());
+            parent = iRoot;
+        }
+        (*bones)[parent]->children.push_back(bone);
+        bone->SetParentID(parent);
+    }
+    m_tree = xr_new<BoneTree>(*bones, iRoot);
+    if (m_tree->from(iRoot).size() != count)
+    {
+        ModelRest::fail("model '%s': some of its bones hang on each other and not on the root", model);
+        return false;
+    }
+    return true;
+}
+
 void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 {
     // Msg              ("skeleton: %s",N);
@@ -268,71 +331,13 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
     bones = xr_new<vecBones>();
     bone_instances = nullptr;
 
-// Load bones
-#pragma todo("container is created in stack!")
-    xr_vector<shared_str> L_parents;
-
-    R_ASSERT(data->find_chunk(OGF_S_BONE_NAMES));
-
-    m_visible_bones.clear();
-    for (size_t left = data->fits(data->r_u32(), 2 * sizeof(char) + sizeof(Fobb)); left; --left)
+    if (!read_bones(N, *data))
     {
-        string256 buf;
-
-        // Bone
-        u16 ID = u16(bones->size());
-        data->r_stringZ(buf, sizeof(buf));
-        xr_strlwr(buf);
-        CBoneData* pBone = CreateBoneData(ID);
-        pBone->name = shared_str(buf);
-        pBone->child_faces.resize(children.size());
-        bones->push_back(pBone);
-        bone_map_N->push_back(std::make_pair(pBone->name, ID));
-        bone_map_P->push_back(std::make_pair(pBone->name, ID));
-
-        // It's parent
-        data->r_stringZ(buf, sizeof(buf));
-        xr_strlwr(buf);
-        L_parents.push_back(buf);
-
-        data->r(&pBone->obb, sizeof(Fobb));
-        m_visible_bones.set(ID, true);
+        for (CBoneData* bone : *bones)
+            xr_delete(bone);
+        bones->clear();
+        return;
     }
-    std::sort(bone_map_N->begin(), bone_map_N->end(), [](const auto& A, const auto& B)
-    {
-        return xr_strcmp(A.first, B.first) < 0;
-    });
-    std::sort(bone_map_P->begin(), bone_map_P->end(), [](const auto& A, const auto& B)
-    {
-        return A.first._get() < B.first._get();
-    });
-
-    // Attach bones to their parents
-    iRoot = BI_NONE;
-    for (u32 i = 0; i < bones->size(); i++)
-    {
-        shared_str P = L_parents[i];
-        CBoneData* B = (*bones)[i];
-        if (!P || !P[0])
-        {
-            // no parent - this is root bone
-            R_ASSERT(BI_NONE == iRoot);
-            iRoot = u16(i);
-            B->SetParentID(BI_NONE);
-            continue;
-        }
-        else
-        {
-            u16 ID = LL_BoneID(P);
-            R_ASSERT(ID != BI_NONE);
-            (*bones)[ID]->children.push_back(B);
-            B->SetParentID(ID);
-        }
-    }
-    R_ASSERT(BI_NONE != iRoot);
-
-    // Free parents
-    L_parents.clear();
 
     // IK data
     IReader* IKD = data->open_chunk(OGF_S_IKDATA);
@@ -354,8 +359,18 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             IKD->r_fvector3(B->center_of_mass);
         }
         // calculate model to bone converting matrix
-        (*bones)[LL_GetBoneRoot()]->CalculateM2B(Fidentity);
+        (*bones)[iRoot]->CalculateM2B(Fidentity);
         IKD->close();
+    }
+    else
+    {
+        Msg("! model '%s' does not say where its bones are bound: they all stand at its root", N);
+        for (CBoneData* bone : *bones)
+        {
+            bone->bind_transform.identity();
+            bone->m2b_transform.identity();
+            bone->center_of_mass.set(0.f, 0.f, 0.f);
+        }
     }
     describe_bones(N, *bones);
 
@@ -459,6 +474,7 @@ void CKinematics::Copy(dxRender_Visual* P)
     VERIFY(pFrom);
     pUserData = pFrom->pUserData;
     bones = pFrom->bones;
+    m_tree = pFrom->m_tree;
     iRoot = pFrom->iRoot;
     bone_map_N = pFrom->bone_map_N;
     bone_map_P = pFrom->bone_map_P;
@@ -495,7 +511,7 @@ void CKinematics::Spawn()
     da_decals_remove(*this);
     shown_frame = u32(-1);
     Visibility_Invalidate();
-    LL_SetBoneRoot(0);
+    iRoot = m_tree->root();
     // A pooled instance starts a new life: whatever it drew last is not its previous frame.
     m_motion.frame = u32(-1);
     m_skin_pose.frame = u32(-1);
@@ -509,12 +525,8 @@ void CKinematics::Depart()
     da_decals_remove(*this);
 
     // unmask all bones
-    m_visible_bones.clear();
-    if (bones)
-    {
-        for (u32 b = 0; b < bones->size(); b++)
-            m_visible_bones.set(b, true);
-    }
+    for (u32 b = 0; b < bones->size(); b++)
+        m_visible_bones.set(b);
     // visibility
     children.insert(children.end(), children_invisible.begin(), children_invisible.end());
     children_invisible.clear();
@@ -532,6 +544,7 @@ void CKinematics::Release()
     // destroy shared data
     xr_delete(pUserData);
     xr_delete(bones);
+    xr_delete(m_tree);
     xr_delete(bone_map_N);
     xr_delete(bone_map_P);
 
@@ -574,26 +587,29 @@ void CKinematics::hide_bone(u16 bone_id)
     m_skin_pose.invalidate();
 }
 
-void CKinematics::LL_SetBonesVisible(u64 mask)
+void CKinematics::LL_SetBonesVisible(const BoneSet& shown)
 {
     ScopeLock lock(&m_pose_lock);
-    m_visible_bones.clear();
-    for (u32 b = 0; b < bones->size(); b++)
+    for (u16 b = 0; b < LL_BoneCount(); ++b)
     {
-        u32 told = b;
-        while (told >= 64 && told < bones->size())
-            told = (*bones)[told]->GetParentID();
-        if (told >= 64 || mask >> told & 1)
-        {
-            m_visible_bones.set(b, true);
-        }
-        else
-        {
-            hide_bone(u16(b));
-        }
+        m_visible_bones.set(b, shown.test(b));
+        if (!shown.test(b))
+            hide_bone(b);
     }
     CalculateBones_Invalidate();
     Visibility_Invalidate();
+}
+
+void CKinematics::LL_LoadBonesVisible(const u64 saved)
+{
+    BoneSet shown;
+    shown.set_word(0, saved);
+    for (const auto& [bone, parent] : m_tree->from(m_tree->root()))
+    {
+        if (bone >= 64)
+            shown.set(bone, parent == BI_NONE || shown.test(parent));
+    }
+    LL_SetBonesVisible(shown);
 }
 
 void CKinematics::Visibility_Invalidate()

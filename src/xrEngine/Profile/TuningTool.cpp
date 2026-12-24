@@ -23,7 +23,7 @@ constexpr float SliderReach = 1000.f; // a wider range is dragged through
 
 xr_string status_of(IConsole_Command& variable)
 {
-    IConsole_Command::TStatus status;
+    IConsole_Command::TStatus status{};
     variable.GetStatus(status);
     return status;
 }
@@ -114,7 +114,7 @@ bool edit(IConsole_Command& variable, xr_string& text)
     if (const auto* vector = dynamic_cast<CCC_Vector4*>(&variable))
         return drag_vector<4>(vector->GetValue(), text);
 
-    IConsole_Command::TStatus status;
+    IConsole_Command::TStatus status{};
     variable.GetStatus(status);
     if (!ImGui::InputText("##value", status, sizeof(status), ImGuiInputTextFlags_EnterReturnsTrue))
         return false;
@@ -223,7 +223,7 @@ void TuningTool::draw_variable(IConsole_Command& variable)
     ImGui::TextUnformatted(variable.Name());
     if (ImGui::IsItemHovered())
     {
-        IConsole_Command::TInfo info;
+        IConsole_Command::TInfo info{};
         variable.Info(info);
         ImGui::SetTooltip("%s", info);
     }

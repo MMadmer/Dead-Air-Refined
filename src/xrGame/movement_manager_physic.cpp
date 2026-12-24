@@ -187,7 +187,7 @@ Fvector CMovementManager::path_position(const float& time_to_check)
         dist_to_target, dir_to_target));
 }
 
-void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+void CMovementManager::walk_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
 {
     VERIFY(movement_control);
 

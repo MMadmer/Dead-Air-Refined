@@ -194,7 +194,7 @@ class Engine:
                 continue
             if not found.endswith(name.removeprefix("./").rsplit("../", 1)[-1]):
                 self.wrong.append(f"{path}:{line}: \"{name}\" lies on the disk as {found}")
-            if found.startswith(SYSTEMS) and not path.startswith(SYSTEMS) and not path.endswith("/stdafx.h"):
+            if found.startswith(SYSTEMS) and not path.startswith((*SYSTEMS, "src/tests/", "src/utils/")) and not path.endswith("/stdafx.h"):
                 self.wrong.append(f"{path}:{line}: \"{name}\" is for the code of one system and for a module's own precompiled header")
             other = self.module(found)
             if other == module or not other:

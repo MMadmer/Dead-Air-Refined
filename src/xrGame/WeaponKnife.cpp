@@ -582,7 +582,7 @@ bool CWeaponKnife::SelectBestHitVictim(
         return false;
 
     if (GetHUDmode())
-        tmp_parent->Cameras().hud_camera_Matrix(parent_xform);
+        parent_xform = tmp_parent->Cameras().hands().matrix();
     else
         return false;
 

@@ -471,8 +471,7 @@ void CGamePersistent::OnFrame()
                     else
                         C = Actor()->Holder()->Camera();
 
-                    Actor()->Cameras().UpdateFromCamera(C);
-                    Actor()->Cameras().ApplyDevice();
+                    Actor()->see_through(*C);
 
                     if (psActorFlags.test(AF_NO_CLIP))
                     {

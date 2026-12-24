@@ -198,7 +198,12 @@ void CScriptGameObject::SetCallback(
     this->object().callback_slot(type).set(functor, object);
 }
 
-void CScriptGameObject::SetCallback(GameObject::ECallbackType type) { object().callback_slot(type).clear(); }
+void CScriptGameObject::SetCallback(GameObject::ECallbackType type)
+{
+    if (object().callback(type))
+        object().callback_slot(type).clear();
+}
+
 void CScriptGameObject::ClearCallbacks() { object().clear_callbacks(); }
 
 void CScriptGameObject::AddCallback(GameObject::ECallbackType type, pcstr id, const luabind::functor<void>& functor)
@@ -220,7 +225,8 @@ void CScriptGameObject::AddCallback(GameObject::ECallbackType type, pcstr id, co
 
 void CScriptGameObject::RemoveCallback(GameObject::ECallbackType type, pcstr id)
 {
-    object().callback_slot(type).remove_subscriber(id);
+    if (object().callback(type))
+        object().callback_slot(type).remove_subscriber(id);
 }
 void CScriptGameObject::set_fastcall(const luabind::functor<bool>& functor, const luabind::object& object)
 {

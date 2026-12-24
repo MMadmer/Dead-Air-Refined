@@ -347,8 +347,7 @@ void CCar::UpdateEx(float fov)
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, fov);
-        OwnerActor()->Cameras().UpdateFromCamera(Camera());
-        OwnerActor()->Cameras().ApplyDevice();
+        OwnerActor()->see_through(*Camera());
     }
 }
 
@@ -1653,9 +1652,7 @@ float CCar::RefWheelCurTorque()
 }
 void CCar::net_Relcase(IGameObject* O)
 {
-    CExplosive::net_Relcase(O);
     inherited::net_Relcase(O);
-    inventory->net_Relcase(O);
     if (m_memory)
         m_memory->remove_links(O);
 }

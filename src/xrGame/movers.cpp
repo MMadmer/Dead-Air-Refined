@@ -111,7 +111,7 @@ bool Moving::take_joint()
 
     m_bone = bone;
     m_from_rest.invert(rest);
-    m_mover.leaves.push_back({std::move(track), in_space_of_object(rest, box)});
+    m_mover.add(std::move(track), in_space_of_object(rest, box));
     return true;
 }
 
@@ -156,7 +156,7 @@ bool Moving::take_animation()
             added.place = place.c;
         }
         if (goes)
-            m_mover.leaves.push_back({std::move(track), in_space_of_object(rest, data.obb)});
+            m_mover.add(std::move(track), in_space_of_object(rest, data.obb));
     }
     return valid();
 }
@@ -235,12 +235,11 @@ void Moving::observe_animation()
         return;
     }
     m_mover.cycle = !blend->stop_at_end && !blend->stop_at_end_callback;
-    const float rate = blend->speed / blend->timeTotal;
-    m_mover.phase = clampr(blend->timeCurrent / blend->timeTotal, 0.f, 1.f);
-    const bool stands_at_end = !m_mover.cycle && (rate > 0.f ? m_mover.phase >= 1.f : m_mover.phase <= 0.f);
-    m_mover.rate = blend->playing && !stands_at_end ? rate : 0.f;
-    if (!fis_zero(rate))
-        m_travel = 1.f / _abs(rate);
+    // The object plays it on in its own update, and one that is far from everybody has none.
+    const bool updated = m_object.GetUpdateFrame() + 1 >= Device.dwFrame;
+    m_mover.lead(blend->timeCurrent, blend->timeTotal, blend->speed, blend->playing && updated);
+    if (!fis_zero(blend->speed))
+        m_travel = blend->timeTotal / _abs(blend->speed);
 }
 
 void Moving::observe()
@@ -290,7 +289,10 @@ std::optional<float> meets(const Fvector& from, const Fvector& to, float start, 
     return result;
 }
 
-bool any_moves() { return !moving.empty(); }
+bool any_near(const Fvector& place, float distance)
+{
+    return std::ranges::any_of(moving, [&](const Mover* mover) { return mover->is_near(place, distance); });
+}
 
 void update()
 {

@@ -150,11 +150,6 @@ void CBlastWave::Cancel()
     m_measured = false;
 }
 
-void CBlastWave::Forget(const IGameObject* object)
-{
-    std::erase_if(m_victims, [object](const Victim& victim) { return victim.object == object; });
-}
-
 void CBlastWave::Measure()
 {
     collide::rq_results on_the_way;

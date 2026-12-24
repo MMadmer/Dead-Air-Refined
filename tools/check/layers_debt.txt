@@ -8,8 +8,10 @@ directx src/xrGame/ui/CommunityHtmlCanvas.cpp <wincodec.h>
 directx src/xrGame/ui/CommunityHtmlCanvas.h 4
 layer src/Common/Common.hpp src/Include/xrAPI/xrAPI.h
 layer src/Include/xrRender/KinematicAnimatedDefs.h src/xrCore/Animation/SkeletonMotionDefs.hpp
+layer src/Include/xrRender/Kinematics.h src/xrCore/Animation/BoneSet.h
 layer src/Include/xrRender/Kinematics.h src/xrCore/Animation/PoseLayers.h
 layer src/Include/xrRender/KinematicsAnimated.h src/xrCore/Animation/SkeletonMotions.hpp
+layer src/Include/xrRender/UIModelPicture.h src/xrCore/Animation/BoneSet.h
 layer src/Include/xrRender/animation_blend.h src/xrCore/Animation/AnimationBlendSettings.hpp
 layer src/Include/xrRender/animation_blend.h src/xrCore/Animation/SkeletonMotions.hpp
 layer src/Layers/Vulkan/Backend/3DFluid/FluidGrid.cpp src/Layers/Vulkan/Render/BufferUtils.h
@@ -97,7 +99,6 @@ layer src/xrCDB/xr_area_raypick.cpp src/xrEngine/xr_collide_form.h
 layer src/xrCDB/xr_area_raypick.cpp src/xrEngine/xr_object.h
 layer src/xrCore/PostProcess/PostProcess.hpp src/xrCore/Animation/Envelope.hpp
 layer src/xrCore/XMS/xms_assets.cpp src/xrCore/Animation/Motion.hpp
-layer src/xrEngine/CameraManager.cpp src/xrEngine/Environment.h
 layer src/xrEngine/Frame/FrameSystems.cpp src/xrEngine/da_climate.h
 layer src/xrEngine/Frame/FrameSystems.cpp src/xrEngine/da_ice.h
 layer src/xrEngine/Frame/FrameSystems.cpp src/xrEngine/da_season.h
@@ -110,6 +111,7 @@ layer src/xrEngine/IGame_Persistent.h src/xrServerEntities/gametype_chooser.h
 layer src/xrEngine/RainSound.cpp src/xrServerEntities/ai_sounds.h
 layer src/xrEngine/WindVegSound.cpp src/xrEngine/Environment.h
 layer src/xrEngine/WindVegSound.h src/xrEngine/env/Wind.h
+layer src/xrEngine/camera/CameraRig.cpp src/xrEngine/Environment.h
 layer src/xrEngine/embedded_resources_management.h src/xr_3da/resource.h
 layer src/xrEngine/xr_ioc_cmd.cpp src/xrEngine/Environment.h
 layer src/xrEngine/xr_ioc_cmd.cpp src/xrEngine/da_climate.h
@@ -118,8 +120,6 @@ layer src/xrEngine/xr_object.h src/xrGame/game_object_space.h
 layer src/xrEngine/xr_object.h src/xrServerEntities/alife_space.h
 layer src/xrEngine/xr_object.h src/xrServerEntities/xrServer_Space.h
 layer src/xrMaterialSystem/GameMtlLib.h src/xrSound/Sound.h
-layer src/xrPhysics/ActorCameraCollision.cpp src/xrEngine/CameraBase.h
-layer src/xrPhysics/ActorCameraCollision.cpp src/xrEngine/xr_object.h
 layer src/xrPhysics/ElevatorState.cpp src/xrEngine/StatGraph.h
 layer src/xrPhysics/ElevatorState.cpp src/xrEngine/device.h
 layer src/xrPhysics/Geometry.h src/xrEngine/IPhysicsGeometry.h
@@ -239,8 +239,7 @@ system-type src/xrContentSync/ContentChunks.cpp 6
 system-type src/xrContentSync/ContentCommit.cpp 1
 system-type src/xrContentSync/ContentDownload.cpp 14
 system-type src/xrContentSync/UpdateJournal.cpp 4
-system-type src/xrEngine/AccessibilityShortcuts.hpp 2
-system-type src/xrEngine/da_media.cpp 15
+system-type src/xrEngine/da_media.cpp 14
 system-type src/xrEngine/device.cpp 3
 system-type src/xrEngine/discord_presence.cpp 8
 system-type src/xrEngine/embedded_resources_management.h 1
@@ -252,7 +251,7 @@ system-type src/xrGame/da_profiler.cpp 18
 system-type src/xrGame/save_extension_container.cpp 13
 system-type src/xrGame/save_transaction_marker.cpp 6
 system-type src/xrGame/saved_game_wrapper.cpp 7
-system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 4
+system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3
 system-type src/xrNet/WinHttpTransport.cpp 14
 system-type src/xrServices/BugReportService.cpp 6
 system-type src/xrServices/ModCatalog.cpp 5

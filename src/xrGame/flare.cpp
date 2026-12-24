@@ -16,7 +16,11 @@ bool CFlare::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CFlare::net_Destroy() { inherited::net_Destroy(); }
+void CFlare::net_Destroy()
+{
+    m_light.destroy();
+    inherited::net_Destroy();
+}
 void CFlare::UpdateXForm() {}
 void CFlare::ActivateFlare()
 {
@@ -96,12 +100,9 @@ void CFlare::OnAnimationEnd(u32 state)
 
 void CFlare::SwitchOn()
 {
-    light_render = GEnv.Render->light_create();
-    light_render->set_type(IRender_Light::POINT);
-    light_render->set_shadow(true);
-    light_render->set_color(1.f, 1.f, 1.f);
-
-    light_render->set_active(true);
+    m_light.create(IRender_Light::POINT).set_shadow(true);
+    m_light.follow(LightFixture::Stand::Of<&CFlare::LightPlace>(this));
+    m_light.set(true);
 
     m_pFlareParticles = CParticlesObject::Create(pSettings->r_string(cNameSect(), "working_particles"), FALSE);
     m_pFlareParticles->Play(true);
@@ -110,7 +111,7 @@ void CFlare::SwitchOn()
 void CFlare::SwitchOff()
 {
     SetCondition(0.0f);
-    light_render.destroy();
+    m_light.destroy();
     CParticlesObject::Destroy(m_pFlareParticles);
     processing_deactivate();
 }
@@ -125,7 +126,7 @@ void CFlare::UpdateCL()
 {
     inherited::UpdateCL();
 
-    if (light_render /* && HudItemData()*/)
+    if (m_light.burns())
     {
         float _c = CurrStateTime() / 1000.0f;
         if (fsimilar(_c, m_work_time_sec) || _c > m_work_time_sec)
@@ -140,15 +141,18 @@ void CFlare::UpdateCL()
 
         SetCondition(1.0f - _c / m_work_time_sec);
 
-        Fvector _fp;
-        FirePoint(_fp);
-        light_render->set_position(_fp);
-
         Fmatrix pm;
         ParticlesMatrix(pm);
 
         m_pFlareParticles->UpdateParent(pm, Fvector().set(0.f, 0.f, 0.f));
     }
+}
+
+Fmatrix CFlare::LightPlace()
+{
+    Fmatrix place = Fidentity;
+    FirePoint(place.c);
+    return place;
 }
 
 void CFlare::FirePoint(Fvector& _fp)
