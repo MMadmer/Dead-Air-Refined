@@ -110,10 +110,9 @@ TEST(upgrades, the_original_games_upgrades_are_read_as_recorded)
 {
     if (!tests::mount_game(true))
         return;
-    string_path file;
-    const CInifile ini(FS.update_path(file, "$game_config$", "system.ltx"));
+    tests::read_settings();
     const tests::Stopwatch watch;
-    const Graph graph(ini);
+    const Graph graph(*pSettings);
     printf("    %zu items, %zu upgrades in %.2f ms\n", graph.items().size(), graph.upgrades().size(), watch.ms());
 
     std::map<std::string, std::string> lines;

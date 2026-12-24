@@ -19,9 +19,10 @@ namespace
 {
 bool mount()
 {
+    tests::make_evaluation_functions();
     if (!tests::mount_game(true))
         return false;
-    tests::make_evaluation_functions();
+    tests::read_settings();
     read_factions();
     read_relation_rules();
     return true;

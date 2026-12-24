@@ -18,7 +18,13 @@
 
 namespace
 {
-bool mount() { return tests::mount_game(true); }
+bool mount()
+{
+    if (!tests::mount_game(true))
+        return false;
+    tests::read_settings();
+    return true;
+}
 
 struct Owner
 {
