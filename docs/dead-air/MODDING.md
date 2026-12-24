@@ -2209,7 +2209,8 @@ from `shadow.h` instead of a bare `float2`.
 - **Ambient occlusion.** The engine makes it before the combine, ray traced or GTAO by the player's settings, and
   `combine_1.ps` reads the finished one: `Texture2D<float> s_occ`, `s_occ.Load(int3(pixel, 0))`, 1 where nothing is
   occluded. A `combine_1.ps` made from the original's (`#include "ssao.ps"`, `calc_ssao`) still computes that shader's own,
-  whatever the settings say; with `s_occ` in its place it takes the player's choice and costs one read.
+  whatever the settings say, and gets its `ssao_kernel_size` and `ssao_noise_tile_factor`; with `s_occ` in its place it
+  takes the player's choice and costs one read.
 - **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
   writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
 

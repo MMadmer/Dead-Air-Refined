@@ -279,6 +279,12 @@ void CRenderTarget::pass_combine(FrameEnd& end)
         RCache.set_c("env_color", envclr);
         RCache.set_c("fog_color", fogclr);
 
+        // The original's ssao.ps, which a mod's combine_1.ps may include: its kernel and its noise were chosen at a field of
+        // view of 67.5 degrees.
+        const float ssao_scale = tanf(deg2rad(67.5f / 2.f)) / tanf(deg2rad(Device.fFOV / 2.f));
+        RCache.set_c("ssao_kernel_size", 150.f * ssao_scale);
+        RCache.set_c("ssao_noise_tile_factor", 2.f * ssao_scale);
+
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 }
