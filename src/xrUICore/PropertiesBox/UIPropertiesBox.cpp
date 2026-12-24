@@ -39,7 +39,6 @@ void CUIPropertiesBox::InitPropertiesBox(Fvector2 pos, Fvector2 size)
 
     if (!loaded || !xml_doc.NavigateToNode("properties_box")) // SOC and CS compatibility
     {
-        xml_doc.ClearInternal();
         xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "inventory_new.xml");
         R_ASSERT2(xml_doc.NavigateToNode("properties_box"), "Can't find properties_box in [actor_menu.xml]");
     }

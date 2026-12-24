@@ -43,9 +43,6 @@ CUIXmlInitBase::ColorDefs* CUIXmlInitBase::m_pColorDefs = nullptr;
 
 //////////////////////////////////////////////////////////////////////////
 
-CUIXmlInitBase::CUIXmlInitBase() { InitColorDefs(); }
-//////////////////////////////////////////////////////////////////////////
-
 //////////////////////////////////////////////////////////////////////////
 
 Frect CUIXmlInitBase::GetFRect(const CUIXml& xml_doc, pcstr path, int index)
@@ -1154,7 +1151,7 @@ void CUIXmlInitBase::InitColorDefs()
         m_pColorDefs = xr_new<ColorDefs>();
 
     CUIXml uiXml;
-    uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, COLOR_DEFINITIONS);
+    uiXml.LoadOnce(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, COLOR_DEFINITIONS);
 
     const auto num = uiXml.GetNodesNum("colors", 0, "color");
 

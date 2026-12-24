@@ -41,7 +41,7 @@ void CUITextureMaster::ParseShTexInfo(pcstr path, pcstr xml_file)
 void CUITextureMaster::ParseShTexInfo(pcstr xml_file)
 {
     CUIXml xml;
-    if (!xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, xml_file, false))
+    if (!xml.LoadOnce(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, xml_file, false))
         return;
     ParseTextures(xml, xml.GetRoot(), xml.Read("file_name", 0, ""), true);
 }

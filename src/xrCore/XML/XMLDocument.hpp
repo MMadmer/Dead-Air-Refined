@@ -7,6 +7,8 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrstring.h"
 
+#include <memory>
+
 // XXX: interesting idea is to have variable configs folder. Need we?
 static constexpr pcstr CONFIG_PATH = _game_config_;
 static constexpr pcstr UI_PATH_DEFAULT = "ui";
@@ -33,8 +35,8 @@ public:
     // Set XML directly. Doesn't support #include directive
     bool Set(pcstr text, bool fatal = true);
 
-    bool IsErrored() const { return m_tree.Error() != XmlError::None; }
-    pcstr GetErrorDesc() const { return m_tree.ErrorText(); }
+    bool IsErrored() const { return m_tree && m_tree->Error() != XmlError::None; }
+    pcstr GetErrorDesc() const { return m_tree ? m_tree->ErrorText() : ""; }
 
     //чтение элементов
     pcstr Read(pcstr path, const size_t index, pcstr default_str_val) const;
@@ -84,13 +86,18 @@ public:
     XML_NODE GetLocalRoot() const { return m_pLocalRoot; }
     XML_NODE GetRoot() const { return m_root; }
 
-    // Edits of the tree go through it.
-    XmlTree& GetTree() { return m_tree; }
+    // The tree to change. One that others read too is copied first: the nodes taken before are not of it, and the local
+    // root is none.
+    XmlTree& EditTree();
 
     bool IgnoringMissingEndTagError() const { return m_bIgnoreMissingEndTagError; }
     void IgnoreMissingEndTagError(bool value) { m_bIgnoreMissingEndTagError = value; }
 
 protected:
+    // Several documents may read one tree.
+    const std::shared_ptr<XmlTree>& Tree() const { return m_tree; }
+    void ReadFrom(std::shared_ptr<XmlTree> tree, pcstr file_name);
+
     XML_NODE m_root{};
     XML_NODE m_pLocalRoot{};
     bool m_bIgnoreMissingEndTagError{};
@@ -102,7 +109,7 @@ public:
     virtual shared_str correct_file_name(pcstr path, pcstr fn) { return fn; }
 
 private:
-    XmlTree m_tree;
+    std::shared_ptr<XmlTree> m_tree; // none before a file or a text is read
 };
 
 #endif // xrXMLParserH

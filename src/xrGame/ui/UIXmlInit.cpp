@@ -22,9 +22,6 @@
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Lines/UILines.h"
 
-CUIXmlInit::CUIXmlInit() : CUIXmlInitBase() {}
-CUIXmlInit::~CUIXmlInit() {}
-
 bool CUIXmlInit::InitDragDropListEx(CUIXml& xml_doc, LPCSTR path, int index, CUIDragDropListEx* pWnd)
 {
     R_ASSERT4(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);

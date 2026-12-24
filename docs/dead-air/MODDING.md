@@ -4567,6 +4567,9 @@ with a tick or red with a cross; `dar_save_indicator_demo <saving|done|failed>` 
 this way; item icons
 and portraits stay textures.
 
+A layout is read once, with the `.xmlp` patches of the modules, and shared by all the windows made of it. A file edited
+while the game runs is read after `ui_restart` in the console.
+
 **A node takes a skin** with a `shape` attribute naming a look of the theme, a `<shape>` child, or
 both (the child's attributes go over the named look):
 

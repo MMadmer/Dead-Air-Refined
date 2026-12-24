@@ -707,6 +707,10 @@ animation leads its bodies step by step of the physics, so that they have the ve
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.
 - **Assets are asked for by a handle** and arrive; a thing that is not there yet has a stand-in, never a wait
   (`src/xrAssets`, `docs/dead-air/ASSETS.md`).
+- **A layout of the interface is read once.** `CUIXml::Load` gives every window of a file the same tree, with the modules'
+  patches already in it, until the interface is reset or the configs are mounted anew (`FS.configs_mounted()`). Whoever
+  changes a document does it through `EditTree()` and gets a copy of its own; a file read once at a reset is loaded with
+  `LoadOnce` and not kept. Layouts are loaded on the primary thread alone.
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
