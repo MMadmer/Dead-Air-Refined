@@ -247,7 +247,9 @@ another level take the states of all of them first (`StatesToServer`), because t
 What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/parts/object_parts.h`), a small
 class that knows the object as a `CGameObject`, has keys of its own in the object's section and is asked for by its type,
 `object.part<Parts::Leaping>()`. A new ability is a part and never a class between two others; two abilities of one thing
-are two parts.
+are two parts. What only a creature can do, by its mind and its motions, is a `CreaturePart` (below): it knows its body as
+a `CBaseMonster`, takes its numbers from the kind of it and is played by its control. What any object may have - seats, a
+chassis, a hiding place - is an `ObjectPart`, in a creature too. `part<>()` of a creature answers for both.
 
 - **Where parts come from.** The class gives them (`WithParts<CArtefact, Parts::Rolling>`), or the section names them
   (`object_parts`, the table is `parts/part_kinds.cpp`), any object of the level alike. An object has one part of a kind,
@@ -486,11 +488,12 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
   up from there (`Nav::Touch`, over a link of the kind takeoff), an attack out of a dive (`Nav::Stoop`).
 
 `CFlightRoute` is the way of one who flies. While nothing stands between a flyer and its goal, while its way is not found
-yet and where there is none, it flies straight at the goal; `leads_nowhere()` tells the one from the other. `CFlight` (`src/xrGame/flight.h`) puts the body, the way and
-the figures together and is what the helicopter and the crows fly by: it is told to go somewhere, to stay about a place,
-to go round it, to land, to attack, and does so until it is told something else. The perches of a level, the links of the
-kind takeoff that go both ways, are kept by `LevelAir`, each for one at a time. What scripts are told and what a save
-holds stays the flyer's own; nothing of a route is saved. A sound of flight goes by `FlightNumbers`.
+yet and where there is none, it flies straight at the goal; `leads_nowhere()` tells the one from the other. `CFlight`
+(`src/xrGame/flight.h`) puts the body, the way and the figures together and is what the helicopter and the crows fly by:
+it is told to go somewhere, to stay about a place, to go round it, to land, to attack, and does so until it is told
+something else. The perches of a level, the links of the kind takeoff that go both ways, are kept by `LevelAir`, each for
+one at a time. What scripts are told and what a save holds stays the flyer's own; nothing of a route is saved. A sound of
+flight goes by `FlightNumbers`.
 
 **The surfaces** of a level (`Nav::SurfaceSpace`) are a graph of surfels for a body of one size, a ball that rides on what
 it is on. A surfel is a place on the collision with the way it looks there: floors, walls and ceilings are of one kind.
@@ -596,9 +599,9 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
 - `SeatDriver` is whoever drives without a hand on the keys: to a place, to where a script moves a point, along a patrol
   path, after another one. It puts the places it goes by into a `DriveCourse`, which knows the way to look at each of them,
-  hands them two at a time to its `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives it knows by `SeatDrive` alone,
-  which the host fills from the chassis (`SeatHost::drive_of`), a car with its headlights. The errand ends with the seat,
-  and nothing of it is saved: whoever gave it gives it again.
+  hands them two at a time to its `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives
+  it knows by `SeatDrive` alone, which the host fills from the chassis (`SeatHost::drive_of`), a car with its headlights.
+  The errand ends with the seat, and nothing of it is saved: whoever gave it gives it again.
 - `SeatGunner` lays the weapon on the place its bullet meets the target at (`combat::meeting`): the target runs on, and what
   the seat is of carries the muzzle. His pace is that of his look in the world, so a platform that turns under him takes no
   aim away. Whom he fires at is the enemy his memory has chosen, or the nearest he sees when the hinges of the mount
