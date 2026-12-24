@@ -93,12 +93,12 @@ game, `game` starts the real game on the hidden desktop.
 
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
-| `update_packs` | An update of the game or of a module fetches only what differs, is killed at any moment and goes on, and ends with the files of the release to the byte. | `python tools/qa/test_update_pack.py --tool {bin}/GrizzlyDelta.exe` | Windows, GrizzlyDelta, DeadAirUpdater.exe, Go, Python's zstandard | full | - |
-| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater.exe, 7-Zip | full | - |
-| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater build/installer/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater.exe, Go, game | game | - |
-| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater.exe, Go | full | - |
+| `update_packs` | An update of the game or of a module fetches only what differs, is killed at any moment and goes on, and ends with the files of the release to the byte. | `python tools/qa/test_update_pack.py --tool {bin}/GrizzlyDelta.exe` | Windows, GrizzlyDelta, DeadAirUpdater of Release, Go, Python's zstandard | full | - |
+| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, 7-Zip | full | - |
+| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, Go, game | game | - |
+| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, Go | full | - |
 | `content_size` | The bundles of five gigabytes of content are cut the way the design says. | `pwsh tools/qa/Test-ContentScale.ps1 -ConverterPath {converter}` | PowerShell 7, converter | full | - |
-| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater.exe, the network, converter, editor | full | - |
+| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the network, converter, editor | full | - |
 | `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
 
 ## Suites of GrizzlyTests
@@ -257,7 +257,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/module/Run-ModuleInGameQa.ps1` | A built module in the real game: it mounts, its items exist, and every item with a first-person model can be held and every consumable used without the game stopping (MODDING.md, "A module's items") |
 | `tools/qa/module/Run-ModuleShots.ps1` | Pictures of a module in the real game, from the QA root Run-ModuleInGameQa.ps1 kept (-Keep): a probe module of its own puts the player at each view and takes a screenshot |
 | `tools/qa/motion_flicker.py` | What flashes for a frame while the player walks, from a run of tools/qa/water/shadow_motion.lua |
-| `tools/qa/name_report_stack.py` | Names the stack of a crash report from the build's own symbols |
+| `tools/qa/name_report_stack.py` | Names the stack of a crash report from the symbols of the build that crashed |
 | `tools/qa/optimization/Run-OptBench.ps1` | One optimization benchmark pass on the rig (docs/dead-air/OPTIMIZATION_PLAN.md) |
 | `tools/qa/optimization/Run-Profile.ps1` | Sample the game thread on the rig and write the attribution next to the benchmark results |
 | `tools/qa/pieces/break_piece.py` | Damages a level piece on purpose, one way at a time: what the game has to refuse and go on without |

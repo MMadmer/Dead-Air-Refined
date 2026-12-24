@@ -272,7 +272,7 @@ be built without a content manifest:
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <authored gamedata> `
     -BundleCache <bundle cache> -OutputManifest <manifest> `
     -PortVersion 1.5.0 -ReleaseTag <content tag>
-tools\package\build_dead_air_x64_installer.ps1 -PortVersion 1.5.0 `
+tools\package\build_dead_air_x64_installer.ps1 `
     -ContentManifest <manifest>
 ```
 

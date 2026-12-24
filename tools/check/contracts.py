@@ -14,13 +14,13 @@ import configparser
 import functools
 import json
 import re
-import struct
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/catalog")]
+import pe  # noqa: E402
 import places  # noqa: E402
 
 LIST = ROOT / "tools/check/contracts.ini"
@@ -70,7 +70,7 @@ def words(value, fault):
     for word in {word for word in stated + known if stated.count(word) > 1 or known.count(word) > 1}:
         fault(f"{word} is there twice")
     for program in built("xrEngine.exe", VERSION):
-        if (says := version_string(program.read_bytes(), "EngineAbilities")) != " ".join(stated):
+        if (says := pe.Program(program).version_string("EngineAbilities")) != " ".join(stated):
             fault(f"{program.relative_to(ROOT).as_posix()} says it can do [{says}]")
 
 
@@ -89,7 +89,7 @@ def record(value, fault):
     elif added or abi != old_abi:
         fault(f"{path} does not have {', '.join(added) or f'the number {abi}'}: python tools/check/contracts.py --record")
     for library in built(Path(header).stem + ".dll", header):
-        there = exports(library.read_bytes())
+        there = pe.Program(library).exports()
         for name in now:
             if "VOX_API" in now[name] and name not in there:
                 fault(f"{library.relative_to(ROOT).as_posix()} has no {name}")
@@ -187,37 +187,6 @@ def history(path):
 def built(name, source):
     """The programs of this name that were built after the source was written."""
     return [path for path in (ROOT / "bin/x64").glob(f"*/{name}") if path.stat().st_mtime > (ROOT / source).stat().st_mtime]
-
-
-def version_string(program, key):
-    """A string of a program's version resource."""
-    at = program.find((key + "\0").encode("utf-16-le"))
-    if at < 0:
-        return None
-    # The value begins at the next multiple of four, its length in characters stands in the header before the key.
-    start = at + 2 * (len(key) + 1)
-    start += (start - (at - 6)) % 4
-    end = start + 2 * struct.unpack_from("<H", program, at - 4)[0]
-    return program[start:end].decode("utf-16-le").rstrip("\0")
-
-
-def exports(library):
-    """The names a DLL exports."""
-    pe = struct.unpack_from("<I", library, 0x3C)[0]
-    sections, optional = struct.unpack_from("<H", library, pe + 6)[0], struct.unpack_from("<H", library, pe + 20)[0]
-    table = [struct.unpack_from("<IIII", library, pe + 24 + optional + 40 * i + 8) for i in range(sections)]
-
-    def place(address):
-        return next(raw + address - begin for size, begin, there, raw in table if begin <= address < begin + max(size, there))
-
-    # The export table is the first directory of a 64-bit image.
-    directory = place(struct.unpack_from("<I", library, pe + 24 + 112)[0])
-    count, names = struct.unpack_from("<I", library, directory + 24)[0], place(struct.unpack_from("<I", library, directory + 32)[0])
-    found = set()
-    for i in range(count):
-        at = place(struct.unpack_from("<I", library, names + 4 * i)[0])
-        found.add(library[at:library.index(b"\0", at)].decode())
-    return found
 
 
 def interface(header):

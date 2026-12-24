@@ -81,6 +81,8 @@
       "configuration": "Release",
       "targets": [
         "xr_3da",
+        "DeadAirUpdater",
+        "DeadAirLauncher",
         "GrizzlyDelta",
         "GrizzlyPack"
       ]
