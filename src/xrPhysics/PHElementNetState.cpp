@@ -5,8 +5,6 @@
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
 
-extern CPHWorld* ph_world;
-
 void CPHElement::get_State(SPHNetState& state)
 {
     GetGlobalPositionDynamic(&state.position);

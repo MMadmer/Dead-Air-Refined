@@ -175,12 +175,9 @@ void CPhysicsShellHolder::correct_spawn_pos()
     R_ASSERT2(_valid(c), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
     R_ASSERT2(_valid(size), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
     R_ASSERT2(_valid(XFORM()), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
-    PPhysicsShell()->DisableCollision();
 
-    Fvector ap = Fvector().set(0, 0, 0);
-    ActivateShapePhysShellHolder(this, XFORM(), size, c, ap);
-
-    PPhysicsShell()->EnableCollision();
+    Fvector ap;
+    ActivateShapePhysShellHolder(*this, XFORM(), size, c, ap);
 
     Fmatrix trans;
     trans.identity();
@@ -490,8 +487,8 @@ ICollisionForm* CPhysicsShellHolder::ObjectCollisionModel()
 
 IKinematics* CPhysicsShellHolder::ObjectKinematics()
 {
-    VERIFY(Visual());
-    return Visual()->dcast_PKinematics();
+    IRenderVisual* const visual = Visual();
+    return visual ? visual->dcast_PKinematics() : nullptr;
 }
 IDamageSource* CPhysicsShellHolder::ObjectCastIDamageSource() { return cast_IDamageSource(); }
 void CPhysicsShellHolder::ObjectProcessingDeactivate() { processing_deactivate(); }

@@ -550,7 +550,7 @@ float CActorCondition::GetInjuriousMaterialDamage()
         const SDaWaterActorCfg& cfg = da_water_actor_cfg();
         float k = cfg.rad_depth_floor +
             (1.f - cfg.rad_depth_floor) * clampr(mc->WaterDepth() / _max(cfg.rad_depth_ref, EPS_S), 0.f, 1.f);
-        k += cfg.rad_move_bonus * clampr(mc->GetXZVelocityActual() / _max(cfg.rad_move_speed, EPS_S), 0.f, 1.f);
+        k += cfg.rad_move_bonus * clampr(mc->GetFlatVelocityActual() / _max(cfg.rad_move_speed, EPS_S), 0.f, 1.f);
         dose *= k;
     }
     return dose;

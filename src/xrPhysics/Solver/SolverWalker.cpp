@@ -65,11 +65,6 @@ JPH::CharacterVirtualSettings walker_settings(const JPH::Shape* shape)
     settings.mMaxStrength = 0.f;
     return settings;
 }
-
-float mass_of(const JPH::Body& body)
-{
-    return body.IsStatic() ? 0.f : 1.f / body.GetMotionProperties()->GetInverseMassUnchecked();
-}
 } // namespace
 
 struct Walker::Inside
@@ -133,7 +128,7 @@ bool Walker::Inside::climb(const Way& way, JPH::Vec3Arg from)
 {
     const JPH::Vec3 up = character.GetUp();
     const auto flat = [up](JPH::Vec3Arg v) { return v - v.Dot(up) * up; };
-    const JPH::Vec3 whole = flat(to_jolt(way.velocity)) * fixed_step;
+    const JPH::Vec3 whole = flat(to_jolt(way.wish)) * fixed_step;
     const float length = whole.Length();
     if (length < 1.0e-4f)
         return false;
@@ -290,8 +285,8 @@ bool Walker::feel(const Fvector& from, const Fvector& way, float radius, Touch& 
     const JPH::Vec3 at = to_jolt(from);
     const JPH::RShapeCast cast(&ball, JPH::Vec3::sOne(), JPH::RMat44::sTranslation(at), to_jolt(way));
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> nearest;
-    in.ask(false, [&](const auto& tree, const auto& layers, const auto& others, const auto&) {
-        in.world.system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, at, nearest, tree, layers, others);
+    in.ask(false, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
+        in.world.system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, at, nearest, tree, layers, others, ground);
     });
     if (!nearest.HadHit())
         return false;

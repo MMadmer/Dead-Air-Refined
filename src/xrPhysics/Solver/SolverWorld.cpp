@@ -551,6 +551,19 @@ void World::reshape(BodyId id, std::span<const Part> parts, const Mass& mass)
 
 void* World::owner(BodyId id) const { return record_of(m_inside->body(id))->owner; }
 
+bool World::has(BodyId id) const { return m_inside->system.GetBodyLockInterfaceNoLock().TryGetBody(body_id(id)); }
+float World::mass(BodyId id) const { return mass_of(m_inside->body(id)); }
+
+Motion World::motion(BodyId id) const
+{
+    switch (m_inside->body(id).GetMotionType())
+    {
+    case JPH::EMotionType::Static: return Motion::still;
+    case JPH::EMotionType::Kinematic: return Motion::led;
+    default: return Motion::free;
+    }
+}
+
 void World::set_falls(BodyId id, bool falls)
 {
     JPH::Body& body = m_inside->body(id);

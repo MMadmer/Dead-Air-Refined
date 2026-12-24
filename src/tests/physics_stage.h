@@ -237,7 +237,7 @@ public:
     float contact_speed() const { return m_contact_speed; }
     // A frame of a stalker who follows its path without the solver: the character is put to a place and pushed out of what
     // is there. False when the place could not be taken.
-    bool place(const Fvector& at) { return character->TryPosition(at, false); }
+    bool place(const Fvector& at) { return character->TryPosition(at); }
 
     Body body;
     CPHCharacter* character;

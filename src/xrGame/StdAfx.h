@@ -72,7 +72,6 @@
 #include "xrGame/WeaponAmmo.h" // ~250
 #include "xrEngine/GameFont.h" // ~250
 #include "xrGame/detail_path_manager.h" // ~120 + 120 for its inlines
-#include "xrPhysics/MovementBoxDynamicActivate.h" // ~240
 #include "xrPhysics/PHItemList.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Windows/UIWindow.h" // ~225

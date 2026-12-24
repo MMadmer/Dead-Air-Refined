@@ -79,6 +79,10 @@ private:
 
 inline JPH::BodyID body_id(BodyId id) { return JPH::BodyID(u32(id)); }
 inline Fmatrix place_of(const JPH::Body& body) { return to_engine(body.GetPosition(), body.GetRotation()); }
+inline float mass_of(const JPH::Body& body)
+{
+    return body.IsStatic() ? 0.f : 1.f / body.GetMotionProperties()->GetInverseMassUnchecked();
+}
 
 // Those a body meets by its rules, for a question about it: `counts` has the last word about each but the level.
 template <typename Counts>

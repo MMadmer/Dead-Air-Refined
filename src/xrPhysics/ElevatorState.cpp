@@ -2,12 +2,11 @@
 #include "console_vars.h"
 #include "ElevatorState.h"
 #include "IClimableObject.h"
-#include "PHCharacterBase.h"
+#include "PHCharacter.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
 #include "xrEngine/device.h"
 #ifdef DEBUG
-#include "xrEngine/StatGraph.h"
 #include "debug_output.h"
 #endif
 static const float getting_on_dist = 0.3f;
@@ -16,7 +15,6 @@ static const float out_dist = 1.5f;
 
 static const float look_angle_cosine = 0.9238795f; // 22.5
 static const float lookup_angle_sine = 0.34202014f; // 20
-extern class CPHWorld* ph_world;
 CElevatorState::CElevatorState()
 {
     m_state = clbNoLadder;
@@ -59,13 +57,21 @@ float CElevatorState::ClimbDirection()
     m_ladder->DToPlain(m_character, d);
     float dir = m_character->ControlAccel().dotproduct(d);
     if (dir > EPS_L)
-        dir *= (m_character->CamDir().y + lookup_angle_sine);
+        dir *= m_character->Frame().height(m_character->CamDir()) + lookup_angle_sine;
     return dir;
+}
+
+bool CElevatorState::LooksAlong(const Fvector& dir) const
+{
+    const BodyFrame& frame = m_character->Frame();
+    const Fvector along = frame.flat(dir), look = frame.flat(m_character->CamDir());
+    return along.dotproduct(look) >
+        look_angle_cosine * _sqrt(along.square_magnitude() * look.square_magnitude());
 }
 
 void CElevatorState::PhTune(float step)
 {
-    VERIFY(m_character && m_character->b_exist && m_character->is_active());
+    VERIFY(m_character && m_character->Exists() && m_character->IsEnabled());
     if (!m_ladder)
         return;
 
@@ -95,7 +101,6 @@ void CElevatorState::PhTune(float step)
     }
 }
 
-void CElevatorState::PhDataUpdate(float step) {}
 void CElevatorState::SetElevator(IClimableObject* climable)
 {
     Fvector d;
@@ -107,12 +112,11 @@ void CElevatorState::SetElevator(IClimableObject* climable)
     SwitchState(clbNone);
     TakeLadder(climable);
 }
-void CElevatorState::SetCharacter(CPHCharacterBase* character)
+void CElevatorState::SetCharacter(CPHCharacter* character)
 {
     m_character = character;
     SwitchState(clbNoLadder);
 }
-void CElevatorState::EvaluateState() { VERIFY(m_ladder && m_character); }
 #ifdef DEBUG
 const char* dbg_state[] = {
     "clbNone", "clbNearUp", "clbNearDown", "clbClimbingUp", "clbClimbingDown", "clbDepart", "clbNoLadder"};
@@ -128,13 +132,14 @@ void CElevatorState::SwitchState(Estate new_state)
     VERIFY(m_character);
     if ((m_state != clbClimbingUp && m_state != clbClimbingDown) &&
         (new_state == clbClimbingUp || new_state == clbClimbingDown))
-        dBodySetGravityMode(m_character->get_body(), 0);
+        m_character->SetApplyGravity(false);
 
     if ((new_state != clbClimbingUp && new_state != clbClimbingDown) &&
         (m_state == clbClimbingUp || m_state == clbClimbingDown))
-        dBodySetGravityMode(m_character->get_body(), 1);
+        m_character->SetApplyGravity(true);
 
-    NewState();
+    m_start_time = Device.dwTimeGlobal;
+    m_character->GetFootCenter(m_start_position);
     m_state = new_state;
 }
 void CElevatorState::UpdateStNone()
@@ -143,7 +148,7 @@ void CElevatorState::UpdateStNone()
     Fvector d;
     m_ladder->DToPlain(m_character, d);
     if (m_ladder->BeforeLadder(m_character) && m_ladder->InTouch(m_character) &&
-        dXZDotNormalized(d, m_character->CamDir()) > look_angle_cosine)
+        LooksAlong(d))
     {
         if (ClimbDirection() > 0.f)
         {
@@ -176,7 +181,7 @@ void CElevatorState::UpdateStNearUp()
     VERIFY(m_ladder && m_character);
     Fvector d;
 
-    if (m_ladder->InTouch(m_character) && m_character->CamDir().y < -M_PI / 20.f &&
+    if (m_ladder->InTouch(m_character) && m_character->Frame().height(m_character->CamDir()) < -M_PI / 20.f &&
         m_ladder->DDToPlain(m_character, d) > m_character->FootRadius() / 3.f &&
         m_ladder->BeforeLadder(m_character, 0.1f))
         SwitchState(clbClimbingDown);
@@ -190,7 +195,7 @@ void CElevatorState::UpdateStNearDown()
     VERIFY(m_ladder && m_character);
     Fvector d;
     float dist = m_ladder->DDLowerP(m_character, d);
-    if (m_ladder->InTouch(m_character) && dXZDotNormalized(d, m_character->CamDir()) > look_angle_cosine &&
+    if (m_ladder->InTouch(m_character) && LooksAlong(d) &&
         d.dotproduct(m_character->ControlAccel()) > 0.f && ClimbDirection() > 0.f &&
         m_ladder->BeforeLadder(m_character))
         SwitchState(clbClimbingUp);
@@ -221,10 +226,8 @@ void CElevatorState::UpdateStClimbingDown()
 
     Fvector vel;
     m_character->GetVelocity(vel);
-    if (vel.y > EPS_S)
-    {
-        m_character->ApplyForce(0.f, -m_character->Mass() * ph_world->Gravity(), 0.f);
-    }
+    if (m_character->Frame().height(vel) > EPS_S)
+        m_character->ApplyForce(m_character->Frame().up, -m_character->Mass() * ph_world->Gravity());
 }
 
 void CElevatorState::UpdateStClimbingUp()
@@ -252,14 +255,7 @@ void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, c
     if (to_ax - m_character->FootRadius() > out_dist)
         SwitchState((clbNoLadder));
     if (fis_zero(ca) && d_to_ax.dotproduct(m_ladder->Norm()) < 0.f)
-    {
-#ifdef DEBUG
-        if (debug_output().ph_dbg_draw_mask().test(phDbgLadder))
-        {
-        }
-#endif
-        m_character->ApplyForce(d_to_ax, m_character->Mass() * ph_world->Gravity()); //
-    }
+        m_character->ApplyForce(d_to_ax, m_character->Mass() * ph_world->Gravity());
 }
 bool CElevatorState::GetControlDir(Fvector& dir)
 {
@@ -274,13 +270,13 @@ bool CElevatorState::GetControlDir(Fvector& dir)
     case clbNone: break;
     case clbNearUp:
         dist = m_ladder->DDUpperP(m_character, d);
-        if (dXZDotNormalized(d, m_character->CamDir()) > look_angle_cosine && !fis_zero(dist, EPS_L) &&
+        if (LooksAlong(d) && !fis_zero(dist, EPS_L) &&
             m_character->ControlAccel().dotproduct(d) > 0.f)
             dir.set(d);
         break;
     case clbNearDown:
         dist = m_ladder->DDLowerP(m_character, d);
-        if (dXZDotNormalized(d, m_character->CamDir()) > look_angle_cosine && !fis_zero(dist, EPS_L) &&
+        if (LooksAlong(d) && !fis_zero(dist, EPS_L) &&
             m_character->ControlAccel().dotproduct(d) > 0.f)
             dir.set(d);
         break;
@@ -334,20 +330,13 @@ void CElevatorState::UpdateDepart()
     SwitchState(clbNoLadder);
 }
 
-void CElevatorState::NewState()
-{
-    VERIFY(m_character);
-    m_start_time = Device.dwTimeGlobal;
-    m_character->GetFootCenter(m_start_position);
-}
-
 void CElevatorState::Depart()
 {
     VERIFY(m_character);
     if (m_ladder && ClimbingState())
         SwitchState(clbDepart);
 }
-void CElevatorState::GetLeaderNormal(Fvector& dir)
+void CElevatorState::GetLeaderNormal(Fvector& dir) const
 {
     if (!m_ladder)
         return;
@@ -406,7 +395,7 @@ bool CElevatorState::StateSwitchInertion(Estate new_state)
         return false;
 }
 
-bool CElevatorState::UpdateMaterial(u16& materil_idx)
+bool CElevatorState::UpdateMaterial(u16& materil_idx) const
 {
     if (!ClimbingState())
         return false;

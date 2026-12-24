@@ -1,7 +1,5 @@
 #include "StdAfx.h"
 #include "PhysicsShell.h"
-#include "PHInterpolation.h"
-#include "PHObject.h"
 #include "PHWorld.h"
 #include "PHShell.h"
 

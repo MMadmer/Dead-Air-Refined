@@ -22,7 +22,7 @@ float CMovementManager::speed(CPHMovementControl* movement_control) const
         return (0.f);
 
     if (movement_control->IsCharacterEnabled())
-        return (movement_control->GetXZActVelInGoingDir());
+        return (movement_control->GetFlatActVelInGoingDir());
 
     return (m_speed);
 }

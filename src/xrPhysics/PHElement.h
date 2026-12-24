@@ -243,7 +243,6 @@ public:
 
 #ifdef DEBUG
     void dbg_draw_velocity(float scale, u32 color) override;
-    void dbg_draw_force(float scale, u32 color) override;
     void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const override;
 #endif
 

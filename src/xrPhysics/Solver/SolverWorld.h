@@ -47,6 +47,8 @@ public:
     // `none` when the world is full.
     BodyId add(const BodyDesc& desc);
     void remove(BodyId id);
+    // False once it was removed, whatever was added since.
+    bool has(BodyId id) const;
 
     // One step of `fixed_step`.
     void step();
@@ -102,6 +104,8 @@ public:
     void reshape(BodyId id, std::span<const Part> parts, const Mass& mass);
 
     void* owner(BodyId id) const;
+    float mass(BodyId id) const; // none for what stands
+    Motion motion(BodyId id) const;
     void set_motion(BodyId id, Motion motion);
     void set_falls(BodyId id, bool falls);
     void set_rest(BodyId id, const SAllDDOParams& limits);

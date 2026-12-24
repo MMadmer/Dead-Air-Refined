@@ -68,7 +68,6 @@ public:
     void LowerPoint(Fvector& P) const;
     void UpperPoint(Fvector& P) const;
     void DefineClimbState(CPHCharacter* actor) const;
-    static void ObjectContactCallback(bool& do_collide, SPHContact& contact);
 
 public:
     bool register_schedule() const override { return false; }

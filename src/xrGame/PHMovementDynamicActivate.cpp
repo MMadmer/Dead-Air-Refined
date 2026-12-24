@@ -1,76 +1,43 @@
-
 #include "StdAfx.h"
 
 #include "PHMovementControl.h"
 
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
-bool CPHMovementControl::ActivateBoxDynamic(
-    u32 id, int num_it /*=8*/, int num_steps /*5*/, float resolve_depth /*=0.01f*/)
+
+bool CPHMovementControl::ActivateBoxDynamic(u32 id)
 {
-    bool character_exist = CharacterExist();
-    if (character_exist && trying_times[id] != u32(-1))
-    {
-        Fvector character_body_pos;
-        m_character->get_body_position(character_body_pos);
-        Fvector dif;
-        dif.sub(trying_poses[id], character_body_pos);
-        if (Device.dwTimeGlobal - trying_times[id] < 500 && dif.magnitude() < 0.05f)
-            return false;
-    }
+    constexpr u32 patience = 500; // ms, before a place without room is asked again
+    constexpr float same_place = 0.05f; // m
+    // What is only created is there already and makes do with less room.
+    constexpr float deepest = 0.01f, deepest_created = 0.1f; // m
+
     if (!m_character || m_character->PhysicsRefObject()->ObjectPPhysicsShell())
         return false;
-    u32 old_id = BoxID();
-
-    bool character_disabled = character_exist && !m_character->IsEnabled();
-
-    if (character_exist && id == old_id)
+    const bool existed = CharacterExist();
+    if (existed && trying_times[id] != u32(-1) && Device.dwTimeGlobal - trying_times[id] < patience &&
+        trying_poses[id].distance_to(m_character->BodyPosition()) < same_place)
+        return false;
+    if (existed && id == BoxID())
         return true;
 
-    if (!character_exist)
-    {
+    if (!existed)
         CreateCharacter();
-    }
-
-    Fvector vel;
-    Fvector pos;
-
-    GetCharacterVelocity(vel);
-
-    GetCharacterPosition(pos);
-
-    bool ret = ::ActivateBoxDynamic(this, character_exist, id, num_it, num_steps, resolve_depth);
-
-    if (!ret)
+    Fvector sizes;
+    boxes[id].getsize(sizes);
+    if (m_character->TryBox(sizes, existed ? deepest : deepest_created))
     {
-        if (!character_exist)
-            DestroyCharacter();
-        else if (character_disabled)
-            m_character->Disable();
-        ActivateBox(old_id);
-        SetVelocity(vel);
-        if (m_character)
-            m_character->fix_body_rotation();
-
-        SetPosition(pos);
-
+        m_dwCurBox = id;
+        aabb = boxes[id];
+        trying_times[id] = u32(-1);
+        return true;
     }
-    else
-    {
-        ActivateBox(id);
-    }
-
-    SetVelocity(vel);
-
-    if (!ret && character_exist)
+    if (existed)
     {
         trying_times[id] = Device.dwTimeGlobal;
-
-        m_character->GetBodyPosition(trying_poses[id]);
+        trying_poses[id] = m_character->BodyPosition();
     }
     else
-    {
-        trying_times[id] = u32(-1);
-    }
-    return ret;
+        DestroyCharacter();
+    return false;
 }

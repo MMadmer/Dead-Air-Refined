@@ -8,8 +8,6 @@
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
 
-extern CPHWorld* ph_world;
-
 namespace
 {
 // The suspension of a wheel, by which its factors are given.

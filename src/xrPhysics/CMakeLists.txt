@@ -6,7 +6,6 @@ target_sources_grouped(
     FILES
     stdafx.cpp
     StdAfx.h
-    xrPhysics.cpp
 )
 
 target_sources_grouped(
@@ -24,8 +23,6 @@ target_sources_grouped(
     FILES
     IActivationShape.cpp
     IActivationShape.h
-    PHActivationShape.cpp
-    PHActivationShape.h
 )
 
 target_sources_grouped(
@@ -33,12 +30,10 @@ target_sources_grouped(
     NAME "Physics\\Base"
     FILES
     DamageSource.h
-    ode_include.h
-    ode_redefine.h
     ContactEvents.cpp
     ContactEvents.h
+    PhysicsCommon.cpp
     PhysicsCommon.h
-    PhysicsContact.cpp
     PhysicsContact.h
     PhysicsExternalCommon.h
 )
@@ -87,14 +82,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\BodyEffectors"
-    FILES
-    PHContactBodyEffector.cpp
-    PHContactBodyEffector.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\Breakable"
     FILES
     PHFracture.cpp
@@ -120,8 +107,6 @@ target_sources_grouped(
     FILES
     DisablingParams.cpp
     DisablingParams.h
-    PHDisabling.cpp
-    PHDisabling.h
 )
 
 target_sources_grouped(
@@ -137,8 +122,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\Element\\Geom"
     FILES
-    ExtendedGeom.cpp
-    ExtendedGeom.h
     PHElementShape.cpp
     PHElementShape.h
 )
@@ -167,14 +150,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\PHIsland"
-    FILES
-    PHIsland.cpp
-    PHIsland.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\PHNet"
     FILES
     ../xrServerEntities/PHNetState.cpp
@@ -183,39 +158,24 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\PHObject"
+    NAME "Physics\\Base\\Objects\\PHUpdateObject"
     FILES
-    PHObject.cpp
-    PHObject.h
     PHUpdateObject.h
 )
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\PhyMove\\ActorCharacter"
-    FILES
-    PHActorCharacter.cpp
-    PHActorCharacter.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\PhyMove\\AICharacter"
-    FILES
-    PHAICharacter.cpp
-    PHAICharacter.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\PhyMove\\BaseCharacter"
+    NAME "Physics\\Base\\Objects\\PhyMove\\Character"
     FILES
     IColisiondamageInfo.h
-    MovementBoxDynamicActivate.cpp
-    MovementBoxDynamicActivate.h
+    PHCharacter.cpp
     PHCharacter.h
-    PHCharacterBase.cpp
-    PHCharacterBase.h
+    PHCharacterCling.cpp
+    PHCharacterContacts.cpp
+    PHCharacterDamage.cpp
+    PHCharacterDamage.h
+    PHCharacterMotion.cpp
+    PHCharacterRestrictors.cpp
 )
 
 target_sources_grouped(
@@ -230,15 +190,14 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\PhyMove\\SimpleCharacter"
+    NAME "Physics\\Base\\Objects\\PhyMove\\Ladder"
     FILES
     ElevatorState.cpp
     ElevatorState.h
     IClimableObject.h
     IElevatorState.h
-    PHSimpleCharacter.cpp
-    PHSimpleCharacter.h
-    PHSimpleCharacterInline.h
+    PHLadder.cpp
+    PHLadder.h
 )
 
 target_sources_grouped(
@@ -264,38 +223,16 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\utils"
     FILES
-    ph_valid_ode.h
     phvalide.cpp
     phvalide.h
-    PHValideValues.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\utils\\Interpolation"
-    FILES
-    PHInterpolation.cpp
-    PHInterpolation.h
 )
 
 target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\utils\\Math"
     FILES
-    CalculateTriangle.h
-    MathUtils.cpp
     MathUtils.h
-    MathUtilsOde.h
     matrix_utils.h
-    PHDynamicData.h
-    SpaceUtils.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Base\\Objects\\utils\\Storage"
-    FILES
-    CycleConstStorage.h
 )
 
 target_sources_grouped(
@@ -311,45 +248,6 @@ target_sources_grouped(
     ph_ice.cpp
     ph_ice.h
     PHWorldScript.cpp
-    Physics.cpp
-    Physics.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\Camera collision"
-    FILES
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\colliders\\cyl"
-    FILES
-    dcylinder/dCylinder.cpp
-    dcylinder/dCylinder.h
-)
-
-target_sources_grouped(
-    TARGET xrPhysics
-    NAME "Physics\\colliders\\tri"
-    FILES
-    tri-colliderknoopc/__aabb_tri.h
-    tri-colliderknoopc/dcTriangle.h
-    #tri-colliderknoopc/dcTriListCollider.h
-    tri-colliderknoopc/dSortTriPrimitive.h
-    tri-colliderknoopc/dTriBox.cpp
-    tri-colliderknoopc/dTriBox.h
-    tri-colliderknoopc/dTriCollideK.h
-    tri-colliderknoopc/dTriColliderCommon.h
-    tri-colliderknoopc/dTriColliderMath.h
-    tri-colliderknoopc/dTriCylinder.cpp
-    tri-colliderknoopc/dTriCylinder.h
-    tri-colliderknoopc/dTriList.cpp
-    tri-colliderknoopc/dTriList.h
-    tri-colliderknoopc/dTriSphere.cpp
-    tri-colliderknoopc/dTriSphere.h
-    tri-colliderknoopc/dxTriList.h
-    tri-colliderknoopc/TriPrimitiveCollideClassDef.h
 )
 
 target_sources_grouped(
@@ -386,7 +284,7 @@ target_sources_grouped(
     Solver/SolverWorld.h
 )
 
-# The headers of Jolt do not meet the macros the sources of ODE bring into a batch.
+# The headers of Jolt stay in the sources that include them and do not get into a batch.
 set_source_files_properties(
     Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverJoints.cpp Solver/SolverLevel.cpp Solver/SolverPlace.cpp
     Solver/SolverShape.cpp Solver/SolverWalker.cpp Solver/SolverWheel.cpp Solver/SolverWorld.cpp
@@ -400,19 +298,17 @@ target_sources_grouped(
     icollisiondamagereceiver.h
 )
 
-# The solvers are this module's own: nobody else sees their headers.
+# The solver is this module's own: nobody else sees its headers.
 target_include_directories(xrPhysics
     PRIVATE
     "${CMAKE_SOURCE_DIR}/Externals"
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
-    "${CMAKE_SOURCE_DIR}/Externals/ode/include"
 )
 
 target_link_libraries(xrPhysics
     PRIVATE
-    xrODE
     xrJolt
     xrCore
     xrEngine

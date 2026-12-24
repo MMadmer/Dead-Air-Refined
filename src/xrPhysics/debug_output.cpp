@@ -13,53 +13,21 @@ static class DebugOutputEmptyImpl : public IDebugOutput
     void DBG_DrawStatAfterFrameStep() override {}
     void DBG_OpenCashedDraw() override {}
     void DBG_ClosedCashedDraw(u32 remove_time) override {}
-    void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder) override {}
-    void DBG_DrawTri(CDB::RESULT* T, u32 c) override {}
-    void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) override {}
+    void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth) override {}
     void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) override {}
     void DBG_DrawAABB(const Fvector& center, const Fvector& AABB, u32 c) override {}
     void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c) override {}
     void DBG_DrawPoint(const Fvector& p, float size, u32 c) override {}
     void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a = 255) override {}
-    // virtual	void DBG_DrawRotationX( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
-    // virtual	void DBG_DrawRotationY( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
-    // virtual	void DBG_DrawRotationZ( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
     void _cdecl DBG_OutText(LPCSTR s, ...) override {}
     void DBG_DrawFrameStart() override {}
     void PH_DBG_Render() override {}
     void PH_DBG_Clear() override {}
     LPCSTR PH_DBG_ObjectTrackName() override { return "none"; }
-    u32 tries_num;
-    u32& dbg_tries_num() override { return tries_num; }
-    u32 saved_tries_for_active_objects;
-    u32& dbg_saved_tries_for_active_objects() override { return saved_tries_for_active_objects; }
-    u32 total_saved_tries;
-    u32& dbg_total_saved_tries() override { return total_saved_tries; }
-    u32 reused_queries_per_step;
-    u32& dbg_reused_queries_per_step() override { return reused_queries_per_step; }
-    u32 new_queries_per_step;
-    u32& dbg_new_queries_per_step() override { return new_queries_per_step; }
     u32 bodies_num;
     u32& dbg_bodies_num() override { return bodies_num; }
-    u32 joints_num;
-    u32& dbg_joints_num() override { return joints_num; }
-    u32 islands_num;
-    u32& dbg_islands_num() override { return islands_num; }
     u32 contacts_num;
     u32& dbg_contacts_num() override { return contacts_num; }
-    float vel_collid_damage_to_display;
-    float dbg_vel_collid_damage_to_display() override { return vel_collid_damage_to_display; }
-    void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj) override {}
-    void DBG_ObjAfterCollision(IPhysicsShellHolder* obj) override {}
-    void DBG_ObjBeforeStep(IPhysicsShellHolder* obj) override {}
-    void DBG_ObjAfterStep(IPhysicsShellHolder* obj) override {}
-    void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj) override {}
 } dbg_output_empty;
 
 IDebugOutput* ph_debug_output = &dbg_output_empty;

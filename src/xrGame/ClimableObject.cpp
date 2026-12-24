@@ -93,7 +93,7 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
     Position().sub(shift);
     m_box.xform_set(Fidentity);
 
-    m_pStaticShell = P_BuildLeaderGeomShell(this, ObjectContactCallback, m_box);
+    m_pStaticShell = P_BuildLeaderGeomShell(*this, XFORM(), m_box);
 
     if (m_axis.y < 0.f)
     {
@@ -293,13 +293,6 @@ bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/
 }
 
 bool CClimableObject::UsedAI_Locations() { return FALSE; }
-void CClimableObject::ObjectContactCallback(bool& do_collide, SPHContact& contact)
-{
-    CPHCharacter* character = contact.other.character;
-    // XXX: negative tolerance?
-    if (!character || !static_cast<CClimableObject*>(contact.own.holder)->BeforeLadder(character, -0.1f))
-        do_collide = false;
-}
 #ifdef DEBUG
 extern Flags32 dbg_net_Draw_Flags;
 void CClimableObject::OnRender()

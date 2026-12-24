@@ -34,6 +34,7 @@ public:
     {
         Fvector by{}; // through the free bodies, by which the body in the world got in the step
         Fvector velocity{}; // it went with
+        Fvector wish{}; // it would have gone with, had it stood among nothing: what climbs may stand at an edge already
         float step{}; // the highest it may climb onto; none: it only slides
         float reach{}; // how far under itself it looks for the ground it holds on to
     };
