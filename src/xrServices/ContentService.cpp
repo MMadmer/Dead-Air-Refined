@@ -34,6 +34,8 @@ struct ServiceState
     std::atomic_bool latchedOnly{};
     // Started on another fs config: the installation is only read, so nothing here repairs it.
     std::atomic_bool elsewhere{};
+    // The player asked for a whole check: a repair after it puts back the damaged files of the game itself as well.
+    std::atomic_bool checkGame{};
 
     std::mutex dataMutex;
     ContentPaths::Layout paths;
@@ -149,6 +151,7 @@ void verify_worker(const std::stop_token& stop, bool ignoreCache)
     // must not leave the installation with no cache at all, which would cost the next launch a
     // full rehash of everything.
     options.trustCache = !ignoreCache;
+    options.checkGame = ignoreCache;
     options.cancel = stop;
 
     ContentResolver::Plan plan;
@@ -176,7 +179,10 @@ void verify_worker(const std::stop_token& stop, bool ignoreCache)
     ContentState::Cache state;
     for (const ContentManifest::Bundle& bundle : plan.satisfied)
     {
-        const std::filesystem::path file = paths.Database() / bundle.name;
+        // A file of the game itself was taken as it is, and nobody read it.
+        if (bundle.OfGame() && !options.checkGame)
+            continue;
+        const std::filesystem::path file = ContentResolver::Installed(paths, bundle);
         std::error_code sizeError;
         const auto size = std::filesystem::file_size(file, sizeError);
         if (sizeError)
@@ -272,6 +278,7 @@ void repair_worker(const std::stop_token& stop)
     instance.stage.store(Stage::Checking, std::memory_order_release);
     ContentResolver::Options options;
     options.verifyHashes = true;
+    options.checkGame = instance.checkGame.load(std::memory_order_acquire);
     options.cancel = stop;
 
     ContentResolver::Plan plan;
@@ -448,6 +455,12 @@ void run_initial_pass(ServiceState& instance)
         return;
     }
 
+    if (!ContentManifest::AddGameFile(instance.paths.Game(), instance.manifest, error))
+    {
+        fail(error.c_str(), ContentState::Reason::ManifestInvalid, State::Recovery);
+        return;
+    }
+
     if (!instance.manifest.ContentIdMatches())
     {
         fail("the content manifest has been modified - its content-id does not match its bundles",
@@ -619,6 +632,7 @@ void ContentService::ForceVerify()
     // player to do.
     instance.state.store(State::Unknown, std::memory_order_release);
     instance.latchedOnly.store(false, std::memory_order_release);
+    instance.checkGame.store(true, std::memory_order_release);
     instance.failure.store(Failure::None, std::memory_order_release);
     run_initial_pass(instance);
     instance.initialProblems = instance.problems.size();

@@ -46,6 +46,21 @@ $manifest = Join-Path $WorkRoot "content-manifest.txt"
 & $builder -SourceRoot $source -BundleCache $cache -OutputManifest $manifest `
     -PortVersion "9.9.9" -ReleaseTag "content-9.9.9" -GroupsFile $groups `
     -WorkRoot (Join-Path $WorkRoot "work") | Out-Host
+
+# And a small game for an installation into an empty folder, listed the way the real one is.
+$game = Join-Path $WorkRoot "game"
+$gameFiles = Join-Path $WorkRoot "game-files.txt"
+New-Item -ItemType Directory -Force -Path (Join-Path $game "database") | Out-Null
+$rows = foreach ($file in @("database/configs.xdb0", 300), @("database/levels.xdb0", 2500), @("fsgame.ltx", 2)) {
+    $data = New-Object byte[] ($file[1] * 1KB)
+    $random.NextBytes($data)
+    [IO.File]::WriteAllBytes((Join-Path $game $file[0]), $data)
+    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)).ToLowerInvariant() + "`t$($data.Length)`t$($file[0])"
+}
+$text = "schema=dead-air-refined.game/1`ngame=0.98b`nrelease=game-9.9.9`n[files]`n" + ($rows -join "`n") + "`n"
+[IO.File]::WriteAllText($gameFiles, $text, [Text.UTF8Encoding]::new($false))
+& python (Join-Path $RepositoryRoot "tools\package\game_files.py") --list $gameFiles pack $game $cache | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "The files of the synthetic game were not packed." }
 "ASSET_ROOT=$cache"
 "MANIFEST=$manifest"
 Get-Content -LiteralPath $manifest | Select-Object -First 12
