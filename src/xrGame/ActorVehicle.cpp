@@ -38,7 +38,6 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     IRenderVisual* pVis = Visual();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(pVis);
     R_ASSERT(V);
-    IKinematics* pK = smart_cast<IKinematics*>(pVis);
 
     if (!m_holder->attach_Actor(this))
     {
@@ -51,9 +50,7 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[anim_type];
     V->PlayCycle(anims.idles[0], false);
 
-    ResetCallbacks();
-    u16 head_bone = pK->LL_BoneID("bip01_head");
-    pK->LL_GetBoneInstance(u16(head_bone)).set_callback(bctPhysics, VehicleHeadCallback, this);
+    DeclareLookTurns(LookTurns::Head);
 
     character_physics_support()->movement()->DestroyCharacter();
     EndMovement();
@@ -101,7 +98,7 @@ void CActor::leave_vehicle(CCar* car)
     r_model_yaw_dest = r_model_yaw;
     m_holder = nullptr;
     ForgetMovement();
-    SetCallbacks();
+    DeclareLookTurns(LookTurns::Torso);
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(V);
     V->PlayCycle(m_anims->m_normal.legs_idle);

@@ -22,7 +22,7 @@ CWeaponStatMgun::~CWeaponStatMgun() { xr_delete(camera); }
 void CWeaponStatMgun::Load(cpcstr section)
 {
     inheritedPH::Load(section);
-    LoadGun(section);
+    LoadGun(section, m_mount);
 
     camMaxAngle = pSettings->r_float(section, "cam_max_angle");
     camMaxAngle = _abs(deg2rad(camMaxAngle));
@@ -128,8 +128,7 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     if (OwnerActor())
     {
         // rotate head
-        OwnerActor()->Orientation().yaw = -Camera()->yaw;
-        OwnerActor()->Orientation().pitch = -Camera()->pitch;
+        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
     }
 
     Camera()->Update(P, Da);

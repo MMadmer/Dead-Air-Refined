@@ -30,7 +30,7 @@ public:
     bool is_door_locked(door const* door) const;
     void lock_door(door* door);
     void unlock_door(door* door);
-    bool is_door_blocked(door* door) const;
+    bool is_door_blocked(door const* door) const;
 
 public:
     bool actualize_doors_state(actor& npc, float average_speed);
@@ -43,7 +43,12 @@ private:
 private:
     using doors_tree_type = CQuadTree<door>;
 
+    void on_door_is(door_state state, door& door);
+
 private:
+    // The largest of all the doors: who asks for the nearest ones looks as far as any of them may matter.
+    float m_reach{g_door_length};
+    float m_open_time{g_door_open_time};
     doors_tree_type m_doors;
     doors_type m_nearest_doors;
 }; // class manager

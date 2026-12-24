@@ -61,32 +61,15 @@ void CTurretMount::attach(CGameObject& platform, const Bones& bones, const comba
 
 void CTurretMount::hold()
 {
-    IKinematics& kinematics = model();
-    kinematics.LL_GetBoneInstance(m_bones.pitch).set_callback(bctCustom, turn_pitch, this);
-    kinematics.LL_GetBoneInstance(m_bones.heading).set_callback(bctCustom, turn_heading, this);
+    m_turn.declare(model(), m_bones.pitch, m_bones.heading);
+    m_turn.turn(model(), m_turret.now().pitch, m_turret.now().heading);
     m_held = true;
 }
 
 void CTurretMount::let_go()
 {
-    IKinematics& kinematics = model();
-    kinematics.LL_GetBoneInstance(m_bones.pitch).reset_callback();
-    kinematics.LL_GetBoneInstance(m_bones.heading).reset_callback();
+    m_turn.release(model());
     m_held = false;
-}
-
-void CTurretMount::turn_pitch(CBoneInstance* bone)
-{
-    Fmatrix turn;
-    turn.rotateX(static_cast<const CTurretMount*>(bone->callback_param())->m_turret.now().pitch);
-    bone->mTransform.mulB_43(turn);
-}
-
-void CTurretMount::turn_heading(CBoneInstance* bone)
-{
-    Fmatrix turn;
-    turn.rotateY(static_cast<const CTurretMount*>(bone->callback_param())->m_turret.now().heading);
-    bone->mTransform.mulB_43(turn);
 }
 
 void CTurretMount::look_along(const Fvector& direction)
@@ -123,6 +106,7 @@ void CTurretMount::update(const float dt)
             break;
         }
         m_turret.turn(dt);
+        m_turn.turn(model(), m_turret.now().pitch, m_turret.now().heading);
         model().CalculateBones_Invalidate();
     }
     CBoneMount::update();

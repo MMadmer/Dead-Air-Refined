@@ -1932,55 +1932,73 @@ bool CScriptGameObject::death_sound_enabled() const
     return (stalker->death_sound_enabled());
 }
 
-void CScriptGameObject::register_door()
+namespace
 {
-    VERIFY2(!m_door, make_string("object %s has been registered as a door already", m_game_object->cName().c_str()));
-    m_door = ai().doors().register_door(*smart_cast<CPhysicObject*>(&object()));
-    //	Msg									( "registering door 0x%-08x", m_door );
+CPhysicObject* thing_with_door(CGameObject& object, pcstr function)
+{
+    CPhysicObject* const thing = smart_cast<CPhysicObject*>(&object);
+    if (!thing)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CPhysicObject : cannot access class member %s! [%s] is no physic object",
+            function, object.cName().c_str());
+    return thing;
 }
+
+// What a script tells of a door makes it one, whether it was registered before or not.
+doors::door* told_door(CGameObject& object, pcstr function)
+{
+    CPhysicObject* const thing = thing_with_door(object, function);
+    return thing ? thing->register_door() : nullptr;
+}
+
+doors::door const* asked_door(CGameObject& object, pcstr function)
+{
+    CPhysicObject const* const thing = thing_with_door(object, function);
+    return thing ? thing->door() : nullptr;
+}
+} // namespace
+
+void CScriptGameObject::register_door() { told_door(object(), "register_door_for_npc"); }
 
 void CScriptGameObject::unregister_door()
 {
-    VERIFY2(m_door, make_string("object %s is not a door", m_game_object->cName().c_str()));
-    //	Msg									( "UNregistering door 0x%-08x", m_door );
-    ai().doors().unregister_door(m_door);
-    m_door = nullptr;
+    if (CPhysicObject* const thing = thing_with_door(object(), "unregister_door_for_npc"))
+        thing->unregister_door();
 }
 
 void CScriptGameObject::on_door_is_open()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().on_door_is_open(m_door);
+    if (doors::door* const door = told_door(object(), "on_door_is_open"))
+        ai().doors().on_door_is_open(door);
 }
 
 void CScriptGameObject::on_door_is_closed()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().on_door_is_closed(m_door);
+    if (doors::door* const door = told_door(object(), "on_door_is_closed"))
+        ai().doors().on_door_is_closed(door);
 }
 
 bool CScriptGameObject::is_door_locked_for_npc() const
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    return ai().doors().is_door_locked(m_door);
+    doors::door const* const door = asked_door(object(), "is_door_locked_for_npc");
+    return door && ai().doors().is_door_locked(door);
 }
 
 void CScriptGameObject::lock_door_for_npc()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().lock_door(m_door);
+    if (doors::door* const door = told_door(object(), "lock_door_for_npc"))
+        ai().doors().lock_door(door);
 }
 
 void CScriptGameObject::unlock_door_for_npc()
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    ai().doors().unlock_door(m_door);
+    if (doors::door* const door = told_door(object(), "unlock_door_for_npc"))
+        ai().doors().unlock_door(door);
 }
 
 bool CScriptGameObject::is_door_blocked_by_npc() const
 {
-    VERIFY2(m_door, make_string("object %s hasn't been registered as a door already", m_game_object->cName().c_str()));
-    return ai().doors().is_door_blocked(m_door);
+    doors::door const* const door = asked_door(object(), "is_door_blocked_by_npc");
+    return door && ai().doors().is_door_blocked(door);
 }
 
 //Alundaio: Methods for exporting the ability to detach/attach addons for magazined weapons

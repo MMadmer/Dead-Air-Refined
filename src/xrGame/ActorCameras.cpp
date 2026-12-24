@@ -330,7 +330,8 @@ void CActor::cam_Update(float dt, float fFOV)
         // wrap handling. Folding yaw into (-pi, pi] every frame put the value on the far side
         // of those limits near a +-pi ladder normal, so the next mouse input snapped the view
         // a radian sideways and walked the actor off the ladder. Only apply a real request.
-        const float yawDelta = ConsumeCameraYawRotation(dt);
+        // A platform that turns takes the view of who stands on it along; the yaw of a camera is its heading inverted.
+        const float yawDelta = ConsumeCameraYawRotation(dt) - character_physics_support()->movement()->SupportTurn() * dt;
         if (!fis_zero(yawDelta))
             cam_Active()->yaw += yawDelta;
 
@@ -390,7 +391,10 @@ void CActor::cam_Update(float dt, float fFOV)
 
     // lookout
     if (this == Level().CurrentEntity())
+    {
         cam_Lookout(xform, point.y);
+        RenewLookTurns();
+    }
 
     if (!fis_zero(r_torso.roll))
     {

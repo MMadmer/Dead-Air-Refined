@@ -161,9 +161,7 @@ public: //
     void dbg_draw_force(float scale, u32 color) override;
     void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const override;
 #endif
-    void SetBoneCallbackOverwrite(bool v);
-    void BonesCallBack(CBoneInstance* B); // called from updateCL visual influent
-    void StataticRootBonesCallBack(CBoneInstance* B);
+    void pose_bone(Fmatrix& place) override; // called from updateCL visual influent
     void PhDataUpdate(dReal step); // ph update
     void PhTune(dReal step); // ph update
     virtual void Update(); // called update CL visual influence
@@ -278,7 +276,6 @@ public: //
 };
 
 IC CPHElement* cast_PHElement(CPhysicsElement* e) { return static_cast<CPHElement*>(static_cast<CPhysicsElement*>(e)); }
-IC CPHElement* cast_PHElement(void* e) { return static_cast<CPHElement*>(static_cast<CPhysicsElement*>(e)); }
 IC CPhysicsElement* cast_PhysicsElement(CPHElement* e)
 {
     return static_cast<CPhysicsElement*>(static_cast<CPHElement*>(e));

@@ -270,11 +270,12 @@ xr_string TuningTool::patch() const
     }
     std::stable_sort(lines.begin(), lines.end(),
         [](const Line* a, const Line* b) { return xr_strcmp(a->section, b->section) < 0; });
+    const Line* above{};
     for (const Line* line : lines)
     {
-        const bool first = line == lines.front();
-        if (first || (&line)[-1]->section != line->section)
-            text.append(first ? "[" : "\r\n[").append(line->section.c_str()).append("]\r\n");
+        if (!above || above->section != line->section)
+            text.append(above ? "\r\n[" : "[").append(line->section.c_str()).append("]\r\n");
+        above = line;
         text.append(line->key.c_str()).append(" = ").append(line->now ? line->now.c_str() : "").append("\r\n");
     }
     return text;

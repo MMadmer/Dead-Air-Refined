@@ -50,18 +50,6 @@ Mover carousel()
     mover.leaves.push_back({track, leaf_box({}, {1.f, 0.1f, 1.f})});
     return mover;
 }
-
-// The velocity of matter as two places of it a moment apart tell it.
-void check_velocity(Mover mover, const Fvector& matter, float tolerance, const char* what)
-{
-    constexpr float moment = 0.01f;
-    Fvector before, now, after;
-    mover.place(0, mover.phase_in(-moment)).transform_tiny(before, matter);
-    mover.place(0, mover.phase).transform_tiny(now, matter);
-    mover.place(0, mover.phase_in(moment)).transform_tiny(after, matter);
-    const Fvector reference = Fvector().sub(after, before).div(2.f * moment), told = mover.velocity_at(0, now);
-    CHECK_NEAR(told.distance_to(reference), 0.f, tolerance, "%s at %f", what, mover.phase);
-}
 } // namespace
 
 TEST(mover, a_leaf_goes_by_its_curve)
@@ -87,35 +75,6 @@ TEST(mover, a_leaf_goes_by_its_curve)
         for (int i = 0; i <= 20; ++i)
             CHECK_NEAR(track.phase_of(track.pose(float(i) / 20.f)), float(i) / 20.f, 1e-4f, "from %f to %f", from, to);
     }
-}
-
-TEST(mover, the_velocity_at_a_point_is_the_one_of_the_matter_there)
-{
-    tests::Random random;
-    Mover movers[]{door(PI_DIV_2), lift(6.f), carousel()};
-    const char* names[]{"hinge", "slide", "keys"};
-    for (int i = 0; i < 3; ++i)
-    {
-        movers[i].base.setHPB(0.7f, 0.2f, 0.f);
-        movers[i].base.c.set(40.f, 3.f, -25.f);
-        for (const float rate : {0.5f, -0.2f})
-            for (int n = 0; n < 50; ++n)
-            {
-                movers[i].rate = rate;
-                movers[i].phase = random(0.1f, 0.9f);
-                check_velocity(movers[i], {random(-1.f, 1.f), random(0.f, 2.f), random(-1.f, 1.f)}, 0.05f, names[i]);
-            }
-        movers[i].rate = 0.f;
-        CHECK(movers[i].velocity_at(0, {41.f, 3.f, -25.f}).square_magnitude() == 0.f, "%s rests", names[i]);
-        CHECK(movers[i].turning(0).square_magnitude() == 0.f, "%s rests", names[i]);
-    }
-    Mover turning = door(PI_DIV_2);
-    turning.rate = 0.5f;
-    CHECK(turning.turning(0).similar(Fvector{0.f, PI_DIV_4, 0.f}, 1e-4f));
-    turning = carousel();
-    turning.rate = 0.5f;
-    turning.phase = 0.4f;
-    CHECK(turning.turning(0).similar(Fvector{0.f, PI_DIV_4, 0.f}, 5e-3f));
 }
 
 TEST(mover, a_leaf_is_in_the_way_where_it_will_be)

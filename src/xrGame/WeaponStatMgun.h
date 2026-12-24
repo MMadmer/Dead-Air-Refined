@@ -38,6 +38,7 @@ public:
 
     // shooting
 private:
+    CTurretMount m_mount;
     u16 m_camera_bone;
     Fvector m_destEnemyDir;
     float camRelaxSpeed;

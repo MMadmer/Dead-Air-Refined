@@ -81,9 +81,8 @@ public:
     void reinit() override;
     void reload(LPCSTR section) override;
 
-    static void BoneCallback(CBoneInstance* B);
-
-    void LookAtActor(CBoneInstance* B);
+    poses::LayerId m_head_turn{};
+    void LookAtActor();
 
     void OnStartTrade();
     void OnStopTrade();

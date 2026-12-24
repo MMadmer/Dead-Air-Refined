@@ -87,7 +87,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
-| PostPhysics | interpolated poses are published, the player's place first of all; debris takes its steps |
+| PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
@@ -232,15 +232,33 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
 shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
-carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a gun that is part of a model, `CTurretMount` of a gun on two
-hinges. Every gun of the last kind is a `CMountedGun` with one solver (`combat::Turret`), which works in the space of what the
-gun stands on: a platform may lean, and the speed of its muzzle goes with the bullet.
+carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
+that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
+the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
+stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`.
+
+**A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
+stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
+parent, then a turn about the axes of the model, then one about the bone's own, each with a weight that is constant or
+follows a motion. Who declares a layer (`IKinematics::AddLayer`) renews its value when that changes, on the primary
+thread; the pose reads values alone, so it is made by a job and any number of times alike. The body of the physics comes
+last: `CBoneInstance::link_body` says whether the bone carries the body or the body moves the bone. A question about a
+pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
+nothing.
+
+**A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
+solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
+floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a
+frame that is drawn a job of the phase Pose -, and becomes a contact, a point and a normal; the solver knows contacts
+alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
+every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
+creature brings bones and contacts, not a solver.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
@@ -256,6 +274,19 @@ the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surfac
 and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
 looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
+**What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
+(`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
+0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
+moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
+phase and its rate off the bodies, and only what moves costs anything.
+A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
+shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+
+**A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
+times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its
+jump, its fall and its blows are measured against it, and in the air it keeps the velocity of what it has left. An
+animation leads its bodies step by step of the physics, so that they have the velocity they are seen to have.
 
 ## 6. Data
 

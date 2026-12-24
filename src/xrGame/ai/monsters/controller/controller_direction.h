@@ -13,8 +13,10 @@ class CControllerDirection : public CControlDirectionBase
     CController* m_controller;
 
     bonesManipulation m_bones;
-    CBoneInstance* m_bone_spine;
-    CBoneInstance* m_bone_head;
+    u16 m_bone_spine;
+    u16 m_bone_head;
+    poses::LayerId m_spine_turn{};
+    poses::LayerId m_head_turn{};
 
     MonsterSpace::SBoneRotation m_head_orient;
 
@@ -22,14 +24,13 @@ class CControllerDirection : public CControlDirectionBase
 
 public:
     void reinit() override;
+    void update_frame() override;
     void update_schedule() override;
 
     void head_look_point(const Fvector& look_point);
     Fvector& get_head_look_point() { return m_head_look_point; }
     const MonsterSpace::SBoneRotation& get_head_orientation() const { return m_head_orient; }
 private:
-    static void bone_callback(CBoneInstance* B);
-
     void assign_bones();
     void update_head_orientation();
 };

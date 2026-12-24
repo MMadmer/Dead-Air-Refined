@@ -79,7 +79,6 @@ vendored code are excluded here and accounted for in the next section.
 | `xrServerEntities` | 8539 | 9115 | 48% | 60 |
 | `xrAICore` | 7590 | 2744 | **73%** | 79 |
 | `Common` | 4793 | 349 | 93% | 25 |
-| `xrGame/ik` | 4792 | 0 | **100%** | 13 |
 | `Layers/xrRenderDX11` | 3463 | 10830 | 24% | 21 |
 | `Layers/xrRender_R2` | 3297 | 8330 | 28% | 20 |
 | `xrSound` | 3086 | 2033 | 60% | 28 |
@@ -93,7 +92,7 @@ The shape of it: **the render path and the engine core have been worked over
 hard** (renderer 24-34% stock, `xrEngine` 31%, `xrParticles` 18%,
 `ai/stalker` 24%), because that is where the visible work of this project has
 been - water, clouds, wind, shadows, particles, the HUD, the frame loop.
-**Simulation has barely been touched.** Monsters, physics, pathfinding, IK and
+**Simulation has barely been touched.** Monsters, physics, pathfinding and
 the trader are close to untouched, and that is the whole finding of this
 document.
 
@@ -205,12 +204,12 @@ released engines.
 `Intersect.hpp` is the highest value-per-line file in this document: 917 lines
 of scalar ray/triangle and AABB tests called from everything.
 
-### 6. Foot IK - `xrGame/ik`, 4792 LOC, **100% untouched**
+### 6. Foot IK - no longer stock
 
-`IKLimb.cpp` (1262), `math3d.cpp` (1017), `Dof7control.cpp` (725). Runs per
-visible NPC per frame. The distance gate added for it (`ph_ik_dist`, parity
-default 0, see `UPSTREAM.md`) skips the work at range but does not make the
-work cheaper - the solver itself has never been opened.
+`xrGame/ik` is gone. The solver is `xrCore/Animation/Limbs.h`: two bones and a
+foot in closed form, without a game, held by the suite `limbs` of GrizzlyTests.
+`limb_ground.cpp` asks what is under a foot, `IKLimbsController.cpp` puts the
+two together; `ph_ik_dist` (see `UPSTREAM.md`) still skips the rays at range.
 
 ### 7. Skinning - no longer stock
 

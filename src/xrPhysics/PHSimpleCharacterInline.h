@@ -43,19 +43,18 @@ void CPHSimpleCharacter::UpdateDynamicDamage(dContact* c, u16 obj_material_idx, 
 
     const dReal* obj_vel = dBodyGetLinearVel(b);
     const dReal* norm = c->geom.normal;
-    dReal norm_vel = dDOT(vel, norm);
-    dReal norm_obj_vel = dDOT(obj_vel, norm);
+    // What bears both of them hurts neither.
+    const dReal norm_support_vel = dDOT(&m_support.velocity.x, norm);
+    dReal norm_vel = dDOT(vel, norm) - norm_support_vel;
+    dReal norm_obj_vel = dDOT(obj_vel, norm) - norm_support_vel;
 
     if ((bo1 && norm_vel > norm_obj_vel) || (!bo1 && norm_obj_vel > norm_vel))
         return;
 
-    dVector3 Pc = {vel[0] * m_mass + obj_vel[0] * m.mass, vel[1] * m_mass + obj_vel[1] * m.mass,
-        vel[2] * m_mass + obj_vel[2] * m.mass};
-
     dReal Kself = norm_vel * norm_vel * m_mass / 2.f;
     dReal Kobj = norm_obj_vel * norm_obj_vel * m.mass / 2.f;
 
-    dReal Pcnorm = dDOT(Pc, norm);
+    dReal Pcnorm = norm_vel * m_mass + norm_obj_vel * m.mass;
     dReal KK = Pcnorm * Pcnorm / (m_mass + m.mass) / 2.f;
     dReal accepted_energy = Kself * m_collision_damage_factor + Kobj * object_damage_factor - KK;
     // DeltaK=m1*m2*(v1-v2)^2/(2*(m1+m2))

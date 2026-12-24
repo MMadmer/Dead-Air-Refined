@@ -7,6 +7,7 @@
 #include "pch_script.h"
 #include "doors_door.h"
 #include "PhysicObject.h"
+#include "movers.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 #include "doors.h"
@@ -21,24 +22,36 @@ using doors::door_state;
     return (state == doors::door_state_open) || (state == doors::door_state_closed);
 }
 
-door::door(CPhysicObject* object)
-    : m_object(*object), m_state(door_state_open), m_previous_state(door_state_open), m_target_state(door_state_open),
-      m_registered_position(object->Position()), m_locked(false)
+static float reach_of(Mover const& mover, Fvector const& centre)
 {
-    VERIFY(valid(m_state));
-    VERIFY(valid(m_target_state));
-    VERIFY(valid(m_previous_state));
+    float result = doors::g_door_length;
+    for (size_t leaf = 0; leaf < mover.leaves.size(); ++leaf)
+    {
+        for (float const phase : {0.f, .5f, 1.f})
+        {
+            Fobb const box = mover.box(leaf, phase);
+            for (int corner = 0; corner < 8; ++corner)
+            {
+                Fvector point = box.m_translate;
+                point.mad(box.m_rotate.i, corner & 1 ? box.m_halfsize.x : -box.m_halfsize.x);
+                point.mad(box.m_rotate.j, corner & 2 ? box.m_halfsize.y : -box.m_halfsize.y);
+                point.mad(box.m_rotate.k, corner & 4 ? box.m_halfsize.z : -box.m_halfsize.z);
+                result = std::max(result, point.distance_to_xz(centre));
+            }
+        }
+    }
+    return result;
+}
 
-    R_ASSERT(m_object.get_door_vectors(m_closed_vector, m_open_vector));
-
-    Fmatrix invert;
-    invert.invert(m_object.XFORM());
-    invert.transform_dir(m_open_vector);
-    invert.transform_dir(m_closed_vector);
-
-    float const length = 1.1f;
-    m_open_vector.mul(length);
-    m_closed_vector.mul(length);
+door::door(CPhysicObject& object)
+    : m_object(object), m_reach(g_door_length), m_state(door_state_open), m_previous_state(door_state_open),
+      m_target_state(door_state_open), m_registered_position(object.Position()), m_locked(false)
+{
+    if (Mover const* const leaves = mover())
+        m_reach = reach_of(*leaves, m_registered_position);
+    else
+        Msg("! [%s] is registered as a door, but its model [%s] has no bone [door] on a hinge or a slide: nobody will open it",
+            object.cName().c_str(), object.cNameVisual().c_str());
 
     m_object.spatial.type |= STYPE_VISIBLEFORAI;
 }
@@ -69,32 +82,18 @@ Fvector const& door::position() const
     return m_registered_position;
 }
 
-Fmatrix const& door::get_matrix() const
+Mover const* door::mover() const
 {
-    VERIFY(valid(m_state));
-    VERIFY(valid(m_target_state));
-    VERIFY(valid(m_previous_state));
-
-    return m_object.XFORM();
+    movers::Moving const* const moving = m_object.mover();
+    return moving && moving->valid() ? &moving->mover() : nullptr;
 }
 
-Fvector2 door::height_span() const
-{
-    Fbox box = m_object.Visual()->getVisData().box;
-    box.xform(get_matrix());
-    return { box.vMin.y, box.vMax.y };
-}
+float door::phase(door_state const state) { return state == door_state_open ? 1.f : 0.f; }
 
-Fvector const& door::get_vector(door_state const state) const
+float door::open_time() const
 {
-    VERIFY(valid(m_state));
-    VERIFY(valid(m_target_state));
-    VERIFY(valid(m_previous_state));
-
-    if (state == door_state_open)
-        return m_open_vector;
-    else
-        return m_closed_vector;
+    movers::Moving const* const moving = m_object.mover();
+    return clampr(moving ? moving->travel() : 0.f, g_door_open_time, g_door_longest_open_time);
 }
 
 bool door::is_locked(door_state const state) const
