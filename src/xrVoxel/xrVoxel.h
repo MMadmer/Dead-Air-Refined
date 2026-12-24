@@ -12,7 +12,9 @@
 
 #include <stdint.h>
 
-#ifdef XRVOXEL_EXPORTS
+#if !defined(_WIN32)
+#define VOX_API extern "C" __attribute__((visibility("default")))
+#elif defined(XRVOXEL_EXPORTS)
 #define VOX_API extern "C" __declspec(dllexport)
 #else
 #define VOX_API extern "C" __declspec(dllimport)

@@ -30,7 +30,7 @@ extern pauseMngr& g_pauseMngr();
 class CTimerBase
 {
 public:
-    using Clock = std::chrono::high_resolution_clock;
+    using Clock = std::chrono::steady_clock;
     using Time = std::chrono::time_point<Clock>;
     using Duration = Time::duration;
 

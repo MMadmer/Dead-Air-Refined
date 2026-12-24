@@ -192,7 +192,7 @@ public:
     bool equal(const shared_str& rhs) const { return (p_ == rhs.p_); }
 };
 
-inline int __cdecl xr_sprintf(shared_str& destination, pcstr format_string, ...)
+inline int xr_sprintf(shared_str& destination, pcstr format_string, ...)
 {
     string4096 buf;
     va_list args;

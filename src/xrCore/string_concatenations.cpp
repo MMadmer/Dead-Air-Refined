@@ -49,33 +49,6 @@ static inline void process(pstr& i, pcstr e, u32 const index, pcstr (&strings)[c
 
 } // namespace strconcat_error
 
-int stack_overflow_exception_filter(int exception_code)
-{
-    if (exception_code == static_cast<int>(EXCEPTION_STACK_OVERFLOW))
-    {
-        // Do not call _resetstkoflw here, because
-        // at this point, the stack is not yet unwound.
-        // Instead, signal that the handler (the __except block)
-        // is to be executed.
-        return EXCEPTION_EXECUTE_HANDLER;
-    }
-    else
-        return EXCEPTION_CONTINUE_SEARCH;
-}
-
-void check_stack_overflow(u32 stack_increment)
-{
-    __try
-    {
-        void* p = xr_alloca(stack_increment);
-        p;
-    }
-    __except (xray::core::detail::stack_overflow_exception_filter(GetExceptionCode()))
-    {
-        _resetstkoflw();
-    }
-}
-
 void string_tupples::error_process() const
 {
     pcstr strings[MAX_ITEM_COUNT];

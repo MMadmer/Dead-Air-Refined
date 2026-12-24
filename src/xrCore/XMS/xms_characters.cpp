@@ -6,6 +6,8 @@
 #include "xms_characters.h"
 #include "xms_core.h"
 #include "xms_luadata.h"
+#include "xrCore/DiskFiles.h"
+#include "xrCore/Platform/System.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/xr_ini.h"
 
@@ -23,21 +25,6 @@ using Value = LuaValue;
 // No step yet: version 1 is the only one, and a character without the header is version 1.
 constexpr int kCharacterVersion = 1;
 const LuaDataStep* const kCharacterSteps = nullptr;
-
-bool read_file(pcstr path, xr_string& out)
-{
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    out.resize(size_t(std::max(0l, size)));
-    const size_t got = size > 0 ? fread(out.data(), 1, size_t(size), f) : 0;
-    fclose(f);
-    out.resize(got);
-    return true;
-}
 
 // ---- text --------------------------------------------------------------------
 
@@ -325,7 +312,7 @@ void apply_over(Character& dst, const Character& src)
     for (const Supply& row : src.supplies)
     {
         const auto same = std::find_if(dst.supplies.begin(), dst.supplies.end(),
-            [&row](const Supply& have) { return 0 == _stricmp(have.section.c_str(), row.section.c_str()); });
+            [&row](const Supply& have) { return 0 == xr_stricmp(have.section.c_str(), row.section.c_str()); });
         if (same != dst.supplies.end())
             same->count = row.count;
         else
@@ -444,7 +431,7 @@ void publish(const xr_string& relative, const xr_string& text, u16 layer)
     const xr_string path = state.root + relative;
     if (const std::error_code error = Platform::replace_file(path.c_str(), Platform::bytes_of(text), false))
     {
-        Msg("! XMS: cannot write %s: %s", path.c_str(), xrDebug::ErrorToString(error.value()));
+        Msg("! XMS: cannot write %s: %s", path.c_str(), Platform::error_text(error.value()).c_str());
         return;
     }
     state.wanted.insert(lowered(path));
@@ -572,7 +559,7 @@ xr_string trade_config(const xr_string& gid, const TradeDecl& t, float default_b
     const auto stocked = [&t](const xr_string& section)
     {
         return std::any_of(t.stock.begin(), t.stock.end(),
-            [&section](const StockRow& r) { return 0 == _stricmp(r.section.c_str(), section.c_str()); });
+            [&section](const StockRow& r) { return 0 == xr_stricmp(r.section.c_str(), section.c_str()); });
     };
 
     // selling: what no sold category holds is off (a bare key); the stock always goes, at the markup
@@ -614,7 +601,7 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
     for (const xr_string& file : files)
     {
         xr_string text;
-        if (!read_file((m.root + file).c_str(), text))
+        if (ReadDiskFile((m.root + file).c_str(), text) != DiskRead::Done)
         {
             Msg("! XMS: [%s] %s: cannot be read", m.id.c_str(), file.c_str());
             continue;
@@ -786,11 +773,11 @@ void FinishCharacters()
         const xr_string path = state.root + file;
         if (state.wanted.count(lowered(path)))
             continue;
-        DeleteFileA(path.c_str());
+        Platform::remove_file(DiskName(path.c_str()));
         // a folder that is left with nothing goes too; one with files in it refuses
         for (size_t slash = file.find_last_of('\\'); slash != xr_string::npos; slash = file.find_last_of('\\', slash - 1))
         {
-            if (!RemoveDirectoryA((state.root + file.substr(0, slash)).c_str()) || !slash)
+            if (!Platform::remove_empty_folder(DiskName((state.root + file.substr(0, slash)).c_str())) || !slash)
                 break;
         }
     }

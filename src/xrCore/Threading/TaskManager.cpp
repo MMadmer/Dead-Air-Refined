@@ -7,11 +7,10 @@
 #include "Lock.hpp"
 #include "ScopeLock.hpp"
 #include "xrCore/Hitches.h"
+#include "xrCore/Platform/Thread.h"
 
 #include <SDL3/SDL_events.h>
 #include <immintrin.h>
-
-#pragma comment(lib, "synchronization.lib")
 
 xr_unique_ptr<TaskManager> TaskScheduler;
 
@@ -53,7 +52,7 @@ struct alignas(64) TaskManager::Worker
                 if (task.IsFinished())
                     return task;
             }
-            SwitchToThread();
+            Platform::yield();
         }
     }
 
@@ -132,7 +131,7 @@ TaskManager::~TaskManager()
 
     m_stop.store(true, std::memory_order_seq_cst);
     m_news.fetch_add(1, std::memory_order_seq_cst);
-    WakeByAddressAll(&m_news);
+    Platform::wake_all(m_news);
     for (size_t i = 1; i < m_count; ++i)
         m_threads[i].join();
     s_self = nullptr;
@@ -167,7 +166,7 @@ void TaskManager::Wake(const u32 count) noexcept
         return;
     m_news.fetch_add(1, std::memory_order_seq_cst);
     for (u32 i = std::min(count, sleeping); i; --i)
-        WakeByAddressSingle(&m_news);
+        Platform::wake_one(m_news);
 }
 
 void TaskManager::PushTask(Task& task) noexcept
@@ -203,7 +202,7 @@ void TaskManager::RunTask(Task& task)
         if (it->m_jobs.fetch_sub(1, std::memory_order_seq_cst) != 1)
             break;
         if (s_waiting.load(std::memory_order_seq_cst))
-            WakeByAddressAll(&it->m_jobs);
+            Platform::wake_all(it->m_jobs);
         it = parent;
     }
 }
@@ -263,11 +262,11 @@ void TaskManager::WorkerLoop(const size_t id)
 
         // Announced before the last look at the queues: PushTask reads the count after it pushed, so one of the two
         // always sees the other and no task waits for a worker that went to sleep past it.
-        u32 seen = m_news.load(std::memory_order_seq_cst);
+        const u32 seen = m_news.load(std::memory_order_seq_cst);
         m_sleeping.fetch_add(1, std::memory_order_seq_cst);
         Task* task = FindTask();
         if (!task && !m_stop.load(std::memory_order_seq_cst))
-            WaitOnAddress(&m_news, &seen, sizeof(seen), INFINITE);
+            Platform::wait(m_news, seen);
         m_sleeping.fetch_sub(1, std::memory_order_relaxed);
         if (task)
             RunTask(*task);
@@ -289,10 +288,10 @@ void TaskManager::WaitIdle(const Task& task, u32& idle) const
     }
 
     s_waiting.fetch_add(1, std::memory_order_seq_cst);
-    u32 jobs = task.m_jobs.load(std::memory_order_seq_cst);
+    const u32 jobs = task.m_jobs.load(std::memory_order_seq_cst);
     // The limit is for what else may come: a failure's window, a task this thread could take.
     if (jobs)
-        WaitOnAddress(const_cast<std::atomic<u32>*>(&task.m_jobs), &jobs, sizeof(jobs), 1);
+        Platform::wait(task.m_jobs, jobs, 1);
     s_waiting.fetch_sub(1, std::memory_order_relaxed);
 }
 

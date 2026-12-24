@@ -419,7 +419,7 @@ void run_initial_pass(ServiceState& instance)
     }
 
     std::string error;
-    if (!ContentManifest::ParseFile(instance.paths.Manifest().wstring(), instance.manifest, error))
+    if (!ContentManifest::ParseFile(instance.paths.Manifest(), instance.manifest, error))
     {
         add_problem(instance, format("the content manifest is invalid: %s", error.c_str()));
         latch(ContentState::Reason::ManifestInvalid);

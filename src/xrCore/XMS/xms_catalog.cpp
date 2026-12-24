@@ -4,11 +4,13 @@
 #include "stdafx.h"
 
 #include "xms_catalog.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/LocatorAPI.h"
-
-#include <bcrypt.h>
+#include "xrCore/Platform/Crypto.h"
+#include "xrCore/Platform/System.h"
 
 #include <algorithm>
+#include <chrono>
 #include <mutex>
 
 namespace XMS
@@ -154,25 +156,6 @@ xr_string hex(const u8* data, size_t size)
     return out;
 }
 
-// ---- files -----------------------------------------------------------------------------------
-
-bool read_file(const xr_string& path, size_t limit, xr_string& out)
-{
-    const HANDLE file = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-    LARGE_INTEGER size{};
-    bool ok = GetFileSizeEx(file, &size) && size.QuadPart >= 0 && u64(size.QuadPart) <= limit;
-    if (ok)
-    {
-        out.resize(size_t(size.QuadPart));
-        DWORD got = 0;
-        ok = out.empty() || (ReadFile(file, out.data(), DWORD(out.size()), &got, nullptr) && got == out.size());
-    }
-    CloseHandle(file);
-    return ok;
-}
-
 // ---- state -----------------------------------------------------------------------------------
 
 struct CatalogState
@@ -218,7 +201,7 @@ void save_state_locked(CatalogState& s)
 void load_state_locked(CatalogState& s)
 {
     xr_string text;
-    if (!read_file(s.cacheRoot + "state.ltx", 64 * 1024, text))
+    if (ReadDiskFile((s.cacheRoot + "state.ltx").c_str(), text, 64 * 1024) != DiskRead::Done)
         return;
     walk_ini(text, [&s](const xr_string& section, std::string_view key, std::string_view value) {
         if (section == "catalog")
@@ -235,10 +218,10 @@ void load_state_locked(CatalogState& s)
 
 xr_string today()
 {
-    SYSTEMTIME now{};
-    GetSystemTime(&now);
+    using namespace std::chrono;
+    const year_month_day date = floor<days>(system_clock::now());
     string32 text{};
-    xr_sprintf(text, "%04u-%02u-%02u", now.wYear, now.wMonth, now.wDay);
+    xr_sprintf(text, "%04d-%02u-%02u", int(date.year()), unsigned(date.month()), unsigned(date.day()));
     return text;
 }
 
@@ -271,22 +254,19 @@ bool real_path(pcstr path, xr_string& out, xr_string& why)
         why = "network or device path";
         return false;
     }
-    // GetFullPathNameA stops at MAX_PATH even in a long-path aware program; the CRT's takes a
-    // path below a deep fs root.
-    char full[1024]{};
-    const size_t length = _fullpath(full, path, sizeof(full)) ? xr_strlen(full) : 0;
-    if (!length || length >= sizeof(full))
+    const xr_string absolute(Platform::full_path(path));
+    if (absolute.empty())
     {
         why = "path cannot be resolved";
         return false;
     }
-    xr_string absolute(full, length);
-    if (absolute.size() < 3 || absolute[1] != ':' || absolute.find(':', 2) != xr_string::npos)
+    const size_t root = Platform::root_length(absolute);
+    if (!root || absolute.find(':', root) != xr_string::npos)
     {
         why = absolute.find(':', 2) != xr_string::npos ? "alternate data stream" : "not a local path";
         return false;
     }
-    for (size_t start = 3; start < absolute.size();)
+    for (size_t start = root; start < absolute.size();)
     {
         const size_t end = absolute.find('\\', start);
         const std::string_view component(absolute.data() + start, (end == xr_string::npos ? absolute.size() : end) - start);
@@ -304,40 +284,28 @@ bool real_path(pcstr path, xr_string& out, xr_string& why)
     // cannot be a link and is appended as it is
     xr_string existing = absolute;
     xr_string tail;
-    while (GetFileAttributesA(existing.c_str()) == INVALID_FILE_ATTRIBUTES)
+    while (!Platform::file_info(DiskName(existing.c_str())))
     {
         const size_t slash = existing.find_last_of('\\');
-        if (slash == xr_string::npos || slash < 2)
+        if (slash == xr_string::npos || slash + 1 < root || existing.size() <= root)
         {
             why = "path cannot be resolved";
             return false;
         }
         tail = existing.substr(slash) + tail;
-        existing.resize(slash == 2 ? 3 : slash);
+        existing.resize(std::max(slash, root));
     }
-    const HANDLE handle = CreateFileA(existing.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-    if (handle == INVALID_HANDLE_VALUE)
-    {
-        why = "path cannot be opened";
-        return false;
-    }
-    char resolved[1024]{};
-    const DWORD got = GetFinalPathNameByHandleA(handle, resolved, sizeof(resolved), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
-    CloseHandle(handle);
-    if (!got || got >= sizeof(resolved))
+    const std::string real = Platform::real_path(DiskName(existing.c_str()));
+    if (real.empty())
     {
         why = "path cannot be resolved";
         return false;
     }
-    std::string_view real(resolved, got);
-    if (real.starts_with("\\\\?\\UNC\\"))
+    if (!Platform::root_length(real))
     {
         why = "network path";
         return false;
     }
-    if (real.starts_with("\\\\?\\"))
-        real.remove_prefix(4);
     out = lower(real);
     if (!out.empty() && out.back() == '\\' && !tail.empty())
         out.pop_back();
@@ -362,26 +330,9 @@ xr_string real_root(pcstr path)
 
 namespace Catalog
 {
-bool Sha256(const void* data, size_t size, u8 digest[32])
+bool Sha256(const void* data, size_t size, u8 (&digest)[32])
 {
-    BCRYPT_ALG_HANDLE algorithm = nullptr;
-    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0)))
-        return false;
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    bool ok = BCRYPT_SUCCESS(BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0));
-    const u8* bytes = static_cast<const u8*>(data);
-    while (ok && size)
-    {
-        const ULONG piece = ULONG(std::min<size_t>(size, 1u << 30));
-        ok = BCRYPT_SUCCESS(BCryptHashData(hash, const_cast<PUCHAR>(bytes), piece, 0));
-        bytes += piece;
-        size -= piece;
-    }
-    ok = ok && BCRYPT_SUCCESS(BCryptFinishHash(hash, digest, 32, 0));
-    if (hash)
-        BCryptDestroyHash(hash);
-    BCryptCloseAlgorithmProvider(algorithm, 0);
-    return ok;
+    return Platform::sha256({static_cast<const u8*>(data), size}, digest);
 }
 
 xr_string Sha256Hex(const void* data, size_t size)
@@ -463,35 +414,14 @@ bool ParsePublicKey(std::string_view text, PublicKey& out)
     return true;
 }
 
-bool VerifyP256(const PublicKey& key, const void* message, size_t size, const u8 signature[64])
+bool VerifyP256(const PublicKey& key, const void* message, size_t size, const u8 (&signature)[64])
 {
     if (!key.valid)
         return false;
     u8 digest[32];
     if (!Sha256(message, size, digest))
         return false;
-    BCRYPT_ALG_HANDLE algorithm = nullptr;
-    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_ECDSA_P256_ALGORITHM, nullptr, 0)))
-        return false;
-    struct
-    {
-        BCRYPT_ECCKEY_BLOB header;
-        u8 xy[64];
-    } blob{};
-    blob.header.dwMagic = BCRYPT_ECDSA_PUBLIC_P256_MAGIC;
-    blob.header.cbKey = 32;
-    std::copy(std::begin(key.xy), std::end(key.xy), blob.xy);
-    BCRYPT_KEY_HANDLE handle = nullptr;
-    bool ok = BCRYPT_SUCCESS(BCryptImportKeyPair(algorithm, nullptr, BCRYPT_ECCPUBLIC_BLOB, &handle,
-        reinterpret_cast<PUCHAR>(&blob), sizeof(blob), 0));
-    if (ok)
-    {
-        ok = BCRYPT_SUCCESS(
-            BCryptVerifySignature(handle, nullptr, digest, 32, const_cast<PUCHAR>(signature), 64, 0));
-        BCryptDestroyKey(handle);
-    }
-    BCryptCloseAlgorithmProvider(algorithm, 0);
-    return ok;
+    return Platform::verify_p256(key.xy, digest, signature);
 }
 
 // ---- signed text -------------------------------------------------------------------------------
@@ -591,9 +521,8 @@ constexpr pcstr kMirrors[] = {
 
 xr_string environment(pcstr name)
 {
-    char value[1024]{};
-    const DWORD length = GetEnvironmentVariableA(name, value, sizeof(value));
-    return length && length < sizeof(value) ? xr_string(value, length) : xr_string();
+    const pcstr value = std::getenv(name);
+    return value ? xr_string(value) : xr_string();
 }
 } // namespace
 
@@ -854,8 +783,8 @@ bool Accept(std::string_view verifiedText, const Index& index, xr_string& error)
     if (!s.current || index.serial > s.current->serial)
     {
         // A folder nobody may write costs the copy for the next start, not the catalog that has arrived.
-        if (Platform::replace_file((s.cacheRoot + "index.ltx").c_str(), Platform::bytes_of(verifiedText), true))
-            Msg("! XMS catalog: could not write %sindex.ltx (error %lu)", s.cacheRoot.c_str(), GetLastError());
+        if (const std::error_code failed = Platform::replace_file((s.cacheRoot + "index.ltx").c_str(), Platform::bytes_of(verifiedText), true))
+            Msg("! XMS catalog: could not write %sindex.ltx: %s", s.cacheRoot.c_str(), Platform::error_text(failed.value()).c_str());
         s.serial = index.serial;
         save_state_locked(s);
     }
@@ -986,7 +915,7 @@ void Evaluate(xr_vector<Module>& modules, pcstr game_root, pcstr app_data_root)
     xr_string text, error;
     Index index;
     const xr_string cached = CacheRoot() + "index.ltx";
-    if (read_file(cached, MaximumIndexBytes, text))
+    if (ReadDiskFile(cached.c_str(), text, MaximumIndexBytes) == DiskRead::Done)
     {
         if (ReadIndex(text, index, error))
         {

@@ -87,12 +87,16 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 
 | Component | Version | Notes |
 | --- | --- | --- |
-| libjpeg-turbo | 3.2.2 | Release and Debug static libraries include runtime SIMD dispatch. |
 | OpenAL Soft | 1.25.2 package | `Externals/openal-soft` (its README: origin, hashes, licences). The implementation itself is `OpenAL32.dll`; the router is not shipped. |
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libvorbis | 1.3.7 (`e3c9861f`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libtheora | `28fd5ec7` | Pinned upstream revision, rebuilt with the dynamic MSVC runtime. |
-| LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. |
+| LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. On Linux the system's `liblzo2`, with the headers of `sdk`. |
+
+What the `linux-x64` preset takes from the distribution: Clang 21, CMake, Ninja, `liblzo2` and the development files of
+OpenSSL 3 (`libcrypto`: SHA-256 and P-256 signatures, which Windows has in `bcrypt`). Everything else is built from the
+same pinned sources as on Windows (`cmake/XRay.Dependencies.cmake`; what differs by the system is in
+`XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`).
 
 ## Compatibility-pinned components
 
@@ -113,7 +117,7 @@ Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, secti
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
 the SHA-256 of every file and how to update it, and `tools/qa/sdk/Run-SdkSmoke.ps1` checks all
 three against the GPU of the machine after an update. The CMake targets live in
-`cmake/XRay.Dependencies.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
+`cmake/XRay.Dependencies.Windows.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
 `xrEngine.exe`; every one of them is listed in `packaging/dead-air-x64/installer/runtime-files.txt`,
 so the installer ships them and the uninstaller removes them.
 
@@ -134,7 +138,7 @@ CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 `libxess.dll` is loaded by its absolute path at runtime).
 
 The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
-ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.cmake`).
+ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.Windows.cmake`).
 
 Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `reflex.license.txt`):
 
@@ -196,7 +200,7 @@ The content asset system adds one first-party static library, two Windows system
 | Component | Kind | Notes |
 | --- | --- | --- |
 | `xrContentSync` | In-repo static library | `src/xrContentSync`. Manifest format, SHA-256, the state files, and the resolve/fetch/commit pipeline. No dependency on `xrCore` and no engine types. `xrCore`, `xrGame` and `xr_3da` link the CMake target; `build_dead_air_x64_installer.ps1` compiles the same `.cpp` files into `DeadAirUpdater.exe`, which is byte-copied to `DeadAirContent.exe` so the installer's fetcher and the updater can never drift apart. |
-| `bcrypt` | Windows system library | SHA-256 provider for `ContentHash.cpp`. `xrCore` already linked it for the diagnostic reports, so the CMake entry predates the content system; the updater link line names `bcrypt.lib` explicitly, and `ContentHash.cpp` carries its own `#pragma comment(lib, "bcrypt.lib")` for consumers CMake does not name. |
+| `bcrypt` | Windows system library | SHA-256 provider for `ContentHash.cpp` and `xrCore/Platform/Windows/Crypto.cpp`; on Linux it is OpenSSL's `libcrypto`. `xrCore` already linked it for the diagnostic reports, so the CMake entry predates the content system; the updater link line names `bcrypt.lib` explicitly, and `ContentHash.cpp` carries its own `#pragma comment(lib, "bcrypt.lib")` for consumers CMake does not name. |
 | `winhttp` | Windows system library | HTTP transport for `ContentDownload.cpp`. It appears in no `CMakeLists.txt`: the engine picks it up through `#pragma comment(lib, "winhttp.lib")` in that file, and the updater link line names `winhttp.lib` directly. Only consumers that actually reference the downloader pull it in, which is why `xrCore` does not need it. |
 | `converter.exe` (AXRToolset) | External build-time tool | Unpacks `.xdb0`: reads back and checks every archive `GrizzlyPack.exe` writes. Used by `dead_air_x64_content_bundles.ps1` and by the compatibility archive script; `-ConverterPath` overrides the default `D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe`. Not redistributed and not needed to build or run the engine, only to build archives. |
 | `GrizzlyPack.exe` | Build-time tool from repo source | Packs a tree into an `.xdb0` archive and compresses the kinds `[compress]` of `groups.ltx` names. `src/utils/GrizzlyPack/GrizzlyPack.cpp`, linked against `xrCore` (the index record, the checksum, the index coder and the decompressor are the engine's own) and the LZO library the engine already links, produced by the normal engine build into `bin\x64\<configuration>\GrizzlyPack.exe`. `New-XdbArchive` runs it for the content bundles and the compatibility archive and refuses to start without it. It never ships. |

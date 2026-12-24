@@ -2,11 +2,9 @@
 // Released under the MIT licence, see License.txt
 #include "vox_core.h"
 
-#include <thread>
+#include "xrCore/Platform/Thread.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
+#include <thread>
 
 namespace vox
 {
@@ -118,19 +116,12 @@ void parallel_run(u32 count, void (*work)(void* ctx, u32 i), void* ctx)
                 work(ctx, i);
         }
     } run{work, ctx, count};
-    // The process's own pool: a thread made for this would first wait for whatever library the process is loading. A helper
-    // that has not begun by the time the work is out is not waited for.
+    // The system's own threads: one made for this would first wait for whatever library the process is loading.
     const u32 helpers = std::min(count, std::max(std::thread::hardware_concurrency(), 1u)) - 1;
-    const PTP_WORK pool = count > 1 && helpers ?
-        CreateThreadpoolWork([](PTP_CALLBACK_INSTANCE, void* r, PTP_WORK) { static_cast<Run*>(r)->go(); }, &run, nullptr) : nullptr;
-    for (u32 i = 0; pool && i < helpers; ++i)
-        SubmitThreadpoolWork(pool);
-    run.go();
-    if (pool)
-    {
-        WaitForThreadpoolWorkCallbacks(pool, TRUE);
-        CloseThreadpoolWork(pool);
-    }
+    if (count > 1 && helpers)
+        Platform::run_with_helpers(helpers, [](void* r) { static_cast<Run*>(r)->go(); }, &run);
+    else
+        run.go();
 }
 
 Brick& open_brick(const Palette& p, Tile& t, i32 row)

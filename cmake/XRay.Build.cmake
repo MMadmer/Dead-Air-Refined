@@ -1,7 +1,14 @@
 include_guard()
 
-if (NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "The engine is built with MSVC for 64-bit Windows.")
+# The engine is built for x64 with MSVC on Windows and with Clang on Linux. What a compiler is told is in the file of the
+# compiler; what a system brings is in the file of the system (XRay.Dependencies.<system>.cmake).
+if (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    set(_compiler MSVC)
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    set(_compiler Clang)
+endif()
+if (NOT _compiler OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
+    message(FATAL_ERROR "The engine is built with MSVC for 64-bit Windows, or with Clang for 64-bit Linux.")
 endif()
 
 set(CMAKE_CXX_STANDARD 23)
@@ -15,7 +22,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # One program: every library of the engine and of others is static, unless its own target says otherwise.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "The engine is one program" FORCE)
 
-set(XRAY_COMPILE_OUTPUT_FOLDER "${CMAKE_SOURCE_DIR}/bin/x64/$<CONFIG>")
+if (WIN32)
+    set(XRAY_COMPILE_OUTPUT_FOLDER "${CMAKE_SOURCE_DIR}/bin/x64/$<CONFIG>")
+else()
+    set(XRAY_COMPILE_OUTPUT_FOLDER "${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
+endif()
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}")
 set(CMAKE_PDB_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}")
@@ -24,7 +35,8 @@ add_compile_definitions($<IF:$<CONFIG:Debug>,_DEBUG,NDEBUG>)
 
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 
-include(XRay.Compiler.MSVC)
+include(XRay.Compiler.${_compiler})
+unset(_compiler)
 
 query_git_info(XRAY_GIT_SHA XRAY_GIT_BRANCH)
 message(STATUS "Sources: ${XRAY_GIT_BRANCH} ${XRAY_GIT_SHA}")

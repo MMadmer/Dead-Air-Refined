@@ -15,9 +15,9 @@
 extern "C" {
 #endif
 
-bool _STDCALL StartSubAllocator(u32 SubAllocatorSize);
-void _STDCALL StopSubAllocator(); /* it can be called once        */
-u32 _STDCALL GetUsedMemory(); /* for information only         */
+bool StartSubAllocator(u32 SubAllocatorSize);
+void StopSubAllocator(); /* it can be called once        */
+u32 GetUsedMemory(); /* for information only         */
 
 /****************************************************************************
  * Method of model restoration at memory insufficiency:                     *
@@ -42,11 +42,11 @@ enum MR_METHOD
  *     EncodeFile(SolidArcFile,FileN,       1,MRM_RESTART);                 *
  *     StopSubAllocator();                                                  *
  ****************************************************************************/
-void _STDCALL EncodeFile(_PPMD_FILE* EncodedFile, _PPMD_FILE* DecodedFile, int MaxOrder, MR_METHOD MRMethod);
-void _STDCALL DecodeFile(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile, int MaxOrder, MR_METHOD MRMethod);
+void EncodeFile(_PPMD_FILE* EncodedFile, _PPMD_FILE* DecodedFile, int MaxOrder, MR_METHOD MRMethod);
+void DecodeFile(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile, int MaxOrder, MR_METHOD MRMethod);
 
 /*  imported function                                                       */
-void _STDCALL PrintInfo(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile);
+void PrintInfo(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile);
 
 #ifdef __cplusplus
 }

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <shared_mutex>
 #include <string_view>
 
 #include "LocatorAPI.h"
@@ -44,7 +45,7 @@ private:
     static constexpr size_t RECORDS = 1024;
     static constexpr size_t NAMES = 256 * 1024;
 
-    mutable SRWLOCK m_lock SRWLOCK_INIT;
+    mutable std::shared_mutex m_lock;
     phmap::flat_hash_set<file*, Hash, Equal> m_table;
     xr_vector<std::unique_ptr<file[]>> m_records;
     xr_vector<std::unique_ptr<char[]>> m_names;

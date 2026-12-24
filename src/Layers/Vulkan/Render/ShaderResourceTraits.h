@@ -421,19 +421,19 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
 #endif
 
         // Compile
-        HRESULT const _hr = RImplementation.shader_compile(name, file, c_entry, c_target, flags, (void*&)sh);
+        const bool compiled = RImplementation.shader_compile(name, file, c_entry, c_target, flags, (void*&)sh);
 
         FS.r_close(file);
 
-        if (FAILED(_hr) && mesh_target)
+        if (!compiled && mesh_target)
             return sh;
 
-        VERIFY(SUCCEEDED(_hr));
+        VERIFY(compiled);
 
-        if (FAILED(_hr) && fallback)
+        if (!compiled && fallback)
             goto fallback;
 
-        CHECK_OR_EXIT(!FAILED(_hr), "Your video card doesn't meet game requirements.\n\nTry to lower game settings.");
+        CHECK_OR_EXIT(compiled, "Your video card doesn't meet game requirements.\n\nTry to lower game settings.");
 
         return sh;
     }

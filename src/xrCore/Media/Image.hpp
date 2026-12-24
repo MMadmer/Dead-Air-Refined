@@ -45,13 +45,8 @@ public:
     Image(u32 w, u32 h, void* dataPtr, ImageDataFormat fmt);
     ~Image();
 
-    bool OpenJPEG(const IReader& reader);
-    bool OpenJPEG(const u8* dataPtr, u32 dataSize);
-
     void SaveTGA(IWriter& writer, bool align);
     void SaveTGA(IWriter& writer, ImageDataFormat format, bool align);
-
-    bool SaveJPEG(IWriter& writer, int quality, bool invert = false);
 
 private:
     template <typename TWriter>

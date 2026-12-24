@@ -9,13 +9,14 @@
 namespace CPU
 {
 extern const bool HasSSE42;
+extern const bool HasClmul; // a multiplication without carries, PCLMULQDQ
 extern const bool HasAVX;
 // AVX2 with what every processor that has it brings along: FMA3, F16C, BMI1 and BMI2.
 extern const bool HasAVX2;
 extern const bool HasAVX512F;
 
-// Ticks of the performance counter in a second.
-extern const u64 qpc_freq;
+// The steady clock and its ticks in a second.
+constexpr u64 qpc_freq = 1'000'000'000;
 u64 QPC() noexcept;
 
 // Milliseconds since the start of the program.

@@ -73,7 +73,7 @@ public:
     // Puts texels, R lowest, into a rectangle of it.
     virtual void UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels) = 0;
 
-    virtual LPCSTR UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name) = 0;
+    virtual pcstr UpdateShaderName(pcstr tex_name, pcstr sh_name) = 0;
 };
 
 #endif //	UIRender_included

@@ -11,25 +11,13 @@
 #include "stdafx.h"
 
 #include "os_clipboard.h"
-#include "Text/StringConversion.hpp"
+#include "Text/CodePage.h"
 
 #include <SDL3/SDL.h>
 
-#include <locale>
-
 void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
 {
-    bool copied;
-    if (alreadyUTF8)
-    {
-        copied = SDL_SetClipboardText(buf);
-    }
-    else
-    {
-        static std::locale locale("");
-        xr_string string = StringToUTF8(buf, locale);
-        copied = SDL_SetClipboardText(string.c_str());
-    }
+    const bool copied = SDL_SetClipboardText(alreadyUTF8 ? buf : PageToUtf8(buf).c_str());
     if (!copied)
     {
         Msg("! Failed to copy text to the clipboard: %s", SDL_GetError());
@@ -53,21 +41,13 @@ void os_clipboard::paste_from_clipboard(pstr buffer, size_t buffer_size)
         return;
     }
 
-    static std::locale locale("");
-    const xr_string string = StringFromUTF8(clipData, locale);
+    const xr_string string = Utf8ToPage(clipData);
     SDL_free(clipData);
 
-    strncpy_s(buffer, buffer_size, string.c_str(), buffer_size - 1);
-
-    const size_t length = xr_strlen(buffer);
-    for (size_t i = 0; i < length; ++i)
-    {
-        const char c = buffer[i];
-        if ((std::isprint(c, locale) == 0 && c != char(-1)) || c == '\t' || c == '\n') // "я" = -1
-        {
-            buffer[i] = ' ';
-        }
-    }
+    // A line has no room for what is no letter: a line break, a tabulation, the page's unused byte.
+    const size_t length = std::min(string.size(), buffer_size - 1);
+    std::transform(string.begin(), string.begin() + length, buffer, [](const char c) { return u8(c) < ' ' || c == 0x7F || u8(c) == 0x98 ? ' ' : c; });
+    buffer[length] = 0;
 }
 
 void os_clipboard::update_clipboard(pcstr string)
@@ -93,8 +73,7 @@ void os_clipboard::update_clipboard(pcstr string)
         return;
     }
 
-    static std::locale locale("");
-    const xr_string stringInUTF8 = StringToUTF8(string, locale);
+    const xr_string stringInUTF8 = PageToUtf8(string);
 
     const size_t clipLength = xr_strlen(clipData);
     const size_t stringLength = stringInUTF8.size();

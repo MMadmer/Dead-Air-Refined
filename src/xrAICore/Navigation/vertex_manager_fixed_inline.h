@@ -50,7 +50,7 @@ inline void CFixedVertexManager::init()
     ++m_current_path_id;
     if (!m_current_path_id)
     {
-        ZeroMemory(m_keys.get(), (size_t(m_mask) + 1) * sizeof(u64));
+        std::memset(m_keys.get(), 0, (size_t(m_mask) + 1) * sizeof(u64));
         ++m_current_path_id;
     }
 }

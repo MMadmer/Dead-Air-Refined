@@ -5,17 +5,15 @@
 #include "stdafx.h"
 #pragma hdrstop // huh?
 
-#include <direct.h>
-#include <sys/utime.h>
 
 #include "FileIndex.h"
 #include "FS_internal.h"
 #include "Hitches.h"
 #include "Crypto/trivial_encryptor.h"
+#include "DiskFiles.h"
+#include "Platform/System.h"
 
 #include <deque>
-#include <filesystem>
-#include <fstream>
 #include <mutex>
 #include <ranges>
 
@@ -81,19 +79,14 @@ bool ReadVfsIndexString(IReader& reader, std::string_view& value)
     return true;
 }
 
-std::string full_path(const CLocatorAPI::archive& archive)
-{
-    std::error_code error;
-    return std::filesystem::absolute(archive.path.c_str(), error).string();
-}
+std::string full_path(const CLocatorAPI::archive& archive) { return Platform::full_path(archive.path.c_str()); }
 
 // The entries' names are read in place: `reader` stays open for as long as they are used.
 bool LoadVfsIndexCache(pcstr cachePath, const CLocatorAPI::archive& archive, u32 chunkSize, u32 chunkCrc,
     IReader*& reader, xr_vector<VfsIndexEntry>& entries)
 {
     // Asked of the disk: the file may have been deleted since the folder was listed (delete_orphan_indices).
-    std::error_code error;
-    reader = std::filesystem::exists(cachePath, error) ? FS.r_open(cachePath) : nullptr;
+    reader = Platform::file_info(DiskName(cachePath)) ? FS.r_open(cachePath) : nullptr;
     if (!reader)
         return false;
 
@@ -212,7 +205,7 @@ CLocatorAPI::~CLocatorAPI()
 
 const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
 {
-    const auto info = Platform::file_info(name);
+    const auto info = Platform::file_info(DiskName(name));
     if (!info)
         return nullptr;
     const u32 size = size_kept(info->size);
@@ -225,9 +218,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     // A full path, as long as the folders around it: a root of any depth the system takes.
     string_path temp_file_name;
     xr_strcpy(temp_file_name, sizeof temp_file_name, name);
-    xr_fs_strlwr(temp_file_name);
-
-    restore_path_separators(temp_file_name);
+    xr_strlwr(temp_file_name);
 
     // Register file
     file desc;
@@ -372,10 +363,10 @@ void CLocatorAPI::archive::open()
     if (file)
         return;
 
-    file = Platform::FileMapping(path.c_str());
+    file = Platform::FileMapping(DiskName(path.c_str()));
     R_ASSERT3(file && file.size(), "Cannot map archive", path.c_str());
     size = file.size();
-    if (const auto info = Platform::file_info(path.c_str()))
+    if (const auto info = Platform::file_info(DiskName(path.c_str())))
         modif = u32(info->modified);
 }
 
@@ -385,39 +376,34 @@ void CLocatorAPI::forget_archive_pages() const
     for (const archive& A : m_archives)
         if (A.file)
             views.emplace_back(A.file.data(), A.file.size());
-    // Unlocking what is not locked only takes the pages out of the working set: they stay in the system's file cache. It
-    // takes a tenth of a second for every gigabyte read, so a thread of its own does it, in steps: the pages' lock is the
-    // process's. An archive closed meanwhile is an address nothing lies at, which is refused.
+    // A tenth of a second for every gigabyte read, so a thread of its own does it. An archive closed meanwhile is an
+    // address nothing lies at, which is refused.
     Threading::SpawnThread("Archive pages", [views = std::move(views)] {
-        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
-        constexpr size_t step = size_t(4) << 20;
+        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
         for (const auto& [base, size] : views)
-            for (size_t at = 0; at < size; at += step)
-                VirtualUnlock(const_cast<u8*>(base) + at, std::min(step, size - at));
+            Platform::forget_mapped_pages(base, size);
     });
 }
 
 void CLocatorAPI::delete_orphan_indices(pcstr folder)
 {
-    std::error_code error;
-    xr_vector<std::filesystem::path> orphans;
-    for (std::filesystem::directory_iterator file{ folder, error }, end; !error && file != end; file.increment(error))
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(folder)))
     {
-        const std::filesystem::path& name = file->path();
-        if (!name.filename().u8string().starts_with(u8"vfs-index-") || name.extension() != ".cache")
+        if (entry.folder || !entry.name.starts_with("vfs-index-") || !entry.name.ends_with(".cache"))
+            continue;
+        const std::string name = std::string(folder) + entry.name;
+        std::FILE* const index = Platform::open_file(DiskName(name.c_str()), "rb");
+        if (!index)
             continue;
         u32 head[2]{};
-        std::string archive;
-        std::ifstream index{ name, std::ios::binary };
-        const bool known = index.read(reinterpret_cast<char*>(head), sizeof(head)) && head[0] == VFS_INDEX_CACHE_MAGIC &&
-            head[1] >= VFS_INDEX_CACHE_VERSION && std::getline(index, archive, '\0') && archive.size() < sizeof(string_path);
+        string_path archive{};
+        const bool known = std::fread(head, sizeof(head), 1, index) == 1 && head[0] == VFS_INDEX_CACHE_MAGIC &&
+            head[1] >= VFS_INDEX_CACHE_VERSION && std::memchr(archive, 0, std::fread(archive, 1, sizeof(archive), index));
+        std::fclose(index);
         // An archive that cannot be asked for, on a drive that is not there, is as good as gone: an index is made anew.
-        std::error_code away;
-        if (!known || !std::filesystem::exists(archive, away))
-            orphans.push_back(name);
+        if (!known || !Platform::file_info(DiskName(archive)))
+            Platform::remove_file(DiskName(name.c_str()));
     }
-    for (const std::filesystem::path& orphan : orphans)
-        std::filesystem::remove(orphan, error);
 }
 
 void CLocatorAPI::archive::close() { file = {}; }
@@ -591,32 +577,21 @@ bool ignore_name(const char* _name)
     return false;
 }
 
-void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
+void CLocatorAPI::ProcessOne(pcstr path, const Platform::FolderEntry& entry)
 {
     string_path N;
-    xr_strcpy(N, sizeof N, path);
-    xr_strcat(N, entry.name);
-    xr_fs_strlwr(N);
+    strconcat(sizeof(N), N, path, entry.name.c_str());
+    xr_strlwr(N);
 
-    bool ignore = ignore_name(N);
-
-    if (ignore)
+    if (entry.hidden || ignore_name(N))
         return;
 
-    if (entry.attrib & _A_HIDDEN)
-        return;
-
-    if (entry.attrib & _A_SUBDIR)
+    if (entry.folder)
     {
         if (bNoRecurse)
             return;
-        if (0 == xr_strcmp(entry.name, "."))
-            return;
-        if (0 == xr_strcmp(entry.name, ".."))
-            return;
-        if (path[xr_strlen(path) - 1] != _DELIMITER || path[xr_strlen(path) - 1] != '/')
-            xr_strcat(N, DELIMITER);
-        Register(N, VFS_STANDARD_FILE, 0, 0, entry.size, entry.size, (u32)entry.time_write);
+        xr_strcat(N, DELIMITER);
+        Register(N, VFS_STANDARD_FILE, 0, 0, 0, 0, u32(entry.modified));
         Recurse(N);
     }
     else
@@ -624,76 +599,22 @@ void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
         if (strext(N) && (0 == strncmp(strext(N), ".db", 3) || 0 == strncmp(strext(N), ".xdb", 4)))
             ProcessArchive(N, entry.size);
         else
-            Register(N, VFS_STANDARD_FILE, 0, 0, entry.size, entry.size, (u32)entry.time_write);
+            Register(N, VFS_STANDARD_FILE, 0, 0, size_kept(entry.size), size_kept(entry.size), u32(entry.modified));
     }
-}
-
-// we need to check for file existance
-// because Unicode file names can
-// be interpolated by FindNextFile()
-
-bool ignore_path(pcstr _path)
-{
-    HANDLE h = CreateFile(_path, 0, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_READONLY | FILE_FLAG_NO_BUFFERING, nullptr);
-
-    if (h != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(h);
-        return false;
-    }
-    else
-        return true;
 }
 
 bool CLocatorAPI::Recurse(pcstr path)
 {
-    string_path scanPath = { 0 };
-    xr_strcpy(scanPath, sizeof scanPath, path);
-    xr_strcat(scanPath, ".xrignore");
-    if (Platform::file_info(scanPath))
-        return true;
-    xr_strcpy(scanPath, sizeof scanPath, path);
-    xr_strcat(scanPath, "*");
-    _finddata_t findData;
-    convert_path_separators(scanPath);
-    intptr_t handle = _findfirst(scanPath, &findData);
-    if (handle == -1)
+    std::vector<Platform::FolderEntry> entries = Platform::folder_entries(DiskName(path));
+    if (entries.empty() && !Platform::file_info(DiskName(*path ? path : ".")))
         return false;
-
-    rec_files.reserve(256);
-    size_t oldSize = rec_files.size();
-    intptr_t done = handle;
-    while (done != -1)
-    {
-        // do nothing
-        string1024 fullPath;
-        bool ignore = false;
-        if (m_Flags.test(flNeedCheck))
-        {
-            xr_strcpy(fullPath, sizeof fullPath, path);
-            xr_strcat(fullPath, findData.name);
-            ignore = ignore_name(findData.name) || ignore_path(fullPath);
-        }
-        else
-        {
-            ignore = ignore_name(findData.name);
-        }
-        if (!ignore)
-            rec_files.push_back(findData);
-        done = _findnext(handle, &findData);
-    }
-    _findclose(handle);
-    size_t newSize = rec_files.size();
-    if (newSize > oldSize)
-    {
-        std::sort(rec_files.begin() + oldSize, rec_files.end(), [](const _finddata_t& x, const _finddata_t& y)
-        {
-            return xr_strcmp(x.name, y.name) < 0;
-        });
-        for (size_t i = oldSize; i < newSize; i++) // Don't replace this with range-based for!
-            ProcessOne(path, rec_files[i]); // only index-based for can work correctly here
-        rec_files.erase(rec_files.begin() + oldSize, rec_files.end());
-    }
+    if (std::ranges::any_of(entries, [](const auto& entry) { return !xr_stricmp(entry.name.c_str(), ".xrignore"); }))
+        return true;
+    // Of two archives that hold one file the later of this order gives it.
+    std::ranges::sort(entries, {}, &Platform::FolderEntry::name);
+    for (const Platform::FolderEntry& entry : entries)
+        if (!ignore_name(entry.name.c_str()))
+            ProcessOne(path, entry);
     // insert self
     if (path[0] != '\0')
         Register(path, VFS_STANDARD_FILE, 0, 0, 0, 0, 0);
@@ -721,24 +642,22 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
     string_path fs_path;
     setup_fs_path(fs_name, fs_path);
 
-    string_path full_current_directory;
-
-    _fullpath(full_current_directory, fs_path, sizeof full_current_directory);
-
-    FS_Path* path = xr_new<FS_Path>(full_current_directory, "", "", "", 0);
+    const std::string root = Platform::full_path(fs_path);
+    FS_Path* path = xr_new<FS_Path>(root.c_str(), "", "", "", 0);
     m_paths.emplace(xr_strdup("$fs_root$"), path);
 
-    Msg("$fs_root$ = %s", full_current_directory);
+    Msg("$fs_root$ = %s", root.c_str());
 
     // Only a config named on the command line can be elsewhere: a start without one reads the
     // working folder's fsgame.ltx and behaves as it always did.
     if (fs_name && *fs_name)
     {
-        std::error_code error;
-        const std::filesystem::path root(full_current_directory), application(Core.ApplicationPath);
-        const bool same = std::filesystem::equivalent(root, application, error) ||
-            !xr_stricmp(root.lexically_normal().string().c_str(), application.lexically_normal().string().c_str());
-        m_fs_config_elsewhere = !same;
+        const auto place = [](pcstr folder) {
+            const std::string real = Platform::real_path(DiskName(folder));
+            const std::string full = real.empty() ? Platform::full_path(folder) : real;
+            return full.substr(0, full.find_last_not_of("\\/") + 1);
+        };
+        m_fs_config_elsewhere = xr_stricmp(place(root.c_str()).c_str(), place(Core.ApplicationPath).c_str()) != 0;
         if (m_fs_config_elsewhere)
             Msg("* The fs config lies outside the application folder: the installation is only read");
     }
@@ -816,8 +735,8 @@ void CLocatorAPI::_initialize(pcstr fs_name)
             _GetItem(temp, 5, capt, _delimiter);
             xr_strlwr(id);
 
-            xr_fs_strlwr(root);
-            lp_add = cnt >= 4 ? xr_fs_strlwr(add) : nullptr;
+            xr_strlwr(root);
+            lp_add = cnt >= 4 ? xr_strlwr(add) : nullptr;
             lp_def = cnt >= 5 ? def : nullptr;
             lp_capt = cnt >= 6 ? capt : nullptr;
 
@@ -830,9 +749,9 @@ void CLocatorAPI::_initialize(pcstr fs_name)
             string_path anchored;
             if (p_it == m_paths.end() && m_fs_config_elsewhere && *root)
             {
-                const std::filesystem::path relative(root);
+                const bool rooted = *root == '\\' || *root == '/' || root[1] == ':';
                 FS_Path* fsRoot = nullptr;
-                if (!relative.has_root_name() && !relative.has_root_directory() && get_path("$fs_root$", &fsRoot))
+                if (!rooted && get_path("$fs_root$", &fsRoot))
                 {
                     strconcat(sizeof(anchored), anchored, fsRoot->m_Path, root);
                     base = anchored;
@@ -874,7 +793,6 @@ void CLocatorAPI::_initialize(pcstr fs_name)
         }
     }
 
-    rec_files.clear();
     //-----------------------------------------------------------
 
     CreateLog(nullptr != strstr(Core.Params, "-nolog"));
@@ -941,7 +859,7 @@ FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
     if (asked(FSType::Virtual) && find_file(fn))
         return FileStatus(true, false);
     if (asked(FSType::External))
-        return FileStatus(Platform::file_info(fn).has_value(), true);
+        return FileStatus(Platform::file_info(DiskName(fn)).has_value(), true);
     return FileStatus(false, false);
 }
 
@@ -1178,7 +1096,7 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
 
     // correct path
     xr_strcpy(fname, _fname);
-    xr_fs_strlwr(fname);
+    xr_strlwr(fname);
 
     if (path && path[0])
         update_path(fname, path, fname);
@@ -1241,7 +1159,7 @@ IWriter* CLocatorAPI::w_open(pcstr path, pcstr _fname)
 {
     string_path fname;
     xr_strcpy(fname, _fname);
-    xr_fs_strlwr(fname); //,".$");
+    xr_strlwr(fname); //,".$");
 
     if (path && path[0])
         update_path(fname, path, fname);
@@ -1271,12 +1189,12 @@ bool CLocatorAPI::replace_file(pcstr path, const void* data, size_t size, bool d
 {
     string_path name;
     xr_strcpy(name, path);
-    xr_fs_strlwr(name);
+    xr_strlwr(name);
     if (xms_deny_write(name))
         return false;
-    if (const std::error_code error = Platform::replace_file(name, Platform::bytes_of(data, size), durable))
+    if (const std::error_code error = Platform::replace_file(DiskName(name), Platform::bytes_of(data, size), durable))
     {
-        Msg("! '%s' is not written: %s", name, xrDebug::ErrorToString(error.value()));
+        Msg("! '%s' is not written: %s", name, Platform::error_text(error.value()).c_str());
         return false;
     }
     RegisterExternal(name);
@@ -1310,13 +1228,13 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
         }
         if (!remove_files)
             return false;
-        xr_unlink(entry->name);
+        Platform::remove_file(DiskName(entry->name));
         m_files->remove(*entry);
     }
     // A folder comes before what is in it, so the last ones are the deepest.
     for (file* folder : folders | std::views::reverse)
     {
-        _rmdir(folder->name);
+        Platform::remove_empty_folder(DiskName(folder->name));
         m_files->remove(*folder);
     }
     return true;
@@ -1332,7 +1250,7 @@ void CLocatorAPI::file_delete(pcstr path, pcstr nm)
 
     if (file* entry = find_file(fname))
     {
-        xr_unlink(entry->name);
+        Platform::remove_file(DiskName(entry->name));
         m_files->remove(*entry);
     }
 }
@@ -1360,23 +1278,13 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
             return;
 
         VerifyPath(dest);
-        pstr conv_src = xr_strdup(src);
-        pstr conv_dest = xr_strdup(dest);
-        convert_path_separators(conv_src);
-        convert_path_separators(conv_dest);
-
-        const DWORD flags = MOVEFILE_WRITE_THROUGH | (overwrite ? MOVEFILE_REPLACE_EXISTING : 0);
-        const bool renamed = MoveFileExA(conv_src, conv_dest, flags) != FALSE;
-        xr_free(conv_src);
-        xr_free(conv_dest);
-
-        if (!renamed)
+        if (Platform::rename(DiskName(src), DiskName(dest), overwrite))
             return;
 
         string_path new_name;
         xr_strcpy(new_name, dest);
         file renamed_file = *source;
-        renamed_file.name = xr_fs_strlwr(new_name);
+        renamed_file.name = xr_strlwr(new_name);
         m_files->remove(*source);
         bool added = false;
         m_files->add(renamed_file, added);
@@ -1388,7 +1296,7 @@ int CLocatorAPI::file_length(pcstr src)
 {
     if (const file* known = find_file(src))
         return known->size_real;
-    const auto info = Platform::file_info(src);
+    const auto info = Platform::file_info(DiskName(src));
     return info ? int(std::min<u64>(info->size, std::numeric_limits<int>::max())) : -1;
 }
 
@@ -1451,17 +1359,8 @@ void CLocatorAPI::set_file_age(pcstr nm, u32 age)
 {
     check_pathes();
 
-    // set file
-    _utimbuf tm;
-    tm.actime = age;
-    tm.modtime = age;
-    int res = _utime(nm, &tm);
-    if (0 != res)
-    {
-        string1024 error;
-        xr_strerror(errno, error, sizeof(error));
-        Msg("! Can't set file age: '%s'. Error: '%s'", nm, error);
-    }
+    if (const std::error_code error = Platform::set_modified(DiskName(nm), age))
+        Msg("! Can't set file age: '%s'. Error: '%s'", nm, Platform::error_text(error.value()).c_str());
     else
     {
         // update record
@@ -1525,11 +1424,11 @@ bool CLocatorAPI::can_write_to_folder(pcstr path)
         string_path temp;
         pcstr fn = "$!#%TEMP%#!$.$$$";
         strconcat(sizeof temp, temp, path, path[xr_strlen(path) - 1] != _DELIMITER ? DELIMITER : "", fn);
-        FILE* hf = fopen(temp, "wb");
+        std::FILE* const hf = Platform::open_file(DiskName(temp), "wb");
         if (!hf)
             return false;
         fclose(hf);
-        xr_unlink(temp);
+        Platform::remove_file(DiskName(temp));
         return true;
     }
     return false;
@@ -1544,7 +1443,7 @@ bool CLocatorAPI::can_write_to_alias(pcstr path)
 
 bool CLocatorAPI::can_modify_file(pcstr fname)
 {
-    FILE* hf = fopen(fname, "r+b");
+    std::FILE* const hf = Platform::open_file(DiskName(fname), "r+b");
     if (hf)
     {
         fclose(hf);

@@ -178,17 +178,31 @@ corpus with tolerances. A run of the game proves a picture, a feel or a whole; e
 
 ## 8. Portability
 
-What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, waits on addresses,
-mapped files, atomic renames, the clipboard, processes, the crash filter, the user's folders, code pages) and of SDL
-(windows, input, display modes). A Windows header, type or macro stays inside a `.cpp` of that layer, of the renderer's
-swapchain, or of a service that has no other form (Media Foundation, the installer). The rules for everything else:
+What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
+topology, waits on addresses, pages of memory, files and mapped files, atomic renames, processes, the crash filter, the
+user's folders and clock, libraries loaded by name, SHA-256 and signatures) and of SDL (windows, input, display modes, the
+clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement all
+of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a `.cpp` of
+that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the installer).
+`Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
+program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
+
+The preset `linux-x64` builds with Clang what is portable today - `xrCore`, `xrMaterialSystem`, `xrCDB`, `xrVoxel` and
+the manifests of `xrContentSync` - and the suites of `GrizzlyTests` that need no more than those. They pass there against
+the same goldens as on Windows. A change of these modules is not finished while that build or a suite of it fails:
+
+    cmake --preset linux-x64 && cmake --build --preset linux-x64-dev
+
+What a compiler is told is in the file of that compiler (`cmake/XRay.Compiler.MSVC.cmake`, `XRay.Compiler.Clang.cmake`),
+where a library comes from on a system in the file of that system (`XRay.Dependencies.Windows.cmake`,
+`XRay.Dependencies.Linux.cmake`). The rules for everything else:
 
 - **Paths** are written with one case and compared without case, because old content mixes both; the virtual file system
   resolves a name to the real one through its index. New code joins with `/` or the `Path` helpers and never compares a
   path by bytes. An `#include`, of C++ or HLSL, is written with `/` and in the case of the file on the disk.
 - **Text** the game reads (scripts, configs, string tables) is Windows-1251 and stays so: it is converted by the engine's
-  own table, never by the system's locale. File names and everything the engine writes for itself are UTF-8 inside and
-  become the system's form in the platform layer.
+  own table (`Text/CodePage.h`), never by the system's locale. File names and everything the engine writes for itself are
+  UTF-8 inside and become the system's form in the platform layer.
 - **Types and macros**: sizes are spelled (`u32`, `s64`), never `long`; no `DWORD`, `HANDLE`, `TCHAR`, `__try`,
   `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
   Code is standard C++23 that Clang compiles too.
@@ -196,4 +210,6 @@ swapchain, or of a service that has no other form (Media Foundation, the install
   A Windows-only one stands behind an interface with the reason written beside it.
 - **Shaders** are HLSL compiled by DXC to SPIR-V, which is the same on both; nothing in them or in their build depends on
   a slash, a case or a drive.
+- **Order**: two arguments of one call that both change something - two draws of one random sequence - are written as two
+  statements. The compilers evaluate arguments in different orders.
 - **What crosses to the disk** - saves, caches, archives - is little-endian with fixed sizes and no `wchar_t`.

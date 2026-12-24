@@ -26,10 +26,8 @@
 #include "AccessibilityShortcuts.hpp"
 
 #include <filesystem>
-#include <locale>
 #include <thread>
 
-#include "xrCore/Text/StringConversion.hpp"
 
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
@@ -273,7 +271,7 @@ constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
 CApplication::CApplication(pcstr commandLine)
 {
-    Threading::SetCurrentThreadName("Primary thread");
+    Platform::set_thread_name("Primary thread");
     xray::render::Prepare();
     xrDebug::Initialize(commandLine);
     StartupProfileCheckpoint("Crash handler ready");
@@ -331,7 +329,7 @@ CApplication::CApplication(pcstr commandLine)
     string_path appData;
     FS.update_path(appData, "$app_data_root$", "");
     Threading::SpawnThread("Stale caches", [folder = xr_string(appData)] {
-        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
+        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
         std::error_code error;
         for (pcstr name : { "shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache" })
             std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);

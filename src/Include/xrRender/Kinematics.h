@@ -39,9 +39,9 @@ public:
     virtual void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id) = 0;
 
     // Low level interface
-    virtual u16 LL_BoneID(LPCSTR B) = 0;
+    virtual u16 LL_BoneID(pcstr B) = 0;
     virtual u16 LL_BoneID(const shared_str& B) = 0;
-    virtual LPCSTR LL_BoneName_dbg(u16 ID) = 0;
+    virtual pcstr LL_BoneName_dbg(u16 ID) = 0;
 
     virtual CInifile* LL_UserData() = 0;
     virtual accel* LL_Bones() = 0;
@@ -81,7 +81,7 @@ public:
 
     // Main functionality
     // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
-    virtual void CalculateBones(BOOL bForceExact = FALSE) = 0;
+    virtual void CalculateBones(BOOL bForceExact = false) = 0;
     virtual void CalculateBones_Invalidate() = 0;
     // The bones take their places from another skeleton, which is posed first whenever this one is.
     virtual void FollowPose(IKinematics* source) = 0;

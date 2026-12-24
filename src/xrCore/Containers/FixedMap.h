@@ -66,8 +66,8 @@ public:
     using mapped_type = T;
     using value_type = xr_fixed_map_node<K, T>;
 
-    using callback = void __fastcall(u32, const value_type&);
-    using callback_cmp = bool __fastcall(const value_type& N1, const value_type& N2);
+    using callback = void(u32, const value_type&);
+    using callback_cmp = bool(const value_type& N1, const value_type& N2);
 
     static_assert(TGrowMultiplier >= 1, "Grow multiplier can't be less than 1");
     static_assert(std::is_same_v<value_type, typename allocator::value_type>,
@@ -100,9 +100,9 @@ private:
 
         if constexpr (plain)
         {
-            ZeroMemory(newNodes, sizeof(value_type) * newLimit);
+            std::memset(newNodes, 0, sizeof(value_type) * newLimit);
             if (pool)
-                CopyMemory(newNodes, nodes, allocated_memory());
+                std::memcpy(newNodes, nodes, allocated_memory());
         }
         else
         {

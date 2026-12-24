@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "SettingsFile.h"
+#include "DiskFiles.h"
 #include "LocatorAPI.h"
 #include "XMS/xms_core.h"
 
@@ -18,6 +19,9 @@ constexpr pcstr kFirstLine = "; the settings of the game, written by the game: t
 constexpr pcstr kLastLine = "; the settings of the game, written by the game: the last line";
 
 xr_string before(pcstr path) { return xr_string(path) + ".bak"; }
+
+// (The file system remembers the name of a file that somebody has deleted since.)
+IReader* file_there(pcstr path) { return FS.exist(path, FSType::External) ? FS.r_open(path) : nullptr; }
 } // namespace
 
 void begin(IWriter& text) { text.w_string(kFirstLine); }
@@ -34,7 +38,7 @@ bool whole(const IReader& file)
 
 bool save(pcstr path, const CMemoryWriter& text)
 {
-    if (IReader* now = FS.r_open(path))
+    if (IReader* now = file_there(path))
     {
         const bool same = now->length() == text.size() && !memcmp(now->begin(), text.pointer(), text.size());
         const bool good = whole(*now);
@@ -44,24 +48,24 @@ bool save(pcstr path, const CMemoryWriter& text)
         if (good && !XMS::LayerOfPath(path))
         {
             std::error_code error;
-            std::filesystem::permissions(path, std::filesystem::perms::owner_write, std::filesystem::perm_options::add, error);
-            std::filesystem::rename(path, before(path).c_str(), error);
+            std::filesystem::permissions(Platform::native_path(DiskName(path)), std::filesystem::perms::owner_write, std::filesystem::perm_options::add, error);
+            error = Platform::rename(DiskName(path), before(path).c_str(), true);
             if (error)
                 Msg("! '%s' of before is not kept: %s", path, error.message().c_str());
         }
     }
     if (!FS.replace_file(path, text.pointer(), text.size(), false))
         return false;
-    Platform::flush_behind(path);
+    Platform::flush_behind(DiskName(path));
     return true;
 }
 
 IReader* open(pcstr path)
 {
-    IReader* file = FS.r_open(path);
+    IReader* file = file_there(path);
     if (file && whole(*file))
         return file;
-    if (IReader* copy = FS.r_open(before(path).c_str()))
+    if (IReader* copy = file_there(before(path).c_str()))
     {
         if (whole(*copy))
         {

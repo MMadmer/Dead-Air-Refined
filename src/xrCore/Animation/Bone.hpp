@@ -46,7 +46,7 @@ public:
 public:
     IC void construct();
 
-    void set_callback(u32 Type, BoneCallback C, void* Param, BOOL overwrite = FALSE)
+    void set_callback(u32 Type, BoneCallback C, void* Param, BOOL overwrite = false)
     {
         Callback = C;
         Callback_Param = Param;
@@ -58,7 +58,7 @@ public:
     {
         Callback = nullptr;
         Callback_Param = nullptr;
-        Callback_overwrite = FALSE;
+        Callback_overwrite = false;
         Callback_type = 0;
     }
     void set_callback_overwrite(BOOL v) { Callback_overwrite = v; }
@@ -500,7 +500,7 @@ IC void CBoneInstance::construct()
 
     Callback = nullptr;
     Callback_Param = nullptr;
-    Callback_overwrite = FALSE;
+    Callback_overwrite = false;
     Callback_type = 0;
 }
 

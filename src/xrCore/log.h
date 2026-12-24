@@ -10,7 +10,7 @@ struct Fmatrix;
 
 #define VPUSH(a) ((a).x), ((a).y), ((a).z)
 
-void __cdecl Msg(pcstr format, ...);
+void Msg(pcstr format, ...);
 
 void Log(pcstr msg);
 void Log(pcstr msg, pcstr dop);
@@ -24,7 +24,6 @@ void Log(pcstr msg, float dop);
 void Log(pcstr msg, const Fvector& dop);
 void Log(pcstr msg, const Fmatrix& dop);
 
-void LogWinErr(pcstr msg, long err_code);
 
 struct LogCallback
 {

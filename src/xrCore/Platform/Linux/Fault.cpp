@@ -1,0 +1,140 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "xrCore/Platform/Fault.h"
+
+#include "ThreadState.h"
+#include "xrCore/Platform/Thread.h"
+
+#include <cerrno>
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <new>
+
+#include <sys/syscall.h>
+#include <unistd.h>
+
+namespace Platform
+{
+namespace
+{
+constexpr int kFaults[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE};
+
+FaultHandlers s_handlers;
+
+// The handlers run on a stack of their own: the thread's may be what ran out.
+constexpr size_t kReportStack = 256 * 1024;
+thread_local std::unique_ptr<u8[]> s_report_stack;
+
+// (SA_RESETHAND: when the handler returns, the instruction fails again and the system ends the program as it would have.)
+void faulted(int, siginfo_t* const info, void* const registers)
+{
+    static Fault fault;
+    fault.info = *info;
+    describe_thread(fault.thread, registers);
+    if (s_handlers.fault)
+        s_handlers.fault(fault);
+}
+
+void aborted(int)
+{
+    if (s_handlers.failure)
+        s_handlers.failure("application is aborting", nullptr, __FUNCTION__, __FILE__, __LINE__);
+}
+
+void out_of_memory()
+{
+    if (!s_handlers.out_of_memory)
+        throw std::bad_alloc();
+    s_handlers.out_of_memory(0);
+}
+
+void listen(const int signal, void (*const handler)(int, siginfo_t*, void*), void (*const simple)(int), const int flags)
+{
+    struct sigaction action{};
+    if (handler)
+        action.sa_sigaction = handler;
+    else
+        action.sa_handler = simple;
+    action.sa_flags = flags | (handler ? SA_SIGINFO : 0);
+    sigaction(signal, &action, nullptr);
+}
+
+// The thread that is looked at describes itself in the handler of a signal of its own.
+struct Look
+{
+    u32 thread;
+    ThreadState state;
+    std::atomic<u32> done;
+};
+std::atomic<Look*> s_look;
+
+void looked_at(int, siginfo_t*, void* const registers)
+{
+    const int error = errno;
+    // (A signal may come after its asker has given up, and find the next one's question.)
+    Look* look = s_look;
+    if (look && look->thread == thread_id() && s_look.compare_exchange_strong(look, nullptr))
+    {
+        describe_thread(look->state, registers);
+        look->done = 1;
+        wake_all(look->done);
+    }
+    errno = error;
+}
+} // namespace
+
+void set_fault_handlers(const FaultHandlers* handlers)
+{
+    s_handlers = handlers ? *handlers : FaultHandlers{};
+    // The first walk of a stack loads a library, which a handler must not.
+    void* frame;
+    backtrace(&frame, 1);
+    for (const int signal : kFaults)
+        listen(signal, handlers ? faulted : nullptr, SIG_DFL, SA_ONSTACK | SA_RESETHAND);
+    listen(SIGABRT, nullptr, handlers ? aborted : SIG_DFL, SA_ONSTACK | SA_RESETHAND);
+    std::set_new_handler(handlers ? out_of_memory : nullptr);
+}
+
+void prepare_thread()
+{
+    s_report_stack = std::make_unique<u8[]>(kReportStack);
+    const stack_t stack{s_report_stack.get(), 0, kReportStack};
+    sigaltstack(&stack, nullptr);
+}
+
+void leave_thread()
+{
+    const stack_t none{nullptr, SS_DISABLE, 0};
+    sigaltstack(&none, nullptr);
+    s_report_stack.reset();
+}
+
+bool look_at_thread(const u32 id, void (*look)(const ThreadState&, u64, void*), void* context)
+{
+    static std::mutex one_at_a_time;
+    static Look looked;
+    std::lock_guard lock(one_at_a_time);
+    const int signal = SIGRTMIN + 1;
+    listen(signal, looked_at, nullptr, SA_ONSTACK | SA_RESTART);
+    looked.thread = id;
+    looked.done = 0;
+    s_look = &looked;
+    if (syscall(SYS_tgkill, getpid(), id, signal))
+    {
+        s_look = nullptr;
+        return false;
+    }
+    // A thread that lets no signal in for a second is taken for one that cannot be looked at.
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    while (!looked.done && std::chrono::steady_clock::now() < until)
+        wait(looked.done, 0, 100);
+    if (!looked.done && s_look.exchange(nullptr))
+        return false;
+    while (!looked.done)
+        wait(looked.done, 0);
+    look(looked.state, instruction_of(looked.state), context);
+    return true;
+}
+} // namespace Platform

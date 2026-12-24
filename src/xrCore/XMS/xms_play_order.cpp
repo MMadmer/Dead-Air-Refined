@@ -5,6 +5,8 @@
 
 #include "xms_play_order.h"
 
+#include "xrCore/DiskFiles.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <mutex>
@@ -50,14 +52,9 @@ void read_places()
 {
     s_read = true;
     FS.update_path(s_file, "$app_data_root$", "xms_music_order.txt");
-    FILE* f = fopen(s_file, "rb");
-    if (!f)
-        return;
     xr_string text;
-    char chunk[4096];
-    for (size_t n; (n = fread(chunk, 1, sizeof(chunk), f)) > 0;)
-        text.append(chunk, n);
-    fclose(f);
+    if (ReadDiskFile(s_file, text) != DiskRead::Done)
+        return;
     for (size_t at = 0; at < text.size() && s_places.size() < places_max;)
     {
         size_t end = text.find('\n', at);

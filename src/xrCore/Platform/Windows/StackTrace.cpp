@@ -1,10 +1,11 @@
 #include "stdafx.h"
 
-#include "StackTrace.h"
+#include "xrCore/Debug/StackTrace.h"
 
-#include "Threading/ScopeLock.hpp"
+#include "ThreadState.h"
+#include "xrCore/Threading/ScopeLock.hpp"
 
-#   include <DbgHelp.h>
+#include <DbgHelp.h>
 
 namespace
 {
@@ -33,8 +34,8 @@ ICF void load_function(T& func, cpcstr name)
         Msg("! [StackTraceBuilder] Failed to load %s function", name);
 }
 
-#   define STRINGIZE_HELPER(value) #value
-#   define STRINGIZE(value) STRINGIZE_HELPER(value)
+#define STRINGIZE_HELPER(value) #value
+#define STRINGIZE(value) STRINGIZE_HELPER(value)
 
 ICF void init_dbghelp()
 {
@@ -60,8 +61,8 @@ ICF void init_dbghelp()
     load_function(symFunctionTableAccess, STRINGIZE(SymFunctionTableAccess));
 }
 
-#   undef STRINGIZE_HELPER
-#   undef STRINGIZE
+#undef STRINGIZE_HELPER
+#undef STRINGIZE
 } // namespace
 
 struct StackTraceBuilder
@@ -145,7 +146,7 @@ bool StackTraceBuilder::GetNextStackFrameString(LPSTACKFRAME stackFrame, PCONTEX
     {
         if (dwFunctionOffset)
         {
-            xr_sprintf(formatBuff, _countof(formatBuff), " %s() + %Iu byte(s)", functionInfo->Name, dwFunctionOffset);
+            xr_sprintf(formatBuff, _countof(formatBuff), " %s() + %llu byte(s)", functionInfo->Name, dwFunctionOffset);
         }
         else
         {
@@ -206,8 +207,11 @@ STACKFRAME MakeInitialStackFrame(PCONTEXT threadCtx)
     return stackFrame;
 }
 
-xr_vector<xr_string> BuildStackTrace(PCONTEXT threadCtx, u16 maxFramesCount)
+xr_vector<xr_string> BuildStackTrace(const Platform::ThreadState& thread, u16 maxFramesCount)
 {
+    // (The walk changes the registers it is given.)
+    CONTEXT registers = Platform::context_of(thread);
+    PCONTEXT threadCtx = &registers;
     ScopeLock Lock(&s_dbghelp_lock);
 
     StackTraceBuilder builder;
@@ -229,8 +233,15 @@ xr_vector<xr_string> BuildStackTrace(PCONTEXT threadCtx, u16 maxFramesCount)
     return traceResult;
 }
 
-xr_vector<AnonymousStackFrame> BuildAnonymousStackTrace(PCONTEXT threadCtx, u16 maxFramesCount)
+xr_vector<xr_string> BuildStackTrace(const Platform::Fault& fault, u16 maxFramesCount)
 {
+    return BuildStackTrace(Platform::state_of(*Platform::exception_of(fault).ContextRecord), maxFramesCount);
+}
+
+xr_vector<AnonymousStackFrame> BuildAnonymousStackTrace(const Platform::ThreadState& thread, u16 maxFramesCount)
+{
+    CONTEXT registers = Platform::context_of(thread);
+    PCONTEXT threadCtx = &registers;
     ScopeLock lock(&s_dbghelp_lock);
 
     StackTraceBuilder builder;
@@ -271,5 +282,5 @@ xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
     RtlCaptureContext(&currentThreadCtx); /// GetThreadContext can't be used on the current thread
     currentThreadCtx.ContextFlags = CONTEXT_FULL;
 
-    return BuildStackTrace(&currentThreadCtx, maxFramesCount);
+    return BuildStackTrace(Platform::state_of(currentThreadCtx), maxFramesCount);
 }

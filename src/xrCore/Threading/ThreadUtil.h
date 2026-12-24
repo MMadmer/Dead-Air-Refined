@@ -1,45 +1,20 @@
 #pragma once
 
+#include "xrCore/Cpu.h"
+#include "xrCore/Platform/Thread.h"
+
+#include <functional>
 #include <thread>
 
 namespace Threading
 {
-enum class priority_class
-{
-    idle,
-    below_normal,
-    normal,
-    above_normal,
-    high,
-    realtime,
-};
-
-enum class priority_level
-{
-    idle,
-    lowest,
-    below_normal,
-    normal,
-    above_normal,
-    highest,
-    time_critical,
-};
-
-priority_level GetCurrentThreadPriorityLevel();
-priority_class GetCurrentProcessPriorityClass();
-
-void SetCurrentThreadPriorityLevel(priority_level prio);
-void SetCurrentProcessPriorityClass(priority_class cls);
-
-void SetCurrentThreadName(cpcstr name);
-
 template <typename Function, typename... Args>
-[[nodiscard]] std::thread RunThread(cpcstr name, Function&& function, Args&&... args)
+[[nodiscard]] std::thread RunThread(pcstr name, Function&& function, Args&&... args)
 {
     return std::thread(
         [name, function = std::forward<Function>(function), ... args = std::forward<Args>(args)]() mutable
         {
-            SetCurrentThreadName(name);
+            Platform::set_thread_name(name);
             CPU::InitializeThread();
             std::invoke(std::move(function), std::move(args)...);
         });

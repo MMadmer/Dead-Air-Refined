@@ -28,7 +28,7 @@ public:
 
     IC void set(Type ltType, float x, float y, float z)
     {
-        ZeroMemory(this, sizeof(Flight));
+        std::memset(this, 0, sizeof(Flight));
         type = ltType;
         diffuse.set(1.0f, 1.0f, 1.0f, 1.0f);
         specular.set(diffuse);
@@ -59,7 +59,7 @@ public:
 
     IC void set(float r, float g, float b)
     {
-        ZeroMemory(this, sizeof(Fmaterial));
+        std::memset(this, 0, sizeof(Fmaterial));
         diffuse.r = ambient.r = r;
         diffuse.g = ambient.g = g;
         diffuse.b = ambient.b = b;
@@ -68,7 +68,7 @@ public:
     }
     IC void set(float r, float g, float b, float a)
     {
-        ZeroMemory(this, sizeof(Fmaterial));
+        std::memset(this, 0, sizeof(Fmaterial));
         diffuse.r = ambient.r = r;
         diffuse.g = ambient.g = g;
         diffuse.b = ambient.b = b;
@@ -77,7 +77,7 @@ public:
     }
     IC void set(Fcolor& c)
     {
-        ZeroMemory(this, sizeof(Fmaterial));
+        std::memset(this, 0, sizeof(Fmaterial));
         diffuse.r = ambient.r = c.r;
         diffuse.g = ambient.g = c.g;
         diffuse.b = ambient.b = c.b;

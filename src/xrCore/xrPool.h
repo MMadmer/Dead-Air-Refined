@@ -7,7 +7,7 @@ class poolSS
     T* list;
     xr_vector<T*> blocks;
 
-    T** access(T* P) { return (T**)LPVOID(P); }
+    T** access(T* P) { return reinterpret_cast<T**>(P); }
 
     void block_create()
     {

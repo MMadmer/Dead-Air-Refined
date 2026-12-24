@@ -8,6 +8,12 @@
 
 struct SDL_Window;
 
+namespace Platform
+{
+struct Fault;
+struct ThreadState;
+} // namespace Platform
+
 enum class AssertionResult : int
 {
     undefined = -1,
@@ -67,15 +73,14 @@ class xrDebug
 {
 public:
     using OutOfMemoryCallbackFunc = void(*)();
-    using UnhandledExceptionFilter = LONG(WINAPI*)(EXCEPTION_POINTERS* exPtrs);
 
 private:
     static IWindowHandler* windowHandler;
     static IUserConfigHandler* userConfigHandler;
-    static UnhandledExceptionFilter PrevFilter;
     static OutOfMemoryCallbackFunc OutOfMemoryCallback;
     static bool ErrorAfterDialog;
     static bool ShowErrorMessage;
+    static bool ShowStack;
 
 public:
     xrDebug() = delete;
@@ -95,7 +100,6 @@ public:
     static OutOfMemoryCallbackFunc GetOutOfMemoryCallback() { return OutOfMemoryCallback; }
     static void SetOutOfMemoryCallback(OutOfMemoryCallbackFunc cb) { OutOfMemoryCallback = cb; }
     static bool WouldShowErrorMessage() { return ShowErrorMessage; }
-    static pcstr ErrorToString(long code);
     static void GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLocation& loc, const char* expr,
                            const char* desc, const char* arg1 = nullptr, const char* arg2 = nullptr);
     static void Fatal(const ErrorLocation& loc, const char* format, ...);
@@ -113,20 +117,18 @@ public:
     static AssertionResult ShowMessage(pcstr title, pcstr message, bool simpleMode = true);
 
     static void LogStackTrace(const char* header);
-    // Another thread's stack from its context (taken while it was suspended): the hang watchdog's.
-    static void LogStackTrace(const char* header, PCONTEXT threadContext);
+    // Another thread's, from the registers Platform::look_at_thread showed.
+    static void LogStackTrace(const char* header, const Platform::ThreadState& thread);
 
 private:
     static Lock failLock;
 
-    static void FormatLastError(char* buffer, const size_t& bufferSize);
-    static void SetupExceptionHandler();
-    static LONG WINAPI UnhandledFilter(EXCEPTION_POINTERS* exPtrs);
+    static void OnFault(Platform::Fault& fault);
 };
 
 // forward declaration
 // Definition is in xrCore/_std_extensions.h
-inline int __cdecl xr_sprintf(pstr destination, size_t const buffer_size, pcstr format_string, ...);
+inline int xr_sprintf(pstr destination, size_t const buffer_size, pcstr format_string, ...);
 
 // for debug purposes only
 template<typename... Args>

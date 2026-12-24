@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Platform/System.h"
 
 #include <atomic>
 #include <cmath>
@@ -593,7 +594,7 @@ void cache_write(const Built& b)
     const Platform::Bytes parts[] = {Platform::bytes_of(&h, sizeof(h)), Platform::bytes_of(b.visuals),
         Platform::bytes_of(b.clusters), Platform::bytes_of(b.tris), Platform::bytes_of(b.verts)};
     if (const std::error_code error = Platform::replace_file(path, parts, false))
-        Msg("! '%s' is not written: %s", path, xrDebug::ErrorToString(error.value()));
+        Msg("! '%s' is not written: %s", path, Platform::error_text(error.value()).c_str());
 }
 
 // The worker: the cache, or every source's hierarchy on threads of its own under the game's (the biggest first, each

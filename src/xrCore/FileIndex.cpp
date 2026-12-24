@@ -5,22 +5,10 @@
 #include "FileIndex.h"
 #include "xrCommon/xr_hash.h"
 
+#include <mutex>
+
 namespace
 {
-struct Reading
-{
-    SRWLOCK& lock;
-    explicit Reading(SRWLOCK& it) : lock(it) { AcquireSRWLockShared(&lock); }
-    ~Reading() { ReleaseSRWLockShared(&lock); }
-};
-
-struct Writing
-{
-    SRWLOCK& lock;
-    explicit Writing(SRWLOCK& it) : lock(it) { AcquireSRWLockExclusive(&lock); }
-    ~Writing() { ReleaseSRWLockExclusive(&lock); }
-};
-
 constexpr auto by_name = [](const CLocatorAPI::file* a, const CLocatorAPI::file* b) {
     return std::strcmp(a->name, b->name) < 0;
 };
@@ -30,7 +18,7 @@ size_t CLocatorAPI::FileIndex::Hash::operator()(const std::string_view name) con
 
 CLocatorAPI::file* CLocatorAPI::FileIndex::find(const std::string_view name) const
 {
-    Reading reading(m_lock);
+    const std::shared_lock reading(m_lock);
     const auto it = m_table.find(name);
     return it != m_table.end() && (*it)->order ? *it : nullptr;
 }
@@ -54,7 +42,7 @@ pcstr CLocatorAPI::FileIndex::keep_name(const std::string_view name)
 CLocatorAPI::file* CLocatorAPI::FileIndex::add(const file& description, bool& added)
 {
     VERIFY(description.order);
-    Writing writing(m_lock);
+    const std::unique_lock writing(m_lock);
     file* record;
     if (const auto it = m_table.find(std::string_view(description.name)); it != m_table.end())
     {
@@ -82,7 +70,7 @@ CLocatorAPI::file* CLocatorAPI::FileIndex::add(const file& description, bool& ad
 
 void CLocatorAPI::FileIndex::remove(file& record)
 {
-    Writing writing(m_lock);
+    const std::unique_lock writing(m_lock);
     if (record.order)
         --m_size;
     record.order = 0;
@@ -106,7 +94,7 @@ void CLocatorAPI::FileIndex::sort()
 
 xr_vector<CLocatorAPI::file*> CLocatorAPI::FileIndex::beginning_with(const std::string_view prefix)
 {
-    Writing writing(m_lock);
+    const std::unique_lock writing(m_lock);
     if (m_unsorted)
         sort();
 

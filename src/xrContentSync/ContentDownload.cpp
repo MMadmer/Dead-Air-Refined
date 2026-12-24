@@ -16,10 +16,6 @@
 #include <thread>
 #include <vector>
 
-#define WIN32_LEAN_AND_MEAN
-// std::min / std::max are used throughout; the windows.h macros of the same name would
-// swallow them.
-#define NOMINMAX
 #include <windows.h>
 #include <winhttp.h>
 

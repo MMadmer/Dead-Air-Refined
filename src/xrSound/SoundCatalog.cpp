@@ -52,7 +52,7 @@ bool SoundCatalog::describe(pcstr file, SoundHeader& header)
 {
     string_path path;
     xr_strcpy(path, file);
-    xr_fs_strlwr(path);
+    xr_strlwr(path);
     const CLocatorAPI::file* found = FS.GetFileDesc(path);
     if (!found)
         return false;
@@ -91,7 +91,7 @@ void SoundCatalog::open(pcstr path)
     // The file system knows its files by their names in lower case.
     string_path name;
     xr_strcpy(name, path);
-    m_path = xr_fs_strlwr(name);
+    m_path = xr_strlwr(name);
     IReader* reader = FS.r_open(name);
     if (!reader)
         return;

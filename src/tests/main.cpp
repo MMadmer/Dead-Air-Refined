@@ -6,6 +6,9 @@
 //     GrizzlyTests [--list] [--game <folder>] [--path-log <file>] [--record] [suite | suite.test | suite*] ...
 #include "xrCore/xrCore.h"
 
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/System.h"
+
 #include "check.h"
 
 #include <chrono>
@@ -61,9 +64,9 @@ bool recording() { return g_record; }
 const std::string& scratch_folder()
 {
     static const std::string folder = [] {
-        const auto path = std::filesystem::temp_directory_path() / std::format("grizzly_tests_{}", GetCurrentProcessId());
-        std::filesystem::create_directories(path);
-        return path.string();
+        const std::string path = Platform::full_path((std::filesystem::temp_directory_path() / "").string().c_str()) + std::format("grizzly_tests_{}", Platform::process_id());
+        std::filesystem::create_directories(Platform::native_path(path.c_str()));
+        return path;
     }();
     g_scratch = true;
     return folder;
@@ -75,7 +78,7 @@ void start_file_system()
         return;
     g_file_system = true;
     const std::string config = scratch_folder() + "\\fsgame.ltx";
-    std::ofstream(config, std::ios::binary) << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+    std::ofstream(Platform::native_path(config.c_str()), std::ios::binary) << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
                                                "$logs$ = false| false| $app_data_root$| logs\\\r\n"
                                                "$game_data$ = true| false| $fs_root$| gamedata\\\r\n";
     FS._initialize(config.c_str());
@@ -91,7 +94,7 @@ static void leave_nothing_behind()
         FS._destroy();
     std::error_code error;
     if (g_scratch)
-        std::filesystem::remove_all(scratch_folder(), error);
+        std::filesystem::remove_all(Platform::native_path(scratch_folder().c_str()), error);
 }
 
 void golden(const char* name, const std::string& text)
@@ -201,18 +204,17 @@ static int run(int argc, char** argv)
 int main(int argc, char** argv)
 {
     // A test must not wait for anybody: a fatal error prints and ends the program, and so does a run that hangs.
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-    _putenv_s("GRIZZLY_UNATTENDED", "1");
+    Platform::set_variable("GRIZZLY_UNATTENDED", "1");
     std::set_terminate([] {
         fprintf(stderr, "terminated: an exception nobody caught\n");
         fflush(nullptr);
-        TerminateProcess(GetCurrentProcess(), 3);
+        Platform::end_process(3);
     });
     std::thread([] {
         std::this_thread::sleep_for(std::chrono::minutes(5));
         fprintf(stderr, "a run of tests ends within five minutes: this one hangs\n");
         fflush(nullptr);
-        TerminateProcess(GetCurrentProcess(), 4);
+        Platform::end_process(4);
     }).detach();
 
     xrDebug::Initialize("");
@@ -221,5 +223,5 @@ int main(int argc, char** argv)
     fflush(stdout);
     tests::leave_nothing_behind();
     // (The modules' statics were never started as a game: their destructors are not run.)
-    TerminateProcess(GetCurrentProcess(), UINT(code));
+    Platform::end_process(code);
 }

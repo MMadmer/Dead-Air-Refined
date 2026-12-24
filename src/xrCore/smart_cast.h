@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "Common/Compiler.inl"
+#include "xr_types.h"
+
 #include <atomic>
 #include <concepts>
 #include <type_traits>
@@ -11,10 +14,21 @@
 // smart_cast is dynamic_cast with a memory. The walk over the class hierarchy happens once for a pair of types and the
 // dynamic class of the object; from then on the answer is the distance it found, kept under the address of the object's
 // virtual table.
+#ifdef _MSC_VER
 extern "C" const char __ImageBase;
+#else
+extern "C" const char __executable_start;
+#endif
 
 namespace smart_cast_detail
 {
+// The start of the program, which its virtual tables are a part of.
+#ifdef _MSC_VER
+inline constexpr const char& PROGRAM = __ImageBase;
+#else
+inline constexpr const char& PROGRAM = __executable_start;
+#endif
+
 constexpr u32 SLOTS = 32;
 // The answer of an object that is not of the type asked for.
 constexpr u32 NOT_OF_TYPE = 0x80000000;
@@ -30,7 +44,7 @@ inline std::atomic<u64> memory[SLOTS];
 u64 describe(const void* object, const void* answer, const std::type_info& to);
 
 template <typename To, typename From>
-__declspec(noinline) To* walk(From* object, std::atomic<u64>& slot)
+NO_INLINE To* walk(From* object, std::atomic<u64>& slot)
 {
     To* const answer = dynamic_cast<To*>(object);
     if (const u64 entry = describe(object, answer, typeid(To)))
@@ -39,7 +53,7 @@ __declspec(noinline) To* walk(From* object, std::atomic<u64>& slot)
 }
 
 template <typename To, typename From>
-__forceinline To* cast(From* object)
+FORCE_INLINE To* cast(From* object)
 {
     if constexpr (std::convertible_to<From*, To*>)
         return object;
@@ -50,7 +64,7 @@ __forceinline To* cast(From* object)
         if (!object)
             return nullptr;
 
-        const u32 table = u32(*reinterpret_cast<const uintptr_t*>(object) - reinterpret_cast<uintptr_t>(&__ImageBase));
+        const u32 table = u32(*reinterpret_cast<const uintptr_t*>(object) - reinterpret_cast<uintptr_t>(&PROGRAM));
         auto& slot = memory<std::remove_const_t<To>, std::remove_const_t<From>>[(table >> 3 ^ table >> 8) % SLOTS];
         const u64 entry = slot.load(std::memory_order_relaxed);
         if (u32(entry >> 32) == table)
@@ -69,14 +83,14 @@ __forceinline To* cast(From* object)
 
 template <typename To, typename From>
     requires std::is_pointer_v<To>
-__forceinline To smart_cast(From* object)
+FORCE_INLINE To smart_cast(From* object)
 {
     return smart_cast_detail::cast<std::remove_pointer_t<To>>(object);
 }
 
 template <typename To, typename From>
     requires std::is_lvalue_reference_v<To>
-__forceinline To smart_cast(From& object)
+FORCE_INLINE To smart_cast(From& object)
 {
     if (auto* answer = smart_cast_detail::cast<std::remove_reference_t<To>>(&object))
         return *answer;

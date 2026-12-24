@@ -4,6 +4,8 @@
 #include "xrDebug.h"
 #include "Debug/CrashReport.h"
 #include "Debug/StackTrace.h"
+#include "Platform/Fault.h"
+#include "Platform/System.h"
 #include "os_clipboard.h"
 #include "log.h"
 #include "Threading/ScopeLock.hpp"
@@ -11,26 +13,8 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
-#include <csignal>
 #include <cstdio>
 #include <cstdlib>
-
-#   include <dbghelp.h>
-#   include <direct.h>
-#   include <new.h> // for _set_new_mode
-
-#   include "Debug/dxerr.h"
-
-constexpr SDL_MessageBoxButtonData buttons[] =
-{
-    /* .flags, .buttonID, .text */
-    { 0, (int)AssertionResult::ignore, "Continue"  },
-    { 0, (int)AssertionResult::tryAgain, "Try again" },
-
-    { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT |
-      SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,
-         (int)AssertionResult::abort, "Cancel" }
-};
 
 // Nobody sits before a test or a script's run: a box would stand there for good. GRIZZLY_UNATTENDED says so, and the
 // programs that such a run starts inherit it.
@@ -49,33 +33,14 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
         return simpleMode ? AssertionResult::ok : AssertionResult::abort;
     }
 
-    HWND hwnd = nullptr;
-    if (windowHandler)
-        hwnd = static_cast<HWND>(windowHandler->GetApplicationWindowHandle());
-    // A box owned by a window of another thread disables it, which waits for that thread: from a thread that failed
-    // while the window's thread waits for it, the box has no owner and stays on top.
-    UINT topmost = 0;
-    if (hwnd && GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId())
+    void* const window = windowHandler ? windowHandler->GetApplicationWindowHandle() : nullptr;
+    switch (Platform::show_failure(window, title, message, !simpleMode))
     {
-        hwnd = nullptr;
-        topmost = MB_TOPMOST | MB_SETFOREGROUND;
-    }
-
-    if (simpleMode)
-    {
-        MessageBox(hwnd, message, title, MB_OK | MB_ICONERROR | MB_SYSTEMMODAL | topmost);
-        return AssertionResult::ok;
-    }
-
-    const int result = MessageBox(hwnd, message, title,
-        MB_CANCELTRYCONTINUE | MB_ICONERROR | MB_SYSTEMMODAL | topmost);
-
-    switch (result)
-    {
-    case IDCANCEL: return AssertionResult::abort;
-    case IDTRYAGAIN: return AssertionResult::tryAgain;
-    case IDCONTINUE: return AssertionResult::ignore;
-    default: return AssertionResult::undefined;
+    case Platform::Answer::ok: return AssertionResult::ok;
+    case Platform::Answer::cancel: return AssertionResult::abort;
+    case Platform::Answer::retry: return AssertionResult::tryAgain;
+    case Platform::Answer::proceed: return AssertionResult::ignore;
+    default: return simpleMode ? AssertionResult::ok : AssertionResult::undefined;
     }
 }
 
@@ -112,10 +77,10 @@ SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data,
 
 IWindowHandler* xrDebug::windowHandler = nullptr;
 IUserConfigHandler* xrDebug::userConfigHandler = nullptr;
-xrDebug::UnhandledExceptionFilter xrDebug::PrevFilter = nullptr;
 xrDebug::OutOfMemoryCallbackFunc xrDebug::OutOfMemoryCallback = nullptr;
 bool xrDebug::ErrorAfterDialog = false;
 bool xrDebug::ShowErrorMessage = true;
+bool xrDebug::ShowStack = true;
 
 Lock xrDebug::failLock;
 
@@ -129,9 +94,9 @@ void xrDebug::LogStackTrace(const char* header)
     }
 }
 
-void xrDebug::LogStackTrace(const char* header, PCONTEXT threadContext)
+void xrDebug::LogStackTrace(const char* header, const Platform::ThreadState& thread)
 {
-    xr_vector<xr_string> stackTrace = BuildStackTrace(threadContext, 128);
+    xr_vector<xr_string> stackTrace = BuildStackTrace(thread, 128);
     Msg("%s", header);
     for (const auto& frame : stackTrace)
         Msg("%s", frame.c_str());
@@ -233,7 +198,7 @@ void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLoca
     Log(assertionInfo);
     FlushLog();
 
-    if (DebuggerIsPresent() || strstr(GetCommandLine(), "-no_call_stack_assert"))
+    if (DebuggerIsPresent() || !ShowStack)
         return;
 
     Log("stack trace:\n");
@@ -264,7 +229,7 @@ void xrDebug::Fatal(const ErrorLocation& loc, const char* format, ...)
 AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, long hresult, const char* arg1,
                    const char* arg2)
 {
-    return Fail(ignoreAlways, loc, expr, xrDebug::ErrorToString(hresult), arg1, arg2);
+    return Fail(ignoreAlways, loc, expr, Platform::error_text(static_cast<int>(hresult)), arg1, arg2);
 }
 
 AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, const char* desc, const char* arg1,
@@ -307,7 +272,7 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
             break;
 
         case AssertionResult::undefined:
-            Msg("! The error's window did not open: %s", ErrorToString(GetLastError()));
+            Msg("! The error's window did not open: %s", Platform::error_text(Platform::last_error()).c_str());
             FlushLog();
             [[fallthrough]];
         case AssertionResult::abort:
@@ -353,26 +318,10 @@ void xrDebug::DoExit(const std::string& message)
     if (windowHandler)
         windowHandler->OnFatalError();
 
-    TerminateProcess(GetCurrentProcess(), 1);
-    // if you're under debugger, you can jump here manually
-    if (windowHandler)
-        windowHandler->OnErrorDialog(false);
+    Platform::end_process(1);
 }
 
-pcstr xrDebug::ErrorToString(long code)
-{
-    const char* result = nullptr;
-    static string1024 descStorage;
-    DXGetErrorDescription(code, descStorage, sizeof(descStorage));
-    if (!result)
-    {
-        FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, code, 0, descStorage, sizeof(descStorage) - 1, nullptr);
-        result = descStorage;
-    }
-    return result;
-}
-
-int out_of_memory_handler(size_t size)
+void out_of_memory_handler(size_t size)
 {
     Memory.release_emergency_reserve();
 
@@ -394,14 +343,6 @@ int out_of_memory_handler(size_t size)
         log_vminfo();
     }
     xrDebug::Fatal(DEBUG_INFO, "Out of memory. Memory request: %zu K", size / 1024);
-    return 1;
-}
-
-void xrDebug::SetupExceptionHandler()
-{
-    const auto prevMode = SetErrorMode(SEM_NOGPFAULTERRORBOX);
-    SetErrorMode(prevMode | SEM_NOGPFAULTERRORBOX);
-    CrashReporter::Initialize();
 }
 
 void xrDebug::OnFilesystemInitialized()
@@ -411,36 +352,17 @@ void xrDebug::OnFilesystemInitialized()
 
 bool xrDebug::DebuggerIsPresent()
 {
-    return IsDebuggerPresent();
+    return Platform::debugger_present();
 }
 
-void xrDebug::FormatLastError(char* buffer, const size_t& bufferSize)
-{
-    const int lastErr = GetLastError();
-    if (lastErr == ERROR_SUCCESS)
-    {
-        *buffer = 0;
-        return;
-    }
-    void* msg = nullptr;
-    FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, nullptr, lastErr,
-                  MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (pstr)&msg, 0, nullptr);
-    // XXX nitrocaster: check buffer overflow
-    xr_sprintf(buffer, bufferSize, "[error][%8d]: %s", lastErr, (char*)msg);
-    LocalFree(msg);
-}
-
-LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
+void xrDebug::OnFault(Platform::Fault& fault)
 {
     ScopeLock lock(&failLock);
 
-    string256 errMsg;
-    FormatLastError(errMsg, sizeof(errMsg));
-    if (!ErrorAfterDialog && !strstr(GetCommandLine(), "-no_call_stack_assert"))
+    const int lastError = Platform::last_error();
+    if (!ErrorAfterDialog && ShowStack)
     {
-        CONTEXT save = *exPtrs->ContextRecord;
-        xr_vector<xr_string> stackTrace = BuildStackTrace(exPtrs->ContextRecord, 1024);
-        *exPtrs->ContextRecord = save;
+        const xr_vector<xr_string> stackTrace = BuildStackTrace(fault, 1024);
         Msg("stack trace:\n");
 #ifdef DEBUG
         if (!DebuggerIsPresent())
@@ -456,18 +378,11 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
                 os_clipboard::update_clipboard(buffer);
 #endif
         }
-        if (*errMsg)
-        {
-            Msg("\n%s", errMsg);
-            xr_strcat(errMsg, "\r\n");
-#ifdef DEBUG
-            if (!DebuggerIsPresent())
-                os_clipboard::update_clipboard(buffer);
-#endif
-        }
+        if (lastError)
+            Msg("\n[error][%8d]: %s", lastError, Platform::error_text(lastError).c_str());
     }
     FlushLog();
-    const bool reportWritten = CrashReporter::WriteCrash(exPtrs);
+    const bool reportWritten = CrashReporter::WriteCrash(fault);
 
     if (reportWritten)
         Msg("* Anonymous diagnostic report saved to %s", CrashReporter::LatestReportPath());
@@ -503,112 +418,42 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
 
     if (windowHandler)
         windowHandler->OnErrorDialog(false);
-
-    return EXCEPTION_EXECUTE_HANDLER;
 }
 
-[[noreturn]]
-void xr_terminate()
-{
-    RaiseException(EXCEPTION_NONCONTINUABLE_EXCEPTION, EXCEPTION_NONCONTINUABLE, 0, nullptr);
-    TerminateProcess(GetCurrentProcess(), EXCEPTION_NONCONTINUABLE_EXCEPTION);
-}
-
-static void handler_base(const char* reason)
-{
-    xrDebug::LogStackTrace(reason);
-    bool ignoreAlways = false;
-    xrDebug::Fail(ignoreAlways, DEBUG_INFO, nullptr, reason, nullptr, nullptr);
-}
-
-static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* function, const wchar_t* file,
-                                      unsigned int line, uintptr_t reserved)
+static void on_failure(pcstr reason, pcstr expression, pcstr function, pcstr file, int line)
 {
     bool ignoreAlways = false;
-    string4096 mbExpression;
-    string4096 mbFunction;
-    string4096 mbFile;
-    size_t convertedChars = 0;
-    if (expression)
-        wcstombs_s(&convertedChars, mbExpression, sizeof(mbExpression), expression, (wcslen(expression) + 1) * 2);
-    else
-        xr_strcpy(mbExpression, "");
-    if (function)
-        wcstombs_s(&convertedChars, mbFunction, sizeof(mbFunction), function, (wcslen(function) + 1) * 2);
-    else
-        xr_strcpy(mbFunction, __FUNCTION__);
-    if (file)
-        wcstombs_s(&convertedChars, mbFile, sizeof(mbFile), file, (wcslen(file) + 1) * 2);
-    else
-    {
-        line = __LINE__;
-        xr_strcpy(mbFile, __FILE__);
-    }
-    xrDebug::Fail(ignoreAlways, {mbFile, int(line), mbFunction}, mbExpression, "invalid parameter");
+    if (!expression)
+        xrDebug::LogStackTrace(reason);
+    xrDebug::Fail(ignoreAlways, {file, line, function}, expression, reason);
 }
 
 void xrDebug::OnThreadSpawn()
 {
-    // What a thread that ran out of its stack has left to write its report on.
-    ULONG reportStack = 128 * 1024;
-    SetThreadStackGuarantee(&reportStack);
-
-#ifndef __SANITIZE_ADDRESS__
-    std::signal(SIGINT,  nullptr);
-    std::signal(SIGILL,  +[](int signal) { handler_base("illegal instruction"); });
-    std::signal(SIGFPE,  +[](int signal) { handler_base("floating point error"); });
-#   ifdef DEBUG
-    std::signal(SIGSEGV, +[](int signal) { handler_base("segmentation fault"); });
-#   endif
-    std::signal(SIGABRT, +[](int signal) { handler_base("application is aborting"); });
-    std::signal(SIGTERM, +[](int signal) { handler_base("termination with exit code 3"); });
-
-    std::signal(SIGABRT_COMPAT, +[](int signal) { handler_base("application is aborting"); });
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-    _set_invalid_parameter_handler(&invalid_parameter_handler);
-    _set_new_mode(1);
-    _set_new_handler(&out_of_memory_handler);
-    _set_purecall_handler(+[] { handler_base("pure virtual function call"); });
-
-    std::set_terminate(xr_terminate);
-#endif
+    Platform::prepare_thread();
 }
 
 void xrDebug::OnThreadExit()
 {
-#ifndef __SANITIZE_ADDRESS__
-    std::signal(SIGINT,  nullptr);
-    std::signal(SIGILL,  nullptr);
-    std::signal(SIGFPE,  nullptr);
-    std::signal(SIGSEGV, nullptr);
-    std::signal(SIGABRT, nullptr);
-    std::signal(SIGTERM, nullptr);
-    std::set_terminate(nullptr);
-
-    std::signal(SIGABRT_COMPAT, nullptr);
-    _set_abort_behavior(0, 0);
-    _set_invalid_parameter_handler(nullptr);
-    _set_new_mode(1);
-    _set_new_handler(nullptr);
-    _set_purecall_handler(nullptr);
-#endif
+    Platform::leave_thread();
 }
 
 void xrDebug::Initialize(pcstr commandLine)
 {
     OnThreadSpawn();
-    SetupExceptionHandler();
+    CrashReporter::Initialize();
     SDL_SetAssertionHandler(SDLAssertionHandler, nullptr);
-    // exception handler to all "unhandled" exceptions
-    PrevFilter = SetUnhandledExceptionFilter(UnhandledFilter);
+    const Platform::FaultHandlers handlers{OnFault, on_failure, out_of_memory_handler};
+    Platform::set_fault_handlers(&handlers);
     ShowErrorMessage = !commandLine || !strstr(commandLine, "-silent_error_mode");
+    ShowStack = !commandLine || !strstr(commandLine, "-no_call_stack_assert");
 }
 
 void xrDebug::Finalize()
 {
     OnThreadExit();
     SDL_SetAssertionHandler(nullptr, nullptr);
-    SetUnhandledExceptionFilter(PrevFilter);
-    PrevFilter = nullptr;
+    Platform::set_fault_handlers(nullptr);
     ShowErrorMessage = true;
+    ShowStack = true;
 }

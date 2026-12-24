@@ -33,11 +33,11 @@ public:
     virtual void DrawLineSphere(const Fvector& p, float radius, u32 clr, BOOL bCross) = 0;
 
     virtual void dbgDrawPlacement(
-        const Fvector& p, int sz, u32 clr, LPCSTR caption = nullptr, u32 clr_font = 0xffffffff) = 0;
-    virtual void dbgDrawVert(const Fvector& p0, u32 clr, LPCSTR caption = nullptr) = 0;
-    virtual void dbgDrawEdge(const Fvector& p0, const Fvector& p1, u32 clr, LPCSTR caption = nullptr) = 0;
+        const Fvector& p, int sz, u32 clr, pcstr caption = nullptr, u32 clr_font = 0xffffffff) = 0;
+    virtual void dbgDrawVert(const Fvector& p0, u32 clr, pcstr caption = nullptr) = 0;
+    virtual void dbgDrawEdge(const Fvector& p0, const Fvector& p1, u32 clr, pcstr caption = nullptr) = 0;
     virtual void dbgDrawFace(
-        const Fvector& p0, const Fvector& p1, const Fvector& p2, u32 clr, LPCSTR caption = nullptr) = 0;
+        const Fvector& p0, const Fvector& p1, const Fvector& p2, u32 clr, pcstr caption = nullptr) = 0;
 
     virtual void DrawFace(
         const Fvector& p0, const Fvector& p1, const Fvector& p2, u32 clr_s, u32 clr_w, BOOL bSolid, BOOL bWire) = 0;
@@ -87,7 +87,7 @@ public:
         const u32& vb_size, const u32* ib, const u32& ib_size, const u32& clr_argb, float scale = 1.0f) = 0;
 
     virtual void OutText(
-        const Fvector& pos, LPCSTR text, u32 color = 0xFF000000, u32 shadow_color = 0xFF909090) = 0;
+        const Fvector& pos, pcstr text, u32 color = 0xFF000000, u32 shadow_color = 0xFF909090) = 0;
 
     virtual void OnDeviceDestroy() = 0;
 };

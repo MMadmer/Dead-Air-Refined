@@ -4,8 +4,9 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "CrashReport.h"
-#include "StackTrace.h"
+#include "ThreadState.h"
+#include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Debug/StackTrace.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/LocatorAPI.h"
 #include "xrCore/Content/ContentPin.h"
@@ -2303,7 +2304,7 @@ bool write_report(ReportKind kind, _EXCEPTION_POINTERS* exceptionPointers, const
             contextCopy = *stackContext;
         else
             RtlCaptureContext(&contextCopy);
-        auto stack = BuildAnonymousStackTrace(&contextCopy, MaximumStackFrames);
+        auto stack = BuildAnonymousStackTrace(Platform::state_of(contextCopy), MaximumStackFrames);
 
         const RuntimeContext context = snapshot_context();
         auto saves = open_save_attachments(context.savePath);
@@ -2522,14 +2523,14 @@ void CrashReporter::SamplePerformance(float fps, float frameMilliseconds, float 
     sampleWriter.clear(std::memory_order_release);
 }
 
-bool CrashReporter::WriteCrash(_EXCEPTION_POINTERS* exceptionPointers)
+bool CrashReporter::WriteCrash(Platform::Fault& fault)
 {
-    return write_report(ReportKind::Crash, exceptionPointers);
+    return write_report(ReportKind::Crash, &Platform::exception_of(fault));
 }
 
-bool CrashReporter::WriteHang(const CONTEXT& frozenThread)
+bool CrashReporter::WriteHang(const Platform::ThreadState& frozenThread)
 {
-    return write_report(ReportKind::Hang, nullptr, &frozenThread);
+    return write_report(ReportKind::Hang, nullptr, &Platform::context_of(frozenThread));
 }
 
 bool CrashReporter::WriteSession()

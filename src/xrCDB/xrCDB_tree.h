@@ -6,8 +6,8 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector3d.h"
 
+#include <bit>
 #include <emmintrin.h>
-#include <intrin.h>
 
 namespace CDB
 {
@@ -93,8 +93,7 @@ ICF void walk(const Node* nodes, Query& query)
             const Node& node = nodes[branch >> 1];
             for (u32 met = query.meets(node); met;)
             {
-                unsigned long last;
-                _BitScanReverse(&last, met);
+                const int last = std::bit_width(met) - 1;
                 met ^= 1u << last;
                 waiting[count++] = node.branch[last];
             }

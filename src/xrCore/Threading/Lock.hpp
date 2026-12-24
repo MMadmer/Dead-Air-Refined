@@ -6,12 +6,13 @@
 #include <atomic>
 
 #include "Common/Noncopyable.hpp"
+#include "xrCore/Platform/Thread.h"
 
 // A lock the thread that holds it may take again. Two words and a counter in place, no kernel object and no heap:
-// a slim reader-writer lock used exclusively, with its owner beside it.
+// the platform's lock with its owner beside it.
 class Lock
 {
-    void* m_lock{};
+    Platform::Mutex m_lock;
     std::atomic<u32> m_owner{};
     u32 m_depth{};
 

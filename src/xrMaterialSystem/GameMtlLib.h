@@ -242,7 +242,7 @@ public:
 
     [[nodiscard]] auto GetMaterialIt(pcstr name)
     {
-        auto pred = [&](const SGameMtl* mtl) { return !xr_strcmpi(mtl->m_Name.c_str(), name); };
+        auto pred = [&](const SGameMtl* mtl) { return !xr_stricmp(mtl->m_Name.c_str(), name); };
         return std::find_if(materials.begin(), materials.end(), pred);
     }
 

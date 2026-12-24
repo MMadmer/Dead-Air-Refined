@@ -33,7 +33,7 @@ bool exact_normalize(float* a)
 			a2 /= aa1;
 			l = rsqrt(a0*a0 + a2*a2 + 1);
 			a[0] = a0*l;
-			a[1] = (double)_copysign(l, a1);
+			a[1] = (double)std::copysign(l, a1);
 			a[2] = a2*l;
 		}
 	}
@@ -47,7 +47,7 @@ bool exact_normalize(float* a)
 			l = rsqrt(a0*a0 + a1*a1 + 1);
 			a[0] = a0*l;
 			a[1] = a1*l;
-			a[2] = (double)_copysign(l, a2);
+			a[2] = (double)std::copysign(l, a2);
 		}
 		else // aa0 is largest
 		{
@@ -62,7 +62,7 @@ bool exact_normalize(float* a)
 			a1 /= aa0;
 			a2 /= aa0;
 			l = rsqrt(a1*a1 + a2*a2 + 1);
-			a[0] = (double)_copysign(l, a0);
+			a[0] = (double)std::copysign(l, a0);
 			a[1] = a1*l;
 			a[2] = a2*l;
 		}

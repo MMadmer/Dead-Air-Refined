@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 
 
-#include "xrCore/Text/StringConversion.hpp"
+#include "xrCore/Text/CodePage.h"
 #include "xrEngine/editor_helper.h"
 
 #include "object_factory.h"
@@ -257,11 +257,10 @@ void CObjectFactory::on_tool_frame()
             {
             case DisplayGameNames:
             {
-                const std::locale locale("");
                 if (cpcstr inv_name = pSettings->read_if_exists<pcstr>(section->Name.c_str(), "inv_name", nullptr))
                 {
                     const auto translated = StringTable().translate(inv_name);
-                    name = StringToUTF8(translated.c_str(), locale);
+                    name = PageToUtf8(translated.c_str());
                     break;
                 }
                 if (cpcstr character_profile = pSettings->read_if_exists<pcstr>(section->Name.c_str(), "character_profile", nullptr))
@@ -274,7 +273,7 @@ void CObjectFactory::on_tool_frame()
                         if (character_name[0] && !strstr(character_name, "GENERATE_NAME"))
                         {
                             const auto translated = StringTable().translate(character_name);
-                            name = StringToUTF8(translated.c_str(), locale);
+                            name = PageToUtf8(translated.c_str());
                             break;
                         }
                     }

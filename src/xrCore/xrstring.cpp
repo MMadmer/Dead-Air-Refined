@@ -77,7 +77,7 @@ size_t str_container::verify_report() const
         {
             Stomped& it = first[corrupted];
             it = { value.dwReference.load(std::memory_order_relaxed), value.dwLength, xr_strlen(value.value) };
-            strncpy_s(it.text, value.value, _TRUNCATE);
+            std::snprintf(it.text, std::size(it.text), "%s", value.value);
         }
         ++corrupted;
     });

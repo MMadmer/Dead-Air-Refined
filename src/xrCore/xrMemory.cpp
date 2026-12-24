@@ -1,8 +1,8 @@
 #include "stdafx.h"
 
-#include <SDL3/SDL.h>
+#include "Platform/Memory.h"
 
-#include <Psapi.h>
+#include <SDL3/SDL.h>
 
 #if defined(USE_MIMALLOC)
     #include "mimalloc.h"
@@ -54,12 +54,12 @@ xrMemory Memory;
 // Also used in src\xrCore\xrDebug.cpp to prevent use of g_pStringContainer before it initialized
 bool shared_str_initialized = false;
 
-extern int out_of_memory_handler(size_t size);
+extern void out_of_memory_handler(size_t size);
 
 void xrMemory::_initialize()
 {
-    m_emergencyReserve = VirtualAlloc(nullptr, EMERGENCY_RESERVE_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-    if (!m_emergencyReserve)
+    m_emergencyReserve = Platform::reserve_pages(EMERGENCY_RESERVE_SIZE);
+    if (!m_emergencyReserve || !Platform::commit_pages(m_emergencyReserve, EMERGENCY_RESERVE_SIZE))
         Msg("! Unable to reserve %zu MiB of emergency memory", EMERGENCY_RESERVE_SIZE / (1024 * 1024));
 
     g_pStringContainer = xr_new<str_container>();
@@ -76,39 +76,16 @@ void xrMemory::_destroy()
 
 xrMemoryStatistics xrMemory::statistics() const
 {
+    const Platform::AddressSpace space = Platform::address_space();
+    const Platform::MemoryUse use = Platform::memory_use();
     xrMemoryStatistics result;
-    MEMORY_BASIC_INFORMATION memoryInfo{};
-    while (VirtualQuery(memoryInfo.BaseAddress, &memoryInfo, sizeof(memoryInfo)))
-    {
-        switch (memoryInfo.State)
-        {
-        case MEM_FREE:
-            result.virtualFree += memoryInfo.RegionSize;
-            result.largestFreeBlock = std::max(result.largestFreeBlock, memoryInfo.RegionSize);
-            break;
-        case MEM_RESERVE:
-            result.virtualReserved += memoryInfo.RegionSize;
-            break;
-        case MEM_COMMIT:
-            result.virtualCommitted += memoryInfo.RegionSize;
-            if (memoryInfo.Type == MEM_MAPPED)
-                result.mappedBytes += memoryInfo.RegionSize;
-            break;
-        }
-
-        const auto nextAddress = static_cast<const std::byte*>(memoryInfo.BaseAddress) + memoryInfo.RegionSize;
-        if (nextAddress <= memoryInfo.BaseAddress)
-            break;
-        memoryInfo.BaseAddress = const_cast<std::byte*>(nextAddress);
-    }
-
-    PROCESS_MEMORY_COUNTERS_EX counters{};
-    counters.cb = sizeof(counters);
-    if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)))
-    {
-        result.privateBytes = counters.PrivateUsage;
-        result.workingSet = counters.WorkingSetSize;
-    }
+    result.virtualFree = space.free;
+    result.largestFreeBlock = space.largest_free;
+    result.virtualReserved = space.reserved;
+    result.virtualCommitted = space.committed;
+    result.mappedBytes = space.mapped;
+    result.privateBytes = use.own;
+    result.workingSet = use.resident;
     return result;
 }
 
@@ -147,7 +124,7 @@ void xrMemory::mem_compact()
 #endif
 
     if (strstr(Core.Params, "-swap_on_compact"))
-        SetProcessWorkingSetSize(GetCurrentProcess(), size_t(-1), size_t(-1));
+        Platform::trim_memory();
 }
 
 bool xrMemory::release_emergency_reserve() noexcept
@@ -156,7 +133,7 @@ bool xrMemory::release_emergency_reserve() noexcept
     if (!reserve)
         return false;
 
-    VirtualFree(reserve, 0, MEM_RELEASE);
+    Platform::release_pages(reserve, EMERGENCY_RESERVE_SIZE);
     return true;
 }
 
@@ -272,7 +249,7 @@ pstr xr_strdup(pcstr string)
     VERIFY(string);
     const size_t len = xr_strlen(string) + 1;
     auto memory = static_cast<char*>(xr_malloc(len));
-    CopyMemory(memory, string, len);
+    memcpy(memory, string, len);
     return memory;
 }
 

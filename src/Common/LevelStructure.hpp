@@ -90,8 +90,8 @@ class NodePosition4
 {
     u8 data[5];
 
-    ICF void xz(u32 value) { CopyMemory(data, &value, 3); }
-    ICF void y(u16 value) { CopyMemory(data + 3, &value, 2); }
+    ICF void xz(u32 value) { std::memcpy(data, &value, 3); }
+    ICF void y(u16 value) { std::memcpy(data + 3, &value, 2); }
 
 public:
     // xz-coordinates are packed into 3 bytes
@@ -237,22 +237,22 @@ private:
         {
         case 0:
             value |= *(u32*)data & ~(LINK_MASK << 0);
-            CopyMemory(data, &value, sizeof(u32));
+            std::memcpy(data, &value, sizeof(u32));
             break;
         case 1:
             value <<= 7;
             value |= *(u32*)(data + 2) & ~(LINK_MASK << 7);
-            CopyMemory(data + 2, &value, sizeof(u32));
+            std::memcpy(data + 2, &value, sizeof(u32));
             break;
         case 2:
             value <<= 6;
             value |= *(u32*)(data + 5) & ~(LINK_MASK << 6);
-            CopyMemory(data + 5, &value, sizeof(u32));
+            std::memcpy(data + 5, &value, sizeof(u32));
             break;
         case 3:
             value <<= 5;
             value |= *(u32*)(data + 8) & ~(LINK_MASK << 5);
-            CopyMemory(data + 8, &value, sizeof(u32));
+            std::memcpy(data + 8, &value, sizeof(u32));
             break;
         }
     }
@@ -307,28 +307,28 @@ private:
         case 0:
         {
             value |= (*(u32*)data) & ~LINK_MASK_0;
-            CopyMemory(data, &value, sizeof(u32));
+            std::memcpy(data, &value, sizeof(u32));
             break;
         }
         case 1:
         {
             value <<= 1;
             value |= (*(u32*)(data + 3)) & ~LINK_MASK_1;
-            CopyMemory(data + 3, &value, sizeof(u32));
+            std::memcpy(data + 3, &value, sizeof(u32));
             break;
         }
         case 2:
         {
             value <<= 2;
             value |= (*(u32*)(data + 6)) & ~LINK_MASK_2;
-            CopyMemory(data + 6, &value, sizeof(u32));
+            std::memcpy(data + 6, &value, sizeof(u32));
             break;
         }
         case 3:
         {
             value <<= 3;
             value |= (*(u32*)(data + 9)) & ~LINK_MASK_3;
-            CopyMemory(data + 9, &value, sizeof(u32));
+            std::memcpy(data + 9, &value, sizeof(u32));
             break;
         }
         }
@@ -384,28 +384,28 @@ private:
         case 0:
         {
             value |= (*(u32*)data) & ~LINK_MASK_0;
-            CopyMemory(data, &value, sizeof(u32));
+            std::memcpy(data, &value, sizeof(u32));
             break;
         }
         case 1:
         {
             value <<= 1;
             value |= (*(u32*)(data + 3)) & ~LINK_MASK_1;
-            CopyMemory(data + 3, &value, sizeof(u32));
+            std::memcpy(data + 3, &value, sizeof(u32));
             break;
         }
         case 2:
         {
             value <<= 2;
             value |= (*(u32*)(data + 6)) & ~LINK_MASK_2;
-            CopyMemory(data + 6, &value, sizeof(u32));
+            std::memcpy(data + 6, &value, sizeof(u32));
             break;
         }
         case 3:
         {
             value <<= 3;
             value |= (*(u32*)(data + 9)) & ~LINK_MASK_3;
-            CopyMemory(data + 9, &value, sizeof(u32));
+            std::memcpy(data + 9, &value, sizeof(u32));
             break;
         }
         }
@@ -489,28 +489,28 @@ public:
         case 0:
         {
             value |= (*(u32*)data) & ~LINK_MASK_0;
-            CopyMemory(data, &value, sizeof(u32));
+            std::memcpy(data, &value, sizeof(u32));
             break;
         }
         case 1:
         {
             value <<= 2;
             value |= (*(u32*)(data + 3)) & ~LINK_MASK_1;
-            CopyMemory(data + 3, &value, sizeof(u32));
+            std::memcpy(data + 3, &value, sizeof(u32));
             break;
         }
         case 2:
         {
             value <<= 4;
             value |= (*(u32*)(data + 6)) & ~LINK_MASK_2;
-            CopyMemory(data + 6, &value, sizeof(u32));
+            std::memcpy(data + 6, &value, sizeof(u32));
             break;
         }
         case 3:
         {
             value <<= 6;
             value |= (*(u32*)(data + 9)) & ~LINK_MASK_3;
-            CopyMemory(data + 9, &value, sizeof(u32));
+            std::memcpy(data + 9, &value, sizeof(u32));
             break;
         }
         }

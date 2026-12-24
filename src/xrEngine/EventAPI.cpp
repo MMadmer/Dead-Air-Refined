@@ -43,7 +43,7 @@ public:
 CEvent::CEvent(const char* S)
 {
     Name = xr_strdup(S);
-    xr_strupr(Name);
+    std::ranges::transform(std::string_view(S), Name, [](const char c) { return c >= 'a' && c <= 'z' ? char(c - 'a' + 'A') : c; });
     dwRefCount = 1;
 }
 CEvent::~CEvent() { xr_free(Name); }

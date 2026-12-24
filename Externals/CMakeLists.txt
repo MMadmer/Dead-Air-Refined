@@ -32,6 +32,11 @@ add_subdirectory(zlib/contrib/minizip EXCLUDE_FROM_ALL)
 
 add_subdirectory(zstd)
 
+# The rest belongs to modules that are built on Windows alone (src/CMakeLists.txt).
+if (NOT WIN32)
+    return()
+endif()
+
 add_subdirectory(LuaJIT-proj)
 set(XRAY_USE_LUAJIT ON) # luabind and xrLuaFix ask
 add_subdirectory(luabind)

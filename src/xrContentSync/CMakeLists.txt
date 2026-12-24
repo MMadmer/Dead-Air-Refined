@@ -8,43 +8,48 @@
 add_library(xrContentSync STATIC)
 
 target_sources(xrContentSync PRIVATE
-    ContentChunks.cpp
-    ContentChunks.h
-    ContentCommit.cpp
-    ContentCommit.h
-    ContentDownload.cpp
-    ContentDownload.h
     ContentHash.cpp
     ContentHash.h
     ContentManifest.cpp
     ContentManifest.h
-    ContentPaths.h
-    ContentResolver.cpp
-    ContentResolver.h
-    ContentState.cpp
-    ContentState.h
-    EngineUpdate.cpp
-    EngineUpdate.h
-    HttpClient.cpp
-    HttpClient.h
-    ImagePatch.cpp
-    ImagePatch.h
-    Inflater.h
-    ModuleUpdate.cpp
-    ModuleUpdate.h
-    RangeStore.cpp
-    RangeStore.h
-    UpdateFiles.cpp
-    UpdateFiles.h
-    UpdateJournal.cpp
-    UpdateJournal.h
-    UpdatePack.cpp
-    UpdatePack.h
 )
+# What fetches and changes an installation is of Windows, as the installation is.
+if (WIN32)
+    target_sources(xrContentSync PRIVATE
+        ContentChunks.cpp
+        ContentChunks.h
+        ContentCommit.cpp
+        ContentCommit.h
+        ContentDownload.cpp
+        ContentDownload.h
+        ContentPaths.h
+        ContentResolver.cpp
+        ContentResolver.h
+        ContentState.cpp
+        ContentState.h
+        EngineUpdate.cpp
+        EngineUpdate.h
+        HttpClient.cpp
+        HttpClient.h
+        ImagePatch.cpp
+        ImagePatch.h
+        Inflater.h
+        ModuleUpdate.cpp
+        ModuleUpdate.h
+        RangeStore.cpp
+        RangeStore.h
+        UpdateFiles.cpp
+        UpdateFiles.h
+        UpdateJournal.cpp
+        UpdateJournal.h
+        UpdatePack.cpp
+        UpdatePack.h
+    )
+endif()
 
 target_include_directories(xrContentSync PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
-target_link_libraries(xrContentSync PRIVATE zstd_decoder ZLIB::ZLIBSTATIC)
+target_link_libraries(xrContentSync PRIVATE zstd_decoder ZLIB::ZLIBSTATIC $<$<PLATFORM_ID:Linux>:OpenSSL::Crypto>)
 
 set_target_properties(xrContentSync PROPERTIES
     FOLDER "xrContentSync"

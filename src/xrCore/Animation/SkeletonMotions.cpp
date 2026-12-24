@@ -66,9 +66,9 @@ void LoadSettings(const CInifile* settings)
     g_movement_blend_fraction = ReadFloat(settings, "movement_blend_fraction", 0.2f, true, 1.f);
 
     pcstr curve = READ_IF_EXISTS(settings, r_string, Section, "curve", "smooth");
-    if (xr_strcmpi(curve, "linear") == 0)
+    if (xr_stricmp(curve, "linear") == 0)
         g_curve = Linear;
-    else if (xr_strcmpi(curve, "smooth") == 0)
+    else if (xr_stricmp(curve, "smooth") == 0)
         g_curve = Smooth;
     else
     {
@@ -102,7 +102,7 @@ void CPartition::load(IKinematics* V, pcstr model_name)
 
     FS.update_path(fn_full, "$game_meshes$", fn);
 
-    CInifile ini(fn_full, TRUE, TRUE, FALSE);
+    CInifile ini(fn_full, true, true, false);
 
     if (ini.sections().size() == 0)
         return;

@@ -518,7 +518,7 @@ public:
     // tail (da_texture_stream.h): asks for the resident tail of a streamed texture instead of its whole chain.
     gvk::Resource* texture_load(pcstr fname, u32& msize, DaTextureTail* tail = nullptr);
 
-    HRESULT shader_compile(pcstr name, IReader* fs,
+    bool shader_compile(pcstr name, IReader* fs,
         pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
 
     // Information

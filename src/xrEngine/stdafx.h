@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrCore/Platform/Windows/Headers.h"
 #include "Common/Common.hpp"
 
 #   define IMGUI_ENABLE_VIEWPORTS

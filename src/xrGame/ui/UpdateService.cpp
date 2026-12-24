@@ -1181,7 +1181,7 @@ u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& mani
 
     ContentManifest::Manifest manifest;
     std::string parseError;
-    const bool parsed = ContentManifest::ParseFile(manifestPath.wstring(), manifest, parseError) &&
+    const bool parsed = ContentManifest::ParseFile(manifestPath, manifest, parseError) &&
         manifest.ContentIdMatches();
     std::error_code removeError;
     std::filesystem::remove(manifestPath, removeError);
@@ -1241,7 +1241,7 @@ void prefetch_content(const std::filesystem::path& root, const xr_string& manife
 
     ContentManifest::Manifest manifest;
     std::string parseError;
-    if (!ContentManifest::ParseFile(pending.wstring(), manifest, parseError) ||
+    if (!ContentManifest::ParseFile(pending, manifest, parseError) ||
         !manifest.ContentIdMatches())
     {
         Msg("! Update: the target content manifest is not usable: %s",

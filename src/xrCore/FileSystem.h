@@ -3,13 +3,16 @@
 
 #pragma once
 
-// The drive and the folder of `path`, as _splitpath finds them. _splitpath itself gives both
-// empty once the folder is longer than _MAX_DIR (256) - every path below a deep fs root -, so the
-// call that takes the buffers' sizes is made instead: a folder as long as a string_path holds.
+// The drive (`c:`, or nothing) and the folder of `path` with its last separator. Both are empty when a string_path does not
+// hold the folder.
 inline void xr_split_folder(pcstr path, string_path& drive, string_path& folder)
 {
-    if (_splitpath_s(path, drive, sizeof drive, folder, sizeof folder, nullptr, 0, nullptr, 0))
-        drive[0] = folder[0] = 0;
+    const std::string_view whole = path;
+    const size_t start = whole.size() > 1 && whole[1] == ':' ? 2 : 0, last = whole.find_last_of("\\/");
+    const size_t length = last == std::string_view::npos ? 0 : last + 1 - start;
+    const bool fits = length < sizeof(folder);
+    drive[fits ? whole.copy(drive, start) : 0] = 0;
+    folder[fits ? whole.copy(folder, length, start) : 0] = 0;
 }
 
 // The folder of a path with its last separator.

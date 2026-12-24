@@ -96,7 +96,6 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
     g_bDisableRedText = true;
     m_iLMScreenshotFragment = -1;
     m_b_redirect_input_to_level = false;
-    xr_unlink(name);
     file = FS.w_open(name);
     if (file)
     {

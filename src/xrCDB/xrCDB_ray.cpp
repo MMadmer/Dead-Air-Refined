@@ -151,8 +151,7 @@ class ray_collider
                 const u32 base = count;
                 while (met)
                 {
-                    unsigned long last;
-                    _BitScanReverse(&last, met);
+                    const int last = std::bit_width(met) - 1;
                     met ^= 1u << last;
                     u32 place = count++;
                     for (; place > base && waiting[place - 1].enter < at[last]; --place)

@@ -20,8 +20,12 @@ TEST(random, seeded_sequences_are_the_released_ones)
         LegacyRandom random(seed);
         text += std::format("seed {}\n", seed);
         for (int i = 0; i < 8; ++i)
-            text += std::format("{} {} {} {:.9g} {:.9g} {:.9g}\n", random.next(), random.randI(1000), random.randI(-7, 90),
-                random.randF(), random.randF(-3.f, 11.f), random.randFs(2.f, 1.f));
+        {
+            // (One after another: a compiler takes the arguments of a call in an order of its own.)
+            const float around = random.randFs(2.f, 1.f), between = random.randF(-3.f, 11.f), one = random.randF();
+            const s32 from = random.randI(-7, 90), below = random.randI(1000);
+            text += std::format("{} {} {} {:.9g} {:.9g} {:.9g}\n", random.next(), below, from, one, between, around);
+        }
         Fvector direction, point;
         direction.random_dir(random);
         point.random_point(Fvector{1.f, 2.f, 3.f}, random);
@@ -30,7 +34,10 @@ TEST(random, seeded_sequences_are_the_released_ones)
     CRandom32 wide;
     wide.seed(19071980);
     for (int i = 0; i < 16; ++i)
-        text += std::format("{} {}\n", wide.random(100), wide.random(0xffffffff));
+    {
+        const u32 any = wide.random(0xffffffff);
+        text += std::format("{} {}\n", wide.random(100), any);
+    }
     tests::golden("random/sequences.txt", text);
 }
 

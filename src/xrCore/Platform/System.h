@@ -1,0 +1,59 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#pragma once
+
+#include "xrCore/xr_types.h"
+
+#include <ctime>
+#include <span>
+#include <string>
+
+// The program in its system: who runs it and where, what the system calls an error, other programs.
+namespace Platform
+{
+// Around everything else the program does: a clock that wakes a sleeper by the millisecond, and the system's object model.
+void start();
+void stop();
+
+// In the form the engine's file functions take. The program's own file, and the folder it was started in.
+[[nodiscard]] std::string program_file();
+[[nodiscard]] std::string working_folder();
+// Where the program lies in the memory, its libraries apart.
+[[nodiscard]] std::span<const u8> program_image() noexcept;
+[[nodiscard]] std::string user_name();
+[[nodiscard]] std::string computer_name();
+// What the program runs on, in words for the log.
+[[nodiscard]] pcstr system_name() noexcept;
+
+// The time of the user's clock.
+[[nodiscard]] std::tm local_time(std::time_t time);
+
+// The words of the system for the code of an error of its own, and the code of the last one of this thread.
+[[nodiscard]] std::string error_text(int code);
+[[nodiscard]] int last_error() noexcept;
+
+[[nodiscard]] bool debugger_present() noexcept;
+void debugger_print(pcstr text) noexcept;
+
+[[nodiscard]] u32 process_id() noexcept;
+// Waits for another program to end. True: it has ended, or there is none.
+bool wait_for_process(u32 id, u32 milliseconds);
+// Ends the program where it stands: no destructor runs.
+[[noreturn]] void end_process(int code) noexcept;
+
+// A variable of the environment, which the programs started later inherit; an empty value takes it out.
+void set_variable(pcstr name, pcstr value);
+
+enum class Answer
+{
+    none, // the window did not open
+    ok,
+    cancel,
+    retry,
+    proceed,
+};
+// A window with a failure's text over everything else. With `choice` it asks how to go on: cancel, retry or proceed.
+// `owner` is the program's window in the system's form, or null.
+Answer show_failure(void* owner, pcstr title, pcstr text, bool choice);
+} // namespace Platform

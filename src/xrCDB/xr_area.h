@@ -40,7 +40,7 @@ private:
         collide::ray_cache* cache, IGameObject* ignore_object);
     bool _RayPick(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt, collide::rq_result& R,
         IGameObject* ignore_object);
-    bool _RayQuery(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, LPVOID user_data,
+    bool _RayQuery(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, void* user_data,
         collide::test_callback* tb, IGameObject* ignore_object);
 
 public:
@@ -71,7 +71,7 @@ public:
         IGameObject* ignore_object);
 
     // General collision query
-    bool RayQuery(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, LPVOID user_data,
+    bool RayQuery(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, void* user_data,
         collide::test_callback* tb, IGameObject* ignore_object);
     bool RayQuery(collide::rq_results& dest, ICollisionForm* target, const collide::ray_defs& rq);
 

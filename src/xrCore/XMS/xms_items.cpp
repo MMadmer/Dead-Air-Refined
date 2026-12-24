@@ -7,6 +7,7 @@
 #include "xms_characters.h"
 #include "xms_core.h"
 #include "xms_ltx.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/xr_ini.h"
 #endif
 
@@ -643,21 +644,6 @@ namespace
 constexpr int kItemVersion = 1;
 const LuaDataStep* const kItemSteps = nullptr;
 
-bool read_whole(pcstr path, xr_string& out)
-{
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    out.resize(size_t(std::max(0l, size)));
-    const size_t got = size > 0 ? fread(out.data(), 1, size_t(size), f) : 0;
-    fclose(f);
-    out.resize(got);
-    return true;
-}
-
 xr_vector<xr_string> split(const xr_string& csv)
 {
     xr_vector<xr_string> out;
@@ -887,7 +873,7 @@ bool BuildItems(const Module& m, CInifile& settings, xr_vector<LtxDirective>& li
     for (const xr_string& file : files)
     {
         xr_string text, error;
-        if (!read_whole((m.root + file).c_str(), text))
+        if (ReadDiskFile((m.root + file).c_str(), text) != DiskRead::Done)
         {
             Msg("! XMS: [%s] %s: cannot be read", m.id.c_str(), file.c_str());
             continue;

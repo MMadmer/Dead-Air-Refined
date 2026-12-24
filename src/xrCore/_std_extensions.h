@@ -2,10 +2,13 @@
 #ifndef _STD_EXT_internal
 #define _STD_EXT_internal
 
-#include <math.h>
+#include <bit>
+#include <charconv>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
 #include <float.h>
-#include <stdio.h>
-
+#include <math.h>
 #include <string_view>
 
 #include "xrCommon/math_funcs_inline.h"
@@ -48,25 +51,16 @@ IC T _sqr(T a)
     return a * a;
 }
 
-IC bool _valid(const float x) noexcept
+// Zero or a normal number: no infinity, no NaN and nothing too small to keep its precision.
+constexpr bool _valid(const float x) noexcept
 {
-    // check for: Signaling NaN, Quiet NaN, Negative infinity ( ???INF), Positive infinity (+INF), Negative denormalized,
-    // Positive denormalized
-    const int cls = _fpclassf(x);
-    if (cls & (_FPCLASS_SNAN + _FPCLASS_QNAN + _FPCLASS_NINF + _FPCLASS_PINF + _FPCLASS_ND + _FPCLASS_PD))
-        return false;
-    return true;
+    const u32 bits = std::bit_cast<u32>(x) & 0x7FFFFFFF, exponent = bits & 0x7F800000;
+    return exponent ? exponent != 0x7F800000 : !bits;
 }
-
-// double
-IC bool _valid(const double x)
+constexpr bool _valid(const double x) noexcept
 {
-    // check for: Signaling NaN, Quiet NaN, Negative infinity ( ???INF), Positive infinity (+INF), Negative denormalized,
-    // Positive denormalized
-    const int cls = _fpclass(x);
-    if (cls & (_FPCLASS_SNAN + _FPCLASS_QNAN + _FPCLASS_NINF + _FPCLASS_PINF + _FPCLASS_ND + _FPCLASS_PD))
-        return false;
-    return true;
+    const u64 bits = std::bit_cast<u64>(x) & 0x7FFFFFFFFFFFFFFF, exponent = bits & 0x7FF0000000000000;
+    return exponent ? exponent != 0x7FF0000000000000 : !bits;
 }
 
 // XXX: "magic" specializations, that really require profiling to see if they are worth this effort.
@@ -97,33 +91,55 @@ IC s64 _max(s64 x, s64 y) { return x - ((x - y) & ((x - y) >> (sizeof(s64) * 8 -
 IC char* strext(const char* S) { return (char*)strrchr(S, '.'); }
 IC size_t xr_strlen(const char* S) { return strlen(S); }
 
-inline int xr_strcpy(pstr destination, size_t const destination_size, pcstr source)
+// Without the case of Latin letters; a letter of a text page is a byte like any other.
+#ifdef _MSC_VER
+inline int xr_stricmp(pcstr a, pcstr b) { return _stricmp(a, b); }
+inline int xr_strnicmp(pcstr a, pcstr b, size_t count) { return _strnicmp(a, b, count); }
+#else
+inline int xr_stricmp(pcstr a, pcstr b) { return strcasecmp(a, b); }
+inline int xr_strnicmp(pcstr a, pcstr b, size_t count) { return strncasecmp(a, b, count); }
+#endif
+
+// A text goes into a place whole or not at all: the first half of a path or of a name means something else. What does not
+// fit is a failure that leaves the place empty.
+int text_does_not_fit(pstr destination, size_t size, pcstr function);
+
+inline int xr_strcpy(pstr destination, const size_t size, pcstr source)
 {
-    return strcpy_s(destination, destination_size, source);
+    const size_t length = source ? std::strlen(source) : size;
+    if (length >= size)
+        return text_does_not_fit(destination, size, "xr_strcpy");
+    std::memmove(destination, source, length + 1);
+    return 0;
 }
 
-inline int xr_strcat(pstr destination, size_t const buffer_size, pcstr source)
+inline int xr_strcat(pstr destination, const size_t size, pcstr source)
 {
-    return strcat_s(destination, buffer_size, source);
+    const size_t at = std::strlen(destination), length = source ? std::strlen(source) : size;
+    if (at + length >= size)
+        return text_does_not_fit(destination, size, "xr_strcat");
+    std::memmove(destination + at, source, length + 1);
+    return 0;
 }
 
-inline int __cdecl xr_sprintf(pstr destination, size_t const buffer_size, pcstr format_string, ...)
+// The number of the letters; -1 for a text that does not fit.
+inline int xr_sprintf(pstr destination, const size_t size, pcstr format_string, ...)
 {
     va_list args;
     va_start(args, format_string);
-    const int result = vsprintf_s(destination, buffer_size, format_string, args);
+    const int length = std::vsnprintf(destination, size, format_string, args);
     va_end(args);
-    return result;
+    return length >= 0 && static_cast<size_t>(length) < size ? length : text_does_not_fit(destination, size, "xr_sprintf");
 }
 
 template <size_t count>
-inline int __cdecl xr_sprintf(char (&destination)[count], pcstr format_string, ...)
+inline int xr_sprintf(char (&destination)[count], pcstr format_string, ...)
 {
     va_list args;
     va_start(args, format_string);
-    const int result = vsprintf_s(destination, count, format_string, args);
+    const int length = std::vsnprintf(destination, count, format_string, args);
     va_end(args);
-    return result;
+    return length >= 0 && static_cast<size_t>(length) < count ? length : text_does_not_fit(destination, count, "xr_sprintf");
 }
 
 template <size_t count>
@@ -136,6 +152,19 @@ template <size_t count>
 inline int xr_strcat(char (&destination)[count], pcstr source)
 {
     return xr_strcat(destination, count, source);
+}
+
+// A number by its digits, with a minus in the system of ten alone.
+template <size_t count>
+pstr xr_itoa(const int value, char (&destination)[count], const int base)
+{
+    const auto end = base == 10 ? std::to_chars(destination, destination + count - 1, value) :
+                                  std::to_chars(destination, destination + count - 1, static_cast<u32>(value), base);
+    if (end.ec != std::errc())
+        text_does_not_fit(destination, count, "xr_itoa");
+    else
+        *end.ptr = 0;
+    return destination;
 }
 
 inline void MemFill32(void* dst, u32 value, size_t dstSize)

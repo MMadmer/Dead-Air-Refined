@@ -65,7 +65,7 @@ struct WorldRules
     static u32 FromKey(pcstr key)
     {
         for (u32 i = 0; key && i < Count; ++i)
-            if (0 == _stricmp(key, Key(i)))
+            if (0 == xr_stricmp(key, Key(i)))
                 return i;
         return Count;
     }
@@ -514,6 +514,8 @@ struct IniRecord
 bool ReadIniRecords(pcstr physical_path, xr_vector<IniRecord>& out);
 
 // Non-recursive physical listing of dir+mask, name-sorted for determinism.
+// A file name by a mask of `*` and `?`, whatever the case of its letters.
+bool MatchesMask(pcstr mask, pcstr name);
 void ListFiles(pcstr dir, pcstr mask, xr_vector<xr_string>& out);
 
 // The order a module's files are taken in, wherever the order decides something (two items that

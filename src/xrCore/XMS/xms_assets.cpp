@@ -6,6 +6,7 @@
 #include "xms_assets.h"
 #include "xms_core.h"
 #include "xms_luadata.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/Animation/Motion.hpp"
 
 namespace XMS::Assets
@@ -47,21 +48,6 @@ xr_string without_extension(const xr_string& path)
     const size_t dot = path.find_last_of('.');
     const size_t slash = path.find_last_of('\\');
     return dot != xr_string::npos && (slash == xr_string::npos || dot > slash) ? path.substr(0, dot) : path;
-}
-
-bool read_text(const xr_string& path, xr_string& out)
-{
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    out.resize(size_t(std::max(0l, size)));
-    const size_t got = size > 0 ? fread(out.data(), 1, size_t(size), f) : 0;
-    fclose(f);
-    out.resize(got);
-    return true;
 }
 
 // ---- the kinds ------------------------------------------------------------------
@@ -233,7 +219,7 @@ u32 read_kind(const Module& m, pcstr folder, pcstr mask, pcstr header, int versi
         const xr_string label = m.id + "\\gamedata\\" + folder + "\\" + rel;
         xr_string text, error;
         LuaValue value;
-        if (!read_text(dir + rel, text))
+        if (ReadDiskFile((dir + rel).c_str(), text) != DiskRead::Done)
         {
             Msg("! %s: cannot be read", label.c_str());
             continue;

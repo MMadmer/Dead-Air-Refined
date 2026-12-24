@@ -25,9 +25,9 @@ void MODEL::attach_terrain(vox_collider* collider)
     Fvector* const new_verts =
         collider ? reinterpret_cast<Fvector*>(vox_collider_vertices(collider)) : xr_alloc<Fvector>(verts_count);
     if (tris_count)
-        CopyMemory(new_tris, tris, size_t(tris_count) * sizeof(TRI));
+        std::memcpy(new_tris, tris, size_t(tris_count) * sizeof(TRI));
     if (verts_count)
-        CopyMemory(new_verts, verts, size_t(verts_count) * sizeof(Fvector));
+        std::memcpy(new_verts, verts, size_t(verts_count) * sizeof(Fvector));
     if (!terrain)
     {
         xr_free(tris);
@@ -46,9 +46,9 @@ void MODEL::build(const Fvector* V, u32 Vcnt, const TRI* T, u32 Tcnt, build_call
     if (!Tcnt)
         return;
     Fvector* const new_verts = xr_alloc<Fvector>(Vcnt);
-    CopyMemory(new_verts, V, size_t(Vcnt) * sizeof(Fvector));
+    std::memcpy(new_verts, V, size_t(Vcnt) * sizeof(Fvector));
     TRI* const new_tris = xr_alloc<TRI>(Tcnt);
-    CopyMemory(new_tris, T, size_t(Tcnt) * sizeof(TRI));
+    std::memcpy(new_tris, T, size_t(Tcnt) * sizeof(TRI));
     if (bc)
         bc(new_verts, Vcnt, new_tris, Tcnt, bcp);
     adopt(new_verts, Vcnt, new_tris, Tcnt);

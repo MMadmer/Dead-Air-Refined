@@ -2,6 +2,7 @@
 
 
 #include "xrCore/Media/Image.hpp"
+#include "xrCore/Platform/System.h"
 #include "xrEngine/xrImage_Resampler.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
@@ -281,7 +282,7 @@ private:
     static void write_file(const GamesaveScreenshotJob& job, const std::vector<u8>& bytes, const bool durable)
     {
         if (const std::error_code error = Platform::replace_file(job.name.c_str(), Platform::bytes_of(bytes), durable))
-            Msg("! '%s' is not written: %s", job.name.c_str(), xrDebug::ErrorToString(error.value()));
+            Msg("! '%s' is not written: %s", job.name.c_str(), Platform::error_text(error.value()).c_str());
     }
 
     static void execute(GamesaveScreenshotJob&& job)

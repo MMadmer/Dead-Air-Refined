@@ -12,11 +12,13 @@
 
 namespace
 {
-void work(double ms)
+// How long it was: a busy machine makes it longer than asked.
+float work(double ms)
 {
     const tests::Stopwatch watch;
     while (watch.ms() < ms)
         ;
+    return float(watch.ms());
 }
 
 // The number after `what` in the line.
@@ -45,23 +47,24 @@ TEST(hitches, a_slow_frame_tells_what_it_did)
     Hitches::slower_than_ms = 25;
     quiet_frames(5);
 
+    float spawned, modelled, waited, alone;
     Hitches::frame_begins(77);
     {
         const Hitches::Scope spawn(Hitches::Work::Spawn, "wolf");
-        work(4.);
+        spawned = work(4.);
         {
             const Hitches::Scope model(Hitches::Work::Model, "monsters\\wolf");
             const Hitches::Scope file(Hitches::Work::File, "monsters\\wolf.ogf");
-            work(12.);
+            modelled = work(12.);
         }
         const Hitches::Wait wait(Hitches::For::Graphics);
-        work(8.);
+        waited = work(8.);
     }
     {
         const Hitches::Scope file(Hitches::Work::File, "alone.ltx");
-        work(3.);
+        alone = work(3.);
     }
-    work(5.);
+    const float unnamed = work(5.);
     pcstr said = Hitches::frame_ends(true);
     CHECK(said);
     if (!said)
@@ -69,14 +72,14 @@ TEST(hitches, a_slow_frame_tells_what_it_did)
 
     const std::string line = said;
     CHECK(line.starts_with("frame 77 took "), "%s", line.c_str());
-    CHECK_NEAR(told(line, "took "), 32.f, 6.f);
+    CHECK_NEAR(told(line, "took "), spawned + modelled + waited + alone + unnamed, 2.f);
     CHECK_NEAR(told(line, "usually "), 1.f, 1.f);
-    CHECK_NEAR(told(line, "spawn wolf "), 4.f, 1.5f, "without what lay within: %s", line.c_str());
-    CHECK_NEAR(told(line, "model monsters\\wolf "), 12.f, 2.f);
-    CHECK_NEAR(told(line, "file alone.ltx "), 3.f, 1.5f);
+    CHECK_NEAR(told(line, "spawn wolf "), spawned, 1.5f, "without what lay within: %s", line.c_str());
+    CHECK_NEAR(told(line, "model monsters\\wolf "), modelled, 1.5f);
+    CHECK_NEAR(told(line, "file alone.ltx "), alone, 1.5f);
     CHECK(line.find("wolf.ogf") == std::string::npos, "a model's file is the model's time");
-    CHECK_NEAR(told(line, "the graphics "), 8.f, 2.f);
-    CHECK_NEAR(told(line, "not named "), 5.f, 2.f);
+    CHECK_NEAR(told(line, "the graphics "), waited, 1.5f);
+    CHECK_NEAR(told(line, "not named "), unnamed, 1.5f);
     CHECK(line.find("model") < line.find("spawn"), "the longest first");
 }
 

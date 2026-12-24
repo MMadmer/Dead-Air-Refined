@@ -21,6 +21,24 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "linux-x64",
+      "displayName": "Linux x64 (Clang, Ninja Multi-Config)",
+      "description": "The portable modules and their tests; the build lies outside the sources, which may be on a disk of Windows",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "$env{HOME}/grizzly-build/${sourceDirName}",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-21",
+        "CMAKE_CXX_COMPILER": "clang++-21",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Dev;Release",
+        "CMAKE_DEFAULT_BUILD_TYPE": "Dev"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
     }
   ],
   "buildPresets": [
@@ -52,6 +70,30 @@
         "xr_3da",
         "GrizzlyDelta",
         "GrizzlyPack"
+      ]
+    },
+    {
+      "name": "linux-x64-debug",
+      "configurePreset": "linux-x64",
+      "configuration": "Debug",
+      "targets": [
+        "GrizzlyTests"
+      ]
+    },
+    {
+      "name": "linux-x64-dev",
+      "configurePreset": "linux-x64",
+      "configuration": "Dev",
+      "targets": [
+        "GrizzlyTests"
+      ]
+    },
+    {
+      "name": "linux-x64-release",
+      "configurePreset": "linux-x64",
+      "configuration": "Release",
+      "targets": [
+        "GrizzlyTests"
       ]
     }
   ]

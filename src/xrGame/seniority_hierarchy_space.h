@@ -8,7 +8,7 @@
 
 #pragma once
 #include "xrCore/xr_types.h"
-#include "Common/Platform.hpp" // xr_itoa
+#include "xrCore/_std_extensions.h"
 #include "xrCore/xrstring.h"
 
 

@@ -7,11 +7,10 @@
 #include "xms_assets.h"
 #include "xms_catalog.h"
 #include "xms_names.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/LocatorAPI.h"
+#include "xrCore/Platform/System.h"
 
-#include <io.h>
-#include <sys/stat.h>
-#include <direct.h>
 
 #include <algorithm>
 #include <format>
@@ -25,17 +24,13 @@ namespace XMS
 {
 namespace
 {
-// What a walk of a module folder passes by: hidden entries and Thumbs.db, which the
-// engine's own file system skips too, plus system entries, desktop.ini and every
-// dot-name. A module that is a git working copy - or a junction into the author's -
-// must not mount, list or be slowed down by its .git.
-bool tooling_entry(const _finddata_t& entry)
+// What a walk of a module folder passes by: hidden and system entries, Thumbs.db, which the
+// engine's own file system skips too, desktop.ini and every dot-name. A module that is a git
+// working copy - or a junction into the author's - must not mount, list or be slowed down by its .git.
+bool tooling_entry(const Platform::FolderEntry& entry)
 {
-    if (entry.attrib & (_A_HIDDEN | _A_SYSTEM))
-        return true;
-    if (entry.name[0] == '.')
-        return true;
-    return 0 == _stricmp(entry.name, "Thumbs.db") || 0 == _stricmp(entry.name, "desktop.ini");
+    return entry.hidden || entry.system || entry.name.starts_with('.') || !xr_stricmp(entry.name.c_str(), "Thumbs.db") ||
+        !xr_stricmp(entry.name.c_str(), "desktop.ini");
 }
 
 struct Overlay
@@ -160,31 +155,20 @@ void split_list(pcstr value, xr_vector<xr_string>& out)
 
 // ---- tiny standalone ini reader (manifests must not depend on CInifile) ----
 
+// A file that holds anything, ended with a zero.
 struct RawFile
 {
-    char* data{nullptr};
-    size_t size{0};
-    ~RawFile() { xr_free(data); }
+    xr_string text;
+    pstr data{};
+    size_t size{};
 };
 
 bool read_raw(pcstr path, RawFile& out)
 {
-    FILE* f = fopen(path, "rb");
-    if (!f)
+    if (ReadDiskFile(path, out.text) != DiskRead::Done || out.text.empty())
         return false;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len <= 0)
-    {
-        fclose(f);
-        return false;
-    }
-    out.data = xr_alloc<char>(size_t(len) + 1);
-    const size_t got = fread(out.data, 1, size_t(len), f);
-    fclose(f);
-    out.data[got] = 0;
-    out.size = got;
+    out.data = out.text.data();
+    out.size = out.text.size();
     return true;
 }
 
@@ -313,7 +297,7 @@ void save_registry()
     }
     if (const std::error_code error = Platform::replace_file(s.registry_path, Platform::bytes_of(text), true))
     {
-        Msg("! XMS: cannot write registry [%s]: %s", s.registry_path, xrDebug::ErrorToString(error.value()));
+        Msg("! XMS: cannot write registry [%s]: %s", s.registry_path, Platform::error_text(error.value()).c_str());
         return;
     }
     s.registry_dirty = false;
@@ -370,7 +354,7 @@ bool normalize_rel_path(xr_string& p);
 ModuleCommand& command_entry(Module& m, pcstr name)
 {
     for (ModuleCommand& c : m.commands)
-        if (0 == _stricmp(c.name.c_str(), name))
+        if (0 == xr_stricmp(c.name.c_str(), name))
             return c;
     ModuleCommand& c = m.commands.emplace_back();
     c.name = name;
@@ -405,8 +389,8 @@ float number_of(pcstr value, float fallback, float lo, float hi)
 
 void parse_screens_key(ScreensRules& s, pcstr key, pcstr value)
 {
-    const bool only = 0 == _stricmp(value, "only");
-    const bool next = 0 == _stricmp(value, "next");
+    const bool only = 0 == xr_stricmp(value, "only");
+    const bool next = 0 == xr_stricmp(value, "next");
     static constexpr pcstr surfaces[ScreenSurfaceCount] = { "loading", "menu", "pause" };
     for (u32 i = 0; i < ScreenSurfaceCount; ++i)
     {
@@ -469,7 +453,7 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "weight"))
         d.weight = number_of(value, 1.f, 0.f, 1000.f);
     else if (0 == xr_strcmp(key, "important"))
-        d.important = 0 == _stricmp(value, "true") || 0 == _stricmp(value, "1") || 0 == _stricmp(value, "yes") || 0 == _stricmp(value, "on");
+        d.important = 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1") || 0 == xr_stricmp(value, "yes") || 0 == xr_stricmp(value, "on");
     else if (0 == xr_strcmp(key, "dates"))
         parse_dates(value, d.dates);
     else if (0 == xr_strcmp(key, "world"))
@@ -481,15 +465,15 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "weather_hours"))
         d.weather_hours = number_of(value, 3.f, 0.05f, 240.f);
     else if (0 == xr_strcmp(key, "weather_engine"))
-        d.weather_engine = 0 == _stricmp(value, "atmosfear") ? 0 : 0 == _stricmp(value, "climate") ? 1 : -1;
+        d.weather_engine = 0 == xr_stricmp(value, "atmosfear") ? 0 : 0 == xr_stricmp(value, "climate") ? 1 : -1;
     else if (0 == xr_strcmp(key, "weather_order"))
-        d.weather_shuffle = 0 == _stricmp(value, "shuffle");
+        d.weather_shuffle = 0 == xr_stricmp(value, "shuffle");
     else if (0 == xr_strcmp(key, "clock"))
-        d.clock_runs = 0 != _stricmp(value, "stop");
+        d.clock_runs = 0 != xr_stricmp(value, "stop");
     else if (0 == xr_strcmp(key, "clock_speed"))
         d.clock_speed = number_of(value, 1.f, 0.01f, 1000.f);
     else if (0 == xr_strcmp(key, "days"))
-        d.days_run = 0 == _stricmp(value, "run");
+        d.days_run = 0 == xr_stricmp(value, "run");
     else if (0 == xr_strcmp(key, "date"))
     {
         static constexpr int before[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
@@ -497,9 +481,9 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
         int month = 0, day = 0;
         d.date = ScreenDecl::DatePlayer;
         d.date_day = -1;
-        if (!value[0] || 0 == _stricmp(value, "player"))
+        if (!value[0] || 0 == xr_stricmp(value, "player"))
             ;
-        else if (0 == _stricmp(value, "computer"))
+        else if (0 == xr_stricmp(value, "computer"))
             d.date = ScreenDecl::DateComputer;
         else if (2 == sscanf(value, "%d-%d", &month, &day) && month >= 1 && month <= 12 && day >= 1 && day <= length[month - 1])
         {
@@ -524,11 +508,11 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "music"))
     {
         d.tracks.clear();
-        if (0 == _stricmp(value, "any") || !value[0])
+        if (0 == xr_stricmp(value, "any") || !value[0])
             d.music = ScreenDecl::MusicAny;
-        else if (0 == _stricmp(value, "none"))
+        else if (0 == xr_stricmp(value, "none"))
             d.music = ScreenDecl::MusicNone;
-        else if (0 == _stricmp(value, "video"))
+        else if (0 == xr_stricmp(value, "video"))
             d.music = ScreenDecl::MusicVideo;
         else
         {
@@ -562,8 +546,8 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     {
         ScreenLayer& layer = d.layers.back();
         if (0 == xr_strcmp(key, "fit"))
-            layer.fit = 0 == _stricmp(value, "contain") ? ScreenLayer::Contain :
-                0 == _stricmp(value, "stretch") ? ScreenLayer::Stretch : ScreenLayer::Cover;
+            layer.fit = 0 == xr_stricmp(value, "contain") ? ScreenLayer::Contain :
+                0 == xr_stricmp(value, "stretch") ? ScreenLayer::Stretch : ScreenLayer::Cover;
         else if (0 == xr_strcmp(key, "opacity"))
             layer.opacity = number_of(value, 1.f, 0.f, 1.f);
         else if (0 == xr_strcmp(key, "rect"))
@@ -571,8 +555,8 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
         else if (0 == xr_strcmp(key, "texture"))
             layer.base_file = value;
         else if (0 == xr_strcmp(key, "sound"))
-            layer.sound = !(0 == _stricmp(value, "false") || 0 == _stricmp(value, "0") || 0 == _stricmp(value, "no") ||
-                0 == _stricmp(value, "off"));
+            layer.sound = !(0 == xr_stricmp(value, "false") || 0 == xr_stricmp(value, "0") || 0 == xr_stricmp(value, "no") ||
+                0 == xr_stricmp(value, "off"));
     }
 }
 
@@ -607,7 +591,7 @@ void parse_playlist_key(PlaylistDecl& p, pcstr key, pcstr value)
         split_list(lower_copy(value).c_str(), p.tracks);
     }
     else if (0 == xr_strcmp(key, "order"))
-        p.shuffle = 0 != _stricmp(value, "list");
+        p.shuffle = 0 != xr_stricmp(value, "list");
     else if (0 == xr_strcmp(key, "play"))
     {
         p.play = surface_mask(value);
@@ -718,7 +702,7 @@ void finish_screens(Module& m)
                 const size_t slash = stem.rfind('\\');
                 layer.kind = ScreenLayer::Shader;
                 layer.name = lower_copy(slash == xr_string::npos ? stem.c_str() : stem.c_str() + slash + 1);
-                if (0 != _strnicmp(stem.c_str(), "gamedata\\shaders\\r3\\", 20))
+                if (0 != xr_strnicmp(stem.c_str(), "gamedata\\shaders\\r3\\", 20))
                 {
                     mount("shaders\\r3\\" + layer.name + ".s", stem + ".s");
                     mount("shaders\\r3\\" + layer.name + ".ps", stem + ".ps");
@@ -864,7 +848,7 @@ void parse_manifest(Module& m, char* text)
             else if (0 == xr_strcmp(key, "tags"))
                 m.tags = lower_copy(value);
             else if (0 == xr_strcmp(key, "disable_game_updates"))
-                m.disable_game_updates = 0 == _stricmp(value, "true") || 0 == _stricmp(value, "1");
+                m.disable_game_updates = 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1");
         }
         else if (0 == xr_strcmp(section, "update"))
         {
@@ -916,8 +900,8 @@ void parse_manifest(Module& m, char* text)
             else if (0 == xr_strcmp(key, "args"))
                 c.args = display_text(value);
             else if (0 == xr_strcmp(key, "cheat"))
-                c.cheat = 0 == _stricmp(value, "true") || 0 == _stricmp(value, "1") || 0 == _stricmp(value, "yes") ||
-                    0 == _stricmp(value, "on");
+                c.cheat = 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1") || 0 == xr_stricmp(value, "yes") ||
+                    0 == xr_stricmp(value, "on");
         }
         else if (0 == xr_strcmp(section, "screens"))
             parse_screens_key(m.screens, key, value);
@@ -930,7 +914,7 @@ void parse_manifest(Module& m, char* text)
         else if (0 == xr_strcmp(section, "radio"))
         {
             if (0 == xr_strcmp(key, "music"))
-                m.screens.only_radio = 0 == _stricmp(value, "only");
+                m.screens.only_radio = 0 == xr_stricmp(value, "only");
         }
         else if (0 == xr_strcmp(section, "vfs"))
             m.vfs_maps.push_back({lower_copy(key), value});
@@ -943,8 +927,8 @@ void parse_manifest(Module& m, char* text)
             if (const u32 rule = WorldRules::FromKey(key); rule < WorldRules::Count)
             {
                 // only an explicit "no" changes anything: an absent or garbled rule keeps the game as it is
-                w.keep[rule] = !(0 == _stricmp(value, "false") || 0 == _stricmp(value, "0") ||
-                    0 == _stricmp(value, "no") || 0 == _stricmp(value, "off"));
+                w.keep[rule] = !(0 == xr_stricmp(value, "false") || 0 == xr_stricmp(value, "0") ||
+                    0 == xr_stricmp(value, "no") || 0 == xr_stricmp(value, "off"));
             }
             else if (0 == xr_strcmp(key, "levels"))
                 split_list(lower_copy(value).c_str(), w.levels);
@@ -1074,28 +1058,22 @@ void read_id_list(pcstr path, xr_vector<xr_string>& out)
 void discover(pcstr mods_root, bool legacy)
 {
     State& s = st();
-    string_path mask;
-    strconcat(mask, mods_root, "*");
-    _finddata_t entry;
-    const intptr_t handle = _findfirst(mask, &entry);
-    if (handle == -1)
-        return;
-    do
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(mods_root)))
     {
-        if (!(entry.attrib & _A_SUBDIR) || 0 == xr_strcmp(entry.name, ".") || 0 == xr_strcmp(entry.name, ".."))
+        if (!entry.folder)
             continue;
         string_path manifest;
-        strconcat(manifest, mods_root, entry.name, DELIMITER "mod.ltx");
+        strconcat(manifest, mods_root, entry.name.c_str(), DELIMITER "mod.ltx");
         RawFile raw;
         if (!read_raw(manifest, raw))
             continue;
         Module m;
         parse_manifest(m, raw.data);
-        m.root = xr_string(mods_root) + entry.name + DELIMITER;
+        m.root = xr_string(mods_root) + entry.name.c_str() + DELIMITER;
         m.legacy_root = legacy;
         if (!valid_id(m.id.c_str()))
         {
-            m.id = lower_copy(entry.name);
+            m.id = lower_copy(entry.name.c_str());
             m.disabled = true;
             m.disable_reason = "invalid or missing [module] id in mod.ltx";
         }
@@ -1121,8 +1099,7 @@ void discover(pcstr mods_root, bool legacy)
                 m.id.c_str(), DELIMITER);
 
         s.modules.emplace_back(std::move(m));
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
+    }
 }
 
 // ---- ordering --------------------------------------------------------------
@@ -1326,29 +1303,22 @@ void mount_entry(const Module& m, pcstr phys, pcstr virt, u32 size, u32 modif)
 
 void mount_tree(const Module& m, pcstr phys_dir, pcstr virt_dir)
 {
-    string_path mask;
-    strconcat(mask, phys_dir, "*");
-    _finddata_t entry;
-    const intptr_t handle = _findfirst(mask, &entry);
-    if (handle == -1)
-        return;
-    do
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(phys_dir)))
     {
         if (tooling_entry(entry))
             continue;
         string_path phys, virt;
-        strconcat(phys, phys_dir, entry.name);
-        strconcat(virt, virt_dir, entry.name);
-        if (entry.attrib & _A_SUBDIR)
+        strconcat(phys, phys_dir, entry.name.c_str());
+        strconcat(virt, virt_dir, entry.name.c_str());
+        if (entry.folder)
         {
             xr_strcat(phys, DELIMITER);
             xr_strcat(virt, DELIMITER);
             mount_tree(m, phys, virt);
             continue;
         }
-        mount_entry(m, phys, virt, u32(entry.size), u32(entry.time_write));
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
+        mount_entry(m, phys, virt, u32(entry.size), u32(entry.modified));
+    }
 }
 
 // [vfs]: a module is free to keep any folder layout it likes and publish it
@@ -1373,26 +1343,20 @@ void mount_vfs_maps(const Module& m, pcstr gamedata_root)
 
         // a folder mapping mounts the tree under the virtual prefix, a file
         // mapping mounts that one file; the probe doubles as the existence check
-        _finddata_t entry;
-        const intptr_t handle = _findfirst(phys, &entry);
-        if (handle == -1)
+        const auto info = Platform::file_info(DiskName(phys));
+        if (!info)
         {
             Msg("! XMS: [%s] [vfs] source '%s' does not exist, skipped", m.id.c_str(), phys_rel.c_str());
             continue;
         }
-        const bool folder = 0 != (entry.attrib & _A_SUBDIR);
-        const u32 size = u32(entry.size);
-        const u32 modif = u32(entry.time_write);
-        _findclose(handle);
-
-        if (folder)
+        if (info->folder)
         {
             xr_strcat(phys, DELIMITER);
             xr_strcat(virt, DELIMITER);
             mount_tree(m, phys, virt);
         }
         else
-            mount_entry(m, phys, virt, size, modif);
+            mount_entry(m, phys, virt, u32(info->size), u32(info->modified));
     }
 }
 
@@ -1484,8 +1448,8 @@ struct StagedInfo
 
 bool is_directory(const xr_string& path)
 {
-    const DWORD attributes = GetFileAttributesA(path.c_str());
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+    const auto info = Platform::file_info(DiskName(path.c_str()));
+    return info && info->folder;
 }
 
 bool valid_folder_name(const xr_string& name)
@@ -1495,35 +1459,13 @@ bool valid_folder_name(const xr_string& name)
     return name.find_first_of("\\/:*?\"<>|") == xr_string::npos;
 }
 
-// Never walks through a link: a module folder that is a junction into an author's working
-// copy loses the junction, not the working copy.
-void remove_tree(const xr_string& path)
+// A module folder that is a link into an author's working copy loses the link, not the working copy.
+void remove_tree(const xr_string& path) { Platform::remove_folder(DiskName(path.c_str())); }
+
+// Leaves what is of that name alone.
+std::error_code move_folder(const xr_string& from, const xr_string& to)
 {
-    const DWORD attributes = GetFileAttributesA(path.c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES)
-        return;
-    if (!(attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-    {
-        WIN32_FIND_DATAA data;
-        const HANDLE find = FindFirstFileA((path + DELIMITER "*").c_str(), &data);
-        if (find != INVALID_HANDLE_VALUE)
-        {
-            do
-            {
-                if (0 == xr_strcmp(data.cFileName, ".") || 0 == xr_strcmp(data.cFileName, ".."))
-                    continue;
-                const xr_string child = path + DELIMITER + data.cFileName;
-                if (data.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
-                    SetFileAttributesA(child.c_str(), data.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
-                if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-                    remove_tree(child);
-                else
-                    DeleteFileA(child.c_str());
-            } while (FindNextFileA(find, &data));
-            FindClose(find);
-        }
-    }
-    RemoveDirectoryA(path.c_str());
+    return Platform::rename(DiskName(from.c_str()), DiskName(to.c_str()), false);
 }
 
 bool read_staged_info(const xr_string& ready_path, StagedInfo& info)
@@ -1565,19 +1507,11 @@ bool manifest_id_is(const xr_string& module_dir, const xr_string& id)
 // folder cannot be renamed while that process has a file open in it.
 void wait_for_relaunch_parent()
 {
-    char value[32]{};
-    const DWORD length = GetEnvironmentVariableA("DAR_RELAUNCH_WAIT_PID", value, sizeof(value));
-    if (!length || length >= sizeof(value))
-        return;
-    SetEnvironmentVariableA("DAR_RELAUNCH_WAIT_PID", nullptr);
-    const DWORD pid = strtoul(value, nullptr, 10);
-    if (!pid || pid == GetCurrentProcessId())
-        return;
-    if (const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid))
-    {
-        WaitForSingleObject(process, 30000);
-        CloseHandle(process);
-    }
+    const pcstr value = std::getenv("DAR_RELAUNCH_WAIT_PID");
+    const u32 process = value ? u32(strtoul(value, nullptr, 10)) : 0;
+    Platform::set_variable("DAR_RELAUNCH_WAIT_PID", "");
+    if (process && process != Platform::process_id())
+        Platform::wait_for_process(process, 30000);
 }
 
 // Two renames with the old folder parked in between, so every point of failure - including a
@@ -1593,9 +1527,10 @@ void apply_staged(pcstr game_root, const xr_string& dir, const StagedInfo& info)
     if (info.action == "remove")
     {
         // parked inside the staging folder first: a folder that cannot move is still in use
-        if (has_target && manifest_id_is(target, info.id) && !MoveFileExA(target.c_str(), previous.c_str(), 0))
+        const std::error_code error = has_target && manifest_id_is(target, info.id) ? move_folder(target, previous) : std::error_code();
+        if (error)
         {
-            Msg("! XMS: module [%s] is in use (error %u) - its removal stays staged", info.id.c_str(), GetLastError());
+            Msg("! XMS: module [%s] is in use (error %d) - its removal stays staged", info.id.c_str(), error.value());
             return;
         }
         remove_tree(dir);
@@ -1612,10 +1547,10 @@ void apply_staged(pcstr game_root, const xr_string& dir, const StagedInfo& info)
             remove_tree(dir);
             return;
         }
-        if (!MoveFileExA(payload.c_str(), target.c_str(), 0))
+        if (const std::error_code error = move_folder(payload, target))
         {
-            Msg("! XMS: module [%s] %s could not be moved in (error %u) - the installation stays staged",
-                info.id.c_str(), info.version.c_str(), GetLastError());
+            Msg("! XMS: module [%s] %s could not be moved in (error %d) - the installation stays staged",
+                info.id.c_str(), info.version.c_str(), error.value());
             return;
         }
         remove_tree(dir);
@@ -1627,7 +1562,7 @@ void apply_staged(pcstr game_root, const xr_string& dir, const StagedInfo& info)
     if (!is_directory(payload) || !manifest_id_is(payload, info.id))
     {
         if (!has_target && has_previous)
-            MoveFileExA(previous.c_str(), target.c_str(), 0);
+            move_folder(previous, target);
         Msg("! XMS: staged update of [%s] holds no such module - discarded", info.id.c_str());
         remove_tree(dir);
         return;
@@ -1643,23 +1578,22 @@ void apply_staged(pcstr game_root, const xr_string& dir, const StagedInfo& info)
     if (has_target)
     {
         remove_tree(previous);
-        if (!MoveFileExA(target.c_str(), previous.c_str(), 0))
+        if (const std::error_code error = move_folder(target, previous))
         {
-            Msg("! XMS: module [%s] is in use (error %u) - update %s stays staged", info.id.c_str(),
-                GetLastError(), info.version.c_str());
+            Msg("! XMS: module [%s] is in use (error %d) - update %s stays staged", info.id.c_str(),
+                error.value(), info.version.c_str());
             return;
         }
     }
-    if (!MoveFileExA(payload.c_str(), target.c_str(), 0))
+    if (const std::error_code error = move_folder(payload, target))
     {
-        const DWORD error = GetLastError();
-        MoveFileExA(previous.c_str(), target.c_str(), 0);
-        Msg("! XMS: module [%s] update %s could not be moved in (error %u) - previous version kept",
-            info.id.c_str(), info.version.c_str(), error);
+        move_folder(previous, target);
+        Msg("! XMS: module [%s] update %s could not be moved in (error %d) - previous version kept",
+            info.id.c_str(), info.version.c_str(), error.value());
         return;
     }
 
-    DeleteFileA((dir + kStagedReady).c_str());
+    Platform::remove_file(DiskName((dir + kStagedReady).c_str()));
     remove_tree(dir);
     Msg("* XMS: module [%s] updated to %s", info.id.c_str(), info.version.c_str());
 }
@@ -1669,18 +1603,11 @@ void apply_staged_updates(pcstr game_root)
 {
     const xr_string& root = st().staged_root;
     xr_vector<xr_string> ids;
-    {
-        _finddata_t entry;
-        const intptr_t handle = _findfirst((root + "*").c_str(), &entry);
-        if (handle == -1)
-            return;
-        do
-        {
-            if ((entry.attrib & _A_SUBDIR) && valid_folder_name(entry.name) && valid_id(entry.name))
-                ids.emplace_back(entry.name);
-        } while (_findnext(handle, &entry) == 0);
-        _findclose(handle);
-    }
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(root.c_str())))
+        if (entry.folder && valid_folder_name(entry.name.c_str()) && valid_id(entry.name.c_str()))
+            ids.emplace_back(entry.name);
+    if (ids.empty() && !is_directory(root))
+        return;
 
     bool waited = false;
     for (const xr_string& id : ids)
@@ -1698,7 +1625,7 @@ void apply_staged_updates(pcstr game_root)
         apply_staged(game_root, dir, info);
     }
     // fails while anything is left inside, which is the point
-    RemoveDirectoryA(root.substr(0, root.size() - 1).c_str());
+    Platform::remove_empty_folder(DiskName(root.c_str()));
 }
 
 // The modes the enabled modules bring, in load order, with the declaration of each id that counts.
@@ -2008,9 +1935,10 @@ bool MountFile(pcstr relative_path, pcstr physical_path, u16 layer)
 {
     State& s = st();
     FS_Path* gamedata = nullptr;
-    struct _stat64 info{};
-    if (!relative_path || !physical_path || !FS.get_path("$game_data$", &gamedata) ||
-        _stat64(physical_path, &info) != 0 || (info.st_mode & _S_IFDIR))
+    if (!relative_path || !physical_path || !FS.get_path("$game_data$", &gamedata))
+        return false;
+    const auto info = Platform::file_info(DiskName(physical_path));
+    if (!info || info->folder)
         return false;
     string_path virt;
     strconcat(virt, gamedata->m_Path, relative_path);
@@ -2021,8 +1949,8 @@ bool MountFile(pcstr relative_path, pcstr physical_path, u16 layer)
         if (overlay.vpath != vpath)
             continue;
         overlay.phys = physical_path;
-        overlay.size = u32(info.st_size);
-        overlay.modif = u32(info.st_mtime);
+        overlay.size = u32(info->size);
+        overlay.modif = u32(info->modified);
         overlay.layer = layer;
         FS.xms_register(vpath.c_str(), overlay.size, overlay.modif);
         return true;
@@ -2030,8 +1958,8 @@ bool MountFile(pcstr relative_path, pcstr physical_path, u16 layer)
     Overlay overlay;
     overlay.vpath = vpath;
     overlay.phys = physical_path;
-    overlay.size = u32(info.st_size);
-    overlay.modif = u32(info.st_mtime);
+    overlay.size = u32(info->size);
+    overlay.modif = u32(info->modified);
     overlay.layer = layer;
     const CLocatorAPI::file* registered = FS.xms_register(overlay.vpath.c_str(), overlay.size, overlay.modif);
     if (!registered)
@@ -2083,23 +2011,18 @@ void DiscardUnarmedStaged()
     if (root.empty())
         return;
     xr_vector<xr_string> unarmed;
-    _finddata_t entry;
-    const intptr_t handle = _findfirst((root + "*").c_str(), &entry);
-    if (handle == -1)
-        return;
-    do
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(root.c_str())))
     {
-        if (!(entry.attrib & _A_SUBDIR) || !valid_folder_name(entry.name))
+        if (!entry.folder || !valid_folder_name(entry.name.c_str()))
             continue;
-        const xr_string ready = root + entry.name + DELIMITER + kStagedReady;
-        if (GetFileAttributesA(ready.c_str()) == INVALID_FILE_ATTRIBUTES)
+        const xr_string ready = root + entry.name.c_str() + DELIMITER + kStagedReady;
+        if (!Platform::file_info(DiskName(ready.c_str())))
             unarmed.emplace_back(entry.name);
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
+    }
 
     for (const xr_string& name : unarmed)
         remove_tree(root + name);
-    RemoveDirectoryA(root.substr(0, root.size() - 1).c_str());
+    Platform::remove_empty_folder(DiskName(root.c_str()));
 }
 
 bool StagedVersion(pcstr module_id, xr_string& version)
@@ -2156,7 +2079,7 @@ u16 LayerOfPath(pcstr physical_path)
     {
         if (m.disabled)
             continue;
-        if (0 == _strnicmp(physical_path, m.root.c_str(), m.root.size()))
+        if (0 == xr_strnicmp(physical_path, m.root.c_str(), m.root.size()))
             return m.layer;
     }
     return 0;
@@ -2226,7 +2149,7 @@ bool SetModuleEnabled(pcstr id, bool enabled, xr_string& err)
     }
     string_path list_path;
     strconcat(list_path, fs_root->m_Path, "modules" DELIMITER);
-    _mkdir(list_path);
+    Platform::make_folder(DiskName(list_path));
     xr_strcat(list_path, sizeof(list_path), "disabled.ltx");
 
     xr_vector<xr_string> off;
@@ -2666,28 +2589,7 @@ bool ReadIniRecords(pcstr physical_path, xr_vector<IniRecord>& out)
     return true;
 }
 
-void ListFiles(pcstr dir, pcstr mask, xr_vector<xr_string>& out)
-{
-    string_path pattern;
-    strconcat(pattern, dir, mask);
-    _finddata_t entry;
-    const intptr_t handle = _findfirst(pattern, &entry);
-    if (handle == -1)
-        return;
-    do
-    {
-        if (!(entry.attrib & _A_SUBDIR) && !tooling_entry(entry))
-            out.emplace_back(xr_string(dir) + entry.name);
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
-    std::sort(out.begin(), out.end());
-}
-
-namespace
-{
-// '*' / '?' glob on a file name, case-insensitive. Done here rather than by
-// _findfirst so a mask never matches through 8.3 short names.
-bool wildcard_match(pcstr mask, pcstr name)
+bool MatchesMask(pcstr mask, pcstr name)
 {
     pcstr star_mask = nullptr;
     pcstr star_name = nullptr;
@@ -2715,28 +2617,31 @@ bool wildcard_match(pcstr mask, pcstr name)
     return !*mask;
 }
 
+void ListFiles(pcstr dir, pcstr mask, xr_vector<xr_string>& out)
+{
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(dir)))
+        if (!entry.folder && !tooling_entry(entry) && MatchesMask(mask, entry.name.c_str()))
+            out.emplace_back(xr_string(dir) + entry.name.c_str());
+    std::sort(out.begin(), out.end());
+}
+
+namespace
+{
 void list_relative(const xr_string& root, const xr_string& rel, pcstr mask, bool recursive, xr_vector<xr_string>& out)
 {
-    string_path pattern;
-    strconcat(pattern, root.c_str(), rel.c_str(), "*");
-    _finddata_t entry;
-    const intptr_t handle = _findfirst(pattern, &entry);
-    if (handle == -1)
-        return;
-    do
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName((root + rel).c_str())))
     {
-        // "." and ".." included
         if (tooling_entry(entry))
             continue;
-        if (entry.attrib & _A_SUBDIR)
+        const xr_string name = rel + entry.name.c_str();
+        if (!entry.folder)
         {
-            if (recursive)
-                list_relative(root, rel + entry.name + DELIMITER, mask, recursive, out);
+            if (MatchesMask(mask, entry.name.c_str()))
+                out.push_back(name);
         }
-        else if (wildcard_match(mask, entry.name))
-            out.emplace_back(rel + entry.name);
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
+        else if (recursive)
+            list_relative(root, name + DELIMITER, mask, recursive, out);
+    }
 }
 } // namespace
 

@@ -440,7 +440,7 @@ void CInifile::insert_section(Sect* section)
             {
                 const XMS::Module* owner = XMS::ModuleOfLayer(section->xms_layer);
                 pcstr file = XMS::CurrentLtxFile();
-                if (owner && 0 == _strnicmp(file, owner->root.c_str(), owner->root.size()))
+                if (owner && 0 == xr_strnicmp(file, owner->root.c_str(), owner->root.size()))
                     file += owner->root.size();
                 Msg("! XMS: [%s] section [%s] is defined by an item and by %s: the file's keys win",
                     owner ? owner->id.c_str() : "?", section->Name.c_str(), file);
@@ -683,7 +683,7 @@ void CInifile::Load(IReader* F, pcstr path)
 
                     for (FS_FileSet::iterator it = fset.begin(); it != fset.end(); it++)
                     {
-                        LPCSTR _name = it->name.c_str();
+                        pcstr _name = it->name.c_str();
                         string_path _fn;
                         strconcat(sizeof(_fn), _fn, inc_dir, _name);
                         loadFile(_fn, _name);
@@ -887,7 +887,6 @@ bool CInifile::save_as(pcstr new_fname)
         m_file_name = new_fname;
 
     R_ASSERT(!m_file_name.empty());
-    convert_path_separators(m_file_name.data());
 
     CMemoryWriter text;
     save_as(text);
@@ -994,13 +993,13 @@ u32 CInifile::r_u32(pcstr S, pcstr L) const
 u64 CInifile::r_u64(pcstr S, pcstr L) const
 {
     pcstr C = r_string(S, L);
-    return _strtoui64(C, nullptr, 10);
+    return std::strtoull(C, nullptr, 10);
 }
 
 s64 CInifile::r_s64(pcstr S, pcstr L) const
 {
     pcstr C = r_string(S, L);
-    return _atoi64(C);
+    return std::atoll(C);
 }
 
 s8 CInifile::r_s8(pcstr S, pcstr L) const
@@ -1386,14 +1385,14 @@ void CInifile::w_u32(pcstr S, pcstr L, u32 V, pcstr comment)
 void CInifile::w_u64(pcstr S, pcstr L, u64 V, pcstr comment)
 {
     string128 temp;
-    _ui64toa_s(V, temp, sizeof temp, 10);
+    xr_sprintf(temp, "%llu", static_cast<unsigned long long>(V));
     w_string(S, L, temp, comment);
 }
 
 void CInifile::w_s64(pcstr S, pcstr L, s64 V, pcstr comment)
 {
     string128 temp;
-    _i64toa_s(V, temp, sizeof temp, 10);
+    xr_sprintf(temp, "%lld", static_cast<long long>(V));
     w_string(S, L, temp, comment);
 }
 

@@ -3,12 +3,21 @@
 
 #include "stdafx.h"
 
+#include "Platform/System.h"
 #include "smart_cast.h"
 
 namespace smart_cast_detail
 {
 namespace
 {
+// Whether an address lies in the program itself.
+bool inside(const uintptr_t address)
+{
+    static const auto program = Platform::program_image();
+    return address - reinterpret_cast<uintptr_t>(program.data()) < program.size();
+}
+
+#ifdef _MSC_VER
 // The run-time type information of the x64 compiler, as its rttidata.h has it: places are distances from the start of
 // the program.
 struct BaseClass
@@ -39,14 +48,13 @@ struct Locator
     s32 hierarchy;
     s32 self;
 };
+#endif
 } // namespace
 
+#ifdef _MSC_VER
 u64 describe(const void* object, const void* answer, const std::type_info& to)
 {
-    const auto base = reinterpret_cast<uintptr_t>(&__ImageBase);
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    const u32 size = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew)->OptionalHeader.SizeOfImage;
-    const auto inside = [&](uintptr_t address) { return address - base < size; };
+    const auto base = reinterpret_cast<uintptr_t>(&PROGRAM);
     const auto at = [&](int offset) { return base + u32(offset); };
 
     // The table is the program's own and stands first in the object: the compiler puts the class's locator before it.
@@ -84,4 +92,16 @@ u64 describe(const void* object, const void* answer, const std::type_info& to)
     }
     return 0;
 }
+#else
+// (The tables of the Itanium interface say where the virtual bases stand, and an object being built has tables of its own:
+// every distance is a property of the table the object begins with.)
+u64 describe(const void* object, const void* answer, const std::type_info&)
+{
+    const auto table = *static_cast<const uintptr_t*>(object);
+    if (!inside(table))
+        return 0;
+    const u64 key = u64(table - reinterpret_cast<uintptr_t>(&PROGRAM)) << 32;
+    return key | (answer ? u32(s32(static_cast<const char*>(answer) - static_cast<const char*>(object))) : NOT_OF_TYPE);
+}
+#endif
 } // namespace smart_cast_detail

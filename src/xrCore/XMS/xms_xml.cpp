@@ -5,9 +5,9 @@
 
 #include "xms_xml.h"
 #include "xms_core.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/XML/XMLDocument.hpp"
 
-#include <io.h>
 
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCommon/xr_string.h"
@@ -53,46 +53,25 @@ xr_string normalize_target(pcstr name)
 
 void collect_xmlp(pcstr dir, xr_vector<xr_string>& out)
 {
-    string_path pattern;
-    strconcat(pattern, dir, "*");
-    _finddata_t entry;
-    const intptr_t handle = _findfirst(pattern, &entry);
-    if (handle == -1)
-        return;
-    do
+    for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(dir)))
     {
-        if (0 == xr_strcmp(entry.name, ".") || 0 == xr_strcmp(entry.name, ".."))
-            continue;
         string_path full;
-        strconcat(full, dir, entry.name);
-        if (entry.attrib & _A_SUBDIR)
+        strconcat(full, dir, entry.name.c_str());
+        if (entry.folder)
         {
             xr_strcat(full, DELIMITER);
             collect_xmlp(full, out);
-            continue;
         }
-        const size_t len = xr_strlen(entry.name);
-        if (len > 5 && 0 == _stricmp(entry.name + len - 5, ".xmlp"))
+        else if (MatchesMask("*.xmlp", entry.name.c_str()))
             out.emplace_back(full);
-    } while (_findnext(handle, &entry) == 0);
-    _findclose(handle);
+    }
     std::sort(out.begin(), out.end());
 }
 
 void index_patch_file(XmlState& s, pcstr file, pcstr owner_id, u16 layer)
 {
-    FILE* f = fopen(file, "rb");
-    if (!f)
-        return;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
     xr_string text;
-    text.resize(size_t(std::max(0l, len)));
-    const size_t got = len > 0 ? fread(text.data(), 1, size_t(len), f) : 0;
-    fclose(f);
-    text.resize(got);
-    if (text.empty())
+    if (ReadDiskFile(file, text) != DiskRead::Done || text.empty())
         return;
 
     auto doc = std::make_shared<XmlTree>();

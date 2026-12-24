@@ -26,7 +26,7 @@ $own = "/O2 /EHsc /std:c++23 /utf-8 /W4 /WX /DZLIB_WINAPI /I src /I Externals\zl
 $groups = [ordered]@{
     zlib = "/O2 /W3 /TC /DZLIB_WINAPI /D_CRT_SECURE_NO_WARNINGS /I Externals\zlib", $zlib
     zstd = "/O2 /W3 /TC /DZSTD_DISABLE_ASM=1 /DZSTD_LEGACY_SUPPORT=0 /DXXH_NAMESPACE=ZSTD_ /D_CRT_SECURE_NO_WARNINGS /I Externals\zstd", $zstd
-    sync = $own, $sync
+    sync = "$own /D_WIN32_WINNT=0x0A00 /DNOMINMAX /DWIN32_LEAN_AND_MEAN", $sync
     main = $own, @("packaging\dead-air-x64\installer\DeadAirUpdater.cpp")
 }
 

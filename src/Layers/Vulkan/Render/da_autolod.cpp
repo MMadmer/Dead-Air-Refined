@@ -6,6 +6,8 @@
 #include "da_autolod.h"
 #include "da_mesh_simplify.h"
 
+#include "xrCore/Platform/System.h"
+
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -143,7 +145,7 @@ void cache_write(const DaAutoLod& L)
     }
     const Platform::Bytes parts[] = {Platform::bytes_of(&h, sizeof(h)), Platform::bytes_of(L.indices)};
     if (const std::error_code error = Platform::replace_file(path, parts, false))
-        Msg("! '%s' is not written: %s", path, xrDebug::ErrorToString(error.value()));
+        Msg("! '%s' is not written: %s", path, Platform::error_text(error.value()).c_str());
 }
 
 // The chain: each level from the full one at half the last one's target, until a level stops gaining.

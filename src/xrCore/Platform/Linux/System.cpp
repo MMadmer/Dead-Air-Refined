@@ -1,0 +1,123 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "xrCore/Platform/System.h"
+
+#include "Names.h"
+
+#include <SDL3/SDL_messagebox.h>
+
+#include <cerrno>
+#include <chrono>
+#include <climits>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <system_error>
+
+#include <poll.h>
+#include <pwd.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+// The linker's own: where the program begins and ends.
+extern "C" const char __executable_start, _end;
+
+namespace Platform
+{
+void start() {}
+void stop() {}
+
+std::string program_file()
+{
+    char name[PATH_MAX];
+    const ssize_t length = readlink("/proc/self/exe", name, sizeof(name));
+    return length > 0 ? name_of_engine({name, static_cast<size_t>(length)}).value_or("") : "";
+}
+
+std::span<const u8> program_image() noexcept
+{
+    return {reinterpret_cast<const u8*>(&__executable_start), reinterpret_cast<const u8*>(&_end)};
+}
+
+std::string working_folder()
+{
+    char name[PATH_MAX];
+    return getcwd(name, sizeof(name)) ? name_of_engine(name).value_or("") : "";
+}
+
+std::string user_name()
+{
+    const passwd* const user = getpwuid(getuid());
+    return user ? name_of_engine(user->pw_name).value_or("") : "";
+}
+
+std::string computer_name()
+{
+    char name[HOST_NAME_MAX + 1]{};
+    return gethostname(name, HOST_NAME_MAX) ? "" : name;
+}
+
+pcstr system_name() noexcept { return "Linux 64-bit"; }
+
+std::tm local_time(const std::time_t time)
+{
+    std::tm local{};
+    localtime_r(&time, &local);
+    return local;
+}
+
+std::string error_text(const int code) { return std::system_category().message(code); }
+int last_error() noexcept { return errno; }
+
+bool debugger_present() noexcept
+{
+    std::FILE* const status = std::fopen("/proc/self/status", "re");
+    if (!status)
+        return false;
+    char line[256];
+    int tracer = 0;
+    while (std::fgets(line, sizeof(line), status) && std::sscanf(line, "TracerPid: %d", &tracer) != 1)
+        ;
+    std::fclose(status);
+    return tracer != 0;
+}
+
+void debugger_print(pcstr text) noexcept { std::fputs(text, stderr); }
+
+u32 process_id() noexcept { return static_cast<u32>(getpid()); }
+
+bool wait_for_process(const u32 id, const u32 milliseconds)
+{
+    const int process = static_cast<int>(syscall(SYS_pidfd_open, id, 0));
+    if (process < 0)
+        return errno == ESRCH;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
+    pollfd waited{process, POLLIN, 0};
+    int answer;
+    do
+    {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now()).count();
+        answer = poll(&waited, 1, static_cast<int>(std::clamp<s64>(left, 0, INT_MAX)));
+    } while (answer < 0 && errno == EINTR);
+    close(process);
+    return answer > 0;
+}
+
+void end_process(const int code) noexcept { _exit(code); }
+
+void set_variable(pcstr name, pcstr value) { *value ? setenv(name, value, true) : unsetenv(name); }
+
+Answer show_failure(void* owner, pcstr title, pcstr text, const bool choice)
+{
+    // (SDL's window of the program is what the system's form of it is here.)
+    constexpr SDL_MessageBoxButtonData kChoice[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, static_cast<int>(Answer::cancel), "Cancel"},
+        {0, static_cast<int>(Answer::retry), "Try Again"}, {0, static_cast<int>(Answer::proceed), "Continue"}};
+    constexpr SDL_MessageBoxButtonData kNote[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, static_cast<int>(Answer::ok), "OK"}};
+    const SDL_MessageBoxData box{SDL_MESSAGEBOX_ERROR, static_cast<SDL_Window*>(owner), title, text,
+        static_cast<int>(choice ? std::size(kChoice) : std::size(kNote)), choice ? kChoice : kNote, nullptr};
+    int answer = static_cast<int>(Answer::none);
+    return SDL_ShowMessageBox(&box, &answer) && answer > 0 ? static_cast<Answer>(answer) : Answer::none;
+}
+} // namespace Platform

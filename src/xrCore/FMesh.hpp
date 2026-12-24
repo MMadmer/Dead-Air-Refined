@@ -148,8 +148,8 @@ struct FSlideWindowItem
 // u32 Count; // Number of vertices
 
 // OGF_BONES
-// BYTE Count;
-// BYTE Indices[...]
+// u8 Count;
+// u8 Indices[...]
 
 // OGF_TREEDEF
 // xform : matrix4x4

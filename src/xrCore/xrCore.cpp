@@ -3,13 +3,10 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include <mmsystem.h>
-#include <objbase.h>
-
 #include <random>
-#pragma comment(lib, "winmm.lib")
 #include "xrCore.h"
 #include "xrCore/_std_extensions.h"
+#include "Platform/System.h"
 #include "Threading/TaskManager.hpp"
 
 #include <SDL3/SDL.h>
@@ -98,10 +95,15 @@ void xrCore::CalculateBuildId()
 
 void xrCore::PrintBuildInfo()
 {
+#ifdef NDEBUG
+    constexpr pcstr configuration = "Release";
+#else
+    constexpr pcstr configuration = "Debug";
+#endif
     // the commit hash on the FIRST log line: crash reports start from here, and a log
     // without a revision cannot be matched to a build
-    Msg("%s %s build %d [%s], %s (%s)", ApplicationName, XRAY_BUILD_CONFIGURATION, buildId,
-        GetBuildCommit(), buildDate, XRAY_BUILD_CONFIGURATION2);
+    Msg("%s %s build %d [%s], %s (%s)", ApplicationName, configuration, buildId,
+        GetBuildCommit(), buildDate, Platform::system_name());
 
     pcstr name      = "Custom";
     pcstr buildUniqueId = nullptr;
@@ -145,24 +147,13 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         // Shared string pool diagnostics: verify + sweep statistics on every clean().
         g_shared_str_debug = !!strstr(Params, "-str_debug");
 
-        timeBeginPeriod(1);
-        CoInitializeEx(nullptr, COINIT_MULTITHREADED); // needed for OpenAL initialization
+        Platform::start();
 
-        string_path fn, dr, di;
-
-        // application path
-        GetModuleFileName(nullptr, fn, sizeof(fn));
-        xr_split_folder(fn, dr, di);
-        strconcat(sizeof(ApplicationPath), ApplicationPath, dr, di);
-
-        GetCurrentDirectory(sizeof(WorkingPath), WorkingPath);
-
-        // User/Comp Name
-        DWORD sz_user = sizeof(UserName);
-        GetUserName(UserName, &sz_user);
-
-        DWORD sz_comp = sizeof(CompName);
-        GetComputerName(CompName, &sz_comp);
+        const std::string program = Platform::program_file();
+        xr_strcpy(ApplicationPath, program.substr(0, program.rfind('\\') + 1).c_str());
+        xr_strcpy(WorkingPath, Platform::working_folder().c_str());
+        xr_strcpy(UserName, Platform::user_name().c_str());
+        xr_strcpy(CompName, Platform::computer_name().c_str());
 
         SanitizeString(UserName);
         SanitizeString(CompName);
@@ -215,8 +206,7 @@ void xrCore::_destroy()
         TaskScheduler = nullptr;
         xr_free(Params);
         Memory._destroy();
-        CoUninitialize();
-        timeEndPeriod(1);
+        Platform::stop();
     }
 }
 

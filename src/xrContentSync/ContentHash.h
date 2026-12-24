@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -54,12 +55,12 @@ private:
 // it a shutdown that joins the verifier waits out the rest of the current file. A cancelled
 // hash also returns an empty string, so a caller that can cancel must check the flag before
 // concluding the bytes were wrong.
-std::string File(const std::wstring& path, const std::atomic_bool& cancel);
+std::string File(const std::filesystem::path& path, const std::atomic_bool& cancel);
 
 // Digest of the first `bytes` bytes, or empty if the file is shorter than that. This is what
 // makes a resumed download safe: the partial file on disk has to be proven to be a prefix of
 // the bundle still being fetched, not of some other revision interrupted at the same offset.
-std::string FilePrefix(const std::wstring& path, std::uint64_t bytes, const std::atomic_bool& cancel);
+std::string FilePrefix(const std::filesystem::path& path, std::uint64_t bytes, const std::atomic_bool& cancel);
 
 // Digest of a memory range. Used to recompute a manifest's own content-id, which is what
 // catches a hand-edited manifest before its claims are acted on.

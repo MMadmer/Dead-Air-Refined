@@ -169,14 +169,14 @@ struct Fbox2
     BOOL intersect(const Fbox2& box)
     {
         if (max.x < box.min.x)
-            return FALSE;
+            return false;
         if (max.y < box.min.y)
-            return FALSE;
+            return false;
         if (min.x > box.max.x)
-            return FALSE;
+            return false;
         if (min.y > box.max.y)
-            return FALSE;
-        return TRUE;
+            return false;
+        return true;
     }
 
     // Make's this box valid AABB
@@ -270,7 +270,7 @@ struct Fbox2
 
     BOOL Pick2(const Fvector2& origin, const Fvector2& dir, Fvector2& coord)
     {
-        BOOL Inside = TRUE;
+        BOOL Inside = true;
         Fvector2 MaxT;
         MaxT.x = MaxT.y = -1.0f;
 
@@ -279,14 +279,14 @@ struct Fbox2
             if (origin[0] < min[0])
             {
                 coord[0] = min[0];
-                Inside = FALSE;
+                Inside = false;
                 if (IR(dir[0]))
                     MaxT[0] = (min[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
             }
             else if (origin[0] > max[0])
             {
                 coord[0] = max[0];
-                Inside = FALSE;
+                Inside = false;
                 if (IR(dir[0]))
                     MaxT[0] = (max[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
             }
@@ -295,14 +295,14 @@ struct Fbox2
             if (origin[1] < min[1])
             {
                 coord[1] = min[1];
-                Inside = FALSE;
+                Inside = false;
                 if (IR(dir[1]))
                     MaxT[1] = (min[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
             }
             else if (origin[1] > max[1])
             {
                 coord[1] = max[1];
-                Inside = FALSE;
+                Inside = false;
                 if (IR(dir[1]))
                     MaxT[1] = (max[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
             }

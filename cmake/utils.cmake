@@ -41,6 +41,11 @@ function(query_git_info output_sha output_branch)
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
 
+    # (A worktree made by the Git of Windows is no repository for the one of a Linux beside it.)
+    if (NOT GIT_SHA1)
+        set(GIT_SHA1 "unknown")
+        set(GIT_BRANCH "unknown")
+    endif()
     set(${output_sha} ${GIT_SHA1} PARENT_SCOPE)
     set(${output_branch} ${GIT_BRANCH} PARENT_SCOPE)
 endfunction()

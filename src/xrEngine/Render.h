@@ -248,7 +248,8 @@ public:
     virtual void level_Unload() = 0;
 
     void shader_option_skinning(bool on) { m_skinning = on; }
-    virtual HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
+    // True: `result` is the shader.
+    virtual bool shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
         void*& result) = 0;
 
     // Information

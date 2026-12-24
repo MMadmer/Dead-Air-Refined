@@ -267,9 +267,7 @@ bool native_copy_file(pcstr source, pcstr destination)
 void refresh_save_index()
 {
     FS.get_path("$game_saves$")->m_Flags.set(FS_Path::flNeedRescan, true);
-    FS.m_Flags.set(CLocatorAPI::flNeedCheck, true);
     FS.rescan_pathes();
-    FS.m_Flags.set(CLocatorAPI::flNeedCheck, false);
 }
 
 void make_companion_save_name(pcstr scopName, pcstr extensionName, string_path& companionName)

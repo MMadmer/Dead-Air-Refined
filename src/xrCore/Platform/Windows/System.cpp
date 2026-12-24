@@ -1,0 +1,130 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "xrCore/Platform/System.h"
+
+#include <windows.h>
+#include <mmsystem.h>
+#include <objbase.h>
+
+#include <cstdlib>
+#include <iterator>
+
+#pragma comment(lib, "winmm.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "advapi32.lib")
+
+namespace Platform
+{
+void start()
+{
+    timeBeginPeriod(1);
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED); // OpenAL expects it of its caller
+}
+
+void stop()
+{
+    CoUninitialize();
+    timeEndPeriod(1);
+}
+
+std::string program_file()
+{
+    char name[1024];
+    return {name, GetModuleFileNameA(nullptr, name, static_cast<DWORD>(std::size(name)))};
+}
+
+std::span<const u8> program_image() noexcept
+{
+    const auto* const start = reinterpret_cast<const u8*>(GetModuleHandleW(nullptr));
+    const auto* const dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(start);
+    return {start, reinterpret_cast<const IMAGE_NT_HEADERS*>(start + dos->e_lfanew)->OptionalHeader.SizeOfImage};
+}
+
+std::string working_folder()
+{
+    std::string name(GetCurrentDirectoryA(0, nullptr), '\0');
+    name.resize(GetCurrentDirectoryA(static_cast<DWORD>(name.size()), name.data()));
+    return name;
+}
+
+std::string user_name()
+{
+    char name[257];
+    DWORD size = static_cast<DWORD>(std::size(name));
+    return GetUserNameA(name, &size) ? name : "";
+}
+
+std::string computer_name()
+{
+    char name[257];
+    DWORD size = static_cast<DWORD>(std::size(name));
+    return GetComputerNameA(name, &size) ? name : "";
+}
+
+pcstr system_name() noexcept { return "Windows 64-bit"; }
+
+std::tm local_time(const std::time_t time)
+{
+    std::tm local{};
+    localtime_s(&local, &time);
+    return local;
+}
+
+std::string error_text(const int code)
+{
+    char text[1024];
+    const DWORD length = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(code), 0,
+        text, static_cast<DWORD>(std::size(text)), nullptr);
+    std::string result(text, length);
+    while (!result.empty() && static_cast<unsigned char>(result.back()) <= ' ')
+        result.pop_back();
+    return result.empty() ? "error " + std::to_string(code) : result;
+}
+
+int last_error() noexcept { return static_cast<int>(GetLastError()); }
+
+bool debugger_present() noexcept { return IsDebuggerPresent() != FALSE; }
+void debugger_print(pcstr text) noexcept { OutputDebugStringA(text); }
+
+u32 process_id() noexcept { return GetCurrentProcessId(); }
+
+bool wait_for_process(const u32 id, const u32 milliseconds)
+{
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, id);
+    if (!process)
+        return true;
+    const bool ended = WaitForSingleObject(process, milliseconds) == WAIT_OBJECT_0;
+    CloseHandle(process);
+    return ended;
+}
+
+void end_process(const int code) noexcept
+{
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code));
+    std::abort();
+}
+
+void set_variable(pcstr name, pcstr value) { _putenv_s(name, value); }
+
+Answer show_failure(void* owner, pcstr title, pcstr text, const bool choice)
+{
+    HWND window = static_cast<HWND>(owner);
+    UINT style = MB_ICONERROR | MB_SYSTEMMODAL | (choice ? MB_CANCELTRYCONTINUE : MB_OK);
+    // A box owned by a window of another thread disables it, which waits for that thread: from a thread that failed
+    // while the window's thread waits for it, the box has no owner and stays on top.
+    if (window && GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId())
+    {
+        window = nullptr;
+        style |= MB_TOPMOST | MB_SETFOREGROUND;
+    }
+    switch (MessageBoxA(window, text, title, style))
+    {
+    case IDOK: return Answer::ok;
+    case IDCANCEL: return Answer::cancel;
+    case IDTRYAGAIN: return Answer::retry;
+    case IDCONTINUE: return Answer::proceed;
+    default: return Answer::none;
+    }
+}
+} // namespace Platform

@@ -657,8 +657,8 @@ bool CScriptProfiler::LuaIsJitProfilerDefined()
 */
 void CScriptProfiler::LuaJitSamplingProfilerAttach(CScriptProfiler* profiler, u32 interval)
 {
-    string32 buffer = "fli";
-    xr_itoa(interval, buffer + 3, 10);
+    string32 buffer;
+    xr_sprintf(buffer, "fli%u", interval);
 
     LuaJitProfilerStart(profiler->lua(), buffer, [](void* data, lua_State* L, int samples, int vmstate)
     {
