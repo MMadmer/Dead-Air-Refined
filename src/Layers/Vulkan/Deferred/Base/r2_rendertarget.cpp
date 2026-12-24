@@ -370,19 +370,9 @@ CRenderTarget::CRenderTarget()
     {
         const u32 smapsize = options.smapsize;
 
-        gvk::LegacyFormat depth_format = gvk::FMT_D24X8;
-        gvk::LegacyFormat surf_format = gvk::FMT_R32F;
+        const gvk::LegacyFormat depth_format = options.smap_format;
 
-        Flags32 flags{};
-        depth_format = options.smap_format;
-        surf_format = gvk::FMT_R5G6B5;
-
-        // TODO: OGL: Don't create a color buffer for the shadow map.
-
-        // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
-        // otherwise - create texture with specified HW_smap_FORMAT
-        const auto num_slices = R__NUM_SUN_CASCADES;
-        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, num_slices, flags);
+        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, R__NUM_SUN_CASCADES);
         da_smap_cache_create(*rt_smap_depth);
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
