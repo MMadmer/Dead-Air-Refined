@@ -60,8 +60,8 @@
 //   "A sound event").
 // - object-parts: a section's `object_parts` names what the object does by itself beside its class (MODDING.md,
 //   "Parts of an object").
-// - seats: any object may have seats, for the player and NPCs alike; scripts say who sits in them and give an NPC in one
-//   its orders (MODDING.md, "Seats").
+// - seats: any object may have seats, for the player and NPCs alike; scripts say who sits in them, give an NPC in one its
+//   orders and tell one at the wheel where to drive (MODDING.md, "Seats").
 // - chassis: any object may have an engine, wheels and tracks, described in the configs, and whoever sits in its driver's
 //   seat drives it (MODDING.md, "Vehicles").
 #define DAR_ENGINE_ABILITIES \

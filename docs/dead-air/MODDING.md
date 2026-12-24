@@ -1193,7 +1193,9 @@ exit_points = 0, 0, -4
   engine or of the brakes, a key gives all of it, and `throttle` and `brake` of an order do the same.
 - **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
   an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
-  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
+  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. He leads one
+  who runs, holds his aim while the object drives and turns, and takes the nearest enemy he sees when the weapon cannot be
+  turned to the one he has chosen. His model
   needs a motion of `seat_pose`; without one a person stands idle in the seat and a creature keeps the motion it had. Who
   is wounded, stands in a smart cover or is moved by an animation does not sit down. The seat of an NPC who has left the
   level is his again when he comes back within four metres of it.
@@ -1208,8 +1210,10 @@ Scripts:
 | `leave_seat(force)` | Out of the seat. True when he is out. |
 | `seat_index()` | The number of the seat he is in, -1 when in none. |
 | `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
-| `seat_count()`, `seat_occupant(index)` | Of the object: how many seats it has, and who is in one (nil: nobody). |
+| `seat_count()`, `seat_occupant(index)`, `seat_role(index)` | Of the object: how many seats it has, who is in one (nil: nobody), and what the seat is for: `driver`, `gunner` or `passenger` (nil: there is no such seat). |
 | `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
+| `open_seat(index)` | Of the object: the door beside the seat opens, for an NPC who gets in or out; true when the way is open, at once where there is no door. An NPC who sets off shuts the doors. |
+| `seat_place(object, index, place)` | Of who is to get in: true and `place`, a `vector` it writes to, is where he stands to do it, on the seat's `exit_points` first, then at the door beside it; false when there is no room beside the object. |
 
 `force` passes the locks; a script never asks for room. The callbacks are `callback.attach_vehicle` and
 `callback.detach_vehicle` of the one who sits. An order is a `seat_order`:
@@ -1221,6 +1225,74 @@ order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_d
 order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
 npc:order_seat(order)
 ```
+
+**An NPC who drives** is told where to, and does the rest: he starts the engine, keeps to where the vehicle has room by its
+size and by what it climbs, slows down for bends and for what he cannot see round, in the fog and in the dark, burns his
+lights at night, brakes for whoever is on his way, goes round what stands there and turns in a lane too narrow for one arc.
+He keeps to his restrictors like on foot. The functions work in a driver's seat and answer false anywhere else; the last word
+holds, an order of `order_seat` among them, and out of the seat it is forgotten. Speeds are in metres a second, and 0 is as
+fast as the vehicle goes.
+
+| Function of `game_object` | Where he drives |
+|---|---|
+| `drive_to(place, speed)`, `drive_to(place, speed, ahead)` | To a place in the world, or as near to it as there is room; `ahead` is a wish for the way he looks there. |
+| `drive_along(path, speed)` | By the points of a patrol path from the nearest one on, without a stop, as an NPC walks one: by the weights of its links, back only where there is nowhere else. He stops at a point that leads nowhere, and passes over one he cannot get to. False: the level has no such path. |
+| `drive_after(object, gap, speed)` | In the tracks of another vehicle, a creature or the player, on foot or in a seat, so many metres behind; he stands when that one does. |
+| `drive_stop()` | He stops where he is and holds the hand brake. |
+| `drive_state()` | `seat_driver.rests` (he was told nothing), `drives`, `is_there` (he is where he was told to and holds the brake), `no_way` (there is none now; he goes on once there is), `cannot_drive` (the vehicle does not go). |
+| `drive_point()` | The number of the point of his path he was at last, -1 for none. |
+
+```lua
+local place = vector()
+if npc:seat_place(car, 0, place) then   -- where he walks to first
+    if car:open_seat(0) and npc:take_seat(car, 0, false) then
+        npc:drive_along("esc_patrol_road", 12)
+    end
+end
+```
+
+#### The scheme of a driver
+
+`vehicle` is a scheme of an NPC's logic like `walker`: he walks to a vehicle, takes a seat in it and, at the wheel, drives.
+Danger, enemies, wounds and meetings come first while he is on his feet, as in every scheme.
+
+```ini
+[logic]
+active = vehicle@road
+
+[vehicle@road]                 ; the driver
+vehicle = esc_patrol_uaz
+seat = driver
+crew = 3
+path_drive = esc_patrol_road
+speed = 40
+on_signal = no_vehicle | walker@post
+
+[vehicle@crew]                 ; his passengers and the gunner
+vehicle = esc_patrol_uaz
+on_signal = arrived | walker@post
+```
+
+| Key | Value |
+|---|---|
+| `vehicle` | The story id of the object with the seats, or `nearest`: the nearest one within `radius` metres (50) that has a seat for him - one that somebody drives, for a gunner any with a weapon to aim. Left out: what he sits in already. `vehicle_id` names it by its object id, for a section a script writes. |
+| `seat` | `driver`, `gunner`, `passenger`, the number of the seat, or `any` (the default): the first one free. A seat somebody is on his way to is not free for the others. |
+| `path_drive` | The driver drives along this patrol path, as `drive_along` does. |
+| `path_goal` | He drives to the first point of this path; a second point says which way he looks there. |
+| `follow`, `gap` | He drives after the object of this story id, or after the player (`actor`), so many metres behind (12). `follow_id` names it by its object id. |
+| `speed` | Kilometres an hour at most; 0, the default, is as fast as the vehicle goes. |
+| `crew` | He sets off when so many sit in the vehicle, himself among them. |
+| `leave` | `true`: he gets out where the way ends, and stands beside the vehicle. |
+| `def_state_moving`, `def_state_standing` | How he walks to the vehicle (`patrol`; `rush` to run) and how he waits (`guard`). |
+
+A driver without `path_drive`, `path_goal` and `follow` sits at the wheel and holds the brake. The signals of the scheme, for
+`on_signal`, are `seated` (he is in his seat), `arrived` (the way has ended; who is driven by an NPC of this scheme hears it
+with him), `no_vehicle` (for five seconds there has been no vehicle, no free seat or no way to one) and `no_way` (for five
+seconds the vehicle could not go on). After either of the last two he goes on trying until his logic turns to something else.
+
+When the logic turns to another scheme, a driver stops the vehicle first and everybody gets out once it stands; who is
+thrown out of his seat meanwhile goes back to it. A save in the middle of the way is no matter: he sits where he sat, and goes
+on from the nearest point of his path. The locks of a seat (`lock_enter`, `lock_exit`) hold for the scheme.
 
 A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of
 cars, turrets and holder objects alone, one each, for the player.
@@ -1287,7 +1359,9 @@ sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for
   alone. The hand brake of an empty vehicle is on, and a pedal lets go of it.
 - **A wheel is cast at the ground** as it is, a cylinder, and is no body: it hangs, rolls, slips and stands on the edge of a
   kerb by its form. A wheel that is torn off is a body from then on and the vehicle goes on by those it has left.
-- **An NPC** drives whatever has a chassis: he sits in the driver's seat and is given an order, or a way.
+- **An NPC** drives whatever has a chassis: he sits in the driver's seat and is given an order, or a way ("An NPC who
+  drives"). By himself he drives what has an engine and steers by its front wheels or its tracks, while it has fuel and
+  stands on its wheels. The engine and the headlights are off when he has left it.
 
 A game that does this states `chassis` in its version resources' `EngineAbilities`; an older one has the cars alone,
 described in their models.

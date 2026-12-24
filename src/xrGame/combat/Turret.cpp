@@ -21,6 +21,21 @@ void Turret::aim_ahead()
 
 void Turret::aim(const Fvector& target, const bool is_point)
 {
+    const auto there = turned_to(target, is_point);
+    if (!there)
+        return;
+    m_wish = there->angles;
+    m_reaches = there->reaches;
+}
+
+bool Turret::can_reach(const Fvector& point) const
+{
+    const auto there = turned_to(point, true);
+    return there && there->reaches;
+}
+
+std::optional<Turret::Turned> Turret::turned_to(const Fvector& target, const bool is_point) const
+{
     const auto into = [is_point](const Fmatrix& space, const Fvector& v) {
         Fvector local;
         is_point ? space.transform_tiny(local, v) : space.transform_dir(local, v);
@@ -29,23 +44,22 @@ void Turret::aim(const Fvector& target, const bool is_point)
 
     Fvector seen = into(m_to_tower, target);
     if (fis_zero(seen.square_magnitude()))
-        return;
-    m_reaches = true;
-    m_wish.heading = held(-seen.getH(), m_tower);
+        return {};
+    Turned there{.reaches = true};
+    const auto held = [&there](const float angle, const Hinge& hinge) {
+        const float free = angle_normalize_signed(angle);
+        const float nearest = clampr(free, -hinge.limits.y, -hinge.limits.x);
+        there.reaches &= !!fsimilar(free, nearest, EPS_L);
+        return nearest;
+    };
+    there.angles.heading = held(-seen.getH(), m_tower);
 
     // The barrel sees the target from the tower that has turned to it.
     Fmatrix tower_back;
-    tower_back.rotateY(-m_wish.heading);
+    tower_back.rotateY(-there.angles.heading);
     tower_back.transform_dir(seen);
-    m_wish.pitch = held(-into(m_to_barrel, seen).getP(), m_barrel);
-}
-
-float Turret::held(const float angle, const Hinge& hinge)
-{
-    const float free = angle_normalize_signed(angle);
-    const float held = clampr(free, -hinge.limits.y, -hinge.limits.x);
-    m_reaches &= !!fsimilar(free, held, EPS_L);
-    return held;
+    there.angles.pitch = held(-into(m_to_barrel, seen).getP(), m_barrel);
+    return there;
 }
 
 void Turret::turn(const float dt)

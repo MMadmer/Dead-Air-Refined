@@ -278,6 +278,9 @@ public:
 private:
     // The door he looks at is opened or shut; false: he looks at none, or at a broken one.
     bool use_door(const SeatLook& look, bool from_outside);
+    // The nearest one, and where one stands at it; null: the car has none.
+    SDoor* door_by(const Fvector& point, Fvector& place);
+    void shut_doors();
 
     void Hit(SHit* pHDS) override;
     void Die(IGameObject* who) override;
@@ -290,14 +293,18 @@ public:
 
     // SeatHost
     void describe_seat(SeatDef& seat, u16 index) const override;
+    bool drive_of(SeatDrive& drive) const override;
     bool holds_together() const override;
     [[nodiscard]] float reach() const override;
     bool opens(const SeatLook& look) override;
     bool lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& exits) override;
+    bool opens_way(const Seat& seat) override;
+    void places_by(const Seat& seat, xr_vector<Fvector>& places) override;
     void seat_taken(Seat& seat) override;
     void seat_left(Seat& seat, CEntityAlive& who) override;
     void operate(Seat& seat, const ControlIntent& intent) override;
     bool gun(const Seat& seat, SeatGun& gun) const override;
+    bool gun_reaches(const Seat& seat, const Fvector& point) const override;
     bool goes_with_player() const override { return true; }
 
     bool is_Door(u16 id, xr_map<u16, SDoor>::iterator& i);

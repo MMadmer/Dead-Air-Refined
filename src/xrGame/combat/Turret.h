@@ -7,6 +7,8 @@
 
 #include "xrCore/xrCore.h"
 
+#include <optional>
+
 namespace combat
 {
 // A bone that turns about one of its axes.
@@ -55,6 +57,8 @@ public:
 
     // The target lies within the limits of both hinges.
     bool reaches() const { return m_reaches; }
+    // The same of a point it is not aimed at.
+    bool can_reach(const Fvector& point) const;
     // Neither hinge is further than `tolerance` from where it turns to.
     bool on_target(float tolerance) const;
     // The angle between the barrel and the way it is turning to.
@@ -64,8 +68,15 @@ public:
     const Hinge& tower() const { return m_tower; }
 
 private:
+    struct Turned
+    {
+        Angles angles; // the nearest to the target there are
+        bool reaches;
+    };
+
     void aim(const Fvector& target, bool is_point);
-    float held(float angle, const Hinge& hinge);
+    // Nothing for a target in the hinge itself.
+    std::optional<Turned> turned_to(const Fvector& target, bool is_point) const;
     float turned(float angle, float wish, const Hinge& hinge, float dt) const;
 
     Hinge m_barrel, m_tower;

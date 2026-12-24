@@ -42,4 +42,7 @@ Fvector speed_of(const Fvector& point, const Fmatrix& before, const Fmatrix& now
 // How fast a bullet that leaves at `speed` flies along `direction`, a unit vector, when its muzzle is carried along. The gun is
 // laid so that whatever carries it across the direction is made up for; the rest goes with the bullet.
 float speed_along(const Fvector& direction, const Fvector& carried, float speed);
+
+// Where a bullet that leaves at `speed` meets what is at `way` from the muzzle now and goes on as it goes, from the muzzle too.
+Fvector meeting(const Fvector& way, const Fvector& velocity, const Fvector& carried, float speed);
 } // namespace combat

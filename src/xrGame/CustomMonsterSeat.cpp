@@ -13,15 +13,33 @@
 #include "memory_space.h"
 #include "movement_manager.h"
 #include "seats/Seat.h"
+#include "seats/SeatDriver.h"
 #include "visual_memory_manager.h"
 #include "xrEngine/CameraBase.h"
 
-// A creature in a seat: it is carried, does what it was told, and aims what the seat has at its enemy.
+// A creature in a seat: it is carried, does what it was told, drives, and aims what the seat has at its enemy.
 
 namespace
 {
 constexpr float remembered_middle = 1.f; // of somebody whose feet alone are remembered
+
+Fvector middle_of(const CEntityAlive& body)
+{
+    Fvector middle;
+    body.Center(middle);
+    return middle;
 }
+
+// Who sits moves with what he sits on.
+Fvector velocity_of(CEntityAlive& body, const Fvector& middle)
+{
+    if (const Seat* const seat = body.sitting().seat())
+        return seat->host().velocity_at(middle);
+    Fvector velocity{};
+    body.PHGetLinearVell(velocity);
+    return velocity;
+}
+} // namespace
 
 bool CCustomMonster::can_sit() const { return inherited::can_sit() && !animation_movement_controlled(); }
 
@@ -38,6 +56,20 @@ void CCustomMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& velo
     inherited::got_up(seat, feet, velocity);
     setVisible(true);
     turn_with_body();
+}
+
+// Where it drives to is told in the seat and for it.
+void CCustomMonster::seat_vacated()
+{
+    if (m_seat_driver)
+        m_seat_driver->stop();
+}
+
+SeatDriver& CCustomMonster::seat_driver()
+{
+    if (!m_seat_driver)
+        m_seat_driver = xr_make_unique<SeatDriver>(*this);
+    return *m_seat_driver;
 }
 
 // A new model sits by a motion of its own.
@@ -64,34 +96,52 @@ void CCustomMonster::turn_with_body()
     body.current.pitch = body.target.pitch = -XFORM().k.getP();
 }
 
-bool CCustomMonster::seat_target(Fvector& point) const
+// The one it has chosen; the nearest of those it sees when the weapon cannot be turned to that one.
+const CEntityAlive* CCustomMonster::enemy_for_seat(const Seat& seat) const
 {
-    const CEntityAlive* const enemy = memory().enemy().selected();
+    const auto is_reached = [&](const CEntityAlive& enemy) {
+        return enemy.g_Alive() && seat.host().gun_reaches(seat, middle_of(enemy));
+    };
+    const CEntityAlive* const chosen = memory().enemy().selected();
+    if (!chosen || is_reached(*chosen))
+        return chosen;
+    const CEntityAlive* nearest = nullptr;
+    for (const CEntityAlive* enemy : memory().enemy().objects())
+    {
+        if (is_reached(*enemy) && memory().visual().visible_now(enemy) &&
+            (!nearest || Position().distance_to_sqr(enemy->Position()) < Position().distance_to_sqr(nearest->Position())))
+            nearest = enemy;
+    }
+    return nearest ? nearest : chosen;
+}
+
+bool CCustomMonster::seat_target(SeatTarget& target) const
+{
+    IGameObject* const object = Level().Objects.net_Find(m_seat_enemy);
+    CEntityAlive* const enemy = object ? object->cast_entity_alive() : nullptr;
     if (!enemy || !enemy->g_Alive())
         return false;
     if (memory().visual().visible_now(enemy))
     {
-        enemy->Center(point);
+        target.point = middle_of(*enemy);
+        target.velocity = velocity_of(*enemy, target.point);
         return true;
     }
     // Where it was seen or heard the last time.
     const MemorySpace::CMemoryInfo known = memory().memory(enemy);
     if (!known.m_object)
         return false;
-    point = known.m_object_params.m_position;
-    point.y += remembered_middle;
+    target.point = known.m_object_params.m_position;
+    target.point.y += remembered_middle;
     return true;
 }
 
 // Nobody it would not shoot at stands before the weapon.
-bool CCustomMonster::has_free_line(const SeatGun& gun, const Seat& seat) const
+bool CCustomMonster::has_free_line(const SeatGun& gun, const Seat& seat, const CEntityAlive& enemy) const
 {
-    const CEntityAlive* const enemy = memory().enemy().selected();
-    if (!enemy || !memory().visual().visible_now(enemy))
+    if (!memory().visual().visible_now(&enemy))
         return false;
-    Fvector way;
-    enemy->Center(way);
-    way.sub(gun.muzzle);
+    Fvector way = middle_of(enemy).sub(gun.muzzle);
     const float distance = way.magnitude();
     if (distance < EPS_L)
         return false;
@@ -100,14 +150,16 @@ bool CCustomMonster::has_free_line(const SeatGun& gun, const Seat& seat) const
     if (!Level().ObjectSpace.RayPick(gun.muzzle, way.div(distance), distance, collide::rqtObject, met, &seat.object()))
         return true;
     const CEntityAlive* const other = met.O ? met.O->cast_entity_alive() : nullptr;
-    return !other || other == enemy || other == this || !other->g_Alive() || is_relation_enemy(other);
+    return !other || other == &enemy || other == this || !other->g_Alive() || is_relation_enemy(other);
 }
 
 void CCustomMonster::think_in_seat()
 {
     const Seat& seat = *sitting().seat();
     SeatGun gun;
-    m_seat_may_fire = seat.host().gun(seat, gun) && has_free_line(gun, seat);
+    const CEntityAlive* const enemy = seat.host().gun(seat, gun) ? enemy_for_seat(seat) : nullptr;
+    m_seat_enemy = enemy ? enemy->ID() : u16(-1);
+    m_seat_may_fire = enemy && has_free_line(gun, seat, *enemy);
 }
 
 void CCustomMonster::ride()
@@ -119,11 +171,13 @@ void CCustomMonster::ride()
     seat->look(g_fov);
 
     ControlIntent intent = sitting().take_order();
+    if (m_seat_driver)
+        m_seat_driver->drive(*seat, intent);
     if (SeatGun gun; seat->host().gun(*seat, gun))
     {
-        Fvector point;
-        const bool aims = seat_target(point);
-        m_seat_gunner.aim(gun, aims ? &point : nullptr, m_seat_may_fire, client_update_fdelta(), intent);
+        SeatTarget target;
+        const bool aims = seat_target(target);
+        m_seat_gunner.aim(gun, aims ? &target : nullptr, m_seat_may_fire, client_update_fdelta(), intent);
     }
 
     if (!seat->def().placed)

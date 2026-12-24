@@ -8,7 +8,6 @@
 #include "GameObject.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PhysicsShellHolder.h"
-#include "drive_route.h"
 #include "vehicles/EngineSound.h"
 #include "vehicles/WheelMover.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -168,20 +167,10 @@ void Chassis::stop_engine()
 
 std::optional<Nav::Vehicle> Chassis::on_road() const
 {
-    if (!stands())
+    constexpr float lies_over = 0.3f; // the cosine of what no wheels hold it at
+    if (!stands() || object().XFORM().j.y < lies_over || !m_train || !m_train->has_fuel())
         return {};
     return m_wheels->on_road(object().BoundingBox(), object().cast_physics_shell_holder()->EffectiveGravity());
-}
-
-ControlIntent Chassis::follow(CDriveRoute& route, const float fastest) const
-{
-    if (!stands())
-        return {};
-    ControlIntent intent =
-        route.drive({m_wheels->place(), m_wheels->ahead()}, m_wheels->speed(), m_wheels->steered(), fastest);
-    if (m_train && !m_train->runs())
-        intent.pressed |= ControlIntent::Engine;
-    return intent;
 }
 
 void Chassis::PhTune(const float step)

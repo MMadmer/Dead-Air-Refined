@@ -97,6 +97,7 @@ public:
     float fastest(u32 gear) const;
 
     float fuel() const { return float(m_fuel); }
+    bool has_fuel() const { return m_fuel >= EPS; }
     void set_fuel(const float fuel) { m_fuel = fuel; }
     void add_fuel(float fuel); // within the tank
 

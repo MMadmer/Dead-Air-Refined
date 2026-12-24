@@ -28,6 +28,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "movement_manager.h"
+#include "seats/SeatDriver.h"
 #include "EntityCondition.h"
 #include "sound_player.h"
 #include "Level.h"

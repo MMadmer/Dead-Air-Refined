@@ -3118,6 +3118,68 @@ do
 	check(mock.applied[wolf:id()] ~= nil, "and goes through once the place can be reached")
 end
 
+-- What the scheme "vehicle" would know by now of an NPC who runs the step he was given last.
+local function vehicle_scheme(signals, done)
+	local id = wolf:id()
+	local storage = db.storage[id]
+	storage.active_scheme = "vehicle"
+	storage.vehicle = { section = mock.applied[id].active, signals = signals, done = done }
+end
+
+section("(z24) a driver gets in, drives and follows")
+setup()
+beh_paths()
+mock.first_update()
+do
+	local UID_RIDE = "mod_b.beh_ride_caller"
+	xms_nq_console.exec("activate " .. UID_RIDE)
+	mock.ticks(2)
+	check(instance_uid() ~= nil, "the ride runs")
+	check(mock.applied[wolf:id()] == nil, "there is no vehicle yet: the driver was given nothing")
+
+	local car = mock.add_container("inventory_box", nil, true, vector():set(30, 0, 30))
+	xms_nq.ref_set(xms_nq.quest_state(UID_RIDE), "car", { id = car.id })
+	mock.ticks(2)
+	local rec = mock.applied[wolf:id()]
+	check(rec and rec.scheme == "vehicle", "the vehicle is there: he goes to it")
+	check(rec and string.match(rec.text, "vehicle_id = (%d+)") == tostring(car.id), "to that very one")
+	check(rec and string.find(rec.text, "seat = driver", 1, true) ~= nil, "to its driver's seat")
+	check(rec and string.find(rec.text, "path_", 1, true) == nil, "and nowhere else yet")
+
+	local boarding = rec and rec.active
+	vehicle_scheme({})
+	mock.ticks(2)
+	check(mock.applied[wolf:id()].active == boarding, "on his way to it he is given nothing new")
+	vehicle_scheme({ seated = true })
+	mock.ticks(2)
+	rec = mock.applied[wolf:id()]
+	check(string.find(rec.text, "path_drive = qa_post", 1, true) ~= nil, "in the seat he is told where to drive")
+	check(string.find(rec.text, "speed = 40", 1, true) ~= nil, "and how fast")
+
+	vehicle_scheme({ seated = true, arrived = true }, true)
+	mock.ticks(2)
+	rec = mock.applied[wolf:id()]
+	check(string.find(rec.text, "follow = actor", 1, true) ~= nil, "there he is told to drive after the player")
+	check(string.find(rec.text, "gap = 15", 1, true) ~= nil, "so far behind")
+end
+
+section("(z24) a driver without a seat leaves by `failed`")
+setup()
+beh_paths()
+mock.first_update()
+do
+	local UID_RIDE = "mod_b.beh_ride_caller"
+	xms_nq_console.exec("activate " .. UID_RIDE)
+	mock.ticks(1)
+	local car = mock.add_container("inventory_box", nil, true, vector():set(30, 0, 30))
+	xms_nq.ref_set(xms_nq.quest_state(UID_RIDE), "car", { id = car.id })
+	mock.ticks(2)
+	vehicle_scheme({ no_vehicle = true })
+	mock.ticks(2)
+	check(instance_uid() == nil, "the graph took the pin it wired to its end")
+	check(xms_nq.get_var(UID_RIDE, "aborted") == true, "and the caller hears of it")
+end
+
 section("(z17) removing an NPC that is busy with something is safe")
 setup()
 beh_paths()

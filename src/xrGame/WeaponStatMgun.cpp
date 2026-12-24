@@ -119,7 +119,7 @@ bool CWeaponStatMgun::gun(const Seat& seat, SeatGun& gun) const
 {
     if (seat.def().role != SeatRole::Gunner)
         return false;
-    gun = {m_mount.muzzle().c, m_mount.muzzle().k, m_destEnemyDir};
+    gun = seat_gun(m_destEnemyDir);
     return true;
 }
 

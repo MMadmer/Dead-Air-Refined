@@ -2,7 +2,8 @@
 -- and standing orders, the one-line version for a quest (par. 20).
 --   caller side:    behaviour.run, behaviour.stop, behaviour_running, behaviour_done
 --   behaviour side: npc.goto, npc.hold, npc.patrol, npc.anim, npc.follow, npc.attack,
---                   npc.stance, npc.release, npc_at_place, npc_in_combat, role_alive
+--                   npc.board, npc.drive, npc.convoy, npc.stance, npc.release,
+--                   npc_at_place, npc_in_combat, npc_in_vehicle, role_alive
 --   orders:         order.guard, order.patrol, order.follow, order.animpoint, order.attack, order.clear,
 --                   and [xms_order] in a placed NPC's custom data
 --
@@ -747,6 +748,29 @@ local function step_path(ctx, p, kind, tag)
 	return slot, dest
 end
 
+-- Where a step's destination is now, false when it was there and is gone, nil when it was never there yet. One that moved
+-- takes its path with it, and the people on their way are sent again - at most once every two seconds.
+local function keep_up(ctx, step, tag, slack)
+	local now = destination_pos(ctx, step.dest)
+	if not (now) then
+		if (step.at) then return false end
+		return nil
+	end
+	if (step.at and dist3(step.at, now) > math.max(2, slack)) then
+		local w = ctx.w or {}
+		if ((w.moved or 0) + 2000 <= (ctx.now and ctx.now.r or 0)) then
+			w.moved = ctx.now and ctx.now.r or 0
+			if (step_ready(ctx, step)) then
+				for key, t in pairs(ctx.qs.applied or {}) do
+					if (t == tag) then apply_now(tonumber(key), tag, step.text) end
+				end
+				core.mark_dirty()
+			end
+		end
+	end
+	return now
+end
+
 K["npc.goto"] = {
 	begin = function(ctx)
 		local p = own(ctx, ctx.params)
@@ -781,27 +805,10 @@ K["npc.goto"] = {
 		local radius = p.radius or 3
 		local pos
 		if (step and step.dest) then
-			local now = destination_pos(ctx, step.dest)
-			if not (now) then
-				-- it was there and it is gone: the graph moves on. It has never
-				-- been there: the step is parked, and so is the node.
-				if (step.at) then return "done" end
-				return nil
-			end
-			-- a destination that moved takes its path with it, and the people
-			-- on their way are sent again - at most once every two seconds
-			if (step.at and dist3(step.at, now) > math.max(2, radius)) then
-				local w = ctx.w or {}
-				if ((w.moved or 0) + 2000 <= (ctx.now and ctx.now.r or 0)) then
-					w.moved = ctx.now and ctx.now.r or 0
-					if (step_ready(ctx, step)) then
-						for key, t in pairs(ctx.qs.applied or {}) do
-							if (t == tag) then apply_now(tonumber(key), tag, step.text) end
-						end
-						core.mark_dirty()
-					end
-				end
-			end
+			local now = keep_up(ctx, step, tag, radius)
+			-- gone: the graph moves on. Never there: the step is parked, and so is the node.
+			if (now == false) then return "done" end
+			if not (now) then return nil end
 			-- arrival is measured against where the engine put the point: a
 			-- case on a table is reached at the foot of the table
 			pos = path_end(step.path) or now
@@ -925,6 +932,124 @@ K["npc.follow"] = {
 			end
 			apply(ctx, id, tag, text)
 		end
+	end,
+}
+
+-- ============================================================================ vehicles
+-- The scheme "vehicle" (xr_vehicle.script) walks to a seat, gets in and drives; a step says which seat and where to. Who
+-- is given any other step gets out by himself once the vehicle stands.
+local function vehicle_text(tag, keys)
+	local text = "[logic@" .. tag .. "]\n" ..
+				 "active = vehicle@" .. tag .. "\n\n" ..
+				 "[vehicle@" .. tag .. "]\n"
+	for _, key in ipairs(keys) do text = text .. key[1] .. " = " .. tostring(key[2]) .. "\n" end
+	return text
+end
+
+-- What the scheme knows of an NPC who runs this very step; nil: he does not yet.
+local function vehicle_state(id, tag)
+	local storage = go_by_id(id) and db.storage[id]
+	local st = storage and storage.active_scheme == "vehicle" and storage.vehicle or nil
+	return st and st.section == "vehicle@" .. tag and st.signals and st or nil
+end
+
+-- False while the vehicle is not in the world: there is no step yet, and the node waits for it.
+local function board(ctx, p, tag)
+	local vehicle = util.ref_object_id(ctx, p.vehicle)
+	if not (vehicle) then
+		if (ctx.qs.steps) then ctx.qs.steps[tag] = nil end
+		return false
+	end
+	local text = vehicle_text(tag, {
+		{ "vehicle_id", vehicle },
+		{ "seat", p.seat or "any" },
+		{ "def_state_moving", (p.move == "run") and "rush" or "patrol" },
+	})
+	for _, id in ipairs(targets(ctx, p)) do apply(ctx, id, tag, text) end
+	return true
+end
+
+K["npc.board"] = {
+	begin = function(ctx)
+		board(ctx, ctx.params, tag_of(ctx))
+		return "wait"
+	end,
+	poll = function(ctx)
+		local tag = tag_of(ctx)
+		if not (ctx.qs.steps and ctx.qs.steps[tag] or board(ctx, ctx.params, tag)) then return nil end
+		for _, id in ipairs(targets(ctx, ctx.params)) do
+			local st = vehicle_state(id, tag)
+			if (st and st.signals.no_vehicle) then return "failed" end
+			if not (st and st.signals.seated) then return nil end
+		end
+		return "done"
+	end,
+}
+
+K["npc.drive"] = {
+	begin = function(ctx)
+		local p = own(ctx, ctx.params)
+		local tag = tag_of(ctx)
+		local path, dest = step_path(ctx, p, "npc.drive", tag)
+		local text = vehicle_text(tag, {
+			{ dest and "path_goal" or "path_drive", path },
+			{ "speed", p.speed or 0 },
+			{ "crew", p.crew or 0 },
+		})
+		local step = remember_step(ctx.qs, tag, text, dest)
+		step.path = dest and path or nil
+		for _, id in ipairs(targets(ctx, p)) do apply(ctx, id, tag, text, dest) end
+		if (p.arrive == false) then return { pin = "done" } end
+		return "wait"
+	end,
+	poll = function(ctx)
+		local tag = tag_of(ctx)
+		local step = ctx.qs.steps and ctx.qs.steps[tag]
+		if (step and step.dest) then
+			local now = keep_up(ctx, step, tag, 10)
+			if (now == false) then return "done" end
+			if not (now) then return nil end
+		end
+		for _, id in ipairs(targets(ctx, ctx.params)) do
+			local st = vehicle_state(id, tag)
+			if (st and (st.signals.no_way or st.signals.no_vehicle)) then return "failed" end
+			if not (st and st.done) then return nil end
+		end
+		return "done"
+	end,
+}
+
+K["npc.convoy"] = {
+	run = function(ctx, p)
+		local tag = tag_of(ctx)
+		local target = type(p.target) == "table" and p.target or {}
+		local leader = target.role and first_living(ctx.qs, target.role) or
+			not (target.actor or target.role) and util.ref_object_id(ctx, target) or nil
+		if not (target.actor or leader) then
+			util.warn("%s/%s: npc.convoy: there is nobody to drive after", ctx.uid, ctx.node_id)
+			return
+		end
+		local text = vehicle_text(tag, {
+			leader and { "follow_id", leader } or { "follow", "actor" },
+			{ "gap", p.gap or 12 },
+			{ "speed", p.speed or 0 },
+		})
+		for _, id in ipairs(targets(ctx, p)) do apply(ctx, id, tag, text) end
+	end,
+}
+
+K["npc_in_vehicle"] = {
+	test = function(ctx, p)
+		local vehicle = p.vehicle and util.ref_object_id(ctx, p.vehicle)
+		if (p.vehicle and not vehicle) then return false end
+		local seated = 0
+		for _, id in ipairs(targets(ctx, p)) do
+			local go = go_by_id(id)
+			local object = go and go:get_attached_vehicle()
+			if not (object) or vehicle and object:id() ~= vehicle then return false end
+			seated = seated + 1
+		end
+		return seated > 0
 	end,
 }
 

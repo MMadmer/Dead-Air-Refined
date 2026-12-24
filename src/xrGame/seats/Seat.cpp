@@ -17,8 +17,10 @@
 #include "alife_simulator.h"
 #include "client_spawn_manager.h"
 #include "entity_alive.h"
+#include "seats/SeatDrive.h"
 #include "seats/SeatOccupant.h"
 #include "vehicles/Chassis.h"
+#include "vehicles/WheelMover.h"
 #include "xrPhysics/PhysicsShell.h"
 
 namespace
@@ -278,6 +280,22 @@ bool SeatHost::drives() const
     return chassis && chassis->drives();
 }
 
+bool SeatHost::drive_of(SeatDrive& drive) const
+{
+    const Parts::Chassis* const chassis = m_seats.owner().part<Parts::Chassis>();
+    const std::optional<Nav::Vehicle> vehicle = chassis ? chassis->on_road() : std::nullopt;
+    if (!vehicle)
+        return false;
+    const WheelMover& wheels = *chassis->wheels();
+    drive.vehicle = *vehicle;
+    drive.position = wheels.place();
+    drive.ahead = wheels.ahead();
+    drive.speed = wheels.speed();
+    drive.steer = wheels.steered();
+    drive.engine_runs = chassis->runs();
+    return true;
+}
+
 Parts::Chassis* SeatHost::driven_from(const Seat& seat) const
 {
     return seat.def().role == SeatRole::Driver ? m_seats.owner().part<Parts::Chassis>() : nullptr;
@@ -289,10 +307,15 @@ void SeatHost::seat_taken(Seat& seat)
         chassis->take();
 }
 
-void SeatHost::seat_left(Seat& seat, CEntityAlive& /*who*/)
+void SeatHost::seat_left(Seat& seat, CEntityAlive& who)
 {
-    if (Parts::Chassis* const chassis = driven_from(seat))
-        chassis->let_go();
+    Parts::Chassis* const chassis = driven_from(seat);
+    if (!chassis)
+        return;
+    chassis->let_go();
+    // The player leaves the engine as he pleases, nobody else forgets it.
+    if (!who.cast_actor())
+        chassis->stop_engine();
 }
 
 void SeatHost::operate(Seat& seat, const ControlIntent& intent)

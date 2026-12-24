@@ -17,6 +17,7 @@ enum class SeatRole : u8
     Gunner, // aims and fires its weapon
     Passenger,
 };
+pcstr word_of(SeatRole role); // in a section and for scripts
 
 // What a seat is, as its section says it (docs/dead-air/MODDING.md, "Seats"). The class of the object and its model
 // give the values first, the section has the last word.

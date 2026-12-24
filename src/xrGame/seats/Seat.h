@@ -19,6 +19,7 @@ class IKinematicsAnimated;
 class IGameObject;
 class SeatHost;
 struct ControlIntent;
+struct SeatDrive;
 struct SeatGun;
 
 namespace Parts
@@ -121,6 +122,8 @@ public:
     virtual void describe_seat(SeatDef& /*seat*/, u16 /*index*/) const {}
     // It moves by what whoever sits in the driver's seat wants: it has a chassis (vehicles/Chassis.h) with an engine.
     [[nodiscard]] virtual bool drives() const;
+    // What a driver who is no player goes by; false: it does not go by roads, or not now.
+    [[nodiscard]] virtual bool drive_of(SeatDrive& drive) const;
     // There is something left to sit on.
     [[nodiscard]] virtual bool holds_together() const;
     // So far from his eyes the player gets hold of the object from the outside, in metres.
@@ -129,6 +132,10 @@ public:
     virtual bool opens(const SeatLook& /*look*/) { return true; }
     // The same from the inside; the point he gets out at, if the object has one for him.
     virtual bool lets_out(const Seat& /*seat*/, const SeatLook& /*look*/, xr_vector<Fvector>& /*exits*/) { return true; }
+    // The hand of anybody else, from either side: the way to the seat opens. False: it is not open yet.
+    virtual bool opens_way(const Seat& /*seat*/) { return true; }
+    // Where one stands to get in and out, after the places the section names.
+    virtual void places_by(const Seat& /*seat*/, xr_vector<Fvector>& /*places*/) {}
 
     // Here a driver gets hold of the chassis, leaves it and drives it: a class that says more says this too.
     virtual void seat_taken(Seat& seat);
@@ -139,6 +146,8 @@ public:
     virtual void lead_view(Seat& /*seat*/, CCameraBase& /*view*/) {}
     // The weapon of the seat; false: there is none.
     virtual bool gun(const Seat& /*seat*/, SeatGun& /*gun*/) const { return false; }
+    // Its mount lets it be turned to a point.
+    [[nodiscard]] virtual bool gun_reaches(const Seat& /*seat*/, const Fvector& /*point*/) const { return true; }
     [[nodiscard]] virtual Fvector velocity_at(const Fvector& point) const;
 
     // The object goes to another level with the player who sits on it, and the base save names it as his.

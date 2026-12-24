@@ -41,6 +41,10 @@ class SeatOccupant
     void hold_on() const;
     void tell(GameObject::ECallbackType callback, const CGameObject& object) const;
     bool find_exit(const Seat& seat, std::span<const Fvector> asked, Fvector& feet) const;
+    // Room for him beside the object, no wall between it and `from`: at one of the points in the world named for it, at
+    // one of the seat's own, at the last one, or anywhere round it.
+    bool find_room(
+        const Seat& seat, const Fvector& from, xr_vector<Fvector>& named, const Fvector* last, Fvector& feet) const;
 
 public:
     explicit SeatOccupant(CEntityAlive& body) : m_body(body) {}
@@ -51,6 +55,8 @@ public:
     [[nodiscard]] explicit operator bool() const { return m_seat; }
     // He stands on the ground: in no seat, or in one without a place for his body, as behind a gun on its mount.
     [[nodiscard]] bool on_feet() const;
+    // Where he stands to get into a seat: where one who sits in it would get out. False: there is no room.
+    bool find_place_by(const Seat& seat, Fvector& feet) const;
 
     // From another seat of the same object he goes over to this one without getting out.
     SeatAnswer take(Seat& seat, SeatManner manner);

@@ -11,7 +11,6 @@
 
 #include <optional>
 
-class CDriveRoute;
 class ChassisMover;
 class EngineSound;
 class WheelMover;
@@ -73,11 +72,9 @@ public:
     void stop_engine();
     [[nodiscard]] bool runs() const { return m_train && m_train->runs(); }
 
-    // For whoever drives it along a road. None: it does not go by roads, and stands on no wheels.
+    // For whoever drives it along a road (SeatHost::drive_of). None: it does not go by roads, or not now: it stands on no
+    // wheels, lies on its side or has no fuel.
     [[nodiscard]] std::optional<Nav::Vehicle> on_road() const;
-    // The pedals and the wheel of this frame on the route, no faster than so many m/s; the engine is started with them.
-    // The route is told where to by CDriveRoute::go, from wheels()->place() and wheels()->ahead().
-    [[nodiscard]] ControlIntent follow(CDriveRoute& route, float fastest) const;
 
     void body_made(CPhysicsShell& body) override;
     void leaving() override;

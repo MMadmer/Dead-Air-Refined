@@ -10,8 +10,14 @@
 #include "ShootingObject.h"
 #include "WeaponAmmo.h"
 
+struct SeatGun;
+
 class CMountedGun : public CShootingObject
 {
+public:
+    // As its gunner sees it, who was told to point it so.
+    SeatGun seat_gun(const Fvector& wanted) const;
+
 protected:
     // The numbers, the cartridge and the voice of the gun from its section. `mount` belongs to the owner, like the gun.
     void LoadGun(LPCSTR section, CBoneMount& mount);

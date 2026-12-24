@@ -1,0 +1,352 @@
+-- The scheme "vehicle" (docs/dead-air/MODDING.md, "The scheme of a driver"): an NPC walks to a vehicle, takes a seat in
+-- it and, at the wheel, drives. On his feet an action of the planner leads him, as in every scheme; in a seat the planner
+-- rests, and the scheme goes on with the update of the NPC. How to drive is the engine's matter (game_object:drive_*).
+
+local SCHEME = "vehicle"
+local PROPERTY = stalker_ids.property_script + 9500
+
+local KMH = 3.6
+local PATIENCE = 5000		-- ms without a seat, or without a way, before the logic hears of it
+local DOOR = 2000			-- ms for a door to open; one that stands against a wall is not waited for longer
+local REACH = 1.5			-- m to the place he gets in at
+local REACH_FROM_NODE = 4	-- the same where the last node of the level he can stand on is not nearer
+
+local claims = {}			-- vehicle id -> index of a seat -> { id, till }: somebody is on his way to it
+
+-- ============================================================================ vehicles and seats
+local function signal(st, name)
+	st.signals[name] = true
+end
+
+local function is_free(object, index, id)
+	if (object:seat_occupant(index)) then return false end
+	local claim = claims[object:id()] and claims[object:id()][index]
+	return not claim or claim.id == id or claim.till < time_global()
+end
+
+local function claim(object, index, id)
+	local of_object = claims[object:id()] or {}
+	claims[object:id()] = of_object
+	of_object[index] = { id = id, till = time_global() + 3000 }
+end
+
+local function suits(st, object, index)
+	local number = tonumber(st.seat)
+	if (number) then return index == number end
+	return st.seat == "any" or object:seat_role(index) == st.seat
+end
+
+local function free_seat(st, object, id)
+	for index = 0, object:seat_count() - 1 do
+		if (suits(st, object, index) and is_free(object, index, id)) then return index end
+	end
+	return nil
+end
+
+local function has_driver_seat(object)
+	for index = 0, object:seat_count() - 1 do
+		if (object:seat_role(index) == "driver") then return true end
+	end
+	return false
+end
+
+-- The nearest one with a seat for him: what somebody drives, or for a gunner whatever has a weapon to aim.
+local function nearest_vehicle(npc, st)
+	local nearest, least
+	level.iterate_objects_in_sphere(npc:position(), st.radius, function(object)
+		if (object:seat_count() > 0 and (st.seat == "gunner" or has_driver_seat(object)) and free_seat(st, object, npc:id())) then
+			local distance = object:position():distance_to_sqr(npc:position())
+			if not (least and least <= distance) then nearest, least = object, distance end
+		end
+		return false
+	end)
+	return nearest
+end
+
+local function object_told(id, story)
+	if (id) then return level.object_by_id(id) end
+	return story and get_story_object(story) or nil
+end
+
+-- What the section names; without a word of it, what he sits in.
+local function vehicle_told(npc, st)
+	if (st.vehicle_id or st.vehicle and st.vehicle ~= "nearest") then return object_told(st.vehicle_id, st.vehicle) end
+	return npc:get_attached_vehicle() or st.vehicle and nearest_vehicle(npc, st) or nil
+end
+
+local function crew_of(object)
+	local crew = 0
+	for index = 0, object:seat_count() - 1 do
+		if (object:seat_occupant(index)) then crew = crew + 1 end
+	end
+	return crew
+end
+
+local function way_is_open(st, object, index)
+	local now = time_global()
+	st.opens_since = st.opens_since or now
+	if not (object:open_seat(index) or now - st.opens_since > DOOR) then return false end
+	st.opens_since = nil
+	return true
+end
+
+-- ============================================================================ on his feet
+class "evaluator_need_vehicle" (property_evaluator)
+function evaluator_need_vehicle:__init(storage, name) super(nil, name)
+	self.st = storage
+end
+function evaluator_need_vehicle:evaluate()
+	return xr_logic.is_active(self.object, self.st)
+end
+
+class "action_vehicle" (action_base)
+function action_vehicle:__init(name, storage) super(nil, name)
+	self.st = storage
+end
+function action_vehicle:initialize()
+	action_base.initialize(self)
+	self.object:set_desired_position()
+	self.object:set_desired_direction()
+	self:look_anew()
+end
+function action_vehicle:activate_scheme(loading, npc)
+	-- What he has done already he does not do again after a load.
+	if (loading) then
+		self.st.done = utils.load_var(npc, "vehicle_done") == self.st.section
+	else
+		utils.save_var(npc, "vehicle_done", nil)
+	end
+	self:look_anew()
+end
+function action_vehicle:look_anew()
+	self.place = nil
+	self.looks_at = 0
+	self.fails_since = nil
+	self.st.opens_since = nil
+end
+
+function action_vehicle:fail(now)
+	self.fails_since = self.fails_since or now
+	if (now - self.fails_since > PATIENCE) then signal(self.st, "no_vehicle") end
+end
+
+function action_vehicle:look_for_seat(now)
+	local npc, st = self.object, self.st
+	local object = vehicle_told(npc, st)
+	local index = object and free_seat(st, object, npc:id())
+	local place = vector()
+	if not (index and npc:seat_place(object, index, place)) then
+		self.place = nil
+		self:fail(now)
+		return
+	end
+	claim(object, index, npc:id())
+	self.vehicle, self.seat, self.place = object:id(), index, place
+	npc:set_path_type(game_object.level_path)
+	self.vertex = utils.send_to_nearest_accessible_vertex(npc, level.vertex_id(place), "vehicle")
+end
+
+function action_vehicle:execute()
+	action_base.execute(self)
+	local npc, st, now = self.object, self.st, time_global()
+	if not (st.done or st.opens_since or now < self.looks_at) then
+		self.looks_at = now + 1000
+		self:look_for_seat(now)
+	end
+	if (st.done or not self.place) then
+		state_mgr.set_state(npc, st.standing)
+		return
+	end
+
+	local distance = npc:position():distance_to(self.place)
+	local is_there = npc:level_vertex_id() == self.vertex
+	if (distance < REACH or is_there and distance < REACH_FROM_NODE) then
+		state_mgr.set_state(npc, st.standing)
+		local object = level.object_by_id(self.vehicle)
+		if not (object) then
+			self:look_anew()
+		elseif (way_is_open(st, object, self.seat) and not npc:take_seat(object, self.seat, false)) then
+			self:fail(now)
+		end
+		return
+	end
+	st.opens_since = nil
+	if (is_there) then
+		self:fail(now)
+	else
+		self.fails_since = nil
+	end
+	state_mgr.set_state(npc, is_there and st.standing or st.moving)
+end
+
+-- ============================================================================ in the seat
+local function stands(st, object)
+	local now, place = time_global(), object:position()
+	if not (st.stood_at and st.stood_at:distance_to_sqr(place) < 0.01) then
+		st.stood_at = vector():set(place)
+		st.stands_since = now
+	end
+	return now - st.stands_since > 500
+end
+
+-- Nobody gets out of what moves: who drives stops it first.
+local function get_out(npc, st, object)
+	npc:drive_stop()
+	utils.save_var(npc, "vehicle_leaves", true)
+	if (stands(st, object) and way_is_open(st, object, npc:seat_index()) and npc:leave_seat(false)) then
+		utils.save_var(npc, "vehicle_leaves", nil)
+	end
+end
+
+local function finish(npc, st)
+	st.done = true
+	utils.save_var(npc, "vehicle_done", st.section)
+	signal(st, "arrived")
+end
+
+-- Says where to; false: it cannot be said yet.
+local function tell_driver(npc, st)
+	if (st.path_drive) then
+		st.errand = "path"
+		return npc:drive_along(st.path_drive, st.speed)
+	elseif (st.path_goal) then
+		st.errand = "goal"
+		local path = patrol(st.path_goal)
+		local place = path:point(0)
+		if (path:count() > 1) then
+			return npc:drive_to(place, st.speed, vector():sub(path:point(1), place))
+		end
+		return npc:drive_to(place, st.speed)
+	elseif (st.follow_id or st.follow) then
+		st.errand = "follow"
+		local leader = st.follow == "actor" and db.actor or object_told(st.follow_id, st.follow)
+		return leader ~= nil and npc:drive_after(leader, st.gap, st.speed)
+	end
+	st.errand = "none"
+	npc:drive_stop()
+	return true
+end
+
+local function drive(npc, st, object)
+	if not (st.told) then
+		st.told = crew_of(object) >= st.crew and tell_driver(npc, st)
+		return
+	end
+	if (st.errand == "none") then return end
+	local state, now = npc:drive_state(), time_global()
+	if (state == seat_driver.is_there and st.errand ~= "follow") then
+		finish(npc, st)
+	elseif (state == seat_driver.no_way or state == seat_driver.cannot_drive) then
+		st.fails_since = st.fails_since or now
+		if (now - st.fails_since > PATIENCE) then signal(st, "no_way") end
+	else
+		st.fails_since = nil
+	end
+end
+
+-- Who is driven has arrived with the one who drives.
+local function be_driven(npc, st, object)
+	for index = 0, object:seat_count() - 1 do
+		local driver = object:seat_role(index) == "driver" and object:seat_occupant(index)
+		local his = driver and db.storage[driver:id()] and db.storage[driver:id()][SCHEME]
+		if (his and his.rides and his.done) then finish(npc, st) end
+	end
+end
+
+local function on_update(npc, storage)
+	local st = storage[SCHEME]
+	local leaves = storage.pstor and storage.pstor.vehicle_leaves
+	if not (st and st.rides or leaves or storage.active_scheme == SCHEME) then return end
+	local object = npc:get_attached_vehicle()
+	if not (object) then
+		if (st) then st.rides = nil end
+		if (leaves) then utils.save_var(npc, "vehicle_leaves", nil) end
+		return
+	end
+	if (storage.active_scheme ~= SCHEME) then
+		-- His logic has gone on to something he does on his feet.
+		storage.vehicle_exit = storage.vehicle_exit or {}
+		get_out(npc, storage.vehicle_exit, object)
+		return
+	end
+
+	if not (st.rides) then
+		st.rides = true
+		signal(st, "seated")
+		npc:drive_stop()
+	end
+	local wanted = vehicle_told(npc, st)
+	if (st.done and st.leave or wanted and wanted:id() ~= object:id()) then
+		get_out(npc, st, object)
+		return
+	end
+	if (st.done) then return end
+	if not (suits(st, object, npc:seat_index())) then
+		local index = free_seat(st, object, npc:id())
+		if (index) then npc:take_seat(object, index, false) end
+		return
+	end
+	if (object:seat_role(npc:seat_index()) == "driver") then
+		drive(npc, st, object)
+	else
+		be_driven(npc, st, object)
+	end
+end
+
+-- ============================================================================ the scheme
+function add_to_binder(npc, ini, scheme, section, storage)
+	local manager = npc:motivation_action_manager()
+	manager:add_evaluator(PROPERTY, evaluator_need_vehicle(storage, "need_vehicle"))
+
+	local action = action_vehicle("action_vehicle", storage)
+	action:add_precondition(world_property(stalker_ids.property_alive, true))
+	action:add_precondition(world_property(stalker_ids.property_danger, false))
+	action:add_precondition(world_property(stalker_ids.property_enemy, false))
+	action:add_precondition(world_property(PROPERTY, true))
+	modules.add_common_precondition(scheme, action)
+	action:add_effect(world_property(PROPERTY, false))
+	action:add_effect(world_property(xr_evaluators_id.state_mgr + 4, false))
+	manager:add_action(PROPERTY, action)
+	xr_logic.subscribe_action_for_events(npc, storage, action)
+
+	manager:action(xr_actions_id.alife):add_precondition(world_property(PROPERTY, false))
+end
+
+local function path_told(npc, ini, section, key, gulag_name)
+	local path = utils.prefix_r_string(ini, section, key, gulag_name)
+	if (path and not level.patrol_path_exists(path)) then
+		printf("ERROR: vehicle: [%s] %s of %s: there is no patrol path %s", section, key, npc:name(), path)
+		return nil
+	end
+	return path
+end
+
+function set_scheme(npc, ini, scheme, section, gulag_name)
+	local st = xr_logic.assign_storage_and_bind(npc, ini, scheme, section)
+	st.logic = xr_logic.cfg_get_switch_conditions(ini, section, npc)
+	st.signals = {}
+
+	st.vehicle = ini:r_string_ex(section, "vehicle")
+	st.vehicle_id = tonumber(ini:r_string_ex(section, "vehicle_id"))
+	st.radius = ini:r_float_ex(section, "radius") or 50
+	st.seat = ini:r_string_ex(section, "seat") or "any"
+	st.crew = ini:r_float_ex(section, "crew") or 0
+
+	st.path_drive = path_told(npc, ini, section, "path_drive", gulag_name)
+	st.path_goal = path_told(npc, ini, section, "path_goal", gulag_name)
+	st.follow = ini:r_string_ex(section, "follow")
+	st.follow_id = tonumber(ini:r_string_ex(section, "follow_id"))
+	st.gap = ini:r_float_ex(section, "gap") or 12
+	st.speed = (ini:r_float_ex(section, "speed") or 0) / KMH
+	st.leave = ini:r_bool_ex(section, "leave", false)
+
+	st.moving = ini:r_string_ex(section, "def_state_moving") or "patrol"
+	st.standing = ini:r_string_ex(section, "def_state_standing") or "guard"
+
+	st.done, st.told, st.errand, st.rides, st.fails_since, st.stood_at, st.opens_since = nil
+end
+
+function on_game_start()
+	LoadScheme("xr_vehicle", SCHEME, modules.stype_stalker)
+	RegisterScriptCallback("npc_on_update", on_update)
+end

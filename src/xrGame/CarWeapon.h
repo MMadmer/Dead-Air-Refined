@@ -32,6 +32,7 @@ public:
     // In degrees.
     float FireDirDiff() const;
     bool IsActive() const { return m_bActive; }
+    bool can_reach(const Fvector& point) const { return m_mount.can_reach(point); }
     float _height() const { return m_mount.turret().tower().rest.c.y; }
     const Fvector& ViewCameraPos() const { return m_mount.muzzle().c; }
     const Fvector& ViewCameraDir() const { return m_mount.muzzle().k; }

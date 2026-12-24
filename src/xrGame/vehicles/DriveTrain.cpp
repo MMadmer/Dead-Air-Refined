@@ -69,7 +69,7 @@ float DriveTrain::load() const
 
 bool DriveTrain::start()
 {
-    if (m_runs || m_fuel < EPS)
+    if (m_runs || !has_fuel())
         return false;
     m_runs = m_slips = true;
     m_slipped = m_turns = m_power = 0.f;
@@ -113,7 +113,7 @@ void DriveTrain::set_off(const Pedals::Way way)
 void DriveTrain::burn(const float seconds)
 {
     m_fuel = std::max(m_fuel - double(seconds * std::max(m_turns - m_def.idles, m_def.idles) * m_def.burns), 0.);
-    if (m_fuel < EPS)
+    if (!has_fuel())
         stop();
 }
 

@@ -26,14 +26,30 @@ public:
         Fvector ahead;
     };
 
+    // Where it goes to. The way to look there is told only when it matters, and is no more than a wish.
+    struct Goal
+    {
+        Fvector position;
+        std::optional<Fvector> ahead;
+    };
+
+    // Where the driver looks from, and how far the air and the light let him see.
+    struct Sight
+    {
+        Fvector eyes;
+        float reach;
+    };
+
     // What is driven, and the restrictions of the driver, or null when it has none. Both outlive the route.
     CDriveRoute(const CGameObject& body, const CRestrictedObject* restrictions, const Nav::Vehicle& vehicle);
 
     // The driver is on its way from here on. Said again as long as it goes: the next section of the way is looked for as it
     // comes near the end of the one it is on, and the whole of it anew when the goal has moved, the ground has changed, the
-    // vehicle is off its way or something stands on it. A direction there is asked for only when it matters.
-    void go(const CGameObject& driver, const Place& place, const Fvector& goal, const std::optional<Fvector>& ahead_there);
+    // vehicle is off its way or stuck, or something stands on it. Of two goals the first is one it goes by without a stop.
+    void go(const CGameObject& driver, const Place& place, std::span<const Goal> goals);
     void stop();
+    // True once when it has gone by the first of two goals: the one after it is the first one from here on.
+    bool take_passed();
 
     // What is known of the way.
     std::span<const Nav::RoadPoint> line() const { return m_line; }
@@ -44,10 +60,18 @@ public:
 
     // What the driver does now, no faster than so: the speed along the vehicle, less than zero backwards, and where its
     // wheel stands, as ControlIntent says it. It stands on the brake where no way is known and before whoever is on its
-    // line. The primary thread's, once a frame.
-    ControlIntent drive(const Place& place, float speed, float steer, float fastest);
+    // line, and goes no faster than it can stop on the ground it has seen. The primary thread's, once a frame.
+    ControlIntent drive(const Place& place, float speed, float steer, float fastest, const Sight& sight);
 
 private:
+    // What is asked for.
+    enum class Asks : u8
+    {
+        Way, // from where it stands
+        Section, // the next one of the way it is on
+        Leg, // from the first goal on to the second
+    };
+
     const CGameObject& m_body;
     const CRestrictedObject* const m_restrictions;
     const Nav::Vehicle m_vehicle;
@@ -59,7 +83,7 @@ private:
     Nav::Pursuit m_pursuit;
     Place m_from{};
     std::optional<Fvector> m_ahead_there;
-    bool m_further{}; // it is the next section that is asked for
+    Asks m_asks{};
     xr_vector<Nav::RoadObstacle> m_standing; // what is near and does not move
 
     // the answer
@@ -71,6 +95,23 @@ private:
     bool m_ends_here{}; // the next section was not found
     bool m_nowhere{};
     bool m_is_there{};
+    u32 m_seen{}; // the last point the driver has seen the ground at
+
+    // The first of two goals, when the line goes on to the second or is to.
+    struct GoneBy
+    {
+        u32 point; // of the line
+        Fvector goal;
+    };
+    std::optional<GoneBy> m_first;
+    bool m_no_leg{}; // none was found to the second
+
+    // where it cannot get on although it knows of nothing that stands there
+    std::optional<u32> m_stuck_since;
+    Fvector m_stuck_at{};
+    Nav::RoadObstacle m_stuck_by{};
+    u32 m_stuck_times{}; // about the same place
+    xr_vector<Nav::RoadObstacle> m_unseen; // what it was stuck by on this way
 
     // what is found
     Nav::RoadSearch m_search;
@@ -83,11 +124,15 @@ private:
     // The ground along the line is what it was, the vehicle is by it, and it leads on.
     bool holds();
     bool waits_too_long() const;
+    bool is_stuck() const;
+    // Notes whether it gets on when it wants to go so fast.
+    void mind_stuck(const Place& place, float speed, float wanted);
     void see_standing(const Fvector& place);
     float left_on_line() const;
     void appear(const Place& place, float speed);
-    // How fast it may go along its line for the others.
+    // How fast it may go along its line for the others, and for what the driver sees of it.
     float pace_among_others(const Place& place, float pace);
+    float pace_by_sight(const Place& place, const Sight& sight, float pace);
 
     Nav::Outcome solve(bool begins) override;
     void answer(Nav::Outcome outcome) override;

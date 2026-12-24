@@ -12,6 +12,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "entity_alive.h"
+#include "seats/SeatDrive.h"
 #include "seats/SeatGunner.h"
 #include "xrEngine/CameraBase.h"
 
@@ -53,6 +54,15 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     seat.poses[SeatDef::Left].emplace_back(name);
     xr_sprintf(name, "steering_idle_%u_rs", m_driver_anim_type);
     seat.poses[SeatDef::Right].emplace_back(name);
+}
+
+bool CCar::drive_of(SeatDrive& drive) const
+{
+    if (!g_Alive() || !SeatHost::drive_of(drive))
+        return false;
+    drive.lights = m_lights.reach();
+    drive.lights_burn = m_lights.burn();
+    return true;
 }
 
 bool CCar::holds_together() const { return !CPHDestroyable::Destroyed(); }
@@ -108,21 +118,8 @@ bool CCar::lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& 
     }
 
     // He looks at none: the one beside him.
-    SDoor* beside = nullptr;
-    Fvector out{};
-    float least = flt_max;
-    const Fvector eyes = seat.eyes();
-    for (auto& [bone, door] : m_doors)
-    {
-        Fvector point;
-        door.GetExitPosition(point);
-        if (const float distance = eyes.distance_to_sqr(point); distance < least)
-        {
-            least = distance;
-            beside = &door;
-            out = point;
-        }
-    }
+    Fvector out;
+    SDoor* const beside = door_by(seat.eyes(), out);
     if (!beside)
         return true;
     if (beside->joint && beside->state == SDoor::closed)
@@ -132,6 +129,55 @@ bool CCar::lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& 
     }
     exits.push_back(out);
     return true;
+}
+
+CCar::SDoor* CCar::door_by(const Fvector& point, Fvector& place)
+{
+    SDoor* nearest = nullptr;
+    float least = flt_max;
+    for (auto& [bone, door] : m_doors)
+    {
+        Fvector beside;
+        door.GetExitPosition(beside);
+        if (const float distance = point.distance_to_sqr(beside); distance < least)
+        {
+            least = distance;
+            nearest = &door;
+            place = beside;
+        }
+    }
+    return nearest;
+}
+
+static Fvector middle_of(const Seat& seat)
+{
+    Fmatrix place;
+    return seat.place(place) ? place.c : seat.eyes();
+}
+
+bool CCar::opens_way(const Seat& seat)
+{
+    Fvector place;
+    SDoor* const door = door_by(middle_of(seat), place);
+    if (!door || door->state == SDoor::broken)
+        return true;
+    door->Open();
+    return door->state == SDoor::opened;
+}
+
+void CCar::places_by(const Seat& seat, xr_vector<Fvector>& places)
+{
+    if (Fvector place; door_by(middle_of(seat), place))
+        places.push_back(place);
+}
+
+void CCar::shut_doors()
+{
+    for (auto& [bone, door] : m_doors)
+    {
+        if (door.state == SDoor::opened || door.state == SDoor::opening)
+            door.Close();
+    }
 }
 
 void CCar::seat_taken(Seat& seat)
@@ -156,6 +202,9 @@ void CCar::seat_left(Seat& seat, CEntityAlive& who)
         PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = false; });
     }
 
+    if (seat.def().role == SeatRole::Driver && !who.cast_actor())
+        m_lights.TurnOffHeadLights();
+
     if (seat.def().role == SeatRole::Gunner)
     {
         m_trigger = false;
@@ -171,6 +220,9 @@ void CCar::operate(Seat& seat, const ControlIntent& intent)
     case SeatRole::Driver:
         if (intent.is_pressed(ControlIntent::Lights))
             m_lights.SwitchHeadLights();
+        // An NPC sets off with the doors shut.
+        if (intent.throttle > 0.f && !seat.occupant()->cast_actor())
+            shut_doors();
         break;
     case SeatRole::Gunner:
     {
@@ -191,6 +243,11 @@ bool CCar::gun(const Seat& seat, SeatGun& gun) const
 {
     if (!m_car_weapon || seat.def().role != SeatRole::Gunner)
         return false;
-    gun = {m_car_weapon->ViewCameraPos(), m_car_weapon->ViewCameraDir(), seat.camera().pose.forward()};
+    gun = m_car_weapon->seat_gun(seat.camera().pose.forward());
     return true;
+}
+
+bool CCar::gun_reaches(const Seat& /*seat*/, const Fvector& point) const
+{
+    return m_car_weapon && m_car_weapon->can_reach(point);
 }

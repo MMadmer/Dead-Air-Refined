@@ -86,12 +86,17 @@ target_sources(xrGame PRIVATE
     parts/object_parts.h
     parts/part_kinds.cpp
     seats/ControlPace.h
+    seats/DriveCourse.cpp
+    seats/DriveCourse.h
     seats/ExitSearch.cpp
     seats/ExitSearch.h
     seats/Seat.cpp
     seats/Seat.h
     seats/SeatDef.cpp
     seats/SeatDef.h
+    seats/SeatDrive.h
+    seats/SeatDriver.cpp
+    seats/SeatDriver.h
     seats/SeatGunner.cpp
     seats/SeatGunner.h
     seats/SeatOccupant.cpp

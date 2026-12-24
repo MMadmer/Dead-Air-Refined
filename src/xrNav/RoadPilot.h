@@ -27,6 +27,9 @@ struct Driving
 Driving drive_along(const Vehicle& vehicle, std::span<const RoadPoint> line, u32& point, const RoadPose& at, float speed,
     float curvature);
 
+// The fastest it may be to stand within so many metres, when its driver needs a moment before he brakes.
+float speed_within(const Vehicle& vehicle, float metres);
+
 // What the driver does for it. The brake takes a vehicle that stands backwards, as it does for the player.
 ControlIntent pedals(const Vehicle& vehicle, const Driving& driving, float speed);
 // The arc of a wheel's place as ControlIntent says it.

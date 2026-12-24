@@ -37,6 +37,7 @@ class CMovementManager;
 class CSoundPlayer;
 class CAI_Stalker;
 class CDangerObject;
+class SeatDriver;
 class moving_object;
 
 class CCustomMonster : public CEntityAlive,
@@ -218,7 +219,10 @@ public:
     [[nodiscard]] bool can_sit() const override;
     void sat_down(Seat& seat) override;
     void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
+    void seat_vacated() override;
     void seat_pose_changed(Seat& seat) override;
+    // Who drives for it when a script tells it where to; without a word he does nothing.
+    [[nodiscard]] SeatDriver& seat_driver();
     void OnChangeVisual() override;
     virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
     virtual CParticlesPlayer* cast_particles_player() { return this; }
@@ -332,12 +336,15 @@ public:
     virtual Fvector target_position() const;
 
 private:
+    xr_unique_ptr<SeatDriver> m_seat_driver;
     SeatGunner m_seat_gunner;
+    u16 m_seat_enemy{u16(-1)}; // the weapon of the seat is turned to
     bool m_seat_may_fire{};
 
     void turn_with_body();
-    bool seat_target(Fvector& point) const;
-    [[nodiscard]] bool has_free_line(const SeatGun& gun, const Seat& seat) const;
+    const CEntityAlive* enemy_for_seat(const Seat& seat) const;
+    bool seat_target(SeatTarget& target) const;
+    [[nodiscard]] bool has_free_line(const SeatGun& gun, const Seat& seat, const CEntityAlive& enemy) const;
 
 protected:
     // Its turn and its frame in a seat, in place of what it thinks and walks by on its feet.

@@ -6,7 +6,9 @@
 #include "xrCore/xrCore.h"
 
 #include "Common/world/ControlIntent.h"
+#include "xrGame/combat/WeaponMount.h"
 #include "xrGame/seats/ControlPace.h"
+#include "xrGame/seats/DriveCourse.h"
 #include "xrGame/seats/ExitSearch.h"
 #include "xrGame/seats/SeatDef.h"
 #include "xrGame/seats/SeatGunner.h"
@@ -57,10 +59,10 @@ SeatGun gun_along(const float heading, const float pitch)
 }
 
 // One frame of a weapon that points where it is told at once; true: it fires.
-bool gunner_frame(SeatGunner& gunner, SeatGun& gun, const Fvector* const point, const bool may_fire)
+bool gunner_frame(SeatGunner& gunner, SeatGun& gun, const SeatTarget* const target, const bool may_fire)
 {
     ControlIntent intent;
-    gunner.aim(gun, point, may_fire, seat_dt, intent);
+    gunner.aim(gun, target, may_fire, seat_dt, intent);
     gun.wanted.setHP(gun.wanted.getH() - intent.look.x, gun.wanted.getP() - intent.look.y);
     gun.barrel = gun.wanted;
     return intent.is_held(ControlIntent::Fire);
@@ -287,11 +289,12 @@ TEST(seats, gunner_turns_and_fires)
     {
         SeatGunner gunner;
         SeatGun gun = gun_along(0.f, 0.f);
+        const SeatTarget target{point};
         int fired = 0;
         for (int frame = 0; frame < 600; ++frame)
         {
             const Fvector before = gun.wanted;
-            if (gunner_frame(gunner, gun, &point, true))
+            if (gunner_frame(gunner, gun, &target, true))
             {
                 ++fired;
                 // Of the barrel as it was when he pulled the trigger.
@@ -309,19 +312,92 @@ TEST(seats, gunner_turns_the_short_way)
 {
     SeatGunner gunner;
     SeatGun gun = gun_along(deg2rad(170.f), 0.f);
-    const Fvector point = Fvector().setHP(deg2rad(-170.f), 0.f).mul(20.f).add(gun.muzzle);
+    const SeatTarget target{Fvector().setHP(deg2rad(-170.f), 0.f).mul(20.f).add(gun.muzzle)};
     for (int frame = 0; frame < 30; ++frame)
-        gunner_frame(gunner, gun, &point, false);
-    CHECK(gunner_off(gun, point) > 0.9999f);
+        gunner_frame(gunner, gun, &target, false);
+    CHECK(gunner_off(gun, target.point) > 0.9999f);
+}
+
+TEST(seats, driver_looks_between_the_places_he_goes_by)
+{
+    DriveCourse course;
+    course.add({0.f, 0.f, 0.f}, 4);
+    CHECK(!course.ahead_at(0), "the way he looks at the last place is as it comes");
+    course.add({10.f, 3.f, 0.f}, 5);
+    course.add({10.f, 3.f, 10.f}, 6);
+    // From nowhere towards the next, and round the corner by its middle.
+    CHECK(course.ahead_at(0)->distance_to({1.f, 0.f, 0.f}) < 1e-4f);
+    CHECK(course.ahead_at(1)->distance_to(Fvector{1.f, 0.f, 1.f}.normalize()) < 1e-4f);
+    CHECK(!course.ahead_at(2));
+
+    CHECK(course.passed() == DriveCourse::NoPlace);
+    course.pass(true);
+    CHECK(course.passed() == 4 && course.left() == 2 && course.stop(0).id == 5);
+    CHECK(course.ahead_at(0)->distance_to(Fvector{1.f, 0.f, 1.f}.normalize()) < 1e-4f, "he comes from where he was");
+    // A place he found no way to is none he was at.
+    course.pass(false);
+    CHECK(course.passed() == 4 && course.stop(0).id == 6);
+    // He goes back the way he came.
+    course.add({0.f, 0.f, 0.f}, 4);
+    CHECK(!course.ahead_at(0));
+
+    course.look_there(Fvector{0.f, 0.f, 1.f});
+    CHECK(course.ahead_at(1)->z == 1.f);
+    course.clear();
+    CHECK(course.left() == 0 && course.passed() == DriveCourse::NoPlace);
+}
+
+TEST(seats, gunner_leads_who_runs)
+{
+    // Somebody runs across at fifty metres; the gun itself is carried the other way.
+    constexpr float bullet_speed = 400.f;
+    const Fvector runs{6.f, 0.f, 0.f}, carried{-15.f, 0.f, 4.f};
+    SeatGunner gunner;
+    SeatGun gun = gun_along(0.f, 0.f);
+    gun.carried = carried;
+    gun.bullet_speed = bullet_speed;
+    SeatTarget target{{-12.f, 1.f, 50.f}, runs};
+    int fired = 0;
+    for (int frame = 0; frame < 240; ++frame)
+    {
+        target.point.mad(runs, seat_dt);
+        gun.muzzle.mad(carried, seat_dt);
+        if (!gunner_frame(gunner, gun, &target, true) || frame < 60)
+            continue;
+        ++fired;
+        // The bullet of this frame goes along the barrel, and he runs on.
+        const Fvector from = gun.muzzle;
+        const float speed = combat::speed_along(gun.barrel, carried, bullet_speed);
+        const float time = target.point.distance_to(from) / speed;
+        const Fvector there = Fvector(target.point).mad(runs, time), bullet = Fvector(from).mad(gun.barrel, speed * time);
+        CHECK(there.distance_to(bullet) < 0.25f, "frame %d: %f", frame, there.distance_to(bullet));
+    }
+    CHECK(fired > 60, "%d", fired);
+}
+
+TEST(seats, gunner_keeps_aim_while_the_platform_turns)
+{
+    // The platform turns under him faster than his look goes round, and by itself takes the weapon along.
+    constexpr float platform_turns = 2.5f;
+    SeatGunner gunner;
+    SeatGun gun = gun_along(0.f, 0.f);
+    const SeatTarget target{{10.f, 1.f, 30.f}};
+    for (int frame = 0; frame < 300; ++frame)
+    {
+        gun.wanted.setHP(gun.wanted.getH() + platform_turns * seat_dt, gun.wanted.getP());
+        gun.barrel = gun.wanted;
+        gunner_frame(gunner, gun, &target, false);
+        CHECK(frame < 60 || gunner_off(gun, target.point) > 0.9999f, "frame %d", frame);
+    }
 }
 
 TEST(seats, gunner_holds_fire)
 {
-    const Fvector point{0.f, 1.f, 20.f};
+    const SeatTarget target{{0.f, 1.f, 20.f}};
     SeatGunner gunner;
     SeatGun gun = gun_along(0.f, 0.f);
     for (int frame = 0; frame < 120; ++frame)
-        CHECK(!gunner_frame(gunner, gun, &point, false));
+        CHECK(!gunner_frame(gunner, gun, &target, false));
 
     // Without anybody to aim at the weapon stays as it is.
     const Fvector before = gun.wanted;

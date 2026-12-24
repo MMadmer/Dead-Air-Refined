@@ -69,6 +69,7 @@ public:
     void operate(Seat& seat, const ControlIntent& intent) override;
     void lead_view(Seat& seat, CCameraBase& view) override;
     bool gun(const Seat& seat, SeatGun& gun) const override;
+    bool gun_reaches(const Seat& /*seat*/, const Fvector& point) const override { return m_mount.can_reach(point); }
     void Action(u16 id, u32 flags) override;
     void SetParam(int id, Fvector2 val) override;
 };

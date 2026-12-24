@@ -80,6 +80,8 @@ SeatDef::Anchor anchor_of(const pcstr list, const pcstr key, const pcstr section
 }
 } // namespace
 
+pcstr word_of(const SeatRole role) { return role_words[size_t(role)]; }
+
 void SeatDef::read(const CInifile& config, const pcstr section)
 {
     const auto word = [&](const pcstr key, shared_str& value) {

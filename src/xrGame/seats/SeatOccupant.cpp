@@ -162,6 +162,7 @@ void SeatOccupant::vacate()
 {
     m_seat->m_occupant = nullptr;
     m_order = {};
+    m_body.seat_vacated();
     if (CIKLimbsController* const limbs = m_body.character_ik_controller())
         limbs->Hold({});
     m_seat->host().seat_left(*m_seat, m_body);
@@ -169,6 +170,28 @@ void SeatOccupant::vacate()
 }
 
 bool SeatOccupant::find_exit(const Seat& seat, const std::span<const Fvector> asked, Fvector& feet) const
+{
+    xr_vector<Fvector> named(asked.begin(), asked.end());
+    // Who stayed where he stood gets up there.
+    const bool stays = !seat.def().placed;
+    Fvector middle;
+    m_body.Center(middle);
+    return find_room(seat, middle, named, stays ? &m_body.Position() : nullptr, feet);
+}
+
+bool SeatOccupant::find_place_by(const Seat& seat, Fvector& feet) const
+{
+    Fvector middle;
+    if (Fmatrix there; seat.place(there))
+        middle = there.c;
+    else
+        seat.object().Center(middle);
+    xr_vector<Fvector> named;
+    return find_room(seat, middle, named, nullptr, feet);
+}
+
+bool SeatOccupant::find_room(
+    const Seat& seat, const Fvector& from, xr_vector<Fvector>& named, const Fvector* const last, Fvector& feet) const
 {
     const CGameObject& object = seat.object();
     const Fbox& body = m_body.character_physics_support()->movement()->Boxes()[0];
@@ -178,14 +201,13 @@ bool SeatOccupant::find_exit(const Seat& seat, const std::span<const Fvector> as
     search.bounds = object.BoundingBox();
     search.radius = std::max(body.vMax.x - body.vMin.x, body.vMax.z - body.vMin.z) * 0.5f;
     search.middle = (body.vMax.y - body.vMin.y) * 0.5f;
-    m_body.Center(search.from);
+    search.from = from;
 
-    xr_vector<Fvector> named(asked.begin(), asked.end());
     for (const Fvector& exit : seat.def().exits)
         search.object.transform_tiny(named.emplace_back(), exit);
-    // Who stayed where he stood gets up there.
-    if (!seat.def().placed)
-        named.push_back(m_body.Position());
+    seat.host().places_by(seat, named);
+    if (last)
+        named.push_back(*last);
     search.named = named;
     return search.find(RoomForBody(m_body, search.radius, search.middle * 2.f), feet);
 }

@@ -32,10 +32,21 @@ void CCarLights::Load(CCar& car)
     }
 }
 
+bool CCarLights::burn() const { return std::ranges::any_of(m_lights, &LightFixture::burns); }
+
+float CCarLights::reach() const
+{
+    float farthest = 0.f;
+    for (const auto& light : m_lights)
+        farthest = std::max(farthest, light->range());
+    return farthest;
+}
+
 void CCarLights::SwitchHeadLights()
 {
+    const bool burn_now = burn();
     for (const auto& light : m_lights)
-        light->set(!light->burns());
+        light->set(!burn_now);
 }
 
 void CCarLights::TurnOffHeadLights()

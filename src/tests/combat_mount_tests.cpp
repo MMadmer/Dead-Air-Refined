@@ -179,6 +179,40 @@ TEST(combat_mount, a_carried_muzzle_gives_its_speed_to_the_bullet)
     }
 }
 
+TEST(combat_mount, a_bullet_meets_what_moves)
+{
+    const Fvector way{30.f, -2.f, 80.f};
+    CHECK(combat::meeting(way, {}, {5.f, 0.f, 0.f}, 700.f).distance_to(way) < 1e-3f);
+
+    tests::Random random{11};
+    for (int i = 0; i < 200; ++i)
+    {
+        const Fvector there{random(-90.f, 90.f), random(-10.f, 10.f), random(10.f, 90.f)};
+        const Fvector velocity{random(-15.f, 15.f), random(-2.f, 2.f), random(-15.f, 15.f)};
+        const Fvector carried{random(-20.f, 20.f), 0.f, random(-20.f, 20.f)};
+        const Fvector met = combat::meeting(there, velocity, carried, 500.f);
+        const float distance = met.magnitude();
+        const float time = distance / combat::speed_along(Fvector().div(met, distance), carried, 500.f);
+        CHECK(Fvector().mad(there, velocity, time).distance_to(met) < .02f, "%d", i);
+    }
+}
+
+TEST(combat_mount, a_turret_knows_what_it_can_reach)
+{
+    combat::Hinge tower, barrel;
+    tower.limits = {-deg2rad(60.f), deg2rad(60.f)};
+    barrel.limits = {-deg2rad(10.f), deg2rad(30.f)};
+    combat::Turret turret(barrel, tower, {1.f, 1.f, PI});
+    turret.aim_at({0.f, 0.f, 10.f});
+    const combat::Turret::Angles before = turret.wish();
+    CHECK(turret.can_reach({5.f, 0.f, 10.f}));
+    CHECK(!turret.can_reach({10.f, 0.f, 1.f}) && !turret.can_reach({0.f, 0.f, -10.f}));
+    CHECK(!turret.can_reach({0.f, 20.f, 10.f}) && !turret.can_reach({0.f, -20.f, 10.f}));
+    CHECK(turret.wish().heading == before.heading && turret.wish().pitch == before.pitch, "it is not aimed by the question");
+    turret.aim_at({10.f, 0.f, 1.f});
+    CHECK(!turret.reaches());
+}
+
 TEST(combat_mount, a_point_of_a_turning_body_moves)
 {
     Fmatrix before, now;

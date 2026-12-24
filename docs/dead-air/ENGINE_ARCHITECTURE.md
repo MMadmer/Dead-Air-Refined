@@ -535,6 +535,13 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 `CDriveRoute` puts these together for who drives: it is told where the vehicle is and where it goes, asks as the others do,
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
+- Of two places in a row it goes by the first without a stop: the way to the second is found from the end of the way to the
+  first and put after it. When there is none, the vehicle stops at the first and looks for it from there.
+- It is no faster than it can stop on the ground its driver has seen (`Nav::speed_within`): he looks along the line from his
+  eyes, through what is transparent and as far as the fog and the light let him, some looks a frame, and what he has seen he
+  knows. So a corner, a crest and the dark slow it down by themselves.
+- A vehicle that pushes and does not get on is stopped by something nobody told it of. It takes that for an obstacle right
+  before it and looks for another way; stuck so about one place several times, it leads nowhere.
 
 **The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
 kept on the disk.
@@ -570,8 +577,8 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   move in the steps of the physics, in seconds of its own, so a slow frame and a fast one drive alike.
 - The part does not ask who drives. Whoever sits in the driver's seat of an object with an engine under it moves it
   (`SeatHost::drives`, `SeatHost::operate`), and a class adds only what is its own: `CCar` its doors, its lights, its
-  weapon and what breaks. For a driver who goes by the roads `on_road()` says what the vehicle is (`Nav::Vehicle`),
-  `wheels()` where it stands and how it goes, and `follow()` makes the intent of a `CDriveRoute`.
+  weapon and what breaks. For a driver who goes by the roads `on_road()` says what the vehicle is (`Nav::Vehicle`) and
+  `wheels()` where it stands and how it goes.
 - A helicopter flies and a creature walks by the ways the AI plans; neither has a chassis, so a driver's seat on them is a
   passenger's. `lift`, `pitch` and `roll` of the intent wait for the first mover that flies by them, and scripts do not see
   them until there is one.
@@ -582,6 +589,15 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- `SeatDriver` is whoever drives without a hand on the keys: to a place, along a patrol path, after another one. It puts the
+  places it goes by into a `DriveCourse`, which knows the way to look at each of them, hands them two at a time to its
+  `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives it knows by `SeatDrive` alone,
+  which the host fills from the chassis (`SeatHost::drive_of`), a car with its headlights. The errand ends with the seat,
+  and nothing of it is saved: whoever gave it gives it again.
+- `SeatGunner` lays the weapon on the place its bullet meets the target at (`combat::meeting`): the target runs on, and what
+  the seat is of carries the muzzle. His pace is that of his look in the world, so a platform that turns under him takes no
+  aim away. Whom he fires at is the enemy his memory has chosen, or the nearest he sees when the hinges of the mount
+  (`SeatHost::gun_reaches`) do not let the weapon be turned to that one.
 - What the seat says the hands and the feet hold (`SeatDef::Anchor`) is a place in the frame of a bone of the object, and
   `CIKLimbsController`, which has the legs on the ground otherwise, bends the limb there over whatever motion the body
   plays: hands on a wheel turn with its bone and need no motion for it. Getting in and out has no motion, the body is in the
