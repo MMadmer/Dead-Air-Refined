@@ -82,7 +82,7 @@ ShaderElement* CRender::rimp_select_sh_static(dxRender_Visual* pVisual, float cd
     }
     return pVisual->shader->E[id]._get();
 }
-static class cl_parallax : public R_constant_setup
+static class cl_parallax : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -91,12 +91,12 @@ static class cl_parallax : public R_constant_setup
     }
 } binder_parallax;
 
-static class cl_LOD : public R_constant_setup
+static class cl_LOD : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.LOD.set_LOD(C); }
 } binder_LOD;
 
-static class cl_da_fade : public R_constant_setup
+static class cl_da_fade : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.LOD.set_fade(C); }
 } binder_da_fade;
@@ -104,7 +104,7 @@ static class cl_da_fade : public R_constant_setup
 // The G-buffer's addressing: the render size, and the reconstruction of the view ray with the
 // projection jitter folded in (da_temporal.h) - after the upscale too, where the G-buffer is read
 // by uv (tc * pos_decompression_params2.xy).
-static class cl_pos_decompress_params : public R_constant_setup
+static class cl_pos_decompress_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -112,7 +112,7 @@ static class cl_pos_decompress_params : public R_constant_setup
     }
 } binder_pos_decompress_params;
 
-static class cl_pos_decompress_params2 : public R_constant_setup
+static class cl_pos_decompress_params2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -121,7 +121,7 @@ static class cl_pos_decompress_params2 : public R_constant_setup
     }
 } binder_pos_decompress_params2;
 
-static class cl_water_intensity : public R_constant_setup
+static class cl_water_intensity : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -131,7 +131,7 @@ static class cl_water_intensity : public R_constant_setup
     }
 } binder_water_intensity;
 
-static class cl_sun_shafts_intensity : public R_constant_setup
+static class cl_sun_shafts_intensity : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -146,7 +146,7 @@ static class cl_sun_shafts_intensity : public R_constant_setup
 
 // Screen-space contact shadows: x = strength (0 = off), y = ray length, z = thickness, w = steps.
 // Consumed by da_sss.h from the near sun pass.
-static class cl_da_sss : public R_constant_setup
+static class cl_da_sss : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -276,7 +276,7 @@ static void da_wet_tick()
     env::feedback().puddle_size.store(ps_r__puddles_size, std::memory_order_relaxed);
 }
 
-static class cl_rain_params : public R_constant_setup
+static class cl_rain_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -287,7 +287,7 @@ static class cl_rain_params : public R_constant_setup
 
 // The split wetness itself: x = film, y = porous saturation, z = standing water, w = rain
 // falling right now.
-static class cl_da_wetness : public R_constant_setup
+static class cl_da_wetness : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -309,7 +309,7 @@ SRainOnObjects da_rain_on_objects()
 }
 
 // x = the film the lights glint in (da_wet_glint.h), yzw = the world's up in view space.
-static class cl_da_wet_film : public R_constant_setup
+static class cl_da_wet_film : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -321,7 +321,7 @@ static class cl_da_wet_film : public R_constant_setup
 } binder_da_wet_film;
 
 // x = water on the walls (da_wet_walls.h).
-static class cl_da_wet_look : public R_constant_setup
+static class cl_da_wet_look : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -343,7 +343,7 @@ static constexpr double da_ring_wrap = 2048.0;
 // bound and a float loses a mantissa bit per doubling, so after a few hours of session the
 // ring phase would quantise and the rain would step instead of running. Wrapping at a whole
 // number of cycles means the wrap itself changes nothing anyone can see.
-static class cl_da_wet_params : public R_constant_setup
+static class cl_da_wet_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -354,7 +354,7 @@ static class cl_da_wet_params : public R_constant_setup
 } binder_da_wet_params;
 
 // Puddle look: gloss, darkening factor, wet-ground gloss, ripple strength.
-static class cl_da_puddle_look : public R_constant_setup
+static class cl_da_puddle_look : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -363,7 +363,7 @@ static class cl_da_puddle_look : public R_constant_setup
 } binder_da_puddle_look;
 
 // Puddle look 2: draw distance, edge hardness, rim strength, G-buffer half switch.
-static class cl_da_puddle_look2 : public R_constant_setup
+static class cl_da_puddle_look2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -373,7 +373,7 @@ static class cl_da_puddle_look2 : public R_constant_setup
 } binder_da_puddle_look2;
 
 // Puddle look 3: rim width; three slots left for the future.
-static class cl_da_puddle_look3 : public R_constant_setup
+static class cl_da_puddle_look3 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -386,7 +386,7 @@ static class cl_da_puddle_look3 : public R_constant_setup
 // would put the whole working range under the branch's own cutoff. The master multiplies both
 // halves; zero means "do nothing", which is the invariant every haze branch is written around -
 // gating them with a define would double the shader cache instead.
-static class cl_da_fog : public R_constant_setup
+static class cl_da_fog : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -401,7 +401,7 @@ static class cl_da_fog : public R_constant_setup
 // band read as a dirty stripe, and the mixer's scaled fog_far made every density metric
 // unreliable. Silhouette convergence is solved from the OBJECT side instead - the mip fog
 // in combine_1 now converges to the true skydome colour via da_sky_tint.)
-static class cl_da_fog2 : public R_constant_setup
+static class cl_da_fog2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -415,7 +415,7 @@ float da_sky_overcast(); // Blender_Recorder_StandartBinding.cpp
 // sky_color (per-vertex on the dome), NOT env_color - fog that converges to the sky must
 // use the same tint or silhouettes converge to a colour the visible sky never had. The deck's
 // pass then darkens a fogged overcast sky by w (da_clouds.ps), so the tint carries that too.
-static class cl_da_sky_tint : public R_constant_setup
+static class cl_da_sky_tint : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -428,7 +428,7 @@ static class cl_da_sky_tint : public R_constant_setup
 
 // Tonemap tinting: y = white point, z = luminance-tonemap share, w = late-desaturation power.
 // Consumed by tonemap() in common_functions.h; a zero constant reproduces stock exactly.
-static class cl_da_tonemap_params : public R_constant_setup
+static class cl_da_tonemap_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -437,7 +437,7 @@ static class cl_da_tonemap_params : public R_constant_setup
 } binder_da_tonemap_params;
 
 // The GGX specular of the stock materials (lmodel.h): on, f0 per unit of gloss, its ceiling, smoothness per unit of gloss.
-static class cl_da_spec : public R_constant_setup
+static class cl_da_spec : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -447,7 +447,7 @@ static class cl_da_spec : public R_constant_setup
 
 // The materials (da_pbr.h): the hue a stock metal's reflection takes, a material set's dielectric f0, the frame & 63
 // (the dither of a set's metal bit).
-static class cl_da_pbr : public R_constant_setup
+static class cl_da_pbr : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -456,13 +456,13 @@ static class cl_da_pbr : public R_constant_setup
 } binder_da_pbr;
 
 // Whether a temporal filter resolves the shares of pixels the G-buffer's shaders draw (da_dither.h).
-static class cl_da_dither : public R_constant_setup
+static class cl_da_dither : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_temporal_active() ? 1.f : 0.f, 0.f, 0.f, 0.f); }
 } binder_da_dither;
 
 // The local lights' falloff (da_light_falloff.h): the share of the inverse-square shape, its core, its gain.
-static class cl_da_light_falloff : public R_constant_setup
+static class cl_da_light_falloff : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -472,7 +472,7 @@ static class cl_da_light_falloff : public R_constant_setup
 
 // The marks' normal and gloss (da_decal_surface.ps): the bump of their coverage, the gloss of blood and of the rest, the
 // frame's turn of the dither.
-static class cl_da_wmark : public R_constant_setup
+static class cl_da_wmark : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -482,7 +482,7 @@ static class cl_da_wmark : public R_constant_setup
 } binder_da_wmark;
 
 // The screen-space glossy reflections are this frame's (r4_rendertarget_phase_ssr.cpp): combine_1 reads them.
-static class cl_da_ssr : public R_constant_setup
+static class cl_da_ssr : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -492,7 +492,7 @@ static class cl_da_ssr : public R_constant_setup
 
 // Colour grade after the tonemap: saturation, the extra factor for greens, the olive pull and
 // the contrast. Consumed by da_grade() in common_functions.h; a zero constant is a no-op.
-static class cl_da_grade_params : public R_constant_setup
+static class cl_da_grade_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -501,7 +501,7 @@ static class cl_da_grade_params : public R_constant_setup
 } binder_da_grade_params;
 
 // Gamma, brightness and contrast for the final combine. w tells a shader that no hardware ramp applies them.
-static class cl_da_gamma : public R_constant_setup
+static class cl_da_gamma : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -511,7 +511,7 @@ static class cl_da_gamma : public R_constant_setup
 
 // 1 while the rain's occlusion map is drawn: the crowns go into it at rest. Caught swaying at a new phase on each of the
 // map's slow redraws (r3_R_rain.cpp), they reshuffled the wet and dry patches under the trees a few times a second.
-static class cl_da_rest_pose : public R_constant_setup
+static class cl_da_rest_pose : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -521,7 +521,7 @@ static class cl_da_rest_pose : public R_constant_setup
 } binder_da_rest_pose;
 
 // Distant-vegetation billboard shading fix (lod.ps): hemi share, saturation, brightness.
-static class cl_da_lod_tune : public R_constant_setup
+static class cl_da_lod_tune : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -530,7 +530,7 @@ static class cl_da_lod_tune : public R_constant_setup
 } binder_da_lod_tune;
 
 // Steep parallax: fade start/end, depth, self-shadow strength.
-static class cl_da_parallax : public R_constant_setup
+static class cl_da_parallax : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -540,7 +540,7 @@ static class cl_da_parallax : public R_constant_setup
 } binder_da_parallax;
 
 // Steep parallax: search steps max/min, sun-ray steps, debug mode.
-static class cl_da_parallax2 : public R_constant_setup
+static class cl_da_parallax2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -550,7 +550,7 @@ static class cl_da_parallax2 : public R_constant_setup
 } binder_da_parallax2;
 
 // The samplers' anisotropy for the explicit level the steep parallax reads at: x = 1 / aniso^2.
-static class cl_da_parallax3 : public R_constant_setup
+static class cl_da_parallax3 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -560,7 +560,7 @@ static class cl_da_parallax3 : public R_constant_setup
 } binder_da_parallax3;
 
 // Far ground variation: strength, 1/coarse step, fade start, fade end (end kept above start).
-static class cl_da_macro_var : public R_constant_setup
+static class cl_da_macro_var : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -570,7 +570,7 @@ static class cl_da_macro_var : public R_constant_setup
 } binder_da_macro_var;
 
 // Far hue tint, macro relief, height splatting, mask jitter.
-static class cl_da_macro_var2 : public R_constant_setup
+static class cl_da_macro_var2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -582,7 +582,7 @@ static class cl_da_macro_var2 : public R_constant_setup
 // "zero constant = stock picture" invariant (archive shader against a new DLL) would
 // otherwise eat the meaningful zero of the knob - so 0 = unbound, 1 = knob at zero.
 // .y is reserved (their translucency bend needs the TAA pipeline we do not ship).
-static class cl_da_foliage : public R_constant_setup
+static class cl_da_foliage : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -590,7 +590,7 @@ static class cl_da_foliage : public R_constant_setup
     }
 } binder_da_foliage;
 
-static class cl_alpha_ref : public R_constant_setup
+static class cl_alpha_ref : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {

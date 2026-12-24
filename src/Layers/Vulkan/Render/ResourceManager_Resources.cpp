@@ -89,6 +89,7 @@ R_constant_table* CResourceManager::_CreateConstantTable(R_constant_table& C)
 
     static u32 last_id{};
     R_constant_table* table = v_constant_tables.emplace_back(xr_new<R_constant_table>(C));
+    table->collect_setups();
     table->id = ++last_id;
     table->dwFlags |= xr_resource_flagged::RF_REGISTERED;
 

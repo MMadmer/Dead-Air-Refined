@@ -104,6 +104,10 @@ The parts of the layer that are already native and proven:
 - A state-keyed pipeline cache with a persisted `VkPipelineCache`, a recorded pipeline list
   replayed at load by jobs of the background, fast-linked pipelines replaced by optimised ones.
 - Dynamic buffers out of per-context heaps, constants out of the frame's memory, uploads through a staging ring.
+- Every setup of a constant (`R_constant_setup`) states its rate: the frame's, the view's or the draw's. A buffer of a
+  context takes the frame's and the view's values once in their epoch (`ConstantEpoch`), whatever number of tables name
+  it; a value set by hand over such a constant is given back by the setup at the next table. What the frame's constants
+  are made from is settled before the frame begins, and `ConstantEpoch::frame_changed()` follows a change within it.
 
 ### 5.2 Step A: the interface under its own names (done)
 

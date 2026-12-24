@@ -2907,6 +2907,7 @@ void da_grass_frame_latch()
         g.tab_upload = true;
     }
     fill_tint(day, L.R, L.grass_visible, L.height);
+    ConstantEpoch::frame_changed();
     if (g.rebalance)
     {
         layout_bins(g.need);

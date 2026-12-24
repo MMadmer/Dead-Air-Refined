@@ -12,6 +12,7 @@ namespace xray::render
 void CBackend::OnFrameEnd()
 {
     HW.get_context(context_id)->ClearState();
+    ConstantEpoch::frame_end();
     Invalidate();
 }
 
@@ -19,6 +20,7 @@ void CBackend::OnFrameBegin()
 {
     PGO(Msg("PGO:*****frame[%d]*****", Device.dwFrame));
 
+    ConstantEpoch::frame_begin();
     Invalidate();
     // DX9 sets base rt and base zb by default
     // XXX: Getting broken HUD hands for OpenGL after calling rmNormal()

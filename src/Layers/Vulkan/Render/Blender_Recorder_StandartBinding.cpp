@@ -40,7 +40,7 @@ namespace xray::render
 {
 // matrices
 #define BIND_DECLARE(xf)\
-    class cl_xform_##xf : public R_constant_setup\
+    class cl_xform_##xf : public R_draw_setup\
     {\
         void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.xforms.set_c_##xf(C); }\
     };\
@@ -60,7 +60,7 @@ BIND_DECLARE(wvp_prev);
 BIND_DECLARE(w_prev);
 
 #define DECLARE_TREE_BIND(c)\
-    class cl_tree_##c : public R_constant_setup\
+    class cl_tree_##c : public R_draw_setup\
     {\
         void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.tree.set_c_##c(C); }\
     };\
@@ -80,28 +80,28 @@ DECLARE_TREE_BIND(wave_prev);
 DECLARE_TREE_BIND(wind_prev);
 DECLARE_TREE_BIND(c_tree_prev);
 
-class cl_hemi_cube_pos_faces : public R_constant_setup
+class cl_hemi_cube_pos_faces : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.set_c_pos_faces(C); }
 };
 
 static cl_hemi_cube_pos_faces binder_hemi_cube_pos_faces;
 
-class cl_hemi_cube_neg_faces : public R_constant_setup
+class cl_hemi_cube_neg_faces : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.set_c_neg_faces(C); }
 };
 
 static cl_hemi_cube_neg_faces binder_hemi_cube_neg_faces;
 
-class cl_material : public R_constant_setup
+class cl_material : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.set_c_material(C); }
 };
 
 static cl_material binder_material;
 
-class cl_pass_material : public R_constant_setup
+class cl_pass_material : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.set_c_pass_material(C); }
 };
@@ -109,21 +109,21 @@ class cl_pass_material : public R_constant_setup
 static cl_pass_material binder_pass_material;
 
 // The records of the draws of a call (R_Backend_draws.h).
-class cl_draw_places : public R_constant_setup
+class cl_draw_places : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.draws.set_c_places(C); }
 };
 
 static cl_draw_places binder_draw_places;
 
-class cl_draw_records : public R_constant_setup
+class cl_draw_records : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.draws.set_c_records(C); }
 };
 
 static cl_draw_records binder_draw_records;
 
-class cl_texgen : public R_constant_setup
+class cl_texgen : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -143,7 +143,7 @@ class cl_texgen : public R_constant_setup
 };
 static cl_texgen binder_texgen;
 
-class cl_VPtexgen : public R_constant_setup
+class cl_VPtexgen : public R_view_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -200,7 +200,7 @@ static void fog_bounds(float& n, float& f)
 // combine fogs the frame (da_rt_passes.cpp).
 void da_rt_fog_bounds(float& near_m, float& far_m) { fog_bounds(near_m, far_m); }
 
-class cl_fog_plane : public R_constant_setup
+class cl_fog_plane : public R_view_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -224,7 +224,7 @@ class cl_fog_plane : public R_constant_setup
 static cl_fog_plane binder_fog_plane;
 
 // fog-params
-class cl_fog_params : public R_constant_setup
+class cl_fog_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -241,7 +241,7 @@ static cl_fog_params binder_fog_params;
 
 // A constant that the environment's frame says whole.
 template <auto value>
-class cl_environment final : public R_constant_setup
+class cl_environment final : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, value(env::frame())); }
 };
@@ -273,7 +273,7 @@ static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_sun(e.w
 static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_drawn(e.weather); }> binder_da_sky_drawn;
 
 // times
-class cl_times : public R_constant_setup
+class cl_times : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -286,7 +286,7 @@ static cl_times binder_times;
 // The interface's own shaders (da_media.h): a menu's or the loading screen's background by a mod.
 // xms_ui_time: seconds of the media clock (wrapped each hour), seconds since the menu or the loading
 // screen opened, the frame's seconds.
-class cl_xms_ui_time : public R_constant_setup
+class cl_xms_ui_time : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -300,7 +300,7 @@ static cl_xms_ui_time binder_xms_ui_time;
 // (xms_ui_rect and xms_ui_uv change with every static: dxUIRender::Flush sets them.)
 
 // the cursor in pixels, and over the screen 0..1
-class cl_xms_ui_cursor : public R_constant_setup
+class cl_xms_ui_cursor : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -310,7 +310,7 @@ class cl_xms_ui_cursor : public R_constant_setup
 };
 static cl_xms_ui_cursor binder_xms_ui_cursor;
 
-class cl_xms_ui_progress : public R_constant_setup
+class cl_xms_ui_progress : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -320,7 +320,7 @@ class cl_xms_ui_progress : public R_constant_setup
 static cl_xms_ui_progress binder_xms_ui_progress;
 
 // eye-params
-class cl_eye_P : public R_constant_setup
+class cl_eye_P : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -331,7 +331,7 @@ class cl_eye_P : public R_constant_setup
 static cl_eye_P binder_eye_P;
 
 // eye-params
-class cl_eye_D : public R_constant_setup
+class cl_eye_D : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -342,7 +342,7 @@ class cl_eye_D : public R_constant_setup
 static cl_eye_D binder_eye_D;
 
 // eye-params
-class cl_eye_N : public R_constant_setup
+class cl_eye_N : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -352,14 +352,14 @@ class cl_eye_N : public R_constant_setup
 };
 static cl_eye_N binder_eye_N;
 
-class cl_inv_v : public R_constant_setup
+class cl_inv_v : public R_view_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, cmd_list.xforms.get_inv_V()); }
 };
 static cl_inv_v binder_inv_v;
 
 // D-Light0
-class cl_sun0_dir_e : public R_constant_setup
+class cl_sun0_dir_e : public R_view_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -374,7 +374,7 @@ class cl_sun0_dir_e : public R_constant_setup
 static cl_sun0_dir_e binder_sun0_dir_e;
 
 //
-class cl_amb_color : public R_constant_setup
+class cl_amb_color : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -385,7 +385,7 @@ class cl_amb_color : public R_constant_setup
     }
 };
 static cl_amb_color binder_amb_color;
-class cl_hemi_color : public R_constant_setup
+class cl_hemi_color : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -401,7 +401,7 @@ static cl_hemi_color binder_hemi_color;
 // display size after the upscale and outside the frame (da_temporal.h). Not the bound target's:
 // the stock bloom and luminance passes draw pixel quads into small targets under a frame-size
 // viewport and rely on this being the frame.
-static class cl_screen_res : public R_constant_setup
+static class cl_screen_res : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -410,7 +410,7 @@ static class cl_screen_res : public R_constant_setup
     }
 } binder_screen_res;
 
-static class cl_various : public R_constant_setup
+static class cl_various : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -421,7 +421,7 @@ static class cl_various : public R_constant_setup
 
 // Alpha-ref threshold for every def_aref consumer (foliage clip, lod cards): a preset-laddered
 // uniform instead of the old baked 128/255 literal.
-static class cl_da_aref : public R_constant_setup
+static class cl_da_aref : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -434,7 +434,7 @@ static class cl_da_aref : public R_constant_setup
 // (both in noise-space units, integrated by the wind service). The shader offsets its noise
 // lookup by these, so the ripple pattern SCROLLS continuously - downhill in rain, downwind
 // otherwise - instead of crossfading in place.
-static class cl_da_puddle_wind : public R_constant_setup
+static class cl_da_puddle_wind : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -450,14 +450,14 @@ static void set_wind_field(CBackend& cmd_list, R_constant* C, const env::WindFra
 {
     cmd_list.set_c(C, air.field_ofs.x, air.field_ofs.y, air.norm, air.gust);
 }
-static class cl_da_wind_field : public R_constant_setup
+static class cl_da_wind_field : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_wind_field(cmd_list, C, env::frame().wind); }
 } binder_da_wind_field;
 
 // The wind state for every shader that wants physics rather than a bend: xy = unit heading in
 // world XZ, z = speed in m/s at 10 m, w = the service clock in seconds.
-static class cl_da_wind_state : public R_constant_setup
+static class cl_da_wind_state : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -468,7 +468,7 @@ static class cl_da_wind_state : public R_constant_setup
 
 // da_wind_field as the previous frame drew with it: the vegetation
 // G-buffer shaders bend a second time with it for the motion vectors.
-static class cl_da_wind_field_prev : public R_constant_setup
+static class cl_da_wind_field_prev : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_wind_field(cmd_list, C, da_environment_prev().wind); }
 } binder_da_wind_field_prev;
@@ -508,7 +508,7 @@ float da_sky_overcast()
     return 0.7f * t * t * (3.f - 2.f * t);
 }
 
-static class cl_da_cloud_params : public R_constant_setup
+static class cl_da_cloud_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -521,7 +521,7 @@ static class cl_da_cloud_params : public R_constant_setup
 
 // The deck a front of the weather brings (da_clouds.h): which of the four places along its way a point of the world is
 // at, and how far the deck is closed at each.
-static class cl_da_cloud_front : public R_constant_setup
+static class cl_da_cloud_front : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -532,7 +532,7 @@ static class cl_da_cloud_front : public R_constant_setup
     }
 } binder_da_cloud_front;
 
-static class cl_da_cloud_front_deck : public R_constant_setup
+static class cl_da_cloud_front_deck : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -558,14 +558,14 @@ void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map)
 }
 
 // The traced global illumination this frame (da_rt.h): x live.
-static class cl_da_rt_gi : public R_constant_setup
+static class cl_da_rt_gi : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_rt_gi_constants()); }
 } binder_da_rt_gi;
 
 // First-person pixels under local lights (da_hud_light.h): the HUD field of view for the
 // lateral rebuild of their position, in the deferred decompression layout.
-static class cl_da_hud_light : public R_constant_setup
+static class cl_da_hud_light : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -577,7 +577,7 @@ static class cl_da_hud_light : public R_constant_setup
 
 // x = the depth-range slice the HUD is rasterized into, y = on/off (the sun self-shadow
 // switch), z = normal offset (m).
-static class cl_da_hud_light2 : public R_constant_setup
+static class cl_da_hud_light2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -587,7 +587,7 @@ static class cl_da_hud_light2 : public R_constant_setup
 
 // The scene's depth buffer to view depth (da_depth.h): 1 / z = (1 - depth) * x + y. The rasterized matrix itself is
 // inverted, and the far term is taken apart from the near one, where its bits are.
-static class cl_da_depth_project : public R_constant_setup
+static class cl_da_depth_project : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -596,12 +596,12 @@ static class cl_da_depth_project : public R_constant_setup
     }
 } binder_da_depth_project;
 
-static class cl_da_cloud_debug : public R_constant_setup
+static class cl_da_cloud_debug : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__clouds_debug), 0.f, 0.f, 0.f); }
 } binder_da_cloud_debug;
 
-static class cl_da_cloud_map : public R_constant_setup
+static class cl_da_cloud_map : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -610,7 +610,7 @@ static class cl_da_cloud_map : public R_constant_setup
     }
 } binder_da_cloud_map;
 
-static class cl_da_cloud_params2 : public R_constant_setup
+static class cl_da_cloud_params2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -636,23 +636,23 @@ static void set_rows(CBackend& cmd_list, R_constant* C, const Fmatrix& rows)
     t.transpose(rows);
     cmd_list.set_c(C, t);
 }
-static class cl_da_wm_pos0 : public R_constant_setup
+static class cl_da_wm_pos0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().wind.motor_pos[0]); }
 } binder_da_wm_pos0;
-static class cl_da_wm_pos1 : public R_constant_setup
+static class cl_da_wm_pos1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().wind.motor_pos[1]); }
 } binder_da_wm_pos1;
-static class cl_da_wm_par0 : public R_constant_setup
+static class cl_da_wm_par0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().wind.motor_par[0]); }
 } binder_da_wm_par0;
-static class cl_da_wm_par1 : public R_constant_setup
+static class cl_da_wm_par1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().wind.motor_par[1]); }
 } binder_da_wm_par1;
-static class cl_da_wm_info : public R_constant_setup
+static class cl_da_wm_info : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -663,23 +663,23 @@ static class cl_da_wm_info : public R_constant_setup
 // The same motor rows as the previous frame drew with them, for the motion vectors. da_wm_info_prev.y switches the
 // second evaluation in the vegetation shaders: it costs a whole bend per vertex and nothing reads the vectors unless
 // TAA or an upscaler runs.
-static class cl_da_wm_pos0_prev : public R_constant_setup
+static class cl_da_wm_pos0_prev : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, da_environment_prev().wind.motor_pos[0]); }
 } binder_da_wm_pos0_prev;
-static class cl_da_wm_pos1_prev : public R_constant_setup
+static class cl_da_wm_pos1_prev : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, da_environment_prev().wind.motor_pos[1]); }
 } binder_da_wm_pos1_prev;
-static class cl_da_wm_par0_prev : public R_constant_setup
+static class cl_da_wm_par0_prev : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, da_environment_prev().wind.motor_par[0]); }
 } binder_da_wm_par0_prev;
-static class cl_da_wm_par1_prev : public R_constant_setup
+static class cl_da_wm_par1_prev : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, da_environment_prev().wind.motor_par[1]); }
 } binder_da_wm_par1_prev;
-static class cl_da_wm_info_prev : public R_constant_setup
+static class cl_da_wm_info_prev : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -689,39 +689,39 @@ static class cl_da_wm_info_prev : public R_constant_setup
 } binder_da_wm_info_prev;
 
 // Where the plants' volumes of the local wind stand (da_wind_local.h).
-static class cl_da_wind_local : public R_constant_setup
+static class cl_da_wind_local : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_local_place(false)); }
 } binder_da_wind_local;
-static class cl_da_wind_local_prev : public R_constant_setup
+static class cl_da_wind_local_prev : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_local_place(true)); }
 } binder_da_wind_local_prev;
 // Where the volume of the moved air stands (da_wind_air.h).
-static class cl_da_wind_air : public R_constant_setup
+static class cl_da_wind_air : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_air_place()); }
 } binder_da_wind_air;
 
 // Water impact spots for the puddle shader - same packing and the same PRE-transpose
 // requirement as the wind motors above.
-static class cl_da_wh_pos0 : public R_constant_setup
+static class cl_da_wh_pos0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_pos[0]); }
 } binder_da_wh_pos0;
-static class cl_da_wh_pos1 : public R_constant_setup
+static class cl_da_wh_pos1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_pos[1]); }
 } binder_da_wh_pos1;
-static class cl_da_wh_par0 : public R_constant_setup
+static class cl_da_wh_par0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_par[0]); }
 } binder_da_wh_par0;
-static class cl_da_wh_par1 : public R_constant_setup
+static class cl_da_wh_par1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.hit_par[1]); }
 } binder_da_wh_par1;
-static class cl_da_wh_info : public R_constant_setup
+static class cl_da_wh_info : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -734,14 +734,14 @@ static class cl_da_wh_info : public R_constant_setup
 // filtered 10 m wind - gusts must not resize a sea, so w is not the raw WindFrame::SpeedMs(). body =
 // the water body itself: mean depth, the fetch that state was solved with, and the live wave
 // row count the shader loops to.
-static class cl_da_water_sea : public R_constant_setup
+static class cl_da_water_sea : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         cmd_list.set_c(C, env::frame().water.sea);
     }
 } binder_da_water_sea;
-static class cl_da_water_body : public R_constant_setup
+static class cl_da_water_body : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -754,7 +754,7 @@ static class cl_da_water_body : public R_constant_setup
 // always bound. iop = extinction sigma_t per channel in 1/m plus the profile's wave damping in w,
 // iop2 = the irradiance reflectance of the water column plus the floating scum coverage.
 // The 'b' pair is slot B.
-static class cl_da_water_iop : public R_constant_setup
+static class cl_da_water_iop : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -762,7 +762,7 @@ static class cl_da_water_iop : public R_constant_setup
         cmd_list.set_c(C, p.sigma_t.x, p.sigma_t.y, p.sigma_t.z, p.wave_damp);
     }
 } binder_da_water_iop;
-static class cl_da_water_iop2 : public R_constant_setup
+static class cl_da_water_iop2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -770,7 +770,7 @@ static class cl_da_water_iop2 : public R_constant_setup
         cmd_list.set_c(C, p.body_r.x, p.body_r.y, p.body_r.z, p.scum);
     }
 } binder_da_water_iop2;
-static class cl_da_water_iopb : public R_constant_setup
+static class cl_da_water_iopb : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -778,7 +778,7 @@ static class cl_da_water_iopb : public R_constant_setup
         cmd_list.set_c(C, p.sigma_t.x, p.sigma_t.y, p.sigma_t.z, p.wave_damp);
     }
 } binder_da_water_iopb;
-static class cl_da_water_iop2b : public R_constant_setup
+static class cl_da_water_iop2b : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -790,11 +790,11 @@ static class cl_da_water_iop2b : public R_constant_setup
 // Eight waves as two matrices, one wave per ROW - (theta, k, A, phi). Same PRE-transpose as
 // the wind motors and the impact slots above, or the shader reads a column and gets the
 // headings of four different waves instead of one whole wave.
-static class cl_da_water_wave0 : public R_constant_setup
+static class cl_da_water_wave0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wave[0]); }
 } binder_da_water_wave0;
-static class cl_da_water_wave1 : public R_constant_setup
+static class cl_da_water_wave1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wave[1]); }
 } binder_da_water_wave1;
@@ -803,7 +803,7 @@ static class cl_da_water_wave1 : public R_constant_setup
 // address it - uv = (wp.xz - map.xy) * map.zw - and map2 the scale and the "this level has a
 // field at all" flag. An invalid field publishes zeros rather than the sentinel corners of an
 // invalidated box, so a shader that forgets to test map2.w reads the origin and not 1e30.
-static class cl_da_water_map : public R_constant_setup
+static class cl_da_water_map : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -816,7 +816,7 @@ static class cl_da_water_map : public R_constant_setup
         cmd_list.set_c(C, map.bounds.vMin.x, map.bounds.vMin.z, map.inv_extent.x, map.inv_extent.y);
     }
 } binder_da_water_map;
-static class cl_da_water_map2 : public R_constant_setup
+static class cl_da_water_map2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -832,7 +832,7 @@ static class cl_da_water_map2 : public R_constant_setup
 
 // The camera below a water surface: how deep, the surface it is below, and the flag the
 // combine and the surface shader branch on.
-static class cl_da_underwater : public R_constant_setup
+static class cl_da_underwater : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -844,7 +844,7 @@ static class cl_da_underwater : public R_constant_setup
 // The water quality ladder as a CONSTANT and not a shader option: r__water_underwater and
 // r__water_caustics are CCC_RuntimeInteger and change live, and a shader-cache key would not
 // follow them. x = the underwater tier 1..4, y = 1 while caustics are on for this preset.
-static class cl_da_water_qual : public R_constant_setup
+static class cl_da_water_qual : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -854,7 +854,7 @@ static class cl_da_water_qual : public R_constant_setup
 
 // The ripple simulation window, solved by the water service so the sim pass and every CPU consumer
 // land on the same texel grid: (centre x, centre z, window metres, 1/texels).
-static class cl_da_water_rip : public R_constant_setup
+static class cl_da_water_rip : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -864,23 +864,23 @@ static class cl_da_water_rip : public R_constant_setup
 
 // Wading wakes, the continuous sources of the ripple field. Same packing and the same PRE-
 // transpose requirement as the wind motors and the impact slots.
-static class cl_da_water_wake0 : public R_constant_setup
+static class cl_da_water_wake0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_pos[0]); }
 } binder_da_water_wake0;
-static class cl_da_water_wake1 : public R_constant_setup
+static class cl_da_water_wake1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_pos[1]); }
 } binder_da_water_wake1;
-static class cl_da_water_wakep0 : public R_constant_setup
+static class cl_da_water_wakep0 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_par[0]); }
 } binder_da_water_wakep0;
-static class cl_da_water_wakep1 : public R_constant_setup
+static class cl_da_water_wakep1 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wake_par[1]); }
 } binder_da_water_wakep1;
-static class cl_da_water_wakei : public R_constant_setup
+static class cl_da_water_wakei : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -892,7 +892,7 @@ static class cl_da_water_wakei : public R_constant_setup
 // da_precip_tick from the weather's rain_density - a 0..1 dial says nothing about drop counts.
 // z carries the rain tier so the streak shader can ride the ladder the C++ half already reads;
 // a constant and not a shader option, because r__rain_quality is CCC_RuntimeInteger.
-static class cl_da_rain2 : public R_constant_setup
+static class cl_da_rain2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -902,7 +902,7 @@ static class cl_da_rain2 : public R_constant_setup
 } binder_da_rain2;
 
 // 3D PDA screen state (model_pda_screen.ps): published by the game once per frame.
-static class cl_pda_affects : public R_constant_setup
+static class cl_pda_affects : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -910,7 +910,7 @@ static class cl_pda_affects : public R_constant_setup
             g_pda_screen_affects.w);
     }
 } binder_pda_affects;
-static class cl_pda_screen_rect : public R_constant_setup
+static class cl_pda_screen_rect : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -919,11 +919,11 @@ static class cl_pda_screen_rect : public R_constant_setup
     }
 } binder_pda_screen_rect;
 // The left-handed hud (x: -1, else 1): the PDA screen reads its feed mirrored back.
-static class cl_hud_mirror : public R_constant_setup
+static class cl_hud_mirror : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_hud_mirror, 0.f, 0.f, 0.f); }
 } binder_hud_mirror;
-static class cl_pda_taa_bbox : public R_constant_setup
+static class cl_pda_taa_bbox : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -931,7 +931,7 @@ static class cl_pda_taa_bbox : public R_constant_setup
     }
 } binder_pda_taa_bbox;
 
-static class cl_various_rain : public R_constant_setup
+static class cl_various_rain : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -942,7 +942,7 @@ static class cl_various_rain : public R_constant_setup
 
 // The season day (da_season.h): x D/365, y last frame's D/365, z 1 while a QA command drives D,
 // w hour of the game day (0..24).
-static class cl_da_season_day : public R_constant_setup
+static class cl_da_season_day : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -953,7 +953,7 @@ static class cl_da_season_day : public R_constant_setup
 
 // What the weather does to vegetation now (SPrecipState): x hoarfrost, y dew, z rain wetness (liquid
 // share only), w snowfall.
-static class cl_da_season_env : public R_constant_setup
+static class cl_da_season_env : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -964,7 +964,7 @@ static class cl_da_season_env : public R_constant_setup
 
 // The snow constants of this frame (da_snow_frame()), one binder per vector.
 template <Fvector4 SSnowFrame::*field>
-class cl_da_snow_frame final : public R_constant_setup
+class cl_da_snow_frame final : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_snow_frame().*field); }
 };
@@ -993,7 +993,7 @@ static void ice_holes_frame()
     s_ice_holes_frame = Device.dwFrame;
     s_ice_holes_n = da_ice_holes_near(Device.vCameraPosition, s_ice_holes);
 }
-static class cl_da_ice_state final : public R_constant_setup
+static class cl_da_ice_state final : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1004,7 +1004,7 @@ static class cl_da_ice_state final : public R_constant_setup
             on ? clampr(st.ice_rot[0] / 15.f, 0.f, 1.f) : 0.f);
     }
 } binder_da_ice_state;
-static class cl_da_ice_holes final : public R_constant_setup
+static class cl_da_ice_holes final : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1016,15 +1016,15 @@ static class cl_da_ice_holes final : public R_constant_setup
 
 // r3\da_snow_sample.h: the fine trail window and the level-wide depth texture, and the whole misc
 // vector (x cap, y fine half-size, z depth present, w fine-to-level blend band).
-static class cl_da_snow_fine_xf : public R_constant_setup
+static class cl_da_snow_fine_xf : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_snow_fine_xf()); }
 } binder_da_snow_fine_xf;
-static class cl_da_snow_level_xf : public R_constant_setup
+static class cl_da_snow_level_xf : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_snow_level_xf()); }
 } binder_da_snow_level_xf;
-static class cl_da_snow_misc : public R_constant_setup
+static class cl_da_snow_misc : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_snow_misc()); }
 } binder_da_snow_misc;
@@ -1037,23 +1037,23 @@ struct da_grass_tint_values
     Fvector4 xf{}, tint{}, tint2{}, canopy[16]{}, canopy_ref[16]{};
     da_grass_tint_values() { da_grass_ground_tint(xf, tint, tint2, canopy, canopy_ref); }
 };
-static class cl_da_gcover_xf : public R_constant_setup
+static class cl_da_gcover_xf : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_grass_tint_values().xf); }
 } binder_da_gcover_xf;
-static class cl_da_gtint : public R_constant_setup
+static class cl_da_gtint : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_grass_tint_values().tint); }
 } binder_da_gtint;
-static class cl_da_gtint2 : public R_constant_setup
+static class cl_da_gtint2 : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_grass_tint_values().tint2); }
 } binder_da_gtint2;
-static class cl_da_gtuft : public R_constant_setup
+static class cl_da_gtuft : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_grass_tuft_window()); }
 } binder_da_gtuft;
-static class cl_da_gcanopy : public R_constant_setup
+static class cl_da_gcanopy : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1062,7 +1062,7 @@ static class cl_da_gcanopy : public R_constant_setup
             cmd_list.set_ca(C, i, v.canopy[i]);
     }
 } binder_da_gcanopy;
-static class cl_da_gcanopy_ref : public R_constant_setup
+static class cl_da_gcanopy_ref : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1072,12 +1072,12 @@ static class cl_da_gcanopy_ref : public R_constant_setup
     }
 } binder_da_gcanopy_ref;
 
-static class cl_temp : public R_constant_setup
+static class cl_temp : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, ps_r2_temp); }
 } binder_temp;
 
-static class cl_scripted : public R_constant_setup
+static class cl_scripted : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1085,7 +1085,7 @@ static class cl_scripted : public R_constant_setup
     }
 } binder_scripted;
 
-static class cl_postprocess_var : public R_constant_setup
+static class cl_postprocess_var : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1094,7 +1094,7 @@ static class cl_postprocess_var : public R_constant_setup
     }
 } binder_postprocess_var;
 
-static class cl_lens_var : public R_constant_setup
+static class cl_lens_var : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1103,17 +1103,17 @@ static class cl_lens_var : public R_constant_setup
 } binder_lens_var;
 
 // SM_TODO: cmd_list.hemi заменить на более "логичное" место
-static class cl_hud_params : public R_constant_setup //--#SM+#--
+static class cl_hud_params : public R_frame_setup //--#SM+#--
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->hud_params); }
 } binder_hud_params;
 
-static class cl_script_params : public R_constant_setup //--#SM+#--
+static class cl_script_params : public R_frame_setup //--#SM+#--
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_script_params); }
 } binder_script_params;
 
-static class cl_blend_mode : public R_constant_setup //--#SM+#--
+static class cl_blend_mode : public R_draw_setup //--#SM+#--
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -1126,7 +1126,7 @@ static class cl_blend_mode : public R_constant_setup //--#SM+#--
 
 
 // Ray tracing effects live this frame (da_rt.h): x reflections, y sun shadows, z AO, w quality.
-static class cl_da_rt : public R_constant_setup
+static class cl_da_rt : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_rt_constants()); }
 } binder_da_rt;

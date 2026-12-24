@@ -79,6 +79,10 @@ private:
     R_constant_table* ctable;
     u32 ctable_id;
     R_constant* lmaterial_base_constant;
+    // The state of this context's view for the constants that follow it, and the frame's when it was numbered; 0: another
+    // view was set since.
+    u64 view_epoch{};
+    u64 view_frame{};
 
     // Shaders/State
     CRenderState* state;
@@ -183,6 +187,7 @@ public:
     IC void set_xform_world(const Fmatrix& M);
     IC void set_xform_view(const Fmatrix& M);
     IC void set_xform_project(const Fmatrix& M);
+    void view_changed() { view_epoch = 0; }
     IC const Fmatrix& get_xform_world();
     IC const Fmatrix& get_xform_view();
     IC const Fmatrix& get_xform_project();

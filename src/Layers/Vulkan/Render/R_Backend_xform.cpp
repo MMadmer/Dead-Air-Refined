@@ -83,6 +83,8 @@ void R_xforms::apply_motion()
 
 void R_xforms::set_V(const Fmatrix& m)
 {
+    if (memcmp(&m_v, &m, sizeof(m)))
+        cmd_list.view_changed();
     m_v.set(m);
     m_bInvVValid = false;
     m_wv.mul_43(m_v, m_w);
@@ -111,6 +113,8 @@ const Fmatrix& R_xforms::get_inv_V()
 
 void R_xforms::set_P(const Fmatrix& m)
 {
+    if (memcmp(&m_p, &m, sizeof(m)))
+        cmd_list.view_changed();
     m_p.set(m);
     m_vp.mul(m_p, m_v);
     m_wvp.mul(m_p, m_wv);

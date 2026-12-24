@@ -135,7 +135,7 @@ light_grid::Light make_grid_light(const light& L, bool seen)
     return out;
 }
 
-class cl_da_light_grid : public R_constant_setup
+class cl_da_light_grid : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -143,12 +143,12 @@ class cl_da_light_grid : public R_constant_setup
     }
 } binder_da_light_grid;
 
-class cl_da_light_grid_inner : public R_constant_setup
+class cl_da_light_grid_inner : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_light_grid_frame().inner); }
 } binder_da_light_grid_inner;
 
-class cl_da_light_grid_outer : public R_constant_setup
+class cl_da_light_grid_outer : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_light_grid_frame().outer); }
 } binder_da_light_grid_outer;

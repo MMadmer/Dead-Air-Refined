@@ -716,9 +716,20 @@ IC void CBackend::set_Constants(R_constant_table* C)
 
     PGO(Msg("PGO:c-table"));
 
-    // process constant-loaders
-    for (R_constant* Cs : C->get_handlers())
-        Cs->handler->setup(*this, Cs);
+    const auto setup = [this](R_constant* Cs) { Cs->handler->setup(*this, Cs); };
+    const u64 frame = ConstantEpoch::frame();
+    constants.fill(*C, ConstantRate::Frame, frame, setup);
+    if (!C->get_setups(ConstantRate::View).constants.empty())
+    {
+        if (!view_epoch || view_frame != frame)
+        {
+            view_epoch = ConstantEpoch::next();
+            view_frame = frame;
+        }
+        constants.fill(*C, ConstantRate::View, view_epoch, setup);
+    }
+    for (R_constant* Cs : C->get_setups(ConstantRate::Draw).constants)
+        setup(Cs);
 }
 
 ICF void CBackend::ApplyRTandZB()

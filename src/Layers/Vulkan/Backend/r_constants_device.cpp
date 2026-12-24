@@ -14,11 +14,16 @@ namespace gs = gvk::shader;
 
 BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 destination)
 {
+    u16 members = 0;
     for (const gs::Member& member : buffer.members)
     {
-        // What no code reads has no place in the table. The members of a structure follow it; the engine's buffers hold
-        // none (a structure is refused below).
-        if (!member.read || member.parent >= 0)
+        // The members of a structure follow it; the engine's buffers hold none (a structure is refused below).
+        if (member.parent >= 0)
+            continue;
+        const u16 r_member = members++;
+
+        // What no code reads has no place in the table.
+        if (!member.read)
             continue;
 
         // Name
@@ -89,6 +94,7 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
             R_constant_load& L = C->get_load(destination);
             L.index = r_index;
             L.cls = r_type;
+            L.member = r_member;
         }
         else
         {
@@ -97,6 +103,7 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
             R_constant_load& L = C->get_load(destination);
             L.index = r_index;
             L.cls = r_type;
+            L.member = r_member;
         }
     }
     return TRUE;
