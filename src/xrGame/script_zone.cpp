@@ -56,22 +56,10 @@ void CScriptZone::feel_touch_delete(IGameObject* tpObject)
 {
     CGameObject* l_tpGameObject = smart_cast<CGameObject*>(tpObject);
 
-    if (!l_tpGameObject || l_tpGameObject->getDestroy())
-        return;
-
-    callback(GameObject::eZoneExit)(lua_game_object(), l_tpGameObject->lua_game_object());
-}
-
-void CScriptZone::net_Relcase(IGameObject* O)
-{
-    CGameObject* l_tpGameObject = smart_cast<CGameObject*>(O);
     if (!l_tpGameObject)
         return;
 
-    if (std::find(feel_touch.begin(), feel_touch.end(), O) != feel_touch.end())
-    {
-        callback(GameObject::eZoneExit)(lua_game_object(), l_tpGameObject->lua_game_object());
-    }
+    callback(GameObject::eZoneExit)(lua_game_object(), l_tpGameObject->lua_game_object());
 }
 
 bool CScriptZone::feel_touch_contact(IGameObject* O) { return (((CCF_Shape*)GetCForm())->Contact(O)); }
