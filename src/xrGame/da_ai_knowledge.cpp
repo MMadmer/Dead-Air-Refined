@@ -229,17 +229,13 @@ u8 band_of(const CAI_Stalker& npc)
     return state && state->band >= 1 && state->band <= 4 ? state->band : 2;
 }
 
-Belief* find(KnowState& state, u16 id)
-{
-    for (Belief& belief : state.beliefs)
-    {
-        if (belief.e.target == id)
-            return &belief;
-    }
-    return nullptr;
-}
+const Belief* find(const KnowState& state, u16 id) { return state.beliefs.find(id); }
 
-const Belief* find(const KnowState& state, u16 id) { return find(const_cast<KnowState&>(state), id); }
+Perception::BeliefRules belief_rules()
+{
+    const Config& config = cfg();
+    return {config.beliefs_max, ms(config.reacquire_s), config.age_growth, config.age_cap};
+}
 
 CGameObject* resolve(u16 id)
 {
@@ -286,23 +282,12 @@ bool visual_class(Source source)
 bool heard_class(Source source) { return source >= Source::heard_shot && source <= Source::heard_voice; }
 bool report_class(Source source) { return source >= Source::report_voice && source <= Source::witness; }
 
-float effective_error_at(const Estimate& estimate, u32 time)
-{
-    const float age = time > estimate.t_observed ? float(time - estimate.t_observed) / 1000.f : 0.f;
-    const Config& config = cfg();
-    const float growth = _min(config.age_growth * age, _max(0.f, config.age_cap - estimate.err));
-    return estimate.err + growth;
-}
-
 u32 extrap_ms(const CAI_Stalker& npc) { return ms(cfg().extrap_s * cfg().extrap_band[band_of(npc) - 1]); }
 
 // The belief's position now: a lost target keeps moving with its last seen velocity for the extrapolation window.
 Fvector believed_position(const CAI_Stalker& npc, const Belief& belief)
 {
-    if (belief.e.source != Source::seen || belief.vel.similar(Fvector().set(0.f, 0.f, 0.f)) || !belief.t_seen_own)
-        return belief.e.pos;
-    const u32 elapsed = _min(now() - belief.t_seen_own, extrap_ms(npc));
-    return Fvector().mad(belief.e.pos, belief.vel, float(elapsed) / 1000.f);
+    return Perception::place_at(belief, now(), extrap_ms(npc));
 }
 
 u32 believed_vertex(const CAI_Stalker& npc, const Belief& belief, const Fvector& position)
@@ -340,87 +325,17 @@ void count_source(const CAI_Stalker& npc, Source source)
         stat_add(Stat::k_rumour, 1.f, community);
 }
 
-Belief& insert(const CAI_Stalker& npc, KnowState& state)
-{
-    if (state.beliefs.size() < cfg().beliefs_max)
-        return state.beliefs.emplace_back();
-
-    // Evict the oldest non-enemy, then the oldest.
-    Belief* victim = nullptr;
-    for (Belief& belief : state.beliefs)
-    {
-        if (!belief.enemy && (!victim || belief.t_received < victim->t_received))
-            victim = &belief;
-    }
-    if (!victim)
-    {
-        for (Belief& belief : state.beliefs)
-        {
-            if (!victim || belief.t_received < victim->t_received)
-                victim = &belief;
-        }
-    }
-    stat_add(Stat::k_forgot, 1.f, community_of(npc));
-    *victim = {};
-    return *victim;
-}
-
 // Stores an estimate into the NPC's belief about a creature; a worse estimate than the current one is ignored.
 void store(const CAI_Stalker& npc, KnowState& state, const CEntityAlive& target, const Estimate& estimate)
 {
-    const u32 time = now();
     const bool enemy = target.g_Alive() && npc.is_relation_enemy(&target);
-    Belief* belief = find(state, target.ID());
-
-    if (estimate.source == Source::seen)
-    {
-        if (!belief)
-            belief = &insert(npc, state);
-
-        const bool acquired = !belief->t_seen_own || time > belief->t_seen_own + ms(cfg().reacquire_s);
-        Fvector velocity{};
-        if (!acquired && belief->e.source == Source::seen && time > belief->t_seen_own)
-        {
-            const float dt = float(time - belief->t_seen_own) / 1000.f;
-            velocity.sub(estimate.pos, belief->e.pos).div(dt);
-            velocity.y = 0.f;
-            velocity.lerp(belief->vel, velocity, .5f);
-        }
-        belief->e = estimate;
-        belief->vel = velocity;
-        belief->t_received = time;
-        belief->t_seen_own = time;
-        belief->t_seen_frame = Device.dwFrame;
-        belief->enemy = enemy;
-        if (acquired)
-            stat_add(Stat::k_seen, 1.f, community_of(npc));
-        return;
-    }
-
-    // Keep the more precise of the two as it stands now; an own sighting wins a tie.
-    if (belief && belief->e.source != Source::none)
-    {
-        const float incoming = effective_error_at(estimate, time);
-        const float held = effective_error_at(belief->e, time);
-        if (incoming > held || (incoming == held && belief->e.source == Source::seen))
-        {
-            belief->enemy = enemy;
-            return;
-        }
-    }
-
-    if (!belief)
-        belief = &insert(npc, state);
-
-    const u32 seen_own = belief->t_seen_own;
-    const u32 seen_frame = belief->t_seen_frame;
-    belief->e = estimate;
-    belief->vel = {};
-    belief->t_received = time;
-    belief->t_seen_own = seen_own;
-    belief->t_seen_frame = seen_frame;
-    belief->enemy = enemy;
-    count_source(npc, estimate.source);
+    const auto outcome = state.beliefs.take(estimate, enemy, now(), Device.dwFrame, belief_rules());
+    if (outcome.evicted)
+        stat_add(Stat::k_forgot, 1.f, community_of(npc));
+    if (outcome.acquired)
+        stat_add(Stat::k_seen, 1.f, community_of(npc));
+    if (outcome.taken && estimate.source != Source::seen)
+        count_source(npc, estimate.source);
 }
 
 bool bone_point(const CGameObject& target, const shared_str& bone, Fvector& result)
@@ -583,13 +498,12 @@ void update(CAI_Stalker& npc, float dt)
     const bool relations = time >= state->relations_time;
     if (relations)
         state->relations_time = time + config.relation_refresh_ms;
-    for (size_t index = state->beliefs.size(); index-- > 0;)
+    state->beliefs.review([&](Belief& belief)
     {
-        Belief& belief = state->beliefs[index];
         const auto* target = smart_cast<const CEntityAlive*>(resolve(belief.e.target));
         // The target of a restored belief may come online a little after its observer.
         if (!target && belief.e.source == Source::restored && time < belief.t_received + ms(config.restore_grace_s))
-            continue;
+            return true;
         bool drop = !target || target->H_Parent();
         if (!drop && relations)
             belief.enemy = target->g_Alive() && npc.is_relation_enemy(target);
@@ -610,11 +524,9 @@ void update(CAI_Stalker& npc, float dt)
         }
 
         if (drop)
-        {
-            state->beliefs.erase(state->beliefs.begin() + index);
             stat_add(Stat::k_forgot, 1.f, community);
-        }
-    }
+        return !drop;
+    });
 }
 
 void on_death(CAI_Stalker& npc, IGameObject* who) {}
@@ -844,29 +756,8 @@ bool enemy_sees_me(const CAI_Stalker& npc, const CEntityAlive& enemy)
 void forget(CAI_Stalker& npc, u16 id)
 {
     KnowState* state = state_of(npc);
-    if (!state)
-        return;
-    const auto found = std::find_if(
-        state->beliefs.begin(), state->beliefs.end(), [id](const Belief& belief) { return belief.e.target == id; });
-    if (found == state->beliefs.end())
-        return;
-    state->beliefs.erase(found);
-    stat_add(Stat::k_forgot, 1.f, community_of(npc));
-}
-
-void inform(CAI_Stalker& npc, const CGameObject* target, const Fvector& position, float err, Source source)
-{
-    if (!target || !_valid(position) || !_valid(err))
-        return;
-    // A script tells, it never lends its eyes: a "seen" report is a rumour.
-    Estimate estimate{};
-    estimate.pos = position;
-    estimate.err = _max(err, 0.f);
-    estimate.t_observed = now();
-    estimate.reporter = npc.ID();
-    estimate.source = source == Source::seen || source == Source::none ? Source::script : source;
-    estimate.confidence = 1.f;
-    observe(npc, target, estimate);
+    if (state && state->beliefs.forget(id))
+        stat_add(Stat::k_forgot, 1.f, community_of(npc));
 }
 
 float source_error(Source source, float distance)
@@ -896,7 +787,7 @@ float source_error(Source source, float distance)
     return linear.e0 + linear.k * distance;
 }
 
-float effective_error(const Estimate& estimate) { return effective_error_at(estimate, now()); }
+float effective_error(const Estimate& estimate) { return Perception::error_at(estimate, now(), belief_rules()); }
 
 float report_grid(Source channel)
 {

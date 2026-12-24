@@ -320,9 +320,9 @@ bool identified(const CAI_Stalker& npc, const CGameObject& object);
 void store_intensity(CAI_Stalker& npc, const CGameObject& object, bool danger, float distance, float value);
 // Transparency threshold of the vision traces: concealment keeps only "fully blocked".
 float vision_threshold(const CAI_Stalker& npc, float stock);
-// Combat re-trace of the selected enemy on the tick without traces (C18); called from Exec_Visibility with the
-// time since the last regular trace.
-void retrace(CAI_Stalker& npc, float dt);
+// Rays run every second look. In between a fighter looks at its selected enemy again, so a lost line of sight is not
+// taken for a visible target for another whole update (C18). Null when there is nobody, or no ray left this frame.
+const CEntityAlive* retraced(CAI_Stalker& npc);
 float awareness(const CAI_Stalker& npc, const CGameObject* object);
 // 0..1: bullets passing close to the NPC recently (near misses), decaying.
 float suppression(const CAI_Stalker& npc);

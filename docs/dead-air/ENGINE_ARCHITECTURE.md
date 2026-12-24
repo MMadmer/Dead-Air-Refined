@@ -74,12 +74,17 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
-| Pose | skeletons are evaluated by jobs from the published states: layers, limbs, bounds, palettes |
 | Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
 | Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
 | End | queues are swapped |
+
+The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
+computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
+clock. The `timers` of a shader are its `waves`: they begin again every 14,200 seconds, where sines and scrolls pass
+unseen, so the tenth hour of a session moves like the first.
 
 ### Thinking in turns
 
@@ -113,6 +118,12 @@ every core; a wait runs only work of its own group. **Background**: loading, enc
 low priority that a frame never waits for. A task is named, is referred to by a handle with a generation, and may be the
 continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
 Lua runs on the thread that owns it.
+
+`Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
+which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
+out the same every time is drawn from a `RandomStream` with a seed of its own, and what already grew from a seed in a
+released game - grass, the sway of a shot, the order of weathers, tables of noise - stays on `LegacyRandom`. The C
+library's `rand` is used by nothing.
 
 ## 5. The contracts of moving things
 
@@ -162,6 +173,12 @@ level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
+- A file the engine writes for itself is written whole or not at all: `Platform::replace_file`, or `FS.replace_file`
+  where the module guard and the file index have to know. Whoever reads finds the file of before or the new one, a file
+  with the same bytes is not touched, and a failure is in the log. Bytes that must outlive a power cut are written
+  `durable` on a thread that may wait; the game thread uses `Platform::flush_behind`. The player's settings go through
+  `SettingsFile`, which keeps the file of before as `<name>.bak`. `FS.w_open` is for what grows as it is written: logs,
+  demo records, dumps.
 
 ## 7. Proof
 

@@ -16,7 +16,7 @@ void CMonsterCorpseManager::update()
 {
     if (forced)
     {
-        if (corpse->m_fFood < 1)
+        if (!corpse || corpse->m_fFood < 1)
         {
             corpse = nullptr;
             return;
@@ -24,16 +24,21 @@ void CMonsterCorpseManager::update()
     }
     else
     {
-        corpse = monster->CorpseMemory.get_corpse();
-
-        if (corpse)
-        {
-            SMonsterCorpse corpse_info = monster->CorpseMemory.get_corpse_info();
-            position = corpse_info.position;
-            vertex = corpse_info.vertex;
-            time_last_seen = corpse_info.time;
-        }
+        recall();
     }
+}
+
+void CMonsterCorpseManager::recall()
+{
+    const Perception::Belief* belief = monster->CorpseMemory.nearest();
+    corpse = belief ? MonsterBeliefs::creature(*belief) : nullptr;
+    if (corpse && const_cast<CEntityAlive*>(corpse)->is_locked_corpse())
+        corpse = nullptr;
+    if (!corpse)
+        return;
+    position = belief->e.pos;
+    vertex = belief->e.vertex;
+    time_last_seen = belief->e.t_observed;
 }
 
 void CMonsterCorpseManager::force_corpse(const CEntityAlive* corpse)
@@ -48,16 +53,7 @@ void CMonsterCorpseManager::force_corpse(const CEntityAlive* corpse)
 
 void CMonsterCorpseManager::unforce_corpse()
 {
-    corpse = monster->CorpseMemory.get_corpse();
-
-    if (corpse)
-    {
-        SMonsterCorpse corpse_info = monster->CorpseMemory.get_corpse_info();
-        position = corpse_info.position;
-        vertex = corpse_info.vertex;
-        time_last_seen = corpse_info.time;
-    }
-
+    recall();
     forced = false;
 }
 
@@ -68,7 +64,7 @@ void CMonsterCorpseManager::reinit()
     time_last_seen = 0;
 }
 
-void CMonsterCorpseManager::remove_links(IGameObject* O)
+void CMonsterCorpseManager::remove_links(const IGameObject* O)
 {
     if (corpse == O)
     {

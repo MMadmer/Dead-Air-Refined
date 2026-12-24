@@ -171,6 +171,16 @@ void CSoundRender_Scene::set_geometry_env(IReader* I)
 // ended at once - or the replacement it names starts in its place, as the caller asked for it (SoundRender_Rights.cpp).
 void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float delay)
 {
+    play_at(S, O, nullptr, flags, delay);
+}
+
+void CSoundRender_Scene::play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags, float delay)
+{
+    play_at(S, O, &pos, flags, delay);
+}
+
+void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* pos, u32 flags, float delay)
+{
     if (!SoundRender->bPresent || !S._handle())
         return;
     bool flat = flags & sm_2D || S._handle()->channels_num() == 2;
@@ -182,50 +192,34 @@ void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float del
     else
         i_play(S, flags, delay);
 
+    if (pos)
+        S._feedback()->set_position(*pos);
     if (flat)
         S._feedback()->switch_to_2D();
-
     S._feedback()->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
 }
 
-void CSoundRender_Scene::play_no_feedback(
-    ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos, float* vol, float* freq, Fvector2* range)
+void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos,
+    float* vol, float* freq, Fvector2* range, float gain)
 {
     if (!SoundRender->bPresent || !S._handle())
         return;
     const ref_sound orig = S;
     CSound_source* handle = orig->handle;
-    bool flat = flags & sm_2D || handle->channels_num() == 2;
-    CSoundRender_Source* instead = nullptr;
     if (psSoundStreamerMode)
     {
-        bool refused = false;
-        instead = SoundRender->streamer_instead((CSoundRender_Source*)handle, refused);
-        if (refused)
+        handle = SoundRender->streamer_choice((CSoundRender_Source*)handle);
+        if (!handle)
             return;
-        if (instead)
-        {
-            handle = instead;
-            flat = flat || instead->channels_num() == 2;
-        }
     }
+    const bool flat = flags & sm_2D || orig->handle->channels_num() == 2 || handle->channels_num() == 2;
     S._set(xr_new<CSound>(handle));
     S->g_type = orig->g_type;
     S->g_object = O;
-    if (instead)
-    {
-        S->dwBytesTotal = instead->bytes_total();
-        S->fTimeTotal = instead->length_sec();
-    }
-    else
-    {
-        S->dwBytesTotal = orig->dwBytesTotal;
-        S->fTimeTotal = orig->fTimeTotal;
-        S->fn_attached[0] = orig->fn_attached[0];
-        S->fn_attached[1] = orig->fn_attached[1];
-    }
+    if (handle == orig->handle)
+        S->tails = orig->tails;
 
-    i_play(S, flags, delay);
+    i_play(S, flags, delay)->p_source.base_volume *= gain;
 
     if (flat)
         S._feedback()->switch_to_2D();
@@ -241,48 +235,23 @@ void CSoundRender_Scene::play_no_feedback(
     S = orig;
 }
 
-void CSoundRender_Scene::play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags, float delay)
-{
-    if (!SoundRender->bPresent || !S._handle())
-        return;
-    bool flat = flags & sm_2D || S._handle()->channels_num() == 2;
-    if (psSoundStreamerMode && !SoundRender->streamer_admits(S, flat))
-        return;
-    S->g_object = O;
-    if (S._feedback())
-        ((CSoundRender_Emitter*)S._feedback())->rewind();
-    else
-        i_play(S, flags, delay);
-
-    S._feedback()->set_position(pos);
-
-    if (flat)
-        S._feedback()->switch_to_2D();
-
-    S._feedback()->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
-}
-
 CSoundRender_Emitter* CSoundRender_Scene::i_play(ref_sound& S, u32 flags, float delay)
 {
     VERIFY(!S->feedback);
     CSoundRender_Emitter* E = xr_new<CSoundRender_Emitter>(this);
-    {
-        std::lock_guard lock(s_emitters_lock);
-        s_emitters.emplace_back(E);
-    }
     S->feedback = E;
     E->start(S, flags, delay);
-    return E;
+    std::lock_guard lock(s_emitters_lock);
+    return s_emitters.emplace_back(E);
 }
 
 void CSoundRender_Scene::update()
 {
     s_events_prev_count = s_events.size();
-
-    for (auto& [sound, range] : s_events)
+    s_events_told.swap(s_events);
+    for (auto& [sound, range] : s_events_told)
         sound_event_handler(sound, range);
-
-    s_events.clear();
+    s_events_told.clear();
 }
 
 void CSoundRender_Scene::object_relcase(IGameObject* obj)
@@ -329,7 +298,7 @@ float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector
     return occ_value;
 }
 
-float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
+float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, SoundOccluder& occluder)
 {
     float occ_value = 1.f;
 
@@ -351,27 +320,17 @@ float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
 
     if (geom_MODEL)
     {
-        bool bNeedFullTest = true;
-        // 1. Check cached polygon
-        float u, v, test_range;
-        if (CDB::TestRayTri(base, dir, occ, u, v, test_range, true))
-            if (test_range > 0 && test_range < range)
-            {
-                occ_value = psSoundOcclusionScale;
-                bNeedFullTest = false;
-            }
-        // 2. Polygon doesn't picked up - real database query
-        if (bNeedFullTest)
+        if (const u32 ground = geom_MODEL->terrain_serial(); ground != occluder.ground)
+            occluder = {.ground = ground};
+        float u, v, hit;
+        if (CDB::TestRayTri(base, dir, occluder.verts, u, v, hit, true) && hit > 0 && hit < range)
+            occ_value = psSoundOcclusionScale;
+        else
         {
             geom_DB.ray_query(0, geom_MODEL, base, dir, range);
             if (const CDB::RESULT* R2 = snd_solid_hit(geom_DB))
             {
-                // cache polygon
-                const CDB::TRI& T = geom_MODEL->get_tris()[R2->id];
-                const Fvector* V = geom_MODEL->get_verts();
-                occ[0].set(V[T.verts[0]]);
-                occ[1].set(V[T.verts[1]]);
-                occ[2].set(V[T.verts[2]]);
+                std::copy_n(R2->verts, 3, occluder.verts);
                 occ_value = psSoundOcclusionScale;
             }
         }

@@ -10,8 +10,6 @@ struct DaAsyncTargets;
 struct DaVrsTargets;
 struct DaRtTargets;
 
-#define VOLUMETRIC_SLICES 100
-
 class CRenderTarget
 {
     u32 dwWidth[R__NUM_CONTEXTS];
@@ -20,8 +18,6 @@ class CRenderTarget
 
 public:
     u32 dwLightMarkerID;
-
-    IBlender* b_accum_volumetric_msaa[8]{};
 
 #ifdef DEBUG
     struct dbg_line_t
@@ -146,6 +142,7 @@ public:
     bool wallmarks_gbuf_ready() const { return m_wmark_gbuf_ok; }
     bool m_wmark_gbuf_ok = false;
     ref_rt rt_smap_rain;
+    ref_rt rt_smap_rain_static, rt_smap_rain_cover;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.
@@ -162,9 +159,6 @@ public:
     bool m_gvk_sun_read{};
     bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
-
-    //	Igor: for async screenshots
-    gvk::Texture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
 
     // Textures
     ref_texture t_material;
@@ -187,9 +181,6 @@ private:
     ref_shader s_accum_direct_msaa[8];
     ref_shader s_accum_reflected;
     ref_shader s_accum_reflected_msaa[8];
-    ref_shader s_accum_volume;
-    ref_shader s_accum_volume_unshadowed;
-    ref_shader s_accum_volume_msaa[8];
 
     //	first-person self-shadow
     ref_shader s_hud_shadow;
@@ -209,7 +200,6 @@ private:
     ref_geom g_accum_point;
     ref_geom g_accum_spot;
     ref_geom g_accum_omnipart;
-    ref_geom g_accum_volumetric;
 
     VertexStagingBuffer g_accum_point_vb;
     IndexStagingBuffer g_accum_point_ib;
@@ -219,9 +209,6 @@ private:
 
     VertexStagingBuffer g_accum_spot_vb;
     IndexStagingBuffer g_accum_spot_ib;
-
-    VertexStagingBuffer g_accum_volumetric_vb;
-    IndexStagingBuffer g_accum_volumetric_ib;
 
     // SSAO
     ref_rt rt_ssao_temp;
@@ -366,9 +353,6 @@ public:
     void accum_omnip_geom_destroy();
     void accum_spot_geom_create();
     void accum_spot_geom_destroy();
-    //	Igor: used for volumetric lights
-    void accum_volumetric_geom_create();
-    void accum_volumetric_geom_destroy();
 
     gvk::RenderTargetView* get_base_rt() { return rt_Base[HW.CurrentBackBuffer]->pRT; }
     gvk::DepthStencilView* get_base_zb() { return rt_Base_Depth->pZRT[CHW::IMM_CTX_ID]; }
@@ -392,7 +376,6 @@ public:
     }
 
     void u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& dest);
-    void u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& dest);
     void u_calc_tc_noise(Fvector2& p0, Fvector2& p1);
     void u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l0, Fvector2& l1);
     bool u_need_PP();
@@ -412,6 +395,8 @@ public:
     void phase_wallmarks();
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
+    // A map of the rain's square (r3_R_rain.cpp) to draw into, seen by `combine`.
+    void phase_smap_rain(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
     void phase_smap_direct_tsh(CBackend& cmd_list, light *L, u32 sub_phase);
     void phase_smap_spot_clear(CBackend& cmd_list);
     void phase_smap_spot(CBackend& cmd_list, light* L);
@@ -440,12 +425,15 @@ public:
     void draw_volume(CBackend& cmd_list, light* L);
     void accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmatrix& xform, Fmatrix& xform_prev, float fBias);
     void accum_direct_blend(CBackend& cmd_list);
-    // The froxel volume of the sunlit air (r4_rendertarget_phase_froxels.cpp): each cascade's matrix as the sun
-    // accumulates it, then the injection, the integration and the apply into the volumetric light target.
+    // The froxel volume of the light in the air (r4_rendertarget_phase_froxels.cpp): each cascade's matrix as the sun
+    // accumulates it, the air and its sun, every batch of the lamps' shadow atlas, then all of it into the volumetric
+    // light target. phase_froxel_air `lamps`: for the lamps alone, the cascades' maps being gone.
     void froxels_create();
     void froxels_destroy();
     void froxels_note_cascade(u32 cascade, const Fmatrix& m_shadow);
-    bool phase_froxels(CBackend& cmd_list);
+    bool phase_froxel_air(CBackend& cmd_list, bool lamps);
+    void phase_froxel_lamps(CBackend& cmd_list, const struct DaLvAir& air);
+    void phase_froxel_apply(CBackend& cmd_list);
     bool froxels_ran() const; // the volume is this frame's
     struct DaFroxels* m_froxels{};
     // The screen-space glossy reflections (r4_rendertarget_phase_ssr.cpp) where the traced ones do not run: the trace
@@ -457,8 +445,6 @@ public:
     bool ssr_ran() const; // combine_1 reads them this frame
     struct DaSsr* m_ssr{};
     void accum_reflected(CBackend& cmd_list, light* L);
-    //	Igor: for volumetric lights
-    void accum_volumetric(CBackend& cmd_list, light* L);
 
     void da_exposure_create();
     void phase_exposure();

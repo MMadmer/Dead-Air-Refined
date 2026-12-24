@@ -116,7 +116,8 @@ public:
     u16 LL_VisibleBoneCount() override { return u16(bones.size()); }
     Fmatrix& LL_GetTransform(u16 id) override { return instances[id].mTransform; }
     const Fmatrix& LL_GetTransform(u16 id) const override { return instances[id].mTransform; }
-    Fmatrix& LL_GetTransform_R(u16 id) override { return instances[id].mRenderTransform; }
+    // Nothing is drawn here.
+    const Fmatrix& LL_GetTransform_R(u16) const override { return Fidentity; }
     Fobb& LL_GetBox(u16 id) override { return bones[id]->obb; }
     const Fbox& GetBox() const override { return m_box; }
     void LL_GetBindTransform(xr_vector<Fmatrix>&) override {}
@@ -132,6 +133,7 @@ public:
     void LL_ClearAdditionalTransform(u16) override {}
     void CalculateBones(BOOL) override {}
     void CalculateBones_Invalidate() override {}
+    void FollowPose(IKinematics*) override {}
     void Callback(UpdateCallback, void*) override {}
     void SetUpdateCallback(UpdateCallback) override {}
     void SetUpdateCallbackParam(void*) override {}

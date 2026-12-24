@@ -51,7 +51,22 @@
 		<text>Системное</text>
 	</string>
 	<string id="st_da_x64_sound_hint_snd_device">
-		<text>Устройство, через которое играет звук. Меняется после перезапуска игры.</text>
+		<text>Устройство, через которое играет звук.</text>
+	</string>
+	<string id="ui_mm_da_headphones">
+		<text>Наушники</text>
+	</string>
+	<string id="st_da_x64_sound_hint_snd_headphones">
+		<text>Объёмный звук для наушников: каждый звук слышен со своей стороны, в том числе сверху и сзади. В автоматическом режиме включается, когда система сообщает о наушниках.</text>
+	</string>
+	<string id="st_opt_headphones_auto">
+		<text>Автоматически</text>
+	</string>
+	<string id="st_opt_headphones_on">
+		<text>Включено</text>
+	</string>
+	<string id="st_opt_headphones_off">
+		<text>Выключено</text>
 	</string>
 	<string id="st_da_x64_sound_hint_eax">
 		<text>Эхо и отражения звука по месту: в помещении, в тоннеле и под открытым небом звук разный.</text>

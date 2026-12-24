@@ -1231,7 +1231,7 @@ void CUIPdaLayout::Describe(xr_string& out) const
     }
 
     // What the map slot shows: a location's spot is a child of the level map only while the
-    // slot's rect holds it (CMapLocation::UpdateSpot); a pointer is the arrow to one outside.
+    // slot's rect holds it (MapSpotsView); a pointer is the arrow to one outside.
     if (!m_map || !m_map->IsShown() || !g_pGameLevel)
         return;
     const auto found = m_map->GameMaps().find(Level().name());
@@ -1240,12 +1240,10 @@ void CUIPdaLayout::Describe(xr_string& out) const
     for (CUIWindow* child : found->second->GetChildWndList())
     {
         CMapSpot* spot = smart_cast<CMapSpot*>(child);
-        CMapLocation* location = spot ? spot->MapLocation() : nullptr;
-        if (!location)
+        const CMapLocation* location = spot ? spot->MapLocation() : nullptr;
+        if (!location || spot->Role() == MapSpotRole::Border)
             continue;
-        const bool pointer = !!smart_cast<CMapSpotPointer*>(spot);
-        if (!pointer && spot != location->LevelMapSpot() && spot != location->complex_spot())
-            continue; // a task border drawn around a spot
+        const bool pointer = spot->Role() == MapSpotRole::Pointer;
         Frect abs;
         spot->GetAbsoluteRect(abs);
         Fvector2 center;

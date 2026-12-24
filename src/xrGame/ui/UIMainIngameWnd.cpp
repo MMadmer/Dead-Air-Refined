@@ -256,22 +256,10 @@ void CUIMainIngameWnd::Draw()
     RenderQuickInfos();
 }
 
-void CUIMainIngameWnd::SetMPChatLog(CUIWindow* pChat, CUIWindow* pLog)
-{
-    m_pMPChatWnd = pChat;
-    m_pMPLogWnd = pLog;
-}
-
 void CUIMainIngameWnd::Update()
 {
     CUIWindow::Update();
     CActor* pActor = smart_cast<CActor*>(Level().CurrentViewEntity());
-
-    if (m_pMPChatWnd)
-        m_pMPChatWnd->Update();
-
-    if (m_pMPLogWnd)
-        m_pMPLogWnd->Update();
 
     if (!pActor)
         return;
@@ -474,10 +462,6 @@ void CUIMainIngameWnd::UpdatePickUpItem()
 void CUIMainIngameWnd::OnConnected()
 {
     UIZoneMap->SetupCurrentMap();
-    if (m_ui_hud_states)
-    {
-        m_ui_hud_states->on_connected();
-    }
 }
 
 void CUIMainIngameWnd::OnSectorChanged(IRender_Sector::sector_id_t sector) { UIZoneMap->OnSectorChanged(sector); }
@@ -485,10 +469,6 @@ void CUIMainIngameWnd::reset_ui()
 {
     m_pPickUpItem = nullptr;
     UIMotionIcon->ResetVisibility();
-    if (m_ui_hud_states)
-    {
-        m_ui_hud_states->reset_ui();
-    }
 }
 
 bool CUIMainIngameWnd::IsZoneMapShown() { return UIZoneMap->visible; }
@@ -823,7 +803,7 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
         m_ind_boost_rad->Draw();
     }
 
-    m_ui_hud_states->DrawZoneIndicators();
+    m_ui_hud_states->DrawHazards(pActor->hazards());
 }
 
 void CUIMainIngameWnd::UpdateBoosterIndicators(const CEntityCondition::BOOSTER_MAP& influences)

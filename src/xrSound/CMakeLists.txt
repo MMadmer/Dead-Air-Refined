@@ -2,39 +2,22 @@ add_library(xrSound OBJECT)
 
 target_sources_grouped(
     TARGET xrSound
+    NAME "Kernel"
+    FILES
+    Sound.cpp
+    Sound.h
+    SoundRender.h
+    stdafx.cpp
+    stdafx.h
+)
+
+target_sources_grouped(
+    TARGET xrSound
     NAME "Core"
     FILES
     SoundRender_Core.cpp
     SoundRender_Core.h
-    SoundRender_Core_Processor.cpp
-    SoundRender_Core_SourceManager.cpp
-    SoundRender_Core_StartStop.cpp
     SoundRender_Rights.cpp
-)
-
-target_sources_grouped(
-    TARGET xrSound
-    NAME "Core\\OpenAL"
-    FILES
-    OpenALDeviceList.cpp
-    OpenALDeviceList.h
-    SoundRender_CoreA.cpp
-    SoundRender_CoreA.h
-)
-
-target_sources_grouped(
-    TARGET xrSound
-    NAME "Effects"
-    FILES
-    SoundRender_Effects.h
-)
-
-target_sources_grouped(
-    TARGET xrSound
-    NAME "Effects\\OpenAL"
-    FILES
-    SoundRender_EffectsA_EFX.cpp
-    SoundRender_EffectsA_EFX.h
 )
 
 target_sources_grouped(
@@ -43,8 +26,6 @@ target_sources_grouped(
     FILES
     SoundRender_Emitter.cpp
     SoundRender_Emitter.h
-    SoundRender_Emitter_FSM.cpp
-    SoundRender_Emitter_StartStop.cpp
 )
 
 target_sources_grouped(
@@ -65,53 +46,33 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrSound
-    NAME "Kernel"
-    FILES
-    Sound.cpp
-    Sound.h
-    SoundRender.h
-    stdafx.cpp
-    stdafx.h
-)
-
-set_source_files_properties(guids.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-
-target_sources_grouped(
-    TARGET xrSound
     NAME "Source"
     FILES
+    SoundCache.cpp
+    SoundCache.h
+    SoundCatalog.cpp
+    SoundCatalog.h
+    SoundFile.cpp
+    SoundFile.h
+    SoundJob.h
     SoundRender_Source.cpp
     SoundRender_Source.h
 )
 
 target_sources_grouped(
     TARGET xrSound
-    NAME "Target"
-    FILES
-    SoundRender_Target.cpp
-    SoundRender_Target.h
-)
-
-target_sources_grouped(
-    TARGET xrSound
-    NAME "Target\\OpenAL"
+    NAME "Output"
     FILES
     da_thread_music.cpp
-    SoundRender_TargetA.cpp
-    SoundRender_TargetA.h
+    SoundDevice.cpp
+    SoundDevice.h
+    SoundRender_Effects.cpp
+    SoundRender_Effects.h
+    SoundRender_Target.cpp
+    SoundRender_Target.h
+    SoundStream.cpp
+    SoundStream.h
 )
-
-#target_sources_grouped(
-#    TARGET xrSound
-#    NAME "Stream"
-#    FILES
-#)
-
-#target_sources_grouped(
-#    TARGET xrSound
-#    NAME "CDA"
-#    FILES
-#)
 
 target_include_directories(xrSound
     PRIVATE

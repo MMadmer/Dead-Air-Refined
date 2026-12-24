@@ -5,6 +5,7 @@
 #include "CustomOutfit.h"
 #include "trade.h"
 #include "Weapon.h"
+#include "WeaponAmmo.h"
 #include "Grenade.h"
 
 #include "ui/UIInventoryUtilities.h"
@@ -994,6 +995,29 @@ void CInventory::InvalidateState() noexcept
         ++last;
     m_revision = last;
     InvalidateWeight();
+}
+
+int CInventory::Rounds(const shared_str& section, bool belt_only) const
+{
+    if (m_rounds_revision != m_revision)
+    {
+        m_rounds_revision = m_revision;
+        m_rounds.clear();
+    }
+    for (const CountedRounds& counted : m_rounds)
+        if (counted.section == section && counted.belt_only == belt_only)
+            return counted.count;
+
+    int count = 0;
+    const auto add = [&count](const CInventoryItem* item) {
+        if (const auto* box = smart_cast<const CWeaponAmmo*>(item))
+            count += box->m_boxCurr;
+    };
+    m_belt.for_each(section, add);
+    if (!belt_only)
+        m_ruck.for_each(section, add);
+    m_rounds.push_back({ section, belt_only, count });
+    return count;
 }
 
 void CInventory::Items_SetCurrentEntityHud(bool current_entity)

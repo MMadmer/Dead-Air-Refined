@@ -9,6 +9,8 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 #include "script_game_object.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrUICore/ui_base.h"
 #include "xrCommon/xr_hash_map.h"
@@ -100,6 +102,7 @@ void CHelicopter::Load(LPCSTR section)
     m_body.Load(section);
     m_enemy.Load(section);
 
+    m_rotor_radius = pSettings->read_if_exists<float>(section, "rotor_radius", 8.6f);
     m_death_ang_vel = pSettings->r_fvector3(section, "death_angular_vel");
     m_death_lin_vel_k = pSettings->r_float(section, "death_lin_vel_koeff");
 
@@ -466,9 +469,36 @@ void CHelicopter::UpdateCL()
     // weapon
     UpdateWeapons();
     UpdateHeliParticles();
+    UpdateRotorWash();
 
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     K->CalculateBones();
+}
+
+void CHelicopter::UpdateRotorWash()
+{
+    const Fvector& pos = XFORM().c;
+    if (m_rotor_radius <= 0.f || pos.distance_to_sqr(Device.vCameraPosition) > _sqr(200.f))
+        return;
+    // Past this height the wash has spread to a breeze.
+    const float highest = 8.f * m_rotor_radius;
+    if (m_rotor_stamp < 0.f || Device.fTimeGlobal - m_rotor_stamp > 0.25f)
+    {
+        m_rotor_stamp = Device.fTimeGlobal;
+        collide::rq_result ground;
+        const bool hit = Level().ObjectSpace.RayPick(pos, {0.f, -1.f, 0.f}, highest, collide::rqtStatic, ground, nullptr);
+        m_rotor_height = hit ? ground.range : -1.f;
+    }
+    if (m_rotor_height < 0.f)
+        return;
+    env::WindSource wash;
+    wash.shape = env::WindSource::Shape::downwash;
+    wash.pos = pos;
+    wash.radius = m_rotor_radius;
+    wash.height = m_rotor_height;
+    wash.strength = 1.6f;
+    wash.rise = wash.fall = 0.5f;
+    g_pGamePersistent->Environment().wind.Hold(ID() + 1u, wash);
 }
 
 void CHelicopter::shedule_Update(u32 time_delta)

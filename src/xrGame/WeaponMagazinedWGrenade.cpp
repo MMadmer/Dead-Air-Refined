@@ -162,8 +162,6 @@ bool CWeaponMagazinedWGrenade::SwitchMode()
 
     PlayAnimModeSwitch();
 
-    m_ammo_revision = 0;
-
     return true;
 }
 
@@ -181,8 +179,6 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
     m_magazine.swap(m_magazine2);
     iAmmoElapsed = (int)m_magazine.size();
     WeightChanged();
-
-    m_ammo_revision = 0;
 }
 
 bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
@@ -937,110 +933,21 @@ bool CWeaponMagazinedWGrenade::install_upgrade_impl(LPCSTR section, bool test)
     return result;
 }
 
-bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CWeaponMagazinedWGrenade::Brief() const
 {
-    // An item on its way out of the inventory (released, or taken by a script) has none any more.
+    ItemBrief brief = inherited::Brief();
     if (!m_pInventory)
-        return false;
-    string32 int_str;
-    const int ae = GetAmmoElapsed();
-    xr_sprintf(int_str, "%d", ae);
-    info.cur_ammo._set(int_str);
-    if (HasFireModes())
+        return brief;
+
+    // The two kinds of ammunition change places as the launcher is taken to hand.
+    brief.launcher = m_bGrenadeMode;
+    if (m_bGrenadeMode)
     {
-        if (m_iQueueSize == WEAPON_ININITE_QUEUE)
-            info.fire_mode._set("A");
-        else
-        {
-            xr_sprintf(int_str, "%d", m_iQueueSize);
-            info.fire_mode._set(int_str);
-        }
+        brief.kinds = CarriedOf(m_ammoTypes2);
+        brief.kind = ItemBrief::NONE;
+        brief.jammed = false;
     }
-    else
-        info.fire_mode._set("");
-
-    if (!m_bGrenadeMode && (HasConditionType(eWeaponConditionChamberCycle) || bMisfire))
-        info.fire_mode._set("X");
-
-    if (m_pInventory->Revision() == m_ammo_revision)
-        return false;
-
-    const size_t at_size = m_bGrenadeMode ? m_ammoTypes2.size() : m_ammoTypes.size();
-    if (unlimited_ammo() || at_size == 0)
-    {
-        info.fmj_ammo._set("--");
-        info.ap_ammo._set("--");
-        info.third_ammo._set("--"); //Alundaio
-        info.total_ammo = "--";
-    }
-    else
-    {
-        //Alundaio: Added third ammo type and cleanup
-        info.fmj_ammo._set("");
-        info.ap_ammo._set("");
-        info.third_ammo._set("");
-
-        if (at_size >= 1)
-        {
-            const int fmj = m_bGrenadeMode ? GetAmmoCount2(0) : GetAmmoCount(0);
-            xr_sprintf(int_str, "%d", fmj);
-            info.fmj_ammo._set(int_str);
-        }
-        if (at_size >= 2)
-        {
-            const int ap = m_bGrenadeMode ? GetAmmoCount2(1) : GetAmmoCount(1);
-            xr_sprintf(int_str, "%d", ap);
-            info.ap_ammo._set(int_str);
-        }
-        if (at_size >= 3)
-        {
-            const int third = m_bGrenadeMode ? GetAmmoCount2(2) : GetAmmoCount(2);
-            xr_sprintf(int_str, "%d", third);
-            info.third_ammo._set(int_str);
-        }
-
-        const int ac = GetSuitableAmmoTotal();
-        xr_sprintf(int_str, "%d", ac - ae);
-        info.total_ammo = int_str;
-        //-Alundaio
-    }
-
-    if (ae != 0 && m_magazine.size() != 0)
-    {
-        info.icon = m_ammoTypes[m_magazine.back().m_LocalAmmoType];
-        info.name = item_defs()[info.icon].name_short();
-    }
-    else
-    {
-        info.icon = m_ammoTypes[m_ammoType];
-        info.name = item_defs()[info.icon].name_short();
-    }
-
-    if (!IsGrenadeLauncherAttached())
-    {
-        info.grenade = "";
-        return false;
-    }
-
-    int total2 = m_bGrenadeMode ? GetAmmoCount(0) : GetAmmoCount2(0);
-    if (unlimited_ammo())
-        xr_sprintf(int_str, "--");
-    else
-    {
-        if (total2)
-            xr_sprintf(int_str, "%d", total2);
-        else
-            xr_sprintf(int_str, "X");
-    }
-    info.grenade = int_str;
-
-    return true;
-}
-
-int CWeaponMagazinedWGrenade::GetAmmoCount2(u8 ammo2_type) const
-{
-    VERIFY(m_pInventory);
-    R_ASSERT(ammo2_type < m_ammoTypes2.size());
-
-    return GetAmmoCount_forType(m_ammoTypes2[ammo2_type]);
+    if (IsGrenadeLauncherAttached())
+        brief.grenades = CarriedOf(m_bGrenadeMode ? m_ammoTypes : m_ammoTypes2)[0];
+    return brief;
 }

@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "Random.hpp"
 #include "alife_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "Common/object_interfaces.h"
@@ -66,7 +65,6 @@ protected:
     CALifeGroupRegistry* m_groups;
     CALifeRegistryContainer* m_registry_container;
     inventory::upgrade::Manager* m_upgrade_manager;
-    CRandom32 m_random;
     bool m_initialized;
     shared_str* m_server_command_line;
     bool m_can_register_objects;
@@ -105,7 +103,6 @@ public:
     const CALifeStoryRegistry& story_objects() const;
     const CALifeSmartTerrainRegistry& smart_terrains() const;
     const CALifeGroupRegistry& groups() const;
-    CRandom32& random();
     xrServer& server() const;
     const CALifeTimeManager& time_manager() const;
     shared_str* server_command_line() const;

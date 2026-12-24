@@ -1,0 +1,12 @@
+; A short sound goes round without a gap or a click: played from memory by the mixer itself.
+[scene]
+seconds = 4.5
+[sound]
+file   = noise
+looped = on
+stop   = 4.2
+[expect]
+level.first = 0.5, 1.5, front left, -26.5, -25.3
+level.seam  = 1.99, 2.01, front left, -28, -24
+level.later = 2.5, 3.5, front left, -26.5, -25.3
+level.end   = 4.3, 4.5, all, -120, -90

@@ -10,6 +10,7 @@
 
 #pragma once
 #include "CustomZone.h"
+#include "xrEngine/env/WindSources.h"
 #include "ai/monsters/telekinesis.h"
 
 class CBaseGraviZone : public CCustomZone
@@ -40,6 +41,9 @@ public:
     virtual float BlowoutRadiusPercent(CPhysicsShellHolder* /*GO*/) { return m_fBlowoutRadiusPercent; }
 protected:
     virtual CTelekinesis& Telekinesis() = 0;
+    // How the zone moves the air until it bursts.
+    virtual env::WindSource::Shape AirShape() const { return env::WindSource::Shape::pull; }
+    void MoveAir();
 
 protected:
     //сила импульса втягивания в зону (для веса 100 кг)

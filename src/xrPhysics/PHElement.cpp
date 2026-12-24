@@ -5,6 +5,7 @@
 #include "PHFracture.h"
 #include "PHContactBodyEffector.h"
 #include "MathUtils.h"
+#include "xrCore/Threading/ScopeLock.hpp"
 #include "matrix_utils.h"
 #include "IPhysicsShellHolder.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -369,10 +370,11 @@ void CPHElement::ApplyWind()
     const env::WindFrame& air = env::frame().wind;
     const Fvector pos = cast_fv(dBodyGetPosition(m_body));
     const float now = Device.fTimeGlobal;
-    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f)
+    // The front of a blast passes in a tenth of a second: near a local source the air is asked at every step.
+    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f || air.sources.Reaches(pos))
     {
         m_wind_stamp = now;
-        const float exposure = air.Exposure(pos);
+        const float exposure = env::frame().WindExposure(pos);
         if (exposure > 0.f)
         {
             m_wind_ms = air.At(pos, 0.5f);
@@ -927,6 +929,9 @@ void CPHElement::BonesCallBack(CBoneInstance* B)
 
     if (m_flags.test(flActivating))
     {
+        // Skeletons are posed side by side, and the world their bodies are placed in is one.
+        static Lock placing;
+        ScopeLock lock(&placing);
         ActivatingPos(B->mTransform);
         B->set_callback_overwrite(TRUE);
     }

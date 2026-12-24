@@ -1,5 +1,6 @@
 #pragma once
 #include "ai_monster_defs.h"
+#include "monster_beliefs.h"
 
 class CBaseMonster;
 
@@ -10,11 +11,11 @@ class CMonsterEnemyManager
     const CEntityAlive* enemy{};
     const CEntityAlive* prev_enemy{};
 
-    Fvector position;
+    // The last word of the enemy and, for a mutant that goes by what it knows, where that word leads now.
+    Perception::Belief m_belief;
+    Fvector m_place{};
+    u32 m_place_vertex{};
     Fvector prev_enemy_position;
-
-    u32 vertex{};
-    u32 time_last_seen{};
 
     Flags16 flags;
     bool forced{};
@@ -44,11 +45,18 @@ public:
 
     [[nodiscard]] EDangerType get_danger_type() const { return danger_type; }
 
-    [[nodiscard]] const Fvector& get_enemy_position() const { return position; }
+    // Where the monster takes the enemy to be now: whatever goes for him goes there. What touches him asks him.
+    [[nodiscard]] Fvector known_position() const;
+    [[nodiscard]] u32 known_vertex() const;
+    // What the monster tells its kin of the enemy.
+    [[nodiscard]] Perception::Estimate word() const;
 
-    [[nodiscard]] u32 get_enemy_vertex() const { return vertex; }
+    // Where he was at the last word of him; the vertex is none when he was only heard.
+    [[nodiscard]] const Fvector& get_enemy_position() const { return m_belief.e.pos; }
 
-    [[nodiscard]] TTime get_enemy_time_last_seen() const { return time_last_seen; }
+    [[nodiscard]] u32 get_enemy_vertex() const { return m_belief.e.vertex; }
+
+    [[nodiscard]] TTime get_enemy_time_last_seen() const { return m_belief.e.t_observed; }
 
     [[nodiscard]] Flags16& get_flags() { return flags; }
 
@@ -63,7 +71,6 @@ public:
     // вернуть количество врагов
     [[nodiscard]] size_t get_enemies_count() const;
 
-    void add_enemy(const CEntityAlive*);
     [[nodiscard]] bool is_faced(const CEntityAlive* object0, const CEntityAlive* object1);
 
     [[nodiscard]] bool is_enemy(const CEntityAlive* obj) const;
@@ -83,5 +90,9 @@ public:
     void script_enemy();
     void script_enemy(const CEntityAlive& enemy);
 
-    void remove_links(IGameObject* O);
+    void remove_links(const IGameObject* O);
+
+private:
+    void recall();
+    void foresee();
 };

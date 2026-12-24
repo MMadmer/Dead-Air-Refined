@@ -44,7 +44,6 @@
 #include "stalker_animation_manager.h"
 #include "hit_memory_manager.h"
 #include "level_path_manager.h"
-#include "ai_trace.h"
 
 const float TEMP_DANGER_DISTANCE = 5.f;
 const u32 TEMP_DANGER_INTERVAL = 120000;
@@ -576,7 +575,6 @@ void CStalkerActionTakeCover::execute()
 
 CStalkerActionLookOut::CStalkerActionLookOut(CAI_Stalker* object, LPCSTR action_name) : inherited(object, action_name)
 {
-    m_crouch_look_out_random.seed(AiTrace::seed());
     m_last_change_time = 0;
 }
 
@@ -589,7 +587,7 @@ void CStalkerActionLookOut::initialize()
         m_storage->set_property(eWorldPropertyUseCrouchToLookOut, crouch);
     else if (Device.dwTimeGlobal >= m_last_change_time + CROUCH_LOOK_OUT_DELTA)
     {
-        m_storage->set_property(eWorldPropertyUseCrouchToLookOut, !!m_crouch_look_out_random.random(2));
+        m_storage->set_property(eWorldPropertyUseCrouchToLookOut, !!Random.randI(2));
         m_last_change_time = Device.dwTimeGlobal;
     }
 
@@ -725,7 +723,7 @@ void CStalkerActionHoldPosition::initialize()
 
     aim_ready();
 
-    set_inertia_time(DaAi::Tactics::hold_time_ms(object(), 1000 + ::Random32.random(2000)));
+    set_inertia_time(DaAi::Tactics::hold_time_ms(object(), 1000 + Random.randI(2000)));
     object().brain().affect_cover(true);
 }
 

@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <mutex>
-#include <random>
 
 namespace XMS
 {
@@ -27,7 +26,6 @@ string_path s_file{};
 // The lists, the one that played last first: the file keeps the newest ones, so the lists of modules long gone drop out.
 constexpr size_t places_max = 64;
 xr_vector<std::pair<xr_string, Place>> s_places;
-std::minstd_rand s_random;
 
 // A list's place, moved to the front.
 Place& place_of(const xr_string& key)
@@ -51,7 +49,6 @@ Place& place_of(const xr_string& key)
 void read_places()
 {
     s_read = true;
-    s_random.seed(GetTickCount() ^ u32(size_t(&s_places)));
     FS.update_path(s_file, "$app_data_root$", "xms_music_order.txt");
     FILE* f = fopen(s_file, "rb");
     if (!f)
@@ -85,24 +82,18 @@ void read_places()
     }
 }
 
-// Written whole after every pick: a handful of lines, once a track.
+// After every pick: a handful of lines, once a track.
 void write_places()
 {
-    string_path temp;
-    xr_sprintf(temp, "%s.new", s_file);
-    FILE* f = fopen(temp, "wb");
-    if (!f)
-        return;
+    std::string text;
     for (const auto& [key, p] : s_places)
     {
-        fprintf(f, "%s|%s", key.c_str(), p.last.c_str());
+        text.append(key).append("|").append(p.last);
         for (const xr_string& name : p.played)
-            fprintf(f, "|%s", name.c_str());
-        fputc('\n', f);
+            text.append("|").append(name);
+        text += '\n';
     }
-    const bool written = 0 == fclose(f);
-    if (!written || !MoveFileExA(temp, s_file, MOVEFILE_REPLACE_EXISTING))
-        DeleteFileA(temp);
+    (void)Platform::replace_file(s_file, Platform::bytes_of(text), false);
 }
 
 bool plain(const xr_string& name) { return !name.empty() && name.find_first_of("|\r\n") == xr_string::npos; }
@@ -174,7 +165,7 @@ size_t NextInOrder(pcstr key, const xr_vector<OrderTrack>& tracks, bool in_order
         float total = 0.f;
         for (size_t i = 0; i < tracks.size(); ++i)
             total += open(i) ? tracks[i].weight : 0.f;
-        float roll = std::uniform_real_distribution<float>(0.f, total)(s_random);
+        float roll = Random.randF(total);
         for (size_t i = 0; i < tracks.size(); ++i)
         {
             if (!open(i))

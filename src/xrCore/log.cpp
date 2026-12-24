@@ -51,7 +51,7 @@ void AddOne(pcstr split)
 
     if (LogWriter)
     {
-        LogWriter->w_printf("%s\r\n", split);
+        LogWriter->w_string(split);
 
         if (ForceFlushLog)
             FlushLog();

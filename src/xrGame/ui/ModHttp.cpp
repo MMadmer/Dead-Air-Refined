@@ -6,7 +6,6 @@
 
 #include "xrCore/ProductVersion.h"
 
-#include <array>
 #include <vector>
 
 #pragma comment(lib, "winhttp.lib")
@@ -38,7 +37,7 @@ ModHttp::Request::~Request()
         WinHttpCloseHandle(m_connection);
 }
 
-bool ModHttp::Request::Send(Session& session, const std::wstring& url, u64 rangeBegin, u64 rangeEnd, xr_string& error,
+bool ModHttp::Request::Send(Session& session, const std::wstring& url, xr_string& error,
     const wchar_t* method, const std::wstring& headers, std::string_view body)
 {
     const HINTERNET handle = session.Handle();
@@ -67,12 +66,6 @@ bool ModHttp::Request::Send(Session& session, const std::wstring& url, u64 range
         error = "could not connect";
         return false;
     }
-    if (rangeEnd)
-    {
-        const std::wstring range =
-            L"Range: bytes=" + std::to_wstring(rangeBegin) + L"-" + std::to_wstring(rangeEnd - 1) + L"\r\n";
-        WinHttpAddRequestHeaders(m_request, range.c_str(), static_cast<DWORD>(range.size()), WINHTTP_ADDREQ_FLAG_ADD);
-    }
     if (!headers.empty())
         WinHttpAddRequestHeaders(m_request, headers.c_str(), static_cast<DWORD>(headers.size()), WINHTTP_ADDREQ_FLAG_ADD);
 
@@ -93,29 +86,6 @@ bool ModHttp::Request::Send(Session& session, const std::wstring& url, u64 range
 bool ModHttp::Request::Read(void* buffer, DWORD capacity, DWORD& received)
 {
     return WinHttpReadData(m_request, buffer, capacity, &received) != FALSE;
-}
-
-bool ModHttp::Request::RangeStart(u64& start) const
-{
-    std::array<wchar_t, 128> value{};
-    DWORD size = sizeof(value);
-    if (!WinHttpQueryHeaders(m_request, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_HEADER_NAME_BY_INDEX, value.data(), &size,
-            WINHTTP_NO_HEADER_INDEX))
-        return false;
-    const std::wstring_view header(value.data());
-    const size_t space = header.find(L' ');
-    if (space == std::wstring_view::npos)
-        return false;
-    start = wcstoull(header.data() + space + 1, nullptr, 10);
-    return true;
-}
-
-std::wstring ModHttp::Request::FinalUrl() const
-{
-    std::array<wchar_t, 4096> value{};
-    DWORD size = sizeof(value);
-    return WinHttpQueryOption(m_request, WINHTTP_OPTION_URL, value.data(), &size) ? std::wstring(value.data()) :
-                                                                                     std::wstring();
 }
 
 namespace
@@ -149,7 +119,7 @@ ModHttp::Fetch ModHttp::FetchText(Session& session, const std::wstring& url, siz
     xr_string& error, const std::atomic_bool* stop, const std::wstring& headers)
 {
     Request request;
-    if (!request.Send(session, url, 0, 0, error, L"GET", headers))
+    if (!request.Send(session, url, error, L"GET", headers))
         return Fetch::Failed;
     if (request.Status() == HTTP_STATUS_NOT_FOUND)
         return Fetch::NotFound;
@@ -165,7 +135,7 @@ bool ModHttp::Exchange(Session& session, const wchar_t* method, const std::wstri
     std::string_view body, size_t limit, xr_string& response, DWORD& status, xr_string& error)
 {
     Request request;
-    if (!request.Send(session, url, 0, 0, error, method, headers, body))
+    if (!request.Send(session, url, error, method, headers, body))
         return false;
     status = request.Status();
     return read_body(request, limit, response, error, nullptr);

@@ -68,7 +68,7 @@ void CSE_ALifeGroupAbstract::switch_offline()
             tpGroup->o_Position = tpGroupMember->o_Position;
             u32 dwNodeID = tpGroup->m_tNodeID;
             // The node id indexes the cross table, the result indexes the game graph, and an
-            // edgeless vertex would make randI(0, 0) and dereference begin() - each step checked.
+            // edgeless vertex would make an empty draw and dereference begin() - each step checked.
             if (ai().get_cross_table() && dwNodeID < ai().cross_table().header().level_vertex_count())
             {
                 tpGroup->m_tGraphID = ai().cross_table().vertex(dwNodeID).game_vertex_id();
@@ -81,7 +81,7 @@ void CSE_ALifeGroupAbstract::switch_offline()
                     {
                         CGameGraph::const_iterator i, e;
                         ai().game_graph().begin(tpGroup->m_tGraphID, i, e);
-                        tpGroup->m_tPrevGraphID = (*(i + object->randI(0, wNeighbourCount))).vertex_id();
+                        tpGroup->m_tPrevGraphID = (*(i + Random.randI(wNeighbourCount))).vertex_id();
                     }
                 }
             }

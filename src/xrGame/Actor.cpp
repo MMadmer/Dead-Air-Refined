@@ -65,6 +65,7 @@
 #include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
+#include "hazard_sense.h"
 #include "ui/UIDamageIndicator.h"
 #include "da_snow_deformers.h"
 #include "da_ice_game.h"
@@ -133,6 +134,8 @@ int psActorSleepTime = 1;
 
 CActor::CActor() : CEntityAlive()
 {
+    m_hazards = std::make_unique<HazardSense>();
+
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
 
@@ -834,10 +837,9 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 ele
         D.getHP(yaw, pitch);
         IRenderVisual* pV = Visual();
         IKinematicsAnimated* tpKinematics = smart_cast<IKinematicsAnimated*>(pV);
-        IKinematics* pK = smart_cast<IKinematics*>(pV);
         VERIFY(tpKinematics);
 #pragma todo("Dima to Dima : forward-back bone impulse direction has been determined incorrectly!")
-        MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(pK->LL_GetBoneInstance(element).get_param(1) +
+        MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(HitMotion(element) +
             (angle_difference(r_model_yaw + r_model_yaw_delta, yaw) <= PI_DIV_2 ? 0 : 1))];
         float power_factor = perc / 100.f;
         clamp(power_factor, 0.f, 1.f);
@@ -1284,7 +1286,7 @@ void CActor::UpdateCL()
         // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
         if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
         {
-            const float exposure = air.Exposure(Position());
+            const float exposure = env::frame().WindExposure(Position());
             if (exposure > 0.f)
             {
                 Fvector wind_v = air.At(Position(), 1.2f);
@@ -1357,6 +1359,9 @@ void CActor::UpdateCL()
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
     Device.OnCameraUpdated();
+
+    if (g_Alive() && Level().CurrentViewEntity() == this)
+        m_hazards->Update(*this);
 
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
     {
@@ -1880,9 +1885,9 @@ void CActor::StartFallRoll(bool debug)
     if (m_fall_roll_snd._handle())
         m_fall_roll_snd.play(this, sm_2D);
     if (debug)
-        Msg("- fall roll: sound '%s' handle %s, %u bytes, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
-            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->bytes_total() : 0u,
-            m_fall_roll_snd._handle() ? m_fall_roll_snd._handle()->length_sec() : 0.f, m_fall_roll_snd._feedback() ? "yes" : "no");
+        Msg("- fall roll: sound '%s' handle %s, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
+            m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
+            m_fall_roll_snd._feedback() ? "yes" : "no");
 }
 
 void CActor::UpdateFallRoll(float dt)

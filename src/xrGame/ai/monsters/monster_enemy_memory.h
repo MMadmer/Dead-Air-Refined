@@ -1,36 +1,37 @@
 #pragma once
 
-#include "ai_monster_defs.h"
+#include "monster_beliefs.h"
 
 class CBaseMonster;
+class IGameObject;
 
+// The enemies a mutant knows of: a view of its beliefs that says who of them matters most.
 class CMonsterEnemyMemory
 {
-    CBaseMonster* monster;
-    TTime time_memory;
-
-    ENEMIES_MAP m_objects;
+    CBaseMonster* monster{};
+    u32 m_lifetime_ms{};
+    Perception::Beliefs m_beliefs;
 
 public:
-    CMonsterEnemyMemory();
-    ~CMonsterEnemyMemory();
-
-    void init_external(CBaseMonster* M, TTime mem_time);
+    void init_external(CBaseMonster* M, u32 lifetime_ms);
+    // Takes in what the senses tell now and forgets who is no enemy any more.
     void update();
 
-    // -----------------------------------------------------
-    const CEntityAlive* get_enemy();
-    SMonsterEnemy get_enemy_info();
-    u32 get_enemies_count() { return m_objects.size(); }
-    const ENEMIES_MAP& get_memory() { return m_objects; }
-    void clear() { m_objects.clear(); }
-    void remove_links(IGameObject* O);
+    // The most dangerous of the enemies, one at home before any other.
+    [[nodiscard]] const Perception::Belief* best() const;
+    [[nodiscard]] const Perception::Belief* belief(u16 id) const { return m_beliefs.find(id); }
+    [[nodiscard]] const Perception::Beliefs& beliefs() const { return m_beliefs; }
+    // Where the monster takes the creature to be.
+    [[nodiscard]] Fvector place(const CEntityAlive& enemy) const;
+    [[nodiscard]] u32 count() const { return u32(m_beliefs.size()); }
 
-    void add_enemy(const CEntityAlive* enemy);
-    void add_enemy(const CEntityAlive* enemy, const Fvector& pos, u32 vertex, u32 time);
+    // A word of a creature: whether it is an enemy the next update tells.
+    void learn(const CEntityAlive& enemy, Perception::Source source);
+    void learn(const CEntityAlive& enemy, Perception::Estimate estimate);
+
+    void clear() { m_beliefs.clear(); }
+    void remove_links(const IGameObject* object);
 
 private:
-    void remove_non_actual();
-
-    ENEMIES_MAP_IT find_best_enemy();
+    [[nodiscard]] float danger(const Perception::Belief& belief) const;
 };

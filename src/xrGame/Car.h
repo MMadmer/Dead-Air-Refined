@@ -600,7 +600,7 @@ public:
     void OnEvent(NET_Packet& P, u16 type) override;
     void OnAfterExplosion() override;
     void OnBeforeExplosion() override;
-    void GetRayExplosionSourcePos(Fvector& pos) override;
+    combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }
     void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override{};
     void ResetScriptData(void* P = nullptr) override;
 

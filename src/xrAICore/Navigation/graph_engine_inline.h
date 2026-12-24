@@ -43,8 +43,6 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
     if (!vertices_valid)
         return false;
 
-    START_PROFILE("graph_engine")
-    START_PROFILE("graph_engine/search")
     PathTimer.Begin();
     using CPathManagerGeneric =
         CPathManager<_Graph, CAlgorithm::CDataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
@@ -54,16 +52,12 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
         [&] { return algorithm().find(path_manager); });
     PathTimer.End();
     return successfull;
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 template <typename _Graph, typename _Parameters>
 inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_node, const _index_type& dest_node,
     xr_vector<_index_type>* node_path, _Parameters& parameters)
 {
-    START_PROFILE("graph_engine")
-    START_PROFILE("graph_engine/search")
     PathTimer.Begin();
     using CPathManagerGeneric =
         CPathManager<_Graph, CAlgorithm::CDataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
@@ -73,23 +67,17 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
         [&] { return algorithm().find(path_manager); });
     PathTimer.End();
     return successfull;
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 template <typename _Graph, typename _Parameters, typename _PathManager>
 inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_node, const _index_type& dest_node,
     xr_vector<_index_type>* node_path, const _Parameters& parameters, _PathManager& path_manager)
 {
-    START_PROFILE("graph_engine")
-    START_PROFILE("graph_engine/search")
     PathTimer.Begin();
     path_manager.setup(&graph, &algorithm().data_storage(), node_path, start_node, dest_node, parameters);
     bool successfull = algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 template <typename T1, typename T2, typename T3, typename T4, typename T5, bool T6, typename T7, typename T8,
@@ -98,8 +86,6 @@ inline bool CGraphEngine::search(const CProblemSolver<T1, T2, T3, T4, T5, T6, T7
     const _solver_index_type& start_node, const _solver_index_type& dest_node, xr_vector<_solver_edge_type>* node_path,
     const _Parameters& parameters)
 {
-    START_PROFILE("graph_engine")
-    START_PROFILE("graph_engine/problem_solver")
     PathTimer.Begin();
     using CSProblemSolver = CProblemSolver<T1, T2, T3, T4, T5, T6, T7, T8>;
     using CSolverPathManager = CPathManager<CSProblemSolver, CSolverAlgorithm::CDataStorage, _Parameters,
@@ -109,16 +95,12 @@ inline bool CGraphEngine::search(const CProblemSolver<T1, T2, T3, T4, T5, T6, T7
     bool successfull = solver_algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
-    STOP_PROFILE
-    STOP_PROFILE
 }
 
 template <typename _Graph, typename _Parameters>
 inline bool CGraphEngine::search(const _Graph& graph, const shared_str& start_node, const shared_str& dest_node,
     xr_vector<shared_str>* node_path, _Parameters& parameters)
 {
-    START_PROFILE("graph_engine")
-    START_PROFILE("graph_engine/search")
     PathTimer.Begin();
     using CPathManagerGeneric =
         CPathManager<_Graph, CStringAlgorithm::CDataStorage, _Parameters, float, shared_str, u32>;
@@ -127,6 +109,4 @@ inline bool CGraphEngine::search(const _Graph& graph, const shared_str& start_no
     bool successfull = string_algorithm().find(path_manager);
     PathTimer.End();
     return successfull;
-    STOP_PROFILE
-    STOP_PROFILE
 }

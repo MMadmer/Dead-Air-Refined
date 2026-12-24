@@ -15,15 +15,17 @@ class CSoundCollectionStorage
 public:
     using CSoundCollectionParams = CSoundPlayer::CSoundCollectionParams;
     using CSoundCollection = CSoundPlayer::CSoundCollection;
-    using SOUND_COLLECTION_PAIR = std::pair<CSoundCollectionParams, CSoundCollection*>;
-    using OBJECTS = xr_vector<SOUND_COLLECTION_PAIR>;
 
 private:
-    OBJECTS m_objects;
+    struct Hash
+    {
+        size_t operator()(const CSoundCollectionParams& params) const;
+    };
+
+    xr_unordered_map<CSoundCollectionParams, xr_unique_ptr<CSoundCollection>, Hash> m_objects;
 
 public:
-    virtual ~CSoundCollectionStorage();
-    const SOUND_COLLECTION_PAIR& object(const CSoundCollectionParams& params);
+    CSoundCollection& object(const CSoundCollectionParams& params);
 };
 
 extern CSoundCollectionStorage* g_sound_collection_storage;

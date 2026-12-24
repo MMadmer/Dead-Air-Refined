@@ -659,10 +659,3 @@ void CMissile::ExitContactCallback(bool& do_collide, SPHContact& contact)
     if (contact.other.shape && static_cast<CPhysicsShellHolder*>(contact.own.callback_data) == contact.other.holder)
         do_collide = false;
 }
-
-bool CMissile::GetBriefInfo(II_BriefInfo& info)
-{
-    info.clear();
-    info.name = m_def->name_short();
-    return true;
-}

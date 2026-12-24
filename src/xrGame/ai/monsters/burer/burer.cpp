@@ -328,21 +328,7 @@ void CBurer::UpdateGraviObject()
         if ((l_rq.O == enemy) && (l_rq.range < trace_dist))
         {
             // check for visibility
-            bool b_enemy_visible = false;
-            xr_vector<IGameObject*> visible_objects;
-            feel_vision_get(visible_objects);
-
-            // find object
-            for (u32 i = 0; i < visible_objects.size(); i++)
-            {
-                if (visible_objects[i] == enemy)
-                {
-                    b_enemy_visible = true;
-                    break;
-                }
-            }
-
-            if (b_enemy_visible)
+            if (eye().sees(enemy))
             {
                 Fvector impulse_dir;
 
@@ -510,7 +496,7 @@ void CBurer::face_enemy()
     {
         return;
     }
-    Fvector const enemy_pos = EnemyMan.get_enemy()->Position();
+    Fvector const enemy_pos = EnemyMan.known_position();
     Fvector const self_pos = Position();
     Fvector const self2enemy = enemy_pos - self_pos;
     bool const good_aiming = angle_between_vectors(self2enemy, Direction()) < deg2rad(20.f);
