@@ -10,13 +10,13 @@
 #include <atomic>
 
 #include "da_vrs.h"
+#include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render
 {
-IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
 // The scene depth under its own name: rt_Render_Depth is the base depth or the MSAA/upscale one.
 static constexpr pcstr da_vrs_depth_name = "$user$vrs_depth";
@@ -110,14 +110,6 @@ constexpr float vrs_k_jump[2] = {0.08f, 0.20f};
 
 // gvk::ShadingRate values in the order of the stats bins (da_vrs_rate.cs).
 constexpr const char* vrs_bin_names[7] = {"1x1", "1x2", "2x1", "2x2", "2x4", "4x2", "4x4"};
-
-bool da_vrs_shader_exists(pcstr name)
-{
-    IReader* file = open_shader(name);
-    const bool exists = !!file;
-    FS.r_close(file);
-    return exists;
-}
 
 DaVrsTargets* da_vrs_state()
 {
@@ -247,7 +239,7 @@ void da_vrs_targets_create(CRenderTarget& target)
         reason = "MSAA";
     else if (!target.rt_Render_Depth || !target.rt_Render_Depth->pSurface)
         reason = "no scene depth";
-    else if (!da_vrs_shader_exists("da_vrs_luma.cs") || !da_vrs_shader_exists("da_vrs_rate.cs"))
+    else if (!shader_file_exists("da_vrs_luma.cs") || !shader_file_exists("da_vrs_rate.cs"))
         reason = "shaders missing";
     if (reason)
     {
@@ -310,7 +302,7 @@ void da_vrs_targets_create(CRenderTarget& target)
         s->s_rate.create(&b_rate, "r2" DELIMITER "da_vrs_rate");
         ok = s->s_luma && s->s_luma_upscaled && s->s_rate && s->s_luma->E[0] && s->s_luma_upscaled->E[0] &&
             s->s_rate->E[0];
-        if (ok && da_vrs_shader_exists("da_vrs_debug.s") && da_vrs_shader_exists("da_vrs_debug.ps"))
+        if (ok && shader_file_exists("da_vrs_debug.s") && shader_file_exists("da_vrs_debug.ps"))
         {
             s->s_debug.create("da_vrs_debug");
             s->g_quad.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);

@@ -234,7 +234,7 @@ measured with is in `VULKAN_RENDERER.md` (sections 5 and 7).
 GPU-driven trees, mesh-shader grass, variable rate shading and ray tracing came with DirectX 12 in 1.5.0 and run
 on Vulkan since 1.7.0; designs, the 1.5.0 test phase and its measurements are in
 `docs\dead-air\render-features\` (`gpudriven.md`, `mesh.md`, `vrs.md`, `raytracing.md`), the Vulkan side in
-`VULKAN_RENDERER.md` (section 8 for ray tracing). Async compute (`render-features/async.md`) has no Vulkan path.
+`VULKAN_RENDERER.md` (section 8 for ray tracing).
 Parity is judged with the calibrated "equal" of `tools\qa\Compare-Frames.py` (99.9 % of static pixels within
 2/255, no cluster over 16 px beyond the noise floor).
 

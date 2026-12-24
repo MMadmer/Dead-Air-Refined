@@ -348,7 +348,6 @@ versions and compatibility pins are recorded in
 - [`raytracing.md`](docs/dead-air/render-features/raytracing.md) — ray tracing.
 - [`gpudriven.md`](docs/dead-air/render-features/gpudriven.md) — vegetation driven by the graphics card.
 - [`mesh.md`](docs/dead-air/render-features/mesh.md) — mesh-shader grass.
-- [`async.md`](docs/dead-air/render-features/async.md) — asynchronous compute.
 - [`vrs.md`](docs/dead-air/render-features/vrs.md) — variable rate shading.
 - [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.
 - [`LIGHT_VOLUMES.md`](docs/dead-air/LIGHT_VOLUMES.md) — local lamps and their shadows.

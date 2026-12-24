@@ -24,10 +24,8 @@ uniform float4 da_cloud_prev_d;
 // The march target: xy = its size in texels, zw = 1 / size.
 uniform float4 da_cloud_target;
 
-// The early-out: the march runs after the G-buffer, so it can skip the
-// texels the composite never shows.
-// da_cloud_early.x = 1 (da_clouds_hist.h): s_cloud_depth holds this frame's G-buffer depth.
-Texture2D s_cloud_depth; // the scene depth, render size ($user$cloud_depth)
+// The early-out: the march runs after the G-buffer, so it can skip the texels the composite never shows (s_depth_copy,
+// da_depth.h).
 
 // Geometry in front of the far plane over the texel's whole 2x2 footprint and a one-pixel border
 // (the full-res block from 2 pix - 1 to 2 pix + 2). The composite draws on sky pixels only, and no
@@ -36,10 +34,10 @@ bool da_clouds_hidden(uint2 pix)
 {
 	// Four gathers of 2x2 over the 4x4 block; clamp addressing repeats the screen's rim.
 	const float2 uv = (float2(pix) * 2.0f) * pos_decompression_params2.zw;
-	const float4 d0 = s_cloud_depth.GatherRed(smp_nofilter, uv, int2(0, 0));
-	const float4 d1 = s_cloud_depth.GatherRed(smp_nofilter, uv, int2(2, 0));
-	const float4 d2 = s_cloud_depth.GatherRed(smp_nofilter, uv, int2(0, 2));
-	const float4 d3 = s_cloud_depth.GatherRed(smp_nofilter, uv, int2(2, 2));
+	const float4 d0 = s_depth_copy.GatherRed(smp_nofilter, uv, int2(0, 0));
+	const float4 d1 = s_depth_copy.GatherRed(smp_nofilter, uv, int2(2, 0));
+	const float4 d2 = s_depth_copy.GatherRed(smp_nofilter, uv, int2(0, 2));
+	const float4 d3 = s_depth_copy.GatherRed(smp_nofilter, uv, int2(2, 2));
 	return all(max(max(d0, d1), max(d2, d3)) < 1.0f);
 }
 
@@ -47,8 +45,8 @@ float4 da_clouds_march_pixel(uint2 pix)
 {
 	const float2 tc = (float2(pix) + 0.5f) * da_cloud_target.zw;
 	const float2 pos2d = float2(pix) + 0.5f;
-	// Nested: && does not short-circuit here, and the gathers must not run with the early-out off.
-	[branch] if (da_cloud_early.x > 0.5f)
+	// Under an odd render size a texel's footprint is no whole block of pixels, and every texel is marched.
+	[branch] if (all(da_cloud_target.xy * 2.0f == pos_decompression_params2.xy))
 	{
 		[branch] if (da_clouds_hidden(pix))
 			return float4(0.0f, 0.0f, 0.0f, DA_CLOUDS_HIDDEN);

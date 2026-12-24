@@ -6,7 +6,6 @@
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "da_async.h"
 #include "da_vrs.h"
 #include "da_rt.h"
 
@@ -150,18 +149,10 @@ void CRenderTarget::phase_combine()
         t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
     }
 
-    // The compute jobs of this frame end here: the ripple step they made is published, and the
-    // GTAO job's result is what the AO slot below finds.
-    da_async_join(RCache);
-
-    // The AO slot: ray traced AO, else GTAO already done as a job, else today's techniques.
+    // The AO slot: ray traced AO, else the screen's.
     GpuTimers.Begin(CGpuTimers::CombineAO);
     const bool rt_ao = da_rt_ao_pass(RCache);
-    // The job's GTAO left its filtered AO for the temporal pass, as the inline one does.
-    const bool async_ao = !rt_ao && da_async_ao_done();
-    if (async_ao)
-        phase_gtao_temporal(RCache);
-    if (!rt_ao && !async_ao)
+    if (!rt_ao)
     {
         if (ps_r_ssao_mode == ssao_mode_gtao && s_gtao)
         {

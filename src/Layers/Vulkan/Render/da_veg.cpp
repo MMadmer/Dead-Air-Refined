@@ -33,7 +33,6 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Common/LevelStructure.hpp"
 #include "xrCommon/xr_hash_map.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -1425,7 +1424,7 @@ constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d", "da\\shrub_leaf_n", "da\\
 bool shaders_present()
 {
     for (pcstr file : kShaderFiles)
-        if (!da_async_shader_exists(file))
+        if (!shader_file_exists(file))
             return false;
     for (pcstr file : kTextureFiles)
     {

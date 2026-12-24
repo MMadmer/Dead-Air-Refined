@@ -270,4 +270,9 @@ private:
         return false;
     }
 };
+
+// The shaders ship with the content, which may be older than the program: a missing file is fatal to compile, so a pass
+// that can stay off asks first.
+IReader* open_shader(pcstr shader);
+bool shader_file_exists(pcstr shader);
 } // namespace xray::render

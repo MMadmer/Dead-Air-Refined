@@ -6,7 +6,6 @@ namespace xray::render
 {
 class light;
 // The state of a feature lane behind one pointer, defined in the lane's own file so that this header does not change with the lane's work.
-struct DaAsyncTargets;
 struct DaVrsTargets;
 struct DaRtTargets;
 
@@ -491,26 +490,8 @@ public:
     // its depth - or the scene depth alone while an upscaler runs (the sizes differ then).
     void u_setrt_scene_base(CBackend& cmd_list);
 
-    // Async compute
-    // The compute versions of GTAO and the ripple step (async.md 3.4). false (the ripple: -1, else
-    // its step count) = the compute pass is not available here, the caller runs the pixel pass.
-    // verify = a r__async_verify stage runs: first the pixel pass (port) or this compute pass inline
-    // on the immediate context (schedule) from the same inputs, and the two results are compared
-    // (schedule: after the join).
-    bool phase_gtao_cs(CBackend& cmd_list, bool verify);
-    int phase_water_ripple_cs(CBackend& cmd_list, bool verify);
-    void phase_water_ripple_publish();
-    // GTAO is the AO technique of the frame (the test of phase_combine's AO slot).
-    bool gtao_is_frame_ao() const;
-    // One ripple step: the real-space pass as a pixel (compute = false) or a compute pass, then the
-    // spectral dispatches. A pixel step copies its result into the state as it always did; a
-    // compute step leaves it in scratch b for the next step and phase_water_ripple_publish.
-    void phase_water_ripple_step(CBackend& cmd_list, const struct DaRippleStep& step, int index, bool compute);
-    ref_shader s_gtao_cs;
-    ref_shader s_water_ripple_cs;
-    ref_shader s_async_compare;
-    bool m_ripple_publish{};
-    DaAsyncTargets* m_da_async{};
+    // One ripple step: the real-space pass, then the spectral dispatches.
+    void phase_water_ripple_step(CBackend& cmd_list, const struct DaRippleStep& step, int index);
     // Variable rate shading
     DaVrsTargets* m_da_vrs{};
     // Ray tracing

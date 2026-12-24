@@ -385,7 +385,7 @@ r4_wireframe	off	'on/off' or '1/0'
 r__aa	?	st_aa_off/st_aa_fxaa/st_aa_smaa/st_aa_taa
 r__actor_shadow	0	integer value in range [0,1]
 r__aref_quality	128	integer value in range [64,255]
-r__async_verify		(no arguments)
+r__async_verify		has no effect
 r__autolod	1	integer value in range [0,1]
 r__autolod_min_tris	400	integer value in range [64,65535]
 r__autolod_px	2.	float value in range [0.250,32.000]

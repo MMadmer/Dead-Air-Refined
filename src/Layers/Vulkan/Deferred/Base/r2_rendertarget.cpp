@@ -26,7 +26,6 @@
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
 #    include "Layers/Vulkan/Deferred/da_rt.h"
-#    include "Layers/Vulkan/Deferred/da_async.h"
 
 // Ripple-field resolution the preset picked (0 = the analytic ring path only): the target pair
 // is created at that size, so a preset change takes effect on renderer restart like the rest of
@@ -663,10 +662,8 @@ CRenderTarget::CRenderTarget()
 
     // GTAO's targets (below); ray traced AO writes into the same ones.
     const bool gtao_targets = (ps_r_ssao_mode == ssao_mode_gtao || da_rt_needs_ao_targets()) && !RImplementation.o.msaa;
-    // The async GTAO filter writes the final AO through a UAV: R16F with one, made before the blur
-    // branch below could make the target G16R16F without it.
     if (gtao_targets)
-        rt_ssao_temp.create(r2_RT_ssao_temp, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_R16F, 1, { CRT::CreateUAV });
+        rt_ssao_temp.create(r2_RT_ssao_temp, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_R16F);
 
     // HDAO/SSAO
     const bool ssao_blur_on = options.ssao_blur_on;
@@ -710,26 +707,15 @@ CRenderTarget::CRenderTarget()
 
         // x = linear view-z (the filter guide), y = raw AO. The donor packed the same
         // two halves into R32_UINT; our RT system has no uint formats and G16R16F
-        // stores identical values. The UAV is the async render pass's.
-        rt_gtao.create(r2_RT_gtao, gw, gh, gvk::FMT_G16R16F, 1, { CRT::CreateUAV });
-
-        // The blur path did not run, so the final-AO target may not exist yet.
-        if (!rt_ssao_temp)
-            rt_ssao_temp.create(r2_RT_ssao_temp, gw, gh, gvk::FMT_R16F);
+        // stores identical values.
+        rt_gtao.create(r2_RT_gtao, gw, gh, gvk::FMT_G16R16F);
         // The filter's output and the temporal pass's history (gtao_temporal.ps).
-        rt_gtao_cur.create(r2_RT_gtao_cur, gw, gh, gvk::FMT_R16F, 1, { CRT::CreateUAV });
+        rt_gtao_cur.create(r2_RT_gtao_cur, gw, gh, gvk::FMT_R16F);
         rt_gtao_hist[0].create(r2_RT_gtao_hist0, gw, gh, gvk::FMT_G16R16F);
         rt_gtao_hist[1].create(r2_RT_gtao_hist1, gw, gh, gvk::FMT_G16R16F);
 
         CBlender_gtao b_gtao;
         s_gtao.create(&b_gtao, "r2" DELIMITER "gtao");
-        // The same two passes as compute shaders, for the async path.
-        if (da_async_shader_exists("gtao_render.cs") && da_async_shader_exists("gtao_filter.cs"))
-        {
-            CBlender_gtao b_gtao_cs;
-            b_gtao_cs.compute = true;
-            s_gtao_cs.create(&b_gtao_cs, "r2" DELIMITER "gtao_cs");
-        }
     }
 
     // COMBINE
@@ -842,9 +828,6 @@ CRenderTarget::CRenderTarget()
             s_menu_display.create("da_menu_display");
     }
 
-    // The async lane's state: the depth alias of the march's early-out, the compute shaders.
-    da_async_targets_create(*this);
-
     //
     dwWidth[RCache.context_id] = Device.dwWidth;
     dwHeight[RCache.context_id] = Device.dwHeight;
@@ -852,7 +835,6 @@ CRenderTarget::CRenderTarget()
 
 CRenderTarget::~CRenderTarget()
 {
-    da_async_targets_destroy(*this);
     froxels_destroy();
     ssr_destroy();
     da_rt_targets_destroy(*this);

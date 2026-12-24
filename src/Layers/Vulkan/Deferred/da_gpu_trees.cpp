@@ -54,7 +54,6 @@ namespace xray::render
 extern float r_ssaDISCARD, r_ssaVEG_DISCARD, r_ssaLOD_A;
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
 extern float r_dtex_range;
-IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
 namespace
 {
@@ -345,14 +344,6 @@ u32 next_serial()
     if (!serial)
         serial = ++g_view_serial;
     return serial;
-}
-
-bool shader_file_exists(pcstr name)
-{
-    IReader* file = open_shader(name);
-    const bool exists = !!file;
-    FS.r_close(file);
-    return exists;
 }
 
 bool compute_ready(const ref_shader& shader)

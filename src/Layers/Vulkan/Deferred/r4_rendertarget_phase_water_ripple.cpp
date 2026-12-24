@@ -5,8 +5,6 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
-#include "da_async.h"
-
 // Declared before the render namespace opens, or the externs would name
 // xray::render::*::symbols that nothing defines. Both live in the engine (xr_ioc_cmd.cpp).
 // The resolution read here is the one the targets were ACTUALLY created at, published by
@@ -57,14 +55,25 @@ public:
     }
 };
 
+// One frame's ripple solve as the CPU prepared it.
+struct DaRippleStep
+{
+    int steps{}; // fixed 30 Hz steps this frame, 1-3
+    u32 texels{}; // across the window
+    float win{}; // metres across the window
+    float texel_m{};
+    float shift_u{}, shift_v{}; // the window's move since the last step, in uv (first step only)
+    float rain_p{}, rain_amp{}; // a texel's chance of a drop per step, and the crater's depth
+    float depth{}; // the water body's mean depth
+    float speed{}, edge{}; // the ring clock's speed and the absorbing rim, from the environment
+};
+
 // The sim's own state. File scope like the cloud map's window centre: it belongs to this pass
 // and to nothing else, and it is five values.
 static float g_ripple_acc = 0.f; // fixed-step accumulator
 static u32 g_ripple_step = 0; // steps since the level loaded; the rain hash's clock
 static float g_ripple_prev_x = 0.f; // the window centre the field currently holds
 static float g_ripple_prev_z = 0.f;
-static float g_ripple_held_x = 0.f; // the window centre before this frame's steps (a lost job)
-static float g_ripple_held_z = 0.f;
 static gvk::Texture2D* g_ripple_primed = nullptr; // the surface the clear below was applied to
 // A field nothing was fed into since its clear is flat, and a step of a flat field is that flat field: no step is taken
 // until a source runs. One left alone for ripple_settle seconds has run out through the window's rim and is cleared.
@@ -109,30 +118,7 @@ static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccess
     cmd_list.clear_CS_resources();
 }
 
-// The real-space half of a step as a compute pass (da_water_ripple.cs, the async path):
-// element 0 reads the published state (the frame's first step), element 1 the previous step's
-// output in scratch b - the compute path leaves the per-step copy out and publishes once.
-class CBlender_da_water_ripple_cs : public IBlender
-{
-public:
-    LPCSTR getComment() override { return "INTERNAL: the ripple field's real-space step, compute"; }
-    BOOL canBeDetailed() override { return FALSE; }
-    BOOL canBeLMAPped() override { return FALSE; }
-    void Compile(CBlender_Compile& C) override
-    {
-        IBlender::Compile(C);
-        if (C.iElement > 1)
-            return;
-        C.r_ComputePass("da_water_ripple");
-        C.r_dx11Texture("s_water_ripple_prev", C.iElement ? r2_RT_water_ripple_fft "b" : r2_RT_water_ripple "0");
-        C.r_dx11Texture("s_water_field", r2_RT_water_field);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
-    }
-};
-
-// The fixed step, and the losses and constants every step of the solver shares (both paths).
+// The fixed step, and the losses and constants every step of the solver shares.
 static constexpr float ripple_dt = 1.f / 30.f;
 // Losses. In the solver, per wavelength: a wavelength-blind trickle that keeps a ring for
 // half a minute, and a viscosity that takes the short waves first - a few times water's
@@ -163,18 +149,6 @@ static bool da_ripple_fed()
     return now.water.hits || now.water.wakes || (ps_r__rain_quality >= 4 && now.precipitation.rain_mmh > 0.05f);
 }
 
-// Whether this frame's solve will take a step: da_ripple_prepare's accumulator test, without
-// moving it (the job path records no job without a step).
-bool da_water_ripple_due(const CRenderTarget& target)
-{
-    if (!da_ripple_active(target))
-        return false;
-    if (g_ripple_primed == target.rt_WaterRipple->pSurface && g_ripple_flat && !da_ripple_fed())
-        return false;
-    const float acc = g_ripple_primed != target.rt_WaterRipple->pSurface ? 0.f : g_ripple_acc;
-    return int((acc + Device.fTimeDelta) / ripple_dt) > 0;
-}
-
 // Created on first use rather than in the render target's constructor, the way rt_ui is:
 // the constructor is shared ground and this pass is the only thing that wants the shaders.
 static void da_ripple_spectral_create(ref_shader& fft, ref_shader& prop, u32 texels)
@@ -194,10 +168,8 @@ static void da_ripple_spectral_create(ref_shader& fft, ref_shader& prop, u32 tex
     }
 }
 
-// The CPU half of a frame's solve, shared by the pixel and the compute path: the priming clears,
-// the fixed-step accumulator, the sources and the window's shift. The clears are RTV clears on the
-// immediate context, so on the async path they precede the job in queue order. false = no step
-// this frame.
+// The CPU half of a frame's solve: the priming clears, the fixed-step accumulator, the sources and
+// the window's shift. false = no step this frame.
 //
 // What lives here is everything that must not be decided per frame:
 //
@@ -250,13 +222,9 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
         // The flat field is the same field under any window.
         g_ripple_prev_x = water.ripple_window.x;
         g_ripple_prev_z = water.ripple_window.y;
-        g_ripple_held_x = g_ripple_prev_x;
-        g_ripple_held_z = g_ripple_prev_z;
         g_ripple_acc = 0.f;
         return false;
     }
-    g_ripple_held_x = g_ripple_prev_x;
-    g_ripple_held_z = g_ripple_prev_z;
 
     g_ripple_acc += Device.fTimeDelta;
     int steps = int(g_ripple_acc / ripple_dt);
@@ -345,152 +313,54 @@ void CRenderTarget::phase_water_ripple()
     if (!da_ripple_prepare(*this, step))
         return;
     for (int s = 0; s < step.steps; ++s)
-        phase_water_ripple_step(RCache, step, s, false);
+        phase_water_ripple_step(RCache, step, s);
 
     // Back to the device-sized viewport and target for whatever renders next.
     u_setrt_scene_base(RCache);
 }
 
-// The same steps as compute passes on the given context (the async path): no per-step copy, the
-// last step stays in scratch b until phase_water_ripple_publish. -1 = no compute step here (the
-// caller runs phase_water_ripple), else the steps run this frame.
-int CRenderTarget::phase_water_ripple_cs(CBackend& cmd_list, bool verify)
-{
-    m_ripple_publish = false;
-    if (!da_ripple_active(*this))
-        return 0;
-    if (!rt_WaterRippleFFT[0]->pUAView || !rt_WaterRippleFFT[1]->pUAView)
-        return -1;
-    // Asked for once: a content without the shader keeps the pixel step.
-    static const bool shader_exists = da_async_shader_exists("da_water_ripple.cs");
-    if (!s_water_ripple_cs && shader_exists)
-    {
-        static CBlender_da_water_ripple_cs b_ripple_cs;
-        s_water_ripple_cs.create(&b_ripple_cs, "r2" DELIMITER "da_water_ripple_cs");
-    }
-    da_ripple_spectral_create(s_water_ripple_fft, s_water_ripple_prop, u32(ps_r__water_ripple_active));
-    if (!s_water_ripple_cs || !s_water_ripple_fft || !s_water_ripple_prop)
-        return -1;
-    if (verify && !s_water_ripple)
-        s_water_ripple.create("da_water_ripple");
-
-    PIX_EVENT_CTX(cmd_list, DA_phase_water_ripple_cs);
-
-    DaRippleStep step;
-    if (!da_ripple_prepare(*this, step))
-        return 0;
-    // Checks on the first step, both from the same inputs; the step clock (the rain's hash) is put
-    // back after the extra run. Port: the pixel step, which also publishes into the state, so the
-    // state is restored too. Schedule: the compute step inline on the immediate context (it
-    // publishes nothing), and the job's own step is kept for the compare after the join.
-    const bool schedule = verify && da_async_verify_schedule();
-    const bool port = verify && !schedule && s_water_ripple;
-    for (int s = 0; s < step.steps; ++s)
-    {
-        if (s == 0 && (port || schedule))
-        {
-            const u32 clock = g_ripple_step;
-            if (port)
-            {
-                da_async_verify_keep(cmd_list, "ripple_state", rt_WaterRipple->pSurface);
-                phase_water_ripple_step(cmd_list, step, 0, false);
-                da_async_verify_keep(cmd_list, da_async_verify_outputs[2], rt_WaterRippleFFT[1]->pSurface);
-                da_async_verify_restore(cmd_list, "ripple_state", rt_WaterRipple->pSurface);
-            }
-            else
-            {
-                phase_water_ripple_step(RCache, step, 0, true);
-                da_async_verify_keep(RCache, da_async_verify_outputs[2], rt_WaterRippleFFT[1]->pSurface);
-            }
-            g_ripple_step = clock;
-        }
-        phase_water_ripple_step(cmd_list, step, s, true);
-        if (s == 0 && port)
-            da_async_verify_compare(cmd_list, da_async_verify_outputs[2], rt_WaterRippleFFT[1]->pSurface);
-        if (s == 0 && schedule)
-        {
-            da_async_verify_keep(cmd_list, da_async_verify_ripple_job, rt_WaterRippleFFT[1]->pSurface);
-            da_async_verify_expect(da_async_verify_outputs[2], da_async_verify_kept(da_async_verify_ripple_job));
-        }
-    }
-    m_ripple_publish = true;
-    return step.steps;
-}
-
-// The accumulator and the step clock stay advanced: the field only falls behind by those steps.
-void da_water_ripple_lost(CRenderTarget& target)
-{
-    target.m_ripple_publish = false;
-    g_ripple_prev_x = g_ripple_held_x;
-    g_ripple_prev_z = g_ripple_held_z;
-}
-
-// The compute path's result under the name every reader binds. The readers of the new step all
-// sit in phase_combine (water, puddle reflections, combine_2), so it runs at the join; the
-// G-buffer and the rain read the previous step on both paths.
-void CRenderTarget::phase_water_ripple_publish()
-{
-    if (!m_ripple_publish)
-        return;
-    m_ripple_publish = false;
-    HW.get_context(RCache.context_id)->CopyResource(rt_WaterRipple->pSurface, rt_WaterRippleFFT[1]->pSurface);
-}
-
-void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleStep& step, int index, bool compute)
+void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleStep& step, int index)
 {
     const u32 texels = step.texels;
     const float shift_u = index == 0 ? step.shift_u : 0.f;
     const float shift_v = index == 0 ? step.shift_v : 0.f;
+    // ---- real space: shift, losses, sources, into scratch a ----------------------------------
+    u_setrt(cmd_list, rt_WaterRippleFFT[0], nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
+    // u_setrt binds the target but leaves the viewport alone, and the field is not screen
+    // sized: without this the quad rasterizes at screen size and only a corner of it lands.
+    cmd_list.SetViewport({ 0.f, 0.f, float(rt_WaterRipple->dwWidth), float(rt_WaterRipple->dwHeight), 0.f, 1.f });
+    cmd_list.set_Stencil(FALSE);
+    cmd_list.set_Z(FALSE);
+    cmd_list.set_CullMode(CULL_NONE);
+    cmd_list.set_ColorWriteEnable();
+
+    // FVF::TL and the same quad as our other fullscreen passes: a vertex layout that does
+    // not match the vertex shader is dropped without a single message.
+    u32 Offset = 0;
+    FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
+    pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;
+    pv->set(-1.f, -1.f, 0.f, 0.f, 0u, 0.f, 0.f); pv++;
+    pv->set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f); pv++;
+    pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
+    RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
+
+    cmd_list.set_Element(s_water_ripple->E[0]);
+    cmd_list.set_Geometry(g_combine);
     // Every source in the sim is a depth in metres; sim2.yz say how many steps that depth is
     // spread over. Feeding it once per step instead drives the field into its clamp. sim2.w is
     // the clock the slots' ring radius runs on.
-    const auto real_space_constants = [&] {
-        cmd_list.set_c("da_ripple_sim", ripple_damping_land, 0.f, float(texels), float(g_ripple_step));
-        cmd_list.set_c("da_ripple_src", shift_u, shift_v, step.rain_p, step.rain_amp);
-        cmd_list.set_c("da_ripple_sim2", ripple_dt, 0.10f, 0.15f, step.speed);
-        cmd_list.set_c("da_ripple_sim3", step.edge, step.texel_m, 0.f, 0.f);
-    };
+    cmd_list.set_c("da_ripple_sim", ripple_damping_land, 0.f, float(texels), float(g_ripple_step));
+    cmd_list.set_c("da_ripple_src", shift_u, shift_v, step.rain_p, step.rain_amp);
+    cmd_list.set_c("da_ripple_sim2", ripple_dt, 0.10f, 0.15f, step.speed);
+    cmd_list.set_c("da_ripple_sim3", step.edge, step.texel_m, 0.f, 0.f);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-    // ---- real space: shift, losses, sources, into scratch a ----------------------------------
-    if (!compute)
-    {
-        u_setrt(cmd_list, rt_WaterRippleFFT[0], nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
-        // u_setrt binds the target but leaves the viewport alone, and the field is not screen
-        // sized: without this the quad rasterizes at screen size and only a corner of it lands.
-        cmd_list.SetViewport({ 0.f, 0.f, float(rt_WaterRipple->dwWidth), float(rt_WaterRipple->dwHeight), 0.f, 1.f });
-        cmd_list.set_Stencil(FALSE);
-        cmd_list.set_Z(FALSE);
-        cmd_list.set_CullMode(CULL_NONE);
-        cmd_list.set_ColorWriteEnable();
-
-        // FVF::TL and the same quad as our other fullscreen passes: a vertex layout that does
-        // not match the vertex shader is dropped without a single message.
-        u32 Offset = 0;
-        FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-        pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;
-        pv->set(-1.f, -1.f, 0.f, 0.f, 0u, 0.f, 0.f); pv++;
-        pv->set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f); pv++;
-        pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
-        RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-
-        cmd_list.set_Element(s_water_ripple->E[0]);
-        cmd_list.set_Geometry(g_combine);
-        real_space_constants();
-        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-        // The scratch just drawn into is the compute passes' input and, two passes on, their
-        // output: a target still bound as a render target cannot be bound as either.
-        cmd_list.set_RT(nullptr, 0);
-        cmd_list.set_RT(nullptr, 1);
-        cmd_list.set_RT(nullptr, 2);
-        cmd_list.set_RT(nullptr, 3);
-    }
-    else
-    {
-        const u32 groups = (texels + 15) / 16;
-        da_ripple_compute(cmd_list, *s_water_ripple_cs->E[index ? 1 : 0]->passes[0], rt_WaterRippleFFT[0]->pUAView,
-            groups, groups, real_space_constants);
-    }
+    // The scratch just drawn into is the compute passes' input and, two passes on, their
+    // output: a target still bound as a render target cannot be bound as either.
+    cmd_list.set_RT(nullptr, 0);
+    cmd_list.set_RT(nullptr, 1);
+    cmd_list.set_RT(nullptr, 2);
+    cmd_list.set_RT(nullptr, 3);
 
     // ---- Fourier space: a -> b -> a (forward), step, b -> a -> b (inverse) ----------------
     const u32 groups_prop = (texels + 15) / 16;
@@ -512,8 +382,7 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
 
     // Hand the finished step to whoever reads it next - the following step, or the surface
     // shader this frame - under the one name every reader binds.
-    if (!compute)
-        HW.get_context(cmd_list.context_id)->CopyResource(rt_WaterRipple->pSurface, rt_WaterRippleFFT[1]->pSurface);
+    HW.get_context(cmd_list.context_id)->CopyResource(rt_WaterRipple->pSurface, rt_WaterRippleFFT[1]->pSurface);
     ++g_ripple_step;
 }
 

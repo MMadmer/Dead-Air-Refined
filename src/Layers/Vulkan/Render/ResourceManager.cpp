@@ -483,6 +483,14 @@ IReader* open_shader(pcstr shader)
     return FS.r_open(shaderPath);
 }
 
+bool shader_file_exists(pcstr shader)
+{
+    IReader* file = open_shader(shader);
+    const bool exists = !!file;
+    FS.r_close(file);
+    return exists;
+}
+
 void CResourceManager::CompatibilityCheck()
 {
     // Check Shoker HQ Geometry Fix support

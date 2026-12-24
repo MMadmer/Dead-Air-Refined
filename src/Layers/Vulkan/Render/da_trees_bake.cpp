@@ -34,7 +34,6 @@
 #include "xrEngine/da_season.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
@@ -140,7 +139,7 @@ template <size_t N>
 bool files_present(const pcstr (&files)[N])
 {
     for (pcstr f : files)
-        if (!da_async_shader_exists(f))
+        if (!shader_file_exists(f))
             return false;
     return true;
 }

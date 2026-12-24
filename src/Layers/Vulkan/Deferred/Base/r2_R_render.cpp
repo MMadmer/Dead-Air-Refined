@@ -23,7 +23,6 @@
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
@@ -339,14 +338,9 @@ void CRender::Render()
 
     r_main.sync();
 
-    // Fixed order: the async path of the frame, the RT scene build (it may wait for
-    // the GPU, so no job may be open yet), then fork A. async_early: the ripple steps and the cloud
-    // march went into jobs and the frame skips its own below.
-    da_async_frame_begin();
     da_rt_frame_scene(RCache);
     // What the main view listed, in one go before its first pass opens.
     skinning_flush();
-    const bool async_early = da_async_fork_early(RCache);
 
     {
         CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
@@ -584,16 +578,13 @@ void CRender::Render()
         CGpuTimerScope gpu_snow(CGpuTimers::SnowLayer);
         da_snow_apply_layer(RCache);
     }
-    // Fork B: the G-buffer is final, GTAO may run as a job.
-    da_async_fork_gtao(RCache);
 
     // The water field and the ripple sim come first: the sun accumulation reads the field for
     // its caustics and the forward water surface reads both, so both have to hold this frame's
     // state before either of those runs. The field call is a handful of compares once the
     // level's bake has landed.
-    if (!async_early)
+    da_water_field_update();
     {
-        da_water_field_update();
         CGpuTimerScope gpu_ripple(CGpuTimers::Ripple);
         Target->phase_water_ripple();
     }
@@ -606,12 +597,11 @@ void CRender::Render()
 
     // The cloud deck field for this frame: the sun passes below shade the ground with it, the
     // shafts march through it, and the deck itself is drawn from it in combine.
-    if (!async_early)
     {
-        {
-            CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
-            Target->phase_cloud_map();
-        }
+        CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
+        Target->phase_cloud_map();
+    }
+    {
         CGpuTimerScope gpu_march(CGpuTimers::CloudsMarch);
         Target->phase_clouds_march();
     }

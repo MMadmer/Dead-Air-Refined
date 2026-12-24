@@ -524,9 +524,15 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
 - **Anti-Lag.** With `VK_AMD_anti_lag` (the `antiLag` feature) `vkAntiLagUpdateAMD` is called before the frame's input
   is read and before its present, with the same frame index (`gvk::AntiLagUpdate`). Off hands the control back to
   AMD's driver and its own setting. The extension has no boost: On is all the row offers.
-- **Async compute.** The engine's own compute passes (GTAO, the water ripple solver) run on the graphics queue at their
-  places in the frame; nothing of the engine's is submitted to the compute queue, which AMD FSR frame generation uses
-  (`render-features/async.md`). The Video options have no Async Compute row and no console command chooses a path.
+- **Async compute.** Every pass of the engine's own is recorded for the graphics queue at its place in the frame; the
+  compute queue (`gvk::Queue::Compute`) is AMD FSR frame generation's alone. The DirectX 12 renderer of 1.5.0 ran GTAO
+  and the ripple solver as jobs of a second queue: they did overlap the shadows and the G-buffer, and every variant
+  lost frame rate on a laptop card held by its power limit (`vulkan-native/PERF_DESIGN.md`, section 8). There is no
+  option row and no console command for it; `r__async_verify` is taken from old configurations and changes nothing.
+- **The cloud march's early-out.** `da_clouds_march.ps` runs after the G-buffer and reads its depth
+  (`$user$depth_copy`): a half-size texel whose whole footprint, with a border of one pixel, lies in front of the far
+  plane is not marched and holds the alpha -1, which the history and the composite leave out (`da_clouds_hist.h`).
+  Under an odd render size a texel covers no whole block of pixels and every texel is marched.
 
 ## 10. Measured (16.10.2026, RTX 3070 Laptop, 2560x1440 Extreme, DLSS Balanced)
 

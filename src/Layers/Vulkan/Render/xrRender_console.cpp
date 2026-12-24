@@ -17,7 +17,6 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Core/vk_api.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
@@ -2302,7 +2301,7 @@ void xrRender_initconsole()
     // Async compute, variable rate shading, the GPU-driven vegetation, the mesh grass, the offloads' choice and ray
     // tracing. Nothing here is written by a preset except r__vrs's ladder (xrRender_sync_preset_derived).
     CMD4(CCC_RuntimeInteger, "r__submit_thread", &ps_r__submit_thread, 0, 1);
-    CMD2(CCC_DaCall, "r__async_verify", &da_async_verify_request);
+    CMD1(CCC_Retired, "r__async_verify");
     CMD4(CCC_RuntimeInteger, "r__vrs", &ps_r__vrs_override, -1, 2);
     CMD4(CCC_RuntimeFloat, "r__vrs_threshold", &ps_r__vrs_threshold, 0.25f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__vrs_force", &ps_r__vrs_force, 0, 2);

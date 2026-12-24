@@ -638,16 +638,6 @@ public:
     }
 };
 
-// A command of older configurations that has nothing left to set: it is taken and changes nothing.
-class CCC_Retired final : public IConsole_Command
-{
-public:
-    CCC_Retired(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr) override {}
-    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
-    void Save(IWriter*) override {}
-};
-
 //-----------------------------------------------------------------------
 
 class CCC_ExclusiveMode : public IConsole_Command

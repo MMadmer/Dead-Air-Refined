@@ -328,12 +328,9 @@ anisotropy is under two (which is what the DirectX driver's filtering optimisati
 ## 6. The rest above 0.3 ms
 
 - **`clouds_march` 1.59.** `CRenderTarget::phase_clouds_march` (`r4_rendertarget_phase_clouds.cpp`) marches every
-  half-size texel on Vulkan: `da_cloud_set_early` turns the early-out on only when `DaAsyncTargets::cloud_depth`
-  exists, and `da_async_targets_create` (`da_async.cpp`) makes it under `XR_D3D12` alone; `XR_VULKAN` builds have
-  none. The DirectX 12 path skips every texel whose 2x2 footprint and a one-texel border lie in front of the far
-  plane (the async compute study of the DirectX 12 renderer, C14), with the picture verified there; on Vulkan today
-  `../render-features/async.md` section 3.4. **C1**: create the alias under `XR_VULKAN`
-  too (the scene depth as a sampled depth view after the G-buffer). Saving: the march of every texel the crowns, the
+  half-size texel on Vulkan. The DirectX 12 path skips every texel whose 2x2 footprint and a one-texel border lie in
+  front of the far plane, with the picture verified there. **C1** (done; `../VULKAN_RENDERER.md`, section 9): the
+  same skip on Vulkan, with the scene depth read after the G-buffer. Saving: the march of every texel the crowns, the
   grass and the terrain cover - in this view most of the lower screen and part of the sky; estimated 0.5-0.9 ms.
   Risk: low (the path exists and was compared on DirectX 12).
 - **`ao` 2.48**: the ray traced occlusion of the sample; off in the comparison (the architecture's 1.5 ms).
@@ -366,7 +363,7 @@ How to test each cause without guessing:
 
 ## 8. Compute on a second queue
 
-The DirectX 12 renderer's async compute work (`../render-features/async.md`) measured the overlap on this laptop: the
+The DirectX 12 renderer's async compute work measured the overlap on this laptop: the
 jobs did overlap, but the extra work in flight lowered the clock of the power-limited GPU (1291 to 1228 MHz) more than
 the overlap saved; every variant was slower. The cases proposed here do not differ in the deciding
 factor: the card, its 100 W limit and its clock behaviour are the same, and shadow rasterisation draws power as
@@ -383,7 +380,7 @@ measurement of each.
 
 | # | Proposal | Expected saving (ms) | Risk | Files touched | Measure first |
 |---|---|---|---|---|---|
-| 1 | C1: cloud march early-out on Vulkan (section 6) | 0.5-0.9 | low | `da_async.cpp` (`da_async_targets_create`), `r4_rendertarget_phase_clouds.cpp`, `da_clouds_march.h` | share of half-size texels under geometry |
+| 1 | C1: cloud march early-out on Vulkan (section 6) | 0.5-0.9 | low | `r4_rendertarget_phase_clouds.cpp`, `da_clouds_march.h` | share of half-size texels under geometry |
 | 2 | V1: pyramid in one dispatch, no depth copy | 0.3-0.5 | low | `da_hzb.cpp`, new `da_hzb_spd.cs` | slot `hzb_build` on both APIs |
 | 3 | F1: fire draw scissored to its box | 0.3-0.5 | low | `dx113DFluidRenderer.cpp` | the box's screen share |
 | 4 | S1: exact shadow early-out, every cascade | 0.4-0.8 | low-medium | `render_phase_sun.cpp`, `r4_rendertarget_accum_direct.cpp`, `shadow.h`, `accum_sun*.ps` | uniform-pixel share per cascade |

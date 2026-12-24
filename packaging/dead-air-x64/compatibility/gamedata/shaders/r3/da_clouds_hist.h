@@ -3,21 +3,15 @@
 #define DA_CLOUDS_HIST_H
 
 // Reading the march target ($user$clouds0 in the composite, $user$clouds1 as the march's
-// history). The pixel path's early-out (da_clouds_march.h) writes a = DA_CLOUDS_HIDDEN instead of
+// history). The early-out (da_clouds_march.h) writes a = DA_CLOUDS_HIDDEN instead of
 // a march where geometry covers the texel's whole footprint; a bilinear read leaves such texels
 // out. Where none of the four taps is one this is the hardware filter, bit for bit; otherwise
 // the valid taps are reweighted, and valid = false when all four are hidden.
 #define DA_CLOUDS_HIDDEN (-1.0f)
 
-// x = 1: this march skips hidden texels (pixel pass only). y = 1: the march targets may hold
-// sentinels; 0 without the depth alias (DirectX 11, MSAA), where the read is the plain one.
-uniform float4 da_cloud_early;
-
 float4 da_clouds_fetch(Texture2D tex, float2 uv, out bool valid)
 {
 	valid = true;
-	[branch] if (da_cloud_early.y < 0.5f)
-		return tex.SampleLevel(smp_rtlinear, uv, 0);
 	const float4 a = tex.GatherAlpha(smp_rtlinear, uv);
 	[branch] if (min(min(a.x, a.y), min(a.z, a.w)) >= 0.0f)
 		return tex.SampleLevel(smp_rtlinear, uv, 0);

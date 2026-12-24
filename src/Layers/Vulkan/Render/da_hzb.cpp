@@ -4,7 +4,7 @@
 // The depth pyramid of the G-buffer stage (da_hzb.h).
 #include "stdafx.h"
 #include "da_hzb.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
+#include "ResourceManager.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
@@ -164,7 +164,7 @@ bool build_single(CBackend& cmd, u32 w, u32 h)
     if (!g.spd_tried)
     {
         g.spd_tried = true;
-        if (!da_async_shader_exists("da_hzb_spd.cs"))
+        if (!shader_file_exists("da_hzb_spd.cs"))
             return false;
         gvk::Texture2DDesc desc{};
         desc.Width = desc.Height = desc.MipLevels = desc.ArraySize = 1;
@@ -235,7 +235,7 @@ bool da_hzb_build(CBackend& cmd)
     {
         g.shader_tried = true;
         // (An install with older shaders has no pass: compiling a missing file is fatal.)
-        if (!da_async_shader_exists("da_hzb.cs"))
+        if (!shader_file_exists("da_hzb.cs"))
             return false;
         static CBlender_da_hzb blender;
         g.shader.create(&blender, "r2" DELIMITER "da_hzb");

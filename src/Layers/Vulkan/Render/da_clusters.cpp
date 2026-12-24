@@ -11,7 +11,7 @@
 #include "FProgressive.h"
 #include "FVisual.h"
 #include "Common/LevelStructure.hpp"
-#include "Layers/Vulkan/Deferred/da_async.h"
+#include "ResourceManager.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
 
@@ -692,8 +692,8 @@ bool shaders()
         return g.shaders_ok;
     g.shaders_tried = true;
     // (An install with older shaders has no passes: compiling a missing file is fatal.)
-    if (!da_async_shader_exists("da_cluster_cull.cs") || !da_async_shader_exists("da_cluster_args.cs") ||
-        !da_async_shader_exists("da_cluster_expand.cs"))
+    if (!shader_file_exists("da_cluster_cull.cs") || !shader_file_exists("da_cluster_args.cs") ||
+        !shader_file_exists("da_cluster_expand.cs"))
         return false;
     static CBlender_da_cluster cull("da_cluster_cull"), args("da_cluster_args"), expand("da_cluster_expand");
     g.s_cull.create(&cull, "r2" DELIMITER "da_cluster_cull");

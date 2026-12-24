@@ -1,7 +1,5 @@
 #include "stdafx.h"
 
-#include "da_async.h"
-
 namespace xray::render
 {
 // World-space radius -> screen-space radius, donor formula:
@@ -106,77 +104,4 @@ void CRenderTarget::phase_gtao_temporal(CBackend& cmd_list)
     m_gtao_prev_vp = Device.mFullTransform;
 }
 
-bool CRenderTarget::gtao_is_frame_ao() const { return ps_r_ssao_mode == ssao_mode_gtao && s_gtao; }
-
-// The same two passes as compute shaders (gtao_render.cs, gtao_filter.cs) on the given context:
-// the async path, which records them into a job once the G-buffer is final. Both write
-// through UAVs, 8x8 pixels a group.
-bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
-{
-    if (!s_gtao_cs || !rt_gtao || !rt_gtao->pUAView || !rt_gtao_cur || !rt_gtao_cur->pUAView)
-        return false;
-
-    // Checks from the same inputs. Port: both pixel passes into the same targets first, at the
-    // viewport the combine runs them at. Schedule: these compute passes inline on the immediate
-    // context first, compared with the job's results after the join.
-    const bool schedule = verify && da_async_verify_schedule();
-    const bool port = verify && !schedule && s_gtao;
-    if (port)
-    {
-        cmd_list.SetViewport({ 0.f, 0.f, float(Device.dwRenderWidth), float(Device.dwRenderHeight), 0.f, 1.f });
-        phase_gtao(cmd_list);
-        cmd_list.set_RT(nullptr, 0);
-        da_async_verify_keep(cmd_list, da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_keep(cmd_list, da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-    }
-    else if (schedule && phase_gtao_cs(RCache, false))
-    {
-        da_async_verify_keep(RCache, da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_keep(RCache, da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-        da_async_verify_expect(da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_expect(da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-    }
-
-    PIX_EVENT_CTX(cmd_list, phase_gtao_cs);
-
-    // Neither target may stay bound for output while it is written through a UAV.
-    cmd_list.set_RT(nullptr, 0);
-    cmd_list.set_RT(nullptr, 1);
-    cmd_list.set_RT(nullptr, 2);
-    cmd_list.set_RT(nullptr, 3);
-
-    const u32 groups_x = (Device.dwRenderWidth + 7) / 8;
-    const u32 groups_y = (Device.dwRenderHeight + 7) / 8;
-    auto* ctx = HW.get_context(cmd_list.context_id);
-    const auto dispatch = [&](u32 element, gvk::UnorderedAccessView* out) {
-        SPass& P = *s_gtao_cs->E[element]->passes[0];
-        cmd_list.set_States(P.state);
-        cmd_list.set_CS(P.cs);
-        cmd_list.set_Constants(P.constants);
-        cmd_list.set_Textures(P.T);
-        if (element == 0)
-            cmd_list.set_c("gtao_parameters", gtao_params(gtao_screen_scale()));
-        u32 initial = 1;
-        ctx->CSSetUnorderedAccessViews(0, 1, &out, &initial);
-        cmd_list.Compute(groups_x, groups_y, 1);
-        gvk::UnorderedAccessView* none = nullptr;
-        ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-        cmd_list.clear_CS_resources();
-    };
-    {
-        PIX_EVENT_CTX(cmd_list, gtao_render_cs);
-        dispatch(0, rt_gtao->pUAView);
-    }
-    {
-        PIX_EVENT_CTX(cmd_list, gtao_filter_cs);
-        dispatch(1, rt_gtao_cur->pUAView);
-    }
-
-    if (port)
-    {
-        da_async_verify_compare(cmd_list, da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_compare(cmd_list, da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-    }
-    return true;
-}
 } // namespace xray::render

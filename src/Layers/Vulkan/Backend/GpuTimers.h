@@ -41,8 +41,7 @@ public:
         CombinePost, // sun shafts, upscale, the final combine, flares, pp
         // Each is bracketed where the feature's work is recorded, the ones of today's passes by the frame
         // itself.
-        Ripple, // the water ripple steps on the direct queue (pixel path)
-        JoinWait, // the direct queue waiting for the compute jobs at the join
+        Ripple, // the water ripple steps
         VrsRate, // the VRS rate image
         VrsLuma, // the VRS luminance contrast
         GdCull, // GPU-driven trees: main-view cull, args and scatter
