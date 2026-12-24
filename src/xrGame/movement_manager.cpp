@@ -327,7 +327,7 @@ void CMovementManager::enable_movement(bool enabled)
 
 CRestrictedObject* CMovementManager::create_restricted_object() { return (xr_new<CRestrictedObject>(m_object)); }
 Nav::Patience CMovementManager::patience() const { return {.failures = 1, .rest = 2000}; }
-void CMovementManager::find_way(CGroundRoute& route) { route.search(); }
+bool CMovementManager::find_way(CGroundRoute& route, bool) { return route.search() != Nav::Outcome::More; }
 
 Fvector CMovementManager::predict_position(const float& time_delta) const
 {

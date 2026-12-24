@@ -71,24 +71,29 @@ void Service::leave(const u32 slot)
 
 bool Service::ask(const u32 index, const void* key, const u32 now)
 {
+    const Slot& slot = m_slots[index];
+    if (slot.failures >= slot.agent->m_patience.failures && s32(slot.retry_at - now) > 0)
+        return false;
+    open(index, key, Outcome::Open);
+    return true;
+}
+
+void Service::open(const u32 index, const void* key, const Outcome so_far)
+{
     Slot& slot = m_slots[index];
     Agent& agent = *slot.agent;
-    if (slot.failures >= agent.m_patience.failures && s32(slot.retry_at - now) > 0)
-        return false;
-
     // The worker of the question before may have been already, and works for the creature of that question.
     if (slot.state == State::Queued || slot.state == State::Running)
     {
         m_workers.stop(agent);
         std::erase(m_open, Ticket{index, slot.generation});
     }
+    agent.m_outcome = so_far;
     m_workers.start(agent, key);
     slot.key = key;
-    slot.state = State::Queued;
+    slot.state = so_far == Outcome::Open ? State::Queued : State::Running;
     ++slot.generation;
-    agent.m_outcome = Outcome::Open;
     m_open.push_back({index, slot.generation});
-    return true;
 }
 
 void Service::give_up(const u32 index)
@@ -112,6 +117,8 @@ bool Agent::waits() const
     const State state = m_service.m_slots[m_slot].state;
     return state == State::Queued || state == State::Running;
 }
+
+bool Agent::is_under_way() const { return m_service.m_slots[m_slot].state == State::Running; }
 
 void Agent::forget_failures()
 {

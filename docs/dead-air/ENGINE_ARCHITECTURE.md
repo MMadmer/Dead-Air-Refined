@@ -384,25 +384,32 @@ a space of its own finds its way by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
-- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
-  see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
-  another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
-  goes there and are asked otherwise (below).
-- **There is a way over the ground exactly when nodes lead there**, however far. A way is searched node by node; past the
-  nodes one search may see (`Nav::Query::AllowedVisits`) it is planned over the level's pieces (`LevelGraph::CPieces`): the
-  nodes of a cluster of 32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut
-  into legs of clusters a search does see whole, and each is searched node by node. What is closed to the one who asks,
-  the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on another island than
-  the start is refused without a search. The pieces are made as the level loads; where links change, the clusters there
-  are made anew before the next search.
+- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by - with the nodes of the way.
+  The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph; another space with nodes is another
+  class, and what asks does not change. The air and the surfaces are made as somebody goes there and are asked otherwise
+  (below).
+- **No frame waits for a long way.** A creature's way is a `Nav::Search`: it sees `Nav::Search::Slice` nodes in a frame, about
+  two milliseconds of a worker, and goes on in the next one. Meanwhile the creature walks on by what it has, and the way it
+  gets begins where it has come to. Only who needs a short answer at once asks the space itself and says how many nodes that
+  may take.
+- **There is a way over the ground exactly when nodes lead there**, however far. The first slice looks node by node, and most
+  ways end there. A farther goal is planned for over the level's pieces (`LevelGraph::CPieces`): the nodes of a cluster of
+  32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut into legs of clusters a
+  slice does see whole, and each is searched node by node, from the last one to the first (`CGroundSearch`). What is closed
+  to the one who asks, the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on
+  another island than the start is refused without a search. The pieces are made as the level loads; where links change, the
+  game thread makes the clusters there anew with the change itself (`CLevelGraph::refresh_pieces`), so no search waits for it.
+- What closed nodes make of a cluster is found once for those that are closed to one search after another - the border of
+  what a creature minds (`LevelGraph::CBorder`) - and anew for each plan only where nodes are closed to that search alone, such
+  as an obstacle's.
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
   asks on the game thread and gets a ticket, `solve` runs on a worker beside the picture - in slices over several frames
   when it is long -, and `answer` comes on the game thread in the phase End, in the order of asking. So nothing a
   creature goes by changes while somebody reads it, nobody waits, and a question asked anew or given up is answered to
-  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call
-  solves it itself and tells the service how it ended.
+  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call does
+  the first part of the work itself: a short way is there, a long one is gone on with by the workers (`Agent::carry_on`).
 - A path is `Nav::PathPoint`s: a place, its node, the speed's index, the up of a body there and how it is come to: on foot,
   over a surface, by letting go. `Nav::advance` goes along it by a distance, `Nav::ahead` looks where a distance leads,
   `Nav::target_of` makes the `MotionTarget` of a step, `Nav::up_at` says how a body leans between two points.
@@ -411,9 +418,11 @@ a space of its own finds its way by itself in `move()`.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 - What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
-  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so workers ask it
-  without a lock; the background begins it as soon as a creature minds the list, and who asks earlier makes it himself.
-  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
+  its ways may not go over, the nearest place it may be at. It is made once and does not change, so workers ask it
+  without a lock. The background begins it as soon as a creature minds the list; who asks earlier makes it himself, and
+  others who ask in that moment wait for him. The same goes for the two things a snapshot finds out for the first who needs
+  them: which nodes of the border lie beside open ones, and what the border makes of a cluster of the ground. Creatures that
+  mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
   a creature's list changes, and when a restrictor comes, goes or becomes of another type. While one of a list is not on the
   level, the list holds nobody (`CSpaceRestrictionManager`).
 - The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits

@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Where a creature may be by the restrictors it minds. It is made once, whole, and does not change after that: any thread
-// asks it, and nobody waits for anybody.
+// Where a creature may be by the restrictors it minds. It is made once and stays as it is, so any thread asks it. Two
+// things are found out for the first who needs them, and whoever needs them meanwhile waits: which nodes of the border lie
+// beside accessible ones, and what the border makes of a cluster of the ground (LevelGraph::CBorder).
 #pragma once
 
 #include "ai_space.h"
+#include "xrAICore/Navigation/ground_cuts.h"
 #include "xrAICore/Navigation/level_graph.h"
 
 #include <mutex>
@@ -76,7 +78,7 @@ public:
     // The accessible place nearest to one that is not, and its node. No node, when none is by the border.
     u32 accessible_nearest(const Fvector& position, Fvector& result) const;
     // The nodes no way may go over.
-    const LevelGraph::CNodeSet& border() const { return m_border; }
+    const LevelGraph::CBorder& border() const { return m_border; }
 
 private:
     // Several restrictors as one.
@@ -86,23 +88,29 @@ private:
         explicit Region(Restrictors restrictors);
         Region(const Region&) = delete;
 
-        explicit operator bool() const { return !m_restrictors.empty(); }
+        explicit operator bool() const { return !m_members.empty(); }
         bool inside(const Fsphere& ball) const;
         const CRegionNodes& nodes() const { return *m_nodes; }
 
     private:
-        const xr_vector<const IRestrictor*> m_restrictors;
-        Fsphere m_bounds{};
+        struct Member
+        {
+            Fsphere bounds;
+            const IRestrictor* restrictor;
+        };
+
+        xr_vector<Member> m_members;
         CRegionNodes m_joined;
         const CRegionNodes* m_nodes{ &m_joined }; // the restrictor's own, when there is one
     };
 
     const Region m_out;
     const Region m_in;
-    LevelGraph::CNodeSet m_border;
+    const LevelGraph::CBorder m_border;
     // Few are ever asked for the nearest place.
     mutable std::once_flag m_shore_is_known;
     mutable xr_vector<u32> m_shore; // the nodes of the border beside an accessible one
 
+    static LevelGraph::CNodeSet border_of(const Region& out, const Region& in);
     const xr_vector<u32>& shore() const;
 };
