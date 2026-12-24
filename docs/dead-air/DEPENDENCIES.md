@@ -15,6 +15,14 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
+A change of LuaJIT, Luabind or xrLuaFix that has no commit on its branch yet is a file of `patches/`, one for each
+change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
+is committed to the branch the revision above goes up and the file goes.
+
+| Patch | Library |
+| --- | --- |
+| `luajit-bitop-flag.patch` | LuaJIT |
+
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
@@ -41,6 +49,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | String IDs derived from content | Upstream hashes a table key by an ID handed out when its string is interned, so `pairs()` order depends on the history of the session. Scripts save state with one `pairs()` walk and load it with another, in another session. The ID is the unseeded LuaJIT 2.0 hash again, which also keeps the order existing saves were written in. |
 | Casts at four sites | The LuaJIT target builds without a single warning at `/W3`. |
 | Low-address arena | See below. |
+| A bit of its own for `PROTO_BITOP` | Upstream keeps "uses the bit operators" in the bit of the counter that tells how many closures a function has made. A function with bit operators counted as made many times and was recorded as such, and one made four times was dumped as using them. The byte of a dump is unchanged. |
 
 Without `LJ_GC64` every GC object has to live below 2 GB, and stock LuaJIT asks the kernel for
 that memory piecemeal, whenever a state grows. The engine maps its archives, more than 16 GB of

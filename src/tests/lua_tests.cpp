@@ -200,6 +200,23 @@ TEST(lua, tables_are_walked_in_the_recorded_order)
     )"));
 }
 
+// The fifth byte of a dump tells whether a function in it uses the bit operators, a reader without them refuses it then.
+TEST(lua, a_function_made_many_times_is_dumped_as_what_it_is)
+{
+    Lua lua;
+    const std::string marks = lua.run(R"(
+        local function mark(f) return string.byte(string.dump(f), 5) end
+        local made = {}
+        for i = 1, 20 do made[i] = function(a) return a + i end end
+        local function bits(a) return a | 3 end
+        local function parent() return function(a) return a & 1 end end
+        for i = 1, 20 do parent() end
+        local read = loadstring(string.dump(bits))
+        return string.format("%x %x %x %x %d", mark(made[20]), mark(bits), mark(parent), mark(read), read(4))
+    )");
+    CHECK(marks == "0 10 10 10 7", "%s", marks.c_str());
+}
+
 TEST(lua, marshal_writes_the_recorded_bytes)
 {
     Lua lua;
