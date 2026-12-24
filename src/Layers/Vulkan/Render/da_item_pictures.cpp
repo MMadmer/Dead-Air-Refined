@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "da_item_pictures.h"
+#include "dxUIShader.h"
 
 #include "FHierrarhyVisual.h"
 #include "FSkinned.h"
@@ -68,11 +69,13 @@ struct Picture
     enum class State : u8
     {
         Wanted, // asked for
+        Coming, // the model is being read
         Loading, // the model stands, its textures are on their way
         Ready,
         Refused, // the model has a surface these passes cannot draw, or no pose of its own
     };
     State state{State::Wanted};
+    Assets::Ticket coming;
     dxRender_Visual* model{};
     u32 slot{kNoSlot};
     bool queued{};
@@ -85,7 +88,7 @@ using Pictures = xr_unordered_map<Key, Picture, KeyHash>;
 struct Slot
 {
     ref_rt target;
-    ref_shader shader;
+    dxUIShader shader;
     bool taken{};
 };
 
@@ -201,19 +204,21 @@ void for_each_texture(const xr_vector<dxRender_Visual*>& parts, Visit&& visit)
 // A texel to a sample at the largest a texture can lie on the picture.
 u32 texture_top(const Key& key) { return std::bit_ceil(std::max(key.width, key.height) * 2); }
 
-bool begin(const Key& key, Picture& p)
+bool has_model(const Key& key)
 {
     string_path name, file;
     xr_strcpy(name, key.visual.c_str());
     if (!strext(name))
         xr_strcat(name, ".ogf");
-    if (!FS.exist(file, "$game_meshes$", name))
-    {
-        Msg("! [item pictures] no model '%s'", name);
-        return false;
-    }
+    if (FS.exist(file, "$game_meshes$", name))
+        return true;
+    Msg("! [item pictures] no model '%s'", name);
+    return false;
+}
 
-    p.model = static_cast<dxRender_Visual*>(RImplementation.model_Create(key.visual.c_str(), nullptr));
+bool begin(const Key& key, Picture& p)
+{
+    p.model = static_cast<dxRender_Visual*>(RImplementation.model_Create(key.visual.c_str()));
     if (IKinematicsAnimated* animated = p.model->dcast_PKinematicsAnimated())
     {
         // Without a motion the bones of an animated skeleton all lie at its root.
@@ -375,7 +380,7 @@ bool take_slot(const Key& key, Picture& p)
     string64 name;
     xr_sprintf(name, "$user$item_picture_%u", p.slot);
     slot.target.create(name, key.width, key.height, gvk::FMT_A8R8G8B8, 1);
-    if (!slot.shader)
+    if (!slot.shader.inited())
         slot.shader.create("hud" DELIMITER "default", name);
     slot.taken = true;
     g.bytes += u64(key.width) * key.height * 4;
@@ -508,7 +513,17 @@ void work_queue()
         }
         if (p.state == Picture::State::Wanted)
         {
-            if (begun == kBegun)
+            if (!has_model(key))
+            {
+                p.state = Picture::State::Refused;
+                return true;
+            }
+            p.coming = RImplementation.model_Announce(key.visual.c_str(), {Assets::Priority::Visible});
+            p.state = Picture::State::Coming;
+        }
+        if (p.state == Picture::State::Coming)
+        {
+            if (begun == kBegun || Assets::lane().pending(p.coming))
                 return false;
             ++begun;
             if (!begin(key, p))
@@ -567,7 +582,7 @@ void forget()
 }
 } // namespace
 
-const ref_shader* da_item_picture(const UIModelPicture& model, u32 w, u32 h)
+const dxUIShader* da_item_picture(const UIModelPicture& model, u32 w, u32 h)
 {
     if (!w || !h || !model.visual)
         return nullptr;

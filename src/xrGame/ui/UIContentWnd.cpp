@@ -4,7 +4,7 @@
 #include "StdAfx.h"
 #include "UIContentWnd.h"
 
-#include "ContentService.h"
+#include "xrServices/ContentService.h"
 #include "UIHelper.h"
 #include "UIXmlInit.h"
 #include "xrEngine/XR_IOConsole.h"

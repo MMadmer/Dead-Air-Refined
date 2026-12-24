@@ -3,6 +3,7 @@
 #define DA_FROXEL_NO_SAMPLE
 #include "da_froxel.h"
 #include "da_clouds.h"
+#include "da_wind_air.h"
 
 // The air of every froxel (da_froxel.h): its density per metre and the sun it sees through the cascades and the
 // clouds, at DOOM Eternal's depth jitter inside the slice, with the previous frame's values reprojected into it. The
@@ -25,8 +26,10 @@ uniform float4 da_froxel_media;
 // xyz: the medium's drift with the wind (m, wrapped at the noise's period), w: the noise's frequency (1 / m).
 uniform float4 da_froxel_wind;
 // x: this frame's depth jitter phase 0..1, y: the cascades to read, z: the history's share kept (0: no history),
-// w: unused.
+// w: where a walk of the stirred air stands, 0..1.
 uniform float4 da_froxel_frame;
+// x: the seconds of a walk, y: 1 / the speed of the air at which the wisps are all broken up (s/m).
+uniform float4 da_froxel_stir;
 
 // Value noise over a lattice periodic in 256 cells (the wind's drift wraps at that period), 0..1.
 float da_froxel_noise(float3 p)
@@ -44,14 +47,50 @@ float da_froxel_noise(float3 p)
 		lerp(lerp(c001, c101, f.x), lerp(c011, c111, f.x), f.y), f.z);
 }
 
+// The wisps at a place of the medium; broken up (0..1), a fifth as large.
+float da_froxel_wisps(float3 q, float broken)
+{
+	float whole = 0.0f, eddies = 0.0f;
+	const float half_size = da_froxel_noise(q * 2.0f + 31.0f);
+	[branch] if (broken < 1.0f)
+		whole = da_froxel_noise(q) * 0.65f + half_size * 0.35f;
+	[branch] if (broken > 0.0f)
+		eddies = da_froxel_noise(q * 5.0f + 57.0f) * 0.65f + half_size * 0.35f;
+	return lerp(whole, eddies, broken);
+}
+
+// The wisps where a local source moves the air: what is here now was carried here along the way back. The way grows for
+// the seconds of a walk and starts over; two walks half a turn apart, each unseen as it starts, make the air flow on.
+// (That is seen as a flow only where a walk is longer than a wisp: hence the small ones in fast air.)
+float da_froxel_stirred(float3 Pw, float3 air)
+{
+	const float broken = saturate(length(air) * da_froxel_stir.y);
+	float n[2];
+	float3 q[2];
+	[unroll] for (uint i = 0u; i < 2u; ++i)
+	{
+		const float age = da_froxel_stir.x * frac(da_froxel_frame.w + 0.5f * float(i));
+		q[i] = (da_wind_air_walk(Pw, -age, 4u) + da_froxel_wind.xyz) * da_froxel_wind.w;
+		n[i] = da_froxel_wisps(q[i], broken);
+	}
+	const float second = abs(1.0f - 2.0f * da_froxel_frame.w);
+	// (The mean of two places far apart is flatter than either: its contrast is given back.)
+	const float contrast = lerp(1.0f, rsqrt(second * second + (1.0f - second) * (1.0f - second)), saturate(distance(q[0], q[1]) * (1.0f + 4.0f * broken)));
+	return 0.5f + (lerp(n[0], n[1], second) - 0.5f) * contrast;
+}
+
 // Thinner with height; wisps drifting with the wind, the mean density kept.
 float da_froxel_density(float3 Pw)
 {
 	float d = da_froxel_media.x * exp(-clamp(Pw.y - da_froxel_media.w, -40.0f, 400.0f) * da_froxel_media.y);
 	[branch] if (da_froxel_media.z > 0.0f)
 	{
-		const float3 q = (Pw + da_froxel_wind.xyz) * da_froxel_wind.w;
-		const float n = da_froxel_noise(q) * 0.65f + da_froxel_noise(q * 2.0f + 31.0f) * 0.35f;
+		const float3 air = da_wind_air_at(Pw);
+		float n;
+		[branch] if (dot(air, air) > 0.01f)
+			n = da_froxel_stirred(Pw, air);
+		else
+			n = da_froxel_wisps((Pw + da_froxel_wind.xyz) * da_froxel_wind.w, 0.0f);
 		d *= lerp(1.0f, smoothstep(0.2f, 0.8f, n) * 2.0f, da_froxel_media.z);
 	}
 	return d;

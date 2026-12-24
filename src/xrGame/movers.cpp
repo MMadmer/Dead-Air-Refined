@@ -174,7 +174,9 @@ void Moving::observe_joint()
         return;
 
     const MoverTrack& track = m_mover.leaves.front().track;
-    m_mover.base = m_object.XFORM();
+    // The place of the object as its bodies have it now: its own follows them later in the frame.
+    shell->get_ElementByStoreOrder(0)->GetGlobalTransformDynamic(&m_mover.base);
+    m_mover.base.mulB_43(shell->ObjectInRoot());
     Fmatrix body;
     element->GetGlobalTransformDynamic(&body);
     const Fmatrix place = Fmatrix().mul_43(Fmatrix().mul_43(Fmatrix().invert(m_mover.base), body), m_from_rest);

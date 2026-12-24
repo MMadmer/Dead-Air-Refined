@@ -490,7 +490,6 @@ local function build_p1()
 	end, { timeout = 10000 })
 
 	step("c.save", function()
-		core().save_now()
 		nq("state nq_qa.linear_fetch")
 		info("saving mid-quest as '%s'", save_name)
 		console("save " .. save_name)
@@ -735,7 +734,7 @@ local function build_p1()
 end
 
 -- ============================================================================ phase p2
--- c) the mid-quest save came back; k) the blob is restaged into an immediate save; finish b.
+-- c) the mid-quest save came back; k) a save right after the load carries it on; finish b.
 local function build_p2()
 	step("k.save_now", function()
 		info("saving '%s' immediately after the load (scenario k)", save_name)
@@ -1115,7 +1114,6 @@ local function build_p3()
 
 	step("d.final", function()
 		nq("state nq_qa.dialog_branching")
-		core().save_now()
 		info("saving '%s' after the dialog", save_name)
 		console("save " .. save_name)
 		return true
@@ -1147,7 +1145,6 @@ local function build_p4()
 			end)
 			shared.before_dialogs = n
 			marker_write("out|" .. here .. "|" .. tostring(shared.before_refs or "") .. "|" .. tostring(n))
-			core().save_now()
 			return true
 		end)
 		step_wait("g.settle", 3000)
@@ -1176,7 +1173,6 @@ local function build_p4()
 				here, tostring(qs and qs.status), tostring(qs and qs.tokens.kill ~= nil),
 				tostring(qs and qs.refs and qs.refs.boars and qs.refs.boars.id))
 			marker_write("back|" .. tostring(from_level) .. "|" .. tostring(before_ref) .. "|" .. tostring(before_dialogs))
-			core().save_now()
 			return true
 		end, { timeout = 15000 })
 		step_wait("g.settle2", 3000)

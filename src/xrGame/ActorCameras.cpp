@@ -380,6 +380,10 @@ void CActor::cam_Update(float dt, float fFOV)
 
     Fvector point = { 0, CurrentHeight, 0 };
 
+    // The camera has turned since the player's turn; he leans aside by where it looks now.
+    if (this == Level().CurrentEntity())
+        LookWithCamera();
+
     Fvector dangle = {0, 0, 0};
     Fmatrix xform;
     xform.setXYZ(0, r_torso.yaw, 0);

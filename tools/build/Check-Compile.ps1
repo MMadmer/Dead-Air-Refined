@@ -143,7 +143,7 @@ try {
                 if ($line -match '^(.+): #deps 0,') { Remove-Item -LiteralPath (Join-Path $buildDir $Matches[1]) -ErrorAction SilentlyContinue }
             }
             $place = & $takePlace $places
-            try { $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1; $broken = $LASTEXITCODE } finally { $place.ReleaseMutex() }
+            try { $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j 2 @headers 2>&1; $broken = $LASTEXITCODE } finally { $place.ReleaseMutex() }
             if ($broken) {
                 Write-Output "FAIL what the files need first"
                 $said | Where-Object { $_ -match ': (fatal )?error|ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }

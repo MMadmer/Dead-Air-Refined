@@ -337,9 +337,6 @@ void CGameObject::OnEvent(const GameEvent& event)
             // !!! ___ it is necessary to be check!
             break;
         }
-#ifdef MP_LOGGING
-        Msg("--- Object: GE_DESTROY of [%d][%s]", ID(), cNameSect().c_str());
-#endif // MP_LOGGING
 
         setDestroy(TRUE);
         //			MakeMeCrow		();
@@ -981,9 +978,6 @@ void CGameObject::setDestroy(bool _destroy)
         if (debug_destroy)
             Msg("cl setDestroy [%d][%d]", ID(), Device.dwFrame);
 #endif
-#ifdef MP_LOGGING
-        Msg("cl setDestroy [%d][%d]", ID(), Device.dwFrame);
-#endif //#ifdef MP_LOGGING
     }
     else
         VERIFY(!g_pGameLevel->Objects.registered_object_to_destroy(this));

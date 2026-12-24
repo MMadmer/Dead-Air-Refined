@@ -7,7 +7,7 @@ void CWeaponSVD::switch2_Fire()
 {
     // Same as CWeaponMagazined::switch2_Fire: the shot interval paces firing, not the animation.
     m_bFireSingleShot = true;
-    bWorking = false;
+    m_core.release();
     SetPending(TRUE);
     m_iShotNum = 0;
     m_bStopedAfterQueueFired = false;
