@@ -2,10 +2,14 @@
 // Released under the MIT licence, see License.txt
 #include "gvk_shader_display.h"
 
+#include "gvk_shader_permutation.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <initializer_list>
+#include <unordered_map>
+#include <vector>
 
 namespace gvk::shader
 {
@@ -35,6 +39,13 @@ std::string without_comments(std::string_view text)
             const auto lines = std::count(text.begin() + i, text.begin() + end, '\n');
             out.append(lines ? size_t(lines) : 1, lines ? '\n' : ' ');
             i = end + 1;
+        }
+        else if (text[i] == '"')
+        {
+            // The name of an include may hold what looks like a comment.
+            const size_t end = std::min(text.find_first_of("\"\n", i + 1), text.size() - 1);
+            out.append(text.substr(i, end + 1 - i));
+            i = end;
         }
         else
             out += text[i];
@@ -137,30 +148,132 @@ bool is_colour_semantic(std::string_view word)
     }
     return false;
 }
-} // namespace
 
-bool TakeIntoScene(std::string_view source, std::string& out)
+// Where the directive at `at` ends, with the lines it goes on over.
+size_t directive_end(std::string_view text, size_t at)
 {
-    if (source.find(kStatesLinear) != std::string_view::npos)
-        return false;
+    size_t end = text.find('\n', at);
+    while (end != std::string_view::npos && end && text[end - 1 - (text[end - 1] == '\r')] == '\\')
+        end = text.find('\n', end + 1);
+    return end == std::string_view::npos ? text.size() : end + 1;
+}
 
+// The member of a structure that is the colour of the first target; empty when the text defines no such structure.
+std::string_view colour_member(std::string_view text, std::string_view structure)
+{
+    constexpr std::string_view keyword = "struct";
+    for (size_t at = 0; (at = text.find(keyword, at)) != std::string_view::npos;)
+    {
+        const bool whole = !at || !is_word(text[at - 1]);
+        at += keyword.size();
+        const size_t name = skip_space(text, at);
+        if (!whole || name == at || word_at(text, name) != structure)
+            continue;
+        size_t i = skip_space(text, name + structure.size());
+        if (i >= text.size() || text[i] != '{')
+            continue;
+        for (const size_t end = std::min(text.find('}', i), text.size()); i < end;)
+        {
+            const std::string_view type = word_at(text, i);
+            i += std::max<size_t>(type.size(), 1);
+            if (type != "float4" && type != "half4")
+                continue;
+            const size_t begin = skip_space(text, i);
+            const std::string_view member = word_at(text, begin);
+            const size_t colon = skip_space(text, begin + member.size());
+            if (colon < end && text[colon] == ':' && is_colour_semantic(word_at(text, skip_space(text, colon + 1))))
+                return member;
+        }
+    }
+    return {};
+}
+
+// The entries of a pixel shader, in its own text and in the files it includes.
+class SceneEntries
+{
+public:
+    explicit SceneEntries(Sources& sources) : m_sources(sources) {}
+
+    // The text of a file with every entry that writes a display's colour led into the scene, the file of such an entry in
+    // the place of its #include. False, and `out` is left as it is, when no entry of the file or behind it is led.
+    // `folder` is where the file's includes are looked for first.
+    bool lead(const std::string& path, const std::string& folder, std::string_view source, std::string& out);
+
+    bool display = false; // some entry writes a display's colour, led or not
+
+private:
+    // Whether a file, or one that it includes, names an entry.
+    bool behind(const std::string& path);
+    bool lead_included(const std::string& path, std::string& out);
+
+    static std::string folder_of(const std::string& path) { return path.substr(0, path.find_last_of('/') + 1); }
+
+    Sources& m_sources;
+    std::unordered_map<std::string, bool> m_behind;
+    std::vector<std::string> m_open; // from the shader to the file being read
+};
+
+bool SceneEntries::behind(const std::string& path)
+{
+    // A file being looked through counts as one without an entry: it may include itself.
+    if (const auto [known, first] = m_behind.try_emplace(path, false); !first)
+        return known->second;
+    const std::shared_ptr<const SourceFile> file = m_sources.file(path);
+    bool found = file && file->names("main");
+    for (size_t i = 0; file && !found && i < file->includes.size(); ++i)
+    {
+        const std::string included = m_sources.included(folder_of(path), file->includes[i]);
+        found = !included.empty() && behind(included);
+    }
+    m_behind[path] = found;
+    return found;
+}
+
+bool SceneEntries::lead_included(const std::string& path, std::string& out)
+{
+    std::string source, text;
+    if (!behind(path) || std::ranges::find(m_open, path) != m_open.end() || !m_sources.read(path, source) ||
+        !lead(path, folder_of(path), source, text))
+        return false;
+    out += "#line 1 \"" + path + "\"\n" + text;
+    return true;
+}
+
+bool SceneEntries::lead(const std::string& path, const std::string& folder, std::string_view source, std::string& out)
+{
     const std::string plain = without_comments(source);
     const std::string_view text(plain.data(), plain.size());
-    const char* output = calls_tonemap(text) ? "da_scene_output_light(" : "da_scene_output(";
-    std::string result = "#include \"da_scene_output.h\"\n#line 1\n";
+    const bool light = text.find(kStatesLinear) != std::string_view::npos;
+    const std::string output = calls_tonemap(text) ? "da_scene_output_light(" : "da_scene_output(";
+    std::string result;
     size_t copied = 0, statement = 0;
-    bool found = false;
+    bool led = false;
     std::string_view type; // the word before the current one
+    m_open.push_back(path);
     for (size_t i = 0; i < text.size();)
     {
         const char c = text[i];
         if (c == '#')
         {
-            // A directive with the lines it goes on over.
-            size_t end = text.find('\n', i);
-            while (end != std::string_view::npos && end && text[end - 1 - (text[end - 1] == '\r')] == '\\')
-                end = text.find('\n', end + 1);
-            i = statement = end == std::string_view::npos ? text.size() : end + 1;
+            const size_t end = directive_end(text, i);
+            const std::string_view name = IncludeName(text.substr(i + 1, end - i - 1));
+            const std::string file = name.empty() ? std::string() : m_sources.included(folder, std::string(name));
+            if (std::string entry; !file.empty() && lead_included(file, entry))
+            {
+                result.append(text.data() + copied, i - copied);
+                result += entry + "\n#line " + std::to_string(1 + std::count(text.begin(), text.begin() + end, '\n')) + " \"" +
+                    path + "\"\n";
+                copied = end;
+                led = true;
+            }
+            else if (!file.empty() && !folder.empty())
+            {
+                // The text goes into a file of the shader folder.
+                result.append(text.data() + copied, i - copied);
+                result += "#include \"" + file + "\"\n";
+                copied = end;
+            }
+            i = statement = end;
             type = {};
             continue;
         }
@@ -175,41 +288,83 @@ bool TakeIntoScene(std::string_view source, std::string& out)
         }
         const std::string_view word = word_at(text, i);
         const size_t open = skip_space(text, i + word.size());
-        if (word != "main" || (type != "float4" && type != "half4") || open >= text.size() || text[open] != '(')
+        if (light || word != "main" || type.empty() || open >= text.size() || text[open] != '(')
         {
             type = word;
             i += word.size();
             continue;
         }
 
+        display = true;
+        const bool colour = type == "float4" || type == "half4";
+        const std::string member(colour ? std::string_view() : colour_member(text, type));
+        if (!colour && member.empty())
+        {
+            type = word;
+            i += word.size();
+            continue;
+        }
         size_t close = open + 1;
         for (int depth = 1; close < text.size() && (depth += text[close] == '(' ? 1 : text[close] == ')' ? -1 : 0) > 0;)
             ++close;
-        if (close >= text.size())
-            return false;
         const std::string_view parameters = text.substr(open + 1, close - open - 1);
-        const size_t colon = skip_space(text, close + 1);
-        const size_t semantic = colon < text.size() && text[colon] == ':' ? skip_space(text, colon + 1) : text.size();
-        const std::string_view returned = word_at(text, semantic);
-        if (!is_colour_semantic(returned) || parameters.find('#') != std::string_view::npos)
+        size_t body = close + 1;
+        bool handed = close < text.size() && parameters.find('#') == std::string_view::npos;
+        if (colour && handed)
+        {
+            const size_t colon = skip_space(text, body);
+            const size_t semantic = colon < text.size() && text[colon] == ':' ? skip_space(text, colon + 1) : text.size();
+            const std::string_view returned = word_at(text, semantic);
+            handed = is_colour_semantic(returned);
+            body = semantic + returned.size();
+        }
+        if (!handed)
+        {
+            m_open.pop_back();
             return false;
+        }
 
         std::string line(parameters.data(), parameters.size());
         std::replace_if(line.begin(), line.end(), [](char p) { return p == '\n' || p == '\r'; }, ' ');
-        const std::string signature = std::string("float4 ") + kEntry + "(" + line + ")";
-        const size_t body = semantic + returned.size();
+        const std::string returned = colour ? "float4" : std::string(type);
+        const std::string signature = returned + " " + kEntry + "(" + line + ")";
+        const std::string call = std::string(kEntry) + "(" + arguments(line) + ")";
         result.append(text.data() + copied, statement - copied);
         result += signature + "; ";
         result.append(text.data() + statement, body - statement);
-        result += std::string(" { return ") + output + kEntry + "(" + arguments(line) + ")); } " + signature;
+        if (colour)
+            result += " { return " + output + call + "); } ";
+        else
+        {
+            result += " { " + returned + " da_display_out = " + call + "; da_display_out." + member + " = " + output +
+                "da_display_out." + member + "); return da_display_out; } ";
+        }
+        result += signature;
         copied = i = statement = body;
         type = {};
-        found = true;
+        led = true;
     }
-    if (!found)
+    m_open.pop_back();
+    if (!led)
         return false;
     result.append(text.data() + copied, text.size() - copied);
     out = std::move(result);
     return true;
+}
+} // namespace
+
+SceneShader TakeIntoScene(const std::string& path, std::string_view source, Sources& sources)
+{
+    SceneEntries entries(sources);
+    SceneShader shader;
+    if (entries.lead(path, {}, source, shader.source))
+    {
+        // A file that states today's language around an entry that does not is compiled in the entry's.
+        for (size_t at = 0; (at = shader.source.find(kStatesLinear, at)) != std::string::npos;)
+            shader.source.erase(at, kStatesLinear.size());
+        shader.source.insert(0, "#include \"da_scene_output.h\"\n#line 1\n");
+    }
+    shader.display = entries.display;
+    return shader;
 }
 } // namespace gvk::shader

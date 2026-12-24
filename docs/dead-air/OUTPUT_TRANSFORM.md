@@ -51,7 +51,10 @@ The original game's pixel shaders and those of mods return the colour a display 
 shader, and its target held them to 1. They go on working as they are.
 
 - A pixel shader of the game's own states `#pragma hlsl 2021` in its first line and writes the scene's light (section 1).
-- A pixel shader **without that line** whose `main` returns one `float4` is converted as it is compiled
+- **The file that defines `main` decides**, whichever file includes it. The original's `water_soft.ps` is a macro and
+  `water.ps`: over a mod's `water.ps` it writes a display's colour, over the game's it writes light. The game's own
+  `particle_hard.ps` states the line and still writes a display's colour when a mod replaces the `particle.ps` behind it.
+- A pixel shader whose `main` stands in a file **without that line** is converted as it is compiled
   (`TakeIntoScene`, `Shader/gvk_shader_display.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
   (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) and
   the pass's first target is the scene's, the result is held to 1 and taken into the scene by `da_scene_from_display`.
@@ -60,11 +63,14 @@ shader, and its target held them to 1. They go on working as they are.
   (`CBackend::set_RT`), not the order in which a pass sets its shader and its target.
 - One that calls the engine's `tonemap()` in its own text and defines no function of that name has light in its hands
   already: its result is held to the scene's range and nothing more (`da_scene_output_light`). The call is looked for in
-  the shader's file, not in what it includes.
+  the file of the entry, not in what it includes.
+- `main` returns one `float4`, or a structure that the same file defines. Of a structure the member of the first target
+  (`SV_Target`, `SV_Target0`) is converted and the others pass unchanged: the original's `sky2.ps` hands its second target a
+  copy of the colour that nothing keeps.
 - A pass whose blend multiplies its target (`destcolor`, `invdestcolor`, `srccolor` as the destination's factor, ...) writes a
   share, not light: its result is held to 1 and nothing more.
-- A shader with several targets, or one whose parameter list has a preprocessor directive in it, is not converted. One
-  that calls `tonemap()` gets the exposed light from it and writes that.
+- An entry that returns anything else - the structure of an include, such as the G-buffer's, a depth, a number -, or whose
+  parameter list has a preprocessor directive in it, is not converted.
 
 A mod that brings a shader for the scene in today's language writes light:
 

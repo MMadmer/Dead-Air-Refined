@@ -38,6 +38,8 @@ struct SourceFile
     bool names(std::string_view word) const;
 };
 SourceFile ScanSource(std::string_view text);
+// The name of an #include, `rest` being the line after the #; empty for any other line.
+std::string_view IncludeName(std::string_view rest);
 
 // The files of a shader folder. A file is read for its digest once and remembered until forget(); its text is not kept.
 // Thread-safe when the reader is.
@@ -52,8 +54,10 @@ public:
     bool read(const std::string& path, std::string& text) const { return m_read(path, text); }
     // Null when there is no such file.
     std::shared_ptr<const SourceFile> file(const std::string& path);
-    // The source and every file it can include, conditions aside: a name is looked for in the folder of the file that
-    // includes it, then in the shader folder. What is not found is left to the compiler to report.
+    // The file a name stands for in an #include: one in the folder of the file that includes it, else one in the shader
+    // folder. Empty when there is neither.
+    std::string included(const std::string& folder, const std::string& name);
+    // The source and every file it can include, conditions aside. What is not found is left to the compiler to report.
     std::vector<std::shared_ptr<const SourceFile>> closure(const std::string& folder, std::string_view source);
     // The files may have changed on the disk.
     void forget();

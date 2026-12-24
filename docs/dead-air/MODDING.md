@@ -2224,8 +2224,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 - DXC's preprocessor reads the source with the engine's include rules and macros and compiles it as
   HLSL 2018 with row-major matrices, or as HLSL 2021 when the shader and every file it includes say
   `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021). The
-  same line says that a pixel shader drawn into the scene writes linear light; one without it writes a display's colour,
-  as the original's did, and is converted (`OUTPUT_TRANSFORM.md`, section 3). Constant buffers keep
+  same line in the file that defines `main`, whichever file includes it, says that a pixel shader drawn into the scene
+  writes linear light; one without it writes a display's colour, as the original's did, and is converted
+  (`OUTPUT_TRANSFORM.md`, section 3). Constant buffers keep
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,

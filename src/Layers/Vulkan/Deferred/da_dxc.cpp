@@ -364,6 +364,8 @@ u32 da_dxc_native_model() { return g_dxc.native_model; }
 
 void da_dxc_forget_sources() { g_sources.forget(); }
 
+gs::Sources& da_dxc_sources() { return g_sources; }
+
 void da_dxc_log_stats()
 {
     string64 refused{}, native_errors{};
