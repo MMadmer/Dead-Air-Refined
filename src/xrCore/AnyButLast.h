@@ -7,9 +7,9 @@
 
 #include <atomic>
 
-// Which of several recordings of one sound is played next: any of them but the one that was played last. It stands
-// beside the list of the recordings and may be asked from any thread.
-class SoundTakes
+// Which of several alike - the recordings of one sound - is taken next: any of them but the one that was taken last. It
+// stands beside the list of them and may be asked from any thread.
+class AnyButLast
 {
     static_assert(std::atomic_ref<u32>::required_alignment <= alignof(u32));
     mutable u32 m_last{ u32(-1) };

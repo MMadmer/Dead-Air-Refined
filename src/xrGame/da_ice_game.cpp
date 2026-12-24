@@ -17,7 +17,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "xrSound/SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "GamePersistent.h"
@@ -28,7 +28,7 @@ namespace
 struct SSoundSet
 {
     xr_vector<ref_sound> sounds;
-    SoundTakes takes;
+    AnyButLast takes;
     bool made = false;
 
     void make(const shared_str& list)

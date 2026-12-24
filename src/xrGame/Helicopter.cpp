@@ -4,7 +4,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrScriptEngine/script_callback_ex.h"

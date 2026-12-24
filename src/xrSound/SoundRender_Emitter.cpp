@@ -5,7 +5,7 @@
 #include "SoundRender_Scene.h"
 #include "SoundRender_Source.h"
 
-#include "xrServerEntities/ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 extern float psSoundCull;
 

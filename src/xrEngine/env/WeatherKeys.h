@@ -12,7 +12,7 @@
 #include "xrCore/xrstring.h"
 #include "xrCommon/xr_vector.h"
 #include "xrSound/Sound.h"
-#include "xrSound/SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 
 class CInifile;
 class CLensFlareDescriptor;
@@ -97,7 +97,7 @@ public:
 
     protected:
         xr_vector<ref_sound> m_sounds;
-        SoundTakes m_takes;
+        AnyButLast m_takes;
     };
     using SSndChannelVec = xr_vector<SSndChannel*>;
 

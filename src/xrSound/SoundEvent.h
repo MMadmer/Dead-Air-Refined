@@ -4,7 +4,7 @@
 #pragma once
 
 #include "Sound.h"
-#include "SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 
 #include "xrCore/XMS/xms_assets.h"
 
@@ -100,7 +100,7 @@ private:
     {
         u32 when;
         xr_vector<ref_sound> sounds;
-        SoundTakes takes;
+        AnyButLast takes;
         Shape shape;
         float vary_pitch{}, vary_level{};
     };

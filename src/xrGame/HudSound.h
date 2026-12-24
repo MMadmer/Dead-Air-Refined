@@ -1,6 +1,6 @@
 #pragma once
 #include "SoundLayers.h"
-#include "xrSound/SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 
 struct HUD_SOUND_ITEM
 {
@@ -47,7 +47,7 @@ struct HUD_SOUND_ITEM
     SSnd* m_activeSnd;
     bool m_b_exclusive;
     xr_vector<SSnd> sounds;
-    SoundTakes takes;
+    AnyButLast takes;
 
     bool operator==(LPCSTR alias) const { return 0 == xr_stricmp(m_alias.c_str(), alias); }
 };

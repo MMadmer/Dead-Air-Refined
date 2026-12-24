@@ -14,6 +14,6 @@ namespace SoundNames
 // `mask` is a name, or one where * stands for any run of characters; both are the game's.
 [[nodiscard]] bool matches(pcstr mask, pcstr name);
 
-// One of ESoundTypes (ai_sounds.h) by its name without SOUND_TYPE_, in lower case. False for no type.
+// One of ESoundTypes (SoundTypes.h) by its name without SOUND_TYPE_, in lower case. False for no type.
 [[nodiscard]] bool type_of(const xr_string& word, u32& type);
 } // namespace SoundNames

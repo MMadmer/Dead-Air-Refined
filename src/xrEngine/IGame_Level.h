@@ -7,7 +7,7 @@
 #include "xrCDB/xr_area.h"
 #include "VoxelTerrain.h"
 #include "xrSound/Sound.h"
-#include "xrSound/SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 #include "xrCore/FixedVector.h"
 #include "EngineAPI.h"
 #include "EventAPI.h"
@@ -49,7 +49,7 @@ protected:
 
     // Static sounds
     xr_vector<ref_sound> Sounds_Random;
-    SoundTakes Sounds_Random_takes;
+    AnyButLast Sounds_Random_takes;
     u32 Sounds_Random_dwNextTime;
     bool Sounds_Random_Enabled;
     CameraRig* m_pCameras;

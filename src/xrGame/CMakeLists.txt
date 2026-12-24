@@ -129,7 +129,6 @@ target_sources(xrGame PRIVATE
     ai_obstacle_inline.h
     AI_PhraseDialogManager.cpp
     AI_PhraseDialogManager.h
-    ai_sounds.cpp
     ai_space.cpp
     ai_space.h
     ai_space_inline.h
@@ -1993,7 +1992,6 @@ target_sources(xrGame PRIVATE
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp
     ui/UIXmlInit.h
-    ../xrServerEntities/ai_sounds.h
     ../xrServerEntities/alife_human_brain.cpp
     ../xrServerEntities/alife_human_brain.h
     ../xrServerEntities/alife_human_brain_inline.h

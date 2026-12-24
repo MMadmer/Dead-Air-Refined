@@ -11,9 +11,9 @@
 #include "xrSound/SoundEvent.h"
 #include "xrSound/SoundMix.h"
 #include "xrSound/SoundSelection.h"
-#include "xrSound/SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 
-#include "xrServerEntities/ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 #include <cstring>
 #include <filesystem>
@@ -272,7 +272,7 @@ TEST(sound, the_mix_steps_back_and_stays_under_its_ceiling)
 // Any recording may follow any other, but not itself.
 TEST(sound, a_recording_does_not_follow_itself)
 {
-    SoundTakes takes;
+    AnyButLast takes;
     u32 last = u32(-1), seen = 0;
     for (int i = 0; i < 1000; ++i)
     {

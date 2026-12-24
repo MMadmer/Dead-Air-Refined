@@ -254,7 +254,7 @@ anything else that has a place. What the table gives no place - the interface, b
 head, in the middle or on the side its position names. No place changes how loud a sound is.
 
 **No recording twice in a row.** Wherever the engine has several recordings of one sound - shots, hits, collisions,
-ricochets, replies, the weather's random sounds, the music of a level - the next one is any but the last (`SoundTakes`).
+ricochets, replies, the weather's random sounds, the music of a level - the next one is any but the last (`AnyButLast`).
 
 **Sound events.** What changes while it sounds - an engine by its turns and load, an aircraft, a machine of a script - is
 a `SoundEvent`: loops that all play, each as loud and as fast as the thing's numbers say, and sounds of its moments. The

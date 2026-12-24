@@ -2,7 +2,7 @@
 
 #include "Weapon.h"
 #include "HudSound.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 #include <span>
 

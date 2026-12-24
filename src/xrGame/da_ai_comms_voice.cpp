@@ -10,7 +10,7 @@
 #include "carried_sounds.h"
 #include "stalker_sound_data.h"
 #include "sound_player.h"
-#include "xrSound/SoundTakes.h"
+#include "xrCore/AnyButLast.h"
 #include "danger_object.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
@@ -32,7 +32,7 @@ xr_vector<DeviceSound> g_devices;
 // Loaded radio squelch and PDA tone sounds, cloned for every device sound.
 xr_vector<ref_sound> g_radio_sources;
 xr_vector<ref_sound> g_pda_sources;
-SoundTakes g_radio_takes, g_pda_takes;
+AnyButLast g_radio_takes, g_pda_takes;
 
 constexpr size_t spoken_cap = 4;
 constexpr size_t decoded_cap = 8;

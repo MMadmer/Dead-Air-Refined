@@ -34,7 +34,7 @@
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
