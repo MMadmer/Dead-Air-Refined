@@ -606,7 +606,6 @@ public:
     void ShowScopeBones();
     void SetScopeBoneVisible(const shared_str& bone_name, BOOL visible);
 
-    CWeaponAmmo* m_pCurrentAmmo;
     u8 m_ammoType;
     u8 m_set_next_ammoType_on_reload;
     // Multitype ammo support

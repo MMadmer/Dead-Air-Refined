@@ -803,7 +803,7 @@ public:
     bool can_fire_right_now();
 
 public:
-    using ignored_touched_objects_type = xr_vector<IGameObject*>;
+    using ignored_touched_objects_type = xr_vector<ObjectRef<IGameObject>>;
     inline ignored_touched_objects_type& ignored_touched_objects() { return m_ignored_touched_objects; }
     void generate_take_event(IGameObject const* const object) const;
 

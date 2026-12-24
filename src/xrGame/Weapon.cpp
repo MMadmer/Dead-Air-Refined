@@ -147,7 +147,6 @@ CWeapon::CWeapon()
     m_zoom_params.m_pVision = nullptr;
     m_zoom_params.m_pNight_vision = nullptr;
 
-    m_pCurrentAmmo = nullptr;
 
     m_pFlameParticles2 = nullptr;
 

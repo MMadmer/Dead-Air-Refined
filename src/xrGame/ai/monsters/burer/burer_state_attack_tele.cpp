@@ -186,7 +186,7 @@ void CStateBurerAttackTele::FindFreeObjects(xr_vector<IGameObject*>& tpObjects, 
             is_quest_item(obj))
             continue;
 
-        tele_objects.push_back(obj);
+        tele_objects.emplace_back(obj);
     }
 }
 
@@ -210,8 +210,10 @@ void CStateBurerAttackTele::FindObjects()
     pos.mad(object->Position(), dir, dist / 2.f);
     FindFreeObjects(m_nearest, pos);
 
-    std::ranges::sort(tele_objects, {}, [](const CPhysicsShellHolder* it) { return it->ID(); });
-    tele_objects.erase(std::unique(tele_objects.begin(), tele_objects.end()), tele_objects.end());
+    const auto id = [](const ObjectRef<CPhysicsShellHolder>& it) { return it.handle().id; };
+    std::ranges::sort(tele_objects, {}, id);
+    const auto rest = std::ranges::unique(tele_objects, {}, id);
+    tele_objects.erase(rest.begin(), rest.end());
 }
 
 void CStateBurerAttackTele::FireAllToEnemy()
@@ -325,6 +327,7 @@ bool CStateBurerAttackTele::CheckTeleStart()
 
 void CStateBurerAttackTele::SelectObjects()
 {
+    erase_lost(tele_objects, std::identity{});
     const size_t max = std::min(tele_objects.size(), (size_t)object->m_tele_max_handled_objects);
     if (object->CTelekinesis::get_objects_count() > max)
         return;
@@ -332,7 +335,7 @@ void CStateBurerAttackTele::SelectObjects()
     // The nearest to the enemy, equals by their ids.
     const Fvector enemy_position = object->EnemyMan.known_position();
     std::ranges::stable_sort(tele_objects, {},
-        [&enemy_position](const CPhysicsShellHolder* it) { return enemy_position.distance_to(it->Position()); });
+        [&enemy_position](const ObjectRef<CPhysicsShellHolder>& it) { return enemy_position.distance_to(it->Position()); });
 
     for (u32 i = 0; i < max; ++i)
     {

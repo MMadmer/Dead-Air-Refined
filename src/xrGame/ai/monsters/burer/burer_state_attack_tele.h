@@ -10,7 +10,7 @@ class CStateBurerAttackTele : public CBurerState
     static constexpr u32 MAX_TIME_CHECK_FAILURE = 6000;
 
 private:
-    xr_vector<CPhysicsShellHolder*> tele_objects;
+    xr_vector<ObjectRef<CPhysicsShellHolder>> tele_objects;
     ObjectRef<CPhysicsShellHolder> selected_object;
     xr_vector<IGameObject*> m_nearest;
 
