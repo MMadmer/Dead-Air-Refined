@@ -52,6 +52,16 @@ u16 storyId2GameId(ALife::_STORY_ID id)
     return u16(-1);
 }
 
+namespace
+{
+// A script may make a task before it gives it, and where no level is up.
+void TellTasksChanged()
+{
+    if (g_pGameLevel)
+        Level().GameTaskManager().OnTasksChanged();
+}
+} // namespace
+
 SGameTaskObjective::SGameTaskObjective()
     : m_task_state(eTaskStateDummy),
       m_task_type(eTaskTypeDummy),
@@ -264,6 +274,7 @@ void CGameTask::Load(const TASK_ID& id)
 void SGameTaskObjective::SetTaskState(ETaskState state)
 {
     m_task_state = state;
+    TellTasksChanged();
     if ((m_task_state == eTaskStateFail) || (m_task_state == eTaskStateCompleted))
     {
         RemoveMapLocations(false);
@@ -464,6 +475,7 @@ void SGameTaskObjective::ChangeMapLocation(pcstr new_map_location, u16 new_map_o
     m_map_object_id = new_map_object_id;
 
     m_task_state = eTaskStateInProgress;
+    TellTasksChanged();
     CreateMapLocation(false);
 }
 
@@ -656,13 +668,21 @@ void SGameTaskObjective::SetIconName_script(pcstr tex)
     m_icon_rect.rb.sub(m_icon_rect.rb, m_icon_rect.lt);
 }
 
-void SGameTaskObjective::AddCompleteInfo_script(pcstr str) { m_completeInfos.emplace_back(str); }
+void SGameTaskObjective::AddCompleteInfo_script(pcstr str)
+{
+    m_completeInfos.emplace_back(str);
+    TellTasksChanged();
+}
 void SGameTaskObjective::AddCompleteFunc_script(pcstr str) { m_pScriptHelper.m_s_complete_lua_functions.emplace_back(str); }
 
 void SGameTaskObjective::AddOnCompleteInfo_script(pcstr str) { m_infos_on_complete.emplace_back(str); }
 void SGameTaskObjective::AddOnCompleteFunc_script(pcstr str) { m_pScriptHelper.m_s_lua_functions_on_complete.emplace_back(str); }
 
-void SGameTaskObjective::AddFailInfo_script(pcstr str) { m_failInfos.emplace_back(str); }
+void SGameTaskObjective::AddFailInfo_script(pcstr str)
+{
+    m_failInfos.emplace_back(str);
+    TellTasksChanged();
+}
 void SGameTaskObjective::AddFailFunc_script(pcstr str) { m_pScriptHelper.m_s_fail_lua_functions.emplace_back(str); }
 
 void SGameTaskObjective::AddOnFailInfo_script(pcstr str) { m_infos_on_fail.emplace_back(str); }
@@ -674,6 +694,7 @@ void SGameTaskObjective::CommitScriptHelperContents()
     m_pScriptHelper.init_functors(m_pScriptHelper.m_s_fail_lua_functions, m_fail_lua_functions);
     m_pScriptHelper.init_functors(m_pScriptHelper.m_s_lua_functions_on_complete, m_lua_functions_on_complete);
     m_pScriptHelper.init_functors(m_pScriptHelper.m_s_lua_functions_on_fail, m_lua_functions_on_fail);
+    TellTasksChanged();
 }
 
 void SScriptTaskHelper::init_functors(xr_vector<shared_str>& v_src, task_state_functors& v_dest)

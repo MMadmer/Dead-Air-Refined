@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<w>
+    <window x="0" y="0" width="1024" height="768">
+        <title x="10" y="10">st_title</title>
+        <button name="ok" x="10" y="700" width="100" height="30"/>
+        <button name="cancel" x="120" y="700" width="100" height="30"/>
+        <hint>st_hint</hint>
+    </window>
+</w>

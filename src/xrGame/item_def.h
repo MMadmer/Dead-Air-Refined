@@ -6,8 +6,8 @@
 // the weight and the cost with upgrades.
 #pragma once
 
-#include "xrCommon/xr_hash_map.h"
 #include "hit_immunity.h"
+#include "section_defs.h"
 #include "xrServerEntities/inventory_space.h"
 
 class CInifile;
@@ -94,18 +94,8 @@ private:
     bool m_has_icon{};
 };
 
-// Of the main thread, like the items themselves. A definition stays where it is for as long as the game runs.
-class ItemDefTable
-{
-public:
-    // The section of an item, or any other: what it does not say is left at its default.
-    const ItemDef& operator[](const shared_str& section);
-    // The settings were read again.
-    void reread();
-
-private:
-    xr_node_hash_map<shared_str, ItemDef> m_defs;
-};
+// The section of an item, or any other: what it does not say is left at its default.
+using ItemDefTable = SectionDefs<ItemDef>;
 
 ItemDefTable& item_defs();
 

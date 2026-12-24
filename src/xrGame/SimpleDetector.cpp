@@ -83,11 +83,7 @@ void CUIArtefactDetectorSimple::construct(CSimpleDetector* p)
     Flash(false, 0.0f);
 }
 
-CUIArtefactDetectorSimple::~CUIArtefactDetectorSimple()
-{
-    m_flash_light.destroy();
-    m_on_off_light.destroy();
-}
+CUIArtefactDetectorSimple::~CUIArtefactDetectorSimple() = default;
 
 void CUIArtefactDetectorSimple::Flash(bool bOn, float fRelPower)
 {
@@ -106,8 +102,7 @@ void CUIArtefactDetectorSimple::Flash(bool bOn, float fRelPower)
         K->LL_SetBoneVisible(m_flash_bone, FALSE, TRUE);
         m_turn_off_flash_time = 0;
     }
-    if (m_flash_light && bOn != m_flash_light->get_active())
-        m_flash_light->set_active(bOn);
+    m_flash_light.set(bOn);
 }
 
 void CUIArtefactDetectorSimple::setup_internals()
@@ -116,25 +111,21 @@ void CUIArtefactDetectorSimple::setup_internals()
     m_lights_initialized = true;
 
     const shared_str& hudSection = m_parent->HudItemData()->m_sect_name;
-    const float flashLightRange = pSettings->r_float(hudSection, "flash_light_range");
-    if (flashLightRange > 0.f)
+    const auto create = [&](LightFixture& fixture, pcstr range_key)
     {
-        m_flash_light = GEnv.Render->light_create();
-        m_flash_light->set_shadow(false);
-        m_flash_light->set_type(IRender_Light::POINT);
-        m_flash_light->set_range(flashLightRange);
-        m_flash_light->set_hud_mode(true);
-    }
-
-    const float onOffLightRange = pSettings->r_float(hudSection, "onoff_light_range");
-    if (onOffLightRange > 0.f)
-    {
-        m_on_off_light = GEnv.Render->light_create();
-        m_on_off_light->set_shadow(false);
-        m_on_off_light->set_type(IRender_Light::POINT);
-        m_on_off_light->set_range(onOffLightRange);
-        m_on_off_light->set_hud_mode(true);
-    }
+        const float range = pSettings->r_float(hudSection, range_key);
+        if (range <= 0.f)
+            return;
+        IRender_Light& light = fixture.create(IRender_Light::POINT);
+        light.set_shadow(false);
+        light.set_range(range);
+        light.set_hud_mode(true);
+    };
+    create(m_flash_light, "flash_light_range");
+    create(m_on_off_light, "onoff_light_range");
+    if (m_on_off_light.main.render)
+        m_on_off_light.set_color(LALib.FindItem("det_on_off"), 1.f);
+    m_on_off_light.set(true);
 
     IKinematics* K = m_parent->HudItemData()->m_model;
     R_ASSERT(K);
@@ -149,9 +140,6 @@ void CUIArtefactDetectorSimple::setup_internals()
         K->LL_SetBoneVisible(m_flash_bone, FALSE, TRUE);
     if (m_on_off_bone != BI_NONE)
         K->LL_SetBoneVisible(m_on_off_bone, TRUE, TRUE);
-
-    m_pOnOfLAnim = LALib.FindItem("det_on_off");
-    m_pFlashLAnim = LALib.FindItem("det_flash");
 }
 
 void CUIArtefactDetectorSimple::update()
@@ -168,18 +156,9 @@ void CUIArtefactDetectorSimple::update()
 
         firedeps fd;
         m_parent->HudItemData()->setup_firedeps(fd);
-        if (m_flash_light && m_flash_light->get_active())
-            m_flash_light->set_position(fd.vLastFP);
-
-        if (m_on_off_light)
-        {
-            m_on_off_light->set_position(fd.vLastFP2);
-            if (!m_on_off_light->get_active())
-                m_on_off_light->set_active(true);
-
-            int frame = 0;
-            const u32 clr = m_pOnOfLAnim->CalculateRGB(Device.fTimeGlobal, frame);
-            m_on_off_light->set_color(Fcolor(clr));
-        }
+        if (m_flash_light.burns())
+            m_flash_light.place(Fmatrix().translate(fd.vLastFP));
+        if (m_on_off_light.burns())
+            m_on_off_light.place(Fmatrix().translate(fd.vLastFP2));
     }
 }

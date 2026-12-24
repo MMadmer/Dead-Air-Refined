@@ -64,7 +64,7 @@ static void warmup_character_descriptions()
 void init_game_globals()
 {
     InitHudSoundSettings();
-    CInfoPortion::InitInternal(false, true);
+    CInfoPortion::Init();
     CEncyclopediaArticle::InitInternal(false, true);
     CPhraseDialog::InitInternal();;
     CCharacterInfo::InitInternal();
@@ -89,8 +89,7 @@ void clean_game_globals()
     story_ids.clear();
     spawn_story_ids.clear();
 
-    CInfoPortion::DeleteSharedData();
-    CInfoPortion::DeleteIdToIndexData();
+    CInfoPortion::Destroy();
 
     CEncyclopediaArticle::DeleteSharedData();
     CEncyclopediaArticle::DeleteIdToIndexData();

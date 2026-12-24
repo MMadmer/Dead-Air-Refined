@@ -38,7 +38,7 @@ authorization headers must never be written to the engine log.
 
 The server's address is not only the build's own (`BugReportConfig::Host`,
 `SubmitPath`): at each start the game takes the services document from the
-branch `remote` of the repository (`src/xrGame/ui/RemoteConfig.cpp`, published by
+branch `remote` of the repository (`src/xrServices/RemoteConfig.cpp`, published by
 `tools/remote/remote_config.py`) and its `report_host` and `report_path`, when
 well formed, override the build's. The document is encrypted on GitHub and in
 `appdataemote`, and the copy the last start kept serves while GitHub is out of
@@ -89,13 +89,41 @@ A frame in play that takes more than `dar_hitch_ms` (25) and twice the usual one
 every report: `* [hitch] frame N took ... ms`, then what the main thread did in it, the longest first and by name (a
 model, a set of motions, a texture, a sound, a particle effect, a pipeline by its shaders, a script, a spawn, what was
 destroyed, a save being taken, a file read outside all of these), what the other threads did meanwhile, how long it
-waited for tasks and for the graphics, and how much of it nothing here names. `dar_hitches` writes the sums per kind and
-the last slow frames, `dar_hitches reset` starts the account anew.
+waited for tasks, for the loaders and for the graphics, and how much of it nothing here names. `dar_hitches` writes the
+sums per kind and the last slow frames, `dar_hitches reset` starts the account anew.
 
 The account is `src/xrCore/Hitches.h`. Work that can hold a frame up belongs in it: `Hitches::Scope` around what is
 made or read, with the name of the thing, `Hitches::Wait` around a wait. A scope costs a tenth of a microsecond, so it
 goes around a load and never into a loop over triangles. Time within a nested scope counts for the nested one alone.
 The Vulkan layer knows nothing of the engine and tells it through `gvk::HoldUps`.
+
+## What a frame is made of
+
+**The profiler** is a window of the debug mode's editor (Tools, Profiler). While it is open and records, every thread
+writes the begin and the end of its zones into a ring of its own (`src/xrCore/Prof.h`), and the card's timers tell its
+passes. The strip shows the times of the last 600 frames; a click on one stops the recording and opens that frame, and
+"Stop at a Frame Above" does the same by itself, four frames later, when the card's passes of the slow one are known. The
+view of the threads is moved by dragging, brought nearer by the wheel and set to a zone by a double click on it. The card
+has a lane of its own that counts from the program's start of the frame: its clock is another one, so only lengths and
+order within the lane are exact, not its place against the threads. Totals are the time of every name, with what lies
+within it (whole) and without (own).
+
+**`dar_trace [frames]`** (30, at most 120) records the next frames without the window and writes `trace_<time>.json` among
+the logs; Save Trace in the window writes the frames around the open one. The file is Chrome's trace format, which
+`chrome://tracing`, Perfetto and Speedscope open.
+
+**A zone** is `const Prof::Zone zone("name");` in the scope it names; a task begins with one, or it is only called "task".
+While nothing records it costs a load and a branch, so it may stand in the shipped program, but not in a loop over
+triangles: a thread keeps 131072 events, which is what the window can look back at. The systems of the frame, the turns of
+the scheduler and the updates of the objects by their classes, the hitches' scopes and waits, the brackets of
+`GpuTimers` and the work of the Vulkan layer's threads (`gvk::Zones`) are zones already.
+
+**Tuning** is the window beside it: the console's variables with their ranges, and, in the debug mode, the sections of the
+composed `system.ltx`. A changed line of a section is there for whoever reads it next; an object that has read it keeps
+what it read. Nothing is written to a file: the changes are copied as console commands or as a module's `.ltxp`.
+
+Neither window holds the world: the pause, the time and the weather stay the game's while they are open
+(`ide_tool::holds_world`). ImGui has a frame only while a window of it is up (`Device.imgui_frame()`).
 
 ## Stack overflows
 
@@ -123,6 +151,10 @@ The manifest records:
   hashes for diagnostically important files (scripts and configs first, for a second
   and a half at most: the game stands still meanwhile);
 - the state of the installed content set.
+
+A process the system ends by itself (a corrupted heap, a stack without room for a handler) leaves no report: the filter of
+unhandled exceptions is never asked. A vectored handler is not taken for it: it sees every exception of the process, the
+handled ones too, and has to do without the heap and the log's locks in a process that has just lost one of them.
 
 The developer must retain the matching PDB files for public builds. The report
 contains enough `build + module + RVA` information to symbolize a stack without

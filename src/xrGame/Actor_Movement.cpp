@@ -219,8 +219,9 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         vControlAccel.x += -1;
     if (mstate_wf & mcRStrafe)
         vControlAccel.x += 1;
-    if ((mstate_wf & mcAnyMove) && m_move_stick.magnitude > EPS && !m_fall_roll.active)
-        vControlAccel.set(m_move_stick.x, 0.f, -m_move_stick.y);
+    if (const ControllerAxisState& stick = m_command.Stick();
+        (mstate_wf & mcAnyMove) && stick.magnitude > EPS && !m_fall_roll.active)
+        vControlAccel.set(stick.x, 0.f, -stick.y);
 
     CPHMovementControl::EEnvironment curr_env = character_physics_support()->movement()->Environment();
     if (curr_env == CPHMovementControl::peOnGround || curr_env == CPHMovementControl::peAtWall)
@@ -250,13 +251,12 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
 
         if (CanJump() && (mstate_wf & mcJump))
         {
-            CBackpack* backpack = GetBackpack();
-            if (backpack)
-                m_fJumpSpeed *= backpack->m_fJumpSpeed;
+            const CBackpack* backpack = GetBackpack();
+            Jump = backpack ? m_fJumpSpeed * backpack->m_fJumpSpeed : m_fJumpSpeed;
+            character_physics_support()->movement()->SetJumpUpVelocity(Jump);
 
             mstate_real |= mcJump;
             m_bJumpKeyPressed = TRUE;
-            Jump = m_fJumpSpeed;
             m_fJumpTime = s_fJumpTime;
 
             //уменьшить силу игрока из-за выполненого прыжка
@@ -441,9 +441,9 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         mstate_real &= ~(mcSprint | mcBack | mcLStrafe | mcRStrafe | mcLookout);
     }
 
-    // transform local dir to world dir
+    // The body goes where the player looks in this frame: its model turns after the view, and only once it moves.
     Fmatrix mOrient;
-    mOrient.rotateY(-r_model_yaw);
+    mOrient.rotateY(-(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active())->GetWorldYaw());
     mOrient.transform_dir(vControlAccel);
 }
 
@@ -536,7 +536,7 @@ bool CActor::g_LadderOrient()
     return true;
 }
 // ****************************** Update actor orientation according to camera orientation
-void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
+void CActor::LookWithCamera()
 {
     // capture camera into torso (only for FirstEye & LookAt cameras)
     if (eacFreeLook != cam_active)
@@ -562,6 +562,11 @@ void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
         r_torso.yaw = unaffected_r_torso.yaw + dangle.y;
         r_torso.pitch = unaffected_r_torso.pitch + dangle.x;
     }
+}
+
+void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
+{
+    LookWithCamera();
 
     // если есть движение - выровнять модель по камере
     if (mstate_rl & mcAnyMove)

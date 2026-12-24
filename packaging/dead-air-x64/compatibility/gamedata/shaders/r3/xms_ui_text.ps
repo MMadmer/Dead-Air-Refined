@@ -3,12 +3,16 @@
 // size. The middle one of the three colour channels keeps the corners; alpha is the distance to the whole outline.
 #include "common.h"
 
-static const float PAGE_SIDE = 1024.0; // texels, FontFaces.cpp
-static const float RANGE = 8.0;        // texels from nought to one, GlyphField::Range
+Texture2DArray s_letters;
+
+static const float PAGE_SIDE = 512.0; // texels, FontFaces::PageSide
+static const float RANGE = 8.0;       // texels from nought to one, GlyphField::Range
 
 float4 main(p_TL I) : SV_Target
 {
-	float4 field = s_base.Sample(smp_rtlinear, I.Tex0);
+	// the whole of u is the page
+	float page = floor(I.Tex0.x);
+	float4 field = s_letters.SampleLevel(smp_rtlinear, float3(I.Tex0.x - page, I.Tex0.y, page), 0.0);
 	float corners = max(min(field.r, field.g), min(max(field.r, field.g), field.b));
 
 	// the range in pixels of the screen; under two of them corners are finer than a pixel and only leave noise

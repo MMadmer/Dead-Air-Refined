@@ -1242,6 +1242,7 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
         Msg("! Script save capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
         return false;
     }
+    XmsGame::AskScriptsForState();
     const float scripts = stage();
 
     job.head = std::make_unique<CMemoryWriter>();
@@ -1257,7 +1258,7 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
     registry().save(*job.tail);
 
     job.extensionBase = SaveExtensionContainer::snapshot_loaded_chunks();
-    if (!SaveExtensionGameplay::capture(job.extensionMutations))
+    if (!SaveExtensionGameplay::capture(objects(), job.extensionMutations))
     {
         Msg("! Save-extension capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
         return false;
@@ -1316,17 +1317,13 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
         VERIFY(id == object.second->ID);
         register_object(object.second, false);
     }
+    server().Ids().HandOutLast(SaveExtensionGameplay::given_back_ids());
 
     registry().load(source);
     XmsSaves::OnRegistriesLoaded(registry());
 
-    // An item has no relations: what is kept about its id is somebody's who had the id before.
-    const size_t forgotten = registry().compact([this](const u16 id) {
-        CSE_ALifeDynamicObject* object = objects().object(id, true);
-        return object && !smart_cast<CSE_ALifeInventoryItem*>(object);
-    });
-    if (forgotten)
-        Msg("* %zu records of objects that are gone and of the oldest news were dropped", forgotten);
+    if (const size_t forgotten = registry().compact(objects()))
+        Msg("* %zu records of objects that are gone, of the oldest news and of repeated tasks were dropped", forgotten);
 
     // XMS: a module updated since this save was written has its new spawn
     // vertices composed (spawns().load above runs the composer on this path
@@ -1579,14 +1576,12 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     return true;
 }
 
-// The save is taken at the start of the next frame: the packet may come out of the middle of a script.
-void CALifeStorageManager::save(NET_Packet& net_packet)
+// The save is taken at the start of the next frame: the request may come out of the middle of a script.
+void CALifeStorageManager::request_save(pcstr name, bool update_name, bool show_status)
 {
-    shared_str game_name;
-    net_packet.r_stringZ(game_name);
     SaveRequest& request = m_save_requests.emplace_back();
-    request.name = game_name.c_str();
-    request.update_name = !!net_packet.r_u8();
-    request.show_status = net_packet.r_eof() || !!net_packet.r_u8();
+    request.name = name;
+    request.update_name = update_name;
+    request.show_status = show_status;
     activeStorageManager = this;
 }

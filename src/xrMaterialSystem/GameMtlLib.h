@@ -8,6 +8,8 @@
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/RenderFactory.h"
 
+#include <atomic>
+
 constexpr u32 GAMEMTLS_CHUNK_VERSION      = 0x1000;
 constexpr u32 GAMEMTLS_CHUNK_AUTOINC      = 0x1001;
 constexpr u32 GAMEMTLS_CHUNK_MTLS         = 0x1002;
@@ -288,14 +290,14 @@ public:
     // so the log is throttled.
     void report_missing_material(pcstr name, int id) const
     {
-        static u32 hits = 0;
-        ++hits;
-        if (hits <= 10 || (hits % 500) == 0)
+        static std::atomic<u32> hits;
+        const u32 hit = ++hits;
+        if (hit <= 10 || (hit % 500) == 0)
         {
             if (name)
-                Msg("! Material '%s' is not in the library (case %u)", name, hits);
+                Msg("! Material '%s' is not in the library (case %u)", name, hit);
             else
-                Msg("! Material id %d is not in the library (case %u)", id, hits);
+                Msg("! Material id %d is not in the library (case %u)", id, hit);
         }
     }
 

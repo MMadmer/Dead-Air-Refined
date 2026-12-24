@@ -10,6 +10,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "Actor.h"
 #include "CharacterPhysicsSupport.h"
+#include "debris.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -39,6 +40,75 @@ lv_transition_factor   =1       ; коэффициент передачи лин
 av_transition_factor   =1       ; коэффициент передачи угловой скорости
 
 */
+namespace
+{
+struct Transition
+{
+    float random_min{1.f};
+    float random_hit{1.f};
+    float impulse{1.f};
+    float linear{1.f};
+    float angular{1.f};
+    u16 bone;
+
+    Transition(IKinematics& own, const CInifile* part) : bone(own.LL_GetBoneRoot())
+    {
+        constexpr pcstr to_parts = "impulse_transition_to_parts";
+        constexpr pcstr from_source = "impulse_transition_from_source_bone";
+        const CInifile* whole = own.LL_UserData();
+        if (whole && whole->section_exist(to_parts))
+        {
+            random_min = whole->r_float(to_parts, "random_min");
+            random_hit = whole->r_float(to_parts, "random_hit_imp");
+            Take(own, *whole, to_parts);
+        }
+        if (part && part->section_exist(from_source))
+            Take(own, *part, from_source);
+    }
+
+private:
+    void Take(IKinematics& own, const CInifile& ini, pcstr section)
+    {
+        if (ini.line_exist(section, "ref_bone"))
+            bone = own.LL_BoneID(ini.r_string(section, "ref_bone"));
+        impulse = ini.r_float(section, "imp_transition_factor");
+        linear = ini.r_float(section, "lv_transition_factor");
+        angular = ini.r_float(section, "av_transition_factor");
+    }
+};
+
+struct PartMotion
+{
+    Fvector velocity;
+    Fvector spin;
+    Fvector struck{}; // where the hit was, with its share of the impulse
+    Fvector hit{};
+    Fvector random; // the impulse at the centre
+};
+
+PartMotion motion_of(CPhysicsShellHolder& owner, const SHit& hit, const Transition& transition, const Fvector& centre, float mass)
+{
+    PartMotion motion;
+    const CPhysicsElement* element = owner.PPhysicsShell()->get_Element(transition.bone);
+    element->GetPointVel(motion.velocity, centre);
+    motion.velocity.mul(transition.linear);
+    element->get_AngularVel(motion.spin);
+    motion.spin.mul(transition.angular);
+
+    float random = transition.random_min * mass;
+    if (hit.is_valide() && hit.bone() != BI_NONE)
+    {
+        Fmatrix bone;
+        bone.mul_43(owner.XFORM(), PKinematics(owner.Visual())->LL_GetTransform(hit.bone()));
+        bone.transform_tiny(motion.struck, hit.bone_space_position());
+        motion.hit.mul(hit.direction(), hit.phys_impulse() * transition.impulse);
+        random += transition.random_hit * hit.phys_impulse();
+    }
+    motion.random.random_dir().mul(random);
+    return motion;
+}
+} // namespace
+
 CPHDestroyable::CPHDestroyable()
 {
     m_flags.flags = 0;
@@ -135,16 +205,22 @@ void CPHDestroyable::Destroy(u16 source_id /*=u16(-1)*/, LPCSTR section /*="ph_s
     if (obj->PPhysicsShell())
         obj->PPhysicsShell()->Enable();
     obj->processing_activate();
-    if (source_id == obj->ID())
-    {
+    // What a whirlwind has torn apart it keeps in the air, and a creature's remains are searched: they stay objects.
+    const bool breaks_itself = source_id == obj->ID();
+    if (breaks_itself)
         m_flags.set(fl_released, false);
+    m_debris.clear();
+    m_debris_time = READ_IF_EXISTS(pSettings, r_float, section, "remove_time", 0.f);
+    for (const shared_str& model : m_destroyed_obj_visual_names)
+    {
+        if (breaks_itself && debris::takes_part(model))
+            m_debris.push_back(model);
+        else
+            GenSpawnReplace(source_id, section, model);
     }
-    xr_vector<shared_str>::iterator i = m_destroyed_obj_visual_names.begin(), e = m_destroyed_obj_visual_names.end();
-
-    for (; e != i; ++i)
-        GenSpawnReplace(source_id, section, *i);;
-    ///////////////////////////////////////////////////////////////////////////
     m_flags.set(fl_destroyed, true);
+    if (breaks_itself && !m_depended_objects)
+        ReleaseParts();
 }
 
 void CPHDestroyable::Load(CInifile* ini, LPCSTR section)
@@ -173,6 +249,9 @@ void CPHDestroyable::Load(CInifile* ini, LPCSTR section)
                 m_destroyed_obj_visual_names.push_back(I.first);
         }
     }
+    // The models are read with the thing itself, not in the moment it breaks.
+    for (const shared_str& model : m_destroyed_obj_visual_names)
+        debris::takes_part(model);
 }
 void CPHDestroyable::Load(LPCSTR section)
 {
@@ -192,6 +271,7 @@ void CPHDestroyable::RespawnInit()
     m_flags.set(fl_released, true);
     m_destroyed_obj_visual_names.clear();
     m_notificate_objects.clear();
+    m_debris.clear();
     m_depended_objects = 0;
 }
 void CPHDestroyable::SheduleUpdate(u32 dt)
@@ -215,90 +295,30 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
     VERIFY(own_K && new_K && own_shell && new_shell);
     CInifile* own_ini = own_K->LL_UserData();
     CInifile* new_ini = new_K->LL_UserData();
-    //////////////////////////////////////////////////////////////////////////////////
+
     Fmatrix own_transform;
     own_shell->GetGlobalTransformDynamic(&own_transform);
     new_shell->SetGlTransformDynamic(own_transform);
-    ////////////////////////////////////////////////////////////
 
-    ////////////////////////////////////////////////////////////////////////////////////
-    float random_min = 1.f;
-    float random_hit_imp = 1.f;
-    ////////////////////////////////////////////////////////////////////////////////////
-    u16 ref_bone = own_K->LL_GetBoneRoot();
-
-    float imp_transition_factor = 1.f;
-    float lv_transition_factor = 1.f;
-    float av_transition_factor = 1.f;
-    ////////////////////////////////////////////////////////////////////////////////////
-    if (own_ini && own_ini->section_exist("impulse_transition_to_parts"))
+    if (own_ini && own_ini->section_exist("impulse_transition_to_parts") && own_ini->section_exist("collide_parts"))
     {
-        random_min = own_ini->r_float("impulse_transition_to_parts", "random_min");
-        random_hit_imp = own_ini->r_float("impulse_transition_to_parts", "random_hit_imp");
-        ////////////////////////////////////////////////////////
-        if (own_ini->line_exist("impulse_transition_to_parts", "ref_bone"))
-            ref_bone = own_K->LL_BoneID(own_ini->r_string("impulse_transition_to_parts", "ref_bone"));
-        imp_transition_factor = own_ini->r_float("impulse_transition_to_parts", "imp_transition_factor");
-        lv_transition_factor = own_ini->r_float("impulse_transition_to_parts", "lv_transition_factor");
-        av_transition_factor = own_ini->r_float("impulse_transition_to_parts", "av_transition_factor");
-
-        if (own_ini->section_exist("collide_parts"))
-        {
-            if (own_ini->line_exist("collide_parts", "small_object"))
-            {
-                new_shell->SetSmall();
-            }
-            if (own_ini->line_exist("collide_parts", "ignore_small_objects"))
-            {
-                new_shell->SetIgnoreSmall();
-            }
-        }
+        if (own_ini->line_exist("collide_parts", "small_object"))
+            new_shell->SetSmall();
+        if (own_ini->line_exist("collide_parts", "ignore_small_objects"))
+            new_shell->SetIgnoreSmall();
     }
 
-    if (new_ini && new_ini->section_exist("impulse_transition_from_source_bone"))
-    {
-        ////////////////////////////////////////////////////////
-        if (new_ini->line_exist("impulse_transition_from_source_bone", "ref_bone"))
-            ref_bone = own_K->LL_BoneID(new_ini->r_string("impulse_transition_from_source_bone", "ref_bone"));
-        imp_transition_factor = new_ini->r_float("impulse_transition_from_source_bone", "imp_transition_factor");
-        lv_transition_factor = new_ini->r_float("impulse_transition_from_source_bone", "lv_transition_factor");
-        av_transition_factor = new_ini->r_float("impulse_transition_from_source_bone", "av_transition_factor");
-    }
-    //////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    CPhysicsElement* own_element = own_shell->get_Element(ref_bone);
-    u16 new_el_number = new_shell->get_ElementsNumber();
-
-    for (u16 i = 0; i < new_el_number; ++i)
+    const Transition transition(*own_K, new_ini);
+    for (u16 i = 0; i < new_shell->get_ElementsNumber(); ++i)
     {
         CPhysicsElement* e = new_shell->get_ElementByStoreOrder(i);
-        float random_hit = random_min * e->getMass();
-        if (m_fatal_hit.is_valide() && m_fatal_hit.bone() != BI_NONE)
-        {
-            Fvector pos;
-            Fmatrix m;
-            m.set(own_K->LL_GetTransform(m_fatal_hit.bone()));
-            m.mulA_43(PPhysicsShellHolder()->XFORM());
-            m.transform_tiny(pos, m_fatal_hit.bone_space_position());
-            e->applyImpulseVsGF(pos, m_fatal_hit.direction(), m_fatal_hit.phys_impulse() * imp_transition_factor);
-            random_hit += random_hit_imp * m_fatal_hit.phys_impulse();
-        }
-        Fvector rnd_dir;
-        rnd_dir.random_dir();
-        e->applyImpulse(rnd_dir, random_hit);
-        Fvector mc;
-        mc.set(e->mass_Center());
-
-        Fvector res_lvell;
-        own_element->GetPointVel(res_lvell, mc);
-
-        res_lvell.mul(lv_transition_factor);
-        e->set_LinearVel(res_lvell);
-
-        Fvector res_avell;
-        own_element->get_AngularVel(res_avell);
-        res_avell.mul(av_transition_factor);
-        e->set_AngularVel(res_avell);
+        const PartMotion motion =
+            motion_of(*PPhysicsShellHolder(), m_fatal_hit, transition, e->mass_Center(), e->getMass());
+        if (const float impulse = motion.hit.magnitude(); impulse > 0.f)
+            e->applyImpulseVsGF(motion.struck, Fvector().div(motion.hit, impulse), impulse);
+        e->applyImpulse(motion.random, 1.f);
+        e->set_LinearVel(motion.velocity);
+        e->set_AngularVel(motion.spin);
     }
 
     new_shell->Enable();
@@ -314,12 +334,13 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
         if (own_ini && own_ini->section_exist("autoremove_parts"))
         {
             ps->SetAutoRemove(
-                1000 * (READ_IF_EXISTS(own_ini, r_u32, "autoremove_parts", "time", ps->DefaultExitenceTime())));
+                READ_IF_EXISTS(own_ini, r_u32, "autoremove_parts", "time", ps->DefaultExitenceTime() / 1000) * 1000);
         }
 
         if (new_ini && new_ini->section_exist("autoremove"))
         {
-            ps->SetAutoRemove(1000 * (READ_IF_EXISTS(new_ini, r_u32, "autoremove", "time", ps->DefaultExitenceTime())));
+            ps->SetAutoRemove(
+                READ_IF_EXISTS(new_ini, r_u32, "autoremove", "time", ps->DefaultExitenceTime() / 1000) * 1000);
         }
     }
 }
@@ -333,14 +354,41 @@ void CPHDestroyable::NotificateDestroy(CPHDestroyableNotificate* dn)
     m_notificate_objects.push_back(dn);
     if (!m_depended_objects)
     {
-        xr_vector<CPHDestroyableNotificate *>::iterator i = m_notificate_objects.begin(),
-                                                        e = m_notificate_objects.end();
-        for (; i < e; ++i)
-            NotificatePart(*i);
-        PhysicallyRemoveSelf();
-        m_notificate_objects.clear();
-        m_flags.set(fl_released, true);
+        for (CPHDestroyableNotificate* part : m_notificate_objects)
+            NotificatePart(part);
+        ReleaseParts();
     }
+}
+
+void CPHDestroyable::ThrowDebris()
+{
+    CPhysicsShellHolder& owner = *PPhysicsShellHolder();
+    IKinematics& own = *PKinematics(owner.Visual());
+    const Transition transition(own, nullptr);
+    debris::Broken broken;
+    owner.PPhysicsShell()->GetGlobalTransformDynamic(&broken.place);
+    if (const CInifile* ini = own.LL_UserData(); ini && ini->section_exist("autoremove_parts"))
+        broken.lifetime = READ_IF_EXISTS(ini, r_float, "autoremove_parts", "time", m_debris_time);
+    for (const shared_str& model : m_debris)
+    {
+        broken.model = model;
+        debris::fall_apart(broken, [&](debris::Body& body, u16, u32) {
+            const PartMotion motion = motion_of(owner, m_fatal_hit, transition, body.place.c, body.mass());
+            body.velocity = motion.velocity;
+            body.spin = motion.spin;
+            body.push(motion.struck, motion.hit);
+            body.push(body.place.c, motion.random);
+        });
+    }
+}
+
+void CPHDestroyable::ReleaseParts()
+{
+    ThrowDebris();
+    PhysicallyRemoveSelf();
+    m_notificate_objects.clear();
+    m_debris.clear();
+    m_flags.set(fl_released, true);
 }
 
 void CPHDestroyable::SetFatalHit(const SHit& hit) { m_fatal_hit = hit; }

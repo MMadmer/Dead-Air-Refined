@@ -6,16 +6,16 @@
 #include "ui/UIBugReportWnd.h"
 #include "ui/UIUpdateWnd.h"
 #include "ui/UIMajorUpdateWnd.h"
-#include "ui/UpdateService.h"
+#include "xrServices/UpdateService.h"
 #include "ui/UIContentWnd.h"
-#include "ui/ContentService.h"
+#include "xrServices/ContentService.h"
 #include "ui/UIModsWnd.h"
 #include "ui/UISaveIndicator.h"
-#include "ui/ModUpdateService.h"
-#include "ui/ModCatalog.h"
+#include "xrServices/ModUpdateService.h"
+#include "xrServices/ModCatalog.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrEngine/x_ray.h"
+#include "xrEngine/Start/StartupProfile.h"
 #include "xrEngine/CameraManager.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/XML/UITextureMaster.h"
@@ -26,7 +26,7 @@
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/ProductVersion.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ui/ModOptOut.h"
+#include "xrServices/ModOptOut.h"
 #include "ui/UIXmsScreenLayers.h"
 #include "xms_screens.h"
 #include "xms_net.h"
@@ -38,7 +38,7 @@
 
 #include "xrEngine/xr_input.h"
 #include "xrEngine/da_media.h"
-#include "ui/RemoteConfig.h"
+#include "xrServices/RemoteConfig.h"
 #include "ui/UICommunityPanel.h"
 #include "ui/UIInterfaceColorsWnd.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
@@ -65,7 +65,7 @@ CMainMenu::CMainMenu()
 {
     // Config-declared opt-outs are read before anything can query them: the update check
     // starts on menu activation and the menu buttons are built on the first page load.
-    ModOptOut::LoadFromConfig();
+    ModOptOut::LoadFromConfig(ModsDisplayText);
     m_saveIndicator = std::make_unique<CUISaveIndicator>();
     // the community panel and the services' addresses come from the mod's repository
     RemoteConfig::Start();
@@ -362,7 +362,7 @@ void CMainMenu::IR_OnMouseHold(int btn)
     IR_OnKeyboardHold(btn);
 };
 
-void CMainMenu::IR_OnMouseMove(int x, int y)
+void CMainMenu::IR_OnMouseMove(float x, float y)
 {
     if (!IsActive())
         return;
@@ -656,7 +656,11 @@ void CMainMenu::OnFrame()
     if (IsActive())
     {
         // the Mod Browser's thumbnails arrive on a worker; the file system takes them here
-        ModCatalog::Tick();
+        if (const auto deferred = ModCatalog::Tick())
+        {
+            XMS::Protect::OriginScope scope(deferred->origin);
+            Console->Execute(deferred->command.c_str());
+        }
         // Content first: an installation that cannot load a level has nothing useful to say
         // about updates or crash reports until that is fixed.
         if (!CheckContentDialog() && !CheckCrashReportDialog())
@@ -862,8 +866,8 @@ void CMainMenu::CheckUpdateDialog()
     static const bool automatic = Core.Params && strstr(Core.Params, "-qa_update_auto");
     if (automatic && snapshot.state == UpdateService::State::Available)
         UpdateService::StartDownload();
-    else if (automatic && snapshot.state == UpdateService::State::Ready)
-        UpdateService::RestartAndApply();
+    else if (automatic && snapshot.state == UpdateService::State::Ready && UpdateService::RestartAndApply())
+        Console->Execute("quit");
 
     // A release from a higher major line is announced first and separately - it is not an
     // update this build can install. The ordinary offer, if any, waits its turn: a player can

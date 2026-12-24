@@ -1,13 +1,13 @@
 -- NQ runtime headless tests (test tooling, not shipped). Run:
 --   python tools\nq\run_lua.py tools\nq\test_examples.lua [-v]
--- Drives the three reference quests of the editor repo (docs\nq\examples) plus the broken
+-- Drives the three example quests of the in-game check (tools\qa\nq\module) plus the broken
 -- fixtures through the mock engine and asserts the state machine, persistence and validation.
 
 local HERE = string.match(arg[0], "^(.*)[\\/][^\\/]+$") or "."
 local REPO = HERE .. "\\..\\.."
 local SCRIPTS = REPO .. "\\packaging\\dead-air-x64\\compatibility\\gamedata\\scripts"
 local CONFIG = REPO .. "\\packaging\\dead-air-x64\\compatibility\\gamedata\\configs"
-local EXAMPLES = assert(os.getenv("NQ_EXAMPLES"), "run this through run_lua.py, or set NQ_EXAMPLES")
+local EXAMPLES = REPO .. "\\tools\\qa\\nq\\module\\quests"
 local FIXTURES = HERE .. "\\fixtures"
 local verbose = arg[1] == "-v"
 
@@ -36,7 +36,8 @@ local function fail_dump()
 end
 
 local MODS = {
-	{ id = "mod_a", root = EXAMPLES },
+	{ id = "mod_a", root = EXAMPLES,
+		files = { ["linear_fetch.nqasset"] = true, ["parallel_triggers.nqasset"] = true, ["dialog_branching.nqasset"] = true } },
 	{ id = "mod_b", root = FIXTURES .. "\\mod_b" },
 }
 
@@ -119,7 +120,9 @@ check(mock.relocated("in", "medkit") == 1, "relocate news for medkit")
 check(qs.tasks.bring_bread == "completed", "task.complete -> qs.tasks completed")
 check(mock.task_by_id(T_BREAD):get_state() == task.completed, "PDA task state completed")
 check(task_news_count("complete", T_BREAD) == 1, "task.complete emits one completion notification")
-check(mock.save_calls > 0 and mock.blobs["xms.nq"] ~= nil, "state blob staged under xms.nq")
+check(mock.save_calls == 0, "nothing is encoded while nobody saves (" .. mock.save_calls .. ")")
+mock.save()
+check(mock.save_calls == 1 and mock.blobs["xms.nq"] ~= nil, "a save takes the state blob under xms.nq")
 if (failed > 0) then fail_dump() end
 
 -- ============================================================================ (b1) parallel_triggers
@@ -239,7 +242,7 @@ check(string.find(mock.dialogs_registered[D_MEET], "^xms_nq_dialog%.init_%x+$") 
 check(type(mock.functor(mock.dialogs_registered[D_MEET])) == "function", "init function resolvable like the engine does")
 
 -- ============================================================================ (d) save -> load round trip
-section("(d) save/load round trip keeps tokens, vars, refs and restages the blob")
+section("(d) save/load round trip keeps tokens, vars and refs")
 setup()
 mock.first_update()
 core = xms_nq
@@ -250,13 +253,14 @@ mock.ticks(3)
 qs = core.quest_state(UID_B)
 core.ref_set(qs, "probe", { id = 4242, kind = "object", section = "probe" })
 mock.ticks(1)
+mock.save()
 local before = xms_nq_util.decode(mock.blobs["xms.nq"])
 check(before.quests[UID_A].tokens.fetch ~= nil, "blob has the fetch token")
 check(before.quests[UID_B].vars.medkit_seen == true, "blob has medkit_seen")
 check(before.quests[UID_B].refs.probe.id == 4242, "blob has the ref")
 check(before.quests[UID_B].tokens.timer.w.until_g ~= nil, "wait.timer deadline persisted")
 local saves_before = mock.save_calls
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 check(core.is_ready(), "re-initialised from the blob")
@@ -266,7 +270,14 @@ qs = core.quest_state(UID_B)
 check(qs.vars.medkit_seen == true and qs.fired.on_medkit == 1, "vars and fired restored")
 check(qs.refs.probe and qs.refs.probe.id == 4242, "refs restored")
 check(mock.sor:get("nq." .. UID_B .. ".probe") == 4242, "ref story id re-registered")
-check(mock.save_calls > saves_before, "blob restaged after load")
+check(mock.save_calls == saves_before, "the load itself encodes nothing")
+mock.save()
+check(mock.save_calls == saves_before + 1, "the first save after a load takes the state though nothing has changed")
+mock.save()
+check(mock.save_calls == saves_before + 1, "and the next one what was encoded for it")
+mock.ticks(1)
+mock.save()
+check(mock.save_calls == saves_before + 2, "a tick of an active quest is a change")
 check(mock.spots[smart.id .. "|secondary_task_location"] == nil, "still no additive spot after a load")
 -- and the game goes on: second bread completes the fetch
 mock.add_item("bread", true)
@@ -332,7 +343,7 @@ local original = xms.read_file("mod_a", "linear_fetch.nqasset")
 local changed = string.gsub(original, '"fetch"', '"fetch2"')	-- node id and the edge into it
 check(changed ~= original, "fixture patched")
 mock.overrides["mod_a/linear_fetch.nqasset"] = changed
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 qs = core.quest_state(UID_A)
@@ -682,7 +693,7 @@ section("(n) save/rebuild/load mid quest: dialogs re-registered, hold re-applied
 mock.tick(50)
 sq.scripted_target = nil
 mock.dialogs_registered = {}		-- pretend the process forgot (it does not, but re-registration must be idempotent)
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 qs = core.quest_state(UID_C)
@@ -834,7 +845,7 @@ check(mock.task_by_id(T_BREAD) ~= nil, "task given")
 mock.tasks_lost()
 check(mock.task_by_id(T_BREAD) == nil, "registry emptied")
 mock.news = {}
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 tb = mock.task_by_id(T_BREAD)
@@ -912,7 +923,7 @@ mock.first_update()
 mock.ticks(1)
 mock.news = {}
 mock.deleted["mod_a/linear_fetch.nqasset"] = true
-mock.rebuild()
+mock.reload()
 mock.first_update()
 tb = mock.task_by_id(T_BREAD)
 check(tb:get_state() == task.fail and task_news_count("fail", T_BREAD) == 0, "orphan cleanup closes its task silently")
@@ -1178,7 +1189,7 @@ check(conv == "?" and lost == 1, "a character with no cp1251 equivalent becomes 
 
 -- The whole load path: a reference quest's title and a topic text must reach the runtime as cp1251,
 -- with no UTF-8 lead byte left anywhere. Earlier sections replaced mod_a with inline assets, so the
--- reference quests are reloaded from docs\nq\examples first.
+-- example quests are loaded again first.
 setup()
 mock.first_update()
 local qd = xms_nq.quest_def("mod_a.dialog_branching")
@@ -1304,7 +1315,7 @@ mock.ticks(2)
 check(V("off_rep", "g") == 2, "repeat trigger: second falling edge")
 
 -- save / load with the edge still owed (off_pre is holding its pistol)
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 mock.ticks(1)
@@ -1319,8 +1330,7 @@ local band = mock.add_item("bandage")
 mock.ticks(2)
 check(V("off_old", "n") == 1 and owe("off_old") == "off", "off_old fired and owes its edge")
 core.quest_state("mod_a.off_old").trig.t.owe = nil		-- the field an older save simply does not have
-core.save_now()
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 mock.ticks(1)
@@ -1400,11 +1410,12 @@ mock.ticks(2)
 check(tok_of(UFF, "loot") ~= nil and tok_of(UFF, "loot").w.fs.bread.n == 1, "one loaf out of the stash counted (" .. tostring(tok_of(UFF, "loot").w.fs.bread.n) .. ")")
 check(keys(tok_of(UFF, "loot").w.fs.bread.seen) == 2, "two loaves left inside the stash")
 check(mock.count_items("bread") == 3, "the actor carries three loaves, only one of them from the stash")
-check(xms_nq_util.decode(mock.blobs["xms.nq"]).quests[UFF].tokens.loot.w.fs.bread.n == 1, "the container counter is in the staged blob")
+mock.save()
+check(xms_nq_util.decode(mock.blobs["xms.nq"]).quests[UFF].tokens.loot.w.fs.bread.n == 1, "the container counter is in the save")
 mock.loot(decoy, "bread", true)
 mock.ticks(2)
 check(tok_of(UFF, "loot") ~= nil and tok_of(UFF, "loot").w.fs.bread.n == 1, "an identical loaf out of another container does not count")
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 check(tok_of(UFF, "loot") ~= nil and tok_of(UFF, "loot").w.fs.bread.n == 1, "the container counter survived save/load")
@@ -1469,17 +1480,15 @@ local function kc_n(id)
 end
 check(kc_n("kc_any") == 0 and kc_n("kc_comm") == 0, "counters start at zero")
 check(tok_of("mod_a.kc_any", "k").b == true, "kill_count waits")
--- A bandit killed by the player counts everywhere it matches. No quest finishes in this tick and
--- no timer moves, so the blob is restaged only because the counter marked the state dirty itself.
-local saves_before_kill = mock.save_calls
+-- A bandit killed by the player counts everywhere it matches.
 local b1 = mock.add_npc("bandit_npc", nil, { community = "bandit" })
 b1:kill(db.actor)
 mock.ticks(2)
 check(kc_n("kc_any") == 1, "unfiltered: the player's kill counted (" .. tostring(kc_n("kc_any")) .. ")")
 check(kc_n("kc_comm") == 1, "community filter: a bandit counted")
 check(kc_n("kc_other") == 1, "by_actor = false counts the player's kill as well")
-check(mock.save_calls > saves_before_kill and xms_nq_util.decode(mock.blobs["xms.nq"]).quests["mod_a.kc_any"].tokens.k.w.n == 1,
-	"the counter marked the state dirty and went into the blob")
+mock.save()
+check(xms_nq_util.decode(mock.blobs["xms.nq"]).quests["mod_a.kc_any"].tokens.k.w.n == 1, "the counter goes into a save")
 -- a kill by somebody else
 local s1 = mock.add_npc("stalker_npc", nil, { community = "stalker" })
 s1:kill(wolf)
@@ -1491,8 +1500,9 @@ b2:kill(wolf)
 mock.ticks(2)
 check(kc_n("kc_comm") == 1, "a matching community killed by an NPC does not count either")
 -- the counter is part of the token and rides the blob
-check(xms_nq_util.decode(mock.blobs["xms.nq"]).quests["mod_a.kc_any"].tokens.k.w.n == 1, "the kill counter is in the staged blob")
-mock.rebuild()
+mock.save()
+check(xms_nq_util.decode(mock.blobs["xms.nq"]).quests["mod_a.kc_any"].tokens.k.w.n == 1, "the kill counter is in the save")
+mock.reload()
 mock.first_update()
 core = xms_nq
 check(kc_n("kc_any") == 1 and kc_n("kc_comm") == 1, "counters survived save/load")
@@ -1668,7 +1678,7 @@ check(qs.objectives.gather.medkit == "completed", "objective_status let the grap
 check(t:get_objective(3):get_title() == mock.cp("Вернуться к Волку"), "set_objective_text rewrote the third step")
 check(qs.objectives.gather.talk == "active", "the untouched step is still active")
 -- the steps survive a save like every other piece of quest state
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 qs = core.quest_state(US)
@@ -1924,7 +1934,7 @@ qs = core.quest_state(UH)
 check(qs.ovis and qs.ovis.job and qs.ovis.job.secret == true, "and the runtime remembers what it did")
 
 -- the load: the engine hands the task back with no steps at all
-mock.rebuild()
+mock.reload()
 mock.drop_objectives("nq." .. UH .. ".job")
 mock.first_update()
 core = xms_nq
@@ -2154,7 +2164,7 @@ for id in pairs(tok9.w.ids) do
 end
 check(n9b == 2 and repl9 ~= nil, "a replacement was made in the same box")
 -- the save carries the plan
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 tok9 = core.quest_state(UQ9).tokens.get
@@ -2292,7 +2302,7 @@ check(z12_o ~= nil and z12_o:get_map_object_id() == z12_zone.id, "the STEP marke
 check(z12_o:get_map_location() == "storyline_task_location", "with the task colour")
 check(z12_t:get_map_object_id() == wolf:id(), "the task's own marker still points at Wolf")
 -- the save: steps are rebuilt from the declaration, the override must win over it
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 z12_t = mock.task_by_id("nq.mod_a.steps.walk")
@@ -2483,9 +2493,9 @@ if (failed > 0) then fail_dump() end
 -- The load path writes the engine state directly (restore_objectives) instead of going
 -- through objective_complete, so a save must not re-complete or re-announce anything.
 section("(z14) auto_complete: a load does not re-announce the completed task")
-mock.ticks(1)		-- the state reaches the blob on a tick, and only then can a load restore it
+mock.ticks(1)
 z14_news = #mock.news
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 check(core.quest_state("mod_a.ac").tasks.walk == "completed", "the task is still completed after the load")
@@ -3032,13 +3042,12 @@ do
 	local rec = mock.applied[wolf:id()]
 	local active = rec and rec.active
 	check(type(ini_name) == "string" and string.sub(ini_name, 1, 1) == "*", "the NPC would be saved naming a generated file")
-	xms_nq.save_now()
 	-- a new Lua state and a reloaded level: both the file and the path are gone
 	local seen_before_init
 	mock.after_game_load = function()
 		seen_before_init = { mock.npc_would_restore(ini_name, active) }
 	end
-	mock.rebuild()
+	mock.reload()
 	check(mock.npc_would_restore(ini_name, active) == nil, "right after the reload neither exists")
 	-- an NPC the save holds online may spawn before the actor sends on_game_load
 	xms_nq_behaviour.on_game_start()
@@ -3450,10 +3459,9 @@ do
 	B["order.guard"].run(CTX, { who = WOLF })
 	local name = db.storage[wolf:id()].ini_filename
 	local active = mock.applied[wolf:id()] and mock.applied[wolf:id()].active
-	xms_nq.save_now()
 	local seen
 	mock.after_game_load = function() seen = { mock.npc_would_restore(name, active) } end
-	mock.rebuild()
+	mock.reload()
 	check(mock.npc_would_restore(name, active) == nil, "right after the reload neither the file nor the path exist")
 	mock.first_update()
 	mock.after_game_load = nil
@@ -3707,7 +3715,7 @@ do
 	check(xms_nq_util.format_text(ctx, "{global:who}") == xms_nq_util.to_cp1251("Сыч"), "a string global reaches the text in cp1251")
 
 	-- a save and a load: the values stay, a default never overwrites one
-	mock.rebuild()
+	mock.reload()
 	mock.first_update()
 	mock.ticks(1)
 	core = xms_nq
@@ -3985,9 +3993,9 @@ local function module_entry(id)
 	for _, m in ipairs(mock.opts.modules) do if (m.id == id) then return m end end
 end
 
--- a load: a new Lua state reads the save as the last one wrote it
+-- a save and a load: a new Lua state reads what the last one wrote
 local function reload()
-	mock.rebuild()
+	mock.reload()
 	mock.first_update()
 	return xms_nq
 end
@@ -4002,7 +4010,6 @@ do
 	check(qs and qs.mod == "mod_a", "the record names its module")
 	check(core.set_global("mod_a", "kept_flag", 7) == true, "a global of the module is set")
 	local before = copy(core.get_state().quests[UID_A])
-	core.save_now()
 
 	module_entry("mod_a").enabled = false
 	core = reload()
@@ -4029,7 +4036,6 @@ do
 	check(xms_nq_console ~= nil and core.quest_state(UID_B) == nil, "every quest of the module is kept alike")
 
 	-- a second save and load without the module
-	core.save_now()
 	core = reload()
 	check(core.is_kept(UID_A) and deep_equal(core.get_state().quests[UID_A], before), "a save made without the module keeps it too")
 
@@ -4091,7 +4097,6 @@ do
 	local rec = copy(xms_nq.get_state().quests[inst])
 	local caller_refs = copy(xms_nq.quest_state("mod_b.beh_caller").refs)
 	check(next(caller_refs) ~= nil, "the caller holds refs")
-	xms_nq.save_now()
 	module_entry("mod_b").enabled = false
 	core = reload()
 	check(core.is_kept(inst) and core.quest_state(inst) == nil, "the instance is kept")
@@ -4680,7 +4685,7 @@ check(mock.se[placed.id] == nil, "object.remove takes away an object named by it
 check(mock.se[level_own.id] ~= nil, "the level's object of the same plain name is left alone")
 -- the kept instances outlive a save and a load
 mock.ticks(1)
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 check(core.kept_from_npcs(kept_id), "kept after a save and a load")
@@ -4735,7 +4740,7 @@ check(hits("b2") == 1, "nq 2: mod_b.done does not hear mod_a")
 check(hits("any2") == 2 and hits("old1") == 2, "every module's signal is heard by *.done and by the nq 1 graph")
 -- a dotted name sent as it is (a script's, or a graph of before version 2) is heard by that name
 mock.overrides["mod_a/dot1.nqasset"] = listener("dot1", 1, "phase.two")
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 core.emit({ name = "signal", signal = "phase.two", module = "mod_c" })
@@ -4745,7 +4750,7 @@ mock.ticks(2)
 check(hits("dot1") == 2, "a dotted listener of version 1 hears the signal of that very name")
 -- and a listener of version 1 that names a module and a dotted signal (`mod_c.x.go`) hears it
 mock.overrides["mod_a/dot2.nqasset"] = listener("dot2", 1, "mod_c.x.go")
-mock.rebuild()
+mock.reload()
 mock.first_update()
 core = xms_nq
 core.emit({ name = "signal", signal = "x.go", module = "mod_c" })

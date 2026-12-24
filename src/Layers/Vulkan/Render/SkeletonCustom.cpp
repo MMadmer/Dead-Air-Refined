@@ -5,6 +5,7 @@
 #include "SkeletonCustom.h"
 #include "FSkinned.h"
 #include "SkeletonX.h"
+#include "da_decals.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -128,8 +129,7 @@ CKinematics::~CKinematics()
 {
     poses::phase().forget(*this);
     IBoneInstances_Destroy();
-    // wallmarks
-    ClearWallmarks();
+    da_decals_remove(*this);
 
     if (m_lod)
     {
@@ -239,14 +239,12 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         {
             string_path lod_name;
             LD->r_string(lod_name, sizeof(lod_name));
-            m_lod = (dxRender_Visual*)RImplementation.model_CreateChild(lod_name, nullptr);
+            m_lod = CModelPool::LoadLod(lod_name);
 
             if (CKinematics* lod_kinematics = smart_cast<CKinematics*>(m_lod))
             {
                 lod_kinematics->m_is_original_lod = true;
             }
-
-            VERIFY3(m_lod, "Cant create LOD model for", N);
         }
         LD->close();
     }
@@ -387,8 +385,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 
     // reset update_callback
     Update_Callback = nullptr;
-    // reset update frame
-    wm_frame = u32(-1);
 
     LL_Validate();
 }
@@ -479,7 +475,7 @@ void CKinematics::Copy(dxRender_Visual* P)
 
     CalculateBones_Invalidate();
 
-    m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : nullptr;
+    m_lod = pFrom->m_lod ? CModelPool::Instance_Duplicate(pFrom->m_lod) : nullptr;
 }
 
 void CKinematics::CalculateBones_Invalidate() { m_pose_epoch.fetch_add(1, std::memory_order_release); }
@@ -495,8 +491,8 @@ void CKinematics::Spawn()
     m_pose_source = nullptr;
     m_pose_reading = 0;
     CalculateBones_Invalidate();
-    // wallmarks
-    ClearWallmarks();
+    da_decals_remove(*this);
+    shown_frame = u32(-1);
     Visibility_Invalidate();
     LL_SetBoneRoot(0);
     // A pooled instance starts a new life: whatever it drew last is not its previous frame.
@@ -509,8 +505,7 @@ void CKinematics::Depart()
 {
     inherited::Depart();
     poses::phase().forget(*this);
-    // wallmarks
-    ClearWallmarks();
+    da_decals_remove(*this);
 
     // unmask all bones
     m_visible_bones.clear();
@@ -682,186 +677,35 @@ bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result
     return picked;
 }
 
-void CKinematics::AddWallmark(
-    const Fmatrix* parent_xform, const Fvector3& start, const Fvector3& dir, ref_shader shader, float size)
+bool CKinematics::PickSkin(const Fmatrix& parent_xform, const Fvector& start, const Fvector& dir, SkinHit& hit)
 {
-    Fvector S, D, normal = {0, 0, 0};
-    // transform ray from world to model
-    Fmatrix P;
-    P.invert(*parent_xform);
-    P.transform_tiny(S, start);
-    P.transform_dir(D, dir);
-    // find pick point
-    float dist = flt_max;
-    BOOL picked = FALSE;
+    Fmatrix to_model;
+    to_model.invert(parent_xform);
+    Fvector from;
+    to_model.transform_tiny(from, start);
+    to_model.transform_dir(hit.direction, dir);
+    hit.direction.normalize();
 
-    struct WallmarkScratch
+    CSkeletonX::PickedFace nearest;
+    nearest.range = flt_max;
+    for (u16 k = 0; k < LL_BoneCount(); ++k)
     {
-        xr_vector<Fobb> obbs;
-        xr_vector<u16> bones;
-    };
-
-    // Bullet workers keep allocation reuse private to their own threads.
-    static thread_local WallmarkScratch scratch;
-    const u16 bone_count = LL_BoneCount();
-    scratch.obbs.resize(bone_count);
-    scratch.bones.clear();
-    scratch.bones.reserve(bone_count);
-    auto& cache_obb = scratch.obbs;
-    auto& test_bones = scratch.bones;
-    IKinematics::pick_result r;
-    r.normal = normal;
-    r.dist = dist;
-    for (u16 k = 0; k < bone_count; k++)
-    {
-        CBoneData& BD = LL_GetData(k);
-        if (LL_GetBoneVisible(k) && !BD.shape.flags.is(SBoneShape::sfNoPickable))
-        {
-            Fobb& obb = cache_obb[k];
-            obb.transform(BD.obb, LL_GetBoneInstance(k).mTransform);
-            if (CDB::TestRayOBB(S, D, obb))
-                for (u32 i = 0; i < children.size(); i++)
-                {
-                    if (LL_GetChild(i)->PickBone(r, dist, S, D, k))
-                    {
-                        picked = TRUE;
-                        dist = r.dist;
-                        normal = r.normal;
-                        // dynamics set wallmarks bug fix
-                    }
-                }
-        }
+        const CBoneData& bone = LL_GetData(k);
+        if (!LL_GetBoneVisible(k) || bone.shape.flags.is(SBoneShape::sfNoPickable))
+            continue;
+        Fobb box;
+        box.transform(bone.obb, LL_GetBoneInstance(k).mTransform);
+        if (!CDB::TestRayOBB(from, hit.direction, box))
+            continue;
+        for (u32 i = 0; i < children.size(); ++i)
+            LL_GetChild(i)->PickFace(nearest, from, hit.direction, k);
     }
-    if (!picked)
-        return;
-
-    // calculate contact point
-    Fvector cp;
-    cp.mad(S, D, dist);
-
-    // collect collide boxes
-    Fsphere test_sphere;
-    test_sphere.set(cp, size);
-    for (u16 k = 0; k < bone_count; k++)
-    {
-        CBoneData& BD = LL_GetData(k);
-        if (LL_GetBoneVisible(k) && !BD.shape.flags.is(SBoneShape::sfNoPickable))
-        {
-            Fobb& obb = cache_obb[k];
-            if (CDB::TestSphereOBB(test_sphere, obb))
-                test_bones.push_back(k);
-        }
-    }
-
-    // find similar wm
-    for (u32 wm_idx = 0; wm_idx < wallmarks.size(); wm_idx++)
-    {
-        intrusive_ptr<CSkeletonWallmark>& wm = wallmarks[wm_idx];
-        if (wm->Similar(shader, cp, 0.02f))
-        {
-            if (wm_idx < wallmarks.size() - 1)
-                wm = wallmarks.back();
-            wallmarks.pop_back();
-            break;
-        }
-    }
-
-    // ok. allocate wallmark
-    intrusive_ptr<CSkeletonWallmark> wm = xr_new<CSkeletonWallmark>(this, parent_xform, shader, cp, Device.fTimeGlobal);
-    wm->m_LocalBounds.set(cp, size * 2.f);
-    wm->XFORM()->transform_tiny(wm->m_Bounds.P, cp);
-    wm->m_Bounds.R = wm->m_LocalBounds.R;
-
-    Fvector tmp;
-    tmp.invert(D);
-    normal.add(tmp).normalize();
-
-    // build UV projection matrix
-    Fmatrix mView, mRot;
-    BuildMatrix(mView, 1 / (0.9f * size), normal, cp);
-    mRot.rotateZ(::Random.randF(deg2rad(-20.f), deg2rad(20.f)));
-    mView.mulA_43(mRot);
-
-    // fill vertices
-    for (u32 i = 0; i < children.size(); i++)
-    {
-        CSkeletonX* S = LL_GetChild(i);
-        for (auto b_it = test_bones.begin(); b_it != test_bones.end(); ++b_it)
-            S->FillVertices(mView, *wm, normal, size, *b_it);
-    }
-
-    wallmarks.push_back(wm);
-}
-
-void CKinematics::CalculateWallmarks(bool hud)
-{
-    if (!wallmarks.empty() && (wm_frame != Device.dwFrame))
-    {
-        wm_frame = Device.dwFrame;
-        bool need_remove = false;
-        for (auto& wm : wallmarks)
-        {
-            float w = (Device.fTimeGlobal - wm->TimeStart()) / ps_r__WallmarkTTL;
-            if (w < 1.f)
-            {
-                // The mark goes where its owner went, seen or not.
-                wm->XFORM()->transform_tiny(wm->m_Bounds.P, wm->m_LocalBounds.P);
-                // append wm to WallmarkEngine
-                if (!hud && RImplementation.ViewBase.testSphere_dirty(wm->m_Bounds.P, wm->m_Bounds.R))
-                    RImplementation.add_SkeletonWallmark(wm);
-            }
-            else
-            {
-                wm = nullptr;
-                need_remove = true;
-            }
-        }
-        if (need_remove)
-        {
-            std::erase_if(wallmarks, [](const auto& wm) { return !wm; });
-        }
-    }
-}
-
-void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT*& V)
-{
-    VERIFY(wm);
-    VERIFY(V);
-    VERIFY2(bones, "Invalid visual. Bones already released.");
-    VERIFY2(bone_instances, "Invalid visual. bone_instances already deleted.");
-
-    if ((wm == nullptr) || (nullptr == bones) || (nullptr == bone_instances))
-        return;
-
-    // skin vertices
-    for (u32 f_idx = 0; f_idx < wm->m_Faces.size(); f_idx++)
-    {
-        const CSkeletonWallmark::WMFace& F = wm->m_Faces[f_idx];
-        float w = (Device.fTimeGlobal - wm->TimeStart()) / ps_r__WallmarkTTL;
-        for (u32 k = 0; k < 3; k++)
-        {
-            const Fvector P = skin_position(F.vert[k], [this](u16 bone) -> const Fmatrix& { return LL_GetTransform_R(bone); });
-            wm->XFORM()->transform_tiny(V->p, P);
-            V->t.set(F.uv[k]);
-            int aC = iFloor(w * 255.f);
-            clamp(aC, 0, 255);
-            V->color = color_rgba(128, 128, 128, aC);
-            V++;
-        }
-    }
-}
-
-void CKinematics::ClearWallmarks()
-{
-    // the engine side holds raw Parent() pointers to this visual; without the removal
-    // the next frame virtual-calls freed memory. Called from both ends of the visual's
-    // life (Spawn and Depart) - no better spot exists.
-    if (RImplementation.Wallmarks)
-        RImplementation.Wallmarks->RemoveSkeletonWallmarks(this);
-
-    //  for (auto it=wallmarks.begin(); it!=wallmarks.end(); it++)
-    //      xr_delete   (*it);
-    wallmarks.clear();
+    if (nearest.range == flt_max)
+        return false;
+    hit.point.mad(from, hit.direction, nearest.range);
+    hit.normal.mknormal(nearest.tri[0], nearest.tri[1], nearest.tri[2]);
+    hit.hold = DecalHold::of(nearest.face, {1.f - nearest.u - nearest.v, nearest.u, nearest.v});
+    return true;
 }
 
 int CKinematics::LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups)
@@ -880,15 +724,4 @@ int CKinematics::LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups)
     }
     return groups.size();
 }
-
-#ifdef DEBUG
-CSkeletonWallmark::~CSkeletonWallmark()
-{
-    if (used_in_render != u32(-1))
-    {
-        Msg("used_in_render=%d", used_in_render);
-        VERIFY(used_in_render == u32(-1));
-    }
-}
-#endif
 } // namespace xray::render

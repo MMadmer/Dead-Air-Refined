@@ -78,23 +78,17 @@ float CActor::GetWeaponAccuracy() const
     return dispersion * hand_k;
 }
 
-void CActor::g_fireParams(const CHudItem* pHudItem, Fvector& fire_pos, Fvector& fire_dir)
+combat::Line CActor::line_of_fire(const Fvector& reach)
 {
-    fire_pos = Cameras().Position();
-    fire_dir = Cameras().Direction();
-
-    const CMissile* pMissile = smart_cast<const CMissile*>(pHudItem);
-    if (pMissile)
-    {
-        // a left hand throws from the left
-        Fvector local = pMissile->throw_point_offset();
-        if (g_hud_mirror < 0.f && HUDview())
-            local.x = -local.x;
-        Fvector offset;
-        XFORM().transform_dir(offset, local);
-        fire_pos.add(offset);
-    }
+    // A left hand throws from the left.
+    Fvector offset = reach;
+    if (g_hud_mirror < 0.f && HUDview())
+        offset.x = -offset.x;
+    XFORM().transform_dir(offset);
+    return {offset.add(Cameras().Position()), Cameras().Direction()};
 }
+
+bool CActor::may_fire() const { return inventory().ActiveItem(); }
 
 void CActor::g_WeaponBones(int& L, int& R1, int& R2)
 {
@@ -118,21 +112,14 @@ void CActor::SetCantRunState(bool bDisable)
 {
     if (g_Alive() && this == Level().CurrentEntity())
     {
-        NET_Packet P;
-        u_EventGen(P, GEG_PLAYER_DISABLE_SPRINT, ID());
-        P.w_s8(bDisable ? 1 : -1);
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_DISABLE_SPRINT, ID(), GameEvent::SprintBlock{ s8(bDisable ? 1 : -1) } });
     };
 }
 void CActor::SetWeaponHideState(u16 State, bool bSet)
 {
     if (g_Alive() && this == Level().CurrentEntity())
     {
-        NET_Packet P;
-        u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, ID());
-        P.w_u16(State);
-        P.w_u8(u8(bSet));
-        u_EventSend(P);
+        Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, ID(), GameEvent::SlotsBlock{ State, bSet } });
     };
 }
 static constexpr u16 BestWeaponSlots[]{INV_SLOT_3, INV_SLOT_2, GRENADE_SLOT, KNIFE_SLOT};
@@ -173,7 +160,7 @@ void CActor::HitSector(IGameObject* who, IGameObject* weapon)
 
 void CActor::on_weapon_shot_start(CWeapon* weapon)
 {
-    CameraRecoil camera_recoil(IsZoomAimingMode() ? weapon->zoom_cam_recoil : weapon->cam_recoil);
+    CameraRecoil camera_recoil(IsZoomAimingMode() ? weapon->Stats().aimed_recoil : weapon->Stats().recoil);
     const bool one_hand = left_hand_busy();
     if (one_hand)
     {

@@ -25,28 +25,16 @@
 
 #include <bit>
 
-CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType) : CWeapon(), m_bStopedAfterQueueFired(false)
+CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType)
+    : CWeapon(), m_sound_kind(eSoundType), m_bStopedAfterQueueFired(false)
 {
-    m_eSoundShow = ESoundTypes(SOUND_TYPE_ITEM_TAKING | eSoundType);
-    m_eSoundHide = ESoundTypes(SOUND_TYPE_ITEM_HIDING | eSoundType);
-
-    m_eSoundShot = ESoundTypes(SOUND_TYPE_WEAPON_SHOOTING | eSoundType);
-    m_eSoundEmptyClick = ESoundTypes(SOUND_TYPE_WEAPON_EMPTY_CLICKING | eSoundType);
-
-    m_eSoundReload = ESoundTypes(SOUND_TYPE_WEAPON_RECHARGING | eSoundType);
-    m_eSoundReloadEmpty = ESoundTypes(SOUND_TYPE_WEAPON_RECHARGING | eSoundType);
-
     m_sounds_enabled = true;
 
     m_sSndShotCurrent = nullptr;
-    m_sSilencerFlameParticles = m_sSilencerSmokeParticles = nullptr;
 
     m_bFireSingleShot = false;
     m_iShotNum = 0;
     m_iQueueSize = WEAPON_ININITE_QUEUE;
-    m_magazine_flags.zero();
-    m_condition_coeff = 1.f;
-    m_condition_available = 0;
 }
 
 CWeaponMagazined::~CWeaponMagazined()
@@ -56,97 +44,57 @@ CWeaponMagazined::~CWeaponMagazined()
 
 void CWeaponMagazined::net_Destroy() { inherited::net_Destroy(); }
 
-//AVO: for custom added sounds check if sound exists
-bool CWeaponMagazined::WeaponSoundExist(pcstr section, pcstr sound_name) const
+bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const shared_str& section, const bool test)
 {
-    pcstr str;
-    if (process_if_exists_set(section, sound_name, &CInifile::r_string, str, true))
-        return true;
-#ifdef DEBUG
-    Msg("~ [WARNING] ------ Sound [%s] does not exist in [%s]", sound_name, section);
-#endif
-    return false;
+    const bool own = m_weapon_def->section == section;
+    bool names = false;
+    for (const SoundLine& line : lines)
+    {
+        const pcstr named = pSettings->read_if_exists<pcstr>(section, line.key, nullptr);
+        const bool here = named && *named;
+        names |= here;
+        // A sound the weapon cannot do without is there even when nothing names it, a silent one.
+        if (test || (!here && (!own || line.optional)))
+            continue;
+
+        const int type = line.noise | m_sound_kind;
+        if (line.layered)
+            m_layered_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
+        else
+            m_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
+        // An upgrade's shot is of the weapon's kind unless it names one.
+        if (line.loud)
+            m_layered_sounds.LoadAround(pSettings, section.c_str(), line.key, line.alias,
+                pSettings->read_if_exists<pcstr>(m_weapon_def->section, "snd_shoot_layers", shot_kind()));
+    }
+    return names;
 }
 
-//-AVO
+bool CWeaponMagazined::TakeSounds(const shared_str& section, const bool test)
+{
+    static constexpr SoundLine lines[] = {
+        {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING},
+        {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING},
+        {.key = "snd_shoot", .alias = "sndShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .exclusive = false, .layered = true,
+            .loud = true},
+        {"snd_empty", "sndEmptyClick", SOUND_TYPE_WEAPON_EMPTY_CLICKING},
+        {"snd_reload", "sndReload", SOUND_TYPE_WEAPON_RECHARGING},
+        {.key = "snd_pump", .alias = "sndPump", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true, .exclusive = false},
+        {.key = "snd_fire_mode", .alias = "sndFireMode", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
+        {.key = "snd_reload_empty", .alias = "sndReloadEmpty", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
+        {.key = "snd_reload_misfire", .alias = "sndReloadMisfire", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
+        {.key = "snd_silncer_shot", .alias = "sndSilencerShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .optional = true,
+            .exclusive = false, .layered = true},
+    };
+    return ReadSounds(lines, section, test);
+}
 
 void CWeaponMagazined::Load(LPCSTR section)
 {
     inherited::Load(section);
-
-    // Sounds
-    m_sounds.LoadSound(section, "snd_draw", "sndShow", true, m_eSoundShow);
-    m_sounds.LoadSound(section, "snd_holster", "sndHide", true, m_eSoundHide);
-
-    //Alundaio: LAYERED_SND_SHOOT
-    m_layered_sounds.LoadSound(section, "snd_shoot", "sndShot", false, m_eSoundShot);
-    //-Alundaio
-    m_layered_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot", shot_kind());
-
-    m_sounds.LoadSound(section, "snd_empty", "sndEmptyClick", true, m_eSoundEmptyClick);
-    m_sounds.LoadSound(section, "snd_reload", "sndReload", true, m_eSoundReload);
-
-    if (WeaponSoundExist(section, "snd_pump"))
-        m_sounds.LoadSound(section, "snd_pump", "sndPump", false, m_eSoundReload);
-    if (WeaponSoundExist(section, "snd_fire_mode"))
-        m_sounds.LoadSound(section, "snd_fire_mode", "sndFireMode", true, m_eSoundReload);
-    if (WeaponSoundExist(section, "snd_reload_empty"))
-        m_sounds.LoadSound(section, "snd_reload_empty", "sndReloadEmpty", true, m_eSoundReloadEmpty);
-    if (WeaponSoundExist(section, "snd_reload_misfire"))
-        m_sounds.LoadSound(section, "snd_reload_misfire", "sndReloadMisfire", true, m_eSoundReloadMisfire);
-
-    //звуки и партиклы глушителя, если такой есть
-    if (m_eSilencerStatus == ALife::eAddonAttachable || m_eSilencerStatus == ALife::eAddonPermanent)
-    {
-        if (pSettings->line_exist(section, "silencer_flame_particles"))
-            m_sSilencerFlameParticles = pSettings->r_string(section, "silencer_flame_particles");
-        if (pSettings->line_exist(section, "silencer_smoke_particles"))
-            m_sSilencerSmokeParticles = pSettings->r_string(section, "silencer_smoke_particles");
-
-        //Alundaio: LAYERED_SND_SHOOT Silencer
-        m_layered_sounds.LoadSound(section, "snd_silncer_shot", "sndSilencerShot", false, m_eSoundShot);
-        if (WeaponSoundExist(section, "snd_silncer_shot_actor"))
-            m_layered_sounds.LoadSound(
-                section, "snd_silncer_shot_actor", "sndSilencerShotActor", false, m_eSoundShot);
-        //-Alundaio
-    }
-
-    if (IsSilencerAttached() && m_layered_sounds.FindSoundItem("sndSilencerShot", false))
-        m_sSndShotCurrent = "sndSilencerShot";
-    else
-        m_sSndShotCurrent = "sndShot";
-
-    m_condition_coeff = READ_IF_EXISTS(pSettings, r_float, section, "condition_coeff", 1.f);
-    m_condition_available = READ_IF_EXISTS(pSettings, r_u32, section, "condition_avail", 0);
-    m_magazine_flags.set(
-        mfDetachableMagazine, READ_IF_EXISTS(pSettings, r_bool, section, "magazined", false));
-    m_magazine_flags.set(mfBoltAction, READ_IF_EXISTS(pSettings, r_bool, section, "bolt_action", false));
-    m_magazine_flags.set(mfAlwaysLoad, READ_IF_EXISTS(pSettings, r_bool, section, "always_load", false));
-
-    m_iBaseDispersionedBulletsCount = READ_IF_EXISTS(pSettings, r_u8, section, "base_dispersioned_bullets_count", 0);
-
-    if (pSettings->line_exist(section, "fire_modes"))
-    {
-        shared_str FireModesList = pSettings->r_string(section, "fire_modes");
-        int ModesCount = _GetItemCount(FireModesList.c_str());
-        m_bHasDifferentFireModes = ModesCount > 1;
-        m_aFireModes.clear();
-
-        for (int i = 0; i < ModesCount; i++)
-        {
-            string16 sItem;
-            _GetItem(FireModesList.c_str(), i, sItem);
-            m_aFireModes.push_back((s8)atoi(sItem));
-        }
-
-        m_iCurFireMode = ModesCount - 1;
-        m_iPrefferedFireMode = READ_IF_EXISTS(pSettings, r_s16, section, "preffered_fire_mode", -1);
-    }
-    else
-    {
-        m_bHasDifferentFireModes = false;
-    }
-    LoadSilencerKoeffs();
+    m_iCurFireMode = std::max(int(m_fit.fire_modes.size()) - 1, 0);
+    TakeSounds(section, false);
+    InitAddons();
 }
 
 void CWeaponMagazined::FireStart()
@@ -287,8 +235,7 @@ void CWeaponMagazined::OnMagazineEmpty()
         Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
     }
 
-    if (ParentIsActor() && m_magazine_flags.test(mfDetachableMagazine) &&
-        !m_magazine_flags.test(mfBoltAction) && !m_magazine_flags.test(mfAlwaysLoad))
+    if (ParentIsActor() && HasDetachableMagazine() && !m_weapon_def->bolt_action && !m_weapon_def->always_load)
         SetConditionType(GetConditionType() | eWeaponConditionChamberCycle);
 
     if (GetState() == eIdle)
@@ -307,13 +254,13 @@ void CWeaponMagazined::OnMagazineEmpty()
 
 void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
 {
-    const bool detachable_magazine = m_magazine_flags.test(mfDetachableMagazine);
+    const bool detachable_magazine = HasDetachableMagazine();
     if (detachable_magazine)
         SetConditionType(GetConditionType() | eWeaponConditionMagazineRemoved);
 
     const size_t cartridges_to_keep =
         detachable_magazine && !HasConditionType(eWeaponConditionChamberCycle) &&
-            !m_magazine_flags.test(mfAlwaysLoad) ?
+            !m_weapon_def->always_load ?
         1 :
         0;
     xr_map<LPCSTR, u16> l_ammo;
@@ -371,7 +318,7 @@ bool CWeaponMagazined::HaveAmmoInMagazine() const
 {
     const size_t minimumAmmo =
         HasConditionType(eWeaponConditionChamberCycle) ||
-            !m_magazine_flags.test(mfDetachableMagazine) || m_magazine_flags.test(mfAlwaysLoad) ?
+            !HasDetachableMagazine() || m_weapon_def->always_load ?
         0 :
         1;
     return m_magazine.size() > minimumAmmo;
@@ -381,7 +328,7 @@ void CWeaponMagazined::ReloadMagazine()
 {
     if (IsMisfire())
     {
-        if (!m_magazine_flags.test(mfBoltAction) &&
+        if (!m_weapon_def->bolt_action &&
             !HasConditionType(eWeaponConditionChamberCycle) && !m_magazine.empty())
         {
             m_magazine.pop_back();
@@ -395,7 +342,7 @@ void CWeaponMagazined::ReloadMagazine()
         return;
     }
 
-    if (!m_magazine_flags.test(mfLockAmmoType))
+    if (!m_ammo_type_locked)
     {
         m_pCurrentAmmo = nullptr;
     }
@@ -422,7 +369,7 @@ void CWeaponMagazined::ReloadMagazine()
         //попытаться найти в инвентаре патроны текущего типа
         m_pCurrentAmmo = GetAmmoForReload(tmp_sect_name);
 
-        if (!m_pCurrentAmmo && !m_magazine_flags.test(mfLockAmmoType))
+        if (!m_pCurrentAmmo && !m_ammo_type_locked)
         {
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
@@ -442,21 +389,21 @@ void CWeaponMagazined::ReloadMagazine()
         return;
 
     u32 condition_type = GetConditionType() & ~eWeaponConditionMagazineRemoved;
-    if (!m_magazine_flags.test(mfBoltAction) || m_magazine_flags.test(mfAlwaysLoad))
+    if (!m_weapon_def->bolt_action || m_weapon_def->always_load)
         condition_type &= ~eWeaponConditionChamberCycle;
     SetConditionType(condition_type);
 
     //разрядить магазин, если загружаем патронами другого типа
-    if (!m_magazine_flags.test(mfLockAmmoType) && !m_magazine.empty() &&
+    if (!m_ammo_type_locked && !m_magazine.empty() &&
         (!m_pCurrentAmmo || xr_strcmp(m_pCurrentAmmo->cNameSect(), m_magazine.back().m_ammoSect.c_str())))
         UnloadMagazine();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
-        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
     CCartridge l_cartridge = m_DefaultCartridge;
-    while (iAmmoElapsed < iMagazineSize)
+    while (iAmmoElapsed < GetAmmoMagSize())
     {
         if (!unlimited_ammo())
         {
@@ -476,11 +423,11 @@ void CWeaponMagazined::ReloadMagazine()
     if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr)
         m_pCurrentAmmo->SetDropManual(true);
 
-    if (iMagazineSize > iAmmoElapsed)
+    if (GetAmmoMagSize() > iAmmoElapsed)
     {
-        m_magazine_flags.set(mfLockAmmoType, true);
+        m_ammo_type_locked = true;
         ReloadMagazine();
-        m_magazine_flags.set(mfLockAmmoType, false);
+        m_ammo_type_locked = false;
     }
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
@@ -534,7 +481,7 @@ void CWeaponMagazined::UpdateCL()
         case eHiding:
         case eReload:
         case eIdle:
-            m_fire_clock.advance(dt, false);
+            m_core.advance(dt, false);
             break;
         case eFire: { state_Fire(dt);
         }
@@ -545,39 +492,18 @@ void CWeaponMagazined::UpdateCL()
         }
     }
 
-    UpdateSounds();
-}
-
-void CWeaponMagazined::UpdateSounds()
-{
-    if (Device.dwFrame == dwUpdateSounds_Frame)
-        return;
-
-    dwUpdateSounds_Frame = Device.dwFrame;
-
-    Fvector P = get_LastFP();
-    m_sounds.SetPosition("sndShow", P);
-    m_sounds.SetPosition("sndHide", P);
-    m_sounds.SetPosition("sndReload", P);
-
-    if (m_sounds.FindSoundItem("sndReloadEmpty", false))
-        m_sounds.SetPosition("sndReloadEmpty", P);
-    if (m_sounds.FindSoundItem("sndPump", false))
-        m_sounds.SetPosition("sndPump", P);
-    if (m_sounds.FindSoundItem("sndFireMode", false))
-        m_sounds.SetPosition("sndFireMode", P);
-
+    m_sounds.SetPosition(get_LastFP());
 }
 
 float CWeaponMagazined::IntervalAfterShot()
 {
     // The first two rounds of an AN-94 come at the rate of its two-round burst.
     const int mode = GetCurrentFireMode();
-    float interval = fOneShotTime;
-    if (mode == 2 || mode == 3 || (bCycleDown && m_iShotNum <= 1))
-        interval = fModeShotTime;
+    float interval = m_stats.interval;
+    if (mode == 2 || mode == 3 || (m_stats.cycle_down && m_iShotNum <= 1))
+        interval = m_stats.burst_interval;
     else if (ParentIsActor())
-        interval = GetActorShotTime();
+        interval = m_stats.actor_interval;
 
     float delay_penalty = 0.f;
     if (m_condition_type & 0x4)
@@ -596,40 +522,22 @@ float CWeaponMagazined::IntervalAfterShot()
 
 void CWeaponMagazined::state_Fire(float dt)
 {
-    const auto queue_open = [this] { return m_iQueueSize < 0 || m_iShotNum < m_iQueueSize; };
-    const auto trigger_down = [this] { return IsWorking() || m_bFireSingleShot; };
-    m_fire_clock.advance(dt, trigger_down() && queue_open());
+    const auto fires = [this] {
+        return (IsWorking() || m_bFireSingleShot) && (m_iQueueSize < 0 || m_iShotNum < m_iQueueSize);
+    };
+    m_core.advance(dt, fires());
 
     if (iAmmoElapsed > 0)
     {
-        VERIFY(fOneShotTime > 0.f);
+        VERIFY(m_stats.interval > 0.f);
 
-        CEntity* shooter = smart_cast<CEntity*>(H_Parent());
-        CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
-        if (!shooter || !io)
+        if (!H_Parent())
         {
             StopShooting();
             return;
         }
-        if (nullptr == io->inventory().ActiveItem())
-        {
-            Log("current_state", GetState());
-            Log("next_state", GetNextState());
-            Log("item_sect", cNameSect().c_str());
-            Log("H_Parent", H_Parent()->cNameSect().c_str());
-            StopShooting();
-            return; //Alundaio: This is not supposed to happen but it does. GSC was aware but why no return here? Known to cause crash on game load if NPC immediately enters combat.
-        }
-
-        Fvector pos = get_LastFP(), dir = get_LastFD();
-        shooter->g_fireParams(this, pos, dir);
-        AimAlong(pos, dir);
-
-        if (!shooter->g_stateFire())
-            StopShooting();
-        // [ai:core] hook: an AI stalker's round leaves only at a target in its sight or as suppression; the single
-        // shot a fire state always owes is cancelled too.
-        if (!da_ai_may_fire(*shooter))
+        // The single shot a fire state always owes is cancelled too.
+        if (combat::IWeaponMount* mount = hands(); mount && !mount->may_fire())
         {
             m_bFireSingleShot = false;
             StopShooting();
@@ -637,20 +545,17 @@ void CWeaponMagazined::state_Fire(float dt)
 
         VERIFY(!m_magazine.empty());
 
-        while (!m_magazine.empty() && m_fire_clock.due() && trigger_down() && queue_open())
-        {
-            LineOfShot(pos, dir);
+        bool jammed = false;
+        m_core.fire(LineOfFire(), [&](const combat::Line& line) {
+            if (m_magazine.empty() || !fires())
+                return 0.f;
             if (m_iShotNum == 0)
-            {
-                m_vStartPos = pos;
-                m_vStartDir = dir;
-            }
+                m_first_line = line;
 
             if (CheckForMisfire())
             {
-                StopShooting();
-                OnEmptyClick();
-                return;
+                jammed = true;
+                return 0.f;
             }
 
             m_bFireSingleShot = false;
@@ -660,22 +565,21 @@ void CWeaponMagazined::state_Fire(float dt)
             TryAddConditionFailure();
 
             OnShot();
-
-            if (m_iShotNum > m_iBaseDispersionedBulletsCount)
-                FireTrace(pos, dir);
-            else
-                FireTrace(m_vStartPos, m_vStartDir);
-
-            m_fire_clock.shot(interval);
+            FireTrace(m_iShotNum > m_stats.steady_rounds ? line : m_first_line);
+            return interval;
+        });
+        if (jammed)
+        {
+            StopShooting();
+            OnEmptyClick();
+            return;
         }
 
         if (m_iShotNum == m_iQueueSize)
             m_bStopedAfterQueueFired = true;
-
-        UpdateSounds();
     }
 
-    if (m_fire_clock.due())
+    if (m_core.due())
     {
         if (iAmmoElapsed == 0)
             OnMagazineEmpty();
@@ -702,7 +606,7 @@ bool CWeaponMagazined::AddConditionFault(u32 conditionId)
 {
     // The original's pairing, kept on purpose: condition_avail is tested by id, the fault mask
     // stores id - 1. Every stock mask was authored against it.
-    if (!conditionId || !(m_condition_available & (1u << conditionId)))
+    if (!conditionId || !(m_weapon_def->faults.possible & (1u << conditionId)))
         return false;
 
     SetConditionType(m_condition_type | weapon_fault_bit(conditionId));
@@ -711,7 +615,7 @@ bool CWeaponMagazined::AddConditionFault(u32 conditionId)
 
 bool CWeaponMagazined::FaultCandidate(u32 conditionId) const
 {
-    return (m_condition_available & (1u << conditionId)) && !(m_condition_type & weapon_fault_bit(conditionId));
+    return (m_weapon_def->faults.possible & (1u << conditionId)) && !(m_condition_type & weapon_fault_bit(conditionId));
 }
 
 bool CWeaponMagazined::FoulingPossible() const
@@ -719,7 +623,7 @@ bool CWeaponMagazined::FoulingPossible() const
     // A weapon whose section allows no dirty fault does not foul: nothing to count toward.
     for (u32 id : kWeaponFoulingFaultIds)
     {
-        if (m_condition_available & (1u << id))
+        if (m_weapon_def->faults.possible & (1u << id))
             return true;
     }
     return false;
@@ -727,8 +631,8 @@ bool CWeaponMagazined::FoulingPossible() const
 
 float CWeaponMagazined::FoulingInterval() const
 {
-    const float base = faultFoulingRounds * m_condition_coeff / ScaledDeterioration();
-    return _max(1.f, base * (m_foulingStage ? faultFoulingRepeat : 1.f));
+    const float base = m_weapon_def->faults.fouling * m_weapon_def->faults.quality / ScaledDeterioration();
+    return _max(1.f, base * (m_foulingStage ? m_weapon_def->faults.repeated_fouling : 1.f));
 }
 
 u32 CWeaponMagazined::PickFoulingFault() const
@@ -755,10 +659,10 @@ u32 CWeaponMagazined::PickDeformationFault() const
     // The selector and the mounts only on a weapon that has them - the same gates the loot roll
     // in items_condition.get_break applies.
     const bool mounts[] = {
-        m_bHasDifferentFireModes,
-        m_eScopeStatus == ALife::eAddonAttachable,
-        m_eSilencerStatus == ALife::eAddonAttachable,
-        m_eGrenadeLauncherStatus == ALife::eAddonAttachable,
+        HasFireModes(),
+        m_fit.scope == ALife::eAddonAttachable,
+        m_fit.silencer.status == ALife::eAddonAttachable,
+        m_fit.launcher.status == ALife::eAddonAttachable,
     };
     for (size_t i = 0; i < std::size(kWeaponMountFaultIds); ++i)
     {
@@ -826,12 +730,12 @@ void CWeaponMagazined::TryAddConditionFailure()
 
     // Above the ceiling nothing bends. Below it the stock d2 rate, scaled by how far below the
     // ceiling the weapon is and by its fouling: a filthy gun wears up to twice as fast.
-    const float ceiling = _max(misfireConditionCeiling, 0.01f);
+    const float ceiling = _max(m_stats.misfire.ceiling, 0.01f);
     const float gate = clampr((ceiling - condition) / ceiling, 0.f, 1.f);
     if (gate > 0.f)
     {
         const float d2 = _max(1.f,
-            faultDeformRounds * m_condition_coeff * _max(condition, 0.01f) / scaled + kFaultDeformBias);
+            m_weapon_def->faults.deformation * m_weapon_def->faults.quality * _max(condition, 0.01f) / scaled + kFaultDeformBias);
         m_wearProgress += gate * (1.f + GetFoulingRatio()) / d2;
         if (m_wearProgress >= 1.f)
         {
@@ -844,12 +748,12 @@ void CWeaponMagazined::TryAddConditionFailure()
 
     // n deformed parts advance the count n per shot - the stock per-part rate - and the break
     // lands on one of them, never on a healthy part.
-    const u32 breakable = weapon_breakable_deformations(m_condition_type, m_condition_available);
+    const u32 breakable = weapon_breakable_deformations(m_condition_type, m_weapon_def->faults.possible);
     if (breakable)
     {
         m_stress = u16(_min(u32(u16(-1)), u32(m_stress) + u32(std::popcount(breakable))));
         const float t3 = _max(1.f,
-            faultBreakRounds * m_condition_coeff * _max(condition, 0.01f) / scaled + kFaultBreakBias);
+            m_weapon_def->faults.breakage * m_weapon_def->faults.quality * _max(condition, 0.01f) / scaled + kFaultBreakBias);
         if (float(m_stress) >= t3)
         {
             const u32 id = PickBreakageFault(breakable);
@@ -874,8 +778,6 @@ void CWeaponMagazined::state_Misfire(float dt)
     SwitchState(eIdle);
 
     bMisfire = true;
-
-    UpdateSounds();
 }
 
 void CWeaponMagazined::state_MagEmpty(float dt) {}
@@ -902,7 +804,7 @@ void CWeaponMagazined::OnShot()
     da_shells::Ejection casing;
     casing.shooter = smart_cast<CGameObject*>(H_Parent());
     casing.weapon = cNameSect();
-    casing.particles = m_sShellParticles;
+    casing.particles = m_weapon_def->shell_particles;
     casing.ammo = m_ammoTypes.size() > m_ammoType ? m_ammoTypes[m_ammoType] : shared_str();
     casing.position = get_LastSP();
     casing.forward = get_LastFD();
@@ -911,7 +813,7 @@ void CWeaponMagazined::OnShot()
     if (CEntityAlive* owner = smart_cast<CEntityAlive*>(H_Parent()))
         owner->PHGetLinearVell(casing.carrier_velocity);
     casing.hud = IsHudModeNow();
-    if (!m_sShellParticles.size() || !da_shells::eject(casing))
+    if (!m_weapon_def->shell_particles.size() || !da_shells::eject(casing))
         OnShellDrop(get_LastSP(), vel);
 
     // Огонь из ствола
@@ -921,7 +823,7 @@ void CWeaponMagazined::OnShot()
     ForceUpdateFireParticles();
     StartSmokeParticles(get_LastFP(), vel);
 
-    if (m_magazine_flags.test(mfBoltAction))
+    if (m_weapon_def->bolt_action)
     {
         if (ParentIsActor())
             SetConditionType(GetConditionType() | eWeaponConditionChamberCycle);
@@ -1095,7 +997,7 @@ bool CWeaponMagazined::Action(u16 cmd, u32 flags)
     case kWPN_RELOAD:
     {
         if (flags & CMD_START)
-            if (iAmmoElapsed < iMagazineSize || IsMisfire() ||
+            if (iAmmoElapsed < GetAmmoMagSize() || IsMisfire() ||
                 HasConditionType(eWeaponConditionChamberCycle) ||
                 HasConditionType(eWeaponConditionMagazineRemoved))
                 Reload();
@@ -1125,297 +1027,135 @@ bool CWeaponMagazined::Action(u16 cmd, u32 flags)
 
 bool CWeaponMagazined::CanAttach(PIItem pIItem)
 {
-    CScope* pScope = smart_cast<CScope*>(pIItem);
-    CSilencer* pSilencer = smart_cast<CSilencer*>(pIItem);
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(pIItem);
-
-    if (pScope && ScopeAttachable() &&
+    const shared_str& section = pIItem->object().cNameSect();
+    if (smart_cast<CScope*>(pIItem) && ScopeAttachable() &&
         (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope) == 0 &&
-        !HasConditionType(eWeaponConditionScopeMount) /*&&
-                (m_scopes[cur_scope]->m_sScopeName == pIItem->object().cNameSect())*/)
-    {
-        auto it = m_scopes.begin();
-        for (; it != m_scopes.end(); ++it)
-        {
-            if (pSettings->r_string((*it), "scope_name") == pIItem->object().cNameSect())
-                return true;
-        }
-        return false;
-    }
-    else if (pSilencer && SilencerAttachable() &&
+        !HasConditionType(eWeaponConditionScopeMount))
+        return ScopePlace(section) < m_fit.scopes.size();
+    if (smart_cast<CSilencer*>(pIItem) && SilencerAttachable() &&
         (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer) == 0 &&
-        !HasConditionType(eWeaponConditionSilencerMount) &&
-        (m_sSilencerName == pIItem->object().cNameSect()))
+        !HasConditionType(eWeaponConditionSilencerMount) && m_fit.silencer.name == section)
         return true;
-    else if (pGrenadeLauncher && GrenadeLauncherAttachable() &&
+    if (smart_cast<CGrenadeLauncher*>(pIItem) && GrenadeLauncherAttachable() &&
         (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) == 0 &&
-        !HasConditionType(eWeaponConditionGrenadeLauncherMount) &&
-        (m_sGrenadeLauncherName == pIItem->object().cNameSect()))
+        !HasConditionType(eWeaponConditionGrenadeLauncherMount) && m_fit.launcher.name == section)
         return true;
-    else
-        return inherited::CanAttach(pIItem);
+    return inherited::CanAttach(pIItem);
 }
 
 bool CWeaponMagazined::CanDetach(const char* item_section_name)
 {
-    if (m_eScopeStatus == ALife::eAddonAttachable &&
+    if (m_fit.scope == ALife::eAddonAttachable &&
         0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope) &&
-        !HasConditionType(eWeaponConditionScopeMount)) /* &&
-           (m_scopes[cur_scope]->m_sScopeName	== item_section_name))*/
-    {
-        auto it = m_scopes.begin();
-        for (; it != m_scopes.end(); ++it)
-        {
-            if (pSettings->r_string((*it), "scope_name") == item_section_name)
-                return true;
-        }
-        return false;
-    }
-    else if (m_eSilencerStatus == ALife::eAddonAttachable &&
+        !HasConditionType(eWeaponConditionScopeMount) && ScopePlace(item_section_name) < m_fit.scopes.size())
+        return true;
+    if (m_fit.silencer.status == ALife::eAddonAttachable &&
         0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer) &&
-        !HasConditionType(eWeaponConditionSilencerMount) && (m_sSilencerName == item_section_name))
+        !HasConditionType(eWeaponConditionSilencerMount) && m_fit.silencer.name == item_section_name)
         return true;
-    else if (m_eGrenadeLauncherStatus == ALife::eAddonAttachable &&
+    if (m_fit.launcher.status == ALife::eAddonAttachable &&
         0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !HasConditionType(eWeaponConditionGrenadeLauncherMount) &&
-        (m_sGrenadeLauncherName == item_section_name))
+        !HasConditionType(eWeaponConditionGrenadeLauncherMount) && m_fit.launcher.name == item_section_name)
         return true;
-    else
-        return inherited::CanDetach(item_section_name);
+    return inherited::CanDetach(item_section_name);
 }
 
 bool CWeaponMagazined::Attach(PIItem pIItem, bool b_send_event)
 {
-    bool result = false;
-
-    CScope* pScope = smart_cast<CScope*>(pIItem);
-    CSilencer* pSilencer = smart_cast<CSilencer*>(pIItem);
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(pIItem);
-
-    if (pScope && ScopeAttachable() && !HasConditionType(eWeaponConditionScopeMount) &&
-        (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope) == 0 /*&&
-       (m_scopes[cur_scope]->m_sScopeName == pIItem->object().cNameSect())*/)
+    const shared_str& section = pIItem->object().cNameSect();
+    u8 addon = 0;
+    if (smart_cast<CScope*>(pIItem) && ScopeAttachable() && !HasConditionType(eWeaponConditionScopeMount) &&
+        (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope) == 0)
     {
-        auto it = m_scopes.begin();
-        for (; it != m_scopes.end(); ++it)
-        {
-            if (pSettings->r_string((*it), "scope_name") == pIItem->object().cNameSect())
-                m_cur_scope = u8(it - m_scopes.begin());
-        }
-        m_flagsAddOnState |= CSE_ALifeItemWeapon::eWeaponAddonScope;
-        result = true;
+        if (const size_t place = ScopePlace(section); place < m_fit.scopes.size())
+            m_cur_scope = u8(place);
+        addon = CSE_ALifeItemWeapon::eWeaponAddonScope;
     }
-    else if (pSilencer && SilencerAttachable() && !HasConditionType(eWeaponConditionSilencerMount) &&
-        (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer) == 0 &&
-        (m_sSilencerName == pIItem->object().cNameSect()))
-    {
-        m_flagsAddOnState |= CSE_ALifeItemWeapon::eWeaponAddonSilencer;
-        result = true;
-    }
-    else if (pGrenadeLauncher && GrenadeLauncherAttachable() &&
+    else if (smart_cast<CSilencer*>(pIItem) && SilencerAttachable() &&
+        !HasConditionType(eWeaponConditionSilencerMount) &&
+        (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer) == 0 && m_fit.silencer.name == section)
+        addon = CSE_ALifeItemWeapon::eWeaponAddonSilencer;
+    else if (smart_cast<CGrenadeLauncher*>(pIItem) && GrenadeLauncherAttachable() &&
         !HasConditionType(eWeaponConditionGrenadeLauncherMount) &&
         (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) == 0 &&
-        (m_sGrenadeLauncherName == pIItem->object().cNameSect()))
-    {
-        m_flagsAddOnState |= CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
-        result = true;
-    }
+        m_fit.launcher.name == section)
+        addon = CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
 
-    if (result)
-    {
-        if (b_send_event)
-        {
-            //уничтожить подсоединенную вещь из инвентаря
-            //.			pIItem->Drop					();
-            pIItem->object().DestroyObject();
-        };
-
-        UpdateAddonsVisibility();
-        InitAddons();
-
-        return true;
-    }
-    else
+    if (!addon)
         return inherited::Attach(pIItem, b_send_event);
-}
 
-bool CWeaponMagazined::DetachScope(const char* item_section_name, bool b_spawn_item)
-{
-    bool detached = false;
-    auto it = m_scopes.begin();
-    for (; it != m_scopes.end(); ++it)
-    {
-        LPCSTR iter_scope_name = pSettings->r_string((*it), "scope_name");
-        if (!xr_strcmp(iter_scope_name, item_section_name))
-        {
-            m_cur_scope = 0;
-            detached = true;
-        }
-    }
-    return detached;
+    m_flagsAddOnState |= addon;
+    if (b_send_event)
+        pIItem->object().DestroyObject();
+    UpdateAddonsVisibility();
+    InitAddons();
+    return true;
 }
 
 bool CWeaponMagazined::Detach(const char* item_section_name, bool b_spawn_item)
 {
-    if (m_eScopeStatus == ALife::eAddonAttachable && !HasConditionType(eWeaponConditionScopeMount) &&
-        DetachScope(item_section_name, b_spawn_item))
+    const bool our_scope = ScopePlace(item_section_name) < m_fit.scopes.size();
+    const bool our_silencer = m_fit.silencer.name == item_section_name;
+    const bool our_launcher = m_fit.launcher.name == item_section_name;
+
+    u8 addon = 0;
+    if (our_scope && m_fit.scope == ALife::eAddonAttachable && !HasConditionType(eWeaponConditionScopeMount))
     {
-        if ((m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope) == 0)
-        {
-            Msg("ERROR: scope addon already detached.");
-            return true;
-        }
-        m_flagsAddOnState &= ~CSE_ALifeItemWeapon::eWeaponAddonScope;
-
-        UpdateAddonsVisibility();
-        InitAddons();
-
-        return CInventoryItemObject::Detach(item_section_name, b_spawn_item);
+        m_cur_scope = 0;
+        addon = CSE_ALifeItemWeapon::eWeaponAddonScope;
     }
-    else if (m_eSilencerStatus == ALife::eAddonAttachable &&
-        !HasConditionType(eWeaponConditionSilencerMount) && (m_sSilencerName == item_section_name))
+    else if (our_silencer && m_fit.silencer.status == ALife::eAddonAttachable &&
+        !HasConditionType(eWeaponConditionSilencerMount))
+        addon = CSE_ALifeItemWeapon::eWeaponAddonSilencer;
+    else if (our_launcher && m_fit.launcher.status == ALife::eAddonAttachable &&
+        !HasConditionType(eWeaponConditionGrenadeLauncherMount))
+        addon = CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
+
+    if (addon)
     {
-        if ((m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer) == 0)
+        if ((m_flagsAddOnState & addon) == 0)
         {
-            Msg("ERROR: silencer addon already detached.");
+            Msg("ERROR: [%s]: addon [%s] already detached.", cNameSect().c_str(), item_section_name);
             return true;
         }
-        m_flagsAddOnState &= ~CSE_ALifeItemWeapon::eWeaponAddonSilencer;
-
-        UpdateAddonsVisibility();
-        InitAddons();
-        return CInventoryItemObject::Detach(item_section_name, b_spawn_item);
-    }
-    else if (m_eGrenadeLauncherStatus == ALife::eAddonAttachable &&
-        !HasConditionType(eWeaponConditionGrenadeLauncherMount) &&
-        (m_sGrenadeLauncherName == item_section_name))
-    {
-        if ((m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) == 0)
-        {
-            Msg("ERROR: grenade launcher addon already detached.");
-            return true;
-        }
-        m_flagsAddOnState &= ~CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
-
+        m_flagsAddOnState &= ~addon;
         UpdateAddonsVisibility();
         InitAddons();
         return CInventoryItemObject::Detach(item_section_name, b_spawn_item);
     }
-    else
+
+    // The base Detach spawns whatever section it is given and clears nothing: an addon of this weapon that may not come
+    // off now, for a broken mount or a wrong status, would come off as a free copy and stay on.
+    if (our_scope || our_silencer || our_launcher)
     {
-        // The base Detach spawns whatever section it is given and clears nothing. Reaching it
-        // with one of this weapon's own addon sections means the branch above refused - a
-        // broken mount, a wrong status - and letting it fall through minted free copies of the
-        // addon while the attached flag stayed set (the infinite-silencer report).
-        const bool names_our_addon = (m_sSilencerName == item_section_name) ||
-            (m_sGrenadeLauncherName == item_section_name) ||
-            std::any_of(m_scopes.begin(), m_scopes.end(), [&](const shared_str& scope_section)
-                { return 0 == xr_strcmp(pSettings->r_string(scope_section, "scope_name"), item_section_name); });
-        if (names_our_addon)
-        {
-            Msg("! [%s]: refused to detach [%s] - the addon branch did not accept it (broken mount?)",
-                cNameSect().c_str(), item_section_name);
-            return false;
-        }
-        return inherited::Detach(item_section_name, b_spawn_item);
+        Msg("! [%s]: refused to detach [%s] - the addon branch did not accept it (broken mount?)",
+            cNameSect().c_str(), item_section_name);
+        return false;
     }
+    return inherited::Detach(item_section_name, b_spawn_item);
 }
+
 void CWeaponMagazined::InitAddons()
 {
-    m_zoom_params.m_fIronSightZoomFactor =
-        READ_IF_EXISTS(pSettings, r_float, cNameSect(), "ironsight_zoom_factor", 50.0f);
-    if (IsScopeAttached())
+    const bool silenced = IsSilencerAttached();
+    m_silencing = silenced && m_fit.silencer.status == ALife::eAddonAttachable ?
+        def_of<SilencerDef>(m_fit.silencer.name) :
+        SilencerDef{};
+
+    if (silenced && m_layered_sounds.FindSoundItem("sndSilencerShot", false))
     {
-        shared_str scope_tex_name;
-        if (m_eScopeStatus == ALife::eAddonAttachable)
-        {
-
-            scope_tex_name = GetScopeTextureName(GetScopeName().c_str());
-            m_zoom_params.m_fScopeZoomFactor = pSettings->r_float(GetScopeName(), "scope_zoom_factor");
-            m_zoom_params.m_sUseZoomPostprocess =
-                READ_IF_EXISTS(pSettings, r_string, GetScopeName(), "scope_nightvision", 0);
-            m_zoom_params.m_bUseDynamicZoom =
-                READ_IF_EXISTS(pSettings, r_bool, GetScopeName(), "scope_dynamic_zoom", false);
-            m_zoom_params.m_sUseBinocularVision =
-                READ_IF_EXISTS(pSettings, r_string, GetScopeName(), "scope_alive_detector", 0);
-            m_fRTZoomFactor = m_zoom_params.m_fScopeZoomFactor;
-            if (m_UIScope)
-            {
-                xr_delete(m_UIScope);
-            }
-
-            if (scope_tex_name.size())
-            {
-                m_UIScope = xr_new<CUIWindow>("Scope UI");
-                LoadScope(scope_tex_name);
-            }
-        }
-    }
-    else
-    {
-        if (m_UIScope)
-        {
-            xr_delete(m_UIScope);
-        }
-
-        if (IsZoomEnabled())
-        {
-            m_zoom_params.m_fIronSightZoomFactor = pSettings->r_float(cNameSect(), "scope_zoom_factor");
-        }
-    }
-
-    const bool silencer = IsSilencerAttached();
-
-    if (silencer && m_layered_sounds.FindSoundItem("sndSilencerShot", false))
-    {
-        m_sFlameParticlesCurrent = m_sSilencerFlameParticles;
-        m_sSmokeParticlesCurrent = m_sSilencerSmokeParticles;
+        m_muzzle = {m_weapon_def->silenced_flash, m_fit.silenced_flame, m_fit.silenced_smoke};
         m_sSndShotCurrent = "sndSilencerShot";
-
-        //подсветка от выстрела
-        LoadLights(cNameSect().c_str(), "silencer_");
     }
     else
     {
-        m_sFlameParticlesCurrent = m_sFlameParticles;
-        m_sSmokeParticlesCurrent = m_sSmokeParticles;
+        m_muzzle = m_weapon_def->muzzle;
         m_sSndShotCurrent = "sndShot";
-
-        //подсветка от выстрела
-        LoadLights(cNameSect().c_str(), "");
     }
-
-    if (silencer)
-        ApplySilencerKoeffs();
-    else
-        ResetSilencerKoeffs();
 
     inherited::InitAddons();
 }
 
-void CWeaponMagazined::LoadSilencerKoeffs()
-{
-    if (m_eSilencerStatus == ALife::eAddonAttachable)
-    {
-        LPCSTR sect = m_sSilencerName.c_str();
-        m_silencer_koef.hit_power = READ_IF_EXISTS(pSettings, r_float, sect, "bullet_hit_power_k", 1.0f);
-        m_silencer_koef.hit_impulse = READ_IF_EXISTS(pSettings, r_float, sect, "bullet_hit_impulse_k", 1.0f);
-        m_silencer_koef.bullet_speed = READ_IF_EXISTS(pSettings, r_float, sect, "bullet_speed_k", 1.0f);
-        m_silencer_koef.fire_dispersion = READ_IF_EXISTS(pSettings, r_float, sect, "fire_dispersion_base_k", 1.0f);
-        m_silencer_koef.cam_dispersion = READ_IF_EXISTS(pSettings, r_float, sect, "cam_dispersion_k", 1.0f);
-        m_silencer_koef.cam_disper_inc = READ_IF_EXISTS(pSettings, r_float, sect, "cam_dispersion_inc_k", 1.0f);
-    }
-
-    clamp(m_silencer_koef.hit_power, 0.0f, 1.0f);
-    clamp(m_silencer_koef.hit_impulse, 0.0f, 1.0f);
-    clamp(m_silencer_koef.bullet_speed, 0.0f, 1.0f);
-    clamp(m_silencer_koef.fire_dispersion, 0.0f, 3.0f);
-    clamp(m_silencer_koef.cam_dispersion, 0.0f, 1.0f);
-    clamp(m_silencer_koef.cam_disper_inc, 0.0f, 1.0f);
-}
-
-void CWeaponMagazined::ApplySilencerKoeffs() { cur_silencer_koef = m_silencer_koef; }
-void CWeaponMagazined::ResetSilencerKoeffs() { cur_silencer_koef.Reset(); }
 void CWeaponMagazined::PlayAnimShow()
 {
     VERIFY(GetState() == eShowing);
@@ -1538,26 +1278,26 @@ bool CWeaponMagazined::SwitchMode()
 
 void CWeaponMagazined::OnNextFireMode()
 {
-    if (!m_bHasDifferentFireModes)
+    if (!HasFireModes())
         return;
     if (GetState() != eIdle)
         return;
     if (HasConditionType(eWeaponConditionFireMode))
         return;
-    m_iCurFireMode = (m_iCurFireMode + 1 + m_aFireModes.size()) % m_aFireModes.size();
+    m_iCurFireMode = (m_iCurFireMode + 1 + m_fit.fire_modes.size()) % m_fit.fire_modes.size();
     SetQueueSize(GetCurrentFireMode());
     OnFireModeChanged();
 };
 
 void CWeaponMagazined::OnPrevFireMode()
 {
-    if (!m_bHasDifferentFireModes)
+    if (!HasFireModes())
         return;
     if (GetState() != eIdle)
         return;
     if (HasConditionType(eWeaponConditionFireMode))
         return;
-    m_iCurFireMode = (m_iCurFireMode - 1 + m_aFireModes.size()) % m_aFireModes.size();
+    m_iCurFireMode = (m_iCurFireMode - 1 + m_fit.fire_modes.size()) % m_fit.fire_modes.size();
     SetQueueSize(GetCurrentFireMode());
     OnFireModeChanged();
 };
@@ -1574,7 +1314,7 @@ void CWeaponMagazined::OnFireModeChanged()
 
 void CWeaponMagazined::OnH_A_Chield()
 {
-    if (m_bHasDifferentFireModes)
+    if (HasFireModes())
     {
         CActor* actor = smart_cast<CActor*>(H_Parent());
         if (!actor)
@@ -1582,7 +1322,7 @@ void CWeaponMagazined::OnH_A_Chield()
         else
             SetQueueSize(GetCurrentFireMode());
     }
-    else if (!m_aFireModes.empty())
+    else if (!m_fit.fire_modes.empty())
         SetQueueSize(GetCurrentFireMode());
     inherited::OnH_A_Chield();
 }
@@ -1590,14 +1330,9 @@ void CWeaponMagazined::OnH_A_Chield()
 void CWeaponMagazined::SetQueueSize(int size) { m_iQueueSize = size; };
 float CWeaponMagazined::GetWeaponDeterioration()
 {
-    // modified by Peacemaker [17.10.08]
-    //	if (!m_bHasDifferentFireModes || m_iPrefferedFireMode == -1 || u32(GetCurrentFireMode()) <=
-    // u32(m_iPrefferedFireMode))
-    //		return inherited::GetWeaponDeterioration();
-    //	return m_iShotNum*conditionDecreasePerShot;
     // Floored for the same reason as the base class: stacked reliability upgrades can sum
     // the configured wear below zero.
-    return _max(0.f, (m_iShotNum == 1) ? conditionDecreasePerShot : conditionDecreasePerQueueShot);
+    return _max(0.f, m_iShotNum == 1 ? m_stats.wear : m_stats.burst_wear);
 };
 
 void CWeaponMagazined::save(NET_Packet& output_packet)
@@ -1615,6 +1350,7 @@ void CWeaponMagazined::load(IReader& input_packet)
     SetQueueSize(m_iQueueSize);
     load_data(m_iShotNum, input_packet);
     load_data(m_iCurFireMode, input_packet);
+    clamp(m_iCurFireMode, 0, std::max(int(m_fit.fire_modes.size()) - 1, 0));
 }
 
 void CWeaponMagazined::net_Export(NET_Packet& P)
@@ -1654,119 +1390,26 @@ ItemBrief::Kinds CWeaponMagazined::CarriedOf(const xr_vector<shared_str>& ammuni
 
 bool CWeaponMagazined::install_upgrade_impl(LPCSTR section, bool test)
 {
-    bool result = inherited::install_upgrade_impl(section, test);
-
-    LPCSTR str;
-    // fire_modes = 1, 2, -1
-    bool result2 = process_if_exists_set(section, "fire_modes", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        int ModesCount = _GetItemCount(str);
-        m_aFireModes.clear();
-        for (int i = 0; i < ModesCount; ++i)
-        {
-            string16 sItem;
-            _GetItem(str, i, sItem);
-            m_aFireModes.push_back((s8)atoi(sItem));
-        }
-        m_iCurFireMode = ModesCount - 1;
-    }
-    result |= result2;
-
-    result |= process_if_exists_set(
-        section, "base_dispersioned_bullets_count", &CInifile::r_s32, m_iBaseDispersionedBulletsCount, test);
-
-    // sounds (name of the sound, volume (0.0 - 1.0), delay (sec))
-    result2 = process_if_exists_set(section, "snd_draw", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_sounds.LoadSound(section, "snd_draw", "sndShow", false, m_eSoundShow);
-    }
-    result |= result2;
-
-    result2 = process_if_exists_set(section, "snd_holster", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_sounds.LoadSound(section, "snd_holster", "sndHide", false, m_eSoundHide);
-    }
-    result |= result2;
-
-    result2 = process_if_exists_set(section, "snd_shoot", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_layered_sounds.LoadSound(section, "snd_shoot", "sndShot", false, m_eSoundShot);
-    }
-    result |= result2;
-
-    result2 = process_if_exists_set(section, "snd_empty", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_sounds.LoadSound(section, "snd_empty", "sndEmptyClick", false, m_eSoundEmptyClick);
-    }
-    result |= result2;
-
-    result2 = process_if_exists_set(section, "snd_reload", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_sounds.LoadSound(section, "snd_reload", "sndReload", true, m_eSoundReload);
-    }
-    result |= result2;
-
-    result2 = process_if_exists_set(section, "snd_reload_empty", &CInifile::r_string, str, test);
-    if (result2 && !test)
-    {
-        m_sounds.LoadSound(section, "snd_reload_empty", "sndReloadEmpty", true, m_eSoundReloadEmpty);
-    }
-    result |= result2;
-
-    // snd_shoot1     = weapons\ak74u_shot_1 ??
-    // snd_shoot2     = weapons\ak74u_shot_2 ??
-    // snd_shoot3     = weapons\ak74u_shot_3 ??
-
-    if (m_eSilencerStatus == ALife::eAddonAttachable || m_eSilencerStatus == ALife::eAddonPermanent)
-    {
-        result |= process_if_exists_set(
-            section, "silencer_flame_particles", &CInifile::r_string, m_sSilencerFlameParticles, test);
-        result |= process_if_exists_set(
-            section, "silencer_smoke_particles", &CInifile::r_string, m_sSilencerSmokeParticles, test);
-
-        result2 = process_if_exists_set(section, "snd_silncer_shot", &CInifile::r_string, str, test);
-        if (result2 && !test)
-        {
-            m_layered_sounds.LoadSound(section, "snd_silncer_shot", "sndSilencerShot", false, m_eSoundShot);
-        }
-        result |= result2;
-    }
-
-    // fov for zoom mode
-    result |= process_if_exists(
-        section, "ironsight_zoom_factor", &CInifile::r_float, m_zoom_params.m_fIronSightZoomFactor, test);
-
-    if (IsScopeAttached())
-    {
-        // if ( m_eScopeStatus == ALife::eAddonAttachable )
-        {
-            result |= process_if_exists(
-                section, "scope_zoom_factor", &CInifile::r_float, m_zoom_params.m_fScopeZoomFactor, test);
-        }
-    }
-    else
-    {
-        if (IsZoomEnabled())
-        {
-            result |= process_if_exists(
-                section, "scope_zoom_factor", &CInifile::r_float, m_zoom_params.m_fIronSightZoomFactor, test);
-        }
-    }
-
-    return result;
+    const bool changes = inherited::install_upgrade_impl(section, test);
+    const bool sounds = TakeSounds(section, test);
+    // A sound of a silenced shot decides what the muzzle looks like.
+    if (sounds && !test)
+        InitAddons();
+    return changes || sounds;
 }
+
+void CWeaponMagazined::PutOn(const WeaponUpgradeDef& upgrade)
+{
+    inherited::PutOn(upgrade);
+    if (!upgrade.fire_modes().empty())
+        m_iCurFireMode = int(m_fit.fire_modes.size()) - 1;
+}
+
 //текущая дисперсия (в радианах) оружия с учетом используемого патрона и недисперсионных пуль
 float CWeaponMagazined::GetFireDispersion(float cartridge_k, bool for_crosshair)
 {
     float fire_disp = GetBaseDispersion(cartridge_k);
-    if (for_crosshair || !m_iBaseDispersionedBulletsCount || !m_iShotNum ||
-        m_iShotNum > m_iBaseDispersionedBulletsCount)
+    if (for_crosshair || !m_stats.steady_rounds || !m_iShotNum || m_iShotNum > m_stats.steady_rounds)
     {
         fire_disp = inherited::GetFireDispersion(cartridge_k);
     }

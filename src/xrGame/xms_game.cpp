@@ -206,6 +206,16 @@ const xr_vector<u8>* GetLoadedBlob(u16 ns)
     return it != bs().loaded.end() ? &it->second : nullptr;
 }
 
+void AskScriptsForState()
+{
+    if (!XMS::Active())
+        return;
+
+    luabind::functor<void> ask;
+    if (GEnv.ScriptEngine->functor("xms_nq.on_save", ask))
+        ask();
+}
+
 void CollectSaveMutations(xr_vector<SaveExtensionGameplay::ChunkMutation>& mutations)
 {
     if (!XMS::Active())

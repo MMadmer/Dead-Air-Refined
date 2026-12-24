@@ -42,21 +42,22 @@ void CAttachmentOwner::net_Destroy()
     R_ASSERT(attached_objects().empty());
 }
 
-void CAttachmentOwner::renderable_Render(u32 context_id, IRenderable* root)
+void CAttachmentOwner::renderable_Parts(SceneParts& parts)
 {
-    CGameObject* owner = smart_cast<CGameObject*>(this);
-    const bool ghost = owner && owner->IsGhost();
-    const bool wasInvisible = root && root->renderable_Invisible();
-    if (ghost && root)
-        root->renderable_Invisible(true);
+    if (m_attached_objects.empty())
+        return;
 
-    xr_vector<CAttachableItem*>::iterator I = m_attached_objects.begin();
-    xr_vector<CAttachableItem*>::iterator E = m_attached_objects.end();
-    for (; I != E; ++I)
-        (*I)->renderable_Render(context_id, root);
-
-    if (ghost && root)
-        root->renderable_Invisible(wasInvisible);
+    // They hang on the bones, whose calculation places them (AttachmentCallback).
+    IRenderVisual* body = cast_game_object()->Visual();
+    if (IKinematics* bones = body ? body->dcast_PKinematics() : nullptr)
+        bones->CalculateBones();
+    for (const CAttachableItem* attached : m_attached_objects)
+    {
+        CPhysicsShellHolder& object = attached->item().object();
+        // the one in his hands may be attached too
+        if (!parts.shows(object.Visual()))
+            object.renderable_Parts(parts);
+    }
 }
 
 void AttachmentCallback(IKinematics* tpKinematics)

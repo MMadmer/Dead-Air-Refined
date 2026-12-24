@@ -49,7 +49,6 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass("da_hzb");
-        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_End();
     }
 };
@@ -274,9 +273,8 @@ bool da_hzb_build(CBackend& cmd)
     return true;
 }
 
-// The vegetation stage's pyramid: its cuts and the grass generation hide by one build of the frame - the stage's
-// first, or the clusters' second pass's - where each built its own over the plants drawn before it. An older pyramid
-// hides less, never more: the picture is the same.
+// One build of the frame for the vegetation stage's cuts, the grass generation and the lamps' test: the first of them
+// builds it, or the clusters' second pass has. An older pyramid hides less, never more: the picture is the same.
 bool da_hzb_build_stage(CBackend& cmd)
 {
     if (g.srv && g.frame == Device.dwFrame)

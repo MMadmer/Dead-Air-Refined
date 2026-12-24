@@ -71,7 +71,8 @@ public:
     void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, int type = sg_SourceType,
         const CInifile& ini = *pSettings);
 
-    void SetPosition(LPCSTR alias, const Fvector& pos);
+    // Moves what plays in the world.
+    void SetPosition(const Fvector& pos);
     void StopAllSounds();
 };
 
@@ -102,7 +103,5 @@ public:
         bool exclusive = false, int type = sg_SourceType);
     // `kind` is the section of CSoundLayers it is of, unless the line `<line>_layers` beside names another one.
     void LoadAround(CInifile const* ini, pcstr section, pcstr line, pcstr alias, pcstr kind);
-
-    void SetPosition(pcstr alias, const Fvector& pos);
 };
 //-Alundaio

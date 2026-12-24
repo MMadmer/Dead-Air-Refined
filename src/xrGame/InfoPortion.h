@@ -10,10 +10,6 @@
 
 struct SInfoPortionData : CSharedResource
 {
-    //массив с именами диалогов, которые могут быть инициированы
-    //из этого InfoPortion
-    DIALOG_ID_VECTOR m_DialogNames;
-
     //список статей в энциклопедии, которые становятся известными
     ARTICLE_ID_VECTOR m_Articles;
     //список статей в энциклопедии, которые становятся неизвестными (на тот случай если
@@ -56,7 +52,6 @@ public:
     const ARTICLE_ID_VECTOR& Articles() const { return info_data()->m_Articles; }
     const ARTICLE_ID_VECTOR& ArticlesDisable() const { return info_data()->m_ArticlesDisable; }
     const TASK_ID_VECTOR& GameTasks() const { return info_data()->m_GameTasks; }
-    const DIALOG_ID_VECTOR& DialogNames() const { return info_data()->m_DialogNames; }
     const SInfoPortionData::INFO_ID_VECTOR& DisableInfos() const { return info_data()->m_DisableInfo; }
 
     void RunScriptActions(const CGameObject* pOwner)
@@ -64,8 +59,11 @@ public:
         info_data()->m_InfoScriptHelper.Action(pOwner, nullptr, nullptr);
     }
 
-    //текстовое представление информации
-    shared_str GetText() const;
+    // The dialogs whoever knows the info can start; null when there are none.
+    static const DIALOG_ID_VECTOR* DialogNames(const shared_str& info_id);
+
+    static void Init();
+    static void Destroy();
 
 protected:
     shared_str m_InfoId;
@@ -85,4 +83,7 @@ protected:
     }
 
     static void InitXmlIdToIndex();
+
+private:
+    static xr_flat_hash_map<shared_str, DIALOG_ID_VECTOR> s_DialogNames;
 };

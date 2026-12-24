@@ -5,8 +5,10 @@
 
 #include "xms_catalog.h"
 #include "xrCore/LocatorAPI.h"
-
-#include <bcrypt.h>
+#include "xrNet/Crypto.h"
+#include "xrNet/Encoding.h"
+#include "xrNet/Hash.h"
+#include "xrNet/Url.h"
 
 #include <algorithm>
 #include <mutex>
@@ -140,18 +142,6 @@ void walk_ini(std::string_view text, const Callback& cb)
         if (!key.empty())
             cb(section, key, trim(line.substr(eq + 1)));
     }
-}
-
-xr_string hex(const u8* data, size_t size)
-{
-    static constexpr char digits[] = "0123456789abcdef";
-    xr_string out(size * 2, '0');
-    for (size_t i = 0; i != size; ++i)
-    {
-        out[i * 2] = digits[data[i] >> 4];
-        out[i * 2 + 1] = digits[data[i] & 15];
-    }
-    return out;
 }
 
 // ---- files -----------------------------------------------------------------------------------
@@ -358,140 +348,26 @@ xr_string real_root(pcstr path)
 }
 } // namespace
 
-// ---- crypto ------------------------------------------------------------------------------------
+// ---- keys ------------------------------------------------------------------------------------
 
 namespace Catalog
 {
-bool Sha256(const void* data, size_t size, u8 digest[32])
-{
-    BCRYPT_ALG_HANDLE algorithm = nullptr;
-    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0)))
-        return false;
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    bool ok = BCRYPT_SUCCESS(BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0));
-    const u8* bytes = static_cast<const u8*>(data);
-    while (ok && size)
-    {
-        const ULONG piece = ULONG(std::min<size_t>(size, 1u << 30));
-        ok = BCRYPT_SUCCESS(BCryptHashData(hash, const_cast<PUCHAR>(bytes), piece, 0));
-        bytes += piece;
-        size -= piece;
-    }
-    ok = ok && BCRYPT_SUCCESS(BCryptFinishHash(hash, digest, 32, 0));
-    if (hash)
-        BCryptDestroyHash(hash);
-    BCryptCloseAlgorithmProvider(algorithm, 0);
-    return ok;
-}
-
-xr_string Sha256Hex(const void* data, size_t size)
-{
-    u8 digest[32];
-    return Sha256(data, size, digest) ? hex(digest, 32) : xr_string();
-}
-
-bool Base64UrlDecode(std::string_view text, xr_vector<u8>& out)
-{
-    out.clear();
-    while (!text.empty() && text.back() == '=')
-        text.remove_suffix(1);
-    u32 buffer = 0;
-    int bits = 0;
-    for (const char c : text)
-    {
-        int value;
-        if (c >= 'A' && c <= 'Z')
-            value = c - 'A';
-        else if (c >= 'a' && c <= 'z')
-            value = c - 'a' + 26;
-        else if (c >= '0' && c <= '9')
-            value = c - '0' + 52;
-        else if (c == '-')
-            value = 62;
-        else if (c == '_')
-            value = 63;
-        else
-            return false;
-        buffer = (buffer << 6) | u32(value);
-        bits += 6;
-        if (bits >= 8)
-        {
-            bits -= 8;
-            out.push_back(u8(buffer >> bits));
-        }
-    }
-    // leftover bits must be the zero padding of the last character
-    return bits < 6 && !(buffer & ((1u << bits) - 1));
-}
-
-xr_string Base64UrlEncode(const u8* data, size_t size)
-{
-    static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    xr_string out;
-    u32 buffer = 0;
-    int bits = 0;
-    for (size_t i = 0; i != size; ++i)
-    {
-        buffer = (buffer << 8) | data[i];
-        bits += 8;
-        while (bits >= 6)
-        {
-            bits -= 6;
-            out += alphabet[(buffer >> bits) & 63];
-        }
-    }
-    if (bits)
-        out += alphabet[(buffer << (6 - bits)) & 63];
-    return out;
-}
-
 bool ParsePublicKey(std::string_view text, PublicKey& out)
 {
     out = {};
     text = trim(text);
     if (!text.starts_with("p256:"))
         return false;
-    xr_vector<u8> bytes;
-    if (!Base64UrlDecode(text.substr(5), bytes) || bytes.size() != 64)
+    std::vector<u8> bytes;
+    if (!Net::DecodeBase64Url(text.substr(5), bytes) || bytes.size() != 64)
         return false;
     std::copy(bytes.begin(), bytes.end(), out.xy);
-    u8 digest[32];
-    if (!Sha256(out.xy, 64, digest))
+    Net::Digest digest;
+    if (!Net::Hash(out.xy, sizeof(out.xy), digest))
         return false;
-    out.id = hex(digest, 8);
+    out.id = Net::Hex(std::span(digest).first(8));
     out.valid = true;
     return true;
-}
-
-bool VerifyP256(const PublicKey& key, const void* message, size_t size, const u8 signature[64])
-{
-    if (!key.valid)
-        return false;
-    u8 digest[32];
-    if (!Sha256(message, size, digest))
-        return false;
-    BCRYPT_ALG_HANDLE algorithm = nullptr;
-    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_ECDSA_P256_ALGORITHM, nullptr, 0)))
-        return false;
-    struct
-    {
-        BCRYPT_ECCKEY_BLOB header;
-        u8 xy[64];
-    } blob{};
-    blob.header.dwMagic = BCRYPT_ECDSA_PUBLIC_P256_MAGIC;
-    blob.header.cbKey = 32;
-    std::copy(std::begin(key.xy), std::end(key.xy), blob.xy);
-    BCRYPT_KEY_HANDLE handle = nullptr;
-    bool ok = BCRYPT_SUCCESS(BCryptImportKeyPair(algorithm, nullptr, BCRYPT_ECCPUBLIC_BLOB, &handle,
-        reinterpret_cast<PUCHAR>(&blob), sizeof(blob), 0));
-    if (ok)
-    {
-        ok = BCRYPT_SUCCESS(
-            BCryptVerifySignature(handle, nullptr, digest, 32, const_cast<PUCHAR>(signature), 64, 0));
-        BCryptDestroyKey(handle);
-    }
-    BCryptCloseAlgorithmProvider(algorithm, 0);
-    return ok;
 }
 
 // ---- signed text -------------------------------------------------------------------------------
@@ -543,8 +419,8 @@ bool SplitSigned(std::string_view text, Signed& out, xr_string& error)
             bad = true;
     }
     const size_t colon = sigText.find(':');
-    xr_vector<u8> bytes;
-    if (bad || colon != 16 || !Base64UrlDecode(std::string_view(sigText).substr(colon + 1), bytes) || bytes.size() != 64)
+    std::vector<u8> bytes;
+    if (bad || colon != 16 || !Net::DecodeBase64Url(std::string_view(sigText).substr(colon + 1), bytes) || bytes.size() != 64)
     {
         error = bad ? "unexpected content after [signature]" : "malformed signature";
         return false;
@@ -564,7 +440,7 @@ bool VerifySigned(std::string_view text, const PublicKey& key, xr_string& error)
         error = "signed by key " + parts.keyId + ", expected " + key.id;
         return false;
     }
-    if (!VerifyP256(key, parts.body.data(), parts.body.size(), parts.signature))
+    if (!key.valid || !Net::VerifyP256(key.xy, parts.body, parts.signature))
     {
         error = "signature does not match";
         return false;
@@ -626,7 +502,7 @@ const xr_vector<xr_string>& BuiltInMirrors()
         {
             // loopback only: the QA override redirects where bytes come from, nothing else
             const xr_string base = environment("DAR_QA_CATALOG_BASE");
-            if ((base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:")) && base.back() == '/')
+            if (Net::LoopbackAddress(base) && base.back() == '/')
                 out.push_back(base);
         }
         else
@@ -719,7 +595,7 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
         {
             u64 number = 0;
             // the QA inbox is a loopback mock (-qa_catalog), like the QA mirrors
-            const bool loopback = QaMode() && (value.starts_with("http://127.0.0.1:") || value.starts_with("http://localhost:"));
+            const bool loopback = QaMode() && Net::LoopbackAddress(value);
             if (key == "inbox_url" && (value.starts_with("https://") || loopback) && value.size() <= 512)
                 out.reviews.inboxUrl = value;
             else if (key == "inbox_field" && !value.empty() && value.size() <= 64)
@@ -808,7 +684,7 @@ bool ReadIndex(std::string_view text, Index& out, xr_string& error)
         error = "signed by an unknown key " + parts.keyId;
         return false;
     }
-    if (!VerifyP256(*signer, parts.body.data(), parts.body.size(), parts.signature))
+    if (!Net::VerifyP256(signer->xy, parts.body, parts.signature))
     {
         error = "signature does not match";
         return false;

@@ -62,6 +62,7 @@ float Eye::share(const IGameObject* object) const
 // What the last look met becomes what the rays go to: both lie in the order of the numbers.
 void Eye::take_met()
 {
+    std::erase_if(m_met, [](const ObjectRef<IGameObject>& object) { return !object; });
     std::erase_if(m_targets, [this](const Target& target) {
         const auto met = std::lower_bound(m_met.begin(), m_met.end(), target.id,
             [](const ObjectRef<IGameObject>& object, u16 id) { return object.handle().id < id; });
@@ -70,19 +71,13 @@ void Eye::take_met()
     const size_t known = m_targets.size();
     for (const ObjectRef<IGameObject>& object : m_met)
     {
-        const u16 number = object.handle().id;
-        const auto at = std::lower_bound(m_targets.begin(), m_targets.begin() + known, number,
+        const u16 id = object.handle().id;
+        const auto at = std::lower_bound(m_targets.begin(), m_targets.begin() + known, id,
             [](const Target& target, u16 id) { return target.id < id; });
-        if (at == m_targets.begin() + known || at->object.handle() != object.handle())
-            m_targets.push_back({.object = object, .id = number, .bone = no_bone});
+        if (at == m_targets.begin() + known || at->id != id)
+            m_targets.push_back({.object = object, .id = id, .bone = no_bone});
     }
     if (m_targets.size() != known)
         std::sort(m_targets.begin(), m_targets.end(), [](const Target& a, const Target& b) { return a.id < b.id; });
-}
-
-void Eye::drop_gone()
-{
-    std::erase_if(m_targets, [](const Target& target) { return !target.object.get(); });
-    std::erase_if(m_met, [](const ObjectRef<IGameObject>& object) { return !object.get(); });
 }
 } // namespace Perception

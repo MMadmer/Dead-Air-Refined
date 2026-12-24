@@ -1,5 +1,9 @@
 #pragma once
 
+#include <atomic>
+#include <span>
+
+class IRenderable;
 class IRenderVisual;
 class IRender_ObjectSpecific;
 
@@ -9,6 +13,60 @@ extern float psHUD_FOV_def;
 //////////////////////////////////////////////////////////////////////////
 // definition ("Renderable")
 
+// One visual an object shows, where it stands.
+struct ScenePart
+{
+    enum Flags : u32
+    {
+        Ghost = 1 << 0, // casts its shadow and is not seen
+        Unshadowed = 1 << 1, // is seen and casts none
+        Hands = 1 << 2, // of the first person's hands: seen through their own projection and depth
+    };
+    IRenderVisual* visual;
+    IRenderable* owner; // hears that it was drawn
+    Fmatrix xform;
+    u32 flags;
+};
+
+class SceneParts
+{
+    xr_vector<ScenePart> parts;
+
+public:
+    void add(IRenderable& owner, IRenderVisual* visual, const Fmatrix& xform, u32 flags = 0)
+    {
+        if (visual)
+            parts.push_back({ visual, &owner, xform, flags });
+    }
+    bool shows(const IRenderVisual* visual) const
+    {
+        return std::any_of(parts.begin(), parts.end(), [visual](const ScenePart& part) { return part.visual == visual; });
+    }
+    void clear() { parts.clear(); }
+    // Gives every part another place: place(xform).
+    template <typename Place>
+    void place(Place&& to)
+    {
+        for (ScenePart& part : parts)
+            to(part.xform);
+    }
+    std::span<const ScenePart> all() const { return parts; }
+};
+
+// What an object shows in a frame. It tells it once, to whoever asks first - a view that reaches it, the rays' scene -
+// and every other view reads what was told.
+class SceneProxy
+{
+    SceneParts parts;
+    std::atomic<u32> told{ u32(-2) }; // the frame twice over, odd while the object is telling
+    std::atomic<u32> drawn{ u32(-1) }; // the frame
+
+public:
+    std::span<const ScenePart> ask(IRenderable& object);
+    // The same for a view that draws it: the owners of the parts hear of the first one of the frame.
+    std::span<const ScenePart> draw(IRenderable& object);
+};
+
 class RenderData
 {
 public:
@@ -16,8 +74,7 @@ public:
     IRenderVisual* visual;
     IRender_ObjectSpecific* pROS;
     bool pROS_Allowed;
-    bool invisible; // object should be invisible on the scene graph
-    bool hud; // At the current moment, object is being rendered on HUD
+    SceneProxy proxy;
 };
 
 class XR_NOVTABLE IRenderable
@@ -25,17 +82,14 @@ class XR_NOVTABLE IRenderable
 public:
     virtual ~IRenderable() = 0;
     virtual RenderData& GetRenderData() = 0;
-    virtual void renderable_Render(u32 context_id, IRenderable* root) = 0;
+    // Tells what it shows this frame, brought up to the frame. One thread asks an object, and others may be asking other
+    // objects meanwhile (SceneProxy).
+    virtual void renderable_Parts(SceneParts& parts) = 0;
+    // A view draws a part of it this frame; once a frame for all the views.
+    virtual void renderable_Drawn() {}
     virtual IRender_ObjectSpecific* renderable_ROS() = 0;
     virtual bool renderable_ShadowGenerate() = 0;
     virtual bool renderable_ShadowReceive() = 0;
-    virtual bool renderable_Invisible() = 0;
-    virtual void renderable_Invisible(bool value) = 0;
-    virtual bool renderable_HUD() = 0;
-    virtual void renderable_HUD(bool value) = 0;
-    // What renderable_Render draws besides the object's own visual, with its world transform: the weapon in a
-    // character's hands, its gear (the ray traced scene takes them with their carrier, render-features/raytracing.md 3.15).
-    virtual void renderable_Attachments(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) { out.clear(); }
 };
 
 inline IRenderable::~IRenderable() = default;
@@ -53,8 +107,4 @@ public:
     IRender_ObjectSpecific* renderable_ROS() final;
     bool renderable_ShadowGenerate() override { return false; }
     bool renderable_ShadowReceive() override { return false; }
-    bool renderable_Invisible() override { return renderable.invisible; }
-    void renderable_Invisible(bool value) override { renderable.invisible = value; }
-    bool renderable_HUD() override { return renderable.hud; }
-    void renderable_HUD(bool value) override { renderable.hud = value; }
 };

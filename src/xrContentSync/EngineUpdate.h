@@ -31,7 +31,7 @@ public:
 
     // Compares the release with the installation and chooses the ways. False with a reason when the
     // archive cannot be read by range.
-    bool Prepare(const std::atomic_bool& cancel, std::string& error);
+    bool Prepare(const std::stop_token& cancel, std::string& error);
 
     // What is still to be fetched, valid after Prepare.
     std::uint64_t DownloadBytes() const { return m_files.DownloadBytes(); }
@@ -50,19 +50,19 @@ public:
     // Fetches and writes the patch archive against the installed version. `digest` receives the
     // SHA-256 of the archive.
     Result Build(const std::string& installed, const std::filesystem::path& archive, std::string& digest,
-        UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error);
+        UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
 
     // The other way: the release's archive as it is, going on from whatever of it is here.
     std::uint64_t WholeBytes() const;
     bool FetchWhole(const std::filesystem::path& archive, std::atomic<std::uint64_t>& progress,
-        const std::atomic_bool& cancel, std::string& error);
+        const std::stop_token& cancel, std::string& error);
 
 private:
     struct Entry;
     class Archive;
 
-    bool ReadArchive(const std::atomic_bool& cancel, std::string& error);
-    bool Take(ByteRange range, std::vector<std::uint8_t>& bytes, const std::atomic_bool& cancel, std::string& error);
+    bool ReadArchive(const std::stop_token& cancel, std::string& error);
+    bool Take(ByteRange range, std::vector<std::uint8_t>& bytes, const std::stop_token& cancel, std::string& error);
     bool Write(std::size_t index, Archive& archive, std::string& error) const;
     bool WriteRecord(const Entry& entry, const std::string& sha256, Archive& archive, std::string& error) const;
 

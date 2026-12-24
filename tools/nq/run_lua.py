@@ -9,22 +9,14 @@ libraries opened, or syntax-checks files without running them.
 Script arguments are exposed to Lua as the global table `arg` (arg[0] = script path).
 """
 import ctypes
-import glob
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GAME_DIR = os.environ.get("NQ_GAME_DIR", r"D:\Games\Dead Air")
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 # The game links LuaJIT into its program; the library for tools is the build target LuaJIT:
 #   cmake --build --preset windows-x64-release --target LuaJIT
 DLL_CANDIDATES = [os.path.join(REPO, "bin", "x64", c, "tools", "LuaJIT.dll") for c in ("Release", "Dev")]
-
-# The example quests are the editor's repository, which sits beside the game's folder whatever it is called.
-if "NQ_EXAMPLES" not in os.environ:
-    for found in glob.glob(os.path.join(os.path.dirname(GAME_DIR), "*", "docs", "nq", "examples")):
-        os.environ["NQ_EXAMPLES"] = found
-        break
 
 LUA_MULTRET = -1
 LUA_GLOBALSINDEX = -10002

@@ -2,9 +2,9 @@
 // Released under the MIT licence, see License.txt
 //
 // The local sources of the wind (docs/dead-air/MODDING.md, "Wind"): the air that a blast, an anomaly, a rotor or a fan
-// moves about a place. The engine asks them through WindFrame::At; the renderer keeps the plants' answer to them in a
-// field round the camera (src/Layers/Vulkan/Render/da_wind_local.cpp). Both read one text of the shapes
-// (r3\da_wind_source.h).
+// moves about a place. The engine asks them through EnvironmentFrame::AirAt; the renderer keeps the plants' answer to them
+// and the air they move in volumes round the camera (src/Layers/Vulkan/Render/da_wind_local.cpp). Both read one text of
+// the shapes (r3\da_wind_source.h).
 #pragma once
 
 #include "xrCore/_vector3d.h"
@@ -62,10 +62,15 @@ struct WindField
     static constexpr u32 max_rows = 512;
 
     xr_vector<WindSourceRow> rows;
+    // Of every row, how much sky there is over it (OpennessFrame::Sky); empty where nobody has asked.
+    xr_vector<float> skies;
 
-    // The push of the air at a point, in units of strength.
-    Fvector PushAt(const Fvector& pos) const;
+    // The push of the air at a point, in units of strength. A source moves the air on its own side of a roof: `sky` is
+    // the point's own; less than nothing takes every source for one of the same side.
+    Fvector PushAt(const Fvector& pos, float sky = -1.f) const;
     bool Reaches(const Fvector& pos) const;
+    // The same of any point within a radius.
+    bool Reaches(const Fvector& pos, float radius) const;
     // Which rows a place has to ask: after `rows` are set.
     void Index();
 

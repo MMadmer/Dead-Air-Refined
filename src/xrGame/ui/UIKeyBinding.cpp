@@ -203,10 +203,20 @@ luabind::object key_binding_actions(lua_State* L)
         { "kb_grp_aiming", "kb_aim_firemode", "aim_firemode", true },
         { "kb_grp_aiming", "kb_aim_wpn_func", "aim_wpn_func", true },
         { "kb_grp_aiming", "kb_aim_wpn_next", "aim_wpn_next", true },
+        { "kb_grp_driving", "kb_vehicle_throttle", "vehicle_throttle", true },
+        { "kb_grp_driving", "kb_vehicle_brake", "vehicle_brake", true },
+        { "kb_grp_driving", "kb_vehicle_gear_up", "vehicle_gear_up", true },
+        { "kb_grp_driving", "kb_vehicle_gear_down", "vehicle_gear_down", true },
+        { "kb_grp_driving", "kb_vehicle_engine", "vehicle_engine", true },
+        { "kb_grp_driving", "kb_vehicle_camera", "vehicle_camera", true },
     };
     if (const auto weapons = std::find_if(groups.begin(), groups.end(), [](const key_group& g) { return g.name == "kb_grp_weapons"; });
         weapons != groups.end())
-        groups.insert(weapons + 1, { "kb_grp_aiming" });
+    {
+        const auto after = weapons - groups.begin() + 1;
+        groups.insert(groups.begin() + after, { "kb_grp_driving" });
+        groups.insert(groups.begin() + after, { "kb_grp_aiming" });
+    }
     for (const auto& row : missing)
     {
         const auto listed = [&](const key_group& g)

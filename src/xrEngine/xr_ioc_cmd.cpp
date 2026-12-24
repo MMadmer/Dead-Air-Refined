@@ -185,6 +185,17 @@ public:
     }
 };
 
+// dar_trace [frames]: what every thread and the card do in the next frames, written among the logs for chrome://tracing
+// or Perfetto. The window that shows the same is the editor's Profiler.
+class CCC_Trace : public IConsole_Command
+{
+public:
+    CCC_Trace(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr args) override { Engine.Tracer.ask(*args ? u32(std::max(atoi(args), 1)) : 30u); }
+    void Info(TInfo& I) override { xr_sprintf(I, "frames, 1 to %u", xray::profile::Tracer::MaxFrames); }
+};
+
 // The classes of the scheduler with what their turns took since the last call.
 class CCC_Scheduler : public IConsole_Command
 {
@@ -579,6 +590,8 @@ float ps_r__rain_splash_time = 0.10f;
 int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
 int ps_shells_max = 128;
+// Pieces of broken things, the same (xrGame, debris.h).
+int ps_debris_max = 160;
 
 // Exported: the renderer's final combine applies the curve.
 float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
@@ -721,12 +734,11 @@ float ps_r__color_base_b = 0.5f;
 float ps_r__color_add_r = 0.f;
 float ps_r__color_add_g = 0.f;
 float ps_r__color_add_b = 0.f;
-shared_str current_player_hud_sect{};
 // Extra motion files mixed into the PLAYER HANDS model on load. The 3D PDA hand set ships as
 // its own .omf, while the DA hands models enumerate their weapon omfs explicitly (no wildcard
-// ref) - so the render-side loader appends this list, but only while the flag below is raised
-// around the hands model_Create (ordinary models never pay for the lookup). The list itself is
-// data-driven: player_hud fills it from dead_air_x64_pda3d.ltx.
+// ref) - so the render-side loader appends this list, but only to a model asked for as the hands
+// (ModelUse::Hands). The list itself is data-driven: player_hud fills it from
+// dead_air_x64_pda3d.ltx before the first hands are asked for, and it stays so.
 xr_vector<shared_str> g_player_hud_extra_omf;
 // Per-rig-family overrides: when the hands model path contains `first`, the extra list is
 // replaced by the matching `second` files (exo rigs carry a different bind pose, so the
@@ -735,7 +747,6 @@ xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 // Per hands model: `model file stem = omf path or dir\*.omf glob`, appended IN ADDITION to the
 // lists above. Data-driven from [da_hud_animations] in system.ltx (the animation module).
 xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-int g_player_hud_model_loading = 0;
 // 3D PDA screen state, published by the game each frame and bound to the pda screen shader:
 // affects = (interference level, phase driver, brightness, boot flag) - the m_affects
 // contract of the Gunslinger original; rect = the PDA face sub-rect inside $user$ui in UV
@@ -916,12 +927,14 @@ void CCC_Register()
     CMD1(CCC_LoadCFG, "cfg_load");
     CMD4(CCC_Float, "animation_blend_min_time", &AnimationBlend::g_min_time, 0.f, 10.f);
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
+    CMD4(CCC_Integer, "r__debris", &ps_debris_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
     // A frame in play that takes longer is told in the log with what it did; 0 tells none.
     CMD4(CCC_Integer, "dar_hitch_ms", &Hitches::slower_than_ms, 0, 1000);
     CMD1(CCC_Hitches, "dar_hitches");
     CMD1(CCC_FrameSchedule, "dar_frame_schedule");
+    CMD1(CCC_Trace, "dar_trace");
     CMD1(CCC_Scheduler, "dar_scheduler");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 

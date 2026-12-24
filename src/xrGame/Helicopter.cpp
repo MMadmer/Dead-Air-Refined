@@ -11,7 +11,6 @@
 #include "script_game_object.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/LightAnimLibrary.h"
 #include "xrUICore/ui_base.h"
 #include "xrCommon/xr_hash_map.h"
 
@@ -27,9 +26,6 @@ namespace
 // Runtime-only configuration keeps helicopter serialization and ABI unchanged.
 struct HelicopterConfig
 {
-    shared_str lightTexture;
-    float lightAngle{};
-    bool lightVolumetric{};
     ref_sound explosionSound;
 };
 
@@ -39,8 +35,6 @@ xr_flat_hash_map<const CHelicopter*, HelicopterConfig> helicopterConfigs;
 CHelicopter::CHelicopter()
 {
     m_pParticle = nullptr;
-    m_light_render = nullptr;
-    m_lanim = nullptr;
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -63,11 +57,6 @@ CHelicopter::~CHelicopter()
 void CHelicopter::setState(CHelicopter::EHeliState s) { m_curState = s; }
 void CHelicopter::init()
 {
-    m_cur_rot.set(0.0f, 0.0f);
-    m_tgt_rot.set(0.0f, 0.0f);
-    m_bind_rot.set(0.0f, 0.0f);
-
-    m_allow_fire = FALSE;
     m_use_rocket_on_attack = TRUE;
     m_use_mgun_on_attack = TRUE;
     m_syncronize_rocket = TRUE;
@@ -108,16 +97,17 @@ void CHelicopter::Load(LPCSTR section)
     CHitImmunity::LoadImmunities(pSettings->r_string(section, "immunities_sect"), pSettings);
 
     // weapons
-    CShootingObject::Load(section);
-    m_sndShot.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
-    m_sndShot.LoadAround(pSettings, section, "snd_shoot", "sndShot", "shot");
+    LoadGun(section);
+    m_fire_time = pSettings->read_if_exists<float>(section, "fire_time", -1.f);
+    m_no_fire_time = pSettings->read_if_exists<float>(section, "no_fire_time", -1.f);
+    m_fire_trace_width = pSettings->read_if_exists<float>(section, "fire_trace_width", 0.f);
+    m_trail_dispersion = pSettings->line_exist(section, "fire_dispersion_null") ?
+        deg2rad(pSettings->r_float(section, "fire_dispersion_null")) :
+        m_stats.dispersion;
     HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, SOUND_TYPE_WEAPON_SHOOTING);
     CRocketLauncher::Load(section);
 
-    UseFireTrail(m_enemy.bUseFireTrail); // temp force reloar disp params
-
-    m_sAmmoType = pSettings->r_string(section, "ammo_class");
-    m_CurrentAmmo.Load(m_sAmmoType.c_str(), 0);
+    UseFireTrail(m_enemy.bUseFireTrail);
 
     m_sRocketSection = pSettings->r_string(section, "rocket_class");
 
@@ -131,24 +121,13 @@ void CHelicopter::Load(LPCSTR section)
     m_syncronize_rocket = !!pSettings->r_bool(section, "syncronize_rocket");
     m_barrel_dir_tolerance = pSettings->r_float(section, "barrel_dir_tolerance");
 
-    // lighting & sounds
     m_smoke_particle = pSettings->r_string(section, "smoke_particle");
 
-    m_light_range = pSettings->r_float(section, "light_range");
-    m_light_brightness = pSettings->r_float(section, "light_brightness");
-
     HelicopterConfig& config = helicopterConfigs[this];
-    config.lightAngle = pSettings->r_float(section, "light_angle");
-    config.lightVolumetric = pSettings->r_bool(section, "light_volumetric");
-    config.lightTexture = pSettings->r_string(section, "light_texture");
     config.explosionSound.destroy();
     config.explosionSound.create(pSettings->r_string(section, "explode_sound"), st_Effect, sg_SourceType);
 
-    m_light_color = pSettings->r_fcolor(section, "light_color");
-    m_light_color.a = 1.f;
-    m_light_color.mul_rgb(m_light_brightness);
-    LPCSTR lanim = pSettings->r_string(section, "light_color_animmator");
-    m_lanim = LALib.FindItem(lanim);
+    m_magic_angle = pSettings->r_float(section, "magic_angle");
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
@@ -163,7 +142,6 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     SetfHealth(100.0f);
     setState(CHelicopter::eAlive);
     m_flame_started = false;
-    m_light_started = false;
     m_exploded = false;
     m_ready_explode = false;
     m_dead = false;
@@ -184,15 +162,15 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     CInifile* pUserData = K->LL_UserData();
 
-    m_rotate_x_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "wpn_rotate_x_bone"));
-    m_rotate_y_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "wpn_rotate_y_bone"));
-    m_fire_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "wpn_fire_bone"));
+    const auto bone = [&](pcstr key) { return K->LL_BoneID(pUserData->r_string("helicopter_definition", key)); };
     m_death_bones_to_hide = pUserData->r_string("on_death_mode", "scale_bone");
-    m_left_rocket_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "left_rocket_bone"));
-    m_right_rocket_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "right_rocket_bone"));
+    m_rocket_pods[0].attach(*this, bone("left_rocket_bone"));
+    m_rocket_pods[1].attach(*this, bone("right_rocket_bone"));
 
-    m_smoke_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "smoke_bone"));
-    m_light_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "light_bone"));
+    m_smoke_bone = bone("smoke_bone");
+    m_searchlight.create(IRender_Light::SPOT, cNameSect_str());
+    m_searchlight.main.bone = bone("light_bone");
+    m_searchlight.follow(*this, true);
 
     CExplosive::Load(pUserData, "explosion");
     CExplosive::SetInitiator(ID());
@@ -213,25 +191,9 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    CBoneInstance& biX = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_x_bone);
-    biX.set_callback(bctCustom, BoneMGunCallbackX, this);
-    CBoneInstance& biY = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_y_bone);
-    biY.set_callback(bctCustom, BoneMGunCallbackY, this);
-    CBoneData& bdX = K->LL_GetData(m_rotate_x_bone);
-    VERIFY(bdX.IK_data.type == jtJoint);
-    m_lim_x_rot.set(bdX.IK_data.limits[0].limit.x, bdX.IK_data.limits[0].limit.y);
-    CBoneData& bdY = K->LL_GetData(m_rotate_y_bone);
-    VERIFY(bdY.IK_data.type == jtJoint);
-    m_lim_y_rot.set(bdY.IK_data.limits[1].limit.x, bdY.IK_data.limits[1].limit.y);
-
-    xr_vector<Fmatrix> matrices;
-    K->LL_GetBindTransform(matrices);
-    m_i_bind_x_xform.invert(matrices[m_rotate_x_bone]);
-    m_i_bind_y_xform.invert(matrices[m_rotate_y_bone]);
-    m_bind_rot.x = matrices[m_rotate_x_bone].k.getP();
-    m_bind_rot.y = matrices[m_rotate_y_bone].k.getH();
-    m_bind_x.set(matrices[m_rotate_x_bone].c);
-    m_bind_y.set(matrices[m_rotate_y_bone].c);
+    m_mount.attach(*this, {bone("wpn_rotate_x_bone"), bone("wpn_rotate_y_bone"), bone("wpn_fire_bone")},
+        {.slowest = PI, .fastest = PI});
+    m_mount.hold();
 
     IKinematicsAnimated* A = smart_cast<IKinematicsAnimated*>(Visual());
     if (A)
@@ -244,7 +206,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
     m_engineSound.set_size(Radius() * .5f); // of the rotor
 
-    if (m_bLightShotEnabled)
+    if (m_gun_def->flashes)
         CShootingObject::Light_Create();
 
     setVisible(TRUE);
@@ -252,18 +214,6 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 
     m_stepRemains = 0.0f;
     m_stepped = false;
-
-    // lighting
-    m_light_render = GEnv.Render->light_create();
-    const auto config = helicopterConfigs.find(this);
-    VERIFY(config != helicopterConfigs.end());
-    m_light_render->set_shadow(true);
-    m_light_render->set_type(IRender_Light::SPOT);
-    m_light_render->set_range(m_light_range);
-    m_light_render->set_color(m_light_color);
-    m_light_render->set_cone(config->second.lightAngle);
-    m_light_render->set_volumetric(config->second.lightVolumetric);
-    m_light_render->set_texture(config->second.lightTexture.c_str());
 
     if (g_Alive())
         processing_activate();
@@ -291,7 +241,7 @@ void CHelicopter::net_Destroy()
     if (config != helicopterConfigs.end() && config->second.explosionSound._feedback())
         config->second.explosionSound.stop();
     CParticlesObject::Destroy(m_pParticle);
-    m_light_render.destroy();
+    m_searchlight.destroy();
     m_movement.net_Destroy();
 #ifdef DEBUG
     Device.overlays.Remove(this);
@@ -340,8 +290,7 @@ void CHelicopter::MoveStep()
         dir.getHP(desired_H, desired_P);
         float speed_ = std::min(m_movement.GetSpeedInDestPoint(), GetMaxVelocity());
 
-        static float ang = pSettings->r_float(cNameSect(), "magic_angle");
-        if (m_movement.curLinearSpeed > GetMaxVelocity() || angle_difference(m_movement.currPathH, desired_H) > ang)
+        if (m_movement.curLinearSpeed > GetMaxVelocity() || angle_difference(m_movement.currPathH, desired_H) > m_magic_angle)
             m_movement.curLinearAcc = -m_movement.LinearAcc_bk;
         else
             m_movement.curLinearAcc = GetCurrAcc(

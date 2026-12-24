@@ -53,6 +53,9 @@ renderers before 1.7.0 removed them.
   the atlas clears and the batches' lighting - the sun cascades' way. A list takes four faces at least: each costs its
   execution (measured on DirectX 11). The translucent casters (`-tsh`) lock the shared
   vertex stream: with them the faces go one by one.
+- **A face collects all its casters in one build** (`build_subspace()`), whichever thread does it. Statics gathered in a task
+  and dynamics in the flush gave a face, once several lamps were queued, a wrong set of casters now and then: shadows blinked
+  for seconds at rest and danced over the rooms while the player walked.
 - Gone with it: the shadow casters' occlusion tests (`light::svis`, one query and one extra draw per face per frame
   - a query cannot be issued in a deferred list, and the lamp shadow cache keeps the faces' statics instead) and the light list they needed (`Lights_LastFrame`). The cache's copy quad has vertices
   of its own: the shared dynamic stream cannot be locked from a worker.
@@ -141,3 +144,29 @@ glass, the water, the point a traced ray met - finds its lamps by its place in t
   the camera sees light by, a shadow ray to one of them a froxel.
 - **In the air.** A record holds the lamp's gain in the air, its reach there and the reach of its fixture
   (`DaGridLight.info`), and whether it is another lamp than the frame before (`DA_LIGHT_CHANGED`).
+
+## 9. Lamps out of sight (1.7.0, `Render/LampVisibility.cpp`, `Render/LampSight.h`, `r3\da_lamp_seen.cs`)
+
+A lamp behind a wall costs its shadow maps, its volume and its place in the shadow budget. The frames' own depth tells
+which lamps show, and a lamp that does not is out of the frame before any of it is spent.
+
+- **What is asked.** Every lamp of the main view, a point lamp's shadowed faces one by one, whose volume lies on the
+  screen whole: the lamp's sphere and, for a spot or a face, the pyramid of its cone, both grown by a quarter of a metre
+  (`lamp_outline`: the rectangle of the screen between their exact tangents, the depth the volume begins at). A volume
+  that crosses an edge of the screen or the near plane is not asked about: the lamp shows.
+- **The test** is one dispatch once the opaque depth is complete, a lamp a thread. The rectangle is walked down the depth
+  pyramid (`da_hzb.h`): a texel whose farthest pixel lies before the place where the volume begins hides its part of the
+  lamp, any other is looked into, down to the pixels. One pixel of the world behind that place and the lamp shows. The
+  sky counts only for a lamp that lights the air (`da_air_lamp`): a lamp with nothing but the sky behind it lights
+  nothing else.
+- **The answers** come back in a small buffer when the card is done with the frame, one to three frames later; nothing
+  waits for them. With four frames under way nothing is asked.
+- **The verdict.** Three misses in a row hide a lamp: one is a sliver of its volume in a doorway. An answer holds for
+  five frames, while the eye and the volume stay within a tenth of a metre of where they were; the direction of the view
+  does not matter, because what hides a volume hides it from the same place wherever the player looks. One sight of the
+  lamp and it is back.
+- **The order of a frame.** The hidden lamps leave the package first, so the shadow budget (`r__light_shadow_budget`)
+  goes to lamps that show; what is left is lit in one pass over one set of atlases.
+- `r2_exp_donttest_shad` keeps the shadowed lamps out of the test. A multisampled depth has no pyramid: every lamp
+  shows.
+- The statistics overlay (`rs_stats`) counts the lamps tested and hidden; the test's time is the `occlusion` GPU timer.

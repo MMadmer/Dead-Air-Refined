@@ -76,7 +76,7 @@ public:
         PostMblur, // the motion blur's tiles
         PostFinal, // combine_2 and the lens flares
         PostPP, // the post-process effectors
-        // The frame's anatomy (docs/dead-air/vulkan-native/PLAN.md, P0): the slots from Prep on are written only on
+        // The frame's anatomy: the slots from Prep on are written only on
         // frames that r__gpu_log logs. Each names its parent in the table of GpuTimers.cpp; a child is bracketed
         // inside its parent, and the log gives its time inside the parent and the parent's time no child covers.
         Prep, // the frame's uploads ahead of any view: the GPU-driven trees' wind, the grass rows
@@ -88,7 +88,7 @@ public:
         SceneDynamic, // the main view's dynamic geometry (matrix passes)
         SceneGdTrees, // the GPU-driven trees of the main view
         SceneLods, // the far levels of detail
-        Occlusion, // the lights' occlusion queries and visibility tests
+        Occlusion, // the lamps' test against the depth pyramid
         Wallmarks, // the wallmarks and the active item's own marks
         MsaaEdges, // the stencil mark of the multisampled edges
         CloudMap, // the cloud deck's field
@@ -205,6 +205,7 @@ private:
         u8 issued[Count]{};
         gvk::Query* stats[StatSlots]{};
         u8 stats_state[StatSlots]{}; // 0 none, 1 begun, 2 ended
+        u32 frame{};
         bool pending{};
         bool detail{}; // the slots from FirstDetail on were written
     };
@@ -221,6 +222,8 @@ private:
 
     // Resolve the oldest frame if its results are ready; returns without waiting otherwise.
     void Resolve(FrameQueries& f);
+    // The passes of a resolved frame, for the profiler's line of time.
+    void TellHistory(u32 frame, double to_ms) const;
     // The anatomy of a resolved frame that logged: every slot inside its parent, every parent's time no child covers.
     void ResolveAnatomy(double to_ms);
     // The lines after "[gpu]": [gpu.scene], [gpu.sun], [gpu.combine], [gpu.rt], [gpu.rest].
@@ -244,6 +247,7 @@ private:
     bool m_enabled{};
     bool m_in_frame{};
     bool m_detail{}; // this frame writes the slots from FirstDetail on
+    bool m_zones[Count]{}; // the slots whose zones the profiler's recording has open
     bool m_frame_closed{}; // the Frame slot ended, the After slot runs until FramePresent
 };
 

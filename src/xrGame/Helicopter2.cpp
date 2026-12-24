@@ -4,7 +4,6 @@
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrEngine/LightAnimLibrary.h"
 
 #include "xrScriptEngine/script_callback_ex.h"
 #include "ai/stalker/ai_stalker.h"
@@ -29,11 +28,7 @@ bool CHelicopter::isObjectVisible(IGameObject* O)
 }
 
 bool CHelicopter::isVisible(CScriptGameObject* O) { return isObjectVisible(&O->object()); }
-void CHelicopter::TurnLighting(bool bOn)
-{
-    m_light_render->set_active(bOn);
-    m_light_started = bOn;
-}
+void CHelicopter::TurnLighting(bool bOn) { m_searchlight.set(bOn); }
 void CHelicopter::TurnEngineSound(bool bOn)
 {
     if (bOn)
@@ -70,27 +65,6 @@ void CHelicopter::UpdateHeliParticles()
         vel.mul(5.0f);
 
         m_pParticle->UpdateParent(m_particleXFORM, vel);
-    }
-    // lighting
-    if (m_light_render->get_active())
-    {
-        Fmatrix xf;
-        Fmatrix& M = K->LL_GetTransform(u16(m_light_bone));
-        xf.mul(XFORM(), M);
-        VERIFY(!fis_zero(DET(xf)));
-
-        m_light_render->set_rotation(xf.k, xf.i);
-        m_light_render->set_position(xf.c);
-
-        if (m_lanim)
-        {
-            int frame;
-            u32 clr = m_lanim->CalculateBGR(Device.fTimeGlobal, frame); // тючтЁр•рхЄ т ЇюЁьрЄх BGR
-            Fcolor fclr;
-            fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
-            fclr.mul_rgb(m_light_brightness / 255.f);
-            m_light_render->set_color(fclr);
-        }
     }
 }
 void CHelicopter::ExplodeHelicopter()
@@ -344,16 +318,7 @@ bool CHelicopter::UseFireTrail() { return m_enemy.bUseFireTrail; }
 void CHelicopter::UseFireTrail(bool val)
 {
     m_enemy.bUseFireTrail = val;
-    if (val)
-    {
-        fireDispersionBase = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_null");
-        fireDispersionBase = deg2rad(fireDispersionBase);
-    }
-    else
-    {
-        fireDispersionBase = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_base");
-        fireDispersionBase = deg2rad(fireDispersionBase);
-    }
+    m_stats.dispersion = val ? m_trail_dispersion : m_gun_def->stats.dispersion;
 }
 
 void SHeliBodyState::Load(LPCSTR section)

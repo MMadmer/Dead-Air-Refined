@@ -1,0 +1,6 @@
+<xms-patch target="ui\window.xml">
+    <append into="window"><button name="more" x="230" y="700"/></append>
+    <set-attr node="window:button[name=ok]" name="x" value="20"/>
+    <replace node="window:title"><title x="11">st_first</title></replace>
+    <remove node="window:hint"/>
+</xms-patch>

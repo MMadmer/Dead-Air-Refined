@@ -2,8 +2,10 @@
 # statics are built: what a module's constructors use stands before it.
 set(XRAY_PROGRAM_MODULES
     xrCore
+    xrAssets
     xrCDB
     xrMaterialSystem
+    xrServices
     xrSound
     xrScriptEngine
     xrEngine
@@ -14,4 +16,5 @@ set(XRAY_PROGRAM_MODULES
     xrRender
     xrGame
     xrContentSync
+    xrNet
 )

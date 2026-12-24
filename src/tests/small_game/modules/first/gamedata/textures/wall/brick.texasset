@@ -1,0 +1,7 @@
+return {
+  tex = 1,
+  bump = { texture = [[wall\brick_bump]], parallax = true },
+  detail = { texture = [[detail\brick]], scale = 24, on = "both" },
+  material = "phong",
+  weight = 0.25,
+}

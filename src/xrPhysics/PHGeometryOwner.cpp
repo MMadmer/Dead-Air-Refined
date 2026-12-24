@@ -335,12 +335,6 @@ void CPHGeometryOwner::get_Extensions(const Fvector& axis, float center_prg, flo
     t_get_extensions(m_geoms, axis, center_prg, lo_ext, hi_ext);
 }
 
-void CPHGeometryOwner::get_MaxAreaDir(Fvector& dir)
-{
-    if (m_geoms.empty())
-        return;
-    (*m_geoms.begin())->get_max_area_dir_bt(dir);
-}
 float CPHGeometryOwner::getRadius()
 {
     if (!m_geoms.empty())

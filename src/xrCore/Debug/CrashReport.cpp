@@ -13,8 +13,9 @@
 #include "xrCore/log.h"
 #include "xrCore/xrDebug.h"
 #include "xrCore/xrMemory.h"
+#include "xrNet/Crypto.h"
+#include "xrNet/Hash.h"
 
-#include <bcrypt.h>
 #include <dbghelp.h>
 #include <intrin.h>
 #include <tlhelp32.h>
@@ -569,7 +570,7 @@ void rotate_reports(size_t targetCount, bool removeTemporaryFiles)
 u32 random_report_suffix()
 {
     u32 value = 0;
-    if (BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&value), sizeof(value), BCRYPT_USE_SYSTEM_PREFERRED_RNG) >= 0)
+    if (Net::RandomBytes({reinterpret_cast<u8*>(&value), sizeof(value)}))
         return value;
 
     LARGE_INTEGER counter{};
@@ -994,118 +995,39 @@ u32 module_timestamp(const std::wstring& path)
     return valid ? header.TimeDateStamp : 0;
 }
 
+// From where the file stands. A read that fails gives no hash.
+xr_string sha256_rest(HANDLE file)
+{
+    Net::Sha256 digest;
+    std::array<u8, 64 * 1024> buffer;
+    for (DWORD read = 0;; digest.Append(buffer.data(), read))
+    {
+        if (!ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr))
+            return {};
+        if (!read)
+            break;
+    }
+    return digest.Finish().c_str();
+}
+
 xr_string sha256_file(const std::wstring& path)
 {
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return {};
-
-    BCRYPT_ALG_HANDLE algorithm{};
-    BCRYPT_HASH_HANDLE hash{};
-    DWORD objectLength = 0;
-    DWORD hashLength = 0;
-    DWORD resultLength = 0;
-    xr_string result;
-
-    NTSTATUS status = BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0);
-    if (status >= 0)
-        status = BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH,
-            reinterpret_cast<PUCHAR>(&objectLength), sizeof(objectLength), &resultLength, 0);
-    if (status >= 0)
-        status = BCryptGetProperty(algorithm, BCRYPT_HASH_LENGTH,
-            reinterpret_cast<PUCHAR>(&hashLength), sizeof(hashLength), &resultLength, 0);
-
-    std::vector<u8> object(objectLength);
-    std::vector<u8> digest(hashLength);
-    if (status >= 0)
-        status = BCryptCreateHash(algorithm, &hash, object.data(), objectLength, nullptr, 0, 0);
-
-    std::array<u8, 64 * 1024> buffer{};
-    DWORD read = 0;
-    while (status >= 0 && ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr) && read)
-        status = BCryptHashData(hash, buffer.data(), read, 0);
-
-    if (status >= 0)
-        status = BCryptFinishHash(hash, digest.data(), hashLength, 0);
-
-    if (status >= 0)
-    {
-        static constexpr char hex[] = "0123456789abcdef";
-        result.reserve(digest.size() * 2);
-        for (const u8 byte : digest)
-        {
-            result.push_back(hex[byte >> 4]);
-            result.push_back(hex[byte & 0x0f]);
-        }
-    }
-
-    if (hash)
-        BCryptDestroyHash(hash);
-    if (algorithm)
-        BCryptCloseAlgorithmProvider(algorithm, 0);
+    const xr_string result = sha256_rest(file);
     CloseHandle(file);
     return result;
 }
 
+// Of a file that is read again from its beginning afterwards.
 xr_string sha256_handle(HANDLE file)
 {
     LARGE_INTEGER beginning{};
     if (!SetFilePointerEx(file, beginning, nullptr, FILE_BEGIN))
         return {};
-
-    BCRYPT_ALG_HANDLE algorithm{};
-    BCRYPT_HASH_HANDLE hash{};
-    DWORD objectLength = 0;
-    DWORD hashLength = 0;
-    DWORD resultLength = 0;
-    xr_string result;
-
-    NTSTATUS status = BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0);
-    if (status >= 0)
-        status = BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH,
-            reinterpret_cast<PUCHAR>(&objectLength), sizeof(objectLength), &resultLength, 0);
-    if (status >= 0)
-        status = BCryptGetProperty(algorithm, BCRYPT_HASH_LENGTH,
-            reinterpret_cast<PUCHAR>(&hashLength), sizeof(hashLength), &resultLength, 0);
-
-    std::vector<u8> object(objectLength);
-    std::vector<u8> digest(hashLength);
-    if (status >= 0)
-        status = BCryptCreateHash(algorithm, &hash, object.data(), objectLength, nullptr, 0, 0);
-
-    std::array<u8, 64 * 1024> buffer{};
-    while (status >= 0)
-    {
-        DWORD read = 0;
-        if (!ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr))
-        {
-            status = static_cast<NTSTATUS>(-1);
-            break;
-        }
-        if (!read)
-            break;
-        status = BCryptHashData(hash, buffer.data(), read, 0);
-    }
-
-    if (status >= 0)
-        status = BCryptFinishHash(hash, digest.data(), hashLength, 0);
-
-    if (status >= 0)
-    {
-        static constexpr char hex[] = "0123456789abcdef";
-        result.reserve(digest.size() * 2);
-        for (const u8 byte : digest)
-        {
-            result.push_back(hex[byte >> 4]);
-            result.push_back(hex[byte & 0x0f]);
-        }
-    }
-
-    if (hash)
-        BCryptDestroyHash(hash);
-    if (algorithm)
-        BCryptCloseAlgorithmProvider(algorithm, 0);
+    const xr_string result = sha256_rest(file);
     SetFilePointerEx(file, beginning, nullptr, FILE_BEGIN);
     return result;
 }

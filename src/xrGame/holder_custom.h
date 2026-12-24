@@ -4,6 +4,8 @@ class CInventory;
 class CGameObject;
 class CCameraBase;
 class CActor;
+struct ControlIntent;
+enum class EKeyContext;
 
 class CHolderCustom
 {
@@ -14,6 +16,10 @@ private:
 protected:
     CGameObject* Owner() { return m_owner; }
     CActor* OwnerActor() { return m_ownerActor; }
+
+protected:
+    // The view of the seat turns with whoever looks from it.
+    void TurnCamera(const ControlIntent& intent);
 
 protected:
     bool m_bEnterLocked{};
@@ -29,21 +35,15 @@ public:
         m_ownerActor = nullptr;
     }
     virtual ~CHolderCustom() { ; }
-    virtual void UpdateEx(float fov){}; // called by owner
+    // The view from the seat, asked for by the one in it once the seat has been updated.
+    virtual void UpdateEx(float fov){};
     virtual CHolderCustom* cast_holder_custom() { return this; }
     bool Engaged() { return m_owner != nullptr; }
 
-    virtual void OnMouseMove(int x, int y) = 0;
-
-    virtual void OnKeyboardPress(int dik) = 0;
-    virtual void OnKeyboardRelease(int dik) = 0;
-    virtual void OnKeyboardHold(int dik) = 0;
-
-    virtual void OnControllerPress(int cmd, const ControllerAxisState& state) = 0;
-    virtual void OnControllerRelease(int cmd, const ControllerAxisState& state) = 0;
-    virtual void OnControllerHold(int cmd, const ControllerAxisState& state) = 0;
-
-    virtual void OnControllerAttitudeChange(Fvector change) = 0;
+    // What the one in the seat wants of it in this frame.
+    virtual void Control(const ControlIntent& intent) = 0;
+    // The set of actions the player's keys have here beside those of the whole game.
+    virtual EKeyContext KeyContext() const;
 
     // Inventory for the car
     virtual CInventory* GetInventory() = 0;
