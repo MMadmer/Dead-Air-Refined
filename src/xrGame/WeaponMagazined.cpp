@@ -143,7 +143,8 @@ void CWeaponMagazined::FireStart()
         // Alundaio
         if (const auto object = smart_cast<CGameObject*>(H_Parent()))
         {
-            object->callback(GameObject::eOnWeaponJammed)(object->lua_game_object(), this->lua_game_object());
+            if (const auto& listener = object->callback(GameObject::eOnWeaponJammed))
+                listener(object->lua_game_object(), this->lua_game_object());
         }
 
         if (smart_cast<CActor*>(this->H_Parent()) && (Level().CurrentViewEntity() == H_Parent()))
@@ -178,7 +179,8 @@ bool CWeaponMagazined::TryReload()
         if (ParentIsActor())
         {
             int AC = GetSuitableAmmoTotal();
-            Actor()->callback(GameObject::eWeaponNoAmmoAvailable)(lua_game_object(), AC);
+            if (const auto& listener = Actor()->callback(GameObject::eWeaponNoAmmoAvailable))
+                listener(lua_game_object(), AC);
         }
 
         m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
@@ -232,7 +234,8 @@ void CWeaponMagazined::OnMagazineEmpty()
     if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
-        Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
+        if (const auto& listener = Actor()->callback(GameObject::eOnWeaponMagazineEmpty))
+            listener(lua_game_object(), AC);
     }
 
     if (ParentIsActor() && HasDetachableMagazine() && !m_weapon_def->bolt_action && !m_weapon_def->always_load)
@@ -290,7 +293,8 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
     if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
-        Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
+        if (const auto& listener = Actor()->callback(GameObject::eOnWeaponMagazineEmpty))
+            listener(lua_game_object(), AC);
     }
 
     if (!spawn_ammo)
@@ -1222,7 +1226,8 @@ void CWeaponMagazined::OnZoomIn()
     // Alundaio
     if (const auto object = smart_cast<CGameObject*>(H_Parent()))
     {
-        object->callback(GameObject::eOnWeaponZoomIn)(object->lua_game_object(), this->lua_game_object());
+        if (const auto& listener = object->callback(GameObject::eOnWeaponZoomIn))
+            listener(object->lua_game_object(), this->lua_game_object());
     }
 
     if (CActor* pActor = smart_cast<CActor*>(H_Parent()))
@@ -1253,7 +1258,8 @@ void CWeaponMagazined::OnZoomOut()
     //Alundaio
     if (const auto object = smart_cast<CGameObject*>(H_Parent()))
     {
-        object->callback(GameObject::eOnWeaponZoomOut)(object->lua_game_object(), this->lua_game_object());
+        if (const auto& listener = object->callback(GameObject::eOnWeaponZoomOut))
+            listener(object->lua_game_object(), this->lua_game_object());
     }
 
     if (CActor* pActor = smart_cast<CActor*>(H_Parent()))

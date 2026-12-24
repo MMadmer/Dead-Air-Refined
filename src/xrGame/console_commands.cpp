@@ -423,15 +423,16 @@ public:
         sscanf(args, "%f", &id1);
         if (id1 < EPS_L)
             Msg("Invalid time factor! (%.4f)", id1);
-        else
-        {
+        else if (g_pGameLevel)
             Level().SetGameTimeFactor(id1);
-        }
+        else
+            Msg("! %s: there is no level", cName);
     }
 
     void Save(IWriter* F) override{};
     void GetStatus(TStatus& S) override
     {
+        S[0] = 0;
         if (!g_pGameLevel)
             return;
 
@@ -442,16 +443,19 @@ public:
     }
     void Info(TInfo& I) override
     {
-        float v = Level().GetGameTimeFactor();
-        xr_sprintf(I, sizeof(I), " value = %3.5f", v);
+        if (g_pGameLevel)
+            xr_sprintf(I, sizeof(I), " value = %3.5f", Level().GetGameTimeFactor());
+        else
+            xr_strcpy(I, "there is no level");
     }
     void fill_tips(vecTips& tips, u32 mode) override
     {
-        float v = Level().GetGameTimeFactor();
-
-        TStatus str;
-        xr_sprintf(str, sizeof(str), "%3.5f  (current)  [0.0,1000.0]", v);
-        tips.push_back(str);
+        if (g_pGameLevel)
+        {
+            TStatus str;
+            xr_sprintf(str, sizeof(str), "%3.5f  (current)  [0.0,1000.0]", Level().GetGameTimeFactor());
+            tips.push_back(str);
+        }
         IConsole_Command::fill_tips(tips, mode);
     }
 };
@@ -3623,7 +3627,7 @@ public:
     {
         if (!g_pGameLevel)
             return;
-        float height = da_rain::source_offset;
+        float height = 40.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &height);
 
@@ -4220,12 +4224,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
     extern BOOL debug_character_material_load;
     CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
-    extern BOOL dbg_draw_camera_collision;
-    CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
-    extern float camera_collision_character_skin_depth;
-    extern float camera_collision_character_shift_z;
-    CMD4(CCC_Float, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
-    CMD4(CCC_Float, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
     extern BOOL dbg_draw_animation_movement_controller;
     CMD4(CCC_Integer, "dbg_draw_animation_movement_controller", &dbg_draw_animation_movement_controller, FALSE, TRUE);
 

@@ -48,6 +48,8 @@ private:
     u32 m_current_level{};
 
     static size_t data_size(const CHeader& header);
+    // Leaves out the edges and the points a broken graph has outside itself.
+    void drop_strays();
 
 public:
     CGameGraph(IReader& stream, CrossTableReader read_cross_table);

@@ -23,8 +23,8 @@ void CActorMemory::camera(Fvector& position, Fvector& direction, Fvector& normal
 {
     CCameraBase& camera = *m_actor->cam_Active();
     camera.Get(position, direction, normal);
-    field_of_view = deg2rad(camera.f_fov);
-    aspect_ratio = camera.f_aspect;
+    field_of_view = deg2rad(camera.pose.fov);
+    aspect_ratio = camera.pose.aspect;
     near_plane = .1f;
     far_plane = env::frame().weather.far_plane;
 }

@@ -2,15 +2,12 @@
 
 #include "ai/monsters/state.h"
 
-template <typename _Object>
-class CStateMonsterControlled : public CState<_Object>
+class CStateMonsterControlled : public CState
 {
-    using inherited = CState<_Object>;
+    using inherited = CState;
 
 public:
-    CStateMonsterControlled(_Object* obj);
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
     void execute() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "monster_state_controlled_inline.h"

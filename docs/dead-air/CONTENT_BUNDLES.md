@@ -681,7 +681,7 @@ Console commands: `dar_content_verify` (forced full re-hash, ignoring the state 
 `dar_content_repair` (fetch and install what is missing), `dar_content_state` (dump the current
 picture to the log). Read-only or repair-only; nothing that can skip content.
 
-Diagnostics: `capture_content_snapshot` (`src/xrCore/Debug/CrashReport.cpp`) adds `content_id`,
+Diagnostics: `capture_content_snapshot` (`src/xrCore/Platform/Windows/CrashReport.cpp`) adds `content_id`,
 `content_manifest`, `content_incomplete` and `skipped_bundles` to `report.json`. The id is read
 by a line scan rather than the full parser because the process is already dying, and every
 bundle name goes through the existing `Sanitizer`. See

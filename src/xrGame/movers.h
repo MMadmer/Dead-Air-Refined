@@ -55,8 +55,8 @@ xr_unique_ptr<Moving> make(CPhysicObject& object);
 // Somebody who walks the segment in this time, seconds from now, against everything that moves now: the share of the way
 // at which the first of it is met.
 std::optional<float> meets(const Fvector& from, const Fvector& to, float start, float finish, const MoverWalker& walker = {});
-// Whether anything moves at all, for who would have to prepare the question.
-bool any_moves();
+// Whether anything that moves now may come within this distance of the place, for who would have to prepare the question.
+bool any_near(const Fvector& place, float distance);
 
 void update();
 } // namespace movers

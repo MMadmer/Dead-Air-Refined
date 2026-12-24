@@ -9,6 +9,7 @@
 #include "xrCDB/xrCDB.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_vector.h"
+#include "xrCore/Animation/BoneSet.h"
 #include "xrSound/Sound.h"
 #include "combat/Ballistics.h"
 #include "combat/Volley.h"
@@ -61,7 +62,7 @@ struct SBullet
     float water_from{};
 
     // The body the bullet goes through and the parts of it that have taken their hit.
-    u64 struck_parts{};
+    BoneSet struck_parts;
     u16 struck_object{ u16(-1) };
 
     bool bounced{};

@@ -1,18 +1,18 @@
 #include "StdAfx.h"
 #include "tushkano.h"
-#include "tushkano_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
 
 CTushkano::CTushkano()
 {
-    StateMan = xr_new<CStateManagerTushkano>(this);
+    Brain.reset(xr_new<CMonsterBrain>(this, Brains::tushkano));
 
     CControlled::init_external(this);
 }
 
-CTushkano::~CTushkano() { xr_delete(StateMan); }
+CTushkano::~CTushkano() = default;
 void CTushkano::Load(LPCSTR section)
 {
     inherited::Load(section);

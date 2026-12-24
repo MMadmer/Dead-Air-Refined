@@ -1,27 +1,22 @@
 #pragma once
 
-#include "ai/monsters/state.h"
+#include "ai/monsters/dog/dog_state.h"
 #include "EntityCondition.h"
 #include "ai/monsters/states/state_data.h"
-template <typename _Object>
-class CStateGroupRest : public CState<_Object>
+class CStateGroupRest : public CDogState
 {
 protected:
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
+    using inherited = CDogState;
 
-    u32 time_for_life;
-    u32 time_for_sleep;
+    u32 time_for_life{};
+    u32 time_for_sleep{};
 
 public:
-    CStateGroupRest(_Object* obj);
-    ~CStateGroupRest() override;
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
 
     void initialize() override;
     void execute() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "group_state_rest_inline.h"

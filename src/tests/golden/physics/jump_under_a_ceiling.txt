@@ -1,0 +1,5 @@
+height                               0.3649 +- 0.0200
+in_the_air                           0.2500 +- 0.0500
+length                               0.3658 +- 0.1500
+landing_speed                        3.7290 +- 0.1864
+trace 34dd612154f1f409

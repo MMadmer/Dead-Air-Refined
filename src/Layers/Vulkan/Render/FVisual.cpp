@@ -112,10 +112,11 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         {
             R_ASSERT(data->find_chunk(OGF_VERTICES));
             fvf = data->r_u32();
-            vCount = data->r_u32();
+            const u32 count = data->r_u32();
 
             VERIFY(nullptr == p_rm_Vertices);
             vStride = GetFVFVertexSize(fvf);
+            vCount = data->whole(count, std::max(vStride, 1u));
             p_rm_Vertices = xr_new<VertexStagingBuffer>();
             p_rm_Vertices->CreateInPool(RImplementation.ModelGeometry, data->pointer(), vCount, vStride);
             vBase = p_rm_Vertices->First();
@@ -141,14 +142,25 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         else
         {
             R_ASSERT(data->find_chunk(OGF_INDICES));
-            iCount = data->r_u32();
+            const u32 count = data->r_u32();
+            iCount = data->whole(count, sizeof(u16));
             dwPrimitives = iCount / 3;
 
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = xr_new<IndexStagingBuffer>();
+            // An index of a vertex the mesh lacks is its first one: the processor reads the vertices by them too.
+            const u16* indices = static_cast<const u16*>(data->pointer());
+            const auto astray = [this](u16 index) { return index >= vCount; };
+            xr_vector<u16> mended;
+            if (const auto lost = std::count_if(indices, indices + iCount, astray))
+            {
+                Msg("! %s: %u of %u indices name vertices the mesh lacks", N, u32(lost), iCount);
+                mended.assign(indices, indices + iCount);
+                std::replace_if(mended.begin(), mended.end(), astray, u16(0));
+                indices = mended.data();
+            }
             // The model-wallmarks code reads the indices back.
-            p_rm_Indices->CreateInPool(
-                RImplementation.ModelGeometry, static_cast<const u16*>(data->pointer()), iCount, true);
+            p_rm_Indices->CreateInPool(RImplementation.ModelGeometry, indices, iCount, true);
             iBase = p_rm_Indices->First();
         }
     }

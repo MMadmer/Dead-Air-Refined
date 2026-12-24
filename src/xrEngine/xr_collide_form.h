@@ -8,6 +8,9 @@
 #include "xrCore/_sphere.h"
 #include "xrCore/_plane.h"
 
+class IKinematics;
+class Lock;
+
 // t-defs
 const u32 clGET_TRIS = (1 << 0);
 const u32 clGET_BOXES = (1 << 1);
@@ -157,6 +160,8 @@ private:
 
     void BuildState();
     void BuildTopLevel();
+    // Under the form's lock, which it leaves while the pose of the moment is made: its maker may cast rays of its own.
+    void TakePose(IKinematics& K, Lock& lock);
     const SElement* FindElement(u16 elem_id) const;
 
 public:
@@ -166,6 +171,8 @@ public:
     // The outward normal of the bone's shape at a point of its surface.
     bool _ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal);
     const ElementVec& _GetElements() { return elements; }
+    // The shapes of the bones as they stand now. Leaves nothing in `to` when there are none.
+    void take_shapes(ElementVec& to);
 #ifdef DEBUG
     void _dbg_refresh();
 #endif

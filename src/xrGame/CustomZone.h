@@ -61,8 +61,6 @@ public:
     bool feel_touch_on_contact(IGameObject* O) override;
 
     float effective_radius(float nearest_shape_radius);
-    void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
     void OnEvent(const GameEvent& event) override;
 
     float GetMaxPower() { return m_fMaxPower; }
@@ -114,6 +112,8 @@ protected:
     };
 
     u32 m_owner_id;
+    ObjectWatch m_owner; // by his id: he may come after the zone
+    void OwnerGone(IGameObject*) { m_owner_id = u32(-1); }
     u32 m_ttl;
     Flags32 m_zone_flags;
     bool m_useExtraLight;
@@ -259,7 +259,7 @@ protected:
     void StartIdleLight();
     void StopIdleLight();
     void UpdateIdleLight();
-    //  The idle light's colour, range and place for this moment, `k` of its full strength (0..1).
+    //  How the idle light flickers at this moment, `k` of its full strength (0..1).
     void SetIdleLight(float k, float range_delta);
 
     //подсветка выброса

@@ -9,8 +9,6 @@
 // is compiled to SPIR-V by the shader library (gvk_shader.h). Any failure leaves the backend unusable or the layer
 // skipped, and the game draws the loading screen itself between its steps.
 
-// The engine's platform header sets NOMINMAX itself.
-#undef NOMINMAX
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
@@ -30,12 +28,7 @@
 // The Media Foundation GUIDs this file names are defined here: nothing links a Media Foundation library, its functions
 // are taken from mfplat.dll where the system has it (a Windows N without its Media Feature Pack has not).
 #include <initguid.h>
-// The media engine's declarations are Windows 8's; the engine's headers are set for 7 (the game runs on 10 and later).
-#pragma push_macro("WINVER")
-#undef WINVER
-#define WINVER 0x0A00
 #include <mfmediaengine.h>
-#pragma pop_macro("WINVER")
 #include <wincodec.h>
 
 #include <atomic>

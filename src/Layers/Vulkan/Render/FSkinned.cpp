@@ -86,8 +86,11 @@ void CSkeletonX_ST::request_autolod(const SkeletonFileVertices& file, IReader* d
 {
     if (!data->find_chunk(OGF_INDICES))
         return;
-    const u32 count = data->r_u32();
+    const u32 stated = data->r_u32();
+    const u32 count = data->whole(stated, sizeof(u16));
     const u16* indices = static_cast<const u16*>(data->pointer());
+    if (std::any_of(indices, indices + count, [&](u16 index) { return index >= file.count; }))
+        return;
     // Each vertex's bind pose, its attributes (the normal, the tangent, the binormal, the texture coordinates) and its
     // strongest bone.
     xr_vector<float> pos, attr;

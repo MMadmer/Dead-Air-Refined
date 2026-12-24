@@ -2,6 +2,7 @@
 
 #include "hud_item_object.h"
 #include "hit_immunity.h"
+#include "light_fixture.h"
 #include "xrPhysics/PHUpdateObject.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 
@@ -76,14 +77,12 @@ protected:
     u16 m_CarringBoneID;
     shared_str m_sParticlesName;
 
-    ref_light m_pTrailLight;
+    LightFixture m_trail_light;
     Fcolor m_TrailLightColor;
     float m_fTrailLightRange;
     u8 m_af_rank;
     bool m_bLightsEnabled;
     float m_additional_weight{};
-
-    virtual void UpdateLights();
 
 public:
     IC u8 GetAfRank() const { return m_af_rank; }

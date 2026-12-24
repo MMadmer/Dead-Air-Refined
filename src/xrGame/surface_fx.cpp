@@ -18,8 +18,6 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/PhysicsCommon.h"
 
-#include <atomic>
-
 extern float psHUDStepSoundVolume;
 
 namespace surface_fx
@@ -61,9 +59,12 @@ constexpr float splash_time = 3.f;
 constexpr float sound_above_step = 0.5f;
 constexpr float dust_above_step = 0.05f;
 
-SurfaceContact contacts[contacts_max];
-Planned planned[contacts_max];
-std::atomic<u32> submitted;
+Gathering gathering;
+SurfaceContact contacts[Gathering::contacts_max];
+Planned planned[Gathering::contacts_max];
+u32 most_left_out;
+// Read between the frames' physics, used within it.
+Rings rings;
 
 struct Splash
 {
@@ -150,12 +151,10 @@ void play_own_voice(const SurfaceContact& contact, SGameMtlPair& pair)
 // materials cannot know of.
 void make_ring(const SurfaceContact& contact, float distance2)
 {
-    const SDaWaterImpactCfg& water = da_water_impact_cfg();
-    if (!water.enabled || distance2 >= _sqr(water.ring_distance) || contact.surface == da_ice_material())
-        return;
-    if (contact.kind == Kind::Thing && contact.power <= water.ring_object_threshold)
+    if (contact.surface == da_ice_material())
         return;
 
+    const SDaWaterImpactCfg& water = da_water_impact_cfg();
     Fvector surface;
     const bool wet = da_water_surface(contact.point, int(contact.surface), contact.normal.y, surface);
     // wind_dbg: every body impact near the camera, so a missing ring can be read as "not water here" or "too soft".
@@ -210,13 +209,13 @@ void carry_out(const SurfaceContact& contact, const Answer& wanted, float distan
 }
 } // namespace
 
-Answer answer(const SurfaceContact& contact, u32 flags, float distance2)
+Answer answer(const SurfaceContact& contact, u32 flags, float distance2, const Rings& water)
 {
     const Rules& rule = rules_of(contact.kind);
     const bool within = distance2 < _sqr(rule.reach);
     const bool step = contact.kind == Kind::Step;
     Answer wanted;
-    wanted.ring = contact.kind != Kind::Body;
+    wanted.ring = distance2 < _sqr(water.reach) && (step || (contact.kind == Kind::Thing && contact.power > water.thing));
     wanted.mark = contact.triangle >= 0 && contact.power > rule.mark;
     if (!within)
         return wanted;
@@ -228,14 +227,15 @@ Answer answer(const SurfaceContact& contact, u32 flags, float distance2)
     return wanted;
 }
 
-u32 plan(const SurfaceContact* list, u32 count, const Fvector& eye, u32 (*flags)(u16 material), Planned* out)
+u32 plan(const SurfaceContact* list, u32 count, const Fvector& eye, u32 (*flags)(u16 material), Planned* out,
+    const Rings& water)
 {
     u32 total = 0;
     for (u32 i = 0; i < count; ++i)
     {
         const float distance2 = eye.distance_to_sqr(list[i].point);
-        const Answer wanted = answer(list[i], flags(list[i].surface), distance2);
-        if (wanted.sound || wanted.own_voice || wanted.dust || wanted.mark || wanted.ring)
+        const Answer wanted = answer(list[i], flags(list[i].surface), distance2, water);
+        if (wanted.any())
             out[total++] = {u16(i), wanted, distance2};
     }
     std::sort(out, out + total, [](const Planned& a, const Planned& b) {
@@ -254,37 +254,87 @@ u32 plan(const SurfaceContact* list, u32 count, const Fvector& eye, u32 (*flags)
     return total;
 }
 
+template <u32 Room>
+void Gathering::Nearest<Room>::add(const Entry& entry)
+{
+    const auto nearer = [](const Entry& a, const Entry& b) { return a.distance2 < b.distance2; };
+    if (count == Room)
+    {
+        ++left_out;
+        if (!nearer(entry, entries[0]))
+            return;
+        std::pop_heap(entries, entries + count, nearer);
+        --count;
+    }
+    entries[count++] = entry;
+    std::push_heap(entries, entries + count, nearer);
+}
+
+template <u32 Room>
+u32 Gathering::Nearest<Room>::take(SurfaceContact* to)
+{
+    left_out = 0;
+    for (u32 i = 0; i < count; ++i)
+        to[i] = entries[i].contact;
+    return std::exchange(count, 0);
+}
+
+void Gathering::add(const SurfaceContact& contact, float distance2)
+{
+    const std::scoped_lock lock(m_lock);
+    if (contact.kind == Kind::Step)
+        m_steps.add({contact, distance2});
+    else
+        m_knocks.add({contact, distance2});
+}
+
+Gathering::Taken Gathering::take(SurfaceContact* to)
+{
+    const std::scoped_lock lock(m_lock);
+    Taken taken;
+    taken.left_out = m_steps.left_out + m_knocks.left_out;
+    taken.steps = m_steps.take(to);
+    taken.contacts = taken.steps + m_knocks.take(to + taken.steps);
+    return taken;
+}
+
 void submit(const SurfaceContact& contact)
 {
-    if (contact.kind != Kind::Step && contact.power < least_power)
+    const float distance2 = Device.vCameraPosition.distance_to_sqr(contact.point);
+    if (contact.kind != Kind::Step &&
+        (contact.power < least_power || !answer(contact, flags_of(contact.surface), distance2, rings).any()))
         return;
-    const u32 place = submitted.fetch_add(1, std::memory_order_relaxed);
-    if (place < contacts_max)
-        contacts[place] = contact;
+    gathering.add(contact, distance2);
 }
 
 void play()
 {
-    const u32 count = _min(submitted.exchange(0, std::memory_order_relaxed), contacts_max);
-    if (!count || !g_pGameLevel || !g_pGamePersistent)
+    if (!g_pGameLevel || !g_pGamePersistent)
         return;
-    // The creatures hear a step at any distance from the eye.
-    for (u32 i = 0; i < count; ++i)
+    const SDaWaterImpactCfg& water = da_water_impact_cfg();
+    rings = {water.enabled ? water.ring_distance : 0.f, water.ring_object_threshold};
+
+    const Gathering::Taken taken = gathering.take(contacts);
+    if (taken.left_out > most_left_out)
     {
-        const SurfaceContact& contact = contacts[i];
-        if (contact.kind != Kind::Step)
-            continue;
-        if (IGameObject* walker = Level().Objects.net_Find(contact.object))
-            da_ai_sense_on_step(*walker, contact.power, contact.surface);
+        most_left_out = taken.left_out;
+        Msg("! [surface_fx] %u contacts of one frame had no room", taken.left_out);
     }
-    const u32 total = plan(contacts, count, Device.vCameraPosition, &flags_of, planned);
+    // The creatures hear a step at any distance from the eye.
+    for (u32 i = 0; i < taken.steps; ++i)
+    {
+        if (IGameObject* walker = Level().Objects.net_Find(contacts[i].object))
+            da_ai_sense_on_step(*walker, contacts[i].power, contacts[i].surface);
+    }
+    const u32 total = plan(contacts, taken.contacts, Device.vCameraPosition, &flags_of, planned, rings);
     for (u32 i = 0; i < total; ++i)
         carry_out(contacts[planned[i].contact], planned[i].answer, planned[i].distance2);
 }
 
 void level_unload()
 {
-    submitted.store(0, std::memory_order_relaxed);
+    gathering.take(contacts);
+    most_left_out = 0;
     for (Splash& splash : splashes)
         splash = {};
 }

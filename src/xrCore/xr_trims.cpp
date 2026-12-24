@@ -21,9 +21,9 @@ pstr _TrimLeft(pstr str, char whatToTrim /*= ' '*/)
 pstr _TrimRight(pstr str, char whatToTrim /*= ' '*/)
 {
     pstr p = str + xr_strlen(str);
-    while ((p != str) && (u8(*p) <= u8(whatToTrim)))
+    while ((p != str) && (u8(p[-1]) <= u8(whatToTrim)))
         p--;
-    *(++p) = 0;
+    *p = 0;
     return str;
 }
 

@@ -1,0 +1,286 @@
+"""The layers of the engine, held over the text of its sources (docs/dead-air/ENGINE_ARCHITECTURE.md, sections 2, 6 and 8).
+
+  python tools/check/layers.py            what breaks a rule and is no debt, and the debts that are paid
+  python tools/check/layers.py --settle   takes the paid debts out of the list
+  python tools/check/layers.py --graph    who includes whom, and how much of it is debt
+
+A module includes what stands before it in ORDER and nothing else. WORDS holds the names that have one place in the engine.
+What broke a rule when the check was made stands in layers_debt.txt: "<rule> <file> <header>", or "<rule> <file> <count>"
+for a name. The list only shrinks: a row whose debt is paid fails the check until it is taken out, and no command adds one.
+
+Exit code 1 when anything is told.
+"""
+import argparse
+import collections
+import fnmatch
+import functools
+import pathlib
+import re
+import subprocess
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+DEBT = "tools/check/layers_debt.txt"
+CONTRACT = "docs/dead-air/ENGINE_ARCHITECTURE.md"
+SOURCE = (".h", ".hpp", ".inl", ".cpp", ".c")
+VULKAN = "src/Layers/Vulkan/"
+
+# A module: its folders and files, the first that fits taken.
+MODULES = [
+    ("animation", ["src/xrCore/Animation/*"]),
+    ("world", ["src/Common/world/*"]),
+    ("weather", ["src/xrEngine/" + name for name in (
+        "env/*", "Environment*", "Rain.*", "thunderbolt.*", "xr_efflensflare.*", "da_climate.*", "da_ice.*", "da_media.*", "da_season*",
+        "da_snow_field.*", "VoxelTerrain*")]),
+    ("xrCore", ["src/xrCore/*", "src/xrCommon/*", "src/Common/*"]),
+    ("Include", ["src/Include/*"]),
+    ("renderer frame", [VULKAN + "Deferred/*"]),
+    ("renderer scene", [VULKAN + "Render/*"]),
+    ("renderer backend", [VULKAN + "Backend/*", VULKAN + "Module/*"]),
+    ("renderer device", [VULKAN + name for name in ("Core/*", "Shader/*", "Image/*")]),
+    ("game", ["src/xrGame/*", "src/xrServerEntities/*"]),
+    ("tests", ["src/tests/*"]),
+    ("tools", ["src/utils/*"]),
+] + [(name, [f"src/{name}/*"]) for name in (
+    "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
+    "xrParticles", "xrNav", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
+
+# From the module all stand on to the ones nothing stands on.
+ORDER = [
+    "xrNet", "xrContentSync",                                                                  # platform: without the engine
+    "xrCore", "Include",                                                                       # base and platform
+    "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
+    "xrCDB", "world",                                                                          # scene
+    "animation", "xrParticles", "xrNav", "xrAICore", "xrPhysics",                              # simulation
+    "xrEngine",                                                                                # kernel
+    "weather",                                                                                 # world
+    "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore",     # presentation
+    "game",
+    "xr_3da", "tests", "tools",                                                                # programs
+]
+
+# Where a module's files look for a header beside their own folder and src, as its CMakeLists.txt says.
+SEARCH = {
+    "game": ["src/xrGame", "src/xrServerEntities"],
+    "weather": ["src/xrEngine"],
+    "animation": ["src/xrCore"],
+    "tests": ["src/xrGame", "src/xrServerEntities"],
+} | {name: [VULKAN + folder for folder in ("Module", "Deferred", "Deferred/Base", "Core", "Shader", "Image")]
+     for name in ("renderer device", "renderer backend", "renderer scene", "renderer frame", "tests")}
+SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]
+
+# The code of one system, and the compiler's words. The headers beside these folders are one for every system.
+SYSTEMS = ("src/xrCore/Platform/Windows/", "src/xrCore/Platform/Linux/")
+PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
+OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
+
+
+class Rule:
+    """Names that have one place: `names` with * for any end, the files they are looked for in, the ones where they belong, the reason."""
+    def __init__(self, name, names, where, but, why):
+        self.name, self.where, self.but, self.why = name, where, but, why
+        self.signs = [n.rstrip("*") for n in names.split()]
+        self.pattern = re.compile(r"\b(?:" + "|".join(re.escape(n.rstrip("*")) + (r"\w*" if n.endswith("*") else r"\b(?!\s*::)")
+                                                      for n in names.split()) + ")")
+
+    def holds(self, path):
+        return any(fnmatch.fnmatchcase(path, p) for p in self.where) and not any(fnmatch.fnmatchcase(path, p) for p in self.but)
+
+    def may_be_in(self, text):
+        return any(sign in text for sign in self.signs)
+
+
+# The shader compiler's interface is COM, the first picture and the films are read by the system's own decoders, and DLSS frame
+# generation asks NVIDIA which card it has.
+NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Core/gvk_loading.cpp", "Deferred/da_streamline.cpp")] + [
+    "src/xrEngine/da_media.cpp"]
+
+# Headers of the system, in small letters.
+HEADERS = [
+    Rule("windows", "windows.h winsock2.h ws2tcpip.h shellapi.h shlobj.h dbghelp.h psapi.h tlhelp32.h mmsystem.h objbase.h winhttp.h "
+         "bcrypt.h wincrypt.h intrin.h io.h direct.h process.h share.h new.h malloc.h",
+         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp"],
+         "what the system does is asked of src/xrCore/Platform"),
+    Rule("directx", "d3d* dxgi* directx* wincodec* nvapi* amd_ags* dstorage* dxcapi*", ["src/*"], NOT_DIRECTX, "DirectX, COM and NvAPI stand in the files of NOT_DIRECTX alone"),
+]
+
+# Names in the code, comments and strings apart.
+WORDS = [
+    Rule("directx", "ID3D* IDXGI* IWIC* D3D_* D3D9* D3D10* D3D11* D3D12* D3DX* D3DFMT_* D3DDECL* D3DVERTEXELEMENT9 D3DFORMAT D3DCOLOR "
+         "D3DMATRIX DXGI_* CreateDXGIFactory* DirectX* NvAPI_* AGSContext CLSID_WIC* ComPtr __uuidof IID_* IUnknown USE_DX* USE_OGL XR_D3D* "
+         "XR_VULKAN XR_NATIVE xrvk xrnative xrd3d12", ["src/*"], NOT_DIRECTX, "DirectX, COM and NvAPI stand in the files of NOT_DIRECTX alone"),
+    Rule("thread", "std::thread std::jthread _beginthread _beginthreadex CreateThread",
+         ["src/*"], ["src/xrCore/Threading/*", "src/xrCore/Platform/*"] + OWN_PROGRAMS,
+         "work is given to TaskScheduler; a thread of one's own waits on a device or the system"),
+    Rule("system-type", "DWORD HANDLE TCHAR LPTSTR LPCTSTR HMODULE HINSTANCE LARGE_INTEGER", ["src/*"], PLATFORM + OWN_PROGRAMS,
+         "sizes are spelled u32 and s64, and a handle of the system stays in src/xrCore/Platform"),
+    Rule("compiler", "__try __except __forceinline _alloca", ["src/*"], PLATFORM + OWN_PROGRAMS,
+         "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
+]
+MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects)\b")
+MACHINE_WHY = "a tool is told where things are, or finds them from its own place"
+SCRIPTS = (".py", ".ps1", ".psm1", ".cmake", ".txt", ".yml", ".bat", ".cmd", ".sh")
+
+COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'', re.S)
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*(["<])([^">\n]+)[">]', re.M)
+
+
+def git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", "-C", str(REPO), *args], capture_output=True, encoding="utf-8").stdout
+
+
+def text_of(path):
+    return (REPO / path).read_bytes().decode("utf-8", "replace")
+
+
+def code_of(text):
+    """The text without comments and strings, line by line where it was; the names in an include stay."""
+    def blank(m):
+        inside = m.group(0)
+        if inside[0] == '"' and re.search(r"#[ \t]*include[ \t]*$", text[max(0, m.start() - 20):m.start()]):
+            return inside
+        return "\n" * inside.count("\n") or " "
+    return COMMENT.sub(blank, text)
+
+
+def joined(folder, name):
+    parts = folder.split("/")
+    for part in name.split("/"):
+        if part == "..":
+            if not parts:
+                return ""
+            parts.pop()
+        elif part != ".":
+            parts.append(part)
+    return "/".join(parts)
+
+
+class Engine:
+    def __init__(self):
+        listed = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "src", "tools", "cmake", ".github").splitlines()
+        self.files = [f for f in dict.fromkeys(listed) if (REPO / f).is_file()]
+        self.sources = [f for f in self.files if f.startswith("src/") and f.endswith(SOURCE)]
+        self.real = {f.lower(): f for f in self.sources}
+        self.leaves = {f.rsplit("/", 1)[-1].lower() for f in self.sources}
+        self.wrong = []                                    # what no debt excuses
+        self.told = collections.defaultdict(list)          # (rule, file, what) -> the lines that say it
+        self.edges = collections.Counter()
+
+    @functools.lru_cache(None)
+    def module(self, path):
+        return next((name for name, patterns in MODULES if any(fnmatch.fnmatchcase(path, p) for p in patterns)), None)
+
+    def now(self):
+        """Every fault and how often: an include once, a name as often as the file has it."""
+        return {key: 1 if key[2] else len(lines) for key, lines in self.told.items()}
+
+    def includes(self, path, module, text):
+        folder = path.rsplit("/", 1)[0]
+        place = ORDER.index(module)
+        for m in INCLUDE.finditer(text):
+            bracket, name = m.groups()
+            line = text.count("\n", 0, m.start()) + 1
+            if "\\" in name:
+                self.wrong.append(f"{path}:{line}: \"{name}\" is written with /")
+                name = name.replace("\\", "/")
+            found = next((real for d in [folder, *SEARCH.get(module, ()), f"src/{path.split('/')[1]}", "src"]
+                          if (real := self.real.get(joined(d, name).lower()))), None)
+            if not found:
+                for rule in HEADERS:
+                    if rule.pattern.match(name.rsplit("/", 1)[-1].lower()) and rule.holds(path):
+                        self.told[rule.name, path, f"<{name}>"].append((line, f"<{name}>: {rule.why}"))
+                if bracket == '"' and name.rsplit("/", 1)[-1].lower() in self.leaves and "/" not in name:
+                    self.wrong.append(f"{path}:{line}: \"{name}\" is in no folder this module looks through (SEARCH)")
+                continue
+            if not found.endswith(name.removeprefix("./").rsplit("../", 1)[-1]):
+                self.wrong.append(f"{path}:{line}: \"{name}\" lies on the disk as {found}")
+            if found.startswith(SYSTEMS) and not path.startswith((*SYSTEMS, "src/tests/", "src/utils/")) and not path.endswith("/stdafx.h"):
+                self.wrong.append(f"{path}:{line}: \"{name}\" is for the code of one system and for a module's own precompiled header")
+            other = self.module(found)
+            if other == module or not other:
+                continue
+            self.edges[module, other] += 1
+            if ORDER.index(other) > place:
+                self.told["layer", path, found].append((line, f"{module} includes {other} ({found}), which stands on it"))
+
+    def read(self):
+        for path in self.sources:
+            module = self.module(path)
+            if not module:
+                self.wrong.append(f"{path}: a file of no module (MODULES)")
+                continue
+            raw = text_of(path)
+            words = [rule for rule in WORDS if rule.may_be_in(raw) and rule.holds(path)]
+            text = code_of(raw) if words or "/*" in raw else raw
+            self.includes(path, module, text)
+            for rule in words:
+                for number, line in enumerate(text.split("\n"), 1):
+                    for m in rule.pattern.finditer(line):
+                        self.told[rule.name, path, None].append((number, f"{m.group(0)}: {rule.why}"))
+        for path in self.files:
+            if not path.startswith("src/") and path.endswith(SCRIPTS) and path != DEBT:
+                for number, line in enumerate(text_of(path).split("\n"), 1):
+                    if m := MACHINE.search(line):
+                        self.told["machine-path", path, None].append((number, f"{m.group(0)}: {MACHINE_WHY}"))
+
+
+def debts():
+    """key -> how many times it is owed; the head of the file, which is kept"""
+    head, owed = [], {}
+    if (REPO / DEBT).is_file():
+        for line in (REPO / DEBT).read_text("utf-8").splitlines():
+            if not line or line.startswith("#"):
+                head.append(line)
+                continue
+            rule, path, what = line.split(" ", 2)
+            owed[(rule, path, None) if what.isdigit() else (rule, path, what)] = int(what) if what.isdigit() else 1
+    return head, owed
+
+
+def write(head, owed):
+    rows = [f"{rule} {path} {what or owed[rule, path, what]}" for rule, path, what in sorted(owed, key=lambda key: (key[0], key[1], key[2] or ""))]
+    with open(REPO / DEBT, "w", encoding="utf-8", newline="\n") as file:
+        file.write("\n".join([*head, *rows]) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--settle", action="store_true")
+    parser.add_argument("--graph", action="store_true")
+    options = parser.parse_args()
+
+    engine = Engine()
+    engine.read()
+    head, owed = debts()
+    if options.graph:
+        late = collections.Counter((engine.module(path), engine.module(what)) for rule, path, what in engine.told if rule == "layer")
+        for module in ORDER:
+            row = [(other, n) for (one, other), n in engine.edges.items() if one == module]
+            print(f"{module}: " + ", ".join(f"{other} {n}" + (f" ({late[module, other]} owed)" if late[module, other] else "")
+                                            for other, n in sorted(row, key=lambda pair: ORDER.index(pair[0]))))
+        return 0
+
+    now = engine.now()
+    wrong = list(engine.wrong)
+    for key, lines in sorted(engine.told.items(), key=lambda item: (item[0][1], item[1][0][0])):
+        if now[key] > owed.get(key, 0):
+            more = f" ({now[key]} of them, {owed[key]} owed)" if key in owed else ""
+            wrong += [f"{key[1]}:{line}: {said}{more}" for line, said in lines[:3 if key in owed else None]]
+    paid = [key for key in owed if now.get(key, 0) < owed[key]]
+    if options.settle:
+        kept = {key: min(n, now.get(key, 0)) for key, n in owed.items() if now.get(key, 0)}
+        write(head, kept)
+        print(f"{len(paid)} debts are paid, {len(kept)} are left")
+    else:
+        wrong += [f"{DEBT}: {rule} {path} {what or ''} is paid: python tools/check/layers.py --settle" for rule, path, what in paid]
+    if wrong:
+        print("\n".join(wrong))
+        print(f"{len(wrong)} faults ({CONTRACT}, sections 2, 6 and 8)")
+        return 1
+    print(f"{len(engine.sources)} files keep to the layers; owed: " + ", ".join(
+        f"{rule} {n}" for rule, n in sorted(collections.Counter(rule for rule, _, _ in owed).items())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

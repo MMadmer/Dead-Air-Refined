@@ -11,6 +11,7 @@
 #include "xrCommon/xr_vector.h"
 
 #include <atomic>
+#include <type_traits>
 #include <typeinfo>
 
 namespace Prof
@@ -68,6 +69,15 @@ public:
     {
         if (m_on) [[unlikely]]
             write(name_of(type));
+    }
+
+    // By the class of the object that works, which is looked up only while something records.
+    template <typename T>
+        requires std::is_polymorphic_v<T>
+    explicit Zone(const T& object) : m_on(recording())
+    {
+        if (m_on) [[unlikely]]
+            write(name_of(typeid(object)));
     }
 
     ~Zone()

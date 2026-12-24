@@ -195,7 +195,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
 #endif
 
         dsv_per_slice.resize(n_slices);
-        for (int idx = 0; idx < n_slices; ++idx)
+        for (u32 idx = 0; idx < n_slices; ++idx)
         {
             if (SampleCount <= 1)
             {
@@ -211,7 +211,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
 #ifdef DEBUG
             {
                 char name[128];
-                xr_sprintf(name, "%s:s%d", Name, idx);
+                xr_sprintf(name, "%s:s%u", Name, idx);
                 dsv_per_slice[idx]->SetDebugName(name);
             }
 #endif
