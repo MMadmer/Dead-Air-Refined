@@ -1495,8 +1495,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/control_threaten.cpp
     ai/monsters/control_threaten.h
     ai/monsters/controlled_entity.cpp
-    ai/monsters/corpse_cover.cpp
-    ai/monsters/corpse_cover.h
     ai/monsters/creature_kind.cpp
     ai/monsters/creature_kind.h
     ai/monsters/creature_moves.cpp

@@ -10,7 +10,6 @@
 #include "PHMovementControl.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
-#include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "seniority_hierarchy_holder.h"
 #include "team_hierarchy_holder.h"
@@ -115,7 +114,6 @@ CBaseMonster::~CBaseMonster()
     xr_delete(m_anti_aim);
     xr_delete(m_steer_manager);
     xr_delete(m_pPhysics_support);
-    xr_delete(m_corpse_cover_evaluator);
     xr_delete(m_enemy_cover_evaluator);
     xr_delete(m_cover_evaluator_close_point);
 

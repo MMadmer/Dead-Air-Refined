@@ -2481,6 +2481,21 @@ public:
 
 #endif // DEBUG
 
+// Where the player's camera over the shoulder (-psp) stands. While he has none, what is set moves nothing.
+class CCC_ShoulderCameraOffset final : public CCC_Vector3
+{
+    Fvector m_without_camera{};
+
+public:
+    CCC_ShoulderCameraOffset(pcstr name)
+        : CCC_Vector3(name, &m_without_camera, Fvector().set(-1000, -1000, -1000), Fvector().set(1000, 1000, 1000)) {}
+    Fvector* GetValuePtr() const override
+    {
+        auto* camera = g_actor ? smart_cast<CCameraLook2*>(g_actor->cam_LookAt()) : nullptr;
+        return camera ? &camera->m_cam_offset : value;
+    }
+};
+
 class CCC_InvUpgradesHierarchy : public IConsole_Command
 {
 public:
@@ -4274,8 +4289,7 @@ void CCC_RegisterCommands()
         CMD4(CCC_Integer, "r__npc_torch_shadow", &ps_r__npc_torch_shadow, 0, 1);
     }
 
-    CMD4(CCC_Vector3, "psp_cam_offset", &CCameraLook2::m_cam_offset, Fvector().set(-1000, -1000, -1000),
-        Fvector().set(1000, 1000, 1000));
+    CMD1(CCC_ShoulderCameraOffset, "psp_cam_offset");
 
     CMD1(CCC_InvUpgradesHierarchy, "inv_upgrades_hierarchy");
     CMD1(CCC_InvUpgradesCurItem, "inv_upgrades_cur_item");

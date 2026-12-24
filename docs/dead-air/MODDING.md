@@ -2514,7 +2514,9 @@ What follows from it:
   At the distance `d` from it a thing in the open takes `r*r / (2*d*d + r*r)` of them - all in the middle, a third at
   `blast_r` - by the side it shows to the blast. What stands between lets `1 - k_shoot` (fShootFactor) of its material
   through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
-  `[explosion_marks]` is one section for all that explodes.
+  `[explosion_marks]` is one section for all that explodes: within `dist` of it a blast scorches up to `max_count` places
+  of the level and every thing it sees - a door, a crate, a car - once, creatures aside.
+- Blood (`[bloody_marks]`) lies on the level and on things whose material takes it (flBloodmark), never on creatures.
 
 ## Colour grade and foliage saturation
 

@@ -938,7 +938,7 @@ the copy of its depth, before the wet and the snow passes.
 - **What it lies on.** A mark of the level lies in the world. A mark on a body - a door, a crate, a car, a creature -
   keeps its box in the pose the skin was made in, with the strongest bones of the face the shot met; each frame the
   bones' blended matrix and the body's own transform carry it. It is drawn in the frames its visual is, and goes with
-  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them.
+  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them, blood and scorch with them.
 - **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
   markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
   slice of the depth. A mark never climbs from the ground onto the body lying on it.

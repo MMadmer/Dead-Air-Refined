@@ -405,34 +405,31 @@ void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, con
 void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, float trace_dist,
     float wallmark_size, IWallMarkArray* pwallmarks_vector)
 {
+    CObjectSpace& space = Level().ObjectSpace;
     collide::rq_result result;
-    BOOL reach_wall =
-        Level().ObjectSpace.RayPick(start_pos, dir, trace_dist, collide::rqtBoth, result, this) && !result.O;
+    if (!space.RayPick(start_pos, dir, trace_dist, collide::rqtBoth, result, this))
+        return;
 
-    //если кровь долетела до статического объекта
-    if (reach_wall)
+    VERIFY(!pwallmarks_vector->empty());
+    const auto takes_blood = [](u16 material)
     {
-        CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + result.element;
-        SGameMtl* pMaterial = GMLib.GetMaterialByIdx(pTri->material);
+        const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
+        return mtl && mtl->Flags.is(SGameMtl::flBloodmark);
+    };
 
-        if (pMaterial && pMaterial->Flags.is(SGameMtl::flBloodmark))
-        {
-            //вычислить нормаль к пораженной поверхности
-            Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
-
-            //вычислить точку попадания
-            Fvector end_point;
-            end_point.set(0, 0, 0);
-            end_point.mad(start_pos, dir, result.range);
-
-            VERIFY(!pwallmarks_vector->empty());
-            {
-                //добавить отметку на материале
-                // GlobalEnv.Render->add_StaticWallmark(wallmarkShader, end_point, wallmark_size, pTri, pVerts);
-                GEnv.Render->add_StaticWallmark(pwallmarks_vector, end_point, wallmark_size, pTri, pVerts);
-            }
-        }
+    // A thing takes the mark where its skin is, a creature takes none.
+    if (IGameObject* object = result.O)
+    {
+        IKinematics* model = object->cast_entity_alive() ? nullptr : PKinematics(object->Visual());
+        if (model && takes_blood(model->LL_GetData(u16(result.element)).game_mtl_idx))
+            GEnv.Render->add_SkeletonWallmark(&object->XFORM(), model, pwallmarks_vector, start_pos, dir, wallmark_size);
+        return;
     }
+
+    CDB::TRI* triangle = space.GetStaticTris() + result.element;
+    if (takes_blood(u16(triangle->material)))
+        GEnv.Render->add_StaticWallmark(pwallmarks_vector, Fvector().mad(start_pos, dir, result.range), wallmark_size,
+            triangle, space.GetStaticVerts());
 }
 
 void CEntityAlive::StartFireParticles(CWound* pWound)
