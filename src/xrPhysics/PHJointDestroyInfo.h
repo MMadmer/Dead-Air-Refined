@@ -13,7 +13,7 @@ class CPHJointDestroyInfo
     bool m_breaked;
 
 public:
-    CPHJointDestroyInfo(float break_force);
+    explicit CPHJointDestroyInfo(float break_force);
     IC bool Breaked() { return m_breaked; };
     // Whether a load of the last step has broken the joint.
     bool Update(const dJointFeedback& load);

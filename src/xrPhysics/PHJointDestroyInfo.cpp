@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "PHJointDestroyInfo.h"
-#include "PhysicsCommon.h"
+#include "MathUtilsOde.h"
 #include "console_vars.h"
 
 CPHJointDestroyInfo::CPHJointDestroyInfo(float break_force) : m_sq_break_force(break_force * break_force), m_breaked(false) {}
