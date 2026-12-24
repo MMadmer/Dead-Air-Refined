@@ -190,9 +190,10 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
 shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
-carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a gun that is part of a model, `CTurretMount` of a gun on two
-hinges. Every gun of the last kind is a `CMountedGun` with one solver (`combat::Turret`), which works in the space of what the
-gun stands on: a platform may lean, and the speed of its muzzle goes with the bullet.
+carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
+that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
+the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
+stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
