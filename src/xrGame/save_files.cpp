@@ -8,6 +8,7 @@
 #include "saved_world.h"
 #include "xrCore/DiskFiles.h"
 
+#include <atomic>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -26,8 +27,19 @@ constexpr pcstr kDraft = ".tmp";
 constexpr pcstr kKept = ".preserved";
 constexpr std::array<u32, 3> kLastHad{Marker::previousMainPresent, Marker::previousCustomPresent, Marker::previousSidecarPresent};
 
-// One set changes at a time, whichever thread does it.
+// One set changes at a time, whichever thread does it. What it changes the names of files under is `s_names`.
 std::mutex s_changing;
+std::shared_mutex s_names;
+std::atomic<u64> s_changes{};
+
+class Renaming
+{
+public:
+    ~Renaming() { ++s_changes; }
+
+private:
+    std::unique_lock<std::shared_mutex> m_names{s_names};
+};
 
 std::string numbered(const std::string& name, const u64 id, const pcstr suffix) { return std::format("{}.{:016x}{}", name, id, suffix); }
 
@@ -231,6 +243,9 @@ Settled settle_marked(const Names& names, const Marker::State& state, Steps& ste
 
 Settled settle_one(const Names& names, Steps& steps)
 {
+    if (!is_there(names.marker()))
+        return Settled::Nothing;
+    const Renaming renaming;
     Marker::State state;
     switch (Marker::read(names.marker().c_str(), state))
     {
@@ -274,6 +289,10 @@ std::string_view stem_of_draft(std::string_view name)
     return {};
 }
 } // namespace
+
+Still::Still() : m_names(s_names) {}
+Still::Still(const std::try_to_lock_t now) : m_names(s_names, now) {}
+u64 changes() { return s_changes; }
 
 Names::Names(const std::string_view world)
 {
@@ -342,6 +361,7 @@ std::error_code commit(const Names& names, const NewSet& set, const u32 count)
             return refused(error);
     }
 
+    const Renaming renaming;
     if (const std::error_code error = steps.write_marker(names, state))
         return steps.cut_off() ? error : refused(error);
     while (const std::optional<Step> step = next_forward(names, state))
@@ -434,6 +454,7 @@ std::error_code take_scripts(const Names& names, const u64 id, bool& written)
     Marker::State state;
     if (Marker::read(names.marker().c_str(), state) != Marker::ReadResult::Valid || state.saveId != id)
         return std::make_error_code(std::errc::io_error);
+    const Renaming renaming;
 
     // The script of a later storage format wrote the draft itself; others leave a file beside theirs, or theirs.
     const std::string draft = names.draft(Scripts, id);

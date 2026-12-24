@@ -806,6 +806,8 @@ target_sources(xrGame PRIVATE
     RocketLauncher.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_catalog.cpp
+    save_catalog.h
     save_components.cpp
     save_components.h
     save_extension_chunk_ids.h
@@ -821,6 +823,8 @@ target_sources(xrGame PRIVATE
     saved_game_wrapper.h
     saved_game_wrapper_inline.h
     saved_game_wrapper_script.cpp
+    saved_group.cpp
+    saved_group.h
     saved_world.cpp
     saved_world.h
     script_abstract_action.h

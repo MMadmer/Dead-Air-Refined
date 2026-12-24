@@ -239,8 +239,6 @@ system-type src/xrEngine/grizzly_splash.cpp 3
 system-type src/xrEngine/renderer_required.cpp 2
 system-type src/xrEngine/tntQAVI.cpp 4
 system-type src/xrGame/da_profiler.cpp 18
-system-type src/xrGame/save_extension_container.cpp 13
-system-type src/xrGame/saved_game_wrapper.cpp 5
 system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3
 system-type src/xrNet/WinHttpTransport.cpp 14
 system-type src/xr_3da/entry_point.cpp 3

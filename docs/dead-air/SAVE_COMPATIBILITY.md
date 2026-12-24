@@ -435,13 +435,13 @@ while it puts that right, both leave a group that can be ended or taken back (`s
 
 A disk that refuses a step for good leads the same way back at once. A file that a scanner holds, or that is marked read
 only, is asked for again for a quarter of a second first. When neither way is open, the marker and every file stay as they
-are, the save is not offered, and the next start or the next save of that name tries again.
+are, the save is not loaded, and the next start, load or save of that name tries again.
 
 A marker of a released game, whose last group was copied to `.bak` and not renamed, is ended by the same rules. The marker
 of this protocol says that its backups are the files themselves (flag `1 << 5`); a released game does not take such a group
 back: it refuses the save as long as its `.scop` is away, and drops the marker when it stands.
 
-The game settles the whole folder before it lists the saves, and a name before it loads or writes it. A missing main file is
+The game settles the whole folder once, as it starts, and a name before it loads or writes it. A missing main file is
 never resurrected from an unmarked stale `.bak`; this preserves deletions made
 by original 0.98b. If power is lost while the marker itself is being created,
 an incomplete marker is discarded only when the still-present main save passes
@@ -472,26 +472,18 @@ from being silently cleared on the next save. A structurally valid sidecar
 whose original-file signatures no longer match is stale rather than damaged;
 it is ignored so an original 0.98b load-and-save round trip remains compatible.
 
-## Prepared loading and file identity
+## Loading
 
-The load path opens the selected `.scop` once, records its file identity, and
-decompresses an immutable snapshot. Reusing a prepared snapshot requires the
-same normalized path, size, storage ID, file ID, creation time, write time, and
-change time. Filesystems without a strong file ID additionally require the
-complete CRC-32 to match. A legacy `.sav` name is considered only when `.scop`
-is physically missing; access, sharing, and identity failures never trigger a
-fallback to another file.
+The files of a save are read whole at one moment (`saved_group.h`): `.scop`, `.scoc` with its `.bak` and `.scov`, while no
+file of a save changes its name (`SaveFiles::Still`; the renames of a commit and of a settling are what waits for the
+reader, or the reader for them). A loader's thread does it as soon as a load is foreseen, unpacks the world and matches the
+extension's signatures against the bytes it has read. The check behind the Load button, the check of the companions and the
+load itself take these same bytes, so none of them can see another group than the others, and the scripts are given their
+part from there. What was read stands while the size and the time of the four files do and the game has renamed none; what
+no load came for goes ten seconds after it was last asked about.
 
-On Windows, the final load lease normally prevents replacement of the selected
-`.scop` and every existing `.scoc`, `.scoc.bak`, and `.scov` companion until the
-native and Lua load callbacks finish. If another process already has a
-delete-capable handle that makes the strict lease incompatible, loading retains
-verified handle-backed compatibility snapshots instead of treating the valid
-save as missing. The decompressed source and mapped companion bytes are shared
-directly with the native and Lua readers for that lifetime, so `.scoc`,
-`.scoc.bak`, and `.scov` cannot drift away from the verified group. Existing
-public vector-based helpers remain available and copy the source before
-releasing the same lease.
+`.sav` is looked at only when there is no `.scop` of that name. A file that is there and cannot be opened or read is asked
+for again for an eighth of a second and then refuses the load: another file never takes its place.
 
 The world is made again on the game thread, behind the loading screen, and the log tells what each stage took ("The world
 is loaded in"). The scripts take their `.scoc`, then come the spawn file's points with the game graph, the objects, their
@@ -523,3 +515,20 @@ supplies it instead. Without either source, the original zero-ID and raw
 Deleting a save from the Refined UI removes the complete group, backups,
 recovery files, durable marker, unique transaction files, preserved legacy Lua
 capture, and thumbnail.
+
+## The list of saves
+
+The list of the saves is the files of the folder and waits for nothing: neither for a save that is being written nor for a
+settling. While a save is given its names the list is the one of a moment ago.
+
+What it says of a save - the time of the game, the level, the health of the actor - is read by a loader's thread from the
+first part of the file (`SaveCatalog`, `SavedWorld::read_start`): the chunks of the time, of the spawn file's name and of
+the first object, who is the actor, lie before everything else, so half a megabyte of the world is unpacked and not all of
+it. The newest files of a list are read ahead, and so is a save that was just written. A line stands while the size and
+the time of its file do. It is no part of any file: every save, of whatever game, is shown by the same words.
+
+The level's name is the one of the game graph in the spawn file the save names; the graph of the running game is taken when
+it is of that file, and knows the levels of the modules too.
+
+The suite `save_files` holds the first part of a world to the whole of it, files that were cut or changed among them, and
+what a load is given to the files of one save.

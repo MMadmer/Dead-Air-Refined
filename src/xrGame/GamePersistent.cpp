@@ -37,6 +37,7 @@
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
 #include "alife_storage_manager.h"
+#include "saved_game_wrapper.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrEngine/xr_ioc_cmd.h"
 
@@ -118,6 +119,9 @@ void CGamePersistent::OnAppStart()
 
     TaskScheduler->Wait(initializeGlobals);
     StartupProfileCheckpoint("the game's globals");
+
+    // What a save that was cut off has left is put right before anyone looks for one.
+    CSavedGameWrapper::settle_all();
 }
 
 void CGamePersistent::OnAppEnd()

@@ -5,10 +5,13 @@
 // a protected save says at its end which save it is and what the stream sums to.
 #pragma once
 
+#include "xrCommon/xr_vector.h"
 #include "xrCore/xr_types.h"
 
-#include <array>
+#include <memory>
+#include <optional>
 #include <span>
+#include <string>
 
 namespace SavedWorld
 {
@@ -23,8 +26,18 @@ struct Packed
     bool protectedEnd{};
 };
 
-// What a file begins with whose stream holds a world of this size.
-[[nodiscard]] std::array<u32, 3> header(u32 size);
+struct File
+{
+    std::unique_ptr<u8[]> bytes;
+    size_t size{};
+
+    operator std::span<const u8>() const { return {bytes.get(), size}; }
+};
+// The file of a world, which is not empty and no larger than the largest.
+[[nodiscard]] File pack(std::span<const u8> world);
+// Whether a file holds exactly this world.
+[[nodiscard]] bool holds(std::span<const u8> file, std::span<const u8> world);
+
 // False: no save, the save of an older game, or a protected one that was changed.
 [[nodiscard]] bool open(std::span<const u8> file, Packed& world);
 // `out` holds `world.size` bytes. False: the stream is broken or holds another number of them.
@@ -32,7 +45,15 @@ struct Packed
 // True when the file holds a world to its last byte.
 [[nodiscard]] bool whole(std::span<const u8> file);
 
-// How much of a file is needed for the first `bytes` of its world, and those: how many there are, 0 when the file is none.
-[[nodiscard]] constexpr size_t start_of_file(size_t bytes) { return kHeaderSize + bytes + bytes / 16 + 64 + 3; }
+// What a list of saves says of one: all of it lies at the start of the world, before the hundreds of other objects.
+struct Start
+{
+    u64 time{}; // of the game
+    std::string spawn; // the file its places are of
+    xr_vector<u8> actor; // his record, as the registry of the objects reads it
+};
+// Unpacks no more of the world than that. None: the file is no save, or its world is not one.
+[[nodiscard]] std::optional<Start> read_start(std::span<const u8> file);
+// The first bytes of the world, as many as `out` takes: how many there are, 0 when the file is no save or is broken there.
 [[nodiscard]] size_t unpack_start(std::span<const u8> file, std::span<u8> out);
 } // namespace SavedWorld

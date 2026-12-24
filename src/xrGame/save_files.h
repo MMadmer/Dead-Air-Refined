@@ -14,6 +14,8 @@
 #include "xrCommon/xr_vector.h"
 
 #include <array>
+#include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -42,6 +44,21 @@ public:
 private:
     std::array<std::string, 3> m_names;
 };
+
+// While one lives no file of a save changes its name here: whoever reads several of them reads one set.
+class Still
+{
+public:
+    Still();
+    // Only when none is changing it now.
+    explicit Still(std::try_to_lock_t);
+    explicit operator bool() const { return m_names.owns_lock(); }
+
+private:
+    std::shared_lock<std::shared_mutex> m_names;
+};
+// Another number after every change of such names: what was read before it may be another set.
+[[nodiscard]] u64 changes();
 
 enum class Read
 {

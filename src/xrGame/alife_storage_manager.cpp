@@ -24,6 +24,8 @@
 #include "save_extension_gameplay.h"
 #include "xms_game.h"
 #include "save_files.h"
+#include "save_catalog.h"
+#include "saved_group.h"
 #include "saved_world.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/Threading/ThreadUtil.h"
@@ -78,8 +80,6 @@ struct AsyncSaveCompletion
 {
     std::string saveName;
     std::string finalName;
-    u32 sourceSize{};
-    u32 compressedSize{};
     float captureMilliseconds{};
     float backgroundMilliseconds{};
     pcstr errorStage{};
@@ -87,12 +87,6 @@ struct AsyncSaveCompletion
     bool showStatus{true};
     bool succeeded{};
 };
-
-void refresh_save_index()
-{
-    FS.get_path("$game_saves$")->m_Flags.set(FS_Path::flNeedRescan, true);
-    FS.rescan_pathes();
-}
 
 AsyncSaveCompletion execute_save_job(AsyncSaveJob&& job)
 {
@@ -128,15 +122,13 @@ AsyncSaveCompletion execute_save_job(AsyncSaveJob&& job)
     job.objects->write(source);
     source.w(job.tail->pointer(), job.tail->tell());
     job.objects.reset();
-    const u8* sourceData = source.pointer();
-    const size_t sourceSize = source.tell();
-    if (sourceSize > SavedWorld::kMaxSize)
+    const std::span<const u8> world(source.pointer(), source.tell());
+    if (world.size() > SavedWorld::kMaxSize)
         return failed("validate save source size", std::make_error_code(std::errc::file_too_large));
-    completion.sourceSize = static_cast<u32>(sourceSize);
 
     SaveExtensionContainer::Binding binding;
     binding.saveId = job.saveId;
-    binding.sourceSize = completion.sourceSize;
+    binding.sourceSize = static_cast<u32>(world.size());
     if (job.customDraftWritten)
     {
         xr_vector<u8> written;
@@ -152,31 +144,14 @@ AsyncSaveCompletion execute_save_job(AsyncSaveJob&& job)
         binding.scoc = SaveExtensionContainer::make_signature(job.customData);
     }
 
-    const size_t compressionCapacity = rtc_csize(completion.sourceSize);
-    const auto compressed = std::make_unique_for_overwrite<u8[]>(compressionCapacity);
-    completion.compressedSize =
-        static_cast<u32>(rtc_compress(compressed.get(), compressionCapacity, sourceData, sourceSize));
-
-    const std::array<u32, 3> saveHeader = SavedWorld::header(completion.sourceSize);
-    const std::array saveParts{
-        Platform::bytes_of(saveHeader), Platform::bytes_of(compressed.get(), completion.compressedSize)};
-    if (const std::error_code error = write_draft(SaveFiles::World, saveParts))
+    const SavedWorld::File packed = SavedWorld::pack(world);
+    const std::array worldParts{Platform::Bytes(packed)};
+    if (const std::error_code error = write_draft(SaveFiles::World, worldParts))
         return failed("write save data", error);
-
-    {
-        const auto validation = std::make_unique_for_overwrite<u8[]>(sourceSize);
-        // The decompressor treats this length as the exact expected output size, not merely buffer capacity.
-        const size_t decodedSize =
-            rtc_decompress(validation.get(), sourceSize, compressed.get(), completion.compressedSize);
-        if (decodedSize != sourceSize || memcmp(validation.get(), sourceData, sourceSize) != 0)
-            return failed("compression validation");
-    }
-
-    binding.compressedSize = completion.compressedSize;
-    binding.scop.size = sizeof(saveHeader) + completion.compressedSize;
-    binding.scop.checksum = crc32(saveHeader.data(), sizeof(saveHeader));
-    binding.scop.checksum = crc32(compressed.get(), completion.compressedSize, binding.scop.checksum);
-    binding.scop.present = true;
+    if (!SavedWorld::holds(packed, world))
+        return failed("compression validation");
+    binding.compressedSize = static_cast<u32>(packed.size - SavedWorld::kHeaderSize);
+    binding.scop = SaveExtensionContainer::make_signature(packed);
 
     SaveExtensionContainer::ChunkList extensionChunks;
     if (job.extensionBase)
@@ -350,6 +325,24 @@ bool capture_script_file(pcstr saveIdText, AsyncSaveJob& job)
     job.customDataExpected = job.customDraftWritten;
     return true;
 }
+// What a save cannot be loaded without: a companion that is there and cannot be read, or whose bytes are damaged, would be
+// lost with the next save.
+bool can_be_loaded(const SavedGroups::Group& group)
+{
+    const SaveFiles::Names names(group.path);
+    if (group.read != SaveFiles::Read::Done)
+        Msg("! Cannot read saved game '%s'", group.path.c_str());
+    else if (!group.world)
+        Msg("! Saved game version mismatch or saved game is corrupted [%s]", group.path.c_str());
+    else if (group.scripts.read == SaveFiles::Read::Refused || group.last_scripts.read == SaveFiles::Read::Refused)
+        Msg("! Cannot read custom save companion '%s'", names[SaveFiles::Scripts].c_str());
+    else if (group.extension.read == SaveFiles::Read::Refused ||
+        group.belongs == SaveExtensionContainer::LoadResult::Invalid)
+        Msg("! Cannot load save extensions '%s'", names[SaveFiles::Extension].c_str());
+    else
+        return true;
+    return false;
+}
 } // namespace
 
 CALifeStorageManager::CALifeStorageManager(xrServer* server, LPCSTR section) : inherited(server, section)
@@ -368,13 +361,14 @@ CALifeStorageManager::~CALifeStorageManager()
 
 bool CALifeStorageManager::process_saves()
 {
+    SavedGroups::rest();
     bool allSucceeded = !activeStorageManager || activeStorageManager->take_requested_save();
 
     auto completions = async_save_coordinator().take_completions();
     if (completions.empty())
         return allSucceeded;
 
-    refresh_save_index();
+    SaveCatalog::relist();
     for (const auto& completion : completions)
     {
         if (!completion.succeeded)
@@ -392,6 +386,7 @@ bool CALifeStorageManager::process_saves()
             completion.saveName.c_str(), completion.finalName.c_str(),
             completion.captureMilliseconds, completion.backgroundMilliseconds);
         CrashReporter::SetSavePath(completion.finalName.c_str());
+        SaveCatalog::changed(std::filesystem::path(completion.saveName).stem().string());
         if (completion.showStatus)
             show_save_status(true);
 
@@ -674,45 +669,8 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 
 bool CALifeStorageManager::validate_load_companions(LPCSTR save_name)
 {
-    if (!save_name || !save_name[0])
-        return false;
-
-    string_path mainName;
-    CSavedGameWrapper::saved_game_full_name(save_name, mainName, SAVE_EXTENSION);
-    if (!FS.exist(mainName))
-    {
-        CSavedGameWrapper::saved_game_full_name(save_name, mainName, SAVE_EXTENSION_LEGACY);
-        if (!FS.exist(mainName))
-            return false;
-    }
-
-    SaveExtensionContainer::FileSignature scopSignature;
-    if (SaveExtensionContainer::read_file_signature(mainName, scopSignature) !=
-        SaveExtensionContainer::SignatureResult::Valid)
-    {
-        Msg("! Cannot read saved game '%s'", mainName);
-        return false;
-    }
-
-    const SaveFiles::Names names(mainName);
-    SaveExtensionContainer::FileSignature scocSignature;
-    if (SaveExtensionContainer::read_file_signature(names[SaveFiles::Scripts].c_str(), scocSignature) ==
-        SaveExtensionContainer::SignatureResult::Error)
-    {
-        Msg("! Cannot read custom save companion '%s'", names[SaveFiles::Scripts].c_str());
-        return false;
-    }
-
-    SaveExtensionContainer::Container extensions;
-    const auto extensionResult = SaveExtensionContainer::load(
-        names[SaveFiles::Extension].c_str(), scopSignature, scocSignature, extensions);
-    if (extensionResult == SaveExtensionContainer::LoadResult::IoError ||
-        extensionResult == SaveExtensionContainer::LoadResult::Invalid)
-    {
-        Msg("! Cannot load save extensions '%s'", names[SaveFiles::Extension].c_str());
-        return false;
-    }
-    return true;
+    const auto group = SavedGroups::get(save_name);
+    return group && can_be_loaded(*group);
 }
 
 bool CALifeStorageManager::load(LPCSTR save_name_no_check)
@@ -724,7 +682,7 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
         return false;
     }
     wait_for_pending_saves();
-    if (!CSavedGameWrapper::recover_interrupted_save(save_name_no_check))
+    if (!CSavedGameWrapper::settle(save_name_no_check))
     {
         Msg("! Cannot recover the interrupted save transaction for '%s'", save_name_no_check);
         return false;
@@ -763,13 +721,10 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
         xr_strcpy(requestedSaveName, std::filesystem::path(m_save_name).stem().string().c_str());
 
     string_path file_name;
-    FS.update_path(file_name, "$game_saves$", m_save_name);
-    if (!FS.exist(file_name) && CSavedGameWrapper::valid_saved_game(requestedSaveName))
-    {
-        CSavedGameWrapper::saved_game_full_name(requestedSaveName, file_name, SAVE_EXTENSION);
-        if (!FS.exist(file_name))
-            CSavedGameWrapper::saved_game_full_name(requestedSaveName, file_name, SAVE_EXTENSION_LEGACY);
-    }
+    if (const std::string found = SavedGroups::find(requestedSaveName); !found.empty())
+        xr_strcpy(file_name, found.c_str());
+    else
+        FS.update_path(file_name, "$game_saves$", m_save_name);
 
     string_path previous_report_save{};
     if (*saveBackup)
@@ -796,25 +751,16 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 
     xr_strcpy(g_last_saved_game, requestedSaveName);
 
-    constexpr pcstr mismatch = "Saved game version mismatch or saved game is corrupted";
-    CSavedGameWrapper::PreparedSource preparedSource;
-    CSavedGameWrapper::SaveMetadata metadata;
-    SaveExtensionContainer::FileSignature scopSignature;
-    u64 preparedScopSize = 0;
-    u32 preparedScopChecksum = 0;
-    const CSavedGameWrapper::PreparedLoadResult preparedResult = CSavedGameWrapper::consume_prepared_load(
-        requestedSaveName, preparedSource, metadata, preparedScopSize, preparedScopChecksum);
-    if (preparedResult != CSavedGameWrapper::PreparedLoadResult::Ready)
+    const std::shared_ptr<SavedGroups::Group> group = SavedGroups::take(requestedSaveName);
+    if (!group || !can_be_loaded(*group))
     {
-        if (preparedResult == CSavedGameWrapper::PreparedLoadResult::Invalid)
-            Msg("! %s [%s]", mismatch, file_name);
-        else
-            Msg("! Cannot acquire an immutable saved game snapshot [%s]", file_name);
+        if (!group)
+            Msg("! There is no saved game [%s]", file_name);
         xr_strcpy(m_save_name, saveBackup);
         return false;
     }
 
-    xr_strcpy(file_name, preparedSource.path);
+    xr_strcpy(file_name, group->path.c_str());
     const std::string canonicalFileName = std::filesystem::path(file_name).filename().string();
     const std::string activeSaveExtension = std::filesystem::path(file_name).extension().string();
     xr_strcpy(m_save_name, canonicalFileName.c_str());
@@ -826,48 +772,17 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 
     g_pGamePersistent->LoadTitle(temp);
 
-    const u32 source_count = static_cast<u32>(metadata.sourceSize);
-
-    void* source_data = const_cast<u8*>(preparedSource.data);
-    scopSignature = {preparedScopSize, preparedScopChecksum, true};
-
-    const auto companionContents = [](const CSavedGameWrapper::PreparedCompanion& companion)
-    {
-        return std::span<const u8>(companion.data, companion.size);
-    };
-
-    SaveExtensionContainer::ChunkList loadedExtensionChunks;
-    SaveExtensionContainer::FileSignature scocSignature;
-    if (preparedSource.custom.present)
-        scocSignature = SaveExtensionContainer::make_signature(companionContents(preparedSource.custom));
-
-    const std::string sidecarPath = SaveFiles::Names(file_name)[SaveFiles::Extension];
+    const std::string sidecarPath = SaveFiles::Names(group->path)[SaveFiles::Extension];
     const pcstr sidecarName = sidecarPath.c_str();
-    SaveExtensionContainer::Container extensions;
-    const auto extensionResult = preparedSource.extensions.present ?
-        SaveExtensionContainer::load(
-            companionContents(preparedSource.extensions), scopSignature, scocSignature, extensions) :
-        SaveExtensionContainer::LoadResult::Missing;
-    if (extensionResult == SaveExtensionContainer::LoadResult::Invalid)
-    {
-        Msg("! Cannot load save extensions '%s'", sidecarName);
-        xr_strcpy(m_save_name, saveBackup);
-        return false;
-    }
-    if (extensionResult == SaveExtensionContainer::LoadResult::Valid)
-    {
-        if (extensions.skippedChunks)
-            Msg("! Ignored %u corrupted save-extension chunks in '%s'", extensions.skippedChunks, sidecarName);
-        loadedExtensionChunks = std::move(extensions.chunks);
-    }
-    else if (extensionResult == SaveExtensionContainer::LoadResult::SignatureMismatch)
-    {
+    const bool belongs = group->belongs == SaveExtensionContainer::LoadResult::Valid;
+    if (group->container.skippedChunks)
+        Msg("! Ignored %u corrupted save-extension chunks in '%s'", group->container.skippedChunks, sidecarName);
+    if (group->belongs == SaveExtensionContainer::LoadResult::SignatureMismatch)
         Msg("! Ignored stale save extensions in '%s'", sidecarName);
-    }
+    SaveExtensionContainer::ChunkList loadedExtensionChunks = std::move(group->container.chunks);
     // XMS: what a module brought stays with the lineage the .scop carries, whatever game saved it last
-    XmsSaves::ResolveLineage(std::span<const u8>(preparedSource.data, source_count), sidecarName,
-        preparedSource.extensions.present ? companionContents(preparedSource.extensions) : std::span<const u8>(),
-        extensionResult == SaveExtensionContainer::LoadResult::Valid, extensions.binding.saveId, loadedExtensionChunks);
+    XmsSaves::ResolveLineage({group->world.get(), group->world_size}, sidecarName, group->extension.bytes, belongs,
+        group->container.binding.saveId, loadedExtensionChunks);
 
     unload();
     reload(m_section);
@@ -877,12 +792,10 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     XmsGame::OnSnapshotLoaded(loadedExtensionChunks);
     SaveExtensionContainer::set_loaded_chunks(std::move(loadedExtensionChunks));
 
-    const u64 effectiveSaveId = metadata.protectedFormat ||
-            extensionResult != SaveExtensionContainer::LoadResult::Valid ?
-        metadata.saveId : extensions.binding.saveId;
-    load(source_data, source_count, file_name, effectiveSaveId,
-        preparedSource.custom.present, companionContents(preparedSource.custom),
-        preparedSource.customBackup.present, companionContents(preparedSource.customBackup));
+    const u64 effectiveSaveId =
+        group->protected_end || !belongs ? group->save_id : group->container.binding.saveId;
+    load(group->world.get(), static_cast<u32>(group->world_size), file_name, effectiveSaveId,
+        group->scripts.present(), group->scripts.bytes, group->last_scripts.present(), group->last_scripts.bytes);
 
     groups().on_after_game_load();
     XmsSaves::OnLoadFinished();

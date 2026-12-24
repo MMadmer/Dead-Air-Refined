@@ -96,11 +96,6 @@ SEEDS(save)
     std::string world = "The world of a save: ";
     for (u32 i = 0; i < 40; ++i)
         world += "one object and another, " + std::to_string(i * i) + "; ";
-    std::vector<u8> packed(rtc_csize(u32(world.size())));
-    packed.resize(rtc_compress(packed.data(), packed.size(), world.data(), world.size()));
-    CMemoryWriter file;
-    for (const u32 number : SavedWorld::header(u32(world.size())))
-        file.w_u32(number);
-    file.w(packed.data(), packed.size());
-    seeds.add(file);
+    const SavedWorld::File file = SavedWorld::pack({reinterpret_cast<const u8*>(world.data()), world.size()});
+    seeds.add(fuzz::Bytes(file));
 }

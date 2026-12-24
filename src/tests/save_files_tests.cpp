@@ -9,9 +9,11 @@
 #include "save_extension_container.h"
 #include "save_files.h"
 #include "save_transaction_marker.h"
+#include "saved_group.h"
 #include "saved_world.h"
 
 #include "check.h"
+#include "made_saves.h"
 
 #include <ctime>
 #include <filesystem>
@@ -52,28 +54,15 @@ Set make_set(const std::string& said, const u64 id, const bool scripts)
     std::string world = said;
     for (u32 i = 0; i < 50; ++i)
         world += " of the world, " + std::to_string(i);
-    xr_vector<u8> packed(rtc_csize(u32(world.size())));
-    packed.resize(rtc_compress(packed.data(), packed.size(), world.data(), world.size()));
-    const std::array<u32, 3> header = SavedWorld::header(u32(world.size()));
-    set.files[World] = xr_vector<u8>(sizeof(header) + packed.size());
-    std::memcpy(set.files[World]->data(), header.data(), sizeof(header));
-    std::memcpy(set.files[World]->data() + sizeof(header), packed.data(), packed.size());
+    set.files[World] = tests::pack_world(bytes(world));
     if (scripts)
         set.files[Scripts] = bytes(said + " of the scripts");
 
-    SaveExtensionContainer::Binding binding;
-    binding.saveId = id;
-    binding.sourceSize = u32(world.size());
-    binding.compressedSize = u32(packed.size());
-    binding.scop = SaveExtensionContainer::make_signature(*set.files[World]);
-    if (scripts)
-        binding.scoc = SaveExtensionContainer::make_signature(*set.files[Scripts]);
     SaveExtensionContainer::ChunkList chunks(1);
     chunks[0].type = SaveExtensionChunkIds::HelmetFilters;
     chunks[0].version = 1;
     chunks[0].payload = bytes(said + " of the extension");
-    set.files[Extension].emplace();
-    CHECK(SaveExtensionContainer::build(binding, chunks, *set.files[Extension]));
+    set.files[Extension] = tests::make_extension(id, *set.files[World], scripts ? &*set.files[Scripts] : nullptr, chunks);
     return set;
 }
 
@@ -361,15 +350,9 @@ TEST(save_files, a_folder_is_settled_whole)
 
 TEST(save_files, a_world_is_read_from_its_start)
 {
-    std::string world;
-    for (u32 i = 0; world.size() < 200'000; ++i)
-        world += std::format("{} {} ", i * i % 1013, i % 7 ? "a stone" : "an artefact");
-    std::vector<u8> packed(rtc_csize(u32(world.size())));
-    packed.resize(rtc_compress(packed.data(), packed.size(), world.data(), world.size()));
-    xr_vector<u8> save(SavedWorld::kHeaderSize + packed.size());
-    const std::array<u32, 3> header = SavedWorld::header(u32(world.size()));
-    std::memcpy(save.data(), header.data(), sizeof(header));
-    std::memcpy(save.data() + sizeof(header), packed.data(), packed.size());
+    tests::Random random{7};
+    const xr_vector<u8> world = tests::make_world(random, 900, 4'000).bytes;
+    const xr_vector<u8> save = tests::pack_world(world);
     CHECK(SavedWorld::whole(save));
 
     for (const size_t wanted : {size_t(1), size_t(100), size_t(5'000), size_t(70'000), world.size(), world.size() + 9})
@@ -377,10 +360,6 @@ TEST(save_files, a_world_is_read_from_its_start)
         std::vector<u8> start(wanted);
         const size_t whole = SavedWorld::unpack_start(save, start);
         CHECK(whole == std::min(wanted, world.size()) && !std::memcmp(start.data(), world.data(), whole), "%zu bytes: %zu", wanted, whole);
-        // As much of the file as is said to be enough is.
-        const std::span<const u8> some = std::span<const u8>(save).first(std::min(save.size(), SavedWorld::start_of_file(wanted)));
-        std::vector<u8> again(wanted);
-        CHECK(SavedWorld::unpack_start(some, again) == whole && again == start, "%zu bytes of %zu", wanted, some.size());
     }
     // A file that was cut gives nothing, or the bytes it holds whole.
     for (size_t size = 0; size < save.size(); size += 97)
@@ -401,13 +380,89 @@ TEST(save_files, a_world_is_read_from_its_start)
     add(u32(0x53343644));
     add(u32(1));
     add(u64(77));
+    const std::span<const u8> stream = std::span<const u8>(save).subspan(SavedWorld::kHeaderSize);
     add(u32(world.size()));
-    add(u32(packed.size()));
-    add(crc32(packed.data(), u32(packed.size())));
+    add(u32(stream.size()));
+    add(crc32(stream.data(), u32(stream.size())));
     SavedWorld::Packed read;
     CHECK(SavedWorld::open(guarded, read) && read.saveId == 77 && read.protectedEnd && read.size == world.size());
     std::vector<u8> unpacked(read.size);
     CHECK(SavedWorld::unpack(read, unpacked.data()) && !std::memcmp(unpacked.data(), world.data(), world.size()));
-    guarded[sizeof(header) + 1000] ^= 1;
+    guarded[SavedWorld::kHeaderSize + 1000] ^= 1;
     CHECK(!SavedWorld::open(guarded, read));
+}
+
+// What a list says of a save is read from the first part of its file, and is what the whole of it says.
+TEST(save_files, a_list_reads_the_start_alone)
+{
+    tests::Random random{11};
+    for (const u32 places : {0u, 200u, 90'000u})
+    {
+        const tests::MadeWorld made = tests::make_world(random, 1 + random.below(900), places);
+        const xr_vector<u8> save = tests::pack_world(made.bytes);
+        const auto same = [&](const std::optional<SavedWorld::Start>& start) {
+            return start && start->time == made.time && start->spawn == made.spawn &&
+                std::ranges::equal(start->actor, made.actor);
+        };
+        CHECK(same(SavedWorld::read_start(save)), "%u places", places);
+
+        // Of a file that was cut there is nothing or the truth, and what was changed is no reason to read past the end.
+        for (u32 i = 0; i < 60; ++i)
+        {
+            const size_t size = random.below(u32(save.size()));
+            const auto start = SavedWorld::read_start(std::span<const u8>(save).first(size));
+            CHECK(!start || same(start), "%u places, cut to %zu bytes", places, size);
+
+            xr_vector<u8> changed = made.bytes;
+            for (u32 byte = 0; byte < 4; ++byte)
+                changed[random.below(random.below(2) ? 200u : u32(changed.size())) % changed.size()] = u8(random.next());
+            (void)SavedWorld::read_start(tests::pack_world(changed));
+        }
+    }
+    CHECK(!SavedWorld::read_start({}));
+}
+
+// Whoever checks a save and whoever loads it get the files of one moment, and those of the last commit.
+TEST(save_files, a_load_gets_the_files_of_one_save)
+{
+    tests::start_file_system();
+    const std::string folder = FS.get_path("$game_saves$")->m_Path;
+    Platform::remove_folder(folder.c_str());
+    std::filesystem::create_directories(Platform::native_path(folder.c_str()));
+    const Names names(folder + "a load.scop");
+    const auto holds = [](const std::shared_ptr<const SavedGroups::Group>& group, const Set& set) {
+        return group && group->world && group->belongs == SaveExtensionContainer::LoadResult::Valid &&
+            group->container.binding.saveId == set.id && group->extension.bytes == *set.files[Extension] &&
+            group->scripts.present() == set.files[Scripts].has_value() &&
+            (!set.files[Scripts] || group->scripts.bytes == *set.files[Scripts]) &&
+            SavedWorld::holds(*set.files[World], {group->world.get(), group->world_size});
+    };
+
+    CHECK(!SavedGroups::get("a load") && !SavedGroups::take("a load") && !SavedGroups::get(""));
+    const Set first = make_set("the first", 1, true), second = make_set("the second, of other sizes", 2, false);
+    put_set(names, first);
+    SavedGroups::prepare("a load");
+    const auto group = SavedGroups::get("a load");
+    CHECK(holds(group, first) && SavedGroups::get("a load") == group);
+
+    put_drafts(names, second);
+    CHECK(!commit(names, {second.id, false}));
+    CHECK(holds(SavedGroups::get("a load"), second) && holds(SavedGroups::take("a load"), second));
+
+    // An extension of another save is told from one that is damaged.
+    put(names[Extension], *first.files[Extension]);
+    CHECK(SavedGroups::get("a load")->belongs == SaveExtensionContainer::LoadResult::SignatureMismatch);
+    put(names[Extension], xr_vector<u8>{0x53, 0x4F, 0x56, 0x31});
+    CHECK(SavedGroups::get("a load")->belongs == SaveExtensionContainer::LoadResult::Invalid);
+    xr_vector<u8> broken = *second.files[World];
+    broken.resize(broken.size() / 2);
+    put(names[World], broken);
+    const auto damaged = SavedGroups::get("a load");
+    CHECK(damaged && damaged->read == Read::Done && !damaged->world);
+
+    // The file of the older games counts when there is no other.
+    put(folder + "a load.sav", *first.files[World]);
+    CHECK(SavedGroups::find("a load").ends_with(".scop"));
+    CHECK(Platform::remove_file(names[World].c_str()));
+    CHECK(SavedGroups::take("a load")->world);
 }
