@@ -62,7 +62,7 @@ public:
     float effective_radius(float nearest_shape_radius);
     void net_Relcase(IGameObject* O) override;
     bool hears_farewells() override { return true; }
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
 
     float GetMaxPower() { return m_fMaxPower; }
     void SetMaxPower(float p) { m_fMaxPower = p; }

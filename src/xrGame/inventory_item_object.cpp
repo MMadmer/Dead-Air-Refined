@@ -92,10 +92,10 @@ void CInventoryItemObject::UpdateCL()
     CInventoryItem::UpdateCL();
 }
 
-void CInventoryItemObject::OnEvent(NET_Packet& P, u16 type)
+void CInventoryItemObject::OnEvent(const GameEvent& event)
 {
-    CPhysicItem::OnEvent(P, type);
-    CInventoryItem::OnEvent(P, type);
+    CPhysicItem::OnEvent(event);
+    CInventoryItem::OnEvent(event);
 }
 
 bool CInventoryItemObject::net_Spawn(CSE_Abstract* DC)

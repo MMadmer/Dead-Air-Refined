@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/PlayerCommand.cpp
+    player/PlayerCommand.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
@@ -1411,10 +1413,12 @@ target_sources(xrGame PRIVATE
     wrapper_abstract_inline.h
     frame_systems.cpp
     frame_systems.h
+    game_event.cpp
+    game_event.h
     xrGame.cpp
     xrgame_dll_detach.cpp
-    packet_queue.cpp
-    packet_queue.h
+    message_queue.cpp
+    message_queue.h
     script_retired.cpp
     xrServer.cpp
     xrServer_entities.cpp

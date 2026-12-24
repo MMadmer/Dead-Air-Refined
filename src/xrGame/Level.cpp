@@ -179,23 +179,23 @@ void CLevel::SetAmbientVolume(float volume)
         m_level_sound_manager->SetVolume(volume);
 }
 
-void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
+void CLevel::cl_Process_Event(const GameEvent& event)
 {
-    IGameObject* O = Objects.net_Find(dest);
+    IGameObject* O = Objects.net_Find(event.dest);
     if (!O)
     {
 #ifdef DEBUG
-        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", type, dest);
+        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", event.type, event.dest);
 #endif
         return;
     }
     CGameObject* GO = smart_cast<CGameObject*>(O);
     if (!GO)
     {
-        Msg("! ERROR: c_EVENT[%d] : non-game-object", dest);
+        Msg("! ERROR: c_EVENT[%d] : non-game-object", event.dest);
         return;
     }
-    GO->OnEvent(P, type);
+    GO->OnEvent(event);
 }
 
 void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }

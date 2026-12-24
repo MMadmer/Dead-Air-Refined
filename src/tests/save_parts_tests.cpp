@@ -1,0 +1,313 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The parts of a save (docs/dead-air/SAVE_COMPATIBILITY.md is the contract; the original game reads what .scop holds): each
+// is made of a known state, its bytes are the golden, and a part that is read is written the same.
+#include "xrGame/StdAfx.h"
+
+#include "GameTask.h"
+#include "ai_space.h"
+#include "alife_object_registry.h"
+#include "alife_registry_container.h"
+#include "alife_simulator_header.h"
+#include "alife_spawn_registry.h"
+#include "alife_time_manager.h"
+#include "da_ai_knowledge.h"
+#include "da_ai_profile.h"
+#include "save_extension_container.h"
+#include "save_extension_gameplay.h"
+#include "save_transaction_marker.h"
+#include "server_entity_wrapper.h"
+#include "xrServerEntities/object_factory.h"
+#include "xrServerEntities/xrServer_Objects_ALife_All.h"
+
+#include "check.h"
+
+#include <array>
+#include <bit>
+#include <format>
+#include <span>
+
+namespace
+{
+constexpr char settings[] = R"([script]
+current_server_entity_version = 9
+[story_ids]
+[spawn_story_ids]
+[alife]
+start_time = 09:30:15
+start_date = 01.05.2012
+time_factor = 10
+normal_time_factor = 12
+[box]
+$spawn = box
+class = O_INVBOX
+visual = a_box
+cform = skeleton
+[rounds]
+$spawn = rounds
+class = AMMO
+visual = some_rounds
+cost = 10
+inv_weight = 0.5
+box_size = 30
+)";
+
+void start()
+{
+    static const bool started = [] {
+        tests::make_evaluation_functions();
+        tests::start_file_system();
+        g_object_factory = xr_new<CObjectFactory>();
+        tests::set_settings(settings);
+        ai();
+        return true;
+    }();
+    (void)started;
+}
+
+std::string hex(std::span<const u8> bytes)
+{
+    std::string text;
+    for (const u8 byte : bytes)
+        text += std::format("{:02x}", byte);
+    return text;
+}
+
+// One line for a chunk: its id, its size and its bytes.
+std::string chunks(const CMemoryWriter& written)
+{
+    std::string text;
+    IReader file(written.pointer(), written.size());
+    while (!file.eof())
+    {
+        const u32 id = file.r_u32();
+        const u32 size = file.r_u32();
+        text += std::format("  chunk {:#06x}, {} bytes: {}\n", id, size, hex({static_cast<const u8*>(file.pointer()), size}));
+        file.advance(size);
+    }
+    return text;
+}
+
+template <typename Part>
+std::string saved(Part& part)
+{
+    CMemoryWriter file;
+    part.save(file);
+    return chunks(file);
+}
+
+template <typename Part>
+void load(Part& part, const CMemoryWriter& written)
+{
+    IReader file(written.pointer(), written.size());
+    part.load(file);
+}
+
+SRelation relation(int goodwill)
+{
+    SRelation made;
+    made.SetGoodwill(goodwill);
+    return made;
+}
+
+template <typename Registry>
+void add(CALifeRegistryContainer& container, u16 id, typename Registry::_data data)
+{
+    container.get<Registry>().add(id, data);
+}
+
+// (What it holds of the game's is let go of by the simulator alone, which is not here.)
+CALifeRegistryContainer& registries()
+{
+    CALifeRegistryContainer& made = *xr_new<CALifeRegistryContainer>();
+    add<CInfoPortionRegistry>(made, 0, {"first_info", "second_info"});
+    RELATION_DATA relations;
+    relations.personal[7] = relation(-1000);
+    relations.communities[2] = relation(500);
+    add<CRelationRegistry>(made, 0, relations);
+    GAME_NEWS_DATA news;
+    news.m_type = GAME_NEWS_DATA::eTalk;
+    news.news_caption = "a_caption";
+    news.news_text = "a_text";
+    news.texture_name = "a_texture";
+    news.receive_time = 0x1122334455667788;
+    add<CGameNewsRegistry>(made, 0, {news});
+    int character = 1;
+    made.get<CSpecificCharacterRegistry>().add("a_character", character);
+    add<CMapLocationRegistry>(made, 0, {});
+
+    SGameTaskKey task("a_task");
+    task.game_task = xr_new<CGameTask>();
+    CGameTask& t = *task.game_task;
+    t.m_ID = "a_task";
+    t.SetType_script(eTaskTypeAdditional);
+    t.m_Title = "a_title";
+    t.m_Description = "a_description";
+    t.m_icon_texture_name = "an_icon";
+    t.m_map_hint = "a_hint";
+    t.m_map_location = "a_spot";
+    t.m_map_object_id = 5;
+    t.m_priority = 6;
+    t.m_ReceiveTime = 1;
+    t.m_FinishTime = 2;
+    t.m_TimeToComplete = 3;
+    t.m_timer_finish = 4;
+    add<CGameTaskRegistry>(made, 0, {task});
+    g_active_task_id[eTaskTypeStoryline] = "an_active_task";
+
+    SStatSectionData statistics;
+    statistics.key = "a_section";
+    SStatDetailBData detail;
+    detail.key = "a_detail";
+    detail.int_count = 3;
+    detail.int_points = 30;
+    detail.str_value = "a_value";
+    statistics.data = {detail};
+    add<CActorStatisticRegistry>(made, 0, {statistics});
+    return made;
+}
+
+template <typename Entity>
+Entity& object(const char* section, u16 id)
+{
+    Entity& made = *smart_cast<Entity*>(F_entity_Create(section));
+    made.ID = id;
+    made.set_name_replace(std::format("object_{}", id).c_str());
+    made.o_Position.set(1.f, 2.f, 3.f);
+    made.m_tGraphID = 4;
+    made.m_tNodeID = 5;
+    made.m_story_id = 6;
+    return made;
+}
+
+SaveExtensionContainer::Chunk chunk(u32 type, u16 version, u16 flags, std::initializer_list<u8> payload)
+{
+    SaveExtensionContainer::Chunk made;
+    made.type = type;
+    made.version = version;
+    made.flags = flags;
+    made.payload.assign(payload.begin(), payload.end());
+    return made;
+}
+} // namespace
+
+TEST(save_parts, what_the_world_is_written_as)
+{
+    start();
+    CALifeSimulatorHeader header("alife");
+    CALifeTimeManager time("alife");
+    CALifeRegistryContainer& made = registries();
+    CMemoryWriter written;
+    made.save(written);
+
+    std::string text = "header\n" + saved(header) + "time\n" + saved(time) + "registries\n" + chunks(written) + "nothing in the registries\n";
+    CALifeRegistryContainer& empty = *xr_new<CALifeRegistryContainer>();
+    g_active_task_id[eTaskTypeStoryline] = nullptr;
+    text += saved(empty);
+
+    // A box with rounds in it, more rounds on the ground and those that are not to be saved.
+    CALifeObjectRegistry& objects = *xr_new<CALifeObjectRegistry>("alife");
+    auto& box = object<CSE_ALifeInventoryBox>("box", 300);
+    auto& inside = object<CSE_ALifeItemAmmo>("rounds", 2);
+    auto& outside = object<CSE_ALifeItemAmmo>("rounds", 9);
+    auto& unsaved = object<CSE_ALifeItemAmmo>("rounds", 4);
+    inside.ID_Parent = box.ID;
+    box.children.push_back(inside.ID);
+    unsaved.m_flags.set(CSE_ALifeObject::flCanSave, FALSE);
+    for (CSE_ALifeDynamicObject* each : {static_cast<CSE_ALifeDynamicObject*>(&box), static_cast<CSE_ALifeDynamicObject*>(&inside),
+             static_cast<CSE_ALifeDynamicObject*>(&outside), static_cast<CSE_ALifeDynamicObject*>(&unsaved)})
+        objects.add(each);
+    CMemoryWriter world;
+    objects.save(world);
+    text += "objects\n" + chunks(world);
+
+    CSE_Abstract* entity = &outside;
+    CMemoryWriter single;
+    CServerEntityWrapper& wrapper = *xr_new<CServerEntityWrapper>(entity);
+    text += "one entity\n" + saved(wrapper);
+
+    // No spawn file is read: the name and the GUID are empty, and no spawn has news.
+    static CALifeSpawnRegistry spawns("alife");
+    text += "spawns\n" + saved(spawns);
+    tests::golden("save_parts/world.txt", text);
+
+    CALifeObjectRegistry& read = *xr_new<CALifeObjectRegistry>("alife");
+    load(read, world);
+    CHECK(read.objects().size() == 3, "%zu objects read", read.objects().size());
+    CHECK(read.object(inside.ID, true) && read.object(inside.ID, true)->ID_Parent == box.ID, "what is in the box stays in it");
+}
+
+TEST(save_parts, a_part_read_is_written_the_same)
+{
+    start();
+    CALifeTimeManager time("alife"), time_read("alife");
+    time.change_game_time(3600 * 1000);
+    CMemoryWriter written;
+    time.save(written);
+    load(time_read, written);
+    CHECK(saved(time_read) == saved(time), "the time of the world");
+}
+
+TEST(save_parts, the_extension_file)
+{
+    using namespace SaveExtensionContainer;
+    std::string text;
+    for (const u32 id : SaveExtensionChunkIds::registered)
+    {
+        text += std::format("chunk {:#010x} ", id);
+        for (const u8 letter : std::bit_cast<std::array<u8, 4>>(id))
+            text += letter > ' ' && letter < 0x7f ? char(letter) : '.';
+        text += '\n';
+    }
+
+    Binding binding;
+    binding.saveId = 0x1122334455667788;
+    binding.sourceSize = 1000;
+    binding.compressedSize = 500;
+    const u8 scop[] = {1, 2, 3}, scoc[] = {4, 5};
+    binding.scop = make_signature(scop);
+    binding.scoc = make_signature(scoc);
+    ChunkList list;
+    list.push_back(chunk(SaveExtensionChunkIds::ActorAdrenaline, 1, 0, {1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0x80, 0x3f}));
+    list.push_back(chunk(0x584D0001, 1, 0, {'a', 'b', 'c'}));
+    list.push_back(chunk(0x12345678, 7, 0, {}));
+    xr_vector<u8> bytes;
+    CHECK(build(binding, list, bytes), "a sound list of chunks is a file");
+    text += std::format("file, {} bytes: {}\n", bytes.size(), hex(bytes));
+
+    xr_vector<u8> marker;
+    SaveTransactionMarker::build({binding.saveId, SaveTransactionMarker::customDataExpected | SaveTransactionMarker::previousMainPresent}, marker);
+    text += std::format("marker, {} bytes: {}\n", marker.size(), hex(marker));
+    tests::golden("save_parts/extension.txt", text);
+
+    Container read;
+    CHECK(load(bytes, binding.scop, binding.scoc, read) == LoadResult::Valid, "the file is read");
+    CHECK(read.chunks.size() == 3 && read.binding.saveId == binding.saveId && read.binding.sourceSize == 1000, "%zu chunks", read.chunks.size());
+    xr_vector<u8> again;
+    CHECK(build(read.binding, read.chunks, again) && again == bytes, "what is read is written the same, the chunks nobody knows among it");
+    CHECK(load(bytes, binding.scoc, binding.scoc, read) == LoadResult::SignatureMismatch, "the file of another save is refused");
+
+    // A file that was cut is refused; of one that was changed no chunk is taken for a sound one.
+    for (size_t size = 0; size < bytes.size(); ++size)
+        CHECK(load(std::span(bytes).first(size), binding.scop, binding.scoc, read) == LoadResult::Invalid, "cut to %zu bytes", size);
+    for (size_t at = 0; at < bytes.size(); ++at)
+    {
+        xr_vector<u8> changed = bytes;
+        changed[at] ^= 0x10;
+        CHECK(load(changed, binding.scop, binding.scoc, read) != LoadResult::Valid || read.skippedChunks, "byte %zu changed", at);
+    }
+}
+
+// The records of the NPCs are written of living ones; what is read of them has one size.
+TEST(save_parts, the_records_of_the_npcs_have_one_size)
+{
+    const auto payload_of = [](size_t size, u8 fill) {
+        xr_vector<u8> payload(4 + size, fill);
+        payload[0] = 1, payload[1] = payload[2] = payload[3] = 0;
+        return payload;
+    };
+    CHECK(DaAi::Know::stage(payload_of(32, 1)) && !DaAi::Know::stage(payload_of(31, 1)) && !DaAi::Know::stage(payload_of(33, 1)), "a belief is 32 bytes");
+    CHECK(DaAi::Traits::stage(payload_of(7, 1)) && !DaAi::Traits::stage(payload_of(6, 1)) && !DaAi::Traits::stage(payload_of(8, 1)), "a trait is 7 bytes");
+    SaveExtensionGameplay::clear_state();
+}

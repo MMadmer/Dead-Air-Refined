@@ -111,6 +111,20 @@ all others.
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
 
+### What happens to an object
+
+An object of the level has two sides: the entity of the server, which the offline life and the save know, and the object
+itself. What happens to it is a `GameEvent` (`src/xrGame/game_event.h`): a type, whom it happens to and a payload of its
+own for each type. `Level().Post` changes the entity at once (`xrServer::Apply`: who holds what, who is dead, money) and
+leaves what the object has to hear for the next round of messages, where `CGameObject::OnEvent` gets it, in the order it
+was said. What the server refuses, no object hears.
+
+- **From the parallel run of the creatures** (`WorkQueue`, a key a creature) an event waits until all of them are done
+  and is applied then, in the order of the creatures and not of the threads: one thread changes the server's side.
+- **Packets stay where bytes are the contract**: the `STATE` and `UPDATE` of the server's entities with their Lua
+  overrides, spawns, the client data of a save, the change of a level that scripts read, and whatever a script sends.
+  An `M_EVENT` of a script is read into the same event at the door (`GameEvent::Read`).
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -134,6 +148,12 @@ library's `rand` is used by nothing.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
 - `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
+
+**The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
+shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
+aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
+bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the

@@ -1,0 +1,17 @@
+
+== textures
+ui\icon: described false bump -1 '' named false parallax false detail -1 '' scale 1 on colour true on bump false material -
+wall\brick: described true bump 1 'wall\brick_bump' named true parallax true detail 1 'detail\brick' scale 24 on colour true on bump true material 2.25
+wall\plain: described true bump 0 '' named false parallax false detail 0 '' scale 1 on colour true on bump false material 1.5
+
+== sounds
+doors\creak: from 2 to 40 volume 0.75 heard 12 types 'world_object, item_using' copyrighted true instead 'doors\creak_free'
+
+== models
+things\crate: userdata '[logic]\ncfg = crate.ltx'
+  surface 'wood\crate' 'models\model'
+  surface '' ''
+  bone link 'box' mass 12.5 material 'objects\wood'
+  bone lid '' mass - material ''
+  motion idle speed 1.5 flags +0x40 -0x2
+  motion open speed - flags +0x6 -0x0

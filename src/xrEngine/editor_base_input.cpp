@@ -305,7 +305,7 @@ void ide::IR_OnMouseWheel(float x, float y)
     io.AddMouseWheelEvent(x, y);
 }
 
-void ide::IR_OnMouseMove(int /*x*/, int /*y*/)
+void ide::IR_OnMouseMove(float /*x*/, float /*y*/)
 {
     // x and y are relative to previous mouse position
     // ImGui accepts absolute coordinates (that are relative to window or monitor)

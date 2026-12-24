@@ -37,7 +37,7 @@ public:
     void OnH_B_Chield() override;
     void OnH_A_Chield() override;
     void UpdateCL() override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override; // export to server

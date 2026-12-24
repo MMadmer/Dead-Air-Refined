@@ -7,7 +7,7 @@
 --
 -- Usage from a test:
 --   local mock = dofile("mock_engine.lua")
---   mock.setup({ scripts_dir = ..., config_dir = ..., modules = { {id="mod_a", root=...}, ... } })
+--   mock.setup({ scripts_dir = ..., config_dir = ..., modules = { {id="mod_a", root=..., files={name=true}}, ... } })
 --   mock.first_update()      -- runs xms_nq.on_game_start + actor_on_first_update
 --   mock.tick(ms)            -- advances real time and sends actor_on_update
 --   mock.rebuild()           -- new "Lua state": drops script tables/registries/callbacks
@@ -1227,7 +1227,11 @@ function getFS() return fs_obj end
 
 -- Recursive listing through `dir /s /b`; returns paths relative to `dir` with backslashes.
 -- The first output line is the normalised absolute directory (`cd`), used to cut the prefix.
+-- A folder is listed once: a test changes a module's files through mock.overrides and mock.deleted, never on the disk.
+local listed = {}
 function mock.dir_files(dir, mask)
+	local known = listed[dir .. "|" .. mask]
+	if (known) then return { unpack(known) } end
 	local out = {}
 	local p = io.popen('cd /d "' .. dir .. '" 2>nul && cd && dir /s /b /a-d "' .. mask .. '" 2>nul')
 	if not (p) then return out end
@@ -1244,6 +1248,7 @@ function mock.dir_files(dir, mask)
 	end
 	p:close()
 	table.sort(out)
+	listed[dir .. "|" .. mask] = { unpack(out) }
 	return out
 end
 
@@ -1338,7 +1343,7 @@ local function build_xms()
 			local files = mock.dir_files(m.root, mask or "*.nqasset")
 			local out = {}
 			for _, f in ipairs(files) do
-				if not (mock.deleted[id .. "/" .. f]) then out[#out + 1] = f end
+				if not (mock.deleted[id .. "/" .. f] or m.files and not m.files[f]) then out[#out + 1] = f end
 			end
 			-- an override is a file like any other: it answers to the mask too
 			local want_ext = string.match(mask or "*.nqasset", "%.([%w_]+)$")

@@ -37,7 +37,7 @@ public:
     virtual void OnH_B_Chield();
     virtual void OnH_A_Chield();
     virtual void UpdateCL();
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
     virtual void net_Export(NET_Packet& P); // export to server

@@ -1578,7 +1578,7 @@ Rules and limits:
 - Visibility affects the first-person model only. The world model is untouched, which
   matches the reference implementation.
 - Bones are returned to the model default when the weapon leaves the player's hands,
-  so a weapon that shares its `hud_section` with another one never inherits its state.
+  so a weapon that shares its HUD section with another one never inherits its state.
 
 ## Weapon misfire ceiling
 
@@ -4182,8 +4182,11 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
-keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
+the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
+steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
 **Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be
@@ -4673,8 +4676,14 @@ reads is no day: such a screen is never shown, and the log names what it could n
 - A `music` list, `playlists`, `none` or `video` of the chosen screen is honoured unless a module holds the music
   with `only`.
 - `only` with no tracks for the surface is silence.
+- A loading screen nobody has music for leaves the menu's music playing until the level is there; `none`, `video` and
+  `only` with no tracks are silence.
 - A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
   only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
+
+One list of music plays at a time. A surface that asks for the list that plays already lets it go on; another list takes
+over by a short crossfade. A track of a list begins at the moment the one before it ends, and a track that repeats has no
+seam, so a pause between them is silence in the file.
 
 **Order across runs.** Every list of music - a surface's, a screen's own, a playlist on the radio - plays its tracks
 as the player hears them across runs of the game: shuffled, no track plays again before every other track of the

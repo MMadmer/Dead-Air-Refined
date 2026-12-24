@@ -53,6 +53,9 @@ renderers before 1.7.0 removed them.
   the atlas clears and the batches' lighting - the sun cascades' way. A list takes four faces at least: each costs its
   execution (measured on DirectX 11). The translucent casters (`-tsh`) lock the shared
   vertex stream: with them the faces go one by one.
+- **A face collects all its casters in one build** (`build_subspace()`), whichever thread does it. Statics gathered in a task
+  and dynamics in the flush gave a face, once several lamps were queued, a wrong set of casters now and then: shadows blinked
+  for seconds at rest and danced over the rooms while the player walked.
 - Gone with it: the shadow casters' occlusion tests (`light::svis`, one query and one extra draw per face per frame
   - a query cannot be issued in a deferred list, and the lamp shadow cache keeps the faces' statics instead) and the light list they needed (`Lights_LastFrame`). The cache's copy quad has vertices
   of its own: the shared dynamic stream cannot be locked from a worker.

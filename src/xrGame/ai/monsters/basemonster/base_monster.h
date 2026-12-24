@@ -119,7 +119,7 @@ public:
     bool useful(const CItemManager* manager, const CGameObject* object) const override;
     float evaluate(const CItemManager* manager, const CGameObject* object) const override;
 
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
     void PHUnFreeze() override { return inherited::PHUnFreeze(); }

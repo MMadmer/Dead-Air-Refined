@@ -1,4 +1,4 @@
-"""Summarise the stand runs of the human NPC AI into the verdict table of docs/dead-air/ai/PLAN.md 7.5.
+"""Summarise the stand runs of the human NPC AI into the verdict table of docs/dead-air/NPC_AI.md, "Measured results".
 
 Reads the log of every run given (a run folder of tools/qa/Run-WaterQa.ps1 with its log.txt, or a log file): the
 engine's counter lines "[ai] t=<s> dt=<s> frames=<n> key=value ..." and "[ai] c=<community> key=value ..." (printed

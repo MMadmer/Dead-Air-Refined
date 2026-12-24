@@ -285,6 +285,7 @@ bool CWeaponStatMgun::attach_Actor(CGameObject* actor)
     inheritedHolder::attach_Actor(actor);
     SetBoneCallbacks();
     FireEnd();
+    m_trigger = false;
     return true;
 }
 
