@@ -14,8 +14,11 @@ namespace particles
 // What the simulation asks of the world around it, answered from any thread.
 struct World
 {
-    // The wind at a place, m/s, as far as it reaches it.
+    // The weather's wind at a place, m/s, as far as it reaches it.
     void (*wind)(const Fvector& at, Fvector& velocity);
+    // What a blast, a rotor or an anomaly moves the air there by, m/s; and whether any does within a radius.
+    void (*stir)(const Fvector& at, Fvector& velocity);
+    bool (*stirred)(const Fvector& at, float radius);
     // The first surface on a way: how far it is, and its normal.
     bool (*ray)(const Fvector& from, const Fvector& way, float length, bool objects, float& range, Fvector& normal);
 };
@@ -122,7 +125,11 @@ public:
     u32 room() const { return m_behaviour->max_particles - u32(m_particles.size()); }
     void add(const Particle& particle);
     void kill(u32 index);
+    // The wind they all drift in, m/s.
     Vector wind(const Step& step);
+    // Whether something stirs the air among them, and then what of it moves each is asked of the world.
+    bool stirred(const Step& step) const;
+    float wind_share() const { return m_behaviour->wind_share; }
 };
 
 // A look on the way from one step to the next; `frames` is the length of the flipbook.

@@ -1,6 +1,7 @@
 #pragma once
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
+#include "UIMapSpots.h"
 
 class CUIGlobalMapSpot;
 class CUIMapWnd;
@@ -96,7 +97,6 @@ public:
     float CalcOpenRect(const Fvector2& center_point, Frect& map_desired_rect, float tgt_zoom);
 
     void ClipByVisRect();
-    void Update() override;
     void Initialize();
 
     pcstr GetDebugType() override { return "CUIGlobalMap"; }
@@ -111,6 +111,7 @@ class CUILevelMap final : public CUICustomMap
 
     CUIMapWnd* m_mapWnd;
     Frect m_GlobalRect; // virtual map size (meters)
+    MapSpotsView m_spots{*this, MapSpotsView::Kind::LevelMap};
     CUILevelMap(const CUILevelMap& obj) = delete;
     CUILevelMap& operator=(const CUILevelMap& obj) = delete;
 public:
@@ -138,6 +139,8 @@ protected:
 class CUIMiniMap final : public CUICustomMap
 {
     using inherited = CUICustomMap;
+
+    MapSpotsView m_spots{*this, MapSpotsView::Kind::MiniMap};
 
 public:
     CUIMiniMap();

@@ -128,7 +128,7 @@ public:
     void net_Destroy() override;
     bool renderable_ShadowGenerate() override { return FALSE; }
     bool renderable_ShadowReceive() override { return FALSE; }
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
     void shedule_Update(u32 DT) override;
     void UpdateCL() override;
 

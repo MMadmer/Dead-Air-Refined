@@ -35,6 +35,7 @@ struct Reed
 {
     FHierrarhyVisual* parent{};
     dxRender_Visual* flod{};
+    u32 next_test{}; // the frame of its next occlusion test
 };
 
 struct State
@@ -145,6 +146,7 @@ void set_detached(bool detach, bool reload)
             children.push_back(r.flod);
     }
     s.detached = detach;
+    RImplementation.Statics.outdate();
     da_grass_set_reed_beds(detach ? xr_vector<DaReedBed>(s.beds) : xr_vector<DaReedBed>(), reload, s.emerge);
 }
 } // namespace
@@ -249,7 +251,7 @@ void da_reeds_frame(R_dsgraph_structure& dsgraph)
     const float cut_in = blades ? 0.85f * R : 0.f, cut_out = blades ? R : 0.f;
     const Fvector& cam = Device.vCameraPosition;
     const float span = r_ssaVEG_DISCARD * 3.f;
-    for (const Reed& r : s.reeds)
+    for (Reed& r : s.reeds)
     {
         FLOD* L = static_cast<FLOD*>(r.flod);
         const Fvector& c = L->vis.sphere.P;
@@ -257,7 +259,7 @@ void da_reeds_frame(R_dsgraph_structure& dsgraph)
         if (d2 < cut_in * cut_in || !RImplementation.ViewBase.testSphere_dirty(c, L->vis.sphere.R))
             continue;
         const float ssa = L->vis.sphere.R / d2 * L->lod_factor;
-        if (ssa < r_ssaVEG_DISCARD || !RImplementation.HOM.visible(L->vis))
+        if (ssa < r_ssaVEG_DISCARD || !RImplementation.HOM.visible(L->vis.box, r.next_test))
             continue;
         float alpha = cut_out > cut_in ? clampr((_sqrt(d2) - cut_in) / (cut_out - cut_in), 0.f, 1.f) : 1.f;
         // The stock fade into the discard threshold (r__dsgraph_render_lods.cpp), which the encoded measure below

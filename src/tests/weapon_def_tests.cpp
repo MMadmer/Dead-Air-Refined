@@ -346,3 +346,62 @@ TEST(weapon_def, a_table_in_use_reads_its_sections_again)
     CHECK(scope == &def_of<ScopeDef>("test_scope_reread"));
     CHECK_NEAR(scope->zoom, 20.f, 1e-6f);
 }
+
+// The weapons Dead Air shipped against their keys, and what each upgrade adds to a weapon.
+TEST(weapon_def, the_weapons_of_the_original_game_are_read)
+{
+    if (!tests::mount_game(true))
+        return;
+    string_path file;
+    const CInifile ini(FS.update_path(file, "$game_config$", "system.ltx"));
+    const CInifile* const before = pSettings;
+    pSettings = &ini;
+
+    u32 weapons = 0, upgrades = 0;
+    for (const CInifile::Sect* section : ini.sections())
+    {
+        const pcstr name = section->Name.c_str();
+        if (ini.line_exist(name, "upgrades") && ini.line_exist(name, "ammo_class"))
+        {
+            ++weapons;
+            const WeaponDef& def = def_of<WeaponDef>(name);
+            const float rate = ini.r_float(name, "rpm");
+            CHECK(def.stats.interval == (rate > 0.f ? 60.f / rate : flt_max), "%s", name);
+            CHECK(def.stats.magazine == ini.r_s32(name, "ammo_mag_size"), "%s", name);
+            CHECK(def.stats.bullet_speed == ini.r_float(name, "bullet_speed"), "%s", name);
+            CHECK(def.stats.hit_impulse == ini.r_float(name, "hit_impulse"), "%s", name);
+            CHECK(def.stats.dispersion == deg2rad(ini.r_float(name, "fire_dispersion_base")), "%s", name);
+            CHECK(int(def.fit.ammo.size()) == _GetItemCount(ini.r_string(name, "ammo_class")), "%s", name);
+            for (const shared_str& ammo : def.fit.ammo)
+            {
+                const AmmoDef& round = def_of<AmmoDef>(ammo);
+                CHECK(!ini.section_exist(ammo) ||
+                    (round.box_size == ini.r_s32(ammo.c_str(), "box_size") &&
+                        round.round.param_s.buckShot == ini.r_s32(ammo.c_str(), "buck_shot")), "%s", ammo.c_str());
+            }
+        }
+
+        if (ini.line_exist(name, "scheme_index") && ini.line_exist(name, "section"))
+        {
+            const pcstr changes = ini.r_string(name, "section");
+            if (!ini.section_exist(changes))
+                continue;
+            ++upgrades;
+            combat::WeaponStats stats;
+            stats.interval = stats.burst_interval = stats.actor_interval = 0.1f;
+            def_of<WeaponUpgradeDef>(changes).stats().apply(stats);
+            const auto added = [&](pcstr key) {
+                const pcstr text = ini.read_if_exists<pcstr>(changes, key, "");
+                return *text ? float(atof(text)) : 0.f;
+            };
+            CHECK(stats.magazine == int(added("ammo_mag_size")), "%s", changes);
+            CHECK_NEAR(stats.hit_impulse, added("hit_impulse"), 1e-4f, "%s", changes);
+            CHECK_NEAR(stats.bullet_speed, 1000.f + added("bullet_speed"), 1e-2f, "%s", changes);
+            CHECK_NEAR(stats.dispersion, deg2rad(added("fire_dispersion_base")), 1e-6f, "%s", changes);
+            CHECK_NEAR(stats.wear, added("condition_shot_dec"), 1e-7f, "%s", changes);
+            CHECK_NEAR(60.f / stats.interval, 600.f + added("rpm"), 1e-1f, "%s", changes);
+        }
+    }
+    pSettings = before;
+    CHECK(weapons > 0 && upgrades > 0, "%u weapons, %u upgrades", weapons, upgrades);
+}

@@ -272,12 +272,11 @@ bool CWeaponKnife::Action(u16 cmd, u32 flags)
     return false;
 }
 
-bool CWeaponKnife::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CWeaponKnife::Brief() const
 {
-    info.clear();
-    info.name = m_def->name_short();
-    info.icon._set(cNameSect());
-    return true;
+    ItemBrief brief;
+    brief.icon = cNameSect();
+    return brief;
 }
 
 #ifdef DEBUG

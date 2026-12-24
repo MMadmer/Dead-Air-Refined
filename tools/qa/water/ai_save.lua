@@ -1,4 +1,4 @@
--- R4a / R4b ai-save (docs\dead-air\ai\PLAN.md 7.3): the wall, suppression and search, then the beliefs across a save.
+-- R4a / R4b ai-save: the wall, suppression and search, then the beliefs across a save.
 -- R4a (default): at t=0 the level's own creatures within 300 m go offline for the run (again every 0.5 s for whatever
 -- walks in). An invulnerable hostile loner T stands 25 m in front of bandit squad D (3) and a merc pair D2
 -- (merc_sim_squad_advanced cut to two: mercs are neutral to bandits, hostile to loners, and their radios vary), all in

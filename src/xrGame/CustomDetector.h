@@ -5,10 +5,10 @@
 #include "CustomZone.h"
 #include "Artefact.h"
 #include "ai_sounds.h"
+#include "light_fixture.h"
 
 class CCustomZone;
 class CInventoryOwner;
-class CLAItem;
 
 struct ITEM_TYPE
 {
@@ -176,19 +176,8 @@ protected:
     float m_fDecayRate; //Alundaio
     CAfList m_artefacts;
 
-    ref_light m_light;
-    CLAItem* m_light_anim;
-    u16 m_light_bone;
-    shared_str m_light_bone_name;
-    shared_str m_light_texture;
-    float m_light_range;
-    float m_light_brightness;
-    float m_light_angle;
+    LightFixture m_light;
     bool m_light_enabled;
-    bool m_light_volumetric;
-    bool m_light_shadow;
-    bool m_light_spot;
-    Fcolor m_light_color;
 
     bool m_particles_enabled;
     bool m_hud_particles_enabled;
@@ -208,6 +197,5 @@ protected:
     bool feel_touch_contact(IGameObject* O) override;
 
 public:
-    CZoneList();
     ~CZoneList() override;
-}; // class CZoneList
+};

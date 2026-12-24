@@ -9,9 +9,9 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "PHDestroyable.h"
 #include "Explosive.h"
+#include "light_fixture.h"
 
 class CScriptGameObject;
-class CLAItem;
 class CHelicopterMovManager;
 class CHelicopter;
 
@@ -176,6 +176,8 @@ public:
     u32 m_time_between_rocket_attack;
     bool m_syncronize_rocket;
     float m_barrel_dir_tolerance;
+    // Turned further than this from the way, it slows down.
+    float m_magic_angle;
     HUD_SOUND_ITEM m_sndShotRocket;
 
     // Where the rockets hang: the left one and the right one.
@@ -207,7 +209,6 @@ public:
     void UpdateWeapons();
 
     bool m_flame_started;
-    bool m_light_started;
     bool m_ready_explode;
     bool m_exploded;
     bool m_dead;
@@ -227,11 +228,8 @@ protected:
     // sound, light, particles...
     ref_sound m_engineSound;
     ref_sound m_brokenSound;
-    ref_light m_light_render;
-    CLAItem* m_lanim;
-    u16 m_light_bone, m_smoke_bone;
-    float m_light_range, m_light_brightness;
-    Fcolor m_light_color;
+    LightFixture m_searchlight;
+    u16 m_smoke_bone;
     shared_str m_smoke_particle;
     CParticlesObject* m_pParticle;
     Fmatrix m_particleXFORM;
@@ -245,6 +243,7 @@ protected:
 public:
     void DieHelicopter();
     void TurnLighting(bool bOn);
+    bool LightStarted() const { return m_searchlight.burns(); }
     void TurnEngineSound(bool bOn);
 
 protected:
@@ -264,6 +263,12 @@ protected:
     bool m_stepped{};
 
     void UpdateState();
+
+    // The air under the rotor: its radius, the height over the ground and when that was measured.
+    float m_rotor_radius{};
+    float m_rotor_height{};
+    float m_rotor_stamp{-1.f};
+    void UpdateRotorWash();
 
 public:
     void ExplodeHelicopter();
@@ -300,7 +305,7 @@ public:
 
     bool renderable_ShadowGenerate() override { return FALSE; }
     bool renderable_ShadowReceive() override { return TRUE; }
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void UpdateCL() override;
     void shedule_Update(u32 time_delta) override;
     void MoveStep();

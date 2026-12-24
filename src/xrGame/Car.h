@@ -110,7 +110,9 @@ protected:
     };
 
 public:
-    bool rsp, lsp, fwp, bkp, brp;
+    // The pedals that are down: forward, back, the hand brake.
+    bool fwp{}, bkp{}, brp{};
+    float m_wheel{}; // the steering wheel, -1..1 to the right
     Fmatrix m_root_transform;
     Fvector m_exit_position;
 
@@ -401,7 +403,7 @@ private:
     xr_map<u16, SDoor> m_doors;
     xr_vector<SDoor*> m_doors_update;
     xr_vector<Fvector> m_gear_ratious;
-    xr_vector<Fmatrix> m_sits_transforms; // m_sits_transforms[0] - driver_place
+    Fmatrix m_driver_place;
     float m_current_gear_ratio;
 
     /////////////////////////////////////////////////////////////
@@ -470,14 +472,10 @@ private:
     void TransmissionUp();
     void TransmissionDown();
     IC size_t CurrentTransmission() { return m_current_transmission_num; }
-    void PressRight();
-    void PressLeft();
     void PressForward();
     void PressBack();
     void PressBreaks();
 
-    void ReleaseRight();
-    void ReleaseLeft();
     void ReleaseForward();
     void ReleaseBack();
     void ReleaseBreaks();
@@ -551,6 +549,8 @@ public:
     bool allowWeapon() const override { return true; };
     bool HUDView() const override;
     Fvector ExitPosition() override { return m_exit_position; }
+    // Where he gets out who did not choose a door.
+    void FindExit();
     Fvector ExitVelocity() override;
     void GetVelocity(Fvector& vel) { m_pPhysicsShell->get_LinearVel(vel); }
     void cam_Update(float dt, float fov) override;
@@ -575,7 +575,7 @@ public:
     void UpdateEx(float fov) override; // called by owner
 
     void shedule_Update(u32 dt) override;
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Drawn() override;
     bool bfAssignMovement(CScriptEntityAction* tpEntityAction) override;
     bool bfAssignObject(CScriptEntityAction* tpEntityAction) override;
 
@@ -586,24 +586,12 @@ public:
     bool hears_farewells() override { return true; }
 
     // Input
-    void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    void GamepadTurn(const ControllerAxisState& stick);
-    CGamepadLook m_gamepad_look;
+    void Control(const ControlIntent& intent) override;
+    EKeyContext KeyContext() const override;
+    // The pedals, the wheel and the gears, for whoever drives.
+    void Operate(const ControlIntent& intent);
 
-    void OnMouseMove(int x, int y) override;
-
-    void OnKeyboardPress(int dik) override;
-    void OnKeyboardRelease(int dik) override;
-    void OnKeyboardHold(int dik) override;
-
-    void OnControllerPress(int cmd, const ControllerAxisState& state) override;
-    void OnControllerHold(int cmd, const ControllerAxisState& state) override;
-    void OnControllerRelease(int cmd, const ControllerAxisState& state) override;
-
-    void OnControllerAttitudeChange(Fvector change) override;
-
-    virtual void vfProcessInputKey(int iCommand, bool bPressed);
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void OnAfterExplosion() override;
     void OnBeforeExplosion() override;
     combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }
@@ -626,7 +614,7 @@ public:
     void HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/) override{};
     u16 Initiator() override;
     // HUD
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
+    void OnHUDDraw(SceneParts& hands) override;
 
     CCameraBase* Camera() override { return active_camera; }
     void SetExplodeTime(u32 et);

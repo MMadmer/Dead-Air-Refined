@@ -4,7 +4,6 @@
 //////////////////////////////////////////////////////
 
 #pragma once
-#include "InfoPortionDefs.h"
 #include "pda_space.h"
 #include "attachment_owner.h"
 #include "xrScriptEngine/script_space_forward.hpp"
@@ -22,6 +21,7 @@ class CGameObject;
 class CEntityAlive;
 class CCustomZone;
 class CInfoPortionWrapper;
+class KnownInfos;
 class NET_Packet;
 class CCharacterInfo;
 class CSpecificCharacter;
@@ -49,7 +49,7 @@ public:
     virtual void Load(LPCSTR section);
     virtual void reinit();
     virtual void reload(LPCSTR section);
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     // serialization
     virtual void save(NET_Packet& output_packet);
@@ -127,12 +127,15 @@ public:
     //передать/удалить информацию через сервер
     virtual void TransferInfo(shared_str info_id, bool add_info) const;
     //есть ли информация у персонажа
-    virtual bool HasInfo(shared_str info_id) const;
-	virtual bool GetInfo(shared_str info_id, INFO_DATA&) const;
+    bool HasInfo(const shared_str& info_id) const;
+    bool HasInfo(pcstr info_id) const;
 
 #ifdef DEBUG
     void DumpInfo() const;
 #endif
+
+    // Null until the first one comes.
+    const KnownInfos* GetKnownInfos() const;
 
     CInfoPortionWrapper* m_known_info_registry;
 
@@ -196,7 +199,7 @@ protected:
     xr_string m_game_name;
 
 public:
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
     void OnItemTake(CInventoryItem* inventory_item) override;
 
     void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;

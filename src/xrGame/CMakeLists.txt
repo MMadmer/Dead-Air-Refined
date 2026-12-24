@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/PlayerCommand.cpp
+    player/PlayerCommand.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
@@ -474,6 +476,18 @@ target_sources(xrGame PRIVATE
     HairsZone_script.cpp
     HangingLamp.cpp
     HangingLamp.h
+    light_fixture.cpp
+    light_fixture.h
+    debris.cpp
+    debris.h
+    debris_body.cpp
+    debris_body.h
+    surface_fx.cpp
+    surface_fx.h
+    surface_trace.cpp
+    surface_trace.h
+    walkers.cpp
+    walkers.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -499,6 +513,9 @@ target_sources(xrGame PRIVATE
     HUDCrosshair.h
     HudItem.cpp
     HudItem.h
+    hazard_math.h
+    hazard_sense.cpp
+    hazard_sense.h
     hud_item_object.cpp
     hud_item_object.h
     HUDManager.cpp
@@ -507,7 +524,6 @@ target_sources(xrGame PRIVATE
     HudSound.h
     HUDTarget.cpp
     HUDTarget.h
-    id_generator.h
     ik_anim_state.cpp
     ik_anim_state.h
     ik_calculate_data.cpp
@@ -577,11 +593,14 @@ target_sources(xrGame PRIVATE
     inventory_upgrade_root.cpp
     inventory_upgrade_root.h
     inventory_upgrade_root_inline.h
+    item_brief.h
     item_def.cpp
     item_def.h
     item_list.h
     item_manager.cpp
     item_manager.h
+    known_infos.cpp
+    known_infos.h
     Level_Bullet_Manager.cpp
     Level_bullet_manager_firetrace.cpp
     Level_Bullet_Manager.h
@@ -629,13 +648,19 @@ target_sources(xrGame PRIVATE
     MainMenu.cpp
     MainMenu.h
     map_location.cpp
-    map_location_defs.h
     map_location.h
+    map_location_list.cpp
+    map_location_list.h
     map_manager.cpp
     map_manager.h
+    map_route.cpp
+    map_route.h
     map_script.cpp
+    map_script.h
     map_spot.cpp
     map_spot.h
+    map_spot_style.cpp
+    map_spot_style.h
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
@@ -710,6 +735,8 @@ target_sources(xrGame PRIVATE
     object_handler_space.h
     object_manager.h
     object_manager_inline.h
+    object_ids.cpp
+    object_ids.h
     object_property_evaluators.cpp
     object_property_evaluators.h
     object_property_evaluators_inline.h
@@ -764,8 +791,6 @@ target_sources(xrGame PRIVATE
     PhysicObject_script.cpp
     physics_game.cpp
     physics_game.h
-    PhysicsGamePars.cpp
-    PhysicsGamePars.h
     physics_shell_animated.cpp
     physics_shell_animated.h
     PhysicsShellHolder.cpp
@@ -803,8 +828,6 @@ target_sources(xrGame PRIVATE
     queued_async_method.h
     RadioactiveZone.cpp
     RadioactiveZone.h
-    Random.cpp
-    Random.hpp
     rat_state_base.cpp
     rat_state_base.h
     rat_state_base_inline.h
@@ -1302,6 +1325,7 @@ target_sources(xrGame PRIVATE
     step_manager.cpp
     step_manager_defs.h
     step_manager.h
+    task_round.h
     team_hierarchy_holder.cpp
     team_hierarchy_holder.h
     team_hierarchy_holder_inline.h
@@ -1421,10 +1445,12 @@ target_sources(xrGame PRIVATE
     wrapper_abstract_inline.h
     frame_systems.cpp
     frame_systems.h
+    game_event.cpp
+    game_event.h
     xrGame.cpp
     xrgame_dll_detach.cpp
-    packet_queue.cpp
-    packet_queue.h
+    message_queue.cpp
+    message_queue.h
     script_retired.cpp
     xrServer.cpp
     xrServer_entities.cpp
@@ -1528,6 +1554,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/melee_checker_inline.h
     ai/monsters/monster_aura.cpp
     ai/monsters/monster_aura.h
+    ai/monsters/monster_beliefs.cpp
+    ai/monsters/monster_beliefs.h
     ai/monsters/monster_corpse_manager.cpp
     ai/monsters/monster_corpse_manager.h
     ai/monsters/monster_corpse_memory.cpp
@@ -1877,6 +1905,14 @@ target_sources(xrGame PRIVATE
     ai/monsters/zombie/zombie_state_attack_run_inline.h
     ai/monsters/zombie/zombie_state_manager.cpp
     ai/monsters/zombie/zombie_state_manager.h
+    ai/perception/beliefs.cpp
+    ai/perception/beliefs.h
+    ai/perception/body_points.cpp
+    ai/perception/body_points.h
+    ai/perception/eye.cpp
+    ai/perception/eye.h
+    ai/perception/sight.cpp
+    ai/perception/sight.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
@@ -1962,8 +1998,6 @@ target_sources(xrGame PRIVATE
     ui/UICellItem.h
     ui/UICharacterInfo.cpp
     ui/UICharacterInfo.h
-    ui/UIColorAnimatorWrapper.cpp
-    ui/UIColorAnimatorWrapper.h
     ui/UIDebugFonts.cpp
     ui/UIDebugFonts.h
     ui/UIDialogWnd.cpp
@@ -2018,6 +2052,8 @@ target_sources(xrGame PRIVATE
     ui/UIMap.h
     ui/UIMapLegend.cpp
     ui/UIMapLegend.h
+    ui/UIMapSpots.cpp
+    ui/UIMapSpots.h
     ui/UIMapWnd2.cpp
     ui/UIMapWndActions.cpp
     ui/UIMapWndActions.h
@@ -2099,7 +2135,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/clsid_game.h
     ../xrServerEntities/game_base_space.h
     ../xrServerEntities/gametype_chooser.h
-    ../xrServerEntities/InfoPortionDefs.h
     ../xrServerEntities/inventory_space.h
     ../xrServerEntities/ItemListTypes.h
     ../xrServerEntities/object_factory.cpp
@@ -2228,8 +2263,6 @@ target_sources(xrGame PRIVATE
     ui/UIModsDialogs.cpp
     ui/UIModsDialogs.h
     ui/UIModsWnd.h
-    ui/UpdateDelta.cpp
-    ui/UpdateDelta.h
     ui/UpdateService.cpp
     ui/UpdateService.h
 )

@@ -1,0 +1,3 @@
+<xms-patch target="ui\window.xml">
+    <set-attr node="window:button[name=ok]" name="x" value="30"/>
+</xms-patch>

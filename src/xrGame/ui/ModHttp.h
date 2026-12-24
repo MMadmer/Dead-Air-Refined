@@ -3,8 +3,8 @@
 
 #pragma once
 
-// WinHTTP for the Mods menu: the module updater, the mod catalog, VirusTotal and the review
-// inbox. One session per worker - WinHTTP pools connections per session.
+// WinHTTP for the Mods menu: descriptors and indexes of releases, the mod catalog, VirusTotal and the
+// review inbox. One session per worker - WinHTTP pools connections per session.
 
 #include <winhttp.h>
 
@@ -36,17 +36,12 @@ public:
     Request& operator=(const Request&) = delete;
     ~Request();
 
-    // [rangeBegin, rangeEnd) of the resource, or all of it when rangeEnd is zero. `headers` are
-    // extra request headers, each ending in CRLF; `body` is sent as is.
-    bool Send(Session& session, const std::wstring& url, u64 rangeBegin, u64 rangeEnd, xr_string& error,
+    // `headers` are extra request headers, each ending in CRLF; `body` is sent as is.
+    bool Send(Session& session, const std::wstring& url, xr_string& error,
         const wchar_t* method = L"GET", const std::wstring& headers = {}, std::string_view body = {});
 
     DWORD Status() const { return m_status; }
     bool Read(void* buffer, DWORD capacity, DWORD& received);
-    // first byte the server is sending, from Content-Range; false when the header is absent
-    bool RangeStart(u64& start) const;
-    // where the redirects ended
-    std::wstring FinalUrl() const;
 
 private:
     HINTERNET m_connection{};

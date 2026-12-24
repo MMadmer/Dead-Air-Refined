@@ -25,18 +25,18 @@ void CStateGroupAttackRunAbstract::initialize()
         m_intercept.set(0.f, 0.f, 1.f);
     }
 
-    m_intercept_length = 3000 + rand() % 4000;
+    m_intercept_length = Random.randI(3000, 7000);
 
     // prediction
     m_memorized_tick = Device.dwTimeGlobal;
-    m_memorized_pos = this->object->EnemyMan.get_enemy()->Position();
+    m_memorized_pos = this->object->EnemyMan.known_position();
     m_predicted_vel = cr_fvector3(0.f);
 
     // encirclement
     if (Device.dwTimeGlobal > m_next_encircle_tick)
     {
-        m_encircle_time = 2000 + rand() % 4000;
-        m_next_encircle_tick = Device.dwTimeGlobal + 8000 + rand() % 8000;
+        m_encircle_time = Random.randI(2000, 6000);
+        m_next_encircle_tick = Device.dwTimeGlobal + Random.randI(8000, 16000);
     }
     else
     {
@@ -67,7 +67,7 @@ void CStateGroupAttackRunAbstract::execute()
     if (Device.dwTimeGlobal > m_intercept_tick + m_intercept_length)
     {
         m_intercept_tick = Device.dwTimeGlobal;
-        m_intercept_length = 2000 + (rand() % 4000);
+        m_intercept_length = Random.randI(2000, 6000);
         m_intercept.setHP(::Random.randF(M_PI * 2.f), 0);
         m_intercept.normalize_safe();
         if (!magnitude(m_intercept))
@@ -76,7 +76,7 @@ void CStateGroupAttackRunAbstract::execute()
         }
     }
 
-    const Fvector enemy_pos = this->object->EnemyMan.get_enemy()->Position();
+    const Fvector enemy_pos = this->object->EnemyMan.known_position();
     const int memory_update_ms = 250;
 
     if (Device.dwTimeGlobal > m_memorized_tick + memory_update_ms)
@@ -133,7 +133,7 @@ void CStateGroupAttackRunAbstract::execute()
     if (!ai().level_graph().valid_vertex_id(vertex))
     {
         target = enemy_pos;
-        vertex = this->object->EnemyMan.get_enemy()->ai_location().level_vertex_id();
+        vertex = this->object->EnemyMan.known_vertex();
     }
 
     // установка параметров функциональных блоков

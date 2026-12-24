@@ -2,7 +2,6 @@
 #define xrPROPERTIES_H
 
 #pragma once
-#pragma pack(push, 4)
 
 // Parameter/Property specifications
 
@@ -67,20 +66,9 @@ struct xrP_TOKEN
     xrP_TOKEN() : IDselected(0), Count(0) {}
 };
 
-struct xrP_CLSID
-{
-    CLASS_ID Selected;
-    u32 Count;
-    //--- elements: (...)
-
-    xrP_CLSID() : Selected(0), Count(0) {}
-};
-
-struct xrP_Template
-{
-    u32 Type;
-    u32 Limit;
-};
+// The files of the shaders hold them as they lie in memory.
+static_assert(sizeof(xrP_Integer) == 12 && sizeof(xrP_Float) == 12 && sizeof(xrP_BOOL) == 4);
+static_assert(sizeof(xrP_TOKEN) == 8 && sizeof(xrP_TOKEN::Item) == 68);
 
 // Base class
 class CPropertyBase
@@ -123,13 +111,9 @@ IC void xrPREAD_MARKER(IReader& fs) { R_ASSERT(xrPID_MARKER == xrPREAD(fs)); }
 {                                                                                           \
         R_ASSERT(ID == xrPREAD(fs));                                                               \
         fs.r(&data, sizeof(data));                                                                 \
-        switch (ID)                                                                                \
-        {                                                                                          \
-        case xrPID_TOKEN: fs.advance(((xrP_TOKEN*)&data)->Count * sizeof(xrP_TOKEN::Item)); break; \
-        case xrPID_CLSID: fs.advance(((xrP_CLSID*)&data)->Count * sizeof(CLASS_ID)); break;        \
-        };                                                                                         \
+        if (ID == xrPID_TOKEN)                                                                     \
+            fs.advance(((xrP_TOKEN*)&data)->Count * sizeof(xrP_TOKEN::Item));                      \
     \
 }
 
-#pragma pack(pop)
 #endif // xrPROPERTIES_H

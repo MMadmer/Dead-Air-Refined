@@ -20,7 +20,7 @@
 
 CShootingObject::CShootingObject()
 {
-    m_core = combat::WeaponCore({u32(::Random.randI()), reinterpret_cast<uintptr_t>(this) >> 4});
+    m_core = combat::WeaponCore(RandomStream(Random.next(), reinterpret_cast<uintptr_t>(this) >> 4));
 
     reinit();
 }

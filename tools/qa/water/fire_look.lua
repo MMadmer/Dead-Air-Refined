@@ -1,4 +1,4 @@
--- The campfires of a save, looked at the way a player meets them (docs/dead-air/FIRE.md): the save's own view first,
+-- The campfires of a save, looked at the way a player meets them (docs/dead-air/FIRE_LIGHT.md): the save's own view first,
 -- then the nearest fire from the steps of qa_fire_plan, every step recorded by r__capture. Nothing of the save's
 -- weather or wind is changed. A step is "<metres from the fire>,<seconds>,<fps>" and then words split by "|":
 --   off      the fire is put out as the recording starts (what follows is the flame going out and its smoke)

@@ -418,23 +418,18 @@ void CMissile::Throw()
 
     if (H_Parent())
     {
-        NET_Packet P;
-        u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
-        P.w_u16(u16(m_fake_missile->ID()));
-        u_EventSend(P);
+        Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ m_fake_missile->ID() } });
     }
 }
 
-void CMissile::OnEvent(NET_Packet& P, u16 type)
+void CMissile::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    u16 id;
-    switch (type)
+    inherited::OnEvent(event);
+    switch (event.type)
     {
     case GE_OWNERSHIP_TAKE:
     {
-        P.r_u16(id);
-        CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(id));
+        CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(event.as<GameEvent::Object>().id));
         m_fake_missile = missile;
         missile->H_SetParent(this);
         missile->Position().set(Position());
@@ -442,20 +437,16 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
     }
     case GE_OWNERSHIP_REJECT:
     {
-        P.r_u16(id);
-        bool IsFakeMissile = false;
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         if (m_fake_missile && (id == m_fake_missile->ID()))
-        {
             m_fake_missile = nullptr;
-            IsFakeMissile = true;
-        }
 
         CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(id));
         if (!missile)
         {
             break;
         }
-        missile->H_SetParent(nullptr, !P.r_eof() && P.r_u8());
+        missile->H_SetParent(nullptr, just_before_destroy);
         break;
     }
     }
@@ -658,11 +649,4 @@ void CMissile::ExitContactCallback(
     }
     if (gd1 && gd2 && (CPhysicsShellHolder*)gd1->callback_data == gd2->ph_ref_object)
         do_colide = false;
-}
-
-bool CMissile::GetBriefInfo(II_BriefInfo& info)
-{
-    info.clear();
-    info.name = m_def->name_short();
-    return true;
 }

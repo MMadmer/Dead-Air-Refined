@@ -81,6 +81,11 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
 | End | queues are swapped |
 
+The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
+computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
+clock. The `timers` of a shader are its `waves`: they begin again every 14,200 seconds, where sines and scrolls pass
+unseen, so the tenth hour of a session moves like the first.
+
 ### Thinking in turns
 
 What need not happen every frame takes turns of the scheduler (`src/xrEngine/xrSheduler.h`): creatures, items, zones,
@@ -106,6 +111,20 @@ all others.
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
 
+### What happens to an object
+
+An object of the level has two sides: the entity of the server, which the offline life and the save know, and the object
+itself. What happens to it is a `GameEvent` (`src/xrGame/game_event.h`): a type, whom it happens to and a payload of its
+own for each type. `Level().Post` changes the entity at once (`xrServer::Apply`: who holds what, who is dead, money) and
+leaves what the object has to hear for the next round of messages, where `CGameObject::OnEvent` gets it, in the order it
+was said. What the server refuses, no object hears.
+
+- **From the parallel run of the creatures** (`WorkQueue`, a key a creature) an event waits until all of them are done
+  and is applied then, in the order of the creatures and not of the threads: one thread changes the server's side.
+- **Packets stay where bytes are the contract**: the `STATE` and `UPDATE` of the server's entities with their Lua
+  overrides, spawns, the client data of a save, the change of a level that scripts read, and whatever a script sends.
+  An `M_EVENT` of a script is read into the same event at the door (`GameEvent::Read`).
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -113,6 +132,12 @@ every core; a wait runs only work of its own group. **Background**: loading, enc
 low priority that a frame never waits for. A task is named, is referred to by a handle with a generation, and may be the
 continuation of others. A subsystem makes a thread of its own only when it waits on a device or the operating system.
 Lua runs on the thread that owns it.
+
+`Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
+which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
+out the same every time is drawn from a `RandomStream` with a seed of its own, and what already grew from a seed in a
+released game - grass, the sway of a shot, the order of weathers, tables of noise - stays on `LegacyRandom`. The C
+library's `rand` is used by nothing.
 
 ## 5. The contracts of moving things
 
@@ -123,6 +148,12 @@ Lua runs on the thread that owns it.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
 - `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
+
+**The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
+shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
+aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
+bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
@@ -154,6 +185,21 @@ values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it 
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`.
 
+**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
+and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+
+**A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
+level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
+looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.
@@ -161,6 +207,12 @@ section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key a
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
+- A file the engine writes for itself is written whole or not at all: `Platform::replace_file`, or `FS.replace_file`
+  where the module guard and the file index have to know. Whoever reads finds the file of before or the new one, a file
+  with the same bytes is not touched, and a failure is in the log. Bytes that must outlive a power cut are written
+  `durable` on a thread that may wait; the game thread uses `Platform::flush_behind`. The player's settings go through
+  `SettingsFile`, which keeps the file of before as `<name>.bak`. `FS.w_open` is for what grows as it is written: logs,
+  demo records, dumps.
 
 ## 7. Proof
 

@@ -37,7 +37,7 @@ public:
     virtual void OnH_A_Chield();
     virtual void OnH_B_Independent(bool just_before_destroy);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     virtual void OnAnimationEnd(u32 state);
     virtual void OnMotionMark(u32 state, const motion_marks&);
@@ -49,7 +49,6 @@ public:
 
     virtual void State(u32 state, u32 oldState);
     virtual void OnStateSwitch(u32 S, u32 oldState);
-    virtual bool GetBriefInfo(II_BriefInfo& info);
 
 protected:
     virtual void UpdateFireDependencies_internal();

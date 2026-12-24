@@ -338,7 +338,8 @@ _vector3<T>& _vector3<T>::normalize_safe(const _vector3<T>& v)
 }
 
 template <typename T>
-_vector3<T>& _vector3<T>::random_dir(CRandom& R)
+template <class Source>
+_vector3<T>& _vector3<T>::random_dir(Source& R)
 {
 	z = _cos(R.randF(PI));
 	T a = R.randF(PI_MUL_2);
@@ -351,7 +352,8 @@ _vector3<T>& _vector3<T>::random_dir(CRandom& R)
 };
 
 template <typename T>
-_vector3<T>& _vector3<T>::random_dir(const _vector3<T>& ConeAxis, float ConeAngle, CRandom& R)
+template <class Source>
+_vector3<T>& _vector3<T>::random_dir(const _vector3<T>& ConeAxis, float ConeAngle, Source& R)
 {
 	_vector3<T> rnd;
 	rnd.random_dir(R);
@@ -361,7 +363,8 @@ _vector3<T>& _vector3<T>::random_dir(const _vector3<T>& ConeAxis, float ConeAngl
 }
 
 template <typename T>
-_vector3<T>& _vector3<T>::random_point(const _vector3<T>& BoxSize, CRandom& R)
+template <class Source>
+_vector3<T>& _vector3<T>::random_point(const _vector3<T>& BoxSize, Source& R)
 {
 	x = R.randFs(BoxSize.x);
 	y = R.randFs(BoxSize.y);
@@ -370,7 +373,8 @@ _vector3<T>& _vector3<T>::random_point(const _vector3<T>& BoxSize, CRandom& R)
 }
 
 template <typename T>
-_vector3<T>& _vector3<T>::random_point(T r, CRandom& R)
+template <class Source>
+_vector3<T>& _vector3<T>::random_point(T r, Source& R)
 {
 	random_dir(R);
 	mul(R.randF(r));
@@ -611,10 +615,14 @@ template Fvector& Fvector::normalize();
 template Fvector& Fvector::normalize_safe();
 template Fvector& Fvector::normalize(const Fvector& v);
 template Fvector& Fvector::normalize_safe(const Fvector& v);
-template Fvector& Fvector::random_dir(CRandom& R);
-template Fvector& Fvector::random_dir(const Fvector& ConeAxis, float ConeAngle, CRandom& R);
-template Fvector& Fvector::random_point(const Fvector& BoxSize, CRandom& R);
-template Fvector& Fvector::random_point(Fvector::TYPE r, CRandom& R);
+template Fvector& Fvector::random_dir(ThreadRandom& R);
+template Fvector& Fvector::random_dir(const Fvector& ConeAxis, float ConeAngle, ThreadRandom& R);
+template Fvector& Fvector::random_point(const Fvector& BoxSize, ThreadRandom& R);
+template Fvector& Fvector::random_point(Fvector::TYPE r, ThreadRandom& R);
+template Fvector& Fvector::random_dir(LegacyRandom& R);
+template Fvector& Fvector::random_dir(const Fvector& ConeAxis, float ConeAngle, LegacyRandom& R);
+template Fvector& Fvector::random_point(const Fvector& BoxSize, LegacyRandom& R);
+template Fvector& Fvector::random_point(Fvector::TYPE r, LegacyRandom& R);
 template Fvector& Fvector::crossproduct(const Fvector& v1, const Fvector& v2);
 
 template Fvector::TYPE Fvector::distance_to_xz(const Fvector& v) const;

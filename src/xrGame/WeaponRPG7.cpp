@@ -112,24 +112,17 @@ void CWeaponRPG7::PlayAnimReload()
     PlayHUDMotion("anm_reload", "anim_reload", FALSE, this, GetState());
 }
 
-void CWeaponRPG7::OnEvent(NET_Packet& P, u16 type)
+void CWeaponRPG7::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    u16 id;
-    switch (type)
+    inherited::OnEvent(event);
+    switch (event.type)
     {
-    case GE_OWNERSHIP_TAKE:
-    {
-        P.r_u16(id);
-        CRocketLauncher::AttachRocket(id, this);
-    }
-    break;
+    case GE_OWNERSHIP_TAKE: CRocketLauncher::AttachRocket(event.as<GameEvent::Object>().id, this); break;
     case GE_OWNERSHIP_REJECT:
     case GE_LAUNCH_ROCKET:
     {
-        bool bLaunch = (type == GE_LAUNCH_ROCKET);
-        P.r_u16(id);
-        CRocketLauncher::DetachRocket(id, bLaunch);
+        bool bLaunch = (event.type == GE_LAUNCH_ROCKET);
+        CRocketLauncher::DetachRocket(event.as<GameEvent::Release>().item, bLaunch);
         if (bLaunch)
             UpdateMissileVisibility();
     }

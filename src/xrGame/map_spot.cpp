@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "map_spot.h"
 #include "map_location.h"
+#include "map_manager.h"
 
 #include "ui/UIXmlInit.h"
 #include "ui/UIMapWnd.h"
@@ -15,13 +16,7 @@
 #include "GametaskManager.h"
 #include "GameTask.h"
 
-CMapSpot::CMapSpot(CMapLocation* ml) : CUIStatic("Map Spot"), m_map_location(ml), m_mark_focused(false)
-{
-    m_bScale = false;
-    m_location_level = 0;
-    m_border_static = nullptr;
-    m_scale_bounds.set(-1.0f, -1.0f);
-}
+CMapSpot::CMapSpot() : CUIStatic("Map Spot") {}
 
 void CMapSpot::Load(CUIXml& xml, LPCSTR path)
 {
@@ -43,6 +38,8 @@ void CMapSpot::Load(CUIXml& xml, LPCSTR path)
     m_location_level = xml.ReadAttribInt(path, 0, "location_level", 0);
 
     m_originSize = GetWndSize();
+    m_own_color = GetTextureColor();
+    m_follows_heading = Heading() && !GetConstHeading();
 
     string512 str;
     strconcat(sizeof(str), str, path, ":static_border");
@@ -56,11 +53,19 @@ void CMapSpot::Load(CUIXml& xml, LPCSTR path)
             m_border_static->SetStretchTexture(true);
         }
     }
-    m_mark_focused = false;
 }
 
-LPCSTR CMapSpot::GetHint() { return MapLocation()->GetHint(); };
-void CMapSpot::SetWndPos(const Fvector2& pos) { inherited::SetWndPos(pos); }
+void CMapSpot::Assign(const CMapLocation& location, const MapSpotRole role)
+{
+    m_location = location.Id();
+    m_role = role;
+    show_static_border(false);
+    ResetColorAnimation();
+    ResetXformAnimation(location.Appeared());
+}
+
+CMapLocation* CMapSpot::MapLocation() const { return Level().MapManager().Find(m_location); }
+
 void CMapSpot::Update()
 {
     inherited::Update();
@@ -79,7 +84,7 @@ bool CMapSpot::OnMouseDown(int mouse_btn)
     {
     case MOUSE_1:
     {
-        CGameTask* t = Level().GameTaskManager().HasGameTask(m_map_location, true);
+        CGameTask* t = Level().GameTaskManager().HasGameTask(m_location, true);
         if (t)
         {
             GetMessageTarget()->SendMessage(this, MAP_SELECT_SPOT);
@@ -111,117 +116,51 @@ void CMapSpot::show_static_border(bool status)
     }
 }
 
-void CMapSpot::mark_focused() { m_mark_focused = true; }
 // -------------------------------------------------------------------------------------------------
 
-CMapSpotPointer::CMapSpotPointer(CMapLocation* ml) : inherited(ml) {}
-CMapSpotPointer::~CMapSpotPointer() {}
-LPCSTR CMapSpotPointer::GetHint() { return nullptr; }
-//////////////////////////////////////////////////
-CMiniMapSpot::CMiniMapSpot(CMapLocation* ml) : inherited(ml) {}
-CMiniMapSpot::~CMiniMapSpot() {}
 void CMiniMapSpot::Load(CUIXml& xml, LPCSTR path)
 {
     inherited::Load(xml, path);
 
-    string256 buf;
-
-    Frect base_rect;
-    base_rect.x1 = 0;
-    base_rect.y1 = 0;
-    base_rect.x2 = xml.ReadAttribFlt(path, 0, "width", 0);
-    base_rect.y2 = xml.ReadAttribFlt(path, 0, "height", 0);
-
-    Frect _stored_rect = m_UIStaticItem.GetTextureRect();
-
-    strconcat(sizeof(buf), buf, path, ":texture_above");
-    XML_NODE n = xml.NavigateToNode(buf, 0);
-    if (n)
-    {
-        LPCSTR texture = xml.Read(buf, 0, nullptr);
-        CUITextureMaster::InitTexture(texture, &m_UIStaticItem);
-        if (strchr(texture, _DELIMITER))
-        {
-            float x = xml.ReadAttribFlt(buf, 0, "x", base_rect.x1);
-            float y = xml.ReadAttribFlt(buf, 0, "y", base_rect.y1);
-            float width = xml.ReadAttribFlt(buf, 0, "width", base_rect.width());
-            float height = xml.ReadAttribFlt(buf, 0, "height", base_rect.height());
-            m_tex_rect_above.set(x, y, x + width, y + height);
-        }
-        else
-            m_tex_rect_above = m_UIStaticItem.GetTextureRect();
-
-        m_icon_above = m_UIStaticItem.GetShader();
-    }
-
-    strconcat(sizeof(buf), buf, path, ":texture_below");
-    n = xml.NavigateToNode(buf, 0);
-    if (n)
-    {
-        LPCSTR texture = xml.Read(buf, 0, nullptr);
-        CUITextureMaster::InitTexture(texture, &m_UIStaticItem);
-        if (strchr(texture, _DELIMITER))
-        {
-            float x = xml.ReadAttribFlt(buf, 0, "x", base_rect.x1);
-            float y = xml.ReadAttribFlt(buf, 0, "y", base_rect.y1);
-            float width = xml.ReadAttribFlt(buf, 0, "width", base_rect.width());
-            float height = xml.ReadAttribFlt(buf, 0, "height", base_rect.height());
-            m_tex_rect_below.set(x, y, x + width, y + height);
-        }
-        else
-            m_tex_rect_below = m_UIStaticItem.GetTextureRect();
-
-        m_icon_below = m_UIStaticItem.GetShader();
-    }
-    strconcat(sizeof(buf), buf, path, ":texture");
-    n = xml.NavigateToNode(buf, 0);
-    if (n)
-    {
-        LPCSTR texture = xml.Read(buf, 0, nullptr);
-        CUITextureMaster::InitTexture(texture, &m_UIStaticItem);
-        if (strchr(texture, _DELIMITER))
-        {
-            float x = xml.ReadAttribFlt(buf, 0, "x", base_rect.x1);
-            float y = xml.ReadAttribFlt(buf, 0, "y", base_rect.y1);
-            float width = xml.ReadAttribFlt(buf, 0, "width", base_rect.width());
-            float height = xml.ReadAttribFlt(buf, 0, "height", base_rect.height());
-            m_tex_rect_normal.set(x, y, x + width, y + height);
-        }
-        else
-            m_tex_rect_normal = m_UIStaticItem.GetTextureRect();
-
-        m_icon_normal = m_UIStaticItem.GetShader();
-    }
-
-    m_UIStaticItem.SetTextureRect(_stored_rect);
+    const Frect texture_rect = m_UIStaticItem.GetTextureRect();
+    LoadIcon(xml, path, "texture_above", m_icon_above, m_tex_rect_above);
+    LoadIcon(xml, path, "texture_below", m_icon_below, m_tex_rect_below);
+    LoadIcon(xml, path, "texture", m_icon_normal, m_tex_rect_normal);
+    m_UIStaticItem.SetTextureRect(texture_rect);
 }
 
-void CMiniMapSpot::Draw()
+void CMiniMapSpot::LoadIcon(CUIXml& xml, LPCSTR path, LPCSTR name, ui_shader& icon, Frect& rect)
 {
-    IGameObject* O = Level().CurrentViewEntity();
-    if (O && m_icon_above->inited() && m_icon_below->inited())
+    string256 node;
+    strconcat(node, path, ":", name);
+    if (!xml.NavigateToNode(node, 0))
+        return;
+
+    LPCSTR texture = xml.Read(node, 0, nullptr);
+    CUITextureMaster::InitTexture(texture, &m_UIStaticItem);
+    icon = m_UIStaticItem.GetShader();
+
+    if (strchr(texture, _DELIMITER))
     {
-        float ml_y = MapLocation()->GetLastPosition().y;
-        float d = O->Position().y - ml_y;
+        const float x = xml.ReadAttribFlt(node, 0, "x", 0.f);
+        const float y = xml.ReadAttribFlt(node, 0, "y", 0.f);
+        const float width = xml.ReadAttribFlt(node, 0, "width", xml.ReadAttribFlt(path, 0, "width", 0.f));
+        const float height = xml.ReadAttribFlt(node, 0, "height", xml.ReadAttribFlt(path, 0, "height", 0.f));
+        rect.set(x, y, x + width, y + height);
+    }
+    else
+        rect = m_UIStaticItem.GetTextureRect();
+}
 
-        if (d > 1.8f)
-        {
-            GetUIStaticItem().SetShader(m_icon_below);
-            GetUIStaticItem().SetTextureRect(m_tex_rect_below);
-        }
-        else if (d < -1.8f)
-        {
-            GetUIStaticItem().SetShader(m_icon_above);
-            GetUIStaticItem().SetTextureRect(m_tex_rect_above);
-        }
-        else
-        {
-            GetUIStaticItem().SetShader(m_icon_normal);
-            GetUIStaticItem().SetTextureRect(m_tex_rect_normal);
-        }
-    };
+void CMiniMapSpot::SetHeight(const float height)
+{
+    constexpr float storey = 1.8f;
+    if (!m_icon_above->inited() || !m_icon_below->inited())
+        return;
 
-    inherited::Draw();
+    const bool above = height > storey, below = height < -storey;
+    m_UIStaticItem.SetShader(above ? m_icon_above : below ? m_icon_below : m_icon_normal);
+    m_UIStaticItem.SetTextureRect(above ? m_tex_rect_above : below ? m_tex_rect_below : m_tex_rect_normal);
 }
 
 /// ---------------------------------------------------------------------------------------------
@@ -237,18 +176,8 @@ void CUIStaticOrig::ScaleOrigin(float k)
     SetWndSize(Fvector2().set(m_origin_size.x * k, m_origin_size.y * k));
 }
 
-CComplexMapSpot::CComplexMapSpot(CMapLocation* ml) : inherited(ml)
-{
-    m_infinity_time = false;
-    m_last_delay = 0;
-    m_timer_finish = 0;
-    m_left_icon = nullptr;
-    m_right_icon = nullptr;
-    m_top_icon = nullptr;
-    m_timer = nullptr;
-}
+static constexpr u32 TimerPeriod = 310; // milliseconds
 
-CComplexMapSpot::~CComplexMapSpot() {}
 CUIStaticOrig* CComplexMapSpot::CreateStaticOrig(CUIXml& xml, LPCSTR ui_path)
 {
     CUIStaticOrig* ui = xr_new<CUIStaticOrig>();
@@ -267,55 +196,38 @@ void CComplexMapSpot::Load(CUIXml& xml, LPCSTR path) // complex_spot_template
     XML_NODE node = xml.NavigateToNode(path, 0);
     xml.SetLocalRoot(node);
 
-    m_left_icon = CreateStaticOrig(xml, "left_icon");
-    m_right_icon = CreateStaticOrig(xml, "right_icon");
-    m_top_icon = CreateStaticOrig(xml, "top_icon");
+    CreateStaticOrig(xml, "left_icon");
+    CreateStaticOrig(xml, "right_icon");
+    CreateStaticOrig(xml, "top_icon");
     m_timer = CreateStaticOrig(xml, "timer");
 
     xml.SetLocalRoot(stored_root);
 }
 
-void CComplexMapSpot::SetTimerFinish(ALife::_TIME_ID time) // ms
+void CComplexMapSpot::SetTimerFinish(const ALife::_TIME_ID time)
 {
-    if (time <= 0)
-    {
-        m_timer_finish = 0;
-        m_infinity_time = true;
-        m_timer->Show(false);
-    }
-    else
-    {
-        m_timer_finish = time;
-        m_infinity_time = false;
-        m_timer->Show(true);
-    }
+    if (m_timer_finish == time)
+        return;
+    m_timer_finish = time;
+    m_timer_age = TimerPeriod;
 }
 
 void CComplexMapSpot::Update()
 {
     inherited::Update();
 
-    m_last_delay += Device.dwTimeDelta;
-    if (m_last_delay > 310)
-    {
-        m_last_delay = 0;
-        if (Level().GetGameTime() > m_timer_finish)
-        {
-        }
-        else
-        {
-            if (!m_infinity_time)
-            {
-                ALife::_TIME_ID dt = m_timer_finish - Level().GetGameTime();
-                m_timer->TextItemControl()->SetText(
-                    GetTimeAsString(dt, InventoryUtilities::etpTimeToMinutes, ':', false).c_str());
-            }
-        }
-    }
+    const ALife::_TIME_ID now = Level().GetGameTime();
+    const bool counting = now < m_timer_finish && m_timer->GetWndSize().x > 5.0f;
+    m_timer->Show(counting);
+    if (!counting)
+        return;
 
-    if (MapLocation()->SpotEnabled())
+    m_timer_age += Device.dwTimeDelta;
+    if (m_timer_age >= TimerPeriod)
     {
-        m_timer->Show((m_timer->GetWndSize().x > 5.0f) && (Level().GetGameTime() < m_timer_finish));
+        m_timer_age = 0;
+        m_timer->TextItemControl()->SetText(
+            GetTimeAsString(m_timer_finish - now, InventoryUtilities::etpTimeToMinutes, ':', false).c_str());
     }
 }
 

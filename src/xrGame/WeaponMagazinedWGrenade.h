@@ -37,7 +37,7 @@ public:
     void switch2_Reload() override;
     void state_Fire(float dt) override;
     void OnShot() override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void ReloadMagazine() override;
     void UnloadMagazine(bool spawn_ammo = true) override;
 
@@ -50,7 +50,7 @@ public:
     void PerformSwitchGL();
     void OnAnimationEnd(u32 state) override;
     void OnMagazineEmpty() override;
-    bool GetBriefInfo(II_BriefInfo& info) override;
+    ItemBrief Brief() const override;
     int GetAmmoMagSize() const override { return m_bGrenadeMode ? 1 : inherited::GetAmmoMagSize(); }
 
     bool IsNecessaryItem(const shared_str& item_sect) override;
@@ -72,7 +72,6 @@ private:
     // The launcher unloads to the last round even where the rifle keeps one in its chamber.
     bool HasDetachableMagazine() const override { return !m_bGrenadeMode && inherited::HasDetachableMagazine(); }
 
-    int GetAmmoCount2(u8 ammo2_type) const;
 
 public:
     //дополнительные параметры патронов

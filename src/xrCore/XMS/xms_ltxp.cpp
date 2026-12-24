@@ -12,16 +12,16 @@ namespace ltxp
 bool blank(char c) { return c == ' ' || c == '\t'; }
 
 // The trim the patch reader always had: spaces and tabs in front, and a CR at the end too.
-LuaString trim(const char* begin, const char* end)
+xr_string trim(const char* begin, const char* end)
 {
     while (begin < end && blank(*begin))
         ++begin;
     while (end > begin && (blank(end[-1]) || end[-1] == '\r'))
         --end;
-    return LuaString(begin, size_t(end - begin));
+    return xr_string(begin, size_t(end - begin));
 }
 
-LuaString lower(LuaString text)
+xr_string lower(xr_string text)
 {
     for (char& c : text)
         if (c >= 'A' && c <= 'Z')
@@ -31,7 +31,7 @@ LuaString lower(LuaString text)
 
 // `#file <path>`: true with the config's path, empty for `#file` alone; `nowhere` for a path that
 // names no config under configs (it climbs out, or has a drive in it)
-bool file_line(const LuaString& text, LuaString& path, bool& nowhere)
+bool file_line(const xr_string& text, xr_string& path, bool& nowhere)
 {
     if (text.size() < 5 || text[0] != '#')
         return false;
@@ -40,17 +40,17 @@ bool file_line(const LuaString& text, LuaString& path, bool& nowhere)
             return false;
     if (text.size() > 5 && !blank(text[5]))
         return false;
-    const LuaString written = trim(text.data() + 5, text.data() + text.size());
+    const xr_string written = trim(text.data() + 5, text.data() + text.size());
     path = ConfigPath(written);
-    nowhere = !written.empty() && (path.empty() || path.find(':') != LuaString::npos);
+    nowhere = !written.empty() && (path.empty() || path.find(':') != xr_string::npos);
     return true;
 }
 } // namespace ltxp
 
-LuaString ConfigPath(const LuaString& path)
+xr_string ConfigPath(const xr_string& path)
 {
-    LuaVector<LuaString> parts;
-    LuaString part;
+    xr_vector<xr_string> parts;
+    xr_string part;
     const auto flush = [&]() -> bool
     {
         if (part == "..")
@@ -69,15 +69,15 @@ LuaString ConfigPath(const LuaString& path)
         if (c == '/' || c == '\\')
         {
             if (!flush())
-                return LuaString();
+                return xr_string();
         }
         else
             part += c;
     }
     if (!flush())
-        return LuaString();
-    LuaString out;
-    for (const LuaString& p : parts)
+        return xr_string();
+    xr_string out;
+    for (const xr_string& p : parts)
     {
         if (!out.empty())
             out += '\\';
@@ -86,18 +86,18 @@ LuaString ConfigPath(const LuaString& path)
     return out;
 }
 
-void ParseLtxp(const char* text, size_t size, LuaVector<LtxDirective>& out)
+void ParseLtxp(const char* text, size_t size, xr_vector<LtxDirective>& out)
 {
     unsigned block = 0;
     for (const LtxDirective& d : out)
         block = d.block > block ? d.block : block;
 
-    LuaString file, section;
+    xr_string file, section;
     unsigned current = 0;
     // after a #file that names no config nothing is read until the next #file: it must not land
     // on the system config instead
     bool nowhere = false;
-    const auto emit = [&](LtxDirective::Op op, const LuaString& key, const LuaString& value)
+    const auto emit = [&](LtxDirective::Op op, const xr_string& key, const xr_string& value)
     {
         if (nowhere)
             return;
@@ -121,12 +121,12 @@ void ParseLtxp(const char* text, size_t size, LuaVector<LtxDirective>& out)
         // ';' cuts the line wherever it stands, inside quotes too, as it always did
         if (const void* comment = std::memchr(line, ';', size_t(stop - line)))
             stop = static_cast<const char*>(comment);
-        const LuaString t = ltxp::trim(line, stop);
+        const xr_string t = ltxp::trim(line, stop);
         line = next ? next + 1 : end;
         if (t.empty())
             continue;
 
-        LuaString path;
+        xr_string path;
         if (ltxp::file_line(t, path, nowhere))
         {
             file = path;
@@ -140,10 +140,10 @@ void ParseLtxp(const char* text, size_t size, LuaVector<LtxDirective>& out)
             if (nowhere)
                 continue;
             const size_t close = t.find(']');
-            if (close == LuaString::npos)
+            if (close == xr_string::npos)
                 continue;
-            LuaString name = ltxp::trim(t.data() + 1, t.data() + close);
-            const LuaString rest = ltxp::trim(t.data() + close + 1, t.data() + t.size());
+            xr_string name = ltxp::trim(t.data() + 1, t.data() + close);
+            const xr_string rest = ltxp::trim(t.data() + close + 1, t.data() + t.size());
             LtxDirective d;
             d.file = file;
             d.block = current = ++block;
@@ -164,10 +164,10 @@ void ParseLtxp(const char* text, size_t size, LuaVector<LtxDirective>& out)
         }
 
         const size_t eq = t.find('=');
-        if (eq != LuaString::npos)
+        if (eq != xr_string::npos)
         {
-            const LuaString key = ltxp::trim(t.data(), t.data() + eq);
-            const LuaString value = ltxp::trim(t.data() + eq + 1, t.data() + t.size());
+            const xr_string key = ltxp::trim(t.data(), t.data() + eq);
+            const xr_string value = ltxp::trim(t.data() + eq + 1, t.data() + t.size());
             if (!key.empty() && key[0] == '+')
                 emit(LtxDirective::Add, ltxp::trim(key.data() + 1, key.data() + key.size()), value);
             else if (!key.empty() && key[0] == '-')
@@ -176,7 +176,7 @@ void ParseLtxp(const char* text, size_t size, LuaVector<LtxDirective>& out)
                 emit(LtxDirective::Set, key, value);
         }
         else if (t[0] == '!')
-            emit(LtxDirective::RemoveKey, ltxp::trim(t.data() + 1, t.data() + t.size()), LuaString());
+            emit(LtxDirective::RemoveKey, ltxp::trim(t.data() + 1, t.data() + t.size()), xr_string());
     }
 }
 } // namespace XMS

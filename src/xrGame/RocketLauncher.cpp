@@ -104,10 +104,7 @@ void CRocketLauncher::LaunchRocket(const CGameObject& launcher, const combat::Li
     if (CExplosiveRocket* explosive = smart_cast<CExplosiveRocket*>(rocket))
         explosive->SetInitiator(initiator);
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_LAUNCH_ROCKET, launcher.ID());
-    P.w_u16(rocket->ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_LAUNCH_ROCKET, launcher.ID(), GameEvent::Release{ rocket->ID() } });
 }
 
 Fvector CRocketLauncher::LobbedDirection(const combat::Line& line) const

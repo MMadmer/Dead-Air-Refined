@@ -34,7 +34,7 @@ protected:
     bool m_single_shot;
 
 private:
-    CRandom m_Random;
+    LegacyRandom m_Random;
     s32 m_LastSeed;
 
 public:

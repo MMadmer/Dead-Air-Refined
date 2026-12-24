@@ -20,7 +20,7 @@ public:
     CInventoryBox();
     ~CInventoryBox() override;
 
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Relcase(IGameObject* O) override;

@@ -26,7 +26,7 @@ using namespace collide;
 
 namespace
 {
-// One skeleton is ray-queried from several threads at once - the rain's birth rays on the main
+// One skeleton is ray-queried from several threads at once - the actor's own rays on the main
 // thread, the visibility and object-handler tasks of the parallel frame sequence - and the first
 // to find the frame stale rebuilt the element list while the others walked it, or rebuilt it as
 // well: two threads growing one vector. Striped by form, so unrelated skeletons never wait for
@@ -105,6 +105,15 @@ bool CCF_Skeleton::_ElementNormal(u16 elem_id, const Fvector& point, Fvector& no
         return false;
     normal.mul(1.f / length);
     return true;
+}
+
+Fvector shape_normal(const IGameObject& object, u16 element, const Fvector& point, const Fvector& way)
+{
+    Fvector normal;
+    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(object.GetCForm());
+    if (!form || !form->_ElementNormal(element, point, normal))
+        normal.invert(way);
+    return normal;
 }
 
 IC bool RAYvsOBB(const Fmatrix& IM, const Fvector& b_hsize, const Fvector& S, const Fvector& D, float& R, bool bCull)

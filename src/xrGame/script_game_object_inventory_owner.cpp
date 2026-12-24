@@ -47,7 +47,7 @@
 #include "Torch.h"
 #include "PhysicObject.h"
 #include "ui/UIMainIngameWnd.h"
-#include "ui/UIHudStatesWnd.h"
+#include "hazard_sense.h"
 //Alundaio
 #include "inventory_upgrade_manager.h"
 #include "inventory_upgrade_root.h"
@@ -160,18 +160,8 @@ bool CScriptGameObject::HasInfo(LPCSTR info_id)
     return pInventoryOwner->HasInfo(info_id);
 }
 
-xrTime CScriptGameObject::GetInfoTime(LPCSTR info_id)
-{
-    CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());
-    if (!pInventoryOwner)
-        return xrTime(0);
-
-    INFO_DATA info_data;
-    if (pInventoryOwner->GetInfo(info_id, info_data))
-        return xrTime(info_data.receive_time);
-    else
-        return xrTime(0);
-}
+// The time an info came is kept nowhere: the format of a save has no place for it.
+xrTime CScriptGameObject::GetInfoTime(LPCSTR) { return xrTime(0); }
 
 bool CScriptGameObject::DontHasInfo(LPCSTR info_id)
 {
@@ -397,20 +387,14 @@ void CScriptGameObject::DropItem(CScriptGameObject* pItem)
         return;
     }
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, object().ID());
-    P.w_u16(pItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_REJECT, object().ID(), GameEvent::Release{ pItem->object().ID() } });
 }
 
 void CScriptGameObject::DropItemAndTeleport(CScriptGameObject* pItem, Fvector position)
 {
     DropItem(pItem);
 
-    NET_Packet PP;
-    CGameObject::u_EventGen(PP, GE_CHANGE_POS, pItem->object().ID());
-    PP.w_vec3(position);
-    CGameObject::u_EventSend(PP);
+    Level().Post({ GE_CHANGE_POS, pItem->object().ID(), GameEvent::Place{ position } });
 }
 
 void CScriptGameObject::MakeItemActive(CScriptGameObject* pItem)
@@ -421,21 +405,13 @@ void CScriptGameObject::MakeItemActive(CScriptGameObject* pItem)
 
     CInventoryItem* item_in_slot = owner->inventory().ItemFromSlot(slot);
 
-    NET_Packet P;
     if (item_in_slot)
     {
-        CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, owner->object_id());
-        P.w_u16(item_in_slot->object().ID());
-        CGameObject::u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ item_in_slot->object().ID() } });
     }
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2SLOT, owner->object_id());
-    P.w_u16(item->object().ID());
-    P.w_u16(slot);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2SLOT, owner->object_id(), GameEvent::ItemToSlot{ item->object().ID(), slot } });
 
-    CGameObject::u_EventGen(P, GEG_PLAYER_ACTIVATE_SLOT, owner->object_id());
-    P.w_u16(slot);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ACTIVATE_SLOT, owner->object_id(), GameEvent::Slot{ slot } });
 }
 
 //передаче вещи из своего инвентаря в инвентарь партнера
@@ -456,15 +432,10 @@ void CScriptGameObject::TransferItem(CScriptGameObject* pItem, CScriptGameObject
     }
 
     // выбросить у себя
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_TRADE_SELL, object().ID());
-    P.w_u16(pIItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_TRADE_SELL, object().ID(), GameEvent::Release{ pIItem->object().ID() } });
 
     // отдать партнеру
-    CGameObject::u_EventGen(P, GE_TRADE_BUY, pForWho->object().ID());
-    P.w_u16(pIItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_TRADE_BUY, pForWho->object().ID(), GameEvent::Object{ pIItem->object().ID() } });
 }
 
 u32 CScriptGameObject::Money()
@@ -2242,13 +2213,8 @@ void CScriptGameObject::SetActorMaxWeight(float max_weight)
 
 void CScriptGameObject::SetRadiationDetector(bool enabled)
 {
-    CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor || !CurrentGameUI() || !CurrentGameUI()->UIMainIngameWnd)
-        return;
-
-    CUIHudStatesWnd* hud_states = CurrentGameUI()->UIMainIngameWnd->get_hud_states();
-    if (hud_states)
-        hud_states->set_radiation_detector(enabled);
+    if (CActor* actor = smart_cast<CActor*>(&object()))
+        actor->hazards().SwitchClicks(enabled);
 }
 
 void CScriptGameObject::SetActorRecoilCoeff(float recoil_coeff)
@@ -2300,11 +2266,7 @@ void CScriptGameObject::SetActorAdrenalineTime(float time)
 float CScriptGameObject::GetRadiationDetector() const
 {
     CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor || !CurrentGameUI() || !CurrentGameUI()->UIMainIngameWnd)
-        return 0.0f;
-
-    CUIHudStatesWnd* hud_states = CurrentGameUI()->UIMainIngameWnd->get_hud_states();
-    return hud_states ? hud_states->get_radiation_detector() : 0.0f;
+    return actor ? actor->hazards().RadiationPeriod() : 0.f;
 }
 
 float CScriptGameObject::SleepForecast(float game_seconds, float satiety_add, float psy_add, float radiation_add)
@@ -2643,10 +2605,7 @@ void CScriptGameObject::MoveItemToRuck(CScriptGameObject* pItem)
     if (!item || !owner->inventory().CanPutInRuck(item))
         return;
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, owner->object_id());
-    P.w_u16(item->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ item->object().ID() } });
 }
 
 void CScriptGameObject::MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id)
@@ -2664,18 +2623,12 @@ void CScriptGameObject::MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id)
         return;
 
     // An occupied slot is vacated first, or the item silently does not land.
-    NET_Packet P;
     if (CInventoryItem* in_slot = owner->inventory().ItemFromSlot(slot_id))
     {
-        CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, owner->object_id());
-        P.w_u16(in_slot->object().ID());
-        CGameObject::u_EventSend(P);
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, owner->object_id(), GameEvent::Object{ in_slot->object().ID() } });
     }
 
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2SLOT, owner->object_id());
-    P.w_u16(item->object().ID());
-    P.w_u16(slot_id);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2SLOT, owner->object_id(), GameEvent::ItemToSlot{ item->object().ID(), slot_id } });
 }
 
 void CScriptGameObject::UnblockAllSlots()

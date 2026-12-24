@@ -21,13 +21,13 @@ void CStateBurerAttackRunAroundAbstract::initialize()
 
     // select point
     Fvector dir_to_enemy, dir_from_enemy;
-    dir_to_enemy.sub(this->object->EnemyMan.get_enemy()->Position(), this->object->Position());
+    dir_to_enemy.sub(this->object->EnemyMan.known_position(), this->object->Position());
     dir_to_enemy.normalize();
 
-    dir_from_enemy.sub(this->object->Position(), this->object->EnemyMan.get_enemy()->Position());
+    dir_from_enemy.sub(this->object->Position(), this->object->EnemyMan.known_position());
     dir_from_enemy.normalize();
 
-    const float dist = this->object->Position().distance_to(this->object->EnemyMan.get_enemy()->Position());
+    const float dist = this->object->Position().distance_to(this->object->EnemyMan.known_position());
 
     if (dist > 30.f)
     { // бежать к врагу
@@ -36,13 +36,13 @@ void CStateBurerAttackRunAroundAbstract::initialize()
     else if ((dist < 20.f) && (dist > 4.f))
     { // убегать от врага
         selected_point.mad(this->object->Position(), dir_from_enemy, DIST_QUANT);
-        dest_direction.sub(this->object->EnemyMan.get_enemy()->Position(), selected_point);
+        dest_direction.sub(this->object->EnemyMan.known_position(), selected_point);
         dest_direction.normalize();
     }
     else
     { // выбрать случайную позицию
         selected_point = random_position(this->object->Position(), DIST_QUANT);
-        dest_direction.sub(this->object->EnemyMan.get_enemy()->Position(), selected_point);
+        dest_direction.sub(this->object->EnemyMan.known_position(), selected_point);
         dest_direction.normalize();
     }
 
@@ -76,7 +76,7 @@ bool CStateBurerAttackRunAroundAbstract::check_completion()
     if ((time_started + this->object->m_max_runaway_time < Device.dwTimeGlobal) ||
         (this->object->control().path_builder().is_moving_on_path() && this->object->control().path_builder().is_path_end(2.f)))
     {
-        this->object->dir().face_target(this->object->EnemyMan.get_enemy());
+        this->object->dir().face_target(this->object->EnemyMan.known_position());
         return true;
     }
 

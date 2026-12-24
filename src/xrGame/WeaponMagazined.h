@@ -100,7 +100,8 @@ public:
     [[nodiscard]] bool HaveAmmoInMagazine() const;
     virtual void UnloadMagazine(bool spawn_ammo = true);
 
-    virtual bool GetBriefInfo(II_BriefInfo& info);
+    ItemBrief Brief() const override;
+    ItemBrief::Kinds CarriedOf(const xr_vector<shared_str>& ammunition) const;
 
 public:
     virtual bool SwitchMode();

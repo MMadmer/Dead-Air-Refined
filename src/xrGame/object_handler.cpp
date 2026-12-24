@@ -22,7 +22,6 @@
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrEngine/profiler.h"
 #include "stalker_animation_manager.h"
 #include "object_handler_planner_impl.h"
 #include "EffectorShot.h"
@@ -124,9 +123,7 @@ CInventoryItem* CObjectHandler::best_weapon() const
 
 void CObjectHandler::update()
 {
-    START_PROFILE("Object Handler")
     planner().update();
-    STOP_PROFILE
 }
 
 void CObjectHandler::set_goal(MonsterSpace::EObjectAction object_action, CGameObject* game_object, u32 min_queue_size,

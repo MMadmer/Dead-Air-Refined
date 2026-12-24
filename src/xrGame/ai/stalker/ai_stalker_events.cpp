@@ -21,19 +21,17 @@ using namespace MonsterSpace;
 
 #define SILENCE
 
-void CAI_Stalker::OnEvent(NET_Packet& P, u16 type)
+void CAI_Stalker::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CInventoryOwner::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CInventoryOwner::OnEvent(event);
 
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
-        u16 id;
-        P.r_u16(id);
-        IGameObject* O = Level().Objects.net_Find(id);
+        IGameObject* O = Level().Objects.net_Find(event.as<GameEvent::Object>().id);
 
         R_ASSERT(O);
 
@@ -55,10 +53,7 @@ void CAI_Stalker::OnEvent(NET_Packet& P, u16 type)
         }
         else
         {
-            NET_Packet P2;
-            u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
-            P2.w_u16(u16(O->ID()));
-            u_EventSend(P2);
+            Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ O->ID() } });
 
 #ifndef SILENCE
             Msg("TAKE - can't take! - Dropping for valid server information %s (%d)", *O->cName(), O->ID());
@@ -69,17 +64,12 @@ void CAI_Stalker::OnEvent(NET_Packet& P, u16 type)
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        u16 id;
-        P.r_u16(id);
-
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         IGameObject* O = Level().Objects.net_Find(id);
-
-#pragma todo("Dima to Oles : how can this happen?")
         if (!O)
             break;
 
-        bool just_before_destroy = !P.r_eof() && P.r_u8();
-        bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
 
         O->SetTmpPreDestroy(just_before_destroy);
         on_ownership_reject(O, dont_create_shell);
@@ -110,10 +100,7 @@ void CAI_Stalker::on_ownership_reject(IGameObject* O, bool just_before_destroy)
 
 void CAI_Stalker::generate_take_event(IGameObject const* const object) const
 {
-    NET_Packet packet;
-    u_EventGen(packet, GE_OWNERSHIP_TAKE, ID());
-    packet.w_u16(object->ID());
-    u_EventSend(packet);
+    Level().Post({ GE_OWNERSHIP_TAKE, ID(), GameEvent::Object{ object->ID() } });
 }
 
 void CAI_Stalker::DropItemSendMessage(IGameObject* O)
@@ -125,10 +112,7 @@ void CAI_Stalker::DropItemSendMessage(IGameObject* O)
     Msg("Dropping item!");
 #endif
     // We doesn't have similar weapon - pick up it
-    NET_Packet P;
-    u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
-    P.w_u16(u16(O->ID()));
-    u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ O->ID() } });
 }
 
 void CAI_Stalker::UpdateAvailableDialogs(CPhraseDialogManager* partner)

@@ -11,6 +11,7 @@
 #include "RemoteConfig.h"
 
 #include "xrContentSync/ContentHash.h"
+#include "xrContentSync/ModuleUpdate.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
@@ -37,6 +38,7 @@ void ModUpdateService::SetAnyGameVersion(bool on)
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <deque>
 #include <filesystem>
 #include <memory>
@@ -55,11 +57,8 @@ using ModUpdateService::ModuleStatus;
 using ModUpdateService::State;
 
 constexpr std::wstring_view ModReleaseHost = L"https://github.com";
-// consecutive failures a download survives without having finished a single file in between
-constexpr unsigned ModDownloadAttempts = 5;
-// Two wanted files this close inside a package travel in one request: on a slow line the bytes
-// skipped between them cost about what another round trip through the redirects would.
-constexpr u64 ModRangeGap = 256 * 1024;
+// what is fetched of an update that never came to its end is kept this long for another try
+constexpr auto ModFetchedKept = std::chrono::days(14);
 // a module whose files were never held against a catalog in this process
 constexpr u64 ModNotHeld = ~0ull;
 
@@ -241,10 +240,19 @@ std::wstring mod_asset_url(const xr_string& repository, const xr_string& asset)
     return url.append(L"/").append(mod_widen(repository)).append(L"/releases/latest/download/").append(mod_widen(asset));
 }
 
-// The shared client (ModHttp): one session for a worker's whole run - WinHTTP pools connections
-// per session, and an update made of ranged requests is mostly connection setup without that.
+// An asset of the release tagged `tag`, where the "latest" address cannot reach an older release.
+std::wstring mod_tagged_asset_url(const xr_string& repository, const xr_string& tag, const xr_string& asset)
+{
+    std::wstring url = mod_qa_base();
+    if (url.empty())
+        url = ModReleaseHost;
+    return url.append(L"/").append(mod_widen(repository)).append(L"/releases/download/").append(mod_widen(tag))
+        .append(L"/").append(mod_widen(asset));
+}
+
+// The shared client (ModHttp): one session for a worker's whole run, since WinHTTP pools connections
+// per session.
 using ModHttpSession = ModHttp::Session;
-using ModHttpGet = ModHttp::Request;
 using ModFetch = ModHttp::Fetch;
 
 // a small text asset, whole, into memory
@@ -308,22 +316,72 @@ std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(ModHttpSession& ses
     return index;
 }
 
-// What the player is told before they press Update: the packed size of every file the module
-// does not already hold under the same path and size. Cheap on purpose - no hashing at startup.
-u64 mod_estimate_download(const XMS::Module& module, const ModRelease::FileIndex& index)
+// modules\.fetched\<id>\<index>: the bytes of a release that is being downloaded. Beside the staging
+// folder, which a failed update leaves empty.
+std::filesystem::path mod_fetched_root()
 {
-    const std::filesystem::path root(module.root.c_str());
-    u64 bytes = 0;
-    for (const ModRelease::FileEntry& entry : index.files)
+    return std::filesystem::path(XMS::StagedRoot().c_str()).parent_path().parent_path() / L".fetched";
+}
+
+std::filesystem::path mod_fetched_of(const XMS::Module& module, const ModRelease::Descriptor& descriptor)
+{
+    return mod_fetched_root() / module.id.c_str() / descriptor.index.sha256.substr(0, 16).c_str();
+}
+
+template <class Condition>
+void mod_remove_entries(const std::filesystem::path& folder, const Condition& goes)
+{
+    std::vector<std::filesystem::path> entries;
+    std::error_code error;
+    for (std::filesystem::directory_iterator entry(folder, error), last; !error && entry != last; entry.increment(error))
+        if (goes(entry->path()))
+            entries.push_back(entry->path());
+    for (const std::filesystem::path& entry : entries)
+        std::filesystem::remove_all(entry, error);
+}
+
+// Downloads nobody came back for.
+void mod_sweep_fetched()
+{
+    if (XMS::StagedRoot().empty())
+        return;
+    const auto oldest = std::filesystem::file_time_type::clock::now() - ModFetchedKept;
+    mod_remove_entries(mod_fetched_root(), [&](const std::filesystem::path& path)
     {
         std::error_code error;
-        const u64 size = std::filesystem::file_size(root / mod_utf8_path(entry.path), error);
-        // the manifest of another version is another file even when "1.0.0" became "1.0.1"
-        // and the size stayed put
-        if (error || size != entry.size || 0 == xr_stricmp(entry.path.c_str(), "mod.ltx"))
-            bytes += entry.packed;
-    }
-    return bytes;
+        const auto written = std::filesystem::last_write_time(path, error);
+        return !error && written < oldest;
+    });
+}
+
+ModuleUpdate::Asset mod_update_asset(const xr_string& repository, const ModRelease::Asset& asset)
+{
+    if (asset.name.empty())
+        return {};
+    return {asset.name.c_str(), mod_asset_url(repository, asset.name), asset.size, asset.sha256.c_str()};
+}
+
+ModuleUpdate::Release mod_module_release(const XMS::Module& module, const ModRelease::Descriptor& descriptor,
+    const ModRelease::FileIndex& index)
+{
+    ModuleUpdate::Release release;
+    for (const ModRelease::Asset& package : descriptor.packages)
+        release.packages.push_back(mod_update_asset(module.update_github, package));
+    release.pack = mod_update_asset(module.update_github, descriptor.updatePack);
+    release.elsewhere = [repository = module.update_github](const std::string& tag, const std::string& asset)
+    { return mod_tagged_asset_url(repository, tag.c_str(), asset.c_str()); };
+    for (const ModRelease::FileEntry& entry : index.files)
+        release.files.push_back({entry.path.c_str(), entry.sha256.c_str(), entry.size, entry.package,
+            {entry.offset, entry.offset + entry.packed}, entry.deflated});
+    return release;
+}
+
+// What the player is told before they press Update.
+u64 mod_estimate_download(const XMS::Module& module, const ModRelease::Descriptor& descriptor, const ModRelease::FileIndex& index)
+{
+    ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), {},
+        mod_fetched_of(module, descriptor));
+    return work.Estimate(mod_service().stop);
 }
 
 // ---- a release of the version that is already installed -----------------------------------
@@ -594,221 +652,7 @@ void mod_log_disclaimer()
         "them: the safety measures of the mod catalog are taken, but there is no absolute guarantee.");
 }
 
-bool mod_sleep(unsigned milliseconds)
-{
-    for (unsigned elapsed = 0; elapsed < milliseconds && !mod_stopped(); elapsed += 100)
-        Sleep(100);
-    return !mod_stopped();
-}
-
-// A hard link where the volume has them: the staged module is the installed one plus what
-// changed, and copying the unchanged gigabytes to say so would be the slow part of an update.
-bool mod_reuse_file(const std::filesystem::path& source, const std::filesystem::path& target, bool& linksWork)
-{
-    std::error_code error;
-    std::filesystem::create_directories(target.parent_path(), error);
-    if (linksWork && CreateHardLinkW(target.c_str(), source.c_str(), nullptr))
-        return true;
-    if (linksWork && GetLastError() == ERROR_ALREADY_EXISTS)
-        return false;
-    linksWork = false;
-    return CopyFileW(source.c_str(), target.c_str(), TRUE) != FALSE;
-}
-
-// Installed files by content. Only files whose size the release names are read at all, and what
-// comes back is what was actually hashed just now - nothing on disk is taken on trust.
-bool mod_hash_installed(const std::filesystem::path& root, const ModRelease::FileIndex& index,
-    std::unordered_map<std::string, std::filesystem::path>& byHash)
-{
-    ModService& service = mod_service();
-    std::unordered_set<u64> sizes;
-    for (const ModRelease::FileEntry& entry : index.files)
-        sizes.insert(entry.size);
-
-    std::vector<std::pair<std::filesystem::path, u64>> candidates;
-    u64 total = 0;
-    std::error_code error;
-    for (std::filesystem::recursive_directory_iterator it(root, std::filesystem::directory_options::skip_permission_denied, error), end;
-         !error && it != end; it.increment(error))
-    {
-        std::error_code entryError;
-        if (!it->is_regular_file(entryError))
-            continue;
-        const u64 size = it->file_size(entryError);
-        if (entryError || !sizes.contains(size))
-            continue;
-        candidates.emplace_back(it->path(), size);
-        total += size;
-    }
-
-    service.progressDone.store(0, std::memory_order_release);
-    service.progressTotal.store(total, std::memory_order_release);
-    for (const auto& [path, size] : candidates)
-    {
-        const std::string digest = ContentHash::File(path.wstring(), service.stop);
-        if (mod_stopped())
-            return false;
-        if (!digest.empty())
-            byHash.try_emplace(digest, path);
-        service.progressDone.fetch_add(size, std::memory_order_acq_rel);
-    }
-    return true;
-}
-
-enum class ModRead
-{
-    Done,
-    Network,  // worth another attempt
-    Rejected  // the bytes arrived and are wrong: another attempt would fetch the same ones
-};
-
-// The file a package download is in the middle of. It outlives a dropped connection: the sink
-// keeps its unpacking state, so the next request asks for the byte after the last one it took.
-struct ModTransfer
-{
-    ModRelease::FileSink sink;
-    size_t next{};   // first wanted file that is not finished
-    u64 taken{};     // packed bytes of that file already fed to the sink
-    bool open{};
-    unsigned failures{};
-};
-
-// Consumes one ranged response: skips to each wanted file in turn and feeds it to the sink.
-ModRead mod_read_span(ModHttpGet& request, u64 position, const xr_vector<const ModRelease::FileEntry*>& wanted,
-    size_t last, const std::filesystem::path& payload, ModTransfer& transfer, xr_string& error)
-{
-    ModService& service = mod_service();
-    std::vector<u8> buffer(256 * 1024);
-
-    // pulls exactly `count` bytes off the response, handing each piece to `consume`
-    const auto pull = [&](u64 count, const auto& consume)
-    {
-        while (count)
-        {
-            if (mod_stopped())
-                return ModRead::Network;
-            DWORD received = 0;
-            const DWORD want = static_cast<DWORD>(std::min<u64>(count, buffer.size()));
-            if (!request.Read(buffer.data(), want, received) || !received)
-            {
-                error = "download was interrupted";
-                return ModRead::Network;
-            }
-            if (!consume(buffer.data(), received))
-                return ModRead::Rejected;
-            count -= received;
-            position += received;
-        }
-        return ModRead::Done;
-    };
-
-    while (transfer.next <= last)
-    {
-        const ModRelease::FileEntry& entry = *wanted[transfer.next];
-        const u64 resumeAt = entry.offset + transfer.taken;
-        if (resumeAt < position)
-        {
-            error = "file index names overlapping data";
-            return ModRead::Rejected;
-        }
-        ModRead result = pull(resumeAt - position, [](const u8*, DWORD) { return true; });
-        if (result != ModRead::Done)
-            return result;
-
-        if (!transfer.open && !transfer.sink.Open(payload / mod_utf8_path(entry.path), entry, error))
-            return ModRead::Rejected;
-        transfer.open = true;
-        result = pull(entry.packed - transfer.taken, [&](const u8* data, DWORD size)
-        {
-            // bytes that arrived are progress: a long file on a bad line is not a failing one
-            transfer.failures = 0;
-            transfer.taken += size;
-            service.progressDone.fetch_add(size, std::memory_order_acq_rel);
-            return transfer.sink.Append(data, size, error);
-        });
-        if (result != ModRead::Done)
-            return result;
-        if (!transfer.sink.Finish(error))
-            return ModRead::Rejected;
-
-        transfer.open = false;
-        transfer.taken = 0;
-        ++transfer.next;
-    }
-    return ModRead::Done;
-}
-
-// Everything one package has to give, in ascending order of offset.
-bool mod_fetch_package(ModHttpSession& session, const std::wstring& canonicalUrl,
-    const xr_vector<const ModRelease::FileEntry*>& wanted, const std::filesystem::path& payload, xr_string& error)
-{
-    // The storage URL the first request was redirected to answers ranged requests directly,
-    // which saves two redirects per request. It is signed and expires, so a refusal from it
-    // just sends the next request the long way round again.
-    std::wstring directUrl;
-    ModTransfer transfer;
-    while (transfer.next != wanted.size())
-    {
-        if (transfer.failures == ModDownloadAttempts || (transfer.failures && !mod_sleep(500u << transfer.failures)) ||
-            mod_stopped())
-        {
-            if (mod_stopped())
-                error = "cancelled";
-            return false;
-        }
-
-        size_t last = transfer.next;
-        const u64 begin = wanted[last]->offset + transfer.taken;
-        u64 end = wanted[last]->offset + wanted[last]->packed;
-        while (last + 1 != wanted.size() && wanted[last + 1]->offset <= end + ModRangeGap)
-        {
-            ++last;
-            end = std::max(end, wanted[last]->offset + wanted[last]->packed);
-        }
-
-        ModHttpGet request;
-        const bool direct = !directUrl.empty();
-        // an empty file is a span of no bytes, which no Range header can spell
-        if (!request.Send(session, direct ? directUrl : canonicalUrl, begin, std::max(end, begin + 1), error))
-        {
-            directUrl.clear();
-            ++transfer.failures;
-            continue;
-        }
-
-        u64 position = 0;
-        const bool partial = request.Status() == HTTP_STATUS_PARTIAL_CONTENT && request.RangeStart(position) && position <= begin;
-        // 416 is what a range starting at the very end of a package gets: only empty files
-        const bool nothingToRead = request.Status() == 416 && end == begin;
-        if (!partial && !nothingToRead && request.Status() != HTTP_STATUS_OK)
-        {
-            error = "HTTP " + xr_string(std::to_string(request.Status()).c_str());
-            if (direct)
-                directUrl.clear();
-            else if (request.Status() == HTTP_STATUS_NOT_FOUND)
-                return false;
-            else
-                ++transfer.failures;
-            continue;
-        }
-        if (nothingToRead)
-            position = begin;
-        else if (!partial)
-            position = 0; // the whole package from its first byte: what is not wanted gets skipped
-        if (!direct)
-            directUrl = request.FinalUrl();
-
-        switch (mod_read_span(request, position, wanted, last, payload, transfer, error))
-        {
-        case ModRead::Done: break;
-        case ModRead::Network: ++transfer.failures; break;
-        case ModRead::Rejected: return false;
-        }
-    }
-    return true;
-}
-
-bool mod_stage(ModHttpSession& session, size_t moduleIndex, const XMS::Module& module,
+bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     const ModRelease::Descriptor& descriptor, const ModRelease::FileIndex& index, xr_string& error, bool catalog,
     bool install, bool& refused)
 {
@@ -823,7 +667,6 @@ bool mod_stage(ModHttpSession& session, size_t moduleIndex, const XMS::Module& m
             return false;
         }
     }
-    const std::filesystem::path installed(module.root.c_str());
     const std::filesystem::path staging = std::filesystem::path(XMS::StagedRoot().c_str()) / module.id.c_str();
     const std::filesystem::path payload = staging / L"payload";
 
@@ -836,73 +679,37 @@ bool mod_stage(ModHttpSession& session, size_t moduleIndex, const XMS::Module& m
         return false;
     }
 
-    std::unordered_map<std::string, std::filesystem::path> byHash;
-    if (!mod_hash_installed(installed, index, byHash))
+    // Of an update that was interrupted the bytes that arrived are still here, as long as the
+    // release is the same.
+    const std::filesystem::path cache = mod_fetched_of(module, descriptor);
+    const std::filesystem::path fetched = cache.parent_path();
+    mod_remove_entries(fetched, [&](const std::filesystem::path& path) { return path != cache; });
+
+    ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), payload, cache);
+    const UpdateFiles::Progress progress{service.progressDone, service.progressTotal};
+    std::string reason;
+    if (!work.Prepare(progress, service.stop, reason))
     {
-        error = "cancelled";
+        error = reason.c_str();
         return false;
     }
 
-    // Reuse what is already here, under whatever path the new version wants it. Of the rest,
-    // one file per distinct content is fetched; its other paths are filled from that copy.
-    xr_vector<xr_vector<const ModRelease::FileEntry*>> wanted(descriptor.packages.size());
-    xr_vector<const ModRelease::FileEntry*> repeats;
-    std::unordered_map<std::string, const ModRelease::FileEntry*> fetching;
-    bool linksWork = true;
-    u64 reusedFiles = 0, downloadBytes = 0, writeBytes = 0;
-    for (const ModRelease::FileEntry& entry : index.files)
-    {
-        if (const auto local = byHash.find(entry.sha256.c_str()); local != byHash.end())
-        {
-            if (!mod_reuse_file(local->second, payload / mod_utf8_path(entry.path), linksWork))
-            {
-                error = "could not carry an installed file over";
-                return false;
-            }
-            ++reusedFiles;
-        }
-        else if (!fetching.try_emplace(entry.sha256.c_str(), &entry).second)
-            repeats.push_back(&entry);
-        else
-        {
-            wanted[entry.package].push_back(&entry);
-            downloadBytes += entry.packed;
-            writeBytes += entry.size;
-        }
-    }
-    for (const ModRelease::FileEntry* entry : repeats)
-        writeBytes += entry->size;
-
     ULARGE_INTEGER available{};
-    if (GetDiskFreeSpaceExW(staging.c_str(), &available, nullptr, nullptr) && available.QuadPart < writeBytes)
+    if (GetDiskFreeSpaceExW(staging.c_str(), &available, nullptr, nullptr) && available.QuadPart < work.SpaceNeeded())
     {
         error = "not enough free disk space";
         return false;
     }
 
-    Msg("* [mods] %s: %llu of %zu file(s) already here, downloading %llu byte(s)", module.id.c_str(),
-        static_cast<unsigned long long>(reusedFiles), index.files.size(), static_cast<unsigned long long>(downloadBytes));
+    Msg("* [mods] %s: %zu of %zu file(s) already here, downloading %llu byte(s)", module.id.c_str(), work.Reused(),
+        index.files.size(), static_cast<unsigned long long>(work.DownloadBytes()));
     service.progressDone.store(0, std::memory_order_release);
-    service.progressTotal.store(downloadBytes, std::memory_order_release);
+    service.progressTotal.store(work.DownloadBytes(), std::memory_order_release);
     mod_set_state(moduleIndex, State::Downloading);
-
-    for (size_t package = 0; package != wanted.size(); ++package)
+    if (!work.Build(progress, service.stop, reason))
     {
-        if (wanted[package].empty())
-            continue;
-        std::ranges::sort(wanted[package], {}, &ModRelease::FileEntry::offset);
-        if (!mod_fetch_package(session, mod_asset_url(module.update_github, descriptor.packages[package].name),
-                wanted[package], payload, error))
-            return false;
-    }
-    for (const ModRelease::FileEntry* entry : repeats)
-    {
-        const std::filesystem::path source = payload / mod_utf8_path(fetching[entry->sha256.c_str()]->path);
-        if (!mod_reuse_file(source, payload / mod_utf8_path(entry->path), linksWork))
-        {
-            error = "could not write a module file";
-            return false;
-        }
+        error = reason.c_str();
+        return false;
     }
 
     xr_string id, version;
@@ -926,8 +733,11 @@ bool mod_stage(ModHttpSession& session, size_t moduleIndex, const XMS::Module& m
             }
         }
     }
-    return install ? XMS::MarkStagedInstall(module.id.c_str(), descriptor.version.c_str(), error) :
-                     XMS::MarkStagedReady(module.id.c_str(), descriptor.version.c_str(), error);
+    if (!(install ? XMS::MarkStagedInstall(module.id.c_str(), descriptor.version.c_str(), error) :
+                    XMS::MarkStagedReady(module.id.c_str(), descriptor.version.c_str(), error)))
+        return false;
+    std::filesystem::remove_all(fetched, fileError);
+    return true;
 }
 
 void mod_run_update(ModHttpSession& session, size_t index)
@@ -970,7 +780,7 @@ void mod_run_update(ModHttpSession& session, size_t index)
     mod_set_state(index, State::Preparing);
     bool refused = false;
     const auto files = mod_fetch_index(session, index, module, descriptor, error);
-    if (files && mod_stage(session, index, module, descriptor, *files, error, catalog, false, refused))
+    if (files && mod_stage(index, module, descriptor, *files, error, catalog, false, refused))
     {
         Msg("* [mods] %s: %s staged, applied by the next start", module.id.c_str(), descriptor.version.c_str());
         mod_forget_verdict(service, module.id);
@@ -1046,7 +856,7 @@ void mod_run_install(ModHttpSession& session, const xr_string& id)
 
     bool refused = false;
     const auto files = mod_fetch_index(session, ModInstallSlot, module, descriptor, error);
-    if (files && mod_stage(session, ModInstallSlot, module, descriptor, *files, error, true, true, refused))
+    if (files && mod_stage(ModInstallSlot, module, descriptor, *files, error, true, true, refused))
     {
         Msg("* [mods] %s: %s staged for installation by the next start", id.c_str(), descriptor.version.c_str());
         mod_set_state(ModInstallSlot, State::Staged);
@@ -1294,16 +1104,6 @@ xr_string mod_index_digest(const ModRelease::FileIndex& index)
     for (const ModRelease::FileEntry& entry : index.files)
         lines.push_back(mod_digest_line(entry.path, entry.size, entry.sha256));
     return mod_content_digest(std::move(lines));
-}
-
-// An asset of the release tagged `tag`, where the "latest" address cannot reach an older release.
-std::wstring mod_tagged_asset_url(const xr_string& repository, const xr_string& tag, const xr_string& asset)
-{
-    std::wstring url = mod_qa_base();
-    if (url.empty())
-        url = ModReleaseHost;
-    return url.append(L"/").append(mod_widen(repository)).append(L"/releases/download/").append(mod_widen(tag))
-        .append(L"/").append(mod_widen(asset));
 }
 
 // A release that may be the one on the disk: its descriptor, verbatim for the signature, and the
@@ -1566,6 +1366,7 @@ void mod_run_check(ModHttpSession& session)
 {
     ModService& service = mod_service();
     XMS::DiscardUnarmedStaged();
+    mod_sweep_fetched();
 
     const xr_vector<XMS::Module>& modules = XMS::Modules();
     for (size_t index = 0; index != modules.size() && !mod_stopped(); ++index)
@@ -1628,7 +1429,7 @@ void mod_run_check(ModHttpSession& session)
             xr_string indexError;
             if (const auto files = mod_fetch_index(session, index, module, descriptor, indexError))
             {
-                const u64 download = mod_estimate_download(module, *files);
+                const u64 download = mod_estimate_download(module, descriptor, *files);
                 mod_set_status(index, [&](ModuleStatus& status) { status.totalBytes = download; });
                 Msg("* [mods] %s: about %llu of %llu byte(s) to download", module.id.c_str(),
                     static_cast<unsigned long long>(download), static_cast<unsigned long long>(descriptor.PackageBytes()));

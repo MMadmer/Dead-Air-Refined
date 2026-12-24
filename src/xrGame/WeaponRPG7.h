@@ -13,7 +13,7 @@ public:
 
     bool net_Spawn(CSE_Abstract* DC) override;
     void OnStateSwitch(u32 S, u32 oldState) override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void ReloadMagazine() override;
     void Load(LPCSTR section) override;
     void switch2_Fire() override;

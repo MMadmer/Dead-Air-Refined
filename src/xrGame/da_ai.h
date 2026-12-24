@@ -211,7 +211,7 @@ void da_ai_register_console();
 // Stimulus hooks placed in weapons, steps, torches and the bullet manager; bodies in da_ai_senses.cpp.
 void da_ai_sense_on_shot(CWeapon& weapon);
 void da_ai_sense_on_reload(CWeapon& weapon);
-void da_ai_sense_on_step(IGameObject& walker, float power, SGameMtlPair* mtl_pair);
+void da_ai_sense_on_step(IGameObject& walker, float power, u16 surface);
 void da_ai_sense_on_torch(CTorch& torch, bool light_on);
 // Thread-safe: the bullet manager may run off the main thread; the queue is drained on the main thread.
 void da_ai_sense_queue_near_miss(u16 shooter, u16 victim, const Fvector& point, const Fvector& direction);

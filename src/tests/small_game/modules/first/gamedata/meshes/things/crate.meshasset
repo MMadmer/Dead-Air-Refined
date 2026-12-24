@@ -1,0 +1,7 @@
+return {
+  mesh = 1,
+  surfaces = { { texture = [[wood\crate]], shader = [[models\model]] }, {} },
+  bones = { { name = "link", shape = "box", mass = 12.5, material = [[objects\wood]] }, { name = "lid" } },
+  animations = { { name = "idle", speed = 1.5, loop = true, idle = true }, { name = "open", loop = false, no_mix = true } },
+  userdata = "[logic]\ncfg = crate.ltx",
+}

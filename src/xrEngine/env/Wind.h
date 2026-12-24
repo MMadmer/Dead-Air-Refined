@@ -15,6 +15,7 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
+#include "WindSources.h"
 
 class CPerlinNoise1D;
 
@@ -54,9 +55,11 @@ struct WindFrame
     // The push of the surges that blow one way, as they are authored: a direction by a strength.
     Fvector surge{};
 
-    // The local sources as the shaders read them (r3\da_wind_motors.h), a row each, the live ones first:
-    // pos = (x, y, z, radius | length), par = (amplitude, ring radius | dir x, ring width | dir z,
-    // press 0 | blast -1 | shot 1 + slope).
+    // The local sources: blasts, anomalies, rotors, fans.
+    WindField sources;
+
+    // What touches the plants a hand's width wide, as the shaders read it (r3\da_wind_motors.h), a row each, the live
+    // ones first: pos = (x, y, z, radius | length), par = (amplitude, 0 | dir x, width | dir z, press 0 | shot 1 + slope).
     static constexpr u32 max_motors = 8;
     Fmatrix motor_pos[2]{};
     Fmatrix motor_par[2]{};
@@ -79,20 +82,18 @@ struct WindFrame
     float GustAt(float x, float z) const;
     float DeviationAt(float x, float z) const;
     float FieldAt(float x, float z) const;
-    // Velocity of the air at a point, m/s: the heading with the local eddy, the gust over the place, the profile over the
-    // height above the ground, the surges and the push of the local sources. local = false leaves out the walkers and
-    // the shots' wakes, a hand's width wide: whoever samples for a wide space takes the blasts alone.
-    Fvector At(const Fvector& pos, float height_above_ground = 1.5f, bool local = true) const;
-    Fvector MotorsPushAt(const Fvector& pos, bool local = true) const;
-    // How hard the local sources shake a point, without the direction: what the plants' sound follows.
-    float MotorsShakeAt(const Fvector& pos) const;
-    // How open a point is to the wind: 0 under a roof, 0.35 in the lee of a wall or a bank, 1 in the open.
-    // Two rays through the level's collision: the callers choose how often.
-    float Exposure(const Fvector& pos) const;
+    // Velocity of the air at a point, m/s, whatever stands about it: the weather's wind and what the local sources, the
+    // walkers and the shots' wakes add to it. What reaches a place under a roof or behind a wall is EnvironmentFrame::AirAt.
+    Fvector At(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // The weather's part of it: the heading with the local eddy, the gust over the place, the profile over the height above
+    // the ground, the surges. For whoever asks once for a wide space.
+    Fvector BreezeAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // The local sources' part; sky as WindField::PushAt takes it.
+    Fvector StirAt(const Fvector& pos, float sky = -1.f) const;
+    Fvector TouchPushAt(const Fvector& pos) const;
+    // How hard a point is shaken by all that is local, without the direction: what the plants' sound follows.
+    float ShakeAt(const Fvector& pos) const;
 };
-
-// Whether there is a roof over a point. One ray through the level's collision.
-bool Sheltered(const Fvector& pos);
 
 // What the weather says to the wind.
 struct WindDrive
@@ -138,8 +139,11 @@ public:
 
     // Somebody of this radius stands or walks here, said every frame; the player's own is never given up for others.
     void Press(const Fvector& pos, float radius, float strength, bool player = false);
-    // A ring runs out from a blast to its radius.
+    // The front of a blast runs out to its radius.
     void Impulse(const Fvector& pos, float radius, float strength);
+    // Any other local source: one that lives by its own times, and one its owner says every frame while it lives.
+    void Submit(const WindSource& source) { m_sources.Submit(source); }
+    void Hold(u32 owner, const WindSource& source) { m_sources.Hold(owner, source); }
     // The narrow wake of a shot along its way.
     void Shot(const Fvector& pos, const Fvector& dir, float length, float strength);
     void Surge(const WindSurge& surge);
@@ -150,17 +154,16 @@ private:
     enum class Kind : u8
     {
         press,
-        impulse,
         shot
     };
     struct Motor
     {
-        Fvector pos{}; // of a press and a blast the centre, of a shot the start
+        Fvector pos{}; // of a press the centre, of a shot the start
         Fvector2 dir{}; // of a shot, over the ground
         float slope{}; // of a shot, height per metre of the ground
         float radius{}; // of a shot the length
         float strength{};
-        float touched{}; // a press: said last; a blast, a shot: born
+        float touched{}; // a press: said last; a shot: born
         float released{}; // a press: when the walker left, 0 while it stands
         float speed{};
         Kind kind{};
@@ -201,6 +204,7 @@ private:
     Gust m_gusts[3];
     LiveSurge m_surges[8];
     Motor m_motors[WindFrame::max_motors];
+    WindSources m_sources;
 
     // Strength by the cycle's name, the longest names first.
     xr_vector<std::pair<xr_string, float>> m_profiles;

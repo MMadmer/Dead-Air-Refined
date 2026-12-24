@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Mip streaming of the textures a level names (docs/dead-air/vulkan-native/VULKAN_RENDERER.md, "Texture streaming"):
+// Mip streaming of the textures a level names (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming"):
 // a texture loads its tail - the mips whose larger side is at most da_texture_tail_top - and, once a pass binds it, the
 // chain from the mip its nearest draw needs (its object's size on the screen), loaded on worker threads and swapped in
 // between frames. A level no draw needs for a while steps down, a chain no pass binds for long gives way to the tail.

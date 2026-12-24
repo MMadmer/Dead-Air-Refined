@@ -16,6 +16,7 @@ private:
 
 private:
     CCameraBase* camera;
+    bool m_trigger{}; // held by the gunner
 
     // casts
 public:
@@ -66,26 +67,11 @@ public:
     // HolderCustom
     bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
 
-    void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    void GamepadTurn(const ControllerAxisState& stick);
-    CGamepadLook m_gamepad_look;
-
-    void OnMouseMove(int x, int y) override;
-
-    void OnKeyboardPress(int dik) override;
-    void OnKeyboardRelease(int dik) override;
-    void OnKeyboardHold(int dik) override;
-
-    void OnControllerPress(int cmd, const ControllerAxisState& state) override;
-    void OnControllerHold(int cmd, const ControllerAxisState& state) override;
-    void OnControllerRelease(int cmd, const ControllerAxisState& state) override;
-
-    void OnControllerAttitudeChange(Fvector change) override;
-
+    void Control(const ControlIntent& intent) override;
     CInventory* GetInventory() override { return nullptr; };
     void cam_Update(float dt, float fov = 90.0f) override;
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Drawn() override;
 
     bool attach_Actor(CGameObject* actor) override;
     void detach_Actor() override;

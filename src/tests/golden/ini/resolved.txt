@@ -1,0 +1,68 @@
+[base] true
+  alone = <null>
+  flag = on
+  health = 1.5
+  list = one,two,three
+  name = "a;b"
+[other_parent] true
+  color = 255,128,0,64
+  health = 7
+[middle] true
+  alone = <null>
+  flag = on
+  health = 2
+  list = one,two,three
+  name = "a;b"
+  position = 1.0,2.0,3.5
+[child] true
+  Name = CamelCase
+  alone = <null>
+  color = 255,128,0,64
+  empty = <null>
+  flag = off
+  health = 7
+  list = one,two,three
+  multi = "first line
+second line"
+  name = "a;b"
+  position = 1.0,2.0,3.5
+[last] true
+  n = -12
+[absent] false
+7 false true -12
+1 2 3.5 40ff8000
+[base]
+        alone                            =
+        flag                             = on
+        health                           = 1.5
+        list                             = one, two, three
+        name                             = "a;b"
+ 
+[child]
+        Name                             = CamelCase
+        alone                            =
+        color                            = 255, 128, 0, 64
+        empty                            =
+        flag                             = off
+        health                           = 7
+        list                             = one, two, three
+        multi                            = "first line
+second line"
+        name                             = "a;b"
+        position                         = 1.0, 2.0, 3.5
+ 
+[last]
+        n                                = -12
+ 
+[middle]
+        alone                            =
+        flag                             = on
+        health                           = 2
+        list                             = one, two, three
+        name                             = "a;b"
+        position                         = 1.0, 2.0, 3.5
+ 
+[other_parent]
+        color                            = 255, 128, 0, 64
+        health                           = 7
+ 

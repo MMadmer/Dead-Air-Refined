@@ -16,7 +16,6 @@
 
 #define F_MAX 3.402823466e+38F
 
-u32 CPHSkeleton::existence_time = 5000;
 
 bool IC CheckObjectSize(IKinematics* K)
 {
@@ -127,7 +126,7 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
     return false;
 }
 
-void CPHSkeleton::Load(LPCSTR section) { existence_time = pSettings->r_u32(section, "remove_time") * 1000; }
+void CPHSkeleton::Load(LPCSTR section) { m_existence_time = pSettings->r_u32(section, "remove_time") * 1000; }
 void CPHSkeleton::Update(u32 dt)
 {
     CPhysicsShellHolder* obj = PPhysicsShellHolder();
@@ -350,10 +349,10 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
 void CPHSkeleton::CopySpawnInit()
 {
     if (ReadyForRemove())
-        SetAutoRemove();
+        SetAutoRemove(m_existence_time);
 }
 
-void CPHSkeleton::SetAutoRemove(u32 time /*=CSE_PHSkeleton::existence_time*/)
+void CPHSkeleton::SetAutoRemove(u32 time)
 {
     b_removing = true;
     m_remove_time = Device.dwTimeGlobal + iFloor(time / phTimefactor);

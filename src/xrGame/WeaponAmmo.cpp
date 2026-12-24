@@ -59,10 +59,10 @@ bool CWeaponAmmo::Get(CCartridge& cartridge)
     return true;
 }
 
-void CWeaponAmmo::renderable_Render(u32 context_id, IRenderable* root)
+void CWeaponAmmo::renderable_Parts(SceneParts& parts)
 {
     if (!m_ready_to_destroy)
-        inherited::renderable_Render(context_id, root);
+        inherited::renderable_Parts(parts);
 }
 
 void CWeaponAmmo::UpdateCL()

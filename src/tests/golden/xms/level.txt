@@ -1,0 +1,16 @@
+sound ambient\drip at 1 2 3 volume 0.5 frequency 1.25 active 1000 2000 play 10 20 pause 30 40
+particles effects\smoke at 4 5 6 turned 0.5 0 0
+light at 1 3 1 spot true to 0 -0.894427 0.447214 color 1 0.5 0.25 range 12 cone 0.75 shadows true fire false 0.6
+light at 2 0 2 spot false to 0 -1 0 color 1 1 1 range 8 cone 1.5 shadows false fire true 0.8
+env at 0 0 0 radius 20 power 0.5 far 200 fog 0.5 0.5 0.5 0 use 3
+glow glow\glow_yellow '' at 1 3 1 radius 0.25 color 1 1 1 fixed true
+fog fluid.ltx at 5 -2 5 turned 0 0 0 size 4 2 4
+  round at 5 -2 5 turned 0 0 0 size 1 2 1
+sound env cellar in yard at 5 -2 5 turned 0 0 0 size 4 2 4
+model flag things\flag motion 'wave' at 0 0 1 turned 0 0 0 scale 1 on '' '' speed 0.5
+camera gate at 0 2 -10 to 0 0 1 fov 60 bank 0.1
+trodden path 0 0 0 to 0 0 20 radius 1.5
+cut 0 at 1 2 3 half 4 5 6 yaw 0.5 tolerance 0 0x0
+cut 1 at 10 0 10 half 2 1 2 yaw 0 tolerance 0.25 3x2 0 0.1 0.2 0.3 0.4 0.5
+node at 1 2 from 0 to 0.5 normal 0 1 0 flags 0
+node at 3 4 from 0 to 1.5 normal 0.6 0.8 0 flags 1

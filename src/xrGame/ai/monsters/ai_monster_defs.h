@@ -490,29 +490,6 @@ enum EAccelValue : u8
 #define QUADRUPEDAL 4
 #define BIPEDAL 2
 
-struct SMonsterEnemy
-{
-    Fvector position;
-    u32 vertex;
-    TTime time;
-    float danger;
-};
-
-class CEntityAlive;
-
-using ENEMIES_MAP = xr_map<const CEntityAlive *, SMonsterEnemy>;
-using ENEMIES_MAP_IT = ENEMIES_MAP::iterator;
-
-struct SMonsterCorpse
-{
-    Fvector position;
-    u32 vertex;
-    TTime time;
-};
-
-using CORPSE_MAP = xr_map<const CEntityAlive *, SMonsterCorpse>;
-using CORPSE_MAP_IT = CORPSE_MAP::iterator;
-
 struct SMonsterHit
 {
     IGameObject* object;

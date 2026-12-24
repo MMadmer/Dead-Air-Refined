@@ -101,7 +101,7 @@ public:
     void KillEntity(u16 whoID, bool bypass_actor_check = false);
 
     // Events
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     virtual bool IsVisibleForHUD() { return !!g_Alive(); }
     // The hands that aim and fire a weapon it carries; none: the weapon fires along its own barrel.

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ai/perception/beliefs.h"
 #include "da_ai.h"
 
 // Knowledge lane: per-NPC beliefs about other objects, the honest replacements of the ground-truth reads, the
@@ -30,59 +31,16 @@ struct CMemoryInfo;
 
 namespace DaAi
 {
-// Serialized in AIK1 and returned to Lua (ai_belief_source): values are append-only.
-enum class Source : u8
-{
-    none,
-    seen,
-    heard_shot,
-    heard_step,
-    heard_reload,
-    heard_item,
-    heard_voice,
-    hit,
-    near_miss,
-    muzzle_flash,
-    flashlight,
-    report_voice,
-    report_hushed,
-    report_radio,
-    report_gesture,
-    report_pda,
-    report_hq,
-    witness,
-    script,
-    restored
-};
-
-struct Estimate
-{
-    Fvector pos{}; // realised position (truth + error at observation time), on a valid level vertex
-    float err{}; // radius the NPC itself assumes
-    u32 t_observed{};
-    u16 target{u16(-1)};
-    u16 reporter{u16(-1)};
-    Source source{Source::none};
-    float confidence{};
-    u32 vertex{u32(-1)}; // level vertex of pos; observe() resolves it when the sender leaves it invalid
-};
-
-struct Belief
-{
-    Estimate e;
-    Fvector vel{}; // last seen velocity, extrapolated for [ai_errors] extrap_s after the target left own sight
-    u32 t_received{};
-    u32 t_seen_own{}; // last time this NPC's own vision confirmed the target (0 = never)
-    u32 t_seen_frame{};
-    bool enemy{};
-};
+using Perception::Belief;
+using Perception::Estimate;
+using Perception::Source;
 
 struct KnowScratch;
 
 // [ai:know] begin state
 struct KnowState
 {
-    xr_vector<Belief> beliefs; // at most [ai_errors] beliefs_max, creatures only
+    Perception::Beliefs beliefs; // at most [ai_errors] beliefs_max, creatures only
     // Object id -> time this NPC's own vision last confirmed it; the "I see him" bit of the shared visual memory is
     // cleared from this, never from the group's shared time (W2).
     xr_flat_hash_map<u16, u32> own_seen;
@@ -152,8 +110,6 @@ void rumour(CAI_Stalker& npc, const CEntityAlive* object, float err, Source sour
 // [ai_errors] see_me_unknown (cautious by default).
 bool enemy_sees_me(const CAI_Stalker& npc, const CEntityAlive& enemy);
 void forget(CAI_Stalker& npc, u16 id);
-// Lua ai_inform: an honest scripted report at a position.
-void inform(CAI_Stalker& npc, const CGameObject* target, const Fvector& position, float err, Source source);
 
 // Error model of [ai_errors] (plan 2.5), shared by the senses and comms: err = e0 + k * distance for a source (for
 // report_* the describe_k part of the channel); realise() places an estimate of a true position with that assumed

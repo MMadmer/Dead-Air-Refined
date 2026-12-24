@@ -30,4 +30,6 @@ add_subdirectory(Externals)
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE "${_ipo}")
 unset(_ipo)
 
+enable_testing()
 add_subdirectory(src)
+include(XRay.Tests)

@@ -29,7 +29,7 @@ public:
     IDamageSource* cast_IDamageSource() override { return CExplosive::cast_IDamageSource(); }
     combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }
     void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void Hit(SHit* pHDS) override;
     void shedule_Update(u32 dt) override;
     bool shedule_Needed() override;

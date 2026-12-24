@@ -64,7 +64,7 @@ public:
     void g_WeaponBones(int& L, int& R1, int& R2) override;
     float ffGetFov() const override { return 150.f; }
     float ffGetRange() const override { return 30.f; }
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     virtual void feel_touch_new(IGameObject* O);
     virtual void DropItemSendMessage(IGameObject* O);
     void shedule_Update(u32 dt) override;

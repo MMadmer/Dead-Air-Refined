@@ -484,21 +484,10 @@ DeviceState CHW::GetDeviceState()
         // the reasons, and the interesting ones (a hung or faulting GPU, an internal driver error,
         // running out of video memory) are indistinguishable without this.
         const HRESULT reason = pDevice ? pDevice->GetDeviceRemovedReason() : E_FAIL;
-        pcstr description;
-        switch (reason)
-        {
-        case gvk::ERR_DEVICE_HUNG: description = "the GPU stopped responding to commands"; break;
-        case gvk::ERR_DEVICE_RESET: description = "the GPU was reset"; break;
-        case gvk::ERR_DRIVER_INTERNAL_ERROR: description = "an internal graphics driver error"; break;
-        case gvk::ERR_INVALID_CALL: description = "an invalid rendering command"; break;
-        case E_OUTOFMEMORY: description = "the graphics driver ran out of memory"; break;
-        case gvk::ERR_DEVICE_REMOVED: description = "the device was removed"; break;
-        default: description = "an unknown reason"; break;
-        }
         FATAL_F("Rendering device lost: %s (reason 0x%08X).\n"
                 "This also happens when the graphics driver is updated or the GPU is removed.\n"
                 "Please, restart the game.",
-            description, u32(reason));
+            xrDebug::ErrorToString(reason), u32(reason));
         return DeviceState::Lost;
     }
 

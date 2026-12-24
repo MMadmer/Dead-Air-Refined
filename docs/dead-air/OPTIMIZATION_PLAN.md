@@ -118,7 +118,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 6. **Same treatments for `xrCDB_box.cpp` and `xrCDB_frustum.cpp`**, which
    share the shape of the ray collider.
 7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`,
-   `TestBBoxTri` are used from `Feel_Vision` (AI sight), `SkeletonX` (hit
+   `TestBBoxTri` are used from `ai/perception` (AI sight), `SkeletonX` (hit
    detection), `PHCharacter`/`PHSimpleCharacter` (per-frame character
    collision), `DetailManager`. Remove the repeated recomputation inside them
    and give the `Fvector**` and `Fvector*` overloads one shared body instead of
@@ -277,6 +277,12 @@ Kept here so the next person does not spend the same day on them.
   issuing `_mm_prefetch` on both index arrays, by analogy with the BVH win. Measured **+13%** on
   the path bench: a search's working set is already resident, so the extra `get_value` pass cost
   more than the misses it hid. Reverted along with the `prefetch_vertex` hook it needed.
+- **Freeing the plain searches of the range of their buckets.** A search spreads its buckets to
+  twice its first estimate, so a goal farther than about 1000 m no longer puts every node into the
+  last bucket: 26-28% less time for ways of 1000-2000 m on Zaton, the same answers and visited
+  nodes. The price is one test per opened node. Shorter ways take 0-3% more than before the change,
+  within what the layout of the code moves; the test placed in the branch that only the first node
+  takes, and the search called from one place instead of two, measured no better.
 
 ## What is left
 
@@ -545,8 +551,8 @@ header twice on purpose, and the first include leaves `DECLARE_SPECIALIZATION` d
 macro that switches the second one to the defining form.
 
 **But the table had decayed while it was out of the build**, which is exactly what one would
-expect of a type table nothing compiles. `tools/qa/Check-SmartCastTable.py` reads the class
-hierarchy and every definition of every cast method, and asks the only question that matters: does
+expect of a type table nothing compiles. A script of the day read the class
+hierarchy and every definition of every cast method, and asked the only question that matters: does
 every class that derives from a declared target resolve that method to an unconditional `this`?
 Three pairs of 65 do not, and all three would have been silent wrong answers rather than slow ones:
 
@@ -598,8 +604,9 @@ the sync point, 4.5 ms of simulation (2.5 ms of it Lua), the rest the render in 
 was on the workers already. Nothing below changes the frame rate while the GPU is the limit, and that is expected:
 old and new builds alternated on one save measure the same (50.17 against 50.19 FPS, GPU frame 19.8 ms both).
 
-- **AI vision** (`Exec_Visibility`) goes through the parallel queue again, without a concurrency key: it fills caches
-  on the object looked at, so the NPCs take turns. `mt_ai_vision` switches it. Two to three percent of the game thread.
+- **AI vision** (`Perception::Sight`, `NPC_AI.md` "Sight") runs beside the picture, many eyes at once: a body that is
+  looked at is posed once a frame for all of them, before their rays. `mt_ai_vision 0` keeps it on one thread. On the
+  game thread it was two to three percent.
 - **The grass's compute groups** and **the ray tracing's moving objects** are built on workers from `Calculate`.
 - **The main view's moving objects** record on deferred contexts from 64 draws up, split by object (a model's parts
   share its previous pose). Under that the lists cost more than they save: 30 draws took the game thread 0.4 ms instead

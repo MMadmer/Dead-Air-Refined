@@ -85,7 +85,6 @@ CTorch::CTorch()
       light_render(GEnv.Render->light_create()),
       light_render2(GEnv.Render->light_create()),
       light_omni(GEnv.Render->light_create()),
-      glow_render(GEnv.Render->glow_create()),
       m_torch_inertion(5.f),
       m_bNightVisionEnabled(false), m_bNightVisionOn(false), m_night_vision(nullptr)
 {
@@ -107,7 +106,6 @@ CTorch::~CTorch()
     light_render.destroy();
     light_render2.destroy();
     light_omni.destroy();
-    glow_render.destroy();
     xr_delete(m_night_vision);
 }
 
@@ -240,7 +238,6 @@ void CTorch::Switch(bool light_on)
         light_render->set_active(light_on);
         light_omni->set_active(smart_cast<CActor*>(H_Parent()) ? false : light_on);
     }
-    glow_render->set_active(light_on);
 
     if (light_trace_bone.c_str())
     {
@@ -271,7 +268,6 @@ void CTorch::Switch2(bool light_on)
         light_render2->set_active(light_on);
         light_omni->set_active(light_on);
     }
-    glow_render->set_active(light_on);
 
     if (light_trace_bone.c_str())
     {
@@ -291,7 +287,6 @@ void CTorch::SetTorchSpot(bool spot)
 void CTorch::SetTorchRadius(float value)
 {
     light_render->set_cone(deg2rad(value));
-    glow_render->set_radius(value);
 }
 
 void CTorch::SetTorchRange(float value)
@@ -308,21 +303,18 @@ void CTorch::SetTorchColorR(float value)
 {
     m_torch_color.r = value;
     light_render->set_color(m_torch_color);
-    glow_render->set_color(m_torch_color);
 }
 
 void CTorch::SetTorchColorG(float value)
 {
     m_torch_color.g = value;
     light_render->set_color(m_torch_color);
-    glow_render->set_color(m_torch_color);
 }
 
 void CTorch::SetTorchColorB(float value)
 {
     m_torch_color.b = value;
     light_render->set_color(m_torch_color);
-    glow_render->set_color(m_torch_color);
 }
 
 void CTorch::SetTorchColorA(float value)
@@ -348,24 +340,19 @@ void CTorch::SetTorchOffsetZ(float value)
 
 void CTorch::ApplyAnimationColor()
 {
-    int frame;
-    // BGR order
-    const u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame);
-
-    Fcolor fclr;
-    fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
-    fclr.mul_rgb(fBrightness / 255.f);
+    Fcolor fclr = lanim->Calculate(Device.fTimeGlobal);
+    fclr.a = 1.f;
+    fclr.mul_rgb(fBrightness);
     if (can_use_dynamic_lights())
     {
         light_render->set_color(fclr);
         light_omni->set_color(fclr);
     }
-    glow_render->set_color(fclr);
 }
 
 void CTorch::SetTorchAnimation(LPCSTR value)
 {
-    CLAItem* animation = LALib.FindItem(value);
+    const CLAItem* animation = LALib.FindItem(value);
     // A script may take the animation off in the frame it went on, before UpdateCL has read a colour from it (callbacks
     // run in hash order). The beam keeps this moment's colour: without it the hand lamp stayed as black as "no lamp" left it.
     if (lanim && !animation)
@@ -376,7 +363,6 @@ void CTorch::SetTorchAnimation(LPCSTR value)
 void CTorch::SetTorchTexture(LPCSTR value)
 {
     light_render->set_texture(value);
-    glow_render->set_texture(value);
 }
 
 void CTorch::SetTorch2Radius(float value)
@@ -490,9 +476,6 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
     light_render2->set_cone(deg2rad(pUserData->r_float(TORCH_DEFINITION, "spot_angle")));
     light_render2->set_texture(pUserData->r_string(TORCH_DEFINITION, "spot_texture"));
 
-    glow_render->set_texture(pUserData->r_string(TORCH_DEFINITION, "glow_texture"));
-    glow_render->set_color(clr);
-    glow_render->set_radius(pUserData->r_float(TORCH_DEFINITION, "glow_radius"));
 
     //включить/выключить фонарик
     Switch(torch->m_active);
@@ -681,12 +664,10 @@ void CTorch::UpdateCL()
             offset.mad(M.j, config.omniOffset.y);
             offset.mad(M.k, config.omniOffset.z);
             light_omni->set_position(offset);
-            glow_render->set_position(M.c);
 
             light_render->set_rotation(dir, right);
             light_render2->set_rotation(dir, right);
             light_omni->set_rotation(dir, right);
-            glow_render->set_direction(dir);
 
         } // if(actor)
         else
@@ -707,8 +688,6 @@ void CTorch::UpdateCL()
                 light_omni->set_rotation(M.k, M.i);
             } // if (can_use_dynamic_lights())
 
-            glow_render->set_position(M.c);
-            glow_render->set_direction(M.k);
         }
     } // if(HParent())
     else
@@ -721,7 +700,6 @@ void CTorch::UpdateCL()
             light_render->set_active(false);
             light_render2->set_active(false);
             light_omni->set_active(false);
-            glow_render->set_active(false);
         } // if (getVisible() && m_pPhysicsShell)
     }
 

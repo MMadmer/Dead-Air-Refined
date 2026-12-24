@@ -1,13 +1,8 @@
-# Auto detect text files and perform LF normalization
-* text=auto
-
-# Submodule patches must reach the working tree byte-exact: git apply rejects a
-# CRLF patch against LF sources, and these are applied on a fresh clone. Their
-# context lines are whitespace by nature, which is nothing for diff --check to flag.
-*.patch text eol=lf -whitespace
-
 # Goldens are compared line by line with what a test makes.
 src/tests/golden/** text eol=lf
+
+# Auto detect text files and perform LF normalization
+* text=auto
 
 # Custom for Visual Studio
 *.cs     diff=csharp
