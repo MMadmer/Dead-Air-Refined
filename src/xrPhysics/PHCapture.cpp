@@ -1,27 +1,22 @@
-/////////////////////////////////////////////////////////////////////////////////////////////////
 #include "StdAfx.h"
 
 #include "PHCapture.h"
-#include "PHCharacterBase.h"
-#include "Physics.h"
-#include "ExtendedGeom.h"
 
-#include "Include/xrRender/Kinematics.h"
 #include "IPhysicsShellHolder.h"
-#include "xrCore/Animation/Bone.hpp"
-#include "xrEngine/device.h"
-#include "MathUtilsOde.h"
+#include "PHCharacterBase.h"
 #include "PHElement.h"
 #include "PHShell.h"
+#include "PHWorld.h"
+#include "Solver/SolverWorld.h"
 
-///////////////////////////////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////
+#include "Include/xrRender/Kinematics.h"
+#include "xrCore/Animation/Bone.hpp"
+#include "xrEngine/device.h"
+
+extern CPHWorld* ph_world;
+
 IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/)
 {
-    // m_capture=new CPHCapture(m_character,
-    //							 object,
-    //							 cb
-    //							 );
     VERIFY(ch);
     return xr_new<CPHCapture>(ch, object, cb);
 }
@@ -37,25 +32,9 @@ void phcapture_destroy(IPHCapture*& c)
     c = nullptr;
 }
 
-void CPHCapture::CreateBody()
-{
-    m_body = dBodyCreate(nullptr);
-    m_island.AddBody(m_body);
-    dMass m;
-    dMassSetSphere(&m, 1.f, 1000000.f);
-    dMassAdjust(&m, 100000.f);
-    dBodySetMass(m_body, &m);
-    dBodySetGravityMode(m_body, 0);
-}
-
 CPHCapture::~CPHCapture() { Deactivate(); }
-bool CPHCapture::Invalid()
-{
-    return !m_taget_object->ObjectPPhysicsShell() || !m_taget_object->ObjectPPhysicsShell()->isActive() ||
-        !m_character->b_exist;
-}
 
-void CPHCapture::PhDataUpdate(dReal /**step**/)
+void CPHCapture::PhDataUpdate(float /*step*/)
 {
     switch (e_state)
     {
@@ -67,49 +46,54 @@ void CPHCapture::PhDataUpdate(dReal /**step**/)
     }
 }
 
-void CPHCapture::PhTune(dReal /**step**/)
+void CPHCapture::PhTune(float /*step*/)
 {
     if (e_state == cstFree)
         return;
 
     VERIFY(m_character && m_character->b_exist);
-    VERIFY(m_taget_object);
-    VERIFY(m_taget_object->ObjectPPhysicsShell());
+    VERIFY(m_taget_object && m_taget_object->ObjectPPhysicsShell());
     VERIFY(m_taget_object->ObjectPPhysicsShell()->isFullActive());
-    VERIFY(m_taget_element);
-    VERIFY(m_taget_element->isFullActive());
-    VERIFY(m_island.DActiveIsland() == &m_island);
+    VERIFY(m_taget_element && m_taget_element->isFullActive());
 
-    bool act_capturer = m_character->CPHObject::is_active();
-    bool act_taget = m_taget_object->ObjectPPhysicsShell()->isEnabled();
+    const bool act_capturer = m_character->CPHObject::is_active();
+    const bool act_taget = m_taget_object->ObjectPPhysicsShell()->isEnabled();
 
     b_disabled = !act_capturer && !act_taget;
     if (act_capturer)
-    {
         m_taget_element->Enable();
-    }
     if (act_taget)
-    {
         m_character->Enable();
-    }
-    switch (e_state)
-    {
-    case cstPulling:; break;
-    case cstCaptured:
-    {
-        if (b_disabled)
-            dBodyDisable(m_body);
-        else
-        {
-            m_character->Island().Merge(&m_island);
-            static_cast<CPHShell*>(m_taget_element->PhysicsShell())->PIsland()->Merge(&m_island);
-            VERIFY(!m_island.IsActive());
-        }
-    }
-    break;
-    case cstReleased:; break;
-    default: NODEFAULT;
-    }
+}
+
+Fvector CPHCapture::HandPosition() const
+{
+    Fvector position = m_capture_bone->mTransform.c;
+    m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(position);
+    return position;
+}
+
+void CPHCapture::Hold(const Fvector& at, const Fvector& way)
+{
+    Solver::World& bodies = ph_world->Bodies();
+    Solver::BodyDesc hand;
+    hand.place.translate(at);
+    hand.motion = Solver::Motion::led;
+    m_hand = bodies.add(hand);
+    if (m_hand == Solver::BodyId::none)
+        return;
+
+    Solver::JointDesc joint;
+    joint.first = m_hand;
+    joint.second = m_taget_element->body();
+    joint.at = at;
+    joint.along = way;
+    Fvector third;
+    Fvector::generate_orthonormal_basis(joint.along, joint.across, third);
+    // What is held turns in the hand, but not freely.
+    for (Solver::JointAxis& axis : joint.axes)
+        axis = {Solver::JointLimits::none(), {0.f, m_capture_force * 0.2f}};
+    m_joint = bodies.join(joint);
 }
 
 void CPHCapture::PullingUpdate()
@@ -120,150 +104,58 @@ void CPHCapture::PullingUpdate()
         return;
     }
 
-    Fvector dir;
-    Fvector capture_bone_position;
-    capture_bone_position.set(m_capture_bone->mTransform.c);
-    m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
-    m_taget_element->GetGlobalPositionDynamic(&dir);
-    dir.sub(capture_bone_position, dir);
-    float dist = dir.magnitude();
+    const Fvector hand = HandPosition();
+    Fvector dir = Fvector().sub(hand, m_taget_element->mass_Center());
+    const float dist = dir.magnitude();
     if (dist > m_pull_distance)
     {
         Release();
         return;
     }
-    dir.mul(1.f / dist);
-    if (dist < m_capture_distance)
+    // One that is in the hand already is held by any axes.
+    dir = dist > EPS_L ? dir.div(dist) : Fvector{0.f, 1.f, 0.f};
+    if (dist >= m_capture_distance)
     {
-        m_back_force = 0.f;
-
-        m_joint = dJointCreateBall(nullptr, nullptr);
-        m_island.AddJoint(m_joint);
-        m_ajoint = dJointCreateAMotor(nullptr, nullptr);
-        m_island.AddJoint(m_ajoint);
-        dJointSetAMotorMode(m_ajoint, dAMotorEuler);
-        dJointSetAMotorNumAxes(m_ajoint, 3);
-
-        CreateBody();
-        dBodySetPosition(m_body, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
-        VERIFY(smart_cast<CPHElement*>(m_taget_element));
-        CPHElement* e = static_cast<CPHElement*>(m_taget_element);
-        dJointAttach(m_joint, m_body, e->get_body());
-        dJointAttach(m_ajoint, m_body, e->get_body());
-        dJointSetFeedback(m_joint, &m_joint_feedback);
-        dJointSetBallAnchor(m_joint, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
-
-        dJointSetAMotorAxis(m_ajoint, 0, 1, dir.x, dir.y, dir.z);
-
-        if (dir.x > EPS)
-        {
-            if (dir.y > EPS)
-            {
-                float mag = dir.x * dir.x + dir.y * dir.y;
-                dJointSetAMotorAxis(m_ajoint, 2, 2, -dir.y / mag, dir.x / mag, 0.f);
-            }
-            else if (dir.z > EPS)
-            {
-                float mag = dir.x * dir.x + dir.z * dir.z;
-                dJointSetAMotorAxis(m_ajoint, 2, 2, -dir.z / mag, 0.f, dir.x / mag);
-            }
-            else
-            {
-                dJointSetAMotorAxis(m_ajoint, 2, 2, 1.f, 0.f, 0.f);
-            }
-        }
-        else
-        {
-            if (dir.y > EPS)
-            {
-                if (dir.z > EPS)
-                {
-                    float mag = dir.y * dir.y + dir.z * dir.z;
-                    dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, -dir.z / mag, dir.y / mag);
-                }
-                else
-                {
-                    dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, 1.f, 0.f);
-                }
-            }
-            else
-            {
-                dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, 0.f, 1.f);
-            }
-        }
-
-        dJointSetAMotorParam(m_ajoint, dParamFMax, m_capture_force * 0.2f);
-        dJointSetAMotorParam(m_ajoint, dParamVel, 0.f);
-
-        dJointSetAMotorParam(m_ajoint, dParamFMax2, m_capture_force * 0.2f);
-        dJointSetAMotorParam(m_ajoint, dParamVel2, 0.f);
-
-        dJointSetAMotorParam(m_ajoint, dParamFMax3, m_capture_force * 0.2f);
-        dJointSetAMotorParam(m_ajoint, dParamVel3, 0.f);
-
-        ///////////////////////////////////
-        float sf = 0.1f, df = 10.f;
-
-        float erp = ERP(world_spring * sf, world_damping * df);
-        float cfm = CFM(world_spring * sf, world_damping * df);
-        dJointSetAMotorParam(m_ajoint, dParamStopERP, erp);
-        dJointSetAMotorParam(m_ajoint, dParamStopCFM, cfm);
-
-        dJointSetAMotorParam(m_ajoint, dParamStopERP2, erp);
-        dJointSetAMotorParam(m_ajoint, dParamStopCFM2, cfm);
-
-        dJointSetAMotorParam(m_ajoint, dParamStopERP3, erp);
-        dJointSetAMotorParam(m_ajoint, dParamStopCFM3, cfm);
-        /////////////////////////////////////////////////////////////////////
-        /// dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
-        /////////////////////////////////////////////////////////////////////////////
-        sf = 0.1f, df = 10.f;
-        erp = ERP(world_spring * sf, world_damping * df);
-        cfm = CFM(world_spring * sf, world_damping * df);
-        dJointSetAMotorParam(m_ajoint, dParamCFM, cfm);
-        dJointSetAMotorParam(m_ajoint, dParamCFM2, cfm);
-        dJointSetAMotorParam(m_ajoint, dParamCFM3, cfm);
-
-        ///////////////////////////
-
-        m_taget_element->set_LinearVel(Fvector().set(0, 0, 0));
-        m_taget_element->set_AngularVel(Fvector().set(0, 0, 0));
-
-        m_taget_element->set_DynamicLimits();
-        // m_taget_object->PPhysicsShell()->set_JointResistance()
-        e_state = cstCaptured;
+        m_taget_element->applyForce(dir, m_pull_force);
         return;
     }
-    m_taget_element->applyForce(dir, m_pull_force);
+
+    if (m_taget_element->body() != Solver::BodyId::none)
+        Hold(hand, dir);
+    if (m_joint == Solver::JointId::none)
+    {
+        Release();
+        return;
+    }
+    m_taget_element->set_LinearVel({});
+    m_taget_element->set_AngularVel({});
+    m_taget_element->set_DynamicLimits();
+    e_state = cstCaptured;
 }
 
 void CPHCapture::CapturedUpdate()
 {
-    m_island.Unmerge();
     if (m_character->CPHObject::is_active())
-    {
         m_taget_element->Enable();
-    }
 
+    Solver::World& bodies = ph_world->Bodies();
     if (!m_taget_element->isActive() ||
-        dDOT(m_joint_feedback.f2, m_joint_feedback.f2) > m_capture_force * m_capture_force)
+        bodies.load(m_taget_element->body()).force.square_magnitude() > _sqr(m_capture_force))
     {
         Release();
         return;
     }
 
-    float mag = dSqrt(dDOT(m_joint_feedback.f1, m_joint_feedback.f1));
-
-    if (b_character_feedback && mag > m_capture_force / 2.2f)
+    // The character feels what it drags.
+    if (m_taget_element->EnabledStateOnStep())
     {
-        float f = mag / (m_capture_force / 15.f);
-        m_character->ApplyForce(m_joint_feedback.f1[0] / f, m_joint_feedback.f1[1] / f, m_joint_feedback.f1[2] / f);
+        const Fvector pull = Fvector().invert(bodies.hold(m_joint));
+        const float mag = pull.magnitude();
+        if (mag > m_capture_force / 2.2f)
+            m_character->ApplyForce(Fvector().mul(pull, m_capture_force / 15.f / mag));
     }
 
-    Fvector capture_bone_position;
-    capture_bone_position.set(m_capture_bone->mTransform.c);
-    m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
-    dBodySetPosition(m_body, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
+    bodies.lead(m_hand, Fmatrix().translate(HandPosition()));
 }
 
 void CPHCapture::ReleasedUpdate()

@@ -195,10 +195,10 @@ void ledger_touch(pcstr target, pcstr node_path, const PatchRef& ref)
 
 u32 apply_patch(XMLDocument& doc, pcstr target, const PatchRef& ref)
 {
+    XmlTree& tree = doc.EditTree();
     XmlNode* root = doc.GetRoot();
     if (!root)
         return 0;
-    XmlTree& tree = doc.GetTree();
     u32 applied = 0;
     for (XmlNode* op = ref.patch_root->FirstElement(); op; op = op->NextElement())
     {

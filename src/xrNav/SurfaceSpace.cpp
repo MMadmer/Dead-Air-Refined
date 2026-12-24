@@ -67,6 +67,31 @@ std::shared_ptr<const SurfaceTile> SurfaceSpace::tile(const u32 index) const
     return tile.surfaces;
 }
 
+bool SurfaceSpace::holds(const Fvector& place, const Fvector& up) const
+{
+    constexpr float even = .8f; // of the cosine
+    // The surface may lie in the next cell under the place or over it.
+    for (const float over : {0.f, -1.f, 1.f})
+    {
+        const SurfaceCell cell = m_grid.cell_of(Fvector().mad(place, up, over * m_grid.cell));
+        const u32 index = tile_at(cell);
+        const std::shared_ptr<const SurfaceTile> surfaces = index != None ? tile(index) : nullptr;
+        if (!surfaces)
+            continue;
+        for (u32 facing = 0; facing < Surfel::Facings; ++facing)
+        {
+            const u32 found = surfaces->find(cell_in_tile(cell), facing);
+            if (found == SurfaceTile::None)
+                continue;
+            const Surfel& surfel = surfaces->surfels()[found];
+            if (surfel.normal.dotproduct(up) > even &&
+                std::abs(Fvector().sub(place, surfel.position).dotproduct(surfel.normal)) < m_grid.cell / 2.f)
+                return true;
+        }
+    }
+    return false;
+}
+
 void SurfaceSpace::take_wanted(xr_vector<u32>& tiles)
 {
     ++m_time;

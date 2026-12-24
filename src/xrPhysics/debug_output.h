@@ -43,7 +43,6 @@ enum
     phDbgDispObjCollisionDammage = 1 << 25,
     phDbgDrawIKGoal = 1 << 27,
     phDbgCharacterControl = 1 << 29,
-    phDbgDrawRayMotions = 1 << 30,
     phDbgTrackObject = 1 << 31
 
 };

@@ -34,7 +34,6 @@ MapSpotsFile::MapSpotsFile(CMapManager& manager) : m_manager(manager) { Read(); 
 
 void MapSpotsFile::Read()
 {
-    m_xml.ClearInternal();
     m_xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "map_spots.xml");
     if (!m_patch.empty())
         XMS::ApplyXmlPatchText(m_xml, m_patch.c_str(), m_patch_owner.c_str());

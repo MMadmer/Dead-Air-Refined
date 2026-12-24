@@ -9,13 +9,9 @@ protected:
 
 public:
     physics_shell_animated(CPhysicsShellHolder* ca, bool _update_velocity);
-    virtual ~physics_shell_animated();
+    ~physics_shell_animated();
 
     const CPhysicsShell* shell() const { return physics_shell; }
     CPhysicsShell* shell() { return physics_shell; }
-public:
     bool update(const Fmatrix& xrorm);
-
-protected:
-    virtual void create_shell(CPhysicsShellHolder* O);
 };

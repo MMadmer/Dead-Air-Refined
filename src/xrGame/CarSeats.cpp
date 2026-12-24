@@ -137,7 +137,7 @@ void CCar::seat_taken(Seat& seat)
     CPhysicsShell& shell = *PPhysicsShell();
     shell.Enable();
     if (!m_carries)
-        shell.add_ObjectContactCallback(ActorObstacleCallback);
+        shell.change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = true; });
     m_carries = true;
 
     switch (seat.def().role)
@@ -153,7 +153,7 @@ void CCar::seat_left(Seat& seat, CEntityAlive& /*who*/)
     if (!engaged())
     {
         m_carries = false;
-        PPhysicsShell()->remove_ObjectContactCallback(ActorObstacleCallback);
+        PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = false; });
     }
 
     switch (seat.def().role)

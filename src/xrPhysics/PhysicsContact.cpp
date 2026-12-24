@@ -4,13 +4,11 @@
 #include "StdAfx.h"
 
 #include "ExtendedGeom.h"
-#include "Geometry.h"
-#include "CalculateTriangle.h"
+#include "IPhysicsShellHolder.h"
 #include "MathUtilsOde.h"
 #include "PHCharacterBase.h"
-#include "PhysicsShell.h"
-#include "IPhysicsShellHolder.h"
 #include "Physics.h"
+#include "PhysicsShell.h"
 
 namespace
 {
@@ -25,9 +23,18 @@ SPHContactSide contact_side(const dxGeomUserData* data, u16 material_idx)
     side.holder = data->ph_ref_object;
     if (data->ph_object && data->ph_object->CastType() == CPHObject::tpCharacter)
         side.character = static_cast<CPHCharacterBase*>(data->ph_object);
-    side.callback_data = data->callback_data;
-    side.bone = data->bone_id;
     return side;
+}
+
+// Connects a contact to one of its bodies alone: the other one stands for it like the level.
+void hold_alone(dContact& contact, bool first)
+{
+    const dBodyID body = dGeomGetBody(first ? contact.geom.g1 : contact.geom.g2);
+    VERIFY(body);
+    const dJointID joint = dJointCreateContact(nullptr, ContactGroup, &contact);
+    // A body belongs to the island of its object, joined with others for the step.
+    static_cast<CPHIsland*>(body->world)->DActiveIsland()->ConnectJoint(joint);
+    dJointAttach(joint, first ? body : nullptr, first ? nullptr : body);
 }
 
 // A contact of the solver as its first or its second shape sees it.
@@ -54,40 +61,6 @@ public:
         correction = c.surface.soft_erp;
     }
 
-    float Energy() const override
-    {
-        return E_NL(dGeomGetBody(m_contact.geom.g1), dGeomGetBody(m_contact.geom.g2), m_contact.geom.normal);
-    }
-
-    float OtherEnergy() const override
-    {
-        const dBodyID body = dGeomGetBody(OtherGeom());
-        return body ? E_NlS(body, m_contact.geom.normal, m_first ? -1.f : 1.f) : 0.f;
-    }
-
-    Fvector OwnPosition() const override { return cast_fv(dGeomGetPosition(OwnGeom())); }
-
-    bool OwnLastPosition(Fvector& position) const override
-    {
-        const dxGeomUserData* data = retrieveGeomUserData(OwnGeom());
-        if (!data || data->last_pos[0] == -dInfinity)
-            return false;
-        position.set(cast_fv(data->last_pos));
-        return true;
-    }
-
-    bool PassedPlane(Fvector& plane_normal, float& distance) const override
-    {
-        const dxGeomUserData* data = retrieveGeomUserData(OwnGeom());
-        if (other.shape || !data || !data->pushing_neg)
-            return false;
-        Triangle triangle;
-        CalculateTriangle(data->neg_tri, OwnGeom(), triangle, inl_ph_world().ObjectSpace().GetStaticVerts());
-        plane_normal.set(cast_fv(triangle.norm));
-        distance = triangle.dist;
-        return true;
-    }
-
     // Gives the solver what the callbacks have decided.
     void Apply(bool& do_collide)
     {
@@ -105,7 +78,7 @@ public:
         }
         if (do_collide && response != respBoth)
         {
-            PushOwn();
+            hold_alone(m_contact, m_first);
             do_collide = false;
         }
     }
@@ -123,17 +96,8 @@ private:
         if (shell)
             shell->Enable();
     }
-
-    void PushOwn()
-    {
-        const dBodyID body = dGeomGetBody(OwnGeom());
-        VERIFY(body);
-        const dJointID joint = dJointCreateContact(nullptr, ContactGroup, &m_contact);
-        // A body belongs to the island of its object, joined with others for the step.
-        static_cast<CPHIsland*>(body->world)->DActiveIsland()->ConnectJoint(joint);
-        dJointAttach(joint, m_first ? body : nullptr, m_first ? nullptr : body);
-    }
 };
+
 } // namespace
 
 void call_contact_callbacks(dContact& c, bool first, u16 material_idx_1, u16 material_idx_2, bool& do_collide)
@@ -166,5 +130,5 @@ void call_level_contact_callback(dGeomID shape, CDB::TRI* triangle, const dConta
     contact.normal.invert(cast_fv(c.normal));
     contact.depth = c.depth;
     contact.impact = _abs(dDOT(velocity, c.normal)) * _sqrt(mass.mass);
-    data->callback(contact);
+    inl_ph_world().contact_events().add(data->callback, contact);
 }

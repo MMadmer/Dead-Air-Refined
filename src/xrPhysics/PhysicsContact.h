@@ -19,7 +19,6 @@ struct SPHContactSide
     IPhysicsShellHolder* holder{};
     // The character the shape is a part of.
     CPHCharacter* character{};
-    void* callback_data{};
     SGameMtl* material{};
     u16 material_idx{};
     u16 bone{u16(-1)};
@@ -27,7 +26,8 @@ struct SPHContactSide
 
 // A contact of two shapes, as the shape whose callback is called sees it: `own` is that shape. A callback reads what
 // met, decides whether the two collide and may change how they do. It is called inside a step of the world, so it
-// creates and destroys nothing there.
+// creates and destroys nothing there. Characters and ladders have one; the bodies of shells say how they meet things by
+// rules (ContactRules.h) and hear of it by SPHContactEvent.
 struct SPHContact
 {
     enum EResponse : u8
@@ -54,20 +54,24 @@ struct SPHContact
     EResponse response{respBoth};
     // A force along the normal that drives the two bodies apart in place of the contact.
     float push{};
+};
 
-    // The energy the two bodies lose if they stop along the normal, and the part the other body brings when the own
-    // one is fixed.
-    virtual float Energy() const = 0;
-    virtual float OtherEnergy() const = 0;
-    // The middle of the own shape: now and, if it is known, a step ago.
-    virtual Fvector OwnPosition() const = 0;
-    virtual bool OwnLastPosition(Fvector& position) const = 0;
-    // A fast shape may have gone behind a triangle of the level already: the triangle's normal and the distance of the
-    // shape's middle from its plane.
-    virtual bool PassedPlane(Fvector& plane_normal, float& distance) const = 0;
-
-protected:
-    ~SPHContact() = default;
+// A point where two shapes have met, as a listener of one of them hears of it once the step is over. What moved then is
+// told as it was before the two acted on each other.
+struct SPHContactEvent
+{
+    SPHContactSide own;
+    SPHContactSide other;
+    Fvector point;
+    // Points out of the other shape into the own one.
+    Fvector normal;
+    float depth;
+    // The two bodies lose it if they stop along the normal, J.
+    float energy;
+    // The part of it the other body brings when the own one stands.
+    float other_energy;
+    // The middle of the own shape where the two met: of a fast one, before it went through what it met.
+    Fvector own_middle;
 };
 
 // A contact of a body with a triangle of the level.
@@ -84,4 +88,5 @@ struct SPHLevelContact
 };
 
 using ObjectContactCallbackFun = void(bool& do_collide, SPHContact& contact);
+using ContactEventFun = void(const SPHContactEvent& contact);
 using ContactCallbackFun = void(const SPHLevelContact& contact);

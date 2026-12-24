@@ -54,7 +54,7 @@ protected:
     virtual dBodyID get_body() = 0;
 };
 
-class CPHDisablingBase : public virtual CBaseDisableData
+class CPHDisablingBase : public CBaseDisableData
 {
 public:
     void UpdateValues(const Fvector& new_pos, const Fvector& new_vel);
@@ -78,15 +78,6 @@ protected:
     SOneDDOParams m_params;
 };
 
-class CPHDisablingRotational : public CPHDisablingBase
-{
-public:
-    CPHDisablingRotational();
-    void Reinit();
-    void UpdateL1() override;
-    virtual void set_DisableParams(const SAllDDOParams& params);
-};
-
 class CPHDisablingTranslational : public CPHDisablingBase
 {
 public:
@@ -94,13 +85,4 @@ public:
     void Reinit();
     void UpdateL1() override;
     virtual void set_DisableParams(const SAllDDOParams& params);
-};
-
-class CPHDisablingFull : public CPHDisablingTranslational, public CPHDisablingRotational
-{
-public:
-    void Reinit();
-    void UpdateL1() override;
-    void UpdateL2() override;
-    void set_DisableParams(const SAllDDOParams& params) override;
 };
