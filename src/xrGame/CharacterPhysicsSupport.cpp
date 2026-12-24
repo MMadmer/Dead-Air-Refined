@@ -824,8 +824,9 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
     // animation movement controller issues
     bool anim_mov_ctrl = m_EntityAlife.animation_movement_controlled();
-    // The root does not move by the long motion it is in.
+    // The root does not move by the long motion it is in until the shell stands. A death motion moves it after that.
     const poses::Layer still_root{.bone = K->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace};
+    poses::LayerId held_root{};
     Fmatrix start_xform;
     start_xform.identity();
     if (anim_mov_ctrl)
@@ -833,7 +834,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
         m_EntityAlife.animation_movement()->ObjStartXform(start_xform);
 
         m_EntityAlife.destroy_anim_mov_ctrl();
-        K->AddLayer(still_root);
+        held_root = K->AddLayer(still_root);
     }
     //
     u16 anim_root = K->LL_GetBoneRoot();
@@ -849,7 +850,10 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
         CreateSkeleton(m_physics_skeleton);
 
     if (m_eType == etActor && m_eState == esRemoved)
+    {
+        K->RemoveLayer(held_root);
         return;
+    }
 
     //////////////////////this needs to evaluate object box//////////////////////////////////////////////////////
     if (m_eType != etBitting)
@@ -859,7 +863,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     for (u16 I = 0; I < K->LL_BoneCount(); ++I)
         K->LL_GetBoneInstance(I).unlink_body();
     if (anim_mov_ctrl)
-        K->AddLayer(still_root);
+        held_root = K->AddLayer(still_root);
     K->CalculateBones_Invalidate();
     K->CalculateBones(TRUE);
     if (m_eType != etBitting)
@@ -867,7 +871,10 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     ////////////////////////////////////////////////////////////////////////////
 
     if (m_pPhysicsShell)
+    {
+        K->RemoveLayer(held_root);
         return;
+    }
 
     m_PhysicMovementControl->GetCharacterVelocity(velocity);
 
@@ -906,6 +913,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     m_pPhysicsShell->SetPrefereExactIntegration(); // use exact integration for ragdolls in single
     m_pPhysicsShell->SetIgnoreSmall();
     AddActiveWeaponCollision();
+    K->RemoveLayer(held_root);
 }
 void CCharacterPhysicsSupport::EndActivateFreeShell(
     IGameObject* who, const Fvector& inital_entity_position, const Fvector& dp, const Fvector& velocity)
