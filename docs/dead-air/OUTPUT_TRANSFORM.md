@@ -125,5 +125,21 @@ A shader that draws into the finished picture may read more than 1 from `$user$b
 `$user$game_frame`, and writes codes, not light. `da_output` (x = 1 with an HDR output, y the paper white and z the peak in
 nits, w = 1 for scRGB) is there for one that has to know.
 
+## 5. Cost
+
+Not measured yet. What to measure, with `r__gpu_log` (VULKAN_RENDERER.md 6.3) at 2560x1440:
+
+- **The way back in the forward passes.** Every pixel a converted shader draws pays for `da_scene_from_display` - the grade
+  solved in two steps, the tone curve inverted -, and smoke and fire draw one pixel many times over. The slots are `forward`
+  and within it `fwd_level`, `fwd_sorted`, `fwd_rain` and `fire`. The pair is one build with a loose `da_scene_output.h`
+  whose functions return their argument, a smoking campfire filling the view.
+- **The transform itself** is `post_final`.
+
+**There is no table of the transform.** A 48-cubed one in log space was considered. Steps 2 and 5 are arithmetic without a
+fetch, steps 3 and 4 between them differ from pixel to pixel, and a table would have to be made again at every change of a
+setting, once more for an HDR output, and would band where the curves bend. The way back is the one place it could pay:
+its colours lie within 1 and it depends on nothing but the settings. If the pair above shows more than 0.3 ms in `forward`,
+`da_scene_from_display` reads a table; otherwise this stays as it is.
+
 The conversion of section 3, the targets it holds for, the table of blends, the choice of the output and its levels, and
 the slope the highlights begin with are `GrizzlyTests output`.

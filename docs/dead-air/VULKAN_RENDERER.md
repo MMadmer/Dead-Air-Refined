@@ -912,7 +912,10 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
   step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
   the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
-  function on both sides. `s_position.z` stays written for a mod's own shaders.
+  function on both sides. `s_position.z` stays written for a mod's own shaders. The price is not measured: beyond 16 m
+  every read is one more fetch and a position made anew, for each lamp whose volume covers the pixel and for each sample of
+  GTAO. The slots are `light_vol` and `ao` (6.3); the pair is one build with a loose `da_depth.h` whose `DA_DEPTH_NEAR` lies
+  beyond the far plane, on an open level at night with many lamps.
 - **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
   projection for it.

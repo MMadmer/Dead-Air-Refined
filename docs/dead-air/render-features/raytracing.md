@@ -257,7 +257,11 @@ The characters, the player and every moving object are in every effect, the sun'
   at full, `GT_TILE`) are loaded once into group memory with their surfaces and tonemapped colours; the surfaces come
   from the guide (3.16). It also writes the world cache (3.15).
 - **Filter** (`rt/rt_gi_filter.hlsl`): `gi_filter` a-trous passes of a 3x3 tent (steps 1, 3, 6), weighted by the depth
-  plane, the normal and the luminance.
+  plane, the normal and the luminance. Whether the sequence of 3.17 leaves one of them nothing to do is not measured, so
+  the tiers keep their counts. The measurement: a fixed camera and a pinned weather, the variance of the filtered light
+  after 12, 24 and 48 frames with the tier's passes and with one fewer, and the slots `rt_gi_filter1` to `3` for what a
+  pass costs; a pass goes from a tier whose variance grows by less than a tenth. The occlusion has no such pass: one
+  guided filter follows its accumulation (3.6).
 - The fog and the haze come after, in the combine, as for every surface.
 
 ### 3.12 Ray traced lamp shadows
