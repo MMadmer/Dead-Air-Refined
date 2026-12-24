@@ -209,6 +209,8 @@ target_sources_grouped(
     PHShellActivate.cpp
     PHShellBuildJoint.h
     PHShellNetState.cpp
+    PHVehicle.cpp
+    PHVehicle.h
 )
 
 target_sources_grouped(

@@ -120,6 +120,8 @@ public:
     void unjoin(JointId id);
     // The joint holds the second body to this one from now on, where it is; the pose its angles are counted from stays.
     void rejoin(JointId id, BodyId first);
+    // A joint that holds nothing tells of its two bodies all the same.
+    void set_holding(JointId id, bool holds);
     void set_limits(JointId id, u32 axis, const JointLimits& limits);
     void set_drive(JointId id, u32 axis, const JointDrive& drive);
     void set_spring(JointId id, const JointSpring& spring); // of a wheel

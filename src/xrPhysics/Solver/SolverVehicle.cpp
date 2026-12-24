@@ -45,6 +45,7 @@ public:
     WheelWork work;
     float grip{};
     u16 material{};
+    bool off{}; // it is no longer there
 
     // Of the ground in this step.
     u16 ground{};
@@ -336,6 +337,8 @@ public:
         JPH::RVec3Arg origin, JPH::Vec3Arg down, const JPH::BodyID&, JPH::Body*& ground, JPH::SubShapeID& part,
         JPH::RVec3& at, JPH::Vec3& normal, float& length) const override
     {
+        if (static_cast<const Tyre*>(vehicle.GetWheel(number))->off)
+            return false;
         const JPH::WheelSettings& wheel = *vehicle.GetWheel(number)->GetSettings();
         const float half_width = 0.5f * wheel.mWidth;
         JPH::CylinderShape form(half_width, wheel.mRadius, rounding * std::min(half_width, wheel.mRadius));
@@ -401,6 +404,13 @@ private:
     JPH::BodyID m_level;
 };
 
+// A wheel rolls across its axle.
+void set_axle_of(JPH::WheelSettings& wheel, JPH::Vec3Arg axle, JPH::Vec3Arg ahead)
+{
+    wheel.mWheelForward = axle.Cross(wheel.mSteeringAxis).NormalizedOr(ahead);
+    wheel.mWheelUp = wheel.mWheelForward.Cross(axle).Normalized();
+}
+
 JPH::Ref<JPH::WheelSettings> settings_of(const WheelDesc& wheel, const VehicleDesc& desc)
 {
     const JPH::Vec3 up = to_jolt(desc.up).Normalized();
@@ -408,8 +418,8 @@ JPH::Ref<JPH::WheelSettings> settings_of(const WheelDesc& wheel, const VehicleDe
     const JPH::Ref<JPH::WheelSettings> settings = new JPH::WheelSettings;
     settings->mPosition = to_jolt(wheel.hub) + rise * up;
     settings->mSuspensionDirection = -up;
-    settings->mSteeringAxis = settings->mWheelUp = up;
-    settings->mWheelForward = to_jolt(wheel.axle).Cross(up).NormalizedOr(to_jolt(desc.ahead).Normalized());
+    settings->mSteeringAxis = up;
+    set_axle_of(*settings, to_jolt(wheel.axle).Normalized(), to_jolt(desc.ahead).Normalized());
     settings->mSuspensionMinLength = least_length;
     settings->mSuspensionMaxLength = rise;
     settings->mSuspensionSpring = JPH::SpringSettings(
@@ -555,12 +565,16 @@ void Vehicle::Inside::show(Shown& wheel, bool goes)
         (turned * wheel.turn_at_rest).Normalized(), goes ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
     if (!goes)
         return;
-    // It goes on as the body does until it is led again.
+    // It goes on as the body does until it is led again, and bears what it takes to make it follow.
+    const JPH::Vec3 before = shown.GetLinearVelocity();
     const JPH::Vec3 turning = tyre.GetAngularVelocity() * (steered * wheel.axle);
     const JPH::Vec3 middle = shown.GetCenterOfMassPosition();
     shown.SetLinearVelocityClamped(body.GetPointVelocity(middle) + turning.Cross(middle - hub));
     shown.SetAngularVelocityClamped(body.GetAngularVelocity() + turning);
-    record_of(shown)->told = true;
+    Record& own = *record_of(shown);
+    const JPH::Vec3 pushed = (shown.GetLinearVelocity() - before) / fixed_step - world.system.GetGravity();
+    own.load = {.force = to_engine(mass_of(shown) * pushed)};
+    own.told = true;
 }
 
 Vehicle::Vehicle(World& world, BodyId body, const VehicleDesc& desc)
@@ -613,6 +627,26 @@ void Vehicle::set_spring(u32 wheel, const JointSpring& spring)
 void Vehicle::set_grip(u32 wheel, float grip)
 {
     m_inside->wheels[wheel].tyre->grip = grip;
+    m_inside->world.stir(m_inside->body);
+}
+
+void Vehicle::set_axle(u32 wheel, const Fvector& axle)
+{
+    Inside::Shown& shown = m_inside->wheels[wheel];
+    const JPH::Vec3 straight = JPH::Quat::sRotation(shown.up, -shown.tyre->GetSteerAngle()) * to_jolt(axle).Normalized();
+    shown.axle = straight.Dot(shown.axle) < 0.f ? -straight : straight;
+    set_axle_of(*shown.settings, shown.axle, shown.settings->mWheelForward);
+    m_inside->world.stir(m_inside->body);
+}
+
+void Vehicle::let_go(u32 wheel)
+{
+    Inside::Shown& shown = m_inside->wheels[wheel];
+    shown.tyre->off = true;
+    shown.tyre->work = {};
+    if (shown.body != BodyId::none)
+        m_inside->world.body(shown.body).SetCollideKinematicVsNonDynamic(false);
+    shown.body = BodyId::none;
     m_inside->world.stir(m_inside->body);
 }
 

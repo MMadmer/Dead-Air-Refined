@@ -37,6 +37,14 @@ class CPHElement : public CPhysicsElement, public CPHSynchronize
         Fvector force{}, torque{};
     };
 
+    // A wheel this element goes on: its body stands where the wheel is and holds nothing.
+    struct Carried
+    {
+        CPHElement* element;
+        Fmatrix place; // where it weighs, in this element's frame
+        Solver::Part guard; // what meets things there in its stead
+    };
+
     enum
     {
         flActive = 1 << 0,
@@ -52,6 +60,7 @@ class CPHElement : public CPhysicsElement, public CPHSynchronize
 
     Solver::BodyId m_body{Solver::BodyId::none};
     Solver::Mass m_mass;
+    Solver::Mass m_whole_mass; // of the body: with what it carries
     Solver::Air m_air;
     SAllDDOParams m_rest{worldDisablingParams.objects_params};
     Kept m_kept;
@@ -60,6 +69,8 @@ class CPHElement : public CPhysicsElement, public CPHSynchronize
     u16 m_material;
     SPHContactOwner m_contacts;
     CPHElement* m_parent_element{};
+    xr_vector<Carried> m_carried;
+    CPHElement* m_carrier{};
     CPHShell* m_shell{};
     CPHFracturesHolder* m_fractures_holder{};
     Flags16 m_flags{};
@@ -112,7 +123,7 @@ public:
     const Solver::Mass& Mass() const { return m_mass; }
     void SetMass(const Solver::Mass& mass);
     Fvector mass_Center() const override;
-    const Fvector& local_mass_Center() override { return m_mass.center; }
+    const Fvector& local_mass_Center() override { return m_whole_mass.center; }
     void setDensity(float M) override;
     float getDensity() override { return m_mass.amount / getVolume(); }
     void setMassMC(float M, const Fvector& mass_center) override;
@@ -162,6 +173,10 @@ public:
     // From now on nothing but Lead() moves the body, whatever is in its way; one nobody leads stands.
     void SetLed(bool v);
     void Lead(const Fmatrix& place);
+    // The other element is a wheel of this one from now on: a vehicle leads it, it weighs here, and what pushes it
+    // pushes this body at that point.
+    void carry(CPHElement& wheel, const Fmatrix& place, const Solver::Part& guard);
+    void let_go(CPHElement& wheel);
     void applyForce(const Fvector& dir, float val) override { applyForce(dir.x * val, dir.y * val, dir.z * val); }
     void applyForce(float x, float y, float z) override;
     void applyImpulse(const Fvector& dir, float val) override;
@@ -252,6 +267,7 @@ private:
     Solver::Motion motion() const;
     SPHContactRules body_rules() const;
     xr_vector<Solver::Part> parts() const;
+    xr_vector<Solver::Part> body_parts() const; // with the guards of what it carries
     void add_part(const Solver::Part& part);
     // The solver wakes whatever is changed; a body that sleeps goes on sleeping.
     template <typename Change>
@@ -259,18 +275,22 @@ private:
     void rules_changed();
     void motion_changed();
     void form_changed();
+    void carrier_changed();
 
     void start();
     void place_body(const Fmatrix& place);
     void set_velocities(const Fvector& velocity, const Fvector& turning);
     // No more than its limits let it speed up by in a step.
     void set_load(Fvector force, Fvector torque);
+    // `arm` is counted from the center of mass.
+    void add_load(const Fvector& arm, const Fvector& force, const Fvector& torque = {});
     void apply_impulse(const Fvector& arm, const Fvector& dir, float val);
     void ApplyWind();
 
     Pose pose() const;
     void FillInterpolation();
     void UpdateInterpolation();
+    Fvector shift_of_mass(const Fquaternion& turn) const;
     // A place of the bone by one of the center of mass.
     void from_mass_center(Fmatrix& form) const;
     void CalculateBoneTransform(Fmatrix& bone_transform) const;

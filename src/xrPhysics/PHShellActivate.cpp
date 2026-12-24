@@ -4,6 +4,7 @@
 
 #include "IPhysicsShellHolder.h"
 #include "PHElement.h"
+#include "PHVehicle.h"
 #include "PHWorld.h"
 #include "PhysicsShellAnimator.h"
 
@@ -144,6 +145,7 @@ void CPHShell::Deactivate()
     vis_update_activate();
     DisableObject();
 
+    m_vehicle.reset();
     for (CPHJoint* joint : joints)
         joint->Deactivate();
     for (CPHElement* element : elements)

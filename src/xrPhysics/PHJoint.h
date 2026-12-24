@@ -141,8 +141,15 @@ public:
     bool UpdateBreaking();
     void ClearDestroyInfo();
 
-private:
+    // Of a wheel, for the vehicle that carries it.
     bool joined() const { return m_joint != Solver::JointId::none; }
+    // While it holds nothing it goes on telling how the two elements stand.
+    void set_holding(bool holds);
+    Solver::JointSpring spring_for_solver() const;
+    // About a direction of the world, rad.
+    Solver::JointLimits steering_limits(const Fvector& about) const;
+
+private:
     // The axes that turn or slide; none of a ball.
     u32 used_axes() const;
     void LimitAxisNum(int& axis_num) const;
@@ -156,7 +163,6 @@ private:
     void join(const Fvector& at, const std::array<Fvector, Solver::JointDesc::most_axes>& directions);
     Solver::JointLimits limits_for_solver(u32 axis) const;
     Solver::JointDrive drive_for_solver(u32 axis) const;
-    Solver::JointSpring spring_for_solver() const;
     void limits_changed(u32 axis, const Solver::JointLimits& limits);
     // An axis, or all of them for -1.
     template <typename Change>

@@ -745,6 +745,11 @@ body is always an `SPHContactOwner`: the rules, the listeners and the object of 
 - A joint of the game (`CPHJoint`) keeps the bones' own axes and signs and makes one joint of the solver of them; its limits
   and its friction are that joint's. What scripts and cars ask of it - angles, speeds, motors - is answered in the
   game's axes.
+- A shell goes on wheels when it is told which bones they are (`CPhysicsShell::go_on_wheels`, `CPHVehicle`): the joint of a
+  wheel says where it hangs, what it spins about, how it is sprung and how far it is steered, its form how large it is. The
+  first element carries them: it has their mass, takes what pushes them, and keeps off walls by a guard over each wheel,
+  a form nobody is told of. The joints are at rest and go on telling the angles; whoever changes the spring or the axle of
+  one changes the wheel. A wheel that breaks off is a body of its own again and its joint is gone, the others roll on.
 - What breaks is asked after every step: a joint by the load of its two bodies (`CPHJointDestroyInfo`), a bone by the load
   its part of an element bears (`CPHFracture`). A part that broke off becomes an element of a shell of its own where it is
   (`CPHShellSplitterHolder`), with the velocity it had there; the joints it had go on holding it.

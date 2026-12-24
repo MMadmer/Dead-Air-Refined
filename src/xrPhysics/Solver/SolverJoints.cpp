@@ -156,6 +156,7 @@ void Joints::move(JointId id, JPH::Body& first)
     const JPH::Ref<JPH::TwoBodyConstraint> joint = moved.constraint;
     moved.constraint =
         moved.kind == JointKind::wheel ? new Wheel(first, wheel(joint)) : moved_six(moved.kind, six(joint), first);
+    moved.constraint->SetEnabled(joint->GetEnabled());
     m_system.RemoveConstraint(joint);
     m_system.AddConstraint(moved.constraint);
 }

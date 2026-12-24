@@ -655,6 +655,12 @@ void World::rejoin(JointId id, BodyId first)
     in.stir(id);
 }
 
+void World::set_holding(JointId id, bool holds)
+{
+    m_inside->joints[id].SetEnabled(holds);
+    m_inside->stir(id);
+}
+
 void World::set_limits(JointId id, u32 axis, const JointLimits& limits)
 {
     m_inside->joints.set_limits(id, axis, limits);
