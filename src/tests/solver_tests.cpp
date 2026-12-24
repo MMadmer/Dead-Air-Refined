@@ -8,6 +8,7 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCDB/xrCDB.h"
+#include "xrPhysics/Solver/SolverVehicle.h"
 #include "xrPhysics/Solver/SolverWorld.h"
 
 #include <algorithm>
@@ -112,6 +113,75 @@ struct Line
         speed /= default_l_scale;
     }
 };
+
+// A ton on four wheels that hang under its corners, the front ones first; every other wheel is on the right.
+struct Cart
+{
+    static constexpr float radius = 0.35f, mass = 1000.f, wheel_mass = 20.f, stiffness = 60000.f, base = 2.8f;
+    static inline const float stands = radius + 0.3f - mass * default_world_gravity / (4.f * stiffness);
+
+    const Arena& arena;
+    BodyId body;
+    std::array<BodyId, 4> wheels;
+    std::unique_ptr<Solver::Vehicle> vehicle;
+
+    // `tracks`: the wheels of a side turn together.
+    Cart(const Arena& over, const Fmatrix& place, bool tracks = false) : arena(over)
+    {
+        SPHContactRules rules;
+        rules.whole = this;
+        body = arena.add(box_part(vec(0.8f, 0.3f, 2.f), mCarBody), mass, {}, [&](BodyDesc& desc) {
+            desc.place = place;
+            desc.rules = rules;
+        });
+        rules.ghost = true;
+        std::array<Solver::WheelDesc, 4> descs;
+        for (u32 i = 0; i < descs.size(); ++i)
+        {
+            const Fvector hub = vec(i % 2 ? 0.8f : -0.8f, -0.3f, i < 2 ? 0.5f * base : -0.5f * base);
+            Fcylinder form;
+            form.m_center = {};
+            form.m_direction = vec(1.f, 0.f, 0.f);
+            form.m_height = 0.2f;
+            form.m_radius = radius;
+            const Part tyre{form, mCarWheel};
+            Fmatrix at;
+            at.mul_43(place, place_at(hub));
+            wheels[i] = arena.add(tyre, wheel_mass, {}, [&](BodyDesc& desc) {
+                desc.place = at;
+                desc.rules = rules;
+                desc.motion = Motion::led;
+            });
+            Solver::WheelDesc& desc = descs[i];
+            desc.body = wheels[i];
+            desc.rest = place_at(hub);
+            desc.hub = hub;
+            desc.radius = radius;
+            desc.width = 0.2f;
+            desc.rise = 0.2f;
+            desc.inertia = Mass::of(tyre, wheel_mass).inertia.m[0][0];
+            desc.material = mCarWheel;
+            desc.track = tracks ? u16(1 + i % 2) : u16(0);
+            desc.spring = {stiffness, 5000.f};
+        }
+        vehicle = std::make_unique<Solver::Vehicle>(*arena.world, body, Solver::VehicleDesc{.wheels = descs});
+    }
+
+    void work(const Solver::WheelWork& front, const Solver::WheelWork& rear) const
+    {
+        for (u32 i = 0; i < 4; ++i)
+            vehicle->work(i, i < 2 ? front : rear);
+    }
+    Fvector at() const { return arena.at(body); }
+    float speed() const { return arena.world->velocity(body).dotproduct(arena.world->place(body).k); }
+};
+
+Ground wide_field(u16 material = mConcrete)
+{
+    Ground ground;
+    ground.floor(vec(0.f, 0.f, 0.f), 100.f, material);
+    return ground;
+}
 } // namespace
 
 TEST(solver, mass_of_forms)
@@ -851,6 +921,128 @@ TEST(solver, a_wheel_spins_and_is_steered)
     arena.world->unjoin(hub);
     arena.run(1.f);
     CHECK(arena.at(wheel).y < 1.f);
+}
+
+TEST(solver, a_vehicle_stands_drives_and_stops)
+{
+    const Arena arena(wide_field());
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands, -50.f)));
+
+    // It rests on its springs, and its wheels are where they stand.
+    arena.run(6.f);
+    CHECK_NEAR(cart.at().y, Cart::stands, 0.01f);
+    CHECK_NEAR(cart.at().z, -50.f, 0.01f);
+    CHECK(!arena.world->awake(cart.body));
+    for (u32 i = 0; i < 4; ++i)
+    {
+        const Solver::WheelState wheel = cart.vehicle->state(i);
+        CHECK(wheel.stands, "%u", i);
+        CHECK(wheel.material == mConcrete, "%u", i);
+        CHECK_NEAR(wheel.load, 0.25f * Cart::mass * default_world_gravity, 100.f, "%u", i);
+        CHECK_NEAR(arena.at(cart.wheels[i]).y, Cart::radius, 0.01f, "%u", i);
+    }
+
+    // The torque of the engine moves the cart and the rims of its wheels, up to the speed the engine turns at.
+    constexpr float top = 30.f, torque = 700.f;
+    const float rims = 4.f * 0.5f * Cart::wheel_mass;
+    cart.work({}, {.drive = {top, torque}});
+    arena.run(2.f);
+    CHECK_NEAR(cart.speed(), 2.f * 2.f * torque / Cart::radius / (Cart::mass + rims), 0.3f);
+    CHECK_NEAR(cart.vehicle->state(0).rate * Cart::radius, cart.speed(), 0.05f);
+    CHECK_NEAR(cart.vehicle->state(3).slip, 0.f, 0.05f);
+    arena.run(3.f);
+    CHECK_NEAR(cart.speed(), top * Cart::radius, 0.2f);
+    CHECK_NEAR(cart.at().x, 0.f, 0.05f);
+
+    // Locked wheels stop it by the friction alone.
+    const float from = cart.at().z, speed = cart.speed();
+    cart.work({.brake = 10000.f}, {.brake = 10000.f});
+    arena.run(0.2f);
+    CHECK_NEAR(cart.vehicle->state(1).rate, 0.f, 0.01f);
+    CHECK_NEAR(cart.vehicle->state(1).slip, cart.speed(), 0.05f);
+    arena.run(3.f);
+    CHECK_NEAR(cart.speed(), 0.f, 0.01f);
+    CHECK_NEAR(cart.at().z - from, speed * speed / (2.f * default_world_gravity), 0.4f);
+}
+
+TEST(solver, a_vehicle_turns_where_its_wheels_point)
+{
+    const Arena arena(wide_field());
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands, 0.f)));
+    const Solver::WheelWork engine{.drive = {3.f / Cart::radius, 500.f}};
+    Solver::WheelWork front = engine;
+    front.steer = 0.3f;
+    front.steer_rate = 1.f;
+    cart.work(front, engine);
+    arena.run(0.15f);
+    CHECK_NEAR(cart.vehicle->state(0).steered, 0.15f, 0.02f);
+    CHECK_NEAR(cart.vehicle->state(2).steered, 0.f, 0.001f);
+    arena.run(4.f);
+    CHECK_NEAR(cart.vehicle->state(0).steered, 0.3f, 0.001f);
+    // To the right, about a point on the line of the rear axle.
+    const Fmatrix place = arena.world->place(cart.body);
+    Fvector rear;
+    place.transform_tiny(rear, vec(0.f, 0.f, -0.5f * Cart::base));
+    const float along = arena.world->velocity_at(cart.body, rear).dotproduct(place.k);
+    CHECK_NEAR(along / arena.world->turning(cart.body).y, Cart::base / std::tan(0.3f), 0.5f);
+}
+
+TEST(solver, a_vehicle_on_tracks_turns_on_the_spot)
+{
+    const Arena arena(wide_field());
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands, 0.f)), true);
+    // One wheel of each side is driven, and the belt turns the other.
+    cart.vehicle->work(0, {.drive = {4.f, 8000.f}});
+    cart.vehicle->work(1, {.drive = {-4.f, 8000.f}});
+    arena.run(1.f);
+    CHECK_NEAR(cart.vehicle->state(0).rate, 4.f, 0.05f);
+    for (u32 side = 0; side < 2; ++side)
+        CHECK_NEAR(cart.vehicle->state(side).rate, cart.vehicle->state(side + 2).rate, 1e-4f, "%u", side);
+    CHECK(arena.world->turning(cart.body).y > 0.2f);
+    CHECK_NEAR(cart.at().distance_to(vec(0.f, Cart::stands, 0.f)), 0.f, 0.3f);
+}
+
+TEST(solver, a_vehicle_keeps_to_a_slope_and_climbs_a_kerb)
+{
+    Ground hill;
+    hill.slope(vec(0.f, 0.f, 0.f), 10.f, 40.f, 20.f, mConcrete);
+    {
+        const Arena arena(hill);
+        const float angle = deg2rad(20.f);
+        Fmatrix place = Fidentity;
+        place.j.set(0.f, _cos(angle), -_sin(angle));
+        place.k.set(0.f, _sin(angle), _cos(angle));
+        place.c = Fvector().mul(place.k, 20.f).mad(place.j, Cart::stands);
+        const Cart cart(arena, place);
+        const Solver::WheelWork brake{.brake = 10000.f};
+        cart.work(brake, brake);
+        arena.run(1.f);
+        const Fvector parked = cart.at();
+        arena.run(5.f);
+        CHECK_NEAR(cart.at().distance_to(parked), 0.f, 0.01f);
+        CHECK(!arena.world->awake(cart.body));
+        // Let go, it rolls down by itself.
+        cart.work({}, {});
+        arena.run(1.f);
+        CHECK_NEAR(cart.speed(), -default_world_gravity * _sin(angle) * Cart::mass / (Cart::mass + 40.f), 0.4f);
+    }
+
+    Ground street = wide_field();
+    street.box(vec(-3.f, 0.f, 6.f), vec(3.f, 0.14f, 40.f), mBricks);
+    street.box(vec(-3.f, 0.14f, 20.f), vec(3.f, 1.f, 22.f), mBricks);
+    const Arena arena(street);
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands, 0.f)));
+    const Solver::WheelWork engine{.drive = {5.f / Cart::radius, 700.f}};
+    cart.work(engine, engine);
+    float highest = 0.f;
+    arena.run(3.f, [&] { highest = std::max(highest, cart.at().y); });
+    CHECK(cart.at().z > 9.f);
+    CHECK_NEAR(cart.at().y, Cart::stands + 0.14f, 0.05f);
+    CHECK(highest < Cart::stands + 0.5f, "%f", highest);
+    // What is a wall for the wheels is met by the body.
+    arena.run(5.f);
+    CHECK(cart.at().z < 18.1f);
+    CHECK_NEAR(cart.at().y, Cart::stands + 0.14f, 0.1f);
 }
 
 TEST(solver, limbs_bend_as_far_as_their_joints)

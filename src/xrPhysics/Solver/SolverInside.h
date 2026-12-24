@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // What the world is made of, for the files of this folder that ask the library about bodies: the world itself, the
-// questions about a place (SolverPlace.cpp) and the walker.
+// questions about a place (SolverPlace.cpp), the walker and the vehicle.
 #pragma once
 
 #include "SolverWorld.h"
@@ -26,6 +26,8 @@
 
 namespace Solver
 {
+class Vehicle;
+
 // The library's own state, for as long as there is a world.
 class Library
 {
@@ -156,6 +158,7 @@ struct World::Inside
     PassedBy passed_by{records};
     JPH::PhysicsSystem system;
     Joints joints{system};
+    xr_vector<Vehicle*> vehicles;
 
     const CDB::MODEL& level;
     JPH::BodyID level_body;

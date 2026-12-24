@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "ph_ice.h"
+#include "xrEngine/da_climate.h"
 #include "xrEngine/da_ice.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -14,6 +15,12 @@ namespace
 // is a body standing in the water through it.
 constexpr float ice_contact_depth = 0.25f;
 } // namespace
+
+bool ph_water_bears()
+{
+    return da_climate_enabled() && da_ice_material() != u16(GAMEMTL_NONE_IDX) &&
+        da_climate_ice_strength(1.f, false) >= da_ice_cfg().hold;
+}
 
 u16 ph_contact_material(u16 material, const float* pos, float depth)
 {

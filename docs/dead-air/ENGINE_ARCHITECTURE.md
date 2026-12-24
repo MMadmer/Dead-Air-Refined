@@ -693,8 +693,9 @@ shapes they carry (`IPhysicsGeometry.h`), characters (`PHCharacter.h`), the worl
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
 boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`,
-`SolverWalker.h`, `SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Everything of the physics
-lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what stands until it breaks, characters.
+`SolverWalker.h`, `SolverVehicle.h`, `SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder.
+Everything of the physics lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what stands until it
+breaks, characters.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
@@ -714,6 +715,13 @@ lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what sta
   leaves has limits, which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways
   are counted from the pose the joint was made in, the second body against the first. The library's own constraint serves
   all of them but the wheel, which the first body steers and springs while it spins (`SolverWheel.h`).
+- **A vehicle** (`SolverVehicle.h`) is a body on wheels, or on tracks: wheels that turn together. A wheel is no body on a
+  joint: its cylinder is cast down from the highest place it may take onto what the rules of the body let it stand on - ice
+  among it, a wall never -, holds the body up by its spring and pushes it along and across its way by no more than the
+  friction of the two materials under its load. What the engine, the brakes and the ground do to the turn of the rims is
+  solved as one inside every iteration, so a locked wheel slides, a braked car stands on a slope and nothing depends on
+  how light a wheel is. A wall is met by the body's own forms. The bodies of the wheels are led after every step to where
+  the wheels are and hold nothing; the ground that slows one of them down slows the vehicle.
 - **Questions that need no step**: how deep a body is in what it meets (`World::sunk`), how far bodies that keep together
   get along a way when they slide along what holds them (`World::free_way`), and where the nearest place is that has room
   for forms which are no body yet (`World::find_place`): they are pushed out of what they are in and never through the

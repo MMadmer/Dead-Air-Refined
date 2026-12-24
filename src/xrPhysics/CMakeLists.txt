@@ -276,6 +276,8 @@ target_sources_grouped(
     Solver/SolverShape.cpp
     Solver/SolverShape.h
     Solver/SolverTouch.h
+    Solver/SolverVehicle.cpp
+    Solver/SolverVehicle.h
     Solver/SolverWalker.cpp
     Solver/SolverWalker.h
     Solver/SolverWheel.cpp
@@ -287,7 +289,8 @@ target_sources_grouped(
 # The headers of Jolt stay in the sources that include them and do not get into a batch.
 set_source_files_properties(
     Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverJoints.cpp Solver/SolverLevel.cpp Solver/SolverPlace.cpp
-    Solver/SolverShape.cpp Solver/SolverWalker.cpp Solver/SolverWheel.cpp Solver/SolverWorld.cpp
+    Solver/SolverShape.cpp Solver/SolverVehicle.cpp Solver/SolverWalker.cpp Solver/SolverWheel.cpp
+    Solver/SolverWorld.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_sources_grouped(

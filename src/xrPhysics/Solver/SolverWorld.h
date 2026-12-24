@@ -144,6 +144,7 @@ public:
 
 private:
     friend class Walker;
+    friend class Vehicle;
     struct Inside;
     std::unique_ptr<Inside> m_inside;
 };
