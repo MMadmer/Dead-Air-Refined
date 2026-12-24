@@ -35,7 +35,7 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Upscalers**: NVIDIA DLSS / DLAA through Streamline's Vulkan path, AMD FSR through the signed Vulkan DLLs of the AMD
   FSR SDK 2.4.0 (`Externals/fidelityfx-sdk`: FSR 4.1 on RX 6000 and newer, FSR 3.1.6 elsewhere), Intel XeSS Super
   Resolution through `libxess.dll` (any GPU with Shader Model 6.4 and DP4a; the device is made with the extensions
-  and features XeSS asks for, `DeviceCreateInfo::deviceRequirements`), the engine's TAA otherwise. Each is a row of
+  and features XeSS asks for, `DeviceCreateInfo::deviceExtensions` and `deviceFeatures`), the engine's TAA otherwise. Each is a row of
   its own, and they exclude each other (section 5).
   - The DLSS row is hidden when the adapter does not support DLSS (Streamline's `slIsFeatureSupported`), and a saved
     DLSS choice is switched off at the start. Streamline starts with the renderer on every NVIDIA adapter, so DLSS can
@@ -484,7 +484,7 @@ that leaves it room, the rendered rate stays.
   none: a stand there shows rendered frames alone.
 - **GeForce RTX 20 and 30.** NVIDIA's runtime refuses them. Universal MFG Unlocker
   (`Externals/mfg-unlocker`, `MFGUnlocker.dll`) changes that in the game's own process: it is loaded before
-  `slInit`, on these cards alone (`rtx_without_frame_generation`: the GPU's architecture from NVIDIA's own interface,
+  `slInit`, on these cards alone (`rtx20or30`: the GPU's architecture from NVIDIA's own interface,
   `nvapi64.dll`, which `da_streamline.cpp` loads at run time), and only when a DLSS multiplier is chosen, because it
   adds about 7 s to the start. Until then `r__caps` says `dlssg_next=1`: the options offer the multipliers and ask for
   a restart. The unlocker's own window and log are turned off in `MFG-Unlocker\RTX40MFG-UI.ini` beside the
@@ -697,7 +697,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 
 - **The census** (`r__vram_census`, `gvk::LogMemoryCensus`; also written by itself when the traced scene is refused for
   memory): the budget and the process's use, the allocator's blocks against what is placed in them, every resource
-  by kind and by the code that made it (the creator's address, which `sym.py` of the debug tools turns into a line), the
+  by kind and by the code that made it (the creator's address, which the program's symbols turn into a line), the
   largest ones by their debug names, and the textures: those loaded for drawing, those no pass bound for the last ten
   seconds and, by folder, those no pass bound since they were loaded (`CResourceManager::LogTextureUse`, the frame
   `CTexture::Apply` and the traced scene stamp). `tools/qa/water/vram_census.lua` writes it on the stand.

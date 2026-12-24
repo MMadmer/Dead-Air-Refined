@@ -45,7 +45,7 @@ renderers before 1.7.0 removed them.
   `kLampSlopeBiasClamp`): unclamped, a wall a lamp saw edge-on (a flashlight lying beside it) went back a metre and
   more in the map, and the ground behind took the light through the wall.
 - A lamp the actor carries (never-demote) takes his shadow model's body but not its weapon and gear
-  (`CActor::render_shadow_caster`): those sit centimetres off the lamp. 1.6.1 kept the whole model out of them and the
+  (`CActor::update_shadow_caster`): those sit centimetres off the lamp. 1.6.1 kept the whole model out of them and the
   player lost his shadow on the walls around.
 
 - The frame's faces are culled and recorded up front on worker threads, every worker's share of each atlas batch
@@ -56,9 +56,9 @@ renderers before 1.7.0 removed them.
 - **A face collects all its casters in one build** (`build_subspace()`), whichever thread does it. Statics gathered in a task
   and dynamics in the flush gave a face, once several lamps were queued, a wrong set of casters now and then: shadows blinked
   for seconds at rest and danced over the rooms while the player walked.
-- Gone with it: the shadow casters' occlusion tests (`light::svis`, one query and one extra draw per face per frame
-  - a query cannot be issued in a deferred list, and the lamp shadow cache keeps the faces' statics instead) and the light list they needed (`Lights_LastFrame`). The cache's copy quad has vertices
-  of its own: the shared dynamic stream cannot be locked from a worker.
+- A shadow caster has no occlusion test: a query cannot be issued in a deferred list, and the lamp shadow cache keeps the
+  faces' statics instead. The cache's copy quad has vertices of its own: the shared dynamic stream cannot be locked from a
+  worker.
 
 ## 4. Measured
 
@@ -84,13 +84,9 @@ nine batches walked every tile: 0.6 ms more GPU than the stock lights.
 
 The stock accumulation shaders (`accum_spot_*`, `accum_omni_*`, `accum_base.ps`) light nothing on these renderers:
 `da_light_volume.ps` shades every lamp. A lamp's projector texture (`spot_texture`) still applies, but for the two
-stock torch cookies (section 7). Gone from these
-renderers with the stock path: its spot and point blenders and shaders (`s_accum_spot`, `s_accum_point`, a lamp's
-`s_spot` / `s_point`, which `set_texture` compiled per projector), `accum_spot` / `accum_point`, the translucent shadow
-fill (`phase_smap_spot_tsh`: the volumes read no translucency, the translucent casters write their depth like the
-rest), the overlay's `accum_base.ps` and `accum_omni_unshadowed.ps`; and the volumetric slices (`accum_volumetric*`, a
-lamp's `s_volumetric`): the records light the air as well (`VOLUMETRIC_LIGHT.md`, section 4). The torch's warmup takes its
-projector texture.
+stock torch cookies (section 7). A lamp has no blender and no shader of its own, the volumes read no translucency - the
+translucent casters write their depth like the rest -, and the records light the air as well (`VOLUMETRIC_LIGHT.md`,
+section 4). The torch's warmup takes its projector texture.
 
 ## 7. The beam of a torch (1.7.0, `r3\da_torch_beam.h`)
 

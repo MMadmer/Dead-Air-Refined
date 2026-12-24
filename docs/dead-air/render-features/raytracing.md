@@ -121,16 +121,16 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
   and the mask reads as shadow. Of Ultra's two rays the second goes only where the frame before left the point or a
   neighbour in a penumbra (`RT_SUN_SETTLED`, the history gathered at the point's previous place). The first-person
   hands follow the world's rule; no sun ray is traced in a frame without a sun pass (`render_sun`'s own test). Output
-  `rt_rt_sun_raw` R16G16F (visibility, hit distance).
+  `$user$rt_sun_raw` R16G16F (visibility, hit distance).
 - **Denoise**: temporal (`rt/rt_temporal.hlsl`, shared with AO): reproject with the velocity, bilateral history fetch
   with previous depth, 3x3 min/max clip, alpha = max(1/(n+1), 0.1), history length in the second channel, reset on
   `da_history_reset()`; spatial: two a-trous passes of a 3x3 tent (steps 1, 3), weights on the depth plane and the
   normal from the filters' guide (3.16), radius from the penumbra estimate, early out where the kernel is uniform.
-  Output `rt_rt_sun` R8_UNORM. Quality Low: no jitter, no denoise (raw hard shadows).
+  Output `$user$rt_sun` R8_UNORM. Quality Low: no jitter, no denoise (raw hard shadows).
 - **Combine**: `accum_sun_near.ps` (the near and middle elements): `s = sunmask * shadow(PS) * rt` where `rt =
   da_rt.y > 0.5 ? s_rt_sun.Load(pixel) : 1`, before the SSS contact shadows. `accum_sun_far.ps`: after the distance
   fade `s = min(s, rt)`, so past the fade RT keeps static shadows at every distance. `s_rt_sun` = `$user$rt_sun`, bound
-  in every sun element of `blender_light_direct.cpp`.
+  in the light, seam and far elements of the sun's blender (`Deferred/Base/r2_rendertarget.cpp`).
 - HUD self-shadow, actor shadow map, rain map: unchanged; the moving casters and the nearest lamps: 3.10, 3.12.
 
 ### 3.6 RTAO
@@ -155,7 +155,7 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
 ### 3.7 RT reflections (water and puddles)
 Order inside `phase_combine`: combine_1 -> scene grab ->
 **`da_rt_reflections_pass()`** -> `phase_da_puddle_refl` -> forward.
-1. **Requests** into `rt_rt_refl_req` RGBA16F (cleared to 0): xy = octahedral world reflection direction, z = view
+1. **Requests** into `$user$rt_refl_req` RGBA16F (cleared to 0): xy = octahedral world reflection direction, z = view
    depth of the reflecting surface, w = kind (1 puddle, 2 water).
    - Puddles: `da_puddle_refl.s` element 1, `da_puddle_refl_req.ps` = the existing mask, ripple normal and
      `vreflect` of `da_puddle_refl.ps` without the march; only where `gbd.ground` and mask > 0.004; skipped when dry.
@@ -174,7 +174,7 @@ Order inside `phase_combine`: combine_1 -> scene grab ->
      added; then the combine_1 fog (camera to hit) and the current exposure, so both paths are the scene's linear light
      (`OUTPUT_TRANSFORM.md`).
    - Miss: alpha 0.
-   Output `rt_rt_refl` RGBA16F (rgb, confidence: 1 hit, edge-faded for reuse, 0 miss).
+   Output `$user$rt_refl` RGBA16F (rgb, confidence: 1 hit, edge-faded for reuse, 0 miss).
 3. **Consumers** (runtime branch on `da_rt.x`, no permutation, not under `USE_REFLECTIONS`, so RT reflections work on
    every preset):
    - `water.ps`: when the request depth at `pos2d` matches this fragment's depth (of two water bodies behind each
@@ -426,10 +426,9 @@ to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture
 | `Deferred/Base/r2_R_lights.cpp` | `da_rt_lamps_select`, `da_rt_lamps_pass` |
 | `Deferred/Base/r2.cpp` | `da_rt_device_create/destroy`; `da_rt_frame_begin()` in `OnCameraUpdated`; `da_rt_traced_visual` |
 | `Deferred/Base/r2_loader.cpp` | `da_rt_level_load()` / `da_rt_level_unload()` |
-| `Deferred/Base/r2_rendertarget.cpp` | `da_rt_targets_create` with the targets |
+| `Deferred/Base/r2_rendertarget.cpp` | `da_rt_targets_create` with the targets; `s_rt_sun` in the sun's blender |
 | `Deferred/r4_rendertarget_phase_combine.cpp` | `da_rt_ao_pass`, `da_rt_gi_pass`, `da_rt_gloss_pass` before combine_1; the grab condition; `da_rt_reflections_pass` |
 | `Render/da_veg.cpp`, `Render/da_reeds.cpp` | the scene let go and gathered again when the plants or reeds detach or return models |
-| `Render/blenders/blender_light_direct.cpp` | `s_rt_sun` in every sun element |
 | `Render/Blender_Recorder_StandartBinding.cpp` | binder `da_rt` = (reflections, shadows, AO, quality) live this frame; the GI constants |
 | `Render/xrRender_console.cpp` | commands (4.1), `r__caps` `rt`, `rt_tier` |
 | `Backend/GpuTimers.cpp` | `RtScene`, `RtSun`, `RtAO`, `RtRefl`, `RtGloss`, `RtGI`, `RtLamps`; `[gpu]` fields `rt_scene=` ... `rt_lamps=`, the `[gpu.rt]` line per dispatch (`VULKAN_RENDERER.md` 8) |
@@ -462,9 +461,9 @@ unavailable, saved values are switched off at start with one log line.
 | moving-object scratch | 32 MB | level |
 | geometry / instance / material tables | raw buffers by device address | level |
 | frame data (instances, per-frame tables, bone palettes) | the context's frame memory by address | frame |
-| `rt_rt_sun_raw`, `rt_rt_sun_hist[2]`, `rt_rt_sun` | RG16F, RGBA16F x2, R8; render size | renderer |
-| `rt_rt_ao_half`, `rt_rt_ao_hist[2]`, `rt_gtao`, `rt_ssao_temp` | RG16F, RGBA16F x2 at the AO resolution; existing | renderer |
-| `rt_rt_refl_req`, `rt_rt_refl` | RGBA16F x2, render size | renderer |
+| `$user$rt_sun_raw`, `$user$rt_sun_hist0` and `1`, `$user$rt_sun` | RG16F, RGBA16F x2, R8; render size | renderer |
+| `$user$rt_ao_half`, `$user$rt_ao_hist0` and `1`, `rt_gtao`, `rt_ssao_temp` | RG16F, RGBA16F x2 at the AO resolution; existing | renderer |
+| `$user$rt_refl_req`, `$user$rt_refl` | RGBA16F x2, render size | renderer |
 | glossy: raw, distance, history x2, result, scene copy | RGBA16F, R16F (half), RGBA16F (full) | renderer |
 | GI: raw, z, history x2, aux x2, temp, result; world cache | RGBA16F / R32F (half), RGBA16F / RG16F (full); 16 MB buffer | renderer |
 | `$user$rt_lamps` | R32G32_UINT, render size | renderer |

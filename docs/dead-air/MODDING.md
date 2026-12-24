@@ -3647,7 +3647,7 @@ past about `a_CDOM(440) = 0.5` the blue coefficient exceeds the red and the wate
 rather than blue.
 
 Below half a metre a second of wind the surface is a mirror. Cox-Munk's 0.003 intercept is the
-ocean's residual swell, which a pond does not have, so both the CPU budget (`water_mss`) and the
+ocean's residual swell, which a pond does not have, so both the CPU budget (`mean_square_slope`) and the
 shader (`da_w_mss`) take the threshold off the wind and fade the law in over the next metre a
 second - with the gust field applied before the threshold, which is what draws cat's paws in a
 light air: the lulls go glassy, the tongues ripple.
@@ -3671,7 +3671,7 @@ frame per actor. `qa_water_state` prints what got baked.
 
 The same sweep bakes the **puddle fill map** (`$user$puddle_fill`, R16F): a Planchon-Darboux fill
 over the same terrain heights - how deep water would stand in each dip. It ADDS to the noise
-(`DA_PUDDLE_FILL_GAIN` 0.8 per full 25 cm, `da_puddle_fill_gain` on the CPU): the noise is the
+(`DA_PUDDLE_FILL_GAIN` 0.8 per full 25 cm, `puddle_fill_gain` on the CPU): the noise is the
 ground's small relief, the ruts and hollows a 1.4 m lattice cannot see, and the map raises the
 level in the dips on top of it, so they fill first and deepest. It used to REPLACE the noise, and
 flat ground - a village yard, a road, the ground round a campfire - held no water in any storm,
@@ -3715,7 +3715,7 @@ a half times as deep as it is wide between 5 and 35 cm, as a ring whose radius r
 while it is fed - the collapsing cavity throwing its rim out, which is why a real splash's ring
 starts fast and only then settles to the speed of its waves. The cavity's size is all that decides
 which wavelengths the ring is made of; the solver does the rest. The front of a ring past the
-window's edge is continued by the analytic layer at `water_ripple_speed`, the group speed of the
+window's edge is continued by the analytic layer at `ripple_speed` of `env::WaterFrame`, the group speed of the
 waves that lead a pistol's train.
 
 A wading foot is a travelling pressure footprint, not a source of height. The pass over the
@@ -3754,7 +3754,7 @@ Four things about it are not preferences, and each is a way this feature is usua
   into mush;
 * dry ground is in the field too, with a puddle's losses: a wave that runs up a bank dies there
   in a second instead of reflecting, which is what a beach does;
-* the damping ramps over the outer 4 m of the window (`water_ripple_edge`, the same metres on
+* the damping ramps over the outer 4 m of the window (`env::WaterFrame::ripple_edge`, the same metres on
   every grid), or every wave echoes off the invisible rim - and the spectral domain is periodic,
   so without it a ring leaving one side would come back in from the other.
 
@@ -4045,9 +4045,8 @@ axis now leans no more than thirty degrees, the ring sits twenty-five round it, 
 reach twenty metres: a roof, a porch or an awning is within that above the head - a hangar roof
 too - and a fence across the yard is not shelter. `qa_visor_state` prints the exposure as density times
 cover, so the next time the glass is dry in the rain the answer is one line. On the rig in the
-same storm the exposure holds at 1.0 where it had gone to nothing. `visor_live.lua`
-is the probe: the visor driven the way the game drives it, with nothing pinned, reported every two
-seconds for two minutes, and `live_timeline.py` lays the log out as a table.
+same storm the exposure holds at 1.0 where it had gone to nothing, with the visor driven the way the
+game drives it and nothing pinned for two minutes.
 
 **A tree crown is not a roof.** A player standing next to a poplar in a storm watched the visor
 dry for twenty seconds at a time and fill again for three, in step with the wind. The sky probe
@@ -4058,7 +4057,7 @@ to zero. The rain's ray
 (`CEffect_Rain::RayPickThrough`) now carries on through every PASSABLE material but water -
 foliage, occluders, kill volumes, invisible walls: what a bullet does not stop, a drop does not
 stop at - to the first surface the water lands on, and the cover probe asks it that way. (A campfire's own roof
-test, `CZoneCampfire::SkyAbove`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
+test, `CZoneCampfire::under_sky`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
 the flag is the game's, so a mod's foliage answers the same as the stock poplar. `visor_scene.lua`
 is the probe: a player's own save copied to the rig, nothing pinned, reported every second with
 every ray's hit (`qa_visor_state` prints the lean, the heading and what each ray met), and
@@ -4213,13 +4212,13 @@ the edge of the detail radius shrinks away instead of going in three visible ste
 ## Fall damage and sliding
 
 The character's collision damage (`fMinCrashSpeed` / `fMaxCrashSpeed`, `ph_collision_damage_factor`,
-the material's `bounce_damage_factor`) is computed from the velocity INTO the surface. The stock
+the material's `fBounceDamageFactor`) is computed from the velocity INTO the surface. The stock
 engine also counted the speed along the surface times the material friction, so a fall that
 brushed a wall was charged as a hit at the fall speed on every step of the slide, more than the
-landing itself; that term is gone (`PHSimpleCharacterInline.h`). A body contact with static
-geometry while airborne keeps half the material friction (`PHSimpleCharacter.cpp`, `InitContact`),
+landing itself; that term is gone (`CPHCharacterDamage::TakeStanding`). A body contact with static
+geometry while airborne keeps half the material friction (`CPHCharacter::Judge`),
 so the surface brakes a slide by its normal load - barely on a wall, more on a slope. Passable
-materials (bushes) keep the stock full-speed formula. Both are deliberate departures from the CoC
+materials (bushes) hurt nobody who falls through them. Both are deliberate departures from the CoC
 and DA sources, requested for the mod.
 
 A landing in water ends on the ground under it, and the water only slows the body on the way.

@@ -604,4 +604,6 @@ drive. Do not install both. Existing saves are preserved.
 - When a contract changes, update the corresponding specification and the
   README references in the same batch. The README lists every document.
 - `python tools/check/docs.py` holds the documents to the repository: every
-  path, link, console command and pinned revision they name exists.
+  path, link, console command and pinned revision they name exists, and so does
+  every source file, class and function written in their code. A document that
+  tells of another program or of the past stands in the check's `TALES`.

@@ -37,7 +37,7 @@ Cost (RTX 3070 Laptop, DirectX 12, 1440p, DLSS Balanced): 0.14 ms over the stock
 ## 2. Motion blur
 
 An option of its own, Video -> Effects -> Motion blur (`r__mblur`, saved, off by default): a matter of taste, so no
-quality preset sets it. The stock one (`mblur.h`, behind the `-mblur` switch) smeared the whole frame by the camera's
+quality preset sets it. The stock one (behind the `-mblur` switch) smeared the whole frame by the camera's
 motion, weapon included, and the combine pass the game runs never called it; it and `r2_mblur` are gone.
 
 McGuire et al. 2012, as DOOM Eternal runs it (`r4_rendertarget_phase_da_mblur.cpp`, `da_mblur*.ps`, `da_mblur.h`):

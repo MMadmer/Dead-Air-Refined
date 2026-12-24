@@ -137,7 +137,7 @@ Everything the rain drives follows the liquid share:
 
 | System | Rule |
 |---|---|
-| rain rate, fog | `rain_rate_mmh = 25 d^1.5 liquid`; snow thickens the haze: `ext += 2.5 S^0.7` (S mm/h w.e.) |
+| rain rate, fog | `rain_mmh = 25 d^1.5 liquid`; snow thickens the haze: `ext += 2.5 S^0.7` (S mm/h w.e.) |
 | published wetness | `env::frame().weather`: `wetness` = authored wetness x liquid (the wet look, the rain map); `snow` = max(authored, snow rate) |
 | rain sheet | divided between streaks and flakes by the liquid share |
 | rain bed sound | x liquid (snowfall is silent) |

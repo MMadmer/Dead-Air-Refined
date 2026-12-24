@@ -278,7 +278,7 @@ item's list. The list lengths before the modules are taken from the system confi
 the module stage, and the module that made the list longer is the one whose stage did. The
 actor wearing a module's mesh (a module outfit) is written with the model its own section
 names. The quest runtime's tasks of a present module (`nq.<module>.<quest>.<task>` in the
-actor's task registry, `REGISTRY_CHUNK`) are left out of the registry `.scop` gets and come
+actor's task registry, `REGISTRY_CHUNK_DATA`) are left out of the registry `.scop` gets and come
 back once the registries are read; the active task id stays as it is (the base game finds no
 such task and shows none active).
 
