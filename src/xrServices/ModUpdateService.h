@@ -35,7 +35,7 @@ enum class Failure : u8
     Space,
     Disk,      // the game's folder takes no files
     Damaged,   // the release is not what its descriptor says
-    Rules,     // the release breaks the catalog's rules
+    Rules,     // the catalog does not take the release: it breaks a rule or is revoked
     Unlisted,  // the catalog does not offer the module
     Moved,     // the catalog names another repository for it
     Flagged,   // by VirusTotal

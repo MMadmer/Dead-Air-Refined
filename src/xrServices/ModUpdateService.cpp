@@ -689,7 +689,7 @@ ModReason mod_catalog_refusal(const XMS::Module& module, std::string_view text, 
     if (0 != xr_stricmp(listing->github.c_str(), module.update_github.c_str()))
         return {Failure::Moved, "the catalog names another repository for this module"};
     if (const XMS::Catalog::Revocation* revoked = index->Revoked(module.id, descriptor.version, listing->key.id))
-        return {Failure::Unlisted, "withdrawn from the mod catalog: " + (revoked->reason.empty() ? xr_string("no reason given") : revoked->reason)};
+        return {Failure::Rules, "withdrawn from the mod catalog: " + (revoked->reason.empty() ? xr_string("no reason given") : revoked->reason)};
     if (ModRelease::ParseVersion(descriptor.version) < ModRelease::ParseVersion(listing->minVersion))
         return {Failure::Rules, "below the lowest version the catalog lists (" + listing->minVersion + ")"};
     xr_string error;
@@ -1780,7 +1780,7 @@ ModReason mod_install_refusal(const ModService& service, pcstr moduleId)
         if (entry->vt.verdict == ModCatalog::Verdict::Block)
             return {Failure::Flagged, "VirusTotal: flagged by " + (entry->vt.flaggedBy.empty() ? xr_string("antivirus engines") : entry->vt.flaggedBy)};
         if (!entry->revoked.empty())
-            return {Failure::Unlisted, "withdrawn from the mod catalog: " + entry->revoked};
+            return {Failure::Rules, "withdrawn from the mod catalog: " + entry->revoked};
     }
     const bool underWay = std::ranges::any_of(service.installs, [moduleId](const ModuleStatus& status)
     {
