@@ -442,6 +442,7 @@ void CBaseMonster::ProcessScripts()
 
     // обновить мир (память, враги, объекты)
     UpdateMemory();
+    update_enemy_accessible_and_at_home_info();
 
     anim().accel_deactivate();
 

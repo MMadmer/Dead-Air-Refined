@@ -6,11 +6,12 @@
 #include "ai/monsters/state_monster.h"
 #include "ai/monsters/monster_brain.h"
 
-void CStateChoice::load(Skills::Overlay& overlay)
+void CStateChoice::read_skills(Skills::Overlay& overlay, xr_vector<Skills::Table>& tables) const
 {
-    inherited::load(overlay);
+    inherited::read_skills(overlay, tables);
 
-    const auto add = [this](pcstr section, const Skills::Row& row) {
+    Skills::Table table;
+    const auto add = [this, &table](pcstr section, const Skills::Row& row) {
         Skills::Skill skill;
         xr_string mistake;
         if (!Skills::read(row, skill, mistake))
@@ -18,7 +19,7 @@ void CStateChoice::load(Skills::Overlay& overlay)
         else if (skill.state != u32(-1) && !has_state(skill.state))
             Msg("! [%s] %s = %s: the state is not among those to choose from here", section, row.name, row.words);
         else
-            m_choice.put(std::move(skill));
+            table.put(std::move(skill));
     };
 
     for (const Skills::Row& row : rows())
@@ -35,10 +36,18 @@ void CStateChoice::load(Skills::Overlay& overlay)
 
         const pcstr own = below ? entry.row.name + dot + 1 : entry.row.name;
         if (!xr_strcmp(entry.row.words, "off"))
-            m_choice.remove(own);
+            table.remove(own);
         else
             add(entry.section, {own, entry.row.words});
     }
+    tables.push_back(std::move(table));
+}
+
+void CStateChoice::take_skills(std::span<const Skills::Table>& tables)
+{
+    inherited::take_skills(tables);
+    m_choice = Skills::Choice(tables.front());
+    tables = tables.subspan(1);
 }
 
 void CStateChoice::initialize()

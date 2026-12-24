@@ -256,6 +256,11 @@ there (`scent`), its pack and its controller (`kin`), a script (`script`). It ch
 their danger, one within its home before any other, and forgets one after 20 s without a word (a bloodsucker after 40 s).
 Nothing of it is saved.
 
+The sounds a mutant heard and the hits it took are kept apart from that (`monster_sound_memory.h`, 20 s;
+`monster_hit_memory.h`, 50 s), because they are events and not beliefs about a creature: a sound may have no creature
+behind it, one creature makes several of different danger, and the states go by the most dangerous of them or by the time
+and the place of the last hit, whoever dealt it. What an event says of an enemy becomes a word of the store at once.
+
 Where it goes for him is the trait `knowledge` of its section. `omniscient`, the default, is how mutants have always
 hunted: an enemy it knows of is chased, circled and leapt at where he is, seen or not. With `belief` it goes where it
 takes him to be: the place itself while it sees him, then on with his last velocity for 1.5 s, then the spot of the
@@ -560,7 +565,7 @@ beside the picture, in four stages:
 
 1. **look** - many eyes at once: the eye's place on the body, what its view takes in;
 2. **choose** - one eye after another: what of it matters, which bodies the rays need, the budget of the extra rays;
-3. **pose** - each looked at body once a frame, for all who look at it: its bones, its parts by their size;
+3. **pose** - many bodies at once, each once a frame for all who look at it: its bones, its parts by their size;
 4. **rays** - many eyes at once: the level, then what stands in it, then other bodies. The share of the light that gets
    through is the product of what the materials let through; less than the threshold is no sight.
 
@@ -569,6 +574,13 @@ A creature looks on one update and sends its rays on the next; a fighter looks a
 point of the body the next time, a larger bone being the likelier (`body_points.h`); each eye draws its points from a
 sequence of its own, so what it finds does not depend on the threads or on who else looks. `mt_ai_vision 0` runs the same
 stages on one thread.
+
+These rays have no budget per frame, and none is put off. Only who has thought this frame asks, and the engine's scheduler
+bounds that: a frame gives the thinking 1.5 to 10 ms, the most overdue first, and what falls due together is spread over
+the frames that follow. A ray through a level of 1.5 million triangles takes about 3 us (`OPTIMIZATION_PLAN.md`), and the
+rays go over all threads. One put off would leave a sight older than its owner takes it to be. `rays_per_frame` is for the
+rays the AI of people casts besides (`Sense::los`, the lamps, the occlusion of sounds): those may wait. The suite
+`perception_bench` of the unit tests measures the rays of 100 eyes at 200 bodies.
 
 People meet back faces like bullets do, mutants do not. People and carried things are looked at by people; a mutant looks
 at its enemies and at bodies, and from its own kind around it learns whom they fight. `ai_use_old_vision 1` aims at the
@@ -717,8 +729,8 @@ script, restored, and what only mutants have: scent (near enough without eyes or
 Globals: `level.ai_noise(pos, loudness, kind, who)` with `kind` one of `step`, `landing`, `reload`, `grenade_draw`,
 `item`, `torch_click`, `impact`, `voice`, `shot`, `explosion` (loudness 1.0 = a sprint on neutral ground; `who` may be
 nil: an unattributed noise is a possible enemy to everyone who hears it); `level.ai_line_vis(from, to)` (the vision
-transparency product of the AI's full-test static line between two points, 0 blocked .. 1 clear; a line counts as clear
-above `[ai_awareness] opaque_below`; outside the ray budget); `level.ai_darkness()` (0 day .. 1 night, as the light
+transparency product of the AI's full-test static line between two points: 1 clear, 0 blocked, which is less than
+`[ai_awareness] opaque_below`; outside the ray budget); `level.ai_darkness()` (0 day .. 1 night, as the light
 sense reads it); `ai_stat(key)` (a counter's current value); `ai_feature_enabled(name)`.
 
 Reports: `dead_air_x64_ai.subscribe_report(fn)` / `unsubscribe_report(fn)`; `fn(receiver, target, kind, channel,
@@ -774,6 +786,7 @@ line break). `p_*_us` are microseconds per second of game time (ms per frame = v
 | all AI code (`p_total_us`) with 16+ online stalkers in combat | average <= 0.5 ms per frame; `p_max_us` <= 0.4 ms for one NPC update |
 | each part | <= 0.15 ms per frame (knowledge, senses), <= 0.1 ms (others) |
 | new rays | 48 per frame, round-robin, deferred beyond; muzzle flash at most one event per shooter per 500 ms |
+| rays of the eyes | bounded by how many think in a frame ("Sight") |
 | memory | <= 4 KB per NPC, <= 2 KB per squad |
 | Lua | wrappers throttled per NPC (>= 250 ms), no loops over all online stalkers |
 

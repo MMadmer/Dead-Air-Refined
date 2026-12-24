@@ -418,12 +418,6 @@ public:
 
 //////////////////////////////////////////////////////////////////////////
 
-struct t_fx_index
-{
-    s8 front;
-    s8 back;
-};
-
 using SEQ_VECTOR = xr_vector<EMotionAnim>;
 using VELOCITY_CHAIN_VEC = xr_vector<SEQ_VECTOR>;
 
