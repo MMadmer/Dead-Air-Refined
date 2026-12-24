@@ -159,6 +159,12 @@ creature) that says where the muzzle is, how it moves and who answers for the sh
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
 and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
 
+**A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
+level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

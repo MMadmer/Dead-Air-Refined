@@ -12,6 +12,7 @@
 #include "voxel_terrain_game.h"
 #include "script_game_object.h"
 #include "da_shells.h"
+#include "surface_fx.h"
 #include "da_gamepad_feedback.h"
 #include "HUDManager.h"
 #include "xrServer.h"
@@ -158,6 +159,7 @@ CLevel::~CLevel()
     }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
+    surface_fx::level_unload();
 }
 
 void CLevel::PrefetchSound(LPCSTR name)

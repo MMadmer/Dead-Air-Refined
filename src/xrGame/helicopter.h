@@ -254,6 +254,7 @@ protected:
 public:
     void DieHelicopter();
     void TurnLighting(bool bOn);
+    bool LightStarted() const { return m_searchlight.burns(); }
     void TurnEngineSound(bool bOn);
 
 protected:

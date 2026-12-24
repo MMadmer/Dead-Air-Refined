@@ -2,13 +2,15 @@
 // Released under the MIT licence, see License.txt
 //
 // Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a
-// fixture shows what it was last told, whatever it was before.
+// fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark.
 #include "check.h"
 
 #include "xrCore/xrCore.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/device.h"
 #include "xrGame/light_fixture.h"
+#include "xrGame/surface_fx.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 
 namespace
 {
@@ -207,4 +209,88 @@ TEST(fx, an_ambient_light_takes_its_share_from_the_main_one)
     CHECK(main.active && main.volumetric && ambient.active);
     fixture.set(false);
     CHECK(!main.active && !ambient.active);
+}
+
+using Contact = SurfaceContact;
+
+namespace
+{
+Contact contact_of(Contact::Kind kind, float power, float away = 0.f)
+{
+    Contact contact;
+    contact.kind = kind;
+    contact.power = power;
+    contact.triangle = 1;
+    contact.point.set(away, 0.f, 0.f);
+    return contact;
+}
+
+// A material is its own flags here.
+u32 same(u16 flags) { return flags; }
+} // namespace
+
+TEST(fx, a_contact_answers_by_its_power_and_its_surface)
+{
+    const auto at_hand = [](Contact::Kind kind, float power, u32 flags = 0)
+    {
+        return surface_fx::answer(contact_of(kind, power), flags, 1.f);
+    };
+    using Kind = Contact::Kind;
+
+    // the powers of the engine of 1.6
+    CHECK(!at_hand(Kind::Thing, 9.f).sound && at_hand(Kind::Thing, 11.f).sound);
+    CHECK(!at_hand(Kind::Thing, 14.f).dust && at_hand(Kind::Thing, 16.f).dust);
+    CHECK(!at_hand(Kind::Thing, 29.f).mark && at_hand(Kind::Thing, 31.f).mark);
+    CHECK(!at_hand(Kind::Body, 19.f).sound && at_hand(Kind::Body, 21.f).sound);
+    CHECK(!at_hand(Kind::Body, 59.f).dust && at_hand(Kind::Body, 61.f).dust);
+    CHECK(!at_hand(Kind::Body, 99.f).mark && at_hand(Kind::Body, 101.f).mark);
+    CHECK(at_hand(Kind::Step, 0.2f).sound && at_hand(Kind::Step, 0.2f).dust && !at_hand(Kind::Step, 1.f).mark);
+
+    // a thing splashes from a quarter of the power, once at a place; a body does not
+    const auto splash = at_hand(Kind::Thing, 4.f, SGameMtl::flLiquid | SGameMtl::flPassable);
+    CHECK(splash.dust && splash.once && splash.own_voice && !splash.sound);
+    CHECK(!at_hand(Kind::Body, 16.f, SGameMtl::flLiquid).dust);
+    CHECK(!at_hand(Kind::Step, 1.f, SGameMtl::flLiquid).once);
+    CHECK(at_hand(Kind::Step, 1.f, SGameMtl::flPassable).sound);
+
+    // far away nothing but the marks and the rings, which have a reach of their own
+    const auto far_away = surface_fx::answer(contact_of(Kind::Thing, 200.f), 0, _sqr(71.f));
+    CHECK(!far_away.sound && !far_away.dust && far_away.mark && far_away.ring);
+    CHECK(!surface_fx::answer(contact_of(Kind::Step, 1.f), 0, _sqr(21.f)).sound);
+    CHECK(!at_hand(Kind::Body, 200.f).ring);
+}
+
+TEST(fx, the_nearest_contacts_come_first)
+{
+    constexpr u32 count = 200;
+    Contact contacts[count];
+    for (u32 i = 0; i < count; ++i) // far to near, a body of a creature every tenth
+        contacts[i] = contact_of(i % 10 ? Contact::Kind::Thing : Contact::Kind::Body, 150.f, 60.f - 0.25f * float(i));
+    surface_fx::Planned planned[count];
+    const u32 total = surface_fx::plan(contacts, count, Fvector{}, &same, planned);
+    CHECK(total == count, "%u", total);
+
+    u32 sounds = 0, bodies = 0, marks = 0;
+    float last = 0.f;
+    for (u32 i = 0; i < total; ++i)
+    {
+        CHECK(planned[i].distance2 >= last);
+        last = planned[i].distance2;
+        const bool body = contacts[planned[i].contact].kind == Contact::Kind::Body;
+        sounds += !body && planned[i].answer.sound;
+        bodies += body && planned[i].answer.sound;
+        marks += planned[i].answer.mark;
+    }
+    CHECK(planned[0].contact == count - 1 && planned[0].answer.sound);
+    CHECK(sounds == 24, "%u", sounds);
+    CHECK(bodies == 12, "%u", bodies);
+    CHECK(marks == 20, "%u", marks);
+}
+
+TEST(fx, a_contact_that_asks_for_nothing_is_left_out)
+{
+    Contact contacts[]{contact_of(Contact::Kind::Body, 1.f), contact_of(Contact::Kind::Step, 1.f, 5.f)};
+    surface_fx::Planned planned[2];
+    CHECK(surface_fx::plan(contacts, 2, Fvector{}, &same, planned) == 1);
+    CHECK(planned[0].contact == 1 && planned[0].answer.sound);
 }
