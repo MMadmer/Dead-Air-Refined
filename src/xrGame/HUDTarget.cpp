@@ -144,7 +144,7 @@ void CHUDTarget::Render()
         IGameObject* const pointed = m_pointed;
         const CEntityAlive* pointedEntity = smart_cast<CEntityAlive*>(pointed);
         const bool isGhost = pointedEntity && pointedEntity->IsGhost();
-        const CBaseMonster* const creature = PP.RQ.O ? PP.RQ.O->cast_base_monster() : nullptr;
+        const CBaseMonster* const creature = pointed ? pointed->cast_base_monster() : nullptr;
 
         if (pointed && (pointed->getVisible() || (creature && creature->part<Unseen>())) && !isGhost)
         {
