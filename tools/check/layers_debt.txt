@@ -17,7 +17,6 @@ layer src/Layers/Vulkan/Backend/Blender_Recorder_R3.cpp src/Layers/Vulkan/Render
 layer src/Layers/Vulkan/Backend/Blender_Recorder_R3.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/Blender_Recorder_R3.cpp src/Layers/Vulkan/Render/tss.h
 layer src/Layers/Vulkan/Backend/BufferUtils.cpp src/Layers/Vulkan/Render/BufferUtils.h
-layer src/Layers/Vulkan/Backend/ConstantBuffer.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/DetailManager_VS_device.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/DetailManager_VS_device.cpp src/Layers/Vulkan/Render/DetailManager.h
 layer src/Layers/Vulkan/Backend/DetailManager_VS_device.cpp src/Layers/Vulkan/Render/da_temporal.h
@@ -42,9 +41,7 @@ layer src/Layers/Vulkan/Backend/SH_RT.cpp src/Layers/Vulkan/Render/ResourceManag
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Render/da_texture_stream.h
-layer src/Layers/Vulkan/Backend/StateUtils.cpp src/Layers/Vulkan/Render/Utils/dxHashHelper.h
 layer src/Layers/Vulkan/Backend/Texture.cpp src/Layers/Vulkan/Deferred/da_texload.h
-layer src/Layers/Vulkan/Backend/r_constants_cache_device.cpp src/Layers/Vulkan/Render/r_constants_cache.h
 layer src/Layers/Vulkan/Backend/r_constants_device.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/r_constants_device.cpp src/Layers/Vulkan/Render/r_constants.h
 layer src/Layers/Vulkan/Backend/r_screenshot.cpp src/Layers/Vulkan/Render/dxUIRender.h
