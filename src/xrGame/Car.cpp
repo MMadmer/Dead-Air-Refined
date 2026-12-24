@@ -60,11 +60,6 @@ CCar::CCar()
     e_state_steer = idle;
     e_state_drive = neutral;
     m_current_gear_ratio = phInfinity;
-    rsp = false;
-    lsp = false;
-    fwp = false;
-    bkp = false;
-    brp = false;
     ///////////////////////////////
     //////////////////////////////
     /////////////////////////////
@@ -1048,28 +1043,6 @@ void CCar::StopBreaking()
         Drive();
     b_breaks = false;
 }
-void CCar::PressRight()
-{
-    if (lsp)
-    {
-        if (!fwp)
-            Steer(0.0f);
-    }
-    else
-        Steer(1.0f);
-    rsp = true;
-}
-void CCar::PressLeft()
-{
-    if (rsp)
-    {
-        if (!fwp)
-            Steer(0.0f);
-    }
-    else
-        Steer(-1.0f);
-    lsp = true;
-}
 void CCar::PressForward()
 {
     if (bkp)
@@ -1120,22 +1093,6 @@ void CCar::DriveForward()
     if (1 == CurrentTransmission() || 0 == CurrentTransmission())
         Starter();
     Drive();
-}
-void CCar::ReleaseRight()
-{
-    if (lsp)
-        Steer(-1.0f);
-    else
-        Steer(0.0f);
-    rsp = false;
-}
-void CCar::ReleaseLeft()
-{
-    if (rsp)
-        Steer(1.0f);
-    else
-        Steer(0.0f);
-    lsp = false;
 }
 void CCar::ReleaseForward()
 {
@@ -1509,8 +1466,7 @@ void CCar::ResetKeys()
 {
     bkp = false;
     fwp = false;
-    lsp = false;
-    rsp = false;
+    brp = false;
 }
 
 void CCar::OnEvent(const GameEvent& event)

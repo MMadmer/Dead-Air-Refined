@@ -115,8 +115,7 @@ bool CUIEditKeyBind::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         // strictly separate keyboard/mouse from gamepad bindings
         if (m_isGamepadBinds != is_gamepad_key)
             return true;
-        // these two are a stick's
-        if (m_isGamepadBinds && (m_action->id == kMOVE_AROUND || m_action->id == kLOOK_AROUND))
+        if (m_isGamepadBinds && m_action->kind == EActionKind::Stick)
             return true;
 
         m_keyboard = DikToPtr(dik, true);
@@ -143,10 +142,10 @@ bool CUIEditKeyBind::OnControllerAction(int axis, const ControllerAxisState& sta
     if (m_isEditMode)
     {
         // strictly separate keyboard/mouse from gamepad bindings
-        // The trigger that opened the cell is let go of after that, and a stick is for the two actions it can do.
+        // The trigger that opened the cell is let go of after that, and a stick is for the actions it can do.
         const bool stick = axis == XR_CONTROLLER_AXIS_LEFT || axis == XR_CONTROLLER_AXIS_RIGHT;
         if (!m_isGamepadBinds || controller_action != WINDOW_KEY_PRESSED ||
-            stick != (m_action->id == kMOVE_AROUND || m_action->id == kLOOK_AROUND))
+            stick != (m_action->kind == EActionKind::Stick))
             return true;
 
         m_keyboard = DikToPtr(axis, true);
@@ -215,10 +214,7 @@ void CUIEditKeyBind::SetCurrentOptValue()
     VERIFY(m_action);
     if (!m_action)
         return;
-    key_binding* binding = &g_key_bindings[m_action->id];
-
-    int idx = (!m_isGamepadBinds) ? ((m_primary) ? 0 : 1) : 2;
-    m_keyboard = binding->m_keyboard[idx];
+    m_keyboard = GetActionKey(m_action->id, m_isGamepadBinds ? 2 : m_primary ? 0 : 1);
 
     SetValue();
 }

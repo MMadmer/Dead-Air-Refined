@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/PlayerCommand.cpp
+    player/PlayerCommand.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp

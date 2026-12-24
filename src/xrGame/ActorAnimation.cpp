@@ -273,20 +273,13 @@ void SVehicleAnimCollection::Create(IKinematicsAnimated* V, u16 num)
 
 void CActor::steer_Vehicle(float angle)
 {
-    CCar* car = m_holder ? smart_cast<CCar*>(m_holder) : nullptr;
+    CCar* car = smart_cast<CCar*>(m_holder);
     if (!car)
         return;
 
-    //Alundaio: Re-enable Car
-    u16 anim_type = car->DriverAnimationType();
-    SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[anim_type];
-    if (angle == 0.f)
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(anims.idles[0]);
-    else if (angle > 0.f)
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(anims.steer_right);
-    else
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(anims.steer_left);
-    //-Alundaio
+    const SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[car->DriverAnimationType()];
+    const MotionID motion = fis_zero(angle) ? anims.idles[0] : angle > 0.f ? anims.steer_right : anims.steer_left;
+    smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(motion);
 }
 
 void legs_play_callback(CBlend* blend)

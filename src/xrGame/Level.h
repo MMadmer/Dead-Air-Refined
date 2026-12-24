@@ -191,7 +191,7 @@ public:
     void IR_OnMousePress(int btn) override;
     void IR_OnMouseRelease(int btn) override;
     void IR_OnMouseHold(int btn) override;
-    void IR_OnMouseMove(int, int) override;
+    void IR_OnMouseMove(float dx, float dy) override;
     void IR_OnMouseWheel(float x, float y) override;
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
@@ -217,6 +217,10 @@ public:
         m_messages.Push(message);
     }
     void ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles);
+private:
+    Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
+
+public:
     [[nodiscard]] u32 timeServer() const { return Device.GetTimerGlobal()->GetElapsed_ms(); }
 
     void ClientReceive();

@@ -914,6 +914,7 @@ void CActor::Die(IGameObject* who)
     CurrentGameUI()->HideShownDialogs();
     start_tutorial("game_over");
 
+    m_command = {};
     mstate_wishful &= ~mcAnyMove;
     mstate_real &= ~mcAnyMove;
 
@@ -988,7 +989,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         // the roll would kill, there is no roll and the stock hit stands.
         {
             CPHMovementControl* mc = character_physics_support()->movement();
-            if (!m_fall_roll.active && !fis_zero(mc->gcontact_HealthLost) && (mstate_wishful & mcJump) &&
+            if (!m_fall_roll.active && !fis_zero(mc->gcontact_HealthLost) && (GetWishfulBodyState() & mcJump) &&
                 !m_holder && Level().CurrentEntity() == this)
             {
                 const float roll_loss = FallRollHealthLost(mc->GetContactSpeed());
@@ -1554,6 +1555,9 @@ void CActor::shedule_Update(u32 DT)
 
     if (m_holder || !getEnabled() || !Ready())
     {
+        if (m_holder)
+            m_holder->Control(m_command.Intent());
+        m_command.Answered();
         m_sDefaultObjAction = nullptr;
         inherited::shedule_Update(DT);
         return;
@@ -1569,9 +1573,11 @@ void CActor::shedule_Update(u32 DT)
     if (Level().CurrentEntity() == this)
     //------------------------------------------------
     {
+        if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
+            mstate_wishful &= ~mcSprint;
+        mstate_wishful = GetWishfulBodyState();
+
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
-        {
-        }
         g_cl_Orientate(mstate_real, dt);
         g_Orientate(mstate_real, dt);
 
@@ -1599,17 +1605,12 @@ void CActor::shedule_Update(u32 DT)
         {
             f_DropPower = 0.f;
         }
-        mstate_wishful &= ~mcAccel;
-        mstate_wishful &= ~mcLStrafe;
-        mstate_wishful &= ~mcRStrafe;
-        mstate_wishful &= ~mcLLookout;
-        mstate_wishful &= ~mcRLookout;
-        mstate_wishful &= ~mcFwd;
-        mstate_wishful &= ~mcBack;
+        // Only what is switched, a sprint and a crouch, stays on by itself.
+        mstate_wishful &= ~(mcAnyMove | mcAccel | mcLookout | mcJump);
         extern bool g_bAutoClearCrouch;
         if (g_bAutoClearCrouch)
             mstate_wishful &= ~mcCrouch;
-        m_move_stick = {};
+        m_command.Answered();
         if (!(mstate_wishful & mcCrouch))
             m_gamepad_low_crouch = false;
         else if (m_gamepad_low_crouch)
