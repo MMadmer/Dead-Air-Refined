@@ -502,6 +502,9 @@ target_sources(xrGame PRIVATE
     HUDCrosshair.h
     HudItem.cpp
     HudItem.h
+    hazard_math.h
+    hazard_sense.cpp
+    hazard_sense.h
     hud_item_object.cpp
     hud_item_object.h
     HUDManager.cpp
@@ -580,6 +583,7 @@ target_sources(xrGame PRIVATE
     inventory_upgrade_root.cpp
     inventory_upgrade_root.h
     inventory_upgrade_root_inline.h
+    item_brief.h
     item_def.cpp
     item_def.h
     item_list.h

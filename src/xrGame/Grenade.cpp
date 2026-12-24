@@ -374,18 +374,11 @@ void CGrenade::DeactivateItem()
     inherited::DeactivateItem();
 }
 
-bool CGrenade::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CGrenade::Brief() const
 {
     VERIFY(m_pInventory);
-    info.clear();
-
-    info.name = m_def->name_short();
-    info.icon._set(cNameSect());
-
-    u32 ThisGrenadeCount = m_pInventory->dwfGetSameItemCount(cNameSect(), true);
-
-    string16 stmp;
-    xr_sprintf(stmp, "%d", ThisGrenadeCount);
-    info.cur_ammo._set(stmp);
-    return true;
+    ItemBrief brief;
+    brief.icon = cNameSect();
+    brief.rounds = m_pInventory->dwfGetSameItemCount(cNameSect(), true);
+    return brief;
 }

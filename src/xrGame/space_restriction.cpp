@@ -12,7 +12,6 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "space_restriction_base.h"
-#include "xrEngine/profiler.h"
 #include "xrCore/xrDebug_macros.h"
 #include "xrCore/buffer_vector.h"
 
@@ -113,7 +112,6 @@ IC bool CSpaceRestriction::intersects(SpaceRestrictionHolder::CBaseRestrictionPt
 
 void CSpaceRestriction::merge_in_out_restrictions()
 {
-    START_PROFILE("Restricted Object/Merge In-Out");
     m_border = m_out_space_restriction->border();
     m_border.erase(std::remove_if(m_border.begin(), m_border.end(),
                        CMergeInOutPredicate<true>(m_out_space_restriction, m_in_space_restriction)),
@@ -132,7 +130,6 @@ void CSpaceRestriction::merge_in_out_restrictions()
 
     std::sort(m_border.begin(), m_border.end());
     m_border.erase(std::unique(m_border.begin(), m_border.end()), m_border.end());
-    STOP_PROFILE;
 }
 
 CSpaceRestriction::CBaseRestrictionPtr CSpaceRestriction::merge(

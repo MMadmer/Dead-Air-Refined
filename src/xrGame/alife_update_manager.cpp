@@ -20,7 +20,6 @@
 #include "Level.h"
 #include "xrAICore/Navigation/graph_engine.h"
 #include "restriction_space.h"
-#include "xrEngine/profiler.h"
 #include "mt_config.h"
 #include "xms_game.h"
 #include "alife_storage_manager.h"
@@ -167,11 +166,9 @@ void CALifeUpdateManager::update_switch()
 {
     init_ef_storage();
 
-    START_PROFILE("ALife/switch");
     graph().level().update(CSwitchPredicate(this), Device.dwPrecacheFrame > 0);
     // Safe point: the registry traversal has finished, releases cannot break its iterator.
     flush_pending_release();
-    STOP_PROFILE
 }
 
 void CALifeUpdateManager::update_scheduled(bool init_ef)
@@ -179,9 +176,7 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
     if (init_ef)
         init_ef_storage();
 
-    START_PROFILE("ALife/scheduled");
     scheduled().update();
-    STOP_PROFILE
 }
 
 void CALifeUpdateManager::update()
@@ -205,9 +200,7 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 
     m_first_time = false;
 
-    START_PROFILE("ALife/update")
     update();
-    STOP_PROFILE
 }
 
 void CALifeUpdateManager::set_process_time(int microseconds)

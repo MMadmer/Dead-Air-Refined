@@ -3,7 +3,6 @@
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
 #include "ai_trace.h"
-#include "xrEngine/profiler.h"
 
 void SAnimationPart::set_motion(MotionID const& m)
 {
@@ -40,23 +39,15 @@ void CControlAnimation::update_frame()
         return;
 
     // move to schedule update
-    START_PROFILE("BaseMonster/Animation/Update Tracks");
     m_skeleton_animated->UpdateTracks();
-    STOP_PROFILE;
 
-    START_PROFILE("BaseMonster/Animation/Check callbacks");
     check_callbacks();
-    STOP_PROFILE;
 
-    START_PROFILE("BaseMonster/Animation/Play");
     play();
-    STOP_PROFILE;
 
-    START_PROFILE("BaseMonster/Animation/Check Events");
     check_events(m_data.global);
     check_events(m_data.torso);
     check_events(m_data.legs);
-    STOP_PROFILE;
 }
 
 static void global_animation_end_callback(CBlend* B)

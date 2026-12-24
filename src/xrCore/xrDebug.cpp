@@ -19,8 +19,6 @@
 #   include <direct.h>
 #   include <new.h> // for _set_new_mode
 
-#   include "Debug/dxerr.h"
-
 constexpr SDL_MessageBoxButtonData buttons[] =
 {
     /* .flags, .buttonID, .text */
@@ -359,17 +357,45 @@ void xrDebug::DoExit(const std::string& message)
         windowHandler->OnErrorDialog(false);
 }
 
+namespace
+{
+struct RendererResult
+{
+    u32 code;
+    pcstr text;
+};
+
+// The renderer's own answers (Layers/Vulkan/Core/gvk_types.h), told alike on every system.
+constexpr RendererResult RENDERER_RESULTS[] =
+{
+    { 0x8007000E, "out of memory" },
+    { 0x887A0001, "an invalid rendering command" },
+    { 0x887A0002, "what was asked for does not exist" },
+    { 0x887A0003, "the buffer is too small" },
+    { 0x887A0004, "not supported by the graphics driver" },
+    { 0x887A0005, "the device was removed" },
+    { 0x887A0006, "the GPU stopped responding to commands" },
+    { 0x887A0007, "the GPU was reset" },
+    { 0x887A000A, "the GPU is still drawing" },
+    { 0x887A000B, "the statistics of the frames were interrupted" },
+    { 0x887A0020, "an internal graphics driver error" },
+};
+} // namespace
+
 pcstr xrDebug::ErrorToString(long code)
 {
-    const char* result = nullptr;
-    static string1024 descStorage;
-    DXGetErrorDescription(code, descStorage, sizeof(descStorage));
-    if (!result)
-    {
-        FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, code, 0, descStorage, sizeof(descStorage) - 1, nullptr);
-        result = descStorage;
-    }
-    return result;
+    for (const RendererResult& result : RENDERER_RESULTS)
+        if (result.code == u32(code))
+            return result.text;
+
+    thread_local string1024 text;
+    DWORD length = FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, text,
+        sizeof(text), nullptr);
+    while (length && isspace(u8(text[length - 1])))
+        text[--length] = 0;
+    if (!length)
+        xr_sprintf(text, "error 0x%08X", u32(code));
+    return text;
 }
 
 int out_of_memory_handler(size_t size)
