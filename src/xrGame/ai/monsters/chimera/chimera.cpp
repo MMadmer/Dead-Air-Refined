@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "chimera.h"
-#include "chimera_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "Level.h"
@@ -11,11 +11,11 @@
 
 CChimera::CChimera()
 {
-    StateMan = xr_new<CStateManagerChimera>(this);
+    Brain.reset(xr_new<CMonsterBrain>(this, Brains::chimera));
     com_man().add_ability(ControlCom::eControlJump);
 }
 
-CChimera::~CChimera() { xr_delete(StateMan); }
+CChimera::~CChimera() = default;
 void CChimera::Load(LPCSTR section)
 {
     inherited::Load(section);

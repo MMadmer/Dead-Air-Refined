@@ -3,7 +3,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "CharacterPhysicsSupport.h"
 #include "Actor.h"
-#include "burer_state_manager.h"
+#include "burer_brain.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "sound_player.h"
 #include "Level.h"
@@ -26,7 +26,7 @@ bool CBurer::can_scan = true;
 
 CBurer::CBurer()
 {
-    StateMan = xr_new<CStateManagerBurer>(this);
+    Brain.reset(xr_new<CBurerBrain>(this));
 
     m_fast_gravi = xr_new<CBurerFastGravi>();
 
@@ -35,7 +35,6 @@ CBurer::CBurer()
 
 CBurer::~CBurer()
 {
-    xr_delete(StateMan);
     xr_delete(m_fast_gravi);
 }
 
