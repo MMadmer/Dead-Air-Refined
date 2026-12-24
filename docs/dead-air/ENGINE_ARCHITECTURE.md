@@ -261,8 +261,15 @@ every creature out before the collision is asked for: a pose never waits for the
 creature brings bones and contacts, not a solver.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
-light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
-and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
+light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
+a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything
+stands; an object neither reads a track nor moves a light in its own update. What flickers, a fire above all, says how
+its colour, its range and its place differ from the described ones at this moment. The bones of an owner are not computed
+for a light that falls on nothing in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and
+rockets, the flare and the devices in the hands are fixtures. Outside stay the flashes, which last a moment at a point
+and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), a zone's discharge
+(`CCustomZone::m_pLight`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
+light of the loading screen's first frames.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
 level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of

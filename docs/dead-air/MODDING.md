@@ -1979,6 +1979,17 @@ the first) say how fast the beam catches up, and higher values hold it closer to
 `torch_offset` and `omni_offset` place the lights. The torches of other characters shine along
 their heads as before.
 
+## Lamps with `use_extra_light`
+
+A hanging lamp whose section says `use_extra_light = true` (and that has no ambient light of its own) shines with a cone
+half as wide and, from the third step of the lighting quality on, with a second, round light of three times its range and
+0.35 of its brightness, which stands for the light the walls throw back; `use_extra_shadow = true` gives that one a shadow.
+The beam itself has a fifth of the lamp's brightness at every quality when the lamp is of one colour, and all of it when
+the lamp has a `color_animator`: that is how such lamps have always been lit, and levels are lit by it.
+
+A zone's idle light with `use_extra_light = true` has the same round light, and its own keeps 0.7 of the colour while that
+one burns.
+
 ## Lamp falloff
 
 The local lights fell off by the stock window `saturate(1 - d^2/R^2)`: no hot spot, a pool of

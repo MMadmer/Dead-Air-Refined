@@ -27,12 +27,12 @@ SArtefactActivation::SArtefactActivation(CArtefact* af, u32 owner_id)
 {
     m_af = af;
     Load();
-    m_light = GEnv.Render->light_create();
-    m_light->set_shadow(true);
+    m_light.create(IRender_Light::POINT).set_shadow(true);
+    m_light.follow(*af, false);
     m_owner_id = owner_id;
     m_in_process = false;
 }
-SArtefactActivation::~SArtefactActivation() { m_light.destroy(); }
+SArtefactActivation::~SArtefactActivation() = default;
 void SArtefactActivation::Load()
 {
     for (int i = 0; i < (int)eMax; ++i)
@@ -56,8 +56,8 @@ void SArtefactActivation::Start()
     m_af->processing_activate();
 
     Level().Post({ GE_OWNERSHIP_REJECT, m_af->H_Parent()->ID(), GameEvent::Release{ m_af->ID() } });
-    m_light->set_active(true);
     ChangeEffects();
+    m_light.set(true);
     m_in_process = true;
 }
 
@@ -68,6 +68,7 @@ void SArtefactActivation::Stop()
     m_af->CPHUpdateObject::Deactivate();
     m_af->StartLights();
     ChangeEffects();
+    m_light.set(false);
 }
 
 void SArtefactActivation::UpdateActivation()
@@ -130,8 +131,8 @@ void SArtefactActivation::ChangeEffects()
         m_snd.play_at_pos(m_af, m_af->Position());
     };
 
-    m_light->set_range(state_def.m_light_range);
-    m_light->set_color(state_def.m_light_color.r, state_def.m_light_color.g, state_def.m_light_color.b);
+    m_light.set_range(state_def.m_light_range);
+    m_light.set_color(Fcolor(state_def.m_light_color.r, state_def.m_light_color.g, state_def.m_light_color.b, 1.f));
 
     if (state_def.m_particle.size())
     {
@@ -153,8 +154,6 @@ void SArtefactActivation::UpdateEffects()
     VERIFY(!physics_world()->Processing());
     if (m_snd._feedback())
         m_snd.set_position(m_af->Position());
-
-    m_light->set_position(m_af->Position());
 }
 
 void SArtefactActivation::SpawnAnomaly()

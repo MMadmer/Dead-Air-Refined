@@ -90,8 +90,8 @@ constexpr System game_systems[]{
     {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
     {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
         Data::Minds | Data::Sounds | Data::Picture, "player"},
-    {"light fixtures", Phase::Camera, &LightFixture::update_all, Data::Clock | Data::Objects, Data::Poses | Data::Picture,
-        "player"},
+    {"light fixtures", Phase::Camera, &LightFixture::update_all, Data::Clock | Data::Objects | Data::View,
+        Data::Poses | Data::Picture, "player"},
 
     {"level", Phase::Interface, &run_level, Data::Clock | Data::Devices,
         rules | Data::Bodies | Data::View | Data::Weather | Data::Tracers | Data::Picture},

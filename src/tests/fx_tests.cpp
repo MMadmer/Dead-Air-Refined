@@ -71,6 +71,9 @@ struct TestLight final : IRender_Light
     bool get_hud_mode() override { return false; }
 };
 
+// Where a hand holds the light of the tests.
+Fvector hand;
+
 TestLight& give_light(LightFixture::Light& to)
 {
     auto* light = xr_new<TestLight>();
@@ -171,11 +174,6 @@ TEST(fx, a_fixture_shows_what_it_was_told)
     fixture.set(true);
     CHECK(main.active && fixture.burns());
 
-    Fmatrix place;
-    place.translate(1.f, 2.f, 3.f);
-    fixture.place(place);
-    CHECK_NEAR(main.position.y, 2.f, 0.001f);
-
     CLAItem track;
     track.Bake(10.f, 10, {{0, 0xff000000}, {9, 0xffffffff}});
     fixture.set_color(&track, 2.f);
@@ -196,6 +194,51 @@ TEST(fx, a_fixture_shows_what_it_was_told)
     LightFixture::update_all();
     CHECK_NEAR(main.color.r, 1.f, 0.01f);
     CHECK_NEAR(other.color.r, 0.11f, 0.01f);
+    Device.fTimeGlobal = time;
+}
+
+TEST(fx, a_fixture_stands_where_its_owner_says)
+{
+    LightFixture fixture;
+    TestLight& light = give_light(fixture.main);
+    fixture.follow([] { return Fmatrix().translate(hand); });
+    hand.set(1.f, 2.f, 3.f);
+    fixture.set(true);
+    CHECK_NEAR(light.position.y, 2.f, 0.001f, "it is lit in its place");
+
+    hand.set(1.f, 5.f, 3.f);
+    fixture.set_offset({0.f, 0.5f, 0.f});
+    LightFixture::update_all();
+    CHECK_NEAR(light.position.y, 5.5f, 0.001f);
+
+    fixture.set(false);
+    hand.set(0.f, 0.f, 0.f);
+    LightFixture::update_all();
+    CHECK_NEAR(light.position.y, 5.5f, 0.001f, "one that is out is not asked for");
+}
+
+TEST(fx, a_flicker_lies_over_the_colour_track)
+{
+    CLAItem track;
+    track.Bake(10.f, 10, {{0, 0xff000000}, {9, 0xffffffff}});
+    LightFixture fixture;
+    TestLight& light = give_light(fixture.main);
+    fixture.set_color(&track, 1.f);
+    fixture.set_tint(Fcolor(0.5f, 1.f, 0.f, 1.f));
+    fixture.set(true);
+
+    const float time = std::exchange(Device.fTimeGlobal, 0.45f);
+    LightFixture::update_all();
+    CHECK_NEAR(light.color.r, 0.25f, 0.01f);
+    CHECK_NEAR(light.color.g, 0.5f, 0.01f);
+    CHECK_NEAR(light.color.b, 0.f, 0.001f);
+
+    // the track is taken off: this moment's colour stays, and the flicker goes on over it
+    fixture.hold_color();
+    Device.fTimeGlobal = 0.9f;
+    fixture.set_tint(Fcolor(1.f, 1.f, 1.f, 1.f));
+    LightFixture::update_all();
+    CHECK_NEAR(light.color.r, 0.5f, 0.01f);
     Device.fTimeGlobal = time;
 }
 
