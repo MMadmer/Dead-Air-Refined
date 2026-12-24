@@ -4,6 +4,7 @@
 #include "Navigation/level_graph.h"
 #include "Navigation/PatrolPath/patrol_path_storage.h"
 #include "Navigation/graph_engine.h"
+#include "Include/xrAPI/xrAPI.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 

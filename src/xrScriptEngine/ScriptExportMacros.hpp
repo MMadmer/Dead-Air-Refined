@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "Include/xrAPI/xrAPI.h"
 #include "xrScriptEngine/script_call.hpp"
 
 #define MAKE_WRAPPER_NAME(cls) cls##_wrapper

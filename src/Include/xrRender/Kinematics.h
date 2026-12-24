@@ -3,7 +3,7 @@
 #pragma once
 
 #include "RenderVisual.h"
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrCore/Animation/PoseLayers.h"
 
 using UpdateCallback = void (*)(IKinematics* P);

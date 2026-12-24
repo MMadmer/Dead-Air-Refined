@@ -6,6 +6,7 @@
 
 #include "xrCore/xrCore.h"
 
+#include "Include/xrAPI/xrAPI.h"
 #include "tests/sound/SoundScene.h"
 #include "xrEngine/EngineAPI.h"
 #include "xrSound/Sound.h"

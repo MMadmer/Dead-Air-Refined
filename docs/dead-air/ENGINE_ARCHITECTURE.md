@@ -50,6 +50,10 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | game | `xrServerEntities`, `xrGame` | rules, content, Lua |
 | program | `xr_3da`, `src/tests` | the entry points |
 
+`xrCore/xrCore.h` brings the base and nothing of the engine. Who asks the engine for its renderer, its sound or its scripts
+includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` and `xrSound/Sound.h` do it for theirs.
+`xrCommon`, `Common` and `xrCore` are three folders of one module, and no two of its headers include each other.
+
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
 frame (`Deferred`: the table of passes).

@@ -6,7 +6,7 @@
 // of bytes. A track that stands still through a clip is one key beside the frames. The keys are the file's own, bit for bit.
 #pragma once
 
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrCore/_quaternion.h"
 #include "xrCore/_vector3d.h"
 

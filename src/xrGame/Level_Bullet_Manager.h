@@ -10,7 +10,7 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_deque.h"
 #include "xrCommon/xr_vector.h"
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrSound/Sound.h"
 #include "xrCore/AnyButLast.h"
 #include "combat/Ballistics.h"
