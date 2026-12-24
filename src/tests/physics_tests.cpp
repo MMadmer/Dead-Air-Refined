@@ -642,6 +642,34 @@ TEST(physics, breakable_parts)
     }
 }
 
+// A blow breaks a part off, whichever of the two it lands on, and the lighter part gives way to less.
+TEST(physics, blow_breaks_a_part_off)
+{
+    Stage stage("breaks_by_blow", plain());
+    for (const bool on_plank : {false, true})
+    {
+        float least = 0.f;
+        for (float impulse = 20.f; !least && impulse < 20000.f; impulse *= 1.05f)
+        {
+            Body body;
+            Skeleton& s = body.skeleton;
+            Skeleton::box(s.add("trunk", -1, vec(0.f, 0.f, 0.f), 20.f, mWoodBox), vec(0.2f, 0.2f, 0.2f));
+            CBoneData& plank = s.add("plank", 0, vec(0.2f, 0.f, 0.f), 6.f, mWoodBox);
+            Skeleton::box(plank, vec(0.3f, 0.04f, 0.1f), vec(0.32f, 0.f, 0.f));
+            plank.IK_data.ik_flags.set(SJointIKData::flBreakable, true);
+            plank.IK_data.break_force = 3000.f;
+            plank.IK_data.break_torque = 1000.f;
+            body.build(vec(0.f, 3.f, 0.f), false, 30.f);
+            stage.run(0.05f);
+            body.shell->applyImpulseTrace(vec(0.f, 0.f, 0.f), vec(0.f, 1.f, 0.f), impulse, on_plank);
+            stage.run(0.05f);
+            if (body.shell->isFractured())
+                least = impulse;
+        }
+        stage.value(on_plank ? "on_the_plank" : "on_the_trunk", least, least * 0.06f);
+    }
+}
+
 //
 // Ragdolls
 //
