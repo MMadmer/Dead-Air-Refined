@@ -8,13 +8,13 @@
 #include "ActorEffector.h"
 #include "WeaponMagazinedWGrenade.h" // XXX: move somewhere
 #include "GamePersistent.h"
+#include "xrAssets/Lane.h"
 #include "xrCore/Animation/Motion.hpp"
 
 player_hud* g_player_hud = nullptr;
-extern shared_str current_player_hud_sect;
+static shared_str current_player_hud_sect;
 extern xr_vector<shared_str> g_player_hud_extra_omf;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern int g_player_hud_model_loading;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
 
 // Scene knobs (console, console_commands.cpp): the scene item seat corrections laid over the
@@ -29,7 +29,7 @@ int g_hud_scene_dbg = 0;
 int g_hud_cycle_match = 1;
 
 // Data-driven lists of extra hand-animation omfs. Loaded once; the render side appends them to
-// every hands model created while the loading flag is raised. The 3D PDA set comes from its own
+// every model of the hands (ModelUse::Hands). The 3D PDA set comes from its own
 // config, the animation module's per-model sets from [da_hud_animations] in system.ltx.
 static void fill_player_hud_extra_omf()
 {
@@ -212,11 +212,7 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     if (!leading.blend || leading.blend->stop_at_end || leading.blend->motionID == M)
         return 0.f;
 
-    // a motion set built for another rig may have no track for some bones of this one
     const u16 n = ka.dcast_PKinematics()->LL_BoneCount();
-    for (u16 b = 0; b < n; ++b)
-        if (!ka.LL_GetMotion(M, b))
-            return 0.f;
     motion_pose fk(ka, M);
     const u32 count = fk.frames();
     if (count < 4)
@@ -933,12 +929,10 @@ void player_hud::load(const shared_str& player_hud_sect)
 
     const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
     fill_player_hud_extra_omf();
-    // Both copies are created under the loading flag: the extra motion sets must reach the
-    // left half as well, or a scene cycle exists on one hand only.
-    g_player_hud_model_loading = 1;
-    m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str()));
-    m_model_2 = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str()));
-    g_player_hud_model_loading = 0;
+    // Both copies are hands: the extra motion sets must reach the left half as well, or a scene
+    // cycle exists on one hand only.
+    m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands));
+    m_model_2 = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands));
     // First-person cycles carry their own blend timing (a shot snaps in at once by design); the
     // world's minimum blend time stretched every shot cycle into a crossfade shorter than itself.
     if (m_model)
@@ -1455,15 +1449,18 @@ void player_hud::scene_first_frame()
 // Is the visual this hud section names actually on disk? The model pool answers a miss with
 // a fatal, which is right for level geometry and wrong for an item: a mod that ships a knife
 // section without its hud model took the whole game down the moment the player drew it. The
-// search is the pool's own (Instance_Load): the name as given, then $level$, then
-// $game_meshes$, with .ogf appended when there is no extension.
+// search is the pool's own: the name as given, then $level$, then $game_meshes$, with .ogf
+// appended when there is no extension.
+static pcstr hud_visual(const shared_str& sect)
+{
+    if (pSettings->line_exist(sect, "item_visual"))
+        return pSettings->r_string(sect, "item_visual");
+    return pSettings->line_exist(sect, "visual") ? pSettings->r_string(sect, "visual") : nullptr;
+}
+
 static bool hud_visual_on_disk(const shared_str& sect)
 {
-    pcstr visual = nullptr;
-    if (pSettings->line_exist(sect, "item_visual"))
-        visual = pSettings->r_string(sect, "item_visual");
-    else if (pSettings->line_exist(sect, "visual"))
-        visual = pSettings->r_string(sect, "visual");
+    pcstr visual = hud_visual(sect);
     if (!visual || !visual[0])
         return false;
 
@@ -1475,6 +1472,20 @@ static bool hud_visual_on_disk(const shared_str& sect)
 
     string_path found;
     return FS.exist(visual) || FS.exist(found, "$level$", name) || FS.exist(found, "$game_meshes$", name);
+}
+
+void player_hud::announce_item(const shared_str& sect)
+{
+    if (hud_visual_on_disk(sect))
+        GEnv.Render->model_Announce(hud_visual(sect), {});
+}
+
+void player_hud::announce_hands(const shared_str& sect)
+{
+    if (!pSettings->section_exist(sect))
+        return;
+    fill_player_hud_extra_omf();
+    GEnv.Render->model_Announce(pSettings->r_string(sect, "visual"), {}, ModelUse::Hands);
 }
 
 u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, float speed, u32 target_ms, u32 start_ms)

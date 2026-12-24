@@ -49,7 +49,6 @@ public:
         if (C.iElement > 0)
             return;
         C.r_ComputePass("da_hzb");
-        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_End();
     }
 };

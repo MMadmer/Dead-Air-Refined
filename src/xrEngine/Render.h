@@ -26,6 +26,18 @@ struct Fbox2;
 struct Fcolor;
 class IReader;
 class CMemoryWriter;
+namespace Assets
+{
+struct Order;
+struct Ticket;
+} // namespace Assets
+
+// What a model is wanted for.
+enum class ModelUse : u8
+{
+    World,
+    Hands, // the player's: with the motions the game adds to them
+};
 
 extern const float fLightSmoothFactor;
 //////////////////////////////////////////////////////////////////////////
@@ -240,6 +252,8 @@ public:
     // Prefer this function when possible
     virtual void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     virtual void clear_static_wallmarks() = 0;
+    // The level's ground changed inside the box: its marks there that lie on nothing any more go.
+    virtual void remove_static_wallmarks(const Fbox& changed) = 0;
     virtual void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
         const Fvector& dir, float size) = 0;
 
@@ -252,11 +266,11 @@ public:
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
-    virtual IRenderVisual* model_Create(pcstr name, IReader* data = nullptr) = 0;
-    virtual IRenderVisual* model_CreateChild(pcstr name, IReader* data) = 0;
-    virtual IRenderVisual* model_Duplicate(IRenderVisual* V) = 0;
+    virtual IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) = 0;
+    // From any thread: the model will be created soon and is read meanwhile (docs/dead-air/ASSETS.md). It is there once
+    // Assets::lane().pending(the ticket) is false; created before that, it comes at once.
+    virtual Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) = 0;
     virtual void model_Delete(IRenderVisual*& V, bool bDiscard = false) = 0;
-    virtual void model_Logging(bool bEnable) = 0;
     virtual void models_Prefetch() = 0;
     virtual void models_Clear(bool b_complete) = 0;
     virtual size_t models_GetMemoryUsage() = 0;

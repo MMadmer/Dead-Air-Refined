@@ -1730,6 +1730,17 @@ function mock.rebuild()
 	mock.spots = {}
 end
 
+-- A save is taken: the engine asks the runtime for its state (XmsGame::AskScriptsForState).
+function mock.save()
+	xms_nq.on_save()
+end
+
+-- The game is saved and loaded, up to the first update.
+function mock.reload()
+	mock.save()
+	mock.rebuild()
+end
+
 -- Engine start: axr_main calls every script's on_game_start, then the first actor update.
 -- The runtime defers its init one update further (the mode heal rides first_update), so a
 -- plain update follows - test code keeps calling first_update() and is initialized after it.

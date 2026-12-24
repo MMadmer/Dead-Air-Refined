@@ -33,11 +33,12 @@ uint2 da_ssr_block_pixel(uint2 block)
 void da_ssr_surface(uint2 pixel, out float3 P, out float3 N)
 {
 	const float4 p = s_position.Load(int3(pixel, 0));
+	const float z = da_view_z(int2(pixel), p.z);
 #ifdef GBUFFER_OPTIMIZATION
-	P = float3(p.z * ((float2(pixel) + 0.5f) * pos_decompression_params.zw - pos_decompression_params.xy), p.z);
+	P = float3(z * ((float2(pixel) + 0.5f) * pos_decompression_params.zw - pos_decompression_params.xy), z);
 	N = gbuf_unpack_normal(p.xy);
 #else
-	P = p.xyz;
+	P = p.xyz * (z / max(p.z, 1e-6f));
 	N = s_normal.Load(int3(pixel, 0)).xyz;
 #endif
 }

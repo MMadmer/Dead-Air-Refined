@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The [texload] numbers: how long texture loads take, in the upload pool's batches, while a level loads and
+// The [texload] numbers: how long texture loads take, in the batches, while a level loads and
 // once it is in play; and the texture helpers texture_load shares (Texture.cpp).
 #pragma once
 
@@ -28,16 +28,30 @@ float da_texload_ms_since(u64 ticks);
 
 void da_texload_note(const DaTexloadSample& sample);
 
-// The texture upload pool (ResourceManager.cpp): every worker thread marks itself once; a batch is begun
-// by Start, ended by its last worker and reported (one line) by the first thread that joins it.
-void da_texload_batch_worker();
-// The calling thread streams textures beside the frames: its loads are no game load the statistics count.
-void da_texload_stream_worker();
-void da_texload_batch_begin(pcstr label, size_t textures, size_t workers);
-void da_texload_batch_end();
+// What the calling thread loads textures for: a frame that stands meanwhile, a batch of a level's load, or the stream beside
+// the frames, whose loads the statistics leave out.
+enum class DaTexloadOf : u8
+{
+    Frame,
+    Batch,
+    Stream,
+};
+class DaTexloadScope
+{
+public:
+    explicit DaTexloadScope(DaTexloadOf of);
+    ~DaTexloadScope();
+    DaTexloadScope(const DaTexloadScope&) = delete;
+    DaTexloadScope& operator=(const DaTexloadScope&) = delete;
+
+private:
+    DaTexloadOf m_before;
+};
+// A batch (da_texture_stream_batch) is reported, one line, when it is joined.
+void da_texload_batch_begin(pcstr label, size_t textures);
 void da_texload_batch_joined(float wait_ms);
 
-// A level's synchronous loads (outside the pool), split into its load (until the level is ready and its
+// A level's synchronous loads (outside the batches), split into its load (until the level is ready and its
 // precache frames are over) and its play: begin = its final upload (upload_ms = how long that call took),
 // end = its unload or the next level load, which prints both groups once.
 void da_texload_game_begin(float upload_ms);

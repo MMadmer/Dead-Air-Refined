@@ -1356,7 +1356,7 @@ void CActor::UpdateCL()
 
     Device.OnCameraUpdated();
 
-    if (g_Alive() && Level().CurrentViewEntity() == this)
+    if (Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);
 
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
@@ -1653,7 +1653,7 @@ void CActor::shedule_Update(u32 DT)
 
         // -------------------------------
         float bs = conditions().BleedingSpeed();
-        if (bs > 0.6f)
+        if (bs > 0.6f && g_Alive())
         {
             Fvector snd_pos;
             snd_pos.set(0, ACTOR_HEIGHT, 0);
@@ -1672,11 +1672,9 @@ void CActor::shedule_Update(u32 DT)
                 m_BloodSnd.stop();
         }
 
-        if (!g_Alive() && m_BloodSnd._feedback())
-            m_BloodSnd.stop();
         // -------------------------------
         bs = conditions().GetZoneDanger();
-        if (bs > 0.1f)
+        if (bs > 0.1f && g_Alive())
         {
             Fvector snd_pos;
             snd_pos.set(0, ACTOR_HEIGHT, 0);
@@ -1694,9 +1692,6 @@ void CActor::shedule_Update(u32 DT)
             if (m_DangerSnd._feedback())
                 m_DangerSnd.stop();
         }
-
-        if (!g_Alive() && m_DangerSnd._feedback())
-            m_DangerSnd.stop();
     }
 
     //если в режиме HUD, то сама модель актера не рисуется

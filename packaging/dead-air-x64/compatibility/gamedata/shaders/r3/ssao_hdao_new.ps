@@ -539,10 +539,10 @@ float ValleyAngle( uint2 u2ScreenCoord )
 	                f4Depth.w  = g_txDepth.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 0, 0, 0 ) ).z;
                     
                     #ifdef GBUFFER_OPTIMIZATION
-                        f4Normal.x = g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 0, 1, 0 ) ).x;
-                        f4Normal.y = g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 1, 1, 0 ) ).x;
-	                    f4Normal.z = g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 1, 0, 0 ) ).x;
-	                    f4Normal.w = g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 0, 0, 0 ) ).x;
+                        f4Normal.x = gbuf_unpack_normal( g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 0, 1, 0 ) ).xy ).z;
+                        f4Normal.y = gbuf_unpack_normal( g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 1, 1, 0 ) ).xy ).z;
+	                    f4Normal.z = gbuf_unpack_normal( g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 1, 0, 0 ) ).xy ).z;
+	                    f4Normal.w = gbuf_unpack_normal( g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 0, 0, 0 ) ).xy ).z;
 	                #else
                         f4Normal.x = g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 0, 1, 0 ) ).z;
                         f4Normal.y = g_txNormal.Load( int3( f2Coord, 0 ), MSAA_SAMPLE_INDEX, int3( 1, 1, 0 ) ).z;
@@ -554,7 +554,7 @@ float ValleyAngle( uint2 u2ScreenCoord )
                     f2Coord  = float2( f2ScreenCoord.x + float( uGather * 2 ), f2ScreenCoord.y ) * f2InvTextureSize;
                     f4Depth  = g_txDepth.GatherBlue( g_SamplePoint, f2Coord );
                     #ifdef GBUFFER_OPTIMIZATION
-                        f4Normal = g_txNormal.GatherRed ( g_SamplePoint, f2Coord );
+                        f4Normal = gbuf_unpack_normal_z( g_txNormal.GatherRed( g_SamplePoint, f2Coord ), g_txNormal.GatherGreen( g_SamplePoint, f2Coord ) );
                     #else
                         f4Normal = g_txNormal.GatherBlue( g_SamplePoint, f2Coord );
                     #endif

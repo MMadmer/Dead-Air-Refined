@@ -38,11 +38,7 @@ bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
 {
     VERIFY(info_id.size());
     //добавить запись в реестр
-    KNOWN_INFO_VECTOR& known_info = m_known_info_registry->registry().objects();
-    auto it = std::find_if(known_info.begin(), known_info.end(), CFindByIDPred(info_id));
-    if (known_info.end() == it)
-        known_info.emplace_back(info_id);
-    else
+    if (!m_known_info_registry->registry().objects().Add(info_id))
         return false;
 
 #ifdef DEBUG
@@ -69,15 +65,12 @@ bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
 #ifdef DEBUG
 void CInventoryOwner::DumpInfo() const
 {
-    KNOWN_INFO_VECTOR& known_info = m_known_info_registry->registry().objects();
+    const KnownInfos& known_info = m_known_info_registry->registry().objects();
 
     Msg("------------------------------------------");
     Msg("Start KnownInfo dump for [%s]", Name());
-    auto it = known_info.begin();
-    for (int i = 0; it != known_info.end(); ++it, ++i)
-    {
-        Msg("known info[%d]:%s", i, it->c_str());
-    }
+    for (size_t i = 0; i < known_info.Size(); ++i)
+        Msg("known info[%zu]:%s", i, known_info[i].c_str());
     Msg("------------------------------------------");
 }
 #endif
@@ -92,12 +85,7 @@ void CInventoryOwner::OnDisableInfo(shared_str info_id) const
         Msg("[%s] Disabled Info [%s]", Name(), info_id.c_str());
 #endif
 
-    KNOWN_INFO_VECTOR& known_info = m_known_info_registry->registry().objects();
-
-    auto it = std::find_if(known_info.begin(), known_info.end(), CFindByIDPred(info_id));
-    if (known_info.end() == it)
-        return;
-    known_info.erase(it);
+    m_known_info_registry->registry().objects().Remove(info_id);
 }
 
 void CInventoryOwner::TransferInfo(shared_str info_id, bool add_info) const
@@ -109,30 +97,17 @@ void CInventoryOwner::TransferInfo(shared_str info_id, bool add_info) const
         OnDisableInfo(info_id);
 }
 
-bool CInventoryOwner::HasInfo(shared_str info_id) const
+const KnownInfos* CInventoryOwner::GetKnownInfos() const { return m_known_info_registry->registry().objects_ptr(); }
+
+bool CInventoryOwner::HasInfo(const shared_str& info_id) const
 {
     VERIFY(info_id.size());
-    const KNOWN_INFO_VECTOR* known_info = m_known_info_registry->registry().objects_ptr();
-    if (!known_info)
-        return false;
-
-    if (std::find_if(known_info->begin(), known_info->end(), CFindByIDPred(info_id)) == known_info->end())
-        return false;
-
-    return true;
+    const KnownInfos* known_info = GetKnownInfos();
+    return known_info && known_info->Has(info_id);
 }
 
-bool CInventoryOwner::GetInfo(shared_str info_id, INFO_DATA& info_data) const
+bool CInventoryOwner::HasInfo(pcstr info_id) const
 {
-    VERIFY(info_id.size());
-    const KNOWN_INFO_VECTOR* known_info = m_known_info_registry->registry().objects_ptr();
-    if (!known_info)
-        return false;
-
-    auto it = std::find_if(known_info->cbegin(), known_info->cend(), CFindByIDPred(info_id));
-    if (known_info->cend() == it)
-        return false;
-
-    info_data = INFO_DATA(*it, 0);
-    return true;
+    const KnownInfos* known_info = GetKnownInfos();
+    return known_info && known_info->Has(info_id);
 }

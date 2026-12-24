@@ -15,7 +15,6 @@
 #include "Layers/Vulkan/Render/LampVisibility.h"
 #include "Layers/Vulkan/Render/DetailManager.h"
 #include "Layers/Vulkan/Render/ModelPool.h"
-#include "Layers/Vulkan/Render/WallmarksEngine.h"
 
 #include "SMAP_Allocator.h"
 #include "Layers/Vulkan/Render/Light_DB.h"
@@ -343,7 +342,6 @@ public:
     // and a deferred quit event races net_Stop into these
     CDetailManager* Details{};
     CModelPool* Models{};
-    CWallmarksEngine* Wallmarks{};
 
     CRenderTarget* Target; // Render-target
 
@@ -519,13 +517,11 @@ public:
 
     // Main
     // wallmarks
-    void add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V);
+    void add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V);
     void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) override;
     void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) override;
     void clear_static_wallmarks() override;
-    void add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm);
-    void add_SkeletonWallmark(const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start,
-                              const Fvector& dir, float size);
+    void remove_static_wallmarks(const Fbox& changed) override;
     void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
                               const Fvector& dir, float size) override;
 
@@ -543,12 +539,10 @@ public:
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
     IRender_DetailModel* model_CreateDM(IReader* F);
-    IRenderVisual* model_Create(LPCSTR name, IReader* data = nullptr) override;
-    IRenderVisual* model_CreateChild(LPCSTR name, IReader* data) override;
-    IRenderVisual* model_Duplicate(IRenderVisual* V) override;
+    IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
+    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
     void model_Delete(IRender_DetailModel*& F);
-    void model_Logging(bool bEnable) override { Models->Logging(bEnable); }
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;
     // Before the renderer is created (a session_report from user.ltx) there are no models.

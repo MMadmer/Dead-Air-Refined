@@ -341,22 +341,35 @@ void MatchVelocity::run(Step& step) const
 void Move::run(Step& step) const
 {
     // The wind takes over the horizontal velocity at a rate set by the particle's size: a wide puff follows the air
-    // slowly, a small spark at once, never within one step.
+    // slowly, a small spark at once, never within one step. The weather's wind is one for the whole effect; what a local
+    // source stirs is asked at every particle, and it lifts and presses down besides.
     const Vector wind = step.effect.wind(step);
+    const bool stirred = step.effect.stirred(step);
     const bool windy = wind.square_magnitude() > 0.01f;
-    const float quickest = windy ? 1.f - expf(-step.dt * 20.f) : 0.f;
+    const float quickest = windy || stirred ? 1.f - expf(-step.dt * 20.f) : 0.f;
     for (Particle& m : step.effect.all())
     {
-        if (windy)
+        Vector air = wind;
+        bool blown = windy;
+        if (stirred)
+        {
+            Vector stir;
+            step.world.stir(m.pos, stir);
+            air += stir * step.effect.wind_share();
+            blown = air.square_magnitude() > 0.01f;
+        }
+        if (blown)
         {
             const float size = (m.size.x + m.size.y) * 0.5f;
             const float k = size > 0.05f ? 1.f - expf(-step.dt * std::min(1.f / size, 20.f)) : quickest;
-            m.vel.x += (wind.x - m.vel.x) * k;
-            m.vel.z += (wind.z - m.vel.z) * k;
+            m.vel.x += (air.x - m.vel.x) * k;
+            m.vel.z += (air.z - m.vel.z) * k;
         }
         m.age += step.dt;
         m.posB = m.pos;
         m.pos += m.vel * step.dt;
+        if (stirred)
+            m.pos.y += air.y * step.dt;
     }
 }
 

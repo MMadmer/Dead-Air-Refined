@@ -35,6 +35,14 @@ bool CUILine::ProcessNewLines(bool keep_empty_end)
     return found;
 }
 
+xr_string CUILine::Text() const
+{
+    xr_string text;
+    for (const CUISubLine& subline : m_subLines)
+        text += subline.m_text;
+    return text;
+}
+
 void CUILine::Draw(CGameFont* pFont, float x, float y, u32 text_color) const
 {
     float length = 0;

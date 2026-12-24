@@ -106,6 +106,7 @@ void OnChanged(const Fbox& box)
     Nav::Queue(box, s_loading);
     if (s_loading)
         return;
+    GEnv.Render->remove_static_wallmarks(box);
     debris::ground_changed(box);
     da_shells::ground_changed(box);
     // What lay on the ground or in it finds its place again.

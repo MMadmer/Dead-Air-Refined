@@ -80,7 +80,8 @@ struct Capture : Noncopyable
 };
 
 // Pictures on their way to the disk. The GPU copies one between two frames, an encoder reads it straight out of the
-// mapped copy: the thread that draws waits for neither, nor does it touch a pixel.
+// mapped copy: the thread that draws touches no pixel and waits for neither. Only a recording makes it wait, once there
+// are too many pictures on their way (Limit): it may lose no frame.
 class ScreenshotQueue final : Noncopyable
 {
 public:
@@ -88,20 +89,24 @@ public:
 
     ~ScreenshotQueue()
     {
-        Flush();
-        {
-            std::lock_guard lock(m_mutex);
-            m_stopping = true;
-        }
-        m_work.notify_all();
-        for (std::thread& encoder : m_encoders)
-            encoder.join();
+        Limit(0);
+        SetEncoders(0);
     }
 
+    // Those over the count write what waits and are let go.
     void SetEncoders(size_t count)
     {
+        if (m_encoders.size() == count)
+            return;
+        {
+            std::lock_guard lock(m_mutex);
+            m_encoders_wanted = count;
+        }
+        m_work.notify_all();
+        for (; m_encoders.size() > count; m_encoders.pop_back())
+            m_encoders.back().join();
         while (m_encoders.size() < count)
-            m_encoders.emplace_back(&ScreenshotQueue::Encode, this);
+            m_encoders.emplace_back(&ScreenshotQueue::Encode, this, m_encoders.size());
     }
 
     // The picture as it is now.
@@ -152,22 +157,19 @@ public:
         written.swap(m_written);
     }
 
-    // Waits for the GPU's copies.
-    void Flush()
+    // Waits until no more than so many pictures are on their way.
+    void Limit(size_t most)
     {
-        if (m_copying.empty())
-            return;
-        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
-        context->Flush();
-        while (!m_copying.empty())
-            HandOver(context);
-    }
-
-    // Waits until no more than so many pictures are with the encoders.
-    void WaitEncoded(size_t most)
-    {
+        if (m_copying.size() > most)
+        {
+            gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+            context->Flush();
+            while (m_copying.size() > most)
+                HandOver(context);
+        }
+        const size_t with_encoders = most - m_copying.size();
         std::unique_lock lock(m_mutex);
-        m_done.wait(lock, [&] { return m_copied.size() + m_encoding <= most; });
+        m_done.wait(lock, [&] { return m_copied.size() + m_encoding <= with_encoders; });
     }
 
 private:
@@ -191,13 +193,13 @@ private:
         m_work.notify_one();
     }
 
-    void Encode()
+    void Encode(size_t index)
     {
         std::vector<u8> file;
         std::unique_lock lock(m_mutex);
         for (;;)
         {
-            m_work.wait(lock, [this] { return m_stopping || !m_copied.empty(); });
+            m_work.wait(lock, [&] { return index >= m_encoders_wanted || !m_copied.empty(); });
             if (m_copied.empty())
                 return;
             std::unique_ptr<Capture> capture = std::move(m_copied.front());
@@ -226,7 +228,7 @@ private:
     std::deque<std::unique_ptr<Capture>> m_copied;
     xr_vector<std::unique_ptr<Capture>> m_written;
     size_t m_encoding{};
-    bool m_stopping{};
+    size_t m_encoders_wanted{};
 
     xr_vector<std::thread> m_encoders;
 };
@@ -318,25 +320,32 @@ void CRender::VideoCaptureTick()
     static string_path captureDir{};
     static float nextFrameTime{};
     static u32 frameIndex{};
+    static bool filming{}; // the recording under way is a film: the clock and the encoders are its own
 
     if (ps_r__capture_stop_at <= 0.f)
         return;
 
     // Cine: every frame is a video frame on the frame clock (g_frame_clock_dt) until the count is met.
     const bool cine = ps_r__capture_cine_frames > 0;
-    if (cine ? frameIndex >= ps_r__capture_cine_frames : video_capture_clock() >= ps_r__capture_stop_at)
+    const bool replaced = captureDir[0] && cine != filming; // by a recording of the other kind
+    if (replaced || (cine ? frameIndex >= ps_r__capture_cine_frames : video_capture_clock() >= ps_r__capture_stop_at))
     {
-        if (cine)
+        if (filming)
         {
-            screenshots().WaitEncoded(0);
+            screenshots().Limit(0);
+            screenshots().SetEncoders(1);
             g_frame_clock_dt = 0.f;
-            ps_r__capture_cine_frames = 0;
+            filming = false;
         }
         Msg("* [capture] finished: %u frame(s) -> %s", frameIndex, captureDir);
-        ps_r__capture_stop_at = 0.f;
         captureDir[0] = 0;
         frameIndex = 0;
-        return;
+        if (!replaced)
+        {
+            ps_r__capture_stop_at = 0.f;
+            ps_r__capture_cine_frames = 0;
+            return;
+        }
     }
 
     if (!captureDir[0])
@@ -350,11 +359,14 @@ void CRender::VideoCaptureTick()
         nextFrameTime = video_capture_clock();
         frameIndex = 0;
         Msg("* [capture] recording to %s", captureDir);
+        filming = cine;
         if (cine)
             screenshots().SetEncoders(std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 2, 8));
     }
 
-    if (!cine)
+    if (cine)
+        g_frame_clock_dt = 1.f / ps_r__capture_fps;
+    else
     {
         if (video_capture_clock() < nextFrameTime)
             return;
@@ -375,12 +387,7 @@ void CRender::VideoCaptureTick()
     if (screenshots().Take(source, cine ? PictureKind::Footage : PictureKind::Photo, frameName))
         ++frameIndex;
     _RELEASE(source);
-    if (cine)
-    {
-        // No frame may be lost: read this one back now and keep the encoders' queue short.
-        screenshots().Flush();
-        screenshots().WaitEncoded(16);
-    }
+    screenshots().Limit(16);
 }
 
 void flush_screenshots() { s_screenshots.reset(); }
