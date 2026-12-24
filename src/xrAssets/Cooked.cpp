@@ -39,7 +39,7 @@ struct CookedPart
 // Another layout of the file is another mark.
 constexpr u64 COOKED_MARK = 0x314B4F4F435A5247; // "GRZCOOK1"
 
-constexpr u64 ROOM = u64{2} << 30;
+constexpr u64 ROOM = u64{3} << 30;
 // How much of a disk's free space the store may take.
 constexpr u64 SHARE_OF_FREE = 4;
 // The time of a file is renewed no oftener than that: a run that finds a piece writes nothing to the disk for it.

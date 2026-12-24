@@ -77,7 +77,7 @@ folder may be deleted at any time, and what is missing is made again.
   it to them: a file that is cut off, spoilt or of another layout is deleted and the piece is made again.
 - **It is written whole or not at all** (`Platform::replace_file`), without waiting for the disk: after a power cut the
   checksums tell. When the disk refuses, the run goes on without the store.
-- **It is bounded**: 2 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
+- **It is bounded**: 3 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
   that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use.
 - `find` and `keep` go to the disk and hash all they are given: they are called by loaders and jobs, from any thread, never
   by a frame.
@@ -86,6 +86,7 @@ folder may be deleted at any time, and what is missing is made again.
 |---|---|---|
 | `autolod`: the automatic levels of detail of a mesh | `Render/da_autolod.cpp` | its vertices and triangles |
 | `clusters`: the hierarchies of a share of a level's visuals | `Render/da_clusters.cpp` | `level.geom`, `level.geomx`, the ranges of the visuals |
+| `plant`: a tree's or a bush's mesh, its measures, its collision | `Render/da_trees.cpp` | its `.st9`, the look of its species |
 
 What is not cooked: the tree of a level's collision, which all cores build in less time than its file would take to
 read from a slow disk; compiled shaders and pipelines, the indices of the archives and of the sounds and the string tables,
