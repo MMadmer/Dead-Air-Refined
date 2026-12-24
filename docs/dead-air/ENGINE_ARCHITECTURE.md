@@ -271,8 +271,12 @@ materials, the nearest first and each kind within its budget. What a ray finds u
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
-and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
-looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies
+a frame at the most - past that the pieces take turns and make up for the time; a piece that lies is tested against the
+creatures that walk near, one sphere for all of it, and against the object it lies on. Whatever only looks and sounds -
+a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object, and so is a part
+whose model had not come yet when the thing broke. What debris and cartridge cases have in common - what one lies on,
+which of too many goes - is `src/xrGame/loose_things.h`.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
 **What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`

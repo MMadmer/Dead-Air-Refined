@@ -490,6 +490,8 @@ target_sources(xrGame PRIVATE
     surface_trace.h
     walkers.cpp
     walkers.h
+    loose_things.cpp
+    loose_things.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
