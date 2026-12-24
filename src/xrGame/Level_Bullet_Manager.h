@@ -8,10 +8,12 @@
 #include "Tracer.h"
 #include "xrCDB/xrCDB.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCommon/xr_deque.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/Animation/BoneSet.h"
 #include "xrSound/Sound.h"
 #include "combat/Ballistics.h"
+#include "combat/Behind.h"
 #include "combat/Volley.h"
 
 // What a shot is from the muzzle to the end: what the thing it strikes is told of it.
@@ -70,6 +72,8 @@ struct SBullet
     // The last people it has flown past.
     u16 missed[4]{ u16(-1), u16(-1), u16(-1), u16(-1) };
     u8 missed_next{};
+
+    bool ended{};
 };
 
 // What leaves one place at one moment: a bullet, the pellets of a load, the fragments of a blast.
@@ -88,6 +92,7 @@ struct SVolley
     u32 aimed{}; // how many of the first ones the aim was held for
     int number{}; // of the shot in the magazine
     float late{}; // by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age)
+    float shiver{ 25.f }; // how far along its way the plants shiver, at most
 };
 
 class CLevel;
@@ -153,11 +158,19 @@ class CBulletManager
         ALife::EHitType hit_type;
     };
 
+    // Somebody a bullet has flown past.
+    struct SMiss
+    {
+        SWhine whine;
+        Fvector direction;
+        bool whines;
+    };
+
     // What the bullets of a volley have in common.
     struct SLaunch
     {
         SBullet bullet;
-        float shiver{}; // how far along the trace the plants shiver
+        float shiver{}; // how far along its way the plants shiver, here and now
     };
 
     struct STracerPiece
@@ -167,6 +180,20 @@ class CBulletManager
         float speed;
         u16 parent_id;
         u8 color_id;
+    };
+
+    // What a block of bullets is flown with and what comes of it. Only the job knows of them; they stay for their storage.
+    struct SLane
+    {
+        CDB::COLLIDER collider;
+        collide::rq_results objects;
+
+        xr_vector<SImpact> impacts;
+        xr_vector<SMiss> misses;
+        xr_vector<STracerPiece> tracers;
+#ifdef DEBUG
+        xr_vector<Fvector> points;
+#endif
     };
 
 protected:
@@ -188,10 +215,7 @@ protected:
     xr_vector<STracerPiece> m_next_tracer_pieces;
     bool m_tracers_ready{};
 
-    // Of the job alone.
-    CDB::COLLIDER m_collider;
-    collide::rq_results m_rq_results;
-    xr_vector<combat::Face> m_faces;
+    xr_deque<SLane> m_lanes;
 
     u32 m_next_id{};
     u32 m_seed{};
@@ -226,31 +250,35 @@ protected:
 
 protected:
     SLaunch Prepare(const SVolley& volley);
-    void Launch(const SLaunch& launch, const Fvector& direction, bool aimed);
+    // Returns the way the bullet goes, a unit vector.
+    Fvector Launch(const SLaunch& launch, const Fvector& direction, bool aimed);
+    // The plants shiver once along the middle of a volley; `ways` is the sum of the ways its bullets go.
+    void ShiverPlants(const SLaunch& launch, const Fvector& ways);
 
-    // The flight of the bullets, run by the job.
+    // The flight of the bullets, run by the job: in blocks on many threads when there are many of them. What comes of it
+    // stands in the order of the bullets either way.
     void UpdateWorkload();
     // Returns whether the bullet goes on.
-    bool Fly(SBullet& bullet, float dt);
+    bool Fly(SLane& lane, SBullet& bullet, float dt) const;
     static void Restart(SBullet& bullet, const Fvector& position, const Fvector& direction, float speed);
 
-    bool FirstContact(SBullet& bullet, const combat::Chord& chord, SContact& contact);
-    bool NearestObject(const SBullet& bullet, const Fvector& start, const Fvector& direction, float range,
-        SPassedList* passed, SContact& contact);
+    bool FirstContact(SLane& lane, SBullet& bullet, const combat::Chord& chord, SContact& contact) const;
+    bool NearestObject(SLane& lane, const SBullet& bullet, const Fvector& start, const Fvector& direction, float range,
+        SPassedList* passed, SContact& contact) const;
     static bool MayStrike(const collide::ray_defs& rd, IGameObject* object, LPVOID params);
     static bool TakeObject(collide::rq_result& result, LPVOID params);
-    void FlownPast(SBullet& bullet, const Fvector& start, const Fvector& direction, const SPassedList& passed,
-        const SContact* struck);
+    static void FlownPast(SLane& lane, SBullet& bullet, const Fvector& start, const Fvector& direction,
+        const SPassedList& passed, const SContact* struck);
 
     // What becomes of the bullet; `left` is what is left of the frame, in seconds.
-    bool StrikeObject(SBullet& bullet, const combat::Chord& chord, const SContact& contact);
-    bool StrikeLevel(SBullet& bullet, const combat::Chord& chord, const SContact& contact, float& left);
-    // The way through the solid behind a face of the level: the face the bullet leaves by, or nothing when the face is a
-    // sheet. `stops` when something inside does not let the bullet through.
-    const combat::Face* SolidBehind(
-        const SBullet& bullet, const Fvector& point, const Fvector& direction, int triangle, bool& stops);
-    SImpact& AddImpact(const SBullet& bullet, const Fvector& from, const Fvector& direction, const Fvector& point,
-        const Fvector& normal, u16 object_id, int element, u16 material, combat::Outcome outcome);
+    bool StrikeObject(SLane& lane, SBullet& bullet, const combat::Chord& chord, const SContact& contact) const;
+    bool StrikeLevel(
+        SLane& lane, SBullet& bullet, const combat::Chord& chord, const SContact& contact, float& left) const;
+    // What is behind a face of the level the bullet has entered by.
+    combat::Behind LookBehind(
+        SLane& lane, const SBullet& bullet, const Fvector& point, const Fvector& direction, int triangle) const;
+    static SImpact& AddImpact(SLane& lane, const SBullet& bullet, const Fvector& from, const Fvector& direction,
+        const Fvector& point, const Fvector& normal, u16 object_id, int element, u16 material, combat::Outcome outcome);
 
     // What the impacts do, on the game's thread.
     static void PlaySoundAt(ref_sound sound, u16 parent_id, const Fvector& point, float loudness);
@@ -271,8 +299,10 @@ public:
     void AddBullets(const SVolley& volley, u32 count, Direction&& direction)
     {
         const SLaunch launch = Prepare(volley);
+        Fvector ways{};
         for (u32 i = 0; i < count; ++i)
-            Launch(launch, direction(i), i < volley.aimed);
+            ways.add(Launch(launch, direction(i), i < volley.aimed));
+        ShiverPlants(launch, ways);
     }
 
     void CommitEvents(); // @ the start of frame

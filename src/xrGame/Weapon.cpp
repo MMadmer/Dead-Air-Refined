@@ -977,6 +977,12 @@ void CWeapon::UpdatePosition(const Fmatrix& trans)
     VERIFY(!fis_zero(DET(renderable.xform)));
 }
 
+// A busy weapon can still be lowered from the eye.
+bool CWeapon::Listens(u16 cmd) const { return inherited::Listens(cmd) || (cmd == kWPN_ZOOM && IsZoomed()); }
+
+// Aim that lasts as long as its key is held is over with it.
+bool CWeapon::TapCounts(u16 cmd) const { return cmd != kWPN_ZOOM || !IsZoomEnabled() || b_toggle_weapon_aim; }
+
 bool CWeapon::Action(u16 cmd, u32 flags)
 {
     if (inherited::Action(cmd, flags))
@@ -1632,7 +1638,6 @@ void CWeapon::reinit()
 
 void CWeapon::reload(LPCSTR section)
 {
-    CShootingObject::reload(section);
     CHudItemObject::reload(section);
 
     m_strapped_mode = false;

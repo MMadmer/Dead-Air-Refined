@@ -528,6 +528,8 @@ target_sources(xrGame PRIVATE
     hazard_sense.h
     hud_item_object.cpp
     hud_item_object.h
+    hud_marks_def.cpp
+    hud_marks_def.h
     HUDManager.cpp
     HUDManager.h
     HudSound.cpp
@@ -1061,12 +1063,15 @@ target_sources(xrGame PRIVATE
     # [ai:core] end sources
     combat/Ballistics.cpp
     combat/Ballistics.h
+    combat/Behind.h
     combat/Blast.cpp
     combat/Blast.h
     combat/CameraRecoil.h
     combat/Damage.cpp
     combat/Damage.h
     combat/FireClock.h
+    combat/InputBuffer.h
+    combat/StateTimeline.h
     combat/Turret.cpp
     combat/Turret.h
     combat/Volley.cpp
@@ -1380,7 +1385,6 @@ target_sources(xrGame PRIVATE
     Cartridge.h
     WeaponAmmo.cpp
     WeaponAmmo.h
-    WeaponAutomaticShotgun.cpp
     WeaponAutomaticShotgun.h
     WeaponBinoculars.cpp
     WeaponBinoculars.h
@@ -1420,7 +1424,8 @@ target_sources(xrGame PRIVATE
     WeaponRPG7.cpp
     WeaponRPG7.h
     WeaponScript.cpp
-    WeaponShotgun.cpp
+    WeaponShellLoaded.cpp
+    WeaponShellLoaded.h
     WeaponShotgun.h
     WeaponStatMgun.cpp
     WeaponStatMgunFire.cpp

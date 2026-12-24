@@ -171,6 +171,8 @@ public:
     // The outward normal of the bone's shape at a point of its surface.
     bool _ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal);
     const ElementVec& _GetElements() { return elements; }
+    // The sphere around the body as it stands now, in the space of the object. Any thread may ask.
+    [[nodiscard]] Fsphere take_sphere();
     // The shapes of the bones as they stand now. Leaves nothing in `to` when there are none.
     void take_shapes(ElementVec& to);
 #ifdef DEBUG
