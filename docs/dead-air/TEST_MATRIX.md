@@ -45,7 +45,7 @@ game, `game` starts the real game on the hidden desktop.
 | `pda_layout` | The reader of PDA layouts: the fixture reads without a problem, and a broken copy a code gives exactly that code. | `lua tools/nq/test_pda_layout.lua` | the engine's LuaJIT as a library | quick | with every change |
 | `item_scripts` | What the scripts make of a module's items, traders, loot and recipes. | `lua tools/items/test_item_scripts.lua` | the engine's LuaJIT as a library | quick | with every change |
 | `radio_scripts` | What the radio plays: the lists, their order, the streamer mode and a radio bound to a playlist. | `lua tools/radio/test_radio_scripts.lua` | the engine's LuaJIT as a library | quick | with every change |
-| `item_catalog` | item_catalog.ltx is what tools/items makes of its lists: the keys the code reads of an item, the classes, the words written by hand. | `python tools/items/make_item_catalog.py --check` | - | quick | with every change |
+| `item_catalog` | item_catalog.ltx is what tools/items makes of its lists: the keys the code reads of an item, each of them named by the file said to read it, the classes, the words written by hand. | `python tools/items/make_item_catalog.py --check` | - | quick | with every change |
 | `option_hints` | Every setting of every page has a hint in both languages. Without the unpacked archives only the rows of the overlay are read. | `python tools/qa/Check-OptionHints.py` | - | quick | with every change |
 | `ai_data` | The data of the people's behaviour is whole: every profile, block and key is known and inside its limits. | `python tools/qa/ai/Check-AiLtx.py` | - | quick | with every change |
 

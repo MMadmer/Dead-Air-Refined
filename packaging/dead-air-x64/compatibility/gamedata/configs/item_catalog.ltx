@@ -519,12 +519,6 @@ group = weapon
 title = Base Dispersioned Bullets Count
 default = 0
 
-[item.base_dispersioned_bullets_speed]
-families = device, launcher, pda, shotgun, weapon
-type = float
-group = weapon
-title = Base Dispersioned Bullets Speed
-
 [item.belt]
 families = *
 type = bool
@@ -1585,18 +1579,6 @@ type = float
 group = weapon
 title = First Bullet Dispertion
 
-[item.first_bullet_timeout]
-families = device, knife, launcher, pda, shotgun, weapon
-type = int
-group = weapon
-title = First Bullet Timeout
-
-[item.first_bullet_velocity_limit]
-families = device, knife, launcher, pda, shotgun, weapon
-type = float
-group = weapon
-title = First Bullet Velocity Limit
-
 [item.flame_particles]
 families = device, knife, launcher, pda, shotgun, weapon
 type = particles
@@ -1896,12 +1878,6 @@ type = list
 group = weapon
 title = Critical Damage
 help = The hit of a critical shot, four values like Damage, Damage when left out.
-
-[item.hit_power_critical_2]
-families = knife
-type = list
-group = weapon
-title = Hit Power Critical 2
 
 [item.hit_probability_gd_master]
 families = device, knife, launcher, pda, shotgun, weapon
@@ -2802,14 +2778,6 @@ required = AF_BAST, AF_BDROP, AF_BGRAV, AF_CTA, AF_DUMMY, AF_EBALL, AF_FBALL, AF
 common = true
 help = Stamina the item restores per second while it is worn.
 
-[item.preffered_fire_mode]
-families = device, launcher, pda, shotgun, weapon
-type = int
-group = weapon
-title = Preferred Fire Mode
-default = -1
-help = The fire mode the weapon starts in, as an index into fire_modes, the last when left out.
-
 [item.property]
 families = *
 type = string
@@ -3444,12 +3412,6 @@ group = sound
 title = Silenced Shot Sound
 help = The sound of a shot with the silencer attached.
 
-[item.snd_silncer_shot_actor]
-families = device, launcher, pda, shotgun, weapon
-type = sound
-group = sound
-title = Snd Silncer Shot Actor
-
 [item.snd_switch]
 families = detector, weapon
 type = sound
@@ -3936,12 +3898,6 @@ type = string
 group = general
 title = Weapon Class
 
-[item.weapon_remove_time]
-families = device, knife, launcher, pda, shotgun, weapon
-type = int
-group = weapon
-title = Weapon Remove Time
-
 [item.wm_size]
 families = ammo, grenade, item, knife, other
 type = float
@@ -4088,31 +4044,6 @@ group = aim
 title = Aim Time
 unit = s
 help = How long the weapon takes to come up to the eye.
-
-[hud.16x9zoom_offset]
-families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
-type = vec3
-group = hud
-title = 16x9zoom Offset
-
-[hud.16x9zoom_rotate_x]
-families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
-type = float
-group = hud
-title = 16x9zoom Rotate X
-
-[hud.16x9zoom_rotate_y]
-families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
-type = float
-group = hud
-title = 16x9zoom Rotate Y
-
-[hud.16x9zoom_rotate_z]
-families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
-type = float
-group = hud
-title = 16x9zoom Rotate Z
-default = 0
 
 [hud.aim_hud_offset_pos]
 families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
@@ -5437,12 +5368,6 @@ type = int
 group = weapon
 title = Base Dispersioned Bullets Count
 
-[upgrade.base_dispersioned_bullets_speed]
-families = device, launcher, pda, shotgun, weapon
-type = float
-group = weapon
-title = Base Dispersioned Bullets Speed
-
 [upgrade.bleeding_restore_speed]
 families = helmet, outfit
 type = float
@@ -5979,12 +5904,6 @@ type = sound
 group = sound
 title = Snd Silncer Shot
 
-[upgrade.snd_silncer_shot_actor]
-families = device, launcher, pda, shotgun, weapon
-type = sound
-group = sound
-title = Snd Silncer Shot Actor
-
 [upgrade.snd_switch]
 families = weapon
 type = sound
@@ -6258,14 +6177,6 @@ title = Sound Layer
 pattern = snd_<N>_layer
 help = A sound that plays with the others of the section: snd_1_layer, snd_2_layer and so on.
 
-[model.color]
-families = torch
-type = color
-group = light
-title = Beam Colour
-required = true
-help = The colour of the torch's beam, as r, g, b.
-
 [model.color_animator]
 families = torch
 type = string
@@ -6277,35 +6188,15 @@ required = true
 families = torch
 type = color
 group = light
-title = Color r2
+title = Beam Colour
 required = true
-
-[model.glow_radius]
-families = torch
-type = float
-group = light
-title = Glow Radius
-required = true
-
-[model.glow_texture]
-families = torch
-type = texture
-group = light
-title = Glow Texture
-required = true
+help = The colour of the torch's beam, as r, g, b.
 
 [model.guide_bone]
 families = torch
 type = string
 group = light
 title = Guide Bone
-required = true
-
-[model.omni_color]
-families = torch
-type = color
-group = light
-title = Omni Color
 required = true
 
 [model.omni_color_r2]
@@ -6315,13 +6206,6 @@ group = light
 title = Omni Color r2
 required = true
 
-[model.omni_range]
-families = torch
-type = float
-group = light
-title = Omni Range
-required = true
-
 [model.omni_range_r2]
 families = torch
 type = float
@@ -6329,7 +6213,7 @@ group = light
 title = Omni Range r2
 required = true
 
-[model.range]
+[model.range_r2]
 families = torch
 type = float
 group = light
@@ -6337,13 +6221,6 @@ title = Beam Range
 unit = m
 required = true
 help = How far the torch's beam reaches.
-
-[model.range_r2]
-families = torch
-type = float
-group = light
-title = Range r2
-required = true
 
 [model.spot_angle]
 families = torch
@@ -6470,13 +6347,6 @@ title = Misfire Ceiling
 default = 0.75
 section = inventory
 help = The condition above which no weapon misfires, unless its own section says otherwise.
-
-[global.skin_path]
-families = *
-type = string
-group = protection
-title = Skin Path
-section = mp_skins_path
 
 [global.speed_min]
 families = *
