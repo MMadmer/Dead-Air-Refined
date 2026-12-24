@@ -249,7 +249,8 @@ TEST(creature_kind, the_moves_of_a_creature_are_rows)
     CHECK(same(turn.left, "l0") && same(turn.left_then, "l1") && same(turn.right, "r0") && turn.right_then.empty());
     CHECK(turn.angle == deg2rad(180.f) && turn.once && !turn.stops_at_once);
 
-    CHECK(moves.run_attacks.size() == 2 && same(moves.run_attacks[0], "charge_0") && same(moves.run_attacks[1], "charge_1"));
+    CHECK(moves.run_attacks.size() == 2);
+    CHECK(same(moves.run_attacks[0], "charge_0") && same(moves.run_attacks[1], "charge_1"));
     CHECK(same(moves.threat.motion, "roar_0") && moves.threat.tells_at == 0.5f && moves.threat.chance == 30);
 
     const CreatureMoves::Reaction& scared = moves.reactions[size_t(CreatureMoves::Event::Scared)];

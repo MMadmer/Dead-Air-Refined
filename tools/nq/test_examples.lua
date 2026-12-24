@@ -3217,8 +3217,8 @@ do
 	check(string.find(mock.applied[wolf:id()].text, "follow = actor", 1, true) ~= nil, "there he goes on with the graph")
 end
 
--- The scheme "vehicle" itself, with vehicles and people made up of seats. What leads him on his feet is the engine's planner
--- and no part of it.
+-- The scheme "vehicle" itself, with vehicles made up of seats and people who sit in them. What leads him on his feet is
+-- the engine's planner and no part of it.
 local function seats_world()
 	local world = { now = 0, vehicles = {} }
 	local told = { path = true }
