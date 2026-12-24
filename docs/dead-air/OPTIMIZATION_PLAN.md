@@ -73,9 +73,15 @@ something 2% faster. Before a single optimization lands:
   many of those gave up at the limit. `GrizzlyTests --game <folder> --path-log
   <file> nav_bench.replay` asks them again on one thread and on all of them: the
   same answers, and what they cost.
-- Both are deterministic given the same level and seed, print one machine-
-  readable line each, and exist only to be run from the QA rig.
-- `tools/qa/optimization/Run-OptBench.ps1` boots the rig on a save, runs both,
+- `dar_bench_step` - puts the key of a step forward into the queue of the devices
+  while the player stands still, and counts the frames until his body and the eye
+  have moved. The frame that hears the key is 1. Both answers are one number, 1 or
+  2 at 60 frames a second: what is shown stands up to one step of the physics
+  (10 ms) behind.
+- `dar_bench_cdb` and `dar_bench_path` are deterministic given the same level and
+  seed. Every bench prints machine-readable lines marked `[optbench]` and exists
+  only to be run from the QA rig.
+- `tools/qa/optimization/Run-OptBench.ps1` boots the rig on a save, runs them,
   and writes the numbers next to the results of the previous run.
 
 Baseline captured **before** any change, from the current binaries.
