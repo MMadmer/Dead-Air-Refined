@@ -80,6 +80,15 @@ function Invoke-Locked([scriptblock]$what) {
     try { & $what } finally { $lock.ReleaseMutex() }
 }
 
+# The compilers of every tree together leave the machine room to breathe: each takes one of these places first.
+$places = [Math]::Max(2, [int]([Environment]::ProcessorCount * 0.7))
+$takePlace = {
+    param([int]$count)
+    $seats = [Threading.Mutex[]](1..$count | ForEach-Object { [Threading.Mutex]::new($false, "Global\grizzly_compiler_$_") })
+    try { $seats[[Threading.WaitHandle]::WaitAny($seats)] }
+    catch { $seats[([Threading.AbandonedMutexException]($_.Exception.InnerException ?? $_.Exception)).MutexIndex] }
+}
+
 Push-Location $repo
 try {
     Invoke-Locked {
@@ -133,8 +142,9 @@ try {
             foreach ($line in $listed) {
                 if ($line -match '^(.+): #deps 0,') { Remove-Item -LiteralPath (Join-Path $buildDir $Matches[1]) -ErrorAction SilentlyContinue }
             }
-            $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1
-            if ($LASTEXITCODE) {
+            $place = & $takePlace $places
+            try { $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1; $broken = $LASTEXITCODE } finally { $place.ReleaseMutex() }
+            if ($broken) {
                 Write-Output "FAIL what the files need first"
                 $said | Where-Object { $_ -match ': (fatal )?error|ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }
                 exit 1
@@ -144,6 +154,7 @@ try {
 
     $out = Join-Path ([IO.Path]::GetTempPath()) ("xr-check-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
     New-Item -ItemType Directory -Force -Path $out | Out-Null
+    $takeText = $takePlace.ToString()
     $results = $work | ForEach-Object -ThrottleLimit $Jobs -Parallel {
         $one = $_
         $c = [regex]::Replace($one.command, '\s-c\s+("[^"]+"|\S+)\s*$', " /Zs `"$($one.full)`"")
@@ -153,8 +164,9 @@ try {
         $c = $c -replace '(cl\.exe"?)\s', "`$1 $extra "
         $script = Join-Path $using:out ([guid]::NewGuid().ToString("N") + ".cmd")
         [IO.File]::WriteAllText($script, "@chcp 65001 >nul`r`n@cd /d `"$using:buildDir`"`r`n@$c`r`n", [Text.UTF8Encoding]::new($false))
-        $said = & cmd.exe /d /c $script 2>&1 | ForEach-Object { "$_" }
-        [pscustomobject]@{ name = $one.name; code = $LASTEXITCODE; said = $said }
+        $place = & ([scriptblock]::Create($using:takeText)) $using:places
+        try { $said = & cmd.exe /d /c $script 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE } finally { $place.ReleaseMutex() }
+        [pscustomobject]@{ name = $one.name; code = $code; said = $said }
         Remove-Item -LiteralPath $script -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
