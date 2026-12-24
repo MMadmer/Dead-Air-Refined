@@ -5,7 +5,6 @@
 #include "ik_anim_state.h"
 #include "limb_ground.h"
 
-class CBlend;
 class CBoneData;
 class CGameObject;
 class IKinematics;
@@ -18,7 +17,7 @@ public:
     void Create(CGameObject* O);
     void Destroy(CGameObject* O);
 
-    void PlayLegs(CBlend* b);
+    void PlayLegs(const BlendRef& b);
     // The object's motions advance; the feet of one that is far away ask for no ground.
     void Update(bool near_enough);
 
@@ -68,7 +67,7 @@ private:
     static void IKVisualCallback(IKinematics* K);
 
     CGameObject* m_object{};
-    CBlend* m_legs_blend{};
+    BlendRef m_legs_blend;
     bool m_near_enough{};
     xr_vector<limb> m_limbs;
     xr_vector<limbs::Span> m_spans;

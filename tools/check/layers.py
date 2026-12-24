@@ -27,7 +27,7 @@ VULKAN = "src/Layers/Vulkan/"
 
 # A module: its folders and files, the first that fits taken.
 MODULES = [
-    ("animation", ["src/xrCore/Animation/*"]),
+    ("animation", ["src/xrCore/Animation/*", "src/Include/xrRender/Kinematic*", "src/Include/xrRender/animation_*"]),
     ("world", ["src/Common/world/*"]),
     ("weather", ["src/xrEngine/" + name for name in (
         "env/*", "Environment*", "Rain.*", "thunderbolt.*", "xr_efflensflare.*", "da_climate.*", "da_ice.*", "da_media.*", "da_season*",

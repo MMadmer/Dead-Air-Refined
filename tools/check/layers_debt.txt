@@ -6,13 +6,7 @@ directx src/xrGame/ui/CommunityHtmlCanvas.cpp 11
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp <wincodec.h>
 directx src/xrGame/ui/CommunityHtmlCanvas.h 4
 layer src/Common/Common.hpp src/Include/xrAPI/xrAPI.h
-layer src/Include/xrRender/KinematicAnimatedDefs.h src/xrCore/Animation/SkeletonMotionDefs.hpp
-layer src/Include/xrRender/Kinematics.h src/xrCore/Animation/BoneSet.h
-layer src/Include/xrRender/Kinematics.h src/xrCore/Animation/PoseLayers.h
-layer src/Include/xrRender/KinematicsAnimated.h src/xrCore/Animation/SkeletonMotions.hpp
 layer src/Include/xrRender/UIModelPicture.h src/xrCore/Animation/BoneSet.h
-layer src/Include/xrRender/animation_blend.h src/xrCore/Animation/AnimationBlendSettings.hpp
-layer src/Include/xrRender/animation_blend.h src/xrCore/Animation/SkeletonMotions.hpp
 layer src/Layers/Vulkan/Backend/3DFluid/FluidGrid.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/3DFluid/FluidRenderer.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/3DFluid/FluidVolume.cpp src/Layers/Vulkan/Deferred/da_vrs.h

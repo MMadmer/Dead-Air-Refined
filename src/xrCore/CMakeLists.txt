@@ -4,6 +4,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Animation"
     FILES
+    Animation/Blends.cpp
+    Animation/Blends.h
     Animation/Bone.cpp
     Animation/Bone.hpp
     Animation/BoneEditor.cpp
@@ -15,6 +17,8 @@ target_sources_grouped(
     Animation/Envelope.cpp
     Animation/Envelope.hpp
     Animation/interp.cpp
+    Animation/CarriedPose.cpp
+    Animation/CarriedPose.h
     Animation/KeyLanes.h
     Animation/Motion.cpp
     Animation/Motion.hpp

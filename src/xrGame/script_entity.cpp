@@ -618,20 +618,19 @@ bool CScriptEntity::bfScriptAnimation()
         IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(object().Visual());
         LPCSTR animation_id = GetCurrentAction()->m_tAnimationAction.m_caAnimationToPlay.c_str();
         MotionID animation = skeleton_animated->ID_Cycle(animation_id);
-        CBlend* result = nullptr;
+        bool playing = false;
         for (u16 i = 0; i < MAX_PARTS; ++i)
         {
-            CBlend* blend = nullptr;
-            if (result)
+            if (playing)
             {
                 skeleton_animated->LL_PlayCycle(i, animation, TRUE, nullptr, nullptr);
                 continue;
             }
 
-            blend = skeleton_animated->LL_PlayCycle(i, animation, TRUE, ScriptCallBack, this);
+            const BlendRef blend = skeleton_animated->LL_PlayCycle(i, animation, TRUE, ScriptCallBack, this);
             if (!blend)
                 continue;
-            result = blend;
+            playing = true;
             [[maybe_unused]] CMotionDef* MD = skeleton_animated->LL_GetMotionDef(animation);
             VERIFY(MD);
             if (m_use_animation_movement_controller)

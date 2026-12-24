@@ -1,17 +1,17 @@
 #pragma once
 
 #include "physics_shell_animated.h"
+#include "xrCore/Animation/Blends.h"
 
 class CGameObject;
-class CBlend;
 
 class interactive_animation : public physics_shell_animated
 {
     using inherited = physics_shell_animated;
-    CBlend* blend;
+    BlendRef blend;
 
 public:
-    interactive_animation(CPhysicsShellHolder* ca, CBlend* b);
+    interactive_animation(CPhysicsShellHolder* ca, const BlendRef& b);
     ~interactive_animation() override;
 
 public:

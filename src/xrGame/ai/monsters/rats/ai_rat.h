@@ -15,7 +15,6 @@
 #include "group_hierarchy_holder.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 
-class CBlend;
 class CPatrolPath;
 enum ESoundTypes : u32;
 class rat_state_manager;
@@ -197,7 +196,6 @@ protected:
     // ANIMATIONS
     SRatAnimations m_tRatAnimations;
     MotionID m_tpCurrentGlobalAnimation;
-    CBlend* m_tpCurrentGlobalBlend;
 
     // ATTACK
     bool m_bActionStarted;
