@@ -1816,34 +1816,27 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   `python tools\qa\Check-ShaderLinkage.py --filter <name>` checks a shader against every pass
   that uses it before the game ever loads it.
 
-### Tree vertex shaders: the GPU-driven block
+### Model vertex shaders
 
-On GPUs that support it trees are culled, animated by the wind and drawn by the GPU (`r__gpu_driven`: by
-default while the CPU is the frame's bottleneck). A tree takes that path when every pass of its HQ, LQ
-and shadow elements has a GPU-driven variant: the engine recompiles the pass's vertex shader as
-`<name>(DA_TREE_GD,)`, and the result has to take the per-instance input `uint gd_ref : GDREF`. The
-shipped `deffer_tree_flat.vs`,
-`deffer_tree_bump.vs` and `shadow_direct_tree.vs` carry that block under `#ifdef DA_TREE_GD`: the
-per-draw values (`xform`, `xform_v`, `c_scale`, `c_bias`, `c_sun`, `c_tree`, `c_tree_prev`) come from
-`da_gd_tree_rows(gd_ref)` of `da_gd_tree.h` instead of the constants; the bend code is shared and
-untouched. A mod's own tree vertex shader without the block compiles a variant without `GDREF`, and
-its trees stay on the CPU path (counted in `* [gd] trees: ... visuals kept on the CPU (shader ...)`),
-so they look as before; a crown and its trunk never split between the two. To keep them on the GPU,
-keep the `#ifdef DA_TREE_GD` block and change only the shared bend. Elements that are not priority
-0, or are strict back-to-front, emissive, wallmark or distortion, or use tessellation, stay on the
-CPU as well.
+The shipped vertex shaders of the models in the G-buffer and in the shadow maps (`deffer_model_flat.vs`,
+`deffer_model_bump.vs`, `shadow_direct_model.vs`, `shadow_direct_model_aref.vs`) take the draw's matrices and light from
+a record by the draw's index: `da_draw_record.h` gives them the names `m_WVP`, `m_WV`, `m_W`, `L_material`,
+`hemi_cube_pos_faces` and `hemi_cube_neg_faces` over it, and draws that differ in nothing else go out as one call. A
+shader of a mod that does not include it gets the constants of those names, set for every draw, and looks as it did; it
+is drawn an object at a time. To take part, include `da_draw_record.h` after `common.h` and `skin.h`, add
+`DA_DRAW_INPUT` to the parameters of `main` and call `da_draw_begin( DA_DRAW )` first in it.
 
-### Grass vertex shaders: mesh-shader grass
+### Tree and grass vertex shaders
 
-On GPUs with mesh shaders (`VK_EXT_mesh_shader`, Shader Model 6.5, `r__caps` `ms=1`) grass is drawn by
-an amplification and a mesh shader (`deffer_detail_cull.as`, `deffer_detail_mesh.ms`) with the same
-maths as the vertex shaders, shared through `da_detail_common.h`; the pixel shader
-`deffer_base_aref_flat.ps` is common to both paths.
-Mesh grass runs only while the level's `deffer_detail_w_flat.vs` and `deffer_detail_s_flat.vs`
-include `da_detail_common.h`: a mod that replaces them with a wind of its own keeps its look on the
-vertex path for the session (one `* [grass-mesh] off: ...` line). To change how grass bends or is
-tinted on both paths, change the functions in `da_detail_common.h`; every constant there is a
-parameter, so the includer's constant layout stays put.
+Trees that are not SpeedTree plants are drawn instanced: a vertex shader reads an instance's values (`xform`,
+`xform_v`, `c_scale`, `c_bias`, `c_sun`, `c_tree`, `c_tree_prev`) through `tree_instance.h` when
+`tree_instance_control.x` is above 0.5 and from the constants of the draw otherwise, as the shipped
+`deffer_tree_flat.vs`, `deffer_tree_bump.vs` and `shadow_direct_tree.vs` do. A tree shader of a mod that
+does not include `tree_instance.h` is drawn a tree at a time and looks as it did. A block under
+`#ifdef DA_TREE_GD` in a shader made for an earlier version is never compiled.
+
+The maths of the grass cards is in `da_detail_common.h`; every constant there is a parameter, so the
+includer's constant layout stays put.
 
 ### Ray tracing sees materials through their shader flags
 
@@ -1860,9 +1853,8 @@ static geometry of a mod is traced without any change.
 
 The RTX group of Options -> Video (ray-traced reflections, sun shadows, ambient occlusion, ray
 tracing quality) is shown on every GPU and active where hardware ray tracing is; no quality preset
-touches it. Variable rate shading rides the quality presets (High and Extreme); GPU-driven trees
-and mesh grass have no row. A script reads what the session can run from
-`get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `ms`, `sm`, `gd`, `dlss`, `fsr`,
+touches it. Variable rate shading rides the quality presets (High and Extreme). A script reads what the session can run from
+`get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `sm`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
 
 ## How far things are drawn
@@ -5033,7 +5025,8 @@ on; all of it off with `r3_dynamic_wet_surfaces`):
   material of the texture), takes a sheen, and drops stand on it in the bind pose of the model, so they move with the
   sleeve. The code is `da_wet_model.h`, taken in by `deffer_base_*.ps` under `DA_MODEL_WET` and by `deffer_pbr.ps`; the
   models mark themselves with a stencil of 3 and `rain_patch_normal.ps` leaves them out. A mod's copy of a
-  `deffer_base_*.ps` still draws its models, dry; a model shader of a mod's own (`.s`) with the stencil reference 1 stays
+  `deffer_base_*.ps` still draws its models, dry, and so does a model's vertex shader that writes no `bind` (the bind
+  pose, `w` how wet the object is); a model shader of a mod's own (`.s`) with the stencil reference 1 stays
   with the full-screen layer.
 - **2: walls** (`da_wet_walls.h`, in `rain_patch_normal.ps`) take the rain in streaks, are damp at the foot where open
   ground meets them - under a roof's edge too - and the ground under a roof's edge is wetter and carries more rings.

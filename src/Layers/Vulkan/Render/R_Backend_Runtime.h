@@ -92,6 +92,7 @@ IC gvk::DepthStencilView* CBackend::get_ZB()
 ICF void CBackend::set_States(SState* _state)
 {
     PGO(Msg("PGO:state_block"));
+    draws.flush();
     stat.states++;
     state = _state->state;
     state->Apply(*this);

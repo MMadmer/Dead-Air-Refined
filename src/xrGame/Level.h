@@ -116,6 +116,7 @@ private:
 
     MessageQueue m_messages; // what the server says, from any thread, heard once a frame
     MessageQueue m_held; // what creatures said while they acted at the same time
+    void ApplyHeld(); // to the entities of the server, on the primary thread
     Spawner* m_spawner{};
     u32 m_states_time{};
     u16 m_states_id{};

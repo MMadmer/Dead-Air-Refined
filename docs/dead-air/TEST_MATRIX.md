@@ -231,16 +231,15 @@ measured with is in `VULKAN_RENDERER.md` (sections 5 and 7).
 
 ## Render features
 
-GPU-driven trees, mesh-shader grass, variable rate shading and ray tracing came with DirectX 12 in 1.5.0 and run
+Variable rate shading and ray tracing came with DirectX 12 in 1.5.0 and run
 on Vulkan since 1.7.0; designs, the 1.5.0 test phase and its measurements are in
-`docs\dead-air\render-features\` (`gpudriven.md`, `mesh.md`, `vrs.md`, `raytracing.md`), the Vulkan side in
+`docs\dead-air\render-features\` (`vrs.md`, `raytracing.md`), the Vulkan side in
 `VULKAN_RENDERER.md` (section 8 for ray tracing). Async compute (`render-features/async.md`) has no Vulkan path.
 Parity is judged with the calibrated "equal" of `tools\qa\Compare-Frames.py` (99.9 % of static pixels within
 2/255, no cluster over 16 px beyond the noise floor).
 
 | Gate | Content/runtime | Result |
 | --- | --- | --- |
-| GPU-driven trees are look-neutral | `gd_check` (`tools\qa\water\gd_check.lua`): lossless shots with `r__gpu_driven` off, on and off again, the wind frozen | Pass only when the "on" shots equal the floor the "off" shots set, and the crowns' shadows keep swaying with the switch on |
 | Ray tracing (RTX category) | `rtx_check` on `qa_pedro`, `fogqa`, `foliage` and a tree stand | Pass only when every shot is free of black, NaN or garbage pixels; RTAO darkens contacts, the traced sun shadows keep the static shadows without loss or doubling, the ponds reflect, `r__rt_debug 4` traced albedo matches the G-buffer without a seam, and plant shadows keep swaying with traced shadows on |
 
 ## NPC AI

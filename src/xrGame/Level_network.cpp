@@ -135,10 +135,15 @@ void CLevel::Send(NET_Packet& P)
         Server->OnMessage(P);
 }
 
-void CLevel::ClientReceive()
+void CLevel::ApplyHeld()
 {
     m_held.Drain([this](const GameEvent& event) { Server->Apply(event); },
         [this](NET_Packet& P) { Server->OnMessage(P); });
+}
+
+void CLevel::ClientReceive()
+{
+    ApplyHeld();
     m_messages.Drain(
         [this](const GameEvent& event)
         {
@@ -255,6 +260,9 @@ u32 CLevel::Objects_net_Save(NET_Packet* _Packet, u32 start, u32 max_object_size
 
 void CLevel::ClientSave()
 {
+    // What creatures said in their last run comes first: a box emptied into a magazine is gone, not saved beside it.
+    ApplyHeld();
+
     NET_Packet P;
     u32 start = 0;
 
