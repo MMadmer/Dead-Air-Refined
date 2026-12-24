@@ -379,8 +379,9 @@ or last 256 frames beside a wave that is nothing like them are silenced by thems
   streamed.
 - **A sound of 3 seconds or less is decoded whole, once**, by a task, into 16 bits with a dither - scaled down when its
   wave goes over the full scale, and the voice up by as much -, and every voice that
-  plays it uses that one buffer; the mixer loops it by itself, to the sample. `snd_cache_size` (96 MB, 64 to 512) bounds
-  them: over it, those not played for longest go until a tenth of it is free. A sound that plays is never one of them.
+  plays it uses that one buffer; the mixer loops it by itself, to the sample. `snd_cache_size` (96 MB, 64 to 512; a number
+  outside, as older files have it, is taken at the nearest bound) limits them: over it, those not played for longest go
+  until a tenth of it is free. A sound that plays is never one of them.
 - **A longer one is decoded whole as well when its rule has it `shared`**, up to two minutes. Where such a loop begins
   again its wave is let go to nothing and comes back, 96 frames each way, which the noise it is hides.
 - **Any other, or a chain of a sound and its tails, is streamed**: fifteen blocks of a tenth of a second in floats,
