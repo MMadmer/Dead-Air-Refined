@@ -260,7 +260,7 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject* game_obje
         else
         { // if its a monster
             const MonsterSpace::SBoneRotation& head_orient = m_object->head_orientation();
-            eye_direction.setHP(-head_orient.current.yaw, -head_orient.current.pitch);
+            eye_direction = m_object->drive().looking(head_orient.current.yaw, head_orient.current.pitch).k;
         }
     }
     else

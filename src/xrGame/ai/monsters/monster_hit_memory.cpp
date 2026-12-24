@@ -70,7 +70,8 @@ void CMonsterHitMemory::remove_non_actual()
 
 Fvector CMonsterHitMemory::get_last_hit_dir()
 {
-    Fvector dir = monster->Direction();
+    const CreatureDrive& drive = monster->drive();
+    Fvector dir = drive.to_level(monster->Direction());
 
     // найти последний по времени хит
     SMonsterHit last_hit;
@@ -100,7 +101,7 @@ Fvector CMonsterHitMemory::get_last_hit_dir()
         dir.normalize();
     }
 
-    return dir;
+    return drive.from_level(dir);
 }
 
 TTime CMonsterHitMemory::get_last_hit_time() const
