@@ -192,9 +192,7 @@ void CBreakableObject::CollisionHit(u16 source_id, u16 bone_id, float c_damage, 
 
 void CBreakableObject::ProcessDamage()
 {
-    NET_Packet P;
     SHit HS;
-    HS.GenHeader(GE_HIT, ID());
     HS.whoID = (ID());
     HS.weaponID = (ID());
     HS.dir = (m_contact_damage_dir);
@@ -203,9 +201,7 @@ void CBreakableObject::ProcessDamage()
     HS.p_in_bone_space = (m_contact_damage_pos);
     HS.impulse = (0.f);
     HS.hit_type = (ALife::eHitTypeStrike);
-    HS.Write_Packet(P);
-
-    u_EventSend(P);
+    Level().Post(GameEvent::Hit(ID(), HS));
 
     m_max_frame_damage = 0.f;
     b_resived_damage = false;

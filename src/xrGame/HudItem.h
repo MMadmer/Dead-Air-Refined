@@ -99,7 +99,7 @@ public:
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC) { return true; };
     virtual void net_Destroy(){};
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     virtual void OnH_A_Chield();
     virtual void OnH_B_Chield();

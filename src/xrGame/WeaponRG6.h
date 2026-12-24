@@ -12,7 +12,7 @@ public:
     ~CWeaponRG6() override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void Load(LPCSTR section) override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
 
 protected:
     void FireStart() override;

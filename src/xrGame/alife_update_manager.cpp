@@ -503,17 +503,8 @@ void CALifeUpdateManager::jump_to_level(LPCSTR level_name) const
     }
     else
         dest = (GameGraph::_GRAPH_ID)evaluator.selected_vertex_id();
-    NET_Packet net_packet;
-    net_packet.w_begin(M_CHANGE_LEVEL);
-    net_packet.w(&dest, sizeof(dest));
-
-    u32 vertex_id = ai().game_graph().vertex(dest)->level_vertex_id();
-    net_packet.w(&vertex_id, sizeof(vertex_id));
-
-    Fvector level_point = ai().game_graph().vertex(dest)->level_point();
-    net_packet.w(&level_point, sizeof(level_point));
-    net_packet.w_vec3(Fvector().set(0.f, 0.f, 0.f));
-    Level().Send(net_packet);
+    const auto* const vertex = ai().game_graph().vertex(dest);
+    Level().ChangeLevel(dest, vertex->level_vertex_id(), vertex->level_point(), Fvector{});
 }
 
 void CALifeUpdateManager::teleport_object(

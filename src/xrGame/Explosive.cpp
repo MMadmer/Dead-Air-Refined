@@ -432,22 +432,17 @@ void CExplosive::HideExplosive()
     m_bAlreadyHidden = true;
 };
 
-void CExplosive::OnEvent(NET_Packet& P, u16 type)
+void CExplosive::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
     case GE_GRENADE_EXPLODE:
     {
         if (!m_explosion_flags.test(flExploding))
         {
-            Fvector pos, normal;
-            u16 parent_id;
-            P.r_u16(parent_id);
-            P.r_vec3(pos);
-            P.r_vec3(normal);
-
-            SetInitiator(parent_id);
-            ExplodeParams(pos, normal);
+            const auto& blast = event.as<GameEvent::Blast>();
+            SetInitiator(blast.initiator);
+            ExplodeParams(blast.position, blast.normal);
             Explode();
             m_fExplodeDuration = m_fExplodeDurationMax;
         }
@@ -469,12 +464,7 @@ void CExplosive::GenExplodeEvent(const Fvector& pos, const Fvector& normal)
     VERIFY(!m_explosion_flags.test(flExplodEventSent)); //! m_bExplodeEventSent
     VERIFY(0xffff != Initiator());
 
-    NET_Packet P;
-    cast_game_object()->u_EventGen(P, GE_GRENADE_EXPLODE, cast_game_object()->ID());
-    P.w_u16(Initiator());
-    P.w_vec3(pos);
-    P.w_vec3(normal);
-    cast_game_object()->u_EventSend(P);
+    Level().Post({ GE_GRENADE_EXPLODE, cast_game_object()->ID(), GameEvent::Blast{ Initiator(), pos, normal } });
 
     m_explosion_flags.set(flExplodEventSent, TRUE);
 }
@@ -572,7 +562,6 @@ void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
         place.set(0.f, 2.f * EPS_L, 0.f);
 
     SHit hit;
-    hit.GenHeader(GE_HIT, object.ID());
     hit.whoID = Initiator();
     hit.weaponID = cast_game_object()->ID();
     hit.dir = direction;
@@ -581,9 +570,7 @@ void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
     hit.impulse = impulse;
     hit.hit_type = m_eHitTypeBlast;
     hit.boneID = 0;
-    NET_Packet packet;
-    hit.Write_Packet(packet);
-    cast_game_object()->u_EventSend(packet);
+    Level().Post(GameEvent::Hit(object.ID(), hit));
 }
 
 void CExplosive::GetExplosionBox(Fvector& size) { size.set(m_vExplodeSize); }

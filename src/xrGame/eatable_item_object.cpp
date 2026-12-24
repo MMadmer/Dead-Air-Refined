@@ -87,10 +87,10 @@ void CEatableItemObject::UpdateCL()
     CEatableItem::UpdateCL();
 }
 
-void CEatableItemObject::OnEvent(NET_Packet& P, u16 type)
+void CEatableItemObject::OnEvent(const GameEvent& event)
 {
-    CPhysicItem::OnEvent(P, type);
-    CEatableItem::OnEvent(P, type);
+    CPhysicItem::OnEvent(event);
+    CEatableItem::OnEvent(event);
 }
 
 bool CEatableItemObject::net_Spawn(CSE_Abstract* DC)

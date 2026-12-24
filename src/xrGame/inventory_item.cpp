@@ -148,31 +148,23 @@ void CInventoryItem::UpdateCL()
 #endif
 }
 
-void CInventoryItem::OnEvent(NET_Packet& P, u16 type)
+void CInventoryItem::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
     case GE_ADDON_ATTACH:
     {
-        u16 ItemID;
-        P.r_u16(ItemID);
-        CInventoryItem* ItemToAttach = smart_cast<CInventoryItem*>(Level().Objects.net_Find(ItemID));
+        CInventoryItem* ItemToAttach =
+            smart_cast<CInventoryItem*>(Level().Objects.net_Find(event.as<GameEvent::Object>().id));
         if (!ItemToAttach)
             break;
         Attach(ItemToAttach, true);
     }
     break;
-    case GE_ADDON_DETACH:
-    {
-        shared_str i_name;
-        P.r_stringZ(i_name);
-        Detach(i_name.c_str(), true);
-    }
-    break;
+    case GE_ADDON_DETACH: Detach(event.as<GameEvent::Name>().name.c_str(), true); break;
     case GE_CHANGE_POS:
     {
-        Fvector p;
-        P.r_vec3(p);
+        const Fvector& p = event.as<GameEvent::Place>().position;
         CPHSynchronize* pSyncObj = nullptr;
         pSyncObj = object().PHGetSyncItem(0);
         if (!pSyncObj)

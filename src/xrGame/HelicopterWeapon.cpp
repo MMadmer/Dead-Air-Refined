@@ -21,25 +21,18 @@ void CHelicopter::BoneMGunCallbackY(CBoneInstance* B)
     B->mTransform.mulB_43(rY);
 }
 
-void CHelicopter::OnEvent(NET_Packet& P, u16 type)
+void CHelicopter::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CExplosive::OnEvent(P, type);
-    u16 id;
-    switch (type)
+    inherited::OnEvent(event);
+    CExplosive::OnEvent(event);
+    switch (event.type)
     {
-    case GE_OWNERSHIP_TAKE:
-    {
-        P.r_u16(id);
-        CRocketLauncher::AttachRocket(id, this);
-    }
-    break;
+    case GE_OWNERSHIP_TAKE: CRocketLauncher::AttachRocket(event.as<GameEvent::Object>().id, this); break;
     case GE_OWNERSHIP_REJECT:
     case GE_LAUNCH_ROCKET:
     {
-        bool bLaunch = (type == GE_LAUNCH_ROCKET);
-        P.r_u16(id);
-        CRocketLauncher::DetachRocket(id, bLaunch);
+        bool bLaunch = (event.type == GE_LAUNCH_ROCKET);
+        CRocketLauncher::DetachRocket(event.as<GameEvent::Release>().item, bLaunch);
     }
     break;
     }
@@ -327,10 +320,7 @@ void CHelicopter::startRocket(u16 idx)
         VERIFY2(_valid(xform), "CHelicopter::startRocket. Invalid xform");
         LaunchRocket(xform, vel, zero_vel);
 
-        NET_Packet P;
-        u_EventGen(P, GE_LAUNCH_ROCKET, ID());
-        P.w_u16(u16(getCurrentRocket()->ID()));
-        u_EventSend(P);
+        Level().Post({ GE_LAUNCH_ROCKET, ID(), GameEvent::Release{ getCurrentRocket()->ID() } });
 
         dropCurrentRocket();
 

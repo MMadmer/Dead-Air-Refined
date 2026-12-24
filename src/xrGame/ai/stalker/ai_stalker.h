@@ -190,7 +190,7 @@ public:
     virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element);
     virtual void Die(IGameObject* who);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
     virtual void feel_touch_new(IGameObject* O);
     virtual void feel_touch_delete(IGameObject* O);
     void on_ownership_reject(IGameObject* O, bool just_before_destroy);

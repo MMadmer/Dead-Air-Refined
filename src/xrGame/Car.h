@@ -551,6 +551,8 @@ public:
     bool allowWeapon() const override { return true; };
     bool HUDView() const override;
     Fvector ExitPosition() override { return m_exit_position; }
+    // Where he gets out who did not choose a door.
+    void FindExit();
     Fvector ExitVelocity() override;
     void GetVelocity(Fvector& vel) { m_pPhysicsShell->get_LinearVel(vel); }
     void cam_Update(float dt, float fov) override;
@@ -603,7 +605,7 @@ public:
     void OnControllerAttitudeChange(Fvector change) override;
 
     virtual void vfProcessInputKey(int iCommand, bool bPressed);
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     void OnAfterExplosion() override;
     void OnBeforeExplosion() override;
     combat::BlastSource ExplosionSource() override { return BlastFromBoxOf(*this); }

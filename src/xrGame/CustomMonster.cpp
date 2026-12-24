@@ -573,7 +573,6 @@ void CCustomMonster::Hit(SHit* pHDS)
         inherited::Hit(pHDS);
 }
 
-void CCustomMonster::OnEvent(NET_Packet& P, u16 type) { inherited::OnEvent(P, type); }
 void CCustomMonster::net_Destroy()
 {
     inherited::net_Destroy();
