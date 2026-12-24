@@ -126,7 +126,7 @@ void CAI_Rat::set_dir()
         Fvector m_enemy_position = memory().enemy().selected()->Position();
         if (squad && squad->SquadActive())
         {
-            float m_delta_Angle = angle_normalize((PI * 2) / squad->squad_alife_count());
+            float m_delta_Angle = angle_normalize((PI * 2) / squad->alive_count());
             float m_heading, m_pitch;
             Fvector m_temp, m_dest_direction;
             m_temp = squad->GetLeader()->Position();
@@ -136,7 +136,7 @@ void CAI_Rat::set_dir()
             m_dest_direction.y = (m_temp.y - m_enemy_position.y) / m_dist;
             m_dest_direction.z = (m_temp.z - m_enemy_position.z) / m_dist;
             m_dest_direction.getHP(m_heading, m_pitch);
-            m_heading = angle_normalize(m_heading + m_delta_Angle * squad->get_index(this));
+            m_heading = angle_normalize(m_heading + m_delta_Angle * squad->number_of(this));
             m_dest_direction.setHP(m_heading, m_pitch);
             m_dest_direction.mul(0.5f);
             m_enemy_position.add(m_enemy_position, m_dest_direction);

@@ -34,11 +34,11 @@ CBurerState::CBurerState(CBaseMonster* monster) : inherited(monster), object(sta
 
 CBurerBrain::CBurerBrain(CBurer* monster) : inherited(monster, burer_kind), object(monster) {}
 
-bool CBurerBrain::holds(Skills::Word word, float value)
+bool CBurerBrain::holds(const Skills::Condition& condition)
 {
-    if (word == Skills::Word::scans)
+    if (condition.word == Skills::Word::scans)
         return object->time_last_scan + scan_time > Device.dwTimeGlobal;
-    return inherited::holds(word, value);
+    return inherited::holds(condition);
 }
 
 void CBurerBrain::setup_substates()

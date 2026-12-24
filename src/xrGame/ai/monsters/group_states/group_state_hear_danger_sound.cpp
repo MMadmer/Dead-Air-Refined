@@ -28,7 +28,7 @@ void CStateGroupHearDangerousSound::reselect_state()
         return;
     }
 
-    if (squad->SquadActive() && squad->GetCommand(object).type == SC_REST)
+    if (squad->SquadActive() && squad->GetCommand(object).is(SC_REST))
     {
         if (object != squad->GetLeader())
         {

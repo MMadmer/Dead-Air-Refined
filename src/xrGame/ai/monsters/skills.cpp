@@ -5,11 +5,12 @@
 #include "ai/monsters/skills.h"
 #include "ai/monsters/state_defs.h"
 
-#include <algorithm>
-#include <charconv>
-
 namespace Skills
 {
+using RowText::next;
+using RowText::number_of;
+using RowText::sentence;
+
 namespace
 {
 enum class Takes : u8
@@ -17,6 +18,7 @@ enum class Takes : u8
     nothing,
     number,
     state,
+    name,
 };
 
 struct Known
@@ -50,45 +52,13 @@ constexpr Known known_words[] = {
     {"scans", Word::scans},
     {"rest_ordered", Word::rest_ordered},
     {"follow_ordered", Word::follow_ordered},
+    {"role", Word::role, Takes::name},
     {"strolls", Word::strolls},
     {"chance", Word::chance, Takes::number},
     {"opening", Word::opening},
     {"after", Word::after, Takes::state},
     {"rested", Word::rested, Takes::number},
 };
-
-std::string_view trimmed(std::string_view text)
-{
-    constexpr std::string_view blank = " \t";
-    const size_t first = text.find_first_not_of(blank);
-    if (first == text.npos)
-        return {};
-    return text.substr(first, text.find_last_not_of(blank) - first + 1);
-}
-
-// Cuts the part before `separator` off the text.
-std::string_view next(std::string_view& text, char separator)
-{
-    const size_t end = text.find(separator);
-    const std::string_view part = trimmed(text.substr(0, end));
-    text = end == text.npos ? std::string_view{} : trimmed(text.substr(end + 1));
-    return part;
-}
-
-template <class Number>
-bool number_of(std::string_view text, Number& number)
-{
-    const char* const end = text.data() + text.size();
-    const auto [stop, error] = std::from_chars(text.data(), end, number);
-    return error == std::errc{} && stop == end;
-}
-
-xr_string sentence(pcstr before, std::string_view word, pcstr after)
-{
-    xr_string text = before;
-    text.append(word).append(after);
-    return text;
-}
 
 bool read_condition(std::string_view text, Condition& condition, xr_string& mistake)
 {
@@ -122,6 +92,12 @@ bool read_condition(std::string_view text, Condition& condition, xr_string& mist
         if (condition.state != u32(eStateUnknown))
             return true;
         mistake = sentence("no such state: \"", rest, "\"");
+        return false;
+    case Takes::name:
+        condition.name = xr_string(rest).c_str();
+        if (!rest.empty())
+            return true;
+        mistake = sentence("\"", name, "\" takes a name");
         return false;
     }
     return false;
@@ -177,27 +153,15 @@ bool read(const Row& row, Skill& skill, xr_string& mistake)
     return true;
 }
 
-void Choice::put(Skill&& skill)
-{
-    remove(skill.name.c_str());
-    const auto place = std::ranges::upper_bound(m_skills, skill.priority, std::greater<>{}, &Skill::priority);
-    m_skills.insert(place, std::move(skill));
-}
-
-void Choice::remove(std::string_view name)
-{
-    std::erase_if(m_skills, [name](const Skill& skill) { return name == skill.name.c_str(); });
-}
-
 void Choice::forget()
 {
-    for (Skill& skill : m_skills)
+    for (Skill& skill : m_skills.items())
         skill.done_at = 0;
 }
 
 const Skill* Choice::choose(Chooser& chooser, u32 last, u32 now)
 {
-    for (Skill& skill : m_skills)
+    for (Skill& skill : m_skills.items())
     {
         const auto met = [&](const Condition& condition) {
             bool holds;
@@ -206,7 +170,7 @@ const Skill* Choice::choose(Chooser& chooser, u32 last, u32 now)
             case Word::opening: holds = last == u32(-1); break;
             case Word::after: holds = last == condition.state; break;
             case Word::rested: holds = !skill.done_at || skill.done_at + u32(condition.value) < now; break;
-            default: holds = chooser.holds(condition.word, condition.value); break;
+            default: holds = chooser.holds(condition); break;
             }
             return holds == condition.wanted;
         };

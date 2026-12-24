@@ -18,7 +18,7 @@ public:
 protected:
     std::string_view name() const override { return "rest"; }
     std::span<const Skills::Row> rows() const override;
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
 
 private:
     TTime m_lay_down{};

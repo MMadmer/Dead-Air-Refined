@@ -24,17 +24,10 @@ void CStateZombieAttackRun::execute()
     object->path().set_use_covers(false);
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    bool squad_active = squad && squad->SquadActive();
-
-    SSquadCommand command;
-    squad->GetCommand(object, command);
-    if (!squad_active || (command.type != SC_ATTACK))
-        squad_active = false;
-
-    if (squad_active)
+    if (squad && squad->SquadActive() && squad->GetCommand(object).is(SC_ATTACK))
     {
         object->path().set_use_dest_orient(true);
-        object->path().set_dest_direction(command.direction);
+        object->path().set_dest_direction(squad->GetCommand(object).direction);
     }
     else
         object->path().set_use_dest_orient(false);

@@ -34,14 +34,14 @@ void CStateMonsterRestIdle::initialize()
     m_target_node = point->level_vertex_id();
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->lock_cover(m_target_node);
+    squad->hold_cover(object, m_target_node);
 }
 
 void CStateMonsterRestIdle::finalize()
 {
     inherited::finalize();
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
 }
 
 void CStateMonsterRestIdle::critical_finalize()
@@ -49,7 +49,7 @@ void CStateMonsterRestIdle::critical_finalize()
     inherited::critical_finalize();
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
 }
 
 void CStateMonsterRestIdle::reselect_state()

@@ -13,5 +13,5 @@ class CPoltergeistBrain : public CMonsterBrain
 public:
     explicit CPoltergeistBrain(CPoltergeist* monster);
 
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
 };

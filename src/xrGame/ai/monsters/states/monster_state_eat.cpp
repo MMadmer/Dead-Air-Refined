@@ -41,21 +41,21 @@ void CStateMonsterEat::initialize()
     inherited::initialize();
     corpse = object->CorpseMan.get_corpse();
 
-    monster_squad().get_squad(object)->lock_corpse(object->CorpseMan.get_corpse());
+    monster_squad().get_squad(object)->hold_corpse(object, corpse);
 }
 
 void CStateMonsterEat::finalize()
 {
     inherited::finalize();
 
-    monster_squad().get_squad(object)->unlock_corpse(object->CorpseMan.get_corpse());
+    monster_squad().get_squad(object)->leave_corpse(object);
 }
 
 void CStateMonsterEat::critical_finalize()
 {
     inherited::critical_finalize();
 
-    monster_squad().get_squad(object)->unlock_corpse(object->CorpseMan.get_corpse());
+    monster_squad().get_squad(object)->leave_corpse(object);
 }
 
 void CStateMonsterEat::reselect_state()
@@ -254,7 +254,7 @@ bool CStateMonsterEat::check_completion()
 bool CStateMonsterEat::check_start_conditions()
 {
     return (object->CorpseMan.get_corpse() && object->Home->at_home(object->CorpseMan.get_corpse()->Position()) &&
-        hungry() && !monster_squad().get_squad(object)->is_locked_corpse(object->CorpseMan.get_corpse()));
+        hungry() && !monster_squad().get_squad(object)->is_corpse_held(object->CorpseMan.get_corpse()));
 }
 
 bool CStateMonsterEat::hungry()

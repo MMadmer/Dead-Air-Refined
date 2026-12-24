@@ -21,14 +21,14 @@ void CStateMonsterAttackCamp::initialize()
     inherited::initialize();
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->lock_cover(m_target_node);
+    squad->hold_cover(object, m_target_node);
 }
 
 void CStateMonsterAttackCamp::finalize()
 {
     inherited::finalize();
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
 }
 
 void CStateMonsterAttackCamp::critical_finalize()
@@ -36,7 +36,7 @@ void CStateMonsterAttackCamp::critical_finalize()
     inherited::critical_finalize();
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
 }
 
 bool CStateMonsterAttackCamp::check_completion()

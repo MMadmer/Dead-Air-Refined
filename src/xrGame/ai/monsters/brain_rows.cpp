@@ -181,6 +181,12 @@ constexpr Row poltergeist_rest_rows[] = {
     {"home", "700, Rest_MoveToHomePoint, until_done"},
     {"stroll", "0, Rest_WalkGraphPoint"},
 };
+
+constexpr Row pack_rows[] = {
+    {"lead", "900, front, nearest, 1"},
+    {"rear", "800, behind, farthest, 1"},
+    {"flank", "0, ring, nearest"},
+};
 } // namespace
 
 constinit const Rows bloodsucker = bloodsucker_rows;
@@ -200,4 +206,5 @@ constinit const Rows zombie = zombie_rows;
 constinit const Rows attack = attack_rows;
 constinit const Rows rest = rest_rows;
 constinit const Rows poltergeist_rest = poltergeist_rest_rows;
+constinit const Rows pack = pack_rows;
 } // namespace BrainRows

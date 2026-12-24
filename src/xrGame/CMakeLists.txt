@@ -1445,13 +1445,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/ai_monster_motion_stats.cpp
     ai/monsters/ai_monster_motion_stats.h
     ai/monsters/ai_monster_shared_data.h
-    ai/monsters/ai_monster_squad_attack.cpp
     ai/monsters/ai_monster_squad.cpp
     ai/monsters/ai_monster_squad.h
     ai/monsters/ai_monster_squad_manager.cpp
     ai/monsters/ai_monster_squad_manager.h
-    ai/monsters/ai_monster_squad_manager_inline.h
-    ai/monsters/ai_monster_squad_rest.cpp
     ai/monsters/ai_monster_utils.cpp
     ai/monsters/ai_monster_utils.h
     ai/monsters/anim_triple.cpp
@@ -1550,8 +1547,12 @@ target_sources(xrGame PRIVATE
     ai/monsters/monster_sound_memory.cpp
     ai/monsters/monster_sound_memory.h
     ai/monsters/monster_velocity_space.h
+    ai/monsters/pack.cpp
+    ai/monsters/pack.h
     ai/monsters/psy_aura.cpp
     ai/monsters/psy_aura.h
+    ai/monsters/row_text.cpp
+    ai/monsters/row_text.h
     ai/monsters/scanning_ability.h
     ai/monsters/scanning_ability_inline.h
     ai/monsters/skills.cpp

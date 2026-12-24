@@ -31,7 +31,7 @@ protected:
     // Another state than the one before begins its first update.
     virtual void entered() {}
 
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
     bool can_begin(u32 state) final;
     bool done() final;
 };

@@ -36,9 +36,9 @@ struct Mind final : Skills::Chooser
 
     explicit Mind(const Facts& facts) : facts(facts) {}
 
-    bool holds(Word word, float) override
+    bool holds(const Skills::Condition& condition) override
     {
-        switch (word)
+        switch (condition.word)
         {
         case Word::controlled: return facts.controlled;
         case Word::enemy:
@@ -231,7 +231,8 @@ struct Below final : Skills::Chooser
     std::set<u32> begins;
     bool complete{};
 
-    bool holds(Word word, float) override { return true_words.contains(word); }
+    bool holds(const Skills::Condition& condition) override { return holds(condition.word); }
+    bool holds(Word word) const { return true_words.contains(word); }
     bool can_begin(u32 state) override { return begins.contains(state); }
     bool done() override { return complete; }
 };
@@ -474,6 +475,7 @@ TEST(brains, a_wrong_row_says_what_is_wrong)
     refused("1, Panic, enemy_nearer", "takes a number");
     refused("1, Panic, enemy_nearer:far", "takes a number");
     refused("1, Panic, after:Nowhere", "Nowhere");
+    refused("1, Panic, role", "takes a name");
     refused("1, Panic, rested:1000", "until_done");
     refused("1, Panic, until_done, until_done", "once");
     refused("1, none, until_done", "none");

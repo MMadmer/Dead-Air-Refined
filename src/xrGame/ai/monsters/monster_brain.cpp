@@ -5,6 +5,7 @@
 #include "ai/monsters/monster_brain.h"
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/brain_rows.h"
 #include "ai/monsters/brains.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/monster_home.h"
@@ -12,8 +13,6 @@
 #include "Actor.h"
 #include "EntityCondition.h"
 #include "alife_simulator.h"
-
-#include <algorithm>
 
 void CMonsterBrain::load(pcstr section)
 {
@@ -35,6 +34,8 @@ void CMonsterBrain::load(pcstr section)
         else
             Msg("! [%s] brain = %s: there is no such section", section, own);
     }
+
+    load_roles(overlay);
 
     // A skill of a config brings a common state the species has none of.
     const std::span<const StateNode> own = m_kind.tree();
@@ -59,6 +60,36 @@ void CMonsterBrain::load(pcstr section)
             Msg("! [%s] %s: a %s makes no such choice", entry.section, entry.row.name, m_kind.name);
 }
 
+// "squad.<name>": a role in the attack of the pack it leads.
+void CMonsterBrain::load_roles(Skills::Overlay& overlay)
+{
+    const auto add = [this](pcstr section, const Skills::Row& row) {
+        Pack::Role role;
+        xr_string mistake;
+        if (Pack::read(row, role, mistake))
+            m_roles.put(std::move(role));
+        else
+            Msg("! [%s] squad.%s = %s: %s", section, row.name, row.words, mistake.c_str());
+    };
+
+    for (const Skills::Row& row : BrainRows::pack)
+        add("built in", row);
+
+    constexpr std::string_view choice = "squad.";
+    for (Skills::Overlay::Entry& entry : overlay.entries)
+    {
+        if (!std::string_view(entry.row.name).starts_with(choice))
+            continue;
+        entry.taken = true;
+
+        const pcstr own = entry.row.name + choice.size();
+        if (!xr_strcmp(entry.row.words, "off"))
+            m_roles.remove(own);
+        else
+            add(entry.section, {own, entry.row.words});
+    }
+}
+
 void CMonsterBrain::update()
 {
     if (::detail::object_exists_in_alife_registry(object->ID()) && object->g_Alive())
@@ -71,18 +102,20 @@ void CMonsterBrain::execute_script_state()
         state->execute();
 }
 
-bool CMonsterBrain::holds(Skills::Word word, float value)
+bool CMonsterBrain::holds(const Skills::Condition& condition)
 {
     using Skills::Word;
 
-    const auto command = [this] {
-        CMonsterSquad* const squad = monster_squad().get_squad(object);
-        return squad ? squad->GetCommand(object).type : SC_NONE;
+    const auto told = [this](ESquadCommandType type, const shared_str& role = nullptr) {
+        const CMonsterSquad* const squad = monster_squad().get_squad(object);
+        const SSquadCommand* const command = squad ? &squad->GetCommand(object) : nullptr;
+        return command && command->is(type) && command->role == role;
     };
 
     const CEntityAlive* const enemy = object->EnemyMan.get_enemy();
+    const float value = condition.value;
     const u32 now = Device.dwTimeGlobal;
-    switch (word)
+    switch (condition.word)
     {
     case Word::controlled: return object->m_controlled && object->m_controlled->is_under_control();
     case Word::enemy:
@@ -103,8 +136,9 @@ bool CMonsterBrain::holds(Skills::Word word, float value)
     case Word::at_home: return object->Home->at_home();
     case Word::attacks_on_move: return object->can_attack_on_move();
     case Word::runs_attack: return object->ability_run_attack();
-    case Word::rest_ordered: return command() == SC_REST;
-    case Word::follow_ordered: return command() == SC_FOLLOW;
+    case Word::rest_ordered: return told(SC_REST);
+    case Word::follow_ordered: return told(SC_FOLLOW);
+    case Word::role: return told(SC_ATTACK, condition.name);
     case Word::chance: return Random.randF() < value;
     // What only one species or one choice knows.
     default: return false;

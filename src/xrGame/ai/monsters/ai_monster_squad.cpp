@@ -1,302 +1,334 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
-#include "ai_monster_squad.h"
+
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_brain.h"
 #include "Entity.h"
 #include "entity_alive.h"
-#include "memory_manager.h"
-#include "basemonster/base_monster.h"
 #include "ai_trace.h"
 
-CMonsterSquad::CMonsterSquad()
+namespace
 {
-    m_locked_covers.reserve(20);
-    m_locked_corpses.reserve(10);
+// A pack on the march goes in four groups round its leader, in metres.
+constexpr float group_distance = 20.f;
+constexpr float group_spread_min = 10.f;
+constexpr float group_spread_max = 15.f;
+
+Pack::Body body_of(const CMonsterSquad::Member& member)
+{
+    return {member.id, bool(member.entity->g_Alive()), member.entity->Position()};
 }
 
-CMonsterSquad::~CMonsterSquad() {}
-
-bool CMonsterSquad::by_id::operator()(const CEntity* left, const CEntity* right) const
+bool is_idle(const CMonsterSquad::Member& member)
 {
-    return left->ID() < right->ID();
+    return member.goal.type == MG_Rest || member.goal.type == MG_WalkGraph;
+}
+} // namespace
+
+const CMonsterSquad::Member* CMonsterSquad::find(const CEntity* entity) const
+{
+    const auto found = std::ranges::find(m_members, entity, &Member::entity);
+    return found == m_members.end() ? nullptr : &*found;
 }
 
-void CMonsterSquad::RegisterMember(CEntity* pE)
+CMonsterSquad::Member& CMonsterSquad::member(u16 id)
 {
-    // Добавить цель
-    SMemberGoal G;
-    m_goals.insert(std::make_pair(pE, G));
-
-    // Добавить команду
-    SSquadCommand C;
-    C.type = SC_NONE;
-    m_commands.insert(std::make_pair(pE, C));
-
-    // установить лидера
-    if (!leader)
-        leader = pE;
+    const auto found = std::ranges::lower_bound(m_members, id, {}, &Member::id);
+    VERIFY(found != m_members.end() && found->id == id);
+    return *found;
 }
 
-void CMonsterSquad::RemoveMember(CEntity* pE)
+template <class Test>
+void CMonsterSquad::gather(Test&& test)
 {
-    // удалить из целей
-    auto it_goal = m_goals.find(pE);
-    if (it_goal == m_goals.end())
+    m_bodies.clear();
+    for (const Member& member : m_members)
+        if (test(member))
+            m_bodies.push_back(body_of(member));
+}
+
+void CMonsterSquad::RegisterMember(CEntity* entity)
+{
+    if (!find(entity))
+        m_members.insert(std::ranges::lower_bound(m_members, entity->ID(), {}, &Member::id), Member{entity, entity->ID()});
+}
+
+void CMonsterSquad::RemoveMember(const CEntity* entity)
+{
+    const auto leaving = std::ranges::find(m_members, entity, &Member::entity);
+    if (leaving == m_members.end())
         return;
-    m_goals.erase(it_goal);
 
-    // удалить из команд
-    MEMBER_COMMAND_MAP_IT it_command = m_commands.find(pE);
-    if (it_command == m_commands.end())
+    const u8 number = leaving->number;
+    if (leaving->id == m_named)
+        m_named = Pack::no_id;
+    m_members.erase(leaving);
+
+    if (!number)
         return;
-    m_commands.erase(it_command);
+    for (Member& member : m_members)
+        if (member.number > number)
+            --member.number;
+}
 
-    // если удаляемый елемент является лидером - переназначить лидера
-    if (leader == pE)
+CEntity* CMonsterSquad::GetLeader() const
+{
+    CEntity* leader = nullptr;
+    for (const Member& member : m_members)
     {
-        if (m_goals.empty())
-            leader = nullptr;
-        else
-            leader = m_goals.begin()->first;
+        if (!member.entity->g_Alive())
+            continue;
+        if (member.id == m_named)
+            return member.entity;
+        if (!leader)
+            leader = member.entity;
     }
-
-    // усли последний элемент, очистить залоченные каверы
-    if (m_goals.empty())
-    {
-        m_locked_covers.clear();
-        m_locked_corpses.clear();
-    }
+    return leader;
 }
 
-bool CMonsterSquad::SquadActive()
+void CMonsterSquad::SetLeader(const CEntity* entity)
 {
-    if (!leader)
-        return false;
-
-    // проверить количество живых объектов в группе
-    u32 alive_num = 0;
-    for (auto it = m_goals.begin(); it != m_goals.end(); ++it)
-        if (it->first->g_Alive())
-            alive_num++;
-
-    if (alive_num < 2)
-        return false;
-
-    return true;
+    if (const Member* const member = find(entity))
+        m_named = member->id;
 }
 
-u8 CMonsterSquad::squad_alife_count()
+u8 CMonsterSquad::alive_count() const
 {
-    if (!leader)
-        return u8(0);
-
-    // проверить количество живых объектов в группе
-    u8 alive_num = 0;
-    for (auto it = m_goals.begin(); it != m_goals.end(); ++it)
-        if (it->first->g_Alive())
-            alive_num++;
-
-    if (alive_num < 2)
-        return u8(0);
-
-    return alive_num;
+    return u8(std::ranges::count_if(m_members, [](const Member& member) { return member.entity->g_Alive(); }));
 }
 
-void CMonsterSquad::UpdateGoal(CEntity* pE, const SMemberGoal& goal)
+u8 CMonsterSquad::get_count(const CEntity* object, float radius) const
 {
-    auto it = m_goals.find(pE);
-    VERIFY(it != m_goals.end());
-
-    it->second = goal;
+    return u8(std::ranges::count_if(m_members, [object, radius](const Member& member) {
+        return member.entity != object && member.entity->g_Alive() &&
+            member.entity->Position().distance_to(object->Position()) < radius;
+    }));
 }
 
-void CMonsterSquad::UpdateCommand(const CEntity* pE, const SSquadCommand& com)
+const SMemberGoal& CMonsterSquad::GetGoal(const CEntity* entity) const
 {
-    MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);
-    VERIFY(it != m_commands.end());
-
-    if (AiTrace::tracing())
-    {
-        AiTrace::put(AiTrace::Event::SquadCommand, pE->ID(), com.type, com.entity ? com.entity->ID() : AiTrace::none,
-            AiTrace::hash(com.type == SC_ATTACK ? com.direction : com.position));
-    }
-    it->second = com;
+    static const SMemberGoal nothing;
+    const Member* const member = find(entity);
+    return member ? member->goal : nothing;
 }
 
-SMemberGoal& CMonsterSquad::GetGoal(CEntity* pE)
+const SSquadCommand& CMonsterSquad::GetCommand(const CEntity* entity) const
 {
-    auto it = m_goals.find(pE);
-    VERIFY(it != m_goals.end());
-
-    return it->second;
+    static const SSquadCommand nothing;
+    const Member* const member = find(entity);
+    return member ? member->command : nothing;
 }
 
-SSquadCommand& CMonsterSquad::GetCommand(CEntity* pE)
+void CMonsterSquad::UpdateGoal(const CEntity* entity, const SMemberGoal& goal)
 {
-    MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);
-    VERIFY(it != m_commands.end());
-    return it->second;
+    if (Member* const member = find(entity))
+        member->goal = goal;
 }
 
-void CMonsterSquad::GetGoal(CEntity* pE, SMemberGoal& goal) { goal = GetGoal(pE); }
-void CMonsterSquad::GetCommand(CEntity* pE, SSquadCommand& com) { com = GetCommand(pE); }
+u8 CMonsterSquad::number_of(const CEntity* entity) const
+{
+    const Member* const member = find(entity);
+    return member ? member->number : 0;
+}
+
+void CMonsterSquad::number_by_distance(const Fvector& place)
+{
+    gather([](const Member& member) { return member.entity->g_Alive(); });
+    Pack::order_by_distance(m_bodies, place);
+    u8 number = 0;
+    for (const Pack::Body& body : m_bodies)
+        member(body.id).number = ++number;
+}
+
+void CMonsterSquad::share_enemy(const CEntityAlive* enemy)
+{
+    for (const Member& member : m_members)
+        if (CBaseMonster* const monster = member.entity->cast_base_monster(); monster && monster->g_Alive())
+            monster->SetEnemy(enemy);
+}
+
+void CMonsterSquad::hold_cover(const CEntity* entity, u32 node)
+{
+    if (Member* const member = find(entity))
+        member->cover = node;
+}
+
+bool CMonsterSquad::is_cover_held(u32 node) const
+{
+    return node != u32(-1) && std::ranges::find(m_members, node, &Member::cover) != m_members.end();
+}
+
+void CMonsterSquad::hold_corpse(const CEntity* entity, const CEntityAlive* corpse)
+{
+    if (Member* const member = find(entity))
+        member->corpse = corpse;
+}
+
+bool CMonsterSquad::is_corpse_held(const CEntityAlive* corpse) const
+{
+    return corpse && std::ranges::any_of(m_members, [corpse](const Member& member) { return member.corpse == corpse; });
+}
+
 void CMonsterSquad::UpdateSquadCommands()
 {
-    // Отменить все команды в группе
-    for (MEMBER_COMMAND_MAP_IT it = m_commands.begin(); it != m_commands.end(); ++it)
+    for (Member& member : m_members)
     {
-        it->second.type = SC_NONE;
+        member.command.type = SC_NONE;
+        member.command.role = nullptr;
+
+        const CEntity* const entity = member.goal.entity;
+        if (!entity || entity->getDestroy())
+            member.goal.type = MG_None;
     }
 
-    // Удалить все цели, объекты которых невалидны или ушли в оффлайн
-    for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
+    if (CEntity* const leader = GetLeader())
     {
-        SMemberGoal goal = it_goal->second;
-        if (!goal.entity || goal.entity->getDestroy())
+        order_attack(*leader);
+        order_idle(*leader);
+    }
+}
+
+void CMonsterSquad::order(Member& member, const SSquadCommand& command)
+{
+    if (AiTrace::tracing())
+    {
+        const CEntity* const entity = command.entity;
+        AiTrace::put(AiTrace::Event::SquadCommand, member.id, command.type, entity ? entity->ID() : AiTrace::none,
+            AiTrace::hash(command.type == SC_ATTACK ? command.direction : command.position));
+    }
+    member.command = command;
+}
+
+// The pack goes by the freshest word any of the attackers has of the enemy.
+Fvector CMonsterSquad::known_place(const CEntity& enemy)
+{
+    const CBaseMonster* informed = nullptr;
+    for (const Pack::Body& body : m_bodies)
+    {
+        const CBaseMonster* const monster = member(body.id).entity->cast_base_monster();
+        if (monster && monster->EnemyMan.get_enemy() == &enemy &&
+            (!informed ||
+                monster->EnemyMan.get_enemy_time_last_seen() > informed->EnemyMan.get_enemy_time_last_seen()))
         {
-            it_goal->second.type = MG_None;
+            informed = monster;
         }
     }
-
-    ProcessAttack();
-    ProcessIdle();
+    return informed ? informed->EnemyMan.known_position() : enemy.Position();
 }
 
-void CMonsterSquad::remove_links(const xr_set<const IGameObject*>& objects)
+// Those that attack one enemy share the ways to it by the roles of the leader's species.
+void CMonsterSquad::order_attack(CEntity& leader)
 {
-    for (auto& goalPair : m_goals)
+    const CBaseMonster* const monster = leader.cast_base_monster();
+    if (!monster)
+        return;
+
+    m_enemies.clear();
+    for (const Member& member : m_members)
+        if (member.goal.type == MG_AttackEnemy)
+            m_enemies.push_back(member.goal.entity);
+    std::ranges::sort(m_enemies, {}, &CEntity::ID);
+    const auto rest = std::ranges::unique(m_enemies);
+    m_enemies.erase(rest.begin(), rest.end());
+
+    for (const CEntity* const enemy : m_enemies)
     {
-        SMemberGoal& goal = goalPair.second;
-        if (goal.entity && objects.find(goal.entity) != objects.end())
+        gather([enemy](const Member& member) {
+            return member.goal.type == MG_AttackEnemy && member.goal.entity == enemy;
+        });
+        Pack::share_approaches(m_bodies, known_place(*enemy), monster->Brain->pack_roles(), m_approaches);
+        for (const Pack::Approach& approach : m_approaches)
         {
-            goal.entity = nullptr;
-            goal.type = MG_None;
+            SSquadCommand command;
+            command.type = SC_ATTACK;
+            command.entity = enemy;
+            command.direction = approach.direction;
+            command.role = approach.role->name;
+            order(member(approach.id), command);
         }
     }
+}
 
-    for (auto& commandPair : m_commands)
+void CMonsterSquad::order_idle(const CEntity& leader)
+{
+    const EMemberGoalType goal = GetGoal(&leader).type;
+    const auto follows = [&leader](const Member& member) { return is_idle(member) && member.entity != &leader; };
+
+    SSquadCommand command;
+    if (goal == MG_Rest)
     {
-        SSquadCommand& command = commandPair.second;
-        if (command.entity && objects.find(command.entity) != objects.end())
-        {
-            command.entity = nullptr;
-            command.type = SC_NONE;
-        }
+        command.type = SC_REST;
+        command.position = leader.Position();
+        for (Member& member : m_members)
+            if (follows(member))
+                order(member, command);
+    }
+    if (goal != MG_WalkGraph)
+        return;
+
+    // Each group in its turn takes the one that is nearest to its middle.
+    const Fvector place = leader.Position();
+    const Fvector ahead = leader.Direction();
+    const Fvector right = leader.XFORM().i;
+    const Fvector middles[] = {
+        Fvector().mad(place, ahead, group_distance),
+        Fvector().mad(place, ahead, -group_distance),
+        Fvector().mad(place, right, -group_distance),
+        Fvector().mad(place, right, group_distance),
+    };
+
+    command.type = SC_FOLLOW;
+    command.entity = &leader;
+    gather(follows);
+    for (size_t turn = 0; !m_bodies.empty(); turn = (turn + 1) % std::size(middles))
+    {
+        const Fvector& middle = middles[turn];
+        const auto nearest = std::ranges::min_element(m_bodies, {}, [&middle](const Pack::Body& body) {
+            return std::pair(body.position.distance_to_sqr(middle), body.id);
+        });
+
+        const Fvector aside = Fvector().random_dir();
+        command.position.mad(middle, aside, Random.randF(group_spread_min, group_spread_max));
+        order(member(nearest->id), command);
+        m_bodies.erase(nearest);
     }
 }
-
-bool CMonsterSquad::is_locked_cover(u32 node)
-{
-    return (std::find(m_locked_covers.begin(), m_locked_covers.end(), node) != m_locked_covers.end());
-}
-
-void CMonsterSquad::lock_cover(u32 node) { m_locked_covers.push_back(node); }
-void CMonsterSquad::unlock_cover(u32 node)
-{
-    auto it = std::find(m_locked_covers.begin(), m_locked_covers.end(), node);
-    if (it != m_locked_covers.end())
-        m_locked_covers.erase(it);
-}
-
-u8 CMonsterSquad::get_index(CEntity* m_object) const { return m_object->cast_entity_alive()->m_squad_index; }
-u8 CMonsterSquad::get_count(const CEntity* object, float radius)
-{
-    u8 count = 0;
-
-    for (const auto& [member, goal] : m_goals)
-    {
-        if (member != object && member->g_Alive() && member->Position().distance_to(object->Position()) < radius)
-            ++count;
-    }
-
-    return count;
-}
-
-//////////////////////////////////////////////////////////////////////////
-// Corpses
-//////////////////////////////////////////////////////////////////////////
-bool CMonsterSquad::is_locked_corpse(const CEntityAlive* corpse)
-{
-    return (std::find(m_locked_corpses.begin(), m_locked_corpses.end(), corpse) != m_locked_corpses.end());
-}
-
-void CMonsterSquad::lock_corpse(const CEntityAlive* corpse) { m_locked_corpses.push_back(corpse); }
-void CMonsterSquad::unlock_corpse(const CEntityAlive* corpse)
-{
-    auto it = std::find(m_locked_corpses.begin(), m_locked_corpses.end(), corpse);
-    if (it != m_locked_corpses.end())
-        m_locked_corpses.erase(it);
-}
-//////////////////////////////////////////////////////////////////////////
 
 squad_grouping_behaviour::squad_grouping_behaviour(
     CEntity* self, Fvector cohesion_factor, Fvector separate_factor, float max_separate_range)
-    : steering_behaviour::grouping::params(cohesion_factor, separate_factor, max_separate_range), self(self)
+    : steering_behaviour::grouping::params(cohesion_factor, separate_factor, max_separate_range), m_self(self)
 {
     VERIFY(self);
 }
 
-void squad_grouping_behaviour::set_squad(CMonsterSquad* squad_) { squad = squad_; }
 void squad_grouping_behaviour::first_nearest(Fvector& v)
 {
-    if (!squad)
-    {
-        return;
-    }
-
-    it_cur = squad->get_commands()->begin();
-    if (it_cur->first == self)
-    {
-        ++it_cur;
-    }
-
-    if (it_cur != squad->get_commands()->end())
-    {
-        v = (*it_cur).first->Position();
-    }
-}
-
-bool squad_grouping_behaviour::nomore_nearest()
-{
-    if (!squad)
-    {
-        return true;
-    }
-
-    return it_cur == squad->get_commands()->end();
+    m_others = {};
+    const CMonsterSquad* const squad = m_keeps_clear ? monster_squad().get_squad(m_self) : nullptr;
+    if (squad && squad->has(m_self))
+        m_others = squad->members();
+    tell(v);
 }
 
 void squad_grouping_behaviour::next_nearest(Fvector& v)
 {
-    if (!squad)
-    {
-        return;
-    }
-
-    if (it_cur != squad->get_commands()->end())
-    {
-        ++it_cur;
-    }
-
-    // if cur == self move onto next
-    if (it_cur != squad->get_commands()->end())
-    {
-        if (it_cur->first == self)
-        {
-            ++it_cur;
-        }
-    }
-
-    if (it_cur != squad->get_commands()->end())
-    {
-        v = (*it_cur).first->Position();
-    }
+    m_others = m_others.subspan(1);
+    tell(v);
 }
 
-float g_separate_factor = 1.f;
-float g_separate_radius = 1.f;
+void squad_grouping_behaviour::tell(Fvector& v)
+{
+    if (!m_others.empty() && m_others.front().entity == m_self)
+        m_others = m_others.subspan(1);
+    if (!m_others.empty())
+        v = m_others.front().entity->Position();
+}
 
 bool squad_grouping_behaviour::update()
 {
-    pos = self->Position();
-
+    pos = m_self->Position();
     return true;
 }

@@ -18,13 +18,13 @@ void CStateMonsterSquadRestFollow::initialize()
 {
     inherited::initialize();
 
-    SSquadCommand& command = monster_squad().get_squad(object)->GetCommand(object);
+    const SSquadCommand& command = monster_squad().get_squad(object)->GetCommand(object);
     last_point = command.position;
 }
 
 void CStateMonsterSquadRestFollow::reselect_state()
 {
-    SSquadCommand& command = monster_squad().get_squad(object)->GetCommand(object);
+    const SSquadCommand& command = monster_squad().get_squad(object)->GetCommand(object);
     if (command.position.distance_to(object->Position()) < Random.randF(STOP_DISTANCE, STAY_DISTANCE))
     {
         select_state(eStateSquad_RestFollow_Idle);

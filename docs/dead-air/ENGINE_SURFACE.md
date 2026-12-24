@@ -150,8 +150,10 @@ What a monster does is Grizzly's: one state class without templates (`state.h`),
 the states of a species as a table in one block of memory (`state_tree.h`,
 `brains.cpp`) and the choice between them as rows of words, built in
 (`brain_rows.cpp`) and in configs (`skills.h`; MODDING.md, "The brain of a
-mutant"). `src/tests/brain_tests.cpp` holds the rows of every species to its
-rules.
+mutant"). A pack is a list of members by their ids (`ai_monster_squad.h`) that
+shares out the ways to an enemy by roles, rows of the same kind (`pack.h`).
+`src/tests/brain_tests.cpp` and `pack_tests.cpp` hold the rows of every species and
+the roles to their rules.
 
 ### 2. Physics - `xrPhysics`, 20005 LOC stock, 66% untouched
 

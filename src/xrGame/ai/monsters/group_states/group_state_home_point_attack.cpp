@@ -32,7 +32,7 @@ void CStateGroupAttackMoveToHomePoint::finalize()
 {
     inherited::finalize();
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
     m_last_tick_enemy_inaccessible = 0;
     m_first_tick_enemy_inaccessible = 0;
 }
@@ -42,7 +42,7 @@ void CStateGroupAttackMoveToHomePoint::critical_finalize()
     inherited::critical_finalize();
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
     m_last_tick_enemy_inaccessible = 0;
     m_first_tick_enemy_inaccessible = 0;
 }
@@ -170,7 +170,7 @@ void CStateGroupAttackMoveToHomePoint::setup_substates()
         }
 
         CMonsterSquad* squad = monster_squad().get_squad(object);
-        squad->lock_cover(m_target_node);
+        squad->hold_cover(object, m_target_node);
 
         SStateDataMoveToPointEx data;
 

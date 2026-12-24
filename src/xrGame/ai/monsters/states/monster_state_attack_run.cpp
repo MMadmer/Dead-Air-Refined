@@ -34,10 +34,9 @@ void CStateMonsterAttackRun::execute()
     CMonsterSquad* squad = monster_squad().get_squad(object);
     if (squad && squad->SquadActive())
     {
-        SSquadCommand command;
-        squad->GetCommand(object, command);
+        const SSquadCommand& command = squad->GetCommand(object);
 
-        if (command.type == SC_ATTACK)
+        if (command.is(SC_ATTACK))
         {
             object->path().set_use_dest_orient(true);
             object->path().set_dest_direction(command.direction);

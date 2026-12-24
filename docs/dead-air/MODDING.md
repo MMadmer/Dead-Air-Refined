@@ -4889,8 +4889,8 @@ A row is `<name> = <priority>, <state>[, <condition>]...[, until_done[, <conditi
   to steal to) and goes on until the state is complete. The conditions after it are asked at the beginning only, and
   `rested:<ms>` among them is a pause since the row was last done. The conditions before it are asked all the time.
 
-A row that cannot be read, a state that is not to be chosen from there and a choice the species does not make are named in the
-log (`! [section] row = ...`) and left out; the rest of the rows works.
+A row that cannot be read, a state that is not to be chosen from there and a choice the species does not make are named
+in the log (`! [section] row = ...`) and left out; the rest of the rows works.
 
 | Condition | Holds when |
 |---|---|
@@ -4906,6 +4906,7 @@ log (`! [section] row = ...`) and left out; the rest of the rows works.
 | `controlled` | a controller leads it |
 | `attacks_on_move`, `runs_attack` | it is able to bite as it runs; to leap with its blow |
 | `rest_ordered`, `follow_ordered` | the leader of its squad says so |
+| `role:<name>` | the leader gave it that role in the attack (below) |
 | `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
 | `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
 | `chance:<0..1>` | so often, drawn at every update |
@@ -4924,6 +4925,23 @@ The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, 
 section, not its name. The rows of the engine with their priorities are `src/xrGame/ai/monsters/brain_rows.cpp`. The
 attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
 choice `attack`. A dog rests by rules of its own too.
+
+Mutants of one team, squad and group are a **pack**. Its leader is the one that spoke up to lead (a dog that wakes the
+pack) while it lives, else the living one with the lowest object id, and the pack is ordered by the brain of its leader.
+Those that attack one enemy share the ways to it out by roles, rows of the choice `squad`:
+
+```ini
+[brain_pseudodog]
+squad.rear   = off                        ; nobody runs round to the back
+squad.biter  = 850, front, nearest, 2     ; two more go straight on
+attack.search = 600, Attack_FindEnemy, enemy_unseen:12000, !role:lead
+```
+
+A role is `<name> = <priority>, <way>, <nearest|farthest>[, <how many>]`: from the highest priority down each takes so
+many of those that have none yet, the nearest to the enemy or the farthest from it; without a number it takes all that
+are left, and who is left without a role comes as it likes. The ways are `front` (as the nearest one comes), `behind`
+(from the far side), `side` (across, from the side it stands on) and `ring` (the next free step round the enemy on its
+side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, farthest, 1` and `flank = 0, ring, nearest`.
 
 What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
 attack, panic) work as they did, and the skills are asked again when the script lets go.

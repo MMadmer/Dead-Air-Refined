@@ -40,9 +40,8 @@ void CStateGroupAttackRun::initialize()
     CMonsterSquad* squad = monster_squad().get_squad(object);
     if (squad && squad->SquadActive())
     {
-        SSquadCommand command;
-        squad->GetCommand(object, command);
-        if (command.type == SC_ATTACK)
+        const SSquadCommand& command = squad->GetCommand(object);
+        if (command.is(SC_ATTACK))
         {
             m_encircle_dir = command.direction;
         }

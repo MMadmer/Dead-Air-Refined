@@ -13,5 +13,5 @@ class CPsyDogBrain : public CMonsterBrain
 public:
     explicit CPsyDogBrain(CPsyDog* monster);
 
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
 };

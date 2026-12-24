@@ -50,7 +50,7 @@ static const BrainKind zombie_kind{"zombie", zombie_states, BrainRows::zombie};
 
 CZombieBrain::CZombieBrain(CZombie* monster) : inherited(monster, zombie_kind), object(monster) {}
 
-bool CZombieBrain::holds(Skills::Word word, float value)
+bool CZombieBrain::holds(const Skills::Condition& condition)
 {
-    return word == Skills::Word::busy ? object->com_man().ta_is_active() : inherited::holds(word, value);
+    return condition.word == Skills::Word::busy ? object->com_man().ta_is_active() : inherited::holds(condition);
 }

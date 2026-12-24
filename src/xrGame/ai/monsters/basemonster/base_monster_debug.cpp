@@ -354,9 +354,6 @@ xr_string make_xrstr(EMemberGoalType value)
     switch (value)
     {
     case MG_AttackEnemy: return "MG_Attack_Enemy";
-    case MG_PanicFromEnemy: return "MG_Panic_FromEnemy";
-    case MG_InterestingSound: return "MG_Interesting_Sound";
-    case MG_DangerousSound: return "MG_Dangerous_Sound";
     case MG_WalkGraph: return "MG_Walk_Graph";
     case MG_Rest: return "MG_Rest";
     case MG_None: return "MG_None";
@@ -368,13 +365,8 @@ xr_string make_xrstr(ESquadCommandType value)
 {
     switch (value)
     {
-    case SC_EXPLORE: return "SC_EXPLORE";
     case SC_ATTACK: return "SC_ATTACK";
-    case SC_THREATEN: return "SC_THREATEN";
-    case SC_COVER: return "SC_COVER";
     case SC_FOLLOW: return "SC_FOLLOW";
-    case SC_FEEL_DANGER: return "SC_FEEL_DANGER";
-    case SC_EXPLICIT_ACTION: return "SC_EXPLICIT_ACTION";
     case SC_REST: return "SC_REST";
     case SC_NONE: return "SC_NONE";
     default: return "Unknown";
@@ -628,19 +620,14 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
         squad_s.add_line("Im_Leader", squad->GetLeader() == this);
         ::detail::add_debug_info(squad_s.add_line("Leader"), squad->GetLeader());
 
-        int num_alive = squad->squad_alife_count();
-        if (!num_alive && g_Alive())
-        {
-            num_alive++;
-        }
-        squad_s.add_line("Alive_Count", num_alive);
+        squad_s.add_line("Alive_Count", int(squad->alive_count()));
 
         TextTree& squad_command_s = squad_s.add_line("My_Squad_Command");
         squad_command_s.add_line("Command_Type", squad->GetCommand(this).type);
 
         TextTree& squad_goal_s = squad_s.add_line("My_Squad_Goal");
         squad_goal_s.add_line("Goal_Type", squad->GetGoal(this).type);
-        ::detail::add_debug_info(squad_goal_s.add_line("Goal_Entity"), squad->GetGoal(this).entity);
+        ::detail::add_debug_info(squad_goal_s.add_line("Goal_Entity"), squad->GetGoal(this).entity.get());
     }
 
     group_s.add_line("Group", g_Group());

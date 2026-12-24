@@ -63,7 +63,6 @@ CEntityAlive::CEntityAlive()
     m_is_start_attack = false;
     m_use_timeout = 5000;
     m_used_time = Device.dwTimeGlobal;
-    m_squad_index = u8(-1);
 
     m_material_manager = nullptr;
 }

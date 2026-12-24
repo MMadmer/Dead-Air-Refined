@@ -166,18 +166,7 @@ void rat_state_attack_melee::execute()
         return;
     }
 
-    CMonsterSquad* squad = monster_squad().get_squad(object().cast_entity());
-
-    if (squad && ((squad->GetLeader() != object().cast_entity() && !squad->GetLeader()->g_Alive()) ||
-                     squad->get_index(object().cast_entity()) == u8(-1)))
-        squad->SetLeader(object().cast_entity());
-
-    if (squad && squad->SquadActive() && squad->GetLeader() == object().cast_entity() &&
-        object().m_squad_count != squad->squad_alife_count())
-    {
-        squad->set_rat_squad_index(object().get_enemy());
-        object().m_squad_count = squad->squad_alife_count();
-    }
+    object().number_pack(object().get_enemy()->Position());
 
     object().set_dir();
     object().activate_state_move();

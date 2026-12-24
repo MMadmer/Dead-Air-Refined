@@ -64,14 +64,14 @@ void CDogBrain::weigh_enemy()
     m_engaged = m_engaged || object->Home->at_mid_home(enemy_position);
 }
 
-bool CDogBrain::holds(Skills::Word word, float value)
+bool CDogBrain::holds(const Skills::Condition& condition)
 {
-    switch (word)
+    switch (condition.word)
     {
     case Skills::Word::engaged: return m_engaged;
     case Skills::Word::busy: return object->get_custom_anim_state();
     case Skills::Word::corpse: return object->CorpseMan.get_corpse() || object->EatedCorpse;
-    default: return inherited::holds(word, value);
+    default: return inherited::holds(condition);
     }
 }
 

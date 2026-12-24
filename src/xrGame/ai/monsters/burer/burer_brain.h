@@ -13,7 +13,7 @@ class CBurerBrain : public CMonsterBrain
 public:
     explicit CBurerBrain(CBurer* monster);
 
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
 
 protected:
     void setup_substates() override;

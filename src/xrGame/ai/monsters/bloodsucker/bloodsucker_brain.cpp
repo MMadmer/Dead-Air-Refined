@@ -49,13 +49,13 @@ void CBloodsuckerBrain::execute()
         drag_prey();
 }
 
-bool CBloodsuckerBrain::holds(Skills::Word word, float value)
+bool CBloodsuckerBrain::holds(const Skills::Condition& condition)
 {
-    switch (word)
+    switch (condition.word)
     {
     case Skills::Word::drags: return object->is_drag_anim_jump();
     case Skills::Word::busy: return object->is_animated();
-    default: return inherited::holds(word, value);
+    default: return inherited::holds(condition);
     }
 }
 
@@ -70,7 +70,7 @@ void CBloodsuckerBrain::drag_prey()
         return;
 
     if (CMonsterSquad* squad = monster_squad().get_squad(object))
-        squad->lock_corpse(prey);
+        squad->hold_corpse(object, prey);
 
     CPHMovementControl* const movement = object->character_physics_support()->movement();
     movement->PHCaptureObject(prey, kinematics->LL_BoneID(object->m_str_cel));

@@ -207,12 +207,6 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 // Обработка нажатия клавиш
 extern bool g_block_pause;
 
-// Lain: added TEMP!!!
-#ifdef DEBUG
-extern float g_separate_factor;
-extern float g_separate_radius;
-#endif
-
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai_space.h"
 
@@ -406,36 +400,6 @@ void CLevel::IR_OnKeyboardPress(int key)
         }
     }
     break;
-
-    // Lain: added TEMP!!!
-    case SDL_SCANCODE_UP:
-    {
-        g_separate_factor /= 0.9f;
-        break;
-    }
-    case SDL_SCANCODE_DOWN:
-    {
-        g_separate_factor *= 0.9f;
-        if (g_separate_factor < 0.1f)
-        {
-            g_separate_factor = 0.1f;
-        }
-        break;
-    }
-    case SDL_SCANCODE_LEFT:
-    {
-        g_separate_radius *= 0.9f;
-        if (g_separate_radius < 0)
-        {
-            g_separate_radius = 0;
-        }
-        break;
-    }
-    case SDL_SCANCODE_RIGHT:
-    {
-        g_separate_radius /= 0.9f;
-        break;
-    }
 
     case SDL_SCANCODE_RETURN:
     {

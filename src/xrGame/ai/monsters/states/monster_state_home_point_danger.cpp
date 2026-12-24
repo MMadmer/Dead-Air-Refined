@@ -37,14 +37,14 @@ void CStateMonsterDangerMoveToHomePoint::initialize()
     }
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->lock_cover(m_target_node);
+    squad->hold_cover(object, m_target_node);
 }
 
 void CStateMonsterDangerMoveToHomePoint::finalize()
 {
     inherited::finalize();
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
 }
 
 void CStateMonsterDangerMoveToHomePoint::critical_finalize()
@@ -52,7 +52,7 @@ void CStateMonsterDangerMoveToHomePoint::critical_finalize()
     inherited::critical_finalize();
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
-    squad->unlock_cover(m_target_node);
+    squad->leave_cover(object);
 }
 
 // Check Start Conditions / Completion

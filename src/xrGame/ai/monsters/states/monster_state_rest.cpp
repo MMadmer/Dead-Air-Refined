@@ -54,10 +54,10 @@ void CStateMonsterRest::critical_finalize()
     object->anomaly_detector().deactivate();
 }
 
-bool CStateMonsterRest::holds(Skills::Word word, float value)
+bool CStateMonsterRest::holds(const Skills::Condition& condition)
 {
-    if (word != Skills::Word::strolls)
-        return inherited::holds(word, value);
+    if (condition.word != Skills::Word::strolls)
+        return inherited::holds(condition);
 
     // It lies, walks along the graph and lies down again.
     if (m_lay_down + lie_time > time())

@@ -69,7 +69,7 @@ void CStateChoice::execute()
     prev_substate = current_substate;
 }
 
-bool CStateChoice::holds(Skills::Word word, float value) { return object->Brain->holds(word, value); }
+bool CStateChoice::holds(const Skills::Condition& condition) { return object->Brain->holds(condition); }
 
 bool CStateChoice::can_begin(u32 state)
 {

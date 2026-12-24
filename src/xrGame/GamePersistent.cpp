@@ -346,9 +346,6 @@ void CGamePersistent::update_game_loaded()
 
 void CGamePersistent::OnObjectsRelcaseBatch(const xr_vector<IGameObject*>& objects)
 {
-    if (g_monster_squad)
-        g_monster_squad->remove_links(objects);
-
     xr_set<CAgentManager*> agentManagers;
     const u32 objectCount = Level().Objects.o_count();
     for (u32 i = 0; i < objectCount; ++i)

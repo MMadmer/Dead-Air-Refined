@@ -15,7 +15,7 @@ public:
     explicit CDogBrain(CAI_Dog* monster);
 
     void execute() override;
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
 
 protected:
     void chosen(u32 state) override;

@@ -52,11 +52,11 @@ void CStateGroupAttack::initialize()
         goal.type = MG_AttackEnemy;
         goal.entity = const_cast<CEntityAlive*>(m_enemy.get());
 
-        if (squad->get_index(object) == u8(-1))
+        if (!squad->number_of(object))
         {
             squad->SetLeader(object);
-            monster_squad().get_squad(object)->set_squad_index(
-                object->EnemyMan.get_enemy(), object->EnemyMan.known_position());
+            squad->number_by_distance(object->EnemyMan.known_position());
+            squad->share_enemy(object->EnemyMan.get_enemy());
         }
 
         squad->UpdateGoal(object, goal);

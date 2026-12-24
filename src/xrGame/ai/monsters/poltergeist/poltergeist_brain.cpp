@@ -23,9 +23,9 @@ static const BrainKind poltergeist_kind{"poltergeist", poltergeist_states, Brain
 
 CPoltergeistBrain::CPoltergeistBrain(CPoltergeist* monster) : inherited(monster, poltergeist_kind), object(monster) {}
 
-bool CPoltergeistBrain::holds(Skills::Word word, float value)
+bool CPoltergeistBrain::holds(const Skills::Condition& condition)
 {
-    if (word == Skills::Word::engaged)
+    if (condition.word == Skills::Word::engaged)
         return object->EnemyMan.get_enemy() && object->detected_enemy();
-    return inherited::holds(word, value);
+    return inherited::holds(condition);
 }

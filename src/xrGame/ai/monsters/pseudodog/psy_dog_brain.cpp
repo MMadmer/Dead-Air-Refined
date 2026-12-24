@@ -31,7 +31,7 @@ static const BrainKind psy_dog_kind{"psy_dog", psy_dog_states, BrainRows::psy_do
 
 CPsyDogBrain::CPsyDogBrain(CPsyDog* monster) : inherited(monster, psy_dog_kind), object(monster) {}
 
-bool CPsyDogBrain::holds(Skills::Word word, float value)
+bool CPsyDogBrain::holds(const Skills::Condition& condition)
 {
-    return word == Skills::Word::hides ? object->must_hide() : inherited::holds(word, value);
+    return condition.word == Skills::Word::hides ? object->must_hide() : inherited::holds(condition);
 }

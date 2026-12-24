@@ -14,7 +14,7 @@ public:
     explicit CBloodsuckerBrain(CAI_Bloodsucker* monster);
 
     void execute() override;
-    bool holds(Skills::Word word, float value) override;
+    bool holds(const Skills::Condition& condition) override;
 
 private:
     void drag_prey();

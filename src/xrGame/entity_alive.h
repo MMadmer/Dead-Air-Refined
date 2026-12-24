@@ -26,7 +26,6 @@ public:
     float m_fAccuracy;
     float m_fIntelligence;
     u32 m_use_timeout;
-    u8 m_squad_index;
 
 private:
     bool m_is_agresive;

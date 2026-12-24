@@ -411,12 +411,7 @@ void CBaseMonster::Die(IGameObject* who)
     else
         sound().play(MonsterSound::eMonsterSoundDie);
 
-    monster_squad().remove_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
-
-    if (m_grouping_behaviour)
-    {
-        m_grouping_behaviour->set_squad(nullptr);
-    }
+    monster_squad().remove_member(this);
 
     if (m_controlled)
         m_controlled->on_die();
@@ -504,14 +499,12 @@ void CBaseMonster::ChangeTeam(int team, int squad, int group)
 #endif // DEBUG
 
     // remove from current team
-    monster_squad().remove_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
+    monster_squad().remove_member(this);
     inherited::ChangeTeam(team, squad, group);
-    monster_squad().register_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
+    monster_squad().register_member(this);
 
     if (m_grouping_behaviour)
-    {
-        m_grouping_behaviour->set_squad(monster_squad().get_squad(this));
-    }
+        m_grouping_behaviour->keep_clear();
 }
 
 void CBaseMonster::SetTurnAnimation(bool turn_left)

@@ -29,4 +29,7 @@ extern const Rows zombie;
 extern const Rows attack;
 extern const Rows rest;
 extern const Rows poltergeist_rest;
+
+// The roles of an attack (pack.h), "squad".
+extern const Rows pack;
 } // namespace BrainRows

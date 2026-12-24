@@ -15,8 +15,7 @@
 // `none` lets whatever plays go on. The page for authors is docs/dead-air/MODDING.md, "The brain of a mutant".
 #pragma once
 
-#include <span>
-#include <string_view>
+#include "row_text.h"
 
 namespace Skills
 {
@@ -45,6 +44,7 @@ enum class Word : u8
     scans, // a burer looks round for what it has felt
     rest_ordered, // by the leader of the squad
     follow_ordered,
+    role, // the leader gave it the role of that name in the attack
     strolls, // it has lain long enough
     chance, // so often
 
@@ -59,6 +59,7 @@ struct Condition
     bool wanted{true};
     float value{};
     u32 state{u32(-1)}; // of `after`
+    shared_str name{}; // of `role`
 };
 
 struct Skill
@@ -72,12 +73,7 @@ struct Skill
     u32 done_at{};
 };
 
-// A row as it is written.
-struct Row
-{
-    pcstr name;
-    pcstr words;
-};
+using Row = RowText::Row;
 
 // The rows a config gives a monster, "<choice>.<name>" for a choice below the first one.
 struct Overlay
@@ -98,7 +94,7 @@ bool read(const Row& row, Skill& skill, xr_string& mistake);
 struct XR_NOVTABLE Chooser
 {
     // Every condition but `opening`, `after` and `rested`, which the choice knows by itself.
-    virtual bool holds(Word word, float value) = 0;
+    virtual bool holds(const Condition& condition) = 0;
     virtual bool can_begin(u32 state) = 0;
     // The state that runs has nothing left to do.
     virtual bool done() = 0;
@@ -109,17 +105,16 @@ protected:
 
 class Choice
 {
-    xr_vector<Skill> m_skills; // the most important first, equals in the order they came
+    RowText::Ranked<Skill> m_skills;
 
 public:
-    // In place of the skill of the same name if there is one.
-    void put(Skill&& skill);
-    void remove(std::string_view name);
+    void put(Skill&& skill) { m_skills.put(std::move(skill)); }
+    void remove(std::string_view name) { m_skills.remove(name); }
     void forget(); // when a skill was last done
 
     // The skill to go on with or to begin; null if no row holds. `last`: the state that ran last, or u32(-1).
     const Skill* choose(Chooser& chooser, u32 last, u32 now);
 
-    std::span<const Skill> skills() const { return m_skills; }
+    std::span<const Skill> skills() const { return m_skills.items(); }
 };
 } // namespace Skills
