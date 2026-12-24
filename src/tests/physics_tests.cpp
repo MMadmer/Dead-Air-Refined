@@ -5,10 +5,17 @@
 // A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart.
 #include "physics_stage.h"
 
+#include "Common/world/ControlIntent.h"
+#include "xrGame/vehicles/WheelMover.h"
+#include "xrNav/RoadPilot.h"
+#include "xrNav/RoadSearch.h"
+#include "xrNav/Turns.h"
 #include "xrPhysics/IActivationShape.h"
 #include "xrPhysics/IClimableObject.h"
 #include "xrPhysics/IPHCapture.h"
 #include "xrPhysics/IPHStaticGeomShell.h"
+#include "xrPhysics/PHUpdateObject.h"
+#include "xrPhysics/PHVehicle.h"
 #include "xrPhysics/PHWorld.h"
 #include "xrPhysics/Solver/SolverWorld.h"
 
@@ -91,11 +98,14 @@ void one_man(Body& body)
     }
 }
 
-// A car of 1200 kg: the body and four sprung wheels of 25 kg, the front ones steer. The engine and the brakes work through the
-// joints of the wheels, as CCar does.
-struct TestCar
+// A car of 1200 kg: the body and four sprung wheels of 25 kg, the front ones steer. The engine and the brakes work at the
+// wheels, as those of a chassis of the game do.
+struct CarBody
 {
-    explicit TestCar(const Fvector& at, float yaw_degrees = 0.f)
+    static constexpr pcstr names[]{"front_left", "front_right", "back_left", "back_right"};
+
+    // `breaks_at`: the force that tears a wheel off, N; none: nothing does.
+    explicit CarBody(const Fvector& at, float yaw_degrees = 0.f, float breaks_at = 0.f)
     {
         CBoneData& root = body.skeleton.add("body", -1, vec(0.f, 0.f, 0.f), 1200.f, mCarBody);
         Skeleton::box(root, vec(0.8f, 0.45f, 1.9f), vec(0.f, 0.35f, 0.f));
@@ -104,7 +114,6 @@ struct TestCar
         {
             for (const float x : {-0.75f, 0.75f})
             {
-                static constexpr pcstr names[]{"front_left", "front_right", "back_left", "back_right"};
                 CBoneData& wheel = body.skeleton.add(names[body.skeleton.bones.size() - 1], 0, vec(x, -0.1f, z), 25.f, mCarWheel);
                 // The axle is the bone's z, the steering axis its x: a wheel's bone lies on its side.
                 Fmatrix turn;
@@ -120,47 +129,125 @@ struct TestCar
                 Skeleton::limit(wheel, 0, z > 0.f ? -35.f : 0.f, z > 0.f ? 35.f : 0.f);
                 wheel.IK_data.spring_factor = 4.f;
                 wheel.IK_data.damping_factor = 4.f;
+                wheel.IK_data.ik_flags.set(SJointIKData::flBreakable, breaks_at > 0.f);
+                wheel.IK_data.break_force = breaks_at;
+                wheel.IK_data.break_torque = 1.0e9f;
             }
         }
         body.build(at, false, yaw_degrees);
-        for (u16 i = 1; i <= 4; ++i)
-            body.shell->get_ElementByStoreOrder(i)->SetAirResistance(0.f, 0.f);
         body.shell->set_DynamicScales(1.f, 1.f);
         body.shell->set_DynamicLimits(default_l_limit, default_w_limit * 100.f);
-        steer(0.f);
-        drive(0.f, 0.f);
     }
 
-    CPhysicsJoint& joint(int wheel) { return *body.shell->get_JointByStoreOrder(u16(wheel)); }
-    // The speed of the wheels' turning (rad/s) and the torque of each.
-    void drive(float speed, float torque)
+    Fmatrix place()
     {
-        body.shell->Enable();
-        for (int i = 0; i < 4; ++i)
-        {
-            joint(i).SetVelocity(-speed, 1);
-            joint(i).SetForce(torque, 1);
-        }
-    }
-    void steer(float degrees)
-    {
-        for (int i = 0; i < 2; ++i)
-        {
-            joint(i).SetHiLimitDynamic(0, deg2rad(degrees));
-            joint(i).SetLoLimitDynamic(0, deg2rad(degrees));
-        }
+        Fmatrix place;
+        body.part("body").GetGlobalTransformDynamic(&place);
+        return place;
     }
     Fvector position() const { return body.position(); }
     float speed() const { return body.velocity().magnitude(); }
     // How far the car leans from upright, in degrees.
-    float lean()
-    {
-        Fmatrix place;
-        body.part("body").GetGlobalTransformDynamic(&place);
-        return rad2deg(acosf(clampr(place.j.y, -1.f, 1.f)));
-    }
+    float lean() { return rad2deg(acosf(clampr(place().j.y, -1.f, 1.f))); }
 
     Body body;
+};
+
+// Every wheel is told by itself what to do.
+struct TestCar : CarBody
+{
+    explicit TestCar(const Fvector& at, float yaw_degrees = 0.f, float breaks_at = 0.f) : CarBody(at, yaw_degrees, breaks_at)
+    {
+        std::array<SPHWheelDesc, 4> wheels;
+        for (u16 i = 0; i < 4; ++i)
+            wheels[i].bone = body.shell->get_JointByStoreOrder(i)->BoneID();
+        vehicle = &body.shell->go_on_wheels(place(), wheels);
+    }
+
+    // The speed of the wheels' turning (rad/s) and the torque of each.
+    void drive(float speed, float torque)
+    {
+        work.drive = {speed, torque};
+        work.brake = 0.f;
+        tell();
+    }
+    void brake(float torque)
+    {
+        work.drive = {};
+        work.brake = torque;
+        tell();
+    }
+    // To the right.
+    void steer(float degrees)
+    {
+        steered = deg2rad(degrees);
+        tell();
+    }
+    void tell()
+    {
+        for (u32 i = 0; i < 4; ++i)
+        {
+            work.steer = i < 2 ? steered : 0.f;
+            work.steer_rate = 5.f;
+            vehicle->work(i, work);
+        }
+    }
+
+    CPHVehicle* vehicle{};
+    Solver::WheelWork work;
+    float steered{};
+};
+
+// The back wheels are driven and the front ones steer, or all of them are driven as two tracks.
+ChassisDef chassis_of(CarBody& car, bool tracks)
+{
+    constexpr float a_turn_a_minute = PI_MUL_2 / 60.f;
+    ChassisDef def;
+    for (u16 i = 0; i < 4; ++i)
+    {
+        def.wheels.push_back({.bone = car.body.skeleton.LL_BoneID(CarBody::names[i]), .drives = tracks || i >= 2,
+            .steers = !tracks && i < 2, .brakes = true, .side = s8(!tracks ? 0 : i % 2 ? 1 : -1), .brake = 2000.f, .hand_brake = 3000.f});
+    }
+    def.friction = 5.f;
+    def.steers_by = 1.5f;
+    def.brakes_after = 0.5f;
+    def.track_torque = 4000.f;
+
+    DriveTrainDef& train = def.train.emplace();
+    train.power = 48000.f;
+    train.idles = 800.f * a_turn_a_minute;
+    train.torque_at = 3000.f * a_turn_a_minute;
+    train.power_at = 5000.f * a_turn_a_minute;
+    train.tops = 6000.f * a_turn_a_minute;
+    train.tank = 40.f;
+    train.burns = 0.00002f;
+    train.shifts_itself = true;
+    train.gears = {{-14.f, 0.f, 0.f}, {14.f, 0.f, 5200.f * a_turn_a_minute},
+        {8.f, 2500.f * a_turn_a_minute, 5500.f * a_turn_a_minute}, {4.8f, 2500.f * a_turn_a_minute, train.tops}};
+    return def;
+}
+
+// The car as the game drives one: by its pedals.
+struct DrivenCar : CarBody, private CPHUpdateObject
+{
+    explicit DrivenCar(const Fvector& at, bool tracks = false)
+        : CarBody(at), def(chassis_of(*this, tracks)), train(*def.train), mover(def, &train, *body.shell, place())
+    {
+        Activate();
+    }
+
+    void drive(float throttle, float brake, float steer = 0.f)
+    {
+        mover.operate({.throttle = throttle, .brake = brake, .steer = steer});
+    }
+
+    const ChassisDef def;
+    DriveTrain train;
+    WheelMover mover;
+
+private:
+    void PhTune(float step) override { mover.step(step); }
+    void PhDataUpdate(float) override {}
 };
 } // namespace
 
@@ -904,7 +991,7 @@ TEST(physics, car_drives)
     const float after_8 = car.speed();
     stage.value("speed_after_8", after_8, after_8 * 0.05f);
     const Fvector braked_at = car.position();
-    car.drive(0.f, 800.f);
+    car.brake(800.f);
     float seconds = 0.f;
     for (; seconds < 10.f && car.speed() > 0.1f; seconds += frame_time)
         stage.frame();
@@ -935,7 +1022,7 @@ TEST(physics, car_over_a_kerb)
     }
     stage.value("over_the_kerb_after", seconds, 0.6f);
     stage.value("thrown_up_by", highest, 0.08f);
-    car.drive(0.f, 800.f);
+    car.brake(800.f);
     stage.run(4.f);
     stage.value("rest_speed", car.speed(), 0.1f);
     stage.value("rests_at", car.position().y, 0.03f);
@@ -963,6 +1050,227 @@ TEST(physics, car_steers)
     stage.value("lean", car.lean(), 2.f);
 }
 
+// The pedals of a car: off, through the gears, down to where it stands, and back.
+TEST(physics, car_goes_by_its_pedals)
+{
+    Stage stage("car_pedals", plain(mConcrete, 120.f));
+    DrivenCar car(vec(0.f, 0.6f, -100.f));
+    stage.run(1.f);
+    const Fvector parked = car.position();
+    CHECK(car.train.start());
+    stage.run(2.f);
+    CHECK(flat_distance(car.position(), parked) < 0.05f, "it goes by itself, %.2f m", flat_distance(car.position(), parked));
+
+    car.drive(1.f, 0.f);
+    float seconds = 0.f;
+    for (; seconds < 15.f && car.mover.speed() < 60.f / 3.6f; seconds += frame_time)
+        stage.frame();
+    CHECK(seconds > 1.f && seconds < 10.f, "60 km/h after %.1f s", seconds);
+    CHECK(car.train.gear() >= 2, "gear %u", car.train.gear());
+    CHECK_NEAR(car.mover.rolls(), car.mover.speed(), 0.2f * car.mover.speed());
+    CHECK(car.train.fuel() < car.def.train->tank);
+
+    const Fvector braked_at = car.position();
+    car.drive(0.f, 1.f);
+    for (seconds = 0.f; seconds < 10.f && car.mover.speed() > 0.1f; seconds += frame_time)
+        stage.frame();
+    const float went = flat_distance(car.position(), braked_at);
+    CHECK(went > 5.f && went < 40.f, "%.1f m to stand, %.1f s", went, seconds);
+    CHECK(_abs(car.position().x) < 0.7f, "%.2f m aside", car.position().x);
+
+    // The pedal stays down: from here on it drives the car back.
+    stage.run(3.f);
+    CHECK(car.train.gear() == 0 && car.mover.speed() < -1.f, "gear %u, %.1f m/s", car.train.gear(), car.mover.speed());
+
+    // The driver gets out of a car that rolls, and it is held.
+    car.mover.let_go();
+    stage.run(3.f);
+    CHECK(car.speed() < 0.05f && car.train.runs());
+}
+
+// An empty car stands on a slope by its hand brake, and rolls down when that is off.
+TEST(physics, car_stands_parked)
+{
+    Ground ground;
+    ground.floor(vec(0.f, 0.f, -20.f), 20.f, mConcrete);
+    ground.slope(vec(0.f, 0.f, 0.f), 10.f, 40.f, 15.f, mConcrete);
+    Stage stage("car_parked", ground);
+    DrivenCar car(vec(0.f, 20.f * tanf(deg2rad(15.f)) + 1.3f, 20.f));
+    stage.run(3.f);
+    const Fvector stood = car.position();
+    CHECK(stood.z > 15.f, "it slid to %.1f as it was put down", stood.z);
+    stage.run(4.f);
+    CHECK(car.position().distance_to(stood) < 0.05f, "it slid %.2f m", car.position().distance_to(stood));
+    car.mover.park(false);
+    stage.run(3.f);
+    CHECK(car.position().z < stood.z - 1.f, "it rolled %.2f m", stood.z - car.position().z);
+}
+
+// Tracks turn on the spot, and by an arc as they go.
+TEST(physics, car_on_tracks)
+{
+    Stage stage("car_tracks", plain(mConcrete, 60.f));
+    DrivenCar car(vec(0.f, 0.6f, 0.f), true);
+    stage.run(1.f);
+    CHECK(car.train.start());
+    const Fvector from = car.position();
+    // A push of the pedal lets go of the hand brake.
+    car.drive(0.1f, 0.f);
+    stage.frame();
+    car.drive(0.f, 0.f, 1.f);
+    float turned = 0.f, heading = Nav::heading_of(car.mover.ahead());
+    for (float seconds = 0.f; seconds < 4.f; seconds += frame_time)
+    {
+        stage.frame();
+        const float now = Nav::heading_of(car.mover.ahead());
+        turned -= Nav::turned(heading, now);
+        heading = now;
+    }
+    CHECK(turned > deg2rad(30.f), "it turned %.0f degrees to the right", rad2deg(turned));
+    CHECK(flat_distance(car.position(), from) < 2.f, "and went %.1f m", flat_distance(car.position(), from));
+
+    const Fvector ahead = car.mover.ahead(), started = car.position();
+    car.drive(0.5f, 0.f, -0.5f);
+    stage.run(3.f);
+    const Fvector went = Fvector().sub(car.position(), started);
+    CHECK(went.dotproduct(Fvector().crossproduct(ahead, vec(0.f, 1.f, 0.f))) > 0.5f, "it does not go round to the left");
+    CHECK(car.lean() < 10.f);
+}
+
+// Who drives by a line drives a car of wheels along it: straight, round a corner to the left and one to the right.
+TEST(physics, car_goes_along_a_line)
+{
+    Stage stage("car_line", plain(mConcrete, 60.f));
+    DrivenCar car(vec(0.f, 0.6f, -40.f));
+    stage.run(1.f);
+    Fbox form;
+    form.set(vec(-0.85f, -0.43f, -1.9f), vec(0.85f, 0.8f, 1.9f));
+    const std::optional<Nav::Vehicle> vehicle = car.mover.on_road(form, physics_world()->Gravity());
+    CHECK(vehicle.has_value());
+    if (!vehicle)
+        return;
+    CHECK_NEAR(vehicle->base, 2.5f, 0.05f);
+    CHECK_NEAR(vehicle->turn, 2.5f / tanf(deg2rad(35.f)), 0.2f);
+    CHECK_NEAR(vehicle->behind, 1.9f - 1.25f, 0.05f);
+    CHECK_NEAR(car.mover.place().y, 0.f, 0.08f);
+    CHECK_NEAR(car.mover.place().z, car.position().z - 1.25f, 0.05f);
+
+    std::vector<Nav::RoadPoint> line;
+    line.push_back({.pose = {car.mover.place().x, car.mover.place().z, PI_DIV_2}});
+    const auto go_on = [&line](const float curvature, const float length) {
+        for (float at = 0.f; at < length; at += 0.5f)
+            line.push_back({.pose = Nav::follow(line.back().pose, {curvature, 0.5f}), .curvature = curvature});
+    };
+    go_on(0.f, 15.f);
+    go_on(1.f / 8.f, 8.f * PI_DIV_2);
+    go_on(0.f, 10.f);
+    go_on(-1.f / 8.f, 8.f * PI_DIV_2);
+    go_on(0.f, 10.f);
+    Nav::set_speeds(*vehicle, line);
+
+    CHECK(car.train.start());
+    u32 point = 0;
+    bool is_there = false;
+    float seconds = 0.f, aside = 0.f;
+    for (; seconds < 60.f && !is_there; seconds += frame_time)
+    {
+        const Fvector at = car.mover.place();
+        Nav::Driving driving = Nav::drive_along(*vehicle, line, point, {at.x, at.z, Nav::heading_of(car.mover.ahead())},
+            car.mover.speed(), Nav::curvature_of(*vehicle, car.mover.steered()));
+        driving.speed = _min(driving.speed, 8.f);
+        car.mover.operate(Nav::pedals(*vehicle, driving, car.mover.speed()));
+        is_there = driving.is_there;
+        aside = _max(aside, _abs(driving.aside));
+        stage.frame();
+    }
+    const Fvector at = car.mover.place();
+    CHECK(is_there, "at the point %u of %zu after %.0f s", point, line.size(), seconds);
+    CHECK(aside < 0.8f, "%.2f m off the line", aside);
+    CHECK(line.back().pose.distance_to({at.x, at.z, 0.f}) < 0.6f);
+}
+
+// The bodies of the wheels show what the wheels do, and what pushes one of them pushes the car.
+TEST(physics, wheels_are_carried)
+{
+    Stage stage("wheels_carried", plain(mConcrete, 60.f));
+    TestCar car(vec(0.f, 0.6f, -20.f));
+    CPhysicsShell& shell = *car.body.shell;
+    CPhysicsElement& wheel = car.body.part("front_left");
+    CHECK_NEAR(shell.getMass(), 1300.f, 0.1f);
+    stage.run(1.f);
+    const auto hub = [&wheel] {
+        Fmatrix place;
+        wheel.GetGlobalTransformDynamic(&place);
+        return place.c;
+    };
+    CHECK(car.vehicle->has(0) && car.vehicle->state(0).stands);
+    CHECK_NEAR(hub().y, 0.33f, 0.02f);
+
+    car.drive(20.f, 250.f);
+    stage.run(3.f);
+    CPhysicsJoint& joint = *shell.get_JointByStoreOrder(0);
+    Fvector turning, axle;
+    wheel.get_AngularVel(turning);
+    joint.GetAxisDirDynamic(1, axle);
+    CHECK_NEAR(turning.magnitude(), car.vehicle->state(0).rate, 0.5f);
+    CHECK_NEAR(_abs(turning.dotproduct(axle)), car.vehicle->state(0).rate, 0.5f);
+    car.steer(20.f);
+    stage.run(1.f);
+    CHECK_NEAR(_abs(joint.GetAxisAngle(0)), deg2rad(20.f), 0.02f);
+
+    // A push at a wheel is one at the car.
+    car.steer(0.f);
+    car.brake(800.f);
+    stage.run(5.f);
+    CHECK(car.speed() < 0.05f);
+    wheel.applyImpulse(vec(0.f, 1.f, 0.f), 1300.f);
+    stage.frame();
+    CHECK(car.body.velocity().y > 0.2f, "goes up by %.2f", car.body.velocity().y);
+    stage.run(3.f);
+
+    // The state of a part tells of its own mass, whatever it carries.
+    SPHNetState state;
+    car.body.part("body").get_State(state);
+    CHECK_NEAR(flat_distance(state.position, car.place().c), 0.f, 0.01f);
+    CHECK_NEAR(state.position.y, car.place().c.y, 0.01f);
+
+    shell.Deactivate();
+    CHECK(!shell.vehicle());
+}
+
+// A fall tears the wheels off: each lies about by itself, and the car stands on none.
+TEST(physics, wheels_come_off)
+{
+    Stage stage("wheels_torn", plain(mConcrete, 60.f));
+    TestCar car(vec(0.f, 10.f, 0.f), 0.f, 20000.f);
+    CPhysicsShell& shell = *car.body.shell;
+    for (float seconds = 0.f; seconds < 5.f && !shell.isFractured(); seconds += frame_time)
+        stage.frame();
+    CHECK(shell.isFractured());
+    PHSHELL_PAIR_VECTOR parts;
+    shell.SplitProcess(parts);
+    CHECK(!parts.empty() && parts.size() <= 4, "%u parts", u32(parts.size()));
+    CHECK_NEAR(shell.getMass(), 1300.f - 25.f * float(parts.size()), 0.1f);
+    u32 left = 0;
+    for (u32 i = 0; i < 4; ++i)
+        left += car.vehicle->has(i);
+    CHECK(left == 4 - parts.size(), "%u wheels left", left);
+    for (auto& [part, bone] : parts)
+    {
+        part->set_PhysicsRefObject(&car.body);
+        part->Enable();
+        part->applyImpulse(vec(1.f, 0.f, 0.f), 50.f);
+    }
+    stage.run(0.2f);
+    for (auto& [part, bone] : parts)
+    {
+        Fvector velocity;
+        part->get_LinearVel(velocity);
+        CHECK(velocity.x > 0.5f, "goes at %.2f m/s", velocity.x);
+        destroy_physics_shell(part);
+    }
+}
+
 // A car is solved exactly, and so is what it meets, whichever of the two the world has known longer.
 TEST(physics, car_meets_a_box)
 {
@@ -985,7 +1293,7 @@ TEST(physics, car_meets_a_box)
         stage.value("car_went", car.position().z + 20.f, 1.f);
         stage.value("box_pushed", box.position().z, 1.5f);
         stage.value("lean", car.lean(), 2.f);
-        car.drive(0.f, 800.f);
+        car.brake(800.f);
         stage.run(3.f);
         stage.value("rest_speed", car.speed(), 0.1f);
         stage.forget();
@@ -1018,7 +1326,7 @@ TEST(physics, car_on_a_ramp)
     for (seconds = 0.f; seconds < 10.f && car.position().y > 2.f; seconds += frame_time)
         stage.frame();
     stage.value("fell_after", seconds, 0.5f);
-    car.drive(0.f, 800.f);
+    car.brake(800.f);
     stage.run(6.f);
     stage.value("rest_speed", car.speed(), 0.3f);
     stage.holds("still_whole", !car.body.shell->isFractured());

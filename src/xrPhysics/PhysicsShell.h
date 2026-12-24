@@ -12,6 +12,8 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
+#include <span>
+
 // fwd. decl.
 class CPhysicsJoint;
 class CPhysicsElement;
@@ -265,6 +267,8 @@ private:
 
 // ABSTRACT:
 class CPhysicsShellAnimator;
+class CPHVehicle;
+struct SPHWheelDesc;
 
 class CPhysicsShell : public CPhysicsBase, public IPhysicsShell
 {
@@ -287,6 +291,9 @@ public:
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual CPhysicsShellAnimator* PPhysicsShellAnimator() = 0;
+    // The active shell of an object that stands at `object` becomes a vehicle (PHVehicle.h), until it is deactivated.
+    virtual CPHVehicle& go_on_wheels(const Fmatrix& object, std::span<const SPHWheelDesc> wheels) = 0;
+    virtual CPHVehicle* vehicle() const = 0;
     void set_Kinematics(IKinematics* p) { m_pKinematics = p; }
     virtual void set_JointResistance(float force) = 0;
     virtual void add_Element(CPhysicsElement* E) = 0;

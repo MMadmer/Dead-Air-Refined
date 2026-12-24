@@ -1128,6 +1128,7 @@ particle = anomaly\discharge
 | `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
 | `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
 | `seats` | Can be sat on, by the player and by an NPC. | below, "Seats" |
+| `chassis` | Goes on wheels or on tracks, by an engine of its own when it has one. | below, "Vehicles" |
 
 - The keys stand in the object's own section, under the names they have always had there, and each may be
   left out. Two parts that read one key read the same line.
@@ -1168,7 +1169,7 @@ exit_points = 0, 0, -4
 
 | Key | What it says |
 |---|---|
-| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. A car is what a driver moves today: a turret, an aircraft, a creature or a cart does not read his controls, and its driver's seat is a passenger's, with a line in the log. |
+| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. A driver moves what has a chassis with an engine ("Vehicles"): a car, or any object with the part. The driver's seat of anything else - a turret, an aircraft, a creature, a cart that is pushed - is a passenger's, with a line in the log. |
 | `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
 | `seat_shown` | `on`: the one who sits is seen from the outside. |
 | `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
@@ -1188,7 +1189,7 @@ exit_points = 0, 0, -4
   others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
   and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
   destroyed, or a creature that dies, lets everybody out wherever that is.
-- **The pedals of a car** are what their axis says: a trigger or a stick half way down gives half of the torque of the
+- **The pedals of a vehicle** are what their axis says: a trigger or a stick half way down gives half of the torque of the
   engine or of the brakes, a key gives all of it, and `throttle` and `brake` of an order do the same.
 - **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
   an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
@@ -1218,7 +1219,7 @@ Scripts:
 
 ```lua
 local order = seat_order()
-order.throttle = 1                      -- 0 to 1; also brake, and steer (-1 left, 1 right): of a car
+order.throttle = 1                      -- 0 to 1; also brake, and steer (-1 left, 1 right): of a vehicle
 order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
 order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
 npc:order_seat(order)
@@ -1293,6 +1294,75 @@ on from the nearest point of his path. The locks of a seat (`lock_enter`, `lock_
 
 A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of
 cars, turrets and holder objects alone, one each, for the player.
+
+### Vehicles
+
+A car (`SCRPTCAR`) is described in the user data of its model: `[car_definition]`, `[transmission_gear_ratio]` and
+`[car_sound]`. Any other object with a body is a vehicle by `object_parts = chassis`, and a car or such an object may be
+described in the configs instead, by the same keys:
+
+```ini
+[my_tractor]:physic_object
+visual = dynamics\vehicles\my_tractor
+object_parts = seats, chassis
+seat_role = driver
+seat_offset = 0, 1.2, -0.3
+chassis = my_tractor_chassis            ; left out: [car_definition] of the model
+
+[my_tractor_chassis]
+driving_wheels = wheel_rear_left, wheel_rear_right
+steering_wheels = wheel_front_left, wheel_front_right
+breaking_wheels = wheel_rear_left, wheel_rear_right
+engine_power = 60
+idling_engine_rpm = 700
+max_torque_rpm = 1400
+max_power_rpm = 2100
+max_engine_rpm = 2600
+main_gear_ratio = 4.5
+gears = my_tractor_gears
+fuel_tank = 80
+fuel_consumption = 1
+break_torque = 0.02
+engine_sound = my_tractor_sound
+
+[my_tractor_gears]
+R = 6, 0, 0
+N1 = 7, 0, 2200
+N2 = 3.5, 1100, 2600
+```
+
+A wheel is a bone with a joint of the type Wheel and a cylinder for its shape; the joint says where it hangs, how it is
+sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for the ones that steer, how far they turn.
+
+| Key | What it says |
+|---|---|
+| `driving_wheels`, `steering_wheels`, `breaking_wheels` | The bones the engine turns, the steering wheel turns and the brakes hold. A wheel may stand in all three; one that stands in none is in `wheels`. |
+| `track_left`, `track_right` | The wheels of a track, from the first one to the last: they turn together. The track goes slower on the side the vehicle is steered to, and one that stands turns on the spot. `track_torque` is what it is turned with, in newton metres; left out, the most the engine gives a wheel. |
+| `steer` | The bone of the steering wheel, which turns with the wheels. `steering_speed` is how fast they turn, in radians a second. |
+| `engine_power` | In kilowatts. Without it there is no engine: the object rolls, is pushed and towed, and nobody drives it. The keys below are needed with it. |
+| `idling_engine_rpm`, `max_torque_rpm`, `max_power_rpm`, `max_engine_rpm` | Turns a minute: those it keeps by itself, those of its greatest torque and of its greatest power, and the most it makes. |
+| `power_increment_factor`, `power_decrement_factor`, `rpm_increment_factor`, `rpm_decrement_factor` | How fast the power and the turns follow: the part of the way they go in a hundredth of a second; 0.5 when left out, and the fall like the rise. |
+| `power_neutral_factor` | The share of its torque an engine slows the wheels with while no pedal is down; 0.25 when left out. |
+| `main_gear_ratio`, `gears` | The ratio all gears share and the section of the gears, `transmission_gear_ratio` when left out: `R` drives back, `N1`, `N2` and so on ahead. Each is the ratio and the turns a minute below and above which a gearbox that shifts by itself (`auto_transmission`, on when left out) takes the next one. |
+| `fuel_tank`, `fuel_consumption` | Litres, and the litres the engine burns in 16000 of its turns. A new vehicle has a full tank, and a save keeps what is left (SAVE_COMPATIBILITY.md, component 1). |
+| `break_torque`, `hand_break_torque`, `break_time` | The brakes, 1 being 100000 N m on each wheel; the hand brake is like them when it is left out. The pedal holds with all its force after so many seconds, 1 when left out. |
+| `axle_friction`, `friction_factor` | What slows a wheel nothing drives, in newton metres, and how much of the grip of its material and of the ground's it has, 1 when left out. |
+| `reference_radius` | The size of a wheel the torques and the ratios are said for, in metres; the first wheel's when left out. A larger one turns slower and is held harder. |
+| `engine_sound` | The section of its sounds, with the keys of `[car_sound]`: `snd_volume`, `snd_name`, `engine_start`, `engine_stop`, `transmission_switch`, `engine_sound_start_dellay`, `relative_pos`. What it plays is an event ("A sound event") with the numbers of a car. |
+
+- `break_torque`, `hand_break_torque` and `friction_factor` may differ from wheel to wheel, in a section named like its bone;
+  `friction_factor` of all of them may stand in `[wheels_params]`.
+- **The pedals.** The first one drives ahead. The second one brakes until the vehicle stands and then drives it back. A
+  vehicle that rolls away against the pedal it is driven by is braked by that one first. With no engine running they brake
+  alone. The hand brake of an empty vehicle is on, and a pedal lets go of it.
+- **A wheel is cast at the ground** as it is, a cylinder, and is no body: it hangs, rolls, slips and stands on the edge of a
+  kerb by its form. A wheel that is torn off is a body from then on and the vehicle goes on by those it has left.
+- **An NPC** drives whatever has a chassis: he sits in the driver's seat and is given an order, or a way ("An NPC who
+  drives"). By himself he drives what has an engine and steers by its front wheels or its tracks, while it has fuel and
+  stands on its wheels. The engine and the headlights are off when he has left it.
+
+A game that does this states `chassis` in its version resources' `EngineAbilities`; an older one has the cars alone,
+described in their models.
 
 ### A module's traders, loot and recipes
 
@@ -1506,7 +1576,7 @@ config, model or script: it ships an event under the name the thing has.
 
 | The thing | Where its loop is named | Numbers | Moments |
 |---|---|---|---|
-| A car | `snd_name` of `[car_sound]` in the model's user data | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
+| A car, a vehicle | `snd_name` of `[car_sound]` in the model's user data, or of the section `engine_sound` names | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
 | A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration over the last moments | - |
 | A rocket, a grenade in flight | `snd_fly_sound` of its section | `speed` in m/s, `load` 1 while its engine burns, else 0 | - |
 | Anything else | a script: `xms.sound_event` (below) | those the event names | those the event names |
@@ -5732,7 +5802,7 @@ climb_leap = 6
 
 | Key of the section | Says |
 |---|---|
-| `climb_radius` | metres: the ball it goes over the level as (half of the height of its box `ph_box0`), from 0.15 to 1.5. Those of about one size share their ways, so few sizes on a level cost less than many |
+| `climb_radius` | metres: the ball it goes over the level as (half of the height of its box `ph_box0_size`), from 0.15 to 1.5. Those of about one size share their ways, so few sizes on a level cost less than many |
 | `climb_wall`, `climb_ceiling` | what a metre of a wall (1.2) and of a ceiling (1.5) is worth to it against one on the ground: the more, the farther round it goes to keep off them |
 | `climb_edge` | metres a turn round a right angle is worth (0.5) |
 | `climb_drop` | the deepest it lets itself fall on its way, metres (4; 6 at most; 0: never) |

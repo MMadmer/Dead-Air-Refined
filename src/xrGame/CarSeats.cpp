@@ -12,6 +12,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "entity_alive.h"
+#include "seats/SeatDrive.h"
 #include "seats/SeatGunner.h"
 #include "xrEngine/CameraBase.h"
 
@@ -53,6 +54,15 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     seat.poses[SeatDef::Left].emplace_back(name);
     xr_sprintf(name, "steering_idle_%u_rs", m_driver_anim_type);
     seat.poses[SeatDef::Right].emplace_back(name);
+}
+
+bool CCar::drive_of(SeatDrive& drive) const
+{
+    if (!g_Alive() || !SeatHost::drive_of(drive))
+        return false;
+    drive.lights = m_lights.reach();
+    drive.lights_burn = m_lights.burn();
+    return true;
 }
 
 bool CCar::holds_together() const { return !CPHDestroyable::Destroyed(); }
@@ -136,45 +146,33 @@ bool CCar::lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& 
 
 void CCar::seat_taken(Seat& seat)
 {
+    SeatHost::seat_taken(seat);
     CPhysicsShell& shell = *PPhysicsShell();
     shell.Enable();
     if (!m_carries)
         shell.change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = true; });
     m_carries = true;
 
-    switch (seat.def().role)
-    {
-    case SeatRole::Driver: ReleaseHandBreak(); break;
-    case SeatRole::Gunner: Action(CCarWeapon::eWpnActivate, 1); break;
-    case SeatRole::Passenger: break;
-    }
+    if (seat.def().role == SeatRole::Gunner)
+        Action(CCarWeapon::eWpnActivate, 1);
 }
 
-void CCar::seat_left(Seat& seat, CEntityAlive& /*who*/)
+void CCar::seat_left(Seat& seat, CEntityAlive& who)
 {
+    SeatHost::seat_left(seat, who);
     if (!engaged())
     {
         m_carries = false;
         PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = false; });
     }
 
-    switch (seat.def().role)
+    if (seat.def().role == SeatRole::Driver && !who.cast_actor())
+        m_lights.TurnOffHeadLights();
+
+    if (seat.def().role == SeatRole::Gunner)
     {
-    case SeatRole::Driver:
-        NeutralDrive();
-        Unclutch();
-        ResetKeys();
-        m_current_rpm = m_min_rpm;
-        HandBreak();
-#ifdef DEBUG
-        DBgClearPlots();
-#endif
-        break;
-    case SeatRole::Gunner:
         m_trigger = false;
         Action(CCarWeapon::eWpnActivate, 0);
-        break;
-    case SeatRole::Passenger: break;
     }
 }
 
@@ -184,12 +182,8 @@ void CCar::operate(Seat& seat, const ControlIntent& intent)
     switch (seat.def().role)
     {
     case SeatRole::Driver:
-        if (intent.is_pressed(ControlIntent::Engine))
-            SwitchEngine();
         if (intent.is_pressed(ControlIntent::Lights))
             m_lights.SwitchHeadLights();
-        Operate(intent);
-        seat.steer(m_wheel);
         break;
     case SeatRole::Gunner:
     {
@@ -210,6 +204,11 @@ bool CCar::gun(const Seat& seat, SeatGun& gun) const
 {
     if (!m_car_weapon || seat.def().role != SeatRole::Gunner)
         return false;
-    gun = {m_car_weapon->ViewCameraPos(), m_car_weapon->ViewCameraDir(), seat.camera().pose.forward()};
+    gun = m_car_weapon->seat_gun(seat.camera().pose.forward());
     return true;
+}
+
+bool CCar::gun_reaches(const Seat& /*seat*/, const Fvector& point) const
+{
+    return m_car_weapon && m_car_weapon->can_reach(point);
 }

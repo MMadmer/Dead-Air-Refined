@@ -22,8 +22,7 @@
 #include "Explosive.h"
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
-#include "save_components.h"
-#include "xrSound/SoundEvent.h"
+#include "vehicles/Chassis.h"
 // refs
 class CActor;
 class CInventory;
@@ -39,7 +38,7 @@ class CCarWeapon;
 class CScriptEntityAction;
 class car_memory;
 
-class CCar : public WithParts<CEntity, Parts::Seats>,
+class CCar : public WithParts<CEntity, Parts::Seats, Parts::Chassis>,
              public CScriptEntity,
              public CPHUpdateObject,
              public SeatHost,
@@ -50,8 +49,7 @@ class CCar : public WithParts<CEntity, Parts::Seats>,
              public CHitImmunity,
              public CExplosive,
              public CDelayedActionFuse,
-             public IInventoryHolder,
-             public SaveComponents::State
+             public IInventoryHolder
 {
 private:
     collide::rq_results RQR;
@@ -61,27 +59,14 @@ private:
     CFunctionGraph m_dbg_torque_rpm;
     CStatGraph* m_dbg_dynamic_plot;
     bool b_plots;
-    float TorqueRpmFun(float rpm) { return Parabola(rpm) / rpm; }
+    float DbgTorque(float turns) { return chassis().train()->torque_at(turns); }
+    float DbgPower(float turns) { return chassis().train()->power_at(turns); }
     void InitDebug();
     void DbgSheduleUpdate();
     void DbgUbdateCl();
     void DbgCreatePlots();
     void DBgClearPlots();
 #endif
-    ////////////////////////////////////////////////////////////////////
-    Flags16 async_calls;
-    static const u16 cAsCallsnum = 3;
-    enum EAsyncCalls
-    {
-        ascSndTransmission = 1 << 0,
-        ascSndStall = 1 << 1,
-        ascExhoustStop = 1 << 2,
-        ascLast = 1 << cAsCallsnum
-    };
-    void ASCUpdate();
-    void ASCUpdate(EAsyncCalls c);
-    void AscCall(EAsyncCalls c);
-    ////////////////////////////////////////////////////////////////////////////////////////
     bool CanRemoveObject() override;
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
@@ -99,120 +84,24 @@ private:
     CCarDamageParticles m_damage_particles;
     ///////////////////////////////////////////////////////////////////////
 public:
-    // The pedals that are down: forward, back, the hand brake.
-    bool fwp{}, bkp{}, brp{};
-    float m_throttle{1.f}, m_brake{1.f}; // how far down the first two are, 1 while they are up
-    float m_wheel{}; // the steering wheel, -1..1 to the right
     Fmatrix m_root_transform;
 
-    enum eStateDrive
-    {
-        drive,
-        neutral
-    };
-
-    eStateDrive e_state_drive;
-
-    enum eStateSteer
-    {
-        right,
-        idle,
-        left
-    };
-
-    eStateSteer e_state_steer;
-
-    bool b_wheels_limited;
-    bool b_engine_on;
-    bool b_clutch;
-    bool b_starting;
-    bool b_stalling;
-    bool b_breaks;
-    bool b_transmission_switching;
-
-    u32 m_dwStartTime;
-    float m_fuel;
-    float m_fuel_tank;
-    float m_fuel_consumption;
     u16 m_driver_anim_type;
 
-    float m_break_start;
-    float m_break_time;
-    float m_breaks_to_back_rate;
-    float m_power_neutral_factor; // multiplier for power when accelerator is not pressed (0-1,0.25)
     bool b_exploded;
 
     struct SWheel : public CDamagableHealthItem
     {
         using inherited = CDamagableHealthItem;
         u16 bone_id;
-        bool inited;
-        float radius;
         CPhysicsJoint* joint;
         CCar* car;
-        float grip{1.f}; // by the friction of the wheel and of the ground
 
-        void Init(); // asumptions: bone_map is 1. ini parsed 2. filled in 3. bone_id is set
-        void Load(LPCSTR section);
+        void Init();
         void RestoreNetState(const CSE_ALifeCar::SWheelState& a_state);
         void SaveNetState(NET_Packet& P);
-        void ApplyDriveAxisVel(float vel);
-        void ApplyDriveAxisTorque(float torque);
-        void ApplyDriveAxisVelTorque(float vel, float torque);
-        void ApplySteerAxisVel(float vel);
-        void ApplySteerAxisTorque(float torque);
-        void ApplySteerAxisVelTorque(float vel, float torque);
-        void SetSteerLoLimit(float lo);
-        void SetSteerHiLimit(float hi);
-        void SetSteerLimits(float hi, float lo);
-
         void ApplyDamage(u16 level) override;
-        SWheel(CCar* acar) : radius(0)
-        {
-            bone_id = BI_NONE;
-            car = acar;
-            joint = nullptr;
-            inited = false;
-        }
-    };
-    struct SWheelDrive
-    {
-        SWheel* pwheel;
-        float pos_fvd;
-        float gear_factor;
-        void Init();
-        void Drive();
-        void Neutral();
-        void UpdatePower();
-        float ASpeed();
-        void Load(LPCSTR /*section*/){};
-    };
-    struct SWheelSteer
-    {
-        SWheel* pwheel;
-        float pos_right;
-        float lo_limit;
-        float hi_limit;
-        float steering_velocity;
-        float steering_torque;
-        bool limited; // zero limited for idle steering drive
-        float GetSteerAngle();
-
-        void Init();
-        void Steer(float angle);
-        void Limit();
-        void Load(LPCSTR /*section*/){};
-    };
-    struct SWheelBreak
-    {
-        SWheel* pwheel;
-        float break_torque;
-        float hand_break_torque;
-        void Init();
-        void Break(float k);
-        void HandBreak();
-        void Neutral();
-        void Load(LPCSTR section);
+        SWheel(CCar* acar, u16 bone) : bone_id(bone), joint(nullptr), car(acar) {}
     };
 
     struct SExhaust
@@ -314,59 +203,11 @@ public:
         }
     };
 
-    struct SCarSound
-    {
-        SoundEvent engine;
-        // Its numbers and moments.
-        u32 rpm{ SoundEvent::NONE }, load{ SoundEvent::NONE }, speed{ SoundEvent::NONE }, slip{ SoundEvent::NONE },
-            gear{ SoundEvent::NONE };
-        u32 starts{ SoundEvent::NONE }, stops{ SoundEvent::NONE }, shifts{ SoundEvent::NONE };
-
-        enum ESoundState
-        {
-            sndOff,
-            sndStalling,
-            sndStoping,
-            sndStarting,
-            sndDrive
-        } eCarSound;
-        void Update();
-        void UpdateStarting();
-        void UpdateStoping();
-        void UpdateStalling();
-        void UpdateDrive();
-        void TellEngine();
-        void SwitchState(ESoundState new_state);
-        void StartEngine();
-        float Play(u32 moment);
-        void SwitchOff();
-        void SwitchOn();
-        void Init();
-        void Destroy();
-        void Start();
-        void Stop();
-        void Stall();
-        void Drive();
-        void TransmissionSwitch();
-
-        SCarSound(CCar* car);
-        ~SCarSound();
-        Fvector relative_pos;
-        float engine_start_share; // of the sound of its start, after which the engine itself is heard
-        u32 engine_start_delay; // the same in ms
-        u32 time_state_start;
-        CCar* pcar;
-    } * m_car_sound;
-
 private:
     using inherited = CEntity;
 
 private:
     CCarWeapon* m_car_weapon;
-    float m_steer_angle;
-    bool m_repairing;
-    u16 m_bone_steer;
-    poses::LayerId m_steer_turn{};
     bool m_carries{}; // somebody sits in it
     bool m_trigger{}; // held by its gunner
 
@@ -375,113 +216,32 @@ private:
     friend struct SDoor;
 
     xr_map<u16, SWheel> m_wheels_map;
-    xr_vector<SWheelDrive> m_driving_wheels;
-    xr_vector<SWheelSteer> m_steering_wheels;
-    xr_vector<SWheelBreak> m_breaking_wheels;
     xr_vector<SExhaust> m_exhausts;
     shared_str m_exhaust_particles;
+    bool m_exhausts_play{};
     xr_map<u16, SDoor> m_doors;
     xr_vector<SDoor*> m_doors_update;
-    xr_vector<Fvector> m_gear_ratious;
-    float m_current_gear_ratio;
-
-    /////////////////////////////////////////////////////////////
-    bool b_auto_switch_transmission;
-
-    /////////////////////////////////////////////////////////////
     float m_doors_torque_factor;
-    /////////////////////////////////////////////////////////////
-
-    float m_max_power; // best rpm
-    float m_power_increment_factor;
-    float m_power_decrement_factor;
-    float m_rpm_increment_factor;
-    float m_rpm_decrement_factor;
-    /////////////////////porabola
-    float m_a, m_b, m_c;
-
-    float m_current_engine_power;
-    float m_current_rpm;
-
-    float m_axle_friction;
-
-    float m_fSaveMaxRPM;
-    float m_max_rpm;
-    float m_min_rpm;
-    float m_power_rpm; // max power
-    float m_torque_rpm; // max torque
-
-    float m_steering_speed;
-    float m_ref_radius;
-    size_t m_current_transmission_num;
-    ///////////////////////////////////////////////////
     CCarLights m_lights;
-    ////////////////////////////////////////////////////
-    /////////////////////////////////////////////////
 
- public:
-    void InitParabola();
-    float Parabola(float rpm);
-    void LimitWheels();
-    void Drive();
-    void Starter();
-    void StartEngine();
-    void StopEngine();
-    void Stall();
-    void Clutch();
-    void Unclutch();
-    void SwitchEngine();
-    void NeutralDrive();
-    void UpdatePower();
-    void ReleasePedals();
-    void ResetKeys();
+    [[nodiscard]] Parts::Chassis& chassis() const { return *part<Parts::Chassis>(); }
 
-    ////////////////////////////////////////////////////////////////////////////
-    float RefWheelMaxSpeed() const;
-    float EngineCurTorque() const;
-    float RefWheelCurTorque();
-    // How far down the pedal is that the gear goes by: the brake drives the car back.
-    float DrivePedal() const;
-    float EnginePower();
-    float EngineDriveSpeed();
-    float DriveWheelsMeanAngleRate();
-    IC float EngineRpmFromWheels() { return _abs(DriveWheelsMeanAngleRate() * m_current_gear_ratio); }
-    /////////////////////////////////////////////////////////////////////////
-    void Steer(float angle);
-    void Transmission(size_t num);
-    void CircleSwitchTransmission();
-    void TransmissionUp();
-    void TransmissionDown();
-    IC size_t CurrentTransmission() { return m_current_transmission_num; }
-    void PressForward();
-    void PressBack();
-    void PressBreaks();
+public:
+    // The engine and the hand brake, for scripts.
+    void StartEngine() { chassis().start_engine(); }
+    void StopEngine() { chassis().stop_engine(); }
+    void HandBreak() { chassis().hand_brake(true); }
+    void ReleaseHandBreak() { chassis().hand_brake(false); }
 
-    void ReleaseForward();
-    void ReleaseBack();
-    void ReleaseBreaks();
-    void Revert();
     float EffectiveGravity() override;
     float AntiGravityAccel();
     float GravityFactorImpulse();
-    void StartBreaking();
-    void StopBreaking();
-    void UpdateBack();
-
-    void HandBreak();
-    void ReleaseHandBreak();
-    void DriveForward();
-    void DriveBack();
     void ParseDefinitions();
     void CreateSkeleton(CSE_Abstract* po); // creates m_pPhysicsShell
     void Init();
 
-    void PlayExhausts();
-    void StopExhausts();
     void UpdateExhausts();
     void ClearExhausts();
-    void UpdateFuel(float time_delta);
-    float AddFuel(float ammount); // ammount - fuel to load, ret - fuel loaded
 public:
     void CarExplode();
     /***** added by Ray Twitty (aka Shadows) START *****/
@@ -511,8 +271,8 @@ public:
 
     bool isActiveEngine	();
 
-    float GetRPM() const { return m_current_rpm; }
-    void SetRPM(float val) { m_current_rpm = val; }
+    float GetRPM();
+    void SetRPM(float val);
     /***** added by Ray Twitty (aka Shadows) END *****/
 
 private:
@@ -530,7 +290,7 @@ public:
 
     // SeatHost
     void describe_seat(SeatDef& seat, u16 index) const override;
-    [[nodiscard]] bool drives() const override { return true; }
+    bool drive_of(SeatDrive& drive) const override;
     bool holds_together() const override;
     [[nodiscard]] float reach() const override;
     bool opens(const SeatLook& look) override;
@@ -539,6 +299,7 @@ public:
     void seat_left(Seat& seat, CEntityAlive& who) override;
     void operate(Seat& seat, const ControlIntent& intent) override;
     bool gun(const Seat& seat, SeatGun& gun) const override;
+    bool gun_reaches(const Seat& seat, const Fvector& point) const override;
     bool goes_with_player() const override { return true; }
 
     bool is_Door(u16 id, xr_map<u16, SDoor>::iterator& i);
@@ -562,10 +323,6 @@ public:
     // Network
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
-
-    // Input
-    // The pedals, the wheel and the gears, for whoever drives.
-    void Operate(const ControlIntent& intent);
 
     void OnEvent(const GameEvent& event) override;
     void OnAfterExplosion() override;
@@ -605,8 +362,6 @@ protected:
     void net_Save(NET_Packet& P) override;
     bool net_SaveRelevant() override;
     void SaveNetState(NET_Packet& P) override;
-    void save_state(SaveComponents::Writer& record) const override;
-    void load_state(SaveComponents::Reader& record, u16 version) override;
     void RestoreNetState(CSE_PHSkeleton* po) override;
     void SetDefaultNetState(CSE_PHSkeleton* po);
 
@@ -619,8 +374,6 @@ public:
 public:
     CEntity* cast_entity() override { return this; }
 private:
-    template <class T>
-    IC void fill_wheel_vector(LPCSTR S, xr_vector<T>& type_wheels);
     IC void fill_exhaust_vector(LPCSTR S, xr_vector<SExhaust>& exhausts);
     IC void fill_doors_map(LPCSTR S, xr_map<u16, SDoor>& doors);
 

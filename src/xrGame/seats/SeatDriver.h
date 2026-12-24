@@ -59,7 +59,6 @@ private:
     DriveCourse m_course;
     float m_fastest{};
     u32 m_missed{}; // places he found no way to, one after another
-    u32 m_pressed_at{};
     Errand m_errand{Errand::None};
     State m_state{State::Rests};
 
@@ -78,5 +77,4 @@ private:
     // The place he goes to is behind him, or he passes it over for having no way there.
     void turn_to_next();
     [[nodiscard]] float pace_after(CPhysicsShellHolder& leader, const SeatDrive& drive) const;
-    void mind_switches(const SeatDrive& drive, ControlIntent& intent);
 };

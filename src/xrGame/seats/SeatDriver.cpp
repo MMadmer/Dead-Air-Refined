@@ -135,7 +135,7 @@ float SeatDriver::pace_after(CPhysicsShellHolder& leader, const SeatDrive& drive
 {
     constexpr float catches_up = .5f; // of what is too much between them, in a second
     constexpr float creeps = .5f; // metres a second not worth moving for
-    const float nose = drive.vehicle->length - drive.vehicle->behind;
+    const float nose = drive.vehicle.length - drive.vehicle.behind;
     const float between = drive.position.distance_to(leader.Position()) - nose - leader.Radius();
     Fvector velocity{};
     leader.PHGetLinearVell(velocity);
@@ -159,20 +159,14 @@ void SeatDriver::turn_to_next()
 }
 
 // The engine runs, and the lights burn when it is dark.
-void SeatDriver::mind_switches(const SeatDrive& drive, ControlIntent& intent)
+static void mind_switches(const SeatDrive& drive, ControlIntent& intent)
 {
-    constexpr u32 again = 2000; // an engine takes a while to start
     constexpr float dusk = .35f, day = .2f; // of the darkness
-    if (Device.dwTimeGlobal - m_pressed_at < again)
-        return;
-    u32 pressed = drive.engine_runs ? 0 : ControlIntent::Engine;
+    if (!drive.engine_runs)
+        intent.pressed |= ControlIntent::Engine;
     const float darkness = DaAi::Sense::darkness();
     if (drive.lights > 0.f && (drive.lights_burn ? darkness < day : darkness > dusk))
-        pressed |= ControlIntent::Lights;
-    if (!pressed)
-        return;
-    intent.pressed |= pressed;
-    m_pressed_at = Device.dwTimeGlobal;
+        intent.pressed |= ControlIntent::Lights;
 }
 
 void SeatDriver::drive(const Seat& seat, ControlIntent& intent)
@@ -189,7 +183,7 @@ void SeatDriver::drive(const Seat& seat, ControlIntent& intent)
     if (!m_route || m_driven != &seat.object())
     {
         m_driven = &seat.object();
-        m_route = xr_make_unique<CDriveRoute>(*m_driven, &m_body.movement().restrictions(), *now.vehicle);
+        m_route = xr_make_unique<CDriveRoute>(*m_driven, &m_body.movement().restrictions(), now.vehicle);
     }
 
     float fastest = m_fastest;

@@ -105,6 +105,17 @@ target_sources(xrGame PRIVATE
     seats/SeatScript.h
     triggers/LevelTriggers.cpp
     triggers/LevelTriggers.h
+    vehicles/Chassis.cpp
+    vehicles/Chassis.h
+    vehicles/ChassisDef.cpp
+    vehicles/ChassisDef.h
+    vehicles/ChassisMover.h
+    vehicles/DriveTrain.cpp
+    vehicles/DriveTrain.h
+    vehicles/EngineSound.cpp
+    vehicles/EngineSound.h
+    vehicles/WheelMover.cpp
+    vehicles/WheelMover.h
     triggers/TriggerWorld.cpp
     triggers/TriggerWorld.h
     actor_input_handler.cpp
@@ -314,7 +325,6 @@ target_sources(xrGame PRIVATE
     car_memory.cpp
     car_memory.h
     CarScript.cpp
-    CarSound.cpp
     CarWeapon.cpp
     CarWeapon.h
     CarWheels.cpp

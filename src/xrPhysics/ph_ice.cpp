@@ -15,6 +15,8 @@ namespace
 constexpr float ice_contact_depth = 0.25f;
 } // namespace
 
+bool ph_water_bears() { return da_ice_material() != u16(GAMEMTL_NONE_IDX) && da_ice_season(); }
+
 u16 ph_contact_material(u16 material, const float* pos, float depth)
 {
     const SGameMtl* m = GMLib.GetMaterialByIdx(material);

@@ -93,6 +93,8 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
             }
         }
         SpawnInitPhysics(D);
+        if (ObjectParts* const parts = obj->parts(); parts && obj->PPhysicsShell())
+            parts->body_made(*obj->PPhysicsShell());
         RestoreNetState(po);
         if (obj->PPhysicsShell() && obj->PPhysicsShell()->isFullActive())
             obj->PPhysicsShell()->GetGlobalTransformDynamic(&obj->XFORM());

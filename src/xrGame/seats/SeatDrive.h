@@ -2,17 +2,12 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "xrCore/xrCore.h"
+#include "xrNav/Vehicle.h"
 
-namespace Nav
-{
-struct Vehicle;
-}
-
-// What a driver knows in a frame of the object he drives. Its class tells him (SeatHost::drive_of).
+// What a driver knows in a frame of the object he drives. Its host tells him (SeatHost::drive_of).
 struct SeatDrive
 {
-    const Nav::Vehicle* vehicle{}; // lives as long as the object
+    Nav::Vehicle vehicle;
     Fvector position{}; // on the ground under the middle of the rear axle
     Fvector ahead{0.f, 0.f, 1.f};
     float speed{}; // along it, metres a second, less than zero backwards

@@ -7,6 +7,7 @@
 #include "parts/artefact_parts.h"
 #include "parts/fragile_part.h"
 #include "seats/Seat.h"
+#include "vehicles/Chassis.h"
 
 namespace
 {
@@ -18,6 +19,7 @@ constexpr const ObjectPartKind* named_parts[] = {
     &object_part_kind<Parts::Leaping>,
     &object_part_kind<Parts::Fragile>,
     &object_part_kind<Parts::Seats>,
+    &object_part_kind<Parts::Chassis>,
 };
 } // namespace
 

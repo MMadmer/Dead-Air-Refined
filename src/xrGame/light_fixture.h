@@ -46,6 +46,7 @@ public:
     // Over the colour or the track, for what flickers.
     void set_tint(const Fcolor& tint);
     void set_range(float range);
+    float range() const { return m_range; }
     void set_ambient_range(float range);
     // The ambient light stands for the light the walls throw back: it burns from the third lighting quality on, and the
     // main light keeps `main_share` of the colour while it does.

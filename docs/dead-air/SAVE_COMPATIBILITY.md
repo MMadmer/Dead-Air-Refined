@@ -157,7 +157,7 @@ meanwhile a save asks the state itself, afterwards the record waits for the obje
 
 | `c` | Component | Version | Bytes |
 | ---: | --- | ---: | --- |
-| 1 | Vehicle | 1 | `f32` fuel, litres in the tank. Without a record the tank is full. |
+| 1 | Vehicle | 1 | `f32` fuel, litres in the tank, of a car or of any object with a chassis that has an engine. Without a record the tank is full. |
 | 2 | Shown bones | 1 | 3 x `u64`: which of the bones 64-255 the model shows; the first 64 are in the base game's record. Only an object whose skeleton is longer than 64 bones has one; without it such a bone is shown as its nearest parent among the first 64 is. |
 | 3 | Seats | 1 | `u16` count, then as many pairs of `u16` seat and `u16` id of who sits in it, or sat in it as he left the level and has not been back since. Every object with seats has one; nobody sits: a count of 0. The base game's record of the player names the car he is in; which seat of it is his, this record says, and without it he is in the first one, the driver's before the others. |
 

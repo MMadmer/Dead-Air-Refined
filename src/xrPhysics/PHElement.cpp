@@ -162,6 +162,14 @@ xr_vector<Solver::Part> CPHElement::parts() const
     return parts;
 }
 
+xr_vector<Solver::Part> CPHElement::body_parts() const
+{
+    xr_vector<Solver::Part> forms = parts();
+    for (const Carried& carried : m_carried)
+        forms.push_back(carried.guard);
+    return forms;
+}
+
 // ---- What the solver is told when something of the element changes
 
 template <typename Change>
@@ -178,7 +186,12 @@ void CPHElement::change_body(Change change)
 
 void CPHElement::form_changed()
 {
-    change_body([this](Solver::World& world) { world.reshape(m_body, parts(), m_mass); });
+    m_whole_mass = m_mass;
+    for (const Carried& carried : m_carried)
+        m_whole_mass.add(carried.element->m_mass.seen_from(carried.place));
+    change_body([this](Solver::World& world) { world.reshape(m_body, body_parts(), m_whole_mass); });
+    if (m_carrier)
+        m_carrier->form_changed();
 }
 
 void CPHElement::rules_changed()
@@ -200,6 +213,8 @@ void CPHElement::classes_changed()
 
 Solver::Motion CPHElement::motion() const
 {
+    if (m_carrier)
+        return Solver::Motion::led;
     if (m_flags.test(flFixed))
         return Solver::Motion::still;
     return m_flags.test(flAnimated | flLed) ? Solver::Motion::led : Solver::Motion::free;
@@ -209,6 +224,7 @@ SPHContactRules CPHElement::body_rules() const
 {
     SPHContactRules rules = m_contacts.rules;
     rules.whole = m_shell;
+    rules.ghost |= !!m_carrier;
     // What breaks looks at the points its body is held at.
     rules.heard = !m_contacts.listeners.empty() || m_contacts.level_listener || m_fractures_holder;
     return rules;
@@ -315,7 +331,7 @@ Fvector CPHElement::mass_Center() const
     if (simulated())
         return solver().middle(m_body);
     Fvector center;
-    m_kept.place.transform_tiny(center, m_mass.center);
+    m_kept.place.transform_tiny(center, m_whole_mass.center);
     return center;
 }
 
@@ -327,6 +343,8 @@ void CPHElement::Enable()
 {
     if (!isActive())
         return;
+    if (m_carrier)
+        return m_carrier->Enable();
     m_shell->EnableObject();
     if (simulated() && !awake())
         solver().wake(m_body);
@@ -437,7 +455,7 @@ void CPHElement::UpdateInterpolation()
 void CPHElement::from_mass_center(Fmatrix& form) const
 {
     Fvector center;
-    form.transform_dir(center, m_mass.center);
+    form.transform_dir(center, m_whole_mass.center);
     form.c.sub(center);
 }
 
@@ -502,7 +520,7 @@ bool CPHElement::AnimToVel(float dt, float l_limit, float a_limit)
     dt = std::max(dt, EPS_S);
 
     Fvector goal_center;
-    goal.transform_tiny(goal_center, m_mass.center);
+    goal.transform_tiny(goal_center, m_whole_mass.center);
     Fvector velocity, turning;
     linear_diff(velocity, goal_center, mass_Center(), dt);
     angular_diff(turning, diff, dt);
@@ -651,6 +669,35 @@ void CPHElement::Lead(const Fmatrix& place)
         solver().lead(m_body, place);
 }
 
+void CPHElement::carry(CPHElement& wheel, const Fmatrix& place, const Solver::Part& guard)
+{
+    VERIFY(simulated() && wheel.simulated() && !m_carrier && !wheel.m_carrier);
+    m_carried.push_back({&wheel, place, guard});
+    wheel.m_carrier = this;
+    wheel.carrier_changed();
+}
+
+void CPHElement::let_go(CPHElement& wheel)
+{
+    VERIFY(wheel.m_carrier == this);
+    std::erase_if(m_carried, [&wheel](const Carried& carried) { return carried.element == &wheel; });
+    wheel.m_carrier = nullptr;
+    form_changed();
+    FillInterpolation();
+    wheel.carrier_changed();
+}
+
+void CPHElement::carrier_changed()
+{
+    motion_changed();
+    rules_changed();
+    if (!m_carrier)
+        return;
+    m_carrier->form_changed();
+    // The center of mass is another one, and the poses are of it.
+    m_carrier->FillInterpolation();
+}
+
 void CPHElement::set_ApplyByGravity(bool flag)
 {
     if (!isActive() || isFixed())
@@ -663,10 +710,10 @@ void CPHElement::set_ApplyByGravity(bool flag)
 void CPHElement::set_load(Fvector force, Fvector torque)
 {
     VERIFY(_valid(force) && _valid(torque));
-    put_in_range(force, m_air.linear_limit / fixed_step * m_mass.amount);
+    put_in_range(force, m_air.linear_limit / fixed_step * m_whole_mass.amount);
     const Fmatrix place = stands_at();
     const Fvector own_torque{torque.dotproduct(place.i), torque.dotproduct(place.j), torque.dotproduct(place.k)};
-    const float turn = m_mass.turned_by(own_torque).magnitude();
+    const float turn = m_whole_mass.turned_by(own_torque).magnitude();
     const float most_turn = m_air.angular_limit / fixed_step;
     if (turn > most_turn)
         torque.mul(most_turn / turn);
@@ -697,6 +744,8 @@ void CPHElement::setForce(const Fvector& force)
     if (!isActive() || isFixed())
         return;
     m_shell->EnableObject();
+    if (m_carrier)
+        return add_load({}, force);
     Fvector torque{};
     getTorque(torque);
     set_load(force, torque);
@@ -707,6 +756,8 @@ void CPHElement::setTorque(const Fvector& torque)
     if (!isActive() || isFixed())
         return;
     m_shell->EnableObject();
+    if (m_carrier)
+        return add_load({}, {}, torque);
     Fvector force{};
     getForce(force);
     set_load(force, torque);
@@ -718,23 +769,29 @@ void CPHElement::applyForce(float x, float y, float z)
     if (!isActive() || isFixed())
         return;
     m_shell->EnableObject();
-    Fvector force{}, torque{};
-    getForce(force);
-    getTorque(torque);
-    set_load(force.add({x, y, z}), torque);
+    add_load({}, {x, y, z});
 }
 
 void CPHElement::applyImpulse(const Fvector& dir, float val) { applyForce(dir, val / fixed_step); }
 
 void CPHElement::applyGravityAccel(const Fvector& accel) { applyForce(accel, m_mass.amount); }
 
-void CPHElement::apply_impulse(const Fvector& arm, const Fvector& dir, float val)
+void CPHElement::add_load(const Fvector& arm, const Fvector& added, const Fvector& turning)
 {
+    if (m_carrier)
+    {
+        const Fvector whole_arm = Fvector().add(arm, mass_Center()).sub(m_carrier->mass_Center());
+        return m_carrier->add_load(whole_arm, added, turning);
+    }
     Fvector force{}, torque{};
     getForce(force);
     getTorque(torque);
-    const Fvector added = Fvector().mul(dir, val / fixed_step);
-    set_load(force.add(added), torque.add(Fvector().crossproduct(arm, added)));
+    set_load(force.add(added), torque.add(turning).add(Fvector().crossproduct(arm, added)));
+}
+
+void CPHElement::apply_impulse(const Fvector& arm, const Fvector& dir, float val)
+{
+    add_load(arm, Fvector().mul(dir, val / fixed_step));
 }
 
 void CPHElement::applyImpulseVsMC(const Fvector& pos, const Fvector& dir, float val)
@@ -762,13 +819,13 @@ void CPHElement::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float
     // From the center of mass; what hits no bone the body knows hits the center itself.
     Fvector body_pos{};
     if (id == m_SelfID)
-        body_pos.sub(pos, m_mass.center);
+        body_pos.sub(pos, m_whole_mass.center);
     else if (IKinematics* K = id != BI_NONE ? m_shell->PKinematics() : nullptr)
     {
         const Fmatrix bone_in_own =
             Fmatrix().mul_43(Fmatrix().invert(K->LL_GetTransform(m_SelfID)), K->LL_GetTransform(id));
         bone_in_own.transform_tiny(body_pos, pos);
-        body_pos.sub(m_mass.center);
+        body_pos.sub(m_whole_mass.center);
     }
 
 #ifdef DEBUG
@@ -796,13 +853,15 @@ void CPHElement::applyImpact(const SPHImpact& I)
     const float val = I.force.magnitude();
     if (fis_zero(val) || !ShapeByBoneID(I.geom))
         return;
-    applyImpulseTrace(Fvector().add(I.point, m_mass.center), Fvector().mul(I.force, 1.f / val), val, I.geom);
+    applyImpulseTrace(Fvector().add(I.point, m_whole_mass.center), Fvector().mul(I.force, 1.f / val), val, I.geom);
 }
 
 // ---- Velocities
 
 void CPHElement::set_velocities(const Fvector& velocity, const Fvector& turning)
 {
+    if (m_carrier)
+        return;
     if (simulated() && !m_flags.test(flAnimated))
         solver().set_velocity(m_body, velocity, turning);
     else
@@ -1033,10 +1092,10 @@ void CPHElement::RunSimulation()
         return;
     }
     VERIFY2(m_shapes.empty() || m_mass.amount > 0.f, "Element has bad mass");
-    const xr_vector<Solver::Part> forms = parts();
+    const xr_vector<Solver::Part> forms = body_parts();
     Solver::BodyDesc desc;
     desc.parts = forms;
-    desc.mass = m_mass;
+    desc.mass = m_whole_mass;
     desc.place = m_kept.place;
     desc.motion = motion();
     desc.classes = m_shell->collide_classes().bits;

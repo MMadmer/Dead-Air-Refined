@@ -161,6 +161,7 @@ void CWeaponStatMgun::SetParam(int id, Fvector2 val)
 
 void CWeaponStatMgun::seat_taken(Seat& seat)
 {
+    SeatHost::seat_taken(seat);
     if (seat.def().role != SeatRole::Gunner)
         return;
     m_pPhysicsShell->EnabledCallbacks(FALSE);
@@ -172,6 +173,7 @@ void CWeaponStatMgun::seat_taken(Seat& seat)
 
 void CWeaponStatMgun::seat_left(Seat& seat, CEntityAlive& who)
 {
+    SeatHost::seat_left(seat, who);
     if (seat.def().role != SeatRole::Gunner)
         return;
     FireEnd();
