@@ -49,6 +49,8 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         Msg("! %s: the shader container does not read: %s", file_name, error.c_str());
         return E_FAIL;
     }
+    // Its constant table holds what the code reads.
+    gvk::shader::MarkReadMembers(view.spirv, view.spirvWords, view.reflection);
     const gvk::shader::Reflection& reflection = view.reflection;
 
     HRESULT _result = E_FAIL;

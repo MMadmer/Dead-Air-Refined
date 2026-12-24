@@ -16,8 +16,9 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
 {
     for (const gs::Member& member : buffer.members)
     {
-        // The members of a structure follow it; the engine's buffers hold none (a structure is refused below).
-        if (member.parent >= 0)
+        // What no code reads has no place in the table. The members of a structure follow it; the engine's buffers hold
+        // none (a structure is refused below).
+        if (!member.read || member.parent >= 0)
             continue;
 
         // Name

@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
+#include "Layers/Vulkan/Shader/gvk_shader.h"
 
 #include "check.h"
 
@@ -781,6 +782,61 @@ TEST(render, a_stage_reads_what_its_slot_was_given_last)
         flush();
         CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
     }
+}
+
+TEST(render, a_shader_reads_the_constants_its_code_names)
+{
+    namespace gs = gvk::shader;
+    // The ids of a module with two constant buffers, `10` of four members and `11` of two.
+    constexpr u32 kFloat = 1, kZero = 2, kTwo = 3, kDynamic = 4, kFirst = 10, kSecond = 11, kBound = 32;
+    constexpr u32 kDecorate = 71, kConstant = 43, kFunction = 54, kAccessChain = 65, kCopyObject = 83;
+    struct Module
+    {
+        std::vector<u32> words{0x07230203, 0x00010600, 0, kBound, 0};
+        void add(u32 op, std::initializer_list<u32> operands)
+        {
+            words.push_back(u32(operands.size() + 1) << 16 | op);
+            words.insert(words.end(), operands);
+        }
+    };
+    const auto read = [&](auto body) {
+        Module module;
+        gs::Reflection reflection;
+        for (const auto& [variable, members] : {std::pair{kFirst, 4u}, std::pair{kSecond, 2u}})
+        {
+            module.add(kDecorate, {variable, 33, 1000});
+            gs::Resource& resource = reflection.resources.emplace_back();
+            resource.count = 1;
+            resource.bindingWord = u32(module.words.size() - 1);
+            gs::ConstantBuffer& buffer = reflection.cbuffers.emplace_back();
+            buffer.resource = u32(reflection.resources.size() - 1);
+            buffer.members.resize(members);
+        }
+        module.add(kConstant, {kFloat, kZero, 0});
+        module.add(kConstant, {kFloat, kTwo, 2});
+        module.add(kFunction, {kFloat, 20, 0, 21});
+        body(module);
+        gs::MarkReadMembers(module.words.data(), module.words.size(), reflection);
+        u32 bits = 0, bit = 0;
+        for (const gs::ConstantBuffer& buffer : reflection.cbuffers)
+        {
+            for (const gs::Member& member : buffer.members)
+                bits |= u32(member.read) << bit++;
+        }
+        return bits;
+    };
+
+    CHECK(read([](Module&) {}) == 0, "nothing is read");
+    CHECK(read([](Module& m) { m.add(kAccessChain, {kFloat, 22, kFirst, kTwo}); }) == 0b000100, "one member");
+    CHECK(read([](Module& m) {
+        m.add(kAccessChain, {kFloat, 22, kFirst, kZero, kDynamic});
+        m.add(kAccessChain, {kFloat, 23, kSecond, kZero});
+    }) == 0b010001, "an element of an array, and a member of the other buffer");
+    CHECK(read([](Module& m) { m.add(kAccessChain, {kFloat, 22, kFirst, kDynamic}); }) == 0b001111,
+        "a member nobody can tell");
+    CHECK(read([](Module& m) { m.add(kAccessChain, {kFloat, 22, kSecond, kTwo}); }) == 0b110000, "a member that is not there");
+    CHECK(read([](Module& m) { m.add(kCopyObject, {kFloat, 22, kSecond}); }) == 0b110000, "the buffer goes elsewhere");
+    CHECK(read([](Module& m) { m.words.push_back(9u << 16 | kAccessChain); }) == 0b111111, "a module that breaks off");
 }
 
 TEST(render, two_descriptions_of_a_state_share_no_words)

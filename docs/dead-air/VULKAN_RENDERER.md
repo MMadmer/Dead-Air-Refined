@@ -164,6 +164,9 @@ renderers are removed. The documents of its features are in `render-features/`.
   from a missed change). `set_c("name", ...)` looks nothing up by text: the literal is a number (`ConstantName`) in the
   compiled program and the table of a pass has a hash of its names, made while its shaders load (`ConstantNames`). A name
   known only at run time is made with `ConstantName::of`, while loading and never in a frame.
+  The table of a pass holds the constants its code reads and no others: the headers a shader includes declare dozens, the
+  module says which of them any instruction names (`MarkReadMembers`), and the setups of the rest (time, weather, fog,
+  matrices) never run for it. A constant that is declared and not read is as missing as one that is not declared.
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
   merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred
