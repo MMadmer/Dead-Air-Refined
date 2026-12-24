@@ -6,6 +6,7 @@
 #include "cover_point.h"
 
 #include <algorithm>
+#include <iterator>
 #include <ranges>
 
 void CCoverTree::reset(const Fbox& box, float min_cell_size)
@@ -50,34 +51,57 @@ std::span<CCoverTree::Cover> CCoverTree::covers_of(u32 leaf)
 
 void CCoverTree::change(std::span<CCoverPoint* const> removed, std::span<CCoverPoint* const> added)
 {
+    u32 lowest = u32(-1), highest = 0;
+    const auto touch = [&](const u32 leaf) {
+        lowest = std::min(lowest, leaf);
+        highest = std::max(highest, leaf);
+    };
     for (const CCoverPoint* point : removed)
     {
-        const std::span<Cover> covers = covers_of(leaf_of(point->position()));
+        const u32 leaf = leaf_of(point->position());
+        const std::span<Cover> covers = covers_of(leaf);
         if (const auto it = std::ranges::find(covers, point, &Cover::point); it != covers.end())
+        {
             it->point = nullptr;
+            touch(leaf);
+        }
     }
-    if (!removed.empty())
-        std::erase_if(m_covers, [](const Cover& cover) { return !cover.point; });
-
-    if (!added.empty())
+    xr_vector<Cover> fresh;
+    fresh.reserve(added.size());
+    for (CCoverPoint* point : added | std::views::reverse)
     {
-        xr_vector<Cover> fresh;
-        fresh.reserve(added.size());
-        for (CCoverPoint* point : added | std::views::reverse)
-            fresh.push_back({point->position(), leaf_of(point->position()), point});
-        std::ranges::stable_sort(fresh, {}, &Cover::leaf);
-        xr_vector<Cover> all(fresh.size() + m_covers.size());
-        // Stable as well: of one leaf the fresh ones come first.
-        std::ranges::merge(fresh, m_covers, all.begin(), {}, &Cover::leaf, &Cover::leaf);
-        m_covers = std::move(all);
+        fresh.push_back({point->position(), leaf_of(point->position()), point});
+        touch(fresh.back().leaf);
     }
+    if (lowest > highest)
+        return;
+    std::ranges::stable_sort(fresh, {}, &Cover::leaf);
+
+    // The covers stand in another order only from the first leaf touched to the last; those behind them move as they are.
+    const auto begin = std::ranges::lower_bound(m_covers, lowest, {}, &Cover::leaf);
+    const auto end = std::ranges::upper_bound(begin, m_covers.end(), highest, {}, &Cover::leaf);
+    const size_t first = size_t(begin - m_covers.begin()), count = size_t(end - begin);
+    xr_vector<Cover> touched;
+    touched.reserve(fresh.size() + count);
+    // Stable as well: of one leaf the fresh ones come first.
+    std::ranges::merge(fresh, std::ranges::subrange(begin, end) | std::views::filter([](const Cover& cover) { return cover.point != nullptr; }),
+        std::back_inserter(touched), {}, &Cover::leaf, &Cover::leaf);
+    if (touched.size() > count)
+        m_covers.insert(end, touched.size() - count, Cover{});
+    else
+        m_covers.erase(end - ptrdiff_t(count - touched.size()), end);
+    std::ranges::copy(touched, m_covers.begin() + ptrdiff_t(first));
 
     const int leaves = 2 * (m_depth - m_cell_depth);
-    u32 next = 0;
-    for (u32 i = 0; i < m_covers.size(); ++i)
-        for (const u32 cell = m_covers[i].leaf >> leaves; next <= cell; ++next)
-            m_cells[next] = i;
-    std::fill(m_cells.begin() + next, m_cells.end(), u32(m_covers.size()));
+    u32 cell = (lowest >> leaves) + 1;
+    for (size_t i = 0; i < touched.size(); ++i)
+        for (const u32 its_cell = touched[i].leaf >> leaves; cell <= its_cell; ++cell)
+            m_cells[cell] = u32(first + i);
+    for (; cell <= highest >> leaves; ++cell)
+        m_cells[cell] = u32(first + touched.size());
+    if (touched.size() != count)
+        for (; cell < m_cells.size(); ++cell)
+            m_cells[cell] += u32(touched.size() - count);
 }
 
 CCoverPoint* CCoverTree::cover_of_vertex(const Fvector& vertex_position, u32 vertex_id)

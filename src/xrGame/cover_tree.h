@@ -50,7 +50,8 @@ private:
 public:
     void reset(const Fbox& box, float min_cell_size);
     void clear();
-    // Takes covers out and puts new ones in, as if one after another.
+    // Takes covers out and puts new ones in, as if one after another. A few near each other cost little, however many
+    // there are.
     void change(std::span<CCoverPoint* const> removed, std::span<CCoverPoint* const> added);
 
     const xr_vector<Cover>& all() const { return m_covers; }

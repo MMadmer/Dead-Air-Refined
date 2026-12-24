@@ -355,8 +355,10 @@ TEST(nav, covers_stand_in_the_order_of_a_quadtree)
         return added;
     };
     tree.change({}, add(6000));
+    // Many and few of them, more and fewer than there were.
+    constexpr std::pair<u32, u32> changes[]{{700, 500}, {0, 1}, {1, 0}, {1, 1}, {0, 0}, {3, 40}, {40, 3}};
     u32 wrong = 0, found = 0;
-    for (int round = 0; round < 8; ++round)
+    for (u32 round = 0; round < 15; ++round)
     {
         xr_vector<CCoverPoint*> expected;
         quadtree.all(expected);
@@ -371,15 +373,16 @@ TEST(nav, covers_stand_in_the_order_of_a_quadtree)
             wrong += met != expected;
             found += u32(met.size());
         }
+        const auto [taken, put] = changes[round % std::size(changes)];
         xr_vector<CCoverPoint*> removed;
-        for (u32 i = 0; i < 700; ++i)
+        for (u32 i = 0; i < taken; ++i)
         {
             const u32 index = random.below(u32(held.size()));
             quadtree.remove(held[index]);
             removed.push_back(held[index]);
             held.erase(held.begin() + index);
         }
-        tree.change(removed, add(500));
+        tree.change(removed, add(put));
     }
     CHECK(!wrong && found > 10000, "%u wrong, %u found", wrong, found);
     const CCoverPoint& some = *held[held.size() / 2];
@@ -1065,6 +1068,17 @@ TEST(nav_bench, lookups_paths_and_covers)
         time("covers within 20 m", spots.size(), [&] {
             for (const Fvector& at : spots)
                 covers.covers().nearest(at, 20.f, [&](const CCoverTree::Cover&) { ++sink; });
+        });
+        CCoverTree tree = covers.covers();
+        constexpr size_t put = 1000;
+        time("a cover put in, taken out", put, [&] {
+            for (size_t i = 0; i < put; ++i)
+            {
+                CCoverPoint point(spots[i], ids[i]);
+                CCoverPoint* const one = &point;
+                tree.change({}, {&one, 1});
+                tree.change({&one, 1}, {});
+            }
         });
         CHECK(sink != 1);
     }
