@@ -368,12 +368,7 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         {
             pV->CalculateBones(TRUE);
             if (o.phase == CRender::PHASE_NORMAL && !(part.flags & ScenePart::Hands))
-            {
-                Fvector centre;
-                part.xform.transform_tiny(centre, pV->vis.sphere.P);
-                const float distance = Device.vCameraPosition.distance_to(centre) - pV->vis.sphere.R;
-                pV->show(part.xform, 0.5f * float(Device.dwHeight) * Device.mProject._22 / std::max(distance, VIEWPORT_NEAR));
-            }
+                pV->shown_frame = Device.dwFrame;
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]
