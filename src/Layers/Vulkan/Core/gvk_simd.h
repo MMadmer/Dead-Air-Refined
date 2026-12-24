@@ -89,30 +89,15 @@ struct Float4
 // Sixteen floats, row-major, without alignment: the layout of the engine's Fmatrix.
 struct Float4x4
 {
-    union
-    {
-        struct
-        {
-            float _11, _12, _13, _14;
-            float _21, _22, _23, _24;
-            float _31, _32, _33, _34;
-            float _41, _42, _43, _44;
-        };
-        float m[4][4];
-    };
+    float m[4][4];
 
     Float4x4() = default;
     constexpr Float4x4(float m00, float m01, float m02, float m03, float m10, float m11, float m12, float m13, float m20,
         float m21, float m22, float m23, float m30, float m31, float m32, float m33) noexcept
-        : _11(m00), _12(m01), _13(m02), _14(m03), _21(m10), _22(m11), _23(m12), _24(m13), _31(m20), _32(m21),
-          _33(m22), _34(m23), _41(m30), _42(m31), _43(m32), _44(m33)
+        : m{{m00, m01, m02, m03}, {m10, m11, m12, m13}, {m20, m21, m22, m23}, {m30, m31, m32, m33}}
     {
     }
-    explicit Float4x4(const float* p) noexcept
-        : _11(p[0]), _12(p[1]), _13(p[2]), _14(p[3]), _21(p[4]), _22(p[5]), _23(p[6]), _24(p[7]), _31(p[8]),
-          _32(p[9]), _33(p[10]), _34(p[11]), _41(p[12]), _42(p[13]), _43(p[14]), _44(p[15])
-    {
-    }
+    explicit Float4x4(const float* p) noexcept { std::memcpy(m, p, sizeof(m)); }
 
     float operator()(size_t row, size_t column) const noexcept { return m[row][column]; }
     float& operator()(size_t row, size_t column) noexcept { return m[row][column]; }
@@ -195,10 +180,10 @@ inline Vec4 GVK_SIMD_CALL LoadFloat4(const Float4* p) noexcept { return _mm_load
 inline Mat4 GVK_SIMD_CALL LoadFloat4x4(const Float4x4* p) noexcept
 {
     Mat4 m;
-    m.r[0] = _mm_loadu_ps(&p->_11);
-    m.r[1] = _mm_loadu_ps(&p->_21);
-    m.r[2] = _mm_loadu_ps(&p->_31);
-    m.r[3] = _mm_loadu_ps(&p->_41);
+    m.r[0] = _mm_loadu_ps(p->m[0]);
+    m.r[1] = _mm_loadu_ps(p->m[1]);
+    m.r[2] = _mm_loadu_ps(p->m[2]);
+    m.r[3] = _mm_loadu_ps(p->m[3]);
     return m;
 }
 
@@ -212,10 +197,10 @@ inline void GVK_SIMD_CALL StoreFloat4(Float4* p, Vec4Arg v) noexcept { _mm_store
 
 inline void GVK_SIMD_CALL StoreFloat4x4(Float4x4* p, Mat4Arg m) noexcept
 {
-    _mm_storeu_ps(&p->_11, m.r[0]);
-    _mm_storeu_ps(&p->_21, m.r[1]);
-    _mm_storeu_ps(&p->_31, m.r[2]);
-    _mm_storeu_ps(&p->_41, m.r[3]);
+    _mm_storeu_ps(p->m[0], m.r[0]);
+    _mm_storeu_ps(p->m[1], m.r[1]);
+    _mm_storeu_ps(p->m[2], m.r[2]);
+    _mm_storeu_ps(p->m[3], m.r[3]);
 }
 
 // Components.

@@ -14,55 +14,39 @@ public:
     using Tvector = _vector2<T>;
 
 public:
-    union
-    {
-        struct
-        {
-            T x1, y1, x2, y2;
-        };
-        struct
-        {
-            T left, top, right, bottom;
-        };
-
-        struct
-        {
-            Tvector lt;
-            Tvector rb;
-        };
-        T m[4];
-    };
+    Tvector lt;
+    Tvector rb;
 
     IC SelfRef set(const T _x1, const T _y1, const T _x2, const T _y2)
     {
-        x1 = _x1;
-        y1 = _y1;
-        x2 = _x2;
-        y2 = _y2;
+        lt.x = _x1;
+        lt.y = _y1;
+        rb.x = _x2;
+        rb.y = _y2;
         return *this;
     };
     IC SelfRef set(const Tvector& mn, const Tvector& mx)
     {
-        x1 = mn.x;
-        y1 = mn.y;
-        x2 = mx.x;
-        y2 = mx.y;
+        lt.x = mn.x;
+        lt.y = mn.y;
+        rb.x = mx.x;
+        rb.y = mx.y;
         return *this;
     };
     IC SelfRef set(const Self& r)
     {
-        x1 = r.x1;
-        y1 = r.y1;
-        x2 = r.x2;
-        y2 = r.y2;
+        lt.x = r.lt.x;
+        lt.y = r.lt.y;
+        rb.x = r.rb.x;
+        rb.y = r.rb.y;
         return *this;
     };
     IC SelfRef set_zero()
     {
-        x1 = T(0);
-        y1 = T(0);
-        x2 = T(0);
-        y2 = T(0);
+        lt.x = T(0);
+        lt.y = T(0);
+        rb.x = T(0);
+        rb.y = T(0);
         return *this;
     };
 
@@ -74,81 +58,81 @@ public:
         rb.y = type_min<T>;
         return *this;
     };
-    IC bool valide() { return lt.x1 < rb.x && lt.y < rb.y; }
+    IC bool valide() { return lt.x < rb.x && lt.y < rb.y; }
     IC SelfRef set_empty() { return invalidate(); }
     IC bool is_empty() { return !valide(); }
     IC SelfRef add(T x, T y)
     {
-        x1 += x;
-        y1 += y;
-        x2 += x;
-        y2 += y;
+        lt.x += x;
+        lt.y += y;
+        rb.x += x;
+        rb.y += y;
         return *this;
     };
     IC SelfRef sub(T x, T y)
     {
-        x1 -= x;
-        y1 -= y;
-        x2 -= x;
-        y2 -= y;
+        lt.x -= x;
+        lt.y -= y;
+        rb.x -= x;
+        rb.y -= y;
         return *this;
     };
     IC SelfRef mul(T x, T y)
     {
-        x1 *= x;
-        y1 *= y;
-        x2 *= x;
-        y2 *= y;
+        lt.x *= x;
+        lt.y *= y;
+        rb.x *= x;
+        rb.y *= y;
         return *this;
     };
     IC SelfRef div(T x, T y)
     {
-        x1 /= x;
-        y1 /= y;
-        x2 /= x;
-        y2 /= y;
+        lt.x /= x;
+        lt.y /= y;
+        rb.x /= x;
+        rb.y /= y;
         return *this;
     };
 
     IC SelfRef add(const Self& r, T x, T y)
     {
-        x1 = r.x1 + x;
-        y1 = r.y1 + y;
-        x2 = r.x2 + x;
-        y2 = r.y2 + y;
+        lt.x = r.lt.x + x;
+        lt.y = r.lt.y + y;
+        rb.x = r.rb.x + x;
+        rb.y = r.rb.y + y;
         return *this;
     };
     IC SelfRef sub(const Self& r, T x, T y)
     {
-        x1 = r.x1 - x;
-        y1 = r.y1 - y;
-        x2 = r.x2 - x;
-        y2 = r.y2 - y;
+        lt.x = r.lt.x - x;
+        lt.y = r.lt.y - y;
+        rb.x = r.rb.x - x;
+        rb.y = r.rb.y - y;
         return *this;
     };
     IC SelfRef mul(const Self& r, T x, T y)
     {
-        x1 = r.x1 * x;
-        y1 = r.y1 * y;
-        x2 = r.x2 * x;
-        y2 = r.y2 * y;
+        lt.x = r.lt.x * x;
+        lt.y = r.lt.y * y;
+        rb.x = r.rb.x * x;
+        rb.y = r.rb.y * y;
         return *this;
     };
     IC SelfRef div(const Self& r, T x, T y)
     {
-        x1 = r.x1 / x;
-        y1 = r.y1 / y;
-        x2 = r.x2 / x;
-        y2 = r.y2 / y;
+        lt.x = r.lt.x / x;
+        lt.y = r.lt.y / y;
+        rb.x = r.rb.x / x;
+        rb.y = r.rb.y / y;
         return *this;
     };
 
-    IC BOOL in(T x, T y) const { return (x >= x1) && (x <= x2) && (y >= y1) && (y <= y2); };
-    IC BOOL in(Tvector& p) const { return (p.x >= x1) && (p.x <= x2) && (p.y >= y1) && (p.y <= y2); };
-    IC BOOL cmp(_rect<int>& r) { return x1 == r.x1 && y1 == r.y1 && x2 == r.x2 && y2 == r.y2; };
+    IC BOOL in(T x, T y) const { return (x >= lt.x) && (x <= rb.x) && (y >= lt.y) && (y <= rb.y); };
+    IC BOOL in(Tvector& p) const { return (p.x >= lt.x) && (p.x <= rb.x) && (p.y >= lt.y) && (p.y <= rb.y); };
+    IC BOOL cmp(_rect<int>& r) { return lt.x == r.lt.x && lt.y == r.lt.y && rb.x == r.rb.x && rb.y == r.rb.y; };
     IC BOOL cmp(_rect<float>& r)
     {
-        return fsimilar(x1, r.x1) && fsimilar(y1, r.y1) && fsimilar(x2, r.x2) && fsimilar(y2, r.y2);
+        return fsimilar(lt.x, r.lt.x) && fsimilar(lt.y, r.lt.y) && fsimilar(rb.x, r.rb.x) && fsimilar(rb.y, r.rb.y);
     };
 
     IC void getcenter(Tvector& center) const
@@ -178,7 +162,7 @@ public:
 
     IC BOOL intersected(SelfCRef b1, SelfCRef b2) const
     {
-        return !(b1.x1 > b2.x2 || b1.x2 < b2.x1 || b1.y1 > b2.y2 || b1.y2 < b2.y1);
+        return !(b1.lt.x > b2.rb.x || b1.rb.x < b2.lt.x || b1.lt.y > b2.rb.y || b1.rb.y < b2.lt.y);
     }
     IC BOOL intersected(SelfCRef b) const { return intersected(*this, b); }
     IC BOOL intersection(SelfCRef b1, SelfCRef b2)
@@ -186,10 +170,10 @@ public:
         if (!intersected(b1, b2))
             return (false);
 
-        x1 = std::max(b1.x1, b2.x1);
-        y1 = std::max(b1.y1, b2.y1);
-        x2 = std::min(b1.x2, b2.x2);
-        y2 = std::min(b1.y2, b2.y2);
+        lt.x = std::max(b1.lt.x, b2.lt.x);
+        lt.y = std::max(b1.lt.y, b2.lt.y);
+        rb.x = std::min(b1.rb.x, b2.rb.x);
+        rb.y = std::min(b1.rb.y, b2.rb.y);
         return (true);
     }
 };

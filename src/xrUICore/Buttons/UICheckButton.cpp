@@ -28,8 +28,8 @@ void CUICheckButton::Draw()
     const float side = rect.height() * 0.62f;
     const float w = side * UI().get_current_kx();
     const float box = std::min(rect.width(), rect.height() * UI().get_current_kx());
-    const float x = rect.x1 + (box - w) * 0.5f;
-    const float y = rect.y1 + (rect.height() - side) * 0.5f;
+    const float x = rect.lt.x + (box - w) * 0.5f;
+    const float y = rect.lt.y + (rect.height() - side) * 0.5f;
     UIShape::Draw(Frect().set(x, y, x + w, y + side), m_mark);
 }
 void CUICheckButton::Update()

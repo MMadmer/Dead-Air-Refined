@@ -121,7 +121,7 @@ int audit(const std::string& part, const std::string& share)
     FS_FileSet files;
     FS.file_list(files, "$game_sounds$", FS_ListFiles, "*.ogg");
     u32 mine = 0, shares = 1, number = 0;
-    std::sscanf(share.c_str(), "%u/%u", &mine, &shares);
+    scan(share.c_str(), mine, '/', shares);
     puts("sound\trule\tseconds\tchannels\trecorded\tchanged by\tbeside\twhole up to\tthere\theard up to\tfar away\tit is");
     for (const FS_File& file : files)
     {

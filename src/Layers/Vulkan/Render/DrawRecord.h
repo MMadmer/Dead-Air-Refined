@@ -28,10 +28,10 @@ static_assert(sizeof(DrawPlace) == 64 && sizeof(DrawRecord) == 336);
 template <size_t Rows>
 void write_record_rows(Fvector4 (&rows)[Rows], const Fmatrix& m)
 {
-    rows[0].set(m._11, m._21, m._31, m._41);
-    rows[1].set(m._12, m._22, m._32, m._42);
-    rows[2].set(m._13, m._23, m._33, m._43);
+    rows[0].set(m.i.x, m.j.x, m.k.x, m.c.x);
+    rows[1].set(m.i.y, m.j.y, m.k.y, m.c.y);
+    rows[2].set(m.i.z, m.j.z, m.k.z, m.c.z);
     if constexpr (Rows == 4)
-        rows[3].set(m._14, m._24, m._34, m._44);
+        rows[3].set(m._14_, m._24_, m._34_, m._44_);
 }
 } // namespace xray::render

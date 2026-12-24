@@ -28,14 +28,14 @@ public:
         inventory_item_linear_null = u8(1) << 2,
     };
 
-    union mask_num_items
+    struct mask_num_items
     {
-        struct
-        {
-            u8 num_items : 5;
-            u8 mask : 3;
-        };
-        u8 common;
+        u8 num_items : 5;
+        u8 mask : 3;
+
+        // As it is sent.
+        [[nodiscard]] u8 common() const { return std::bit_cast<u8>(*this); }
+        [[nodiscard]] static mask_num_items of(u8 common) { return std::bit_cast<mask_num_items>(common); }
     };
 
 private:

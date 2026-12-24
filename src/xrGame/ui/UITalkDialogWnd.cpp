@@ -141,8 +141,8 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     for (const CUIWindow* child : GetChildWndList())
     {
         const Frect r = child->GetWndRect();
-        m_content_x.x = std::min(m_content_x.x, r.x1);
-        m_content_x.y = std::max(m_content_x.y, r.x2);
+        m_content_x.x = std::min(m_content_x.x, r.lt.x);
+        m_content_x.y = std::max(m_content_x.y, r.rb.x);
     }
 }
 

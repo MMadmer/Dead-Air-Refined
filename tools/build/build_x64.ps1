@@ -64,7 +64,7 @@ function Initialize-Submodules {
 Initialize-Submodules
 
 foreach ($submodule in @("Externals\SDL", "Externals\mimalloc",
-                         "Externals\LuaJIT", "Externals\luabind", "Externals\xrLuaFix", "Externals\xrLuaFix\lua-marshal")) {
+                         "Externals\LuaJIT", "Externals\luabind")) {
     if (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot "$submodule\.git"))) {
         throw "Required submodules are missing. Run: git submodule update --init --recursive"
     }

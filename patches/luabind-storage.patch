@@ -1,0 +1,44 @@
+diff --git a/luabind/detail/conversion_storage.hpp b/luabind/detail/conversion_storage.hpp
+index 9fc4431..bc7fa1b 100644
+--- a/luabind/detail/conversion_storage.hpp
++++ b/luabind/detail/conversion_storage.hpp
+@@ -6,7 +6,7 @@
+ # define LUABIND_CONVERSION_STORAGE_080930_HPP
+ 
+ # include <luabind/config.hpp>
+-# include <type_traits>
++# include <cstddef>
+ 
+ namespace luabind {
+ 	namespace detail {
+@@ -32,7 +32,7 @@ namespace luabind {
+ 			// Unfortunately the converters currently doesn't have access to
+ 			// the actual type being converted when this is instantiated, so
+ 			// we have to guess a max size.
+-			std::aligned_storage<128> data;
++			alignas(std::max_align_t) std::byte data[128];
+ 			destruction_function destructor;
+ 		};
+ 
+diff --git a/luabind/detail/object_rep.hpp b/luabind/detail/object_rep.hpp
+index 13d33f6..d428a1d 100644
+--- a/luabind/detail/object_rep.hpp
++++ b/luabind/detail/object_rep.hpp
+@@ -28,7 +28,7 @@
+ #include <luabind/detail/class_rep.hpp>
+ #include <luabind/detail/instance_holder.hpp>
+ #include <luabind/detail/ref.hpp>
+-#include <type_traits>	// std::aligned_storage
++#include <cstddef>
+ #include <cstdlib>
+ 
+ namespace luabind {
+@@ -105,7 +105,7 @@ namespace luabind {
+ 			void operator=(object_rep const&) = delete;
+ 
+ 			instance_holder* m_instance;
+-			std::aligned_storage<inline_capacity>::type m_instance_buffer;
++			alignas(std::max_align_t) std::byte m_instance_buffer[inline_capacity];
+ 			class_rep* m_classrep; // the class information about this object's type
+ 		};
+ 

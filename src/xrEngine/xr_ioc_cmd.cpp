@@ -64,7 +64,7 @@ public:
     {
         extern float g_env_time_pin;
         int h = -1, m = 0, s = 0;
-        if (args && *args && sscanf(args, "%d:%d:%d", &h, &m, &s) >= 2 && h >= 0 && h < 24)
+        if (args && *args && scan(args, h, ':', m, ':', s) >= 2 && h >= 0 && h < 24)
             g_env_time_pin = float(h * 3600 + m * 60 + s);
         else
             g_env_time_pin = -1.f;
@@ -230,7 +230,7 @@ public:
         char Event[128], Param[128];
         Event[0] = 0;
         Param[0] = 0;
-        sscanf(args, "%[^,],%s", Event, Param);
+        scan(args, until(",", Event), ',', Param);
         Engine.Event.Signal(Event, (u64)Param);
     }
 };
@@ -356,11 +356,11 @@ bool CCC_LoadCFG_custom::allow(pcstr cmd) { return (cmd == strstr(cmd, m_cmd)); 
 //-----------------------------------------------------------------------
 class CCC_Start : public IConsole_Command
 {
-    void parse(pstr dest, pcstr args, pcstr name)
+    void parse(string4096& dest, pcstr args, pcstr name)
     {
         dest[0] = 0;
         if (strstr(args, name))
-            sscanf(strstr(args, name) + xr_strlen(name), "(%[^)])", dest);
+            scan(strstr(args, name) + xr_strlen(name), '(', until(")", dest), ')');
     }
 
 public:
@@ -420,7 +420,7 @@ public:
     void Execute(pcstr args) override
     {
         int monitor = -1;
-        if (sscanf(args, "%d", &monitor) == 1 && monitor >= 0 && static_cast<u32>(monitor) < CRenderDevice::MonitorCount())
+        if (scan(args, monitor) == 1 && monitor >= 0 && static_cast<u32>(monitor) < CRenderDevice::MonitorCount())
         {
             psDeviceMode.Monitor = static_cast<u32>(monitor);
             return;
@@ -446,7 +446,7 @@ public:
     void Execute(pcstr args) override
     {
         u32 w, h, r = 0;
-        const int cnt = sscanf(args, "%ux%u (%uHz)", &w, &h, &r);
+        const int cnt = scan(args, w, 'x', h, " (", r, "Hz)");
         if (cnt >= 2)
         {
             psDeviceMode.Width = w;

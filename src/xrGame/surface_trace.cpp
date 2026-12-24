@@ -44,7 +44,7 @@ bool on_surface(collide::rq_result& result, LPVOID params)
     else
     {
         const CDB::TRI& triangle = Level().ObjectSpace.GetStaticTris()[result.element];
-        const SGameMtl* material = GMLib.GetMaterialByIdx(triangle.material);
+        const SGameMtl* material = GMLib.GetMaterialByIdx(triangle.face.material);
         if (!material || material->Flags.test(trace.passed))
             return true;
         const Fvector* verts = Level().ObjectSpace.GetStaticVerts();
@@ -56,7 +56,7 @@ bool on_surface(collide::rq_result& result, LPVOID params)
         if (normal.dotproduct(trace.dir) > 0.f)
             normal.invert();
         hit.normal = normal;
-        hit.material = u16(triangle.material);
+        hit.material = u16(triangle.face.material);
         hit.triangle = result.element;
     }
     hit.object = result.O;

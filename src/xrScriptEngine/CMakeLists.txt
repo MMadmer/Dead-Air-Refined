@@ -74,6 +74,23 @@ target_sources_grouped(
     script_thread.hpp
 )
 
+target_sources_grouped(
+    TARGET xrScriptEngine
+    NAME "Libraries"
+    FILES
+    Libraries/Licences.txt
+    Libraries/LuaLibraries.cpp
+    Libraries/LuaLibraries.hpp
+    Libraries/lfs.c
+    Libraries/lfs.h
+    Libraries/lua_marshal.c
+    Libraries/lua_pack.c
+)
+set_source_files_properties(Libraries/lfs.c Libraries/lua_marshal.c Libraries/lua_pack.c PROPERTIES
+    SKIP_PRECOMPILE_HEADERS ON
+    SKIP_UNITY_BUILD_INCLUSION ON
+)
+
 # (It reads the tables of the virtual machine through its internal headers.)
 set_source_files_properties(script_method.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
@@ -90,7 +107,6 @@ target_link_libraries(xrScriptEngine
 
     PRIVATE
     xrCore
-    xrLuaFix
 )
 
 target_precompile_headers(xrScriptEngine

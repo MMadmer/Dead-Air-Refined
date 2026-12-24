@@ -1270,8 +1270,8 @@ TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)
             Fvector seen;
             view.transform_tiny(seen, point);
             CHECK(seen.z >= outline.nearest - 0.001f, "round %u: %.3f before %.3f", round, seen.z, outline.nearest);
-            const float x = (.5f + .5f * seen.x / seen.z * project._11) * float(width);
-            const float y = (.5f - .5f * seen.y / seen.z * project._22) * float(height);
+            const float x = (.5f + .5f * seen.x / seen.z * project.i.x) * float(width);
+            const float y = (.5f - .5f * seen.y / seen.z * project.j.y) * float(height);
             CHECK(x >= float(outline.x0) && x <= float(outline.x1 + 1) && y >= float(outline.y0) && y <= float(outline.y1 + 1),
                 "round %u: %.1f %.1f outside %u..%u, %u..%u", round, x, y, outline.x0, outline.x1, outline.y0, outline.y1);
         }

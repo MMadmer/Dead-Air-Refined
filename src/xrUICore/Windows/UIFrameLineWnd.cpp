@@ -120,9 +120,9 @@ void CUIFrameLineWnd::DrawElements() const
     else if (back_available_len < 0.0f)
     {
         if (bHorizontal)
-            rect.x2 -= back_len;
+            rect.rb.x -= back_len;
         else
-            rect.y2 -= back_len;
+            rect.rb.y -= back_len;
     }
 
     float cursor{};

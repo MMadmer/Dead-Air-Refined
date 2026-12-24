@@ -256,13 +256,13 @@ void light::xform_calc()
     // matrix
     Fmatrix mR;
     mR.i = L_right;
-    mR._14 = 0;
+    mR._14_ = 0;
     mR.j = L_up;
-    mR._24 = 0;
+    mR._24_ = 0;
     mR.k = L_dir;
-    mR._34 = 0;
+    mR._34_ = 0;
     mR.c = position;
-    mR._44 = 1;
+    mR._44_ = 1;
 
     // switch
     switch (flags.type)

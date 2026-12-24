@@ -48,31 +48,33 @@ public:
 
         void FrameEnd() {}
     };
-    union params
+    struct params
     {
-        struct
-        {
-            string256 m_game_or_spawn;
-            string256 m_game_type;
-            string256 m_alife;
-            string256 m_new_or_load;
-            EGameIDs m_e_game_type;
-        };
-        string256 m_params[4];
+        string256 m_game_or_spawn;
+        string256 m_game_type;
+        string256 m_alife;
+        string256 m_new_or_load;
+        EGameIDs m_e_game_type{};
+
+        // In the order of the command line.
+        static constexpr string256 params::* WORDS[]{
+            &params::m_game_or_spawn, &params::m_game_type, &params::m_alife, &params::m_new_or_load};
+
         params() { reset(); }
         void reset()
         {
-            for (int i = 0; i < 4; ++i)
-                xr_strcpy(m_params[i], "");
+            for (const auto word : WORDS)
+                xr_strcpy(this->*word, "");
         }
         void parse_cmd_line(pcstr cmd_line)
         {
             reset();
-            int n = _min(4, _GetItemCount(cmd_line, '/'));
+            const int n = _min(int(std::size(WORDS)), _GetItemCount(cmd_line, '/'));
             for (int i = 0; i < n; ++i)
             {
-                _GetItem(cmd_line, i, m_params[i], '/');
-                xr_strlwr(m_params[i]);
+                string256& word = this->*WORDS[i];
+                _GetItem(cmd_line, i, word, '/');
+                xr_strlwr(word);
             }
         }
     };

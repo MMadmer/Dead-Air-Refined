@@ -375,8 +375,8 @@ void CUIComboBox::LayoutList()
 
     // all of a short list, up to ten rows of a long one (a layout asking more gets more), within the screen
     const int wanted = std::max(1, std::min(count, std::max(m_iListHeight, MaxShownRows)));
-    const float below = UI_BASE_HEIGHT - ScreenMargin - (field.bottom + ListGap);
-    const float above = field.top - ListGap - ScreenMargin;
+    const float below = UI_BASE_HEIGHT - ScreenMargin - (field.rb.y + ListGap);
+    const float above = field.lt.y - ListGap - ScreenMargin;
     const float wantedHeight = wanted * m_rowHeight + 2.f * ListPad;
     const bool upwards = wantedHeight > below && above > below;
     const float room = upwards ? above : below;
@@ -396,8 +396,8 @@ void CUIComboBox::LayoutList()
         }
     }
     width = std::min(width, UI_BASE_WIDTH - 2.f * ScreenMargin);
-    const float x = std::clamp(field.left, ScreenMargin, UI_BASE_WIDTH - ScreenMargin - width);
-    const float y = upwards ? field.top - ListGap - height : field.bottom + ListGap;
+    const float x = std::clamp(field.lt.x, ScreenMargin, UI_BASE_WIDTH - ScreenMargin - width);
+    const float y = upwards ? field.lt.y - ListGap - height : field.rb.y + ListGap;
     m_listRect.set(x, y, x + width, y + height);
     m_firstRow = std::clamp(m_firstRow, 0, std::max(count - m_visibleRows, 0));
 }
@@ -408,14 +408,14 @@ int CUIComboBox::RowAt(const Fvector2& cursor) const
 {
     if (!m_listRect.in(cursor.x, cursor.y) || OnScrollBar(cursor))
         return -1;
-    const int row = m_firstRow + int(std::floor((cursor.y - m_listRect.top - ListPad) / m_rowHeight));
+    const int row = m_firstRow + int(std::floor((cursor.y - m_listRect.lt.y - ListPad) / m_rowHeight));
     return row >= m_firstRow && row < std::min(m_firstRow + m_visibleRows, int(GetSize())) ? row : -1;
 }
 
 bool CUIComboBox::OnScrollBar(const Fvector2& cursor) const
 {
-    return int(GetSize()) > m_visibleRows && cursor.x >= m_listRect.right - ListPad - ScrollWidth - 3.f &&
-        cursor.x <= m_listRect.right && cursor.y >= m_listRect.top && cursor.y <= m_listRect.bottom;
+    return int(GetSize()) > m_visibleRows && cursor.x >= m_listRect.rb.x - ListPad - ScrollWidth - 3.f &&
+        cursor.x <= m_listRect.rb.x && cursor.y >= m_listRect.lt.y && cursor.y <= m_listRect.rb.y;
 }
 
 void CUIComboBox::DrawOpenList()
@@ -442,18 +442,18 @@ void CUIComboBox::DrawList()
     const int count = int(GetSize());
     const int current = int(GetSelectedIDX());
     const bool scrolls = count > m_visibleRows;
-    const float rowRight = m_listRect.right - ListPad - (scrolls ? ScrollWidth + 3.f : 0.f);
+    const float rowRight = m_listRect.rb.x - ListPad - (scrolls ? ScrollWidth + 3.f : 0.f);
     for (int i = 0; i < m_visibleRows && m_firstRow + i < count; ++i)
     {
         const int row = m_firstRow + i;
         Frect r;
-        r.set(m_listRect.left + ListPad, m_listRect.top + ListPad + i * m_rowHeight, rowRight,
-            m_listRect.top + ListPad + (i + 1) * m_rowHeight);
+        r.set(m_listRect.lt.x + ListPad, m_listRect.lt.y + ListPad + i * m_rowHeight, rowRight,
+            m_listRect.lt.y + ListPad + (i + 1) * m_rowHeight);
         const SUIShapeSkin::Look look =
             row == m_hoverRow ? SUIShapeSkin::Highlight : (row == current ? SUIShapeSkin::Checked : SUIShapeSkin::Normal);
         UIShape::Draw(r, m_rowLook.looks[look]);
 
-        m_rowText.SetWndPos({ r.left + TextPad, r.top });
+        m_rowText.SetWndPos({ r.lt.x + TextPad, r.lt.y });
         m_rowText.SetWndSize({ r.width() - 2.f * TextPad, r.height() });
         m_rowText.SetText(m_list_box.GetText(row));
         m_rowText.SetTextColor(text_of(m_rowLook, look, m_textColor[0]));
@@ -463,8 +463,8 @@ void CUIComboBox::DrawList()
     if (scrolls)
     {
         // a thin bar: the track, and the thumb over the part shown
-        const float x1 = m_listRect.right - ListPad - ScrollWidth;
-        const float top = m_listRect.top + ListPad, bottom = m_listRect.bottom - ListPad;
+        const float x1 = m_listRect.rb.x - ListPad - ScrollWidth;
+        const float top = m_listRect.lt.y + ListPad, bottom = m_listRect.rb.y - ListPad;
         const float span = bottom - top;
         const float thumb = std::max(span * m_visibleRows / count, 8.f);
         const float at = top + (span - thumb) * m_firstRow / float(std::max(count - m_visibleRows, 1));
@@ -511,8 +511,8 @@ void CUIComboBox::Draw()
         arrow.fill = text;
     const float kx = UI().get_current_kx();
     const float side = field.height() * 0.42f;
-    const float cx = field.right - field.height() * 0.5f * kx;
-    const float cy = (field.top + field.bottom) * 0.5f;
+    const float cx = field.rb.x - field.height() * 0.5f * kx;
+    const float cy = (field.lt.y + field.rb.y) * 0.5f;
     UIShape::Draw(Frect().set(cx - side * 0.5f * kx, cy - side * 0.5f, cx + side * 0.5f * kx, cy + side * 0.5f), arrow);
 
     if (g_btnHint && g_btnHint->Owner() == this)
@@ -552,7 +552,7 @@ bool CUIComboBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
             const int count = int(GetSize());
             const float span = m_listRect.height() - 2.f * ListPad;
             const float thumb = std::max(span * m_visibleRows / count, 8.f);
-            const float along = (cursor.y - m_dragOffset - m_listRect.top - ListPad) / std::max(span - thumb, 1.f);
+            const float along = (cursor.y - m_dragOffset - m_listRect.lt.y - ListPad) / std::max(span - thumb, 1.f);
             ScrollTo(int(std::round(along * (count - m_visibleRows))));
         }
         else
@@ -574,7 +574,7 @@ bool CUIComboBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
             const int count = int(GetSize());
             const float span = m_listRect.height() - 2.f * ListPad;
             const float thumb = std::max(span * m_visibleRows / count, 8.f);
-            const float at = m_listRect.top + ListPad + (span - thumb) * m_firstRow / float(std::max(count - m_visibleRows, 1));
+            const float at = m_listRect.lt.y + ListPad + (span - thumb) * m_firstRow / float(std::max(count - m_visibleRows, 1));
             if (cursor.y >= at && cursor.y <= at + thumb)
             {
                 m_draggingThumb = true;

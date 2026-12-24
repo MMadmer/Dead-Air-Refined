@@ -11,6 +11,7 @@
 #include "base_client_classes_wrappers.h"
 #include "save_catalog.h"
 #include "save_files.h"
+#include "xrCore/Platform/System.h"
 
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm);
 CLocatorAPI* getFS() { return &FS; }
@@ -62,6 +63,14 @@ public:
     };
 };
 
+// "Thu Dec 24 21:05:00 2026" and the end of a line, as asctime writes it.
+template <size_t Size>
+void write_time(char (&text)[Size], const std::time_t time)
+{
+    const std::tm local = Platform::local_time(time);
+    std::strftime(text, Size, "%a %b %d %H:%M:%S %Y\n", &local);
+}
+
 struct FS_item
 {
     string_path name;
@@ -74,20 +83,15 @@ struct FS_item
     u32 Size() { return size; }
     LPCSTR Modif()
     {
-        struct tm* newtime;
-        time_t t = modif;
-        newtime = localtime(&t);
-        xr_strcpy(buff, asctime(newtime));
+        write_time(buff, modif);
         return buff;
     }
 
     LPCSTR ModifDigitOnly()
     {
-        struct tm* newtime;
-        time_t t = modif;
-        newtime = localtime(&t);
-        xr_sprintf(buff, "%02d/%02d/%4d %02d:%02d", newtime->tm_mday, newtime->tm_mon + 1, newtime->tm_year + 1900,
-            newtime->tm_hour, newtime->tm_min);
+        const std::tm time = Platform::local_time(modif);
+        xr_sprintf(buff, "%02d/%02d/%4d %02d:%02d", time.tm_mday, time.tm_mon + 1, time.tm_year + 1900, time.tm_hour,
+            time.tm_min);
         return buff;
     }
 };
@@ -295,10 +299,9 @@ static FileStatus exist_on_disk(CLocatorAPI* fs, const xr_string& path, FSType t
 
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm)
 {
-    time_t t = fs->get_file_age(nm);
-    struct tm* newtime;
-    newtime = localtime(&t);
-    return asctime(newtime);
+    static thread_local string64 text;
+    write_time(text, fs->get_file_age(nm));
+    return text;
 }
 
 void fs_registrator::script_register(lua_State* luaState)

@@ -28,14 +28,14 @@ Fsphere ball_of(const SkeletonCollider::Shape& shape)
     case SBoneShape::stBox:
     {
         // A frame may lean: the farthest of the corners counts, and those across the middle are as far.
-        const Fvector x = Fvector().mul(shape.b_frame.i, shape.b_hsize.x);
-        const Fvector y = Fvector().mul(shape.b_frame.j, shape.b_hsize.y);
-        const Fvector z = Fvector().mul(shape.b_frame.k, shape.b_hsize.z);
+        const Fvector x = Fvector().mul(shape.box.frame.i, shape.box.half.x);
+        const Fvector y = Fvector().mul(shape.box.frame.j, shape.box.half.y);
+        const Fvector z = Fvector().mul(shape.box.frame.k, shape.box.half.z);
         float square = 0.f;
         for (const float up : {-1.f, 1.f})
             for (const float aside : {-1.f, 1.f})
                 square = std::max(square, Fvector(x).mad(y, up).mad(z, aside).square_magnitude());
-        return {shape.b_frame.c, _sqrt(square)};
+        return {shape.box.frame.c, _sqrt(square)};
     }
     case SBoneShape::stSphere: return shape.s_sphere;
     default:
@@ -53,7 +53,7 @@ const Fvector& SkeletonCollider::Shape::center() const
 {
     switch (type)
     {
-    case SBoneShape::stBox: return b_frame.c;
+    case SBoneShape::stBox: return box.frame.c;
     case SBoneShape::stSphere: return s_sphere.P;
     default: return c_cylinder.m_center;
     }
@@ -67,14 +67,14 @@ Fvector SkeletonCollider::Shape::normal(const Fvector& point) const
     {
         // The face the point lies on is the one it is the least inside of.
         Fmatrix to_box;
-        if (!to_box.invert_b(b_frame))
+        if (!to_box.invert_b(box.frame))
             return {0.f, 0.f, 0.f};
         Fvector local;
         to_box.transform_tiny(local, point);
         int axis = 0;
         for (int i = 1; i < 3; ++i)
         {
-            if (_abs(local[i]) - b_hsize[i] > _abs(local[axis]) - b_hsize[axis])
+            if (_abs(local[i]) - box.half[i] > _abs(local[axis]) - box.half[axis])
                 axis = i;
         }
         const float side = local[axis] < 0.f ? -1.f : 1.f;
@@ -101,18 +101,18 @@ bool SkeletonCollider::Shape::ray(const Fvector& start, const Fvector& dir, floa
     case SBoneShape::stBox:
     {
         Fmatrix to_box;
-        if (!to_box.invert_b(b_frame))
+        if (!to_box.invert_b(box.frame))
             return false;
         Fvector from, along, met;
         to_box.transform_tiny(from, start);
         to_box.transform_dir(along, dir);
-        Fbox box = {-b_hsize.x, -b_hsize.y, -b_hsize.z, b_hsize.x, b_hsize.y, b_hsize.z};
-        const Fbox::ERP_Result result = box.Pick2(from, along, met);
+        Fbox sides = {-box.half.x, -box.half.y, -box.half.z, box.half.x, box.half.y, box.half.z};
+        const Fbox::ERP_Result result = sides.Pick2(from, along, met);
         if (result != Fbox::rpOriginOutside && (cull || result != Fbox::rpOriginInside))
             return false;
         // An animation may have scaled the bone: the way is measured in the world.
         Fvector way;
-        b_frame.transform_dir(way, met.sub(from));
+        box.frame.transform_dir(way, met.sub(from));
         const float square = way.square_magnitude();
         if (!(square < range * range))
             return false;
@@ -155,9 +155,9 @@ bool SkeletonCollider::place(u32 index, const SBoneShape& shape, const Fmatrix& 
         Fmatrix box, in_body;
         shape.box.xform_get(box);
         in_body.mul_43(bone, box);
-        placed.b_frame.mul_43(body, in_body);
-        placed.b_hsize = shape.box.m_halfsize;
-        placed.collapsed = _abs(Fvector().crossproduct(placed.b_frame.j, placed.b_frame.k).dotproduct(placed.b_frame.i)) <= flt_zero;
+        placed.box.frame.mul_43(body, in_body);
+        placed.box.half = shape.box.m_halfsize;
+        placed.collapsed = _abs(Fvector().crossproduct(placed.box.frame.j, placed.box.frame.k).dotproduct(placed.box.frame.i)) <= flt_zero;
         break;
     }
     case SBoneShape::stSphere:

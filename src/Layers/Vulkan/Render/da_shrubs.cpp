@@ -212,7 +212,7 @@ bool shrubs_read(Species* species, xr_vector<shared_str>* models)
                 else if (k.clumps < 8)
                 {
                     Fvector4& c = k.clump[k.clumps];
-                    if (sscanf_s(f, "%f:%f:%f:%f", &c.x, &c.y, &c.z, &c.w) == 4)
+                    if (scan(f, c.x, ':', c.y, ':', c.z, ':', c.w) == 4)
                         ++k.clumps;
                 }
             }

@@ -226,7 +226,7 @@ const Frect& CUIWindow::AbsoluteRect() const
     if (const CUIWindow* parent = GetParent())
     {
         const Frect& around = parent->AbsoluteRect();
-        const float left = around.left + m_absolute.left, top = around.top + m_absolute.top;
+        const float left = around.lt.x + m_absolute.lt.x, top = around.lt.y + m_absolute.lt.y;
         m_absolute.set(left, top, left + GetWidth(), top + GetHeight());
     }
     m_absolute_layout = s_layout;
@@ -264,16 +264,16 @@ bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
         if (!wndRect.in(cursor_pos))
             return false;
         //получить координаты относительно окна
-        cursor_pos.x -= wndRect.left;
-        cursor_pos.y -= wndRect.top;
+        cursor_pos.x -= wndRect.lt.x;
+        cursor_pos.y -= wndRect.lt.y;
     }
 
     //если есть дочернее окно,захватившее мышь, то
     //сообщение направляем ему сразу
     if (m_pMouseCapturer)
     {
-        m_pMouseCapturer->OnMouseAction(cursor_pos.x - m_pMouseCapturer->GetWndRect().left,
-            cursor_pos.y - m_pMouseCapturer->GetWndRect().top, mouse_action);
+        m_pMouseCapturer->OnMouseAction(cursor_pos.x - m_pMouseCapturer->GetWndRect().lt.x,
+            cursor_pos.y - m_pMouseCapturer->GetWndRect().lt.y, mouse_action);
         return true;
     }
 
@@ -318,13 +318,13 @@ bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
             if (w->IsEnabled())
             {
                 if (w->OnMouseAction(
-                        cursor_pos.x - w->GetWndRect().left, cursor_pos.y - w->GetWndRect().top, mouse_action))
+                        cursor_pos.x - w->GetWndRect().lt.x, cursor_pos.y - w->GetWndRect().lt.y, mouse_action))
                     return true;
             }
         }
         else if (w->IsEnabled() && w->CursorOverWindow())
         {
-            if (w->OnMouseAction(cursor_pos.x - w->GetWndRect().left, cursor_pos.y - w->GetWndRect().top, mouse_action))
+            if (w->OnMouseAction(cursor_pos.x - w->GetWndRect().lt.x, cursor_pos.y - w->GetWndRect().lt.y, mouse_action))
                 return true;
         }
     }
@@ -609,7 +609,7 @@ void CUIWindow::ShowChildren(bool show)
 
 static bool is_in(Frect const& a, Frect const& b) // b in a
 {
-    return (a.x1 < b.x1) && (a.x2 > b.x2) && (a.y1 < b.y1) && (a.y2 > b.y2);
+    return (a.lt.x < b.lt.x) && (a.rb.x > b.rb.x) && (a.lt.y < b.lt.y) && (a.rb.y > b.rb.y);
 }
 
 bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border, float dx16pos) // this = hint wnd
@@ -644,7 +644,7 @@ bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border, float dx16po
         rect.add(rect.width() - border, cursor_height);
     }
 
-    float yn = rect.top - vis_rect.height() + rect.height() - border + cursor_height;
+    float yn = rect.lt.y - vis_rect.height() + rect.height() - border + cursor_height;
     if (!is_in(vis_rect, rect))
     {
         rect.sub(0.0f, yn);

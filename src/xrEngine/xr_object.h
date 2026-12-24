@@ -68,19 +68,15 @@ struct GameObjectSavedPosition
     Fvector vPosition;
 };
 
-union GameObjectProperties
+struct GameObjectProperties
 {
-    struct
-    {
-        u32 net_ID : 16;
-        u32 bActiveCounter : 8;
-        u32 bEnabled : 1;
-        u32 bVisible : 1;
-        u32 bDestroy : 1;
-        u32 net_Ready : 1;
-        u32 bPreDestroy : 1;
-    };
-    u32 storage;
+    u32 net_ID : 16;
+    u32 bActiveCounter : 8;
+    u32 bEnabled : 1;
+    u32 bVisible : 1;
+    u32 bDestroy : 1;
+    u32 net_Ready : 1;
+    u32 bPreDestroy : 1;
 };
 
 class XR_NOVTABLE IGameObject

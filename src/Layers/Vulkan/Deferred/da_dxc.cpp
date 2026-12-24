@@ -296,7 +296,7 @@ u32 da_dxc_compiler_model()
         }
         // "1.8.2505.1" -> 1.8: DXC 1.x targets shader model 6.x.
         u32 major = 0, minor = 0;
-        if (sscanf_s(gs::CompilerVersion(), "%u.%u", &major, &minor) != 2 || major != 1)
+        if (scan(gs::CompilerVersion(), major, '.', minor) != 2 || major != 1)
             return 0u;
         return 0x60 + std::min(minor, 0xFu);
     }();

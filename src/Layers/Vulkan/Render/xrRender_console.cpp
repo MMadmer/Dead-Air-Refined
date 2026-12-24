@@ -1145,7 +1145,7 @@ public:
     {
         string_path name;
         name[0] = 0;
-        sscanf(args, "%s", name);
+        scan(args, name);
         LPCSTR image = xr_strlen(name) ? name : nullptr;
         RImplementation.Screenshot(IRender::SM_NORMAL, image);
     }
@@ -1183,7 +1183,7 @@ public:
     {
         float seconds = 0.f, fps = 20.f;
         char mode[16]{};
-        const int parsed = sscanf(args, "%f %f %15s", &seconds, &fps, mode);
+        const int parsed = scan(args, seconds, fps, mode);
         if (parsed < 1 || seconds <= 0.f)
         {
             if (ps_r__capture_stop_at > 0.f)
@@ -1770,10 +1770,8 @@ public:
 
         if (v < ps_r2_dof.y + 0.1f)
         {
-            char pBuf[256];
-            _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value greater or equal to r2_dof_focus+0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
-            Msg("~ Valid arguments: %s", pBuf);
+            Msg("~ Valid arguments: float value greater or equal to r2_dof_focus+0.1");
             Console->Execute("r2_dof_focus");
         }
         else
@@ -1798,10 +1796,8 @@ public:
 
         if (v > ps_r2_dof.y - 0.1f)
         {
-            char pBuf[256];
-            _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value less or equal to r2_dof_focus-0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
-            Msg("~ Valid arguments: %s", pBuf);
+            Msg("~ Valid arguments: float value less or equal to r2_dof_focus-0.1");
             Console->Execute("r2_dof_focus");
         }
         else
@@ -1826,18 +1822,14 @@ public:
 
         if (v > ps_r2_dof.z - 0.1f)
         {
-            char pBuf[256];
-            _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value less or equal to r2_dof_far-0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
-            Msg("~ Valid arguments: %s", pBuf);
+            Msg("~ Valid arguments: float value less or equal to r2_dof_far-0.1");
             Console->Execute("r2_dof_far");
         }
         else if (v < ps_r2_dof.x + 0.1f)
         {
-            char pBuf[256];
-            _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value greater or equal to r2_dof_far-0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
-            Msg("~ Valid arguments: %s", pBuf);
+            Msg("~ Valid arguments: float value greater or equal to r2_dof_near+0.1");
             Console->Execute("r2_dof_near");
         }
         else
@@ -1859,7 +1851,7 @@ public:
     void Execute(LPCSTR args) override
     {
         Fvector v;
-        if (3 != sscanf(args, "%f,%f,%f", &v.x, &v.y, &v.z))
+        if (3 != scan(args, v.x, ',', v.y, ',', v.z))
             InvalidSyntax();
         else if ((v.x > v.y - 0.1f) || (v.z < v.y + 0.1f))
         {

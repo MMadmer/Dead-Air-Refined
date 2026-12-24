@@ -162,7 +162,7 @@ struct CUICommunityPanel::Impl
         const Irect px{ iFloor(area.x * scale), iFloor(area.y * scale), iCeil(area.right() * scale),
             iCeil(area.bottom() * scale) };
         const u32 w = u32(px.width()), h = u32(px.height());
-        const litehtml::position snapped(px.x1 / scale, px.y1 / scale, w / scale, h / scale);
+        const litehtml::position snapped(px.lt.x / scale, px.lt.y / scale, w / scale, h / scale);
         xr_vector<u8> rgba;
         if (!canvas->Rasterize(doc, snapped, w, h, rgba))
         {
@@ -214,7 +214,7 @@ void CUICommunityPanel::Draw()
     Fvector2 unit;
     UI().ClientToScreenScaled(unit, 1.f, 1.f);
     m->item.SetTextureRect(Frect().set(0.f, 0.f, float(m->pixels.width()), float(m->pixels.height())));
-    m->item.SetPos(m->pixels.x1 / unit.x, m->pixels.y1 / unit.y);
+    m->item.SetPos(m->pixels.lt.x / unit.x, m->pixels.lt.y / unit.y);
     m->item.SetSize(Fvector2{ m->pixels.width() / unit.x, m->pixels.height() / unit.y });
     m->item.SetTextureColor(0xFFFFFFFF);
     m->item.Render();

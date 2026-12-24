@@ -425,7 +425,7 @@ static int run_suites(const std::vector<const Test*>& chosen, const std::string&
         const Result r = result.get();
         Totals of;
         const size_t last = r.ended ? r.text.rfind('\n', r.text.size() - 2) + 1 : r.text.size();
-        const bool counted = r.ended && sscanf(r.text.c_str() + last, "%zu tests, %d failed, %d skipped", &of.run, &of.failed, &of.skipped) == 3;
+        const bool counted = r.ended && scan(r.text.c_str() + last, of.run, " tests,", of.failed, " failed,", of.skipped, " skipped") == 3;
         fwrite(r.text.data(), 1, counted ? last : r.text.size(), stdout);
         if (!counted)
         {

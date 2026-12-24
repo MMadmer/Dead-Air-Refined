@@ -494,8 +494,15 @@ std::error_code take_scripts(const Names& names, const u64 id, bool& written)
     const std::string draft = names.draft(Scripts, id);
     std::error_code error;
     for (const std::string& left : {names[Scripts] + kDraft, names[Scripts]})
-        if (!error && !is_there(draft) && is_there(left))
-            error = rename_file(left, draft);
+    {
+        if (error || is_there(draft))
+            break;
+        // Whether there was one is what the move answers: a virus scanner puts an empty file for a moment under the name a file
+        // had before it was moved, and a question may meet that.
+        error = rename_file(left, draft);
+        if (error == std::errc::no_such_file_or_directory)
+            error.clear();
+    }
     written = is_there(draft);
     if (const std::error_code refused = give_scripts_back(names, state, steps))
         return refused;

@@ -31,7 +31,7 @@ CInventoryItem::CInventoryItem()
 {
     m_flags.assign(FRuckDefault | FCanTake | FCanTrade | FAllowSprint);
 
-    m_ItemCurrPlace.value = 0;
+    m_ItemCurrPlace = {};
     m_ItemCurrPlace.type = eItemPlaceUndefined;
     m_ItemCurrPlace.base_slot_id = NO_ACTIVE_SLOT;
     m_ItemCurrPlace.slot_id = NO_ACTIVE_SLOT;
@@ -239,7 +239,7 @@ void CInventoryItem::net_Destroy()
 
 void CInventoryItem::save(NET_Packet& packet)
 {
-    packet.w_u16(m_ItemCurrPlace.value);
+    packet.w_u16(m_ItemCurrPlace.value());
     packet.w_float(m_fCondition);
     //--	save_data				(m_upgrades, packet);
 
@@ -306,7 +306,7 @@ void CInventoryItem::net_Export(NET_Packet& P)
 
 void CInventoryItem::load(IReader& packet)
 {
-    m_ItemCurrPlace.value = packet.r_u16();
+    m_ItemCurrPlace = SInvItemPlace::of(packet.r_u16());
     m_fCondition = packet.r_float();
 
     u8 tmp = packet.r_u8();

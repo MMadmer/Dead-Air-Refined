@@ -298,8 +298,8 @@ struct ScreenItem
 Irect to_screen(const Frect& r)
 {
     Fvector2 lt, rb;
-    UI().ClientToScreenScaled(lt, r.left, r.top);
-    UI().ClientToScreenScaled(rb, r.right, r.bottom);
+    UI().ClientToScreenScaled(lt, r.lt.x, r.lt.y);
+    UI().ClientToScreenScaled(rb, r.rb.x, r.rb.y);
     Irect out;
     out.set(iFloor(lt.x), iFloor(lt.y), iCeil(rb.x), iCeil(rb.y));
     return out;
@@ -308,7 +308,7 @@ Irect to_screen(const Frect& r)
 xr_string describe(const Frect& r, u32 color, pcstr what)
 {
     string512 buf;
-    xr_sprintf(buf, "%s %.2f %.2f %.2f %.2f %08x;", what, r.left, r.top, r.right, r.bottom, color);
+    xr_sprintf(buf, "%s %.2f %.2f %.2f %.2f %08x;", what, r.lt.x, r.lt.y, r.rb.x, r.rb.y, color);
     return buf;
 }
 
@@ -418,7 +418,7 @@ DaPicture rasterize(const Irect& rect, const std::function<void()>& draw)
 
 Irect clamp_to_screen(Irect r)
 {
-    r.set(std::max(r.left, 0), std::max(r.top, 0), std::min(r.right, int(Device.dwWidth)), std::min(r.bottom, int(Device.dwHeight)));
+    r.set(std::max(r.lt.x, 0), std::max(r.lt.y, 0), std::min(r.rb.x, int(Device.dwWidth)), std::min(r.rb.y, int(Device.dwHeight)));
     return r;
 }
 
@@ -471,13 +471,13 @@ bool UILoadingScreen::Publish()
         {
             signature += items[i].signature;
             const Frect& w = items[i].window;
-            window.set(std::min(window.left, w.left), std::min(window.top, w.top), std::max(window.right, w.right),
-                std::max(window.bottom, w.bottom));
+            window.set(std::min(window.lt.x, w.lt.x), std::min(window.lt.y, w.lt.y), std::max(window.rb.x, w.rb.x),
+                std::max(window.rb.y, w.rb.y));
         }
         Irect rect = to_screen(window);
         // a text may reach past its window: a margin round it, a few lines below
         if (head.text)
-            rect.set(rect.left - 8, rect.top - 8, rect.right + 8, rect.bottom + std::max(48, rect.height()));
+            rect.set(rect.lt.x - 8, rect.lt.y - 8, rect.rb.x + 8, rect.rb.y + std::max(48, rect.height()));
         rect = clamp_to_screen(rect);
         layer.rect = rect;
 
@@ -543,7 +543,7 @@ bool UILoadingScreen::Publish()
             Frect bar;
             head.bar->GetAbsoluteRect(bar);
             const Irect b = to_screen(bar);
-            layer.bar.set(float(b.left), float(b.top), float(b.right), float(b.bottom));
+            layer.bar.set(float(b.lt.x), float(b.lt.y), float(b.rb.x), float(b.rb.y));
             layer.orient = head.bar->GetOrientMode();
             layer.tinted = head.bar->GetFillTint(layer.tint_min, layer.tint_mid, layer.tint_max, layer.tint_middle);
         }

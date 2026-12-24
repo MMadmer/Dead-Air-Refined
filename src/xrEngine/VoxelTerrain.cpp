@@ -83,9 +83,9 @@ void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
         m_materials.push_back({m.name, m.texture, game, m.tile, u8(m.under), u8(m.steep), m.flags});
         CDB::TRI tri{};
         const SGameMtl* mtl = GMLib.GetMaterialByIdx(game);
-        tri.material = game;
-        tri.suppress_shadows = mtl && mtl->Flags.is(SGameMtl::flSuppressShadows);
-        tri.suppress_wm = mtl && mtl->Flags.is(SGameMtl::flSuppressWallmarks);
+        tri.face.material = game;
+        tri.face.suppress_shadows = mtl && mtl->Flags.is(SGameMtl::flSuppressShadows);
+        tri.face.suppress_wm = mtl && mtl->Flags.is(SGameMtl::flSuppressWallmarks);
         desc.dummies[i] = tri.dummy;
     }
     m_collider = vox_collider_create(&desc);

@@ -153,7 +153,7 @@ void CUIStatic::DrawTexture()
     {
         Frect rect;
         GetAbsoluteRect(rect);
-        m_UIStaticItem.SetPos(rect.left + m_TextureOffset.x, rect.top + m_TextureOffset.y);
+        m_UIStaticItem.SetPos(rect.lt.x + m_TextureOffset.x, rect.lt.y + m_TextureOffset.y);
 
         if (m_bStretchTexture)
         {
@@ -163,8 +163,8 @@ void CUIStatic::DrawTexture()
                 {
                     const float t1 = rect.width();
                     const float t2 = rect.height();
-                    rect.y2 = rect.y1 + t1;
-                    rect.x2 = rect.x1 + t2;
+                    rect.rb.y = rect.lt.y + t1;
+                    rect.rb.x = rect.lt.x + t2;
                 }
             }
             m_UIStaticItem.SetSize(Fvector2().set(rect.width(), rect.height()));
@@ -177,8 +177,8 @@ void CUIStatic::DrawTexture()
             {
                 const float t1 = rect.width();
                 const float t2 = rect.height();
-                rect.y2 = rect.y1 + t1;
-                rect.x2 = rect.x1 + t2;
+                rect.rb.y = rect.lt.y + t1;
+                rect.rb.x = rect.lt.x + t2;
             }
 
             m_UIStaticItem.SetSize(Fvector2().set(r.width(), r.height()));
@@ -206,8 +206,8 @@ void CUIStatic::DrawRoundedTexture(const Frect& rect)
     }
 
     Fvector2 lt, rb;
-    UI().ClientToScreenScaled(lt, rect.left + m_TextureOffset.x, rect.top + m_TextureOffset.y);
-    UI().ClientToScreenScaled(rb, rect.right + m_TextureOffset.x, rect.bottom + m_TextureOffset.y);
+    UI().ClientToScreenScaled(lt, rect.lt.x + m_TextureOffset.x, rect.lt.y + m_TextureOffset.y);
+    UI().ClientToScreenScaled(rb, rect.rb.x + m_TextureOffset.x, rect.rb.y + m_TextureOffset.y);
     UI().AlignPixel(lt.x);
     UI().AlignPixel(lt.y);
     UI().AlignPixel(rb.x);
@@ -221,8 +221,8 @@ void CUIStatic::DrawRoundedTexture(const Frect& rect)
     const float radius = _min(m_textureRounding, _min(width, height) * 0.5f);
 
     const Frect& tex = m_UIStaticItem.GetTextureRect();
-    const Fvector2 uv_lt{ tex.x1 / ts.x, tex.y1 / ts.y };
-    const Fvector2 uv_rb{ tex.x2 / ts.x, tex.y2 / ts.y };
+    const Fvector2 uv_lt{ tex.lt.x / ts.x, tex.lt.y / ts.y };
+    const Fvector2 uv_rb{ tex.rb.x / ts.x, tex.rb.y / ts.y };
     const u32 color = m_UIStaticItem.GetTextureColor();
 
     // Screen position carries straight over to a texture coordinate, so a vertex anywhere on the

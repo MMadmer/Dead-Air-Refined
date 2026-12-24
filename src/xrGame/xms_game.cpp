@@ -2672,17 +2672,11 @@ luabind::object xms_native_read_script(lua_State* L, pcstr id, pcstr name)
         if (*c == '/')
             *c = _DELIMITER;
 
-    FILE* f = fopen(path, "rb");
-    if (!f)
+    const Platform::FileMapping file(path);
+    if (!file)
         return luabind::object();
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    xr_vector<char> buffer(size_t(std::max(0l, len)));
-    const size_t got = len > 0 ? fread(buffer.data(), 1, size_t(len), f) : 0;
-    fclose(f);
 
-    lua_pushlstring(L, buffer.data(), got);
+    lua_pushlstring(L, reinterpret_cast<pcstr>(file.data()), file.size());
     luabind::object result(luabind::from_stack(L, -1));
     lua_pop(L, 1);
     return result;
@@ -2752,27 +2746,20 @@ luabind::object xms_native_read_file(lua_State* L, pcstr id, pcstr relpath)
         if (*c == '/')
             *c = _DELIMITER;
 
-    FILE* f = fopen(path, "rb");
-    if (!f)
+    const Platform::FileMapping file(path);
+    if (!file)
     {
         Msg("! XMS: read_file [%s]: cannot open [%s]", id, relpath);
         return luabind::object();
     }
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    constexpr long kMaxFileSize = 8 * 1024 * 1024;
-    if (len < 0 || len > kMaxFileSize)
+    constexpr size_t kMaxFileSize = 8 * 1024 * 1024;
+    if (file.size() > kMaxFileSize)
     {
-        fclose(f);
-        Msg("! XMS: read_file [%s]: [%s] is %ld bytes, limit is %ld", id, relpath, len, kMaxFileSize);
+        Msg("! XMS: read_file [%s]: [%s] is %zu bytes, limit is %zu", id, relpath, file.size(), kMaxFileSize);
         return luabind::object();
     }
-    xr_vector<char> buffer(static_cast<size_t>(len));
-    const size_t got = len > 0 ? fread(buffer.data(), 1, size_t(len), f) : 0;
-    fclose(f);
 
-    lua_pushlstring(L, buffer.data(), got);
+    lua_pushlstring(L, reinterpret_cast<pcstr>(file.data()), file.size());
     luabind::object result(luabind::from_stack(L, -1));
     lua_pop(L, 1);
     return result;

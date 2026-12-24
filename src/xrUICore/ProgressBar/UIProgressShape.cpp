@@ -63,8 +63,8 @@ void CUIProgressShape::Draw()
 
     Frect pos_rect;
     origin->GetAbsoluteRect(pos_rect);
-    UI().ClientToScreenScaled(pos_rect.lt, pos_rect.x1, pos_rect.y1);
-    UI().ClientToScreenScaled(pos_rect.rb, pos_rect.x2, pos_rect.y2);
+    UI().ClientToScreenScaled(pos_rect.lt, pos_rect.lt.x, pos_rect.lt.y);
+    UI().ClientToScreenScaled(pos_rect.rb, pos_rect.rb.x, pos_rect.rb.y);
 
     Fvector2 center_pos;
     pos_rect.getcenter(center_pos);

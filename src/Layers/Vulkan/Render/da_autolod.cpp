@@ -308,8 +308,8 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
     // view's (its own near plane) takes the current level.
     const Fmatrix& P = cmd.xforms.m_p;
     const auto near_eq = [](float a, float b) { return std::abs(a - b) <= 1e-4f * std::max(std::abs(b), 1e-6f); };
-    const bool main = near_eq(P._11, Device.mProject._11) && near_eq(P._22, Device.mProject._22) &&
-        near_eq(P._43, Device.mProject._43) && P._34 != 0.f;
+    const bool main = near_eq(P.i.x, Device.mProject.i.x) && near_eq(P.j.y, Device.mProject.j.y) &&
+        near_eq(P.c.z, Device.mProject.c.z) && P._34_ != 0.f;
     if (main)
     {
         // The screen size: the bounding sphere's diameter over the view's smaller extent (the larger projection term).
@@ -317,7 +317,7 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
         W.transform_tiny(c, sphere.P);
         const float scale = std::sqrt(std::max({W.i.square_magnitude(), W.j.square_magnitude(), W.k.square_magnitude()}));
         const float r = sphere.R * scale;
-        const float multiple = std::max(0.5f * Device.mProject._11, 0.5f * Device.mProject._22);
+        const float multiple = std::max(0.5f * Device.mProject.i.x, 0.5f * Device.mProject.j.y);
         const float size =
             2.f * multiple * r / std::max(0.01f, Device.vCameraPosition.distance_to(c)) * std::max(ps_r__autolod_scale, 0.01f);
         // The coarsest level whose size the model's still reaches; a coarser one only a twentieth under its size (the

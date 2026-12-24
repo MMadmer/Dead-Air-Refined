@@ -53,7 +53,7 @@ bool loaded_earlier(const CEnvDescriptor* x, const CEnvDescriptor* y) { return x
 bool is_time(pcstr section)
 {
     int hours, minutes, seconds;
-    return sscanf(section, "%d:%d:%d", &hours, &minutes, &seconds) == 3;
+    return scan(section, hours, ':', minutes, ':', seconds) == 3;
 }
 
 void forget(env::Weather::Set& set)

@@ -64,8 +64,8 @@ public:
         {
             return shader == k.shader && world == k.world && !alone && !k.alone && kind == k.kind &&
                 clipped == k.clipped &&
-                (!clipped || (scissor.x1 == k.scissor.x1 && scissor.y1 == k.scissor.y1 &&
-                    scissor.x2 == k.scissor.x2 && scissor.y2 == k.scissor.y2));
+                (!clipped || (scissor.lt.x == k.scissor.lt.x && scissor.lt.y == k.scissor.lt.y &&
+                    scissor.rb.x == k.scissor.rb.x && scissor.rb.y == k.scissor.rb.y));
         }
     };
 

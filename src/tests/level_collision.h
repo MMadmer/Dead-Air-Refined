@@ -96,7 +96,7 @@ struct LevelCollision
         around.box_query(0, &model, centre, half);
         std::vector<std::array<Fvector, 3>> faces;
         for (const CDB::RESULT& face : *around.r_get())
-            if (!(flags_of(face.material) & (SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flActorObstacle)))
+            if (!(flags_of(face.face.material) & (SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flActorObstacle)))
                 faces.push_back({face.verts[0], face.verts[1], face.verts[2]});
         return faces;
     }

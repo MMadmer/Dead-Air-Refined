@@ -8,6 +8,7 @@
 #include "Include/xrRender/UIShader.h"
 #include "xrCommon/xr_hash_map.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrCore/Text/PathParts.h"
 
 namespace
 {
@@ -270,9 +271,7 @@ void load_theme()
         strconcat(sizeof(mask), mask, UI_PATH, DELIMITER "ui_theme_*.xml"));
     for (const auto& file : files)
     {
-        string_path name, ext;
-        _splitpath(file.name.c_str(), nullptr, nullptr, name, ext);
-        xr_strcat(name, ext);
+        const pcstr name = file.name.c_str() + PathParts(file.name).folder.size();
         CUIXml modXml;
         if (modXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, name, false))
             load_theme_file(modXml);
@@ -495,10 +494,10 @@ struct SScreenShape
 bool to_screen(const Frect& rect, const SUIShapeStyle& style, SScreenShape& out)
 {
     // Whole pixels: a one-pixel border lands on one row of pixels, not across two.
-    out.x0 = std::round(UI().ClientToScreenScaledX(rect.x1));
-    out.y0 = std::round(UI().ClientToScreenScaledY(rect.y1));
-    out.x1 = std::round(UI().ClientToScreenScaledX(rect.x2));
-    out.y1 = std::round(UI().ClientToScreenScaledY(rect.y2));
+    out.x0 = std::round(UI().ClientToScreenScaledX(rect.lt.x));
+    out.y0 = std::round(UI().ClientToScreenScaledY(rect.lt.y));
+    out.x1 = std::round(UI().ClientToScreenScaledX(rect.rb.x));
+    out.y1 = std::round(UI().ClientToScreenScaledY(rect.rb.y));
     if (out.x1 <= out.x0 || out.y1 <= out.y0)
         return false;
     // Thicknesses follow the height alone: a 16:9 layout squeezes its x units, not its lines.
@@ -601,11 +600,11 @@ void CUIShapeScrollView::Draw()
     Frect rect;
     GetAbsoluteRect(rect);
     const float kx = UI().ClientToScreenScaledY(1.f) / std::max(UI().ClientToScreenScaledX(1.f), 0.001f);
-    const Frect bar = Frect().set(rect.x2 - barWidth * kx, rect.y1, rect.x2, rect.y2);
+    const Frect bar = Frect().set(rect.rb.x - barWidth * kx, rect.lt.y, rect.rb.x, rect.rb.y);
     UIShape::Draw(m_shader, bar, track);
-    const float top = rect.y1 + visible * std::max(0.f, -m_pad->GetWndPos().y) / content;
+    const float top = rect.lt.y + visible * std::max(0.f, -m_pad->GetWndPos().y) / content;
     const float length = std::max(visible * visible / content, 16.f);
-    UIShape::Draw(m_shader, Frect().set(bar.x1, top, bar.x2, std::min(top + length, rect.y2)), thumb);
+    UIShape::Draw(m_shader, Frect().set(bar.lt.x, top, bar.rb.x, std::min(top + length, rect.rb.y)), thumb);
 }
 
 void CUIShapeScrollView::InitLooks(const CUIXml& xml, pcstr path, size_t index)
@@ -656,8 +655,8 @@ void CUIShapeButton::Draw()
         // square on screen: layout x units are narrower than y units in a 16:9 layout
         const float kx = UI().ClientToScreenScaledY(1.f) / std::max(UI().ClientToScreenScaledX(1.f), 0.001f);
         const float inset = (rect.height() - iconSize) * 0.5f;
-        const float left = rect.x1 + inset * kx;
-        const float top = rect.y1 + inset;
+        const float left = rect.lt.x + inset * kx;
+        const float top = rect.lt.y + inset;
         UIShape::Draw(m_shader, Frect().set(left, top, left + iconSize * kx, top + iconSize), glyph);
     }
     CUIButton::Draw();

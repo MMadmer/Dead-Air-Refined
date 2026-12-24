@@ -257,8 +257,8 @@ DaRtView da_rt_view(u32 flags)
     v.vp_prev = da_vp_prev();
     v.pos_decompress = da_pos_decompress(Device.fFOV);
     const Fmatrix& P = Device.mProject;
-    const float far_z = _abs(1.f - P._33) > 1e-6f ? P._43 / (1.f - P._33) : 10000.f;
-    v.proj.set(P._33, P._43, tanf(deg2rad(Device.fFOV) * 0.5f), far_z);
+    const float far_z = _abs(1.f - P.k.z) > 1e-6f ? P.c.z / (1.f - P.k.z) : 10000.f;
+    v.proj.set(P.k.z, P.c.z, tanf(deg2rad(Device.fFOV) * 0.5f), far_z);
     const float w = float(Device.dwRenderWidth), h = float(Device.dwRenderHeight);
     v.size.set(w, h, 1.f / w, 1.f / h);
     v.camera.set(Device.vCameraPosition.x, Device.vCameraPosition.y, Device.vCameraPosition.z, Device.fTimeGlobal);

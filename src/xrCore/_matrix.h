@@ -6,7 +6,7 @@
 #include "_vector4.h"
 #include "_std_extensions.h" // _valid<float>
 /*
-* Row-column order, ie m[Row][Col].
+* Row-column order, ie (*this)[Row][Col].
 * Same as:
 * m11 m12 m13 m14 first row.
 * m21 m22 m23 m24 second row.
@@ -39,41 +39,30 @@ struct Fmatrix
     using SelfRef  = Self&;
     using SelfCRef = const Self&;
 
-    union
-    {
-        struct // Direct definition
-        {
-            float _11, _12, _13, _14;
-            float _21, _22, _23, _24;
-            float _31, _32, _33, _34;
-            float _41, _42, _43, _44;
-        };
+    // The rows, the fourth of each beside it: sixteen floats one after another.
+    Fvector i;
+    float _14_;
+    Fvector j;
+    float _24_;
+    Fvector k;
+    float _34_;
+    Fvector c;
+    float _44_;
 
-        struct
-        {
-            Fvector i;
-            float _14_;
-            Fvector j;
-            float _24_;
-            Fvector k;
-            float _34_;
-            Fvector c;
-            float _44_;
-        };
-        float m[4][4]; // Array
-    };
+    [[nodiscard]] ICF float* operator[](size_t row) { return reinterpret_cast<float*>(this) + row * 4; }
+    [[nodiscard]] ICF const float* operator[](size_t row) const { return reinterpret_cast<const float*>(this) + row * 4; }
 
     // Class members
     ICF SelfRef set(const Self& a)
     {
         i.set(a.i);
-        _14_ = a._14;
+        _14_ = a._14_;
         j.set(a.j);
-        _24_ = a._24;
+        _24_ = a._24_;
         k.set(a.k);
-        _34_ = a._34;
+        _34_ = a._34_;
         c.set(a.c);
-        _44_ = a._44;
+        _44_ = a._44_;
         return *this;
     }
 
@@ -187,9 +176,9 @@ struct Fmatrix
     IC SelfRef scale(float x, float y, float z) // setup scale matrix
     {
         identity();
-        m[0][0] = x;
-        m[1][1] = y;
-        m[2][2] = z;
+        i.x = x;
+        j.y = y;
+        k.z = z;
         return *this;
     }
 
@@ -217,19 +206,19 @@ struct Fmatrix
     IC SelfRef mirrorX()
     {
         identity();
-        m[0][0] = -1;
+        i.x = -1;
         return *this;
     }
 
     IC SelfRef mirrorX_over()
     {
-        m[0][0] = -1;
+        i.x = -1;
         return *this;
     }
 
     IC SelfRef mirrorX_add()
     {
-        m[0][0] *= -1;
+        i.x *= -1;
         return *this;
     }
 
@@ -237,19 +226,19 @@ struct Fmatrix
     IC SelfRef mirrorY()
     {
         identity();
-        m[1][1] = -1;
+        j.y = -1;
         return *this;
     }
 
     IC SelfRef mirrorY_over()
     {
-        m[1][1] = -1;
+        j.y = -1;
         return *this;
     }
 
     IC SelfRef mirrorY_add()
     {
-        m[1][1] *= -1;
+        j.y *= -1;
         return *this;
     }
 
@@ -257,19 +246,19 @@ struct Fmatrix
     IC SelfRef mirrorZ()
     {
         identity();
-        m[2][2] = -1;
+        k.z = -1;
         return *this;
     }
 
     IC SelfRef mirrorZ_over()
     {
-        m[2][2] = -1;
+        k.z = -1;
         return *this;
     }
 
     IC SelfRef mirrorZ_add()
     {
-        m[2][2] *= -1;
+        k.z *= -1;
         return *this;
     }
 
@@ -295,43 +284,43 @@ struct Fmatrix
         float h = 1.0f * cot;
         float Q = fFarPlane / (fFarPlane - fNearPlane);
 
-        _11 = w;
-        _12 = 0;
-        _13 = 0;
-        _14 = 0;
-        _21 = 0;
-        _22 = h;
-        _23 = 0;
-        _24 = 0;
-        _31 = 0;
-        _32 = 0;
-        _33 = Q;
-        _34 = 1.0f;
-        _41 = 0;
-        _42 = 0;
-        _43 = -Q * fNearPlane;
-        _44 = 0;
+        i.x = w;
+        i.y = 0;
+        i.z = 0;
+        _14_ = 0;
+        j.x = 0;
+        j.y = h;
+        j.z = 0;
+        _24_ = 0;
+        k.x = 0;
+        k.y = 0;
+        k.z = Q;
+        _34_ = 1.0f;
+        c.x = 0;
+        c.y = 0;
+        c.z = -Q * fNearPlane;
+        _44_ = 0;
         return *this;
     }
 
     IC SelfRef build_projection_ortho(float w, float h, float zn, float zf)
     {
-        _11 = 2.0f / w;
-        _12 = 0;
-        _13 = 0;
-        _14 = 0;
-        _21 = 0;
-        _22 = 2.0f / h;
-        _23 = 0;
-        _24 = 0;
-        _31 = 0;
-        _32 = 0;
-        _33 = 1.0f / (zf - zn);
-        _34 = 0;
-        _41 = 0;
-        _42 = 0;
-        _43 = zn / (zn - zf);
-        _44 = 1.0f;
+        i.x = 2.0f / w;
+        i.y = 0;
+        i.z = 0;
+        _14_ = 0;
+        j.x = 0;
+        j.y = 2.0f / h;
+        j.z = 0;
+        _24_ = 0;
+        k.x = 0;
+        k.y = 0;
+        k.z = 1.0f / (zf - zn);
+        _34_ = 0;
+        c.x = 0;
+        c.y = 0;
+        c.z = zn / (zn - zf);
+        _44_ = 1.0f;
         return *this;
     }
 
@@ -356,24 +345,24 @@ struct Fmatrix
 
         // Start building the Device.mView. The first three rows contains the basis
         // vectors used to rotate the view to point at the lookat point
-        _11 = vRight.x;
-        _12 = vUp.x;
-        _13 = vView.x;
-        _14 = 0.0f;
-        _21 = vRight.y;
-        _22 = vUp.y;
-        _23 = vView.y;
-        _24 = 0.0f;
-        _31 = vRight.z;
-        _32 = vUp.z;
-        _33 = vView.z;
-        _34 = 0.0f;
+        i.x = vRight.x;
+        i.y = vUp.x;
+        i.z = vView.x;
+        _14_ = 0.0f;
+        j.x = vRight.y;
+        j.y = vUp.y;
+        j.z = vView.y;
+        _24_ = 0.0f;
+        k.x = vRight.z;
+        k.y = vUp.z;
+        k.z = vView.z;
+        _34_ = 0.0f;
 
         // Do the translation values (rotations are still about the eyepoint)
-        _41 = -vFrom.dotproduct(vRight);
-        _42 = -vFrom.dotproduct(vUp);
-        _43 = -vFrom.dotproduct(vView);
-        _44 = 1.0f;
+        c.x = -vFrom.dotproduct(vRight);
+        c.y = -vFrom.dotproduct(vUp);
+        c.z = -vFrom.dotproduct(vView);
+        _44_ = 1.0f;
         return *this;
     }
 
@@ -393,24 +382,24 @@ struct Fmatrix
 
         // Start building the Device.mView. The first three rows contains the basis
         // vectors used to rotate the view to point at the lookat point
-        _11 = vRight.x;
-        _12 = vUp.x;
-        _13 = vView.x;
-        _14 = 0.0f;
-        _21 = vRight.y;
-        _22 = vUp.y;
-        _23 = vView.y;
-        _24 = 0.0f;
-        _31 = vRight.z;
-        _32 = vUp.z;
-        _33 = vView.z;
-        _34 = 0.0f;
+        i.x = vRight.x;
+        i.y = vUp.x;
+        i.z = vView.x;
+        _14_ = 0.0f;
+        j.x = vRight.y;
+        j.y = vUp.y;
+        j.z = vView.y;
+        _24_ = 0.0f;
+        k.x = vRight.z;
+        k.y = vUp.z;
+        k.z = vView.z;
+        _34_ = 0.0f;
 
         // Do the translation values (rotations are still about the eyepoint)
-        _41 = -vFrom.dotproduct(vRight);
-        _42 = -vFrom.dotproduct(vUp);
-        _43 = -vFrom.dotproduct(vView);
-        _44 = 1.0f;
+        c.x = -vFrom.dotproduct(vRight);
+        c.y = -vFrom.dotproduct(vUp);
+        c.z = -vFrom.dotproduct(vView);
+        _44_ = 1.0f;
         return *this;
     }
 
@@ -419,59 +408,59 @@ struct Fmatrix
         float iv = 1.f - v;
         for (int row = 0; row < 4; row++)
             for (int column = 0; column < 4; column++)
-                m[row][column] = m[row][column] * v + mat.m[row][column] * iv;
+                (*this)[row][column] = (*this)[row][column] * v + mat[row][column] * iv;
         return *this;
     }
 
     ICF void transform_tiny(Fvector& dest, const Fvector& v) const // preferred to use
     {
-        dest.x = v.x * _11 + v.y * _21 + v.z * _31 + _41;
-        dest.y = v.x * _12 + v.y * _22 + v.z * _32 + _42;
-        dest.z = v.x * _13 + v.y * _23 + v.z * _33 + _43;
+        dest.x = v.x * i.x + v.y * j.x + v.z * k.x + c.x;
+        dest.y = v.x * i.y + v.y * j.y + v.z * k.y + c.y;
+        dest.z = v.x * i.z + v.y * j.z + v.z * k.z + c.z;
     }
 
     ICF void transform_tiny32(Fvector2& dest, const Fvector& v) const // preferred to use
     {
-        dest.x = v.x * _11 + v.y * _21 + v.z * _31 + _41;
-        dest.y = v.x * _12 + v.y * _22 + v.z * _32 + _42;
+        dest.x = v.x * i.x + v.y * j.x + v.z * k.x + c.x;
+        dest.y = v.x * i.y + v.y * j.y + v.z * k.y + c.y;
     }
 
     ICF void transform_tiny23(Fvector& dest, const Fvector2& v) const // preferred to use
     {
-        dest.x = v.x * _11 + v.y * _21 + _41;
-        dest.y = v.x * _12 + v.y * _22 + _42;
-        dest.z = v.x * _13 + v.y * _23 + _43;
+        dest.x = v.x * i.x + v.y * j.x + c.x;
+        dest.y = v.x * i.y + v.y * j.y + c.y;
+        dest.z = v.x * i.z + v.y * j.z + c.z;
     }
 
     ICF void transform_dir(Fvector& dest, const Fvector& v) const // preferred to use
     {
-        dest.x = v.x * _11 + v.y * _21 + v.z * _31;
-        dest.y = v.x * _12 + v.y * _22 + v.z * _32;
-        dest.z = v.x * _13 + v.y * _23 + v.z * _33;
+        dest.x = v.x * i.x + v.y * j.x + v.z * k.x;
+        dest.y = v.x * i.y + v.y * j.y + v.z * k.y;
+        dest.z = v.x * i.z + v.y * j.z + v.z * k.z;
     }
 
     ICF void transform(Fvector4& dest, const Fvector& v) const // preferred to use
     {
-        dest.w = v.x * _14 + v.y * _24 + v.z * _34 + _44;
-        dest.x = (v.x * _11 + v.y * _21 + v.z * _31 + _41) / dest.w;
-        dest.y = (v.x * _12 + v.y * _22 + v.z * _32 + _42) / dest.w;
-        dest.z = (v.x * _13 + v.y * _23 + v.z * _33 + _43) / dest.w;
+        dest.w = v.x * _14_ + v.y * _24_ + v.z * _34_ + _44_;
+        dest.x = (v.x * i.x + v.y * j.x + v.z * k.x + c.x) / dest.w;
+        dest.y = (v.x * i.y + v.y * j.y + v.z * k.y + c.y) / dest.w;
+        dest.z = (v.x * i.z + v.y * j.z + v.z * k.z + c.z) / dest.w;
     }
 
     ICF void transform(Fvector& dest, const Fvector& v) const // preferred to use
     {
-        float iw = 1.f / (v.x * _14 + v.y * _24 + v.z * _34 + _44);
-        dest.x = (v.x * _11 + v.y * _21 + v.z * _31 + _41) * iw;
-        dest.y = (v.x * _12 + v.y * _22 + v.z * _32 + _42) * iw;
-        dest.z = (v.x * _13 + v.y * _23 + v.z * _33 + _43) * iw;
+        float iw = 1.f / (v.x * _14_ + v.y * _24_ + v.z * _34_ + _44_);
+        dest.x = (v.x * i.x + v.y * j.x + v.z * k.x + c.x) * iw;
+        dest.y = (v.x * i.y + v.y * j.y + v.z * k.y + c.y) * iw;
+        dest.z = (v.x * i.z + v.y * j.z + v.z * k.z + c.z) * iw;
     }
 
     ICF void transform(Fvector4& dest, const Fvector4& v) const // preferred to use
     {
-        dest.w = v.x * _14 + v.y * _24 + v.z * _34 + v.w * _44;
-        dest.x = v.x * _11 + v.y * _21 + v.z * _31 + v.w * _41;
-        dest.y = v.x * _12 + v.y * _22 + v.z * _32 + v.w * _42;
-        dest.z = v.x * _13 + v.y * _23 + v.z * _33 + v.w * _43;
+        dest.w = v.x * _14_ + v.y * _24_ + v.z * _34_ + v.w * _44_;
+        dest.x = v.x * i.x + v.y * j.x + v.z * k.x + v.w * c.x;
+        dest.y = v.x * i.y + v.y * j.y + v.z * k.y + v.w * c.y;
+        dest.z = v.x * i.z + v.y * j.z + v.z * k.z + v.w * c.z;
     }
 
     ICF void transform_tiny(Fvector& v) const

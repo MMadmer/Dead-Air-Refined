@@ -52,7 +52,7 @@ pcstr _CopyVal(pcstr src, pstr dst, char separator)
     size_t n;
     p = strchr(src, separator);
     n = (p != nullptr) ? (p - src) : xr_strlen(src);
-    strncpy(dst, src, n);
+    memcpy(dst, src, n);
     dst[n] = 0;
     return dst;
 }
@@ -89,7 +89,7 @@ pstr _GetItem(pcstr src, int index, pstr dst, u32 const dst_size, char separator
         size_t n = end ? size_t(end - ptr) : xr_strlen(ptr);
         if (dst_size && n >= dst_size)
             n = dst_size - 1;
-        strncpy(dst, ptr, n);
+        memcpy(dst, ptr, n);
         dst[n] = 0;
     }
     else

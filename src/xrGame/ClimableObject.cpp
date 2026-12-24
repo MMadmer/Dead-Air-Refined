@@ -58,7 +58,7 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
     R_ASSERT(CLB);
     m_material = GMLib.GetMaterialIdx(CLB->material.c_str());
     const Fmatrix& b = CLB->shapes[0].data.box;
-    m_box.m_halfsize.set(b._11, b._22, b._33);
+    m_box.m_halfsize.set(b.i.x, b.j.y, b.k.z);
     m_radius = _max(_max(m_box.m_halfsize.x, m_box.m_halfsize.y), m_box.m_halfsize.z);
 
     BOOL ret = inherited::net_Spawn(DC);
@@ -69,18 +69,18 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
     Fvector shift;
     shift.set(0.f, 0.f, 0.f);
     SORT(
-        b._11, m_axis.set(XFORM().i); m_axis.mul(m_box.m_halfsize.x), m_side.set(XFORM().i);
+        b.i.x, m_axis.set(XFORM().i); m_axis.mul(m_box.m_halfsize.x), m_side.set(XFORM().i);
         m_side.mul(m_box.m_halfsize.x), m_norm.set(XFORM().i); if (m_box.m_halfsize.x < f_min_width) {
             m_box.m_halfsize.x = f_min_width;
             shift.set(1.f, 0.f, 0.f);
         };
-        m_norm.mul(m_box.m_halfsize.x), b._22, m_axis.set(XFORM().j);
+        m_norm.mul(m_box.m_halfsize.x), b.j.y, m_axis.set(XFORM().j);
         m_axis.mul(m_box.m_halfsize.y), m_side.set(XFORM().j); m_side.mul(m_box.m_halfsize.y), m_norm.set(XFORM().j);
         if (m_box.m_halfsize.y < f_min_width) {
             m_box.m_halfsize.y = f_min_width;
             shift.set(0.f, 1.f, 0.f);
         };
-        m_norm.mul(m_box.m_halfsize.y), b._33, m_axis.set(XFORM().k);
+        m_norm.mul(m_box.m_halfsize.y), b.k.z, m_axis.set(XFORM().k);
         m_axis.mul(m_box.m_halfsize.z), m_side.set(XFORM().k); m_side.mul(m_box.m_halfsize.z), m_norm.set(XFORM().k);
         if (m_box.m_halfsize.z < f_min_width) {
             m_box.m_halfsize.z = f_min_width;

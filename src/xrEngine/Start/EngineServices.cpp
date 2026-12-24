@@ -57,9 +57,9 @@ void start_core()
         // A quoted path may hold spaces (a config under a user's profile).
         // The widths keep a value inside the smallest string_path (Windows: 520 bytes).
         if (*value == '"')
-            sscanf(value + 1, "%519[^\"]", fsgame);
+            scan(value + 1, until("\"", fsgame));
         else
-            sscanf(value, "%519[^ ] ", fsgame);
+            scan(value, until(" ", fsgame));
     }
     Core.Initialize("Grizzly", s_command_line, true, *fsgame ? fsgame : nullptr);
     StartupProfileLogReady();
@@ -98,7 +98,7 @@ void start_console()
     xr_strcpy(Console->ConfigFile, "user.ltx");
     constexpr pcstr key = "-ltx ";
     if (pcstr value = strstr(Core.Params, key))
-        sscanf(value + xr_strlen(key), "%63[^ ] ", Console->ConfigFile);
+        scan(value + xr_strlen(key), until(" ", Console->ConfigFile));
     CrashReporter::SetUserConfig(Console->ConfigFile);
 }
 

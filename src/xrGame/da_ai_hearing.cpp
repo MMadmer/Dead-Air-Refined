@@ -122,7 +122,7 @@ bool occlusion_callback(collide::rq_result& result, LPVOID params)
     if (result.O)
         return true;
     const CDB::TRI* tri = Level().ObjectSpace.GetStaticTris() + result.element;
-    param.factor *= GMLib.GetMaterialByIdx(tri->material)->fSndOcclusionFactor;
+    param.factor *= GMLib.GetMaterialByIdx(tri->face.material)->fSndOcclusionFactor;
     return ++param.hits < param.max_hits && param.factor > param.floor;
 }
 

@@ -68,29 +68,29 @@ public:
     {
         Frect r;
         GetAbsoluteRect(r);
-        const auto at = [&](float kg) { return r.x1 + r.width() * clampr(kg / m_walk, 0.0f, 1.0f); };
+        const auto at = [&](float kg) { return r.lt.x + r.width() * clampr(kg / m_walk, 0.0f, 1.0f); };
 
         UIShape::Draw(r, m_track);
         // the overload's stretch
-        if (r.x2 > at(m_carry))
+        if (r.rb.x > at(m_carry))
         {
             SUIShapeStyle zone = m_track;
             zone.fill = (m_zone[1] & 0x00FFFFFF) | (u32(clampr(m_tint, 0.0f, 1.0f) * 255.0f) << 24);
             zone.radius = 0.0f;
-            UIShape::Draw(Frect().set(at(m_carry), r.y1, r.x2, r.y2), zone);
+            UIShape::Draw(Frect().set(at(m_carry), r.lt.y, r.rb.x, r.rb.y), zone);
         }
 
         SUIShapeStyle fill = m_fill;
         fill.fill = m_zone[m_weight >= m_walk ? 2 : (m_weight > m_carry ? 1 : 0)];
         if (m_weight > 0.0f)
-            UIShape::Draw(Frect().set(r.x1, r.y1, at(m_weight), r.y2), fill);
+            UIShape::Draw(Frect().set(r.lt.x, r.lt.y, at(m_weight), r.rb.y), fill);
 
         // where the overload starts, a little taller than the bar
         if (m_carry < m_walk)
         {
             const float half = 0.75f * UI().get_current_kx();
             const float x = at(m_carry);
-            UIShape::Draw(Frect().set(x - half, r.y1 - 2.0f, x + half, r.y2 + 2.0f), m_mark);
+            UIShape::Draw(Frect().set(x - half, r.lt.y - 2.0f, x + half, r.rb.y + 2.0f), m_mark);
         }
     }
 

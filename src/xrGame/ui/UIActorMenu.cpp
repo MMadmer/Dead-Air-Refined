@@ -523,7 +523,7 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
     else
         m_ItemInfo->InitItem(cell_item, compare_item, u32(-1));
 
-    float dx_pos = GetWndRect().left;
+    float dx_pos = GetWndRect().lt.x;
     fit_in_rect(m_ItemInfo, Frect().set(0.0f, 0.0f, UI_BASE_WIDTH - dx_pos, UI_BASE_HEIGHT), 10.0f, dx_pos);
     UpdatePristineInfo(cell_item);
 }

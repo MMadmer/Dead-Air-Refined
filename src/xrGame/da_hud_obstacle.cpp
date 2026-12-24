@@ -58,7 +58,7 @@ const SGameMtl* material_of(const collide::rq_result& hit)
     if (hit.element < 0)
         return nullptr;
     if (!hit.O)
-        return GMLib.GetMaterialByIdx(u16(Level().ObjectSpace.GetStaticTris()[hit.element].material));
+        return GMLib.GetMaterialByIdx(u16(Level().ObjectSpace.GetStaticTris()[hit.element].face.material));
     IRenderVisual* visual = hit.O->Visual();
     IKinematics* model = visual ? visual->dcast_PKinematics() : nullptr;
     if (!model || u16(hit.element) >= model->LL_BoneCount())

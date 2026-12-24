@@ -36,10 +36,10 @@ static constexpr int facetable[6][4] =
 inline Fvector3 wform(Fmatrix const& m, Fvector3 const& v)
 {
     Fvector4 r;
-    r.x = v.x * m._11 + v.y * m._21 + v.z * m._31 + m._41;
-    r.y = v.x * m._12 + v.y * m._22 + v.z * m._32 + m._42;
-    r.z = v.x * m._13 + v.y * m._23 + v.z * m._33 + m._43;
-    r.w = v.x * m._14 + v.y * m._24 + v.z * m._34 + m._44;
+    r.x = v.x * m.i.x + v.y * m.j.x + v.z * m.k.x + m.c.x;
+    r.y = v.x * m.i.y + v.y * m.j.y + v.z * m.k.y + m.c.y;
+    r.z = v.x * m.i.z + v.y * m.j.z + v.z * m.k.z + m.c.z;
+    r.w = v.x * m._14_ + v.y * m._24_ + v.z * m._34_ + m._44_;
     // VERIFY		(r.w>0.f);
     const float invW = 1.0f / r.w;
     return { r.x * invW, r.y * invW, r.z * invW };

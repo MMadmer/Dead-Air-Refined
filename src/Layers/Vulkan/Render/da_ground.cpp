@@ -227,7 +227,7 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
         r[0] = t.verts[0];
         r[1] = t.verts[1];
         r[2] = t.verts[2];
-        r[3] = t.material < materials ? mflags[t.material] : (t.material & 0xFFFFu);
+        r[3] = t.face.material < materials ? mflags[t.face.material] : (t.face.material & 0xFFFFu);
     }
 
     // Rails: rail triangles lying within a metre above ballast in a 4 m cell or its neighbours.
@@ -243,7 +243,7 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
     for (u32 i = 0; i < count; ++i)
     {
         const CDB::TRI& t = tris[i];
-        if (t.material >= materials || mkind[t.material] != 2 || !(rows[size_t(i) * 4 + 3] & k_flag_road))
+        if (t.face.material >= materials || mkind[t.face.material] != 2 || !(rows[size_t(i) * 4 + 3] & k_flag_road))
             continue;
         const Fvector c = centroid(t, verts);
         const auto [x, z] = cell_of(c);
@@ -258,7 +258,7 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
     for (u32 i = 0; i < count; ++i)
     {
         const CDB::TRI& t = tris[i];
-        if (t.material >= materials || mkind[t.material] != 1)
+        if (t.face.material >= materials || mkind[t.face.material] != 1)
             continue;
         const Fvector c = centroid(t, verts);
         const auto [x, z] = cell_of(c);
@@ -303,7 +303,7 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
     {
         const CDB::TRI& t = tris[i];
         u32& f = rows[size_t(i) * 4 + 3];
-        if (t.material >= materials || mkind[t.material] != 2 || !(f & k_flag_road))
+        if (t.face.material >= materials || mkind[t.face.material] != 2 || !(f & k_flag_road))
             continue;
         const auto [x, z] = cell_of(centroid(t, verts));
         if (rail[size_t(z) * rx + x])
@@ -1228,7 +1228,7 @@ void da_ground_window_probe(pcstr args)
 {
     SProbeReq r{0.f, 0.f, 0.25f, 0.f, 8};
     if (args)
-        sscanf(args, "%f %f %f %f %d", &r.x, &r.z, &r.dx, &r.dz, &r.count);
+        scan(args, r.x, r.z, r.dx, r.dz, r.count);
     r.count = clampr(r.count, 1, 64);
     g_probe_req = r;
     g_probe_pending = true;

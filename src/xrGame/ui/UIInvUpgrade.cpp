@@ -88,7 +88,7 @@ void UIUpgrade::load_from_xml(CUIXml& ui_xml, int i_column, int i_cell, Frect co
     if (t_cell_border)
         border = *t_cell_border;
 
-    f2.set(t_cell_item.x1, t_cell_item.y1);
+    f2.set(t_cell_item.lt.x, t_cell_item.lt.y);
     m_item->SetWndPos(f2);
     if (!t_cell_border)
     {
@@ -115,7 +115,7 @@ void UIUpgrade::load_from_xml(CUIXml& ui_xml, int i_column, int i_cell, Frect co
 
     if (t_cell_border)
     {
-        f2.set(border.x1, border.y1);
+        f2.set(border.lt.x, border.lt.y);
         m_border->SetWndPos(f2);
         m_ink->SetWndPos(f2);
         f2.set(border.width(), border.height());

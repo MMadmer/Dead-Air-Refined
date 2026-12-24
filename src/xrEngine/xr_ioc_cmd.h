@@ -337,9 +337,9 @@ public:
     void Execute(pcstr args) override
     {
         Fvector v;
-        if (3 != sscanf(args, "%f,%f,%f", &v.x, &v.y, &v.z))
+        if (3 != scan(args, v.x, ',', v.y, ',', v.z))
         {
-            if (3 != sscanf(args, "(%f,%f,%f)", &v.x, &v.y, &v.z))
+            if (3 != scan(args, '(', v.x, ',', v.y, ',', v.z, ')'))
             {
                 InvalidSyntax();
                 return;
@@ -396,9 +396,9 @@ public:
     void Execute(pcstr args) override
     {
         Fvector4 v;
-        if (4 != sscanf(args, "%f,%f,%f,%f", &v.x, &v.y, &v.z, &v.w))
+        if (4 != scan(args, v.x, ',', v.y, ',', v.z, ',', v.w))
         {
-            if (4 != sscanf(args, "(%f,%f,%f,%f)", &v.x, &v.y, &v.z, &v.w))
+            if (4 != scan(args, '(', v.x, ',', v.y, ',', v.z, ',', v.w, ')'))
             {
                 InvalidSyntax();
                 return;

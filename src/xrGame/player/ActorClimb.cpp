@@ -30,7 +30,7 @@ public:
         if (face.normal.dotproduct(dir) > 0.f)
             face.normal.invert();
         // Leaves and water carry nobody.
-        const SGameMtl* material = GMLib.GetMaterialByIdx(triangle.material);
+        const SGameMtl* material = GMLib.GetMaterialByIdx(triangle.face.material);
         face.holds = !material || !material->Flags.test(SGameMtl::flPassable) ||
             material->Flags.test(SGameMtl::flActorObstacle);
         return true;

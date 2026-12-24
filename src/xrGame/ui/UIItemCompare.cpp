@@ -901,7 +901,7 @@ CUIStatic* CUIItemCompareWnd::AddIcon(CUIWindow* parent, CInventoryItem& item, c
     icon->SetTextureRect(tex);
     icon->TextureOn();
     icon->SetStretchTexture(true);
-    icon->SetWndPos({ box.x1 + (box.width() - size.x) * 0.5f, box.y1 + (box.height() - size.y) * 0.5f });
+    icon->SetWndPos({ box.lt.x + (box.width() - size.x) * 0.5f, box.lt.y + (box.height() - size.y) * 0.5f });
     icon->SetWndSize(size);
     icon->Enable(false);
     return icon;
@@ -965,7 +965,7 @@ void CUIItemCompareWnd::Rebuild()
         // the score as a bar under it
         const Frect track = Frect().set(x + pad * kx, header_h - pad - 4.0f, x + column - pad * kx, header_h - pad);
         AddShape(m_header, track, m_track_skin.get());
-        AddShape(m_header, Frect().set(track.x1, track.y1, track.x1 + track.width() * result.score[i] / 100.0f, track.y2), m_bar_skin.get());
+        AddShape(m_header, Frect().set(track.lt.x, track.lt.y, track.lt.x + track.width() * result.score[i] / 100.0f, track.rb.y), m_bar_skin.get());
         if (winner && m_badge_skin)
         {
             const float side = 16.0f;

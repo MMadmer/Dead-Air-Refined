@@ -211,8 +211,7 @@ std::string mod_qa_base()
 {
     if (!Core.Params || !strstr(Core.Params, "-qa_update"))
         return {};
-    const pcstr value = std::getenv("DAR_QA_MOD_UPDATE_BASE");
-    std::string base = value ? value : "";
+    std::string base = Platform::variable("DAR_QA_MOD_UPDATE_BASE");
     if (!Net::LoopbackAddress(base))
         return {};
     while (!base.empty() && base.back() == '/')

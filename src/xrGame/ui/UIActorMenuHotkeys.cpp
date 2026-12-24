@@ -32,6 +32,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_base.h"
+#include "xrCore/Text/PathParts.h"
 
 namespace
 {
@@ -185,13 +186,11 @@ void load()
     FS.file_list(files, "$game_config$", FS_ListFiles, strconcat(sizeof(mask), mask, UI_PATH, DELIMITER "inventory_hotkeys_*.xml"));
     for (const auto& file : files)
     {
-        string_path name, ext;
-        _splitpath(file.name.c_str(), nullptr, nullptr, name, ext);
+        const PathParts path(file.name);
         // a widescreen twin is loaded in place of its file, never on its own
-        const size_t length = xr_strlen(name);
-        if (length > 3 && 0 == xr_stricmp(name + length - 3, "_16"))
+        if (path.name.size() > 3 && path.name.ends_with("_16"))
             continue;
-        xr_strcat(name, ext);
+        const pcstr name = file.name.c_str() + path.folder.size();
         CUIXml mod;
         if (mod.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, name, false))
             read_file(mod);
@@ -1161,19 +1160,19 @@ void CUIActorMenu::UpdatePristineInfo(CUICellItem* cell_item)
     const Frect main = m_ItemInfo->GetWndRect();
     const float width = m_ItemInfoPristine->GetWidth();
     const float gap = 4.0f;
-    const float right = UI_BASE_WIDTH - GetWndRect().left;
+    const float right = UI_BASE_WIDTH - GetWndRect().lt.x;
     float x;
-    if (main.right + gap + width <= right)
-        x = main.right + gap;
-    else if (main.left - gap - width >= 0.0f)
-        x = main.left - gap - width;
+    if (main.rb.x + gap + width <= right)
+        x = main.rb.x + gap;
+    else if (main.lt.x - gap - width >= 0.0f)
+        x = main.lt.x - gap - width;
     else
     {
-        const float left = clampr(main.left, 0.0f, std::max(0.0f, right - main.width() - gap - width));
-        m_ItemInfo->SetWndPos({ left, main.top });
+        const float left = clampr(main.lt.x, 0.0f, std::max(0.0f, right - main.width() - gap - width));
+        m_ItemInfo->SetWndPos({ left, main.lt.y });
         x = left + main.width() + gap;
     }
-    const float y = std::max(0.0f, std::min(main.top, UI_BASE_HEIGHT - m_ItemInfoPristine->GetHeight()));
+    const float y = std::max(0.0f, std::min(main.lt.y, UI_BASE_HEIGHT - m_ItemInfoPristine->GetHeight()));
     m_ItemInfoPristine->SetWndPos({ x, y });
     m_pristine_shown = true;
 }

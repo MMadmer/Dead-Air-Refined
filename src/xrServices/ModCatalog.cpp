@@ -112,12 +112,6 @@ xr_string date_of_unix(u64 seconds)
     return text;
 }
 
-xr_string environment(pcstr name)
-{
-    const pcstr value = std::getenv(name);
-    return value ? value : "";
-}
-
 // ---- files ---------------------------------------------------------------------------------------
 
 std::filesystem::path cache_path(std::string_view name)
@@ -763,7 +757,7 @@ constexpr pcstr VtCredential = "DeadAirRefined:VirusTotal";
 xr_string vt_key()
 {
     if (XMS::Catalog::QaMode())
-        return environment("DAR_QA_VT_KEY");
+        return Platform::variable("DAR_QA_VT_KEY").c_str();
     return xr_string(KeyStore::Read(VtCredential));
 }
 
@@ -771,8 +765,8 @@ xr_string vt_base()
 {
     if (XMS::Catalog::QaMode())
     {
-        const xr_string base = environment("DAR_QA_VT_BASE");
-        return Net::LoopbackAddress(base) ? base : xr_string();
+        const std::string base = Platform::variable("DAR_QA_VT_BASE");
+        return Net::LoopbackAddress(base) ? xr_string(base) : xr_string();
     }
     return "https://www.virustotal.com/";
 }

@@ -216,7 +216,7 @@ public:
     {
         char name[64];
         std::snprintf(name, sizeof(name), "splash_%05d.bmp", int(t * 1000.f));
-        FILE* f = std::fopen(name, "wb");
+        FILE* f = Platform::open_file(name, "wb");
         if (!f)
             return;
         const u32 row = u32(m_width) * 4, size = row * u32(m_height);

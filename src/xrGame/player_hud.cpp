@@ -858,10 +858,10 @@ void player_hud::update(const Fmatrix& cam_trans)
     if (g_hud_mirror < 0.f)
     {
         // faster than multiplication by flip matrix
-        trans.m[0][0] = -trans.m[0][0];
-        trans.m[0][1] = -trans.m[0][1];
-        trans.m[0][2] = -trans.m[0][2];
-        trans.m[0][3] = -trans.m[0][3];
+        trans.i.x = -trans.i.x;
+        trans.i.y = -trans.i.y;
+        trans.i.z = -trans.i.z;
+        trans._14_ = -trans._14_;
     }
 
     update_inertion(trans);

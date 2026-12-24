@@ -23,14 +23,11 @@ struct AVIStreamHeaderCustom
     u32 dwSuggestedBufferSize;
     u32 dwQuality;
     u32 dwSampleSize;
-    struct
-    {
-        u16 left;
-        u16 top;
-        u16 right;
-        u16 bottom;
-    };
-    // RECT rcFrame; - лажа в MSDN
+    // The frame: four shorts, not the RECT of the documentation.
+    u16 left;
+    u16 top;
+    u16 right;
+    u16 bottom;
 };
 
 class CAviPlayerCustom

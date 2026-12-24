@@ -136,10 +136,12 @@ bool nothing_there(const DWORD error) { return error == ERROR_FILE_NOT_FOUND || 
 
 // Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second, and
 // leaves the last error behind. Access is also denied where a wait changes nothing - in a folder nobody may write, by a file
-// marked read only, by a folder of that name: only another file of that name, held or about to go, is waited for then.
+// marked read only, by a folder of that name: only another file of that name, held or about to go, is waited for then. When
+// it has gone between the refusal and the question, one more try is due.
 template <typename Try>
 bool insist(const std::wstring& name, Try&& attempt)
 {
+    bool freed = false;
     for (DWORD pause = 1;; pause *= 2)
     {
         if (attempt())
@@ -149,8 +151,10 @@ bool insist(const std::wstring& name, Try&& attempt)
         if (error == ERROR_ACCESS_DENIED)
         {
             const DWORD attributes = GetFileAttributesW(name.c_str());
-            held = attributes == INVALID_FILE_ATTRIBUTES ? !nothing_there(GetLastError()) :
-                                                           !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
+            if (attributes != INVALID_FILE_ATTRIBUTES)
+                held = !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
+            else
+                held = !nothing_there(GetLastError()) || !std::exchange(freed, true);
         }
         if (!held || pause > 128)
         {

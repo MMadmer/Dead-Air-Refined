@@ -609,11 +609,8 @@ public:
         u32 game_type;
         ObjectHandle game_object;
 
-        struct
-        {
-            u32 _3D : 1;
-            u32 _rendered : 1;
-        };
+        bool _3D;
+        bool _rendered;
     };
 
     using item_vec = xr_vector<SItem>;

@@ -101,7 +101,7 @@ void CUIXmsScreenLayers::AddLayer(const XMS::Module& module, const XMS::ScreenLa
                 const float k = std::min(box_w / float(w), box_h / float(h));
                 const float inset_x = (box_w - float(w) * k) * 0.5f / float(Device.dwWidth) * UI_BASE_WIDTH;
                 const float inset_y = (box_h - float(h) * k) * 0.5f / float(Device.dwHeight) * UI_BASE_HEIGHT;
-                place.set(place.left + inset_x, place.top + inset_y, place.right - inset_x, place.bottom - inset_y);
+                place.set(place.lt.x + inset_x, place.lt.y + inset_y, place.rb.x - inset_x, place.rb.y - inset_y);
                 st->SetTextureRect(Frect().set(0.f, 0.f, float(w), float(h)));
             }
         }

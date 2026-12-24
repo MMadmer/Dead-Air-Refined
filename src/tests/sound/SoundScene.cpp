@@ -400,8 +400,8 @@ xr_unique_ptr<CDB::MODEL> level_walls(pcstr level)
     FS.r_close(file);
     for (CDB::TRI& face : faces)
     {
-        const auto known = materials.find(face.material);
-        face.material = known != materials.end() ? known->second : u16(GAMEMTL_NONE_IDX);
+        const auto known = materials.find(face.face.material);
+        face.face.material = known != materials.end() ? known->second : u16(GAMEMTL_NONE_IDX);
     }
     auto model = xr_make_unique<CDB::MODEL>();
     model->build(verts.data(), u32(verts.size()), faces.data(), u32(faces.size()));
@@ -570,8 +570,7 @@ struct Range
 bool range(pcstr value, unsigned channels, Range& r)
 {
     string64 channel{};
-    if (sscanf_s(value, "%f , %f , %63[^,] , %f , %f", &r.from, &r.to, channel, unsigned(sizeof(channel)), &r.least,
-            &r.most) != 5)
+    if (scan(value, r.from, " ,", r.to, " , ", until(",", channel), ',', r.least, " ,", r.most) != 5)
         return false;
     _Trim(channel);
     if (!xr_strcmp(channel, "all"))

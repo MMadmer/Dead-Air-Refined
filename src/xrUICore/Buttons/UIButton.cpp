@@ -142,7 +142,7 @@ void CUIButton::Draw()
         Frect rect;
         GetAbsoluteRect(rect);
         if (UIPadGlyph::Draw(GetActionDik(EGameActions(accelerator), 2),
-                { rect.x2 - size * 0.8f * UI().get_current_kx(), (rect.y1 + rect.y2) * 0.5f }, size))
+                { rect.rb.x - size * 0.8f * UI().get_current_kx(), (rect.lt.y + rect.rb.y) * 0.5f }, size))
             break;
     }
 }
@@ -160,10 +160,10 @@ void CUIButton::DrawTexture()
     if (m_bTextureEnable && GetShader() && GetShader()->inited())
     {
         if (GetButtonState() == BUTTON_UP || GetButtonState() == BUTTON_NORMAL)
-            m_UIStaticItem.SetPos(rect.left + m_TextureOffset.x, rect.top + m_TextureOffset.y);
+            m_UIStaticItem.SetPos(rect.lt.x + m_TextureOffset.x, rect.lt.y + m_TextureOffset.y);
         else
             m_UIStaticItem.SetPos(
-                rect.left + PUSH_OFFSET_RIGHT + m_TextureOffset.x, rect.top + PUSH_OFFSET_DOWN + m_TextureOffset.y);
+                rect.lt.x + PUSH_OFFSET_RIGHT + m_TextureOffset.x, rect.lt.y + PUSH_OFFSET_DOWN + m_TextureOffset.y);
 
         if (m_bStretchTexture)
             m_UIStaticItem.SetSize(Fvector2().set(rect.width(), rect.height()));
@@ -202,7 +202,7 @@ void CUIButton::DrawText()
 
 bool is_in2(const Frect& b1, const Frect& b2)
 {
-    return (b1.x1 < b2.x1) && (b1.x2 > b2.x2) && (b1.y1 < b2.y1) && (b1.y2 > b2.y2);
+    return (b1.lt.x < b2.lt.x) && (b1.rb.x > b2.rb.x) && (b1.lt.y < b2.lt.y) && (b1.rb.y > b2.rb.y);
 }
 
 void CUIButton::Update()

@@ -466,11 +466,11 @@ bool CFluidRenderer::ComputeScreenRects(const CFluidData& FluidData)
 
     // Two pixels beyond the rounded box for the rounding of the projection.
     constexpr int pad = 2;
-    m_rcFull.left = std::clamp(int(floorf(min_x)) - pad, 0, width);
-    m_rcFull.top = std::clamp(int(floorf(min_y)) - pad, 0, height);
-    m_rcFull.right = std::clamp(int(ceilf(max_x)) + pad, 0, width);
-    m_rcFull.bottom = std::clamp(int(ceilf(max_y)) + pad, 0, height);
-    if (m_rcFull.left >= m_rcFull.right || m_rcFull.top >= m_rcFull.bottom)
+    m_rcFull.lt.x = std::clamp(int(floorf(min_x)) - pad, 0, width);
+    m_rcFull.lt.y = std::clamp(int(floorf(min_y)) - pad, 0, height);
+    m_rcFull.rb.x = std::clamp(int(ceilf(max_x)) + pad, 0, width);
+    m_rcFull.rb.y = std::clamp(int(ceilf(max_y)) + pad, 0, height);
+    if (m_rcFull.lt.x >= m_rcFull.rb.x || m_rcFull.lt.y >= m_rcFull.rb.y)
         return false;
 
     // Three texels around on the small targets: one for the composite's taps, one for the edge
@@ -478,19 +478,19 @@ bool CFluidRenderer::ComputeScreenRects(const CFluidData& FluidData)
     constexpr int margin = 3;
     const auto to_small = [](int v, int from, int to) { return int((s64(v) * to) / from); };
     const auto to_small_up = [](int v, int from, int to) { return int((s64(v) * to + from - 1) / from); };
-    m_rcSmall.left = std::clamp(to_small(m_rcFull.left, width, small_width) - margin, 0, small_width);
-    m_rcSmall.top = std::clamp(to_small(m_rcFull.top, height, small_height) - margin, 0, small_height);
-    m_rcSmall.right = std::clamp(to_small_up(m_rcFull.right, width, small_width) + margin, 0, small_width);
-    m_rcSmall.bottom = std::clamp(to_small_up(m_rcFull.bottom, height, small_height) + margin, 0, small_height);
+    m_rcSmall.lt.x = std::clamp(to_small(m_rcFull.lt.x, width, small_width) - margin, 0, small_width);
+    m_rcSmall.lt.y = std::clamp(to_small(m_rcFull.lt.y, height, small_height) - margin, 0, small_height);
+    m_rcSmall.rb.x = std::clamp(to_small_up(m_rcFull.rb.x, width, small_width) + margin, 0, small_width);
+    m_rcSmall.rb.y = std::clamp(to_small_up(m_rcFull.rb.y, height, small_height) + margin, 0, small_height);
 
     // The full-size ray data the small passes read (point taps at their texels' centres), and the
     // composite's own rectangle.
-    m_rcClear.left = _min(m_rcFull.left, std::clamp(to_small(m_rcSmall.left, small_width, width) - 1, 0, width));
-    m_rcClear.top = _min(m_rcFull.top, std::clamp(to_small(m_rcSmall.top, small_height, height) - 1, 0, height));
-    m_rcClear.right =
-        _max(m_rcFull.right, std::clamp(to_small_up(m_rcSmall.right, small_width, width) + 1, 0, width));
-    m_rcClear.bottom =
-        _max(m_rcFull.bottom, std::clamp(to_small_up(m_rcSmall.bottom, small_height, height) + 1, 0, height));
+    m_rcClear.lt.x = _min(m_rcFull.lt.x, std::clamp(to_small(m_rcSmall.lt.x, small_width, width) - 1, 0, width));
+    m_rcClear.lt.y = _min(m_rcFull.lt.y, std::clamp(to_small(m_rcSmall.lt.y, small_height, height) - 1, 0, height));
+    m_rcClear.rb.x =
+        _max(m_rcFull.rb.x, std::clamp(to_small_up(m_rcSmall.rb.x, small_width, width) + 1, 0, width));
+    m_rcClear.rb.y =
+        _max(m_rcFull.rb.y, std::clamp(to_small_up(m_rcSmall.rb.y, small_height, height) + 1, 0, height));
     return true;
 }
 

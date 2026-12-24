@@ -184,9 +184,9 @@ bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out
             tri.verts[2] = vertex_cursor + src.v2;
             // material here is the persistent game-mtl ID; the game's
             // build_callback remaps it to a runtime index like base tris
-            tri.material =
+            tri.face.material =
                 (src.material_index < materials.size() ? materials[src.material_index] : default_material) & 0x3FFF;
-            tri.sector = sector;
+            tri.face.sector = sector;
             out.tris.emplace_back(tri);
         }
         size_t cut_count = 0;

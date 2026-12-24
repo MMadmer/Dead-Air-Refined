@@ -244,7 +244,7 @@ LoadResult load_detached(std::span<const u8> contents, Container& result)
 bool read_save_id(pcstr path, u64& saveId)
 {
     saveId = 0;
-    FILE* file = fopen(path, "rb");
+    FILE* file = Platform::open_file(path, "rb");
     if (!file)
         return false;
     std::array<u8, 16> head{};

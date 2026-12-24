@@ -13,6 +13,7 @@
 #include "Common/object_broker.h"
 #include "ai_debug.h"
 #include "ef_storage.h"
+#include "xrCore/Text/PathParts.h"
 
 CPatternFunction::CPatternFunction(LPCSTR caFileName, CEF_Storage* storage) : CBaseFunction(storage)
 {
@@ -110,7 +111,7 @@ void CPatternFunction::vfLoadEF(LPCSTR caFileName)
 
     ef_storage().m_fpaBaseFunctions[m_dwFunctionType] = this;
 
-    _splitpath(caPath, nullptr, nullptr, m_caName, nullptr);
+    xr_strcpy(m_caName, xr_string(PathParts(caPath).name).c_str());
 
     // Msg			("* Evaluation function \"%s\" is successfully loaded",m_caName);
 }

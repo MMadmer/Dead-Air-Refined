@@ -91,7 +91,7 @@ void CUIFixedScrollBar::UpdateScrollBar()
                 m_ScrollBox->SetWidth(box_sz);
                 // set pos
                 const int pos = PosViewFromScroll(iFloor(box_sz), iFloor(GetHeight()));
-                m_ScrollBox->SetWndPos(Fvector2().set(float(pos), m_ScrollBox->GetWndRect().top));
+                m_ScrollBox->SetWndPos(Fvector2().set(float(pos), m_ScrollBox->GetWndRect().lt.y));
                 m_IncButton->SetWndPos(Fvector2().set(GetWidth() - m_IncButton->GetWidth(), 0.0f));
             }
             else
@@ -102,7 +102,7 @@ void CUIFixedScrollBar::UpdateScrollBar()
                 m_ScrollBox->SetHeight(box_sz);
                 // set pos
                 const int pos = PosViewFromScroll(iFloor(box_sz), iFloor(GetWidth()));
-                m_ScrollBox->SetWndPos(Fvector2().set(m_ScrollBox->GetWndRect().left, float(pos)));
+                m_ScrollBox->SetWndPos(Fvector2().set(m_ScrollBox->GetWndRect().lt.x, float(pos)));
                 m_IncButton->SetWndPos(Fvector2().set(0.0f, GetHeight() - m_IncButton->GetHeight()));
             }
         }
@@ -121,21 +121,21 @@ void CUIFixedScrollBar::ClampByViewRect()
 {
     if (m_bIsHorizontal)
     {
-        if (m_ScrollBox->GetWndRect().left <= m_DecButton->GetWidth() + m_ScrollBoxOffset.x)
+        if (m_ScrollBox->GetWndRect().lt.x <= m_DecButton->GetWidth() + m_ScrollBoxOffset.x)
             m_ScrollBox->SetWndPos(
-                Fvector2().set(m_ScrollBoxOffset.x + m_DecButton->GetWidth(), m_ScrollBox->GetWndRect().top));
-        else if (m_ScrollBox->GetWndRect().right >= m_IncButton->GetWndPos().x - m_ScrollBoxOffset.x)
+                Fvector2().set(m_ScrollBoxOffset.x + m_DecButton->GetWidth(), m_ScrollBox->GetWndRect().lt.y));
+        else if (m_ScrollBox->GetWndRect().rb.x >= m_IncButton->GetWndPos().x - m_ScrollBoxOffset.x)
             m_ScrollBox->SetWndPos(
-                Fvector2().set(m_IncButton->GetWndRect().left - m_ScrollBox->GetWidth() - m_ScrollBoxOffset.x,
-                    m_ScrollBox->GetWndRect().top));
+                Fvector2().set(m_IncButton->GetWndRect().lt.x - m_ScrollBox->GetWidth() - m_ScrollBoxOffset.x,
+                    m_ScrollBox->GetWndRect().lt.y));
     }
     else
     {
-        if (m_ScrollBox->GetWndRect().top <= m_DecButton->GetHeight() + m_ScrollBoxOffset.y)
+        if (m_ScrollBox->GetWndRect().lt.y <= m_DecButton->GetHeight() + m_ScrollBoxOffset.y)
             m_ScrollBox->SetWndPos(
-                Fvector2().set(m_ScrollBox->GetWndRect().left, m_ScrollBoxOffset.y + m_DecButton->GetHeight()));
-        else if (m_ScrollBox->GetWndRect().bottom >= m_IncButton->GetWndPos().y - m_ScrollBoxOffset.y)
-            m_ScrollBox->SetWndPos(Fvector2().set(m_ScrollBox->GetWndRect().left,
+                Fvector2().set(m_ScrollBox->GetWndRect().lt.x, m_ScrollBoxOffset.y + m_DecButton->GetHeight()));
+        else if (m_ScrollBox->GetWndRect().rb.y >= m_IncButton->GetWndPos().y - m_ScrollBoxOffset.y)
+            m_ScrollBox->SetWndPos(Fvector2().set(m_ScrollBox->GetWndRect().lt.x,
                 m_IncButton->GetWndPos().y - m_ScrollBox->GetHeight() - m_ScrollBoxOffset.y));
     }
 }
@@ -247,13 +247,13 @@ bool CUIFixedScrollBar::OnMouseDownEx()
     Frect dec2_rect, inc2_rect;
     if (m_bIsHorizontal)
     {
-        dec2_rect.set(dec_rect.x2, dec_rect.y1, box_rect.x1, box_rect.y2);
-        inc2_rect.set(box_rect.x2, box_rect.y1, inc_rect.x1, inc_rect.y2);
+        dec2_rect.set(dec_rect.rb.x, dec_rect.lt.y, box_rect.lt.x, box_rect.rb.y);
+        inc2_rect.set(box_rect.rb.x, box_rect.lt.y, inc_rect.lt.x, inc_rect.rb.y);
     }
     else
     {
-        dec2_rect.set(dec_rect.x1, dec_rect.y2, box_rect.x2, box_rect.y1);
-        inc2_rect.set(box_rect.x1, box_rect.y2, inc_rect.x2, inc_rect.y1);
+        dec2_rect.set(dec_rect.lt.x, dec_rect.rb.y, box_rect.rb.x, box_rect.lt.y);
+        inc2_rect.set(box_rect.lt.x, box_rect.rb.y, inc_rect.rb.x, inc_rect.lt.y);
     }
     if (dec2_rect.in(cursor_pos) && (m_mouse_state != 2))
     {

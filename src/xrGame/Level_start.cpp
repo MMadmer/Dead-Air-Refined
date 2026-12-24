@@ -189,7 +189,7 @@ void CLevel::FinishStart()
     {
         string4096 buf{};
         string256 cmd{}, param{};
-        const int result = sscanf(strstr(Core.Params, "-$") + 2, "%255s %255s", cmd, param);
+        const int result = scan(strstr(Core.Params, "-$") + 2, cmd, param);
         if (result == 2)
         {
             strconcat(buf, cmd, " ", param);

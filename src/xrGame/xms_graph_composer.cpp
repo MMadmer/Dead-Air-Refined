@@ -132,16 +132,8 @@ struct NewLevel
 
 bool read_file(pcstr path, xr_vector<u8>& out)
 {
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    out.resize(size_t(std::max(0l, len)));
-    const size_t got = len > 0 ? fread(out.data(), 1, size_t(len), f) : 0;
-    fclose(f);
-    out.resize(got);
+    const Platform::FileMapping file(path);
+    out.assign(file.data(), file.data() + file.size());
     return !out.empty();
 }
 
@@ -251,7 +243,7 @@ bool parse_endpoint(pcstr text, xr_string& level, Fvector& position)
     level = name;
     for (char& c : level)
         c = char(tolower(u8(c)));
-    return 3 == sscanf(at + 1, " %f , %f , %f", &position.x, &position.y, &position.z);
+    return 3 == scan(at + 1, position.x, " ,", position.y, " ,", position.z);
 }
 } // namespace
 

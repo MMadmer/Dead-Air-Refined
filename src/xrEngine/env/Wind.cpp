@@ -48,7 +48,7 @@ struct MotorRow
     bool shot() const { return par[3] > 0.5f; }
     bool live() const { return pos[3] > 0.f && _abs(par[0]) > 0.001f; }
 };
-MotorRow row_of(const WindFrame& wind, u32 i) { return {wind.motor_pos[i / 4].m[i % 4], wind.motor_par[i / 4].m[i % 4]}; }
+MotorRow row_of(const WindFrame& wind, u32 i) { return {wind.motor_pos[i / 4][i % 4], wind.motor_par[i / 4][i % 4]}; }
 } // namespace
 
 //--------------------------------------------------------------------------------------------------------------------
@@ -630,8 +630,8 @@ void Wind::PackMotors()
         if (!m.used)
             continue;
 
-        float* pos = m_now.motor_pos[row / 4].m[row % 4];
-        float* par = m_now.motor_par[row / 4].m[row % 4];
+        float* pos = m_now.motor_pos[row / 4][row % 4];
+        float* par = m_now.motor_par[row / 4][row % 4];
         ++row;
         pos[0] = m.pos.x;
         pos[1] = m.pos.y;
@@ -646,8 +646,8 @@ void Wind::PackMotors()
     // A row past the live ones has no radius and no amplitude: the shaders of a fixed loop read it as empty.
     for (; row < WindFrame::max_motors; ++row)
     {
-        m_now.motor_pos[row / 4].m[row % 4][3] = 0.f;
-        m_now.motor_par[row / 4].m[row % 4][0] = 0.f;
+        m_now.motor_pos[row / 4][row % 4][3] = 0.f;
+        m_now.motor_par[row / 4][row % 4][0] = 0.f;
     }
 }
 

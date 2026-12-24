@@ -118,10 +118,10 @@ struct TL
         // Finally, scale the vertices to screen coords.
         // Note 1: device coords range from -1 to +1 in the viewport.
         // Note 2: the p.z-coordinate will be used in the z-buffer.
-        p.w = matSet._14 * v.x + matSet._24 * v.y + matSet._34 * v.z + matSet._44;
-        p.x = (matSet._11 * v.x + matSet._21 * v.y + matSet._31 * v.z + matSet._41) / p.w;
-        p.y = -(matSet._12 * v.x + matSet._22 * v.y + matSet._32 * v.z + matSet._42) / p.w;
-        p.z = (matSet._13 * v.x + matSet._23 * v.y + matSet._33 * v.z + matSet._43) / p.w;
+        p.w = matSet._14_ * v.x + matSet._24_ * v.y + matSet._34_ * v.z + matSet._44_;
+        p.x = (matSet.i.x * v.x + matSet.j.x * v.y + matSet.k.x * v.z + matSet.c.x) / p.w;
+        p.y = -(matSet.i.y * v.x + matSet.j.y * v.y + matSet.k.y * v.z + matSet.c.y) / p.w;
+        p.z = (matSet.i.z * v.x + matSet.j.z * v.y + matSet.k.z * v.z + matSet.c.z) / p.w;
     };
 };
 const u32 F_TL = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX1;
@@ -169,10 +169,10 @@ struct TL2uv
         // Finally, scale the vertices to screen coords.
         // Note 1: device coords range from -1 to +1 in the viewport.
         // Note 2: the p.z-coordinate will be used in the z-buffer.
-        p.w = matSet._14 * v.x + matSet._24 * v.y + matSet._34 * v.z + matSet._44;
-        p.x = (matSet._11 * v.x + matSet._21 * v.y + matSet._31 * v.z + matSet._41) / p.w;
-        p.y = -(matSet._12 * v.x + matSet._22 * v.y + matSet._32 * v.z + matSet._42) / p.w;
-        p.z = (matSet._13 * v.x + matSet._23 * v.y + matSet._33 * v.z + matSet._43) / p.w;
+        p.w = matSet._14_ * v.x + matSet._24_ * v.y + matSet._34_ * v.z + matSet._44_;
+        p.x = (matSet.i.x * v.x + matSet.j.x * v.y + matSet.k.x * v.z + matSet.c.x) / p.w;
+        p.y = -(matSet.i.y * v.x + matSet.j.y * v.y + matSet.k.y * v.z + matSet.c.y) / p.w;
+        p.z = (matSet.i.z * v.x + matSet.j.z * v.y + matSet.k.z * v.z + matSet.c.z) / p.w;
     };
 };
 const u32 F_TL2uv = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX2;

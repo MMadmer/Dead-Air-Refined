@@ -50,10 +50,10 @@ Frect CUIXmlInitBase::GetFRect(const CUIXml& xml_doc, pcstr path, int index)
     R_ASSERT4(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
     Frect rect;
     rect.set(0, 0, 0, 0);
-    rect.x1 = xml_doc.ReadAttribFlt(path, index, "x");
-    rect.y1 = xml_doc.ReadAttribFlt(path, index, "y");
-    rect.x2 = rect.x1 + xml_doc.ReadAttribFlt(path, index, "width");
-    rect.y2 = rect.y1 + xml_doc.ReadAttribFlt(path, index, "height");
+    rect.lt.x = xml_doc.ReadAttribFlt(path, index, "x");
+    rect.lt.y = xml_doc.ReadAttribFlt(path, index, "y");
+    rect.rb.x = rect.lt.x + xml_doc.ReadAttribFlt(path, index, "width");
+    rect.rb.y = rect.lt.y + xml_doc.ReadAttribFlt(path, index, "height");
 
     return rect;
 }
@@ -960,10 +960,10 @@ bool CUIXmlInitBase::InitTexture(const CUIXml& xml_doc, pcstr path, int index, I
     }
     //--------------------
     Frect rect;
-    rect.x1 = xml_doc.ReadAttribFlt(buf, index, "x", 0);
-    rect.y1 = xml_doc.ReadAttribFlt(buf, index, "y", 0);
-    rect.x2 = rect.x1 + xml_doc.ReadAttribFlt(buf, index, "width", 0);
-    rect.y2 = rect.y1 + xml_doc.ReadAttribFlt(buf, index, "height", 0);
+    rect.lt.x = xml_doc.ReadAttribFlt(buf, index, "x", 0);
+    rect.lt.y = xml_doc.ReadAttribFlt(buf, index, "y", 0);
+    rect.rb.x = rect.lt.x + xml_doc.ReadAttribFlt(buf, index, "width", 0);
+    rect.rb.y = rect.lt.y + xml_doc.ReadAttribFlt(buf, index, "height", 0);
 
     const bool stretch_flag = xml_doc.ReadAttribInt(path, index, "stretch") ? true : false;
     pWnd->SetStretchTexture(stretch_flag);

@@ -439,7 +439,7 @@ std::optional<SnowProfile> SnowProfile::read(pcstr words, const SnowProfile& bas
     p.pack = base.pack;
     if (!xr_stricmp(words, "none"))
         p.skip = true;
-    else if (sscanf(words, "%f , %f , %f , %f , %f", &p.foot_r, &p.body_r, &p.belly, &p.sink, &p.pack) < 3)
+    else if (scan(words, p.foot_r, " ,", p.body_r, " ,", p.belly, " ,", p.sink, " ,", p.pack) < 3)
         return {};
     p.foot_r = clampr(p.foot_r, 0.f, 1.f);
     p.body_r = clampr(p.body_r, 0.f, 2.f);

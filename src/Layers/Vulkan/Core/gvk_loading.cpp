@@ -1522,7 +1522,7 @@ private:
             return;
         const bool sameItem = state.revision != ~0u;
         state.revision = layer.revision;
-        const u32 w = u32(std::max(layer.rect.right - layer.rect.left, 0)), h = u32(std::max(layer.rect.bottom - layer.rect.top, 0));
+        const u32 w = u32(std::max(layer.rect.rb.x - layer.rect.lt.x, 0)), h = u32(std::max(layer.rect.rb.y - layer.rect.lt.y, 0));
         if (layer.pixels && w && h && layer.pixels->size() >= size_t(w) * h &&
             m_gpu.make_texture(w, h, VK_FORMAT_R8G8B8A8_UNORM, 1, state.picture))
             m_gpu.upload_now(state.picture, layer.pixels->data(), w * 4, h);
@@ -1554,8 +1554,8 @@ private:
 
     void scissor(VkCommandBuffer cmd, const Irect& r)
     {
-        const int l = std::clamp(r.left, 0, int(m_width)), t = std::clamp(r.top, 0, int(m_height));
-        const int rr = std::clamp(r.right, l, int(m_width)), b = std::clamp(r.bottom, t, int(m_height));
+        const int l = std::clamp(r.lt.x, 0, int(m_width)), t = std::clamp(r.lt.y, 0, int(m_height));
+        const int rr = std::clamp(r.rb.x, l, int(m_width)), b = std::clamp(r.rb.y, t, int(m_height));
         const VkRect2D rect{ { l, t }, { u32(rr - l), u32(b - t) } };
         m_gpu.cmdSetScissor(cmd, 0, 1, &rect);
     }
@@ -1615,7 +1615,7 @@ private:
 
     void draw_layer(VkCommandBuffer cmd, const DaLoadingLayer& layer, LayerState& state, u32 time)
     {
-        const Fvector4 rect{ float(layer.rect.left), float(layer.rect.top), float(layer.rect.right), float(layer.rect.bottom) };
+        const Fvector4 rect{ float(layer.rect.lt.x), float(layer.rect.lt.y), float(layer.rect.rb.x), float(layer.rect.rb.y) };
         const Fvector4 whole{ 0.f, 0.f, 1.f, 1.f };
         const Fvector4 white{ 1.f, 1.f, 1.f, 1.f };
         Irect screen;
@@ -1680,7 +1680,7 @@ private:
             }
             cut.add(rect.x, rect.y);
             Irect clip;
-            clip.set(iFloor(cut.x1 + 0.5f), iFloor(cut.y1 + 0.5f), iFloor(cut.x2 + 0.5f), iFloor(cut.y2 + 0.5f));
+            clip.set(iFloor(cut.lt.x + 0.5f), iFloor(cut.lt.y + 0.5f), iFloor(cut.rb.x + 0.5f), iFloor(cut.rb.y + 0.5f));
             scissor(cmd, clip);
             Fvector4 tint = white;
             if (layer.tinted)

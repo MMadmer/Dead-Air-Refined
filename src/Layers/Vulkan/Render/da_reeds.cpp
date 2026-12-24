@@ -101,7 +101,7 @@ float water_over(float x, float z, float y_top, float y_bed)
     for (size_t i = 0; i < xrc.r_count(); ++i)
     {
         const CDB::RESULT& r = xrc.r_begin()[i];
-        const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tris[r.id].material));
+        const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tris[r.id].face.material));
         if (m && m->Flags.test(SGameMtl::flLiquid))
             surface = std::max(surface, y_top - r.range);
     }

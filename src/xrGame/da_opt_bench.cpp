@@ -196,7 +196,7 @@ public:
 
         u32 count = 20000;
         if (args && xr_strlen(args))
-            sscanf(args, "%u", &count);
+            scan(args, count);
         if (count < 100)
             count = 100;
         if (count > 2000000)
@@ -398,7 +398,7 @@ public:
         }
         u32 frames = 1200;
         if (args && xr_strlen(args))
-            sscanf(args, "%u", &frames);
+            scan(args, frames);
         if (frames < 32)
             frames = 32;
         if (frames > 100000)
@@ -423,7 +423,7 @@ public:
 
         u32 count = 200;
         if (args && xr_strlen(args))
-            sscanf(args, "%u", &count);
+            scan(args, count);
         if (count < 4)
             count = 4;
         if (count > 20000)

@@ -116,7 +116,7 @@ public:
         }
 
         string64 what{};
-        sscanf(args, "%63s", what);
+        scan(args, what);
         if (!what[0] || 0 == xr_stricmp(what, "inventory"))
         {
             if (!gameUi->GetActorMenu().IsShown())
@@ -214,7 +214,7 @@ public:
     void Execute(pcstr args) override
     {
         Fvector2 at{};
-        if (sscanf(args, "%f %f", &at.x, &at.y) != 2)
+        if (scan(args, at.x, at.y) != 2)
         {
             Msg("! dar_ui_cursor <x> <y>, in the 1024 x 768 layout space");
             return;
@@ -238,7 +238,7 @@ public:
     {
         string32 button{};
         Fvector2 at = GetUICursor().GetCursorPosition();
-        const int read = sscanf(args, "%31s %f %f", button, &at.x, &at.y);
+        const int read = scan(args, button, at.x, at.y);
         const bool right = 0 == xr_stricmp(button, "right");
         const bool middle = 0 == xr_stricmp(button, "middle");
         if (read < 1 || (!right && !middle && 0 != xr_stricmp(button, "left")))
@@ -345,7 +345,7 @@ public:
             return;
         }
         string64 what{}, state{};
-        sscanf(args, "%63s %63s", what, state);
+        scan(args, what, state);
 
         const auto texts = std::make_shared<UpdateService::Texts>();
         texts->version = "1.6.1";
@@ -563,7 +563,7 @@ public:
     void Execute(pcstr args) override
     {
         string64 what = "", value = "";
-        sscanf_s(args, "%63s %63s", what, u32(sizeof(what)), value, u32(sizeof(value)));
+        scan(args, what, value);
 
         if (xr_strcmp(what, "connect") == 0 || xr_strcmp(what, "disconnect") == 0)
         {
@@ -629,7 +629,7 @@ public:
     void Execute(pcstr args) override
     {
         string64 value{};
-        sscanf(args, "%63s", value);
+        scan(args, value);
         if (!xr_stricmp(value, "default"))
         {
             UITheme::ResetSeed(m_seed);

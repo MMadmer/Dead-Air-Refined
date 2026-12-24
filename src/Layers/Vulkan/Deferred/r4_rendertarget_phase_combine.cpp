@@ -516,7 +516,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
             RCache.set_c("da_visor", 1.f, visor_width_m * 1000.f / texels_x, 1.f / texels_x, 1.f / texels_y);
             // The projection's scales, so a refracted DIRECTION can be turned back into a place
             // on the screen: that is what makes a drop invert the world instead of magnifying it.
-            RCache.set_c("da_visor2", Device.mProject._11, Device.mProject._22, 1.f, 0.f);
+            RCache.set_c("da_visor2", Device.mProject.i.x, Device.mProject.j.y, 1.f, 0.f);
         }
         else
             RCache.set_c("da_visor", 0.f, 1.f, 1.f, 1.f);

@@ -6,6 +6,7 @@
 #include "xrCore/stdafx.h"
 
 #include "check.h"
+#include "xrScriptEngine/Libraries/LuaLibraries.hpp"
 
 #include <lua.hpp>
 
@@ -217,6 +218,36 @@ TEST(lua, a_function_made_many_times_is_dumped_as_what_it_is)
         return string.format("%x %x %x %x %d", mark(made[20]), mark(bits), mark(parent), mark(read), read(4))
     )");
     CHECK(marks == "0 10 10 10 7", "%s", marks.c_str());
+}
+
+TEST(lua, the_libraries_of_the_scripts_hold_to_what_they_are_given)
+{
+    Lua lua;
+    const int top = lua_gettop(lua.state);
+    open_script_libraries(lua.state);
+    CHECK(lua_gettop(lua.state) == top, "the libraries leave nothing on the stack");
+    lua.run(R"(
+        check(("  a b\t\n"):trim() == "a b", "trim")
+        check(("  a "):trim_l() == "a " and ("  a "):trim_r() == "  a", "trim_l and trim_r")
+        check((" one two"):trim_w() == "one" and (""):trim() == "" and ("  "):trim() == "", "words and blanks")
+
+        local keys, values = table.keys({ a = 1 }), table.values({ a = 1 })
+        check(#keys == 1 and keys[1] == "a" and #values == 1 and values[1] == 1, "keys and values")
+        check(table.size({ 1, 2, a = 3 }) == 3 and table.size({}) == 0, "size")
+        local key, value = table.random({ a = 7 })
+        check(key == "a" and value == 7 and table.random({}) == nil, "random")
+
+        local bytes = string.pack("<bHIzP", 1, 515, 7, "name", "text")
+        local at, b, h, i, z, p = string.unpack(bytes, "<bHIzP")
+        check(at == #bytes + 1 and b == 1 and h == 515 and i == 7 and z == "name" and p == "text", "there and back")
+        check(string.unpack("\1\2", ">H") == 3 and select(2, string.unpack("\1\2", ">H")) == 258, "the other end first")
+
+        -- What the bytes say of their own length is not believed.
+        check(string.unpack("\255\255\255\255\255\255\255\255ab", "a") == 1, "a string longer than what is left")
+        check(string.unpack("ab", "I") == 1 and string.unpack("ab", "A9") == 1 and string.unpack("ab", "x9") == 1, "past the end")
+        check(string.unpack("ab", "b", 100) == 3 and string.unpack("ab", "b", -5) == 2, "a beginning outside of the text")
+        check(not pcall(string.unpack, "ab", "A99999999999999999999"), "a count that is no int")
+    )");
 }
 
 TEST(lua, marshal_writes_the_recorded_bytes)

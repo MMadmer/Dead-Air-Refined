@@ -180,7 +180,7 @@ void write(const KeyLanes& key, const u16* bones, Fmatrix* places)
     {
         _MM_TRANSPOSE4_PS(rows[row][0], rows[row][1], rows[row][2], rows[row][3]);
         for (u32 i = 0; i < lanes; ++i)
-            _mm_storeu_ps(places[bones[i]].m[row], rows[row][i]);
+            _mm_storeu_ps(places[bones[i]][row], rows[row][i]);
     }
 }
 } // namespace

@@ -202,7 +202,7 @@ private:
 
     static bool solid(const CDB::RESULT& hit)
     {
-        const SGameMtl* mtl = GMLib.GetMaterialByIdx(hit.material);
+        const SGameMtl* mtl = GMLib.GetMaterialByIdx(hit.face.material);
         return mtl && !mtl->Flags.test(SGameMtl::flPassable);
     }
 

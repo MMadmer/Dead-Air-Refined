@@ -175,7 +175,7 @@ void xms_glows_render()
     if (drawn.empty())
         return;
     // half the screen's height at one metre: what a glow of a fixed size is measured in
-    const float screen = Device.mProject._22 > 1e-4f ? 1.f / Device.mProject._22 : 1.f;
+    const float screen = Device.mProject.j.y > 1e-4f ? 1.f / Device.mProject.j.y : 1.f;
 
     u32 offset = 0;
     auto* pv = static_cast<FVF::LIT*>(RImplementation.Vertex.Lock(drawn.size() * 4, g_geom.stride(), offset));

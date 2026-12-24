@@ -12,10 +12,9 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
 | SDL3 | `3.4.22` (`release-3.4.22`, `4efb4a0d95`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
-| xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
-A change of LuaJIT, Luabind or xrLuaFix that has no commit on its branch yet is a file of `patches/`, one for each
+A change of LuaJIT, Luabind or litehtml that has no commit on its branch yet is a file of `patches/`, one for each
 change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
 is committed to the branch the revision above goes up, and the file goes with its line of
 `Externals/LuaJIT-proj/CMakeLists.txt`: a build over a checkout that lacks a change stops there and names the command.
@@ -27,11 +26,22 @@ too, and names the patches that are left: until it passes, nobody but this machi
 | --- | --- |
 | `luajit-bitop-flag.patch` | LuaJIT |
 | `luajit-gc-spare.patch` | LuaJIT |
+| `luabind-storage.patch` | Luabind |
+| `litehtml-pixels.patch` | litehtml |
+
+## The libraries of the scripts
+
+`lfs` (LuaFileSystem 1.8.0), `marshal` (lua-marshal), `string.pack` (lua_pack) and the functions of lua_extensions lie in
+`src/xrScriptEngine/Libraries` as sources of the engine, their licences beside them (`Licences.txt`): each is a few hundred lines
+that no longer change where they come from, and the bytes `marshal` writes are a part of the save's format.
+
+- `marshal` writes a callback of a save as source and names a function it cannot read; the tests of `lua_tests.cpp` hold its bytes.
+- `string.unpack` believes no length that the bytes state: what does not fit into what is left ends the reading.
 
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
-commit on the `dependencies/luajit` branch. LuaJIT, Luabind, xrLuaFix and its Lua marshal are taken from the `dependencies/*`
+commit on the `dependencies/luajit` branch. LuaJIT and Luabind are taken from the `dependencies/*`
 branches of this project's repository: a revision named here is pushed there before the commit that names it.
 
 LuaJIT is built without `LJ_GC64` (`LUAJIT_DISABLE_GC64`), and that is a compatibility decision, not

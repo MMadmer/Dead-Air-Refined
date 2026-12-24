@@ -442,6 +442,9 @@ target_sources_grouped(
     FILES
     Text/CodePage.cpp
     Text/CodePage.h
+    Text/PathParts.h
+    Text/Scan.cpp
+    Text/Scan.h
 )
 
 target_sources_grouped(

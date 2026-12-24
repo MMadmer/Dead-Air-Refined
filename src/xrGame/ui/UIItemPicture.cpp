@@ -194,11 +194,11 @@ bool ItemPicture::Draw(CUIStatic& window, const UIModelPicture& model)
     Frect rect;
     window.GetAbsoluteRect(rect);
     Fvector2 at, size;
-    UI().ClientToScreenScaled(at, rect.x1, rect.y1);
+    UI().ClientToScreenScaled(at, rect.lt.x, rect.lt.y);
     UI().ClientToScreenScaled(size, rect.width(), rect.height());
     Irect pixels;
     pixels.lt.set(iFloor(at.x + 0.5f), iFloor(at.y + 0.5f));
-    pixels.rb.set(pixels.x1 + iFloor(size.x + 0.5f), pixels.y1 + iFloor(size.y + 0.5f));
+    pixels.rb.set(pixels.lt.x + iFloor(size.x + 0.5f), pixels.lt.y + iFloor(size.y + 0.5f));
     return GEnv.UIRender->DrawModelPicture(model, pixels, window.Heading(), color);
 }
 

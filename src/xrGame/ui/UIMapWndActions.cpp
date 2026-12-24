@@ -217,10 +217,10 @@ void CMapActionZoomControl::execute()
     if (m_endMovingTime > Device.fTimeGlobal)
     {
         Frect current_rect = gm->GetWndRect();
-        current_rect.x1 += ((m_desiredMapRect.x1 - current_rect.x1) / time_to) * dt;
-        current_rect.y1 += ((m_desiredMapRect.y1 - current_rect.y1) / time_to) * dt;
-        current_rect.x2 += ((m_desiredMapRect.x2 - current_rect.x2) / time_to) * dt;
-        current_rect.y2 += ((m_desiredMapRect.y2 - current_rect.y2) / time_to) * dt;
+        current_rect.lt.x += ((m_desiredMapRect.lt.x - current_rect.lt.x) / time_to) * dt;
+        current_rect.lt.y += ((m_desiredMapRect.lt.y - current_rect.lt.y) / time_to) * dt;
+        current_rect.rb.x += ((m_desiredMapRect.rb.x - current_rect.rb.x) / time_to) * dt;
+        current_rect.rb.y += ((m_desiredMapRect.rb.y - current_rect.rb.y) / time_to) * dt;
         gm->SetWndRect(current_rect);
     }
     else

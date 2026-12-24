@@ -19,7 +19,7 @@ void on_level_contact(const SPHLevelContact& level_contact)
     contact.kind = kind;
     contact.material = body.material_idx;
     contact.surface = ph_contact_material(
-        u16(level_contact.triangle->material), &level_contact.point.x, level_contact.depth);
+        u16(level_contact.triangle->face.material), &level_contact.point.x, level_contact.depth);
     if (body.holder)
         contact.object = body.holder->ObjectID();
     contact.triangle = int(level_contact.triangle - Level().ObjectSpace.GetStaticTris());

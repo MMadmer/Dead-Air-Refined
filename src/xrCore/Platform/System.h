@@ -57,7 +57,9 @@ int run_command(const std::string& command, std::string& printed);
 // Ends the program where it stands: no destructor runs.
 [[noreturn]] void end_process(int code) noexcept;
 
-// A variable of the environment, which the programs started later inherit; an empty value takes it out.
+// A variable of the environment; empty when there is none.
+[[nodiscard]] std::string variable(pcstr name);
+// The programs started later inherit it; an empty value takes it out.
 void set_variable(pcstr name, pcstr value);
 
 enum class Answer

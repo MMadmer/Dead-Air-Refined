@@ -8,9 +8,6 @@
 	path = Externals/imgui
 	url = https://github.com/ocornut/imgui.git
 	branch = docking
-[submodule "Externals/xrLuaFix"]
-	path = Externals/xrLuaFix
-	url = https://github.com/MMadmer/Dead-Air-Refined.git
 [submodule "Externals/zlib"]
 	path = Externals/zlib
 	url = https://github.com/madler/zlib.git

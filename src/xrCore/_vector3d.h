@@ -45,7 +45,7 @@ struct _vector3
         return *this;
     }
 
-    ICF SelfRef set(float* p) noexcept
+    ICF SelfRef set(const float* p) noexcept
     {
         x = p[0];
         y = p[1];

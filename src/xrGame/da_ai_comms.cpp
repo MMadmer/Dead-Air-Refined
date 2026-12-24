@@ -180,7 +180,7 @@ Range read_range(pcstr section, pcstr key, const Range& fallback)
 {
     const pcstr value = read_string(section, key);
     Range result{};
-    const int count = value ? sscanf_s(value, "%f , %f", &result.lo, &result.hi) : 0;
+    const int count = value ? scan(value, result.lo, " ,", result.hi) : 0;
     if (count < 1)
         return fallback;
     if (count < 2)

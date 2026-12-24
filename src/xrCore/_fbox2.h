@@ -4,19 +4,8 @@
 
 struct Fbox2
 {
-    union
-    {
-        struct
-        {
-            Fvector2 min;
-            Fvector2 max;
-        };
-        struct
-        {
-            float x1, y1;
-            float x2, y2;
-        };
-    };
+    Fvector2 min;
+    Fvector2 max;
 
     auto& set(const Fvector2& _min, const Fvector2& _max)
     {
@@ -111,7 +100,7 @@ struct Fbox2
         return *this;
     }
 
-    BOOL contains(float x, float y) { return (x >= x1) && (x <= x2) && (y >= y1) && (y <= y2); }
+    BOOL contains(float x, float y) { return (x >= min.x) && (x <= max.x) && (y >= min.y) && (y <= max.y); }
     BOOL contains(const Fvector2& p) { return contains(p.x, p.y); }
     BOOL contains(const Fbox2& b) { return contains(b.min) && contains(b.max); }
     BOOL similar(const Fbox2& b) { return min.similar(b.min) && max.similar(b.max); }

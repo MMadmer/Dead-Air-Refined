@@ -430,26 +430,24 @@ void CBaseMonster::settings_read(CInifile const* ini, LPCSTR section, SMonsterSe
     if (ini->line_exist(section, "attack_effector"))
     {
         LPCSTR ppi_section = ini->r_string(section, "attack_effector");
+        SPPInfo& ppi = data.m_attack_effector.ppi;
 
-        READ_SETTINGS(data.m_attack_effector.ppi.duality.h, "duality_h", r_float, ini, ppi_section);
-        READ_SETTINGS(data.m_attack_effector.ppi.duality.v, "duality_v", r_float, ini, ppi_section);
-        READ_SETTINGS(data.m_attack_effector.ppi.gray, "gray", r_float, ini, ppi_section);
-        READ_SETTINGS(data.m_attack_effector.ppi.blur, "blur", r_float, ini, ppi_section);
-        READ_SETTINGS(data.m_attack_effector.ppi.noise.intensity, "noise_intensity", r_float, ini, ppi_section);
-        READ_SETTINGS(data.m_attack_effector.ppi.noise.grain, "noise_grain", r_float, ini, ppi_section);
-        READ_SETTINGS(data.m_attack_effector.ppi.noise.fps, "noise_fps", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.duality.h, "duality_h", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.duality.v, "duality_v", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.gray, "gray", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.blur, "blur", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.noise.intensity, "noise_intensity", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.noise.grain, "noise_grain", r_float, ini, ppi_section);
+        READ_SETTINGS(ppi.noise.fps, "noise_fps", r_float, ini, ppi_section);
 
-        VERIFY(!fis_zero(data.m_attack_effector.ppi.noise.fps));
+        VERIFY(!fis_zero(ppi.noise.fps));
 
         if (ini->line_exist(ppi_section, "color_base"))
-            sscanf(ini->r_string(ppi_section, "color_base"), "%f,%f,%f", &data.m_attack_effector.ppi.color_base.r,
-                &data.m_attack_effector.ppi.color_base.g, &data.m_attack_effector.ppi.color_base.b);
+            scan(ini->r_string(ppi_section, "color_base"), ppi.color_base.r, ',', ppi.color_base.g, ',', ppi.color_base.b);
         if (ini->line_exist(ppi_section, "color_gray"))
-            sscanf(ini->r_string(ppi_section, "color_gray"), "%f,%f,%f", &data.m_attack_effector.ppi.color_gray.r,
-                &data.m_attack_effector.ppi.color_gray.g, &data.m_attack_effector.ppi.color_gray.b);
+            scan(ini->r_string(ppi_section, "color_gray"), ppi.color_gray.r, ',', ppi.color_gray.g, ',', ppi.color_gray.b);
         if (ini->line_exist(ppi_section, "color_add"))
-            sscanf(ini->r_string(ppi_section, "color_add"), "%f,%f,%f", &data.m_attack_effector.ppi.color_add.r,
-                &data.m_attack_effector.ppi.color_add.g, &data.m_attack_effector.ppi.color_add.b);
+            scan(ini->r_string(ppi_section, "color_add"), ppi.color_add.r, ',', ppi.color_add.g, ',', ppi.color_add.b);
 
         READ_SETTINGS(data.m_attack_effector.time, "time", r_float, ini, ppi_section);
         READ_SETTINGS(data.m_attack_effector.time_attack, "time_attack", r_float, ini, ppi_section);

@@ -174,6 +174,17 @@ void end_process(const int code) noexcept
     std::abort();
 }
 
+std::string variable(const pcstr name)
+{
+    size_t size = 0;
+    if (getenv_s(&size, nullptr, 0, name) || !size)
+        return {};
+    std::string value(size, '\0');
+    getenv_s(&size, value.data(), value.size(), name);
+    value.resize(size - 1);
+    return value;
+}
+
 void set_variable(pcstr name, pcstr value) { _putenv_s(name, value); }
 
 Answer show_failure(void* owner, pcstr title, pcstr text, const bool choice)

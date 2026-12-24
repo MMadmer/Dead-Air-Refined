@@ -722,7 +722,7 @@ bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& st
             float speed = 720.f * powf(push, 1.8f) * (1.f + _min(m_pad_cursor_time * 1.6f, 1.2f)) * psUICursorSens;
             if (UI().Focus().Hovered())
                 speed *= 0.55f;
-            PadCursor(*TIR, Fvector2(state.xy).mul(speed * Device.fTimeDeltaUnscaled / _max(state.magnitude, EPS_L)));
+            PadCursor(*TIR, Fvector2{state.x, state.y}.mul(speed * Device.fTimeDeltaUnscaled / _max(state.magnitude, EPS_L)));
             return true;
         }
         }

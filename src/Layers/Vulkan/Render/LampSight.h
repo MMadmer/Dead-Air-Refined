@@ -31,7 +31,7 @@ struct LampOutline
 inline bool lamp_outline(const LampVolume& volume, const Fmatrix& view, const Fmatrix& project, u32 width, u32 height,
     float grow, LampOutline& out)
 {
-    const float near_plane = -project._43 / project._33;
+    const float near_plane = -project.c.z / project.k.z;
     // The slopes x / z and y / z it lies between.
     Fvector2 low{ -flt_max, -flt_max }, high{ flt_max, flt_max };
     out.nearest = 0.f;
@@ -78,8 +78,8 @@ inline bool lamp_outline(const LampVolume& volume, const Fmatrix& view, const Fm
     if (out.nearest <= 0.f)
         return false;
 
-    const float left = low.x * project._11 + project._31, right = high.x * project._11 + project._31;
-    const float bottom = low.y * project._22 + project._32, top = high.y * project._22 + project._32;
+    const float left = low.x * project.i.x + project.k.x, right = high.x * project.i.x + project.k.x;
+    const float bottom = low.y * project.j.y + project.k.y, top = high.y * project.j.y + project.k.y;
     if (left < -1.f || right > 1.f || bottom < -1.f || top > 1.f)
         return false;
     const auto pixel = [](float at, u32 size, float margin) {

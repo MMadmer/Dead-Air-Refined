@@ -66,7 +66,7 @@ SPPInfo read_picture(pcstr section)
 {
     const auto color = [section](pcstr line, SPPInfo::SColor& value)
     {
-        sscanf(pSettings->r_string(section, line), "%f,%f,%f", &value.r, &value.g, &value.b);
+        scan(pSettings->r_string(section, line), value.r, ',', value.g, ',', value.b);
     };
 
     SPPInfo picture;

@@ -544,9 +544,9 @@ bool CUIInventoryToolbar::Init(CUIXml& xml)
             if (w == m_list)
                 continue;
             const Frect& r = w->GetWndRect();
-            const bool beside = r.x2 <= list_pos.x || r.x1 >= list_pos.x + list_size.x;
-            if (!beside && r.y2 <= list_pos.y + EPS_L)
-                ceiling = std::max(ceiling, r.y2);
+            const bool beside = r.rb.x <= list_pos.x || r.lt.x >= list_pos.x + list_size.x;
+            if (!beside && r.rb.y <= list_pos.y + EPS_L)
+                ceiling = std::max(ceiling, r.rb.y);
         }
     }
     const float top = std::max(list_pos.y - lift, ceiling + margin);

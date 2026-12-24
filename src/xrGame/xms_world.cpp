@@ -524,7 +524,7 @@ void RegisterModulePaths(pcstr level_name)
                     xr_sprintf(key, "p%d", i);
                     Fvector position;
                     pcstr text = p.value(key);
-                    if (!text || 3 != sscanf(text, "%f , %f , %f", &position.x, &position.y, &position.z))
+                    if (!text || 3 != scan(text, position.x, " ,", position.y, " ,", position.z))
                         break;
                     CPatrolPathStorage::RuntimePoint point{position, 0, shared_str()};
                     xr_sprintf(key, "p%d_flags", i);
@@ -546,12 +546,13 @@ void RegisterModulePaths(pcstr level_name)
                 xr_vector<CPatrolPathStorage::RuntimeLink> links;
                 if (pcstr text = p.value("links"))
                 {
-                    xr_string buffer = text;
-                    for (char* item = strtok(&buffer[0], ","); item; item = strtok(nullptr, ","))
+                    string256 item;
+                    for (int i = 0, items = _GetItemCount(text); i != items; ++i)
                     {
+                        _GetItem(text, i, item);
                         u32 from = 0, to = 0;
                         float weight = 1.f;
-                        const int got = sscanf(item, " %u - %u : %f", &from, &to, &weight);
+                        const int got = scan(item, from, " -", to, " :", weight);
                         if (got >= 2)
                             links.push_back({from, to, got == 3 ? weight : 1.f});
                     }

@@ -525,14 +525,14 @@ bool view_xf(const Fvector* corner, const Fvector2* uv, const Fvector& normal, c
     const float zn = c.z - sphere.R * 1.25f - 1.f, zf = c.z + sphere.R * 1.25f + 1.f;
     Fmatrix& P = out.P;
     P.identity();
-    P._11 = float(a[0]);
-    P._21 = float(a[1]);
-    P._41 = float(a[2]);
-    P._12 = float(b[0]);
-    P._22 = float(b[1]);
-    P._42 = float(b[2]);
-    P._33 = 1.f / (zf - zn);
-    P._43 = -zn / (zf - zn);
+    P.i.x = float(a[0]);
+    P.j.x = float(a[1]);
+    P.c.x = float(a[2]);
+    P.i.y = float(b[0]);
+    P.j.y = float(b[1]);
+    P.c.y = float(b[2]);
+    P.k.z = 1.f / (zf - zn);
+    P.c.z = -zn / (zf - zn);
     return true;
 }
 

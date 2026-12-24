@@ -388,11 +388,6 @@ constexpr pcstr kMirrors[] = {
     "https://raw.githubusercontent.com/MMadmer/darf-mods/main/public/",
 };
 
-xr_string environment(pcstr name)
-{
-    const pcstr value = std::getenv(name);
-    return value ? xr_string(value) : xr_string();
-}
 } // namespace
 
 bool QaMode() { return strstr(Core.Params, "-qa_catalog") != nullptr; }
@@ -407,7 +402,7 @@ const xr_vector<PublicKey>& MaintainerKeys()
                 out.push_back(key);
         };
         if (QaMode())
-            add(environment("DAR_QA_CATALOG_KEY"));
+            add(Platform::variable("DAR_QA_CATALOG_KEY"));
         else
             for (pcstr text : kMaintainerKeys)
                 add(text);
@@ -423,9 +418,9 @@ const xr_vector<xr_string>& BuiltInMirrors()
         if (QaMode())
         {
             // loopback only: the QA override redirects where bytes come from, nothing else
-            const xr_string base = environment("DAR_QA_CATALOG_BASE");
+            const std::string base = Platform::variable("DAR_QA_CATALOG_BASE");
             if (Net::LoopbackAddress(base) && base.back() == '/')
-                out.push_back(base);
+                out.emplace_back(base);
         }
         else
             for (pcstr mirror : kMirrors)

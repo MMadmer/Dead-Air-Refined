@@ -171,18 +171,18 @@ BOOL CHOM::visible_box(const Fbox& B) const
             _mm_set1_ps(cw));
     };
 
-    const __m128 clipZMin = transformComponent(yMin, m._13, m._23, m._33, m._43);
-    const __m128 clipZMax = transformComponent(yMax, m._13, m._23, m._33, m._43);
+    const __m128 clipZMin = transformComponent(yMin, m.i.z, m.j.z, m.k.z, m.c.z);
+    const __m128 clipZMax = transformComponent(yMax, m.i.z, m.j.z, m.k.z, m.c.z);
     if (least_of(clipZMin, clipZMax) < EPS)
         return TRUE;
 
     const __m128 one = _mm_set1_ps(1.f);
-    const __m128 inverseWMin = _mm_div_ps(one, transformComponent(yMin, m._14, m._24, m._34, m._44));
-    const __m128 inverseWMax = _mm_div_ps(one, transformComponent(yMax, m._14, m._24, m._34, m._44));
-    const __m128 xMin = _mm_mul_ps(transformComponent(yMin, m._11, m._21, m._31, m._41), inverseWMin);
-    const __m128 xMax = _mm_mul_ps(transformComponent(yMax, m._11, m._21, m._31, m._41), inverseWMax);
-    const __m128 yLow = _mm_mul_ps(transformComponent(yMin, m._12, m._22, m._32, m._42), inverseWMin);
-    const __m128 yHigh = _mm_mul_ps(transformComponent(yMax, m._12, m._22, m._32, m._42), inverseWMax);
+    const __m128 inverseWMin = _mm_div_ps(one, transformComponent(yMin, m._14_, m._24_, m._34_, m._44_));
+    const __m128 inverseWMax = _mm_div_ps(one, transformComponent(yMax, m._14_, m._24_, m._34_, m._44_));
+    const __m128 xMin = _mm_mul_ps(transformComponent(yMin, m.i.x, m.j.x, m.k.x, m.c.x), inverseWMin);
+    const __m128 xMax = _mm_mul_ps(transformComponent(yMax, m.i.x, m.j.x, m.k.x, m.c.x), inverseWMax);
+    const __m128 yLow = _mm_mul_ps(transformComponent(yMin, m.i.y, m.j.y, m.k.y, m.c.y), inverseWMin);
+    const __m128 yHigh = _mm_mul_ps(transformComponent(yMax, m.i.y, m.j.y, m.k.y, m.c.y), inverseWMax);
     return !m_buffer.hidden(least_of(xMin, xMax), least_of(yLow, yHigh), greatest_of(xMin, xMax), greatest_of(yLow, yHigh),
         least_of(_mm_mul_ps(clipZMin, inverseWMin), _mm_mul_ps(clipZMax, inverseWMax)));
 }
@@ -218,12 +218,12 @@ BOOL CHOM::visible_opening(const sPoly& P) const
     const Fmatrix& m = m_xform_01;
     for (const Fvector& p : P)
     {
-        const float z = p.x * m._13 + p.y * m._23 + p.z * m._33 + m._43;
+        const float z = p.x * m.i.z + p.y * m.j.z + p.z * m.k.z + m.c.z;
         if (z < EPS)
             return TRUE;
-        const float iw = 1.f / (p.x * m._14 + p.y * m._24 + p.z * m._34 + m._44);
-        area.modify(Fvector2{(p.x * m._11 + p.y * m._21 + p.z * m._31 + m._41) * iw,
-            (p.x * m._12 + p.y * m._22 + p.z * m._32 + m._42) * iw});
+        const float iw = 1.f / (p.x * m._14_ + p.y * m._24_ + p.z * m._34_ + m._44_);
+        area.modify(Fvector2{(p.x * m.i.x + p.y * m.j.x + p.z * m.k.x + m.c.x) * iw,
+            (p.x * m.i.y + p.y * m.j.y + p.z * m.k.y + m.c.y) * iw});
         depth = std::min(depth, z * iw);
     }
     constexpr float round = 1.f / 128.f;

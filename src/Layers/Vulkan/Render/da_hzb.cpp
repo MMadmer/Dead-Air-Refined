@@ -94,11 +94,11 @@ void bind_constants(CBackend& cmd, bool on, const Fmatrix& V, const Fmatrix& P)
     for (u32 k = 0; k < kLevels; ++k)
         cmd.set_ca("da_hzb_lv", k, g.cull.lv[k]);
     // The camera's world to view rows and the projection's terms (TAA's jitter in _31, _32).
-    cmd.set_ca("da_hzb_view", 0, V._11, V._21, V._31, V._41);
-    cmd.set_ca("da_hzb_view", 1, V._12, V._22, V._32, V._42);
-    cmd.set_ca("da_hzb_view", 2, V._13, V._23, V._33, V._43);
-    cmd.set_c("da_hzb_proj", P._11, P._22, P._33, P._43);
-    cmd.set_c("da_hzb_proj2", P._31, P._32, -P._43 / P._33, 0.f);
+    cmd.set_ca("da_hzb_view", 0, V.i.x, V.j.x, V.k.x, V.c.x);
+    cmd.set_ca("da_hzb_view", 1, V.i.y, V.j.y, V.k.y, V.c.y);
+    cmd.set_ca("da_hzb_view", 2, V.i.z, V.j.z, V.k.z, V.c.z);
+    cmd.set_c("da_hzb_proj", P.i.x, P.j.y, P.k.z, P.c.z);
+    cmd.set_c("da_hzb_proj2", P.k.x, P.k.y, -P.c.z / P.k.z, 0.f);
 }
 
 // The levels of a w x h area: level 0 at half of it, each next one half the last, rounded up, down to one texel or `most`

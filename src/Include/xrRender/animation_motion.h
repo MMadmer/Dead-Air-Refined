@@ -1,53 +1,44 @@
 #pragma once
 
-struct MotionID
+struct alignas(u32) MotionID
 {
 public:
-    union
-    {
-        struct
-        {
-            u16 idx : 16; // 14
-            u16 slot : 16; // 2
-        };
-        //.		u16			val;
-        u32 val{ u32(-1) };
-    };
+    u16 idx{ u16(-1) };
+    u16 slot{ u16(-1) };
 
-public:
     ICF MotionID() = default;
 
-    ICF MotionID(MotionID&& other) noexcept : val(other.val)
+    // Both in one number.
+    [[nodiscard]]
+    ICF u32 val() const noexcept { return u32(slot) << 16 | idx; }
+
+    ICF MotionID(MotionID&& other) noexcept : idx(other.idx), slot(other.slot)
     {
         other.invalidate();
     }
 
-    ICF MotionID(const MotionID& other) noexcept : val(other.val) {}
+    ICF MotionID(const MotionID& other) noexcept = default;
 
     ICF MotionID(u16 motion_slot, u16 motion_idx) noexcept
         : idx(motion_idx), slot(motion_slot) {}
 
     ICF MotionID& operator=(MotionID&& other) noexcept
     {
-        val = other.val;
+        set(other.slot, other.idx);
         other.invalidate();
         return *this;
     }
 
-    ICF MotionID& operator=(const MotionID& other) noexcept
-    {
-        val = other.val;
-        return *this;
-    }
+    ICF MotionID& operator=(const MotionID& other) noexcept = default;
 
     [[nodiscard]]
-    ICF bool operator==(const MotionID& tgt) const noexcept { return tgt.val == val; }
+    ICF bool operator==(const MotionID& tgt) const noexcept { return tgt.val() == val(); }
 
     [[nodiscard]]
-    ICF bool operator!=(const MotionID& tgt) const noexcept { return tgt.val != val; }
+    ICF bool operator!=(const MotionID& tgt) const noexcept { return tgt.val() != val(); }
 
     [[nodiscard]]
-    ICF bool operator<(const MotionID& tgt) const noexcept { return val < tgt.val; }
+    ICF bool operator<(const MotionID& tgt) const noexcept { return val() < tgt.val(); }
 
     [[nodiscard]]
     ICF bool operator!() const noexcept { return !valid(); }
@@ -58,10 +49,10 @@ public:
         idx = motion_idx;
     }
 
-    ICF void invalidate() noexcept { val = u32(-1); }
+    ICF void invalidate() noexcept { idx = slot = u16(-1); }
 
     [[nodiscard]]
-    ICF bool valid() const noexcept { return val != u32(-1); }
+    ICF bool valid() const noexcept { return val() != u32(-1); }
 
     [[nodiscard]]
     ICF const MotionID* get() const noexcept { return this; };

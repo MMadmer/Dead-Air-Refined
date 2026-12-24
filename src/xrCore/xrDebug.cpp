@@ -30,8 +30,8 @@ bool LogStackTrace(const u32 thread, pcstr title)
 // programs that such a run starts inherit it.
 bool xrDebug::Unattended()
 {
-    const pcstr value = std::getenv("GRIZZLY_UNATTENDED");
-    return value && *value && *value != '0';
+    const std::string value = Platform::variable("GRIZZLY_UNATTENDED");
+    return !value.empty() && !value.starts_with('0');
 }
 
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)

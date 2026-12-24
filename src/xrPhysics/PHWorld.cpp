@@ -55,7 +55,7 @@ void CPHWorld::Create(CObjectSpace* os, IPhysicsObjects* objects)
     m_bodies = std::make_unique<Solver::World>(*os->GetStaticModel());
     m_bodies->set_gravity(Gravity());
     phBoundaries.set(os->GetBoundingVolume());
-    phBoundaries.y1 -= fall_depth;
+    phBoundaries.vMin.y -= fall_depth;
     forget_groups();
     SetStep(ph_console::ph_step_time);
 }

@@ -278,28 +278,14 @@ bool CDemoPlay::ProcessCam(CameraPose& view)
         int f4 = f3 + 1;
         clamp_by_max(f4);
 
-        Fmatrix *m1, *m2, *m3, *m4;
+        const Fmatrix* const keys[4]{(Fmatrix*)&seq[f1], (Fmatrix*)&seq[f2], (Fmatrix*)&seq[f3], (Fmatrix*)&seq[f4]};
         Fvector v[4];
-        m1 = (Fmatrix*)&seq[f1];
-        m2 = (Fmatrix*)&seq[f2];
-        m3 = (Fmatrix*)&seq[f3];
-        m4 = (Fmatrix*)&seq[f4];
 
         for (int i = 0; i < 4; i++)
         {
-            v[0].x = m1->m[i][0];
-            v[0].y = m1->m[i][1];
-            v[0].z = m1->m[i][2];
-            v[1].x = m2->m[i][0];
-            v[1].y = m2->m[i][1];
-            v[1].z = m2->m[i][2];
-            v[2].x = m3->m[i][0];
-            v[2].y = m3->m[i][1];
-            v[2].z = m3->m[i][2];
-            v[3].x = m4->m[i][0];
-            v[3].y = m4->m[i][1];
-            v[3].z = m4->m[i][2];
-            spline1(t, &(v[0]), (Fvector*)&(Device.mView.m[i][0]));
+            for (int key = 0; key < 4; ++key)
+                v[key].set((*keys[key])[i]);
+            spline1(t, &(v[0]), (Fvector*)&(Device.mView[i][0]));
         }
 
         Fmatrix mInvCamera;

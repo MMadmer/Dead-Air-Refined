@@ -419,7 +419,7 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
         Frect rect;
         m_compare_wnd->GetAbsoluteRect(rect);
         const Fvector2 cursor = GetUICursor().GetCursorPosition();
-        m_compare_wnd->OnMouseAction(cursor.x - rect.left, cursor.y - rect.top, mouse_action);
+        m_compare_wnd->OnMouseAction(cursor.x - rect.lt.x, cursor.y - rect.lt.y, mouse_action);
         return true;
     }
 

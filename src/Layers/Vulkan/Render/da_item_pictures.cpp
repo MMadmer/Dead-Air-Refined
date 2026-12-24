@@ -321,18 +321,18 @@ Camera fit(const Key& key, const xr_vector<Fvector>& points)
     Camera c;
     Fmatrix& W = c.world;
     W.identity();
-    W._11 = x.x * unit, W._21 = x.y * unit, W._31 = x.z * unit, W._41 = -middle.x * unit;
-    W._12 = y.x * unit, W._22 = y.y * unit, W._32 = y.z * unit, W._42 = -middle.y * unit;
-    W._13 = look.x * unit, W._23 = look.y * unit, W._33 = look.z * unit, W._43 = kMiddle - middle.z * unit;
+    W.i.x = x.x * unit, W.j.x = x.y * unit, W.k.x = x.z * unit, W.c.x = -middle.x * unit;
+    W.i.y = y.x * unit, W.j.y = y.y * unit, W.k.y = y.z * unit, W.c.y = -middle.y * unit;
+    W.i.z = look.x * unit, W.j.z = look.y * unit, W.k.z = look.z * unit, W.c.z = kMiddle - middle.z * unit;
 
     Fmatrix& P = c.project;
     P.identity();
-    P._11 = 2.f * pixels / (float(key.width) * unit);
-    P._22 = 2.f * pixels / (float(key.height) * unit);
-    P._33 = 1.f / (kFar - kNear);
-    P._41 = 2.f * key.pose[4];
-    P._42 = -2.f * key.pose[5];
-    P._43 = -kNear / (kFar - kNear);
+    P.i.x = 2.f * pixels / (float(key.width) * unit);
+    P.j.y = 2.f * pixels / (float(key.height) * unit);
+    P.k.z = 1.f / (kFar - kNear);
+    P.c.x = 2.f * key.pose[4];
+    P.c.y = -2.f * key.pose[5];
+    P.c.z = -kNear / (kFar - kNear);
     c.texel = unit / (pixels * kSamples);
     return c;
 }

@@ -260,7 +260,7 @@ bool UIArtefactParamItem::Init(CUIXml& xml, pcstr section, pcstr caption,
         UI().ClientToScreenScaledWidth(space_len);
 
         auto rect = GetWndRect();
-        rect.x1 += TextItemControl()->m_TextOffset.x + text_len + space_len;
+        rect.lt.x += TextItemControl()->m_TextOffset.x + text_len + space_len;
         m_value.SetWndRect(rect);
 
         m_magnitude = magnitude;

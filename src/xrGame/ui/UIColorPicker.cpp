@@ -42,10 +42,10 @@ u32 hsv_of(float h, float s, float v)
 Frect rect_of(CUIXml& xml, pcstr path)
 {
     Frect r;
-    r.x1 = xml.ReadAttribFlt(path, 0, "x", 0.f);
-    r.y1 = xml.ReadAttribFlt(path, 0, "y", 0.f);
-    r.x2 = r.x1 + xml.ReadAttribFlt(path, 0, "width", 0.f);
-    r.y2 = r.y1 + xml.ReadAttribFlt(path, 0, "height", 0.f);
+    r.lt.x = xml.ReadAttribFlt(path, 0, "x", 0.f);
+    r.lt.y = xml.ReadAttribFlt(path, 0, "y", 0.f);
+    r.rb.x = r.lt.x + xml.ReadAttribFlt(path, 0, "width", 0.f);
+    r.rb.y = r.lt.y + xml.ReadAttribFlt(path, 0, "height", 0.f);
     return r;
 }
 
@@ -265,20 +265,20 @@ void CUIColorPicker::Drag(const Fvector2& at)
     {
         // the wheel is a circle on the screen: its half sizes in the interface's units differ across
         const float rx = m_wheel.width() * 0.5f, ry = m_wheel.height() * 0.5f;
-        const float dx = (at.x - (m_wheel.x1 + rx)) / rx, dy = (at.y - (m_wheel.y1 + ry)) / ry;
+        const float dx = (at.x - (m_wheel.lt.x + rx)) / rx, dy = (at.y - (m_wheel.lt.y + ry)) / ry;
         m_h = std::atan2(-dy, dx) / Tau;
         m_h -= std::floor(m_h);
         m_s = std::min(std::sqrt(dx * dx + dy * dy), 1.f);
     }
     else if (m_drag == PartSaturation)
-        m_s = 1.f - std::clamp((at.y - m_sat.y1) / m_sat.height(), 0.f, 1.f);
+        m_s = 1.f - std::clamp((at.y - m_sat.lt.y) / m_sat.height(), 0.f, 1.f);
     else if (m_drag == PartValue)
-        m_v = 1.f - std::clamp((at.y - m_val.y1) / m_val.height(), 0.f, 1.f);
+        m_v = 1.f - std::clamp((at.y - m_val.lt.y) / m_val.height(), 0.f, 1.f);
     else if (m_drag >= PartTrack)
     {
         const u8 row = m_drag - PartTrack;
         const Frect& track = m_tracks[row];
-        const float t = std::clamp((at.x - track.x1) / track.width(), 0.f, 1.f);
+        const float t = std::clamp((at.x - track.lt.x) / track.width(), 0.f, 1.f);
         if (row <= RowB)
         {
             Fvector3 lin = Linear();
@@ -314,9 +314,9 @@ bool CUIColorPicker::OnMouseAction(float x, float y, EUIMessages mouse_action)
     if (mouse_action == WINDOW_LBUTTON_DOWN || mouse_action == WINDOW_LBUTTON_DB_CLICK)
     {
         const float rx = m_wheel.width() * 0.5f, ry = m_wheel.height() * 0.5f;
-        const float dx = (x - (m_wheel.x1 + rx)) / rx, dy = (y - (m_wheel.y1 + ry)) / ry;
+        const float dx = (x - (m_wheel.lt.x + rx)) / rx, dy = (y - (m_wheel.lt.y + ry)) / ry;
         // a slider takes a click a little round its track too
-        const auto close_to = [&](const Frect& r) { return x >= r.x1 - 2.f && x <= r.x2 + 2.f && y >= r.y1 - 6.f && y <= r.y2 + 6.f; };
+        const auto close_to = [&](const Frect& r) { return x >= r.lt.x - 2.f && x <= r.rb.x + 2.f && y >= r.lt.y - 6.f && y <= r.rb.y + 6.f; };
         if (dx * dx + dy * dy <= 1.f)
             m_drag = PartWheel;
         else if (m_sat.in(x, y))
@@ -347,7 +347,7 @@ void CUIColorPicker::Draw()
 {
     Fvector2 o;
     GetAbsolutePos(o);
-    const auto abs = [&](const Frect& r) { return Frect().set(r.x1 + o.x, r.y1 + o.y, r.x2 + o.x, r.y2 + o.y); };
+    const auto abs = [&](const Frect& r) { return Frect().set(r.lt.x + o.x, r.lt.y + o.y, r.rb.x + o.x, r.rb.y + o.y); };
     const float kx = UI().get_current_kx();
     const u32 frame = color_rgba(232, 230, 224, 90);
 
@@ -357,8 +357,8 @@ void CUIColorPicker::Draw()
     UIShape::Draw(wheel, box(0, frame, 1.f, wheel.height() * 0.5f));
     {
         const float rx = wheel.width() * 0.5f, ry = wheel.height() * 0.5f;
-        const float cx = wheel.x1 + rx + std::cos(m_h * Tau) * m_s * rx;
-        const float cy = wheel.y1 + ry - std::sin(m_h * Tau) * m_s * ry;
+        const float cx = wheel.lt.x + rx + std::cos(m_h * Tau) * m_s * rx;
+        const float cy = wheel.lt.y + ry - std::sin(m_h * Tau) * m_s * ry;
         marker(Frect().set(cx - 6.f * kx, cy - 6.f, cx + 6.f * kx, cy + 6.f), 6.f);
     }
 
@@ -369,8 +369,8 @@ void CUIColorPicker::Draw()
     for (const auto& [bar, t] : { std::pair{ sat, 1.f - m_s }, std::pair{ val, 1.f - m_v } })
     {
         UIShape::Draw(bar, box(0, frame, 1.f, 2.f));
-        const float y = bar.y1 + t * bar.height();
-        marker(Frect().set(bar.x1 - 2.f * kx, y - 3.f, bar.x2 + 2.f * kx, y + 3.f), 1.f);
+        const float y = bar.lt.y + t * bar.height();
+        marker(Frect().set(bar.lt.x - 2.f * kx, y - 3.f, bar.rb.x + 2.f * kx, y + 3.f), 1.f);
     }
 
     // the old colour and the new
@@ -409,8 +409,8 @@ void CUIColorPicker::Draw()
             t = m_v;
         }
         UIShape::Draw(track, box(0, frame, 1.f, 2.f));
-        const float x = track.x1 + std::clamp(t, 0.f, 1.f) * track.width();
-        marker(Frect().set(x - 2.5f * kx, track.y1 - 3.f, x + 2.5f * kx, track.y2 + 3.f), 1.f);
+        const float x = track.lt.x + std::clamp(t, 0.f, 1.f) * track.width();
+        marker(Frect().set(x - 2.5f * kx, track.lt.y - 3.f, x + 2.5f * kx, track.rb.y + 3.f), 1.f);
     }
 
     CUIWindow::Draw();

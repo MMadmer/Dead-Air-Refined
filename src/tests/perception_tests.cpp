@@ -49,7 +49,7 @@ struct Curtains
                 tri.verts[0] = first;
                 tri.verts[1] = first + corner;
                 tri.verts[2] = first + corner + 1;
-                tri.material = u16(material);
+                tri.face.material = u16(material);
                 tris.push_back(tri);
             }
         }
@@ -110,7 +110,7 @@ TEST(perception, a_visited_ray_meets_what_a_queried_one_meets)
             vert = u32(verts.size());
             verts.push_back(Fvector().add(middle, Fvector{random(-3.f, 3.f), random(-3.f, 3.f), random(-3.f, 3.f)}));
         }
-        tri.material = i % 3;
+        tri.face.material = i % 3;
         tris.push_back(tri);
     }
     CDB::MODEL model;
@@ -157,7 +157,7 @@ TEST(perception, a_visited_ray_meets_what_a_queried_one_meets)
         {
             const CDB::RESULT* near_one = nullptr;
             for (const CDB::RESULT& hit : *collider.r_get())
-                if (hit.material != passes && (!near_one || hit.range < near_one->range))
+                if (hit.face.material != passes && (!near_one || hit.range < near_one->range))
                     near_one = &hit;
             CDB::RAY_HIT found{};
             const bool any = CDB::ray_nearest(
@@ -249,7 +249,7 @@ TEST(perception_bench, rays)
         tri.verts[0] = a;
         tri.verts[1] = b;
         tri.verts[2] = c;
-        tri.material = u16(material);
+        tri.face.material = u16(material);
         tris.push_back(tri);
     };
     const auto height = [](float x, float z) { return 2.f * _sin(x * .05f) * _cos(z * .04f); };

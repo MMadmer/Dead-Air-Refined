@@ -22,22 +22,22 @@ Fmatrix& Fmatrix::rotation(const Fquaternion& Q)
 	float wy = Q.w*Q.y;
 	float wz = Q.w*Q.z;
 
-	_11 = 1 - 2 * (yy + zz);
-	_12 = 2 * (xy - wz);
-	_13 = 2 * (xz + wy);
-	_14 = 0;
-	_21 = 2 * (xy + wz);
-	_22 = 1 - 2 * (xx + zz);
-	_23 = 2 * (yz - wx);
-	_24 = 0;
-	_31 = 2 * (xz - wy);
-	_32 = 2 * (yz + wx);
-	_33 = 1 - 2 * (xx + yy);
-	_34 = 0;
-	_41 = 0;
-	_42 = 0;
-	_43 = 0;
-	_44 = 1;
+	i.x = 1 - 2 * (yy + zz);
+	i.y = 2 * (xy - wz);
+	i.z = 2 * (xz + wy);
+	_14_ = 0;
+	j.x = 2 * (xy + wz);
+	j.y = 1 - 2 * (xx + zz);
+	j.z = 2 * (yz - wx);
+	_24_ = 0;
+	k.x = 2 * (xz - wy);
+	k.y = 2 * (yz + wx);
+	k.z = 1 - 2 * (xx + yy);
+	_34_ = 0;
+	c.x = 0;
+	c.y = 0;
+	c.z = 0;
+	_44_ = 1;
 	return *this;
 }
 
@@ -53,43 +53,43 @@ Fmatrix& Fmatrix::mk_xform(const Fquaternion& Q, const Fvector& V)
 	float wy = Q.w*Q.y;
 	float wz = Q.w*Q.z;
 
-	_11 = 1 - 2 * (yy + zz);
-	_12 = 2 * (xy - wz);
-	_13 = 2 * (xz + wy);
-	_14 = 0;
-	_21 = 2 * (xy + wz);
-	_22 = 1 - 2 * (xx + zz);
-	_23 = 2 * (yz - wx);
-	_24 = 0;
-	_31 = 2 * (xz - wy);
-	_32 = 2 * (yz + wx);
-	_33 = 1 - 2 * (xx + yy);
-	_34 = 0;
-	_41 = V.x;
-	_42 = V.y;
-	_43 = V.z;
-	_44 = 1;
+	i.x = 1 - 2 * (yy + zz);
+	i.y = 2 * (xy - wz);
+	i.z = 2 * (xz + wy);
+	_14_ = 0;
+	j.x = 2 * (xy + wz);
+	j.y = 1 - 2 * (xx + zz);
+	j.z = 2 * (yz - wx);
+	_24_ = 0;
+	k.x = 2 * (xz - wy);
+	k.y = 2 * (yz + wx);
+	k.z = 1 - 2 * (xx + yy);
+	_34_ = 0;
+	c.x = V.x;
+	c.y = V.y;
+	c.z = V.z;
+	_44_ = 1;
 	return *this;
 }
 
 Fmatrix& Fmatrix::identity()
 {
-	_11 = 1;
-	_12 = 0;
-	_13 = 0;
-	_14 = 0;
-	_21 = 0;
-	_22 = 1;
-	_23 = 0;
-	_24 = 0;
-	_31 = 0;
-	_32 = 0;
-	_33 = 1;
-	_34 = 0;
-	_41 = 0;
-	_42 = 0;
-	_43 = 0;
-	_44 = 1;
+	i.x = 1;
+	i.y = 0;
+	i.z = 0;
+	_14_ = 0;
+	j.x = 0;
+	j.y = 1;
+	j.z = 0;
+	_24_ = 0;
+	k.x = 0;
+	k.y = 0;
+	k.z = 1;
+	_34_ = 0;
+	c.x = 0;
+	c.y = 0;
+	c.z = 0;
+	_44_ = 1;
 	return *this;
 }
 
@@ -97,25 +97,25 @@ Fmatrix& Fmatrix::identity()
 Fmatrix& Fmatrix::mul(const Fmatrix& A, const Fmatrix& B)
 {
 	VERIFY((this != &A) && (this != &B));
-	m[0][0] = A.m[0][0] * B.m[0][0] + A.m[1][0] * B.m[0][1] + A.m[2][0] * B.m[0][2] + A.m[3][0] * B.m[0][3];
-	m[0][1] = A.m[0][1] * B.m[0][0] + A.m[1][1] * B.m[0][1] + A.m[2][1] * B.m[0][2] + A.m[3][1] * B.m[0][3];
-	m[0][2] = A.m[0][2] * B.m[0][0] + A.m[1][2] * B.m[0][1] + A.m[2][2] * B.m[0][2] + A.m[3][2] * B.m[0][3];
-	m[0][3] = A.m[0][3] * B.m[0][0] + A.m[1][3] * B.m[0][1] + A.m[2][3] * B.m[0][2] + A.m[3][3] * B.m[0][3];
+	i.x = A.i.x * B.i.x + A.j.x * B.i.y + A.k.x * B.i.z + A.c.x * B._14_;
+	i.y = A.i.y * B.i.x + A.j.y * B.i.y + A.k.y * B.i.z + A.c.y * B._14_;
+	i.z = A.i.z * B.i.x + A.j.z * B.i.y + A.k.z * B.i.z + A.c.z * B._14_;
+	_14_ = A._14_ * B.i.x + A._24_ * B.i.y + A._34_ * B.i.z + A._44_ * B._14_;
 
-	m[1][0] = A.m[0][0] * B.m[1][0] + A.m[1][0] * B.m[1][1] + A.m[2][0] * B.m[1][2] + A.m[3][0] * B.m[1][3];
-	m[1][1] = A.m[0][1] * B.m[1][0] + A.m[1][1] * B.m[1][1] + A.m[2][1] * B.m[1][2] + A.m[3][1] * B.m[1][3];
-	m[1][2] = A.m[0][2] * B.m[1][0] + A.m[1][2] * B.m[1][1] + A.m[2][2] * B.m[1][2] + A.m[3][2] * B.m[1][3];
-	m[1][3] = A.m[0][3] * B.m[1][0] + A.m[1][3] * B.m[1][1] + A.m[2][3] * B.m[1][2] + A.m[3][3] * B.m[1][3];
+	j.x = A.i.x * B.j.x + A.j.x * B.j.y + A.k.x * B.j.z + A.c.x * B._24_;
+	j.y = A.i.y * B.j.x + A.j.y * B.j.y + A.k.y * B.j.z + A.c.y * B._24_;
+	j.z = A.i.z * B.j.x + A.j.z * B.j.y + A.k.z * B.j.z + A.c.z * B._24_;
+	_24_ = A._14_ * B.j.x + A._24_ * B.j.y + A._34_ * B.j.z + A._44_ * B._24_;
 
-	m[2][0] = A.m[0][0] * B.m[2][0] + A.m[1][0] * B.m[2][1] + A.m[2][0] * B.m[2][2] + A.m[3][0] * B.m[2][3];
-	m[2][1] = A.m[0][1] * B.m[2][0] + A.m[1][1] * B.m[2][1] + A.m[2][1] * B.m[2][2] + A.m[3][1] * B.m[2][3];
-	m[2][2] = A.m[0][2] * B.m[2][0] + A.m[1][2] * B.m[2][1] + A.m[2][2] * B.m[2][2] + A.m[3][2] * B.m[2][3];
-	m[2][3] = A.m[0][3] * B.m[2][0] + A.m[1][3] * B.m[2][1] + A.m[2][3] * B.m[2][2] + A.m[3][3] * B.m[2][3];
+	k.x = A.i.x * B.k.x + A.j.x * B.k.y + A.k.x * B.k.z + A.c.x * B._34_;
+	k.y = A.i.y * B.k.x + A.j.y * B.k.y + A.k.y * B.k.z + A.c.y * B._34_;
+	k.z = A.i.z * B.k.x + A.j.z * B.k.y + A.k.z * B.k.z + A.c.z * B._34_;
+	_34_ = A._14_ * B.k.x + A._24_ * B.k.y + A._34_ * B.k.z + A._44_ * B._34_;
 
-	m[3][0] = A.m[0][0] * B.m[3][0] + A.m[1][0] * B.m[3][1] + A.m[2][0] * B.m[3][2] + A.m[3][0] * B.m[3][3];
-	m[3][1] = A.m[0][1] * B.m[3][0] + A.m[1][1] * B.m[3][1] + A.m[2][1] * B.m[3][2] + A.m[3][1] * B.m[3][3];
-	m[3][2] = A.m[0][2] * B.m[3][0] + A.m[1][2] * B.m[3][1] + A.m[2][2] * B.m[3][2] + A.m[3][2] * B.m[3][3];
-	m[3][3] = A.m[0][3] * B.m[3][0] + A.m[1][3] * B.m[3][1] + A.m[2][3] * B.m[3][2] + A.m[3][3] * B.m[3][3];
+	c.x = A.i.x * B.c.x + A.j.x * B.c.y + A.k.x * B.c.z + A.c.x * B._44_;
+	c.y = A.i.y * B.c.x + A.j.y * B.c.y + A.k.y * B.c.z + A.c.y * B._44_;
+	c.z = A.i.z * B.c.x + A.j.z * B.c.y + A.k.z * B.c.z + A.c.z * B._44_;
+	_44_ = A._14_ * B.c.x + A._24_ * B.c.y + A._34_ * B.c.z + A._44_ * B._44_;
 	return *this;
 }
 
@@ -123,9 +123,9 @@ Fmatrix& Fmatrix::mul(const Fmatrix& A, const Fmatrix& B)
 Fmatrix& Fmatrix::mul_43(const Fmatrix& A, const Fmatrix& B)
 {
 	VERIFY((this != &A) && (this != &B));
-    const __m128 basisI = _mm_loadu_ps(A.m[0]);
-    const __m128 basisJ = _mm_loadu_ps(A.m[1]);
-    const __m128 basisK = _mm_loadu_ps(A.m[2]);
+    const __m128 basisI = _mm_loadu_ps(&A.i.x);
+    const __m128 basisJ = _mm_loadu_ps(&A.j.x);
+    const __m128 basisK = _mm_loadu_ps(&A.k.x);
 
     const auto transformBasis = [&](const float* row)
     {
@@ -135,88 +135,88 @@ Fmatrix& Fmatrix::mul_43(const Fmatrix& A, const Fmatrix& B)
         return _mm_add_ps(firstPair, _mm_mul_ps(basisK, _mm_set1_ps(row[2])));
     };
 
-    _mm_storeu_ps(m[0], transformBasis(B.m[0]));
-    _mm_storeu_ps(m[1], transformBasis(B.m[1]));
-    _mm_storeu_ps(m[2], transformBasis(B.m[2]));
-    _mm_storeu_ps(m[3], _mm_add_ps(transformBasis(B.m[3]), _mm_loadu_ps(A.m[3])));
+    _mm_storeu_ps(&i.x, transformBasis(B[0]));
+    _mm_storeu_ps(&j.x, transformBasis(B[1]));
+    _mm_storeu_ps(&k.x, transformBasis(B[2]));
+    _mm_storeu_ps(&c.x, _mm_add_ps(transformBasis(B[3]), _mm_loadu_ps(&A.c.x)));
 
-    _14 = 0.0f;
-    _24 = 0.0f;
-    _34 = 0.0f;
-    _44 = 1.0f;
+    _14_ = 0.0f;
+    _24_ = 0.0f;
+    _34_ = 0.0f;
+    _44_ = 1.0f;
 	return *this;
 }
 
 Fmatrix& Fmatrix::invert(const Fmatrix& a)   // important: this is 4x3 invert, not the 4x4 one
 {
 	// faster than self-invert
-	float fDetInv = (a._11 * (a._22 * a._33 - a._23 * a._32) -
-		a._12 * (a._21 * a._33 - a._23 * a._31) +
-		a._13 * (a._21 * a._32 - a._22 * a._31));
+	float fDetInv = (a.i.x * (a.j.y * a.k.z - a.j.z * a.k.y) -
+		a.i.y * (a.j.x * a.k.z - a.j.z * a.k.x) +
+		a.i.z * (a.j.x * a.k.y - a.j.y * a.k.x));
 
 	VERIFY(_abs(fDetInv) > flt_zero);
 	fDetInv = 1.0f / fDetInv;
 
-	_11 = fDetInv * (a._22 * a._33 - a._23 * a._32);
-	_12 = -fDetInv * (a._12 * a._33 - a._13 * a._32);
-	_13 = fDetInv * (a._12 * a._23 - a._13 * a._22);
-	_14 = 0.0f;
+	i.x = fDetInv * (a.j.y * a.k.z - a.j.z * a.k.y);
+	i.y = -fDetInv * (a.i.y * a.k.z - a.i.z * a.k.y);
+	i.z = fDetInv * (a.i.y * a.j.z - a.i.z * a.j.y);
+	_14_ = 0.0f;
 
-	_21 = -fDetInv * (a._21 * a._33 - a._23 * a._31);
-	_22 = fDetInv * (a._11 * a._33 - a._13 * a._31);
-	_23 = -fDetInv * (a._11 * a._23 - a._13 * a._21);
-	_24 = 0.0f;
+	j.x = -fDetInv * (a.j.x * a.k.z - a.j.z * a.k.x);
+	j.y = fDetInv * (a.i.x * a.k.z - a.i.z * a.k.x);
+	j.z = -fDetInv * (a.i.x * a.j.z - a.i.z * a.j.x);
+	_24_ = 0.0f;
 
-	_31 = fDetInv * (a._21 * a._32 - a._22 * a._31);
-	_32 = -fDetInv * (a._11 * a._32 - a._12 * a._31);
-	_33 = fDetInv * (a._11 * a._22 - a._12 * a._21);
-	_34 = 0.0f;
+	k.x = fDetInv * (a.j.x * a.k.y - a.j.y * a.k.x);
+	k.y = -fDetInv * (a.i.x * a.k.y - a.i.y * a.k.x);
+	k.z = fDetInv * (a.i.x * a.j.y - a.i.y * a.j.x);
+	_34_ = 0.0f;
 
-	_41 = -(a._41 * _11 + a._42 * _21 + a._43 * _31);
-	_42 = -(a._41 * _12 + a._42 * _22 + a._43 * _32);
-	_43 = -(a._41 * _13 + a._42 * _23 + a._43 * _33);
-	_44 = 1.0f;
+	c.x = -(a.c.x * i.x + a.c.y * j.x + a.c.z * k.x);
+	c.y = -(a.c.x * i.y + a.c.y * j.y + a.c.z * k.y);
+	c.z = -(a.c.x * i.z + a.c.y * j.z + a.c.z * k.z);
+	_44_ = 1.0f;
 	return *this;
 }
 
 bool Fmatrix::invert_b(const Fmatrix& a)   // important: this is 4x3 invert, not the 4x4 one
 {
 	// faster than self-invert
-	float fDetInv = (a._11 * (a._22 * a._33 - a._23 * a._32) -
-		a._12 * (a._21 * a._33 - a._23 * a._31) +
-		a._13 * (a._21 * a._32 - a._22 * a._31));
+	float fDetInv = (a.i.x * (a.j.y * a.k.z - a.j.z * a.k.y) -
+		a.i.y * (a.j.x * a.k.z - a.j.z * a.k.x) +
+		a.i.z * (a.j.x * a.k.y - a.j.y * a.k.x));
 
 	if (_abs(fDetInv) <= flt_zero) return false;
 	fDetInv = 1.0f / fDetInv;
 
-	_11 = fDetInv * (a._22 * a._33 - a._23 * a._32);
-	_12 = -fDetInv * (a._12 * a._33 - a._13 * a._32);
-	_13 = fDetInv * (a._12 * a._23 - a._13 * a._22);
-	_14 = 0.0f;
+	i.x = fDetInv * (a.j.y * a.k.z - a.j.z * a.k.y);
+	i.y = -fDetInv * (a.i.y * a.k.z - a.i.z * a.k.y);
+	i.z = fDetInv * (a.i.y * a.j.z - a.i.z * a.j.y);
+	_14_ = 0.0f;
 
-	_21 = -fDetInv * (a._21 * a._33 - a._23 * a._31);
-	_22 = fDetInv * (a._11 * a._33 - a._13 * a._31);
-	_23 = -fDetInv * (a._11 * a._23 - a._13 * a._21);
-	_24 = 0.0f;
+	j.x = -fDetInv * (a.j.x * a.k.z - a.j.z * a.k.x);
+	j.y = fDetInv * (a.i.x * a.k.z - a.i.z * a.k.x);
+	j.z = -fDetInv * (a.i.x * a.j.z - a.i.z * a.j.x);
+	_24_ = 0.0f;
 
-	_31 = fDetInv * (a._21 * a._32 - a._22 * a._31);
-	_32 = -fDetInv * (a._11 * a._32 - a._12 * a._31);
-	_33 = fDetInv * (a._11 * a._22 - a._12 * a._21);
-	_34 = 0.0f;
+	k.x = fDetInv * (a.j.x * a.k.y - a.j.y * a.k.x);
+	k.y = -fDetInv * (a.i.x * a.k.y - a.i.y * a.k.x);
+	k.z = fDetInv * (a.i.x * a.j.y - a.i.y * a.j.x);
+	_34_ = 0.0f;
 
-	_41 = -(a._41 * _11 + a._42 * _21 + a._43 * _31);
-	_42 = -(a._41 * _12 + a._42 * _22 + a._43 * _32);
-	_43 = -(a._41 * _13 + a._42 * _23 + a._43 * _33);
-	_44 = 1.0f;
+	c.x = -(a.c.x * i.x + a.c.y * j.x + a.c.z * k.x);
+	c.y = -(a.c.x * i.y + a.c.y * j.y + a.c.z * k.y);
+	c.z = -(a.c.x * i.z + a.c.y * j.z + a.c.z * k.z);
+	_44_ = 1.0f;
 	return true;
 }
 
 Fmatrix& Fmatrix::invert_44(const Fmatrix& a)
 {
-    const float &a11 = a._11, &a12 = a._12, &a13 = a._13, &a14 = a._14;
-    const float &a21 = a._21, &a22 = a._22, &a23 = a._23, &a24 = a._24;
-    const float &a31 = a._31, &a32 = a._32, &a33 = a._33, &a34 = a._34;
-    const float &a41 = a._41, &a42 = a._42, &a43 = a._43, &a44 = a._44;
+    const float &a11 = a.i.x, &a12 = a.i.y, &a13 = a.i.z, &a14 = a._14_;
+    const float &a21 = a.j.x, &a22 = a.j.y, &a23 = a.j.z, &a24 = a._24_;
+    const float &a31 = a.k.x, &a32 = a.k.y, &a33 = a.k.z, &a34 = a._34_;
+    const float &a41 = a.c.x, &a42 = a.c.y, &a43 = a.c.z, &a44 = a._44_;
 
     float mn1 = a33 * a44 - a34 * a43;
     float mn2 = a32 * a44 - a34 * a42;
@@ -235,47 +235,47 @@ Fmatrix& Fmatrix::invert_44(const Fmatrix& a)
 
     detInv = 1.f / detInv;
 
-    _11 = detInv * A11;
-    _12 = -detInv * (a12 * mn1 - a32 * (a13 * a44 - a43 * a14) + a42 * (a13 * a34 - a33 * a14));
-    _13 = detInv * (a12 * (a23 * a44 - a43 * a24) - a22 * (a13 * a44 - a43 * a14) + a42 * (a13 * a24 - a23 * a14));
-    _14 = -detInv * (a12 * (a23 * a34 - a33 * a24) - a22 * (a13 * a34 - a33 * a14) + a32 * (a13 * a24 - a23 * a14));
+    i.x = detInv * A11;
+    i.y = -detInv * (a12 * mn1 - a32 * (a13 * a44 - a43 * a14) + a42 * (a13 * a34 - a33 * a14));
+    i.z = detInv * (a12 * (a23 * a44 - a43 * a24) - a22 * (a13 * a44 - a43 * a14) + a42 * (a13 * a24 - a23 * a14));
+    _14_ = -detInv * (a12 * (a23 * a34 - a33 * a24) - a22 * (a13 * a34 - a33 * a14) + a32 * (a13 * a24 - a23 * a14));
 
-    _21 = detInv * A12;
-    _22 = detInv * (a11 * mn1 - a31 * (a13 * a44 - a43 * a14) + a41 * (a13 * a34 - a33 * a14));
-    _23 = -detInv * (a11 * (a23 * a44 - a43 * a24) - a21 * (a13 * a44 - a43 * a14) + a41 * (a13 * a24 - a23 * a14));
-    _24 = detInv * (a11 * (a23 * a34 - a33 * a24) - a21 * (a13 * a34 - a33 * a14) + a31 * (a13 * a24 - a23 * a14));
+    j.x = detInv * A12;
+    j.y = detInv * (a11 * mn1 - a31 * (a13 * a44 - a43 * a14) + a41 * (a13 * a34 - a33 * a14));
+    j.z = -detInv * (a11 * (a23 * a44 - a43 * a24) - a21 * (a13 * a44 - a43 * a14) + a41 * (a13 * a24 - a23 * a14));
+    _24_ = detInv * (a11 * (a23 * a34 - a33 * a24) - a21 * (a13 * a34 - a33 * a14) + a31 * (a13 * a24 - a23 * a14));
 
-    _31 = detInv * A13;
-    _32 = -detInv * (a11 * (a32 * a44 - a42 * a34) - a31 * (a12 * a44 - a42 * a14) + a41 * (a12 * a34 - a32 * a14));
-    _33 = detInv * (a11 * (a22 * a44 - a42 * a24) - a21 * (a12 * a44 - a42 * a14) + a41 * (a12 * a24 - a22 * a14));
-    _34 = -detInv * (a11 * (a22 * a34 - a32 * a24) - a21 * (a12 * a34 - a32 * a14) + a31 * (a12 * a24 - a22 * a14));
+    k.x = detInv * A13;
+    k.y = -detInv * (a11 * (a32 * a44 - a42 * a34) - a31 * (a12 * a44 - a42 * a14) + a41 * (a12 * a34 - a32 * a14));
+    k.z = detInv * (a11 * (a22 * a44 - a42 * a24) - a21 * (a12 * a44 - a42 * a14) + a41 * (a12 * a24 - a22 * a14));
+    _34_ = -detInv * (a11 * (a22 * a34 - a32 * a24) - a21 * (a12 * a34 - a32 * a14) + a31 * (a12 * a24 - a22 * a14));
 
-    _41 = detInv * A14;
-    _42 = detInv * (a11 * (a32 * a43 - a42 * a33) - a31 * (a12 * a43 - a42 * a13) + a41 * (a12 * a33 - a32 * a13));
-    _43 = -detInv * (a11 * (a22 * a43 - a42 * a23) - a21 * (a12 * a43 - a42 * a13) + a41 * (a12 * a23 - a22 * a13));
-    _44 = detInv * (a11 * (a22 * a33 - a32 * a23) - a21 * (a12 * a33 - a32 * a13) + a31 * (a12 * a23 - a22 * a13));
+    c.x = detInv * A14;
+    c.y = detInv * (a11 * (a32 * a43 - a42 * a33) - a31 * (a12 * a43 - a42 * a13) + a41 * (a12 * a33 - a32 * a13));
+    c.z = -detInv * (a11 * (a22 * a43 - a42 * a23) - a21 * (a12 * a43 - a42 * a13) + a41 * (a12 * a23 - a22 * a13));
+    _44_ = detInv * (a11 * (a22 * a33 - a32 * a23) - a21 * (a12 * a33 - a32 * a13) + a31 * (a12 * a23 - a22 * a13));
 
     return *this;
 }
 
 Fmatrix& Fmatrix::transpose(const Fmatrix& matSource)
 {
-	_11 = matSource._11;
-	_12 = matSource._21;
-	_13 = matSource._31;
-	_14 = matSource._41;
-	_21 = matSource._12;
-	_22 = matSource._22;
-	_23 = matSource._32;
-	_24 = matSource._42;
-	_31 = matSource._13;
-	_32 = matSource._23;
-	_33 = matSource._33;
-	_34 = matSource._43;
-	_41 = matSource._14;
-	_42 = matSource._24;
-	_43 = matSource._34;
-	_44 = matSource._44;
+	i.x = matSource.i.x;
+	i.y = matSource.j.x;
+	i.z = matSource.k.x;
+	_14_ = matSource.c.x;
+	j.x = matSource.i.y;
+	j.y = matSource.j.y;
+	j.z = matSource.k.y;
+	_24_ = matSource.c.y;
+	k.x = matSource.i.z;
+	k.y = matSource.j.z;
+	k.z = matSource.k.z;
+	_34_ = matSource.c.z;
+	c.x = matSource._14_;
+	c.y = matSource._24_;
+	c.z = matSource._34_;
+	_44_ = matSource._44_;
 	return *this;
 }
 
@@ -284,13 +284,13 @@ Fmatrix& Fmatrix::rotateX(float Angle) // rotation about X axis
 	float cosa = _cos(Angle);
 	float sina = _sin(Angle);
 	i.set(1, 0, 0);
-	_14 = 0;
+	_14_ = 0;
 	j.set(0, cosa, sina);
-	_24 = 0;
+	_24_ = 0;
 	k.set(0, -sina, cosa);
-	_34 = 0;
+	_34_ = 0;
 	c.set(0, 0, 0);
-	_44 = 1;
+	_44_ = 1;
 	return *this;
 }
 
@@ -299,13 +299,13 @@ Fmatrix& Fmatrix::rotateY(float Angle) // rotation about Y axis
 	float cosa = _cos(Angle);
 	float sina = _sin(Angle);
 	i.set(cosa, 0, -sina);
-	_14 = 0;
+	_14_ = 0;
 	j.set(0, 1, 0);
-	_24 = 0;
+	_24_ = 0;
 	k.set(sina, 0, cosa);
-	_34 = 0;
+	_34_ = 0;
 	c.set(0, 0, 0);
-	_44 = 1;
+	_44_ = 1;
 	return *this;
 }
 
@@ -314,13 +314,13 @@ Fmatrix& Fmatrix::rotateZ(float Angle) // rotation about Z axis
 	float cosa = _cos(Angle);
 	float sina = _sin(Angle);
 	i.set(cosa, sina, 0);
-	_14 = 0;
+	_14_ = 0;
 	j.set(-sina, cosa, 0);
-	_24 = 0;
+	_24_ = 0;
 	k.set(0, 0, 1);
-	_34 = 0;
+	_34_ = 0;
 	c.set(0, 0, 0);
-	_44 = 1;
+	_44_ = 1;
 	return *this;
 }
 
@@ -328,22 +328,22 @@ Fmatrix& Fmatrix::rotation(const Fvector& vdir, const Fvector& vnorm)
 {
 	Fvector vright;
 	vright.crossproduct(vnorm, vdir).normalize();
-	m[0][0] = vright.x;
-	m[0][1] = vright.y;
-	m[0][2] = vright.z;
-	m[0][3] = 0;
-	m[1][0] = vnorm.x;
-	m[1][1] = vnorm.y;
-	m[1][2] = vnorm.z;
-	m[1][3] = 0;
-	m[2][0] = vdir.x;
-	m[2][1] = vdir.y;
-	m[2][2] = vdir.z;
-	m[2][3] = 0;
-	m[3][0] = 0;
-	m[3][1] = 0;
-	m[3][2] = 0;
-	m[3][3] = 1;
+	i.x = vright.x;
+	i.y = vright.y;
+	i.z = vright.z;
+	_14_ = 0;
+	j.x = vnorm.x;
+	j.y = vnorm.y;
+	j.z = vnorm.z;
+	_24_ = 0;
+	k.x = vdir.x;
+	k.y = vdir.y;
+	k.z = vdir.z;
+	_34_ = 0;
+	c.x = 0;
+	c.y = 0;
+	c.z = 0;
+	_44_ = 1;
 	return *this;
 }
 
@@ -351,71 +351,71 @@ Fmatrix& Fmatrix::rotation(const Fvector& axis, float Angle)
 {
 	float Cosine = _cos(Angle);
 	float Sine = _sin(Angle);
-	m[0][0] = axis.x * axis.x + (1 - axis.x * axis.x) * Cosine;
-	m[0][1] = axis.x * axis.y * (1 - Cosine) + axis.z * Sine;
-	m[0][2] = axis.x * axis.z * (1 - Cosine) - axis.y * Sine;
-	m[0][3] = 0;
-	m[1][0] = axis.x * axis.y * (1 - Cosine) - axis.z * Sine;
-	m[1][1] = axis.y * axis.y + (1 - axis.y * axis.y) * Cosine;
-	m[1][2] = axis.y * axis.z * (1 - Cosine) + axis.x * Sine;
-	m[1][3] = 0;
-	m[2][0] = axis.x * axis.z * (1 - Cosine) + axis.y * Sine;
-	m[2][1] = axis.y * axis.z * (1 - Cosine) - axis.x * Sine;
-	m[2][2] = axis.z * axis.z + (1 - axis.z * axis.z) * Cosine;
-	m[2][3] = 0;
-	m[3][0] = 0;
-	m[3][1] = 0;
-	m[3][2] = 0;
-	m[3][3] = 1;
+	i.x = axis.x * axis.x + (1 - axis.x * axis.x) * Cosine;
+	i.y = axis.x * axis.y * (1 - Cosine) + axis.z * Sine;
+	i.z = axis.x * axis.z * (1 - Cosine) - axis.y * Sine;
+	_14_ = 0;
+	j.x = axis.x * axis.y * (1 - Cosine) - axis.z * Sine;
+	j.y = axis.y * axis.y + (1 - axis.y * axis.y) * Cosine;
+	j.z = axis.y * axis.z * (1 - Cosine) + axis.x * Sine;
+	_24_ = 0;
+	k.x = axis.x * axis.z * (1 - Cosine) + axis.y * Sine;
+	k.y = axis.y * axis.z * (1 - Cosine) - axis.x * Sine;
+	k.z = axis.z * axis.z + (1 - axis.z * axis.z) * Cosine;
+	_34_ = 0;
+	c.x = 0;
+	c.y = 0;
+	c.z = 0;
+	_44_ = 1;
 	return *this;
 }
 
-Fmatrix& Fmatrix::mapXYZ() { i.set(1, 0, 0); _14 = 0; j.set(0, 1, 0); _24 = 0; k.set(0, 0, 1); _34 = 0; c.set(0, 0, 0); _44 = 1; return *this; }
-Fmatrix& Fmatrix::mapXZY() { i.set(1, 0, 0); _14 = 0; j.set(0, 0, 1); _24 = 0; k.set(0, 1, 0); _34 = 0; c.set(0, 0, 0); _44 = 1; return *this; }
-Fmatrix& Fmatrix::mapYXZ() { i.set(0, 1, 0); _14 = 0; j.set(1, 0, 0); _24 = 0; k.set(0, 0, 1); _34 = 0; c.set(0, 0, 0); _44 = 1; return *this; }
-Fmatrix& Fmatrix::mapYZX() { i.set(0, 1, 0); _14 = 0; j.set(0, 0, 1); _24 = 0; k.set(1, 0, 0); _34 = 0; c.set(0, 0, 0); _44 = 1; return *this; }
-Fmatrix& Fmatrix::mapZXY() { i.set(0, 0, 1); _14 = 0; j.set(1, 0, 0); _24 = 0; k.set(0, 1, 0); _34 = 0; c.set(0, 0, 0); _44 = 1; return *this; }
-Fmatrix& Fmatrix::mapZYX() { i.set(0, 0, 1); _14 = 0; j.set(0, 1, 0); _24 = 0; k.set(1, 0, 0); _34 = 0; c.set(0, 0, 0); _44 = 1; return *this; }
+Fmatrix& Fmatrix::mapXYZ() { i.set(1, 0, 0); _14_ = 0; j.set(0, 1, 0); _24_ = 0; k.set(0, 0, 1); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
+Fmatrix& Fmatrix::mapXZY() { i.set(1, 0, 0); _14_ = 0; j.set(0, 0, 1); _24_ = 0; k.set(0, 1, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
+Fmatrix& Fmatrix::mapYXZ() { i.set(0, 1, 0); _14_ = 0; j.set(1, 0, 0); _24_ = 0; k.set(0, 0, 1); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
+Fmatrix& Fmatrix::mapYZX() { i.set(0, 1, 0); _14_ = 0; j.set(0, 0, 1); _24_ = 0; k.set(1, 0, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
+Fmatrix& Fmatrix::mapZXY() { i.set(0, 0, 1); _14_ = 0; j.set(1, 0, 0); _24_ = 0; k.set(0, 1, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
+Fmatrix& Fmatrix::mapZYX() { i.set(0, 0, 1); _14_ = 0; j.set(0, 1, 0); _24_ = 0; k.set(1, 0, 0); _34_ = 0; c.set(0, 0, 0); _44_ = 1; return *this; }
 
 Fmatrix& Fmatrix::mul(const Fmatrix& A, float v)
 {
-	m[0][0] = A.m[0][0] * v;
-	m[0][1] = A.m[0][1] * v;
-	m[0][2] = A.m[0][2] * v;
-	m[0][3] = A.m[0][3] * v;
-	m[1][0] = A.m[1][0] * v;
-	m[1][1] = A.m[1][1] * v;
-	m[1][2] = A.m[1][2] * v;
-	m[1][3] = A.m[1][3] * v;
-	m[2][0] = A.m[2][0] * v;
-	m[2][1] = A.m[2][1] * v;
-	m[2][2] = A.m[2][2] * v;
-	m[2][3] = A.m[2][3] * v;
-	m[3][0] = A.m[3][0] * v;
-	m[3][1] = A.m[3][1] * v;
-	m[3][2] = A.m[3][2] * v;
-	m[3][3] = A.m[3][3] * v;
+	i.x = A.i.x * v;
+	i.y = A.i.y * v;
+	i.z = A.i.z * v;
+	_14_ = A._14_ * v;
+	j.x = A.j.x * v;
+	j.y = A.j.y * v;
+	j.z = A.j.z * v;
+	_24_ = A._24_ * v;
+	k.x = A.k.x * v;
+	k.y = A.k.y * v;
+	k.z = A.k.z * v;
+	_34_ = A._34_ * v;
+	c.x = A.c.x * v;
+	c.y = A.c.y * v;
+	c.z = A.c.z * v;
+	_44_ = A._44_ * v;
 	return *this;
 }
 
 Fmatrix& Fmatrix::mul(float v)
 {
-	m[0][0] *= v;
-	m[0][1] *= v;
-	m[0][2] *= v;
-	m[0][3] *= v;
-	m[1][0] *= v;
-	m[1][1] *= v;
-	m[1][2] *= v;
-	m[1][3] *= v;
-	m[2][0] *= v;
-	m[2][1] *= v;
-	m[2][2] *= v;
-	m[2][3] *= v;
-	m[3][0] *= v;
-	m[3][1] *= v;
-	m[3][2] *= v;
-	m[3][3] *= v;
+	i.x *= v;
+	i.y *= v;
+	i.z *= v;
+	_14_ *= v;
+	j.x *= v;
+	j.y *= v;
+	j.z *= v;
+	_24_ *= v;
+	k.x *= v;
+	k.y *= v;
+	k.z *= v;
+	_34_ *= v;
+	c.x *= v;
+	c.y *= v;
+	c.z *= v;
+	_44_ *= v;
 	return *this;
 }
 

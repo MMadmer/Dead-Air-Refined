@@ -106,14 +106,14 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
         Frect r = rect_parent->GetWndRect();
 
         auto tempScroll = xr_new<CUIFixedScrollBar>();
-        if (tempScroll->InitScrollBar(Fvector2().set(r.left + dx, r.bottom - sy), true))
+        if (tempScroll->InitScrollBar(Fvector2().set(r.lt.x + dx, r.rb.y - sy), true))
             m_UIMainScrollH = tempScroll;
         else
         {
             Msg("! Failed to init m_UIMainScrollH as FixedScrollBar, trying to initialize it as ScrollBar");
             xr_delete(tempScroll);
             m_UIMainScrollH = xr_new<CUIScrollBar>();
-            m_UIMainScrollH->InitScrollBar(Fvector2().set(r.left + dx, r.bottom - sy), r.right - r.left - dx * 2 - sx, true, "pda");
+            m_UIMainScrollH->InitScrollBar(Fvector2().set(r.lt.x + dx, r.rb.y - sy), r.rb.x - r.lt.x - dx * 2 - sx, true, "pda");
         }
 
         m_UIMainScrollH->SetStepSize(_max(1, (int)(m_UILevelFrame->GetWidth() * 0.1f)));
@@ -124,14 +124,14 @@ bool CUIMapWnd::InitFromXml(CUIXml& uiXml, cpcstr start_from, bool critical /*= 
         AddCallback(m_UIMainScrollH, SCROLLBAR_HSCROLL, MakeDelegate<&CUIMapWnd::OnScrollH>(this));
 
         tempScroll = xr_new<CUIFixedScrollBar>();
-        if (tempScroll->InitScrollBar(Fvector2().set(r.right - sx, r.top + dy), false))
+        if (tempScroll->InitScrollBar(Fvector2().set(r.rb.x - sx, r.lt.y + dy), false))
             m_UIMainScrollV = tempScroll;
         else
         {
             Msg("! Failed to init m_UIMainScrollV as FixedScrollBar, trying to initialize it as ScrollBar");
             xr_delete(tempScroll);
             m_UIMainScrollV = xr_new<CUIScrollBar>();
-            m_UIMainScrollV->InitScrollBar(Fvector2().set(r.right - sx, r.top + dy), r.bottom - r.top - dy * 2, false, "pda");
+            m_UIMainScrollV->InitScrollBar(Fvector2().set(r.rb.x - sx, r.lt.y + dy), r.rb.y - r.lt.y - dy * 2, false, "pda");
         }
 
         m_UIMainScrollV->SetStepSize(_max(1, (int)(m_UILevelFrame->GetHeight() * 0.1f)));

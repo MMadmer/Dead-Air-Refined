@@ -1258,7 +1258,7 @@ bool create_ground_cells()
     xr_vector<u32> cells(size_t(g.cells_x) * g.cells_z * 2, 0);
     const auto for_cells = [&](u32 t, const auto& fn) {
         const CDB::TRI& T = tris[t];
-        if (passable[T.material])
+        if (passable[T.face.material])
             return;
         const Fvector &a = verts[T.verts[0]], &b = verts[T.verts[1]], &c = verts[T.verts[2]];
         // The culled downward ray of the stock rule hits up-facing triangles only.
@@ -1308,7 +1308,7 @@ bool create_ground_cells()
             tri_rows[size_t(t) * 4 + 0] = T.verts[0];
             tri_rows[size_t(t) * 4 + 1] = T.verts[1];
             tri_rows[size_t(t) * 4 + 2] = T.verts[2];
-            tri_rows[size_t(t) * 4 + 3] = T.material | (passable[T.material] ? (1u << 16) : 0u);
+            tri_rows[size_t(t) * 4 + 3] = T.face.material | (passable[T.face.material] ? (1u << 16) : 0u);
         }
         if (!make_buffer(g.verts_b, vert_count * 12, gvk::BIND_SHADER_RESOURCE, 0, verts) ||
             !make_buffer(g.tris_b, u32(tri_rows.size() * 4), gvk::BIND_SHADER_RESOURCE, 0, tri_rows.data()))

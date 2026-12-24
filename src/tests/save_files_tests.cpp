@@ -317,7 +317,8 @@ TEST(save_files, a_script_that_writes_its_file_itself)
             continue;
         }
         bool any = false;
-        CHECK(!take_scripts(names, 7, any), "way %u", way);
+        const std::error_code refused = take_scripts(names, 7, any);
+        CHECK(!refused, "way %u: %d %s", way, refused.value(), refused.message().c_str());
         CHECK(stands(names, has_last ? last : Set{}), "way %u: the last save has its own again", way);
         CHECK(!is_there(names.marker()));
         const File expected = way < Deletes ? File(written) : way == Rests && has_last ? last.files[Scripts] : std::nullopt;

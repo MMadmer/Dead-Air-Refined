@@ -127,7 +127,7 @@ void CUIPadKeyboard::Draw() const
     const float width = (Columns * (Cell + Gap) - Gap + Pad * 2.f) * kx, height = Rows * (Cell + Gap) - Gap + Pad * 2.f + Legend;
     Frect edit;
     CUICustomEdit::Focused()->GetAbsoluteRect(edit);
-    const Fvector2 at = { (UI_BASE_WIDTH - width) * 0.5f, edit.y2 > UI_BASE_HEIGHT - height - 40.f ? 24.f : UI_BASE_HEIGHT - height - 24.f };
+    const Fvector2 at = { (UI_BASE_WIDTH - width) * 0.5f, edit.rb.y > UI_BASE_HEIGHT - height - 40.f ? 24.f : UI_BASE_HEIGHT - height - 24.f };
 
     const u32 panel = themed("panel", 0xFA15120F), edge = themed("panel_edge", 0xFF4C443A), key_fill = themed("tool_fill", 0xFF1C1915);
     const u32 key_line = themed("tool_line", 0xFF3F382F), accent = themed("accent", 0xFFD4913A), dark = themed("text_dark", 0xFF14110E);

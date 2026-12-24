@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "NightVision.h"
+#include "xrCore/Text/PathParts.h"
 
 CNightVision g_night_vision;
 
@@ -15,9 +16,9 @@ constexpr pcstr interference_section = "interference";
 
 xr_string effect_key(pcstr effect)
 {
-    string_path name;
-    _splitpath_s(effect, nullptr, 0, nullptr, 0, name, sizeof(name), nullptr, 0);
-    return xr_strlwr(name);
+    xr_string name(PathParts(effect).name);
+    xr_strlwr(name);
+    return name;
 }
 
 // The share of the way to a value this frame covers, by the time the way takes.

@@ -11,22 +11,13 @@ public:
     using SelfCRef = const Self&;
 
 public:
-    union
-    {
-        struct // Direct definition
-        {
-            float _11, _12, _13;
-            float _21, _22, _23;
-            float _31, _32, _33;
-        };
-        struct
-        {
-            Fvector i;
-            Fvector j;
-            Fvector k;
-        };
-        float m[3][3]; // Array
-    };
+    Fvector i;
+    Fvector j;
+    Fvector k;
+
+    [[nodiscard]] ICF float* operator[](size_t row) { return reinterpret_cast<float*>(this) + row * 3; }
+    [[nodiscard]] ICF const float* operator[](size_t row) const { return reinterpret_cast<const float*>(this) + row * 3; }
+
     // Class members
     IC SelfRef set(SelfCRef a)
     {
@@ -35,36 +26,36 @@ public:
     }
     IC SelfRef set(const Fmatrix& a)
     {
-        _11 = a._11;
-        _12 = a._12;
-        _13 = a._13;
-        _21 = a._21;
-        _22 = a._22;
-        _23 = a._23;
-        _31 = a._31;
-        _32 = a._32;
-        _33 = a._33;
+        i.x = a.i.x;
+        i.y = a.i.y;
+        i.z = a.i.z;
+        j.x = a.j.x;
+        j.y = a.j.y;
+        j.z = a.j.z;
+        k.x = a.k.x;
+        k.y = a.k.y;
+        k.z = a.k.z;
         return *this;
     }
     IC SelfRef identity()
     {
-        _11 = 1.f;
-        _12 = 0.f;
-        _13 = 0.f;
-        _21 = 0.f;
-        _22 = 1.f;
-        _23 = 0.f;
-        _31 = 0.f;
-        _32 = 0.f;
-        _33 = 1.f;
+        i.x = 1.f;
+        i.y = 0.f;
+        i.z = 0.f;
+        j.x = 0.f;
+        j.y = 1.f;
+        j.z = 0.f;
+        k.x = 0.f;
+        k.y = 0.f;
+        k.z = 1.f;
         return *this;
     }
 
     IC void transform_dir(Fvector3& dest, const Fvector3& v) const // preferred to use
     {
-        dest.x = v.x * _11 + v.y * _21;
-        dest.y = v.x * _12 + v.y * _22;
-        dest.z = v.x * _13 + v.y * _23;
+        dest.x = v.x * i.x + v.y * j.x;
+        dest.y = v.x * i.y + v.y * j.y;
+        dest.z = v.x * i.z + v.y * j.z;
     }
     IC void transform_dir(Fvector3& v) const
     {

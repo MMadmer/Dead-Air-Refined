@@ -180,7 +180,7 @@ void CLevelGraph::xms_collect_aimap_overlays(pcstr level_ai_path, xr_vector<u8>&
             continue;
         string_path path;
         xr_sprintf(path, "%slevels" DELIMITER "%s" DELIMITER "overlay.aimap", m.root.c_str(), level_name);
-        FILE* f = fopen(path, "rb");
+        FILE* f = Platform::open_file(path, "rb");
         if (!f)
             continue;
         u32 magic = 0, version = 0, count = 0;

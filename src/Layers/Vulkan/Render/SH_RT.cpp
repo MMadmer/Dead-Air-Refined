@@ -90,7 +90,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
         {
             u32 idx;
             char const* str = strrchr(Name, '_');
-            sscanf(++str, "%u", &idx);
+            scan(++str, idx);
             R_CHK(HW.m_pSwapChain->GetBuffer(idx, &pSurface));
         }
     }

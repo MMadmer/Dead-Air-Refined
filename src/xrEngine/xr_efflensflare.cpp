@@ -326,7 +326,7 @@ IC bool material_callback(collide::rq_result& result, LPVOID params)
     else
     {
         CDB::TRI* T = g_pWorld->ObjectSpace.GetStaticTris() + result.element;
-        const SGameMtl* static_mtl = GMLib.GetMaterialByIdx(T->material);
+        const SGameMtl* static_mtl = GMLib.GetMaterialByIdx(T->face.material);
         vis = static_mtl ? static_mtl->fVisTransparencyFactor : 0.f;
         if (fis_zero(vis))
         {

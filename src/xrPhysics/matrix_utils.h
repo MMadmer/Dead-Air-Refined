@@ -56,7 +56,7 @@ IC bool clamp_change(Fmatrix& m, const Fmatrix& start, float ml, float ma, float
 
 IC void angular_diff(Fvector& aw, const Fmatrix& diff, float dt)
 {
-    aw.set((diff._32 - diff._23) / 2.f / dt, (diff._13 - diff._31) / 2.f / dt, (diff._21 - diff._12) / 2.f / dt);
+    aw.set((diff.k.y - diff.j.z) / 2.f / dt, (diff.i.z - diff.k.x) / 2.f / dt, (diff.j.x - diff.i.y) / 2.f / dt);
 }
 
 IC void linear_diff(Fvector& lv, const Fvector& diff, float dt) { lv.mul(diff, (1.f / dt)); }

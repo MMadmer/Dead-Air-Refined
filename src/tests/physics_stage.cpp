@@ -95,7 +95,7 @@ void Ground::quad(Fvector a, Fvector b, Fvector c, Fvector d, u16 material)
         tri.verts[1] = first + v;
         tri.verts[2] = first + w;
         tri.dummy = 0;
-        tri.material = material;
+        tri.face.material = material;
     }
 }
 

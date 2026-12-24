@@ -119,7 +119,7 @@ inline bool da_water_surface(const Fvector& pos, int mtl_idx, float ground_ny, F
     auto& space = Level().ObjectSpace;
     const auto liquid_hit = [&](const collide::rq_result& rq) {
         const CDB::TRI& tri = space.GetStaticTris()[rq.element];
-        const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.material));
+        const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.face.material));
         return m && m->Flags.test(SGameMtl::flLiquid);
     };
     collide::rq_result rq;

@@ -123,7 +123,7 @@ FontFaces::FontFaces()
         float size = 0.f, baseline = 0.f;
         u32 checksum = 0;
         if (item.second.size() < sizeof(face) &&
-            sscanf(item.second.c_str(), "%63[^,],%f,%f,%x", face, &size, &baseline, &checksum) == 4 && size > 0.f)
+            scan(item.second.c_str(), until(",", face), ',', size, ',', baseline, ',', hex(checksum)) == 4 && size > 0.f)
             m_traced[item.first.c_str()] = {face, size, baseline, checksum};
         else
             Msg("! [fonts] %s: [font_faces] %s is not a face, its size, its baseline and a checksum", fn, item.first.c_str());
@@ -294,8 +294,8 @@ bool FontFaces::Place(const DrawnLetter& drawn)
     constexpr float texel = 1.f / float(PageSide), half = 0.5f / float(GlyphField::TexelsAnEm);
     const float first = float(m_filling);
     letter.picture = {field.left + half, field.top - half, field.right - half, field.bottom + half,
-        first + (float(rect.x1) + 0.5f) * texel, (float(rect.y1) + 0.5f) * texel, first + (float(rect.x2) - 0.5f) * texel,
-        (float(rect.y2) - 0.5f) * texel, drawn.wish.face->Advance(drawn.wish.character)};
+        first + (float(rect.lt.x) + 0.5f) * texel, (float(rect.lt.y) + 0.5f) * texel, first + (float(rect.rb.x) - 0.5f) * texel,
+        (float(rect.rb.y) - 0.5f) * texel, drawn.wish.face->Advance(drawn.wish.character)};
     letter.page = u8(m_filling);
     letter.state = FontFace::State::Drawn;
     return true;

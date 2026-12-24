@@ -23,7 +23,7 @@ HudMarksDef::HudMarksDef(const CInifile& ini, const shared_str& section)
             string32 word;
             float value;
             // The settings keep no blanks outside of quotes: the word and the number stand together.
-            if (sscanf(_GetItem(line.c_str(), i, item), "%31[a-z] %f", word, &value) != 2)
+            if (scan(_GetItem(line.c_str(), i, item), until(" +-.0123456789", word), ' ', value) != 2)
                 Msg("! [%s]: %s: '%s' is no word and number", section.c_str(), key.c_str(), item);
             else if (const auto moment = combat::moment_named(word))
                 said.marks.push_back({*moment, std::clamp(value, 0.f, 1.f)});

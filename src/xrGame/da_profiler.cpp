@@ -328,7 +328,7 @@ public:
         u32 hz = 1000;
         char mode[16]{};
         if (args && xr_strlen(args))
-            sscanf(args, "%u %15s", &hz, mode);
+            scan(args, hz, mode);
         const bool all = !xr_stricmp(mode, "all");
         if (hz < 50)
             hz = 50;
@@ -363,7 +363,7 @@ public:
         }
         u32 top = 45;
         if (args && xr_strlen(args))
-            sscanf(args, "%u", &top);
+            scan(args, top);
         Platform::stop_sampling();
         report(top, top / 2);
         Msg("~ [profiler] samples kept - dar_profile_callers <symbol> to ask who called what");

@@ -33,7 +33,7 @@ bool PassThrough(collide::rq_result& result, LPVOID params)
                 material = skeleton->LL_GetData(u16(result.element)).game_mtl_idx;
     }
     else
-        material = u16(Level().ObjectSpace.GetStaticTris()[result.element].material);
+        material = u16(Level().ObjectSpace.GetStaticTris()[result.element].face.material);
 
     float& share = *static_cast<float*>(params);
     const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);

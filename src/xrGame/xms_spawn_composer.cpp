@@ -14,6 +14,7 @@
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h" // CSE_SmartCover: animpoint description
 #include "xms_game.h"
 #include "xms_world.h"
+#include "xrCore/Platform/File.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_names.h"
 
@@ -35,7 +36,7 @@ struct OpSection
 
 bool parse_fvector(pcstr text, Fvector& out)
 {
-    return text && 3 == sscanf(text, "%f , %f , %f", &out.x, &out.y, &out.z);
+    return text && 3 == scan(text, out.x, " ,", out.y, " ,", out.z);
 }
 
 GameGraph::_GRAPH_ID nearest_game_vertex(const CGameGraph& graph, GameGraph::_LEVEL_ID level_id, const Fvector& position)
@@ -102,20 +103,14 @@ bool resolve_custom_data(const XMS::Module& m, pcstr value, shared_str& out)
     }
     string_path path;
     xr_sprintf(path, "%s%s", m.root.c_str(), value + 1);
-    FILE* f = fopen(path, "rb");
-    if (!f)
+    const Platform::FileMapping file(path);
+    if (!file)
     {
         Msg("! XMS: custom_data file not found [%s]", path);
         return false;
     }
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    xr_vector<char> buffer(size_t(std::max(0l, len)) + 1, 0);
-    const size_t got = len > 0 ? fread(buffer.data(), 1, size_t(len), f) : 0;
-    fclose(f);
-    buffer[got] = 0;
-    out = buffer.data();
+    const std::string_view text(reinterpret_cast<pcstr>(file.data()), file.size());
+    out = xr_string(text.substr(0, text.find('\0'))).c_str();
     return true;
 }
 
@@ -173,7 +168,7 @@ void apply_lamp(const OpSection& op, CSE_ALifeObjectHangingLamp& lamp)
     if (pcstr v = op.value("lamp_color"))
         lamp.color = u32(strtoul(v, nullptr, 16));
     if (pcstr v = op.value("lamp_light"))
-        sscanf(v, "%f , %f , %f , %f", &lamp.brightness, &lamp.range, &lamp.spot_cone_angle, &lamp.m_virtual_size);
+        scan(v, lamp.brightness, " ,", lamp.range, " ,", lamp.spot_cone_angle, " ,", lamp.m_virtual_size);
     if (pcstr v = op.value("lamp_animator"))
         lamp.color_animator = v;
     if (pcstr v = op.value("lamp_texture"))
@@ -187,14 +182,14 @@ void apply_lamp(const OpSection& op, CSE_ALifeObjectHangingLamp& lamp)
     }
     if (pcstr v = op.value("lamp_ambient"))
     {
-        sscanf(v, "%f , %f", &lamp.m_ambient_radius, &lamp.m_ambient_power);
+        scan(v, lamp.m_ambient_radius, " ,", lamp.m_ambient_power);
         xr_string rest;
         split_pair(v, a, rest);
         split_pair(rest.c_str(), a, b);
         lamp.m_ambient_texture = b.c_str();
     }
     if (pcstr v = op.value("lamp_volumetric"))
-        sscanf(v, "%f , %f , %f", &lamp.m_volumetric_quality, &lamp.m_volumetric_intensity, &lamp.m_volumetric_distance);
+        scan(v, lamp.m_volumetric_quality, " ,", lamp.m_volumetric_intensity, " ,", lamp.m_volumetric_distance);
     if (pcstr v = op.value("lamp_glow"))
     {
         lamp.glow_radius = float(atof(v));
@@ -573,8 +568,7 @@ void CALifeSpawnRegistry::xms_compose()
                     if (0 == strncmp(text, "sphere", 6))
                     {
                         def.type = CShapeData::cfSphere;
-                        if (4 != sscanf(text + 6, " , %f , %f , %f , %f", &def.data.sphere.P.x,
-                                &def.data.sphere.P.y, &def.data.sphere.P.z, &def.data.sphere.R))
+                        if (4 != scan(text + 6, " ,", def.data.sphere.P.x, " ,", def.data.sphere.P.y, " ,", def.data.sphere.P.z, " ,", def.data.sphere.R))
                             continue;
                     }
                     else if (0 == strncmp(text, "box", 3))
@@ -582,9 +576,8 @@ void CALifeSpawnRegistry::xms_compose()
                         def.type = CShapeData::cfBox;
                         Fmatrix& b = def.data.box;
                         b.identity();
-                        if (12 != sscanf(text + 3, " , %f , %f , %f , %f , %f , %f , %f , %f , %f , %f , %f , %f",
-                                &b.i.x, &b.i.y, &b.i.z, &b.j.x, &b.j.y, &b.j.z,
-                                &b.k.x, &b.k.y, &b.k.z, &b.c.x, &b.c.y, &b.c.z))
+                        if (12 != scan(text + 3, " ,", b.i.x, " ,", b.i.y, " ,", b.i.z, " ,", b.j.x, " ,", b.j.y, " ,", b.j.z,
+                " ,", b.k.x, " ,", b.k.y, " ,", b.k.z, " ,", b.c.x, " ,", b.c.y, " ,", b.c.z))
                             continue;
                     }
                     else

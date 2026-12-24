@@ -131,16 +131,16 @@ void CUIInventoryUpgradeWnd::LoadSchemes(CUIXml& uiXml)
 
     if (border)
     {
-        t_cell_border.x1 = uiXml.ReadAttribFlt("cell_border", 0, "x");
-        t_cell_border.y1 = uiXml.ReadAttribFlt("cell_border", 0, "y");
-        t_cell_border.x2 = t_cell_border.x1 + uiXml.ReadAttribFlt("cell_border", 0, "width") * widescreenMultiplier;
-        t_cell_border.y2 = t_cell_border.y1 + uiXml.ReadAttribFlt("cell_border", 0, "height");
+        t_cell_border.lt.x = uiXml.ReadAttribFlt("cell_border", 0, "x");
+        t_cell_border.lt.y = uiXml.ReadAttribFlt("cell_border", 0, "y");
+        t_cell_border.rb.x = t_cell_border.lt.x + uiXml.ReadAttribFlt("cell_border", 0, "width") * widescreenMultiplier;
+        t_cell_border.rb.y = t_cell_border.lt.y + uiXml.ReadAttribFlt("cell_border", 0, "height");
     }
 
-    t_cell_item.x1 = uiXml.ReadAttribFlt("cell_item", 0, "x");
-    t_cell_item.y1 = uiXml.ReadAttribFlt("cell_item", 0, "y");
-    t_cell_item.x2 = t_cell_item.x1 + uiXml.ReadAttribFlt("cell_item", 0, "width") * widescreenMultiplier;
-    t_cell_item.y2 = t_cell_item.y1 + uiXml.ReadAttribFlt("cell_item", 0, "height");
+    t_cell_item.lt.x = uiXml.ReadAttribFlt("cell_item", 0, "x");
+    t_cell_item.lt.y = uiXml.ReadAttribFlt("cell_item", 0, "y");
+    t_cell_item.rb.x = t_cell_item.lt.x + uiXml.ReadAttribFlt("cell_item", 0, "width") * widescreenMultiplier;
+    t_cell_item.rb.y = t_cell_item.lt.y + uiXml.ReadAttribFlt("cell_item", 0, "height");
 
     int tmpl_count = uiXml.GetNodesNum(tmpl_root, "template");
     for (int i_tmpl = 0; i_tmpl < tmpl_count; ++i_tmpl)

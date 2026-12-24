@@ -121,7 +121,7 @@ bool read_curve(const CInifile& ini, pcstr sect, pcstr line, DaSeasonCurve& out)
         string128 item;
         _GetItem(src, i, item, ',');
         float d, v;
-        if (sscanf(item, " %f : %f", &d, &v) == 2 && _valid(d) && _valid(v))
+        if (scan(item, d, " :", v) == 2 && _valid(d) && _valid(v))
             c.add(d, v);
     }
     if (!c.n)
@@ -874,9 +874,8 @@ bool da_climate_state_load(pcstr text)
     float D = 0.f;
     SDaClimateState s;
     // (Version 1, before the pack's peak was kept: the pack as it lies, nothing melted off it.)
-    const int read = text ? sscanf(text, "%d %lf %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f", &version, &day, &D, &s.swe,
-                                &s.rho, &s.depth, &s.fresh, &s.water_t[0], &s.water_t[1], &s.ice[0], &s.ice[1], &s.ice_rot[0],
-                                &s.ice_rot[1], &s.ice_snow[0], &s.ice_snow[1], &s.ice_cover[0], &s.ice_cover[1], &s.peak) : 0;
+    const int read = text ? scan(text, version, day, D, s.swe, s.rho, s.depth, s.fresh, s.water_t[0], s.water_t[1],
+        s.ice[0], s.ice[1], s.ice_rot[0], s.ice_rot[1], s.ice_snow[0], s.ice_snow[1], s.ice_cover[0], s.ice_cover[1], s.peak) : 0;
     if (!((version == 1 && read == 17) || (version == 2 && read == 18)) || !std::isfinite(day) || !std::isfinite(s.swe) ||
         s.rho < 1.f)
     {
@@ -1156,7 +1155,7 @@ public:
     {
         string64 sky{};
         float precip = -1.f, air = std::numeric_limits<float>::quiet_NaN();
-        const int n = sscanf(args, "%63s %f %f", sky, &precip, &air);
+        const int n = scan(args, sky, precip, air);
         if (n < 1)
         {
             InvalidSyntax();
@@ -1196,7 +1195,7 @@ public:
     void Execute(pcstr args) override
     {
         float depth = 0.f, fresh = 0.f;
-        if (sscanf(args, "%f %f", &depth, &fresh) < 1 || depth < 0.f || depth > 2.f)
+        if (scan(args, depth, fresh) < 1 || depth < 0.f || depth > 2.f)
         {
             InvalidSyntax();
             return;
@@ -1218,7 +1217,7 @@ public:
     void Execute(pcstr args) override
     {
         float still = 0.f, running = -1.f;
-        if (sscanf(args, "%f %f", &still, &running) < 1 || still < 0.f || still > 2.f)
+        if (scan(args, still, running) < 1 || still < 0.f || still > 2.f)
         {
             InvalidSyntax();
             return;

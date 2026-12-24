@@ -62,7 +62,7 @@ TEST(log, every_line_of_every_thread_is_there_once_and_whole)
     {
         const std::string line = file.substr(at, end - at);
         int thread, number;
-        if (std::sscanf(line.c_str(), "speaker %d says %d", &thread, &number) == 2)
+        if (scan(line.c_str(), "speaker", thread, " says", number) == 2)
             wrong += number != next[thread]++ || line.back() != '.';
         whole += line == longest;
     }

@@ -124,14 +124,14 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
         {
             Irect item_upgrade_grid_rect = item->GetUpgrIconRect();
             Frect texture_rect;
-            texture_rect.lt.set(item_upgrade_grid_rect.x1, item_upgrade_grid_rect.y1);
-            texture_rect.rb.set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
+            texture_rect.lt.set(item_upgrade_grid_rect.lt.x, item_upgrade_grid_rect.lt.y);
+            texture_rect.rb.set(item_upgrade_grid_rect.rb.x, item_upgrade_grid_rect.rb.y);
             texture_rect.rb.add(texture_rect.lt);
             m_item->GetUIStaticItem().SetTextureRect(texture_rect);
             m_item->SetItem(*item);
             m_item->TextureOn();
             m_item->SetStretchTexture(true);
-            Fvector2 v_r = Fvector2().set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
+            Fvector2 v_r = Fvector2().set(item_upgrade_grid_rect.rb.x, item_upgrade_grid_rect.rb.y);
             if (UI().is_widescreen())
                 v_r.x *= 0.8f;
 

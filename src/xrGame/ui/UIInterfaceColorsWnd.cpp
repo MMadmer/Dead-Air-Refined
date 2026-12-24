@@ -221,10 +221,10 @@ void CUIInterfaceColorsWnd::BuildPreview()
         fw *= scale;
         fh *= scale;
         Frect r;
-        r.x1 = m_xml.ReadAttribFlt("item", i, "x", 0.f) + (fitW > 0.f ? (fitW - fw) / 2.f : 0.f);
-        r.y1 = m_xml.ReadAttribFlt("item", i, "y", 0.f) + (fitH > 0.f ? (fitH - fh) / 2.f : 0.f);
-        r.x2 = r.x1 + fw;
-        r.y2 = r.y1 + fh;
+        r.lt.x = m_xml.ReadAttribFlt("item", i, "x", 0.f) + (fitW > 0.f ? (fitW - fw) / 2.f : 0.f);
+        r.lt.y = m_xml.ReadAttribFlt("item", i, "y", 0.f) + (fitH > 0.f ? (fitH - fh) / 2.f : 0.f);
+        r.rb.x = r.lt.x + fw;
+        r.rb.y = r.lt.y + fh;
 
         if (const SUIShapeSkin* plate = UITheme::Skin(m_xml.ReadAttrib("item", i, "plate", nullptr)))
         {
@@ -257,7 +257,7 @@ void CUIInterfaceColorsWnd::BuildPreview()
         {
             auto* badge = xr_new<CUIStatic>("count");
             badge->SetAutoDelete(true);
-            badge->SetWndRect(Frect().set(r.x1 + 2.f * kx, r.y2 - 15.f, r.x1 + 26.f * kx, r.y2 - 2.f));
+            badge->SetWndRect(Frect().set(r.lt.x + 2.f * kx, r.rb.y - 15.f, r.lt.x + 26.f * kx, r.rb.y - 2.f));
             if (const SUIShapeSkin* look = UITheme::Skin("badge"))
                 badge->SetShapeSkin(std::make_unique<SUIShapeSkin>(*look));
             badge->SetFont(UI().Font().pFontLetterica16Russian);

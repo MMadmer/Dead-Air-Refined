@@ -62,14 +62,11 @@ enum eItemPlace
 
 struct SInvItemPlace
 {
-    union
-    {
-        struct
-        {
-            u16 type : 4;
-            u16 slot_id : 6;
-            u16 base_slot_id : 6;
-        };
-        u16 value;
-    };
+    u16 type : 4;
+    u16 slot_id : 6;
+    u16 base_slot_id : 6;
+
+    // As it is saved.
+    [[nodiscard]] u16 value() const { return std::bit_cast<u16>(*this); }
+    [[nodiscard]] static SInvItemPlace of(u16 value) { return std::bit_cast<SInvItemPlace>(value); }
 };

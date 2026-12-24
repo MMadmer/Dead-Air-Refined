@@ -191,8 +191,8 @@ void touch(LampSlot& slot)
 
 bool same(const Fmatrix& a, const Fmatrix& b)
 {
-    const float* pa = &a._11;
-    const float* pb = &b._11;
+    const float* pa = a[0];
+    const float* pb = b[0];
     for (u32 i = 0; i < 16; ++i)
         if (_abs(pa[i] - pb[i]) > 1e-5f * (1.f + _abs(pa[i])))
             return false;

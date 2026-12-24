@@ -375,7 +375,7 @@ gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode
     da_vrs_compute(cmd_list, s.s_rate, s.image_uav[current], log ? s.stats_uav : nullptr, groups_x, groups_y, [&] {
         cmd_list.set_c("da_vrs_params", float(s.tile), mode_code, vrs_s_mode[m] * ps_r__vrs_threshold * render_scale,
             vrs_k_jump[m] * ps_r__vrs_edge);
-        cmd_list.set_c("da_vrs_params2", Device.mProject._33, Device.mProject._43, r2_hud_depth_limit, 0.f);
+        cmd_list.set_c("da_vrs_params2", Device.mProject.k.z, Device.mProject.c.z, r2_hud_depth_limit, 0.f);
         cmd_list.set_c("da_vrs_params3", float(s.width), float(s.height), prev_valid ? 1.f : 0.f,
             target.velocity_ready() ? 1.f : 0.f);
         cmd_list.set_c("da_vrs_params4", HW.native.vrsAdditionalRates ? 1.f : 0.f, log ? 1.f : 0.f, dof_on ? dof.z : 0.f, 0.f);

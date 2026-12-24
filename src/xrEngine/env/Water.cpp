@@ -220,7 +220,7 @@ bool WaterMap::ColumnAt(const Fvector& p, float& surface, float& bed, WaterProbe
     const size_t materials = GMLib.CountMaterial();
     for (const CDB::RESULT& r : *collider.r_get())
     {
-        const u16 idx = u16(tris[r.id].material);
+        const u16 idx = u16(tris[r.id].face.material);
         const SGameMtl* m = idx < materials ? GMLib.GetMaterialByIdx(idx) : nullptr;
         if (m && m->Flags.test(SGameMtl::flLiquid))
             liquid = _min(liquid, r.range);
@@ -489,8 +489,8 @@ void Water::PackHits(float rain_density)
         if (!h.used)
             continue;
 
-        float* pos = m_now.hit_pos[row / 4].m[row % 4];
-        float* par = m_now.hit_par[row / 4].m[row % 4];
+        float* pos = m_now.hit_pos[row / 4][row % 4];
+        float* par = m_now.hit_par[row / 4][row % 4];
         ++row;
         pos[0] = h.pos.x;
         pos[1] = h.pos.y;
@@ -504,8 +504,8 @@ void Water::PackHits(float rain_density)
     m_now.hits = row;
     for (; row < WaterFrame::max_hits; ++row)
     {
-        m_now.hit_pos[row / 4].m[row % 4][3] = 0.f;
-        m_now.hit_par[row / 4].m[row % 4][0] = 0.f;
+        m_now.hit_pos[row / 4][row % 4][3] = 0.f;
+        m_now.hit_par[row / 4][row % 4][0] = 0.f;
     }
 }
 
@@ -548,8 +548,8 @@ void Water::PackWakes()
             w.used = false;
             continue;
         }
-        float* pos = m_now.wake_pos[row / 4].m[row % 4];
-        float* par = m_now.wake_par[row / 4].m[row % 4];
+        float* pos = m_now.wake_pos[row / 4][row % 4];
+        float* par = m_now.wake_par[row / 4][row % 4];
         ++row;
         pos[0] = w.pos.x;
         pos[1] = w.pos.y;
@@ -563,8 +563,8 @@ void Water::PackWakes()
     m_now.wakes = row;
     for (; row < WaterFrame::max_wakes; ++row)
     {
-        m_now.wake_pos[row / 4].m[row % 4][3] = 0.f;
-        m_now.wake_par[row / 4].m[row % 4][0] = 0.f;
+        m_now.wake_pos[row / 4][row % 4][3] = 0.f;
+        m_now.wake_par[row / 4][row % 4][0] = 0.f;
     }
 }
 
@@ -682,7 +682,7 @@ void Water::Seed(float heading, float wavelength, float slope, float time)
         const int band = r % bands;
         const float k = PI_MUL_2 / (wavelength * powf(0.75f, float(band)));
         const float omega = _sqrt(9.81f * k);
-        float* row = m_now.wave[r / 4].m[r % 4];
+        float* row = m_now.wave[r / 4][r % 4];
         row[0] = heading + (0.35f + 0.10f * float(band)) * across[r / bands]; // the short ones ride further off the wind
         row[1] = k;
         row[2] = (ak / k) * cap;

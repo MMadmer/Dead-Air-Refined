@@ -949,10 +949,10 @@ static Fvector2 scene_world2ui3(Fvector pos, bool /*hud*/, bool allow_offscreen)
     world.c = pos;
     res.mul(Device.mFullTransform, world);
 
-    const float w = res._44;
-    const float x = res._41 / w;
-    const float y = res._42 / w;
-    const float z = res._43 / w;
+    const float w = res._44_;
+    const float x = res.c.x / w;
+    const float y = res.c.y / w;
+    const float z = res.c.z / w;
 
     if (!allow_offscreen)
     {

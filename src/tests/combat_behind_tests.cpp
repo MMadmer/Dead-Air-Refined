@@ -39,7 +39,7 @@ struct Faces
             triangle.verts[1] = first + j;
             triangle.verts[2] = first + k;
             triangle.dummy = 0;
-            triangle.material = material;
+            triangle.face.material = material;
         }
     }
 
@@ -96,7 +96,7 @@ Found behind(const std::initializer_list<Side> sides, const float reach = 1000.f
         faces.quad({-x, -1.f, z}, {-x, 1.f, z}, {x, 1.f, z}, {x, -1.f, z}, u32(&side - sides.begin()));
     }
     const auto model = faces.build();
-    const auto side_of = [&](const int triangle) { return triangle < 0 ? -1 : int(model->get_tris()[triangle].material); };
+    const auto side_of = [&](const int triangle) { return triangle < 0 ? -1 : int(model->get_tris()[triangle].face.material); };
 
     const Fvector point{.3f, .1f, 0.f}, direction{0.f, 0.f, 1.f};
     CDB::COLLIDER collider;
@@ -220,7 +220,7 @@ void fly(CDB::COLLIDER& collider, const CDB::MODEL& level, Flying& bullet, float
         const float distance = face.range + skin, moment = chord.time_at(distance);
         const Fvector point = Fvector().mad(chord.from, chord.direction, distance);
         const Fvector normal = Fvector().mknormal(face.verts[0], face.verts[1], face.verts[2]);
-        const combat::Surface& surface = surfaces[level.get_tris()[face.id].material];
+        const combat::Surface& surface = surfaces[level.get_tris()[face.id].face.material];
         ++bullet.contacts;
         left -= moment - chord.begin;
 
@@ -234,7 +234,7 @@ void fly(CDB::COLLIDER& collider, const CDB::MODEL& level, Flying& bullet, float
         combat::Behind solid;
         if (strike.outcome == combat::Outcome::passed && normal.dotproduct(chord.direction) < 0.f)
             solid = combat::look_behind(collider, level, point, chord.direction, face.id, 1000.f, [&](const int triangle) {
-                return combat::face_share(armour.armor_piercing, surfaces[level.get_tris()[triangle].material].resistance) > 0.f;
+                return combat::face_share(armour.armor_piercing, surfaces[level.get_tris()[triangle].face.material].resistance) > 0.f;
             });
         const float through = solid.kind == Kind::sheet ? combat::sheet_thickness : solid.distance;
         const float speed = strike.speed - surface.density * through;
@@ -331,7 +331,7 @@ TEST(combat_bench, what_is_behind_a_face)
         solids = 0;
         for (const Entry& entry : entries)
             solids += combat::look_behind(collider, *level, entry.point, entry.direction, entry.triangle, 1000.f, [&](const int face) {
-                return level->get_tris()[face].material == wood;
+                return level->get_tris()[face].face.material == wood;
             }).kind == Kind::solid;
     });
     size_t faces = 0;
@@ -370,7 +370,7 @@ TEST(combat_bench, blast)
                 collider.ray_query(CDB::OPT_CULL, level.get(), from, direction, range);
                 float share = 1.f;
                 for (const CDB::RESULT& face : *collider.r_get())
-                    share *= 1.f - surfaces[level->get_tris()[face.id].material].resistance;
+                    share *= 1.f - surfaces[level->get_tris()[face.id].face.material].resistance;
                 return share;
             });
         };

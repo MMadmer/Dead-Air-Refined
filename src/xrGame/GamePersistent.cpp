@@ -56,7 +56,7 @@ CGamePersistent::CGamePersistent()
     {
         string256 fname;
         cpcstr name = strstr(Core.Params, "-demomode ") + 10;
-        sscanf(name, "%s", fname);
+        scan(name, fname);
         R_ASSERT2(fname[0], "Missing filename for 'demomode'");
         Msg("- playing in demo mode '%s'", fname);
         pDemoFile = FS.r_open(fname);
@@ -507,7 +507,7 @@ void CGamePersistent::UpdateAmbience()
             pDemoFile->r_string(params, sizeof(params));
             string256 o_server, o_client, o_demo;
             u32 o_time;
-            sscanf(params, "%[^,],%[^,],%[^,],%d", o_server, o_client, o_demo, &o_time);
+            scan(params, until(",", o_server), ',', until(",", o_client), ',', until(",", o_demo), ',', o_time);
 
             // Start _new level + demo
             Engine.Event.Defer("KERNEL:disconnect");

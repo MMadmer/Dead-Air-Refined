@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -1043,11 +1044,9 @@ bool make_level(char** argv)
     std::vector<uint8_t> bytes;
     if (!f || !vox_save(f.get(), sink, &bytes))
         return false;
-    std::FILE* file = std::fopen(argv[2], "wb");
-    if (!file)
-        return false;
-    const bool written = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
-    std::fclose(file);
+    std::ofstream file(argv[2], std::ios::binary);
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    const bool written = file.flush().good();
     std::printf("%s: %zu bytes, the ground in the middle at %.2f\n", argv[2], bytes.size(), top(f, middle[0], middle[2]));
     return written;
 }

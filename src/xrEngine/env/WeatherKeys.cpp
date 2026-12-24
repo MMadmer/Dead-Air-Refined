@@ -269,7 +269,7 @@ void CEnvDescriptor::load(env::Weather& weather, const CInifile& config, pcstr s
     cpcstr identifier = section ? section : m_identifier.c_str();
 
     Ivector3 tm = {0, 0, 0};
-    const int result = sscanf(m_identifier.c_str(), "%d:%d:%d", &tm.x, &tm.y, &tm.z);
+    const int result = scan(m_identifier.c_str(), tm.x, ':', tm.y, ':', tm.z);
     R_ASSERT3(result == 3 && (tm.x >= 0) && (tm.x < 24) && (tm.y >= 0) && (tm.y < 60) && (tm.z >= 0) && (tm.z < 60),
         "Incorrect weather time", m_identifier.c_str());
     exec_time = tm.x * 3600.f + tm.y * 60.f + tm.z;
@@ -288,8 +288,7 @@ void CEnvDescriptor::load(env::Weather& weather, const CInifile& config, pcstr s
     // The fifth value is a brightness multiplier the SDK writes over half the colour; four values are the colour as it
     // is written, which a multiplier of 2 gives.
     float multiplier = 2.f, save = 0;
-    const int fields = sscanf(cloudsColor, "%f,%f,%f,%f,%f", &clouds_color.x, &clouds_color.y, &clouds_color.z,
-        &clouds_color.w, &multiplier);
+    const int fields = scan(cloudsColor, clouds_color.x, ',', clouds_color.y, ',', clouds_color.z, ',', clouds_color.w, ',', multiplier);
     if (fields < 5)
         multiplier = 2.f;
 

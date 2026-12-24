@@ -67,7 +67,7 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
             string_path T;
             float s;
 
-            const int res = sscanf(item.second.c_str(), "%[^,],%f", T, &s);
+            const int res = scan(item.second.c_str(), until(",", T), ',', s);
             R_ASSERT4(res == 2, "Bad texture association", item.first.c_str(), fname);
             desc.m_assoc->detail_name = T;
             if (dts)
@@ -107,7 +107,7 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
 
             string_path bmode;
             const int res =
-                    sscanf(item.second.c_str(), "bump_mode[%[^]]], material[%f]", bmode, &desc.m_spec->m_material);
+                    scan(item.second.c_str(), "bump_mode[", until("]", bmode), "], material[", desc.m_spec->m_material, ']');
             R_ASSERT4(res == 2, "Bad texture specification", item.first.c_str(), fname);
             if ((bmode[0] == 'u') && (bmode[1] == 's') && (bmode[2] == 'e') && (bmode[3] == ':'))
             {

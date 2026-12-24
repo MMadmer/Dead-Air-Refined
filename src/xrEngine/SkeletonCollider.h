@@ -23,15 +23,16 @@ class rq_results;
 class SkeletonCollider
 {
 public:
+    struct Box
+    {
+        Fmatrix frame; // the box to the world
+        Fvector half;
+    };
     struct Shape
     {
         union
         {
-            struct
-            {
-                Fmatrix b_frame; // the box to the world
-                Fvector b_hsize;
-            };
+            Box box;
             Fsphere s_sphere;
             Fcylinder c_cylinder;
         };

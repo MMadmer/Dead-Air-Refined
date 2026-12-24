@@ -648,7 +648,7 @@ TEST(nav_road, the_levels_of_the_game_are_driven_over)
                 CDB::COLLIDER ray;
                 ray.ray_query(0, &game.collision.model, back, Fvector().sub(front, back).div(length), length);
                 inside += std::ranges::any_of(*ray.r_get(), [&](const CDB::RESULT& face) {
-                    return !(game.collision.flags_of(face.material) &
+                    return !(game.collision.flags_of(face.face.material) &
                         (SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flActorObstacle));
                 });
             }

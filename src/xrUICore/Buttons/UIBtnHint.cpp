@@ -62,7 +62,7 @@ void CUIButtonHint::ShowFor(CUIWindow* owner, pcstr text)
     SetHintText(owner, text);
 
     const auto inside = [](const Frect& outer, const Frect& r)
-    { return outer.x1 < r.x1 && outer.x2 > r.x2 && outer.y1 < r.y1 && outer.y2 > r.y2; };
+    { return outer.lt.x < r.lt.x && outer.rb.x > r.rb.x && outer.lt.y < r.lt.y && outer.rb.y > r.rb.y; };
     const Fvector2 cursor = GetUICursor().GetCursorPosition();
     Frect screen;
     screen.set(0.0f, 0.0f, UI_BASE_WIDTH, UI_BASE_HEIGHT);

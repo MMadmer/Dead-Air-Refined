@@ -24,8 +24,8 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
 
     Fmatrix ViewM;
     ViewM.identity();
-    ViewM._11 =  1.f / Device.dwWidth;
-    ViewM._22 = -1.f / Device.dwHeight;
+    ViewM.i.x =  1.f / Device.dwWidth;
+    ViewM.j.y = -1.f / Device.dwHeight;
 
     RCache.set_xform_world(Fidentity);
     RCache.set_xform_view(ViewM);

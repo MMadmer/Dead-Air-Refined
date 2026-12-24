@@ -115,7 +115,7 @@ struct streamline_facts
         computeQueues = READ_IF_EXISTS(&file, r_u32, section, "compute_queues", 0u);
         opticalFlowQueues = READ_IF_EXISTS(&file, r_u32, section, "optical_flow_queues", 0u);
         pcstr numbers = READ_IF_EXISTS(&file, r_string, section, "size", "");
-        if (!numbers || sscanf(numbers, "%u,%u,%u,%u,%u", &size[0], &size[1], &size[2], &size[3], &size[4]) != 5)
+        if (!numbers || scan(numbers, size[0], ',', size[1], ',', size[2], ',', size[3], ',', size[4]) != 5)
             size = {};
         known = true;
     }
@@ -565,10 +565,10 @@ void sl_new_frame()
 sl::float4x4 sl_matrix(const Fmatrix& m)
 {
     sl::float4x4 r;
-    r.setRow(0, { m._11, m._12, m._13, m._14 });
-    r.setRow(1, { m._21, m._22, m._23, m._24 });
-    r.setRow(2, { m._31, m._32, m._33, m._34 });
-    r.setRow(3, { m._41, m._42, m._43, m._44 });
+    r.setRow(0, { m.i.x, m.i.y, m.i.z, m._14_ });
+    r.setRow(1, { m.j.x, m.j.y, m.j.z, m._24_ });
+    r.setRow(2, { m.k.x, m.k.y, m.k.z, m._34_ });
+    r.setRow(3, { m.c.x, m.c.y, m.c.z, m._44_ });
     return r;
 }
 
@@ -1058,10 +1058,10 @@ bool da_sl_constants(const StreamlineCamera& camera)
     // UV units (y down).
     constants.mvecScale = { -0.5f, 0.5f };
     constants.cameraPinholeOffset = { 0.f, 0.f };
-    constants.cameraRight = { cameraToWorld._11, cameraToWorld._12, cameraToWorld._13 };
-    constants.cameraUp = { cameraToWorld._21, cameraToWorld._22, cameraToWorld._23 };
-    constants.cameraFwd = { cameraToWorld._31, cameraToWorld._32, cameraToWorld._33 };
-    constants.cameraPos = { cameraToWorld._41, cameraToWorld._42, cameraToWorld._43 };
+    constants.cameraRight = { cameraToWorld.i.x, cameraToWorld.i.y, cameraToWorld.i.z };
+    constants.cameraUp = { cameraToWorld.j.x, cameraToWorld.j.y, cameraToWorld.j.z };
+    constants.cameraFwd = { cameraToWorld.k.x, cameraToWorld.k.y, cameraToWorld.k.z };
+    constants.cameraPos = { cameraToWorld.c.x, cameraToWorld.c.y, cameraToWorld.c.z };
     constants.cameraNear = camera.nearZ;
     constants.cameraFar = camera.farZ;
     constants.cameraFOV = camera.fovY;

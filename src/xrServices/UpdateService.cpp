@@ -21,6 +21,7 @@
 #include "xrNet/Hash.h"
 #include "xrNet/Json.h"
 #include "xrNet/Text.h"
+#include "xrCore/Platform/System.h"
 
 // Console-backed user switch for the MAJOR-release notice only, registered as
 // `dar_major_update_notice` (console_commands.cpp) so the options system persists it like any
@@ -199,8 +200,8 @@ std::string qa_api_url()
 {
     if (!Core.Params || !strstr(Core.Params, "-qa_update"))
         return {};
-    const pcstr url = std::getenv("DAR_QA_UPDATE_API");
-    return url && Net::LoopbackAddress(url) ? url : std::string();
+    const std::string url = Platform::variable("DAR_QA_UPDATE_API");
+    return Net::LoopbackAddress(url) ? url : std::string();
 }
 
 bool query_releases(const std::stop_token& stop, std::vector<Release>& releases, std::string& error)

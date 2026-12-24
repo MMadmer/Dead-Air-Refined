@@ -134,7 +134,7 @@ bool read_curve(const CInifile& ini, pcstr sect, pcstr line, DaSeasonCurve& out)
         string128 item;
         _GetItem(src, i, item, ',');
         float d, v;
-        if (sscanf(item, " %f : %f", &d, &v) == 2 && _valid(d) && _valid(v))
+        if (scan(item, d, " :", v) == 2 && _valid(d) && _valid(v))
             c.add(d, v);
     }
     if (!c.n)
@@ -160,7 +160,7 @@ bool read_colour(const CInifile& ini, pcstr sect, pcstr line, SColourCurve& out)
         _GetItem(src, i, item, ',');
         float d;
         u32 rgb;
-        if (sscanf(item, " %f : #%x", &d, &rgb) == 2 && _valid(d))
+        if (scan(item, d, " : #", hex(rgb)) == 2 && _valid(d))
             for (int ch = 0; ch < 3; ++ch)
                 c.ch[ch].add(d, srgb_to_linear(float((rgb >> (16 - 8 * ch)) & 0xff) / 255.f));
     }
@@ -278,7 +278,7 @@ const SSnowKeys& keys()
             if (ini.line_exist("precip_keys", "snow_only"))
             {
                 float from, to;
-                if (sscanf(ini.r_string("precip_keys", "snow_only"), "%f , %f", &from, &to) == 2 && _valid(from) &&
+                if (scan(ini.r_string("precip_keys", "snow_only"), from, " ,", to) == 2 && _valid(from) &&
                     _valid(to))
                 {
                     k.snow_from = da_season_wrap(from);
@@ -1145,7 +1145,7 @@ public:
             return;
         }
         float t;
-        if (sscanf(args, "%f", &t) != 1 || !_valid(t) || t < -60.f || t > 60.f)
+        if (scan(args, t) != 1 || !_valid(t) || t < -60.f || t > 60.f)
         {
             InvalidSyntax();
             return;

@@ -197,7 +197,7 @@ void CDetailManager::cache_Decompress(Slot* S)
             for (size_t tid = 0; tid < triCount; tid++)
             {
                 CDB::TRI& T = tris[xrc.r_begin()[tid].id];
-                SGameMtl* mtl = GMLib.GetMaterialByIdx(T.material);
+                SGameMtl* mtl = GMLib.GetMaterialByIdx(T.face.material);
                 if (mtl && mtl->Flags.test(SGameMtl::flPassable))
                     continue;
 
@@ -277,9 +277,9 @@ void CDetailManager::cache_Decompress(Slot* S)
 // Color
             Item.hemi = DS.r_qclr(DS.c_hemi, 15);
             Item.sun = DS.r_qclr(DS.c_dir, 15);
-            Item.row[0].set(place._11, place._21, place._31, place._41);
-            Item.row[1].set(place._12, place._22, place._32, place._42);
-            Item.row[2].set(place._13, place._23, place._33, place._43);
+            Item.row[0].set(place.i.x, place.j.x, place.k.x, place.c.x);
+            Item.row[1].set(place.i.y, place.j.y, place.k.y, place.c.y);
+            Item.row[2].set(place.i.z, place.j.z, place.k.z, place.c.z);
 
             // Half in each of the two wind groups: a third and two thirds left the quieter wave with most of the field.
             Item.wave = Dobj->m_Flags.is(DO_NO_WAVING) ? 0 : r_wave.randI(1, 3);

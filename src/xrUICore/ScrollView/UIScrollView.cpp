@@ -237,8 +237,8 @@ void CUIScrollView::Draw()
 
     Frect visible_rect;
     GetAbsoluteRect(visible_rect);
-    visible_rect.top += m_upIndent;
-    visible_rect.bottom -= m_downIndent;
+    visible_rect.lt.y += m_upIndent;
+    visible_rect.rb.y -= m_downIndent;
     UI().PushScissor(visible_rect);
 
     auto it = m_pad->GetChildWndList().begin();

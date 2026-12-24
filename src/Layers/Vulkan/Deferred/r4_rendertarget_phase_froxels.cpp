@@ -461,7 +461,7 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
     g_frame.frame = Device.dwFrame;
     g_frame.grid.set(float(f.w), float(f.h), float(f.d), 0.f);
     g_frame.range.set(kNear, kFar - kNear, 1.f / (kFar - kNear), kFar);
-    g_frame.ray.set(1.f / Device.mProject._11, 1.f / Device.mProject._22, 0.f, 0.f);
+    g_frame.ray.set(1.f / Device.mProject.i.x, 1.f / Device.mProject.j.y, 0.f, 0.f);
 
     detach_outputs(cmd_list);
     if (cascades)
@@ -523,7 +523,7 @@ void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
         groups = hi > lo ? (hi - lo + kLampGroup - 1) / kLampGroup : 0;
     };
     const auto depth = [](float z) { return _sqrt(clampr((z - kNear) / (kFar - kNear), 0.f, 1.f)); };
-    const float px = .5f * Device.mProject._11, py = .5f * Device.mProject._22;
+    const float px = .5f * Device.mProject.i.x, py = .5f * Device.mProject.j.y;
     u32 first[3], groups[3];
     cells(.5f + px * air.x0, .5f + px * air.x1, l.w, first[0], groups[0]);
     cells(.5f - py * air.y0, .5f - py * air.y1, l.h, first[1], groups[1]);

@@ -16,11 +16,11 @@ constexpr u32 kWide = 64;
 
 UIDrawList::Cut UIDrawList::Clip(const Bounds& bounds, const Irect& scissor)
 {
-    if (bounds.x2 <= float(scissor.x1) || bounds.x1 >= float(scissor.x2) || bounds.y2 <= float(scissor.y1) ||
-        bounds.y1 >= float(scissor.y2))
+    if (bounds.x2 <= float(scissor.lt.x) || bounds.x1 >= float(scissor.rb.x) || bounds.y2 <= float(scissor.lt.y) ||
+        bounds.y1 >= float(scissor.rb.y))
         return Cut::Nothing;
-    if (bounds.x1 >= float(scissor.x1) && bounds.x2 <= float(scissor.x2) && bounds.y1 >= float(scissor.y1) &&
-        bounds.y2 <= float(scissor.y2))
+    if (bounds.x1 >= float(scissor.lt.x) && bounds.x2 <= float(scissor.rb.x) && bounds.y1 >= float(scissor.lt.y) &&
+        bounds.y2 <= float(scissor.rb.y))
         return Cut::Whole;
     return Cut::Part;
 }

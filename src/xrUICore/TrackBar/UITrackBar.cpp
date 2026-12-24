@@ -17,8 +17,8 @@ constexpr pcstr SLIDER_BUTTON_TEXTURE = "ui_slider_button";
 constexpr pcstr SLIDER_BUTTON_TEXTURE_E = "ui_slider_button_e";
 
 CUITrackBar::CUITrackBar()
-    : m_b_invert(false), m_b_is_float(true), m_b_bound_already_set(false), m_f_val(0), m_f_max(1), m_f_min(0),
-      m_f_step(0.01f), m_f_opt_backup_value(0)
+    : m_b_invert(false), m_b_is_float(true), m_b_bound_already_set(false),
+      m_f{.val = 0.f, .max = 1.f, .min = 0.f, .step = 0.01f, .opt_backup_value = 0.f}
 {
     m_pSlider = xr_new<CUI3tButton>();
     AttachChild(m_pSlider);
@@ -200,17 +200,17 @@ void CUITrackBar::SetCurrentOptValue()
     {
         float fake_min, fake_max;
         if (!m_b_bound_already_set)
-            GetOptFloatValue(m_f_val, m_f_min, m_f_max);
+            GetOptFloatValue(m_f.val, m_f.min, m_f.max);
         else
-            GetOptFloatValue(m_f_val, fake_min, fake_max);
+            GetOptFloatValue(m_f.val, fake_min, fake_max);
     }
     else
     {
         int fake_min, fake_max;
         if (!m_b_bound_already_set)
-            GetOptIntegerValue(m_i_val, m_i_min, m_i_max);
+            GetOptIntegerValue(m_i.val, m_i.min, m_i.max);
         else
-            GetOptIntegerValue(m_i_val, fake_min, fake_max);
+            GetOptIntegerValue(m_i.val, fake_min, fake_max);
     }
 
     UpdatePos();
@@ -220,37 +220,37 @@ void CUITrackBar::SaveOptValue()
 {
     CUIOptionsItem::SaveOptValue();
     if (m_b_is_float)
-        SaveOptFloatValue(m_f_val);
+        SaveOptFloatValue(m_f.val);
     else
-        SaveOptIntegerValue(m_i_val);
+        SaveOptIntegerValue(m_i.val);
 }
 
 bool CUITrackBar::IsChangedOptValue() const
 {
     if (m_b_is_float)
     {
-        return !fsimilar(m_f_opt_backup_value, m_f_val);
+        return !fsimilar(m_f.opt_backup_value, m_f.val);
     }
     else
     {
-        return (m_i_opt_backup_value != m_i_val);
+        return (m_i.opt_backup_value != m_i.val);
     }
 }
 
 void CUITrackBar::SaveBackUpOptValue()
 {
     if (m_b_is_float)
-        m_f_opt_backup_value = m_f_val;
+        m_f.opt_backup_value = m_f.val;
     else
-        m_i_opt_backup_value = m_i_val;
+        m_i.opt_backup_value = m_i.val;
 }
 
 void CUITrackBar::UndoOptValue()
 {
     if (m_b_is_float)
-        m_f_val = m_f_opt_backup_value;
+        m_f.val = m_f.opt_backup_value;
     else
-        m_i_val = m_i_opt_backup_value;
+        m_i.val = m_i.opt_backup_value;
 
     UpdatePos();
     CUIOptionsItem::UndoOptValue();
@@ -259,9 +259,9 @@ void CUITrackBar::UndoOptValue()
 void CUITrackBar::SetStep(float step)
 {
     if (m_b_is_float)
-        m_f_step = step;
+        m_f.step = step;
     else
-        m_i_step = iFloor(step);
+        m_i.step = iFloor(step);
 }
 
 void CUITrackBar::Enable(bool status)
@@ -275,13 +275,13 @@ void CUITrackBar::StepLeft()
 {
     if (m_b_is_float)
     {
-        m_f_val -= GetInvert() ? -m_f_step : m_f_step;
-        clamp(m_f_val, m_f_min, m_f_max);
+        m_f.val -= GetInvert() ? -m_f.step : m_f.step;
+        clamp(m_f.val, m_f.min, m_f.max);
     }
     else
     {
-        m_i_val -= GetInvert() ? -m_i_step : m_i_step;
-        clamp(m_i_val, m_i_min, m_i_max);
+        m_i.val -= GetInvert() ? -m_i.step : m_i.step;
+        clamp(m_i.val, m_i.min, m_i.max);
     }
     GetMessageTarget()->SendMessage(this, BUTTON_CLICKED, nullptr);
     UpdatePos();
@@ -292,13 +292,13 @@ void CUITrackBar::StepRight()
 {
     if (m_b_is_float)
     {
-        m_f_val += GetInvert() ? -m_f_step : m_f_step;
-        clamp(m_f_val, m_f_min, m_f_max);
+        m_f.val += GetInvert() ? -m_f.step : m_f.step;
+        clamp(m_f.val, m_f.min, m_f.max);
     }
     else
     {
-        m_i_val += GetInvert() ? -m_i_step : m_i_step;
-        clamp(m_i_val, m_i_min, m_i_max);
+        m_i.val += GetInvert() ? -m_i.step : m_i.step;
+        clamp(m_i.val, m_i.min, m_i.max);
     }
     GetMessageTarget()->SendMessage(this, BUTTON_CLICKED, nullptr);
     UpdatePos();
@@ -311,11 +311,11 @@ void CUITrackBar::UpdatePosRelativeToMouse()
     int _bki = 0;
     if (m_b_is_float)
     {
-        _bkf = m_f_val;
+        _bkf = m_f.val;
     }
     else
     {
-        _bki = m_i_val;
+        _bki = m_i.val;
     }
 
     float btn_width = m_pSlider->GetWidth();
@@ -330,9 +330,9 @@ void CUITrackBar::UpdatePosRelativeToMouse()
     else if (fpos > window_width - btn_width / 2)
         fpos = window_width - btn_width / 2;
 
-    const float fmax = (m_b_is_float) ? m_f_max : (float)m_i_max;
-    const float fmin = (m_b_is_float) ? m_f_min : (float)m_i_min;
-    const float fstep = (m_b_is_float) ? m_f_step : (float)m_i_step;
+    const float fmax = (m_b_is_float) ? m_f.max : (float)m_i.max;
+    const float fmin = (m_b_is_float) ? m_f.min : (float)m_i.min;
+    const float fstep = (m_b_is_float) ? m_f.step : (float)m_i.step;
 
     float fval = (fmax - fmin) * (fpos - btn_width / 2) / (window_width - btn_width) + fmin;
 
@@ -350,18 +350,18 @@ void CUITrackBar::UpdatePosRelativeToMouse()
     clamp(fval, fmin, fmax);
 
     if (m_b_is_float)
-        m_f_val = fval;
+        m_f.val = fval;
     else
-        m_i_val = iFloor(fval);
+        m_i.val = iFloor(fval);
 
     bool b_ch = false;
     if (m_b_is_float)
     {
-        b_ch = !fsimilar(_bkf, m_f_val);
+        b_ch = !fsimilar(_bkf, m_f.val);
     }
     else
     {
-        b_ch = (_bki != m_i_val);
+        b_ch = (_bki != m_i.val);
     }
 
     if (b_ch)
@@ -377,10 +377,10 @@ void CUITrackBar::UpdatePos()
 
     if (m_b_is_float)
         R_ASSERT2(
-            m_f_val >= m_f_min && m_f_val <= m_f_max, "CUITrackBar::UpdatePos() - m_val >= m_min && m_val <= m_max");
+            m_f.val >= m_f.min && m_f.val <= m_f.max, "CUITrackBar::UpdatePos() - m_val >= m_min && m_val <= m_max");
     else
         R_ASSERT2(
-            m_i_val >= m_i_min && m_i_val <= m_i_max, "CUITrackBar::UpdatePos() - m_val >= m_min && m_val <= m_max");
+            m_i.val >= m_i.min && m_i.val <= m_i.max, "CUITrackBar::UpdatePos() - m_val >= m_min && m_val <= m_max");
 
 #endif
 
@@ -389,9 +389,9 @@ void CUITrackBar::UpdatePos()
     float free_space = window_width - btn_width;
     Fvector2 pos = m_pSlider->GetWndPos();
 
-    const float fval = (m_b_is_float) ? m_f_val : (float)m_i_val;
-    const float fmax = (m_b_is_float) ? m_f_max : (float)m_i_max;
-    const float fmin = (m_b_is_float) ? m_f_min : (float)m_i_min;
+    const float fval = (m_b_is_float) ? m_f.val : (float)m_i.val;
+    const float fmax = (m_b_is_float) ? m_f.max : (float)m_i.max;
+    const float fmin = (m_b_is_float) ? m_f.min : (float)m_i.min;
 
     pos.x = (fval - fmin) * free_space / (fmax - fmin);
     if (GetInvert())
@@ -404,11 +404,11 @@ void CUITrackBar::UpdatePos()
         string256 buff;
         if (m_b_is_float)
         {
-            xr_sprintf(buff, (m_static_format.empty() ? "%.1f" : m_static_format.c_str()), m_f_val);
+            xr_sprintf(buff, (m_static_format.empty() ? "%.1f" : m_static_format.c_str()), m_f.val);
         }
         else
         {
-            xr_sprintf(buff, (m_static_format.empty() ? "%d" : m_static_format.c_str()), m_i_val);
+            xr_sprintf(buff, (m_static_format.empty() ? "%d" : m_static_format.c_str()), m_i.val);
         }
         m_static->TextItemControl()->SetTextST(buff);
     }
@@ -419,9 +419,9 @@ void CUITrackBar::OnMessage(LPCSTR message)
     if (0 == xr_strcmp(message, "set_default_value"))
     {
         if (m_b_is_float)
-            m_f_val = m_f_min + (m_f_max - m_f_min) / 2.0f;
+            m_f.val = m_f.min + (m_f.max - m_f.min) / 2.0f;
         else
-            m_i_val = m_i_min + iFloor((m_i_max - m_i_min) / 2.0f);
+            m_i.val = m_i.min + iFloor((m_i.max - m_i.min) / 2.0f);
 
         UpdatePos();
     }
@@ -430,33 +430,33 @@ void CUITrackBar::OnMessage(LPCSTR message)
 bool CUITrackBar::GetCheck()
 {
     VERIFY(!m_b_is_float);
-    return !!m_i_val;
+    return !!m_i.val;
 }
 
 void CUITrackBar::SetCheck(bool b)
 {
     VERIFY(!m_b_is_float);
-    m_i_val = (b) ? m_i_max : m_i_min;
+    m_i.val = (b) ? m_i.max : m_i.min;
 }
 
 void CUITrackBar::SetOptIBounds(int imin, int imax)
 {
-    m_i_min = imin;
-    m_i_max = imax;
-    if (m_i_val < m_i_min || m_i_val > m_i_max)
+    m_i.min = imin;
+    m_i.max = imax;
+    if (m_i.val < m_i.min || m_i.val > m_i.max)
     {
-        clamp(m_i_val, m_i_min, m_i_max);
+        clamp(m_i.val, m_i.min, m_i.max);
         OnChangedOptValue();
     }
 }
 
 void CUITrackBar::SetOptFBounds(float fmin, float fmax)
 {
-    m_f_min = fmin;
-    m_f_max = fmax;
-    if (m_f_val < m_f_min || m_f_val > m_f_max)
+    m_f.min = fmin;
+    m_f.max = fmax;
+    if (m_f.val < m_f.min || m_f.val > m_f.max)
     {
-        clamp(m_f_val, m_f_min, m_f_max);
+        clamp(m_f.val, m_f.min, m_f.max);
         OnChangedOptValue();
     }
 }

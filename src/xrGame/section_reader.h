@@ -52,7 +52,7 @@ public:
     void operator()(Fcolor& value, pcstr key) const
     {
         if (has(key))
-            sscanf(text(key), "%f,%f,%f", &value.r, &value.g, &value.b);
+            scan(text(key), value.r, ',', value.g, ',', value.b);
     }
 
     // Turns the angles of `orientation`, in degrees, into the place of a thing.

@@ -59,63 +59,63 @@ void CFluidVolume::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) 
     //	Prepare box here
     {
         //	Face 0
-        pv->set(box.x1, box.y1, box.z1, clr, 0, 0);
+        pv->set(box.vMin.x, box.vMin.y, box.vMin.z, clr, 0, 0);
         pv++;
-        pv->set(box.x1, box.y1, box.z2, clr, 0, 1);
+        pv->set(box.vMin.x, box.vMin.y, box.vMax.z, clr, 0, 1);
         pv++;
-        pv->set(box.x1, box.y2, box.z1, clr, 1, 0);
+        pv->set(box.vMin.x, box.vMax.y, box.vMin.z, clr, 1, 0);
         pv++;
-        pv->set(box.x1, box.y2, box.z2, clr, 1, 1);
+        pv->set(box.vMin.x, box.vMax.y, box.vMax.z, clr, 1, 1);
         pv++;
 
         //	Face 1
-        pv->set(box.x2, box.y1, box.z2, clr, 0, 1);
+        pv->set(box.vMax.x, box.vMin.y, box.vMax.z, clr, 0, 1);
         pv++;
-        pv->set(box.x2, box.y1, box.z1, clr, 0, 0);
+        pv->set(box.vMax.x, box.vMin.y, box.vMin.z, clr, 0, 0);
         pv++;
-        pv->set(box.x2, box.y2, box.z2, clr, 1, 1);
+        pv->set(box.vMax.x, box.vMax.y, box.vMax.z, clr, 1, 1);
         pv++;
-        pv->set(box.x2, box.y2, box.z1, clr, 1, 0);
+        pv->set(box.vMax.x, box.vMax.y, box.vMin.z, clr, 1, 0);
         pv++;
 
         //	Face 2
-        pv->set(box.x1, box.y1, box.z2, clr, 0, 1);
+        pv->set(box.vMin.x, box.vMin.y, box.vMax.z, clr, 0, 1);
         pv++;
-        pv->set(box.x1, box.y1, box.z1, clr, 0, 0);
+        pv->set(box.vMin.x, box.vMin.y, box.vMin.z, clr, 0, 0);
         pv++;
-        pv->set(box.x2, box.y1, box.z2, clr, 1, 1);
+        pv->set(box.vMax.x, box.vMin.y, box.vMax.z, clr, 1, 1);
         pv++;
-        pv->set(box.x2, box.y1, box.z1, clr, 1, 0);
+        pv->set(box.vMax.x, box.vMin.y, box.vMin.z, clr, 1, 0);
         pv++;
 
         //	Face 3
-        pv->set(box.x1, box.y2, box.z1, clr, 0, 0);
+        pv->set(box.vMin.x, box.vMax.y, box.vMin.z, clr, 0, 0);
         pv++;
-        pv->set(box.x1, box.y2, box.z2, clr, 0, 1);
+        pv->set(box.vMin.x, box.vMax.y, box.vMax.z, clr, 0, 1);
         pv++;
-        pv->set(box.x2, box.y2, box.z1, clr, 1, 0);
+        pv->set(box.vMax.x, box.vMax.y, box.vMin.z, clr, 1, 0);
         pv++;
-        pv->set(box.x2, box.y2, box.z2, clr, 1, 1);
+        pv->set(box.vMax.x, box.vMax.y, box.vMax.z, clr, 1, 1);
         pv++;
 
         //	Face 4
-        pv->set(box.x1, box.y1, box.z1, clr, 0, 1);
+        pv->set(box.vMin.x, box.vMin.y, box.vMin.z, clr, 0, 1);
         pv++;
-        pv->set(box.x1, box.y2, box.z1, clr, 0, 0);
+        pv->set(box.vMin.x, box.vMax.y, box.vMin.z, clr, 0, 0);
         pv++;
-        pv->set(box.x2, box.y1, box.z1, clr, 1, 1);
+        pv->set(box.vMax.x, box.vMin.y, box.vMin.z, clr, 1, 1);
         pv++;
-        pv->set(box.x2, box.y2, box.z1, clr, 1, 0);
+        pv->set(box.vMax.x, box.vMax.y, box.vMin.z, clr, 1, 0);
         pv++;
 
         //	Face 5
-        pv->set(box.x1, box.y2, box.z2, clr, 0, 0);
+        pv->set(box.vMin.x, box.vMax.y, box.vMax.z, clr, 0, 0);
         pv++;
-        pv->set(box.x1, box.y1, box.z2, clr, 0, 1);
+        pv->set(box.vMin.x, box.vMin.y, box.vMax.z, clr, 0, 1);
         pv++;
-        pv->set(box.x2, box.y2, box.z2, clr, 1, 0);
+        pv->set(box.vMax.x, box.vMax.y, box.vMax.z, clr, 1, 0);
         pv++;
-        pv->set(box.x2, box.y1, box.z2, clr, 1, 1);
+        pv->set(box.vMax.x, box.vMin.y, box.vMax.z, clr, 1, 1);
         pv++;
     }
 

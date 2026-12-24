@@ -155,10 +155,10 @@ public:
             for (int i = 0; i != 3; ++i)
             {
                 const Fvector& p = occluders.points[corner[i]];
-                q[i][0] = double(p.x) * m._11 + double(p.y) * m._21 + double(p.z) * m._31 + m._41;
-                q[i][1] = double(p.x) * m._12 + double(p.y) * m._22 + double(p.z) * m._32 + m._42;
-                q[i][2] = double(p.x) * m._14 + double(p.y) * m._24 + double(p.z) * m._34 + m._44;
-                z[i] = double(p.x) * m._13 + double(p.y) * m._23 + double(p.z) * m._33 + m._43;
+                q[i][0] = double(p.x) * m.i.x + double(p.y) * m.j.x + double(p.z) * m.k.x + m.c.x;
+                q[i][1] = double(p.x) * m.i.y + double(p.y) * m.j.y + double(p.z) * m.k.y + m.c.y;
+                q[i][2] = double(p.x) * m._14_ + double(p.y) * m._24_ + double(p.z) * m._34_ + m._44_;
+                z[i] = double(p.x) * m.i.z + double(p.y) * m.j.z + double(p.z) * m.k.z + m.c.z;
             }
             Face face{};
             for (int i = 0; i != 3; ++i)
@@ -259,7 +259,7 @@ View random_view(tests::Random& random)
 const View ahead{{0.f, 0.f, 0.f}, {0.f, 0.f, 1.f}};
 
 // Depth of the view at a distance.
-float depth_at(const float distance) { return (distance * ahead.transform._33 + ahead.transform._43) / distance; }
+float depth_at(const float distance) { return (distance * ahead.transform.k.z + ahead.transform.c.z) / distance; }
 
 // An upright rectangle at a distance that looks at the eye.
 Occluders wall(const float left, const float bottom, const float right, const float top, const float distance)
@@ -455,16 +455,16 @@ TEST(occlusion_bench, a_town)
             while (questions.size() != 4096)
             {
                 const Fvector p{random(-150.f, 150.f), random(0.f, 4.f), random(-150.f, 150.f)};
-                const float w = p.x * m._14 + p.y * m._24 + p.z * m._34 + m._44;
+                const float w = p.x * m._14_ + p.y * m._24_ + p.z * m._34_ + m._44_;
                 if (w < 2.f)
                     continue;
-                const float x = (p.x * m._11 + p.y * m._21 + p.z * m._31 + m._41) / w * 0.5f + 0.5f;
-                const float y = (p.x * m._12 + p.y * m._22 + p.z * m._32 + m._42) / w * -0.5f + 0.5f;
+                const float x = (p.x * m.i.x + p.y * m.j.x + p.z * m.k.x + m.c.x) / w * 0.5f + 0.5f;
+                const float y = (p.x * m.i.y + p.y * m.j.y + p.z * m.k.y + m.c.y) / w * -0.5f + 0.5f;
                 if (x < 0.f || x > 1.f || y < 0.f || y > 1.f)
                     continue;
                 // About a metre.
                 const float wide = 0.4f / w, high = wide * 16.f / 9.f;
-                const float depth = (p.x * m._13 + p.y * m._23 + p.z * m._33 + m._43) / w;
+                const float depth = (p.x * m.i.z + p.y * m.j.z + p.z * m.k.z + m.c.z) / w;
                 questions.push_back({x - wide, y - high, x + wide, y + high, depth});
             }
             const tests::Stopwatch watch;

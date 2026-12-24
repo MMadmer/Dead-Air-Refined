@@ -71,7 +71,7 @@ void read(pcstr section, pcstr key, float& first, float& second)
     if (!pSettings->line_exist(section, key))
         return;
     float a = first, b = second;
-    if (sscanf_s(pSettings->r_string(section, key), "%f , %f", &a, &b) == 2)
+    if (scan(pSettings->r_string(section, key), a, " ,", b) == 2)
     {
         first = a;
         second = b;

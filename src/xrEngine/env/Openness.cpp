@@ -118,7 +118,7 @@ void OpennessMap::Bake(const OpennessSource& source)
         for (u32 i = range.begin(); i != range.end(); ++i)
         {
             const CDB::TRI& triangle = source.triangles[i];
-            const auto kind = triangle.material < source.kinds.size() ? source.kinds[triangle.material] : OpennessSource::solid;
+            const auto kind = triangle.face.material < source.kinds.size() ? source.kinds[triangle.face.material] : OpennessSource::solid;
             if (kind == OpennessSource::nothing)
                 continue;
             const Fvector &a = source.vertices[triangle.verts[0]], &b = source.vertices[triangle.verts[1]],

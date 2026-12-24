@@ -1178,7 +1178,7 @@ void CPHMovementControl::SetMaterial(u16 material)
     }
 }
 
-static Fvector box_size(const Fbox& box) { return {box.x2 - box.x1, box.y2 - box.y1, box.z2 - box.z1}; }
+static Fvector box_size(const Fbox& box) { return {box.vMax.x - box.vMin.x, box.vMax.y - box.vMin.y, box.vMax.z - box.vMin.z}; }
 
 void CPHMovementControl::CreateCharacter()
 {
@@ -1279,7 +1279,7 @@ bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, LPVOID 
     {
         //получить треугольник и узнать его материал
         T = Level().ObjectSpace.GetStaticTris() + result.element;
-        mtl_idx = T->material;
+        mtl_idx = T->face.material;
     }
     VERIFY(T);
     SGameMtl* mtl = GMLib.GetMaterialByIdx(mtl_idx);

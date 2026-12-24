@@ -119,7 +119,7 @@ SBakeParams read_params()
             string64 item;
             _GetItem(src, i, item, ',');
             float x;
-            if (sscanf(item, "%f", &x) == 1 && _valid(x))
+            if (scan(item, x) == 1 && _valid(x))
                 **it = x;
         }
     };
@@ -134,7 +134,7 @@ SBakeParams read_params()
             string64 item;
             _GetItem(src, int(i), item, ',');
             float x;
-            if (sscanf(item, "%f", &x) == 1 && _valid(x))
+            if (scan(item, x) == 1 && _valid(x))
                 out[got++] = x;
         }
         return got;
@@ -833,7 +833,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         if (len < 1e-8f)
             continue;
         const float ny = nrm.y / len;
-        const u16 mc = mclass(tri.material);
+        const u16 mc = mclass(tri.face.material);
         const float ymax = std::max({a.y, b.y, c.y});
         if (mc & mc_crown)
         {
@@ -853,7 +853,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
                 if (ymax > wall[i])
                 {
                     wall[i] = ymax;
-                    wall_mtl[i] = u16(tri.material);
+                    wall_mtl[i] = u16(tri.face.material);
                 }
             });
         // Trunks and branches stand in the snow, they carry no snow surface (their walls still count).
@@ -863,7 +863,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
                 {
                     top[i] = y;
                     top_ny[i] = ny;
-                    top_mtl[i] = u16(tri.material);
+                    top_mtl[i] = u16(tri.face.material);
                 }
             });
     }
@@ -918,7 +918,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         for (u32 t = 0; t < tcount; ++t)
         {
             const CDB::TRI& tri = tris[t];
-            const u16 mc = mclass(tri.material);
+            const u16 mc = mclass(tri.face.material);
             if (mc & (mc_crown | mc_water | mc_skip | mc_trunk))
                 continue;
             const Fvector& a = verts[tri.verts[0]];
@@ -1244,7 +1244,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         {
             const CDB::RESULT& res = xrc.r_begin()[r];
             const CDB::TRI& tri = tris[res.id];
-            if (mclass(tri.material) & mc_skip)
+            if (mclass(tri.face.material) & mc_skip)
                 continue;
             Fvector nrm;
             nrm.mknormal_non_normalized(verts[tri.verts[0]], verts[tri.verts[1]], verts[tri.verts[2]]);

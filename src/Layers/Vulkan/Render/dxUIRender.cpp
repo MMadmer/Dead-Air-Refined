@@ -206,8 +206,8 @@ bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect
     if (!shader)
         return false;
 
-    const float x1 = float(rect.x1) - 0.5f, y1 = float(rect.y1) - 0.5f;
-    const float x2 = float(rect.x2) - 0.5f, y2 = float(rect.y2) - 0.5f;
+    const float x1 = float(rect.lt.x) - 0.5f, y1 = float(rect.lt.y) - 0.5f;
+    const float x2 = float(rect.rb.x) - 0.5f, y2 = float(rect.rb.y) - 0.5f;
     const UIVertex across[4] = {{x1, y2, 0.f, color, 0.f, 1.f}, {x1, y1, 0.f, color, 0.f, 0.f},
         {x2, y2, 0.f, color, 1.f, 1.f}, {x2, y1, 0.f, color, 1.f, 0.f}};
     // The picture's left top lies at the rectangle's left bottom.
@@ -257,7 +257,7 @@ void dxUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<c
     const auto it = std::find_if(m_pages.begin(), m_pages.end(), [name](const Pages& pages) { return pages.name == name; });
     if (it == m_pages.end() || page >= it->count)
         return;
-    const gvk::Box box{u32(rect.x1), u32(rect.y1), 0, u32(rect.x2), u32(rect.y2), 1};
+    const gvk::Box box{u32(rect.lt.x), u32(rect.lt.y), 0, u32(rect.rb.x), u32(rect.rb.y), 1};
     HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, page, &box, texels.data(), rect.width() * sizeof(u32), 0);
 }
 

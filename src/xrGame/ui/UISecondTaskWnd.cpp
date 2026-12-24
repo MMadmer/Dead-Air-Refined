@@ -382,8 +382,8 @@ SGameTaskObjective* UITaskListWndItem::objective_at(float x, float y) const
         Frect r;
         row.text->GetAbsoluteRect(r);
         // the whole row answers, not only the glyphs: the dot and the marker are part of it
-        r.x1 -= OBJECTIVE_INDENT;
-        r.x2 += OBJECTIVE_MARK_SIZE + 6.0f;
+        r.lt.x -= OBJECTIVE_INDENT;
+        r.rb.x += OBJECTIVE_MARK_SIZE + 6.0f;
         if (r.in(x, y))
             return &m_task->Objective(row.idx);
     }

@@ -271,7 +271,7 @@ public:
     {
         string64 name{};
         int value = -1;
-        if (sscanf_s(args, "%63s %d", name, u32(std::size(name)), &value) != 2 || (value != 0 && value != 1))
+        if (scan(args, name, value) != 2 || (value != 0 && value != 1))
         {
             InvalidSyntax();
             return;

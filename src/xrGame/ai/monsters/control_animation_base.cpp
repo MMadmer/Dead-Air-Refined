@@ -40,7 +40,7 @@ bool monster_melee_trace_callback(collide::rq_result& result, void* data)
     }
 
     const CDB::TRI* triangle = Level().ObjectSpace.GetStaticTris() + result.element;
-    const SGameMtl* mtl = GMLib.GetMaterialByIdx(triangle->material);
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(triangle->face.material);
     return mtl && mtl->Flags.is(SGameMtl::flPassable);
 }
 }

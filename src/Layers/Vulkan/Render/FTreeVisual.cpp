@@ -440,12 +440,12 @@ void FTreeVisual::FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& 
     xform_v.mul_43(cmd_list.get_xform_view(), xform);
 
     // Match the existing constant-buffer matrix packing.
-    data.vectors[0].set(xform._11, xform._21, xform._31, xform._41);
-    data.vectors[1].set(xform._12, xform._22, xform._32, xform._42);
-    data.vectors[2].set(xform._13, xform._23, xform._33, xform._43);
-    data.vectors[3].set(xform_v._11, xform_v._21, xform_v._31, xform_v._41);
-    data.vectors[4].set(xform_v._12, xform_v._22, xform_v._32, xform_v._42);
-    data.vectors[5].set(xform_v._13, xform_v._23, xform_v._33, xform_v._43);
+    data.vectors[0].set(xform.i.x, xform.j.x, xform.k.x, xform.c.x);
+    data.vectors[1].set(xform.i.y, xform.j.y, xform.k.y, xform.c.y);
+    data.vectors[2].set(xform.i.z, xform.j.z, xform.k.z, xform.c.z);
+    data.vectors[3].set(xform_v.i.x, xform_v.j.x, xform_v.k.x, xform_v.c.x);
+    data.vectors[4].set(xform_v.i.y, xform_v.j.y, xform_v.k.y, xform_v.c.y);
+    data.vectors[5].set(xform_v.i.z, xform_v.j.z, xform_v.k.z, xform_v.c.z);
 
     const float scale = ps_r__Tree_SBC * 1.3333f;
     data.vectors[6].set(scale * c_scale.rgb.x, scale * c_scale.rgb.y, scale * c_scale.rgb.z,

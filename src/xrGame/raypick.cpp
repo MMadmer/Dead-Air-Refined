@@ -52,7 +52,7 @@ void script_rq_result::set(collide::rq_result& R)
         if (R.element >= 0)
         {
             const CDB::TRI& tri = Level().ObjectSpace.GetStaticTris()[R.element];
-            mtl = GMLib.GetMaterialByIdx(u16(tri.material));
+            mtl = GMLib.GetMaterialByIdx(u16(tri.face.material));
         }
     }
     else if (go && go->Visual())

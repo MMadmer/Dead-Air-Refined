@@ -25,8 +25,8 @@ inline void hud_unmirror_canvas(Fmatrix& world, const Frect& canvas)
         return;
     Fmatrix flip;
     flip.identity();
-    flip._11 = -1.f;
-    flip.c.x = canvas.x1 + canvas.x2;
+    flip.i.x = -1.f;
+    flip.c.x = canvas.lt.x + canvas.rb.x;
     world.mulB_43(flip);
 }
 

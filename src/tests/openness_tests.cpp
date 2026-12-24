@@ -46,7 +46,7 @@ struct Collision : tests::LevelCollision
         static thread_local CDB::COLLIDER collider;
         collider.ray_query(CDB::OPT_CULL, &model, from, along, range);
         return std::any_of(collider.r_begin(), collider.r_begin() + collider.r_count(), [&](const CDB::RESULT& hit) {
-            const u32 material = model.get_tris()[hit.id].material;
+            const u32 material = model.get_tris()[hit.id].face.material;
             return (material < kinds.size() ? kinds[material] : Kind::solid) == kind;
         });
     }

@@ -193,14 +193,14 @@ Fmatrix da_jitter_project(const Fmatrix& P)
     // clip.xy += j * clip.w: the w column (_14/_24/_34/_44) scaled into the x and y columns.
     // For a perspective projection that is _31/_32 alone.
     Fmatrix R = P;
-    R._11 += j.x * P._14;
-    R._21 += j.x * P._24;
-    R._31 += j.x * P._34;
-    R._41 += j.x * P._44;
-    R._12 += j.y * P._14;
-    R._22 += j.y * P._24;
-    R._32 += j.y * P._34;
-    R._42 += j.y * P._44;
+    R.i.x += j.x * P._14_;
+    R.j.x += j.x * P._24_;
+    R.k.x += j.x * P._34_;
+    R.c.x += j.x * P._44_;
+    R.i.y += j.y * P._14_;
+    R.j.y += j.y * P._24_;
+    R.k.y += j.y * P._34_;
+    R.c.y += j.y * P._44_;
     return R;
 }
 

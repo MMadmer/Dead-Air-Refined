@@ -79,8 +79,8 @@ void draw_shape(const Frect& abs, float radius, u32 color, float ring_w)
     if (color_get_A(color) == 0)
         return;
     Fvector2 lt, rb;
-    UI().ClientToScreenScaled(lt, abs.left, abs.top);
-    UI().ClientToScreenScaled(rb, abs.right, abs.bottom);
+    UI().ClientToScreenScaled(lt, abs.lt.x, abs.lt.y);
+    UI().ClientToScreenScaled(rb, abs.rb.x, abs.rb.y);
     const float w = rb.x - lt.x, h = rb.y - lt.y;
     if (w <= 0.f || h <= 0.f)
         return;
@@ -303,7 +303,7 @@ void CUIPdaItem::DrawShape(u32 color, bool border) const
     GetAbsoluteRect(abs);
     // a row's window reaches over the gap below it; its card does not
     if (m_item.kind == "row")
-        abs.bottom = abs.top + m_item.row_h * m_owner.Scale();
+        abs.rb.y = abs.lt.y + m_item.row_h * m_owner.Scale();
     const float scale = m_owner.Scale();
     if (!border)
         draw_shape(abs, m_item.radius * scale, color, 0.f);
@@ -356,7 +356,7 @@ void CUIPdaItem::Update()
     g_btnHint->SetHintText(this, m_item.hint.c_str());
     const Fvector2 c_pos = GetUICursor().GetCursorPosition();
     const Frect vis{0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT};
-    const auto inside = [&](const Frect& r) { return vis.x1 < r.x1 && vis.x2 > r.x2 && vis.y1 < r.y1 && vis.y2 > r.y2; };
+    const auto inside = [&](const Frect& r) { return vis.lt.x < r.lt.x && vis.rb.x > r.rb.x && vis.lt.y < r.lt.y && vis.rb.y > r.rb.y; };
     Frect r;
     r.set(0.f, 0.f, g_btnHint->GetWidth(), g_btnHint->GetHeight());
     r.add(c_pos.x, c_pos.y);
@@ -522,7 +522,7 @@ bool CUIPdaLayout::ReadItems(const object& list, xr_vector<SItem>& out, xr_strin
 
 void CUIPdaLayout::Scaled(const Frect& canvas, Frect& out) const
 {
-    out.set(canvas.x1 * m_scale.x, canvas.y1 * m_scale.y, canvas.x2 * m_scale.x, canvas.y2 * m_scale.y);
+    out.set(canvas.lt.x * m_scale.x, canvas.lt.y * m_scale.y, canvas.rb.x * m_scale.x, canvas.rb.y * m_scale.y);
 }
 
 bool CUIPdaLayout::Build(const XMS::Module& owner, CUIWindow* host, const Frect& screen)
@@ -1218,7 +1218,7 @@ void CUIPdaLayout::Describe(xr_string& out) const
         if (it.kind == "row")
             xr_sprintf(row, "#%d", it.row);
         xr_sprintf(line, "item %s %s%s %s %.0f,%.0f,%.0f,%.0f\n", it.kind.c_str(), it.id.c_str(), row,
-            visible ? "visible" : "hidden", abs.x1, abs.y1, abs.width(), abs.height());
+            visible ? "visible" : "hidden", abs.lt.x, abs.lt.y, abs.width(), abs.height());
         out += line;
     }
 

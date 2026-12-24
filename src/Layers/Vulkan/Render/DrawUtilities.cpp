@@ -668,8 +668,8 @@ void CDrawUtilities::dbgDrawPlacement(const Fvector& p, int sz, u32 clr, LPCSTR 
 {
     VERIFY(Device.b_is_Ready);
     Fvector c;
-    float w = p.x * Device.mFullTransform._14 + p.y * Device.mFullTransform._24 + p.z * Device.mFullTransform._34 +
-        Device.mFullTransform._44;
+    float w = p.x * Device.mFullTransform._14_ + p.y * Device.mFullTransform._24_ + p.z * Device.mFullTransform._34_ +
+        Device.mFullTransform._44_;
     if (w < 0)
         return; // culling
 
@@ -948,13 +948,13 @@ void CDrawUtilities::DrawCylinder(const Fmatrix& parent, const Fvector& center, 
 
     Fmatrix mR;
     mR.i = L_right;
-    mR._14 = 0;
+    mR._14_ = 0;
     mR.j = L_up;
-    mR._24 = 0;
+    mR._24_ = 0;
     mR.k = L_dir;
-    mR._34 = 0;
+    mR._34_ = 0;
     mR.c = center;
-    mR._44 = 1;
+    mR._44_ = 1;
 
     // final xform
     Fmatrix xf;
@@ -985,13 +985,13 @@ void CDrawUtilities::DrawCone(const Fmatrix& parent, const Fvector& apex, const 
 
     Fmatrix mR;
     mR.i = L_right;
-    mR._14 = 0;
+    mR._14_ = 0;
     mR.j = L_up;
-    mR._24 = 0;
+    mR._24_ = 0;
     mR.k = L_dir;
-    mR._34 = 0;
+    mR._34_ = 0;
     mR.c = apex;
-    mR._44 = 1;
+    mR._44_ = 1;
 
     // final xform
     Fmatrix xf;
@@ -1019,13 +1019,13 @@ void CDrawUtilities::DrawPlane(const Fvector& p, const Fvector& n, const Fvector
 
     Fmatrix mR;
     mR.i = L_right;
-    mR._14 = 0;
+    mR._14_ = 0;
     mR.j = L_up;
-    mR._24 = 0;
+    mR._24_ = 0;
     mR.k = L_dir;
-    mR._34 = 0;
+    mR._34_ = 0;
     mR.c = p;
-    mR._44 = 1;
+    mR._44_ = 1;
 
     // fill VB
     _VertexStream* Stream = &RImplementation.Vertex;
@@ -1283,8 +1283,8 @@ void CDrawUtilities::DrawObjectAxis(const Fmatrix& T, float sz, BOOL sel)
     VERIFY(Device.b_is_Ready);
     _VertexStream* Stream = &RImplementation.Vertex;
     Fvector c, r, n, d;
-    float w = T.c.x * Device.mFullTransform._14 + T.c.y * Device.mFullTransform._24 +
-        T.c.z * Device.mFullTransform._34 + Device.mFullTransform._44;
+    float w = T.c.x * Device.mFullTransform._14_ + T.c.y * Device.mFullTransform._24_ +
+        T.c.z * Device.mFullTransform._34_ + Device.mFullTransform._44_;
     if (w < 0)
         return; // culling
 
@@ -1476,8 +1476,8 @@ void CDrawUtilities::OnRender() { m_Font->OnRender(); }
 void CDrawUtilities::OutText(const Fvector& pos, LPCSTR text, u32 color, u32 shadow_color)
 {
     Fvector p;
-    float w = pos.x * Device.mFullTransform._14 + pos.y * Device.mFullTransform._24 +
-        pos.z * Device.mFullTransform._34 + Device.mFullTransform._44;
+    float w = pos.x * Device.mFullTransform._14_ + pos.y * Device.mFullTransform._24_ +
+        pos.z * Device.mFullTransform._34_ + Device.mFullTransform._44_;
     if (w >= 0)
     {
         Device.mFullTransform.transform(p, pos);

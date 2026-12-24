@@ -3,6 +3,7 @@
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
 #include "ParticleGroup.h"
+#include "xrCore/Text/PathParts.h"
 
 namespace xray::render
 {
@@ -234,19 +235,20 @@ void CPSLibrary::LoadLooseOverrides()
     size_t action_bytes = 0;
     bool appended = false;
 
-    string_path fn, p_dir, p_name, p_ext, name;
+    string_path fn;
     for (const auto& f : files)
     {
         xr_sprintf(fn, sizeof(fn), "%s%s", path, f.name.c_str());
-        _splitpath(f.name.c_str(), nullptr, p_dir, p_name, p_ext);
-        xr_sprintf(name, sizeof(name), "%s%s", p_dir, p_name);
+        const PathParts parts(f.name);
+        const xr_string name = xr_string(parts.folder).append(parts.name);
+        const pcstr extension = f.name.c_str() + name.size();
 
         CInifile ini(fn, TRUE, TRUE, FALSE);
 
-        if (0 == xr_stricmp(p_ext, ".pe"))
+        if (0 == xr_stricmp(extension, ".pe"))
         {
             PS::CPEDef* def = xr_new<PS::CPEDef>();
-            def->m_Name = name;
+            def->m_Name = name.c_str();
             if (!def->Load2(ini))
             {
                 Msg("! Loose particle effect skipped, failed to parse '%s'", fn);
@@ -262,7 +264,7 @@ void CPSLibrary::LoadLooseOverrides()
                 action_crc ^= crc32(list.data(), u32(list.size()));
             }
 
-            const PS::PEDIt it = FindPEDIt(name);
+            const PS::PEDIt it = FindPEDIt(name.c_str());
             if (it != m_PEDs.end())
             {
                 (*it)->DestroyShader();
@@ -278,10 +280,10 @@ void CPSLibrary::LoadLooseOverrides()
             }
             def->CreateShader();
         }
-        else if (0 == xr_stricmp(p_ext, ".pg"))
+        else if (0 == xr_stricmp(extension, ".pg"))
         {
             PS::CPGDef* def = xr_new<PS::CPGDef>();
-            def->m_Name = name;
+            def->m_Name = name.c_str();
             if (!def->Load2(ini))
             {
                 Msg("! Loose particle group skipped, failed to parse '%s'", fn);
@@ -290,7 +292,7 @@ void CPSLibrary::LoadLooseOverrides()
                 continue;
             }
 
-            const PS::PGDIt it = FindPGDIt(name);
+            const PS::PGDIt it = FindPGDIt(name.c_str());
             if (it != m_PGDs.end())
             {
                 xr_delete(*it);

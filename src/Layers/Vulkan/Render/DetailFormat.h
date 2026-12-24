@@ -40,10 +40,10 @@ public:
     {
         float x = fromSlotX(sx);
         float z = fromSlotZ(sz);
-        rect.x1 = x - DETAIL_SLOT_SIZE_2 + EPS_L;
-        rect.y1 = z - DETAIL_SLOT_SIZE_2 + EPS_L;
-        rect.x2 = x + DETAIL_SLOT_SIZE_2 - EPS_L;
-        rect.y2 = z + DETAIL_SLOT_SIZE_2 - EPS_L;
+        rect.lt.x = x - DETAIL_SLOT_SIZE_2 + EPS_L;
+        rect.lt.y = z - DETAIL_SLOT_SIZE_2 + EPS_L;
+        rect.rb.x = x + DETAIL_SLOT_SIZE_2 - EPS_L;
+        rect.rb.y = z + DETAIL_SLOT_SIZE_2 - EPS_L;
     }
 
     u32 object_count() const { return obj_count; }

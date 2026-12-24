@@ -223,7 +223,7 @@ void load_registry()
         else if (0 == xr_strcmp(section, "spawn_range"))
         {
             SpawnRangeRec rec;
-            if (3 == sscanf(value, "%u,%u,%u", &rec.base, &rec.size, &rec.next))
+            if (3 == scan(value, rec.base, ',', rec.size, ',', rec.next))
                 s.range_by_id[key] = rec;
         }
         else if (0 == xr_strcmp(section, "level_ids"))
@@ -383,7 +383,7 @@ void parse_dates(pcstr value, xr_vector<std::pair<u16, u16>>& dates)
     split_list(value, parts);
     const auto day = [](pcstr text, u16& out) {
         int month = 0, d = 0;
-        if (2 != sscanf(text, "%d-%d", &month, &d) || month < 1 || month > 12 || d < 1 || d > 31)
+        if (2 != scan(text, month, '-', d) || month < 1 || month > 12 || d < 1 || d > 31)
             return false;
         out = u16(month * 100 + d);
         return true;
@@ -450,7 +450,7 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
             ;
         else if (0 == xr_stricmp(value, "computer"))
             d.date = ScreenDecl::DateComputer;
-        else if (2 == sscanf(value, "%d-%d", &month, &day) && month >= 1 && month <= 12 && day >= 1 && day <= length[month - 1])
+        else if (2 == scan(value, month, '-', day) && month >= 1 && month <= 12 && day >= 1 && day <= length[month - 1])
         {
             d.date = ScreenDecl::DateFixed;
             d.date_day = s16(before[month - 1] + day - 1);
@@ -461,7 +461,7 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "time"))
     {
         int hours = 0, minutes = 0;
-        if (value[0] && 2 == sscanf(value, "%d:%d", &hours, &minutes) && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60)
+        if (value[0] && 2 == scan(value, hours, ':', minutes) && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60)
             d.time = hours * 60 + minutes;
         else
         {
@@ -516,7 +516,7 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
         else if (0 == xr_strcmp(key, "opacity"))
             layer.opacity = number_of(value, 1.f, 0.f, 1.f);
         else if (0 == xr_strcmp(key, "rect"))
-            sscanf(value, "%f %f %f %f", &layer.x, &layer.y, &layer.w, &layer.h);
+            scan(value, layer.x, layer.y, layer.w, layer.h);
         else if (0 == xr_strcmp(key, "texture"))
             layer.base_file = value;
         else if (0 == xr_strcmp(key, "sound"))
@@ -1475,8 +1475,8 @@ bool goes_by(const xr_string& module_dir, const xr_string& folder, const xr_stri
 // folder cannot be renamed while that process has a file open in it.
 void wait_for_relaunch_parent()
 {
-    const pcstr value = std::getenv("DAR_RELAUNCH_WAIT_PID");
-    const u32 process = value ? u32(strtoul(value, nullptr, 10)) : 0;
+    u32 process = 0;
+    scan(Platform::variable("DAR_RELAUNCH_WAIT_PID"), process);
     Platform::set_variable("DAR_RELAUNCH_WAIT_PID", "");
     if (process && process != Platform::process_id())
         Platform::wait_for_process(process, 30000);

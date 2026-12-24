@@ -1089,7 +1089,7 @@ void CUIDebugMenuWnd::Command(pcstr command)
         return;
     }
     string256 verb{}, arg{};
-    sscanf(command, "%255s", verb);
+    scan(command, verb);
     const char* rest = command + xr_strlen(verb);
     while (*rest == ' ')
         ++rest;

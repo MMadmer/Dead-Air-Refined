@@ -115,8 +115,8 @@ Fvector2 CUICustomMap::ConvertRealToLocal(
     if (!Heading())
     {
         Frect bound_rect = BoundRect();
-        bound_rect.x1 /= UI().get_current_kx();
-        bound_rect.x2 /= UI().get_current_kx();
+        bound_rect.lt.x /= UI().get_current_kx();
+        bound_rect.rb.x /= UI().get_current_kx();
         res = ConvertRealToLocalNoTransform(src, bound_rect);
         res.x *= UI().get_current_kx();
     }
@@ -159,7 +159,7 @@ bool CUICustomMap::GetPointerTo(const Fvector2& src, float item_radius, Fvector2
     rect.sub(map_rect_abs.lt.x, map_rect_abs.lt.y);
 
     Fbox2 f_clip_rect_local;
-    f_clip_rect_local.set(rect.x1, rect.y1, rect.x2, rect.y2);
+    f_clip_rect_local.set(rect.lt.x, rect.lt.y, rect.rb.x, rect.rb.y);
 
     Fvector2 f_center;
     f_clip_rect_local.getcenter(f_center);
@@ -285,14 +285,14 @@ void CUIGlobalMap::ClipByVisRect()
 {
     Frect r = GetWndRect();
     Frect clip = WorkingArea();
-    if (r.x2 < clip.width())
-        r.x1 += clip.width() - r.x2;
-    if (r.y2 < clip.height())
-        r.y1 += clip.height() - r.y2;
-    if (r.x1 > 0.0f)
-        r.x1 = 0.0f;
-    if (r.y1 > 0.0f)
-        r.y1 = 0.0f;
+    if (r.rb.x < clip.width())
+        r.lt.x += clip.width() - r.rb.x;
+    if (r.rb.y < clip.height())
+        r.lt.y += clip.height() - r.rb.y;
+    if (r.lt.x > 0.0f)
+        r.lt.x = 0.0f;
+    if (r.lt.y > 0.0f)
+        r.lt.y = 0.0f;
     SetWndPos(r.lt);
 }
 
@@ -333,13 +333,13 @@ float CUIGlobalMap::CalcOpenRect(const Fvector2& center_point, Frect& map_desire
     // clamp pos by vis rect
     const Frect& r = map_desired_rect;
     Fvector2 np = r.lt;
-    if (r.x2 < vis_w)
-        np.x += vis_w - r.x2;
-    if (r.y2 < vis_h)
-        np.y += vis_h - r.y2;
-    if (r.x1 > 0.0f)
+    if (r.rb.x < vis_w)
+        np.x += vis_w - r.rb.x;
+    if (r.rb.y < vis_h)
+        np.y += vis_h - r.rb.y;
+    if (r.lt.x > 0.0f)
         np.x = 0.0f;
-    if (r.y1 > 0.0f)
+    if (r.lt.y > 0.0f)
         np.y = 0.0f;
     np.sub(r.lt);
     map_desired_rect.add(np.x, np.y);

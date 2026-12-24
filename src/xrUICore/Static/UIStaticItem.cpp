@@ -56,8 +56,8 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
     RBp.add(pos);
 
     //текстурные координаты
-    LTt.set(TextureRect.x1 / ts.x, TextureRect.y1 / ts.y);
-    RBt.set(TextureRect.x2 / ts.x, TextureRect.y2 / ts.y);
+    LTt.set(TextureRect.lt.x / ts.x, TextureRect.lt.y / ts.y);
+    RBt.set(TextureRect.rb.x / ts.x, TextureRect.rb.y / ts.y);
 
     // Check mirror mode
     if (EUIMirroring::Horisontal == eMirrorMode || EUIMirroring::Both == eMirrorMode)
@@ -130,8 +130,8 @@ void CUIStaticItem::RenderInternal(float angle, UIQuads& quads)
     offset.add(vHeadingOffset);
 
     Fvector2 LTt, RBt;
-    LTt.set(TextureRect.x1 / ts.x + hp.x, TextureRect.y1 / ts.y + hp.y);
-    RBt.set(TextureRect.x2 / ts.x + hp.x, TextureRect.y2 / ts.y + hp.y);
+    LTt.set(TextureRect.lt.x / ts.x + hp.x, TextureRect.lt.y / ts.y + hp.y);
+    RBt.set(TextureRect.rb.x / ts.x + hp.x, TextureRect.rb.y / ts.y + hp.y);
 
     // Check mirror mode
     if (EUIMirroring::Horisontal == eMirrorMode || EUIMirroring::Both == eMirrorMode)

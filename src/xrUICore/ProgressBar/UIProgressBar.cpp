@@ -139,7 +139,7 @@ void CUIProgressBar::Draw()
     else if (m_CurrentLength > 0)
     {
         Fvector2 pos = m_UIProgressItem.GetWndPos();
-        progress_rect.add(rect.left + pos.x, rect.top + pos.y);
+        progress_rect.add(rect.lt.x + pos.x, rect.lt.y + pos.y);
 
         UI().PushScissor(progress_rect);
         m_UIProgressItem.Draw();

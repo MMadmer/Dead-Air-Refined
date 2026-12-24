@@ -11,15 +11,8 @@ struct xr_shortcut
         flAlt = 0x80,
     };
 
-    union
-    {
-        struct
-        {
-            u8 key;
-            Flags8 ext;
-        };
-        u16 hotkey;
-    };
+    u8 key;
+    Flags8 ext;
 
     xr_shortcut(u8 k, bool a, bool c, bool s) : key(k)
     {

@@ -56,7 +56,7 @@ void meet_triangles(
     collider.box_query(0, &level, to_engine(box.GetCenter()), to_engine(box.GetExtent()));
     for (const CDB::RESULT& triangle : *collider.r_get())
     {
-        if (!passable && passed_through(triangle.material))
+        if (!passable && passed_through(triangle.face.material))
             continue;
         if (!against(to_jolt(triangle.verts[0]), to_jolt(triangle.verts[1]), to_jolt(triangle.verts[2]),
                 id.PushID(u32(triangle.id), triangle_id_bits).GetID()))
@@ -187,7 +187,7 @@ const JPH::PhysicsMaterial* LevelShape::GetMaterial(const JPH::SubShapeID&) cons
 
 JPH::uint64 LevelShape::GetSubShapeUserData(const JPH::SubShapeID& triangle) const
 {
-    return m_level.get_tris()[triangle_of(triangle)].material;
+    return m_level.get_tris()[triangle_of(triangle)].face.material;
 }
 
 JPH::Vec3 LevelShape::GetSurfaceNormal(const JPH::SubShapeID& triangle, JPH::Vec3Arg) const

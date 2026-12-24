@@ -20,8 +20,6 @@ function(xray_warnings folder)
             set_target_properties(${target} PROPERTIES XRAY_STRICT ON)
         endif()
         target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:${_foreign};$<$<NOT:$<CONFIG:Debug>>:/WX>>")
-        # The runtime library calls sscanf and fopen deprecated in favour of its own; they are standard and stay.
-        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
     endforeach()
     get_property(folders DIRECTORY "${folder}" PROPERTY SUBDIRECTORIES)
     foreach (inner IN LISTS folders)

@@ -426,16 +426,16 @@ void CUIRankingWnd::get_favorite_weapon()
                 m_favorite_weapon_icon->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
 
             Frect tex_rect;
-            tex_rect.x1 = float(pSettings->r_u32(str, "upgr_icon_x"));
-            tex_rect.y1 = float(pSettings->r_u32(str, "upgr_icon_y"));
-            tex_rect.x2 = float(pSettings->r_u32(str, "upgr_icon_width"));
-            tex_rect.y2 = float(pSettings->r_u32(str, "upgr_icon_height"));
+            tex_rect.lt.x = float(pSettings->r_u32(str, "upgr_icon_x"));
+            tex_rect.lt.y = float(pSettings->r_u32(str, "upgr_icon_y"));
+            tex_rect.rb.x = float(pSettings->r_u32(str, "upgr_icon_width"));
+            tex_rect.rb.y = float(pSettings->r_u32(str, "upgr_icon_height"));
             tex_rect.rb.add(tex_rect.lt);
             m_favorite_weapon_icon->SetTextureRect(tex_rect);
             m_favorite_weapon_icon->TextureOn();
             m_favorite_weapon_icon->SetTextureColor(color_rgba(255, 255, 255, 255));
             m_favorite_weapon_icon->SetWndSize(Fvector2().set(
-                (tex_rect.x2 - tex_rect.x1) * UI().get_current_kx() * 0.8, (tex_rect.y2 - tex_rect.y1) * 0.8));
+                (tex_rect.rb.x - tex_rect.lt.x) * UI().get_current_kx() * 0.8, (tex_rect.rb.y - tex_rect.lt.y) * 0.8));
             m_favorite_weapon_icon->SetStretchTexture(true);
         }
         m_last_weapon_icon = str;

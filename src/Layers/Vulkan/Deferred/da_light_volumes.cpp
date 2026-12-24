@@ -143,7 +143,7 @@ bool ensure_resources()
 void rows(const Fmatrix& M, Fvector4* out, u32 count)
 {
     for (u32 i = 0; i < count; ++i)
-        out[i].set(M.m[0][i], M.m[1][i], M.m[2][i], M.m[3][i]);
+        out[i].set(M[0][i], M[1][i], M[2][i], M[3][i]);
 }
 
 // accum_spot: the shadow map rect of the atlas and the projector's whole frame, both from view space.

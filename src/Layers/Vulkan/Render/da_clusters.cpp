@@ -967,8 +967,8 @@ void update(gvk::Context* ctx, gvk::Buffer* buf, u32 offset, const void* data, u
 // positive: left, right, bottom, top, then near and far.
 void planes_of(const Fmatrix& m, Fvector4 (&out)[6])
 {
-    const Fvector4 c0{m._11, m._21, m._31, m._41}, c1{m._12, m._22, m._32, m._42}, c2{m._13, m._23, m._33, m._43},
-        c3{m._14, m._24, m._34, m._44};
+    const Fvector4 c0{m.i.x, m.j.x, m.k.x, m.c.x}, c1{m.i.y, m.j.y, m.k.y, m.c.y}, c2{m.i.z, m.j.z, m.k.z, m.c.z},
+        c3{m._14_, m._24_, m._34_, m._44_};
     const auto add = [](const Fvector4& a, const Fvector4& b, float s) {
         return Fvector4{a.x + b.x * s, a.y + b.y * s, a.z + b.z * s, a.w + b.w * s};
     };
@@ -1328,7 +1328,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     vp.mul(desc.project, desc.view);
     Fvector4 planes[6];
     planes_of(vp, planes);
-    const bool perspective = desc.project._34 != 0.f;
+    const bool perspective = desc.project._34_ != 0.f;
     Fvector eye{}, fwd{};
     float lod = 0.f, znear = 0.05f;
     if (perspective)
@@ -1336,13 +1336,13 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         Fmatrix inv;
         inv.invert(desc.view);
         eye = inv.c;
-        fwd.set(desc.view._13, desc.view._23, desc.view._33).normalize_safe();
-        znear = desc.project._33 != 0.f ? std::max(-desc.project._43 / desc.project._33, 0.01f) : 0.05f;
-        lod = desc.project._22 * 0.5f * desc.height / std::max(desc.threshold_px, 0.01f);
+        fwd.set(desc.view.i.z, desc.view.j.z, desc.view.k.z).normalize_safe();
+        znear = desc.project.k.z != 0.f ? std::max(-desc.project.c.z / desc.project.k.z, 0.01f) : 0.05f;
+        lod = desc.project.j.y * 0.5f * desc.height / std::max(desc.threshold_px, 0.01f);
     }
     else
     {
-        const float sx = std::sqrt(vp._11 * vp._11 + vp._21 * vp._21 + vp._31 * vp._31);
+        const float sx = std::sqrt(vp.i.x * vp.i.x + vp.j.x * vp.j.x + vp.k.x * vp.k.x);
         lod = sx * 0.5f * desc.width / std::max(desc.threshold_px, 0.01f);
     }
     // Shadow views keep what lies before their near plane or past their far one: a caster clamped onto the map's depth
@@ -1351,7 +1351,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     const bool hzb = desc.main && ps_r__clusters_hzb && da_hzb_bind_previous_ready();
     // The depth bands: a perspective view's depth is its clip w, an orthographic one's its clip z (0 at the near plane);
     // either axis over its length is metres.
-    Fvector4 band_axis = perspective ? Fvector4{vp._14, vp._24, vp._34, vp._44} : Fvector4{vp._13, vp._23, vp._33, vp._43};
+    Fvector4 band_axis = perspective ? Fvector4{vp._14_, vp._24_, vp._34_, vp._44_} : Fvector4{vp.i.z, vp.j.z, vp.k.z, vp.c.z};
     const float axis_len = std::sqrt(band_axis.x * band_axis.x + band_axis.y * band_axis.y + band_axis.z * band_axis.z);
     float band_first = kBandFirst;
     if (axis_len > 1e-20f)
@@ -1359,8 +1359,8 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         band_axis.mul(1.f / axis_len);
         if (!perspective)
             band_first = 1.f / (axis_len * kBandSpan);
-        else if (desc.project._33 > 1.f)
-            band_first = std::min(band_first, -desc.project._43 / (desc.project._33 - 1.f) / kBandSpan);
+        else if (desc.project.k.z > 1.f)
+            band_first = std::min(band_first, -desc.project.c.z / (desc.project.k.z - 1.f) / kBandSpan);
     }
     else
         band_axis = {};

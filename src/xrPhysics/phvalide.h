@@ -5,7 +5,7 @@ extern Fbox phBoundaries;
 
 bool valid_pos(const Fvector& P);
 const Fbox& ph_boundaries();
-inline bool PhOutOfBoundaries(const Fvector& v) { return v.y < phBoundaries.y1; }
+inline bool PhOutOfBoundaries(const Fvector& v) { return v.y < phBoundaries.vMin.y; }
 
 #ifdef DEBUG
 class IPhysicsShellHolder;

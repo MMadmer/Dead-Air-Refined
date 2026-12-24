@@ -39,12 +39,8 @@ if (NOT WIN32)
 endif()
 
 add_subdirectory(LuaJIT-proj)
-set(XRAY_USE_LUAJIT ON) # luabind and xrLuaFix ask
+set(XRAY_USE_LUAJIT ON) # luabind asks
 add_subdirectory(luabind)
-add_subdirectory(xrLuaFix)
-
-# Silence all warnings for external libraries
-add_compile_options(/w)
 
 add_subdirectory(imgui-proj)
 

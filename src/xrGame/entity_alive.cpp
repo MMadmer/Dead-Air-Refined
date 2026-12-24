@@ -429,7 +429,7 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
     }
 
     CDB::TRI* triangle = space.GetStaticTris() + result.element;
-    if (takes_blood(u16(triangle->material)))
+    if (takes_blood(u16(triangle->face.material)))
         GEnv.Render->add_StaticWallmark(pwallmarks_vector, Fvector().mad(start_pos, dir, result.range), wallmark_size,
             triangle, space.GetStaticVerts());
 }

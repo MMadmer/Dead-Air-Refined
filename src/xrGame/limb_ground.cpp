@@ -26,7 +26,7 @@ bool underfoot(const collide::ray_defs&, IGameObject* O, void*)
 
 bool foot_passes(const CDB::TRI& triangle)
 {
-    const SGameMtl* material = GMLib.GetMaterialByIdx(triangle.material);
+    const SGameMtl* material = GMLib.GetMaterialByIdx(triangle.face.material);
     if (!material)
         return false;
     const Flags32& flags = material->Flags;

@@ -18,7 +18,7 @@
 #include "script_thread.hpp"
 #include "BindingsDumper.hpp"
 
-#include "xrLuaFix/xrLuaFix.h"
+#include "Libraries/LuaLibraries.hpp"
 #include "script_protect.hpp"
 #include "xrCore/Hitches.h"
 #include "xrCore/XMS/xms_catalog.h"
@@ -762,7 +762,7 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
         luajit::open_lib(lua(), LUA_FFILIBNAME, luaopen_ffi);
     luajit::open_lib(lua(), LUA_DBLIBNAME, luaopen_debug);
 
-    luaopen_xrluafix(lua());
+    open_script_libraries(lua());
 
     // Game scripts doesn't call randomize but use random
     // So, we should randomize in the engine.

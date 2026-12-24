@@ -921,7 +921,7 @@ public:
         *action = 0;
         *key = 0;
 
-        sscanf(args, "%s %s", action, key);
+        scan(args, action, key);
         if (!*action)
             return;
 

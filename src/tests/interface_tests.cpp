@@ -101,14 +101,14 @@ TEST(interface, a_texture_nobody_describes_is_an_empty_record)
 
     const TEX_INFO known = CUITextureMaster::FindItem("ui_known");
     CHECK(!xr_strcmp(known.get_file_name(), "ui\\ui_sheet"));
-    CHECK(known.rect.x1 == 10.f && known.rect.y1 == 20.f && known.rect.x2 == 40.f && known.rect.y2 == 60.f);
+    CHECK(known.rect.lt.x == 10.f && known.rect.lt.y == 20.f && known.rect.rb.x == 40.f && known.rect.rb.y == 60.f);
     const TEX_INFO instead = CUITextureMaster::FindItem("ui_nobody", "ui_known");
-    CHECK(instead.file == known.file && instead.rect.x2 == known.rect.x2);
+    CHECK(instead.file == known.file && instead.rect.rb.x == known.rect.rb.x);
 
     for (const pcstr other : {pcstr(nullptr), "ui_nobody_either"})
     {
         const TEX_INFO nothing = CUITextureMaster::FindItem("ui_nobody", other);
-        CHECK(!nothing.file.size() && !nothing.rect.width() && !nothing.rect.height() && !nothing.rect.x1);
+        CHECK(!nothing.file.size() && !nothing.rect.width() && !nothing.rect.height() && !nothing.rect.lt.x);
     }
     CUITextureMaster::FreeTexInfo();
 }
@@ -145,9 +145,9 @@ TEST(interface, the_frames_of_a_picture_follow_its_rows)
     CHECK(frames.At(0) == 0 && frames.At(62) == 0 && frames.At(63) == 1);
     CHECK(frames.At(945) == 15 && frames.At(1000) == 15);
     const Frect first = frames.Rect(0), eighth = frames.Rect(7), ninth = frames.Rect(8);
-    CHECK(first.x1 == 4.f && first.y1 == 8.f && first.x2 == 36.f && first.y2 == 24.f);
-    CHECK(eighth.x1 == 4.f + 7 * 32.f && eighth.y1 == 8.f);
-    CHECK(ninth.x1 == 4.f && ninth.y1 == 24.f && ninth.y2 == 40.f);
+    CHECK(first.lt.x == 4.f && first.lt.y == 8.f && first.rb.x == 36.f && first.rb.y == 24.f);
+    CHECK(eighth.lt.x == 4.f + 7 * 32.f && eighth.lt.y == 8.f);
+    CHECK(ninth.lt.x == 4.f && ninth.lt.y == 24.f && ninth.rb.y == 40.f);
 
     // More frames than there are milliseconds.
     frames.duration = 10;

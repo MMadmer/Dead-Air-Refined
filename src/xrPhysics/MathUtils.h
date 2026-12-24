@@ -221,8 +221,8 @@ IC u8 TransferenceAndThrowVelToThrowDir(
 
 IC float DET(const Fmatrix& a)
 {
-    return ((a._11 * (a._22 * a._33 - a._23 * a._32) - a._12 * (a._21 * a._33 - a._23 * a._31) +
-        a._13 * (a._21 * a._32 - a._22 * a._31)));
+    return ((a.i.x * (a.j.y * a.k.z - a.j.z * a.k.y) - a.i.y * (a.j.x * a.k.z - a.j.z * a.k.x) +
+        a.i.z * (a.j.x * a.k.y - a.j.y * a.k.x)));
 }
 
 IC bool valid_pos(const Fvector& P, const Fbox& B)

@@ -81,8 +81,8 @@ void CUIMainIngameWnd::Init()
 
     m_iPickUpItemIconWidth = UIPickUpItemIcon->GetWidth();
     m_iPickUpItemIconHeight = UIPickUpItemIcon->GetHeight();
-    m_iPickUpItemIconX = UIPickUpItemIcon->GetWndRect().left;
-    m_iPickUpItemIconY = UIPickUpItemIcon->GetWndRect().top;
+    m_iPickUpItemIconX = UIPickUpItemIcon->GetWndRect().lt.x;
+    m_iPickUpItemIconY = UIPickUpItemIcon->GetWndRect().lt.y;
     //---------------------------------------------------------
 
     // Подсказки, которые возникают при наведении прицела на объект
@@ -148,7 +148,7 @@ void CUIMainIngameWnd::Init()
         for (u32 k = 0; k < count; ++k)
         {
             _GetItem(cfgRecord.c_str(), k, singleThreshold);
-            sscanf(singleThreshold, "%f", &f);
+            scan(singleThreshold, f);
 
             m_Thresholds[j].push_back(f);
         }

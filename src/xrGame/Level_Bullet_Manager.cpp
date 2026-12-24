@@ -239,7 +239,7 @@ bool CBulletManager::Fly(SLane& lane, SBullet& bullet, float dt) const
 
         // There is no roof over a level.
         const Fvector& p = bullet.position;
-        if (p.x < box.x1 || p.x > box.x2 || p.y < box.y1 || p.z < box.z1 || p.z > box.z2)
+        if (p.x < box.vMin.x || p.x > box.vMax.x || p.y < box.vMin.y || p.z < box.vMin.z || p.z > box.vMax.z)
             return false;
     }
     return false;

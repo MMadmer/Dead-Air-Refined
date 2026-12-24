@@ -657,16 +657,9 @@ namespace
 {
 bool xms_read_physical(pcstr path, xr_vector<u8>& out)
 {
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    out.resize(size_t(std::max(0l, len)));
-    const size_t got = len > 0 ? fread(out.data(), 1, out.size(), f) : 0;
-    fclose(f);
-    return got == out.size() && !out.empty();
+    const Platform::FileMapping file(path);
+    out.assign(file.data(), file.data() + file.size());
+    return !out.empty();
 }
 } // namespace
 
@@ -824,8 +817,7 @@ void CRender::LoadOverlayVisuals()
                     adds.push_back({&m, file, forced_sector});
                 Fvector centre, extent;
                 if (!hide.empty() &&
-                    6 == sscanf(hide.c_str(), "%f,%f,%f,%f,%f,%f", &centre.x, &centre.y, &centre.z,
-                                &extent.x, &extent.y, &extent.z))
+                    6 == scan(hide.c_str(), centre.x, ',', centre.y, ',', centre.z, ',', extent.x, ',', extent.y, ',', extent.z))
                 {
                     HideEntry entry;
                     entry.region.setb(centre, extent); // setb takes half-extents
@@ -997,11 +989,8 @@ void piece_fail(xr_string& error, pcstr format, Args... args)
 
 bool piece_file_exists(pcstr path)
 {
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fclose(f);
-    return true;
+    const auto info = Platform::file_info(path);
+    return info && !info->folder;
 }
 
 // The last component of "$level$": the name the module layout files the level under.
@@ -1533,8 +1522,8 @@ void CRender::LoadPieces()
                 if (r.key == "version")
                     version = atoi(r.value.c_str());
                 else if (r.key == "box")
-                    box_ok = 6 == sscanf(r.value.c_str(), "%f , %f , %f , %f , %f , %f", &box.vMin.x, &box.vMin.y,
-                        &box.vMin.z, &box.vMax.x, &box.vMax.y, &box.vMax.z) && box.is_valid();
+                    box_ok = 6 == scan(r.value.c_str(), box.vMin.x, " ,", box.vMin.y, " ,", box.vMin.z, " ,",
+                        box.vMax.x, " ,", box.vMax.y, " ,", box.vMax.z) && box.is_valid();
                 else if (r.key == "sector")
                     piece->sector = r.value == "auto" ? -1 : atoi(r.value.c_str());
                 else if (r.key == "stream")

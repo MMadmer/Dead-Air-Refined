@@ -244,8 +244,8 @@ void CUITabControl::Draw()
     Frect first, last;
     m_TabsArr.front()->GetAbsoluteRect(first);
     m_TabsArr.back()->GetAbsoluteRect(last);
-    UIPadGlyph::Draw(GetActionDik(kUI_TAB_PREV, 2), { first.x1 - aside, (first.y1 + first.y2) * 0.5f }, size);
-    UIPadGlyph::Draw(GetActionDik(kUI_TAB_NEXT, 2), { last.x2 + aside, (last.y1 + last.y2) * 0.5f }, size);
+    UIPadGlyph::Draw(GetActionDik(kUI_TAB_PREV, 2), { first.lt.x - aside, (first.lt.y + first.rb.y) * 0.5f }, size);
+    UIPadGlyph::Draw(GetActionDik(kUI_TAB_NEXT, 2), { last.rb.x + aside, (last.lt.y + last.rb.y) * 0.5f }, size);
 }
 
 bool CUITabControl::OnKeyboardAction(int dik, EUIMessages keyboard_action)

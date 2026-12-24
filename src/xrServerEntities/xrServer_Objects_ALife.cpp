@@ -585,8 +585,7 @@ void CSE_ALifeObjectPhysic::UPDATE_Read(NET_Packet& tNetPacket)
         return;
     }
 
-    mask_num_items num_items;
-    num_items.common = m_u8NumItems;
+    const mask_num_items num_items = mask_num_items::of(m_u8NumItems);
     m_u8NumItems = num_items.num_items;
 
     R_ASSERT2(m_u8NumItems < (u8(1) << 5), make_string("%d", m_u8NumItems));
@@ -666,7 +665,7 @@ void CSE_ALifeObjectPhysic::UPDATE_Write(NET_Packet& tNetPacket)
         num_items.mask |= inventory_item_linear_null;
     // if (anim_use)                                     num_items.mask |= animated;
 
-    tNetPacket.w_u8(num_items.common);
+    tNetPacket.w_u8(num_items.common());
 
     {
         tNetPacket.w_vec3(State.force);

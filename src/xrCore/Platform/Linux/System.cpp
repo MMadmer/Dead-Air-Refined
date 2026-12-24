@@ -156,6 +156,12 @@ int run_command(const std::string& command, std::string& printed)
 
 void end_process(const int code) noexcept { _exit(code); }
 
+std::string variable(const pcstr name)
+{
+    const pcstr value = std::getenv(name);
+    return value ? value : "";
+}
+
 void set_variable(pcstr name, pcstr value) { *value ? setenv(name, value, true) : unsetenv(name); }
 
 Answer show_failure(void* owner, pcstr title, pcstr text, const bool choice)

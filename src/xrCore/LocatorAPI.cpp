@@ -771,7 +771,7 @@ void CLocatorAPI::_initialize(pcstr fs_name)
     if (pcstr overlay = strstr(Core.Params, "-overlaypath "))
     {
         string1024 c_newAppPathRoot{};
-        sscanf(overlay + 13, "%1023[^ ]", c_newAppPathRoot);
+        scan(overlay + 13, until(" ", c_newAppPathRoot));
         FS_Path* pLogsPath = get_path("$logs$");
         FS_Path* pAppdataPath = get_path("$app_data_root$");
 

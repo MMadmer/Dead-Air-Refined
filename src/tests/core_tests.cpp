@@ -9,6 +9,7 @@
 #include "xrCore/Containers/FixedMap.h"
 #include "xrCore/FixedVector.h"
 #include "xrCore/Platform/Library.h"
+#include "xrCore/Text/PathParts.h"
 
 #include "check.h"
 
@@ -140,4 +141,33 @@ TEST(core, a_library_that_is_not_there_answers_nothing)
         });
         CHECK(!redirected && !asked);
     }
+}
+
+TEST(core, a_text_gives_its_values_one_after_another)
+{
+    float x = 0.f, y = 0.f, z = 9.f;
+    CHECK(scan(" 1.5, -2e1 ,3", x, ',', y, " ,", z) == 3 && x == 1.5f && y == -20.f && z == 3.f);
+    CHECK(scan("+4,.5f,7", x, ',', y, ',', z) == 2 && x == 4.f && y == .5f && z == 3.f, "it ends where it is another thing");
+    CHECK(scan("", x) == 0 && scan("text", x) == 0 && scan("+-1", x) == 0 && x == 4.f);
+    CHECK(scan("1e-99 1e99", x, y) == 2 && x == 0.f && std::isinf(y));
+
+    s32 whole = 0;
+    u32 bare = 0;
+    u8 small_one = 0;
+    CHECK(scan("-12:-1:0x1f", whole, ':', bare, ':', hex(small_one)) == 3 && whole == -12 && bare == u32(-1) && small_one == 0x1f);
+    CHECK(scan("640x480 (60Hz)", whole, 'x', bare, " (", small_one, "Hz)") == 3 && whole == 640 && bare == 480 && small_one == 60);
+    CHECK(scan("12", hex(whole)) == 1 && whole == 0x12);
+
+    char word[8], name[4];
+    CHECK(scan("  first,second third", until(",", word), ',', name, whole) == 2);
+    CHECK(!strcmp(word, "  first") && !strcmp(name, "sec"), "a word is cut to its place: [%s]", name);
+    CHECK(scan(",x", until(",", word)) == 0, "nothing is no word");
+}
+
+TEST(core, a_path_falls_into_its_parts)
+{
+    const PathParts whole("ui\\textures_descr\\a.b.xml");
+    CHECK(whole.folder == "ui\\textures_descr\\" && whole.name == "a.b" && whole.extension == ".xml");
+    const PathParts bare("folder.old/name");
+    CHECK(bare.folder == "folder.old/" && bare.name == "name" && bare.extension.empty());
 }

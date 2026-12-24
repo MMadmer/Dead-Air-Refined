@@ -188,7 +188,7 @@ void CameraClearance::add_object(CPhysicsShellHolder& object)
             continue;
         switch (bone.type)
         {
-        case SBoneShape::stBox: add_box(bone.b_frame, bone.b_hsize); break;
+        case SBoneShape::stBox: add_box(bone.box.frame, bone.box.half); break;
         case SBoneShape::stSphere: add_ball(bone.s_sphere); break;
         case SBoneShape::stCylinder: add_cylinder(bone.c_cylinder); break;
         }
@@ -211,7 +211,7 @@ void CameraClearance::add_level(const Fbox& region)
     m_level.box_query(CDB::OPT_FULL_TEST, Level().ObjectSpace.GetStaticModel(), centre, half);
     for (const CDB::RESULT& face : *m_level.r_get())
     {
-        if (!lets_through(u16(face.material)))
+        if (!lets_through(u16(face.face.material)))
             add_triangle(face.verts);
     }
 }

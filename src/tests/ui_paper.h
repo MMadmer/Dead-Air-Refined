@@ -99,12 +99,12 @@ public:
             return;
         }
         xr_vector<Irect>& written = pages[page];
-        if (!rect.x1 && !rect.y1)
+        if (!rect.lt.x && !rect.lt.y)
             written.clear(); // the page is filled anew
-        neat &= rect.x1 >= 0 && rect.y1 >= 0 && rect.x2 <= int(FontFaces::PageSide) && rect.y2 <= int(FontFaces::PageSide);
-        neat &= texels.size() == size_t(rect.x2 - rect.x1) * size_t(rect.y2 - rect.y1);
+        neat &= rect.lt.x >= 0 && rect.lt.y >= 0 && rect.rb.x <= int(FontFaces::PageSide) && rect.rb.y <= int(FontFaces::PageSide);
+        neat &= texels.size() == size_t(rect.rb.x - rect.lt.x) * size_t(rect.rb.y - rect.lt.y);
         for (const Irect& other : written)
-            neat &= rect.x1 >= other.x2 || other.x1 >= rect.x2 || rect.y1 >= other.y2 || other.y1 >= rect.y2;
+            neat &= rect.lt.x >= other.rb.x || other.lt.x >= rect.rb.x || rect.lt.y >= other.rb.y || other.lt.y >= rect.rb.y;
         written.push_back(rect);
     }
 

@@ -312,8 +312,8 @@ void render_sun::calculate()
         // one node of it; a real sun or camera move walks farther and applies immediately.
         {
             const Fmatrix& previous = m_sun_cascades[cascade_ind].xform;
-            const float* fresh = &cull_xform[cascade_ind]._11;
-            const float* held = &previous._11;
+            const float* fresh = cull_xform[cascade_ind][0];
+            const float* held = previous[0];
             float drift = 0.f;
             for (int e = 0; e < 16; ++e)
                 drift = _max(drift, _abs(fresh[e] - held[e]));

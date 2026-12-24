@@ -34,7 +34,7 @@ struct LookAlong
 
 const SGameMtl* material_met(const collide::rq_result& hit)
 {
-    return GMLib.GetMaterialByIdx(Level().ObjectSpace.GetStaticTris()[hit.element].material);
+    return GMLib.GetMaterialByIdx(Level().ObjectSpace.GetStaticTris()[hit.element].face.material);
 }
 
 bool look_through(collide::rq_result& hit, void* user_data)

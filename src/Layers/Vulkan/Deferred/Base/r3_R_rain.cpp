@@ -23,14 +23,14 @@ Fmatrix rain_view(const Fvector& middle, float half)
 {
     Fmatrix m;
     m.identity();
-    m._11 = 1.f / half;
-    m._22 = 0.f;
-    m._32 = 1.f / half;
-    m._33 = 0.f;
-    m._23 = -1.f / render_rain::depth;
-    m._41 = -middle.x / half;
-    m._42 = -middle.z / half;
-    m._43 = (middle.y + render_rain::above) / render_rain::depth;
+    m.i.x = 1.f / half;
+    m.j.y = 0.f;
+    m.k.y = 1.f / half;
+    m.k.z = 0.f;
+    m.j.z = -1.f / render_rain::depth;
+    m.c.x = -middle.x / half;
+    m.c.y = -middle.z / half;
+    m.c.z = (middle.y + render_rain::above) / render_rain::depth;
     return m;
 }
 } // namespace

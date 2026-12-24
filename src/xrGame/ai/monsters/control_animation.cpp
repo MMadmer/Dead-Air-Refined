@@ -93,7 +93,7 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 
     part.time_started = Device.dwTimeGlobal;
     part.actual = true;
-    AiTrace::put(AiTrace::Event::Motion, m_object->ID(), part.get_motion().val, bone_or_part);
+    AiTrace::put(AiTrace::Event::Motion, m_object->ID(), part.get_motion().val(), bone_or_part);
 
     m_man->notify(ControlCom::eventAnimationStart, nullptr);
 

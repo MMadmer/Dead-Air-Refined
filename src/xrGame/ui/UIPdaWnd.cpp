@@ -202,7 +202,7 @@ void CUIPdaWnd::BuildLayout(const XMS::Module& owner)
     if (UINoice)
     {
         const Frect& n = UINoice->GetWndRect();
-        screen.set(n.x1 - frame_pos.x, n.y1 - frame_pos.y, n.x2 - frame_pos.x, n.y2 - frame_pos.y);
+        screen.set(n.lt.x - frame_pos.x, n.lt.y - frame_pos.y, n.rb.x - frame_pos.x, n.rb.y - frame_pos.y);
     }
 
     // The stock chrome steps aside first - tabs, caption, clock, what pda.xml drew into the
@@ -571,7 +571,7 @@ bool CUIPdaWnd::GetScreenRectUV(Fvector4& uv) const
     UIMainPdaFrame->GetAbsoluteRect(r);
     if (r.width() < 1.f || r.height() < 1.f)
         return false;
-    uv.set(r.x1 / UI_BASE_WIDTH, r.y1 / UI_BASE_HEIGHT, r.width() / UI_BASE_WIDTH,
+    uv.set(r.lt.x / UI_BASE_WIDTH, r.lt.y / UI_BASE_HEIGHT, r.width() / UI_BASE_WIDTH,
         r.height() / UI_BASE_HEIGHT);
     return true;
 }

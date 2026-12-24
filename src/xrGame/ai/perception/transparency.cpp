@@ -22,6 +22,6 @@ float part_transparency(IGameObject& object, u32 element, float (*through)(u32 m
 float transparency(IGameObject* object, u32 element)
 {
     return object ? part_transparency(*object, element, &material_transparency) :
-                    material_transparency(Level().ObjectSpace.GetStaticTris()[element].material);
+                    material_transparency(Level().ObjectSpace.GetStaticTris()[element].face.material);
 }
 } // namespace Perception

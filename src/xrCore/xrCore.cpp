@@ -75,7 +75,7 @@ void xrCore::CalculateBuildId()
     string16 month;
     string256 buffer;
     xr_strcpy(buffer, buildDate);
-    sscanf(buffer, "%s %d %d", month, &days, &years);
+    scan(buffer, month, days, years);
     for (int i = 0; i < 12; i++)
     {
         if (xr_stricmp(monthId[i], month))
@@ -168,7 +168,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         std::random_device system;
         u64 seed = u64(system()) << 32 | system();
         if (const pcstr given = strstr(Params, "-random_seed "))
-            sscanf(given, "-random_seed %llu", &seed);
+            scan(given, "-random_seed", seed);
         Random.start(seed);
         pvInitializeStatics(); // Lookup table for compressed normals
         CPU::InitializeThread();

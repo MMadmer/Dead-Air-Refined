@@ -1636,7 +1636,7 @@ void da_snow_render_grid(CBackend& cmd_list)
     cmd_list.set_Element(g.s_grid->E[2]);
     set_common(cmd_list);
     cmd_list.set_c("da_sn_shell", k_shell_reach[g.preset], 0.f, k_grid_bias, 0.f);
-    cmd_list.set_c("da_sn_shell2", 0.f, 0.f, Device.mProject._33, Device.mProject._43);
+    cmd_list.set_c("da_sn_shell2", 0.f, 0.f, Device.mProject.k.z, Device.mProject.c.z);
     g.stat_shell_chunks = da_ground_shells_render(cmd_list, k_shell_reach[g.preset]);
 }
 

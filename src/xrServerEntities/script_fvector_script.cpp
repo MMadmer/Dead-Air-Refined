@@ -10,6 +10,21 @@
 
 #include "base_client_classes_wrappers.h"
 
+namespace
+{
+template <Fvector2 Frect::*Corner, float Fvector2::*Axis>
+float side(const Frect& rect)
+{
+    return rect.*Corner.*Axis;
+}
+
+template <Fvector2 Frect::*Corner, float Fvector2::*Axis>
+void set_side(Frect& rect, float value)
+{
+    rect.*Corner.*Axis = value;
+}
+} // namespace
+
 void CScriptFvector::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -110,9 +125,9 @@ void CScriptFvector::script_register(lua_State* luaState)
             .def("set", (Frect& (Frect::*)(float, float, float, float))(&Frect::set), return_reference_to<1>())
             .def_readwrite("lt", &Frect::lt)
             .def_readwrite("rb", &Frect::rb)
-            .def_readwrite("x1", &Frect::x1)
-            .def_readwrite("x2", &Frect::x2)
-            .def_readwrite("y1", &Frect::y1)
-            .def_readwrite("y2", &Frect::y2)
+            .property("x1", &side<&Frect::lt, &Fvector2::x>, &set_side<&Frect::lt, &Fvector2::x>)
+            .property("x2", &side<&Frect::rb, &Fvector2::x>, &set_side<&Frect::rb, &Fvector2::x>)
+            .property("y1", &side<&Frect::lt, &Fvector2::y>, &set_side<&Frect::lt, &Fvector2::y>)
+            .property("y2", &side<&Frect::rb, &Fvector2::y>, &set_side<&Frect::rb, &Fvector2::y>)
     ];
 }

@@ -2838,7 +2838,7 @@ public:
         // Each tree triangle's owner: the replaced instance it goes with, or -1 (it stays).
         xr_vector<u32> candidates;
         for (u32 t = 0; t < n_tris; ++t)
-            if (tris[t].material < tree_mtl.size() && tree_mtl[tris[t].material])
+            if (tris[t].face.material < tree_mtl.size() && tree_mtl[tris[t].face.material])
                 candidates.push_back(t);
         xr_vector<s32> goes(candidates.size(), -1);
         xr_parallel_for("trees: collision", TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
@@ -2909,10 +2909,10 @@ public:
                 continue;
             const CDB::TRI& T = tris[candidates[i]];
             removed.push_back(candidates[i]);
-            ++by_mtl[u16(T.material)];
+            ++by_mtl[u16(T.face.material)];
             Look& L = look[goes[i]];
-            if (!L.known && solid_mtl(T.material))
-                L = {u16(T.material), u16(T.sector), true};
+            if (!L.known && solid_mtl(T.face.material))
+                L = {u16(T.face.material), u16(T.face.sector), true};
         }
         // The models' wood: rings around each chain (8 sides a chain from 15 cm, else 6), every face turned outward, the
         // chain's thin end closed.
@@ -2938,14 +2938,14 @@ public:
                 Fvector base;
                 P.xf.transform_tiny(base, Fvector{H.rings[0].x, H.rings[0].y + 1.5f, H.rings[0].z});
                 ray.ray_query(CDB::OPT_ONLYNEAREST, model, base, Fvector{0.f, -1.f, 0.f}, 20.f);
-                L = {wood, ray.r_count() ? u16(tris[ray.r_begin()->id].sector) : u16(0), true};
+                L = {wood, ray.r_count() ? u16(tris[ray.r_begin()->id].face.sector) : u16(0), true};
             }
             const SGameMtl* M = GMLib.GetMaterialByIdx(L.material);
             CDB::TRI proto{};
-            proto.material = L.material;
-            proto.sector = L.sector;
-            proto.suppress_shadows = M && M->Flags.is(SGameMtl::flSuppressShadows);
-            proto.suppress_wm = M && M->Flags.is(SGameMtl::flSuppressWallmarks);
+            proto.face.material = L.material;
+            proto.face.sector = L.sector;
+            proto.face.suppress_shadows = M && M->Flags.is(SGameMtl::flSuppressShadows);
+            proto.face.suppress_wm = M && M->Flags.is(SGameMtl::flSuppressWallmarks);
             const auto face = [&](u32 a, u32 b, u32 c, const Fvector& out) {
                 Fvector e1, e2, n;
                 e1.sub(add_verts[b], add_verts[a]);
@@ -4036,7 +4036,7 @@ void da_trees_probe(pcstr args)
                 if (g_pWorld->ObjectSpace.RayPick(from, dir, rad + 4.f, collide::rqtStatic, R, nullptr) && R.element >= 0)
                 {
                     const CDB::TRI& t = g_pWorld->ObjectSpace.GetStaticTris()[R.element];
-                    const SGameMtl* m = GMLib.GetMaterialByIdx(u16(t.material));
+                    const SGameMtl* m = GMLib.GetMaterialByIdx(u16(t.face.material));
                     xr_sprintf(one, " %.2f (%s)", R.range, m ? m->m_Name.c_str() : "?");
                 }
                 else

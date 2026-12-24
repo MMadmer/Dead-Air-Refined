@@ -225,7 +225,7 @@ static void render_level_wallmarks(R_dsgraph_structure& dsgraph)
 {
     CBackend& cmd_list = dsgraph.cmd_list;
     Fmatrix project = da_jitter_project(Device.mProject);
-    project._43 -= ps_r__WallmarkSHIFT;
+    project.c.z -= ps_r__WallmarkSHIFT;
     Fvector eye;
     eye.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r__WallmarkSHIFT_V);
     Fmatrix view;

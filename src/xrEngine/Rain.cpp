@@ -107,7 +107,7 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
             // turned toward it.
             if (normal.dotproduct(d) > 0.f)
                 normal.invert();
-            material = s32(T->material);
+            material = s32(T->face.material);
 
             if (da_rain_passes(material))
             {

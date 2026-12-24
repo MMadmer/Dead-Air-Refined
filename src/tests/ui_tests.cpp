@@ -69,7 +69,7 @@ TEST(ui, a_run_has_one_scissor_and_a_thing_alone_none_beside_it)
     list.Add(key(shader_a), {0, 0, 10, 10}, 0, 4);
     CHECK(list.Add(clipped, {20, 0, 30, 10}, 4, 4) == 1);
     CHECK(list.Add(clipped, {40, 0, 50, 10}, 8, 4) == 1);
-    clipped.scissor.x2 = 90;
+    clipped.scissor.rb.x = 90;
     CHECK(list.Add(clipped, {60, 0, 70, 10}, 12, 4) == 2);
 
     UIDrawList::Key alone = key(shader_a);

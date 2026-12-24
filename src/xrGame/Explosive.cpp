@@ -109,7 +109,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
 
     m_sExplodeParticles = ini->r_string(section, "explode_particles");
 
-    sscanf(ini->r_string(section, "light_color"), "%f,%f,%f", &m_LightColor.r, &m_LightColor.g, &m_LightColor.b);
+    scan(ini->r_string(section, "light_color"), m_LightColor.r, ',', m_LightColor.g, ',', m_LightColor.b);
     m_fLightRange = ini->r_float(section, "light_range");
     m_fLightTime = ini->r_float(section, "light_time");
 
@@ -207,7 +207,7 @@ void CExplosive::Explode()
                 const Fvector* verts = Level().ObjectSpace.GetStaticVerts();
                 const CDB::TRI& tri = Level().ObjectSpace.GetStaticTris()[rq.element];
                 hn.mknormal(verts[tri.verts[0]], verts[tri.verts[1]], verts[tri.verts[2]]);
-                const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.material));
+                const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.face.material));
                 liquid = m && m->Flags.test(SGameMtl::flLiquid);
                 return true;
             };

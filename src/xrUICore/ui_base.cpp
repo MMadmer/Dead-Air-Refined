@@ -5,6 +5,7 @@
 #include "xrCore/XML/XMLDocument.hpp"
 #include "XML/UIXmlInitBase.h"
 #include "XML/UITextureMaster.h"
+#include "xrCore/Text/PathParts.h"
 
 CUICursor& GetUICursor() { return GEnv.UI->GetUICursor(); }
 UICore& UI() { return *GEnv.UI; }
@@ -20,7 +21,7 @@ void S2DVert::rotate_pt(const Fvector2& pivot, const float cosA, const float sin
 }
 void C2DFrustum::CreateFromRect(const Frect& rect)
 {
-    m_rect.set(float(rect.x1), float(rect.y1), float(rect.x2), float(rect.y2));
+    m_rect.set(float(rect.lt.x), float(rect.lt.y), float(rect.rb.x), float(rect.rb.y));
     planes.resize(4);
     planes[0].build(rect.lt, Fvector2().set(-1, 0));
     planes[1].build(rect.lt, Fvector2().set(0, -1));
@@ -158,10 +159,10 @@ void UICore::PushScissor(const Frect& r_tgt, bool overlapped)
     if (!result.intersection(r_top, r_tgt))
         result.set(0.0f, 0.0f, 0.0f, 0.0f);
 
-    if (!(result.x1 >= 0 && result.y1 >= 0 && result.x2 <= UI_BASE_WIDTH && result.y2 <= UI_BASE_HEIGHT))
+    if (!(result.lt.x >= 0 && result.lt.y >= 0 && result.rb.x <= UI_BASE_WIDTH && result.rb.y <= UI_BASE_HEIGHT))
     {
-        Msg("! r_tgt [%.3f][%.3f][%.3f][%.3f]", r_tgt.x1, r_tgt.y1, r_tgt.x2, r_tgt.y2);
-        Msg("! result [%.3f][%.3f][%.3f][%.3f]", result.x1, result.y1, result.x2, result.y2);
+        Msg("! r_tgt [%.3f][%.3f][%.3f][%.3f]", r_tgt.lt.x, r_tgt.lt.y, r_tgt.rb.x, r_tgt.rb.y);
+        Msg("! result [%.3f][%.3f][%.3f][%.3f]", result.lt.x, result.lt.y, result.rb.x, result.rb.y);
         VERIFY(result.x1 >= 0 && result.y1 >= 0 && result.x2 <= UI_BASE_WIDTH && result.y2 <= UI_BASE_HEIGHT);
     }
     m_Scissors.push(result);
@@ -172,10 +173,10 @@ void UICore::PushScissor(const Frect& r_tgt, bool overlapped)
     result.rb.y = ClientToScreenScaledY(result.rb.y);
 
     Irect r;
-    r.x1 = iFloor(result.x1);
-    r.x2 = iFloor(result.x2 + 0.5f);
-    r.y1 = iFloor(result.y1);
-    r.y2 = iFloor(result.y2 + 0.5f);
+    r.lt.x = iFloor(result.lt.x);
+    r.rb.x = iFloor(result.rb.x + 0.5f);
+    r.lt.y = iFloor(result.lt.y);
+    r.rb.y = iFloor(result.rb.y + 0.5f);
     GEnv.UIRender->SetScissor(&r);
 }
 
@@ -263,12 +264,10 @@ void UICore::ReadTextureInfo()
         );
         for (const auto& file : files)
         {
-            string_path path, name;
-            _splitpath(file.name.c_str(), nullptr, path, name, nullptr);
-            xr_strcat(name, ".xml");
-            path[xr_strlen(path) - 1] = '\0'; // cut the latest '\\'
-
-            CUITextureMaster::ParseShTexInfo(path, name);
+            const PathParts parts(file.name);
+            const xr_string folder(parts.folder.substr(0, parts.folder.size() - 1)); // without its delimiter
+            const xr_string name = xr_string(parts.name).append(".xml");
+            CUITextureMaster::ParseShTexInfo(folder.c_str(), name.c_str());
         }
     };
 

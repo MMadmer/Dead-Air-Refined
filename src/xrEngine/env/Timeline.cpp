@@ -15,7 +15,7 @@ constexpr pcstr engine_tracks[env::Timeline::track_count] = {"wind", "clouds", "
 bool read_time(pcstr text, float& seconds)
 {
     int h, m, s;
-    if (sscanf(text, "%d:%d:%d", &h, &m, &s) != 3)
+    if (scan(text, h, ':', m, ':', s) != 3)
         return false;
     seconds = float(h * 3600 + m * 60 + s);
     return true;

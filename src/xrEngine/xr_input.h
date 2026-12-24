@@ -72,35 +72,26 @@ static_assert(SDL_GAMEPAD_AXIS_COUNT == 6,
 
 struct ControllerAxisState
 {
-    union
-    {
-        Fvector2 xy;
-        struct
-        {
-            float x, y;
-        };
-    };
+    float x;
+    float y;
     float magnitude;
 
     ControllerAxisState() = default;
 
     constexpr ControllerAxisState(const float v)
-        : xy{ v, v }, magnitude{ v } {}
+        : x{ v }, y{ v }, magnitude{ v } {}
 
     constexpr ControllerAxisState(const float x, const float y, const float mag)
-        : xy{ x, y }, magnitude{ mag } {}
+        : x{ x }, y{ y }, magnitude{ mag } {}
 
     constexpr ControllerAxisState(const Fvector2& vec, const float mag)
-        : xy{ vec }, magnitude{ mag } {}
-
-    constexpr ControllerAxisState(Fvector2&& vec, const float mag)
-        : xy{ std::move(vec) }, magnitude{ mag } {}
+        : x{ vec.x }, y{ vec.y }, magnitude{ mag } {}
 
     ControllerAxisState(const float x, const float y)
         : ControllerAxisState(Fvector2{ x, y }) {}
 
     ControllerAxisState(const Fvector2& vec)
-        : xy{ vec }, magnitude{ vec.magnitude() } {}
+        : x{ vec.x }, y{ vec.y }, magnitude{ vec.magnitude() } {}
 };
 
 // Make sure it fits the C++ standard requirements on unions and we can use default constructor

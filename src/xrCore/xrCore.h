@@ -45,6 +45,7 @@ struct xr_rtoken
 #include "FS.h"
 #include "log.h"
 #include "xr_trims.h"
+#include "Text/Scan.h"
 #include "xr_ini.h"
 #include "LocatorAPI.h"
 #include "FileSystem.h"

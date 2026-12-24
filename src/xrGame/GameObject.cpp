@@ -55,7 +55,6 @@ static const float base_spu_epsR = 0.05f;
 
 CGameObject::CGameObject() : GameObjectSides(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
-    Props.storage = 0;
     Parent = nullptr;
     NameObject = nullptr;
     NameSection = nullptr;
@@ -940,7 +939,7 @@ void CGameObject::dbg_DrawSkeleton()
         {
         case SBoneShape::stBox:
         {
-            Level().debug_renderer().draw_obb(shape.b_frame, shape.b_hsize, color_rgba(0, 255, 0, 255));
+            Level().debug_renderer().draw_obb(shape.box.frame, shape.box.half, color_rgba(0, 255, 0, 255));
         }
         break;
         case SBoneShape::stCylinder:

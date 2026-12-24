@@ -390,7 +390,7 @@ void CUIDragDropListEx::GetClientArea(Frect& r)
 {
     GetAbsoluteRect(r);
     if (m_vScrollBar->GetVisible() || m_flags.test(flAlwaysShowScroll))
-        r.x2 -= m_vScrollBar->GetWidth();
+        r.rb.x -= m_vScrollBar->GetWidth();
 }
 
 void CUIDragDropListEx::ClearAll(bool bDestroy)
@@ -566,12 +566,12 @@ void CUIDragDropListEx::Update()
             if (m_vScrollBar->IsShown() && edgeSize > 0.0f &&
                 Device.dwTimeContinual - lastDragScrollTime >= dragScrollInterval)
             {
-                if (cp.y >= wndRect.y2 - edgeSize)
+                if (cp.y >= wndRect.rb.y - edgeSize)
                 {
                     m_vScrollBar->TryScrollInc();
                     lastDragScrollTime = Device.dwTimeContinual;
                 }
-                else if (cp.y <= wndRect.y1 + edgeSize)
+                else if (cp.y <= wndRect.lt.y + edgeSize)
                 {
                     m_vScrollBar->TryScrollDec();
                     lastDragScrollTime = Device.dwTimeContinual;
@@ -1079,8 +1079,8 @@ Ivector2 CUICellContainer::GetItemPos(CUICellItem* itm)
 u32 CUICellContainer::GetCellsInRange(const Irect& rect, UI_CELLS_VEC& res)
 {
     res.clear();
-    for (int x = rect.x1; x <= rect.x2; ++x)
-        for (int y = rect.y1; y <= rect.y2; ++y)
+    for (int x = rect.lt.x; x <= rect.rb.x; ++x)
+        for (int y = rect.lt.y; y <= rect.rb.y; ++y)
             res.push_back(GetCellAt(Ivector2().set(x, y)));
 
     res.erase(std::unique(res.begin(), res.end()), res.end());
@@ -1174,11 +1174,11 @@ void CUICellContainer::Draw()
 
     Irect tgt_cells;
     tgt_cells.lt = TopVisibleCell();
-    tgt_cells.x2 = iFloor((float(clientArea.width()) + float(cell_sz.x) - EPS) / float(cell_sz.x)) + tgt_cells.lt.x;
-    tgt_cells.y2 = iFloor((float(clientArea.height()) + float(cell_sz.y) - EPS) / float(cell_sz.y)) + tgt_cells.lt.y;
+    tgt_cells.rb.x = iFloor((float(clientArea.width()) + float(cell_sz.x) - EPS) / float(cell_sz.x)) + tgt_cells.lt.x;
+    tgt_cells.rb.y = iFloor((float(clientArea.height()) + float(cell_sz.y) - EPS) / float(cell_sz.y)) + tgt_cells.lt.y;
 
-    clamp(tgt_cells.x2, 0, cell_cnt.x - 1);
-    clamp(tgt_cells.y2, 0, cell_cnt.y - 1);
+    clamp(tgt_cells.rb.x, 0, cell_cnt.x - 1);
+    clamp(tgt_cells.rb.y, 0, cell_cnt.y - 1);
 
     Fvector2 lt_abs_pos;
     GetAbsolutePos(lt_abs_pos);
@@ -1209,9 +1209,9 @@ void CUICellContainer::Draw()
         {
             const Fvector2 oldPos = highlighter->GetWndPos();
             const Fvector2& spacing = m_pParentDragDropList->GetHighlighterSpacing();
-            for (int x = tgt_cells.x1; x <= tgt_cells.x2; x++)
+            for (int x = tgt_cells.lt.x; x <= tgt_cells.rb.x; x++)
             {
-                for (int y = tgt_cells.y1; y <= tgt_cells.y2; y++)
+                for (int y = tgt_cells.lt.y; y <= tgt_cells.rb.y; y++)
                 {
                     const Fvector2 newPos = { oldPos.x + spacing.x * x, oldPos.y + spacing.y * y };
                     highlighter->SetWndPos(newPos);
@@ -1304,7 +1304,7 @@ void CUICellContainer::Draw()
             }
 
             Fvector2 tp;
-            GetTexUVLT(tp, tgt_cells.x1 + x, tgt_cells.y1 + y, select_mode);
+            GetTexUVLT(tp, tgt_cells.lt.x + x, tgt_cells.lt.y + y, select_mode);
 
             const Fvector2 lt{iFloor(rect_offset.x) - 0.5f, iFloor(rect_offset.y) - 0.5f};
             const Fvector2 rb{iFloor(rect_offset.x + f_len.x) - 0.5f, iFloor(rect_offset.y + f_len.y) - 0.5f};
@@ -1398,9 +1398,9 @@ void CUICellContainer::DrawShapeCells(const Irect& visible, bool dragArea, const
 
     // The empty cells, all of them in one draw.
     m_shape_centres.clear();
-    for (int x = visible.x1; x <= visible.x2; ++x)
+    for (int x = visible.lt.x; x <= visible.rb.x; ++x)
     {
-        for (int y = visible.y1; y <= visible.y2; ++y)
+        for (int y = visible.lt.y; y <= visible.rb.y; ++y)
         {
             if (!GetCellAt({ x, y }).Empty())
                 continue;
@@ -1412,9 +1412,9 @@ void CUICellContainer::DrawShapeCells(const Irect& visible, bool dragArea, const
 
     // One plate under each item, across all of its cells, even those scrolled out of view.
     m_shape_items.clear();
-    for (int x = visible.x1; x <= visible.x2; ++x)
+    for (int x = visible.lt.x; x <= visible.rb.x; ++x)
     {
-        for (int y = visible.y1; y <= visible.y2; ++y)
+        for (int y = visible.lt.y; y <= visible.rb.y; ++y)
         {
             CUICellItem* item = GetCellAt({ x, y }).m_item;
             if (!item || std::find(m_shape_items.begin(), m_shape_items.end(), item) != m_shape_items.end())
@@ -1491,31 +1491,31 @@ void CUICellContainer::DrawBlocker() const
         // Prepare X
         if (capacity.x < maxCapacity.x)
         {
-            tgt_cells.x1 = capacity.x;
-            tgt_cells.x2 = maxCapacity.x;
+            tgt_cells.lt.x = capacity.x;
+            tgt_cells.rb.x = maxCapacity.x;
         }
         else // capacity.x == maxCapacity.x
         {
-            tgt_cells.x1 = maxCapacity.x - 1;
-            tgt_cells.x2 = maxCapacity.x;
+            tgt_cells.lt.x = maxCapacity.x - 1;
+            tgt_cells.rb.x = maxCapacity.x;
         }
         // Prepare Y
         if (capacity.y < maxCapacity.y)
         {
-            tgt_cells.y1 = capacity.y;
-            tgt_cells.y2 = maxCapacity.y;
+            tgt_cells.lt.y = capacity.y;
+            tgt_cells.rb.y = maxCapacity.y;
         }
         else // capacity.y == maxCapacity.y
         {
-            tgt_cells.y1 = maxCapacity.y - 1;
-            tgt_cells.y2 = maxCapacity.y;
+            tgt_cells.lt.y = maxCapacity.y - 1;
+            tgt_cells.rb.y = maxCapacity.y;
         }
         const Fvector2 oldPos = blocker->GetWndPos();
         const Fvector2& spacing = m_pParentDragDropList->GetBlockerSpacing();
 
-        for (int x = tgt_cells.x1; x < tgt_cells.x2; x++)
+        for (int x = tgt_cells.lt.x; x < tgt_cells.rb.x; x++)
         {
-            for (int y = tgt_cells.y1; y < tgt_cells.y2; y++)
+            for (int y = tgt_cells.lt.y; y < tgt_cells.rb.y; y++)
             {
                 const Fvector2 newPos = { oldPos.x + spacing.x * x, oldPos.y + spacing.y * y };
                 blocker->SetWndPos(newPos);

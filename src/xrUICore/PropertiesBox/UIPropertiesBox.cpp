@@ -91,16 +91,16 @@ void CUIPropertiesBox::ShowSubMenu()
 
     float right_limit = tmp_pbox_pos.x + GetWidth() + m_sub_property_box->GetWidth();
     // show sub menu on left or right site
-    if (right_limit < tmp_pbox_rect.x2)
+    if (right_limit < tmp_pbox_rect.rb.x)
     {
         // on right
-        tmp_pbox_rect.x1 = tmp_pbox_pos.x;
+        tmp_pbox_rect.lt.x = tmp_pbox_pos.x;
         tmp_pbox_pos.x += GetWidth();
     }
     else
     {
         // on left
-        tmp_pbox_rect.x2 = tmp_pbox_pos.x;
+        tmp_pbox_rect.rb.x = tmp_pbox_pos.x;
     }
     m_sub_property_box->Show(tmp_pbox_rect, tmp_pbox_pos);
 }
@@ -135,15 +135,15 @@ void CUIPropertiesBox::Show(const Frect& parent_rect, const Fvector2& point)
     Fvector2 prop_size = GetWndSize();
     m_last_show_rect = parent_rect;
 
-    if (point.x - prop_size.x > parent_rect.x1 && point.y + prop_size.y < parent_rect.y2)
+    if (point.x - prop_size.x > parent_rect.lt.x && point.y + prop_size.y < parent_rect.rb.y)
     {
         prop_pos.set(point.x - prop_size.x, point.y);
     }
-    else if (point.x - prop_size.x > parent_rect.x1 && point.y - prop_size.y > parent_rect.y1)
+    else if (point.x - prop_size.x > parent_rect.lt.x && point.y - prop_size.y > parent_rect.lt.y)
     {
         prop_pos.set(point.x - prop_size.x, point.y - prop_size.y);
     }
-    else if (point.x + prop_size.x < parent_rect.x2 && point.y - prop_size.y > parent_rect.y1)
+    else if (point.x + prop_size.x < parent_rect.rb.x && point.y - prop_size.y > parent_rect.lt.y)
     {
         prop_pos.set(point.x, point.y - prop_size.y);
     }

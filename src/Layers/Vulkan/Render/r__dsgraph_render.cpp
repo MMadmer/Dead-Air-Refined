@@ -38,8 +38,8 @@ ICF float calcLOD(float ssa /*fDistSq*/, float /*R*/)
 ICF bool draws_mirrored(const dxRender_Visual* visual, const Fmatrix& m)
 {
     return visual->Type != MT_PARTICLE_EFFECT &&
-        m._11 * (m._22 * m._33 - m._23 * m._32) - m._12 * (m._21 * m._33 - m._23 * m._31) +
-            m._13 * (m._21 * m._32 - m._22 * m._31) < 0.f;
+        m.i.x * (m.j.y * m.k.z - m.j.z * m.k.y) - m.i.y * (m.j.x * m.k.z - m.j.z * m.k.x) +
+            m.i.z * (m.j.x * m.k.y - m.j.y * m.k.x) < 0.f;
 }
 
 namespace

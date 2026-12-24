@@ -59,10 +59,10 @@ void CUITextureMaster::ParseTextures(CUIXml& xml, XML_NODE parent, const shared_
     {
         TEX_INFO info;
         info.file = file;
-        info.rect.x1 = xml.ReadAttribFlt(node, "x");
-        info.rect.x2 = xml.ReadAttribFlt(node, "width") + info.rect.x1;
-        info.rect.y1 = xml.ReadAttribFlt(node, "y");
-        info.rect.y2 = xml.ReadAttribFlt(node, "height") + info.rect.y1;
+        info.rect.lt.x = xml.ReadAttribFlt(node, "x");
+        info.rect.rb.x = xml.ReadAttribFlt(node, "width") + info.rect.lt.x;
+        info.rect.lt.y = xml.ReadAttribFlt(node, "y");
+        info.rect.rb.y = xml.ReadAttribFlt(node, "height") + info.rect.lt.y;
 
         const shared_str id = xml.ReadAttrib(node, "id", "");
         if (override)

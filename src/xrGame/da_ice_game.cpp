@@ -292,7 +292,7 @@ public:
             return;
         float depth = 0.5f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &depth);
+            scan(args, depth);
         const env::WaterMap& map = *env::frame().water.map;
         if (!map.Valid())
         {
@@ -374,7 +374,7 @@ public:
             return;
         int solid = 1;
         if (args && xr_strlen(args))
-            sscanf(args, "%d", &solid);
+            scan(args, solid);
         const Fvector& eye = Device.vCameraPosition;
         const Fvector& dir = Device.vCameraDirection;
         collide::rq_result R;

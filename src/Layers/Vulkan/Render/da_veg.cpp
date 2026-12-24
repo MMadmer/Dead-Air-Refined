@@ -884,14 +884,13 @@ void parse_families(const CInifile::Sect& sect, std::unordered_multimap<u64, Fam
         for (u32 i = 0, n = _GetItemCount(v); i < n; ++i)
         {
             _GetItem(v, i, field);
-            char key[32]{};
+            u64 key{};
             int b[6]{};
             double area = 0.0;
-            if (sscanf_s(skip_space(field), "%16[0-9a-fA-F]:%d:%d:%d:%d:%d:%d:%lf", key, u32(sizeof(key)), &b[0], &b[1], &b[2],
-                    &b[3], &b[4], &b[5], &area) != 8)
+            if (scan(field, hex(key), ':', b[0], ':', b[1], ':', b[2], ':', b[3], ':', b[4], ':', b[5], ':', area) != 8)
                 continue;
             FamilyRow f;
-            f.kind = u64(strtoull(key, nullptr, 16));
+            f.kind = key;
             f.box.set(float(b[0]) * 0.001f, float(b[1]) * 0.001f, float(b[2]) * 0.001f, float(b[3]) * 0.001f,
                 float(b[4]) * 0.001f, float(b[5]) * 0.001f);
             f.area = area;
@@ -912,7 +911,7 @@ float ground_at(float x, float z, float y_top, float span, float fallback, bool 
     for (size_t i = 0; i < xrc.r_count(); ++i)
     {
         const CDB::RESULT& r = xrc.r_begin()[i];
-        const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tris[r.id].material));
+        const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tris[r.id].face.material));
         if (m && (m->Flags.test(SGameMtl::flPassable) || (skip_trees && (strstr(m->m_Name.c_str(), "tree") || strstr(m->m_Name.c_str(), "bush")))))
             continue;
         best = std::min(best, r.range);
@@ -952,8 +951,8 @@ u32 motor_mask(const Instance& I, u32 side)
     u32 mask = 0;
     for (u32 r = 0; r < L.wm_n[side]; ++r)
     {
-        const float* P = L.wm_pos[side][r / 4].m[r % 4];
-        const float* A = L.wm_par[side][r / 4].m[r % 4];
+        const float* P = L.wm_pos[side][r / 4][r % 4];
+        const float* A = L.wm_par[side][r / 4][r % 4];
         if (P[3] <= 0.f || std::abs(A[0]) <= 0.001f)
             continue;
         const float dx = I.bound.P.x - P[0], dz = I.bound.P.z - P[2];

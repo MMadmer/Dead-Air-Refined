@@ -11,23 +11,23 @@ IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_l
     {
     case RC_2x4:
         VERIFY(u32((u32)L.index + 2 * lineSize) <= values.size());
-        data[0].set(A._11, A._21, A._31, A._41);
-        data[1].set(A._12, A._22, A._32, A._42);
+        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
+        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
         rows = 2;
         break;
     case RC_3x4:
         VERIFY(u32((u32)L.index + 3 * lineSize) <= values.size());
-        data[0].set(A._11, A._21, A._31, A._41);
-        data[1].set(A._12, A._22, A._32, A._42);
-        data[2].set(A._13, A._23, A._33, A._43);
+        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
+        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
+        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
         rows = 3;
         break;
     case RC_4x4:
         VERIFY(u32((u32)L.index + 4 * lineSize) <= values.size());
-        data[0].set(A._11, A._21, A._31, A._41);
-        data[1].set(A._12, A._22, A._32, A._42);
-        data[2].set(A._13, A._23, A._33, A._43);
-        data[3].set(A._14, A._24, A._34, A._44);
+        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
+        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
+        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
+        data[3].set(A._14_, A._24_, A._34_, A._44_);
         rows = 4;
         break;
     default: return RefuseMatrix(*C);
@@ -90,27 +90,27 @@ IC void CConstantBuffer::seta(ConstantValues& values, R_constant* C, R_constant_
         base = (u32)L.index + 2 * lineSize * e;
         if ((base + 2 * lineSize) > values.size())
             return;
-        data[0].set(A._11, A._21, A._31, A._41);
-        data[1].set(A._12, A._22, A._32, A._42);
+        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
+        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
         rows = 2;
         break;
     case RC_3x4:
         base = (u32)L.index + 3 * lineSize * e;
         if ((base + 3 * lineSize) > values.size())
             return;
-        data[0].set(A._11, A._21, A._31, A._41);
-        data[1].set(A._12, A._22, A._32, A._42);
-        data[2].set(A._13, A._23, A._33, A._43);
+        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
+        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
+        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
         rows = 3;
         break;
     case RC_4x4:
         base = (u32)L.index + 4 * lineSize * e;
         if ((base + 4 * lineSize) > values.size())
             return;
-        data[0].set(A._11, A._21, A._31, A._41);
-        data[1].set(A._12, A._22, A._32, A._42);
-        data[2].set(A._13, A._23, A._33, A._43);
-        data[3].set(A._14, A._24, A._34, A._44);
+        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
+        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
+        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
+        data[3].set(A._14_, A._24_, A._34_, A._44_);
         rows = 4;
         break;
     default: return RefuseMatrix(*C);

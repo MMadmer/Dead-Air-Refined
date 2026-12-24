@@ -19,10 +19,10 @@ bool CRenderTarget::enable_scissor(light* L) // true if intersects near plane
     {
         Fmatrix& M = Device.mFullTransform;
         Fvector4 plane;
-        plane.x = -(M._14 + M._13);
-        plane.y = -(M._24 + M._23);
-        plane.z = -(M._34 + M._33);
-        plane.w = -(M._44 + M._43);
+        plane.x = -(M._14_ + M.i.z);
+        plane.y = -(M._24_ + M.j.z);
+        plane.z = -(M._34_ + M.k.z);
+        plane.w = -(M._44_ + M.c.z);
         float denom = -1.0f / _sqrt(_sqr(plane.x) + _sqr(plane.y) + _sqr(plane.z));
         plane.mul(denom);
         Fplane P;

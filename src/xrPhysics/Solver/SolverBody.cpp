@@ -12,7 +12,7 @@ void add_moment(Fmatrix33& inertia, const Fvector& axis, float moment)
 {
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column)
-            inertia.m[row][column] += moment * axis[row] * axis[column];
+            inertia[row][column] += moment * axis[row] * axis[column];
 }
 
 // The same mass gathered in one point as far from the center as `arm`.
@@ -20,7 +20,7 @@ void add_point(Fmatrix33& inertia, const Fvector& arm, float amount)
 {
     const float far2 = arm.square_magnitude();
     for (int axis = 0; axis < 3; ++axis)
-        inertia.m[axis][axis] += amount * far2;
+        inertia[axis][axis] += amount * far2;
     add_moment(inertia, arm, -amount);
 }
 
@@ -43,7 +43,7 @@ Mass mass_of(const Fsphere& ball, float amount)
 {
     Mass mass{amount, ball.P};
     for (int axis = 0; axis < 3; ++axis)
-        mass.inertia.m[axis][axis] = 0.4f * amount * ball.R * ball.R;
+        mass.inertia[axis][axis] = 0.4f * amount * ball.R * ball.R;
     return mass;
 }
 
@@ -54,7 +54,7 @@ Mass mass_of(const Fcylinder& cylinder, float amount)
     const float along = 0.5f * amount * radius2;
     const float across = amount / 12.f * (3.f * radius2 + cylinder.m_height * cylinder.m_height);
     for (int axis = 0; axis < 3; ++axis)
-        mass.inertia.m[axis][axis] = across;
+        mass.inertia[axis][axis] = across;
     add_moment(mass.inertia, cylinder.m_direction, along - across);
     return mass;
 }
@@ -98,7 +98,7 @@ Mass Mass::seen_from(const Fmatrix& place) const
         for (int column = 0; column < 3; ++column)
             for (int one = 0; one < 3; ++one)
                 for (int other = 0; other < 3; ++other)
-                    mass.inertia.m[row][column] += (*axes[one])[row] * inertia.m[one][other] * (*axes[other])[column];
+                    mass.inertia[row][column] += (*axes[one])[row] * inertia[one][other] * (*axes[other])[column];
     return mass;
 }
 
@@ -126,7 +126,7 @@ void Mass::add(const Mass& other)
     const Fvector arm = Fvector().sub(other.center, center);
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column)
-            inertia.m[row][column] += other.inertia.m[row][column];
+            inertia[row][column] += other.inertia[row][column];
     // Both about the center they have together: their own distances from it go as the other's mass.
     add_point(inertia, arm, amount * other.amount / whole);
     center.mad(arm, other.amount / whole);
@@ -144,7 +144,7 @@ void Mass::take(const Mass& part)
     const Fvector arm = Fvector().sub(center, part.center).mul(amount / rest); // from the part to what is left
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column)
-            inertia.m[row][column] -= part.inertia.m[row][column];
+            inertia[row][column] -= part.inertia[row][column];
     add_point(inertia, arm, -part.amount * rest / amount);
     center.add(part.center, arm);
     amount = rest;

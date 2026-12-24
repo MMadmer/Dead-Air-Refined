@@ -21,7 +21,7 @@ void in(const CDB::MODEL& level, const Fbox& box, const Water water, Faces& face
     faces.reserve(around.r_count());
     for (const CDB::RESULT& face : *around.r_get())
     {
-        const Flags32& flags = GMLib.GetMaterialByIdx(u16(face.material))->Flags;
+        const Flags32& flags = GMLib.GetMaterialByIdx(u16(face.face.material))->Flags;
         const bool stops = flags.test(SGameMtl::flLiquid) ? water == Water::Stops : !flags.test(SGameMtl::flPassable);
         if (stops && !flags.test(SGameMtl::flActorObstacle))
             faces.push_back({face.verts[0], face.verts[1], face.verts[2]});

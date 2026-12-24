@@ -205,7 +205,7 @@ std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestFocusable(const Fve
 
         Frect rect;
         window->GetAbsoluteRect(rect);
-        const Fvector2 centre = { (rect.x1 + rect.x2) * 0.5f, (rect.y1 + rect.y2) * 0.5f };
+        const Fvector2 centre = { (rect.lt.x + rect.rb.x) * 0.5f, (rect.lt.y + rect.rb.y) * 0.5f };
         const Fvector2 delta = { centre.x - from.x, centre.y - from.y };
         const float along = delta.dotproduct(way);
         if (along < 1.f)

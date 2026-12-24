@@ -93,10 +93,10 @@ void CFrustum::CreateFromPortal(sPoly* poly, const Fvector& vBase, const Fmatrix
 
     // Far clipping plane
     const Fmatrix& M = view;
-    P.n.x = -(M._14 - M._13);
-    P.n.y = -(M._24 - M._23);
-    P.n.z = -(M._34 - M._33);
-    P.d = -(M._44 - M._43);
+    P.n.x = -(M._14_ - M.i.z);
+    P.n.y = -(M._24_ - M.j.z);
+    P.n.z = -(M._34_ - M.k.z);
+    P.d = -(M._44_ - M.c.z);
     float denom = 1.0f / P.n.magnitude();
     P.n.x *= denom;
     P.n.y *= denom;
@@ -283,7 +283,7 @@ void CFrustum::CreateFromMatrix(Fmatrix& M, u32 mask)
     VERIFY(_valid(M));
     p_count = 0;
 
-    const Fvector4 w{ M._14, M._24, M._34, M._44 };
+    const Fvector4 w{ M._14_, M._24_, M._34_, M._44_ };
     const auto add = [this](const float x, const float y, const float z, const float d) {
         const float denom = 1.0f / Fvector{ x, y, z }.magnitude();
         Fplane plane;
@@ -292,15 +292,15 @@ void CFrustum::CreateFromMatrix(Fmatrix& M, u32 mask)
         _add(plane);
     };
     if (mask & FRUSTUM_P_LEFT)
-        add(-(w.x + M._11), -(w.y + M._21), -(w.z + M._31), -(w.w + M._41));
+        add(-(w.x + M.i.x), -(w.y + M.j.x), -(w.z + M.k.x), -(w.w + M.c.x));
     if (mask & FRUSTUM_P_RIGHT)
-        add(-(w.x - M._11), -(w.y - M._21), -(w.z - M._31), -(w.w - M._41));
+        add(-(w.x - M.i.x), -(w.y - M.j.x), -(w.z - M.k.x), -(w.w - M.c.x));
     if (mask & FRUSTUM_P_TOP)
-        add(-(w.x - M._12), -(w.y - M._22), -(w.z - M._32), -(w.w - M._42));
+        add(-(w.x - M.i.y), -(w.y - M.j.y), -(w.z - M.k.y), -(w.w - M.c.y));
     if (mask & FRUSTUM_P_BOTTOM)
-        add(-(w.x + M._12), -(w.y + M._22), -(w.z + M._32), -(w.w + M._42));
+        add(-(w.x + M.i.y), -(w.y + M.j.y), -(w.z + M.k.y), -(w.w + M.c.y));
     if (mask & FRUSTUM_P_FAR)
-        add(-(w.x - M._13), -(w.y - M._23), -(w.z - M._33), -(w.w - M._43));
+        add(-(w.x - M.i.z), -(w.y - M.j.z), -(w.z - M.k.z), -(w.w - M.c.z));
     if (mask & FRUSTUM_P_NEAR)
-        add(-(w.x + M._13), -(w.y + M._23), -(w.z + M._33), -(w.w + M._43));
+        add(-(w.x + M.i.z), -(w.y + M.j.z), -(w.z + M.k.z), -(w.w + M.c.z));
 }

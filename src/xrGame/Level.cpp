@@ -420,7 +420,7 @@ void CLevel::OnEvent(EVENT E, u64 P1, u64 /**P2**/)
     {
         char Name[128];
         Name[0] = 0;
-        sscanf(LPCSTR(P1), "%s", Name);
+        scan(LPCSTR(P1), Name);
         Level().g_cl_Spawn(Name, 0xff, M_SPAWN_OBJECT_LOCAL, Fvector().set(0, 0, 0));
     }
     else if (E == eDemoPlay && P1)

@@ -480,7 +480,7 @@ struct Blocks
             triangle.verts[0] = first + i;
             triangle.verts[1] = first + j;
             triangle.verts[2] = first + k;
-            triangle.material = material;
+            triangle.face.material = material;
             triangles.push_back(triangle);
         }
     }
@@ -711,12 +711,12 @@ TEST(env, air_under_a_roof)
 
     // A walker a hand's width off moves the air, and is not blown about by himself.
     now->wind.motors = 1;
-    now->wind.motor_pos[0].m[0][0] = inside.x - 0.1f;
-    now->wind.motor_pos[0].m[0][1] = inside.y;
-    now->wind.motor_pos[0].m[0][2] = inside.z;
-    now->wind.motor_pos[0].m[0][3] = 0.55f;
-    now->wind.motor_par[0].m[0][0] = 1.15f;
-    now->wind.motor_par[0].m[0][2] = 0.3f;
+    now->wind.motor_pos[0].i.x = inside.x - 0.1f;
+    now->wind.motor_pos[0].i.y = inside.y;
+    now->wind.motor_pos[0].i.z = inside.z;
+    now->wind.motor_pos[0]._14_ = 0.55f;
+    now->wind.motor_par[0].i.x = 1.15f;
+    now->wind.motor_par[0].i.z = 0.3f;
     CHECK(now->AirAt(inside).x > 1.f);
     CHECK(now->WindAt(inside).magnitude() == 0.f);
 }
@@ -847,27 +847,27 @@ TEST(env, wind_and_water)
             air.cloud_run, air.puddle_run_rain, air.puddle_run_wind, air.time, air.aloft_ms, air.base);
         for (u32 row = 0; row < air.motors; ++row)
         {
-            const float* p = air.motor_pos[row / 4].m[row % 4];
-            const float* a = air.motor_par[row / 4].m[row % 4];
+            const float* p = air.motor_pos[row / 4][row % 4];
+            const float* a = air.motor_par[row / 4][row % 4];
             print(text, " motor %.2f %.2f %.2f %.2f / %.4f %.4f %.4f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2], a[3]);
         }
         for (u32 row = 0; row < now.hits; ++row)
         {
-            const float* p = now.hit_pos[row / 4].m[row % 4];
-            const float* a = now.hit_par[row / 4].m[row % 4];
+            const float* p = now.hit_pos[row / 4][row % 4];
+            const float* a = now.hit_par[row / 4][row % 4];
             print(text, " hit %.2f %.2f %.2f %.2f / %.4f %.4f %.1f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2], a[3]);
         }
         for (u32 row = 0; row < now.wakes; ++row)
         {
-            const float* p = now.wake_pos[row / 4].m[row % 4];
-            const float* a = now.wake_par[row / 4].m[row % 4];
+            const float* p = now.wake_pos[row / 4][row % 4];
+            const float* a = now.wake_par[row / 4][row % 4];
             print(text, " wake %.2f %.2f %.2f %.2f / %.4f %.4f %.4f\n", p[0], p[1], p[2], p[3], a[0], a[1], a[2]);
         }
         print(text, " sea %.4f %.4f %.5f %.3f | %.2f %.1f %.0f | rain %.3f %.4f\n", now.sea.x, now.sea.y, now.sea.z,
             now.sea.w, now.body.x, now.body.y, now.body.w, rain_mmh, extinction);
         for (int r = 0; r < 8; r += 3)
         {
-            const float* v = now.wave[r / 4].m[r % 4];
+            const float* v = now.wave[r / 4][r % 4];
             print(text, " wave %.4f %.3f %.5f %.4f\n", v[0], v[1], v[2], v[3]);
         }
         for (int n = 0; n < 3; ++n)

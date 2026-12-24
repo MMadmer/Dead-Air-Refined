@@ -357,18 +357,18 @@ DaRtTriangles da_rt_triangles(DaRtAddress vb, u32 stride, u32 vertex_count, DaRt
 
 void da_rt_instance(DaRtInstanceDesc& d, const Fmatrix& m, u32 id, u8 mask, u32 flags, DaRtAddress blas)
 {
-    d.transform[0][0] = m._11;
-    d.transform[0][1] = m._21;
-    d.transform[0][2] = m._31;
-    d.transform[0][3] = m._41;
-    d.transform[1][0] = m._12;
-    d.transform[1][1] = m._22;
-    d.transform[1][2] = m._32;
-    d.transform[1][3] = m._42;
-    d.transform[2][0] = m._13;
-    d.transform[2][1] = m._23;
-    d.transform[2][2] = m._33;
-    d.transform[2][3] = m._43;
+    d.transform[0][0] = m.i.x;
+    d.transform[0][1] = m.j.x;
+    d.transform[0][2] = m.k.x;
+    d.transform[0][3] = m.c.x;
+    d.transform[1][0] = m.i.y;
+    d.transform[1][1] = m.j.y;
+    d.transform[1][2] = m.k.y;
+    d.transform[1][3] = m.c.y;
+    d.transform[2][0] = m.i.z;
+    d.transform[2][1] = m.j.z;
+    d.transform[2][2] = m.k.z;
+    d.transform[2][3] = m.c.z;
     d.id = id;
     d.mask = mask;
     d.contribution = 0;

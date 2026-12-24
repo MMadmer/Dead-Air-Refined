@@ -57,7 +57,7 @@ combat::Surface surface_of(u16 material)
 // The ground's own material, or the season's ice over the water where it holds (da_ice_game.h).
 u16 level_material(int triangle, const Fvector& point)
 {
-    return da_ice_bullet_material(u16(Level().ObjectSpace.GetStaticTris()[triangle].material), point);
+    return da_ice_bullet_material(u16(Level().ObjectSpace.GetStaticTris()[triangle].face.material), point);
 }
 
 Fvector level_normal(int triangle)

@@ -34,7 +34,7 @@ bool material_of(const collide::rq_result& hit, const Fvector& at, u16& material
     {
         const CDB::TRI& triangle = ph_world->ObjectSpace().GetStaticTris()[hit.element];
         // The season's ice over the water: the steps sound of it.
-        material = ph_contact_material(u16(triangle.material), &at.x, 0.f);
+        material = ph_contact_material(u16(triangle.face.material), &at.x, 0.f);
         return !only_an_obstacle(material);
     }
     IPhysicsShellHolder* const holder = ph_world->Objects().Holder(*hit.O);

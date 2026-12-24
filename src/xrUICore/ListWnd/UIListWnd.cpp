@@ -202,7 +202,7 @@ void CUIListWnd::UpdateList()
          ++i, ++it)
     {
         Frect rect_to_set;
-        rect_to_set.lt.set((*it)->GetWndRect().left,
+        rect_to_set.lt.set((*it)->GetWndRect().lt.x,
                            m_bVertFlip
                                ? GetHeight() - (i - m_iFirstShownIndex) * m_iItemHeight - m_iItemHeight
                                : (i - m_iFirstShownIndex) * m_iItemHeight);
@@ -334,7 +334,7 @@ void CUIListWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 void CUIListWnd::DrawActiveBackFrame(const Frect& rect, CUIListItem* itm)
 {
     Fvector2 _pos;
-    _pos.set(rect.left, rect.top + (itm->GetIndex() - m_iFirstShownIndex) * GetItemHeight());
+    _pos.set(rect.lt.x, rect.lt.y + (itm->GetIndex() - m_iFirstShownIndex) * GetItemHeight());
     float _d = GetItemHeight() - m_ActiveBackgroundFrame->GetHeight();
     if (_d > 0)
         _pos.y += (float)iFloor(_d / 2.0f);

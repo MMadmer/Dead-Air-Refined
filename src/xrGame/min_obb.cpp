@@ -53,20 +53,20 @@ static void FromAxisAngle(Fmatrix& self, const Fvector& rkAxis, float fRadians)
     float fZSin = rkAxis.z * fSin;
 
     self.identity();
-    self._11 = fX2 * fOneMinusCos + fCos;
-    self._12 = fXYM - fZSin;
-    self._13 = fXZM + fYSin;
-    self._21 = fXYM + fZSin;
-    self._22 = fY2 * fOneMinusCos + fCos;
-    self._23 = fYZM - fXSin;
-    self._31 = fXZM - fYSin;
-    self._32 = fYZM + fXSin;
-    self._33 = fZ2 * fOneMinusCos + fCos;
+    self.i.x = fX2 * fOneMinusCos + fCos;
+    self.i.y = fXYM - fZSin;
+    self.i.z = fXZM + fYSin;
+    self.j.x = fXYM + fZSin;
+    self.j.y = fY2 * fOneMinusCos + fCos;
+    self.j.z = fYZM - fXSin;
+    self.k.x = fXZM - fYSin;
+    self.k.y = fYZM + fXSin;
+    self.k.z = fZ2 * fOneMinusCos + fCos;
 }
 
 static Fvector GetColumn(const Fmatrix& self, int index)
 {
-    return {self.m[0][index], self.m[1][index], self.m[2][index]};
+    return {self[0][index], self[1][index], self[2][index]};
 }
 
 static Fmatrix RotationForAngles(const float* afAngle)
@@ -87,9 +87,9 @@ static Reach ReachAlong(const Fmatrix& rot, const BoxPoints& points)
     __m128 min[3], max[3];
     for (int axis = 0; axis < 3; ++axis)
     {
-        const __m128 x = _mm_set1_ps(rot.m[0][axis]);
-        const __m128 y = _mm_set1_ps(rot.m[1][axis]);
-        const __m128 z = _mm_set1_ps(rot.m[2][axis]);
+        const __m128 x = _mm_set1_ps(rot[0][axis]);
+        const __m128 y = _mm_set1_ps(rot[1][axis]);
+        const __m128 z = _mm_set1_ps(rot[2][axis]);
         min[axis] = _mm_set1_ps(flt_max);
         max[axis] = _mm_set1_ps(-flt_max);
         for (const BoxPoints::Four& four : points.fours)

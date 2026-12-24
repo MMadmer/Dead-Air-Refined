@@ -7,21 +7,10 @@
 struct Fbox3
 {
 public:
-    union
-    {
-        struct
-        {
-            Fvector3 vMin;
-            Fvector3 vMax;
-        };
-        struct
-        {
-            float x1, y1, z1;
-            float x2, y2, z2;
-        };
-    };
+    Fvector3 vMin;
+    Fvector3 vMax;
 
-    bool is_valid() const noexcept { return (x2 >= x1) && (y2 >= y1) && (z2 >= z1); }
+    bool is_valid() const noexcept { return (vMax.x >= vMin.x) && (vMax.y >= vMin.y) && (vMax.z >= vMin.z); }
     const float* data() const noexcept { return &vMin.x; }
 
     auto& set(const Fvector3& _min, const Fvector3& _max)
@@ -131,7 +120,7 @@ public:
 
     ICF bool contains(float x, float y, float z) const
     {
-        return (x >= x1) && (x <= x2) && (y >= y1) && (y <= y2) && (z >= z1) && (z <= z2);
+        return (x >= vMin.x) && (x <= vMax.x) && (y >= vMin.y) && (y <= vMax.y) && (z >= vMin.z) && (z <= vMax.z);
     }
 
     ICF bool contains(const Fvector3& p) const { return contains(p.x, p.y, p.z); }
@@ -169,14 +158,14 @@ public:
     // The box around B moved by m: its least corner moved, and each edge added to the side it points to.
     ICF auto& xform(const Fbox3& B, const Fmatrix& m)
     {
-        const __m128 rows[3] = { _mm_loadu_ps(&m._11), _mm_loadu_ps(&m._21), _mm_loadu_ps(&m._31) };
+        const __m128 rows[3] = { _mm_loadu_ps(&m.i.x), _mm_loadu_ps(&m.j.x), _mm_loadu_ps(&m.k.x) };
         const float least[3] = { B.vMin.x, B.vMin.y, B.vMin.z };
         const float edge[3] = { B.vMax.x - B.vMin.x, B.vMax.y - B.vMin.y, B.vMax.z - B.vMin.z };
 
         __m128 low = _mm_mul_ps(rows[0], _mm_set1_ps(least[0]));
         low = _mm_add_ps(low, _mm_mul_ps(rows[1], _mm_set1_ps(least[1])));
         low = _mm_add_ps(low, _mm_mul_ps(rows[2], _mm_set1_ps(least[2])));
-        low = _mm_add_ps(low, _mm_loadu_ps(&m._41));
+        low = _mm_add_ps(low, _mm_loadu_ps(&m.c.x));
         __m128 high = low;
         for (int axis = 0; axis < 3; ++axis)
         {

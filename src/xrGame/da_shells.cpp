@@ -256,7 +256,7 @@ void load()
         for (const auto& [key, value] : ini.r_section("shells_eject").Data)
         {
             Fvector v{};
-            sscanf_s(value.c_str(), "%f,%f,%f", &v.x, &v.y, &v.z);
+            scan(value.c_str(), v.x, ',', v.y, ',', v.z);
             cfg.eject_by_weapon.emplace_back(key, v);
         }
         std::sort(cfg.eject_by_weapon.begin(), cfg.eject_by_weapon.end(),

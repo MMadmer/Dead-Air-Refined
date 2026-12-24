@@ -46,7 +46,7 @@
 #endif
 
 #ifdef DEBUG
-#define NODEFAULT FATAL("nodefault reached")
+#define NODEFAULT do { FATAL("nodefault reached"); XR_ASSUME(0); } while (false)
 
 #define R_ASSERT1_CURE(expr, cure)\
     do\

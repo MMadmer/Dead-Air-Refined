@@ -160,7 +160,7 @@ struct Cart
             desc.radius = radius;
             desc.width = 0.2f;
             desc.rise = 0.2f;
-            desc.inertia = Mass::of(tyre, wheel_mass).inertia.m[0][0];
+            desc.inertia = Mass::of(tyre, wheel_mass).inertia.i.x;
             desc.material = mCarWheel;
             desc.track = tracks ? u16(1 + i % 2) : u16(0);
             desc.spring = {stiffness, 5000.f};
@@ -188,9 +188,9 @@ Ground wide_field(u16 material = mConcrete)
 TEST(solver, mass_of_forms)
 {
     const Mass box = Mass::of(box_part(vec(0.5f, 1.f, 0.25f), mWoodBox), 12.f);
-    CHECK_NEAR(box.inertia.m[0][0], 12.f / 3.f * (1.f + 0.0625f), 1e-3f);
-    CHECK_NEAR(box.inertia.m[1][1], 12.f / 3.f * (0.25f + 0.0625f), 1e-3f);
-    CHECK_NEAR(box.inertia.m[2][2], 12.f / 3.f * (0.25f + 1.f), 1e-3f);
+    CHECK_NEAR(box.inertia.i.x, 12.f / 3.f * (1.f + 0.0625f), 1e-3f);
+    CHECK_NEAR(box.inertia.j.y, 12.f / 3.f * (0.25f + 0.0625f), 1e-3f);
+    CHECK_NEAR(box.inertia.k.z, 12.f / 3.f * (0.25f + 1.f), 1e-3f);
 
     // The same box in two unequal pieces.
     const std::array pieces{box_part(vec(0.5f, 0.25f, 0.25f), mWoodBox, vec(3.f, -0.75f, 1.f)),
@@ -200,7 +200,7 @@ TEST(solver, mass_of_forms)
     CHECK_NEAR(glued.center.distance_to(vec(3.f, 0.f, 1.f)), 0.f, 1e-4f);
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column)
-            CHECK_NEAR(glued.inertia.m[row][column], box.inertia.m[row][column], 1e-3f, "%d %d", row, column);
+            CHECK_NEAR(glued.inertia[row][column], box.inertia[row][column], 1e-3f, "%d %d", row, column);
 
     Mass left = glued;
     left.take(Mass::of(pieces[0], 3.f));
@@ -208,18 +208,18 @@ TEST(solver, mass_of_forms)
     CHECK_NEAR(left.amount, 9.f, 1e-4f);
     CHECK_NEAR(left.center.distance_to(upper.center), 0.f, 1e-3f);
     for (int axis = 0; axis < 3; ++axis)
-        CHECK_NEAR(left.inertia.m[axis][axis], upper.inertia.m[axis][axis], 1e-2f, "%d", axis);
+        CHECK_NEAR(left.inertia[axis][axis], upper.inertia[axis][axis], 1e-2f, "%d", axis);
 
     const Mass drum = Mass::of(drum_part(0.3f, 0.8f, mBarrel), 40.f);
-    CHECK_NEAR(drum.inertia.m[1][1], 0.5f * 40.f * 0.09f, 1e-3f);
-    CHECK_NEAR(drum.inertia.m[0][0], 40.f / 12.f * (3.f * 0.09f + 0.64f), 1e-3f);
-    CHECK_NEAR(drum.inertia.m[2][2], drum.inertia.m[0][0], 1e-4f);
+    CHECK_NEAR(drum.inertia.j.y, 0.5f * 40.f * 0.09f, 1e-3f);
+    CHECK_NEAR(drum.inertia.i.x, 40.f / 12.f * (3.f * 0.09f + 0.64f), 1e-3f);
+    CHECK_NEAR(drum.inertia.k.z, drum.inertia.i.x, 1e-4f);
 
     // About a center that is named: farther from it along x and y, no farther along z.
     const Mass eccentric = glued.about(vec(2.f, 0.5f, 1.f));
-    CHECK_NEAR(eccentric.inertia.m[0][0], box.inertia.m[0][0] + 12.f * 0.25f, 1e-2f);
-    CHECK_NEAR(eccentric.inertia.m[2][2], box.inertia.m[2][2] + 12.f * 1.25f, 1e-2f);
-    CHECK_NEAR(eccentric.inertia.m[0][1], 12.f * 0.5f, 1e-2f);
+    CHECK_NEAR(eccentric.inertia.i.x, box.inertia.i.x + 12.f * 0.25f, 1e-2f);
+    CHECK_NEAR(eccentric.inertia.k.z, box.inertia.k.z + 12.f * 1.25f, 1e-2f);
+    CHECK_NEAR(eccentric.inertia.i.y, 12.f * 0.5f, 1e-2f);
     const Fvector spun = vec(1.f, -2.f, 3.f);
     CHECK_NEAR(eccentric.turned_by(eccentric.torque_for(spun)).distance_to(spun), 0.f, 1e-3f);
 }
@@ -631,7 +631,7 @@ TEST(solver, tells_what_met)
     {
         CHECK(touch.first.body == faller && touch.second.body == BodyId::none && touch.held);
         CHECK(touch.first.bone == 5 && touch.first.material == mWoodBox && touch.second.material == mConcrete);
-        CHECK(touch.triangle < ground.tris.size() && ground.tris[touch.triangle].material == mConcrete);
+        CHECK(touch.triangle < ground.tris.size() && ground.tris[touch.triangle].face.material == mConcrete);
         CHECK_NEAR(touch.normal.y, 1.f, 1e-3f);
         CHECK_NEAR(touch.point.y, 0.f, 0.03f);
         CHECK_NEAR(touch.energy, 10.f * speed * speed, 1.f);

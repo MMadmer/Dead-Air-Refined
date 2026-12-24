@@ -109,13 +109,13 @@ bool CUIItemInfo::InitItemInfo(cpcstr xml_name)
     if (uiXml.NavigateToNode("main_frame", 0))
     {
         Frect wnd_rect;
-        wnd_rect.x1 = uiXml.ReadAttribFlt("main_frame", 0, "x", 0);
-        wnd_rect.y1 = uiXml.ReadAttribFlt("main_frame", 0, "y", 0);
+        wnd_rect.lt.x = uiXml.ReadAttribFlt("main_frame", 0, "x", 0);
+        wnd_rect.lt.y = uiXml.ReadAttribFlt("main_frame", 0, "y", 0);
 
-        wnd_rect.x2 = uiXml.ReadAttribFlt("main_frame", 0, "width", 0);
-        wnd_rect.y2 = uiXml.ReadAttribFlt("main_frame", 0, "height", 0);
-        wnd_rect.x2 += wnd_rect.x1;
-        wnd_rect.y2 += wnd_rect.y1;
+        wnd_rect.rb.x = uiXml.ReadAttribFlt("main_frame", 0, "width", 0);
+        wnd_rect.rb.y = uiXml.ReadAttribFlt("main_frame", 0, "height", 0);
+        wnd_rect.rb.x += wnd_rect.lt.x;
+        wnd_rect.rb.y += wnd_rect.lt.y;
         inherited::SetWndRect(wnd_rect);
 
         delay = uiXml.ReadAttribInt("main_frame", 0, "delay", 500);
@@ -372,8 +372,8 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
 
         Irect item_grid_rect = pInvItem->GetInvGridRect();
         Frect texture_rect;
-        texture_rect.lt.set(item_grid_rect.x1 * INV_GRID_WIDTH, item_grid_rect.y1 * INV_GRID_HEIGHT);
-        texture_rect.rb.set(item_grid_rect.x2 * INV_GRID_WIDTH, item_grid_rect.y2 * INV_GRID_HEIGHT);
+        texture_rect.lt.set(item_grid_rect.lt.x * INV_GRID_WIDTH, item_grid_rect.lt.y * INV_GRID_HEIGHT);
+        texture_rect.rb.set(item_grid_rect.rb.x * INV_GRID_WIDTH, item_grid_rect.rb.y * INV_GRID_HEIGHT);
         texture_rect.rb.add(texture_rect.lt);
         UIItemImage->GetUIStaticItem().SetTextureRect(texture_rect);
         UIItemImage->TextureOn();
@@ -381,8 +381,8 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
 
         Fvector2 v_r =
         {
-            item_grid_rect.x2 * (soc_style ? INV_GRID_WIDTH : INV_GRID_WIDTH2),
-            item_grid_rect.y2 * (soc_style ? INV_GRID_HEIGHT : INV_GRID_HEIGHT2)
+            item_grid_rect.rb.x * (soc_style ? INV_GRID_WIDTH : INV_GRID_WIDTH2),
+            item_grid_rect.rb.y * (soc_style ? INV_GRID_HEIGHT : INV_GRID_HEIGHT2)
         };
         v_r.x *= UI().get_current_kx();
 

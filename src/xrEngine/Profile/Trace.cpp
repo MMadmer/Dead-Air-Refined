@@ -6,6 +6,7 @@
 #include "Timeline.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Platform/System.h"
 
 #include <algorithm>
 #include <ctime>
@@ -64,8 +65,8 @@ void save(Capture&& capture)
     if (capture.frames.empty())
         return;
     string64 name;
-    const time_t now = time(nullptr);
-    std::strftime(name, sizeof(name), "trace_%Y%m%d_%H%M%S.json", std::localtime(&now));
+    const std::tm now = Platform::local_time(time(nullptr));
+    std::strftime(name, sizeof(name), "trace_%Y%m%d_%H%M%S.json", &now);
     string_path path;
     FS.update_path(path, "$logs$", name);
 

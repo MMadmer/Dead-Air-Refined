@@ -192,7 +192,7 @@ void set_sound_environments(ISoundScene* scene, IReader* level, const xr_vector<
 
 bool is_liquid(const CDB::TRI& tri)
 {
-    const SGameMtl* mtl = GMLib.GetMaterialByIdx(u16(tri.material));
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(u16(tri.face.material));
     return mtl && mtl->Flags.test(SGameMtl::flLiquid);
 }
 
@@ -677,7 +677,7 @@ void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, e
         {
             if (!space.RayPick(from, dir, range, collide::rqtStatic, rq, nullptr))
                 return false;
-            const SGameMtl* m = GMLib.GetMaterialByIdx(u16(space.GetStaticTris()[rq.element].material));
+            const SGameMtl* m = GMLib.GetMaterialByIdx(u16(space.GetStaticTris()[rq.element].face.material));
             if (m && !m->Flags.test(SGameMtl::flPassable))
                 return true;
             from.mad(dir, rq.range + 0.02f);
@@ -1092,9 +1092,9 @@ public:
         if (number >= words.size() || words[number] != unknown)
             return;
         CDB::TRI word{};
-        word.material = index;
-        word.suppress_shadows = material.Flags.is(SGameMtl::flSuppressShadows);
-        word.suppress_wm = material.Flags.is(SGameMtl::flSuppressWallmarks);
+        word.face.material = index;
+        word.face.suppress_shadows = material.Flags.is(SGameMtl::flSuppressShadows);
+        word.face.suppress_wm = material.Flags.is(SGameMtl::flSuppressWallmarks);
         words[number] = word.dummy;
     }
 
@@ -1102,12 +1102,12 @@ public:
     {
         for (CDB::TRI& tri : std::span{tris, count})
         {
-            const u32 word = words[tri.material];
+            const u32 word = words[tri.face.material];
             if (word == unknown)
-                xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", tri.material);
-            const u32 sector = tri.sector;
+                xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", tri.face.material);
+            const u32 sector = tri.face.sector;
             tri.dummy = word;
-            tri.sector = sector;
+            tri.face.sector = sector;
         }
     }
 };

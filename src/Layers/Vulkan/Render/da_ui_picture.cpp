@@ -69,8 +69,8 @@ void da_ui_picture_frame()
 bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& draw, xr_vector<u32>& rgba)
 {
     const u32 w = Device.dwWidth, h = Device.dwHeight;
-    const int left = std::max(rect.left, 0), top = std::max(rect.top, 0);
-    const int right = std::min(rect.right, int(w)), bottom = std::min(rect.bottom, int(h));
+    const int left = std::max(rect.lt.x, 0), top = std::max(rect.lt.y, 0);
+    const int right = std::min(rect.rb.x, int(w)), bottom = std::min(rect.rb.y, int(h));
     if (right <= left || bottom <= top)
         return false;
     const u32 pw = u32(right - left), ph = u32(bottom - top);

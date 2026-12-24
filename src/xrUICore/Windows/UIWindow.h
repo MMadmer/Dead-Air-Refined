@@ -294,7 +294,7 @@ public:
     {
         Frect abs;
         GetAbsoluteRect(abs);
-        p.set(abs.x1, abs.y1);
+        p.set(abs.lt.x, abs.lt.y);
     }
 
     [[nodiscard]]
@@ -304,7 +304,7 @@ public:
         GetAbsoluteRect(abs);
         auto size = GetWndSize();
         size.div(2.0f);
-        return { abs.x1 + size.x, abs.y1 + size.y };
+        return { abs.lt.x + size.x, abs.lt.y + size.y };
     }
 
     // прорисовка окна

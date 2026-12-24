@@ -206,10 +206,10 @@ class cl_fog_plane : public R_view_setup
     {
         Fvector4 plane;
         const Fmatrix& M = cmd_list.xforms.m_vp;
-        plane.x = -(M._14 + M._13);
-        plane.y = -(M._24 + M._23);
-        plane.z = -(M._34 + M._33);
-        plane.w = -(M._44 + M._43);
+        plane.x = -(M._14_ + M.i.z);
+        plane.y = -(M._24_ + M.j.z);
+        plane.z = -(M._34_ + M.k.z);
+        plane.w = -(M._44_ + M.c.z);
         const float denom = -1.0f / _sqrt(_sqr(plane.x) + _sqr(plane.y) + _sqr(plane.z));
         plane.mul(denom);
 
@@ -598,7 +598,7 @@ static class cl_da_depth_project : public R_frame_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         const Fmatrix& project = Device.mProject;
-        cmd_list.set_c(C, -1.f / project._43, (1.f - project._33) / project._43, 0.f, 0.f);
+        cmd_list.set_c(C, -1.f / project.c.z, (1.f - project.k.z) / project.c.z, 0.f, 0.f);
     }
 } binder_da_depth_project;
 

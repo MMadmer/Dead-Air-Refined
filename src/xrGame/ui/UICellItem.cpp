@@ -231,10 +231,10 @@ CUIDragItem* CUICellItem::CreateDragItem()
 
         Fvector2 cp = GetUICursor().GetCursorPosition();
 
-        r.x1 = (cp.x - t2 / 2.0f);
-        r.y1 = (cp.y - t1 / 2.0f);
-        r.x2 = r.x1 + t2;
-        r.y2 = r.y1 + t1;
+        r.lt.x = (cp.x - t2 / 2.0f);
+        r.lt.y = (cp.y - t1 / 2.0f);
+        r.rb.x = r.lt.x + t2;
+        r.rb.y = r.lt.y + t1;
     }
     tmp->Init(GetShader(), r, GetUIStaticItem().GetTextureRect());
     return tmp;

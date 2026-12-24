@@ -156,10 +156,10 @@ OcclusionBuffer::Side OcclusionBuffer::place(
     {
         const Fvector& p = mesh.m_points[source.corner[i]];
         const Fmatrix& m = to_screen;
-        corners[i] = {double(p.x) * m._11 + double(p.y) * m._21 + double(p.z) * m._31 + m._41,
-            double(p.x) * m._12 + double(p.y) * m._22 + double(p.z) * m._32 + m._42,
-            double(p.x) * m._13 + double(p.y) * m._23 + double(p.z) * m._33 + m._43,
-            double(p.x) * m._14 + double(p.y) * m._24 + double(p.z) * m._34 + m._44};
+        corners[i] = {double(p.x) * m.i.x + double(p.y) * m.j.x + double(p.z) * m.k.x + m.c.x,
+            double(p.x) * m.i.y + double(p.y) * m.j.y + double(p.z) * m.k.y + m.c.y,
+            double(p.x) * m.i.z + double(p.y) * m.j.z + double(p.z) * m.k.z + m.c.z,
+            double(p.x) * m._14_ + double(p.y) * m._24_ + double(p.z) * m._34_ + m._44_};
     }
 
     // What the near plane leaves, every corner with the edge that begins there.

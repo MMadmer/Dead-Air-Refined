@@ -8,6 +8,7 @@
 #include "xrCore/XML/XMLDocument.hpp"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_names.h"
+#include "xrCore/Text/PathParts.h"
 
 // The engine's own string file, under the name it has now and the one it had as OpenXRay.
 constexpr pcstr ENGINE_XML[] = { "grizzly.xml", "openxray.xml" };
@@ -189,10 +190,8 @@ void CStringTable::Init()
         files.reserve(fset.size());
         for (const FS_File& file : fset)
         {
-            string_path name, extension;
-            _splitpath(file.name.c_str(), nullptr, nullptr, name, extension);
-            xr_strcat(name, extension);
-            files.push_back({ name, {} });
+            const PathParts path(file.name);
+            files.push_back({ xr_string(path.name).append(path.extension), {} });
         }
 
         // The engine's own strings are defaults: every file of the game folds in after them and

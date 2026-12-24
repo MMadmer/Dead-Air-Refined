@@ -59,7 +59,7 @@ using GameObjectSides = CollidableOf<RenderableOf<ScheduledOf<SpatialOf<FactoryO
 class CGameObject : public GameObjectSides
 {
     // Some property variables
-    GameObjectProperties Props;
+    GameObjectProperties Props{};
     shared_str NameObject;
     shared_str NameSection;
     shared_str NameVisual;

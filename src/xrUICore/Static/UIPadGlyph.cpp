@@ -188,6 +188,6 @@ bool DrawInPlaceOf(CUIWindow& label, int key)
     constexpr float size = 19.f;
     Frect rect;
     label.GetAbsoluteRect(rect);
-    return Draw(key, { rect.x1 + size * 0.5f * UI().get_current_kx(), (rect.y1 + rect.y2) * 0.5f }, size);
+    return Draw(key, { rect.lt.x + size * 0.5f * UI().get_current_kx(), (rect.lt.y + rect.rb.y) * 0.5f }, size);
 }
 } // namespace UIPadGlyph

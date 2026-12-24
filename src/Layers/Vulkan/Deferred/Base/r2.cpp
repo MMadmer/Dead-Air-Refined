@@ -1012,7 +1012,7 @@ IRender_Light* CRender::light_create() { return Lights.Create(); }
 void CRender::add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");
-    if (T->suppress_wm)
+    if (T->face.suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
     da_decals_add(S, *T, verts, P, s);

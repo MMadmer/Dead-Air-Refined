@@ -35,7 +35,7 @@ bool CUIListWnd::AddItem(Element* pItem, int insertBeforeIdx)
 {
     AttachChild(pItem);
 
-    pItem->InitListItem(Fvector2().set(pItem->GetWndRect().left,
+    pItem->InitListItem(Fvector2().set(pItem->GetWndRect().lt.x,
                                        m_bVertFlip
                                            ? GetHeight() - GetItemsCount() * m_iItemHeight - m_iItemHeight
                                            : GetItemsCount() * m_iItemHeight),

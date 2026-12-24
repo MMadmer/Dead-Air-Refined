@@ -117,7 +117,7 @@ protected:
     [[nodiscard]] ICF RAY_HIT met(u32 number, float r) const
     {
         const TRI& T = tris[number];
-        return {{verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]}, number, T.material, r};
+        return {{verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]}, number, T.face.material, r};
     }
 
     // The closest branch first: the boxes behind a hit are never opened.
@@ -293,7 +293,7 @@ public:
             const TRI& T = tris[number];
             float u, v, r;
             if (!hits(T.verts, u, v, r) || r <= 0 || r > range || (best != Node::none && r == range && number > best) ||
-                (takes && !takes(context, T.material)))
+                (takes && !takes(context, T.face.material)))
                 return;
             best = number;
             range = r;
@@ -349,7 +349,7 @@ RAY_HIT met_of(const vox_hit& h)
 {
     TRI face;
     face.dummy = h.dummy;
-    RAY_HIT hit{{}, h.id, face.material, h.range};
+    RAY_HIT hit{{}, h.id, face.face.material, h.range};
     for (int corner = 0; corner < 3; ++corner)
         hit.verts[corner].set(h.v[corner][0], h.v[corner][1], h.v[corner][2]);
     return hit;

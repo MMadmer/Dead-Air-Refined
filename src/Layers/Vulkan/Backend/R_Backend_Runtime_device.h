@@ -394,8 +394,8 @@ IC void CBackend::set_Scissor(const Irect* R)
         // pass left its draw without the test.
         StateManager.EnableScissoring();
         if (scissor_valid && scissor_enabled &&
-            scissor_cache.left == R->left && scissor_cache.top == R->top &&
-            scissor_cache.right == R->right && scissor_cache.bottom == R->bottom)
+            scissor_cache.lt.x == R->lt.x && scissor_cache.lt.y == R->lt.y &&
+            scissor_cache.rb.x == R->rb.x && scissor_cache.rb.y == R->rb.y)
         {
             return;
         }

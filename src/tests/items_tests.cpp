@@ -91,9 +91,9 @@ TEST(items, a_section_is_read_as_it_is_written)
 
     const Frect rect = def.icon.texture_rect();
     CHECK(def.icon.texture == "ui\\ui_bottles");
-    CHECK(rect.x1 == 150.f && rect.y1 == 200.f && rect.x2 == 200.f && rect.y2 == 300.f);
+    CHECK(rect.lt.x == 150.f && rect.lt.y == 200.f && rect.rb.x == 200.f && rect.rb.y == 300.f);
     CHECK(def.addon_icon.x == 9.f && def.addon_icon.y == 4.f && def.addon_icon.height == 2.f);
-    CHECK(def.kill_message.x2 == 32.f && def.upgrade_icon.x1 == 7);
+    CHECK(def.kill_message.rb.x == 32.f && def.upgrade_icon.lt.x == 7);
 
     const ItemDef shouted(settings.ini, "VODKA");
     CHECK(shouted.cost == 120 && shouted.quest_item, "a section is one whatever the case of its name");
@@ -168,7 +168,7 @@ TEST(items, the_catalog_says_the_same_defaults)
         {"kill_msg_x", "0"},
         {"upgr_icon_width", "0"},
     };
-    CHECK(def.control_inertion == 1.f && def.condition_drain == 0.f && def.kill_message.x1 == 0.f && !def.upgrade_icon.x2);
+    CHECK(def.control_inertion == 1.f && def.condition_drain == 0.f && def.kill_message.lt.x == 0.f && !def.upgrade_icon.rb.x);
     for (const auto& [key, value] : defaults)
     {
         const std::string section = std::string("item.") + key;

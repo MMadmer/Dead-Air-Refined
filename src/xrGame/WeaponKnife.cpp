@@ -417,8 +417,8 @@ void CWeaponKnife::fill_shots_list(
         case SBoneShape::stBox:
         {
             Fobb tmp_obb;
-            tmp_obb.xform_set(shape.b_frame);
-            tmp_obb.m_halfsize = shape.b_hsize;
+            tmp_obb.xform_set(shape.box.frame);
+            tmp_obb.m_halfsize = shape.box.half;
 #ifdef DEBUG
             m_dbg_data.m_target_boxes.push_back(tmp_obb);
 #endif

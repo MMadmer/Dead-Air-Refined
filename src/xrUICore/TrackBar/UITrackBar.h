@@ -33,8 +33,8 @@ public:
     void SetBoundReady(bool b_ready) { m_b_bound_already_set = b_ready; };
     bool GetCheck();
     void SetCheck(bool b);
-    int GetIValue() { return m_i_val; }
-    float GetFValue() { return m_f_val; }
+    int GetIValue() { return m_i.val; }
+    float GetFValue() { return m_f.val; }
     void SetOptIBounds(int imin, int imax);
     void SetOptFBounds(float fmin, float fmax);
 
@@ -56,23 +56,14 @@ protected:
     bool m_b_mouse_capturer;
     bool m_b_bound_already_set;
 
+    template <typename T>
+    struct Values
+    {
+        T val, max, min, step, opt_backup_value;
+    };
     union
     {
-        struct
-        {
-            float m_f_val;
-            float m_f_max;
-            float m_f_min;
-            float m_f_step;
-            float m_f_opt_backup_value;
-        };
-        struct
-        {
-            int m_i_val;
-            int m_i_max;
-            int m_i_min;
-            int m_i_step;
-            int m_i_opt_backup_value;
-        };
+        Values<float> m_f;
+        Values<int> m_i;
     };
 };

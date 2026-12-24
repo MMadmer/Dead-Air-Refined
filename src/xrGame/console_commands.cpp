@@ -392,7 +392,7 @@ public:
         else
         {
             int id1 = -1, id2 = -1;
-            sscanf(args, "%d %d", &id1, &id2);
+            scan(args, id1, id2);
             if ((-1 != id1) && (-1 != id2))
                 if (_max(id1, id2) > (int)ai().game_graph().header().vertex_count() - 1)
                     Msg("! there are only %d vertexes!", ai().game_graph().header().vertex_count());
@@ -415,7 +415,7 @@ public:
     void Execute(LPCSTR args) override
     {
         float id1 = 0.0f;
-        sscanf(args, "%f", &id1);
+        scan(args, id1);
         if (id1 < EPS_L)
             Msg("Invalid time factor! (%.4f)", id1);
         else if (g_pGameLevel)
@@ -464,7 +464,7 @@ public:
         if (ai().get_alife())
         {
             float id1 = 0.0f;
-            sscanf(args, "%f", &id1);
+            scan(args, id1);
             if (id1 < 2.0f)
                 Msg("Invalid online distance! (%.4f)", id1);
             else
@@ -484,7 +484,7 @@ public:
         if (ai().get_alife())
         {
             int id1 = 0;
-            sscanf(args, "%d", &id1);
+            scan(args, id1);
             if (id1 < 1)
                 Msg("Invalid process time! (%d)", id1);
             else
@@ -504,7 +504,7 @@ public:
         if (ai().get_alife())
         {
             int id1 = 0;
-            sscanf(args, "%d", &id1);
+            scan(args, id1);
             Level().Server->GetGameState()->alife().objects_per_update(id1);
         }
         else
@@ -521,7 +521,7 @@ public:
         if (ai().get_alife())
         {
             float id1 = 0;
-            sscanf(args, "%f", &id1);
+            scan(args, id1);
             clamp(id1, .1f, 1.f);
             Level().Server->GetGameState()->alife().set_switch_factor(id1);
         }
@@ -935,7 +935,7 @@ public:
             return;
         int n = 1;
         float spread = 0.f;
-        sscanf(args, "%d %f", &n, &spread);
+        scan(args, n, spread);
         const Fvector& eye = Device.vCameraPosition;
         u32 hits = 0, marks = 0;
         for (int i = 0; i < clampr(n, 1, 64); ++i)
@@ -986,7 +986,7 @@ public:
     void Execute(LPCSTR args) override
     {
         float melt = -1.f;
-        sscanf(args, "%f", &melt);
+        scan(args, melt);
         for (CZoneCampfire* fire : CZoneCampfire::all())
         {
             if (melt >= 0.f)
@@ -1011,7 +1011,7 @@ public:
             return;
         float radius = 40.f;
         string32 mode{};
-        sscanf(args, "%f %31s", &radius, mode);
+        scan(args, radius, mode);
         // `pits`: where the AI walks a metre under the ground (a cellar's stairs)
         const bool pits = 0 == xr_strcmp(mode, "pits");
         const Fvector& p = a->Position();
@@ -1260,7 +1260,7 @@ public:
     {
         string64 surface = "";
         string256 what = "";
-        sscanf(args, "%63s %255s", surface, what);
+        scan(args, surface, what);
         if (!what[0] || !XmsScreens::Force(surface, what))
             Msg("! xms_screens_force <loading|menu|pause> <game|<module id>.<screen id>|off>");
     }
@@ -1296,7 +1296,7 @@ public:
     {
         string256 verb = "", a = "", b = "";
         if (args && args[0])
-            sscanf(args, "%255s %255s %255s", verb, a, b);
+            scan(args, verb, a, b);
         if (!verb[0])
         {
             xr_string text;
@@ -1858,8 +1858,8 @@ public:
         u32 value1;
         u32 value2;
 
-        sscanf(param1, "%u", &value1);
-        sscanf(param2, "%u", &value2);
+        scan(param1, value1);
+        scan(param2, value2);
 
         if ((value1 > 0) && (value2 > 0))
         {
@@ -1894,7 +1894,7 @@ public:
 
         u32 value2;
 
-        sscanf(param2, "%u", &value2);
+        scan(param2, value2);
         monster->set_show_debug_info(u8(value2));
     }
 };
@@ -2209,7 +2209,7 @@ struct CCC_StartTimeSingle : public IConsole_Command
     void Execute(LPCSTR args) override
     {
         u32 year = 1, month = 1, day = 1, hours = 0, mins = 0, secs = 0, milisecs = 0;
-        sscanf(args, "%d.%d.%d %d:%d:%d.%d", &year, &month, &day, &hours, &mins, &secs, &milisecs);
+        scan(args, year, '.', month, '.', day, hours, ':', mins, ':', secs, '.', milisecs);
         year = _max(year, 1);
         month = _max(month, 1);
         day = _max(day, 1);
@@ -2433,7 +2433,7 @@ public:
             return;
         }
         int d = 0;
-        sscanf(args, "%d", &d);
+        scan(args, d);
         if (gameUi->GetActorMenu().DropAllItemsFromRuck(d == 1))
         {
             Msg("- All items from ruck of Actor is dropping now.");
@@ -2529,7 +2529,7 @@ public:
         {
             char name[1024];
             float f;
-            sscanf(arguments, "%s %f", name, &f);
+            scan(arguments, name, f);
             ai_dbg::set_var(name, f);
         }
     }
@@ -2790,7 +2790,7 @@ public:
     {
         float speed{};
         float duration{-1.f};
-        const int parsed = sscanf(args, "%f %f", &speed, &duration);
+        const int parsed = scan(args, speed, duration);
         if (parsed < 1 || (parsed > 1 && duration < 0.f && !fsimilar(duration, -1.f)))
         {
             Msg("! Usage: %s <degrees_per_second> [duration_seconds], duration -1 means continuous", cName);
@@ -2829,7 +2829,7 @@ public:
         float pitch = 0.5f;
         float wade = 0.12f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f %f", &pitch, &wade);
+            scan(args, pitch, wade);
         pitch = clampr(pitch, -1.5f, 1.5f);
         wade = clampr(wade, 0.02f, 3.f);
 
@@ -2926,14 +2926,14 @@ public:
         int go = 0;
         Fvector from = actor->Position();
         if (args && xr_strlen(args))
-            sscanf(args, "%f %d %f %f %f", &radius, &go, &pitch, &from.x, &from.z);
+            scan(args, radius, go, pitch, from.x, from.z);
 
         CObjectSpace& space = g_pGameLevel->ObjectSpace;
         const CDB::TRI* tris = space.GetStaticTris();
         const Fvector* verts = space.GetStaticVerts();
         const size_t mtl_count = GMLib.CountMaterial();
         const auto solid = [&](const CDB::TRI& t) {
-            const SGameMtl* m = t.material < mtl_count ? GMLib.GetMaterialByIdx(u16(t.material)) : nullptr;
+            const SGameMtl* m = t.face.material < mtl_count ? GMLib.GetMaterialByIdx(u16(t.face.material)) : nullptr;
             return !m || !(m->Flags.test(SGameMtl::flLiquid) || m->Flags.test(SGameMtl::flPassable));
         };
 
@@ -3065,7 +3065,7 @@ public:
             int(water.body.w));
         for (int i = 0; i < int(water.body.w); ++i)
         {
-            const float* row = &water.wave[i / 4].m[i % 4][0];
+            const float* row = &water.wave[i / 4][i % 4][0];
             Msg("* [qa]   wave %d: heading %.0f deg, %.3f m long, amp %.4f m, slope %.4f", i,
                 rad2deg(row[0]), PI_MUL_2 / _max(row[1], EPS_S), row[2], row[1] * row[2]);
         }
@@ -3079,8 +3079,8 @@ public:
         }
         for (u32 i = 0; i < water.wakes; ++i)
         {
-            const float* at = water.wake_pos[i / 4].m[i % 4];
-            const float* by = water.wake_par[i / 4].m[i % 4];
+            const float* at = water.wake_pos[i / 4][i % 4];
+            const float* by = water.wake_par[i / 4][i % 4];
             Msg("* [qa] wake %u: at (%.1f, %.2f, %.1f), r %.2f m, strength %.2f, foot velocity (%.2f, %.2f) m/s", i, at[0],
                 at[1], at[2], at[3], by[0], by[1], by[2]);
         }
@@ -3126,7 +3126,7 @@ public:
         }
         float below = 1.2f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &below);
+            scan(args, below);
 
         const env::WaterMap& map = *env::frame().water.map;
         if (!map.Valid())
@@ -3212,7 +3212,7 @@ public:
             return;
         float delay = 0.f, len = 0.55f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f %f", &delay, &len);
+            scan(args, delay, len);
         GamePersistent().Environment().visor.Wipe(Device.fTimeGlobal, delay, len);
     }
 };
@@ -3230,7 +3230,7 @@ public:
             return;
         float v = -1.f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &v);
+            scan(args, v);
         GamePersistent().Environment().visor.rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
     }
 };
@@ -3249,7 +3249,7 @@ public:
             return;
         int v = -1;
         if (args && xr_strlen(args))
-            sscanf(args, "%d", &v);
+            scan(args, v);
         GamePersistent().Environment().visor.worn = (v < 0) ? -1 : (v ? 1 : 0);
     }
 };
@@ -3266,7 +3266,7 @@ public:
             return;
         float r = 0.f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &r);
+            scan(args, r);
         GamePersistent().Environment().visor.held_drop = clampr(r, 0.f, 40.f);
     }
 };
@@ -3284,7 +3284,7 @@ public:
             return;
         float v = -1.f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &v);
+            scan(args, v);
         GamePersistent().Environment().visor.held_rate = (v < 0.f) ? -1.f : clampr(v, 0.f, 1.f);
         Msg("* [qa] visor wetting rate %s", (v < 0.f) ? "back to the drivers" : "pinned");
     }
@@ -3447,9 +3447,9 @@ public:
     void Execute(pcstr args) override
     {
         float height = 0.f;
-        if (args && 1 == sscanf_s(args, "look %f", &height))
+        if (args && 1 == scan(args, "look", height))
             da_shells::look(height);
-        else if (args && 1 == sscanf_s(args, "goto %f", &height))
+        else if (args && 1 == scan(args, "goto", height))
             da_shells::approach(height);
         // a step forward this frame, as the held key would ask for it
         else if (args && !xr_strcmp(args, "walk"))
@@ -3497,7 +3497,7 @@ public:
     void Execute(pcstr args) override
     {
         string256 sect, alias;
-        if (!g_player_hud || !args || sscanf(args, "%s %s", sect, alias) != 2)
+        if (!g_player_hud || !args || scan(args, sect, alias) != 2)
             return;
         if (!pSettings->section_exist(sect))
         {
@@ -3596,7 +3596,7 @@ public:
             return;
         float height = 40.f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &height);
+            scan(args, height);
 
         Fvector top = Device.vCameraPosition;
         top.y += height;
@@ -3632,16 +3632,16 @@ public:
             e2.sub(verts[tri.verts[2]], verts[tri.verts[0]]);
             p.crossproduct(down, e2);
             const bool front = e1.dotproduct(p) >= EPS;
-            const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.material));
+            const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.face.material));
             Msg("* [qa]   %6.2f m (%6.2f over the eye) %-5s [%s]%s", hit.range, height - hit.range, front ? "front" : "back",
-                name_of(s32(tri.material)), m && m->Flags.test(SGameMtl::flPassable) ? " passable" : "");
+                name_of(s32(tri.face.material)), m && m->Flags.test(SGameMtl::flPassable) ? " passable" : "");
         }
 
         // Map of the columns round the eye, 0.25 m apart, north up: '#' where the rain stops over
         // the eye, '.' where it falls through past it - a hole in the roof as the collision sees it.
-        float half = 0.f;
-        if (args && xr_strlen(args))
-            sscanf(args, "%*f %f", &half);
+        float passed = 0.f, half = 0.f;
+        if (args)
+            scan(args, passed, half);
         const int n = std::clamp(iFloor(half / 0.25f), 0, 40);
         for (int row = n; row >= -n && n; --row)
         {
@@ -3673,7 +3673,7 @@ public:
             return;
         float radius = 40.f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &radius);
+            scan(args, radius);
 
         const Fvector down{0.f, -1.f, 0.f};
         for (u32 i = 0, count = Level().Objects.o_count(); i < count; ++i)
@@ -3732,7 +3732,7 @@ public:
             return;
         float radius = 1.6f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &radius);
+            scan(args, radius);
 
         Fvector p = actor->Position();
         const float surface = env::frame().water.map->SurfaceAt(p);
@@ -3764,7 +3764,7 @@ public:
         }
         float reach = 60.f;
         if (args && xr_strlen(args))
-            sscanf(args, "%f", &reach);
+            scan(args, reach);
 
         const CEnvironment& env = GamePersistent().Environment();
         const Fvector from = actor->Position();

@@ -40,9 +40,9 @@ public:
         m_palettes.push_back({u32(m_rows.size()), u32(bones.size()) * 3, 0, 0});
         for (const Fmatrix& m : bones)
         {
-            m_rows.push_back({m._11, m._21, m._31, m._41});
-            m_rows.push_back({m._12, m._22, m._32, m._42});
-            m_rows.push_back({m._13, m._23, m._33, m._43});
+            m_rows.push_back({m.i.x, m.j.x, m.k.x, m.c.x});
+            m_rows.push_back({m.i.y, m.j.y, m.k.y, m.c.y});
+            m_rows.push_back({m.i.z, m.j.z, m.k.z, m.c.z});
         }
         return index;
     }

@@ -42,8 +42,8 @@ void CUIArtefactPanel::Draw()
 
     Frect rect;
     GetAbsoluteRect(rect);
-    x = rect.left;
-    y = rect.top;
+    x = rect.lt.x;
+    y = rect.lt.y;
 
     float _s = m_cell_size.x/m_cell_size.y;
 
@@ -51,8 +51,8 @@ void CUIArtefactPanel::Draw()
     {
         const Frect& r = m_vRects[i];
         Fvector2 size;
-        size.x = m_fScale*(r.bottom - r.top);
-        size.y = _s*m_fScale*(r.right - r.left);
+        size.x = m_fScale*(r.rb.y - r.lt.y);
+        size.y = _s*m_fScale*(r.rb.x - r.lt.x);
 
         m_StaticItem.SetShader(m_vShaders[i]);
         m_StaticItem.SetTextureRect(r);
