@@ -5687,7 +5687,7 @@ or takes out single rows by name, for a species or for one monster section:
 
 ```ini
 [creature_boar]                           ; every boar; [creature_<species>]
-run_attack     = off                      ; does not charge
+turn_jump.back = off                      ; does not turn round with a leap
 
 [my_howler]:pseudodog_weak
 creature       = my_howler_kind           ; this section alone, over the rows of its species
@@ -5711,7 +5711,8 @@ is what the scripts and the simulation take it for (whether it is a monster at a
 species will do; what it is, how it moves and what it thinks is all in its rows.
 
 `off` takes a row out. A row that cannot be read is named in the log (`! [section] row = ...`) with what is wrong and
-left out; the rest works. A motion the model lacks is passed over where it would be played.
+left out; the rest works. A motion the model lacks is passed over where it would be played, and a move that needs it is
+not made.
 
 **Motions.** A place is what the mutant does (`stand_idle`, `walk_fwd`, `run`, `attack`, `eat`, `sleep`, `die`,
 `threaten`...; the rows of the engine use every one of them).
@@ -5734,7 +5735,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `jump.on_order`, `jump.runs_on`, `jump.led` = `on` | a script may send it where to jump; the speeds of its jump are played as a run; of a pack only the leader jumps |
 | `jump.up_at` = `<metres>` | an enemy that stands higher by so much is jumped at by any of the pack |
 | `turn_jump.<name>` = `<left>[ > <then>], <right>[ > <then>], <degrees>[, stops_at_once][, once]` | turns round with a leap as it runs |
-| `run_attack` = `on` or `unless <key>` | charges and strikes as it runs, by `Run_Attack_Dist` and `Run_Attack_Delay` of the section; not where the section has the key |
+| `run_attack` = `<motion>[, <motion>...]` | charges and strikes as it runs, with any of the motions, by `Run_Attack_Dist` and `Run_Attack_Delay` of the section |
 | `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
 | `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
 

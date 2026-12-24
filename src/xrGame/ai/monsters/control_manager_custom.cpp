@@ -7,7 +7,6 @@
 #include "control_animation_base.h"
 #include "control_movement_base.h"
 #include "control_critical_wound.h"
-#include "creature_moves.h"
 #include "monster_velocity_space.h"
 
 CControlManagerCustom::CControlManagerCustom()
@@ -41,7 +40,7 @@ void CControlManagerCustom::reinit()
 
 void CControlManagerCustom::take(const CreatureMoves& moves, pcstr section)
 {
-    m_moves = &moves;
+    m_moves_of_kind = &moves;
 
     if (!moves.jump.fly.empty())
         add_ability(ControlCom::eControlJump);
@@ -50,9 +49,7 @@ void CControlManagerCustom::take(const CreatureMoves& moves, pcstr section)
     if (!moves.threat.motion.empty())
         add_ability(ControlCom::eControlThreaten);
     // How far and how often it runs at its enemy is the section's to say.
-    const bool held_back =
-        !moves.run_attack_unless.empty() && pSettings->line_exist(section, moves.run_attack_unless.c_str());
-    if (moves.run_attack && !held_back && pSettings->line_exist(section, "Run_Attack_Dist"))
+    if (!moves.run_attacks.empty() && pSettings->line_exist(section, "Run_Attack_Dist"))
         add_ability(ControlCom::eControlRunAttack);
 }
 
@@ -60,7 +57,11 @@ void CControlManagerCustom::load_moves(const shared_str& section)
 {
     const auto word = [](const shared_str& motion) { return motion.empty() ? nullptr : motion.c_str(); };
 
-    const CreatureMoves::Jump& jump = m_moves->jump;
+    IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(m_object->Visual());
+    m_moves = *m_moves_of_kind;
+    m_moves.keep_playable([&](const shared_str& motion) { return model && model->ID_Cycle_Safe(motion).valid(); });
+
+    const CreatureMoves::Jump& jump = m_moves.jump;
     if (m_jump && !jump.fly.empty())
     {
         const auto speeds = [&](const CreatureMoves::Gait& gait, u32 own) {
@@ -74,14 +75,22 @@ void CControlManagerCustom::load_moves(const shared_str& section)
             speeds(jump.land_gait, MonsterMovement::eVelocityParameterJumpGround), 0);
     }
 
-    if (!m_rotation_jump || !smart_cast<IKinematicsAnimated*>(m_object->Visual()))
+    if (m_run_attack)
+    {
+        xr_vector<MotionID> motions;
+        for (const shared_str& motion : m_moves.run_attacks)
+            motions.push_back(model->ID_Cycle_Safe(motion));
+        m_run_attack->take(std::move(motions));
+    }
+
+    if (!m_rotation_jump)
         return;
-    for (const CreatureMoves::TurnJump& turn : m_moves->turn_jumps)
+    for (const CreatureMoves::TurnJump& turn : m_moves.turn_jumps)
     {
         u32 flags = 0;
         if (turn.stops_at_once)
             flags |= SControlRotationJumpData::eStopAtOnce;
-        if (turn.once)
+        if (turn.once || turn.left_then.empty() || turn.right_then.empty())
             flags |= SControlRotationJumpData::eRotateOnce;
         add_rotation_jump_data(
             word(turn.left), word(turn.left_then), word(turn.right), word(turn.right_then), turn.angle, flags);
@@ -559,7 +568,9 @@ void CControlManagerCustom::check_threaten()
     if (!m_object->check_start_conditions(ControlCom::eControlThreaten))
         return;
 
-    const CreatureMoves::Threat& threat = m_moves->threat;
+    const CreatureMoves::Threat& threat = m_moves.threat;
+    if (threat.motion.empty())
+        return;
     if (threat.chance >= 0)
     {
         if (!m_may_threaten)

@@ -232,7 +232,7 @@ TEST(creature_kind, the_moves_of_a_creature_are_rows)
         {"jump.up_at", "1.5"},
         {"jump.led", "on"},
         {"turn_jump.back", "l0 > l1, r0, 180, once"},
-        {"run_attack", "unless is_friendly"},
+        {"run_attack", "charge_0, charge_1"},
         {"threaten", "roar_0, 0.5, 30"},
         {"on.scared", "hold look_around, last"},
         {"on.check_corpse", "once check_corpse"},
@@ -249,7 +249,7 @@ TEST(creature_kind, the_moves_of_a_creature_are_rows)
     CHECK(same(turn.left, "l0") && same(turn.left_then, "l1") && same(turn.right, "r0") && turn.right_then.empty());
     CHECK(turn.angle == deg2rad(180.f) && turn.once && !turn.stops_at_once);
 
-    CHECK(moves.run_attack && same(moves.run_attack_unless, "is_friendly"));
+    CHECK(moves.run_attacks.size() == 2 && same(moves.run_attacks[0], "charge_0") && same(moves.run_attacks[1], "charge_1"));
     CHECK(same(moves.threat.motion, "roar_0") && moves.threat.tells_at == 0.5f && moves.threat.chance == 30);
 
     const CreatureMoves::Reaction& scared = moves.reactions[size_t(CreatureMoves::Event::Scared)];
@@ -265,8 +265,43 @@ TEST(creature_kind, the_moves_of_a_creature_are_rows)
         {"on.scared", "off"},
     };
     CHECK(mistakes(moves, off).empty());
-    CHECK(moves.jump.fly.empty() && moves.turn_jumps.empty() && !moves.run_attack && moves.threat.motion.empty());
+    CHECK(moves.jump.fly.empty() && moves.turn_jumps.empty() && moves.run_attacks.empty() && moves.threat.motion.empty());
     CHECK(moves.reactions[size_t(CreatureMoves::Event::Scared)].motion == eAnimUndefined);
+}
+
+TEST(creature_kind, a_move_whose_motion_the_model_lacks_is_not_made)
+{
+    CreatureMoves whole;
+    const RowText::Row rows[] = {
+        {"jump.prepare", "gather"},
+        {"jump.fly", "fly"},
+        {"jump.land", "land"},
+        {"turn_jump.quarter", "l0 > l1, r0 > r1, 90"},
+        {"turn_jump.back", "l0, r0, 180, once"},
+        {"run_attack", "charge_0, charge_1"},
+        {"threaten", "roar, 0.5"},
+    };
+    CHECK(mistakes(whole, rows).empty());
+
+    const auto without = [&](std::initializer_list<std::string_view> lacking) {
+        CreatureMoves moves = whole;
+        moves.keep_playable(
+            [&](const shared_str& motion) { return std::ranges::find(lacking, motion.c_str()) == lacking.end(); });
+        return moves;
+    };
+
+    const CreatureMoves all = without({});
+    CHECK(same(all.jump.fly, "fly") && all.turn_jumps.size() == 2 && all.run_attacks.size() == 2);
+    CHECK(same(all.threat.motion, "roar"));
+
+    const CreatureMoves some = without({"gather", "r1", "charge_0"});
+    CHECK(same(some.jump.fly, "fly") && some.jump.prepare.empty() && same(some.jump.land, "land"));
+    CHECK(some.turn_jumps.size() == 1 && same(some.turn_jumps[0].name, "back"));
+    CHECK(some.run_attacks.size() == 1 && same(some.run_attacks[0], "charge_1"));
+
+    const CreatureMoves none = without({"fly", "l0", "charge_0", "charge_1", "roar"});
+    CHECK(none.jump.fly.empty() && none.jump.land.empty() && none.turn_jumps.empty());
+    CHECK(none.run_attacks.empty() && none.threat.motion.empty());
 }
 
 TEST(creature_kind, a_creature_moves_by_the_drives_it_names)
@@ -352,7 +387,7 @@ part.fake_death = on
 sense.hearing = off
 
 [creature_boar]
-run_attack = off
+run_attack = charge_0
 
 [test_boar]
 health = 100
@@ -370,11 +405,11 @@ creature = snork
     CHECK(same(hound.moves.jump.fly, "run_jamp_1") && hound.traits.drags_corpses);
 
     const CreatureKind boar("boar", "test_boar");
-    CHECK(!boar.moves.run_attack && boar.moves.turn_jumps.size() == 1 && same(boar.traits.mind, "boar"));
+    CHECK(boar.moves.run_attacks.size() == 1 && boar.moves.turn_jumps.size() == 1 && same(boar.traits.mind, "boar"));
 
     // Of its class nothing is left.
     const CreatureKind other("boar", "test_other");
-    CHECK(same(other.traits.mind, "snork") && !other.moves.run_attack && other.moves.turn_jumps.empty());
+    CHECK(same(other.traits.mind, "snork") && other.moves.run_attacks.empty() && other.moves.turn_jumps.empty());
 }
 
 TEST(creature_kind, what_others_make_of_a_creature_is_its_own_to_say)

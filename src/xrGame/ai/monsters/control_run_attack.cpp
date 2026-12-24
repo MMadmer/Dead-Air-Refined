@@ -44,8 +44,7 @@ void CControlRunAttack::activate()
     if (!ctrl_anim)
         return;
 
-    ctrl_anim->global.set_motion(
-        smart_cast<IKinematicsAnimated*>(m_object->Visual())->ID_Cycle_Safe("stand_attack_run_0"));
+    ctrl_anim->global.set_motion(m_motions[Random.randI(m_motions.size())]);
     ctrl_anim->global.actual = false;
 }
 
@@ -59,7 +58,7 @@ void CControlRunAttack::on_release()
 
 bool CControlRunAttack::check_start_conditions()
 {
-    if (is_active())
+    if (m_motions.empty() || is_active())
         return false;
     if (m_man->is_captured_pure())
         return false;
