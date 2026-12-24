@@ -301,7 +301,7 @@ library's `rand` is used by nothing.
 
 **The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
 shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
-aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+aiming, a seat) once, at the press; its holds and its release are of that action, and whoever was given the press is
 given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
 bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
@@ -382,8 +382,17 @@ its goal, while its way is not found yet and where there is none, it flies strai
 what scripts are told stay the flyer's own; nothing of a route is saved.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
-to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
-turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
+actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+- `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
+  has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
+  every other object has a plain one.
+- `SeatOccupant` (`CEntityAlive::sitting()`) is the one way into a seat and out of it, for everybody. It asks the locks and
+  the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
+  frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
+  the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- A body in a seat has no character of the physics, walks nowhere and is carried: whoever turns or moves a body by itself
+  asks `body_carried()` first.
 
 **A weapon** is a core on a mount (hands, a turret, a vehicle, a creature) that says where the muzzle is, how it moves and
 who answers for the shot. The core is `combat::WeaponCore`: the trigger, the clock of fire, the spread and the line of fire;

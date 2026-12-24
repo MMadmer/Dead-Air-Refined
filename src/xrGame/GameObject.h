@@ -38,7 +38,6 @@ class CScriptEntity;
 class CAI_ObjectLocation;
 class CWeapon;
 class CExplosive;
-class CHolderCustom;
 class CAttachmentOwner;
 class CBaseMonster;
 class CSpaceRestrictor;
@@ -204,7 +203,6 @@ public:
     virtual CExplosive* cast_explosive() override { return nullptr; }
     virtual CSpaceRestrictor* cast_restrictor() override { return nullptr; }
     virtual CAttachableItem* cast_attachable_item() override { return nullptr; }
-    virtual CHolderCustom* cast_holder_custom() override { return nullptr; }
     virtual CBaseMonster* cast_base_monster() override { return nullptr; }
     CShellLauncher* cast_shell_launcher() override { return nullptr; }
     virtual bool feel_touch_on_contact(IGameObject*) override { return TRUE; }

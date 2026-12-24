@@ -529,11 +529,11 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         update_interactive_anims();
 
         // Nobody sees the feet of a creature farther than ph_ik_dist metres. The actor's are near whatever the
-        // camera does.
+        // camera does. Who sits in a seat stands on nothing.
         extern float g_ph_ik_dist;
         const bool near_enough = m_eType == etActor || g_ph_ik_dist <= 0.f ||
             Device.vCameraPosition.distance_to_sqr(m_EntityAlife.Position()) <= g_ph_ik_dist * g_ph_ik_dist;
-        ik_controller()->Update(near_enough);
+        ik_controller()->Update(near_enough && !m_EntityAlife.sitting());
     }
 
 #ifdef DEBUG
@@ -848,15 +848,8 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     if (!m_physics_skeleton)
         CreateSkeleton(m_physics_skeleton);
 
-    if (m_eType == etActor)
-    {
-        CActor* A = smart_cast<CActor*>(&m_EntityAlife);
-        R_ASSERT2(A, "not an actor has actor type");
-        if (A->Holder())
-            return;
-        if (m_eState == esRemoved)
-            return;
-    }
+    if (m_eType == etActor && m_eState == esRemoved)
+        return;
 
     //////////////////////this needs to evaluate object box//////////////////////////////////////////////////////
     if (m_eType != etBitting)

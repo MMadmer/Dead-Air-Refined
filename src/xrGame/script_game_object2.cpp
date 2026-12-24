@@ -481,16 +481,6 @@ Fvector CScriptGameObject::GetMovementSpeed() const
     return actor->GetMovementSpeed();
 }
 
-CHolderCustom* CScriptGameObject::get_current_holder()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-
-    if (actor)
-        return actor->Holder();
-    else
-        return nullptr;
-}
-
 void CScriptGameObject::set_ignore_monster_threshold(float ignore_monster_threshold)
 {
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());

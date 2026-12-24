@@ -5,19 +5,12 @@
 #include "Common/object_broker.h"
 #include "Actor.h"
 #include "ActorEffector.h"
-#include "CameraFirstEye.h"
+#include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_object_space.h"
 #include "Level.h"
 
-CWeaponStatMgun::CWeaponStatMgun()
-{
-    camera = xr_new<CCameraFirstEye>(
-        this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
-    camera->Load("mounted_weapon_cam");
-}
-
-CWeaponStatMgun::~CWeaponStatMgun() { xr_delete(camera); }
+CWeaponStatMgun::CWeaponStatMgun() : SeatHost(*part<Parts::Seats>()) {}
 
 void CWeaponStatMgun::Load(cpcstr section)
 {
@@ -35,9 +28,6 @@ void CWeaponStatMgun::Load(cpcstr section)
     m_overheat_threshold = pSettings->read_if_exists<float>(section, "overheat_threshold", 110.f);
     m_overheat_particles = pSettings->read_if_exists<pcstr>(section, "overheat_particles", "damage_fx\\burn_creatures00");
 
-    m_bEnterLocked = pSettings->read_if_exists<bool>(section, "lock_enter", false);
-    m_bExitLocked = pSettings->read_if_exists<bool>(section, "lock_exit", false);
-
     VERIFY(!fis_zero(camMaxAngle));
     VERIFY(!fis_zero(camRelaxSpeed));
 }
@@ -53,7 +43,6 @@ bool CWeaponStatMgun::net_Spawn(CSE_Abstract* DC)
     R_ASSERT2(pUserData, "Empty WeaponStatMgun user data!");
 
     const auto bone = [&](pcstr key) { return K->LL_BoneID(pUserData->r_string("mounted_weapon_definition", key)); };
-    m_camera_bone = bone("camera_bone");
 
     xr_vector<u16> fixed_bones;
     fixed_bones.push_back(K->LL_GetBoneRoot());
@@ -90,47 +79,47 @@ void CWeaponStatMgun::UpdateCL()
 {
     inheritedPH::UpdateCL();
     UpdateFire();
-
-    if (OwnerActor() && OwnerActor()->IsMyCamera())
-    {
-        cam_Update(Device.fTimeDelta, g_fov);
-        OwnerActor()->see_through(*Camera());
-    }
 }
 
 void CWeaponStatMgun::Hit(SHit* pHDS)
 {
-    if (!Owner())
+    if (!engaged())
         inheritedPH::Hit(pHDS);
 }
 
-void CWeaponStatMgun::cam_Update(float dt, float fov)
+void CWeaponStatMgun::describe_seat(SeatDef& seat, const u16 index) const
 {
-    Fvector P, Da;
-    Da.set(0, 0, 0);
+    if (index)
+        return;
+    seat.role = SeatRole::Gunner;
+    seat.cameras[SeatDef::First] = "mounted_weapon_cam";
+    seat.camera_bone = PKinematics(Visual())->LL_UserData()->r_string("mounted_weapon_definition", "camera_bone");
+}
 
-    IKinematics* K = smart_cast<IKinematics*>(Visual());
+// The gunner looks along the bone of the sight, a little behind it.
+void CWeaponStatMgun::lead_view(Seat& seat, CCameraBase& view)
+{
+    if (seat.def().role != SeatRole::Gunner)
+        return;
+    IKinematics* K = PKinematics(Visual());
+    const u16 bone = K->LL_BoneID(seat.def().camera_bone);
+    if (bone == BI_NONE)
+        return;
     K->CalculateBones(TRUE);
-    const Fmatrix& C = K->LL_GetTransform(m_camera_bone);
-    XFORM().transform_tiny(P, C.c);
 
-    Fvector d = C.k;
-    XFORM().transform_dir(d);
-    Fvector2 des_cam_dir;
+    Fvector2 ahead;
+    K->LL_GetTransform(bone).k.getHP(ahead.x, ahead.y);
+    ahead.mul(-1.0f);
+    view.yaw = angle_inertion_var(view.yaw, ahead.x, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
+    view.pitch = angle_inertion_var(view.pitch, ahead.y, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
+}
 
-    d.getHP(des_cam_dir.x, des_cam_dir.y);
-    des_cam_dir.mul(-1.0f);
-
-    Camera()->yaw = angle_inertion_var(Camera()->yaw, des_cam_dir.x, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
-    Camera()->pitch = angle_inertion_var(Camera()->pitch, des_cam_dir.y, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
-
-    if (OwnerActor())
-    {
-        // rotate head
-        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
-    }
-
-    Camera()->Update(P, Da);
+bool CWeaponStatMgun::gun(const Seat& seat, SeatGun& gun) const
+{
+    if (seat.def().role != SeatRole::Gunner)
+        return false;
+    gun = {m_mount.muzzle().c, m_mount.muzzle().k, m_destEnemyDir};
+    return true;
 }
 
 void CWeaponStatMgun::renderable_Drawn()
@@ -148,7 +137,6 @@ void CWeaponStatMgun::SetDesiredDir(float h, float p)
 
 void CWeaponStatMgun::Action(u16 id, u32 flags)
 {
-    inheritedHolder::Action(id, flags);
     switch (id)
     {
     case kWPN_FIRE:
@@ -164,28 +152,29 @@ void CWeaponStatMgun::Action(u16 id, u32 flags)
 
 void CWeaponStatMgun::SetParam(int id, Fvector2 val)
 {
-    inheritedHolder::SetParam(id, val);
     switch (id)
     {
     case DESIRED_DIR: SetDesiredDir(val.x, val.y); break;
     }
 }
 
-bool CWeaponStatMgun::attach_Actor(CGameObject* actor)
+void CWeaponStatMgun::seat_taken(Seat& seat)
 {
-    inheritedHolder::attach_Actor(actor);
+    if (seat.def().role != SeatRole::Gunner)
+        return;
     m_pPhysicsShell->EnabledCallbacks(FALSE);
-    m_mount.answers(actor->ID());
+    m_mount.answers(seat.occupant()->ID());
     m_mount.hold();
     FireEnd();
     m_trigger = false;
-    return true;
 }
 
-void CWeaponStatMgun::detach_Actor()
+void CWeaponStatMgun::seat_left(Seat& seat, CEntityAlive& who)
 {
+    if (seat.def().role != SeatRole::Gunner)
+        return;
     FireEnd();
-    inheritedHolder::detach_Actor();
+    RemoveShotEffector(&who);
     m_mount.let_go();
     m_mount.answers(ID());
     m_pPhysicsShell->EnabledCallbacks(TRUE);

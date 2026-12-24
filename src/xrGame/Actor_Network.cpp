@@ -41,7 +41,7 @@
 #include "game_object_space.h"
 #include "GametaskManager.h"
 #include "game_base_kill_type.h"
-#include "holder_custom.h"
+#include "seats/Seat.h"
 #include "actor_memory.h"
 #include "actor_statistic_mgr.h"
 #include "CharacterPhysicsSupport.h"
@@ -127,7 +127,7 @@ void CActor::net_Export(NET_Packet& P) // export to server
 
 bool CActor::net_Spawn(CSE_Abstract* DC)
 {
-    m_holder_id = ALife::_OBJECT_ID(-1);
+    m_saved_vehicle = ALife::_OBJECT_ID(-1);
     m_feel_touch_characters = 0;
     m_snd_noise = 0.0f;
     m_sndShockEffector = nullptr;
@@ -190,10 +190,6 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     character_physics_support()->movement()->ActivateBox(u32(stance), true);
     m_pPhysics_support->in_NetSpawn(e);
 
-    if (E->m_holderID != u16(-1))
-    {
-        character_physics_support()->movement()->DestroyCharacter();
-    }
     if (m_bOutBorder)
         character_physics_support()->movement()->setOutBorder();
     r_torso_tgt_roll = 0;
@@ -244,12 +240,9 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
         m_HeavyBreathSnd.stop();
     }
 
-    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
-    CALLBACK_TYPE callback;
-    callback = MakeDelegate<&CActor::on_requested_spawn>(this);
-    m_holder_id = E->m_holderID;
-    if (E->m_holderID != ALife::_OBJECT_ID(-1))
-        Level().client_spawn_manager().add(E->m_holderID, ID(), callback);
+    m_saved_vehicle = E->m_holderID;
+    if (m_saved_vehicle != ALife::_OBJECT_ID(-1))
+        Level().client_spawn_manager().add(m_saved_vehicle, ID(), MakeDelegate<&CActor::SitOnSaved>(this));
     // F
     //-------------------------------------------------------------
 
@@ -271,8 +264,8 @@ void CActor::net_Destroy()
 
     inherited::net_Destroy();
 
-    if (m_holder_id != ALife::_OBJECT_ID(-1))
-        Level().client_spawn_manager().remove(m_holder_id, ID());
+    if (m_saved_vehicle != ALife::_OBJECT_ID(-1))
+        Level().client_spawn_manager().remove(m_saved_vehicle, ID());
 
     delete_data(m_statistic_manager);
 
@@ -293,8 +286,6 @@ void CActor::net_Destroy()
     Cameras().drop_effects();
 
     processing_deactivate();
-    m_holder = nullptr;
-    m_holderID = u16(-1);
 
     m_ArtefactsOnBelt.clear();
     if (Level().CurrentViewEntity() == this && CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel)
@@ -321,13 +312,6 @@ void CActor::net_Relcase(IGameObject* O)
         m_pPersonWeLookingAt = nullptr;
         m_pInvBoxWeLookingAt = nullptr;
     }
-    CHolderCustom* HC = smart_cast<CHolderCustom*>(GO);
-    if (HC && HC == m_pVehicleWeLookingAt)
-    {
-        m_pVehicleWeLookingAt = nullptr;
-    }
-    if (HC && HC == m_holder)
-        lose_holder();
     inherited::net_Relcase(O);
 
     memory().remove_links(O);
@@ -356,7 +340,6 @@ void CActor::OnChangeVisual()
         CStepManager::reload(cNameSect().c_str());
         DeclareLookTurns(LookTurns::Torso);
         m_anims->Create(V);
-        m_vehicle_anims->Create(V);
         CDamageManager::reload(cNameSect().c_str(), "damage", pSettings);
         //-------------------------------------------------------------------------------
         m_head = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head");
@@ -386,6 +369,11 @@ void CActor::OnChangeVisual()
         m_current_torso_blend = nullptr;
         m_current_jump_blend = nullptr;
 
+        if (Seat* const seat = sitting().seat())
+        {
+            DeclareLookTurns(seat->def().placed ? LookTurns::Head : LookTurns::Torso);
+            seat_pose_changed(*seat);
+        }
     }
 };
 
@@ -624,12 +612,12 @@ void CActor::net_Save(NET_Packet& P)
 
     pos = P.w_tell();
     m_pPhysics_support->in_NetSave(P);
-    P.w_u16(m_holderID);
+    P.w_u16(SavedVehicle());
     Msg("m_pPhysics_support->in_NetSave() : %d", P.w_tell() - pos);
 #else
     inherited::net_Save(P);
     m_pPhysics_support->in_NetSave(P);
-    P.w_u16(m_holderID);
+    P.w_u16(SavedVehicle());
 #endif
 }
 

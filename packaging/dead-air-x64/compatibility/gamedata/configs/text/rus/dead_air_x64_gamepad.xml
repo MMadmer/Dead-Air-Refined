@@ -321,6 +321,15 @@
     <string id="kb_vehicle_camera_hint">
         <text>Переключает вид на транспорт.</text>
     </string>
+    <string id="kb_vehicle_next_seat">
+        <text>Следующее место</text>
+    </string>
+    <string id="kb_vehicle_next_seat_hint">
+        <text>Пересаживает на следующее свободное место в транспорте.</text>
+    </string>
+    <string id="st_seat_no_room">
+        <text>Здесь нет места, чтобы выйти</text>
+    </string>
     <!-- The buttons as the gamepad in use names them: Xbox, PlayStation (ps), Nintendo (nx). -->
     <string id="st_key_gpA">
         <text>A</text>

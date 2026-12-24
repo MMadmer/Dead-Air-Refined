@@ -16,12 +16,12 @@ void CWeaponStatMgun::FireStart()
 void CWeaponStatMgun::FireEnd()
 {
     inheritedShooting::FireEnd();
-    RemoveShotEffector();
+    RemoveShotEffector(gunner());
 }
 
 void CWeaponStatMgun::UpdateFire()
 {
-    if (Owner() || IsWorking())
+    if (gunner() || IsWorking())
         m_mount.update(Device.fTimeDelta);
     if (m_overheat_enabled)
         UpdateHeat(Device.fTimeDelta);
@@ -80,9 +80,10 @@ void CWeaponStatMgun::Shoot(const combat::Line& line)
 
 void CWeaponStatMgun::AddShotEffector()
 {
-    if (OwnerActor())
+    CEntityAlive* const shooter = gunner();
+    if (CActor* const actor = shooter ? shooter->cast_actor() : nullptr)
     {
-        CCameraShotEffector* S = smart_cast<CCameraShotEffector*>(OwnerActor()->Cameras().GetCamEffector(eCEShot));
+        CCameraShotEffector* S = smart_cast<CCameraShotEffector*>(actor->Cameras().GetCamEffector(eCEShot));
         CameraRecoil camera_recoil;
         //( camMaxAngle,camRelaxSpeed, 0.25f, 0.01f, 0.7f )
         camera_recoil.MaxAngleVert = camMaxAngle;
@@ -92,7 +93,7 @@ void CWeaponStatMgun::AddShotEffector()
         camera_recoil.DispersionFrac = 0.7f;
 
         if (!S)
-            S = (CCameraShotEffector*)OwnerActor()->Cameras().AddCamEffector(xr_new<CCameraShotEffector>(camera_recoil));
+            S = (CCameraShotEffector*)actor->Cameras().AddCamEffector(xr_new<CCameraShotEffector>(camera_recoil));
         R_ASSERT(S);
         if (S->m_WeaponID != ID())
         {
@@ -103,8 +104,8 @@ void CWeaponStatMgun::AddShotEffector()
     }
 }
 
-void CWeaponStatMgun::RemoveShotEffector()
+void CWeaponStatMgun::RemoveShotEffector(CEntityAlive* const gunner)
 {
-    if (OwnerActor())
-        OwnerActor()->Cameras().RemoveCamEffector(eCEShot);
+    if (CActor* const actor = gunner ? gunner->cast_actor() : nullptr)
+        actor->Cameras().RemoveCamEffector(eCEShot);
 }

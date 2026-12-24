@@ -57,8 +57,10 @@
 //   kinds its section names in `nav_links` (MODDING.md, "Ways over a gap").
 // - object-parts: a section's `object_parts` names what the object does by itself beside its class (MODDING.md,
 //   "Parts of an object").
+// - seats: any object may have seats, for the player and NPCs alike; scripts say who sits in them and give an NPC in one
+//   its orders (MODDING.md, "Seats").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links object-parts"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links object-parts seats"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

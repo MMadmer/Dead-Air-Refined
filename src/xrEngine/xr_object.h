@@ -49,7 +49,6 @@ class CWeapon;
 class CExplosive;
 class CSpaceRestrictor;
 class CAttachableItem;
-class CHolderCustom;
 class CBaseMonster;
 class CShellLauncher; //--#SM+#--
 class CBlend;
@@ -201,7 +200,6 @@ public:
     virtual CExplosive* cast_explosive() = 0;
     virtual CSpaceRestrictor* cast_restrictor() = 0;
     virtual CAttachableItem* cast_attachable_item() = 0;
-    virtual CHolderCustom* cast_holder_custom() = 0;
     virtual CBaseMonster* cast_base_monster() = 0;
     virtual CShellLauncher* cast_shell_launcher() = 0; //--#SM+#--
     virtual bool feel_touch_on_contact(IGameObject* obj) = 0;
