@@ -291,6 +291,21 @@ float level(const Recording& r, double from, double to, int channel)
     return last > first ? decibels(sum / double(last - first)) : SILENCE;
 }
 
+float pitch(const Recording& r, double from, double to, int channel)
+{
+    const size_t first = std::max<size_t>(size_t(std::max(from, 0.) * r.rate), 1);
+    const size_t last = std::min(size_t(std::max(to, 0.) * r.rate), r.frames());
+    const size_t c = size_t(std::max(channel, 0));
+    size_t swings = 0, begun = 0, ended = 0;
+    for (size_t frame = first; frame < last; ++frame)
+        if (r.samples[(frame - 1) * r.channels + c] < 0.f && r.samples[frame * r.channels + c] >= 0.f)
+        {
+            begun = swings++ ? begun : frame;
+            ended = frame;
+        }
+    return swings > 1 ? float(double(swings - 1) * r.rate / double(ended - begun)) : 0.f;
+}
+
 float largest_step(const Recording& r, double from, double to)
 {
     const size_t first = std::max<size_t>(size_t(std::max(from, 0.) * r.rate), 1);

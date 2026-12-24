@@ -182,8 +182,8 @@ void door::change_state(actor* initiator)
     if (user->destroying())
         return;
 
-    m_object.callback(GameObject::eUseObject)(
-        m_object.lua_game_object(), static_cast<CScriptGameObject*>(user->lua_game_object()));
+    if (const auto& listener = m_object.callback(GameObject::eUseObject))
+        listener(m_object.lua_game_object(), static_cast<CScriptGameObject*>(user->lua_game_object()));
 #ifdef DEBUG
     if (g_debug_doors)
         Msg("door[%s] started to change its state to [%s]", m_object.cName().c_str(),

@@ -7,6 +7,7 @@
 #include "IPHCapture.h"
 class IPhysicsShellHolder;
 class CPHCharacter;
+class CPHCharacterBase;
 class CPhysicsElement;
 struct NearestToPointCallback;
 class CPHCapture : public CPHUpdateObject, public IPHCapture
@@ -21,7 +22,7 @@ public:
     void RemoveConnection(IPhysicsShellHolder* O) override;
 
 protected:
-    CPHCharacter* m_character;
+    CPHCharacterBase* m_character;
     CPhysicsElement* m_taget_element;
     IPhysicsShellHolder* m_taget_object;
     dJointID m_joint;
@@ -61,8 +62,8 @@ private:
     void Deactivate();
     void CreateBody();
     bool Invalid();
-    static void object_contactCallbackFun(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void object_contactCallbackFun(bool& do_collide, SPHContact& contact);
+    static bool MeetsCapturer(IPhysicsShellHolder* capturer, IPhysicsShellHolder* target);
 
     ///////////CPHObject/////////////////////////////
     void PhDataUpdate(dReal step) override;

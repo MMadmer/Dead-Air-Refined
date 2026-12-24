@@ -10,11 +10,12 @@
 #include "script_action_wrapper.h"
 #include "script_game_object.h"
 #include "ai_space.h"
+#include "xrScriptEngine/script_call.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
 void CScriptActionWrapper::setup(CScriptGameObject* object, CPropertyStorage* storage)
 {
-    luabind::call_member<void>(this, "setup", object, storage);
+    call_script_method<"setup">(*this, object, storage);
 }
 
 void CScriptActionWrapper::setup_static(CScriptActionBase* action, CScriptGameObject* object, CPropertyStorage* storage)
@@ -22,16 +23,20 @@ void CScriptActionWrapper::setup_static(CScriptActionBase* action, CScriptGameOb
     action->CScriptActionBase::setup(object, storage);
 }
 
-void CScriptActionWrapper::initialize() { luabind::call_member<void>(this, "initialize"); }
+void CScriptActionWrapper::initialize() { call_script_method<"initialize">(*this); }
 void CScriptActionWrapper::initialize_static(CScriptActionBase* action) { action->CScriptActionBase::initialize(); }
-void CScriptActionWrapper::execute() { luabind::call_member<void>(this, "execute"); }
+void CScriptActionWrapper::execute() { call_script_method<"execute">(*this); }
 void CScriptActionWrapper::execute_static(CScriptActionBase* action) { action->CScriptActionBase::execute(); }
-void CScriptActionWrapper::finalize() { luabind::call_member<void>(this, "finalize"); }
+void CScriptActionWrapper::finalize() { call_script_method<"finalize">(*this); }
 void CScriptActionWrapper::finalize_static(CScriptActionBase* action) { action->CScriptActionBase::finalize(); }
 
 CScriptActionWrapper::edge_value_type CScriptActionWrapper::weight(const CSConditionState& condition0, const CSConditionState& condition1) const
 {
-    auto _weight = luabind::call_member<edge_value_type>(const_cast<CScriptActionWrapper*>(this), "weight", condition0, condition1);
+    // A planner asks for every edge of its search.
+    if (script_method<"weight", 2, true>.ends_native(*this, typeid(CScriptActionBase)))
+        return CScriptActionBase::weight(condition0, condition1);
+
+    auto _weight = call_script_method<"weight", edge_value_type>(*this, condition0, condition1);
     if (_weight < min_weight())
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Weight is less than effect count! It is corrected from %d to %d", _weight, min_weight());

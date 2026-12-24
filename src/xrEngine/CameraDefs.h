@@ -1,9 +1,6 @@
 #pragma once
 
 #include "xrCore/Delegate.h"
-#include "xrCore/_vector3d.h"
-
-#include "device.h"
 
 struct SBaseEffector
 {
@@ -13,20 +10,6 @@ struct SBaseEffector
 };
 
 inline SBaseEffector::~SBaseEffector() = default;
-
-struct SCamEffectorInfo
-{
-    Fvector p{ 0, 0, 0 };
-    Fvector d{ 0, 0, 1 };
-    Fvector n{ 0, 1, 0 };
-    Fvector r{};
-    float fFov{ 90.0f };
-    float fNear{ VIEWPORT_NEAR };
-    float fFar{ 100.0f };
-    float fAspect{ 1.f };
-    bool dont_apply{};
-    bool affected_on_hud{ true };
-};
 
 enum ECamEffectorType
 {
@@ -43,6 +26,7 @@ enum EEffectorPPType
 };
 
 // refs
+struct CameraPose;
 class CCameraBase;
 class CEffectorCam;
 class CEffectorPP;

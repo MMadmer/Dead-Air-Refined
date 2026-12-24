@@ -13,11 +13,11 @@ CEffectorFall::CEffectorFall(float power, float life_time) : CEffectorCam(eCEFal
     fPhase = 0;
 }
 
-bool CEffectorFall::ProcessCam(SCamEffectorInfo& info)
+bool CEffectorFall::ProcessCam(CameraPose& view)
 {
     fPhase += FALL_SPEED * Device.fTimeDelta;
     if (fPhase < 1)
-        info.p.y -= FALL_MAXDIST * fPower * _sin(M_PI * fPhase + M_PI);
+        view.lift(-FALL_MAXDIST * fPower * _sin(M_PI * fPhase + M_PI));
     else
         fLifeTime = -1;
     return TRUE;
@@ -29,7 +29,7 @@ CEffectorFallRoll::CEffectorFallRoll(float duration)
     SetHudAffect(false);
 }
 
-bool CEffectorFallRoll::ProcessCam(SCamEffectorInfo& info)
+bool CEffectorFallRoll::ProcessCam(CameraPose& view)
 {
     m_time += Device.fTimeDelta;
     const float k = m_time / m_duration;
@@ -51,11 +51,8 @@ bool CEffectorFallRoll::ProcessCam(SCamEffectorInfo& info)
     else
         s = (1.f + overshoot) - overshoot * ramp((k - peak_at) / (1.f - peak_at));
     Fmatrix M;
-    M.rotation(info.r, PI_MUL_2 * s);
-    M.transform_dir(info.d);
-    M.transform_dir(info.n);
-    info.d.normalize();
-    info.n.normalize();
+    M.rotation(Fvector().set(1.f, 0.f, 0.f), PI_MUL_2 * s);
+    view.step(M);
     return TRUE;
 }
 
@@ -65,7 +62,7 @@ CEffectorDOF::CEffectorDOF(const Fvector4& dof) : CEffectorCam(eCEDOF, 100000)
     m_fPhase = Device.fTimeGlobal + dof.w;
 }
 
-bool CEffectorDOF::ProcessCam(SCamEffectorInfo& info)
+bool CEffectorDOF::ProcessCam(CameraPose& view)
 {
     if (m_fPhase < Device.fTimeGlobal)
     {

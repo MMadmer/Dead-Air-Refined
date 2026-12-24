@@ -21,7 +21,6 @@
 
 namespace GameFrame
 {
-WorkQueue offline_life{WorkQueue::Order::OneByOne};
 Perception::Sight sight;
 WorkQueue creatures{WorkQueue::Order::ByKey};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
@@ -77,6 +76,14 @@ void run_network()
         g_pGameLevel->net_Update();
 }
 
+// On the primary thread, whatever mt_script_gc says: a finalizer destroys what a script held of the engine - an ini_file,
+// a sound, a window.
+void run_script_memory()
+{
+    if (g_pGameLevel)
+        Level().script_gc();
+}
+
 constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carried | Data::Poses | Data::Minds | Data::Bullets |
     Data::Map | Data::Sounds | Data::Windows;
 
@@ -103,11 +110,12 @@ constexpr System game_systems[]{
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
         Data::Carried | Data::Minds | Data::Sounds},
     {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Bullets | Data::Sounds},
-    {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::View, Data::Sounds},
-    // After the eyes and the paths: what its scripts change in a live creature is for the questions of the next frame.
-    {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
+    {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::Objects | Data::Poses | Data::View,
+        Data::Sounds},
+    // An entity whose class is Lua's reads the state of its object by it.
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
+    {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };
 

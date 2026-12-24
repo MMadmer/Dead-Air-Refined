@@ -25,7 +25,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | P6 collision | implemented | the module's `overlay.xcform` is merged into the static CDB in `CObjectSpace::Load` BEFORE the tree is built: overlay triangles go to the end; materials by name through the GMLib resolver; the tree is made at every load, nothing of it is kept on disk |
 | P6 cutting | implemented | XCF1 **v2** carries a cut-box list after the triangles: a base triangle fully inside a box is dropped BEFORE the tree is built. Indices after it shift — that is safe, because a triangle index never survives level load (verified across all ~60 consumers of `rq_result.element`) and none is written anywhere. Vertices are NOT removed (that would require remapping `TRI::verts` for every consumer). Known consequences, documented: `level.ai` nodes are coordinate-based and do not disappear with the geometry; `detect_sector` casts a ray into collision, so a cut floor breaks sector detection |
 | P6 exact cuts and AI edits | implemented | section 8.4. `levels\<level>\overlay.cut` (`XCU1`): regions that clip the base level's static collision in `CObjectSpace::Load` before the tree is built (new vertices appended after the overlays', the cache keyed by `crc ^ hash(overlays) ^ hash(cuts)`) and the level's own normal and progressive visuals in `CRender::ApplyLevelCuts` (`r2_loader.cpp`, R4, R5 and R6: buffers of their own, read again from `level.geom`); `levels\<level>\overlay.aiedit` (`XAE1`): nodes moved and closed in place in `CLevelGraph::xms_apply_ai_edits`. One reader and one clip in `src/xrCore/XMS/xms_level_edits.*` and `xms_cut_clip.*`. The abilities `level-cuts` and `ai-edits`. QA of the clip: `GrizzlyTests cuts` |
-| P6 level things | implemented | section 8.5. `levels\<level>\overlay.things` (text): sounds, particle effects, lights, environment modifiers, glows, fog volumes and sound environments a module puts beside a level's own - read by `src/xrCore/XMS/xms_level_things.*`, applied in `CLevel::Load_GameSpecific_After` (effects into the level's static particles, lights kept by the level until it unloads, sound environments merged with the level's into the sound engine's geometry), `CLevelSoundManager::Load` (static sounds), `env::Weather::LoadLevel` (modifiers), `CRender::Load3DFluid` (fog volumes) and `src/Layers/Vulkan/Render/xms_glows.*` (glows, drawn where the lens flares are). The ability `level-things` |
+| P6 level things | implemented | section 8.5. `levels\<level>\overlay.things` (text): sounds, particle effects, lights, environment modifiers, glows, fog volumes and sound environments a module puts beside a level's own - read by `src/xrCore/XMS/xms_level_things.*`, applied in `CLevel::LoadThings` (effects into the level's static particles, lights kept by the level until it unloads, sound environments merged with the level's into the sound engine's geometry), `CLevelSoundManager::Load` (static sounds), `env::Weather::LoadLevel` (modifiers), `CRender::Load3DFluid` (fog volumes) and `src/Layers/Vulkan/Render/xms_glows.*` (glows, drawn where the lens flares are). The ability `level-things` |
 | P6 terrain edits | implemented | `VOXEL_TERRAIN.md`, "A module's changes". `levels\<level>\overlay.voxels` (text): edits a module lays over the voxel terrain of a level that has one - `CVoxelTerrainEdits` in `src/xrEngine/VoxelTerrainEdits.*`, in the modules' order, before anything reads the ground. The ability `voxel-terrain` |
 | P6 AI map | implemented (experimental) | `overlay.aimap` appends NodeCompressed13 nodes to a heap copy of the array; every lookup by a place goes through one index of the grid's cells, which needs no order of the array; the cross-table clamps on OOB nodes. Limitation: packed positions must land on the level's base grid |
 | P6 level pieces | implemented | `<module>\levels\<level>\pieces\<name>\` (section 8.3): a compiled, lightmapped part of the level's picture with its own shader table, buffers and lightmap pages, hung on the level's sectors and streamed by distance; `CRender::LoadPieces` / `PiecesFrame` / `UnloadPieces` (`r2_loader.cpp`), the same in R4, R5 and R6. The ability `level-pieces` (`ProductVersion.h`). QA: `tools/qa/pieces/Run-PiecesQa.ps1` |
@@ -646,10 +646,10 @@ nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.2
 (ASSETS.md), the nearest piece first; its textures come over them too, and a visual is drawn once its
 textures are there; the shaders and visuals are made at the safe point, and the pieces that
 were read are made together - when no other is waiting to be read, when eight wait, or after thirty
-frames - because every change of the tree makes the trees' registry, the ray tracing scene and the
+frames - because every change of the tree makes the ray tracing scene and the
 lamps' caches again: a far plane that moved is a few such changes, not one a frame. `stream = false` and the
-console's `r__pieces_stream 0` load the pieces with the level (inside `level_Load`, after the
-vegetation's census, before the GPU registry and the clusters) and keep them; the streamed ones the
+console's `r__pieces_stream 0` load the pieces with the level (`CRender::level_Load`'s step after the
+vegetation's census, before the clusters) and keep them; the streamed ones the
 camera can reach when the level starts are loaded in its first frame, all at once, so the level never
 starts with a hole. `level_Unload` lets go of what is still asked for and frees every piece before the level's
 own tables. A level without pieces pays one pointer test a frame.
@@ -722,7 +722,7 @@ vertex array, after the overlays' (whose triangles index it by offset). The over
 never cut. As with the boxes, triangle indices after the first cut one shift, which is safe (P6
 cutting).
 
-**The picture.** In `level_Load`, after the sectors and before the overlays and the pieces attach,
+**The picture.** As the level loads, after the sectors and before the overlays and the pieces attach,
 `CRender::ApplyLevelCuts` takes every visual of the level itself whose box a region touches: the
 normal and the progressive ones that draw from the level's own buffers. Their vertices and indices
 are read again from `level.geom` (the device keeps no copy), the triangles of the most detailed form

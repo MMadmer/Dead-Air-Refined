@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
+
 enum ETelekineticState
 {
     TS_None,
@@ -20,6 +22,7 @@ class CTelekineticObject
 public:
     CPhysicsShellHolder* object;
     CTelekinesis* telekinesis;
+    ObjectWatch gone; // the object is let go of before it is freed
     float target_height;
 
     u32 time_keep_started;

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "CustomZone.h"
+#include "carried_sounds.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Actor.h"
@@ -357,6 +358,10 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_fMaxPower = pSettings->read_if_exists<float>(cNameSect(), "max_start_power", Z->m_maxPower);
     m_fAttenuation = pSettings->r_float(cNameSect(), "attenuation");
     m_owner_id = Z->m_owner_id;
+    if (m_owner_id < ObjectTable::no_id)
+        g_objects.watch(u16(m_owner_id), m_owner, MakeDelegate<&CCustomZone::OwnerGone>(this));
+    else
+        m_owner.clear();
     if (m_owner_id != u32(-1))
         m_ttl = Device.dwTimeGlobal + 40000; // 40 sec
     else
@@ -723,9 +728,18 @@ float CCustomZone::Power(float dist, float nearest_shape_radius)
     return m_fMaxPower * RelativePower(dist, nearest_shape_radius);
 }
 
+void CCustomZone::PlayHere(ref_sound& sound, u32 flags)
+{
+    sound.play_at_pos(nullptr, Position(), flags);
+    if (Wanders())
+        carry_sound(sound, *this);
+}
+
 void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
-    m_idle_sound.play_at_pos(nullptr, Position(), true);
+    PlayHere(m_idle_sound, sm_Looped);
+    // A small zone hums whole, a wide field in its middle.
+    m_idle_sound.set_size(std::min(Radius() * .5f, 5.f));
 
     if (m_sIdleParticles.c_str())
     {
@@ -1118,7 +1132,7 @@ void CCustomZone::UpdateBlowout()
         StartBlowoutLight();
 
     if (m_dwBlowoutSoundTime >= (u32)m_iPreviousStateTime && m_dwBlowoutSoundTime < (u32)m_iStateTime)
-        m_blowout_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_blowout_sound);
 
     if (m_zone_flags.test(eBlowoutWind) && m_dwBlowoutWindTimeStart >= (u32)m_iPreviousStateTime &&
         m_dwBlowoutWindTimeStart < (u32)m_iStateTime)
@@ -1378,24 +1392,6 @@ void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, floa
     Level().Post(GameEvent::Hit(id_to, Hit));
 }
 
-void CCustomZone::net_Relcase(IGameObject* O)
-{
-    CGameObject* GO = smart_cast<CGameObject*>(O);
-    auto it = std::find(m_ObjectInfoMap.begin(), m_ObjectInfoMap.end(), GO);
-    if (it != m_ObjectInfoMap.end())
-    {
-        exit_Zone(*it);
-        m_ObjectInfoMap.erase(it);
-    }
-    if (GO->ID() == m_owner_id)
-        m_owner_id = u32(-1);
-
-    if (m_actor_effector && m_actor_effector->m_pActor && m_actor_effector->m_pActor->ID() == GO->ID())
-        m_actor_effector->Stop();
-
-    inherited::net_Relcase(O);
-}
-
 void CCustomZone::enter_Zone(SZoneObjectInfo& io)
 {
     if (m_zone_flags.test(eAffectPickDOF) && Level().CurrentEntity())
@@ -1427,7 +1423,7 @@ void CCustomZone::PlayAccumParticles()
     }
 
     if (m_accum_sound._handle())
-        m_accum_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_accum_sound);
 }
 
 void CCustomZone::PlayAwakingParticles()
@@ -1441,7 +1437,7 @@ void CCustomZone::PlayAwakingParticles()
     }
 
     if (m_awaking_sound._handle())
-        m_awaking_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_awaking_sound);
 }
 
 void CCustomZone::UpdateOnOffState()

@@ -9,8 +9,6 @@
 
 #include "entity_alive.h"
 
-struct SGameMtl;
-struct dContact;
 
 using ALIVE_LIST = xr_vector<CEntityAlive*>;
 
@@ -41,8 +39,7 @@ public:
 protected:
     void UpdateCLChild() override;
 
-    static void ObjectContactCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void ObjectContactCallback(bool& do_collide, SPHContact& contact);
     //столкновение мочалки с сущностью
     void BastCollision(CEntityAlive* pEntityAlive);
 

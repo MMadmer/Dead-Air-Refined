@@ -62,12 +62,13 @@ void ObjectTable::tell(const u16 id, IGameObject* object)
     }
 }
 
-void ObjectWatch::set(const IGameObject* object, const Reaction& reaction)
+void ObjectWatch::set(const IGameObject* object, const Reaction& reaction) { set(handle_of(object), reaction); }
+
+void ObjectWatch::set(const ObjectHandle object, const Reaction& reaction)
 {
-    const ObjectHandle handle = handle_of(object);
-    VERIFY2(handle, "an object without an id is watched");
-    if (handle)
-        g_objects.watch(handle.id, *this, reaction);
+    VERIFY2(object, "an object without an id is watched");
+    if (object)
+        g_objects.watch(object.id, *this, reaction);
     else
         clear();
 }

@@ -118,7 +118,7 @@ void UILoadingScreen::Draw()
     ScopeLock scope(&loadingLock);
 
     // The loading moves in steps; what shows it eases after them (half the way in about 0.1 s), in
-    // every frame drawn, between the steps too (IGame_Persistent::LoadPump).
+    // every frame drawn, between the steps too.
     const u32 now = da_media_time();
     const float dt = std::min(float(now - m_eased_at) * 0.001f, 0.25f);
     m_eased_at = now;

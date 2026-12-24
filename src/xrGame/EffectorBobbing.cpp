@@ -39,34 +39,14 @@ void CEffectorBobbing::SetState(u32 mstate, bool limping, bool ZoomMode)
     m_bZoomMode = ZoomMode;
 }
 
-bool CEffectorBobbing::ProcessCam(SCamEffectorInfo& info)
+bool CEffectorBobbing::ProcessCam(CameraPose& view)
 {
     fTime += Device.fTimeDelta;
-    if (dwMState & ACTOR_DEFS::mcAnyMove)
-    {
-        if (fReminderFactor < 1.f)
-            fReminderFactor += SPEED_REMINDER * Device.fTimeDelta;
-        else
-            fReminderFactor = 1.f;
-    }
-    else
-    {
-        if (fReminderFactor > 0.f)
-            fReminderFactor -= SPEED_REMINDER * Device.fTimeDelta;
-        else
-            fReminderFactor = 0.f;
-    }
+    const float way = SPEED_REMINDER * Device.fTimeDelta;
+    fReminderFactor = clampr(fReminderFactor + ((dwMState & ACTOR_DEFS::mcAnyMove) ? way : -way), 0.f, 1.f);
     if (!fsimilar(fReminderFactor, 0))
     {
-        Fmatrix M;
-        M.identity();
-        M.j.set(info.n);
-        M.k.set(info.d);
-        M.i.crossproduct(info.n, info.d);
-        M.c.set(info.p);
-
         // apply footstep bobbing effect
-        Fvector dangle;
         float k = ((dwMState & ACTOR_DEFS::mcCrouch) ? CROUCH_FACTOR : 1.f);
 
         float A, pace;
@@ -97,19 +77,8 @@ bool CEffectorBobbing::ProcessCam(SCamEffectorInfo& info)
         float _sinA = _abs(_sin(ST) * A) * fReminderFactor;
         float _cosA = _cos(ST) * A * fReminderFactor;
 
-        info.p.y += _sinA;
-        dangle.x = _cosA;
-        dangle.z = _cosA;
-        dangle.y = _sinA;
-
-        Fmatrix R;
-        R.setHPB(dangle.x, dangle.y, dangle.z);
-
-        Fmatrix mR;
-        mR.mul(M, R);
-
-        info.d.set(mR.k);
-        info.n.set(mR.j);
+        view.lift(_sinA);
+        view.turn(_cosA, _sinA, _cosA);
     }
     return TRUE;
 }

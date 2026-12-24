@@ -1,35 +1,30 @@
 #include "StdAfx.h"
+#include "physics_game.h"
 #include "Level.h"
 #include "surface_fx.h"
 
-#include "xrPhysics/ExtendedGeom.h"
-#include "xrPhysics/PhysicsExternalCommon.h"
+#include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrPhysics/ph_ice.h"
 
 namespace
 {
 // A body has met a triangle of the level inside a step of the world.
 template <SurfaceContact::Kind kind>
-void on_level_contact(CDB::TRI* triangle, dContactGeom* c)
+void on_level_contact(const SPHLevelContact& level_contact)
 {
-    dxGeomUserData* body = nullptr;
-    float impact = 0.f;
-    bool invert_normal = false;
-    if (!ContactShotMarkGetEffectPars(c, body, impact, invert_normal) || !body)
-        return;
+    const SPHContactSide& body = level_contact.body;
 
     SurfaceContact contact;
     contact.kind = kind;
-    contact.material = body->material;
-    contact.surface = ph_contact_material(u16(triangle->material), c->pos, c->depth);
-    if (body->ph_ref_object)
-        contact.object = body->ph_ref_object->ObjectID();
-    contact.triangle = int(triangle - Level().ObjectSpace.GetStaticTris());
-    contact.point.set(c->pos[0], c->pos[1], c->pos[2]);
-    contact.normal.set(c->normal[0], c->normal[1], c->normal[2]);
-    if (invert_normal)
-        contact.normal.invert();
-    contact.power = impact;
+    contact.material = body.material_idx;
+    contact.surface = ph_contact_material(
+        u16(level_contact.triangle->material), &level_contact.point.x, level_contact.depth);
+    if (body.holder)
+        contact.object = body.holder->ObjectID();
+    contact.triangle = int(level_contact.triangle - Level().ObjectSpace.GetStaticTris());
+    contact.point = level_contact.point;
+    contact.normal = level_contact.normal;
+    contact.power = level_contact.impact;
     surface_fx::submit(contact);
 }
 } // namespace

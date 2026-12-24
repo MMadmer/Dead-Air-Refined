@@ -21,7 +21,7 @@ CPHActorCharacter::CPHActorCharacter(bool single_game) : b_single_game(single_ga
 
 CPHActorCharacter::~CPHActorCharacter() { ClearRestrictors(); }
 static u16 slide_material_index = GAMEMTL_NONE_IDX;
-void CPHActorCharacter::Create(dVector3 sizes)
+void CPHActorCharacter::Create(const Fvector& sizes)
 {
     if (b_exist)
         return;
@@ -60,14 +60,14 @@ void CPHActorCharacter::ValidateWalkOn()
             b_clamb_jump = TryStepAssist();
     }
 }
-void SPHCharacterRestrictor::Create(CPHCharacter* ch, dVector3 sizes)
+void SPHCharacterRestrictor::Create(CPHCharacterBase* ch, const Fvector& sizes)
 {
     VERIFY(ch);
     if (m_character)
         return;
     m_character = ch;
-    m_restrictor = dCreateCylinder(nullptr, m_restrictor_radius, sizes[1]);
-    dGeomSetPosition(m_restrictor, 0.f, sizes[1] / 2.f, 0.f);
+    m_restrictor = dCreateCylinder(nullptr, m_restrictor_radius, sizes.y);
+    dGeomSetPosition(m_restrictor, 0.f, sizes.y / 2.f, 0.f);
     m_restrictor_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_restrictor_transform, 0);
     dGeomTransformSetInfo(m_restrictor_transform, 1);
@@ -80,9 +80,9 @@ void SPHCharacterRestrictor::Create(CPHCharacter* ch, dVector3 sizes)
     dGeomUserDataSetPhObject(m_restrictor, (CPHObject*)m_character);
     switch (m_type)
     {
-    case rtStalker: static_cast<CPHActorCharacter::stalker_restrictor*>(this)->Create(ch, sizes); break;
-    case rtStalkerSmall: static_cast<CPHActorCharacter::stalker_small_restrictor*>(this)->Create(ch, sizes); break;
-    case rtMonsterMedium: static_cast<CPHActorCharacter::medium_monster_restrictor*>(this)->Create(ch, sizes); break;
+    case rtStalker: static_cast<CPHActorCharacter::stalker_restrictor*>(this)->Create(); break;
+    case rtStalkerSmall: static_cast<CPHActorCharacter::stalker_small_restrictor*>(this)->Create(); break;
+    case rtMonsterMedium: static_cast<CPHActorCharacter::medium_monster_restrictor*>(this)->Create(); break;
     default: NODEFAULT;
     }
 }
@@ -254,8 +254,8 @@ static void BigVelSeparate(dContact* c, bool& do_collide)
     c->surface.soft_cfm *= 100.f;
     c->surface.soft_erp *= 0.1f;
 
-    CPHCharacter* ch1 = static_cast<CPHCharacter*>(dat1->ph_object);
-    CPHCharacter* ch2 = static_cast<CPHCharacter*>(dat2->ph_object);
+    CPHCharacterBase* ch1 = static_cast<CPHCharacterBase*>(dat1->ph_object);
+    CPHCharacterBase* ch2 = static_cast<CPHCharacterBase*>(dat2->ph_object);
     Fvector v1, v2;
     ch1->GetVelocity(v1);
     ch2->GetVelocity(v2);
@@ -300,8 +300,8 @@ void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_
         else
             inherited::InitContact(c, do_collide, material_idx_1, material_idx_2);
         if (b_restrictor && do_collide &&
-            !(b1 ? static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g2)->ph_object)->ActorMovable() :
-                   static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g1)->ph_object)->ActorMovable()))
+            !(b1 ? static_cast<CPHCharacterBase*>(retrieveGeomUserData(c->geom.g2)->ph_object)->ActorMovable() :
+                   static_cast<CPHCharacterBase*>(retrieveGeomUserData(c->geom.g1)->ph_object)->ActorMovable()))
         {
             dJointID contact_joint = dJointCreateContactSpecial(nullptr, ContactGroup, c);
             Enable();
@@ -336,8 +336,9 @@ void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_
     }
 }
 
-void CPHActorCharacter::ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch)
+void CPHActorCharacter::ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* other)
 {
+    CPHCharacterBase* ch = static_cast<CPHCharacterBase*>(other);
     if (my_type != rtStalker || (ch->RestrictionType() != rtStalker && ch->RestrictionType() != rtStalkerSmall))
         return;
     float checkR = m_restrictors[rtStalkerSmall]

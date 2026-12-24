@@ -338,7 +338,7 @@ public:
     CPSLibrary PSLibrary;
     ParticleQuads Quads;
 
-    // null is a legal "no level" state - created in level_Load, deleted in level_Unload,
+    // null is a legal "no level" state - created as a level loads, deleted in level_Unload,
     // and a deferred quit event races net_Stop into these
     CDetailManager* Details{};
     CModelPool* Models{};
@@ -358,6 +358,13 @@ public:
 
 private:
     // Loading / Unloading
+    bool m_level_begun{}; // level_Load added its steps: level_Unload has something to take
+    void ForgetLevel();
+    void LoadShaders(IReader& fs);
+    // Beside the main line: files and buffers.
+    void LoadGeometry();
+    void PublishTrees();
+    void FinishLevel();
     void LoadBuffers(IReader* fs, bool alternative);
     void LoadVisuals(IReader* fs);
     void LoadLights(IReader* fs);
@@ -501,7 +508,7 @@ public:
     void reset_begin() override;
     void reset_end() override;
 
-    void level_Load(IReader*) override;
+    void level_Load(xray::load::Graph& load) override;
     void level_Unload() override;
 
     // tail (da_texture_stream.h): asks for the resident tail of a streamed texture instead of its whole chain.

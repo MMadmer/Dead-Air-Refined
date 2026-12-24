@@ -6,25 +6,6 @@ class CObjectAnimator;
 class CEffectorController;
 class CActor;
 
-class CActorCameraManager : public CCameraManager
-{
-    SCamEffectorInfo m_cam_info_hud;
-
-protected:
-    using inherited = CCameraManager;
-
-    void UpdateCamEffectors() override;
-    bool ProcessCameraEffector(CEffectorCam* eff) override;
-
-public:
-    CActorCameraManager() : inherited(false) {}
-    ~CActorCameraManager() override {}
-    IC void hud_camera_Matrix(Fmatrix& M)
-    {
-        M.set(m_cam_info_hud.r, m_cam_info_hud.n, m_cam_info_hud.d, m_cam_info_hud.p);
-    }
-};
-
 using GET_KOEFF_FUNC = Delegate<float()>;
 
 void AddEffector(CActor* A, int type, const shared_str& sect_name);
@@ -66,7 +47,7 @@ public:
     CAnimatorCamEffector();
     ~CAnimatorCamEffector() override;
     void Start(LPCSTR fn);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
     void SetCyclic(bool b) { m_bCyclic = b; }
     bool Valid() override;
     float GetAnimatorLength() { return fLifeTime; };
@@ -84,7 +65,7 @@ public:
     CAnimatorCamEffectorScriptCB(LPCSTR _cb) { cb_name = _cb; };
     bool Valid() override;
     bool AllowProcessingIfInvalid() override { return m_bAbsolutePositioning; }
-    void ProcessIfInvalid(SCamEffectorInfo& info) override;
+    void ProcessIfInvalid(CameraPose& view) override;
 };
 
 class CAnimatorCamLerpEffector : public CAnimatorCamEffector
@@ -95,7 +76,7 @@ protected:
 
 public:
     void SetFactorFunc(GET_KOEFF_FUNC f) { m_func = f; }
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };
 
 class CAnimatorCamLerpEffectorConst : public CAnimatorCamLerpEffector
@@ -172,6 +153,6 @@ private:
 public:
     CControllerPsyHitCamEffector(ECamEffectorType type, const Fvector& src_pos, const Fvector& target_pos, float time,
         float base_fov, float dest_fov);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };
 //////////////////////////////////////////////////////////////////////////

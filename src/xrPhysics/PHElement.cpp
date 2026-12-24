@@ -353,9 +353,7 @@ void CPHElement::PhTune(dReal step)
 {
     if (!isActive())
         return;
-    CPHContactBodyEffector* contact_effector = (CPHContactBodyEffector*)dBodyGetData(m_body);
-    if (contact_effector)
-        contact_effector->Apply();
+    ContactEffectors.Apply(m_body);
     VERIFY_BOUNDARIES2(cast_fv(dBodyGetPosition(m_body)), phBoundaries, PhysicsRefObject(), "PhTune body position");
 }
 // Wind drag on a free body. Only the light ones can notice: a can, a box, a sheet of paper -
@@ -1100,6 +1098,31 @@ void CPHElement::remove_geom(CODEGeom* g)
 {
     g->set_body(nullptr);
     CPHGeometryOwner::remove_geom(g);
+}
+
+void CPHElement::take_geometry(CPhysicsElement& from, xr_vector<IPhysicsGeometry*>& taken)
+{
+    CPHElement& source = static_cast<CPHElement&>(from);
+    while (source.has_geoms())
+    {
+        CODEGeom* g = source.geometry(0);
+        source.remove_geom(g);
+        g->set_bone_id(m_SelfID);
+        add_geom(g);
+        taken.push_back(g);
+    }
+}
+
+void CPHElement::drop_geometry(xr_vector<IPhysicsGeometry*>& taken)
+{
+    for (IPhysicsGeometry* geometry : taken)
+    {
+        CODEGeom* g = static_cast<CODEGeom*>(geometry);
+        remove_geom(g);
+        g->destroy();
+        xr_delete(g);
+    }
+    taken.clear();
 }
 
 #pragma todo(remake it using Geometry functions)

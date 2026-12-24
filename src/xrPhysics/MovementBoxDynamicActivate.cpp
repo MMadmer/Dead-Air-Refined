@@ -8,7 +8,7 @@
 #include "ph_valid_ode.h"
 #include "MathUtilsOde.h"
 #include "IPhysicsShellHolder.h"
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 
 namespace detail::movement_box
 {
@@ -57,58 +57,28 @@ float STestFootCallbackPars::callback_erp_factor = 1.f;
 float STestFootCallbackPars::decrement_depth = 0.05f;
 float STestFootCallbackPars::max_real_depth = 0.2f;
 template <class Pars>
-void TTestDepthCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void TTestDepthCallback(bool& do_collide, SPHContact& contact)
 {
     using namespace ::detail::movement_box;
 
     if (saved_callback)
-        saved_callback(do_colide, bo1, c, material_1, material_2);
+        saved_callback(do_collide, contact);
 
-    // the neighbors (InitContact) already check for a missing material - this one did not
-    if (!material_1 || !material_2)
+    if (!do_collide || contact.own.material->Flags.test(SGameMtl::flPassable) ||
+        contact.other.material->Flags.test(SGameMtl::flPassable))
         return;
 
-    if (do_colide && !material_1->Flags.test(SGameMtl::flPassable) && !material_2->Flags.test(SGameMtl::flPassable))
+    const float test_depth = contact.depth - Pars::decrement_depth;
+    save_max(max_depth, test_depth);
+    contact.friction *= Pars::calback_friction_factor;
+    if (test_depth > Pars::depth_to_use_force)
+        contact.push = Pars::callback_force_factor * ph_world->Gravity();
+    else if (test_depth > Pars::depth_to_change_softness_pars)
     {
-        float& depth = c.geom.depth;
-        float test_depth = depth - Pars::decrement_depth;
-        save_max(max_depth, test_depth);
-        c.surface.mu *= Pars::calback_friction_factor;
-        if (test_depth > Pars::depth_to_use_force)
-        {
-            float force = Pars::callback_force_factor * ph_world->Gravity();
-            dBodyID b1 = dGeomGetBody(c.geom.g1);
-            dBodyID b2 = dGeomGetBody(c.geom.g2);
-            if (b1)
-                dBodyAddForce(b1, c.geom.normal[0] * force, c.geom.normal[1] * force, c.geom.normal[2] * force);
-            if (b2)
-                dBodyAddForce(b2, -c.geom.normal[0] * force, -c.geom.normal[1] * force, -c.geom.normal[2] * force);
-            dxGeomUserData* ud1 = retrieveGeomUserData(c.geom.g1);
-            dxGeomUserData* ud2 = retrieveGeomUserData(c.geom.g2);
-
-            if (ud1)
-            {
-                CPhysicsShell* phsl = ud1->ph_ref_object->ObjectPPhysicsShell();
-                if (phsl)
-                    phsl->Enable();
-            }
-
-            if (ud2)
-            {
-                CPhysicsShell* phsl = ud2->ph_ref_object->ObjectPPhysicsShell();
-                if (phsl)
-                    phsl->Enable();
-            }
-
-            do_colide = false;
-        }
-        else if (test_depth > Pars::depth_to_change_softness_pars)
-        {
-            c.surface.soft_cfm = Pars::callback_cfm_factor;
-            c.surface.soft_erp = Pars::callback_erp_factor;
-        }
-        limit_above(depth, Pars::max_real_depth);
+        contact.softness = Pars::callback_cfm_factor;
+        contact.correction = Pars::callback_erp_factor;
     }
+    limit_above(contact.depth, Pars::max_real_depth);
 }
 
 ObjectContactCallbackFun* TestDepthCallback = &TTestDepthCallback<STestCallbackPars>;
@@ -198,103 +168,6 @@ public:
 
     void PhTune(dReal step) override { VelocityLimit(); }
 };
-////////////////////////////////////////////////////////////////////////////////////
-class CGetContactForces : public CPHUpdateObject
-{
-    dBodyID m_body;
-    float m_max_force_self;
-    float m_max_torque_self;
-
-    float m_max_force_self_y;
-    float m_max_force_self_sd;
-
-    float m_max_force_others;
-    float m_max_torque_others;
-
-public:
-    CGetContactForces(dBodyID b)
-    {
-        R_ASSERT(b);
-        m_body = b;
-        InitValues();
-    }
-    float mf_slf() { return m_max_force_self; }
-    float mf_othrs() { return m_max_force_others; }
-    float mt_slf() { return m_max_torque_self; }
-    float mt_othrs() { return m_max_torque_others; }
-    float mf_slf_y() { return m_max_force_self_y; }
-    float mf_slf_sd() { return m_max_force_self_sd; }
-protected:
-    void PhTune(dReal step) override
-    {
-        InitValues();
-        int num = dBodyGetNumJoints(m_body);
-        for (int i = 0; i < num; ++i)
-        {
-            dJointID joint = dBodyGetJoint(m_body, i);
-
-            if (dJointGetType(joint) == dJointTypeContact)
-            {
-                dJointSetFeedback(joint, ContactFeedBacks.add());
-            }
-        }
-    }
-
-    void PhDataUpdate(dReal step) override
-    {
-        int num = dBodyGetNumJoints(m_body);
-        for (int i = 0; i < num; i++)
-        {
-            dJointID joint = dBodyGetJoint(m_body, i);
-            if (dJointGetType(joint) == dJointTypeContact)
-            {
-                dJointFeedback* feedback = dJointGetFeedback(joint);
-                R_ASSERT2(feedback, "Feedback was not set!!!");
-                dxJoint* b_joint = (dxJoint*)joint;
-                dBodyID other_body = b_joint->node[1].body;
-                bool b_body_second = (b_joint->node[1].body == m_body);
-                dReal* self_force = feedback->f1;
-                dReal* self_torque = feedback->t1;
-                dReal* othrers_force = feedback->f2;
-                dReal* othrers_torque = feedback->t2;
-                if (b_body_second)
-                {
-                    other_body = b_joint->node[0].body;
-                    self_force = feedback->f2;
-                    self_torque = feedback->t2;
-                    othrers_force = feedback->f1;
-                    othrers_torque = feedback->t1;
-                }
-
-                save_max(m_max_force_self, _sqrt(dDOT(self_force, self_force)));
-                save_max(m_max_torque_self, _sqrt(dDOT(self_torque, self_torque)));
-                save_max(m_max_force_self_y, _abs(self_force[1]));
-                save_max(m_max_force_self_sd, _sqrt(self_force[0] * self_force[0] + self_force[2] * self_force[2]));
-                if (other_body)
-                {
-                    dVector3 shoulder;
-                    dVectorSub(shoulder, dJointGetPositionContact(joint), dBodyGetPosition(other_body));
-                    dReal shoulder_lenght = _sqrt(dDOT(shoulder, shoulder));
-
-                    save_max(m_max_force_others, _sqrt(dDOT(othrers_force, othrers_force)));
-                    if (!fis_zero(shoulder_lenght))
-                        save_max(m_max_torque_others, _sqrt(dDOT(othrers_torque, othrers_torque)) / shoulder_lenght);
-                }
-            }
-        }
-    }
-
-private:
-    void InitValues()
-    {
-        m_max_force_self = 0.f;
-        m_max_torque_self = 0.f;
-        m_max_force_others = 0.f;
-        m_max_torque_others = 0.f;
-        m_max_force_self_y = 0.f;
-        m_max_force_self_sd = 0.f;
-    }
-};
 /////////////////////////////////////////////////////////////////////////////////////
 bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u32 id, int num_it /*=8*/,
     int num_steps /*5*/, float resolve_depth /*=0.01f*/)
@@ -305,15 +178,16 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     VERIFY(mov_control);
     VERIFY(mov_control->character());
 
-    mov_control->character()->CPHObject::activate();
+    CPHCharacterBase* character = static_cast<CPHCharacterBase*>(mov_control->character());
+    character->CPHObject::activate();
     ph_world->Freeze();
-    mov_control->character()->UnFreeze();
+    character->UnFreeze();
 
-    saved_callback = mov_control->character()->ObjectContactCallBack();
+    saved_callback = character->ObjectContactCallBack();
 
-    mov_control->character()->SetObjectContactCallback(TestDepthCallback);
+    character->SetObjectContactCallback(TestDepthCallback);
 
-    mov_control->character()->SetWheelContactCallback(TestFootDepthCallback);
+    character->SetWheelContactCallback(TestFootDepthCallback);
 
     max_depth = 0.f;
 
@@ -334,18 +208,17 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
                                    mov_control->Boxes()[id].getradius();
     float max_vel = pass / 2.f / fnum_it / fnum_steps / fixed_step;
     float max_a_vel = M_PI / 8.f / fnum_it / fnum_steps / fixed_step;
-    VERIFY(mov_control->character());
-    dBodySetForce(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
-    dBodySetLinearVel(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
+    dBodySetForce(character->get_body(), 0.f, 0.f, 0.f);
+    dBodySetLinearVel(character->get_body(), 0.f, 0.f, 0.f);
 
     mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
 
-    CVelocityLimiter vl(mov_control->character()->get_body(), max_vel, max_vel);
+    CVelocityLimiter vl(character->get_body(), max_vel, max_vel);
     max_vel = 1.f / fnum_it / fnum_steps / fixed_step;
 
     bool ret = false;
-    mov_control->character()->SwitchOFFInitContact();
-    mov_control->character()->SetStaticContactCallBack(nullptr);
+    character->SwitchOFFInitContact();
+    character->SetStaticContactCallBack(nullptr);
     vl.Activate();
     vl.l_limit *= (fnum_it * fnum_steps / 5.f);
     vl.y_limit = vl.l_limit;
@@ -354,10 +227,10 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     {
         mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
 
-        VERIFY(mov_control->character()->b_exist);
-        mov_control->character()->Enable();
+        VERIFY(character->Exists());
+        character->Enable();
 
-        mov_control->character()->ApplyForce(0, ph_world->Gravity() * mov_control->character()->Mass(), 0);
+        character->ApplyForce(0, ph_world->Gravity() * character->Mass(), 0);
         max_depth = 0.f;
         ph_world->Step();
         if (max_depth < resolve_depth)
@@ -379,8 +252,8 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
         {
             max_depth = 0.f;
             mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
-            mov_control->character()->Enable();
-            mov_control->character()->ApplyForce(0, ph_world->Gravity() * mov_control->character()->Mass(), 0);
+            character->Enable();
+            character->ApplyForce(0, ph_world->Gravity() * character->Mass(), 0);
             ph_world->Step();
             ph_world->CutVelocity(max_vel, max_a_vel);
             if (max_depth < resolve_depth)
@@ -393,13 +266,13 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
             break;
     }
 
-    mov_control->character()->SwitchInInitContact();
-    mov_control->character()->SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
+    character->SwitchInInitContact();
+    character->SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
     vl.Deactivate();
 
     ph_world->UnFreeze();
 
-    mov_control->character()->SetObjectContactCallback(saved_callback);
+    character->SetObjectContactCallback(saved_callback);
     saved_callback = nullptr;
 
     return ret;
