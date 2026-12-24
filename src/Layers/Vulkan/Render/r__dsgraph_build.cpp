@@ -122,6 +122,9 @@ void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* roo
     // b) Should be rendered to special distort buffer in another pass
     VERIFY(pVisual->shader._get());
     const Shader* vis_sh = pVisual->shader._get();
+    // Whole from its first frame. What is held in the hands does not wait: a pass that binds its texture loads it.
+    if (vis_sh && !hud && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, distSQ, o.phase == CRender::PHASE_NORMAL))
+        return;
     ShaderElement* sh_d = vis_sh ? vis_sh->E[4]._get() : nullptr; // 4=L_special
     if (sh_d)
     {
@@ -216,6 +219,9 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     // b) Should be rendered to special distort buffer in another pass
     VERIFY(pVisual->shader._get());
     const Shader* vis_sh = pVisual->shader._get();
+    // A piece of the level that streams in: whole from its first frame.
+    if (vis_sh && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, distSQ, o.phase == CRender::PHASE_NORMAL))
+        return;
     ShaderElement* sh_d = vis_sh ? vis_sh->E[4]._get() : nullptr; // 4=L_special
     if (sh_d)
     {

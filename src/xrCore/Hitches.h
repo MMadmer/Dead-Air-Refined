@@ -27,6 +27,7 @@ enum class Work : u8
 enum class For : u8
 {
     Tasks,
+    Loads, // what a loader's thread reads
     Graphics, // the card or the thread that feeds it
     Count
 };

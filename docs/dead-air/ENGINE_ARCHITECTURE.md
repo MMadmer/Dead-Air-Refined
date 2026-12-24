@@ -39,7 +39,7 @@ lines, with a list of old violations that may only shrink.
 |---|---|---|
 | base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log) | jobs, arenas, handles, clocks, random streams |
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync` | the virtual file system, asynchronous reads, atomic writes |
-| services | `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
+| services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
 | scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
@@ -193,7 +193,8 @@ How many pieces may lie about is the quality preset's (`r__debris`): past it the
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.
-- **Assets are asked for by a handle** and arrive; a thing that is not there yet has a stand-in, never a wait.
+- **Assets are asked for by a handle** and arrive; a thing that is not there yet has a stand-in, never a wait
+  (`src/xrAssets`, `docs/dead-air/ASSETS.md`).
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
