@@ -5,8 +5,6 @@
 
 #include "character_info_defs.h"
 
-#include "PdaMsg.h"
-
 class CInventoryOwner;
 class CPda;
 
