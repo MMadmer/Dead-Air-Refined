@@ -256,7 +256,7 @@ public:
     HRESULT STDMETHODCALLTYPE Read(void* pv, ULONG cb, ULONG* read) override
     {
         const u64 n = std::min<u64>(cb, m_pos < m_size ? m_size - m_pos : 0);
-        CopyMemory(pv, m_data + m_pos, size_t(n));
+        memcpy(pv, m_data + m_pos, size_t(n));
         m_pos += n;
         if (read)
             *read = ULONG(n);
@@ -290,7 +290,7 @@ public:
     {
         if (!stat)
             return E_POINTER;
-        ZeroMemory(stat, sizeof(*stat));
+        memset(stat, 0, sizeof(*stat));
         stat->type = STGTY_STREAM;
         stat->cbSize.QuadPart = m_size;
         stat->grfMode = STGM_READ;
@@ -395,7 +395,7 @@ class GifSource final : public CDaMediaSource
                     u8* dst = &m_canvas[(size_t(f.top + y) * m_width + f.left) * 4];
                     for (u32 x = 0; x < rw; ++x, src += 4, dst += 4)
                         if (src[3])
-                            CopyMemory(dst, src, 4);
+                            memcpy(dst, src, 4);
                 }
             }
         }
@@ -408,7 +408,7 @@ class GifSource final : public CDaMediaSource
         const u32 rw = std::min(f.width, m_width > f.left ? m_width - f.left : 0);
         const u32 rh = std::min(f.height, m_height > f.top ? m_height - f.top : 0);
         for (u32 y = 0; y < rh; ++y)
-            ZeroMemory(&m_canvas[(size_t(f.top + y) * m_width + f.left) * 4], size_t(rw) * 4);
+            memset(&m_canvas[(size_t(f.top + y) * m_width + f.left) * 4], 0, size_t(rw) * 4);
     }
 
 public:
@@ -426,12 +426,8 @@ public:
         // WIC needs COM; a thread that has none joins the process's multithreaded apartment, whichever
         // thread loads the texture, without being initialised for good in one model or the other
         static const bool mta = [] {
-            // (Windows 8's: the engine's headers are set for 7, so it is looked up)
-            using Increment = HRESULT(WINAPI*)(void**);
-            HMODULE combase = LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-            const auto increment = combase ? reinterpret_cast<Increment>(GetProcAddress(combase, "CoIncrementMTAUsage")) : nullptr;
-            void* cookie = nullptr;
-            return increment && SUCCEEDED(increment(&cookie));
+            CO_MTA_USAGE_COOKIE cookie{};
+            return SUCCEEDED(CoIncrementMTAUsage(&cookie));
         }();
         UNUSED(mta);
         m_file = FS.r_open(fn);

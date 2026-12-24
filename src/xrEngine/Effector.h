@@ -31,7 +31,7 @@ public:
     IC ECamEffectorType GetType() { return eType; }
     virtual bool Valid() { return fLifeTime > 0.0f; }
 
-    // Moves the view of this frame. False: the effect has ended.
+    // Moves the view of this frame. False: the effect has ended, and the view is left as it came.
     virtual bool ProcessCam(CameraPose& view)
     {
         fLifeTime -= Device.fTimeDelta;

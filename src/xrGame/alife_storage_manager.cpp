@@ -1275,6 +1275,14 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     bool custom_present, std::span<const u8> custom_data,
     bool custom_backup_present, std::span<const u8> custom_backup_data)
 {
+    CTimer timer;
+    timer.Start();
+    float previous = 0.f;
+    const auto stage = [&] {
+        const float now = timer.GetElapsed_sec() * 1000.f;
+        return now - std::exchange(previous, now);
+    };
+
     string32 saveIdText;
     xr_sprintf(saveIdText, "%016llx", static_cast<unsigned long long>(save_id));
 
@@ -1292,12 +1300,14 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
         funct(file_name, static_cast<pcstr>(saveIdText), custom_present, customData,
             custom_backup_present, customBackupData);
     }
+    const float scripts = stage();
 
     IReader source(buffer, buffer_size);
     header().load(source);
     time_manager().load(source);
     spawns().load(source, file_name);
     graph().on_load();
+    const float base = stage();
     const u32 left_out = objects().load(source);
     // XMS: every placeholder gives way to the object it stands for, or keeps its id for an absent module
     XmsSaves::OnObjectsLoaded(objects());
@@ -1306,6 +1316,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     if (left_out)
         if (const u32 pruned = objects().remove_orphans())
             Msg("! XMS: pruned %u child object(s) of skipped parents", pruned);
+    const float world = stage();
 
     VERIFY(can_register_objects());
     can_register_objects(false);
@@ -1318,6 +1329,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
         register_object(object.second, false);
     }
     server().Ids().HandOutLast(SaveExtensionGameplay::given_back_ids());
+    const float registered = stage();
 
     registry().load(source);
     XmsSaves::OnRegistriesLoaded(registry());
@@ -1331,11 +1343,16 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     // still inside the deferred-on_register window, so the new objects join
     // the uniform on_register pass below exactly like on a new game.
     XmsGame::LateSpawnCompose(*this);
+    const float registries = stage();
 
     can_register_objects(true);
 
     for (auto& object : objects().objects())
         object.second->on_register();
+    const float told = stage();
+    Msg("* The world is loaded in %.1f ms: scripts %.1f ms, spawns and graph %.1f ms, objects %.1f ms, their registration "
+        "%.1f ms, registries %.1f ms, on_register %.1f ms",
+        previous, scripts, base, world, registered, registries, told);
 
     if (!g_pGameLevel)
         return;

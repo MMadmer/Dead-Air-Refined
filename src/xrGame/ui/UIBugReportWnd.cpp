@@ -202,7 +202,7 @@ void CUIBugReportWnd::Update()
     }
     else if (state == BugReportService::State::Failed)
     {
-        const xr_string detail = BugReportService::GetMessage();
+        const xr_string detail = BugReportService::Message();
         BugReportService::Reset();
         ShowResult(false, detail.c_str());
     }

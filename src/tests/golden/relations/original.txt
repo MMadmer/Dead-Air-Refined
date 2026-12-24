@@ -1,0 +1,154 @@
+communities
+actor 0 0 -1000 0 0 0 -1000 -1000 -1000 -1000 0 -1000 0 0 0 0 0 0 0 0 0 0 0 -1000 -1000
+bandit 1 -1000 300 -1000 -1000 0 0 -1000 -1000 -1000 -1000 -1000 -1000 0 -1000 300 -1000 0 -1000 -1000 0 -1000 -1000 -1000 -1000
+dolg 2 0 -1000 300 0 -1000 -1000 0 -1000 -1000 0 -1000 0 0 0 -1000 300 -1000 0 0 -1000 0 -1000 -1000 -1000
+ecolog 3 0 -1000 0 300 0 0 0 -1000 -1000 0 -1000 0 0 0 -1000 0 0 0 300 0 0 -1000 -1000 -1000
+freedom 4 0 0 -1000 0 300 -1000 -1000 -1000 -1000 0 -1000 0 0 0 0 -1000 300 0 0 -1000 -1000 -1000 -1000 -1000
+killer 5 -1000 0 -1000 0 -1000 0 -1000 -1000 -1000 -1000 -1000 -1000 0 -1500 0 -1000 -1000 -1000 0 300 -1000 -1000 -1000 -1000
+army 6 -1000 -1000 0 0 -1000 -1000 300 -1000 -1000 -1000 -1000 -1000 0 -1500 -1000 0 -1000 -1000 0 -1000 300 -1000 -1000 -1000
+monolith 7 -1000 -1000 -1000 -1000 -1000 -1000 -1000 300 -1000 -1000 300 -1000 0 -3000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 300 300 -1000
+monster 8 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 0 -1000 -1000 -1000 0 -3000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 1000 -1000
+stalker 9 0 -1000 0 0 0 -1000 -1000 -1000 -1000 300 -1000 0 0 0 -1000 0 0 0 0 -1000 -1000 -1000 -1000 -1000
+zombied 10 -1000 -1000 -1000 -1000 -1000 -1000 -1000 300 -1000 -1000 300 -1000 1 -3000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 0 300 -1000
+csky 11 0 -1000 0 0 0 -1000 -1000 -1000 -1000 0 -1000 300 0 0 -1000 0 0 300 0 -1000 -1000 -1000 -1000 -1000
+trader 12 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1000 -1000
+actor_stalker 13 0 -1000 0 0 0 -1500 -1500 -3000 -3000 0 -3000 0 0 0 0 0 0 0 0 -3000 0 0 -3000 -3000
+actor_bandit 14 0 300 -1000 -1000 0 0 -1000 -1000 -1000 -1000 -1000 -1000 0 0 300 0 0 0 0 0 0 0 -1000 -1000
+actor_dolg 15 0 -1000 300 0 -1000 -1000 0 -1000 -1000 0 -1000 0 0 0 0 300 0 0 0 0 0 0 -1000 -1000
+actor_freedom 16 0 0 -1000 0 300 -1000 -1000 -1000 -1000 0 -1000 0 0 0 0 0 300 0 0 0 0 0 -1000 -1000
+actor_csky 17 0 -1000 0 0 0 -1000 -1000 -1000 -1000 0 -1000 300 0 0 0 0 0 300 0 0 0 0 -1000 -1000
+actor_ecolog 18 0 -1000 0 300 0 0 0 -1000 -1000 0 -1000 0 0 0 0 0 0 0 300 0 0 0 -1000 -1000
+actor_killer 19 -1000 0 -1000 0 -1000 300 -1000 -1000 -1000 -1000 -1000 -1000 0 0 0 0 0 0 0 300 0 0 -1000 -1000
+actor_army 20 0 -1000 0 0 -1000 -1000 300 -1000 -1000 -1000 -1000 -1000 0 0 0 0 0 0 0 0 300 0 -1000 -1000
+actor_monolith 21 0 -1000 -1000 -1000 -1000 -1000 -1000 300 -1000 -1000 0 -1000 0 0 0 0 0 0 0 0 0 300 0 -1000
+actor_zombied 22 -1000 -1000 -1000 -1000 -1000 -1000 -1000 300 1000 -1000 300 -1000 0 0 -1000 -1000 -1000 -1000 -1000 -1000 -1000 0 300 -1000
+arena_enemy 23 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -3000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 -1000 0
+sympathy actor 0
+sympathy bandit 0
+sympathy dolg 0
+sympathy ecolog 0
+sympathy freedom 0
+sympathy killer 0
+sympathy army 0
+sympathy monolith 0
+sympathy monster 0
+sympathy stalker 0
+sympathy zombied 0
+sympathy csky 0
+sympathy trader 0
+sympathy actor_stalker 0
+sympathy actor_bandit 0
+sympathy actor_dolg 0
+sympathy actor_freedom 0
+sympathy actor_csky 0
+sympathy actor_ecolog 0
+sympathy actor_killer 0
+sympathy actor_army 0
+sympathy actor_monolith 0
+sympathy actor_zombied 0
+sympathy arena_enemy 0
+ranks
+novice 499 0 0 0 0 0 0 0 0
+trainee 1499 0 0 0 0 0 0 0 0
+experienced 2999 0 0 0 0 0 0 0 0
+professional 4999 0 0 0 0 0 0 0 0
+veteran 7499 0 0 0 0 0 0 0 0
+expert 10499 0 0 0 0 0 0 0 0
+master 13999 0 0 0 0 0 0 0 0
+legend 0 0 0 0 0 0 0 0 0
+killed novice 1
+killed trainee 1
+killed experienced 2
+killed professional 2
+killed veteran 3
+killed expert 3
+killed master 4
+killed legend 4
+reputations
+terrible -1999 0 0 0 0 0 0 0 0 0
+really_bad -1499 0 0 0 0 0 0 0 0 0
+very_bad -999 0 0 0 0 0 0 0 0 0
+bad -499 0 0 0 0 0 0 0 0 0
+neutral 499 0 0 0 0 0 0 0 0 0
+good 999 0 0 0 0 0 0 0 0 0
+very_good 1499 0 0 0 0 0 0 0 0 0
+really_good 1999 0 0 0 0 0 0 0 0 0
+excellent 0 0 0 0 0 0 0 0 0 0
+monsters
+actor 255 1 1 1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 0 0 -1 -1 1 -2
+human 255 0 1 1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 0 0 -1 -1 1 0
+zoo_monster 39 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+boar 40 -1 -1 0 1 -1 1 -1 -1 -1 -1 -1 0 -1 0 0 -1 -1 0 0 0 0 1 0
+bloodsucker 41 -1 -1 0 -1 1 -1 -1 -1 0 -1 -1 0 0 0 0 0 -1 0 0 0 0 1 0
+flesh 42 -1 -1 0 1 -1 1 -1 -1 -1 -1 -1 0 -1 0 0 -1 -1 0 0 0 0 1 0
+dog 43 -1 -1 0 -1 -1 -1 1 1 -2 -2 -2 0 -1 0 0 -2 -2 0 -1 -1 0 1 0
+pseudodog 44 -1 -1 0 -1 -1 -1 1 1 -2 -2 -2 -2 -1 0 0 -2 -2 0 -1 -1 0 1 0
+cat 45 -1 -1 0 -1 0 -1 -2 -2 1 0 -1 0 1 0 0 0 -1 0 -2 -2 0 1 0
+chimera 46 -1 -1 0 -1 -1 -1 -2 -2 0 1 -1 0 -1 -1 0 -1 -1 0 0 0 0 1 0
+giant 47 -1 -1 0 -1 -1 -1 -2 -2 -1 -1 1 0 -1 0 0 -1 0 0 0 0 0 1 0
+zombie 48 -1 -1 0 0 0 0 0 -2 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0
+burer 49 -1 -1 0 -1 0 -1 -1 -1 1 -1 -1 0 1 0 0 0 0 0 0 0 0 1 0
+controller 50 -1 -1 0 0 0 0 0 0 0 -1 0 0 0 1 0 0 0 0 0 0 0 1 0
+poltergeist 51 -1 -1 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 1 0
+snork 52 -1 -1 0 -1 0 -1 -2 -2 0 -1 -1 0 0 0 0 1 0 0 0 0 0 1 0
+fracture 53 -1 -1 0 -1 -1 -1 -2 -2 -1 -1 0 0 0 0 0 0 1 0 0 0 1 1 0
+bird 54 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0
+rat 55 -1 0 0 0 0 0 -1 -1 -2 0 0 0 0 0 0 0 0 0 1 -1 0 1 0
+tushkano 56 -1 -1 0 0 0 0 -1 -1 -2 0 0 0 0 0 0 0 0 0 -1 1 0 1 0
+corpse 57 -1 -1 0 0 0 0 0 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0 0
+trader 58 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+arena_monstr 59 -2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+-1000000 is rank 0 and reputation 0
+-2000 is rank 0 and reputation 0
+-1000 is rank 0 and reputation 2
+-500 is rank 0 and reputation 3
+-1 is rank 0 and reputation 4
+0 is rank 0 and reputation 4
+1 is rank 0 and reputation 4
+99 is rank 0 and reputation 4
+100 is rank 0 and reputation 4
+299 is rank 0 and reputation 4
+300 is rank 0 and reputation 4
+599 is rank 1 and reputation 5
+600 is rank 1 and reputation 5
+899 is rank 1 and reputation 5
+900 is rank 1 and reputation 5
+1000 is rank 1 and reputation 6
+2000 is rank 2 and reputation 8
+5000 is rank 4 and reputation 8
+8000 is rank 5 and reputation 8
+14000 is rank 7 and reputation 8
+1000000 is rank 7 and reputation 8
+attitudes of nobody: 0 11025 0 bcc78dbea5b9357d
+attitudes of actor: 0 7497 3528 56c03625a40ad7ed
+attitudes of bandit: 0 3528 7497 90d09a9c4349f6d3
+attitudes of dolg: 0 5733 5292 631a0d36ea11101d
+attitudes of ecolog: 0 7497 3528 9a308e53e2d5dffd
+attitudes of freedom: 0 5733 5292 fad684b215644315
+attitudes of killer: 0 3528 7497 ead2ae6cd915f291
+attitudes of army: 0 3528 7497 eec15c4158965dca
+attitudes of monolith: 0 2646 8379 737c2d2bb7567d35
+attitudes of monster: 441 1323 9261 6fa141f5b02f5a04
+attitudes of stalker: 0 5733 5292 c5acb3f8702972ee
+attitudes of zombied: 0 2646 8379 a8b69ba97f10a6ef
+attitudes of csky: 0 5733 5292 05b4ff6e92dbdb4d
+attitudes of trader: 0 10143 882 c5093015c5759de1
+attitudes of actor_stalker: 0 7056 3969 f3eeb9b3829e5053
+attitudes of actor_bandit: 0 6615 4410 81c50261cf8368b1
+attitudes of actor_dolg: 0 7497 3528 1a76efd65164c3e5
+attitudes of actor_freedom: 0 7497 3528 2139f3193a7102dd
+attitudes of actor_csky: 0 7497 3528 059190dbe6495dd5
+attitudes of actor_ecolog: 0 8379 2646 4e5a36233363d419
+attitudes of actor_killer: 0 6174 4851 9e5c2cfe84bca2b7
+attitudes of actor_army: 0 6615 4410 247aa1b514688fe1
+attitudes of actor_monolith: 0 6615 4410 6de5c511110b5821
+attitudes of actor_zombied: 441 3087 7497 66068c5a6f8face3
+attitudes of arena_enemy: 0 882 10143 6fe4cd3cf4d04fc9
+after 500 changes 62e6384336ca39a3
+after 1000 changes aec5054c66ef22f1
+after 1500 changes 849e11e154eea08a
+after 2000 changes 7104f9dcaaf32b92
+after 2500 changes 437f51c483548197
+after 3000 changes a3af8272e1483bfa
+after 3500 changes d237897e23bda1bd
+after 4000 changes 22ef34b5312a586a

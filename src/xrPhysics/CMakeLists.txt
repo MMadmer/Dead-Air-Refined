@@ -312,8 +312,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\World"
     FILES
-    GeometryBits.cpp
-    GeometryBits.h
     IPHWorld.h
     params.cpp
     params.h

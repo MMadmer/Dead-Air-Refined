@@ -147,15 +147,26 @@ void make_evaluation_functions()
     }
 }
 
+static void use_settings(std::unique_ptr<CInifile> settings)
+{
+    static std::unique_ptr<CInifile> used;
+    used = std::move(settings);
+    pSettings = pSettingsGrizzly = pGameIni = used.get();
+}
+
 void set_settings(const std::string& text)
 {
     static std::string kept;
     static std::unique_ptr<IReader> reader;
-    static std::unique_ptr<CInifile> ini;
     kept = text;
     reader = std::make_unique<IReader>(kept.data(), kept.size());
-    ini = std::make_unique<CInifile>(reader.get());
-    pSettings = pSettingsGrizzly = pGameIni = ini.get();
+    use_settings(std::make_unique<CInifile>(reader.get()));
+}
+
+void read_settings()
+{
+    string_path file;
+    use_settings(std::make_unique<CInifile>(FS.update_path(file, "$game_config$", "system.ltx")));
 }
 
 bool mount_game(bool original)

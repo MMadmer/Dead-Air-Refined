@@ -66,6 +66,7 @@ void CPatrolPathStorage::load_raw(
 void CPatrolPathStorage::load(IReader& stream)
 {
     IReader* chunk = stream.open_chunk(0);
+    R_ASSERT2(chunk, "The ways have no count");
     const u32 size = chunk->r_u32();
     chunk->close();
 
@@ -75,17 +76,24 @@ void CPatrolPathStorage::load(IReader& stream)
     destroy_registry();
 
     chunk = stream.open_chunk(1);
+    R_ASSERT2(chunk, "The ways are not in the file");
     for (u32 i = 0; i < size; ++i)
     {
         std::pair<shared_str, CPatrolPath*> pair{};
 
         IReader* chunk1 = chunk->open_chunk(i);
+        if (!chunk1)
+        {
+            Msg("! The file has %u ways of %u", i, size);
+            break;
+        }
         IReader* chunk2 = chunk1->open_chunk(0);
-
+        R_ASSERT2(chunk2, "A way has no name");
         load_data(pair.first, *chunk2);
         chunk2->close();
 
         chunk2 = chunk1->open_chunk(1);
+        R_ASSERT2(chunk2, "A way has no points");
         load_data(pair.second, *chunk2);
         chunk2->close();
 
@@ -118,7 +126,7 @@ void CPatrolPathStorage::load(IReader& stream)
 void CPatrolPathStorage::save(IWriter& stream)
 {
     stream.open_chunk(0);
-    stream.w_u32(m_registry.size());
+    stream.w_u32(u32(m_registry.size()));
     stream.close_chunk();
 
     stream.open_chunk(1);

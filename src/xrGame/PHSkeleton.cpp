@@ -40,7 +40,7 @@ void CPHSkeleton::RespawnInit()
     if (K)
     {
         K->LL_SetBoneRoot(0);
-        K->LL_SetBonesVisible(0xffffffffffffffffL);
+        K->LL_SetBonesVisible(BoneSet::all());
         K->CalculateBones_Invalidate();
         K->CalculateBones(TRUE);
     }
@@ -89,7 +89,7 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
             if (K)
             {
                 K->LL_SetBoneRoot(po->saved_bones.root_bone);
-                K->LL_SetBonesVisible(po->saved_bones.bones_mask);
+                obj->LoadBonesVisible(*K, po->saved_bones.bones_mask);
             }
         }
         SpawnInitPhysics(D);
@@ -155,7 +155,7 @@ void CPHSkeleton::SaveNetState(NET_Packet& P)
     P.w_u8(m_flags.get());
     if (K)
     {
-        P.w_u64(K->LL_GetBonesVisible());
+        P.w_u64(K->LL_GetBonesVisible().word(0));
         P.w_u16(K->LL_GetBoneRoot());
     }
     else
@@ -214,7 +214,7 @@ void CPHSkeleton::LoadNetState(NET_Packet& P)
     P.r_u8(m_flags.flags);
     if (K)
     {
-        K->LL_SetBonesVisible(P.r_u64());
+        obj->LoadBonesVisible(*K, P.r_u64());
         K->LL_SetBoneRoot(P.r_u16());
     }
 
@@ -299,22 +299,18 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
     IKinematics* newKinematics = smart_cast<IKinematics*>(O->Visual());
     IKinematics* pKinematics = smart_cast<IKinematics*>(obj->Visual());
 
-    Flags64 mask0, mask1;
     u16 split_bone = m_unsplited_shels.front().second;
-    mask1.assign(pKinematics->LL_GetBonesVisible()); // source bones mask
+    const BoneSet whole = pKinematics->LL_GetBonesVisible();
     pKinematics->LL_SetBoneVisible(split_bone, FALSE, TRUE);
 
     pKinematics->CalculateBones_Invalidate();
     pKinematics->CalculateBones(TRUE);
 
-    mask0.assign(pKinematics->LL_GetBonesVisible()); // first part mask
-    VERIFY2(mask0.flags, "mask0 -Zero");
-    mask0.invert();
-    mask1._and (mask0.flags); // second part mask
+    const BoneSet kept = pKinematics->LL_GetBonesVisible(), parted = whole - kept;
+    VERIFY(!kept.empty() && !parted.empty());
 
     newKinematics->LL_SetBoneRoot(split_bone);
-    VERIFY2(mask1.flags, "mask1 -Zero");
-    newKinematics->LL_SetBonesVisible(mask1.flags);
+    newKinematics->LL_SetBonesVisible(parted);
 
     newKinematics->CalculateBones_Invalidate();
     newKinematics->CalculateBones(TRUE);

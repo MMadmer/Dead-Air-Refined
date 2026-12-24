@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "zombie.h"
-#include "zombie_state_manager.h"
+#include "zombie_brain.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "EntityCondition.h"
 #include "ai/monsters/monster_velocity_space.h"
@@ -10,12 +10,12 @@
 
 CZombie::CZombie()
 {
-    StateMan = xr_new<CStateManagerZombie>(this);
+    Brain.reset(xr_new<CZombieBrain>(this));
 
     CControlled::init_external(this);
 }
 
-CZombie::~CZombie() { xr_delete(StateMan); }
+CZombie::~CZombie() = default;
 void CZombie::Load(LPCSTR section)
 {
     inherited::Load(section);

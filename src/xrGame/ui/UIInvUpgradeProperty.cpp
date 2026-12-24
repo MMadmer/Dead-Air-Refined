@@ -14,115 +14,57 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade.h"
-#include "inventory_upgrade_property.h"
+#include "upgrade_rules.h"
 #include "UIHelper.h"
 
-UIProperty::UIProperty() : CUIWindow(UIProperty::GetDebugType())
-{
-    m_text[0] = 0;
-}
+UIProperty::UIProperty() : CUIWindow(UIProperty::GetDebugType()) {}
 
-void UIProperty::init_from_xml(CUIXml& ui_xml)
+void UIProperty::init_from_xml(CUIXml& ui_xml, const UpgradeGraph::Property& property)
 {
     CUIXmlInit::InitWindow(ui_xml, "properties", 0, this);
     SetWndPos(Fvector2().set(0, 0));
 
     m_ui_icon = UIHelper::CreateStatic(ui_xml, "properties:icon", this);
     m_ui_text = UIHelper::CreateStatic(ui_xml, "properties:text", this);
+
+    m_property_id = property.id;
+    m_ui_icon->InitTexture(property.icon.c_str());
+    m_ui_icon->SetTextureColor(property.color);
 }
 
-bool UIProperty::init_property(shared_str const& property_id)
-{
-    m_property_id = property_id;
-    if (!get_property())
-    {
-        return false;
-    }
-    m_ui_icon->InitTexture(get_property()->icon_name());
-    m_ui_icon->SetTextureColor(get_property()->icon_color());
-    return true;
-}
-
-UIProperty::Property_type* UIProperty::get_property()
-{
-    if (!ai().get_alife())
-    {
-        return nullptr;
-    }
-    Property_type* proper = ai().alife().inventory_upgrade_manager().get_property(m_property_id);
-    VERIFY(proper);
-    return proper;
-}
-
-bool UIProperty::read_value_from_section(LPCSTR section, LPCSTR param, float& result)
-{
-    result = 0.0f;
-    if (!section || !pSettings->section_exist(section))
-    {
-        return false;
-    }
-
-    if (pSettings->line_exist(section, param) && *pSettings->r_string(section, param))
-    {
-        result = pSettings->r_float(section, param);
-        return true;
-    }
-    return false;
-}
+const UpgradeGraph::Property* UIProperty::get_property() const { return upgrade_graph()->find_property(m_property_id); }
 
 bool UIProperty::compute_value(ItemUpgrades_type const& item_upgrades)
 {
-    if (!get_property())
-    {
+    const UpgradeGraph& graph = *upgrade_graph();
+    const UpgradeGraph::Property* property = get_property();
+    if (!property)
         return false;
-    }
 
-    int prop_count = 0;
-    string2048 buf;
-    buf[0] = 0;
-    ItemUpgrades_type::const_iterator ib_upg = item_upgrades.begin();
-    ItemUpgrades_type::const_iterator ie_upg = item_upgrades.end();
-    for (; ib_upg != ie_upg; ++ib_upg)
+    string2048 sections{};
+    for (const shared_str& id : item_upgrades)
     {
-        Upgrade_type* upgr = ai().alife().inventory_upgrade_manager().get_upgrade(*ib_upg);
-        VERIFY(upgr);
-        for (u8 i = 0; i < inventory::upgrade::max_properties_count; i++)
+        const UpgradeGraph::Upgrade* upgrade = graph.find(id);
+        if (!upgrade)
+            continue;
+        for (const UpgradeGraph::Index index : upgrade->properties)
         {
-            if (upgr->get_property_name(i)._get() == m_property_id._get())
-            {
-                LPCSTR upgr_section = upgr->section();
-                if (prop_count > 0)
-                {
-                    xr_strcat(buf, sizeof(buf), ", ");
-                }
-                xr_strcat(buf, sizeof(buf), upgr_section);
-                ++prop_count;
-            }
+            if (index == UpgradeGraph::none || &graph.property(index) != property)
+                continue;
+            if (sections[0])
+                xr_strcat(sections, ", ");
+            xr_strcat(sections, upgrade->section.c_str());
         }
     }
-    if (prop_count > 0)
-    {
-        return show_result(buf);
-    }
-    return false;
+    return sections[0] && show_result(sections);
 }
 
 bool UIProperty::show_result(LPCSTR values)
 {
-    if (get_property() && get_property()->run_functor(values, m_text))
-    {
-        m_ui_text->SetText(m_text);
-        return true;
-    }
-    else
-    {
-        m_ui_text->SetText("");
-        return false;
-    }
+    const UpgradeGraph::Property* property = get_property();
+    const pcstr text = property ? upgrades::description(*property, values) : "";
+    m_ui_text->SetText(text);
+    return text[0] != 0;
 }
 
 // =================== UIPropertiesWnd =====================================================
@@ -151,32 +93,13 @@ bool UIInvUpgPropertiesWnd::init_from_xml(LPCSTR xml_name)
 
     m_Upgr_line = UIHelper::CreateStatic(ui_xml, "properties:upgr_line", this, false);
 
-    LPCSTR properties_section = "upgrades_properties";
-
-    VERIFY2(
-        pSettings->section_exist(properties_section), make_string("Section [%s] does not exist !", properties_section));
-    VERIFY2(pSettings->line_count(properties_section), make_string("Section [%s] is empty !", properties_section));
-    shared_str property_id;
-
-    CInifile::Sect& inv_section = pSettings->r_section(properties_section);
-    auto ib = inv_section.Data.begin();
-    auto ie = inv_section.Data.end();
-    for (; ib != ie; ++ib)
+    for (const UpgradeGraph::Property& property : upgrade_graph()->properties())
     {
-        UIProperty* ui_property = xr_new<UIProperty>(); // load one time !!
-        ui_property->init_from_xml(ui_xml);
-
-        property_id._set((*ib).first);
-        if (!ui_property->init_property(property_id))
-        {
-            Msg("! Invalid property <%s> in inventory upgrade manager!", property_id.c_str());
-            xr_delete(ui_property);
-            continue;
-        }
-
+        UIProperty* ui_property = xr_new<UIProperty>();
+        ui_property->init_from_xml(ui_xml, property);
         m_properties_ui.push_back(ui_property);
         AttachChild(ui_property);
-    } // for ib
+    }
     ui_xml.SetLocalRoot(stored_root);
     return true;
 }
@@ -209,14 +132,14 @@ void UIInvUpgPropertiesWnd::set_info(ItemUpgrades_type const& item_upgrades)
 
 void UIInvUpgPropertiesWnd::set_upgrade_info(Upgrade_type& upgrade)
 {
-    if (!upgrade.is_known())
+    if (!upgrade.known)
     {
         SetWndSize(Fvector2().set(0, 0));
         return;
     }
 
     m_temp_upgrade_vector.clear();
-    m_temp_upgrade_vector.push_back(upgrade.id());
+    m_temp_upgrade_vector.push_back(upgrade.id);
     set_info(m_temp_upgrade_vector);
 }
 

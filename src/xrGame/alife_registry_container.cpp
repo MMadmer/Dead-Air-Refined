@@ -23,8 +23,6 @@ size_t EntriesOf(const Data& data)
         return data.size();
     else if constexpr (requires { data.Size(); })
         return data.Size();
-    else if constexpr (requires { data.personal; })
-        return data.personal.size() + data.communities.size();
     else
         return 1;
 }
@@ -53,13 +51,8 @@ size_t ForgetRepeated(vGameTasks& tasks)
 void CALifeRegistryContainer::forget(const u16 id, const bool had_relations)
 {
     get<CInfoPortionRegistry>().remove(id, true);
-    if (!had_relations)
-        return;
-
-    get<CRelationRegistry>().remove_if([id](const u16 owner, RELATION_DATA& data) {
-        data.personal.erase(id);
-        return owner == id;
-    });
+    if (had_relations)
+        get<Relations>().forget(id);
 }
 
 size_t CALifeRegistryContainer::compact(const CALifeObjectRegistry& objects)
@@ -70,15 +63,9 @@ size_t CALifeRegistryContainer::compact(const CALifeObjectRegistry& objects)
         return object && !smart_cast<CSE_ALifeInventoryItem*>(object);
     };
 
-    size_t entries = 0;
+    size_t entries = get<Relations>().keep(is_known);
     const size_t infos = get<CInfoPortionRegistry>().remove_if(
         [&](const u16 owner, const KnownInfos&) { return !is_known(owner); });
-    const size_t relations = get<CRelationRegistry>().remove_if([&](const u16 owner, RELATION_DATA& data) {
-        if (!is_known(owner))
-            return true;
-        entries += std::erase_if(data.personal, [&](const auto& relation) { return !is_known(relation.first); });
-        return false;
-    });
 
     get<CMapLocationRegistry>().remove_if([&](u16, MapLocationList& locations) {
         entries += locations.RemoveIf(
@@ -100,7 +87,7 @@ size_t CALifeRegistryContainer::compact(const CALifeObjectRegistry& objects)
         entries += news.Trim();
         return false;
     });
-    return infos + relations + entries;
+    return infos + entries;
 }
 
 void CALifeRegistryContainer::report()
@@ -111,14 +98,23 @@ void CALifeRegistryContainer::report()
     static_assert(std::size(Names) == Count);
     size_t number = 0;
     AnyOf([&]<typename Registry>(Registry& registry) {
-        size_t entries = 0;
-        for (const auto& [owner, data] : registry.objects())
-            entries += EntriesOf(data);
+        size_t entries = 0, owners = 0;
+        if constexpr (std::is_same_v<Registry, Relations>)
+        {
+            entries = registry.size();
+            owners = registry.owners().size();
+        }
+        else
+        {
+            owners = registry.objects().size();
+            for (const auto& [owner, data] : registry.objects())
+                entries += EntriesOf(data);
+        }
 
         CMemoryWriter bytes;
         if constexpr (IsSaved<Registry>)
             registry.Registry::save(bytes);
-        Msg("- %-17s: %zu entries of %zu owners, %zu bytes in a save", Names[number++], entries, registry.objects().size(),
+        Msg("- %-17s: %zu entries of %zu owners, %zu bytes in a save", Names[number++], entries, owners,
             size_t(bytes.tell()));
         return false;
     });

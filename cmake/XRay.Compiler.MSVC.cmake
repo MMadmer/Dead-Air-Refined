@@ -18,19 +18,6 @@ add_compile_options(
     /wd4201 # nonstandard extension used : nameless struct/union
 )
 
-# AddressSanitizer is incompatible with /RTC, link-time code generation and incremental linking, and mimalloc hides
-# the allocations from it.
-option(XRAY_USE_ASAN "Use AddressSanitizer" OFF)
-if (XRAY_USE_ASAN)
-    add_compile_options(/fsanitize=address)
-    string(REGEX REPLACE "/RTC(su|[1su])" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
-    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
-    add_link_options(/INCREMENTAL:NO)
-    if (NOT MEMORY_ALLOCATOR STREQUAL "standard")
-        message(WARNING "XRAY_USE_ASAN works best with -DMEMORY_ALLOCATOR=standard (mimalloc hides allocations from ASan)")
-    endif()
-endif()
-
 set(CMAKE_EXE_LINKER_FLAGS_DEV "/INCREMENTAL")
 set(CMAKE_SHARED_LINKER_FLAGS_DEV "/INCREMENTAL")
 set(CMAKE_EXE_LINKER_FLAGS_RELEASE "/INCREMENTAL:NO")
@@ -41,3 +28,5 @@ add_link_options(
     $<$<CONFIG:Release>:/OPT:ICF>
     $<$<CONFIG:Release>:/CGTHREADS:8>
 )
+
+include(XRay.Sanitizer)

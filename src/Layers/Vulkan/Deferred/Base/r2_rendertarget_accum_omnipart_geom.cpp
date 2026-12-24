@@ -13,7 +13,7 @@ void CRenderTarget::accum_omnip_geom_create()
 
         g_accum_omnip_vb.Create(vCount * vSize);
         u8* pData = static_cast<u8*>(g_accum_omnip_vb.Map());
-        CopyMemory(pData, du_sphere_part_vertices, vCount * vSize);
+        memcpy(pData, du_sphere_part_vertices, vCount * vSize);
         g_accum_omnip_vb.Unmap(true); // upload vertex data
     }
 
@@ -23,7 +23,7 @@ void CRenderTarget::accum_omnip_geom_create()
 
         g_accum_omnip_ib.Create(iCount * 2);
         u8* pData = static_cast<u8*>(g_accum_omnip_ib.Map());
-        CopyMemory(pData, du_sphere_part_faces, iCount * 2);
+        memcpy(pData, du_sphere_part_faces, iCount * 2);
         g_accum_omnip_ib.Unmap(true); // upload index data
     }
 }

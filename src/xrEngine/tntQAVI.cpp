@@ -14,8 +14,8 @@ CAviPlayerCustom::CAviPlayerCustom()
     m_aviIC = nullptr;
     m_pDecompressedBuf = nullptr;
 
-    ZeroMemory(&m_biOutFormat, sizeof(BITMAPINFOHEADER));
-    ZeroMemory(&m_biInFormat, sizeof(BITMAPINFOHEADER));
+    memset(&m_biOutFormat, 0, sizeof(BITMAPINFOHEADER));
+    memset(&m_biInFormat, 0, sizeof(BITMAPINFOHEADER));
 
     m_fRate = 0.0f;
     m_fCurrentRate = 0.0f;
@@ -69,7 +69,7 @@ bool CAviPlayerCustom::Load(char* fname)
     // Найти чанк FOURCC('movi')
 
     MMCKINFO mmckinfoParent;
-    ZeroMemory(&mmckinfoParent, sizeof(mmckinfoParent));
+    memset(&mmckinfoParent, 0, sizeof(mmckinfoParent));
     mmckinfoParent.fccType = mmioFOURCC('A', 'V', 'I', ' ');
     MMRESULT res;
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoParent, nullptr, MMIO_FINDRIFF)))
@@ -78,7 +78,7 @@ bool CAviPlayerCustom::Load(char* fname)
         return false;
     }
 
-    ZeroMemory(&mmckinfoParent, sizeof(mmckinfoParent));
+    memset(&mmckinfoParent, 0, sizeof(mmckinfoParent));
     mmckinfoParent.fccType = mmioFOURCC('h', 'd', 'r', 'l');
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoParent, nullptr, MMIO_FINDLIST)))
     {
@@ -87,7 +87,7 @@ bool CAviPlayerCustom::Load(char* fname)
     }
     //-------------------------------------------------------------------
     //++strl
-    ZeroMemory(&mmckinfoParent, sizeof(mmckinfoParent));
+    memset(&mmckinfoParent, 0, sizeof(mmckinfoParent));
     mmckinfoParent.fccType = mmioFOURCC('s', 't', 'r', 'l');
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoParent, nullptr, MMIO_FINDLIST)))
     {
@@ -96,7 +96,7 @@ bool CAviPlayerCustom::Load(char* fname)
     }
 
     //++strh
-    ZeroMemory(&mmckinfoParent, sizeof(mmckinfoParent));
+    memset(&mmckinfoParent, 0, sizeof(mmckinfoParent));
     mmckinfoParent.fccType = mmioFOURCC('s', 't', 'r', 'h');
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoParent, nullptr, MMIO_FINDCHUNK)))
     {
@@ -105,7 +105,7 @@ bool CAviPlayerCustom::Load(char* fname)
     }
 
     AVIStreamHeaderCustom strh;
-    ZeroMemory(&strh, sizeof(strh));
+    memset(&strh, 0, sizeof(strh));
     if (mmckinfoParent.cksize != (DWORD)mmioRead(hmmioFile, (HPSTR)&strh, mmckinfoParent.cksize))
     {
         mmioClose(hmmioFile, 0);
@@ -118,7 +118,7 @@ bool CAviPlayerCustom::Load(char* fname)
         return false;
 
     AVIFILEINFO aviInfo;
-    ZeroMemory(&aviInfo, sizeof(aviInfo));
+    memset(&aviInfo, 0, sizeof(aviInfo));
     if (AVIERR_OK != AVIFileInfo(aviFile, &aviInfo, sizeof(aviInfo)))
     {
         AVIFileRelease(aviFile);
@@ -138,7 +138,7 @@ bool CAviPlayerCustom::Load(char* fname)
     m_pDecompressedBuf = (u8*)xr_malloc(m_dwWidth * m_dwHeight * 4 + 4);
 
     //++strf
-    ZeroMemory(&mmckinfoParent, sizeof(mmckinfoParent));
+    memset(&mmckinfoParent, 0, sizeof(mmckinfoParent));
     mmckinfoParent.fccType = mmioFOURCC('s', 't', 'r', 'f');
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoParent, nullptr, MMIO_FINDCHUNK)))
     {
@@ -199,7 +199,7 @@ bool CAviPlayerCustom::Load(char* fname)
 
     //-------------------------------------------------------------------
     MMCKINFO mmckinfoSubchunk;
-    ZeroMemory(&mmckinfoSubchunk, sizeof(mmckinfoSubchunk));
+    memset(&mmckinfoSubchunk, 0, sizeof(mmckinfoSubchunk));
     mmckinfoSubchunk.fccType = mmioFOURCC('m', 'o', 'v', 'i');
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoSubchunk, nullptr, MMIO_FINDLIST)) ||
         mmckinfoSubchunk.cksize <= 4)
@@ -235,7 +235,7 @@ bool CAviPlayerCustom::Load(char* fname)
     }
 
     // Найти чанк FOURCC('idx1')
-    ZeroMemory(&mmckinfoSubchunk, sizeof(mmckinfoSubchunk));
+    memset(&mmckinfoSubchunk, 0, sizeof(mmckinfoSubchunk));
     mmckinfoSubchunk.fccType = mmioFOURCC('i', 'd', 'x', '1');
 
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoSubchunk, nullptr, MMIO_FINDCHUNK)) ||

@@ -86,22 +86,20 @@ static float bezier(float x0, float x1, float x2, float x3, float t)
 //(time, value) coordinates, so time is used as both a coordinate and a
 // parameter for this curve type.
 //======================================================================
-static float bez2_time(float x0, float x1, float x2, float x3, float time, float* t0, float* t1)
+static float bez2_time(float x0, float x1, float x2, float x3, float time)
 {
-    float v, t;
-
-    t = *t0 + (*t1 - *t0) * 0.5f;
-    v = bezier(x0, x1, x2, x3, t);
-    if (_abs(time - v) > .0001f)
+    // Past an hour a time is known to a quarter of a thousandth only: the search ends with the halves as well.
+    constexpr int halves = 32;
+    float t0 = 0.f, t1 = 1.f, t = .5f;
+    for (int i = 0; i < halves; ++i)
     {
-        if (v > time)
-            *t1 = t;
-        else
-            *t0 = t;
-        return bez2_time(x0, x1, x2, x3, time, t0, t1);
+        t = t0 + (t1 - t0) * 0.5f;
+        const float v = bezier(x0, x1, x2, x3, t);
+        if (_abs(time - v) <= .0001f)
+            break;
+        (v > time ? t1 : t0) = t;
     }
-    else
-        return t;
+    return t;
 }
 
 //======================================================================
@@ -111,14 +109,14 @@ static float bez2_time(float x0, float x1, float x2, float x3, float time, float
 //======================================================================
 static float bez2(st_Key* key0, st_Key* key1, float time)
 {
-    float x, y, t, t0 = 0.0f, t1 = 1.0f;
+    float x, y, t;
 
     if (key0->shape == SHAPE_BEZ2)
         x = key0->time + key0->param[2];
     else
         x = key0->time + (key1->time - key0->time) / 3.0f;
 
-    t = bez2_time(key0->time, x, key1->time + key1->param[0], key1->time, time, &t0, &t1);
+    t = bez2_time(key0->time, x, key1->time + key1->param[0], key1->time, time);
 
     if (key0->shape == SHAPE_BEZ2)
         y = key0->value + key0->param[3];

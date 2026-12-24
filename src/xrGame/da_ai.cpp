@@ -14,7 +14,7 @@
 #include "da_ai_search.h"
 
 #include "ai/stalker/ai_stalker.h"
-#include "character_community.h"
+#include "factions.h"
 #include "Hit.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -197,7 +197,7 @@ void stats_print_and_reset()
 
     for (const auto& [community, table] : g_by_community)
     {
-        const shared_str name = CHARACTER_COMMUNITY::IndexToId(community, nullptr, true);
+        const shared_str name = factions().communities.name(community);
         xr_sprintf(prefix, "c=%s", name.size() ? name.c_str() : "unknown");
         print_table(prefix, table);
     }

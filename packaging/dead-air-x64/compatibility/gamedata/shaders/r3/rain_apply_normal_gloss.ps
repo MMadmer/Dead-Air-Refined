@@ -1,15 +1,7 @@
 #pragma hlsl 2021
 #include "common.h"
 
-#ifndef ISAMPLE
-#define ISAMPLE 0
-#endif
-
-#ifndef USE_MSAA
 Texture2D s_patched_normal;
-#else
-Texture2DMS<float4, MSAA_SAMPLES> s_patched_normal;
-#endif
 
 struct rain_apply_output
 {
@@ -19,19 +11,9 @@ struct rain_apply_output
 
 // [DA_PORT] The colour is stub_notransform_2uv.vs's and unused here: declared so the position sits
 // in the register the vertex shader writes it to, which DirectX 12 checks and D3D11 did not.
-#ifdef MSAA_OPTIMIZATION
-rain_apply_output main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 color : COLOR0, float4 pos2d : SV_Position, uint iSample : SV_SAMPLEINDEX)
-#else
 rain_apply_output main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 color : COLOR0, float4 pos2d : SV_Position)
-#endif
 {
-#ifndef USE_MSAA
     const float4 patched = s_patched_normal.Sample(smp_nofilter, tc);
-#elif !defined(MSAA_OPTIMIZATION)
-    const float4 patched = s_patched_normal.Load(int2(tc * pos_decompression_params2.xy), ISAMPLE);
-#else
-    const float4 patched = s_patched_normal.Load(int2(tc * pos_decompression_params2.xy), iSample);
-#endif
 
     // Two finished numbers arrive from the patch pass, and neither is recovered by inverting
     // the other. The normal's length carries the additive gloss (0.5 = none, 1 = full); alpha
@@ -49,11 +31,7 @@ rain_apply_output main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 col
     const float3 n = patched.xyz / max(len, 1e-4);
 
     rain_apply_output output;
-#ifndef GBUFFER_OPTIMIZATION
-    output.normal = float4(n, 1.0);
-#else
     output.normal = float4(gbuf_pack_normal(n), 0.0, 0.0);
-#endif
 
     // MRT1 blends rgb multiplicatively into albedo (the wet darkening) and ALPHA additively
     // into the G-buffer gloss - which used to receive a hard 0 - so wet concrete, asphalt and

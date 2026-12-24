@@ -77,6 +77,8 @@ void set_settings(const std::string& text);
 // data. False, with the reason said, without a game. `original` mounts the configs, scripts and spawns Dead Air itself
 // shipped and nothing of ours: data that never changes, for goldens.
 bool mount_game(bool original = false);
+// The game's settings made of the mounted game's system.ltx.
+void read_settings();
 
 // A repeatable random sequence.
 struct Random

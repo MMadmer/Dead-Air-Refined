@@ -14,20 +14,6 @@ void CRender::render_hud_shadow()
         return;
     if (!Target || !Target->hud_shadow_available())
         return;
-    // The pass reads the deferred position as a plain 2D surface; under MSAA that target is
-    // multisampled, so the feature stays off there instead of guessing a sample. Say so once:
-    // a player who enabled the Maximum preset with MSAA on reports "weapon shadows stopped
-    // working" otherwise, and the session log carries no clue.
-    if (o.msaa)
-    {
-        static bool reported = false;
-        if (!reported)
-        {
-            Msg("! [hud_shadow] r__hud_shadow is on, but MSAA is active - the first-person self-shadow stays off until MSAA is disabled");
-            reported = true;
-        }
-        return;
-    }
     if (!g_pWorld || !g_pWorld->pHUD)
         return;
     if (o.sunstatic || !ps_r2_ls_flags.test(R2FLAG_SUN))
@@ -136,12 +122,9 @@ void CRender::render_hud_shadow()
     Target->phase_hud_shadow(RCache);
 }
 
-bool CRenderTarget::copy_depth(CBackend& cmd_list)
+void CRenderTarget::copy_depth(CBackend& cmd_list)
 {
-    if (!rt_depth_copy || RImplementation.o.msaa)
-        return false;
     HW.get_context(cmd_list.context_id)->CopyResource(rt_depth_copy->pSurface, rt_Render_Depth->pSurface);
-    return true;
 }
 
 void CRenderTarget::phase_smap_hud(CBackend& cmd_list)

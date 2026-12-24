@@ -35,7 +35,7 @@ submission records that report as handled; failed submissions remain retryable,
 and an already handled crash does not prompt again.
 
 Public builds receive their upload credential through the ignored
-`src/xrGame/ui/BugReportSecrets.local.h` build-time header. The repository
+`src/xrServices/BugReportSecrets.local.h` build-time header. The repository
 fallback deliberately contains no credential, and report contents or
 authorization headers must never be written to the engine log.
 

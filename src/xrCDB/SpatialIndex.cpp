@@ -347,7 +347,7 @@ struct RayQuery
         return ((leaves >= Wide(0.f)) & (leaves >= enters) & (enters <= range)).mask() & lanes_with_all(block.type, all_of);
     }
     // Fsphere::intersect, eight at once and in its order of operations.
-    ICF u32 things(const Things& block, Rest) const
+    ICF u32 things(const Things& block, Wide& enters) const
     {
         const Wide x = start[0] - Wide(block.at[0]), y = start[1] - Wide(block.at[1]), z = start[2] - Wide(block.at[2]);
         const Wide r(block.radius);
@@ -356,12 +356,25 @@ struct RayQuery
         const Wide discriminant = b * b - square * c;
         const Wide zero(0.f);
         const Wide side = root(greater(discriminant, zero));
-        const Wide enters = range * (zero - b - side) * inverse_square, leaves = range * (side - b) * inverse_square;
+        const Wide leaves = range * (side - b) * inverse_square;
+        enters = range * (zero - b - side) * inverse_square;
         const Wide outside = (enters >= zero) & (enters < range);
         const Wide inside = (enters < zero) & (leaves >= zero);
         return ((discriminant >= zero) & (outside | inside)).mask() & lanes_with_all(block.type, all_of);
     }
+    ICF u32 things(const Things& block, Rest) const
+    {
+        Wide enters;
+        return things(block, enters);
+    }
 };
+
+RayQuery ray_query(u32 all_of, const Fvector& start, const Fvector& dir, float range)
+{
+    const float square = range * range;
+    return {{start.x, start.y, start.z}, {dir.x, dir.y, dir.z}, {1.f / dir.x, 1.f / dir.y, 1.f / dir.z}, range, square,
+        1.f / square, 0.05f + 1e-3f * std::min(range, 5000.f), all_of | PLACED};
+}
 
 struct FrustumQuery
 {
@@ -779,8 +792,8 @@ void SpatialIndex::update()
     }
 }
 
-template <typename Query>
-void SpatialIndex::walk(Found& found, const Query& query) const
+template <typename Query, typename Take>
+void SpatialIndex::visit(const Query& query, Take&& take) const
 {
     struct Step
     {
@@ -789,10 +802,6 @@ void SpatialIndex::walk(Found& found, const Query& query) const
         typename Query::Rest rest;
     };
 
-    found.clear();
-    Marks& marks = t_marks;
-    std::shared_lock lock(m_lock);
-    marks.prepare(m_entries.size());
     for (u32 kind = 0; kind < Kinds; ++kind)
     {
         const Tree& tree = m_trees[kind];
@@ -810,16 +819,25 @@ void SpatialIndex::walk(Found& found, const Query& query) const
                 const u32 lane = std::countr_zero(lanes);
                 const u32 child = step.block * LANES + lane;
                 if (step.level)
-                {
                     steps[count++] = {child, step.level - 1, below[lane]};
-                    continue;
-                }
-                const Things& things = tree.things[child];
-                for (u32 hits = query.things(things, below[lane]); hits; hits &= hits - 1)
-                    marks.add(things.item[std::countr_zero(hits)]);
+                else
+                    take(tree.things[child], below[lane]);
             }
         }
     }
+}
+
+template <typename Query>
+void SpatialIndex::walk(Found& found, const Query& query) const
+{
+    found.clear();
+    Marks& marks = t_marks;
+    std::shared_lock lock(m_lock);
+    marks.prepare(m_entries.size());
+    visit(query, [&](const Things& things, const typename Query::Rest& rest) {
+        for (u32 hits = query.things(things, rest); hits; hits &= hits - 1)
+            marks.add(things.item[std::countr_zero(hits)]);
+    });
     found.reserve(marks.count());
     marks.drain([&](u32 item) { found.push_back(m_entries[item].owner); });
 }
@@ -839,9 +857,30 @@ void SpatialIndex::q_sphere(Found& found, u32 any_of, const Fvector& center, flo
 
 void SpatialIndex::q_ray(Found& found, u32 all_of, const Fvector& start, const Fvector& dir, float range) const
 {
-    const float square = range * range;
-    walk(found, RayQuery{{start.x, start.y, start.z}, {dir.x, dir.y, dir.z}, {1.f / dir.x, 1.f / dir.y, 1.f / dir.z}, range, square,
-        1.f / square, 0.05f + 1e-3f * std::min(range, 5000.f), all_of | PLACED});
+    walk(found, ray_query(all_of, start, dir, range));
+}
+
+void SpatialIndex::q_ray(xr_vector<Met>& met, u32 all_of, const Fvector& start, const Fvector& dir, float range) const
+{
+    met.clear();
+    const RayQuery query = ray_query(all_of, start, dir, range);
+    {
+        std::shared_lock lock(m_lock);
+        visit(query, [&](const Things& things, RayQuery::Rest) {
+            Wide enters;
+            const u32 found = query.things(things, enters);
+            if (!found)
+                return;
+            alignas(16) float at[LANES];
+            greater(enters, 0.f).store(at);
+            for (u32 hits = found; hits; hits &= hits - 1)
+            {
+                const u32 lane = std::countr_zero(hits), item = things.item[lane];
+                met.push_back({m_entries[item].owner, at[lane], item});
+            }
+        });
+    }
+    std::ranges::sort(met, [](const Met& a, const Met& b) { return a.at != b.at ? a.at < b.at : a.item < b.item; });
 }
 
 void SpatialIndex::q_frustum(Found& found, u32 any_of, const CFrustum& frustum) const

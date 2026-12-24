@@ -57,7 +57,7 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 		const float base_alt = da_cloud_params.y;
 		const float thickness = max(da_cloud_params2.y, 50.0f);
 		const float rise = max(base_alt - eye_position.y, 100.0f);
-		const float3 to_sun = -da_sun_dir_real.xyz;
+		const float3 to_sun = -da_sun_dir.xyz;
 		const float sun_up = saturate(to_sun.y * 4.0f + 0.2f);
 		float3 sun, sky;
 		da_cloud_lights(sun_up, sun, sky);
@@ -79,7 +79,7 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 					+ da_cloud_lightning(float3(hit.x, base_alt + thickness * 0.3f, hit.y), d);
 				const float alpha = saturate(d * 1.6f);
 				const float haze = pow(1.0f - dir.y, 4.0f);
-				c = lerp(c, (fog_color.rgb - da_lightning_fog.rgb) * 1.2f, haze * 0.85f);
+				c = lerp(c, da_fog_color.rgb * 1.2f, haze * 0.85f);
 				col = c * alpha;
 				T = 1.0f - alpha;
 			}
@@ -91,7 +91,7 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 	{
 		const float t_deck = max(da_cloud_params.y - eye_position.y, 100.0f) / max(dir.y, 0.02f);
 		const float fogf = da_cloud_fog(dir.y, t_deck);
-		col = lerp(col, (fog_color.rgb - da_lightning_fog.rgb) * (1.0f - T), fogf);
+		col = lerp(col, da_fog_color.rgb * (1.0f - T), fogf);
 		T = lerp(T, 1.0f - overcast, fogf);
 		col *= 1.0f - fogf;
 	}

@@ -102,8 +102,8 @@ void detail_fold_sprites(CDetailManager::DetailVec& objects)
     if (size >= 128)
     {
         u32 h = 0, w = 0;
-        CopyMemory(&h, bytes + 12, 4);
-        CopyMemory(&w, bytes + 16, 4);
+        memcpy(&h, bytes + 12, 4);
+        memcpy(&w, bytes + 16, 4);
         const bool dx10 = !memcmp(bytes + 84, "DX10", 4);
         const bool dxt1 = !memcmp(bytes + 84, "DXT1", 4);
         const s64 off = 128 + (dx10 ? 20 : 0);

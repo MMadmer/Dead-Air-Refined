@@ -1,8 +1,8 @@
 #pragma once
 
-#include "encyclopedia_article_defs.h"
 #include "GameTaskDefs.h"
 #include "map_location.h"
+#include "task_definitions.h"
 
 // XXX: include "xrScriptEngine/script_space_forward.hpp" into Functor.hpp, define functor
 #include "xrScriptEngine/Functor.hpp"
@@ -12,51 +12,22 @@ class CGameTask;
 
 using task_state_functors = xr_vector<luabind::functor<bool>>;
 
-class SScriptTaskHelper : public ISerializable
+class SGameTaskObjective
 {
-public:
-    xr_vector<shared_str> m_s_complete_lua_functions;
-    xr_vector<shared_str> m_s_fail_lua_functions;
-
-    xr_vector<shared_str> m_s_lua_functions_on_complete;
-    xr_vector<shared_str> m_s_lua_functions_on_fail;
-
-public:
-    bool not_empty()
-    {
-        return m_s_complete_lua_functions.size() || m_s_fail_lua_functions.size() ||
-            m_s_lua_functions_on_complete.size() || m_s_lua_functions_on_fail.size();
-    }
-
-    void save(IWriter& stream) override;
-    void load(IReader& stream) override;
-
-    void init_functors(xr_vector<shared_str>& v_src, task_state_functors& v_dest);
-};
-
-class SGameTaskObjective : public ISerializable
-{
-    friend struct SGameTaskKey;
     friend class CGameTask;
     friend class CGameTaskManager;
 
 protected:
     CGameTask* m_parent{};
-    ETaskState m_task_state;
-    ETaskType m_task_type;
-    SScriptTaskHelper m_pScriptHelper;
+    ETaskState m_task_state{eTaskStateDummy};
+    ETaskType m_task_type{eTaskTypeDummy};
 
 public:
     TASK_OBJECTIVE_ID m_idx;
     shared_str m_Title;
     shared_str m_Description;
 
-    // encyclopedia
-    shared_str m_article_id;
-    shared_str m_article_key;
-
-    // icon
-    Frect m_icon_rect;
+    shared_str m_article_id; // of the encyclopedia
     shared_str m_icon_texture_name;
 
     // PDA visibility. A hidden objective takes no row in the task list at all - it is
@@ -78,22 +49,19 @@ public:
     ALife::_TIME_ID m_timer_finish{};
 
 private:
-    // infos
-    xr_vector<shared_str> m_completeInfos;
-    xr_vector<shared_str> m_failInfos;
-    xr_vector<shared_str> m_infos_on_complete;
-    xr_vector<shared_str> m_infos_on_fail;
+    TaskEnds m_infos;
+    TaskEnds m_function_names;
 
-    // functions
-    task_state_functors m_fail_lua_functions;
-    task_state_functors m_complete_lua_functions;
+    // The functions of these names: FindFunctions.
+    task_state_functors m_complete_functions;
+    task_state_functors m_fail_functions;
+    task_state_functors m_on_complete_functions;
+    task_state_functors m_on_fail_functions;
 
-    task_state_functors m_lua_functions_on_complete;
-    task_state_functors m_lua_functions_on_fail;
+    void Load(const ObjectiveDefinition& definition);
 
 public:
-    SGameTaskObjective();
-    SGameTaskObjective(CGameTask* parent, TASK_OBJECTIVE_ID idx);
+    SGameTaskObjective(CGameTask* parent, TASK_OBJECTIVE_ID idx) : m_parent(parent), m_idx(idx) {}
 
     CGameTask* GetParent() const { return m_parent; }
 
@@ -104,9 +72,6 @@ public:
     virtual MapLocationId LinkedMapLocation() { return m_linked_map_location; }
 
     ETaskState UpdateState();
-
-    void save(IWriter& stream) override;
-    void load(IReader& stream) override;
 
 private:
     void SendInfo(const xr_vector<shared_str>&);
@@ -139,11 +104,11 @@ public:
 
     // encyclopedia
     void SetArticleID_script(cpcstr id) { m_article_id = id; }
-    void SetArticleKey_script(cpcstr key) { m_article_key = key; }
+    void SetArticleKey_script(cpcstr) {} // nothing asks for it
 
     // icon
     auto GetIconName_script() const { return m_icon_texture_name.c_str(); }
-    void SetIconName_script(pcstr tex);
+    void SetIconName_script(pcstr tex) { m_icon_texture_name = tex; }
 
     // map
     void SetMapHint_script(pcstr hint) { m_map_hint = hint; }
@@ -163,7 +128,8 @@ public:
     void AddOnFailInfo_script(pcstr str);
     void AddOnFailFunc_script(pcstr str);
 
-    void CommitScriptHelperContents();
+    // Looks the functions up by their names.
+    void FindFunctions();
 };
 
 using OBJECTIVES_VECTOR = xr_vector<SGameTaskObjective>;
@@ -180,14 +146,14 @@ private:
     TASK_OBJECTIVE_ID m_active_objective{ ROOT_TASK_OBJECTIVE };
 
 public:
-    CGameTask();
-    CGameTask(const TASK_ID& id);
+    CGameTask() : SGameTaskObjective(this, ROOT_TASK_OBJECTIVE) {}
+    explicit CGameTask(const TaskDefinition& definition) : CGameTask() { Load(definition); }
 
-public:
-    void Load(const TASK_ID& id);
+    void Load(const TaskDefinition& definition);
 
-    void save(IWriter& stream) override;
-    void load(IReader& stream) override;
+    // A save keeps the task itself, neither its steps nor its infos.
+    void save(IWriter& stream);
+    void load(IReader& stream);
 
     void ChangeStateCallback() override;
 
@@ -209,7 +175,7 @@ public:
     void FillEncyclopedia() const;
 
     // for scripting access
-    void Load_script(pcstr id) { Load(id); }
+    void Load_script(pcstr id);
 
     auto GetID_script() const { return m_ID.c_str(); }
     void SetID_script(pcstr id) { m_ID = id; }

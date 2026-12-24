@@ -238,6 +238,14 @@ xr_vector<xr_string> BuildStackTrace(const Platform::Fault& fault, u16 maxFrames
     return BuildStackTrace(Platform::state_of(*Platform::exception_of(fault).ContextRecord), maxFramesCount);
 }
 
+size_t StackTraceHash()
+{
+    void* frames[62];
+    ULONG hash = 0;
+    RtlCaptureStackBackTrace(1, ULONG(std::size(frames)), frames, &hash);
+    return hash;
+}
+
 xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
 {
     CONTEXT currentThreadCtx = {};

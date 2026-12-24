@@ -5,7 +5,6 @@
 
 #include "StdAfx.h"
 #include "Level_Bullet_Manager.h"
-#include "da_ai.h"
 #include "Entity.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level.h"
@@ -36,9 +35,7 @@ namespace
 // A bullet leaves its shooter alone until it has flown this far or has bounced.
 constexpr float parent_ignore_distance = 3.f;
 // A flight that goes on from a surface looks for the next one behind this, so that it does not meet the same again.
-constexpr float contact_skin = 1e-3f;
-// How far behind a face of the level its solid may end.
-constexpr float solid_reach = 100.f;
+constexpr float contact_skin = combat::one_place;
 
 Fvector along(const Fvector& from, const Fvector& direction, float distance)
 {
@@ -86,11 +83,11 @@ bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object,
     const bool actor = smart_cast<const CActor*>(entity) != nullptr;
     if (!actor && !smart_cast<const CAI_Stalker*>(entity))
         return true;
-    const ICollisionForm* form = object->GetCForm();
-    if (!form || form->Type() != cftObject)
+    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(object->GetCForm());
+    if (!form)
         return true;
 
-    Fsphere sphere = form->getSphere();
+    Fsphere sphere = form->take_sphere();
     object->XFORM().transform_tiny(sphere.P);
     float distance = rd.range;
     if (sphere.intersect_full(rd.start, rd.dir, distance) == Fsphere::rpNone)
@@ -111,28 +108,27 @@ bool CBulletManager::TakeObject(collide::rq_result& result, LPVOID params)
     SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     if (result.range <= EPS)
         return true;
-    if (result.O->ID() == query.bullet.struck_object && u32(result.element) < 64 &&
-        (query.bullet.struck_parts >> result.element & 1))
+    if (result.O->ID() == query.bullet.struck_object && query.bullet.struck_parts.test(u32(result.element)))
         return true;
     query.contact = { result.O, result.element, result.range };
     return false;
 }
 
-bool CBulletManager::NearestObject(const SBullet& bullet, const Fvector& start, const Fvector& direction, float range,
-    SPassedList* passed, SContact& contact)
+bool CBulletManager::NearestObject(SLane& lane, const SBullet& bullet, const Fvector& start, const Fvector& direction,
+    float range, SPassedList* passed, SContact& contact) const
 {
     if (range <= EPS)
         return false;
     SObjectQuery query{ *this, bullet, passed, {} };
     const collide::ray_defs rd(start, direction, range, CDB::OPT_FULL_TEST, collide::rqtObject);
-    Level().ObjectSpace.RayQuery(m_rq_results, rd, TakeObject, &query, MayStrike, nullptr);
+    Level().ObjectSpace.RayQuery(lane.objects, rd, TakeObject, &query, MayStrike, nullptr);
     if (!query.contact.object)
         return false;
     contact = query.contact;
     return true;
 }
 
-bool CBulletManager::FirstContact(SBullet& bullet, const combat::Chord& chord, SContact& contact)
+bool CBulletManager::FirstContact(SLane& lane, SBullet& bullet, const combat::Chord& chord, SContact& contact) const
 {
     const float skin = bullet.time == 0.f && bullet.fly_dist > 0.f ? contact_skin : 0.f;
     const Fvector start = along(chord.from, chord.direction, skin);
@@ -141,33 +137,33 @@ bool CBulletManager::FirstContact(SBullet& bullet, const combat::Chord& chord, S
         return false;
 
     bool met = false;
-    m_collider.ray_query(CDB::OPT_ONLYNEAREST, Level().ObjectSpace.GetStaticModel(), start, chord.direction, range);
-    if (m_collider.r_count())
+    lane.collider.ray_query(CDB::OPT_ONLYNEAREST, Level().ObjectSpace.GetStaticModel(), start, chord.direction, range);
+    if (lane.collider.r_count())
     {
         met = true;
-        range = m_collider.r_begin()->range;
-        contact = { nullptr, m_collider.r_begin()->id, range };
+        range = lane.collider.r_begin()->range;
+        contact = { nullptr, lane.collider.r_begin()->id, range };
     }
 
     SPassedList passed;
-    met |= NearestObject(bullet, start, chord.direction, range, &passed, contact);
-    FlownPast(bullet, start, chord.direction, passed, met ? &contact : nullptr);
+    met |= NearestObject(lane, bullet, start, chord.direction, range, &passed, contact);
+    FlownPast(lane, bullet, start, chord.direction, passed, met ? &contact : nullptr);
     contact.distance += skin;
 
 #ifdef DEBUG
     extern BOOL g_bDrawBulletHit;
     if (g_bDrawBulletHit)
     {
-        m_next_bullet_points.push_back(chord.from);
-        m_next_bullet_points.push_back(along(chord.from, chord.direction, met ? contact.distance : chord.length));
+        lane.points.push_back(chord.from);
+        lane.points.push_back(along(chord.from, chord.direction, met ? contact.distance : chord.length));
     }
 #endif
     return met;
 }
 
 // The people the bullet flew past hear it, and the people of the AI duck: whoever stands before the thing it struck, once.
-void CBulletManager::FlownPast(SBullet& bullet, const Fvector& start, const Fvector& direction, const SPassedList& passed,
-    const SContact* struck)
+void CBulletManager::FlownPast(SLane& lane, SBullet& bullet, const Fvector& start, const Fvector& direction,
+    const SPassedList& passed, const SContact* struck)
 {
     for (u32 i = 0; i < passed.count; ++i)
     {
@@ -179,26 +175,26 @@ void CBulletManager::FlownPast(SBullet& bullet, const Fvector& start, const Fvec
         bullet.missed[bullet.missed_next] = person.id;
         bullet.missed_next = u8((bullet.missed_next + 1) % std::size(bullet.missed));
 
-        const Fvector point = along(start, direction, person.distance);
         // One whine a bullet is enough for the others; the actor always hears his.
-        if (person.actor || !bullet.whined)
-            m_Whines.push_back(
-                { point, bullet.shot.volley, bullet.shot.parent_id, person.id, bullet.shot.hit_type });
+        const SWhine whine{ along(start, direction, person.distance), bullet.shot.volley, bullet.shot.parent_id,
+            person.id, bullet.shot.hit_type };
+        lane.misses.push_back({ whine, direction, person.actor || !bullet.whined });
         bullet.whined = true;
-        da_ai_sense_queue_near_miss(bullet.shot.parent_id, person.id, point, direction);
     }
 }
 
-CBulletManager::SImpact& CBulletManager::AddImpact(const SBullet& bullet, const Fvector& from, const Fvector& direction,
-    const Fvector& point, const Fvector& normal, u16 object_id, int element, u16 material, combat::Outcome outcome)
+CBulletManager::SImpact& CBulletManager::AddImpact(SLane& lane, const SBullet& bullet, const Fvector& from,
+    const Fvector& direction, const Fvector& point, const Fvector& normal, u16 object_id, int element, u16 material,
+    combat::Outcome outcome)
 {
     // The hit is as strong as the bullet is still fast.
     const float power = bullet.shot.power * bullet.speed / bullet.max_speed;
-    return m_Impacts.emplace_back(SImpact{ bullet.shot, from, direction, point, normal, power, 0.f,
+    return lane.impacts.emplace_back(SImpact{ bullet.shot, from, direction, point, normal, power, 0.f,
         bullet.bullet.armor_piercing, element, object_id, material, outcome });
 }
 
-bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, const SContact& contact)
+bool CBulletManager::StrikeObject(
+    SLane& lane, SBullet& bullet, const combat::Chord& chord, const SContact& contact) const
 {
     const Fvector direction = chord.direction;
     const Fvector point = along(chord.from, direction, contact.distance);
@@ -207,10 +203,9 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
     if (bullet.struck_object != id)
     {
         bullet.struck_object = id;
-        bullet.struck_parts = 0;
+        bullet.struck_parts.clear();
     }
-    if (part < 64)
-        bullet.struck_parts |= u64(1) << part;
+    bullet.struck_parts.set(part);
 
     IKinematics* kinematics = smart_cast<IKinematics*>(contact.object->Visual());
     if (!kinematics)
@@ -225,7 +220,8 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
 
     const combat::Strike strike = combat::strike(bullet.bullet, direction, bullet.speed, normal, surface,
         { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
-    SImpact& impact = AddImpact(bullet, chord.from, direction, point, normal, id, part, material, strike.outcome);
+    SImpact& impact =
+        AddImpact(lane, bullet, chord.from, direction, point, normal, id, part, material, strike.outcome);
     // The push is what the bullet has lost.
     impact.impulse = bullet.shot.impulse * (bullet.speed - strike.speed) / bullet.max_speed;
     if (strike.outcome == combat::Outcome::stopped)
@@ -244,47 +240,25 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
     return true;
 }
 
-const combat::Face* CBulletManager::SolidBehind(
-    const SBullet& bullet, const Fvector& point, const Fvector& direction, int triangle, bool& stops)
+combat::Behind CBulletManager::LookBehind(
+    SLane& lane, const SBullet& bullet, const Fvector& point, const Fvector& direction, int triangle) const
 {
-    stops = false;
-    const float reach = _min(bullet.max_dist - bullet.fly_dist, solid_reach);
-    m_collider.ray_query(CDB::OPT_FULL_TEST, Level().ObjectSpace.GetStaticModel(),
-        along(point, direction, -combat::one_place), direction, reach + combat::one_place);
+    const auto lets_in = [&](int face) {
+        const combat::Surface surface = surface_of(level_material(face, point));
+        return surface.open() || combat::face_share(bullet.bullet.armor_piercing, surface.resistance) > 0.f;
+    };
+    const combat::Behind behind = combat::look_behind(lane.collider, *Level().ObjectSpace.GetStaticModel(), point,
+        direction, triangle, bullet.max_dist - bullet.fly_dist, lets_in);
 
-    // The back of a sheet may answer a hair before its front.
-    m_faces.clear();
-    for (size_t i = 0; i < m_collider.r_count(); ++i)
-    {
-        const CDB::RESULT& face = m_collider.r_begin()[i];
-        const float distance = face.range - combat::one_place;
-        if (face.id != triangle && distance > -contact_skin)
-            m_faces.push_back({ distance, face.id, level_normal(face.id).dotproduct(direction) < 0.f });
-    }
-    std::sort(m_faces.begin(), m_faces.end(), [](const combat::Face& a, const combat::Face& b) {
-        return a.distance < b.distance || (a.distance == b.distance && a.triangle < b.triangle);
-    });
-
-    const int exit = combat::solid_exit(m_faces.data(), int(m_faces.size()));
-    if (exit < 0 || m_faces[exit].distance < combat::one_place)
-        return nullptr;
-
-    // A solid with a body in it is a room, and what the bullet struck is the wall's skin.
-    SContact inside;
-    if (NearestObject(bullet, along(point, direction, contact_skin), direction, m_faces[exit].distance - contact_skin,
-            nullptr, inside))
-        return nullptr;
-
-    for (int i = 0; i < exit && !stops; ++i)
-    {
-        const combat::Surface surface = surface_of(level_material(m_faces[i].triangle, point));
-        stops = m_faces[i].entering && !surface.open() &&
-            combat::face_share(bullet.bullet.armor_piercing, surface.resistance) <= 0.f;
-    }
-    return &m_faces[exit];
+    // A solid with a body in it is a room, and what the bullet struck is the skin of its wall.
+    SContact body;
+    const bool room = NearestObject(lane, bullet, along(point, direction, contact_skin), direction,
+        behind.distance - contact_skin, nullptr, body);
+    return room ? combat::Behind{} : behind;
 }
 
-bool CBulletManager::StrikeLevel(SBullet& bullet, const combat::Chord& chord, const SContact& contact, float& left)
+bool CBulletManager::StrikeLevel(
+    SLane& lane, SBullet& bullet, const combat::Chord& chord, const SContact& contact, float& left) const
 {
     const Fvector direction = chord.direction;
     const Fvector point = along(chord.from, direction, contact.distance);
@@ -300,7 +274,7 @@ bool CBulletManager::StrikeLevel(SBullet& bullet, const combat::Chord& chord, co
     const float before = bullet.speed;
     combat::Strike strike = combat::strike(bullet.bullet, direction, before, normal, surface,
         { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
-    AddImpact(bullet, chord.from, direction, point, normal, u16(-1), contact.element, material, strike.outcome);
+    AddImpact(lane, bullet, chord.from, direction, point, normal, u16(-1), contact.element, material, strike.outcome);
 
     if (strike.outcome == combat::Outcome::stopped)
         return false;
@@ -319,25 +293,35 @@ bool CBulletManager::StrikeLevel(SBullet& bullet, const combat::Chord& chord, co
         bullet.water = front ? surface.density : 0.f;
     else if (surface.density > EPS || !surface.open())
     {
-        bool stops = false;
-        const combat::Face* exit = front ? SolidBehind(bullet, point, direction, contact.element, stops) : nullptr;
-        if (stops)
-            return false;
-        if (exit)
+        using Kind = combat::Behind::Kind;
+        const combat::Behind behind =
+            front ? LookBehind(lane, bullet, point, direction, contact.element) : combat::Behind{};
+        const Fvector end = along(point, direction, behind.distance);
+        if (behind.kind == Kind::solid)
         {
             const float inside = strike.speed;
-            exit_point = along(point, direction, exit->distance);
-            const u16 last = level_material(exit->triangle, exit_point);
-            strike = combat::leave(bullet.bullet, strike, surface.density, exit->distance, surface_of(last));
+            exit_point = end;
+            const u16 last = level_material(behind.triangle, end);
+            strike = combat::leave(bullet.bullet, strike, surface.density, behind.distance, surface_of(last));
             if (strike.outcome == combat::Outcome::stopped)
                 return false;
-            AddImpact(bullet, point, direction, exit_point, level_normal(exit->triangle), u16(-1), exit->triangle, last,
+            AddImpact(lane, bullet, point, direction, end, level_normal(behind.triangle), u16(-1), behind.triangle, last,
                 strike.outcome);
-            bullet.fly_dist += exit->distance;
-            left = _max(0.f, left - 2.f * exit->distance / (inside + strike.speed));
+            bullet.fly_dist += behind.distance;
+            left = _max(0.f, left - 2.f * behind.distance / (inside + strike.speed));
         }
         else
-            strike.speed = _max(0.f, strike.speed - surface.density * combat::open_sheet);
+        {
+            const float thickness = behind.kind == Kind::sheet ? combat::sheet_thickness : behind.distance;
+            strike.speed = _max(0.f, strike.speed - surface.density * thickness);
+            if (behind.kind == Kind::barrier)
+            {
+                if (behind.distance > 0.f && strike.speed > 0.f)
+                    AddImpact(lane, bullet, point, direction, end, level_normal(behind.triangle), u16(-1),
+                        behind.triangle, level_material(behind.triangle, end), combat::Outcome::stopped);
+                return false;
+            }
+        }
     }
 
     bullet.bullet.armor_piercing = strike.armor_piercing;

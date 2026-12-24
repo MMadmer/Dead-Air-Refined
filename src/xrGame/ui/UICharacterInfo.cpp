@@ -157,11 +157,11 @@ void CUICharacterInfo::InitCharacter(u16 id)
     if (pUIBio && pUIBio->IsEnabled())
     {
         pUIBio->Clear();
-        if (!chInfo.Bio().empty())
+        if (const shared_str bio = chInfo.Bio(); bio.size())
         {
             auto* pItem = xr_new<CUIStatic>("Biography");
             pItem->SetWidth(pUIBio->GetDesiredChildWidth());
-            pItem->SetText(chInfo.Bio().c_str());
+            pItem->SetText(bio.c_str());
             pItem->AdjustHeightToText();
             pUIBio->AddWindow(pItem, true);
         }
@@ -310,11 +310,6 @@ void CUICharacterInfo::UpdateRelation()
         }
     }
 }
-
-namespace detail
-{ // helper function implemented in file alife_simulator.cpp
-bool object_exists_in_alife_registry(u32 id);
-} // namespace detail
 
 void CUICharacterInfo::Update()
 {

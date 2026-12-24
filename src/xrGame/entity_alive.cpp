@@ -10,7 +10,7 @@
 #include "Level.h"
 #include "Include/xrRender/Kinematics.h"
 #include "relation_registry.h"
-#include "monster_community.h"
+#include "factions.h"
 #include "EntityCondition.h"
 #include "script_game_object.h"
 #include "Hit.h"
@@ -54,8 +54,6 @@ CEntityAlive::CEntityAlive()
     : m_bMobility(false), m_fAccuracy(0), m_fIntelligence(0),
       m_entity_condition(nullptr), m_ef_creature_type(0)
 {
-    monster_community = xr_new<MONSTER_COMMUNITY>();
-
     m_ef_weapon_type = u32(-1);
     m_ef_detector_type = u32(-1);
     b_eating = false;
@@ -63,14 +61,12 @@ CEntityAlive::CEntityAlive()
     m_is_start_attack = false;
     m_use_timeout = 5000;
     m_used_time = Device.dwTimeGlobal;
-    m_squad_index = u8(-1);
 
     m_material_manager = nullptr;
 }
 
 CEntityAlive::~CEntityAlive()
 {
-    xr_delete(monster_community);
     xr_delete(m_material_manager);
 }
 
@@ -90,7 +86,7 @@ void CEntityAlive::Load(LPCSTR section)
         LoadFireParticles("entity_fire_particles");
 
     //биолог. вид к торому принадлежит монстр или персонаж
-    monster_community->set(pSettings->r_string(section, "species"));
+    m_monster_community = monster_community(pSettings->r_string(section, "species"));
 }
 
 void CEntityAlive::LoadBloodyWallmarks(LPCSTR section)
@@ -291,7 +287,7 @@ void CEntityAlive::Hit(SHit* pHDS)
         CEntityAlive* EA = smart_cast<CEntityAlive*>(HDS.who);
         if (EA && EA->g_Alive() && EA->ID() != ID())
         {
-            RELATION_REGISTRY().FightRegister(EA->ID(), ID(), this->tfGetRelationType(EA), HDS.damage());
+            RELATION_REGISTRY::FightRegister(EA->ID(), ID());
             RELATION_REGISTRY().Action(EA, this, RELATION_REGISTRY::ATTACK);
         }
     }
@@ -422,7 +418,6 @@ void CEntityAlive::StartFireParticles(CWound* pWound)
         IKinematics* V = smart_cast<IKinematics*>(Visual());
 
         u16 particle_bone = CParticlesPlayer::GetNearestBone(V, pWound->GetBoneNum());
-        VERIFY(particle_bone < 64 || BI_NONE == particle_bone);
 
         pWound->SetParticleBoneNum(particle_bone);
         pWound->SetParticleName((*m_pFireParticlesVector)[::Random.randI(0, m_pFireParticlesVector->size())]);
@@ -463,8 +458,7 @@ void CEntityAlive::UpdateFireParticles()
 
 ALife::ERelationType CEntityAlive::tfGetRelationType(const CEntityAlive* tpEntityAlive) const
 {
-    int relation =
-        MONSTER_COMMUNITY::relation(this->monster_community->index(), tpEntityAlive->monster_community->index());
+    const int relation = factions().monsters.relation(m_monster_community, tpEntityAlive->m_monster_community);
 
     switch (relation)
     {

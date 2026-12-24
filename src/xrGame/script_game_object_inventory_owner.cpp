@@ -26,7 +26,6 @@
 #include "HudItem.h"
 #include "ui/UITalkWnd.h"
 #include "Inventory.h"
-#include "InfoPortion.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "WeaponMagazined.h"
 #include "ai/stalker/ai_stalker.h"
@@ -49,8 +48,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "hazard_sense.h"
 //Alundaio
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade_root.h"
+#include "upgrade_rules.h"
 #include "inventory_item.h"
 #include "CustomOutfit.h"
 #include "ActorBackpack.h"
@@ -804,7 +802,7 @@ LPCSTR CScriptGameObject::sound_voice_prefix() const
         return nullptr;
     }
 
-    return pInventoryOwner->SpecificCharacter().sound_voice_prefix();
+    return pInventoryOwner->Character().voice.c_str();
 }
 
 #include "GametaskManager.h"
@@ -2047,7 +2045,7 @@ bool CScriptGameObject::AddUpgrade(pcstr upgrade)
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().upgrade_add(*item, upgrade);
+    return upgrades::add(*item, upgrade);
 }
 
 bool CScriptGameObject::InstallUpgrade(pcstr upgrade)
@@ -2062,7 +2060,7 @@ bool CScriptGameObject::InstallUpgrade(pcstr upgrade)
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().upgrade_install(*item, upgrade, false);
+    return upgrades::install(*item, upgrade);
 }
 
 bool CScriptGameObject::CanAddUpgrade(pcstr upgrade) const
@@ -2077,7 +2075,7 @@ bool CScriptGameObject::CanAddUpgrade(pcstr upgrade) const
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().can_add_upgrade(*item, upgrade);
+    return upgrades::can_add(*item, upgrade);
 }
 
 bool CScriptGameObject::CanInstallUpgrade(pcstr upgrade) const
@@ -2092,7 +2090,7 @@ bool CScriptGameObject::CanInstallUpgrade(pcstr upgrade) const
     if (!pSettings->section_exist(upgrade))
         return false;
 
-    return ai().alife().inventory_upgrade_manager().can_install_upgrade(*item, upgrade);
+    return upgrades::can_install(*item, upgrade);
 }
 
 bool CScriptGameObject::HasUpgrade(pcstr upgrade) const
@@ -2576,7 +2574,7 @@ void CScriptGameObject::SetCharacterIcon(pcstr iconName)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "SetCharacterIcon available only for InventoryOwner");
         return;
     }
-    return pInventoryOwner->SetIcon(iconName);
+    pInventoryOwner->SetIcon(iconName);
 }
 //-Alundaio
 

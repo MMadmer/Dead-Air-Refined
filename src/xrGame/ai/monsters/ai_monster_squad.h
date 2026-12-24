@@ -1,224 +1,153 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A pack: what its members are after and what the one that leads them tells them to do.
 #pragma once
 
-// Lain:
+#include "pack.h"
 #include "steering_behaviour.h"
+#include "xrEngine/ObjectRef.h"
+
+#include <utility>
 
 class CEntity;
 class CEntityAlive;
-class CBaseMonster;
-//////////////////////////////////////////////////////////////////////////
-// Member local goal notification
-//////////////////////////////////////////////////////////////////////////
+
+// What a member is about.
 enum EMemberGoalType
 {
-    MG_AttackEnemy, // entity
-    MG_PanicFromEnemy, // entity
-    MG_InterestingSound, // position
-    MG_DangerousSound, // position
-    MG_WalkGraph, // node
-    MG_Rest, // node, position
+    MG_AttackEnemy,
+    MG_WalkGraph,
+    MG_Rest,
     MG_None,
 };
 
 struct SMemberGoal
 {
-    EMemberGoalType type;
-    CEntity* entity;
-    Fvector position;
-    u32 node;
-
-    SMemberGoal() : node(0)
-    {
-        type = MG_None;
-        entity = nullptr;
-    }
+    EMemberGoalType type{MG_None};
+    ObjectRef<CEntity> entity;
 };
 
-//////////////////////////////////////////////////////////////////////////
-// Squad command
-//////////////////////////////////////////////////////////////////////////
+// What the leader has it do; the numbers stand in recorded traces.
 enum ESquadCommandType
 {
-    SC_EXPLORE,
-    SC_ATTACK,
-    SC_THREATEN,
-    SC_COVER,
-    SC_FOLLOW,
-    SC_FEEL_DANGER,
-    SC_EXPLICIT_ACTION,
-    SC_REST,
-    SC_NONE,
+    SC_ATTACK = 1, // entity: the enemy, direction: the way to come at it
+    SC_FOLLOW = 4, // entity: the leader, position: the place beside it
+    SC_REST = 7, // position: the leader's
+    SC_NONE = 8,
 };
 
 struct SSquadCommand
 {
-    ESquadCommandType type; // тип команды
+    ESquadCommandType type{SC_NONE};
+    ObjectRef<const CEntity> entity;
+    Fvector position{};
+    Fvector direction{};
+    shared_str role; // in an attack (pack.h)
 
-    const CEntity* entity;
-    Fvector position;
-    u32 node;
-    Fvector direction;
+    // An order about somebody stands for as long as they are there.
+    bool is(ESquadCommandType asked) const { return type == asked && (entity || type == SC_REST); }
 };
 
-/////////////////////////////////////////////////////////////////////////////////////////
-// MonsterSquad Class
 class CMonsterSquad
 {
-    // Members and enemies are taken in the order of their ids.
-    struct by_id
+public:
+    // A member leaves the squad before it is gone.
+    struct Member
     {
-        bool operator()(const CEntity* left, const CEntity* right) const;
+        CEntity* entity;
+        u16 id;
+        u8 number{}; // its place in the pack: 1, 2, ... from the nearest to what the pack was last numbered by; 0: none
+        SMemberGoal goal;
+        SSquadCommand command;
+        u32 cover{u32(-1)};
+        ObjectRef<const CEntityAlive> corpse;
     };
 
-public:
-    using MEMBER_COMMAND_MAP = xr_map<const CEntity*, SSquadCommand, by_id>;
-    using MEMBER_COMMAND_MAP_IT = MEMBER_COMMAND_MAP::iterator;
+    void RegisterMember(CEntity* entity);
+    void RemoveMember(const CEntity* entity);
+    // By their ids.
+    std::span<const Member> members() const { return m_members; }
+    bool has(const CEntity* entity) const { return find(entity); }
 
-private:
-    CEntity* leader{};
-    using MEMBER_GOAL_MAP = xr_map<CEntity*, SMemberGoal, by_id>;
+    // The one that asked to lead while it lives, else the living member with the lowest id.
+    CEntity* GetLeader() const;
+    void SetLeader(const CEntity* entity);
 
-    // карта целей членов группы (обновляется со стороны объекта)
-    MEMBER_GOAL_MAP m_goals;
+    u8 alive_count() const;
+    // Two of it live: there is somebody to lead.
+    bool SquadActive() const { return alive_count() > 1; }
+    // The live members within the radius of the object, itself aside.
+    u8 get_count(const CEntity* object, float radius) const;
 
-    // карта комманд членов группы (обновляется со стороны squad manager)
-    MEMBER_COMMAND_MAP m_commands;
-
-    using NODES_VECTOR = xr_vector<u32>;
-    NODES_VECTOR m_locked_covers;
-
-    using CORPSES_VECTOR = xr_vector<const CEntityAlive*>;
-    CORPSES_VECTOR m_locked_corpses;
-
-public:
-    CMonsterSquad();
-    ~CMonsterSquad();
-
-    // -----------------------------------------------------------------
-
-    void RegisterMember(CEntity* pE);
-    void RemoveMember(CEntity* pE);
-
-    bool SquadActive();
-    u8 squad_alife_count();
-
-    // -----------------------------------------------------------------
-
-    void SetLeader(CEntity* pE) { leader = pE; }
-    CEntity* GetLeader() { return leader; }
-    // -----------------------------------------------------------------
-
-    void UpdateGoal(CEntity* pE, const SMemberGoal& goal);
-    void UpdateCommand(const CEntity* pE, const SSquadCommand& com);
-
-    void GetGoal(CEntity* pE, SMemberGoal& goal);
-    void GetCommand(CEntity* pE, SSquadCommand& com);
-    SMemberGoal& GetGoal(CEntity* pE);
-    SSquadCommand& GetCommand(CEntity* pE);
-
-    // -----------------------------------------------------------------
-
+    // A stranger to the squad is after nothing and told nothing.
+    const SMemberGoal& GetGoal(const CEntity* entity) const;
+    const SSquadCommand& GetCommand(const CEntity* entity) const;
+    void UpdateGoal(const CEntity* entity, const SMemberGoal& goal);
+    // Tells every member what to do; by the leader, once in its think.
     void UpdateSquadCommands();
 
-    void remove_links(const xr_set<const IGameObject*>& objects);
+    // Its place in the pack, 0 for one that has none yet. The places close up when a member leaves.
+    u8 number_of(const CEntity* entity) const;
+    void number_by_distance(const Fvector& place);
+    // Every living member takes the enemy for its own.
+    void share_enemy(const CEntityAlive* enemy);
 
-    // The live members of the squad, the object aside, within the radius of it.
-    u8 get_count(const CEntity* object, float radius);
-    void set_squad_index(const CEntity* enemy, const Fvector& place);
-    void set_rat_squad_index(const CEntity* m_enemy);
-    u8 get_index(CEntity* m_object) const;
+    // A member holds one cover and one corpse at a time and lets go of them as it leaves the squad.
+    void hold_cover(const CEntity* entity, u32 node);
+    void leave_cover(const CEntity* entity) { hold_cover(entity, u32(-1)); }
+    bool is_cover_held(u32 node) const;
+    void hold_corpse(const CEntity* entity, const CEntityAlive* corpse);
+    void leave_corpse(const CEntity* entity) { hold_corpse(entity, nullptr); }
+    bool is_corpse_held(const CEntityAlive* corpse) const;
 
-    ///////////////////////////////////////////////////////////////////////////////////////
-    //  Общие данные
-    //////////////////////////////////////////////////////////////////////////////////////
+    // The home is in danger for a while after a hit or a dangerous sound.
+    bool home_in_danger() const { return Device.dwTimeGlobal < m_home_danger_end; }
+    void set_home_in_danger() { m_home_danger_end = Device.dwTimeGlobal + home_danger_time; }
 
-    using ENTITY_VEC = xr_vector<CEntity*>;
-    ENTITY_VEC m_temp_entities;
-
-    ///////////////////////////////////////////////////////////////////////////////////////
-    //  Атака группой монстров
-    //////////////////////////////////////////////////////////////////////////////////////
-
-    struct Attacker
-    {
-        const CEntity* enemy;
-        CEntity* member;
-    };
-    xr_vector<Attacker> m_attackers;
-
-    void ProcessAttack();
-
-    // -- Temp --
-    struct _elem
-    {
-        CEntity* pE;
-        Fvector p_from;
-        float yaw;
-    };
-    xr_vector<_elem> lines;
-    // ------------
-
-    void Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* enemy);
-
-    // Numbers the live members from the nearest to the entity and gives them back in that order.
-    const ENTITY_VEC& index_by_distance(const Fvector& place);
-
-    ////////////////////////////////////////////////////////////////////////////////////////
-
-    ///////////////////////////////////////////////////////////////////////////////////////
-    //  групповой idle
-    //////////////////////////////////////////////////////////////////////////////////////
-    ENTITY_VEC front, back, left, right;
-
-    void ProcessIdle();
-    void Idle_AssignAction(ENTITY_VEC& members);
-
-    ////////////////////////////////////////////////////////////////////////////////////////
-
-    ///////////////////////////////////////////////////////////////////////////////////////
-    //  Covers
-    //////////////////////////////////////////////////////////////////////////////////////
-    bool is_locked_cover(u32 node);
-    void lock_cover(u32 node);
-    void unlock_cover(u32 node);
-    ////////////////////////////////////////////////////////////////////////////////////////
-
-    ///////////////////////////////////////////////////////////////////////////////////////
-    //  Corpses
-    //////////////////////////////////////////////////////////////////////////////////////
-    bool is_locked_corpse(const CEntityAlive*);
-    void lock_corpse(const CEntityAlive*);
-    void unlock_corpse(const CEntityAlive*);
-    ////////////////////////////////////////////////////////////////////////////////////////
-
-    // Lain: added
-    MEMBER_COMMAND_MAP* get_commands() { return &m_commands; }
-    bool home_in_danger() { return Device.dwTimeGlobal < m_home_danger_end_tick; }
-    void set_home_in_danger() { m_home_danger_end_tick = Device.dwTimeGlobal + m_home_danger_mode_time; }
 private:
-    // danger mode is turns on when monsters hear dangerous sound or get a hit
-    // danger mode turns off after m_danger_mode_time miliseconds
-    u32 m_home_danger_mode_time{ 8000 };
-    u32 m_home_danger_end_tick{};
+    static constexpr u32 home_danger_time = 8000;
 
-    void assign_monsters_target_dirs(ENTITY_VEC& members, const CEntity* enemy);
-    Fvector calc_monster_target_dir(CBaseMonster* monster, const CEntity* enemy);
+    xr_vector<Member> m_members;
+    u16 m_named{Pack::no_id}; // who asked to lead
+    u32 m_home_danger_end{};
+
+    // of one update
+    xr_vector<Pack::Body> m_bodies;
+    xr_vector<Pack::Approach> m_approaches;
+    xr_vector<const CEntity*> m_enemies;
+
+    const Member* find(const CEntity* entity) const;
+    Member* find(const CEntity* entity) { return const_cast<Member*>(std::as_const(*this).find(entity)); }
+    Member& member(u16 id);
+    // The bodies of those the test is true for, in m_bodies.
+    template <class Test>
+    void gather(Test&& test);
+
+    Fvector known_place(const CEntity& enemy);
+    void order_attack(CEntity& leader);
+    void order_idle(const CEntity& leader);
+    void order(Member& member, const SSquadCommand& command);
 };
 
+// The rest of the pack as something to keep clear of on the move, once the monster was told to.
 class squad_grouping_behaviour : public steering_behaviour::grouping::params
 {
 public:
     squad_grouping_behaviour(CEntity* self, Fvector cohesion_factor, Fvector separate_factor, float max_separate_range);
 
-    void set_squad(CMonsterSquad* squad);
     void first_nearest(Fvector& v) override;
-    bool nomore_nearest() override;
+    bool nomore_nearest() override { return m_others.empty(); }
     void next_nearest(Fvector& v) override;
 
     bool update() override;
 
+    void keep_clear() { m_keeps_clear = true; }
+
 private:
-    CMonsterSquad* squad{};
-    CMonsterSquad::MEMBER_COMMAND_MAP_IT it_cur;
-    CEntity* self;
+    CEntity* m_self;
+    bool m_keeps_clear{};
+    std::span<const CMonsterSquad::Member> m_others; // that are still to be told of
+
+    void tell(Fvector& v);
 };

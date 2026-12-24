@@ -17,7 +17,6 @@
 #include "save_extension_container.h"
 #include "save_extension_gameplay.h"
 #include "save_transaction_marker.h"
-#include "server_entity_wrapper.h"
 #include "xrServerEntities/object_factory.h"
 #include "xrServerEntities/xrServer_Objects_ALife_All.h"
 
@@ -46,6 +45,13 @@ visual = a_box
 cform = skeleton
 [rounds]
 $spawn = rounds
+class = AMMO
+visual = some_rounds
+cost = 10
+inv_weight = 0.5
+box_size = 30
+[mag]
+$spawn = mag
 class = AMMO
 visual = some_rounds
 cost = 10
@@ -104,13 +110,6 @@ void load(Part& part, const CMemoryWriter& written)
     part.load(file);
 }
 
-SRelation relation(int goodwill)
-{
-    SRelation made;
-    made.SetGoodwill(goodwill);
-    return made;
-}
-
 template <typename Registry>
 void add(CALifeRegistryContainer& container, u16 id, typename Registry::_data data)
 {
@@ -125,10 +124,8 @@ CALifeRegistryContainer& registries()
     infos.Add("first_info");
     infos.Add("second_info");
     add<CInfoPortionRegistry>(made, 0, infos);
-    RELATION_DATA relations;
-    relations.personal[7] = relation(-1000);
-    relations.communities[2] = relation(500);
-    add<CRelationRegistry>(made, 0, relations);
+    made.get<Relations>().set_person(0, 7, -1000);
+    made.get<Relations>().set_community(2, 0, 500);
     GAME_NEWS_DATA news;
     news.m_type = GAME_NEWS_DATA::eTalk;
     news.news_caption = "a_caption";
@@ -186,6 +183,29 @@ Entity& object(const char* section, u16 id)
     return made;
 }
 
+// The record of one object in a save: its spawn packet and its update packet, each behind its length.
+std::string record_of(CSE_ALifeDynamicObject& object)
+{
+    CALifeObjectRegistry& alone = *xr_new<CALifeObjectRegistry>("alife");
+    alone.add(&object);
+    CMemoryWriter written;
+    alone.save(written);
+    constexpr size_t head = 3 * sizeof(u32); // the chunk's id and its size, the number of the objects
+    return {reinterpret_cast<pcstr>(written.pointer()) + head, written.size() - head};
+}
+
+CSE_ALifeItemAmmo* rounds_of(std::string record)
+{
+    IReader file(record.data(), record.size());
+    return smart_cast<CSE_ALifeItemAmmo*>(CALifeObjectRegistry::get_object(file));
+}
+
+struct SpawnPoints : CALifeSpawnRegistry
+{
+    SpawnPoints() : CALifeSpawnRegistry("alife") {}
+    using CALifeSpawnRegistry::load_spawns;
+};
+
 SaveExtensionContainer::Chunk chunk(u32 type, u16 version, u16 flags, std::initializer_list<u8> payload)
 {
     SaveExtensionContainer::Chunk made;
@@ -227,11 +247,6 @@ TEST(save_parts, what_the_world_is_written_as)
     objects.save(world);
     text += "objects\n" + chunks(world);
 
-    CSE_Abstract* entity = &outside;
-    CMemoryWriter single;
-    CServerEntityWrapper& wrapper = *xr_new<CServerEntityWrapper>(entity);
-    text += "one entity\n" + saved(wrapper);
-
     // No spawn file is read: the name and the GUID are empty, and no spawn has news.
     static CALifeSpawnRegistry spawns("alife");
     text += "spawns\n" + saved(spawns);
@@ -252,6 +267,112 @@ TEST(save_parts, a_part_read_is_written_the_same)
     time.save(written);
     load(time_read, written);
     CHECK(saved(time_read) == saved(time), "the time of the world");
+}
+
+// More objects than one thread takes at a time.
+TEST(save_parts, a_world_read_is_written_the_same)
+{
+    start();
+    CALifeObjectRegistry& made = *xr_new<CALifeObjectRegistry>("alife");
+    for (u16 id = 1; id <= 3000; ++id)
+    {
+        if (id % 3 == 0)
+        {
+            made.add(&object<CSE_ALifeInventoryBox>("box", id));
+            continue;
+        }
+        auto& rounds = object<CSE_ALifeItemAmmo>("rounds", id);
+        rounds.a_elapsed = u16(id % 31);
+        made.add(&rounds);
+    }
+    CMemoryWriter written, again;
+    made.save(written);
+    CALifeObjectRegistry& read = *xr_new<CALifeObjectRegistry>("alife");
+    load(read, written);
+    read.save(again);
+    CHECK(read.objects().size() == 3000, "%zu objects read", read.objects().size());
+    CHECK(chunks(again) == chunks(written), "the objects are written as they were read");
+}
+
+TEST(save_parts, a_record_its_class_cannot_read)
+{
+    start();
+    auto& rounds = object<CSE_ALifeItemAmmo>("rounds", 7);
+    rounds.a_elapsed = 12;
+    const std::string whole = record_of(rounds);
+    const CSE_ALifeItemAmmo* read = rounds_of(whole);
+    CHECK(read && read->ID == 7 && read->a_elapsed == 12, "a whole record is read");
+
+    std::string unknown = whole;
+    unknown.replace(unknown.find("rounds"), 6, "absent");
+    CHECK(!rounds_of(unknown), "an object of a section the game lacks is left out");
+
+    // The update packet - its length, its id, the number of physical items, the rounds - without its last byte.
+    std::string cut = whole;
+    cut.pop_back();
+    cut[cut.size() - 6] = 4;
+    cut.back() = 0x1f;
+    read = rounds_of(cut);
+    CHECK(read && read->ID == 7 && read->a_elapsed == 12, "an object with another class's update is made from its spawn data");
+
+    std::string other = record_of(object<CSE_ALifeInventoryBox>("box", 8));
+    other.replace(other.find("box"), 3, "mag");
+    CHECK(!rounds_of(other), "an object with another class's spawn data is left out");
+}
+
+TEST(save_parts, the_points_of_a_spawn_file)
+{
+    start();
+    constexpr u16 count = 1000;
+    CMemoryWriter file;
+    file.open_chunk(1);
+    for (u16 index = 0; index < count; ++index)
+    {
+        auto& rounds = object<CSE_ALifeItemAmmo>("rounds", index);
+        rounds.a_elapsed = u16(index % 31);
+        const std::string record = record_of(rounds);
+        const size_t spawn = sizeof(u16) + *reinterpret_cast<const u16*>(record.data());
+        file.open_chunk(index);
+        file.open_chunk(0);
+        file.w_u16(u16(index * 2 + 1));
+        file.close_chunk();
+        file.open_chunk(1);
+        file.open_chunk(0);
+        file.w(record.data(), spawn);
+        file.close_chunk();
+        file.open_chunk(1);
+        file.w(record.data() + spawn, record.size() - spawn);
+        file.close_chunk();
+        file.close_chunk();
+        file.close_chunk();
+    }
+    file.close_chunk();
+    // The first point brings two others.
+    file.open_chunk(2);
+    file.w_u16(1);
+    file.w_u32(2);
+    file.w_u16(3);
+    file.w_float(.25f);
+    file.w_u16(5);
+    file.w_float(.75f);
+    file.close_chunk();
+
+    SpawnPoints& read = *xr_new<SpawnPoints>();
+    IReader bytes(file.pointer(), file.size());
+    read.load_spawns(bytes);
+    const auto& points = read.spawns();
+    CHECK(points.vertex_count() == count && points.edge_count() == 2, "%u points and %u links", points.vertex_count(),
+        points.edge_count());
+    u32 right = 0;
+    for (u16 index = 0; index < count; ++index)
+    {
+        const auto* point = points.vertex(u16(index * 2 + 1));
+        const auto* rounds = point ? smart_cast<CSE_ALifeItemAmmo*>(&point->data()->object()) : nullptr;
+        right += rounds && rounds->ID == index && rounds->a_elapsed == index % 31;
+    }
+    CHECK(right == count, "%u points hold the entity of their record", right);
+    const auto* link = points.edge(1, 5);
+    CHECK(link && link->weight() == .75f, "a link and its weight");
 }
 
 TEST(save_parts, the_extension_file)

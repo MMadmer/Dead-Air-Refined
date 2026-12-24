@@ -16,7 +16,6 @@ cbuffer rt_ao_constants : register( b0 )
 
 Texture2D<float>	ao_depth	: register( t0 );
 Texture2D<float4>	ao_position	: register( t1 );
-Texture2D<float4>	ao_normal	: register( t2 );
 
 RWTexture2D<float2>	ao_out		: register( u0 );
 
@@ -59,7 +58,7 @@ void main( uint3 id : SV_DispatchThreadID )
 		return;
 	}
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( ao_position, ao_normal, int2( pixel ), view );
+	const RtSurface s = rt_surface( ao_position, int2( pixel ) );
 	[branch] if ( rt_is_hud( depth, view ) )
 	{
 		ao_out[ id.xy ] = float2( 1.0f, z );

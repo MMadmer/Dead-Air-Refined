@@ -10,6 +10,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <string_view>
 
 namespace
 {
@@ -45,6 +48,13 @@ xr_vector<xr_string> describe(void* const* frames, const int count, const u16 li
     return lines;
 }
 } // namespace
+
+size_t StackTraceHash()
+{
+    void* frames[62];
+    const int count = backtrace(frames, static_cast<int>(std::size(frames)));
+    return std::hash<std::string_view>()({reinterpret_cast<const char*>(frames), count * sizeof(void*)});
+}
 
 xr_vector<xr_string> BuildStackTrace(const u16 maxFramesCount)
 {

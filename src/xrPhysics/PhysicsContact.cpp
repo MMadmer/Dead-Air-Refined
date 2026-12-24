@@ -128,9 +128,7 @@ private:
     {
         const dBodyID body = dGeomGetBody(OwnGeom());
         VERIFY(body);
-        const dJointID joint = response == respOwnLimited ?
-            dJointCreateContactSpecial(nullptr, ContactGroup, &m_contact) :
-            dJointCreateContact(nullptr, ContactGroup, &m_contact);
+        const dJointID joint = dJointCreateContact(nullptr, ContactGroup, &m_contact);
         // A body belongs to the island of its object, joined with others for the step.
         static_cast<CPHIsland*>(body->world)->DActiveIsland()->ConnectJoint(joint);
         dJointAttach(joint, m_first ? body : nullptr, m_first ? nullptr : body);

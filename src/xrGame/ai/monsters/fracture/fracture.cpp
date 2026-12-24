@@ -1,12 +1,12 @@
 #include "StdAfx.h"
 #include "fracture.h"
-#include "fracture_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
 
-CFracture::CFracture() { StateMan = xr_new<CStateManagerFracture>(this); }
-CFracture::~CFracture() { xr_delete(StateMan); }
+CFracture::CFracture() { Brain.reset(xr_new<CMonsterBrain>(this, Brains::fracture)); }
+CFracture::~CFracture() = default;
 void CFracture::Load(LPCSTR section)
 {
     inherited::Load(section);

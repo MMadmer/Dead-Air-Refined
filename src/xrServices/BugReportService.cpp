@@ -6,10 +6,15 @@
 #include "BugReportConfig.h"
 #include "GameClient.h"
 #include "RemoteConfig.h"
+
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/System.h"
+#include "xrCore/Text/CodePage.h"
 #include "xrNet/Json.h"
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 
@@ -31,29 +36,6 @@ ServiceState& service()
     return instance;
 }
 
-xr_string ansi_to_utf8(pcstr value)
-{
-    if (!value || !*value)
-        return {};
-
-    const int sourceLength = static_cast<int>(xr_strlen(value));
-    const int wideLength = MultiByteToWideChar(CP_ACP, 0, value, sourceLength, nullptr, 0);
-    if (wideLength <= 0)
-        return {};
-
-    std::wstring wide(static_cast<size_t>(wideLength), L'\0');
-    MultiByteToWideChar(CP_ACP, 0, value, sourceLength, wide.data(), wideLength);
-
-    const int utf8Length =
-        WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    if (utf8Length <= 0)
-        return {};
-
-    xr_string result(static_cast<size_t>(utf8Length), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), result.data(), utf8Length, nullptr, nullptr);
-    return result;
-}
-
 void append_part(std::string& body, std::string_view boundary, std::string_view name, std::string_view value)
 {
     body.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"").append(name);
@@ -63,26 +45,14 @@ void append_part(std::string& body, std::string_view boundary, std::string_view 
 // The report's archive as a part of the body.
 bool append_attachment(std::string& body, std::string_view boundary, pcstr path)
 {
-    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
+    const Platform::FileMapping file(path);
+    if (!file)
         return false;
-
     body.append("--").append(boundary);
     body.append("\r\nContent-Disposition: form-data; name=\"report\"; filename=\"diagnostic-report.zip\"\r\n"
                 "Content-Type: application/zip\r\n\r\n");
-    LARGE_INTEGER size{};
-    bool read = GetFileSizeEx(file, &size) && size.QuadPart >= 0 && size.QuadPart <= std::numeric_limits<DWORD>::max();
-    if (read)
-    {
-        const size_t start = body.size();
-        const DWORD bytes = static_cast<DWORD>(size.QuadPart);
-        body.resize(start + bytes);
-        DWORD received = 0;
-        read = !bytes || (ReadFile(file, body.data() + start, bytes, &received, nullptr) && received == bytes);
-    }
-    CloseHandle(file);
-    body.append("\r\n");
-    return read;
+    body.append(reinterpret_cast<const char*>(file.data()), file.size()).append("\r\n");
+    return true;
 }
 
 // The server's host and path: the services document's when they are well formed, else the build's own.
@@ -131,10 +101,13 @@ bool send_request(const xr_string& title, const xr_string& description, const xr
         return false;
     }
 
+    // No two reports of one computer share these.
+    const u32 process = Platform::process_id();
+    const auto moment = static_cast<unsigned long long>(std::chrono::steady_clock::now().time_since_epoch().count());
     char boundary[64]{};
-    xr_sprintf(boundary, "----DeadAirRefined%08x%08x", GetCurrentProcessId(), static_cast<u32>(GetTickCount64()));
+    xr_sprintf(boundary, "----DeadAirRefined%08x%016llx", process, moment);
     char idempotency[48]{};
-    xr_sprintf(idempotency, "game-%08x-%016llx", GetCurrentProcessId(), static_cast<unsigned long long>(GetTickCount64()));
+    xr_sprintf(idempotency, "game-%08x-%016llx", process, moment);
 
     std::string body;
     append_part(body, boundary, "title", title);
@@ -193,8 +166,8 @@ bool BugReportService::Submit(pcstr title, pcstr description, pcstr attachmentPa
     if (instance.state.load(std::memory_order_acquire) == State::Sending)
         return false;
 
-    const xr_string utf8Title = ansi_to_utf8(title);
-    const xr_string utf8Description = ansi_to_utf8(description);
+    const xr_string utf8Title = PageToUtf8(title);
+    const xr_string utf8Description = PageToUtf8(description);
     const xr_string path = attachmentPath ? attachmentPath : "";
 
     {
@@ -225,7 +198,7 @@ BugReportService::State BugReportService::GetState()
     return service().state.load(std::memory_order_acquire);
 }
 
-xr_string BugReportService::GetMessage()
+xr_string BugReportService::Message()
 {
     ServiceState& instance = service();
     std::lock_guard lock(instance.messageMutex);

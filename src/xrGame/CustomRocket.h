@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "light_fixture.h"
 #include "physic_item.h"
 #include "xrPhysics/PHUpdateObject.h"
 
@@ -118,7 +119,7 @@ protected:
     //вместе с двигателем
     bool m_bStopLightsWithEngine;
     //подсветка во время полета и работы двигателя
-    ref_light m_pTrailLight;
+    LightFixture m_trail_light;
     Fcolor m_TrailLightColor;
     float m_fTrailLightRange;
     ref_sound m_flyingSound;
@@ -126,7 +127,6 @@ protected:
 protected:
     virtual void StartLights();
     virtual void StopLights();
-    virtual void UpdateLights();
 
     //////////////////////////////////////////////////////////////////////////
     //	Particles

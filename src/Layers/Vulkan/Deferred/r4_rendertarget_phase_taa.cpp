@@ -11,13 +11,11 @@ IReader* open_shader(pcstr shader); // ResourceManager.cpp
 // (da_temporal.h), is blended with the previous resolved frame reprojected through the motion
 // vectors when the velocity pass made them this frame, through the unjittered camera matrices of
 // the mblur block otherwise - under a 3x3 neighbourhood clamp (see da_taa.ps for the ghosting
-// bounds). The result lands in generic0 (target 0); the 16-bit second target is the next
-// frame's history.
+// bounds). The result is drawn into rt_Generic, whose image then becomes generic0's; the 16-bit second
+// target is the next frame's history, and the two history targets swap roles every frame.
 // Runs right after the spatial AA slot of phase_combine - SMAA removes geometric staircases,
-// this pass resolves the jitter and the temporal shimmer SMAA cannot see. SMAA leaves its frame in
-// rt_Generic, so the resolve reads it there and writes generic0 directly; alone, it reads generic0
-// and has to go through rt_Generic and a copy. The history targets swap roles every frame.
-void CRenderTarget::phase_taa(const Fmatrix& reproject, bool smaa_in_generic)
+// this pass resolves the jitter and the temporal shimmer SMAA cannot see.
+void CRenderTarget::phase_taa(const Fmatrix& reproject)
 {
     PIX_EVENT(phase_taa);
 
@@ -41,8 +39,8 @@ void CRenderTarget::phase_taa(const Fmatrix& reproject, bool smaa_in_generic)
     const float jitter_v = jitter.y / float(Device.dwRenderHeight);
 
     const ref_rt& history_out = m_taa_history_in_resolve ? rt_taa_history : rt_taa_resolve;
-    u_setrt(RCache, smaa_in_generic ? rt_Generic_0 : rt_Generic, history_out, static_cast<gvk::DepthStencilView*>(nullptr));
-    RCache.set_Element(s_taa->E[(smaa_in_generic ? 2 : 0) + (m_taa_history_in_resolve ? 1 : 0)]);
+    u_setrt(RCache, rt_Generic, history_out, static_cast<gvk::DepthStencilView*>(nullptr));
+    RCache.set_Element(s_taa->E[m_taa_history_in_resolve ? 1 : 0]);
     RCache.set_Geometry(g_combine);
     RCache.set_c("m_taa_previous", reproject);
     RCache.set_c("da_taa_params", velocity ? 1.f : 0.f, da_history_reset() ? 1.f : 0.f, jitter_u, jitter_v);
@@ -51,8 +49,7 @@ void CRenderTarget::phase_taa(const Fmatrix& reproject, bool smaa_in_generic)
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     m_taa_history_in_resolve = !m_taa_history_in_resolve;
 
-    if (!smaa_in_generic)
-        HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
 }
 
 // r__motion_vectors 1: the G-buffer's motion vectors laid over the finished frame at display

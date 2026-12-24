@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The occlusion test against the G-buffer stage's depth pyramid (da_hzb.cs, da_hzb.cpp da_hzb_bind; docs/dead-air/GRASS.md,
+// The occlusion test against the G-buffer stage's depth pyramid (da_hzb_spd.cs, da_hzb.cpp da_hzb_bind; docs/dead-air/GRASS.md,
 // "Occlusion"): a bounding sphere or box lies behind what is drawn when its nearest depth is farther than the farthest
 // depth of the pyramid over its rectangle on the screen and a pixel more, read at the level where the rectangle spans two
 // texels at most. Never hidden while it reaches before the near plane, off the screen, or with the test off. Define

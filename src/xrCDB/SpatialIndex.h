@@ -55,6 +55,15 @@ public:
     // Things with all of the bits, up to `range` along the unit vector `dir`.
     void q_ray(Found& found, u32 all_of, const Fvector& start, const Fvector& dir, float range) const;
 
+    struct Met
+    {
+        ISpatial* thing;
+        float at; // where the ray comes into its sphere, 0 when it begins there
+        Item item;
+    };
+    // The same things in the order the ray comes to them. Of those it comes to at once the first registered is the first.
+    void q_ray(xr_vector<Met>& met, u32 all_of, const Fvector& start, const Fvector& dir, float range) const;
+
     struct Counts
     {
         u32 things; // that have a place
@@ -92,6 +101,9 @@ private:
     void place(Item item, const Fsphere& sphere);
     void displace(Item item);
     void lay_out(Kind kind);
+    // Under the lock: `take` is given every block of things below the boxes the query touches, and what is left to test there.
+    template <typename Query, typename Take>
+    void visit(const Query& query, Take&& take) const;
     template <typename Query>
     void walk(Found& found, const Query& query) const;
 

@@ -24,15 +24,10 @@ double game_day()
 {
     return g_pWorld ? double(g_pWorld->GetEnvironmentGameTime()) * 0.001 / 86400.0 : 0.0;
 }
-} // namespace
 
-const SDaIceCfg& da_ice_cfg()
+SDaIceCfg read_cfg()
 {
-    static SDaIceCfg cfg;
-    static bool loaded = false;
-    if (loaded)
-        return cfg;
-    loaded = true;
+    SDaIceCfg cfg;
     string_path path;
     if (!FS.exist(path, "$game_config$", "dead_air_x64_water.ltx"))
         return cfg;
@@ -67,16 +62,19 @@ const SDaIceCfg& da_ice_cfg()
     cfg.safe = std::max(cfg.safe, cfg.hold + 0.005f);
     return cfg;
 }
+} // namespace
+
+const SDaIceCfg& da_ice_cfg()
+{
+    static const SDaIceCfg cfg = read_cfg();
+    return cfg;
+}
 
 u16 da_ice_material()
 {
-    static u16 idx = u16(GAMEMTL_NONE_IDX);
-    static bool looked = false;
-    if (!looked && GMLib.CountMaterial())
-    {
-        looked = true;
-        idx = GMLib.GetMaterialIdx(da_ice_cfg().material.c_str());
-    }
+    if (!GMLib.CountMaterial())
+        return u16(GAMEMTL_NONE_IDX);
+    static const u16 idx = GMLib.GetMaterialIdx(da_ice_cfg().material.c_str());
     return idx;
 }
 
