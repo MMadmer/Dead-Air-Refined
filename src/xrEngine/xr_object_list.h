@@ -51,6 +51,7 @@ private:
     // The objects told of every destruction by IGameObject::net_Relcase: every creature, for its memory; a car that
     // remembers what it sees; whatever a script binder is of whose class defines net_Relcase.
     IdMarks<no_id> m_listeners;
+    IdMarks<no_id> m_registered;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
     xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
@@ -101,6 +102,17 @@ public:
     void net_Unregister(IGameObject* O);
 
     ICF IGameObject* net_Find(u16 ID) const { return g_objects.find(ID); }
+
+    // The objects that follow an id, round and round the ids: `count` of them, none twice. Answers the id of the last.
+    template <typename Function>
+    [[nodiscard]] u16 o_follow(u16 last, u32 count, Function&& function) const
+    {
+        return u16(m_registered.follow(last, count, [&](const size_t id)
+        {
+            if (IGameObject* const object = net_Find(u16(id)))
+                function(*object);
+        }));
+    }
 
     // From any thread: the object is updated the next time.
     void o_crow(u16 id)

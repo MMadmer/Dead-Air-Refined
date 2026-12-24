@@ -53,6 +53,34 @@ TEST(frame, id_marks_are_taken_once_and_in_order)
     CHECK(taken == xr_vector<size_t>({5}));
 }
 
+TEST(frame, id_marks_are_followed_round_and_round)
+{
+    IdMarks<0xffff> marks;
+    for (const size_t id : {size_t(3), size_t(5), size_t(63), size_t(64), size_t(65534)})
+        marks.mark(id);
+
+    xr_vector<size_t> met;
+    const auto meet = [&](const size_t id) { met.push_back(id); };
+    size_t last = marks.follow(3, 2, meet);
+    CHECK(met == xr_vector<size_t>({5, 63}) && last == 63);
+
+    // one that comes or goes shifts nobody's turn
+    marks.unmark(63);
+    marks.mark(4);
+    met.clear();
+    last = marks.follow(last, 3, meet);
+    CHECK(met == xr_vector<size_t>({64, 65534, 3}) && last == 3);
+
+    // none is met twice, however many are asked for
+    met.clear();
+    last = marks.follow(last, 100, meet);
+    CHECK(met == xr_vector<size_t>({4, 5, 64, 65534, 3}) && last == 3);
+
+    CHECK(marks.follow(last, 0, meet) == 3 && met.size() == 5);
+    const IdMarks<0xffff> none;
+    CHECK(none.follow(700, 5, meet) == 700 && met.size() == 5);
+}
+
 TEST(frame, id_marks_of_many_threads_are_all_there)
 {
     IdMarks<4096> marks;

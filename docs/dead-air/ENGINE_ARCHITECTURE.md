@@ -226,8 +226,8 @@ the moment it was told - so no picture, no ray and no query has it -, and the lo
 ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
-than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
-second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
+than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. The objects take turns by their ids
+(`CLevel::StatesOfFrameToServer`): a frame has as many of them as its share of the second is. A save and the way to
 another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
 ### Parts of an object

@@ -119,7 +119,8 @@ private:
     void ApplyHeld(); // to the entities of the server, on the primary thread
     Spawner* m_spawner{};
     u32 m_states_time{};
-    u16 m_states_id{};
+    u32 m_states_due{}; // objects x milliseconds, less than one object of a period
+    u16 m_states_last{}; // the id of whose state was heard last
 
     shared_str m_name;
     shared_str m_caServerOptions;

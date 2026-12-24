@@ -342,6 +342,7 @@ void CObjectList::net_Register(IGameObject* O)
     if (IGameObject* other = net_Find(id); other && other != O)
         g_objects.tell(id, other);
     g_objects.enter(id, O);
+    m_registered.mark(id);
 
     m_listeners.mark(id); // the next destruction asks whether it is one
 }
@@ -355,6 +356,7 @@ void CObjectList::net_Unregister(IGameObject* O)
         g_objects.leave(O->ID());
         m_crows.unmark(O->ID());
         m_listeners.unmark(O->ID());
+        m_registered.unmark(O->ID());
     }
 }
 
