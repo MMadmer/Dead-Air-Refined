@@ -3,17 +3,27 @@
 #include "Level_Bullet_Manager.h"
 #include "ai_space.h"
 #include "alife_storage_manager.h"
+#include "carried_sounds.h"
 #include "client_spawn_manager.h"
+#include "da_ai.h"
+#include "da_shells.h"
+#include "da_snow_deformers.h"
+#include "debris.h"
 #include "frame_systems.h"
+#include "presence.h"
+#include "relation_registry.h"
 #include "saved_game_wrapper.h"
 #include "seniority_hierarchy_holder.h"
 #include "space_restriction_manager.h"
 #include "spawner.h"
 #include "stalker_animation_data_storage.h"
+#include "surface_fx.h"
+#include "trade_terms.h"
 #include "GameUI.h"
 #include "ui/UIGameTutorial.h"
 #include "ui/UIPdaWnd.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrEngine/da_ice.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrScriptEngine/script_engine.hpp"
 
@@ -25,6 +35,21 @@ namespace
 {
 constexpr int max_objects_size_in_save = 8 * 1024;
 constexpr u32 state_period = 1000; // ms: how often an entity hears of its object
+
+// What a game leaves behind beside its objects. A saved game of the same level is loaded without a new level.
+void forget_game()
+{
+    da_ai_forget();
+    RELATION_REGISTRY::ForgetLevel();
+    forget_everybodys_trade();
+    presence::forget();
+    surface_fx::forget();
+    carried_sounds::clear();
+    debris::forget();
+    da_shells::forget();
+    da_ice_reset();
+    da_snow_deform_reset();
+}
 } // namespace
 
 void CLevel::remove_objects()
@@ -51,6 +76,7 @@ void CLevel::remove_objects()
     BulletManager().Clear();
     ph_commander().clear();
     ph_commander_scripts().clear();
+    forget_game();
 
     space_restriction_manager().clear();
 

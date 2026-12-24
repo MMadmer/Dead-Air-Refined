@@ -423,6 +423,16 @@ void placeholders()
         g.stains.placeholder(k_name_stains, gvk::FORMAT_R32G32B32A32_FLOAT);
 }
 
+// The windows hold no trail: the next frame clears them.
+void trails_forget()
+{
+    g.l0.valid = g.l1.valid = false;
+    g.fine_fresh = true;
+    g.refill_acc = 0.f;
+    g.dirty.clear();
+    g.dirty_prev.clear();
+}
+
 void trails_release()
 {
     g.fine.placeholder(k_name_fine, gvk::FORMAT_R32_UINT);
@@ -431,12 +441,8 @@ void trails_release()
     g.l0.tex.placeholder(k_name_l0, gvk::FORMAT_R32_UINT);
     g.l1.tex.placeholder(k_name_l1, gvk::FORMAT_R32_UINT);
     g.l0.n = g.l1.n = 0;
-    g.l0.valid = g.l1.valid = false;
     g.trails_live = false;
-    g.fine_fresh = true;
-    g.refill_acc = 0.f;
-    g.dirty.clear();
-    g.dirty_prev.clear();
+    trails_forget();
 }
 
 void level_release()
@@ -1461,6 +1467,13 @@ void da_snow_level_unload()
     g.field_stamp = u32(-1);
     g.publish_frame = u32(-1);
     g.frame = nullptr;
+}
+
+void da_snow_forget_trails()
+{
+    da_snow_stamps_forget();
+    trails_forget();
+    g.level_fresh = true;
 }
 
 bool da_snow_active() { return g.layer_on; }

@@ -550,12 +550,15 @@ void da_snow_field_set(SSnowField&& field)
     for (u32 c = 0; c < da_snow_classes; ++c)
         s_share[c] = total > 0.0 ? float(sum[c] / total) : 0.f;
 
-    {
-        std::lock_guard lock(s_stamp_lock);
-        s_stamps_pending.clear();
-        s_stamps.clear();
-    }
+    da_snow_stamps_forget();
     reset_runtime();
+}
+
+void da_snow_stamps_forget()
+{
+    std::lock_guard lock(s_stamp_lock);
+    s_stamps_pending.clear();
+    s_stamps.clear();
 }
 
 void da_snow_field_reset()

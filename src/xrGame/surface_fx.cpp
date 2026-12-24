@@ -332,7 +332,7 @@ void play()
         carry_out(contacts[planned[i].contact], planned[i].answer, planned[i].distance2);
 }
 
-void level_unload()
+void forget()
 {
     gathering.take(contacts);
     most_left_out = 0;

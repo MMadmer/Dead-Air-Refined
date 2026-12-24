@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "xms_level_dress.h"
-#include "xrEngine/da_ice.h"
 #include "Common/LevelGameDef.h"
 #include "ai_space.h"
 #include "ParticlesObject.h"
@@ -1074,9 +1073,6 @@ void CLevel::LoadThings()
     scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
 
     g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
-
-    // The holes broken into the ice belong to the level and the load they were made in.
-    da_ice_reset();
 }
 
 namespace

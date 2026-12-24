@@ -235,7 +235,8 @@ Every frame, in this order:
    lose a third of it. The share of the snow a print compacted (`depression / 3 cm`) goes to the trod map. The
    season depth is multiplied by one minus the shelter first.
 
-When the season melts the snow the trail maps go; they start empty when it comes back. The stamps (step 2)
+When the season melts the snow the trail maps go; they start empty when it comes back, and after every load: the trails
+belong to the game they were trodden in. The stamps (step 2)
 and the pool (step 4) read the same smooth season depth as the composite, so a print's depth is the
 creature's sink exactly.
 

@@ -205,7 +205,8 @@ bool da_ai_may_fire(const CAI_Stalker& npc);
 
 void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit);
 void da_ai_on_death(CAI_Stalker& npc, IGameObject* who);
-void da_ai_level_unload();
+// What the creatures of a game knew and did goes with them (CLevel::remove_objects).
+void da_ai_forget();
 void da_ai_register_console();
 
 // Stimulus hooks placed in weapons, steps, torches and the bullet manager; bodies in da_ai_senses.cpp.

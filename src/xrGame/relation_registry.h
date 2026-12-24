@@ -64,6 +64,6 @@ struct RELATION_REGISTRY
     // And of a dead one, whatever the relation was.
     static const shared_str& GetDeadSpotName();
 
-    // The fights of a level that ends.
+    // The fights of a game whose objects go, and the relations of a level without the simulation.
     static void ForgetLevel();
 };

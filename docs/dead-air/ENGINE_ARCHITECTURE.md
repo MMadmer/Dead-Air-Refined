@@ -100,6 +100,11 @@ needs, and that is the only order there is besides the main line's own. `CLevel:
   calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down whatever part of a level there is.
 - The level's own files are read ahead of the steps that take them, from the moment the level is known (ASSETS.md, "Reading
   ahead").
+- A saved game of the level that runs is loaded over it: its objects go (`CLevel::remove_objects`), the level stays. What a
+  game leaves beside its objects - what the creatures knew, the fights, the trade, the bodies in the world, debris, cartridge
+  cases, carried sounds, broken ice, trails in the snow - goes at the same moment (`forget_game` in
+  `src/xrGame/Level_network.cpp`), and so at the end of a level too. State kept outside an object by its number belongs there:
+  the next game gives the numbers again.
 - Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
   there, and wait for the first updates of the level.
 - `-load_serial` does the same table on the main line's thread alone, in one order. A level that is wrong only without it has a

@@ -28,5 +28,5 @@ void da_snow_probe(const Fvector& p);
 // What the level's dress presses into the snow alone - its fires, its trodden patches -, for a level nobody walks: a
 // level drawn under the main menu.
 void da_snow_deform_dress();
-// A new level (the bake): every remembered object is forgotten.
+// A new level (the bake) or another game on the same one: every remembered object is forgotten.
 void da_snow_deform_reset();

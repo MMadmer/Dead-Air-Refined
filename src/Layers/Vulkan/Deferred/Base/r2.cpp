@@ -1033,7 +1033,11 @@ void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, 
     add_StaticWallmark(pShader->Get(), P, s, T, V);
 }
 
-void CRender::clear_static_wallmarks() { da_decals_clear(); }
+void CRender::clear_static_wallmarks()
+{
+    da_decals_clear();
+    da_snow_forget_trails();
+}
 void CRender::remove_static_wallmarks(const Fbox& changed) { da_decals_remove(changed); }
 
 void CRender::add_SkeletonWallmark(

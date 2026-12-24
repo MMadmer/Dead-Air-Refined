@@ -12,6 +12,8 @@ class CBackend;
 
 void da_snow_level_load();   // after da_ground_level_load()
 void da_snow_level_unload(); // before da_ground_level_unload()
+// Another game goes on over the same level: the snow lies untrodden. Main thread, outside the frame's drawing.
+void da_snow_forget_trails();
 // Any snow this frame: the level-mean depth of da_snow_frame() is above 0 (0 skips every snow pass; the
 // world reports a small positive mean on the onset and melt days a class cover key is above 0).
 bool da_snow_active();

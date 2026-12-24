@@ -971,12 +971,17 @@ void ground_changed(const Fbox& box)
     }
 }
 
-void level_unload()
+void forget()
 {
     xr_delete(g_renderable);
     for (Shell& s : shells)
         release(s);
     shells.clear();
+}
+
+void level_unload()
+{
+    forget();
     for (Casing& c : cfg.casings)
     {
         for (IRenderVisual*& v : c.spare)
