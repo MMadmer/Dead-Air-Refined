@@ -3349,7 +3349,8 @@ which wavelengths the ring is made of; the solver does the rest. The front of a 
 window's edge is continued by the analytic layer at `water_ripple_speed`, the group speed of the
 waves that lead a pistol's train.
 
-A wading foot is a travelling pressure footprint, not a source of height. `CStepManager` feeds
+A wading foot is a travelling pressure footprint, not a source of height. The pass over the
+bodies of the world (`src/xrGame/presence.h`: the player, the people and the beasts alike) feeds
 each foot's own velocity through the water (finite-differenced on its bone, smoothed over a tenth
 of a second: the planted foot pushes nothing, the swinging one does) into one wake slot per foot,
 keyed by the source's id so a walker's two feet never fight over a slot, with a strength that is

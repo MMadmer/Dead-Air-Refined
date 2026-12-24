@@ -298,44 +298,23 @@ float CCustomMonster::shedule_Scale() const
 
 void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta()); }
 #include "xrEngine/Environment.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "da_snow_deformers.h"
 #include "ai_trace.h"
+#include "presence.h"
 
 void CCustomMonster::UpdateCL()
 {
     m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
     m_last_client_update_time = Device.dwTimeGlobal;
 
-    // Every live NPC - stalkers AND mutants alike (this is their common ancestor):
-    //  * tramples the grass around its feet through the wind-motor system (near the camera
-    //    only - the motor pool is 8 slots and the actor always keeps one);
-    //  * takes the wind's push on the body (drag equation, see Actor.cpp) - friction hides
-    //    it on the ground, an airborne body drifts with the gale.
-    if (g_Alive() && !sitting())
+    if (g_Alive() && sitting().on_feet())
     {
-        const env::WindFrame& air = env::frame().wind;
-        // Same footprint reasoning as the actor (see Actor.cpp): the shader's gaussian makes
-        // the visible bend roughly 1.5 * 0.55 * radius, so this is a body, not a clearing.
-        // A touch wider than the actor's - this covers boars and bloodsuckers too.
-        if (Position().distance_to_sqr(Device.vCameraPosition) < 30.f * 30.f)
-            g_pGamePersistent->Environment().wind.Press(Position(), 0.6f, 1.0f);
-
-        // Feet and body on the snow and in the grass (stamps for the trail and push maps).
-        da_snow_deform_entity(*this);
-
-        const float exposure = air.SpeedMs() > 3.f ? env::frame().WindExposure(Position()) : 0.f;
-        if (exposure > 0.f && character_physics_support() && character_physics_support()->movement())
-        {
-            Fvector wind_v = air.At(Position(), 1.0f);
-            const float w_ms = wind_v.magnitude() * exposure;
-            if (w_ms > 4.f)
-            {
-                wind_v.normalize_safe();
-                wind_v.mul(0.46f * w_ms * w_ms);
-                character_physics_support()->movement()->ApplySteadyForce(wind_v);
-            }
-        }
+        CPHMovementControl* const walks = character_physics_support() ? character_physics_support()->movement() : nullptr;
+        presence::tell({.object = ID(),
+            .kind = Presence::Kind::Creature,
+            .place = Position(),
+            .mass = walks ? walks->GetMass() : 0.f,
+            .breadth = 0.6f,
+            .press = 1.f});
     }
 
     inherited::UpdateCL();

@@ -1,5 +1,4 @@
 #include "StdAfx.h"
-#include "xrEngine/da_ice.h"
 
 #include "PHMovementControl.h"
 #include "xrCDB/Intersect.hpp"
@@ -83,8 +82,6 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     bNonInteractiveMode = false;
     block_damage_step_end = u64(-1);
     m_water_depth = 0.f;
-    m_water_surface = 0.f;
-    m_water_entry = 0.f;
 }
 
 CPHMovementControl::~CPHMovementControl()
@@ -209,30 +206,16 @@ void CPHMovementControl::Calculate(
 }
 void CPHMovementControl::UpdateWaterState()
 {
-    const float was = m_water_depth;
     const float fall_was = m_fall_water_depth;
     const float fall_entry_was = m_fall_water_entry;
     m_water_depth = 0.f;
-    m_water_surface = 0.f;
     m_fall_water_depth = 0.f;
     m_fall_water_entry = 0.f;
 
-    const env::WaterMap& water = *env::frame().water.map;
-    if (!water.Valid())
-        return;
-
-    // vPosition is the character's ground point, so the column standing on top of it is the
-    // depth. The bed is deliberately unused: a bridge or a rock above the pond puts the feet
-    // over the surface, which is exactly "not in the water". The column test and not the bare
-    // field: a cellar or a lower floor under some other sheet of water is dry.
-    float surface, bed;
-    if (!water.ColumnAt(vPosition, surface, bed, &m_water_probe))
-        return;
-
-    const float depth = surface - vPosition.y;
-    // On the season's ice that holds the feet are over the water, not in it: no entry splash stepping onto it, no
-    // wading, no dose of the water (a man who went through stands in a hole, where it does not hold).
-    if (depth < 0.12f && da_ice_holds(Fvector().set(vPosition.x, surface, vPosition.z)))
+    // vPosition is the character's ground point, so the column standing on top of it is the depth.
+    float surface;
+    const float depth = da_water_over(vPosition, surface, m_water_probe);
+    if (depth <= 0.f)
         return;
 
     // The landing damage reads the whole column, deep water included: a fall into a lake ends
@@ -250,13 +233,7 @@ void CPHMovementControl::UpdateWaterState()
     if (depth > da_water_actor_cfg().wade_full * 2.f)
         return;
 
-    m_water_surface = surface;
     m_water_depth = depth;
-
-    // Breaking the surface. vVelocity still holds the previous frame's value here, which is
-    // the speed the body actually arrived with rather than what the contact left of it.
-    if (was <= 0.f && vVelocity.y < 0.f)
-        m_water_entry = -vVelocity.y;
 }
 
 void CPHMovementControl::UpdateCollisionDamage()

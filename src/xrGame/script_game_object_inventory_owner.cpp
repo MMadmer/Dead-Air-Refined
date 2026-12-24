@@ -1289,10 +1289,7 @@ void CScriptGameObject::kick_enable(bool value)
         return;
     }
 
-    if (value)
-        actor->StartKick();
-    else
-        actor->EndKick();
+    actor->SetKicks(value);
 }
 
 void CScriptGameObject::attachable_item_load_attach(LPCSTR section)
@@ -2278,7 +2275,7 @@ void CScriptGameObject::SetActorAdrenalineTime(float time)
         return;
     }
 
-    actor->SetAdrenalineTime(time);
+    actor->adrenaline().set(time);
 }
 
 float CScriptGameObject::GetRadiationDetector() const

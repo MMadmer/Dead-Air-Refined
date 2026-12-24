@@ -16,6 +16,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_profile.h"
+#include "player/Adrenaline.h"
 #include "voxel_terrain_game.h"
 
 #include <bit>
@@ -371,7 +372,7 @@ bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
 {
     ObjectRecords records;
     CWeapon::CollectExtendedSaveState(records.weapons, records.fouling);
-    records.actors = CActor::CollectAdrenalineSaveState();
+    records.actors = Adrenaline::records();
     records.helmets = CHelmet::CollectFilterSaveState();
     records.artefacts = CArtefact::CollectOverrideSaveState();
     if (!encode(records, mutations))
@@ -452,7 +453,7 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
     {
         xr_vector<SActorAdrenalineSaveState> records;
         if (decode_actor_chunk(chunk->payload, records))
-            CActor::StageAdrenalineSaveState(records);
+            Adrenaline::stage(records);
         else
             report_invalid_chunk("ADR1");
     }
@@ -532,7 +533,7 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
 
 void clear_state()
 {
-    CActor::ClearAdrenalineSaveState();
+    Adrenaline::forget_staged();
     CHelmet::ClearFilterSaveState();
     CArtefact::ClearOverrideSaveState();
     CWeapon::ClearExtendedSaveState();
@@ -549,7 +550,7 @@ void clear_state()
 
 void forget_object(const CSE_Abstract& serverObject)
 {
-    CActor::ForgetAdrenalineSaveState(serverObject);
+    Adrenaline::forget_staged(serverObject);
     CHelmet::ForgetFilterSaveState(serverObject);
     CArtefact::ForgetOverrideSaveState(serverObject);
     CWeapon::ForgetExtendedSaveState(serverObject);

@@ -17,6 +17,7 @@
 #include "movers.h"
 #include "mt_config.h"
 #include "player_hud.h"
+#include "presence.h"
 #include "surface_fx.h"
 
 #include "ai/perception/transparency.h"
@@ -126,6 +127,8 @@ constexpr System game_systems[]{
     {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
     {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
         Data::Minds | Data::Sounds | Data::Picture, "player"},
+    {"bodies in the world", Phase::Camera, &presence::answer, Data::Clock | Data::Objects | Data::Poses | Data::View,
+        Data::Weather | Data::Bodies | Data::Sounds | Data::Picture, "player"},
     {"light fixtures", Phase::Camera, &LightFixture::update_all, Data::Clock | Data::Objects | Data::View,
         Data::Poses | Data::Picture, "player"},
 

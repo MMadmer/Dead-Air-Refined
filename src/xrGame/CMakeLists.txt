@@ -47,6 +47,8 @@ target_sources(xrGame PRIVATE
     ActorInput.cpp
     player/ActorClimb.cpp
     player/ActorSeat.cpp
+    player/Adrenaline.cpp
+    player/Adrenaline.h
     player/CameraClearance.cpp
     player/CameraClearance.h
     player/FocusScore.h
@@ -56,6 +58,8 @@ target_sources(xrGame PRIVATE
     player/HandsDirector.h
     player/HandsHold.cpp
     player/HandsHold.h
+    player/HitRumble.cpp
+    player/HitRumble.h
     player/Interaction.h
     player/InteractionFocus.cpp
     player/InteractionFocus.h
@@ -502,6 +506,8 @@ target_sources(xrGame PRIVATE
     debris.h
     debris_body.cpp
     debris_body.h
+    presence.cpp
+    presence.h
     surface_fx.cpp
     surface_fx.h
     surface_route.cpp

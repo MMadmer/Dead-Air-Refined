@@ -133,7 +133,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the bodies in the world, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
@@ -642,6 +642,15 @@ materials, the nearest first and each kind within its budget. A contact that wil
 handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
 and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
+(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update: where it stands, its mass, its breadth. One
+pass of Camera finds what everybody would otherwise work out for himself - how it moved since the last frame, where its
+feet are and how fast each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table
+of services: the grass it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
+They ask the presence and never whose it is; a service that remembers something of a body keeps it by the object's number
+and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
+to bodies is a row of that table.
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
 and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies

@@ -7,7 +7,7 @@
 // splash, the landing damage water takes and the dose an injurious liquid delivers. Data lives
 // in dead_air_x64_water.ltx [water_actor] - mechanism in code, bindings in data - and the
 // particle names are the game's own hit_fx set. Header-only, one lazily loaded copy shared by
-// the movement control, the step manager, the actor and the physics collision path.
+// the movement control, the pass over the bodies in the world (presence.h) and the physics collision path.
 //
 // Everything here reads the level's baked water field, env::frame().water. A level without a field simply
 // reports no depth, which degrades to the behaviour before this work rather than to nothing.
@@ -17,6 +17,7 @@
 #include "xrEngine/Environment.h"
 #include "GamePersistent.h"
 #include "ParticlesObject.h"
+#include "xrEngine/da_ice.h"
 #include "xrEngine/da_particle_suppress.h"
 
 struct SDaWaterActorCfg
@@ -55,10 +56,9 @@ struct SDaWaterActorCfg
     float rad_move_bonus{0.50f}; // extra share at rad_move_speed - stirring it up costs more
     float rad_move_speed{3.0f};
 
-    // ---- Screen droplets after the head comes back out (r2_lenswater_val -> visor_drops). ----
-    float drops_rise{2.5f}; // per second while the head is under
+    // ---- The visor's droplets after the eye comes back out. ----
+    float drops_rise{2.5f}; // per second while the eye is under
     float drops_fall{0.25f}; // per second once it is out
-    float drops_step{0.05f}; // how far the value must move before the console is touched
 };
 
 inline const SDaWaterActorCfg& da_water_actor_cfg()
@@ -105,7 +105,6 @@ inline const SDaWaterActorCfg& da_water_actor_cfg()
                 cfg.rad_move_speed = rf("rad_move_speed", cfg.rad_move_speed);
                 cfg.drops_rise = rf("drops_rise", cfg.drops_rise);
                 cfg.drops_fall = rf("drops_fall", cfg.drops_fall);
-                cfg.drops_step = rf("drops_step", cfg.drops_step);
             }
         }
         // The defaults above are shipping values, not placeholders: wading, water footsteps
@@ -120,6 +119,19 @@ inline const SDaWaterActorCfg& da_water_actor_cfg()
         cfg.entry_speed_max = _max(cfg.entry_speed_max, cfg.entry_speed_min + 0.1f);
     }
     return cfg;
+}
+
+// Metres of water over the feet, 0 where they are dry, and the height of its surface. Asked of the column and not of the
+// bare field: a cellar or a lower floor under some other sheet of water is dry, and so is a bridge over it. On the season's
+// ice that holds, the feet are over the water, not in it; a man who went through stands in a hole, where it does not.
+inline float da_water_over(const Fvector& feet, float& surface, env::WaterProbe& probe)
+{
+    const env::WaterMap& water = *env::frame().water.map;
+    float bed;
+    if (!water.Valid() || !water.ColumnAt(feet, surface, bed, &probe))
+        return 0.f;
+    const float depth = surface - feet.y;
+    return depth < 0.12f && da_ice_holds({feet.x, surface, feet.z}) ? 0.f : depth;
 }
 
 // One splash per spot per quarter second. A body sliding into water fires a contact every

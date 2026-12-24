@@ -37,8 +37,6 @@
 #include "HudItem.h"
 #include "xrSound/SoundTypes.h"
 #include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
 #include "Bolt.h"
 #include "Inventory.h"
 
@@ -69,10 +67,8 @@
 #include "hazard_sense.h"
 #include "player/CameraClearance.h"
 #include "ui/UIDamageIndicator.h"
-#include "da_snow_deformers.h"
-#include "da_ice_game.h"
+#include "presence.h"
 #include "da_script_cam.h"
-#include "da_water_actor.h"
 #include "PHMovementControl.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "ai/monsters/basemonster/base_monster.h"
@@ -84,28 +80,11 @@
 #include "ActorHelmet.h"
 #include "ui/UIDragDropReferenceList.h"
 #include "xrCore/xr_token.h"
-#include "xrCommon/xr_hash_map.h"
 
-#include "xrEngine/Rain.h"
 
 //Alundaio
 #include "script_hit.h"
 //-Alundaio
-
-constexpr float default_feedback_duration = 0.2f;
-
-namespace
-{
-xr_flat_hash_map<const CActor*, float> actorAdrenalineTimes;
-xr_flat_hash_map<u16, SActorAdrenalineSaveState> stagedActorAdrenalineTimes;
-
-u32 actor_section_checksum(pcstr section)
-{
-    return crc32(section, static_cast<u32>(xr_strlen(section)));
-}
-
-xr_flat_hash_map<const CActor*, bool> actorKickModes;
-}
 
 extern int g_first_person_death;
 
@@ -219,9 +198,6 @@ CActor::~CActor()
 {
     drop_shadow_caster();
 
-    actorAdrenalineTimes.erase(this);
-    actorKickModes.erase(this);
-
     xr_delete(m_location_manager);
     xr_delete(m_memory);
 
@@ -244,7 +220,7 @@ CActor::~CActor()
 
 void CActor::reinit()
 {
-    EndKick();
+    m_kicks = false;
     RequestInfiniteBoltRestock();
     character_physics_support()->movement()->CreateCharacter();
     character_physics_support()->movement()->SetPhysicsRefObject(this);
@@ -448,7 +424,7 @@ void CActor::Hit(SHit* pHDS)
     }
 #endif // DEBUG
 
-    float feedback_duration = default_feedback_duration;
+    float sound_seconds = 0.f;
     bool bPlaySound = true;
     if (!g_Alive())
         bPlaySound = false;
@@ -479,68 +455,14 @@ void CActor::Hit(SHit* pHDS)
             point.y += CameraHeight();
             S.play_at_pos(this, point);
         }
-        if (S.get_length_sec() > default_feedback_duration)
-            feedback_duration = S.get_length_sec();
+        sound_seconds = S.get_length_sec();
     }
 
-    float high_freq_feedback = clampr(HDS.damage(), 0.f, 1.f);
-    if (high_freq_feedback < 0.01f)
-        high_freq_feedback *= 100.f;
-    else
-        high_freq_feedback *= 10.f;
-
-    float low_freq_feedback;
-    switch (HDS.hit_type)
-    {
-    case ALife::eHitTypeShock:
-    case ALife::eHitTypeRadiation:
-        low_freq_feedback = 0.f;
-        break;
-
-    case ALife::eHitTypeBurn:
-    case ALife::eHitTypeLightBurn:
-    case ALife::eHitTypeChemicalBurn:
-    case ALife::eHitTypeTelepatic:
-        if (HDS.damage() < 0.01f)
-        {
-            low_freq_feedback = 0.f;
-            break;
-        }
-        [[fallthrough]];
-
-    default:
-    {
-        low_freq_feedback = clampr(HDS.phys_impulse(), 0.f, 1.f);
-        if (fis_zero(low_freq_feedback))
-            low_freq_feedback = high_freq_feedback;
-        else if (low_freq_feedback >= 10.f)
-            low_freq_feedback /= 100.f;
-        else if (low_freq_feedback >= 1.f)
-            low_freq_feedback /= 10.f;
-        else if (low_freq_feedback >= 0.1f)
-            low_freq_feedback /= 5.f;
-        break;
-    }
-    } // switch (HDS.hit_type)
-
-    // Feedback with low freq for a little,
-    // feedback with high freq rest of the time.
+    PadShake shake = shake_of(HDS.hit_type, HDS.damage(), HDS.phys_impulse(), std::max(sound_seconds, 0.2f));
     if (ALife::eHitTypeExplosion == HDS.hit_type)
-    {
-        m_controller_feedback =
-        {
-            /*.high_freq    =*/ high_freq_feedback,
-            /*.duration     =*/ feedback_duration,
-            /*.submit_time  =*/ Device.fTimeGlobal,
-            /*.update_time  =*/ Device.fTimeGlobal + default_feedback_duration,
-            /*.needs_update =*/ true
-        };
-    }
-
+        shake = m_blast_rumble.begin(shake, Device.fTimeGlobal);
     if (!m_sndShockEffector)
-    {
-        pInput->Feedback(CInput::FeedbackController, low_freq_feedback, high_freq_feedback, feedback_duration);
-    }
+        pInput->Feedback(CInput::FeedbackController, shake.heavy, shake.light, shake.seconds);
 
     // slow actor, only when he gets hit
     m_movement.SlowDown(conditions().HitSlowmo(pHDS));
@@ -901,12 +823,7 @@ float CActor::currentFOV()
     float health = conditions().GetHealth();
     clamp(health, 0.0f, 1.0f);
 
-    float adrenalineTime = 0.0f;
-    const auto adrenaline = actorAdrenalineTimes.find(this);
-    if (adrenaline != actorAdrenalineTimes.end())
-        adrenalineTime = adrenaline->second;
-
-    const float fovScale = (0.7f + 0.3f * health) * (1.0f + 0.01f * adrenalineTime);
+    const float fovScale = (0.7f + 0.3f * health) * m_adrenaline.view_scale();
     float actorFov = g_fov * fovScale;
     clamp(actorFov, 5.0f, 179.0f);
 
@@ -929,212 +846,15 @@ float CActor::currentFOV()
     return rad2deg(2.f * atanf(tanf(deg2rad(baseFov) * 0.5f) / zoomFactor));
 }
 
-void CActor::StartKick()
-{
-    actorKickModes.insert_or_assign(this, true);
-}
-
-void CActor::EndKick()
-{
-    actorKickModes.erase(this);
-}
-
-bool CActor::IsKickActive() const
-{
-    return actorKickModes.contains(this);
-}
-
-void CActor::SetAdrenalineTime(float time)
-{
-    R_ASSERT2(std::isfinite(time), "Actor adrenaline time must be finite");
-
-    if (time <= 0.0f)
-    {
-        actorAdrenalineTimes.erase(this);
-        return;
-    }
-
-    actorAdrenalineTimes[this] = time;
-}
-
-xr_vector<SActorAdrenalineSaveState> CActor::CollectAdrenalineSaveState()
-{
-    xr_vector<SActorAdrenalineSaveState> records;
-    if (!ai().get_alife() || (actorAdrenalineTimes.empty() && stagedActorAdrenalineTimes.empty()))
-        return records;
-
-    u32 nextId = 0;
-    while (CSE_ALifeDynamicObject* object =
-               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Actor, nextId))
-    {
-        CSE_ALifeCreatureActor* serverActor = static_cast<CSE_ALifeCreatureActor*>(object);
-        const u16 objectId = serverActor->ID;
-        if (objectId == u16(-1))
-            continue;
-
-        const u32 sectionChecksum = actor_section_checksum(serverActor->s_name.c_str());
-        bool hasLiveRecord = false;
-        CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().Objects.net_Find(objectId)) : nullptr;
-        if (actor)
-        {
-            const auto live = actorAdrenalineTimes.find(actor);
-            if (live != actorAdrenalineTimes.end() && actor->ID() == objectId &&
-                actor_section_checksum(actor->cNameSect().c_str()) == sectionChecksum &&
-                std::isfinite(live->second) && live->second > 0.0f)
-            {
-                records.push_back({sectionChecksum, live->second, objectId});
-                hasLiveRecord = true;
-            }
-        }
-
-        const auto staged = stagedActorAdrenalineTimes.find(objectId);
-        if (!hasLiveRecord && staged != stagedActorAdrenalineTimes.end())
-        {
-            const SActorAdrenalineSaveState& record = staged->second;
-            if (record.sectionChecksum == sectionChecksum && std::isfinite(record.remaining) &&
-                record.remaining > 0.0f)
-            {
-                records.push_back(record);
-            }
-            else
-            {
-                stagedActorAdrenalineTimes.erase(staged);
-            }
-        }
-    }
-    return records;
-}
-
-void CActor::StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state)
-{
-    actorAdrenalineTimes.clear();
-    stagedActorAdrenalineTimes.clear();
-    stagedActorAdrenalineTimes.reserve(state.size());
-
-    for (const SActorAdrenalineSaveState& record : state)
-    {
-        if (record.objectId == u16(-1) || !std::isfinite(record.remaining) || record.remaining <= 0.0f)
-            continue;
-
-        stagedActorAdrenalineTimes.insert_or_assign(record.objectId, record);
-    }
-}
-
-void CActor::ClearAdrenalineSaveState()
-{
-    actorAdrenalineTimes.clear();
-    stagedActorAdrenalineTimes.clear();
-}
-
-void CActor::ForgetAdrenalineSaveState(const CSE_Abstract& serverObject)
-{
-    stagedActorAdrenalineTimes.erase(serverObject.ID);
-}
-
-void CActor::ConsumeAdrenalineSaveState(u16 objectId)
-{
-    actorAdrenalineTimes.erase(this);
-
-    const auto staged = stagedActorAdrenalineTimes.find(objectId);
-    if (staged == stagedActorAdrenalineTimes.end())
-        return;
-
-    const SActorAdrenalineSaveState record = staged->second;
-    stagedActorAdrenalineTimes.erase(staged);
-    if (record.objectId != objectId || record.sectionChecksum != actor_section_checksum(cNameSect().c_str()) ||
-        !std::isfinite(record.remaining) || record.remaining <= 0.0f)
-    {
-        return;
-    }
-
-    actorAdrenalineTimes[this] = record.remaining;
-}
-
-// The actor breaking the surface, and the visor drying off afterwards. Both hang off the one
-// water depth the movement control keeps, so they cannot disagree with the wade state or with
-// the landing damage that reads the same number.
-void CActor::UpdateWaterFx()
-{
-    if (!g_pGamePersistent || !character_physics_support() || !character_physics_support()->movement())
-        return;
-
-    auto& env = g_pGamePersistent->Environment();
-    CPHMovementControl* mc = character_physics_support()->movement();
-    const SDaWaterActorCfg& cfg = da_water_actor_cfg();
-
-    // The surface was broken this frame: one ring sized by the speed the body arrived with,
-    // and the splash that goes with it. The movement control hands the speed over once, so a
-    // long wade never re-fires it.
-    if (const float entry = mc->ConsumeWaterEntry(); entry > cfg.entry_speed_min)
-    {
-        const float k =
-            clampr((entry - cfg.entry_speed_min) / _max(cfg.entry_speed_max - cfg.entry_speed_min, EPS_S), 0.f, 1.f);
-        Fvector at = Position();
-        at.y = mc->WaterSurface();
-        env.water.Ring(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * k);
-        da_water_splash(at, k > 0.5f ? cfg.ps_entry_big : cfg.ps_entry);
-    }
-
-    // The visor. It wets while the head is under and drips for a while once it is out, and the
-    // renderer's drop field takes this as a WETTING RATE - the water arrives as drops that then
-    // run and merge, rather than as a level that steps.
-    //
-    // Handed over in the environment rather than through r2_lenswater_val, which the rain
-    // drivers own: a head surfacing and a downpour are two different sources and the moment they
-    // share one float they overwrite each other. It is the eye that gets wet, so only the entity
-    // the eye belongs to may write it.
-    if (Level().CurrentViewEntity() != this)
-        return;
-
-    const float head_y = Position().y + CameraHeight();
-    const bool submerged = mc->WaterDepth() > 0.f && mc->WaterSurface() > head_y;
-    m_water_drops += (submerged ? cfg.drops_rise : -cfg.drops_fall) * Device.fTimeDelta;
-    clamp(m_water_drops, 0.f, 1.f);
-    env.visor.dunk = m_water_drops;
-}
-
 void CActor::UpdateCL()
 {
-    if (g_Alive())
-    {
-        // The grass under the feet. The strength lays a tuft flat (r3\da_wind_motors.h turns it into an arc). The radius
-        // is no reach: the shader builds a gaussian of sigma 0.55 of it, so tufts bend out to one and a half sigma - with
-        // this one inside a body's own footprint.
-        const env::WindFrame& air = env::frame().wind;
-        g_pGamePersistent->Environment().wind.Press(Position(), 0.55f, 1.15f, true);
-
-        // The actor's feet on the snow and in the grass, and once a frame the resting objects round
-        // the camera that still need their footprint.
-        da_snow_deform_entity(*this);
-        da_snow_deform_frame();
-        // The ice under him: weak ice cracks and breaks, a man in the water breaks a channel through it.
-        da_ice_actor_update(*this);
-
-        // Wind pushes the body too: the drag equation F = 0.5*rho*Cd*A*v^2 gives ~0.46*v^2 N
-        // for a standing human - about 56 N in a real gale. Ground friction eats most of it
-        // (running upwind just gets a touch heavier), but airborne - a jump, a fall - the
-        // same force genuinely drifts you. Nobody gets carried away in a breeze: below a
-        // stiff wind the force is single-digit newtons and the threshold skips it entirely.
-        // The local wind at chest height: the gust field, the eddy, the height profile and any
-        // blast ring are all in it; exposure kills it under a roof and thirds it behind a wall.
-        if (air.SpeedMs() > 3.f && character_physics_support() && character_physics_support()->movement())
-        {
-            const float exposure = env::frame().WindExposure(Position());
-            if (exposure > 0.f)
-            {
-                Fvector wind_v = air.At(Position(), 1.2f);
-                const float w_ms = wind_v.magnitude();
-                if (w_ms > 4.f)
-                {
-                    Fvector wind_f = wind_v;
-                    wind_f.mul(0.46f * w_ms * exposure);
-                    character_physics_support()->movement()->ApplySteadyForce(wind_f);
-                }
-            }
-        }
-    }
-
-    UpdateWaterFx();
+    if (g_Alive() && sitting().on_feet())
+        presence::tell({.object = ID(),
+            .kind = Presence::Kind::Player,
+            .place = Position(),
+            .mass = character_physics_support()->movement()->GetMass(),
+            .breadth = 0.55f,
+            .press = 1.15f});
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
@@ -1260,34 +980,8 @@ void CActor::UpdateCL()
         else
             xr_delete(m_sndShockEffector);
     }
-    // Feedback with low freq for a little,
-    // feedback with high freq rest of the time.
-    if (m_controller_feedback.needs_update)
-    {
-        if (Device.fTimeGlobal >= m_controller_feedback.update_time)
-        {
-            const float remaining_duration = m_controller_feedback.duration - (Device.fTimeGlobal - m_controller_feedback.submit_time);
-
-            if (remaining_duration <= EPS_L)
-                m_controller_feedback = {};
-            else
-            {
-                const float frequency_part = m_controller_feedback.high_freq / m_controller_feedback.duration;
-                const float frequency = m_controller_feedback.high_freq - frequency_part;
-
-                pInput->Feedback(CInput::FeedbackController, 0.f, frequency, remaining_duration);
-                m_controller_feedback =
-                {
-                    /*.high_freq    =*/ frequency,
-                    /*.duration     =*/ remaining_duration,
-                    /*.submit_time  =*/ Device.fTimeGlobal,
-                    /*.update_time  =*/ Device.fTimeGlobal + default_feedback_duration,
-                    /*.needs_update =*/ true
-                };
-            }
-        }
-
-    }
+    if (const std::optional<PadShake> shake = m_blast_rumble.next(Device.fTimeGlobal))
+        pInput->Feedback(CInput::FeedbackController, shake->heavy, shake->light, shake->seconds);
 
     if (IsFocused())
         g_player_hud->update(Cameras().hands().matrix());
@@ -1297,13 +991,7 @@ void CActor::UpdateCL()
     if (psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
 
-    const auto adrenaline = actorAdrenalineTimes.find(this);
-    if (adrenaline != actorAdrenalineTimes.end())
-    {
-        adrenaline->second -= Device.fTimeDelta;
-        if (adrenaline->second <= 0.0f)
-            actorAdrenalineTimes.erase(adrenaline);
-    }
+    m_adrenaline.step(Device.fTimeDelta);
 }
 
 void CActor::StartAimSway(const shared_str& section)

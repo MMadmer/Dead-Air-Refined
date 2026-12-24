@@ -24,8 +24,10 @@
 
 #include "step_manager.h"
 #include "Common/world/BodyFrame.h"
+#include "player/Adrenaline.h"
 #include "player/Gait.h"
 #include "player/HandsHold.h"
+#include "player/HitRumble.h"
 #include "player/LandingRoll.h"
 #include "player/InteractionFocus.h"
 #include "player/PdaInHands.h"
@@ -53,13 +55,6 @@ class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
 struct SShootingEffector;
-
-struct SActorAdrenalineSaveState
-{
-    u32 sectionChecksum{};
-    float remaining{};
-    u16 objectId{u16(-1)};
-};
 
 class CInventoryBox;
 
@@ -282,12 +277,8 @@ public:
     void StopAimSway();
     void SetShotRndSeed(s32 Seed = 0);
     s32 GetShotRndSeed() { return m_ShotRndSeed; };
-    void SetAdrenalineTime(float time);
-    [[nodiscard]] static xr_vector<SActorAdrenalineSaveState> CollectAdrenalineSaveState();
-    static void StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state);
-    static void ClearAdrenalineSaveState();
-    static void ForgetAdrenalineSaveState(const CSE_Abstract& serverObject);
-    void ConsumeAdrenalineSaveState(u16 objectId);
+    [[nodiscard]] Adrenaline& adrenaline() { return m_adrenaline; }
+    [[nodiscard]] const Adrenaline& adrenaline() const { return m_adrenaline; }
 public:
     // A seat of an object (player/ActorSeat.cpp).
     void sat_down(Seat& seat) override;
@@ -478,16 +469,6 @@ protected:
     // The view gives a start with the first step of a new way.
     void ShakeStep(u32 begun, float scale);
 
-public:
-    // The actor in water (DESIGN2 section 4). The depth itself belongs to the movement
-    // control; what lives here is the one-shot entry splash and the visor-droplet
-    // accumulator that replaces the once-a-second Lua poll of r2_lenswater_val.
-    void UpdateWaterFx();
-
-protected:
-    float m_water_drops{};
-    float m_water_drops_pushed{};
-
     LandingRoll m_landing_roll;
     ref_sound m_fall_roll_snd;
     shared_str m_fall_roll_snd_name;
@@ -556,14 +537,9 @@ private:
     CAimAssist m_aim_assist;
     float m_look_push{}, m_walk_push{}; // of the sticks in this frame, 0..1
 
-    struct controller_feedback
-    {
-        float high_freq;
-        float duration;
-        float submit_time;
-        float update_time;
-        bool needs_update;
-    } m_controller_feedback{};
+    BlastRumble m_blast_rumble;
+    Adrenaline m_adrenaline;
+    bool m_kicks{};
 
 private:
     CHandsMount<CActor> m_hands{*this};
@@ -735,9 +711,9 @@ public:
     void RestoreNightVision();
     bool GetNightVisionStatus() const;
     void SwitchTorch();
-    void StartKick();
-    void EndKick();
-    [[nodiscard]] bool IsKickActive() const;
+    // A script lets the body play its kick.
+    void SetKicks(bool kicks) { m_kicks = kicks; }
+    [[nodiscard]] bool Kicks() const { return m_kicks; }
 
 public:
     virtual void on_weapon_shot_start(CWeapon* weapon);

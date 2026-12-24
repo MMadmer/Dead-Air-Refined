@@ -173,7 +173,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     if (!inherited::net_Spawn(DC))
         return false;
 
-    ConsumeAdrenalineSaveState(DC->ID);
+    m_adrenaline.take_from_save(*this, DC->ID);
 
     CSE_ALifeTraderAbstract* pTA = smart_cast<CSE_ALifeTraderAbstract*>(e);
     set_money(pTA->m_dwMoney, false);

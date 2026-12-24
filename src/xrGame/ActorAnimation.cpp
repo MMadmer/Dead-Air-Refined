@@ -301,7 +301,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
     //если мы просто стоим на месте
     bool is_standing = false;
-    const bool playKick = IsKickActive() && ST->kick.valid();
+    const bool playKick = Kicks() && ST->kick.valid();
 
     // Legs
     if (mstate_rl & mcLanding)
