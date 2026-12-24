@@ -133,8 +133,9 @@ void start_game()
 
 void stop_game()
 {
-    // The program may be told to end in the middle of a level's loading.
-    g_pGamePersistent->Loading().drop();
+    // A signal, or the display that goes, ends the program past the game's own events, with a level there or half loaded.
+    if (g_pGamePersistent->LeaveLevel())
+        g_pGamePersistent->Disconnect();
     Device.PreCache(0, false);
     g_pGamePersistent->OnAppEnd();
     xr_delete(g_pGamePersistent);
