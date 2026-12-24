@@ -1,0 +1,303 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "movers.h"
+
+#include "PhysicObject.h"
+#include "ai_obstacle.h"
+
+#include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/animation_blend.h"
+#include "xrCore/Animation/Bone.hpp"
+#include "xrEngine/device.h"
+#include "xrPhysics/PhysicsShell.h"
+
+namespace movers
+{
+namespace
+{
+constexpr float slowest = 0.02f; // of the way a second: a leaf that trembles in its joint does not move
+constexpr float at_the_end = 0.05f; // of the way
+constexpr float told_every = 0.1f; // of the way
+constexpr float unboxed_leaf = 1.1f; // metres, of a model that says no shape
+constexpr float come_off = 0.3f; // metres from the place its joint holds it at
+
+xr_vector<Moving*> all;
+xr_vector<const Mover*> moving;
+
+// Where the animation alone puts a bone in the space of the object, whatever leads it now.
+Fmatrix pose_of_animation(IKinematics& kinematics, u16 bone)
+{
+    Fmatrix result;
+    kinematics.Bone_GetAnimPos(result, bone, u8(-1), true);
+    return result;
+}
+
+Fobb in_space_of_object(const Fmatrix& bone, const Fobb& box)
+{
+    Fmatrix form;
+    box.xform_get(form);
+    Fobb result;
+    result.xform_set(Fmatrix().mul_43(bone, form));
+    result.m_halfsize = box.m_halfsize;
+    return result;
+}
+} // namespace
+
+Moving::Moving(CPhysicObject& object) : m_object(object), m_is_obstacle(object.is_ai_obstacle())
+{
+    m_mover.base = object.XFORM();
+    if (object.PPhysicsShell() && (take_animation() || take_joint()))
+        all.push_back(this);
+}
+
+Moving::~Moving()
+{
+    std::erase(all, this);
+    std::erase(moving, &m_mover);
+}
+
+bool Moving::take_joint()
+{
+    IKinematics* kinematics = m_object.Visual() ? m_object.Visual()->dcast_PKinematics() : nullptr;
+    const u16 bone = kinematics ? kinematics->LL_BoneID("door") : BI_NONE;
+    if (bone == BI_NONE || !m_object.PPhysicsShell()->get_Element(bone))
+        return false;
+
+    const CBoneData& data = kinematics->LL_GetData(bone);
+    const SJointIKData& joint = data.IK_data;
+    const Fmatrix rest = pose_of_animation(*kinematics, bone);
+    MoverTrack track;
+    track.anchor = rest.c;
+    // The lower limit of the joint is the open end, as the scripts of the doors read it.
+    if (joint.type == jtSlider)
+    {
+        track.kind = MoverTrack::Kind::Slide;
+        track.axis = rest.k;
+        // The limits are of the first body against the second: the leaf is the second, and the only one there is for the
+        // joint when the first is fixed.
+        const bool fixed_frame = m_object.PPhysicsShell()->get_ElementByStoreOrder(0)->isFixed();
+        const float sign = fixed_frame ? -1.f : 1.f;
+        track.from = joint.limits[0].limit.y * sign;
+        track.to = joint.limits[0].limit.x * sign;
+    }
+    else if (joint.type == jtJoint)
+    {
+        int axis = 1;
+        const auto range = [&joint](int i) { return joint.limits[i].limit.y - joint.limits[i].limit.x; };
+        for (const int other : {0, 2})
+            if (range(other) > range(axis))
+                axis = other;
+        track.axis = axis == 0 ? rest.i : axis == 1 ? rest.j : rest.k;
+        track.from = -joint.limits[axis].limit.y;
+        track.to = -joint.limits[axis].limit.x;
+    }
+    else
+        return false;
+    // One that turns freely has neither an open nor a shut place.
+    if (fis_zero(track.to - track.from) || (track.kind == MoverTrack::Kind::Hinge && _abs(track.to - track.from) > PI_MUL_2 - EPS_L))
+        return false;
+
+    const SBoneShape& shape = data.shape;
+    Fobb box = shape.type == SBoneShape::stBox && !shape.flags.test(SBoneShape::sfNoPhysics) ? shape.box : data.obb;
+    if (fis_zero(box.m_halfsize.square_magnitude()))
+    {
+        box.invalidate();
+        box.m_rotate.identity();
+        box.m_translate.set(unboxed_leaf * 0.5f, 1.f, 0.f);
+        box.m_halfsize.set(unboxed_leaf * 0.5f, 1.f, 0.03f);
+    }
+
+    m_bone = bone;
+    m_from_rest.invert(rest);
+    m_mover.leaves.push_back({std::move(track), in_space_of_object(rest, box)});
+    return true;
+}
+
+bool Moving::take_animation()
+{
+    CPhysicsShell& shell = *m_object.PPhysicsShell();
+    CBlend* blend = shell.PPhysicsShellAnimator() ? m_object.anim_blend() : nullptr;
+    if (!blend || !(blend->timeTotal > 0.f))
+        return false;
+
+    IKinematics& kinematics = *shell.PKinematics();
+    const u32 count = clampr(iCeil(blend->timeTotal * 8.f), 8, 128) + 1;
+    const float now = blend->timeCurrent;
+    xr_vector<u16> bones;
+    for (u16 i = 0; i < shell.get_ElementsNumber(); ++i)
+        bones.push_back(shell.get_ElementByStoreOrder(i)->m_SelfID);
+    xr_vector<Fmatrix> poses(bones.size() * count);
+    for (u32 key = 0; key < count; ++key)
+    {
+        blend->timeCurrent = blend->timeTotal * float(key) / float(count - 1);
+        for (size_t i = 0; i < bones.size(); ++i)
+            poses[i * count + key] = pose_of_animation(kinematics, bones[i]);
+    }
+    blend->timeCurrent = now;
+
+    for (size_t i = 0; i < bones.size(); ++i)
+    {
+        const CBoneData& data = kinematics.LL_GetData(bones[i]);
+        if (fis_zero(data.obb.m_halfsize.square_magnitude()))
+            continue;
+        const Fmatrix& rest = poses[i * count];
+        const Fmatrix from_rest = Fmatrix().invert(rest);
+        MoverTrack track{.kind = MoverTrack::Kind::Keys};
+        bool goes = false;
+        for (u32 key = 0; key < count; ++key)
+        {
+            const Fmatrix& pose = poses[i * count + key];
+            goes |= !pose.i.similar(rest.i, 0.01f) || !pose.j.similar(rest.j, 0.01f) || !pose.c.similar(rest.c, 0.01f);
+            const Fmatrix place = Fmatrix().mul_43(pose, from_rest);
+            MoverTrack::Key& added = track.keys.emplace_back();
+            added.turn.set(place);
+            added.place = place.c;
+        }
+        if (goes)
+            m_mover.leaves.push_back({std::move(track), in_space_of_object(rest, data.obb)});
+    }
+    return valid();
+}
+
+void Moving::observe_joint()
+{
+    CPhysicsShell* shell = m_object.PPhysicsShell();
+    CPhysicsElement* element = shell ? shell->get_Element(m_bone) : nullptr;
+    if (!element)
+    {
+        fall_apart();
+        return;
+    }
+    if (!element->isActive())
+        return;
+
+    const MoverTrack& track = m_mover.leaves.front().track;
+    m_mover.base = m_object.XFORM();
+    Fmatrix body;
+    element->GetGlobalTransformDynamic(&body);
+    const Fmatrix place = Fmatrix().mul_43(Fmatrix().mul_43(Fmatrix().invert(m_mover.base), body), m_from_rest);
+    m_mover.phase = track.phase_of(place);
+
+    // Broken out of its frame it is a board among others.
+    Fvector held, stands;
+    track.pose(m_mover.phase).transform_tiny(held, track.anchor);
+    place.transform_tiny(stands, track.anchor);
+    if (held.distance_to(stands) > come_off)
+    {
+        fall_apart();
+        return;
+    }
+
+    Fvector velocity, axis;
+    if (track.kind == MoverTrack::Kind::Slide)
+        element->get_LinearVel(velocity);
+    else
+        element->get_AngularVel(velocity);
+    m_mover.base.transform_dir(axis, track.axis);
+    const float rate = velocity.dotproduct(axis) / (track.to - track.from);
+    const bool stands_at_end = rate > 0.f ? m_mover.phase >= 1.f : m_mover.phase <= 0.f;
+    const bool rests = !shell->isEnabled() || element->isFixed();
+    m_mover.rate = rests || _abs(rate) < slowest || stands_at_end ? 0.f : rate;
+
+    // How long the whole way takes, from the last look at one end to the first at the other.
+    const bool far_end = m_mover.phase > 0.5f;
+    if ((far_end ? 1.f - m_mover.phase : m_mover.phase) < at_the_end)
+    {
+        if (m_away > 0.f && far_end != m_left_far)
+            m_travel = m_away;
+        m_away = 0.f;
+        m_left_far = far_end;
+    }
+    else if (!m_mover.moves())
+        m_away = -1.f;
+    else if (m_away >= 0.f)
+        m_away += Device.fTimeDelta;
+}
+
+void Moving::fall_apart()
+{
+    m_mover.leaves.clear();
+    m_mover.rate = 0.f;
+}
+
+// The base stays where the object was spawned: from there the animation leads the bodies, and the object goes with them.
+void Moving::observe_animation()
+{
+    CPhysicsShell* shell = m_object.PPhysicsShell();
+    const CBlend* blend = m_object.anim_blend();
+    if (!shell || !shell->PPhysicsShellAnimator() || !blend || !(blend->timeTotal > 0.f))
+    {
+        fall_apart();
+        return;
+    }
+    m_mover.cycle = !blend->stop_at_end && !blend->stop_at_end_callback;
+    const float rate = blend->speed / blend->timeTotal;
+    m_mover.phase = clampr(blend->timeCurrent / blend->timeTotal, 0.f, 1.f);
+    const bool stands_at_end = !m_mover.cycle && (rate > 0.f ? m_mover.phase >= 1.f : m_mover.phase <= 0.f);
+    m_mover.rate = blend->playing && !stands_at_end ? rate : 0.f;
+    if (!fis_zero(rate))
+        m_travel = 1.f / _abs(rate);
+}
+
+void Moving::observe()
+{
+    if (!valid())
+        return;
+    const bool first = std::exchange(m_unseen, false), moved = m_mover.moves();
+    if (m_bone != BI_NONE)
+    {
+        const CPhysicsShell* shell = m_object.PPhysicsShell();
+        if (!first && !moved && shell && !shell->isEnabled())
+            return;
+        observe_joint();
+    }
+    else
+        observe_animation();
+
+    const bool ends = !valid() || (moved && !m_mover.moves() && m_mover.phase != m_told_phase);
+    if (!first && !ends && _abs(m_mover.phase - m_told_phase) < told_every)
+        return;
+    m_told_phase = m_mover.phase;
+    if (!m_is_obstacle)
+        return;
+    // The area is worked out from the bones, and of a thing nobody sees they are as they were last seen.
+    if (IKinematics* kinematics = m_object.Visual() ? m_object.Visual()->dcast_PKinematics() : nullptr)
+    {
+        kinematics->CalculateBones_Invalidate();
+        kinematics->CalculateBones(true);
+    }
+    m_object.obstacle().on_move();
+}
+
+xr_unique_ptr<Moving> make(CPhysicObject& object)
+{
+    auto result = xr_make_unique<Moving>(object);
+    if (!result->valid())
+        result.reset();
+    return result;
+}
+
+std::optional<float> meets(const Fvector& from, const Fvector& to, float start, float finish, const MoverWalker& walker)
+{
+    std::optional<float> result;
+    for (const Mover* mover : moving)
+        if (const std::optional<float> met = mover->meets(from, to, start, finish, walker); met && (!result || *met < *result))
+            result = met;
+    return result;
+}
+
+bool any_moves() { return !moving.empty(); }
+
+void update()
+{
+    moving.clear();
+    for (Moving* it : all)
+    {
+        it->observe();
+        if (it->valid() && it->mover().moves())
+            moving.push_back(&it->mover());
+    }
+}
+} // namespace movers

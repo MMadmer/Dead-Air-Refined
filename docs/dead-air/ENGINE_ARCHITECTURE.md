@@ -190,6 +190,14 @@ and rest by two or three short rays a step, in one pass of PostPhysics, and cost
 looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
+**What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
+(`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
+0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
+moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
+phase and its rate off the bodies, and only what moves costs anything.
+A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
+shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+
 **A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
 times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its
 jump, its fall and its blows are measured against it, and in the air it keeps the velocity of what it has left. An

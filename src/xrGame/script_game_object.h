@@ -42,10 +42,6 @@ namespace smart_cover
 {
 class object;
 }
-namespace doors
-{
-class door;
-}
 
 class NET_Packet;
 class CGameTask;
@@ -1011,8 +1007,6 @@ public:
 
     void SetCharacterIcon(pcstr iconName);
     //-Alundaio
-
-    doors::door* m_door;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

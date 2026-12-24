@@ -33,8 +33,6 @@
 #include "script_game_object.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
-#include "doors_door.h"
-#include "doors.h"
 #include "attachment_owner.h"
 #include "attachable_item.h"
 #include "inventory_item.h"
@@ -1429,14 +1427,7 @@ void CGameObject::OnRender()
 bool CGameObject::use(IGameObject* obj)
 {
     VERIFY(obj);
-    CScriptGameObject* scriptObj = lua_game_object();
-    if (scriptObj && scriptObj->m_door)
-    {
-        doors::door* door = scriptObj->m_door;
-        if (door->is_blocked(doors::door_state_open) || door->is_blocked(doors::door_state_closed))
-            return false;
-    }
-    callback(GameObject::eUseObject)(scriptObj, obj->lua_game_object());
+    callback(GameObject::eUseObject)(lua_game_object(), obj->lua_game_object());
     return true;
 }
 
