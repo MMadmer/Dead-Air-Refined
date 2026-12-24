@@ -246,7 +246,8 @@ What a weapon is comes from definitions, each section read once (`weapon_def.h`,
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
-`combat/WeaponStats.cpp`.
+`combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones
+a stalker aims with are `stalker_bones.h`.
 
 **A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
 stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the

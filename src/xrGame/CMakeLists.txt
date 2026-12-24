@@ -1188,6 +1188,7 @@ target_sources(xrGame PRIVATE
     stalker_alife_task_actions.cpp
     stalker_alife_task_actions.h
     stalker_animation_bones.cpp
+    stalker_bones.h
     stalker_animation_data.cpp
     stalker_animation_data.h
     stalker_animation_data_storage.cpp
