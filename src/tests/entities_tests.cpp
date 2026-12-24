@@ -355,6 +355,21 @@ TEST(entities, packets)
     tests::golden_list("entities/packets.txt", out);
 }
 
+TEST(entities, a_class_that_is_not_registered_makes_nothing)
+{
+    start();
+    const CObjectFactory& factory = object_factory();
+    for (size_t i = 0; i < Factory::items().size(); ++i)
+        CHECK(factory.script_clsid(Factory::items()[i]->clsid()) == int(i));
+    // Before every class, between two and after the last.
+    for (const char* id : {" ", "QA_NONE", "~~~~~~~~"})
+    {
+        const CLASS_ID clsid = TEXT2CLSID(id);
+        CHECK(factory.script_clsid(clsid) == -1, "%s", id);
+        CHECK(!factory.client_object(clsid) && !factory.server_object(clsid, "qa_none", true), "%s", id);
+    }
+}
+
 TEST(entities, a_packet_read_is_written_the_same)
 {
     start();
