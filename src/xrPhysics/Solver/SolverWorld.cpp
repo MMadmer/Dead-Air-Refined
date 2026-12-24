@@ -34,6 +34,7 @@ namespace
 constexpr JPH::uint most_bodies = 16384;
 constexpr JPH::uint most_pairs = 16384;
 constexpr JPH::uint most_contacts = 10240;
+constexpr u32 most_touches = 8192;
 constexpr JPH::uint scratch_size = 16 * 1024 * 1024; // of a step; more is taken from the heap
 // How far round a body that went away others are taken to have lain on it.
 constexpr float neighbour_gap = 0.05f;
@@ -134,9 +135,10 @@ JPH::MassProperties mass_properties(const Mass& mass)
     return properties;
 }
 
-bool one_material(std::span<const Part> parts)
+// The contacts of such parts may be told as those of one.
+bool all_alike(std::span<const Part> parts)
 {
-    return std::ranges::all_of(parts, [&parts](const Part& part) { return part.material == parts.front().material; });
+    return std::ranges::all_of(parts, [&parts](const Part& part) { return part_data(part) == part_data(parts.front()); });
 }
 
 JPH::BodyID body_id(BodyId id) { return JPH::BodyID(u32(id)); }
@@ -188,16 +190,17 @@ struct World::Inside
     Trees trees;
     LayerMeetsTree layer_meets_tree;
     LayersMeet layers_meet;
-    Contacts contacts;
+    Contacts contacts{most_touches};
     Waking waking;
-    xr_vector<xr_unique_ptr<Record>> records; // by the index of the body
+    Records records;
+    PassedBy passed_by{records};
     JPH::PhysicsSystem system;
 
     const CDB::MODEL& level;
     JPH::BodyID level_body;
     u32 terrain;
     float gravity{};
-    u32 failed_steps{};
+    u32 failed_steps{}, crowded_steps{};
 
     explicit Inside(const CDB::MODEL& level_model);
 
@@ -225,7 +228,7 @@ struct World::Inside
     void stir_in(JPH::AABox box);
     void follow_terrain();
     void begin_step();
-    void report(JPH::EPhysicsUpdateError error);
+    void report(JPH::EPhysicsUpdateError error, u32 untold);
 };
 
 World::Inside::Inside(const CDB::MODEL& level_model) : level(level_model), terrain(level_model.terrain_serial())
@@ -296,14 +299,14 @@ void World::Inside::begin_step()
     contacts.begin_step(Fvector().set(0.f, -gravity * fixed_step, 0.f));
 }
 
-void World::Inside::report(JPH::EPhysicsUpdateError error)
+void World::Inside::report(JPH::EPhysicsUpdateError error, u32 untold)
 {
-    if (error == JPH::EPhysicsUpdateError::None)
-        return;
-    ++failed_steps;
-    if (failed_steps <= 5 || failed_steps % 500 == 0)
+    const auto counted = [](u32& cases) { return ++cases <= 5 || cases % 500 == 0; };
+    if (error != JPH::EPhysicsUpdateError::None && counted(failed_steps))
         Msg("! [physics] more contacts than a step can hold (%u): some were left out (case %u)", u32(error),
             failed_steps);
+    if (untold && counted(crowded_steps))
+        Msg("! [physics] more contacts than the game can be told of: %u were left out (case %u)", untold, crowded_steps);
 }
 
 World::World(const CDB::MODEL& level) : m_inside(std::make_unique<Inside>(level))
@@ -321,7 +324,7 @@ BodyId World::add(const BodyDesc& desc)
         turn_of(place.i, place.j, place.k), motion_type(desc.motion), layer_of(desc.classes, desc.group));
     settings.mUserData = reinterpret_cast<JPH::uint64>(record.get());
     settings.mAllowDynamicOrKinematic = true;
-    settings.mUseManifoldReduction = one_material(desc.parts);
+    settings.mUseManifoldReduction = all_alike(desc.parts);
     settings.mApplyGyroscopicForce = true;
     settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
     settings.mAllowSleeping = false;
@@ -332,13 +335,14 @@ BodyId World::add(const BodyDesc& desc)
     settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
     settings.mMassPropertiesOverride = mass_properties(desc.mass);
 
-    const JPH::Body* const body = in.bodies().CreateBody(settings);
+    JPH::Body* const body = in.bodies().CreateBody(settings);
     if (!body)
     {
         Msg("! [physics] no room for another body: %u is the most", most_bodies);
         return BodyId::none;
     }
     const JPH::BodyID id = body->GetID();
+    body->SetCollisionGroup(JPH::CollisionGroup(&in.passed_by, id.GetIndex(), 0));
     in.records[id.GetIndex()] = std::move(record);
     in.bodies().AddBody(id, desc.motion == Motion::still ? JPH::EActivation::DontActivate : JPH::EActivation::Activate);
     return BodyId(id.GetIndexAndSequenceNumber());
@@ -362,12 +366,14 @@ void World::step()
     in.begin_step();
     JPH::EPhysicsUpdateError error{};
     in.jobs.run([&] { error = in.system.Update(fixed_step, 1, &in.scratch, &in.jobs); });
-    in.report(error);
+    in.report(error, in.contacts.end_step());
     in.each_awake([](JPH::Body& body, Record& record) {
         if (body.IsDynamic())
             slow_and_rest(body, record);
     });
 }
+
+std::span<const Touch> World::touches() const { return m_inside->contacts.touches(); }
 
 void World::set_gravity(float gravity)
 {
@@ -437,6 +443,17 @@ void World::set_classes(BodyId id, CLClassBits classes, CGID group)
     Inside& in = *m_inside;
     JPH::Body& body = in.body(id);
     in.bodies().SetObjectLayer(body.GetID(), layer_of(classes, group));
+    in.stir(body);
+    in.stir_in(body.GetWorldSpaceBounds());
+}
+
+const SPHContactRules& World::rules(BodyId id) const { return record_of(m_inside->body(id))->rules; }
+
+void World::set_rules(BodyId id, const SPHContactRules& rules)
+{
+    Inside& in = *m_inside;
+    JPH::Body& body = in.body(id);
+    record_of(body)->rules = rules;
     in.stir(body);
     in.stir_in(body.GetWorldSpaceBounds());
 }

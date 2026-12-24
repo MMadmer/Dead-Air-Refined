@@ -414,6 +414,187 @@ TEST(solver, a_body_changes_what_it_is)
     CHECK(arena.at(hung).y < -1.f);
 }
 
+TEST(solver, rules_say_who_passes)
+{
+    const Arena arena(wide_floor());
+    // Somebody whose bodies are told apart; never looked into.
+    const std::array<u8, 2> people{};
+    const auto person = [&people](size_t i) { return reinterpret_cast<const IPhysicsShellHolder*>(&people[i]); };
+    const Part crate = box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox);
+    // Two boxes fall one on the other; the height the upper one comes to rest at.
+    const auto upper_rests = [&](float x, const SPHContactRules& lower_rules, const SPHContactRules& upper_rules) {
+        const auto ruled = [](const SPHContactRules& rules) { return [&rules](BodyDesc& desc) { desc.rules = rules; }; };
+        arena.add(crate, 20.f, vec(x, 0.25f, 0.f), ruled(lower_rules));
+        const BodyId upper = arena.add(crate, 20.f, vec(x, 1.f, 0.f), ruled(upper_rules));
+        arena.run(2.f);
+        return arena.at(upper).y;
+    };
+    constexpr float passed = 0.25f, stopped = 0.75f;
+    SPHContactRules part_of_one, own, thrown, door, somebody, guest;
+    part_of_one.whole = &arena;
+    own.owner = person(0);
+    thrown.passes = person(0);
+    somebody.owner = person(1);
+    door.door = true;
+    guest = somebody;
+    guest.held_by_doors = true;
+    CHECK_NEAR(upper_rests(-15.f, part_of_one, part_of_one), passed, 0.02f);
+    CHECK_NEAR(upper_rests(-12.f, part_of_one, {}), stopped, 0.02f);
+    CHECK_NEAR(upper_rests(-9.f, own, thrown), passed, 0.02f);
+    CHECK_NEAR(upper_rests(-6.f, somebody, thrown), stopped, 0.02f);
+    CHECK_NEAR(upper_rests(-3.f, door, somebody), passed, 0.02f);
+    CHECK_NEAR(upper_rests(0.f, door, guest), stopped, 0.02f);
+    CHECK_NEAR(upper_rests(3.f, door, {}), stopped, 0.02f);
+
+    // What does not push others is stopped by them all the same.
+    SPHContactRules gentle;
+    gentle.others_stand = true;
+    const BodyId light = arena.add(crate, 1.f, vec(10.f, 0.25f, 0.f));
+    const BodyId heavy = arena.add(crate, 500.f, vec(8.f, 0.25f, 0.f), [&](BodyDesc& desc) { desc.rules = gentle; });
+    arena.world->set_velocity(heavy, vec(8.f, 0.f, 0.f), {});
+    arena.run(2.f);
+    CHECK_NEAR(arena.at(light).x, 10.f, 0.01f);
+    CHECK(arena.at(heavy).x < 9.52f);
+
+    // The thrown one is held by its owner once it has nobody to pass.
+    const BodyId owner = arena.add(crate, 20.f, vec(14.f, 0.25f, 0.f), [&](BodyDesc& desc) { desc.rules = own; });
+    const BodyId grenade = arena.add(ball_part(0.05f, mIronBall), 0.5f, vec(14.f, 0.3f, 0.f), [&](BodyDesc& desc) {
+        desc.rules = thrown;
+        desc.falls = false;
+    });
+    arena.run(0.5f);
+    CHECK_NEAR(arena.at(grenade).y, 0.3f, 1e-3f);
+    arena.world->set_place(grenade, place_at(vec(14.f, 1.f, 0.f)));
+    arena.world->set_rules(grenade, {});
+    arena.world->set_velocity(grenade, vec(0.f, -2.f, 0.f), {});
+    arena.run(1.f);
+    CHECK(arena.at(grenade).y > arena.at(owner).y + 0.25f);
+}
+
+TEST(solver, tells_what_met)
+{
+    load_materials();
+    Ground ground = wide_floor();
+    ground.quad(vec(4.f, 1.f, -2.f), vec(4.f, 1.f, 2.f), vec(8.f, 1.f, 2.f), vec(8.f, 1.f, -2.f), mBush);
+    ground.box(vec(12.f, 0.f, -2.f), vec(12.1f, 4.f, 2.f), mConcrete);
+    const Arena arena(ground);
+    const auto heard = [](BodyDesc& desc) { desc.rules.heard = true; };
+    const Part crate = box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox);
+    Part limb = crate;
+    limb.bone = 5;
+
+    // A landing: told in the step it happens in, with the motion it began with.
+    arena.add(crate, 20.f, vec(-5.f, 2.f, 0.f)); // nobody hears of it
+    const BodyId faller = arena.add(limb, 20.f, vec(0.f, 2.f, 0.f), heard);
+    float speed = 0.f;
+    while (arena.world->touches().empty() && arena.at(faller).y > 0.f)
+    {
+        speed = -arena.world->velocity(faller).y;
+        arena.world->step();
+    }
+    CHECK(speed > 6.f);
+    CHECK(!arena.world->touches().empty());
+    for (const Solver::Touch& touch : arena.world->touches())
+    {
+        CHECK(touch.first.body == faller && touch.second.body == BodyId::none && touch.held);
+        CHECK(touch.first.bone == 5 && touch.first.material == mWoodBox && touch.second.material == mConcrete);
+        CHECK(touch.triangle < ground.tris.size() && ground.tris[touch.triangle].material == mConcrete);
+        CHECK_NEAR(touch.normal.y, 1.f, 1e-3f);
+        CHECK_NEAR(touch.point.y, 0.f, 0.03f);
+        CHECK_NEAR(touch.energy, 10.f * speed * speed, 1.f);
+        CHECK_NEAR(touch.first.energy, touch.energy, 1e-2f);
+        CHECK_NEAR(touch.first.impact, speed * sqrtf(20.f), 0.05f);
+        CHECK(touch.second.energy == 0.f);
+    }
+    arena.run(3.f);
+    CHECK(arena.world->awake_count() == 0);
+    arena.world->step();
+    CHECK(arena.world->touches().empty());
+
+    // A blow: the energy lost is that of the two together, and each side is told with what it brought.
+    const BodyId target = arena.add(crate, 30.f, vec(-10.f, 0.25f, 3.f), heard);
+    const BodyId hammer = arena.add(crate, 10.f, vec(-12.f, 1.f, 3.f), [](BodyDesc& desc) { desc.falls = false; });
+    arena.run(1.f);
+    arena.world->set_place(hammer, place_at(vec(-10.f, 0.85f, 3.f)));
+    arena.world->set_velocity(hammer, vec(0.f, -6.f, 0.f), {});
+    float lost = 0.f, brought = 0.f, calm = 0.f;
+    arena.run(0.2f, [&] {
+        for (const Solver::Touch& touch : arena.world->touches())
+        {
+            if (touch.second.body == BodyId::none)
+                continue;
+            const bool first = touch.first.body == hammer;
+            CHECK(first || touch.second.body == hammer);
+            lost = std::max(lost, touch.energy);
+            brought = std::max(brought, first ? touch.first.energy : touch.second.energy);
+            calm = std::max(calm, first ? touch.second.energy : touch.first.energy);
+        }
+    });
+    CHECK_NEAR(lost, 0.5f * 7.5f * 36.f, 8.f);
+    CHECK_NEAR(brought, 0.5f * 10.f * 36.f, 8.f);
+    CHECK(calm < 1.f);
+    CHECK(arena.at(target).y > 0.2f);
+
+    // What passes through is told as well, and a ghost holds nothing.
+    const BodyId diver = arena.add(crate, 20.f, vec(6.f, 2.f, 0.f), heard);
+    const BodyId ghost = arena.add(
+        crate, 20.f, vec(0.f, 2.f, 10.f), [](BodyDesc& desc) { desc.rules.ghost = desc.rules.heard = true; });
+    bool bush = false, floor = false;
+    arena.run(1.5f, [&] {
+        for (const Solver::Touch& touch : arena.world->touches())
+        {
+            const bool through_bush = touch.first.body == diver && touch.second.material == mBush;
+            const bool through_floor = touch.first.body == ghost;
+            CHECK(touch.held == !(through_bush || through_floor));
+            bush = bush || through_bush;
+            floor = floor || through_floor;
+        }
+    });
+    CHECK(bush && floor);
+    CHECK_NEAR(arena.at(diver).y, 0.25f, 0.01f);
+    CHECK(arena.at(ghost).y < -1.f);
+
+    // A shot is told of at the wall it would have been behind, once.
+    const BodyId bullet = arena.add(ball_part(0.05f, mIronBall), 1.f, vec(11.f, 2.f, 0.f), [](BodyDesc& desc) {
+        desc.rules.ghost = desc.rules.heard = true;
+        desc.falls = false;
+    });
+    arena.world->set_velocity(bullet, vec(140.f, 0.f, 0.f), {});
+    int hits = 0;
+    arena.run(0.05f, [&] {
+        for (const Solver::Touch& touch : arena.world->touches())
+        {
+            if (touch.first.body != bullet || touch.normal.x > 0.f)
+                continue;
+            ++hits;
+            CHECK_NEAR(touch.point.x, 12.f, 0.05f);
+            CHECK(touch.first.middle.x < 12.f);
+            CHECK_NEAR(touch.first.energy, 9800.f, 200.f);
+        }
+    });
+    CHECK(hits == 1);
+}
+
+TEST(solver, an_obstacle_for_the_actor_holds_what_is_told_so)
+{
+    load_materials();
+    SGameMtl& bush = *GMLib.GetMaterialByIdx(mBush);
+    bush.Flags.set(SGameMtl::flActorObstacle, true);
+    {
+        Ground ground = wide_floor();
+        ground.quad(vec(-4.f, 1.f, -4.f), vec(-4.f, 1.f, 4.f), vec(4.f, 1.f, 4.f), vec(4.f, 1.f, -4.f), mBush);
+        const Arena arena(ground);
+        const Part crate = box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox);
+        const BodyId car = arena.add(
+            crate, 20.f, vec(-2.f, 1.5f, 0.f), [](BodyDesc& desc) { desc.rules.actor_obstacles = true; });
+        const BodyId box = arena.add(crate, 20.f, vec(2.f, 1.5f, 0.f));
+        arena.run(2.f);
+        CHECK_NEAR(arena.at(car).y, 1.25f, 0.01f);
+        CHECK_NEAR(arena.at(box).y, 0.25f, 0.01f);
+    }
+    bush.Flags.set(SGameMtl::flActorObstacle, false);
+}
+
 TEST(solver, same_bits_on_any_number_of_threads)
 {
     // A heap of everything, as numbers of its places and velocities.
@@ -432,14 +613,23 @@ TEST(solver, same_bits_on_any_number_of_threads)
                                            drum_part(size, random(0.1f, 0.9f), mBarrel);
             const Fvector at = vec(random(-2.f, 2.f), 0.5f + 0.06f * float(i), random(-2.f, 2.f));
             bodies[i] = arena.add(part, random(1.f, 60.f), at,
-                [&](BodyDesc& desc) { desc.place.setHPB(random(0.f, PI), random(0.f, PI), 0.f).c = at; });
+                [&](BodyDesc& desc) {
+                    desc.place.setHPB(random(0.f, PI), random(0.f, PI), 0.f).c = at;
+                    desc.rules.heard = i % 2;
+                });
         }
-        arena.run(3.f);
         u64 bits = 0xcbf29ce484222325ull;
         const auto take = [&bits](const Fvector& v) {
             for (const float number : {v.x, v.y, v.z})
                 bits = (bits ^ std::bit_cast<u32>(number)) * 0x100000001b3ull;
         };
+        arena.run(3.f, [&] {
+            for (const Solver::Touch& touch : arena.world->touches())
+            {
+                take(touch.point);
+                take(vec(touch.depth, touch.energy, float(touch.triangle)));
+            }
+        });
         for (const BodyId body : bodies)
         {
             const Fmatrix place = arena.world->place(body);

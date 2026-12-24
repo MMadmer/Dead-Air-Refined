@@ -107,6 +107,7 @@ target_sources_grouped(
     NAME "Physics\\Base\\Objects\\CollideValidator"
     FILES
     CollideClasses.h
+    ContactRules.h
     ICollideValidator.h
     PHCollideValidator.cpp
     PHCollideValidator.h
@@ -390,6 +391,7 @@ target_sources_grouped(
     Solver/SolverRest.h
     Solver/SolverShape.cpp
     Solver/SolverShape.h
+    Solver/SolverTouch.h
     Solver/SolverWorld.cpp
     Solver/SolverWorld.h
 )

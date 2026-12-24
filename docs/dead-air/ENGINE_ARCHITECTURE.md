@@ -446,15 +446,20 @@ shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`),
 (`PhysicsContact.h`), all in the engine's vectors and numbers.
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
-boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h` and
-`SolverBody.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come over to it one kind
+boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`
+and `SolverTouch.h`; what is said below stays in that folder. Shells, joints, characters and vehicles come over to it one kind
 after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), and nothing lives in both.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
   through (water, bushes) is met by a body that touches it, to be slowed down, and by no ray and no body in full flight.
   Whoever changes the ground tells the world (`level_changed`): what lay there wakes.
-- **What meets what** is the rule of the classes and groups of `CollideClasses.h`; a body's layer is its classes and its group.
+- **What meets what** is the rule of the classes and groups of `CollideClasses.h` - a body's layer is its classes and its
+  group - and the body's own `SPHContactRules` (`ContactRules.h`): whose bodies it passes through, whether it holds anything
+  at all and pushes what it meets, how it grips. They are data; no code of the game runs inside a step.
+- **What met is told when the step is over** (`World::touches`), for the bodies whose rules ask for it: a row for a point,
+  with the shapes, the materials and the motion the two had before they acted on each other. The rows stand in an order of
+  their own, whatever thread found them, and two shapes that met twice in a step are told of once.
 - **How two materials meet** (`SolverContacts.cpp`): the friction is the product of the two; they bounce when both may and one
   of the points closes in faster than the greater of the two starts, by the lesser of the two bounces; the ice of the season
   stands in for the water it covers. The solver's contacts are hard: `fPHSpring` and `fPHDamping` of a material, which let a

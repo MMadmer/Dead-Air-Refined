@@ -60,7 +60,7 @@ JPH::ShapeRefC shape_of(std::span<const Part> parts, const Fvector& center)
     for (const Part& part : parts)
     {
         PlacedForm form = std::visit([](const auto& of) { return placed_form(of); }, part.form);
-        form.shape->SetUserData(part.material);
+        form.shape->SetUserData(part_data(part));
         settings.AddShape(form.at, form.turn, form.shape.GetPtr());
     }
     const JPH::ShapeSettings::ShapeResult whole = settings.Create();

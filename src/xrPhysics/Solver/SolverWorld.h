@@ -7,6 +7,7 @@
 #pragma once
 
 #include "SolverBody.h"
+#include "SolverTouch.h"
 
 #include <memory>
 
@@ -34,6 +35,8 @@ public:
 
     // One step of `fixed_step`.
     void step();
+    // What bodies whose rules say so met in the last step, in an order that is the same on any number of threads.
+    std::span<const Touch> touches() const;
 
     // Down, in m/s2.
     void set_gravity(float gravity);
@@ -55,6 +58,8 @@ public:
 
     void set_motion(BodyId id, Motion motion);
     void set_classes(BodyId id, CLClassBits classes, CGID group);
+    const SPHContactRules& rules(BodyId id) const;
+    void set_rules(BodyId id, const SPHContactRules& rules);
     void set_air(BodyId id, const Air& air);
 
     // False for a body at rest: it costs nothing until something touches it.

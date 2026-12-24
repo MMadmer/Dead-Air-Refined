@@ -11,6 +11,7 @@
 #include "xrCore/_sphere.h"
 
 #include "xrPhysics/CollideClasses.h"
+#include "xrPhysics/ContactRules.h"
 #include "xrPhysics/DisablingParams.h"
 #include "xrPhysics/PhysicsCommon.h"
 
@@ -37,6 +38,7 @@ struct Part
 {
     std::variant<Fobb, Fsphere, Fcylinder> form;
     u16 material{};
+    u16 bone{u16(-1)}; // what its contacts are told with
 };
 
 struct Mass
@@ -71,6 +73,7 @@ struct BodyDesc
     Motion motion{Motion::free};
     CLClassBits classes{cbClassDynamic};
     CGID group{};
+    SPHContactRules rules;
     Air air;
     SAllDDOParams rest{worldDisablingParams.objects_params};
     bool falls{true}; // has weight

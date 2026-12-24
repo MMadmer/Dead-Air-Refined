@@ -14,8 +14,12 @@ namespace Solver
 // What the world knows of a body beside the library; the user data of the body points at it.
 struct Record
 {
-    explicit Record(const BodyDesc& desc) : air(desc.air), rest(desc.rest), ray_motion(desc.ray_motion) {}
+    explicit Record(const BodyDesc& desc)
+        : rules(desc.rules), air(desc.air), rest(desc.rest), ray_motion(desc.ray_motion)
+    {
+    }
 
+    SPHContactRules rules;
     Air air;
     RestTest rest;
     bool ray_motion;
