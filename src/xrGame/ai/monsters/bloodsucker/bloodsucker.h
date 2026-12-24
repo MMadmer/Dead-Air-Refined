@@ -73,7 +73,6 @@ public:
 
 private:
     float m_critical_hit_chance; // 0..1
-    float m_critical_hit_camera_effector_angle;
 
     float m_vampire_want_value;
     float m_vampire_want_speed; // load from ltx
@@ -92,7 +91,6 @@ private:
     //--------------------------------------------------------------------
 public:
     CBloodsuckerAlien m_alien_control;
-    u32 m_time_lunge;
 
     void set_alien_control(bool val);
 

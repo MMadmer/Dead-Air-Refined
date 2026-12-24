@@ -1692,7 +1692,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/snork/snork.h
     ai/monsters/snork/snork_brain.cpp
     ai/monsters/snork/snork_brain.h
-    ai/monsters/snork/snork_jump.h
     ai/monsters/snork/snork_script.cpp
     ai/monsters/states/monster_state_attack.cpp
     ai/monsters/states/monster_state_attack_camp.cpp

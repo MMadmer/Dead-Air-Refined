@@ -125,8 +125,6 @@ public:
     };
     ERatStates get_state();
     float m_newPitch;
-    float m_newYaw;
-    float m_newCorrect;
     u32 time_to_next_attack;
     u32 time_old_attack;
     u32 time_attack_rebuild;
@@ -190,7 +188,6 @@ protected:
     // FSM
     xr_stack<ERatStates> m_tStateStack;
     ERatStates m_eCurrentState;
-    ERatStates m_ePreviousState;
     bool m_bStopThinking;
     bool m_bStateChanged;
 
@@ -247,7 +244,6 @@ protected:
     float m_fSafeSpeed;
     float m_fASpeed;
     Fvector m_tVarGoal;
-    float m_fIdleSoundDelta;
     Fvector m_tSpawnPosition;
     float m_fAngleSpeed;
     float m_fSafeGoalChangeDelta;
