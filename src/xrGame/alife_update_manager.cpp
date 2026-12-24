@@ -20,7 +20,6 @@
 #include "Level.h"
 #include "xrAICore/Navigation/graph_engine.h"
 #include "restriction_space.h"
-#include "xrEngine/profiler.h"
 #include "mt_config.h"
 #include "xms_game.h"
 #include "alife_storage_manager.h"
@@ -167,11 +166,9 @@ void CALifeUpdateManager::update_switch()
 {
     init_ef_storage();
 
-    START_PROFILE("ALife/switch");
     graph().level().update(CSwitchPredicate(this), Device.dwPrecacheFrame > 0);
     // Safe point: the registry traversal has finished, releases cannot break its iterator.
     flush_pending_release();
-    STOP_PROFILE
 }
 
 void CALifeUpdateManager::update_scheduled(bool init_ef)
@@ -179,9 +176,7 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
     if (init_ef)
         init_ef_storage();
 
-    START_PROFILE("ALife/scheduled");
     scheduled().update();
-    STOP_PROFILE
 }
 
 void CALifeUpdateManager::update()
@@ -205,9 +200,7 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 
     m_first_time = false;
 
-    START_PROFILE("ALife/update")
     update();
-    STOP_PROFILE
 }
 
 void CALifeUpdateManager::set_process_time(int microseconds)
@@ -510,17 +503,8 @@ void CALifeUpdateManager::jump_to_level(LPCSTR level_name) const
     }
     else
         dest = (GameGraph::_GRAPH_ID)evaluator.selected_vertex_id();
-    NET_Packet net_packet;
-    net_packet.w_begin(M_CHANGE_LEVEL);
-    net_packet.w(&dest, sizeof(dest));
-
-    u32 vertex_id = ai().game_graph().vertex(dest)->level_vertex_id();
-    net_packet.w(&vertex_id, sizeof(vertex_id));
-
-    Fvector level_point = ai().game_graph().vertex(dest)->level_point();
-    net_packet.w(&level_point, sizeof(level_point));
-    net_packet.w_vec3(Fvector().set(0.f, 0.f, 0.f));
-    Level().Send(net_packet);
+    const auto* const vertex = ai().game_graph().vertex(dest);
+    Level().ChangeLevel(dest, vertex->level_vertex_id(), vertex->level_point(), Fvector{});
 }
 
 void CALifeUpdateManager::teleport_object(

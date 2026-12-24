@@ -3,13 +3,11 @@
 
 #include "xrRender_console.h"
 #include "xrCore/xr_token.h"
-#include "xrCore/Animation/SkeletonMotions.hpp"
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
-#include "r__pixel_calculator.h"
 
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
@@ -30,6 +28,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/MotionSets.h"
 
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
@@ -58,6 +57,7 @@ extern float ps_r__rain_splash;
 extern float ps_r__rain_splash_time;
 extern int ps_r__rain_drops;
 extern int ps_shells_max;
+extern int ps_debris_max;
 
 namespace xray::render
 {
@@ -219,7 +219,7 @@ int ps_r__gtao_temporal = 1;
 float ps_r__gtao_blend = 0.12f;
 // The local lights' inverse-square falloff (da_light_falloff.h), look constants: its share, core and gain.
 float ps_r__light_falloff = 1.f;
-// The decals' normal and gloss (da_wmark_gbuf.ps), look constants: on, the bump of their coverage, the gloss of blood and
+// The decals' normal and gloss (da_decal_surface.ps), look constants: on, the bump of their coverage, the gloss of blood and
 // of the rest.
 int ps_r__wmark_gbuf = 1;
 float ps_r__wmark_bump = 3.f;
@@ -722,7 +722,8 @@ float ps_r__ssaHZBvsTEX = 96.f; // RO
 int ps_r__tf_Anisotropic = 16;
 float ps_r__tf_Mipbias = 0.0f;
 
-int ps_r__clear_models_on_unload = 1; // Alundaio
+// Read by nothing: a level's own models always go with it (ModelPool.h). The command stays for the configs that have it.
+int ps_r__clear_models_on_unload = 1;
 
 // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
 // nothing.
@@ -744,7 +745,7 @@ float ps_r2_ssaLOD_B = 48.f;
 
 Flags32 ps_r2_ls_flags = {R2FLAG_SUN
     //| R2FLAG_SUN_IGNORE_PORTALS
-    | R2FLAG_EXP_DONT_TEST_UNSHADOWED | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
+    | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
     R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
     | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
     R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
@@ -1204,6 +1205,13 @@ public:
     void Execute(LPCSTR /*args*/) override { RImplementation.Models->dump(); }
 };
 
+class CCC_Models final : public IConsole_Command
+{
+public:
+    CCC_Models(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr /*args*/) override { RImplementation.Models->report(); }
+};
+
 // Frame-sequence video capture: "r__capture <seconds> [fps]" starts recording JPEG frames to
 // $screenshots$\capture_<timestamp>\, "r__capture 0" (or no args) stops early. Dev tool for
 // analysing motion; state lives in globals read by CRender::VideoCaptureTick.
@@ -1243,8 +1251,6 @@ public:
         ps_r__capture_fps = fps;
         ps_r__capture_stop_at = video_capture_clock() + seconds;
         ps_r__capture_cine_frames = cine ? u32(seconds * fps + 0.5f) : 0;
-        if (cine)
-            g_frame_clock_dt = 1.f / fps;
         Msg("* [capture] recording %.1fs at %.0f fps%s", seconds, fps, cine ? " (cine: frame clock, every frame)" : "");
     }
     void Info(TInfo& info) override { xr_strcpy(info, "record a frame sequence: <seconds> [fps]"); }
@@ -1353,6 +1359,9 @@ void xrRender_sync_preset_derived()
     // Spent cartridge cases lying about at once: past the count the farthest resting one goes.
     static constexpr int shells_by_preset[] = {32, 64, 128, 192, 256};
     ps_shells_max = shells_by_preset[ps_Preset];
+    // Pieces of broken things lying about at once: past the count the farthest resting one fades away.
+    static constexpr int debris_by_preset[] = {48, 96, 160, 256, 384};
+    ps_debris_max = debris_by_preset[ps_Preset];
     // A fire is its simulated volume on every preset; what a preset sets is the simulation's rate. A step costs
     // about half a millisecond on the reference card and the nearest fire takes one a frame at the most.
     static constexpr int fire_fluid_rate_by_preset[] = {30, 30, 30, 60, 60};
@@ -1461,7 +1470,7 @@ void xrRender_sync_preset_derived()
     static constexpr float wet_far_by_preset[] = {20.f, 30.f, 45.f, 65.f, 90.f};
     // The rain occlusion map covers that radius: its resolution rides along so a roof edge
     // stays a roof edge at the far end. Applied at start (the surface is created then).
-    static constexpr int wet_sm_res_by_preset[] = {256, 512, 1024, 1024, 2048};
+    static constexpr int wet_sm_res_by_preset[] = {512, 512, 1024, 1024, 2048};
     // Alpha-ref ladder (donor rspec values with Default pinned to our historical 128): lower =
     // denser foliage silhouettes = more shaded pixels; Minimum/Low trim exactly there.
     static constexpr int aref_by_preset[] = {180, 160, 128, 110, 100};
@@ -1593,7 +1602,7 @@ void xrRender_sync_preset_derived()
     ps_r__rain_splash = 1.0f;
     ps_r__rain_splash_time = 0.10f;
     // The drop BUDGET is a quality column, but it rides the ladder exactly once, downstream:
-    // dxRainRender scales this base by the r__rain_quality tier factor. A second table here
+    // da_rain_sheet.cpp scales this base by the r__rain_quality tier factor. A second table here
     // would apply the ladder twice, so what this heals is only a stale pinned count.
     ps_r__rain_drops = 6000;
     ps_current_detail_density = detail_density;
@@ -1801,7 +1810,7 @@ public:
         Msg("memory usage  mb \t \t video    \t managed      \t system \n");
 
         const float MiB = 1024*1024; // XXX: use it as common enum value (like in X-Ray 2.0)
-        const u32* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
+        const std::atomic<u32>* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
 
         float vb_video = mem_usage[gvk::POOL_DEFAULT] / MiB;
         float vb_managed = mem_usage[gvk::POOL_MANAGED] / MiB;
@@ -1846,7 +1855,7 @@ public:
 
     void Execute(pcstr /*args*/) override
     {
-        g_pMotionsContainer->dump();
+        motion_sets::dump();
     }
 };
 
@@ -1858,17 +1867,6 @@ public:
     void Execute(pcstr /*args*/) override
     {
         RImplementation.Resources->_DumpMemoryUsage();
-    }
-};
-
-class CCC_BuildSSA : public IConsole_Command
-{
-public:
-    CCC_BuildSSA(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR /*args*/) override
-    {
-        r_pixel_calculator c;
-        c.run();
     }
 };
 
@@ -2022,13 +2020,13 @@ void xrRender_initconsole()
     CMD1(CCC_VideoCapture, "r__capture");
 
 #ifdef DEBUG
-    CMD1(CCC_BuildSSA, "build_ssa");
     CMD4(CCC_Integer, "r__lsleep_frames", &ps_r__LightSleepFrames, 4, 30);
     CMD4(CCC_Float, "r__ssa_glod_start", &ps_r__GLOD_ssa_start, 128, 512);
     CMD4(CCC_Float, "r__ssa_glod_end", &ps_r__GLOD_ssa_end, 16, 96);
     CMD4(CCC_Float, "r__wallmark_shift_pp", &ps_r__WallmarkSHIFT, 0.0f, 1.f);
     CMD4(CCC_Float, "r__wallmark_shift_v", &ps_r__WallmarkSHIFT_V, 0.0f, 1.f);
     CMD1(CCC_ModelPoolStat, "stat_models");
+    CMD1(CCC_Models, "dar_models");
 #endif // DEBUG
     CMD4(CCC_Float, "r__wallmark_ttl", &ps_r__WallmarkTTL, 1.0f, 10.f * 60.f);
 

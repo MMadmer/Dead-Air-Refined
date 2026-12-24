@@ -3,7 +3,6 @@
 
 #include "Render.h"
 
-#include "xrCore/FS_impl.h"
 #include "xrCore/Hitches.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -13,7 +12,7 @@
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
-#include "x_ray.h"
+#include "Start/StartupProfile.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -91,7 +90,6 @@ void CRenderDevice::RenderEnd()
     bool precacheOver = false;
     if (dwPrecacheFrame)
     {
-        GEnv.Sound->set_master_volume(0.f);
         dwPrecacheFrame--;
         if (!dwPrecacheFrame)
         {
@@ -103,7 +101,6 @@ void CRenderDevice::RenderEnd()
             FS.forget_archive_pages();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
-            FIND_CHUNK_COUNTER_FLUSH();
             if (g_pGamePersistent->GameType() == eGameIDSingle && !psDeviceFlags.test(rsAlwaysActive))
             {
                 if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
@@ -146,6 +143,7 @@ void CRenderDevice::RenderEnd()
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
     dwPrecacheFrame = dwPrecacheTotal = amount;
+    GEnv.Sound->set_master_volume(amount ? 0.f : 1.f);
     if (!amount)
     {
         destroy_precache_light();
@@ -250,7 +248,7 @@ void CRenderDevice::OnCameraUpdated()
 static void UpdateViewports()
 {
     // Update and Render additional Platform Windows
-    if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
+    if (Device.imgui_frame() && ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
     {
         ImGui::UpdatePlatformWindows();
         ImGui::RenderPlatformWindowsDefault();
@@ -267,19 +265,28 @@ void CRenderDevice::DoRender()
         frame_marker(IRender::FrameMarker::RenderSubmitStart);
         {
             if (g_pWorld && g_pWorld->Drawn())
+            {
+                const Prof::Zone zone("the world");
                 g_pWorld->OnRender();
+            }
+            const Prof::Zone zone("what lies over it");
             overlays.Process();
         }
 
         CalcFrameStats();
         Statistic->Show();
 
-        ImGui::Render();
-        if (ImDrawData* drawData = ImGui::GetDrawData())
-            m_imgui_render->Render(drawData);
+        if (m_imgui_frame)
+        {
+            const Prof::Zone zone("tools");
+            ImGui::Render();
+            if (ImDrawData* drawData = ImGui::GetDrawData())
+                m_imgui_render->Render(drawData);
+        }
         UpdateViewports();
 
         frame_marker(IRender::FrameMarker::RenderSubmitEnd);
+        const Prof::Zone zone("the frame is handed over");
         RenderEnd(); // Present goes here
     }
     else
@@ -297,10 +304,15 @@ void CRenderDevice::ProcessFrame()
     da_watchdog_start();
     da_watchdog_beat();
 
-    // The low latency mode sleeps here, before input is read, so the frame starts as late as the GPU allows. What the
-    // player pressed meanwhile belongs to this frame.
-    frame_marker(IRender::FrameMarker::FrameStart);
     Hitches::frame_begins(dwFrame);
+    Engine.History.frame_begins(dwFrame + 1); // the clock of the input phase gives the frame its number
+    Engine.Tracer.frame(Engine.History);
+    // The frame waits for the card here, before the input is read, and starts as late as the card allows: what the
+    // player does meanwhile belongs to this frame.
+    {
+        const Hitches::Wait wait(Hitches::For::Graphics);
+        frame_marker(IRender::FrameMarker::FrameStart);
+    }
     SDL_PumpEvents();
 
     if (!BeforeFrame())
@@ -597,13 +609,12 @@ void CRenderDevice::AdvanceClock()
         CTimerBase::FrameClockStop();
 
     {
-        static u32 continual_prev = TimerMM.GetElapsed_ms() - app_inactive_time;
-        const u32 continual_now = TimerMM.GetElapsed_ms() - app_inactive_time;
-        fTimeDeltaUnscaled = std::clamp(float(continual_now - continual_prev) * 0.001f, EPS_S + EPS_S, 0.25f);
+        const s64 real_before = clock.realUs;
+        clock.realUs = TimerMM.GetElapsed_us() - s64(app_inactive_time) * 1000;
+        fTimeDeltaUnscaled = std::clamp(float(clock.realUs - real_before) * 1e-6f, EPS_S + EPS_S, 0.25f);
         if (frame_clock)
             fTimeDeltaUnscaled = g_frame_clock_dt;
-        continual_prev = continual_now;
-        dwTimeContinual = continual_now;
+        dwTimeContinual = u32(clock.realUs / 1000);
     }
 
     fTimeDeltaReal = Timer.GetElapsed_sec();
@@ -614,9 +625,7 @@ void CRenderDevice::AdvanceClock()
     if (psDeviceFlags.test(rsConstantFPS))
     {
         fTimeDelta = 0.033f;
-        fTimeGlobal += 0.033f;
-        dwTimeDelta = 33;
-        dwTimeGlobal += 33;
+        clock.simulate(clock.simUs + 33'000);
     }
     else
     {
@@ -628,11 +637,18 @@ void CRenderDevice::AdvanceClock()
             fTimeDelta = frame_clock ? fTimeDeltaReal : 0.1f * fTimeDelta + 0.9f * fTimeDeltaReal; // smooth random system activity - worst case ~7% error
             clamp(fTimeDelta, EPS_S + EPS_S, .1f); // limit to 10fps minimum
         }
-        fTimeGlobal = TimerGlobal.GetElapsed_sec();
-        const u32 _old_global = dwTimeGlobal;
-        dwTimeGlobal = TimerGlobal.GetElapsed_ms();
-        dwTimeDelta = dwTimeGlobal - _old_global;
+        clock.simulate(TimerGlobal.GetElapsed_us());
     }
+    const u32 time_before = dwTimeGlobal;
+    fTimeGlobal = float(clock.simSeconds);
+    dwTimeGlobal = u32(clock.simUs / 1000);
+    dwTimeDelta = dwTimeGlobal - time_before;
+    // A frame of ImGui is for a window of it that is up, and one more takes away the system windows of those that have
+    // closed. A window that comes up later in this frame is drawn in the next.
+    const bool up = m_editor.GetState() != xray::editor::ide::visible_state::hidden || Console->bVisible;
+    m_imgui_frame = std::exchange(m_imgui_up, up) || up;
+    if (!m_imgui_frame)
+        return;
     // Wall clock: with time_factor 20 the console's key repeat used to type twenty characters
     // per press, because ImGui paces repeats on this delta.
     ImGui::GetIO().DeltaTime = fTimeDeltaUnscaled;
@@ -643,7 +659,8 @@ void CRenderDevice::AdvanceClock()
 
 void CRenderDevice::FixView()
 {
-    ImGui::EndFrame();
+    if (m_imgui_frame)
+        ImGui::EndFrame();
     OnCameraUpdated();
 }
 

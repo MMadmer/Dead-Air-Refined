@@ -28,7 +28,7 @@ TEMPLATE_SPECIALIZATION
 void CStatePoltergeistAttackHiddenAbstract::select_target_for_move()
 {
     CEntityAlive const* const enemy = this->object->EnemyMan.get_enemy();
-    Fvector const enemy_pos = enemy->Position();
+    Fvector const enemy_pos = this->object->EnemyMan.known_position();
     Fvector const self_pos = this->object->Position();
 
     Fvector const self2enemy = enemy_pos - self_pos;
@@ -42,7 +42,7 @@ void CStatePoltergeistAttackHiddenAbstract::select_target_for_move()
     {
         Fvector const self2front = front_point - self_pos;
         bool left_side = self2enemy.x * self2front.z - self2enemy.z * self2front.x > 0.f;
-        if (!(rand() % 2))
+        if (Random.randI(2))
         {
             left_side ^= true;
         }

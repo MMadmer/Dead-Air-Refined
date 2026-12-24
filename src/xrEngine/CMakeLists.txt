@@ -34,6 +34,36 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
+    NAME "Engine\\Profile"
+    FILES
+    Profile/History.cpp
+    Profile/History.h
+    Profile/ProfilerTool.cpp
+    Profile/ProfilerTool.h
+    Profile/Timeline.cpp
+    Profile/Timeline.h
+    Profile/Trace.cpp
+    Profile/Trace.h
+    Profile/TuningTool.cpp
+    Profile/TuningTool.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
+    NAME "Engine\\Start"
+    FILES
+    Start/EngineServices.cpp
+    Start/EngineServices.h
+    Start/GameConfig.cpp
+    Start/GameConfig.h
+    Start/Services.cpp
+    Start/Services.h
+    Start/StartupProfile.cpp
+    Start/StartupProfile.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
     NAME "Engine\\Console"
     FILES
     XR_IOConsole.cpp
@@ -92,7 +122,6 @@ target_sources_grouped(
     EngineAPI.h
     EventAPI.cpp
     EventAPI.h
-    mailSlot.cpp
 )
 
 target_sources_grouped(
@@ -180,6 +209,8 @@ target_sources_grouped(
     Environment_editor.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Openness.cpp
+    env/Openness.h
     env/Sky.cpp
     env/Sky.h
     env/Visor.h
@@ -192,6 +223,8 @@ target_sources_grouped(
     env/WeatherKeys.h
     env/Wind.cpp
     env/Wind.h
+    env/WindSources.cpp
+    env/WindSources.h
     xrHemisphere.cpp
     xrHemisphere.h
 )
@@ -217,8 +250,6 @@ target_sources_grouped(
     Feel_Sound.h
     Feel_Touch.cpp
     Feel_Touch.h
-    Feel_Vision.cpp
-    Feel_Vision.h
 )
 
 target_sources_grouped(
@@ -248,6 +279,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Game API\\Level Controller"
     FILES
+    ActionMap.cpp
+    ActionMap.h
     xr_level_controller.cpp
     xr_level_controller.h
 )
@@ -291,20 +324,10 @@ target_sources_grouped(
     defines.cpp
     defines.h
     embedded_resources_management.h
-    mp_logging.h
     stdafx.cpp
     stdafx.h
     x_ray.cpp
     x_ray.h
-)
-
-target_sources_grouped(
-    TARGET xrEngine
-    NAME "General\\Profiler"
-    FILES
-    profiler.cpp
-    profiler.h
-    profiler_inline.h
 )
 
 target_sources_grouped(
@@ -399,8 +422,6 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
-    xrImage_Resampler.cpp
-    xrImage_Resampler.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp

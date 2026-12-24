@@ -4,7 +4,6 @@
 
 #include "Include/xrRender/EnvironmentRender.h"
 #include "Include/xrRender/LensFlareRender.h"
-#include "Include/xrRender/RainRender.h"
 #include "Include/xrRender/RenderFactory.h"
 #include "Include/xrRender/ThunderboltDescRender.h"
 #include "Include/xrRender/ThunderboltRender.h"
@@ -51,7 +50,6 @@ struct NoRenderFactory final : IRenderFactory
     NO_CLASS(WallMarkArray)
     IEnvironmentRender* CreateEnvironmentRender() override { return xr_new<NoEnvironmentRender>(); }
     void DestroyEnvironmentRender(IEnvironmentRender* object) override { xr_delete(object); }
-    NO_CLASS(RainRender)
     NO_CLASS(LensFlareRender)
     NO_CLASS(ImGuiRender)
     NO_CLASS(ThunderboltRender)
@@ -216,6 +214,254 @@ TEST(env, sky_waits_for_its_pictures)
 }
 
 // The wind, its sources and the water it moves over two minutes of a pinned seed.
+namespace
+{
+// A level of a few boxes: the material 1 is leaves.
+struct Blocks
+{
+    xr_vector<Fvector> vertices;
+    xr_vector<CDB::TRI> triangles;
+
+    void quad(const Fvector& a, const Fvector& b, const Fvector& c, const Fvector& d, u32 material)
+    {
+        const u32 first = u32(vertices.size());
+        vertices.insert(vertices.end(), {a, b, c, d});
+        for (const auto [i, j, k] : {std::tuple{0u, 1u, 2u}, std::tuple{0u, 2u, 3u}})
+        {
+            CDB::TRI triangle{};
+            triangle.verts[0] = first + i;
+            triangle.verts[1] = first + j;
+            triangle.verts[2] = first + k;
+            triangle.material = material;
+            triangles.push_back(triangle);
+        }
+    }
+    void box(const Fvector& lo, const Fvector& hi, u32 material = 0)
+    {
+        quad({lo.x, hi.y, lo.z}, {lo.x, hi.y, hi.z}, {hi.x, hi.y, hi.z}, {hi.x, hi.y, lo.z}, material);
+        quad({lo.x, lo.y, lo.z}, {hi.x, lo.y, lo.z}, {hi.x, lo.y, hi.z}, {lo.x, lo.y, hi.z}, material);
+        quad({lo.x, lo.y, lo.z}, {lo.x, hi.y, lo.z}, {hi.x, hi.y, lo.z}, {hi.x, lo.y, lo.z}, material);
+        quad({lo.x, lo.y, hi.z}, {hi.x, lo.y, hi.z}, {hi.x, hi.y, hi.z}, {lo.x, hi.y, hi.z}, material);
+        quad({lo.x, lo.y, lo.z}, {lo.x, lo.y, hi.z}, {lo.x, hi.y, hi.z}, {lo.x, hi.y, lo.z}, material);
+        quad({hi.x, lo.y, lo.z}, {hi.x, hi.y, lo.z}, {hi.x, hi.y, hi.z}, {hi.x, lo.y, hi.z}, material);
+    }
+};
+} // namespace
+
+// Under a roof, on it and beside it; in the lee of a wall and in front of it; behind a bridge, under a tree, under a bank.
+TEST(env, openness)
+{
+    using Kind = env::OpennessSource::Kind;
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {60.f, 0.f, 60.f});
+    level.box({10.f, 3.f, 10.f}, {20.f, 3.2f, 20.f});
+    level.box({10.f, 0.f, 40.f}, {50.f, 4.f, 40.2f});
+    level.box({30.f, 4.f, 10.f}, {50.f, 4.4f, 14.f});
+    level.box({3.f, 4.f, 48.f}, {11.f, 9.f, 56.f}, 1);
+    level.box({54.f, 0.5f, 30.f}, {59.f, 2.5f, 30.1f});
+    level.box({54.f, 2.5f, 20.f}, {59.f, 4.5f, 20.1f});
+
+    env::OpennessMap map;
+    CHECK(!map.Valid());
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {60.f, 9.f, 60.f});
+    source.kinds = {Kind::solid, Kind::crown};
+    map.Bake(source);
+    CHECK(map.Valid());
+    env::OpennessFrame open;
+    CHECK(open.Sky({5.f, 0.f, 5.f}) == 0.f);
+    open.map = &map;
+
+    CHECK(open.Sky({5.f, 0.f, 5.f}) == 1.f);
+    CHECK(open.Sky({15.f, 0.f, 15.f}) == 0.f);
+    CHECK(open.Sky({15.f, 3.2f, 15.f}) == 1.f);
+    CHECK(open.Sky({7.f, 0.f, 52.f}) == 1.f);
+    CHECK(open.Sky({-20.f, 0.f, 5.f}) == 1.f);
+    const float eave = open.Sky({10.f - 0.25f * map.texel, 0.f, 15.f});
+    CHECK_NEAR(eave, 0.5f, 0.5f, "at the eave");
+
+    // The wind blows along +z.
+    CHECK_NEAR(open.Wind({5.f, 0.f, 5.f}, 0.f), 1.f, 1e-3f, "in the open");
+    CHECK_NEAR(open.Wind({15.f, 0.f, 15.f}, 0.f), 0.f, 1e-3f, "under the roof");
+    CHECK_NEAR(open.Wind({30.f, 0.f, 43.f}, 0.f), 0.35f, 1e-3f, "in the lee of the wall");
+    CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, 0.f), 1.f, 1e-3f, "in front of the wall");
+    CHECK_NEAR(open.Wind({30.f, 0.f, 37.f}, PI), 0.35f, 1e-3f, "in front of it with the wind turned");
+    CHECK_NEAR(open.Wind({40.f, 0.f, 17.f}, 0.f), 1.f, 1e-3f, "behind the bridge");
+    CHECK_NEAR(open.Wind({40.f, 0.f, 15.f}, 0.f), 1.f, 1e-3f, "beside the bridge");
+    CHECK_NEAR(open.Wind({7.f, 0.f, 52.f}, 0.f), 0.45f, 1e-3f, "under the tree");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 33.f}, 0.f), 0.35f, 1e-3f, "behind a fence on legs");
+    CHECK_NEAR(open.Wind({57.f, 0.f, 23.f}, 0.f), 1.f, 1e-3f, "behind a sign over the head");
+}
+
+// What each source does to the air: out, in, round, down and along; a held one comes and goes with its owner; past the
+// field's room the farthest are left out, and a cell of its index gives what all the rows asked one by one do.
+TEST(env, wind_sources)
+{
+    using Shape = env::WindSource::Shape;
+    const Fvector eye{0.f, 0.f, 0.f};
+    env::WindField field;
+    const auto show = [&](Shape shape, float y, float height, const Fvector& axis, float age)
+    {
+        env::WindSource source;
+        source.shape = shape;
+        source.pos.set(10.f, y, 10.f);
+        source.axis = axis;
+        source.radius = 8.f;
+        source.height = height;
+        source.hold = 1.f;
+        env::WindSources sources;
+        Device.fTimeGlobal = 50.f;
+        sources.Submit(source);
+        sources.Pack(50.f + age, eye, field);
+    };
+    const Fvector up{0.f, 1.f, 0.f}, east{1.f, 0.f, 0.f};
+
+    show(Shape::blast, 1.f, 0.f, up, 0.2f);
+    Fvector push = field.PushAt({14.4f, 1.f, 10.f});
+    CHECK_NEAR(push.x, 2.f / 4.4f, 1e-3f, "at the front of a blast");
+    CHECK_NEAR(push.z, 0.f, 1e-4f, "beside its way");
+    CHECK(field.PushAt({17.9f, 1.f, 10.f}).magnitude() < 0.01f);
+    CHECK(!field.Reaches({19.f, 1.f, 10.f}));
+    show(Shape::blast, 1.f, 0.f, up, 0.35f);
+    CHECK(field.PushAt({10.6f, 1.f, 10.f}).x < -0.1f);
+    show(Shape::blast, 1.f, 0.f, up, 1.3f);
+    CHECK(field.rows.empty());
+
+    show(Shape::push, 1.f, 0.f, up, 0.5f);
+    CHECK(field.PushAt({12.f, 1.f, 10.f}).x > 0.5f);
+    show(Shape::pull, 1.f, 0.f, up, 0.5f);
+    CHECK(field.PushAt({12.f, 1.f, 10.f}).x < -0.5f);
+    CHECK(field.PushAt({10.f, 1.f, 8.f}).z > 0.5f);
+
+    show(Shape::vortex, 1.f, 6.f, up, 0.5f);
+    push = field.PushAt({12.4f, 1.f, 10.f});
+    CHECK_NEAR(push.z, -1.f, 1e-3f, "round the axis");
+    CHECK_NEAR(push.x, -0.25f, 1e-3f, "drawn in");
+    CHECK(push.y > 0.1f);
+    CHECK(field.PushAt({12.4f, 7.5f, 10.f}).magnitude() == 0.f);
+
+    show(Shape::downwash, 12.f, 12.f, up, 0.5f);
+    CHECK(field.PushAt({10.f, 6.f, 10.f}).y < -0.7f);
+    CHECK(field.PushAt({18.f, 0.f, 10.f}).x > 0.4f);
+    CHECK(field.PushAt({10.f, 0.f, 0.f}).z < -0.3f);
+    CHECK(field.PushAt({35.f, 0.f, 10.f}).magnitude() == 0.f);
+
+    show(Shape::jet, 1.f, 1.f, east, 0.5f);
+    CHECK_NEAR(field.PushAt({14.f, 1.f, 10.f}).x, 0.5f, 1e-3f, "half the way of a jet");
+    CHECK(field.PushAt({8.f, 1.f, 10.f}).magnitude() == 0.f);
+    CHECK(field.PushAt({12.f, 1.f, 13.f}).magnitude() < 0.01f);
+
+    env::WindSources held;
+    env::WindSource rotor;
+    rotor.shape = Shape::push;
+    rotor.radius = 6.f;
+    rotor.rise = rotor.fall = 0.5f;
+    float level = 0.f;
+    for (int i = 0; i < 40; ++i)
+    {
+        Device.fTimeGlobal = 60.f + 0.05f * float(i);
+        if (i < 20)
+        {
+            rotor.pos.set(0.4f * float(i), 0.f, 0.f);
+            held.Hold(7, rotor);
+        }
+        held.Pack(Device.fTimeGlobal, eye, field);
+        const float now = field.rows.empty() ? 0.f : field.rows.front().amplitude;
+        CHECK(field.rows.size() < 2);
+        CHECK(i < 20 ? now >= level : now <= level);
+        if (i == 19)
+            CHECK_NEAR(now, 1.f, 1e-4f, "held");
+        level = now;
+    }
+    CHECK(field.rows.empty());
+
+    tests::Random random;
+    env::WindSources many;
+    Device.fTimeGlobal = 70.f;
+    for (int i = 600; i--;)
+    {
+        env::WindSource source;
+        source.shape = Shape(i % 6);
+        source.pos.set(0.2f * float(i), random(-4.f, 4.f), 0.f);
+        source.axis.set(random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f));
+        source.radius = i % 50 ? random(1.f, 9.f) : 150.f;
+        source.height = random(1.f, 9.f);
+        source.strength = random(0.2f, 1.5f);
+        source.hold = 5.f;
+        many.Submit(source);
+    }
+    many.Pack(70.2f, eye, field);
+    CHECK(field.rows.size() == env::WindField::max_rows);
+    CHECK(field.rows.back().pos.x < 0.2f * 512.f);
+    env::WindField single;
+    for (int n = 0; n < 24; ++n)
+    {
+        const Fvector p{random(-20.f, 120.f), random(-6.f, 6.f), random(-20.f, 20.f)};
+        Fvector sum{0.f, 0.f, 0.f};
+        bool reached = false;
+        for (const env::WindSourceRow& row : field.rows)
+        {
+            single.rows.assign(1, row);
+            single.Index();
+            sum.add(single.PushAt(p));
+            reached |= single.Reaches(p);
+        }
+        CHECK(field.PushAt(p).distance_to(sum) < 1e-3f);
+        CHECK(field.Reaches(p) == reached);
+        CHECK(field.Reaches(p, 0.f) == reached);
+        CHECK(!reached || field.Reaches(p, 3.f));
+    }
+}
+
+// The air of a place: nothing of the weather's wind under a roof, and a local source on its own side of it alone.
+TEST(env, air_under_a_roof)
+{
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {40.f, 0.f, 40.f});
+    level.box({10.f, 3.f, 10.f}, {20.f, 3.2f, 20.f});
+    env::OpennessMap map;
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {40.f, 4.f, 40.f});
+    source.kinds = {env::OpennessSource::Kind::solid, env::OpennessSource::Kind::crown};
+    map.Bake(source);
+
+    auto now = std::make_unique<env::EnvironmentFrame>();
+    now->openness.map = &map;
+    now->wind.norm = 0.5f;
+    const Fvector inside{12.f, 1.f, 15.f}, outside{8.f, 1.f, 15.f};
+    CHECK(now->AirAt(inside).magnitude() == 0.f);
+    CHECK(now->AirAt(outside).distance_to(now->wind.BreezeAt(outside).mul(now->WindExposure(outside))) < 1e-4f);
+
+    env::WindField& field = now->wind.sources;
+    const auto blow_from = [&](const Fvector& pos)
+    {
+        env::WindSource press;
+        press.shape = env::WindSource::Shape::push;
+        press.pos = pos;
+        press.radius = 8.f;
+        press.hold = 1.f;
+        env::WindSources sources;
+        Device.fTimeGlobal = 50.f;
+        sources.Submit(press);
+        sources.Pack(50.5f, {0.f, 0.f, 0.f}, field);
+        field.skies.assign(1, now->openness.Sky(field.rows.front().pos));
+    };
+    blow_from({14.f, 1.f, 15.f});
+    CHECK(now->StirAt(inside).x < -1.f);
+    CHECK(now->StirAt(outside).magnitude() == 0.f);
+    CHECK(now->wind.StirAt(outside).x < -0.5f);
+    CHECK(now->AirAt(inside).distance_to(now->StirAt(inside)) < 1e-4f);
+    blow_from({6.f, 1.f, 15.f});
+    CHECK(now->StirAt(inside).magnitude() == 0.f);
+    CHECK(now->StirAt(outside).x > 1.f);
+}
+
 TEST(env, wind_and_water)
 {
     Weather w;
@@ -326,11 +572,14 @@ TEST(env, wind_and_water)
         for (int n = 0; n < 3; ++n)
         {
             const Fvector p{random(-40.f, 60.f), random(-3.f, 1.f), random(-40.f, 60.f)};
-            const Fvector all = air.At(p, 1.5f), far_ones = air.At(p, 4.f, false);
+            const Fvector all = air.At(p, 1.5f), far_ones = air.BreezeAt(p, 4.f).add(air.StirAt(p));
             float surface = 0.f, bed = 0.f;
             const bool wet = now.map->At(p, surface, bed);
+            // (The air of a blast is wind_sources' to check.)
+            if (!air.sources.rows.empty())
+                continue;
             print(text, " at %.4f %.4f | %.4f %.4f | %.4f %.4f | %d %.3f %.3f %.1f %d %.4f\n", all.x, all.z, far_ones.x, far_ones.z,
-                air.MotorsShakeAt(p), air.FieldAt(p.x, p.z), wet, surface, bed, now.map->ShoreDistance(p),
+                air.ShakeAt(p), air.FieldAt(p.x, p.z), wet, surface, bed, now.map->ShoreDistance(p),
                 now.map->FlowingAt(p), now.map->FillAt(p));
         }
     }

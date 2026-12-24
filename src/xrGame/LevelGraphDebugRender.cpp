@@ -491,7 +491,7 @@ void LevelGraphDebugRender::DrawRestrictions()
 {
     CSpaceRestrictionManager& spaceRestrictionMgr = Level().space_restriction_manager();
     CDebugRenderer& debugRenderer = Level().debug_renderer();
-    CRandom random;
+    LegacyRandom random;
     const float halfR = 0.05f;
     const float yOffset = 0.1;
     for (auto& pair : spaceRestrictionMgr.restrictions())

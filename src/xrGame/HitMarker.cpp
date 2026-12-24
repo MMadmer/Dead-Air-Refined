@@ -171,8 +171,7 @@ SHitMark::~SHitMark() { xr_delete(m_UIStaticItem); }
 bool SHitMark::IsActive() { return ((Device.fTimeGlobal - m_StartTime) < m_lanim->Length_sec()); }
 void SHitMark::Draw(float cam_dir)
 {
-    int frame;
-    u32 clr = m_lanim->CalculateRGB(Device.fTimeGlobal - m_StartTime, frame);
+    u32 clr = m_lanim->CalculateRGB(Device.fTimeGlobal - m_StartTime);
     m_UIStaticItem->SetTextureColor(subst_alpha(m_UIStaticItem->GetTextureColor(), color_get_A(clr)));
 
     m_UIStaticItem->Render(cam_dir + m_HitDirection);
@@ -206,8 +205,7 @@ void SGrenadeMark::Update(float angle)
 bool SGrenadeMark::IsActive() const { return (2.0f * (Device.fTimeGlobal - m_LastTime) < m_LightAnim->Length_sec()); }
 void SGrenadeMark::Draw(float cam_dir)
 {
-    int frame;
-    u32 clr = m_LightAnim->CalculateRGB(2.0f * (Device.fTimeGlobal - m_LastTime), frame);
+    u32 clr = m_LightAnim->CalculateRGB(2.0f * (Device.fTimeGlobal - m_LastTime));
     m_UIStaticItem->SetTextureColor(subst_alpha(m_UIStaticItem->GetTextureColor(), color_get_A(clr)));
 
     m_UIStaticItem->Render(cam_dir + m_Angle);

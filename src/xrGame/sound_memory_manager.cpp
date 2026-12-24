@@ -21,7 +21,6 @@
 #include "agent_member_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
-#include "xrEngine/profiler.h"
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -285,8 +284,6 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
 
 void CSoundMemoryManager::update()
 {
-    START_PROFILE("Memory Manager/sounds::update")
-
     clear_delayed_objects();
 
     VERIFY(m_sounds);
@@ -312,8 +309,6 @@ void CSoundMemoryManager::update()
             priority = cur_priority;
         }
     }
-
-    STOP_PROFILE
 }
 
 void CSoundMemoryManager::remove(const MemorySpace::CSoundObject* sound_object)

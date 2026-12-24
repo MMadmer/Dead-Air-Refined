@@ -51,8 +51,6 @@ bool mount()
             if (!FS.path_exist(alias))
                 FS.append_path(alias, data, folder, false);
         }
-        if (!g_pMotionsContainer)
-            g_pMotionsContainer = xr_new<motions_container>();
         return true;
     }();
     return prepared;
@@ -208,6 +206,132 @@ void near_golden(const char* name, const std::string& text, double tolerance)
 
 // Every pose here is what the released engine shows: one motion alone, two motions while one gives way to the other, and
 // a motion with an effect over it.
+namespace
+{
+// A file of motions: a cycle of so many frames over a part of these bones. `tracks`: how many of them the file has.
+std::unique_ptr<motions_value> read_cycle(const std::vector<const char*>& named, size_t tracks, const vecBones& skeleton)
+{
+    constexpr u32 frames = 7;
+    CMemoryWriter file;
+    file.open_chunk(OGF_S_SMPARAMS);
+    file.w_u16(xrOGF_SMParamsVersion);
+    file.w_u16(1);
+    file.w_stringZ("Torso");
+    file.w_u16(u16(named.size()));
+    for (size_t i = 0; i < named.size(); ++i)
+    {
+        file.w_stringZ(named[i]);
+        file.w_u32(u32(i));
+    }
+    file.w_u16(1);
+    file.w_stringZ("Stand");
+    file.w_u32(0);
+    file.w_u16(0);
+    file.w_u16(0);
+    for (const float value : {1.f, 1.f, 2.f, 2.f})
+        file.w_float(value);
+    file.w_u32(0);
+    file.close_chunk();
+    file.open_chunk(OGF_S_MOTIONS);
+    file.open_chunk(0);
+    file.w_u32(1);
+    file.close_chunk();
+    file.open_chunk(1);
+    file.w_stringZ("Stand");
+    file.w_u32(frames);
+    for (size_t i = 0; i < tracks; ++i)
+    {
+        file.w_u8(flRKeyAbsent);
+        constexpr CKeyQR turn{0, 0, 0, 32767};
+        file.w(&turn, sizeof(turn));
+        file.w_fvector3({float(i), 2.f, 3.f});
+    }
+    file.close_chunk();
+    file.close_chunk();
+
+    IReader reader(file.pointer(), file.size());
+    auto set = std::make_unique<motions_value>();
+    if (!set->load("tests\\cycle.omf", reader, skeleton))
+        set.reset();
+    return set;
+}
+}
+
+TEST(animation, a_file_of_motions_is_the_same_whichever_skeleton_reads_it)
+{
+    CBoneData root(0), tail(1);
+    root.name = "root";
+    root.bind_transform.identity();
+    tail.name = "tail";
+    tail.SetParentID(0);
+    tail.bind_transform.translate(0.f, 5.f, 0.f);
+
+    for (const vecBones& skeleton : {vecBones{&root}, vecBones{&root, &tail}})
+    {
+        const auto set = read_cycle({"root", "tail"}, 2, skeleton);
+        CHECK(set);
+        if (!set)
+            return;
+        CHECK(set->m_cycle.contains("stand") && !set->m_fx.contains("stand"));
+        CHECK(set->m_frames.size() == 1 && set->m_frames[0] == 7);
+        CHECK(set->m_parts.size() == 1 && set->m_parts[0].name == "torso" && set->m_parts[0].bones.size() == 2);
+        const MotionVec* const known = set->bone_motions("tail");
+        CHECK(known && known->size() == 1);
+        if (known)
+            CHECK(known->front().get_count() == 7 && known->front()._initT.x == 1.f);
+        CHECK(!set->bone_motions("head"));
+        CHECK(set->m_bytes > sizeof(motions_value));
+    }
+
+    // The file ends before the last track: the bone stands in its bind pose.
+    const auto cut = read_cycle({"root", "tail"}, 1, {&root, &tail});
+    const MotionVec* const stands = cut ? cut->bone_motions("tail") : nullptr;
+    CHECK(stands && stands->front().get_count() == 7);
+    if (stands)
+        CHECK_NEAR(stands->front()._initT.y, 5.f, 1e-6f);
+}
+
+TEST(animation, a_use_of_a_set_is_counted_once)
+{
+    CBoneData root(0);
+    root.name = "root";
+    root.bind_transform.identity();
+    const auto set = read_cycle({"root"}, 1, {&root});
+    CHECK(set);
+    if (!set)
+        return;
+    set->m_users = 1;
+    {
+        shared_motions first(set.get()), second = first;
+        CHECK(set->m_users == 2 && first == second);
+        shared_motions third = std::move(first);
+        CHECK(set->m_users == 2 && !first && third == second);
+        second = shared_motions();
+        CHECK(set->m_users == 1);
+    }
+    CHECK(set->m_users == 0);
+}
+
+TEST(animation, every_bone_has_a_track_of_every_motion)
+{
+    if (!mount())
+        return;
+    for (const char* name : golden_models)
+    {
+        Model model(name);
+        if (!model)
+            continue;
+        const CPartition& parts = model->partitions();
+        for (u16 part = 0; part < MAX_PARTS; ++part)
+            for (const u32 bone : parts.part(part).bones)
+                CHECK(bone < model->LL_BoneCount(), "%s", name);
+        for (const bool fx : {false, true})
+            for (const auto& [motion, id] : model.motions(fx))
+                for (u16 bone = 0; bone < model->LL_BoneCount(); ++bone)
+                    CHECK(model->LL_GetMotion(id, bone)->get_count(), "%s: %s", name, motion.c_str());
+    }
+}
+
 TEST(animation, poses_of_the_game)
 {
     if (!mount())

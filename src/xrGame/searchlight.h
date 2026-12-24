@@ -1,26 +1,19 @@
 #pragma once
 
 #include "script_object.h"
+#include "light_fixture.h"
 #include "mounted_turn.h"
-
-class CLAItem;
 
 class CProjector : public CScriptObject
 {
     using inherited = CScriptObject;
 
-    float fBrightness;
-    CLAItem* lanim;
-    Fvector m_pos;
-    ref_light light_render;
-    ref_glow glow_render;
-
-    u16 guid_bone;
+    LightFixture m_light;
 
     struct SBoneRot
     {
-        float velocity;
-        u16 id;
+        float velocity{};
+        u16 id{u16(-1)};
     } bone_x, bone_y;
 
     struct
@@ -30,12 +23,7 @@ class CProjector : public CScriptObject
     } _start, _current, _target;
 
 public:
-    CProjector();
-    ~CProjector() override;
-
-    void Load(LPCSTR section) override;
     bool net_Spawn(CSE_Abstract* DC) override;
-    void shedule_Update(u32 dt) override; // Called by sheduler
     void UpdateCL() override; // Called each frame, so no need for dt
 
     bool UsedAI_Locations() override;
@@ -46,9 +34,6 @@ public:
     Fvector GetCurrentDirection();
 
 private:
-    void TurnOn();
-    void TurnOff();
-
     // Rotation routines
     MountedTurn m_turn;
     void Aim();

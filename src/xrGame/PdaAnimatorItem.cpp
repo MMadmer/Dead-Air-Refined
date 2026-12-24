@@ -358,8 +358,8 @@ void CPdaAnimatorItem::UpdateCL()
 
     // Headlamp / night vision acknowledgement: the toggles live on the actor (kTORCH /
     // kNIGHT_VISION reach CTorch directly), the device just visibly reacts - the free hand
-    // flicks to the headgear. The light itself is NOT gated on the motion; fidelity note
-    // in docs/dead-air/pda-1to1-plan.md.
+    // flicks to the headgear. The light itself is NOT gated on the motion
+    // (docs/dead-air/PDA_3D.md, "What must stay so").
     if (idle_ready && !m_oneshot_playing)
         if (CActor* actor = smart_cast<CActor*>(CHudItem::object().H_Parent()))
             if (CTorch* torch = smart_cast<CTorch*>(actor->inventory().ItemFromSlot(TORCH_SLOT)))

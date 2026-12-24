@@ -99,7 +99,6 @@ public:
 CHudItem::CHudItem()
 {
     m_animation_slot = u32(-1);
-    RenderHud(TRUE);
     EnableHudInertion(TRUE);
     AllowHudInertion(TRUE);
     m_bStopAtEndAnimIsRunning = false;
@@ -147,29 +146,14 @@ void CHudItem::PlaySound(pcstr alias, const Fvector& position, u8 index)
 }
 //-Alundaio
 
-void CHudItem::renderable_Render(u32 context_id, IRenderable* root)
+// On its own, or in the hands of its carrier until it is put away; put away it still hangs where it is attached.
+bool CHudItem::ShownInWorld() const
 {
-    UpdateXForm();
-    const bool _hud_render = root && root->renderable_HUD() && GetHUDmode();
-
-    if (_hud_render && !IsHidden())
-    {
-    }
-    else
-    {
-        if (!object().H_Parent() || (!_hud_render && !IsHidden()))
-        {
-            on_renderable_Render(context_id, root);
-        }
-        else if (object().H_Parent())
-        {
-            CInventoryOwner* owner = smart_cast<CInventoryOwner*>(object().H_Parent());
-            VERIFY(owner);
-            CInventoryItem* self = smart_cast<CInventoryItem*>(this);
-            if (owner->attached(self))
-                on_renderable_Render(context_id, root);
-        }
-    }
+    if (!object().H_Parent() || !IsHidden())
+        return true;
+    const CInventoryOwner* owner = smart_cast<const CInventoryOwner*>(object().H_Parent());
+    VERIFY(owner);
+    return owner->attached(m_item);
 }
 
 void CHudItem::SwitchState(u32 S)
@@ -179,24 +163,15 @@ void CHudItem::SwitchState(u32 S)
     if (!object().getDestroy())
     {
         // !!! Just single entry for given state !!!
-        NET_Packet P;
-        object().u_EventGen(P, GE_WPN_STATE_CHANGE, object().ID());
-        P.w_u8(u8(S));
-        object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, object().ID(), GameEvent::ItemState{ u8(S) } });
     }
 }
 
-void CHudItem::OnEvent(NET_Packet& P, u16 type)
+void CHudItem::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
-    case GE_WPN_STATE_CHANGE:
-    {
-        u8 S;
-        P.r_u8(S);
-        OnStateSwitch(u32(S), GetState());
-    }
-    break;
+    case GE_WPN_STATE_CHANGE: OnStateSwitch(event.as<GameEvent::ItemState>().state, GetState()); break;
     }
 }
 
@@ -253,10 +228,7 @@ void CHudItem::SendHiddenItem()
 {
     if (!object().getDestroy())
     {
-        NET_Packet P;
-        object().u_EventGen(P, GE_WPN_STATE_CHANGE, object().ID());
-        P.w_u8(u8(eHiding));
-        object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, object().ID(), GameEvent::ItemState{ u8(eHiding) } });
     }
 }
 
@@ -336,7 +308,11 @@ void CHudItem::Reset3dUI()
     }
 }
 
-void CHudItem::OnH_A_Chield() {}
+void CHudItem::OnH_A_Chield()
+{
+    if (hud_sect.size() && smart_cast<CActor*>(object().H_Parent()))
+        player_hud::announce_item(hud_sect);
+}
 void CHudItem::OnH_B_Chield() { StopCurrentAnimWithoutCallback(); }
 void CHudItem::OnH_B_Independent(bool just_before_destroy)
 {

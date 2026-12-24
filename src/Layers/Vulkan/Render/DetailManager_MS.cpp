@@ -245,10 +245,7 @@ void VerdictStore()
     writer.w_u32(kVerdictVersion);
     writer.w_u32(VerdictSignature());
     writer.w_u32(1);
-    xr_string temporary = path;
-    temporary += ".tmp";
-    if (writer.save_to(temporary.c_str()))
-        FS.file_rename(temporary.c_str(), path, true);
+    writer.save_to(path);
 }
 
 // The level's grass vertex shaders still share their maths with the mesh shader: a replacement

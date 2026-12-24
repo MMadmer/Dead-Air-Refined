@@ -48,7 +48,7 @@ public:
     void ShowPage(enum_page_id page_id);
 
 protected:
-    enum EVENT { E_Begin = 0, E_Update, E_Finilize, E_Stop };
+    enum EVENT { E_Begin = 0, E_Finilize, E_Stop };
 
     void SelectBtn(int btn);
     void SelectBtn(CUIWindow* btn);

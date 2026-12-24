@@ -7,9 +7,8 @@
 // is checked (tree format, a wind root, its elements drawable by a GD pass: the pass's vertex shader
 // compiled again with DA_TREE_GD takes a per-instance GDREF). Roots are all-or-nothing (a crown never
 // sways on the GPU while its trunk sways on the CPU); nodes are the hierarchies' children made of
-// eligible trees only (an FLOD family or a single tree), at any depth below the sector root. Nodes
-// leave their hierarchy while the registry draws them (the per-sector lists of da_gpu_trees_sector
-// take them) and return with r__gpu_driven 0 or the level's unload.
+// eligible trees only (an FLOD family or a single tree), at any depth below the sector root. The views'
+// static scene knows them (StaticScene.h): a view the GPU culls passes them by.
 //
 // r__gpu_driven 1 (3.1): the wind of every root integrates in da_gd_tree_wind.cs at the frame's start;
 // each view culls on the GPU (da_gd_tree_cull.cs over the cells of its visited sectors, or over the node
@@ -20,8 +19,8 @@
 //
 // r__gpu_driven -1 (auto, the default): 1 or 0 as da_offload.h decides from the frame's bottleneck.
 //
-// r__gpu_driven 2 (QA, the G1/G2 path of 3.11): every view walks the nodes on the CPU as the hierarchy
-// had them and render_graph hands each pass's registered trees to da_gpu_trees_draw_pass, which lays
+// r__gpu_driven 2 (QA, the G1/G2 path of 3.11): every view walks the nodes on the CPU like any other
+// leaves and render_graph hands each pass's registered trees to da_gpu_trees_draw_pass, which lays
 // them out by bin and draws them through the same GD passes; the wind comes from the CPU oscillators.
 
 #include "stdafx.h"
@@ -85,9 +84,7 @@ constexpr u32 kPhaseShadow = 1u << 1;
 constexpr u32 kFlagSmap = 1u << 0;
 constexpr u32 kFlagRtSkip = 1u << 1;
 constexpr u32 kFlagNodeList = 1u << 2;
-constexpr u32 kFlagFilter = 1u << 3;
 constexpr u32 kFrameMask = 0xFFFFFFu; // the shaders count frames in 24 bits (exact as a float)
-static_assert(R__NUM_CONTEXTS == 12, "da_gd_tree_cull.cs keeps value-filter stamps for 12 contexts");
 
 // One pass of a registered element and its GD variant; its bins and groups are contiguous.
 struct PassEntry
@@ -163,7 +160,6 @@ struct Node
     dxRender_Visual* visual{};
     u32 sector{}, cell{};
     u32 first_instance{}, instance_count{};
-    u32 first_ancestor{}, ancestor_count{}; // value-filter slots in Registry::ancestor_slots
 };
 
 // 32 m of one sector: the nodes whose centre lies in it, the box around them.
@@ -178,15 +174,6 @@ struct Cell
 struct Root
 {
     FTreeVisual* sample{}; // the visual whose position the root's wind is sampled at
-};
-
-// A hierarchy's children as the level built them; the registry's nodes leave them while applied.
-struct ParentSurgery
-{
-    FHierrarhyVisual* parent{};
-    xr_vector<dxRender_Visual*> original;
-    xr_vector<dxRender_Visual*> remaining;
-    xr_vector<dxRender_Visual*> nodes;
 };
 
 struct Stream
@@ -205,15 +192,12 @@ struct View
     bool main{};
     u32 entries{};
     u32 bound{}; // upper bound of the cull's (instance, bin) entries: the scatter's threads
-    u32 plane_offset{}, frustum_offset{}, entry_offset{};
+    u32 plane_offset{}, frustum_offset{}, entry_offset{}, drawn_offset{};
     xr_vector<Fvector4> planes;
     xr_vector<u32> frustums; // (first plane, planes)
     xr_vector<u32> list; // node indices, or (first node, nodes, first frustum, frustums) per cell
-    xr_vector<u32> data; // the upload: planes, frustums, list
+    xr_vector<u32> data; // the upload: planes, frustums, list, the nodes within their draw distance
     xr_vector<u32> group_mask;
-    // The main view's node list: stamp per node against duplicates through a second frustum.
-    xr_vector<u32> node_stamp;
-    u32 stamp{};
 };
 
 struct ContextData
@@ -267,12 +251,7 @@ struct Registry
     u32 group_words{};
     xr_vector<Root> roots;
     xr_vector<FTreeVisual*> root_samples;
-    xr_vector<ParentSurgery> parents;
-    // By sector id: what each context's walk of the sector visits after its hierarchy.
-    xr_vector<DaGpuTreeSector> sectors;
-    // Value filter: slots 0..nodes-1 are the nodes, the rest the hierarchies above them (roots first).
-    xr_vector<dxRender_Visual*> filter_visuals;
-    xr_vector<u32> ancestor_slots;
+    xr_flat_hash_map<const dxRender_Visual*, u32> node_of;
     u32 refs_total{};
 
     gvk::Buffer* inst_buffer{};
@@ -287,18 +266,12 @@ struct Registry
     gvk::ShaderResourceView* cull_srv{};
     gvk::Buffer* node_buffer{};
     gvk::ShaderResourceView* node_srv{};
-    gvk::Buffer* filter_buffer{};
-    gvk::ShaderResourceView* filter_srv{};
-    gvk::Buffer* anc_buffer{};
-    gvk::ShaderResourceView* anc_srv{};
     gvk::Buffer* kind_buffer{};
     gvk::ShaderResourceView* kind_srv{};
     gvk::Buffer* bin_buffer{};
     gvk::ShaderResourceView* bin_srv{};
     gvk::Buffer* root_static{};
     gvk::ShaderResourceView* root_static_srv{};
-    gvk::Buffer* valuable{};
-    gvk::UnorderedAccessView* valuable_uav{};
     gvk::Buffer* stats{};
     gvk::UnorderedAccessView* stats_uav{};
     gvk::Buffer* stats_staging[3]{};
@@ -524,41 +497,11 @@ u32 stream_write(gvk::Context* context, Stream& stream, const void* data, u32 by
     return at;
 }
 
-void apply_surgery()
-{
-    for (ParentSurgery& p : g_gd.parents)
-    {
-        p.original = p.parent->children;
-        p.parent->children = p.remaining;
-    }
-}
-
-void restore_surgery()
-{
-    u32 changed = 0;
-    for (ParentSurgery& p : g_gd.parents)
-    {
-        auto& children = p.parent->children;
-        if (children == p.remaining)
-            children = p.original;
-        else
-        {
-            // Somebody changed the hierarchy while the nodes were out: keep that, add the nodes back.
-            ++changed;
-            children.insert(children.end(), p.nodes.begin(), p.nodes.end());
-        }
-    }
-    if (changed)
-        Msg("! [gd] %u hierarchies changed while their trees were on the GPU path; their nodes were appended", changed);
-}
-
 void destroy_registry()
 {
-    if (g_gd.applied)
-    {
-        restore_surgery();
-        g_gd.applied = false;
-    }
+    if (g_gd.built)
+        RImplementation.Statics.outdate();
+    g_gd.applied = false;
     for (Instance& instance : g_gd.instances)
         instance.visual->gd_instance = kNone;
     for (ContextData& context : g_gd.contexts)
@@ -586,18 +529,12 @@ void destroy_registry()
     release(g_gd.cull_buffer);
     release(g_gd.node_srv);
     release(g_gd.node_buffer);
-    release(g_gd.filter_srv);
-    release(g_gd.filter_buffer);
-    release(g_gd.anc_srv);
-    release(g_gd.anc_buffer);
     release(g_gd.kind_srv);
     release(g_gd.kind_buffer);
     release(g_gd.bin_srv);
     release(g_gd.bin_buffer);
     release(g_gd.root_static_srv);
     release(g_gd.root_static);
-    release(g_gd.valuable_uav);
-    release(g_gd.valuable);
     release(g_gd.stats_uav);
     release(g_gd.stats);
     release(g_gd.wind_dbg_uav);
@@ -630,10 +567,7 @@ void destroy_registry()
     g_gd.group_words = 0;
     g_gd.roots.clear();
     g_gd.root_samples.clear();
-    g_gd.parents.clear();
-    g_gd.sectors.clear();
-    g_gd.filter_visuals.clear();
-    g_gd.ancestor_slots.clear();
+    g_gd.node_of.clear();
     g_gd.refs_total = 0;
     g_gd.root_upload.clear();
     g_pass_verdict.clear();
@@ -816,7 +750,7 @@ bool create_gpu_path(pcstr& reason)
         !raw_srv(g_gd.cull_buffer, &g_gd.cull_srv))
         return false;
 
-    // Nodes: box, first instance, instances, sphere, lod_factor, ancestors.
+    // Nodes: box, first instance, instances, sphere, lod_factor.
     rows.assign(size_t(nodes) * (kNodeStride / 4), 0);
     for (u32 n = 0; n < nodes; ++n)
     {
@@ -838,28 +772,9 @@ bool create_gpu_path(pcstr& reason)
         f[11] = vis.sphere.R;
         // Negative: a single tree, no FLOD switch.
         f[12] = node.visual->Type == MT_LOD ? std::max(static_cast<FLOD*>(node.visual)->lod_factor, 0.f) : -1.f;
-        u[13] = node.first_ancestor;
-        u[14] = node.ancestor_count;
     }
     if (!raw_buffer(rows, nodes * kNodeStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE, &g_gd.node_buffer) ||
         !raw_srv(g_gd.node_buffer, &g_gd.node_srv))
-        return false;
-
-    const u32 slots = u32(g_gd.filter_visuals.size());
-    xr_vector<float> spheres(size_t(slots) * 4);
-    for (u32 s = 0; s < slots; ++s)
-    {
-        const Fsphere& sphere = g_gd.filter_visuals[s]->vis.sphere;
-        spheres[s * 4 + 0] = sphere.P.x;
-        spheres[s * 4 + 1] = sphere.P.y;
-        spheres[s * 4 + 2] = sphere.P.z;
-        spheres[s * 4 + 3] = sphere.R;
-    }
-    if (!raw_buffer(spheres, slots * 16, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE, &g_gd.filter_buffer) ||
-        !raw_srv(g_gd.filter_buffer, &g_gd.filter_srv) ||
-        !raw_buffer(g_gd.ancestor_slots, u32(g_gd.ancestor_slots.size() * 4), gvk::BIND_SHADER_RESOURCE, 0,
-            gvk::USAGE_IMMUTABLE, &g_gd.anc_buffer) ||
-        !raw_srv(g_gd.anc_buffer, &g_gd.anc_srv))
         return false;
 
     rows.assign(g_gd.kinds.size() * (kKindStride / 4), 0);
@@ -911,10 +826,6 @@ bool create_gpu_path(pcstr& reason)
         return false;
 
     const xr_vector<u32> none;
-    if (!raw_buffer(none, slots * R__NUM_CONTEXTS * 4, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &g_gd.valuable) ||
-        !raw_uav(g_gd.valuable, &g_gd.valuable_uav))
-        return false;
-
     // Statistics (4 frames x 8 counters) and the wind_dbg row, read back three frames later.
     if (!raw_buffer(none, 4 * 32, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &g_gd.stats) ||
         !raw_uav(g_gd.stats, &g_gd.stats_uav) ||
@@ -926,7 +837,7 @@ bool create_gpu_path(pcstr& reason)
             return false;
 
     // Per context: counts (+ entry count), entries, records, refs, the view list.
-    const u32 list_bytes = std::max(kListMinBytes, (nodes * 4 + 4096 + 15) & ~15u);
+    const u32 list_bytes = std::max(kListMinBytes, (nodes * 5 + 4096 + 15) & ~15u);
     for (ContextData& context : g_gd.contexts)
     {
         if (!raw_buffer(none, (bins + 1) * 4, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &context.counts_buffer) ||
@@ -943,7 +854,6 @@ bool create_gpu_path(pcstr& reason)
             !raw_srv(context.list, &context.list_srv))
             return false;
         context.list_capacity = list_bytes;
-        context.view.node_stamp.assign(nodes, 0);
         context.view.group_mask.assign(g_gd.group_words, 0);
     }
     reason = nullptr;
@@ -963,27 +873,24 @@ void build_registry()
     timer.Start();
 
     // 1. Candidates: the children of the sector hierarchies (at any depth) that are a tree or an FLOD
-    // family of trees, with the hierarchy holding them and the ones between it and the sector root.
+    // family of trees.
     struct Candidate
     {
         dxRender_Visual* visual;
-        FHierrarhyVisual* parent;
         u32 sector;
-        xr_vector<dxRender_Visual*> ancestors;
         xr_vector<FTreeVisual*> trees;
         bool ok;
     };
     xr_vector<Candidate> candidates;
     xr_flat_hash_map<const TreeWindShared*, bool> root_ok;
-    xr_vector<dxRender_Visual*> chain;
     const auto walk = [&](auto&& self, FHierrarhyVisual* hierarchy, u32 sector) -> void {
         for (dxRender_Visual* child : hierarchy->children)
         {
             if (is_tree(child))
-                candidates.push_back({child, hierarchy, sector, chain, {static_cast<FTreeVisual*>(child)}, true});
+                candidates.push_back({child, sector, {static_cast<FTreeVisual*>(child)}, true});
             else if (child->Type == MT_LOD)
             {
-                Candidate lod{child, hierarchy, sector, chain, {}, true};
+                Candidate lod{child, sector, {}, true};
                 for (dxRender_Visual* leaf : static_cast<FHierrarhyVisual*>(child)->children)
                 {
                     if (is_tree(leaf))
@@ -997,11 +904,7 @@ void build_registry()
                     candidates.push_back(std::move(lod));
             }
             else if (child->Type == MT_HIERRARHY)
-            {
-                chain.push_back(child);
                 self(self, static_cast<FHierrarhyVisual*>(child), sector);
-                chain.pop_back();
-            }
         }
     };
     for (u32 s = 0; s < dsgraph.Sectors.size(); ++s)
@@ -1204,7 +1107,7 @@ void build_registry()
                 Group& group = g_gd.groups.emplace_back();
                 group.pass = entry;
                 SDeclaration* dcl = RImplementation.Resources->_CreateDeclGD(&*g->dcl);
-                group.geometry = RImplementation.Resources->CreateGeomGD(dcl, g->vb, g->ib, g->vb_stride);
+                group.geometry = RImplementation.Resources->CreateGeom(dcl, g->vb, g->ib, g->vb_stride);
                 group.first_bin = u32(g_gd.bins.size());
                 g_gd.group_phases.push_back(pass.phases);
                 last = g;
@@ -1266,57 +1169,9 @@ void build_registry()
             mask[pp.group / 32] |= 1u << (pp.group % 32);
     }
 
-    // 7. The surgery plan: every hierarchy without its nodes; every sector's nodes in the order the
-    // hierarchy walk met them, each with the hierarchies above it; the value-filter slots (the nodes,
-    // then the sector roots and the hierarchies between).
-    xr_flat_hash_map<FHierrarhyVisual*, xr_vector<dxRender_Visual*>> taken;
-    xr_vector<xr_vector<u32>> sector_nodes(dsgraph.Sectors.size());
-    for (u32 n = 0; n < node_candidate.size(); ++n)
-    {
-        const Candidate& c = candidates[node_candidate[n]];
-        taken[c.parent].push_back(c.visual);
-        sector_nodes[c.sector].push_back(n);
-        g_gd.filter_visuals.push_back(c.visual);
-    }
-    for (auto& [parent, nodes] : taken)
-    {
-        ParentSurgery& plan = g_gd.parents.emplace_back();
-        plan.parent = parent;
-        std::sort(nodes.begin(), nodes.end());
-        for (dxRender_Visual* child : parent->children)
-            (std::binary_search(nodes.begin(), nodes.end(), child) ? plan.nodes : plan.remaining).push_back(child);
-    }
-    xr_flat_hash_map<dxRender_Visual*, u32> slot_of;
-    const auto filter_slot = [&](dxRender_Visual* visual) {
-        const auto [it, inserted] = slot_of.emplace(visual, u32(g_gd.filter_visuals.size()));
-        if (inserted)
-            g_gd.filter_visuals.push_back(visual);
-        return it->second;
-    };
-    for (u32 n = 0; n < node_candidate.size(); ++n)
-    {
-        const Candidate& c = candidates[node_candidate[n]];
-        Node& node = g_gd.nodes[n];
-        node.first_ancestor = u32(g_gd.ancestor_slots.size());
-        g_gd.ancestor_slots.push_back(filter_slot(static_cast<CSector*>(dsgraph.Sectors[c.sector])->root()));
-        for (dxRender_Visual* ancestor : c.ancestors)
-            g_gd.ancestor_slots.push_back(filter_slot(ancestor));
-        node.ancestor_count = u32(g_gd.ancestor_slots.size()) - node.first_ancestor;
-    }
-    g_gd.sectors.resize(sector_nodes.size());
-    for (u32 s = 0; s < sector_nodes.size(); ++s)
-    {
-        xr_vector<u32>& list = sector_nodes[s];
-        // The hierarchy walk's order.
-        std::sort(list.begin(), list.end(), [&](u32 a, u32 b) { return node_candidate[a] < node_candidate[b]; });
-        DaGpuTreeSector& plan = g_gd.sectors[s];
-        for (const u32 n : list)
-        {
-            const Candidate& c = candidates[node_candidate[n]];
-            plan.nodes.push_back({c.visual, n, u32(plan.ancestors.size()), u32(c.ancestors.size())});
-            plan.ancestors.insert(plan.ancestors.end(), c.ancestors.begin(), c.ancestors.end());
-        }
-    }
+    // 7. What the views' static scene knows the nodes by.
+    for (u32 n = 0; n < g_gd.nodes.size(); ++n)
+        g_gd.node_of.emplace(g_gd.nodes[n].visual, n);
 
     for (u32 i = 0; i < g_gd.instances.size(); ++i)
         g_gd.instances[i].visual->gd_instance = i;
@@ -1346,6 +1201,7 @@ void build_registry()
     if (!g_gd.gpu_ready)
         Msg("! [gd] GPU cull off (%s): r__gpu_driven 1 culls the registered trees on the CPU", reason ? reason : "?");
     g_gd.built = true;
+    RImplementation.Statics.outdate();
     const u32 kept = counts.trees - u32(g_gd.instances.size());
     Msg("* [gd] trees: %u instances, %u roots, %u nodes, %u prototypes, %u kinds, %u bins, %u groups, %u cells, %u passes; "
         "%u visuals kept on the CPU (shader %u, mixed root %u; %u mixed families); built in %.1f ms",
@@ -1530,10 +1386,6 @@ void da_gpu_trees_apply_switch()
     const bool want = on && g_gd.built;
     if (want == g_gd.applied)
         return;
-    if (want)
-        apply_surgery();
-    else
-        restore_surgery();
     g_gd.applied = want;
     Msg("* [gd] %s: %u instances in %u nodes", want ? "on" : "off", u32(g_gd.instances.size()), u32(g_gd.nodes.size()));
 }
@@ -1745,9 +1597,10 @@ DaGpuTreeWalk da_gpu_trees_view_begin(R_dsgraph_structure& graph)
     const bool normal = graph.o.phase == CRender::PHASE_NORMAL;
     // No static geometry, no priority 0, or a normal view other than the main one: the CPU way. So does a
     // local light's face (3.13): it sees a few trees, while a GPU view costs a cull of its cells, the
-    // records of every bin and the barriers between (a point light's six faces: +1.6 ms on k00_marsh).
+    // records of every bin and the barriers between (a point light's six faces: +1.6 ms on k00_marsh). The rain's
+    // map keeps a list of its own trees (r3_R_rain.cpp).
     if (!psDeviceFlags.test(rsDrawStatic) || !graph.o.pmask[0] || (normal && !graph.o.is_main_pass) ||
-        graph.o.local_light)
+        graph.o.local_light || graph.o.rain_map)
         return DaGpuTreeWalk::cpu;
 
     View& view = g_gd.contexts[graph.context_id].view;
@@ -1759,19 +1612,12 @@ DaGpuTreeWalk da_gpu_trees_view_begin(R_dsgraph_structure& graph)
     std::fill(view.group_mask.begin(), view.group_mask.end(), 0u);
     view.main = normal;
     view.phase_bit = normal ? kPhaseNormal : kPhaseShadow;
-    float volume[5], distance[5];
-    view.flags = (normal ? 0u : kFlagSmap) | (graph.o.rt_skip_static ? kFlagRtSkip : 0u) |
-        (dsgraph_static_value_thresholds(volume, distance) ? kFlagFilter : 0u);
+    view.flags = (normal ? 0u : kFlagSmap) | (graph.o.rt_skip_static ? kFlagRtSkip : 0u);
 
     if (normal)
     {
-        // The CPU walk decides the nodes (gd_node_main) and lists them here.
+        // The CPU walk decides the nodes and lists them here (da_gpu_trees_view_node).
         view.flags |= kFlagNodeList;
-        if (++view.stamp == 0)
-        {
-            std::fill(view.node_stamp.begin(), view.node_stamp.end(), 0u);
-            view.stamp = 1;
-        }
         view.serial = next_serial();
         graph.gd_view = view.serial;
         return DaGpuTreeWalk::main;
@@ -1828,7 +1674,8 @@ DaGpuTreeWalk da_gpu_trees_view_begin(R_dsgraph_structure& graph)
             view.bound += cell.instance_count * 2;
         }
     }
-    bytes = u32(view.planes.size() * 16 + view.frustums.size() * 4 + view.list.size() * 4);
+    bytes = u32(view.planes.size() * 16 + view.frustums.size() * 4 + view.list.size() * 4 +
+        RImplementation.Statics.nodes_drawn().size() * 4);
     if (bytes > ctx.list_capacity)
     {
         // Too many sector frustums for the view list: this view culls the nodes on the CPU.
@@ -1844,25 +1691,15 @@ DaGpuTreeWalk da_gpu_trees_view_begin(R_dsgraph_structure& graph)
     return DaGpuTreeWalk::skip;
 }
 
-bool da_gpu_trees_view_listed(const R_dsgraph_structure& graph, u32 node)
-{
-    const View& view = g_gd.contexts[graph.context_id].view;
-    return node < view.node_stamp.size() && view.node_stamp[node] == view.stamp;
-}
-
-bool da_gpu_trees_view_node(R_dsgraph_structure& graph, u32 node)
+void da_gpu_trees_view_node(R_dsgraph_structure& graph, u32 node)
 {
     View& view = g_gd.contexts[graph.context_id].view;
-    if (!graph.gd_view || node >= view.node_stamp.size() || view.node_stamp[node] == view.stamp)
-        return false;
-    view.node_stamp[node] = view.stamp;
     view.list.push_back(node);
     const Node& n = g_gd.nodes[node];
     const u32* mask = &g_gd.cell_groups[size_t(n.cell) * g_gd.group_words];
     for (u32 w = 0; w < g_gd.group_words; ++w)
         view.group_mask[w] |= mask[w];
     view.bound += n.instance_count * 2;
-    return true;
 }
 
 void da_gpu_trees_view_end(R_dsgraph_structure& graph)
@@ -1877,7 +1714,7 @@ void da_gpu_trees_view_end(R_dsgraph_structure& graph)
         graph.gd_view = 0;
         return;
     }
-    // The upload: planes, frustums, entries (byte offsets for the cull).
+    // The upload: planes, frustums, entries, the nodes' draw distance (byte offsets for the cull).
     view.data.clear();
     view.plane_offset = 0;
     for (const Fvector4& plane : view.planes)
@@ -1891,6 +1728,12 @@ void da_gpu_trees_view_end(R_dsgraph_structure& graph)
     view.data.insert(view.data.end(), view.frustums.begin(), view.frustums.end());
     view.entry_offset = u32(view.data.size() * 4);
     view.data.insert(view.data.end(), view.list.begin(), view.list.end());
+    view.drawn_offset = u32(view.data.size() * 4);
+    if (!node_list)
+    {
+        const xr_vector<u32>& drawn = RImplementation.Statics.nodes_drawn();
+        view.data.insert(view.data.end(), drawn.begin(), drawn.end());
+    }
 
     // A view whose static lists came out empty would not be drawn at all (the callers' bNormal): an empty
     // item list of one of the view's passes keeps it drawn.
@@ -1934,24 +1777,17 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
         context->ClearUnorderedAccessViewUint(ctx.counts_uav, zero);
 
         const bool node_list = (view.flags & kFlagNodeList) != 0;
-        float volume[5]{}, distance[5]{};
-        dsgraph_static_value_thresholds(volume, distance);
         const Fvector& cam = Device.vCameraPosition;
-        const float fov = Device.fFOV / 67.f;
-        const u32 frame = Device.dwFrame;
         const u32 groups = node_list ? (view.entries + 63) / 64 : view.entries;
         compute(cmd_list, g_gd.s_cull, groups, 1,
-            {g_gd.cull_srv, g_gd.node_srv, g_gd.filter_srv, g_gd.anc_srv, g_gd.kind_srv, ctx.list_srv},
-            {ctx.counts_uav, ctx.vis_uav, g_gd.valuable_uav, g_gd.stats_uav}, [&] {
-                cmd_list.set_c("gd_cam", cam.x, cam.y, cam.z, fov * fov);
+            {g_gd.cull_srv, g_gd.node_srv, g_gd.kind_srv, ctx.list_srv}, {ctx.counts_uav, ctx.vis_uav, g_gd.stats_uav}, [&] {
+                cmd_list.set_c("gd_cam", cam.x, cam.y, cam.z, 0.f);
                 cmd_list.set_c("gd_ssa", r_ssaDISCARD, r_ssaLOD_A, r_ssaVEG_DISCARD, 0.f);
                 cmd_list.set_c("gd_lod", r_ssaGLOD_start, r_ssaGLOD_end, r_dtex_range, 0.f);
-                cmd_list.set_c("gd_view", float(view.flags), float(graph.context_id), float(frame & kFrameMask), float(frame & 3));
+                cmd_list.set_c("gd_view", float(view.flags), float(Device.dwFrame & 3), 0.f, 0.f);
                 cmd_list.set_c("gd_layout", float(view.entries), float(view.plane_offset), float(view.frustum_offset),
                     float(view.entry_offset));
-                cmd_list.set_c("gd_filter_v", volume[0], volume[1], volume[2], volume[3]);
-                cmd_list.set_c("gd_filter_d", distance[0], distance[1], distance[2], distance[3]);
-                cmd_list.set_c("gd_filter_e", volume[4], distance[4], float(bins), float(g_gd.instances.size() * 2));
+                cmd_list.set_c("gd_out", float(bins), float(g_gd.instances.size() * 2), float(view.drawn_offset), 0.f);
             });
         compute(cmd_list, g_gd.s_args, (bins + 63) / 64, 1, {g_gd.bin_srv}, {ctx.counts_uav, ctx.args_uav},
             [&] { cmd_list.set_c("gd_args_size", float(bins), 0.f, 0.f, 0.f); });
@@ -1969,20 +1805,9 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
     stats.records += records;
 }
 
-const DaGpuTreeSector* da_gpu_trees_sector(u32 sector_id)
+u32 da_gpu_trees_node(const dxRender_Visual* visual)
 {
-    if (!g_gd.applied || sector_id >= g_gd.sectors.size())
-        return nullptr;
-    const DaGpuTreeSector& sector = g_gd.sectors[sector_id];
-    return sector.nodes.empty() ? nullptr : &sector;
-}
-
-void da_gpu_trees_for_each_node(CSector* sector, DaGpuTreeNodeFn fn, void* user)
-{
-    if (!sector || !fn)
-        return;
-    if (const DaGpuTreeSector* nodes = da_gpu_trees_sector(u32(sector->unique_id)))
-        for (const DaGpuTreeNode& node : nodes->nodes)
-            fn(node.visual, user);
+    const auto it = g_gd.node_of.find(visual);
+    return it == g_gd.node_of.end() ? kNone : it->second;
 }
 } // namespace xray::render

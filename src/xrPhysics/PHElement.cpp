@@ -372,17 +372,11 @@ void CPHElement::ApplyWind()
     const env::WindFrame& air = env::frame().wind;
     const Fvector pos = cast_fv(dBodyGetPosition(m_body));
     const float now = Device.fTimeGlobal;
-    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f)
+    // The front of a blast passes in a tenth of a second: near a local source the air is asked at every step.
+    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f || air.sources.Reaches(pos))
     {
         m_wind_stamp = now;
-        const float exposure = air.Exposure(pos);
-        if (exposure > 0.f)
-        {
-            m_wind_ms = air.At(pos, 0.5f);
-            m_wind_ms.mul(exposure);
-        }
-        else
-            m_wind_ms.set(0.f, 0.f, 0.f);
+        m_wind_ms = env::frame().AirAt(pos, 0.5f);
     }
     if (m_wind_ms.square_magnitude() < 0.25f)
         return;
@@ -966,13 +960,6 @@ void CPHElement::setInertia(const dMass& M)
     dBodySetMass(m_body, &M);
 }
 
-void CPHElement::addInertia(const dMass& M)
-{
-    dMassAdd(&m_mass, &M);
-    if (!isActive())
-        return;
-    dBodySetMass(m_body, &m_mass);
-}
 void CPHElement::get_LinearVel(Fvector& velocity) const
 {
     if (!isActive() || (!m_flags.test(flAnimated) && !dBodyIsEnabled(m_body)))

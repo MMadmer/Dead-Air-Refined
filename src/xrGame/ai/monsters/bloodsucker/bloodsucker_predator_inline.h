@@ -99,7 +99,7 @@ bool CStateBloodsuckerPredatorAbstract::check_completion()
     if (object->HitMemory.get_last_hit_time() > time_state_started)
         return true;
     if (object->EnemyMan.get_enemy() && object->EnemyMan.see_enemy_now() &&
-        (object->Position().distance_to(object->EnemyMan.get_enemy()->Position()) < 4.f))
+        (object->Position().distance_to(object->EnemyMan.known_position()) < 4.f))
         return true;
 
     return false;

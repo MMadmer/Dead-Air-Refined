@@ -21,21 +21,6 @@ constexpr float bend_limit = 4.f * PI / 180.f;
 Fvector mad(const Fvector& a, const Fvector& b, float k) { return Fvector().mad(a, b, k); }
 } // namespace
 
-RandomStream::RandomStream(u64 seed, u64 stream) : m_step(stream << 1 | 1)
-{
-    next();
-    m_state += seed;
-    next();
-}
-
-u32 RandomStream::next()
-{
-    const u64 old = m_state;
-    m_state = old * 6364136223846793005ull + m_step;
-    const u32 mixed = u32(((old >> 18) ^ old) >> 27);
-    return std::rotr(mixed, int(old >> 59));
-}
-
 Fvector scatter(const Fvector& ahead, float dispersion, RandomStream& random)
 {
     const float radius = _sqrt(-2.f * std::log(1.f - random.unit()));
@@ -145,7 +130,7 @@ Strike strike(const Bullet& bullet, const Fvector& direction, float speed, const
     if (bullet.may_bounce && surface.bounces)
     {
         const Fvector away = scatter(Fvector().reflect(direction, normal), bounce_spread, random);
-        if (random.range(bounce_low, bounce_high) < direction.dotproduct(away))
+        if (random.randF(bounce_low, bounce_high) < direction.dotproduct(away))
         {
             result.outcome = Outcome::bounced;
             result.direction = away;

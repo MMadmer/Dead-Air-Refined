@@ -518,8 +518,8 @@ pass its head; the second leaf of a folded strip takes a warp of its own):
   a crease, the others a tight bend (creased, the stand read as broken sticks).
 - **The length**: a leaf that turns over is the longer for it, by what the part past the turn would have risen (up to
   x 1.6 for a leaf turned a right angle from its middle; a stand's mean x 1.2-1.3): a species' leaf height is its
-  stand's, and its leaves reach it and then arc over and hang. By the numbers (`_work` `tools/calib.py`, a replica of
-  the warp) the canopy keeps 0.94-0.98 of the neat stand's height in summer and nine tenths in October.
+  stand's, and its leaves reach it and then arc over and hang. By the numbers (a replica of the
+  warp) the canopy keeps 0.94-0.98 of the neat stand's height in summer and nine tenths in October.
 - **The ground**: what hangs ends above it - the turn, the curl with it, is no more than swings the blade's end, on
   the chord from the turning point, down to its root's level; one limit for every vertex of the blade. (Clamped to
   the ground instead, or limited by the tangent at the fold - the blade goes on curving past it -, a quarter of an
@@ -645,12 +645,13 @@ litter), because grass without its own shadow floats over the ground.
 ### Wind, trampling, shots, explosions
 
 The blades bend with exactly the stock tufts' wind (the travelling gust field, the two wave groups, local
-heading, sheltering by the baked hemi) and the 8 wind motors (boots, bullets, blasts, scripts), plus the
-push field of every creature and settled object, plus a lean downhill. Shots and explosions keep working
-through the motors; trails of NPCs, mutants and the player press the grass through the push field. An anomaly whose
-section blows air (`blowout_wind`: the springboard, the gravitational ones) rings out from its discharge like a blast,
-at three times its radius (3..12 m) and twice its `blowout_wind_power` (1.6.2, `CCustomZone::UpdateBlowout`): stock
-only nudged the global wind factor, which the wind field overwrites every frame.
+heading, sheltering by the baked hemi), the 8 wind motors (boots, bullets) and the volumes of the local sources
+(blasts, anomalies, rotors, scripts: MODDING.md), plus the push field of every creature and settled object, plus a
+lean downhill. Trails of NPCs, mutants and the player press the grass through the push field. An anomaly whose
+section blows air (`blowout_wind`: the springboard, the gravitational ones) draws the air in while it winds up
+(`CBaseGraviZone::MoveAir`) and throws it out from its discharge like a blast, at three times its radius (3..12 m) and
+twice its `blowout_wind_power` (`CCustomZone::UpdateBlowout`): stock only nudged the global wind factor, which the wind
+field overwrites every frame.
 
 The wave is the gusts and lulls of the moment, not a harmonic: the tuft's lean is its mean (0.42 + 0.38 x the wind)
 plus the rest of the way times the turbulence at its root (`da_wind_turb`: eddies of 8 and 4 m ridden downwind on

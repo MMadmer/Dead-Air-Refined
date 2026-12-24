@@ -5,6 +5,8 @@
 
 #include <mmsystem.h>
 #include <objbase.h>
+
+#include <random>
 #pragma comment(lib, "winmm.lib")
 #include "xrCore.h"
 #include "xrCore/_std_extensions.h"
@@ -175,7 +177,11 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         SDL_SetLogOutputFunction(SDLLogOutput, nullptr);
         Msg("\ncommand line %s\n", Params);
         CPU::LogFeatures();
-        Random.seed(u32(CPU::QPC()));
+        std::random_device system;
+        u64 seed = u64(system()) << 32 | system();
+        if (const pcstr given = strstr(Params, "-random_seed "))
+            sscanf(given, "-random_seed %llu", &seed);
+        Random.start(seed);
         pvInitializeStatics(); // Lookup table for compressed normals
         CPU::InitializeThread();
         TaskScheduler = xr_make_unique<TaskManager>();

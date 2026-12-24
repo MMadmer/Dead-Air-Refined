@@ -7,15 +7,17 @@
 #include "xrEngine/xr_object.h"
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
+#include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/Skinning.h"
-#include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -24,8 +26,9 @@
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
+#include "Layers/Vulkan/Deferred/da_air_lamps.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
-#include "Layers/Vulkan/Deferred/da_offload.h"
+#include "Layers/Vulkan/Deferred/da_frame_pace.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
@@ -74,6 +77,7 @@ struct parallel_details
             batches[i].context = id;
             const u32 dumps = 1u << i;
             batches[i].task = &TaskScheduler->AddTask([id, velocity, dumps] {
+                const Prof::Zone zone("grass: draw");
                 CRender& render = RImplementation;
                 CBackend& cmd_list = render.get_context(id).cmd_list;
                 render.Target->phase_scene_begin_parallel(cmd_list, velocity);
@@ -215,12 +219,30 @@ void CRender::RenderMenu()
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
-extern u32 g_r;
+// The marks the level was built with are faces lying on its surface: a nearer depth and an eye moved forward lift them off
+// it.
+static void render_level_wallmarks(R_dsgraph_structure& dsgraph)
+{
+    CBackend& cmd_list = dsgraph.cmd_list;
+    Fmatrix project = da_jitter_project(Device.mProject);
+    project._43 -= ps_r__WallmarkSHIFT;
+    Fvector eye;
+    eye.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r__WallmarkSHIFT_V);
+    Fmatrix view;
+    view.build_camera_dir(eye, Device.vCameraDirection, Device.vCameraTop);
+
+    RImplementation.Target->phase_wallmarks();
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_xform_view(view);
+    cmd_list.set_xform_project(project);
+    dsgraph.render_wmarks();
+    cmd_list.set_xform_view(Device.mView);
+    cmd_list.set_xform_project(da_jitter_project(Device.mProject));
+}
+
 void CRender::Render()
 {
     PIX_EVENT(CRender_Render);
-
-    g_r = 1;
 
     rmNormal(RCache);
 
@@ -268,14 +290,8 @@ void CRender::Render()
     //*******
     // Sync point. Ahead of the GPU timers' frame: the event submits what was recorded so
     // far, and a frame timestamp riding with it would count the GPU idling until the frame's own work
-    // arrives (the offloads' auto choice compares that frame with the CPU's, da_offload.h).
-    BasicStats.WaitS.Begin();
-    {
-        const u64 wait_start = CPU::QPC();
-        q_sync_point.Wait(ps_r2_wait_sleep, ps_r2_wait_timeout);
-        da_offload_sync_wait(CPU::QPC() - wait_start);
-    }
-    BasicStats.WaitS.End();
+    // arrives (what reads the frame's times compares it with the main thread's, da_frame_pace.h).
+    da_frame_pace_limit(BasicStats.WaitS);
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
@@ -284,6 +300,12 @@ void CRender::Render()
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
         Quads.Expand(RCache);
+    }
+
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    {
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
+        da_wind_local_run(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.
@@ -324,20 +346,16 @@ void CRender::Render()
         CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
         // The cluster hierarchy's frame: a finished build to the GPU, the frame's pools empty (before any view culls).
         da_clusters_frame_begin(RCache);
-        // The models' finished automatic levels of detail to the GPU.
-        da_autolod_frame_begin();
         da_ui_picture_frame();
         Target->phase_scene_prepare();
     }
 
-    // Insert the first-person body only after scene building has
-    // finished. It is not optional: the player always has legs, and Render_First gates itself on
-    // the camera mode anyway.
+    // The first-person body goes in only after scene building has finished.
     if (g_pWorld->pHUD)
     {
         dsgraph.o.phase = PHASE_NORMAL;
         dsgraph.r_pmask(true, true, true);
-        g_pWorld->pHUD->Render_First(dsgraph.context_id);
+        dsgraph.add_viewer_parts(g_pWorld->pHUD->Body_Parts());
     }
 
     BOOL split_the_scene_to_minimize_wait = FALSE;
@@ -422,22 +440,12 @@ void CRender::Render()
 
     GpuTimers.End(CGpuTimers::Scene);
 
-    //******* Occlusion testing of volume-limited light-sources
-    {
-        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
-        Target->phase_occq();
-    }
-    LP_normal.clear();
-    LP_pending.clear();
-    if (o.msaa)
-    {
-        dsgraph.cmd_list.set_ZB(Target->rt_MSAADepth->pZRT[dsgraph.cmd_list.context_id]);
-    }
+    //******* The lamps in sight, and which of them get shadow maps
     demoted_shadow_guard demoted;
     {
-        PIX_EVENT(DEFER_TEST_LIGHT_VIS);
-        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
+        PIX_EVENT(DEFER_LAMPS);
         light_Package& LP = Lights.package;
+        Lamps.cull(LP, [](const light& lamp) { return da_air_lamp(lamp, lamp.flags.bShadow).gain > 0.f; });
 
         // Keep only the most prominent shadow-map faces and demote the rest to unshadowed
         // lighting for this frame. Per face, not per lamp group - exact reference behavior:
@@ -510,44 +518,8 @@ void CRender::Render()
         Stats.l_unshadowed = LP.v_point.size() + LP.v_spot.size();
         Stats.l_total = Stats.l_shadowed + Stats.l_unshadowed;
 
-        // perform tests
-        size_t count = 0;
-        count = _max(count, LP.v_point.size());
-        count = _max(count, LP.v_spot.size());
-        count = _max(count, LP.v_shadowed.size());
-        for (size_t it = 0; it < count; it++)
-        {
-            if (it < LP.v_point.size())
-            {
-                light* L = LP.v_point[it];
-                L->vis_prepare(dsgraph.cmd_list);
-                if (L->vis.pending)
-                    LP_pending.v_point.push_back(L);
-                else
-                    LP_normal.v_point.push_back(L);
-            }
-            if (it < LP.v_spot.size())
-            {
-                light* L = LP.v_spot[it];
-                L->vis_prepare(dsgraph.cmd_list);
-                if (L->vis.pending)
-                    LP_pending.v_spot.push_back(L);
-                else
-                    LP_normal.v_spot.push_back(L);
-            }
-            if (it < LP.v_shadowed.size())
-            {
-                light* L = LP.v_shadowed[it];
-                L->vis_prepare(dsgraph.cmd_list);
-                if (L->vis.pending)
-                    LP_pending.v_shadowed.push_back(L);
-                else
-                    LP_normal.v_shadowed.push_back(L);
-            }
-        }
+        LP.sort();
     }
-    LP_normal.sort();
-    LP_pending.sort();
 
     //******* Main render :: PART-1 (second)
     if (split_the_scene_to_minimize_wait)
@@ -567,14 +539,20 @@ void CRender::Render()
         dsgraph.render_hud_ui();
     }
 
-    // Wall marks
-    if (Wallmarks)
+    // The marks project onto it, and every pass from here on tells the first-person pixels by it (da_first_person.h).
+    {
+        CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
+        Target->copy_depth(RCache);
+    }
+
     {
         PIX_EVENT(DEFER_WALLMARKS);
         CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
+        BasicStats.Wallmarks.Begin();
+        render_level_wallmarks(dsgraph);
+        da_decals_draw(RCache);
         Target->phase_wallmarks();
-        g_r = 0;
-        Wallmarks->Render(); // wallmarks has priority as normal geometry
+        BasicStats.Wallmarks.End();
     }
 
     // full screen pass to mark msaa-edge pixels in highest stencil bit
@@ -585,13 +563,13 @@ void CRender::Render()
         Target->mark_msaa_edges();
     }
 
-    // Every pass from here on tells the first-person pixels by it (da_first_person.h).
     {
-        CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
-        Target->copy_depth(RCache);
+        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
+        Lamps.test(RCache);
     }
 
     r_rain.sync();
+    da_rain_sheet_run(RCache);
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
     {
@@ -683,18 +661,11 @@ void CRender::Render()
     }
 
     GpuTimers.Begin(CGpuTimers::Lights);
-    // The lamps round the camera for what is lit in the world and not on the screen, before the packages are consumed.
-    da_light_grid_build(dsgraph.cmd_list, {&LP_normal, &LP_pending});
-    // Lighting, non dependant on OCCQ
+    // The lamps round the camera for what is lit in the world and not on the screen, before the package is consumed.
+    da_light_grid_build(dsgraph.cmd_list, Lights.package);
     {
-        PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
-        render_lights(LP_normal);
-    }
-
-    // Lighting, dependant on OCCQ
-    {
-        PIX_EVENT(DEFER_LIGHT_OCCQ);
-        render_lights(LP_pending);
+        PIX_EVENT(DEFER_LIGHT);
+        render_lights(Lights.package);
     }
     // The light in the air, every light in its volume.
     {
@@ -758,7 +729,8 @@ void CRender::render_forward()
             dsgraph.render_sorted(); // strict-sorted geoms
         }
         CGpuTimerScope gpu_rain(CGpuTimers::FwdRain);
-        g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
+        da_rain_sheet_draw(RCache);
+        g_pGamePersistent->Environment().RenderLast(); // thunder-bolts
     }
 }
 
@@ -768,7 +740,7 @@ void CRender::BeforeWorldRender()
     UIRenderImpl.Flush();
 
     // 3D PDA: rasterize the PDA dialog into $user$ui before any world pass runs. This spot is
-    // deliberate (see docs/dead-air/pda-3d-port-plan.md §4.2): it is outside the parallel
+    // deliberate (docs/dead-air/PDA_3D.md): it is outside the parallel
     // context window (the UI locks the shared dynamic VB that r_sun/r_rain contexts also
     // lock), it does not freeze under the pause menu the way a pass inside Render() would,
     // and no scene target is bound yet.

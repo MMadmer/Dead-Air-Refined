@@ -28,7 +28,7 @@ void CStateControlFireAbstract::initialize()
 TEMPLATE_SPECIALIZATION
 void CStateControlFireAbstract::execute()
 {
-    object->dir().face_target(object->EnemyMan.get_enemy());
+    object->dir().face_target(object->EnemyMan.known_position());
     object->custom_dir().head_look_point(get_head_position(const_cast<CEntityAlive*>(object->EnemyMan.get_enemy())));
 
     object->custom_anim().set_body_state(CControllerAnimation::eTorsoIdle, CControllerAnimation::eLegsTypeSteal);
@@ -54,7 +54,7 @@ bool CStateControlFireAbstract::check_start_conditions()
 {
     if (!object->EnemyMan.see_enemy_now())
         return false;
-    if (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) < MIN_ENEMY_DISTANCE)
+    if (object->EnemyMan.known_position().distance_to(object->Position()) < MIN_ENEMY_DISTANCE)
         return false;
     if (m_time_state_last_execute + STATE_EXECUTE_DELAY > time())
         return false;
@@ -69,7 +69,7 @@ bool CStateControlFireAbstract::check_completion()
         return true;
     if (object->HitMemory.is_hit())
         return true;
-    if (object->EnemyMan.get_enemy()->Position().distance_to(object->Position()) < MIN_ENEMY_DISTANCE)
+    if (object->EnemyMan.known_position().distance_to(object->Position()) < MIN_ENEMY_DISTANCE)
         return true;
     if (m_time_started + STATE_MAX_TIME < time())
         return true;

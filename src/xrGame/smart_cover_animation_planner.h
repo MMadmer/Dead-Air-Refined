@@ -35,7 +35,6 @@ private:
     u32 m_default_idle_interval{};
     u32 m_default_lookout_interval{};
     float m_head_speed{ flt_max };
-    CRandom m_random;
     float m_idle_min_time{};
     float m_idle_max_time{};
     float m_lookout_min_time{};

@@ -306,6 +306,7 @@ void sort_pass_items(PassList& passes)
 {
     const auto sort_range = [&passes](const TaskRange<size_t>& range)
     {
+        const Prof::Zone zone("draws: sort");
         for (size_t i = range.begin(); i != range.end(); ++i)
         {
             auto& items = passes[i]->second;
@@ -514,6 +515,7 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
         matrix_prepare();
         gvk::CommandList* lists[kMatrixChunks]{};
         xr_parallel_for(TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
+            const Prof::Zone zone("draws: objects");
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
                 CBackend& cmd = RImplementation.get_context(contexts[k]).cmd_list;
@@ -680,6 +682,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
     gvk::CommandList* lists[kStaticChunks + kMatrixChunks]{};
     const auto record = [&](const TaskRange<u32>& range)
     {
+        const Prof::Zone zone("draws: level");
         for (u32 t = range.begin(); t != range.end(); ++t)
         {
             CBackend& cmd = RImplementation.get_context(contexts[t]).cmd_list;
@@ -745,10 +748,9 @@ void R_dsgraph_structure::render_graph(u32 _priority)
         if (ps_r__fade_stats > 0)
         {
             --ps_r__fade_stats;
-            Msg("* [fade] frame %u: whole %u, fading %u, dropped %u", Device.dwFrame, fade_counts[0], fade_counts[1],
-                fade_counts[2]);
+            Msg("* [fade] frame %u: whole %u, fading %u", Device.dwFrame, fade_counts[0], fade_counts[1]);
         }
-        fade_counts[0] = fade_counts[1] = fade_counts[2] = 0;
+        fade_counts[0] = fade_counts[1] = 0;
     }
 
     // The G-buffer's own view times its parts (r__gpu_log); every other view of this code is not timed.
@@ -765,7 +767,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     {
         PIX_EVENT_CTX(cmd_list, dsgraph_render_static);
 
-        for (u32 iPass = 0; iPass < SHADER_PASSES_MAX; ++iPass)
+        for (u32 iPass = 0; iPass < SHADER_PASSES_MAX && o.smap_draw != 2; ++iPass)
         {
             auto& map = mapNormalPasses[_priority][iPass];
 
@@ -864,7 +866,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     // The main view's second cluster pass: what the last frame's pyramid hid, against this frame's first draws.
     if (_priority == 0 && o.is_main_pass && o.phase == CRender::PHASE_NORMAL && o.smap_draw == 0)
         da_clusters_second_pass(*this);
-    if (_priority == 0)
+    if (_priority == 0 && o.smap_draw != 2)
         da_clusters_view_end(*this);
     if (timed)
         GpuTimers.End(CGpuTimers::SceneStatic);
@@ -1145,78 +1147,6 @@ void R_dsgraph_structure::render_distort()
     {
         hud_transform_helper helper{ *this };
         sort_back_to_front_render_and_clean(context_id, mapHUDDistort);
-    }
-}
-
-void R_dsgraph_structure::render_R1_box(IRender_Sector::sector_id_t sector_id, Fbox& BB, int sh)
-{
-    VERIFY(sector_id != IRender_Sector::INVALID_SECTOR_ID);
-    auto* S = Sectors[sector_id];
-
-    PIX_EVENT(dsgraph_render_R1_box);
-
-    lstVisuals.clear();
-    lstVisuals.push_back(((CSector*)S)->root());
-
-    for (size_t test = 0; test < lstVisuals.size(); ++test)
-    {
-        dxRender_Visual* V = lstVisuals[test];
-
-        // Visual is 100% visible - simply add it
-        switch (V->Type)
-        {
-        case MT_HIERRARHY:
-        {
-            // Add all children
-            FHierrarhyVisual* pV = (FHierrarhyVisual*)V;
-            for (auto& i : pV->children)
-            {
-                dxRender_Visual* T = i;
-                if (BB.intersect(T->vis.box))
-                    lstVisuals.push_back(T);
-            }
-        }
-        break;
-        case MT_SKELETON_ANIM:
-        case MT_SKELETON_RIGID:
-        {
-            // Add all children	(s)
-            CKinematics* pV = (CKinematics*)V;
-            pV->CalculateBones(TRUE);
-            for (auto& i : pV->children)
-            {
-                dxRender_Visual* T = i;
-                if (BB.intersect(T->vis.box))
-                    lstVisuals.push_back(T);
-            }
-        }
-        break;
-        case MT_LOD:
-        {
-            FLOD* pV = (FLOD*)V;
-            for (auto& i : pV->children)
-            {
-                dxRender_Visual* T = i;
-                if (BB.intersect(T->vis.box))
-                    lstVisuals.push_back(T);
-            }
-        }
-        break;
-        default:
-        {
-            // Renderable visual
-            ShaderElement* E2 = V->shader->E[sh]._get();
-            if (E2 && !(E2->flags.bDistort))
-            {
-                for (u32 pass = 0; pass < E2->passes.size(); pass++)
-                {
-                    cmd_list.set_Element(E2, pass);
-                    V->Render(cmd_list, -1.f, o.phase == CRender::PHASE_SMAP);
-                }
-            }
-        }
-        break;
-        }
     }
 }
 } // namespace xray::render

@@ -211,9 +211,9 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     Level().Cameras().UpdateFromCamera(Camera());
 }
 
-void CWeaponStatMgun::renderable_Render(u32 context_id, IRenderable* root)
+void CWeaponStatMgun::renderable_Drawn()
 {
-    inheritedPH::renderable_Render(context_id, root);
+    inheritedPH::renderable_Drawn();
 
     RenderLight();
 }
@@ -253,6 +253,7 @@ bool CWeaponStatMgun::attach_Actor(CGameObject* actor)
     m_turn.declare(model, m_rotate_x_bone, m_rotate_y_bone);
     m_turn.turn(model, m_cur_x_rot, m_cur_y_rot);
     FireEnd();
+    m_trigger = false;
     return true;
 }
 

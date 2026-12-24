@@ -1,4 +1,4 @@
-# One stand run (the stand of PLAN.md 0.4). Stages the renderer binaries from
+# One stand run. Stages the renderer binaries from
 # bin\x64\Release under ninja.lock (or takes a snapshot with -Bin), then, under stand.lock, copies
 # them and the gamedata overlay into the rig, records their SHA-256 in the run folder and runs
 # tools\qa\Run-WaterQa.ps1.

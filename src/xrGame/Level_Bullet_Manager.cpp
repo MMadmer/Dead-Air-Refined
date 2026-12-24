@@ -41,7 +41,7 @@ CBulletManager::CBulletManager()
     m_tracer_pieces.reserve(128);
     m_next_tracer_pieces.reserve(128);
     m_faces.reserve(64);
-    m_seed = u32(::Random.randI());
+    m_seed = Random.next();
 }
 
 CBulletManager::~CBulletManager() = default;
@@ -139,11 +139,9 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     bullet.max_speed = volley.speed;
     bullet.max_dist = volley.max_dist * cartridge.param_s.kDist;
 
-    // The wind this shot drifts by, decided at the muzzle: the local field at chest height
-    // scaled by how exposed the shooter's spot is. Sheltered means no drift, exactly as the
-    // grenade thrown from the same spot.
-    const env::WindFrame& air = env::frame().wind;
-    bullet.flight.wind.mul(air.At(volley.position, 1.5f), air.Exposure(volley.position));
+    // The wind this shot drifts by, decided at the muzzle: the air of the shooter's spot at chest height. Sheltered means
+    // no drift, exactly as the grenade thrown from the same spot.
+    bullet.flight.wind = env::frame().AirAt(volley.position, 1.5f);
     bullet.flight.gravity = m_fGravityConst;
     bullet.flight.drag = m_fAirResistanceK;
 
@@ -170,7 +168,7 @@ void CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, boo
     SBullet& bullet = m_Bullets.emplace_back(launch.bullet);
     bullet.shot.id = ++m_next_id;
     bullet.shot.aimed = aimed;
-    bullet.random = combat::RandomStream(m_seed, bullet.shot.id);
+    bullet.random = RandomStream(m_seed, bullet.shot.id);
     bullet.luck = bullet.random.unit();
     Restart(bullet, bullet.position, Fvector().normalize(direction), bullet.max_speed);
 

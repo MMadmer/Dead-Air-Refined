@@ -153,7 +153,7 @@ public:
 
     float get_vampire_distance() const { return m_vampire_distance; }
     pcstr get_monster_class_name() override { return "bloodsucker"; }
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
 
 #ifdef DEBUG
     CBaseMonster::SDebugInfo show_debug_info() override;

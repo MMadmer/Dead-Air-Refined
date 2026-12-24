@@ -141,7 +141,7 @@ BOOL CPEDef::Load(IReader& F)
             Msg("! Particle effect '%s': its action list %s", m_Name.c_str(), why);
     }
 
-    F.r_chunk(PED_CHUNK_FLAGS, &m_Flags);
+    F.r_chunk_safe(PED_CHUNK_FLAGS, &m_Flags, sizeof(m_Flags));
 
     if (m_Flags.is(dfSprite))
     {

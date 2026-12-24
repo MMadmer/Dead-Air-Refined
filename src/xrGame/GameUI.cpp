@@ -11,9 +11,9 @@
 #include "ui/UIPdaWnd.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIMessagesWindow.h"
-#include "ui/UIHudStatesWnd.h"
 #include "Actor.h"
 #include "Inventory.h"
+#include "hazard_sense.h"
 #include "game_cl_base.h"
 #include "ai_space.h"
 
@@ -381,12 +381,14 @@ void CGameUI::CommonMessageOut(LPCSTR text) { m_pMessagesWnd->AddLogMessage(text
 void CGameUI::UpdatePda() { GetPdaMenu().UpdatePda(); }
 void CGameUI::update_fake_indicators(u8 type, float power)
 {
-    UIMainIngameWnd->get_hud_states()->FakeUpdateIndicatorType(type, power);
+    if (CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity()))
+        actor->hazards().SetByScript(*actor, ALife::EInfluenceType(type), power);
 }
 
 void CGameUI::enable_fake_indicators(bool enable)
 {
-    UIMainIngameWnd->get_hud_states()->EnableFakeIndicators(enable);
+    if (CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity()))
+        actor->hazards().PutScriptsInCharge(enable);
 }
 
 bool CGameUI::FillDebugTree(const CUIDebugState& debugState)
@@ -724,14 +726,7 @@ void CChangeLevelWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 void CChangeLevelWnd::OnOk()
 {
     HideDialog();
-    NET_Packet p;
-    p.w_begin(M_CHANGE_LEVEL);
-    p.w(&m_game_vertex_id, sizeof(m_game_vertex_id));
-    p.w(&m_level_vertex_id, sizeof(m_level_vertex_id));
-    p.w_vec3(m_position);
-    p.w_vec3(m_angles);
-
-    Level().Send(p);
+    Level().ChangeLevel(m_game_vertex_id, m_level_vertex_id, m_position, m_angles);
 }
 
 void CChangeLevelWnd::OnCancel()

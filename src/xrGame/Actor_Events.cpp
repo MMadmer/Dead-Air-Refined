@@ -22,18 +22,17 @@
 #include "PHDebug.h"
 #endif
 
-void CActor::OnEvent(NET_Packet& P, u16 type)
+void CActor::OnEvent(const GameEvent& event)
 {
-    inherited::OnEvent(P, type);
-    CInventoryOwner::OnEvent(P, type);
+    inherited::OnEvent(event);
+    CInventoryOwner::OnEvent(event);
 
-    u16 id;
-    switch (type)
+    switch (event.type)
     {
     case GE_TRADE_BUY:
     case GE_OWNERSHIP_TAKE:
     {
-        P.r_u16(id);
+        const u16 id = event.as<GameEvent::Object>().id;
         IGameObject* Obj = Level().Objects.net_Find(id);
 
         VERIFY2(Obj, make_string("GE_OWNERSHIP_TAKE: Object not found. object_id = [%d]", id).c_str());
@@ -49,27 +48,18 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         {
             Obj->H_SetParent(smart_cast<IGameObject*>(this));
 
-#ifdef MP_LOGGING
-            string64 act;
-            xr_strcpy(act, (type == GE_TRADE_BUY) ? "buys" : "takes");
-            Msg("--- Actor [%d][%s]  %s  [%d][%s]", ID(), Name(), act, _GO->ID(), _GO->cNameSect().c_str());
-#endif // MP_LOGGING
-
             inventory().Take(_GO, true, true);
         }
         else
         {
-            NET_Packet P2;
-            u_EventGen(P2, GE_OWNERSHIP_REJECT, ID());
-            P2.w_u16(u16(Obj->ID()));
-            u_EventSend(P2);
+            Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ Obj->ID() } });
         }
     }
     break;
     case GE_TRADE_SELL:
     case GE_OWNERSHIP_REJECT:
     {
-        P.r_u16(id);
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
         IGameObject* Obj = Level().Objects.net_Find(id);
 
         VERIFY2(Obj, make_string("GE_OWNERSHIP_REJECT: Object not found, id = %d", id).c_str());
@@ -79,17 +69,10 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
             break;
         }
 
-        bool just_before_destroy = !P.r_eof() && P.r_u8();
-        bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
+        bool dont_create_shell = (event.type == GE_TRADE_SELL) || just_before_destroy;
         Obj->SetTmpPreDestroy(just_before_destroy);
 
         CGameObject* GO = smart_cast<CGameObject*>(Obj);
-
-#ifdef MP_LOGGING
-        string64 act;
-        xr_strcpy(act, (type == GE_TRADE_SELL) ? "sells" : "rejects");
-        Msg("--- Actor [%d][%s]  %s  [%d][%s]", ID(), Name(), act, GO->ID(), GO->cNameSect().c_str());
-#endif // MP_LOGGING
 
         VERIFY(GO->H_Parent());
         if (!GO->H_Parent())
@@ -115,32 +98,20 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         {
             Level().m_feel_deny.feel_touch_deny(Obj, 1000);
 
-            // [12.11.07] Alexander Maniluk: extended GE_OWNERSHIP_REJECT packet for drop item to selected position
-            Fvector dropPosition;
-            if (!P.r_eof())
-            {
-                P.r_vec3(dropPosition);
-                GO->MoveTo(dropPosition);
-                // Other variant :)
-            }
+            if (position)
+                GO->MoveTo(*position);
         }
     }
     break;
     case GE_INV_ACTION:
     {
-        u16 cmd;
-        P.r_u16(cmd);
-        u32 flags;
-        P.r_u32(flags);
-        s32 ZoomRndSeed = P.r_s32();
-        s32 ShotRndSeed = P.r_s32();
-
+        const auto& [cmd, flags, zoom_seed, shot_seed] = event.as<GameEvent::Action>();
         if (flags & CMD_START)
         {
             if (cmd == kWPN_ZOOM)
-                SetZoomRndSeed(ZoomRndSeed);
+                SetZoomRndSeed(zoom_seed);
             if (cmd == kWPN_FIRE)
-                SetShotRndSeed(ShotRndSeed);
+                SetShotRndSeed(shot_seed);
             IR_OnKeyboardPress(cmd);
         }
         else
@@ -153,7 +124,8 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
     case GEG_PLAYER_ITEM_EAT:
     case GEG_PLAYER_ACTIVATEARTEFACT:
     {
-        P.r_u16(id);
+        const auto* const to_slot = std::get_if<GameEvent::ItemToSlot>(&event.payload);
+        const u16 id = to_slot ? to_slot->item : event.as<GameEvent::Object>().id;
         IGameObject* Obj = Level().Objects.net_Find(id);
 
         VERIFY2(Obj, make_string("GEG_PLAYER_ITEM_EAT(use): Object not found. object_id = [%d]", id).c_str());
@@ -175,7 +147,7 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
             break;
         }
 
-        if (type == GEG_PLAYER_ACTIVATEARTEFACT)
+        if (event.type == GEG_PLAYER_ACTIVATEARTEFACT)
         {
             CArtefact* pArtefact = smart_cast<CArtefact*>(Obj);
             //			R_ASSERT2( pArtefact, make_string("GEG_PLAYER_ACTIVATEARTEFACT: Artefact not found. artefact_id
@@ -199,21 +171,19 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         // Only what the actor carries. A script putting back an item that meanwhile went elsewhere (the arena takes
         // its weapon back as it teleports the winner, mid-climb) left a slot holding an item of no inventory, and the
         // weapon panel read through it.
-        if ((type == GEG_PLAYER_ITEM2SLOT || type == GEG_PLAYER_ITEM2BELT || type == GEG_PLAYER_ITEM2RUCK) &&
+        if ((event.type == GEG_PLAYER_ITEM2SLOT || event.type == GEG_PLAYER_ITEM2BELT ||
+                event.type == GEG_PLAYER_ITEM2RUCK) &&
             Obj->H_Parent() != this)
         {
             Msg("! actor: [%s] is not carried by the actor, not moved", Obj->cName().c_str());
             break;
         }
 
-        switch (type)
+        switch (event.type)
         {
         case GEG_PLAYER_ITEM2SLOT:
-        {
-            u16 slot_id = P.r_u16();
-            inventory().Slot(slot_id, iitem);
-        }
-        break; // 2
+            inventory().Slot(to_slot->slot, iitem);
+            break; // 2
         case GEG_PLAYER_ITEM2BELT:
             inventory().Belt(iitem);
             break; // 2
@@ -226,19 +196,11 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         } // switch
     }
     break; // 1
-    case GEG_PLAYER_ACTIVATE_SLOT:
-    {
-        u16 slot_id;
-        P.r_u16(slot_id);
-
-        inventory().Activate(slot_id);
-    }
-    break;
+    case GEG_PLAYER_ACTIVATE_SLOT: inventory().Activate(event.as<GameEvent::Slot>().slot); break;
 
     case GEG_PLAYER_DISABLE_SPRINT:
     {
-        s8 cmd = P.r_s8();
-        m_block_sprint_counter = m_block_sprint_counter + cmd;
+        m_block_sprint_counter = m_block_sprint_counter + event.as<GameEvent::SprintBlock>().change;
         Msg("m_block_sprint_counter=%d", m_block_sprint_counter);
         if (m_block_sprint_counter > 0)
         {
@@ -249,33 +211,13 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
 
     case GEG_PLAYER_WEAPON_HIDE_STATE:
     {
-        u16 State = P.r_u16();
-        BOOL Set = !!P.r_u8();
-        inventory().SetSlotsBlocked(State, !!Set);
-    }
-    break;
-    case GE_MOVE_ACTOR:
-    {
-        Fvector NewPos, NewRot;
-        P.r_vec3(NewPos);
-        P.r_vec3(NewRot);
-
-        MoveActor(NewPos, NewRot);
-    }
-    break;
-    case GE_ACTOR_MAX_POWER:
-    {
-        conditions().MaxPower();
-        conditions().ClearWounds();
-        ClearBloodWounds();
-    }
-    break;
-    case GE_ACTOR_MAX_HEALTH: { SetfHealth(GetMaxHealth());
+        const auto& block = event.as<GameEvent::SlotsBlock>();
+        inventory().SetSlotsBlocked(block.slots, block.blocked);
     }
     break;
     case GEG_PLAYER_ATTACH_HOLDER:
     {
-        u16 id = P.r_u16();
+        const u16 id = event.as<GameEvent::Object>().id;
         IGameObject* O = Level().Objects.net_Find(id);
         if (!O)
         {
@@ -292,13 +234,10 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
     {
         if (!m_holder)
             break;
-        [[maybe_unused]] u16 id = P.r_u16();
-        [[maybe_unused]] auto GO = smart_cast<CGameObject*>(m_holder);
-        VERIFY(id == GO->ID());
+        VERIFY(event.as<GameEvent::Object>().id == smart_cast<CGameObject*>(m_holder)->ID());
         use_Holder(nullptr);
     }
     break;
-    case GE_ACTOR_JUMPING: break;
     }
 }
 

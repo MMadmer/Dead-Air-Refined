@@ -166,27 +166,22 @@ void CScriptGameObject::play_cycle(LPCSTR anim) { play_cycle(anim, true); }
 void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
 {
     CScriptHit& tLuaHit = *tpLuaHit;
-    NET_Packet P;
+    THROW2(tLuaHit.m_tpDraftsman, "Where is hit initiator??!");
     SHit HS;
-    HS.GenHeader(GE_HIT, object().ID()); //	object().u_EventGen(P,GE_HIT,object().ID());
-    THROW2(tLuaHit.m_tpDraftsman,
-        "Where is hit initiator??!"); //	THROW2			(tLuaHit.m_tpDraftsman,"Where is hit initiator??!");
-    HS.whoID = u16(tLuaHit.m_tpDraftsman->ID()); //	P.w_u16			(u16(tLuaHit.m_tpDraftsman->ID()));
-    HS.weaponID = 0; //	P.w_u16			(0);
-    HS.dir = tLuaHit.m_tDirection; //	P.w_dir			(tLuaHit.m_tDirection);
-    HS.power = tLuaHit.m_fPower; //	P.w_float		(tLuaHit.m_fPower);
+    HS.whoID = u16(tLuaHit.m_tpDraftsman->ID());
+    HS.weaponID = 0;
+    HS.dir = tLuaHit.m_tDirection;
+    HS.power = tLuaHit.m_fPower;
     // hit_object is callable on anything, including objects without a skeleton.
     IKinematics* V = smart_cast<IKinematics*>(object().Visual());
     if (V && xr_strlen(tLuaHit.m_caBoneName))
-        HS.boneID = (V->LL_BoneID(tLuaHit.m_caBoneName));
+        HS.boneID = V->LL_BoneID(tLuaHit.m_caBoneName);
     else
-        HS.boneID = (s16(0));
-    HS.p_in_bone_space = Fvector().set(0, 0, 0); //	P.w_vec3		(Fvector().set(0,0,0));
-    HS.impulse = tLuaHit.m_fImpulse; //	P.w_float		(tLuaHit.m_fImpulse);
-    HS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType); //	P.w_u16			(u16(tLuaHit.m_tHitType));
-    HS.Write_Packet(P);
-
-    object().u_EventSend(P);
+        HS.boneID = 0;
+    HS.p_in_bone_space = Fvector().set(0, 0, 0);
+    HS.impulse = tLuaHit.m_fImpulse;
+    HS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
+    Level().Post(GameEvent::Hit(object().ID(), HS));
 }
 
 #pragma todo("Dima to Dima : find out why user defined conversion operators work incorrect")

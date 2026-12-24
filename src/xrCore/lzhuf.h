@@ -1,10 +1,6 @@
-#ifndef _LZ_H_
-#define _LZ_H_
+#pragma once
 
-extern size_t _writeLZ(int hf, void* d, size_t size);
-extern size_t _readLZ(int hf, void*& d, size_t size);
-
-extern void _compressLZ(u8** dest, size_t* dest_sz, void* src, size_t src_sz);
-extern bool _decompressLZ(u8** dest, size_t* dest_sz, void* src, size_t src_sz, size_t total_size = -1);
-
-#endif
+// LZSS with adaptive Huffman codes: the chunks marked CFS_CompressMark. `*dest` is freed with xr_free.
+void _compressLZ(u8** dest, size_t* dest_sz, const void* src, size_t src_sz);
+// Unpacks no more than `most` bytes; false, and `*dest` as it was, when the bytes are no packed stream.
+[[nodiscard]] bool _decompressLZ(u8** dest, size_t* dest_sz, const void* src, size_t src_sz, size_t most = size_t(-1));

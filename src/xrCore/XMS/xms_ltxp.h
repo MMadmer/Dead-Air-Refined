@@ -5,7 +5,7 @@
 
 // The directives of a config patch, as a list: what a module's .ltxp files say and what the game
 // makes of its items. `#file <path>` sends the directives after it to that config instead of the
-// system config. Free of the engine's types under XMS_LUADATA_STANDALONE, for tools/qa/ltx.
+// system config.
 
 #include "xms_luadata.h"
 
@@ -26,18 +26,18 @@ struct LtxDirective
     // The header a key is under, unique within one list. 0: none since the start or the last #file, so
     // the key changes nothing; a header that is refused (a missing parent) takes its keys with it.
     unsigned block{0};
-    LuaString file;    // the config it patches, by its path under configs (ConfigPath); empty: the system config
-    LuaString section; // lower case
-    LuaString parents; // Section: what a section it makes inherits, as written after ':'
-    LuaString key;
-    LuaString value;
+    xr_string file;    // the config it patches, by its path under configs (ConfigPath); empty: the system config
+    xr_string section; // lower case
+    xr_string parents; // Section: what a section it makes inherits, as written after ':'
+    xr_string key;
+    xr_string value;
 };
 
 // A config's path under configs as patches name it: lower case, '\' separators, no leading or doubled
 // separator, "." and ".." resolved. Empty for a path that is empty or climbs out.
-LuaString ConfigPath(const LuaString& path);
+xr_string ConfigPath(const xr_string& path);
 
 // The directives of one .ltxp text, in the order written, appended to `out`; block numbers go on
 // from the highest one `out` holds. The text ends at `size` or at a zero byte.
-void ParseLtxp(const char* text, size_t size, LuaVector<LtxDirective>& out);
+void ParseLtxp(const char* text, size_t size, xr_vector<LtxDirective>& out);
 } // namespace XMS

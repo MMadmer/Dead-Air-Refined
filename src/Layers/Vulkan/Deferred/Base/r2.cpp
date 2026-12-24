@@ -11,11 +11,11 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/Skinning.h"
+#include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Render/da_autolod.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
 #include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
@@ -24,6 +24,8 @@
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
@@ -52,27 +54,9 @@ bool CRender::sun_cascades_this_frame() const
     return u_diffuse2s(c.x * ps_r2_sun_lumscale, c.y * ps_r2_sun_lumscale, c.z * ps_r2_sun_lumscale) > EPS;
 }
 
-void flush_gamesave_screenshots();
+void flush_screenshots();
 
 CRender RImplementation;
-
-//////////////////////////////////////////////////////////////////////////
-class CGlow : public IRender_Glow
-{
-public:
-    bool bActive;
-
-public:
-    CGlow() : bActive(false) {}
-    void set_active(bool b) override { bActive = b; }
-    bool get_active() override { return bActive; }
-    void set_position(const Fvector& P) override {}
-    void set_direction(const Fvector& D) override {}
-    void set_radius(float R) override {}
-    void set_texture(LPCSTR name) override {}
-    void set_color(const Fcolor& C) override {}
-    void set_color(float r, float g, float b) override {}
-};
 
 float r_dtex_range = 50.f;
 //////////////////////////////////////////////////////////////////////////
@@ -347,14 +331,14 @@ static class cl_da_wet_look : public R_constant_setup
 // The life of one raindrop ring: the front runs at ~0.35 m/s and the packet is dead by 0.25 m.
 // MUST match DA_RING_RADIUS / the cycle comment in shaders/r3/da_wetness.h - the shader counts
 // in these cycles and never sees the seconds.
-static constexpr float da_ring_cycle = 0.71f;
-static constexpr float da_ring_wrap = 2048.f;
+static constexpr double da_ring_cycle = 0.71;
+static constexpr double da_ring_wrap = 2048.0;
 
 // Wet-surface controls: x = fill-map placement (r__puddle_fill), y = rain ring layers
 // (r__rain_quality), z = ripple amplitude (r__puddles_ripple), w = the ring clock in cycles.
 // Both new knobs ride the preset ladder; neither is a console opt-in.
 //
-// The clock is wrapped HERE and not left to the shader's frac(): fTimeGlobal grows without
+// The clock is wrapped HERE and not left to the shader's frac(): the time grows without
 // bound and a float loses a mantissa bit per doubling, so after a few hours of session the
 // ring phase would quantise and the rain would step instead of running. Wrapping at a whole
 // number of cycles means the wrap itself changes nothing anyone can see.
@@ -362,7 +346,7 @@ static class cl_da_wet_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const float clock = fmodf(Device.fTimeGlobal / da_ring_cycle, da_ring_wrap);
+        const float clock = float(std::fmod(Device.clock.simSeconds / da_ring_cycle, da_ring_wrap));
         cmd_list.set_c(C, float(ps_r__puddle_fill), float(ps_r__rain_quality), ps_r__puddles_ripple,
             clock);
     }
@@ -500,7 +484,7 @@ static class cl_da_light_falloff : public R_constant_setup
     }
 } binder_da_light_falloff;
 
-// The decals' G-buffer pass (da_wmark_gbuf.ps): the bump of their coverage, the gloss of blood and of the rest, the
+// The marks' normal and gloss (da_decal_surface.ps): the bump of their coverage, the gloss of blood and of the rest, the
 // frame's turn of the dither.
 static class cl_da_wmark : public R_constant_setup
 {
@@ -804,7 +788,7 @@ void CRender::create()
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
     Quads.Create();
-    HWOCC.occq_create(occq_size);
+    Lamps.create();
 
     rmNormal(RCache);
     q_sync_point.Create();
@@ -819,11 +803,11 @@ void CRender::CaptureMenuFrame() { da_menu_frame_request(); }
 
 void CRender::destroy()
 {
-    flush_gamesave_screenshots();
+    flush_screenshots();
     da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     // (Before the model pool: the pictures under way hold models of it.)
     da_item_pictures_destroy();
     xr_delete(Models);
@@ -836,15 +820,16 @@ void CRender::destroy()
     da_trees_bake_destroy();
     da_veg_destroy();
     da_voxel_destroy();
+    da_wind_local_destroy();
+    da_rain_sheet_destroy();
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();
     da_light_grid_reset();
+    da_decals_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
-    // (After the model pool: the models gave their chains back.)
-    da_autolod_destroy();
     skinning_destroy();
     da_snow_destroy();
     da_menu_frame_destroy();
@@ -888,16 +873,16 @@ void CRender::reset_begin()
     // no back buffer view is left, so frame generation may rebuild the swap chain here, before
     // HW.Reset resizes it and reset_end wraps its buffers again.
     da_framegen_switch();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     q_sync_point.Destroy();
 }
 
 void CRender::reset_end()
 {
     q_sync_point.Create();
-    HWOCC.occq_create(occq_size);
 
     create_main_target();
+    Lamps.create();
     GpuTimers.OnDeviceCreate();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -957,18 +942,20 @@ void CRender::OnFrame()
     // The whole mip chains loaded since are swapped in, those idle for long give way to their tails.
     da_texture_stream_frame();
 
-    ProcessGamesaveScreenshots();
+    ProcessScreenshots();
     VideoCaptureTick();
 
-    Models->DeleteQueue();
+    Models->OnFrame();
 }
 
 // Implementation
 IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent) { return xr_new<CROS_impl>(); }
 void CRender::ros_destroy(IRender_ObjectSpecific*& p) { xr_delete(p); }
-IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data) { return Models->Create(name, data); }
-IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data) { return Models->CreateChild(name, data); }
-IRenderVisual* CRender::model_Duplicate(IRenderVisual* V) { return Models->Instance_Duplicate((dxRender_Visual*)V); }
+IRenderVisual* CRender::model_Create(pcstr name, ModelUse use) { return Models->Create(name, use); }
+Assets::Ticket CRender::model_Announce(pcstr name, const Assets::Order& order, ModelUse use)
+{
+    return Models->Announce(name, order, use);
+}
 
 void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
 {
@@ -1078,43 +1065,13 @@ FSlideWindowItem* CRender::getSWI(int id)
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
-bool CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-bool CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-bool CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
-void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
-{
-    // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
-    auto& dsgraph = get_context(context_id);
-    if (dsgraph.o.rt_skip_traced && da_rt_traced_visual(V))
-        return;
-    if (dsgraph.o.mirror_actor && root)
-    {
-        // A reflection through the plane of the root's right axis: on the body (the root's own xform) it is a mirror
-        // of its local x, and the weapon and gear move to the other hand with it.
-        const Fmatrix& base = root->GetRenderData().xform;
-        Fvector n = base.i;
-        n.normalize_safe();
-        const float plane = base.c.dotproduct(n);
-        Fmatrix mirrored = m;
-        mirrored.i.mad(n, -2.f * mirrored.i.dotproduct(n));
-        mirrored.j.mad(n, -2.f * mirrored.j.dotproduct(n));
-        mirrored.k.mad(n, -2.f * mirrored.k.dotproduct(n));
-        mirrored.c.mad(n, -2.f * (mirrored.c.dotproduct(n) - plane));
-        dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, mirrored);
-        return;
-    }
-    dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, m);
-}
-void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
+void CRender::add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");
     if (T->suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
-    if (!Wallmarks)
-        return;
-    Wallmarks->AddStaticWallmark(T, verts, P, &*S, s);
+    da_decals_add(S, *T, verts, P, s);
 }
 
 void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
@@ -1128,33 +1085,18 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
 void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
     dxUIShader* pShader = (dxUIShader*)&*S;
-    add_StaticWallmark(pShader->hShader, P, s, T, V);
+    add_StaticWallmark(pShader->Get(), P, s, T, V);
 }
 
-void CRender::clear_static_wallmarks()
-{
-    if (Wallmarks)
-        Wallmarks->clear();
-}
-void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
-{
-    if (Wallmarks)
-        Wallmarks->AddSkeletonWallmark(wm);
-}
-void CRender::add_SkeletonWallmark(
-    const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start, const Fvector& dir, float size)
-{
-    if (!Wallmarks)
-        return;
-    Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size);
-}
+void CRender::clear_static_wallmarks() { da_decals_clear(); }
+void CRender::remove_static_wallmarks(const Fbox& changed) { da_decals_remove(changed); }
+
 void CRender::add_SkeletonWallmark(
     const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start, const Fvector& dir, float size)
 {
-    dxWallMarkArray* pWMA = (dxWallMarkArray*)pArray;
-    ref_shader* pShader = pWMA->dxGenerateWallmark();
-    if (pShader)
-        add_SkeletonWallmark(xf, (CKinematics*)obj, *pShader, start, dir, size);
+    ref_shader* shader = static_cast<dxWallMarkArray*>(pArray)->dxGenerateWallmark();
+    if (shader && obj)
+        da_decals_add(*shader, *static_cast<CKinematics*>(obj), *xf, start, dir, size);
 }
 
 void CRender::rmNear(CBackend& cmd_list)

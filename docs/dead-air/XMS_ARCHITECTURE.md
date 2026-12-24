@@ -8,8 +8,8 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 
 | Phase | State | Where in code |
 |---|---|---|
-| P0 registry/order/mounting/ledger | implemented | `src/xrCore/XMS/xms_core.{h,cpp}`, hooks in `LocatorAPI.cpp` (`xms_register`, redirect in `r_open_impl`, remount in `rescan_path`, initialization in `_initialize`) |
-| P1 LTX merge + `.ltxp` | implemented | merge in `Xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `x_ray.cpp::InitSettings` after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `tools/qa/ltx/Run-LtxQa.ps1` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
+| P0 registry/order/mounting/ledger | implemented | `src/xrCore/XMS/xms_core.{h,cpp}`, hooks in `LocatorAPI.cpp` (`xms_register`, redirect in `CLocatorAPI::r_open`, remount in `rescan_path`, initialization in `_initialize`) |
+| P1 LTX merge + `.ltxp` | implemented | merge in `Xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `ComposeGameConfig` (`xrEngine/Start/GameConfig.cpp`) after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `GrizzlyTests modules` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
 | Items | implemented | `*.itemasset` anywhere in an enabled module, read by `XMS/xms_items.cpp` in the config stage after the module's characters and before its overlays: new sections (`[section] : base`), changes of sections that exist, their strings (published with the characters' `PublishGenerated`, swept by `FinishCharacters`), icons, hud and other sections through the `CInifile` XMS calls at the module's layer; recipes into `[xms_craft]`; loot, stock, scenes and lists as `#file` patches. The ability `item-assets`. QA: as above. Contract: MODDING.md, "A module's items" |
 | P1 XML `.xmlp` | implemented | `XMS/xms_xml.cpp`, hook in `XMLDocument::Load`; the patches change the document's tree (`xrCore/XML/XmlTree.h`) |
 | P1 layered string table | implemented | `StringTable.cpp` (sort by layer + `CompositionHash` in the cache signature) |
@@ -24,13 +24,13 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | P5 composite game.graph | implemented (runtime) | `src/xrGame/xms_graph_composer.cpp`: the blob is rebuilt in memory on spawn load; module levels (`gamedata/levels/<name>/level.ai`) get an auto fragment (vertex sampling on a ~32 m grid, k=4 edges, a dense cross-table), a persistent u8 id (128+), `graph_links.ltx` stitching by coordinates; byte offsets of base vertices are recomputed, base indices and the GUID stay unchanged — saves survive |
 | P6 collision | implemented | the module's `overlay.xcform` is merged into the static CDB in `CObjectSpace::Load` BEFORE the tree is built: overlay triangles go to the end; materials by name through the GMLib resolver; the tree is made at every load, nothing of it is kept on disk |
 | P6 cutting | implemented | XCF1 **v2** carries a cut-box list after the triangles: a base triangle fully inside a box is dropped BEFORE the tree is built. Indices after it shift — that is safe, because a triangle index never survives level load (verified across all ~60 consumers of `rq_result.element`) and none is written anywhere. Vertices are NOT removed (that would require remapping `TRI::verts` for every consumer). Known consequences, documented: `level.ai` nodes are coordinate-based and do not disappear with the geometry; `detect_sector` casts a ray into collision, so a cut floor breaks sector detection |
-| P6 exact cuts and AI edits | implemented | section 8.4. `levels\<level>\overlay.cut` (`XCU1`): regions that clip the base level's static collision in `CObjectSpace::Load` before the tree is built (new vertices appended after the overlays', the cache keyed by `crc ^ hash(overlays) ^ hash(cuts)`) and the level's own normal and progressive visuals in `CRender::ApplyLevelCuts` (`r2_loader.cpp`, R4, R5 and R6: buffers of their own, read again from `level.geom`); `levels\<level>\overlay.aiedit` (`XAE1`): nodes moved and closed in place in `CLevelGraph::xms_apply_ai_edits`. One reader and one clip in `src/xrCore/XMS/xms_level_edits.*` and `xms_cut_clip.*`. The abilities `level-cuts` and `ai-edits`. QA of the clip: `tools/qa/cuts/Run-CutClipQa.ps1` |
+| P6 exact cuts and AI edits | implemented | section 8.4. `levels\<level>\overlay.cut` (`XCU1`): regions that clip the base level's static collision in `CObjectSpace::Load` before the tree is built (new vertices appended after the overlays', the cache keyed by `crc ^ hash(overlays) ^ hash(cuts)`) and the level's own normal and progressive visuals in `CRender::ApplyLevelCuts` (`r2_loader.cpp`, R4, R5 and R6: buffers of their own, read again from `level.geom`); `levels\<level>\overlay.aiedit` (`XAE1`): nodes moved and closed in place in `CLevelGraph::xms_apply_ai_edits`. One reader and one clip in `src/xrCore/XMS/xms_level_edits.*` and `xms_cut_clip.*`. The abilities `level-cuts` and `ai-edits`. QA of the clip: `GrizzlyTests cuts` |
 | P6 level things | implemented | section 8.5. `levels\<level>\overlay.things` (text): sounds, particle effects, lights, environment modifiers, glows, fog volumes and sound environments a module puts beside a level's own - read by `src/xrCore/XMS/xms_level_things.*`, applied in `CLevel::Load_GameSpecific_After` (effects into the level's static particles, lights kept by the level until it unloads, sound environments merged with the level's into the sound engine's geometry), `CLevelSoundManager::Load` (static sounds), `env::Weather::LoadLevel` (modifiers), `CRender::Load3DFluid` (fog volumes) and `src/Layers/Vulkan/Render/xms_glows.*` (glows, drawn where the lens flares are). The ability `level-things` |
 | P6 terrain edits | implemented | `VOXEL_TERRAIN.md`, "A module's changes". `levels\<level>\overlay.voxels` (text): edits a module lays over the voxel terrain of a level that has one - `CVoxelTerrainEdits` in `src/xrEngine/VoxelTerrainEdits.*`, in the modules' order, before anything reads the ground. The ability `voxel-terrain` |
 | P6 AI map | implemented (experimental) | `overlay.aimap` appends NodeCompressed13 nodes to a heap copy of the array; every lookup by a place goes through one index of the grid's cells, which needs no order of the array; the cross-table clamps on OOB nodes. Limitation: packed positions must land on the level's base grid |
 | P6 level pieces | implemented | `<module>\levels\<level>\pieces\<name>\` (section 8.3): a compiled, lightmapped part of the level's picture with its own shader table, buffers and lightmap pages, hung on the level's sectors and streamed by distance; `CRender::LoadPieces` / `PiecesFrame` / `UnloadPieces` (`r2_loader.cpp`), the same in R4, R5 and R6. The ability `level-pieces` (`ProductVersion.h`). QA: `tools/qa/pieces/Run-PiecesQa.ps1` |
 | P6 visuals | implemented | `<module>\levels\<level>\overlay_visuals.ltx` lists world `.ogf` files (editor export); `CRender::LoadOverlayVisuals` (`r2_loader.cpp`) loads them physically (bypassing the VFS — otherwise last-writer-wins would kill every module's contribution but the last), detects the sector by the visual's center and push_backs into the root's `children`; the root's box grows **only** when the overlay actually exceeds it (otherwise the sector's base geometry loses fcvInside); `UnloadOverlayVisuals` detaches and frees on `level_Unload`. Section keys: `file` (required), `mode` (an extra mode gate), `sector` (a forced id). Skeletons/dynamics are rejected. For small things the alternative is a regular spawn (P4) |
-| Asset descriptions | implemented | `gamedata\textures\**\*.texasset`, `gamedata\sounds\**\*.sndasset`, `gamedata\meshes\**\*.meshasset` of every enabled module, plain Lua data read by `src/xrCore/XMS/xms_luadata.*` (the characters' reader too) into the registry of `xms_assets.*` when the modules are mounted (`* [assets] ...`). Applied by `CTextureDescrMngr::ApplyDescriptions` over the `.thm` files, `CSoundRender_Source::LoadWave` over the `.ogg` comment, and the model's first load: surfaces in `dxRender_Visual::Load`, bones and user data in `CKinematics::Load`, the model's own motions in `CKinematicsAnimated::describe_motions`. The version rule of every asset reader (`UpgradeLuaData`; the PDA's `upgrade` in `xms_pda_layout.script`). The ability `asset-descriptions`. Contract: MODDING.md, "A module's models, textures and sounds". QA of the reader: `tools/qa/luadata/Run-LuaDataQa.ps1` |
+| Asset descriptions | implemented | `gamedata\textures\**\*.texasset`, `gamedata\sounds\**\*.sndasset`, `gamedata\meshes\**\*.meshasset` of every enabled module, plain Lua data read by `src/xrCore/XMS/xms_luadata.*` (the characters' reader too) into the registry of `xms_assets.*` when the modules are mounted (`* [assets] ...`). Applied by `CTextureDescrMngr::ApplyDescriptions` over the `.thm` files, `CSoundRender_Source::LoadWave` over the `.ogg` comment, and the model's first load: surfaces in `dxRender_Visual::Load`, bones and user data in `CKinematics::Load`, the model's own motions in `CKinematicsAnimated::describe_motions`. The version rule of every asset reader (`UpgradeLuaData`; the PDA's `upgrade` in `xms_pda_layout.script`). The ability `asset-descriptions`. Contract: MODDING.md, "A module's models, textures and sounds". QA of the reader: `GrizzlyTests luadata` |
 
 Runtime implementation notes:
 - Modules live in `<game root>\modules\<id>\` — their OWN folder, not `mods\`. `mods\` is the JSGME folder (the same as `MODS`, case-insensitively): JSGME shows every subfolder there as a mod of its own and "activation" copies it over the game — exactly the merge the module exists to avoid, plus the content applies twice. `mods\` keeps being read (what is already installed must not break), but every module found there logs a warning, and a `mod.ltx` in the game root (the trace of an already performed JSGME install) is reported separately.
@@ -308,7 +308,7 @@ madmer_wpn_gold = 0, 1
 #file                            ; back to the system config
 ```
 
-The injection point is after `InitSettings` (`src/xrEngine/x_ray.cpp`), once the game's own overlays
+The injection point is in `ComposeGameConfig` (`src/xrEngine/Start/GameConfig.cpp`), once the game's own overlays
 (`dead_air_x64_ai.ltx`, `dead_air_x64_pda3d_items.ltx`, `dead_air_x64_animations.ltx`) are in, before
 the first reader. `pSettings` stays `const` for the game; the patch pass works at composition time.
 Per module, in the load order: its characters, its items (`*.itemasset`), its traders, loot tables and recipes
@@ -487,9 +487,9 @@ applying module that declares one (the others are conflicts). `CUIPdaWnd::Init` 
 `xms_pda_layout.normalize` (pure Lua, shared with the authoring tool) turns it into a flat item
 list - and `CUIPdaLayout` builds a window per item under `UIMainPdaFrame`, so the 3D
 PDA's screen UV and the stock sections keep working unchanged. The map slot is a
-second `CUIMapWnd` (`InitFromXml` from a generated description); map windows are kept
-in a list, so a map location that goes away leaves the hint of each
-(`MapLocationRelcaseAll`). Run-time vars ride the save as the engine blob `0x584DFF03`.
+second `CUIMapWnd` (`InitFromXml` from a generated description); every map window has
+windows of its own for the map locations (`MapSpotsView`) and knows a location by its name
+(`MapLocationId`), which finds nothing once the location is gone. Run-time vars ride the save as the engine blob `0x584DFF03`.
 Nothing is composed or written: without a layout the PDA is the stock one. The contract
 is MODDING.md "PDA layouts".
 
@@ -630,8 +630,8 @@ material - as the texture before the `@piece` is (`TextureDescrManager`): a terr
 keeps what the terrain's texture has.
 
 **Attach and detach** happen at the frame's safe point, the top of `CRender::Calculate`, before any
-view walks the sector roots: the root joins its sector root's children, and the root's box grows only
-when the piece sticks out of it (as `AttachOverlayVisual`). The systems that keep the visual tree are
+view walks the sectors: the root joins its sector root's children, and the views' static scene takes
+the trees in anew (VULKAN_RENDERER.md section 18). The other systems that keep the visual tree are
 told the way `da_veg_apply_switch` tells them: the GPU-driven trees' registry and the ray tracing
 scene let go before the change and gather the tree again after; the lamps' cached static shadow
 slices are dropped (they hold what they drew, and a piece's trees by pointer); when the camera can see
@@ -642,15 +642,16 @@ trees draw as models.
 
 **Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera is
 nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that, after
-5 seconds attached at least. The files are read, checked and the device buffers made on a task, one
-piece at a time; the shaders, textures and visuals are made at the safe point, and the pieces that
+5 seconds attached at least. The files are read, checked and the device buffers made by the loaders
+(ASSETS.md), the nearest piece first; its textures come over them too, and a visual is drawn once its
+textures are there; the shaders and visuals are made at the safe point, and the pieces that
 were read are made together - when no other is waiting to be read, when eight wait, or after thirty
 frames - because every change of the tree makes the trees' registry, the ray tracing scene and the
 lamps' caches again: a far plane that moved is a few such changes, not one a frame. `stream = false` and the
 console's `r__pieces_stream 0` load the pieces with the level (inside `level_Load`, after the
 vegetation's census, before the GPU registry and the clusters) and keep them; the streamed ones the
 camera can reach when the level starts are loaded in its first frame, all at once, so the level never
-starts with a hole. `level_Unload` waits for a task in flight and frees every piece before the level's
+starts with a hole. `level_Unload` lets go of what is still asked for and frees every piece before the level's
 own tables. A level without pieces pays one pointer test a frame.
 
 The log: `* [pieces] <level>: N piece(s) found, M streamed`; `* [pieces] <module>/<piece>: attached,
@@ -687,7 +688,7 @@ overlay.aiedit  "XAE1"  u32 version (1)  u32 count
 ```
 
 **The clip** (`xms_cut_clip.cpp`, `XMS::Cut::ClipTriangle`) is normative; the authoring tool's
-preview implements the same steps, in single precision, and `tools/qa/cuts/Run-CutClipQa.ps1`
+preview implements the same steps, in single precision, and `GrizzlyTests cuts` (`src/tests/cuts_tests.cpp`)
 holds four cases both sides share:
 
 1. A vertex's local coordinates: with `d = p - centre`, `x' = d.x cos(yaw) - d.z sin(yaw)`,
@@ -822,8 +823,8 @@ it at the next load.
    `[ns, id, version, spawn_range, content_hash]`. **`.scop` is not touched at all**: the project
    runs a frozen contract (`SAVE_COMPATIBILITY.md`) under which `.scop` fields and order are
    immutable and all new state lives exclusively in `.scov`. Technically an extra top-level chunk in
-   `.scop` would be safe (every `find_chunk` implementation jumps over foreign chunks via
-   `advance(size)` — `FS_impl.h:65,102,186,257`), but the contract outweighs the technical
+   `.scop` would be safe (`IReader::find_chunk`, `FS.cpp`, jumps over foreign chunks by their
+   size), but the contract outweighs the technical
    possibility: the single extension channel is `.scov`.
 2. **The spawn GUID check is rewritten.** Today `header().guid()` is compared with the stored one and
    any spawn change = "DELETE SAVED GAME" (`alife_spawn_registry.cpp:132`). It becomes: verify the
@@ -963,8 +964,8 @@ order is the same as always in this project: **IDA on x86 → CoC ↔ DA 1.0 dif
 Three verification levels, cheapest to most expensive:
 
 1. **Static, by code.** Read the real implementation instead of remembering it. An example from this
-   very task: all four variants of `IReaderBase::find_chunk` (`FS_impl.h:65,102,186,257`) scan
-   `{u32 type, u32 size}` headers and jump over a foreign chunk via `advance(size)` — so an unknown
+   very task: `IReader::find_chunk` (`FS.cpp`) scans
+   `{u32 type, u32 size}` headers and jumps over a foreign chunk by its size — so an unknown
    top-level chunk is technically safe. Yet `SAVE_COMPATIBILITY.md` still forbids touching `.scop`,
    and that settles the question without a single game launch.
 2. **Comparison with the original binary through IDA** — when there is no source for the behavior

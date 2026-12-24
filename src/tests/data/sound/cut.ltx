@@ -1,0 +1,12 @@
+; A sound that is stopped at once, and what a sound begins with halfway: neither clicks.
+[scene]
+seconds = 2
+[sound]
+file  = tone_long
+from  = 2.3
+start = 0.2
+stop  = 1
+[expect]
+level.plays = 0.3, 0.95, front left, -25, -24
+level.over  = 1.1, 2.0, all, -120, -90
+step        = 0.1, 1.9, all, 0, 0.02

@@ -1705,8 +1705,6 @@ HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
     q->m_desc = desc;
     switch (desc.Query)
     {
-    case gvk::QUERY_OCCLUSION:
-    case gvk::QUERY_OCCLUSION_PREDICATE:
     case gvk::QUERY_TIMESTAMP:
     case gvk::QUERY_EVENT:
     case gvk::QUERY_TIMESTAMP_DISJOINT:
@@ -1724,11 +1722,9 @@ UINT Query::GetDataSize()
 {
     switch (m_desc.Query)
     {
-    case gvk::QUERY_OCCLUSION:
     case gvk::QUERY_TIMESTAMP: return sizeof(UINT64);
     case gvk::QUERY_TIMESTAMP_DISJOINT: return sizeof(gvk::QueryDataTimestampDisjoint);
     case gvk::QUERY_EVENT:
-    case gvk::QUERY_OCCLUSION_PREDICATE:
     case gvk::QUERY_SO_OVERFLOW_PREDICATE:
     case gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM0:
     case gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM1:

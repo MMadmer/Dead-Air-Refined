@@ -6,28 +6,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "game_object_space.h"
 
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
-
-CProjector::CProjector()
-{
-    light_render = GEnv.Render->light_create();
-    light_render->set_type(IRender_Light::SPOT);
-    light_render->set_shadow(true);
-    glow_render = GEnv.Render->glow_create();
-    lanim = nullptr;
-    bone_x.id = BI_NONE;
-    bone_y.id = BI_NONE;
-}
-
-CProjector::~CProjector()
-{
-    light_render.destroy();
-    glow_render.destroy();
-}
-
-void CProjector::Load(LPCSTR section) { inherited::Load(section); }
 void CProjector::Aim()
 {
     float delta_yaw = angle_difference(_start.yaw, _current.yaw);
@@ -51,28 +29,29 @@ bool CProjector::net_Spawn(CSE_Abstract* DC)
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     CInifile* pUserData = K->LL_UserData();
     R_ASSERT3(pUserData, "Empty Projector user data!", slight->get_visual());
-    lanim = LALib.FindItem(pUserData->r_string("projector_definition", "color_animator"));
-    guid_bone = K->LL_BoneID(pUserData->r_string("projector_definition", "guide_bone"));
-    VERIFY(guid_bone != BI_NONE);
+    IRender_Light& light = m_light.create(IRender_Light::SPOT);
+    m_light.main.bone = K->LL_BoneID(pUserData->r_string("projector_definition", "guide_bone"));
+    m_light.set_bulb();
+    m_light.follow(*this, true);
+    VERIFY(m_light.main.bone != BI_NONE);
     bone_x.id = K->LL_BoneID(pUserData->r_string("projector_definition", "rotation_bone_x"));
     VERIFY(bone_x.id != BI_NONE);
     bone_y.id = K->LL_BoneID(pUserData->r_string("projector_definition", "rotation_bone_y"));
     VERIFY(bone_y.id != BI_NONE);
-    Fcolor clr = pUserData->r_fcolor("projector_definition", "color");
-    fBrightness = clr.intensity();
-    light_render->set_color(clr);
-    light_render->set_range(pUserData->r_float("projector_definition", "range"));
-    light_render->set_cone(deg2rad(pUserData->r_float("projector_definition", "spot_angle")));
-    light_render->set_texture(pUserData->r_string("projector_definition", "spot_texture"));
-
-    glow_render->set_texture(pUserData->r_string("projector_definition", "glow_texture"));
-    glow_render->set_color(clr);
-    glow_render->set_radius(pUserData->r_float("projector_definition", "glow_radius"));
+    const Fcolor color = pUserData->r_fcolor("projector_definition", "color");
+    if (const CLAItem* track = LALib.FindItem(pUserData->r_string("projector_definition", "color_animator")))
+        m_light.set_color(track, color.intensity());
+    else
+        m_light.set_color(color);
+    light.set_shadow(true);
+    light.set_range(pUserData->r_float("projector_definition", "range"));
+    light.set_cone(deg2rad(pUserData->r_float("projector_definition", "spot_angle")));
+    light.set_texture(pUserData->r_string("projector_definition", "spot_texture"));
 
     setVisible(TRUE);
     setEnabled(TRUE);
 
-    TurnOn();
+    m_light.set(true);
 
     //////////////////////////////////////////////////////////////////////////
     Direction().getHP(_current.yaw, _current.pitch);
@@ -85,64 +64,9 @@ bool CProjector::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CProjector::shedule_Update(u32 dt) { inherited::shedule_Update(dt); }
-void CProjector::TurnOn()
-{
-    if (light_render->get_active())
-        return;
-
-    light_render->set_active(true);
-    glow_render->set_active(true);
-
-    IKinematics* visual = smart_cast<IKinematics*>(Visual());
-
-    visual->LL_SetBoneVisible(guid_bone, TRUE, TRUE);
-    visual->CalculateBones_Invalidate();
-    visual->CalculateBones(TRUE);
-}
-
-void CProjector::TurnOff()
-{
-    if (!light_render->get_active())
-        return;
-
-    light_render->set_active(false);
-    glow_render->set_active(false);
-
-    smart_cast<IKinematics*>(Visual())->LL_SetBoneVisible(guid_bone, FALSE, TRUE);
-}
-
 void CProjector::UpdateCL()
 {
     inherited::UpdateCL();
-
-    // update light source
-    if (light_render->get_active())
-    {
-        // calc color animator
-        if (lanim)
-        {
-            int frame;
-            // возвращает в формате BGR
-            u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame);
-
-            Fcolor fclr;
-            fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
-            fclr.mul_rgb(fBrightness / 255.f);
-            light_render->set_color(fclr);
-            glow_render->set_color(fclr);
-        }
-
-        CBoneInstance& BI = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(guid_bone);
-        Fmatrix M;
-
-        M.mul(XFORM(), BI.mTransform);
-
-        light_render->set_rotation(M.k, M.i);
-        light_render->set_position(M.c);
-        glow_render->set_position(M.c);
-        glow_render->set_direction(M.k);
-    }
 
     // Update searchlight
     angle_lerp(_current.yaw, _target.yaw, bone_x.velocity, Device.fTimeDelta);
@@ -165,7 +89,7 @@ bool CProjector::bfAssignWatch(CScriptEntityAction* tpEntityAction)
     float delta_pitch = angle_difference(_current.pitch, _target.pitch);
 
     bone_x.velocity = l_tWatchAction.vel_bone_x;
-    float time = delta_yaw / bone_x.velocity;
+    const float time = fis_zero(bone_x.velocity) ? 0.f : delta_yaw / bone_x.velocity;
     bone_y.velocity = (fis_zero(time, EPS_L) ? l_tWatchAction.vel_bone_y : delta_pitch / time);
 
     return false == (l_tWatchAction.m_bCompleted = ((delta_yaw < EPS_L) && (delta_pitch < EPS_L)));
@@ -179,9 +103,9 @@ bool CProjector::bfAssignObject(CScriptEntityAction* tpEntityAction)
     CScriptObjectAction& l_tObjectAction = tpEntityAction->m_tObjectAction;
 
     if (l_tObjectAction.m_tGoalType == MonsterSpace::eObjectActionTurnOn)
-        TurnOn();
+        m_light.set(true);
     else if (l_tObjectAction.m_tGoalType == MonsterSpace::eObjectActionTurnOff)
-        TurnOff();
+        m_light.set(false);
 
     return (true);
 }

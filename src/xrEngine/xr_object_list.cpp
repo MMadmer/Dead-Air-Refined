@@ -163,7 +163,10 @@ void CObjectList::SingleUpdate(IGameObject* O)
     stats.Updated++;
     O->SetUpdateFrame(Device.dwFrame);
 
-    O->UpdateCL();
+    {
+        const Prof::Zone zone(typeid(*O));
+        O->UpdateCL();
+    }
 
     VERIFY3(O->GetDbgUpdateFrame() == Device.dwFrame, "Broken sequence of calls to 'UpdateCL'", O->cName().c_str());
     if (O->H_Parent() && (O->H_Parent()->getDestroy() || O->H_Root()->getDestroy()))

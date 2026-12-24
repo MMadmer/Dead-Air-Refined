@@ -4,6 +4,7 @@
 #include "xrCore/buffer_vector.h"
 
 #include "ResourceManager.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 
 namespace xray::render
 {
@@ -40,26 +41,7 @@ void CResourceManager::reset_end()
     RImplementation.CreateQuadIB();
 
     // remark geom's which point to dynamic VB/IB
-    {
-        for (u32 _it = 0; _it < v_geoms.size(); _it++)
-        {
-            SGeometry* geom = v_geoms[_it];
-            if (geom->vb == RImplementation.Vertex.old_pVB)
-                geom->vb = RImplementation.Vertex.Buffer();
-
-            // Here we may recover the buffer using one of
-            // RCache's index buffers.
-            // Do not remove else.
-            if (geom->ib == RImplementation.Index.old_pIB)
-            {
-                geom->ib = RImplementation.Index.Buffer();
-            }
-            else if (geom->ib == RImplementation.old_QuadIB)
-            {
-                geom->ib = RImplementation.QuadIB;
-            }
-        }
-    }
+    RemarkGeoms();
 
     // create RTs in the same order as them was first created
     {
@@ -93,7 +75,7 @@ void mdump(C c)
 
 CResourceManager::~CResourceManager()
 {
-    ShutdownTextureUploadPool();
+    da_texload_game_end();
     texture_residency::clear();
     DestroyNecessaryTextures();
     Dump(false);

@@ -44,7 +44,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         // texture adjustment matrix
         // float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
         float fRange = 1;
-        float fBias = -0.0001f;
+        // 0.3 m of the map's kilometre: what lies on the ground does not keep it dry.
+        float fBias = -0.0003f;
         float smapsize = float(RImplementation.o.rain_smapsize);
         float fTexelOffs = (.5f / smapsize);
         float view_dimX = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;
@@ -100,7 +101,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         RImplementation.Vertex.Unlock(3, g_combine_2UV->vb_stride);
         RCache.set_Geometry(g_combine_2UV);
 
-        // The models that wet themselves (k_model_wet_stencil) are left out while they do.
+        // The models that wet themselves (k_stencil_model) are left out while they do.
         const u32 mask = da_wet_detail() ? 0x03 : 0x01;
 
         //	Use for intermediate results

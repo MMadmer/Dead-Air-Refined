@@ -421,10 +421,9 @@ bool record_room(const Population& P, u32 i);
 // The season tables of the species row (CPU side): its leaves are on, it blooms, fruits or carries catkins.
 bool leafy(u32 species);
 bool blooming(u32 species);
-// A cascade's box (render_phase_sun.cpp), the rain map's reach.
+// A cascade's box (render_phase_sun.cpp).
 float cascade_size(u32 c);
 float cascade_texel(u32 c);
-float rain_reach();
 // The culling grid over the instances.
 void build_grid(Population& P);
 // The tables are refilled at the next frame.

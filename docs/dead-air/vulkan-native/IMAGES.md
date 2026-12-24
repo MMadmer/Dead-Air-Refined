@@ -1,6 +1,6 @@
 # Image library of the Vulkan renderer (xrVulkanImage)
 
-Card I1 of `PLAN.md`. The library replaced what the Vulkan renderer used of DirectXTex and WIC. It lives in
+The library replaced what the Vulkan renderer used of DirectXTex and WIC. It lives in
 `src/Layers/Vulkan/Image/` (namespace `gvk::image`, one header `gvk_image.h`), has no Direct3D, DXGI, WIC or
 DirectXTex dependency, and links two vendored single-header encoders from `Externals/stb`. Formats are the
 DXGI numeric values, so a `Format` converts to a `DXGI_FORMAT` by a cast.
@@ -91,7 +91,7 @@ All functions return `Result` (`Status`, message) or `bool`; no exceptions leave
 
 ## 5. The check against DirectXTex (2026-12-09)
 
-The library was proved against DirectXTex by a stand-alone program, `tools/vulkan_native/image_check`, which linked
+The library was proved against DirectXTex by a stand-alone program, `image_check`, which linked
 the library and compiled the DirectXTex sources of `Externals` as its reference; both were removed with the DirectX
 renderers in 1.7.0 and are in the history of the repository. It compared, for every DDS file given and for a made
 corpus (every format the writer produces under the old, legacy-only and DX10 styles, hand-built legacy headers,

@@ -60,7 +60,6 @@ CSE_ALifeInventoryItem::CSE_ALifeInventoryItem(LPCSTR caSection) : m_self(nullpt
 
     m_freeze_time = Device.dwTimeGlobal;
 
-    m_relevent_random.seed(u32(CPU::QPC() & u32(-1)));
     freezed = false;
 }
 
@@ -114,7 +113,7 @@ BOOL CSE_ALifeInventoryItem::Net_Relevant()
         return TRUE;
     }
 
-    if (m_relevent_random.randI(random_limit))
+    if (Random.randI(random_limit))
         return FALSE;
 
     return TRUE;
@@ -484,7 +483,7 @@ void CSE_ALifeItemWeapon::UPDATE_Write(NET_Packet& tNetPacket)
 void CSE_ALifeItemWeapon::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     // Bound optional weapon fields to this object's state chunk so legacy stashes can omit the tail safely.
-    const bool has_packet_bounds = !tNetPacket.inistream && size >= sizeof(u16);
+    const bool has_packet_bounds = size >= sizeof(u16);
     const u32 state_start = tNetPacket.r_tell();
     const u32 state_size = has_packet_bounds ? _min(u32(size - sizeof(u16)), tNetPacket.r_elapsed()) : 0;
     const u32 state_end = state_start + state_size;
@@ -548,16 +547,6 @@ void CSE_ALifeItemWeapon::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_u8(ammo_type);
     tNetPacket.w_u8(a_elapsed_grenades.pack_to_byte());
     tNetPacket.w_u32(m_condition_type & ~weaponSidecarConditionSaveMask);
-}
-
-void CSE_ALifeItemWeapon::OnEvent(NET_Packet& P, u16 type)
-{
-    inherited::OnEvent(P, type);
-    if (type == GE_WPN_STATE_CHANGE)
-    {
-        P.r_u8(wpn_state);
-        P.r_advance(3); // the client's sub state, the type of ammunition and the rounds left
-    }
 }
 
 u8 CSE_ALifeItemWeapon::get_slot() { return ((u8)pSettings->r_u8(s_name, "slot")); }

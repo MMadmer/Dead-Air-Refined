@@ -28,7 +28,7 @@ class CParticlesObject : public CPS_Instance
     bool m_bLooped; //флаг, что система зациклена
     bool m_bStopping; //вызвана функция Stop()
 
-    void Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id, BOOL bAutoRemove);
+    void Init(LPCSTR p_name, BOOL bAutoRemove);
     void Move(const Fmatrix& m, const Fvector& vel, bool local);
     void UpdateSpatial();
 
@@ -39,7 +39,7 @@ protected:
 public:
     CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load);
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
 
     Fvector& Position() const;
     Fvector spatial_sector_point() override;

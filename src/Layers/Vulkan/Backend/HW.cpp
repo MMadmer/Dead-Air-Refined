@@ -126,6 +126,13 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             else
                 std::destroy_at(static_cast<Hitches::Wait*>(place));
         };
+        info.zones.begin = [](const char* name) {
+            const bool on = Prof::recording();
+            if (on)
+                Prof::write(name);
+            return on;
+        };
+        info.zones.end = [] { Prof::write(nullptr); };
         info.disabledFeatures = xrRender_vulkan_disabled_features();
         info.recordingThread = !strstr(Core.Params, "-vk_no_rthread");
         // DLSS through Streamline: its extensions and features go into the device, then it gets the device.
@@ -484,21 +491,10 @@ DeviceState CHW::GetDeviceState()
         // the reasons, and the interesting ones (a hung or faulting GPU, an internal driver error,
         // running out of video memory) are indistinguishable without this.
         const HRESULT reason = pDevice ? pDevice->GetDeviceRemovedReason() : E_FAIL;
-        pcstr description;
-        switch (reason)
-        {
-        case gvk::ERR_DEVICE_HUNG: description = "the GPU stopped responding to commands"; break;
-        case gvk::ERR_DEVICE_RESET: description = "the GPU was reset"; break;
-        case gvk::ERR_DRIVER_INTERNAL_ERROR: description = "an internal graphics driver error"; break;
-        case gvk::ERR_INVALID_CALL: description = "an invalid rendering command"; break;
-        case E_OUTOFMEMORY: description = "the graphics driver ran out of memory"; break;
-        case gvk::ERR_DEVICE_REMOVED: description = "the device was removed"; break;
-        default: description = "an unknown reason"; break;
-        }
         FATAL_F("Rendering device lost: %s (reason 0x%08X).\n"
                 "This also happens when the graphics driver is updated or the GPU is removed.\n"
                 "Please, restart the game.",
-            description, u32(reason));
+            xrDebug::ErrorToString(reason), u32(reason));
         return DeviceState::Lost;
     }
 

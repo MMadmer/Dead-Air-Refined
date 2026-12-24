@@ -214,7 +214,7 @@ void CAI_Bloodsucker::Load(LPCSTR section)
     m_vampire_gain_health = pSettings->read_if_exists<float>(section, "Vampire_GainHealth", 0.5f);
     m_vampire_distance = pSettings->read_if_exists<float>(section, "Vampire_Distance", 1.0f);
     m_sufficient_hits_before_vampire = pSettings->read_if_exists<u32>(section, "Vampire_Sufficient_Hits", 5);
-    m_sufficient_hits_before_vampire_random = -1 + (rand() % 3);
+    m_sufficient_hits_before_vampire_random = Random.randI(-1, 2);
 
     invisible_particle_name = pSettings->r_string(section, "Particle_Invisible");
 
@@ -646,7 +646,7 @@ void CAI_Bloodsucker::move_actor_cam(float angle)
 void CAI_Bloodsucker::HitEntity(
     const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
 {
-    bool is_critical = rand() / (float)RAND_MAX <= m_critical_hit_chance;
+    bool is_critical = Random.randF() < m_critical_hit_chance;
 
     if (is_critical)
     {
@@ -688,12 +688,10 @@ void CAI_Bloodsucker::manual_deactivate()
     setVisible(TRUE);
 }
 
-void CAI_Bloodsucker::renderable_Render(u32 context_id, IRenderable* root)
+void CAI_Bloodsucker::renderable_Parts(SceneParts& parts)
 {
     if (m_visibility_state != no_visibility)
-    {
-        inherited::renderable_Render(context_id, root);
-    }
+        inherited::renderable_Parts(parts);
 }
 
 bool CAI_Bloodsucker::done_enough_hits_before_vampire()

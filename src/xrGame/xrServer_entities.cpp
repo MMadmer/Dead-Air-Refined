@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "xrServer.h"
-#include "xrMessages.h"
+#include "game_event.h"
 #include "xrServer_Objects.h"
 #include "game_sv_base.h"
 
@@ -10,7 +10,7 @@ CSE_Abstract* xrServer::Process_spawn(NET_Packet& P, CSE_Abstract* existing)
     if (!E)
     {
         string64 s_name;
-        P.r_stringZ_s(s_name);
+        P.r_stringZ(s_name);
         E = entity_Create(s_name);
         R_ASSERT3(E, "Can't create entity.", s_name);
         E->Spawn_Read(P);
@@ -59,25 +59,18 @@ CSE_Abstract* xrServer::Process_spawn(NET_Packet& P, CSE_Abstract* existing)
         E->Spawn_Write(packet, TRUE);
         if (E->s_flags.is(M_SPAWN_UPDATE))
             E->UPDATE_Write(packet);
-        Send(packet);
+        Tell(packet);
     }
     return E;
 }
 
-void xrServer::Perform_reject(CSE_Abstract* what, CSE_Abstract* from, int delta)
+void xrServer::Perform_reject(CSE_Abstract* what, CSE_Abstract* from)
 {
     R_ASSERT(what && from);
     R_ASSERT(what->ID_Parent == from->ID);
 
-    NET_Packet P;
-    P.w_begin(M_EVENT);
-    P.w_u32(Device.dwTimeGlobal - delta);
-    P.w_u16(GE_OWNERSHIP_REJECT);
-    P.w_u16(from->ID);
-    P.w_u16(what->ID);
-    P.w_u8(1);
-
-    Process_event_reject(P, from->ID, what->ID);
+    if (Reject(from->ID, what->ID))
+        Tell(GameEvent{ GE_OWNERSHIP_REJECT, from->ID, GameEvent::Release{ what->ID, true } });
 }
 
 void xrServer::Perform_destroy(CSE_Abstract* object)
@@ -94,19 +87,13 @@ void xrServer::Perform_destroy(CSE_Abstract* object)
             object->children.pop_back();
             continue;
         }
-        Perform_reject(child, object, 2 * NET_Latency);
+        Perform_reject(child, object);
         Perform_destroy(child);
     }
 
     const u16 object_id = object->ID;
     entity_Destroy(object);
-
-    NET_Packet P;
-    P.w_begin(M_EVENT);
-    P.w_u32(Device.dwTimeGlobal - 2 * NET_Latency);
-    P.w_u16(GE_DESTROY);
-    P.w_u16(object_id);
-    Send(P);
+    Tell(GameEvent{ GE_DESTROY, object_id });
 }
 
 void xrServer::SLS_Default()

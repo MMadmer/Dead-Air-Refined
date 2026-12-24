@@ -13,6 +13,7 @@
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_media.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
@@ -233,8 +234,8 @@ class cl_times : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        float t = Device.fTimeGlobal;
-        cmd_list.set_c(C, t, t * 10, t / 10, _sin(t));
+        const auto& waves = Device.clock.waves;
+        cmd_list.set_c(C, waves[0], waves[1], waves[2], waves[3]);
     }
 };
 static cl_times binder_times;
@@ -538,6 +539,17 @@ static class cl_da_hud_light2 : public R_constant_setup
     }
 } binder_da_hud_light2;
 
+// The scene's depth buffer to view depth (da_depth.h): 1 / z = (1 - depth) * x + y. The rasterized matrix itself is
+// inverted, and the far term is taken apart from the near one, where its bits are.
+static class cl_da_depth_project : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const Fmatrix& project = Device.mProject;
+        cmd_list.set_c(C, -1.f / project._43, (1.f - project._33) / project._43, 0.f, 0.f);
+    }
+} binder_da_depth_project;
+
 static class cl_da_cloud_debug : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__clouds_debug), 0.f, 0.f, 0.f); }
@@ -673,9 +685,9 @@ static class cl_da_cloud_params2 : public R_constant_setup
     }
 } binder_da_cloud_params2;
 
-// Wind motors for the vegetation shaders: 8 point sources packed as two 4x4 matrices each
-// (row per motor). pos rows = (xyz, radius), par rows = (bend amp, ring radius, ring width, 0);
-// info.x = number of live motors so the shader loop is free when the world is quiet.
+// What touches the plants (r3\da_wind_motors.h): 8 rows packed as two 4x4 matrices each. pos rows = (xyz, radius or
+// a trace's length), par rows = (amplitude, the trace's direction x, a width or the direction's z, kind);
+// info.x = the number of live rows, so the shader loop is free when nobody is near.
 // CConstantBuffer::set(Fmatrix) transposes on write (the cbuffers are column-major, for mul(v, M)): rows packed by
 // hand are transposed before it, or the shader's da_wm_pos0[i] reads a column - one coordinate of four sources.
 static void set_rows(CBackend& cmd_list, R_constant* C, const Fmatrix& rows)
@@ -735,6 +747,21 @@ static class cl_da_wm_info_prev : public R_constant_setup
             da_motion_vectors_active() || ps_r__motion_vectors ? 1.f : 0.f, 0.f, 0.f);
     }
 } binder_da_wm_info_prev;
+
+// Where the plants' volumes of the local wind stand (da_wind_local.h).
+static class cl_da_wind_local : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_local_place(false)); }
+} binder_da_wind_local;
+static class cl_da_wind_local_prev : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_local_place(true)); }
+} binder_da_wind_local_prev;
+// Where the volume of the moved air stands (da_wind_air.h).
+static class cl_da_wind_air : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_air_place()); }
+} binder_da_wind_air;
 
 // Water impact spots for the puddle shader - same packing and the same PRE-transpose
 // requirement as the wind motors above.
@@ -832,7 +859,7 @@ static class cl_da_water_wave1 : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wave[1]); }
 } binder_da_water_wave1;
 
-// The baked water field (DESIGN2.md section 1). map carries the XZ mapping a shader needs to
+// The baked water field. map carries the XZ mapping a shader needs to
 // address it - uv = (wp.xz - map.xy) * map.zw - and map2 the scale and the "this level has a
 // field at all" flag. An invalid field publishes zeros rather than the sentinel corners of an
 // invalidated box, so a shader that forgets to test map2.w reads the origin and not 1e30.
@@ -1167,6 +1194,9 @@ static class cl_da_rt : public R_constant_setup
 // Standart constant-binding
 void CBlender_Compile::SetMapping()
 {
+    // The depth buffer as the G-buffer left it, for every pass that reads it (da_depth.h).
+    r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
+
     // misc
     r_Constant("m_hud_params", &binder_hud_params); //--#SM+#--
     r_Constant("m_script_params", &binder_script_params); //--#SM+#--
@@ -1251,6 +1281,7 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_cloud_debug", &binder_da_cloud_debug);
     r_Constant("da_hud_light", &binder_da_hud_light);
     r_Constant("da_hud_light2", &binder_da_hud_light2);
+    r_Constant("da_depth_project", &binder_da_depth_project);
     r_Constant("da_wm_pos0", &binder_da_wm_pos0);
     r_Constant("da_wm_pos1", &binder_da_wm_pos1);
     r_Constant("da_wm_par0", &binder_da_wm_par0);
@@ -1262,6 +1293,9 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_wm_par0_prev", &binder_da_wm_par0_prev);
     r_Constant("da_wm_par1_prev", &binder_da_wm_par1_prev);
     r_Constant("da_wm_info_prev", &binder_da_wm_info_prev);
+    r_Constant("da_wind_local", &binder_da_wind_local);
+    r_Constant("da_wind_local_prev", &binder_da_wind_local_prev);
+    r_Constant("da_wind_air", &binder_da_wind_air);
     r_Constant("da_rt", &binder_da_rt);
     r_Constant("da_rt_gi", &binder_da_rt_gi);
     r_Constant("da_wh_pos0", &binder_da_wh_pos0);
@@ -1339,6 +1373,28 @@ void CBlender_Compile::SetMapping()
     {
         std::pair<shared_str, R_constant_setup*> cs = RImplementation.Resources->v_constant_setup[it];
         r_Constant(cs.first.c_str(), cs.second);
+    }
+
+    // The volumes of r3\da_wind_local.h belong to every pass that bends a plant, whatever blender makes it.
+    if (ctable.get("da_wind_local") || ctable.get("da_wind_local_prev"))
+    {
+        for (pcstr volume : {"s_wind_local0", "s_wind_local1", "s_wind_local0_prev", "s_wind_local1_prev"})
+        {
+            string64 name;
+            xr_sprintf(name, "$user$%s", volume + 2);
+            r_dx11Texture(volume, name);
+        }
+        // (At the slot of the stage that samples them: the merged table keeps one slot of a sampler for all.)
+        const auto repeat = [this](const auto& stage)
+        {
+            const ref_constant S = stage ? stage->constants.get("smp_linear") : ref_constant{};
+            if (!S || !stage->constants.get("s_wind_local0"))
+                return;
+            i_Address(S->samp.index, gvk::TADDRESS_WRAP);
+            i_Filter(S->samp.index, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR);
+        };
+        repeat(dest.vs);
+        repeat(dest.cs);
     }
 }
 } // namespace xray::render

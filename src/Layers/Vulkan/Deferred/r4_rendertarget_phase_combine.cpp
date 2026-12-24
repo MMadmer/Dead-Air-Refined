@@ -702,7 +702,7 @@ void CRenderTarget::phase_combine()
         const CNightVision::SState& nv = g_night_vision.Current();
         RCache.set_c("da_nv0", nv.level, nv.look.limit, nv.look.noise, nv.look.vignette);
         RCache.set_c("da_nv1", nv.look.tint.x, nv.look.tint.y, nv.look.tint.z, nv.look.colour);
-        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u32(Device.fTimeGlobal * 24.f) % 4096),
+        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u64(Device.clock.simSeconds * 24.0) % 4096),
             float(Device.dwWidth) / float(Device.dwHeight));
         // A window over the main menu blurs the level under it (da_menu_blur.h): 7 pixels of a 1080-line
         // frame, at the frame's scale.
@@ -819,23 +819,20 @@ void CRenderTarget::phase_wallmarks()
     RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 }
 
-// The decals' share of the G-buffer: the gloss in the albedo's alpha, the normal in its own channels (the position
-// target's xy in the optimised layout) - every other channel kept by the write masks; phase_wallmarks undoes them.
-void CRenderTarget::phase_wallmarks_gbuf()
+// The gloss lies in the albedo's alpha, the normal in channels of its own (the position target's xy in the optimised
+// layout): every other channel is kept by the masks. phase_wallmarks undoes them.
+void CRenderTarget::phase_decals(CBackend& cmd_list, bool surface)
 {
-    const bool opt = RImplementation.o.gbuffer_opt;
-    u_setrt(RCache, rt_Color, opt ? rt_Position : rt_Normal, nullptr, rt_MSAADepth);
-    RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
-    RCache.set_CullMode(CULL_CCW);
+    u_setrt(cmd_list, rt_Color, surface ? (RImplementation.o.gbuffer_opt ? rt_Position : rt_Normal) : ref_rt{}, nullptr, rt_MSAADepth);
 }
 
 // After the pass is set: its blend state discards any mask set before it (CStateManager::SetBlendState).
-void CRenderTarget::phase_wallmarks_gbuf_masks()
+void CRenderTarget::phase_decals_masks(CBackend& cmd_list)
 {
     const bool opt = RImplementation.o.gbuffer_opt;
-    RCache.set_ColorWriteEnable(0, ps_r__wmark_gbuf > 1 ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_ALPHA : gvk::COLORWRITEENABLE_ALPHA);
-    RCache.set_ColorWriteEnable(1, opt ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN :
-                                          gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
+    cmd_list.set_ColorWriteEnable(0, ps_r__wmark_gbuf > 1 ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_ALPHA : gvk::COLORWRITEENABLE_ALPHA);
+    cmd_list.set_ColorWriteEnable(1, opt ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN :
+                                           gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 }
 
 void CRenderTarget::phase_combine_volumetric()

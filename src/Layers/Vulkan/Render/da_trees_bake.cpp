@@ -975,8 +975,8 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
         cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
         // (No wind motor bends a baked tree.)
-        cmd.set_c("da_wm_info", 0.f, 0.f, 0.f, 0.f);
-        cmd.set_c("da_wm_info_prev", 0.f, 0.f, 0.f, 0.f);
+        for (pcstr name : {"da_wm_info", "da_wm_info_prev", "da_wind_local", "da_wind_local_prev"})
+            cmd.set_c(name, 0.f, 0.f, 0.f, 0.f);
         cmd.SRVSManager.SetVSResource(2, g_sh.inst_b.srv);
         cmd.SRVSManager.SetVSResource(4, g_sh.tables_b.srv);
         cmd.SRVSManager.SetPSResource(4, g_sh.tables_b.srv);
@@ -2041,12 +2041,7 @@ void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
     FS.update_path(png, "$screenshots$", file);
     VerifyPath(dds);
     const auto save = [](pcstr path, const std::vector<u8>& bytes) {
-        IWriter* writer = FS.w_open(path);
-        if (!writer)
-            return false;
-        writer->w(bytes.data(), bytes.size());
-        FS.w_close(writer);
-        return true;
+        return FS.replace_file(path, bytes.data(), bytes.size(), false);
     };
 
     std::vector<img::ImageView> views;
