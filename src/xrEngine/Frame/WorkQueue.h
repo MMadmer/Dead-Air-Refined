@@ -10,8 +10,8 @@
 
 namespace xray::frame
 {
-// Work the frame asks for and a system of the Beside phase does. Any thread adds and cancels; what is added while the
-// queue runs waits for the next frame.
+// Work the frame asks for and one system does: whoever owns the queue runs it, in the phase of that system. Any thread
+// adds and cancels; what is added while the queue runs waits for the next frame.
 class WorkQueue
 {
 public:
