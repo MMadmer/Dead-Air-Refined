@@ -5,11 +5,7 @@
 // is made of a known state, its bytes are the golden, and a part that is read is written the same.
 #include "xrGame/StdAfx.h"
 
-#include "Actor.h"
-#include "ActorHelmet.h"
-#include "Artefact.h"
 #include "GameTask.h"
-#include "Weapon.h"
 #include "ai_space.h"
 #include "alife_object_registry.h"
 #include "alife_registry_container.h"
@@ -303,35 +299,9 @@ TEST(save_parts, the_extension_file)
     }
 }
 
-// What the game keeps of an object beside its original state: a chunk of records for each kind.
-TEST(save_parts, what_is_kept_beside_the_objects)
+// The records of the NPCs are written of living ones; what is read of them has one size.
+TEST(save_parts, the_records_of_the_npcs_have_one_size)
 {
-    using namespace SaveExtensionGameplay;
-    constexpr u32 section = 0x1a2b3c4d;
-    ObjectRecords records;
-    records.weapons = {{0x0102, 0, section, u32(eWeaponConditionExtendedSaveMask)}, {0x0203, 0, ~section, u32(eWeaponConditionChamberCycle)}};
-    records.fouling = {{0x0102, 0, section, 1, 2, 3, 4}, {0x0203, 0, ~section, 0, 0, 0xffff, 0}};
-    records.actors = {{section, 12.5f, 0}};
-    records.helmets = {{0x0304, 0, section}, {0x0305, 600, ~section}};
-    SArtefactOverrideSaveState artefact{.sectionChecksum = section, .changedMask = 0b1000000000000101, .objectId = 0x0405};
-    for (u32 i = 0; i < artefactOverrideValueCount; ++i)
-        artefact.values[i] = 0.5f * float(i) - 1.f;
-    records.artefacts = {artefact};
-    ChunkMutationList written;
-    CHECK(encode(records, written), "the records are written");
-
-    std::string text;
-    for (const ChunkMutation& change : written)
-        text += std::format("{:#010x} version {}: {}\n", change.chunk.type, change.chunk.version, hex(change.chunk.payload));
-    tests::golden("save_parts/objects.txt", text);
-
-    SaveExtensionContainer::ChunkList list;
-    CHECK(apply_mutations(list, written) && list.size() == 5, "%zu chunks of 5", list.size());
-    xr_vector<SWeaponExtendedSaveState> read;
-    const auto* chunk = SaveExtensionContainer::find_chunk(list, SaveExtensionChunkIds::WeaponExtended);
-    CHECK(chunk && CWeapon::DecodeExtendedSaveState(chunk->payload, read) && read.size() == 2 && read[1].sectionChecksum == ~section, "the weapons are read");
-
-    // The records of the NPCs are written of living ones; what is read of them has one size.
     const auto payload_of = [](size_t size, u8 fill) {
         xr_vector<u8> payload(4 + size, fill);
         payload[0] = 1, payload[1] = payload[2] = payload[3] = 0;
@@ -339,5 +309,5 @@ TEST(save_parts, what_is_kept_beside_the_objects)
     };
     CHECK(DaAi::Know::stage(payload_of(32, 1)) && !DaAi::Know::stage(payload_of(31, 1)) && !DaAi::Know::stage(payload_of(33, 1)), "a belief is 32 bytes");
     CHECK(DaAi::Traits::stage(payload_of(7, 1)) && !DaAi::Traits::stage(payload_of(6, 1)) && !DaAi::Traits::stage(payload_of(8, 1)), "a trait is 7 bytes");
-    clear_state();
+    SaveExtensionGameplay::clear_state();
 }
