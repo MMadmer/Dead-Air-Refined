@@ -167,6 +167,27 @@ A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
 older game ignores the file.
 
+**Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
+`overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
+floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+walking it is worth (left out: its length); `both = true` for the way back:
+
+```
+[link:attic]
+position = 12.4, 0.1, -30.2
+to       = 12.9, 3.3, -31.0
+kind     = ladder
+both     = true
+```
+
+A creature goes by the kinds its own section names and by no other: `nav_links = jump, ladder`
+in the section of a monster or a stalker. Without the line it finds the paths it always
+found, so nothing of the game changes until a section says so - the module's own creature, or one
+of the game's through a patch. The creature walks to the near end, is led over - a jump and
+a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a door and a
+`takeoff` go straight - and walks on from the far end; its animation stays the one of its
+walk or run. A game that does this states `level-links`.
+
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
 contributes its own registry; these files live outside `gamedata/` on purpose,
@@ -1000,6 +1021,29 @@ return {
   cycle again. A cycle that takes over from another one starts at the frame whose pose and motion
   are nearest the hands as they are, for every section, nothing to add (`hud_cycle_match 0` turns
   it off, `2` logs each choice).
+- **The moments of a motion**: when, within a motion of an item in the hands, the thing it is for
+  happens, and from when on the player may cut the rest of it short. `marks_<motion>` of the HUD
+  section speaks of the motion `anm_<motion>`; the numbers are parts of its length, 0 to 1:
+
+  ```ini
+  [ak74_hud]
+  marks_reload        = act 0.62, sprint 0.65, fire 0.8
+  marks_add_cartridge = act 0.5, fire 0.55
+  ```
+
+  - `act` - the rounds are in the magazine, a shell is in, the blade strikes, the grenade leaves the
+    hand. A reload interrupted after it keeps the rounds. Named more than once, a blade strikes and a
+    shell goes in as many times; a magazine is filled and a grenade is thrown by the first.
+  - `fire`, `aim`, `reload`, `sprint` - from here on that action of the player ends the motion at once
+    and goes ahead. An act that has not come yet comes first.
+  - `length <seconds>` - how long the state lasts when the hands have no such motion; left out, 0.1 s.
+
+  A motion that names no act has it at its end, and one that names no window runs to its end, so a
+  section without these keys plays as it always did; the length of a motion never changes. The same
+  words may name marks of the motion itself in its `.omf`, for a motion the section says nothing of.
+  In the swing of a knife and the throw of a grenade a mark by any other name is an act too.
+- **A key pressed a moment early**: fire, aim or reload pressed within 150 ms before the item is free
+  is acted on as soon as it is. Nothing to add.
 - **Left-handed**: the Game tab's Left-handed option (`hud_left_handed`) mirrors the whole hud: the
   hands, the weapon in the left hand, the detector and other items in the right, shells, throws,
   lean and the actor's shadow with them. The 3D PDA's screen and every hud UI canvas (an item's
@@ -1041,6 +1085,39 @@ return {
 
 A game that does this states `item-assets` in its version resources' `EngineAbilities`; an older
 one never looks for the files.
+
+### Parts of an object
+
+What a thing does by itself on the ground is no privilege of the four artefacts that used to do it.
+A section of any object names what it does, beside what its class does:
+
+```ini
+[my_restless_stone]:af_base
+object_parts = levitation, discharge
+jump_height = 0.6
+impulse_threshold = 5
+particle = anomaly\discharge
+```
+
+| Part | What it does | Its keys |
+|---|---|---|
+| `rolling` | Rolls about: every so often, four times out of ten, a push along the ground. | `time_to_update` (ms, 1000), `impulse_min` (45), `impulse_max` (90) |
+| `levitation` | Is pushed up while something is closer under it than `jump_height`. | `jump_height` (metres, 0: does nothing) |
+| `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
+| `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
+| `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+
+- The keys stand in the object's own section, under the names they have always had there, and each may be
+  left out. Two parts that read one key read the same line.
+- The artefact classes have theirs without the key: `AF_MBALL` rolls, `AF_GRAVI` and `ARTEFACT` levitate,
+  `AF_BGRAV` and `AF_NEEDL` levitate and discharge, `AF_BAST` leaps. A name such a class has already is
+  not taken twice.
+- The body is what they push: a part does nothing for an object that is carried, or that has none.
+- A name that is no part is said in the log and left out: `! [<section>] object_parts: there is no part
+  '<name>', the object is made without it`.
+
+A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
+passes the key by.
 
 ### A module's traders, loot and recipes
 
@@ -1782,8 +1859,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
-  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations, `GRIZZLY_MIN16=1` only where it
-  honours 16-bit minimum precision. Put Shader Model 6 code behind them.
+  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations. Put Shader Model 6 code behind
+  them. `min16float` needs no macro: it is `RelaxedPrecision`, which every GPU takes; a branch of a
+  shader kept for `GRIZZLY_MIN16` is not taken, its full-precision one is.
 - DXC refuses what FXC let through:
   - a second `SV_Position` input (a `float4 pos2d : SV_Position` parameter next to an input struct
     that already has one): read the struct's;
@@ -1854,6 +1932,20 @@ tracing quality) is shown on every GPU and active where hardware ray tracing is;
 touches it. Variable rate shading rides the quality presets (High and Extreme). A script reads what the session can run from
 `get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `sm`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
+
+### The sky
+
+A weather's keys name their pictures as they always did, and a picture is drawn as it was painted at the hour it is of. Over
+that hour's sun the engine turns it to where the sun stands and tints it for the sun's height (WEATHER.md, "The sky"). A
+picture without a sun in it, and a weather effect's, stay as they are; with `dynamic_sun_dir = false` in the `[environment]`
+section, where the sun stands as the keys say, every picture does.
+
+- `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
+  already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
+  higher level reads a blurred sky.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
+  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
+  `i` for a direction of the world and what its colour is multiplied by.
 
 ## How far things are drawn
 
@@ -2023,7 +2115,7 @@ a moving occluder leaves no trail, dropped where the stored depth is not the dep
 (3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter writes
 `$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
 tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
-(Minimum keeps AO off, Default left the stock SSAO): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
+(Minimum keeps AO off): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
 `r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
 
 ## Sound: the room from the geometry, muffling through walls
@@ -2478,34 +2570,39 @@ volume, so the shadow the deck casts on the ground (and the break in the sun sha
 shadow of the cloud that shows, and the lens flare and the sun sprite fade by the column
 between the camera and the sun (read back from the map one frame late).
 
-Lightning lights the deck locally: the discharge is a bent channel inside the slab - a line
-a few kilometres long from where the line of sight through the bolt enters the deck (just
-inside the base for a visible bolt, so the glow sits on the channel's top; in the body of
-the slab for sheet lightning), its heading, length and bend rolled per discharge - lit like
-a capsule, falling off over a few hundred metres from the line and scattered by the cloud
-around it. The flash's share of the fog and sun colours is taken back out of the deck's own
-light, and the deck keeps the sun's real direction while the engine lends sun_dir to the
-bolt - so the clouds along the channel go white and the far deck stays as it was, instead of
-every cloud brightening with the fog. The sky dome behind the deck gets the same treatment:
-the compatibility archive carries `sky2.vs`/`sky2.ps`, which take the flash's uniform share
-of the sky colour (thunderbolt.ltx `sky_color`) back out and light the dome in a glow
-around the bolt, sixteen degrees wide, with a sixth of the stock share left everywhere else.
-The bolt's own direction is read before the effect inverts it to stand in for the sun -
-reading the inverted one had put the glow twelve kilometres away on the far side of the sky,
-a broad far brightening instead of a burst around the channel. The effect applies nothing
-on the frame it goes idle: the stock code still added the last flash colour after switching
-state, so for one frame the sun colour carried a full-strength flash that the deck had no
-record of - the whole deck lit by a noon sun, smeared over the next ten frames by the
-temporal blend. The sun shafts (`sunshaftsgeneration.ps` in the compatibility archive) take
-the sun's own direction, not the bolt's, so a discharge no longer sweeps the frame with rays
-from its screen position. The glow's falloff is a Lorentzian core with an exponential skirt
-(1.5 km), so a flash lights a few kilometres of deck around the channel and nothing beyond.
-Strikes cluster around a storm-cell heading that wanders from bolt to bolt (the stock effect
-kept every bolt in one narrow sector opposite the sun); two in five discharges stay inside
-the cloud with no channel drawn - sheet lightning, anywhere in the sky, living 0.6-1.8 s
-with two to five pulses of flicker, the flash of the scene following the same envelope. The
-deck's sun light also follows the weather's authored sun strength now: under a thunder
-cycle's near-black sun the clouds are lit by the sky alone.
+A storm that goes over the level - its phases, a front that closes the deck from one side, its wind, rain and lightning
+- is a timeline in the file of a weather effect (WEATHER.md, "Timelines"). A shader that reads the coverage takes
+`da_cloud_cover(xz)` of `da_clouds.h`, which has the front in it.
+
+Lightning is a discharge of its own beside the weather. As one begins it is rolled whole from the dice of its
+storm, which the weather's clock seeds, so the same storm comes again: where it is, the strokes of its light, its
+channel and its thunder (`src/xrEngine/env/Lightning.h`). The configs keep their meaning: `thunderbolt_period`,
+`thunderbolt_duration` and the collection of a weather's key, and in `thunderbolts.ltx` a bolt's colour animation,
+sound and gradients. Strikes stand about the heading of a storm cell that wanders from bolt to bolt; two in five
+discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two to five pulses of flicker.
+
+- **The channel** is drawn from the record: a jagged trunk from the cloud to the ground with up to five branches,
+  which comes down until the first stroke and then lights whole. The bolt's gradients glow at its top and its
+  middle. `lightning_model` is not read.
+- **The light of a channel** jumps at two to four strokes that stand where the colour animation is bright and dies
+  away after each; over the whole life it is the animation's own.
+- **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
+  what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
+  keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+- **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
+  1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
+  elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
+- **The thunder** follows at 343 m/s, the crack of the near end first and then the deeper rumble of what is higher
+  up; a discharge in the cloud is one muffled roll. A strike within 150 m blows the grass about it down.
+
+For shaders `fog_color`, `L_sun_color`, `L_sun_dir_w` and `L_sun_dir_e` are the frame's one light, with the flash in
+it while it lasts - what a shader without a light pass of its own needs. `da_flash.h` has both apart: `da_fog_color`,
+`da_sun_color` and `da_sun_dir` without a flash, `da_flash_dir` (its `w` is 1 while one lasts), `da_flash_color` and
+`da_flash_sky` for the flash, and `da_flash_glow(dir)` for its glow in the sky.
+
+The deck's sun light follows the weather's authored sun strength: under a thunder cycle's near-black sun the clouds
+are lit by the sky alone.
 
 The volumetric tiers march real volumes: a Perlin-Worley base shape carved by Worley
 octaves, a height profile from stratus to cumulus chosen per cell, a Worley detail volume
@@ -2607,7 +2704,9 @@ metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/
 the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
 own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
-(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none). The same radius is the room a helicopter keeps to walls and
+to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
+of its model.
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
@@ -2702,8 +2801,7 @@ depth buffer is copied once after the g-buffer, a first-person pixel is told apa
 depth slice and its position is rebuilt with the HUD field of view (the deferred
 decompression put it about twice as far off-axis). The self-shadow of the hands is the sun's
 alone; a screen-space march toward each local light was tried and removed - along a
-silhouette it read as a dotted contact band. Off under MSAA, where the depth copy does not
-exist.
+silhouette it read as a dotted contact band.
 
 ## Actor movement tuning
 
@@ -3463,10 +3561,9 @@ than the drops. Dumping the field costs a few hundred microseconds, so `visor_mo
 five a second across a wipe and the strip can be stepped through and measured. Every wrong version
 of the transport above was found that way and none of them was visible in a still.
 
-**The one trap.** The old block lived in `combine_2_naa.ps` alone, so it died the moment MSAA was
-on - the same asymmetry that had already cost this project once, noted in `combine_2_aa.ps` and
-then repeated one effect later. The new call is in both, and the blender binds the field into all
-four elements. Whoever adds the next post effect puts it in BOTH.
+**The one trap.** `combine_2_naa.ps` and `combine_2_aa.ps` each draw the last image, one without
+and one with the edge smoothing. The call is in both, and the blender binds the field into all their
+elements. Whoever adds the next post effect puts it in BOTH.
 
 ### Quality
 
@@ -3527,8 +3624,7 @@ distance, a screen-door sky on a birch seen from below, a bush "covered by the p
 The ground shader (`deffer_impl_flat.ps`) now raises a flag in the G-buffer for the pixels its
 puddle mask covers, and the reflection pass exits on every pixel without it. The flag rides in the
 packed hemi/material word (`gbuf_pack_hemi_mtl`): hemi keeps seven bits (steps of 1/127, an
-occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag; in
-the unpacked G-buffer layout (`r3_gbuffer_opt off`) the sign of the material float carries it.
+occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag.
 `gbuffer_data.ground` exposes it to any pass; `common_iostructs.h` is now shipped by the mod for
 that one field.
 
@@ -4115,6 +4211,8 @@ their own order. A step that is looked at is looked at whole: fail infos, fail f
 functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+A save keeps a task with the names of its functions, its steps and its infos are not in it.
 
 `get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
 was given last under that id.
@@ -4918,7 +5016,8 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before, by rows that a config may
+change ("The brain of a mutant" below). Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -5008,6 +5107,92 @@ without a profile gets `ai_profile_default`, scaled by rank band, and one log li
 
 **Testing.** `ai_feature <name> 0/1` switches one part of the AI at run time (`all` for everything; stock behaviour
 when off), `ai_stats` prints the counters, `ai_log_period <ms>` prints them periodically. None of them is saved.
+
+## The brain of a mutant
+
+What a mutant does is chosen by rows of data: its **skills**. At every update the rows are asked from the highest
+priority down, and the first one whose conditions hold is what the mutant does. The engine has the rows of every
+species built in; a config changes, adds or takes out single rows by name, for a species or for one monster section.
+
+```ini
+[brain_boar]                              ; every boar; [brain_<species>]
+panic   = 800, Panic, enemy, health_below:0.3      ; a boar fears nobody until it is hurt
+eat     = off                             ; and never stops to eat
+
+[boar_strong]:boar_weak
+brain   = brain_of_my_boar                ; this section alone, over the rows of its species
+
+[brain_of_my_boar]
+attack.flee = off                         ; a row of a choice below: "<choice>.<row>"
+```
+
+A row is `<name> = <priority>, <state>[, <condition>]...[, until_done[, <condition to begin>]...]`:
+
+- the **priority** is a whole number, the greater one is asked first; of two equal ones the row that came first;
+- the **state** is what the mutant does, by the names below; `none` lets whatever plays go on. A species that lacks one
+  of the common states gets it with the row that names it;
+- a **condition** is a word, with `!` before it when it must not hold and with `:` before its value if it takes one.
+  All conditions of a row must hold;
+- **`until_done`** makes the row last: it begins once its state is able to begin (there is a corpse to go to, a place
+  to steal to) and goes on until the state is complete. The conditions after it are asked at the beginning only, and
+  `rested:<ms>` among them is a pause since the row was last done. The conditions before it are asked all the time.
+
+A row that cannot be read, a state that is not to be chosen from there and a choice the species does not make are named
+in the log (`! [section] row = ...`) and left out; the rest of the rows works.
+
+| Condition | Holds when |
+|---|---|
+| `enemy`, `enemy_is_actor` | it knows an enemy; the enemy is the player |
+| `enemy_unseen:<ms>`, `enemy_nearer:<m>` | the enemy was last seen longer ago; is nearer |
+| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a poltergeist what it has detected; for the others the same as `enemy` |
+| `afraid` | the enemy is too strong for it |
+| `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
+| `hears_dangerous`, `hears_interesting` | a sound of that kind |
+| `corpse` | it knows a corpse to eat |
+| `despondent`, `health_below:<0..1>` | its morale is gone; its health is under that share |
+| `at_home` | it stands within its home |
+| `controlled` | a controller leads it |
+| `attacks_on_move`, `runs_attack` | it is able to bite as it runs; to leap with its blow |
+| `rest_ordered`, `follow_ordered` | the leader of its squad says so |
+| `role:<name>` | the leader gave it that role in the attack (below) |
+| `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
+| `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
+| `chance:<0..1>` | so often, drawn at every update |
+| `opening`, `after:<state>` | nothing of this choice has run yet; that state ran last |
+
+The states a mutant may choose between, by the choice. The first one is of the mutant itself and has no name:
+
+| Choice | States | Rows of the engine, the most important first |
+|---|---|---|
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `BurerScanning` (burer), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `scan`, `eat`, `rest`, as far as the species has them |
+| `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
+| `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
+
+The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
+`poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
+section, not its name. The rows of the engine with their priorities are `src/xrGame/ai/monsters/brain_rows.cpp`. The
+attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
+choice `attack`. A dog rests by rules of its own too.
+
+Mutants of one team, squad and group are a **pack**. Its leader is the one that spoke up to lead (a dog that wakes the
+pack) while it lives, else the living one with the lowest object id, and the pack is ordered by the brain of its leader.
+Those that attack one enemy share the ways to it out by roles, rows of the choice `squad`:
+
+```ini
+[brain_pseudodog]
+squad.rear   = off                        ; nobody runs round to the back
+squad.biter  = 850, front, nearest, 2     ; two more go straight on
+attack.search = 600, Attack_FindEnemy, enemy_unseen:12000, !role:lead
+```
+
+A role is `<name> = <priority>, <way>, <nearest|farthest>[, <how many>]`: from the highest priority down each takes so
+many of those that have none yet, the nearest to the enemy or the farthest from it; without a number it takes all that
+are left, and who is left without a role comes as it likes. The ways are `front` (as the nearest one comes), `behind`
+(from the far side), `side` (across, from the side it stands on) and `ring` (the next free step round the enemy on its
+side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, farthest, 1` and `flank = 0, ring, nearest`.
+
+What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
+attack, panic) work as they did, and the skills are asked again when the script lets go.
 
 ## Night vision
 

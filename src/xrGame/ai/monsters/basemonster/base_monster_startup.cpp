@@ -12,7 +12,7 @@
 #include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "sound_player.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/anomaly_detector.h"
 #include "ai/monsters/monster_cover_manager.h"
@@ -69,6 +69,7 @@ void CBaseMonster::Load(LPCSTR section)
     m_controlled = smart_cast<CControlledEntityBase*>(this);
 
     settings_load(section);
+    Brain->load(section);
 
     control().load(section);
 
@@ -262,7 +263,7 @@ void CBaseMonster::reinit()
     EnemyMan.reinit();
     CorpseMan.reinit();
 
-    StateMan->reinit();
+    Brain->reinit();
 
     Morale.reinit();
 
@@ -319,7 +320,7 @@ bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
     CSE_Abstract* e = (CSE_Abstract*)(DC);
     R_ASSERT2(ai().get_level_graph() && ai().get_cross_table() && ai().level_graph().level_id() != GameGraph::_LEVEL_ID(-1),
         "There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
-    monster_squad().register_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
+    monster_squad().register_member(this);
     settings_overrides();
 
     CInventoryOwner::SetMonsterCommunity();
@@ -342,15 +343,15 @@ void CBaseMonster::net_Destroy()
     // функция должена быть вызвана перед inherited
     if (m_controlled)
         m_controlled->on_destroy();
-    if (StateMan)
-        StateMan->critical_finalize();
+    if (Brain)
+        Brain->critical_finalize();
 
     inherited::net_Destroy();
     CInventoryOwner::net_Destroy();
 
     m_pPhysics_support->in_NetDestroy();
 
-    monster_squad().remove_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
+    monster_squad().remove_member(this);
 
 #ifdef DEBUG
     m_show_debug_info = 0;

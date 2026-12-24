@@ -170,26 +170,4 @@ Fvector bend(const Fvector& direction, float speed_before, float speed_after, Ra
     const float radius = _sqrt(1.f - height * height);
     return mad(direction, Fvector{radius * _cos(around), radius * _sin(around), height}, aside).normalize();
 }
-
-int solid_exit(const Face* faces, int count)
-{
-    int inside = 1;
-    for (int i = 0; i < count; ++i)
-    {
-        if (faces[i].entering)
-        {
-            ++inside;
-            continue;
-        }
-        // The next solid begins where this one ends: the two are one.
-        if (inside == 1 && i + 1 < count && faces[i + 1].entering && faces[i + 1].distance - faces[i].distance < one_place)
-        {
-            ++i;
-            continue;
-        }
-        if (--inside == 0)
-            return i;
-    }
-    return -1;
-}
 } // namespace combat

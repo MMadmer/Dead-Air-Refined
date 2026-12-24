@@ -3,7 +3,6 @@
 #include "inventory_holder.h"
 #include "Actor.h"
 #include "CustomOutfit.h"
-#include "trade.h"
 #include "Weapon.h"
 #include "WeaponAmmo.h"
 #include "Grenade.h"

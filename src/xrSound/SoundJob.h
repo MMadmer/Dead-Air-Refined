@@ -6,7 +6,7 @@
 #include "Common/Noncopyable.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
 
-// Work of one owner on the task threads, one piece at a time: whoever starts it is the one to ask and to wait.
+// A job of the background of one owner, one at a time: whoever starts it is the one to ask and to wait.
 class SoundJob final : Noncopyable
 {
 public:
@@ -15,32 +15,24 @@ public:
 
     ~SoundJob() { wait(); }
 
-    [[nodiscard]] bool busy() const { return m_busy.load(std::memory_order_acquire); }
+    [[nodiscard]] bool busy() const { return m_job && !TaskScheduler->IsFinished(m_job); }
 
     template <typename Function>
-    void start(Function&& work)
+    void start(const JobPriority priority, const pcstr name, Function&& work)
     {
         VERIFY(!busy());
         if (on_the_spot)
-        {
             work();
-            return;
-        }
-        m_busy.store(true, std::memory_order_relaxed);
-        m_task = &TaskScheduler->AddTask([this, work = std::forward<Function>(work)] {
-            const Prof::Zone zone("sound");
-            work();
-            m_busy.store(false, std::memory_order_release);
-        });
+        else
+            m_job = TaskScheduler->AddJob(priority, name, std::forward<Function>(work));
     }
 
     void wait() const
     {
-        while (busy())
-            TaskScheduler->Wait(*m_task);
+        if (m_job)
+            TaskScheduler->Wait(m_job);
     }
 
 private:
-    std::atomic_bool m_busy{};
-    Task* m_task{};
+    TaskHandle m_job;
 };

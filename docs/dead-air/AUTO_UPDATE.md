@@ -135,7 +135,9 @@ central directory record, then the central directory, ZIP64 included - is read
 with HTTP `Range` requests; so is the record of `update-manifest.txt`, which is
 unpacked and checked against its archive CRC. Every row of that manifest is
 compared with the installation by size and SHA-256 - nothing installed is taken
-on trust - and what differs or is missing is to be made. The archive has to
+on trust - and what differs or is missing is to be made. An installed file of
+another size is read only when the release has an update pack: then a patch may
+start from it. The archive has to
 describe itself the way the applier needs it to: every manifest row present in
 the directory at its declared size, no encrypted entry, nothing packed other than
 stored or deflated, nothing past 4 GiB. Anything else, and the client takes the
@@ -144,6 +146,7 @@ cheapest way is taken:
 
 | Way | Taken from | When |
 | --- | --- | --- |
+| A copy | the installation | the same content is installed under another path |
 | A patch, or a chain of them | the pack, and the packs of older releases it names | the installed file is a revision some release shipped |
 | Chunks | the pack | a large file nobody published in this state: a damaged or changed one |
 | The file packed whole | the pack | anything else; Zstandard at its strongest |
@@ -156,8 +159,9 @@ nothing. The total is the size the dialog shows.
 **Build**, when the player accepts. The ranges are fetched, several connections at
 a time, those less than 16 KiB apart in one request, and each file is made and
 checked against the manifest's SHA-256. A file that does not come out of the pack
-is taken from the archive's record; an older pack that is gone has its files
-planned again without it. The files are written into a patch archive of schema
+is taken from the archive's record. A pack that is not to be had - it is gone,
+refused (403, 5xx) or of another size - has its files planned again without it;
+only what the release itself does not give ends the download. The files are written into a patch archive of schema
 `/2` (see *Archive manifest*) with `base=` the installed version, whose SHA-256 is
 handed to the updater as its `--digest`. The installed updater applies it exactly
 as it would a published patch, which is the point: the applier, its verification,
@@ -172,7 +176,13 @@ closed, killed or lost its power goes on from there at the next check, whose
 dialog then shows what is left. The storage URL a request was redirected to is
 reused for the next ones and dropped when it refuses. Five attempts in a row that
 bring nothing end the download and keep what is there. The whole archive resumes
-the same way. The check that finds another version, or none, empties the folder.
+the same way; what was fetched of it is removed as soon as the archive is written
+and checked. Before the download the free space is compared with what the bytes
+still to come and the patch archive - or the whole archive twice - will take, and
+again before a delta that failed gives way to the whole archive: without the room
+nothing is fetched, and the window says how much is needed and how much is free.
+Content of the new version that has no room beside the update is left to the start
+after it. The check that finds another version, or none, empties the folder.
 
 ### The update pack
 
@@ -180,7 +190,8 @@ A binary file read by range (`src/xrContentSync/UpdatePack.h` holds the exact
 layout): a head, an index of lines packed with Zstandard, and records.
 
 - `file <sha256> <size>` names a file by its content, and the lines after it say
-  how it is made: `whole`, `image` (a patch between two builds of a program),
+  how it is made: `whole` (a frame unpacked as it is read, of a window of 128 MB at
+  most), `image` (a patch between two builds of a program),
   `bytes` (a frame made with the older file as its dictionary) and `chunks` (a
   table in the terms of `CONTENT_BUNDLES.md`, *Packs and chunk maps*, with a frame per
   chunk).
@@ -211,10 +222,14 @@ archives of 1.6.7, 1.6.8, 1.7.0 are 247 to 256 MB; *before* is what a client of
 
 | Update | Before | Now |
 | --- | --- | --- |
-| A small fix: one rebuilt `xrGame.dll` | 6 563 342 | 141 464 |
-| A release's worth of changes in it | 6 562 854 | 2 648 666 |
-| Both at once, by a chain of two patches | 6 563 342 | 2 790 130 |
+| A small fix: one rebuilt `xrGame.dll` (*) | 6 563 342 | 141 464 |
+| A release's worth of changes in it (*) | 6 562 854 | 2 648 666 |
+| Both at once, by a chain of two patches (*) | 6 563 342 | 2 790 130 |
 | 1.6.x to 1.7.0: the engine as one program, new graphics libraries, 15 of 54 files | about 69 300 000 | 18 860 033 |
+
+(*) Measured with the library the game's code was before 1.7.0. Since then the whole
+engine is one `xrEngine.exe`, so a fix is a patch of that file; what it costs is
+not measured yet.
 
 The check itself reads some 33 KB more: the ends of the two files. The packs were
 7.6, 5.1 and 63.9 MB.
@@ -252,8 +267,9 @@ content, and a mod must not be able to grant itself a content opt-out.
 
 ## Update application
 
-The game copies the external updater into the version-specific cache and exits.
-The updater then:
+The game takes the name every updater of the installation holds (`Local\DeadAirRefined.Update`),
+copies the external updater into the version-specific cache, starts it with that name in its hands
+(`UpdaterProgram`) and exits. Two programs therefore never prepare one updater. The updater then:
 
 1. waits for the game process to finish, and puts back what an update before
    this one left half done (*One step or none* below);
@@ -262,8 +278,9 @@ The updater then:
    files and more than 1 GiB of expanded size;
 4. takes a `refined-version` snapshot of the managed file set - hard links, as
    files are only ever replaced by a rename; copies on a volume without them and
-   for the service folder, whose files the maintenance program writes in place -
-   and writes the journal that names it;
+   for the service folder, whose files the maintenance program writes in place.
+   Copies and lists go through to the disk, and `complete.txt`, written last, says
+   how many names the lists hold; then it writes the journal that names the snapshot;
 5. applies the payload with atomic file replacement, then deletes the files in
    the snapshot scope that the incoming manifest does not name, and the folders
    they were the last ones in;
@@ -300,10 +317,16 @@ looks for it before it reads anything else (`UpdateJournal`, called first in
 the updater out of `update-cache\recovery` with `--recover` and leaves. The updater
 puts the snapshot back, one rename a file, removes the files the new version had
 added, deletes the journal and starts the game again; a recovery that is cut off
-as well is simply done again. While an updater works it holds the mutex
-`Local\DeadAirRefined.Update`, and a game started meanwhile leaves without a word.
-`Setup.exe` puts every managed file in place itself and deletes the journal with
-its snapshot.
+as well is simply done again. The game never starts over a journal. While somebody else holds
+the updater's name it leaves without a word; when the updater does not start, it says so and
+where Setup is.
+
+A recovery has an end. The updater holds the snapshot against its `complete.txt` first: when a
+list, a file or the mark itself is missing, no later start could put the installation back, so it
+changes nothing, keeps the journal and tells the player to install the game over its files. When a
+file only cannot be written now - another program holds it - the player is told to close such
+programs and start the game again. `Setup.exe` puts every managed file in place itself and deletes
+the journal with its snapshot.
 
 An update applied by the updater of an older version has no journal and behaves as
 that version did.
@@ -526,17 +549,24 @@ QA scripts, all under `tools/qa`:
   installation;
 - `release-mock` (Go, stdlib) serves the release list, the release downloads
   through a storage redirect the way github.com does, and the content assets,
-  all ranged, with `-norange`, `-drop-after` and `-throttle` for the failures a
+  all ranged, with `-norange`, `-drop-after`, `-throttle`, `-expire-after` and
+  `-refuse` (an asset whose bytes are never given) for the failures a
   healthy connection never reaches; every request is logged with its range and
   the bytes sent, which is how a test measures a delta. The tests build it from
   source;
 - `test_update_pack.py` takes made-up releases with their packs, of the game and of a
   module (`MOD_UPDATES.md` 5), through the client's own code (`GrizzlyDelta --update`), the release mock and the real
   updater, without the game: a patch, a chain, chunks, a pack that is missing,
-  damaged or gone, a line that drops, an address that expires, a server without
-  ranges, a client killed in the middle; then the update applied, cut off and
-  recovered, and rolled back over a file in use. It measures the bytes the mock
-  sent and runs in two minutes;
+  damaged, refused, of another size or gone, a line that drops, an address that
+  expires, a server without ranges, a client killed in the middle; then the update
+  applied, cut off and recovered - not from a snapshot that lacks a part -, and
+  rolled back over a file in use. It measures the bytes the mock sent, holds the
+  requests of one asset to its first redirect and runs in two minutes;
+- `GrizzlyTests updates` (`src/tests/updates_tests.cpp`) holds what the update is
+  made of without a server and without the updater: the bytes kept between two
+  starts against a map of them, a torn list, the pack's index and its cheapest way
+  against every way there is, chunks out of their frames, the patch of a program,
+  and the journal's one snapshot;
 - `Test-UpdateDelta.ps1` takes the real game and the real updater through an
   update delta on a rig built from the worktree: a release whose full archive
   differs from the rig by three files, found with `-qa_update`, taken with

@@ -6,20 +6,21 @@
 // The files of a release that an installation lacks, each made the way that fetches the least.
 //
 // A release publishes archives that hold every file whole and may publish an update pack beside
-// them (UpdatePack.h). For each file the cheapest way is taken: patches from what is installed, one
-// or a chain of them, the chunks the installation lacks, the file packed whole, or its record in the
-// archive. What is made is checked against the hash the release names.
+// them (UpdatePack.h). For each file the cheapest way is taken: the same content installed under
+// another path, patches from what is installed, one or a chain of them, the chunks the installation
+// lacks, the file packed whole, or its record in the archive. What is made is checked against the
+// hash the release names.
 //
 // Every byte fetched is kept (RangeStore.h), so a download goes on where it stopped, after a restart
 // of the game as well. The update of the game (EngineUpdate.h) and of a module (ModuleUpdate.h) are
 // made of this.
 
+#include "AssetClient.h"
 #include "RangeStore.h"
 #include "UpdatePack.h"
 
 #include <map>
 #include <memory>
-#include <set>
 #include <span>
 
 class UpdateFiles
@@ -34,7 +35,7 @@ public:
     };
     // Where an asset of another release lies; empty when there is no telling.
     using Elsewhere = std::function<std::string(const std::string& tag, const std::string& asset)>;
-    using Sink = std::function<bool(const std::uint8_t* data, std::size_t size)>;
+    using Sink = UpdatePack::Sink;
 
     struct File
     {
@@ -49,6 +50,7 @@ public:
         enum class How
         {
             Record, // out of the archive
+            Copy,   // of an installed file of this content
             Route,  // records of the packs, one after another
             Chunks  // out of the installed file, the rest out of a pack
         } how{};
@@ -68,14 +70,16 @@ public:
     // `cache` keeps what is fetched; it belongs to one release.
     explicit UpdateFiles(std::filesystem::path cache) : m_cache(std::move(cache)) {}
 
-    // A file of the installation whose content is known: what a patch may start from.
+    // A file of the installation whose content is known: what is copied, or what a patch starts from.
     void Hold(const std::string& sha256, const std::filesystem::path& path) { m_held.emplace(sha256, path); }
     void Add(File file) { m_files.push_back(std::move(file)); }
+    // The connection everything is prepared over.
+    Net::Client& Client() { return m_client; }
 
     // Reads the pack's index. Without a pack every file comes out of its archive.
     bool ReadPack(const Asset& pack, const Elsewhere& elsewhere, const std::stop_token& cancel);
     // Chooses the way of every file.
-    void Choose(const std::stop_token& cancel);
+    void Choose(const std::stop_token& cancel) { Choose(m_files, cancel); }
 
     std::vector<File>& Files() { return m_files; }
     const std::vector<File>& Files() const { return m_files; }
@@ -84,8 +88,8 @@ public:
     // How the files are made, for the log.
     std::string Describe() const;
 
-    // Fetches what the files need. A way whose pack is no longer published is chosen anew, and of a
-    // server that answers no ranges the archives are asked for whole.
+    // Fetches what the files need. A way whose pack is not to be had is chosen anew, and of a server
+    // that answers no ranges the archives are asked for whole.
     bool Fetch(std::span<File> files, Progress progress, const std::stop_token& cancel, std::string& error);
     // What came out wrong is fetched once more, and after that the file comes out of its archive,
     // which is the release itself.
@@ -93,8 +97,8 @@ public:
     // An archive of the release as it is, going on from whatever of it is here.
     bool FetchWhole(RangeStore& archive, std::atomic<std::uint64_t>& done, const std::stop_token& cancel, std::string& error);
 
-    // Makes a file whose way leads through a pack. What the sink got counts only when this is true:
-    // then it was the content the release names.
+    // Makes a file that does not come out of its archive. What the sink got counts only when this is
+    // true: then it was the content the release names.
     bool Make(const File& file, const Sink& sink, std::string& error) const;
 
     // Reads a stored or deflated record: `raw` gets the bytes as they lie, `plain` the content;
@@ -108,25 +112,41 @@ private:
         RangeStore* store{};
         ByteRange range;
     };
+    // A chunk table that may make a file for less than what was chosen for it.
+    struct Table
+    {
+        File* file{};
+        const UpdatePack::Record* record{};
+    };
+    static std::vector<Need> Merged(const std::vector<Need>& needs);
     std::vector<Need> Needs(const File& file) const;
     std::vector<Need> Needs(std::span<const File> files) const;
     std::uint64_t Missing(std::span<const File> files) const;
 
-    void Choose(File& file, const std::stop_token& cancel);
+    void Choose(std::span<File> files, const std::stop_token& cancel);
+    // Without the chunks, which are not known yet.
+    void ChooseRoute(File& file) const;
+    std::vector<Table> Tables(std::span<File> files) const;
+    void ChooseChunks(const Table& table, const std::stop_token& cancel);
     RangeStore* Store(std::uint32_t source) const;
     std::uint64_t Cost(const RangeStore* store, ByteRange range) const;
     std::uint64_t Cost(const UpdatePack::Record& record) const;
+    std::uint64_t Cost(const File& file) const;
     Net::Outcome Load(const std::vector<Need>& needs, std::atomic<std::uint64_t>& done, const std::stop_token& cancel,
-        RangeStore*& failed, std::string& error) const;
+        RangeStore*& failed, std::string& error);
+    bool Avoid(Net::Outcome outcome, const RangeStore* failed);
 
+    bool MakeCopy(const File& file, const Sink& sink, std::string& error) const;
     bool MakeRoute(const File& file, const Sink& sink, std::string& error) const;
     bool MakeChunks(const File& file, const Sink& sink, std::string& error) const;
 
     std::filesystem::path m_cache;
+    Net::Client m_client{AssetClient()};
     std::vector<std::unique_ptr<RangeStore>> m_packs; // by source of the index
-    std::set<const RangeStore*> m_gone; // no longer published: good for what was fetched before
+    std::map<const RangeStore*, Net::Outcome> m_gone; // not to be had, and why: good for what was fetched before
     UpdatePack::Index m_index;
     std::map<std::string, std::filesystem::path> m_held; // hash of an installed file -> where it lies
     std::vector<File> m_files;
     bool m_ranged{true}; // the server answers ranged requests
+    bool m_again{};      // the ways are chosen anew before the next fetch
 };

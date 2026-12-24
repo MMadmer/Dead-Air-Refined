@@ -34,4 +34,7 @@ inline void describe_thread(ThreadState& state, const void* registers)
     state.count = backtrace(state.frames, static_cast<int>(std::size(state.frames)));
 }
 inline u64 instruction_of(const ThreadState& state) { return static_cast<u64>(state.registers.uc_mcontext.gregs[REG_RIP]); }
+
+// Shows what another thread is at: it stands still while its registers are copied, `look` is called when it runs again.
+bool look_at_thread(u32 id, void (*look)(const ThreadState& state, u64 instruction, void* context), void* context);
 } // namespace Platform

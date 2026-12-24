@@ -267,7 +267,11 @@ The full binary contract and evolution rules are described in
   Comments must be short and in English only.
 - Do not add diagnostic code, telemetry, or temporary console commands to the
   final batch.
-- The Release build must pass with the active warnings-as-errors policy.
+- A warning of the engine's own code is an error in the Release and Dev builds. What the old code gives is
+  waived by module and number in `cmake/XRay.Warnings.cmake`; the list only shrinks: mend the code, do not
+  add a number.
+- The order of the modules and the names that have one place are held by `tools/check/layers.py`; its list of
+  debts only shrinks.
 
 ## 7. Optimization
 

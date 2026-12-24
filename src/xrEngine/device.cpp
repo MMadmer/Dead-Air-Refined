@@ -70,11 +70,6 @@ bool CRenderDevice::RenderBegin()
         Sleep(33);
         return false;
 
-    case DeviceState::NeedReset:
-        // Check if the device is ready to be reset
-        Reset("the device asked for it");
-        return false;
-
     default: R_ASSERT(0);
     }
     GEnv.Render->Begin();
@@ -327,7 +322,7 @@ void CRenderDevice::ProcessFrame()
     stats.EngineTotal.FrameEnd();
     frame_marker(IRender::FrameMarker::SimulationEnd);
 
-    const Task& beside = TaskScheduler->AddTask([] { Engine.Frame.run(Phase::Beside); });
+    const TaskHandle beside = TaskScheduler->AddTask("beside the picture", [] { Engine.Frame.run(Phase::Beside); });
     Engine.Frame.run(Phase::Render);
     TaskScheduler->Wait(beside);
     spare_time.waited(Hitches::waited(Hitches::For::Graphics));

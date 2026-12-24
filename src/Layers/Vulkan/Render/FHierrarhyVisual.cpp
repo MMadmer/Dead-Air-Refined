@@ -40,7 +40,7 @@ void FHierrarhyVisual::Load(const char* N, IReader* data, u32 dwFlags)
     if (data->find_chunk(OGF_CHILDREN_L))
     {
         // From Link
-        u32 cnt = data->r_u32();
+        const u32 cnt = u32(data->fits(data->r_u32(), sizeof(u32)));
         children.resize(cnt);
         for (u32 i = 0; i < cnt; i++)
         {

@@ -28,7 +28,7 @@
 
 using namespace ACTOR_DEFS;
 
-class CInfoPortion;
+struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
@@ -157,8 +157,7 @@ public:
 #endif
 
 protected:
-    virtual void AddEncyclopediaArticle(const CInfoPortion* info_portion) const;
-    virtual void AddGameTask(const CInfoPortion* info_portion) const;
+    void LearnArticles(const InfoDefinition& info) const;
 
     struct SDefNewsMsg
     {

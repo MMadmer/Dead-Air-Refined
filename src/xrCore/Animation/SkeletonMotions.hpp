@@ -40,6 +40,7 @@ public:
     void Load(IReader*);
     void Save(IWriter*);
     [[nodiscard]] bool is_empty() const { return intervals.empty(); }
+    [[nodiscard]] const STORAGE& all() const { return intervals; }
     [[nodiscard]] const interval* pick_mark(float const& t) const;
     [[nodiscard]] bool is_mark_between(float const& t0, float const& t1) const;
     [[nodiscard]] float time_to_next_mark(float time) const;
@@ -97,7 +98,7 @@ public:
     CPartDef() : Name(nullptr){};
 
     [[nodiscard]]
-    u32 mem_usage() const { return sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name); }
+    u32 mem_usage() const { return u32(sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name)); }
 };
 class CPartition
 {

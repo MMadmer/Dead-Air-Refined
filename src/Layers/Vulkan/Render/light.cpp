@@ -31,7 +31,7 @@ light::light() : SpatialBase(g_pGamePersistent->SpatialSpace)
 
     frame_render = 0;
 
-    ZeroMemory(omnipart, sizeof(omnipart));
+    memset(omnipart, 0, sizeof(omnipart));
     omnipart_owner = nullptr;
 }
 

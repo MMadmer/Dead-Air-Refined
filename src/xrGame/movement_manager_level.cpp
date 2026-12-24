@@ -8,13 +8,11 @@
 
 #include "StdAfx.h"
 #include "movement_manager.h"
-#include "level_location_selector.h"
 #include "level_path_manager.h"
 #include "detail_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "CustomMonster.h"
-#include "level_path_builder.h"
-#include "detail_path_builder.h"
+#include "ground_route.h"
 #include "mt_config.h"
 
 void CMovementManager::process_level_path()
@@ -26,45 +24,19 @@ void CMovementManager::process_level_path()
     {
     case ePathStateBuildLevelPath:
     {
-        level_path_builder().setup(
-            object().ai_location().level_vertex_id(), level_dest_vertex_id(), extrapolate_path(), nullptr);
+        route().seek({object().ai_location().level_vertex_id(), level_dest_vertex_id(), extrapolate_path()},
+            !can_use_distributed_computations(mtLevelPath));
 
-        if (can_use_distributed_computations(mtLevelPath))
-        {
-            level_path_builder().register_to_process();
-            break;
-        }
-
-        build_level_path();
-
-        if (!m_build_at_once)
-            break;
-
-        [[fallthrough]];
+        break;
     }
     case ePathStateContinueLevelPath:
     {
-        level_path().select_intermediate_vertex();
-
-        m_path_state = ePathStateBuildDetailPath;
-        [[fallthrough]];
+        begin_crossing();
+        break;
     }
     case ePathStateBuildDetailPath:
     {
-        detail().set_state_patrol_path(extrapolate_path());
-        detail().set_start_position(object().Position());
-        detail().set_start_direction(Fvector().setHP(-m_body.current.yaw, 0));
-
-        detail_path_builder().setup(level_path().path(), level_path().intermediate_index());
-
-        if (can_use_distributed_computations(mtDetailPath))
-        {
-            detail_path_builder().register_to_process();
-            break;
-        }
-
-        detail_path_builder().process();
-
+        route().go_on(!can_use_distributed_computations(mtDetailPath));
         break;
     }
     case ePathStatePathVerification:

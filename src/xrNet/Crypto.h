@@ -21,4 +21,6 @@ bool OpenAes256Gcm(std::span<const std::uint8_t, 32> key, std::span<const std::u
     std::string& text);
 
 bool RandomBytes(std::span<std::uint8_t> bytes);
+// Zeroes what was a secret, though nobody reads it again.
+void Wipe(std::span<std::uint8_t> secret);
 } // namespace Net

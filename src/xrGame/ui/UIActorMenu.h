@@ -6,6 +6,7 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "UIActorMenuTools.h"
 #include "UICellItem.h"
+#include "upgrade_graph.h"
 
 class CUICharacterInfo;
 class CUIDragDropListEx;
@@ -26,7 +27,7 @@ class UIInvUpgradeInfo;
 class CUIMessageBoxEx;
 class StaticDrawableWrapper;
 class CUIPropertiesBox;
-class CTrade;
+class TradeSession;
 class CUIProgressBar;
 class CUITradeBar;
 class CUIWeightBar;
@@ -35,14 +36,6 @@ class CUIInventoryHotkeysPanel;
 class CUIItemCompareWnd;
 struct SInventoryHotkey;
 enum class EHotkeyTrigger : u8;
-
-namespace inventory
-{
-namespace upgrade
-{
-class Upgrade;
-}
-} // namespace upgrade, inventory
 
 enum EDDListType
 {
@@ -72,7 +65,7 @@ enum EMenuMode
 class CUIActorMenu final : public CUIDialogWnd, public CUIWndCallback
 {
     using inherited = CUIDialogWnd;
-    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Upgrade_type = const UpgradeGraph::Upgrade;
 
 protected:
     enum eActorMenuSndAction
@@ -129,8 +122,8 @@ protected:
     CInventoryOwner* m_pPartnerInvOwner{};
     CInventoryBox* m_pInvBox{};
 
-    CTrade* m_actor_trade{};
-    CTrade* m_partner_trade{};
+    // While the window of trade is open. A script of a deal may close it: who calls scripts holds the session.
+    std::shared_ptr<TradeSession> m_trade;
 
     CUICellItemRef m_pCurrentCellItem;
 
@@ -455,11 +448,13 @@ protected:
     void InitPartnerInventoryContents();
     void ColorizeItem(CUICellItem* itm, bool colorize);
     float CalcItemsWeight(CUIDragDropListEx* pList);
-    u32 CalcItemsPrice(CUIDragDropListEx* pList, CTrade* pTrade, bool bBuying);
+    u32 CalcItemsPrice(CUIDragDropListEx* pList, TradeSession& trade, bool bBuying);
+    // The price of a cell by the trader, or -1 and the text that says why there is none.
+    u32 TradePriceOf(CUICellItem& cell, pcstr& refusal);
     void UpdatePrices();
     bool CanMoveToPartner(PIItem pItem);
     void TransferItems(
-        CUIDragDropListEx* pSellList, CUIDragDropListEx* pBuyList, CTrade* pTrade, bool bBuying, bool bFree = false);
+        CUIDragDropListEx* pSellList, CUIDragDropListEx* pBuyList, TradeSession& trade, bool bBuying, bool bFree = false);
 
 public:
     CUIActorMenu();

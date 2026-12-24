@@ -26,10 +26,12 @@ target_sources(xrVulkanCore PRIVATE
     vk_front.cpp
     vk_swapchain.cpp
     vk_native.cpp
+    vk_diagnostics.cpp
     vk_raytracing.cpp
     vk_system.cpp
     gvk_loading.h
     gvk_loading.cpp
+    device_account.h
     present_pacing.h
     submit_fifo.h
 )
@@ -41,9 +43,10 @@ target_include_directories(xrVulkanCore
     "${CMAKE_SOURCE_DIR}/Externals"
 )
 
-# The loading screen's presenter is the engine's DaLoadingBackend, and the pipelines' files are written by the engine's
-# file writer: these see the engine's headers.
-set_source_files_properties(gvk_loading.cpp vk_pipeline.cpp vk_prewarm.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/src;${CMAKE_SOURCE_DIR}/Externals")
+# The loading screen's presenter is the engine's DaLoadingBackend, the pipelines' files are written by the engine's file
+# writer and the pipelines themselves made by its jobs, the recording thread is one of the engine's: these see the
+# engine's headers.
+set_source_files_properties(gvk_loading.cpp vk_pipeline.cpp vk_prewarm.cpp vk_stream.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/src;${CMAKE_SOURCE_DIR}/Externals")
 
 target_compile_features(xrVulkanCore PUBLIC cxx_std_23)
 

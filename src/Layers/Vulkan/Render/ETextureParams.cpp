@@ -17,8 +17,8 @@ size_t find_texture_chunk(IReader& reader, u32 id)
     {
         u32 chunkId;
         u32 chunkSize;
-        CopyMemory(&chunkId, bytes + offset, sizeof(chunkId));
-        CopyMemory(&chunkSize, bytes + offset + sizeof(chunkId), sizeof(chunkSize));
+        memcpy(&chunkId, bytes + offset, sizeof(chunkId));
+        memcpy(&chunkSize, bytes + offset + sizeof(chunkId), sizeof(chunkSize));
 
         const size_t payloadOffset = offset + headerSize;
         if (chunkId == id && chunkSize <= reader.length() - payloadOffset)

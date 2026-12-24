@@ -12,12 +12,11 @@
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 
-#include <thread>
 
 CLevelGraph::CLevelGraph(const char* fileName)
     : m_level_id(GameGraph::_LEVEL_ID(-1))
 {
-    string256 filePath;
+    string_path filePath;
     strconcat(sizeof(filePath), filePath, fileName, LEVEL_GRAPH_NAME);
     Initialize(filePath);
 }
@@ -33,9 +32,11 @@ void CLevelGraph::Initialize(const char* filePath)
 {
     m_reader = FS.r_open(filePath);
     R_ASSERT3(m_reader, "Please, compile AI for the level.", filePath);
+    R_ASSERT3(m_reader->length() >= sizeof(CHeader), "The AI map has no header.", filePath);
     // m_header & data
     m_header = (CHeader*)m_reader->pointer();
     ASSERT_XRAI_VERSION_MATCH(header().version(), "Level graph");
+    R_ASSERT3(header().vertex_count() < NodeCompressed::LINK_MASK, "The AI map's header is broken.", filePath);
     m_reader->advance(sizeof(CHeader));
 
     // XMS: module ai-map overlays append nodes after the base array. The
@@ -66,7 +67,7 @@ void CLevelGraph::Initialize(const char* filePath)
         m_xms_header_copy.xms_set_vertex_count(u32(total));
         m_header = &m_xms_header_copy;
         auto* nodes = xr_alloc<CLevelVertex>(total + 1);
-        memcpy(nodes, m_reader->pointer(), size_t(base_count) * sizeof(CLevelVertex));
+        CLevelGraphManager::copy_nodes(*m_reader, nodes, base_count);
         if (extra_count)
             memcpy(nodes + base_count, overlay_nodes.data(), overlay_nodes.size());
         memset(nodes + total, 0, sizeof(CLevelVertex));
@@ -80,8 +81,10 @@ void CLevelGraph::Initialize(const char* filePath)
     const auto& box = header().box();
     m_row_length = iFloor((box.vMax.z - box.vMin.z) / header().cell_size() + EPS_L + 1.5f);
     m_column_length = iFloor((box.vMax.x - box.vMin.x) / header().cell_size() + EPS_L + 1.5f);
-    // Worker ids stay below hardware_concurrency (TaskManager asserts it); slot 0 is the main thread.
-    m_access_masks.resize(std::max<size_t>(std::thread::hardware_concurrency(), 1));
+    R_ASSERT3(s32(m_row_length) > 0 && s32(m_column_length) > 0 && u64(m_row_length) * m_column_length < u64(1) << 28,
+        "The AI map's bounds are broken.", filePath);
+    // A thread of the scheduler has a mask of its own by its number; the first is the main thread's.
+    m_access_masks.resize(TaskScheduler ? TaskScheduler->GetThreadsCount() : 1);
     m_access_masks.front().assign(header().vertex_count(), true);
     unpack_xz(vertex_position(box.vMax), m_max_x, m_max_z);
     if (const u32 lost = m_cells.build(m_nodes->begin(), header().vertex_count(), m_column_length * m_row_length))
@@ -188,12 +191,17 @@ void CLevelGraph::xms_collect_aimap_overlays(pcstr level_ai_path, xr_vector<u8>&
             Msg("! XMS: bad aimap overlay [%s]", path);
             continue;
         }
-        const size_t bytes = size_t(count) * sizeof(CLevelVertex);
+        // The count is the file's word: no more nodes than its bytes are.
+        const long nodes_at = ftell(f);
+        fseek(f, 0, SEEK_END);
+        const long file_size = ftell(f);
+        fseek(f, nodes_at, SEEK_SET);
+        count = u32(std::min<size_t>(count, size_t(std::max(file_size - nodes_at, 0l)) / sizeof(CLevelVertex)));
         const size_t offset = out.size();
-        out.resize(offset + bytes);
-        const size_t got = fread(out.data() + offset, 1, bytes, f);
+        out.resize(offset + size_t(count) * sizeof(CLevelVertex));
+        const size_t got = fread(out.data() + offset, sizeof(CLevelVertex), count, f);
         fclose(f);
-        out.resize(offset + got - got % sizeof(CLevelVertex));
+        out.resize(offset + got * sizeof(CLevelVertex));
         Msg("* XMS: aimap overlay [%s]: %u node(s) (module %s)", level_name, count, m.id.c_str());
     }
 }

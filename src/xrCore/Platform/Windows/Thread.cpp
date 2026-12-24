@@ -41,11 +41,12 @@ void set_thread_priority(const ThreadPriority priority)
     SetThreadPriority(GetCurrentThread(), levels[static_cast<int>(priority)]);
 }
 
-void keep_thread_fast()
+void set_thread_pace(const ThreadPace pace)
 {
     THREAD_POWER_THROTTLING_STATE throttling{};
     throttling.Version = THREAD_POWER_THROTTLING_CURRENT_VERSION;
     throttling.ControlMask = THREAD_POWER_THROTTLING_EXECUTION_SPEED;
+    throttling.StateMask = pace == ThreadPace::economical ? THREAD_POWER_THROTTLING_EXECUTION_SPEED : 0;
     SetThreadInformation(GetCurrentThread(), ThreadPowerThrottling, &throttling, sizeof(throttling));
 }
 

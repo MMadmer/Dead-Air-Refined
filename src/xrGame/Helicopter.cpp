@@ -212,6 +212,10 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     m_stepRemains = 0.0f;
     m_stepped = false;
 
+    const Fbox& box = BoundingBox();
+    m_air_body.radius = m_rotor_radius > 0.f ? m_rotor_radius : (box.vMax.x - box.vMin.x) / 2.f;
+    m_air_body.half_height = (box.vMax.y - box.vMin.y) / 2.f;
+
     if (g_Alive())
         processing_activate();
     TurnEngineSound(false);
@@ -239,6 +243,7 @@ void CHelicopter::net_Destroy()
         config->second.explosionSound.stop();
     CParticlesObject::Destroy(m_pParticle);
     m_searchlight.destroy();
+    m_route.land();
     m_movement.net_Destroy();
 #ifdef DEBUG
     Device.overlays.Remove(this);
@@ -272,6 +277,11 @@ void CHelicopter::net_Save(NET_Packet& P)
 
 float GetCurrAcc(float V0, float V1, float dist, float a0, float a1);
 
+CFlightRoute::Place CHelicopter::FlightPlace() const
+{
+    return {m_movement.currP, Fvector().setHP(m_movement.currPathH, m_movement.currPathP).mul(m_movement.curLinearSpeed)};
+}
+
 void CHelicopter::MoveStep()
 {
     Fvector dir, pathDir;
@@ -279,9 +289,11 @@ void CHelicopter::MoveStep()
     float desired_P;
     if (m_movement.type != eMovNone)
     {
-        float dist = m_movement.currP.distance_to(m_movement.desiredPoint);
+        const Nav::Aim aim =
+            m_route.aim(FlightPlace(), m_movement.desiredPoint, m_movement.GetTurnRadius(m_movement.curLinearSpeed));
+        float dist = aim.left;
 
-        dir.sub(m_movement.desiredPoint, m_movement.currP);
+        dir.sub(aim.place, m_movement.currP);
         dir.normalize_safe();
         pathDir = dir;
         dir.getHP(desired_H, desired_P);
@@ -365,6 +377,7 @@ void CHelicopter::UpdateCL()
     CExplosive::UpdateCL();
     if (PPhysicsShell() && (state() == CHelicopter::eDead))
     {
+        m_route.land();
         PPhysicsShell()->InterpolateGlobalTransform(&XFORM());
 
         IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -378,6 +391,8 @@ void CHelicopter::UpdateCL()
         PPhysicsShell()->SetTransform(XFORM(), mh_unspecified);
 
     m_movement.Update();
+    m_route.fly(*this, m_air_body, FlightPlace(), m_movement.type != eMovNone ? &m_movement.desiredPoint : nullptr,
+        m_movement.GetTurnRadius(GetMaxVelocity()));
 
     m_stepRemains += Device.fTimeDelta;
     while (m_stepRemains > STEP)

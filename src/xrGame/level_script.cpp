@@ -127,6 +127,32 @@ bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 bool is_wfx_playing() { return g_pGamePersistent->Environment().weather.EffectPlays(); }
 float get_wfx_time() { return g_pGamePersistent->Environment().weather.EffectTimeLeft(); }
 void stop_weather_fx() { g_pGamePersistent->Environment().weather.StopEffect(); }
+// The timeline of the weather effect that plays (docs/dead-air/WEATHER.md, "Timelines") at a place of the level, or where the
+// eye is.
+pcstr timeline_phase_at(Fvector place)
+{
+    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Timeline* storm = weather.Storm();
+    const env::Timeline::Phase* phase = storm ? storm->At(weather.StormTime(place)) : nullptr;
+    return phase ? phase->name.c_str() : "";
+}
+pcstr timeline_phase() { return timeline_phase_at(Device.vCameraPosition); }
+// The seconds until a phase begins there, negative since it has; math.huge while nothing that has the phase plays.
+float timeline_time_to_at(pcstr phase, Fvector place)
+{
+    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Timeline* storm = weather.Storm();
+    const env::Timeline::Phase* wanted = storm ? storm->Find(phase) : nullptr;
+    return wanted ? (wanted->begin - weather.StormTime(place)) / std::max(weather.Factor(), EPS_L) : std::numeric_limits<float>::infinity();
+}
+float timeline_time_to(pcstr phase) { return timeline_time_to_at(phase, Device.vCameraPosition); }
+float timeline_value_at(pcstr track, Fvector place)
+{
+    const env::Weather& weather = g_pGamePersistent->Environment().weather;
+    const env::Timeline* storm = weather.Storm();
+    return storm ? storm->Value(track, weather.StormTime(place)) : 0.f;
+}
+float timeline_value(pcstr track) { return timeline_value_at(track, Device.vCameraPosition); }
 void set_time_factor(const float time_factor)
 {
     if (Device.editor_mode())
@@ -1178,6 +1204,12 @@ void CLevel::script_register(lua_State* luaState)
         def("is_wfx_playing", is_wfx_playing),
         def("get_wfx_time", get_wfx_time),
         def("stop_weather_fx", stop_weather_fx),
+        def("timeline_phase", timeline_phase),
+        def("timeline_phase", timeline_phase_at),
+        def("timeline_time_to", timeline_time_to),
+        def("timeline_time_to", timeline_time_to_at),
+        def("timeline_value", timeline_value),
+        def("timeline_value", timeline_value_at),
 
         def("environment", environment),
         def("get_season_k", get_season_k),

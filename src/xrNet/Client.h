@@ -76,7 +76,8 @@ enum class Outcome : std::uint8_t
     NoRanges, // the server knows only whole assets, and a part was asked for
     NotFound,
     Rejected, // `sink` refused the bytes
-    Failed,
+    Refused,  // the server answers, and not with this asset
+    Failed,   // the connection brings nothing
     Cancelled
 };
 

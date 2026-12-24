@@ -15,7 +15,7 @@
 
 namespace xray::start
 {
-// Primary: on the thread of the frame, in the order of the table. Beside: on a worker, as soon as what it needs is up.
+// Primary: on the thread of the frame, in the order of the table. Beside: a job, as soon as what it needs is up.
 enum class Lane : u8
 {
     Primary,

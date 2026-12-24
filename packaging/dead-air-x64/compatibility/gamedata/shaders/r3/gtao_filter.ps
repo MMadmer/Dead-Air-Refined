@@ -14,15 +14,13 @@
 // the same shift); like the donor's combine, ours samples the result at plain
 // texcoords - the half-texel skew is invisible after the linear-model fit.
 //
-// Reads $user$gtao_0, writes the final AO into $user$ssao_temp (R16F), which
-// combine_1 samples as s_occ. Full resolution. The body is gtao_filter_pixel (gtao.h),
-// shared with gtao_filter.cs.
+// Reads $user$gtao_0, writes the frame's AO into $user$gtao_cur (R16F), which gtao_temporal.ps
+// accumulates. Full resolution. The body is gtao_filter_pixel (gtao.h).
 
 #include "gtao.h"
 
 // The full input signature stays: the pass links against da_fullscreen.vs.
 float main(float2 tc0 : TEXCOORD0, float4 hpos : SV_Position) : SV_Target
 {
-    DA_STAGE_EXACT float r = gtao_filter_pixel(uint2(hpos.xy));
-    return r;
+    return gtao_filter_pixel(uint2(hpos.xy));
 }

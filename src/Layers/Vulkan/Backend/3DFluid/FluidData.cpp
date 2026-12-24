@@ -41,7 +41,7 @@ CFluidData::CFluidData()
     desc.Depth = FluidManager.GetTextureDepth();
 
     gvk::ShaderResourceViewDesc SRVDesc;
-    ZeroMemory(&SRVDesc, sizeof(SRVDesc));
+    memset(&SRVDesc, 0, sizeof(SRVDesc));
     SRVDesc.ViewDimension = gvk::SRV_DIMENSION_TEXTURE3D;
     SRVDesc.Texture3D.MipLevels = 1;
     SRVDesc.Texture3D.MostDetailedMip = 0;

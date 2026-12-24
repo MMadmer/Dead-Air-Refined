@@ -12,6 +12,7 @@
 #include "xrCDB/Frustum.h"
 #include "xrCDB/Intersect.hpp"
 #include "xrCDB/SpatialIndex.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_collide_form.h"
@@ -34,7 +35,7 @@ void for_each(size_t count, bool alone, const Work& work)
 {
     if (!alone && count > 1)
     {
-        TaskScheduler->ForEachIndex(count, work);
+        TaskScheduler->ForEachIndex("ai: sight", count, work);
         return;
     }
     for (size_t i = 0; i < count; ++i)
@@ -72,7 +73,8 @@ float material_transparency(u32 material) { return GMLib.GetMaterialByIdx(u16(ma
 float through_things(const IGameObject* owner, const IGameObject* target, const Fvector& from, const Fvector& dir, float range,
     const Watcher::Rays& rays, float share)
 {
-    thread_local xr_vector<ISpatial*> met;
+    const ScratchScope scratch;
+    ScratchVector<ISpatial*> met(scratch);
     thread_local collide::rq_results hits;
 
     const auto form_of = [owner, target](ISpatial* thing, IGameObject*& object) -> ICollisionForm* {
@@ -85,7 +87,6 @@ float through_things(const IGameObject* owner, const IGameObject* target, const 
 
     const SpatialIndex& things = g_pGamePersistent->SpatialSpace;
     const collide::ray_defs by_material(from, dir, range, rays.flags, collide::rqtObject);
-    met.clear();
     things.q_ray(met, STYPE_COLLIDEABLE | STYPE_OBSTACLE, from, dir, range);
     for (ISpatial* thing : met)
     {
@@ -101,7 +102,6 @@ float through_things(const IGameObject* owner, const IGameObject* target, const 
     }
 
     const collide::ray_defs any(from, dir, range, CDB::OPT_ONLYFIRST, collide::rqtObject);
-    met.clear();
     things.q_ray(met, STYPE_VISIBLEFORAI, from, dir, range);
     for (ISpatial* thing : met)
     {
@@ -227,8 +227,8 @@ void Sight::look(Asked& asked) const
     Fmatrix view = eye.m_watcher.eye_view();
     CFrustum frustum;
     frustum.CreateFromMatrix(view, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
-    thread_local xr_vector<ISpatial*> met;
-    met.clear();
+    const ScratchScope scratch;
+    ScratchVector<ISpatial*> met(scratch);
     g_pGamePersistent->SpatialSpace.q_frustum(met, STYPE_VISIBLEFORAI, frustum);
 
     eye.m_met.clear();

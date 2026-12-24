@@ -1,19 +1,17 @@
 #pragma once
-#include "ai/monsters/state.h"
+#include "burer_state.h"
 
-template <typename _Object>
-class CStateBurerAttackGravi : public CState<_Object>
+class CStateBurerAttackGravi : public CBurerState
 {
-    using inherited = CState<_Object>;
+    using inherited = CBurerState;
 
 public:
-    CStateBurerAttackGravi(_Object* obj);
+    using inherited::inherited;
 
     void initialize() override;
     void execute() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
     bool check_start_conditions() override;
     bool check_completion() override;
 
@@ -28,9 +26,7 @@ private:
 
     } m_action;
 
-    u32 m_time_gravi_started;
-    TTime m_next_gravi_allowed_tick;
-    TTime m_anim_end_tick;
+    u32 m_time_gravi_started{};
+    TTime m_next_gravi_allowed_tick{};
+    TTime m_anim_end_tick{};
 };
-
-#include "burer_state_attack_gravi_inline.h"

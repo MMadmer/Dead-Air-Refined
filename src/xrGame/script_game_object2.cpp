@@ -18,7 +18,6 @@
 #include "script_hit.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PDA.h"
-#include "InfoPortion.h"
 #include "memory_manager.h"
 #include "AI_PhraseDialogManager.h"
 #include "xrMessages.h"

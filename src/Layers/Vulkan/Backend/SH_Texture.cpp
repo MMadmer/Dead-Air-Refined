@@ -350,7 +350,7 @@ void CTexture::apply_media(CBackend& cmd_list, u32 dwStage)
             const u8* src = pMedia->Pixels();
             u8* dst = static_cast<u8*>(mapData.pData);
             for (u32 y = 0; y < pMedia->Height(); ++y, src += row, dst += mapData.RowPitch)
-                CopyMemory(dst, src, row);
+                memcpy(dst, src, row);
             HW.get_context(cmd_list.context_id)->Unmap(T2D, 0);
         }
     }
@@ -374,13 +374,13 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
         R_CHK(HW.get_context(CHW::IMM_CTX_ID)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData));
         size_t rowSize = size_t(pAVI->m_dwWidth) * 4;
         if (mapData.RowPitch == rowSize)
-            CopyMemory(mapData.pData, ptr, rowSize * pAVI->m_dwHeight);
+            memcpy(mapData.pData, ptr, rowSize * pAVI->m_dwHeight);
         else
         {
             u8* destRow = static_cast<u8*>(mapData.pData);
             for (u32 row = 0; row < pAVI->m_dwHeight; ++row)
             {
-                CopyMemory(destRow, ptr, rowSize);
+                memcpy(destRow, ptr, rowSize);
                 ptr += rowSize;
                 destRow += mapData.RowPitch;
             }

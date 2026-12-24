@@ -23,9 +23,8 @@ cbuffer rt_sun_constants : register( b0 )
 
 Texture2D<float>	sun_depth		: register( t0 );
 Texture2D<float4>	sun_position	: register( t1 );
-Texture2D<float4>	sun_normal		: register( t2 );
 #ifdef RT_SUN_SETTLED
-Texture2D<float4>	sun_history		: register( t3 );	// rt_temporal.hlsl: x the visibility, z the view depth
+Texture2D<float4>	sun_history		: register( t2 );	// rt_temporal.hlsl: x the visibility, z the view depth
 #endif
 
 #ifdef RT_SUN_DIRECT
@@ -89,7 +88,7 @@ void main( uint3 id : SV_DispatchThreadID )
 		return;
 	}
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( sun_position, sun_normal, int2( id.xy ), view );
+	const RtSurface s = rt_surface( sun_position, int2( id.xy ) );
 	// The hands are not in the scene: they take the sun where they are in the world (a barrel out of a doorway's shadow
 	// is lit). Written as lit, they shone in full sun under any roof, since the cascades leave the static casters to
 	// these rays. The rays pass the player's own shadow model, which the hands sit inside.
@@ -100,7 +99,7 @@ void main( uint3 id : SV_DispatchThreadID )
 		[branch] if ( dot( n_hud, view.sun.xyz ) <= 0.0f )
 		{
 			const float w_hud = sun_position.Load( int3( id.xy, 0 ) ).w;
-			const float mtl_hud = ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w_hud ) : abs( w_hud );
+			const float mtl_hud = gbuf_unpack_mtl( w_hud );
 			[branch] if ( !da_is_foliage( mtl_hud ) && !da_is_snowy( mtl_hud ) )
 			{
 				sun_write( id.xy, -1.0f, 0.0f );
@@ -126,7 +125,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	[branch] if ( dot( n_world, view.sun.xyz ) <= 0.0f )
 	{
 		const float w = sun_position.Load( int3( id.xy, 0 ) ).w;
-		const float mtl = ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w ) : abs( w );
+		const float mtl = gbuf_unpack_mtl( w );
 		[branch] if ( !da_is_foliage( mtl ) && !da_is_snowy( mtl ) )
 		{
 			sun_write( id.xy, -1.0f, 0.0f );

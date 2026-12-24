@@ -2,6 +2,7 @@
 #include "GamePersistent.h"
 #include "xms_menu_world.h"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/Start/StartupProfile.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -104,7 +105,7 @@ void CGamePersistent::OnAppStart()
     StartupProfileCheckpoint("the materials");
 
     // init game globals
-    const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
+    const TaskHandle initializeGlobals = TaskScheduler->AddTask("game globals", init_game_globals);
 
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
@@ -346,9 +347,6 @@ void CGamePersistent::update_game_loaded()
 
 void CGamePersistent::OnObjectsRelcaseBatch(const xr_vector<IGameObject*>& objects)
 {
-    if (g_monster_squad)
-        g_monster_squad->remove_links(objects);
-
     xr_set<CAgentManager*> agentManagers;
     const u32 objectCount = Level().Objects.o_count();
     for (u32 i = 0; i < objectCount; ++i)
@@ -409,6 +407,7 @@ extern CUISequencer* g_tutorial2;
 void CGamePersistent::OnFrame()
 {
     CALifeStorageManager::process_saves();
+    CrashReporter::GetSession();
 
     const bool canPrepareLoadContinuation = g_pGameLevel && g_pGameLevel->bReady &&
         load_screen_renderer.NeedsUserInput();

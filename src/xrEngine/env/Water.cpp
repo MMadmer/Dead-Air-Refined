@@ -274,7 +274,7 @@ void Water::Reset()
     for (Wader& w : m_wakes)
         w.used = false;
     for (Fmatrix& rows : m_now.wave)
-        ZeroMemory(&rows, sizeof(rows));
+        memset(&rows, 0, sizeof(rows));
     m_now.body.set(m_depth, 120.f, 0.f, 0.f);
     PackWakes();
     m_now.ripple_window.set(0.f, 0.f, 0.f, 0.f);
@@ -678,7 +678,7 @@ void Water::Seed(float heading, float wavelength, float slope, float time)
     // Where the rows of a band lie across the wind, by the band's spread.
     static constexpr float across[8] = {1.f, -1.f, 0.45f, -0.45f, 0.8f, -0.8f, 0.2f, -0.2f};
 
-    ZeroMemory(m_now.wave, sizeof(m_now.wave));
+    memset(m_now.wave, 0, sizeof(m_now.wave));
     for (int r = 0; r < rows; ++r)
     {
         const int band = r % bands;

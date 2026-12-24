@@ -17,8 +17,15 @@ IC void CALifeScheduleRegistry::objects_per_update(const u32& objects_per_update
 
 IC void CALifeScheduleRegistry::update()
 {
-    if (const u32 due = m_pace.due(Device.dwTimeGlobal, m_objects_per_update, u32(objects().size())))
-        m_pace.done(inherited::update(CUpdatePredicate(due, m_objects_per_update, m_max_process_time), false));
+    const u32 due = m_pace.due(Device.dwTimeGlobal, m_objects_per_update, u32(objects().size()));
+    if (!due)
+        return;
+
+    // Behind the loading screen and on a fixed frame clock the wall clock decides nothing.
+    const bool limited = !Device.dwPrecacheFrame && !CTimerBase::FrameClockActive();
+    const float time_limit =
+        limited ? m_max_process_time * CALifePace::stretch(due, m_objects_per_update) : flt_max;
+    m_pace.done(inherited::update(CUpdatePredicate(due, time_limit, m_costs), false));
 }
 
 IC CSE_ALifeSchedulable* CALifeScheduleRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const

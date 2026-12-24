@@ -6,15 +6,15 @@ namespace xray::render
 // Three fullscreen passes over the tonemapped LDR frame in $user$generic0:
 //   1) edge detect   -> rt_smaa_edges (RG mask; discard keeps non-edges at the cleared 0)
 //   2) blend weights -> rt_smaa_blend (edge mask + two baked LUTs)
-//   3) neighbour blend -> rt_Generic, then copied back over generic0 (phase_fxaa pattern)
+//   3) neighbour blend -> rt_Generic, whose image then becomes generic0's
 // Runs in the FXAA slot of phase_combine and supersedes it (see the call site).
 // Donor deviations, on purpose: no stencil "optimization" (theirs never ran - stencil ops
 // with no DSV bound), and rt_Generic instead of their rt_Generic_2 (ours is the live light
-// accumulator, FP16 and MSAA-sampled under MSAA).
-void CRenderTarget::phase_smaa(bool copy_back)
+// accumulator, FP16).
+void CRenderTarget::phase_smaa()
 {
     // The working targets, RGBA8 like the donor's R2 flavour: the edge mask lives in RG, the blend weights use all four
-    // channels. Always single-sampled - the pass reads and writes the already-resolved LDR frame.
+    // channels.
     if (!rt_smaa_edges || !rt_smaa_blend || rt_smaa_edges->dwWidth != Device.dwRenderWidth ||
         rt_smaa_edges->dwHeight != Device.dwRenderHeight)
     {
@@ -59,13 +59,12 @@ void CRenderTarget::phase_smaa(bool copy_back)
     RCache.set_Geometry(g_combine);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-    // Pass 3: neighbourhood blending, resolved back into the frame like phase_fxaa
+    // Pass 3: neighbourhood blending
     u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Render_Depth);
     fullscreen_quad();
     RCache.set_Element(s_smaa->E[2]);
     RCache.set_Geometry(g_combine);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-    if (copy_back)
-        HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
 }
 } // namespace xray::render
