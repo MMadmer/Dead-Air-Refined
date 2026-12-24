@@ -482,8 +482,8 @@ void CGamePersistent::OnFrame()
 #endif
                         Device.dwTimeDelta = 0;
                         Device.fTimeDelta = 0.01f;
-                        Actor()->UpdateCL();
                         Actor()->shedule_Update(0);
+                        Actor()->UpdateCL();
 #ifdef DEBUG
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;

@@ -85,16 +85,27 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
-| Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
-| PostPhysics | interpolated poses are published; attachments, sound emitters and light fixtures follow |
-| Camera | the camera stack, the first-person hands, a last look at the mouse, the listener |
-| Interface | the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| PostPhysics | interpolated poses are published, the player's place first of all; debris takes its steps |
+| Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
+| Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
 | End | queues are swapped |
+
+So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
+it, and the camera stands where the body came to. What the frame update of an object asks of the physics - a push, a
+blast, the walk of a creature - is stepped in the next frame, before the update that shows it.
+
+The view is made last of what moves. Whoever the player looks through, and all he carries, wait in
+`CObjectList::Update` for the Camera phase. There `CInput::LastLook` tells what the mouse, the gyroscope and the
+touchpad moved while the turns, the steps and the other objects took their time, by the same calls as in the Input
+phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
+is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
+and nothing turns it afterwards.
 
 The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
 computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
@@ -202,11 +213,11 @@ section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key a
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
-and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
 level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
-PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
 materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
