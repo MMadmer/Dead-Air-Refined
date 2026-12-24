@@ -201,6 +201,8 @@ target_sources_grouped(
     log.h
     NET_utils.cpp
     net_utils.h
+    ReadAhead.cpp
+    ReadAhead.h
     SettingsFile.cpp
     SettingsFile.h
     xr_ini.cpp

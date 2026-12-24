@@ -17,6 +17,7 @@
 #include "da_media.h"
 #include "da_loading_presenter.h"
 #include "xrAssets/Lane.h"
+#include "xrCore/ReadAhead.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 
 #include <SDL3/SDL_events.h>
@@ -139,9 +140,17 @@ void IGame_Persistent::Level_Set(u32 id)
         R_ASSERT3(!m_loading.reached(LEVEL_KNOWN), "The level is another one than the one whose files are being loaded", Levels[id].folder);
         // The loaders look for their files in the level's folder too.
         const Assets::Lane::Pause pause(Assets::lane());
+        const ReadAhead::Pause no_reads;
         path->_set(Levels[id].folder);
     }
     Level_Current = id;
+    // The level's own files, which the steps of its loading take one after another. Its textures are asked for as they are named.
+    ReadAhead::add([](ReadAhead::Batch& batch) {
+        FS_FileSet files;
+        FS.file_list(files, "$level$", FS_ListFiles | FS_RootOnly | FS_FullName, "level,level.*");
+        for (const FS_File& file : files)
+            batch.file(file.name.c_str());
+    });
     m_loading.reach(LEVEL_KNOWN);
 }
 

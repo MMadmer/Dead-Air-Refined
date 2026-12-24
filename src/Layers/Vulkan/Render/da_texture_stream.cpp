@@ -258,6 +258,8 @@ Assets::Ticket part(CTexture* t)
 void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need = 0.f, bool batch = false)
 {
     Assets::Ticket stale;
+    const shared_str name = t->cName;
+    u32 top = level;
     {
         const std::lock_guard guard(g.lock);
         // The level a pass needs comes with the file on its way and takes the place of a step down; a batch waits for a file
@@ -275,7 +277,7 @@ void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float n
         auto job = std::make_unique<DaTextureRequest>();
         DaTextureRequest* const made = job.get();
         made->texture = t;
-        made->name = t->cName;
+        made->name = name;
         made->ask = ask;
         made->level = level;
         made->batch = batch;
@@ -285,7 +287,13 @@ void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float n
         t->m_request = made;
         // (A loader that takes it at once waits for the lock.)
         made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
+        if (ask == Ask::Level)
+            top = t->m_askedTop.load(std::memory_order_relaxed);
+        else if (ask == Ask::File && da_texture_streams(name.c_str()))
+            top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
+                t->m_residentTop.load(std::memory_order_relaxed)});
     }
+    texture_read_ahead(name, top);
     Assets::lane().drop(stale);
 }
 

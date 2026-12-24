@@ -52,6 +52,38 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 | a column of the level's air, out of its collision | `xrGame/level_air.cpp`, ENGINE_ARCHITECTURE.md "The air" | who flies there flies straight |
 
+## Reading ahead
+
+Every file is read in one way: `r_open` gives a view of the archive's mapping, of the file's own, or an unpacked copy, and the
+bytes come from the disk as somebody touches them, one page after another. `ReadAhead` (`xrCore/ReadAhead.h`) has them there
+before: who knows what will be read in a moment leaves a wish, and a job of the background asks the system for the parts of all
+the files at once (`Platform::fetch_mapped_pages`), which keeps every channel of a drive busy instead of one. They lie in
+the system's file cache then, where the loader finds them.
+
+- **A wish is a function the job calls**: it looks up the names, so it costs the one who leaves it nothing, on the game
+  thread too. It names whole files or their first bytes; once those are there it may read them and name more - the levels of a
+  texture its header places, the motions a model names. A file that lies packed in an archive comes whole and is not looked into.
+- **Nothing rests on it.** A wish that comes too late, a file that is not there, a machine with less than 512 MB of memory to
+  spare: the file is read as it is opened. No answer, no handle and no error comes back.
+- **What the names mean changes under a `ReadAhead::Pause`** beside the lane's: it forgets what was wished for, waits for
+  the step of 16 MB under way and lets nothing begin.
+
+| Who wishes | For what |
+|---|---|
+| a texture's request (`texture_read_ahead`) | the header, then the levels the load will copy |
+| `IRender::model_Announce` | the model, then the files of motions it names that are not in the memory |
+| who comes online (`Spawner`) | the recordings his section and his voice name; their sources are prepared, not read |
+| `IGame_Persistent::Level_Set` | `level` and every `level.*` of the level, which its loading takes one after another |
+
+New work of the lane that reads files leaves its wish where it is queued.
+
+There is no second way of reading beside the mappings. A direct read into the memory of an upload would need every level
+of a texture to lie at a multiple of its blocks' size from a sector of the disk, and in an archive the files follow one
+another without gaps; and a chain that was given back and is wanted again would come from the disk, where the cache still
+holds it. What is left is the copy, and nobody waits for that: `InitUploader` (`src/Layers/Vulkan/Core/vk_infra.cpp`) takes
+room under its lock, copies outside of it and records under it again, so neither another loader nor the frame that submits
+stands behind a page that is still on the disk.
+
 ## The stores
 
 `Assets::Store` (`Store.h`) keeps the assets of one kind by name.

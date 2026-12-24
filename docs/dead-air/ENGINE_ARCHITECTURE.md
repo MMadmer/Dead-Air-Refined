@@ -93,6 +93,8 @@ needs, and that is the only order there is besides the main line's own. `CLevel:
 - A step that fails says so with `give_up`: what has not begun is passed over, and the last step, which comes after everything
   that runs beside the line too, takes the level down. Whoever leaves a loading half way (a disconnect, the end of the program)
   calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down whatever part of a level there is.
+- The level's own files are read ahead of the steps that take them, from the moment the level is known (ASSETS.md, "Reading
+  ahead").
 - Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
   there, and wait for the first updates of the level.
 
