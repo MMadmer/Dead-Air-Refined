@@ -5,6 +5,10 @@ include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
 if (WIN32)
     file(GLOB _tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp")
     list(APPEND _tests physics_stage.cpp physics_stage.h sound/SoundMeter.cpp sound/SoundMeter.h sound/SoundScene.cpp sound/SoundScene.h)
+    file(GLOB _fuzz_base CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/base/*.cpp")
+    file(GLOB _fuzz_game CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/game/*.cpp")
+    list(APPEND _tests fuzz/fuzz.cpp fuzz/fuzz.h ${_fuzz_base} ${_fuzz_game})
+    set(_foreign_readers xrVulkanImage xrVoxel) # what the program itself reaches through other modules
 
     # These see a module from inside: its headers, its definitions.
     set_source_files_properties(animation_tests.cpp PROPERTIES
@@ -44,5 +48,25 @@ endif()
 add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
-target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES})
+target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# The search for inputs that break a reader (fuzz/fuzz.h). GrizzlyFuzz holds the readers of the modules that link without
+# the engine, GrizzlyFuzzGame those that need all of it.
+if (WIN32 AND XRAY_USE_ASAN)
+    set(_base_modules xrAICore xrCDB xrContentSync xrCore xrMaterialSystem xrNet xrParticles xrScriptEngine xrServices
+        xrSound xrVulkanImage xrVoxel)
+    xray_guide_fuzzer(${XRAY_PROGRAM_MODULES} xrVulkanImage xrVoxel)
+    foreach (_fuzzer GrizzlyFuzz GrizzlyFuzzGame)
+        add_executable(${_fuzzer} EXCLUDE_FROM_ALL fuzz/fuzz.cpp fuzz/fuzz.h fuzz/main.cpp)
+        target_include_directories(${_fuzzer} PRIVATE
+            "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
+        target_compile_definitions(${_fuzzer} PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
+        target_link_libraries(${_fuzzer} PRIVATE clang_rt.fuzzer_MD-x86_64.lib dbghelp)
+        target_link_options(${_fuzzer} PRIVATE /SUBSYSTEM:CONSOLE)
+    endforeach()
+    target_sources(GrizzlyFuzz PRIVATE without_engine.cpp ${_fuzz_base})
+    target_link_libraries(GrizzlyFuzz PRIVATE ${_base_modules})
+    target_sources(GrizzlyFuzzGame PRIVATE ${_fuzz_game})
+    target_link_libraries(GrizzlyFuzzGame PRIVATE ${XRAY_PROGRAM_MODULES} xrVulkanImage xrVoxel)
+endif()

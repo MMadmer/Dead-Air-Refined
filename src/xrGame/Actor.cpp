@@ -74,7 +74,7 @@
 #include "da_script_cam.h"
 #include "da_water_actor.h"
 #include "PHMovementControl.h"
-#include "xrEngine/xr_ioconsole.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 

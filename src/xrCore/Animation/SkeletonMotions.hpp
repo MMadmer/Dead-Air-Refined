@@ -97,7 +97,7 @@ public:
     CPartDef() : Name(nullptr){};
 
     [[nodiscard]]
-    u32 mem_usage() const { return sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name); }
+    u32 mem_usage() const { return u32(sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name)); }
 };
 class CPartition
 {

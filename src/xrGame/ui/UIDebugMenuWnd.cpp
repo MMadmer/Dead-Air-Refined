@@ -311,9 +311,9 @@ public:
     void OnMouseScroll(float direction) override
     {
         const size_t step = 3;
-        if (direction == WINDOW_MOUSE_WHEEL_UP)
+        if (direction == float(WINDOW_MOUSE_WHEEL_UP))
             SetTop(top > step ? top - step : 0);
-        else if (direction == WINDOW_MOUSE_WHEEL_DOWN)
+        else if (direction == float(WINDOW_MOUSE_WHEEL_DOWN))
             SetTop(top + step);
         owner->OnListScrolled();
     }

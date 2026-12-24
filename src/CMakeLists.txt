@@ -23,3 +23,8 @@ include(XRay.Batches)
 foreach (_module IN LISTS _modules)
     xray_batches(${_module})
 endforeach()
+
+if (MSVC)
+    # Of every target of this folder, once all are there.
+    include(XRay.Warnings)
+endif()
