@@ -121,7 +121,10 @@ void add(CALifeRegistryContainer& container, u16 id, typename Registry::_data da
 CALifeRegistryContainer& registries()
 {
     CALifeRegistryContainer& made = *xr_new<CALifeRegistryContainer>();
-    add<CInfoPortionRegistry>(made, 0, {"first_info", "second_info"});
+    KnownInfos infos;
+    infos.Add("first_info");
+    infos.Add("second_info");
+    add<CInfoPortionRegistry>(made, 0, infos);
     RELATION_DATA relations;
     relations.personal[7] = relation(-1000);
     relations.communities[2] = relation(500);
@@ -132,7 +135,9 @@ CALifeRegistryContainer& registries()
     news.news_text = "a_text";
     news.texture_name = "a_texture";
     news.receive_time = 0x1122334455667788;
-    add<CGameNewsRegistry>(made, 0, {news});
+    NewsLog log;
+    log.Add(news);
+    add<CGameNewsRegistry>(made, 0, log);
     int character = 1;
     made.get<CSpecificCharacterRegistry>().add("a_character", character);
     add<CMapLocationRegistry>(made, 0, {});
