@@ -754,8 +754,7 @@ Feature names: `knowledge`, `awareness`, `concealment`, `full_los`, `hearing`, `
 seamless.
 
 Output: `[ai] t=<s> dt=<s> frames=<n> key=value ...` and `[ai] c=<community> key=value ...`, a long table on several
-lines with the same prefix (under 1000 characters each: the log file keeps 1023 characters of a line and drops its
-line break). `p_*_us` are microseconds per second of game time (ms per frame = value x dt / frames / 1000).
+lines with the same prefix (under 1000 characters each). `p_*_us` are microseconds per second of game time (ms per frame = value x dt / frames / 1000).
 
 | Part | Counters |
 |---|---|

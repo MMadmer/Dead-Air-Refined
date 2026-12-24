@@ -515,26 +515,7 @@ void CrashReporter::SetLogFile(pcstr path)
     copy_text(block().places.log, Platform::full_path(path).c_str());
 }
 
-void CrashReporter::NoteLogLine(pcstr line)
-{
-    LogEnd& log = block().log;
-    u64 at = log.written.load(std::memory_order_relaxed);
-    const auto add = [&log, &at](pcstr bytes, size_t count)
-    {
-        while (count)
-        {
-            const size_t place = static_cast<size_t>(at % std::size(log.bytes));
-            const size_t part = std::min(count, std::size(log.bytes) - place);
-            memcpy(log.bytes + place, bytes, part);
-            at += part;
-            bytes += part;
-            count -= part;
-        }
-    };
-    add(line, xr_strlen(line));
-    add("\r\n", 2);
-    log.written.store(at, std::memory_order_release);
-}
+LogEnd& CrashReporter::LogMemory() { return block().log; }
 
 void CrashReporter::SetContent(pcstr state_folder, bool manifest)
 {
