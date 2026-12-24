@@ -44,10 +44,13 @@ JPH::Vec3 middle_of(const JPH::Body& body, const JPH::SubShapeID& part)
         .mShapePositionCOM;
 }
 
-// What stands is as heavy as the world.
+// What stands or is led is as heavy as the world, unless it pushes nothing.
 float inverse_mass(const JPH::Body& body)
 {
-    return body.IsDynamic() ? body.GetMotionProperties()->GetInverseMass() : 0.f;
+    const Record* const record = record_of(body);
+    return body.IsDynamic() || (body.IsKinematic() && record->rules.ghost) ?
+        body.GetMotionProperties()->GetInverseMassUnchecked() :
+        0.f;
 }
 
 float half_square(float speed) { return 0.5f * speed * speed; }
@@ -67,6 +70,7 @@ Contacts::Met::Met(const JPH::Body& of, const JPH::SubShapeID& at) : body(of), r
     const JPH::uint64 data = of.GetShape()->GetSubShapeUserData(at);
     material = part_material(data);
     bone = record ? part_bone(data) : u16(-1);
+    told = !record || part_told(data);
 }
 
 void Contacts::begin_step(const Fvector& fall)
@@ -215,7 +219,7 @@ void Contacts::meet(
     const float closing = closing_speed(body1, body2, contact);
     const float gap = -contact.mPenetrationDepth;
     const bool touch = gap <= touch_gap || gap <= closing * fixed_step;
-    if (touch && (rules1.heard || rules2.heard))
+    if (touch && (rules1.heard || rules2.heard) && met1.told && met2.told)
         tell(met1, met2, contact, held);
     settings.mIsSensor = !held;
     if (!held)

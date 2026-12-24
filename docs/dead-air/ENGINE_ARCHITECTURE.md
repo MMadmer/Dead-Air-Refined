@@ -563,10 +563,18 @@ and beasts on foot mind each other by rules of their own (`moving_objects.h`), w
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
 actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
-- A driver moves what its host says it drives (`SeatHost::drives`), and that is `CCar` alone: it reads the pedals by how far
-  they are down, the wheel, the gears and the hand brake. A helicopter flies and a creature walks by the ways the AI plans;
-  neither has a model of movement a hand could steer, so a driver's seat on them is a passenger's. `lift`, `pitch` and
-  `roll` of the intent wait for the first host that flies by them, and scripts do not see them until there is one.
+- `Parts::Chassis` (`src/xrGame/vehicles`) is the part that makes a vehicle of an object. `ChassisDef` is what its section
+  says; `DriveTrain` is the engine, the gearbox and the tank and knows no body; a `ChassisMover` turns the intent and what
+  the engine gives into forces of its kind. `WheelMover` is the one of wheels and of tracks, over the wheels of the physics
+  (section 5, "A vehicle"); a rotor will be another one beside it, and the part gives each of them the same intent. They
+  move in the steps of the physics, in seconds of its own, so a slow frame and a fast one drive alike.
+- The part does not ask who drives. Whoever sits in the driver's seat of an object with an engine under it moves it
+  (`SeatHost::drives`, `SeatHost::operate`), and a class adds only what is its own: `CCar` its doors, its lights, its
+  weapon and what breaks. For a driver who goes by the roads `on_road()` says what the vehicle is (`Nav::Vehicle`),
+  `wheels()` where it stands and how it goes, and `follow()` makes the intent of a `CDriveRoute`.
+- A helicopter flies and a creature walks by the ways the AI plans; neither has a chassis, so a driver's seat on them is a
+  passenger's. `lift`, `pitch` and `roll` of the intent wait for the first mover that flies by them, and scripts do not see
+  them until there is one.
 - `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
   has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
   every other object has a plain one.
@@ -718,8 +726,9 @@ shapes they carry (`IPhysicsGeometry.h`), characters (`PHCharacter.h`), the worl
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
 boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`,
-`SolverWalker.h`, `SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Everything of the physics
-lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what stands until it breaks, characters.
+`SolverWalker.h`, `SolverVehicle.h`, `SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder.
+Everything of the physics lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what stands until it
+breaks, characters.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
@@ -739,6 +748,13 @@ lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what sta
   leaves has limits, which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways
   are counted from the pose the joint was made in, the second body against the first. The library's own constraint serves
   all of them but the wheel, which the first body steers and springs while it spins (`SolverWheel.h`).
+- **A vehicle** (`SolverVehicle.h`) is a body on wheels, or on tracks: wheels that turn together. A wheel is no body on a
+  joint: its cylinder is cast down from the highest place it may take onto what the rules of the body let it stand on - ice
+  among it, a wall never -, holds the body up by its spring and pushes it along and across its way by no more than the
+  friction of the two materials under its load. What the engine, the brakes and the ground do to the turn of the rims is
+  solved as one inside every iteration, so a locked wheel slides, a braked car stands on a slope and nothing depends on
+  how light a wheel is. A wall is met by the body's own forms. The bodies of the wheels are led after every step to where
+  the wheels are and hold nothing; the ground that slows one of them down slows the vehicle.
 - **Questions that need no step**: how deep a body is in what it meets (`World::sunk`), how far bodies that keep together
   get along a way when they slide along what holds them (`World::free_way`), and where the nearest place is that has room
   for forms which are no body yet (`World::find_place`): they are pushed out of what they are in and never through the
@@ -762,6 +778,11 @@ body is always an `SPHContactOwner`: the rules, the listeners and the object of 
 - A joint of the game (`CPHJoint`) keeps the bones' own axes and signs and makes one joint of the solver of them; its limits
   and its friction are that joint's. What scripts and cars ask of it - angles, speeds, motors - is answered in the
   game's axes.
+- A shell goes on wheels when it is told which bones they are (`CPhysicsShell::go_on_wheels`, `CPHVehicle`): the joint of a
+  wheel says where it hangs, what it spins about, how it is sprung and how far it is steered, its form how large it is. The
+  first element carries them: it has their mass, takes what pushes them, and keeps off walls by a guard over each wheel,
+  a form nobody is told of. The joints are at rest and go on telling the angles; whoever changes the spring or the axle of
+  one changes the wheel. A wheel that breaks off is a body of its own again and its joint is gone, the others roll on.
 - What breaks is asked after every step: a joint by the load of its two bodies (`CPHJointDestroyInfo`), a bone by the load
   its part of an element bears (`CPHFracture`). A part that broke off becomes an element of a shell of its own where it is
   (`CPHShellSplitterHolder`), with the velocity it had there; the joints it had go on holding it.

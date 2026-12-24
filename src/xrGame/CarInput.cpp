@@ -16,43 +16,6 @@
 #include "Level.h"
 #include "CarWeapon.h"
 
-void CCar::Operate(const ControlIntent& intent)
-{
-    if (intent.is_pressed(ControlIntent::GearUp))
-        TransmissionUp();
-    if (intent.is_pressed(ControlIntent::GearDown))
-        TransmissionDown();
-
-    // The gearbox knows a pedal as up or down, and one is let go of before the other is pressed; the torque of the engine
-    // and of the brakes goes by how far it is down.
-    const bool forward = intent.throttle > 0.f, back = intent.brake > 0.f;
-    m_throttle = forward ? intent.throttle : 1.f;
-    m_brake = back ? intent.brake : 1.f;
-    const bool hand_brake = intent.is_held(ControlIntent::Handbrake);
-    if (fwp && !forward)
-        ReleaseForward();
-    if (bkp && !back)
-        ReleaseBack();
-    if (brp && !hand_brake)
-        ReleaseBreaks();
-    if (forward && !fwp)
-        PressForward();
-    if (back && !bkp)
-        PressBack();
-    if (hand_brake && !brp)
-        PressBreaks();
-
-    // An engine started after the pedal was pressed takes the car on.
-    if (b_engine_on && e_state_drive == neutral && !b_breaks && fwp != bkp)
-        fwp ? DriveForward() : DriveBack();
-
-    if (!fsimilar(m_wheel, intent.steer))
-    {
-        m_wheel = intent.steer;
-        Steer(m_wheel);
-    }
-}
-
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 {
     if (tpEntityAction->m_tMovementAction.m_bCompleted)
@@ -77,7 +40,7 @@ bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         intent.pressed |= ControlIntent::GearDown;
     if (down(Keys::eInputKeyBreaks))
         intent.held |= ControlIntent::Handbrake;
-    Operate(intent);
+    chassis().operate(intent);
 
     return true;
 }

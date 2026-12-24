@@ -39,6 +39,7 @@ struct Part
     std::variant<Fobb, Fsphere, Fcylinder> form;
     u16 material{};
     u16 bone{u16(-1)}; // what its contacts are told with
+    bool told{true}; // the game hears of its contacts
 };
 
 float volume(const Part& part);
@@ -55,6 +56,8 @@ struct Mass
 
     // The same with a center that is named, not found: the body turns about it.
     Mass about(const Fvector& point) const;
+    // The same in the frame where its own one stands at `place`.
+    Mass seen_from(const Fmatrix& place) const;
 
     void add(const Mass& other);
     void take(const Mass& part); // of what was added

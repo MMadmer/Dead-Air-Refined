@@ -104,6 +104,8 @@ bool da_ice_holds(const Fvector& p)
     return s == da_ice_solid || s == da_ice_weak;
 }
 
+bool da_ice_season() { return da_climate_enabled() && da_climate_ice_strength(1.f, false) >= da_ice_cfg().hold; }
+
 void da_ice_hole_add(const Fvector& p, float radius, u8 kind)
 {
     if (radius <= 0.f)

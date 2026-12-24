@@ -9,6 +9,7 @@
 #include "PHJointDestroyInfo.h"
 #include "PHShellBuildJoint.h"
 #include "PHShellSplitter.h"
+#include "PHVehicle.h"
 #include "PHWorld.h"
 #include "PhysicsShellAnimator.h"
 #include "phvalide.h"
@@ -881,8 +882,28 @@ CPhysicsElement* CPHShell::NearestToPoint(const Fvector& point, NearestToPointCa
     }
     return nearest_element;
 }
+CPHVehicle& CPHShell::go_on_wheels(const Fmatrix& object, std::span<const SPHWheelDesc> wheels)
+{
+    VERIFY(isActive());
+    m_vehicle.reset();
+    m_vehicle = std::make_unique<CPHVehicle>(*this, object, wheels);
+    return *m_vehicle;
+}
+
+void CPHShell::leaves_vehicle(u16 from, u16 to)
+{
+    if (!m_vehicle)
+        return;
+    if (from == 0 && to > 0)
+        m_vehicle.reset();
+    else
+        for (u16 i = from; i < to; ++i)
+            m_vehicle->let_go(*elements[i]);
+}
+
 void CPHShell::PassEndElements(u16 from, u16 to, CPHShell* dest)
 {
+    leaves_vehicle(from, to);
     auto i_from = elements.begin() + from, e = elements.begin() + to;
     if (from != to)
     {
@@ -914,6 +935,7 @@ void CPHShell::PassEndJoints(u16 from, u16 to, CPHShell* dest)
 
 void CPHShell::DeleteElement(u16 element)
 {
+    leaves_vehicle(element, u16(element + 1));
     elements[element]->Deactivate();
     xr_delete(elements[element]);
     elements.erase(elements.begin() + element);

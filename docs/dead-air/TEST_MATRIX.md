@@ -205,7 +205,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `pda_motions` | Which cycle the hands hold the PDA by (xrGame/player/PdaMotions.h): the one that says most of what the player does among those a set of motions has, down to the plain idle. | unit | 3 | - |
 | `perception` | What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
 | `perception_bench` | the times of `perception` | bench | 1 | - |
-| `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 47 | 61 of `physics/` |
+| `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 53 | 67 of `physics/` |
 | `pieces` | How near the camera comes while something loads: the pieces of a level (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming") and the levels of the textures (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming"). | unit | 5 | - |
 | `planner` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
 | `planner_bench` | the times of `planner` | bench | 1 | - |
@@ -235,7 +235,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
-| `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 26 | - |
+| `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 30 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 25 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
 | `sound_feed` | The sound of a film on its way through the mixer (xrSound/SoundFeed.h, SoundFilms.h), without a device: what is fed is what is heard, in two channels, on the bus of the music; how far the listener has come is told; what goes fades out. | unit | 6 | - |
@@ -256,6 +256,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `ui_bench` | the times of `ui` | bench | 1 | - |
 | `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 23 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
+| `vehicles` | Vehicles: what a section makes of one, what the pedals mean, and how the engine and the gearbox answer them. How a vehicle goes over the ground by them is a matter of the physics suite. | unit | 7 | - |
 | `video` | The texels of a video's frame (xrEngine/VideoTexels.h): each is made of the samples over it, and nothing past the picture is written or read. | unit | 3 | - |
 | `vitals` | What time does to a body (xrGame/condition/Vitals.h) against the update of release 1.6.8, line by line as its condition had it: a night of sleep and a day of hits give the same numbers to the last bit. Then what a forecast, a medicine and a closed wound promise. | unit | 9 | - |
 | `volume` | The volume of a trigger, an anomaly or a restrictor against slow answers: its surface sampled, a ray walked, and the six planes of a box as release 1.6.8 built them. | unit | 4 | - |

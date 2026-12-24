@@ -62,8 +62,10 @@
 //   "Parts of an object").
 // - seats: any object may have seats, for the player and NPCs alike; scripts say who sits in them and give an NPC in one
 //   its orders (MODDING.md, "Seats").
+// - chassis: any object may have an engine, wheels and tracks, described in the configs, and whoever sits in its driver's
+//   seat drives it (MODDING.md, "Vehicles").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts seats"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts seats chassis"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

@@ -5,6 +5,7 @@
 #include "PHElement.h"
 #include "PHJointDestroyInfo.h"
 #include "PHShell.h"
+#include "PHVehicle.h"
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
 
@@ -152,6 +153,12 @@ void CPHJoint::SetAxisDir(const float x, const float y, const float z, const int
     LimitAxisNum(aimed);
     if (aimed < 0)
         return;
+    if (CPHVehicle* const vehicle = pShell->vehicle(); vehicle && vehicle->carries(*this))
+    {
+        if (aimed == 1)
+            vehicle->axle_changed(*this, {x, y, z});
+        return;
+    }
     const Solver::World& world = ph_world->Bodies();
     std::array<Fvector, Solver::JointDesc::most_axes> directions{};
     for (u32 axis = 0; axis < used_axes(); ++axis)
@@ -223,6 +230,15 @@ Solver::JointDrive CPHJoint::drive_for_solver(u32 axis) const
 }
 
 Solver::JointSpring CPHJoint::spring_for_solver() const { return {wheel_spring * m_spring, wheel_damping * m_damping}; }
+
+void CPHJoint::set_holding(bool holds) { ph_world->Bodies().set_holding(m_joint, holds); }
+
+Solver::JointLimits CPHJoint::steering_limits(const Fvector& about) const
+{
+    const Solver::JointLimits limits = limits_for_solver(0);
+    const bool along = ph_world->Bodies().direction(m_joint, solver_axis(0).number).dotproduct(about) > 0.f;
+    return along ? limits : Solver::JointLimits{-limits.high, -limits.low};
+}
 
 void CPHJoint::join(const Fvector& at, const std::array<Fvector, Solver::JointDesc::most_axes>& directions)
 {
@@ -425,8 +441,11 @@ void CPHJoint::SetJointSDfactors(float spring_factor, float damping_factor)
 {
     m_spring = spring_factor;
     m_damping = damping_factor;
-    if (joined() && eType == hinge2)
-        change_joint([this](Solver::World& world) { world.set_spring(m_joint, spring_for_solver()); });
+    if (!joined() || eType != hinge2)
+        return;
+    change_joint([this](Solver::World& world) { world.set_spring(m_joint, spring_for_solver()); });
+    if (CPHVehicle* const vehicle = pShell->vehicle())
+        vehicle->spring_changed(*this);
 }
 
 void CPHJoint::GetJointSDfactors(float& spring_factor, float& damping_factor)

@@ -6,8 +6,11 @@
 #include "PHShellSplitter.h"
 #include "PHUpdateObject.h"
 
+#include <memory>
+
 class CPHShellSplitterHolder;
 class CPhysicsShellAnimator;
+class CPHVehicle;
 
 // Bodies of the solver joined into one thing. The world updates it for as long as one of them moves.
 class CPHShell : public CPhysicsShell, public CPHUpdateObject
@@ -28,6 +31,7 @@ class CPHShell : public CPhysicsShell, public CPHUpdateObject
     SPHCollideClasses m_classes;
 
     CPhysicsShellAnimator* m_pPhysicsShellAnimatorC{};
+    std::unique_ptr<CPHVehicle> m_vehicle;
 
 public:
     Fmatrix m_object_in_root{Fidentity};
@@ -64,6 +68,8 @@ public:
     void Activate(const Fmatrix& start_from, bool disable = false) override{};
 
     CPhysicsShellAnimator* PPhysicsShellAnimator() override { return m_pPhysicsShellAnimatorC; };
+    CPHVehicle& go_on_wheels(const Fmatrix& object, std::span<const SPHWheelDesc> wheels) override;
+    CPHVehicle* vehicle() const override { return m_vehicle.get(); }
     void Build(bool disable = false) override;
     void RunSimulation(bool place_current_forms = true) override;
     void net_Export(NET_Packet& P) override;
@@ -206,6 +212,8 @@ public:
     void PassEndJoints(u16 from, u16 to, CPHShell* dest);
     void DeleteElement(u16 element);
     void DeleteJoint(u16 joint);
+    // The vehicle goes on without what leaves the shell, and no further without its chassis.
+    void leaves_vehicle(u16 from, u16 to);
     u16 BoneIdToRootGeom(u16 id);
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 private:

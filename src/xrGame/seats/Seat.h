@@ -23,6 +23,7 @@ struct SeatGun;
 
 namespace Parts
 {
+class Chassis;
 class Seats;
 }
 
@@ -108,14 +109,18 @@ protected:
     // The first one in a seat of the role.
     [[nodiscard]] CEntityAlive* occupant(SeatRole role) const;
 
+private:
+    // What the one in the seat drives, or null.
+    [[nodiscard]] Parts::Chassis* driven_from(const Seat& seat) const;
+
 public:
     explicit SeatHost(Parts::Seats& seats);
     virtual ~SeatHost() = default;
 
     // What the class and the model say of a seat, before the section does.
     virtual void describe_seat(SeatDef& /*seat*/, u16 /*index*/) const {}
-    // It moves by what whoever sits in the driver's seat wants.
-    [[nodiscard]] virtual bool drives() const { return false; }
+    // It moves by what whoever sits in the driver's seat wants: it has a chassis (vehicles/Chassis.h) with an engine.
+    [[nodiscard]] virtual bool drives() const;
     // There is something left to sit on.
     [[nodiscard]] virtual bool holds_together() const;
     // So far from his eyes the player gets hold of the object from the outside, in metres.
@@ -125,10 +130,10 @@ public:
     // The same from the inside; the point he gets out at, if the object has one for him.
     virtual bool lets_out(const Seat& /*seat*/, const SeatLook& /*look*/, xr_vector<Fvector>& /*exits*/) { return true; }
 
-    virtual void seat_taken(Seat& /*seat*/) {}
+    // Here a driver gets hold of the chassis, leaves it and drives it: a class that says more says this too.
+    virtual void seat_taken(Seat& seat);
     // The seat is empty already.
-    virtual void seat_left(Seat& /*seat*/, CEntityAlive& /*who*/) {}
-
+    virtual void seat_left(Seat& seat, CEntityAlive& who);
     virtual void operate(Seat& seat, const ControlIntent& intent);
     // Before the first view is made in a frame, for one that does not turn with the look alone.
     virtual void lead_view(Seat& /*seat*/, CCameraBase& /*view*/) {}

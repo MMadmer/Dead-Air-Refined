@@ -89,6 +89,19 @@ Mass Mass::about(const Fvector& point) const
     return mass;
 }
 
+Mass Mass::seen_from(const Fmatrix& place) const
+{
+    const Fvector* const axes[]{&place.i, &place.j, &place.k};
+    Mass mass{amount};
+    place.transform_tiny(mass.center, center);
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 3; ++column)
+            for (int one = 0; one < 3; ++one)
+                for (int other = 0; other < 3; ++other)
+                    mass.inertia.m[row][column] += (*axes[one])[row] * inertia.m[one][other] * (*axes[other])[column];
+    return mass;
+}
+
 Fvector Mass::turned_by(const Fvector& torque) const
 {
     const Fvector a = Fvector().crossproduct(inertia.j, inertia.k);

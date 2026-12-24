@@ -5,6 +5,7 @@
 #include "SolverInside.h"
 
 #include "SolverShape.h"
+#include "SolverVehicle.h"
 #include "xrCDB/xrCDB.h"
 #include "xrCommon/xr_smart_pointers.h"
 
@@ -367,10 +368,14 @@ void World::step()
 {
     Inside& in = *m_inside;
     in.follow_terrain();
+    for (Vehicle* const vehicle : in.vehicles)
+        vehicle->begin_step();
     in.begin_step();
     JPH::EPhysicsUpdateError error{};
     in.jobs.run([&] { error = in.system.Update(fixed_step, 1, &in.scratch, &in.jobs); });
     in.report(error, in.contacts.end_step());
+    for (Vehicle* const vehicle : in.vehicles)
+        vehicle->end_step();
     in.each_awake([gravity = in.system.GetGravity()](JPH::Body& body, Record& record) {
         if (!body.IsDynamic())
             return;
@@ -648,6 +653,12 @@ void World::rejoin(JointId id, BodyId first)
     in.stir(id);
     in.joints.move(id, in.body(first));
     in.stir(id);
+}
+
+void World::set_holding(JointId id, bool holds)
+{
+    m_inside->joints[id].SetEnabled(holds);
+    m_inside->stir(id);
 }
 
 void World::set_limits(JointId id, u32 axis, const JointLimits& limits)

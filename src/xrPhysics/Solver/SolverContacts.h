@@ -66,6 +66,7 @@ private:
         JPH::SubShapeID part;
         u16 material;
         u16 bone;
+        bool told; // the game may hear of what the shape meets
 
         Met(const JPH::Body& of, const JPH::SubShapeID& at);
     };
