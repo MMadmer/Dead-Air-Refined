@@ -101,6 +101,7 @@ void CRenderDevice::RenderEnd()
             FS.forget_archive_pages();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
+            g_pGamePersistent->LoadShown();
             if (g_pGamePersistent->GameType() == eGameIDSingle && !psDeviceFlags.test(rsAlwaysActive))
             {
                 if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
@@ -120,7 +121,7 @@ void CRenderDevice::RenderEnd()
     static u32 framesAfterLoading = 0;
     if (precacheOver)
         da_loading_presenter_hide();
-    else if (!load_screen_renderer.IsActive() && g_loading_events.empty() && g_pGamePersistent && g_pGamePersistent->IsLoaded())
+    else if (!load_screen_renderer.IsActive() && g_pGamePersistent && !g_pGamePersistent->Loading().active() && g_pGamePersistent->IsLoaded())
     {
         if (framesAfterLoading < 3)
             ++framesAfterLoading;
@@ -151,7 +152,7 @@ void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
     }
     // The game's objects are spawned: the pipelines of their shaders build beside the precache's frames.
     GEnv.Render->PrewarmPipelines();
-    if (!precache_light && g_pGameLevel && g_loading_events.empty())
+    if (!precache_light && g_pGameLevel && !g_pGamePersistent->Loading().active())
     {
         precache_light = GEnv.Render->light_create();
         precache_light->set_shadow(false);
@@ -191,8 +192,6 @@ void CRenderDevice::CalcFrameStats()
 
 int g_svDedicateServerUpdateReate = 100;
 
-xr_list<LOADING_EVENT> g_loading_events;
-
 bool CRenderDevice::BeforeFrame()
 {
     if (!b_is_Ready)
@@ -206,10 +205,9 @@ bool CRenderDevice::BeforeFrame()
     else
         g_bEnableStatGather = false;
 
-    if (!g_loading_events.empty())
+    if (g_pGamePersistent && g_pGamePersistent->Loading().active())
     {
-        if (g_loading_events.front()())
-            g_loading_events.pop_front();
+        g_pGamePersistent->LoadAdvance();
         g_pGamePersistent->LoadDraw();
         return false;
     }
