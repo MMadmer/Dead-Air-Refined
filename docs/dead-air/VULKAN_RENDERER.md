@@ -794,7 +794,7 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   through its `SKIN_0` branch. A mod's `skin.h` that unpacks quantised positions (`ResourceManager::CompatibilityCheck`)
   gets the position and the texture coordinates quantised as it expects.
 - **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
-  shapes. The marks on a body are posed on the processor: they are a few triangles that the static vertex stream takes.
+  shapes. A mark on a body holds on to the bones it was made on (section 20) and needs no vertices.
 
 ## 18. What a view sees (1.7.0)
 
@@ -836,3 +836,54 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   and the reeds that stand in for the stock ones, the registry of the GPU-driven trees. The next frame takes the trees in
   again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
   not static and is left out with a line in the log.
+
+## 19. The surface of a pixel
+
+- **The normal** is octahedral in the two half floats of the position target's xy (`gbuffer_pack.h`,
+  `gbuf_pack_normal` / `gbuf_unpack_normal`; four at once for a gather: `gbuf_unpack_normal_z`), its pole on the axis to
+  the camera: every normal that faces the camera lies in the inner diamond, where the code is continuous and a half
+  float the finest. The error over the sphere is 0.015 degrees on average and 0.06 at most, and the same at grazing
+  angles. The unpack returns a unit normal whatever length was packed. A shader reads a normal by these functions
+  alone, never by a component.
+- **The view depth** is `gbuffer_view_z(tc, s_position.z)` (`da_depth.h`; `da_view_z` by the pixel). The position target
+  keeps it as a half float with the bump map's relief added, in steps of a thousandth of the distance; the hardware
+  depth resolves 2 mm at 60 m and 8 mm at 125 m. Up to 16 m the stored value is the depth, because its relief is the
+  detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
+  step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
+  the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
+  function on both sides. `s_position.z` stays written for a mod's own shaders.
+- **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
+  to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
+  projection for it. Under MSAA there is no copy and every function returns the stored depth.
+
+## 20. Marks
+
+Bullet holes, blood and scorch are boxes that project a picture onto what the G-buffer holds inside them
+(`da_decals.cpp`; the records without the renderer: `da_decal_marks.h`). They are drawn after the scene's geometry and
+the copy of its depth, before the wet and the snow passes.
+
+- **The record.** Three half axes and a centre: x along the picture's width, y up it, z into the surface. The picture
+  stands upright on a wall, turned by up to 20 degrees, and reaches as far as the mark's size to every side. The box is as
+  deep as it is wide, 5 cm at least, and half that for a mark over half a metre. 4096 marks live at once: past that the
+  oldest gives its place. A mark within 2 cm of one with the same picture on the same body replaces it. `r__wallmark_ttl`
+  is its life in seconds, ten times that for a mark of the level while it is in view.
+- **What it lies on.** A mark of the level lies in the world. A mark on a body - a door, a crate, a car, a creature -
+  keeps its box in the pose the skin was made in, with the strongest bones of the face the shot met; each frame the
+  bones' blended matrix and the body's own transform carry it. It is drawn in the frames its visual is, and goes with
+  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them.
+- **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
+  markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
+  slice of the depth. A mark never climbs from the ground onto the body lying on it.
+- **The pixel** (`da_decal.h`). The place comes from the depth buffer, the normal from the nearer neighbour along each
+  axis, the picture's footprint from the plane of the two, so no edge of the geometry shows in the mark and the picture is
+  filtered at a grazing angle. A surface turned more than 70 degrees from the mark's begins to lose it and at 81 has
+  none; the last quarter of the depth fades too.
+- **The draws.** One instanced draw of boxes per picture, surface and side of the near plane, twice: the albedo under the
+  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss").
+- **The shader of a mark** gives its first texture and its blend; its programs are not run. A mark that multiplies fades to
+  the colour that changes nothing, one laid over by its alpha fades its alpha, and a shader without a blend lies over by
+  its alpha.
+- **The level's own marks**, the faces a level was built with, are drawn by `render_wmarks` before them, lifted off the
+  surface by `r__wallmark_shift_pp` and `r__wallmark_shift_v`.
+- **Ground that is dug.** After an edit of a voxel terrain the marks of the edited box with nothing under them any more go
+  (`IRender::remove_static_wallmarks`).

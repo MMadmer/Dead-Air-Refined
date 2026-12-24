@@ -56,7 +56,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
         uber_deffer(C, false, "detail_w", "base", true, nullptr, true, true, nullptr, k_stock_detail);
         detail_bind_snow(C);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        C.r_StencilRef(0x01);
+        C.r_StencilRef(k_stencil_grass);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
         break;
@@ -64,7 +64,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
         uber_deffer(C, false, "detail_s", "base", true, nullptr, true, true, nullptr, k_stock_detail);
         detail_bind_snow(C);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        C.r_StencilRef(0x01);
+        C.r_StencilRef(k_stencil_grass);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
         break;
@@ -88,7 +88,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
             {
                 detail_bind_snow(C);
                 C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                C.r_StencilRef(0x01);
+                C.r_StencilRef(k_stencil_grass);
                 C.r_CullMode(gvk::LEGACY_CULL_NONE);
                 C.r_End();
             }
@@ -113,7 +113,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
                 uber_detail_mesh_depth(C, wave ? wave_ms : still_ms);
                 detail_bind_snow(C);
                 C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                C.r_StencilRef(0x01);
+                C.r_StencilRef(k_stencil_grass);
                 C.r_CullMode(gvk::LEGACY_CULL_NONE);
                 C.r_End();
             }

@@ -27,7 +27,6 @@ void CBlender_da_mblur::Compile(CBlender_Compile& C)
     case 2: // the motion and the depth of every render pixel
         C.r_Pass("da_fullscreen", "da_mblur_prep", FALSE, FALSE, FALSE);
         C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_dx11Texture("s_da_taa_velocity", r2_RT_velocity);
         C.r_dx11Sampler("smp_nofilter");
         C.r_End();

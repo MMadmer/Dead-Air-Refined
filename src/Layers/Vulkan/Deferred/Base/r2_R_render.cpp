@@ -7,6 +7,7 @@
 #include "xrEngine/xr_object.h"
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
+#include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -218,12 +219,30 @@ void CRender::RenderMenu()
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
-extern u32 g_r;
+// The marks the level was built with are faces lying on its surface: a nearer depth and an eye moved forward lift them off
+// it.
+static void render_level_wallmarks(R_dsgraph_structure& dsgraph)
+{
+    CBackend& cmd_list = dsgraph.cmd_list;
+    Fmatrix project = da_jitter_project(Device.mProject);
+    project._43 -= ps_r__WallmarkSHIFT;
+    Fvector eye;
+    eye.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r__WallmarkSHIFT_V);
+    Fmatrix view;
+    view.build_camera_dir(eye, Device.vCameraDirection, Device.vCameraTop);
+
+    RImplementation.Target->phase_wallmarks();
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_xform_view(view);
+    cmd_list.set_xform_project(project);
+    dsgraph.render_wmarks();
+    cmd_list.set_xform_view(Device.mView);
+    cmd_list.set_xform_project(da_jitter_project(Device.mProject));
+}
+
 void CRender::Render()
 {
     PIX_EVENT(CRender_Render);
-
-    g_r = 1;
 
     rmNormal(RCache);
 
@@ -528,14 +547,20 @@ void CRender::Render()
         dsgraph.render_hud_ui();
     }
 
-    // Wall marks
-    if (Wallmarks)
+    // The marks project onto it, and every pass from here on tells the first-person pixels by it (da_first_person.h).
+    {
+        CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
+        Target->copy_depth(RCache);
+    }
+
     {
         PIX_EVENT(DEFER_WALLMARKS);
         CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
+        BasicStats.Wallmarks.Begin();
+        render_level_wallmarks(dsgraph);
+        da_decals_draw(RCache);
         Target->phase_wallmarks();
-        g_r = 0;
-        Wallmarks->Render(); // wallmarks has priority as normal geometry
+        BasicStats.Wallmarks.End();
     }
 
     // full screen pass to mark msaa-edge pixels in highest stencil bit
@@ -546,11 +571,6 @@ void CRender::Render()
         Target->mark_msaa_edges();
     }
 
-    // Every pass from here on tells the first-person pixels by it (da_first_person.h).
-    {
-        CGpuTimerScope gpu_depth(CGpuTimers::DepthCopy);
-        Target->copy_depth(RCache);
-    }
     {
         CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
         Lamps.test(RCache);

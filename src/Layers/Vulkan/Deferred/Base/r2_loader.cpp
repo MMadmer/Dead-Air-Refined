@@ -31,6 +31,7 @@
 #include "Layers/Vulkan/Backend/3DFluid/FluidVolume.h"
 #include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
 #include "xrEngine/da_season.h"
+#include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -108,7 +109,6 @@ void CRender::level_Load(IReader* fs)
     Resources->BeginDeferredUpload();
 
     // Components
-    Wallmarks = xr_new<CWallmarksEngine>();
     Details = xr_new<CDetailManager>();
 
     // VB,IB,SWI
@@ -397,7 +397,7 @@ void CRender::level_Unload()
 
     //*** Components
     xr_delete(Details);
-    xr_delete(Wallmarks);
+    da_decals_reset();
 
     //*** Shaders
     Shaders.clear();

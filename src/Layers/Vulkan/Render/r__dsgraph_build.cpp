@@ -362,10 +362,8 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         else
         {
             pV->CalculateBones(TRUE);
-            if (o.phase == CRender::PHASE_NORMAL)
-            {
-                pV->CalculateWallmarks((part.flags & ScenePart::Hands) != 0);
-            }
+            if (o.phase == CRender::PHASE_NORMAL && !(part.flags & ScenePart::Hands))
+                pV->shown_frame = Device.dwFrame;
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]

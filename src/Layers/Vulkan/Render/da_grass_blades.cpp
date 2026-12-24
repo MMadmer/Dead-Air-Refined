@@ -27,6 +27,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "blenders/uber_deffer.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
@@ -768,7 +769,7 @@ public:
         {
             C.r_Pass(m_vs, m_ps, FALSE, TRUE, TRUE);
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            C.r_StencilRef(0x01);
+            C.r_StencilRef(k_stencil_grass);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
         }
         C.r_End();

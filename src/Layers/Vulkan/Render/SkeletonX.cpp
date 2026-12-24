@@ -315,59 +315,44 @@ void CSkeletonX::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
     faces.mesh.p_rm_Indices->Unmap();
 }
 
-// The nearest of the faces the ray meets: clothes fold over one another.
-BOOL CSkeletonX::PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id)
+bool CSkeletonX::PickFace(PickedFace& nearest, const Fvector& start, const Fvector& dir, u16 bone_id)
 {
     VERIFY(Parent && ChildIDX != u16(-1));
     const Faces faces = _Faces();
     const u16* indices =
         static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
-    float nearest = dist;
+    bool met = false;
     for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
     {
         Fvector tri[3];
         for (u32 k = 0; k < 3; ++k)
             tri[k] = posed(Vertices[indices[u32(face) * 3 + k]]);
         float u, v, range = flt_max;
-        if (!CDB::TestRayTri(start, dir, tri, u, v, range, true) || range >= nearest)
+        if (!CDB::TestRayTri(start, dir, tri, u, v, range, true) || range >= nearest.range)
             continue;
-        nearest = r.dist = range;
-        std::copy(std::begin(tri), std::end(tri), r.tri);
+        met = true;
+        nearest.range = range;
+        nearest.u = u;
+        nearest.v = v;
+        for (u32 k = 0; k < 3; ++k)
+        {
+            nearest.tri[k] = tri[k];
+            nearest.face[k] = Vertices[indices[u32(face) * 3 + k]];
+        }
     }
     faces.mesh.p_rm_Indices->Unmap();
-    if (nearest >= dist)
-        return FALSE;
-    r.normal.mknormal(r.tri[0], r.tri[1], r.tri[2]);
-    return TRUE;
+    return met;
 }
 
-void CSkeletonX::FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id)
+BOOL CSkeletonX::PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id)
 {
-    VERIFY(Parent && ChildIDX != u16(-1));
-    const Faces faces = _Faces();
-    const u16* indices =
-        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
-    for (const u16 face : Parent->LL_GetData(bone_id).child_faces[ChildIDX])
-    {
-        CSkeletonWallmark::WMFace F;
-        Fvector p[3];
-        for (u32 k = 0; k < 3; ++k)
-        {
-            F.vert[k] = Vertices[indices[u32(face) * 3 + k]];
-            p[k] = posed(F.vert[k]);
-        }
-        Fvector test_normal;
-        test_normal.mknormal(p[0], p[1], p[2]);
-        if (test_normal.dotproduct(normal) < EPS || !CDB::TestSphereTri(wm.ContactPoint(), size, p))
-            continue;
-        for (u32 k = 0; k < 3; ++k)
-        {
-            Fvector UV;
-            view.transform_tiny(UV, p[k]);
-            F.uv[k].set((1 + UV.x) * .5f, (1 - UV.y) * .5f);
-        }
-        wm.m_Faces.push_back(F);
-    }
-    faces.mesh.p_rm_Indices->Unmap();
+    PickedFace nearest;
+    nearest.range = dist;
+    if (!PickFace(nearest, start, dir, bone_id))
+        return FALSE;
+    r.dist = nearest.range;
+    std::copy(std::begin(nearest.tri), std::end(nearest.tri), r.tri);
+    r.normal.mknormal(r.tri[0], r.tri[1], r.tri[2]);
+    return TRUE;
 }
 } // namespace xray::render

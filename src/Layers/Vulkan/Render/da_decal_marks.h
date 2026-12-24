@@ -1,0 +1,118 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#pragma once
+
+#include "SkinVertex.h"
+
+namespace xray::render
+{
+// The marks the world carries - bullet holes, blood, scorch - as boxes that project a picture onto what lies in them
+// (da_decals.h draws them). Nothing here knows the renderer.
+
+// The box: x points along the picture's width, y up it, z into the surface. Each is a half axis, its length the half
+// extent; together they turn as a camera's do.
+struct DecalBox
+{
+    Fvector x, y, z, c;
+};
+
+// The box of a mark of the half size `size` at a point of a surface with the unit normal `normal`. The picture stands
+// upright on a wall, turned by `angle`.
+DecalBox decal_box(const Fvector& point, const Fvector& normal, float size, float angle);
+
+// The box carried by a transform. The transform may shear and scale, as the blended bones of a skin do: the box stays a
+// box, its size changed by the scale along the picture's width.
+DecalBox decal_carry(const Fmatrix& transform, const DecalBox& box);
+
+// Where a mark on a body holds: up to four bones, by share. One bone and the whole share is a rigid part.
+struct DecalHold
+{
+    u16 bone[kSkinLinks]{};
+    float share[kSkinLinks]{};
+
+    // The strongest links of a face at a point of it given by the shares of its vertices.
+    static DecalHold of(const SkinVertex (&face)[3], const float (&at)[3]);
+
+    // The blended matrix of the bones: `matrix(id)` is a bone's.
+    template <typename Bones>
+    Fmatrix pose(const Bones& matrix) const
+    {
+        Fmatrix out;
+        out.identity();
+        out.i.set(0.f, 0.f, 0.f);
+        out.j.set(0.f, 0.f, 0.f);
+        out.k.set(0.f, 0.f, 0.f);
+        for (u32 i = 0; i < kSkinLinks; ++i)
+        {
+            if (share[i] <= 0.f)
+                continue;
+            const Fmatrix& m = matrix(bone[i]);
+            out.i.mad(m.i, share[i]);
+            out.j.mad(m.j, share[i]);
+            out.k.mad(m.k, share[i]);
+            out.c.mad(m.c, share[i]);
+        }
+        return out;
+    }
+};
+
+struct DecalMark
+{
+    // In the world; on a body, in the pose its skin was made in.
+    DecalBox box;
+    float life; // seconds left
+    u16 look; // the picture, a number of the owner of the marks
+    const void* body{}; // whose it is, nothing: the level's
+    const Fmatrix* transform{}; // the body's
+    DecalHold hold;
+    u32 born{};
+};
+
+class DecalMarks
+{
+public:
+    static constexpr u32 kBudget = 4096;
+    // Two marks of one look on one body nearer than this are one.
+    static constexpr float kSame = .02f;
+
+    // It takes the place of the mark it covers, or, the budget spent, of the oldest one. `at` is the point it was made at,
+    // in the space of the body.
+    void add(const DecalMark& mark, const Fvector& at);
+    void remove(const void* body);
+    void clear();
+
+    // Drops what `gone` says of (mark, the point it was made at), which may change the marks that stay.
+    template <typename Gone>
+    void remove_if(const Gone& gone)
+    {
+        for (u32 i = 0; i < u32(m_marks.size());)
+        {
+            if (gone(m_marks[i], m_points[i]))
+                drop(i);
+            else
+                ++i;
+        }
+    }
+
+    u32 size() const { return u32(m_marks.size()); }
+    const DecalMark& operator[](u32 i) const { return m_marks[i]; }
+
+private:
+    void drop(u32 i);
+
+    // In step: the search for a double reads the points alone.
+    xr_vector<DecalMark> m_marks;
+    xr_vector<Fvector> m_points;
+    u32 m_born{};
+};
+
+// How a mark's picture meets the surface, from the blend of its own shader: the colour that leaves the surface as it is,
+// and what of the picture fades to it.
+struct DecalBlend
+{
+    float neutral; // the colour a faded mark has
+    float colour; // 1: the colour fades to it
+    float alpha; // 1: the alpha fades to nothing
+};
+DecalBlend decal_blend(gvk::LegacyBlend source, gvk::LegacyBlend destination);
+} // namespace xray::render

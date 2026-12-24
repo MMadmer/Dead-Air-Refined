@@ -240,6 +240,8 @@ public:
     // Prefer this function when possible
     virtual void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     virtual void clear_static_wallmarks() = 0;
+    // The level's ground changed inside the box: its marks there that lie on nothing any more go.
+    virtual void remove_static_wallmarks(const Fbox& changed) = 0;
     virtual void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
         const Fvector& dir, float size) = 0;
 
