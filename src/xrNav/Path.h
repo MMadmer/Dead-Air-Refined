@@ -25,6 +25,13 @@ struct PathPoint
     u32 get_vertex_id() const { return vertex_id; }
 };
 
+// A place on a surface and what is up there.
+struct SurfacePlace
+{
+    Fvector position;
+    Fvector up{0.f, 1.f, 0.f};
+};
+
 using PathView = std::span<const PathPoint>;
 
 // A part of a step that bends at the points of the path: the straight piece it ends on.

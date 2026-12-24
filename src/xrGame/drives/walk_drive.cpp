@@ -96,3 +96,5 @@ std::optional<float> WalkDrive::speed() const
         return {};
     return std::clamp(control.GetXZActVelInGoingDir(), 0.f, fastest);
 }
+
+float WalkDrive::turned(const float dt) const { return control().SupportTurn() * dt; }

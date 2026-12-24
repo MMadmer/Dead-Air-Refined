@@ -378,9 +378,20 @@ body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` an
 asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
 ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
 the way and keeps it, while the drive alone knows what following it takes. `FlyDrive` is one whose `CFlight` finds the
-way: of the ground it takes the end alone (`CreatureDrive::flight()`, asked by `CGroundRoute`), and a part may lead its
+way: of the ground it takes the end alone (`CreatureDrive::finds_own_way()`, asked by `CGroundRoute`), and a part may lead its
 flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. A drive with
-a space of its own finds its way by itself in `move()`.
+a space of its own finds its way by itself in `move()`; when nothing leads to a node (`leads_nowhere()`) the brain hears
+of it as of a way over the ground that is not there.
+
+**A creature thinks in the angles of its own level.** All its yaws and pitches are those it would have if what bears it
+were level ground. The drive translates: `to_level()` before a heading or a pitch is taken of a direction, `from_level()`
+before a direction is made of them, and for who stands on the ground both change nothing. The axes of that level follow
+from the body's "up" alone (`src/Common/world/BodyLevel.h`), so a yaw in a save means the same when it is read. Where they
+turn under the body - round an edge, on a platform - `CreatureDrive::turned()` says how far, and who keeps a heading
+over frames adds it. No code of a creature calls `getH()` of a direction of the world, or takes `y` for its height.
+
+**A leap** is a `Nav::Leap` (`src/xrNav/Leap.h`): thrown from a surface to a surface, "up" turning evenly from the one to
+the other. `CreatureDrive::leap_to()` answers the least one the body can do from where it is, or none; `leap()` throws it.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 

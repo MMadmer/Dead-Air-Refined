@@ -297,6 +297,8 @@ bool CMonsterEnemyManager::is_faced(const CEntityAlive* object0, const CEntityAl
     float fPitchFov = angle_normalize_signed(fYawFov * 1.f);
     tPosition.sub(object1->Position());
     tPosition.mul(-1);
+    if (const CCustomMonster* const creature = smart_cast<const CCustomMonster*>(object0))
+        tPosition = creature->drive().to_level(tPosition);
     float yaw2, pitch2;
     tPosition.getHP(yaw2, pitch2);
     yaw1 = angle_normalize_signed(yaw1);

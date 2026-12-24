@@ -58,4 +58,6 @@ private:
     void build_line_first();
     void build_line_second();
     void stop_at_once();
+    // The heading so far to the side it turns to.
+    float turned_aside() const;
 };

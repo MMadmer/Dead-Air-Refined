@@ -97,8 +97,9 @@ void CStateMonsterAttackOnRun::set_movement_phaze(phaze const new_phaze)
         m_go_far_start_point = object->Position();
         m_can_do_rotation_jump = Random.randI(2);
         Fvector const enemy_pos = object->EnemyMan.known_position();
-        Fvector const self2enemy = enemy_pos - object->Position();
-        Fvector const self_dir = object->Direction();
+        const CreatureDrive& drive = object->drive();
+        Fvector const self2enemy = drive.to_level(enemy_pos - object->Position());
+        Fvector const self_dir = drive.to_level(object->Direction());
 
         bool left_side = ((self2enemy.x * self_dir.z) - (self2enemy.z * self_dir.x)) > 0.f;
         m_prepare_side = left_side ? left : right;
@@ -163,8 +164,9 @@ void CStateMonsterAttackOnRun::update_aim_side()
     if (!enemy)
         return;
 
-    Fvector const self_dir = object->Direction();
-    Fvector const self_to_enemy = object->EnemyMemory.place(*enemy) - object->Position();
+    const CreatureDrive& drive = object->drive();
+    Fvector const self_dir = drive.to_level(object->Direction());
+    Fvector const self_to_enemy = drive.to_level(object->EnemyMemory.place(*enemy) - object->Position());
 
     aim_side const new_attack_side = (self_dir.x * self_to_enemy.z - self_dir.z * self_to_enemy.x > 0) ? right : left;
 
@@ -431,8 +433,8 @@ void CStateMonsterAttackOnRun::update_attack()
 #endif
 
             float velocity = object->movement().speed();
-            Fvector self_to_enemy_xz = enemy_pos - object->Position();
-            self_to_enemy_xz.y = 0;
+            const BodyFrame frame = object->drive().frame();
+            const Fvector self_to_enemy_xz = frame.flat(enemy_pos - object->Position());
             float const current_atack_dist = magnitude(self_to_enemy_xz);
 
             float const prepare_atack_dist = m_animation_hit_time[m_attack_side] * velocity;
@@ -442,8 +444,7 @@ void CStateMonsterAttackOnRun::update_attack()
             float const allowed_atack_distance = (prepare_atack_dist + melee_max_distance) * 0.9f;
             float const disallowed_atack_distance = (prepare_atack_dist + melee_min_distance * 0.5f) * 0.9f;
 
-            Fvector self_direction_xz = object->Direction();
-            self_direction_xz.y = 0;
+            const Fvector self_direction_xz = frame.flat(object->Direction());
             float const attack_angle = angle_between_vectors(self_to_enemy_xz, self_direction_xz);
 
             bool const good_attack_angle = attack_angle < deg2rad(30.f);

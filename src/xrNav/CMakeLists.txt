@@ -26,6 +26,8 @@ target_sources_grouped(
     "FlightBody.h"
     "FlightFigures.cpp"
     "FlightFigures.h"
+    "Leap.cpp"
+    "Leap.h"
     "Mover.h"
     "Path.cpp"
     "Path.h"

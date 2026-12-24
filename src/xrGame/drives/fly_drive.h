@@ -63,6 +63,7 @@ public:
     void stand(const Fvector& place, float yaw, float pitch) override;
     [[nodiscard]] BodyFrame frame() const override;
     [[nodiscard]] std::optional<float> yaw() const override;
+    [[nodiscard]] bool finds_own_way() const override { return true; }
     [[nodiscard]] const CFlight* flight() const override { return &m_flight; }
 
     // For who leads it besides its way; an attack is flown to its end.

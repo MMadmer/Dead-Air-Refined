@@ -204,7 +204,6 @@ public:
     virtual const SRotation Orientation() const;
     virtual float get_custom_pitch_speed(float def_speed) { return def_speed; }
     virtual bool human_being() const { return (false); }
-    virtual void PitchCorrection();
 
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);

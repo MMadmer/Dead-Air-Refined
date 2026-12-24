@@ -222,16 +222,24 @@ static bool enemy_inaccessible(CBaseMonster* const object)
         return true;
 
     Fvector const enemy_pos = object->EnemyMan.known_position();
-    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy_vertex);
+    if (object->drive().finds_own_way())
+    {
+        if (object->drive().leads_nowhere(enemy_vertex))
+            return true;
+    }
+    else
+    {
+        Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy_vertex);
 
-    float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
-    float const y_dist_to_vertex = _abs(enemy_vert_pos.y - enemy_pos.y);
+        float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
+        float const y_dist_to_vertex = _abs(enemy_vert_pos.y - enemy_pos.y);
 
-    if (xz_dist_to_vertex > 0.5f && y_dist_to_vertex > 3.f)
-        return true;
+        if (xz_dist_to_vertex > 0.5f && y_dist_to_vertex > 3.f)
+            return true;
 
-    if (xz_dist_to_vertex > 1.2f)
-        return true;
+        if (xz_dist_to_vertex > 1.2f)
+            return true;
+    }
 
     if (!object->Home->at_home(enemy_pos))
         return true;

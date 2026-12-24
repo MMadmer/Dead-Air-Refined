@@ -3,10 +3,17 @@
 #include "StdAfx.h"
 
 #include "creature_drive.h"
+#include "CharacterPhysicsSupport.h"
 #include "CustomMonster.h"
+#include "PHMovementControl.h"
+#include "detail_path_manager.h"
 #include "drives/fly_drive.h"
 #include "drives/hover_drive.h"
 #include "drives/walk_drive.h"
+#include "movement_manager.h"
+
+#include "xrPhysics/IPHWorld.h"
+#include "xrPhysics/MathUtils.h"
 
 Fmatrix CreatureDrive::looking(float yaw, float pitch) const
 {
@@ -43,6 +50,20 @@ BodyFrame CreatureDrive::frame() const
     if (ahead.square_magnitude() > EPS_S)
         frame.forward.normalize(ahead);
     return frame;
+}
+
+bool CreatureDrive::goes_to(Fvector& direction) const { return body.movement().detail().try_get_direction(direction); }
+
+std::optional<Nav::Leap> CreatureDrive::leap_to(const Fvector& target) const
+{
+    const Fvector& here = body.Position();
+    const float gravity = physics_world()->Gravity();
+    return Nav::Leap({here}, {target}, gravity, ThrowMinVelTime(Fvector().sub(target, here), gravity));
+}
+
+void CreatureDrive::leap(const Nav::Leap& leap)
+{
+    body.character_physics_support()->movement()->Jump(leap.to().position, leap.duration());
 }
 
 namespace CreatureDrives

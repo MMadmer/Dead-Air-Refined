@@ -65,11 +65,10 @@ void CStateControllerAttack::execute()
         current_substate = (u32)eStateUnknown;
         prev_substate = current_substate;
 
-        Fvector dir_xz = object->Direction();
-        dir_xz.y = 0;
+        const BodyFrame frame = object->drive().frame();
+        const Fvector dir_xz = frame.flat(object->Direction());
         Fvector const enemy_pos = object->EnemyMan.known_position();
-        Fvector self_to_enemy_xz = enemy_pos - object->Position();
-        self_to_enemy_xz.y = 0;
+        const Fvector self_to_enemy_xz = frame.flat(enemy_pos - object->Position());
 
         float const angle = angle_between_vectors(dir_xz, self_to_enemy_xz);
 

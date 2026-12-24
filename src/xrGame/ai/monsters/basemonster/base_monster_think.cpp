@@ -63,14 +63,13 @@ void CBaseMonster::post_fsm_update()
     m_bRunTurnLeft = m_bRunTurnRight = false;
 
     Fvector direction;
-    if (is_state(state, eStateAttack) && control().path_builder().is_moving_on_path() &&
-        control().path_builder().detail().try_get_direction(direction))
+    if (is_state(state, eStateAttack) && control().path_builder().is_moving_on_path() && drive().goes_to(direction))
     {
         Fvector const self_to_enemy = Fvector().sub(EnemyMan.known_position(), Position());
         if (magnitude(self_to_enemy) > 3.f)
         {
-            float dir_yaw = direction.getH();
-            float yaw_target = self_to_enemy.getH();
+            float dir_yaw = drive().to_level(direction).getH();
+            float yaw_target = drive().to_level(self_to_enemy).getH();
 
             float angle_diff = angle_difference(yaw_target, dir_yaw);
 

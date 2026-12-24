@@ -632,8 +632,9 @@ void CControlAnimationBase::check_hit(MotionID motion, float time_perc)
     float my_h, my_p;
     float h, p;
 
-    m_object->Direction().getHP(my_h, my_p);
-    d.getHP(h, p);
+    const CreatureDrive& drive = m_object->drive();
+    drive.to_level(m_object->Direction()).getHP(my_h, my_p);
+    drive.to_level(d).getHP(h, p);
 
     float from = angle_normalize(my_h + params.foh.from_yaw);
     float to = angle_normalize(my_h + params.foh.to_yaw);

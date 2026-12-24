@@ -240,8 +240,7 @@ void PsyGrip::Control::seize()
     CActor& actor = *Actor();
     const float share = actor.conditions().GetHitImmunity(ALife::eHitTypeTelepatic);
     const Fvector from = actor.cam_Active()->pose.position;
-    Fvector to = m_object->Position();
-    to.y += face;
+    Fvector to = Fvector().mad(m_object->Position(), m_object->drive().frame().up, face);
     Fvector way = Fvector().sub(to, from);
     const float length = way.magnitude();
     way.normalize();

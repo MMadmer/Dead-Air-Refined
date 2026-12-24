@@ -64,11 +64,10 @@ void GraviWave::stop_preparing()
 
 void GraviWave::send()
 {
-    static constexpr float height = 0.5f; // m over the ground
+    static constexpr float height = 0.5f; // m over what each of them stands on
 
     m_enemy = body.EnemyMan.get_enemy();
-    m_from = body.Position();
-    m_from.y += height;
+    m_from.mad(body.Position(), body.drive().frame().up, height);
     m_to = body.EnemyMan.known_position();
     m_to.y += height;
     m_at = m_from;
