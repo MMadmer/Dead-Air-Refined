@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_home_point_attack.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/states/state_move_to_point.h"
 #include "ai/monsters/states/state_look_point.h"
 #include "cover_point.h"

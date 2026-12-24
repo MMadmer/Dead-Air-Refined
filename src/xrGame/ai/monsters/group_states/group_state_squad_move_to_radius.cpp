@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_squad_move_to_radius.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 
 // CStateGroupSquadMoveToRadiusEx with path rebuild options
 

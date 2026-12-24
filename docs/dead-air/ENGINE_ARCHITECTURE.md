@@ -355,6 +355,24 @@ navigation space, senses, a brain and abilities. The navigation spaces - the lev
 flight, a graph of surfaces for crawlers, clearances for vehicles - are asked by the same agents with the same tickets and
 answer with the same paths. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
 
+What a creature is made of is its `CreatureKind` (`src/xrGame/ai/monsters/creature_kind.h`): rows of words with its
+motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h`), its senses, habits, mind and parts
+(`creature_traits.h`). A species is a preset, the engine's rows of it (`creature_rows.cpp`), and a config lays its own
+over them; the class of a species is what the factory and the scripts name, with no behaviour of its own. A new thing a
+creature can do is a `CreaturePart` (`creature_part.h`): a class of its own that takes its numbers from the section,
+listed in `creature_part.cpp` and given to any creature by a row `part.<name>`. A mind that lives by a part - the
+bloodsucker's by `Vampirism` - asks for it and not for a class, and the script calls that lead one
+(`script_game_object_use2.cpp`) find it in any creature. Whoever asks a creature about itself reads its kind or
+`part<Part>()`, never its class.
+
+**What carries the body** is its `CreatureDrive` (`src/xrGame/creature_drive.h`, the drives themselves in `drives/`):
+one class for each way of moving, listed in `creature_drive.cpp` and named by the row `drive` of the kind. It moves the
+body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` and how fast it goes; `CCustomMonster`
+asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
+ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
+the way and keeps it, while the drive alone knows what following it takes. A drive with a space of its own finds its way
+by itself in `move()`.
+
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
 - `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may

@@ -136,6 +136,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `corpus` | Every reader of foreign files (fuzz/fuzz.h) reads its seeds, small whole files, and what once broke it (corpus/<target>). | unit | 1 | - |
 | `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 9 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
+| `creature_kind` | What a creature is, as rows (src/xrGame/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what they lead to is there to be played. | unit | 18 | - |
 | `cuts` | The exact cut of a level's triangles by a region (xrCore/XMS/xms_cut_clip.h, XMS_ARCHITECTURE.md 8.4). Another implementation of the algorithm is held to the same cases and numbers. | unit | 4 | - |
 | `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 6 | - |
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | - |

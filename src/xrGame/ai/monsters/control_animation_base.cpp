@@ -14,11 +14,6 @@
 #include "material_manager.h"
 #include "Actor.h"
 
-// DEBUG purpose only
-constexpr pcstr dbg_action_name_table[] = {"ACT_STAND_IDLE", "ACT_SIT_IDLE", "ACT_LIE_IDLE", "ACT_WALK_FWD", "ACT_WALK_BKWD",
-    "ACT_RUN", "ACT_EAT", "ACT_SLEEP", "ACT_REST", "ACT_DRAG", "ACT_ATTACK", "ACT_STEAL", "ACT_LOOK_AROUND",
-    "ACT_JUMP"};
-
 namespace
 {
 struct SMonsterMeleeTrace
@@ -214,9 +209,6 @@ void CControlAnimationBase::select_animation(bool anim_end)
     else
         m_state_attack = false;
 
-    // перекрыть все определения и установть анимацию
-    m_object->ForceFinalAnimation();
-
     // получить элемент SAnimItem, соответствующий текущей анимации
     SAnimItem* anim_it = m_anim_storage[cur_anim_info().get_motion()];
     VERIFY(anim_it);
@@ -274,39 +266,29 @@ bool CControlAnimationBase::CheckTransition(EMotionAnim from, EMotionAnim to)
     EPState state_from = GetState(cur_from);
     EPState state_to = GetState(to);
 
-    auto I = m_tTransitions.begin();
-    bool bVectEmpty = m_tTransitions.empty();
-
-    while (!bVectEmpty)
-    { // вход в цикл, если вектор переходов не пустой
-
-        bool from_is_good = ((I->from.state_used) ? (I->from.state == state_from) : (I->from.anim == cur_from));
-        bool target_is_good = ((I->target.state_used) ? (I->target.state == state_to) : (I->target.anim == to));
-
-        if (from_is_good && target_is_good)
+    const std::span<const MotionSet::Pass> passes = m_set->passes();
+    for (auto pass = passes.begin(); pass != passes.end();)
+    {
+        if (!has(pass->by) || !pass->from.fits(cur_from, state_from) || !pass->to.fits(to, state_to))
         {
-
-            // переход годится
-            if (!b_activated)
-            {
-                m_object->com_man().seq_init();
-            }
-
-            m_object->com_man().seq_add(get_motion_id(I->anim_transition));
-            b_activated = true;
-
-            if (I->chain)
-            {
-                cur_from = I->anim_transition;
-                state_from = GetState(cur_from);
-                I = m_tTransitions.begin(); // начать сначала
-                continue;
-            }
-            else
-                break;
+            ++pass;
+            continue;
         }
-        if (m_tTransitions.end() == ++I)
+
+        // переход годится
+        if (!b_activated)
+        {
+            m_object->com_man().seq_init();
+        }
+
+        m_object->com_man().seq_add(get_motion_id(pass->by));
+        b_activated = true;
+        if (!pass->chain)
             break;
+
+        cur_from = pass->by;
+        state_from = GetState(cur_from);
+        pass = passes.begin(); // начать сначала
     }
 
     if (b_activated)
@@ -320,14 +302,33 @@ bool CControlAnimationBase::CheckTransition(EMotionAnim from, EMotionAnim to)
 
 void CControlAnimationBase::CheckReplacedAnim()
 {
-    for (auto it = m_tReplacedAnims.begin(); m_tReplacedAnims.end() != it; ++it)
+    for (const MotionSet::Replacement& replacement : m_set->replacements())
     {
-        if ((cur_anim_info().get_motion() == it->cur_anim) && (*(it->flag) == true))
+        if (cur_anim_info().get_motion() == replacement.from && has(replacement.to) && replaces(replacement.when))
         {
-            cur_anim_info().set_motion(it->new_anim);
+            cur_anim_info().set_motion(replacement.to);
             return;
         }
     }
+}
+
+bool CControlAnimationBase::replaces(MotionSet::When when) const
+{
+    switch (when)
+    {
+    case MotionSet::When::Damaged: return m_object->m_bDamaged;
+    case MotionSet::When::TurnsLeft: return m_object->m_bRunTurnLeft;
+    case MotionSet::When::TurnsRight: return m_object->m_bRunTurnRight;
+    }
+    NODEFAULT;
+    return false;
+}
+
+// Who has no motion for the action stands.
+EMotionAnim CControlAnimationBase::motion_of(EAction action) const
+{
+    const EMotionAnim motion = m_set->of(action);
+    return has(motion) ? motion : eAnimStandIdle;
 }
 
 SAAParam& CControlAnimationBase::AA_GetParams(LPCSTR anim_name)
@@ -446,8 +447,6 @@ EAction CControlAnimationBase::VelocityIndex2Action(u32 velocity_index)
     case MonsterMovement::eVelocityParameterWalkSmelling: return ACT_HOME_WALK_SMELLING;
     case MonsterMovement::eVelocityParameterWalkGrowl:
         return ACT_HOME_WALK_GROWL;
-    // jump
-    // case MonsterMovement::eBloodsuckerVelocityParameterJumpGround:	return ACT_JUMP;
     case MonsterMovement::eVelocityParameterInvisible: return ACT_RUN;
     }
 
@@ -476,21 +475,6 @@ EAction CControlAnimationBase::GetActionFromPath()
 
     return action;
 }
-
-//////////////////////////////////////////////////////////////////////////
-// Debug
-
-pcstr CControlAnimationBase::GetAnimationName(EMotionAnim anim) const
-{
-    SAnimItem* item_it = m_anim_storage[anim];
-    VERIFY2(item_it, make_string("animation not found in m_anim_storage!"));
-    ;
-
-    return item_it->target_name.c_str();
-}
-
-pcstr CControlAnimationBase::GetActionName(EAction action) { return dbg_action_name_table[action]; }
-///////////////////////////////////////////////////////////////////////////////////////
 
 void CControlAnimationBase::ValidateAnimation()
 {
@@ -570,25 +554,7 @@ void CControlAnimationBase::UpdateAnimCount()
     }
 
     for (size_t idx : subjectsToDelete)
-    {
         xr_delete(m_anim_storage[idx]);
-        while (true)
-        {
-            auto it = std::find_if(m_tReplacedAnims.begin(), m_tReplacedAnims.end(), [idx](const SReplacedAnim& ranim)
-            {
-                return ranim.cur_anim == idx || ranim.new_anim == idx;
-            });
-            if (it == m_tReplacedAnims.end())
-                break;
-            m_tReplacedAnims.erase(it);
-        }
-        const auto it = std::find_if(m_tMotions.begin(), m_tMotions.end(), [idx](const std::pair<EAction, SMotionItem>& item)
-        {
-            return item.second.anim == idx;
-        });
-        if (it != m_tMotions.end())
-            m_tMotions.erase(it);
-    }
 }
 
 void CControlAnimationBase::SetCurAnim(EMotionAnim a) { cur_anim_info().set_motion(a); }

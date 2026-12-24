@@ -2,20 +2,17 @@
 
 #include "ai/monsters/monster_brain.h"
 
-class CAI_Bloodsucker;
+class CarryOff;
 
 class CBloodsuckerBrain : public CMonsterBrain
 {
     using inherited = CMonsterBrain;
 
-    CAI_Bloodsucker* const object;
+    CarryOff* const m_carries;
 
 public:
-    explicit CBloodsuckerBrain(CAI_Bloodsucker* monster);
+    explicit CBloodsuckerBrain(CBaseMonster* monster);
 
     void execute() override;
     bool holds(const Skills::Condition& condition) override;
-
-private:
-    void drag_prey();
 };

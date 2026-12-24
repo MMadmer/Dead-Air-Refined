@@ -29,4 +29,15 @@ xr_string sentence(pcstr before, std::string_view word, pcstr after)
     text.append(word).append(after);
     return text;
 }
+
+bool switched(std::string_view words, bool& value, xr_string& mistake)
+{
+    if (words != "on" && words != off)
+    {
+        mistake = sentence("either \"on\" or \"off\", never \"", words, "\"");
+        return false;
+    }
+    value = words == "on";
+    return true;
+}
 } // namespace RowText

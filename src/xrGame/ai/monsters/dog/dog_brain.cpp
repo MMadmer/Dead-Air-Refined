@@ -1,5 +1,4 @@
 #include "StdAfx.h"
-#include "dog.h"
 #include "dog_brain.h"
 
 #include "ai/monsters/ai_monster_squad.h"
@@ -11,6 +10,7 @@
 #include "ai/monsters/group_states/group_state_panic.h"
 #include "ai/monsters/group_states/group_state_rest.h"
 #include "ai/monsters/monster_home.h"
+#include "ai/monsters/parts/pack_scenes.h"
 #include "ai/monsters/states/monster_state_controlled.h"
 #include "ai/monsters/states/monster_state_hear_int_sound.h"
 #include "ai/monsters/states/monster_state_hitted.h"
@@ -36,9 +36,9 @@ static const BrainKind dog_kind{"dog", dog_states, BrainRows::dog};
 static constexpr float home_guard_distance = 6.f; // m, an enemy this near is a danger to the home wherever it stands
 static constexpr u32 hit_news_time = 1000; // ms, a hit is told to the pack for so long
 
-CDogState::CDogState(CBaseMonster* monster) : inherited(monster), object(static_cast<CAI_Dog*>(monster)) {}
+CDogState::CDogState(CBaseMonster* monster) : inherited(monster), scenes(*monster->part<PackScenes>()) {}
 
-CDogBrain::CDogBrain(CAI_Dog* monster) : inherited(monster, dog_kind), object(monster) {}
+CDogBrain::CDogBrain(CBaseMonster* monster, PackScenes& scenes) : inherited(monster, dog_kind), m_scenes(scenes) {}
 
 void CDogBrain::execute()
 {
@@ -69,7 +69,7 @@ bool CDogBrain::holds(const Skills::Condition& condition)
     switch (condition.word)
     {
     case Skills::Word::engaged: return m_engaged;
-    case Skills::Word::busy: return object->get_custom_anim_state();
+    case Skills::Word::busy: return m_scenes.playing();
     case Skills::Word::corpse: return object->CorpseMan.get_corpse() || object->EatedCorpse;
     default: return inherited::holds(condition);
     }
@@ -94,8 +94,10 @@ void CDogBrain::chosen(u32 state)
 
 void CDogBrain::entered()
 {
-    if (object->get_custom_anim_state())
-        object->anim_end_reinit();
+    inherited::entered();
+
+    if (m_scenes.playing())
+        m_scenes.stop();
 
     if (prev_substate != eStateEat)
         return;

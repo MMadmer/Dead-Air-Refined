@@ -4,7 +4,6 @@
 #include "anim_triple.h"
 #include "control_jump.h"
 #include "control_rotation_jump.h"
-#include "control_melee_jump.h"
 
 class CAnimationSequencer;
 class CControlRotationJump;
@@ -12,12 +11,11 @@ class CControlRunAttack;
 class CControlThreaten;
 class CControlCriticalWound;
 class CEntityAlive;
+struct CreatureMoves;
 
 class CControlManagerCustom : public CControl_ComBase
 {
     using inherited = CControl_ComBase;
-
-    xr_vector<IGameObject*> m_nearest;
 
     CAnimationSequencer* m_sequencer;
     CAnimationTriple* m_triple_anim;
@@ -26,16 +24,13 @@ class CControlManagerCustom : public CControl_ComBase
     CControlJump* m_jump;
     CControlRunAttack* m_run_attack;
     CControlThreaten* m_threaten;
-    CControlMeleeJump* m_melee_jump;
     CControlCriticalWound* m_critical_wound;
 
     using ROT_JUMP_DATA_VEC = xr_vector<SControlRotationJumpData>;
     ROT_JUMP_DATA_VEC m_rot_jump_data;
 
-    SControlMeleeJumpData m_melee_jump_data;
-
-    LPCSTR m_threaten_anim;
-    float m_threaten_time;
+    const CreatureMoves* m_moves{};
+    bool m_may_threaten{}; // an attack has begun
 
 public:
     CControlManagerCustom();
@@ -49,6 +44,12 @@ public:
     virtual void update_schedule();
 
     void add_ability(ControlCom::EControlType);
+
+    // The moves of its kind. Their motions are found once the model is there.
+    void take(const CreatureMoves& moves, pcstr section);
+    void load_moves(const shared_str& section);
+
+    void attack_begins() { m_may_threaten = true; }
 
     //-------------------------------------------------------------------------------
     // Sequencer
@@ -86,25 +87,16 @@ public:
     //-------------------------------------------------------------------------------
     // Rotation Jump
     void add_rotation_jump_data(LPCSTR left1, LPCSTR left2, LPCSTR right1, LPCSTR right2, float angle, u32 flags = 0);
-    void add_melee_jump_data(LPCSTR left, LPCSTR right);
 
     //-------------------------------------------------------------------------------
-    // Threaten Animation
-    void set_threaten_data(LPCSTR anim, float time)
-    {
-        m_threaten_anim = anim;
-        m_threaten_time = time;
-    }
-
+    // Critical wound
     void critical_wound(LPCSTR anim);
 
 
     CControlJump* get_jump_control() { return m_jump; }
 private:
     void check_attack_jump();
-    void check_jump_over_physics();
     void check_rotation_jump();
-    void check_melee_jump();
     void check_run_attack();
     void check_threaten();
 

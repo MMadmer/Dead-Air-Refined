@@ -24,7 +24,7 @@ constexpr u32 nothing = u32(-1);
 
 struct Facts
 {
-    bool controlled, enemy, actor, hides, afraid, hit, hit_lately, interesting, dangerous, corpse, busy, drags, scans;
+    bool controlled, enemy, actor, hides, afraid, hit, hit_lately, interesting, dangerous, corpse, busy, drags;
     bool begins; // the state asked for can begin
     bool done; // the state that ran last is complete
     u32 last; // the state that ran last
@@ -53,7 +53,6 @@ struct Mind final : Skills::Chooser
         case Word::corpse: return facts.corpse;
         case Word::busy: return facts.busy;
         case Word::drags: return facts.drags;
-        case Word::scans: return facts.scans;
         default: CHECK(!"a word no species asks for at its root"); return false;
         }
     }
@@ -158,7 +157,7 @@ u32 burer(const Facts& f)
         return eStateHitted;
     if (const auto heard = hears(f, true))
         return *heard;
-    return f.scans ? u32(eStateBurerScanning) : eats_or_rests(f);
+    return eats_or_rests(f);
 }
 
 u32 zombie(const Facts& f)
@@ -209,11 +208,11 @@ void compare(pcstr species, BrainRows::Rows rows, u32 (*rules)(const Facts&))
     u32 wrong = 0;
     for (const u32 last : {nothing, u32(eStateRest), u32(eStateEat), u32(eStateVampire_Execute)})
     {
-        for (u32 bits = 0; bits < 1u << 15; ++bits)
+        for (u32 bits = 0; bits < 1u << 14; ++bits)
         {
             const auto bit = [bits](u32 i) { return (bits >> i & 1) != 0; };
             const Facts facts{bit(0), bit(1), bit(2), bit(3), bit(4), bit(5), bit(6), bit(7), bit(8), bit(9), bit(10),
-                bit(11), bit(12), bit(13), bit(14), last};
+                bit(11), bit(12), bit(13), last};
             Mind mind(facts);
             const Skills::Skill* const skill = choice.choose(mind, last, 1000);
             const u32 state = skill ? skill->state : nothing;
