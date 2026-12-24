@@ -6,6 +6,9 @@
 
 #include "xrCore/Threading/ScopeLock.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace xray::render
 {
 #ifdef DEBUG
@@ -15,6 +18,19 @@ void check_kinematics(CKinematics* _k, LPCSTR s);
 namespace
 {
 constexpr u64 pose_state(const u32 epoch, const u32 time) { return u64(epoch) << 32 | time; }
+
+// No corner of a box goes farther than this when what carries it moves.
+float farthest_corner(const Fmatrix& from, const Fmatrix& to, const Fvector& centre, const float reach)
+{
+    Fvector was, is;
+    from.transform_tiny(was, centre);
+    to.transform_tiny(is, centre);
+    const float turned = std::sqrt(from.i.distance_to_sqr(to.i) + from.j.distance_to_sqr(to.j) + from.k.distance_to_sqr(to.k));
+    return was.distance_to(is) + turned * reach;
+}
+
+// Over so many milliseconds. Two moments far from one another say nothing of the speed.
+float speed_of(const float way, const u32 age) { return age < 100 ? way * 1000.f / float(age) : FLT_MAX; }
 
 class CalculationGuard final
 {
@@ -37,8 +53,54 @@ bool CKinematics::pose_is_current() const
         pose_state(m_pose_epoch.load(std::memory_order_acquire), Device.dwTimeGlobal);
 }
 
+void CKinematics::show(const Fmatrix& place, const float pixels)
+{
+    ScopeLock lock(&m_pose_lock);
+    shown_frame = Device.dwFrame;
+    const u32 reading = poses::phase().reading(), now = Device.dwTimeGlobal;
+    if (m_shown.reading == reading)
+    {
+        m_shown.pixels = std::max(m_shown.pixels, pixels);
+        return;
+    }
+    if (const u32 age = now - m_shown.time)
+        m_shown.speed = speed_of(farthest_corner(m_shown.place, place, vis.sphere.P, vis.sphere.R), age);
+    m_shown.reading = reading;
+    m_shown.time = now;
+    m_shown.pixels = pixels;
+    m_shown.place = place;
+}
+
+// Under the lock of the pose. The one of an earlier frame is as good as one of this frame while nothing in it can have
+// moved by half a pixel of the main view, nor by the breadth of a palm, for a bullet that is far from the view. The way of
+// the whole model counts, for what hangs on the bones is put there with the pose. A skeleton that the view did not show is
+// posed exactly: nobody says how large the shadow it casts is seen.
+bool CKinematics::pose_will_do(const u32 reading) const
+{
+    // What a limb at rest may gather in a second, in metres a second.
+    constexpr float gathers = 40.f;
+    constexpr float farthest_pixels = 0.5f, farthest = 0.05f;
+
+    if (m_shown.reading + 2 != reading || m_pose_source || Update_Visibility)
+        return false;
+    const u64 state = m_pose_state.load(std::memory_order_acquire);
+    if (u32(state >> 32) != m_pose_epoch.load(std::memory_order_acquire))
+        return false;
+    const float seconds = float(Device.dwTimeGlobal - u32(state)) / 1000.f;
+    const float moved = (m_pose_speed + m_shown.speed + 0.5f * gathers * seconds) * seconds;
+    return moved < farthest && moved * m_shown.pixels < farthest_pixels;
+}
+
+// Under the lock of the pose. True when the pose of this reading is another one than there was.
+bool CKinematics::pose_to_read(const u32 reading)
+{
+    const bool renewed = !pose_will_do(reading) && renew_pose();
+    m_pose_reading.store(reading, std::memory_order_release);
+    return renewed;
+}
+
 // Before the reading of a frame the pose is made whenever it is asked for and has changed. In the reading it is made
-// once, by whoever comes first.
+// once at most, by whoever comes first.
 void CKinematics::CalculateBones(BOOL bForceExact)
 {
     poses::Phase& phase = poses::phase();
@@ -61,9 +123,8 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     ScopeLock lock(&m_pose_lock);
     if (m_pose_reading == reading || m_pose_in_progress)
         return;
-    if (renew_pose())
+    if (pose_to_read(reading))
         phase.settle_later(*this);
-    m_pose_reading.store(reading, std::memory_order_release);
 }
 
 void CKinematics::pose_advance()
@@ -80,10 +141,7 @@ void CKinematics::pose_make()
     const u32 reading = poses::phase().reading();
     ScopeLock lock(&m_pose_lock);
     if (m_pose_reading != reading && !m_pose_in_progress)
-    {
-        renew_pose();
-        m_pose_reading.store(reading, std::memory_order_release);
-    }
+        pose_to_read(reading);
 }
 
 void CKinematics::pose_bound()
@@ -112,6 +170,11 @@ bool CKinematics::renew_pose()
     if (Update_Visibility)
         Visibility_Update();
 
+    Fmatrix before[BoneSet::capacity];
+    for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
+        before[bone] = bone_instances[bone].mTransform;
+    const u32 age = Device.dwTimeGlobal - u32(m_pose_state.load(std::memory_order_acquire));
+
     const u32 epoch = m_pose_epoch.load(std::memory_order_acquire);
     place_from(iRoot);
 #ifdef DEBUG
@@ -122,11 +185,25 @@ bool CKinematics::renew_pose()
         Update_Callback(this);
     build_palette();
     build_bounds();
+    if (age)
+        m_pose_speed = pose_speed(before, age);
 
     // A callback that changed what the pose is made of asks for another one.
     if (m_pose_epoch.load(std::memory_order_acquire) == epoch)
         m_pose_state.store(pose_state(epoch, Device.dwTimeGlobal), std::memory_order_release);
     return true;
+}
+
+// How fast the boxes of the bones go, from where they were so many milliseconds ago.
+float CKinematics::pose_speed(const Fmatrix* before, const u32 age) const
+{
+    float farthest = 0.f;
+    m_visible_bones.for_each([&](const u16 bone) {
+        const Fobb& box = (*bones)[bone]->obb;
+        farthest = std::max(farthest,
+            farthest_corner(before[bone], bone_instances[bone].mTransform, box.m_translate, box.m_halfsize.magnitude()));
+    });
+    return speed_of(farthest, age);
 }
 
 void CKinematics::build_palette()

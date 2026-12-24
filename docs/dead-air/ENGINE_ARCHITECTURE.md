@@ -296,6 +296,12 @@ last: `CBoneInstance::link_body` says whether the bone carries the body or the b
 pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
 nothing.
 
+**A pose is made as often as it can be seen to change** (`CKinematics::pose_will_do`). The main view says how many pixels a
+metre of a model takes, and each pose says how fast its fastest corner went. While nothing can have moved by half a pixel
+since the last pose, that one is read again: a person who stands far away is posed every few frames, one who comes near or
+begins to run in every frame, and there is no distance or rate to set. The motions, their ends and their marks go on in
+every frame, and the game gets the exact pose whenever it asks outside the reading of the frame.
+
 **The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
 that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the
 motion is over, so a motion is read once for all the bones it moves. The skeleton then goes over its bones once, parents

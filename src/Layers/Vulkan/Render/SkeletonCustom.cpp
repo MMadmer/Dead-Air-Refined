@@ -506,6 +506,7 @@ void CKinematics::Spawn()
     CalculateBones_Invalidate();
     da_decals_remove(*this);
     shown_frame = u32(-1);
+    m_shown = {};
     Visibility_Invalidate();
     iRoot = m_tree->root();
     // A pooled instance starts a new life: whatever it drew last is not its previous frame.
