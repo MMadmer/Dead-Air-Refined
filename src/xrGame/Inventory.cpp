@@ -22,22 +22,17 @@
 #include "clsid_game.h"
 #include "static_cast_checked.hpp"
 #include "player_hud.h"
+#include "player/HandsHold.h"
 
 #include <atomic>
 
 using namespace InventoryUtilities;
 
-// what to block
-u16 INV_STATE_BLOCK_ALL = 0xffff;
-u16 INV_STATE_LADDER = INV_STATE_BLOCK_ALL;
-u16 INV_STATE_CAR = INV_STATE_LADDER;
-u16 INV_STATE_INV_WND = INV_STATE_BLOCK_ALL;
-u16 INV_STATE_BUY_MENU = INV_STATE_BLOCK_ALL;
 int g_auto_ammo_unload = 0;
 
 CInventory::CInventory(IInventoryHolder& holder)
     : m_isActivatingNextGrenade(false), m_slots(rules().slots), m_iLastSlot(u16(m_slots.size() - 1)), m_holder(holder),
-      m_fMaxWeight(rules().max_weight), m_iMaxBelt(rules().max_belt), m_blocked_slots(m_slots.size())
+      m_fMaxWeight(rules().max_weight), m_iMaxBelt(rules().max_belt)
 {
     InvalidateState();
 }
@@ -588,6 +583,8 @@ void CInventory::ActiveWeapon(u16 slot)
 
 void CInventory::Update()
 {
+    FollowHands();
+
     if (m_iActiveSlot != m_iNextActiveSlot)
     {
         if (IsOfViewEntity())
@@ -1018,32 +1015,22 @@ void CInventory::Items_SetCurrentEntityHud(bool current_entity)
     }
 };
 
-// call this only via Actor()->SetWeaponHideState()
-void CInventory::SetSlotsBlocked(u16 mask, bool bBlock)
+const hands::Director* CInventory::Hands() const
 {
-
-    for (u16 i = FirstSlot(), ie = LastSlot(); i <= ie; ++i)
-    {
-        if (mask & (1 << i))
-        {
-            if (bBlock)
-                BlockSlot(i);
-            else
-                UnblockSlot(i);
-        }
-    }
-
-    if (bBlock)
-    {
-        TryDeactivateActiveSlot();
-    }
-    else
-    {
-        TryActivatePrevSlot();
-    }
+    return &m_holder.holder_object() == Actor() ? player_hands() : nullptr;
 }
 
-void CInventory::TryActivatePrevSlot()
+void CInventory::FollowHands()
+{
+    const hands::Director* const hands = Hands();
+    if (!hands || hands->revision() == m_hands_seen || !Actor()->g_Alive())
+        return;
+    m_hands_seen = hands->revision();
+    LowerShutSlot(hands->at_once());
+    RaisePrevSlot();
+}
+
+void CInventory::RaisePrevSlot()
 {
     u16 ActiveSlot = GetActiveSlot();
     u16 PrevActiveSlot = GetPrevActiveSlot();
@@ -1053,79 +1040,45 @@ void CInventory::TryActivatePrevSlot()
         PIItem prev_active_item = ItemFromSlot(PrevActiveSlot);
         if (prev_active_item && !IsSlotBlocked(prev_active_item) && m_slots[PrevActiveSlot].CanBeActivated())
         {
-            Msg("Set slots blocked: activating prev slot [%d], Frame[%d]", PrevActiveSlot, Device.dwFrame);
             Activate(PrevActiveSlot);
             SetPrevActiveSlot(NO_ACTIVE_SLOT);
         }
     }
 }
 
-void CInventory::TryDeactivateActiveSlot()
+void CInventory::LowerShutSlot(bool at_once)
 {
-    u16 ActiveSlot = GetActiveSlot();
-    u16 NextActiveSlot = GetNextActiveSlot();
-
-    if ((ActiveSlot == NO_ACTIVE_SLOT) && (NextActiveSlot == NO_ACTIVE_SLOT))
-        return;
-
-    PIItem active_item = (ActiveSlot != NO_ACTIVE_SLOT) ? ItemFromSlot(ActiveSlot) : nullptr;
-    PIItem next_active_item = (NextActiveSlot != NO_ACTIVE_SLOT) ? ItemFromSlot(NextActiveSlot) : nullptr;
-
-    if (active_item && (IsSlotBlocked(active_item) || !m_slots[ActiveSlot].CanBeActivated()))
+    const auto shut = [this](u16 slot) -> PIItem
     {
-        Msg("Set slots blocked: activating slot [-1], Frame[%d]", Device.dwFrame);
-        ItemFromSlot(ActiveSlot)->DiscardState();
+        const PIItem item = slot != NO_ACTIVE_SLOT ? ItemFromSlot(slot) : nullptr;
+        return item && (IsSlotBlocked(item) || !m_slots[slot].CanBeActivated()) ? item : nullptr;
+    };
+
+    const u16 active = GetActiveSlot(), next = GetNextActiveSlot();
+    const PIItem item = shut(active);
+    if (item && !m_lowering)
+    {
+        item->DiscardState();
         Activate(NO_ACTIVE_SLOT);
-        SetPrevActiveSlot(ActiveSlot);
+        SetPrevActiveSlot(active);
     }
-    else if (next_active_item && (IsSlotBlocked(next_active_item) || !m_slots[NextActiveSlot].CanBeActivated()))
+    else if (!item && shut(next))
     {
         Activate(NO_ACTIVE_SLOT);
-        SetPrevActiveSlot(NextActiveSlot);
+        SetPrevActiveSlot(next);
     }
-}
+    m_lowering = item != nullptr;
 
-// The slot id comes from item config and indexes a fixed array; out of range is refused.
-void CInventory::BlockSlot(u16 slot_id)
-{
-    if (slot_id >= m_blocked_slots.size())
-        return;
-
-    ++m_blocked_slots[slot_id];
-
-    VERIFY2(m_blocked_slots[slot_id] < 5, make_string("blocked slot [%d] overflow").c_str());
-}
-
-void CInventory::UnblockSlot(u16 slot_id)
-{
-    if (slot_id >= m_blocked_slots.size() || m_blocked_slots[slot_id] == 0)
-        return;
-
-    --m_blocked_slots[slot_id];
-}
-
-void CInventory::UnblockAllSlots()
-{
-    for (u8& count : m_blocked_slots)
-        count = 0;
-    TryActivatePrevSlot();
-}
-
-bool CInventory::IsSlotBlocked(u16 slot_id) const
-{
-    if (slot_id >= m_blocked_slots.size())
-        return false;
-    return m_blocked_slots[slot_id] > 0;
+    if (CHudItem* const hud_item = item && at_once ? item->cast_hud_item() : nullptr)
+        hud_item->SwitchState(CHUDState::eHidden);
 }
 
 bool CInventory::IsSlotBlocked(PIItem const iitem) const
 {
     VERIFY(iitem);
-    // An item flagged ignore_slots_blocked (the 3D PDA presenter - not a weapon) treats a
-    // blocked slot as free FOR ITSELF: it can be raised inside no-weapon zones and is not
-    // force-holstered on entering one. The per-slot counters stay untouched, so every real
-    // weapon still obeys the zone, and the zone's own prev-slot restore keeps working.
+    // An item flagged ignore_slots_blocked is no weapon: it is raised where weapons are kept away, and stays up there.
     if (iitem->IgnoresSlotsBlocked())
         return false;
-    return IsSlotBlocked(iitem->BaseSlot());
+    const hands::Director* const hands = Hands();
+    return hands && hands->is_shut(iitem->BaseSlot());
 }

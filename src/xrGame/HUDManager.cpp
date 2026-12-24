@@ -52,14 +52,11 @@ void CHUDManager::OnFrame()
         return;
 
     const Prof::Zone zone("windows");
-    // 3D PDA screen state (interference/power/boot -> m_affects, face sub-rect) is a
-    // once-per-frame service regardless of whether the presenter is up.
     da_pda3d::update();
 
     if (pUIGame)
         pUIGame->OnFrame();
 
-    m_pHUDTarget->CursorOnFrame();
 }
 //--------------------------------------------------------------------
 
@@ -246,7 +243,12 @@ void CHUDManager::RenderUI()
 }
 
 void CHUDManager::OnEvent(EVENT E, u64 P1, u64 P2) {}
-collide::rq_result CHUDManager::GetCurrentRayQuery() const { return m_pHUDTarget->GetRQ(); }
+collide::rq_result CHUDManager::GetCurrentRayQuery() const
+{
+    const CActor* const player = Actor();
+    return player ? player->focus().Ray() : collide::rq_result{nullptr, 0.f, -1};
+}
+
 void CHUDManager::SetCrosshairDisp(float dispf, float disps)
 {
     m_pHUDTarget->GetHUDCrosshair().SetDispersion(psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? dispf : disps);

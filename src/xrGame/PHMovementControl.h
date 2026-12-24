@@ -151,8 +151,6 @@ private:
     // everything downstream in the same frame - the landing damage here, the wade state and the
     // dose in the game layer - reads one number instead of querying separately.
     float m_water_depth;
-    float m_water_surface;
-    float m_water_entry; // downward speed the frame the surface was broken; consumed once
     env::WaterProbe m_water_probe;
     // The landing damage's view of the same column: uncapped by the wade limit, and the
     // downward speed the surface was broken at, held while the feet stay under it.
@@ -226,15 +224,6 @@ public:
     EEnvironment OldEnvironment() { return eOldEnvironment; }
     // Metres of water over the feet, 0 when dry or when the level carries no baked field.
     float WaterDepth() const { return m_water_depth; }
-    float WaterSurface() const { return m_water_surface; }
-    // The speed the surface was broken at, handed over exactly once so the splash and the ring
-    // fire on the frame of the entry and never again.
-    float ConsumeWaterEntry()
-    {
-        const float v = m_water_entry;
-        m_water_entry = 0.f;
-        return v;
-    }
     const Fbox& Box() { return aabb; }
     u32 BoxID() const { return m_dwCurBox; }
     const Fbox* Boxes() { return boxes; }

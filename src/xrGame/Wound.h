@@ -4,41 +4,43 @@
 
 #pragma once
 
-#include "alife_space.h"
-#include "hit_immunity.h"
+#include "xrServerEntities/alife_space.h"
+
+#include <array>
 
 class NET_Packet;
+class IReader;
 
 class CWound
 {
 public:
-    CWound(u16 bone_num);
-    virtual ~CWound();
+    explicit CWound(u16 bone_num);
 
-    // serialization
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void save(NET_Packet& output_packet) const;
+    void load(IReader& input_packet);
 
-    float TotalSize();
-    float TypeSize(ALife::EHitType hit_type);
-    float BloodSize();
+    float TotalSize() const;
+    float TypeSize(ALife::EHitType hit_type) const { return m_Wounds[hit_type]; }
+    //кол-во кровавых ран
+    float BloodSize() const { return m_Wounds[ALife::eHitTypeWound] + m_Wounds[ALife::eHitTypeFireWound]; }
 
+    // Opens it again if it had closed.
     void AddHit(float hit_power, ALife::EHitType hit_type);
 
     //заживление раны
     void Incarnation(float percent, float min_wound_size);
-    u16 GetBoneNum() { return m_iBoneNum; }
+    u16 GetBoneNum() const { return m_iBoneNum; }
     void SetBoneNum(u16 bone_num) { m_iBoneNum = bone_num; }
-    u16 GetParticleBoneNum() { return m_iParticleBoneNum; }
+    u16 GetParticleBoneNum() const { return m_iParticleBoneNum; }
     void SetParticleBoneNum(u16 bone_num) { m_iParticleBoneNum = bone_num; }
-    const shared_str& GetParticleName() { return m_sParticleName; }
+    const shared_str& GetParticleName() const { return m_sParticleName; }
     void SetParticleName(shared_str particle_name) { m_sParticleName = particle_name; }
     void SetDestroy(bool destroy) { m_bToBeDestroy = destroy; }
-    bool GetDestroy() { return m_bToBeDestroy; }
+    bool GetDestroy() const { return m_bToBeDestroy; }
     //время обновления (для капель крови)
-    float m_fDropTime;
+    float m_fDropTime{};
 
-protected:
+private:
     //косточка на которой появилась рана
     u16 m_iBoneNum;
 
@@ -48,7 +50,7 @@ protected:
     shared_str m_sParticleName;
 
     //список составляющих раны
-    HitImmunity::HitTypeSVec m_Wounds;
+    std::array<float, ALife::eHitTypeMax> m_Wounds{};
 
-    bool m_bToBeDestroy;
+    bool m_bToBeDestroy{};
 };

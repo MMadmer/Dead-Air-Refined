@@ -179,6 +179,8 @@ public:
     bool Belt() const { return m_def->belt; }
     bool RuckDefault() { return !!m_flags.test(FRuckDefault); }
     virtual bool CanTake() const { return !!m_flags.test(FCanTake); }
+    // Whether the player's hands find it without his pointing at it.
+    [[nodiscard]] virtual bool IsTakenByReach() const { return CanTake(); }
     bool CanTrade() const;
     void AllowTrade() { m_flags.set(FCanTrade, m_def->can_trade); };
     void DenyTrade() { m_flags.set(FCanTrade, FALSE); };

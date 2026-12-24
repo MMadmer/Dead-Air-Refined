@@ -18,7 +18,7 @@
 #include "EffectorBobbing.h"
 #include "ActorEffector.h"
 #include "EffectorZoomInertion.h"
-#include "SleepEffector.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "character_info.h"
 #include "CustomOutfit.h"
 #include "ActorCondition.h"
@@ -37,8 +37,6 @@
 #include "HudItem.h"
 #include "xrSound/SoundTypes.h"
 #include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
 #include "Bolt.h"
 #include "Inventory.h"
 
@@ -69,10 +67,8 @@
 #include "hazard_sense.h"
 #include "player/CameraClearance.h"
 #include "ui/UIDamageIndicator.h"
-#include "da_snow_deformers.h"
-#include "da_ice_game.h"
+#include "presence.h"
 #include "da_script_cam.h"
-#include "da_water_actor.h"
 #include "PHMovementControl.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "ai/monsters/basemonster/base_monster.h"
@@ -84,28 +80,11 @@
 #include "ActorHelmet.h"
 #include "ui/UIDragDropReferenceList.h"
 #include "xrCore/xr_token.h"
-#include "xrCommon/xr_hash_map.h"
 
-#include "xrEngine/Rain.h"
 
 //Alundaio
 #include "script_hit.h"
 //-Alundaio
-
-constexpr float default_feedback_duration = 0.2f;
-
-namespace
-{
-xr_flat_hash_map<const CActor*, float> actorAdrenalineTimes;
-xr_flat_hash_map<u16, SActorAdrenalineSaveState> stagedActorAdrenalineTimes;
-
-u32 actor_section_checksum(pcstr section)
-{
-    return crc32(section, static_cast<u32>(xr_strlen(section)));
-}
-
-xr_flat_hash_map<const CActor*, bool> actorKickModes;
-}
 
 extern int g_first_person_death;
 
@@ -191,13 +170,9 @@ CActor::CActor() : CEntityAlive()
     //разрешить использование пояса в inventory
     inventory().SetBeltUseful(true);
 
-    m_pPersonWeLookingAt = nullptr;
-    m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
     SetZoomAimingMode(false);
-
-    m_pUsableObject = nullptr;
 
     m_anims = xr_new<SActorMotions>();
     m_entity_condition = nullptr;
@@ -223,9 +198,6 @@ CActor::~CActor()
 {
     drop_shadow_caster();
 
-    actorAdrenalineTimes.erase(this);
-    actorKickModes.erase(this);
-
     xr_delete(m_location_manager);
     xr_delete(m_memory);
 
@@ -248,7 +220,7 @@ CActor::~CActor()
 
 void CActor::reinit()
 {
-    EndKick();
+    m_kicks = false;
     RequestInfiniteBoltRestock();
     character_physics_support()->movement()->CreateCharacter();
     character_physics_support()->movement()->SetPhysicsRefObject(this);
@@ -258,7 +230,7 @@ void CActor::reinit()
     character_physics_support()->in_Init();
     material().reinit();
 
-    m_pUsableObject = nullptr;
+    m_focus.Clear();
     memory().reinit();
 
     set_input_external_handler(nullptr);
@@ -419,18 +391,6 @@ void CActor::Load(LPCSTR section)
     SetDefaultVisualOutfit(default_outfit);
 
     //-----------------------------------------
-    m_AutoPickUp_AABB =
-        READ_IF_EXISTS(pSettings, r_fvector3, section, "AutoPickUp_AABB", Fvector().set(0.02f, 0.02f, 0.02f));
-    m_AutoPickUp_AABB_Offset =
-        READ_IF_EXISTS(pSettings, r_fvector3, section, "AutoPickUp_AABB_offs", Fvector().set(0, 0, 0));
-
-    m_sCharacterUseAction = "character_use";
-    m_sDeadCharacterUseAction = "dead_character_use";
-    m_sDeadCharacterUseOrDragAction = "dead_character_use_or_drag";
-    m_sDeadCharacterDontUseAction = "dead_character_dont_use";
-    m_sCarCharacterUseAction = "car_character_use";
-    m_sInventoryItemUseAction = "inventory_item_use";
-    m_sInventoryBoxUseAction = "inventory_box_use";
     //---------------------------------------------------------------------
 }
 
@@ -464,7 +424,7 @@ void CActor::Hit(SHit* pHDS)
     }
 #endif // DEBUG
 
-    float feedback_duration = default_feedback_duration;
+    float sound_seconds = 0.f;
     bool bPlaySound = true;
     if (!g_Alive())
         bPlaySound = false;
@@ -495,68 +455,14 @@ void CActor::Hit(SHit* pHDS)
             point.y += CameraHeight();
             S.play_at_pos(this, point);
         }
-        if (S.get_length_sec() > default_feedback_duration)
-            feedback_duration = S.get_length_sec();
+        sound_seconds = S.get_length_sec();
     }
 
-    float high_freq_feedback = clampr(HDS.damage(), 0.f, 1.f);
-    if (high_freq_feedback < 0.01f)
-        high_freq_feedback *= 100.f;
-    else
-        high_freq_feedback *= 10.f;
-
-    float low_freq_feedback;
-    switch (HDS.hit_type)
-    {
-    case ALife::eHitTypeShock:
-    case ALife::eHitTypeRadiation:
-        low_freq_feedback = 0.f;
-        break;
-
-    case ALife::eHitTypeBurn:
-    case ALife::eHitTypeLightBurn:
-    case ALife::eHitTypeChemicalBurn:
-    case ALife::eHitTypeTelepatic:
-        if (HDS.damage() < 0.01f)
-        {
-            low_freq_feedback = 0.f;
-            break;
-        }
-        [[fallthrough]];
-
-    default:
-    {
-        low_freq_feedback = clampr(HDS.phys_impulse(), 0.f, 1.f);
-        if (fis_zero(low_freq_feedback))
-            low_freq_feedback = high_freq_feedback;
-        else if (low_freq_feedback >= 10.f)
-            low_freq_feedback /= 100.f;
-        else if (low_freq_feedback >= 1.f)
-            low_freq_feedback /= 10.f;
-        else if (low_freq_feedback >= 0.1f)
-            low_freq_feedback /= 5.f;
-        break;
-    }
-    } // switch (HDS.hit_type)
-
-    // Feedback with low freq for a little,
-    // feedback with high freq rest of the time.
+    PadShake shake = shake_of(HDS.hit_type, HDS.damage(), HDS.phys_impulse(), std::max(sound_seconds, 0.2f));
     if (ALife::eHitTypeExplosion == HDS.hit_type)
-    {
-        m_controller_feedback =
-        {
-            /*.high_freq    =*/ high_freq_feedback,
-            /*.duration     =*/ feedback_duration,
-            /*.submit_time  =*/ Device.fTimeGlobal,
-            /*.update_time  =*/ Device.fTimeGlobal + default_feedback_duration,
-            /*.needs_update =*/ true
-        };
-    }
-
+        shake = m_blast_rumble.begin(shake, Device.fTimeGlobal);
     if (!m_sndShockEffector)
-    {
-        pInput->Feedback(CInput::FeedbackController, low_freq_feedback, high_freq_feedback, feedback_duration);
-    }
+        pInput->Feedback(CInput::FeedbackController, shake.heavy, shake.light, shake.seconds);
 
     // slow actor, only when he gets hit
     m_movement.SlowDown(conditions().HitSlowmo(pHDS));
@@ -917,25 +823,20 @@ float CActor::currentFOV()
     float health = conditions().GetHealth();
     clamp(health, 0.0f, 1.0f);
 
-    float adrenalineTime = 0.0f;
-    const auto adrenaline = actorAdrenalineTimes.find(this);
-    if (adrenaline != actorAdrenalineTimes.end())
-        adrenalineTime = adrenaline->second;
-
-    const float fovScale = (0.7f + 0.3f * health) * (1.0f + 0.01f * adrenalineTime);
+    const float fovScale = (0.7f + 0.3f * health) * m_adrenaline.view_scale();
     float actorFov = g_fov * fovScale;
     clamp(actorFov, 5.0f, 179.0f);
 
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2))
         return actorFov;
 
-    CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-
-    if (eacFirstEye != cam_active || !pWeapon || !pWeapon->IsZoomed())
+    CWeapon* const pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+    const bool isWeaponZoomed = pWeapon && pWeapon->IsZoomed();
+    if (eacFirstEye != cam_active || (!isWeaponZoomed && !m_pda.IsRaised()))
         return actorFov;
 
-    const bool hasZoomTexture = pWeapon->ZoomTexture();
-    const float zoomFactor = pWeapon->GetZoomFactor();
+    const bool hasZoomTexture = isWeaponZoomed && pWeapon->ZoomTexture();
+    const float zoomFactor = isWeaponZoomed ? pWeapon->GetZoomFactor() : m_pda.Zoom();
 
     if (hasZoomTexture && zoomFactor < 1.f)
         return actorFov;
@@ -945,203 +846,15 @@ float CActor::currentFOV()
     return rad2deg(2.f * atanf(tanf(deg2rad(baseFov) * 0.5f) / zoomFactor));
 }
 
-void CActor::StartKick()
-{
-    actorKickModes.insert_or_assign(this, true);
-}
-
-void CActor::EndKick()
-{
-    actorKickModes.erase(this);
-}
-
-bool CActor::IsKickActive() const
-{
-    return actorKickModes.contains(this);
-}
-
-void CActor::SetAdrenalineTime(float time)
-{
-    R_ASSERT2(std::isfinite(time), "Actor adrenaline time must be finite");
-
-    if (time <= 0.0f)
-    {
-        actorAdrenalineTimes.erase(this);
-        return;
-    }
-
-    actorAdrenalineTimes[this] = time;
-}
-
-xr_vector<SActorAdrenalineSaveState> CActor::CollectAdrenalineSaveState()
-{
-    xr_vector<SActorAdrenalineSaveState> records;
-    if (!ai().get_alife() || (actorAdrenalineTimes.empty() && stagedActorAdrenalineTimes.empty()))
-        return records;
-
-    u32 nextId = 0;
-    while (CSE_ALifeDynamicObject* object =
-               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Actor, nextId))
-    {
-        CSE_ALifeCreatureActor* serverActor = static_cast<CSE_ALifeCreatureActor*>(object);
-        const u16 objectId = serverActor->ID;
-        if (objectId == u16(-1))
-            continue;
-
-        const u32 sectionChecksum = actor_section_checksum(serverActor->s_name.c_str());
-        bool hasLiveRecord = false;
-        CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().Objects.net_Find(objectId)) : nullptr;
-        if (actor)
-        {
-            const auto live = actorAdrenalineTimes.find(actor);
-            if (live != actorAdrenalineTimes.end() && actor->ID() == objectId &&
-                actor_section_checksum(actor->cNameSect().c_str()) == sectionChecksum &&
-                std::isfinite(live->second) && live->second > 0.0f)
-            {
-                records.push_back({sectionChecksum, live->second, objectId});
-                hasLiveRecord = true;
-            }
-        }
-
-        const auto staged = stagedActorAdrenalineTimes.find(objectId);
-        if (!hasLiveRecord && staged != stagedActorAdrenalineTimes.end())
-        {
-            const SActorAdrenalineSaveState& record = staged->second;
-            if (record.sectionChecksum == sectionChecksum && std::isfinite(record.remaining) &&
-                record.remaining > 0.0f)
-            {
-                records.push_back(record);
-            }
-            else
-            {
-                stagedActorAdrenalineTimes.erase(staged);
-            }
-        }
-    }
-    return records;
-}
-
-void CActor::StageAdrenalineSaveState(const xr_vector<SActorAdrenalineSaveState>& state)
-{
-    actorAdrenalineTimes.clear();
-    stagedActorAdrenalineTimes.clear();
-    stagedActorAdrenalineTimes.reserve(state.size());
-
-    for (const SActorAdrenalineSaveState& record : state)
-    {
-        if (record.objectId == u16(-1) || !std::isfinite(record.remaining) || record.remaining <= 0.0f)
-            continue;
-
-        stagedActorAdrenalineTimes.insert_or_assign(record.objectId, record);
-    }
-}
-
-void CActor::ClearAdrenalineSaveState()
-{
-    actorAdrenalineTimes.clear();
-    stagedActorAdrenalineTimes.clear();
-}
-
-void CActor::ForgetAdrenalineSaveState(const CSE_Abstract& serverObject)
-{
-    stagedActorAdrenalineTimes.erase(serverObject.ID);
-}
-
-void CActor::ConsumeAdrenalineSaveState(u16 objectId)
-{
-    actorAdrenalineTimes.erase(this);
-
-    const auto staged = stagedActorAdrenalineTimes.find(objectId);
-    if (staged == stagedActorAdrenalineTimes.end())
-        return;
-
-    const SActorAdrenalineSaveState record = staged->second;
-    stagedActorAdrenalineTimes.erase(staged);
-    if (record.objectId != objectId || record.sectionChecksum != actor_section_checksum(cNameSect().c_str()) ||
-        !std::isfinite(record.remaining) || record.remaining <= 0.0f)
-    {
-        return;
-    }
-
-    actorAdrenalineTimes[this] = record.remaining;
-}
-
-// The actor breaking the surface, and the visor drying off afterwards. Both hang off the one
-// water depth the movement control keeps, so they cannot disagree with the wade state or with
-// the landing damage that reads the same number.
-void CActor::UpdateWaterFx()
-{
-    if (!g_pGamePersistent || !character_physics_support() || !character_physics_support()->movement())
-        return;
-
-    auto& env = g_pGamePersistent->Environment();
-    CPHMovementControl* mc = character_physics_support()->movement();
-    const SDaWaterActorCfg& cfg = da_water_actor_cfg();
-
-    // The surface was broken this frame: one ring sized by the speed the body arrived with,
-    // and the splash that goes with it. The movement control hands the speed over once, so a
-    // long wade never re-fires it.
-    if (const float entry = mc->ConsumeWaterEntry(); entry > cfg.entry_speed_min)
-    {
-        const float k =
-            clampr((entry - cfg.entry_speed_min) / _max(cfg.entry_speed_max - cfg.entry_speed_min, EPS_S), 0.f, 1.f);
-        Fvector at = Position();
-        at.y = mc->WaterSurface();
-        env.water.Ring(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * k);
-        da_water_splash(at, k > 0.5f ? cfg.ps_entry_big : cfg.ps_entry);
-    }
-
-    // The visor. It wets while the head is under and drips for a while once it is out, and the
-    // renderer's drop field takes this as a WETTING RATE - the water arrives as drops that then
-    // run and merge, rather than as a level that steps.
-    //
-    // Handed over in the environment rather than through r2_lenswater_val, which the rain
-    // drivers own: a head surfacing and a downpour are two different sources and the moment they
-    // share one float they overwrite each other. It is the eye that gets wet, so only the entity
-    // the eye belongs to may write it.
-    if (Level().CurrentViewEntity() != this)
-        return;
-
-    const float head_y = Position().y + CameraHeight();
-    const bool submerged = mc->WaterDepth() > 0.f && mc->WaterSurface() > head_y;
-    m_water_drops += (submerged ? cfg.drops_rise : -cfg.drops_fall) * Device.fTimeDelta;
-    clamp(m_water_drops, 0.f, 1.f);
-    env.visor.dunk = m_water_drops;
-}
-
 void CActor::UpdateCL()
 {
-    if (g_Alive())
-    {
-        // The grass under the feet. The strength lays a tuft flat (r3\da_wind_motors.h turns it into an arc). The radius
-        // is no reach: the shader builds a gaussian of sigma 0.55 of it, so tufts bend out to one and a half sigma - with
-        // this one inside a body's own footprint.
-        g_pGamePersistent->Environment().wind.Press(Position(), 0.55f, 1.15f, true);
-
-        // The actor's feet on the snow and in the grass, and once a frame the resting objects round
-        // the camera that still need their footprint.
-        da_snow_deform_entity(*this);
-        da_snow_deform_frame();
-        // The ice under him: weak ice cracks and breaks, a man in the water breaks a channel through it.
-        da_ice_actor_update(*this);
-
-        // Wind pushes the body too: the drag equation F = 0.5*rho*Cd*A*v^2 gives ~0.46*v^2 N
-        // for a standing human - about 56 N in a real gale. Ground friction eats most of it
-        // (running upwind just gets a touch heavier), but airborne - a jump, a fall - the
-        // same force genuinely drifts you. Nobody gets carried away in a breeze: below a
-        // stiff wind the force is single-digit newtons and the threshold skips it entirely.
-        // The wind at chest height as it is at this very place: of the weather's no more than
-        // comes round the walls and under the roof, and what a blast, a rotor or an anomaly
-        // moves here, in a calm as well.
-        if (character_physics_support() && character_physics_support()->movement())
-        {
-            const Fvector wind = env::frame().WindAt(Position(), 1.2f);
-            if (const float speed = wind.magnitude(); speed > 4.f)
-                character_physics_support()->movement()->ApplySteadyForce(Fvector().mul(wind, 0.46f * speed));
-        }
-    }
-
-    UpdateWaterFx();
+    if (g_Alive() && sitting().on_feet())
+        presence::tell({.object = ID(),
+            .kind = Presence::Kind::Player,
+            .place = Position(),
+            .mass = character_physics_support()->movement()->GetMass(),
+            .breadth = 0.55f,
+            .press = 1.15f});
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
@@ -1163,6 +876,8 @@ void CActor::UpdateCL()
     }
 
     UpdateInventoryOwner(Device.dwTimeDelta);
+    g_player_hud->settle();
+    m_pda.Update();
     EnsureInfiniteBoltRestock(*this);
 
     if (m_feel_touch_characters > 0)
@@ -1185,11 +900,6 @@ void CActor::UpdateCL()
     inherited::UpdateCL();
     m_pPhysics_support->in_UpdateCL();
 
-    if (g_Alive())
-        PickupModeUpdate();
-
-    PickupModeUpdate_COD();
-
     UpdateGamepad(Device.fTimeDelta); // before the aiming of the last frame is forgotten
 
     SetZoomAimingMode(false);
@@ -1199,6 +909,9 @@ void CActor::UpdateCL()
 
     if (Level().CurrentViewEntity() == this)
         Device.OnCameraUpdated();
+
+    m_focus.Update(m_bPickupMode ? m_fPickupInfoRadius : 0.f);
+    TakeFocusedItem();
 
     if (Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);
@@ -1211,36 +924,7 @@ void CActor::UpdateCL()
     if (pWeapon)
     {
         if (pWeapon->IsZoomed())
-        {
-            SetZoomAimingMode(true);
-
-            float zoom_inertion_factor = 1.0f;
-            if (const u32 state = MovingState(); state & mcCrouch)
-                zoom_inertion_factor = isActorAccelerated(state, IsZoomAimingMode()) ? 0.85f : 0.7f;
-
-            bool holding_breath = false;
-            ForAllActionKeys(kSPRINT_TOGGLE, [&](size_t, int key)
-            {
-                holding_breath = pInput->iGetAsyncKeyState(key);
-                return holding_breath;
-            });
-
-            // Dead Air drains stamina while the sprint action steadies a zoomed weapon.
-            if (holding_breath)
-            {
-                conditions().ChangePower(-m_fBreath * conditions().fdelta_time());
-                zoom_inertion_factor *= 1.0f - conditions().GetPower();
-                if (!m_sndShockEffector)
-                {
-                    m_sndShockEffector = xr_new<SndShockEffector>();
-                    m_sndShockEffector->Start(this, -0.9f, 0.0f);
-                }
-            }
-
-            CEffectorZoomInertion* S = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom));
-            if (S)
-                S->SetParams(m_fZoomInertion * zoom_inertion_factor);
-        }
+            SteadyAim();
 
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
@@ -1268,6 +952,8 @@ void CActor::UpdateCL()
     }
     else
     {
+        if (m_pda.IsRaised())
+            SteadyAim();
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
             HUD().SetCrosshairDisp(0.f);
@@ -1294,34 +980,8 @@ void CActor::UpdateCL()
         else
             xr_delete(m_sndShockEffector);
     }
-    // Feedback with low freq for a little,
-    // feedback with high freq rest of the time.
-    if (m_controller_feedback.needs_update)
-    {
-        if (Device.fTimeGlobal >= m_controller_feedback.update_time)
-        {
-            const float remaining_duration = m_controller_feedback.duration - (Device.fTimeGlobal - m_controller_feedback.submit_time);
-
-            if (remaining_duration <= EPS_L)
-                m_controller_feedback = {};
-            else
-            {
-                const float frequency_part = m_controller_feedback.high_freq / m_controller_feedback.duration;
-                const float frequency = m_controller_feedback.high_freq - frequency_part;
-
-                pInput->Feedback(CInput::FeedbackController, 0.f, frequency, remaining_duration);
-                m_controller_feedback =
-                {
-                    /*.high_freq    =*/ frequency,
-                    /*.duration     =*/ remaining_duration,
-                    /*.submit_time  =*/ Device.fTimeGlobal,
-                    /*.update_time  =*/ Device.fTimeGlobal + default_feedback_duration,
-                    /*.needs_update =*/ true
-                };
-            }
-        }
-
-    }
+    if (const std::optional<PadShake> shake = m_blast_rumble.next(Device.fTimeGlobal))
+        pInput->Feedback(CInput::FeedbackController, shake->heavy, shake->light, shake->seconds);
 
     if (IsFocused())
         g_player_hud->update(Cameras().hands().matrix());
@@ -1331,13 +991,62 @@ void CActor::UpdateCL()
     if (psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
 
-    const auto adrenaline = actorAdrenalineTimes.find(this);
-    if (adrenaline != actorAdrenalineTimes.end())
+    m_adrenaline.step(Device.fTimeDelta);
+}
+
+void CActor::StartAimSway(const shared_str& section)
+{
+    Cameras().RemoveCamEffector(eCEActorMoving);
+    auto* sway = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom));
+    if (!sway)
     {
-        adrenaline->second -= Device.fTimeDelta;
-        if (adrenaline->second <= 0.0f)
-            actorAdrenalineTimes.erase(adrenaline);
+        sway = xr_new<CEffectorZoomInertion>();
+        sway->Init(section);
+        Cameras().AddCamEffector(sway);
     }
+    sway->SetRndSeed(GetZoomRndSeed());
+}
+
+void CActor::StopAimSway() { Cameras().RemoveCamEffector(eCEZoom); }
+
+void CActor::SteadyAim()
+{
+    SetZoomAimingMode(true);
+
+    float share = 1.f;
+    if (const u32 state = MovingState(); state & mcCrouch)
+        share = isActorAccelerated(state, IsZoomAimingMode()) ? 0.85f : 0.7f;
+
+    bool holds_breath = false;
+    ForAllActionKeys(kSPRINT_TOGGLE, [&](size_t, int key)
+    {
+        holds_breath = pInput->iGetAsyncKeyState(key);
+        return holds_breath;
+    });
+
+    // Dead Air drains stamina while the sprint action steadies the aim.
+    if (holds_breath)
+    {
+        conditions().ChangePower(-m_fBreath * conditions().fdelta_time());
+        share *= 1.f - conditions().GetPower();
+        if (!m_sndShockEffector)
+        {
+            m_sndShockEffector = xr_new<SndShockEffector>();
+            m_sndShockEffector->Start(this, -0.9f, 0.f);
+        }
+    }
+
+    if (auto* const sway = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom)))
+        sway->SetParams(m_fZoomInertion * share);
+}
+
+bool CActor::AreHandsBusy() const
+{
+    const auto up = [](CInventoryItem* item) {
+        CHudItem* const held = item ? item->cast_hud_item() : nullptr;
+        return held && !held->IsHidden();
+    };
+    return m_pda.IsShown() || up(inventory().ActiveItem()) || up(inventory().ItemFromSlot(DETECTOR_SLOT));
 }
 
 float NET_Jump = 0;
@@ -1366,7 +1075,7 @@ void CActor::shedule_Update(u32 DT)
                     }
                 }
             }
-            else
+            else if (const attachable_hud_item* const held = g_player_hud->attached_item(0); held && held->inventory_item())
             {
                 g_player_hud->detach_item_idx(0);
             }
@@ -1380,7 +1089,6 @@ void CActor::shedule_Update(u32 DT)
     if (!getEnabled() || !Ready())
     {
         m_command.Answered();
-        m_sDefaultObjAction = nullptr;
         inherited::shedule_Update(DT);
         return;
     }
@@ -1520,111 +1228,11 @@ void CActor::shedule_Update(u32 DT)
     if (!character_physics_support()->IsRemoved())
         setVisible(IsBodySeen());
 
-    //что актер видит перед собой
-    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
-
-    if (!input_external_handler_installed() && !sitting() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
-    {
-        m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
-
-        CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
-        m_pUsableObject = game_object;
-        m_pInvBoxWeLookingAt = {smart_cast<CInventoryBox*>(game_object), game_object};
-        m_pPersonWeLookingAt = {game_object->cast_inventory_owner(), game_object};
-        const Parts::Seats* const seats = game_object->part<Parts::Seats>();
-        const Seat* const freeSeat = seats ? seats->first_free() : nullptr;
-        CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
-        CPhysicsShellHolder* physicsObject = smart_cast<CPhysicsShellHolder*>(game_object);
-
-        bool handsBlocked = false;
-        if (CInventoryItem* activeItem = inventory().ActiveItem())
-        {
-            CHudItem* hudItem = smart_cast<CHudItem*>(activeItem);
-            handsBlocked = hudItem && !hudItem->IsHidden();
-        }
-
-        if (!handsBlocked)
-        {
-            if (CInventoryItem* detector = inventory().ItemFromSlot(DETECTOR_SLOT))
-            {
-                CHudItem* hudItem = smart_cast<CHudItem*>(detector);
-                handsBlocked = hudItem && !hudItem->IsHidden();
-            }
-        }
-
-        if (m_pUsableObject && m_pUsableObject->tip_text())
-        {
-            m_sDefaultObjAction = StringTable().translate(m_pUsableObject->tip_text());
-        }
-        else
-        {
-            if (m_pPersonWeLookingAt && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled())
-            {
-                m_sDefaultObjAction = m_sCharacterUseAction;
-            }
-            else if (pEntityAlive && !pEntityAlive->g_Alive())
-            {
-                if (m_pPersonWeLookingAt && m_pPersonWeLookingAt->deadbody_closed_status())
-                {
-                    m_sDefaultObjAction = m_sDeadCharacterDontUseAction;
-                }
-                else
-                {
-                    bool canDrag = physicsObject && physicsObject->ActorCanCapture() &&
-                        physicsObject->m_pPhysicsShell && physicsObject->m_pPhysicsShell->isActive();
-                    if (canDrag)
-                    {
-                        const u16 elementCount = physicsObject->m_pPhysicsShell->get_ElementsNumber();
-                        for (u16 index = 0; index < elementCount; ++index)
-                        {
-                            if (physicsObject->m_pPhysicsShell->get_ElementByStoreOrder(index)->isFixed())
-                            {
-                                canDrag = false;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (canDrag && !handsBlocked)
-                    {
-                        m_sDefaultObjAction = m_sDeadCharacterUseOrDragAction;
-                    }
-                    else if (pEntityAlive->cast_inventory_owner())
-                    {
-                        m_sDefaultObjAction = m_sDeadCharacterUseAction;
-                    }
-                } // m_pPersonWeLookingAt
-            }
-            else if (freeSeat && seats->host().holds_together())
-            {
-                m_sDefaultObjAction = freeSeat->def().hint.size() ? freeSeat->def().hint : m_sCarCharacterUseAction;
-            }
-            else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
-                m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
-            {
-                m_sDefaultObjAction = m_sInventoryItemUseAction;
-            }
-            else
-            {
-                m_sDefaultObjAction = nullptr;
-            }
-        }
-    }
-    else
-    {
-        m_pPersonWeLookingAt = nullptr;
-        m_sDefaultObjAction = nullptr;
-        m_pUsableObject = nullptr;
-        m_pObjectWeLookingAt = nullptr;
-        m_pInvBoxWeLookingAt = nullptr;
-    }
-
     //	UpdateSleep									();
 
     //для свойст артефактов, находящихся на поясе
     UpdateArtefactsOnBeltAndOutfit();
     m_pPhysics_support->in_shedule_Update(DT);
-    Check_for_AutoPickUp();
 };
 #include "debug_renderer.h"
 // ---- landing roll -------------------------------------------------------------------------
@@ -1652,7 +1260,7 @@ bool CActor::StartFallRoll(bool debug)
     if (!m_movement.AskRoll(m_landing_roll.time))
         return false;
 
-    StowHands();
+    m_roll_hands.take({.owner = hands::Owner::Roll, .left_item = true, .at_once = true});
     Cameras().AddCamEffector(xr_new<CEffectorFallRoll>(m_landing_roll.time));
     // The sound is created here, not in Load: an actor section loaded before the content
     // archives were mounted or without the sound system present kept a dead handle for good.
@@ -1665,56 +1273,6 @@ bool CActor::StartFallRoll(bool debug)
             m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
             m_fall_roll_snd._feedback() ? "yes" : "no");
     return true;
-}
-
-// ---- hands that are needed for something else ----------------------------------------------
-
-// They empty at once: the item and the detector go to the ruck through the inventory's own events.
-void CActor::StowHands()
-{
-    m_stowed = {};
-    if (PIItem item = inventory().ActiveItem())
-    {
-        m_stowed.item = item->object().ID();
-        m_stowed.slot = inventory().GetActiveSlot();
-        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_stowed.item } });
-    }
-    if (PIItem detector = inventory().ItemFromSlot(DETECTOR_SLOT))
-    {
-        m_stowed.detector = detector->object().ID();
-        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_stowed.detector } });
-    }
-}
-
-void CActor::ReturnHands()
-{
-    const StowedHands stowed = std::exchange(m_stowed, {});
-    if (!g_Alive())
-        return;
-
-    const auto put_back = [this](u16 item, u16 slot)
-    {
-        if (item == u16(-1) || slot == NO_ACTIVE_SLOT || !Level().Objects.net_Find(item) || inventory().ItemFromSlot(slot))
-            return false;
-        Level().Post({ GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ item, slot } });
-        return true;
-    };
-    put_back(stowed.detector, DETECTOR_SLOT);
-    if (put_back(stowed.item, stowed.slot))
-    {
-        // A slot change and an activation in one update lose the draw.
-        m_stowed.slot = stowed.slot;
-        m_stowed.draw_in = 3;
-    }
-}
-
-void CActor::DrawStowed()
-{
-    if (!m_stowed.draw_in || --m_stowed.draw_in)
-        return;
-    const u16 slot = std::exchange(m_stowed.slot, NO_ACTIVE_SLOT);
-    if (g_Alive() && inventory().ItemFromSlot(slot))
-        inventory().Activate(slot);
 }
 
 void CActor::renderable_Parts(SceneParts& parts)
@@ -1922,71 +1480,41 @@ void CActor::MoveArtefactBelt(const CArtefact* artefact, bool on_belt)
         CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel->InitIcons(m_ArtefactsOnBelt);
 }
 
-#define ARTEFACTS_UPDATE_TIME 0.100f
-
 void CActor::UpdateArtefactsOnBeltAndOutfit()
 {
-    static float update_time = 0;
-
-    if (update_time < ARTEFACTS_UPDATE_TIME)
-    {
-        update_time += conditions().fdelta_time();
-        return;
-    }
-    ApplyWornEffects(update_time);
-    update_time = 0.0f;
-
-    if (!GetOutfit() && !smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)) && GetNightVisionStatus())
+    if (conditions().Wear() && !GetOutfit() && !smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)) &&
+        GetNightVisionStatus())
         SwitchNightVision(false);
 }
 
-void CActor::ApplyWornEffects(float game_dt)
+void CActor::CollectWorn(xr_vector<vitals::Worn>& worn) const
 {
-    // Keep item rates calibrated to Dead Air's normal game-time factor when the day speed changes.
-    const float f_update_time = game_dt * 2.0f * conditions().GetItemEffectTimeScale();
-
-    for (auto& it : inventory().m_belt)
+    worn.clear();
+    for (const auto& it : inventory().m_belt)
     {
         const auto artefact = smart_cast<CArtefact*>(it);
-        if (artefact)
-        {
-            const float art_cond = artefact->GetCondition();
-            conditions().ChangeBleeding((artefact->GetBleedingPower() * art_cond) * f_update_time);
-            conditions().ChangeHealth((artefact->GetHealthPower() * art_cond) * f_update_time);
-            conditions().ChangePower((artefact->GetPowerPower() * art_cond) * f_update_time);
-            conditions().ChangeSatiety((artefact->GetSatietyPower() * art_cond) * f_update_time);
-            if (artefact->GetRadiationPower() * art_cond > 0.0f)
-            {
-                float val = (artefact->GetRadiationPower() * art_cond) - conditions().GetBoostRadiationImmunity();
-                clamp(val, 0.0f, val);
-                conditions().ChangeRadiation(val * f_update_time);
-            }
-            else
-                conditions().ChangeRadiation((artefact->GetRadiationPower() * art_cond) * f_update_time);
-        }
+        if (!artefact)
+            continue;
+        const float condition = artefact->GetCondition();
+        worn.push_back({.bleeding = artefact->GetBleedingPower() * condition,
+            .health = artefact->GetHealthPower() * condition,
+            .power = artefact->GetPowerPower() * condition,
+            .satiety = artefact->GetSatietyPower() * condition,
+            .radiation = artefact->GetRadiationPower() * condition,
+            .held_off = true});
     }
 
-    CCustomOutfit* outfit = GetOutfit();
-    CHelmet* helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
-    if (helmet)
+    const auto wear = [&](const auto* const cloth)
     {
-        conditions().ChangeBleeding(helmet->m_fBleedingRestoreSpeed * f_update_time);
-        conditions().ChangeHealth(helmet->m_fHealthRestoreSpeed * f_update_time);
-        if (MovingState() & mcSprint)
-            conditions().ChangePower(helmet->m_fPowerRestoreSpeed * f_update_time);
-        conditions().ChangeSatiety(helmet->m_fSatietyRestoreSpeed * f_update_time);
-        conditions().ChangeRadiation(helmet->m_fRadiationRestoreSpeed * f_update_time);
-    }
-
-    if (outfit)
-    {
-        conditions().ChangeBleeding(outfit->m_fBleedingRestoreSpeed * f_update_time);
-        conditions().ChangeHealth(outfit->m_fHealthRestoreSpeed * f_update_time);
-        if (MovingState() & mcSprint)
-            conditions().ChangePower(outfit->m_fPowerRestoreSpeed * f_update_time);
-        conditions().ChangeSatiety(outfit->m_fSatietyRestoreSpeed * f_update_time);
-        conditions().ChangeRadiation(outfit->m_fRadiationRestoreSpeed * f_update_time);
-    }
+        if (cloth)
+            worn.push_back({.bleeding = cloth->m_fBleedingRestoreSpeed,
+                .health = cloth->m_fHealthRestoreSpeed,
+                .power = MovingState() & mcSprint ? cloth->m_fPowerRestoreSpeed : 0.f,
+                .satiety = cloth->m_fSatietyRestoreSpeed,
+                .radiation = cloth->m_fRadiationRestoreSpeed});
+    };
+    wear(smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT)));
+    wear(GetOutfit());
 }
 
 float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
@@ -2167,8 +1695,8 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     {
     case ALife::eHealthRestoreSpeed:
     {
-        res = conditions().change_v().m_fV_HealthRestore;
-        res += conditions().V_SatietyHealth() * (conditions().GetSatiety() > 0.0f ? 1.0f : -1.0f);
+        res = conditions().rates().health;
+        res += conditions().hunger().health * (conditions().GetSatiety() > 0.0f ? 1.0f : -1.0f);
 
         for (auto& it : inventory().m_belt)
         {
@@ -2208,7 +1736,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     }
     case ALife::eSatietyRestoreSpeed:
     {
-        res = conditions().V_Satiety();
+        res = conditions().hunger().satiety;
 
         for (auto& it : inventory().m_belt)
         {
@@ -2258,7 +1786,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
     }
     case ALife::eBleedingRestoreSpeed:
     {
-        res = conditions().change_v().m_fV_WoundIncarnation;
+        res = conditions().rates().wounds;
 
         for (auto& it : inventory().m_belt)
         {

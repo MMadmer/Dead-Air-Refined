@@ -31,6 +31,7 @@
 #include "alife_registry_wrappers.h"
 #ifdef DEBUG
 #include "attachable_item.h"
+#include "xrEngine/StringTable/StringTable.h"
 #include "xrEngine/xr_input.h"
 #endif
 #include "xrUICore/ScrollView/UIScrollView.h"
@@ -267,7 +268,7 @@ void CUIMainIngameWnd::Update()
 
     UIMotionIcon->SetPower(pActor->conditions().GetPower() * 100.0f);
 
-    UpdatePickUpItem();
+    UpdatePickUpItem(pActor->focus().Item());
 
     if (Device.dwFrame % 10)
         return;
@@ -283,22 +284,20 @@ void CUIMainIngameWnd::RenderQuickInfos()
     if (!pActor)
         return;
 
-    static ObjectHandle shown;
-    LPCSTR actor_action = pActor->GetDefaultActionForObject();
-    UIStaticQuickHelp->Show(nullptr != actor_action);
+    const InteractionFocus& focus = pActor->focus();
+    const shared_str tip = focus.Tip();
+    UIStaticQuickHelp->Show(bool(tip));
 
-    if (actor_action)
-    {
-        if (xr_stricmp(actor_action, UIStaticQuickHelp->GetText()))
-            UIStaticQuickHelp->SetTextST(actor_action);
-    }
-
-    if (const ObjectHandle looked_at = handle_of(pActor->ObjectWeLookingAt()); shown != looked_at)
-    {
-        UIStaticQuickHelp->SetTextST(actor_action ? actor_action : " ");
+    const ObjectHandle object = handle_of(focus.Object());
+    const bool other = m_tip_object != object;
+    if (!other && m_tip == tip && m_tip_language == CStringTable::Revision())
+        return;
+    UIStaticQuickHelp->SetTextST(tip ? tip.c_str() : " ");
+    if (other)
         UIStaticQuickHelp->ResetColorAnimation();
-        shown = looked_at;
-    }
+    m_tip_object = object;
+    m_tip = tip;
+    m_tip_language = CStringTable::Revision();
 }
 
 void CUIMainIngameWnd::ReceiveNews(const GAME_NEWS_DATA* news)
@@ -427,21 +426,15 @@ void CUIMainIngameWnd::AnimateContacts(bool b_snd)
         HUD_SOUND_ITEM::PlaySound(m_contactSnd, Fvector().set(0, 0, 0), nullptr, true);
 }
 
-void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem)
+void CUIMainIngameWnd::UpdatePickUpItem(const CInventoryItem* item)
 {
-    m_pPickUpItem = {PickUpItem, PickUpItem ? &PickUpItem->object() : nullptr};
-}
-
-void CUIMainIngameWnd::UpdatePickUpItem()
-{
-    if (!m_pPickUpItem || !Level().CurrentViewEntity() || !smart_cast<CActor*>(Level().CurrentViewEntity()) ||
-        !psHUD_Flags.test(HUD_DRAW_INFO))
+    if (!item || !psHUD_Flags.test(HUD_DRAW_INFO))
     {
         UIPickUpItemIcon->Show(false);
         return;
-    };
+    }
 
-    const shared_str& sect_name = m_pPickUpItem->object().cNameSect();
+    const shared_str& sect_name = item->object().cNameSect();
     const Frect texture_rect = item_icon(sect_name).texture_rect();
 
     // As large as its place allows, never larger than its own pixels.
@@ -470,7 +463,6 @@ void CUIMainIngameWnd::OnConnected()
 void CUIMainIngameWnd::OnSectorChanged(IRender_Sector::sector_id_t sector) { UIZoneMap->OnSectorChanged(sector); }
 void CUIMainIngameWnd::reset_ui()
 {
-    m_pPickUpItem = nullptr;
     UIMotionIcon->ResetVisibility();
 }
 
@@ -555,7 +547,7 @@ void CUIMainIngameWnd::UpdateMainIndicators()
     if (m_ind_starvation)
     {
         const float satiety = pActor->conditions().GetSatiety();
-        const float satiety_critical = pActor->conditions().SatietyCritical();
+        const float satiety_critical = pActor->conditions().hunger().critical;
         const float satiety_koef =
             (satiety - satiety_critical) / (satiety >= satiety_critical ? 1 - satiety_critical : satiety_critical);
         if (satiety_koef > 0.5)
@@ -809,7 +801,7 @@ void CUIMainIngameWnd::DrawMainIndicatorsForInventory()
     m_ui_hud_states->DrawHazards(pActor->hazards());
 }
 
-void CUIMainIngameWnd::UpdateBoosterIndicators(const CEntityCondition::BOOSTER_MAP& influences)
+void CUIMainIngameWnd::UpdateBoosterIndicators(const vitals::Medicines& influences)
 {
     if (m_ind_boost_psy)
         m_ind_boost_psy->Show(false);

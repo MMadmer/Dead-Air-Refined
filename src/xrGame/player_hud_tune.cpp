@@ -184,83 +184,87 @@ void CHudTuner::on_tool_frame()
                 ImGui::NewLine();
 
 #ifdef DEBUG
-                firedeps fd;
-                current_hud_item->setup_firedeps(fd);
-                const collide::rq_result RQ = HUD().GetCurrentRayQuery();
-
-                CDebugRenderer& render = Level().debug_renderer();
-
-                ImGui::SliderFloat("Debug Point Size", &debug_point_size, 0.00005f, 1.f, "%.5f");
-
-                if (ImGui::BeginTable("Show Debug Widgets", calcColumnCount(210.f)))
+                // What is no item fires nothing.
+                if (CHudItem* const item = current_hud_item->inventory_item())
                 {
-                    ImGui::TableNextColumn();
-                    if (ImGui::RadioButton("Draw Fire Point", draw_fp)) { draw_fp = !draw_fp; };
-                    ImGui::TableNextColumn();
-                    if (ImGui::RadioButton("Draw Fire Point (GL)", draw_fp2)) { draw_fp2 = !draw_fp2; }
-                    ImGui::TableNextColumn();
-                    if (ImGui::RadioButton("Draw Fire Direction", draw_fd)) { draw_fd = !draw_fd; }
-                    ImGui::TableNextColumn();
-                    if (ImGui::RadioButton("Draw Fire Direction (GL)", draw_fd2)) { draw_fd2 = !draw_fd2; }
-                    ImGui::TableNextColumn();
-                    if (ImGui::RadioButton("Draw Shell Point", draw_sp)) { draw_sp = !draw_sp; }
-                    ImGui::EndTable();
-                }
+                    firedeps fd;
+                    current_hud_item->setup_firedeps(fd);
+                    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 
-                if (draw_fp)
-                {
-                    Fvector point;
-                    point.set(fd.vLastFP);
-                    current_hud_item->m_parent_hud_item->TransformPosFromWorldToHud(point);
-                    render.draw_aabb(point, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
-                }
+                    CDebugRenderer& render = Level().debug_renderer();
 
-                if (draw_fp2)
-                {
-                    Fvector point;
-                    point.set(fd.vLastFP2);
-                    current_hud_item->m_parent_hud_item->TransformPosFromWorldToHud(point);
-                    render.draw_aabb(point, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
-                }
+                    ImGui::SliderFloat("Debug Point Size", &debug_point_size, 0.00005f, 1.f, "%.5f");
 
-                if (draw_fd)
-                {
-                    Fvector point;
-                    Fvector dir;
-                    point.set(fd.vLastFP);
-                    dir.set(fd.vLastFD);
-                    current_hud_item->m_parent_hud_item->TransformPosFromWorldToHud(point);
-                    current_hud_item->m_parent_hud_item->TransformDirFromWorldToHud(dir);
+                    if (ImGui::BeginTable("Show Debug Widgets", calcColumnCount(210.f)))
+                    {
+                        ImGui::TableNextColumn();
+                        if (ImGui::RadioButton("Draw Fire Point", draw_fp)) { draw_fp = !draw_fp; };
+                        ImGui::TableNextColumn();
+                        if (ImGui::RadioButton("Draw Fire Point (GL)", draw_fp2)) { draw_fp2 = !draw_fp2; }
+                        ImGui::TableNextColumn();
+                        if (ImGui::RadioButton("Draw Fire Direction", draw_fd)) { draw_fd = !draw_fd; }
+                        ImGui::TableNextColumn();
+                        if (ImGui::RadioButton("Draw Fire Direction (GL)", draw_fd2)) { draw_fd2 = !draw_fd2; }
+                        ImGui::TableNextColumn();
+                        if (ImGui::RadioButton("Draw Shell Point", draw_sp)) { draw_sp = !draw_sp; }
+                        ImGui::EndTable();
+                    }
 
-                    Fvector parallelPoint;
-                    parallelPoint.set(point);
-                    parallelPoint.mad(dir, RQ.range);
-                    render.draw_aabb(parallelPoint, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
-                    render.draw_line(Fidentity, point, parallelPoint, color_xrgb(255, 0, 0));
-                }
+                    if (draw_fp)
+                    {
+                        Fvector point;
+                        point.set(fd.vLastFP);
+                        item->TransformPosFromWorldToHud(point);
+                        render.draw_aabb(point, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
+                    }
 
-                if (draw_fd2)
-                {
-                    Fvector point;
-                    Fvector dir;
-                    point.set(fd.vLastFP2);
-                    dir.set(fd.vLastFD);
-                    current_hud_item->m_parent_hud_item->TransformPosFromWorldToHud(point);
-                    current_hud_item->m_parent_hud_item->TransformDirFromWorldToHud(dir);
+                    if (draw_fp2)
+                    {
+                        Fvector point;
+                        point.set(fd.vLastFP2);
+                        item->TransformPosFromWorldToHud(point);
+                        render.draw_aabb(point, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
+                    }
 
-                    Fvector parallelPoint;
-                    parallelPoint.set(point);
-                    parallelPoint.mad(dir, RQ.range);
-                    render.draw_aabb(parallelPoint, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
-                    render.draw_line(Fidentity, point, parallelPoint, color_xrgb(255, 0, 0));
-                }
+                    if (draw_fd)
+                    {
+                        Fvector point;
+                        Fvector dir;
+                        point.set(fd.vLastFP);
+                        dir.set(fd.vLastFD);
+                        item->TransformPosFromWorldToHud(point);
+                        item->TransformDirFromWorldToHud(dir);
 
-                if (draw_sp)
-                {
-                    Fvector point;
-                    point.set(fd.vLastSP);
-                    current_hud_item->m_parent_hud_item->TransformPosFromWorldToHud(point);
-                    render.draw_aabb(point, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
+                        Fvector parallelPoint;
+                        parallelPoint.set(point);
+                        parallelPoint.mad(dir, RQ.range);
+                        render.draw_aabb(parallelPoint, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
+                        render.draw_line(Fidentity, point, parallelPoint, color_xrgb(255, 0, 0));
+                    }
+
+                    if (draw_fd2)
+                    {
+                        Fvector point;
+                        Fvector dir;
+                        point.set(fd.vLastFP2);
+                        dir.set(fd.vLastFD);
+                        item->TransformPosFromWorldToHud(point);
+                        item->TransformDirFromWorldToHud(dir);
+
+                        Fvector parallelPoint;
+                        parallelPoint.set(point);
+                        parallelPoint.mad(dir, RQ.range);
+                        render.draw_aabb(parallelPoint, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
+                        render.draw_line(Fidentity, point, parallelPoint, color_xrgb(255, 0, 0));
+                    }
+
+                    if (draw_sp)
+                    {
+                        Fvector point;
+                        point.set(fd.vLastSP);
+                        item->TransformPosFromWorldToHud(point);
+                        render.draw_aabb(point, debug_point_size, debug_point_size, debug_point_size, color_xrgb(255, 0, 0));
+                    }
                 }
 #endif // DEBUG
             }
@@ -308,7 +312,9 @@ void CHudTuner::on_tool_frame()
                     if (ImGui::Button(anim_name.c_str()))
                     {
                         // Tuner playback is an exact preview, not a gameplay transition.
-                        current_hud_item->m_parent_hud_item->PlayHUDMotion_noCB(anim_name, false);
+                        const CMotionDef* def = nullptr;
+                        u8 take = 0;
+                        current_hud_item->anim_play(anim_name, FALSE, def, take);
                     }
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                     {

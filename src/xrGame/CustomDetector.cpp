@@ -94,6 +94,13 @@ void CCustomDetector::ToggleDetector(bool bFastMode)
 
     if (GetState() == eHidden)
     {
+        // Asked for while the hand is wanted for something else, it comes up afterwards.
+        if (g_player_hud->director().left_item_shut())
+        {
+            m_bNeedActivation = true;
+            return;
+        }
+
         PIItem iitem = m_pInventory->ActiveItem();
         CHudItem* itm = (iitem) ? iitem->cast_hud_item() : nullptr;
         u16 slot_to_activate = NO_ACTIVE_SLOT;
@@ -187,7 +194,7 @@ void CCustomDetector::OnAnimationEnd(u32 state)
         // now, from the state machine itself: GetState() still reads eShowing here, so
         // HideDetector would return early.
         attachable_hud_item* right = g_player_hud->attached_item(0);
-        if (right && right->m_parent_hud_item != this && !fits_beside_detector(right->m_parent_hud_item))
+        if (right && !fits_beside_detector(right->inventory_item()))
         {
             m_bFastAnimMode = true;
             SwitchState(eHiding);
@@ -312,54 +319,56 @@ CCustomDetector::NearestArtefact CCustomDetector::ListenForArtefacts()
 
 void CCustomDetector::UpdateVisibility()
 {
-    // check visibility
-    attachable_hud_item* i0 = g_player_hud->attached_item(0);
-    if (i0 && HudItemData())
-    {
-        bool bClimb = ((Actor()->MovingState() & mcClimb) != 0);
-        if (bClimb)
-        {
-            HideDetector(true);
-            m_bNeedActivation = true;
-        }
-        else
-        {
-            CWeapon* wpn = smart_cast<CWeapon*>(i0->m_parent_hud_item);
-            if (wpn)
-            {
-                const u32 weaponState = wpn->GetState();
-                if (weaponState == CWeapon::eReload || weaponState == CWeapon::eSwitch)
-                {
-                    HideDetector(true);
-                    m_bNeedActivation = true;
-                }
-                // Aiming keeps the item in the left hand: one without an aim pose of its own holds its idle
-                // while the weapon aims in the right (the shots pay for it, CActor::GetWeaponAccuracy).
-                else if (wpn->IsZoomed())
-                {
-                    if (m_detector_def->aims && GetState() != eIdleZoom)
-                        SwitchState(eIdleZoom);
-                }
-                else if (GetState() == eIdleZoom)
-                {
-                    SwitchState(eIdle);
-                }
-            }
-        }
-    }
-    else if (m_bNeedActivation)
-    {
-        attachable_hud_item* i0 = g_player_hud->attached_item(0);
-        bool bClimb = ((Actor()->MovingState() & mcClimb) != 0);
-        if (!bClimb)
-        {
-            CHudItem* huditem = (i0) ? i0->m_parent_hud_item : nullptr;
-            bool bChecked = !huditem || CheckCompatibilityInt(huditem, nullptr);
+    const attachable_hud_item* const right = g_player_hud->attached_item(0);
+    CHudItem* const beside = right ? right->inventory_item() : nullptr;
+    const hands::Director& hands = g_player_hud->director();
 
-            if (bChecked)
-                ShowDetector(true);
-        }
+    if (!HudItemData())
+    {
+        if (m_bNeedActivation && !hands.left_item_shut() && CheckCompatibilityInt(beside, nullptr))
+            ShowDetector(true);
+        return;
     }
+
+    if (hands.left_item_shut())
+    {
+        LeaveHand(hands.at_once());
+        return;
+    }
+
+    const CWeapon* const wpn = smart_cast<CWeapon*>(beside);
+    if (!wpn)
+        return;
+    if (wpn->GetState() == CWeapon::eReload || wpn->GetState() == CWeapon::eSwitch)
+        LeaveHand(false);
+    // Aiming keeps the item in the left hand: one without an aim pose of its own holds its idle
+    // while the weapon aims in the right (the shots pay for it, CActor::GetWeaponAccuracy).
+    else if (wpn->IsZoomed())
+    {
+        if (m_detector_def->aims && GetState() != eIdleZoom)
+            SwitchState(eIdleZoom);
+    }
+    else if (GetState() == eIdleZoom)
+        SwitchState(eIdle);
+}
+
+// The hand is wanted for something else: the item comes back by itself, unless it was on its way down before.
+void CCustomDetector::LeaveHand(bool at_once)
+{
+    const bool returns = m_bNeedActivation || GetState() != eHiding;
+    if (at_once)
+    {
+        SwitchState(eHidden);
+        g_player_hud->detach_item(this);
+        m_light.set(false);
+        TurnDetectorInternal(false);
+        StopCurrentAnimWithoutCallback();
+    }
+    else if (GetState() == eIdleZoom)
+        SwitchState(eIdle);
+    else
+        HideDetector(true);
+    m_bNeedActivation = returns;
 }
 
 void CCustomDetector::UpdateCL()

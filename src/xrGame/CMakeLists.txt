@@ -47,14 +47,29 @@ target_sources(xrGame PRIVATE
     ActorInput.cpp
     player/ActorClimb.cpp
     player/ActorSeat.cpp
+    player/Adrenaline.cpp
+    player/Adrenaline.h
     player/CameraClearance.cpp
     player/CameraClearance.h
+    player/FocusScore.h
     player/Gait.cpp
     player/Gait.h
+    player/HandsDirector.cpp
+    player/HandsDirector.h
+    player/HandsHold.cpp
+    player/HandsHold.h
+    player/HitRumble.cpp
+    player/HitRumble.h
+    player/Interaction.h
+    player/InteractionFocus.cpp
+    player/InteractionFocus.h
     player/LandingRoll.cpp
     player/LandingRoll.h
     player/LedgeSearch.cpp
     player/LedgeSearch.h
+    player/PdaInHands.cpp
+    player/PdaInHands.h
+    player/PdaMotions.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
     player/PlayerMovement.cpp
@@ -509,6 +524,8 @@ target_sources(xrGame PRIVATE
     debris.h
     debris_body.cpp
     debris_body.h
+    presence.cpp
+    presence.h
     surface_fx.cpp
     surface_fx.h
     surface_route.cpp
@@ -575,6 +592,7 @@ target_sources(xrGame PRIVATE
     InventoryBox.cpp
     InventoryBox.h
     Inventory.cpp
+    InHands.h
     Inventory.h
     inventory_holder.h
     inventory_item.cpp
@@ -1080,6 +1098,8 @@ target_sources(xrGame PRIVATE
     combat/Volley.h
     combat/WeaponCore.cpp
     combat/WeaponCore.h
+    condition/Vitals.cpp
+    condition/Vitals.h
     combat/WeaponMount.cpp
     combat/WeaponMount.h
     combat/WeaponStats.cpp
@@ -1089,8 +1109,6 @@ target_sources(xrGame PRIVATE
     HandsMount.h
     MountedGun.cpp
     MountedGun.h
-    PdaAnimatorItem.cpp
-    PdaAnimatorItem.h
     ShootingObject.cpp
     ShootingObject.h
     sight_action.cpp
@@ -1105,8 +1123,6 @@ target_sources(xrGame PRIVATE
     sight_manager_target.cpp
     SimpleDetector.cpp
     SimpleDetector.h
-    SleepEffector.cpp
-    SleepEffector.h
     smart_cover_action.cpp
     smart_cover_action.h
     smart_cover_action_inline.h

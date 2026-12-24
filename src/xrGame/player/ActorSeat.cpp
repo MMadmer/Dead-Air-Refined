@@ -86,7 +86,10 @@ void CActor::sat_down(Seat& seat)
     inherited::sat_down(seat);
     EndMovement();
     Cameras().RemoveCamEffector(eCEBobbing);
-    TakeHands(!seat.def().allow_weapon);
+    if (seat.def().allow_weapon)
+        m_seat_hands.give_back();
+    else
+        m_seat_hands.take({.owner = hands::Owner::Seat});
 
     CStepManager::on_animation_start(MotionID(), nullptr);
     DeclareLookTurns(seat.def().placed ? LookTurns::Head : LookTurns::Torso);
@@ -117,7 +120,7 @@ void CActor::got_up(Seat& seat, const Fvector& feet, const Fvector& velocity)
     m_current_legs.invalidate();
     m_current_torso.invalidate();
 
-    TakeHands(false);
+    m_seat_hands.give_back();
 }
 
 void CActor::seat_pose_changed(Seat& seat)
@@ -131,15 +134,6 @@ void CActor::seat_view_changed(Seat& /*seat*/)
 {
     if (!character_physics_support()->IsRemoved())
         setVisible(IsBodySeen());
-}
-
-// The slots count who holds them shut: one word of the seat's, and one back.
-void CActor::TakeHands(const bool take)
-{
-    if (take == m_hands_taken)
-        return;
-    m_hands_taken = take;
-    SetWeaponHideState(INV_STATE_CAR, take);
 }
 
 bool CActor::IsBodySeen() const

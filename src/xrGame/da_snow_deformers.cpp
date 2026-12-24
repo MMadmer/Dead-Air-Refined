@@ -30,10 +30,11 @@
 #include "Level.h"
 #include "GamePersistent.h"
 #include "PhysicsShellHolder.h"
+#include "presence.h"
 #include "xms_level_dress.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "Include/xrRender/Kinematics.h"
 #include "xrEngine/da_snow_field.h"
+#include "ai/monsters/basemonster/base_monster.h"
 #include "ai/stalker/ai_stalker.h"
 #include "Actor.h"
 #include "actor_defs.h"
@@ -51,7 +52,6 @@ constexpr float contact_slack = 0.03f;
 constexpr float under_roof = 0.6f;
 // Rings a resting object is stamped again on crossing inward: every preset's fine window holds one.
 constexpr float rest_rings[3] = {stamp_window, 44.f, 22.f};
-constexpr u32 leg_max = 4;
 // Most stamps one resting object leaves; most a scan may lay (snow arriving, a level loading with snow:
 // every corpse, loot item and prop in the window at once), and what any resting print always leaves of the
 // frame's list to the creatures that update after it.
@@ -159,7 +159,7 @@ void load_profiles()
 }
 
 // What the rows of a creature say of it goes before its class.
-const SnowProfile& profile_of(CEntityAlive& e)
+const SnowProfile& profile_of(CPhysicsShellHolder& e)
 {
     if (CBaseMonster* const monster = e.cast_base_monster())
     {
@@ -173,25 +173,6 @@ const SnowProfile& profile_of(CEntityAlive& e)
     return it != g_profiles.end() ? it->second : profile_fallback;
 }
 
-struct SCreature
-{
-    IKinematics* kin{};
-    CLASS_ID cls{};
-    u16 bone_count{};
-    SnowProfile profile;
-    u16 bones[leg_max]{};
-    float sole[leg_max]{}; // bind-pose height of the foot bone over the sole
-    u32 legs{};
-    Fvector foot[leg_max]{};
-    Fvector2 foot_vel[leg_max]{};
-    float body_y{}; // the belly's height on the last frame
-    Fvector pos{};
-    Fvector2 vel{};
-    float time{-1.f};
-    u32 frame{u32(-1)};
-};
-xr_node_hash_map<u16, SCreature> g_creatures;
-
 struct SResting
 {
     Fvector pos;
@@ -201,7 +182,6 @@ struct SResting
 xr_flat_hash_map<u16, SResting> g_resting;
 u32 g_scan = 0;
 float g_next_scan = 0.f;
-float g_next_prune = 0.f;
 bool g_was_active = false;
 
 // What moves: each element's box bottom last frame.
@@ -315,41 +295,6 @@ bool lay_print(const SRestPrint& print)
     return true;
 }
 
-// Where the creature's feet are: the foot bones the step manager reads ([foot_bones] in the visual's
-// user data, else the section's foot_bones line), and how high each sits over its sole in the bind pose.
-void resolve_feet(CEntityAlive& e, IKinematics& K, SCreature& c)
-{
-    c.kin = &K;
-    c.cls = e.CLS_ID;
-    c.bone_count = K.LL_BoneCount();
-    c.legs = 0;
-    const CInifile::Sect* sect = nullptr;
-    CInifile* ud = K.LL_UserData();
-    if (ud && ud->section_exist("foot_bones"))
-        sect = &ud->r_section("foot_bones");
-    else if (pSettings->line_exist(e.cNameSect().c_str(), "foot_bones"))
-    {
-        pcstr name = pSettings->r_string(e.cNameSect().c_str(), "foot_bones");
-        if (pSettings->section_exist(name))
-            sect = &pSettings->r_section(name);
-    }
-    if (!sect)
-        return;
-    xr_vector<Fmatrix> bind;
-    K.LL_GetBindTransform(bind);
-    for (const auto& item : sect->Data)
-    {
-        if (c.legs >= leg_max)
-            break;
-        const u16 id = K.LL_BoneID(item.second);
-        if (id == BI_NONE || id >= bind.size())
-            continue;
-        c.bones[c.legs] = id;
-        c.sole[c.legs] = bind[id].c.y;
-        ++c.legs;
-    }
-}
-
 // The footprint of a resting loot item or corpse: each element's box projected on the ground, as discs
 // laid over its two most horizontal axes, packing the snow under it by its weight (a rifle cut two clean
 // trenches into a drift). Its physics lies on the ground under the snow: a loose object lies at the
@@ -452,11 +397,11 @@ void plan_resting(CPhysicsShellHolder& o, SRestPrint& out)
 
 // The lowest point of the trunk over the body's position: a wounded stalker lies on the ground, a
 // crouching actor kneels.
-float belly_of(CEntityAlive& e, const SnowProfile& p)
+float belly_of(CPhysicsShellHolder& body, const SnowProfile& p)
 {
-    if (const CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&e); stalker && stalker->wounded())
+    if (const CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&body); stalker && stalker->wounded())
         return 0.12f;
-    if (const CActor* actor = smart_cast<CActor*>(&e))
+    if (const CActor* actor = smart_cast<CActor*>(&body))
     {
         const u32 state = actor->MovingState();
         if (state & mcCrouch)
@@ -505,105 +450,42 @@ std::optional<SnowProfile> SnowProfile::read(pcstr words, const SnowProfile& bas
 
 const SnowProfile& SnowProfile::usual() { return profile_fallback; }
 
-void da_snow_deform_entity(CEntityAlive& e)
+void da_snow_deform_body(const Presence& body, CPhysicsShellHolder& object)
 {
-    if (!e.g_Alive())
-        return;
     const SSnowField* field = da_snow_field();
-    if (!field)
+    // A vehicle ploughs the snow with the rest of the physics in motion.
+    if (!field || !body.treads || body.kind == Presence::Kind::Vehicle || !in_window(body.place))
         return;
-    const Fvector& pos = e.Position();
-    if (!in_window(pos))
-        return;
-    if (CBaseMonster* const monster = e.cast_base_monster();
-        monster && monster->drive().frame().support == SupportKind::Air)
-        return;
-    IKinematics* K = smart_cast<IKinematics*>(e.Visual());
-    if (!K)
+    const SnowProfile& p = profile_of(object);
+    if (p.skip)
         return;
 
-    SCreature& c = g_creatures[e.ID()];
-    // A new body under a recycled id, or a new visual: resolve everything again.
-    if (c.kin != K || c.cls != e.CLS_ID || c.bone_count != K->LL_BoneCount())
+    const float body_speed = body.speed();
+    for (u32 l = 0; p.foot_r > 0.f && l < body.feet_count; ++l)
     {
-        c.profile = profile_of(e);
-        resolve_feet(e, *K, c);
-        c.time = -1.f;
-    }
-    if (c.profile.skip || c.frame == Device.dwFrame)
-        return;
-    // The eye's own body is not drawn in first person, so nothing else keeps its skeleton current.
-    if (const IGameObject* view = Level().CurrentViewEntity(); view && view->ID() == e.ID())
-        K->AskPose();
-
-    const float now = Device.fTimeGlobal;
-    const float dt = c.time < 0.f ? 0.f : now - c.time;
-    const bool fresh = dt <= 0.f || dt > 0.5f;
-    c.time = now;
-    c.frame = Device.dwFrame;
-    const float k = fresh ? 1.f : 1.f - std::exp(-dt * 12.f);
-
-    // Body velocity (the grass push), by finite difference; a jump of metres is a teleport.
-    Fvector2 v{0.f, 0.f};
-    if (!fresh)
-    {
-        v.set((pos.x - c.pos.x) / dt, (pos.z - c.pos.z) / dt);
-        if (v.square_magnitude() > 15.f * 15.f)
-            v.set(0.f, 0.f);
-    }
-    c.vel.x += (v.x - c.vel.x) * k;
-    c.vel.y += (v.y - c.vel.y) * k;
-    const Fvector prev_pos = c.pos;
-    c.pos = pos;
-
-    const SnowProfile& p = c.profile;
-    const Fmatrix& X = e.XFORM();
-    const float body_speed = _sqrt(v.square_magnitude());
-    for (u32 l = 0; l < c.legs; ++l)
-    {
-        Fmatrix W;
-        W.mul_43(X, K->LL_GetBoneInstance(c.bones[l]).mTransform);
-        const Fvector f = W.c;
-        Fvector2 fv{0.f, 0.f};
-        if (!fresh)
-        {
-            fv.set((f.x - c.foot[l].x) / dt, (f.z - c.foot[l].z) / dt);
-            if (fv.square_magnitude() > 15.f * 15.f)
-                fv.set(0.f, 0.f);
-        }
-        c.foot_vel[l].x += (fv.x - c.foot_vel[l].x) * k;
-        c.foot_vel[l].y += (fv.y - c.foot_vel[l].y) * k;
-        Fvector from{c.foot[l].x, c.foot[l].y - c.sole[l], c.foot[l].z};
-        c.foot[l] = f;
-        if (p.foot_r <= 0.f)
-            continue;
-
-        const float sole = f.y - c.sole[l];
-        if (!in_snow(*field, f.x, f.z, sole))
+        const Presence::Foot& foot = body.feet[l];
+        const Fvector to{foot.place.x, foot.place.y - foot.sole, foot.place.z};
+        if (!in_snow(*field, to.x, to.z, to.y))
             continue;
         // A planted foot packs the snow under it and sinks; a swinging one still in the snow ploughs a furrow at
         // its own height. Swept from the last frame (a fresh body or a jump of a metre: a disc).
-        const bool planted = _sqrt(fv.square_magnitude()) <= planted_share * body_speed + planted_margin;
-        const Fvector to{f.x, sole, f.z};
-        if (fresh || from.distance_to_sqr(to) > 1.f)
+        const bool planted = foot.speed <= planted_share * body_speed + planted_margin;
+        Fvector from{foot.was.x, foot.was.y - foot.sole, foot.was.z};
+        if (from.distance_to_sqr(to) > 1.f)
             from = to;
-        stamp_swept(from, to, p.foot_r, 0.06f, c.foot_vel[l], 0, p.sink, planted ? p.pack : 0.f,
+        stamp_swept(from, to, p.foot_r, 0.06f, foot.way, 0, p.sink, planted ? p.pack : 0.f,
             planted ? 0.f : (p.body_r < 0.15f ? fall_leg_small : fall_leg));
     }
 
-    if (p.body_r > 0.f)
+    const Fvector& pos = body.place;
+    if (p.body_r > 0.f && pos.y >= top_under(*field, pos.x, pos.z) - under_roof)
     {
-        const float top = top_under(*field, pos.x, pos.z);
-        const float belly = pos.y + belly_of(e, p);
-        if (pos.y >= top - under_roof)
-        {
-            Fvector from{prev_pos.x, c.body_y, prev_pos.z};
-            const Fvector to{pos.x, belly, pos.z};
-            if (fresh || from.distance_to_sqr(to) > 4.f)
-                from = to;
-            stamp_swept(from, to, p.body_r, 0.12f, c.vel, 1, p.sink, 0.f, p.body_r < 0.15f ? fall_body_small : fall_body);
-        }
-        c.body_y = belly;
+        const float belly = belly_of(object, p);
+        const Fvector to{pos.x, pos.y + belly, pos.z};
+        Fvector from{body.was.x, body.was.y + belly, body.was.z};
+        if (from.distance_to_sqr(to) > 4.f)
+            from = to;
+        stamp_swept(from, to, p.body_r, 0.12f, body.way, 1, p.sink, 0.f, p.body_r < 0.15f ? fall_body_small : fall_body);
     }
 }
 
@@ -998,13 +880,6 @@ void da_snow_deform_settled(CPhysicsShellHolder& object)
 void da_snow_deform_frame()
 {
     const float now = Device.fTimeGlobal;
-    if (now >= g_next_prune)
-    {
-        g_next_prune = now + 2.f;
-        for (auto it = g_creatures.begin(); it != g_creatures.end();)
-            it = (it->second.time < 0.f || now - it->second.time > 5.f) ? g_creatures.erase(it) : std::next(it);
-    }
-
     const bool active = da_snow_field() && da_snow_frame().active;
     if (active)
     {
@@ -1076,13 +951,11 @@ void da_snow_deform_frame()
 
 void da_snow_deform_reset()
 {
-    g_creatures.clear();
     g_resting.clear();
     g_moving.clear();
     g_next_moving = 0.f;
     g_scan = 0;
     g_next_scan = 0.f;
-    g_next_prune = 0.f;
     g_was_active = false;
     g_profiles_loaded = false;
 }

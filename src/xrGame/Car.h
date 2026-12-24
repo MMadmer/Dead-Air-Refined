@@ -528,6 +528,7 @@ public:
     // SeatHost
     void describe_seat(SeatDef& seat, u16 index) const override;
     bool holds_together() const override;
+    [[nodiscard]] float reach() const override;
     bool opens(const SeatLook& look) override;
     bool lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& exits) override;
     void seat_taken(Seat& seat) override;

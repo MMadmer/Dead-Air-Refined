@@ -230,7 +230,12 @@ held 4 cm, swept by the wind.
 
 **Under a weight** (`[ice]` of `dead_air_x64_water.ltx`, the Ukrainian emergency service's rule):
 
-| Ice where the man stands | What happens |
+The table is for a man, and for the player whatever he carries. What the ice bears grows with the square of its
+thickness, so for any other body within 60 m of the eye - a beast, a person, a vehicle - the same rows are read with the
+thickness divided by the root of its weight in men of 80 kg: a car of a ton wants 25 cm where a man wants 7. What is
+heavier than a man leaves a wider hole and a wider channel, up to three times his.
+
+| Ice where he stands | What happens |
 |---|---|
 | none / open water / a hole | the water as always (the mesh is passable, the bed carries him) |
 | under 3 cm (`hold`) | nothing carries him: he goes through and breaks a hole |
@@ -241,7 +246,7 @@ The physics: the water's triangles stay passable, and a contact on one is a cont
 `materials\ice` (a copy of `materials\flooring_tile` with its own hits and particles; its steps are the tile's
 recorded hard steps for every creature: a synthesized crunch read as a splash) where the ice holds and
 the body lies on the surface (no more than 25 cm into it): the actor, corpses, items and grenades lie on the ice; a
-body already standing through it (wading in a hole, on the bed) passes. A man in the water under the ice's plane
+body already standing through it (wading in a hole, on the bed) passes. Whoever is in the water under the ice's plane
 breaks a channel as he goes. The level's AI graph never changes: its creatures keep off the water as always.
 
 **Holes** (`da_ice_hole_add`, at most 96): a hole of open water (a man, a blast) and a bullet's mark on ice that held.

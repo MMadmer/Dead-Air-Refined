@@ -116,12 +116,13 @@ void CActor::SetCantRunState(bool bDisable)
         Level().Post({ GEG_PLAYER_DISABLE_SPRINT, ID(), GameEvent::SprintBlock{ s8(bDisable ? 1 : -1) } });
     };
 }
-void CActor::SetWeaponHideState(u16 State, bool bSet)
+// Something is dragged along with the hands.
+void CActor::HideAllWeapons(bool hide)
 {
-    if (g_Alive() && this == Level().CurrentEntity())
-    {
-        Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, ID(), GameEvent::SlotsBlock{ State, bSet } });
-    };
+    if (hide)
+        m_load_hands.take({.owner = hands::Owner::Load, .hands = hands::None});
+    else
+        m_load_hands.give_back();
 }
 static constexpr u16 BestWeaponSlots[]{INV_SLOT_3, INV_SLOT_2, GRENADE_SLOT, KNIFE_SLOT};
 
