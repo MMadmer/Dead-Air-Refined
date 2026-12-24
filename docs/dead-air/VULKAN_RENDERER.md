@@ -293,8 +293,8 @@ upscaler and in sRGB `rt_Color`) and `phase_pp` takes the picture from there to 
 `rt_Generic` and the two targets exchange their images (`CRT::swap_surface`): nothing is copied back, and
 `$user$generic0` stays the scene's name. For a shader of a mod's that states no light (`OUTPUT_TRANSFORM.md`, section 3) the
 scene is drawn once more the same way, in display colours, and led back after it (`CRenderTarget::scene_for`); its last pass over
-an upscaler's output reads a copy, `rt_Upscaled_display`, and its water `rt_SSR_display`. Neither target is there without such a
-shader. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
+an upscaler's output reads a copy, `rt_Upscaled_display`, and its water `rt_SSR_display` and `rt_Traced_display`. None of these
+targets is there without such a shader. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
 dither, gamma) therefore never reach an upscaler's history. Binders: `pos_decompression_params2` = render size
 (G-buffer addressing, `Load(int3(tc*xy))`), `screen_res` = the bound target; post shaders that address the G-buffer
 by pixel position convert through `tc * pos_decompression_params2.xy`.

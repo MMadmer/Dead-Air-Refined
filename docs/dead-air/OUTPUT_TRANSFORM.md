@@ -61,8 +61,8 @@ shader, and its target held them to 1. They go on working as they are.
   (`CBackend::set_RT`), not the order in which a pass sets its shader and its target.
 - The line is read in **the file that holds `main`**. A file that only sets another up (`#define USE_SOFT_PARTICLES`,
   `#include "particle.ps"`) is what that shader is, whichever of the two a mod brings: a mod's `particle.ps`, `water.ps` or
-  `combine_1.ps` is converted behind the game's own setups too. A header's line, or that of a helper beside `main`, decides
-  nothing (`StatesLight`).
+  `combine_1.ps` is converted behind the game's own setups too. What a header states, or a helper beside `main`, does
+  not decide what the shader writes.
 - One that calls the engine's `tonemap()` in its own text and defines no function of that name has light in its hands
   already: its result is held to the scene's range and nothing more (`da_scene_output_light`). The call is looked for in
   the shader's file, not in what it includes.
@@ -83,12 +83,20 @@ always read (`SPS::states_light` says whether a shader states light, `StatesLigh
   `$user$generic0` into the form the next of them is made for, by `da_scene_display.ps`, and back into light by
   `da_scene_light.ps` before one that states light. With an upscaler a last pass of the kind reads
   `$user$upscaled_display`, a copy made for it.
-- The copy of the scene that the water and the puddles read (`$user$ssr`): a shader of the kind has `$user$ssr_display`
-  bound in its place (`CBlender_Compile::r_dx11Texture`), which `pass_grab` makes while such a shader is loaded.
+- The copy of the scene that the water and the puddles read (`$user$ssr`) and the traced reflections (`$user$rt_refl`): a
+  shader of the kind has `$user$ssr_display` and `$user$rt_refl_display` bound in their place
+  (`CBlender_Compile::r_dx11Texture`), which `pass_grab` and `pass_reflections` make while such a shader is loaded.
 - The headers of the game follow (`DA_SCENE_DISPLAYED`, defined in the text `TakeIntoScene` makes): `da_scene_shown` and
   `da_display_toned` leave the picture as it is, `da_scene_fold` does not fold it, the visor's drops take the curve the
   shader names in `DA_VISOR_TONE`, and `da_uw_medium` has its form for a picture. A last pass made from the one of 1.6.8 or
   from the original's therefore looks as it did there.
+
+A mod may bring a header alone - `ogse_reflections.h`, `visor.h`, `sweetfx.h` - and the game's `water.ps` or `combine_2_naa.ps`
+includes it. A header **without the line** that reads `s_image`, `sScene` or `s_rt_refl` (a declaration reads nothing) has the
+whole shader given display colours (`StatesLight`), since they are one texture for all of its files; `main` still writes the
+light it states. For that the game's own shaders convert what they read of the scene by these functions of `da_tone.h` alone:
+`da_scene_shown`, `da_scene_unshown`, `da_scene_lit`, `da_scene_toned`, `da_scene_untoned`, `da_scene_fold`, `da_scene_unfold`.
+A texture handed to a header's function as a parameter is that of the file that hands it over.
 
 What is brighter than the display's white ends at white in the first such pass, as it did in the original's eight-bit
 target: with an HDR output the picture then has no highlights. Where no such shader is loaded nothing of this runs.

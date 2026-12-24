@@ -29,6 +29,11 @@ void CBlender_da_scene_display::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_image", r2_RT_upscaled);
         C.r_End();
         break;
+    case 3:
+        C.r_Pass("da_fullscreen", "da_scene_display_traced", FALSE, FALSE, FALSE);
+        C.r_dx11Texture("s_image", r2_RT_rt_refl);
+        C.r_End();
+        break;
     }
 }
 } // namespace xray::render

@@ -178,8 +178,9 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     std::string wrapped;
     if (pTarget[0] == 'p')
     {
-        static_cast<SPS*>(result)->states_light = gs::StatesLight(permutation.source, da_dxc_sources());
-        if (gs::TakeIntoScene(permutation.source, da_dxc_sources(), wrapped))
+        const bool light = gs::StatesLight(permutation.source, da_dxc_sources());
+        static_cast<SPS*>(result)->states_light = light;
+        if (!light && gs::TakeIntoScene(permutation.source, da_dxc_sources(), wrapped))
             permutation.source = wrapped;
     }
     permutation.entry = pFunctionName;

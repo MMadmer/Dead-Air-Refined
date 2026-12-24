@@ -2287,7 +2287,8 @@ from `shadow.h` instead of a bare `float2`.
 - **Ambient occlusion.** The engine makes it before the combine, ray traced or GTAO by the player's settings, and
   `combine_1.ps` reads the finished one: `Texture2D<float> s_occ`, `s_occ.Load(int3(pixel, 0))`, 1 where nothing is
   occluded. A `combine_1.ps` made from the original's (`#include "ssao.ps"`, `calc_ssao`) still computes that shader's own,
-  whatever the settings say; with `s_occ` in its place it takes the player's choice and costs one read.
+  whatever the settings say, and gets its `ssao_kernel_size` and `ssao_noise_tile_factor`; with `s_occ` in its place it
+  takes the player's choice and costs one read.
 - **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
   writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
 
@@ -2298,7 +2299,8 @@ from `shadow.h` instead of a bare `float2`.
 - **The last pass, the sun shafts and the edge filters** (`combine_2_naa.ps`, `combine_2_aa.ps` and their `_d` forms,
   `sunshaftsmask.ps`, `sunshaftsdisplay.ps`, `fxaa_main.ps`, `smaa_*.ps`) made for the original game or for Refined up to
   1.6.8 read the scene in `s_image`, `sScene` or `s_base0` as they did there: the picture after the tone curve and before
-  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`). One
+  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`), for the
+  traced reflections (`$user$rt_refl`), and for a header brought alone, such as `ogse_reflections.h` or `visor.h`. One
   that says `#pragma hlsl 2021` in its first line reads linear light at the frame's exposure, up to 64, in all of them, and
   a last pass makes the picture of it itself: `da_display` in `da_display.h` (`OUTPUT_TRANSFORM.md`, sections 2 and 3).
 - **What falls** is drawn by three scripts, and a mod's copy of one takes its place: `effects_rain.s` the rain's streaks
@@ -2413,10 +2415,12 @@ section, where the sun stands as the keys say, every picture does.
   in `w`; `TEXCOORD0` and `TEXCOORD1`, the looks into the two pictures; and beyond the original's, `TEXCOORD2`, the direction in
   the world, and `TEXCOORD3`, the exposure the colour carries. Its two targets of the original (`SV_Target0`, `SV_Target1`) may
   stay: the first is taken into the scene as light, the second goes nowhere.
+- Either of the two may be replaced alone: of a vertex shader the game's `sky2.ps` reads `COLOR0` only, and finds the look and the
+  exposure (`s_tonemap`, bound at every stage that reads it) by the pixel.
 - To show the sky the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look
   into picture `i` for a direction of the world and what its colour is multiplied by.
-- The flash of a discharge is in the colour the vertices of the dome bring: a mod's own pair (`sky2.vs` and `sky2.ps`) lights up
-  whole, as the original's did. The game's `sky2.vs` takes it out, and its `sky2.ps` puts a glow about the discharge
+- The flash of a discharge is in the colour the vertices of the dome bring: with a mod's own `sky2.vs` the dome lights up whole,
+  as the original's did. The game's `sky2.vs` takes it out, and its `sky2.ps` puts a glow about the discharge
   (`da_flash_glow`, `da_flash.h`).
 
 ## How far things are drawn

@@ -33,6 +33,7 @@ std::string SourcePath(std::string_view path);
 // What a file adds to every shader that includes it.
 struct SourceFile
 {
+    std::string path; // its SourcePath; empty for a text of its own
     uint64_t digest = 0;
     std::vector<std::string> includes; // as they are written
     std::vector<uint32_t> words;       // hashes of its identifiers, comments aside, in order
@@ -52,17 +53,17 @@ public:
 
     bool read(const std::string& path, std::string& text) const { return m_read(path, text); }
     // Null when there is no such file.
-    std::shared_ptr<const SourceFile> file(const std::string& path);
+    std::shared_ptr<const SourceFile> file(const std::string& path) const;
     // The source and every file it can include, conditions aside: a name is looked for in the folder of the file that
     // includes it, then in the shader folder. What is not found is left to the compiler to report.
-    std::vector<std::shared_ptr<const SourceFile>> closure(const std::string& folder, std::string_view source);
+    std::vector<std::shared_ptr<const SourceFile>> closure(const std::string& folder, std::string_view source) const;
     // The files may have changed on the disk.
     void forget();
 
 private:
     Reader m_read;
-    std::mutex m_lock;
-    std::unordered_map<std::string, std::shared_ptr<const SourceFile>> m_files;
+    mutable std::mutex m_lock;
+    mutable std::unordered_map<std::string, std::shared_ptr<const SourceFile>> m_files;
 };
 
 // ---- the permutation ----------------------------------------------------------------------------

@@ -217,7 +217,9 @@ linkage check fails on a pass whose shader reads a macro the list does not give 
 setting changed alone to each of its values, in every value of what its passes add and for every kind of graphics card;
 of a native pass every value of its options for every kind of card. Only the options the source or a file it includes
 names make permutations. A pixel shader that writes a display's colour is compiled, here as in the renderer, with the way
-into the linear scene around it (`TakeIntoScene`, OUTPUT_TRANSFORM.md section 3): its key is of that text. What a player composes of several changed settings is compiled on his computer, once.
+into the linear scene around it, and one with a header that reads such colours is told of them (`TakeIntoScene`,
+OUTPUT_TRANSFORM.md section 3): its key is of that text. What a player composes of several changed settings is compiled on
+his computer, once.
 
 **The key** (`KeyOf`): the entry, the target, the flags and those macros the sources name (`name`), and the text of the
 sources, the compiler's version and its arguments (`source`). A macro nothing reads is no part of it: a setting makes

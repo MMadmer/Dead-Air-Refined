@@ -141,7 +141,7 @@ float4 main ( p_aa_AA I, float4 pos2d : SV_POSITION ) : SV_Target
 		// does to the refracted background while the eye is still above the surface.
 		final *= lerp( 1.0f, da_uw_caustics_scene( dc.xyz ), uw );
 		const float3 uw_scatter = da_uw_scatter( uw_dist, uw_tier );
-		final = da_uw_medium( final, da_scene_from_display( uw_scatter ), uw_dist, uw );
+		final = da_uw_medium( final, da_scene_unshown( uw_scatter ), uw_dist, uw );
 		glow = da_uw_medium( glow, uw_scatter, uw_dist, uw );
 	}
 

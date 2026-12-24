@@ -304,6 +304,16 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             cmd_list.set_c("m_shadow", m_shadow);
             cmd_list.set_c("m_sunmask", m_clouds_shadow);
             da_set_sun_blend(cmd_list, sub_phase, seam, m_TexelAdjust);
+            if (R_constant* ahead = sub_phase == SE_SUN_FAR ? cmd_list.get_c("view_shadow_proj") : nullptr)
+            {
+                // The way the eye looks, over the map: the original's accum_sun_far.ps, in a mod's copy, fades the map
+                // towards the edges ahead of the eye alone.
+                Fvector look = {0.f, 0.f, 1.f};
+                m_shadow.transform_dir(look);
+                Fvector4 over_map = {look.x, look.y, 0.f, 0.f};
+                over_map.normalize();
+                cmd_list.set_c(ahead, over_map);
+            }
         };
         // (Without a seam the pass has no discard to take apart: the light's element alone, under its early tests.)
         bind(seam_apart ? SunSeam : sub_phase == SE_SUN_FAR ? SunFar : SunLight);

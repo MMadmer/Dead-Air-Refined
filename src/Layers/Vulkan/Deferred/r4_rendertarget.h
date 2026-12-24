@@ -58,6 +58,7 @@ public:
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     ref_rt rt_SSR; // the scene as combine_1 left it, for what the forward passes read and what is told against them
     ref_rt rt_SSR_display; // the same in display colours, with a shader that asks for it (CRender::scene_copy_displayed)
+    ref_rt rt_Traced_display; // the traced reflections in display colours, likewise (CRender::traced_displayed)
     // The baked, level-wide water map is deliberately NOT here. Nothing in the frame renders
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
@@ -484,7 +485,8 @@ public:
     {
         Display,
         Light,
-        UpscaledDisplay
+        UpscaledDisplay,
+        TracedDisplay
     };
     void phase_scene_display(const ref_rt& target, SceneDisplay element);
     // The scene as `reader` is made for it: light, or the colours of a display where it states no light

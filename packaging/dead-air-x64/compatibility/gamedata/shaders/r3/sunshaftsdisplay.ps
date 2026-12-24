@@ -20,10 +20,10 @@ float4 main(AntiAliasingStruct INStruct) : SV_Target
 	const float share = saturate(1.00001f - shafts.w) * SSParamsDISPLAY.y * 2.0f;
 	const float3 tint = normalize(Vibrance(L_hemi_color.rgb, 2.0f));
 
-	const float3 base = saturate(da_tone(scene.rgb));
+	const float3 base = saturate(da_scene_toned(scene.rgb));
 	float3 lit = base + shafts.xyz * tint * (sun_shafts_intensity.x * 4.0f * SSParamsDISPLAY.x) * (1.0f - base);
 	lit = shafts_soft_light(max(lit, 0.0f), tint * (share * 0.5f) + 0.5f);
-	return float4(scene.rgb + max(da_untone(lit) - da_untone(base), 0.0f), scene.a);
+	return float4(scene.rgb + max(da_scene_untoned(lit) - da_scene_untoned(base), 0.0f), scene.a);
 #else
 	return scene;
 #endif

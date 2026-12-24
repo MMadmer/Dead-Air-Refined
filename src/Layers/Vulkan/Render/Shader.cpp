@@ -136,7 +136,7 @@ void STextureList::clear()
     erase(begin(), end());
 }
 
-u32 STextureList::find_texture_stage(const shared_str& TexName, bool warnIfMissing /*= true*/) const
+u32 STextureList::find_texture_stage(const shared_str& TexName) const
 {
     for (const auto& [stage, texture] : *this)
     {
@@ -146,8 +146,6 @@ u32 STextureList::find_texture_stage(const shared_str& TexName, bool warnIfMissi
             return stage;
     }
 
-    if (!warnIfMissing)
-        return u32(-1);
     VERIFY3(false, "Couldn't find texture stage", TexName.c_str());
     return 0;
 }

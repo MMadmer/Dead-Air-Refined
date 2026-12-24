@@ -3,9 +3,9 @@
 #include "da_flash.h"
 
 // The dome of the sky. What it hands on is what every dome's pixel shader is made to read, a mod's own among them: the
-// colour with the second picture's share, and the looks into the two pictures. The direction in the world and the
-// prescale, from TEXCOORD2 on, are the game's own dome's (sky2.ps), which finds the looks itself and puts a glow about a
-// discharge: the flash's share of the colour is not in what comes out of here.
+// colour with the second picture's share, and the looks into the two pictures. The flash's share of the colour is not in
+// it: the pixel shader puts a glow about the discharge. The direction in the world and the prescale, from TEXCOORD2 on,
+// are for a shader of a mod's that does; the game's own (sky2.ps) reads the colour alone and finds the rest by the pixel.
 
 struct vi
 {

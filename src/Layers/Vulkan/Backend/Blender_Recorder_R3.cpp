@@ -56,6 +56,11 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
         xr_strcpy(TexName, r2_RT_SSR_display);
         RImplementation.scene_copy_displayed = true;
     }
+    else if (!states_light() && 0 == xr_strcmp(TexName, r2_RT_rt_refl))
+    {
+        xr_strcpy(TexName, r2_RT_rt_refl_display);
+        RImplementation.traced_displayed = true;
+    }
     const ref_texture tex(RImplementation.Resources->_CreateTexture(TexName));
 
     // The merged table keeps one slot per name, the last merged stage's, so a texture that several stages
