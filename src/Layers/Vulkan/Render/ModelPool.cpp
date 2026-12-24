@@ -2,6 +2,7 @@
 #include <atomic>
 
 #include "ModelPool.h"
+#include "MotionSets.h"
 
 #include "xrCore/Hitches.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -208,8 +209,7 @@ void CModelPool::Destroy()
 
     Models.clear();
 
-    // cleanup motions container
-    g_pMotionsContainer->clean(false);
+    motion_sets::clear();
 }
 
 CModelPool::CModelPool()
@@ -217,13 +217,11 @@ CModelPool::CModelPool()
     bLogging = TRUE;
     bForceDiscard = FALSE;
     bAllowChildrenDuplicate = TRUE;
-    g_pMotionsContainer = xr_new<motions_container>();
 }
 
 CModelPool::~CModelPool()
 {
     Destroy();
-    xr_delete(g_pMotionsContainer);
 }
 
 dxRender_Visual* CModelPool::Instance_Find(LPCSTR N)

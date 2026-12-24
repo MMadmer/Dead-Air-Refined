@@ -212,11 +212,7 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     if (!leading.blend || leading.blend->stop_at_end || leading.blend->motionID == M)
         return 0.f;
 
-    // a motion set built for another rig may have no track for some bones of this one
     const u16 n = ka.dcast_PKinematics()->LL_BoneCount();
-    for (u16 b = 0; b < n; ++b)
-        if (!ka.LL_GetMotion(M, b))
-            return 0.f;
     motion_pose fk(ka, M);
     const u32 count = fk.frames();
     if (count < 4)

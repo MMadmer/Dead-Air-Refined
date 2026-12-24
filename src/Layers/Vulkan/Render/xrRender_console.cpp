@@ -3,7 +3,6 @@
 
 #include "xrRender_console.h"
 #include "xrCore/xr_token.h"
-#include "xrCore/Animation/SkeletonMotions.hpp"
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -30,6 +29,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/MotionSets.h"
 
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
@@ -1801,7 +1801,7 @@ public:
         Msg("memory usage  mb \t \t video    \t managed      \t system \n");
 
         const float MiB = 1024*1024; // XXX: use it as common enum value (like in X-Ray 2.0)
-        const u32* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
+        const std::atomic<u32>* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
 
         float vb_video = mem_usage[gvk::POOL_DEFAULT] / MiB;
         float vb_managed = mem_usage[gvk::POOL_MANAGED] / MiB;
@@ -1846,7 +1846,7 @@ public:
 
     void Execute(pcstr /*args*/) override
     {
-        g_pMotionsContainer->dump();
+        motion_sets::dump();
     }
 };
 
