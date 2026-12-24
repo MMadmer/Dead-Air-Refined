@@ -17,6 +17,8 @@ target_sources_grouped(
     FILES
     SoundMixTable.cpp
     SoundMixTable.h
+    SoundEvent.cpp
+    SoundEvent.h
     SoundNames.cpp
     SoundNames.h
     SoundRender_Core.cpp

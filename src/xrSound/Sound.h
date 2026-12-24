@@ -146,6 +146,9 @@ public:
     float min_distance;
     float max_distance;
     float max_ai_distance;
+    float ai_volume{ -1.f }; // how loud it is to the creatures; below zero as loud as to the player
+
+    [[nodiscard]] float heard_volume() const { return ai_volume >= 0.f ? ai_volume : volume; }
 };
 
 /// definition (Sound Interface)
@@ -164,6 +167,8 @@ public:
     virtual void set_priority(float vol) = 0;
     // The radius of what it comes from, in metres: a fire, an engine, a river are no points.
     virtual void set_size(float radius) = 0;
+    // How far the creatures hear it and how loud, whatever its volume is. Until then its file and its volume say that.
+    virtual void set_ai_hearing(float metres, float volume) = 0;
     virtual void set_time(float t) = 0; //--#SM+#--
     virtual void stop(bool isDeffered) = 0;
     virtual void set_ignore_time_factor(bool ignore) = 0;

@@ -59,6 +59,7 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundBands`, `SoundAir` | `SoundAcoustics.h` | decibels in three bands, the air |
 | `SoundSelection` | `SoundSelection.{h,cpp}` | which of the sounds that ask for a voice get one |
 | The streamer mode | `SoundRender_Rights.cpp` | which sounds may play in a broadcast |
+| `SoundEvent` | `SoundEvent.{h,cpp}` | a sound made of several that follow the numbers and the moments of a thing |
 | `SoundMixTable` | `SoundMixTable.{h,cpp}` | the table of the mix: which bus a sound is on, the player's volumes, where on him his own sounds are |
 
 | The mixer's side | Files | What it does |
@@ -81,7 +82,8 @@ is held for a swap of pointers, so neither side waits for the other. Back comes 
 voice has stood still, and the counters. Pausing, stopping and the end of a level's scene are told at once, without a
 frame.
 
-**One frame.** `listen` (the camera's phase): where the player listens from. `update` (beside the renderer): every
+**One frame.** `listen` (the camera's phase): where the player listens from, and the sound events that play turn the
+numbers they were told into the volumes and speeds of their loops. `update` (beside the renderer): every
 emitter moves on, those that are due look for their ways side by side on the job system, the voices are given out, the
 rooms glide, the mixer gets its frame, the sounds the NPCs hear are told.
 What plays is under one lock, `update_lock`: the NPCs' sound players start sounds from tasks that run side by side, and
@@ -254,6 +256,15 @@ head, in the middle or on the side its position names. No place changes how loud
 **No recording twice in a row.** Wherever the engine has several recordings of one sound - shots, hits, collisions,
 ricochets, replies, the weather's random sounds, the music of a level - the next one is any but the last (`SoundTakes`).
 
+**Sound events.** What changes while it sounds - an engine by its turns and load, an aircraft, a machine of a script - is
+a `SoundEvent`: loops that all play, each as loud and as fast as the thing's numbers say, and sounds of its moments. The
+description is a module's `.sndevent` (the words are in MODDING.md, *A sound event*), found by the name the thing gives
+its sound; with no such description the event is one loop of the recording. Loops of one stretch of a number take over
+from each other by a quarter of a sine and a cosine, so together they are as loud all the way; a number reaches its new
+value by an exponential of its `settles`. A loop that is silent at these numbers costs no voice: it goes on in time as
+any unheard sound does and comes in where it would be. The creatures hear one sound of it, from one distance and at the
+event's own volume, whatever the player hears it made of (`CSound_emitter::set_ai_hearing`).
+
 **One after another.** What is stopped goes out for `fade_out` seconds where its bus has them, and where a bus has
 `crossfade` a sound takes over from one of the same owner that was stopped in the same frame: the two together are as
 loud as either (radio, music of a level, music of the scripts).
@@ -345,6 +356,7 @@ its length, parameters, loudness and peak; it writes nothing into the game.
 | `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
 | `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus` whoever plays it puts it on |
+| `[event.<name>]` | a sound event: `file`, a `.sndevent` among the test sounds; `position`, `velocity`, `size`, `volume`; `start`, `stop`, `fades`; `number.<name>` = when, how much, when, how much, ..., straight in between; `moment.<name>` = when, when, ... |
 | `[mix]`, `[bus_*]`, `[duck_*]`, `[range_*]`, `[place_*]` | the table of the mix, as in the game's file; without them everything is on the effects or the music |
 | `[music]` | `tracks`, `next_track`, `start`, `stop` |
 | `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box; `material` |

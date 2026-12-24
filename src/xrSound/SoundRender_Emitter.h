@@ -153,6 +153,11 @@ public:
     void set_volume(float vol) override;
     void set_priority(float p) override { priority_scale = p; }
     void set_size(float radius) override { m_size = _valid(radius) ? std::max(radius, 0.f) : -1.f; }
+    void set_ai_hearing(float metres, float volume) override
+    {
+        p_source.max_ai_distance = _valid(metres) ? std::max(metres, 0.f) : 0.f;
+        p_source.ai_volume = _valid(volume) ? std::max(volume, 0.f) : 0.f;
+    }
     void set_time(float t) override;
     void stop(bool isDeffered) override;
     void set_ignore_time_factor(bool ignore) override { bIgnoringTimeFactor = ignore; }

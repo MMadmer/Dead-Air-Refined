@@ -243,7 +243,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
             continue;
         VERIFY(_valid(dist));
         VERIFY2(!fis_zero(p->max_ai_distance), S->handle->file_name());
-        float Power = (1.f - dist / p->max_ai_distance) * p->volume;
+        float Power = (1.f - dist / p->max_ai_distance) * p->heard_volume();
         VERIFY(_valid(Power));
         if (Power > EPS_S)
         {

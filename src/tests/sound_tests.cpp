@@ -8,6 +8,7 @@
 #include "xrSound/Sound.h"
 #include "xrSound/SoundAcoustics.h"
 #include "xrSound/SoundCatalog.h"
+#include "xrSound/SoundEvent.h"
 #include "xrSound/SoundMix.h"
 #include "xrSound/SoundSelection.h"
 #include "xrSound/SoundTakes.h"
@@ -287,6 +288,31 @@ TEST(sound, a_recording_does_not_follow_itself)
     // A list that has become shorter.
     takes.played(7);
     CHECK(takes.next(3) < 3);
+}
+
+// What an author writes of an event, in whatever order and case.
+TEST(sound, an_event_is_read_as_it_is_written)
+{
+    const std::string folder = GRIZZLY_TESTS_FOLDER "/data/sound/";
+    XMS::Assets::SoundEvent event;
+    const bool read = XMS::Assets::ReadSoundEvent((folder + "engine.sndevent").c_str(), event);
+    CHECK(read && event.layers.size() == 2 && event.moments.size() == 1);
+    if (!read || event.layers.size() != 2 || event.moments.size() != 1)
+        return;
+    CHECK(event.settle.contains("rpm") && event.min_distance == 20.f && event.max_distance == 200.f);
+    CHECK(event.ai_distance < 0.f && event.bus.empty());
+
+    const auto &low = event.layers[0], &high = event.layers[1];
+    CHECK(low.sound == "tone_long" && low.random_start && high.sound == "tone" && !high.random_start);
+    CHECK(low.shape.fades.size() == 1 && low.shape.pitches.size() == 1 && low.shape.gains.empty());
+    CHECK(low.shape.fades[0].out.x == 2000.f && low.shape.fades[0].out.y == 3000.f && low.shape.fades[0].in.y < 0.f);
+    CHECK(low.shape.pitches[0].points[0].x == 0.f && low.shape.pitches[0].points[1].y == 1.f);
+    CHECK(high.shape.pitches[0].by == "rpm" && high.shape.fades[0].in.x == 2000.f);
+
+    const auto& gear = event.moments[0];
+    CHECK(gear.when == "gear" && gear.sounds.size() == 2 && gear.shape.gain == .5f);
+    CHECK(gear.vary_pitch == .05f && gear.vary_level == 3.f);
+    CHECK(!XMS::Assets::ReadSoundEvent((folder + "event.ltx").c_str(), event));
 }
 
 // The two ways samples reach a voice, and the 16 bits a shared one is kept in, are told apart by nobody.

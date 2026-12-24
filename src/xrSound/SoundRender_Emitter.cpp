@@ -124,6 +124,7 @@ void CSoundRender_Emitter::start(const ref_sound& owner, u32 flags, float delay)
     p_source.max_distance = header.max_distance;
     p_source.base_volume = header.base_volume;
     p_source.max_ai_distance = header.max_ai_distance;
+    p_source.ai_volume = -1.f;
     p_source.volume = 1.f;
     p_source.freq = 1.f;
 
@@ -200,7 +201,7 @@ void CSoundRender_Emitter::propagate()
         return;
 
     VERIFY(_valid(p_source.volume));
-    const float range = p_source.max_ai_distance * std::min(p_source.volume, 1.f);
+    const float range = p_source.max_ai_distance * std::min(p_source.heard_volume(), 1.f);
     if (range >= .1f)
         scene->get_events().emplace_back(owner_data, range);
 }

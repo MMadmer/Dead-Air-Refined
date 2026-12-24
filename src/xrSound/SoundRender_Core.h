@@ -63,6 +63,7 @@ private:
     SoundMixTable::Gains m_volumes{}; // of the buses, in this update
 
     double m_now{}; // by the mixer's clock, or the time the offline steps have made
+    double m_events_at{}; // when the sound events were told of the time last
 
     Listener m_listener;
     std::atomic<float> m_world_volume{ 1.f };

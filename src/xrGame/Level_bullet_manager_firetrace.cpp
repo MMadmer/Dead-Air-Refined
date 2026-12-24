@@ -368,8 +368,8 @@ void CBulletManager::PlayRicochetSound(const SImpact& impact, float loudness)
 {
     if (m_RicochetSounds.empty() || impact.shot.hit_type != ALife::eHitTypeFireWound)
         return;
-    PlaySoundAt(
-        m_RicochetSounds[m_ricochet_takes.next(u32(m_RicochetSounds.size()))], impact.shot.parent_id, impact.point, loudness);
+    const u32 take = m_ricochet_takes.next(u32(m_RicochetSounds.size()));
+    PlaySoundAt(m_RicochetSounds[take], impact.shot.parent_id, impact.point, loudness);
 }
 
 void CBulletManager::FireShotmark(

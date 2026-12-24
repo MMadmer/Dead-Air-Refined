@@ -55,8 +55,11 @@
 // - font-faces: a font of the interface may be a TrueType font of a module (FONTS.md, "A module's own font").
 // - level-links: overlay.things names jumps, ladders and doors over a level's AI map, and a creature goes by the
 //   kinds its section names in `nav_links` (MODDING.md, "Ways over a gap").
+// - sound-events: a module's .sndevent lays loops over one another by the numbers of the car, the aircraft or the
+//   scripted machine that makes the sound, and a .sndasset names the `bus` of the mix it is on (MODDING.md,
+//   "A sound event").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

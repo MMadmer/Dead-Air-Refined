@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "SoundEvent.h"
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Scene.h"
@@ -214,11 +215,16 @@ void CSoundRender_Core::listen(const Fvector& P, const Fvector& D, const Fvector
 {
     if (!bPresent)
         return;
-    ScopeLock lock(&m_update_lock);
-    if (!m_listener.position.similar(P))
-        m_zone_stale = true;
-    m_listener = { P, D, N };
-    follow_choice();
+    float passed;
+    {
+        ScopeLock lock(&m_update_lock);
+        if (!m_listener.position.similar(P))
+            m_zone_stale = true;
+        m_listener = { P, D, N };
+        follow_choice();
+        passed = float(std::max(m_now - std::exchange(m_events_at, m_now), 0.));
+    }
+    SoundEvent::step(passed);
 }
 
 void CSoundRender_Core::update()

@@ -11,6 +11,7 @@
 #include "xrCore/_fbox.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrSound/Sound.h"
+#include "xrSound/SoundEvent.h"
 
 #include <fstream>
 #include <numbers>
@@ -153,6 +154,99 @@ void follow(Playing& one, float now)
         one.deferred ? one.sound.stop_deferred() : one.sound.stop();
     }
 }
+
+// A thing with a sound event: what it tells the event of itself, by the time.
+struct Machine
+{
+    struct Told
+    {
+        u32 number;
+        xr_vector<Fvector2> values; // when, how much; straight in between
+    };
+    struct Moment
+    {
+        float when;
+        u32 moment;
+    };
+    SoundEvent event;
+    xr_vector<Told> told;
+    xr_vector<Moment> moments;
+    Fvector position{}, velocity{};
+    float from{}, to{ flt_max };
+    bool deferred{}, started{}, stopped{};
+
+    Machine(const CInifile& ini, const shared_str& name)
+    {
+        pcstr s = name.c_str();
+        string_path path;
+        FS.update_path(path, "$game_sounds$", ini.r_string(s, "file"));
+        SoundEvent::Form form;
+        if (!XMS::Assets::ReadSoundEvent(path, form))
+            return;
+        event.create(form);
+        event.set_volume(number(ini, s, "volume", 1.f));
+        if (ini.line_exist(s, "size"))
+            event.set_size(ini.r_float(s, "size"));
+        from = number(ini, s, "start", 0.f);
+        to = number(ini, s, "stop", flt_max);
+        deferred = READ_IF_EXISTS(&ini, r_bool, s, "fades", false);
+        position = vector(ini, s, "position", {});
+        velocity = vector(ini, s, "velocity", {});
+
+        constexpr std::string_view of_number = "number.", of_moment = "moment.";
+        for (const CInifile::Item& item : ini.r_section(s).Data)
+        {
+            if (!item.second)
+                continue;
+            const std::string_view key = item.first.c_str();
+            xr_vector<float> values;
+            string64 value;
+            for (int i = 0, count = _GetItemCount(item.second.c_str()); i < count; ++i)
+                values.push_back(float(atof(_GetItem(item.second.c_str(), i, value))));
+            if (key.starts_with(of_number))
+            {
+                Told& one = told.emplace_back();
+                one.number = event.number(key.data() + of_number.size());
+                for (size_t i = 0; i + 1 < values.size(); i += 2)
+                    one.values.push_back({ values[i], values[i + 1] });
+            }
+            else if (key.starts_with(of_moment))
+                for (const float when : values)
+                    moments.push_back({ when, event.moment(key.data() + of_moment.size()) });
+        }
+        std::ranges::stable_sort(moments, {}, &Moment::when);
+    }
+
+    void follow(float now)
+    {
+        for (const Told& one : told)
+            if (!one.values.empty())
+                event.set(one.number, by_time(one.values, now));
+        const Fvector at = Fvector(velocity).mul(now - from).add(position);
+        if (now >= from && !std::exchange(started, true))
+            event.start(nullptr, at);
+        if (now >= to && !std::exchange(stopped, true))
+            event.stop(deferred);
+        while (!moments.empty() && now >= moments.front().when)
+        {
+            event.play(moments.front().moment, nullptr, at);
+            moments.erase(moments.begin());
+        }
+        event.each([&at](const ref_sound& sound) {
+            if (sound._feedback())
+                sound.set_position(at);
+        });
+    }
+
+    static float by_time(const xr_vector<Fvector2>& values, float now)
+    {
+        const auto next = std::ranges::find_if(values, [now](const Fvector2& one) { return one.x > now; });
+        if (next == values.begin() || next == values.end())
+            return next == values.end() ? values.back().y : next->y;
+        const Fvector2 &a = *(next - 1), &b = *next;
+        return a.y + (b.y - a.y) * (now - a.x) / (b.x - a.x);
+    }
+};
 
 // The music of the menu and of the loading screens.
 struct Music
@@ -326,6 +420,7 @@ class Performance
     xr_unique_ptr<CDB::MODEL> m_walls;
     xr_vector<Door> m_doors;
     xr_vector<Playing> m_sounds;
+    xr_vector<xr_unique_ptr<Machine>> m_machines;
     Music m_music;
     Fvector m_from{}, m_velocity{}, m_ahead{};
     float m_turn{}, m_step{};
@@ -369,11 +464,14 @@ public:
         if (ini.line_exist("scene", "pause"))
             m_pause = ini.r_fvector2("scene", "pause");
         m_sounds = sounds(ini);
+        for (const shared_str& name : sections(ini, "event"))
+            m_machines.push_back(xr_make_unique<Machine>(ini, name));
     }
 
     ~Performance()
     {
         m_sounds.clear();
+        m_machines.clear();
         GEnv.Sound->destroy_scene(DefaultSoundScene);
         GMLib.Unload();
         psSoundFlags = m_flags;
@@ -393,6 +491,8 @@ public:
         }
         for (Playing& one : m_sounds)
             follow(one, now);
+        for (const auto& machine : m_machines)
+            machine->follow(now);
         m_music.follow(now);
         if (const bool still = now >= m_pause.x && now < m_pause.y; still != m_paused)
             GEnv.Sound->pause_emitters(m_paused = still);

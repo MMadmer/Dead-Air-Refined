@@ -10,6 +10,7 @@
 #include "PHDestroyable.h"
 #include "Explosive.h"
 #include "light_fixture.h"
+#include "xrSound/SoundEvent.h"
 
 class CScriptGameObject;
 class CHelicopterMovManager;
@@ -227,7 +228,8 @@ protected:
     //////////////////////////////////////////////////
 
     // sound, light, particles...
-    ref_sound m_engineSound;
+    SoundEvent m_engineSound;
+    u32 m_engine_speed{ SoundEvent::NONE }, m_engine_climb{ SoundEvent::NONE }, m_engine_load{ SoundEvent::NONE };
     ref_sound m_brokenSound;
     LightFixture m_searchlight;
     u16 m_smoke_bone;

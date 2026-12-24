@@ -1004,6 +1004,8 @@ target_sources(xrGame PRIVATE
     xms_menu_world.h
     xms_screens.cpp
     xms_screens.h
+    xms_sound_event.cpp
+    xms_sound_event.h
     xms_world.cpp
     xms_world.h
     setup_manager.h
